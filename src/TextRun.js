@@ -1,8 +1,11 @@
 import React from 'react';
+import OpenOfficeNode from './OpenOfficeNode';
 
 function TextRun({ node }) {
-  const nodes = Array.prototype.slice.call(node.querySelectorAll('t'));
-  return <span>{nodes.map((node) => node.textContent)}</span>;
+  const children = Array.from(node.childNodes).map((node, i) => (
+    <OpenOfficeNode key={i} node={node} />
+  ));
+  return <span>{children}</span>;
 }
 
 export default TextRun;
