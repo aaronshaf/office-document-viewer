@@ -23,6 +23,7 @@ import {
   type InlineNode,
   type OfficeDocumentIR,
   type ParagraphBlock,
+  type HyperlinkNode,
   type TableBlock,
   type TextRunNode,
 } from '@office-document-viewer/core';
@@ -837,6 +838,10 @@ function clausePaginate(assert: Assert): void {
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const IEEE_PAPER_DOCX = join(REPO_ROOT, 'tools/validation/corpus/academic/ieee-two-column-paper.docx');
+const UCL_THESIS_DOCX = join(REPO_ROOT, 'tools/validation/corpus/academic/ucl-thesis-template.docx');
+
+const DEFAULT_SECT_INNER =
+  '<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/>';
 
 const MC_NS = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
 const OPC_REL = 'http://schemas.openxmlformats.org/package/2006/relationships';
@@ -1209,11 +1214,57 @@ function clauseComplexScriptRunProps(assert: Assert): void {
 }
 
 function clauseWebHidden(assert: Assert): void {
-  const body = `<w:p><w:r><w:t>Visible </w:t></w:r><w:r><w:rPr><w:webHidden/></w:rPr><w:t>Secret</w:t></w:r><w:r><w:t>Tail</w:t></w:r></w:p>`;
+  const body =
+    `<w:p><w:r><w:t>Visible </w:t></w:r><w:r><w:rPr><w:webHidden/></w:rPr><w:t>Secret</w:t></w:r><w:r><w:t>Tail</w:t></w:r></w:p>` +
+    `<w:p><w:r><w:rPr><w:vanish/></w:rPr><w:t>Vanished</w:t></w:r></w:p>`;
   const doc = parseFlow(buildDocxFixture(body));
-  const text = bodyText(doc);
-  assert('w:webHidden run omitted from rendered text', text.includes('Visible') && text.includes('Tail') && !text.includes('Secret'));
+  const hiddenRun = runNamed(doc, 'Secret');
+  assert('w:webHidden run parsed with style.webHidden=true', hiddenRun?.style.webHidden === true);
+  assert('w:vanish run omitted unconditionally from IR', !textRuns(doc).some((r) => r.text === 'Vanished'));
+  const pageSheet = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+  assert(
+    'page-sheet HTML preserves web-hidden text with odv-web-hidden class',
+    pageSheet.html.includes('class="odv-web-hidden"') && pageSheet.html.includes('Secret'),
+  );
+  assert('CSS hides odv-web-hidden only in reflow mode', pageSheet.css.includes('.odv-mode-reflow .odv-web-hidden'));
   assertIrSound(doc, assert, 'webHidden');
+}
+
+function complexField(instr: string, cached = ''): string {
+  return (
+    `<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${escapeXml(instr)} </w:instrText></w:r>` +
+    `<w:r><w:fldChar w:fldCharType="separate"/></w:r>${cached === '' ? '' : `<w:r><w:t>${escapeXml(cached)}</w:t></w:r>`}<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>`
+  );
+}
+
+function hyperlinksIn(nodes: readonly InlineNode[]): HyperlinkNode[] {
+  return flatInlines(nodes).filter((n): n is HyperlinkNode => n.kind === 'hyperlink');
+}
+
+function headerFooterBlocks(set: {
+  readonly defaultBlocks?: readonly BlockNode[];
+  readonly firstBlocks?: readonly BlockNode[];
+  readonly evenBlocks?: readonly BlockNode[];
+}): BlockNode[] {
+  return [...(set.defaultBlocks ?? []), ...(set.firstBlocks ?? []), ...(set.evenBlocks ?? [])];
+}
+
+function fieldsInDoc(doc: FlowDocumentIR): InlineNode[] {
+  const hits: InlineNode[] = [];
+  const walkBlocks = (blocks: readonly BlockNode[]): void => {
+    for (const block of blocks) {
+      if (block.kind === 'paragraph') hits.push(...flatInlines(block.children).filter((n) => n.kind === 'field'));
+      else if (block.kind === 'table') {
+        for (const row of block.rows) for (const cell of row.cells) walkBlocks(cell.blocks);
+      }
+    }
+  };
+  for (const section of doc.sections) {
+    walkBlocks(section.blocks);
+    if (section.header !== undefined) walkBlocks(headerFooterBlocks(section.header));
+    if (section.footer !== undefined) walkBlocks(headerFooterBlocks(section.footer));
+  }
+  return hits;
 }
 
 function clauseShadingPatternBlend(assert: Assert): void {
@@ -1485,6 +1536,161 @@ function clauseCustomDocPropertyAndDates(assert: Assert): void {
 }
 
 // ---------------------------------------------------------------------------
+// Wave 22 Round 5 clauses (52–60)
+// ---------------------------------------------------------------------------
+
+function clauseLvlPStyleNumberingBinding(assert: Assert): void {
+  const level = (ilvl: number, fmt: string, text: string, style: string): string =>
+    `<w:lvl w:ilvl="${ilvl}"><w:start w:val="1"/><w:numFmt w:val="${fmt}"/><w:pStyle w:val="${style}"/><w:lvlText w:val="${text}"/></w:lvl>`;
+  const numbering = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:numbering ${WML_NS}><w:abstractNum w:abstractNumId="7">${level(0, 'decimal', '%1.', 'Heading1')}${level(1, 'decimal', '%1.%2.', 'Heading2')}</w:abstractNum>
+<w:num w:numId="4"><w:abstractNumId w:val="7"/></w:num></w:numbering>`;
+  const styles = wrapStyles(`
+    <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+    <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="Heading1"/></w:style>
+    <w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="Heading2"/></w:style>
+    <w:style w:type="paragraph" w:styleId="SubHeading"><w:name w:val="SubHeading"/><w:basedOn w:val="Heading2"/></w:style>`);
+  const body =
+    paragraph('Alpha', '<w:pStyle w:val="Heading1"/>') +
+    paragraph('Beta', '<w:pStyle w:val="SubHeading"/>') +
+    paragraph('NoNum', '<w:pStyle w:val="Heading1"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="0"/></w:numPr>');
+  const doc = parseFlow(buildDocxFixture(body, { 'word/styles.xml': styles, 'word/numbering.xml': numbering }, [['rIdNum', NUMBERING_TYPE, 'numbering.xml']]));
+  const markers = paragraphsIn(bodyBlocks(doc)).map((p) => p.list?.markerText);
+  assert('w:lvl/w:pStyle binds Heading1 → 1. without numPr', markers[0] === '1.', `got ${markers[0]}`);
+  assert('basedOn chain binds SubHeading → 1.1.', markers[1] === '1.1.', `got ${markers[1]}`);
+  assert('explicit numId="0" suppresses style-bound numbering', markers[2] === undefined);
+  assertIrSound(doc, assert, 'lvl/pStyle binding');
+}
+
+function clauseLangBcp47Cascade(assert: Assert): void {
+  const styles = wrapStyles(`
+    <w:docDefaults><w:rPrDefault><w:rPr><w:lang w:val="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault></w:docDefaults>
+    <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+    <w:style w:type="paragraph" w:styleId="French"><w:name w:val="French"/><w:rPr><w:lang w:val="fr-FR"/></w:rPr></w:style>`);
+  const body =
+    paragraph('plain') +
+    paragraph('bonjour', '<w:pStyle w:val="French"/>') +
+    `<w:p><w:r><w:rPr><w:lang w:val="en-US" w:bidi="ar-SA"/></w:rPr><w:t>مرحبا</w:t></w:r></w:p>`;
+  const doc = parseFlow(buildDocxFixture(body, { 'word/styles.xml': styles }));
+  assert('docDefaults fr-FR not used; en-US on plain run', runNamed(doc, 'plain')?.style.language === 'en-US');
+  assert('paragraph style lang fr-FR', runNamed(doc, 'bonjour')?.style.language === 'fr-FR');
+  assert('Arabic text selects bidi tag ar-SA', runNamed(doc, 'مرحبا')?.style.language === 'ar-SA');
+  assert('metadata.language falls back to docDefaults en-US', doc.metadata.language === 'en-US');
+  const html = renderHtml(doc);
+  assert('renderer emits lang attribute on French run', html.includes('lang="fr-FR"') && html.includes('bonjour'));
+  assertIrSound(doc, assert, 'w:lang cascade');
+}
+
+function clauseHyperlinkTooltip(assert: Assert): void {
+  const body =
+    `<w:p><w:hyperlink r:id="rIdTip" w:tooltip="Open the paper"><w:r><w:t>paper</w:t></w:r></w:hyperlink></w:p>` +
+    complexField('HYPERLINK "https://example.org/a" \\o "A quoted tip"', 'click');
+  const doc = parseFlow(buildDocxFixture(body, {}, [['rIdTip', HYPERLINK_TYPE, 'https://example.org/paper', 'External']]));
+  const links = paragraphsIn(bodyBlocks(doc)).flatMap((p) => hyperlinksIn(p.children));
+  assert('w:hyperlink/@w:tooltip parsed', links.some((l) => l.tooltip === 'Open the paper'));
+  assert('HYPERLINK \\o tooltip parsed on complex field', links.some((l) => l.tooltip === 'A quoted tip'));
+  const html = renderHtml(doc);
+  assert('HTML title attribute from tooltip', html.includes('title="Open the paper"') && html.includes('title="A quoted tip"'));
+  assertIrSound(doc, assert, 'hyperlink tooltip');
+}
+
+function clauseTableBidiVisual(assert: Assert): void {
+  const body =
+    `<w:tbl><w:tblPr><w:bidiVisual/></w:tblPr><w:tblGrid><w:gridCol w:w="2880"/></w:tblGrid><w:tr><w:tc>${paragraph('RTL cell')}</w:tc></w:tr></w:tbl>`;
+  const doc = parseFlow(buildDocxFixture(body));
+  const table = bodyBlocks(doc).find((b): b is TableBlock => b.kind === 'table');
+  assert('w:tblPr/w:bidiVisual parsed true', table?.bidiVisual === true);
+  const html = renderHtml(doc);
+  assert('renderer emits dir="rtl" on table', html.includes('<table') && html.includes('dir="rtl"'));
+  assertIrSound(doc, assert, 'tbl bidiVisual');
+}
+
+function clauseTableRowRevisions(assert: Assert): void {
+  const body =
+    `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2880"/></w:tblGrid>` +
+    `<w:tr><w:tc>${paragraph('kept')}</w:tc></w:tr>` +
+    `<w:tr><w:trPr><w:del w:id="1" w:author="Bob"/></w:trPr><w:tc>${paragraph('removed-row')}</w:tc></w:tr>` +
+    `<w:tr><w:trPr><w:ins w:id="2" w:author="Ada"/></w:trPr><w:tc>${paragraph('added-row')}</w:tc></w:tr></w:tbl>`;
+  const doc = parseFlow(buildDocxFixture(body));
+  const table = bodyBlocks(doc).find((b): b is TableBlock => b.kind === 'table');
+  assert('trPr/ins and trPr/del mapped to TableRow.revision', table?.rows[1]?.revision?.kind === 'del' && table?.rows[2]?.revision?.kind === 'ins');
+  const finalHtml = renderDocumentToHtml(doc, { mode: 'reflow', showMarkup: false }).html;
+  assert('final mode omits deleted table rows', finalHtml.includes('kept') && finalHtml.includes('added-row') && !finalHtml.includes('removed-row'));
+  const markupHtml = renderDocumentToHtml(doc, { mode: 'reflow', showMarkup: true }).html;
+  assert('markup mode annotates inserted/deleted rows', markupHtml.includes('class="odv-tr-ins"') && markupHtml.includes('class="odv-tr-del"'));
+  assertIrSound(doc, assert, 'tr row revisions');
+}
+
+function clauseSectionTypeAndLineNumbering(assert: Assert): void {
+  const body =
+    `<w:p><w:pPr><w:sectPr>${DEFAULT_SECT_INNER}</w:sectPr></w:pPr><w:r><w:t>First</w:t></w:r></w:p>` +
+    `<w:p><w:pPr><w:sectPr><w:type w:val="oddPage"/>${DEFAULT_SECT_INNER}<w:lnNumType w:countBy="5" w:start="10" w:restart="continuous"/></w:sectPr></w:pPr><w:r><w:t>Second</w:t></w:r></w:p>`;
+  const bytes = buildOpcPackage({
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${WML_NS}><w:body>${body}<w:sectPr>${DEFAULT_SECT_INNER}</w:sectPr></w:body></w:document>`,
+    'word/_rels/document.xml.rels': relationshipsXml(BASE_DOCUMENT_RELS),
+    'word/styles.xml': STANDARD_STYLES_XML,
+    'word/settings.xml': STANDARD_SETTINGS_XML,
+  });
+  const doc = parseFlow(bytes);
+  assert('two sections parsed', doc.sections.length === 2);
+  const s2 = doc.sections[1]?.pageSetup;
+  assert('oddPage section type on section 2', s2?.sectionType === 'oddPage');
+  assert('w:lnNumType countBy/start/restart parsed', s2?.lineNumbering?.countBy === 5 && s2.lineNumbering.start === 10 && s2.lineNumbering.restart === 'continuous');
+  const paginator = paginatorSource;
+  const paginated = paginator.paginateDocument(doc, paginator.createHeuristicMeasureAdapter());
+  assert('oddPage break inserts a parity blank page', paginated.pages.length === 3, `pages=${paginated.pages.length}`);
+  assertIrSound(doc, assert, 'sectPr type/lnNumType');
+}
+
+function clauseParagraphBorderSpaceShadow(assert: Assert): void {
+  const body = paragraph(
+    'Callout',
+    '<w:pBdr><w:left w:val="single" w:sz="8" w:space="6" w:shadow="1" w:color="000000"/></w:pBdr><w:ind w:left="720"/>',
+  );
+  const doc = parseFlow(buildDocxFixture(body));
+  const p = paragraphsIn(bodyBlocks(doc))[0];
+  assert('pBdr/@w:space stored as spacePt=6', p?.style.borders?.left?.spacePt === 6 && p.style.borders.left.shadow === true);
+  assert('w:ind/@w:left 720 twips merged as indentLeftPt=36', near(p?.style.indentLeftPt, 36));
+  const html = renderHtml(doc);
+  assert('renderer adds border space + indent as padding-left and box-shadow', html.includes('padding-left: 42pt') && html.includes('box-shadow: 2pt 2pt 0 rgba(0, 0, 0, 0.25)'));
+  assertIrSound(doc, assert, 'pBdr space/shadow');
+}
+
+function clauseSymbolAndIfFields(assert: Assert): void {
+  const body = complexField('SYMBOL 0x3B1 \\f "Symbol"', '') + complexField('IF 10 > 9 "yes" "no"', '');
+  const doc = parseFlow(buildDocxFixture(body));
+  const paras = paragraphsIn(bodyBlocks(doc));
+  assert('SYMBOL field decodes α from Symbol font', inlineText(paras[0]?.children ?? []) === 'α');
+  assert('IF field evaluates numeric comparison to yes', inlineText(paras[1]?.children ?? []) === 'yes');
+  assertIrSound(doc, assert, 'SYMBOL/IF fields');
+}
+
+function clausePageFieldRomanFormat(assert: Assert): void {
+  const body = complexField('PAGE \\* roman', '1') + complexField('NUMPAGES \\* ROMAN', '2');
+  const synthetic = parseFlow(buildDocxFixture(body));
+  const fields = fieldsInDoc(synthetic).filter((n) => n.kind === 'field');
+  const page = fields.find((f) => f.kind === 'field' && f.fieldType === 'page');
+  const numpages = fields.find((f) => f.kind === 'field' && f.fieldType === 'numpages');
+  assert('PAGE \\* roman → numberFormat lowerRoman', page?.kind === 'field' && page.numberFormat === 'lowerRoman');
+  assert('NUMPAGES \\* ROMAN → numberFormat upperRoman', numpages?.kind === 'field' && numpages.numberFormat === 'upperRoman');
+  const paginator = paginatorSource;
+  const paginated = paginator.paginateDocument(synthetic, paginator.createHeuristicMeasureAdapter());
+  const synHtml = renderDocumentToHtml(synthetic, { mode: 'paginated', paginated }).html;
+  assert('paginated mode renders PAGE lowerRoman numeral', synHtml.includes('>i<') || synHtml.includes('>i</'));
+  assertIrSound(synthetic, assert, 'PAGE roman synthetic');
+
+  const ucl = parseFlow(readFileSync(UCL_THESIS_DOCX));
+  const footerPageFields = fieldsInDoc(ucl).filter((n): n is Extract<InlineNode, { kind: 'field' }> => n.kind === 'field' && n.fieldType === 'page');
+  assert('ucl-thesis footer PAGE fields carry lowerRoman format', footerPageFields.some((f) => f.numberFormat === 'lowerRoman'), `count=${footerPageFields.length}`);
+  const uclPaginated = paginator.paginateDocument(ucl, paginator.createHeuristicMeasureAdapter());
+  const uclHtml = renderDocumentToHtml(ucl, { mode: 'paginated', paginated: uclPaginated }).html;
+  for (const numeral of ['i', 'ii', 'iii', 'iv', 'v']) {
+    assert(`ucl-thesis paginated footer shows Roman ${numeral}`, uclHtml.includes(`>${numeral}<`) || uclHtml.includes(`>${numeral} `));
+  }
+  assertIrSound(ucl, assert, 'ucl PAGE roman');
+}
+
+// ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
 
@@ -1523,7 +1729,7 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   { id: 'WML-§17.3.1.5', specRef: 'ECMA-376 Part 1 §17.3.1.5', title: 'w:pBdr/w:between unified frame merging across consecutive matching paragraphs', run: clauseParagraphBetweenBorder },
   { id: 'WML-§17.3.1.33', specRef: 'ECMA-376 Part 1 §17.3.1.33', title: 'w:spacing beforeAutospacing and afterAutospacing defaults vs explicit overrides', run: clauseAutoSpacing },
   { id: 'WML-§17.3.2.CS', specRef: 'ECMA-376 Part 1 §17.3.2.2/17/39', title: 'Complex-script run properties w:bCs, w:iCs, w:szCs on RTL runs', run: clauseComplexScriptRunProps },
-  { id: 'WML-§17.3.2.44', specRef: 'ECMA-376 Part 1 §17.3.2.44', title: 'w:webHidden omits web-hidden runs like w:vanish', run: clauseWebHidden },
+  { id: 'WML-§17.3.2.44', specRef: 'ECMA-376 Part 1 §17.3.2.44', title: 'w:webHidden print-vs-web (page-sheet visible, reflow CSS-hidden); w:vanish omitted', run: clauseWebHidden },
   { id: 'WML-§17.3.1.31', specRef: 'ECMA-376 Part 1 §17.3.1.31', title: 'w:shd pctNN pattern tint blending across foreground/background colors', run: clauseShadingPatternBlend },
   { id: 'WML-§17.3.1.29', specRef: 'ECMA-376 Part 1 §17.3.1.29', title: 'w:pPr/w:rPr paragraph-mark formatting inherited beneath list marker rPr', run: clauseParagraphMarkListStyle },
   { id: 'WML-§17.3.2.35', specRef: 'ECMA-376 Part 1 §17.3.2.35', title: 'w:rPr/w:spacing signed character letter-spacing cascade and CSS rendering', run: clauseLetterSpacing },
@@ -1540,6 +1746,15 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   { id: 'WML-§17.3.3.1', specRef: 'ECMA-376 Part 1 §17.3.3.1/18/29', title: 'Float-clearing <w:br w:clear="all"/>, non-breaking & soft hyphens', run: clauseBreakClearAndHyphens },
   { id: 'WML-§17.6.12', specRef: 'ECMA-376 Part 1 §17.6.12 & §17.6.23', title: 'Section w:pgNumType/@w:fmt (lowerRoman) and w:vAlign centered title pages', run: clauseSectionPageNumberFmtAndVAlign },
   { id: 'WML-§17.16.5.Custom', specRef: 'ECMA-376 Part 1 §17.16.5 & Part 2 custom.xml', title: 'docProps/custom.xml DOCPROPERTY, CREATEDATE, and SAVEDATE fields', run: clauseCustomDocPropertyAndDates },
+  { id: 'WML-§17.9.10', specRef: 'ECMA-376 Part 1 §17.9.10', title: 'w:lvl/w:pStyle reverse binding, basedOn inheritance, and numId="0" suppression', run: clauseLvlPStyleNumberingBinding },
+  { id: 'WML-§17.3.2.20', specRef: 'ECMA-376 Part 1 §17.3.2.20', title: 'w:rPr/w:lang BCP-47 cascade with HTML lang and doc language fallback', run: clauseLangBcp47Cascade },
+  { id: 'WML-§17.16.22', specRef: 'ECMA-376 Part 1 §17.16.22', title: 'w:hyperlink/@w:tooltip and HYPERLINK \\o → HTML title', run: clauseHyperlinkTooltip },
+  { id: 'WML-§17.4.1', specRef: 'ECMA-376 Part 1 §17.4.1', title: 'w:tblPr/w:bidiVisual RTL table cascade → dir="rtl"', run: clauseTableBidiVisual },
+  { id: 'WML-§17.13.5', specRef: 'ECMA-376 Part 1 §17.13.5', title: 'w:trPr/w:ins and w:trPr/w:del row revisions in markup vs final mode', run: clauseTableRowRevisions },
+  { id: 'WML-§17.6.22', specRef: 'ECMA-376 Part 1 §17.6.22', title: 'w:sectPr/w:type oddPage/evenPage parity pages and w:lnNumType line numbering', run: clauseSectionTypeAndLineNumbering },
+  { id: 'WML-§17.3.1.24', specRef: 'ECMA-376 Part 1 §17.3.1.24', title: 'w:pBdr @w:space padding and @w:shadow drop-shadow CSS', run: clauseParagraphBorderSpaceShadow },
+  { id: 'WML-§17.16.5.SymIf', specRef: 'ECMA-376 Part 1 §17.16.5', title: 'SYMBOL glyph decoding and IF conditional field evaluation', run: clauseSymbolAndIfFields },
+  { id: 'WML-§17.16.4.3', specRef: 'ECMA-376 Part 1 §17.16.4.3', title: 'PAGE \\* roman / NUMPAGES \\* ROMAN per-field formats in paginated mode (+ ucl-thesis footers)', run: clausePageFieldRomanFormat },
 ];
 
 // ---------------------------------------------------------------------------

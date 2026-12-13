@@ -122,6 +122,19 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   background-color: rgba(239, 68, 68, 0.24);
   color: #fecaca;
 }
+
+.odv-tr-ins > td,
+.odv-tr-ins > th {
+  background-color: rgba(34, 197, 94, 0.22);
+  color: #dcfce7;
+}
+
+.odv-tr-del > td,
+.odv-tr-del > th {
+  background-color: rgba(239, 68, 68, 0.24);
+  color: #fecaca;
+  text-decoration: line-through;
+}
 `
       : '';
   const highContrastLightExtras =
@@ -167,6 +180,22 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   text-decoration: line-through;
   text-decoration-color: #000000;
   border: 1px solid #000000;
+}
+
+.odv-tr-ins > td,
+.odv-tr-ins > th {
+  background-color: transparent;
+  color: #000000;
+  text-decoration: underline;
+  text-decoration-color: #000000;
+}
+
+.odv-tr-del > td,
+.odv-tr-del > th {
+  background-color: transparent;
+  color: #000000;
+  text-decoration: line-through;
+  text-decoration-color: #000000;
 }
 `
       : '';
@@ -214,6 +243,22 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   text-decoration-color: #ffeb3b;
   border: 1px solid #ffffff;
 }
+
+.odv-tr-ins > td,
+.odv-tr-ins > th {
+  background-color: transparent;
+  color: #ffffff;
+  text-decoration: underline;
+  text-decoration-color: #ffeb3b;
+}
+
+.odv-tr-del > td,
+.odv-tr-del > th {
+  background-color: transparent;
+  color: #ffffff;
+  text-decoration: line-through;
+  text-decoration-color: #ffeb3b;
+}
 `
       : '';
   return `
@@ -246,6 +291,11 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   max-width: 100%;
   padding: 1rem;
   background: var(--odv-surface-bg);
+}
+
+/* ECMA-376 §17.3.2.44 w:webHidden: hidden in web/reflow view, visible in page-sheet and paginated print layout */
+.odv-mode-reflow .odv-web-hidden {
+  display: none;
 }
 
 .odv-mode-paginated {
@@ -559,6 +609,19 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 }
 
 .odv-del {
+  background-color: rgba(220, 38, 38, 0.14);
+  color: #b91c1c;
+  text-decoration: line-through;
+}
+
+.odv-tr-ins > td,
+.odv-tr-ins > th {
+  background-color: rgba(22, 163, 74, 0.14);
+  text-decoration: underline solid #15803d;
+}
+
+.odv-tr-del > td,
+.odv-tr-del > th {
   background-color: rgba(220, 38, 38, 0.14);
   color: #b91c1c;
   text-decoration: line-through;

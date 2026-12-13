@@ -271,6 +271,35 @@ function tryContinuousContinuation(
   };
 }
 
+/** ECMA-376 Part 1 §17.6.22: pad with blank pages so the section begins on odd/even. */
+function applySectionBreakParity(
+  sectionIndex: number,
+  section: DocumentSection,
+  numbering: Numbering,
+  out: DraftPage[],
+  continuedFromPrevious: boolean,
+): void {
+  if (continuedFromPrevious || sectionIndex === 0) return;
+  if (section.pageSetup.pageNumberStart !== undefined) return;
+  const sectionType = section.pageSetup.sectionType;
+  if (sectionType !== 'oddPage' && sectionType !== 'evenPage') return;
+
+  let target = numbering.next;
+  if (sectionType === 'oddPage' && target % 2 === 0) target += 1;
+  if (sectionType === 'evenPage' && target % 2 === 1) target += 1;
+
+  while (numbering.next < target) {
+    const pageNumber = numbering.next++;
+    out.push({
+      pageNumber,
+      sectionId: section.id,
+      pageSetup: section.pageSetup,
+      blocks: [],
+      footnoteIds: [],
+    });
+  }
+}
+
 function paginateSection(
   doc: FlowDocumentIR,
   section: DocumentSection,
@@ -630,8 +659,10 @@ function paginateSection(
 export function paginateDocument(doc: FlowDocumentIR, measure: MeasureAdapter): PaginatedDocumentIR {
   const drafts: DraftPage[] = [];
   const numbering: Numbering = { next: 1 };
-  for (const section of doc.sections) {
+  for (let sectionIndex = 0; sectionIndex < doc.sections.length; sectionIndex++) {
+    const section = doc.sections[sectionIndex]!;
     const continuation = tryContinuousContinuation(drafts, section, measure, doc);
+    applySectionBreakParity(sectionIndex, section, numbering, drafts, continuation !== null);
     paginateSection(doc, section, measure, drafts, numbering, continuation);
   }
   const totalPages = drafts.length;

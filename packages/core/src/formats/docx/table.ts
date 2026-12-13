@@ -1,4 +1,4 @@
-import type { BlockNode, BorderEdge, BoxBorders, BoxSpacingPt, TableBlock, TableCell, TableRow } from '../../ir/types.js';
+import type { BlockNode, BorderEdge, BoxBorders, BoxSpacingPt, RunRevision, TableBlock, TableCell, TableRow } from '../../ir/types.js';
 import { type XmlElement } from '../../xml/parser.js';
 import { NS } from '../../xml/namespaces.js';
 import { parseIntAttr, parseToggleAttr, twipsToPt } from '../ooxml/units.js';
@@ -14,6 +14,7 @@ import {
   parseBandSize,
   parseCellMargins,
   parseShadingFill,
+  parseTableBidiVisual,
   parseTableLayout,
   parseTableBorders,
   type ConditionalFormat,
@@ -29,6 +30,7 @@ interface RowBuilder {
   cantSplit: boolean;
   heightPt?: number;
   heightRule?: NonNullable<TableRow['heightRule']>;
+  revision?: RunRevision;
   cells: CellBuilder[];
 }
 
@@ -226,6 +228,16 @@ export function collectTableChildren(parent: XmlElement, localName: 'tr' | 'tc')
   return out;
 }
 
+/** `w:trPr/w:ins` / `w:trPr/w:del` (§17.13.5.17 / §17.13.5.14): a tracked row insertion or deletion (deletion wins when both are present). */
+function parseRowRevision(trPr: XmlElement | undefined): RunRevision | undefined {
+  const del = wChild(trPr, 'del');
+  const el = del ?? wChild(trPr, 'ins');
+  if (el === undefined) return undefined;
+  const author = nonEmpty(wAttr(el, 'author'));
+  const date = nonEmpty(wAttr(el, 'date'));
+  return { kind: del !== undefined ? 'del' : 'ins', ...(author !== undefined ? { author } : {}), ...(date !== undefined ? { date } : {}) };
+}
+
 function nonEmpty(v: string | undefined): string | undefined {
   return v === undefined || v.trim() === '' ? undefined : v;
 }
@@ -264,6 +276,7 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
   const tblIndent = parseTblIndent(tblPr);
   const cellSpacing = parseCellSpacing(tblPr);
   const layout = parseTableLayout(tblPr) ?? tstyle.layout;
+  const bidiVisual = parseTableBidiVisual(tblPr) ?? tstyle.bidiVisual ?? false;
   const caption = nonEmpty(wAttr(wChild(tblPr, 'tblCaption'), 'val'));
   const description = nonEmpty(wAttr(wChild(tblPr, 'tblDescription'), 'val'));
 
@@ -297,6 +310,8 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
     if (heightTw !== undefined && heightTw > 0) row.heightPt = twipsToPt(heightTw);
     const hRule = wAttr(heightEl, 'hRule');
     if (hRule === 'exact' || hRule === 'atLeast' || hRule === 'auto') row.heightRule = hRule;
+    const revision = parseRowRevision(trPr);
+    if (revision !== undefined) row.revision = revision;
     rowBuilders.push({ row });
 
     const gridBefore = Math.max(0, parseIntAttr(wChild(trPr, 'gridBefore'), 'val') ?? 0);
@@ -508,6 +523,7 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
       cells,
       ...(row.heightPt !== undefined ? { heightPt: row.heightPt } : {}),
       ...(row.heightRule !== undefined ? { heightRule: row.heightRule } : {}),
+      ...(row.revision !== undefined ? { revision: row.revision } : {}),
     };
   });
 
@@ -529,6 +545,7 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
     ...(layout !== undefined ? { layout } : {}),
     ...(caption !== undefined ? { caption } : {}),
     ...(description !== undefined ? { description } : {}),
+    ...(bidiVisual ? { bidiVisual: true } : {}),
     ...(Object.keys(outer).length > 0 ? { borders: outer } : {}),
   };
 }

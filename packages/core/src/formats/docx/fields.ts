@@ -2,6 +2,7 @@ import type { FieldNode, InlineNode, RunStyle } from '../../ir/types.js';
 import { sanitizeHref } from '../../security/sanitize.js';
 import type { DocxContext, DocumentProperties, FieldFrame } from './context.js';
 import { toLetters, toRoman } from './numbering.js';
+import { symbolText } from './run.js';
 
 /** `\* ARABIC|ROMAN|roman|ALPHABETIC|alphabetic` number format of a `SEQ` field (§17.16.5.57). */
 export type SeqFormat = 'arabic' | 'ROMAN' | 'roman' | 'ALPHABETIC' | 'alphabetic';
@@ -35,6 +36,31 @@ export interface ParsedInstruction {
   /** `\* Upper|Lower|FirstCap|Caps` text-case switch of a document-property field. */
   readonly textCase?: 'upper' | 'lower' | 'firstCap' | 'caps';
   readonly seq?: SeqSpec;
+  /** `HYPERLINK ... \o "Tooltip"` screen tip (§17.16.5.25). */
+  readonly tooltip?: string;
+  /** `SYMBOL <code> [\f "font"]` (§17.16.5.62). */
+  readonly symbol?: SymbolSpec;
+  /** `IF <lhs> <op> <rhs> <true> [<false>]` (§17.16.5.28). */
+  readonly condition?: IfSpec;
+  /** Per-field `\* roman|ROMAN|alphabetic|ALPHABETIC|arabic` format switch on `PAGE` / `NUMPAGES` / `SECTIONPAGES` (§17.16.4.3). */
+  readonly numberFormat?: string;
+}
+
+/** A parsed `SYMBOL` instruction: the character code and the optional `\f` font. */
+export interface SymbolSpec {
+  readonly code: number;
+  readonly font?: string;
+}
+
+export type IfOperator = '=' | '==' | '<>' | '!=' | '<' | '>' | '<=' | '>=';
+
+/** A parsed simple `IF` instruction; `whenFalse` is `''` when omitted. */
+export interface IfSpec {
+  readonly lhs: string;
+  readonly op: IfOperator;
+  readonly rhs: string;
+  readonly whenTrue: string;
+  readonly whenFalse: string;
 }
 
 const DOC_PROPS: Readonly<Record<string, DocPropKey>> = {
@@ -76,6 +102,107 @@ function parseSeq(tokens: readonly string[]): SeqSpec | undefined {
   }
   if (id === undefined) return undefined;
   return { id, repeat, hide, format, ...(reset !== undefined ? { reset } : {}) };
+}
+
+const IF_OPERATORS: ReadonlySet<string> = new Set(['=', '==', '<>', '!=', '<', '>', '<=', '>=']);
+
+/** Strips one pair of surrounding double quotes left on a switch argument glued to its switch (`\f"Symbol"`). */
+function unquote(v: string): string {
+  return v.length >= 2 && v.startsWith('"') && v.endsWith('"') ? v.slice(1, -1) : v;
+}
+
+/** `SYMBOL 169 \f "Symbol" \s 12` / `SYMBOL 0x3b1`: decimal or `0x` hex code plus optional font; `undefined` when malformed. */
+function parseSymbol(tokens: readonly string[]): SymbolSpec | undefined {
+  let code: number | undefined;
+  let font: string | undefined;
+  for (let i = 1; i < tokens.length; i++) {
+    const t = tokens[i] as string;
+    if (t.startsWith('\\')) {
+      const sw = t[1]?.toLowerCase();
+      const glued = t.slice(2);
+      if (sw === 'f' || sw === 's' || sw === '*') {
+        const arg = glued !== '' ? unquote(glued) : tokens[++i];
+        if (sw === 'f' && arg !== undefined && arg !== '') font = arg;
+      }
+      continue;
+    }
+    if (code !== undefined) continue;
+    if (/^0x[0-9a-f]{1,8}$/i.test(t)) code = Number.parseInt(t.slice(2), 16);
+    else if (/^[0-9]{1,10}$/.test(t)) code = Number.parseInt(t, 10);
+    else return undefined;
+  }
+  return code === undefined ? undefined : { code, ...(font !== undefined ? { font } : {}) };
+}
+
+/** `IF` needs `<lhs> <op> <rhs> <true>` (and optionally `<false>`); switches (`\* MERGEFORMAT`) are ignored. */
+function parseIf(tokens: readonly string[]): IfSpec | undefined {
+  const args: string[] = [];
+  for (let i = 1; i < tokens.length; i++) {
+    const t = tokens[i] as string;
+    if (t.startsWith('\\')) {
+      if (t === '\\*' || t === '\\#' || t === '\\@') i++;
+      continue;
+    }
+    args.push(t);
+  }
+  const [lhs, op, rhs, whenTrue, whenFalse] = args;
+  if (lhs === undefined || op === undefined || rhs === undefined || whenTrue === undefined || !IF_OPERATORS.has(op)) return undefined;
+  return { lhs, op: op as IfOperator, rhs, whenTrue, whenFalse: whenFalse ?? '' };
+}
+
+const DECIMAL_NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+function asNumber(v: string): number | undefined {
+  const t = v.trim();
+  if (!DECIMAL_NUMBER.test(t)) return undefined;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/** Evaluates an `IF` comparison: numerically when both sides are finite decimal numbers, lexically (UTF-16 order) otherwise. */
+export function evaluateIf(spec: IfSpec): string {
+  const a = asNumber(spec.lhs);
+  const b = asNumber(spec.rhs);
+  const [l, r]: [number | string, number | string] = a !== undefined && b !== undefined ? [a, b] : [spec.lhs, spec.rhs];
+  let holds: boolean;
+  switch (spec.op) {
+    case '=':
+    case '==':
+      holds = l === r;
+      break;
+    case '<>':
+    case '!=':
+      holds = l !== r;
+      break;
+    case '<':
+      holds = l < r;
+      break;
+    case '>':
+      holds = l > r;
+      break;
+    case '<=':
+      holds = l <= r;
+      break;
+    default:
+      holds = l >= r;
+  }
+  return holds ? spec.whenTrue : spec.whenFalse;
+}
+
+/** `true` for a code point that may be shown: not a C0/C1 control, surrogate or out-of-range value. */
+function isDisplayableCodePoint(code: number): boolean {
+  if (!Number.isInteger(code) || code <= 0x1f || code > 0x10ffff) return false;
+  if (code >= 0x7f && code <= 0x9f) return false;
+  return code < 0xd800 || code > 0xdfff;
+}
+
+const SYMBOL_FONTS = /^(symbol|wingdings\b.*|webdings)$/i;
+
+/** Text of a `SYMBOL` field: `symbolText` for Symbol / Wingdings / Webdings fonts, the plain code point otherwise; `''` when not displayable. */
+export function evaluateSymbol(spec: SymbolSpec): string {
+  if (!isDisplayableCodePoint(spec.code)) return '';
+  if (spec.font !== undefined && SYMBOL_FONTS.test(spec.font.trim())) return symbolText(spec.code.toString(16), spec.font);
+  return String.fromCodePoint(spec.code);
 }
 
 /** Advances the document-wide counter of `spec.id` (`\r` restarts, `\c` repeats, otherwise +1) and returns its new value. */
@@ -183,6 +310,10 @@ export function resolveComputedField(ctx: DocxContext, instr: string, cached: re
   if (parsed.seq !== undefined) {
     const value = advanceSeq(ctx, parsed.seq);
     computed = parsed.seq.hide ? '' : formatSeq(value, parsed.seq.format);
+  } else if (parsed.symbol !== undefined) {
+    computed = evaluateSymbol(parsed.symbol);
+  } else if (parsed.condition !== undefined) {
+    computed = evaluateIf(parsed.condition);
   } else if (parsed.docPropName !== undefined) {
     const raw = lookupDocumentProperty(ctx.documentProperties, parsed.docPropName);
     computed = raw === undefined ? undefined : applyTextCase(raw, parsed.textCase);
@@ -205,16 +336,35 @@ function tokenize(instr: string): string[] {
   return tokens;
 }
 
+/** Reads `\* roman|ROMAN|alphabetic|ALPHABETIC|arabic` number format switches on `PAGE` / `NUMPAGES` (§17.16.4.3). */
+function parseFieldNumberFormat(tokens: readonly string[]): string | undefined {
+  let fmt: string | undefined;
+  for (let i = 1; i < tokens.length; i++) {
+    const t = tokens[i] as string;
+    if (!t.startsWith('\\*')) continue;
+    const raw = t.length > 2 ? t.slice(2) : (tokens[++i] ?? '');
+    const upper = raw.toUpperCase();
+    if (upper === 'ROMAN') fmt = raw === raw.toLowerCase() ? 'lowerRoman' : 'upperRoman';
+    else if (upper === 'ALPHABETIC') fmt = raw === raw.toLowerCase() ? 'lowerLetter' : 'upperLetter';
+    else if (upper === 'ARABIC') fmt = 'decimal';
+  }
+  return fmt;
+}
+
 /** Classifies a field instruction such as `PAGE \* MERGEFORMAT` or `HYPERLINK "https://x" \l "anchor"`. */
 export function parseFieldInstruction(instr: string): ParsedInstruction {
   const tokens = tokenize(instr.trim());
   const name = (tokens[0] ?? '').toUpperCase();
   switch (name) {
-    case 'PAGE':
-      return { kind: 'page', fieldType: 'page' };
+    case 'PAGE': {
+      const numberFormat = parseFieldNumberFormat(tokens);
+      return { kind: 'page', fieldType: 'page', ...(numberFormat !== undefined ? { numberFormat } : {}) };
+    }
     case 'NUMPAGES':
-    case 'SECTIONPAGES':
-      return { kind: 'numpages', fieldType: 'numpages' };
+    case 'SECTIONPAGES': {
+      const numberFormat = parseFieldNumberFormat(tokens);
+      return { kind: 'numpages', fieldType: 'numpages', ...(numberFormat !== undefined ? { numberFormat } : {}) };
+    }
     case 'CREATEDATE':
     case 'SAVEDATE': {
       const textCase = parseTextCase(tokens);
@@ -282,16 +432,29 @@ export function parseFieldInstruction(instr: string): ParsedInstruction {
       const href = target === undefined ? null : sanitizeHref(`#${target}`);
       return { kind: href === null ? 'other' : 'xref', fieldType: 'unknown', ...(href !== null ? { href } : {}) };
     }
+    case 'SYMBOL': {
+      const symbol = parseSymbol(tokens);
+      return symbol === undefined ? { kind: 'other', fieldType: 'unknown' } : { kind: 'symbol', fieldType: 'unknown', symbol };
+    }
+    case 'IF': {
+      const condition = parseIf(tokens);
+      return condition === undefined ? { kind: 'other', fieldType: 'unknown' } : { kind: 'if', fieldType: 'unknown', condition };
+    }
     case 'HYPERLINK': {
       let target: string | undefined;
       let anchor: string | undefined;
+      let tooltip: string | undefined;
       for (let i = 1; i < tokens.length; i++) {
         const t = tokens[i] as string;
         if (t === '\\l') {
           anchor = tokens[i + 1];
           i++;
+        } else if (t.toLowerCase().startsWith('\\o')) {
+          // `\o "Tooltip"`, `\o Tooltip` or the glued `\o"Tooltip"`.
+          const arg = t.length > 2 ? unquote(t.slice(2)) : tokens[++i];
+          if (arg !== undefined && arg !== '') tooltip = arg;
         } else if (t.startsWith('\\')) {
-          if (t === '\\o' || t === '\\t' || t === '\\m') i++;
+          if (t === '\\t' || t === '\\m') i++;
         } else if (target === undefined) {
           target = t;
         }
@@ -299,7 +462,7 @@ export function parseFieldInstruction(instr: string): ParsedInstruction {
       let href: string | undefined;
       if (target !== undefined) href = anchor !== undefined ? `${target}#${anchor}` : target;
       else if (anchor !== undefined) href = `#${anchor}`;
-      return { kind: 'hyperlink', fieldType: 'unknown', ...(href !== undefined ? { href } : {}) };
+      return { kind: 'hyperlink', fieldType: 'unknown', ...(href !== undefined ? { href } : {}), ...(tooltip !== undefined ? { tooltip } : {}) };
     }
     default:
       return { kind: 'other', fieldType: 'unknown' };
@@ -359,6 +522,7 @@ function classifyFrame(frame: FieldFrame): void {
   const parsed = parseFieldInstruction(frame.instr);
   frame.kind = parsed.kind;
   if (parsed.href !== undefined) frame.href = parsed.href;
+  if (parsed.tooltip !== undefined) frame.tooltip = parsed.tooltip;
 }
 
 export function separateField(ctx: DocxContext): void {
@@ -373,17 +537,18 @@ export function buildFieldNodes(ctx: DocxContext, frame: FieldFrame): InlineNode
   if (frame.kind === 'page' || frame.kind === 'numpages' || frame.kind === 'date') {
     const cachedText = textOfNodes(frame.swallowed);
     const text = cachedText !== '' || frame.kind !== 'date' ? cachedText : computedDateText(ctx, frame.instr);
-    const fieldType = parseFieldInstruction(frame.instr).fieldType;
+    const parsed = parseFieldInstruction(frame.instr);
     return [
       {
         kind: 'field',
-        fieldType,
+        fieldType: parsed.fieldType,
         fallbackText: text !== '' ? text : frame.kind === 'date' ? '' : '1',
         style: firstStyle(frame.swallowed),
+        ...(parsed.numberFormat !== undefined ? { numberFormat: parsed.numberFormat } : {}),
       },
     ];
   }
-  if (frame.kind === 'docprop' || frame.kind === 'seq') {
+  if (frame.kind === 'docprop' || frame.kind === 'seq' || frame.kind === 'symbol' || frame.kind === 'if') {
     return resolveComputedField(ctx, frame.instr, frame.swallowed, frame.style ?? {});
   }
   if (frame.kind === 'xref') {
@@ -408,6 +573,7 @@ export function buildFieldNodes(ctx: DocxContext, frame: FieldFrame): InlineNode
         href,
         external: !href.startsWith('#'),
         children: unwrapNestedLinks(frame.swallowed),
+        ...(frame.tooltip !== undefined ? { tooltip: frame.tooltip } : {}),
       },
     ];
   }

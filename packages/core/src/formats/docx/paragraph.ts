@@ -8,7 +8,7 @@ import { computedDateText, emitInline, flushSwallowingFields, parseFieldInstruct
 import { convertMathElement } from './math.js';
 import { type ParagraphState, parseRun, pickAlternateContent } from './run.js';
 import { markerRunStyle } from './numbering.js';
-import { headingLevelOf, mergeRunProps, parseParagraphProps, parseRunProps, resolveParagraphProps, resolveRunStyle, toParagraphStyle } from './styles.js';
+import { headingLevelOf, mergeRunProps, parseParagraphProps, parseRunProps, resolveParagraphProps, resolveRunStyle, resolveStyleChain, toParagraphStyle, type NumPr } from './styles.js';
 
 const SILENT_SKIP: ReadonlySet<string> = new Set([
   'pPr',
@@ -81,10 +81,11 @@ function parseSimpleField(el: XmlElement, ctx: DocxContext, ps: ParagraphState, 
       fieldType: parsed.fieldType,
       fallbackText: text !== '' ? text : parsed.kind === 'date' ? '' : '1',
       style: first?.kind === 'text' ? first.style : {},
+      ...(parsed.numberFormat !== undefined ? { numberFormat: parsed.numberFormat } : {}),
     });
     return;
   }
-  if (parsed.kind === 'docprop' || parsed.kind === 'seq') {
+  if (parsed.kind === 'docprop' || parsed.kind === 'seq' || parsed.kind === 'symbol' || parsed.kind === 'if') {
     // No cached runs: synthesise the value (document property / sequence number) in the paragraph's style.
     const first = children.find((c) => c.kind === 'text');
     const style = first?.kind === 'text' ? first.style : resolveRunStyle(ctx.styles, { paragraphStyleId: ps.styleId, table: ctx.table }).style;
@@ -101,7 +102,13 @@ function parseSimpleField(el: XmlElement, ctx: DocxContext, ps: ParagraphState, 
   } else if (parsed.kind === 'hyperlink') {
     const href = parsed.href === undefined ? null : sanitizeHref(parsed.href);
     if (href !== null) {
-      emitInline(ctx, out, { kind: 'hyperlink', href, external: !href.startsWith('#'), children: unwrapNestedLinks(children) });
+      emitInline(ctx, out, {
+        kind: 'hyperlink',
+        href,
+        external: !href.startsWith('#'),
+        children: unwrapNestedLinks(children),
+        ...(parsed.tooltip !== undefined ? { tooltip: parsed.tooltip } : {}),
+      });
       return;
     }
     ctx.diagnostics.warn('UNSAFE_HREF', ctx.partPath, 'Removed a hyperlink with a disallowed target');
@@ -197,7 +204,7 @@ function parseInlineElement(el: XmlElement, ctx: DocxContext, ps: ParagraphState
 
 function borderEdgesEqual(a: BorderEdge | undefined, b: BorderEdge | undefined): boolean {
   if (a === undefined || b === undefined) return a === b;
-  return a.style === b.style && a.widthPt === b.widthPt && a.color === b.color;
+  return a.style === b.style && a.widthPt === b.widthPt && a.color === b.color && a.spacePt === b.spacePt && a.shadow === b.shadow;
 }
 
 function revisionsEqual(a: RunRevision | undefined, b: RunRevision | undefined): boolean {
@@ -231,6 +238,7 @@ function runStylesEqual(a: RunStyle, b: RunStyle): boolean {
     a.baselineShiftPt === b.baselineShiftPt &&
     a.textScalePct === b.textScalePct &&
     a.textEffect === b.textEffect &&
+    a.webHidden === b.webHidden &&
     borderEdgesEqual(a.border, b.border)
   );
 }
@@ -281,6 +289,20 @@ export interface ParagraphResult {
   readonly hoisted: readonly BlockNode[];
 }
 
+/**
+ * Effective list reference of a paragraph. When neither direct formatting nor the style cascade names a `numId`, a
+ * `w:lvl/w:pStyle` (§17.9.10) binding of the paragraph style (or the nearest `basedOn` ancestor) supplies numId and ilvl.
+ */
+function effectiveNumPr(ctx: DocxContext, cascaded: NumPr | undefined, direct: NumPr | undefined, styleId: string | undefined): NumPr | undefined {
+  if (cascaded?.numId !== undefined || styleId === undefined) return cascaded;
+  const chain = resolveStyleChain(ctx.styles, styleId);
+  for (let i = chain.length - 1; i >= 0; i--) {
+    const bound = ctx.numbering.styleBinding((chain[i] as { id: string }).id);
+    if (bound !== undefined) return { numId: bound.numId, ilvl: direct?.ilvl ?? bound.ilvl };
+  }
+  return cascaded;
+}
+
 export function parseParagraph(el: XmlElement, ctx: DocxContext): ParagraphResult {
   const pPrEl = wChild(el, 'pPr');
   const direct = parseParagraphProps(pPrEl, ctx.theme);
@@ -290,9 +312,10 @@ export function parseParagraph(el: XmlElement, ctx: DocxContext): ParagraphResul
   const effectiveStyleId = direct.styleId ?? ctx.styles.defaultParagraphStyleId;
 
   let list: ParagraphBlock['list'];
-  const numId = props.numPr?.numId;
+  const numPr = effectiveNumPr(ctx, props.numPr, direct.numPr, effectiveStyleId);
+  const numId = numPr?.numId;
   if (numId !== undefined && numId !== '0') {
-    const marker = ctx.numbering.next(numId, props.numPr?.ilvl ?? 0);
+    const marker = ctx.numbering.next(numId, numPr?.ilvl ?? 0);
     if (marker) {
       list = marker.meta;
       // §17.3.1.29: the paragraph mark's `w:pPr/w:rPr` is the base layer of the list marker; `w:lvl/w:rPr` wins where explicit.

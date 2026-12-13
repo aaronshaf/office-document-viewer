@@ -14,6 +14,10 @@ const STAGE = '[data-testid="document-stage"]';
  * run colours in real-world academic documents are not ours to police.
  */
 async function expectNoSeriousAxeViolations(page: Page, context: string): Promise<void> {
+  // Wait for active theme/color CSS transitions to finish so axe never reads mid-fade gray frames.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+  );
   const shell = await new AxeBuilder({ page })
     // Scrollable `<main>` fails a Safari-focused keyboard rule (pre-existing in apps/viewer).
     .disableRules(['scrollable-region-focusable'])

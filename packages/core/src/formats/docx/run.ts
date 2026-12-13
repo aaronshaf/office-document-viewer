@@ -44,12 +44,18 @@ function styleForText(
   eastAsia: string | undefined,
   cs: string | undefined,
   csOverrides?: ComplexScriptOverrides,
+  languageCs?: string,
+  languageEa?: string,
 ): RunStyle {
-  if (eastAsia !== undefined && CJK_RE.test(text)) return { ...base, fontFamily: eastAsia };
+  if (eastAsia !== undefined && CJK_RE.test(text)) {
+    return { ...base, fontFamily: eastAsia, ...(languageEa !== undefined ? { language: languageEa } : {}) };
+  }
+  if (languageEa !== undefined && CJK_RE.test(text)) return { ...base, language: languageEa };
   if (CS_RE.test(text)) {
     // §17.3.2: complex-script characters take `bCs` / `iCs` / `szCs` (an RTL run already has them applied).
     const styled = base.direction === 'rtl' ? base : applyComplexScriptStyle(base, csOverrides);
-    return cs !== undefined ? { ...styled, fontFamily: cs } : styled;
+    const langStyled = languageCs !== undefined ? { ...styled, language: languageCs } : styled;
+    return cs !== undefined ? { ...langStyled, fontFamily: cs } : langStyled;
   }
   return base;
 }
@@ -174,7 +180,7 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
     emitInline(ctx, out, {
       kind: 'text',
       text,
-      style: styleForText(resolved.style, text, resolved.eastAsiaFont, resolved.csFont, resolved.cs),
+      style: styleForText(resolved.style, text, resolved.eastAsiaFont, resolved.csFont, resolved.cs, resolved.languageCs, resolved.languageEa),
       ...(ps.revision !== undefined ? { revision: ps.revision } : {}),
       ...commentAnchor(ctx),
     });
@@ -198,7 +204,12 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
           break;
         case 'tab':
           flush();
-          if (!resolved.hidden) emitInline(ctx, out, { kind: 'tab' });
+          if (!resolved.hidden) {
+            emitInline(ctx, out, {
+              kind: 'tab',
+              ...(resolved.style.webHidden ? { webHidden: true } : {}),
+            });
+          }
           break;
         case 'ptab': {
           flush();
@@ -209,6 +220,7 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
             kind: 'tab',
             ...(alignment !== undefined ? { alignment } : {}),
             ...(leader !== undefined ? { leader } : {}),
+            ...(resolved.style.webHidden ? { webHidden: true } : {}),
           });
           break;
         }

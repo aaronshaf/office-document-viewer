@@ -17,6 +17,8 @@ export interface NumLevel {
   readonly suff: 'tab' | 'space' | 'nothing';
   readonly pPr: ParaProps;
   readonly rPr: RunProps;
+  /** `w:lvl/w:pStyle` (§17.9.10): the paragraph style bound to this level. */
+  readonly pStyle?: string;
 }
 
 export interface AbstractNum {
@@ -31,12 +33,23 @@ export interface NumInstance {
   readonly levelOverrides: ReadonlyMap<number, NumLevel>;
 }
 
+/** The list level a paragraph style is bound to through `w:lvl/w:pStyle`. */
+export interface StyleNumBinding {
+  readonly numId: string;
+  readonly ilvl: number;
+}
+
 export interface NumberingDefinitions {
   readonly abstractNums: ReadonlyMap<string, AbstractNum>;
   readonly nums: ReadonlyMap<string, NumInstance>;
+  /**
+   * Reverse lookup of `w:lvl/w:pStyle` (§17.9.10): styleId → the first `w:num` (in document order) that instantiates
+   * the abstractNum declaring the level, plus that level's `ilvl`. Absent on hand-built definitions.
+   */
+  readonly styleToNumPr?: ReadonlyMap<string, StyleNumBinding>;
 }
 
-export const EMPTY_NUMBERING: NumberingDefinitions = { abstractNums: new Map(), nums: new Map() };
+export const EMPTY_NUMBERING: NumberingDefinitions = { abstractNums: new Map(), nums: new Map(), styleToNumPr: new Map() };
 
 function parseLevel(el: XmlElement, theme: Theme | undefined): NumLevel | undefined {
   const ilvl = parseIntAttr(el, 'ilvl');
@@ -44,6 +57,7 @@ function parseLevel(el: XmlElement, theme: Theme | undefined): NumLevel | undefi
   const suff = wVal(wChild(el, 'suff'));
   const restart = parseIntAttr(wChild(el, 'lvlRestart'), 'val');
   const lgl = wChild(el, 'isLgl');
+  const pStyle = wVal(wChild(el, 'pStyle'));
   return {
     ilvl,
     start: parseIntAttr(wChild(el, 'start'), 'val') ?? 1,
@@ -54,6 +68,7 @@ function parseLevel(el: XmlElement, theme: Theme | undefined): NumLevel | undefi
     pPr: parseParagraphProps(wChild(el, 'pPr'), theme),
     rPr: parseRunProps(wChild(el, 'rPr'), theme),
     ...(restart !== undefined ? { lvlRestart: restart } : {}),
+    ...(pStyle !== undefined && pStyle !== '' ? { pStyle } : {}),
   };
 }
 
@@ -92,7 +107,24 @@ export function parseNumbering(xml: string, theme: Theme | undefined, part = 'wo
     }
     nums.set(numId, { numId, abstractNumId, startOverrides, levelOverrides });
   }
-  return { abstractNums, nums };
+  return { abstractNums, nums, styleToNumPr: buildStyleBindings(abstractNums, nums) };
+}
+
+/** §17.9.10: each `w:lvl/w:pStyle` binds its style to (first instantiating `w:num`, level); the first binding of a style wins. */
+function buildStyleBindings(abstractNums: ReadonlyMap<string, AbstractNum>, nums: ReadonlyMap<string, NumInstance>): ReadonlyMap<string, StyleNumBinding> {
+  const firstNumOf = new Map<string, string>();
+  for (const num of nums.values()) {
+    if (!firstNumOf.has(num.abstractNumId)) firstNumOf.set(num.abstractNumId, num.numId);
+  }
+  const out = new Map<string, StyleNumBinding>();
+  for (const abs of abstractNums.values()) {
+    const numId = firstNumOf.get(abs.id);
+    if (numId === undefined) continue;
+    for (const level of [...abs.levels.values()].sort((a, b) => a.ilvl - b.ilvl)) {
+      if (level.pStyle !== undefined && !out.has(level.pStyle)) out.set(level.pStyle, { numId, ilvl: Math.max(0, Math.min(8, level.ilvl)) });
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -237,6 +269,11 @@ export class NumberingState {
 
   private levelFor(num: NumInstance, abs: AbstractNum | undefined, ilvl: number): NumLevel | undefined {
     return num.levelOverrides.get(ilvl) ?? abs?.levels.get(ilvl);
+  }
+
+  /** The list level bound to paragraph style `styleId` via `w:lvl/w:pStyle` (§17.9.10), if any. */
+  styleBinding(styleId: string): StyleNumBinding | undefined {
+    return this.defs.styleToNumPr?.get(styleId);
   }
 
   next(numId: string, ilvlIn: number): ListMarker | undefined {

@@ -412,4 +412,14 @@ describe('corpus smoke — export & diff', () => {
     expect(haystack).toMatch(/INSERTEDWORD/);
     expect(haystack).toMatch(/DELETEDPARAGRAPHONLY/);
   });
+
+  it('preserves punctuation and table-cell separators losslessly in modified diffs', () => {
+    const a = flowFromBlocks([para('8u | 8u — Hello, world! (2025)')]);
+    const b = flowFromBlocks([para('8u | 9v — Hello, world! (2026)')]);
+    const diff = diffFlowDocuments(a, b);
+    expect(diff.blocks).toHaveLength(1);
+    expect(diff.blocks[0]?.kind).toBe('modified');
+    expect(reconstructBefore(diff.blocks)).toBe('8u | 8u — Hello, world! (2025)');
+    expect(reconstructAfter(diff.blocks)).toBe('8u | 9v — Hello, world! (2026)');
+  });
 });

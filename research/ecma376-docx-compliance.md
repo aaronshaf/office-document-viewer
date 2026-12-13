@@ -1,6 +1,6 @@
 # ECMA-376 / ISO 29500 DOCX compliance matrix
 
-Living reference for the **51 executable conformance clauses** in `tools/validation/src/spec/runSpecCompliance.ts` (`pnpm validate:spec`). Each clause is a synthetic or corpus fixture parsed with `@office-document-viewer/core`, IR-checked, and (where noted) rendered with `@office-document-viewer/renderer`.
+Living reference for the **60 executable conformance clauses** in `tools/validation/src/spec/runSpecCompliance.ts` (`pnpm validate:spec`). Each clause is a synthetic or corpus fixture parsed with `@office-document-viewer/core`, IR-checked, and (where noted) rendered with `@office-document-viewer/renderer`. Round 5 adds numbering-style binding, language tags, tooltips, RTL tables, row revisions, section parity breaks, border spacing/shadow, SYMBOL/IF fields, per-field Roman page numbers, plus corrected **print-vs-web** `w:webHidden` semantics (TOC page numbers visible in `page-sheet` / paginated layout).
 
 ## Executable clause index
 
@@ -40,7 +40,7 @@ Living reference for the **51 executable conformance clauses** in `tools/validat
 | 32 | `WML-§17.3.1.5` | Part 1 §17.3.1.5 | `w:pBdr/w:between` consecutive paragraph box border merging | `packages/core/src/formats/docx/blocks.ts`, `styles.ts` |
 | 33 | `WML-§17.3.1.33` | Part 1 §17.3.1.33 | `beforeAutospacing` / `afterAutospacing` vs explicit overrides | `packages/core/src/formats/docx/styles.ts` |
 | 34 | `WML-§17.3.2.CS` | Part 1 §17.3.2.2/17/39 | Complex-script `w:bCs`, `w:iCs`, `w:szCs` on RTL runs | `packages/core/src/formats/docx/styles.ts`, `run.ts` |
-| 35 | `WML-§17.3.2.44` | Part 1 §17.3.2.44 | `w:webHidden` run omission matching `w:vanish` | `packages/core/src/formats/docx/styles.ts`, `run.ts` |
+| 35 | `WML-§17.3.2.44` | Part 1 §17.3.2.44 | `w:webHidden` preserved in page-sheet (`.odv-web-hidden`); hidden only in reflow via CSS; `w:vanish` still omitted | `packages/core/src/formats/docx/styles.ts`, `run.ts`, `packages/renderer/src/html.ts`, `css.ts` |
 | 36 | `WML-§17.3.1.31` | Part 1 §17.3.1.31 | `w:shd pctNN` pattern tint blending across fg/bg & theme colors | `packages/core/src/formats/docx/styles.ts` |
 | 37 | `WML-§17.3.1.29` | Part 1 §17.3.1.29 | `w:pPr/w:rPr` paragraph-mark styling inherited beneath list marker `rPr` | `packages/core/src/formats/docx/paragraph.ts`, `numbering.ts` |
 | 38 | `WML-§17.3.2.35` | Part 1 §17.3.2.35 | `w:rPr/w:spacing` signed character letter-spacing cascade & CSS | `packages/core/src/formats/docx/styles.ts`, `packages/renderer/src/html.ts` |
@@ -57,6 +57,15 @@ Living reference for the **51 executable conformance clauses** in `tools/validat
 | 49 | `WML-§17.3.3.1` | Part 1 §17.3.3.1 / §17.3.3.18 / §17.3.3.29 | Float-clearing `<w:br w:clear="all"/>`, non-breaking & soft hyphens | `packages/core/src/formats/docx/run.ts`, `packages/renderer/src/html.ts` |
 | 50 | `WML-§17.6.12` | Part 1 §17.6.12 & §17.6.23 | Section `w:pgNumType/@w:fmt` (`lowerRoman`) & `w:vAlign="center"` title pages | `packages/core/src/formats/docx/sections.ts`, `packages/renderer/src/html.ts` |
 | 51 | `WML-§17.16.5.Custom` | Part 1 §17.16.5 & Part 2 `custom.xml` | `docProps/custom.xml` `DOCPROPERTY`, `CREATEDATE`, & `SAVEDATE` fields | `packages/core/src/formats/docx/index.ts`, `fields.ts` |
+| 52 | `WML-§17.9.10` | Part 1 §17.9.10 | `w:lvl/w:pStyle` reverse binding, `basedOn` inheritance, `numId="0"` suppression | `packages/core/src/formats/docx/numbering.ts`, `paragraph.ts` |
+| 53 | `WML-§17.3.2.20` | Part 1 §17.3.2.20 | `w:rPr/w:lang` BCP-47 cascade (`val`/`bidi`/`eastAsia`) + HTML `lang` + doc language fallback | `packages/core/src/formats/docx/styles.ts`, `packages/renderer/src/html.ts` |
+| 54 | `WML-§17.16.22` | Part 1 §17.16.22 | `w:hyperlink/@w:tooltip` & `HYPERLINK \\o` → HTML `title` | `packages/core/src/formats/docx/paragraph.ts`, `hyperlink.ts`, `fields.ts` |
+| 55 | `WML-§17.4.1` | Part 1 §17.4.1 / §17.4.6 | `w:tblPr/w:bidiVisual` RTL table cascade → `dir="rtl"` | `packages/core/src/formats/docx/table.ts`, `styles.ts`, `packages/renderer/src/html.ts` |
+| 56 | `WML-§17.13.5` | Part 1 §17.13.5 | `w:trPr/w:ins` & `w:trPr/w:del` row revisions (markup vs final) | `packages/core/src/formats/docx/table.ts`, `packages/renderer/src/html.ts` |
+| 57 | `WML-§17.6.22` | Part 1 §17.6.22 & §17.6.7 | `w:sectPr/w:type` `oddPage`/`evenPage` parity pages + `w:lnNumType` line numbering | `packages/core/src/formats/docx/sections.ts`, `packages/paginator/src/paginate.ts` |
+| 58 | `WML-§17.3.1.24` | Part 1 §17.3.1.24 | `w:pBdr` `@w:space` padding & `@w:shadow` drop-shadow CSS | `packages/core/src/formats/docx/styles.ts`, `packages/renderer/src/html.ts` |
+| 59 | `WML-§17.16.5.SymIf` | Part 1 §17.16.5 | `SYMBOL` glyph decoding & `IF` numeric/lexical conditional fields | `packages/core/src/formats/docx/fields.ts` |
+| 60 | `WML-§17.16.4.3` | Part 1 §17.16.4.3 | `PAGE \\* roman` / `NUMPAGES \\* ROMAN` per-field formats + `ucl-thesis-template.docx` Roman footers | `packages/core/src/formats/docx/fields.ts`, `packages/renderer/src/html.ts`, corpus `tools/validation/corpus/academic/` |
 
 ## Formal verification & mutation audit
 
@@ -64,12 +73,14 @@ Living reference for the **51 executable conformance clauses** in `tools/validat
 |---------|---------------------------|-------|
 | `packages/core/src/formats/docx/numbering.ts` | **286/286 (100%)** | Spock + oracle-backed level formats |
 | `packages/core/src/formats/docx/math.ts` | **537/549 (97.8%)** | OMML → sanitized MathML + plain-text fallback oracle (`47` tests) |
+| `packages/core/src/formats/docx/fields.ts` | **721/741 (97.3%)** | Field instruction parser, SEQ/IF/SYMBOL/DOCPROPERTY, lifecycle & sanitization oracle (`35` tests, `0` unowned) |
 | `packages/core/src/formats/docx/table.ts` | **531/560 (94.8%)** | Remaining gaps: exotic conditional borders / rare `w:tblLook` combos |
 | `packages/paginator/src/paginate.ts` | **375/404 (92.8%)** | Column slicing & widow/orphan heuristics |
 | `packages/core/src/formats/docx/styles.ts` | **16 known gaps** | Mostly theme tint edge cases & legacy VML style bridges |
 | Spock models | **7/7** | `specs/load_coordinator`, `specs/paginator`, `specs/asset_registry` (+ trace harness) |
 | Tear concurrency | **80/80** passes @ 40 runs (precommit) / 500 (nightly) | `coordinator.tear.ts`, `assets.tear.ts` |
 | Document corpus gate | **66** documents min (`tools/validation/coverage/baseline.json`) | `pnpm validate:coverage` |
+| Corpus text conservation | **35** `.docx` files ≥ **98%** word recall (`page-sheet`) | `tools/validation/tests/corpusConservation.test.ts` |
 | LibreOffice oracle | **40** scored DOCX fixtures | `pnpm validate:oracle` nightly / validation-area nightly |
 
 CI: `validate:spec` runs on changes to **core**, **paginator**, **renderer**, or **validation** (`tools/validation/src/ci/runAffected.ts`).

@@ -9,7 +9,7 @@ import type { StyleSheet, TableLayer } from './styles.js';
 export interface FieldFrame {
   instr: string;
   phase: 'instr' | 'result';
-  kind: 'page' | 'numpages' | 'date' | 'hyperlink' | 'xref' | 'docprop' | 'seq' | 'other';
+  kind: 'page' | 'numpages' | 'date' | 'hyperlink' | 'xref' | 'docprop' | 'seq' | 'symbol' | 'if' | 'other';
   /** Result nodes captured instead of emitted (page/numpages/date/hyperlink fields). */
   swallowed: InlineNode[];
   href?: string;

@@ -226,10 +226,10 @@ function jaccard(a: string, b: string): number {
   return union === 0 ? 0 : inter / union;
 }
 
-/** Tokenize keeping words and whitespace runs for lossless reconstruction. */
+/** Tokenize keeping words, whitespace, and punctuation runs for lossless reconstruction. */
 function tokenizeWords(text: string): string[] {
   const tokens: string[] = [];
-  const re = /[\p{L}\p{N}]+|\s+/gu;
+  const re = /[\p{L}\p{N}]+|\s+|[^\p{L}\p{N}\s]+/gu;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) !== null) tokens.push(m[0]!);
   return tokens;

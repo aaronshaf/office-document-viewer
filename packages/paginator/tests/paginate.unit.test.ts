@@ -268,6 +268,73 @@ describe('paginateDocument', () => {
     const r = paginateDocument(two, fixed);
     expect(r.pages.map((p) => [p.sectionId, p.pageNumber, p.totalPages])).toEqual([['s1', 7, 2], ['s2', 8, 2]]);
   });
+
+  it('oddPage section break skips an even page after a one-page prior section', () => {
+    const two: FlowDocumentIR = {
+      ...doc([]),
+      sections: [
+        { id: 's1', pageSetup: setup(172), blocks: [para('a')] },
+        { id: 's2', pageSetup: setup(172, { sectionType: 'oddPage' }), blocks: [para('b')] },
+      ],
+    };
+    const r = paginateDocument(two, fixed);
+    expect(r.pages).toHaveLength(3);
+    expect(r.pages.map((p) => [p.pageNumber, p.totalPages, texts(p.blocks)])).toEqual([
+      [1, 3, ['a']],
+      [2, 3, []],
+      [3, 3, ['b']],
+    ]);
+  });
+
+  it('oddPage section break needs no skip when the next page is already odd', () => {
+    const two: FlowDocumentIR = {
+      ...doc([]),
+      sections: [
+        { id: 's1', pageSetup: setup(172), blocks: Array.from({ length: 6 }, (_, i) => para(`p${i}`)) },
+        { id: 's2', pageSetup: setup(172, { sectionType: 'oddPage' }), blocks: [para('b')] },
+      ],
+    };
+    const r = paginateDocument(two, fixed);
+    expect(r.pages).toHaveLength(3);
+    const s2Start = r.pages.find((p) => texts(p.blocks).includes('b'));
+    expect(s2Start?.pageNumber).toBe(3);
+    expect(r.pages.every((p) => p.totalPages === 3)).toBe(true);
+  });
+
+  it('evenPage section break skips an odd page after a two-page prior section', () => {
+    const two: FlowDocumentIR = {
+      ...doc([]),
+      sections: [
+        { id: 's1', pageSetup: setup(172), blocks: Array.from({ length: 6 }, (_, i) => para(`p${i}`)) },
+        { id: 's2', pageSetup: setup(172, { sectionType: 'evenPage' }), blocks: [para('b')] },
+      ],
+    };
+    const r = paginateDocument(two, fixed);
+    expect(r.pages).toHaveLength(4);
+    const s2Start = r.pages.find((p) => texts(p.blocks).includes('b'));
+    expect(s2Start?.pageNumber).toBe(4);
+    expect(r.pages[2]).toMatchObject({ pageNumber: 3, blocks: [] });
+    expect(r.pages.every((p) => p.totalPages === 4)).toBe(true);
+  });
+
+  it('pageNumberStart overrides oddPage parity adjustment', () => {
+    const two: FlowDocumentIR = {
+      ...doc([]),
+      sections: [
+        { id: 's1', pageSetup: setup(172), blocks: [para('a')] },
+        {
+          id: 's2',
+          pageSetup: setup(172, { sectionType: 'oddPage', pageNumberStart: 1 }),
+          blocks: [para('b')],
+        },
+      ],
+    };
+    const r = paginateDocument(two, fixed);
+    expect(r.pages.map((p) => [p.pageNumber, texts(p.blocks)])).toEqual([
+      [1, ['a']],
+      [1, ['b']],
+    ]);
+  });
 });
 
 function paragraphLineCount(p: ParagraphBlock): number {

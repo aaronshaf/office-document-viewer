@@ -80,6 +80,19 @@ export function parseDefaultTabStop(settingsRoot: XmlElement | undefined): numbe
   return twips !== undefined && twips > 0 ? twipsToPt(twips) : undefined;
 }
 
+/** `w:lnNumType` (§17.6.7): `countBy` is a positive interval (default 1), `start` a non-negative first number (default 1), `restart` defaults to `newPage`. */
+function parseLineNumbering(el: XmlElement | undefined): PageSetup['lineNumbering'] {
+  if (el === undefined) return undefined;
+  const countBy = parseIntAttr(el, 'countBy');
+  const start = parseIntAttr(el, 'start');
+  const restart = wAttr(el, 'restart');
+  return {
+    countBy: countBy !== undefined && countBy > 0 ? countBy : 1,
+    start: start !== undefined && start >= 0 ? start : 1,
+    restart: restart === 'newSection' || restart === 'continuous' ? restart : 'newPage',
+  };
+}
+
 /** Parses `w:pgBorders` (top/right/bottom/left); edges that are `none` are dropped. */
 function parsePageBorders(pgBorders: XmlElement | undefined, theme: Theme | undefined): BoxBorders | undefined {
   if (pgBorders === undefined) return undefined;
@@ -150,7 +163,11 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
   const space = parseIntAttr(colsEl, 'space');
   const sepRaw = wAttr(colsEl, 'sep');
   const colRule = sepRaw !== undefined && sepRaw !== '0' && sepRaw.toLowerCase() !== 'false' && sepRaw.toLowerCase() !== 'off';
-  const continuous = wAttr(wChild(sectPr, 'type'), 'val') === 'continuous';
+  const typeRaw = wAttr(wChild(sectPr, 'type'), 'val');
+  const sectionType: PageSetup['sectionType'] =
+    typeRaw === 'nextPage' || typeRaw === 'continuous' || typeRaw === 'nextColumn' || typeRaw === 'evenPage' || typeRaw === 'oddPage' ? typeRaw : undefined;
+  const continuous = sectionType === 'continuous';
+  const lineNumbering = parseLineNumbering(wChild(sectPr, 'lnNumType'));
   const titlePg = wChild(sectPr, 'titlePg');
   const pgNumType = wChild(sectPr, 'pgNumType');
   const start = parseIntAttr(pgNumType, 'start');
@@ -181,6 +198,8 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
       ...(space !== undefined && space >= 0 ? { columnGapPt: twipsToPt(space) } : {}),
       ...(colRule ? { columnRule: true } : {}),
       ...(continuous ? { continuous: true } : {}),
+      ...(sectionType !== undefined ? { sectionType } : {}),
+      ...(lineNumbering !== undefined ? { lineNumbering } : {}),
       ...(pageBorders !== undefined ? { pageBorders } : {}),
       ...(backgroundColor !== undefined ? { backgroundColor } : {}),
       ...(defaultTabStopPt !== undefined ? { defaultTabStopPt } : {}),

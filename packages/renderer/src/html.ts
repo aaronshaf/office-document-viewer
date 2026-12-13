@@ -17,6 +17,7 @@ import type {
   TabStop,
   TextAlignment,
 } from '@office-document-viewer/core';
+import { formatNumber } from '@office-document-viewer/core';
 import type { PaginatedDocumentIR } from '@office-document-viewer/paginator';
 
 import type { OdvTheme } from './css.js';
@@ -406,11 +407,24 @@ function paragraphStyleCss(style: ParagraphStyle): string {
   if (style.suppressHyphens === true) {
     parts.push('hyphens: none');
   }
-  if (style.indentLeftPt !== undefined) {
-    parts.push(`padding-left: ${pt(style.indentLeftPt)}`);
+  // §17.3.1.2 `w:space`: the gap between text and its border. Left/right gaps are added onto the
+  // indent so the paragraph's indentation is not overwritten by the border padding.
+  const borders = style.borders;
+  const spaceTop = borderSpacePt(borders?.top);
+  const spaceRight = borderSpacePt(borders?.right);
+  const spaceBottom = borderSpacePt(borders?.bottom);
+  const spaceLeft = borderSpacePt(borders?.left);
+  if (spaceTop > 0) {
+    parts.push(`padding-top: ${pt(spaceTop)}`);
   }
-  if (style.indentRightPt !== undefined) {
-    parts.push(`padding-right: ${pt(style.indentRightPt)}`);
+  if (style.indentLeftPt !== undefined || spaceLeft > 0) {
+    parts.push(`padding-left: ${pt(roundPt((style.indentLeftPt ?? 0) + spaceLeft))}`);
+  }
+  if (style.indentRightPt !== undefined || spaceRight > 0) {
+    parts.push(`padding-right: ${pt(roundPt((style.indentRightPt ?? 0) + spaceRight))}`);
+  }
+  if (spaceBottom > 0) {
+    parts.push(`padding-bottom: ${pt(spaceBottom)}`);
   }
   if (style.firstLineIndentPt !== undefined) {
     parts.push(`text-indent: ${pt(style.firstLineIndentPt)}`);
@@ -418,14 +432,26 @@ function paragraphStyleCss(style: ParagraphStyle): string {
   if (style.backgroundColor !== undefined) {
     parts.push(`background-color: ${style.backgroundColor}`);
   }
-  const borderCss = bordersToCss(style.borders);
+  const borderCss = bordersToCss(borders);
   if (borderCss) {
     parts.push(borderCss);
+  }
+  if (borders !== undefined && Object.values(borders).some((edge) => edge?.shadow === true)) {
+    parts.push('box-shadow: 2pt 2pt 0 rgba(0, 0, 0, 0.25)');
   }
   if (style.direction !== undefined) {
     parts.push(`direction: ${style.direction}`);
   }
   return parts.join('; ');
+}
+
+/** Border `w:space` padding in points; absent or non-positive values contribute nothing. */
+function borderSpacePt(edge: BorderEdge | undefined): number {
+  return edge?.spacePt !== undefined && edge.spacePt > 0 ? roundPt(edge.spacePt) : 0;
+}
+
+function roundPt(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 interface RenderContext {
@@ -435,6 +461,8 @@ interface RenderContext {
   readonly showMarkup: boolean;
   readonly pageNumber?: number;
   readonly totalPages?: number;
+  /** §17.6.12 `pgNumType/@fmt` of the enclosing section, applied to PAGE / NUMPAGES field results. */
+  readonly pageNumberFormat?: string | undefined;
   outline: OutlineItem[];
   headingSlugCounts: Map<string, number>;
   seenCommentRefs: Set<string>;
@@ -445,12 +473,28 @@ interface RenderContext {
   inlineContainerHasLightBg: boolean;
 }
 
+/** §17.3.2.20 `w:lang` values: a BCP-47 tag (language subtag plus optional script/region/variant subtags). */
+const BCP47_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+
+/** Emits a validated `lang` attribute (WCAG 3.1.2, CSS `hyphens`), or nothing for absent/invalid tags. */
+function langAttr(lang: string | undefined): string {
+  if (lang === undefined || !BCP47_PATTERN.test(lang)) {
+    return '';
+  }
+  return ` lang="${escapeAttr(lang)}"`;
+}
+
+function formatPageFieldNumber(value: number, format: string | undefined): string {
+  return format ? formatNumber(value, format) : String(value);
+}
+
 function resolveFieldText(node: Extract<InlineNode, { kind: 'field' }>, ctx: RenderContext): string {
+  const fmt = node.numberFormat ?? ctx.pageNumberFormat;
   if (node.fieldType === 'page' && ctx.pageNumber !== undefined) {
-    return String(ctx.pageNumber);
+    return formatPageFieldNumber(ctx.pageNumber, fmt);
   }
   if (node.fieldType === 'numpages' && ctx.totalPages !== undefined) {
-    return String(ctx.totalPages);
+    return formatPageFieldNumber(ctx.totalPages, fmt);
   }
   return node.fallbackText;
 }
@@ -572,10 +616,12 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       }
       const css = runStyleCss(node.style, ctx.fonts, ctx);
       const dir = dirAttr(node.style.direction);
+      const lang = langAttr(node.style.language);
+      const webHiddenCls = node.style.webHidden === true ? ' class="odv-web-hidden"' : '';
       const escaped = escapeHtml(node.text);
       const inner =
-        css.length > 0 || dir.length > 0
-          ? `<span${dir}${cssDeclAttr(css)}>${escaped}</span>`
+        css.length > 0 || dir.length > 0 || lang.length > 0 || webHiddenCls.length > 0
+          ? `<span${webHiddenCls}${dir}${lang}${cssDeclAttr(css)}>${escaped}</span>`
           : escaped;
       let output = inner;
       if (node.revision !== undefined && ctx.showMarkup) {
@@ -636,13 +682,14 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
             : isTabLeaderKind(stop?.leader)
               ? stop.leader
               : undefined;
+      const wh = node.webHidden === true ? ' odv-web-hidden' : '';
       if (leader !== undefined) {
-        return `<span class="odv-inline-tab odv-tab-leader-${leader}" aria-hidden="true"></span>`;
+        return `<span class="odv-inline-tab odv-tab-leader-${leader}${wh}" aria-hidden="true"></span>`;
       }
       if (node.alignment === 'right' || node.alignment === 'center') {
-        return '<span class="odv-inline-tab odv-tab-spacer" aria-hidden="true"></span>';
+        return `<span class="odv-inline-tab odv-tab-spacer${wh}" aria-hidden="true"></span>`;
       }
-      return '<span class="odv-inline-tab" aria-hidden="true"> </span>';
+      return `<span class="odv-inline-tab${wh}" aria-hidden="true"> </span>`;
     }
     case 'hyperlink': {
       const href = node.external
@@ -653,7 +700,7 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       const attrs = [
         `href="${escapeAttr(href)}"`,
         node.external ? 'target="_blank" rel="noopener noreferrer"' : '',
-        node.tooltip !== undefined ? `title="${escapeAttr(node.tooltip)}"` : '',
+        node.tooltip !== undefined && node.tooltip.trim() !== '' ? `title="${escapeAttr(node.tooltip)}"` : '',
       ]
         .filter(Boolean)
         .join(' ');
@@ -811,7 +858,8 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
     tableStyle['table-layout'] = 'fixed';
   }
 
-  const rows = table.rows;
+  // §17.13.5: a tracked-deleted row is dropped from the Final view and kept (marked) in Markup view.
+  const rows = table.rows.filter((r) => !(r.revision?.kind === 'del' && !ctx.showMarkup));
   const headerRows = rows.filter((r) => r.isHeader);
   const bodyRows = rows.filter((r) => !r.isHeader);
 
@@ -867,7 +915,13 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
         rowStyle['height'] = pt(row.heightPt);
       }
     }
-    return `<tr${styleAttr(rowStyle)}>${cells}</tr>`;
+    const rowClass =
+      ctx.showMarkup && row.revision?.kind === 'ins'
+        ? ' class="odv-tr-ins"'
+        : ctx.showMarkup && row.revision?.kind === 'del'
+          ? ' class="odv-tr-del"'
+          : '';
+    return `<tr${rowClass}${styleAttr(rowStyle)}>${cells}</tr>`;
   };
 
   const thead =
@@ -888,7 +942,8 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
       ? `<caption class="odv-visually-hidden">${escapeHtml(captionParts.join(' — '))}</caption>`
       : '';
 
-  return `<table class="odv-table"${styleAttr(tableStyle)}>${captionHtml}${colgroup}${thead}${tbody}</table>`;
+  const tableDir = table.bidiVisual === true ? ' dir="rtl"' : '';
+  return `<table class="odv-table"${tableDir}${styleAttr(tableStyle)}>${captionHtml}${colgroup}${thead}${tbody}</table>`;
 }
 
 function renderBlock(block: BlockNode, ctx: RenderContext): string {
@@ -1191,12 +1246,13 @@ function groupContinuousSections(sections: readonly DocumentSection[]): Document
 function renderGroupedFlowSections(
   sections: readonly DocumentSection[],
   mode: RenderMode,
-  ctx: RenderContext,
+  outerCtx: RenderContext,
 ): string {
   if (sections.length === 1) {
-    return renderFlowSection(sections[0]!, mode, ctx);
+    return renderFlowSection(sections[0]!, mode, outerCtx);
   }
   const primary = sections[0]!;
+  const ctx = withSectionPageNumberFormat(outerCtx, primary.pageSetup);
   const pageBoxStyle = sectionPageBoxStyle(mode, primary.pageSetup, ctx);
   const firstPageNumber = primary.pageSetup.pageNumberStart ?? 1;
   const header =
@@ -1230,11 +1286,17 @@ function renderGroupedFlowSections(
   return `<section class="odv-section" data-section-id="${escapeAttr(primary.id)}">${header}${bodies}${footer}</section>`;
 }
 
+/** Scopes a context to one section so its §17.6.12 page-number format applies to PAGE / NUMPAGES fields. */
+function withSectionPageNumberFormat(outerCtx: RenderContext, pageSetup: PageSetup): RenderContext {
+  return { ...outerCtx, pageNumberFormat: pageSetup.pageNumberFormat };
+}
+
 function renderFlowSection(
   section: FlowDocumentIR['sections'][number],
   mode: RenderMode,
-  ctx: RenderContext,
+  outerCtx: RenderContext,
 ): string {
+  const ctx = withSectionPageNumberFormat(outerCtx, section.pageSetup);
   const pageBoxStyle = sectionPageBoxStyle(mode, section.pageSetup, ctx);
   const columnsStyle = sectionColumnsStyle(section.pageSetup);
   const firstPageNumber = section.pageSetup.pageNumberStart ?? 1;
@@ -1392,12 +1454,13 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
       const pageIndexInSection = sectionPageCounts.get(page.sectionId) ?? 0;
       sectionPageCounts.set(page.sectionId, pageIndexInSection + 1);
 
+      const sourceSection = sectionMap.get(page.sectionId);
       const pageCtx: RenderContext = {
         ...ctx,
         pageNumber: page.pageNumber,
         totalPages: page.totalPages,
+        pageNumberFormat: sourceSection?.pageSetup.pageNumberFormat ?? page.pageSetup.pageNumberFormat,
       };
-      const sourceSection = sectionMap.get(page.sectionId);
       const header = renderHeaderFooter(
         selectHeaderFooterBlocks(
           sourceSection?.header,
@@ -1440,7 +1503,7 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
       )}>${header}${bodyWrapper}${footnotesHtml}${footer}</div>`;
     })
     .join('');
-  return `<div class="odv-mode-paginated">${pages}</div>`;
+  return `<div class="odv-mode-paginated"${langAttr(doc.source.metadata.language)}>${pages}</div>`;
 }
 
 function renderFlowDocument(
@@ -1471,7 +1534,7 @@ function renderFlowDocument(
       : doc.sections.map((s) => renderFlowSection(s, mode, ctx)).join('');
   const footnotes = renderFootnotes(doc, ctx);
   const comments = renderComments(doc, ctx);
-  return `<div class="${modeClass}">${sections}${footnotes}${comments}</div>`;
+  return `<div class="${modeClass}"${langAttr(doc.metadata.language)}>${sections}${footnotes}${comments}</div>`;
 }
 
 function buildSvgLinearGradient(

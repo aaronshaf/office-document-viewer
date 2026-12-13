@@ -279,22 +279,32 @@ describe('Round 2: w:bCs / w:iCs / w:szCs on RTL runs', () => {
 // ===========================================================================
 
 describe('Round 2: w:webHidden', () => {
-  it('parses webHidden as hidden', () => {
-    expect(parseRunProps(el('<w:rPr><w:webHidden/></w:rPr>'), undefined).hidden).toBe('on');
-    expect(parseRunProps(el('<w:rPr><w:webHidden w:val="0"/></w:rPr>'), undefined).hidden).toBe('off');
+  it('parses webHidden separately from vanish (hidden only in web/reflow view)', () => {
+    const wh = parseRunProps(el('<w:rPr><w:webHidden/></w:rPr>'), undefined);
+    expect(wh.webHidden).toBe('on');
+    expect(wh.hidden).toBeUndefined();
+    expect(parseRunProps(el('<w:rPr><w:webHidden w:val="0"/></w:rPr>'), undefined).webHidden).toBe('off');
     expect(parseRunProps(el('<w:rPr><w:vanish/><w:webHidden w:val="0"/></w:rPr>'), undefined).hidden).toBe('on');
-    expect(parseRunProps(el('<w:rPr><w:vanish w:val="0"/><w:webHidden/></w:rPr>'), undefined).hidden).toBe('on');
+    expect(parseRunProps(el('<w:rPr><w:vanish w:val="0"/><w:webHidden/></w:rPr>'), undefined).webHidden).toBe('on');
   });
 
-  it('drops web-hidden runs from the output like vanish', () => {
-    const p = paragraphs(parse({ body: `<w:p><w:r><w:t>seen </w:t></w:r><w:r><w:rPr><w:webHidden/></w:rPr><w:t>hidden</w:t></w:r><w:r><w:t>end</w:t></w:r></w:p>` }))[0];
-    expect(textRuns(p).map((r) => r.text).join('')).toBe('seen end');
+  it('preserves web-hidden runs with style.webHidden=true so page layout shows TOC numbers while reflow hides them', () => {
+    const p = paragraphs(parse({ body: `<w:p><w:r><w:t>seen </w:t></w:r><w:r><w:rPr><w:webHidden/></w:rPr><w:t>12</w:t></w:r><w:r><w:t> end</w:t></w:r></w:p>` }))[0];
+    const runs = textRuns(p);
+    expect(runs.map((r) => r.text)).toEqual(['seen ', '12', ' end']);
+    expect(runs[0]?.style.webHidden).toBeUndefined();
+    expect(runs[1]?.style.webHidden).toBe(true);
+    expect(runs[2]?.style.webHidden).toBeUndefined();
   });
 
-  it('inherits through a character style', () => {
+  it('inherits webHidden through a character style', () => {
     const styles = `<w:style w:type="character" w:styleId="Wh"><w:name w:val="Wh"/><w:rPr><w:webHidden/></w:rPr></w:style>`;
-    const p = paragraphs(parse({ styles, body: `<w:p><w:r><w:rPr><w:rStyle w:val="Wh"/></w:rPr><w:t>gone</w:t></w:r><w:r><w:t>kept</w:t></w:r></w:p>` }))[0];
-    expect(textRuns(p).map((r) => r.text).join('')).toBe('kept');
+    const p = paragraphs(parse({ styles, body: `<w:p><w:r><w:rPr><w:rStyle w:val="Wh"/></w:rPr><w:t>14</w:t></w:r><w:r><w:t>kept</w:t></w:r></w:p>` }))[0];
+    const runs = textRuns(p);
+    expect(runs[0]?.text).toBe('14');
+    expect(runs[0]?.style.webHidden).toBe(true);
+    expect(runs[1]?.text).toBe('kept');
+    expect(runs[1]?.style.webHidden).toBeUndefined();
   });
 });
 

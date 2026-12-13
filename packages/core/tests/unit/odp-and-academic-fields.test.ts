@@ -417,8 +417,8 @@ describe('DOCX page borders and background', () => {
   it('parses w:pgBorders into PageSetup.pageBorders', () => {
     const doc = flow(makeDocx('<w:p>' + run('x') + '</w:p>', { sectPrExtra: borders }));
     const pb = doc.sections[0]?.pageSetup.pageBorders;
-    expect(pb?.top).toEqual({ style: 'single', widthPt: 1.5, color: '#ff0000' });
-    expect(pb?.left).toEqual({ style: 'double', widthPt: 1, color: '#00ff00' });
+    expect(pb?.top).toEqual({ style: 'single', widthPt: 1.5, color: '#ff0000', spacePt: 24 }); // §17.3.1.2 `w:space` is kept as spacePt
+    expect(pb?.left).toEqual({ style: 'double', widthPt: 1, color: '#00ff00', spacePt: 24 });
     expect(pb?.bottom).toMatchObject({ style: 'dashed', widthPt: 0.5 });
     expect(pb?.bottom?.color).toBeUndefined();
     expect(pb?.right).toBeUndefined(); // nil edge dropped

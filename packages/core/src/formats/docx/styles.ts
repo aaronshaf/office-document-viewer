@@ -41,6 +41,8 @@ export interface RunProps {
   caps?: Toggle;
   smallCaps?: Toggle;
   hidden?: Toggle;
+  /** `w:webHidden` (§17.3.2.44): hidden in web-layout view only, preserved in print/page-sheet layout. */
+  webHidden?: Toggle;
   underline?: NonNullable<RunStyle['underline']>;
   /** `w:u/@w:color` as `RRGGBB` (themed colors resolved); `auto` is dropped. */
   underlineColor?: string;
@@ -54,7 +56,12 @@ export interface RunProps {
   /** CSS color for `w:highlight`. */
   highlight?: string;
   border?: BorderEdge;
+  /** `w:lang/@w:val` (§17.3.2.20): BCP-47 tag of Latin / default text. */
   language?: string;
+  /** `w:lang/@w:bidi`: BCP-47 tag of complex-script (RTL) text. */
+  languageCs?: string;
+  /** `w:lang/@w:eastAsia`: BCP-47 tag of East Asian text. */
+  languageEa?: string;
   direction?: 'ltr' | 'rtl';
   /** `w:position` in pt (half-points / 2); positive raises the run. 0 is kept so direct formatting can cancel a style shift. */
   baselineShiftPt?: number;
@@ -149,6 +156,8 @@ export interface TableStyleProps {
   colBandSize?: number;
   /** `w:tblLayout/@w:type` (§17.4.57). */
   layout?: NonNullable<TableBlock['layout']>;
+  /** `w:tblPr/w:bidiVisual` (§17.4.6); explicit `false` lets a derived style cancel an inherited `true`. */
+  bidiVisual?: boolean;
   /** Keyed by `w:tblStylePr/@w:type`: `firstRow`, `lastRow`, `firstCol`, `lastCol`, `band1Horz`, `band2Horz`, `band1Vert`, `band2Vert`. */
   conditional: Map<string, ConditionalFormat>;
 }
@@ -331,10 +340,16 @@ export function parseBorderEdge(el: XmlElement, theme: Theme | undefined): Borde
   });
   const hex = color === undefined || color === 'auto' ? undefined : color;
   const css = hex === undefined ? undefined : sanitizeCssColor(hex);
+  // §17.3.1.2: `w:space` is the offset in whole points (0..31); `w:shadow` is an on/off toggle.
+  const space = parseIntAttr(el, 'space');
+  const spacePt = space === undefined ? 0 : Math.min(31, Math.max(0, space));
+  const shadow = isOnAttr(wAttr(el, 'shadow'));
   return {
     style,
     widthPt: style === 'none' ? 0 : eighthsOfPointToPt(sz ?? 4),
     ...(css !== undefined ? { color: css } : {}),
+    ...(spacePt > 0 ? { spacePt } : {}),
+    ...(shadow ? { shadow: true } : {}),
   };
 }
 
@@ -439,6 +454,15 @@ export function parseCellMargins(el: XmlElement | undefined): Partial<BoxSpacing
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+const BCP47_TAG = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+
+/** A `w:lang` attribute as a BCP-47 tag (`en`, `en-US`, `zh-Hant-TW`); `undefined` for anything malformed (`x-none`, `""`, injection payloads). */
+export function sanitizeLanguageTag(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  const tag = raw.trim();
+  return tag.length <= 35 && BCP47_TAG.test(tag) ? tag : undefined;
+}
+
 /** Parses `w:rPr` into sparse `RunProps`. */
 export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefined): RunProps {
   const out: RunProps = {};
@@ -491,14 +515,16 @@ export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefi
     const el = wChild(rPr, elName);
     if (el !== undefined) out[key] = parseToggleAttr(el);
   }
-  // §17.3.2.44 `w:webHidden` / §17.3.2.36 `w:specVanish`: treated like `w:vanish` (an explicit "on" from any of them wins).
-  // `specVanish` marks Word's hidden style-separator runs, which must never leak into the visible text.
-  for (const alias of ['webHidden', 'specVanish']) {
-    const el = wChild(rPr, alias);
-    if (el === undefined) continue;
-    const h = parseToggleAttr(el);
+  // §17.3.2.36 `w:specVanish`: treated like `w:vanish` (an explicit "on" wins).
+  // `specVanish` marks Word's hidden style-separator runs, which must never leak into visible text.
+  const specVanish = wChild(rPr, 'specVanish');
+  if (specVanish !== undefined) {
+    const h = parseToggleAttr(specVanish);
     if (h === 'on' || out.hidden === undefined) out.hidden = h;
   }
+  // §17.3.2.44 `w:webHidden`: hidden only in web page view (reflow), kept visible in page-sheet / print layout (e.g. TOC page numbers).
+  const webHiddenEl = wChild(rPr, 'webHidden');
+  if (webHiddenEl !== undefined) out.webHidden = parseToggleAttr(webHiddenEl);
 
   const u = wChild(rPr, 'u');
   if (u !== undefined) {
@@ -545,8 +571,16 @@ export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefi
   const bdr = wChild(rPr, 'bdr');
   if (bdr !== undefined) out.border = parseBorderEdge(bdr, theme);
 
-  const lang = wVal(wChild(rPr, 'lang'));
-  if (lang !== undefined && lang !== '') out.language = lang;
+  // §17.3.2.20 `w:lang`: `@w:val` Latin/default, `@w:bidi` complex script, `@w:eastAsia` East Asian; only valid BCP-47 tags survive.
+  const langEl = wChild(rPr, 'lang');
+  if (langEl !== undefined) {
+    const latin = sanitizeLanguageTag(wAttr(langEl, 'val'));
+    const cs = sanitizeLanguageTag(wAttr(langEl, 'bidi'));
+    const ea = sanitizeLanguageTag(wAttr(langEl, 'eastAsia'));
+    if (latin !== undefined) out.language = latin;
+    if (cs !== undefined) out.languageCs = cs;
+    if (ea !== undefined) out.languageEa = ea;
+  }
 
   const rtl = wChild(rPr, 'rtl');
   if (rtl !== undefined) out.direction = parseToggleAttr(rtl) === 'on' ? 'rtl' : 'ltr';
@@ -561,7 +595,8 @@ export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefi
 const AUTO_SPACING_PT = 12;
 
 function isOnAttr(v: string | undefined): boolean {
-  return v === '1' || v === 'true' || v === 'on';
+  const t = v?.trim().toLowerCase();
+  return t === '1' || t === 'true' || t === 'on';
 }
 
 function onOff(el: XmlElement | undefined): boolean | undefined {
@@ -791,6 +826,12 @@ export function parseTableLayout(tblPr: XmlElement | undefined): NonNullable<Tab
   return type === 'fixed' || type === 'autofit' ? type : undefined;
 }
 
+/** `w:tblPr/w:bidiVisual` (§17.4.6) as an explicit boolean; `undefined` when the element is absent (inherit). */
+export function parseTableBidiVisual(tblPr: XmlElement | undefined): boolean | undefined {
+  const toggle = parseToggleAttr(wChild(tblPr, 'bidiVisual'));
+  return toggle === 'inherit' ? undefined : toggle === 'on';
+}
+
 function parseTableStyleProps(style: XmlElement, theme: Theme | undefined): TableStyleProps {
   const props: TableStyleProps = { conditional: new Map() };
   const tblPr = wChild(style, 'tblPr');
@@ -806,6 +847,8 @@ function parseTableStyleProps(style: XmlElement, theme: Theme | undefined): Tabl
   if (colBand !== undefined) props.colBandSize = colBand;
   const layout = parseTableLayout(tblPr);
   if (layout !== undefined) props.layout = layout;
+  const bidiVisual = parseTableBidiVisual(tblPr);
+  if (bidiVisual !== undefined) props.bidiVisual = bidiVisual;
 
   for (const cond of wChildren(style, 'tblStylePr')) {
     const type = wAttr(cond, 'type');
@@ -950,6 +993,7 @@ export function effectiveTableStyle(sheet: StyleSheet, id: string | undefined): 
     if (t.rowBandSize !== undefined) out.rowBandSize = t.rowBandSize;
     if (t.colBandSize !== undefined) out.colBandSize = t.colBandSize;
     if (t.layout !== undefined) out.layout = t.layout;
+    if (t.bidiVisual !== undefined) out.bidiVisual = t.bidiVisual;
     for (const [type, fmt] of t.conditional) {
       const prev = out.conditional.get(type);
       const merged: ConditionalFormat = {
@@ -1056,6 +1100,9 @@ export interface ResolvedRun {
   readonly hidden: boolean;
   readonly eastAsiaFont?: string;
   readonly csFont?: string;
+  /** Complex-script (`w:lang/@w:bidi`) and East Asian (`w:lang/@w:eastAsia`) language tags, for script-specific text. */
+  readonly languageCs?: string;
+  readonly languageEa?: string;
   /** Complex-script overrides (`w:bCs` / `w:iCs` / `w:szCs`) that were explicitly set; present only when at least one is. */
   readonly cs?: ComplexScriptOverrides;
 }
@@ -1083,9 +1130,9 @@ export function applyComplexScriptStyle(style: RunStyle, cs: ComplexScriptOverri
   return out;
 }
 
-/** Text-effect toggles; resolved alongside `ToggleKey`s but reported separately (`effectToggles`) so `toggles` keeps its shape. */
-type EffectKey = 'shadow' | 'outline' | 'emboss' | 'imprint';
-const EFFECT_KEYS: readonly EffectKey[] = ['shadow', 'outline', 'emboss', 'imprint'];
+/** Text-effect and view-visibility toggles; resolved alongside `ToggleKey`s so `toggles` keeps its existing shape. */
+type EffectKey = 'shadow' | 'outline' | 'emboss' | 'imprint' | 'webHidden';
+const EFFECT_KEYS: readonly EffectKey[] = ['shadow', 'outline', 'emboss', 'imprint', 'webHidden'];
 
 type ToggleKey = 'bold' | 'italic' | 'strike' | 'dstrike' | 'caps' | 'smallCaps' | 'hidden';
 const TOGGLE_KEYS: readonly ToggleKey[] = ['bold', 'italic', 'strike', 'dstrike', 'caps', 'smallCaps', 'hidden'];
@@ -1147,7 +1194,7 @@ export function resolveRunProps(sheet: StyleSheet, input: RunCascadeInput): Reso
     if (d === 'on') v = true;
     else if (d === 'off') v = false;
     if (key === 'boldCs' || key === 'italicCs') csToggles[key] = v;
-    else if (key === 'shadow' || key === 'outline' || key === 'emboss' || key === 'imprint') effectToggles[key] = v;
+    else if (key === 'shadow' || key === 'outline' || key === 'emboss' || key === 'imprint' || key === 'webHidden') effectToggles[key] = v;
     else toggles[key] = v;
   }
   return Object.assign(merged, { toggles, csToggles, effectToggles });
@@ -1190,16 +1237,25 @@ export function toRunStyle(resolved: ResolvedRunProps): ResolvedRun {
 
   if (resolved.highlight !== undefined && resolved.highlight !== '') style.highlight = resolved.highlight;
   if (resolved.border !== undefined && resolved.border.style !== 'none') style.border = resolved.border;
-  if (resolved.language !== undefined) style.language = resolved.language;
+  // §17.3.2.20: right-to-left runs take the complex-script language (falling back to the default one).
+  const language = resolved.direction === 'rtl' ? (resolved.languageCs ?? resolved.language) : resolved.language;
+  if (language !== undefined) style.language = language;
   if (resolved.direction === 'rtl') style.direction = 'rtl';
   if (resolved.baselineShiftPt !== undefined && resolved.baselineShiftPt !== 0) style.baselineShiftPt = resolved.baselineShiftPt;
   if (resolved.textScalePct !== undefined && resolved.textScalePct !== 100) style.textScalePct = resolved.textScalePct;
   // Callers that build `ResolvedRunProps` by hand (list markers) have no cascade: read the effects straight off the props.
-  const fx = resolved.effectToggles ?? { shadow: resolved.shadow === 'on', outline: resolved.outline === 'on', emboss: resolved.emboss === 'on', imprint: resolved.imprint === 'on' };
+  const fx = resolved.effectToggles ?? {
+    shadow: resolved.shadow === 'on',
+    outline: resolved.outline === 'on',
+    emboss: resolved.emboss === 'on',
+    imprint: resolved.imprint === 'on',
+    webHidden: resolved.webHidden === 'on',
+  };
   if (fx.emboss) style.textEffect = 'emboss';
   else if (fx.imprint) style.textEffect = 'imprint';
   else if (fx.outline) style.textEffect = 'outline';
   else if (fx.shadow) style.textEffect = 'shadow';
+  if (fx.webHidden) style.webHidden = true;
 
   const csOverrides: { -readonly [K in keyof ComplexScriptOverrides]: ComplexScriptOverrides[K] } = {};
   if (resolved.boldCs !== undefined && resolved.csToggles !== undefined) csOverrides.bold = resolved.csToggles.boldCs;
@@ -1214,6 +1270,8 @@ export function toRunStyle(resolved: ResolvedRunProps): ResolvedRun {
     ...(cs !== undefined ? { cs } : {}),
     ...(resolved.eastAsiaFont !== undefined ? { eastAsiaFont: resolved.eastAsiaFont } : {}),
     ...(resolved.csFont !== undefined ? { csFont: resolved.csFont } : {}),
+    ...(resolved.languageCs !== undefined ? { languageCs: resolved.languageCs } : {}),
+    ...(resolved.languageEa !== undefined ? { languageEa: resolved.languageEa } : {}),
   };
 }
 

@@ -64,6 +64,10 @@ export interface BorderEdge {
   readonly style: 'none' | 'single' | 'double' | 'dotted' | 'dashed' | 'thick';
   readonly widthPt: number;
   readonly color?: string;
+  /** Border padding offset in points (`w:space`, §17.3.1.2, 0..31). */
+  readonly spacePt?: number;
+  /** Drop shadow flag (`w:shadow="1"`, §17.3.1.2). */
+  readonly shadow?: boolean;
 }
 
 export interface BoxBorders {
@@ -113,6 +117,8 @@ export interface RunStyle {
    * When several are on, `emboss` wins over `imprint`, then `outline`, then `shadow`.
    */
   readonly textEffect?: 'shadow' | 'outline' | 'emboss' | 'imprint';
+  /** `w:webHidden` (§17.3.2.44): hidden in web-layout (reflow) view, visible in print/page-sheet layout (e.g. TOC page numbers). */
+  readonly webHidden?: boolean;
 }
 
 export interface RunRevision {
@@ -144,6 +150,8 @@ export interface TabNode {
   readonly alignment?: 'left' | 'center' | 'right';
   /** Positional-tab (`w:ptab/@w:leader`) fill between the previous text and the tab position. */
   readonly leader?: 'none' | 'dot' | 'hyphen' | 'underscore';
+  /** `w:webHidden` (§17.3.2.44) on the enclosing run: hidden in web-layout (reflow) view, visible in page layout. */
+  readonly webHidden?: boolean;
 }
 
 export interface HyperlinkNode {
@@ -185,6 +193,8 @@ export interface FieldNode {
   readonly fieldType: 'page' | 'numpages' | 'date' | 'toc' | 'unknown';
   readonly fallbackText: string;
   readonly style: RunStyle;
+  /** Per-field `\* roman|ROMAN|alphabetic|ALPHABETIC|arabic` format switch (§17.16.4.3), overriding section `pgNumType/@fmt`. */
+  readonly numberFormat?: string;
 }
 
 export interface FootnoteRefNode {
@@ -340,6 +350,8 @@ export interface TableRow {
   readonly heightPt?: number;
   /** `w:trHeight/@w:hRule` (§17.4.81); absent means Word's default (`atLeast`). */
   readonly heightRule?: 'auto' | 'atLeast' | 'exact';
+  /** Row-level tracked insertion or deletion (`w:trPr/w:ins` / `w:trPr/w:del`, §17.13.5). */
+  readonly revision?: RunRevision;
   readonly cells: readonly TableCell[];
 }
 
@@ -360,6 +372,8 @@ export interface TableBlock {
   readonly caption?: string;
   /** Accessible table description / summary (`w:tblPr/w:tblDescription/@w:val`, §17.4.47). */
   readonly description?: string;
+  /** Right-to-left visual column order (`w:tblPr/w:bidiVisual`, §17.4.6). */
+  readonly bidiVisual?: boolean;
   readonly columnWidthsPt: readonly number[];
   readonly borders?: BoxBorders;
   readonly rows: readonly TableRow[];
@@ -392,6 +406,14 @@ export interface PageSetup {
   readonly columnRule?: boolean;
   /** Section starts on the same page as the previous one (`w:type="continuous"`). */
   readonly continuous?: boolean;
+  /** Section break type (`w:sectPr/w:type/@w:val`, §17.6.22). */
+  readonly sectionType?: 'nextPage' | 'continuous' | 'nextColumn' | 'evenPage' | 'oddPage';
+  /** Academic manuscript margin line numbering (`w:sectPr/w:lnNumType`, §17.6.7). */
+  readonly lineNumbering?: {
+    readonly countBy: number;
+    readonly start: number;
+    readonly restart: 'newPage' | 'newSection' | 'continuous';
+  };
   /** Page borders (`w:sectPr/w:pgBorders`). */
   readonly pageBorders?: BoxBorders;
   /** Page background color as `#rrggbb` (`w:document/w:background`). */
