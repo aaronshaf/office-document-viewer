@@ -28,6 +28,8 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   font-family: system-ui, sans-serif;
   line-height: 1.5;
   box-sizing: border-box;
+  user-select: text;
+  -webkit-user-select: text;
   ${vars}
 }
 
@@ -63,6 +65,8 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 
 .odv-section {
   width: 100%;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .odv-page {
@@ -71,6 +75,8 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   box-shadow: var(--odv-shadow);
   position: relative;
   overflow: hidden;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .odv-header,
@@ -91,20 +97,41 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   padding-top: 0.25rem;
 }
 
+.odv-paragraph {
+  margin: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 .odv-table {
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   border-collapse: collapse;
   margin: 0.5rem 0;
+  overflow-wrap: break-word;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .odv-table th,
 .odv-table td {
   vertical-align: top;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.odv-table .odv-table {
+  margin: 0.25rem 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 .odv-list {
   margin: 0.25rem 0;
   padding-left: 1.5rem;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .odv-list li {
@@ -151,6 +178,13 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   height: 0;
   margin: 0;
   border: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.odv-page-footer-label {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .odv-slide-stage {
@@ -162,18 +196,73 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   background: var(--odv-surface-bg);
 }
 
-.odv-slide {
+.odv-slide-frame {
   position: relative;
   width: 100%;
   max-width: 960px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.odv-slide-number {
+  align-self: flex-end;
+  font-size: 0.75rem;
+  color: var(--odv-text-color);
+  opacity: 0.65;
+  user-select: none;
+  -webkit-user-select: none;
+  line-height: 1;
+}
+
+.odv-slide {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
   background: var(--odv-page-bg);
   box-shadow: var(--odv-shadow);
   overflow: hidden;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .odv-slide-element {
   position: absolute;
   overflow: hidden;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.odv-slide-shape {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.odv-slide-speaker-notes {
+  width: 100%;
+  max-width: 100%;
+  font-size: 0.85rem;
+  color: var(--odv-text-color);
+  opacity: 0.9;
+  border: 1px solid var(--odv-border-color);
+  border-radius: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  background: var(--odv-page-bg);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.odv-slide-speaker-notes summary {
+  cursor: pointer;
+  font-weight: 600;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.odv-slide-speaker-notes[open] summary {
+  margin-bottom: 0.35rem;
 }
 
 .odv-inline-tab {

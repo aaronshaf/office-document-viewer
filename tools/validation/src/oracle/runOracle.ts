@@ -66,6 +66,13 @@ interface OracleArtifacts {
   readonly fromCache: boolean;
 }
 
+const ORACLE_EXTENSIONS = ['.docx', '.odt', '.pptx'] as const;
+
+function extOf(label: string): string {
+  const e = ORACLE_EXTENSIONS.find((x) => label.toLowerCase().endsWith(x));
+  return e ?? '.docx';
+}
+
 function ensureOracle(bytes: Uint8Array, label: string): OracleArtifacts {
   const version = sofficeVersion();
   const hash = sha256(bytes);
@@ -93,7 +100,8 @@ function ensureOracle(bytes: Uint8Array, label: string): OracleArtifacts {
   mkdirSync(dir, { recursive: true });
   const work = mkdtempSync(join(tmpdir(), 'odv-oracle-'));
   const profile = mkdtempSync(join(tmpdir(), 'odv-lo-profile-'));
-  const docPath = join(work, `${label.replace(/[^\w.-]+/g, '_')}.docx`);
+  const ext = extOf(label);
+  const docPath = join(work, `${label.replace(/[^\w.-]+/g, '_').replace(/\.(docx|odt|pptx)$/i, '')}${ext}`);
   writeFileSync(docPath, bytes);
 
   try {
@@ -107,11 +115,11 @@ function ensureOracle(bytes: Uint8Array, label: string): OracleArtifacts {
       work,
       docPath,
     ]);
-    const pdfPath = join(work, docPath.replace(/\.docx$/i, '.pdf').split('/').pop() ?? 'out.pdf');
+    const pdfPath = join(work, docPath.replace(/\.(docx|odt|pptx)$/i, '.pdf').split('/').pop() ?? 'out.pdf');
     const pdf =
       existsSync(pdfPath) ?
         pdfPath
-      : join(work, `${docPath.split('/').pop()?.replace(/\.docx$/i, '.pdf')}`);
+      : join(work, `${docPath.split('/').pop()?.replace(/\.(docx|odt|pptx)$/i, '.pdf')}`);
     if (!existsSync(pdf)) {
       const pdfs = readdirSync(work).filter((f) => f.endsWith('.pdf'));
       if (pdfs.length === 0) throw new Error('LibreOffice did not produce a PDF');
@@ -190,6 +198,7 @@ interface StructureCounts {
   readonly links: number;
   readonly tables: number;
   readonly images: number;
+  readonly slides: number;
 }
 
 function countStructure(doc: ReturnType<typeof parseDocument>): StructureCounts {
@@ -197,6 +206,7 @@ function countStructure(doc: ReturnType<typeof parseDocument>): StructureCounts 
   let links = 0;
   let tables = 0;
   let images = 0;
+  let slides = 0;
 
   const walkInline = (nodes: readonly { kind: string; href?: string; children?: readonly unknown[]; assetId?: string }[]): void => {
     for (const n of nodes) {
@@ -225,7 +235,24 @@ function countStructure(doc: ReturnType<typeof parseDocument>): StructureCounts 
     }
   }
 
-  return { headings, links, tables, images };
+  if (doc.kind === 'presentation') {
+    for (const slide of doc.slides) {
+      slides += 1;
+      if (slide.title !== undefined) headings += 1;
+      for (const el of slide.elements) {
+        const c = el.content;
+        if (c.type === 'table') tables += 1;
+        else if (c.type === 'image') images += 1;
+        else if (c.type === 'text') {
+          for (const b of c.blocks) {
+            if (b.kind === 'paragraph') walkInline(b.children as Parameters<typeof walkInline>[0]);
+          }
+        }
+      }
+    }
+  }
+
+  return { headings, links, tables, images, slides };
 }
 
 function renderOdvHtml(bytes: Uint8Array): { html: string; text: string; structure: StructureCounts } {
@@ -241,7 +268,9 @@ function pngToDataUrl(path: string): string {
 
 export interface OracleRow {
   readonly label: string;
-  readonly tokenRecallPct: number;
+  /** `null` when the LibreOffice oracle could not render this file (e.g. Impress not installed for .pptx). */
+  readonly tokenRecallPct: number | null;
+  readonly oracleNote?: string;
   readonly structure: StructureCounts;
   readonly fromCache: boolean;
 }
@@ -249,7 +278,7 @@ export interface OracleRow {
 export function runOracle(argv: readonly string[] = process.argv.slice(2)): number {
   const onlyCorpus = !argv.includes('--all');
   const inputs: Array<{ label: string; bytes: Uint8Array }> = [];
-  for (const name of readdirSync(corpusDir).filter((f) => f.endsWith('.docx')).sort()) {
+  for (const name of readdirSync(corpusDir).filter((f) => ORACLE_EXTENSIONS.some((e) => f.endsWith(e))).sort()) {
     inputs.push({ label: name, bytes: readFileSync(join(corpusDir, name)) });
   }
 
@@ -259,36 +288,49 @@ export function runOracle(argv: readonly string[] = process.argv.slice(2)): numb
   mkdirSync(reportDir, { recursive: true });
 
   for (const input of inputs) {
-    const oracle = ensureOracle(input.bytes, input.label);
+    let oracle: OracleArtifacts | undefined;
+    let oracleNote: string | undefined;
+    try {
+      oracle = ensureOracle(input.bytes, input.label);
+    } catch (error) {
+      // Only .pptx may degrade gracefully: Debian/Ubuntu ship Impress as a separate package
+      // (libreoffice-impress), so a Writer-only install cannot open presentations at all.
+      if (extOf(input.label) !== '.pptx') throw error;
+      oracleNote = 'LibreOffice could not open this presentation (is libreoffice-impress installed?)';
+    }
     const odv = renderOdvHtml(input.bytes);
-    const recall = tokenRecallPercent(oracle.oracleText, odv.text);
+    const recall = oracle === undefined ? null : tokenRecallPercent(oracle.oracleText, odv.text);
     rows.push({
       label: input.label,
       tokenRecallPct: recall,
+      ...(oracleNote !== undefined ? { oracleNote } : {}),
       structure: odv.structure,
-      fromCache: oracle.fromCache,
+      fromCache: oracle?.fromCache ?? false,
     });
 
-    const thumbs = oracle.pagePngs
+    const thumbs = (oracle?.pagePngs ?? [])
       .map(
         (p, i) =>
           `<figure><img alt="LibreOffice page ${i + 1}" src="${pngToDataUrl(p)}" width="320"/><figcaption>LO p.${i + 1}</figcaption></figure>`,
       )
       .join('');
+    const recallText = recall === null ? 'n/a (oracle unavailable)' : `${recall}%`;
 
     htmlSections.push(`
       <section class="doc">
         <h2>${input.label}</h2>
-        <p>Token recall: <strong>${recall}%</strong> · cache: ${oracle.fromCache ? 'hit' : 'miss'} · h=${odv.structure.headings} links=${odv.structure.links} tables=${odv.structure.tables} images=${odv.structure.images}</p>
+        <p>Token recall: <strong>${recallText}</strong> · cache: ${oracle === undefined ? 'n/a' : oracle.fromCache ? 'hit' : 'miss'} · h=${odv.structure.headings} links=${odv.structure.links} tables=${odv.structure.tables} images=${odv.structure.images} slides=${odv.structure.slides}</p>
+        ${oracleNote !== undefined ? `<p class="note">${oracleNote}</p>` : ''}
         <div class="grid">
-          <div class="lo">${thumbs || '<p>No PNG pages</p>'}</div>
-          <div class="odv"><iframe title="ODV render" srcdoc="${odv.html.replace(/"/g, '&quot;').replace(/</g, '&lt;')}"></iframe></div>
+          <div class="lo">${thumbs || '<p>No LibreOffice pages</p>'}</div>
+          <div class="odv"><iframe title="ODV render" srcdoc="${odv.html.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"></iframe></div>
         </div>
       </section>`);
 
     console.log(
-      `ORACLE\t${input.label}\trecall=${recall}%\tcache=${oracle.fromCache ? 'hit' : 'miss'}\t` +
-        `headings=${odv.structure.headings}\tlinks=${odv.structure.links}\ttables=${odv.structure.tables}\timages=${odv.structure.images}`,
+      `ORACLE\t${input.label}\trecall=${recall === null ? 'n/a' : `${recall}%`}\tcache=${oracle === undefined ? 'n/a' : oracle.fromCache ? 'hit' : 'miss'}\t` +
+        `headings=${odv.structure.headings}\tlinks=${odv.structure.links}\ttables=${odv.structure.tables}\timages=${odv.structure.images}\tslides=${odv.structure.slides}` +
+        (oracleNote !== undefined ? `\tNOTE=${oracleNote}` : ''),
     );
   }
 
@@ -300,6 +342,7 @@ export function runOracle(argv: readonly string[] = process.argv.slice(2)): numb
   .lo,.odv{background:#222;padding:.5rem;border-radius:8px;overflow:auto;max-height:70vh}
   iframe{width:100%;height:60vh;border:0;background:#fff}
   img{max-width:100%;height:auto;display:block;margin-bottom:.5rem}
+  .note{color:#fc6}
 </style></head><body>
 <h1>LibreOffice vs ODV Oracle</h1>
 <p>soffice: ${sofficeVersion()}</p>
@@ -308,7 +351,7 @@ ${htmlSections.join('\n')}
   writeFileSync(reportPath, report);
   console.log(`Report: ${reportPath}`);
 
-  if (onlyCorpus && rows.some((r) => r.tokenRecallPct < 50)) {
+  if (onlyCorpus && rows.some((r) => r.tokenRecallPct !== null && r.tokenRecallPct < 50)) {
     console.error('FAILED: one or more documents have very low token recall (<50%)');
     return 1;
   }

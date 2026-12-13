@@ -223,8 +223,19 @@ function runStyleCss(style: RunStyle, fonts: readonly FontDescriptor[] | undefin
   }
   if (style.direction !== undefined) {
     parts.push(`direction: ${style.direction}`);
+    parts.push('unicode-bidi: isolate');
   }
   return parts.join('; ');
+}
+
+function dirAttr(direction: 'ltr' | 'rtl' | undefined): string {
+  if (direction === 'rtl') {
+    return ' dir="rtl"';
+  }
+  if (direction === 'ltr') {
+    return ' dir="ltr"';
+  }
+  return '';
 }
 
 function paragraphStyleCss(style: ParagraphStyle): string {
@@ -267,8 +278,20 @@ function paragraphStyleCss(style: ParagraphStyle): string {
 interface RenderContext {
   readonly assetUrls: ReadonlyMap<string, string>;
   readonly fonts: readonly FontDescriptor[];
+  readonly pageNumber?: number;
+  readonly totalPages?: number;
   outline: OutlineItem[];
   headingSlugCounts: Map<string, number>;
+}
+
+function resolveFieldText(node: Extract<InlineNode, { kind: 'field' }>, ctx: RenderContext): string {
+  if (node.fieldType === 'page' && ctx.pageNumber !== undefined) {
+    return String(ctx.pageNumber);
+  }
+  if (node.fieldType === 'numpages' && ctx.totalPages !== undefined) {
+    return String(ctx.totalPages);
+  }
+  return node.fallbackText;
 }
 
 function slugifyHeading(text: string): string {
@@ -321,8 +344,9 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
   switch (node.kind) {
     case 'text': {
       const css = runStyleCss(node.style, ctx.fonts);
-      if (css.length > 0) {
-        return `<span${cssDeclAttr(css)}>${escapeHtml(node.text)}</span>`;
+      const dir = dirAttr(node.style.direction);
+      if (css.length > 0 || dir.length > 0) {
+        return `<span${dir}${cssDeclAttr(css)}>${escapeHtml(node.text)}</span>`;
       }
       return escapeHtml(node.text);
     }
@@ -372,7 +396,9 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
     }
     case 'field': {
       const css = runStyleCss(node.style, ctx.fonts);
-      return `<span${cssDeclAttr(css)}>${escapeHtml(node.fallbackText)}</span>`;
+      const dir = dirAttr(node.style.direction);
+      const text = resolveFieldText(node, ctx);
+      return `<span${dir}${cssDeclAttr(css)}>${escapeHtml(text)}</span>`;
     }
     case 'footnoteRef': {
       const safeId = escapeAttr(node.noteId);
@@ -397,11 +423,11 @@ function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
     ctx.outline.push({ id, level: p.headingLevel, text: plain });
     const level = p.headingLevel;
     const pCss = paragraphStyleCss(p.style);
-    return `<h${level} id="${escapeAttr(id)}"${styleAttr(cssDeclToRecord(pCss))}>${body}</h${level}>`;
+    return `<h${level} id="${escapeAttr(id)}" class="odv-paragraph"${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${body}</h${level}>`;
   }
 
   const pCss = paragraphStyleCss(p.style);
-  return `<p${styleAttr(cssDeclToRecord(pCss))}>${body}</p>`;
+  return `<p class="odv-paragraph"${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${body}</p>`;
 }
 
 function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderContext): string {
@@ -584,7 +610,7 @@ function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
   const liBody = renderInlineNodes(node.paragraph.children, ctx);
   const pCss = paragraphStyleCss(node.paragraph.style);
   const pWrap = pCss
-    ? `<p${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
+    ? `<p class="odv-paragraph"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
     : liBody || '<br />';
   const children = renderNestedList(node.children, ctx);
   return `<li>${pWrap}${children}</li>`;
@@ -660,12 +686,45 @@ function renderFootnotes(doc: FlowDocumentIR, ctx: RenderContext): string {
   return `<aside class="odv-footnotes"><h2 class="odv-visually-hidden">Footnotes</h2><ol>${items}</ol></aside>`;
 }
 
+function renderPageFootnotes(
+  footnoteIds: readonly string[],
+  footnotes: FlowDocumentIR['footnotes'],
+  ctx: RenderContext,
+): string {
+  if (footnoteIds.length === 0) {
+    return '';
+  }
+  const items = footnoteIds
+    .map((id) => {
+      const entry = footnotes[id];
+      if (entry === undefined) {
+        return '';
+      }
+      const content = renderBlocks(entry.blocks, ctx);
+      return `<li id="odv-fn-${escapeAttr(entry.id)}"><a href="#odv-fnref-${escapeAttr(entry.id)}" aria-label="Back to reference">↩</a> ${content}</li>`;
+    })
+    .filter((item) => item.length > 0)
+    .join('');
+  if (items.length === 0) {
+    return '';
+  }
+  return `<aside class="odv-footnotes odv-page-footnotes"><h3 class="odv-visually-hidden">Footnotes</h3><ol>${items}</ol></aside>`;
+}
+
 function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
+  const footnotes = doc.source.footnotes;
   const pages = doc.pages
     .map((page) => {
+      const pageCtx: RenderContext = {
+        ...ctx,
+        pageNumber: page.pageNumber,
+        totalPages: page.totalPages,
+      };
       const pageStyle = sectionPageStyle('paginated', page.pageSetup);
-      const body = renderBlocks(page.blocks, ctx);
-      return `<div class="odv-page" data-page="${page.pageNumber}" aria-label="Page ${page.pageNumber} of ${page.totalPages}"${styleAttr(
+      const body =
+        renderBlocks(page.blocks, pageCtx) +
+        renderPageFootnotes(page.footnoteIds, footnotes, pageCtx);
+      return `<div class="odv-page" data-page-number="${page.pageNumber}" data-total-pages="${page.totalPages}" aria-label="Page ${page.pageNumber} of ${page.totalPages}"${styleAttr(
         cssDeclToRecord(pageStyle),
       )}>${body}</div>`;
     })
@@ -713,6 +772,7 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
             Object.assign(pos, { transform: `rotate(${el.rotationDeg}deg)` });
           }
           let inner = '';
+          let extraClass = '';
           switch (el.content.type) {
             case 'text':
               inner = renderBlocks(el.content.blocks, ctx);
@@ -724,6 +784,7 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
               inner = renderTable(el.content.table, ctx);
               break;
             case 'shape':
+              extraClass = ' odv-slide-shape';
               inner = `<svg viewBox="0 0 ${el.widthPt} ${el.heightPt}" width="100%" height="100%" aria-hidden="true"><path d="${escapeAttr(el.content.svgPath)}" fill="${escapeAttr(el.content.fill ?? 'none')}" stroke="${escapeAttr(el.content.stroke ?? 'none')}" /></svg>`;
               break;
             default: {
@@ -731,14 +792,22 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
               inner = _exhaustive;
             }
           }
-          return `<div class="odv-slide-element" data-element-id="${escapeAttr(el.id)}"${styleAttr(pos)}>${inner}</div>`;
+          return `<div class="odv-slide-element${extraClass}" data-element-id="${escapeAttr(el.id)}"${styleAttr(pos)}>${inner}</div>`;
         })
         .join('');
       const bg = slide.backgroundColor !== undefined ? slide.backgroundColor : undefined;
-      return `<section class="odv-slide" data-slide-index="${slide.index}"${styleAttr({
+      const slideCanvas = `<section class="odv-slide" data-slide-index="${slide.index}"${styleAttr({
+        width: pt(doc.slideWidthPt),
+        height: pt(doc.slideHeightPt),
         'aspect-ratio': `${doc.slideWidthPt} / ${doc.slideHeightPt}`,
         'background-color': bg,
       })} aria-label="${escapeAttr(slide.title ?? `Slide ${slide.index + 1}`)}">${elements}</section>`;
+      const slideNumber = `<span class="odv-slide-number" aria-hidden="true">${slide.index + 1}</span>`;
+      const speakerNotes =
+        slide.speakerNotes !== undefined && slide.speakerNotes.length > 0
+          ? `<details class="odv-slide-speaker-notes"><summary>Speaker notes</summary>${renderBlocks(slide.speakerNotes, ctx)}</details>`
+          : '';
+      return `<article class="odv-slide-frame">${slideNumber}${slideCanvas}${speakerNotes}</article>`;
     })
     .join('');
 

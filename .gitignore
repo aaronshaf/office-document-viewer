@@ -8,7 +8,7 @@ build/
 *.tsbuildinfo
 
 # Test & validation outputs
-coverage/
+/coverage/
 playwright-report/
 test-results/
 .oracle-gaps-*/

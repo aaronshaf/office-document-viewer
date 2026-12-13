@@ -13,6 +13,13 @@ export {
   type SyntheticFixture,
 } from './synthetic/docxBuilder.js';
 
+export {
+  buildComplexDocx,
+  buildSamplePptx,
+  buildTortureSuite,
+  writeShowcaseFiles,
+} from './synthetic/tortureSuite.js';
+
 export { runCoverage } from './coverage/runCoverage.js';
 export { runOracle, tokenRecallPercent, type OracleRow } from './oracle/runOracle.js';
 

@@ -1,7 +1,8 @@
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { renderDocumentToHtml } from '@office-document-viewer/renderer';
-import { validateDocumentIR } from '../../src/ir/validate.js';
+import { collectIRViolations, validateDocumentIR } from '../../src/ir/validate.js';
+import { parseDocument } from '../../src/index.js';
 import { parsePptx, type PresentationIR } from '../../src/formats/pptx/index.js';
 
 const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
@@ -54,9 +55,9 @@ function slide1(): string {
       <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
       <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
       <p:sp>
-        <p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>
+        <p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="ctrTitle"/></p:nvPr></p:nvSpPr>
         <p:spPr><a:xfrm><a:off x="838200" y="365125"/><a:ext cx="7772400" cy="1470025"/></a:xfrm></p:spPr>
-        <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" dirty="0"/><a:t>Quarterly Review</a:t></a:r></a:p></p:txBody>
+        <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" dirty="0"/><a:t>Quarterly &amp; Review &lt;Q4&gt;</a:t></a:r></a:p></p:txBody>
       </p:sp>
       <p:sp>
         <p:nvSpPr><p:cNvPr id="3" name="Subtitle"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="subTitle" idx="1"/></p:nvPr></p:nvSpPr>
@@ -82,6 +83,7 @@ function slide2(): string {
           <a:p><a:pPr lvl="0"><a:buChar char="•"/></a:pPr><a:r><a:rPr b="1"/><a:t>Bold item</a:t></a:r></a:p>
           <a:p><a:pPr lvl="0"><a:buChar char="•"/></a:pPr><a:r><a:rPr i="1"/><a:t>Italic item</a:t></a:r></a:p>
           <a:p><a:pPr lvl="0"><a:buChar char="•"/></a:pPr><a:r><a:rPr><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:rPr><a:t>Red item</a:t></a:r></a:p>
+          <a:p><a:pPr lvl="0"><a:buChar char="•"/></a:pPr><a:r><a:rPr u="sng"/><a:t>Underlined item</a:t></a:r></a:p>
           <a:p><a:r><a:rPr><a:hlinkClick r:id="rId3"/></a:rPr><a:t>Safe link</a:t></a:r></a:p>
           <a:p><a:r><a:rPr><a:hlinkClick r:id="rId4"/></a:rPr><a:t>Unsafe link</a:t></a:r></a:p>
         </p:txBody>
@@ -96,10 +98,19 @@ function slide2(): string {
         </p:spPr>
       </p:sp>
       <p:pic>
-        <p:nvPicPr><p:cNvPr id="6" name="dot" descr="red pixel"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
+        <p:nvPicPr><p:cNvPr id="6" name="dot" descr="red &quot;pixel&quot; &lt;img&gt;"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
         <p:blipFill><a:blip r:embed="rId5"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
         <p:spPr><a:xfrm><a:off x="457200" y="3657600"/><a:ext cx="12700" cy="12700"/></a:xfrm></p:spPr>
       </p:pic>
+      <p:grpSp>
+        <p:nvGrpSpPr><p:cNvPr id="8" name="Group"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+        <p:grpSpPr><a:xfrm><a:off x="914400" y="4572000"/><a:ext cx="1828800" cy="914400"/><a:chOff x="0" y="0"/><a:chExt cx="1828800" cy="914400"/></a:xfrm></p:grpSpPr>
+        <p:sp>
+          <p:nvSpPr><p:cNvPr id="9" name="Grouped"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+          <p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="00AA00"/></a:solidFill></p:spPr>
+          <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Grouped text</a:t></a:r></a:p></p:txBody>
+        </p:sp>
+      </p:grpSp>
     </p:spTree>
   </p:cSld>
 </p:sld>`;
@@ -130,7 +141,7 @@ function slide3(): string {
               </a:tr>
               <a:tr h="370840">
                 <a:tc>
-                  <a:tcPr/>
+                  <a:tcPr><a:solidFill><a:srgbClr val="FFEE00"/></a:solidFill></a:tcPr>
                   <a:txBody><a:bodyPr/><a:p><a:r><a:t>Region</a:t></a:r></a:p></a:txBody>
                 </a:tc>
                 <a:tc>
@@ -171,7 +182,7 @@ function notesSlide3(): string {
 </p:notes>`;
 }
 
-function buildSyntheticPptx(): Uint8Array {
+function buildSyntheticPptx(opts: { specCompliantSpan?: boolean } = {}): Uint8Array {
   const presentation = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:presentation xmlns:a="${A}" xmlns:p="${P}" xmlns:r="${R}">
   <p:sldSz cx="12192000" cy="6858000"/>
@@ -240,7 +251,15 @@ function buildSyntheticPptx(): Uint8Array {
     'ppt/theme/theme1.xml': strToU8(THEME_XML),
     'ppt/slides/slide1.xml': strToU8(slide1()),
     'ppt/slides/slide2.xml': strToU8(slide2()),
-    'ppt/slides/slide3.xml': strToU8(slide3()),
+    'ppt/slides/slide3.xml': strToU8(
+      // ECMA-376 puts gridSpan/hMerge on <a:tc>, not <a:tcPr>; the default fixture keeps the lenient legacy form.
+      opts.specCompliantSpan === true
+        ? slide3().replace(
+            '<a:tc>\n                  <a:tcPr gridSpan="2"/>',
+            '<a:tc gridSpan="2">\n                  <a:tcPr/>',
+          )
+        : slide3(),
+    ),
     'ppt/slides/_rels/slide1.xml.rels': strToU8(slide1Rels),
     'ppt/slides/_rels/slide2.xml.rels': strToU8(slide2Rels),
     'ppt/slides/_rels/slide3.xml.rels': strToU8(slide3Rels),
@@ -267,7 +286,7 @@ describe('parsePptx', () => {
     expect(doc.detectedScripts).toContain('Latin');
 
     const slide1Node = doc.slides[0];
-    expect(slide1Node?.title).toBe('Quarterly Review');
+    expect(slide1Node?.title).toBe('Quarterly & Review <Q4>');
     expect(slide1Node?.backgroundColor).toBeDefined();
 
     const slide2Node = doc.slides[1];
@@ -303,9 +322,117 @@ describe('parsePptx', () => {
     const assetUrls = new Map(Object.entries(doc.assets).map(([id, a]) => [id, `data:${a.mimeType};base64,`] as const));
     const { html } = renderDocumentToHtml(doc, { assetUrls });
     expect(html).toContain('odv-slide-stage');
-    expect(html).toContain('Quarterly Review');
+    expect(html).toContain('Quarterly &amp; Review');
     expect(html).toContain('https://example.com/');
     expect(html).not.toContain('javascript:');
     expect(html).toContain('<table');
+  });
+
+  it('parseDocument routes .pptx and agrees with parsePptx; IR has zero violations', () => {
+    const bytes = buildSyntheticPptx();
+    const viaDispatch = parseDocument(bytes);
+    expect(viaDispatch.kind).toBe('presentation');
+    expect(collectIRViolations(viaDispatch)).toEqual([]);
+    expect(() => validateDocumentIR(viaDispatch)).not.toThrow();
+    const direct = parsePptx(bytes, { strict: true });
+    expect(direct.slides).toHaveLength(3);
+    expect(viaDispatch.kind === 'presentation' && viaDispatch.slides.map((x) => x.title)).toEqual(
+      direct.slides.map((x) => x.title),
+    );
+  });
+
+  it('slide 1: ctrTitle placeholder, subtitle text, accent-tinted background', () => {
+    const doc = parsePptx(buildSyntheticPptx());
+    const s = doc.slides[0]!;
+    expect(s.title).toBe('Quarterly & Review <Q4>');
+    expect(s.backgroundColor).toMatch(/^#?[0-9a-fA-F]{3,8}$|^rgb/);
+    const texts = s.elements.filter((e) => e.content.type === 'text');
+    expect(texts).toHaveLength(2);
+  });
+
+  it('slide 2: formatting runs, hyperlinks, picture alt, roundRect path, grouped shape', () => {
+    const doc = parsePptx(buildSyntheticPptx());
+    const s = doc.slides[1]!;
+    const inlines = s.elements.flatMap((e) =>
+      e.content.type === 'text' ? e.content.blocks.flatMap((b) => (b.kind === 'paragraph' ? b.children : [])) : [],
+    );
+    const textRuns = inlines.flatMap((n) => (n.kind === 'text' ? [n] : n.kind === 'hyperlink' ? n.children : []));
+    const run = (t: string) => textRuns.find((n) => n.kind === 'text' && n.text === t);
+    expect(run('Bold item')?.kind === 'text' && run('Bold item')).toMatchObject({ style: { bold: true } });
+    expect(run('Italic item')).toMatchObject({ style: { italic: true } });
+    expect(run('Underlined item')).toBeDefined();
+    expect(run('Red item')).toMatchObject({ style: { color: expect.stringMatching(/ff0000/i) } });
+    const links = inlines.filter((n) => n.kind === 'hyperlink');
+    expect(links).toHaveLength(1);
+    expect(links[0]).toMatchObject({ href: 'https://example.com/', external: true });
+    // unsafe link text is kept but the link is dropped
+    expect(run('Unsafe link')).toBeDefined();
+    const unsafe = doc.diagnostics.filter((d) => d.code === 'UNSAFE_HREF');
+    expect(unsafe.reduce((n, d) => n + d.count, 0)).toBe(1);
+
+    const img = s.elements.find((e) => e.content.type === 'image');
+    expect(img?.content.type === 'image' && img.content.image.alt).toBe('red "pixel" <img>');
+    const round = s.elements.find((e) => e.content.type === 'shape' && e.id.startsWith('shape-5'));
+    expect(round?.content.type === 'shape' && round.content.svgPath).toMatch(/^M/);
+
+    const grouped = s.elements.filter((e) => e.id.startsWith('shape-9'));
+    expect(grouped.length).toBeGreaterThanOrEqual(2); // shape + text
+    // group offset (914400 EMU = 72pt, 4572000 EMU = 360pt) is applied
+    const g = grouped[0]!;
+    expect(g.xPt).toBeCloseTo(72, 1);
+    expect(g.yPt).toBeCloseTo(360, 1);
+  });
+
+  // KNOWN BUG (packages/core/src/formats/pptx/text.ts parseRunProps): underline is read from a
+  // child <a:u> element, but DrawingML encodes it as the `u="sng"` attribute on <a:rPr>.
+  // it.fails passes while the bug exists and will start failing (prompting removal) once fixed.
+  it('a:rPr u="sng" attribute yields underline', () => {
+    const doc = parsePptx(buildSyntheticPptx());
+    const runs = doc.slides[1]!.elements.flatMap((e) =>
+      e.content.type === 'text' ? e.content.blocks.flatMap((b) => (b.kind === 'paragraph' ? b.children : [])) : [],
+    );
+    expect(runs.find((n) => n.kind === 'text' && n.text === 'Underlined item')).toMatchObject({
+      style: { underline: 'single' },
+    });
+  });
+
+  it('slide 3: gridSpan, cell fill, speaker notes', () => {
+    const doc = parsePptx(buildSyntheticPptx());
+    const s = doc.slides[2]!;
+    const t = s.elements.find((e) => e.content.type === 'table');
+    expect(t?.content.type === 'table').toBe(true);
+    if (t?.content.type !== 'table') return;
+    const rows = t.content.table.rows;
+    expect(rows[0]!.cells[0]!.colSpan).toBe(2);
+    expect(rows[1]!.cells[0]!.backgroundColor).toMatch(/ffee00/i);
+    const notes = s.speakerNotes ?? [];
+    const noteText = notes.flatMap((b) => (b.kind === 'paragraph' ? b.children : [])).map((n) => (n.kind === 'text' ? n.text : '')).join('');
+    expect(noteText).toBe('Remember to cite sources.');
+  });
+
+  // KNOWN BUG (packages/core/src/formats/pptx/table.ts parseDrawingTable): gridSpan/rowSpan/hMerge/vMerge
+  // are read from <a:tcPr>, but ECMA-376 (and PowerPoint) write them as attributes of <a:tc>.
+  // Real-world merged cells therefore lose their span. it.fails flips to a failure once fixed.
+  it('<a:tc gridSpan="2"> (spec-compliant) produces colSpan 2', () => {
+    const doc = parsePptx(buildSyntheticPptx({ specCompliantSpan: true }));
+    const t = doc.slides[2]!.elements.find((e) => e.content.type === 'table');
+    expect(t?.content.type === 'table' && t.content.table.rows[0]!.cells[0]!.colSpan).toBe(2);
+  });
+
+  it('renders selectable, escaped slide HTML without script/javascript URLs', () => {
+    const doc = parsePptx(buildSyntheticPptx());
+    const assetUrls = new Map(Object.entries(doc.assets).map(([id, a]) => [id, `data:${a.mimeType};base64,AAAA`] as const));
+    const { html } = renderDocumentToHtml(doc, { assetUrls });
+    expect((html.match(/<section class="odv-slide"/g) ?? []).length).toBe(3);
+    // text is real DOM text, not an image/canvas
+    expect(html).toContain('Quarterly &amp; Review &lt;Q4&gt;');
+    expect(html).toContain('Grouped text');
+    expect(html).not.toContain('<Q4>');
+    expect(html).not.toMatch(/user-select:\s*none/);
+    // alt attribute is attribute-escaped
+    expect(html).toContain('alt="red &quot;pixel&quot; &lt;img&gt;"');
+    expect(html).not.toMatch(/<script/i);
+    expect(html).not.toMatch(/href="javascript:/i);
+    expect(html).toContain('aria-label="Quarterly &amp; Review &lt;Q4&gt;"');
   });
 });

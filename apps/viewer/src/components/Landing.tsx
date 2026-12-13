@@ -5,6 +5,8 @@ export const SAMPLE_DOCUMENTS = [
   { name: 'test1.docx', path: '/test-documents/test1.docx' },
   { name: 'english-en.docx', path: '/test-documents/english-en.docx' },
   { name: 'test1.odt', path: '/test-documents/test1.odt' },
+  { name: 'torture-complex.docx', path: '/test-documents/torture-complex.docx' },
+  { name: 'sample-deck.pptx', path: '/test-documents/sample-deck.pptx' },
 ] as const;
 
 export interface LandingProps {

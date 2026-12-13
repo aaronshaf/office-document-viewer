@@ -283,6 +283,8 @@
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
   box-shadow: var(--shadow-panel);
+  /* Dragging across the document must never highlight toolbar chrome. */
+  user-select: none;
 }
 
 .toolbarGroup {
@@ -303,6 +305,7 @@
 }
 
 .button {
+  user-select: none;
   min-height: 34px;
   padding: 6px 12px;
   border: 1px solid var(--color-border-strong);
@@ -393,6 +396,7 @@
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 12px;
+  user-select: none;
 }
 
 .panelTitle {
@@ -413,6 +417,7 @@
 }
 
 .outlineButton {
+  user-select: none;
   width: 100%;
   padding: 6px 8px;
   border: 0;
@@ -457,6 +462,7 @@
   background: var(--color-paper);
   box-shadow: var(--shadow-sheet);
   border-radius: 2px;
+  user-select: text;
 }
 
 /* Inspector content */

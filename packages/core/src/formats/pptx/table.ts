@@ -49,17 +49,33 @@ function parseMargins(tcPr: XmlElement | undefined): BoxSpacingPt | undefined {
   return { top: top ?? 0, right: right ?? 0, bottom: bottom ?? 0, left: left ?? 0 };
 }
 
-function isVMergeContinue(tcPr: XmlElement | undefined): boolean {
+function isAttrTrue(el: XmlElement | undefined, name: string): boolean {
+  if (el === undefined) return false;
+  const v = getAttr(el, null, name) ?? getAttr(el, NS.a, name);
+  return v === '1' || v === 'true' || v === 'on';
+}
+
+function isVMergeContinue(tc: XmlElement, tcPr: XmlElement | undefined): boolean {
+  if (isAttrTrue(tc, 'vMerge')) return true;
   const vm = tcPr === undefined ? undefined : childElements(tcPr, NS.a, 'vMerge')[0];
   if (vm === undefined) return false;
   const val = getAttr(vm, null, 'val');
   return val === 'cont' || val === 'continue';
 }
 
-function isHMergeContinue(tcPr: XmlElement | undefined): boolean {
+function isHMergeContinue(tc: XmlElement, tcPr: XmlElement | undefined): boolean {
+  if (isAttrTrue(tc, 'hMerge')) return true;
   const hm = tcPr === undefined ? undefined : childElements(tcPr, NS.a, 'hMerge')[0];
   if (hm === undefined) return false;
   return parseToggleAttr(hm) === 'on' && getAttr(hm, null, 'val') === 'cont';
+}
+
+function tcSpanAttr(tc: XmlElement, tcPr: XmlElement | undefined, name: string): number {
+  const fromTc = parseIntAttr(tc, name, null) ?? parseIntAttr(tc, name, NS.a);
+  if (fromTc !== undefined && fromTc >= 1) return fromTc;
+  const fromPr = parseIntAttr(tcPr, name, null) ?? parseIntAttr(tcPr, name, NS.a);
+  if (fromPr !== undefined && fromPr >= 1) return fromPr;
+  return 1;
 }
 
 export function parseDrawingTable(tbl: XmlElement, theme: Theme | undefined, textCtx: TextParseContext): TableBlock {
@@ -73,7 +89,6 @@ export function parseDrawingTable(tbl: XmlElement, theme: Theme | undefined, tex
   }
 
   const rowBuilders: Array<{ isHeader: boolean; cells: CellBuilder[] }> = [];
-  const openMerges = new Map<number, CellBuilder>();
   let maxCols = gridWidths.length;
 
   for (const tr of childElements(tbl, NS.a, 'tr')) {
@@ -82,15 +97,14 @@ export function parseDrawingTable(tbl: XmlElement, theme: Theme | undefined, tex
     let col = 0;
 
     for (const tc of childElements(tr, NS.a, 'tc')) {
-      while (openMerges.has(col)) col++;
       const tcPr = childElements(tc, NS.a, 'tcPr')[0];
-      const gridSpan = parseIntAttr(tcPr, 'gridSpan', NS.a) ?? 1;
-      if (isHMergeContinue(tcPr) || isVMergeContinue(tcPr)) {
-        col += gridSpan;
+      const gridSpan = tcSpanAttr(tc, tcPr, 'gridSpan');
+      if (isHMergeContinue(tc, tcPr) || isVMergeContinue(tc, tcPr)) {
+        col += 1;
         continue;
       }
 
-      const rowSpanAttr = parseIntAttr(tcPr, 'rowSpan', NS.a) ?? 1;
+      const rowSpanAttr = tcSpanAttr(tc, tcPr, 'rowSpan');
       const blocks: BlockNode[] = parseTextBody(childElements(tc, NS.a, 'txBody')[0], textCtx);
       const fill = parseSolidFill(tcPr, theme);
       const borders = parseTcBorders(tcPr, theme);
@@ -105,20 +119,9 @@ export function parseDrawingTable(tbl: XmlElement, theme: Theme | undefined, tex
       };
       const builder: CellBuilder = { cell, gridStart: col };
       row.cells.push(builder);
-      if (rowSpanAttr > 1) {
-        for (let c = col; c < col + gridSpan; c++) openMerges.set(c, builder);
-      }
       col += gridSpan;
       maxCols = Math.max(maxCols, col);
     }
-
-    const nextMerges = new Map<number, CellBuilder>();
-    openMerges.forEach((builder, c) => {
-      builder.cell.rowSpan += 1;
-      nextMerges.set(c, builder);
-    });
-    openMerges.clear();
-    nextMerges.forEach((b, c) => openMerges.set(c, b));
   }
 
   const rows: TableRow[] = rowBuilders.map((rb) => ({

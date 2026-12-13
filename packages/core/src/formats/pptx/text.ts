@@ -45,10 +45,24 @@ function parseRunProps(rPr: XmlElement | undefined, ctx: TextParseContext): RunS
   const italicAttr = getAttr(rPr, null, 'i');
   if (parseToggleAttr(boldEl) === 'on' || boldAttr === '1' || boldAttr === 'true') style.bold = true;
   if (parseToggleAttr(italicEl) === 'on' || italicAttr === '1' || italicAttr === 'true') style.italic = true;
-  const u = childElements(rPr, NS.a, 'u')[0];
-  if (u !== undefined && getAttr(u, null, 'val') !== 'none') style.underline = 'single';
-  const strike = childElements(rPr, NS.a, 'strike')[0];
-  if (strike !== undefined && getAttr(strike, null, 'val') !== 'noStrike') style.strikethrough = 'single';
+  const uAttr = getAttr(rPr, null, 'u');
+  if (uAttr !== undefined && uAttr !== 'none') {
+    if (uAttr === 'dbl') style.underline = 'double';
+    else if (uAttr === 'dotted' || uAttr === 'dottedHeavy') style.underline = 'dotted';
+    else if (uAttr.startsWith('dash')) style.underline = 'dashed';
+    else if (uAttr.startsWith('wavy')) style.underline = 'wave';
+    else style.underline = 'single';
+  } else {
+    const u = childElements(rPr, NS.a, 'u')[0];
+    if (u !== undefined && getAttr(u, null, 'val') !== 'none') style.underline = 'single';
+  }
+  const strikeAttr = getAttr(rPr, null, 'strike');
+  if (strikeAttr !== undefined && strikeAttr !== 'noStrike') {
+    style.strikethrough = strikeAttr === 'dblStrike' ? 'double' : 'single';
+  } else {
+    const strike = childElements(rPr, NS.a, 'strike')[0];
+    if (strike !== undefined && getAttr(strike, null, 'val') !== 'noStrike') style.strikethrough = 'single';
+  }
   const color = parseSolidFill(rPr, ctx.theme);
   if (color !== undefined) style.color = color;
   const latin = childElements(rPr, NS.a, 'latin')[0];
