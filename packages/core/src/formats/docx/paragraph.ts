@@ -15,11 +15,8 @@ const SILENT_SKIP: ReadonlySet<string> = new Set([
   'permStart',
   'permEnd',
   'bookmarkEnd',
-  'commentRangeStart',
-  'commentRangeEnd',
   'sdtPr',
   'sdtEndPr',
-  'moveFrom',
   'moveFromRangeStart',
   'moveFromRangeEnd',
   'moveToRangeStart',
@@ -29,7 +26,7 @@ const SILENT_SKIP: ReadonlySet<string> = new Set([
   'rPr',
 ]);
 
-const RECURSE: ReadonlySet<string> = new Set(['moveTo', 'smartTag', 'customXml', 'dir', 'bdo']);
+const RECURSE: ReadonlySet<string> = new Set(['smartTag', 'customXml', 'dir', 'bdo']);
 
 function parseHyperlink(el: XmlElement, ctx: DocxContext, ps: ParagraphState, out: InlineNode[]): void {
   const children: InlineNode[] = [];
@@ -111,11 +108,19 @@ function parseInlineElement(el: XmlElement, ctx: DocxContext, ps: ParagraphState
     return;
   }
   const name = el.localName;
-  if (name === 'ins' || name === 'del') {
+  if (name === 'commentRangeStart' || name === 'commentRangeEnd') {
+    const id = wAttr(el, 'id');
+    if (id !== undefined) {
+      if (name === 'commentRangeStart') ctx.activeCommentIds.add(id);
+      else ctx.activeCommentIds.delete(id);
+    }
+    return;
+  }
+  if (name === 'ins' || name === 'del' || name === 'moveTo' || name === 'moveFrom') {
     const author = wAttr(el, 'author');
     const date = wAttr(el, 'date');
     const revision: RunRevision = {
-      kind: name,
+      kind: name === 'ins' || name === 'moveTo' ? 'ins' : 'del',
       ...(author !== undefined && author !== '' ? { author } : {}),
       ...(date !== undefined && date !== '' ? { date } : {}),
     };
@@ -156,6 +161,11 @@ function revisionsEqual(a: RunRevision | undefined, b: RunRevision | undefined):
   return a.kind === b.kind && a.author === b.author && a.date === b.date;
 }
 
+function commentIdsEqual(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return a.length === b.length && a.every((id, i) => id === b[i]);
+}
+
 function runStylesEqual(a: RunStyle, b: RunStyle): boolean {
   return (
     a.fontFamily === b.fontFamily &&
@@ -191,12 +201,13 @@ export function coalesceInlines(inlines: readonly InlineNode[]): InlineNode[] {
       continue;
     }
     const prev = out[out.length - 1];
-    if (prev?.kind === 'text' && runStylesEqual(prev.style, node.style) && revisionsEqual(prev.revision, node.revision)) {
+    if (prev?.kind === 'text' && runStylesEqual(prev.style, node.style) && revisionsEqual(prev.revision, node.revision) && commentIdsEqual(prev.commentIds, node.commentIds)) {
       out[out.length - 1] = {
         kind: 'text',
         text: prev.text + node.text,
         style: prev.style,
         ...(prev.revision !== undefined ? { revision: prev.revision } : {}),
+        ...(prev.commentIds !== undefined ? { commentIds: prev.commentIds } : {}),
       };
       continue;
     }

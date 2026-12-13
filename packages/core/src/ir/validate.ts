@@ -27,6 +27,9 @@ export function collectIRViolations(doc: OfficeDocumentIR): string[] {
           if (sanitizeHref(n.href) === null) out.push(`${p}: hyperlink href ${JSON.stringify(n.href)} is not allowed`);
           inline(n.children, p);
           break;
+        case 'ruby':
+          inline(n.base, `${p}.base`);
+          break;
         default:
           break;
       }

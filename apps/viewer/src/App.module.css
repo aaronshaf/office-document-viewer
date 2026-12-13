@@ -557,6 +557,160 @@
   color: var(--color-text-muted);
 }
 
+/* ---------- Document integrity & academic telemetry ---------- */
+
+.integrityBanner {
+  --integrity-color: var(--color-integrity-verified);
+  margin: 0 0 16px;
+  padding: 12px;
+  border: 1px solid var(--integrity-color);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.integrityVerified {
+  --integrity-color: var(--color-integrity-verified);
+}
+
+.integrityAdvisory {
+  --integrity-color: var(--color-integrity-advisory);
+}
+
+.integrityDegraded {
+  --integrity-color: var(--color-integrity-degraded);
+}
+
+.integrityPill {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--integrity-color);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.integrityDetail {
+  margin: 8px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
+
+.integrityDot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-left: 8px;
+  border-radius: 50%;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 0 1px var(--color-border-strong);
+  background: var(--color-integrity-verified);
+  vertical-align: middle;
+}
+
+button[data-integrity-grade='advisory'] .integrityDot {
+  background: var(--color-integrity-advisory);
+}
+
+button[data-integrity-grade='degraded'] .integrityDot {
+  background: var(--color-integrity-degraded);
+}
+
+.metricGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 20px;
+}
+
+.metricCard {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+}
+
+.metricCard dt {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.metricCard dd {
+  margin: 2px 0 0;
+  color: var(--color-text);
+  font-size: 1.1rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Footnote / endnote preview popover ---------- */
+
+.notePopover {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 12px 32px rgb(16 24 40 / 0.22);
+  overflow: hidden;
+  user-select: text;
+}
+
+.notePopoverHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.notePopoverTitle {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.notePopoverBody {
+  margin: 0;
+  min-height: 0;
+  overflow-y: auto;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.notePopoverFooter {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ---------- Single-slide focus controls ---------- */
+
+.slideControls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 auto 16px;
+}
+
+.slideCounter {
+  min-width: 110px;
+  text-align: center;
+  color: var(--color-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 860px) {

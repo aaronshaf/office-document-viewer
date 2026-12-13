@@ -43,10 +43,12 @@ export interface DocxContext {
   hoist?: BlockNode[];
   /** Nesting depth for text box extraction (guards infinite recursion). */
   textboxDepth?: number;
+  /** Ids of comments whose range is currently open (ranges may span paragraphs). */
+  readonly activeCommentIds: Set<string>;
 }
 
 /** Derives a context for another part (header, footer, footnotes) sharing all global state. */
 export function withPart(ctx: DocxContext, partPath: string, rels: RelationshipSet): DocxContext {
   const { hoist: _hoist, ...base } = ctx;
-  return { ...base, partPath, rels, table: undefined, fieldStack: [] };
+  return { ...base, partPath, rels, table: undefined, fieldStack: [], activeCommentIds: new Set<string>() };
 }

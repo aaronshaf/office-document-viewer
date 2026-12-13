@@ -1,7 +1,7 @@
 import type { BlockNode } from '../../ir/types.js';
 import { NS } from '../../xml/namespaces.js';
 import type { XmlElement } from '../../xml/parser.js';
-import { wChild } from '../ooxml/wml.js';
+import { wAttr, wChild } from '../ooxml/wml.js';
 import type { DocxContext } from './context.js';
 import { convertMathElement } from './math.js';
 import { parseParagraph } from './paragraph.js';
@@ -15,8 +15,6 @@ const BLOCK_SKIP: ReadonlySet<string> = new Set([
   'proofErr',
   'permStart',
   'permEnd',
-  'commentRangeStart',
-  'commentRangeEnd',
   'tblPr',
   'tblGrid',
   'trPr',
@@ -66,6 +64,15 @@ export function parseBlockElement(el: XmlElement, ctx: DocxContext, sink: BlockS
     case 'tbl':
       sink.blocks.push(parseTable(el, ctx, parseCellBlocks));
       return;
+    case 'commentRangeStart':
+    case 'commentRangeEnd': {
+      const id = wAttr(el, 'id');
+      if (id !== undefined) {
+        if (el.localName === 'commentRangeStart') ctx.activeCommentIds.add(id);
+        else ctx.activeCommentIds.delete(id);
+      }
+      return;
+    }
     case 'sdt': {
       const content = wChild(el, 'sdtContent');
       if (content) parseBlockChildren(content, ctx, sink);

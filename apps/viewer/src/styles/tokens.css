@@ -23,6 +23,10 @@
   --color-danger-soft: #fdecea;
   --color-success: #067647;
   --color-warning: #a15c07;
+  /* Solid integrity-pill fills; each meets WCAG AA (>= 4.5:1) against white text. */
+  --color-integrity-verified: #067647;
+  --color-integrity-advisory: #7a4504;
+  --color-integrity-degraded: #b42318;
 
   --highlight-match: #fff1a8;
   --highlight-active: #ffb84d;
@@ -59,6 +63,9 @@
   --color-danger-soft: #ffffff;
   --color-success: #004d1a;
   --color-warning: #5c3500;
+  --color-integrity-verified: #004d1a;
+  --color-integrity-advisory: #5c3500;
+  --color-integrity-degraded: #8b0000;
 
   --highlight-match: #ffff00;
   --highlight-active: #00e5ff;

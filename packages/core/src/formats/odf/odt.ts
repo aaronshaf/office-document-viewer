@@ -14,6 +14,7 @@ import type {
   ImageNode,
   InlineNode,
   ListItemMeta,
+  MathNode,
   ParagraphBlock,
   RunStyle,
   TableBlock,
@@ -25,6 +26,7 @@ import { ScriptDetector } from '../../text/scripts.js';
 import { childElements, getAttr, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
 import type { ParseOptions } from '../docx/index.js';
 import { detectImageMime } from '../docx/drawing.js';
+import { sanitizeOdfMathMl } from './mathml.js';
 import { ODF_NS } from './ns.js';
 import {
   OdfStyleSheet,
@@ -652,7 +654,50 @@ function loadImage(href: string, ctx: OdtCtx): string | undefined {
   return id;
 }
 
-function parseFrame(frame: XmlElement, ctx: OdtCtx): ImageNode | undefined {
+/** Resolves an embedded-object `xlink:href` (`./Object 1`) to its `…/content.xml` part path inside the package. */
+function objectContentPath(href: string): string | undefined {
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(href) || href.startsWith('//')) return undefined;
+  let path = href.replace(/^(\.\/)+/, '').replace(/\/+$/, '');
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // keep the raw spelling
+  }
+  try {
+    return `${normalizeEntryName(path)}/content.xml`;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Parses an embedded `draw:object`; formula objects (MathML root) become a sanitized `MathNode`. */
+function parseEmbeddedMath(obj: XmlElement, ctx: OdtCtx): MathNode | undefined {
+  const href = getAttr(obj, ODF_NS.xlink, 'href');
+  if (href === undefined || href === '') return undefined;
+  const path = objectContentPath(href);
+  if (path === undefined || !hasPart(ctx.archive, path)) return undefined;
+  let root: XmlElement;
+  try {
+    root = parseXml(getPartText(ctx.archive, path), path);
+  } catch (error) {
+    if (!(error instanceof DocumentParseError)) throw error;
+    ctx.diag.warn(error.code, path, `Embedded object could not be parsed: ${error.message}`, 'draw:object');
+    return undefined;
+  }
+  return sanitizeOdfMathMl(root);
+}
+
+function parseFrame(frame: XmlElement, ctx: OdtCtx): ImageNode | MathNode | undefined {
+  // A formula object comes with a bitmap replacement (`draw:image`) next to it; prefer the native math.
+  let math: MathNode | undefined;
+  for (const c of frame.children) {
+    if (c.type === 'element' && c.ns === ODF_NS.draw && c.localName === 'object') {
+      math = parseEmbeddedMath(c, ctx);
+      if (math !== undefined) break;
+    }
+  }
+  if (math !== undefined) return math;
+
   const image = childElements(frame, ODF_NS.draw, 'image')[0];
   let node: ImageNode | undefined;
   if (image !== undefined) {

@@ -24,6 +24,8 @@ export const NS = {
   v: 'urn:schemas-microsoft-com:vml',
   /** VML Office extensions (o:relid, …) */
   o: 'urn:schemas-microsoft-com:office:office',
+  /** VML Word extensions (w10:wrap, w10:anchorlock) */
+  w10: 'urn:schemas-microsoft-com:office:word',
   /** WordprocessingDrawingML shapes (wps:wsp, wps:txbx) */
   wps: 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape',
   /** DrawingML SVG blip extension (asvg:svgBlip) */

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import type { OfficeDocumentIR } from '@office-document-viewer/core';
+import { computeDocumentIntegrity, type OfficeDocumentIR } from '@office-document-viewer/core';
 import { mountDocument, type OutlineItem, type RenderMode } from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
 import { clearHighlights, findMatches, paintHighlights } from '../lib/find';
@@ -42,6 +42,52 @@ function hasMarkup(doc: OfficeDocumentIR): boolean {
   return visit(doc);
 }
 
+type SlideView = 'scroll' | 'single';
+
+interface NotePopover {
+  readonly noteId: string;
+  readonly title: string;
+  readonly text: string;
+  readonly top: number;
+  readonly left: number;
+  readonly width: number;
+}
+
+const POPOVER_WIDTH_PX = 360;
+const POPOVER_MAX_HEIGHT_PX = 280;
+const POPOVER_MARGIN_PX = 12;
+
+/** Reads a rendered note (`<li id="odv-fn-…">`) as plain text, without the leading `↩` back-link. */
+function readRenderedNote(stage: HTMLElement, noteId: string): string | null {
+  const item = stage.querySelector<HTMLElement>(`li[id="odv-fn-${CSS.escape(noteId)}"]`);
+  if (!item) {
+    return null;
+  }
+  const clone = item.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll('a[href^="#odv-fnref-"]').forEach((link) => link.remove());
+  return (clone.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/** Positions a popover under (or above) its anchor, clamped inside the workspace/viewport bounds. */
+function placePopover(
+  anchor: Element,
+  bounds: DOMRect,
+): { top: number; left: number; width: number } {
+  const rect = anchor.getBoundingClientRect();
+  const minLeft = Math.max(bounds.left, 0) + POPOVER_MARGIN_PX;
+  const maxRight = Math.min(bounds.right, window.innerWidth) - POPOVER_MARGIN_PX;
+  const minTop = Math.max(bounds.top, 0) + POPOVER_MARGIN_PX;
+  const maxBottom = Math.min(bounds.bottom, window.innerHeight) - POPOVER_MARGIN_PX;
+  const width = Math.max(200, Math.min(POPOVER_WIDTH_PX, maxRight - minLeft));
+  const left = Math.max(minLeft, Math.min(rect.left, maxRight - width));
+  const below = rect.bottom + 8;
+  const fitsBelow = below + POPOVER_MAX_HEIGHT_PX <= maxBottom;
+  const above = rect.top - 8 - POPOVER_MAX_HEIGHT_PX;
+  const rawTop = fitsBelow || above < minTop ? below : above;
+  const top = Math.max(minTop, Math.min(rawTop, maxBottom - POPOVER_MAX_HEIGHT_PX));
+  return { top, left, width };
+}
+
 export interface ViewerProps {
   readonly doc: OfficeDocumentIR;
   readonly title: string;
@@ -54,6 +100,9 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
   const findInputRef = useRef<HTMLInputElement>(null);
   const matchesRef = useRef<Range[]>([]);
   const activeSlideRef = useRef(0);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const popoverAnchorRef = useRef<HTMLElement | null>(null);
+  const slideViewRef = useRef<SlideView>('scroll');
 
   const isPresentation = doc.kind === 'presentation';
 
@@ -61,6 +110,13 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
   const [highContrast, setHighContrast] = useState(false);
   const [showMarkup, setShowMarkup] = useState(false);
   const docHasMarkup = useMemo(() => hasMarkup(doc), [doc]);
+  const integrity = useMemo(() => computeDocumentIntegrity(doc), [doc]);
+  const integrityLabel =
+    integrity.grade === 'verified'
+      ? 'Verified Integrity'
+      : integrity.grade === 'advisory'
+        ? 'Advisory'
+        : 'Degraded';
   const [fitToWidth, setFitToWidth] = useState(isPresentation);
   const [manualZoom, setManualZoom] = useState(DEFAULT_ZOOM);
   const [fitZoom, setFitZoom] = useState(DEFAULT_ZOOM);
@@ -68,6 +124,9 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [outline, setOutline] = useState<readonly OutlineItem[]>([]);
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
+  const [slideView, setSlideView] = useState<SlideView>('scroll');
+  slideViewRef.current = slideView;
+  const [notePopover, setNotePopover] = useState<NotePopover | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [findQuery, setFindQuery] = useState('');
   const [matchIndex, setMatchIndex] = useState(-1);
@@ -81,6 +140,9 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     setShowMarkup(false);
     activeSlideRef.current = 0;
     setActiveSlideIndex(0);
+    setSlideView('scroll');
+    popoverAnchorRef.current = null;
+    setNotePopover(null);
   }, [doc]);
 
   // Compute Fit-to-Width zoom whenever the workspace resizes or the document changes.
@@ -154,6 +216,138 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     };
   }, [highContrast]);
 
+  // Single-slide focus mode: show only the active slide frame. Re-applies after every re-mount.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || doc.kind !== 'presentation') {
+      return;
+    }
+    if (slideView === 'single') {
+      stage.dataset.slideView = 'single';
+      stage.dataset.activeSlide = String(activeSlideIndex);
+    } else {
+      delete stage.dataset.slideView;
+      delete stage.dataset.activeSlide;
+    }
+    const frames = stage.querySelectorAll<HTMLElement>('.odv-slide-frame');
+    frames.forEach((frame) => {
+      const index = Number(
+        frame.querySelector<HTMLElement>('section.odv-slide')?.dataset.slideIndex ?? '-1',
+      );
+      const hide = slideView === 'single' && index !== activeSlideIndex;
+      frame.style.display = hide ? 'none' : '';
+      if (hide) {
+        frame.setAttribute('aria-hidden', 'true');
+      } else {
+        frame.removeAttribute('aria-hidden');
+      }
+    });
+    return () => {
+      delete stage.dataset.slideView;
+      delete stage.dataset.activeSlide;
+    };
+  }, [doc, mode, highContrast, showMarkup, slideView, activeSlideIndex]);
+
+  // Footnote / endnote reference links open a preview popover instead of jumping.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || doc.kind !== 'flow') {
+      return undefined;
+    }
+    const onClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) {
+        return;
+      }
+      const link = target.closest<HTMLAnchorElement>('a[href^="#odv-fn-"], a.odv-fnref');
+      if (!link || !stage.contains(link) || link.closest('li[id^="odv-fn-"]') !== null) {
+        return;
+      }
+      const href = link.getAttribute('href') ?? '';
+      const noteId = link.dataset.noteId ?? href.replace(/^#odv-fn-/, '');
+      if (noteId === '') {
+        return;
+      }
+      const text = readRenderedNote(stage, noteId);
+      if (text === null) {
+        return;
+      }
+      event.preventDefault();
+      const entry = doc.footnotes[noteId];
+      const kind = entry?.kind ?? 'footnote';
+      const siblings = Object.values(doc.footnotes).filter((note) => note.kind === kind);
+      const ordinal = entry === undefined ? 0 : siblings.findIndex((note) => note.id === entry.id) + 1;
+      const marker = ordinal > 0 ? String(ordinal) : (link.textContent ?? '').trim();
+      const noun = kind === 'endnote' ? 'Endnote' : 'Footnote';
+      const bounds = workspaceRef.current?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+      popoverAnchorRef.current = link;
+      setNotePopover({
+        noteId,
+        title: marker === '' ? noun : `${noun} ${marker}`,
+        text,
+        ...placePopover(link, bounds),
+      });
+    };
+    stage.addEventListener('click', onClick);
+    return () => {
+      stage.removeEventListener('click', onClick);
+    };
+  }, [doc]);
+
+  const closeNotePopover = useCallback((restoreFocus: boolean) => {
+    const anchor = popoverAnchorRef.current;
+    popoverAnchorRef.current = null;
+    setNotePopover(null);
+    if (restoreFocus && anchor?.isConnected) {
+      anchor.focus({ preventScroll: true });
+    }
+  }, []);
+
+  // While the popover is open: focus it, follow its anchor on scroll/resize, dismiss on outside click.
+  const popoverOpen = notePopover !== null;
+  useEffect(() => {
+    if (!popoverOpen) {
+      return undefined;
+    }
+    popoverRef.current?.focus({ preventScroll: true });
+    const reposition = () => {
+      const anchor = popoverAnchorRef.current;
+      const workspace = workspaceRef.current;
+      if (!anchor?.isConnected || !workspace) {
+        return;
+      }
+      const placed = placePopover(anchor, workspace.getBoundingClientRect());
+      setNotePopover((current) => (current === null ? current : { ...current, ...placed }));
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) {
+        return;
+      }
+      if (popoverRef.current?.contains(target) || popoverAnchorRef.current?.contains(target)) {
+        return;
+      }
+      closeNotePopover(false);
+    };
+    const workspace = workspaceRef.current;
+    workspace?.addEventListener('scroll', reposition, { passive: true });
+    window.addEventListener('resize', reposition);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      workspace?.removeEventListener('scroll', reposition);
+      window.removeEventListener('resize', reposition);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
+  }, [popoverOpen, closeNotePopover]);
+
+  function jumpToNote(noteId: string): void {
+    closeNotePopover(false);
+    const target = stageRef.current?.querySelector<HTMLElement>(
+      `li[id="odv-fn-${CSS.escape(noteId)}"]`,
+    );
+    target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
   // Recompute matches whenever the query or the rendered layout changes.
   useEffect(() => {
     const stage = stageRef.current;
@@ -200,6 +394,10 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
       const clamped = Math.max(0, Math.min(doc.slides.length - 1, index));
       activeSlideRef.current = clamped;
       setActiveSlideIndex(clamped);
+      if (slideViewRef.current === 'single') {
+        workspaceRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+        return;
+      }
       const target = stageRef.current?.querySelector<HTMLElement>(
         `section.odv-slide[data-slide-index="${clamped}"]`,
       );
@@ -219,6 +417,10 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
       }
 
       if (event.key === 'Escape') {
+        if (popoverAnchorRef.current !== null) {
+          closeNotePopover(true);
+          return;
+        }
         if (document.activeElement !== findInputRef.current && inspectorOpen) {
           setInspectorOpen(false);
         }
@@ -256,7 +458,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [doc.kind, inspectorOpen, jumpToSlide]);
+  }, [doc.kind, inspectorOpen, jumpToSlide, closeNotePopover]);
 
   const handleFindKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
@@ -314,6 +516,30 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
               onClick={() => setMode('reflow')}
             >
               Reflow
+            </button>
+          </div>
+        )}
+
+        {isPresentation && (
+          <div className={styles.toolbarGroup} role="group" aria-label="Slide view">
+            <button
+              type="button"
+              className={styles.button}
+              aria-pressed={slideView === 'scroll'}
+              onClick={() => setSlideView('scroll')}
+            >
+              Scroll
+            </button>
+            <button
+              type="button"
+              className={styles.button}
+              aria-pressed={slideView === 'single'}
+              onClick={() => {
+                setSlideView('single');
+                workspaceRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+              }}
+            >
+              Single Slide
             </button>
           </div>
         )}
@@ -436,9 +662,12 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
             type="button"
             className={styles.button}
             aria-pressed={inspectorOpen}
+            title={`Inspector — ${integrityLabel}`}
+            data-integrity-grade={integrity.grade}
             onClick={() => setInspectorOpen((open) => !open)}
           >
             Inspector
+            <span className={styles.integrityDot} aria-hidden="true" />
           </button>
         </div>
       </header>
@@ -509,6 +738,33 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
               {renderError}
             </div>
           )}
+          {isPresentation && slideView === 'single' && doc.slides.length > 0 && (
+            <div
+              className={`${styles.slideControls} no-print`}
+              role="group"
+              aria-label="Slide navigation"
+            >
+              <button
+                type="button"
+                className={styles.button}
+                disabled={activeSlideIndex <= 0}
+                onClick={() => jumpToSlide(activeSlideIndex - 1)}
+              >
+                <span aria-hidden="true">← </span>Previous
+              </button>
+              <span className={styles.slideCounter} aria-live="polite">
+                Slide {activeSlideIndex + 1} of {doc.slides.length}
+              </span>
+              <button
+                type="button"
+                className={styles.button}
+                disabled={activeSlideIndex >= doc.slides.length - 1}
+                onClick={() => jumpToSlide(activeSlideIndex + 1)}
+              >
+                Next<span aria-hidden="true"> →</span>
+              </button>
+            </div>
+          )}
           <div className={styles.zoomFrame} style={{ zoom: zoom / 100 }}>
             <div ref={stageRef} className={styles.stage} data-testid="document-stage" />
           </div>
@@ -527,10 +783,49 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
                 ×
               </button>
             </div>
-            <Inspector doc={doc} />
+            <Inspector doc={doc} integrity={integrity} />
           </aside>
         )}
       </div>
+
+      {notePopover !== null && (
+        <div
+          ref={popoverRef}
+          className={`${styles.notePopover} no-print`}
+          role="dialog"
+          aria-label="Note preview"
+          data-testid="footnote-popover"
+          tabIndex={-1}
+          style={{
+            top: notePopover.top,
+            left: notePopover.left,
+            width: notePopover.width,
+            maxHeight: POPOVER_MAX_HEIGHT_PX,
+          }}
+        >
+          <div className={styles.notePopoverHeader}>
+            <h2 className={styles.notePopoverTitle}>{notePopover.title}</h2>
+            <button
+              type="button"
+              className={styles.button}
+              aria-label="Close"
+              onClick={() => closeNotePopover(true)}
+            >
+              ×
+            </button>
+          </div>
+          <p className={styles.notePopoverBody}>{notePopover.text}</p>
+          <div className={styles.notePopoverFooter}>
+            <button
+              type="button"
+              className={styles.button}
+              onClick={() => jumpToNote(notePopover.noteId)}
+            >
+              Jump to notes
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

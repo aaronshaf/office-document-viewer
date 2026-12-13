@@ -29,6 +29,8 @@ interface CellBuilder {
   gridStart: number;
   tcBorders: TableBorders | undefined;
   cond: ConditionalFormat | undefined;
+  /** Empty placeholder for `w:gridBefore` / `w:gridAfter`; carries no borders or fill. */
+  spacer?: boolean;
 }
 
 const DEFAULT_CELL_PADDING: BoxSpacingPt = { top: 0, right: 5.4, bottom: 0, left: 5.4 };
@@ -231,8 +233,19 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
     if (heightTw !== undefined && heightTw > 0) row.heightPt = twipsToPt(heightTw);
     rowBuilders.push({ row });
 
-    let col = parseIntAttr(wChild(trPr, 'gridBefore'), 'val') ?? 0;
+    const gridBefore = Math.max(0, parseIntAttr(wChild(trPr, 'gridBefore'), 'val') ?? 0);
+    const gridAfter = Math.max(0, parseIntAttr(wChild(trPr, 'gridAfter'), 'val') ?? 0);
+    let col = gridBefore;
     const touched = new Set<number>();
+    const spacerCell = (start: number, span: number): CellBuilder => ({
+      cell: { colSpan: span, rowSpan: 1, blocks: [] },
+      rowIdx,
+      gridStart: start,
+      tcBorders: undefined,
+      cond: undefined,
+      spacer: true,
+    });
+    if (gridBefore > 0) row.cells.push(spacerCell(0, gridBefore));
 
     for (const tc of childElements(tr, NS.w, 'tc')) {
       const tcPr = wChild(tc, 'tcPr');
@@ -244,7 +257,7 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
       // Legacy horizontal merge: fold into the previous cell.
       if (hMerge !== undefined && wVal(hMerge) !== 'restart') {
         const prev = row.cells[row.cells.length - 1];
-        if (prev) {
+        if (prev && prev.spacer !== true) {
           prev.cell.colSpan += span;
           col += span;
           continue;
@@ -350,6 +363,11 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
       col += span;
     }
 
+    if (gridAfter > 0) {
+      row.cells.push(spacerCell(col, gridAfter));
+      col += gridAfter;
+    }
+
     // Close merges not continued in this row.
     for (const key of [...openMerges.keys()]) {
       if (!touched.has(key)) openMerges.delete(key);
@@ -375,6 +393,12 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
       const c = b.cell;
       const endRow = b.rowIdx + c.rowSpan - 1;
       const endCol = b.gridStart + c.colSpan;
+      if (b.spacer === true) {
+        let sum = 0;
+        for (let i = b.gridStart; i < endCol; i++) sum += columnWidthsPt[i] ?? 0;
+        if (sum > 0) c.widthPt = sum;
+        return c;
+      }
       // Precedence: tcPr/tcBorders > tblPr/tblBorders (direct) > tblStylePr conditional > table style borders.
       const pick = (
         direct: BorderEdge | undefined,

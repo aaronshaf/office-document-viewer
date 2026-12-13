@@ -92,6 +92,22 @@ function pushImage(ctx: DocxContext, out: InlineNode[], image: ImageNode | undef
   if (image) emitInline(ctx, out, image);
 }
 
+/** `commentIds` property for a text run created while one or more comment ranges are open. */
+function commentAnchor(ctx: DocxContext): { commentIds?: readonly string[] } {
+  return ctx.activeCommentIds.size > 0 ? { commentIds: [...ctx.activeCommentIds] } : {};
+}
+
+/** Concatenated `w:t` text beneath `el` (e.g. a ruby `w:rt`). */
+function plainText(el: XmlElement): string {
+  let out = '';
+  for (const child of el.children) {
+    if (child.type !== 'element' || child.ns !== NS.w) continue;
+    if (child.localName === 't') out += textContent(child);
+    else out += plainText(child);
+  }
+  return out;
+}
+
 /** Parses a `w:r` element, emitting inline nodes through the field router. */
 export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, out: InlineNode[]): void {
   const direct = parseRunProps(wChild(run, 'rPr'), ctx.theme);
@@ -113,6 +129,7 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
       text,
       style: styleForText(resolved.style, text, resolved.eastAsiaFont, resolved.csFont),
       ...(ps.revision !== undefined ? { revision: ps.revision } : {}),
+      ...commentAnchor(ctx),
     });
   };
 
@@ -166,8 +183,26 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
               text,
               style: resolved.style,
               ...(ps.revision !== undefined ? { revision: ps.revision } : {}),
+              ...commentAnchor(ctx),
             });
           }
+          break;
+        }
+        case 'ruby': {
+          flush();
+          if (resolved.hidden) break;
+          const rt = wChild(child, 'rt');
+          const rubyBase = wChild(child, 'rubyBase');
+          const annotation = rt === undefined ? '' : plainText(rt);
+          const base: InlineNode[] = [];
+          if (rubyBase !== undefined) {
+            for (const baseChild of rubyBase.children) {
+              if (baseChild.type === 'element' && baseChild.ns === NS.w && baseChild.localName === 'r') {
+                parseRun(baseChild, ctx, ps, base);
+              }
+            }
+          }
+          if (base.length > 0 || annotation !== '') emitInline(ctx, out, { kind: 'ruby', base, annotation });
           break;
         }
         case 'drawing':

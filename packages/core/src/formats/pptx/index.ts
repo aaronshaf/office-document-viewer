@@ -85,6 +85,8 @@ export interface PptxContext {
   readonly decorative?: boolean;
   /** Prefix keeping master/layout element ids distinct from slide ids. */
   readonly idPrefix?: string;
+  /** Slide part path → 1-based slide number (internal slide-jump hyperlinks). */
+  readonly slidePartToNumber?: ReadonlyMap<string, number> | undefined;
 }
 
 function textCtxOf(ctx: PptxContext): TextParseContext {
@@ -96,6 +98,7 @@ function textCtxOf(ctx: PptxContext): TextParseContext {
     fonts: ctx.fontNames,
     colorMap: ctx.colorMap,
     defaults: ctx.defaults,
+    slidePartToNumber: ctx.slidePartToNumber,
   };
 }
 
@@ -386,7 +389,7 @@ function walkSpTree(
   return out;
 }
 
-type CtxBase = Pick<PptxContext, 'archive' | 'diagnostics' | 'assets' | 'fontNames'>;
+type CtxBase = Pick<PptxContext, 'archive' | 'diagnostics' | 'assets' | 'fontNames' | 'slidePartToNumber'>;
 
 /** Non-placeholder shapes/pictures of a layout or master, parsed once with zIndex relative to that part. */
 function decorOf(
@@ -491,6 +494,7 @@ function parseSlide(
       partPath: notesRel.partPath,
       diagnostics: ctx.diagnostics,
       fonts: ctx.fontNames,
+      slidePartToNumber: ctx.slidePartToNumber,
     };
     const blocks = parseTextBody(notesBody, textCtx);
     if (blocks.length > 0) speakerNotes = blocks;
@@ -621,7 +625,11 @@ export function parsePptxArchive(archive: Archive, options: ParseOptions = {}): 
 
   const assets: Record<string, AssetEntry> = {};
   const fontNames = new Set<string>();
-  const ctxBase = { archive, diagnostics, assets, fontNames };
+  const slidePartToNumber = new Map<string, number>();
+  slideIds.forEach((path, i) => {
+    if (!slidePartToNumber.has(path)) slidePartToNumber.set(path, i + 1);
+  });
+  const ctxBase: CtxBase = { archive, diagnostics, assets, fontNames, slidePartToNumber };
 
   const defaultsCtx: TextParseContext = {
     theme,

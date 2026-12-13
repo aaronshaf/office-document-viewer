@@ -67,6 +67,7 @@ export function textOfNodes(nodes: readonly InlineNode[]): string {
     else if (n.kind === 'hyperlink') out += textOfNodes(n.children);
     else if (n.kind === 'field') out += n.fallbackText;
     else if (n.kind === 'tab') out += '\t';
+    else if (n.kind === 'ruby') out += textOfNodes(n.base);
   }
   return out;
 }

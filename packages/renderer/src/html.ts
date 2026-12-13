@@ -288,6 +288,7 @@ interface RenderContext {
   readonly totalPages?: number;
   outline: OutlineItem[];
   headingSlugCounts: Map<string, number>;
+  seenCommentRefs: Set<string>;
   paragraphTabStops?: readonly TabStop[];
   paragraphTabIndex: number;
 }
@@ -339,6 +340,9 @@ function extractPlainText(nodes: readonly InlineNode[]): string {
         break;
       case 'math':
         out += node.fallbackText;
+        break;
+      case 'ruby':
+        out += extractPlainText(node.base);
         break;
       default:
         break;
@@ -402,6 +406,7 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
         css.length > 0 || dir.length > 0
           ? `<span${dir}${cssDeclAttr(css)}>${escaped}</span>`
           : escaped;
+      let output = inner;
       if (node.revision !== undefined && ctx.showMarkup) {
         const tag = node.revision.kind === 'del' ? 'del' : 'ins';
         const meta = [
@@ -411,9 +416,23 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
         ]
           .filter(Boolean)
           .join(' ');
-        return `<${tag} class="odv-${tag}" title="${escapeAttr(meta)}">${inner}</${tag}>`;
+        output = `<${tag} class="odv-${tag}" title="${escapeAttr(meta)}">${inner}</${tag}>`;
       }
-      return inner;
+      if (
+        ctx.showMarkup &&
+        node.commentIds !== undefined &&
+        node.commentIds.length > 0
+      ) {
+        let badges = '';
+        for (const cid of node.commentIds) {
+          if (!ctx.seenCommentRefs.has(cid)) {
+            ctx.seenCommentRefs.add(cid);
+            badges += `<sup class="odv-comment-ref-wrap"><a class="odv-comment-ref" id="odv-comment-ref-${escapeAttr(cid)}" href="#odv-comment-${escapeAttr(cid)}" aria-label="Jump to comment ${escapeAttr(cid)}">C${escapeHtml(cid)}</a></sup>`;
+          }
+        }
+        output = `<mark class="odv-comment-anchor" data-comment-ids="${escapeAttr(node.commentIds.join(','))}">${output}${badges}</mark>`;
+      }
+      return output;
     }
     case 'break':
       if (node.breakType === 'line') {
@@ -486,7 +505,8 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
     }
     case 'footnoteRef': {
       const safeId = escapeAttr(node.noteId);
-      return `<a class="odv-footnote-ref" href="#odv-fn-${safeId}" id="odv-fnref-${safeId}">${escapeHtml(node.marker)}</a>`;
+      const safeKind = escapeAttr(node.noteKind);
+      return `<a class="odv-fnref" href="#odv-fn-${safeId}" id="odv-fnref-${safeId}" data-note-id="${safeId}" data-note-kind="${safeKind}">${escapeHtml(node.marker)}</a>`;
     }
     case 'bookmark':
       return `<span class="odv-bookmark" id="${escapeAttr(node.name)}"></span>`;
@@ -494,6 +514,8 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       const cls = node.display === 'block' ? 'odv-math odv-math-block' : 'odv-math';
       return `<span class="${cls}" role="math" aria-label="${escapeAttr(node.fallbackText)}">${node.mathml}</span>`;
     }
+    case 'ruby':
+      return `<ruby class="odv-ruby">${renderInlineNodes(node.base, ctx)}<rp>(</rp><rt>${escapeHtml(node.annotation)}</rt><rp>)</rp></ruby>`;
     default: {
       const _exhaustive: never = node;
       return _exhaustive;
@@ -514,11 +536,22 @@ function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
 
   if (p.headingLevel !== undefined) {
     const plain = extractPlainText(p.children);
-    const id = allocateHeadingId(ctx, plain, p.id);
-    ctx.outline.push({ id, level: p.headingLevel, text: plain });
+    const marker = p.list?.markerText?.trim();
+    const outlineText =
+      marker !== undefined && marker.length > 0 && plain.trim().length > 0
+        ? `${marker} ${plain.trim()}`
+        : plain.trim();
+    const id = allocateHeadingId(ctx, outlineText || plain, p.id);
+    if (outlineText.length > 0) {
+      ctx.outline.push({ id, level: p.headingLevel, text: outlineText });
+    }
     const level = p.headingLevel;
     const pCss = paragraphStyleCss(p.style);
-    return `<h${level} id="${escapeAttr(id)}" class="${className}"${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${body}</h${level}>`;
+    const markerHtml =
+      marker !== undefined && marker.length > 0
+        ? `<span class="odv-heading-marker" aria-hidden="true">${escapeHtml(marker)} </span>`
+        : '';
+    return `<h${level} id="${escapeAttr(id)}" class="${className}"${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${markerHtml}${body}</h${level}>`;
   }
 
   const pCss = paragraphStyleCss(p.style);
@@ -616,7 +649,7 @@ function renderBlocks(blocks: readonly BlockNode[], ctx: RenderContext): string 
       i += 1;
       continue;
     }
-    if (block.kind === 'paragraph' && block.list !== undefined) {
+    if (block.kind === 'paragraph' && block.list !== undefined && block.headingLevel === undefined) {
       const listHtml = renderListGroup(blocks, i, ctx);
       parts.push(listHtml.html);
       i = listHtml.nextIndex;
@@ -646,7 +679,12 @@ function renderListGroup(
   let end = start;
   while (end < blocks.length) {
     const b = blocks[end];
-    if (b === undefined || b.kind !== 'paragraph' || b.list === undefined) {
+    if (
+      b === undefined ||
+      b.kind !== 'paragraph' ||
+      b.list === undefined ||
+      b.headingLevel !== undefined
+    ) {
       break;
     }
     end += 1;
@@ -851,10 +889,23 @@ function renderComments(doc: FlowDocumentIR, ctx: RenderContext): string {
           ? ` <time datetime="${escapeAttr(entry.date)}">${escapeHtml(entry.date)}</time>`
           : '';
       const lead = authorPart.length > 0 || datePart.length > 0 ? `${authorPart}${datePart}: ` : '';
-      return `<li>${lead}<span>${escapeHtml(entry.text)}</span></li>`;
+      const back = `<a class="odv-comment-back" href="#odv-comment-ref-${escapeAttr(entry.id)}" aria-label="Back to commented text">↩</a> `;
+      return `<li id="odv-comment-${escapeAttr(entry.id)}">${back}${lead}<span>${escapeHtml(entry.text)}</span></li>`;
     })
     .join('');
   return `<section class="odv-comments" aria-label="Comments"><h2>Comments</h2><ol>${items}</ol></section>`;
+}
+
+function renderFootnoteListItems(
+  entries: FlowDocumentIR['footnotes'][string][],
+  ctx: RenderContext,
+): string {
+  return entries
+    .map((entry) => {
+      const content = renderBlocks(entry.blocks, ctx);
+      return `<li id="odv-fn-${escapeAttr(entry.id)}"><a href="#odv-fnref-${escapeAttr(entry.id)}" aria-label="Back to reference">↩</a> ${content}</li>`;
+    })
+    .join('');
 }
 
 function renderFootnotes(doc: FlowDocumentIR, ctx: RenderContext): string {
@@ -862,13 +913,20 @@ function renderFootnotes(doc: FlowDocumentIR, ctx: RenderContext): string {
   if (entries.length === 0) {
     return '';
   }
-  const items = entries
-    .map((entry) => {
-      const content = renderBlocks(entry.blocks, ctx);
-      return `<li id="odv-fn-${escapeAttr(entry.id)}"><a href="#odv-fnref-${escapeAttr(entry.id)}" aria-label="Back to reference">↩</a> ${content}</li>`;
-    })
-    .join('');
-  return `<aside class="odv-footnotes"><h2 class="odv-visually-hidden">Footnotes</h2><ol>${items}</ol></aside>`;
+  const footnotes = entries.filter((entry) => entry.kind === 'footnote');
+  const endnotes = entries.filter((entry) => entry.kind === 'endnote');
+  const parts: string[] = [];
+  if (footnotes.length > 0) {
+    parts.push(
+      `<aside class="odv-footnotes" aria-label="Footnotes"><h2 class="odv-notes-heading">Footnotes</h2><ol>${renderFootnoteListItems(footnotes, ctx)}</ol></aside>`,
+    );
+  }
+  if (endnotes.length > 0) {
+    parts.push(
+      `<aside class="odv-endnotes" aria-label="Endnotes"><h2 class="odv-notes-heading">Endnotes</h2><ol>${renderFootnoteListItems(endnotes, ctx)}</ol></aside>`,
+    );
+  }
+  return parts.join('');
 }
 
 function renderPageFootnotes(
@@ -1074,7 +1132,7 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
         bgImgUrl !== undefined
           ? `url("${bgImgUrl.replace(/["\\]/g, '')}")`
           : slide.backgroundGradient;
-      const slideCanvas = `<section class="odv-slide" data-slide-index="${slide.index}"${styleAttr({
+      const slideCanvas = `<section class="odv-slide" id="odv-slide-${slide.index + 1}" data-slide-index="${slide.index}"${styleAttr({
         width: pt(doc.slideWidthPt),
         height: pt(doc.slideHeightPt),
         'aspect-ratio': `${doc.slideWidthPt} / ${doc.slideHeightPt}`,
@@ -1102,6 +1160,7 @@ function createContext(doc: OfficeDocumentIR, options: RenderOptions): RenderCon
     showMarkup: options.showMarkup ?? false,
     outline: [],
     headingSlugCounts: new Map(),
+    seenCommentRefs: new Set(),
     paragraphTabIndex: 0,
   };
 }

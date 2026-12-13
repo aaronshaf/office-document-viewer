@@ -1,0 +1,183 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+const STAGE = '[data-testid="document-stage"]';
+
+/**
+ * Two axe passes: the viewer shell (toolbar, outline, inspector, popover, slide controls) with
+ * colour contrast enforced, and the rendered document with contrast disabled because author-chosen
+ * run colours in real-world academic documents are not ours to police.
+ */
+async function expectNoSeriousAxeViolations(page: Page, context: string): Promise<void> {
+  const shell = await new AxeBuilder({ page })
+    // Scrollable `<main>` fails a Safari-focused keyboard rule (pre-existing in apps/viewer).
+    .disableRules(['scrollable-region-focusable'])
+    .exclude(STAGE)
+    .analyze();
+  const stage = await new AxeBuilder({ page })
+    .include(STAGE)
+    .disableRules(['color-contrast', 'scrollable-region-focusable'])
+    .analyze();
+  const bad = [...shell.violations, ...stage.violations].filter(
+    (v) => v.impact === 'critical' || v.impact === 'serious',
+  );
+  expect(
+    bad.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target) })),
+    `${context} should have no critical/serious a11y violations`,
+  ).toEqual([]);
+}
+
+/** Loads a document through the `?file=` route and waits for the renderer to finish. */
+async function openDocument(page: Page, file: string): Promise<Locator> {
+  await page.goto(`/?file=/test-documents/${file}`);
+  const stage = page.getByTestId('document-stage');
+  await expect(stage).toHaveAttribute('data-doc-loaded', 'true', { timeout: 45_000 });
+  return stage;
+}
+
+async function openInspector(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Inspector', exact: true }).click();
+  await expect(page.getByTestId('integrity-badge')).toBeVisible();
+}
+
+async function selectedText(page: Page): Promise<string> {
+  return page.evaluate(() => window.getSelection()?.toString() ?? '');
+}
+
+test.describe('academic corpus', () => {
+  test.use({ viewport: { width: 1280, height: 1000 } });
+
+  test('ucl-thesis-template.docx — verified integrity, long outline, selectable text, axe', async ({
+    page,
+  }) => {
+    await openDocument(page, 'ucl-thesis-template.docx');
+
+    await openInspector(page);
+    const badge = page.getByTestId('integrity-badge');
+    await expect(badge).toContainText('Verified Integrity');
+    await expect(page.getByTestId('academic-telemetry')).toContainText('Words');
+    await expect(page.getByRole('button', { name: 'Inspector', exact: true })).toHaveAttribute(
+      'data-integrity-grade',
+      'verified',
+    );
+
+    const outline = page.getByRole('complementary', { name: 'Document outline' });
+    await expect
+      .poll(() => outline.locator('li button').count(), { timeout: 15_000 })
+      .toBeGreaterThanOrEqual(20);
+
+    // Drag across the first line of the first long paragraph.
+    const line = await page.evaluate(() => {
+      const stage = document.querySelector('[data-testid="document-stage"]');
+      if (!(stage instanceof HTMLElement)) {
+        throw new Error('document stage missing');
+      }
+      const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        if ((node.textContent ?? '').trim().length < 30) {
+          continue;
+        }
+        const parent = node.parentElement;
+        if (!parent || parent.closest('h1, h2, h3, h4, h5, h6, a') !== null) {
+          continue;
+        }
+        parent.scrollIntoView({ block: 'center', inline: 'nearest' });
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const rect = range.getClientRects()[0];
+        if (rect && rect.width > 40 && rect.top >= 0 && rect.bottom <= window.innerHeight) {
+          return { left: rect.left, right: rect.right, centerY: (rect.top + rect.bottom) / 2 };
+        }
+      }
+      throw new Error('no suitable paragraph text found');
+    });
+    await page.mouse.move(line.left + 1, line.centerY);
+    await page.mouse.down();
+    await page.mouse.move(line.right - 1, line.centerY, { steps: 10 });
+    await page.mouse.up();
+    expect((await selectedText(page)).trim().length).toBeGreaterThan(0);
+
+    await expectNoSeriousAxeViolations(page, 'ucl-thesis-template.docx');
+  });
+
+  test('bme-engineering-thesis.docx — markup comments, footnote popover, axe', async ({ page }) => {
+    const stage = await openDocument(page, 'bme-engineering-thesis.docx');
+
+    const markup = page.getByRole('button', { name: 'Markup', exact: true });
+    await expect(markup).toBeVisible();
+    await expect(stage.locator('.odv-comments')).toHaveCount(0);
+    await markup.click();
+    await expect(markup).toHaveAttribute('aria-pressed', 'true');
+
+    const comments = stage.locator('.odv-comments');
+    await expect(comments).toBeVisible();
+    await expect(comments.locator('li').first()).toContainText(/\S/);
+
+    // Footnote reference → popover, dismissed with Escape.
+    const reference = stage.locator('a[href^="#odv-fn-"], a.odv-fnref').first();
+    await reference.scrollIntoViewIfNeeded();
+    await reference.click();
+    const popover = page.getByTestId('footnote-popover');
+    await expect(popover).toBeVisible();
+    await expect(popover).toHaveAttribute('role', 'dialog');
+    await expect(popover).toContainText(/Footnote|Endnote/);
+    await expect(popover.getByRole('button', { name: 'Jump to notes' })).toBeVisible();
+
+    await expectNoSeriousAxeViolations(page, 'bme-engineering-thesis.docx with popover');
+
+    await page.keyboard.press('Escape');
+    await expect(popover).toHaveCount(0);
+
+    // Reopen, then dismiss through the Close button.
+    await reference.click();
+    await expect(popover).toBeVisible();
+    await popover.getByRole('button', { name: 'Close' }).click();
+    await expect(popover).toHaveCount(0);
+
+    await expectNoSeriousAxeViolations(page, 'bme-engineering-thesis.docx');
+  });
+
+  test('libreoffice-thesis.odt — multi-section ODT with verified integrity, axe', async ({
+    page,
+  }) => {
+    const stage = await openDocument(page, 'libreoffice-thesis.odt');
+    await expect(stage.locator('p').first()).toBeVisible();
+
+    await openInspector(page);
+    await expect(page.getByTestId('integrity-badge')).toContainText('Verified Integrity');
+    await expect(page.locator('dd').filter({ hasText: /ODT/ })).toBeVisible();
+
+    await expectNoSeriousAxeViolations(page, 'libreoffice-thesis.odt');
+  });
+
+  test('pandoc-lecture-speaker-notes.pptx — single-slide focus mode, axe', async ({ page }) => {
+    const stage = await openDocument(page, 'pandoc-lecture-speaker-notes.pptx');
+
+    const outline = page.getByRole('complementary', { name: 'Document outline' });
+    await expect(outline.getByText(/^slides \(2\)$/i)).toBeVisible();
+    await expect(stage.locator('.odv-slide-frame')).toHaveCount(2);
+
+    const single = page.getByRole('button', { name: 'Single Slide', exact: true });
+    await single.click();
+    await expect(single).toHaveAttribute('aria-pressed', 'true');
+    await expect(stage.locator('.odv-slide-frame:visible')).toHaveCount(1);
+    await expect(page.getByText('Slide 1 of 2', { exact: true })).toBeVisible();
+
+    const previous = page.getByRole('button', { name: 'Previous', exact: true });
+    const next = page.getByRole('button', { name: 'Next', exact: true });
+    await expect(previous).toBeDisabled();
+    await next.click();
+    await expect(page.getByText('Slide 2 of 2', { exact: true })).toBeVisible();
+    await expect(stage.locator('.odv-slide-frame:visible')).toHaveCount(1);
+    await expect(next).toBeDisabled();
+
+    // Keyboard navigation keeps working in single-slide mode.
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByText('Slide 1 of 2', { exact: true })).toBeVisible();
+
+    await expectNoSeriousAxeViolations(page, 'pandoc-lecture-speaker-notes.pptx single slide');
+
+    await page.getByRole('button', { name: 'Scroll', exact: true }).click();
+    await expect(stage.locator('.odv-slide-frame:visible')).toHaveCount(2);
+  });
+});

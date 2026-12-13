@@ -1,6 +1,16 @@
 import { useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
 import styles from '../App.module.css';
 
+export const ACADEMIC_SAMPLE_DOCUMENTS = [
+  { name: 'UCL PhD Thesis (.docx)', path: '/test-documents/ucl-thesis-template.docx' },
+  { name: 'BME Engineering Thesis (.docx)', path: '/test-documents/bme-engineering-thesis.docx' },
+  { name: 'LibreOffice Thesis (.odt)', path: '/test-documents/libreoffice-thesis.odt' },
+  {
+    name: 'Academic Lecture Slides (.pptx)',
+    path: '/test-documents/pandoc-lecture-speaker-notes.pptx',
+  },
+] as const;
+
 export const SAMPLE_DOCUMENTS = [
   { name: 'test1.docx', path: '/test-documents/test1.docx' },
   { name: 'english-en.docx', path: '/test-documents/english-en.docx' },
@@ -156,9 +166,28 @@ export function Landing({ error, loadingLabel, onOpenFile, onOpenRemote }: Landi
             </form>
 
             <h3 className={styles.label} style={{ marginTop: 20 }}>
-              Sample documents
+              Academic sample corpus
             </h3>
-            <ul className={styles.sampleList}>
+            <ul className={styles.sampleList} aria-label="Academic sample corpus">
+              {ACADEMIC_SAMPLE_DOCUMENTS.map((sample) => (
+                <li key={sample.path}>
+                  <button
+                    type="button"
+                    className={styles.sampleButton}
+                    disabled={busy}
+                    onClick={() => onOpenRemote(sample.path)}
+                  >
+                    <span className={styles.sampleName}>{sample.name}</span>
+                    <span className={styles.samplePath}>{sample.path}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            <h3 className={styles.label} style={{ marginTop: 20 }}>
+              Validation &amp; torture samples
+            </h3>
+            <ul className={styles.sampleList} aria-label="Validation and torture samples">
               {SAMPLE_DOCUMENTS.map((sample) => (
                 <li key={sample.path}>
                   <button

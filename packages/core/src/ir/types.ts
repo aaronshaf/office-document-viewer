@@ -111,6 +111,8 @@ export interface TextRunNode {
   readonly style: RunStyle;
   /** Tracked change (`w:ins` / `w:del`) this run belongs to. */
   readonly revision?: RunRevision;
+  /** Ids of comments (`w:commentRangeStart` … `w:commentRangeEnd`) whose range covers this run. */
+  readonly commentIds?: readonly string[];
 }
 
 export interface BreakNode {
@@ -176,6 +178,13 @@ export interface MathNode {
   readonly fallbackText: string;
 }
 
+/** Ruby / furigana annotation (`w:ruby`): `base` text with a short phonetic `annotation`. */
+export interface RubyNode {
+  readonly kind: 'ruby';
+  readonly base: readonly InlineNode[];
+  readonly annotation: string;
+}
+
 export type InlineNode =
   | TextRunNode
   | BreakNode
@@ -185,7 +194,8 @@ export type InlineNode =
   | FieldNode
   | FootnoteRefNode
   | BookmarkNode
-  | MathNode;
+  | MathNode
+  | RubyNode;
 
 export interface ParagraphPaginationHints {
   readonly keepNext?: boolean;

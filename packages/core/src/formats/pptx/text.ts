@@ -18,6 +18,8 @@ export interface TextParseContext {
   readonly colorMap?: ColorMap | undefined;
   /** Presentation-level `p:defaultTextStyle`, the bottom of every text style cascade. */
   readonly defaults?: LevelStyles | undefined;
+  /** Normalized slide part path (e.g. `ppt/slides/slide2.xml`) → 1-based slide number, for internal jump links. */
+  readonly slidePartToNumber?: ReadonlyMap<string, number> | undefined;
 }
 
 export type BulletSpec = { readonly kind: 'none' } | { readonly kind: 'char'; readonly char: string } | { readonly kind: 'auto' };
@@ -169,7 +171,14 @@ function parseHyperlinkRun(rPr: XmlElement | undefined, children: InlineNode[], 
   let raw: string | undefined;
   if (rid !== undefined) {
     const rel = ctx.rels.byId.get(rid);
-    if (rel !== undefined) raw = rel.target;
+    if (rel !== undefined) {
+      const slideNum = rel.partPath === undefined ? undefined : ctx.slidePartToNumber?.get(rel.partPath);
+      if (rel.targetMode !== 'External' && slideNum !== undefined) {
+        out.push({ kind: 'hyperlink', href: `#odv-slide-${slideNum}`, external: false, children });
+        return;
+      }
+      raw = rel.target;
+    }
   }
   const href = raw === undefined ? null : sanitizeHref(raw);
   if (href === null) {

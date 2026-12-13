@@ -8,6 +8,13 @@ import type { OfficeDocumentIR } from './ir/types.js';
 
 export * from './ir/types.js';
 export { collectIRViolations, IRValidationError, validateDocumentIR } from './ir/validate.js';
+export {
+  computeDocumentIntegrity,
+  type DocumentCounts,
+  type DocumentIntegrityReport,
+  type FontIntegritySummary,
+  type IntegrityGrade,
+} from './ir/integrity.js';
 
 export const CORE_VERSION = '2.0.0-alpha.0';
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,10 +10,9 @@ import {
   type Diagnostic,
 } from '@office-document-viewer/core';
 
+import { collectCorpusFiles } from '../corpus/collectCorpusFiles.js';
 import { buildSyntheticMatrix } from '../synthetic/docxBuilder.js';
 import { buildTortureSuite } from '../synthetic/tortureSuite.js';
-
-const CORPUS_EXTENSIONS = ['.docx', '.odt', '.pptx'] as const;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const packageRoot = join(here, '../..');
@@ -113,12 +112,9 @@ export function runCoverage(argv: readonly string[] = process.argv.slice(2)): nu
 
   const inputs: Array<{ label: string; bytes: Uint8Array; source: 'corpus' | 'synthetic' }> = [];
 
-  for (const name of readdirSync(corpusDir).filter((f) => CORPUS_EXTENSIONS.some((ext) => f.endsWith(ext))).sort()) {
-    inputs.push({
-      label: `corpus/${name}`,
-      bytes: readFileSync(join(corpusDir, name)),
-      source: 'corpus',
-    });
+  // Recursive: includes corpus/academic/** so real-world academic documents are parsed too.
+  for (const file of collectCorpusFiles(corpusDir, 'corpus')) {
+    inputs.push({ label: file.label, bytes: file.bytes, source: 'corpus' });
   }
   for (const fx of buildSyntheticMatrix()) {
     inputs.push({ label: `synthetic/${fx.name}`, bytes: fx.bytes, source: 'synthetic' });

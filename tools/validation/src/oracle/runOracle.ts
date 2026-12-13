@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url';
 import { parseDocument } from '@office-document-viewer/core';
 import { renderDocumentToHtml } from '@office-document-viewer/renderer';
 
+import { CORPUS_EXTENSIONS, collectCorpusFiles } from '../corpus/collectCorpusFiles.js';
+
 const here = dirname(fileURLToPath(import.meta.url));
 const packageRoot = join(here, '../..');
 const corpusDir = join(packageRoot, 'corpus');
@@ -66,11 +68,20 @@ interface OracleArtifacts {
   readonly fromCache: boolean;
 }
 
-const ORACLE_EXTENSIONS = ['.docx', '.odt', '.pptx'] as const;
-
 function extOf(label: string): string {
-  const e = ORACLE_EXTENSIONS.find((x) => label.toLowerCase().endsWith(x));
+  const e = CORPUS_EXTENSIONS.find((x) => label.toLowerCase().endsWith(x));
   return e ?? '.docx';
+}
+
+/**
+ * Temp-file-safe stem for a corpus label such as `academic/ucl-thesis-template.docx`.
+ * Path separators become `_` so the LibreOffice input never introduces a directory.
+ */
+function safeStem(label: string): string {
+  return label
+    .replace(/\.(docx|odt|pptx)$/i, '')
+    .replace(/\//g, '_')
+    .replace(/[^\w.-]+/g, '_');
 }
 
 function ensureOracle(bytes: Uint8Array, label: string): OracleArtifacts {
@@ -101,7 +112,8 @@ function ensureOracle(bytes: Uint8Array, label: string): OracleArtifacts {
   const work = mkdtempSync(join(tmpdir(), 'odv-oracle-'));
   const profile = mkdtempSync(join(tmpdir(), 'odv-lo-profile-'));
   const ext = extOf(label);
-  const docPath = join(work, `${label.replace(/[^\w.-]+/g, '_').replace(/\.(docx|odt|pptx)$/i, '')}${ext}`);
+  const docName = `${safeStem(label)}${ext}`;
+  const docPath = join(work, docName);
   writeFileSync(docPath, bytes);
 
   try {
@@ -115,11 +127,11 @@ function ensureOracle(bytes: Uint8Array, label: string): OracleArtifacts {
       work,
       docPath,
     ]);
-    const pdfPath = join(work, docPath.replace(/\.(docx|odt|pptx)$/i, '.pdf').split('/').pop() ?? 'out.pdf');
+    const pdfPath = join(work, `${safeStem(label)}.pdf`);
     const pdf =
       existsSync(pdfPath) ?
         pdfPath
-      : join(work, `${docPath.split('/').pop()?.replace(/\.(docx|odt|pptx)$/i, '.pdf')}`);
+      : join(work, docName.replace(/\.(docx|odt|pptx)$/i, '.pdf'));
     if (!existsSync(pdf)) {
       const pdfs = readdirSync(work).filter((f) => f.endsWith('.pdf'));
       if (pdfs.length === 0) throw new Error('LibreOffice did not produce a PDF');
@@ -275,12 +287,29 @@ export interface OracleRow {
   readonly fromCache: boolean;
 }
 
+/**
+ * Final stdout line for CI and developers:
+ * `ORACLE_SUMMARY docs=<N> measured=<M> avgRecall=<X.X>% minRecall=<Y.Y>% (<docName>)`.
+ * `measured` counts rows the oracle could score; unscored rows (no LibreOffice output) are excluded
+ * from the recall statistics.
+ */
+export function summaryLine(rows: readonly OracleRow[]): string {
+  const measured = rows.filter((r): r is OracleRow & { tokenRecallPct: number } => r.tokenRecallPct !== null);
+  if (measured.length === 0) {
+    return `ORACLE_SUMMARY docs=${rows.length} measured=0 avgRecall=n/a minRecall=n/a ()`;
+  }
+  const avg = measured.reduce((sum, r) => sum + r.tokenRecallPct, 0) / measured.length;
+  const worst = measured.reduce((lo, r) => (r.tokenRecallPct < lo.tokenRecallPct ? r : lo));
+  return (
+    `ORACLE_SUMMARY docs=${rows.length} measured=${measured.length} ` +
+    `avgRecall=${avg.toFixed(1)}% minRecall=${worst.tokenRecallPct.toFixed(1)}% (${worst.label})`
+  );
+}
+
 export function runOracle(argv: readonly string[] = process.argv.slice(2)): number {
   const onlyCorpus = !argv.includes('--all');
-  const inputs: Array<{ label: string; bytes: Uint8Array }> = [];
-  for (const name of readdirSync(corpusDir).filter((f) => ORACLE_EXTENSIONS.some((e) => f.endsWith(e))).sort()) {
-    inputs.push({ label: name, bytes: readFileSync(join(corpusDir, name)) });
-  }
+  // Recursive, so nested files such as `academic/ucl-thesis-template.docx` are oracle-checked too.
+  const inputs = collectCorpusFiles(corpusDir, '');
 
   const rows: OracleRow[] = [];
   const htmlSections: string[] = [];
@@ -350,6 +379,8 @@ ${htmlSections.join('\n')}
 </body></html>`;
   writeFileSync(reportPath, report);
   console.log(`Report: ${reportPath}`);
+
+  console.log(summaryLine(rows));
 
   if (onlyCorpus && rows.some((r) => r.tokenRecallPct !== null && r.tokenRecallPct < 50)) {
     console.error('FAILED: one or more documents have very low token recall (<50%)');

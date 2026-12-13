@@ -1,9 +1,87 @@
-import type { Diagnostic, OfficeDocumentIR } from '@office-document-viewer/core';
+import { useMemo } from 'react';
+import {
+  computeDocumentIntegrity,
+  type Diagnostic,
+  type DocumentIntegrityReport,
+  type OfficeDocumentIR,
+} from '@office-document-viewer/core';
 import { buildFontPlan } from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
 
 export interface InspectorProps {
   readonly doc: OfficeDocumentIR;
+  /** Precomputed integrity report; computed from `doc` when omitted. */
+  readonly integrity?: DocumentIntegrityReport;
+}
+
+function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
+  return `${count.toLocaleString()} ${count === 1 ? singular : pluralForm}`;
+}
+
+function integritySummary(integrity: DocumentIntegrityReport): {
+  readonly label: string;
+  readonly detail: string;
+  readonly className: string;
+} {
+  switch (integrity.grade) {
+    case 'verified':
+      return {
+        label: '✓ Verified Integrity',
+        detail: '0 errors · 0 dropped-content warnings · all invariants passed',
+        className: styles.integrityVerified ?? '',
+      };
+    case 'advisory':
+      return {
+        label: '⚠ Advisory',
+        detail: `${plural(integrity.warningCount, 'warning')} · 0 errors · all invariants passed`,
+        className: styles.integrityAdvisory ?? '',
+      };
+    case 'degraded':
+      return {
+        label: '✕ Degraded',
+        detail: `${plural(integrity.errorCount, 'error')} · ${plural(integrity.irViolationCount, 'invariant violation')}${
+          integrity.warningCount > 0 ? ` · ${plural(integrity.warningCount, 'warning')}` : ''
+        }`,
+        className: styles.integrityDegraded ?? '',
+      };
+  }
+}
+
+interface Metric {
+  readonly label: string;
+  readonly value: string;
+}
+
+function telemetryMetrics(doc: OfficeDocumentIR, integrity: DocumentIntegrityReport): Metric[] {
+  const { counts } = integrity;
+  const readingTime =
+    integrity.readingTimeMinutes === 0 ? '—' : `~${integrity.readingTimeMinutes} min`;
+  const common: Metric[] = [
+    { label: 'Words', value: integrity.wordCount.toLocaleString() },
+    { label: 'Reading time', value: readingTime },
+  ];
+  if (doc.kind === 'presentation') {
+    return [
+      { label: 'Slides', value: counts.slides.toLocaleString() },
+      ...common,
+      { label: 'Tables', value: counts.tables.toLocaleString() },
+      { label: 'Figures', value: counts.figures.toLocaleString() },
+    ];
+  }
+  return [
+    ...common,
+    { label: 'Headings', value: counts.headings.toLocaleString() },
+    { label: 'Tables', value: counts.tables.toLocaleString() },
+    { label: 'Figures', value: counts.figures.toLocaleString() },
+    { label: 'Equations', value: counts.equations.toLocaleString() },
+    { label: 'Footnotes', value: counts.footnotes.toLocaleString() },
+    { label: 'Endnotes', value: counts.endnotes.toLocaleString() },
+    { label: 'Comments', value: counts.comments.toLocaleString() },
+    {
+      label: 'Revisions',
+      value: (counts.trackedInsertions + counts.trackedDeletions).toLocaleString(),
+    },
+  ];
 }
 
 interface DiagnosticGroup {
@@ -49,15 +127,46 @@ function severityClass(severity: Diagnostic['severity']): string {
   }
 }
 
-export function Inspector({ doc }: InspectorProps) {
+export function Inspector({ doc, integrity: providedIntegrity }: InspectorProps) {
   const fontPlan = [...buildFontPlan(doc)].sort((a, b) =>
     a.requestedName.localeCompare(b.requestedName),
   );
   const groups = groupDiagnostics(doc.diagnostics);
   const assetCount = Object.keys(doc.assets).length;
+  const computedIntegrity = useMemo(
+    () => (providedIntegrity === undefined ? computeDocumentIntegrity(doc) : undefined),
+    [doc, providedIntegrity],
+  );
+  const integrity = providedIntegrity ?? computedIntegrity;
+  const summary = integrity === undefined ? undefined : integritySummary(integrity);
+  const metrics = integrity === undefined ? [] : telemetryMetrics(doc, integrity);
 
   return (
     <>
+      {integrity !== undefined && summary !== undefined && (
+        <>
+          <section
+            className={`${styles.integrityBanner} ${summary.className}`}
+            data-testid="integrity-badge"
+            data-grade={integrity.grade}
+            aria-label="Document integrity"
+          >
+            <span className={styles.integrityPill}>{summary.label}</span>
+            <p className={styles.integrityDetail}>{summary.detail}</p>
+          </section>
+
+          <h2 className={styles.sectionTitle}>Academic telemetry</h2>
+          <dl className={styles.metricGrid} data-testid="academic-telemetry">
+            {metrics.map((metric) => (
+              <div key={metric.label} className={styles.metricCard}>
+                <dt>{metric.label}</dt>
+                <dd>{metric.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+
       <h2 className={styles.sectionTitle}>Document</h2>
       <dl className={styles.dl}>
         <dt>Format</dt>

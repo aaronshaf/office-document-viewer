@@ -22,6 +22,30 @@ const THEME_VARS: Record<OdvTheme, string> = {
  */
 export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   const vars = THEME_VARS[theme];
+  const highContrastComments =
+    theme === 'high-contrast'
+      ? `
+.odv-comment-anchor {
+  background-color: transparent;
+  color: var(--odv-text-color);
+  border-bottom: 2px solid var(--odv-border-color);
+  outline: 1px solid var(--odv-border-color);
+  outline-offset: 1px;
+}
+
+.odv-comment-ref {
+  color: var(--odv-text-color);
+  background: var(--odv-surface-bg);
+  border-color: var(--odv-border-color);
+}
+
+.odv-comment-ref:hover,
+.odv-comment-ref:focus-visible {
+  background: var(--odv-page-bg);
+  outline-color: var(--odv-text-color);
+}
+`
+      : '';
   return `
 .odv-root {
   color: var(--odv-text-color);
@@ -181,22 +205,38 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   vertical-align: middle;
 }
 
-.odv-footnote-ref {
+.odv-fnref {
   font-size: 0.75em;
   vertical-align: super;
   text-decoration: none;
   color: inherit;
 }
 
-.odv-footnotes {
+.odv-ruby rt {
+  font-size: 0.65em;
+}
+
+.odv-footnotes,
+.odv-endnotes {
   margin-top: 2rem;
   padding-top: 1rem;
   border-top: 1px solid var(--odv-border-color);
   font-size: 0.9em;
 }
 
-.odv-footnotes ol {
+.odv-footnotes ol,
+.odv-endnotes ol {
   padding-left: 1.5rem;
+}
+
+.odv-notes-heading {
+  font-size: 0.85em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--odv-text-color);
+  opacity: 0.72;
+  margin: 0 0 0.75rem;
 }
 
 .odv-page-break {
@@ -351,13 +391,20 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 
 .odv-comments {
   margin-top: 2rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--odv-border-color);
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--odv-border-color);
+  border-radius: 0.35rem;
+  background: var(--odv-page-bg);
+  box-shadow: var(--odv-shadow);
   font-size: 0.9em;
 }
 
 .odv-comments h2 {
-  font-size: 1.1em;
+  font-size: 0.85em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.72;
   margin: 0 0 0.75rem;
 }
 
@@ -374,6 +421,55 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   margin: 0.25rem 0 0;
 }
 
+.odv-comment-anchor {
+  background-color: #fef3c7;
+  color: #111827;
+  border-bottom: 1.5px solid #d97706;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.odv-comment-ref-wrap {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.odv-comment-ref {
+  display: inline-block;
+  margin-left: 0.15em;
+  padding: 0 0.35em;
+  font-size: 0.65em;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  color: #92400e;
+  background: #fde68a;
+  border: 1px solid #d97706;
+  border-radius: 999px;
+  vertical-align: super;
+}
+
+.odv-comment-ref:hover,
+.odv-comment-ref:focus-visible {
+  background: #fcd34d;
+  outline: 2px solid #d97706;
+  outline-offset: 1px;
+}
+
+.odv-comment-back {
+  margin-right: 0.25em;
+  font-size: 0.85em;
+  text-decoration: none;
+  color: inherit;
+  opacity: 0.75;
+}
+
+.odv-comment-back:hover,
+.odv-comment-back:focus-visible {
+  opacity: 1;
+  text-decoration: underline;
+}
+${highContrastComments}
 .odv-bookmark {
   /* anchor target */
 }

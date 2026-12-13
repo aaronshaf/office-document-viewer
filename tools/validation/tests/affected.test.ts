@@ -141,6 +141,22 @@ describe('planAffectedChecks: tools/validation', () => {
     const plan = planAffectedChecks(['tools/validation/src/ci/runAffected.ts'], 'nightly');
     expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'coverage', 'oracle']);
   });
+
+  it('nested academic corpus documents map to the validation area (precommit: coverage)', () => {
+    const plan = planAffectedChecks(['tools/validation/corpus/academic/ucl-thesis-template.docx'], 'precommit');
+    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'coverage']);
+    expect(plan.reason).toMatch(/validation/);
+    expect(plan.skipped).not.toContain('coverage');
+  });
+
+  it('nested academic corpus documents run the oracle in nightly', () => {
+    const plan = planAffectedChecks(
+      ['tools/validation/corpus/academic/pandoc-lecture-speaker-notes.pptx', 'tools/validation/corpus/academic/SOURCES.md'],
+      'nightly',
+    );
+    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'coverage', 'oracle']);
+    expect(plan.skipped).not.toContain('oracle');
+  });
 });
 
 describe('planAffectedChecks: full-suite triggers', () => {

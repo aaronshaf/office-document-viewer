@@ -145,6 +145,36 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
   };
 }
 
+/** VML drawing primitives that paint geometry only (no text, no picture). */
+const VML_DECORATIVE = new Set(['rect', 'line', 'oval', 'roundrect', 'shapetype', 'shape', 'group', 'polyline', 'curve', 'arc']);
+/** VML child elements that only style a primitive (stroke, fill, …). */
+const VML_STYLING = new Set(['stroke', 'fill', 'shadow', 'path', 'formulas', 'handles', 'extrusion', 'skew', 'callout', 'lock', 'textpath']);
+
+/**
+ * True when `pict` consists solely of decorative VML primitives (rules, frames, ovals, …),
+ * with no text box, no `v:imagedata`, and no unrecognized content.
+ */
+function isDecorativeVmlPict(pict: XmlElement): boolean {
+  let primitives = 0;
+  const check = (el: XmlElement): boolean => {
+    for (const child of el.children) {
+      if (child.type !== 'element') continue;
+      if (child.ns === NS.v) {
+        if (VML_DECORATIVE.has(child.localName)) {
+          primitives++;
+          if (!check(child)) return false;
+        } else if (!VML_STYLING.has(child.localName)) {
+          return false; // textbox, imagedata, or unknown VML
+        }
+      } else if (child.ns !== NS.o && child.ns !== NS.w10) {
+        return false;
+      }
+    }
+    return true;
+  };
+  return check(pict) && primitives > 0;
+}
+
 /** Legacy VML picture (`w:pict` / `v:imagedata` / `v:textbox`). */
 export function parseVmlPicture(pict: XmlElement, ctx: DocxContext): ImageNode | undefined {
   const hoistedTextbox = hoistVmlTextboxFromPict(pict, ctx);
@@ -155,6 +185,10 @@ export function parseVmlPicture(pict: XmlElement, ctx: DocxContext): ImageNode |
     getAttr(imageData, NS.o, 'relid');
   if (imageData === undefined || rid === undefined) {
     if (hoistedTextbox) return undefined;
+    if (imageData === undefined && isDecorativeVmlPict(pict)) {
+      ctx.diagnostics.info('DECORATIVE_VML', ctx.partPath, 'Decorative VML shape (no text or picture) was not rendered', 'w:pict');
+      return undefined;
+    }
     ctx.diagnostics.warn('UNSUPPORTED_PICT', ctx.partPath, 'Unsupported VML picture content', 'w:pict');
     return undefined;
   }

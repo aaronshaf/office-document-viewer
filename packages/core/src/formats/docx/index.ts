@@ -126,6 +126,7 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
     rels: mainRels,
     table: undefined,
     fieldStack: [],
+    activeCommentIds: new Set<string>(),
   };
 
   // ---- body -----------------------------------------------------------
@@ -292,6 +293,10 @@ function collectText(blocks: readonly BlockNode[] | undefined, detector: ScriptD
       else if (n.kind === 'hyperlink') inline(n.children);
       else if (n.kind === 'field') detector.add(n.fallbackText);
       else if (n.kind === 'math') detector.add(n.fallbackText);
+      else if (n.kind === 'ruby') {
+        inline(n.base);
+        detector.add(n.annotation);
+      }
     }
   };
   for (const b of blocks) {

@@ -744,4 +744,115 @@ describe('rendering torture suite', () => {
     expect(html).toContain('stroke-dasharray="6 4"');
     expect(html).toContain('background-image: url(&quot;blob:slide-bg&quot;)');
   });
+
+  it('renders RubyNode with escaped annotation and odv-ruby markup', () => {
+    const evil = '<b>x</b>';
+    const doc = flowDoc([
+      para('', {}, [
+        {
+          kind: 'ruby',
+          base: [{ kind: 'text', text: '漢', style: emptyStyle }],
+          annotation: evil,
+        },
+      ]),
+    ]);
+    const { html } = renderDocumentToHtml(doc);
+    expect(html).toContain('<ruby class="odv-ruby">');
+    expect(html).toContain('<rt>&lt;b&gt;x&lt;/b&gt;</rt>');
+    expect(html).toContain('漢');
+  });
+
+  it('renders inline comment anchors in Markup mode with bidirectional jump ids', () => {
+    const doc: FlowDocumentIR = {
+      ...flowDoc([
+        para('', {}, [
+          {
+            kind: 'text',
+            text: 'Commented',
+            style: emptyStyle,
+            commentIds: ['cmt1'],
+          },
+        ]),
+      ]),
+      comments: {
+        cmt1: { id: 'cmt1', author: 'Reviewer', text: 'Check this.' },
+      },
+    };
+    const finalRes = renderDocumentToHtml(doc);
+    expect(finalRes.html).not.toContain('odv-comment-anchor');
+    expect(finalRes.html).not.toContain('odv-comment-ref');
+
+    const markupRes = renderDocumentToHtml(doc, { showMarkup: true });
+    expect(markupRes.html).toContain('<mark class="odv-comment-anchor"');
+    expect(markupRes.html).toContain('data-comment-ids="cmt1"');
+    expect(markupRes.html).toContain('id="odv-comment-ref-cmt1"');
+    expect(markupRes.html).toContain('href="#odv-comment-cmt1"');
+    expect(markupRes.html).toContain('id="odv-comment-cmt1"');
+    expect(markupRes.html).toContain('href="#odv-comment-ref-cmt1"');
+    expect(markupRes.html).toContain('class="odv-comment-back"');
+
+    const css = getBaseStylesheet();
+    expect(css).toMatch(/\.odv-comment-ref-wrap[\s\S]*user-select:\s*none/);
+  });
+
+  it('separates footnotes and endnotes and adds data-note attributes on refs', () => {
+    const doc = flowDoc(
+      [
+        para('', {}, [
+          { kind: 'footnoteRef', noteId: 'fn1', noteKind: 'footnote', marker: '1' },
+          { kind: 'footnoteRef', noteId: 'en1', noteKind: 'endnote', marker: 'i' },
+        ]),
+      ],
+      {
+        fn1: { id: 'fn1', kind: 'footnote', blocks: [para('Foot body')] },
+        en1: { id: 'en1', kind: 'endnote', blocks: [para('End body')] },
+      },
+    );
+    const { html } = renderDocumentToHtml(doc);
+    expect(html).toContain('<aside class="odv-footnotes" aria-label="Footnotes">');
+    expect(html).toContain('<aside class="odv-endnotes" aria-label="Endnotes">');
+    expect(html).toContain('Foot body');
+    expect(html).toContain('End body');
+    expect(html).toContain('class="odv-fnref"');
+    expect(html).toContain('data-note-id="fn1" data-note-kind="footnote"');
+    expect(html).toContain('data-note-id="en1" data-note-kind="endnote"');
+  });
+
+  it('emits odv-slide anchor ids for internal slide jumps', () => {
+    const pres: PresentationIR = {
+      ...presentationBase(),
+      slides: [
+        { index: 0, title: 'One', elements: [] },
+        { index: 1, title: 'Two', elements: [] },
+      ],
+    };
+    const { html } = renderDocumentToHtml(pres);
+    expect(html).toContain('id="odv-slide-1"');
+    expect(html).toContain('id="odv-slide-2"');
+  });
+
+  it('renders numbered academic headings as semantic <hN> elements in outline instead of <li>', () => {
+    const doc = flowDoc([
+      {
+        ...para('Introduction'),
+        headingLevel: 1,
+        list: { listId: 'headings', level: 0, ordered: true, markerText: '1.' },
+      },
+      {
+        ...para('Background'),
+        headingLevel: 2,
+        list: { listId: 'headings', level: 1, ordered: true, markerText: '1.1' },
+      },
+    ]);
+
+    const { html, outline } = renderDocumentToHtml(doc);
+    expect(html).toContain('<h1 ');
+    expect(html).toContain('<h2 ');
+    expect(html).toContain('<span class="odv-heading-marker" aria-hidden="true">1. </span>');
+    expect(html).toContain('<span class="odv-heading-marker" aria-hidden="true">1.1 </span>');
+    expect(html).not.toContain('<ol');
+    expect(outline).toHaveLength(2);
+    expect(outline[0]?.text).toBe('1. Introduction');
+    expect(outline[1]?.text).toBe('1.1 Background');
+  });
 });
