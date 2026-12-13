@@ -128,7 +128,7 @@ export function buildFontPlan(doc: OfficeDocumentIR): readonly FontPlanEntry[] {
 }
 
 export interface FontFaceFactory {
-  create(family: string, source: string): FontFace;
+  create(family: string, source: string, descriptors?: FontFaceDescriptors): FontFace;
 }
 
 export type FontLoadCleanup = () => void;
@@ -141,14 +141,14 @@ export function loadEmbeddedFonts(
   doc: OfficeDocumentIR,
   fontFaceFactory?: FontFaceFactory,
 ): FontLoadCleanup {
-  if (typeof document === 'undefined' || typeof FontFace === 'undefined') {
+  if (typeof document === 'undefined' || (fontFaceFactory === undefined && typeof FontFace === 'undefined')) {
     return () => {};
   }
 
   const factory: FontFaceFactory =
     fontFaceFactory ?? {
-      create(family: string, source: string): FontFace {
-        return new FontFace(family, source);
+      create(family: string, source: string, descriptors?: FontFaceDescriptors): FontFace {
+        return new FontFace(family, source, descriptors);
       },
     };
 
@@ -160,21 +160,30 @@ export function loadEmbeddedFonts(
       continue;
     }
 
-    const assetIds = [
-      embedded.regularAssetId,
-      embedded.boldAssetId,
-      embedded.italicAssetId,
-      embedded.boldItalicAssetId,
-    ].filter((id): id is string => id !== undefined);
+    const variants: ReadonlyArray<{
+      assetId: string | undefined;
+      descriptors?: FontFaceDescriptors;
+    }> = [
+      { assetId: embedded.regularAssetId },
+      { assetId: embedded.boldAssetId, descriptors: { weight: 'bold' } },
+      { assetId: embedded.italicAssetId, descriptors: { style: 'italic' } },
+      { assetId: embedded.boldItalicAssetId, descriptors: { weight: 'bold', style: 'italic' } },
+    ];
 
-    for (const assetId of assetIds) {
+    for (const { assetId, descriptors } of variants) {
+      if (assetId === undefined) {
+        continue;
+      }
       const asset = doc.assets[assetId];
       if (asset === undefined) {
         continue;
       }
       const blob = new Blob([new Uint8Array(asset.bytes)], { type: asset.mimeType });
       const url = URL.createObjectURL(blob);
-      const face = factory.create(font.name, `url(${url})`);
+      const face =
+        descriptors !== undefined
+          ? factory.create(font.name, `url(${url})`, descriptors)
+          : factory.create(font.name, `url(${url})`);
       void face
         .load()
         .then(() => {

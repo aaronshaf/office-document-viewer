@@ -39,9 +39,14 @@ export interface DocxContext {
   table: TableLayer | undefined;
   /** Open complex fields; reset per part. */
   fieldStack: FieldFrame[];
+  /** Blocks hoisted from text boxes in the paragraph currently being parsed. */
+  hoist?: BlockNode[];
+  /** Nesting depth for text box extraction (guards infinite recursion). */
+  textboxDepth?: number;
 }
 
 /** Derives a context for another part (header, footer, footnotes) sharing all global state. */
 export function withPart(ctx: DocxContext, partPath: string, rels: RelationshipSet): DocxContext {
-  return { ...ctx, partPath, rels, table: undefined, fieldStack: [] };
+  const { hoist: _hoist, ...base } = ctx;
+  return { ...base, partPath, rels, table: undefined, fieldStack: [] };
 }

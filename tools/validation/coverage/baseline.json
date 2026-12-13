@@ -1,14 +1,8 @@
 {
-  "totalWarningCount": 2,
+  "totalWarningCount": 1,
   "minDocuments": 22,
-  "generatedAt": "2026-12-13T16:29:36.340Z",
+  "generatedAt": "2026-12-13T16:44:36.275Z",
   "topWarnings": [
-    {
-      "severity": "warning",
-      "code": "UNSUPPORTED_PICT",
-      "part": "word/header1.xml",
-      "qname": "w:pict"
-    },
     {
       "severity": "warning",
       "code": "UNSAFE_HREF",

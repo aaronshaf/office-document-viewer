@@ -19,18 +19,36 @@ function drawingMlFactor(raw: string | undefined): number | undefined {
   return Math.max(0, Math.min(1, n / 100_000));
 }
 
-/** Resolves DrawingML `a:solidFill` on `parent` to a CSS color. */
-export function parseSolidFill(parent: XmlElement | undefined, theme: Theme | undefined): string | undefined {
-  const solid = parent === undefined ? undefined : findDescendant(parent, NS.a, 'solidFill');
-  if (solid === undefined) return undefined;
-  const srgb = childElements(solid, NS.a, 'srgbClr')[0];
+/** Logical color name (`bg1`, `tx1`, …) → theme slot (`lt1`, `dk1`, `accent1`, …) from `p:clrMap`. */
+export type ColorMap = Readonly<Record<string, string>>;
+
+const DEFAULT_COLOR_ALIASES: Readonly<Record<string, string>> = {
+  bg1: 'lt1',
+  tx1: 'dk1',
+  bg2: 'lt2',
+  tx2: 'dk2',
+};
+
+/** Resolves the first DrawingML color child (`srgbClr`/`schemeClr`/`sysClr`) of `holder` to a CSS color. */
+export function parseColorChild(
+  holder: XmlElement | undefined,
+  theme: Theme | undefined,
+  colorMap?: ColorMap,
+): string | undefined {
+  if (holder === undefined) return undefined;
+  const srgb = childElements(holder, NS.a, 'srgbClr')[0];
   if (srgb !== undefined) {
     const hex = normalizeHex(getAttr(srgb, null, 'val'));
     return hex !== undefined ? sanitizeCssColor(hex) : undefined;
   }
-  const scheme = childElements(solid, NS.a, 'schemeClr')[0];
+  const sys = childElements(holder, NS.a, 'sysClr')[0];
+  if (sys !== undefined) {
+    const hex = normalizeHex(getAttr(sys, null, 'lastClr'));
+    return hex !== undefined ? sanitizeCssColor(hex) : undefined;
+  }
+  const scheme = childElements(holder, NS.a, 'schemeClr')[0];
   if (scheme !== undefined) {
-    let hex = resolveSchemeHex(getAttr(scheme, null, 'val'), theme);
+    let hex = resolveSchemeHex(getAttr(scheme, null, 'val'), theme, colorMap);
     if (hex === undefined) return undefined;
     for (const mod of childElements(scheme, NS.a)) {
       if (mod.localName === 'tint') {
@@ -46,26 +64,31 @@ export function parseSolidFill(parent: XmlElement | undefined, theme: Theme | un
   return undefined;
 }
 
-function resolveSchemeHex(name: string | undefined, theme: Theme | undefined): string | undefined {
-  if (name === undefined || theme === undefined) return undefined;
-  const aliases: Readonly<Record<string, string>> = {
-    bg1: 'lt1',
-    tx1: 'dk1',
-    bg2: 'lt2',
-    tx2: 'dk2',
-  };
-  return theme.colors[name] ?? theme.colors[aliases[name] ?? ''];
+/** Resolves a DrawingML `a:solidFill` that is a direct child of `parent` to a CSS color. */
+export function parseSolidFill(
+  parent: XmlElement | undefined,
+  theme: Theme | undefined,
+  colorMap?: ColorMap,
+): string | undefined {
+  const solid = parent === undefined ? undefined : childElements(parent, NS.a, 'solidFill')[0];
+  return parseColorChild(solid, theme, colorMap);
 }
 
-export function parseLineStroke(spPr: XmlElement | undefined, theme: Theme | undefined): string | undefined {
-  const ln = spPr === undefined ? undefined : findDescendant(spPr, NS.a, 'ln');
+function resolveSchemeHex(name: string | undefined, theme: Theme | undefined, colorMap: ColorMap | undefined): string | undefined {
+  if (name === undefined || theme === undefined) return undefined;
+  const mapped = colorMap?.[name] ?? name;
+  return theme.colors[mapped] ?? theme.colors[DEFAULT_COLOR_ALIASES[mapped] ?? ''] ?? theme.colors[DEFAULT_COLOR_ALIASES[name] ?? ''];
+}
+
+export function parseLineStroke(spPr: XmlElement | undefined, theme: Theme | undefined, colorMap?: ColorMap): string | undefined {
+  const ln = spPr === undefined ? undefined : childElements(spPr, NS.a, 'ln')[0];
   if (ln === undefined) return undefined;
   const noFill = childElements(ln, NS.a, 'noFill')[0];
   if (noFill !== undefined) return undefined;
-  return parseSolidFill(ln, theme);
+  return parseSolidFill(ln, theme, colorMap);
 }
 
-function adjustValue(prstGeom: XmlElement | undefined, name: string, fallback: number): number {
+export function adjustValue(prstGeom: XmlElement | undefined, name: string, fallback: number): number {
   const av = prstGeom === undefined ? undefined : childElements(prstGeom, NS.a, 'avLst')[0];
   if (av === undefined) return fallback;
   for (const gd of childElements(av, NS.a, 'gd')) {
@@ -138,12 +161,16 @@ export function presetGeomToPath(prst: string, widthPt: number, heightPt: number
   }
 }
 
-export function parseShapeAppearance(spPr: XmlElement | undefined, theme: Theme | undefined): ShapeAppearance {
+export function parseShapeAppearance(
+  spPr: XmlElement | undefined,
+  theme: Theme | undefined,
+  colorMap?: ColorMap,
+): ShapeAppearance {
   if (spPr === undefined) return {};
   const prstGeom = findDescendant(spPr, NS.a, 'prstGeom');
   const prst = getAttr(prstGeom, null, 'prst');
-  const fill = parseSolidFill(spPr, theme);
-  const stroke = parseLineStroke(spPr, theme);
+  const fill = parseSolidFill(spPr, theme, colorMap);
+  const stroke = parseLineStroke(spPr, theme, colorMap);
   const ext = findDescendant(spPr, NS.a, 'ext');
   const cx = Number(getAttr(ext, null, 'cx'));
   const cy = Number(getAttr(ext, null, 'cy'));
@@ -174,6 +201,67 @@ export function readXfrm(
     widthPt: Number.isFinite(cx) && cx > 0 ? emuToPt(cx) : 0,
     heightPt: Number.isFinite(cy) && cy > 0 ? emuToPt(cy) : 0,
     ...(Number.isFinite(rot) && rot !== 0 ? { rotationDeg: rot / 60_000 } : {}),
+  };
+}
+
+/** An `a:xfrm` whose parts may be individually absent (placeholders inherit them from layout/master). */
+export interface PartialXfrm {
+  readonly xPt?: number;
+  readonly yPt?: number;
+  readonly widthPt?: number;
+  readonly heightPt?: number;
+  readonly rotationDeg?: number;
+  readonly flipH?: boolean;
+  readonly flipV?: boolean;
+}
+
+export function readPartialXfrm(spPr: XmlElement | undefined): PartialXfrm {
+  const xfrm = spPr === undefined ? undefined : childElements(spPr, NS.a, 'xfrm')[0];
+  if (xfrm === undefined) return {};
+  const off = childElements(xfrm, NS.a, 'off')[0];
+  const ext = childElements(xfrm, NS.a, 'ext')[0];
+  const num = (el: XmlElement | undefined, name: string): number | undefined => {
+    const raw = getAttr(el, null, name);
+    if (raw === undefined) return undefined;
+    const v = Number(raw);
+    return Number.isFinite(v) ? v : undefined;
+  };
+  const x = num(off, 'x');
+  const y = num(off, 'y');
+  const cx = num(ext, 'cx');
+  const cy = num(ext, 'cy');
+  const rot = num(xfrm, 'rot');
+  const flip = (name: string): boolean => {
+    const v = getAttr(xfrm, null, name);
+    return v === '1' || v === 'true';
+  };
+  return {
+    ...(x !== undefined && y !== undefined ? { xPt: emuToPt(x), yPt: emuToPt(y) } : {}),
+    ...(cx !== undefined && cy !== undefined && cx >= 0 && cy >= 0 ? { widthPt: emuToPt(cx), heightPt: emuToPt(cy) } : {}),
+    ...(rot !== undefined && rot !== 0 ? { rotationDeg: rot / 60_000 } : {}),
+    ...(flip('flipH') ? { flipH: true } : {}),
+    ...(flip('flipV') ? { flipV: true } : {}),
+  };
+}
+
+/** Per-field first-defined merge: `own` → layout placeholder → master placeholder; missing fields become 0. */
+export function resolveXfrm(
+  ...chain: ReadonlyArray<PartialXfrm | undefined>
+): { xPt: number; yPt: number; widthPt: number; heightPt: number; rotationDeg?: number } {
+  const pick = <K extends 'xPt' | 'yPt' | 'widthPt' | 'heightPt' | 'rotationDeg'>(key: K): number | undefined => {
+    for (const x of chain) {
+      const v = x?.[key];
+      if (v !== undefined) return v;
+    }
+    return undefined;
+  };
+  const rot = pick('rotationDeg');
+  return {
+    xPt: pick('xPt') ?? 0,
+    yPt: pick('yPt') ?? 0,
+    widthPt: pick('widthPt') ?? 0,
+    heightPt: pick('heightPt') ?? 0,
+    ...(rot !== undefined ? { rotationDeg: rot } : {}),
   };
 }
 

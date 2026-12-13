@@ -436,3 +436,307 @@ describe('parsePptx', () => {
     expect(html).toContain('aria-label="Quarterly &amp; Review &lt;Q4&gt;"');
   });
 });
+
+// ---------------------------------------------------------------------------
+// Slide master / layout / placeholder inheritance (P0-1), connectors, noFill table borders
+// ---------------------------------------------------------------------------
+
+const REL_T = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+
+function masterXml(): string {
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldMaster xmlns:a="${A}" xmlns:p="${P}" xmlns:r="${R}">
+  <p:cSld>
+    <p:bg><p:bgRef idx="1001"><a:schemeClr val="bg2"/></p:bgRef></p:bg>
+    <p:spTree>
+      <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+      <p:grpSpPr/>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="2" name="Title Placeholder 1"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="838200" y="365125"/><a:ext cx="10515600" cy="1320800"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+        <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Click to edit Master title style</a:t></a:r></a:p></p:txBody>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="3" name="Text Placeholder 2"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="838200" y="1825625"/><a:ext cx="10515600" cy="4343400"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+        <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr lvl="0"/><a:r><a:t>Click to edit Master text styles</a:t></a:r></a:p></p:txBody>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="4" name="Brand Bar"/><p:cNvSpPr/><p:nvPr userDrawn="1"/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="0" y="6400800"/><a:ext cx="12192000" cy="457200"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></p:spPr>
+      </p:sp>
+      <p:pic>
+        <p:nvPicPr><p:cNvPr id="5" name="Logo" descr="Company logo"/><p:cNvPicPr/><p:nvPr userDrawn="1"/></p:nvPicPr>
+        <p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
+        <p:spPr><a:xfrm><a:off x="11176000" y="6477000"/><a:ext cx="508000" cy="254000"/></a:xfrm></p:spPr>
+      </p:pic>
+    </p:spTree>
+  </p:cSld>
+  <p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>
+  <p:txStyles>
+    <p:titleStyle>
+      <a:lvl1pPr algn="l"><a:buNone/><a:defRPr sz="4400" b="1"><a:solidFill><a:schemeClr val="tx2"/></a:solidFill><a:latin typeface="+mj-lt"/></a:defRPr></a:lvl1pPr>
+    </p:titleStyle>
+    <p:bodyStyle>
+      <a:lvl1pPr marL="228600" indent="-228600" algn="l"><a:buChar char="•"/><a:defRPr sz="2800"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl1pPr>
+      <a:lvl2pPr marL="685800" algn="l"><a:buChar char="–"/><a:defRPr sz="2400"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill></a:defRPr></a:lvl2pPr>
+    </p:bodyStyle>
+    <p:otherStyle><a:defPPr><a:defRPr sz="1800"/></a:defPPr></p:otherStyle>
+  </p:txStyles>
+</p:sldMaster>`;
+}
+
+function layoutXml(showMasterSp: boolean): string {
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldLayout xmlns:a="${A}" xmlns:p="${P}" xmlns:r="${R}" type="obj"${showMasterSp ? '' : ' showMasterSp="0"'}>
+  <p:cSld name="Title and Content">
+    <p:spTree>
+      <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+      <p:grpSpPr/>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="2" name="Title 1"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>
+        <p:spPr/>
+        <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Click to edit Master title style</a:t></a:r></a:p></p:txBody>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="3" name="Content Placeholder 2"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph idx="1"/></p:nvPr></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="1270000" y="2540000"/><a:ext cx="6350000" cy="3810000"/></a:xfrm></p:spPr>
+        <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr lvl="0"/><a:r><a:t>Click to edit Master text styles</a:t></a:r></a:p></p:txBody>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="6" name="Layout Tag"/><p:cNvSpPr/><p:nvPr userDrawn="1"/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="254000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></p:spPr>
+      </p:sp>
+    </p:spTree>
+  </p:cSld>
+  <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
+</p:sldLayout>`;
+}
+
+/** A realistic PowerPoint slide: placeholders with empty `<p:spPr/>`, no `<a:rPr sz/color>`, no `<p:bg>`. */
+function inheritingSlide(extraRoot = '', extraBody = ''): string {
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="${A}" xmlns:p="${P}" xmlns:r="${R}"${extraRoot}>
+  <p:cSld>
+    <p:spTree>
+      <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+      <p:grpSpPr/>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="2" name="Title 1"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>
+        <p:spPr/>
+        <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" dirty="0"/><a:t>Inherited Title</a:t></a:r></a:p></p:txBody>
+      </p:sp>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="3" name="Content Placeholder 2"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph idx="1"/></p:nvPr></p:nvSpPr>
+        <p:spPr/>
+        <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>Inherited body</a:t></a:r></a:p></p:txBody>
+      </p:sp>${extraBody}
+    </p:spTree>
+  </p:cSld>${extraRoot.includes('showMasterSp') ? '' : ''}
+</p:sld>`;
+}
+
+function slideWithTableAndConnectors(): string {
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="${A}" xmlns:p="${P}" xmlns:r="${R}">
+  <p:cSld>
+    <p:spTree>
+      <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+      <p:grpSpPr/>
+      <p:graphicFrame>
+        <p:nvGraphicFramePr><p:cNvPr id="7" name="Table"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>
+        <p:xfrm><a:off x="457200" y="457200"/><a:ext cx="3657600" cy="370840"/></p:xfrm>
+        <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table">
+          <a:tbl>
+            <a:tblGrid><a:gridCol w="3657600"/></a:tblGrid>
+            <a:tr h="370840"><a:tc>
+              <a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Cell</a:t></a:r></a:p></a:txBody>
+              <a:tcPr>
+                <a:lnT w="12700"><a:noFill/></a:lnT>
+                <a:lnB w="12700"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:lnB>
+              </a:tcPr>
+            </a:tc></a:tr>
+          </a:tbl>
+        </a:graphicData></a:graphic>
+      </p:graphicFrame>
+      <p:cxnSp>
+        <p:nvCxnSpPr><p:cNvPr id="10" name="Straight Connector 9"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>
+        <p:spPr><a:xfrm><a:off x="1270000" y="1270000"/><a:ext cx="5080000" cy="0"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="19050"><a:solidFill><a:srgbClr val="112233"/></a:solidFill></a:ln></p:spPr>
+      </p:cxnSp>
+      <p:cxnSp>
+        <p:nvCxnSpPr><p:cNvPr id="11" name="Straight Arrow Connector 10"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>
+        <p:spPr><a:xfrm flipV="1"><a:off x="2540000" y="2540000"/><a:ext cx="2540000" cy="1270000"/></a:xfrm><a:prstGeom prst="straightConnector1"><a:avLst/></a:prstGeom></p:spPr>
+        <p:style><a:lnRef idx="1"><a:schemeClr val="accent1"/></a:lnRef><a:fillRef idx="0"><a:schemeClr val="accent1"/></a:fillRef><a:effectRef idx="0"><a:schemeClr val="accent1"/></a:effectRef><a:fontRef idx="minor"><a:schemeClr val="tx1"/></a:fontRef></p:style>
+      </p:cxnSp>
+    </p:spTree>
+  </p:cSld>
+</p:sld>`;
+}
+
+function buildMasterDeck(): Uint8Array {
+  const slideRel = (layout: string): string =>
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="${REL}"><Relationship Id="rId1" Type="${REL_T}/slideLayout" Target="../slideLayouts/${layout}"/></Relationships>`;
+  const presentation = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:presentation xmlns:a="${A}" xmlns:p="${P}" xmlns:r="${R}">
+  <p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId5"/></p:sldMasterIdLst>
+  <p:sldSz cx="12192000" cy="6858000"/>
+  <p:sldIdLst>
+    <p:sldId id="256" r:id="rId10"/>
+    <p:sldId id="257" r:id="rId11"/>
+    <p:sldId id="258" r:id="rId12"/>
+    <p:sldId id="259" r:id="rId13"/>
+  </p:sldIdLst>
+</p:presentation>`;
+  const presRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="${REL}">
+  <Relationship Id="rId1" Type="${REL_T}/theme" Target="theme/theme1.xml"/>
+  <Relationship Id="rId5" Type="${REL_T}/slideMaster" Target="slideMasters/slideMaster1.xml"/>
+  <Relationship Id="rId10" Type="${REL_T}/slide" Target="slides/slide1.xml"/>
+  <Relationship Id="rId11" Type="${REL_T}/slide" Target="slides/slide2.xml"/>
+  <Relationship Id="rId12" Type="${REL_T}/slide" Target="slides/slide3.xml"/>
+  <Relationship Id="rId13" Type="${REL_T}/slide" Target="slides/slide4.xml"/>
+</Relationships>`;
+  const overrideMap = `<p:clrMapOvr><a:overrideClrMapping bg1="lt1" tx1="dk1" bg2="lt2" tx2="accent6" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/></p:clrMapOvr>`;
+  const files: Record<string, Uint8Array> = {
+    '[Content_Types].xml': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="${CT}">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Default Extension="png" ContentType="image/png"/>
+  <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
+</Types>`),
+    '_rels/.rels': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="${REL}"><Relationship Id="rId1" Type="${REL_T}/officeDocument" Target="ppt/presentation.xml"/></Relationships>`),
+    'ppt/presentation.xml': strToU8(presentation),
+    'ppt/_rels/presentation.xml.rels': strToU8(presRels),
+    'ppt/theme/theme1.xml': strToU8(THEME_XML),
+    'ppt/slideMasters/slideMaster1.xml': strToU8(masterXml()),
+    'ppt/slideMasters/_rels/slideMaster1.xml.rels': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="${REL}">
+  <Relationship Id="rId1" Type="${REL_T}/theme" Target="../theme/theme1.xml"/>
+  <Relationship Id="rId2" Type="${REL_T}/image" Target="../media/logo.png"/>
+</Relationships>`),
+    'ppt/slideLayouts/slideLayout1.xml': strToU8(layoutXml(true)),
+    'ppt/slideLayouts/slideLayout2.xml': strToU8(layoutXml(false)),
+    ...Object.fromEntries(
+      ['slideLayout1', 'slideLayout2'].map((n) => [
+        `ppt/slideLayouts/_rels/${n}.xml.rels`,
+        strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="${REL}"><Relationship Id="rId1" Type="${REL_T}/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>`),
+      ]),
+    ),
+    'ppt/slides/slide1.xml': strToU8(inheritingSlide()),
+    'ppt/slides/slide2.xml': strToU8(inheritingSlide(' showMasterSp="0"').replace('</p:cSld>', `</p:cSld>${overrideMap}`)),
+    'ppt/slides/slide3.xml': strToU8(inheritingSlide()),
+    'ppt/slides/slide4.xml': strToU8(slideWithTableAndConnectors()),
+    'ppt/slides/_rels/slide1.xml.rels': strToU8(slideRel('slideLayout1.xml')),
+    'ppt/slides/_rels/slide2.xml.rels': strToU8(slideRel('slideLayout1.xml')),
+    'ppt/slides/_rels/slide3.xml.rels': strToU8(slideRel('slideLayout2.xml')),
+    'ppt/media/logo.png': PNG_1X1,
+  };
+  return zipSync(files);
+}
+
+describe('parsePptx: master/layout/placeholder inheritance', () => {
+  const doc = parsePptx(buildMasterDeck());
+  const textOf = (slideIdx: number, name: string) => {
+    const el = doc.slides[slideIdx]!.elements.find((e) => e.id === name);
+    if (el?.content.type !== 'text') throw new Error(`missing text element ${name}`);
+    return { el, runs: el.content.blocks.flatMap((b) => (b.kind === 'paragraph' ? b.children : [])), blocks: el.content.blocks };
+  };
+
+  it('has no IR violations or error diagnostics', () => {
+    expect(collectIRViolations(doc)).toEqual([]);
+    expect(doc.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+  });
+
+  it('title placeholder inherits xfrm from the master and style from p:titleStyle', () => {
+    const { el, runs } = textOf(0, 'shape-2-text');
+    expect([el.xPt, el.yPt, el.widthPt, el.heightPt]).toEqual([66, 28.75, 828, 104]);
+    expect(doc.slides[0]!.title).toBe('Inherited Title');
+    const run = runs[0];
+    expect(run?.kind === 'text' && run.style).toMatchObject({
+      fontSizePt: 44,
+      bold: true,
+      fontFamily: 'Calibri Light',
+      color: expect.stringMatching(/44546a/i),
+    });
+  });
+
+  it('body placeholder inherits xfrm from the layout (idx match) and style/bullets from p:bodyStyle', () => {
+    const { el, runs, blocks } = textOf(0, 'shape-3-text');
+    expect([el.xPt, el.yPt, el.widthPt, el.heightPt]).toEqual([100, 200, 500, 300]);
+    const run = runs[0];
+    expect(run?.kind === 'text' && run.style).toMatchObject({
+      fontSizePt: 28,
+      fontFamily: 'Calibri',
+      color: expect.stringMatching(/^#?0{6}$/),
+    });
+    expect(blocks[0]?.kind === 'paragraph' && blocks[0].list).toMatchObject({ markerText: '•', level: 0, ordered: false });
+  });
+
+  it('slide without p:bg inherits the master background through bgRef + clrMap (bg2 → lt2)', () => {
+    expect(doc.slides[0]!.backgroundColor).toMatch(/e7e6e6/i);
+  });
+
+  it('includes master and layout chrome behind the slide, with their own image assets', () => {
+    const els = doc.slides[0]!.elements;
+    const bar = els.find((e) => e.id === 'master-shape-4-shape');
+    expect(bar?.content.type === 'shape' && bar.content).toMatchObject({ fill: expect.stringMatching(/4472c4/i) });
+    expect([bar?.xPt, bar?.yPt, bar?.widthPt, bar?.heightPt]).toEqual([0, 504, 960, 36]);
+    const logo = els.find((e) => e.id === 'master-shape-5');
+    expect(logo?.content.type === 'image' && doc.assets[logo.content.image.assetId]).toBeDefined();
+    const tag = els.find((e) => e.id === 'layout-shape-6-shape');
+    expect(tag?.content.type === 'shape' && tag.content).toMatchObject({ fill: expect.stringMatching(/ed7d31/i) });
+    // master/layout placeholders (prompt text) are never drawn
+    expect(els.some((e) => e.id.startsWith('master-shape-2') || e.id.startsWith('master-shape-3'))).toBe(false);
+    // chrome stacks below slide content: master < layout < slide
+    const ownMin = Math.min(...els.filter((e) => e.id.startsWith('shape-')).map((e) => e.zIndex));
+    expect(bar!.zIndex).toBeLessThan(tag!.zIndex);
+    expect(tag!.zIndex).toBeLessThan(ownMin);
+  });
+
+  it('showMasterSp="0" on the slide hides master and layout chrome; clrMapOvr remaps tx2', () => {
+    const s = doc.slides[1]!;
+    expect(s.elements.some((e) => e.id.startsWith('master-') || e.id.startsWith('layout-'))).toBe(false);
+    const run = textOf(1, 'shape-2-text').runs[0];
+    // overrideClrMapping tx2="accent6" → 70AD47 instead of dk2 44546A
+    expect(run?.kind === 'text' && run.style.color).toMatch(/70ad47/i);
+    // geometry inheritance still works
+    expect(textOf(1, 'shape-2-text').el.widthPt).toBe(828);
+  });
+
+  it('showMasterSp="0" on the layout hides master chrome but keeps layout chrome', () => {
+    const els = doc.slides[2]!.elements;
+    expect(els.some((e) => e.id.startsWith('master-'))).toBe(false);
+    expect(els.some((e) => e.id === 'layout-shape-6-shape')).toBe(true);
+  });
+
+  it('<a:lnT><a:noFill/></a:lnT> does not produce a solid border; explicit borders stay', () => {
+    const t = doc.slides[3]!.elements.find((e) => e.content.type === 'table');
+    if (t?.content.type !== 'table') throw new Error('no table');
+    const borders = t.content.table.rows[0]!.cells[0]!.borders;
+    expect(borders?.top?.style).toBe('none');
+    expect(borders?.bottom).toMatchObject({ style: 'single', color: expect.stringMatching(/ff0000/i) });
+  });
+
+  it('p:cxnSp renders connector lines (explicit a:ln and p:style lnRef, with flips)', () => {
+    const els = doc.slides[3]!.elements;
+    const h = els.find((e) => e.id === 'shape-10');
+    expect(h?.content.type === 'shape' && h.content.stroke).toMatch(/112233/);
+    // zero-height line is padded to a 1pt box and drawn through its center
+    expect([h?.xPt, h?.yPt, h?.widthPt, h?.heightPt]).toEqual([100, 99.5, 400, 1]);
+    expect(h?.content.type === 'shape' && h.content.svgPath).toBe('M 0 0.5 L 400 0.5');
+    const d = els.find((e) => e.id === 'shape-11');
+    expect(d?.content.type === 'shape' && d.content.stroke).toMatch(/4472c4/i);
+    expect(d?.content.type === 'shape' && d.content.svgPath).toBe('M 0 100 L 200 0');
+  });
+
+  it('renders inherited slides to HTML', () => {
+    const assetUrls = new Map(Object.entries(doc.assets).map(([id, a]) => [id, `data:${a.mimeType};base64,AAAA`] as const));
+    const { html } = renderDocumentToHtml(doc, { assetUrls });
+    expect(html).toContain('Inherited Title');
+    expect(html).toContain('background-color');
+  });
+});

@@ -20,6 +20,12 @@ export const NS = {
   mc: 'http://schemas.openxmlformats.org/markup-compatibility/2006',
   /** VML */
   v: 'urn:schemas-microsoft-com:vml',
+  /** VML Office extensions (o:relid, …) */
+  o: 'urn:schemas-microsoft-com:office:office',
+  /** WordprocessingDrawingML shapes (wps:wsp, wps:txbx) */
+  wps: 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape',
+  /** DrawingML SVG blip extension (asvg:svgBlip) */
+  asvg: 'http://schemas.microsoft.com/office/drawing/2016/SVG/main',
   /** Word 2010 extensions */
   w14: 'http://schemas.microsoft.com/office/word/2010/wordml',
   /** Core properties */

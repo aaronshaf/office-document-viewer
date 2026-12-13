@@ -1,9 +1,10 @@
 import { getPartBytes, hasPart } from '../../archive/zip.js';
 import type { ImageNode } from '../../ir/types.js';
 import { NS } from '../../xml/namespaces.js';
-import { findDescendant, getAttr, getAttrLocal, type XmlElement } from '../../xml/parser.js';
+import { childElements, findDescendant, firstChild, getAttr, getAttrLocal, type XmlElement } from '../../xml/parser.js';
 import { emuToPt } from '../ooxml/units.js';
 import type { DocxContext } from './context.js';
+import { hoistVmlTextboxFromPict, hoistWpsTextboxFromDrawing } from './textbox.js';
 
 const EXT_MIME: Readonly<Record<string, string>> = {
   png: 'image/png',
@@ -60,26 +61,47 @@ export function loadImageAsset(ctx: DocxContext, relId: string): string | undefi
   return id;
 }
 
+/** Prefers `asvg:svgBlip` over the raster fallback on `a:blip`. */
+function blipEmbedId(blip: XmlElement | undefined, ctx: DocxContext): string | undefined {
+  if (blip === undefined) return undefined;
+  const extLst = firstChild(blip, NS.a, 'extLst');
+  if (extLst !== undefined) {
+    for (const ext of childElements(extLst, NS.a, 'ext')) {
+      const svgBlip = firstChild(ext, NS.asvg, 'svgBlip');
+      const svgEmbed = getAttr(svgBlip, NS.r, 'embed');
+      if (svgEmbed !== undefined && svgEmbed !== '') {
+        const svgId = loadImageAsset(ctx, svgEmbed);
+        if (svgId !== undefined) return svgId;
+      }
+    }
+  }
+  const embed = getAttr(blip, NS.r, 'embed') ?? getAttr(blip, NS.r, 'link');
+  return embed === undefined ? undefined : loadImageAsset(ctx, embed);
+}
+
 /**
  * Parses a `w:drawing` into an `ImageNode`. Charts, SmartArt and shape/text-box drawings are reported
  * as diagnostics and produce `undefined`.
  */
 export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode | undefined {
+  const hoistedTextbox = hoistWpsTextboxFromDrawing(drawing, ctx);
+
   const container = findDescendant(drawing, NS.wp, 'inline') ?? findDescendant(drawing, NS.wp, 'anchor');
   if (container === undefined) {
+    if (hoistedTextbox) return undefined;
     ctx.diagnostics.warn('UNSUPPORTED_DRAWING', ctx.partPath, 'Drawing without wp:inline or wp:anchor', 'w:drawing');
     return undefined;
   }
   const blip = findDescendant(container, NS.a, 'blip');
-  const embed = getAttr(blip, NS.r, 'embed') ?? getAttr(blip, NS.r, 'link');
-  if (blip === undefined || embed === undefined) {
+  const assetId = blipEmbedId(blip, ctx);
+  if (assetId === undefined) {
+    if (hoistedTextbox) return undefined;
     const graphicData = findDescendant(container, NS.a, 'graphicData');
     const uri = getAttrLocal(graphicData, 'uri') ?? '';
     const kind = uri.endsWith('/chart') ? 'chart' : uri.endsWith('/diagram') ? 'smartart' : 'shape';
     ctx.diagnostics.warn('UNSUPPORTED_DRAWING', ctx.partPath, `Unsupported drawing content (${kind})`, 'w:drawing');
     return undefined;
   }
-  const assetId = loadImageAsset(ctx, embed);
   if (assetId === undefined) return undefined;
 
   if (container.localName === 'anchor') {
@@ -109,11 +131,16 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
   };
 }
 
-/** Legacy VML picture (`w:pict` / `v:imagedata`). */
+/** Legacy VML picture (`w:pict` / `v:imagedata` / `v:textbox`). */
 export function parseVmlPicture(pict: XmlElement, ctx: DocxContext): ImageNode | undefined {
+  const hoistedTextbox = hoistVmlTextboxFromPict(pict, ctx);
+
   const imageData = findDescendant(pict, NS.v, 'imagedata');
-  const rid = getAttr(imageData, NS.r, 'id');
+  const rid =
+    getAttr(imageData, NS.r, 'id') ??
+    getAttr(imageData, NS.o, 'relid');
   if (imageData === undefined || rid === undefined) {
+    if (hoistedTextbox) return undefined;
     ctx.diagnostics.warn('UNSUPPORTED_PICT', ctx.partPath, 'Unsupported VML picture content', 'w:pict');
     return undefined;
   }

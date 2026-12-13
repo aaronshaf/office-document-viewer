@@ -5,7 +5,7 @@ import { sanitizeHref } from '../../security/sanitize.js';
 import { NS } from '../../xml/namespaces.js';
 import { childElements, getAttr, textContent, type XmlElement } from '../../xml/parser.js';
 import { parseToggleAttr } from '../ooxml/units.js';
-import { parseSolidFill } from './shapes.js';
+import { parseSolidFill, type ColorMap } from './shapes.js';
 import type { Theme } from '../ooxml/theme.js';
 
 export interface TextParseContext {
@@ -14,7 +14,25 @@ export interface TextParseContext {
   readonly partPath: string;
   readonly diagnostics: DiagnosticCollector;
   readonly fonts: Set<string>;
+  /** Logical → theme color slot mapping (`p:clrMap` / `a:overrideClrMapping`). */
+  readonly colorMap?: ColorMap | undefined;
+  /** Presentation-level `p:defaultTextStyle`, the bottom of every text style cascade. */
+  readonly defaults?: LevelStyles | undefined;
 }
+
+export type BulletSpec = { readonly kind: 'none' } | { readonly kind: 'char'; readonly char: string } | { readonly kind: 'auto' };
+
+/** Text defaults for one list level (`a:lvlNpPr`): run defaults (`a:defRPr`), alignment and bullet. */
+export interface LevelStyle {
+  readonly run: RunStyle;
+  readonly alignment?: TextAlignment;
+  readonly bullet?: BulletSpec;
+}
+
+/** Nine entries, index 0 = `a:lvl1pPr`. */
+export type LevelStyles = ReadonlyArray<LevelStyle | undefined>;
+
+const LEVEL_COUNT = 9;
 
 function alignmentOf(algn: string | undefined): TextAlignment | undefined {
   switch (algn) {
@@ -44,7 +62,9 @@ function parseRunProps(rPr: XmlElement | undefined, ctx: TextParseContext): RunS
   const boldAttr = getAttr(rPr, null, 'b');
   const italicAttr = getAttr(rPr, null, 'i');
   if (parseToggleAttr(boldEl) === 'on' || boldAttr === '1' || boldAttr === 'true') style.bold = true;
+  else if (boldAttr === '0' || boldAttr === 'false' || parseToggleAttr(boldEl) === 'off') style.bold = false;
   if (parseToggleAttr(italicEl) === 'on' || italicAttr === '1' || italicAttr === 'true') style.italic = true;
+  else if (italicAttr === '0' || italicAttr === 'false' || parseToggleAttr(italicEl) === 'off') style.italic = false;
   const uAttr = getAttr(rPr, null, 'u');
   if (uAttr !== undefined && uAttr !== 'none') {
     if (uAttr === 'dbl') style.underline = 'double';
@@ -63,15 +83,84 @@ function parseRunProps(rPr: XmlElement | undefined, ctx: TextParseContext): RunS
     const strike = childElements(rPr, NS.a, 'strike')[0];
     if (strike !== undefined && getAttr(strike, null, 'val') !== 'noStrike') style.strikethrough = 'single';
   }
-  const color = parseSolidFill(rPr, ctx.theme);
+  const color = parseSolidFill(rPr, ctx.theme, ctx.colorMap);
   if (color !== undefined) style.color = color;
   const latin = childElements(rPr, NS.a, 'latin')[0];
-  const face = getAttr(latin, null, 'typeface');
-  if (face !== undefined && face !== '') {
+  const face = resolveTypeface(getAttr(latin, null, 'typeface'), ctx.theme);
+  if (face !== undefined) {
     style.fontFamily = face;
     ctx.fonts.add(face);
   }
   return style;
+}
+
+/** Resolves `+mj-lt`/`+mn-lt` theme font references; returns `undefined` for empty/unresolvable faces. */
+function resolveTypeface(face: string | undefined, theme: Theme | undefined): string | undefined {
+  if (face === undefined || face === '') return undefined;
+  if (face.startsWith('+')) {
+    if (face === '+mj-lt') return theme?.majorFont.latin;
+    if (face === '+mn-lt') return theme?.minorFont.latin;
+    return undefined;
+  }
+  return face;
+}
+
+function bulletOf(pPr: XmlElement | undefined): BulletSpec | undefined {
+  if (pPr === undefined) return undefined;
+  if (childElements(pPr, NS.a, 'buNone')[0] !== undefined) return { kind: 'none' };
+  const buChar = childElements(pPr, NS.a, 'buChar')[0];
+  if (buChar !== undefined) return { kind: 'char', char: getAttr(buChar, null, 'char') ?? '•' };
+  if (childElements(pPr, NS.a, 'buAutoNum')[0] !== undefined) return { kind: 'auto' };
+  return undefined;
+}
+
+function levelStyleOf(pPr: XmlElement, ctx: TextParseContext): LevelStyle {
+  const defRPr = childElements(pPr, NS.a, 'defRPr')[0];
+  const alignment = alignmentOf(getAttr(pPr, null, 'algn'));
+  const bullet = bulletOf(pPr);
+  return {
+    run: parseRunProps(defRPr, ctx),
+    ...(alignment !== undefined ? { alignment } : {}),
+    ...(bullet !== undefined ? { bullet } : {}),
+  };
+}
+
+function mergeLevel(a: LevelStyle | undefined, b: LevelStyle | undefined): LevelStyle | undefined {
+  if (a === undefined) return b;
+  if (b === undefined) return a;
+  const alignment = b.alignment ?? a.alignment;
+  const bullet = b.bullet ?? a.bullet;
+  return {
+    run: { ...a.run, ...b.run },
+    ...(alignment !== undefined ? { alignment } : {}),
+    ...(bullet !== undefined ? { bullet } : {}),
+  };
+}
+
+/**
+ * Parses an `a:lstStyle`-shaped element (`a:lstStyle`, `p:titleStyle`, `p:bodyStyle`, `p:otherStyle`,
+ * `p:defaultTextStyle`): `a:defPPr` applies to every level, `a:lvl1pPr`…`a:lvl9pPr` to one.
+ */
+export function parseLevelStyles(el: XmlElement | undefined, ctx: TextParseContext): LevelStyles {
+  const out: Array<LevelStyle | undefined> = Array.from({ length: LEVEL_COUNT }, () => undefined);
+  if (el === undefined) return out;
+  const defPPr = childElements(el, NS.a, 'defPPr')[0];
+  const base = defPPr === undefined ? undefined : levelStyleOf(defPPr, ctx);
+  for (let i = 0; i < LEVEL_COUNT; i++) {
+    const lvl = childElements(el, NS.a, `lvl${i + 1}pPr`)[0];
+    out[i] = mergeLevel(base, lvl === undefined ? undefined : levelStyleOf(lvl, ctx));
+  }
+  return out;
+}
+
+/** Merges style layers, lowest priority first. */
+export function mergeLevelStyles(chain: ReadonlyArray<LevelStyles | undefined>): LevelStyles {
+  const out: Array<LevelStyle | undefined> = Array.from({ length: LEVEL_COUNT }, () => undefined);
+  for (const layer of chain) {
+    if (layer === undefined) continue;
+    for (let i = 0; i < LEVEL_COUNT; i++) out[i] = mergeLevel(out[i], layer[i]);
+  }
+  return out;
 }
 
 function parseHyperlinkRun(rPr: XmlElement | undefined, children: InlineNode[], ctx: TextParseContext, out: InlineNode[]): void {
@@ -98,7 +187,7 @@ function parseHyperlinkRun(rPr: XmlElement | undefined, children: InlineNode[], 
   });
 }
 
-function parseRunsInParagraph(p: XmlElement, ctx: TextParseContext): InlineNode[] {
+function parseRunsInParagraph(p: XmlElement, ctx: TextParseContext, inherited: RunStyle | undefined): InlineNode[] {
   const out: InlineNode[] = [];
   for (const child of p.children) {
     if (child.type !== 'element' || child.ns !== NS.a) continue;
@@ -108,7 +197,7 @@ function parseRunsInParagraph(p: XmlElement, ctx: TextParseContext): InlineNode[
         const t = childElements(child, NS.a, 't')[0];
         const text = t === undefined ? '' : textContent(t);
         if (text === '') break;
-        const style = parseRunProps(rPr, ctx);
+        const style: RunStyle = { ...inherited, ...parseRunProps(rPr, ctx) };
         const nodes: InlineNode[] = [{ kind: 'text', text, style }];
         if (rPr !== undefined && childElements(rPr, NS.a, 'hlinkClick')[0] !== undefined) {
           parseHyperlinkRun(rPr, nodes, ctx, out);
@@ -124,7 +213,7 @@ function parseRunsInParagraph(p: XmlElement, ctx: TextParseContext): InlineNode[
         const t = childElements(child, NS.a, 't')[0];
         const fallback = t === undefined ? '' : textContent(t);
         const rPr = childElements(child, NS.a, 'rPr')[0];
-        out.push({ kind: 'field', fieldType: 'unknown', fallbackText: fallback, style: parseRunProps(rPr, ctx) });
+        out.push({ kind: 'field', fieldType: 'unknown', fallbackText: fallback, style: { ...inherited, ...parseRunProps(rPr, ctx) } });
         break;
       }
       default:
@@ -134,28 +223,35 @@ function parseRunsInParagraph(p: XmlElement, ctx: TextParseContext): InlineNode[
   return out;
 }
 
-function listMeta(pPr: XmlElement | undefined): ParagraphBlock['list'] | undefined {
-  if (pPr === undefined) return undefined;
-  const lvlRaw = getAttr(pPr, null, 'lvl');
-  const level = lvlRaw === undefined ? 0 : Number(lvlRaw);
-  const buChar = childElements(pPr, NS.a, 'buChar')[0];
-  const buAuto = childElements(pPr, NS.a, 'buAutoNum')[0];
-  if (buChar === undefined && buAuto === undefined) return undefined;
-  const ordered = buAuto !== undefined;
-  const markerText = ordered ? '1.' : (getAttr(buChar, null, 'char') ?? '•');
-  return { listId: 'ppt-bullets', level: Number.isFinite(level) ? level : 0, ordered, markerText };
+function listMeta(pPr: XmlElement | undefined, level: number, inherited: BulletSpec | undefined): ParagraphBlock['list'] | undefined {
+  const bullet = bulletOf(pPr) ?? inherited;
+  if (bullet === undefined || bullet.kind === 'none') return undefined;
+  const ordered = bullet.kind === 'auto';
+  const markerText = bullet.kind === 'char' ? bullet.char : '1.';
+  return { listId: 'ppt-bullets', level, ordered, markerText };
 }
 
-export function parseTextBody(txBody: XmlElement | undefined, ctx: TextParseContext): BlockNode[] {
+/**
+ * Parses a `p:txBody`/`a:txBody`. `inherited` holds placeholder style layers (master text style, master/layout
+ * placeholder `a:lstStyle`), lowest priority first; presentation defaults and the body's own `a:lstStyle` bracket them.
+ */
+export function parseTextBody(
+  txBody: XmlElement | undefined,
+  ctx: TextParseContext,
+  inherited: ReadonlyArray<LevelStyles | undefined> = [],
+): BlockNode[] {
   if (txBody === undefined) return [];
+  const levels = mergeLevelStyles([ctx.defaults, ...inherited, parseLevelStyles(childElements(txBody, NS.a, 'lstStyle')[0], ctx)]);
   const blocks: BlockNode[] = [];
   for (const p of childElements(txBody, NS.a, 'p')) {
     const pPr = childElements(p, NS.a, 'pPr')[0];
-    const children = parseRunsInParagraph(p, ctx);
+    const lvlRaw = Number(getAttr(pPr, null, 'lvl'));
+    const level = Number.isInteger(lvlRaw) && lvlRaw >= 0 && lvlRaw < LEVEL_COUNT ? lvlRaw : 0;
+    const ls = levels[level];
+    const children = parseRunsInParagraph(p, ctx, ls?.run);
     if (children.length === 0 && textContent(p).trim() === '') continue;
-    const algn = getAttr(pPr, null, 'algn');
-    const list = listMeta(pPr);
-    const alignment = alignmentOf(algn);
+    const alignment = alignmentOf(getAttr(pPr, null, 'algn')) ?? ls?.alignment;
+    const list = listMeta(pPr, level, ls?.bullet);
     const para: ParagraphBlock = {
       kind: 'paragraph',
       style: alignment !== undefined ? { alignment } : {},

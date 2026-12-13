@@ -69,6 +69,11 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   -webkit-user-select: text;
 }
 
+.odv-section-body {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 .odv-page {
   background: var(--odv-page-bg);
   color: var(--odv-text-color);
@@ -136,6 +141,28 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 
 .odv-list li {
   margin: 0.125rem 0;
+}
+
+.odv-list-custom {
+  list-style: none;
+  padding-left: 1.25rem;
+}
+
+.odv-list-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+}
+
+.odv-list-marker {
+  flex: 0 0 auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.odv-list-content {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .odv-image {

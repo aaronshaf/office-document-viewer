@@ -1,5 +1,5 @@
 import type { ImageNode, InlineNode, RunStyle } from '../../ir/types.js';
-import { getAttr, textContent, type XmlElement } from '../../xml/parser.js';
+import { findDescendant, getAttr, textContent, type XmlElement } from '../../xml/parser.js';
 import { NS } from '../../xml/namespaces.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
 import type { DocxContext } from './context.js';
@@ -25,10 +25,12 @@ export function pickAlternateContent(el: XmlElement): XmlElement | undefined {
     if (child.localName === 'Choice') choices.push(child);
     else if (child.localName === 'Fallback') fallback = child;
   }
-  const unsupported = /\b(wps|wpg|wpc|wpi|cx\d?|c14)\b/;
+  const hardUnsupported = /\b(wpg|wpc|wpi|cx\d?|c14)\b/;
   for (const choice of choices) {
     const requires = getAttr(choice, null, 'Requires') ?? '';
-    if (!unsupported.test(requires)) return choice;
+    if (hardUnsupported.test(requires)) continue;
+    if (/\bwps\b/.test(requires) && findDescendant(choice, NS.wps, 'txbx') === undefined) continue;
+    return choice;
   }
   return fallback ?? choices[0];
 }

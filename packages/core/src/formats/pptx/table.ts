@@ -3,7 +3,7 @@ import { NS } from '../../xml/namespaces.js';
 import { childElements, getAttr, type XmlElement } from '../../xml/parser.js';
 import { emuToPt, parseIntAttr, parseToggleAttr } from '../ooxml/units.js';
 import type { Theme } from '../ooxml/theme.js';
-import { parseSolidFill } from './shapes.js';
+import { parseSolidFill, type ColorMap } from './shapes.js';
 import { parseTextBody, type TextParseContext } from './text.js';
 
 type MutableCell = { -readonly [K in keyof TableCell]: TableCell[K] };
@@ -13,19 +13,21 @@ interface CellBuilder {
   gridStart: number;
 }
 
-function parseBorderEdge(ln: XmlElement | undefined, theme: Theme | undefined): BorderEdge | undefined {
+function parseBorderEdge(ln: XmlElement | undefined, theme: Theme | undefined, colorMap: ColorMap | undefined): BorderEdge | undefined {
   if (ln === undefined) return undefined;
+  // `<a:lnT><a:noFill/></a:lnT>` explicitly disables the border.
+  if (childElements(ln, NS.a, 'noFill')[0] !== undefined) return { style: 'none', widthPt: 0 };
   const w = parseIntAttr(ln, 'w', NS.a);
-  const color = parseSolidFill(ln, theme);
+  const color = parseSolidFill(ln, theme, colorMap);
   return { style: 'single', widthPt: w !== undefined && w > 0 ? emuToPt(w) : 0.75, ...(color !== undefined ? { color } : {}) };
 }
 
-function parseTcBorders(tcPr: XmlElement | undefined, theme: Theme | undefined): BoxBorders | undefined {
+function parseTcBorders(tcPr: XmlElement | undefined, theme: Theme | undefined, colorMap: ColorMap | undefined): BoxBorders | undefined {
   if (tcPr === undefined) return undefined;
-  const top = parseBorderEdge(childElements(tcPr, NS.a, 'lnT')[0], theme);
-  const right = parseBorderEdge(childElements(tcPr, NS.a, 'lnR')[0], theme);
-  const bottom = parseBorderEdge(childElements(tcPr, NS.a, 'lnB')[0], theme);
-  const left = parseBorderEdge(childElements(tcPr, NS.a, 'lnL')[0], theme);
+  const top = parseBorderEdge(childElements(tcPr, NS.a, 'lnT')[0], theme, colorMap);
+  const right = parseBorderEdge(childElements(tcPr, NS.a, 'lnR')[0], theme, colorMap);
+  const bottom = parseBorderEdge(childElements(tcPr, NS.a, 'lnB')[0], theme, colorMap);
+  const left = parseBorderEdge(childElements(tcPr, NS.a, 'lnL')[0], theme, colorMap);
   if (top === undefined && right === undefined && bottom === undefined && left === undefined) return undefined;
   return {
     ...(top !== undefined ? { top } : {}),
@@ -106,8 +108,8 @@ export function parseDrawingTable(tbl: XmlElement, theme: Theme | undefined, tex
 
       const rowSpanAttr = tcSpanAttr(tc, tcPr, 'rowSpan');
       const blocks: BlockNode[] = parseTextBody(childElements(tc, NS.a, 'txBody')[0], textCtx);
-      const fill = parseSolidFill(tcPr, theme);
-      const borders = parseTcBorders(tcPr, theme);
+      const fill = parseSolidFill(tcPr, theme, textCtx.colorMap);
+      const borders = parseTcBorders(tcPr, theme, textCtx.colorMap);
       const margins = parseMargins(tcPr);
       const cell: MutableCell = {
         colSpan: gridSpan,

@@ -1,4 +1,4 @@
-import type { BorderEdge, InlineNode, ParagraphBlock, RunStyle } from '../../ir/types.js';
+import type { BlockNode, BorderEdge, InlineNode, ParagraphBlock, RunStyle } from '../../ir/types.js';
 import { sanitizeHref } from '../../security/sanitize.js';
 import { NS } from '../../xml/namespaces.js';
 import { getAttr, getAttrLocal, type XmlElement } from '../../xml/parser.js';
@@ -185,6 +185,8 @@ export interface ParagraphResult {
   readonly block: ParagraphBlock;
   /** `w:sectPr` found in `w:pPr`, marking the end of a section. */
   readonly sectPr: XmlElement | undefined;
+  /** Block content hoisted from text boxes inside this paragraph. */
+  readonly hoisted: readonly BlockNode[];
 }
 
 export function parseParagraph(el: XmlElement, ctx: DocxContext): ParagraphResult {
@@ -210,7 +212,15 @@ export function parseParagraph(el: XmlElement, ctx: DocxContext): ParagraphResul
   const { style, pagination } = toParagraphStyle(props);
   const ps: ParagraphState = { styleId: effectiveStyleId };
   const children: InlineNode[] = [];
+  const hoisted: BlockNode[] = [];
+  const savedHoist = ctx.hoist;
+  ctx.hoist = hoisted;
   parseInlineChildren(el, ctx, ps, children);
+  if (savedHoist !== undefined) {
+    ctx.hoist = savedHoist;
+  } else {
+    Reflect.deleteProperty(ctx, 'hoist');
+  }
   flushSwallowingFields(ctx, children);
   const coalesced = coalesceInlines(children);
 
@@ -227,5 +237,5 @@ export function parseParagraph(el: XmlElement, ctx: DocxContext): ParagraphResul
     ...(headingLevel !== undefined ? { headingLevel } : {}),
     ...(list !== undefined ? { list } : {}),
   };
-  return { block, sectPr };
+  return { block, sectPr, hoisted };
 }

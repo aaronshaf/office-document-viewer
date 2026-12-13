@@ -49,8 +49,9 @@ export function parseBlockElement(el: XmlElement, ctx: DocxContext, sink: BlockS
   }
   switch (el.localName) {
     case 'p': {
-      const { block, sectPr } = parseParagraph(el, ctx);
+      const { block, sectPr, hoisted } = parseParagraph(el, ctx);
       sink.blocks.push(block);
+      for (const h of hoisted) sink.blocks.push(h);
       if (sectPr !== undefined) sink.onSectionBreak?.(sectPr);
       return;
     }

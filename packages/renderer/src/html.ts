@@ -2,10 +2,13 @@ import type {
   BlockNode,
   BoxBorders,
   BoxSpacingPt,
+  DocumentSection,
   FlowDocumentIR,
   FontDescriptor,
+  HeaderFooterSet,
   InlineNode,
   OfficeDocumentIR,
+  PageSetup,
   ParagraphBlock,
   ParagraphStyle,
   PresentationIR,
@@ -379,11 +382,16 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       const src = ctx.assetUrls.get(node.assetId);
       const w = node.widthPt !== undefined ? pt(node.widthPt) : undefined;
       const h = node.heightPt !== undefined ? pt(node.heightPt) : undefined;
+      const transform =
+        node.rotationDeg !== undefined && node.rotationDeg !== 0
+          ? `rotate(${node.rotationDeg}deg)`
+          : undefined;
       const titleAttr = node.title !== undefined ? ` title="${escapeAttr(node.title)}"` : '';
       if (src !== undefined) {
         return `<img class="odv-image" src="${escapeAttr(src)}" alt="${escapeAttr(node.alt)}"${titleAttr}${styleAttr({
           width: w,
           height: h,
+          transform,
         })} />`;
       }
       const pw = w ?? pt(48);
@@ -392,6 +400,7 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
         width: pw,
         height: ph,
         'line-height': ph,
+        transform,
       })} role="img" aria-label="${escapeAttr(node.alt || 'Missing image')}">[image]</span>`;
     }
     case 'field': {
@@ -587,33 +596,67 @@ function buildListForest(paragraphs: readonly ParagraphBlock[]): ListTreeNode[] 
   return root;
 }
 
-function renderListForest(paragraphs: readonly ParagraphBlock[], ctx: RenderContext): string {
-  if (paragraphs.length === 0) {
-    return '';
-  }
-  const forest = buildListForest(paragraphs);
-  const ordered = paragraphs[0]?.list?.ordered ?? false;
-  const tag = ordered ? 'ol' : 'ul';
-  return `<${tag} class="odv-list">${forest.map((node) => renderListItem(node, ctx)).join('')}</${tag}>`;
+function hasCustomMarkers(nodes: readonly ListTreeNode[]): boolean {
+  return nodes.some((node) => {
+    const marker = node.paragraph.list?.markerText;
+    return marker !== undefined && marker.length > 0;
+  });
 }
 
-function renderNestedList(nodes: readonly ListTreeNode[], ctx: RenderContext): string {
+function renderListContainer(nodes: readonly ListTreeNode[], ctx: RenderContext): string {
   if (nodes.length === 0) {
     return '';
   }
   const ordered = nodes[0]?.paragraph.list?.ordered ?? false;
   const tag = ordered ? 'ol' : 'ul';
-  return `<${tag} class="odv-list">${nodes.map((node) => renderListItem(node, ctx)).join('')}</${tag}>`;
+  const cls = hasCustomMarkers(nodes) ? 'odv-list odv-list-custom' : 'odv-list';
+  return `<${tag} class="${cls}">${nodes.map((node) => renderListItem(node, ctx)).join('')}</${tag}>`;
+}
+
+function renderListForest(paragraphs: readonly ParagraphBlock[], ctx: RenderContext): string {
+  if (paragraphs.length === 0) {
+    return '';
+  }
+  const forest = buildListForest(paragraphs);
+  return renderListContainer(forest, ctx);
 }
 
 function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
   const liBody = renderInlineNodes(node.paragraph.children, ctx);
   const pCss = paragraphStyleCss(node.paragraph.style);
+  const markerText = node.paragraph.list?.markerText;
+  const children = renderListContainer(node.children, ctx);
+
+  if (markerText !== undefined && markerText.length > 0) {
+    const bodyHtml = pCss
+      ? `<p class="odv-paragraph"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
+      : `<span class="odv-list-body">${liBody || '<br />'}</span>`;
+    const markerHtml = `<span class="odv-list-marker" aria-hidden="true">${escapeHtml(markerText)}</span>`;
+    return `<li class="odv-list-item-custom"><div class="odv-list-row">${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
+  }
+
   const pWrap = pCss
     ? `<p class="odv-paragraph"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
     : liBody || '<br />';
-  const children = renderNestedList(node.children, ctx);
   return `<li>${pWrap}${children}</li>`;
+}
+
+export function selectHeaderFooterBlocks(
+  set: HeaderFooterSet | undefined,
+  pageSetup: PageSetup,
+  pageIndexInSection: number,
+  pageNumber: number,
+): readonly BlockNode[] | undefined {
+  if (set === undefined) {
+    return undefined;
+  }
+  if (pageSetup.differentFirstPage && pageIndexInSection === 0) {
+    return set.firstBlocks;
+  }
+  if (pageSetup.evenAndOddHeaders && pageNumber % 2 === 0) {
+    return set.evenBlocks ?? set.defaultBlocks;
+  }
+  return set.defaultBlocks;
 }
 
 function renderHeaderFooter(
@@ -624,29 +667,26 @@ function renderHeaderFooter(
   if (blocks === undefined || blocks.length === 0) {
     return '';
   }
-  return `<div class="${className}">${renderBlocks(blocks, ctx)}</div>`;
+  const tag = className === 'odv-header' ? 'header' : 'footer';
+  return `<${tag} class="${className}">${renderBlocks(blocks, ctx)}</${tag}>`;
 }
 
-function sectionPageStyle(
-  mode: RenderMode,
-  pageSetup: FlowDocumentIR['sections'][number]['pageSetup'],
-): string {
+function sectionPageBoxStyle(mode: RenderMode, pageSetup: PageSetup): string {
   if (mode === 'reflow') {
     return '';
   }
-  const innerWidth =
-    pageSetup.widthPt - pageSetup.marginsPt.left - pageSetup.marginsPt.right;
-  const parts = [
+  return [
     `width: ${pt(pageSetup.widthPt)}`,
     `min-height: ${pt(pageSetup.heightPt)}`,
     spacingToCssPadding(pageSetup.marginsPt),
-  ];
-  if (pageSetup.columns > 1) {
-    parts.push(`column-count: ${pageSetup.columns}`);
-    parts.push(`column-gap: ${pt(24)}`);
-    parts.push(`width: ${pt(innerWidth + pageSetup.marginsPt.left + pageSetup.marginsPt.right)}`);
+  ].join('; ');
+}
+
+function sectionColumnsStyle(pageSetup: PageSetup): string {
+  if (pageSetup.columns <= 1) {
+    return '';
   }
-  return parts.join('; ');
+  return `column-count: ${pageSetup.columns}; column-gap: ${pt(24)}`;
 }
 
 function renderFlowSection(
@@ -654,22 +694,36 @@ function renderFlowSection(
   mode: RenderMode,
   ctx: RenderContext,
 ): string {
-  const pageStyle = sectionPageStyle(mode, section.pageSetup);
+  const pageBoxStyle = sectionPageBoxStyle(mode, section.pageSetup);
+  const columnsStyle = sectionColumnsStyle(section.pageSetup);
+  const firstPageNumber = section.pageSetup.pageNumberStart ?? 1;
   const header =
     mode === 'page-sheet'
-      ? renderHeaderFooter(section.header?.defaultBlocks, ctx, 'odv-header')
+      ? renderHeaderFooter(
+          selectHeaderFooterBlocks(section.header, section.pageSetup, 0, firstPageNumber),
+          ctx,
+          'odv-header',
+        )
       : '';
   const footer =
     mode === 'page-sheet'
-      ? renderHeaderFooter(section.footer?.defaultBlocks, ctx, 'odv-footer')
+      ? renderHeaderFooter(
+          selectHeaderFooterBlocks(section.footer, section.pageSetup, 0, firstPageNumber),
+          ctx,
+          'odv-footer',
+        )
       : '';
 
   const body = renderBlocks(section.blocks, ctx);
-  const pageClass = mode === 'page-sheet' || mode === 'paginated' ? ' odv-page' : '';
+  const bodyWrapper = `<div class="odv-section-body"${styleAttr(cssDeclToRecord(columnsStyle))}>${body}</div>`;
 
-  return `<section class="odv-section" data-section-id="${escapeAttr(section.id)}"><div class="odv-section-body${pageClass}"${styleAttr(
-    cssDeclToRecord(pageStyle),
-  )}>${header}${body}${footer}</div></section>`;
+  if (mode === 'page-sheet' || mode === 'paginated') {
+    return `<section class="odv-section" data-section-id="${escapeAttr(section.id)}"><div class="odv-page"${styleAttr(
+      cssDeclToRecord(pageBoxStyle),
+    )}>${header}${bodyWrapper}${footer}</div></section>`;
+  }
+
+  return `<section class="odv-section" data-section-id="${escapeAttr(section.id)}">${header}${bodyWrapper}${footer}</section>`;
 }
 
 function renderFootnotes(doc: FlowDocumentIR, ctx: RenderContext): string {
@@ -713,20 +767,52 @@ function renderPageFootnotes(
 
 function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
   const footnotes = doc.source.footnotes;
+  const sectionMap = new Map<string, DocumentSection>();
+  for (const section of doc.source.sections) {
+    sectionMap.set(section.id, section);
+  }
+  const sectionPageCounts = new Map<string, number>();
+
   const pages = doc.pages
     .map((page) => {
+      const pageIndexInSection = sectionPageCounts.get(page.sectionId) ?? 0;
+      sectionPageCounts.set(page.sectionId, pageIndexInSection + 1);
+
       const pageCtx: RenderContext = {
         ...ctx,
         pageNumber: page.pageNumber,
         totalPages: page.totalPages,
       };
-      const pageStyle = sectionPageStyle('paginated', page.pageSetup);
-      const body =
-        renderBlocks(page.blocks, pageCtx) +
-        renderPageFootnotes(page.footnoteIds, footnotes, pageCtx);
+      const sourceSection = sectionMap.get(page.sectionId);
+      const header = renderHeaderFooter(
+        selectHeaderFooterBlocks(
+          sourceSection?.header,
+          page.pageSetup,
+          pageIndexInSection,
+          page.pageNumber,
+        ),
+        pageCtx,
+        'odv-header',
+      );
+      const footer = renderHeaderFooter(
+        selectHeaderFooterBlocks(
+          sourceSection?.footer,
+          page.pageSetup,
+          pageIndexInSection,
+          page.pageNumber,
+        ),
+        pageCtx,
+        'odv-footer',
+      );
+
+      const pageBoxStyle = sectionPageBoxStyle('paginated', page.pageSetup);
+      const columnsStyle = sectionColumnsStyle(page.pageSetup);
+      const bodyContent = renderBlocks(page.blocks, pageCtx);
+      const bodyWrapper = `<div class="odv-section-body"${styleAttr(cssDeclToRecord(columnsStyle))}>${bodyContent}</div>`;
+      const footnotesHtml = renderPageFootnotes(page.footnoteIds, footnotes, pageCtx);
       return `<div class="odv-page" data-page-number="${page.pageNumber}" data-total-pages="${page.totalPages}" aria-label="Page ${page.pageNumber} of ${page.totalPages}"${styleAttr(
-        cssDeclToRecord(pageStyle),
-      )}>${body}</div>`;
+        cssDeclToRecord(pageBoxStyle),
+      )}>${header}${bodyWrapper}${footnotesHtml}${footer}</div>`;
     })
     .join('');
   return `<div class="odv-mode-paginated">${pages}</div>`;

@@ -26,16 +26,37 @@ import type { ParseOptions } from '../docx/index.js';
 import { parseTheme, type Theme } from '../ooxml/theme.js';
 import { emuToPt, parseIntAttr } from '../ooxml/units.js';
 import {
+  adjustValue,
+  parseColorChild,
+  parseLineStroke,
   parseShapeAppearance,
-  parseSolidFill,
   PML_NS,
   presetGeomToPath,
   applyGroupToXfrm,
   readGroupTransformEmu,
-  readXfrm,
+  readPartialXfrm,
+  resolveXfrm,
+  type ColorMap,
   type GroupTransformEmu,
 } from './shapes.js';
-import { blocksPlainText, parseTextBody, textBodyHasContent, type TextParseContext } from './text.js';
+import {
+  InheritanceCache,
+  parseBackgroundInfo,
+  readColorMapOverride,
+  readPlaceholderRef,
+  resolvePlaceholderParents,
+  type LayoutInfo,
+  type MasterInfo,
+  type PlaceholderParents,
+} from './masters.js';
+import {
+  blocksPlainText,
+  parseLevelStyles,
+  parseTextBody,
+  textBodyHasContent,
+  type LevelStyles,
+  type TextParseContext,
+} from './text.js';
 import { parseDrawingTable } from './table.js';
 
 export type { ParseOptions };
@@ -53,6 +74,28 @@ export interface PptxContext {
   rels: RelationshipSet;
   readonly fontNames: Set<string>;
   elementCounter: number;
+  /** Effective logical → theme slot color map for this part. */
+  readonly colorMap?: ColorMap | undefined;
+  /** `p:defaultTextStyle` of the presentation. */
+  readonly defaults?: LevelStyles | undefined;
+  readonly layout?: LayoutInfo | undefined;
+  readonly master?: MasterInfo | undefined;
+  /** Parsing master/layout chrome: placeholders are skipped. */
+  readonly decorative?: boolean;
+  /** Prefix keeping master/layout element ids distinct from slide ids. */
+  readonly idPrefix?: string;
+}
+
+function textCtxOf(ctx: PptxContext): TextParseContext {
+  return {
+    theme: ctx.theme,
+    rels: ctx.rels,
+    partPath: ctx.partPath,
+    diagnostics: ctx.diagnostics,
+    fonts: ctx.fontNames,
+    colorMap: ctx.colorMap,
+    defaults: ctx.defaults,
+  };
 }
 
 function partOf(archive: Archive, rels: RelationshipSet, typeSuffix: string, fallback: string): string | undefined {
@@ -74,24 +117,21 @@ function loadImageAsset(ctx: PptxContext, relId: string): string | undefined {
   return id;
 }
 
-function placeholderType(sp: XmlElement): string | undefined {
-  const ph = findDescendant(sp, PML_NS, 'ph');
-  return getAttr(ph, null, 'type');
-}
-
 function shapeId(sp: XmlElement, ctx: PptxContext): string {
   const cNvPr = findDescendant(sp, PML_NS, 'cNvPr');
   const id = getAttr(cNvPr, null, 'id');
-  return id !== undefined ? `shape-${id}` : `el-${ctx.partPath}-${(ctx.elementCounter += 1)}`;
+  const prefix = ctx.idPrefix ?? '';
+  return id !== undefined ? `${prefix}shape-${id}` : `${prefix}el-${ctx.partPath}-${(ctx.elementCounter += 1)}`;
 }
 
-function parseBackground(cSld: XmlElement | undefined, ctx: PptxContext): string | undefined {
-  const bg = cSld === undefined ? undefined : childElements(cSld, PML_NS, 'bg')[0];
-  if (bg === undefined) return undefined;
-  const bgPr = childElements(bg, PML_NS, 'bgPr')[0];
-  return parseSolidFill(bgPr, ctx.theme);
+function hasExplicitNoFill(spPr: XmlElement | undefined): boolean {
+  return spPr !== undefined && childElements(spPr, NS.a, 'noFill')[0] !== undefined;
 }
 
+function hasExplicitNoLine(spPr: XmlElement | undefined): boolean {
+  const ln = spPr === undefined ? undefined : childElements(spPr, NS.a, 'ln')[0];
+  return ln !== undefined && childElements(ln, NS.a, 'noFill')[0] !== undefined;
+}
 
 function parseShape(
   sp: XmlElement,
@@ -100,30 +140,32 @@ function parseShape(
   group: GroupTransformEmu | undefined,
   titleOut: { value?: string },
 ): SlideElement[] {
+  const phRef = readPlaceholderRef(sp);
+  if (phRef !== undefined && ctx.decorative === true) return [];
+  const parents: PlaceholderParents | undefined =
+    phRef === undefined ? undefined : resolvePlaceholderParents(phRef, ctx.layout, ctx.master);
   const spPr = childElements(sp, PML_NS, 'spPr')[0];
-  const rawXfrm = readXfrm(spPr);
+  const rawXfrm = resolveXfrm(readPartialXfrm(spPr), parents?.layout?.xfrm, parents?.master?.xfrm);
   const xfrm = applyGroupToXfrm(rawXfrm, group);
   const txBody = childElements(sp, PML_NS, 'txBody')[0];
-  const textCtx: TextParseContext = {
-    theme: ctx.theme,
-    rels: ctx.rels,
-    partPath: ctx.partPath,
-    diagnostics: ctx.diagnostics,
-    fonts: ctx.fontNames,
-  };
+  const textCtx = textCtxOf(ctx);
   const id = shapeId(sp, ctx);
   const elements: SlideElement[] = [];
-  const phType = placeholderType(sp);
+  const phType = phRef?.type;
 
-  const appearance = parseShapeAppearance(spPr, ctx.theme);
+  const appearance = parseShapeAppearance(spPr, ctx.theme, ctx.colorMap);
+  const fill =
+    appearance.fill ?? (hasExplicitNoFill(spPr) ? undefined : (parents?.layout?.appearance.fill ?? parents?.master?.appearance.fill));
+  const stroke =
+    appearance.stroke ?? (hasExplicitNoLine(spPr) ? undefined : (parents?.layout?.appearance.stroke ?? parents?.master?.appearance.stroke));
   const prstGeom = spPr === undefined ? undefined : findDescendant(spPr, NS.a, 'prstGeom');
-  const prst = getAttr(prstGeom, null, 'prst');
+  const prst = getAttr(prstGeom, null, 'prst') ?? (fill !== undefined || stroke !== undefined ? (phRef !== undefined ? 'rect' : undefined) : undefined);
   const path =
     prst !== undefined && xfrm.widthPt > 0 && xfrm.heightPt > 0
       ? presetGeomToPath(prst, xfrm.widthPt, xfrm.heightPt, prstGeom)
       : appearance.svgPath;
 
-  if (path !== undefined && (appearance.fill !== undefined || appearance.stroke !== undefined || prst !== undefined)) {
+  if (path !== undefined && (fill !== undefined || stroke !== undefined || prst !== undefined)) {
     elements.push({
       id: `${id}-shape`,
       ...xfrm,
@@ -131,14 +173,18 @@ function parseShape(
       content: {
         type: 'shape',
         svgPath: path,
-        ...(appearance.fill !== undefined ? { fill: appearance.fill } : {}),
-        ...(appearance.stroke !== undefined ? { stroke: appearance.stroke } : {}),
+        ...(fill !== undefined ? { fill } : {}),
+        ...(stroke !== undefined ? { stroke } : {}),
       },
     });
   }
 
   if (textBodyHasContent(txBody)) {
-    const blocks = parseTextBody(txBody, textCtx);
+    const inheritedLevels =
+      parents === undefined
+        ? []
+        : [parents.masterTextStyle, parents.master?.lstStyle, parents.layout?.lstStyle].map((el) => parseLevelStyles(el, textCtx));
+    const blocks = parseTextBody(txBody, textCtx, inheritedLevels);
     if (phType === 'title' || phType === 'ctrTitle') {
       const t = blocksPlainText(blocks);
       if (t !== '') titleOut.value = t;
@@ -154,14 +200,71 @@ function parseShape(
   return elements;
 }
 
+/** Straight/elbow/curved connector (`p:cxnSp`) drawn as a stroked path from its `a:xfrm` box. */
+function parseConnector(
+  cxn: XmlElement,
+  ctx: PptxContext,
+  zIndex: number,
+  group: GroupTransformEmu | undefined,
+): SlideElement | undefined {
+  const spPr = childElements(cxn, PML_NS, 'spPr')[0];
+  const partial = readPartialXfrm(spPr);
+  const xfrm = applyGroupToXfrm(resolveXfrm(partial), group);
+  let stroke = parseLineStroke(spPr, ctx.theme, ctx.colorMap);
+  if (stroke === undefined && !hasExplicitNoLine(spPr)) {
+    const style = childElements(cxn, PML_NS, 'style')[0];
+    const lnRef = style === undefined ? undefined : childElements(style, NS.a, 'lnRef')[0];
+    stroke = parseColorChild(lnRef, ctx.theme, ctx.colorMap);
+  }
+  if (stroke === undefined) return undefined;
+
+  const w0 = xfrm.widthPt;
+  const h0 = xfrm.heightPt;
+  // Degenerate (horizontal/vertical) lines get a 1pt box so the SVG viewBox is valid; the path stays centered.
+  const boxW = Math.max(w0, 1);
+  const boxH = Math.max(h0, 1);
+  const dx = (boxW - w0) / 2;
+  const dy = (boxH - h0) / 2;
+  const fx = (x: number): number => dx + (partial.flipH === true ? w0 - x : x);
+  const fy = (y: number): number => dy + (partial.flipV === true ? h0 - y : y);
+  const P = (x: number, y: number): string => `${fx(x)} ${fy(y)}`;
+  const prstGeom = spPr === undefined ? undefined : findDescendant(spPr, NS.a, 'prstGeom');
+  const prst = getAttr(prstGeom, null, 'prst') ?? 'line';
+  let svgPath: string;
+  if (prst === 'bentConnector2') {
+    svgPath = `M ${P(0, 0)} L ${P(w0, 0)} L ${P(w0, h0)}`;
+  } else if (prst === 'bentConnector3') {
+    const mid = w0 * adjustValue(prstGeom, 'adj1', 0.5);
+    svgPath = `M ${P(0, 0)} L ${P(mid, 0)} L ${P(mid, h0)} L ${P(w0, h0)}`;
+  } else if (prst === 'curvedConnector3') {
+    svgPath = `M ${P(0, 0)} C ${P(w0 / 2, 0)} ${P(w0 / 2, h0)} ${P(w0, h0)}`;
+  } else {
+    svgPath = `M ${P(0, 0)} L ${P(w0, h0)}`;
+  }
+
+  return {
+    id: shapeId(cxn, ctx),
+    xPt: xfrm.xPt - dx,
+    yPt: xfrm.yPt - dy,
+    widthPt: boxW,
+    heightPt: boxH,
+    ...(xfrm.rotationDeg !== undefined ? { rotationDeg: xfrm.rotationDeg } : {}),
+    zIndex,
+    content: { type: 'shape', svgPath, stroke },
+  };
+}
+
 function parsePicture(
   pic: XmlElement,
   ctx: PptxContext,
   zIndex: number,
   group: GroupTransformEmu | undefined,
 ): SlideElement | undefined {
+  const phRef = readPlaceholderRef(pic);
+  if (phRef !== undefined && ctx.decorative === true) return undefined;
+  const parents = phRef === undefined ? undefined : resolvePlaceholderParents(phRef, ctx.layout, ctx.master);
   const spPr = childElements(pic, PML_NS, 'spPr')[0];
-  const xfrm = applyGroupToXfrm(readXfrm(spPr), group);
+  const xfrm = applyGroupToXfrm(resolveXfrm(readPartialXfrm(spPr), parents?.layout?.xfrm, parents?.master?.xfrm), group);
   const blip = findDescendant(pic, NS.a, 'blip');
   const embed = getAttr(blip, NS.r, 'embed');
   if (embed === undefined) return undefined;
@@ -213,13 +316,7 @@ function parseGraphicFrame(
   const xfrm = applyGroupToXfrm(rawXfrm, group);
   const tbl = findDescendant(frame, NS.a, 'tbl');
   if (tbl === undefined) return undefined;
-  const textCtx: TextParseContext = {
-    theme: ctx.theme,
-    rels: ctx.rels,
-    partPath: ctx.partPath,
-    diagnostics: ctx.diagnostics,
-    fonts: ctx.fontNames,
-  };
+  const textCtx = textCtxOf(ctx);
   const table = parseDrawingTable(tbl, ctx.theme, textCtx);
   return {
     id: shapeId(frame, ctx),
@@ -254,6 +351,11 @@ function walkSpTree(
         if (el !== undefined) out.push(el);
         break;
       }
+      case 'cxnSp': {
+        const el = parseConnector(child, ctx, z, group);
+        if (el !== undefined) out.push(el);
+        break;
+      }
       case 'grpSp': {
         const grpSpPr = childElements(child, PML_NS, 'grpSpPr')[0];
         const frame = readGroupTransformEmu(grpSpPr);
@@ -268,21 +370,85 @@ function walkSpTree(
   return out;
 }
 
-function parseSlide(path: string, archive: Archive, theme: Theme | undefined, index: number, ctxBase: Pick<PptxContext, 'archive' | 'diagnostics' | 'assets' | 'fontNames'>): SlideNode {
-  const rels = readRelationships(archive, path);
+type CtxBase = Pick<PptxContext, 'archive' | 'diagnostics' | 'assets' | 'fontNames'>;
+
+/** Non-placeholder shapes/pictures of a layout or master, parsed once with zIndex relative to that part. */
+function decorOf(
+  info: LayoutInfo | MasterInfo,
+  kind: 'layout' | 'master',
+  theme: Theme | undefined,
+  defaults: LevelStyles | undefined,
+  ctxBase: CtxBase,
+): SlideElement[] {
+  if (info.decor !== undefined) return info.decor;
   const ctx: PptxContext = {
     ...ctxBase,
     theme,
+    partPath: info.path,
+    rels: info.rels,
+    elementCounter: 0,
+    colorMap: info.colorMap,
+    defaults,
+    decorative: true,
+    idPrefix: `${kind}-`,
+  };
+  const cSld = childElements(info.root, PML_NS, 'cSld')[0];
+  const spTree = cSld === undefined ? undefined : childElements(cSld, PML_NS, 'spTree')[0];
+  info.decor = spTree === undefined ? [] : walkSpTree(spTree, ctx, { n: 0 }, undefined, {});
+  return info.decor;
+}
+
+function parseSlide(
+  path: string,
+  theme: Theme | undefined,
+  index: number,
+  ctxBase: CtxBase,
+  cache: InheritanceCache,
+  defaults: LevelStyles | undefined,
+): SlideNode {
+  const archive = ctxBase.archive;
+  const rels = readRelationships(archive, path);
+  const root = parseXml(getPartText(archive, path), path);
+  const layoutPath = firstRelOfType(rels, '/slideLayout')?.partPath;
+  const layout = layoutPath === undefined ? undefined : cache.layout(layoutPath);
+  const master = layout?.master;
+  const slideTheme = layout?.theme ?? master?.theme ?? theme;
+  const colorMap = readColorMapOverride(root) ?? layout?.colorMap ?? master?.colorMap ?? {};
+  const ctx: PptxContext = {
+    ...ctxBase,
+    theme: slideTheme,
     partPath: path,
     rels,
     elementCounter: 0,
+    colorMap,
+    defaults,
+    layout,
+    master,
   };
-  const root = parseXml(getPartText(archive, path), path);
   const cSld = childElements(root, PML_NS, 'cSld')[0];
-  const bgColor = parseBackground(cSld, ctx);
+  const bgColor = (parseBackgroundInfo(cSld, slideTheme, colorMap) ?? layout?.background ?? master?.background)?.color;
   const spTree = cSld === undefined ? undefined : childElements(cSld, PML_NS, 'spTree')[0];
+
+  // Master → layout chrome sits behind the slide's own shapes.
+  const hideAll = getAttr(root, null, 'showMasterSp') === '0' || getAttr(root, null, 'showMasterSp') === 'false';
+  const decor: SlideElement[] = [];
+  let zBase = 0;
+  const addDecor = (els: readonly SlideElement[]): void => {
+    let max = -1;
+    for (const el of els) {
+      decor.push({ ...el, zIndex: el.zIndex + zBase });
+      max = Math.max(max, el.zIndex);
+    }
+    zBase += max + 1;
+  };
+  if (!hideAll) {
+    if (master !== undefined && layout?.showMasterSp !== false) addDecor(decorOf(master, 'master', master.theme ?? theme, defaults, ctxBase));
+    if (layout !== undefined) addDecor(decorOf(layout, 'layout', layout.theme ?? theme, defaults, ctxBase));
+  }
+
   const titleOut: { value?: string } = {};
-  const elements = spTree === undefined ? [] : walkSpTree(spTree, ctx, { n: 0 }, undefined, titleOut);
+  const own = spTree === undefined ? [] : walkSpTree(spTree, ctx, { n: zBase }, undefined, titleOut);
+  const elements = [...decor, ...own];
 
   let speakerNotes: BlockNode[] | undefined;
   const notesRel = rels.all.find((r) => r.type.endsWith('/notesSlide'));
@@ -290,7 +456,7 @@ function parseSlide(path: string, archive: Archive, theme: Theme | undefined, in
     const notesRoot = parseXml(getPartText(archive, notesRel.partPath), notesRel.partPath);
     const notesBody = findDescendant(notesRoot, PML_NS, 'txBody');
     const textCtx: TextParseContext = {
-      theme,
+      theme: slideTheme,
       rels: readRelationships(archive, notesRel.partPath),
       partPath: notesRel.partPath,
       diagnostics: ctx.diagnostics,
@@ -425,7 +591,18 @@ export function parsePptxArchive(archive: Archive, options: ParseOptions = {}): 
   const fontNames = new Set<string>();
   const ctxBase = { archive, diagnostics, assets, fontNames };
 
-  const slides: SlideNode[] = slideIds.map((path, index) => parseSlide(path, archive, theme, index, ctxBase));
+  const defaultsCtx: TextParseContext = {
+    theme,
+    rels: presRels,
+    partPath: mainPath,
+    diagnostics,
+    fonts: fontNames,
+    colorMap: {},
+    defaults: undefined,
+  };
+  const defaults = parseLevelStyles(childElements(root, PML_NS, 'defaultTextStyle')[0], defaultsCtx);
+  const cache = new InheritanceCache({ archive, diagnostics, fontNames, presentationTheme: theme, defaults });
+  const slides: SlideNode[] = slideIds.map((path, index) => parseSlide(path, theme, index, ctxBase, cache, defaults));
 
   const metadata = readMetadata(archive, rootRels, diagnostics);
   const fonts = buildFonts(fontNames, theme);

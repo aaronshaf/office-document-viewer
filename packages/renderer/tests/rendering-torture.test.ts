@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type {
   BlockNode,
   FlowDocumentIR,
@@ -8,7 +8,8 @@ import type {
   TableBlock,
 } from '@office-document-viewer/core';
 import type { PaginatedDocumentIR } from '@office-document-viewer/paginator';
-import { getBaseStylesheet, renderDocumentToHtml } from '../src/index.js';
+import { getBaseStylesheet, loadEmbeddedFonts, renderDocumentToHtml } from '../src/index.js';
+import type { FontFaceFactory } from '../src/index.js';
 import { escapeHtml } from '../src/html.js';
 
 const pageSetup = (overrides: Partial<PageSetup> = {}): PageSetup => ({
@@ -150,8 +151,8 @@ describe('rendering torture suite', () => {
     ];
 
     const { html } = renderDocumentToHtml(flowDoc(blocks));
-    expect((html.match(/<ul class="odv-list">/g) ?? []).length).toBe(2);
-    expect((html.match(/<ol class="odv-list">/g) ?? []).length).toBe(2);
+    expect((html.match(/<ul class="odv-list odv-list-custom">/g) ?? []).length).toBe(2);
+    expect((html.match(/<ol class="odv-list odv-list-custom">/g) ?? []).length).toBe(2);
     expect(html).toContain('L3');
   });
 
@@ -372,5 +373,181 @@ describe('rendering torture suite', () => {
 
     expect(css).toContain('.odv-slide-shape');
     expect(css).toMatch(/\.odv-slide-shape[\s\S]*pointer-events:\s*none/);
+  });
+
+  it('renders paginated headers/footers with first/even/default selection and resolved PAGE/NUMPAGES', () => {
+    const setup = pageSetup({ differentFirstPage: true, evenAndOddHeaders: true });
+    const source: FlowDocumentIR = {
+      ...flowDoc([]),
+      sections: [
+        {
+          id: 'main',
+          pageSetup: setup,
+          header: {
+            firstBlocks: [para('First Header')],
+            evenBlocks: [para('Even Header')],
+            defaultBlocks: [para('Default Header')],
+          },
+          footer: {
+            firstBlocks: [
+              para('First Footer ', {}, [
+                { kind: 'text', text: 'First Footer ', style: emptyStyle },
+                { kind: 'field', fieldType: 'page', fallbackText: '?', style: emptyStyle },
+                { kind: 'text', text: '/', style: emptyStyle },
+                { kind: 'field', fieldType: 'numpages', fallbackText: '?', style: emptyStyle },
+              ]),
+            ],
+            evenBlocks: [
+              para('Even Footer ', {}, [
+                { kind: 'text', text: 'Even Footer ', style: emptyStyle },
+                { kind: 'field', fieldType: 'page', fallbackText: '?', style: emptyStyle },
+              ]),
+            ],
+            defaultBlocks: [
+              para('Default Footer ', {}, [
+                { kind: 'text', text: 'Default Footer ', style: emptyStyle },
+                { kind: 'field', fieldType: 'page', fallbackText: '?', style: emptyStyle },
+              ]),
+            ],
+          },
+          blocks: [para('Body')],
+        },
+      ],
+    };
+
+    const paginated: PaginatedDocumentIR = {
+      source,
+      pages: [
+        { pageNumber: 1, totalPages: 3, sectionId: 'main', pageSetup: setup, footnoteIds: [], blocks: [para('P1')] },
+        { pageNumber: 2, totalPages: 3, sectionId: 'main', pageSetup: setup, footnoteIds: [], blocks: [para('P2')] },
+        { pageNumber: 3, totalPages: 3, sectionId: 'main', pageSetup: setup, footnoteIds: [], blocks: [para('P3')] },
+      ],
+    };
+
+    const { html } = renderDocumentToHtml(source, { mode: 'paginated', paginated });
+    expect(html).toContain('<header class="odv-header"><p class="odv-paragraph">First Header</p></header>');
+    expect(html).toContain('<footer class="odv-footer"><p class="odv-paragraph">First Footer <span>1</span>/<span>3</span></p></footer>');
+    expect(html).toContain('<header class="odv-header"><p class="odv-paragraph">Even Header</p></header>');
+    expect(html).toContain('<footer class="odv-footer"><p class="odv-paragraph">Even Footer <span>2</span></p></footer>');
+    expect(html).toContain('<header class="odv-header"><p class="odv-paragraph">Default Header</p></header>');
+    expect(html).toContain('<footer class="odv-footer"><p class="odv-paragraph">Default Footer <span>3</span></p></footer>');
+
+    const sheet = renderDocumentToHtml(source, { mode: 'page-sheet' });
+    expect(sheet.html).toContain('<header class="odv-header"><p class="odv-paragraph">First Header</p></header>');
+    expect(sheet.html).not.toContain('Default Header');
+  });
+
+  it('renders exact custom list markerText in non-selectable spans while preserving semantic lists', () => {
+    const blocks: BlockNode[] = [
+      {
+        ...para('Section item'),
+        list: { listId: 'l1', level: 0, ordered: true, markerText: '1.1.' },
+      },
+      {
+        ...para('Roman subitem'),
+        list: { listId: 'l1', level: 1, ordered: true, markerText: 'ii.' },
+      },
+    ];
+
+    const { html, css } = renderDocumentToHtml(flowDoc(blocks));
+    expect(html).toContain('<ol class="odv-list odv-list-custom">');
+    expect(html).toContain('<span class="odv-list-marker" aria-hidden="true">1.1.</span>');
+    expect(html).toContain('<span class="odv-list-marker" aria-hidden="true">ii.</span>');
+    expect(html).toContain('<li class="odv-list-item-custom">');
+    expect(css).toMatch(/\.odv-list-marker\s*\{[^}]*user-select:\s*none/);
+  });
+
+  it('applies rotationDeg transform on inline images', () => {
+    const doc = flowDoc([
+      para('img', {}, [
+        {
+          kind: 'image',
+          assetId: 'img1',
+          alt: 'Rotated',
+          widthPt: 100,
+          heightPt: 50,
+          rotationDeg: 90,
+        },
+      ]),
+    ]);
+
+    const { html } = renderDocumentToHtml(doc, {
+      assetUrls: new Map([['img1', 'blob:test-img']]),
+    });
+    expect(html).toContain('transform: rotate(90deg)');
+  });
+
+  it('isolates multi-column layout inside .odv-section-body outside headers and footers', () => {
+    const setup = pageSetup({ columns: 2 });
+    const doc: FlowDocumentIR = {
+      ...flowDoc([]),
+      sections: [
+        {
+          id: 'cols',
+          pageSetup: setup,
+          header: { defaultBlocks: [para('Full Header')] },
+          footer: { defaultBlocks: [para('Full Footer')] },
+          blocks: [para('Column content')],
+        },
+      ],
+    };
+
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+    const headerIdx = html.indexOf('<header class="odv-header">');
+    const bodyIdx = html.indexOf('<div class="odv-section-body" style="column-count: 2; column-gap: 24pt">');
+    const footerIdx = html.indexOf('<footer class="odv-footer">');
+    expect(headerIdx).toBeGreaterThan(-1);
+    expect(bodyIdx).toBeGreaterThan(headerIdx);
+    expect(footerIdx).toBeGreaterThan(bodyIdx);
+    expect(html).not.toMatch(/class="odv-page"[^>]*column-count/);
+  });
+
+  it('passes weight and style FontFaceDescriptors in loadEmbeddedFonts', () => {
+    const calls: Array<{ family: string; source: string; descriptors?: FontFaceDescriptors }> = [];
+    const factory: FontFaceFactory = {
+      create(family, source, descriptors) {
+        calls.push({ family, source, descriptors });
+        return { load: () => Promise.resolve({} as FontFace) } as FontFace;
+      },
+    };
+
+    const doc: FlowDocumentIR = {
+      ...flowDoc([]),
+      fonts: [
+        {
+          name: 'CustomFont',
+          embedded: {
+            regularAssetId: 'f-reg',
+            boldAssetId: 'f-bold',
+            italicAssetId: 'f-italic',
+            boldItalicAssetId: 'f-bi',
+          },
+        },
+      ],
+      assets: {
+        'f-reg': { id: 'f-reg', mimeType: 'font/ttf', bytes: new Uint8Array([1]) },
+        'f-bold': { id: 'f-bold', mimeType: 'font/ttf', bytes: new Uint8Array([2]) },
+        'f-italic': { id: 'f-italic', mimeType: 'font/ttf', bytes: new Uint8Array([3]) },
+        'f-bi': { id: 'f-bi', mimeType: 'font/ttf', bytes: new Uint8Array([4]) },
+      },
+    };
+
+    vi.stubGlobal('document', {
+      fonts: {
+        add: vi.fn(),
+        delete: vi.fn(),
+      },
+    });
+    try {
+      const cleanup = loadEmbeddedFonts(doc, factory);
+      expect(calls).toHaveLength(4);
+      expect(calls[0]?.descriptors).toBeUndefined();
+      expect(calls[1]?.descriptors).toEqual({ weight: 'bold' });
+      expect(calls[2]?.descriptors).toEqual({ style: 'italic' });
+      expect(calls[3]?.descriptors).toEqual({ weight: 'bold', style: 'italic' });
+      cleanup();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
