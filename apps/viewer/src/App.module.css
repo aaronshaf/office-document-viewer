@@ -395,7 +395,7 @@
 
 .toolbarTitle {
   flex: 1 1 120px;
-  min-width: 96px;
+  min-width: 72px;
   margin: 0;
   font-size: 0.9375rem;
   font-weight: 600;
@@ -415,7 +415,7 @@
 .button {
   user-select: none;
   min-height: 30px;
-  padding: 4px 9px;
+  padding: 4px 7px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -852,6 +852,12 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   user-select: none;
+}
+
+/* Dark: parchment pill with a luminous hairline and deep drop so it never melts into dark paper. */
+:root[data-theme='dark'] .selectionStats {
+  border: 1px solid var(--color-border-strong);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12), 0 6px 18px rgb(0 0 0 / 0.6);
 }
 
 /* Copy sits on the surface fill with text-colored label (same pair, inverted). */
@@ -1738,6 +1744,27 @@ button[data-integrity-grade='degraded'] .integrityDot {
   background: #fecaca;
   color: #7f1d1d;
   font-weight: 600;
+}
+
+/* Compare manuscripts in Dark: deep tinted blocks with light ink (>= 7:1) and luminous change marks. */
+:root[data-theme='dark'] .diffBlockAdded {
+  background: oklch(0.27 0.05 155);
+  color: oklch(0.93 0.04 155);
+}
+
+:root[data-theme='dark'] .diffBlockRemoved {
+  background: oklch(0.27 0.06 24);
+  color: oklch(0.93 0.035 24);
+}
+
+:root[data-theme='dark'] .diffIns {
+  background: oklch(0.38 0.10 155);
+  color: oklch(0.97 0.02 155);
+}
+
+:root[data-theme='dark'] .diffDel {
+  background: oklch(0.38 0.11 24);
+  color: oklch(0.97 0.015 24);
 }
 
 /* ---------- Responsive ---------- */

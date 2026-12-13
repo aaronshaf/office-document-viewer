@@ -36,6 +36,7 @@ import {
   parseDocumentBackground,
   parseNoteProps,
   parseSectPr,
+  parseSettingsToggle,
   type HeaderFooterRefs,
 } from './sections.js';
 import { emptyStyleSheet, parseStyles, resolveStyleChain, type StyleSheet } from './styles.js';
@@ -101,10 +102,22 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
     const el = wChild(root, 'evenAndOddHeaders');
     const v = wAttr(el, 'val');
     const evenAndOdd = el !== undefined && !(v === '0' || v === 'false' || v === 'off');
-    return { evenAndOdd, notes: parseNoteProps(root), defaultTabStopPt: parseDefaultTabStop(root) };
+    return {
+      evenAndOdd,
+      notes: parseNoteProps(root),
+      defaultTabStopPt: parseDefaultTabStop(root),
+      autoHyphenation: parseSettingsToggle(root, 'autoHyphenation'),
+      mirrorMargins: parseSettingsToggle(root, 'mirrorMargins'),
+    };
   });
   const evenAndOddHeaders = settings?.evenAndOdd ?? false;
   const defaultTabStopPt = settings?.defaultTabStopPt;
+  const autoHyphenation = settings?.autoHyphenation;
+  const mirrorMargins = settings?.mirrorMargins;
+
+  // Core properties are read before the body so `TITLE` / `AUTHOR` / `SUBJECT` / `KEYWORDS` fields can resolve against them.
+  const core = readCoreProperties(archive, rootRels, diagnostics);
+  const metadata = buildMetadata(core, styles);
 
   const assets: Record<string, AssetEntry> = {};
   let fonts: FontDescriptor[] = [];
@@ -135,6 +148,8 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
     table: undefined,
     fieldStack: [],
     activeCommentIds: new Set<string>(),
+    documentProperties: { title: core.title, author: core.author, subject: core.subject, keywords: core.keywords },
+    seqCounters: new Map<string, number>(),
   };
 
   // ---- body -----------------------------------------------------------
@@ -195,7 +210,13 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
   };
 
   slices.forEach((slice, i) => {
-    const parsed = parseSectPr(slice.sectPr, evenAndOddHeaders, { theme, backgroundColor: pageBackground, defaultTabStopPt });
+    const parsed = parseSectPr(slice.sectPr, evenAndOddHeaders, {
+      theme,
+      backgroundColor: pageBackground,
+      defaultTabStopPt,
+      autoHyphenation,
+      mirrorMargins,
+    });
     const headerRefs: HeaderFooterRefs = parsed.headerRefs;
     const footerRefs: HeaderFooterRefs = parsed.footerRefs;
     const header = inherit(loadHeaderFooter(headerRefs, ctx, parseCellBlocks), prevHeader);
@@ -301,9 +322,6 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
     }
     return undefined;
   });
-
-  // ---- metadata -------------------------------------------------------
-  const metadata = readMetadata(archive, rootRels, styles, diagnostics);
 
   // ---- scripts --------------------------------------------------------
   const detector = new ScriptDetector();
@@ -436,34 +454,48 @@ function collectText(blocks: readonly BlockNode[] | undefined, detector: ScriptD
   }
 }
 
-function readMetadata(archive: Archive, rootRels: RelationshipSet, styles: StyleSheet, diagnostics: DiagnosticCollector): DocumentMetadata {
+interface CoreProperties {
+  title?: string;
+  author?: string;
+  subject?: string;
+  keywords?: string;
+  createdAt?: string;
+  modifiedAt?: string;
+  language?: string;
+}
+
+/** Reads `docProps/core.xml` (Dublin Core + core-properties); a missing or malformed part yields no properties. */
+function readCoreProperties(archive: Archive, rootRels: RelationshipSet, diagnostics: DiagnosticCollector): CoreProperties {
   const path = partOf(archive, rootRels, '/core-properties', 'docProps/core.xml');
-  const meta: { -readonly [K in keyof DocumentMetadata]: DocumentMetadata[K] } = {};
-  if (path !== undefined) {
-    try {
-      const root = parseXml(getPartText(archive, path), path);
-      const read = (ns: string, name: string): string | undefined => {
-        const el = firstChild(root, ns, name);
-        const v = el === undefined ? undefined : textContent(el).trim();
-        return v === undefined || v === '' ? undefined : v;
-      };
-      const title = read(NS.dc, 'title');
-      const author = read(NS.dc, 'creator');
-      const subject = read(NS.dc, 'subject');
-      const createdAt = read(NS.dcterms, 'created');
-      const modifiedAt = read(NS.dcterms, 'modified');
-      const language = read(NS.dc, 'language');
-      if (title !== undefined) meta.title = title;
-      if (author !== undefined) meta.author = author;
-      if (subject !== undefined) meta.subject = subject;
-      if (createdAt !== undefined) meta.createdAt = createdAt;
-      if (modifiedAt !== undefined) meta.modifiedAt = modifiedAt;
-      if (language !== undefined) meta.language = language;
-    } catch (error) {
-      if (!(error instanceof DocumentParseError)) throw error;
-      diagnostics.warn(error.code, path, `Document properties could not be parsed: ${error.message}`);
-    }
+  const props: CoreProperties = {};
+  if (path === undefined) return props;
+  try {
+    const root = parseXml(getPartText(archive, path), path);
+    const read = (ns: string, name: string): string | undefined => {
+      const el = firstChild(root, ns, name);
+      const v = el === undefined ? undefined : textContent(el).trim();
+      return v === undefined || v === '' ? undefined : v;
+    };
+    const entries: ReadonlyArray<readonly [keyof CoreProperties, string | undefined]> = [
+      ['title', read(NS.dc, 'title')],
+      ['author', read(NS.dc, 'creator')],
+      ['subject', read(NS.dc, 'subject')],
+      ['keywords', read(NS.cp, 'keywords')],
+      ['createdAt', read(NS.dcterms, 'created')],
+      ['modifiedAt', read(NS.dcterms, 'modified')],
+      ['language', read(NS.dc, 'language')],
+    ];
+    for (const [key, value] of entries) if (value !== undefined) props[key] = value;
+  } catch (error) {
+    if (!(error instanceof DocumentParseError)) throw error;
+    diagnostics.warn(error.code, path, `Document properties could not be parsed: ${error.message}`);
   }
+  return props;
+}
+
+function buildMetadata(core: CoreProperties, styles: StyleSheet): DocumentMetadata {
+  const { keywords: _keywords, ...rest } = core;
+  const meta: { -readonly [K in keyof DocumentMetadata]: DocumentMetadata[K] } = { ...rest };
   if (meta.language === undefined && styles.docDefaults.rPr.language !== undefined) {
     meta.language = styles.docDefaults.rPr.language;
   }

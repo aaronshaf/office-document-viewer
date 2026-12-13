@@ -17,7 +17,12 @@ import {
   type InlineNode,
   type OfficeDocumentIR,
 } from '@office-document-viewer/core';
-import { mountDocument, type OutlineItem, type RenderMode } from '@office-document-viewer/renderer';
+import {
+  mountDocument,
+  type OutlineItem,
+  type RenderMode,
+  type RenderOptions,
+} from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
 import {
   ANNOTATION_COLORS,
@@ -39,6 +44,7 @@ import {
 } from '../lib/annotations';
 import { clearHighlights, findMatches, paintHighlights } from '../lib/find';
 import { gridToCsv, htmlTableToGrid } from '../lib/exportTable';
+import { applyDocumentTheme, type ResolvedTheme } from '../lib/theme';
 import { CompareDialog } from './CompareDialog';
 import { Inspector } from './Inspector';
 
@@ -381,9 +387,11 @@ export interface ViewerProps {
   readonly doc: OfficeDocumentIR;
   readonly title: string;
   readonly onClose: () => void;
+  readonly resolvedTheme: ResolvedTheme;
+  readonly onToggleTheme: () => void;
 }
 
-export function Viewer({ doc, title, onClose }: ViewerProps) {
+export function Viewer({ doc, title, onClose, resolvedTheme, onToggleTheme }: ViewerProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLElement>(null);
   const findInputRef = useRef<HTMLInputElement>(null);
@@ -406,6 +414,8 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
 
   const [mode, setMode] = useState<RenderMode>('page-sheet');
   const [highContrast, setHighContrast] = useState(false);
+  // High Contrast is orthogonal to Dark and wins while on; toggling it off restores the Dark/Light choice.
+  const renderTheme = highContrast ? 'high-contrast' : resolvedTheme;
   const [showMarkup, setShowMarkup] = useState(false);
   const docHasMarkup = useMemo(() => hasMarkup(doc), [doc]);
   const integrity = useMemo(() => computeDocumentIntegrity(doc), [doc]);
@@ -650,7 +660,12 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     }
     setRenderError(null);
     try {
-      const handle = mountDocument(stage, doc, { mode, highContrast, showMarkup });
+      const handle = mountDocument(stage, doc, {
+        mode,
+        highContrast,
+        showMarkup,
+        theme: renderTheme as NonNullable<RenderOptions['theme']>,
+      });
       stage.dataset.docLoaded = 'true';
       setOutline(handle.outline);
       const index = collectAcademicIndex(stage);
@@ -671,7 +686,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
       );
       return undefined;
     }
-  }, [doc, mode, highContrast, showMarkup]);
+  }, [doc, mode, highContrast, renderTheme, showMarkup]);
 
   // Re-anchor reader highlights after every (re)mount: they survive Page-Sheet / Paginated / Reflow.
   useEffect(() => {
@@ -680,7 +695,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
       return;
     }
     annotationRangesRef.current = paintAnnotationHighlights(stage, readerAnnotations);
-  }, [doc, mode, showMarkup, highContrast, readerAnnotations]);
+  }, [doc, mode, showMarkup, renderTheme, readerAnnotations]);
 
   useEffect(() => {
     const commentId = pendingCommentJumpRef.current;
@@ -701,20 +716,15 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     return () => {
       window.cancelAnimationFrame(frame);
     };
-  }, [showMarkup, doc, mode, highContrast]);
+  }, [showMarkup, doc, mode, renderTheme]);
 
-  // High contrast applies to the chrome as well as the document.
+  // Theme (Dark / Light / High Contrast) applies to the chrome as well as the document.
   useEffect(() => {
-    const root = document.documentElement;
-    if (highContrast) {
-      root.dataset.theme = 'high-contrast';
-    } else {
-      delete root.dataset.theme;
-    }
+    applyDocumentTheme(resolvedTheme, highContrast);
     return () => {
-      delete root.dataset.theme;
+      applyDocumentTheme(resolvedTheme, false);
     };
-  }, [highContrast]);
+  }, [resolvedTheme, highContrast]);
 
   // Single-slide focus mode: show only the active slide frame. Re-applies after every re-mount.
   useEffect(() => {
@@ -746,7 +756,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
       delete stage.dataset.slideView;
       delete stage.dataset.activeSlide;
     };
-  }, [doc, mode, highContrast, showMarkup, slideView, activeSlideIndex]);
+  }, [doc, mode, renderTheme, showMarkup, slideView, activeSlideIndex]);
 
   // Footnote / endnote reference links open a preview popover instead of jumping.
   useEffect(() => {
@@ -859,7 +869,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     return () => {
       clearHighlights();
     };
-  }, [doc, mode, highContrast, findQuery]);
+  }, [doc, mode, renderTheme, findQuery]);
 
   function jumpToMatch(direction: 1 | -1): void {
     const matches = matchesRef.current;
@@ -1302,7 +1312,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
       host.style.height = '';
       host.style.transform = '';
     };
-  }, [presentationOpen, activeSlideIndex, doc, mode, highContrast, showMarkup]);
+  }, [presentationOpen, activeSlideIndex, doc, mode, renderTheme, showMarkup]);
 
   useEffect(() => {
     if (!presentationOpen) {
@@ -1695,6 +1705,16 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
             onClick={() => setHighContrast((on) => !on)}
           >
             High Contrast
+          </button>
+          <button
+            type="button"
+            className={styles.button}
+            data-testid="theme-toggle"
+            aria-pressed={resolvedTheme === 'dark'}
+            title="Toggle dark mode"
+            onClick={onToggleTheme}
+          >
+            Dark
           </button>
           {docHasMarkup && (
             <button

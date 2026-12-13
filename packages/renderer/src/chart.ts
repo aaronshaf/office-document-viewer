@@ -20,8 +20,9 @@ export const CHART_PALETTE: readonly string[] = [
   '#65a30d',
 ];
 
-const GRID = '#e2e8f0';
-const AXIS = '#94a3b8';
+const GRID = 'var(--odv-border-color, #e2e8f0)';
+const AXIS = 'var(--odv-border-color, #94a3b8)';
+const CHART_TEXT = 'var(--odv-text-color, #1e293b)';
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 const CHAR_W = 6.2;
 
@@ -160,7 +161,7 @@ function text(
   const size = opts.size ?? 11;
   const weight = opts.weight !== undefined ? ` font-weight="${opts.weight}"` : '';
   const opacity = opts.opacity !== undefined ? ` fill-opacity="${opts.opacity}"` : '';
-  return `<text x="${n(x)}" y="${n(y)}" text-anchor="${opts.anchor ?? 'start'}" font-size="${size}" font-family="${esc(FONT)}"${weight} fill="currentColor"${opacity}>${esc(content)}</text>`;
+  return `<text x="${n(x)}" y="${n(y)}" text-anchor="${opts.anchor ?? 'start'}" font-size="${size}" font-family="${esc(FONT)}"${weight} fill="${CHART_TEXT}"${opacity}>${esc(content)}</text>`;
 }
 
 function layoutLegend(items: readonly LegendItem[], width: number): LegendItem[][] {

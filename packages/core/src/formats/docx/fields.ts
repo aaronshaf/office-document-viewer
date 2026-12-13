@@ -1,11 +1,139 @@
 import type { FieldNode, InlineNode, RunStyle } from '../../ir/types.js';
 import { sanitizeHref } from '../../security/sanitize.js';
-import type { DocxContext, FieldFrame } from './context.js';
+import type { DocxContext, DocumentProperties, FieldFrame } from './context.js';
+import { toLetters, toRoman } from './numbering.js';
+
+/** `\* ARABIC|ROMAN|roman|ALPHABETIC|alphabetic` number format of a `SEQ` field (§17.16.5.57). */
+export type SeqFormat = 'arabic' | 'ROMAN' | 'roman' | 'ALPHABETIC' | 'alphabetic';
+
+/** A parsed `SEQ <identifier> [\r N] [\c] [\n] [\h] [\* format]` instruction. */
+export interface SeqSpec {
+  readonly id: string;
+  /** `\r N`: restart the sequence at N. */
+  readonly reset?: number;
+  /** `\c`: repeat the closest preceding number. */
+  readonly repeat: boolean;
+  /** `\h`: hide the field result. */
+  readonly hide: boolean;
+  readonly format: SeqFormat;
+}
+
+export type DocPropKey = keyof DocumentProperties;
 
 export interface ParsedInstruction {
   readonly kind: FieldFrame['kind'];
   readonly fieldType: FieldNode['fieldType'];
   readonly href?: string;
+  /** `TITLE` / `AUTHOR` / `SUBJECT` / `KEYWORDS`: the core property displayed. */
+  readonly docProp?: DocPropKey;
+  /** Replacement value given inline (`TITLE "New title"`), displayed instead of the stored property. */
+  readonly docPropArg?: string;
+  /** `\* Upper|Lower|FirstCap|Caps` text-case switch of a document-property field. */
+  readonly textCase?: 'upper' | 'lower' | 'firstCap' | 'caps';
+  readonly seq?: SeqSpec;
+}
+
+const DOC_PROPS: Readonly<Record<string, DocPropKey>> = {
+  TITLE: 'title',
+  AUTHOR: 'author',
+  SUBJECT: 'subject',
+  KEYWORDS: 'keywords',
+};
+
+function parseSeq(tokens: readonly string[]): SeqSpec | undefined {
+  let id: string | undefined;
+  let reset: number | undefined;
+  let repeat = false;
+  let hide = false;
+  let format: SeqFormat = 'arabic';
+  for (let i = 1; i < tokens.length; i++) {
+    const t = tokens[i] as string;
+    if (!t.startsWith('\\')) {
+      if (id === undefined) id = t;
+      continue;
+    }
+    const sw = t[1]?.toLowerCase();
+    // A switch argument may be glued to it (`\r5`, `\*ROMAN`) or be the next token.
+    const glued = t.slice(2);
+    const arg = (): string | undefined => (glued !== '' ? glued : tokens[++i]);
+    if (sw === 'r') {
+      const n = Number.parseInt(arg() ?? '', 10);
+      if (Number.isFinite(n)) reset = n;
+    } else if (sw === 's') {
+      arg(); // `\s <level>` restarts at a heading level; heading numbers are not tracked here.
+    } else if (sw === 'c') repeat = true;
+    else if (sw === 'h') hide = true;
+    else if (sw === '*') {
+      const f = arg() ?? '';
+      if (f.toUpperCase() === 'ROMAN') format = f === f.toLowerCase() ? 'roman' : 'ROMAN';
+      else if (f.toUpperCase() === 'ALPHABETIC') format = f === f.toLowerCase() ? 'alphabetic' : 'ALPHABETIC';
+      else if (f.toUpperCase() === 'ARABIC') format = 'arabic';
+    }
+  }
+  if (id === undefined) return undefined;
+  return { id, repeat, hide, format, ...(reset !== undefined ? { reset } : {}) };
+}
+
+/** Advances the document-wide counter of `spec.id` (`\r` restarts, `\c` repeats, otherwise +1) and returns its new value. */
+export function advanceSeq(ctx: DocxContext, spec: SeqSpec): number {
+  const counters = (ctx.seqCounters ??= new Map<string, number>());
+  const key = spec.id.toLowerCase();
+  const current = counters.get(key);
+  const next = spec.reset !== undefined ? spec.reset : spec.repeat ? (current ?? 1) : (current ?? 0) + 1;
+  counters.set(key, next);
+  return next;
+}
+
+export function formatSeq(n: number, format: SeqFormat): string {
+  if (n <= 0 && format !== 'arabic') return String(n);
+  switch (format) {
+    case 'ROMAN':
+      return toRoman(n, true);
+    case 'roman':
+      return toRoman(n, false);
+    case 'ALPHABETIC':
+      return toLetters(n, true);
+    case 'alphabetic':
+      return toLetters(n, false);
+    default:
+      return String(n);
+  }
+}
+
+function applyTextCase(text: string, mode: ParsedInstruction['textCase']): string {
+  switch (mode) {
+    case 'upper':
+      return text.toUpperCase();
+    case 'lower':
+      return text.toLowerCase();
+    case 'firstCap':
+      return text === '' ? text : text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
+    case 'caps':
+      return text.toLowerCase().replace(/(^|\s)(\S)/g, (_m, sp: string, ch: string) => sp + ch.toUpperCase());
+    default:
+      return text;
+  }
+}
+
+/**
+ * Result of a `TITLE` / `AUTHOR` / `SUBJECT` / `KEYWORDS` / `SEQ` field that carries no cached text.
+ *
+ * A `SEQ` field always advances its counter (even when Word cached a result, so later uncached fields stay accurate);
+ * `cached` nodes are returned untouched whenever they hold visible text, preserving exactly what Word displayed.
+ */
+export function resolveComputedField(ctx: DocxContext, instr: string, cached: readonly InlineNode[], style: RunStyle): InlineNode[] {
+  const parsed = parseFieldInstruction(instr);
+  let computed: string | undefined;
+  if (parsed.seq !== undefined) {
+    const value = advanceSeq(ctx, parsed.seq);
+    computed = parsed.seq.hide ? '' : formatSeq(value, parsed.seq.format);
+  } else if (parsed.docProp !== undefined) {
+    const raw = parsed.docPropArg ?? ctx.documentProperties?.[parsed.docProp];
+    computed = raw === undefined ? undefined : applyTextCase(raw, parsed.textCase);
+  }
+  if (textOfNodes(cached) !== '') return [...cached];
+  if (computed === undefined || computed === '') return [];
+  return [{ kind: 'text', text: computed, style }];
 }
 
 function tokenize(instr: string): string[] {
@@ -36,6 +164,31 @@ export function parseFieldInstruction(instr: string): ParsedInstruction {
       return { kind: 'date', fieldType: 'date' };
     case 'TOC':
       return { kind: 'other', fieldType: 'toc' };
+    case 'TITLE':
+    case 'AUTHOR':
+    case 'SUBJECT':
+    case 'KEYWORDS': {
+      let arg: string | undefined;
+      let textCase: ParsedInstruction['textCase'];
+      for (let i = 1; i < tokens.length; i++) {
+        const t = tokens[i] as string;
+        if (t.startsWith('\\*')) {
+          const f = (t.length > 2 ? t.slice(2) : (tokens[++i] ?? '')).toLowerCase();
+          if (f === 'upper' || f === 'lower' || f === 'firstcap' || f === 'caps') textCase = f === 'firstcap' ? 'firstCap' : f;
+        } else if (!t.startsWith('\\') && arg === undefined) arg = t;
+      }
+      return {
+        kind: 'docprop',
+        fieldType: 'unknown',
+        docProp: DOC_PROPS[name] as DocPropKey,
+        ...(arg !== undefined ? { docPropArg: arg } : {}),
+        ...(textCase !== undefined ? { textCase } : {}),
+      };
+    }
+    case 'SEQ': {
+      const seq = parseSeq(tokens);
+      return seq === undefined ? { kind: 'other', fieldType: 'unknown' } : { kind: 'seq', fieldType: 'unknown', seq };
+    }
     case 'REF':
     case 'PAGEREF':
     case 'NOTEREF': {
@@ -114,8 +267,8 @@ export function emitInline(ctx: DocxContext, out: InlineNode[], node: InlineNode
   out.push(node);
 }
 
-export function beginField(ctx: DocxContext): void {
-  ctx.fieldStack.push({ instr: '', phase: 'instr', kind: 'other', swallowed: [] });
+export function beginField(ctx: DocxContext, style?: RunStyle): void {
+  ctx.fieldStack.push({ instr: '', phase: 'instr', kind: 'other', swallowed: [], ...(style !== undefined ? { style } : {}) });
 }
 
 export function addInstruction(ctx: DocxContext, text: string): void {
@@ -149,6 +302,9 @@ export function buildFieldNodes(ctx: DocxContext, frame: FieldFrame): InlineNode
         style: firstStyle(frame.swallowed),
       },
     ];
+  }
+  if (frame.kind === 'docprop' || frame.kind === 'seq') {
+    return resolveComputedField(ctx, frame.instr, frame.swallowed, frame.style ?? {});
   }
   if (frame.kind === 'xref') {
     // `REF` / `PAGEREF` / `NOTEREF` results become internal links to the bookmark. An enclosing link

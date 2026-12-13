@@ -23,6 +23,14 @@ import { sanitizeCssColor } from '../../security/sanitize.js';
 
 export type CellBlockParser = (tc: XmlElement, ctx: DocxContext) => BlockNode[];
 
+interface RowBuilder {
+  isHeader: boolean;
+  cantSplit: boolean;
+  heightPt?: number;
+  heightRule?: NonNullable<TableRow['heightRule']>;
+  cells: CellBuilder[];
+}
+
 type MutableCell = { -readonly [K in keyof TableCell]: TableCell[K] };
 
 interface CellBuilder {
@@ -263,7 +271,7 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
   }
 
   const trs = collectTableChildren(el, 'tr');
-  const rowBuilders: Array<{ row: { isHeader: boolean; cantSplit: boolean; heightPt?: number; cells: CellBuilder[] } }> = [];
+  const rowBuilders: Array<{ row: RowBuilder }> = [];
   const openMerges = new Map<number, CellBuilder>();
   let maxCols = gridWidths.length;
   const previousTable = ctx.table;
@@ -273,12 +281,14 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
     const rowCnf = parseCnfStyle(wChild(trPr, 'cnfStyle'));
     const heightEl = wChild(trPr, 'trHeight');
     const heightTw = parseIntAttr(heightEl, 'val');
-    const row: { isHeader: boolean; cantSplit: boolean; heightPt?: number; cells: CellBuilder[] } = {
+    const row: RowBuilder = {
       isHeader: parseToggleAttr(wChild(trPr, 'tblHeader')) === 'on',
       cantSplit: parseToggleAttr(wChild(trPr, 'cantSplit')) === 'on',
       cells: [],
     };
     if (heightTw !== undefined && heightTw > 0) row.heightPt = twipsToPt(heightTw);
+    const hRule = wAttr(heightEl, 'hRule');
+    if (hRule === 'exact' || hRule === 'atLeast' || hRule === 'auto') row.heightRule = hRule;
     rowBuilders.push({ row });
 
     const gridBefore = Math.max(0, parseIntAttr(wChild(trPr, 'gridBefore'), 'val') ?? 0);
@@ -385,6 +395,7 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
       const dirRaw = wVal(wChild(tcPr, 'textDirection'));
       const textDirection = dirRaw === 'tbRl' || dirRaw === 'tbRlV' ? 'tbRl' : dirRaw === 'btLr' ? 'btLr' : undefined;
       const width = widthOf(wChild(tcPr, 'tcW'));
+      const noWrap = parseToggleAttr(wChild(tcPr, 'noWrap')) === 'on';
 
       ctx.table = layer;
       let blocks: BlockNode[];
@@ -406,6 +417,7 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
         ...(cssFill !== undefined ? { backgroundColor: cssFill } : {}),
         ...(verticalAlign !== undefined ? { verticalAlign } : {}),
         ...(textDirection !== undefined ? { textDirection } : {}),
+        ...(noWrap ? { noWrap: true } : {}),
       };
       const builder: CellBuilder = { cell, rowIdx, gridStart: col, tcBorders, cond };
       row.cells.push(builder);
@@ -487,6 +499,7 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
       cantSplit: row.cantSplit,
       cells,
       ...(row.heightPt !== undefined ? { heightPt: row.heightPt } : {}),
+      ...(row.heightRule !== undefined ? { heightRule: row.heightRule } : {}),
     };
   });
 

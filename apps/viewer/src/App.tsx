@@ -8,6 +8,7 @@ import {
   loadDocument,
   type DocumentSource,
 } from './lib/load';
+import { useTheme } from './lib/theme';
 
 type Phase =
   | { readonly kind: 'landing'; readonly error: string | null }
@@ -49,6 +50,7 @@ function createCoordinator(): DocumentLoadCoordinator<DocumentSource> {
 }
 
 export function App() {
+  const { resolvedTheme, toggleDarkMode } = useTheme();
   const [phase, setPhase] = useState<Phase>({ kind: 'landing', error: null });
   const coordinatorRef = useRef<DocumentLoadCoordinator<DocumentSource> | null>(null);
   const titlesRef = useRef(new Map<number, string>());
@@ -148,7 +150,15 @@ export function App() {
   }, [getCoordinator]);
 
   if (phase.kind === 'ready') {
-    return <Viewer doc={phase.doc} title={phase.title} onClose={closeDocument} />;
+    return (
+      <Viewer
+        doc={phase.doc}
+        title={phase.title}
+        onClose={closeDocument}
+        resolvedTheme={resolvedTheme}
+        onToggleTheme={toggleDarkMode}
+      />
+    );
   }
 
   return (
@@ -157,6 +167,8 @@ export function App() {
       loadingLabel={phase.kind === 'loading' ? phase.label : null}
       onOpenFile={openFile}
       onOpenRemote={openRemote}
+      resolvedTheme={resolvedTheme}
+      onToggleTheme={toggleDarkMode}
     />
   );
 }

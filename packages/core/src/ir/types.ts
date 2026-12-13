@@ -87,7 +87,12 @@ export interface RunStyle {
   readonly fontSizePt?: number;
   readonly bold?: boolean;
   readonly italic?: boolean;
+  /** `w:u` (§17.3.2.40) style. `wave` is the IR spelling of ECMA-376's `wave` / `wavyHeavy` / `wavyDouble` (wavy) underlines. */
   readonly underline?: 'none' | 'single' | 'double' | 'dotted' | 'dashed' | 'wave';
+  /** `w:u/@w:color` (themed colors resolved) as `#rrggbb`; only present when an underline is drawn. */
+  readonly underlineColor?: string;
+  /** Character spacing in pt (`w:spacing/@w:val`, §17.3.2.35): positive expands, negative condenses. Never 0. Clamped to -10..100. */
+  readonly letterSpacingPt?: number;
   readonly strikethrough?: 'none' | 'single' | 'double';
   readonly verticalAlign?: 'baseline' | 'superscript' | 'subscript';
   readonly textTransform?: 'none' | 'uppercase' | 'small-caps';
@@ -304,6 +309,8 @@ export interface TableCell {
   readonly verticalAlign?: 'top' | 'middle' | 'bottom';
   /** Vertical text flow (`w:textDirection`): `tbRl` reads top-to-bottom, `btLr` bottom-to-top. */
   readonly textDirection?: 'tbRl' | 'btLr';
+  /** `w:tcPr/w:noWrap` (§17.4.29): cell content must not wrap onto multiple lines. Only present when set. */
+  readonly noWrap?: boolean;
   /** Diagonal border from top-left to bottom-right (`w:tl2br`). */
   readonly diagonalDown?: BorderEdge;
   /** Diagonal border from top-right to bottom-left (`w:tr2bl`). */
@@ -315,6 +322,8 @@ export interface TableRow {
   readonly isHeader: boolean;
   readonly cantSplit: boolean;
   readonly heightPt?: number;
+  /** `w:trHeight/@w:hRule` (§17.4.81); absent means Word's default (`atLeast`). */
+  readonly heightRule?: 'auto' | 'atLeast' | 'exact';
   readonly cells: readonly TableCell[];
 }
 
@@ -363,6 +372,10 @@ export interface PageSetup {
   readonly backgroundColor?: string;
   /** Default tab-stop interval in pt (`w:settings/w:defaultTabStop`). */
   readonly defaultTabStopPt?: number;
+  /** `w:settings/w:autoHyphenation` (§17.15.1.10): automatic hyphenation is enabled for the document. */
+  readonly autoHyphenation?: boolean;
+  /** `w:settings/w:mirrorMargins` (§17.15.1.57): inside/outside margins mirror on facing pages. */
+  readonly mirrorMargins?: boolean;
 }
 
 export interface HeaderFooterSet {

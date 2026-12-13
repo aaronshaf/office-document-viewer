@@ -67,6 +67,62 @@ function pt(value: number): string {
   return `${value}pt`;
 }
 
+function parseHexRgb(cssColor: string): [number, number, number] | undefined {
+  const trimmed = cssColor.trim().toLowerCase();
+  const short = /^#([0-9a-f]{3})$/.exec(trimmed);
+  if (short !== null) {
+    const s = short[1] as string;
+    return [
+      Number.parseInt(`${s[0]}${s[0]}`, 16),
+      Number.parseInt(`${s[1]}${s[1]}`, 16),
+      Number.parseInt(`${s[2]}${s[2]}`, 16),
+    ];
+  }
+  const long = /^#([0-9a-f]{6})$/.exec(trimmed);
+  if (long !== null) {
+    const s = long[1] as string;
+    return [
+      Number.parseInt(s.slice(0, 2), 16),
+      Number.parseInt(s.slice(2, 4), 16),
+      Number.parseInt(s.slice(4, 6), 16),
+    ];
+  }
+  return undefined;
+}
+
+function srgbRelativeLuminance(r: number, g: number, b: number): number {
+  const channel = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+
+/** True for #rgb / #rrggbb colors whose sRGB relative luminance is below 0.08. */
+export function isVeryDarkHexColor(cssColor: string): boolean {
+  const rgb = parseHexRgb(cssColor);
+  if (rgb === undefined) {
+    return false;
+  }
+  return srgbRelativeLuminance(rgb[0], rgb[1], rgb[2]) < 0.08;
+}
+
+function isLightHexColor(cssColor: string): boolean {
+  const rgb = parseHexRgb(cssColor);
+  if (rgb === undefined) {
+    return false;
+  }
+  return srgbRelativeLuminance(rgb[0], rgb[1], rgb[2]) > 0.5;
+}
+
+function isPureWhitePageBackground(backgroundColor: string | undefined): boolean {
+  if (backgroundColor === undefined) {
+    return false;
+  }
+  const trimmed = backgroundColor.trim().toLowerCase();
+  return trimmed === '#ffffff' || trimmed === '#fff';
+}
+
 function alignmentToCss(alignment: TextAlignment | undefined): string | undefined {
   if (alignment === undefined) {
     return undefined;
@@ -187,7 +243,11 @@ function findFontDescriptor(
   );
 }
 
-function runStyleCss(style: RunStyle, fonts: readonly FontDescriptor[] | undefined): string {
+function runStyleCss(
+  style: RunStyle,
+  fonts: readonly FontDescriptor[] | undefined,
+  ctx?: Pick<RenderContext, 'theme' | 'inlineContainerHasLightBg'>,
+): string {
   const parts: string[] = [];
   if (style.fontFamily !== undefined) {
     const descriptor = findFontDescriptor(fonts, style.fontFamily);
@@ -230,6 +290,12 @@ function runStyleCss(style: RunStyle, fonts: readonly FontDescriptor[] | undefin
         ? `text-decoration: ${decoLines.join(' ')} ${decoStyle}`
         : `text-decoration: ${decoLines.join(' ')}`,
     );
+    if (style.underlineColor !== undefined && style.underline !== undefined && style.underline !== 'none') {
+      parts.push(`text-decoration-color: ${style.underlineColor}`);
+    }
+  }
+  if (style.letterSpacingPt !== undefined && style.letterSpacingPt !== 0) {
+    parts.push(`letter-spacing: ${pt(style.letterSpacingPt)}`);
   }
   if (style.border !== undefined && style.border.style !== 'none') {
     const bStyle =
@@ -251,7 +317,15 @@ function runStyleCss(style: RunStyle, fonts: readonly FontDescriptor[] | undefin
     parts.push(`text-transform: ${style.textTransform === 'small-caps' ? 'small-caps' : style.textTransform}`);
   }
   if (style.color !== undefined) {
-    parts.push(`color: ${style.color}`);
+    const omitDarkInk =
+      ctx?.theme === 'dark' &&
+      isVeryDarkHexColor(style.color) &&
+      style.backgroundColor === undefined &&
+      style.highlight === undefined &&
+      ctx.inlineContainerHasLightBg !== true;
+    if (!omitDarkInk) {
+      parts.push(`color: ${style.color}`);
+    }
   }
   const bg = style.backgroundColor ?? style.highlight;
   if (bg !== undefined) {
@@ -316,6 +390,7 @@ function paragraphStyleCss(style: ParagraphStyle): string {
 interface RenderContext {
   readonly assetUrls: ReadonlyMap<string, string>;
   readonly fonts: readonly FontDescriptor[];
+  readonly theme: OdvTheme;
   readonly showMarkup: boolean;
   readonly pageNumber?: number;
   readonly totalPages?: number;
@@ -324,6 +399,9 @@ interface RenderContext {
   seenCommentRefs: Set<string>;
   paragraphTabStops?: readonly TabStop[];
   paragraphTabIndex: number;
+  /** Table cell (or other block) with explicit light fill — dark text stays legible in dark theme. */
+  containerHasLightBg: boolean;
+  inlineContainerHasLightBg: boolean;
 }
 
 function resolveFieldText(node: Extract<InlineNode, { kind: 'field' }>, ctx: RenderContext): string {
@@ -431,6 +509,9 @@ function beginParagraphInlineContext(paragraph: ParagraphBlock, ctx: RenderConte
     delete ctx.paragraphTabStops;
   }
   ctx.paragraphTabIndex = 0;
+  const paraBg = paragraph.style.backgroundColor;
+  ctx.inlineContainerHasLightBg =
+    ctx.containerHasLightBg || (paraBg !== undefined && isLightHexColor(paraBg));
 }
 
 function renderParagraphInlines(paragraph: ParagraphBlock, ctx: RenderContext): string {
@@ -448,7 +529,7 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       if (node.revision?.kind === 'del' && !ctx.showMarkup) {
         return '';
       }
-      const css = runStyleCss(node.style, ctx.fonts);
+      const css = runStyleCss(node.style, ctx.fonts, ctx);
       const dir = dirAttr(node.style.direction);
       const escaped = escapeHtml(node.text);
       const inner =
@@ -585,7 +666,7 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       })} role="img" aria-label="${escapeAttr(node.alt || 'Missing image')}">[image]</span>`;
     }
     case 'field': {
-      const css = runStyleCss(node.style, ctx.fonts);
+      const css = runStyleCss(node.style, ctx.fonts, ctx);
       const dir = dirAttr(node.style.direction);
       const text = resolveFieldText(node, ctx);
       return `<span${dir}${cssDeclAttr(css)}>${escapeHtml(text)}</span>`;
@@ -713,14 +794,32 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
         if (diagonalBg !== undefined) {
           cellStyle['background-image'] = diagonalBg;
         }
+        if (cell.noWrap === true) {
+          cellStyle['white-space'] = 'nowrap';
+        }
         const cellClass = cell.textDirection === 'btLr' ? ' class="odv-cell-btlr"' : '';
         const colspan = cell.colSpan > 1 ? ` colspan="${cell.colSpan}"` : '';
         const rowspan = cell.rowSpan > 1 ? ` rowspan="${cell.rowSpan}"` : '';
+        const prevContainer = ctx.containerHasLightBg;
+        const cellBg = cell.backgroundColor;
+        if (cellBg !== undefined && isLightHexColor(cellBg)) {
+          ctx.containerHasLightBg = true;
+        }
         const content = renderBlocks(cell.blocks, ctx);
+        ctx.containerHasLightBg = prevContainer;
         return `<${cellTag}${cellClass}${colspan}${rowspan}${styleAttr(cellStyle)}>${content}</${cellTag}>`;
       })
       .join('');
-    return `<tr>${cells}</tr>`;
+    const rowStyle: Record<string, string | undefined> = {};
+    if (row.heightPt !== undefined && row.heightPt > 0) {
+      if (row.heightRule === 'exact') {
+        rowStyle['height'] = pt(row.heightPt);
+        rowStyle['max-height'] = pt(row.heightPt);
+      } else {
+        rowStyle['height'] = pt(row.heightPt);
+      }
+    }
+    return `<tr${styleAttr(rowStyle)}>${cells}</tr>`;
   };
 
   const thead =
@@ -887,7 +986,7 @@ function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
     const markerStyle = node.paragraph.list?.markerStyle;
     const markerCss =
       markerStyle !== undefined && Object.keys(markerStyle).length > 0
-        ? runStyleCss(markerStyle, ctx.fonts)
+        ? runStyleCss(markerStyle, ctx.fonts, ctx)
         : '';
     const markerHtml = `<span class="odv-list-marker" aria-hidden="true"${cssDeclAttr(markerCss)}>${escapeHtml(markerText)}</span>`;
     return `<li class="odv-list-item-custom"><div class="odv-list-row">${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
@@ -895,7 +994,7 @@ function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
 
   const markerStyle = node.paragraph.list?.markerStyle;
   if (markerStyle !== undefined && Object.keys(markerStyle).length > 0) {
-    const markerCss = runStyleCss(markerStyle, ctx.fonts);
+    const markerCss = runStyleCss(markerStyle, ctx.fonts, ctx);
     const markerHtml = `<span class="odv-list-marker" aria-hidden="true"${cssDeclAttr(markerCss)}></span>`;
     const bodyHtml = pCss
       ? `<p class="${className}"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
@@ -939,7 +1038,7 @@ function renderHeaderFooter(
   return `<${tag} class="${className}">${renderBlocks(blocks, ctx)}</${tag}>`;
 }
 
-function sectionPageBoxStyle(mode: RenderMode, pageSetup: PageSetup): string {
+function sectionPageBoxStyle(mode: RenderMode, pageSetup: PageSetup, ctx: RenderContext): string {
   if (mode === 'reflow') {
     return '';
   }
@@ -949,7 +1048,11 @@ function sectionPageBoxStyle(mode: RenderMode, pageSetup: PageSetup): string {
     spacingToCssPadding(pageSetup.marginsPt),
   ];
   if (pageSetup.backgroundColor !== undefined) {
-    parts.push(`background-color: ${pageSetup.backgroundColor}`);
+    const skipWhiteInDark =
+      ctx.theme === 'dark' && isPureWhitePageBackground(pageSetup.backgroundColor);
+    if (!skipWhiteInDark) {
+      parts.push(`background-color: ${pageSetup.backgroundColor}`);
+    }
   }
   const tabStopPt = pageSetup.defaultTabStopPt;
   if (tabStopPt !== undefined && Number.isFinite(tabStopPt) && tabStopPt > 0) {
@@ -963,15 +1066,18 @@ function sectionPageBoxStyle(mode: RenderMode, pageSetup: PageSetup): string {
 }
 
 function sectionColumnsStyle(pageSetup: PageSetup): string {
-  if (pageSetup.columns <= 1) {
-    return '';
+  const parts: string[] = [];
+  if (pageSetup.columns > 1) {
+    parts.push(
+      `column-count: ${pageSetup.columns}`,
+      `column-gap: ${pt(pageSetup.columnGapPt ?? 24)}`,
+    );
+    if (pageSetup.columnRule) {
+      parts.push('column-rule: 1pt solid var(--odv-border-color)');
+    }
   }
-  const parts = [
-    `column-count: ${pageSetup.columns}`,
-    `column-gap: ${pt(pageSetup.columnGapPt ?? 24)}`,
-  ];
-  if (pageSetup.columnRule) {
-    parts.push('column-rule: 1pt solid var(--odv-border-color)');
+  if (pageSetup.autoHyphenation === true) {
+    parts.push('hyphens: auto');
   }
   return parts.join('; ');
 }
@@ -1024,7 +1130,7 @@ function renderGroupedFlowSections(
     return renderFlowSection(sections[0]!, mode, ctx);
   }
   const primary = sections[0]!;
-  const pageBoxStyle = sectionPageBoxStyle(mode, primary.pageSetup);
+  const pageBoxStyle = sectionPageBoxStyle(mode, primary.pageSetup, ctx);
   const firstPageNumber = primary.pageSetup.pageNumberStart ?? 1;
   const header =
     mode === 'page-sheet'
@@ -1062,7 +1168,7 @@ function renderFlowSection(
   mode: RenderMode,
   ctx: RenderContext,
 ): string {
-  const pageBoxStyle = sectionPageBoxStyle(mode, section.pageSetup);
+  const pageBoxStyle = sectionPageBoxStyle(mode, section.pageSetup, ctx);
   const columnsStyle = sectionColumnsStyle(section.pageSetup);
   const firstPageNumber = section.pageSetup.pageNumberStart ?? 1;
   const header =
@@ -1246,7 +1352,7 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
         'odv-footer',
       );
 
-      const pageBoxStyle = sectionPageBoxStyle('paginated', page.pageSetup);
+      const pageBoxStyle = sectionPageBoxStyle('paginated', page.pageSetup, ctx);
       const bodyWrapper =
         page.slices !== undefined && page.slices.length > 0
           ? page.slices
@@ -1421,15 +1527,22 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
   return `<div class="odv-slide-stage" style="--odv-slide-aspect: ${aspect}">${slides}</div>`;
 }
 
-function createContext(doc: OfficeDocumentIR, options: RenderOptions): RenderContext {
+function createContext(
+  doc: OfficeDocumentIR,
+  options: RenderOptions,
+  theme: OdvTheme,
+): RenderContext {
   return {
     assetUrls: options.assetUrls ?? new Map(),
     fonts: options.fonts ?? doc.fonts,
+    theme,
     showMarkup: options.showMarkup ?? false,
     outline: [],
     headingSlugCounts: new Map(),
     seenCommentRefs: new Set(),
     paragraphTabIndex: 0,
+    containerHasLightBg: false,
+    inlineContainerHasLightBg: false,
   };
 }
 
@@ -1469,9 +1582,9 @@ export function renderDocumentToHtml(
   doc: OfficeDocumentIR,
   options: RenderOptions = {},
 ): RenderHtmlResult {
-  const theme = options.theme ?? 'light';
+  const theme = options.theme ?? (options.highContrast ? 'high-contrast' : 'light');
   const css = getBaseStylesheet(theme);
-  const ctx = createContext(doc, options);
+  const ctx = createContext(doc, options, theme);
 
   let html =
     doc.kind === 'flow'

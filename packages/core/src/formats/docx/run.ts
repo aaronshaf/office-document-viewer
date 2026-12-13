@@ -294,7 +294,7 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
         case 'fldChar': {
           flush();
           const type = wAttr(child, 'fldCharType');
-          if (type === 'begin') beginField(ctx);
+          if (type === 'begin') beginField(ctx, resolved.style);
           else if (type === 'separate') separateField(ctx);
           else if (type === 'end') endField(ctx, out);
           break;

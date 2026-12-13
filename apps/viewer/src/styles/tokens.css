@@ -31,12 +31,14 @@
 
   --highlight-match: #fff1a8;
   --highlight-active: #ffb84d;
+  --highlight-ink: #000000;
 
   /* Reader annotations: translucent highlighter tints for the page, solid accents for swatches and card stripes. */
   --ann-amber-tint: rgb(245 190 60 / 0.42);
   --ann-sage-tint: rgb(120 170 110 / 0.40);
   --ann-rose-tint: rgb(235 120 140 / 0.36);
   --ann-sky-tint: rgb(100 170 230 / 0.38);
+  --ann-ink: #000000;
   --ann-amber: #c98a0a;
   --ann-sage: #4f8a4b;
   --ann-rose: #c24560;
@@ -55,6 +57,52 @@
   --toolbar-height: 48px;
   --sidebar-width: 268px;
   --inspector-width: 316px;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Archival dark: warm obsidian-slate desk, parchment-chalk ink, luminous Prussian accent. */
+  --color-bg: oklch(0.165 0.008 260);
+  --color-surface: oklch(0.205 0.009 260);
+  --color-surface-muted: oklch(0.245 0.010 260);
+  --color-paper: #1a1d24;
+  --color-border: oklch(0.31 0.012 260);
+  --color-border-strong: oklch(0.41 0.014 260);
+  --color-text: oklch(0.935 0.006 85);
+  --color-text-muted: oklch(0.75 0.008 85);
+  --color-accent: oklch(0.76 0.10 250);
+  --color-accent-hover: oklch(0.83 0.10 250);
+  --color-accent-contrast: oklch(0.15 0.01 260);
+  --color-accent-soft: color-mix(in oklch, var(--color-accent) 16%, var(--color-surface));
+  --color-danger: oklch(0.74 0.14 24);
+  --color-danger-soft: oklch(0.26 0.05 24);
+  --color-success: oklch(0.76 0.12 155);
+  --color-warning: oklch(0.80 0.12 75);
+  /* Pills keep white text, so the fills stay deep enough for >= 5:1 against #ffffff. */
+  --color-integrity-verified: #0f764b;
+  --color-integrity-advisory: #925408;
+  --color-integrity-degraded: #b82920;
+
+  --highlight-match: #665200;
+  --highlight-active: #b45309;
+  --highlight-ink: #ffffff;
+
+  /* Dark-safe highlighter tints: tinted yet >= 7:1 with the light ink below. */
+  --ann-amber-tint: rgb(150 105 8 / 0.60);
+  --ann-sage-tint: rgb(70 130 70 / 0.60);
+  --ann-rose-tint: rgb(170 60 85 / 0.62);
+  --ann-sky-tint: rgb(50 110 175 / 0.62);
+  --ann-ink: #f8fafc;
+  --ann-amber: #e0a526;
+  --ann-sage: #7dbb78;
+  --ann-rose: #e07a92;
+  --ann-sky: #6aaee6;
+
+  --shadow-sheet: 0 0 0 1px rgb(255 255 255 / 0.07), 0 4px 12px rgb(0 0 0 / 0.45),
+    0 16px 36px rgb(0 0 0 / 0.55);
+  --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.4);
+  --focus-ring: 0 0 0 3px color-mix(in oklch, var(--color-accent) 45%, transparent);
 }
 
 :root[data-theme='high-contrast'] {
@@ -82,11 +130,13 @@
 
   --highlight-match: #ffff00;
   --highlight-active: #00e5ff;
+  --highlight-ink: #000000;
 
   --ann-amber-tint: #ffd966;
   --ann-sage-tint: #9be59b;
   --ann-rose-tint: #ffb3c6;
   --ann-sky-tint: #99d6ff;
+  --ann-ink: #000000;
   --ann-amber: #8a5a00;
   --ann-sage: #1f6b1f;
   --ann-rose: #a0123a;
@@ -137,33 +187,33 @@ p {
 /* Find-in-document highlights (CSS Custom Highlight API; graceful no-op elsewhere). */
 ::highlight(odv-find) {
   background-color: var(--highlight-match);
-  color: #000000;
+  color: var(--highlight-ink);
 }
 
 ::highlight(odv-find-active) {
   background-color: var(--highlight-active);
-  color: #000000;
+  color: var(--highlight-ink);
 }
 
 /* Reader annotations (CSS Custom Highlight API): crisp black text over warm translucent tints. */
 ::highlight(odv-ann-amber) {
   background-color: var(--ann-amber-tint);
-  color: #000000;
+  color: var(--ann-ink);
 }
 
 ::highlight(odv-ann-sage) {
   background-color: var(--ann-sage-tint);
-  color: #000000;
+  color: var(--ann-ink);
 }
 
 ::highlight(odv-ann-rose) {
   background-color: var(--ann-rose-tint);
-  color: #000000;
+  color: var(--ann-ink);
 }
 
 ::highlight(odv-ann-sky) {
   background-color: var(--ann-sky-tint);
-  color: #000000;
+  color: var(--ann-ink);
 }
 
 .visually-hidden {
@@ -195,6 +245,7 @@ p {
   }
 
   html,
+  html[data-theme],
   body {
     background: #ffffff;
     color: #000000;

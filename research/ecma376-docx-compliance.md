@@ -1,6 +1,6 @@
 # ECMA-376 / ISO 29500 DOCX compliance matrix
 
-Living reference for the **37 executable conformance clauses** in `tools/validation/src/spec/runSpecCompliance.ts` (`pnpm validate:spec`). Each clause is a synthetic or corpus fixture parsed with `@office-document-viewer/core`, IR-checked, and (where noted) rendered with `@office-document-viewer/renderer`.
+Living reference for the **44 executable conformance clauses** in `tools/validation/src/spec/runSpecCompliance.ts` (`pnpm validate:spec`). Each clause is a synthetic or corpus fixture parsed with `@office-document-viewer/core`, IR-checked, and (where noted) rendered with `@office-document-viewer/renderer`.
 
 ## Executable clause index
 
@@ -43,6 +43,13 @@ Living reference for the **37 executable conformance clauses** in `tools/validat
 | 35 | `WML-§17.3.2.44` | Part 1 §17.3.2.44 | `w:webHidden` run omission matching `w:vanish` | `packages/core/src/formats/docx/styles.ts`, `run.ts` |
 | 36 | `WML-§17.3.1.31` | Part 1 §17.3.1.31 | `w:shd pctNN` pattern tint blending across fg/bg & theme colors | `packages/core/src/formats/docx/styles.ts` |
 | 37 | `WML-§17.3.1.29` | Part 1 §17.3.1.29 | `w:pPr/w:rPr` paragraph-mark styling inherited beneath list marker `rPr` | `packages/core/src/formats/docx/paragraph.ts`, `numbering.ts` |
+| 38 | `WML-§17.3.2.35` | Part 1 §17.3.2.35 | `w:rPr/w:spacing` signed character letter-spacing cascade & CSS | `packages/core/src/formats/docx/styles.ts`, `packages/renderer/src/html.ts` |
+| 39 | `WML-§17.3.2.40` | Part 1 §17.3.2.40 | Complete `ST_Underline` variants & `w:u/@w:color` rendering | `packages/core/src/formats/docx/styles.ts`, `packages/renderer/src/html.ts` |
+| 40 | `WML-§17.3.2.36` | Part 1 §17.3.2.36 / §17.3.1.22 | `w:specVanish` omission & `w:outlineLvl="9"` clearing inherited headings | `packages/core/src/formats/docx/styles.ts`, `run.ts` |
+| 41 | `WML-§17.3.1.15` | Part 1 §17.3.1.14–44 | `keepNext`/`keepLines`/`widowControl` cascade with `val="0"` overrides | `packages/core/src/formats/docx/styles.ts` |
+| 42 | `WML-§17.4.81` | Part 1 §17.4.81 / §17.4.29 | `w:trHeight/@w:hRule="exact"` & `w:tcPr/w:noWrap` cell rendering | `packages/core/src/formats/docx/table.ts`, `packages/renderer/src/html.ts` |
+| 43 | `WML-§17.15.1` | Part 1 §17.15.1.10 / §17.15.1.57 | `word/settings.xml` `w:autoHyphenation` & `w:mirrorMargins` | `packages/core/src/formats/docx/index.ts`, `packages/renderer/src/html.ts` |
+| 44 | `WML-§17.16.5` | Part 1 §17.16.5 | `TITLE`/`AUTHOR` metadata fields & `SEQ` caption numbering (`\r`, `\* ROMAN`) | `packages/core/src/formats/docx/fields.ts`, `paragraph.ts` |
 
 ## Formal verification & mutation audit
 

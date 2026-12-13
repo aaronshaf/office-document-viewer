@@ -41,6 +41,10 @@ export interface RunProps {
   smallCaps?: Toggle;
   hidden?: Toggle;
   underline?: NonNullable<RunStyle['underline']>;
+  /** `w:u/@w:color` as `RRGGBB` (themed colors resolved); `auto` is dropped. */
+  underlineColor?: string;
+  /** `w:spacing/@w:val` (§17.3.2.35) in pt, clamped to -10..100; 0 is kept so direct formatting can cancel a style value. */
+  letterSpacingPt?: number;
   verticalAlign?: NonNullable<RunStyle['verticalAlign']>;
   /** `RRGGBB` hex, or the literal `'auto'`. */
   color?: string;
@@ -468,18 +472,33 @@ export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefi
     const el = wChild(rPr, elName);
     if (el !== undefined) out[key] = parseToggleAttr(el);
   }
-  // §17.3.2.44 `w:webHidden`: hidden in web layout; treated like `w:vanish` (an explicit "on" from either wins).
-  const webHidden = wChild(rPr, 'webHidden');
-  if (webHidden !== undefined) {
-    const wh = parseToggleAttr(webHidden);
-    if (wh === 'on' || out.hidden === undefined) out.hidden = wh;
+  // §17.3.2.44 `w:webHidden` / §17.3.2.36 `w:specVanish`: treated like `w:vanish` (an explicit "on" from any of them wins).
+  // `specVanish` marks Word's hidden style-separator runs, which must never leak into the visible text.
+  for (const alias of ['webHidden', 'specVanish']) {
+    const el = wChild(rPr, alias);
+    if (el === undefined) continue;
+    const h = parseToggleAttr(el);
+    if (h === 'on' || out.hidden === undefined) out.hidden = h;
   }
 
   const u = wChild(rPr, 'u');
   if (u !== undefined) {
     const parsed = parseUnderline(wVal(u));
     if (parsed !== undefined) out.underline = parsed;
+    // On `w:u`, `@w:val` is the line style; the colour lives in `@w:color` / `@w:themeColor` / `@w:themeTint` / `@w:themeShade`.
+    const uColor = resolveColor(theme, {
+      val: wAttr(u, 'color'),
+      themeColor: wAttr(u, 'themeColor'),
+      themeTint: wAttr(u, 'themeTint'),
+      themeShade: wAttr(u, 'themeShade'),
+    });
+    const uCss = uColor === undefined ? undefined : sanitizeCssColor(uColor);
+    if (uCss !== undefined) out.underlineColor = uCss;
   }
+
+  // §17.3.2.35 `w:spacing`: signed twips of extra advance between characters.
+  const letterSpacing = parseIntAttr(wChild(rPr, 'spacing'), 'val');
+  if (letterSpacing !== undefined) out.letterSpacingPt = Math.min(100, Math.max(-10, twipsToPt(letterSpacing)));
 
   const va = wVal(wChild(rPr, 'vertAlign'));
   if (va === 'superscript' || va === 'subscript' || va === 'baseline') out.verticalAlign = va;
@@ -1083,7 +1102,11 @@ export function toRunStyle(resolved: ResolvedRunProps): ResolvedRun {
   if (resolved.fontSizePt !== undefined) style.fontSizePt = resolved.fontSizePt;
   if (t.bold) style.bold = true;
   if (t.italic) style.italic = true;
-  if (resolved.underline !== undefined && resolved.underline !== 'none') style.underline = resolved.underline;
+  if (resolved.underline !== undefined && resolved.underline !== 'none') {
+    style.underline = resolved.underline;
+    if (resolved.underlineColor !== undefined) style.underlineColor = resolved.underlineColor;
+  }
+  if (resolved.letterSpacingPt !== undefined && resolved.letterSpacingPt !== 0) style.letterSpacingPt = resolved.letterSpacingPt;
   if (t.dstrike) style.strikethrough = 'double';
   else if (t.strike) style.strikethrough = 'single';
   if (resolved.verticalAlign !== undefined && resolved.verticalAlign !== 'baseline') style.verticalAlign = resolved.verticalAlign;
@@ -1138,7 +1161,10 @@ export function headingLevelOf(sheet: StyleSheet, props: ParaProps, styleIdOverr
   const lvl = props.outlineLevel;
   if (lvl !== undefined) {
     if (lvl >= 0 && lvl <= 5) return (lvl + 1) as 1 | 2 | 3 | 4 | 5 | 6;
-    if (lvl >= 6 && lvl <= 8) return undefined;
+    // §17.3.1.20: levels 7-9 (zero-based 6..8) are outline levels below `h6`; HTML has nothing deeper, so clamp to 6.
+    if (lvl >= 6 && lvl <= 8) return 6;
+    // `9` is "body text": it explicitly overrides a heading level inherited through `basedOn` (and a `Heading N` style name).
+    if (lvl >= 9) return undefined;
   }
   const id = styleIdOverride ?? props.styleId ?? sheet.defaultParagraphStyleId;
   if (id === undefined) return undefined;

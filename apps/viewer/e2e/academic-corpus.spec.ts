@@ -19,11 +19,17 @@ async function expectNoSeriousAxeViolations(page: Page, context: string): Promis
     .disableRules(['scrollable-region-focusable'])
     .exclude(STAGE)
     .analyze();
-  const stage = await new AxeBuilder({ page })
-    .include(STAGE)
-    .disableRules(['color-contrast', 'scrollable-region-focusable'])
-    .analyze();
-  const bad = [...shell.violations, ...stage.violations].filter(
+  // The landing page has no document stage; skip that pass instead of letting axe throw.
+  const stageViolations =
+    (await page.locator(STAGE).count()) === 0
+      ? []
+      : (
+          await new AxeBuilder({ page })
+            .include(STAGE)
+            .disableRules(['color-contrast', 'scrollable-region-focusable'])
+            .analyze()
+        ).violations;
+  const bad = [...shell.violations, ...stageViolations].filter(
     (v) => v.impact === 'critical' || v.impact === 'serious',
   );
   expect(
@@ -492,5 +498,73 @@ test.describe('academic corpus', () => {
       .toMatch(/^@misc\{/);
 
     await expectNoSeriousAxeViolations(page, 'bme-engineering-thesis.docx with index and inspector');
+  });
+});
+
+test.describe('archival dark mode', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  const themeOf = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme ?? null);
+
+  test('landing toggle sets dark, persists across reload, and passes axe', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/');
+    const toggle = page.getByTestId('theme-toggle');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(await themeOf(page)).toBeNull();
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(await themeOf(page)).toBe('dark');
+    await expectNoSeriousAxeViolations(page, 'dark landing page');
+
+    await page.reload();
+    expect(await themeOf(page)).toBe('dark');
+    await expect(page.getByTestId('theme-toggle')).toHaveAttribute('aria-pressed', 'true');
+    await expectNoSeriousAxeViolations(page, 'reloaded dark landing page');
+
+    await page.getByTestId('theme-toggle').click();
+    expect(await themeOf(page)).toBeNull();
+  });
+
+  test('ieee paper in dark mode: dark chrome, axe clean, High Contrast restores dark', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.addInitScript(() => localStorage.setItem('odv:theme:v1', 'dark'));
+    const stage = await openDocument(page, 'ieee-two-column-paper.docx');
+    expect(await themeOf(page)).toBe('dark');
+
+    // Computed oklch() values are not rgb strings, so rasterise the colour to read real channels.
+    const [r, g, b] = await page.evaluate(() => {
+      const ctx = document.createElement('canvas').getContext('2d');
+      if (!ctx) return [255, 255, 255];
+      ctx.fillStyle = getComputedStyle(document.body).backgroundColor;
+      ctx.fillRect(0, 0, 1, 1);
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+    });
+    expect(Math.max(r ?? 255, g ?? 255, b ?? 255)).toBeLessThan(60);
+    await expect(stage).toBeVisible();
+
+    await expectNoSeriousAxeViolations(page, 'ieee paper in dark mode');
+
+    const highContrast = page.getByRole('button', { name: 'High Contrast', exact: true });
+    await highContrast.click();
+    expect(await themeOf(page)).toBe('high-contrast');
+    await highContrast.click();
+    expect(await themeOf(page)).toBe('dark');
+    await expect(page.getByTestId('theme-toggle')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('toolbar fits at 1280px with zero horizontal clipping', async ({ page }) => {
+    await openDocument(page, 'ieee-two-column-paper.docx');
+    const inspector = page.getByRole('button', { name: 'Inspector', exact: true });
+    const box = await inspector.boundingBox();
+    expect(box).not.toBeNull();
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(1280);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
   });
 });

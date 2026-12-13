@@ -41,6 +41,16 @@ export interface SectPrExtras {
   readonly backgroundColor?: string | undefined;
   /** Document-wide default tab-stop interval in pt (`w:settings/w:defaultTabStop`). */
   readonly defaultTabStopPt?: number | undefined;
+  /** `w:settings/w:autoHyphenation` (§17.15.1.10); `undefined` when the setting is absent. */
+  readonly autoHyphenation?: boolean | undefined;
+  /** `w:settings/w:mirrorMargins` (§17.15.1.57); `undefined` when the setting is absent. */
+  readonly mirrorMargins?: boolean | undefined;
+}
+
+/** Reads a boolean `w:settings` toggle (`<w:autoHyphenation/>` is on, `w:val="0"` is off); `undefined` when absent. */
+export function parseSettingsToggle(settingsRoot: XmlElement | undefined, name: string): boolean | undefined {
+  const el = wChild(settingsRoot, name);
+  return el === undefined ? undefined : parseToggleAttr(el) !== 'off';
 }
 
 /** Parses a `w:footnotePr` / `w:endnotePr` element (numFmt, numStart, numRestart); `undefined` when it sets nothing. */
@@ -101,6 +111,10 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
   const d = DEFAULT_PAGE_SETUP;
   const backgroundColor = extras.backgroundColor;
   const defaultTabStopPt = extras.defaultTabStopPt;
+  const settingsFlags = {
+    ...(extras.autoHyphenation !== undefined ? { autoHyphenation: extras.autoHyphenation } : {}),
+    ...(extras.mirrorMargins !== undefined ? { mirrorMargins: extras.mirrorMargins } : {}),
+  };
   if (sectPr === undefined) {
     return {
       pageSetup: {
@@ -109,6 +123,7 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
         evenAndOddHeaders,
         ...(backgroundColor !== undefined ? { backgroundColor } : {}),
         ...(defaultTabStopPt !== undefined ? { defaultTabStopPt } : {}),
+        ...settingsFlags,
       },
       headerRefs: {},
       footerRefs: {},
@@ -163,6 +178,7 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
       ...(pageBorders !== undefined ? { pageBorders } : {}),
       ...(backgroundColor !== undefined ? { backgroundColor } : {}),
       ...(defaultTabStopPt !== undefined ? { defaultTabStopPt } : {}),
+      ...settingsFlags,
     },
     headerRefs: readRefs(sectPr, 'headerReference'),
     footerRefs: readRefs(sectPr, 'footerReference'),

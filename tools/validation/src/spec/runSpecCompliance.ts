@@ -1245,6 +1245,121 @@ function clauseParagraphMarkListStyle(assert: Assert): void {
 }
 
 // ---------------------------------------------------------------------------
+// Wave 19 Round 3 clauses (38–44)
+// ---------------------------------------------------------------------------
+
+function clauseLetterSpacing(assert: Assert): void {
+  const styles = wrapStyles(`
+    <w:style w:type="paragraph" w:styleId="Spaced"><w:name w:val="Spaced"/><w:rPr><w:spacing w:val="40"/></w:rPr></w:style>`);
+  const body =
+    `<w:p><w:pPr><w:pStyle w:val="Spaced"/></w:pPr><w:r><w:t>Tracked</w:t></w:r><w:r><w:rPr><w:spacing w:val="0"/></w:rPr><w:t>Reset</w:t></w:r></w:p>` +
+    `<w:p><w:r><w:rPr><w:spacing w:val="-20"/></w:rPr><w:t>Tight</w:t></w:r></w:p>`;
+  const doc = parseFlow(buildDocxFixture(body, { 'word/styles.xml': styles }));
+  assert('inherited letter-spacing 40 twips = 2pt', near(runNamed(doc, 'Tracked')?.style.letterSpacingPt, 2));
+  assert('direct spacing=0 resets inherited letterSpacingPt', runNamed(doc, 'Reset')?.style.letterSpacingPt === 0 || runNamed(doc, 'Reset')?.style.letterSpacingPt === undefined);
+  assert('negative letter-spacing -20 twips = -1pt', near(runNamed(doc, 'Tight')?.style.letterSpacingPt, -1));
+  const html = renderHtml(doc);
+  assert('renderer emits CSS letter-spacing', html.includes('letter-spacing: 2pt'));
+  assertIrSound(doc, assert, 'letterSpacing');
+}
+
+function clauseUnderlineVariantsAndColor(assert: Assert): void {
+  const body =
+    `<w:p><w:r><w:rPr><w:u w:val="wavyHeavy" w:color="CC0000"/></w:rPr><w:t>WavyRed</w:t></w:r>` +
+    `<w:r><w:rPr><w:u w:val="dashLong" w:color="0066CC"/></w:rPr><w:t>DashBlue</w:t></w:r></w:p>`;
+  const doc = parseFlow(buildDocxFixture(body));
+  const wavy = runNamed(doc, 'WavyRed');
+  const dash = runNamed(doc, 'DashBlue');
+  assert('wavyHeavy maps to wave with #cc0000 underlineColor', wavy?.style.underline === 'wave' && wavy.style.underlineColor?.toLowerCase() === '#cc0000');
+  assert('dashLong maps to dashed with #0066cc underlineColor', dash?.style.underline === 'dashed' && dash.style.underlineColor?.toLowerCase() === '#0066cc');
+  const html = renderHtml(doc);
+  assert('renderer emits text-decoration-color', html.includes('text-decoration-color: #cc0000'));
+  assertIrSound(doc, assert, 'underline variants');
+}
+
+function clauseSpecVanishAndOutlineLvl9(assert: Assert): void {
+  const styles = wrapStyles(`
+    <w:style w:type="paragraph" w:styleId="H1"><w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style>
+    <w:style w:type="paragraph" w:styleId="BodyFromH1"><w:name w:val="BodyFromH1"/><w:basedOn w:val="H1"/><w:pPr><w:outlineLvl w:val="9"/></w:pPr></w:style>`);
+  const body =
+    paragraph('Real Heading', '<w:pStyle w:val="H1"/>') +
+    paragraph('Demoted Body', '<w:pStyle w:val="BodyFromH1"/>') +
+    `<w:p><w:r><w:t>Keep </w:t></w:r><w:r><w:rPr><w:specVanish/></w:rPr><w:t>StyleSep</w:t></w:r><w:r><w:t>End</w:t></w:r></w:p>`;
+  const doc = parseFlow(buildDocxFixture(body, { 'word/styles.xml': styles }));
+  const [h1, bodyP] = paragraphsIn(bodyBlocks(doc));
+  assert('H1 resolves headingLevel 1', h1?.headingLevel === 1);
+  assert('outlineLvl=9 clears inherited headingLevel', bodyP?.headingLevel === undefined);
+  assert('w:specVanish run omitted from visible text', bodyText(doc).includes('Keep') && !bodyText(doc).includes('StyleSep'));
+  assertIrSound(doc, assert, 'specVanish/outlineLvl9');
+}
+
+function clausePaginationOverrides(assert: Assert): void {
+  const styles = wrapStyles(`
+    <w:style w:type="paragraph" w:styleId="BaseKeep"><w:name w:val="BaseKeep"/><w:pPr><w:keepNext/><w:keepLines/><w:widowControl/></w:pPr></w:style>
+    <w:style w:type="paragraph" w:styleId="ChildOff"><w:name w:val="ChildOff"/><w:basedOn w:val="BaseKeep"/><w:pPr><w:keepNext w:val="0"/><w:widowControl w:val="0"/></w:pPr></w:style>`);
+  const body = paragraph('Parent', '<w:pStyle w:val="BaseKeep"/>') + paragraph('Child', '<w:pStyle w:val="ChildOff"/>');
+  const doc = parseFlow(buildDocxFixture(body, { 'word/styles.xml': styles }));
+  const [parentP, childP] = paragraphsIn(bodyBlocks(doc));
+  assert('parent inherits keepNext/keepLines/widowControl', parentP?.pagination.keepNext === true && parentP.pagination.keepLines === true && parentP.pagination.widowControl === true);
+  assert('val="0" clears inherited keepNext & widowControl while keeping keepLines', childP?.pagination.keepNext !== true && childP?.pagination.widowControl === false && childP.pagination.keepLines === true);
+  assertIrSound(doc, assert, 'pagination overrides');
+}
+
+function clauseTableRowHeightRuleAndNoWrap(assert: Assert): void {
+  const body =
+    `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1440"/></w:tblGrid>` +
+    `<w:tr><w:trPr><w:trHeight w:val="480" w:hRule="exact"/></w:trPr>` +
+    `<w:tc><w:tcPr><w:noWrap/></w:tcPr>${paragraph('p<0.001')}</w:tc></w:tr></w:tbl>`;
+  const doc = parseFlow(buildDocxFixture(body));
+  const table = bodyBlocks(doc).find((b): b is TableBlock => b.kind === 'table');
+  const row = table?.rows[0];
+  const cell = row?.cells[0];
+  assert('trHeight/@hRule="exact" parsed with 24pt height', row?.heightRule === 'exact' && near(row.heightPt, 24));
+  assert('tcPr/w:noWrap parsed on TableCell', cell?.noWrap === true);
+  const html = renderHtml(doc);
+  assert('renderer emits white-space: nowrap and row height', html.includes('white-space: nowrap') && html.includes('height: 24pt'));
+  assertIrSound(doc, assert, 'trHeight/noWrap');
+}
+
+function clauseSettingsHyphenationMirrorMargins(assert: Assert): void {
+  const settings = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:settings ${WML_NS}><w:autoHyphenation/><w:mirrorMargins/></w:settings>`;
+  const doc = parseFlow(buildDocxFixture(paragraph('Hyphenated academic body'), { 'word/settings.xml': settings }));
+  const ps = doc.sections[0]?.pageSetup;
+  assert('w:autoHyphenation propagated to pageSetup', ps?.autoHyphenation === true);
+  assert('w:mirrorMargins propagated to pageSetup', ps?.mirrorMargins === true);
+  const html = renderHtml(doc);
+  assert('renderer emits hyphens: auto', html.includes('hyphens: auto'));
+  assertIrSound(doc, assert, 'settings autoHyphenation/mirrorMargins');
+}
+
+function clauseAcademicFieldsSeqAndMetadata(assert: Assert): void {
+  const coreXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <dc:title>Formal Paper</dc:title>
+  <dc:creator>Ada Lovelace</dc:creator>
+</cp:coreProperties>`;
+  const body =
+    `<w:p><w:fldSimple w:instr=" TITLE "/></w:p>` +
+    `<w:p><w:fldSimple w:instr=" AUTHOR "/></w:p>` +
+    `<w:p><w:r><w:t>Fig. </w:t></w:r><w:fldSimple w:instr=" SEQ Figure \\* ARABIC "/><w:r><w:t>, Fig. </w:t></w:r><w:fldSimple w:instr=" SEQ Figure \\* ARABIC "/><w:r><w:t>, Eq. </w:t></w:r><w:fldSimple w:instr=" SEQ Equation \\r 5 \\* ROMAN "/></w:p>`;
+  const bytes = buildOpcPackage({
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${WML_NS}><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`,
+    'word/_rels/document.xml.rels': relationshipsXml(BASE_DOCUMENT_RELS),
+    'word/styles.xml': STANDARD_STYLES_XML,
+    'word/settings.xml': STANDARD_SETTINGS_XML,
+    'docProps/core.xml': coreXml,
+    '_rels/.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${OPC_REL}"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`,
+  });
+  const doc = parseFlow(bytes);
+  const text = bodyText(doc);
+  assert('TITLE field resolves from docProps/core.xml', text.includes('Formal Paper'), text);
+  assert('AUTHOR field resolves from docProps/core.xml', text.includes('Ada Lovelace'), text);
+  assert('SEQ Figure increments 1 -> 2 and SEQ Equation \\r 5 \\* ROMAN yields V', text.includes('Fig. 1, Fig. 2, Eq. V'), text);
+  assertIrSound(doc, assert, 'metadata/SEQ fields');
+}
+
+// ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
 
@@ -1286,6 +1401,13 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   { id: 'WML-§17.3.2.44', specRef: 'ECMA-376 Part 1 §17.3.2.44', title: 'w:webHidden omits web-hidden runs like w:vanish', run: clauseWebHidden },
   { id: 'WML-§17.3.1.31', specRef: 'ECMA-376 Part 1 §17.3.1.31', title: 'w:shd pctNN pattern tint blending across foreground/background colors', run: clauseShadingPatternBlend },
   { id: 'WML-§17.3.1.29', specRef: 'ECMA-376 Part 1 §17.3.1.29', title: 'w:pPr/w:rPr paragraph-mark formatting inherited beneath list marker rPr', run: clauseParagraphMarkListStyle },
+  { id: 'WML-§17.3.2.35', specRef: 'ECMA-376 Part 1 §17.3.2.35', title: 'w:rPr/w:spacing signed character letter-spacing cascade and CSS rendering', run: clauseLetterSpacing },
+  { id: 'WML-§17.3.2.40', specRef: 'ECMA-376 Part 1 §17.3.2.40', title: 'Complete ST_Underline variants and w:u/@w:color rendering', run: clauseUnderlineVariantsAndColor },
+  { id: 'WML-§17.3.2.36', specRef: 'ECMA-376 Part 1 §17.3.2.36 & §17.3.1.22', title: 'w:specVanish omission and w:outlineLvl=9 clearing inherited headings', run: clauseSpecVanishAndOutlineLvl9 },
+  { id: 'WML-§17.3.1.15', specRef: 'ECMA-376 Part 1 §17.3.1.14–44', title: 'Paragraph keepNext/keepLines/widowControl style cascade with val="0" overrides', run: clausePaginationOverrides },
+  { id: 'WML-§17.4.81', specRef: 'ECMA-376 Part 1 §17.4.81 & §17.4.29', title: 'w:trHeight/@w:hRule exact and w:tcPr/w:noWrap cell rendering', run: clauseTableRowHeightRuleAndNoWrap },
+  { id: 'WML-§17.15.1', specRef: 'ECMA-376 Part 1 §17.15.1.10/57', title: 'word/settings.xml w:autoHyphenation (CSS hyphens) and w:mirrorMargins', run: clauseSettingsHyphenationMirrorMargins },
+  { id: 'WML-§17.16.5', specRef: 'ECMA-376 Part 1 §17.16.5 (SEQ/Core)', title: 'TITLE, AUTHOR metadata fields and SEQ caption numbering (\\r, \\* ROMAN)', run: clauseAcademicFieldsSeqAndMetadata },
 ];
 
 // ---------------------------------------------------------------------------

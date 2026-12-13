@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
 import styles from '../App.module.css';
+import type { ResolvedTheme } from '../lib/theme';
 
 export const ACADEMIC_SAMPLE_DOCUMENTS = [
   { name: 'UCL PhD Thesis (.docx)', path: '/test-documents/ucl-thesis-template.docx' },
@@ -40,6 +41,8 @@ export interface LandingProps {
   readonly loadingLabel: string | null;
   readonly onOpenFile: (file: File) => void;
   readonly onOpenRemote: (raw: string) => void;
+  readonly resolvedTheme: ResolvedTheme;
+  readonly onToggleTheme: () => void;
 }
 
 function formatBadge(path: string): string {
@@ -73,7 +76,14 @@ function SampleButton({ sample, busy, onOpen }: SampleButtonProps) {
   );
 }
 
-export function Landing({ error, loadingLabel, onOpenFile, onOpenRemote }: LandingProps) {
+export function Landing({
+  error,
+  loadingLabel,
+  onOpenFile,
+  onOpenRemote,
+  resolvedTheme,
+  onToggleTheme,
+}: LandingProps) {
   const [dragging, setDragging] = useState(false);
   const [address, setAddress] = useState('');
   const busy = loadingLabel !== null;
@@ -130,6 +140,16 @@ export function Landing({ error, loadingLabel, onOpenFile, onOpenRemote }: Landi
           </span>
           Office Document Viewer
         </span>
+        <button
+          type="button"
+          className={styles.button}
+          data-testid="theme-toggle"
+          aria-pressed={resolvedTheme === 'dark'}
+          title="Toggle dark mode"
+          onClick={onToggleTheme}
+        >
+          Dark
+        </button>
       </header>
 
       <main className={styles.landingMain}>

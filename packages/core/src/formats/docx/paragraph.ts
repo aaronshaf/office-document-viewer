@@ -4,11 +4,11 @@ import { NS } from '../../xml/namespaces.js';
 import { getAttr, getAttrLocal, type XmlElement } from '../../xml/parser.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
 import { isIgnorableNamespace, type DocxContext } from './context.js';
-import { emitInline, flushSwallowingFields, parseFieldInstruction, textOfNodes, unwrapNestedLinks } from './fields.js';
+import { emitInline, flushSwallowingFields, parseFieldInstruction, resolveComputedField, textOfNodes, unwrapNestedLinks } from './fields.js';
 import { convertMathElement } from './math.js';
 import { type ParagraphState, parseRun, pickAlternateContent } from './run.js';
 import { markerRunStyle } from './numbering.js';
-import { headingLevelOf, mergeRunProps, parseParagraphProps, parseRunProps, resolveParagraphProps, toParagraphStyle } from './styles.js';
+import { headingLevelOf, mergeRunProps, parseParagraphProps, parseRunProps, resolveParagraphProps, resolveRunStyle, toParagraphStyle } from './styles.js';
 
 const SILENT_SKIP: ReadonlySet<string> = new Set([
   'pPr',
@@ -81,6 +81,13 @@ function parseSimpleField(el: XmlElement, ctx: DocxContext, ps: ParagraphState, 
       fallbackText: text !== '' ? text : parsed.kind === 'date' ? '' : '1',
       style: first?.kind === 'text' ? first.style : {},
     });
+    return;
+  }
+  if (parsed.kind === 'docprop' || parsed.kind === 'seq') {
+    // No cached runs: synthesise the value (document property / sequence number) in the paragraph's style.
+    const first = children.find((c) => c.kind === 'text');
+    const style = first?.kind === 'text' ? first.style : resolveRunStyle(ctx.styles, { paragraphStyleId: ps.styleId, table: ctx.table }).style;
+    for (const node of resolveComputedField(ctx, instr, children, style)) emitInline(ctx, out, node);
     return;
   }
   if (parsed.kind === 'xref') {
@@ -209,6 +216,8 @@ function runStylesEqual(a: RunStyle, b: RunStyle): boolean {
     a.bold === b.bold &&
     a.italic === b.italic &&
     a.underline === b.underline &&
+    a.underlineColor === b.underlineColor &&
+    a.letterSpacingPt === b.letterSpacingPt &&
     a.strikethrough === b.strikethrough &&
     a.verticalAlign === b.verticalAlign &&
     a.textTransform === b.textTransform &&

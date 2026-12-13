@@ -1,7 +1,7 @@
 import type { Archive } from '../../archive/zip.js';
 import type { RelationshipSet } from '../../archive/opc.js';
 import type { DiagnosticCollector } from '../../diagnostics.js';
-import type { AssetEntry, BlockNode, InlineNode } from '../../ir/types.js';
+import type { AssetEntry, BlockNode, InlineNode, RunStyle } from '../../ir/types.js';
 import type { Theme } from '../ooxml/theme.js';
 import type { NumberingState } from './numbering.js';
 import type { StyleSheet, TableLayer } from './styles.js';
@@ -9,11 +9,21 @@ import type { StyleSheet, TableLayer } from './styles.js';
 export interface FieldFrame {
   instr: string;
   phase: 'instr' | 'result';
-  kind: 'page' | 'numpages' | 'date' | 'hyperlink' | 'xref' | 'other';
+  kind: 'page' | 'numpages' | 'date' | 'hyperlink' | 'xref' | 'docprop' | 'seq' | 'other';
   /** Result nodes captured instead of emitted (page/numpages/date/hyperlink fields). */
   swallowed: InlineNode[];
   href?: string;
   tooltip?: string;
+  /** Style of the run holding the `begin` field character: used for text synthesised when Word cached no result. */
+  style?: RunStyle;
+}
+
+/** Core document properties (`docProps/core.xml`) that `TITLE` / `AUTHOR` / `SUBJECT` / `KEYWORDS` fields display. */
+export interface DocumentProperties {
+  readonly title?: string | undefined;
+  readonly author?: string | undefined;
+  readonly subject?: string | undefined;
+  readonly keywords?: string | undefined;
 }
 
 export interface DocxCounters {
@@ -75,6 +85,10 @@ export interface DocxContext {
   ignorableNamespaces?: ReadonlySet<string>;
   /** Footnote / endnote numbering settings (document defaults and per-section overrides). */
   noteSettings?: NoteSettings;
+  /** Core properties resolved by `TITLE` / `AUTHOR` / `SUBJECT` / `KEYWORDS` fields without cached text. */
+  documentProperties?: DocumentProperties;
+  /** Document-wide `SEQ` counters keyed by lower-cased sequence identifier (shared by every part). */
+  seqCounters?: Map<string, number>;
 }
 
 /** `true` when `ns` is an `mc:Ignorable` extension namespace of the document. */

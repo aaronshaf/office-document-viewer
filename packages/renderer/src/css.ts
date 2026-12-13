@@ -1,4 +1,4 @@
-export type OdvTheme = 'light' | 'high-contrast';
+export type OdvTheme = 'light' | 'dark' | 'high-contrast';
 
 const THEME_VARS: Record<OdvTheme, string> = {
   light: `
@@ -7,6 +7,13 @@ const THEME_VARS: Record<OdvTheme, string> = {
   --odv-text-color: #1a1a1a;
   --odv-border-color: #d0d7de;
   --odv-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);
+`,
+  dark: `
+  --odv-page-bg: #1a1d24;
+  --odv-surface-bg: #12141a;
+  --odv-text-color: #ebe9e4;
+  --odv-border-color: #353b47;
+  --odv-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 10px 28px rgba(0, 0, 0, 0.52);
 `,
   'high-contrast': `
   --odv-page-bg: #000000;
@@ -22,6 +29,47 @@ const THEME_VARS: Record<OdvTheme, string> = {
  */
 export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   const vars = THEME_VARS[theme];
+  const darkThemeExtras =
+    theme === 'dark'
+      ? `
+.odv-root a {
+  color: #8ab4f8;
+}
+
+.odv-root a:visited {
+  color: #c4a7f5;
+}
+
+.odv-comment-anchor {
+  background-color: rgba(217, 155, 38, 0.28);
+  color: var(--odv-text-color);
+  border-bottom-color: #eab308;
+}
+
+.odv-comment-ref {
+  color: #fef3c7;
+  background: #78350f;
+  border-color: #d97706;
+}
+
+.odv-comment-ref:hover,
+.odv-comment-ref:focus-visible {
+  background: #92400e;
+  outline-color: #fbbf24;
+}
+
+.odv-ins {
+  background-color: rgba(34, 197, 94, 0.22);
+  text-decoration-color: #4ade80;
+  color: #dcfce7;
+}
+
+.odv-del {
+  background-color: rgba(239, 68, 68, 0.24);
+  color: #fecaca;
+}
+`
+      : '';
   const highContrastComments =
     theme === 'high-contrast'
       ? `
@@ -561,7 +609,7 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   opacity: 1;
   text-decoration: underline;
 }
-${highContrastComments}
+${darkThemeExtras}${highContrastComments}
 .odv-bookmark {
   /* anchor target */
 }
@@ -605,7 +653,10 @@ ${highContrastComments}
   }
 
   .odv-root {
+    --odv-page-bg: #ffffff;
+    --odv-text-color: #000000;
     color: #000;
+    background: #fff;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
