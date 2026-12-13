@@ -1,4 +1,4 @@
-import type { InlineNode, ParagraphBlock } from '../../ir/types.js';
+import type { BorderEdge, InlineNode, ParagraphBlock, RunStyle } from '../../ir/types.js';
 import { sanitizeHref } from '../../security/sanitize.js';
 import { NS } from '../../xml/namespaces.js';
 import { getAttr, getAttrLocal, type XmlElement } from '../../xml/parser.js';
@@ -125,6 +125,55 @@ function parseInlineElement(el: XmlElement, ctx: DocxContext, ps: ParagraphState
   ctx.diagnostics.info('UNSUPPORTED_ELEMENT', ctx.partPath, 'Unsupported inline element was skipped', el.qname);
 }
 
+function borderEdgesEqual(a: BorderEdge | undefined, b: BorderEdge | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return a.style === b.style && a.widthPt === b.widthPt && a.color === b.color;
+}
+
+function runStylesEqual(a: RunStyle, b: RunStyle): boolean {
+  return (
+    a.fontFamily === b.fontFamily &&
+    a.fontSizePt === b.fontSizePt &&
+    a.bold === b.bold &&
+    a.italic === b.italic &&
+    a.underline === b.underline &&
+    a.strikethrough === b.strikethrough &&
+    a.verticalAlign === b.verticalAlign &&
+    a.textTransform === b.textTransform &&
+    a.color === b.color &&
+    a.backgroundColor === b.backgroundColor &&
+    a.highlight === b.highlight &&
+    a.language === b.language &&
+    a.direction === b.direction &&
+    borderEdgesEqual(a.border, b.border)
+  );
+}
+
+/**
+ * Merges consecutive `TextRunNode`s with deeply equal `RunStyle` (including `border`),
+ * recursing into hyperlinks. Other inline kinds keep their order unchanged.
+ */
+export function coalesceInlines(inlines: readonly InlineNode[]): InlineNode[] {
+  const out: InlineNode[] = [];
+  for (const node of inlines) {
+    if (node.kind === 'hyperlink') {
+      out.push({ ...node, children: coalesceInlines(node.children) });
+      continue;
+    }
+    if (node.kind !== 'text') {
+      out.push(node);
+      continue;
+    }
+    const prev = out[out.length - 1];
+    if (prev?.kind === 'text' && runStylesEqual(prev.style, node.style)) {
+      out[out.length - 1] = { kind: 'text', text: prev.text + node.text, style: prev.style };
+      continue;
+    }
+    out.push(node);
+  }
+  return out;
+}
+
 /** Parses all inline-level children of `parent` (paragraph, hyperlink, sdtContent, …). */
 export function parseInlineChildren(parent: XmlElement, ctx: DocxContext, ps: ParagraphState, out: InlineNode[]): void {
   for (const child of parent.children) {
@@ -163,6 +212,7 @@ export function parseParagraph(el: XmlElement, ctx: DocxContext): ParagraphResul
   const children: InlineNode[] = [];
   parseInlineChildren(el, ctx, ps, children);
   flushSwallowingFields(ctx, children);
+  const coalesced = coalesceInlines(children);
 
   const headingLevel = headingLevelOf(ctx.styles, props, effectiveStyleId);
   const paraId = getAttrLocal(el, 'paraId');
@@ -171,7 +221,7 @@ export function parseParagraph(el: XmlElement, ctx: DocxContext): ParagraphResul
     kind: 'paragraph',
     style,
     pagination,
-    children,
+    children: coalesced,
     ...(paraId !== undefined ? { id: paraId } : {}),
     ...(effectiveStyleId !== undefined ? { styleId: effectiveStyleId } : {}),
     ...(headingLevel !== undefined ? { headingLevel } : {}),

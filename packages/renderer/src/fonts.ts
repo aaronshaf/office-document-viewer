@@ -1,5 +1,14 @@
 import type { FontDescriptor, FontGenericFamily, OfficeDocumentIR } from '@office-document-viewer/core';
 
+const METRIC_TWIN_NAMES: Readonly<Record<string, string>> = {
+  calibri: 'Carlito',
+  cambria: 'Caladea',
+  arial: 'Liberation Sans',
+  'times new roman': 'Liberation Serif',
+  'courier new': 'Liberation Mono',
+  georgia: 'Gelasio',
+};
+
 const OFFICE_FONT_STACKS: Readonly<Record<string, string>> = {
   calibri: "'Calibri', 'Carlito', 'Liberation Sans', system-ui, sans-serif",
   cambria: "'Cambria', 'Caladea', 'Liberation Serif', Georgia, serif",
@@ -10,6 +19,22 @@ const OFFICE_FONT_STACKS: Readonly<Record<string, string>> = {
   'segoe ui': "'Aptos', 'Segoe UI', 'Inter', 'Liberation Sans', system-ui, sans-serif",
   aptos: "'Aptos', 'Segoe UI', 'Inter', 'Liberation Sans', system-ui, sans-serif",
 };
+
+function genericFamilyFromPanose(panose1: string | undefined): FontGenericFamily | undefined {
+  if (panose1 === undefined || panose1.trim() === '') return undefined;
+  const bytes = panose1
+    .trim()
+    .split(/\s+/)
+    .map((part) => Number.parseInt(part, 10));
+  if (bytes.length < 4 || bytes.some((n) => !Number.isFinite(n))) return undefined;
+  const familyKind = bytes[0]!;
+  const proportion = bytes[3]!;
+  if (proportion === 9) return 'monospace';
+  if (familyKind === 3) return 'cursive';
+  if (familyKind === 4) return 'fantasy';
+  if (familyKind === 2) return 'sans-serif';
+  return undefined;
+}
 
 function quoteFontName(name: string): string {
   const escaped = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -23,6 +48,7 @@ export function resolveFontStack(
   fontFamily: string,
   genericFamily?: FontGenericFamily,
   pitch?: FontDescriptor['pitch'],
+  panose1?: string,
 ): string {
   const normalized = fontFamily.trim().toLowerCase();
   const known = OFFICE_FONT_STACKS[normalized];
@@ -31,8 +57,9 @@ export function resolveFontStack(
   }
 
   const primary = quoteFontName(fontFamily.trim());
-  if (genericFamily !== undefined) {
-    return `${primary}, ${genericFamily}`;
+  const effectiveGeneric = genericFamily ?? genericFamilyFromPanose(panose1);
+  if (effectiveGeneric !== undefined) {
+    return `${primary}, ${effectiveGeneric}`;
   }
   if (pitch === 'fixed') {
     return `${primary}, 'Liberation Mono', 'Cousine', monospace`;
@@ -41,7 +68,63 @@ export function resolveFontStack(
 }
 
 export function resolveFontStackFromDescriptor(descriptor: FontDescriptor): string {
-  return resolveFontStack(descriptor.name, descriptor.genericFamily, descriptor.pitch);
+  return resolveFontStack(descriptor.name, descriptor.genericFamily, descriptor.pitch, descriptor.panose1);
+}
+
+export type FontPlanSource = 'embedded-odttf' | 'metric-twin' | 'open-web' | 'panose-fallback';
+
+export interface FontPlanEntry {
+  readonly requestedName: string;
+  readonly resolvedStack: string;
+  readonly source: FontPlanSource;
+  readonly twinName?: string;
+}
+
+function hasEmbeddedFont(descriptor: FontDescriptor, doc: OfficeDocumentIR): boolean {
+  const embedded = descriptor.embedded;
+  if (embedded === undefined) return false;
+  const ids = [
+    embedded.regularAssetId,
+    embedded.boldAssetId,
+    embedded.italicAssetId,
+    embedded.boldItalicAssetId,
+  ];
+  return ids.some((id) => id !== undefined && doc.assets[id] !== undefined);
+}
+
+function classifyFontSource(
+  descriptor: FontDescriptor,
+  doc: OfficeDocumentIR,
+): Pick<FontPlanEntry, 'source' | 'twinName'> {
+  if (hasEmbeddedFont(descriptor, doc)) {
+    return { source: 'embedded-odttf' };
+  }
+  const normalized = descriptor.name.trim().toLowerCase();
+  const twin = METRIC_TWIN_NAMES[normalized];
+  if (twin !== undefined) {
+    return { source: 'metric-twin', twinName: twin };
+  }
+  if (OFFICE_FONT_STACKS[normalized] !== undefined) {
+    return { source: 'open-web' };
+  }
+  if (descriptor.genericFamily === undefined && genericFamilyFromPanose(descriptor.panose1) !== undefined) {
+    return { source: 'panose-fallback' };
+  }
+  return { source: 'open-web' };
+}
+
+/** Summarizes how each document font maps through the CSS font waterfall. */
+export function buildFontPlan(doc: OfficeDocumentIR): readonly FontPlanEntry[] {
+  return doc.fonts.map((font) => {
+    const { source, twinName } = classifyFontSource(font, doc);
+    const resolvedStack = resolveFontStackFromDescriptor(font);
+    return {
+      requestedName: font.name,
+      resolvedStack,
+      source,
+      ...(twinName !== undefined ? { twinName } : {}),
+    };
+  });
 }
 
 export interface FontFaceFactory {

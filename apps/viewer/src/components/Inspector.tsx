@@ -1,4 +1,5 @@
 import type { Diagnostic, OfficeDocumentIR } from '@office-document-viewer/core';
+import { buildFontPlan } from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
 
 export interface InspectorProps {
@@ -49,8 +50,8 @@ function severityClass(severity: Diagnostic['severity']): string {
 }
 
 export function Inspector({ doc }: InspectorProps) {
-  const fontNames = [...new Set(doc.fonts.map((font) => font.name))].sort((a, b) =>
-    a.localeCompare(b),
+  const fontPlan = [...buildFontPlan(doc)].sort((a, b) =>
+    a.requestedName.localeCompare(b.requestedName),
   );
   const groups = groupDiagnostics(doc.diagnostics);
   const assetCount = Object.keys(doc.assets).length;
@@ -71,14 +72,18 @@ export function Inspector({ doc }: InspectorProps) {
         <dd>{assetCount}</dd>
       </dl>
 
-      <h2 className={styles.sectionTitle}>Fonts ({fontNames.length})</h2>
-      {fontNames.length === 0 ? (
+      <h2 className={styles.sectionTitle}>Fonts ({fontPlan.length})</h2>
+      {fontPlan.length === 0 ? (
         <p className={styles.muted}>No fonts declared.</p>
       ) : (
         <ul className={styles.chipList}>
-          {fontNames.map((name) => (
-            <li key={name} className={styles.chip}>
-              {name}
+          {fontPlan.map((entry) => (
+            <li
+              key={entry.requestedName}
+              className={styles.chip}
+              title={`${entry.source}: ${entry.resolvedStack}`}
+            >
+              {entry.twinName ? `${entry.requestedName} → ${entry.twinName}` : entry.requestedName}
             </li>
           ))}
         </ul>

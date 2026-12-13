@@ -151,6 +151,14 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
           <button
             type="button"
             className={styles.button}
+            aria-pressed={mode === 'paginated'}
+            onClick={() => setMode('paginated')}
+          >
+            Paginated
+          </button>
+          <button
+            type="button"
+            className={styles.button}
             aria-pressed={mode === 'reflow'}
             onClick={() => setMode('reflow')}
           >
@@ -286,7 +294,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
           </aside>
         )}
 
-        <main className={styles.workspace} aria-label="Document">
+        <main className={styles.workspace} aria-label="Document" tabIndex={0}>
           {renderError !== null && (
             <div role="alert" className={styles.alert}>
               {renderError}

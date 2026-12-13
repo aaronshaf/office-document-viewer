@@ -1,4 +1,5 @@
 import type { OfficeDocumentIR } from '@office-document-viewer/core';
+import { createHeuristicMeasureAdapter, paginateDocument } from '@office-document-viewer/paginator';
 
 import { AssetRegistry } from './assets.js';
 import { getBaseStylesheet } from './css.js';
@@ -15,8 +16,13 @@ export type { OdvTheme } from './css.js';
 export { getBaseStylesheet } from './css.js';
 export { AssetRegistry } from './assets.js';
 export type { UrlAdapter } from './assets.js';
-export type { FontFaceFactory, FontLoadCleanup } from './fonts.js';
-export { loadEmbeddedFonts, resolveFontStack, resolveFontStackFromDescriptor } from './fonts.js';
+export {
+  buildFontPlan,
+  loadEmbeddedFonts,
+  resolveFontStack,
+  resolveFontStackFromDescriptor,
+} from './fonts.js';
+export type { FontFaceFactory, FontLoadCleanup, FontPlanEntry, FontPlanSource } from './fonts.js';
 export {
   type OutlineItem,
   type RenderHtmlResult,
@@ -71,11 +77,18 @@ export function mountDocument(
 
   ensureBaseStylesInjected(theme);
 
+  const paginated =
+    options.paginated ??
+    (mode === 'paginated' && doc.kind === 'flow'
+      ? paginateDocument(doc, createHeuristicMeasureAdapter())
+      : undefined);
+
   const renderOpts: RenderOptions = {
     ...options,
     mode,
     theme,
     assetUrls,
+    ...(paginated !== undefined ? { paginated } : {}),
   };
 
   const { html, outline } = renderDocumentToHtml(doc, renderOpts);

@@ -1,0 +1,194 @@
+// Model of the page builder in packages/paginator/src/paginate.ts.
+//
+// Items arrive in reading order. Each has a height (1..=MAX_H). `cursor` counts items consumed,
+// `used` is the height on the open page, `placed` counts items committed to some page (open or
+// closed). A table is modelled as a run of body rows: `rows_left` body rows remain, and every
+// continuation slice repeats the header (`header_repeats` counts repetitions, `slices` the
+// slices emitted).
+
+const N_ITEMS: Int = 4;
+const CONTENT_H: Int = 6;
+const MAX_H: Int = 8;
+const HEADER_H: Int = 1;
+const N_ROWS: Int = 3;
+const ROW_H: Int = 2;
+// Mutation switches.
+const DROP_ON_OVERFLOW: Bool;   // overflow handling drops the block instead of starting a new page
+const MISSING_OVERFLOW: Bool;   // fit check skipped: blocks pile onto a full page
+
+type Height = 1..=MAX_H;
+
+struct State {
+    cursor: 0..=N_ITEMS,
+    open_blocks: 0..=N_ITEMS,
+    used: 0..=64,
+    pages_closed: 0..=N_ITEMS,
+    placed: 0..=N_ITEMS,
+    // table state: 0 = not started, 1 = in progress, 2 = done
+    table: 0..=2,
+    rows_left: 0..=N_ROWS,
+    slices: 0..=N_ROWS,
+    header_repeats: 0..=N_ROWS,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            cursor: 0, open_blocks: 0, used: 0, pages_closed: 0, placed: 0,
+            table: 0, rows_left: 0, slices: 0, header_repeats: 0,
+        }
+    }
+
+    // A block of height h fits on the open page.
+    action add_fitting(self, h: Height) -> State {
+        require self.cursor < N_ITEMS;
+        require self.table != 1;
+        require self.open_blocks == 0 || self.used + h <= CONTENT_H || MISSING_OVERFLOW;
+        require h <= CONTENT_H || self.open_blocks == 0;
+        Self {
+            ..self,
+            cursor: self.cursor + 1,
+            open_blocks: self.open_blocks + 1,
+            used: self.used + h,
+            placed: self.placed + 1,
+        }
+    }
+
+    // The block does not fit on a non-empty page: close it and open a fresh one holding the block.
+    action push_overflow(self, h: Height) -> State {
+        require self.cursor < N_ITEMS;
+        require self.table != 1;
+        require self.open_blocks > 0;
+        require self.used + h > CONTENT_H;
+        require self.pages_closed < N_ITEMS;
+        Self {
+            ..self,
+            cursor: self.cursor + 1,
+            open_blocks: if DROP_ON_OVERFLOW { 0 } else { 1 },
+            used: if DROP_ON_OVERFLOW { 0 } else { h },
+            pages_closed: self.pages_closed + 1,
+            placed: if DROP_ON_OVERFLOW { self.placed } else { self.placed + 1 },
+        }
+    }
+
+    // An oversized block on an empty page is placed alone (atomic), never retried.
+    action place_oversized(self, h: Height) -> State {
+        require self.cursor < N_ITEMS;
+        require self.table != 1;
+        require self.open_blocks == 0;
+        require h > CONTENT_H;
+        Self {
+            ..self,
+            cursor: self.cursor + 1,
+            open_blocks: 1,
+            used: h,
+            placed: self.placed + 1,
+        }
+    }
+
+    // Table starts: header + as many rows as fit, at least one.
+    action table_start(self) -> State {
+        require self.table == 0;
+        require self.cursor < N_ITEMS;
+        require self.open_blocks == 0;
+        require self.pages_closed < N_ITEMS;
+        Self {
+            ..self,
+            table: 1,
+            rows_left: N_ROWS - 1,
+            slices: 1,
+            open_blocks: 1,
+            used: HEADER_H + ROW_H,
+            placed: self.placed + 1,
+        }
+    }
+
+    // A continuation slice: close the page and repeat the header above the next row.
+    action table_split(self) -> State {
+        require self.table == 1;
+        require self.rows_left > 0;
+        require self.pages_closed < N_ITEMS;
+        Self {
+            ..self,
+            rows_left: self.rows_left - 1,
+            slices: self.slices + 1,
+            header_repeats: self.header_repeats + 1,
+            pages_closed: self.pages_closed + 1,
+            open_blocks: 1,
+            used: HEADER_H + ROW_H,
+        }
+    }
+
+    action table_end(self) -> State {
+        require self.table == 1;
+        require self.rows_left == 0;
+        Self { ..self, table: 2, cursor: self.cursor + 1 }
+    }
+
+    action next(self) -> State {
+        any {
+            any h: Height { self.add_fitting(h), self.push_overflow(h), self.place_oversized(h) },
+            self.table_start(),
+            self.table_split(),
+            self.table_end(),
+        }
+    }
+
+    // ---- invariants ----
+
+    // Conservation: every consumed item is committed to a page (none dropped); table rows are
+    // accounted for through slices.
+    fn conservation(self) -> Bool {
+        self.placed == self.cursor + (if self.table == 1 { 1 } else { 0 })
+    }
+
+    // Termination ranking: every page holds at least one block, so closed pages never exceed
+    // items consumed plus table slices — the builder cannot loop without placing something.
+    fn no_infinite_loop(self) -> Bool {
+        self.pages_closed <= self.cursor + self.slices
+    }
+
+    // A page that was opened by overflow with a non-oversized block fits CONTENT_H, and any
+    // page with 2+ blocks fits.
+    fn non_empty_overflow_fits(self) -> Bool {
+        self.open_blocks >= 2 ==> self.used <= CONTENT_H
+    }
+
+    // Every slice after the first repeated the header.
+    fn header_repeated(self) -> Bool {
+        self.slices == 0 || self.header_repeats == self.slices - 1
+    }
+
+    // ---- step property ----
+    fn items_never_decrease(self, next: State) -> Bool {
+        self.placed <= next.placed
+    }
+}
+
+model checked {
+    const DROP_ON_OVERFLOW = false;
+    const MISSING_OVERFLOW = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::conservation,
+        State::no_infinite_loop,
+        State::non_empty_overflow_fits,
+        State::header_repeated,
+    ];
+    step_properties = [State::items_never_decrease];
+    deadlock = false;
+}
+
+model bug_drops_block {
+    ..checked;
+    const DROP_ON_OVERFLOW = true;
+    expect = invariant(State::conservation);
+}
+
+// Skipping the overflow check lets a second block land on a full page.
+model bug_missing_overflow {
+    ..checked;
+    const MISSING_OVERFLOW = true;
+    expect = invariant(State::non_empty_overflow_fits);
+}

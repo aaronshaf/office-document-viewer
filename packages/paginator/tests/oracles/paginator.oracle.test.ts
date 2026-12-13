@@ -1,0 +1,475 @@
+import fc from 'fast-check';
+import { differs, oracleProperty, pass, violation, type Observation, type Verdict } from '@tanstack/oracles';
+import type {
+  BlockNode,
+  FlowDocumentIR,
+  FootnoteEntry,
+  PageSetup,
+  ParagraphBlock,
+  TableBlock,
+  TableRow,
+} from '@office-document-viewer/core';
+import {
+  MIN_CONTENT_HEIGHT_PT,
+  paginateDocument,
+  type MeasureAdapter,
+  type PaginatedDocumentIR,
+} from '../../src/index.js';
+
+// ---- deterministic synthetic measure adapter ------------------------------------------------
+
+const LINE_PT = 12;
+const CHARS_PER_LINE = 30;
+const CELL_CHARS_PER_LINE = 20;
+
+function paragraphText(p: ParagraphBlock): string {
+  return p.children.map((c) => (c.kind === 'text' ? c.text : '')).join('');
+}
+
+function paragraphLines(p: ParagraphBlock): number[] {
+  const n = Math.max(1, Math.ceil(paragraphText(p).length / CHARS_PER_LINE));
+  return Array.from({ length: n }, () => LINE_PT);
+}
+
+function rowText(row: TableRow): string {
+  return row.cells
+    .map((c) => c.blocks.map((b) => (b.kind === 'paragraph' ? paragraphText(b) : '')).join(''))
+    .join('|');
+}
+
+function rowHeightOf(row: TableRow): number {
+  const longest = Math.max(1, ...row.cells.map((c) => rowText({ ...row, cells: [c] }).length));
+  return 8 + 6 * Math.ceil(longest / CELL_CHARS_PER_LINE);
+}
+
+const synthetic: MeasureAdapter = {
+  measureBlockHeightPt(block) {
+    if (block.kind === 'paragraph') return paragraphLines(block).reduce((a, b) => a + b, 0);
+    if (block.kind === 'table') return block.rows.reduce((a, r) => a + rowHeightOf(r), 0);
+    return 0;
+  },
+  measureParagraphLineHeightsPt: (p) => paragraphLines(p),
+  measureTableRowHeightPt: (row) => rowHeightOf(row),
+};
+
+// ---- history: a compact document spec -------------------------------------------------------
+
+type BlockSpec =
+  | {
+      readonly k: 'p';
+      readonly len: number;
+      readonly keepNext: boolean;
+      readonly keepLines: boolean;
+      readonly pageBreakBefore: boolean;
+      readonly split: boolean;
+      readonly footnote: boolean;
+    }
+  | { readonly k: 'br' }
+  | {
+      readonly k: 't';
+      readonly headers: 0 | 1 | 2;
+      readonly rows: readonly { readonly len: number; readonly cantSplit: boolean }[];
+    };
+
+interface SectionSpec {
+  readonly pageHeightPt: number;
+  readonly blocks: readonly BlockSpec[];
+}
+
+interface DocSpec {
+  readonly pageNumberStart: number | undefined;
+  readonly sections: readonly SectionSpec[];
+}
+
+const arbBlock: fc.Arbitrary<BlockSpec> = fc.oneof(
+  { weight: 6, arbitrary: fc.record({
+    k: fc.constant('p' as const),
+    len: fc.oneof(fc.integer({ min: 1, max: 60 }), fc.integer({ min: 100, max: 900 })),
+    keepNext: fc.boolean(),
+    keepLines: fc.boolean(),
+    pageBreakBefore: fc.boolean(),
+    split: fc.boolean(),
+    footnote: fc.boolean(),
+  }) },
+  { weight: 1, arbitrary: fc.constant({ k: 'br' as const }) },
+  { weight: 3, arbitrary: fc.record({
+    k: fc.constant('t' as const),
+    headers: fc.constantFrom<0 | 1 | 2>(0, 1, 2),
+    rows: fc.array(
+      fc.record({ len: fc.oneof(fc.integer({ min: 1, max: 40 }), fc.integer({ min: 80, max: 600 })), cantSplit: fc.boolean() }),
+      { minLength: 1, maxLength: 14 },
+    ),
+  }) },
+);
+
+const arbSection: fc.Arbitrary<SectionSpec> = fc.record({
+  pageHeightPt: fc.integer({ min: 100, max: 420 }),
+  blocks: fc.array(arbBlock, { minLength: 0, maxLength: 9 }),
+});
+
+const arbDoc: fc.Arbitrary<DocSpec> = fc.record({
+  pageNumberStart: fc.option(fc.integer({ min: 1, max: 30 }), { nil: undefined }),
+  sections: fc.array(arbSection, { minLength: 1, maxLength: 4 }),
+});
+
+// ---- build a FlowDocumentIR from a spec -----------------------------------------------------
+
+function text(t: string) {
+  return { kind: 'text' as const, text: t, style: {} };
+}
+
+function fill(token: string, len: number): string {
+  return token + 'x'.repeat(Math.max(0, len - token.length));
+}
+
+interface Built {
+  readonly doc: FlowDocumentIR;
+  readonly tableHeaders: ReadonlyMap<string, readonly string[]>;
+}
+
+function buildDoc(spec: DocSpec): Built {
+  let counter = 0;
+  const footnotes: Record<string, FootnoteEntry> = {};
+  const tableHeaders = new Map<string, string[]>();
+  const sections = spec.sections.map((s, si) => {
+    const pageSetup: PageSetup = {
+      widthPt: 612,
+      heightPt: s.pageHeightPt,
+      orientation: 'portrait',
+      marginsPt: { top: 36, right: 72, bottom: 36, left: 72 },
+      headerDistancePt: 18,
+      footerDistancePt: 18,
+      columns: 1,
+      differentFirstPage: false,
+      evenAndOddHeaders: false,
+      ...(si === 0 && spec.pageNumberStart !== undefined ? { pageNumberStart: spec.pageNumberStart } : {}),
+    };
+    const blocks: BlockNode[] = s.blocks.map((b): BlockNode => {
+      const n = counter++;
+      if (b.k === 'br') return { kind: 'pageBreak' };
+      if (b.k === 'p') {
+        const children: ParagraphBlock['children'][number][] = [text(fill(`P${n};`, b.len))];
+        if (b.split) children.push({ kind: 'break', breakType: 'page' }, text(fill(`P${n}b;`, 20)));
+        if (b.footnote) {
+          const id = `fn${n}`;
+          children.push({ kind: 'footnoteRef', noteId: id, noteKind: 'footnote', marker: '1' });
+          footnotes[id] = {
+            id,
+            kind: 'footnote',
+            blocks: [
+              {
+                kind: 'paragraph',
+                style: {},
+                pagination: {},
+                children: [text(fill(`F${n};`, 40))],
+              },
+            ],
+          };
+        }
+        return {
+          kind: 'paragraph',
+          id: `p${n}`,
+          style: {},
+          pagination: {
+            ...(b.keepNext ? { keepNext: true } : {}),
+            ...(b.keepLines ? { keepLines: true } : {}),
+            ...(b.pageBreakBefore ? { pageBreakBefore: true } : {}),
+          },
+          children,
+        };
+      }
+      const id = `t${n}`;
+      const rows: TableRow[] = b.rows.map((r, ri) => {
+        const isHeader = ri < b.headers;
+        const token = `${isHeader ? 'H' : 'R'}${n}_${ri};`;
+        return {
+          isHeader,
+          cantSplit: r.cantSplit,
+          cells: [
+            {
+              colSpan: 1,
+              rowSpan: 1,
+              blocks: [{ kind: 'paragraph', style: {}, pagination: {}, children: [text(fill(token, r.len))] }],
+            },
+          ],
+        };
+      });
+      tableHeaders.set(
+        id,
+        rows.filter((r) => r.isHeader).map((r) => rowTokens(r).join('')),
+      );
+      const table: TableBlock = { kind: 'table', id, columnWidthsPt: [100], rows };
+      return table;
+    });
+    return { id: `s${si}`, pageSetup, blocks };
+  });
+  const doc: FlowDocumentIR = {
+    kind: 'flow',
+    format: 'docx',
+    metadata: {},
+    fonts: [],
+    detectedScripts: [],
+    assets: {},
+    diagnostics: [],
+    sections,
+    footnotes,
+  };
+  return { doc, tableHeaders };
+}
+
+// ---- observation helpers --------------------------------------------------------------------
+
+function rowTokens(row: TableRow): string[] {
+  return rowText(row).match(/[HR]\d+_\d+;/g) ?? [];
+}
+
+function contentTokens(blocks: readonly BlockNode[]): string[] {
+  const out: string[] = [];
+  for (const b of blocks) {
+    if (b.kind === 'paragraph') out.push(...(paragraphText(b).match(/P\d+b?;/g) ?? []));
+    else if (b.kind === 'table') {
+      for (const r of b.rows) if (!r.isHeader) out.push(...rowTokens(r));
+    }
+  }
+  return out;
+}
+
+function expectedTokens(doc: FlowDocumentIR): string[] {
+  return doc.sections.flatMap((s) => contentTokens(s.blocks));
+}
+
+function pagesOf(doc: FlowDocumentIR, result: PaginatedDocumentIR) {
+  return result.pages.map((p) => ({ page: p, doc }));
+}
+
+function contentHeightOf(setup: PageSetup): number {
+  return Math.max(MIN_CONTENT_HEIGHT_PT, setup.heightPt - setup.marginsPt.top - setup.marginsPt.bottom);
+}
+
+function pageUsedPt(doc: FlowDocumentIR, blocks: readonly BlockNode[], footnoteIds: readonly string[]): number {
+  let used = blocks.reduce((a, b) => a + synthetic.measureBlockHeightPt(b, 0), 0);
+  for (const id of footnoteIds) {
+    const fn = doc.footnotes[id];
+    if (fn) used += fn.blocks.reduce((a, b) => a + synthetic.measureBlockHeightPt(b, 0), 0);
+  }
+  return used;
+}
+
+function nonEmptySectionIds(doc: FlowDocumentIR): string[] {
+  return doc.sections
+    .filter((s) => s.blocks.some((b) => b.kind !== 'pageBreak'))
+    .map((s) => s.id);
+}
+
+function byCheckpoint(observations: ReadonlyArray<Observation>): Map<string, unknown> {
+  return new Map(observations.map((o) => [o.checkpoint, o.value]));
+}
+
+const law = (statement: string, limits: string) => ({
+  statement,
+  authority: 'packages/paginator/src/paginate.ts#paginateDocument (page-builder contract; ECMA-376 §17.3.1 keepNext/pageBreakBefore, §17.4.49 tblHeader)',
+  limits,
+});
+
+const histories = { arbitrary: arbDoc, runs: 150, fixedSeeds: [1, 2024] };
+
+// ---- 1. conservation ------------------------------------------------------------------------
+
+oracleProperty({
+  id: 'paginator.conservation',
+  law: law(
+    'Every paragraph text token and every non-header table body row of the input appears exactly once across the output pages, in reading order.',
+    'Tokens are unique per paragraph/row; inline page breaks split a paragraph into pieces whose texts concatenate to the original.',
+  ),
+  histories,
+  model(spec: DocSpec) {
+    return expectedTokens(buildDoc(spec).doc);
+  },
+  driver(spec: DocSpec, observe) {
+    const { doc } = buildDoc(spec);
+    const result = paginateDocument(doc, synthetic);
+    observe('tokens', result.pages.flatMap((p) => contentTokens(p.blocks)));
+  },
+  check(_plan, observations: ReadonlyArray<Observation>, expected): Verdict {
+    return differs('tokens', 'content conserved in reading order', byCheckpoint(observations).get('tokens'), expected) ?? pass;
+  },
+});
+
+// ---- 2. vertical fit ------------------------------------------------------------------------
+
+oracleProperty({
+  id: 'paginator.vertical-fit',
+  law: law(
+    'Every page holding two or more blocks fits within its content height (blocks plus reserved footnotes); only a single atomic oversized block may overflow, alone.',
+    'Heights come from the synthetic adapter; footnote height is the sum of its blocks.',
+  ),
+  histories,
+  model: () => [] as string[],
+  driver(spec: DocSpec, observe) {
+    const { doc } = buildDoc(spec);
+    const result = paginateDocument(doc, synthetic);
+    const bad: string[] = [];
+    for (const { page } of pagesOf(doc, result)) {
+      if (page.blocks.length < 2) continue;
+      const limit = contentHeightOf(page.pageSetup);
+      const used = pageUsedPt(doc, page.blocks, page.footnoteIds);
+      if (used > limit) bad.push(`page ${page.pageNumber}: ${used} > ${limit}`);
+    }
+    observe('overfull', bad);
+  },
+  check(_plan, observations: ReadonlyArray<Observation>, expected): Verdict {
+    return differs('overfull', 'multi-block pages fit content height', byCheckpoint(observations).get('overfull'), expected) ?? pass;
+  },
+});
+
+// ---- 3. termination -------------------------------------------------------------------------
+
+oracleProperty({
+  id: 'paginator.termination',
+  law: law(
+    'Pagination always terminates, emits at least one page for every non-empty section, and never emits more pages than there are paragraph pieces, body rows and tables.',
+    'Includes oversized blocks, long keepNext chains, empty sections, nested page breaks and tall tables.',
+  ),
+  histories: { ...histories, runs: 200 },
+  model(spec: DocSpec) {
+    const { doc } = buildDoc(spec);
+    const tables = doc.sections.reduce((n, sec) => n + sec.blocks.filter((b) => b.kind === 'table').length, 0);
+    return { sections: nonEmptySectionIds(doc), maxPages: expectedTokens(doc).length + tables };
+  },
+  driver(spec: DocSpec, observe) {
+    const { doc } = buildDoc(spec);
+    const result = paginateDocument(doc, synthetic);
+    observe('sections', [...new Set(result.pages.map((p) => p.sectionId))]);
+    observe('pageCount', result.pages.length);
+    observe('sectionOrder', result.pages.map((p) => p.sectionId));
+  },
+  check(_plan, observations: ReadonlyArray<Observation>, expected): Verdict {
+    const e = expected as { sections: string[]; maxPages: number };
+    const m = byCheckpoint(observations);
+    const sectionsSeen = m.get('sections') as string[];
+    const count = m.get('pageCount') as number;
+    const order = m.get('sectionOrder') as string[];
+    const sectionIdsSorted = [...order].sort();
+    return (
+      differs('sections', 'every non-empty section gets pages', [...sectionsSeen].sort(), [...e.sections].sort()) ??
+      (count > e.maxPages
+        ? violation('pageCount', `more pages (${count}) than content units (${e.maxPages})`)
+        : undefined) ??
+      differs('sectionOrder', 'pages grouped by section in order', order, sectionIdsSorted) ??
+      pass
+    );
+  },
+});
+
+// ---- 4. tblHeader repetition ----------------------------------------------------------------
+
+oracleProperty({
+  id: 'paginator.header-repetition',
+  law: law(
+    'Every slice of a split table starts with that table’s leading isHeader rows, in order and still marked isHeader; the table is never lost.',
+    'Tables are generated with 0–2 leading header rows.',
+  ),
+  histories,
+  model(spec: DocSpec) {
+    const { tableHeaders } = buildDoc(spec);
+    return Object.fromEntries(tableHeaders);
+  },
+  driver(spec: DocSpec, observe) {
+    const { doc } = buildDoc(spec);
+    const result = paginateDocument(doc, synthetic);
+    const slices: { id: string; leading: string[]; bodyRows: number }[] = [];
+    const bodyRowsByTable: Record<string, number> = {};
+    for (const page of result.pages) {
+      for (const b of page.blocks) {
+        if (b.kind !== 'table') continue;
+        const leadingRows = [];
+        let i = 0;
+        while (i < b.rows.length && b.rows[i]!.isHeader) leadingRows.push(b.rows[i++]!);
+        const bodyRows = b.rows.length - leadingRows.length;
+        slices.push({ id: b.id ?? '?', leading: leadingRows.map((r) => rowTokens(r).join('')), bodyRows });
+        bodyRowsByTable[b.id ?? '?'] = (bodyRowsByTable[b.id ?? '?'] ?? 0) + bodyRows;
+      }
+    }
+    observe('slices', slices);
+    observe('bodyRows', bodyRowsByTable);
+  },
+  check(_plan, observations: ReadonlyArray<Observation>, expected): Verdict {
+    const exp = expected as Record<string, string[]>;
+    const m = byCheckpoint(observations);
+    const slices = m.get('slices') as { id: string; leading: string[]; bodyRows: number }[];
+    for (const s of slices) {
+      const want = exp[s.id];
+      const v = differs('slices', `slice of ${s.id} repeats its header rows`, s.leading, want);
+      if (v) return v;
+    }
+    return pass;
+  },
+});
+
+// ---- 5. page number / totalPages integrity --------------------------------------------------
+
+oracleProperty({
+  id: 'paginator.page-numbering',
+  law: law(
+    'totalPages equals pages.length on every page and pageNumber strictly increases by one, starting at the first section’s pageNumberStart (default 1).',
+    'pageNumberStart is only generated on the first section, so numbering stays monotone.',
+  ),
+  histories,
+  model(spec: DocSpec) {
+    return spec.pageNumberStart ?? 1;
+  },
+  driver(spec: DocSpec, observe) {
+    const { doc } = buildDoc(spec);
+    const result = paginateDocument(doc, synthetic);
+    observe('numbers', result.pages.map((p) => p.pageNumber));
+    observe('totals', result.pages.map((p) => p.totalPages));
+    observe('count', result.pages.length);
+  },
+  check(_plan, observations: ReadonlyArray<Observation>, expected): Verdict {
+    const m = byCheckpoint(observations);
+    const count = m.get('count') as number;
+    const start = expected as number;
+    return (
+      differs('numbers', 'sequential page numbers', m.get('numbers'), Array.from({ length: count }, (_, i) => start + i)) ??
+      differs('totals', 'totalPages stamped on every page', m.get('totals'), Array.from({ length: count }, () => count)) ??
+      pass
+    );
+  },
+});
+
+// ---- 6. footnote attachment -----------------------------------------------------------------
+
+oracleProperty({
+  id: 'paginator.footnote-attachment',
+  law: law(
+    'Each footnote referenced by the document is attached to exactly the page that holds its reference, once.',
+    'Footnote ids are unique per reference; reservation height is covered by the vertical-fit law.',
+  ),
+  histories,
+  model(spec: DocSpec) {
+    const { doc } = buildDoc(spec);
+    return Object.keys(doc.footnotes).sort();
+  },
+  driver(spec: DocSpec, observe) {
+    const { doc } = buildDoc(spec);
+    const result = paginateDocument(doc, synthetic);
+    const attached = result.pages.flatMap((p) => p.footnoteIds);
+    observe('attached', [...attached].sort());
+    const misplaced: string[] = [];
+    for (const p of result.pages) {
+      const refs = p.blocks
+        .filter((b): b is ParagraphBlock => b.kind === 'paragraph')
+        .flatMap((b) => b.children.filter((c) => c.kind === 'footnoteRef').map((c) => (c.kind === 'footnoteRef' ? c.noteId : '')));
+      if ([...refs].sort().join() !== [...p.footnoteIds].sort().join()) misplaced.push(`page ${p.pageNumber}`);
+    }
+    observe('misplaced', misplaced);
+  },
+  check(_plan, observations: ReadonlyArray<Observation>, expected): Verdict {
+    const m = byCheckpoint(observations);
+    return (
+      differs('attached', 'every footnote attached exactly once', m.get('attached'), expected) ??
+      differs('misplaced', 'footnotes live on the page of their reference', m.get('misplaced'), []) ??
+      pass
+    );
+  },
+});
