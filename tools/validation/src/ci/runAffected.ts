@@ -1,0 +1,505 @@
+#!/usr/bin/env bun
+/**
+ * Change-aware validation runner.
+ *
+ * Maps changed files to the checks they can actually affect, so pre-commit and
+ * nightly runs only pay for what a change could break:
+ *
+ *   bun tools/validation/src/ci/runAffected.ts --mode precommit [--dry-run]
+ *   bun tools/validation/src/ci/runAffected.ts --mode nightly --base <sha>
+ *   bun tools/validation/src/ci/runAffected.ts --mode nightly --all
+ *
+ * `planAffectedChecks` is pure and exported for unit tests; the CLI at the
+ * bottom is the only part that touches git or spawns processes.
+ */
+import { spawnSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+
+export type Mode = 'precommit' | 'nightly';
+
+export type Stage = 'typecheck' | 'unit' | 'tear' | 'spock' | 'coverage' | 'build' | 'oracle' | 'e2e';
+
+/** Topological order: cheap, dependency-free checks run before the slower ones. */
+const STAGE_ORDER: readonly Stage[] = [
+  'typecheck',
+  'unit',
+  'tear',
+  'spock',
+  'coverage',
+  'build',
+  'oracle',
+  'e2e',
+];
+
+export interface CheckStep {
+  /** Stable id: de-duplication key and the name used in the skipped list. */
+  readonly id: string;
+  readonly label: string;
+  readonly stage: Stage;
+  readonly command: string;
+  readonly args: readonly string[];
+}
+
+export interface AffectedPlan {
+  readonly checks: CheckStep[];
+  /** Ids of checks for this mode that the plan does not cover. */
+  readonly skipped: string[];
+  readonly reason: string;
+}
+
+type Area = 'core' | 'paginator' | 'renderer' | 'viewer' | 'specs' | 'validation';
+
+/** Process order of areas; keeps the plan deterministic regardless of file order. */
+const AREA_ORDER: readonly Area[] = ['core', 'paginator', 'renderer', 'viewer', 'specs', 'validation'];
+
+/** Root-level files whose change can alter every check: run the full suite. */
+const ROOT_CONFIG_FILES: ReadonlySet<string> = new Set([
+  'package.json',
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  'tsconfig.base.json',
+  'vitest.config.ts',
+]);
+
+/** Tooling directories whose change can alter what gets run: run the full suite. */
+const TOOLING_PREFIXES: readonly string[] = ['.github/', '.githooks/'];
+
+const AREA_PREFIXES: readonly (readonly [string, Area])[] = [
+  ['packages/core/', 'core'],
+  ['packages/paginator/', 'paginator'],
+  ['packages/renderer/', 'renderer'],
+  ['apps/viewer/', 'viewer'],
+  ['specs/', 'specs'],
+  ['tools/validation/', 'validation'],
+];
+
+/**
+ * A `<family>:all` check covers every `<family>:*` check in a plan, so the
+ * narrower ones are dropped when the broad one is present.
+ */
+const SUBSUMERS: readonly (readonly [prefix: string, allId: string])[] = [
+  ['typecheck:', 'typecheck:all'],
+  ['unit:', 'unit:all'],
+  ['tear:', 'tear:all'],
+  ['spock:', 'spock:all'],
+];
+
+const PACKAGE_FILTER: Readonly<Record<'core' | 'paginator' | 'renderer' | 'viewer' | 'validation', string>> = {
+  core: '@office-document-viewer/core',
+  paginator: '@office-document-viewer/paginator',
+  renderer: '@office-document-viewer/renderer',
+  viewer: '@office-document-viewer/viewer',
+  validation: '@office-document-viewer/validation',
+};
+
+const TEAR_TARGETS = {
+  coordinator: 'packages/core/tests/tear/coordinator.tear.ts',
+  assets: 'packages/renderer/tests/assets.tear.ts',
+} as const;
+
+function step(id: string, stage: Stage, label: string, args: readonly string[]): CheckStep {
+  return { id, stage, label, command: 'pnpm', args };
+}
+
+function typecheck(name: keyof typeof PACKAGE_FILTER): CheckStep {
+  return step(`typecheck:${name}`, 'typecheck', `${name} typecheck`, [
+    '--filter',
+    PACKAGE_FILTER[name],
+    'typecheck',
+  ]);
+}
+
+function unit(name: string, target: string): CheckStep {
+  return step(`unit:${name}`, 'unit', `${name} Vitest`, ['exec', 'vitest', 'run', '--maxWorkers=2', target]);
+}
+
+function tear(mode: Mode, name: keyof typeof TEAR_TARGETS): CheckStep {
+  const runs = mode === 'nightly' ? 500 : 40;
+  return {
+    id: `tear:${name}`,
+    stage: 'tear',
+    label: `${name} tear (${runs} runs)`,
+    command: 'pnpm',
+    args: ['exec', 'tear', 'test', TEAR_TARGETS[name], '--runs', String(runs)],
+  };
+}
+
+function spock(name: string): CheckStep {
+  return {
+    id: `spock:${name}`,
+    stage: 'spock',
+    label: `spock ${name}`,
+    command: 'pnpm',
+    args: ['exec', 'spock', 'check', '--workers', '2', `specs/${name}.spock`],
+  };
+}
+
+const SPOCK_ALL = step('spock:all', 'spock', 'spock check (all specs)', [
+  'exec',
+  'spock',
+  'check',
+  '--workers',
+  '2',
+  'specs/',
+]);
+
+const SPOCK_TRACE = unit('spock-trace', 'packages/core/tests/tear/spock-trace.test.ts');
+
+const COVERAGE = step('coverage', 'coverage', 'coverage gate', ['run', 'validate:coverage']);
+const BUILD = step('build', 'build', 'build (all packages)', ['run', 'build']);
+const ORACLE = step('oracle', 'oracle', 'LibreOffice oracle', ['run', 'validate:oracle']);
+const E2E = step('e2e', 'e2e', 'viewer E2E (Playwright)', ['run', 'test:e2e']);
+
+function areaChecks(area: Area, mode: Mode): CheckStep[] {
+  const nightly = mode === 'nightly';
+  switch (area) {
+    case 'core':
+      return [
+        typecheck('core'),
+        unit('core', 'packages/core/tests'),
+        tear(mode, 'coordinator'),
+        spock('load_coordinator'),
+        COVERAGE,
+        ...(nightly ? [BUILD, ORACLE, E2E] : []),
+      ];
+    case 'paginator':
+      return [
+        typecheck('paginator'),
+        unit('paginator', 'packages/paginator/tests'),
+        spock('paginator'),
+        ...(nightly ? [BUILD, E2E] : []),
+      ];
+    case 'renderer':
+      return [
+        typecheck('renderer'),
+        unit('renderer', 'packages/renderer/tests'),
+        tear(mode, 'assets'),
+        spock('asset_registry'),
+        ...(nightly ? [BUILD, ORACLE, E2E] : []),
+      ];
+    case 'viewer':
+      // Precommit stays browser-free: the viewer typecheck is the only cheap gate.
+      return nightly ? [BUILD, E2E] : [typecheck('viewer')];
+    case 'specs':
+      return [SPOCK_ALL, SPOCK_TRACE];
+    case 'validation':
+      return [
+        typecheck('validation'),
+        unit('validation', 'tools/validation/tests'),
+        COVERAGE,
+        ...(nightly ? [ORACLE] : []),
+      ];
+  }
+}
+
+/** The complete suite for a mode: what runs when the change could affect anything. */
+export function fullSuite(mode: Mode): CheckStep[] {
+  const nightly = mode === 'nightly';
+  const checks: CheckStep[] = [
+    step('typecheck:all', 'typecheck', 'workspace typecheck', ['typecheck']),
+    step('unit:all', 'unit', 'full Vitest suite', ['test']),
+    step('tear:all', 'tear', nightly ? 'tear (500 runs)' : 'tear (40 runs)', [
+      'run',
+      nightly ? 'test:tear:deep' : 'test:tear',
+    ]),
+    SPOCK_ALL,
+    COVERAGE,
+  ];
+  return nightly ? [...checks, BUILD, ORACLE, E2E] : checks;
+}
+
+export function fullPlan(mode: Mode, reason: string): AffectedPlan {
+  const checks = fullSuite(mode);
+  return { checks, skipped: skippedIds(checks, mode), reason };
+}
+
+/** Every area-level check for a mode, minus the `:all` aggregates (covered by their parts). */
+function universe(mode: Mode): CheckStep[] {
+  const byId = new Map<string, CheckStep>();
+  for (const area of AREA_ORDER) {
+    for (const check of areaChecks(area, mode)) {
+      if (SUBSUMERS.some(([, allId]) => allId === check.id)) continue;
+      if (!byId.has(check.id)) byId.set(check.id, check);
+    }
+  }
+  return [...byId.values()];
+}
+
+function isCovered(id: string, selected: ReadonlySet<string>): boolean {
+  if (selected.has(id)) return true;
+  return SUBSUMERS.some(([prefix, allId]) => id.startsWith(prefix) && id !== allId && selected.has(allId));
+}
+
+function skippedIds(checks: readonly CheckStep[], mode: Mode): string[] {
+  const selected = new Set(checks.map((check) => check.id));
+  return universe(mode)
+    .filter((check) => !isCovered(check.id, selected))
+    .sort((a, b) => stageRank(a.stage) - stageRank(b.stage))
+    .map((check) => check.id);
+}
+
+function stageRank(stage: Stage): number {
+  return STAGE_ORDER.indexOf(stage);
+}
+
+export function normalizePath(file: string): string {
+  return file.trim().replace(/\\/g, '/').replace(/^\.\//, '');
+}
+
+type Classification =
+  | { readonly kind: 'full' }
+  | { readonly kind: 'docs' }
+  | { readonly kind: 'area'; readonly area: Area }
+  | { readonly kind: 'unknown' };
+
+export function classify(file: string): Classification {
+  const path = normalizePath(file);
+  if (ROOT_CONFIG_FILES.has(path) || TOOLING_PREFIXES.some((prefix) => path.startsWith(prefix))) {
+    return { kind: 'full' };
+  }
+  if (path === '.gitignore' || path.toLowerCase().endsWith('.md') || path.startsWith('research/')) {
+    return { kind: 'docs' };
+  }
+  const hit = AREA_PREFIXES.find(([prefix]) => path.startsWith(prefix));
+  if (hit) return { kind: 'area', area: hit[1] };
+  return { kind: 'unknown' };
+}
+
+/**
+ * Pure planner: which checks a set of changed files can affect in a given mode.
+ * Unmapped paths fall back to the full suite rather than silently skipping.
+ */
+export function planAffectedChecks(changedFiles: readonly string[], mode: Mode): AffectedPlan {
+  const files = [...new Set(changedFiles.map(normalizePath).filter((file) => file.length > 0))].sort();
+  if (files.length === 0) {
+    return { checks: [], skipped: skippedIds([], mode), reason: 'no changed files' };
+  }
+
+  const fullTriggers: string[] = [];
+  const unmapped: string[] = [];
+  const areas = new Set<Area>();
+  for (const file of files) {
+    const result = classify(file);
+    if (result.kind === 'full') fullTriggers.push(file);
+    else if (result.kind === 'area') areas.add(result.area);
+    else if (result.kind === 'unknown') unmapped.push(file);
+  }
+
+  if (fullTriggers.length > 0) {
+    return fullPlan(mode, `root/tooling config changed (${fullTriggers.join(', ')}): full ${mode} suite`);
+  }
+  if (unmapped.length > 0) {
+    return fullPlan(mode, `unmapped path(s) (${unmapped.join(', ')}): full ${mode} suite`);
+  }
+  if (areas.size === 0) {
+    return { checks: [], skipped: skippedIds([], mode), reason: 'docs/research only: nothing to run' };
+  }
+
+  const byId = new Map<string, CheckStep>();
+  for (const area of AREA_ORDER) {
+    if (!areas.has(area)) continue;
+    for (const check of areaChecks(area, mode)) {
+      if (!byId.has(check.id)) byId.set(check.id, check);
+    }
+  }
+  for (const [prefix, allId] of SUBSUMERS) {
+    if (!byId.has(allId)) continue;
+    for (const id of [...byId.keys()]) {
+      if (id !== allId && id.startsWith(prefix)) byId.delete(id);
+    }
+  }
+
+  const checks = [...byId.values()].sort((a, b) => stageRank(a.stage) - stageRank(b.stage));
+  return {
+    checks,
+    skipped: skippedIds(checks, mode),
+    reason: `affected areas: ${AREA_ORDER.filter((area) => areas.has(area)).join(', ')}`,
+  };
+}
+
+/* ------------------------------------------------------------------ CLI -- */
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+
+type DiffResult =
+  | { readonly kind: 'files'; readonly files: readonly string[]; readonly source: string }
+  | { readonly kind: 'fallback'; readonly reason: string };
+
+/** Splits `-z` git output (NUL-terminated entries) and drops empties. */
+function splitNul(output: string): string[] {
+  return output.split('\0').filter((entry) => entry.length > 0);
+}
+
+/** Parses `git status --porcelain -z`: `XY path`, with renames followed by an extra original-path token. */
+export function parsePorcelainZ(output: string): string[] {
+  const tokens = output.split('\0');
+  const files: string[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const entry = tokens[i] ?? '';
+    if (entry.length < 4) continue;
+    const code = entry.slice(0, 2);
+    files.push(entry.slice(3));
+    if (code.startsWith('R') || code.startsWith('C')) i++;
+  }
+  return files;
+}
+
+function git(args: readonly string[]): { ok: true; stdout: string } | { ok: false; error: string } {
+  const result = spawnSync('git', [...args], { cwd: REPO_ROOT, encoding: 'utf8' });
+  if (result.error) return { ok: false, error: result.error.message };
+  if (result.status !== 0) {
+    const firstLine = result.stderr.trim().split('\n')[0] ?? '';
+    return { ok: false, error: firstLine || `git exited ${result.status}` };
+  }
+  return { ok: true, stdout: result.stdout };
+}
+
+function resolveChangedFiles(mode: Mode, base: string | undefined, all: boolean): DiffResult {
+  if (all) return { kind: 'fallback', reason: '--all requested' };
+
+  if (mode === 'nightly') {
+    if (base === undefined || base === '') return { kind: 'fallback', reason: 'no --base given' };
+    const diff = git(['diff', '--name-only', '-z', `${base}...HEAD`]);
+    if (!diff.ok) return { kind: 'fallback', reason: `could not diff against ${base} (${diff.error})` };
+    return { kind: 'files', files: splitNul(diff.stdout), source: `git diff ${base}...HEAD` };
+  }
+
+  const staged = git(['diff', '--cached', '--name-only', '-z']);
+  if (!staged.ok) return { kind: 'fallback', reason: `could not read staged files (${staged.error})` };
+  const stagedFiles = splitNul(staged.stdout);
+  if (stagedFiles.length > 0) {
+    return { kind: 'files', files: stagedFiles, source: 'git diff --cached' };
+  }
+
+  const status = git(['status', '--porcelain', '-z', '--untracked-files=all']);
+  if (!status.ok) return { kind: 'fallback', reason: `could not read working tree (${status.error})` };
+  return { kind: 'files', files: parsePorcelainZ(status.stdout), source: 'git status --porcelain' };
+}
+
+function isMode(value: string): value is Mode {
+  return value === 'precommit' || value === 'nightly';
+}
+
+const USAGE = `Usage: bun tools/validation/src/ci/runAffected.ts --mode precommit|nightly [options]
+
+Options:
+  --mode <precommit|nightly>  Which suite to plan (default: precommit)
+  --base <sha>                nightly only: diff base...HEAD; omitted -> full suite
+  --all                       Ignore changes and run the full suite for the mode
+  --dry-run                   Print the plan without running anything
+  -h, --help                  Show this help`;
+
+function printPlan(
+  plan: AffectedPlan,
+  mode: Mode,
+  changedFiles: readonly string[] | undefined,
+  source: string,
+): void {
+  console.log(`== Mode: ${mode}  (${source})`);
+  console.log(`== Changed files${changedFiles ? ` (${changedFiles.length})` : ''}:`);
+  if (changedFiles === undefined) console.log('  (not inspected)');
+  else if (changedFiles.length === 0) console.log('  (none)');
+  else for (const file of changedFiles) console.log(`  - ${file}`);
+
+  console.log(`== Running checks (${plan.checks.length}): ${plan.reason}`);
+  if (plan.checks.length === 0) console.log('  (none)');
+  plan.checks.forEach((check, index) => {
+    console.log(`  ${index + 1}. ${check.label}  -> ${check.command} ${check.args.join(' ')}`);
+  });
+
+  console.log(`== Skipped checks (${plan.skipped.length}):`);
+  console.log(plan.skipped.length === 0 ? '  (none)' : `  ${plan.skipped.join(', ')}`);
+}
+
+export function main(argv: readonly string[]): number {
+  let values: { mode?: string; base?: string; all?: boolean; 'dry-run'?: boolean; help?: boolean };
+  try {
+    ({ values } = parseArgs({
+      args: [...argv],
+      options: {
+        mode: { type: 'string' },
+        base: { type: 'string' },
+        all: { type: 'boolean' },
+        'dry-run': { type: 'boolean' },
+        help: { type: 'boolean', short: 'h' },
+      },
+      strict: true,
+      allowPositionals: false,
+    }));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    console.error(USAGE);
+    return 2;
+  }
+
+  if (values.help) {
+    console.log(USAGE);
+    return 0;
+  }
+
+  const modeArg = values.mode ?? 'precommit';
+  if (!isMode(modeArg)) {
+    console.error(`Unknown --mode "${modeArg}" (expected precommit or nightly)`);
+    return 2;
+  }
+  const mode: Mode = modeArg;
+  if (values.base !== undefined && mode !== 'nightly') {
+    console.error('--base is only valid with --mode nightly');
+    return 2;
+  }
+
+  const diff = resolveChangedFiles(mode, values.base, values.all === true);
+  if (diff.kind === 'fallback') {
+    const plan = fullPlan(mode, `${diff.reason}: full ${mode} suite`);
+    printPlan(plan, mode, undefined, 'full suite');
+    return runPlan(plan, values['dry-run'] === true);
+  }
+
+  const plan = planAffectedChecks(diff.files, mode);
+  printPlan(plan, mode, diff.files, diff.source);
+  return runPlan(plan, values['dry-run'] === true);
+}
+
+function runPlan(plan: AffectedPlan, dryRun: boolean): number {
+  if (dryRun) {
+    console.log('== Dry run: nothing executed.');
+    return 0;
+  }
+  if (plan.checks.length === 0) {
+    console.log('== Nothing to run.');
+    return 0;
+  }
+
+  const total = plan.checks.length;
+  for (const [index, check] of plan.checks.entries()) {
+    console.log(`\n>> [${index + 1}/${total}] ${check.label}`);
+    const result = spawnSync(check.command, [...check.args], { cwd: REPO_ROOT, stdio: 'inherit' });
+    if (result.error) {
+      console.error(`xx ${check.label}: could not start (${result.error.message})`);
+      return 1;
+    }
+    if (result.status !== 0) {
+      console.error(`xx ${check.label} failed (${result.status === null ? `signal ${result.signal}` : `exit ${result.status}`})`);
+      return result.status ?? 1;
+    }
+  }
+  console.log(`\n== All ${total} affected check(s) passed.`);
+  return 0;
+}
+
+function isEntrypoint(): boolean {
+  const script = process.argv[1];
+  if (script === undefined) return false;
+  try {
+    return realpathSync(resolve(script)) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isEntrypoint()) {
+  process.exitCode = main(process.argv.slice(2));
+}

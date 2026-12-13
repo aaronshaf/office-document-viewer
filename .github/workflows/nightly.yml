@@ -20,6 +20,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          # Full history, so the last validated SHA is reachable for `git diff base...HEAD`.
+          fetch-depth: 0
 
       - name: Skip if HEAD was already validated
         id: check
@@ -32,11 +35,16 @@ jobs:
           STATE_FILE="$CACHE_DIR/odv-nightly-last-sha"
           HEAD_SHA="$(git rev-parse HEAD)"
           SKIP="false"
-          if [ "$EVENT_NAME" != "workflow_dispatch" ] && [ -f "$STATE_FILE" ] && [ "$(cat "$STATE_FILE")" = "$HEAD_SHA" ]; then
-            SKIP="true"
-            echo "HEAD $HEAD_SHA already passed nightly validation; skipping."
+          BASE_SHA=""
+          if [ "$EVENT_NAME" != "workflow_dispatch" ] && [ -f "$STATE_FILE" ]; then
+            BASE_SHA="$(cat "$STATE_FILE")"
+            if [ "$BASE_SHA" = "$HEAD_SHA" ]; then
+              SKIP="true"
+              echo "HEAD $HEAD_SHA already passed nightly validation; skipping."
+            fi
           fi
           echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
+          echo "base=$BASE_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Set up pnpm
         if: ${{ steps.check.outputs.skip == 'false' }}
@@ -57,9 +65,19 @@ jobs:
         if: ${{ steps.check.outputs.skip == 'false' }}
         run: pnpm --filter @office-document-viewer/viewer exec playwright install chromium
 
-      - name: Run nightly validation
+      - name: Run affected nightly validation
         if: ${{ steps.check.outputs.skip == 'false' }}
-        run: pnpm validate:nightly
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ steps.check.outputs.base }}
+        run: |
+          set -euo pipefail
+          # Manual dispatch, or no cached SHA yet: run the full nightly suite.
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -z "$BASE_SHA" ]; then
+            pnpm validate:affected --mode nightly --all
+          else
+            pnpm validate:affected --mode nightly --base "$BASE_SHA"
+          fi
 
       - name: Record validated SHA
         if: ${{ success() && steps.check.outputs.skip == 'false' }}

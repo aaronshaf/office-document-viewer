@@ -21,8 +21,9 @@
     "validate:coverage": "bun tools/validation/src/coverage/runCoverage.ts",
     "validate:oracle": "bun tools/validation/src/oracle/runOracle.ts",
     "test:e2e": "pnpm --filter @office-document-viewer/viewer test:e2e",
-    "validate:precommit": "pnpm typecheck && pnpm test && pnpm test:tear && pnpm test:spock && pnpm validate:coverage",
-    "validate:nightly": "pnpm typecheck && pnpm test && pnpm test:tear:deep && pnpm test:spock && pnpm validate:coverage && pnpm build && pnpm validate:oracle && pnpm test:e2e",
+    "validate:affected": "bun tools/validation/src/ci/runAffected.ts",
+    "validate:precommit": "pnpm validate:affected --mode precommit",
+    "validate:nightly": "pnpm validate:affected --mode nightly --all",
     "hooks:install": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
