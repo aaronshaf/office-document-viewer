@@ -4,6 +4,7 @@ import type {
   BlockNode,
   FlowDocumentIR,
   FootnoteEntry,
+  InlineNode,
   PageSetup,
   ParagraphBlock,
   TableBlock,
@@ -28,6 +29,15 @@ const CELL_CHARS_PER_LINE = 20;
 
 function paragraphText(p: ParagraphBlock): string {
   return p.children.map((c) => (c.kind === 'text' ? c.text : '')).join('');
+}
+
+function collectFootnoteRefIds(nodes: readonly InlineNode[]): string[] {
+  const out: string[] = [];
+  for (const n of nodes) {
+    if (n.kind === 'footnoteRef' && n.noteKind === 'footnote') out.push(n.noteId);
+    else if (n.kind === 'hyperlink') out.push(...collectFootnoteRefIds(n.children));
+  }
+  return out;
 }
 
 function paragraphLines(p: ParagraphBlock): number[] {
@@ -68,6 +78,9 @@ type BlockSpec =
       readonly pageBreakBefore: boolean;
       readonly split: boolean;
       readonly footnote: boolean;
+      readonly footnoteInLink: boolean;
+      readonly endnoteRef: boolean;
+      readonly doubleInlineBreak: boolean;
     }
   | { readonly k: 'br' }
   | {
@@ -96,6 +109,9 @@ const arbBlock: fc.Arbitrary<BlockSpec> = fc.oneof(
     pageBreakBefore: fc.boolean(),
     split: fc.boolean(),
     footnote: fc.boolean(),
+    footnoteInLink: fc.boolean(),
+    endnoteRef: fc.boolean(),
+    doubleInlineBreak: fc.boolean(),
   }) },
   { weight: 1, arbitrary: fc.constant({ k: 'br' as const }) },
   { weight: 3, arbitrary: fc.record({
@@ -154,23 +170,42 @@ function buildDoc(spec: DocSpec): Built {
       const n = counter++;
       if (b.k === 'br') return { kind: 'pageBreak' };
       if (b.k === 'p') {
-        const children: ParagraphBlock['children'][number][] = [text(fill(`P${n};`, b.len))];
-        if (b.split) children.push({ kind: 'break', breakType: 'page' }, text(fill(`P${n}b;`, 20)));
-        if (b.footnote) {
-          const id = `fn${n}`;
-          children.push({ kind: 'footnoteRef', noteId: id, noteKind: 'footnote', marker: '1' });
-          footnotes[id] = {
-            id,
-            kind: 'footnote',
-            blocks: [
-              {
-                kind: 'paragraph',
-                style: {},
-                pagination: {},
-                children: [text(fill(`F${n};`, 40))],
-              },
+        let children: ParagraphBlock['children'][number][] = [text(fill(`P${n};`, b.len))];
+        if (b.split) {
+          children.push({ kind: 'break', breakType: 'page' });
+          if (b.doubleInlineBreak) children.push({ kind: 'break', breakType: 'page' });
+          children.push(text(fill(`P${n}b;`, 20)));
+        }
+        const noteId = `fn${n}`;
+        const footnoteEntry: FootnoteEntry = {
+          id: noteId,
+          kind: 'footnote',
+          blocks: [
+            {
+              kind: 'paragraph',
+              style: {},
+              pagination: {},
+              children: [text(fill(`F${n};`, 40))],
+            },
+          ],
+        };
+        if (b.footnote && !b.footnoteInLink) {
+          children.push({ kind: 'footnoteRef', noteId, noteKind: 'footnote', marker: '1' });
+          footnotes[noteId] = footnoteEntry;
+        }
+        if (b.footnoteInLink) {
+          children.push({
+            kind: 'hyperlink',
+            href: `https://example.test/${n}`,
+            children: [
+              text(fill(`L${n};`, Math.min(b.len, 24))),
+              { kind: 'footnoteRef', noteId, noteKind: 'footnote', marker: '1' },
             ],
-          };
+          });
+          footnotes[noteId] = footnoteEntry;
+        }
+        if (b.endnoteRef) {
+          children.push({ kind: 'footnoteRef', noteId: `en${n}`, noteKind: 'endnote', marker: 'i' });
         }
         return {
           kind: 'paragraph',
@@ -607,7 +642,7 @@ oracleProperty({
     for (const p of result.pages) {
       const refs = p.blocks
         .filter((b): b is ParagraphBlock => b.kind === 'paragraph')
-        .flatMap((b) => b.children.filter((c) => c.kind === 'footnoteRef').map((c) => (c.kind === 'footnoteRef' ? c.noteId : '')));
+        .flatMap((b) => collectFootnoteRefIds(b.children));
       if ([...refs].sort().join() !== [...p.footnoteIds].sort().join()) misplaced.push(`page ${p.pageNumber}`);
     }
     observe('misplaced', misplaced);
