@@ -1,6 +1,6 @@
 # Public Academic Corpus: Sources and Attribution
 
-These 21 real-world documents are third-party public files used as **validation fixtures** for the
+These 33 real-world documents are third-party public files used as **validation fixtures** for the
 ODV parser and renderer. They are not part of the product. Each row names the upstream project,
 its license, and the academic or Office features the file exercises.
 
@@ -33,7 +33,33 @@ oracle) and `tools/validation/src/coverage/runCoverage.ts` (IR coverage).
 | `pandoc-lecture-images.pptx` | PPTX | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | Themed lecture deck with images |
 | `pandoc-lecture-endnotes.pptx` | PPTX | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | Themed lecture deck with slide endnotes |
 
+## LibreOffice/core fixtures (MPL-2.0)
+
+These 12 files are test fixtures from the `LibreOffice/core` project, licensed under the
+Mozilla Public License 2.0 (MPL-2.0). The `lo-*.docx` files come from
+`sw/qa/extras/ooxmlexport/data/` (Writer OOXML export tests). The `lo-*.odp` files come from
+`sd/qa/unit/data/odp/` (Impress unit tests). Each is used only as a validation input.
+
+| File | Format | Upstream repo / author | License & attribution | Academic features exercised |
+|---|---|---|---|---|
+| `lo-equation-scientific-numbering.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | OMML scientific equations with equation numbering |
+| `lo-equation-captions.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Equation captions (caption fields attached to display equations) |
+| `lo-math-accents.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | OMML math accents (hats, bars, tildes over symbols) |
+| `lo-math-delimiters.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | OMML delimiters (parentheses, brackets, braces, absolute value) |
+| `lo-math-escaping.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | OMML character escaping inside equations |
+| `lo-table-captions.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Table captions |
+| `lo-footnote.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Footnotes |
+| `lo-slides-16-9.odp` | ODP | `LibreOffice/core` (`sd/qa/unit/data/odp/`), LibreOffice contributors | MPL-2.0 | 16:9 widescreen slide size |
+| `lo-slides-background.odp` | ODP | `LibreOffice/core` (`sd/qa/unit/data/odp/`), LibreOffice contributors | MPL-2.0 | Slide and page backgrounds |
+| `lo-slides-table-fill.odp` | ODP | `LibreOffice/core` (`sd/qa/unit/data/odp/`), LibreOffice contributors | MPL-2.0 | Table cell fill colours |
+| `lo-slides-cellspan.odp` | ODP | `LibreOffice/core` (`sd/qa/unit/data/odp/`), LibreOffice contributors | MPL-2.0 | Merged table cells (cell spans) |
+| `lo-slides-svg-image.odp` | ODP | `LibreOffice/core` (`sd/qa/unit/data/odp/`), LibreOffice contributors | MPL-2.0 | Embedded SVG image |
+
 ## Licensing notes
+
+- **`lo-*` fixtures** come from `LibreOffice/core` under MPL-2.0. MPL-2.0 is file-level copyleft: the
+  files stay under MPL-2.0 and any modified copies must remain available under MPL-2.0. They are used
+  only as validation inputs.
 
 - **`ucl-thesis-template.docx`** is licensed CC BY-NC-SA 4.0: attribution is required, commercial
   use is not permitted, and derivatives must share alike. It is kept here for validation only.
@@ -43,10 +69,12 @@ oracle) and `tools/validation/src/coverage/runCoverage.ts` (IR coverage).
 
 ## Showcase copies
 
-Four of these files are also copied to `apps/viewer/public/test-documents/` so they can be opened
+Six of these files are also copied to `apps/viewer/public/test-documents/` so they can be opened
 in the viewer:
 
 - `ucl-thesis-template.docx`
 - `bme-engineering-thesis.docx`
 - `libreoffice-thesis.odt`
 - `pandoc-lecture-speaker-notes.pptx`
+- `lo-equation-captions.docx`
+- `lo-slides-cellspan.odp`

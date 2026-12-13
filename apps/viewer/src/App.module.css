@@ -835,6 +835,125 @@ button[data-integrity-grade='degraded'] .integrityDot {
   font-variant-numeric: tabular-nums;
 }
 
+/* Academic index jump highlight (rendered document nodes live inside `.stage`). */
+:global(.odv-jump-flash) {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 2px;
+  animation: odvJumpFlash 1.2s ease-out;
+}
+
+@keyframes odvJumpFlash {
+  0% {
+    outline-color: var(--color-accent);
+    box-shadow: 0 0 0 4px var(--color-accent-soft);
+  }
+  100% {
+    outline-color: transparent;
+    box-shadow: none;
+  }
+}
+
+/* ---------- Fullscreen presentation overlay ---------- */
+
+.presentationOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  background: #0b0f14;
+  color: #f4f6f8;
+}
+
+.presentationSlideRegion {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 24px 8px;
+}
+
+.presentationSlideHost {
+  --odv-page-bg: #ffffff;
+  --odv-text-color: #1f2328;
+  --odv-border-color: #d0d7de;
+  color: var(--odv-text-color);
+  background: var(--odv-page-bg);
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.55);
+  border-radius: 4px;
+}
+
+.presentationSlideHost :global(.odv-slide-number),
+.presentationSlideHost :global(.odv-slide-speaker-notes) {
+  display: none !important;
+}
+
+.presentationNotesDrawer {
+  flex: none;
+  max-height: 28vh;
+  overflow-y: auto;
+  margin: 0 24px 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid #3d4f63;
+  background: #151c26;
+  color: #e8edf2;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.presentationNotesTitle {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9fb0c3;
+}
+
+.presentationBar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 14px;
+  padding: 12px 20px 16px;
+  background: #121820;
+  border-top: 1px solid #2a3645;
+}
+
+.presentationBar .button {
+  background: #1a2430;
+  border-color: #3d4f63;
+  color: #f4f6f8;
+}
+
+.presentationBar .button:hover:not(:disabled) {
+  border-color: #6eb3ff;
+  color: #9fd0ff;
+  background: #1f2d3d;
+}
+
+.presentationBar .button:disabled {
+  opacity: 0.4;
+}
+
+.presentationBar .slideCounter {
+  color: #e8edf2;
+}
+
+.presentationBar .button[aria-pressed='true'] {
+  background: #2563eb;
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 860px) {
@@ -902,7 +1021,8 @@ button[data-integrity-grade='degraded'] .integrityDot {
   .notePopover,
   .footnotePopover,
   .slideControls,
-  .sidebarTabList {
+  .sidebarTabList,
+  .presentationOverlay {
     display: none !important;
   }
 }

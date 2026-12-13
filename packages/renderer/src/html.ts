@@ -228,7 +228,9 @@ function runStyleCss(style: RunStyle, fonts: readonly FontDescriptor[] | undefin
   }
   if (style.direction !== undefined) {
     parts.push(`direction: ${style.direction}`);
-    parts.push('unicode-bidi: isolate');
+    parts.push(style.bidiOverride ? 'unicode-bidi: bidi-override' : 'unicode-bidi: isolate');
+  } else if (style.bidiOverride) {
+    parts.push('unicode-bidi: bidi-override');
   }
   return parts.join('; ');
 }
@@ -479,9 +481,23 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
         node.crop !== undefined
           ? `inset(${node.crop.topPct}% ${node.crop.rightPct}% ${node.crop.bottomPct}% ${node.crop.leftPct}%)`
           : undefined;
+      const layoutClasses: string[] = ['odv-image'];
+      if (node.layout?.wrap === 'topAndBottom') {
+        layoutClasses.push('odv-image-block');
+        if (node.layout.align === 'center') {
+          layoutClasses.push('odv-image-align-center');
+        } else if (node.layout.align === 'right') {
+          layoutClasses.push('odv-image-align-right');
+        }
+      } else if (node.layout?.wrap === 'square') {
+        layoutClasses.push(
+          node.layout.align === 'right' ? 'odv-image-float-right' : 'odv-image-float-left',
+        );
+      }
+      const imgClass = layoutClasses.join(' ');
       const titleAttr = node.title !== undefined ? ` title="${escapeAttr(node.title)}"` : '';
       if (src !== undefined) {
-        return `<img class="odv-image" src="${escapeAttr(src)}" alt="${escapeAttr(node.alt)}"${titleAttr}${styleAttr({
+        return `<img class="${imgClass}" src="${escapeAttr(src)}" alt="${escapeAttr(node.alt)}"${titleAttr}${styleAttr({
           width: w,
           height: h,
           transform,
@@ -490,7 +506,7 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       }
       const pw = w ?? pt(48);
       const ph = h ?? pt(48);
-      return `<span class="odv-image odv-image-placeholder"${styleAttr({
+      return `<span class="${imgClass} odv-image-placeholder"${styleAttr({
         width: pw,
         height: ph,
         'line-height': ph,

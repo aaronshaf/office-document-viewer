@@ -84,7 +84,7 @@ function extOf(label: string): string {
  */
 function safeStem(label: string): string {
   return label
-    .replace(/\.(docx|odt|pptx)$/i, '')
+    .replace(/\.(docx|odt|pptx|odp)$/i, '')
     .replace(/\//g, '_')
     .replace(/[^\w.-]+/g, '_');
 }
@@ -136,7 +136,7 @@ function ensureOracle(bytes: Uint8Array, label: string): OracleArtifacts {
     const pdf =
       existsSync(pdfPath) ?
         pdfPath
-      : join(work, docName.replace(/\.(docx|odt|pptx)$/i, '.pdf'));
+      : join(work, docName.replace(/\.(docx|odt|pptx|odp)$/i, '.pdf'));
     if (!existsSync(pdf)) {
       const pdfs = readdirSync(work).filter((f) => f.endsWith('.pdf'));
       if (pdfs.length === 0) throw new Error('LibreOffice did not produce a PDF');
@@ -274,7 +274,11 @@ function countStructure(doc: ReturnType<typeof parseDocument>): StructureCounts 
 
 function renderOdvHtml(bytes: Uint8Array): { html: string; text: string; structure: StructureCounts } {
   const doc = parseDocument(bytes);
-  const { html } = renderDocumentToHtml(doc, { mode: 'reflow' });
+  // Flow documents render as page sheets so running headers, footers, footnotes and endnotes
+  // are part of the text compared against the LibreOffice PDF. `reflow` drops headers and footers.
+  // Presentations have no page sheet, so they keep the reflow layout.
+  const mode = doc.kind === 'flow' ? 'page-sheet' : 'reflow';
+  const { html } = renderDocumentToHtml(doc, { mode });
   return { html, text: stripHtmlToText(html), structure: countStructure(doc) };
 }
 
@@ -307,8 +311,10 @@ export const RECALL_FLOORS: Readonly<Record<string, number>> = {
   'academic/pandoc-mendeley-citations.docx': 95,
   'academic/pandoc-sdt-in-footnote.docx': 92,
   'academic/pandoc-comments.docx': 95,
+  'academic/lo-equation-captions.docx': 90,
   'english-en.docx': 95,
   'test1.docx': 92,
+  'test1.odt': 95,
 };
 
 /** Global floor applied to every measured document that has no entry in {@link RECALL_FLOORS}. */
@@ -375,9 +381,10 @@ export function runOracle(argv: readonly string[] = process.argv.slice(2)): numb
     try {
       oracle = ensureOracle(input.bytes, input.label);
     } catch (error) {
-      // Only .pptx may degrade gracefully: Debian/Ubuntu ship Impress as a separate package
-      // (libreoffice-impress), so a Writer-only install cannot open presentations at all.
-      if (extOf(input.label) !== '.pptx') throw error;
+      // Only presentations may degrade gracefully: Debian/Ubuntu ship Impress as a separate package
+      // (libreoffice-impress), so a Writer-only install cannot open .pptx or .odp files at all.
+      const ext = extOf(input.label);
+      if (ext !== '.pptx' && ext !== '.odp') throw error;
       oracleNote = 'LibreOffice could not open this presentation (is libreoffice-impress installed?)';
     }
     const odv = renderOdvHtml(input.bytes);

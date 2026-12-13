@@ -100,6 +100,33 @@ test.describe('academic corpus', () => {
     await expectNoSeriousAxeViolations(page, 'ucl-thesis-template.docx');
   });
 
+  test('bme-engineering-thesis.docx — academic index tab scrolls to figures and tables', async ({
+    page,
+  }) => {
+    await openDocument(page, 'bme-engineering-thesis.docx');
+
+    const sidebar = page.getByRole('complementary', { name: 'Document outline' });
+    const indexTab = sidebar.getByRole('tab', { name: /^Index \(\d+\)$/ });
+    await expect(indexTab).toBeVisible();
+    await indexTab.click();
+    await expect(indexTab).toHaveAttribute('aria-selected', 'true');
+
+    const figureItem = sidebar.getByRole('button', { name: /^Figure 1:/ });
+    await expect(figureItem).toBeVisible();
+    const tableItem = sidebar.getByRole('button', { name: /^Table 1:/ });
+    await expect(tableItem).toBeVisible();
+
+    await figureItem.click();
+    await expect(page.locator('[data-testid="document-stage"] .odv-jump-flash')).toHaveCount(1, {
+      timeout: 3000,
+    });
+
+    await tableItem.click();
+    await expect(page.locator('[data-testid="document-stage"] .odv-jump-flash')).toHaveCount(1, {
+      timeout: 3000,
+    });
+  });
+
   test('bme-engineering-thesis.docx — markup comments, footnote popover, axe', async ({ page }) => {
     const stage = await openDocument(page, 'bme-engineering-thesis.docx');
 
@@ -194,5 +221,48 @@ test.describe('academic corpus', () => {
 
     await page.getByRole('button', { name: 'Scroll', exact: true }).click();
     await expect(stage.locator('.odv-slide-frame:visible')).toHaveCount(2);
+  });
+
+  test('lo-equation-captions.docx — equations, integrity, index tab, axe', async ({ page }) => {
+    const stage = await openDocument(page, 'lo-equation-captions.docx');
+
+    await openInspector(page);
+    await expect(page.getByTestId('integrity-badge')).toContainText('Verified Integrity');
+    await expect(
+      page
+        .locator('[data-testid="academic-telemetry"] > div')
+        .filter({ has: page.getByText('Equations', { exact: true }) })
+        .locator('dd'),
+    ).toHaveText('2');
+
+    await expect(stage.locator('math')).toHaveCount(2);
+    await expect(stage.locator('math').first()).toBeVisible();
+
+    const sidebar = page.getByRole('complementary', { name: 'Document outline' });
+    const indexTab = sidebar.getByRole('tab', { name: 'Index (2)', exact: true });
+    await expect(indexTab).toBeVisible();
+    await indexTab.click();
+    await expect(sidebar.getByRole('button', { name: /^Equation 1:/ })).toBeVisible();
+    await expect(sidebar.getByRole('button', { name: /^Equation 2:/ })).toBeVisible();
+
+    await expectNoSeriousAxeViolations(page, 'lo-equation-captions.docx');
+  });
+
+  test('lo-slides-cellspan.odp — presentation overlay, integrity, axe', async ({ page }) => {
+    await openDocument(page, 'lo-slides-cellspan.odp');
+
+    await openInspector(page);
+    await expect(page.getByTestId('integrity-badge')).toContainText('Verified Integrity');
+    await expect(page.locator('dd').filter({ hasText: /ODP/ })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Present', exact: true }).click();
+    const overlay = page.getByTestId('presentation-overlay');
+    await expect(overlay).toBeVisible();
+    await expect(overlay).toHaveAttribute('aria-label', 'Presentation mode');
+
+    await page.keyboard.press('Escape');
+    await expect(overlay).toHaveCount(0);
+
+    await expectNoSeriousAxeViolations(page, 'lo-slides-cellspan.odp');
   });
 });

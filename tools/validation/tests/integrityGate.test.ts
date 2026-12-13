@@ -99,7 +99,7 @@ describe('academicIntegrityTable', () => {
 });
 
 describe('RECALL_FLOORS and recallFloorFailures', () => {
-  it('pins the ten flagship floors', () => {
+  it('pins the twelve flagship floors', () => {
     expect(RECALL_FLOORS).toEqual({
       'academic/bme-engineering-thesis.docx': 95,
       'academic/libreoffice-thesis.odt': 92,
@@ -109,9 +109,17 @@ describe('RECALL_FLOORS and recallFloorFailures', () => {
       'academic/pandoc-mendeley-citations.docx': 95,
       'academic/pandoc-sdt-in-footnote.docx': 92,
       'academic/pandoc-comments.docx': 95,
+      'academic/lo-equation-captions.docx': 90,
       'english-en.docx': 95,
       'test1.docx': 92,
+      'test1.odt': 95,
     });
+  });
+
+  it('fails test1.odt below its page-sheet floor (the reflow-era 63.6% would now fail)', () => {
+    expect(recallFloorFailures([row('test1.odt', 63.6)])).toEqual([
+      'test1.odt: token recall 63.6% is below its per-thesis floor of 95%',
+    ]);
   });
 
   it('passes flagship documents at or above their floor', () => {
@@ -134,9 +142,9 @@ describe('RECALL_FLOORS and recallFloorFailures', () => {
   it('applies only the global floor to documents without a per-thesis entry', () => {
     expect(GLOBAL_RECALL_FLOOR).toBe(50);
     // 60% would fail a flagship-style floor but is fine for an unlisted document.
-    expect(recallFloorFailures([row('academic/pandoc-track-changes-move.docx', 69.6), row('test1.odt', 63.6)])).toEqual([]);
-    expect(recallFloorFailures([row('test1.odt', 49.9)])).toEqual([
-      'test1.odt: token recall 49.9% is below the global floor of 50%',
+    expect(recallFloorFailures([row('academic/pandoc-track-changes-move.docx', 69.6), row('pandoc-endnote.odt', 63.6)])).toEqual([]);
+    expect(recallFloorFailures([row('pandoc-endnote.odt', 49.9)])).toEqual([
+      'pandoc-endnote.odt: token recall 49.9% is below the global floor of 50%',
     ]);
   });
 

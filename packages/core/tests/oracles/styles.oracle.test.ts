@@ -1,12 +1,15 @@
 import fc from 'fast-check';
 import { differs, oracleProperty, pass, type Observation, type Verdict } from '@tanstack/oracles';
 import {
+  mergeParaProps,
+  mergeRunProps,
   resolveParagraphProps,
   resolveRunProps,
   resolveRunStyle,
   resolveStyleChain,
   sanitizeCssColor,
   type ParaProps,
+  type ParaTab,
   type RunProps,
   type StyleDef,
   type StyleSheet,
@@ -176,12 +179,22 @@ const arbCascadeHistory: fc.Arbitrary<CascadeHistory> = fc
 
 oracleProperty({
   id: 'styles.precedence-and-toggles',
+  owns: [
+    'packages/core/src/formats/docx/styles.ts#resolveParagraphProps',
+    'packages/core/src/formats/docx/styles.ts#resolveRunProps',
+    'packages/core/src/formats/docx/styles.ts#mergeRunProps',
+    'packages/core/src/formats/docx/styles.ts#mergeParaProps',
+    'packages/core/src/formats/docx/styles.ts#resolveStyleChain',
+    'packages/core/src/formats/docx/styles.ts#effectiveStyleParaProps',
+    'packages/core/src/formats/docx/styles.ts#effectiveStyleRunProps',
+  ],
   law: {
     statement:
       'Style resolution follows docDefaults < table < pStyle < rStyle/numbering < direct precedence, applies OOXML XOR toggle semantics for character styles, and never emits #auto CSS colors.',
     authority: 'ECMA-376 §17.7.3 (toggle properties) & core/src/formats/docx/styles.ts',
     limits: 'Tests flat/linear style chains; border and numPr deep-merging are tested separately.',
   },
+  work: { ratio: 1 },
   histories: {
     arbitrary: arbCascadeHistory,
     runs: 80,
@@ -247,34 +260,16 @@ oracleProperty({
     };
   },
   driver(plan, observe) {
-    const sheet = buildStyleSheet(plan.docDefaults, plan.styles);
-    const para = resolveParagraphProps(sheet, {
-      styleId: plan.paragraphStyleId,
-      table: plan.table,
-      numbering: plan.numbering,
-      direct: plan.directPara,
-    });
-    const runProps = resolveRunProps(sheet, {
-      paragraphStyleId: plan.paragraphStyleId,
-      characterStyleId: plan.characterStyleId,
-      table: plan.table,
-      direct: plan.directRun,
-    });
-    const runStyle = resolveRunStyle(sheet, {
-      paragraphStyleId: plan.paragraphStyleId,
-      characterStyleId: plan.characterStyleId,
-      table: plan.table,
-      direct: plan.directRun,
-    });
-
-    observe('paraProps', para);
-    observe('runToggles', runProps.toggles);
-    observe('cssColor', runStyle.style.color);
-    observe('fontFamily', runStyle.style.fontFamily);
-    observe('fontSizePt', runStyle.style.fontSizePt);
+    try {
+      driveCascade(plan, observe);
+    } catch (error) {
+      observe('error', describeThrow(error));
+    }
   },
   check(_plan, observations: ReadonlyArray<Observation>, expected): Verdict {
     const byCp = new Map(observations.map((o) => [o.checkpoint, o.value]));
+    const thrown = differs('error', 'cascade resolution never throws on well-formed style sheets', byCp.get('error'), undefined);
+    if (thrown !== undefined) return thrown;
     const cssColor = byCp.get('cssColor');
     if (cssColor === '#auto') {
       return {
@@ -295,6 +290,38 @@ oracleProperty({
     );
   },
 });
+
+function describeThrow(error: unknown): string {
+  return `threw ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`;
+}
+
+function driveCascade(plan: CascadeHistory, observe: (checkpoint: string, value: unknown) => void): void {
+  const sheet = buildStyleSheet(plan.docDefaults, plan.styles);
+  const para = resolveParagraphProps(sheet, {
+    styleId: plan.paragraphStyleId,
+    table: plan.table,
+    numbering: plan.numbering,
+    direct: plan.directPara,
+  });
+  const runProps = resolveRunProps(sheet, {
+    paragraphStyleId: plan.paragraphStyleId,
+    characterStyleId: plan.characterStyleId,
+    table: plan.table,
+    direct: plan.directRun,
+  });
+  const runStyle = resolveRunStyle(sheet, {
+    paragraphStyleId: plan.paragraphStyleId,
+    characterStyleId: plan.characterStyleId,
+    table: plan.table,
+    direct: plan.directRun,
+  });
+
+  observe('paraProps', para);
+  observe('runToggles', runProps.toggles);
+  observe('cssColor', runStyle.style.color);
+  observe('fontFamily', runStyle.style.fontFamily);
+  observe('fontSizePt', runStyle.style.fontSizePt);
+}
 
 interface CycleHistory {
   readonly edges: readonly (readonly [string, string | undefined])[];
@@ -320,12 +347,14 @@ const arbCycleHistory: fc.Arbitrary<CycleHistory> = fc.record({
 
 oracleProperty({
   id: 'styles.cycle-safety',
+  owns: ['packages/core/src/formats/docx/styles.ts#resolveStyleChain'],
   law: {
     statement:
       'resolveStyleChain always terminates on arbitrary w:basedOn graphs, truncates cycles without repeating styles, and records participating cycleIds.',
     authority: 'core/src/formats/docx/styles.ts#resolveStyleChain',
     limits: 'Graph size is 4 style nodes plus missing id.',
   },
+  work: { ratio: 1 },
   histories: {
     arbitrary: arbCycleHistory,
     runs: 80,
@@ -346,23 +375,192 @@ oracleProperty({
     };
   },
   driver(plan, observe) {
-    const specs: StyleSpec[] = plan.edges.map(([id, basedOn]) => ({
-      id,
-      type: 'paragraph',
-      ...(basedOn !== undefined ? { basedOn } : {}),
-      pPr: {},
-      rPr: {},
-    }));
-    const sheet = buildStyleSheet({ pPr: {}, rPr: {} }, specs);
-    const chain = resolveStyleChain(sheet, plan.startId);
-    observe('chainIds', chain.map((s) => s.id));
-    observe('cycleIds', [...sheet.cycleIds].sort());
+    try {
+      const specs: StyleSpec[] = plan.edges.map(([id, basedOn]) => ({
+        id,
+        type: 'paragraph',
+        ...(basedOn !== undefined ? { basedOn } : {}),
+        pPr: {},
+        rPr: {},
+      }));
+      const sheet = buildStyleSheet({ pPr: {}, rPr: {} }, specs);
+      const chain = resolveStyleChain(sheet, plan.startId);
+      observe('chainIds', chain.map((s) => s.id));
+      observe('cycleIds', [...sheet.cycleIds].sort());
+      // The memoised second resolution is the same chain and records no further cycle ids.
+      observe('chainIdsAgain', resolveStyleChain(sheet, plan.startId).map((s) => s.id));
+      observe('cycleIdsAgain', [...sheet.cycleIds].sort());
+    } catch (error) {
+      observe('error', describeThrow(error));
+    }
   },
   check(_plan, observations, expected) {
     const byCp = new Map(observations.map((o) => [o.checkpoint, o.value]));
     return (
+      differs('error', 'resolveStyleChain never throws on arbitrary basedOn graphs', byCp.get('error'), undefined) ??
       differs('chainIds', 'cycle-truncated chain', byCp.get('chainIds'), expected.chainIds) ??
       differs('cycleIds', 'recorded cycleIds', byCp.get('cycleIds'), expected.cycleIds) ??
+      differs('chainIdsAgain', 'memoised chain equals the first resolution', byCp.get('chainIdsAgain'), expected.chainIds) ??
+      differs('cycleIdsAgain', 'a memoised lookup records no new cycle ids', byCp.get('cycleIdsAgain'), expected.cycleIds) ??
+      pass
+    );
+  },
+});
+
+// ---------------------------------------------------------------------------------------------
+// Property merging
+// ---------------------------------------------------------------------------------------------
+
+type EdgeSides = 'top' | 'right' | 'bottom' | 'left';
+
+interface MergeHistory {
+  readonly baseP: ParaProps;
+  readonly overP: ParaProps | undefined;
+  readonly baseR: RunProps;
+  readonly overR: RunProps | undefined;
+}
+
+const arbEdge = fc.constantFrom(
+  { style: 'single' as const, widthPt: 0.5, color: '#ff0000' },
+  { style: 'double' as const, widthPt: 1.5, color: '#00ff00' },
+  { style: 'none' as const, widthPt: 0 },
+);
+
+const arbBorders: fc.Arbitrary<NonNullable<ParaProps['borders']> | undefined> = fc
+  .array(fc.option(arbEdge, { nil: undefined }), { minLength: 4, maxLength: 4 })
+  .chain((edges) =>
+    fc.constantFrom(false, true, true).map((present) => {
+      if (!present) return undefined;
+      const out: NonNullable<ParaProps['borders']> = {};
+      (['top', 'right', 'bottom', 'left'] as const).forEach((side: EdgeSides, i) => {
+        if (edges[i] !== undefined) out[side] = edges[i];
+      });
+      return out;
+    }),
+  );
+
+const arbTab: fc.Arbitrary<ParaTab> = fc.record({
+  positionPt: fc.constantFrom(0, 36, 72, 144, 216),
+  alignment: fc.constantFrom('left' as const, 'center' as const, 'right' as const, 'decimal' as const, 'clear' as const),
+});
+
+const arbTabStops: fc.Arbitrary<ParaTab[] | undefined> = fc.option(fc.array(arbTab, { minLength: 0, maxLength: 4 }), { nil: undefined });
+
+const arbNumPr: fc.Arbitrary<ParaProps['numPr']> = fc.option(
+  fc.record(
+    { numId: fc.constantFrom('1', '2', '0'), ilvl: fc.constantFrom(0, 1, 2) },
+    { requiredKeys: [] },
+  ),
+  { nil: undefined },
+);
+
+const arbMergeParaProps: fc.Arbitrary<ParaProps> = fc
+  .tuple(arbParaProps, arbBorders, arbTabStops, arbNumPr, fc.constantFrom(undefined, 'ltr' as const, 'rtl' as const))
+  .map(([scalars, borders, tabStops, numPr, direction]) => ({
+    ...scalars,
+    ...(borders !== undefined ? { borders } : { borders: undefined }),
+    ...(tabStops !== undefined ? { tabStops } : { tabStops: undefined }),
+    ...(numPr !== undefined ? { numPr } : { numPr: undefined }),
+    direction,
+  }));
+
+const arbMergeHistory: fc.Arbitrary<MergeHistory> = fc.record({
+  baseP: arbMergeParaProps,
+  overP: fc.option(arbMergeParaProps, { nil: undefined }),
+  baseR: arbRunProps,
+  overR: fc.option(arbRunProps, { nil: undefined }),
+});
+
+const isDefined = (v: unknown): boolean => v !== undefined;
+
+/** Reference merge: defined override keys win; `borders`/`numPr` merge field-wise; `tabStops` merge by position. */
+function referenceParaMerge(base: ParaProps, over: ParaProps | undefined): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(base)) if (isDefined(v)) out[k] = v;
+  if (over === undefined) return out;
+  for (const [k, v] of Object.entries(over)) {
+    if (!isDefined(v)) continue;
+    if (k === 'borders') {
+      const merged: Record<string, unknown> = {};
+      for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+        const e = over.borders?.[side] ?? base.borders?.[side];
+        if (e !== undefined) merged[side] = e;
+      }
+      out[k] = merged;
+    } else if (k === 'numPr') {
+      out[k] = { ...(base.numPr ?? {}), ...(over.numPr ?? {}) };
+    } else if (k === 'tabStops') {
+      const positions = new Map<number, ParaTab>();
+      for (const t of base.tabStops ?? []) positions.set(t.positionPt, t);
+      for (const t of over.tabStops ?? []) positions.set(t.positionPt, t);
+      out[k] = [...positions.values()];
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function definedOnly(value: object): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => isDefined(v)));
+}
+
+/** Tab stops are keyed by position, so their order is not part of the contract. */
+function canonical(value: Record<string, unknown> | ParaProps): Record<string, unknown> {
+  const out: Record<string, unknown> = definedOnly(value);
+  if (Array.isArray(out.tabStops)) out.tabStops = [...(out.tabStops as ParaTab[])].sort((a, b) => a.positionPt - b.positionPt);
+  return out;
+}
+
+oracleProperty({
+  id: 'styles.property-merge',
+  owns: [
+    'packages/core/src/formats/docx/styles.ts#mergeParaProps',
+    'packages/core/src/formats/docx/styles.ts#mergeRunProps',
+  ],
+  law: {
+    statement:
+      'Merging an override onto a base keeps every base property, replaces it with each defined override property, ignores undefined override keys, merges borders per side, numPr per field and tabStops by position (override wins), and never mutates either input.',
+    authority: 'ECMA-376 §17.7.2 (style hierarchy: later layers override earlier ones property by property) & core/src/formats/docx/styles.ts#mergeParaProps',
+    limits: 'Scalar paragraph/run properties, single-line/double/none border edges, up to four tab stops at five positions.',
+  },
+  histories: {
+    arbitrary: arbMergeHistory,
+    runs: 120,
+    fixedSeeds: [3, 2025],
+  },
+  model(plan) {
+    return {
+      para: canonical(referenceParaMerge(plan.baseP, plan.overP)),
+      run: definedOnly({ ...definedOnly(plan.baseR), ...definedOnly(plan.overR ?? {}) }),
+    };
+  },
+  driver(plan, observe) {
+    const baseP = structuredClone(plan.baseP);
+    const overP = structuredClone(plan.overP);
+    const baseR = structuredClone(plan.baseR);
+    const overR = structuredClone(plan.overR);
+    try {
+      observe('para', canonical(mergeParaProps(plan.baseP, plan.overP)));
+      observe('run', definedOnly(mergeRunProps(plan.baseR, plan.overR)));
+    } catch (error) {
+      observe('error', describeThrow(error));
+    }
+    observe('inputsUnchanged', {
+      baseP: plan.baseP,
+      overP: plan.overP,
+      baseR: plan.baseR,
+      overR: plan.overR,
+    });
+    observe('inputsBefore', { baseP, overP, baseR, overR });
+  },
+  check(_plan, observations, expected) {
+    const byCp = new Map(observations.map((o) => [o.checkpoint, o.value]));
+    return (
+      differs('error', 'merging never throws', byCp.get('error'), undefined) ??
+      differs('para', 'paragraph property merge', byCp.get('para'), expected.para) ??
+      differs('run', 'run property merge', byCp.get('run'), expected.run) ??
+      differs('inputsUnchanged', 'merge does not mutate its inputs', byCp.get('inputsUnchanged'), byCp.get('inputsBefore')) ??
       pass
     );
   },

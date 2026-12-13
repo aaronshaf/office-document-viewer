@@ -1,7 +1,7 @@
 import { getPartBytes, hasPart } from '../../archive/zip.js';
 import type { ImageNode } from '../../ir/types.js';
 import { NS } from '../../xml/namespaces.js';
-import { childElements, findDescendant, firstChild, getAttr, getAttrLocal, type XmlElement } from '../../xml/parser.js';
+import { childElements, findDescendant, firstChild, getAttr, getAttrLocal, textContent, type XmlElement } from '../../xml/parser.js';
 import { emuToPt } from '../ooxml/units.js';
 import type { DocxContext } from './context.js';
 import { hoistVmlTextboxFromPict, hoistWpsTextboxFromDrawing } from './textbox.js';
@@ -91,6 +91,30 @@ export function parseSrcRectCrop(blipFill: XmlElement | undefined): ImageNode['c
   return crop.topPct > 0 || crop.rightPct > 0 || crop.bottomPct > 0 || crop.leftPct > 0 ? crop : undefined;
 }
 
+/** Wrap mode and horizontal alignment of a `wp:anchor` (undefined when it carries neither). */
+function parseAnchorLayout(anchor: XmlElement): ImageNode['layout'] | undefined {
+  let wrap: 'inline' | 'square' | 'topAndBottom' | undefined;
+  for (const child of anchor.children) {
+    if (child.type !== 'element' || child.ns !== NS.wp) continue;
+    if (child.localName === 'wrapSquare' || child.localName === 'wrapTight' || child.localName === 'wrapThrough') {
+      wrap = 'square';
+      break;
+    }
+    if (child.localName === 'wrapTopAndBottom') {
+      wrap = 'topAndBottom';
+      break;
+    }
+  }
+  const positionH = firstChild(anchor, NS.wp, 'positionH');
+  const alignEl = positionH === undefined ? undefined : firstChild(positionH, NS.wp, 'align');
+  const alignText = alignEl === undefined ? undefined : textContent(alignEl).trim();
+  const align = alignText === 'left' || alignText === 'center' || alignText === 'right' ? alignText : undefined;
+  // A centered anchor without an explicit wrap is a block-level figure.
+  const effectiveWrap = wrap ?? (align === 'center' ? 'topAndBottom' : undefined);
+  if (effectiveWrap === undefined) return undefined;
+  return { wrap: effectiveWrap, ...(align !== undefined ? { align } : {}) };
+}
+
 /**
  * Parses a `w:drawing` into an `ImageNode`. Charts, SmartArt and shape/text-box drawings are reported
  * as diagnostics and produce `undefined`.
@@ -132,6 +156,7 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
   const xfrm = findDescendant(container, NS.a, 'xfrm');
   const rot = Number(getAttr(xfrm, null, 'rot'));
   const crop = parseSrcRectCrop(findDescendant(container, NS.pic, 'blipFill') ?? findDescendant(container, NS.a, 'blipFill'));
+  const layout = container.localName === 'anchor' ? parseAnchorLayout(container) : undefined;
 
   return {
     kind: 'image',
@@ -142,6 +167,7 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
     ...(Number.isFinite(cy) && cy > 0 ? { heightPt: emuToPt(cy) } : {}),
     ...(Number.isFinite(rot) && rot !== 0 ? { rotationDeg: rot / 60000 } : {}),
     ...(crop !== undefined ? { crop } : {}),
+    ...(layout !== undefined ? { layout } : {}),
   };
 }
 

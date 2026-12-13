@@ -912,4 +912,42 @@ describe('rendering torture suite', () => {
     expect(odpHtml).toContain('id="odv-slide-1"');
     expect(odpHtml).toContain('OpenDocument Presentation Slide');
   });
+
+  it('renders floating image layout classes and bidiOverride CSS', () => {
+    const doc = flowDoc([
+      para('', {}, [
+        {
+          kind: 'image',
+          assetId: 'fig-center',
+          alt: 'Centered figure',
+          widthPt: 180,
+          heightPt: 90,
+          layout: { wrap: 'topAndBottom', align: 'center' },
+        },
+        {
+          kind: 'image',
+          assetId: 'fig-right',
+          alt: 'Right floated figure',
+          widthPt: 100,
+          heightPt: 60,
+          layout: { wrap: 'square', align: 'right' },
+        },
+        {
+          kind: 'text',
+          text: 'override',
+          style: { direction: 'ltr', bidiOverride: true },
+        },
+      ]),
+    ]);
+
+    const { html } = renderDocumentToHtml(doc, {
+      assetUrls: new Map([
+        ['fig-center', 'blob:center'],
+        ['fig-right', 'blob:right'],
+      ]),
+    });
+    expect(html).toContain('class="odv-image odv-image-block odv-image-align-center"');
+    expect(html).toContain('class="odv-image odv-image-float-right"');
+    expect(html).toContain('unicode-bidi: bidi-override');
+  });
 });

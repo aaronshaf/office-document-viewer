@@ -97,6 +97,8 @@ export interface RunStyle {
   readonly border?: BorderEdge;
   readonly language?: string;
   readonly direction?: 'ltr' | 'rtl';
+  /** `w:bdo` bidi override: the run's direction is forced regardless of the characters' own bidi class. */
+  readonly bidiOverride?: boolean;
 }
 
 export interface RunRevision {
@@ -146,6 +148,11 @@ export interface ImageNode {
     readonly rightPct: number;
     readonly bottomPct: number;
     readonly leftPct: number;
+  };
+  /** Floating-figure layout from `wp:anchor` (absent for `wp:inline` images). */
+  readonly layout?: {
+    readonly wrap: 'inline' | 'square' | 'topAndBottom';
+    readonly align?: 'left' | 'center' | 'right';
   };
 }
 

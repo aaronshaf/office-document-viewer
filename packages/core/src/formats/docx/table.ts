@@ -283,7 +283,9 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
       const isFirstCol = look.firstColumn && col === 0;
       const isLastCol = look.lastColumn && gridWidths.length > 0 && col + span >= gridWidths.length;
       if (!look.noHBand && dataRow >= 0 && !isLastRow) keys.add(dataRow % 2 === 0 ? 'band1Horz' : 'band2Horz');
-      if (!look.noVBand) keys.add((look.firstColumn ? col - 1 : col) % 2 === 0 ? 'band1Vert' : 'band2Vert');
+      // Banded columns, like banded rows, skip the first/last column when those special formats are on.
+      const bandCol = look.firstColumn ? col - 1 : col;
+      if (!look.noVBand && bandCol >= 0 && !isLastCol) keys.add(bandCol % 2 === 0 ? 'band1Vert' : 'band2Vert');
       if (isFirstCol) keys.add('firstCol');
       if (isLastCol) keys.add('lastCol');
       if (isFirstRow) keys.add('firstRow');

@@ -9,6 +9,14 @@ export const ACADEMIC_SAMPLE_DOCUMENTS = [
     name: 'Academic Lecture Slides (.pptx)',
     path: '/test-documents/pandoc-lecture-speaker-notes.pptx',
   },
+  {
+    name: 'STEM Equations & Captions (.docx)',
+    path: '/test-documents/lo-equation-captions.docx',
+  },
+  {
+    name: 'OpenDocument Slides (.odp)',
+    path: '/test-documents/lo-slides-cellspan.odp',
+  },
 ] as const;
 
 export const SAMPLE_DOCUMENTS = [

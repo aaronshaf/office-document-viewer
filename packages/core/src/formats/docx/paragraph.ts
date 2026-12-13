@@ -26,7 +26,7 @@ const SILENT_SKIP: ReadonlySet<string> = new Set([
   'rPr',
 ]);
 
-const RECURSE: ReadonlySet<string> = new Set(['smartTag', 'customXml', 'dir', 'bdo']);
+const RECURSE: ReadonlySet<string> = new Set(['smartTag', 'customXml']);
 
 function parseHyperlink(el: XmlElement, ctx: DocxContext, ps: ParagraphState, out: InlineNode[]): void {
   const children: InlineNode[] = [];
@@ -100,6 +100,31 @@ function parseSimpleField(el: XmlElement, ctx: DocxContext, ps: ParagraphState, 
   for (const c of children) emitInline(ctx, out, c);
 }
 
+/** Run styles already stamped by a bidi container: the innermost `w:dir` / `w:bdo` wins over enclosing ones. */
+const BIDI_STAMPED = new WeakSet<RunStyle>();
+
+function applyBidi(nodes: InlineNode[], from: number, direction: 'ltr' | 'rtl', override: boolean): void {
+  const restyle = (n: InlineNode): InlineNode => {
+    if (n.kind === 'text') {
+      if (BIDI_STAMPED.has(n.style)) return n;
+      const style: RunStyle = { ...n.style, direction, ...(override ? { bidiOverride: true } : {}) };
+      BIDI_STAMPED.add(style);
+      return { ...n, style };
+    }
+    if (n.kind === 'hyperlink') return { ...n, children: n.children.map(restyle) };
+    return n;
+  };
+  for (let i = from; i < nodes.length; i++) nodes[i] = restyle(nodes[i] as InlineNode);
+}
+
+/** `w:dir` (embedding) / `w:bdo` (override) bidirectional containers: stamp the direction on every contained run. */
+function parseBidiContainer(el: XmlElement, override: boolean, ctx: DocxContext, ps: ParagraphState, out: InlineNode[]): void {
+  const val = wAttr(el, 'val');
+  const start = out.length;
+  parseInlineChildren(el, ctx, ps, out);
+  if (val === 'rtl' || val === 'ltr') applyBidi(out, start, val, override);
+}
+
 function parseInlineElement(el: XmlElement, ctx: DocxContext, ps: ParagraphState, out: InlineNode[]): void {
   if (el.ns === NS.mc && el.localName === 'AlternateContent') {
     const branch = pickAlternateContent(el);
@@ -153,6 +178,7 @@ function parseInlineElement(el: XmlElement, ctx: DocxContext, ps: ParagraphState
     if (content) parseInlineChildren(content, ctx, ps, out);
     return;
   }
+  if (name === 'dir' || name === 'bdo') return parseBidiContainer(el, name === 'bdo', ctx, ps, out);
   if (RECURSE.has(name)) return parseInlineChildren(el, ctx, ps, out);
   if (SILENT_SKIP.has(name)) return;
   ctx.diagnostics.info('UNSUPPORTED_ELEMENT', ctx.partPath, 'Unsupported inline element was skipped', el.qname);
@@ -188,6 +214,7 @@ function runStylesEqual(a: RunStyle, b: RunStyle): boolean {
     a.highlight === b.highlight &&
     a.language === b.language &&
     a.direction === b.direction &&
+    a.bidiOverride === b.bidiOverride &&
     borderEdgesEqual(a.border, b.border)
   );
 }

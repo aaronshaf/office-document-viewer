@@ -64,7 +64,75 @@ const POPOVER_WIDTH_PX = 360;
 const POPOVER_MAX_HEIGHT_PX = 280;
 const POPOVER_MARGIN_PX = 12;
 
-type SidebarTab = 'outline' | 'notes';
+type SidebarTab = 'outline' | 'notes' | 'index';
+
+interface AcademicIndexItem {
+  readonly id: string;
+  readonly label: string;
+}
+
+function firstTableCellText(table: HTMLTableElement): string {
+  const header = table.querySelector('th');
+  const headerText = header?.textContent?.replace(/\s+/g, ' ').trim();
+  if (headerText !== undefined && headerText !== '') {
+    return headerText;
+  }
+  const cell = table.querySelector('td');
+  return (cell?.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
+function collectAcademicIndex(stage: HTMLElement): {
+  readonly items: readonly AcademicIndexItem[];
+  readonly targets: ReadonlyMap<string, HTMLElement>;
+} {
+  const targets = new Map<string, HTMLElement>();
+  const items: AcademicIndexItem[] = [];
+  let equationNum = 0;
+  let tableNum = 0;
+  let figureNum = 0;
+  const nodes = stage.querySelectorAll<HTMLElement>('.odv-math, table.odv-table, img.odv-image');
+  nodes.forEach((element, index) => {
+    const id = `odv-idx-${index}`;
+    element.dataset.odvIndexId = id;
+    let label: string;
+    if (element.classList.contains('odv-math')) {
+      equationNum += 1;
+      const description = element.getAttribute('aria-label')?.trim() || 'Equation';
+      label = `Equation ${equationNum}: ${truncateNoteLabel(description)}`;
+    } else if (element instanceof HTMLTableElement) {
+      tableNum += 1;
+      const description = firstTableCellText(element) || 'Table';
+      label = `Table ${tableNum}: ${truncateNoteLabel(description)}`;
+    } else {
+      figureNum += 1;
+      const img = element as HTMLImageElement;
+      const description = img.alt?.trim() || img.title?.trim() || 'Embedded figure';
+      label = `Figure ${figureNum}: ${truncateNoteLabel(description)}`;
+    }
+    targets.set(id, element);
+    items.push({ id, label });
+  });
+  return { items, targets };
+}
+
+function flashJumpTarget(element: HTMLElement): void {
+  const stage = element.closest('[data-testid="document-stage"]');
+  if (stage) {
+    stage.querySelectorAll('.odv-jump-flash').forEach((node) => {
+      node.classList.remove('odv-jump-flash');
+    });
+  }
+  element.classList.remove('odv-jump-flash');
+  void element.offsetWidth;
+  element.classList.add('odv-jump-flash');
+  if (!element.hasAttribute('tabindex')) {
+    element.setAttribute('tabindex', '-1');
+  }
+  element.focus({ preventScroll: true });
+  window.setTimeout(() => {
+    element.classList.remove('odv-jump-flash');
+  }, 1200);
+}
 
 function plainTextFromInlines(nodes: readonly InlineNode[]): string {
   const parts: string[] = [];
@@ -159,6 +227,10 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
   const popoverAnchorRef = useRef<HTMLElement | null>(null);
   const slideViewRef = useRef<SlideView>('scroll');
   const pendingCommentJumpRef = useRef<string | null>(null);
+  const academicIndexTargetsRef = useRef<ReadonlyMap<string, HTMLElement>>(new Map());
+  const presentationOverlayRef = useRef<HTMLDivElement>(null);
+  const presentationHostRef = useRef<HTMLDivElement>(null);
+  const presentationFullscreenRef = useRef(false);
 
   const isPresentation = doc.kind === 'presentation';
 
@@ -188,13 +260,27 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
   const [matchIndex, setMatchIndex] = useState(-1);
   const [matchCount, setMatchCount] = useState(0);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>('outline');
+  const [academicIndex, setAcademicIndex] = useState<readonly AcademicIndexItem[]>([]);
+  const [presentationOpen, setPresentationOpen] = useState(false);
+  const [presentationNotesOpen, setPresentationNotesOpen] = useState(false);
 
   const flowDoc = doc.kind === 'flow' ? doc : null;
   const sidebarNotesCount =
     flowDoc === null
       ? 0
       : Object.keys(flowDoc.footnotes).length + Object.keys(flowDoc.comments ?? {}).length;
-  const showSidebarNotesTabs = flowDoc !== null && sidebarNotesCount > 0;
+  const academicIndexCount = academicIndex.length;
+  const showFlowSidebarTabs =
+    flowDoc !== null && (sidebarNotesCount > 0 || academicIndexCount > 0);
+  const activePresentationSlide =
+    doc.kind === 'presentation' ? doc.slides[activeSlideIndex] : undefined;
+  const activeSlideHasSpeakerNotes =
+    activePresentationSlide?.speakerNotes !== undefined &&
+    activePresentationSlide.speakerNotes.length > 0;
+  const activeSlideSpeakerNotesText =
+    activePresentationSlide?.speakerNotes === undefined
+      ? ''
+      : truncateNoteLabel(plainTextFromBlocks(activePresentationSlide.speakerNotes), 2000);
 
   const zoom = fitToWidth ? fitZoom : manualZoom;
 
@@ -209,6 +295,11 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     setNotePopover(null);
     setSidebarTab('outline');
     pendingCommentJumpRef.current = null;
+    academicIndexTargetsRef.current = new Map();
+    setAcademicIndex([]);
+    setPresentationOpen(false);
+    setPresentationNotesOpen(false);
+    presentationFullscreenRef.current = false;
   }, [doc]);
 
   // Compute Fit-to-Width zoom whenever the workspace resizes or the document changes.
@@ -254,8 +345,13 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
       const handle = mountDocument(stage, doc, { mode, highContrast, showMarkup });
       stage.dataset.docLoaded = 'true';
       setOutline(handle.outline);
+      const index = collectAcademicIndex(stage);
+      academicIndexTargetsRef.current = index.targets;
+      setAcademicIndex(index.items);
       return () => {
         delete stage.dataset.docLoaded;
+        academicIndexTargetsRef.current = new Map();
+        setAcademicIndex([]);
         handle.dispose();
       };
     } catch (error: unknown) {
@@ -473,6 +569,18 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
+  function jumpToAcademicIndex(indexId: string): void {
+    closeNotePopover(false);
+    const target =
+      academicIndexTargetsRef.current.get(indexId) ??
+      stageRef.current?.querySelector<HTMLElement>(`[data-odv-index-id="${CSS.escape(indexId)}"]`);
+    if (target === undefined || target === null) {
+      return;
+    }
+    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    flashJumpTarget(target);
+  }
+
   function scrollToCommentTarget(commentId: string): void {
     const stage = stageRef.current;
     if (!stage) {
@@ -527,6 +635,117 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     [doc],
   );
 
+  const exitPresentation = useCallback(() => {
+    if (presentationFullscreenRef.current && document.fullscreenElement !== null) {
+      void document.exitFullscreen().catch(() => undefined);
+    }
+    presentationFullscreenRef.current = false;
+    setPresentationOpen(false);
+    setPresentationNotesOpen(false);
+  }, []);
+
+  const enterPresentation = useCallback(() => {
+    if (doc.kind !== 'presentation' || doc.slides.length === 0) {
+      return;
+    }
+    setSlideView('single');
+    setPresentationOpen(true);
+    setPresentationNotesOpen(false);
+    window.requestAnimationFrame(() => {
+      const overlay = presentationOverlayRef.current;
+      if (overlay?.requestFullscreen) {
+        void overlay.requestFullscreen().then(
+          () => {
+            presentationFullscreenRef.current = true;
+          },
+          () => {
+            presentationFullscreenRef.current = false;
+          },
+        );
+      }
+    });
+  }, [doc]);
+
+  // Mirror the active slide into the presentation overlay host.
+  useEffect(() => {
+    if (!presentationOpen) {
+      return;
+    }
+    const stage = stageRef.current;
+    const host = presentationHostRef.current;
+    if (!stage || !host || doc.kind !== 'presentation') {
+      return;
+    }
+    if (doc.kind !== 'presentation') {
+      return;
+    }
+    const presentationDoc = doc;
+    const slide = stage.querySelector<HTMLElement>(
+      `section.odv-slide[data-slide-index="${activeSlideIndex}"]`,
+    );
+    const frame = slide?.closest<HTMLElement>('.odv-slide-frame');
+    host.replaceChildren();
+    if (!frame) {
+      return;
+    }
+    const clone = frame.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll('.odv-slide-speaker-notes').forEach((node) => node.remove());
+    clone.style.display = '';
+    clone.removeAttribute('aria-hidden');
+    host.appendChild(clone);
+
+    const slideSection = clone.querySelector<HTMLElement>('section.odv-slide');
+    const widthPt = presentationDoc.slideWidthPt;
+    const heightPt = presentationDoc.slideHeightPt;
+    if (!slideSection || widthPt <= 0 || heightPt <= 0) {
+      return;
+    }
+    const fit = () => {
+      const region = host.parentElement;
+      if (!region) {
+        return;
+      }
+      const maxW = region.clientWidth;
+      const maxH = region.clientHeight;
+      if (maxW <= 0 || maxH <= 0) {
+        return;
+      }
+      const slideW = (widthPt * 96) / 72;
+      const slideH = (heightPt * 96) / 72;
+      const scale = Math.min(maxW / slideW, maxH / slideH, 1);
+      host.style.width = `${slideW}px`;
+      host.style.height = `${slideH}px`;
+      host.style.transform = `scale(${scale})`;
+      host.style.transformOrigin = 'center center';
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(host.parentElement ?? host);
+    return () => {
+      observer.disconnect();
+      host.style.width = '';
+      host.style.height = '';
+      host.style.transform = '';
+    };
+  }, [presentationOpen, activeSlideIndex, doc, mode, highContrast, showMarkup]);
+
+  useEffect(() => {
+    if (!presentationOpen) {
+      return undefined;
+    }
+    const onFullscreenChange = () => {
+      if (presentationFullscreenRef.current && document.fullscreenElement === null) {
+        setPresentationOpen(false);
+        setPresentationNotesOpen(false);
+        presentationFullscreenRef.current = false;
+      }
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+    };
+  }, [presentationOpen]);
+
   // Global keyboard shortcuts: Cmd/Ctrl+F, Escape for Inspector, and presentation slide navigation.
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -538,6 +757,11 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
       }
 
       if (event.key === 'Escape') {
+        if (presentationOpen) {
+          event.preventDefault();
+          exitPresentation();
+          return;
+        }
         if (popoverAnchorRef.current !== null) {
           closeNotePopover(true);
           return;
@@ -565,12 +789,27 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
           return;
         }
 
-        if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'PageDown') {
+        const inPresentation = presentationOpen;
+        if (
+          inPresentation &&
+          (event.key === ' ' || event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'PageDown')
+        ) {
           event.preventDefault();
           jumpToSlide(activeSlideRef.current + 1);
-        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp' || event.key === 'PageUp') {
+        } else if (
+          inPresentation &&
+          (event.key === 'ArrowLeft' || event.key === 'ArrowUp' || event.key === 'PageUp')
+        ) {
           event.preventDefault();
           jumpToSlide(activeSlideRef.current - 1);
+        } else if (!inPresentation) {
+          if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'PageDown') {
+            event.preventDefault();
+            jumpToSlide(activeSlideRef.current + 1);
+          } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp' || event.key === 'PageUp') {
+            event.preventDefault();
+            jumpToSlide(activeSlideRef.current - 1);
+          }
         }
       }
     };
@@ -579,7 +818,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [doc.kind, inspectorOpen, jumpToSlide, closeNotePopover]);
+  }, [doc.kind, inspectorOpen, jumpToSlide, closeNotePopover, presentationOpen, exitPresentation]);
 
   const handleFindKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
@@ -661,6 +900,15 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
               }}
             >
               Single Slide
+            </button>
+            <button
+              type="button"
+              className={styles.button}
+              aria-pressed={presentationOpen}
+              disabled={doc.slides.length === 0}
+              onClick={() => enterPresentation()}
+            >
+              Present
             </button>
           </div>
         )}
@@ -800,7 +1048,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
               <h2 className={styles.panelTitle}>
                 {isPresentation
                   ? `Slides (${doc.slides.length})`
-                  : showSidebarNotesTabs
+                  : showFlowSidebarTabs
                     ? 'Navigator'
                     : 'Outline'}
               </h2>
@@ -813,7 +1061,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
                 ×
               </button>
             </div>
-            {showSidebarNotesTabs && (
+            {showFlowSidebarTabs && (
               <div
                 className={`${styles.sidebarTabList} no-print`}
                 role="tablist"
@@ -830,17 +1078,32 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
                 >
                   Outline
                 </button>
-                <button
-                  type="button"
-                  className={styles.sidebarTab}
-                  role="tab"
-                  id="sidebar-tab-notes"
-                  aria-selected={sidebarTab === 'notes'}
-                  aria-controls="sidebar-panel-notes"
-                  onClick={() => setSidebarTab('notes')}
-                >
-                  Notes ({sidebarNotesCount})
-                </button>
+                {sidebarNotesCount > 0 && (
+                  <button
+                    type="button"
+                    className={styles.sidebarTab}
+                    role="tab"
+                    id="sidebar-tab-notes"
+                    aria-selected={sidebarTab === 'notes'}
+                    aria-controls="sidebar-panel-notes"
+                    onClick={() => setSidebarTab('notes')}
+                  >
+                    Notes ({sidebarNotesCount})
+                  </button>
+                )}
+                {academicIndexCount > 0 && (
+                  <button
+                    type="button"
+                    className={styles.sidebarTab}
+                    role="tab"
+                    id="sidebar-tab-index"
+                    aria-selected={sidebarTab === 'index'}
+                    aria-controls="sidebar-panel-index"
+                    onClick={() => setSidebarTab('index')}
+                  >
+                    Index ({academicIndexCount})
+                  </button>
+                )}
               </div>
             )}
             {isPresentation ? (
@@ -866,7 +1129,28 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
                   })}
                 </ul>
               )
-            ) : showSidebarNotesTabs && sidebarTab === 'notes' && flowDoc !== null ? (
+            ) : showFlowSidebarTabs && sidebarTab === 'index' ? (
+              <div
+                id="sidebar-panel-index"
+                role="tabpanel"
+                aria-labelledby="sidebar-tab-index"
+                className={styles.notesPanel}
+              >
+                <ul className={styles.notesList}>
+                  {academicIndex.map((item) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        className={styles.notesItemButton}
+                        onClick={() => jumpToAcademicIndex(item.id)}
+                      >
+                        <span className={styles.notesItemText}>{item.label}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : showFlowSidebarTabs && sidebarTab === 'notes' && flowDoc !== null ? (
               <div
                 id="sidebar-panel-notes"
                 role="tabpanel"
@@ -969,17 +1253,17 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
               </div>
             ) : outline.length === 0 ? (
               <div
-                id={showSidebarNotesTabs ? 'sidebar-panel-outline' : undefined}
-                role={showSidebarNotesTabs ? 'tabpanel' : undefined}
-                aria-labelledby={showSidebarNotesTabs ? 'sidebar-tab-outline' : undefined}
+                id={showFlowSidebarTabs ? 'sidebar-panel-outline' : undefined}
+                role={showFlowSidebarTabs ? 'tabpanel' : undefined}
+                aria-labelledby={showFlowSidebarTabs ? 'sidebar-tab-outline' : undefined}
               >
                 <p className={styles.muted}>This document has no headings.</p>
               </div>
             ) : (
               <div
-                id={showSidebarNotesTabs ? 'sidebar-panel-outline' : undefined}
-                role={showSidebarNotesTabs ? 'tabpanel' : undefined}
-                aria-labelledby={showSidebarNotesTabs ? 'sidebar-tab-outline' : undefined}
+                id={showFlowSidebarTabs ? 'sidebar-panel-outline' : undefined}
+                role={showFlowSidebarTabs ? 'tabpanel' : undefined}
+                aria-labelledby={showFlowSidebarTabs ? 'sidebar-tab-outline' : undefined}
               >
                 <ul className={styles.outlineList}>
                   {outline.map((item) => (
@@ -1009,7 +1293,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
               {renderError}
             </div>
           )}
-          {isPresentation && slideView === 'single' && doc.slides.length > 0 && (
+          {isPresentation && slideView === 'single' && !presentationOpen && doc.slides.length > 0 && (
             <div
               className={`${styles.slideControls} no-print`}
               role="group"
@@ -1093,6 +1377,61 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
               onClick={() => jumpToNote(notePopover.noteId)}
             >
               Jump to notes
+            </button>
+          </div>
+        </div>
+      )}
+
+      {presentationOpen && isPresentation && doc.slides.length > 0 && (
+        <div
+          ref={presentationOverlayRef}
+          className={`${styles.presentationOverlay} no-print`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Presentation mode"
+          data-testid="presentation-overlay"
+        >
+          <div className={styles.presentationSlideRegion}>
+            <div ref={presentationHostRef} className={styles.presentationSlideHost} />
+          </div>
+          {presentationNotesOpen && activeSlideHasSpeakerNotes && (
+            <aside className={styles.presentationNotesDrawer} aria-label="Speaker notes">
+              <h2 className={styles.presentationNotesTitle}>Speaker notes</h2>
+              <p>{activeSlideSpeakerNotesText}</p>
+            </aside>
+          )}
+          <div className={styles.presentationBar} role="toolbar" aria-label="Presentation controls">
+            <button
+              type="button"
+              className={styles.button}
+              disabled={activeSlideIndex <= 0}
+              onClick={() => jumpToSlide(activeSlideIndex - 1)}
+            >
+              Previous
+            </button>
+            <span className={styles.slideCounter} aria-live="polite">
+              Slide {activeSlideIndex + 1} of {doc.slides.length}
+            </span>
+            <button
+              type="button"
+              className={styles.button}
+              disabled={activeSlideIndex >= doc.slides.length - 1}
+              onClick={() => jumpToSlide(activeSlideIndex + 1)}
+            >
+              Next
+            </button>
+            {activeSlideHasSpeakerNotes && (
+              <button
+                type="button"
+                className={styles.button}
+                aria-pressed={presentationNotesOpen}
+                onClick={() => setPresentationNotesOpen((open) => !open)}
+              >
+                Notes
+              </button>
+            )}
+            <button type="button" className={styles.button} onClick={() => exitPresentation()}>
+              Exit Presentation
             </button>
           </div>
         </div>

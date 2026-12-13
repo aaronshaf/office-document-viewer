@@ -307,6 +307,32 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   -webkit-user-select: none;
 }
 
+.odv-image-block {
+  display: block;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.odv-image-align-center {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.odv-image-align-right {
+  margin-left: auto;
+  margin-right: 0;
+}
+
+.odv-image-float-left {
+  float: left;
+  margin: 0.25rem 1rem 0.5rem 0;
+}
+
+.odv-image-float-right {
+  float: right;
+  margin: 0.25rem 0 0.5rem 1rem;
+}
+
 .odv-math {
   display: inline-block;
   vertical-align: middle;

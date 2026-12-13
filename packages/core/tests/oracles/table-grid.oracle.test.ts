@@ -11,6 +11,10 @@ const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 interface XmlCellSpec {
   readonly colSpan: number;
   readonly vMerge?: 'restart' | 'continue';
+  /** Generation hint: a `vMerge="continue"` emitted where the builder had no merge open. */
+  readonly orphan?: boolean;
+  /** Written as a plain cell followed by `colSpan - 1` legacy `w:hMerge` cells instead of `w:gridSpan`. */
+  readonly legacyHMerge?: boolean;
 }
 
 interface TableRowPlan {
@@ -33,6 +37,8 @@ interface GridAnchor {
 
 function buildTablePlan(rows: number, cols: number, rolls: readonly number[]): TablePlan {
   const openMerges = new Map<number, { span: number; rowsLeft: number }>();
+  /** Columns where the parser still holds a merge open: it releases one only on a non-continuation cell or a row that skips it. */
+  const parserOpen = new Set<number>();
   let roll = 0;
   const next = (mod: number): number => {
     const v = rolls[roll++] ?? 0;
@@ -58,14 +64,22 @@ function buildTablePlan(rows: number, cols: number, rolls: readonly number[]): T
       const maxSpan = Math.min(3, cols - col);
       const colSpan = 1 + next(maxSpan);
       const canStartVMerge = r < rows - 1 && next(3) === 0;
-      if (canStartVMerge) {
+      const orphan = !canStartVMerge && !parserOpen.has(col) && next(8) === 0;
+      const legacyHMerge = !canStartVMerge && !orphan && colSpan > 1 && next(2) === 0;
+      if (orphan) {
+        cells.push({ colSpan, vMerge: 'continue', orphan: true });
+        openMerges.delete(col);
+        parserOpen.delete(col);
+      } else if (canStartVMerge) {
         const maxLen = rows - r;
         const mergeLen = 1 + next(maxLen);
         cells.push({ colSpan, vMerge: 'restart' });
         openMerges.set(col, { span: colSpan, rowsLeft: mergeLen - 1 });
+        parserOpen.add(col);
       } else {
-        cells.push({ colSpan });
+        cells.push({ colSpan, ...(legacyHMerge ? { legacyHMerge: true } : {}) });
         openMerges.delete(col);
+        parserOpen.delete(col);
       }
       touched.add(col);
       col += colSpan;
@@ -73,6 +87,9 @@ function buildTablePlan(rows: number, cols: number, rolls: readonly number[]): T
 
     for (const key of [...openMerges.keys()]) {
       if (!touched.has(key)) openMerges.delete(key);
+    }
+    for (const key of [...parserOpen]) {
+      if (!touched.has(key)) parserOpen.delete(key);
     }
 
     rowPlans.push({
@@ -85,7 +102,7 @@ function buildTablePlan(rows: number, cols: number, rolls: readonly number[]): T
   return { cols, rows: rowPlans };
 }
 
-function modelAnchors(plan: TablePlan): GridAnchor[] {
+function modelAnchors(plan: TablePlan, tally: { orphans: number } = { orphans: 0 }): GridAnchor[] {
   const anchors: GridAnchor[] = [];
   const openMerges = new Map<number, number>();
   for (let ri = 0; ri < plan.rows.length; ri++) {
@@ -95,10 +112,14 @@ function modelAnchors(plan: TablePlan): GridAnchor[] {
     for (const cell of row.cells) {
       if (cell.vMerge === 'continue') {
         const idx = openMerges.get(col);
-        if (idx !== undefined) anchors[idx]!.rowSpan += 1;
-        touched.add(col);
-        col += cell.colSpan;
-        continue;
+        if (idx !== undefined) {
+          anchors[idx]!.rowSpan += 1;
+          touched.add(col);
+          col += cell.colSpan;
+          continue;
+        }
+        // No merge is open at this column: the cell is an ordinary one, reported once as an orphan.
+        tally.orphans += 1;
       }
       const idx = anchors.length;
       anchors.push({ r: ri, c: col, rowSpan: 1, colSpan: cell.colSpan });
@@ -137,12 +158,14 @@ function tablePlanToXml(plan: TablePlan): string {
       const cells = row.cells
         .map((cell) => {
           const tcPr: string[] = [];
-          if (cell.colSpan > 1) tcPr.push(`<w:gridSpan w:val="${cell.colSpan}"/>`);
+          if (cell.colSpan > 1 && cell.legacyHMerge !== true) tcPr.push(`<w:gridSpan w:val="${cell.colSpan}"/>`);
+          if (cell.legacyHMerge === true) tcPr.push('<w:hMerge w:val="restart"/>');
           if (cell.vMerge !== undefined) {
             tcPr.push(`<w:vMerge w:val="${cell.vMerge === 'restart' ? 'restart' : 'continue'}"/>`);
           }
           const tcPrBlock = tcPr.length > 0 ? `<w:tcPr>${tcPr.join('')}</w:tcPr>` : '';
-          return `<w:tc>${tcPrBlock}<w:p/></w:tc>`;
+          const tail = cell.legacyHMerge === true ? Array.from({ length: cell.colSpan - 1 }, () => '<w:tc><w:tcPr><w:hMerge/></w:tcPr><w:p/></w:tc>').join('') : '';
+          return `<w:tc>${tcPrBlock}<w:p/></w:tc>${tail}`;
         })
         .join('');
       return `<w:tr>${trPrBlock}${cells}</w:tr>`;
@@ -165,12 +188,19 @@ function makeTestContext(): DocxContext {
     rels: EMPTY_RELATIONSHIPS,
     table: undefined,
     fieldStack: [],
+    activeCommentIds: new Set<string>(),
   };
 }
 
-function parseTableFromPlan(plan: TablePlan): TableBlock {
+function parseTableFromPlan(plan: TablePlan): { table: TableBlock; orphanWarnings: number } {
   const root = parseXml(tablePlanToXml(plan));
-  return parseTable(root, makeTestContext(), parseCellBlocks);
+  const ctx = makeTestContext();
+  const table = parseTable(root, ctx, parseCellBlocks);
+  const orphanWarnings = ctx.diagnostics
+    .toArray()
+    .filter((d) => d.code === 'ORPHAN_VMERGE')
+    .reduce((n, d) => n + d.count, 0);
+  return { table, orphanWarnings };
 }
 
 function occupancyFromParsed(plan: TablePlan, table: TableBlock): boolean[][] | string {
@@ -217,17 +247,18 @@ const arbTablePlan: fc.Arbitrary<TablePlan> = fc
   .tuple(
     fc.integer({ min: 1, max: 6 }),
     fc.integer({ min: 1, max: 6 }),
-    fc.array(fc.integer({ min: -10000, max: 10000 }), { minLength: 80, maxLength: 80 }),
+    fc.array(fc.integer({ min: -10000, max: 10000 }), { minLength: 240, maxLength: 240 }),
   )
   .map(([rows, cols, rolls]) => buildTablePlan(rows, cols, rolls));
 
 oracleProperty({
   id: 'table.grid-span-vmerge-coverage',
+  owns: ['packages/core/src/formats/docx/table.ts#parseTable'],
   law: {
     statement:
       'parseTable lays out cells on an R×C grid with no overlaps or holes; colSpan/rowSpan stay in bounds; tblHeader and cantSplit mirror the source XML rows.',
     authority: 'core/src/formats/docx/table.ts#parseTable',
-    limits: 'Synthetic tables up to 6×6 with gridSpan ≤3 and generated vMerge chains.',
+    limits: 'Synthetic tables up to 6×6 with gridSpan ≤3 (or legacy hMerge), generated vMerge chains, and orphan vMerge continuations.',
   },
   histories: {
     arbitrary: arbTablePlan,
@@ -235,21 +266,38 @@ oracleProperty({
     fixedSeeds: [11, 4242],
   },
   model(plan) {
-    const anchors = modelAnchors(plan);
+    const orphanTally = { orphans: 0 };
+    const anchors = modelAnchors(plan, orphanTally);
     const expectedGrid = occupancyFromAnchors(plan, anchors);
     const hole = expectedGrid.some((row) => row.some((covered) => !covered));
     return {
       anchors,
       expectedGrid,
       expectedComplete: !hole,
+      spans: plan.rows.map((_, r) => anchors.filter((a) => a.r === r).map((a) => ({ colSpan: a.colSpan, rowSpan: a.rowSpan }))),
+      orphanWarnings: orphanTally.orphans,
+      decoration: {
+        kind: 'table',
+        borders: undefined,
+        cellBorders: plan.rows.map((_, r) => anchors.filter((a) => a.r === r).map(() => undefined)),
+        cellFills: plan.rows.map((_, r) => anchors.filter((a) => a.r === r).map(() => undefined)),
+      },
       headerFlags: plan.rows.map((r) => r.isHeader),
       cantSplitFlags: plan.rows.map((r) => r.cantSplit),
     };
   },
   driver(plan, observe) {
-    const table = parseTableFromPlan(plan);
+    const { table, orphanWarnings } = parseTableFromPlan(plan);
     observe('parsed', table);
+    observe('orphanWarnings', orphanWarnings);
+    observe('decoration', {
+      kind: table.kind,
+      borders: table.borders,
+      cellBorders: table.rows.map((row) => row.cells.map((c) => c.borders)),
+      cellFills: table.rows.map((row) => row.cells.map((c) => c.backgroundColor)),
+    });
     observe('occupancy', occupancyFromParsed(plan, table));
+    observe('spans', table.rows.map((row) => row.cells.map((c) => ({ colSpan: c.colSpan, rowSpan: c.rowSpan }))));
   },
   check(plan, observations: ReadonlyArray<Observation>, expected): Verdict {
     const byCp = new Map(observations.map((o) => [o.checkpoint, o.value]));
@@ -269,6 +317,9 @@ oracleProperty({
     }
     const table = byCp.get('parsed') as TableBlock;
     return (
+      differs('spans', 'gridSpan/hMerge/vMerge collapse into exact colSpan/rowSpan', byCp.get('spans'), expected.spans) ??
+      differs('orphanWarnings', 'each orphan vMerge continuation is reported once', byCp.get('orphanWarnings'), expected.orphanWarnings) ??
+      differs('decoration', 'a table with no border or shading XML carries none', byCp.get('decoration'), expected.decoration) ??
       differs('headerFlags', 'w:tblHeader flags', table.rows.map((row) => row.isHeader), expected.headerFlags) ??
       differs('cantSplitFlags', 'w:cantSplit flags', table.rows.map((row) => row.cantSplit), expected.cantSplitFlags) ??
       pass
