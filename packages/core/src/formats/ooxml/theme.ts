@@ -185,3 +185,54 @@ export function resolveColor(theme: Theme | undefined, spec: ColorSpec): string 
   if (spec.val.toLowerCase() === 'auto') return 'auto';
   return normalizeHex(spec.val);
 }
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
+/**
+ * Applies DrawingML color transform children (`a:tint`, `a:shade`, `a:lumMod`, `a:lumOff`, `a:satMod`, `a:alpha`)
+ * of `el` to `hex`, in document order. Returns lowercase `#rrggbb`, or `rgba(r, g, b, a)` when alpha < 100%.
+ * An invalid `hex` is returned unchanged.
+ */
+export function applyDrawingColorTransforms(hex: string, el: XmlElement): string {
+  const base = normalizeHex(hex);
+  if (base === undefined) return hex;
+  const hsl = rgbToHsl(...hexToRgb(base));
+  const h = hsl[0];
+  let s = hsl[1];
+  let l = hsl[2];
+  let alpha = 1;
+  for (const mod of childElements(el, NS.a)) {
+    const raw = Number(getAttr(mod, null, 'val'));
+    if (!Number.isFinite(raw)) continue;
+    const f = raw / 100_000;
+    switch (mod.localName) {
+      case 'tint':
+        l = clamp01(l * clamp01(f) + (1 - clamp01(f)));
+        break;
+      case 'shade':
+        l = clamp01(l * clamp01(f));
+        break;
+      case 'lumMod':
+        l = clamp01(l * Math.max(0, f));
+        break;
+      case 'lumOff':
+        l = clamp01(l + f);
+        break;
+      case 'satMod':
+        s = clamp01(s * Math.max(0, f));
+        break;
+      case 'alpha':
+        alpha = clamp01(f);
+        break;
+      default:
+        break;
+    }
+  }
+  const [r, g, b] = hslToRgb(h, s, l);
+  const out = rgbToHex(r, g, b).toLowerCase();
+  if (alpha >= 0.9995) return `#${out}`;
+  const [rr, gg, bb] = hexToRgb(out);
+  return `rgba(${rr}, ${gg}, ${bb}, ${Number(alpha.toFixed(3))})`;
+}

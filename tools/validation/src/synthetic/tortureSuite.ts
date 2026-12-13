@@ -23,6 +23,7 @@ const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationsh
 const PKG_REL = 'http://schemas.openxmlformats.org/package/2006/relationships';
 const A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const P_NS = 'http://schemas.openxmlformats.org/presentationml/2006/main';
+const M_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/math';
 const XML_HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 
 export function xmlEscape(s: string): string {
@@ -104,7 +105,7 @@ function assembleDocx(p: DocxParts): Uint8Array {
     `${XML_HEAD}<Relationships xmlns="${PKG_REL}"><Relationship Id="rId1" Type="${REL_NS}/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="${PKG_REL}/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`,
   );
   parts['word/_rels/document.xml.rels'] = strToU8(`${XML_HEAD}<Relationships xmlns="${PKG_REL}">${rels.join('')}</Relationships>`);
-  parts['word/document.xml'] = strToU8(`${XML_HEAD}<w:document ${NS_W}><w:body>${p.body}${p.sectPrFinal}</w:body></w:document>`);
+  parts['word/document.xml'] = strToU8(`${XML_HEAD}<w:document ${NS_W} xmlns:m="${M_NS}"><w:body>${p.body}${p.sectPrFinal}</w:body></w:document>`);
   parts['word/styles.xml'] = strToU8(p.styles);
   parts['word/theme/theme1.xml'] = strToU8(themeXml());
   parts['docProps/core.xml'] = strToU8(
@@ -363,6 +364,47 @@ export function buildPaginationDocx(): Uint8Array {
   });
 }
 
+// ───────────────────────────── 6. math, redlines, tab leaders & centered table ─────────────────────────────
+
+/** Native OMML quadratic formula: x = (-b ± √(b² - 4ac)) / 2a */
+function quadraticOmml(): string {
+  const mr = (text: string): string => `<m:r><m:t xml:space="preserve">${xmlEscape(text)}</m:t></m:r>`;
+  const sup = (base: string, exp: string): string =>
+    `<m:sSup><m:e>${mr(base)}</m:e><m:sup>${mr(exp)}</m:sup></m:sSup>`;
+  const radicand = `${sup('b', '2')}${mr('−4ac')}`;
+  const rad = `<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>${radicand}</m:e></m:rad>`;
+  const numerator = `<m:d><m:dPr><m:begChr m:val="("/><m:endChr m:val=")"/></m:dPr><m:e>${mr('−b ± ')}${rad}</m:e></m:d>`;
+  const fraction = `<m:f><m:num>${numerator}</m:num><m:den>${mr('2a')}</m:den></m:f>`;
+  return `<m:oMathPara><m:oMath>${mr('x = ')}${fraction}</m:oMath></m:oMathPara>`;
+}
+
+/** Math, tracked changes, dot-leader TOC line and an 80% centered table. */
+function mathRedlinesBody(): string {
+  const redline = para(
+    run('Status: ') +
+      `<w:del w:id="1" w:author="Reviewer"><w:r><w:delText xml:space="preserve">Draft</w:delText></w:r></w:del>` +
+      `<w:ins w:id="2" w:author="Editor"><w:r><w:t xml:space="preserve">Approved</w:t></w:r></w:ins>`,
+  );
+  const toc = para(
+    run('Section 1 — Overview') + `<w:r><w:tab/></w:r>` + run('1'),
+    '<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9360"/></w:tabs>',
+  );
+  const centeredTable =
+    `<w:tbl><w:tblPr><w:tblW w:w="4000" w:type="pct"/><w:jc w:val="center"/>` +
+    `<w:tblBorders><w:top w:val="single" w:sz="4" w:color="888888"/><w:bottom w:val="single" w:sz="4" w:color="888888"/><w:insideH w:val="single" w:sz="4" w:color="888888"/></w:tblBorders></w:tblPr>` +
+    `${grid(4320, 4320)}` +
+    row(cell(P('Metric'), '<w:tcW w:w="4320" w:type="dxa"/>') + cell(P('Value'), '<w:tcW w:w="4320" w:type="dxa"/>')) +
+    row(cell(P('Centered at 80% width'), '<w:tcW w:w="4320" w:type="dxa"/>') + cell(P('Yes'), '<w:tcW w:w="4320" w:type="dxa"/>')) +
+    `</w:tbl>`;
+  return [
+    P('Math, Redlines & Tab Leaders', '<w:pStyle w:val="Heading2"/>'),
+    para(quadraticOmml()),
+    redline,
+    toc,
+    centeredTable,
+  ].join('');
+}
+
 /** One cohesive document combining all five complicated situations (with an image + link thrown in). */
 export function buildComplexDocx(): Uint8Array {
   const cascade = deepCascadeParts();
@@ -379,6 +421,7 @@ export function buildComplexDocx(): Uint8Array {
     cascade.body,
     lists.body,
     rtlBody('rIdLink'),
+    mathRedlinesBody(),
   ].join('');
   const pagBody = pag.body.replace(/^<w:p>.*?<\/w:p>/, ''); // drop its own title (we have our own)
   const numberingFixed = lists.numbering;
@@ -533,7 +576,7 @@ export function buildTortureSuite(): SyntheticFixture[] {
     { name: 'torture-lists-and-typography.docx', description: '4-level mixed lists, interrupted/restarted numbering, hanging indents, exotic run effects', bytes: buildListsDocx() },
     { name: 'torture-rtl-multilingual.docx', description: 'Arabic/Hebrew RTL with embedded LTR, Greek, Cyrillic, CJK, emoji', bytes: buildRtlDocx() },
     { name: 'torture-multisection-pagination.docx', description: 'Portrait+landscape sections, titlePg, keepNext chain, 25-row header table, footnotes, PAGE/NUMPAGES', bytes: buildPaginationDocx() },
-    { name: 'torture-complex.docx', description: 'All five torture situations in a single cohesive document', bytes: buildComplexDocx() },
+    { name: 'torture-complex.docx', description: 'All five torture situations plus OMML math, tracked changes, dot-leader TOC tab and a centered 80% table', bytes: buildComplexDocx() },
     { name: 'sample-deck.pptx', description: 'Realistic 3-slide deck: title, architecture, comparison table + notes', bytes: buildSamplePptx() },
   ];
 }

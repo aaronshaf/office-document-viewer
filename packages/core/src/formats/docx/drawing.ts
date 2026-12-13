@@ -79,6 +79,18 @@ function blipEmbedId(blip: XmlElement | undefined, ctx: DocxContext): string | u
   return embed === undefined ? undefined : loadImageAsset(ctx, embed);
 }
 
+/** `a:srcRect` (1/1000 of a percent per side) of the picture's `a:blipFill`, clamped to 0..95%. */
+export function parseSrcRectCrop(blipFill: XmlElement | undefined): ImageNode['crop'] | undefined {
+  const rect = blipFill === undefined ? undefined : firstChild(blipFill, NS.a, 'srcRect');
+  if (rect === undefined) return undefined;
+  const side = (name: string): number => {
+    const n = Number(getAttr(rect, null, name));
+    return Number.isFinite(n) ? Math.max(0, Math.min(95, n / 1000)) : 0;
+  };
+  const crop = { topPct: side('t'), rightPct: side('r'), bottomPct: side('b'), leftPct: side('l') };
+  return crop.topPct > 0 || crop.rightPct > 0 || crop.bottomPct > 0 || crop.leftPct > 0 ? crop : undefined;
+}
+
 /**
  * Parses a `w:drawing` into an `ImageNode`. Charts, SmartArt and shape/text-box drawings are reported
  * as diagnostics and produce `undefined`.
@@ -119,6 +131,7 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
 
   const xfrm = findDescendant(container, NS.a, 'xfrm');
   const rot = Number(getAttr(xfrm, null, 'rot'));
+  const crop = parseSrcRectCrop(findDescendant(container, NS.pic, 'blipFill') ?? findDescendant(container, NS.a, 'blipFill'));
 
   return {
     kind: 'image',
@@ -128,6 +141,7 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
     ...(Number.isFinite(cx) && cx > 0 ? { widthPt: emuToPt(cx) } : {}),
     ...(Number.isFinite(cy) && cy > 0 ? { heightPt: emuToPt(cy) } : {}),
     ...(Number.isFinite(rot) && rot !== 0 ? { rotationDeg: rot / 60000 } : {}),
+    ...(crop !== undefined ? { crop } : {}),
   };
 }
 

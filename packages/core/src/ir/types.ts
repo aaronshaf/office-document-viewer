@@ -138,6 +138,13 @@ export interface ImageNode {
   readonly widthPt?: number;
   readonly heightPt?: number;
   readonly rotationDeg?: number;
+  /** Source-rectangle crop (`a:srcRect`) as percentages of the original image, each 0..95. */
+  readonly crop?: {
+    readonly topPct: number;
+    readonly rightPct: number;
+    readonly bottomPct: number;
+    readonly leftPct: number;
+  };
 }
 
 export interface FieldNode {
@@ -275,6 +282,12 @@ export interface PageSetup {
   readonly differentFirstPage: boolean;
   readonly evenAndOddHeaders: boolean;
   readonly pageNumberStart?: number;
+  /** Gap between text columns, in points (`w:cols/@w:space`). */
+  readonly columnGapPt?: number;
+  /** Draw a rule between columns (`w:cols/@w:sep`). */
+  readonly columnRule?: boolean;
+  /** Section starts on the same page as the previous one (`w:type="continuous"`). */
+  readonly continuous?: boolean;
 }
 
 export interface HeaderFooterSet {
@@ -332,13 +345,26 @@ export interface SlideElement {
     | { readonly type: 'text'; readonly blocks: readonly BlockNode[] }
     | { readonly type: 'image'; readonly image: ImageNode }
     | { readonly type: 'table'; readonly table: TableBlock }
-    | { readonly type: 'shape'; readonly svgPath: string; readonly fill?: string; readonly stroke?: string };
+    | {
+        readonly type: 'shape';
+        readonly svgPath: string;
+        readonly fill?: string;
+        readonly stroke?: string;
+        readonly strokeWidthPt?: number;
+        readonly strokeDash?: 'solid' | 'dashed' | 'dotted';
+        /** Safe CSS `linear-gradient(...)`. */
+        readonly fillGradient?: string;
+      };
 }
 
 export interface SlideNode {
   readonly index: number;
   readonly title?: string;
   readonly backgroundColor?: string;
+  /** Safe CSS `linear-gradient(...)` slide background. */
+  readonly backgroundGradient?: string;
+  /** Asset id of a picture slide background. */
+  readonly backgroundImageAssetId?: string;
   readonly elements: readonly SlideElement[];
   readonly speakerNotes?: readonly BlockNode[];
 }

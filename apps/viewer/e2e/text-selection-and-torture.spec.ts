@@ -324,6 +324,37 @@ test.describe('multi-format rendering', () => {
       .toBeGreaterThanOrEqual(2);
   });
 
+  test('torture-complex.docx — OMML quadratic formula renders as native MathML', async ({
+    page,
+  }) => {
+    const stage = await openDocument(page, '/test-documents/torture-complex.docx');
+
+    await expect(stage.locator('math').first()).toBeVisible();
+  });
+
+  test('torture-complex.docx — Markup toggle hides Draft in Final and reveals del/ins in Markup', async ({
+    page,
+  }) => {
+    const stage = await openDocument(page, '/test-documents/torture-complex.docx');
+    const statusLine = stage.locator('p', { hasText: 'Status:' }).first();
+
+    const markup = page.getByRole('button', { name: 'Markup', exact: true });
+    await expect(markup).toBeVisible();
+    await expect(markup).toHaveAttribute('aria-pressed', 'false');
+
+    // Final mode: the accepted text only.
+    await expect(statusLine).toContainText('Approved');
+    await expect(statusLine).not.toContainText('Draft');
+    await expect(statusLine.locator('del')).toHaveCount(0);
+
+    await markup.click();
+    await expect(markup).toHaveAttribute('aria-pressed', 'true');
+
+    // Markup mode: deletion and insertion are both visible as tracked changes.
+    await expect(statusLine.locator('del', { hasText: 'Draft' })).toBeVisible();
+    await expect(statusLine.locator('ins', { hasText: 'Approved' })).toBeVisible();
+  });
+
   test('torture-complex.docx — axe on document stage', async ({ page }) => {
     await openDocument(page, '/test-documents/torture-complex.docx');
     await expectNoSeriousAxeViolations(page, 'torture-complex.docx document stage', STAGE);
@@ -374,5 +405,33 @@ test.describe('multi-format rendering', () => {
     await expect(page.locator('dd').filter({ hasText: /PPTX/ })).toBeVisible();
 
     await expectNoSeriousAxeViolations(page, 'sample-deck.pptx document stage', STAGE);
+  });
+
+  test('sample-deck.pptx — Fit-to-Width shows the slide frame with no right-edge clipping', async ({
+    page,
+  }) => {
+    const stage = await openDocument(page, '/test-documents/sample-deck.pptx');
+
+    const outline = page.getByRole('complementary', { name: 'Document outline' });
+    await expect(outline.getByText(/^slides \(3\)$/i)).toBeVisible();
+
+    const fit = page.getByRole('button', { name: 'Fit', exact: true });
+    await expect(fit).toHaveAttribute('aria-pressed', 'true');
+
+    const workspace = page.getByRole('main', { name: 'Document' });
+    const firstSlide = stage.locator('.odv-slide').first();
+    await expect(firstSlide).toBeVisible();
+
+    // Zoom is applied after mount, so poll until the slide settles inside the workspace.
+    await expect
+      .poll(async () => {
+        const slideBox = await firstSlide.boundingBox();
+        const workspaceBox = await workspace.boundingBox();
+        if (slideBox === null || workspaceBox === null) {
+          return Number.POSITIVE_INFINITY;
+        }
+        return slideBox.x + slideBox.width - (workspaceBox.x + workspaceBox.width);
+      })
+      .toBeLessThanOrEqual(4);
   });
 });

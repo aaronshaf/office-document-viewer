@@ -225,8 +225,8 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 
 .odv-slide-frame {
   position: relative;
-  width: 100%;
-  max-width: 960px;
+  width: max-content;
+  max-width: none;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -245,8 +245,8 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 
 .odv-slide {
   position: relative;
-  width: 100%;
-  max-width: 100%;
+  flex-shrink: 0;
+  max-width: none;
   background: var(--odv-page-bg);
   box-shadow: var(--odv-shadow);
   overflow: hidden;
@@ -317,6 +317,61 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 .odv-inline-tab {
   display: inline-block;
   width: 2em;
+}
+
+.odv-paragraph.odv-has-tab-leader {
+  display: flex;
+  align-items: baseline;
+}
+
+.odv-inline-tab.odv-tab-leader-dot,
+.odv-inline-tab.odv-tab-leader-hyphen,
+.odv-inline-tab.odv-tab-leader-underscore {
+  display: inline-block;
+  flex: 1 1 auto;
+  min-width: 1.5em;
+  margin: 0 0.25em;
+  align-self: baseline;
+  width: auto;
+  height: 0;
+  vertical-align: baseline;
+}
+
+.odv-inline-tab.odv-tab-leader-dot {
+  border-bottom: 1pt dotted currentColor;
+}
+
+.odv-inline-tab.odv-tab-leader-hyphen {
+  border-bottom: 1pt dashed currentColor;
+}
+
+.odv-inline-tab.odv-tab-leader-underscore {
+  border-bottom: 1pt solid currentColor;
+}
+
+.odv-comments {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--odv-border-color);
+  font-size: 0.9em;
+}
+
+.odv-comments h2 {
+  font-size: 1.1em;
+  margin: 0 0 0.75rem;
+}
+
+.odv-comments ol {
+  padding-left: 1.5rem;
+  margin: 0;
+}
+
+.odv-comments li {
+  margin: 0.5rem 0;
+}
+
+.odv-comments li p {
+  margin: 0.25rem 0 0;
 }
 
 .odv-bookmark {

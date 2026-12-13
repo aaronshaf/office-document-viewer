@@ -29,6 +29,7 @@ import {
   adjustValue,
   parseColorChild,
   parseLineStroke,
+  parseLineStyle,
   parseShapeAppearance,
   PML_NS,
   presetGeomToPath,
@@ -158,14 +159,19 @@ function parseShape(
     appearance.fill ?? (hasExplicitNoFill(spPr) ? undefined : (parents?.layout?.appearance.fill ?? parents?.master?.appearance.fill));
   const stroke =
     appearance.stroke ?? (hasExplicitNoLine(spPr) ? undefined : (parents?.layout?.appearance.stroke ?? parents?.master?.appearance.stroke));
+  const fillGradient =
+    appearance.fillGradient ??
+    (appearance.fill === undefined && !hasExplicitNoFill(spPr) ? (parents?.layout?.appearance.fillGradient ?? parents?.master?.appearance.fillGradient) : undefined);
+  const strokeWidthPt = appearance.strokeWidthPt ?? parents?.layout?.appearance.strokeWidthPt ?? parents?.master?.appearance.strokeWidthPt;
+  const strokeDash = appearance.strokeDash ?? parents?.layout?.appearance.strokeDash ?? parents?.master?.appearance.strokeDash;
   const prstGeom = spPr === undefined ? undefined : findDescendant(spPr, NS.a, 'prstGeom');
-  const prst = getAttr(prstGeom, null, 'prst') ?? (fill !== undefined || stroke !== undefined ? (phRef !== undefined ? 'rect' : undefined) : undefined);
+  const prst = getAttr(prstGeom, null, 'prst') ?? (fill !== undefined || stroke !== undefined || fillGradient !== undefined ? (phRef !== undefined ? 'rect' : undefined) : undefined);
   const path =
     prst !== undefined && xfrm.widthPt > 0 && xfrm.heightPt > 0
       ? presetGeomToPath(prst, xfrm.widthPt, xfrm.heightPt, prstGeom)
       : appearance.svgPath;
 
-  if (path !== undefined && (fill !== undefined || stroke !== undefined || prst !== undefined)) {
+  if (path !== undefined && (fill !== undefined || stroke !== undefined || fillGradient !== undefined || prst !== undefined)) {
     elements.push({
       id: `${id}-shape`,
       ...xfrm,
@@ -175,6 +181,9 @@ function parseShape(
         svgPath: path,
         ...(fill !== undefined ? { fill } : {}),
         ...(stroke !== undefined ? { stroke } : {}),
+        ...(stroke !== undefined && strokeWidthPt !== undefined ? { strokeWidthPt } : {}),
+        ...(stroke !== undefined && strokeDash !== undefined ? { strokeDash } : {}),
+        ...(fillGradient !== undefined ? { fillGradient } : {}),
       },
     });
   }
@@ -242,6 +251,7 @@ function parseConnector(
     svgPath = `M ${P(0, 0)} L ${P(w0, h0)}`;
   }
 
+  const lineStyle = parseLineStyle(spPr);
   return {
     id: shapeId(cxn, ctx),
     xPt: xfrm.xPt - dx,
@@ -250,7 +260,13 @@ function parseConnector(
     heightPt: boxH,
     ...(xfrm.rotationDeg !== undefined ? { rotationDeg: xfrm.rotationDeg } : {}),
     zIndex,
-    content: { type: 'shape', svgPath, stroke },
+    content: {
+      type: 'shape',
+      svgPath,
+      stroke,
+      ...(lineStyle.strokeWidthPt !== undefined ? { strokeWidthPt: lineStyle.strokeWidthPt } : {}),
+      ...(lineStyle.strokeDash !== undefined ? { strokeDash: lineStyle.strokeDash } : {}),
+    },
   };
 }
 
@@ -426,7 +442,21 @@ function parseSlide(
     master,
   };
   const cSld = childElements(root, PML_NS, 'cSld')[0];
-  const bgColor = (parseBackgroundInfo(cSld, slideTheme, colorMap) ?? layout?.background ?? master?.background)?.color;
+  const slideBg = parseBackgroundInfo(cSld, slideTheme, colorMap);
+  const bgOwner =
+    slideBg !== undefined
+      ? { info: slideBg, rels }
+      : layout?.background !== undefined
+        ? { info: layout.background, rels: layout.rels }
+        : master?.background !== undefined
+          ? { info: master.background, rels: master.rels }
+          : undefined;
+  const bgColor = bgOwner?.info.color;
+  const bgGradient = bgOwner?.info.gradient;
+  let bgImageAssetId: string | undefined;
+  if (bgOwner?.info.imageRelId !== undefined) {
+    bgImageAssetId = loadImageAsset({ ...ctx, rels: bgOwner.rels }, bgOwner.info.imageRelId);
+  }
   const spTree = cSld === undefined ? undefined : childElements(cSld, PML_NS, 'spTree')[0];
 
   // Master → layout chrome sits behind the slide's own shapes.
@@ -471,6 +501,8 @@ function parseSlide(
     elements,
     ...(titleOut.value !== undefined ? { title: titleOut.value } : {}),
     ...(bgColor !== undefined ? { backgroundColor: bgColor } : {}),
+    ...(bgGradient !== undefined ? { backgroundGradient: bgGradient } : {}),
+    ...(bgImageAssetId !== undefined ? { backgroundImageAssetId: bgImageAssetId } : {}),
     ...(speakerNotes !== undefined ? { speakerNotes } : {}),
   };
 }

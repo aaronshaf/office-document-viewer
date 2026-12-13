@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { OfficeDocumentIR } from '@office-document-viewer/core';
 import { mountDocument, type OutlineItem, type RenderMode } from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
@@ -9,6 +9,38 @@ const ZOOM_STEPS = [40, 50, 75, 90, 100, 115, 125, 150, 175, 200] as const;
 const MIN_ZOOM: number = ZOOM_STEPS[0];
 const MAX_ZOOM: number = ZOOM_STEPS[ZOOM_STEPS.length - 1] ?? 200;
 const DEFAULT_ZOOM = 100;
+
+/**
+ * Horizontal space Fit-to-Width must leave free so a slide's full frame lands inside `.workspace`
+ * without right-edge clipping: `.workspace` side padding (24px × 2) plus `.odv-slide-stage` side
+ * padding (1.5rem = 24px × 2) is 96px, and the rest is a 16px safety margin. Documents keep the
+ * original 64px reserve.
+ */
+const PRESENTATION_FIT_RESERVE_PX = 112;
+const DOCUMENT_FIT_RESERVE_PX = 64;
+
+/** True when the IR carries any tracked change (`w:ins`/`w:del`) or non-empty comments. */
+function hasMarkup(doc: OfficeDocumentIR): boolean {
+  if ('comments' in doc && doc.comments !== undefined && Object.keys(doc.comments).length > 0) {
+    return true;
+  }
+  const seen = new WeakSet<object>();
+  const visit = (node: unknown): boolean => {
+    if (node === null || typeof node !== 'object' || seen.has(node)) {
+      return false;
+    }
+    seen.add(node);
+    if (Array.isArray(node)) {
+      return node.some(visit);
+    }
+    const record = node as Record<string, unknown>;
+    if (record.kind === 'text' && record.revision !== undefined) {
+      return true;
+    }
+    return Object.values(record).some(visit);
+  };
+  return visit(doc);
+}
 
 export interface ViewerProps {
   readonly doc: OfficeDocumentIR;
@@ -27,6 +59,8 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
 
   const [mode, setMode] = useState<RenderMode>('page-sheet');
   const [highContrast, setHighContrast] = useState(false);
+  const [showMarkup, setShowMarkup] = useState(false);
+  const docHasMarkup = useMemo(() => hasMarkup(doc), [doc]);
   const [fitToWidth, setFitToWidth] = useState(isPresentation);
   const [manualZoom, setManualZoom] = useState(DEFAULT_ZOOM);
   const [fitZoom, setFitZoom] = useState(DEFAULT_ZOOM);
@@ -44,6 +78,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
   useEffect(() => {
     setFitToWidth(doc.kind === 'presentation');
     setManualZoom(DEFAULT_ZOOM);
+    setShowMarkup(false);
     activeSlideRef.current = 0;
     setActiveSlideIndex(0);
   }, [doc]);
@@ -66,7 +101,9 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
       if (workspaceWidth <= 0) {
         return;
       }
-      const raw = Math.floor(((workspaceWidth - 64) / targetWidthPx) * 100);
+      const reservePx =
+        doc.kind === 'presentation' ? PRESENTATION_FIT_RESERVE_PX : DOCUMENT_FIT_RESERVE_PX;
+      const raw = Math.floor(((workspaceWidth - reservePx) / targetWidthPx) * 100);
       setFitZoom(Math.max(40, Math.min(150, raw)));
     };
 
@@ -86,7 +123,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     }
     setRenderError(null);
     try {
-      const handle = mountDocument(stage, doc, { mode, highContrast });
+      const handle = mountDocument(stage, doc, { mode, highContrast, showMarkup });
       stage.dataset.docLoaded = 'true';
       setOutline(handle.outline);
       return () => {
@@ -102,7 +139,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
       );
       return undefined;
     }
-  }, [doc, mode, highContrast]);
+  }, [doc, mode, highContrast, showMarkup]);
 
   // High contrast applies to the chrome as well as the document.
   useEffect(() => {
@@ -385,6 +422,16 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
           >
             High Contrast
           </button>
+          {docHasMarkup && (
+            <button
+              type="button"
+              className={styles.button}
+              aria-pressed={showMarkup}
+              onClick={() => setShowMarkup((on) => !on)}
+            >
+              Markup
+            </button>
+          )}
           <button
             type="button"
             className={styles.button}

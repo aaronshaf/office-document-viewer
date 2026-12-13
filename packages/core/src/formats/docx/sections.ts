@@ -57,7 +57,12 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
   };
   const gutter = m('gutter', 0);
 
-  const cols = parseIntAttr(wChild(sectPr, 'cols'), 'num');
+  const colsEl = wChild(sectPr, 'cols');
+  const cols = parseIntAttr(colsEl, 'num');
+  const space = parseIntAttr(colsEl, 'space');
+  const sepRaw = wAttr(colsEl, 'sep');
+  const colRule = sepRaw !== undefined && sepRaw !== '0' && sepRaw.toLowerCase() !== 'false' && sepRaw.toLowerCase() !== 'off';
+  const continuous = wAttr(wChild(sectPr, 'type'), 'val') === 'continuous';
   const titlePg = wChild(sectPr, 'titlePg');
   const start = parseIntAttr(wChild(sectPr, 'pgNumType'), 'start');
 
@@ -78,6 +83,9 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
       differentFirstPage: titlePg !== undefined && parseToggleAttr(titlePg) === 'on',
       evenAndOddHeaders,
       ...(start !== undefined ? { pageNumberStart: start } : {}),
+      ...(space !== undefined && space >= 0 ? { columnGapPt: twipsToPt(space) } : {}),
+      ...(colRule ? { columnRule: true } : {}),
+      ...(continuous ? { continuous: true } : {}),
     },
     headerRefs: readRefs(sectPr, 'headerReference'),
     footerRefs: readRefs(sectPr, 'footerReference'),

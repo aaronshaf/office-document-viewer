@@ -559,7 +559,7 @@ describe('rendering torture suite', () => {
       ]),
     ]);
     const { html } = renderDocumentToHtml(doc);
-    expect(html).toContain('<div class="odv-math odv-math-block" aria-label="1/2">');
+    expect(html).toContain('<span class="odv-math odv-math-block" role="math" aria-label="1/2">');
     expect(html).toContain('<mfrac><mn>1</mn><mn>2</mn></mfrac>');
   });
 
@@ -579,6 +579,58 @@ describe('rendering torture suite', () => {
     const markupRes = renderDocumentToHtml(doc, { showMarkup: true });
     expect(markupRes.html).toContain('<del class="odv-del" title="Deleted by Alice">old</del>');
     expect(markupRes.html).toContain('<ins class="odv-ins" title="Inserted by Bob">new</ins>');
+  });
+
+  it('keeps .odv-slide from max-width 100% so slide canvas is not clipped', () => {
+    const css = getBaseStylesheet();
+    const needle = '.odv-slide {';
+    const idx = css.indexOf(needle);
+    expect(idx).toBeGreaterThanOrEqual(0);
+    const end = css.indexOf('}', idx);
+    const slideRule = css.slice(idx, end);
+    expect(slideRule).not.toContain('max-width: 100%');
+    expect(slideRule).toContain('max-width: none');
+    expect(slideRule).toContain('flex-shrink: 0');
+  });
+
+  it('renders dot-leader tab stops with flex paragraph and leader span classes', () => {
+    const doc = flowDoc([
+      {
+        ...para(''),
+        style: {
+          tabStops: [
+            { positionPt: 468, alignment: 'right', leader: 'dot' },
+          ],
+        },
+        children: [
+          { kind: 'text', text: 'Chapter 1', style: emptyStyle },
+          { kind: 'tab' },
+          { kind: 'text', text: '4', style: emptyStyle },
+        ],
+      },
+    ]);
+    const { html } = renderDocumentToHtml(doc);
+    expect(html).toContain('odv-has-tab-leader');
+    expect(html).toContain('odv-tab-leader-dot');
+  });
+
+  it('omits comments in Final mode and renders escaped comments when showMarkup is true', () => {
+    const evil = '<img onerror=alert(1)>';
+    const doc: FlowDocumentIR = {
+      ...flowDoc([para('Body')]),
+      comments: {
+        c1: { id: 'c1', author: evil, date: '2024-01-01', text: evil },
+      },
+    };
+    const finalRes = renderDocumentToHtml(doc);
+    expect(finalRes.html).not.toContain('odv-comments');
+    expect(finalRes.html).not.toContain('onerror');
+
+    const markupRes = renderDocumentToHtml(doc, { showMarkup: true });
+    expect(markupRes.html).toContain('<section class="odv-comments" aria-label="Comments">');
+    expect(markupRes.html).toContain('<h2>Comments</h2>');
+    expect(markupRes.html).toContain('&lt;img onerror=alert(1)&gt;');
+    expect(markupRes.html).not.toMatch(/<img[^>]*onerror/);
   });
 
   it('renders centered percentage-width tables without emitting 0pt <col> widths', () => {
@@ -604,5 +656,92 @@ describe('rendering torture suite', () => {
     expect(html).toContain('width: 80%');
     expect(html).toContain('margin-left: auto; margin-right: auto');
     expect(html).not.toContain('width: 0pt');
+  });
+
+  it('renders image crop clip-path and multi-column gap + rule', () => {
+    const doc: FlowDocumentIR = {
+      ...flowDoc([]),
+      sections: [
+        {
+          id: 'crop-cols',
+          pageSetup: pageSetup({ columns: 2, columnGapPt: 36, columnRule: true }),
+          blocks: [
+            para('', {}, [
+              {
+                kind: 'image',
+                assetId: 'img-crop',
+                alt: 'Cropped figure',
+                widthPt: 120,
+                heightPt: 80,
+                crop: { topPct: 10, rightPct: 5, bottomPct: 15, leftPct: 20 },
+              },
+            ]),
+          ],
+        },
+      ],
+    };
+
+    const { html } = renderDocumentToHtml(doc, {
+      mode: 'page-sheet',
+      assetUrls: new Map([['img-crop', 'blob:cropped']]),
+    });
+    expect(html).toContain('clip-path: inset(10% 5% 15% 20%)');
+    expect(html).toContain('column-gap: 36pt');
+    expect(html).toContain('column-rule: 1pt solid var(--odv-border-color)');
+  });
+
+  it('renders PPTX slide gradient/image backgrounds and SVG shape gradients + dashed strokes', () => {
+    const deck: PresentationIR = {
+      kind: 'presentation',
+      format: 'pptx',
+      metadata: {},
+      fonts: [],
+      detectedScripts: [],
+      assets: {},
+      diagnostics: [],
+      slideWidthPt: 720,
+      slideHeightPt: 405,
+      slides: [
+        {
+          index: 0,
+          title: 'Gradient Slide',
+          backgroundGradient: 'linear-gradient(135deg, #1d4ed8 0%, #9333ea 100%)',
+          elements: [
+            {
+              id: 's1',
+              xPt: 20,
+              yPt: 20,
+              widthPt: 200,
+              heightPt: 100,
+              zIndex: 0,
+              content: {
+                type: 'shape',
+                svgPath: 'M 0 0 L 200 0 L 200 100 L 0 100 Z',
+                fillGradient: 'linear-gradient(90deg, #ef4444 0%, #3b82f6 100%)',
+                stroke: '#111827',
+                strokeWidthPt: 2,
+                strokeDash: 'dashed',
+              },
+            },
+          ],
+        },
+        {
+          index: 1,
+          title: 'Picture Background',
+          backgroundImageAssetId: 'bg-img',
+          elements: [],
+        },
+      ],
+    };
+
+    const { html } = renderDocumentToHtml(deck, {
+      assetUrls: new Map([['bg-img', 'blob:slide-bg']]),
+    });
+    expect(html).toContain('background-image: linear-gradient(135deg, #1d4ed8 0%, #9333ea 100%)');
+    expect(html).toContain('<linearGradient id="odv-grad-0-s1"');
+    expect(html).toContain('fill="url(#odv-grad-0-s1)"');
+    expect(html).toContain('stroke-width="2"');
+    expect(html).toContain('stroke-dasharray="6 4"');
+    expect(html).toContain('background-image: url(&quot;blob:slide-bg&quot;)');
   });
 });

@@ -1,8 +1,7 @@
 import { NS } from '../../xml/namespaces.js';
 import { childElements, findDescendant, getAttr, type XmlElement } from '../../xml/parser.js';
 import { emuToPt } from '../ooxml/units.js';
-import { applyShade, applyTint, normalizeHex, type Theme } from '../ooxml/theme.js';
-import { sanitizeCssColor } from '../../security/sanitize.js';
+import { applyDrawingColorTransforms, normalizeHex, type Theme } from '../ooxml/theme.js';
 
 export const PML_NS = 'http://schemas.openxmlformats.org/presentationml/2006/main';
 
@@ -10,13 +9,9 @@ export interface ShapeAppearance {
   readonly fill?: string;
   readonly stroke?: string;
   readonly svgPath?: string;
-}
-
-function drawingMlFactor(raw: string | undefined): number | undefined {
-  if (raw === undefined) return undefined;
-  const n = Number(raw);
-  if (!Number.isFinite(n)) return undefined;
-  return Math.max(0, Math.min(1, n / 100_000));
+  readonly strokeWidthPt?: number;
+  readonly strokeDash?: 'solid' | 'dashed' | 'dotted';
+  readonly fillGradient?: string;
 }
 
 /** Logical color name (`bg1`, `tx1`, …) → theme slot (`lt1`, `dk1`, `accent1`, …) from `p:clrMap`. */
@@ -29,6 +24,12 @@ const DEFAULT_COLOR_ALIASES: Readonly<Record<string, string>> = {
   tx2: 'dk2',
 };
 
+/** Accepts only `#rrggbb` or `rgba(r, g, b, a)` produced by `applyDrawingColorTransforms`. */
+function safeCssColor(v: string): string | undefined {
+  if (/^#[0-9a-f]{6}$/.test(v)) return v;
+  return /^rgba\(\d{1,3}, \d{1,3}, \d{1,3}, (?:0|1|0?\.\d{1,3})\)$/.test(v) ? v : undefined;
+}
+
 /** Resolves the first DrawingML color child (`srgbClr`/`schemeClr`/`sysClr`) of `holder` to a CSS color. */
 export function parseColorChild(
   holder: XmlElement | undefined,
@@ -39,29 +40,47 @@ export function parseColorChild(
   const srgb = childElements(holder, NS.a, 'srgbClr')[0];
   if (srgb !== undefined) {
     const hex = normalizeHex(getAttr(srgb, null, 'val'));
-    return hex !== undefined ? sanitizeCssColor(hex) : undefined;
+    return hex !== undefined ? safeCssColor(applyDrawingColorTransforms(hex, srgb)) : undefined;
   }
   const sys = childElements(holder, NS.a, 'sysClr')[0];
   if (sys !== undefined) {
     const hex = normalizeHex(getAttr(sys, null, 'lastClr'));
-    return hex !== undefined ? sanitizeCssColor(hex) : undefined;
+    return hex !== undefined ? safeCssColor(applyDrawingColorTransforms(hex, sys)) : undefined;
   }
   const scheme = childElements(holder, NS.a, 'schemeClr')[0];
   if (scheme !== undefined) {
-    let hex = resolveSchemeHex(getAttr(scheme, null, 'val'), theme, colorMap);
+    const hex = resolveSchemeHex(getAttr(scheme, null, 'val'), theme, colorMap);
     if (hex === undefined) return undefined;
-    for (const mod of childElements(scheme, NS.a)) {
-      if (mod.localName === 'tint') {
-        const t = drawingMlFactor(getAttr(mod, null, 'val'));
-        if (t !== undefined) hex = applyTint(hex, Math.round(t * 255));
-      } else if (mod.localName === 'shade') {
-        const s = drawingMlFactor(getAttr(mod, null, 'val'));
-        if (s !== undefined) hex = applyShade(hex, Math.round(s * 255));
-      }
-    }
-    return sanitizeCssColor(hex);
+    return safeCssColor(applyDrawingColorTransforms(hex, scheme));
   }
   return undefined;
+}
+
+/** `a:gradFill` child of `parent` → safe CSS `linear-gradient(...)`, or `undefined` (needs ≥ 2 resolvable stops). */
+export function parseGradientFill(
+  parent: XmlElement | undefined,
+  theme: Theme | undefined,
+  colorMap?: ColorMap,
+): string | undefined {
+  const grad = parent === undefined ? undefined : childElements(parent, NS.a, 'gradFill')[0];
+  if (grad === undefined) return undefined;
+  const lst = childElements(grad, NS.a, 'gsLst')[0];
+  if (lst === undefined) return undefined;
+  const stops: { pos: number; color: string }[] = [];
+  for (const gs of childElements(lst, NS.a, 'gs')) {
+    const color = parseColorChild(gs, theme, colorMap);
+    const pos = Number(getAttr(gs, null, 'pos'));
+    if (color === undefined || !Number.isFinite(pos)) continue;
+    stops.push({ pos: Math.max(0, Math.min(100, pos / 1000)), color });
+  }
+  if (stops.length < 2) return undefined;
+  stops.sort((x, y) => x.pos - y.pos);
+  const lin = childElements(grad, NS.a, 'lin')[0];
+  const ang = Number(getAttr(lin, null, 'ang'));
+  // OOXML 0° = left→right, clockwise; CSS 90deg = left→right.
+  const deg = (((Number.isFinite(ang) ? ang / 60_000 : 0) + 90) % 360 + 360) % 360;
+  const list = stops.map((st) => `${st.color} ${Number(st.pos.toFixed(2))}%`).join(', ');
+  return `linear-gradient(${Number(deg.toFixed(2))}deg, ${list})`;
 }
 
 /** Resolves a DrawingML `a:solidFill` that is a direct child of `parent` to a CSS color. */
@@ -86,6 +105,31 @@ export function parseLineStroke(spPr: XmlElement | undefined, theme: Theme | und
   const noFill = childElements(ln, NS.a, 'noFill')[0];
   if (noFill !== undefined) return undefined;
   return parseSolidFill(ln, theme, colorMap);
+}
+
+export interface LineStyle {
+  readonly strokeWidthPt?: number;
+  readonly strokeDash?: 'solid' | 'dashed' | 'dotted';
+}
+
+/** `a:ln/@w` (EMU) and `a:ln/a:prstDash/@val` of `spPr`. */
+export function parseLineStyle(spPr: XmlElement | undefined): LineStyle {
+  const ln = spPr === undefined ? undefined : childElements(spPr, NS.a, 'ln')[0];
+  if (ln === undefined) return {};
+  const w = Number(getAttr(ln, null, 'w'));
+  const dash = getAttr(childElements(ln, NS.a, 'prstDash')[0], null, 'val');
+  const strokeDash =
+    dash === 'dash' || dash === 'sysDash' || dash === 'lgDash' || dash === 'dashDot' || dash === 'lgDashDot' || dash === 'lgDashDotDot' || dash === 'sysDashDot' || dash === 'sysDashDotDot'
+      ? 'dashed'
+      : dash === 'dot' || dash === 'sysDot'
+        ? 'dotted'
+        : dash === 'solid'
+          ? 'solid'
+          : undefined;
+  return {
+    ...(Number.isFinite(w) && w > 0 ? { strokeWidthPt: emuToPt(w) } : {}),
+    ...(strokeDash !== undefined ? { strokeDash } : {}),
+  };
 }
 
 export function adjustValue(prstGeom: XmlElement | undefined, name: string, fallback: number): number {
@@ -171,6 +215,8 @@ export function parseShapeAppearance(
   const prst = getAttr(prstGeom, null, 'prst');
   const fill = parseSolidFill(spPr, theme, colorMap);
   const stroke = parseLineStroke(spPr, theme, colorMap);
+  const fillGradient = parseGradientFill(spPr, theme, colorMap);
+  const line = parseLineStyle(spPr);
   const ext = findDescendant(spPr, NS.a, 'ext');
   const cx = Number(getAttr(ext, null, 'cx'));
   const cy = Number(getAttr(ext, null, 'cy'));
@@ -181,6 +227,8 @@ export function parseShapeAppearance(
     ...(fill !== undefined ? { fill } : {}),
     ...(stroke !== undefined ? { stroke } : {}),
     ...(svgPath !== undefined ? { svgPath } : {}),
+    ...(fillGradient !== undefined ? { fillGradient } : {}),
+    ...line,
   };
 }
 

@@ -13,6 +13,7 @@ import type {
   ParagraphStyle,
   PresentationIR,
   RunStyle,
+  TabStop,
   TextAlignment,
 } from '@office-document-viewer/core';
 import type { PaginatedDocumentIR } from '@office-document-viewer/paginator';
@@ -287,6 +288,8 @@ interface RenderContext {
   readonly totalPages?: number;
   outline: OutlineItem[];
   headingSlugCounts: Map<string, number>;
+  paragraphTabStops?: readonly TabStop[];
+  paragraphTabIndex: number;
 }
 
 function resolveFieldText(node: Extract<InlineNode, { kind: 'field' }>, ctx: RenderContext): string {
@@ -344,6 +347,44 @@ function extractPlainText(nodes: readonly InlineNode[]): string {
   return out;
 }
 
+type TabLeaderKind = 'dot' | 'hyphen' | 'underscore';
+
+function isTabLeaderKind(leader: TabStop['leader'] | undefined): leader is TabLeaderKind {
+  return leader === 'dot' || leader === 'hyphen' || leader === 'underscore';
+}
+
+function paragraphHasTabLeader(paragraph: ParagraphBlock): boolean {
+  const stops = paragraph.style.tabStops;
+  if (stops === undefined || stops.length === 0) {
+    return false;
+  }
+  let tabIndex = 0;
+  for (const child of paragraph.children) {
+    if (child.kind !== 'tab') {
+      continue;
+    }
+    if (isTabLeaderKind(stops[tabIndex]?.leader)) {
+      return true;
+    }
+    tabIndex += 1;
+  }
+  return false;
+}
+
+function beginParagraphInlineContext(paragraph: ParagraphBlock, ctx: RenderContext): void {
+  if (paragraph.style.tabStops !== undefined) {
+    ctx.paragraphTabStops = paragraph.style.tabStops;
+  } else {
+    delete ctx.paragraphTabStops;
+  }
+  ctx.paragraphTabIndex = 0;
+}
+
+function renderParagraphInlines(paragraph: ParagraphBlock, ctx: RenderContext): string {
+  beginParagraphInlineContext(paragraph, ctx);
+  return renderInlineNodes(paragraph.children, ctx);
+}
+
 function renderInlineNodes(nodes: readonly InlineNode[], ctx: RenderContext): string {
   return nodes.map((node) => renderInlineNode(node, ctx)).join('');
 }
@@ -382,8 +423,16 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
         return '<div class="odv-page-break" role="separator" aria-hidden="true"></div>';
       }
       return '<br />';
-    case 'tab':
+    case 'tab': {
+      const stops = ctx.paragraphTabStops;
+      const tabIndex = ctx.paragraphTabIndex;
+      ctx.paragraphTabIndex += 1;
+      const stop = stops?.[tabIndex];
+      if (isTabLeaderKind(stop?.leader)) {
+        return `<span class="odv-inline-tab odv-tab-leader-${stop.leader}" aria-hidden="true"></span>`;
+      }
       return '<span class="odv-inline-tab" aria-hidden="true"> </span>';
+    }
     case 'hyperlink': {
       const href = node.external
         ? node.href
@@ -407,12 +456,17 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
         node.rotationDeg !== undefined && node.rotationDeg !== 0
           ? `rotate(${node.rotationDeg}deg)`
           : undefined;
+      const clipPath =
+        node.crop !== undefined
+          ? `inset(${node.crop.topPct}% ${node.crop.rightPct}% ${node.crop.bottomPct}% ${node.crop.leftPct}%)`
+          : undefined;
       const titleAttr = node.title !== undefined ? ` title="${escapeAttr(node.title)}"` : '';
       if (src !== undefined) {
         return `<img class="odv-image" src="${escapeAttr(src)}" alt="${escapeAttr(node.alt)}"${titleAttr}${styleAttr({
           width: w,
           height: h,
           transform,
+          'clip-path': clipPath,
         })} />`;
       }
       const pw = w ?? pt(48);
@@ -438,8 +492,7 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       return `<span class="odv-bookmark" id="${escapeAttr(node.name)}"></span>`;
     case 'math': {
       const cls = node.display === 'block' ? 'odv-math odv-math-block' : 'odv-math';
-      const tag = node.display === 'block' ? 'div' : 'span';
-      return `<${tag} class="${cls}" aria-label="${escapeAttr(node.fallbackText)}">${node.mathml}</${tag}>`;
+      return `<span class="${cls}" role="math" aria-label="${escapeAttr(node.fallbackText)}">${node.mathml}</span>`;
     }
     default: {
       const _exhaustive: never = node;
@@ -448,9 +501,16 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
   }
 }
 
+function paragraphClassAttr(paragraph: ParagraphBlock): string {
+  return paragraphHasTabLeader(paragraph)
+    ? 'odv-paragraph odv-has-tab-leader'
+    : 'odv-paragraph';
+}
+
 function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
-  const inner = renderInlineNodes(p.children, ctx);
+  const inner = renderParagraphInlines(p, ctx);
   const body = inner.length === 0 ? '<br />' : inner;
+  const className = paragraphClassAttr(p);
 
   if (p.headingLevel !== undefined) {
     const plain = extractPlainText(p.children);
@@ -458,11 +518,11 @@ function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
     ctx.outline.push({ id, level: p.headingLevel, text: plain });
     const level = p.headingLevel;
     const pCss = paragraphStyleCss(p.style);
-    return `<h${level} id="${escapeAttr(id)}" class="odv-paragraph"${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${body}</h${level}>`;
+    return `<h${level} id="${escapeAttr(id)}" class="${className}"${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${body}</h${level}>`;
   }
 
   const pCss = paragraphStyleCss(p.style);
-  return `<p class="odv-paragraph"${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${body}</p>`;
+  return `<p class="${className}"${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${body}</p>`;
 }
 
 function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderContext): string {
@@ -660,21 +720,22 @@ function renderListForest(paragraphs: readonly ParagraphBlock[], ctx: RenderCont
 }
 
 function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
-  const liBody = renderInlineNodes(node.paragraph.children, ctx);
+  const liBody = renderParagraphInlines(node.paragraph, ctx);
   const pCss = paragraphStyleCss(node.paragraph.style);
   const markerText = node.paragraph.list?.markerText;
   const children = renderListContainer(node.children, ctx);
+  const className = paragraphClassAttr(node.paragraph);
 
   if (markerText !== undefined && markerText.length > 0) {
     const bodyHtml = pCss
-      ? `<p class="odv-paragraph"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
+      ? `<p class="${className}"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
       : `<span class="odv-list-body">${liBody || '<br />'}</span>`;
     const markerHtml = `<span class="odv-list-marker" aria-hidden="true">${escapeHtml(markerText)}</span>`;
     return `<li class="odv-list-item-custom"><div class="odv-list-row">${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
   }
 
   const pWrap = pCss
-    ? `<p class="odv-paragraph"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
+    ? `<p class="${className}"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
     : liBody || '<br />';
   return `<li>${pWrap}${children}</li>`;
 }
@@ -724,7 +785,14 @@ function sectionColumnsStyle(pageSetup: PageSetup): string {
   if (pageSetup.columns <= 1) {
     return '';
   }
-  return `column-count: ${pageSetup.columns}; column-gap: ${pt(24)}`;
+  const parts = [
+    `column-count: ${pageSetup.columns}`,
+    `column-gap: ${pt(pageSetup.columnGapPt ?? 24)}`,
+  ];
+  if (pageSetup.columnRule) {
+    parts.push('column-rule: 1pt solid var(--odv-border-color)');
+  }
+  return parts.join('; ');
 }
 
 function renderFlowSection(
@@ -762,6 +830,31 @@ function renderFlowSection(
   }
 
   return `<section class="odv-section" data-section-id="${escapeAttr(section.id)}">${header}${bodyWrapper}${footer}</section>`;
+}
+
+function renderComments(doc: FlowDocumentIR, ctx: RenderContext): string {
+  if (!ctx.showMarkup || doc.comments === undefined) {
+    return '';
+  }
+  const entries = Object.values(doc.comments);
+  if (entries.length === 0) {
+    return '';
+  }
+  const items = entries
+    .map((entry) => {
+      const authorPart =
+        entry.author !== undefined && entry.author.length > 0
+          ? `<strong>${escapeHtml(entry.author)}</strong>`
+          : '';
+      const datePart =
+        entry.date !== undefined && entry.date.length > 0
+          ? ` <time datetime="${escapeAttr(entry.date)}">${escapeHtml(entry.date)}</time>`
+          : '';
+      const lead = authorPart.length > 0 || datePart.length > 0 ? `${authorPart}${datePart}: ` : '';
+      return `<li>${lead}<span>${escapeHtml(entry.text)}</span></li>`;
+    })
+    .join('');
+  return `<section class="odv-comments" aria-label="Comments"><h2>Comments</h2><ol>${items}</ol></section>`;
 }
 
 function renderFootnotes(doc: FlowDocumentIR, ctx: RenderContext): string {
@@ -864,7 +957,9 @@ function renderFlowDocument(
   const mode = options.mode ?? 'reflow';
 
   if (mode === 'paginated' && options.paginated !== undefined) {
-    return renderPaginated(options.paginated, ctx);
+    const paginatedHtml = renderPaginated(options.paginated, ctx);
+    const comments = renderComments(doc, ctx);
+    return comments ? `${paginatedHtml}${comments}` : paginatedHtml;
   }
 
   const modeClass =
@@ -876,7 +971,37 @@ function renderFlowDocument(
 
   const sections = doc.sections.map((s) => renderFlowSection(s, mode, ctx)).join('');
   const footnotes = renderFootnotes(doc, ctx);
-  return `<div class="${modeClass}">${sections}${footnotes}</div>`;
+  const comments = renderComments(doc, ctx);
+  return `<div class="${modeClass}">${sections}${footnotes}${comments}</div>`;
+}
+
+function buildSvgLinearGradient(
+  gradId: string,
+  cssGradient: string,
+): string | undefined {
+  const m = /^linear-gradient\(\s*(-?\d+(?:\.\d+)?)deg\s*,\s*(.+)\)$/i.exec(cssGradient.trim());
+  if (!m) {
+    return undefined;
+  }
+  const angleDeg = Number(m[1]);
+  const stopParts = (m[2] ?? '').split(/,(?![^(]*\))/).map((s) => s.trim());
+  const stops: string[] = [];
+  for (const part of stopParts) {
+    const sm = /^(.+?)\s+(\d+(?:\.\d+)?)%$/.exec(part);
+    if (!sm) {
+      continue;
+    }
+    stops.push(`<stop offset="${escapeAttr(sm[2] ?? '0')}%" stop-color="${escapeAttr((sm[1] ?? '').trim())}" />`);
+  }
+  if (stops.length < 2) {
+    return undefined;
+  }
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  const x1 = +(50 - Math.cos(rad) * 50).toFixed(2);
+  const y1 = +(50 - Math.sin(rad) * 50).toFixed(2);
+  const x2 = +(50 + Math.cos(rad) * 50).toFixed(2);
+  const y2 = +(50 + Math.sin(rad) * 50).toFixed(2);
+  return `<defs><linearGradient id="${escapeAttr(gradId)}" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%">${stops.join('')}</linearGradient></defs>`;
 }
 
 function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
@@ -907,10 +1032,31 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
             case 'table':
               inner = renderTable(el.content.table, ctx);
               break;
-            case 'shape':
+            case 'shape': {
               extraClass = ' odv-slide-shape';
-              inner = `<svg viewBox="0 0 ${el.widthPt} ${el.heightPt}" width="100%" height="100%" aria-hidden="true"><path d="${escapeAttr(el.content.svgPath)}" fill="${escapeAttr(el.content.fill ?? 'none')}" stroke="${escapeAttr(el.content.stroke ?? 'none')}" /></svg>`;
+              let defs = '';
+              let fillValue = el.content.fill ?? 'none';
+              if (el.content.fillGradient !== undefined) {
+                const gradId = `odv-grad-${slide.index}-${el.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+                const svgDef = buildSvgLinearGradient(gradId, el.content.fillGradient);
+                if (svgDef !== undefined) {
+                  defs = svgDef;
+                  fillValue = `url(#${gradId})`;
+                }
+              }
+              const strokeWidthAttr =
+                el.content.strokeWidthPt !== undefined && el.content.strokeWidthPt > 0
+                  ? ` stroke-width="${el.content.strokeWidthPt}"`
+                  : '';
+              const strokeDashAttr =
+                el.content.strokeDash === 'dashed'
+                  ? ' stroke-dasharray="6 4"'
+                  : el.content.strokeDash === 'dotted'
+                    ? ' stroke-dasharray="2 3"'
+                    : '';
+              inner = `<svg viewBox="0 0 ${el.widthPt} ${el.heightPt}" width="100%" height="100%" aria-hidden="true">${defs}<path d="${escapeAttr(el.content.svgPath)}" fill="${escapeAttr(fillValue)}" stroke="${escapeAttr(el.content.stroke ?? 'none')}"${strokeWidthAttr}${strokeDashAttr} /></svg>`;
               break;
+            }
             default: {
               const _exhaustive: never = el.content;
               inner = _exhaustive;
@@ -920,11 +1066,22 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
         })
         .join('');
       const bg = slide.backgroundColor !== undefined ? slide.backgroundColor : undefined;
+      const bgImgUrl =
+        slide.backgroundImageAssetId !== undefined
+          ? ctx.assetUrls.get(slide.backgroundImageAssetId)
+          : undefined;
+      const bgImage =
+        bgImgUrl !== undefined
+          ? `url("${bgImgUrl.replace(/["\\]/g, '')}")`
+          : slide.backgroundGradient;
       const slideCanvas = `<section class="odv-slide" data-slide-index="${slide.index}"${styleAttr({
         width: pt(doc.slideWidthPt),
         height: pt(doc.slideHeightPt),
         'aspect-ratio': `${doc.slideWidthPt} / ${doc.slideHeightPt}`,
         'background-color': bg,
+        'background-image': bgImage,
+        'background-size': bgImgUrl !== undefined ? 'cover' : undefined,
+        'background-position': bgImgUrl !== undefined ? 'center' : undefined,
       })} aria-label="${escapeAttr(slide.title ?? `Slide ${slide.index + 1}`)}">${elements}</section>`;
       const slideNumber = `<span class="odv-slide-number" aria-hidden="true">${slide.index + 1}</span>`;
       const speakerNotes =
@@ -945,6 +1102,7 @@ function createContext(doc: OfficeDocumentIR, options: RenderOptions): RenderCon
     showMarkup: options.showMarkup ?? false,
     outline: [],
     headingSlugCounts: new Map(),
+    paragraphTabIndex: 0,
   };
 }
 

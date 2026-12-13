@@ -8,6 +8,7 @@ import { childElements, findDescendant, getAttr, parseXml, type XmlElement } fro
 import { parseTheme, type Theme } from '../ooxml/theme.js';
 import {
   parseColorChild,
+  parseGradientFill,
   parseShapeAppearance,
   parseSolidFill,
   PML_NS,
@@ -21,6 +22,10 @@ import type { LevelStyles, TextParseContext } from './text.js';
 /** Result of a `p:bg` element: present but possibly not representable as one solid color. */
 export interface BackgroundInfo {
   readonly color: string | undefined;
+  /** Safe CSS `linear-gradient(...)` from `a:gradFill`. */
+  readonly gradient?: string | undefined;
+  /** `r:embed` of an `a:blipFill/a:blip` picture background, resolved against the owning part's rels. */
+  readonly imageRelId?: string | undefined;
 }
 
 export interface PlaceholderInfo {
@@ -212,7 +217,17 @@ export function parseBackgroundInfo(
   const bg = cSld === undefined ? undefined : childElements(cSld, PML_NS, 'bg')[0];
   if (bg === undefined) return undefined;
   const bgPr = childElements(bg, PML_NS, 'bgPr')[0];
-  if (bgPr !== undefined) return { color: parseSolidFill(bgPr, theme, colorMap) };
+  if (bgPr !== undefined) {
+    const gradient = parseGradientFill(bgPr, theme, colorMap);
+    const blipFill = childElements(bgPr, NS.a, 'blipFill')[0];
+    const blip = blipFill === undefined ? undefined : childElements(blipFill, NS.a, 'blip')[0];
+    const imageRelId = getAttr(blip, NS.r, 'embed');
+    return {
+      color: parseSolidFill(bgPr, theme, colorMap),
+      ...(gradient !== undefined ? { gradient } : {}),
+      ...(imageRelId !== undefined && imageRelId !== '' ? { imageRelId } : {}),
+    };
+  }
   const bgRef = childElements(bg, PML_NS, 'bgRef')[0];
   if (bgRef !== undefined) return { color: parseColorChild(bgRef, theme, colorMap) };
   return { color: undefined };

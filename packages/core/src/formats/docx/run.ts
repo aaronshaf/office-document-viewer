@@ -43,11 +43,49 @@ function styleForText(base: RunStyle, text: string, eastAsia: string | undefined
   return base;
 }
 
-function symbolText(char: string): string {
+/** Clean Unicode equivalents for common Symbol-font glyphs (keyed by code with the 0xF000 offset removed). */
+const SYMBOL_MAP: Readonly<Record<number, string>> = {
+  0xb7: '\u2022', 0xa7: '\u2663', 0xa8: '\u2666', 0xa9: '\u2665', 0xaa: '\u2660',
+  0xa3: '\u2264', 0xb3: '\u2265', 0xb1: '\u00B1', 0xb4: '\u00D7', 0xb8: '\u00F7', 0xb9: '\u2260', 0xbb: '\u2248',
+  0xa5: '\u221E', 0xb6: '\u2202', 0xd1: '\u2207', 0xd6: '\u221A', 0xe5: '\u2211', 0xd5: '\u220F', 0xf2: '\u222B',
+  0xac: '\u2190', 0xad: '\u2191', 0xae: '\u2192', 0xaf: '\u2193', 0xab: '\u2194', 0xde: '\u21D2', 0xdb: '\u21D4',
+  0x61: '\u03B1', 0x62: '\u03B2', 0x63: '\u03C7', 0x64: '\u03B4', 0x65: '\u03B5', 0x66: '\u03C6', 0x67: '\u03B3',
+  0x68: '\u03B7', 0x69: '\u03B9', 0x6b: '\u03BA', 0x6c: '\u03BB', 0x6d: '\u03BC', 0x6e: '\u03BD', 0x6f: '\u03BF',
+  0x70: '\u03C0', 0x71: '\u03B8', 0x72: '\u03C1', 0x73: '\u03C3', 0x74: '\u03C4', 0x75: '\u03C5', 0x77: '\u03C9',
+  0x78: '\u03BE', 0x79: '\u03C8', 0x7a: '\u03B6',
+  0x41: '\u0391', 0x42: '\u0392', 0x43: '\u03A7', 0x44: '\u0394', 0x45: '\u0395', 0x46: '\u03A6', 0x47: '\u0393',
+  0x48: '\u0397', 0x49: '\u0399', 0x4b: '\u039A', 0x4c: '\u039B', 0x4d: '\u039C', 0x4e: '\u039D', 0x4f: '\u039F',
+  0x50: '\u03A0', 0x51: '\u0398', 0x52: '\u03A1', 0x53: '\u03A3', 0x54: '\u03A4', 0x55: '\u03A5', 0x57: '\u03A9',
+  0x58: '\u039E', 0x59: '\u03A8', 0x5a: '\u0396',
+};
+
+/** Clean Unicode equivalents for common Wingdings glyphs. */
+const WINGDINGS_MAP: Readonly<Record<number, string>> = {
+  0xfc: '\u2713', 0xfb: '\u2717', 0xfd: '\u2612', 0xfe: '\u2611', 0xa8: '\u25A1', 0x6f: '\u25A1', 0x71: '\u2751',
+  0xa7: '\u25AA', 0x6e: '\u25A0', 0x6c: '\u25CF', 0x76: '\u2756', 0xd8: '\u27A2', 0xe8: '\u2794', 0xf0: '\u27A4',
+  0x46: '\u2690', 0x4a: '\u263A', 0x4c: '\u2639', 0x58: '\u2620', 0x2a: '\u2709', 0x28: '\u260E', 0xab: '\u2605',
+  0xe0: '\u2192', 0xdf: '\u2190', 0xe1: '\u2191', 0xe2: '\u2193',
+};
+
+/** Decodes a `w:sym` (`w:font` + hex `w:char`) to portable Unicode text. */
+export function symbolText(char: string, font?: string): string {
   const code = Number.parseInt(char, 16);
-  if (!Number.isFinite(code) || code <= 0) return '';
-  const ch = String.fromCharCode(code);
-  return code >= 0xf000 && code <= 0xf0ff ? normalizeBullet(ch) : ch;
+  if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return '';
+  const inPua = code >= 0xf000 && code <= 0xf0ff;
+  const low = inPua ? code - 0xf000 : code;
+  const f = (font ?? '').trim().toLowerCase();
+  if (f === 'symbol') {
+    const m = SYMBOL_MAP[low];
+    if (m !== undefined) return m;
+  } else if (f.startsWith('wingdings')) {
+    const m = WINGDINGS_MAP[low];
+    if (m !== undefined) return m;
+  }
+  if (inPua) {
+    // Unknown PUA glyph: the low byte as Latin-1 is a safe fallback for printable codes, else a bullet.
+    return low >= 0x20 && low !== 0x7f && (f === '' || f === 'symbol') ? String.fromCharCode(low) : normalizeBullet(String.fromCharCode(code));
+  }
+  return String.fromCodePoint(code);
 }
 
 function pushImage(ctx: DocxContext, out: InlineNode[], image: ImageNode | undefined): void {
@@ -118,7 +156,18 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
           break;
         case 'sym': {
           const ch = wAttr(child, 'char');
-          if (ch !== undefined) buffer += symbolText(ch);
+          if (ch === undefined) break;
+          const text = symbolText(ch, wAttr(child, 'font'));
+          if (text === '') break;
+          flush();
+          if (!resolved.hidden) {
+            emitInline(ctx, out, {
+              kind: 'text',
+              text,
+              style: resolved.style,
+              ...(ps.revision !== undefined ? { revision: ps.revision } : {}),
+            });
+          }
           break;
         }
         case 'drawing':
