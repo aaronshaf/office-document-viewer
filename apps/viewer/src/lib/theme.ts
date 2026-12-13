@@ -2,9 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
+export type ContrastPreference = 'system' | 'normal' | 'high';
 
 export const THEME_STORAGE_KEY = 'odv:theme:v1';
+export const CONTRAST_STORAGE_KEY = 'odv:contrast:v1';
+export const DYSLEXIA_STORAGE_KEY = 'odv:dyslexia:v1';
+
 const DARK_QUERY = '(prefers-color-scheme: dark)';
+const MORE_CONTRAST_QUERY = '(prefers-contrast: more)';
+const FORCED_COLORS_QUERY = '(forced-colors: active)';
 
 /** Minimal storage surface so tests (and private-mode browsers) can substitute their own. */
 export interface ThemeStorageLike {
@@ -21,21 +27,40 @@ function defaultStorage(): ThemeStorageLike | null {
   }
 }
 
+function readRaw(key: string, storage: ThemeStorageLike | null): string | null {
+  if (storage === null) {
+    return null;
+  }
+  try {
+    return storage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeRaw(key: string, value: string, storage: ThemeStorageLike | null): void {
+  if (storage === null) {
+    return;
+  }
+  try {
+    storage.setItem(key, value);
+  } catch {
+    // Quota / private mode: the preference still works in-session.
+  }
+}
+
 function isThemePreference(value: unknown): value is ThemePreference {
   return value === 'system' || value === 'light' || value === 'dark';
 }
 
+function isContrastPreference(value: unknown): value is ContrastPreference {
+  return value === 'system' || value === 'normal' || value === 'high';
+}
+
 /** Reads the saved preference; anything missing, unknown, or unreadable falls back to `'system'`. */
 export function readThemePreference(storage: ThemeStorageLike | null = defaultStorage()): ThemePreference {
-  if (storage === null) {
-    return 'system';
-  }
-  try {
-    const raw = storage.getItem(THEME_STORAGE_KEY);
-    return isThemePreference(raw) ? raw : 'system';
-  } catch {
-    return 'system';
-  }
+  const raw = readRaw(THEME_STORAGE_KEY, storage);
+  return isThemePreference(raw) ? raw : 'system';
 }
 
 /** Persists the preference; storage failures are swallowed because the theme still works in-session. */
@@ -43,14 +68,7 @@ export function saveThemePreference(
   preference: ThemePreference,
   storage: ThemeStorageLike | null = defaultStorage(),
 ): void {
-  if (storage === null) {
-    return;
-  }
-  try {
-    storage.setItem(THEME_STORAGE_KEY, preference);
-  } catch {
-    // Quota / private mode: ignore.
-  }
+  writeRaw(THEME_STORAGE_KEY, preference, storage);
 }
 
 export function resolveTheme(preference: ThemePreference, systemDark: boolean): ResolvedTheme {
@@ -60,68 +78,172 @@ export function resolveTheme(preference: ThemePreference, systemDark: boolean): 
   return preference;
 }
 
+/** Reads the saved contrast preference; missing or unknown values fall back to `'system'`. */
+export function readContrastPreference(
+  storage: ThemeStorageLike | null = defaultStorage(),
+): ContrastPreference {
+  const raw = readRaw(CONTRAST_STORAGE_KEY, storage);
+  return isContrastPreference(raw) ? raw : 'system';
+}
+
+export function saveContrastPreference(
+  preference: ContrastPreference,
+  storage: ThemeStorageLike | null = defaultStorage(),
+): void {
+  writeRaw(CONTRAST_STORAGE_KEY, preference, storage);
+}
+
+/** High contrast is on when chosen explicitly, or when following the OS while it asks for more contrast. */
+export function resolveHighContrast(
+  preference: ContrastPreference,
+  systemMoreContrast: boolean,
+): boolean {
+  if (preference === 'system') {
+    return systemMoreContrast;
+  }
+  return preference === 'high';
+}
+
+/** Dyslexia mode is opt-in: only the literal `'true'` enables it. */
+export function readDyslexiaMode(storage: ThemeStorageLike | null = defaultStorage()): boolean {
+  return readRaw(DYSLEXIA_STORAGE_KEY, storage) === 'true';
+}
+
+export function saveDyslexiaMode(
+  enabled: boolean,
+  storage: ThemeStorageLike | null = defaultStorage(),
+): void {
+  writeRaw(DYSLEXIA_STORAGE_KEY, enabled ? 'true' : 'false', storage);
+}
+
+export interface DisplayPreferencesState {
+  readonly resolvedTheme: ResolvedTheme;
+  readonly highContrast: boolean;
+  readonly dyslexiaMode: boolean;
+}
+
 /**
- * Applies the chrome theme to `<html data-theme>`. High Contrast is orthogonal and wins; Dark sets
- * `dark`; Light removes the attribute so the `:root` defaults apply.
+ * Applies the three orthogonal display axes to `<html>`:
+ * `data-theme` (light | dark), `data-contrast="high"`, and `data-dyslexia="true"`.
  */
-export function applyDocumentTheme(
-  resolvedTheme: ResolvedTheme,
-  highContrast: boolean,
+export function applyDisplayPreferences(
+  { resolvedTheme, highContrast, dyslexiaMode }: DisplayPreferencesState,
   root: HTMLElement = document.documentElement,
 ): void {
+  root.dataset.theme = resolvedTheme;
   if (highContrast) {
-    root.dataset.theme = 'high-contrast';
-  } else if (resolvedTheme === 'dark') {
-    root.dataset.theme = 'dark';
+    root.dataset.contrast = 'high';
   } else {
-    delete root.dataset.theme;
+    delete root.dataset.contrast;
+  }
+  if (dyslexiaMode) {
+    root.dataset.dyslexia = 'true';
+  } else {
+    delete root.dataset.dyslexia;
   }
 }
 
-function systemPrefersDark(): boolean {
+function matchesQuery(query: string): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia(DARK_QUERY).matches
+    ? window.matchMedia(query).matches
     : false;
 }
 
-export interface UseTheme {
-  readonly preference: ThemePreference;
-  readonly resolvedTheme: ResolvedTheme;
-  readonly toggleDarkMode: () => void;
-  readonly setPreference: (preference: ThemePreference) => void;
+/** Forced colors (Windows High Contrast) counts as the OS asking for more contrast. */
+function systemWantsMoreContrast(): boolean {
+  return matchesQuery(MORE_CONTRAST_QUERY) || matchesQuery(FORCED_COLORS_QUERY);
 }
 
-export function useTheme(): UseTheme {
-  const [preference, setPreferenceState] = useState<ThemePreference>(() => readThemePreference());
-  const [systemDark, setSystemDark] = useState<boolean>(systemPrefersDark);
+export interface UseDisplayPreferences {
+  readonly themePreference: ThemePreference;
+  readonly resolvedTheme: ResolvedTheme;
+  readonly systemDark: boolean;
+  readonly contrastPreference: ContrastPreference;
+  readonly highContrast: boolean;
+  readonly systemHighContrast: boolean;
+  readonly dyslexiaMode: boolean;
+  readonly setThemePreference: (preference: ThemePreference) => void;
+  readonly setContrastPreference: (preference: ContrastPreference) => void;
+  readonly toggleHighContrast: () => void;
+  readonly toggleDyslexiaMode: () => void;
+}
 
-  // Follow OS changes live, but only while the reader has not chosen explicitly.
+/** Mirrors whether any of the (module-level, stable) media queries currently matches. */
+function useMediaQuery(queries: readonly string[]): boolean {
+  const [matches, setMatches] = useState<boolean>(() => queries.some(matchesQuery));
+
   useEffect(() => {
-    if (preference !== 'system' || typeof window.matchMedia !== 'function') {
+    if (typeof window.matchMedia !== 'function') {
       return undefined;
     }
-    const query = window.matchMedia(DARK_QUERY);
-    const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
-    setSystemDark(query.matches);
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
-  }, [preference]);
+    const lists = queries.map((query) => window.matchMedia(query));
+    const onChange = () => setMatches(queries.some(matchesQuery));
+    onChange();
+    lists.forEach((list) => list.addEventListener('change', onChange));
+    return () => lists.forEach((list) => list.removeEventListener('change', onChange));
+  }, [queries]);
 
-  const resolvedTheme = useMemo(() => resolveTheme(preference, systemDark), [preference, systemDark]);
+  return matches;
+}
 
-  // Keeps the chrome themed on Landing; Viewer re-applies with High Contrast and takes over.
+const DARK_QUERIES = [DARK_QUERY] as const;
+const CONTRAST_QUERIES = [MORE_CONTRAST_QUERY, FORCED_COLORS_QUERY] as const;
+
+export function useDisplayPreferences(): UseDisplayPreferences {
+  const [themePreference, setThemePreferenceState] = useState<ThemePreference>(() =>
+    readThemePreference(),
+  );
+  const [contrastPreference, setContrastPreferenceState] = useState<ContrastPreference>(() =>
+    readContrastPreference(),
+  );
+  const [dyslexiaMode, setDyslexiaModeState] = useState<boolean>(() => readDyslexiaMode());
+  const systemDark = useMediaQuery(DARK_QUERIES);
+  const systemHighContrast = useMediaQuery(CONTRAST_QUERIES);
+
+  const resolvedTheme = useMemo(
+    () => resolveTheme(themePreference, systemDark),
+    [themePreference, systemDark],
+  );
+  const highContrast = useMemo(
+    () => resolveHighContrast(contrastPreference, systemHighContrast),
+    [contrastPreference, systemHighContrast],
+  );
+
   useEffect(() => {
-    applyDocumentTheme(resolvedTheme, document.documentElement.dataset.theme === 'high-contrast');
-  }, [resolvedTheme]);
+    applyDisplayPreferences({ resolvedTheme, highContrast, dyslexiaMode });
+  }, [resolvedTheme, highContrast, dyslexiaMode]);
 
-  const setPreference = useCallback((next: ThemePreference) => {
+  const setThemePreference = useCallback((next: ThemePreference) => {
     saveThemePreference(next);
-    setPreferenceState(next);
+    setThemePreferenceState(next);
   }, []);
 
-  const toggleDarkMode = useCallback(() => {
-    setPreference(resolvedTheme === 'dark' ? 'light' : 'dark');
-  }, [resolvedTheme, setPreference]);
+  const setContrastPreference = useCallback((next: ContrastPreference) => {
+    saveContrastPreference(next);
+    setContrastPreferenceState(next);
+  }, []);
 
-  return { preference, resolvedTheme, toggleDarkMode, setPreference };
+  const toggleHighContrast = useCallback(() => {
+    setContrastPreference(highContrast ? 'normal' : 'high');
+  }, [highContrast, setContrastPreference]);
+
+  const toggleDyslexiaMode = useCallback(() => {
+    const next = !dyslexiaMode;
+    saveDyslexiaMode(next);
+    setDyslexiaModeState(next);
+  }, [dyslexiaMode]);
+
+  return {
+    themePreference,
+    resolvedTheme,
+    systemDark,
+    contrastPreference,
+    highContrast,
+    systemHighContrast,
+    dyslexiaMode,
+    setThemePreference,
+    setContrastPreference,
+    toggleHighContrast,
+    toggleDyslexiaMode,
+  };
 }

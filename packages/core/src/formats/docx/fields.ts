@@ -18,7 +18,7 @@ export interface SeqSpec {
   readonly format: SeqFormat;
 }
 
-export type DocPropKey = keyof DocumentProperties;
+export type DocPropKey = 'title' | 'author' | 'subject' | 'keywords';
 
 export interface ParsedInstruction {
   readonly kind: FieldFrame['kind'];
@@ -28,6 +28,10 @@ export interface ParsedInstruction {
   readonly docProp?: DocPropKey;
   /** Replacement value given inline (`TITLE "New title"`), displayed instead of the stored property. */
   readonly docPropArg?: string;
+  /** `DOCPROPERTY <name>`: the (case-insensitive) name of a built-in or custom property to display. */
+  readonly docPropName?: string;
+  /** `CREATEDATE` / `SAVEDATE`: the core date property shown when Word cached no result. */
+  readonly dateProp?: 'createdAt' | 'modifiedAt';
   /** `\* Upper|Lower|FirstCap|Caps` text-case switch of a document-property field. */
   readonly textCase?: 'upper' | 'lower' | 'firstCap' | 'caps';
   readonly seq?: SeqSpec;
@@ -100,6 +104,58 @@ export function formatSeq(n: number, format: SeqFormat): string {
   }
 }
 
+/** Reads the `\* Upper|Lower|FirstCap|Caps` switch out of a tokenized instruction. */
+function parseTextCase(tokens: readonly string[]): ParsedInstruction['textCase'] {
+  let textCase: ParsedInstruction['textCase'];
+  for (let i = 1; i < tokens.length; i++) {
+    const t = tokens[i] as string;
+    if (!t.startsWith('\\*')) continue;
+    const f = (t.length > 2 ? t.slice(2) : (tokens[++i] ?? '')).toLowerCase();
+    if (f === 'upper' || f === 'lower' || f === 'firstcap' || f === 'caps') textCase = f === 'firstcap' ? 'firstCap' : f;
+  }
+  return textCase;
+}
+
+/** Built-in `DOCPROPERTY` names (compared case-insensitively) mapped to the core property they display. */
+const BUILTIN_DOCPROPERTIES: Readonly<Record<string, keyof DocumentProperties>> = {
+  title: 'title',
+  author: 'author',
+  subject: 'subject',
+  keywords: 'keywords',
+  comments: 'comments',
+  createtime: 'createdAt',
+  savetime: 'modifiedAt',
+};
+
+/** Resolves a `DOCPROPERTY` name against the core properties first, then `docProps/custom.xml`, ignoring case. */
+export function lookupDocumentProperty(props: DocumentProperties | undefined, name: string): string | undefined {
+  if (props === undefined) return undefined;
+  const wanted = name.trim().toLowerCase();
+  const builtin = BUILTIN_DOCPROPERTIES[wanted];
+  if (builtin !== undefined && builtin !== 'custom') {
+    const v = props[builtin];
+    if (v !== undefined && v !== '') return builtin === 'createdAt' || builtin === 'modifiedAt' ? isoDay(v) : v;
+  }
+  for (const [key, value] of Object.entries(props.custom ?? {})) {
+    if (key.toLowerCase() === wanted) return value;
+  }
+  return undefined;
+}
+
+/** `YYYY-MM-DD` of an ISO 8601 date/time; other text is returned unchanged. */
+function isoDay(value: string): string {
+  const m = /^(\d{4}-\d{2}-\d{2})(?:$|[T\s])/.exec(value.trim());
+  return m === null ? value : (m[1] as string);
+}
+
+/** Text of a `CREATEDATE` / `SAVEDATE` field with no cached result; `''` for fields that have none (`DATE`, `TIME`, `PRINTDATE`). */
+export function computedDateText(ctx: DocxContext, instr: string): string {
+  const parsed = parseFieldInstruction(instr);
+  if (parsed.dateProp === undefined) return '';
+  const raw = ctx.documentProperties?.[parsed.dateProp];
+  return raw === undefined || raw === '' ? '' : applyTextCase(isoDay(raw), parsed.textCase);
+}
+
 function applyTextCase(text: string, mode: ParsedInstruction['textCase']): string {
   switch (mode) {
     case 'upper':
@@ -127,6 +183,9 @@ export function resolveComputedField(ctx: DocxContext, instr: string, cached: re
   if (parsed.seq !== undefined) {
     const value = advanceSeq(ctx, parsed.seq);
     computed = parsed.seq.hide ? '' : formatSeq(value, parsed.seq.format);
+  } else if (parsed.docPropName !== undefined) {
+    const raw = lookupDocumentProperty(ctx.documentProperties, parsed.docPropName);
+    computed = raw === undefined ? undefined : applyTextCase(raw, parsed.textCase);
   } else if (parsed.docProp !== undefined) {
     const raw = parsed.docPropArg ?? ctx.documentProperties?.[parsed.docProp];
     computed = raw === undefined ? undefined : applyTextCase(raw, parsed.textCase);
@@ -156,12 +215,32 @@ export function parseFieldInstruction(instr: string): ParsedInstruction {
     case 'NUMPAGES':
     case 'SECTIONPAGES':
       return { kind: 'numpages', fieldType: 'numpages' };
+    case 'CREATEDATE':
+    case 'SAVEDATE': {
+      const textCase = parseTextCase(tokens);
+      return {
+        kind: 'date',
+        fieldType: 'date',
+        dateProp: name === 'CREATEDATE' ? 'createdAt' : 'modifiedAt',
+        ...(textCase !== undefined ? { textCase } : {}),
+      };
+    }
     case 'DATE':
     case 'TIME':
-    case 'SAVEDATE':
-    case 'CREATEDATE':
     case 'PRINTDATE':
       return { kind: 'date', fieldType: 'date' };
+    case 'DOCPROPERTY': {
+      // `DOCPROPERTY <name>` / `DOCPROPERTY "Thesis Advisor"`: the first non-switch token is the property name.
+      let propName: string | undefined;
+      for (let i = 1; i < tokens.length && propName === undefined; i++) {
+        const t = tokens[i] as string;
+        if (t === '\\*') i++; // `\* Upper`: the format argument is the next token
+        else if (!t.startsWith('\\')) propName = t;
+      }
+      if (propName === undefined) return { kind: 'other', fieldType: 'unknown' };
+      const textCase = parseTextCase(tokens);
+      return { kind: 'docprop', fieldType: 'unknown', docPropName: propName, ...(textCase !== undefined ? { textCase } : {}) };
+    }
     case 'TOC':
       return { kind: 'other', fieldType: 'toc' };
     case 'TITLE':
@@ -292,7 +371,8 @@ export function separateField(ctx: DocxContext): void {
 /** Builds the semantic node for a closed frame (page/numpages/date field or hyperlink). */
 export function buildFieldNodes(ctx: DocxContext, frame: FieldFrame): InlineNode[] {
   if (frame.kind === 'page' || frame.kind === 'numpages' || frame.kind === 'date') {
-    const text = textOfNodes(frame.swallowed);
+    const cachedText = textOfNodes(frame.swallowed);
+    const text = cachedText !== '' || frame.kind !== 'date' ? cachedText : computedDateText(ctx, frame.instr);
     const fieldType = parseFieldInstruction(frame.instr).fieldType;
     return [
       {

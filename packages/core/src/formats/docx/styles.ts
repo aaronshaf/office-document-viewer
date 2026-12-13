@@ -6,6 +6,7 @@ import type {
   ParagraphStyle,
   RunStyle,
   TabStop,
+  TableBlock,
   TextAlignment,
 } from '../../ir/types.js';
 import { NS } from '../../xml/namespaces.js';
@@ -57,6 +58,16 @@ export interface RunProps {
   direction?: 'ltr' | 'rtl';
   /** `w:position` in pt (half-points / 2); positive raises the run. 0 is kept so direct formatting can cancel a style shift. */
   baselineShiftPt?: number;
+  /** `w:w/@w:val` (§17.3.2.43) horizontal scale in percent, clamped to 10..600. 100 is kept so direct formatting can cancel a style scale. */
+  textScalePct?: number;
+  /** `w:shadow` (§17.3.2.31). */
+  shadow?: Toggle;
+  /** `w:outline` (§17.3.2.23). */
+  outline?: Toggle;
+  /** `w:emboss` (§17.3.2.10). */
+  emboss?: Toggle;
+  /** `w:imprint` (§17.3.2.17). */
+  imprint?: Toggle;
 }
 
 /** `w:pBdr`: the four box edges plus `w:between` (§17.3.1.5), the rule drawn between consecutive bordered paragraphs. */
@@ -74,6 +85,8 @@ export interface ParaProps {
   spaceAfterPt?: number;
   lineHeight?: number;
   lineHeightRule?: NonNullable<ParagraphStyle['lineHeightRule']>;
+  /** `w:spacing/@w:line` in pt when `lineHeightRule` is `exact` / `atLeast`. */
+  lineHeightPt?: number;
   indentLeftPt?: number;
   indentRightPt?: number;
   firstLineIndentPt?: number;
@@ -91,6 +104,10 @@ export interface ParaProps {
   contextualSpacing?: boolean;
   /** `w:framePr` drop cap: height in lines. */
   dropCapLines?: number;
+  /** `w:suppressAutoHyphens` (§17.3.1.37). */
+  suppressHyphens?: boolean;
+  /** `w:textAlignment` (§17.3.1.39). */
+  textVerticalAlign?: NonNullable<ParagraphStyle['textVerticalAlign']>;
   numPr?: NumPr;
   /** Keyed by position; `clear` entries cancel inherited stops and are dropped by `toParagraphStyle`. */
   tabStops?: ParaTab[];
@@ -130,6 +147,8 @@ export interface TableStyleProps {
   rowBandSize?: number;
   /** `w:tblStyleColBandSize` (§17.4.59): columns per vertical band, >= 1. */
   colBandSize?: number;
+  /** `w:tblLayout/@w:type` (§17.4.57). */
+  layout?: NonNullable<TableBlock['layout']>;
   /** Keyed by `w:tblStylePr/@w:type`: `firstRow`, `lastRow`, `firstCol`, `lastCol`, `band1Horz`, `band2Horz`, `band1Vert`, `band2Vert`. */
   conditional: Map<string, ConditionalFormat>;
 }
@@ -500,6 +519,15 @@ export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefi
   const letterSpacing = parseIntAttr(wChild(rPr, 'spacing'), 'val');
   if (letterSpacing !== undefined) out.letterSpacingPt = Math.min(100, Math.max(-10, twipsToPt(letterSpacing)));
 
+  // §17.3.2.43 `w:w`: horizontal text scale in percent (10..600); an out-of-range value is clamped.
+  const scale = parseIntAttr(wChild(rPr, 'w'), 'val');
+  if (scale !== undefined && scale > 0) out.textScalePct = Math.min(600, Math.max(10, scale));
+
+  for (const effect of EFFECT_KEYS) {
+    const el = wChild(rPr, effect);
+    if (el !== undefined) out[effect] = parseToggleAttr(el);
+  }
+
   const va = wVal(wChild(rPr, 'vertAlign'));
   if (va === 'superscript' || va === 'subscript' || va === 'baseline') out.verticalAlign = va;
 
@@ -628,6 +656,7 @@ export function parseParagraphProps(pPr: XmlElement | undefined, theme: Theme | 
       if (rule === 'exact' || rule === 'atLeast') {
         out.lineHeightRule = rule;
         out.lineHeight = twipsToPt(line);
+        out.lineHeightPt = twipsToPt(line);
       } else {
         out.lineHeightRule = 'auto';
         out.lineHeight = line / 240;
@@ -667,6 +696,13 @@ export function parseParagraphProps(pPr: XmlElement | undefined, theme: Theme | 
   if (pbb !== undefined) out.pageBreakBefore = pbb;
   const widow = onOff(wChild(pPr, 'widowControl'));
   if (widow !== undefined) out.widowControl = widow;
+
+  const suppressHyphens = onOff(wChild(pPr, 'suppressAutoHyphens'));
+  if (suppressHyphens !== undefined) out.suppressHyphens = suppressHyphens;
+  const textAlign = wVal(wChild(pPr, 'textAlignment'));
+  if (textAlign === 'top' || textAlign === 'center' || textAlign === 'baseline' || textAlign === 'bottom' || textAlign === 'auto') {
+    out.textVerticalAlign = textAlign;
+  }
 
   const contextual = onOff(wChild(pPr, 'contextualSpacing'));
   if (contextual !== undefined) out.contextualSpacing = contextual;
@@ -749,6 +785,12 @@ export function parseBandSize(tblPr: XmlElement | undefined, name: 'tblStyleRowB
   return v === undefined ? undefined : Math.max(1, v);
 }
 
+/** `w:tblPr/w:tblLayout/@w:type` (§17.4.57); `undefined` when absent or unrecognised. */
+export function parseTableLayout(tblPr: XmlElement | undefined): NonNullable<TableBlock['layout']> | undefined {
+  const type = wAttr(wChild(tblPr, 'tblLayout'), 'type');
+  return type === 'fixed' || type === 'autofit' ? type : undefined;
+}
+
 function parseTableStyleProps(style: XmlElement, theme: Theme | undefined): TableStyleProps {
   const props: TableStyleProps = { conditional: new Map() };
   const tblPr = wChild(style, 'tblPr');
@@ -762,6 +804,8 @@ function parseTableStyleProps(style: XmlElement, theme: Theme | undefined): Tabl
   if (rowBand !== undefined) props.rowBandSize = rowBand;
   const colBand = parseBandSize(tblPr, 'tblStyleColBandSize');
   if (colBand !== undefined) props.colBandSize = colBand;
+  const layout = parseTableLayout(tblPr);
+  if (layout !== undefined) props.layout = layout;
 
   for (const cond of wChildren(style, 'tblStylePr')) {
     const type = wAttr(cond, 'type');
@@ -905,6 +949,7 @@ export function effectiveTableStyle(sheet: StyleSheet, id: string | undefined): 
     if (t.backgroundColor !== undefined) out.backgroundColor = t.backgroundColor;
     if (t.rowBandSize !== undefined) out.rowBandSize = t.rowBandSize;
     if (t.colBandSize !== undefined) out.colBandSize = t.colBandSize;
+    if (t.layout !== undefined) out.layout = t.layout;
     for (const [type, fmt] of t.conditional) {
       const prev = out.conditional.get(type);
       const merged: ConditionalFormat = {
@@ -956,6 +1001,8 @@ export function toParagraphStyle(props: ParaProps): { style: ParagraphStyle; pag
   if (props.lineHeight !== undefined) {
     style.lineHeight = props.lineHeight;
     style.lineHeightRule = props.lineHeightRule ?? 'auto';
+    // A derived `auto` rule leaves the base style's fixed `lineHeightPt` stale: only report it for fixed rules.
+    if (style.lineHeightRule !== 'auto' && props.lineHeightPt !== undefined) style.lineHeightPt = props.lineHeightPt;
   }
   if (props.indentLeftPt !== undefined) style.indentLeftPt = props.indentLeftPt;
   if (props.indentRightPt !== undefined) style.indentRightPt = props.indentRightPt;
@@ -977,6 +1024,8 @@ export function toParagraphStyle(props: ParaProps): { style: ParagraphStyle; pag
   if (props.direction !== undefined) style.direction = props.direction;
   if (props.contextualSpacing) style.contextualSpacing = true;
   if (props.dropCapLines !== undefined) style.dropCapLines = props.dropCapLines;
+  if (props.suppressHyphens) style.suppressHyphens = true;
+  if (props.textVerticalAlign !== undefined) style.textVerticalAlign = props.textVerticalAlign;
   if (props.tabStops !== undefined) {
     const stops: TabStop[] = props.tabStops
       .filter((t): t is ParaTab & { alignment: TabStop['alignment'] } => t.alignment !== 'clear')
@@ -1034,6 +1083,10 @@ export function applyComplexScriptStyle(style: RunStyle, cs: ComplexScriptOverri
   return out;
 }
 
+/** Text-effect toggles; resolved alongside `ToggleKey`s but reported separately (`effectToggles`) so `toggles` keeps its shape. */
+type EffectKey = 'shadow' | 'outline' | 'emboss' | 'imprint';
+const EFFECT_KEYS: readonly EffectKey[] = ['shadow', 'outline', 'emboss', 'imprint'];
+
 type ToggleKey = 'bold' | 'italic' | 'strike' | 'dstrike' | 'caps' | 'smallCaps' | 'hidden';
 const TOGGLE_KEYS: readonly ToggleKey[] = ['bold', 'italic', 'strike', 'dstrike', 'caps', 'smallCaps', 'hidden'];
 
@@ -1055,7 +1108,11 @@ function isDark(hex: string): boolean {
  */
 type CsToggleKey = 'boldCs' | 'italicCs';
 const CS_TOGGLE_KEYS: readonly CsToggleKey[] = ['boldCs', 'italicCs'];
-type ResolvedRunProps = RunProps & { toggles: Record<ToggleKey, boolean>; csToggles?: Record<CsToggleKey, boolean> };
+type ResolvedRunProps = RunProps & {
+  toggles: Record<ToggleKey, boolean>;
+  csToggles?: Record<CsToggleKey, boolean>;
+  effectToggles?: Record<EffectKey, boolean>;
+};
 
 export function resolveRunProps(sheet: StyleSheet, input: RunCascadeInput): ResolvedRunProps {
   const pStyleId = input.paragraphStyleId ?? sheet.defaultParagraphStyleId;
@@ -1074,7 +1131,8 @@ export function resolveRunProps(sheet: StyleSheet, input: RunCascadeInput): Reso
 
   const toggles = {} as Record<ToggleKey, boolean>;
   const csToggles = {} as Record<CsToggleKey, boolean>;
-  for (const key of [...TOGGLE_KEYS, ...CS_TOGGLE_KEYS]) {
+  const effectToggles = {} as Record<EffectKey, boolean>;
+  for (const key of [...TOGGLE_KEYS, ...CS_TOGGLE_KEYS, ...EFFECT_KEYS]) {
     let v = sheet.docDefaults.rPr[key] === 'on';
     const t = tableLayer[key];
     if (t === 'on') v = true;
@@ -1089,9 +1147,10 @@ export function resolveRunProps(sheet: StyleSheet, input: RunCascadeInput): Reso
     if (d === 'on') v = true;
     else if (d === 'off') v = false;
     if (key === 'boldCs' || key === 'italicCs') csToggles[key] = v;
+    else if (key === 'shadow' || key === 'outline' || key === 'emboss' || key === 'imprint') effectToggles[key] = v;
     else toggles[key] = v;
   }
-  return Object.assign(merged, { toggles, csToggles });
+  return Object.assign(merged, { toggles, csToggles, effectToggles });
 }
 
 /** Converts cascaded run properties into the IR `RunStyle`. */
@@ -1134,6 +1193,13 @@ export function toRunStyle(resolved: ResolvedRunProps): ResolvedRun {
   if (resolved.language !== undefined) style.language = resolved.language;
   if (resolved.direction === 'rtl') style.direction = 'rtl';
   if (resolved.baselineShiftPt !== undefined && resolved.baselineShiftPt !== 0) style.baselineShiftPt = resolved.baselineShiftPt;
+  if (resolved.textScalePct !== undefined && resolved.textScalePct !== 100) style.textScalePct = resolved.textScalePct;
+  // Callers that build `ResolvedRunProps` by hand (list markers) have no cascade: read the effects straight off the props.
+  const fx = resolved.effectToggles ?? { shadow: resolved.shadow === 'on', outline: resolved.outline === 'on', emboss: resolved.emboss === 'on', imprint: resolved.imprint === 'on' };
+  if (fx.emboss) style.textEffect = 'emboss';
+  else if (fx.imprint) style.textEffect = 'imprint';
+  else if (fx.outline) style.textEffect = 'outline';
+  else if (fx.shadow) style.textEffect = 'shadow';
 
   const csOverrides: { -readonly [K in keyof ComplexScriptOverrides]: ComplexScriptOverrides[K] } = {};
   if (resolved.boldCs !== undefined && resolved.csToggles !== undefined) csOverrides.bold = resolved.csToggles.boldCs;

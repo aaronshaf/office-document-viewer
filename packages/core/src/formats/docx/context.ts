@@ -18,12 +18,23 @@ export interface FieldFrame {
   style?: RunStyle;
 }
 
-/** Core document properties (`docProps/core.xml`) that `TITLE` / `AUTHOR` / `SUBJECT` / `KEYWORDS` fields display. */
+/**
+ * Document properties that `TITLE` / `AUTHOR` / `SUBJECT` / `KEYWORDS` / `DOCPROPERTY` / `CREATEDATE` / `SAVEDATE` fields display:
+ * the core properties (`docProps/core.xml`) plus the custom ones (`docProps/custom.xml`).
+ */
 export interface DocumentProperties {
   readonly title?: string | undefined;
   readonly author?: string | undefined;
   readonly subject?: string | undefined;
   readonly keywords?: string | undefined;
+  /** `dc:description` (Word's "Comments"). */
+  readonly comments?: string | undefined;
+  /** `dcterms:created`, as stored (ISO 8601). */
+  readonly createdAt?: string | undefined;
+  /** `dcterms:modified`, as stored (ISO 8601). */
+  readonly modifiedAt?: string | undefined;
+  /** `docProps/custom.xml` properties by (original-case) name; look names up case-insensitively. */
+  readonly custom?: Readonly<Record<string, string>> | undefined;
 }
 
 export interface DocxCounters {

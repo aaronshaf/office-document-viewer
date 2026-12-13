@@ -4,7 +4,7 @@ import { NS } from '../../xml/namespaces.js';
 import { getAttr, getAttrLocal, type XmlElement } from '../../xml/parser.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
 import { isIgnorableNamespace, type DocxContext } from './context.js';
-import { emitInline, flushSwallowingFields, parseFieldInstruction, resolveComputedField, textOfNodes, unwrapNestedLinks } from './fields.js';
+import { computedDateText, emitInline, flushSwallowingFields, parseFieldInstruction, resolveComputedField, textOfNodes, unwrapNestedLinks } from './fields.js';
 import { convertMathElement } from './math.js';
 import { type ParagraphState, parseRun, pickAlternateContent } from './run.js';
 import { markerRunStyle } from './numbering.js';
@@ -73,7 +73,8 @@ function parseSimpleField(el: XmlElement, ctx: DocxContext, ps: ParagraphState, 
   parseInlineChildren(el, ctx, ps, children);
 
   if (parsed.kind === 'page' || parsed.kind === 'numpages' || parsed.kind === 'date') {
-    const text = textOfNodes(children);
+    const cachedText = textOfNodes(children);
+    const text = cachedText !== '' || parsed.kind !== 'date' ? cachedText : computedDateText(ctx, instr);
     const first = children.find((c) => c.kind === 'text');
     emitInline(ctx, out, {
       kind: 'field',
@@ -228,6 +229,8 @@ function runStylesEqual(a: RunStyle, b: RunStyle): boolean {
     a.direction === b.direction &&
     a.bidiOverride === b.bidiOverride &&
     a.baselineShiftPt === b.baselineShiftPt &&
+    a.textScalePct === b.textScalePct &&
+    a.textEffect === b.textEffect &&
     borderEdgesEqual(a.border, b.border)
   );
 }

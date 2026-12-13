@@ -1360,6 +1360,131 @@ function clauseAcademicFieldsSeqAndMetadata(assert: Assert): void {
 }
 
 // ---------------------------------------------------------------------------
+// Wave 21 Round 4 clauses (45–51)
+// ---------------------------------------------------------------------------
+
+function clauseTextScaleAndEffects(assert: Assert): void {
+  const styles = wrapStyles(`
+    <w:style w:type="paragraph" w:styleId="Wide"><w:name w:val="Wide"/><w:rPr><w:w w:val="125"/><w:shadow/></w:rPr></w:style>`);
+  const body =
+    `<w:p><w:pPr><w:pStyle w:val="Wide"/></w:pPr><w:r><w:t>Scaled</w:t></w:r><w:r><w:rPr><w:w w:val="100"/><w:shadow w:val="0"/><w:outline/></w:rPr><w:t>Reset</w:t></w:r></w:p>`;
+  const doc = parseFlow(buildDocxFixture(body, { 'word/styles.xml': styles }));
+  const scaled = runNamed(doc, 'Scaled');
+  const reset = runNamed(doc, 'Reset');
+  assert('w:w=125 cascades textScalePct=125 and textEffect=shadow', scaled?.style.textScalePct === 125 && scaled.style.textEffect === 'shadow');
+  assert('w:w=100 resets inherited scale and outline replaces shadow', reset?.style.textScalePct === undefined && reset?.style.textEffect === 'outline');
+  const html = renderHtml(doc);
+  assert('renderer emits scaleX(1.25) and text-shadow', html.includes('scaleX(1.25)') && html.includes('text-shadow:'));
+  assertIrSound(doc, assert, 'textScale/effects');
+}
+
+function clauseLineSpacingRules(assert: Assert): void {
+  const body =
+    paragraph('Exact', '<w:spacing w:line="280" w:lineRule="exact"/>') +
+    paragraph('AtLeast', '<w:spacing w:line="320" w:lineRule="atLeast"/>') +
+    paragraph('Auto', '<w:spacing w:line="360" w:lineRule="auto"/>');
+  const doc = parseFlow(buildDocxFixture(body));
+  const [ex, al, au] = paragraphsIn(bodyBlocks(doc));
+  assert('lineRule=exact stores lineHeightPt=14pt', ex?.style.lineHeightRule === 'exact' && near(ex.style.lineHeightPt, 14));
+  assert('lineRule=atLeast stores lineHeightPt=16pt', al?.style.lineHeightRule === 'atLeast' && near(al.style.lineHeightPt, 16));
+  assert('lineRule=auto stores 1.5x multiplier and no fixed pt', au?.style.lineHeightRule === 'auto' && near(au.style.lineHeight, 1.5) && au.style.lineHeightPt === undefined);
+  const html = renderHtml(doc);
+  assert('renderer emits exact line-height: 14pt', html.includes('line-height: 14pt'));
+  assertIrSound(doc, assert, 'lineRule');
+}
+
+function clauseSuppressAutoHyphensAndTextAlign(assert: Assert): void {
+  const styles = wrapStyles(`
+    <w:style w:type="paragraph" w:styleId="NoHyph"><w:name w:val="NoHyph"/><w:pPr><w:suppressAutoHyphens/><w:textAlignment w:val="center"/></w:pPr></w:style>`);
+  const body =
+    paragraph('HeadingTitle', '<w:pStyle w:val="NoHyph"/>') +
+    paragraph('AllowAgain', '<w:pStyle w:val="NoHyph"/><w:suppressAutoHyphens w:val="0"/>');
+  const doc = parseFlow(buildDocxFixture(body, { 'word/styles.xml': styles }));
+  const [noH, allowH] = paragraphsIn(bodyBlocks(doc));
+  assert('suppressAutoHyphens and textAlignment=center inherited', noH?.style.suppressHyphens === true && noH.style.textVerticalAlign === 'center');
+  assert('w:suppressAutoHyphens val="0" clears inherited suppression', allowH?.style.suppressHyphens !== true);
+  const html = renderHtml(doc);
+  assert('renderer emits hyphens: none for suppressed paragraph', html.includes('hyphens: none'));
+  assertIrSound(doc, assert, 'suppressAutoHyphens');
+}
+
+function clauseAccessibleTableLayoutAndCaption(assert: Assert): void {
+  const body =
+    `<w:tbl><w:tblPr><w:tblLayout w:type="fixed"/><w:tblCaption w:val="Recall Summary"/><w:tblDescription w:val="Compares baseline and ODV recall"/></w:tblPr>` +
+    `<w:tblGrid><w:gridCol w:w="2880"/></w:tblGrid><w:tr><w:tc>${paragraph('95%')}</w:tc></w:tr></w:tbl>`;
+  const doc = parseFlow(buildDocxFixture(body));
+  const table = bodyBlocks(doc).find((b): b is TableBlock => b.kind === 'table');
+  assert('tblLayout=fixed parsed', table?.layout === 'fixed');
+  assert('tblCaption and tblDescription parsed', table?.caption === 'Recall Summary' && table.description === 'Compares baseline and ODV recall');
+  const html = renderHtml(doc);
+  assert('renderer emits table-layout: fixed and accessible <caption>', html.includes('table-layout: fixed') && html.includes('<caption') && html.includes('Recall Summary'));
+  assertIrSound(doc, assert, 'tblLayout/tblCaption');
+}
+
+function clauseBreakClearAndHyphens(assert: Assert): void {
+  const body = `<w:p><w:r><w:t>non</w:t><w:noBreakHyphen/><w:t>break</w:t><w:softHyphen/><w:t>word</w:t><w:br w:clear="all"/><w:t>after</w:t></w:r></w:p>`;
+  const doc = parseFlow(buildDocxFixture(body));
+  const inlines = allInlines(doc);
+  const br = inlines.find((n) => n.kind === 'break');
+  const text = bodyText(doc);
+  assert('w:noBreakHyphen produces U+2011 and w:softHyphen produces U+00AD', text.includes('non\u2011break\u00ADword'));
+  assert('w:br/@w:clear="all" parsed onto BreakNode', br?.kind === 'break' && br.breakType === 'line' && br.clear === 'all');
+  const html = renderHtml(doc);
+  assert('renderer emits <br style="clear: both" />', html.includes('<br style="clear: both" />'));
+  assertIrSound(doc, assert, 'br@clear');
+}
+
+function clauseSectionPageNumberFmtAndVAlign(assert: Assert): void {
+  const bytes = buildOpcPackage({
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document ${WML_NS}><w:body>${paragraph('Thesis Cover')}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/><w:pgNumType w:fmt="lowerRoman" w:start="1"/><w:vAlign w:val="center"/></w:sectPr></w:body></w:document>`,
+    'word/_rels/document.xml.rels': relationshipsXml(BASE_DOCUMENT_RELS),
+    'word/styles.xml': STANDARD_STYLES_XML,
+    'word/settings.xml': STANDARD_SETTINGS_XML,
+  });
+  const doc = parseFlow(bytes);
+  const ps = doc.sections[0]?.pageSetup;
+  assert('pgNumType/@fmt=lowerRoman parsed', ps?.pageNumberFormat === 'lowerRoman' && ps.pageNumberStart === 1);
+  assert('sectPr/vAlign=center parsed', ps?.verticalAlign === 'center');
+  const html = renderDocumentToHtml(doc, { mode: 'page-sheet' }).html;
+  assert('renderer emits justify-content: center for centered title page', html.includes('justify-content: center'));
+  assertIrSound(doc, assert, 'pgNumType@fmt/vAlign');
+}
+
+function clauseCustomDocPropertyAndDates(assert: Assert): void {
+  const coreXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <dc:title>Dissertation</dc:title>
+  <dcterms:created xsi:type="dcterms:W3CDTF">2026-04-15T10:00:00Z</dcterms:created>
+  <dcterms:modified xsi:type="dcterms:W3CDTF">2026-12-13T15:30:00Z</dcterms:modified>
+</cp:coreProperties>`;
+  const customXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">
+  <property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="DOI"><vt:lpwstr>10.1145/example.2026</vt:lpwstr></property>
+  <property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="3" name="Thesis Advisor"><vt:lpwstr>Prof. Hopper</vt:lpwstr></property>
+</Properties>`;
+  const body =
+    `<w:p><w:fldSimple w:instr=" DOCPROPERTY DOI "/></w:p>` +
+    `<w:p><w:fldSimple w:instr=' DOCPROPERTY "Thesis Advisor" '/></w:p>` +
+    `<w:p><w:fldSimple w:instr=" CREATEDATE "/><w:r><w:t> / </w:t></w:r><w:fldSimple w:instr=" SAVEDATE "/></w:p>`;
+  const bytes = buildOpcPackage({
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${WML_NS}><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`,
+    'word/_rels/document.xml.rels': relationshipsXml(BASE_DOCUMENT_RELS),
+    'word/styles.xml': STANDARD_STYLES_XML,
+    'word/settings.xml': STANDARD_SETTINGS_XML,
+    'docProps/core.xml': coreXml,
+    'docProps/custom.xml': customXml,
+    '_rels/.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${OPC_REL}"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/></Relationships>`,
+  });
+  const doc = parseFlow(bytes);
+  const text = bodyText(doc);
+  assert('DOCPROPERTY resolves custom DOI from docProps/custom.xml', text.includes('10.1145/example.2026'), text);
+  assert('quoted DOCPROPERTY "Thesis Advisor" resolves', text.includes('Prof. Hopper'), text);
+  assert('CREATEDATE and SAVEDATE resolve YYYY-MM-DD', text.includes('2026-04-15') && text.includes('2026-12-13'), text);
+  assertIrSound(doc, assert, 'custom.xml DOCPROPERTY/dates');
+}
+
+// ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
 
@@ -1408,6 +1533,13 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   { id: 'WML-§17.4.81', specRef: 'ECMA-376 Part 1 §17.4.81 & §17.4.29', title: 'w:trHeight/@w:hRule exact and w:tcPr/w:noWrap cell rendering', run: clauseTableRowHeightRuleAndNoWrap },
   { id: 'WML-§17.15.1', specRef: 'ECMA-376 Part 1 §17.15.1.10/57', title: 'word/settings.xml w:autoHyphenation (CSS hyphens) and w:mirrorMargins', run: clauseSettingsHyphenationMirrorMargins },
   { id: 'WML-§17.16.5', specRef: 'ECMA-376 Part 1 §17.16.5 (SEQ/Core)', title: 'TITLE, AUTHOR metadata fields and SEQ caption numbering (\\r, \\* ROMAN)', run: clauseAcademicFieldsSeqAndMetadata },
+  { id: 'WML-§17.3.2.43', specRef: 'ECMA-376 Part 1 §17.3.2.43 & §17.3.2.10–31', title: 'Horizontal text scaling w:w and text effects (shadow/outline/emboss/imprint)', run: clauseTextScaleAndEffects },
+  { id: 'WML-§17.3.1.16', specRef: 'ECMA-376 Part 1 §17.3.1.33 (lineRule)', title: 'Paragraph line spacing modes exact, atLeast, and auto', run: clauseLineSpacingRules },
+  { id: 'WML-§17.3.1.37', specRef: 'ECMA-376 Part 1 §17.3.1.37 & §17.3.1.39', title: 'w:suppressAutoHyphens cascade and w:textAlignment vertical baseline', run: clauseSuppressAutoHyphensAndTextAlign },
+  { id: 'WML-§17.4.43', specRef: 'ECMA-376 Part 1 §17.4.43/47/57', title: 'Accessible table w:tblCaption, w:tblDescription, and w:tblLayout fixed', run: clauseAccessibleTableLayoutAndCaption },
+  { id: 'WML-§17.3.3.1', specRef: 'ECMA-376 Part 1 §17.3.3.1/18/29', title: 'Float-clearing <w:br w:clear="all"/>, non-breaking & soft hyphens', run: clauseBreakClearAndHyphens },
+  { id: 'WML-§17.6.12', specRef: 'ECMA-376 Part 1 §17.6.12 & §17.6.23', title: 'Section w:pgNumType/@w:fmt (lowerRoman) and w:vAlign centered title pages', run: clauseSectionPageNumberFmtAndVAlign },
+  { id: 'WML-§17.16.5.Custom', specRef: 'ECMA-376 Part 1 §17.16.5 & Part 2 custom.xml', title: 'docProps/custom.xml DOCPROPERTY, CREATEDATE, and SAVEDATE fields', run: clauseCustomDocPropertyAndDates },
 ];
 
 // ---------------------------------------------------------------------------

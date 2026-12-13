@@ -14,6 +14,7 @@ import {
   parseBandSize,
   parseCellMargins,
   parseShadingFill,
+  parseTableLayout,
   parseTableBorders,
   type ConditionalFormat,
   type TableBorders,
@@ -225,6 +226,10 @@ export function collectTableChildren(parent: XmlElement, localName: 'tr' | 'tc')
   return out;
 }
 
+function nonEmpty(v: string | undefined): string | undefined {
+  return v === undefined || v.trim() === '' ? undefined : v;
+}
+
 /** `w:tblCellSpacing` in pt (dxa only, > 0). */
 function parseCellSpacing(tblPr: XmlElement | undefined): number | undefined {
   const el = wChild(tblPr, 'tblCellSpacing');
@@ -258,6 +263,9 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
   const tblAlign = parseTblAlignment(tblPr);
   const tblIndent = parseTblIndent(tblPr);
   const cellSpacing = parseCellSpacing(tblPr);
+  const layout = parseTableLayout(tblPr) ?? tstyle.layout;
+  const caption = nonEmpty(wAttr(wChild(tblPr, 'tblCaption'), 'val'));
+  const description = nonEmpty(wAttr(wChild(tblPr, 'tblDescription'), 'val'));
 
   const wholeTable: TableLayer = {
     pPr: effectiveStyleParaProps(sheet, styleId),
@@ -518,6 +526,9 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
     ...(tblAlign !== undefined ? { alignment: tblAlign } : {}),
     ...(tblIndent !== undefined ? { indentPt: tblIndent } : {}),
     ...(cellSpacing !== undefined ? { cellSpacingPt: cellSpacing } : {}),
+    ...(layout !== undefined ? { layout } : {}),
+    ...(caption !== undefined ? { caption } : {}),
+    ...(description !== undefined ? { description } : {}),
     ...(Object.keys(outer).length > 0 ? { borders: outer } : {}),
   };
 }

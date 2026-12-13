@@ -504,56 +504,140 @@ test.describe('academic corpus', () => {
 test.describe('archival dark mode', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  const themeOf = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme ?? null);
+  const attrOf = (page: Page, name: 'theme' | 'contrast' | 'dyslexia') =>
+    page.evaluate((key) => document.documentElement.dataset[key] ?? null, name);
 
-  test('landing toggle sets dark, persists across reload, and passes axe', async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'light' });
-    await page.goto('/');
-    const toggle = page.getByTestId('theme-toggle');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    expect(await themeOf(page)).toBeNull();
+  const bodyColors = (page: Page) =>
+    page.evaluate(() => {
+      const style = getComputedStyle(document.body);
+      return { background: style.backgroundColor, color: style.color };
+    });
 
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    expect(await themeOf(page)).toBe('dark');
-    await expectNoSeriousAxeViolations(page, 'dark landing page');
+  const loadedStage = async (page: Page) => {
+    const stage = page.getByTestId('document-stage');
+    await expect(stage).toHaveAttribute('data-doc-loaded', 'true', { timeout: 45_000 });
+    return stage;
+  };
 
-    await page.reload();
-    expect(await themeOf(page)).toBe('dark');
-    await expect(page.getByTestId('theme-toggle')).toHaveAttribute('aria-pressed', 'true');
-    await expectNoSeriousAxeViolations(page, 'reloaded dark landing page');
-
-    await page.getByTestId('theme-toggle').click();
-    expect(await themeOf(page)).toBeNull();
-  });
-
-  test('ieee paper in dark mode: dark chrome, axe clean, High Contrast restores dark', async ({
+  test('OS dark + prefers-contrast: more load as Dark High Contrast with zero axe violations', async ({
     page,
   }) => {
-    await page.emulateMedia({ colorScheme: 'light' });
-    await page.addInitScript(() => localStorage.setItem('odv:theme:v1', 'dark'));
-    const stage = await openDocument(page, 'ieee-two-column-paper.docx');
-    expect(await themeOf(page)).toBe('dark');
+    await page.emulateMedia({ colorScheme: 'dark', contrast: 'more' });
+    await page.goto('/');
+    expect(await attrOf(page, 'theme')).toBe('dark');
+    expect(await attrOf(page, 'contrast')).toBe('high');
+    await expect(page.getByTestId('theme-system')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('high-contrast-toggle')).toHaveAttribute('aria-pressed', 'true');
+    await expectNoSeriousAxeViolations(page, 'OS dark + more-contrast landing page');
+  });
 
-    // Computed oklch() values are not rgb strings, so rasterise the colour to read real channels.
-    const [r, g, b] = await page.evaluate(() => {
-      const ctx = document.createElement('canvas').getContext('2d');
-      if (!ctx) return [255, 255, 255];
-      ctx.fillStyle = getComputedStyle(document.body).backgroundColor;
-      ctx.fillRect(0, 0, 1, 1);
-      return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+  test('landing System | Light | Dark, High Contrast in both themes, and Dyslexia', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'light', contrast: 'no-preference' });
+    await page.goto('/');
+    await expect(page.getByTestId('theme-system')).toHaveAttribute('aria-pressed', 'true');
+    expect(await attrOf(page, 'theme')).toBe('light');
+    expect(await attrOf(page, 'contrast')).toBeNull();
+
+    // Dark persists across reload; System returns to the OS preference.
+    await page.getByTestId('theme-dark').click();
+    await expect(page.getByTestId('theme-dark')).toHaveAttribute('aria-pressed', 'true');
+    expect(await attrOf(page, 'theme')).toBe('dark');
+    await expectNoSeriousAxeViolations(page, 'dark landing page');
+    await page.reload();
+    expect(await attrOf(page, 'theme')).toBe('dark');
+    await expect(page.getByTestId('theme-dark')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('theme-system').click();
+    expect(await attrOf(page, 'theme')).toBe('light');
+    await expect(page.getByTestId('theme-system')).toHaveAttribute('aria-pressed', 'true');
+
+    // Light High Contrast.
+    await page.getByTestId('theme-light').click();
+    await page.getByTestId('high-contrast-toggle').click();
+    expect(await attrOf(page, 'theme')).toBe('light');
+    expect(await attrOf(page, 'contrast')).toBe('high');
+    await expectNoSeriousAxeViolations(page, 'light high-contrast landing page');
+
+    // Dark High Contrast: true black ground, white ink.
+    await page.getByTestId('theme-dark').click();
+    expect(await attrOf(page, 'theme')).toBe('dark');
+    expect(await attrOf(page, 'contrast')).toBe('high');
+    expect(await bodyColors(page)).toEqual({
+      background: 'rgb(0, 0, 0)',
+      color: 'rgb(255, 255, 255)',
     });
-    expect(Math.max(r ?? 255, g ?? 255, b ?? 255)).toBeLessThan(60);
-    await expect(stage).toBeVisible();
+    await expectNoSeriousAxeViolations(page, 'dark high-contrast landing page');
+    await page.reload();
+    expect(await attrOf(page, 'contrast')).toBe('high');
+    await page.getByTestId('high-contrast-toggle').click();
+    expect(await attrOf(page, 'contrast')).toBeNull();
+    expect(await attrOf(page, 'theme')).toBe('dark');
 
-    await expectNoSeriousAxeViolations(page, 'ieee paper in dark mode');
+    // Dyslexia mode.
+    await page.getByTestId('dyslexia-toggle').click();
+    await expect(page.getByTestId('dyslexia-toggle')).toHaveAttribute('aria-pressed', 'true');
+    expect(await attrOf(page, 'dyslexia')).toBe('true');
+    await expectNoSeriousAxeViolations(page, 'dyslexia landing page');
+  });
 
-    const highContrast = page.getByRole('button', { name: 'High Contrast', exact: true });
-    await highContrast.click();
-    expect(await themeOf(page)).toBe('high-contrast');
-    await highContrast.click();
-    expect(await themeOf(page)).toBe('dark');
-    await expect(page.getByTestId('theme-toggle')).toHaveAttribute('aria-pressed', 'true');
+  test('viewer Display popover: Dark + High Contrast, Dyslexia, Escape restores focus', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'light', contrast: 'no-preference' });
+    await openDocument(page, 'ieee-two-column-paper.docx');
+    expect(await attrOf(page, 'theme')).toBe('light');
+
+    const displayButton = page.getByTestId('display-menu-button');
+    const popover = page.getByTestId('display-popover');
+    await expect(displayButton).toHaveAttribute('aria-expanded', 'false');
+    await displayButton.click();
+    await expect(displayButton).toHaveAttribute('aria-expanded', 'true');
+    await expect(popover).toBeVisible();
+    await expect(popover).toHaveAttribute('role', 'dialog');
+    await expect(popover).toContainText('Following OS (Light)');
+
+    await page.getByTestId('theme-dark').click();
+    await page.getByTestId('high-contrast-toggle').click();
+    expect(await attrOf(page, 'theme')).toBe('dark');
+    expect(await attrOf(page, 'contrast')).toBe('high');
+    await loadedStage(page);
+    await expectNoSeriousAxeViolations(page, 'ieee paper in dark high contrast with popover');
+
+    await page.getByTestId('high-contrast-toggle').click();
+    expect(await attrOf(page, 'contrast')).toBeNull();
+    await loadedStage(page);
+
+    // Dyslexia: attribute, real OpenDyslexic on document paragraphs, persistence.
+    await page.getByTestId('dyslexia-toggle').click();
+    expect(await attrOf(page, 'dyslexia')).toBe('true');
+    await loadedStage(page);
+    const paragraph = page.locator(`${STAGE} .odv-paragraph`).first();
+    await expect(paragraph).toBeVisible();
+    await expect
+      .poll(() => paragraph.evaluate((el) => getComputedStyle(el).fontFamily))
+      .toContain('OpenDyslexic');
+    await expectNoSeriousAxeViolations(page, 'ieee paper in dyslexia mode');
+
+    await page.reload();
+    await loadedStage(page);
+    expect(await attrOf(page, 'dyslexia')).toBe('true');
+    expect(await attrOf(page, 'theme')).toBe('dark');
+    await expect(page.getByTestId('display-menu-button')).toBeVisible();
+
+    // Escape closes the popover and returns focus to the Display button.
+    await page.getByTestId('display-menu-button').click();
+    await expect(page.getByTestId('display-popover')).toBeVisible();
+    await expect(page.getByTestId('dyslexia-toggle')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('display-popover')).toHaveCount(0);
+    await expect(page.getByTestId('display-menu-button')).toBeFocused();
+
+    // Outside click also dismisses it.
+    await page.getByTestId('display-menu-button').click();
+    await expect(page.getByTestId('display-popover')).toBeVisible();
+    await page.locator(STAGE).click({ position: { x: 5, y: 5 }, force: true });
+    await expect(page.getByTestId('display-popover')).toHaveCount(0);
   });
 
   test('toolbar fits at 1280px with zero horizontal clipping', async ({ page }) => {

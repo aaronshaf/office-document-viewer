@@ -107,6 +107,18 @@ export function isVeryDarkHexColor(cssColor: string): boolean {
   return srgbRelativeLuminance(rgb[0], rgb[1], rgb[2]) < 0.08;
 }
 
+export function isDarkTheme(theme: OdvTheme | undefined): boolean {
+  return theme === 'dark' || theme === 'high-contrast-dark' || theme === 'high-contrast';
+}
+
+function hexRelativeLuminance(cssColor: string): number | undefined {
+  const rgb = parseHexRgb(cssColor);
+  if (rgb === undefined) {
+    return undefined;
+  }
+  return srgbRelativeLuminance(rgb[0], rgb[1], rgb[2]);
+}
+
 function isLightHexColor(cssColor: string): boolean {
   const rgb = parseHexRgb(cssColor);
   if (rgb === undefined) {
@@ -297,6 +309,21 @@ function runStyleCss(
   if (style.letterSpacingPt !== undefined && style.letterSpacingPt !== 0) {
     parts.push(`letter-spacing: ${pt(style.letterSpacingPt)}`);
   }
+  if (style.textScalePct !== undefined && style.textScalePct !== 100) {
+    const scale = Math.round((style.textScalePct / 100) * 1000) / 1000;
+    parts.push('display: inline-block');
+    parts.push(`transform: scaleX(${scale})`);
+    parts.push('transform-origin: left baseline');
+  }
+  if (style.textEffect === 'shadow') {
+    parts.push('text-shadow: 0.75pt 0.75pt 1.5pt rgba(0, 0, 0, 0.35)');
+  } else if (style.textEffect === 'outline') {
+    parts.push('-webkit-text-stroke: 0.4pt currentColor');
+  } else if (style.textEffect === 'emboss') {
+    parts.push('text-shadow: -0.5pt -0.5pt 0 rgba(255, 255, 255, 0.6), 0.5pt 0.5pt 0 rgba(0, 0, 0, 0.35)');
+  } else if (style.textEffect === 'imprint') {
+    parts.push('text-shadow: 0.5pt 0.5pt 0 rgba(255, 255, 255, 0.6), -0.5pt -0.5pt 0 rgba(0, 0, 0, 0.35)');
+  }
   if (style.border !== undefined && style.border.style !== 'none') {
     const bStyle =
       style.border.style === 'single' || style.border.style === 'thick'
@@ -318,12 +345,21 @@ function runStyleCss(
   }
   if (style.color !== undefined) {
     const omitDarkInk =
-      ctx?.theme === 'dark' &&
+      isDarkTheme(ctx?.theme) &&
       isVeryDarkHexColor(style.color) &&
       style.backgroundColor === undefined &&
       style.highlight === undefined &&
-      ctx.inlineContainerHasLightBg !== true;
-    if (!omitDarkInk) {
+      ctx?.inlineContainerHasLightBg !== true;
+    const luminance = hexRelativeLuminance(style.color);
+    const omitLightInk =
+      ctx?.theme === 'high-contrast-light' &&
+      isLightHexColor(style.color) &&
+      luminance !== undefined &&
+      luminance > 0.7 &&
+      style.backgroundColor === undefined &&
+      style.highlight === undefined &&
+      ctx?.inlineContainerHasLightBg !== true;
+    if (!omitDarkInk && !omitLightInk) {
       parts.push(`color: ${style.color}`);
     }
   }
@@ -362,8 +398,13 @@ function paragraphStyleCss(style: ParagraphStyle): string {
   if (style.spaceAfterPt !== undefined) {
     parts.push(`margin-bottom: ${pt(style.spaceAfterPt)}`);
   }
-  if (style.lineHeight !== undefined) {
+  if ((style.lineHeightRule === 'exact' || style.lineHeightRule === 'atLeast') && style.lineHeightPt !== undefined) {
+    parts.push(`line-height: ${pt(style.lineHeightPt)}`);
+  } else if (style.lineHeight !== undefined) {
     parts.push(`line-height: ${style.lineHeight}`);
+  }
+  if (style.suppressHyphens === true) {
+    parts.push('hyphens: none');
   }
   if (style.indentLeftPt !== undefined) {
     parts.push(`padding-left: ${pt(style.indentLeftPt)}`);
@@ -571,6 +612,10 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
         return '<span class="odv-column-break" aria-hidden="true"></span>';
       }
       if (node.breakType === 'line') {
+        if (node.clear !== undefined) {
+          const cssClear = node.clear === 'all' ? 'both' : node.clear;
+          return `<br style="clear: ${cssClear}" />`;
+        }
         return '<br />';
       }
       if (node.breakType === 'page') {
@@ -762,6 +807,9 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
     tableStyle['border-collapse'] = 'separate';
     tableStyle['border-spacing'] = pt(table.cellSpacingPt);
   }
+  if (table.layout === 'fixed') {
+    tableStyle['table-layout'] = 'fixed';
+  }
 
   const rows = table.rows;
   const headerRows = rows.filter((r) => r.isHeader);
@@ -828,7 +876,19 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
       : '';
   const tbody = `<tbody>${bodyRows.map((r) => renderRow(r, 'td')).join('')}</tbody>`;
 
-  return `<table class="odv-table"${styleAttr(tableStyle)}>${colgroup}${thead}${tbody}</table>`;
+  const captionParts: string[] = [];
+  if (table.caption !== undefined && table.caption.trim() !== '') {
+    captionParts.push(table.caption.trim());
+  }
+  if (table.description !== undefined && table.description.trim() !== '') {
+    captionParts.push(table.description.trim());
+  }
+  const captionHtml =
+    captionParts.length > 0
+      ? `<caption class="odv-visually-hidden">${escapeHtml(captionParts.join(' — '))}</caption>`
+      : '';
+
+  return `<table class="odv-table"${styleAttr(tableStyle)}>${captionHtml}${colgroup}${thead}${tbody}</table>`;
 }
 
 function renderBlock(block: BlockNode, ctx: RenderContext): string {
@@ -1049,7 +1109,7 @@ function sectionPageBoxStyle(mode: RenderMode, pageSetup: PageSetup, ctx: Render
   ];
   if (pageSetup.backgroundColor !== undefined) {
     const skipWhiteInDark =
-      ctx.theme === 'dark' && isPureWhitePageBackground(pageSetup.backgroundColor);
+      isDarkTheme(ctx.theme) && isPureWhitePageBackground(pageSetup.backgroundColor);
     if (!skipWhiteInDark) {
       parts.push(`background-color: ${pageSetup.backgroundColor}`);
     }
@@ -1061,6 +1121,13 @@ function sectionPageBoxStyle(mode: RenderMode, pageSetup: PageSetup, ctx: Render
   const pageBorderCss = bordersToCss(pageSetup.pageBorders);
   if (pageBorderCss) {
     parts.push(pageBorderCss);
+  }
+  if (pageSetup.verticalAlign === 'center') {
+    parts.push('display: flex', 'flex-direction: column', 'justify-content: center');
+  } else if (pageSetup.verticalAlign === 'bottom') {
+    parts.push('display: flex', 'flex-direction: column', 'justify-content: flex-end');
+  } else if (pageSetup.verticalAlign === 'both') {
+    parts.push('display: flex', 'flex-direction: column', 'justify-content: space-between');
   }
   return parts.join('; ');
 }

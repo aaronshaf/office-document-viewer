@@ -216,7 +216,10 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
           flush();
           const type = wAttr(child, 'type');
           const breakType = type === 'page' ? 'page' : type === 'column' ? 'column' : 'line';
-          if (!resolved.hidden) emitInline(ctx, out, { kind: 'break', breakType });
+          // §17.3.3.1 `w:clear` only applies to text-wrapping (line) breaks; `none` is the default and is dropped.
+          const clearRaw = wAttr(child, 'clear');
+          const clear = breakType === 'line' && (clearRaw === 'left' || clearRaw === 'right' || clearRaw === 'all') ? clearRaw : undefined;
+          if (!resolved.hidden) emitInline(ctx, out, { kind: 'break', breakType, ...(clear !== undefined ? { clear } : {}) });
           break;
         }
         case 'cr':

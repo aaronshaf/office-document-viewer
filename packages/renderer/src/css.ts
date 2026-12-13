@@ -1,28 +1,82 @@
-export type OdvTheme = 'light' | 'dark' | 'high-contrast';
+export type OdvTheme =
+  | 'light'
+  | 'dark'
+  | 'high-contrast'
+  | 'high-contrast-light'
+  | 'high-contrast-dark';
+
+const HIGH_CONTRAST_DARK_VARS = `
+  --odv-page-bg: #000000;
+  --odv-surface-bg: #000000;
+  --odv-text-color: #ffffff;
+  --odv-border-color: #ffffff;
+  --odv-shadow: 0 0 0 2px #ffffff;
+`;
 
 const THEME_VARS: Record<OdvTheme, string> = {
   light: `
   --odv-page-bg: #ffffff;
-  --odv-surface-bg: #f8f9fa;
+  --odv-surface-bg: #f4f2ee;
   --odv-text-color: #1a1a1a;
-  --odv-border-color: #d0d7de;
+  --odv-border-color: #d5d0c8;
   --odv-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);
 `,
   dark: `
-  --odv-page-bg: #1a1d24;
-  --odv-surface-bg: #12141a;
-  --odv-text-color: #ebe9e4;
-  --odv-border-color: #353b47;
-  --odv-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 10px 28px rgba(0, 0, 0, 0.52);
+  --odv-page-bg: #1e222c;
+  --odv-surface-bg: #0f1117;
+  --odv-text-color: #eceae4;
+  --odv-border-color: #3a404e;
+  --odv-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.48), 0 18px 40px rgba(0, 0, 0, 0.56);
 `,
-  'high-contrast': `
-  --odv-page-bg: #000000;
-  --odv-surface-bg: #0a0a0a;
-  --odv-text-color: #ffffff;
-  --odv-border-color: #ffffff;
-  --odv-shadow: none;
+  'high-contrast-light': `
+  --odv-page-bg: #ffffff;
+  --odv-surface-bg: #f4f4f4;
+  --odv-text-color: #000000;
+  --odv-border-color: #000000;
+  --odv-shadow: 0 0 0 2px #000000;
 `,
+  'high-contrast-dark': HIGH_CONTRAST_DARK_VARS,
+  'high-contrast': HIGH_CONTRAST_DARK_VARS,
 };
+
+const DYSLEXIA_RULES = `
+:root[data-dyslexia='true'] .odv-root,
+:root[data-dyslexia='true'] .odv-root .odv-paragraph,
+:root[data-dyslexia='true'] .odv-root .odv-paragraph span,
+:root[data-dyslexia='true'] .odv-root .odv-paragraph a,
+:root[data-dyslexia='true'] .odv-root .odv-list,
+:root[data-dyslexia='true'] .odv-root .odv-table td,
+:root[data-dyslexia='true'] .odv-root .odv-table th {
+  font-family: 'OpenDyslexic', 'Lexend', 'Verdana', sans-serif !important;
+  letter-spacing: 0.05em !important;
+  word-spacing: 0.16em !important;
+}
+
+:root[data-dyslexia='true'] .odv-root .odv-paragraph,
+:root[data-dyslexia='true'] .odv-root .odv-list li {
+  line-height: 1.8 !important;
+  text-align: left !important;
+}
+
+:root[data-dyslexia='true'] .odv-root .odv-paragraph {
+  margin-bottom: 0.85em !important;
+}
+
+:root[data-dyslexia='true'] .odv-root .odv-math,
+:root[data-dyslexia='true'] .odv-root .odv-math *,
+:root[data-dyslexia='true'] .odv-root math,
+:root[data-dyslexia='true'] .odv-root math *,
+:root[data-dyslexia='true'] .odv-root code,
+:root[data-dyslexia='true'] .odv-root pre {
+  font-family: revert !important;
+  letter-spacing: normal !important;
+  word-spacing: normal !important;
+}
+
+:root[data-dyslexia='true']:not([data-theme='dark']):not([data-contrast='high']) .odv-root {
+  --odv-page-bg: #faf4e6;
+}
+`;
 
 /**
  * Scoped base stylesheet for Office Document Viewer rendering.
@@ -70,27 +124,95 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 }
 `
       : '';
-  const highContrastComments =
-    theme === 'high-contrast'
+  const highContrastLightExtras =
+    theme === 'high-contrast-light'
       ? `
+.odv-root a {
+  color: #0000b3;
+  text-decoration: underline;
+}
+
 .odv-comment-anchor {
   background-color: transparent;
-  color: var(--odv-text-color);
-  border-bottom: 2px solid var(--odv-border-color);
-  outline: 1px solid var(--odv-border-color);
+  color: #000000;
+  border-bottom: 2px solid #000000;
+  outline: 1px solid #000000;
   outline-offset: 1px;
 }
 
 .odv-comment-ref {
-  color: var(--odv-text-color);
-  background: var(--odv-surface-bg);
-  border-color: var(--odv-border-color);
+  color: #000000;
+  background: #ffffff;
+  border: 2px solid #000000;
 }
 
 .odv-comment-ref:hover,
 .odv-comment-ref:focus-visible {
-  background: var(--odv-page-bg);
-  outline-color: var(--odv-text-color);
+  background: #f4f4f4;
+  outline: 2px solid #000000;
+  outline-offset: 1px;
+}
+
+.odv-ins {
+  background-color: transparent;
+  color: #000000;
+  text-decoration: underline;
+  text-decoration-color: #000000;
+  border: 1px solid #000000;
+}
+
+.odv-del {
+  background-color: transparent;
+  color: #000000;
+  text-decoration: line-through;
+  text-decoration-color: #000000;
+  border: 1px solid #000000;
+}
+`
+      : '';
+  const highContrastDarkExtras =
+    theme === 'high-contrast-dark' || theme === 'high-contrast'
+      ? `
+.odv-root a {
+  color: #7cc4ff;
+  text-decoration: underline;
+}
+
+.odv-comment-anchor {
+  background-color: transparent;
+  color: #ffffff;
+  border-bottom: 2px solid #ffffff;
+  outline: 1px solid #ffeb3b;
+  outline-offset: 1px;
+}
+
+.odv-comment-ref {
+  color: #ffffff;
+  background: #000000;
+  border: 2px solid #ffffff;
+}
+
+.odv-comment-ref:hover,
+.odv-comment-ref:focus-visible {
+  background: #000000;
+  outline: 2px solid #ffeb3b;
+  outline-offset: 1px;
+}
+
+.odv-ins {
+  background-color: transparent;
+  color: #ffffff;
+  text-decoration: underline;
+  text-decoration-color: #ffeb3b;
+  border: 1px solid #ffeb3b;
+}
+
+.odv-del {
+  background-color: transparent;
+  color: #ffffff;
+  text-decoration: line-through;
+  text-decoration-color: #ffeb3b;
+  border: 1px solid #ffffff;
 }
 `
       : '';
@@ -609,7 +731,8 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   opacity: 1;
   text-decoration: underline;
 }
-${darkThemeExtras}${highContrastComments}
+${darkThemeExtras}${highContrastLightExtras}${highContrastDarkExtras}
+${DYSLEXIA_RULES}
 .odv-bookmark {
   /* anchor target */
 }

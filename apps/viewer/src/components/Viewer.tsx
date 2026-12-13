@@ -44,7 +44,8 @@ import {
 } from '../lib/annotations';
 import { clearHighlights, findMatches, paintHighlights } from '../lib/find';
 import { gridToCsv, htmlTableToGrid } from '../lib/exportTable';
-import { applyDocumentTheme, type ResolvedTheme } from '../lib/theme';
+import type { UseDisplayPreferences } from '../lib/theme';
+import { ThemeSegmented } from './ThemeSegmented';
 import { CompareDialog } from './CompareDialog';
 import { Inspector } from './Inspector';
 
@@ -387,11 +388,23 @@ export interface ViewerProps {
   readonly doc: OfficeDocumentIR;
   readonly title: string;
   readonly onClose: () => void;
-  readonly resolvedTheme: ResolvedTheme;
-  readonly onToggleTheme: () => void;
+  readonly display: UseDisplayPreferences;
 }
 
-export function Viewer({ doc, title, onClose, resolvedTheme, onToggleTheme }: ViewerProps) {
+export function Viewer({ doc, title, onClose, display }: ViewerProps) {
+  const {
+    themePreference,
+    resolvedTheme,
+    systemDark,
+    contrastPreference,
+    highContrast,
+    systemHighContrast,
+    dyslexiaMode,
+    setThemePreference,
+    setContrastPreference,
+    toggleHighContrast,
+    toggleDyslexiaMode,
+  } = display;
   const stageRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLElement>(null);
   const findInputRef = useRef<HTMLInputElement>(null);
@@ -407,15 +420,27 @@ export function Viewer({ doc, title, onClose, resolvedTheme, onToggleTheme }: Vi
   const presentationFullscreenRef = useRef(false);
   const outlineButtonRef = useRef<HTMLButtonElement>(null);
   const inspectorButtonRef = useRef<HTMLButtonElement>(null);
+  const displayMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const displayPopoverRef = useRef<HTMLDivElement>(null);
   const presentButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarTabRefs = useRef<Partial<Record<SidebarTab, HTMLButtonElement | null>>>({});
 
   const isPresentation = doc.kind === 'presentation';
 
   const [mode, setMode] = useState<RenderMode>('page-sheet');
-  const [highContrast, setHighContrast] = useState(false);
-  // High Contrast is orthogonal to Dark and wins while on; toggling it off restores the Dark/Light choice.
-  const renderTheme = highContrast ? 'high-contrast' : resolvedTheme;
+  const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
+  const [displayMenuPlacement, setDisplayMenuPlacement] = useState<{
+    readonly top: number;
+    readonly right: number;
+  }>({ top: 0, right: 8 });
+  // High Contrast is orthogonal to Light / Dark: it picks the matching high-contrast document palette.
+  const renderTheme = (
+    highContrast
+      ? resolvedTheme === 'dark'
+        ? 'high-contrast-dark'
+        : 'high-contrast-light'
+      : resolvedTheme
+  ) as NonNullable<RenderOptions['theme']>;
   const [showMarkup, setShowMarkup] = useState(false);
   const docHasMarkup = useMemo(() => hasMarkup(doc), [doc]);
   const integrity = useMemo(() => computeDocumentIntegrity(doc), [doc]);
@@ -664,7 +689,7 @@ export function Viewer({ doc, title, onClose, resolvedTheme, onToggleTheme }: Vi
         mode,
         highContrast,
         showMarkup,
-        theme: renderTheme as NonNullable<RenderOptions['theme']>,
+        theme: renderTheme,
       });
       stage.dataset.docLoaded = 'true';
       setOutline(handle.outline);
@@ -686,7 +711,7 @@ export function Viewer({ doc, title, onClose, resolvedTheme, onToggleTheme }: Vi
       );
       return undefined;
     }
-  }, [doc, mode, highContrast, renderTheme, showMarkup]);
+  }, [doc, mode, highContrast, renderTheme, dyslexiaMode, showMarkup]);
 
   // Re-anchor reader highlights after every (re)mount: they survive Page-Sheet / Paginated / Reflow.
   useEffect(() => {
@@ -695,7 +720,7 @@ export function Viewer({ doc, title, onClose, resolvedTheme, onToggleTheme }: Vi
       return;
     }
     annotationRangesRef.current = paintAnnotationHighlights(stage, readerAnnotations);
-  }, [doc, mode, showMarkup, renderTheme, readerAnnotations]);
+  }, [doc, mode, showMarkup, renderTheme, dyslexiaMode, readerAnnotations]);
 
   useEffect(() => {
     const commentId = pendingCommentJumpRef.current;
@@ -718,13 +743,43 @@ export function Viewer({ doc, title, onClose, resolvedTheme, onToggleTheme }: Vi
     };
   }, [showMarkup, doc, mode, renderTheme]);
 
-  // Theme (Dark / Light / High Contrast) applies to the chrome as well as the document.
+  // Display settings popover: anchored under the Display button, dismissed by outside click or Escape.
   useEffect(() => {
-    applyDocumentTheme(resolvedTheme, highContrast);
-    return () => {
-      applyDocumentTheme(resolvedTheme, false);
+    if (!displayMenuOpen) {
+      return undefined;
+    }
+    const place = () => {
+      const button = displayMenuButtonRef.current;
+      if (button === null) {
+        return;
+      }
+      const rect = button.getBoundingClientRect();
+      setDisplayMenuPlacement({
+        top: Math.round(rect.bottom + 6),
+        right: Math.max(8, Math.round(window.innerWidth - rect.right)),
+      });
     };
-  }, [resolvedTheme, highContrast]);
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) {
+        return;
+      }
+      if (
+        displayPopoverRef.current?.contains(target) ||
+        displayMenuButtonRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setDisplayMenuOpen(false);
+    };
+    place();
+    window.addEventListener('resize', place);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
+  }, [displayMenuOpen]);
 
   // Single-slide focus mode: show only the active slide frame. Re-applies after every re-mount.
   useEffect(() => {
@@ -1400,6 +1455,12 @@ export function Viewer({ doc, title, onClose, resolvedTheme, onToggleTheme }: Vi
           exitPresentation();
           return;
         }
+        if (displayMenuOpen) {
+          event.preventDefault();
+          setDisplayMenuOpen(false);
+          displayMenuButtonRef.current?.focus();
+          return;
+        }
         if (popoverAnchorRef.current !== null) {
           closeNotePopover(true);
           return;
@@ -1467,6 +1528,7 @@ export function Viewer({ doc, title, onClose, resolvedTheme, onToggleTheme }: Vi
     doc.kind,
     inspectorOpen,
     compareOpen,
+    displayMenuOpen,
     jumpToSlide,
     closeNotePopover,
     presentationOpen,
@@ -1699,22 +1761,20 @@ export function Viewer({ doc, title, onClose, resolvedTheme, onToggleTheme }: Vi
             Print
           </button>
           <button
+            ref={displayMenuButtonRef}
             type="button"
             className={styles.button}
-            aria-pressed={highContrast}
-            onClick={() => setHighContrast((on) => !on)}
+            data-testid="display-menu-button"
+            aria-expanded={displayMenuOpen}
+            aria-haspopup="dialog"
+            aria-controls={displayMenuOpen ? 'display-popover' : undefined}
+            title="Display, theme, high contrast, and dyslexia settings"
+            onClick={() => setDisplayMenuOpen((open) => !open)}
           >
-            High Contrast
-          </button>
-          <button
-            type="button"
-            className={styles.button}
-            data-testid="theme-toggle"
-            aria-pressed={resolvedTheme === 'dark'}
-            title="Toggle dark mode"
-            onClick={onToggleTheme}
-          >
-            Dark
+            Display
+            {(highContrast || dyslexiaMode) && (
+              <span className={styles.displayDot} aria-hidden="true" />
+            )}
           </button>
           {docHasMarkup && (
             <button
@@ -1750,6 +1810,76 @@ export function Viewer({ doc, title, onClose, resolvedTheme, onToggleTheme }: Vi
           </button>
         </div>
       </header>
+
+      {displayMenuOpen && (
+        <div
+          ref={displayPopoverRef}
+          id="display-popover"
+          className={`${styles.displayPopover} no-print`}
+          data-testid="display-popover"
+          role="dialog"
+          aria-label="Display settings"
+          style={{ top: displayMenuPlacement.top, right: displayMenuPlacement.right }}
+        >
+          <section className={styles.displaySection} aria-labelledby="display-theme-heading">
+            <h2 id="display-theme-heading" className={styles.displayHeading}>
+              Theme
+            </h2>
+            <ThemeSegmented themePreference={themePreference} onChange={setThemePreference} />
+            {themePreference === 'system' && (
+              <p className={styles.displayNote}>
+                Following OS ({systemDark ? 'Dark' : 'Light'})
+              </p>
+            )}
+          </section>
+          <section className={styles.displaySection} aria-labelledby="display-contrast-heading">
+            <h2 id="display-contrast-heading" className={styles.displayHeading}>
+              Contrast
+            </h2>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.displayToggle}`}
+              data-testid="high-contrast-toggle"
+              aria-pressed={highContrast}
+              onClick={toggleHighContrast}
+            >
+              High Contrast
+            </button>
+            <p className={styles.displayNote}>
+              {contrastPreference === 'system' && systemHighContrast
+                ? 'Following OS high contrast'
+                : 'Works in both Light and Dark modes'}
+              {contrastPreference !== 'system' && (
+                <>
+                  {' · '}
+                  <button
+                    type="button"
+                    className={styles.displayLink}
+                    onClick={() => setContrastPreference('system')}
+                  >
+                    Reset to OS
+                  </button>
+                </>
+              )}
+            </p>
+          </section>
+          <section className={styles.displaySection} aria-labelledby="display-reading-heading">
+            <h2 id="display-reading-heading" className={styles.displayHeading}>
+              Reading
+            </h2>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.displayToggle}`}
+              data-testid="dyslexia-toggle"
+              aria-pressed={dyslexiaMode}
+              onClick={toggleDyslexiaMode}
+            >
+              Dyslexia mode
+            </button>
+            <p className={styles.displayNote}>OpenDyslexic font · wider spacing · left-aligned</p>
+          </section>
+        </div>
+      )}
 
       <div className={styles.body}>
         {outlineOpen && (

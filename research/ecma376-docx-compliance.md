@@ -1,6 +1,6 @@
 # ECMA-376 / ISO 29500 DOCX compliance matrix
 
-Living reference for the **44 executable conformance clauses** in `tools/validation/src/spec/runSpecCompliance.ts` (`pnpm validate:spec`). Each clause is a synthetic or corpus fixture parsed with `@office-document-viewer/core`, IR-checked, and (where noted) rendered with `@office-document-viewer/renderer`.
+Living reference for the **51 executable conformance clauses** in `tools/validation/src/spec/runSpecCompliance.ts` (`pnpm validate:spec`). Each clause is a synthetic or corpus fixture parsed with `@office-document-viewer/core`, IR-checked, and (where noted) rendered with `@office-document-viewer/renderer`.
 
 ## Executable clause index
 
@@ -50,6 +50,13 @@ Living reference for the **44 executable conformance clauses** in `tools/validat
 | 42 | `WML-§17.4.81` | Part 1 §17.4.81 / §17.4.29 | `w:trHeight/@w:hRule="exact"` & `w:tcPr/w:noWrap` cell rendering | `packages/core/src/formats/docx/table.ts`, `packages/renderer/src/html.ts` |
 | 43 | `WML-§17.15.1` | Part 1 §17.15.1.10 / §17.15.1.57 | `word/settings.xml` `w:autoHyphenation` & `w:mirrorMargins` | `packages/core/src/formats/docx/index.ts`, `packages/renderer/src/html.ts` |
 | 44 | `WML-§17.16.5` | Part 1 §17.16.5 | `TITLE`/`AUTHOR` metadata fields & `SEQ` caption numbering (`\r`, `\* ROMAN`) | `packages/core/src/formats/docx/fields.ts`, `paragraph.ts` |
+| 45 | `WML-§17.3.2.43` | Part 1 §17.3.2.43 & §17.3.2.10–31 | `w:rPr/w:w` horizontal text scaling & text effects (`shadow`/`outline`/`emboss`/`imprint`) | `packages/core/src/formats/docx/styles.ts`, `packages/renderer/src/html.ts` |
+| 46 | `WML-§17.3.1.16` | Part 1 §17.3.1.33 | Line spacing modes `exact`, `atLeast`, and `auto` | `packages/core/src/formats/docx/styles.ts`, `packages/renderer/src/html.ts` |
+| 47 | `WML-§17.3.1.37` | Part 1 §17.3.1.37 & §17.3.1.39 | `w:suppressAutoHyphens` cascade & `w:textAlignment` | `packages/core/src/formats/docx/styles.ts`, `packages/renderer/src/html.ts` |
+| 48 | `WML-§17.4.43` | Part 1 §17.4.43 / §17.4.47 / §17.4.57 | Accessible `w:tblCaption`, `w:tblDescription`, & `w:tblLayout="fixed"` | `packages/core/src/formats/docx/table.ts`, `packages/renderer/src/html.ts` |
+| 49 | `WML-§17.3.3.1` | Part 1 §17.3.3.1 / §17.3.3.18 / §17.3.3.29 | Float-clearing `<w:br w:clear="all"/>`, non-breaking & soft hyphens | `packages/core/src/formats/docx/run.ts`, `packages/renderer/src/html.ts` |
+| 50 | `WML-§17.6.12` | Part 1 §17.6.12 & §17.6.23 | Section `w:pgNumType/@w:fmt` (`lowerRoman`) & `w:vAlign="center"` title pages | `packages/core/src/formats/docx/sections.ts`, `packages/renderer/src/html.ts` |
+| 51 | `WML-§17.16.5.Custom` | Part 1 §17.16.5 & Part 2 `custom.xml` | `docProps/custom.xml` `DOCPROPERTY`, `CREATEDATE`, & `SAVEDATE` fields | `packages/core/src/formats/docx/index.ts`, `fields.ts` |
 
 ## Formal verification & mutation audit
 

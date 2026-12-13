@@ -152,7 +152,11 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
   const colRule = sepRaw !== undefined && sepRaw !== '0' && sepRaw.toLowerCase() !== 'false' && sepRaw.toLowerCase() !== 'off';
   const continuous = wAttr(wChild(sectPr, 'type'), 'val') === 'continuous';
   const titlePg = wChild(sectPr, 'titlePg');
-  const start = parseIntAttr(wChild(sectPr, 'pgNumType'), 'start');
+  const pgNumType = wChild(sectPr, 'pgNumType');
+  const start = parseIntAttr(pgNumType, 'start');
+  const numFmt = wAttr(pgNumType, 'fmt');
+  const vAlign = wAttr(wChild(sectPr, 'vAlign'), 'val');
+  const verticalAlign = vAlign === 'top' || vAlign === 'center' || vAlign === 'bottom' || vAlign === 'both' ? vAlign : undefined;
   const pageBorders = parsePageBorders(wChild(sectPr, 'pgBorders'), extras.theme);
 
   return {
@@ -172,6 +176,8 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
       differentFirstPage: titlePg !== undefined && parseToggleAttr(titlePg) === 'on',
       evenAndOddHeaders,
       ...(start !== undefined ? { pageNumberStart: start } : {}),
+      ...(numFmt !== undefined && numFmt !== '' ? { pageNumberFormat: numFmt } : {}),
+      ...(verticalAlign !== undefined ? { verticalAlign } : {}),
       ...(space !== undefined && space >= 0 ? { columnGapPt: twipsToPt(space) } : {}),
       ...(colRule ? { columnRule: true } : {}),
       ...(continuous ? { continuous: true } : {}),

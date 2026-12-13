@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
 import styles from '../App.module.css';
-import type { ResolvedTheme } from '../lib/theme';
+import type { UseDisplayPreferences } from '../lib/theme';
+import { ThemeSegmented } from './ThemeSegmented';
 
 export const ACADEMIC_SAMPLE_DOCUMENTS = [
   { name: 'UCL PhD Thesis (.docx)', path: '/test-documents/ucl-thesis-template.docx' },
@@ -41,8 +42,7 @@ export interface LandingProps {
   readonly loadingLabel: string | null;
   readonly onOpenFile: (file: File) => void;
   readonly onOpenRemote: (raw: string) => void;
-  readonly resolvedTheme: ResolvedTheme;
-  readonly onToggleTheme: () => void;
+  readonly display: UseDisplayPreferences;
 }
 
 function formatBadge(path: string): string {
@@ -81,8 +81,7 @@ export function Landing({
   loadingLabel,
   onOpenFile,
   onOpenRemote,
-  resolvedTheme,
-  onToggleTheme,
+  display,
 }: LandingProps) {
   const [dragging, setDragging] = useState(false);
   const [address, setAddress] = useState('');
@@ -140,16 +139,32 @@ export function Landing({
           </span>
           Office Document Viewer
         </span>
-        <button
-          type="button"
-          className={styles.button}
-          data-testid="theme-toggle"
-          aria-pressed={resolvedTheme === 'dark'}
-          title="Toggle dark mode"
-          onClick={onToggleTheme}
-        >
-          Dark
-        </button>
+        <div className={styles.displayControls} role="group" aria-label="Display">
+          <ThemeSegmented
+            themePreference={display.themePreference}
+            onChange={display.setThemePreference}
+          />
+          <button
+            type="button"
+            className={styles.button}
+            data-testid="high-contrast-toggle"
+            aria-pressed={display.highContrast}
+            title="High contrast (works in Light and Dark)"
+            onClick={display.toggleHighContrast}
+          >
+            High Contrast
+          </button>
+          <button
+            type="button"
+            className={styles.button}
+            data-testid="dyslexia-toggle"
+            aria-pressed={display.dyslexiaMode}
+            title="Dyslexia-friendly font and spacing"
+            onClick={display.toggleDyslexiaMode}
+          >
+            Dyslexia
+          </button>
+        </div>
       </header>
 
       <main className={styles.landingMain}>

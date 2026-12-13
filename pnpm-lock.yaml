@@ -32,6 +32,9 @@ importers:
 
   apps/viewer:
     dependencies:
+      '@fontsource/opendyslexic':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@office-document-viewer/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -408,6 +411,9 @@ packages:
     resolution: {integrity: sha512-Kgbj2smuq1P4OhGKuPATs5i2fAxNmGbJ/zSmTrzWhQSLUrHREbKWgv9WGbNUOXcx77q6joLVMmTygyXuwP2Bog==}
     peerDependencies:
       vitest: ^4.1.0 || ^5.0.0
+
+  '@fontsource/opendyslexic@5.3.1':
+    resolution: {integrity: sha512-KcduLYZgUi+sBsaf363MTpjrgT6tv8D9IFosji6rSDBgt4s33fCcEErNqM3VPeBLkEnxigRjlG2doMDmqnpibw==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1189,6 +1195,8 @@ snapshots:
     dependencies:
       fast-check: 4.11.0
       vitest: 4.1.12(@types/node@22.20.8)(vite@6.4.6(@types/node@22.20.8))
+
+  '@fontsource/opendyslexic@5.3.1': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

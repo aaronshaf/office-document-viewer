@@ -5,17 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <script>
-      // Resolve the saved theme before first paint so reloads never flash the wrong palette.
+      // Resolve theme, contrast and dyslexia preferences before first paint so reloads never flash.
       (function () {
         try {
-          var pref = null;
-          try {
-            pref = window.localStorage.getItem('odv:theme:v1');
-          } catch (e) {}
-          var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-          if (pref === 'dark' || ((pref === null || pref === 'system') && systemDark)) {
-            document.documentElement.dataset.theme = 'dark';
-          }
+          var root = document.documentElement;
+          var get = function (key) {
+            try {
+              return window.localStorage.getItem(key);
+            } catch (e) {
+              return null;
+            }
+          };
+          var mq = function (q) {
+            return !!(window.matchMedia && window.matchMedia(q).matches);
+          };
+          var theme = get('odv:theme:v1');
+          var dark = theme === 'dark' || (theme !== 'light' && mq('(prefers-color-scheme: dark)'));
+          root.dataset.theme = dark ? 'dark' : 'light';
+          var contrast = get('odv:contrast:v1');
+          var high =
+            contrast === 'high' ||
+            (contrast !== 'normal' && (mq('(prefers-contrast: more)') || mq('(forced-colors: active)')));
+          if (high) root.dataset.contrast = 'high';
+          if (get('odv:dyslexia:v1') === 'true') root.dataset.dyslexia = 'true';
         } catch (e) {}
       })();
     </script>

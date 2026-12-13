@@ -39,10 +39,11 @@ function paragraph(children: InlineNode[]): BlockNode {
 }
 
 describe('Archival dark theme (wave 19)', () => {
-  it('getBaseStylesheet(dark) emits dark tokens, contrast extras, and print reset', () => {
+  it('getBaseStylesheet(dark) emits elevated paper, obsidian surface, contrast extras, and print reset', () => {
     const css = getBaseStylesheet('dark');
-    expect(css).toContain('--odv-page-bg: #1a1d24');
-    expect(css).toContain('--odv-text-color: #ebe9e4');
+    expect(css).toContain('--odv-page-bg: #1e222c');
+    expect(css).toContain('--odv-surface-bg: #0f1117');
+    expect(css).toContain('--odv-text-color: #eceae4');
     expect(css).toContain('.odv-root a {');
     expect(css).toContain('color: #8ab4f8');
     expect(css).toContain('.odv-comment-anchor {');
@@ -115,6 +116,48 @@ describe('Archival dark theme (wave 19)', () => {
     expect(html).toContain('Cell text');
     expect(html).not.toMatch(/Default black<\/span>/);
     expect(html).toContain('Default black');
+  });
+
+  it('getBaseStylesheet(high-contrast-light) uses white paper and black ink', () => {
+    const css = getBaseStylesheet('high-contrast-light');
+    expect(css).toContain('--odv-page-bg: #ffffff');
+    expect(css).toContain('--odv-text-color: #000000');
+    expect(css).toContain('color: #0000b3');
+    expect(css).toContain('text-decoration: underline');
+  });
+
+  it('getBaseStylesheet(high-contrast-dark) uses black paper, white ink, and bright links', () => {
+    const css = getBaseStylesheet('high-contrast-dark');
+    expect(css).toContain('--odv-page-bg: #000000');
+    expect(css).toContain('--odv-text-color: #ffffff');
+    expect(css).toContain('color: #7cc4ff');
+    expect(css).toContain('text-decoration: underline');
+  });
+
+  it('getBaseStylesheet includes dyslexia-friendly reading rules', () => {
+    const css = getBaseStylesheet('light');
+    expect(css).toContain("OpenDyslexic");
+    expect(css).toContain('line-height: 1.8 !important');
+    expect(css).toContain('--odv-page-bg: #faf4e6');
+  });
+
+  it('renderDocumentToHtml with theme high-contrast-dark drops invisible black ink on unshaded runs', () => {
+    const doc = flowDoc([
+      paragraph([{ kind: 'text', text: 'Default black', style: { color: '#000000' } }]),
+      paragraph([
+        {
+          kind: 'text',
+          text: 'On yellow highlight',
+          style: { color: '#000000', highlight: '#ffff00' },
+        },
+      ]),
+    ]);
+    const { html } = renderDocumentToHtml(doc, { theme: 'high-contrast-dark' });
+    expect(html).not.toMatch(/Default black<\/span> style="[^"]*color: #000000/);
+    expect(html).toContain('Default black');
+    expect(html).toContain('On yellow highlight');
+    const plainBlackCount = (html.match(/color: #000000/g) ?? []).length;
+    expect(plainBlackCount).toBe(1);
   });
 
   it('renderChartToSvg uses theme CSS variables and valid XML', () => {

@@ -359,12 +359,13 @@ function buildBlocks(beforeParas: readonly PlainParagraph[], afterParas: readonl
       i += 1;
     }
 
-    const paired = new Set<number>();
+    // Order-preserving monotonic pairing: guarantees both `before` (dels) and `after` (ins)
+    // reconstruct docA and docB in exact reading order.
+    let nextIns = 0;
     for (let di = 0; di < dels.length; di++) {
       let best = -1;
       let bestScore = MODIFIED_SIMILARITY;
-      for (let ii = 0; ii < ins.length; ii++) {
-        if (paired.has(ii)) continue;
+      for (let ii = nextIns; ii < ins.length; ii++) {
         const score = jaccard(dels[di]!.text, ins[ii]!.text);
         if (score >= bestScore) {
           bestScore = score;
@@ -372,7 +373,15 @@ function buildBlocks(beforeParas: readonly PlainParagraph[], afterParas: readonl
         }
       }
       if (best >= 0) {
-        paired.add(best);
+        while (nextIns < best) {
+          const skipped = ins[nextIns]!;
+          blocks.push({
+            kind: 'added',
+            afterText: skipped.text,
+            ...(skipped.headingLevel !== undefined ? { headingLevel: skipped.headingLevel } : {}),
+          });
+          nextIns += 1;
+        }
         const d = dels[di]!;
         const n = ins[best]!;
         const tokens = wordLcsTokens(d.text, n.text);
@@ -387,6 +396,7 @@ function buildBlocks(beforeParas: readonly PlainParagraph[], afterParas: readonl
               ? { headingLevel: n.headingLevel }
               : {}),
         });
+        nextIns = best + 1;
       } else {
         blocks.push({
           kind: 'removed',
@@ -395,14 +405,14 @@ function buildBlocks(beforeParas: readonly PlainParagraph[], afterParas: readonl
         });
       }
     }
-    for (let ii = 0; ii < ins.length; ii++) {
-      if (!paired.has(ii)) {
-        blocks.push({
-          kind: 'added',
-          afterText: ins[ii]!.text,
-          ...(ins[ii]!.headingLevel !== undefined ? { headingLevel: ins[ii]!.headingLevel } : {}),
-        });
-      }
+    while (nextIns < ins.length) {
+      const rest = ins[nextIns]!;
+      blocks.push({
+        kind: 'added',
+        afterText: rest.text,
+        ...(rest.headingLevel !== undefined ? { headingLevel: rest.headingLevel } : {}),
+      });
+      nextIns += 1;
     }
   }
   return blocks;

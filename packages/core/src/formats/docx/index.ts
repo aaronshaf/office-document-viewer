@@ -148,7 +148,16 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
     table: undefined,
     fieldStack: [],
     activeCommentIds: new Set<string>(),
-    documentProperties: { title: core.title, author: core.author, subject: core.subject, keywords: core.keywords },
+    documentProperties: {
+      title: core.title,
+      author: core.author,
+      subject: core.subject,
+      keywords: core.keywords,
+      comments: core.comments,
+      createdAt: core.createdAt,
+      modifiedAt: core.modifiedAt,
+      custom: readCustomProperties(archive, rootRels, diagnostics),
+    },
     seqCounters: new Map<string, number>(),
   };
 
@@ -459,6 +468,7 @@ interface CoreProperties {
   author?: string;
   subject?: string;
   keywords?: string;
+  comments?: string;
   createdAt?: string;
   modifiedAt?: string;
   language?: string;
@@ -481,6 +491,7 @@ function readCoreProperties(archive: Archive, rootRels: RelationshipSet, diagnos
       ['author', read(NS.dc, 'creator')],
       ['subject', read(NS.dc, 'subject')],
       ['keywords', read(NS.cp, 'keywords')],
+      ['comments', read(NS.dc, 'description')],
       ['createdAt', read(NS.dcterms, 'created')],
       ['modifiedAt', read(NS.dcterms, 'modified')],
       ['language', read(NS.dc, 'language')],
@@ -493,8 +504,32 @@ function readCoreProperties(archive: Archive, rootRels: RelationshipSet, diagnos
   return props;
 }
 
+/**
+ * Reads `docProps/custom.xml` (`<property name="…">` holding a `vt:*` value) into a name → text map.
+ * A missing or malformed part yields no properties; later duplicates of a name win.
+ */
+function readCustomProperties(archive: Archive, rootRels: RelationshipSet, diagnostics: DiagnosticCollector): Record<string, string> {
+  const path = partOf(archive, rootRels, '/custom-properties', 'docProps/custom.xml');
+  const props: Record<string, string> = {};
+  if (path === undefined) return props;
+  try {
+    const root = parseXml(getPartText(archive, path), path);
+    for (const property of childElements(root, undefined, 'property')) {
+      const name = getAttr(property, null, 'name');
+      if (name === undefined || name === '') continue;
+      // `vt:lpwstr` / `vt:lpstr` / `vt:i4` / `vt:r8` / `vt:bool` / `vt:filetime` / …: the first value child holds the text.
+      const value = property.children.find((c): c is XmlElement => c.type === 'element');
+      if (value !== undefined) props[name] = textContent(value).trim();
+    }
+  } catch (error) {
+    if (!(error instanceof DocumentParseError)) throw error;
+    diagnostics.warn(error.code, path, `Custom document properties could not be parsed: ${error.message}`);
+  }
+  return props;
+}
+
 function buildMetadata(core: CoreProperties, styles: StyleSheet): DocumentMetadata {
-  const { keywords: _keywords, ...rest } = core;
+  const { keywords: _keywords, comments: _comments, ...rest } = core;
   const meta: { -readonly [K in keyof DocumentMetadata]: DocumentMetadata[K] } = { ...rest };
   if (meta.language === undefined && styles.docDefaults.rPr.language !== undefined) {
     meta.language = styles.docDefaults.rPr.language;

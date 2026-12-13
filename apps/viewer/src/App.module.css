@@ -9,11 +9,21 @@
 .landingHeader {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 16px;
+  gap: 10px 16px;
   padding: 14px 24px;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
+}
+
+.displayControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 8px;
+  margin-left: auto;
 }
 
 .brand {
@@ -455,18 +465,6 @@
   color: var(--color-accent);
 }
 
-:root[data-theme='high-contrast'] .button:hover:not(:disabled) {
-  background: #ffffff;
-  border-color: #000000;
-}
-
-:root[data-theme='high-contrast'] .button[aria-pressed='true'],
-:root[data-theme='high-contrast'] .button[aria-pressed='true']:hover:not(:disabled) {
-  background: #0000b3;
-  border-color: #0000b3;
-  color: #ffffff;
-}
-
 /* Secondary / form buttons carry an explicit hairline. */
 .buttonSecondary,
 .notePopover .button,
@@ -520,14 +518,6 @@
   border-color: var(--color-border-strong);
   color: var(--color-text);
   box-shadow: 0 1px 2px rgb(24 24 27 / 0.08);
-}
-
-:root[data-theme='high-contrast'] .segmentedControl .button[aria-pressed='true'],
-:root[data-theme='high-contrast'] .segmentedControl .button[aria-pressed='true']:hover:not(:disabled) {
-  background: #0000b3;
-  border-color: #0000b3;
-  color: #ffffff;
-  box-shadow: none;
 }
 
 /* Find: one hairline capsule holding input, count and step buttons. */
@@ -1767,6 +1757,138 @@ button[data-integrity-grade='degraded'] .integrityDot {
   color: oklch(0.97 0.015 24);
 }
 
+/* ---------- Display settings (Theme / Contrast / Reading) ---------- */
+
+.displayDot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  vertical-align: middle;
+}
+
+.displayPopover {
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  gap: 14px;
+  width: 296px;
+  max-width: calc(100vw - 16px);
+  padding: 14px 16px 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 12px 32px rgb(16 24 40 / 0.22);
+  user-select: none;
+}
+
+.displaySection {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.displayHeading {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--color-text);
+}
+
+.displayToggle {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
+}
+
+.displayNote {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.displayLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* ---------- Dark pass #2: recessed tracks, elevated active pills, specular panel edges ---------- */
+
+:root[data-theme='dark']:not([data-contrast='high']) .brandMark {
+  background: oklch(0.46 0.12 254);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+}
+
+:root[data-theme='dark']:not([data-contrast='high']) .segmentedControl,
+:root[data-theme='dark']:not([data-contrast='high']) .sidebarTabList {
+  background: oklch(0.142 0.009 262);
+  border-color: var(--color-border);
+}
+
+:root[data-theme='dark']:not([data-contrast='high']) .segmentedControl .button[aria-pressed='true'],
+:root[data-theme='dark']:not([data-contrast='high']) .sidebarTab[aria-selected='true'] {
+  background: oklch(0.275 0.013 258);
+  border-color: var(--color-border-strong);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.35);
+}
+
+:root[data-theme='dark']:not([data-contrast='high']) .card {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), var(--shadow-panel);
+}
+
+:root[data-theme='dark']:not([data-contrast='high']) .compareDialog {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 24px 56px rgb(0 0 0 / 0.6);
+}
+
+:root[data-theme='dark']:not([data-contrast='high']) .displayPopover {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 12px 32px rgb(0 0 0 / 0.55);
+}
+
+/* ---------- High contrast (Light and Dark): colours come from the tokens, so one rule serves both ---------- */
+
+:root[data-contrast='high'] .button:hover:not(:disabled) {
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+}
+
+:root[data-contrast='high'] .button[aria-pressed='true'],
+:root[data-contrast='high'] .button[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+:root[data-contrast='high'] .segmentedControl .button[aria-pressed='true'],
+:root[data-contrast='high'] .segmentedControl .button[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-contrast);
+  box-shadow: none;
+}
+
+:root[data-contrast='high'] .displayDot {
+  background: currentColor;
+}
+
+:root[data-contrast='high'] .displayPopover,
+:root[data-contrast='high'] .card,
+:root[data-contrast='high'] .compareDialog {
+  border-width: 2px;
+  box-shadow: none;
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 860px) {
@@ -1821,6 +1943,29 @@ button[data-integrity-grade='degraded'] .integrityDot {
 }
 
 /* ---------- Print ---------- */
+
+/* Keep OpenDyslexic glyphs crisp without overflowing compact single-row toolbar or sidebar tabs. */
+:root[data-dyslexia='true'] .toolbar,
+:root[data-dyslexia='true'] .toolbar .button,
+:root[data-dyslexia='true'] .sidebarTab {
+  letter-spacing: 0;
+  word-spacing: 0;
+}
+
+:root[data-dyslexia='true'] .toolbar .button {
+  font-size: 0.72rem;
+  padding: 3px 6px;
+}
+
+:root[data-dyslexia='true'] .toolbar .findInput {
+  width: 96px;
+  font-size: 0.72rem;
+}
+
+:root[data-dyslexia='true'] .sidebarTab {
+  font-size: 0.7rem;
+  padding: 5px 4px;
+}
 
 @media print {
   .viewer {

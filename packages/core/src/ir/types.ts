@@ -106,6 +106,13 @@ export interface RunStyle {
   readonly bidiOverride?: boolean;
   /** Baseline shift in pt (`w:position`, half-points / 2): positive raises the run, negative lowers it. Never 0. */
   readonly baselineShiftPt?: number;
+  /** Horizontal text scaling in percent (`w:w/@w:val`, §17.3.2.43), clamped to 10..600. Omitted when 100 (no scaling). */
+  readonly textScalePct?: number;
+  /**
+   * Text effect (`w:shadow` / `w:outline` / `w:emboss` / `w:imprint`, §17.3.2.10 / .17 / .23 / .31).
+   * When several are on, `emboss` wins over `imprint`, then `outline`, then `shadow`.
+   */
+  readonly textEffect?: 'shadow' | 'outline' | 'emboss' | 'imprint';
 }
 
 export interface RunRevision {
@@ -127,6 +134,8 @@ export interface TextRunNode {
 export interface BreakNode {
   readonly kind: 'break';
   readonly breakType: 'line' | 'page' | 'column';
+  /** `w:br/@w:clear` (§17.3.3.1) on a line break: continue below floating objects on that side. Absent for `none`. */
+  readonly clear?: 'left' | 'right' | 'all';
 }
 
 export interface TabNode {
@@ -261,7 +270,10 @@ export interface ParagraphStyle {
   readonly spaceBeforePt?: number;
   readonly spaceAfterPt?: number;
   readonly lineHeight?: number;
+  /** `w:spacing/@w:lineRule` (§17.3.1.16): `auto` = `lineHeight` is a multiple of the line; `exact` / `atLeast` = fixed height. */
   readonly lineHeightRule?: 'auto' | 'exact' | 'atLeast';
+  /** Line height in pt; present only when `lineHeightRule` is `exact` or `atLeast` (from `w:spacing/@w:line` twips). */
+  readonly lineHeightPt?: number;
   readonly indentLeftPt?: number;
   readonly indentRightPt?: number;
   readonly firstLineIndentPt?: number;
@@ -275,6 +287,10 @@ export interface ParagraphStyle {
   readonly contextualSpacing?: boolean;
   /** Drop-cap height in lines (`w:framePr/@w:dropCap` = `drop`|`margin`, `@w:lines`, default 3). */
   readonly dropCapLines?: number;
+  /** `w:suppressAutoHyphens` (§17.3.1.37): automatic hyphenation is suppressed for this paragraph. Only present when true. */
+  readonly suppressHyphens?: boolean;
+  /** `w:textAlignment` (§17.3.1.39): vertical alignment of text on each line when fonts/sizes differ. */
+  readonly textVerticalAlign?: 'top' | 'center' | 'baseline' | 'bottom' | 'auto';
 }
 
 export interface ListItemMeta {
@@ -338,6 +354,12 @@ export interface TableBlock {
   readonly indentPt?: number;
   /** Spacing between cells (`w:tblCellSpacing`) in pt. */
   readonly cellSpacingPt?: number;
+  /** `w:tblLayout/@w:type` (§17.4.57), cascaded from the table style when not set directly. */
+  readonly layout?: 'fixed' | 'autofit';
+  /** Accessible table caption (`w:tblPr/w:tblCaption/@w:val`, §17.4.43). */
+  readonly caption?: string;
+  /** Accessible table description / summary (`w:tblPr/w:tblDescription/@w:val`, §17.4.47). */
+  readonly description?: string;
   readonly columnWidthsPt: readonly number[];
   readonly borders?: BoxBorders;
   readonly rows: readonly TableRow[];
@@ -360,6 +382,10 @@ export interface PageSetup {
   readonly differentFirstPage: boolean;
   readonly evenAndOddHeaders: boolean;
   readonly pageNumberStart?: number;
+  /** `w:pgNumType/@w:fmt` (§17.6.12): page-number format, e.g. `decimal`, `lowerRoman`, `upperRoman`, `lowerLetter`, `upperLetter`. */
+  readonly pageNumberFormat?: string;
+  /** `w:sectPr/w:vAlign` (§17.6.23): vertical alignment of the section's text on the page. */
+  readonly verticalAlign?: 'top' | 'center' | 'bottom' | 'both';
   /** Gap between text columns, in points (`w:cols/@w:space`). */
   readonly columnGapPt?: number;
   /** Draw a rule between columns (`w:cols/@w:sep`). */
