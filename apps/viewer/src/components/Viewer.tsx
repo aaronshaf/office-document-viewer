@@ -219,6 +219,79 @@ function placePopover(
   return { top, left, width };
 }
 
+/** Unicode letter/number runs: the academic "word" unit shown in the selection pill. */
+const SELECTION_WORD_PATTERN = /[\p{L}\p{N}]+/gu;
+
+interface SelectionStats {
+  readonly text: string;
+  readonly wordCount: number;
+  readonly charCount: number;
+}
+
+type SelectionCopyState = 'idle' | 'copied' | 'failed';
+
+const SELECTION_COPY_FEEDBACK_MS = 1600;
+
+/** Null when the selection is empty or whitespace-only. */
+function computeSelectionStats(text: string): SelectionStats | null {
+  const trimmed = text.trim();
+  if (trimmed === '') {
+    return null;
+  }
+  return {
+    text,
+    wordCount: trimmed.match(SELECTION_WORD_PATTERN)?.length ?? 0,
+    charCount: trimmed.length,
+  };
+}
+
+/** Legacy copy path for contexts without the async Clipboard API. Restores the user's selection. */
+function copyWithExecCommand(text: string): boolean {
+  const selection = window.getSelection();
+  const savedRanges: Range[] = [];
+  if (selection !== null) {
+    for (let index = 0; index < selection.rangeCount; index += 1) {
+      savedRanges.push(selection.getRangeAt(index).cloneRange());
+    }
+  }
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.top = '0';
+  textarea.style.left = '-9999px';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  let copied = false;
+  try {
+    textarea.select();
+    copied = document.execCommand('copy');
+  } catch {
+    copied = false;
+  } finally {
+    textarea.remove();
+    if (selection !== null) {
+      selection.removeAllRanges();
+      for (const range of savedRanges) {
+        selection.addRange(range);
+      }
+    }
+  }
+  return copied;
+}
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Permission denied or insecure context: fall through to the legacy path.
+  }
+  return copyWithExecCommand(text);
+}
+
 export interface ViewerProps {
   readonly doc: OfficeDocumentIR;
   readonly title: string;
@@ -272,6 +345,10 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
   const [presentationOpen, setPresentationOpen] = useState(false);
   const [presentationNotesOpen, setPresentationNotesOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  const [selectionStats, setSelectionStats] = useState<SelectionStats | null>(null);
+  const [selectionCopyState, setSelectionCopyState] = useState<SelectionCopyState>('idle');
+  const [focusedWidth, setFocusedWidth] = useState(false);
+  const selectionCopyTimerRef = useRef<number | null>(null);
 
   const flowDoc = doc.kind === 'flow' ? doc : null;
   const sidebarNotesCount =
@@ -310,7 +387,74 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     setPresentationNotesOpen(false);
     presentationFullscreenRef.current = false;
     setCompareOpen(false);
+    setFocusedWidth(false);
+    setSelectionCopyState('idle');
   }, [doc]);
+
+  // Live selection telemetry. Only selections whose both endpoints sit inside the document stage
+  // count, so selecting toolbar or inspector chrome never shows the pill.
+  useEffect(() => {
+    const update = () => {
+      const stage = stageRef.current;
+      const selection = window.getSelection();
+      const next =
+        stage === null ||
+        selection === null ||
+        selection.isCollapsed ||
+        selection.rangeCount === 0 ||
+        !stage.contains(selection.anchorNode) ||
+        !stage.contains(selection.focusNode)
+          ? null
+          : computeSelectionStats(selection.toString());
+      // Keep the same object while the text is unchanged so drags do not re-render needlessly.
+      setSelectionStats((previous) =>
+        previous !== null && next !== null && previous.text === next.text ? previous : next,
+      );
+    };
+    update();
+    document.addEventListener('selectionchange', update);
+    return () => {
+      document.removeEventListener('selectionchange', update);
+    };
+  }, [doc]);
+
+  useEffect(() => {
+    return () => {
+      if (selectionCopyTimerRef.current !== null) {
+        window.clearTimeout(selectionCopyTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Reading width: constrain the reflow column to ~68ch for long-form reading. Stage attributes
+  // survive re-mounts, so this only needs to track the mode and the toggle.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) {
+      return;
+    }
+    if (doc.kind === 'flow' && mode === 'reflow' && focusedWidth) {
+      stage.dataset.readingWidth = 'focused';
+    } else {
+      delete stage.dataset.readingWidth;
+    }
+  }, [doc, mode, focusedWidth]);
+
+  async function handleCopySelection(): Promise<void> {
+    const text = selectionStats?.text ?? '';
+    if (text.trim() === '') {
+      return;
+    }
+    const copied = await copyTextToClipboard(text);
+    setSelectionCopyState(copied ? 'copied' : 'failed');
+    if (selectionCopyTimerRef.current !== null) {
+      window.clearTimeout(selectionCopyTimerRef.current);
+    }
+    selectionCopyTimerRef.current = window.setTimeout(() => {
+      selectionCopyTimerRef.current = null;
+      setSelectionCopyState('idle');
+    }, SELECTION_COPY_FEEDBACK_MS);
+  }
 
   // Compute Fit-to-Width zoom whenever the workspace resizes or the document changes.
   useEffect(() => {
@@ -900,6 +1044,16 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
             >
               Reflow
             </button>
+            {flowDoc !== null && mode === 'reflow' && (
+              <button
+                type="button"
+                className={`${styles.button} ${styles.subtleToggle}`}
+                aria-pressed={focusedWidth}
+                onClick={() => setFocusedWidth((on) => !on)}
+              >
+                Focused width
+              </button>
+            )}
           </div>
         )}
 
@@ -1356,6 +1510,33 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
           <div className={styles.zoomFrame} style={{ zoom: zoom / 100 }}>
             <div ref={stageRef} className={styles.stage} data-testid="document-stage" />
           </div>
+          {selectionStats !== null && (
+            <div className={`${styles.selectionDock} no-print`}>
+              <div
+                className={styles.selectionStats}
+                role="status"
+                aria-live="polite"
+                data-testid="selection-stats"
+              >
+                <span>
+                  {`${selectionStats.wordCount} ${selectionStats.wordCount === 1 ? 'word' : 'words'} · ${selectionStats.charCount} chars`}
+                </span>
+                <button
+                  type="button"
+                  className={styles.selectionCopyButton}
+                  // Keep the document selection alive so Copy never clears what it copies.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => void handleCopySelection()}
+                >
+                  {selectionCopyState === 'copied'
+                    ? 'Copied'
+                    : selectionCopyState === 'failed'
+                      ? 'Copy failed'
+                      : 'Copy'}
+                </button>
+              </div>
+            </div>
+          )}
         </main>
 
         {inspectorOpen && (

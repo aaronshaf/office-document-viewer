@@ -567,6 +567,74 @@
   user-select: text;
 }
 
+/* Reflow reading width: a ~68ch measure for long-form academic reading. */
+.stage[data-reading-width='focused'] {
+  width: 68ch;
+  max-width: 100%;
+}
+
+/* Quieter than the primary layout buttons; pressed state inherits the .button[aria-pressed] rule. */
+.subtleToggle {
+  border-style: dashed;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Live selection telemetry pill ---------- */
+
+/* Sticky inside the scrolling workspace so the pill floats at its bottom-right corner. */
+.selectionDock {
+  position: sticky;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Inverted tokens: text-colored fill with surface-colored text (~16:1 in Light, 21:1 in High Contrast). */
+.selectionStats {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 999px;
+  background: var(--color-text);
+  color: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* Copy sits on the surface fill with text-colored label (same ~16:1 pair, inverted). */
+.selectionCopyButton {
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 650;
+  cursor: pointer;
+  user-select: none;
+}
+
+.selectionCopyButton:hover {
+  background: var(--color-accent-soft);
+}
+
+/* White ring keeps the focus indicator visible on the dark pill (the accent blue would not). */
+.selectionCopyButton:focus-visible {
+  outline: 3px solid var(--color-surface);
+  outline-offset: 2px;
+}
+
 /* Inspector content */
 
 .dl {
@@ -1155,7 +1223,14 @@ button[data-integrity-grade='degraded'] .integrityDot {
   .footnotePopover,
   .slideControls,
   .sidebarTabList,
-  .presentationOverlay {
+  .presentationOverlay,
+  .selectionDock,
+  .selectionStats {
     display: none !important;
+  }
+
+  .stage[data-reading-width='focused'] {
+    width: auto;
+    max-width: none;
   }
 }

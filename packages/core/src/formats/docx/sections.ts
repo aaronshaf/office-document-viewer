@@ -8,7 +8,7 @@ import { childElements, getAttr, parseXml, type XmlElement } from '../../xml/par
 import { resolveColor, type Theme } from '../ooxml/theme.js';
 import { parseIntAttr, parseToggleAttr, twipsToPt } from '../ooxml/units.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
-import { withPart, type DocxContext } from './context.js';
+import { withPart, type DocxContext, type NoteNumbering, type NoteProps } from './context.js';
 import { parseBorderEdge } from './styles.js';
 
 export interface HeaderFooterRefs {
@@ -39,6 +39,35 @@ export interface SectPrExtras {
   readonly theme?: Theme | undefined;
   /** Document-level page background (`w:document/w:background`) applied to the section. */
   readonly backgroundColor?: string | undefined;
+  /** Document-wide default tab-stop interval in pt (`w:settings/w:defaultTabStop`). */
+  readonly defaultTabStopPt?: number | undefined;
+}
+
+/** Parses a `w:footnotePr` / `w:endnotePr` element (numFmt, numStart, numRestart); `undefined` when it sets nothing. */
+export function parseNoteNumbering(el: XmlElement | undefined): NoteNumbering | undefined {
+  if (el === undefined) return undefined;
+  const out: NoteNumbering = {};
+  const numFmt = wAttr(wChild(el, 'numFmt'), 'val');
+  if (numFmt !== undefined && numFmt !== '') out.numFmt = numFmt;
+  const numStart = parseIntAttr(wChild(el, 'numStart'), 'val');
+  if (numStart !== undefined) out.numStart = numStart;
+  const restart = wAttr(wChild(el, 'numRestart'), 'val');
+  if (restart === 'continuous' || restart === 'eachSect' || restart === 'eachPage') out.numRestart = restart;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** Footnote and endnote numbering properties of a `w:settings` or `w:sectPr` element. */
+export function parseNoteProps(container: XmlElement | undefined): NoteProps {
+  return {
+    footnote: parseNoteNumbering(wChild(container, 'footnotePr')) ?? {},
+    endnote: parseNoteNumbering(wChild(container, 'endnotePr')) ?? {},
+  };
+}
+
+/** `w:settings/w:defaultTabStop/@w:val` (twips) in pt, or `undefined` when absent or non-positive. */
+export function parseDefaultTabStop(settingsRoot: XmlElement | undefined): number | undefined {
+  const twips = parseIntAttr(wChild(settingsRoot, 'defaultTabStop'), 'val');
+  return twips !== undefined && twips > 0 ? twipsToPt(twips) : undefined;
 }
 
 /** Parses `w:pgBorders` (top/right/bottom/left); edges that are `none` are dropped. */
@@ -71,6 +100,7 @@ export function parseDocumentBackground(documentRoot: XmlElement, theme: Theme |
 export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = false, extras: SectPrExtras = {}): ParsedSection {
   const d = DEFAULT_PAGE_SETUP;
   const backgroundColor = extras.backgroundColor;
+  const defaultTabStopPt = extras.defaultTabStopPt;
   if (sectPr === undefined) {
     return {
       pageSetup: {
@@ -78,6 +108,7 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
         marginsPt: { ...d.marginsPt },
         evenAndOddHeaders,
         ...(backgroundColor !== undefined ? { backgroundColor } : {}),
+        ...(defaultTabStopPt !== undefined ? { defaultTabStopPt } : {}),
       },
       headerRefs: {},
       footerRefs: {},
@@ -131,6 +162,7 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
       ...(continuous ? { continuous: true } : {}),
       ...(pageBorders !== undefined ? { pageBorders } : {}),
       ...(backgroundColor !== undefined ? { backgroundColor } : {}),
+      ...(defaultTabStopPt !== undefined ? { defaultTabStopPt } : {}),
     },
     headerRefs: readRefs(sectPr, 'headerReference'),
     footerRefs: readRefs(sectPr, 'footerReference'),

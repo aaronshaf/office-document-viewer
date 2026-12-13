@@ -184,6 +184,45 @@ test.describe('text selection', () => {
     expect(text).not.toMatch(/Page-Sheet|Paginated|Reflow|Hide outline|Inspector|Zoom|Find/);
   });
 
+  test('english-en.docx — live selection stats pill tracks a triple-click and collapses on outside click', async ({
+    page,
+  }) => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await openDocument(page, '/test-documents/english-en.docx');
+
+    const word = await wordCenter(page, 'pomaceous');
+    await page.mouse.click(word.x, word.y, { clickCount: 3 });
+
+    const pill = page.locator('[data-testid="selection-stats"]');
+    await expect(pill).toBeVisible();
+    await expect(pill).toHaveAttribute('role', 'status');
+    await expect(pill).toHaveAttribute('aria-live', 'polite');
+
+    const label = normalize(await pill.locator('span').innerText());
+    const match = /^(\d+) words? · (\d+) chars$/.exec(label);
+    expect(match, `unexpected pill label: ${label}`).not.toBeNull();
+    const wordCount = Number(match?.[1] ?? 0);
+    const charCount = Number(match?.[2] ?? 0);
+    expect(wordCount).toBeGreaterThan(0);
+    expect(charCount).toBeGreaterThan(0);
+    const selected = (await selectedText(page)).trim();
+    expect(wordCount).toBe(selected.match(/[\p{L}\p{N}]+/gu)?.length ?? 0);
+    expect(charCount).toBe(selected.length);
+
+    // Copy must not clear the selection it copies, and should confirm with "Copied".
+    const copy = pill.getByRole('button', { name: 'Copy', exact: true });
+    await copy.click();
+    await expect(pill.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+    expect(normalize(await selectedText(page))).toBe(selected);
+
+    await expectNoSeriousAxeViolations(page, 'english-en.docx with selection stats pill');
+
+    // Clicking blank workspace collapses the selection and removes the pill.
+    await page.getByRole('main', { name: 'Document' }).click({ position: { x: 4, y: 4 } });
+    expect(await selectedText(page)).toBe('');
+    await expect(page.locator('[data-testid="selection-stats"]')).toHaveCount(0);
+  });
+
   test('test1.docx — selection stays accurate at 125% zoom', async ({ page }) => {
     await openDocument(page, '/test-documents/test1.docx');
 

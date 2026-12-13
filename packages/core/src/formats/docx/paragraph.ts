@@ -3,7 +3,7 @@ import { sanitizeHref } from '../../security/sanitize.js';
 import { NS } from '../../xml/namespaces.js';
 import { getAttr, getAttrLocal, type XmlElement } from '../../xml/parser.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
-import type { DocxContext } from './context.js';
+import { isIgnorableNamespace, type DocxContext } from './context.js';
 import { emitInline, flushSwallowingFields, parseFieldInstruction, textOfNodes, unwrapNestedLinks } from './fields.js';
 import { convertMathElement } from './math.js';
 import { type ParagraphState, parseRun, pickAlternateContent } from './run.js';
@@ -136,7 +136,9 @@ function parseInlineElement(el: XmlElement, ctx: DocxContext, ps: ParagraphState
     return;
   }
   if (el.ns !== NS.w) {
-    ctx.diagnostics.info('UNSUPPORTED_ELEMENT', ctx.partPath, 'Unsupported inline element was skipped', el.qname);
+    if (!isIgnorableNamespace(ctx, el.ns)) {
+      ctx.diagnostics.info('UNSUPPORTED_ELEMENT', ctx.partPath, 'Unsupported inline element was skipped', el.qname);
+    }
     return;
   }
   const name = el.localName;
@@ -215,6 +217,7 @@ function runStylesEqual(a: RunStyle, b: RunStyle): boolean {
     a.language === b.language &&
     a.direction === b.direction &&
     a.bidiOverride === b.bidiOverride &&
+    a.baselineShiftPt === b.baselineShiftPt &&
     borderEdgesEqual(a.border, b.border)
   );
 }

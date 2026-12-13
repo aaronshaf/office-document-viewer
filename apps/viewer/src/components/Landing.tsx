@@ -18,6 +18,10 @@ export const ACADEMIC_SAMPLE_DOCUMENTS = [
     path: '/test-documents/lo-docx-chart.docx',
   },
   {
+    name: 'IEEE Two-Column Paper (.docx)',
+    path: '/test-documents/ieee-two-column-paper.docx',
+  },
+  {
     name: 'OpenDocument Slides (.odp)',
     path: '/test-documents/lo-slides-cellspan.odp',
   },

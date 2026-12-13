@@ -220,6 +220,9 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
 
   const xfrm = findDescendant(container, NS.a, 'xfrm');
   const rot = Number(getAttr(xfrm, null, 'rot'));
+  const isOn = (v: string | undefined): boolean => v === '1' || v === 'true';
+  const flipH = isOn(getAttr(xfrm, null, 'flipH'));
+  const flipV = isOn(getAttr(xfrm, null, 'flipV'));
   const crop = parseSrcRectCrop(findDescendant(container, NS.pic, 'blipFill') ?? findDescendant(container, NS.a, 'blipFill'));
   const layout = container.localName === 'anchor' ? parseAnchorLayout(container) : undefined;
 
@@ -231,6 +234,8 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
     ...(widthPt !== undefined ? { widthPt } : {}),
     ...(heightPt !== undefined ? { heightPt } : {}),
     ...(Number.isFinite(rot) && rot !== 0 ? { rotationDeg: rot / 60000 } : {}),
+    ...(flipH ? { flipH: true } : {}),
+    ...(flipV ? { flipV: true } : {}),
     ...(crop !== undefined ? { crop } : {}),
     ...(layout !== undefined ? { layout } : {}),
   };

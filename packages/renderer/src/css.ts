@@ -364,6 +364,14 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   margin: 0.25rem 0 0.5rem 1rem;
 }
 
+.odv-drop-cap::first-letter {
+  float: left;
+  font-size: 3.1em;
+  line-height: 0.85;
+  padding-right: 0.14em;
+  font-weight: 600;
+}
+
 .odv-math {
   display: inline-block;
   vertical-align: middle;
@@ -444,6 +452,15 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 
 .odv-inline-tab.odv-tab-leader-underscore {
   border-bottom: 1pt solid currentColor;
+}
+
+.odv-inline-tab.odv-tab-spacer {
+  display: inline-block;
+  flex: 1 1 1em;
+  min-width: 0.75em;
+  width: auto;
+  height: 0;
+  vertical-align: baseline;
 }
 
 .odv-comments {

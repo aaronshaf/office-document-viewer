@@ -20,6 +20,32 @@ export interface DocxCounters {
   footnote: number;
   endnote: number;
   paragraph: number;
+  /** Zero-based index of the body section being parsed (incremented at every section break). */
+  section: number;
+  /** Footnote / endnote references seen since the current section began (for `numRestart="eachSect"`). */
+  footnoteInSection: number;
+  endnoteInSection: number;
+}
+
+/** `w:footnotePr` / `w:endnotePr` numbering properties (§17.11). */
+export interface NoteNumbering {
+  /** `w:numFmt/@w:val` (`ST_NumberFormat`). */
+  numFmt?: string;
+  /** `w:numStart/@w:val`. */
+  numStart?: number;
+  /** `w:numRestart/@w:val`. */
+  numRestart?: 'continuous' | 'eachSect' | 'eachPage';
+}
+
+export interface NoteProps {
+  footnote: NoteNumbering;
+  endnote: NoteNumbering;
+}
+
+/** Document-wide (`word/settings.xml`) note numbering plus per-section (`w:sectPr`) overrides, indexed by section. */
+export interface NoteSettings {
+  readonly document: NoteProps;
+  readonly sections: readonly NoteProps[];
 }
 
 export interface DocxContext {
@@ -45,6 +71,15 @@ export interface DocxContext {
   textboxDepth?: number;
   /** Ids of comments whose range is currently open (ranges may span paragraphs). */
   readonly activeCommentIds: Set<string>;
+  /** Namespace URIs declared `mc:Ignorable` on the root element: their unknown elements are dropped silently. */
+  ignorableNamespaces?: ReadonlySet<string>;
+  /** Footnote / endnote numbering settings (document defaults and per-section overrides). */
+  noteSettings?: NoteSettings;
+}
+
+/** `true` when `ns` is an `mc:Ignorable` extension namespace of the document. */
+export function isIgnorableNamespace(ctx: DocxContext, ns: string | null): boolean {
+  return ns !== null && ctx.ignorableNamespaces?.has(ns) === true;
 }
 
 /** Derives a context for another part (header, footer, footnotes) sharing all global state. */

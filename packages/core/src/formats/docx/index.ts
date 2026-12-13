@@ -22,15 +22,22 @@ import type {
 } from '../../ir/types.js';
 import { ScriptDetector } from '../../text/scripts.js';
 import { NS } from '../../xml/namespaces.js';
-import { childElements, firstChild, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
+import { canonicalNamespace, childElements, firstChild, getAttr, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
 import { parseFontTable } from '../ooxml/fonts.js';
 import { parseTheme, type Theme } from '../ooxml/theme.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
-import { parseBlockChildren, parseCellBlocks, type BlockSink } from './blocks.js';
-import type { DocxContext } from './context.js';
+import { applyContextualSpacing, parseBlockChildren, parseCellBlocks, type BlockSink } from './blocks.js';
+import type { DocxContext, NoteProps } from './context.js';
 import { withPart } from './context.js';
 import { EMPTY_NUMBERING, NumberingState, parseNumbering } from './numbering.js';
-import { loadHeaderFooter, parseDocumentBackground, parseSectPr, type HeaderFooterRefs } from './sections.js';
+import {
+  loadHeaderFooter,
+  parseDefaultTabStop,
+  parseDocumentBackground,
+  parseNoteProps,
+  parseSectPr,
+  type HeaderFooterRefs,
+} from './sections.js';
 import { emptyStyleSheet, parseStyles, resolveStyleChain, type StyleSheet } from './styles.js';
 
 export interface ParseOptions {
@@ -89,14 +96,15 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
     optional(partOf(archive, mainRels, '/numbering', 'word/numbering.xml'), (xml, p) => parseNumbering(xml, theme, p)) ?? EMPTY_NUMBERING;
 
   const settingsPart = partOf(archive, mainRels, '/settings', 'word/settings.xml');
-  const evenAndOddHeaders =
-    optional(settingsPart, (xml, p) => {
-      const root = parseXml(xml, p);
-      const el = wChild(root, 'evenAndOddHeaders');
-      if (el === undefined) return false;
-      const v = wAttr(el, 'val');
-      return !(v === '0' || v === 'false' || v === 'off');
-    }) ?? false;
+  const settings = optional(settingsPart, (xml, p) => {
+    const root = parseXml(xml, p);
+    const el = wChild(root, 'evenAndOddHeaders');
+    const v = wAttr(el, 'val');
+    const evenAndOdd = el !== undefined && !(v === '0' || v === 'false' || v === 'off');
+    return { evenAndOdd, notes: parseNoteProps(root), defaultTabStopPt: parseDefaultTabStop(root) };
+  });
+  const evenAndOddHeaders = settings?.evenAndOdd ?? false;
+  const defaultTabStopPt = settings?.defaultTabStopPt;
 
   const assets: Record<string, AssetEntry> = {};
   let fonts: FontDescriptor[] = [];
@@ -120,7 +128,7 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
     numbering: new NumberingState(numberingDefs),
     diagnostics,
     assets,
-    counters: { footnote: 0, endnote: 0, paragraph: 0 },
+    counters: { footnote: 0, endnote: 0, paragraph: 0, section: 0, footnoteInSection: 0, endnoteInSection: 0 },
     headerFooterCache: new Map(),
     partPath: mainPath,
     rels: mainRels,
@@ -137,16 +145,29 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
   }
 
   const pageBackground = parseDocumentBackground(documentRoot, theme);
+  ctx.ignorableNamespaces = collectIgnorableNamespaces(documentRoot);
+
+  const finalSectPr = wChild(body, 'sectPr');
+  const noteDefaults: NoteProps = settings?.notes ?? { footnote: {}, endnote: {} };
+  ctx.noteSettings = {
+    document: noteDefaults,
+    sections: [...collectParagraphSectPrs(body), finalSectPr].map((sp) => parseNoteProps(sp)),
+  };
 
   const breaks: Array<{ end: number; sectPr: XmlElement }> = [];
   const allBlocks: BlockNode[] = [];
   const sink: BlockSink = {
     blocks: allBlocks,
-    onSectionBreak: (sectPr) => breaks.push({ end: allBlocks.length, sectPr }),
+    onSectionBreak: (sectPr) => {
+      breaks.push({ end: allBlocks.length, sectPr });
+      ctx.counters.section += 1;
+      ctx.counters.footnoteInSection = 0;
+      ctx.counters.endnoteInSection = 0;
+    },
   };
   parseBlockChildren(body, ctx, sink);
+  applyContextualSpacing(allBlocks);
 
-  const finalSectPr = wChild(body, 'sectPr');
   const slices: Array<{ blocks: BlockNode[]; sectPr: XmlElement | undefined }> = [];
   let start = 0;
   for (const b of breaks) {
@@ -173,7 +194,7 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
   };
 
   slices.forEach((slice, i) => {
-    const parsed = parseSectPr(slice.sectPr, evenAndOddHeaders, { theme, backgroundColor: pageBackground });
+    const parsed = parseSectPr(slice.sectPr, evenAndOddHeaders, { theme, backgroundColor: pageBackground, defaultTabStopPt });
     const headerRefs: HeaderFooterRefs = parsed.headerRefs;
     const footerRefs: HeaderFooterRefs = parsed.footerRefs;
     const header = inherit(loadHeaderFooter(headerRefs, ctx, parseCellBlocks), prevHeader);
@@ -272,6 +293,39 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
     for (const v of violations) diagnostics.error('IR_INVARIANT', mainPath, v);
   }
   return { ...draft, diagnostics: diagnostics.toArray() };
+}
+
+const SECTION_WRAPPERS: ReadonlySet<string> = new Set(['sdt', 'sdtContent', 'ins', 'moveTo', 'customXml', 'smartTag']);
+
+/** `w:sectPr` elements of section-ending body paragraphs (`w:p/w:pPr/w:sectPr`), in document order. */
+function collectParagraphSectPrs(container: XmlElement): XmlElement[] {
+  const out: XmlElement[] = [];
+  for (const child of container.children) {
+    if (child.type !== 'element' || child.ns !== NS.w) continue;
+    if (child.localName === 'p') {
+      const sectPr = wChild(wChild(child, 'pPr'), 'sectPr');
+      if (sectPr !== undefined) out.push(sectPr);
+    } else if (SECTION_WRAPPERS.has(child.localName)) {
+      out.push(...collectParagraphSectPrs(child));
+    }
+  }
+  return out;
+}
+
+/** Resolves the `mc:Ignorable` prefixes of `root` (via its `xmlns:<prefix>` declarations) to namespace URIs. */
+export function collectIgnorableNamespaces(root: XmlElement): ReadonlySet<string> {
+  const out = new Set<string>();
+  const ignorable = getAttr(root, NS.mc, 'Ignorable');
+  if (ignorable === undefined) return out;
+  const declared = new Map<string, string>();
+  for (const attr of root.attrs) {
+    if (attr.prefix === 'xmlns') declared.set(attr.localName, attr.value);
+  }
+  for (const prefix of ignorable.split(/\s+/)) {
+    const uri = prefix === '' ? undefined : declared.get(prefix);
+    if (uri !== undefined) out.add(canonicalNamespace(uri));
+  }
+  return out;
 }
 
 /** Concatenates `w:t` text beneath `el` (comment paragraphs). */

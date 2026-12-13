@@ -99,6 +99,8 @@ export interface RunStyle {
   readonly direction?: 'ltr' | 'rtl';
   /** `w:bdo` bidi override: the run's direction is forced regardless of the characters' own bidi class. */
   readonly bidiOverride?: boolean;
+  /** Baseline shift in pt (`w:position`, half-points / 2): positive raises the run, negative lowers it. Never 0. */
+  readonly baselineShiftPt?: number;
 }
 
 export interface RunRevision {
@@ -124,6 +126,10 @@ export interface BreakNode {
 
 export interface TabNode {
   readonly kind: 'tab';
+  /** Positional-tab (`w:ptab/@w:alignment`) alignment relative to its margin. */
+  readonly alignment?: 'left' | 'center' | 'right';
+  /** Positional-tab (`w:ptab/@w:leader`) fill between the previous text and the tab position. */
+  readonly leader?: 'none' | 'dot' | 'hyphen' | 'underscore';
 }
 
 export interface HyperlinkNode {
@@ -142,6 +148,10 @@ export interface ImageNode {
   readonly widthPt?: number;
   readonly heightPt?: number;
   readonly rotationDeg?: number;
+  /** Mirrored horizontally (`a:xfrm/@flipH`). */
+  readonly flipH?: boolean;
+  /** Mirrored vertically (`a:xfrm/@flipV`). */
+  readonly flipV?: boolean;
   /** Source-rectangle crop (`a:srcRect`) as percentages of the original image, each 0..95. */
   readonly crop?: {
     readonly topPct: number;
@@ -254,6 +264,10 @@ export interface ParagraphStyle {
   readonly borders?: BoxBorders;
   readonly direction?: 'ltr' | 'rtl';
   readonly tabStops?: readonly TabStop[];
+  /** `w:contextualSpacing`: spacing between adjacent paragraphs of the same style is suppressed. */
+  readonly contextualSpacing?: boolean;
+  /** Drop-cap height in lines (`w:framePr/@w:dropCap` = `drop`|`margin`, `@w:lines`, default 3). */
+  readonly dropCapLines?: number;
 }
 
 export interface ListItemMeta {
@@ -261,6 +275,10 @@ export interface ListItemMeta {
   readonly level: number;
   readonly ordered: boolean;
   readonly markerText: string;
+  /** Run formatting of the numbering level's `w:rPr` (colour, bold, …) for the marker. */
+  readonly markerStyle?: RunStyle;
+  /** Counter value of this item (ordered lists only). */
+  readonly start?: number;
 }
 
 export interface ParagraphBlock {
@@ -284,6 +302,10 @@ export interface TableCell {
   readonly verticalAlign?: 'top' | 'middle' | 'bottom';
   /** Vertical text flow (`w:textDirection`): `tbRl` reads top-to-bottom, `btLr` bottom-to-top. */
   readonly textDirection?: 'tbRl' | 'btLr';
+  /** Diagonal border from top-left to bottom-right (`w:tl2br`). */
+  readonly diagonalDown?: BorderEdge;
+  /** Diagonal border from top-right to bottom-left (`w:tr2bl`). */
+  readonly diagonalUp?: BorderEdge;
   readonly blocks: readonly BlockNode[];
 }
 
@@ -303,6 +325,8 @@ export interface TableBlock {
   readonly alignment?: 'left' | 'center' | 'right';
   /** Leading indent (`w:tblInd`) in pt. */
   readonly indentPt?: number;
+  /** Spacing between cells (`w:tblCellSpacing`) in pt. */
+  readonly cellSpacingPt?: number;
   readonly columnWidthsPt: readonly number[];
   readonly borders?: BoxBorders;
   readonly rows: readonly TableRow[];
@@ -335,6 +359,8 @@ export interface PageSetup {
   readonly pageBorders?: BoxBorders;
   /** Page background color as `#rrggbb` (`w:document/w:background`). */
   readonly backgroundColor?: string;
+  /** Default tab-stop interval in pt (`w:settings/w:defaultTabStop`). */
+  readonly defaultTabStopPt?: number;
 }
 
 export interface HeaderFooterSet {

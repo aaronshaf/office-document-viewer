@@ -133,6 +133,129 @@ describe('paginateDocument', () => {
     expect(r.pages.map((p) => p.footnoteIds)).toEqual([[], ['n1']]);
   });
 
+  it('places IEEE-style continuous two-column body on page 1 with slices', () => {
+    const title = para('Title');
+    const abstract = para('Abstract text');
+    const bodyParas = Array.from({ length: 4 }, (_, i) => para(`body${i}`));
+    const d: FlowDocumentIR = {
+      ...doc([title, abstract]),
+      sections: [
+        {
+          id: 's1',
+          pageSetup: setup(792, { columns: 1 }),
+          blocks: [title, abstract],
+        },
+        {
+          id: 's2',
+          pageSetup: setup(792, {
+            continuous: true,
+            columns: 2,
+            columnGapPt: 18,
+            columnRule: true,
+          }),
+          blocks: bodyParas,
+        },
+      ],
+    };
+    const r = paginateDocument(d, fixed);
+    expect(r.pages).toHaveLength(1);
+    const p0 = r.pages[0]!;
+    expect(p0.slices).toHaveLength(2);
+    expect(p0.slices![0]!.pageSetup.columns).toBe(1);
+    expect(p0.slices![1]!.pageSetup.columns).toBe(2);
+    expect(p0.slices![1]!.pageSetup.columnGapPt).toBe(18);
+    expect(p0.slices![1]!.pageSetup.columnRule).toBe(true);
+    expect(texts(p0.blocks)).toEqual(['Title', 'Abstract text', 'body0', 'body1', 'body2', 'body3']);
+    expect(texts(p0.slices![0]!.blocks)).toEqual(['Title', 'Abstract text']);
+    expect(texts(p0.slices![1]!.blocks)).toEqual(['body0', 'body1', 'body2', 'body3']);
+  });
+
+  it('overflows a continuous two-column section onto its own pages', () => {
+    const intro = [para('h1'), para('h2')];
+    const many = Array.from({ length: 40 }, (_, i) => para(`b${i}`));
+    const d: FlowDocumentIR = {
+      kind: 'flow',
+      format: 'docx',
+      metadata: {},
+      fonts: [],
+      detectedScripts: [],
+      assets: {},
+      diagnostics: [],
+      footnotes: {},
+      sections: [
+        { id: 's1', pageSetup: setup(172, { columns: 1 }), blocks: intro },
+        {
+          id: 's2',
+          pageSetup: setup(172, { continuous: true, columns: 2, columnGapPt: 12 }),
+          blocks: many,
+        },
+      ],
+    };
+    const r = paginateDocument(d, fixed);
+    expect(r.pages.length).toBeGreaterThan(1);
+    expect(r.pages[0]!.slices?.length).toBe(2);
+    const tail = r.pages.slice(1);
+    expect(tail.every((p) => p.sectionId === 's2' && p.pageSetup.columns === 2)).toBe(true);
+    const all = r.pages.flatMap((p) => texts(p.blocks));
+    expect(all).toEqual([...texts(intro), ...many.map((_, i) => `b${i}`)]);
+  });
+
+  it('starts a new page when continuous section changes orientation', () => {
+    const d: FlowDocumentIR = {
+      kind: 'flow',
+      format: 'docx',
+      metadata: {},
+      fonts: [],
+      detectedScripts: [],
+      assets: {},
+      diagnostics: {},
+      footnotes: {},
+      sections: [
+        { id: 's1', pageSetup: setup(172, { columns: 1 }), blocks: [para('a')] },
+        {
+          id: 's2',
+          pageSetup: setup(792, {
+            continuous: true,
+            columns: 2,
+            orientation: 'landscape',
+            widthPt: 792,
+            heightPt: 612,
+          }),
+          blocks: [para('b')],
+        },
+      ],
+    };
+    const r = paginateDocument(d, fixed);
+    expect(r.pages).toHaveLength(2);
+    expect(r.pages[0]!.blocks).toHaveLength(1);
+    expect(r.pages[1]!.sectionId).toBe('s2');
+    expect(r.pages[1]!.pageSetup.orientation).toBe('landscape');
+  });
+
+  it('fits more short paragraphs per page in two-column mode with conservation', () => {
+    const oneCol = paginateDocument(
+      doc(Array.from({ length: 20 }, (_, i) => para(`p${i}`)), 172),
+      fixed,
+    );
+    const twoColDoc: FlowDocumentIR = {
+      ...doc([]),
+      sections: [
+        {
+          id: 's',
+          pageSetup: setup(172, { columns: 2, columnGapPt: 24 }),
+          blocks: Array.from({ length: 20 }, (_, i) => para(`p${i}`)),
+        },
+      ],
+    };
+    const twoCol = paginateDocument(twoColDoc, fixed);
+    const oneFirst = oneCol.pages[0]!.blocks.length;
+    const twoFirst = twoCol.pages[0]!.blocks.length;
+    expect(twoFirst).toBeGreaterThan(oneFirst);
+    expect(oneCol.pages.flatMap((p) => texts(p.blocks))).toEqual(
+      twoCol.pages.flatMap((p) => texts(p.blocks)),
+    );
+  });
+
   it('starts every section on a fresh page and honours pageNumberStart', () => {
     const d = doc([para('a')]);
     const two: FlowDocumentIR = {

@@ -1,8 +1,11 @@
 import fc from 'fast-check';
 import { differs, oracleProperty, pass, violation, type Observation, type Verdict } from '@tanstack/oracles';
 import {
+  EMPTY_NUMBERING,
   formatNumber,
+  normalizeBullet,
   NumberingState,
+  parseNumbering,
   type NumberingDefinitions,
 } from '../../src/index.js';
 
@@ -82,6 +85,11 @@ const arbStepSequence = fc.array(arbStep, { minLength: 1, maxLength: 30 });
 
 oracleProperty({
   id: 'numbering.counter-sequence',
+  work: { ratio: 1 },
+  owns: [
+    'packages/core/src/formats/docx/numbering.ts#NumberingState.next',
+    'packages/core/src/formats/docx/numbering.ts#NumberingState.levelFor',
+  ],
   law: {
     statement:
       'NumberingState increments the active level counter on each paragraph, resets all deeper levels (> ilvl) when a shallower level increments, and emits bullet markers as unordered.',
@@ -168,6 +176,11 @@ function parseRoman(s: string): number {
 
 oracleProperty({
   id: 'numbering.format-validity',
+  owns: [
+    'packages/core/src/formats/docx/numbering.ts#formatNumber',
+    'packages/core/src/formats/docx/numbering.ts#toRoman',
+    'packages/core/src/formats/docx/numbering.ts#toLetters',
+  ],
   law: {
     statement:
       'formatNumber produces valid non-empty representations for decimal, lowerLetter, upperLetter, lowerRoman, and upperRoman for 1..3999 that decode back to n.',
@@ -221,5 +234,641 @@ oracleProperty({
         break;
     }
     return pass;
+  },
+});
+
+// ---------------------------------------------------------------------------
+// formatNumber: every format and its out-of-range fallbacks
+// ---------------------------------------------------------------------------
+
+const ALL_FMTS = [
+  'decimal',
+  'decimalZero',
+  'lowerLetter',
+  'upperLetter',
+  'lowerRoman',
+  'upperRoman',
+  'ordinal',
+  'none',
+  'chicago',
+  'lowerGreek',
+  'greekLowerLetter',
+  'notAFormat',
+  'bullet',
+] as const;
+
+interface FallbackPlan {
+  readonly n: number;
+  readonly numFmt: (typeof ALL_FMTS)[number];
+}
+
+const arbFallbackPlan: fc.Arbitrary<FallbackPlan> = fc.oneof(
+  fc.record({
+    n: fc.oneof(fc.integer({ min: -3, max: 30 }), fc.integer({ min: 3990, max: 4005 }), fc.integer({ min: 31, max: 3989 })),
+    numFmt: fc.constantFrom(...ALL_FMTS),
+  }),
+  // Boundary values against every format: zero/negative, single digits, 10–13, and the 24/26-letter wraps.
+  fc.record({
+    n: fc.constantFrom(0, -1, 1, 4, 9, 10, 11, 12, 13, 24, 25, 26, 27, 48, 49, 52, 111, 3999, 4000),
+    numFmt: fc.constantFrom(...ALL_FMTS),
+  }),
+  // decimalZero: the zero-pad edge at 0, 9, 10 and below zero.
+  fc.record({
+    n: fc.constantFrom(-10, -1, 0, 1, 9, 10, 11),
+    numFmt: fc.constant<(typeof ALL_FMTS)[number]>('decimalZero'),
+  }),
+  // Ordinal suffixes: every 1/2/3 ending and the 11–13 exceptions (also at 111–113).
+  fc.record({
+    n: fc.constantFrom(1, 2, 3, 4, 11, 12, 13, 14, 21, 22, 23, 101, 111, 112, 113),
+    numFmt: fc.constant<(typeof ALL_FMTS)[number]>('ordinal'),
+  }),
+);
+
+function referenceRoman(n: number): string {
+  const table: ReadonlyArray<readonly [number, string]> = [
+    [1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'],
+    [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i'],
+  ];
+  let rest = n;
+  let out = '';
+  for (const [v, g] of table) {
+    while (rest >= v) {
+      out += g;
+      rest -= v;
+    }
+  }
+  return out;
+}
+
+function referenceOrdinal(n: number): string {
+  if (n % 100 >= 11 && n % 100 <= 13) return `${n}th`;
+  return `${n}${({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
+}
+
+oracleProperty({
+  id: 'numbering.format-fallbacks',
+  owns: ['packages/core/src/formats/docx/numbering.ts#ordinal'],
+  law: {
+    statement:
+      'formatNumber renders decimalZero with a leading zero below 10, ordinals with st/nd/rd/th (11–13 are th), "none" as the empty string, chicago as *†‡§ (doubled, tripled…), lowerGreek as α–ω (repeated), and falls back to the plain decimal string for unknown formats, roman numerals outside 1..3999 and letters at n <= 0.',
+    authority: 'ECMA-376 §17.18.59 (ST_NumberFormat) & core/src/formats/docx/numbering.ts#formatNumber',
+    limits: 'Negative numbers are only exercised for the roman/letter fallbacks and decimal.',
+  },
+  histories: { arbitrary: arbFallbackPlan, runs: 300, fixedSeeds: [8, 9] },
+  model(plan) {
+    const { n, numFmt } = plan;
+    switch (numFmt) {
+      case 'decimalZero':
+        return n >= 0 && n < 10 ? `0${n}` : String(n);
+      case 'lowerLetter':
+      case 'upperLetter': {
+        if (n <= 0) return String(n);
+        const ch = String.fromCharCode((numFmt === 'upperLetter' ? 65 : 97) + ((n - 1) % 26));
+        return ch.repeat(Math.floor((n - 1) / 26) + 1);
+      }
+      case 'lowerRoman':
+        return n <= 0 || n >= 4000 ? String(n) : referenceRoman(n);
+      case 'upperRoman':
+        return n <= 0 || n >= 4000 ? String(n) : referenceRoman(n).toUpperCase();
+      case 'ordinal':
+        return referenceOrdinal(n);
+      case 'chicago': {
+        if (n <= 0) return String(n);
+        return ['*', '\u2020', '\u2021', '\u00A7'][(n - 1) % 4]!.repeat(Math.floor((n - 1) / 4) + 1);
+      }
+      case 'lowerGreek':
+      case 'greekLowerLetter': {
+        if (n <= 0) return String(n);
+        return [...'αβγδεζηθικλμνξοπρστυφχψω'][(n - 1) % 24]!.repeat(Math.floor((n - 1) / 24) + 1);
+      }
+      case 'none':
+        return '';
+      default:
+        return String(n);
+    }
+  },
+  driver(plan, observe) {
+    try {
+      observe('formatted', formatNumber(plan.n, plan.numFmt));
+    } catch {
+      observe('formatted', '<threw>');
+    }
+  },
+  check(_plan, observations: ReadonlyArray<Observation>, expected): Verdict {
+    const out = observations.find((o) => o.checkpoint === 'formatted')?.value;
+    return differs('formatted', 'format with fallbacks', out, expected) ?? pass;
+  },
+});
+
+// ---------------------------------------------------------------------------
+// numbering.xml → definitions → counters, end to end
+// ---------------------------------------------------------------------------
+
+type LevelFmt = 'decimal' | 'lowerLetter' | 'upperRoman' | 'bullet' | 'none';
+type Suff = 'tab' | 'space' | 'nothing' | undefined;
+
+interface LevelCfg {
+  readonly fmt: LevelFmt;
+  readonly start: number;
+  /** `w:lvlRestart`: undefined = element absent. */
+  readonly restart: number | undefined;
+  readonly isLgl: boolean;
+  readonly bold: boolean;
+  readonly italic: boolean;
+  readonly strike: boolean;
+  readonly dstrike: boolean;
+  readonly caps: boolean;
+  readonly smallCaps: boolean;
+  readonly color: 'FF0000' | undefined;
+  /** Raw bullet glyph and its expected portable form. */
+  readonly bullet: readonly [string, string];
+  readonly suff: Suff;
+  /** `w:ind/@w:left` in twips, undefined = no level pPr. */
+  readonly leftTw: 360 | 720 | undefined;
+  /** Adds a `%7` placeholder that refers to a level the abstractNum does not define. */
+  readonly danglingRef: boolean;
+}
+
+interface StateCfg {
+  readonly levels: readonly LevelCfg[];
+  /** `w:startOverride` on num 3 at `ilvl`. */
+  readonly override: { readonly ilvl: number; readonly value: number };
+  /** `w:lvlOverride/w:lvl` on num 4 at `override.ilvl`. */
+  readonly replacement: LevelCfg;
+}
+
+type NumId = '1' | '2' | '3' | '4' | '5' | '9';
+
+interface StateStep {
+  readonly numId: NumId;
+  /** Includes out-of-range levels: -1 clamps to 0, 5 is undefined, 11 clamps to 8 (undefined). */
+  readonly level: number;
+}
+
+interface StatePlan {
+  readonly cfg: StateCfg;
+  readonly steps: readonly StateStep[];
+}
+
+const BULLETS: ReadonlyArray<readonly [string, string]> = [
+  ['', '•'],
+  ['', '▪'],
+  ['o', '◦'],
+  ['·', '•'],
+  ['', '•'],
+  ['-', '-'],
+  ['', '•'],
+];
+
+const arbLevelCfg: fc.Arbitrary<LevelCfg> = fc.record({
+  fmt: fc.constantFrom<LevelFmt>('decimal', 'lowerLetter', 'upperRoman', 'bullet', 'none'),
+  start: fc.integer({ min: 1, max: 5 }),
+  restart: fc.constantFrom<number | undefined>(undefined, 0, 0, 1, 2, 3),
+  isLgl: fc.boolean(),
+  bold: fc.boolean(),
+  italic: fc.boolean(),
+  strike: fc.boolean(),
+  dstrike: fc.boolean(),
+  caps: fc.boolean(),
+  smallCaps: fc.boolean(),
+  color: fc.constantFrom<'FF0000' | undefined>(undefined, 'FF0000'),
+  bullet: fc.constantFrom(...BULLETS),
+  suff: fc.constantFrom<Suff>(undefined, 'tab', 'space', 'nothing'),
+  leftTw: fc.constantFrom<360 | 720 | undefined>(undefined, 360, 720),
+  danglingRef: fc.boolean(),
+});
+
+const arbStatePlan: fc.Arbitrary<StatePlan> = fc.record({
+  cfg: fc.record({
+    levels: fc.array(arbLevelCfg, { minLength: 5, maxLength: 5 }),
+    override: fc.record({ ilvl: fc.integer({ min: 0, max: 4 }), value: fc.integer({ min: 0, max: 9 }) }),
+    replacement: arbLevelCfg,
+  }),
+  steps: fc.array(
+    fc.record({
+      numId: fc.constantFrom<NumId>('1', '2', '3', '4', '5', '9'),
+      level: fc.constantFrom(-1, 0, 1, 2, 3, 4, 5, 11),
+    }),
+    { minLength: 1, maxLength: 40 },
+  ),
+});
+
+const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+
+function levelText(cfg: LevelCfg, i: number): string {
+  if (cfg.fmt === 'bullet') return cfg.bullet[0];
+  const chain = Array.from({ length: i + 1 }, (_, k) => `%${k + 1}`).join('.');
+  return cfg.danglingRef ? `${chain}/%7` : chain;
+}
+
+function lvlXml(l: LevelCfg, i: number): string {
+  const flags =
+    (l.bold ? '<w:b/>' : '') +
+    (l.italic ? '<w:i/>' : '') +
+    (l.strike ? '<w:strike/>' : '') +
+    (l.dstrike ? '<w:dstrike/>' : '') +
+    (l.caps ? '<w:caps/>' : '') +
+    (l.smallCaps ? '<w:smallCaps/>' : '') +
+    (l.color !== undefined ? `<w:color w:val="${l.color}"/>` : '');
+  return (
+    `<w:lvl w:ilvl="${i}"><w:start w:val="${l.start}"/><w:numFmt w:val="${l.fmt}"/>` +
+    (l.restart !== undefined ? `<w:lvlRestart w:val="${l.restart}"/>` : '') +
+    (l.suff !== undefined ? `<w:suff w:val="${l.suff}"/>` : '') +
+    (l.isLgl ? '<w:isLgl/>' : '') +
+    `<w:lvlText w:val="${levelText(l, i)}"/>` +
+    (l.leftTw !== undefined ? `<w:pPr><w:ind w:left="${l.leftTw}"/></w:pPr>` : '') +
+    (flags !== '' ? `<w:rPr>${flags}</w:rPr>` : '') +
+    '</w:lvl>'
+  );
+}
+
+function numberingXml(cfg: StateCfg): string {
+  const lvls = cfg.levels.map((l, i) => lvlXml(l, i)).join('');
+  return (
+    `<w:numbering xmlns:w="${W_NS}"><w:abstractNum w:abstractNumId="A">${lvls}</w:abstractNum>` +
+    '<w:num w:numId="1"><w:abstractNumId w:val="A"/></w:num>' +
+    '<w:num w:numId="2"><w:abstractNumId w:val="A"/></w:num>' +
+    `<w:num w:numId="3"><w:abstractNumId w:val="A"/><w:lvlOverride w:ilvl="${cfg.override.ilvl}"><w:startOverride w:val="${cfg.override.value}"/></w:lvlOverride></w:num>` +
+    `<w:num w:numId="4"><w:abstractNumId w:val="A"/><w:lvlOverride w:ilvl="${cfg.override.ilvl}">${lvlXml(cfg.replacement, cfg.override.ilvl)}</w:lvlOverride></w:num>` +
+    // num 5 points at an abstractNum that does not exist; only its level override defines anything.
+    `<w:num w:numId="5"><w:abstractNumId w:val="Z"/><w:lvlOverride w:ilvl="0">${lvlXml(cfg.replacement, 0)}</w:lvlOverride></w:num>` +
+    '</w:numbering>'
+  );
+}
+
+interface MarkerView {
+  readonly threw?: true;
+  readonly listId: string;
+  readonly level: number;
+  readonly ordered: boolean;
+  readonly markerText: string;
+  readonly start: number | undefined;
+  readonly hasStyle: boolean;
+  readonly bold: boolean | undefined;
+  readonly italic: boolean | undefined;
+  readonly strikethrough: string | undefined;
+  readonly textTransform: string | undefined;
+  readonly color: string | undefined;
+  readonly suff: string;
+  readonly indentLeftPt: number | undefined;
+  readonly rPrBold: string | undefined;
+}
+
+function expectedStyle(l: LevelCfg): Pick<MarkerView, 'hasStyle' | 'bold' | 'italic' | 'strikethrough' | 'textTransform' | 'color'> {
+  const strikethrough = l.dstrike ? 'double' : l.strike ? 'single' : undefined;
+  const textTransform = l.caps ? 'uppercase' : l.smallCaps ? 'small-caps' : undefined;
+  const color = l.color === undefined ? undefined : `#${l.color.toLowerCase()}`;
+  return {
+    hasStyle: l.bold || l.italic || strikethrough !== undefined || textTransform !== undefined || color !== undefined,
+    bold: l.bold ? true : undefined,
+    italic: l.italic ? true : undefined,
+    strikethrough,
+    textTransform,
+    color,
+  };
+}
+
+oracleProperty({
+  id: 'numbering.xml-state-semantics',
+  work: { ratio: 1 },
+  owns: [
+    'packages/core/src/formats/docx/numbering.ts#parseNumbering',
+    'packages/core/src/formats/docx/numbering.ts#parseLevel',
+    'packages/core/src/formats/docx/numbering.ts#markerRunStyle',
+    'packages/core/src/formats/docx/numbering.ts#EMPTY_NUMBERING',
+  ],
+  law: {
+    statement:
+      'Definitions parsed from numbering.xml drive NumberingState so that: instances of one abstractNum share a counter sequence unless they carry a startOverride or a replacement level (then they count independently); deeper levels restart per lvlRestart (absent = after any shallower level, 0 = never, n = after level n-1); isLgl forces decimal for other levels; placeholders for undefined levels render as 1; bullets are unordered and normalized; the marker carries the level rPr as markerStyle (absent when it formats nothing) and the level suff / indentation; ordered markers report their counter as start; unknown numIds and undefined levels yield no marker and out-of-range levels clamp to 0..8.',
+    authority: 'ECMA-376 §17.9.3–§17.9.12 (lvl, lvlRestart, isLgl, startOverride, lvlOverride) & core/src/formats/docx/numbering.ts',
+    limits: 'One abstractNum with five levels; level text is the dotted placeholder chain (bullets use their glyph); marker run properties limited to b/i/strike/dstrike/caps/smallCaps/color; indentation limited to w:ind/@w:left.',
+  },
+  histories: {
+    arbitrary: arbStatePlan,
+    runs: 150,
+    fixedSeeds: [303, 404],
+  },
+  model(plan): ReadonlyArray<MarkerView | undefined> {
+    const { cfg, steps } = plan;
+    const counters = new Map<string, number[]>();
+    const levelsOf = (numId: NumId): readonly (LevelCfg | undefined)[] =>
+      numId === '5'
+        ? [cfg.replacement, undefined, undefined, undefined, undefined]
+        : numId === '4'
+          ? cfg.levels.map((l, i) => (i === cfg.override.ilvl ? cfg.replacement : l))
+          : cfg.levels;
+    const startOf = (numId: NumId, i: number): number => {
+      const lvl = levelsOf(numId)[i];
+      return numId === '3' && cfg.override.ilvl === i ? cfg.override.value : (lvl as LevelCfg).start;
+    };
+    return steps.map((step): MarkerView | undefined => {
+      if (step.numId === '9') return undefined;
+      const levels = levelsOf(step.numId);
+      const ilvl = Math.max(0, Math.min(8, step.level));
+      const level = levels[ilvl];
+      if (level === undefined) return undefined;
+      const key = step.numId === '3' || step.numId === '4' || step.numId === '5' ? `num:${step.numId}` : 'abs:A';
+      let c = counters.get(key);
+      if (c === undefined) {
+        c = new Array<number>(9).fill(0);
+        counters.set(key, c);
+      }
+      c[ilvl] = c[ilvl] === 0 ? startOf(step.numId, ilvl) : (c[ilvl] as number) + 1;
+      for (let j = ilvl + 1; j < 9; j++) {
+        const r = levels[j]?.restart;
+        if (r === 0) continue;
+        if (ilvl >= (r === undefined ? 0 : r - 1)) c[j] = 0;
+      }
+      const ordered = level.fmt !== 'bullet' && level.fmt !== 'none';
+      let markerText: string;
+      if (level.fmt === 'bullet') {
+        markerText = level.bullet[1];
+      } else {
+        markerText = levelText(level, ilvl).replace(/%([1-9])/g, (_m, d: string) => {
+          const idx = Number(d) - 1;
+          const lvl = levels[idx];
+          const raw = c[idx] as number;
+          const value = raw === 0 ? (lvl ? startOf(step.numId, idx) : 1) : raw;
+          const fmt = level.isLgl && idx !== ilvl ? 'decimal' : (lvl?.fmt ?? 'decimal');
+          return formatNumber(value, fmt === 'bullet' ? 'decimal' : fmt);
+        });
+      }
+      const style = expectedStyle(level);
+      return {
+        listId: key,
+        level: ilvl,
+        ordered,
+        markerText,
+        start: ordered ? (c[ilvl] as number) : undefined,
+        ...style,
+        suff: level.suff ?? 'tab',
+        indentLeftPt: level.leftTw === undefined ? undefined : level.leftTw / 20,
+        rPrBold: level.bold ? 'on' : undefined,
+      };
+    });
+  },
+  driver(plan, observe) {
+    let state: NumberingState;
+    try {
+      state = new NumberingState(parseNumbering(numberingXml(plan.cfg), undefined));
+    } catch {
+      observe('markers', 'parse threw');
+      return;
+    }
+    const views = plan.steps.map((step): MarkerView | undefined => {
+      try {
+        const marker = state.next(step.numId, step.level);
+        if (marker === undefined) return undefined;
+        const st = marker.meta.markerStyle;
+        return {
+          listId: marker.meta.listId,
+          level: marker.meta.level,
+          ordered: marker.meta.ordered,
+          markerText: marker.meta.markerText,
+          start: marker.meta.start,
+          hasStyle: st !== undefined,
+          bold: st?.bold,
+          italic: st?.italic,
+          strikethrough: st?.strikethrough,
+          textTransform: st?.textTransform,
+          color: st?.color,
+          suff: marker.suff,
+          indentLeftPt: marker.pPr.indentLeftPt,
+          rPrBold: marker.rPr.bold,
+        };
+      } catch {
+        return { threw: true } as unknown as MarkerView;
+      }
+    });
+    observe('markers', views);
+  },
+  check(_plan, observations: ReadonlyArray<Observation>, expected): Verdict {
+    const byCp = new Map(observations.map((o) => [o.checkpoint, o.value]));
+    return differs('markers', 'markers derived from numbering.xml', byCp.get('markers'), expected) ?? pass;
+  },
+});
+
+interface BulletPlan {
+  readonly text: string;
+}
+
+const arbBulletPlan: fc.Arbitrary<BulletPlan> = fc.record({
+  text: fc.oneof(
+    fc.constantFrom('', 'o', '·', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '-', 'x'),
+    fc.string({ maxLength: 4 }),
+  ),
+});
+
+const KNOWN_BULLETS: Readonly<Record<string, string>> = {
+  '': '•',
+  '': '▪',
+  '': '◦',
+  '': '❖',
+  '': '➢',
+  '': '✓',
+  '': '➔',
+  '': '■',
+  '': '❑',
+  o: '◦',
+  '·': '•',
+};
+
+oracleProperty({
+  id: 'numbering.bullet-normalization',
+  owns: ['packages/core/src/formats/docx/numbering.ts#normalizeBullet'],
+  law: {
+    statement:
+      'normalizeBullet maps each known Symbol/Wingdings private-use bullet (and Courier "o") to its portable glyph, maps any other U+F000–U+F0FF code point to a bullet, keeps all other characters, and never returns an empty string.',
+    authority: 'core/src/formats/docx/numbering.ts#normalizeBullet (Symbol/Wingdings code charts)',
+    limits: 'Per-character mapping; multi-character input maps each character independently.',
+  },
+  histories: { arbitrary: arbBulletPlan, runs: 150, fixedSeeds: [5, 6] },
+  model(plan) {
+    let out = '';
+    for (const ch of plan.text) {
+      const known = KNOWN_BULLETS[ch];
+      if (known !== undefined) out += known;
+      else if (ch >= '' && ch <= '') out += '•';
+      else out += ch;
+    }
+    return out === '' ? '•' : out;
+  },
+  driver(plan, observe) {
+    observe('bullet', normalizeBullet(plan.text));
+  },
+  check(_plan, observations: ReadonlyArray<Observation>, expected): Verdict {
+    const out = observations.find((o) => o.checkpoint === 'bullet')?.value;
+    if (typeof out !== 'string' || out === '') return violation('bullet', 'normalizeBullet returned an empty or non-string value', 'non-empty');
+    return differs('bullet', 'normalized bullet text', out, expected) ?? pass;
+  },
+});
+
+// ---------------------------------------------------------------------------
+// parseNumbering: malformed and partial numbering.xml
+// ---------------------------------------------------------------------------
+
+type LglAttr = 'absent' | 'noval' | '0' | 'false' | '1' | 'true';
+
+interface RawLevel {
+  readonly ilvl: 0 | 1 | 2 | undefined;
+  readonly lgl: LglAttr;
+}
+
+interface RawAbstract {
+  readonly id: 'A' | 'B' | undefined;
+  readonly levels: readonly RawLevel[];
+}
+
+interface RawOverride {
+  readonly ilvl: 0 | 1 | 2 | undefined;
+  readonly startOverride: number | undefined;
+  readonly lvl: RawLevel | undefined;
+}
+
+interface RawNum {
+  readonly numId: '1' | '2' | undefined;
+  readonly abstractNumId: 'A' | 'B' | undefined;
+  readonly overrides: readonly RawOverride[];
+}
+
+interface MalformedPlan {
+  readonly abstracts: readonly RawAbstract[];
+  readonly nums: readonly RawNum[];
+}
+
+const arbRawLevel: fc.Arbitrary<RawLevel> = fc.record({
+  ilvl: fc.constantFrom<0 | 1 | 2 | undefined>(0, 1, 2, undefined),
+  lgl: fc.constantFrom<LglAttr>('absent', 'noval', '0', 'false', '1', 'true'),
+});
+
+const arbMalformed: fc.Arbitrary<MalformedPlan> = fc.record({
+  abstracts: fc.array(
+    fc.record({
+      id: fc.constantFrom<'A' | 'B' | undefined>('A', 'B', undefined),
+      levels: fc.array(arbRawLevel, { maxLength: 4 }),
+    }),
+    { maxLength: 3 },
+  ),
+  nums: fc.array(
+    fc.record({
+      numId: fc.constantFrom<'1' | '2' | undefined>('1', '2', undefined),
+      abstractNumId: fc.constantFrom<'A' | 'B' | undefined>('A', 'B', undefined),
+      overrides: fc.array(
+        fc.record({
+          ilvl: fc.constantFrom<0 | 1 | 2 | undefined>(0, 1, 2, undefined),
+          startOverride: fc.constantFrom<number | undefined>(undefined, 0, 4),
+          lvl: fc.option(arbRawLevel, { nil: undefined }),
+        }),
+        { maxLength: 3 },
+      ),
+    }),
+    { maxLength: 4 },
+  ),
+});
+
+function rawLevelXml(l: RawLevel): string {
+  const lgl = l.lgl === 'absent' ? '' : l.lgl === 'noval' ? '<w:isLgl/>' : `<w:isLgl w:val="${l.lgl}"/>`;
+  return `<w:lvl${l.ilvl !== undefined ? ` w:ilvl="${l.ilvl}"` : ''}>${lgl}</w:lvl>`;
+}
+
+function malformedXml(plan: MalformedPlan): string {
+  const abs = plan.abstracts
+    .map((a) => `<w:abstractNum${a.id !== undefined ? ` w:abstractNumId="${a.id}"` : ''}>${a.levels.map(rawLevelXml).join('')}</w:abstractNum>`)
+    .join('');
+  const nums = plan.nums
+    .map((n) => {
+      const ov = n.overrides
+        .map(
+          (o) =>
+            `<w:lvlOverride${o.ilvl !== undefined ? ` w:ilvl="${o.ilvl}"` : ''}>` +
+            (o.startOverride !== undefined ? `<w:startOverride w:val="${o.startOverride}"/>` : '') +
+            (o.lvl !== undefined ? rawLevelXml(o.lvl) : '') +
+            '</w:lvlOverride>',
+        )
+        .join('');
+      return `<w:num${n.numId !== undefined ? ` w:numId="${n.numId}"` : ''}>${n.abstractNumId !== undefined ? `<w:abstractNumId w:val="${n.abstractNumId}"/>` : ''}${ov}</w:num>`;
+    })
+    .join('');
+  return `<w:numbering xmlns:w="${W_NS}">${abs}${nums}</w:numbering>`;
+}
+
+const isLglOf = (l: RawLevel): boolean => l.lgl !== 'absent' && l.lgl !== '0' && l.lgl !== 'false';
+
+interface DefsView {
+  readonly abstractNums: ReadonlyArray<readonly [string, ReadonlyArray<readonly [number, boolean]>]>;
+  readonly nums: ReadonlyArray<
+    readonly [string, string, ReadonlyArray<readonly [number, number]>, ReadonlyArray<readonly [number, number, boolean]>]
+  >;
+}
+
+oracleProperty({
+  id: 'numbering.parse-malformed',
+  law: {
+    statement:
+      'parseNumbering keeps only abstractNums with an id and levels with an ilvl (later duplicates win), keeps only nums with both numId and abstractNumId, records a startOverride only for overrides that name an ilvl, records a level override only when its lvl carries an ilvl, and reads isLgl as true unless absent or val is 0/false. EMPTY_NUMBERING defines nothing.',
+    authority: 'ECMA-376 §17.9.1 (abstractNum), §17.9.15 (num), §17.9.8 (isLgl) & core/src/formats/docx/numbering.ts#parseNumbering',
+    limits: 'Only the structural attributes (ids, ilvl, startOverride, isLgl) are varied; other level properties are covered by numbering.xml-state-semantics.',
+  },
+  histories: { arbitrary: arbMalformed, runs: 150, fixedSeeds: [12, 13] },
+  model(plan): DefsView & { readonly empty: readonly [number, number] } {
+    const abstractNums = new Map<string, Map<number, boolean>>();
+    for (const a of plan.abstracts) {
+      if (a.id === undefined) continue;
+      const levels = new Map<number, boolean>();
+      for (const l of a.levels) if (l.ilvl !== undefined) levels.set(l.ilvl, isLglOf(l));
+      abstractNums.set(a.id, levels);
+    }
+    const nums = new Map<string, [string, Map<number, number>, Map<number, [number, boolean]>]>();
+    for (const n of plan.nums) {
+      if (n.numId === undefined || n.abstractNumId === undefined) continue;
+      const starts = new Map<number, number>();
+      const lvls = new Map<number, [number, boolean]>();
+      for (const o of n.overrides) {
+        if (o.ilvl === undefined) continue;
+        if (o.startOverride !== undefined) starts.set(o.ilvl, o.startOverride);
+        if (o.lvl !== undefined && o.lvl.ilvl !== undefined) lvls.set(o.ilvl, [o.lvl.ilvl, isLglOf(o.lvl)]);
+      }
+      nums.set(n.numId, [n.abstractNumId, starts, lvls]);
+    }
+    return {
+      abstractNums: [...abstractNums].map(([id, l]) => [id, [...l]] as const),
+      nums: [...nums].map(([id, [abs, st, lv]]) => [id, abs, [...st], [...lv].map(([k, [i, g]]) => [k, i, g] as const)] as const),
+      empty: [0, 0],
+    };
+  },
+  driver(plan, observe) {
+    let defs: ReturnType<typeof parseNumbering>;
+    try {
+      defs = parseNumbering(malformedXml(plan), undefined);
+    } catch {
+      observe('defs', 'parse threw');
+      return;
+    }
+    let view: DefsView & { readonly empty: readonly [number, number] };
+    try {
+      view = {
+      abstractNums: [...defs.abstractNums].map(
+        ([id, a]) => [a.id === id ? id : `${id}!=${a.id}`, [...a.levels].map(([k, l]) => [k, l.isLgl] as const)] as const,
+      ),
+      nums: [...defs.nums].map(
+        ([id, n]) =>
+          [
+            id,
+            n.abstractNumId,
+            [...n.startOverrides],
+            [...n.levelOverrides].map(([k, l]) => [k, l.ilvl, l.isLgl] as const),
+          ] as const,
+      ),
+      empty: [EMPTY_NUMBERING.abstractNums.size, EMPTY_NUMBERING.nums.size],
+      };
+    } catch {
+      observe('defs', 'view threw');
+      return;
+    }
+    observe('defs', view);
+  },
+  check(_plan, observations: ReadonlyArray<Observation>, expected): Verdict {
+    const byCp = new Map(observations.map((o) => [o.checkpoint, o.value]));
+    return differs('defs', 'parsed numbering definitions', byCp.get('defs'), expected) ?? pass;
   },
 });

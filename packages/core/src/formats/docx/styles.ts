@@ -45,6 +45,8 @@ export interface RunProps {
   border?: BorderEdge;
   language?: string;
   direction?: 'ltr' | 'rtl';
+  /** `w:position` in pt (half-points / 2); positive raises the run. 0 is kept so direct formatting can cancel a style shift. */
+  baselineShiftPt?: number;
 }
 
 export interface NumPr {
@@ -72,6 +74,10 @@ export interface ParaProps {
   keepLines?: boolean;
   pageBreakBefore?: boolean;
   widowControl?: boolean;
+  /** `w:contextualSpacing`. */
+  contextualSpacing?: boolean;
+  /** `w:framePr` drop cap: height in lines. */
+  dropCapLines?: number;
   numPr?: NumPr;
   /** Keyed by position; `clear` entries cancel inherited stops and are dropped by `toParagraphStyle`. */
   tabStops?: ParaTab[];
@@ -90,6 +96,10 @@ export interface TableBorders {
   left?: BorderEdge;
   insideH?: BorderEdge;
   insideV?: BorderEdge;
+  /** `w:tl2br` (top-left → bottom-right); `w:tcBorders` only. */
+  diagonalDown?: BorderEdge;
+  /** `w:tr2bl` (top-right → bottom-left); `w:tcBorders` only. */
+  diagonalUp?: BorderEdge;
 }
 
 export interface ConditionalFormat {
@@ -112,6 +122,8 @@ export interface StyleDef {
   readonly type: 'paragraph' | 'character' | 'table' | 'numbering';
   readonly name?: string;
   readonly basedOn?: string;
+  /** `w:link`: id of the paired paragraph/character style that mirrors this one. */
+  readonly link?: string;
   readonly isDefault: boolean;
   readonly pPr: ParaProps;
   readonly rPr: RunProps;
@@ -311,6 +323,12 @@ export function parseTableBorders(el: XmlElement | undefined, theme: Theme | und
       case 'insideV':
         out.insideV = edge;
         break;
+      case 'tl2br':
+        out.diagonalDown = edge;
+        break;
+      case 'tr2bl':
+        out.diagonalUp = edge;
+        break;
       default:
         break;
     }
@@ -425,6 +443,9 @@ export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefi
 
   const rtl = wChild(rPr, 'rtl');
   if (rtl !== undefined) out.direction = parseToggleAttr(rtl) === 'on' ? 'rtl' : 'ltr';
+
+  const position = parseIntAttr(wChild(rPr, 'position'), 'val');
+  if (position !== undefined) out.baselineShiftPt = halfPointsToPt(position);
 
   return out;
 }
@@ -559,6 +580,16 @@ export function parseParagraphProps(pPr: XmlElement | undefined, theme: Theme | 
   const widow = onOff(wChild(pPr, 'widowControl'));
   if (widow !== undefined) out.widowControl = widow;
 
+  const contextual = onOff(wChild(pPr, 'contextualSpacing'));
+  if (contextual !== undefined) out.contextualSpacing = contextual;
+
+  const framePr = wChild(pPr, 'framePr');
+  const dropCap = wAttr(framePr, 'dropCap');
+  if (framePr !== undefined && (dropCap === 'drop' || dropCap === 'margin')) {
+    const lines = parseIntAttr(framePr, 'lines');
+    out.dropCapLines = lines !== undefined && lines > 0 ? lines : 3;
+  }
+
   const tabs = parseTabStops(wChild(pPr, 'tabs'));
   if (tabs !== undefined) out.tabStops = tabs;
 
@@ -673,6 +704,7 @@ export function parseStyles(xml: string, theme: Theme | undefined, part = 'word/
     const def = defaultAttr === '1' || defaultAttr === 'true' || defaultAttr === 'on';
     const name = wVal(wChild(el, 'name'));
     const basedOn = wVal(wChild(el, 'basedOn'));
+    const link = wVal(wChild(el, 'link'));
     const style: StyleDef = {
       id,
       type: rawType,
@@ -681,6 +713,7 @@ export function parseStyles(xml: string, theme: Theme | undefined, part = 'word/
       rPr: parseRunProps(wChild(el, 'rPr'), theme),
       ...(name !== undefined ? { name } : {}),
       ...(basedOn !== undefined ? { basedOn } : {}),
+      ...(link !== undefined ? { link } : {}),
       ...(rawType === 'table' ? { table: parseTableStyleProps(el, theme) } : {}),
     };
     styles.set(id, style);
@@ -748,6 +781,18 @@ export function effectiveStyleRunProps(sheet: StyleSheet, id: string | undefined
   let out: RunProps = {};
   for (const s of resolveStyleChain(sheet, id)) out = mergeRunProps(out, s.rPr);
   return out;
+}
+
+/**
+ * Run props of a style layered over those of its `w:link`ed counterpart (paragraph ↔ character pair).
+ * Word keeps the pair in sync, but generators sometimes write formatting on only one side; the style's own
+ * properties win and the linked style only fills gaps.
+ */
+export function effectiveLinkedRunProps(sheet: StyleSheet, id: string | undefined): RunProps {
+  const own = effectiveStyleRunProps(sheet, id);
+  const linkId = id === undefined ? undefined : sheet.styles.get(id)?.link;
+  if (linkId === undefined || linkId === id || !sheet.styles.has(linkId)) return own;
+  return mergeRunProps(effectiveStyleRunProps(sheet, linkId), own);
 }
 
 /** Merged table-style properties along a chain, including conditional formats. */
@@ -819,8 +864,18 @@ export function toParagraphStyle(props: ParaProps): { style: ParagraphStyle; pag
     const bg = sanitizeCssColor(props.backgroundColor);
     if (bg !== undefined) style.backgroundColor = bg;
   }
-  if (props.borders !== undefined) style.borders = props.borders;
+  if (props.borders !== undefined) {
+    // `w:val="nil"|"none"` already won the merge against inherited edges; the suppressed edge itself is never emitted.
+    const visible: { -readonly [K in keyof BoxBorders]?: BorderEdge } = {};
+    for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+      const edge = props.borders[side];
+      if (edge !== undefined && edge.style !== 'none') visible[side] = edge;
+    }
+    if (Object.keys(visible).length > 0) style.borders = visible;
+  }
   if (props.direction !== undefined) style.direction = props.direction;
+  if (props.contextualSpacing) style.contextualSpacing = true;
+  if (props.dropCapLines !== undefined) style.dropCapLines = props.dropCapLines;
   if (props.tabStops !== undefined) {
     const stops: TabStop[] = props.tabStops
       .filter((t): t is ParaTab & { alignment: TabStop['alignment'] } => t.alignment !== 'clear')
@@ -876,8 +931,8 @@ export function resolveRunProps(sheet: StyleSheet, input: RunCascadeInput): RunP
   const pStyleId = input.paragraphStyleId ?? sheet.defaultParagraphStyleId;
   const cStyleId = input.characterStyleId ?? sheet.defaultCharacterStyleId;
 
-  const paragraphLayer = effectiveStyleRunProps(sheet, pStyleId);
-  const characterLayer = effectiveStyleRunProps(sheet, cStyleId);
+  const paragraphLayer = effectiveLinkedRunProps(sheet, pStyleId);
+  const characterLayer = effectiveLinkedRunProps(sheet, cStyleId);
   const tableLayer = input.table?.rPr ?? {};
   const direct = input.direct ?? {};
 
@@ -942,6 +997,7 @@ export function toRunStyle(resolved: RunProps & { toggles: Record<ToggleKey, boo
   if (resolved.border !== undefined && resolved.border.style !== 'none') style.border = resolved.border;
   if (resolved.language !== undefined) style.language = resolved.language;
   if (resolved.direction === 'rtl') style.direction = 'rtl';
+  if (resolved.baselineShiftPt !== undefined && resolved.baselineShiftPt !== 0) style.baselineShiftPt = resolved.baselineShiftPt;
 
   return {
     style,

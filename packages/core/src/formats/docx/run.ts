@@ -109,6 +109,42 @@ function plainText(el: XmlElement): string {
   return out;
 }
 
+function ptabAlignment(v: string | undefined): 'left' | 'center' | 'right' | undefined {
+  return v === 'left' || v === 'center' || v === 'right' ? v : undefined;
+}
+
+function ptabLeader(v: string | undefined): 'none' | 'dot' | 'hyphen' | 'underscore' | undefined {
+  switch (v) {
+    case 'none':
+    case 'dot':
+    case 'hyphen':
+    case 'underscore':
+      return v;
+    case 'middleDot':
+      return 'dot';
+    case 'heavy':
+      return 'underscore';
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Marker text of the `ordinal`-th footnote/endnote reference: `w:numFmt` (default `decimal` for footnotes,
+ * `lowerRoman` for endnotes), `w:numStart` and `w:numRestart="eachSect"`; section-level `w:footnotePr` /
+ * `w:endnotePr` override the `word/settings.xml` ones.
+ */
+function noteMarker(ctx: DocxContext, kind: 'footnote' | 'endnote', global: number, inSection: number): string {
+  const settings = ctx.noteSettings;
+  const docLevel = settings?.document[kind];
+  const sectionLevel = settings?.sections[ctx.counters.section]?.[kind];
+  const numFmt = sectionLevel?.numFmt ?? docLevel?.numFmt ?? (kind === 'footnote' ? 'decimal' : 'lowerRoman');
+  const numStart = sectionLevel?.numStart ?? docLevel?.numStart ?? 1;
+  const restart = sectionLevel?.numRestart ?? docLevel?.numRestart ?? 'continuous';
+  const ordinal = restart === 'eachSect' ? inSection : global;
+  return formatNumber(numStart + ordinal - 1, numFmt);
+}
+
 /** Parses a `w:r` element, emitting inline nodes through the field router. */
 export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, out: InlineNode[]): void {
   const direct = parseRunProps(wChild(run, 'rPr'), ctx.theme);
@@ -151,10 +187,21 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
           buffer += textContent(child);
           break;
         case 'tab':
-        case 'ptab':
           flush();
           if (!resolved.hidden) emitInline(ctx, out, { kind: 'tab' });
           break;
+        case 'ptab': {
+          flush();
+          if (resolved.hidden) break;
+          const alignment = ptabAlignment(wAttr(child, 'alignment'));
+          const leader = ptabLeader(wAttr(child, 'leader'));
+          emitInline(ctx, out, {
+            kind: 'tab',
+            ...(alignment !== undefined ? { alignment } : {}),
+            ...(leader !== undefined ? { leader } : {}),
+          });
+          break;
+        }
         case 'br': {
           flush();
           const type = wAttr(child, 'type');
@@ -224,12 +271,13 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
           const id = wAttr(child, 'id');
           if (id === undefined) break;
           const isFoot = child.localName === 'footnoteReference';
-          const n = isFoot ? ++ctx.counters.footnote : ++ctx.counters.endnote;
+          const global = isFoot ? ++ctx.counters.footnote : ++ctx.counters.endnote;
+          const inSection = isFoot ? ++ctx.counters.footnoteInSection : ++ctx.counters.endnoteInSection;
           emitInline(ctx, out, {
             kind: 'footnoteRef',
             noteId: `${isFoot ? 'fn' : 'en'}${id}`,
             noteKind: isFoot ? 'footnote' : 'endnote',
-            marker: isFoot ? String(n) : formatNumber(n, 'lowerRoman'),
+            marker: noteMarker(ctx, isFoot ? 'footnote' : 'endnote', global, inSection),
           });
           break;
         }

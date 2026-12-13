@@ -1,8 +1,8 @@
-import type { BlockNode } from '../../ir/types.js';
+import type { BlockNode, ParagraphBlock } from '../../ir/types.js';
 import { NS } from '../../xml/namespaces.js';
 import type { XmlElement } from '../../xml/parser.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
-import type { DocxContext } from './context.js';
+import { isIgnorableNamespace, type DocxContext } from './context.js';
 import { convertMathElement } from './math.js';
 import { parseParagraph } from './paragraph.js';
 import { pickAlternateContent } from './run.js';
@@ -50,7 +50,9 @@ export function parseBlockElement(el: XmlElement, ctx: DocxContext, sink: BlockS
     return;
   }
   if (el.ns !== NS.w) {
-    ctx.diagnostics.info('UNSUPPORTED_ELEMENT', ctx.partPath, 'Unsupported block element was skipped', el.qname);
+    if (!isIgnorableNamespace(ctx, el.ns)) {
+      ctx.diagnostics.info('UNSUPPORTED_ELEMENT', ctx.partPath, 'Unsupported block element was skipped', el.qname);
+    }
     return;
   }
   switch (el.localName) {
@@ -97,9 +99,28 @@ export function parseBlockChildren(parent: XmlElement, ctx: DocxContext, sink: B
   }
 }
 
+/**
+ * §17.3.1.9 `w:contextualSpacing`: between two adjacent paragraphs of the same style that both set it, the
+ * space after the first and the space before the second are ignored. Replaces blocks in place (same length).
+ */
+export function applyContextualSpacing(blocks: BlockNode[]): BlockNode[] {
+  for (let i = 1; i < blocks.length; i++) {
+    const prev = blocks[i - 1];
+    const curr = blocks[i];
+    if (prev?.kind !== 'paragraph' || curr?.kind !== 'paragraph') continue;
+    if (prev.styleId === undefined || prev.styleId !== curr.styleId) continue;
+    if (prev.style.contextualSpacing !== true || curr.style.contextualSpacing !== true) continue;
+    const prevCollapsed: ParagraphBlock = { ...prev, style: { ...prev.style, spaceAfterPt: 0 } };
+    const currCollapsed: ParagraphBlock = { ...curr, style: { ...curr.style, spaceBeforePt: 0 } };
+    blocks[i - 1] = prevCollapsed;
+    blocks[i] = currCollapsed;
+  }
+  return blocks;
+}
+
 /** Parses the block content of any container (`w:tc`, `w:hdr`, `w:ftr`, `w:footnote`, …). */
 export function parseCellBlocks(container: XmlElement, ctx: DocxContext): BlockNode[] {
   const sink: BlockSink = { blocks: [] };
   parseBlockChildren(container, ctx, sink);
-  return sink.blocks;
+  return applyContextualSpacing(sink.blocks);
 }

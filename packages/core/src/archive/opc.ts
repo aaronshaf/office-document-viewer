@@ -134,6 +134,14 @@ export function resolvePartTargetInArchive(archive: Archive, sourcePart: string,
   return raw;
 }
 
+const STRICT_REL_PREFIX = 'http://purl.oclc.org/ooxml/officeDocument/relationships/';
+const TRANSITIONAL_REL_PREFIX = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
+
+/** Normalizes ISO/IEC 29500 Strict relationship types to their ECMA-376 Transitional spelling. */
+export function normalizeRelationshipType(type: string): string {
+  return type.startsWith(STRICT_REL_PREFIX) ? TRANSITIONAL_REL_PREFIX + type.slice(STRICT_REL_PREFIX.length) : type;
+}
+
 /** Reads the relationships of `partPath` (`''` for the package root). Missing `.rels` yields an empty set. */
 export function readRelationships(archive: Archive, partPath: string): RelationshipSet {
   const relsPath = relsPathFor(partPath);
@@ -144,7 +152,8 @@ export function readRelationships(archive: Archive, partPath: string): Relations
   const all: Relationship[] = [];
   for (const el of childElements(root, NS.rel, 'Relationship')) {
     const id = getAttr(el, null, 'Id');
-    const type = getAttr(el, null, 'Type');
+    const rawType = getAttr(el, null, 'Type');
+    const type = rawType === undefined ? undefined : normalizeRelationshipType(rawType);
     const target = getAttr(el, null, 'Target');
     if (id === undefined || type === undefined || target === undefined) continue;
     const external = (getAttr(el, null, 'TargetMode') ?? 'Internal').toLowerCase() === 'external';

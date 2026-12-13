@@ -15,6 +15,12 @@ export interface MeasureAdapter {
   measureTableRowHeightPt(row: TableRow, columnWidthsPt: readonly number[]): number;
 }
 
+export interface PaginatedSectionSlice {
+  readonly sectionId: string;
+  readonly pageSetup: PageSetup;
+  readonly blocks: readonly BlockNode[];
+}
+
 export interface PaginatedPage {
   readonly pageNumber: number;
   readonly totalPages: number;
@@ -22,6 +28,7 @@ export interface PaginatedPage {
   readonly pageSetup: PageSetup;
   readonly blocks: readonly BlockNode[];
   readonly footnoteIds: readonly string[];
+  readonly slices?: readonly PaginatedSectionSlice[];
 }
 
 export interface PaginatedDocumentIR {

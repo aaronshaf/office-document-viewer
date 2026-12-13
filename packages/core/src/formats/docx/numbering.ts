@@ -1,10 +1,10 @@
-import type { ListItemMeta } from '../../ir/types.js';
+import type { ListItemMeta, RunStyle } from '../../ir/types.js';
 import { parseXml, childElements, type XmlElement } from '../../xml/parser.js';
 import { NS } from '../../xml/namespaces.js';
 import type { Theme } from '../ooxml/theme.js';
 import { parseIntAttr } from '../ooxml/units.js';
 import { wAttr, wChild, wChildren, wVal } from '../ooxml/wml.js';
-import { mergeParaProps, parseParagraphProps, parseRunProps, type ParaProps, type RunProps } from './styles.js';
+import { mergeParaProps, parseParagraphProps, parseRunProps, toRunStyle, type ParaProps, type RunProps } from './styles.js';
 
 export interface NumLevel {
   readonly ilvl: number;
@@ -124,6 +124,23 @@ export function toLetters(n: number, upper: boolean): string {
   return upper ? out.toUpperCase() : out;
 }
 
+const CHICAGO_SYMBOLS = ['*', '\u2020', '\u2021', '\u00A7'] as const;
+
+/** `chicago`: *, †, ‡, § and then doubled (**, ††, ‡‡, §§), tripled, … */
+function toChicago(n: number): string {
+  if (n <= 0) return String(n);
+  return (CHICAGO_SYMBOLS[(n - 1) % CHICAGO_SYMBOLS.length] as string).repeat(Math.floor((n - 1) / CHICAGO_SYMBOLS.length) + 1);
+}
+
+const LOWER_GREEK = 'αβγδεζηθικλμνξοπρστυφχψω';
+
+/** `lowerGreek`: α…ω (24 letters), repeating the glyph past ω like Latin letter lists. */
+function toLowerGreek(n: number): string {
+  if (n <= 0) return String(n);
+  const letters = [...LOWER_GREEK];
+  return (letters[(n - 1) % letters.length] as string).repeat(Math.floor((n - 1) / letters.length) + 1);
+}
+
 function ordinal(n: number): string {
   const mod100 = n % 100;
   if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
@@ -144,7 +161,7 @@ export function formatNumber(n: number, numFmt: string): string {
     case 'decimal':
       return String(n);
     case 'decimalZero':
-      return n < 10 ? `0${n}` : String(n);
+      return n >= 0 && n < 10 ? `0${n}` : String(n);
     case 'lowerLetter':
       return toLetters(n, false);
     case 'upperLetter':
@@ -155,6 +172,11 @@ export function formatNumber(n: number, numFmt: string): string {
       return toRoman(n, true);
     case 'ordinal':
       return ordinal(n);
+    case 'chicago':
+      return toChicago(n);
+    case 'lowerGreek':
+    case 'greekLowerLetter':
+      return toLowerGreek(n);
     case 'none':
       return '';
     default:
@@ -164,8 +186,8 @@ export function formatNumber(n: number, numFmt: string): string {
 
 /** Maps Symbol/Wingdings private-use bullets and Courier "o" to portable glyphs. */
 export function normalizeBullet(text: string): string {
+  // U+F0B7 (Symbol bullet) needs no entry: every other U+F000–U+F0FF code point falls through to a bullet below.
   const map: Readonly<Record<string, string>> = {
-    '\uF0B7': '\u2022',
     '\uF0A7': '\u25AA',
     '\uF0A8': '\u25E6',
     '\uF076': '\u2756',
@@ -185,6 +207,15 @@ export function normalizeBullet(text: string): string {
     else out += ch;
   }
   return out === '' ? '\u2022' : out;
+}
+
+const MARKER_TOGGLES = ['bold', 'italic', 'strike', 'dstrike', 'caps', 'smallCaps', 'hidden'] as const;
+
+/** `w:lvl/w:rPr` as an IR run style, or undefined when it carries no formatting. */
+function markerRunStyle(rPr: RunProps): RunStyle | undefined {
+  const toggles = Object.fromEntries(MARKER_TOGGLES.map((key) => [key, rPr[key] === 'on'])) as Record<(typeof MARKER_TOGGLES)[number], boolean>;
+  const { style } = toRunStyle(Object.assign({ ...rPr }, { toggles }));
+  return Object.keys(style).length > 0 ? style : undefined;
 }
 
 export interface ListMarker {
@@ -251,8 +282,17 @@ export class NumberingState {
       });
     }
 
+    const markerStyle = markerRunStyle(level.rPr);
+    const count = counts[ilvl] as number;
     return {
-      meta: { listId: key, level: ilvl, ordered, markerText },
+      meta: {
+        listId: key,
+        level: ilvl,
+        ordered,
+        markerText,
+        ...(markerStyle !== undefined ? { markerStyle } : {}),
+        ...(ordered ? { start: count } : {}),
+      },
       pPr: mergeParaProps({}, level.pPr),
       rPr: level.rPr,
       suff: level.suff,

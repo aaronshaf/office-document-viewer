@@ -29,6 +29,28 @@ export type XmlNode = XmlElement | XmlText;
 
 export const MAX_XML_DEPTH = 256;
 
+/**
+ * ISO/IEC 29500 Strict OOXML namespaces -> their canonical ECMA-376 Transitional URIs.
+ * Applied to every resolved element and attribute namespace so the rest of the pipeline only ever sees Transitional URIs.
+ */
+export const STRICT_NAMESPACE_MAP: Readonly<Record<string, string>> = {
+  'http://purl.oclc.org/ooxml/wordprocessingml/main': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
+  'http://purl.oclc.org/ooxml/officeDocument/relationships': 'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+  'http://purl.oclc.org/ooxml/drawingml/main': 'http://schemas.openxmlformats.org/drawingml/2006/main',
+  'http://purl.oclc.org/ooxml/drawingml/wordprocessingDrawing': 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing',
+  'http://purl.oclc.org/ooxml/drawingml/chart': 'http://schemas.openxmlformats.org/drawingml/2006/chart',
+  'http://purl.oclc.org/ooxml/drawingml/diagram': 'http://schemas.openxmlformats.org/drawingml/2006/diagram',
+  'http://purl.oclc.org/ooxml/drawingml/picture': 'http://schemas.openxmlformats.org/drawingml/2006/picture',
+  'http://purl.oclc.org/ooxml/officeDocument/math': 'http://schemas.openxmlformats.org/officeDocument/2006/math',
+  'http://purl.oclc.org/ooxml/presentationml/main': 'http://schemas.openxmlformats.org/presentationml/2006/main',
+  'http://purl.oclc.org/ooxml/spreadsheetml/main': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main',
+};
+
+/** Canonical (Transitional) spelling of a namespace URI; unknown URIs pass through unchanged. */
+export function canonicalNamespace(uri: string): string {
+  return STRICT_NAMESPACE_MAP[uri] ?? uri;
+}
+
 interface MutableElement {
   type: 'element';
   ns: string | null;
@@ -70,6 +92,10 @@ export function decodeXmlEntities(value: string): string {
     // which makes entity-expansion ("billion laughs") attacks impossible.
     return NAMED_ENTITIES[body] ?? match;
   });
+}
+
+function canonicalNs(uri: string | undefined): string | null {
+  return uri === undefined ? null : canonicalNamespace(uri);
 }
 
 function isWs(code: number): boolean {
@@ -255,14 +281,14 @@ export function parseXml(input: string, part?: string): XmlElement {
       let ns: string | null;
       if (name === 'xmlns' || prefix === 'xmlns') ns = NS.xmlns;
       else if (prefix === '') ns = null;
-      else ns = scope[prefix] ?? null;
+      else ns = canonicalNs(scope[prefix]);
       attrs.push({ ns, localName, prefix, qname: name, value });
     }
 
     const [prefix, localName] = splitQName(qname);
     const element: MutableElement = {
       type: 'element',
-      ns: scope[prefix] ?? null,
+      ns: canonicalNs(scope[prefix]),
       localName,
       prefix,
       qname,

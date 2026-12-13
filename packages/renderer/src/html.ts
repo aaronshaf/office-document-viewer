@@ -1,5 +1,6 @@
 import type {
   BlockNode,
+  BorderEdge,
   BoxBorders,
   BoxSpacingPt,
   DocumentSection,
@@ -85,6 +86,31 @@ function borderEdgeCss(
   const width = edge.style === 'thick' ? Math.max(edge.widthPt, 2) : edge.widthPt;
   const color = edge.color ?? 'currentColor';
   return `${pt(width)} ${style} ${color}`;
+}
+
+function diagonalCellGradient(edge: BorderEdge, kind: 'down' | 'up'): string {
+  const color = edge.color ?? 'currentColor';
+  const half = edge.widthPt / 2;
+  const halfCss = pt(half);
+  const direction = kind === 'down' ? 'to bottom right' : 'to top right';
+  return `linear-gradient(${direction}, transparent calc(50% - ${halfCss}), ${color} calc(50% - ${halfCss}), ${color} calc(50% + ${halfCss}), transparent calc(50% + ${halfCss}))`;
+}
+
+function cellDiagonalBackground(cell: {
+  readonly diagonalDown?: BorderEdge;
+  readonly diagonalUp?: BorderEdge;
+}): string | undefined {
+  const layers: string[] = [];
+  if (cell.diagonalDown !== undefined && cell.diagonalDown.style !== 'none') {
+    layers.push(diagonalCellGradient(cell.diagonalDown, 'down'));
+  }
+  if (cell.diagonalUp !== undefined && cell.diagonalUp.style !== 'none') {
+    layers.push(diagonalCellGradient(cell.diagonalUp, 'up'));
+  }
+  if (layers.length === 0) {
+    return undefined;
+  }
+  return layers.join(', ');
 }
 
 function bordersToCss(borders: BoxBorders | undefined): string {
@@ -216,6 +242,8 @@ function runStyleCss(style: RunStyle, fonts: readonly FontDescriptor[] | undefin
     parts.push('vertical-align: super');
   } else if (style.verticalAlign === 'subscript') {
     parts.push('vertical-align: sub');
+  } else if (style.baselineShiftPt !== undefined && style.baselineShiftPt !== 0) {
+    parts.push(`vertical-align: ${pt(style.baselineShiftPt)}`);
   }
   if (style.textTransform !== undefined && style.textTransform !== 'none') {
     parts.push(`text-transform: ${style.textTransform === 'small-caps' ? 'small-caps' : style.textTransform}`);
@@ -363,7 +391,20 @@ function isTabLeaderKind(leader: TabStop['leader'] | undefined): leader is TabLe
   return leader === 'dot' || leader === 'hyphen' || leader === 'underscore';
 }
 
+function tabNodeNeedsFlexLayout(tab: Extract<InlineNode, { kind: 'tab' }>): boolean {
+  const leader = tab.leader;
+  if (leader === 'dot' || leader === 'hyphen' || leader === 'underscore') {
+    return true;
+  }
+  return tab.alignment === 'right' || tab.alignment === 'center';
+}
+
 function paragraphHasTabLeader(paragraph: ParagraphBlock): boolean {
+  for (const child of paragraph.children) {
+    if (child.kind === 'tab' && tabNodeNeedsFlexLayout(child)) {
+      return true;
+    }
+  }
   const stops = paragraph.style.tabStops;
   if (stops === undefined || stops.length === 0) {
     return false;
@@ -458,8 +499,20 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       const tabIndex = ctx.paragraphTabIndex;
       ctx.paragraphTabIndex += 1;
       const stop = stops?.[tabIndex];
-      if (isTabLeaderKind(stop?.leader)) {
-        return `<span class="odv-inline-tab odv-tab-leader-${stop.leader}" aria-hidden="true"></span>`;
+      const nodeLeader = node.leader;
+      const leader =
+        nodeLeader === 'dot' || nodeLeader === 'hyphen' || nodeLeader === 'underscore'
+          ? nodeLeader
+          : nodeLeader === 'none'
+            ? undefined
+            : isTabLeaderKind(stop?.leader)
+              ? stop.leader
+              : undefined;
+      if (leader !== undefined) {
+        return `<span class="odv-inline-tab odv-tab-leader-${leader}" aria-hidden="true"></span>`;
+      }
+      if (node.alignment === 'right' || node.alignment === 'center') {
+        return '<span class="odv-inline-tab odv-tab-spacer" aria-hidden="true"></span>';
       }
       return '<span class="odv-inline-tab" aria-hidden="true"> </span>';
     }
@@ -482,10 +535,17 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       const src = ctx.assetUrls.get(node.assetId);
       const w = node.widthPt !== undefined ? pt(node.widthPt) : undefined;
       const h = node.heightPt !== undefined ? pt(node.heightPt) : undefined;
-      const transform =
-        node.rotationDeg !== undefined && node.rotationDeg !== 0
-          ? `rotate(${node.rotationDeg}deg)`
-          : undefined;
+      const transformParts: string[] = [];
+      if (node.rotationDeg !== undefined && node.rotationDeg !== 0) {
+        transformParts.push(`rotate(${node.rotationDeg}deg)`);
+      }
+      if (node.flipH === true) {
+        transformParts.push('scaleX(-1)');
+      }
+      if (node.flipV === true) {
+        transformParts.push('scaleY(-1)');
+      }
+      const transform = transformParts.length > 0 ? transformParts.join(' ') : undefined;
       const clipPath =
         node.crop !== undefined
           ? `inset(${node.crop.topPct}% ${node.crop.rightPct}% ${node.crop.bottomPct}% ${node.crop.leftPct}%)`
@@ -549,9 +609,14 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
 }
 
 function paragraphClassAttr(paragraph: ParagraphBlock): string {
-  return paragraphHasTabLeader(paragraph)
-    ? 'odv-paragraph odv-has-tab-leader'
-    : 'odv-paragraph';
+  const classes = ['odv-paragraph'];
+  if (paragraphHasTabLeader(paragraph)) {
+    classes.push('odv-has-tab-leader');
+  }
+  if (paragraph.style.dropCapLines !== undefined && paragraph.style.dropCapLines > 0) {
+    classes.push('odv-drop-cap');
+  }
+  return classes.join(' ');
 }
 
 function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
@@ -610,6 +675,10 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
   if (borderCss) {
     Object.assign(tableStyle, Object.fromEntries(borderCss.split('; ').map(splitStylePair)));
   }
+  if (table.cellSpacingPt !== undefined && table.cellSpacingPt > 0) {
+    tableStyle['border-collapse'] = 'separate';
+    tableStyle['border-spacing'] = pt(table.cellSpacingPt);
+  }
 
   const rows = table.rows;
   const headerRows = rows.filter((r) => r.isHeader);
@@ -637,6 +706,10 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
         const cellBorder = bordersToCss(cell.borders);
         if (cellBorder) {
           Object.assign(cellStyle, Object.fromEntries(cellBorder.split('; ').map(splitStylePair)));
+        }
+        const diagonalBg = cellDiagonalBackground(cell);
+        if (diagonalBg !== undefined) {
+          cellStyle['background-image'] = diagonalBg;
         }
         const cellClass = cell.textDirection === 'btLr' ? ' class="odv-cell-btlr"' : '';
         const colspan = cell.colSpan > 1 ? ` colspan="${cell.colSpan}"` : '';
@@ -766,8 +839,14 @@ function buildListForest(paragraphs: readonly ParagraphBlock[]): ListTreeNode[] 
 
 function hasCustomMarkers(nodes: readonly ListTreeNode[]): boolean {
   return nodes.some((node) => {
-    const marker = node.paragraph.list?.markerText;
-    return marker !== undefined && marker.length > 0;
+    const list = node.paragraph.list;
+    if (list === undefined) {
+      return false;
+    }
+    if (list.markerText !== undefined && list.markerText.length > 0) {
+      return true;
+    }
+    return list.markerStyle !== undefined && Object.keys(list.markerStyle).length > 0;
   });
 }
 
@@ -778,7 +857,10 @@ function renderListContainer(nodes: readonly ListTreeNode[], ctx: RenderContext)
   const ordered = nodes[0]?.paragraph.list?.ordered ?? false;
   const tag = ordered ? 'ol' : 'ul';
   const cls = hasCustomMarkers(nodes) ? 'odv-list odv-list-custom' : 'odv-list';
-  return `<${tag} class="${cls}">${nodes.map((node) => renderListItem(node, ctx)).join('')}</${tag}>`;
+  const startVal = nodes[0]?.paragraph.list?.start;
+  const startAttr =
+    ordered && startVal !== undefined && startVal > 1 ? ` start="${startVal}"` : '';
+  return `<${tag} class="${cls}"${startAttr}>${nodes.map((node) => renderListItem(node, ctx)).join('')}</${tag}>`;
 }
 
 function renderListForest(paragraphs: readonly ParagraphBlock[], ctx: RenderContext): string {
@@ -800,7 +882,22 @@ function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
     const bodyHtml = pCss
       ? `<p class="${className}"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
       : `<span class="odv-list-body">${liBody || '<br />'}</span>`;
-    const markerHtml = `<span class="odv-list-marker" aria-hidden="true">${escapeHtml(markerText)}</span>`;
+    const markerStyle = node.paragraph.list?.markerStyle;
+    const markerCss =
+      markerStyle !== undefined && Object.keys(markerStyle).length > 0
+        ? runStyleCss(markerStyle, ctx.fonts)
+        : '';
+    const markerHtml = `<span class="odv-list-marker" aria-hidden="true"${cssDeclAttr(markerCss)}>${escapeHtml(markerText)}</span>`;
+    return `<li class="odv-list-item-custom"><div class="odv-list-row">${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
+  }
+
+  const markerStyle = node.paragraph.list?.markerStyle;
+  if (markerStyle !== undefined && Object.keys(markerStyle).length > 0) {
+    const markerCss = runStyleCss(markerStyle, ctx.fonts);
+    const markerHtml = `<span class="odv-list-marker" aria-hidden="true"${cssDeclAttr(markerCss)}></span>`;
+    const bodyHtml = pCss
+      ? `<p class="${className}"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
+      : `<span class="odv-list-body">${liBody || '<br />'}</span>`;
     return `<li class="odv-list-item-custom"><div class="odv-list-row">${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
   }
 
@@ -871,6 +968,87 @@ function sectionColumnsStyle(pageSetup: PageSetup): string {
     parts.push('column-rule: 1pt solid var(--odv-border-color)');
   }
   return parts.join('; ');
+}
+
+function marginsPtMatch(a: BoxSpacingPt, b: BoxSpacingPt, epsilonPt = 0.5): boolean {
+  return (
+    Math.abs(a.top - b.top) <= epsilonPt &&
+    Math.abs(a.right - b.right) <= epsilonPt &&
+    Math.abs(a.bottom - b.bottom) <= epsilonPt &&
+    Math.abs(a.left - b.left) <= epsilonPt
+  );
+}
+
+function pageSetupsMatchForContinuous(prev: PageSetup, next: PageSetup): boolean {
+  const epsilonPt = 0.5;
+  return (
+    Math.abs(prev.widthPt - next.widthPt) <= epsilonPt &&
+    Math.abs(prev.heightPt - next.heightPt) <= epsilonPt &&
+    prev.orientation === next.orientation &&
+    marginsPtMatch(prev.marginsPt, next.marginsPt)
+  );
+}
+
+function groupContinuousSections(sections: readonly DocumentSection[]): DocumentSection[][] {
+  const groups: DocumentSection[][] = [];
+  let index = 0;
+  while (index < sections.length) {
+    const group: DocumentSection[] = [sections[index]!];
+    let next = index + 1;
+    while (
+      next < sections.length &&
+      sections[next]!.pageSetup.continuous === true &&
+      pageSetupsMatchForContinuous(sections[next - 1]!.pageSetup, sections[next]!.pageSetup)
+    ) {
+      group.push(sections[next]!);
+      next += 1;
+    }
+    groups.push(group);
+    index = next;
+  }
+  return groups;
+}
+
+function renderGroupedFlowSections(
+  sections: readonly DocumentSection[],
+  mode: RenderMode,
+  ctx: RenderContext,
+): string {
+  if (sections.length === 1) {
+    return renderFlowSection(sections[0]!, mode, ctx);
+  }
+  const primary = sections[0]!;
+  const pageBoxStyle = sectionPageBoxStyle(mode, primary.pageSetup);
+  const firstPageNumber = primary.pageSetup.pageNumberStart ?? 1;
+  const header =
+    mode === 'page-sheet'
+      ? renderHeaderFooter(
+          selectHeaderFooterBlocks(primary.header, primary.pageSetup, 0, firstPageNumber),
+          ctx,
+          'odv-header',
+        )
+      : '';
+  const footer =
+    mode === 'page-sheet'
+      ? renderHeaderFooter(
+          selectHeaderFooterBlocks(primary.footer, primary.pageSetup, 0, firstPageNumber),
+          ctx,
+          'odv-footer',
+        )
+      : '';
+  const bodies = sections
+    .map((section) => {
+      const columnsStyle = sectionColumnsStyle(section.pageSetup);
+      const body = renderBlocks(section.blocks, ctx);
+      return `<div class="odv-section-body"${styleAttr(cssDeclToRecord(columnsStyle))}>${body}</div>`;
+    })
+    .join('');
+  if (mode === 'page-sheet' || mode === 'paginated') {
+    return `<section class="odv-section" data-section-id="${escapeAttr(primary.id)}"><div class="odv-page"${styleAttr(
+      cssDeclToRecord(pageBoxStyle),
+    )}>${header}${bodies}${footer}</div></section>`;
+  }
+  return `<section class="odv-section" data-section-id="${escapeAttr(primary.id)}">${header}${bodies}${footer}</section>`;
 }
 
 function renderFlowSection(
@@ -1035,9 +1213,20 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
       );
 
       const pageBoxStyle = sectionPageBoxStyle('paginated', page.pageSetup);
-      const columnsStyle = sectionColumnsStyle(page.pageSetup);
-      const bodyContent = renderBlocks(page.blocks, pageCtx);
-      const bodyWrapper = `<div class="odv-section-body"${styleAttr(cssDeclToRecord(columnsStyle))}>${bodyContent}</div>`;
+      const bodyWrapper =
+        page.slices !== undefined && page.slices.length > 0
+          ? page.slices
+              .map((slice) => {
+                const sliceColumns = sectionColumnsStyle(slice.pageSetup);
+                const sliceBody = renderBlocks(slice.blocks, pageCtx);
+                return `<div class="odv-section-body"${styleAttr(cssDeclToRecord(sliceColumns))}>${sliceBody}</div>`;
+              })
+              .join('')
+          : (() => {
+              const columnsStyle = sectionColumnsStyle(page.pageSetup);
+              const bodyContent = renderBlocks(page.blocks, pageCtx);
+              return `<div class="odv-section-body"${styleAttr(cssDeclToRecord(columnsStyle))}>${bodyContent}</div>`;
+            })();
       const footnotesHtml = renderPageFootnotes(page.footnoteIds, footnotes, pageCtx);
       return `<div class="odv-page" data-page-number="${page.pageNumber}" data-total-pages="${page.totalPages}" aria-label="Page ${page.pageNumber} of ${page.totalPages}"${styleAttr(
         cssDeclToRecord(pageBoxStyle),
@@ -1067,7 +1256,12 @@ function renderFlowDocument(
         ? 'odv-mode-paginated'
         : 'odv-mode-reflow';
 
-  const sections = doc.sections.map((s) => renderFlowSection(s, mode, ctx)).join('');
+  const sections =
+    mode === 'page-sheet'
+      ? groupContinuousSections(doc.sections)
+          .map((group) => renderGroupedFlowSections(group, mode, ctx))
+          .join('')
+      : doc.sections.map((s) => renderFlowSection(s, mode, ctx)).join('');
   const footnotes = renderFootnotes(doc, ctx);
   const comments = renderComments(doc, ctx);
   return `<div class="${modeClass}">${sections}${footnotes}${comments}</div>`;

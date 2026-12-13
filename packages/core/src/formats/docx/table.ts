@@ -1,9 +1,10 @@
 import type { BlockNode, BorderEdge, BoxBorders, BoxSpacingPt, TableBlock, TableCell, TableRow } from '../../ir/types.js';
-import { childElements, type XmlElement } from '../../xml/parser.js';
+import { type XmlElement } from '../../xml/parser.js';
 import { NS } from '../../xml/namespaces.js';
 import { parseIntAttr, parseToggleAttr, twipsToPt } from '../ooxml/units.js';
 import { wAttr, wChild, wChildren, wVal } from '../ooxml/wml.js';
 import type { DocxContext } from './context.js';
+import { pickAlternateContent } from './run.js';
 import {
   effectiveStyleParaProps,
   effectiveStyleRunProps,
@@ -171,6 +172,10 @@ function parseTblIndent(tblPr: XmlElement | undefined): number | undefined {
   return w !== undefined && w !== 0 ? twipsToPt(w) : undefined;
 }
 
+/**
+ * `ST_Border` `nil` / `none` is kept as an explicit `style: 'none'` edge: it wins the precedence merge, so the
+ * inherited table/style edge does not bleed through, and consumers draw nothing for it (§17.18.10).
+ */
 function toBorderEdge(edge: BorderEdge | undefined): BorderEdge | undefined {
   return edge;
 }
@@ -180,6 +185,44 @@ function widthOf(tcW: XmlElement | undefined): number | undefined {
   const type = wAttr(tcW, 'type');
   if (type !== undefined && type !== 'dxa') return undefined;
   const w = parseIntAttr(tcW, 'w');
+  return w !== undefined && w > 0 ? twipsToPt(w) : undefined;
+}
+
+const TABLE_WRAPPERS: ReadonlySet<string> = new Set(['ins', 'moveTo', 'customXml', 'smartTag']);
+
+/**
+ * Collects `w:tr` rows (of a `w:tbl`) or `w:tc` cells (of a `w:tr`) named `localName`, unwrapping
+ * `w:sdt/w:sdtContent`, tracked insertions/moves, `w:customXml`, `w:smartTag` and `mc:AlternateContent`.
+ */
+export function collectTableChildren(parent: XmlElement, localName: 'tr' | 'tc'): XmlElement[] {
+  const out: XmlElement[] = [];
+  const visit = (container: XmlElement): void => {
+    for (const child of container.children) {
+      if (child.type !== 'element') continue;
+      if (child.ns === NS.mc && child.localName === 'AlternateContent') {
+        const branch = pickAlternateContent(child);
+        if (branch) visit(branch);
+        continue;
+      }
+      if (child.ns !== NS.w) continue;
+      if (child.localName === localName) out.push(child);
+      else if (child.localName === 'sdt') {
+        const content = wChild(child, 'sdtContent');
+        if (content) visit(content);
+      } else if (TABLE_WRAPPERS.has(child.localName)) visit(child);
+    }
+  };
+  visit(parent);
+  return out;
+}
+
+/** `w:tblCellSpacing` in pt (dxa only, > 0). */
+function parseCellSpacing(tblPr: XmlElement | undefined): number | undefined {
+  const el = wChild(tblPr, 'tblCellSpacing');
+  if (el === undefined) return undefined;
+  const type = wAttr(el, 'type');
+  if (type !== undefined && type !== 'dxa') return undefined;
+  const w = parseIntAttr(el, 'w');
   return w !== undefined && w > 0 ? twipsToPt(w) : undefined;
 }
 
@@ -202,6 +245,7 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
   const tblW = parseTblWidth(wChild(tblPr, 'tblW'));
   const tblAlign = parseTblAlignment(tblPr);
   const tblIndent = parseTblIndent(tblPr);
+  const cellSpacing = parseCellSpacing(tblPr);
 
   const wholeTable: TableLayer = {
     pPr: effectiveStyleParaProps(sheet, styleId),
@@ -214,7 +258,7 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
     gridWidths.push(w !== undefined ? twipsToPt(w) : 0);
   }
 
-  const trs = childElements(el, NS.w, 'tr');
+  const trs = collectTableChildren(el, 'tr');
   const rowBuilders: Array<{ row: { isHeader: boolean; cantSplit: boolean; heightPt?: number; cells: CellBuilder[] } }> = [];
   const openMerges = new Map<number, CellBuilder>();
   let maxCols = gridWidths.length;
@@ -247,7 +291,7 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
     });
     if (gridBefore > 0) row.cells.push(spacerCell(0, gridBefore));
 
-    for (const tc of childElements(tr, NS.w, 'tc')) {
+    for (const tc of collectTableChildren(tr, 'tc')) {
       const tcPr = wChild(tc, 'tcPr');
       const span = Math.max(1, parseIntAttr(wChild(tcPr, 'gridSpan'), 'val') ?? 1);
       const vMergeEl = wChild(tcPr, 'vMerge');
@@ -425,6 +469,8 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
       if (bottom) borders.bottom = bottom;
       if (left) borders.left = left;
       if (Object.keys(borders).length > 0) c.borders = borders;
+      if (b.tcBorders?.diagonalDown && b.tcBorders.diagonalDown.style !== 'none') c.diagonalDown = b.tcBorders.diagonalDown;
+      if (b.tcBorders?.diagonalUp && b.tcBorders.diagonalUp.style !== 'none') c.diagonalUp = b.tcBorders.diagonalUp;
       if (c.widthPt === undefined) {
         let sum = 0;
         for (let i = b.gridStart; i < endCol; i++) sum += columnWidthsPt[i] ?? 0;
@@ -454,6 +500,7 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
     ...(tblW.widthPct !== undefined ? { widthPct: tblW.widthPct } : {}),
     ...(tblAlign !== undefined ? { alignment: tblAlign } : {}),
     ...(tblIndent !== undefined ? { indentPt: tblIndent } : {}),
+    ...(cellSpacing !== undefined ? { cellSpacingPt: cellSpacing } : {}),
     ...(Object.keys(outer).length > 0 ? { borders: outer } : {}),
   };
 }
