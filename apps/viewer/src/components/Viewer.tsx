@@ -10,6 +10,7 @@ import {
 import { mountDocument, type OutlineItem, type RenderMode } from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
 import { clearHighlights, findMatches, paintHighlights } from '../lib/find';
+import { gridToCsv, htmlTableToGrid } from '../lib/exportTable';
 import { CompareDialog } from './CompareDialog';
 import { Inspector } from './Inspector';
 
@@ -70,6 +71,9 @@ type SidebarTab = 'outline' | 'notes' | 'index';
 interface AcademicIndexItem {
   readonly id: string;
   readonly label: string;
+  readonly kind: 'equation' | 'table' | 'chart' | 'figure';
+  /** One-based position among items of the same kind, as shown in the label. */
+  readonly indexNumber: number;
 }
 
 function firstTableCellText(table: HTMLTableElement): string {
@@ -99,26 +103,36 @@ function collectAcademicIndex(stage: HTMLElement): {
     const id = `odv-idx-${index}`;
     element.dataset.odvIndexId = id;
     let label: string;
+    let kind: AcademicIndexItem['kind'];
+    let indexNumber: number;
     if (element.classList.contains('odv-math')) {
       equationNum += 1;
+      kind = 'equation';
+      indexNumber = equationNum;
       const description = element.getAttribute('aria-label')?.trim() || 'Equation';
       label = `Equation ${equationNum}: ${truncateNoteLabel(description)}`;
     } else if (element instanceof HTMLTableElement) {
       tableNum += 1;
+      kind = 'table';
+      indexNumber = tableNum;
       const description = firstTableCellText(element) || 'Table';
       label = `Table ${tableNum}: ${truncateNoteLabel(description)}`;
     } else if (element.classList.contains('odv-chart')) {
       chartNum += 1;
+      kind = 'chart';
+      indexNumber = chartNum;
       const description = element.getAttribute('aria-label')?.trim() || 'Embedded chart';
       label = `Chart ${chartNum}: ${truncateNoteLabel(description)}`;
     } else {
       figureNum += 1;
+      kind = 'figure';
+      indexNumber = figureNum;
       const img = element as HTMLImageElement;
       const description = img.alt?.trim() || img.title?.trim() || 'Embedded figure';
       label = `Figure ${figureNum}: ${truncateNoteLabel(description)}`;
     }
     targets.set(id, element);
-    items.push({ id, label });
+    items.push({ id, label, kind, indexNumber });
   });
   return { items, targets };
 }
@@ -349,6 +363,16 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
   const [selectionCopyState, setSelectionCopyState] = useState<SelectionCopyState>('idle');
   const [focusedWidth, setFocusedWidth] = useState(false);
   const selectionCopyTimerRef = useRef<number | null>(null);
+  const [tableCopyStatus, setTableCopyStatus] = useState('');
+  const tableCopyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (tableCopyTimerRef.current !== null) {
+        window.clearTimeout(tableCopyTimerRef.current);
+      }
+    };
+  }, []);
 
   const flowDoc = doc.kind === 'flow' ? doc : null;
   const sidebarNotesCount =
@@ -735,6 +759,24 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     flashJumpTarget(target);
   }
 
+  function copyAcademicTableCsv(item: AcademicIndexItem): void {
+    const element = academicIndexTargetsRef.current.get(item.id);
+    if (!(element instanceof HTMLTableElement)) {
+      return;
+    }
+    const csv = gridToCsv(htmlTableToGrid(element));
+    void copyTextToClipboard(csv).then((copied) => {
+      setTableCopyStatus(copied ? `Copied Table ${item.indexNumber} CSV` : 'Copy failed');
+      if (tableCopyTimerRef.current !== null) {
+        window.clearTimeout(tableCopyTimerRef.current);
+      }
+      tableCopyTimerRef.current = window.setTimeout(() => {
+        setTableCopyStatus('');
+        tableCopyTimerRef.current = null;
+      }, 2000);
+    });
+  }
+
   function scrollToCommentTarget(commentId: string): void {
     const stage = stageRef.current;
     if (!stage) {
@@ -903,10 +945,20 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
   // Global keyboard shortcuts: Cmd/Ctrl+F, Escape for Inspector, and presentation slide navigation.
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
-        event.preventDefault();
-        findInputRef.current?.focus();
-        findInputRef.current?.select();
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        event.key.toLowerCase() === 'f'
+      ) {
+        // Inside an open dialog, leave Ctrl/Cmd+F to the browser rather than the document find.
+        const target = event.target instanceof Element ? event.target : null;
+        const inDialog =
+          compareOpen || presentationOpen || target?.closest('[role="dialog"]') != null;
+        if (!inDialog) {
+          event.preventDefault();
+          findInputRef.current?.focus();
+          findInputRef.current?.select();
+        }
         return;
       }
 
@@ -992,7 +1044,12 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
       event.preventDefault();
       jumpToMatch(event.shiftKey ? -1 : 1);
     } else if (event.key === 'Escape') {
+      // Handled here, so the window-level Escape handler (which closes the Inspector) must not also run.
+      event.preventDefault();
+      event.stopPropagation();
+      // Clearing the query also clears the highlights via the find effect's cleanup.
       setFindQuery('');
+      event.currentTarget.blur();
     }
   };
 
@@ -1183,7 +1240,13 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
         </div>
 
         <div className={styles.toolbarGroup}>
-          <button type="button" className={styles.button} onClick={() => window.print()}>
+          <button
+            type="button"
+            className={styles.button}
+            data-testid="print-button"
+            title="Print or save as PDF (Ctrl+P)"
+            onClick={() => window.print()}
+          >
             Print
           </button>
           <button
@@ -1325,7 +1388,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
               >
                 <ul className={styles.notesList}>
                   {academicIndex.map((item) => (
-                    <li key={item.id}>
+                    <li key={item.id} className={styles.indexItemRow}>
                       <button
                         type="button"
                         className={styles.notesItemButton}
@@ -1333,9 +1396,24 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
                       >
                         <span className={styles.notesItemText}>{item.label}</span>
                       </button>
+                      {item.kind === 'table' && (
+                        <button
+                          type="button"
+                          className={`${styles.button} ${styles.buttonSecondary} ${styles.indexCsvButton}`}
+                          data-testid="copy-table-csv"
+                          aria-label={`Copy Table ${item.indexNumber} as CSV`}
+                          title="Copy table as CSV"
+                          onClick={() => copyAcademicTableCsv(item)}
+                        >
+                          CSV
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>
+                <span className={styles.copyStatus} aria-live="polite">
+                  {tableCopyStatus}
+                </span>
               </div>
             ) : showFlowSidebarTabs && sidebarTab === 'notes' && flowDoc !== null ? (
               <div

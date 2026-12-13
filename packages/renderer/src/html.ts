@@ -22,7 +22,7 @@ import type { PaginatedDocumentIR } from '@office-document-viewer/paginator';
 import type { OdvTheme } from './css.js';
 import { renderChartToSvg } from './chart.js';
 import { getBaseStylesheet } from './css.js';
-import { resolveFontStack, resolveFontStackFromDescriptor } from './fonts.js';
+import { buildEmbeddedFontFaceCss, resolveFontStack, resolveFontStackFromDescriptor } from './fonts.js';
 
 export type RenderMode = 'reflow' | 'page-sheet' | 'paginated';
 
@@ -40,6 +40,8 @@ export interface RenderOptions {
   readonly assetUrls?: ReadonlyMap<string, string>;
   readonly paginated?: PaginatedDocumentIR;
   readonly fonts?: readonly FontDescriptor[];
+  readonly measureMode?: 'auto' | 'dom' | 'heuristic';
+  readonly embedFontFaceCss?: boolean;
 }
 
 export interface RenderHtmlResult {
@@ -949,6 +951,10 @@ function sectionPageBoxStyle(mode: RenderMode, pageSetup: PageSetup): string {
   if (pageSetup.backgroundColor !== undefined) {
     parts.push(`background-color: ${pageSetup.backgroundColor}`);
   }
+  const tabStopPt = pageSetup.defaultTabStopPt;
+  if (tabStopPt !== undefined && Number.isFinite(tabStopPt) && tabStopPt > 0) {
+    parts.push(`--odv-tab-size: ${tabStopPt}pt`);
+  }
   const pageBorderCss = bordersToCss(pageSetup.pageBorders);
   if (pageBorderCss) {
     parts.push(pageBorderCss);
@@ -1399,6 +1405,38 @@ function createContext(doc: OfficeDocumentIR, options: RenderOptions): RenderCon
   };
 }
 
+function hasEmbeddedFontAssetUrls(doc: OfficeDocumentIR, assetUrls: ReadonlyMap<string, string>): boolean {
+  for (const font of doc.fonts) {
+    const embedded = font.embedded;
+    if (embedded === undefined) {
+      continue;
+    }
+    const ids = [
+      embedded.regularAssetId,
+      embedded.boldAssetId,
+      embedded.italicAssetId,
+      embedded.boldItalicAssetId,
+    ];
+    for (const id of ids) {
+      if (id !== undefined && assetUrls.has(id)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function shouldEmbedFontFaceCss(doc: OfficeDocumentIR, options: RenderOptions): boolean {
+  if (options.embedFontFaceCss === false) {
+    return false;
+  }
+  if (options.embedFontFaceCss === true) {
+    return true;
+  }
+  const assetUrls = options.assetUrls;
+  return assetUrls !== undefined && hasEmbeddedFontAssetUrls(doc, assetUrls);
+}
+
 export function renderDocumentToHtml(
   doc: OfficeDocumentIR,
   options: RenderOptions = {},
@@ -1407,10 +1445,18 @@ export function renderDocumentToHtml(
   const css = getBaseStylesheet(theme);
   const ctx = createContext(doc, options);
 
-  const html =
+  let html =
     doc.kind === 'flow'
       ? renderFlowDocument(doc, options, ctx)
       : renderPresentation(doc, ctx);
+
+  if (shouldEmbedFontFaceCss(doc, options)) {
+    const assetUrls = options.assetUrls ?? new Map<string, string>();
+    const fontFaceCss = buildEmbeddedFontFaceCss(doc, assetUrls);
+    if (fontFaceCss.length > 0) {
+      html = `<style data-odv-fonts="true">${fontFaceCss}</style>${html}`;
+    }
+  }
 
   return {
     html,

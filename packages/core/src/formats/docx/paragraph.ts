@@ -7,7 +7,8 @@ import { isIgnorableNamespace, type DocxContext } from './context.js';
 import { emitInline, flushSwallowingFields, parseFieldInstruction, textOfNodes, unwrapNestedLinks } from './fields.js';
 import { convertMathElement } from './math.js';
 import { type ParagraphState, parseRun, pickAlternateContent } from './run.js';
-import { headingLevelOf, parseParagraphProps, resolveParagraphProps, toParagraphStyle } from './styles.js';
+import { markerRunStyle } from './numbering.js';
+import { headingLevelOf, mergeRunProps, parseParagraphProps, parseRunProps, resolveParagraphProps, toParagraphStyle } from './styles.js';
 
 const SILENT_SKIP: ReadonlySet<string> = new Set([
   'pPr',
@@ -282,6 +283,14 @@ export function parseParagraph(el: XmlElement, ctx: DocxContext): ParagraphResul
     const marker = ctx.numbering.next(numId, props.numPr?.ilvl ?? 0);
     if (marker) {
       list = marker.meta;
+      // §17.3.1.29: the paragraph mark's `w:pPr/w:rPr` is the base layer of the list marker; `w:lvl/w:rPr` wins where explicit.
+      const markRPr = wChild(pPrEl, 'rPr');
+      if (markRPr !== undefined) {
+        const { styleId: _rStyle, ...markProps } = parseRunProps(markRPr, ctx.theme);
+        const markerStyle = markerRunStyle(mergeRunProps(markProps, marker.rPr));
+        const { markerStyle: _old, ...rest } = marker.meta;
+        list = { ...rest, ...(markerStyle !== undefined ? { markerStyle } : {}) };
+      }
       props = resolveParagraphProps(ctx.styles, { styleId: direct.styleId, table: ctx.table, numbering: marker.pPr, direct });
     } else {
       ctx.diagnostics.warn('UNKNOWN_NUMBERING', ctx.partPath, `Paragraph references undefined list ${numId}`);

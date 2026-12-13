@@ -421,7 +421,7 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 
 .odv-inline-tab {
   display: inline-block;
-  width: 2em;
+  width: var(--odv-tab-size, 2em);
 }
 
 .odv-paragraph.odv-has-tab-leader {

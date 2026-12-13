@@ -1,0 +1,72 @@
+# ECMA-376 / ISO 29500 DOCX compliance matrix
+
+Living reference for the **37 executable conformance clauses** in `tools/validation/src/spec/runSpecCompliance.ts` (`pnpm validate:spec`). Each clause is a synthetic or corpus fixture parsed with `@office-document-viewer/core`, IR-checked, and (where noted) rendered with `@office-document-viewer/renderer`.
+
+## Executable clause index
+
+| # | Clause ID | Normative anchor | What we prove | Primary implementation |
+|---|-----------|------------------|---------------|------------------------|
+| 1 | `OPC-Part2-§9` | ECMA-376 Part 2 §9 | ZIP safety, content types, relationships | `packages/core/src/archive/opc.ts`, `packages/core/src/archive/zip.ts` |
+| 2 | `WML-§17.3.1` | Part 1 §17.3.1 | Paragraph alignment, spacing, borders, shading, indents | `packages/core/src/formats/docx/styles.ts`, `packages/core/src/formats/docx/paragraph.ts` |
+| 3 | `WML-§17.3.2` | Part 1 §17.3.2 | Run emphasis, scripts, caps, colour, highlight, border | `packages/core/src/formats/docx/run.ts`, `styles.ts` |
+| 4 | `WML-§17.3.1.38` | Part 1 §17.3.1.38 | Custom tab stops & leaders | `packages/core/src/formats/docx/styles.ts`, `packages/renderer/src/html.ts` |
+| 5 | `WML-§17.3.3.23` | Part 1 §17.3.3.23 | Positional tabs (`w:ptab`) | `packages/core/src/formats/docx/run.ts`, `packages/renderer/src/html.ts` |
+| 6 | `WML-§17.3.3.30` | Part 1 §17.3.3.30 | Symbol font (`w:sym`) decoding | `packages/core/src/formats/docx/run.ts` |
+| 7 | `WML-§17.3.3.25` | Part 1 §17.3.3.25 | Ruby furigana | `packages/core/src/formats/docx/run.ts`, `packages/renderer/src/html.ts` |
+| 8 | `WML-§17.4` | Part 1 §17.4 | Table spans, merges, widths, diagonals | `packages/core/src/formats/docx/table.ts` |
+| 9 | `WML-§17.5.2` | Part 1 §17.5.2 | Structured document tags | `packages/core/src/formats/docx/blocks.ts` |
+| 10 | `WML-§17.6` | Part 1 §17.6 | Sections, columns, page setup | `packages/core/src/formats/docx/sections.ts`, `packages/paginator/src/paginate.ts` |
+| 11 | `WML-§17.7` | Part 1 §17.7 | Style cascade, XOR toggles, cycles | `packages/core/src/formats/docx/styles.ts` |
+| 12 | `WML-§17.8` | Part 1 §17.8 | Font table, obfuscated `.odttf` | `packages/core/src/formats/docx/fonts.ts` |
+| 13 | `WML-§17.9` | Part 1 §17.9 | Multi-level numbering | `packages/core/src/formats/docx/numbering.ts` |
+| 14 | `WML-§17.11` | Part 1 §17.11 | Footnotes & endnotes | `packages/core/src/formats/docx/run.ts`, `blocks.ts` |
+| 15 | `WML-§17.13` | Part 1 §17.13 | Tracked changes & comments | `packages/core/src/formats/docx/blocks.ts`, `comments.ts` |
+| 16 | `WML-§17.16` | Part 1 §17.16 | Fields (PAGE, REF, HYPERLINK, …) | `packages/core/src/formats/docx/fields.ts` |
+| 17 | `DML-§20.4` | Part 1 §20.4 | Images, crop, rotation, textboxes, groups | `packages/core/src/formats/docx/drawing.ts`, `packages/renderer/src/html.ts` |
+| 18 | `ChartML-§21.2` | Part 1 §21.2 | Native charts → SVG | `packages/core/src/formats/docx/chart.ts`, `packages/renderer/src/charts.ts` |
+| 19 | `DML-§21.4` | Part 1 §21.4 | SmartArt data text | `packages/core/src/formats/docx/diagram.ts` |
+| 20 | `OMML-§22.1` | Part 1 §22.1 | Office Math → MathML | `packages/core/src/formats/docx/math.ts`, `packages/renderer/src/html.ts` |
+| 21 | `Security` | ODV hardening | UNSAFE_HREF, HTML escape, MathML script strip | `packages/core/src/formats/docx/hyperlink.ts`, `packages/renderer/src/sanitize.ts` |
+| 22 | `Paginate` | ODV pagination | Line splits, widow control, continuous column slices | `packages/paginator/src/paginate.ts` |
+| 23 | `ISO-29500-Strict` | ISO/IEC 29500 Strict | `purl.oclc.org` namespaces & rel types → same IR as Transitional | `packages/core/src/xml/parser.ts`, `packages/core/src/archive/opc.ts` |
+| 24 | `WML-§17.3.1.40` | Part 1 §17.3.1.40 | `w:contextualSpacing` between same-style paragraphs | `packages/core/src/formats/docx/blocks.ts`, `styles.ts` |
+| 25 | `WML-§17.3.1.12` | Part 1 §17.3.1.12 | Logical `w:ind/@w:start` & `@w:end` | `packages/core/src/formats/docx/styles.ts` |
+| 26 | `WML-§17.18.10` | Part 1 §17.18.10 | `ST_Border="nil"` suppresses inherited borders | `packages/core/src/formats/docx/styles.ts`, `table.ts` |
+| 27 | `WML-§17.11.12` | Part 1 §17.11.12 | `footnotePr` / `endnotePr` formats & `numRestart` | `packages/core/src/formats/docx/sections.ts`, `run.ts` |
+| 28 | `WML-§17.3.2.28` | Part 1 §17.3.2.28 | `w:position`, drop caps, `defaultTabStop` | `packages/core/src/formats/docx/styles.ts`, `sections.ts`, `packages/renderer/src/css.ts` |
+| 29 | `MCE-Part3-§10` | Part 3 §10 | `mc:Ignorable` silences extension noise | `packages/core/src/formats/docx/index.ts`, `context.ts` |
+| 30 | `IEEE-Continuous-Layout` | Corpus gate | `ieee-two-column-paper.docx` page-sheet layout | `packages/renderer/src/html.ts`, corpus under `tools/validation/corpus/academic/` |
+| 31 | `WML-§17.4.60` | Part 1 §17.4.59–60 | `w:tblStyleRowBandSize` / `w:tblStyleColBandSize` multi-row/col banding | `packages/core/src/formats/docx/table.ts`, `styles.ts` |
+| 32 | `WML-§17.3.1.5` | Part 1 §17.3.1.5 | `w:pBdr/w:between` consecutive paragraph box border merging | `packages/core/src/formats/docx/blocks.ts`, `styles.ts` |
+| 33 | `WML-§17.3.1.33` | Part 1 §17.3.1.33 | `beforeAutospacing` / `afterAutospacing` vs explicit overrides | `packages/core/src/formats/docx/styles.ts` |
+| 34 | `WML-§17.3.2.CS` | Part 1 §17.3.2.2/17/39 | Complex-script `w:bCs`, `w:iCs`, `w:szCs` on RTL runs | `packages/core/src/formats/docx/styles.ts`, `run.ts` |
+| 35 | `WML-§17.3.2.44` | Part 1 §17.3.2.44 | `w:webHidden` run omission matching `w:vanish` | `packages/core/src/formats/docx/styles.ts`, `run.ts` |
+| 36 | `WML-§17.3.1.31` | Part 1 §17.3.1.31 | `w:shd pctNN` pattern tint blending across fg/bg & theme colors | `packages/core/src/formats/docx/styles.ts` |
+| 37 | `WML-§17.3.1.29` | Part 1 §17.3.1.29 | `w:pPr/w:rPr` paragraph-mark styling inherited beneath list marker `rPr` | `packages/core/src/formats/docx/paragraph.ts`, `numbering.ts` |
+
+## Formal verification & mutation audit
+
+| Surface | Mutation / property score | Notes |
+|---------|---------------------------|-------|
+| `packages/core/src/formats/docx/numbering.ts` | **286/286 (100%)** | Spock + oracle-backed level formats |
+| `packages/core/src/formats/docx/math.ts` | **537/549 (97.8%)** | OMML → sanitized MathML + plain-text fallback oracle (`47` tests) |
+| `packages/core/src/formats/docx/table.ts` | **531/560 (94.8%)** | Remaining gaps: exotic conditional borders / rare `w:tblLook` combos |
+| `packages/paginator/src/paginate.ts` | **375/404 (92.8%)** | Column slicing & widow/orphan heuristics |
+| `packages/core/src/formats/docx/styles.ts` | **16 known gaps** | Mostly theme tint edge cases & legacy VML style bridges |
+| Spock models | **7/7** | `specs/load_coordinator`, `specs/paginator`, `specs/asset_registry` (+ trace harness) |
+| Tear concurrency | **80/80** passes @ 40 runs (precommit) / 500 (nightly) | `coordinator.tear.ts`, `assets.tear.ts` |
+| Document corpus gate | **66** documents min (`tools/validation/coverage/baseline.json`) | `pnpm validate:coverage` |
+| LibreOffice oracle | **40** scored DOCX fixtures | `pnpm validate:oracle` nightly / validation-area nightly |
+
+CI: `validate:spec` runs on changes to **core**, **paginator**, **renderer**, or **validation** (`tools/validation/src/ci/runAffected.ts`).
+
+## Intentional non-goals & security boundaries
+
+ODV is a **read-only, client-side** OOXML viewer. We do **not** aim to execute or preserve active content:
+
+- **VBA macros**, **ActiveX**, and embedded OLE automation objects (preview text/metadata only where harmless).
+- **External entity expansion / XXE** — XML parsing is non-validating and does not resolve external DTD subsets.
+- **Legacy EMF/WMF** binary metafiles as live vectors (raster fallbacks or skip with diagnostics).
+- Dangerous hyperlink schemes: **`javascript:`**, **`vbscript:`**, **`data:`** URIs are rejected (`UNSAFE_HREF`) and never emitted in HTML.
+
+Capabilities outside ECMA-376 WordprocessingML (e.g. full SmartArt layout engine, macro replay, slide animations) are explicitly out of scope; clause tests assert **lossless text/structure** or **safe rendering**, not pixel-perfect Microsoft Office parity.

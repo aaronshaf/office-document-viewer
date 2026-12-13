@@ -528,6 +528,25 @@
   color: var(--color-accent);
 }
 
+/* Index row: jump button fills the row, with a compact CSV action beside it for tables. */
+.indexItemRow {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.indexItemRow .notesItemButton {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.indexCsvButton {
+  min-height: 0;
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  flex: 0 0 auto;
+}
+
 .notesItemMeta {
   font-weight: 650;
   color: var(--color-text);

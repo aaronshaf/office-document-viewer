@@ -1,4 +1,4 @@
-import type { BlockNode, ParagraphBlock } from '../../ir/types.js';
+import type { BlockNode, BorderEdge, BoxBorders, ParagraphBlock } from '../../ir/types.js';
 import { NS } from '../../xml/namespaces.js';
 import type { XmlElement } from '../../xml/parser.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
@@ -118,9 +118,51 @@ export function applyContextualSpacing(blocks: BlockNode[]): BlockNode[] {
   return blocks;
 }
 
+const BOX_SIDES = ['top', 'right', 'bottom', 'left'] as const;
+
+function edgeKey(e: BorderEdge | undefined): string {
+  return e === undefined ? '' : `${e.style}|${e.widthPt}|${e.color ?? ''}`;
+}
+
+/** Border frame + indents of a paragraph; paragraphs only join into one box when these match exactly. */
+function frameKey(p: ParagraphBlock): string | undefined {
+  const b = p.style.borders;
+  if (b === undefined) return undefined;
+  const frame = BOX_SIDES.map((s) => edgeKey(b[s])).join('/');
+  return `${frame}#${p.style.indentLeftPt ?? 0}#${p.style.indentRightPt ?? 0}`;
+}
+
+/**
+ * §17.3.1.5 `w:pBdr/w:between`: consecutive paragraphs with identical borders (and indents) form one box; the
+ * `between` rule replaces the first paragraph's bottom edge and the second paragraph's top edge is dropped, so
+ * the run reads as a single unified frame. A `between` of `none` merges the frame without a dividing rule.
+ * Frames are compared against the original (unmodified) blocks, so chains of three or more merge consistently.
+ */
+export function applyBetweenBorders(blocks: BlockNode[]): BlockNode[] {
+  const original = blocks.slice();
+  for (let i = 1; i < blocks.length; i++) {
+    const prev = original[i - 1];
+    const curr = original[i];
+    if (prev?.kind !== 'paragraph' || curr?.kind !== 'paragraph') continue;
+    const between = prev.style.borderBetween;
+    if (between === undefined || curr.style.borderBetween === undefined) continue;
+    const key = frameKey(prev);
+    if (key === undefined || key !== frameKey(curr)) continue;
+
+    const prevNow = blocks[i - 1] as ParagraphBlock;
+    const prevBorders: { -readonly [K in keyof BoxBorders]?: BorderEdge } = { ...(prevNow.style.borders ?? {}) };
+    if (between.style === 'none') delete prevBorders.bottom;
+    else prevBorders.bottom = between;
+    const { top: _top, ...currBorders } = curr.style.borders as BoxBorders;
+    blocks[i - 1] = { ...prevNow, style: { ...prevNow.style, borders: prevBorders } };
+    blocks[i] = { ...curr, style: { ...curr.style, borders: currBorders } };
+  }
+  return blocks;
+}
+
 /** Parses the block content of any container (`w:tc`, `w:hdr`, `w:ftr`, `w:footnote`, …). */
 export function parseCellBlocks(container: XmlElement, ctx: DocxContext): BlockNode[] {
   const sink: BlockSink = { blocks: [] };
   parseBlockChildren(container, ctx, sink);
-  return applyContextualSpacing(sink.blocks);
+  return applyBetweenBorders(applyContextualSpacing(sink.blocks));
 }

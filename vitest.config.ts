@@ -29,7 +29,11 @@ export default defineConfig({
   test: {
     pool: 'threads',
     maxWorkers: 3,
-    include: ['packages/**/*.{test,spec}.ts', 'tools/**/*.{test,spec}.ts'],
-    exclude: ['**/node_modules/**', '**/dist/**', 'apps/**'],
+    include: [
+      'packages/**/*.{test,spec}.ts',
+      'tools/**/*.{test,spec}.ts',
+      'apps/viewer/src/**/__tests__/*.{test,spec}.ts',
+    ],
+    exclude: ['**/node_modules/**', '**/dist/**', 'apps/viewer/e2e/**'],
   },
 });

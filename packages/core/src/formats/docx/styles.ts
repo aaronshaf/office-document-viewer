@@ -27,8 +27,14 @@ export interface RunProps {
   eastAsiaFont?: string;
   csFont?: string;
   fontSizePt?: number;
+  /** `w:szCs` (§17.3.2.38): complex-script font size in pt. */
+  fontSizeCsPt?: number;
   bold?: Toggle;
   italic?: Toggle;
+  /** `w:bCs` (§17.3.2.2): complex-script bold. */
+  boldCs?: Toggle;
+  /** `w:iCs` (§17.3.2.17): complex-script italic. */
+  italicCs?: Toggle;
   strike?: Toggle;
   dstrike?: Toggle;
   caps?: Toggle;
@@ -49,6 +55,9 @@ export interface RunProps {
   baselineShiftPt?: number;
 }
 
+/** `w:pBdr`: the four box edges plus `w:between` (§17.3.1.5), the rule drawn between consecutive bordered paragraphs. */
+export type ParaBorders = { -readonly [K in keyof BoxBorders]?: BorderEdge } & { between?: BorderEdge };
+
 export interface NumPr {
   numId?: string;
   ilvl?: number;
@@ -66,7 +75,7 @@ export interface ParaProps {
   firstLineIndentPt?: number;
   /** `RRGGBB` hex. */
   backgroundColor?: string;
-  borders?: { -readonly [K in keyof BoxBorders]?: BorderEdge };
+  borders?: ParaBorders;
   direction?: 'ltr' | 'rtl';
   /** Zero-based outline level (0..8); 9 means body text. */
   outlineLevel?: number;
@@ -113,6 +122,10 @@ export interface TableStyleProps {
   borders?: TableBorders;
   cellMarginPt?: Partial<BoxSpacingPt>;
   backgroundColor?: string;
+  /** `w:tblStyleRowBandSize` (§17.4.60): rows per horizontal band, >= 1. */
+  rowBandSize?: number;
+  /** `w:tblStyleColBandSize` (§17.4.59): columns per vertical band, >= 1. */
+  colBandSize?: number;
   /** Keyed by `w:tblStylePr/@w:type`: `firstRow`, `lastRow`, `firstCol`, `lastCol`, `band1Horz`, `band2Horz`, `band1Vert`, `band2Vert`. */
   conditional: Map<string, ConditionalFormat>;
 }
@@ -208,18 +221,52 @@ function colorOf(el: XmlElement | undefined, theme: Theme | undefined): string |
   });
 }
 
-/** `w:shd` fill as `RRGGBB`; `undefined` when absent, `auto`, or no fill. */
+/** Resolves a `w:color` / `w:fill`-style attribute triple to `RRGGBB`; `undefined` when absent or `auto`. */
+function shadingChannel(shd: XmlElement, theme: Theme | undefined, attr: 'color' | 'fill'): string | undefined {
+  const cap = attr === 'color' ? 'Color' : 'Fill';
+  const hex = resolveColor(theme, {
+    val: wAttr(shd, attr),
+    themeColor: wAttr(shd, `theme${cap}`),
+    themeTint: wAttr(shd, `theme${cap}Tint`),
+    themeShade: wAttr(shd, `theme${cap}Shade`),
+  });
+  return hex === undefined || hex === 'auto' ? undefined : hex;
+}
+
+function rgbOf(hex: string): [number, number, number] | undefined {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (m === null) return undefined;
+  const n = Number.parseInt(m[1] as string, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/**
+ * `w:shd` fill as `RRGGBB`; `undefined` when absent, `auto`, or no fill.
+ *
+ * §17.3.1.31 pattern shading: `pct5`…`pct95` blend the foreground pattern colour (`w:color`, default black) over the
+ * background (`w:fill`, default white) in proportion to the percentage; `solid` paints `w:color` (falling back to
+ * `w:fill` when no explicit foreground is given).
+ */
 export function parseShadingFill(shd: XmlElement | undefined, theme: Theme | undefined): string | undefined {
   if (shd === undefined) return undefined;
   const pattern = wAttr(shd, 'val');
   if (pattern === 'nil') return undefined;
-  const fill = resolveColor(theme, {
-    val: wAttr(shd, 'fill'),
-    themeColor: wAttr(shd, 'themeFill'),
-    themeTint: wAttr(shd, 'themeFillTint'),
-    themeShade: wAttr(shd, 'themeFillShade'),
-  });
-  return fill === undefined || fill === 'auto' ? undefined : fill;
+  const fill = shadingChannel(shd, theme, 'fill');
+  const pct = pattern === undefined ? null : /^pct(\d{1,3})$/.exec(pattern);
+  if (pct !== null) {
+    const ratio = Math.min(100, Number(pct[1])) / 100;
+    const fg = rgbOf(shadingChannel(shd, theme, 'color') ?? '000000');
+    const bg = rgbOf(fill ?? 'FFFFFF');
+    if (fg !== undefined && bg !== undefined) {
+      return [0, 1, 2]
+        .map((i) => Math.round((fg[i] as number) * ratio + (bg[i] as number) * (1 - ratio)).toString(16).padStart(2, '0'))
+        .join('')
+        .toUpperCase();
+    }
+  } else if (pattern === 'solid') {
+    return shadingChannel(shd, theme, 'color') ?? fill;
+  }
+  return fill;
 }
 
 /** Parses a single border element (`w:top`, `w:left`, …). */
@@ -269,9 +316,9 @@ export function parseBorderEdge(el: XmlElement, theme: Theme | undefined): Borde
 }
 
 /** Parses `w:pBdr`-style containers (top/left/bottom/right plus start/end aliases). */
-export function parseBoxBorders(el: XmlElement | undefined, theme: Theme | undefined): NonNullable<ParaProps['borders']> | undefined {
+export function parseBoxBorders(el: XmlElement | undefined, theme: Theme | undefined): ParaBorders | undefined {
   if (el === undefined) return undefined;
-  const out: NonNullable<ParaProps['borders']> = {};
+  const out: ParaBorders = {};
   for (const child of childElements(el, NS.w)) {
     const edge = parseBorderEdge(child, theme);
     switch (child.localName) {
@@ -288,6 +335,9 @@ export function parseBoxBorders(el: XmlElement | undefined, theme: Theme | undef
       case 'right':
       case 'end':
         out.right = edge;
+        break;
+      case 'between':
+        out.between = edge;
         break;
       default:
         break;
@@ -400,10 +450,14 @@ export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefi
 
   const sz = parseIntAttr(wChild(rPr, 'sz'), 'val');
   if (sz !== undefined && sz > 0) out.fontSizePt = halfPointsToPt(sz);
+  const szCs = parseIntAttr(wChild(rPr, 'szCs'), 'val');
+  if (szCs !== undefined && szCs > 0) out.fontSizeCsPt = halfPointsToPt(szCs);
 
-  const toggles: ReadonlyArray<readonly [string, 'bold' | 'italic' | 'strike' | 'dstrike' | 'caps' | 'smallCaps' | 'hidden']> = [
+  const toggles: ReadonlyArray<readonly [string, 'bold' | 'italic' | 'boldCs' | 'italicCs' | 'strike' | 'dstrike' | 'caps' | 'smallCaps' | 'hidden']> = [
     ['b', 'bold'],
     ['i', 'italic'],
+    ['bCs', 'boldCs'],
+    ['iCs', 'italicCs'],
     ['strike', 'strike'],
     ['dstrike', 'dstrike'],
     ['caps', 'caps'],
@@ -413,6 +467,12 @@ export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefi
   for (const [elName, key] of toggles) {
     const el = wChild(rPr, elName);
     if (el !== undefined) out[key] = parseToggleAttr(el);
+  }
+  // §17.3.2.44 `w:webHidden`: hidden in web layout; treated like `w:vanish` (an explicit "on" from either wins).
+  const webHidden = wChild(rPr, 'webHidden');
+  if (webHidden !== undefined) {
+    const wh = parseToggleAttr(webHidden);
+    if (wh === 'on' || out.hidden === undefined) out.hidden = wh;
   }
 
   const u = wChild(rPr, 'u');
@@ -448,6 +508,13 @@ export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefi
   if (position !== undefined) out.baselineShiftPt = halfPointsToPt(position);
 
   return out;
+}
+
+/** §17.3.1.33 `beforeAutospacing` / `afterAutospacing`: the standard HTML-style auto spacing (12 pt). */
+const AUTO_SPACING_PT = 12;
+
+function isOnAttr(v: string | undefined): boolean {
+  return v === '1' || v === 'true' || v === 'on';
 }
 
 function onOff(el: XmlElement | undefined): boolean | undefined {
@@ -535,7 +602,9 @@ export function parseParagraphProps(pPr: XmlElement | undefined, theme: Theme | 
     const line = parseIntAttr(spacing, 'line');
     const rule = wAttr(spacing, 'lineRule');
     if (before !== undefined) out.spaceBeforePt = twipsToPt(before);
+    else if (isOnAttr(wAttr(spacing, 'beforeAutospacing'))) out.spaceBeforePt = AUTO_SPACING_PT;
     if (after !== undefined) out.spaceAfterPt = twipsToPt(after);
+    else if (isOnAttr(wAttr(spacing, 'afterAutospacing'))) out.spaceAfterPt = AUTO_SPACING_PT;
     if (line !== undefined && line > 0) {
       if (rule === 'exact' || rule === 'atLeast') {
         out.lineHeightRule = rule;
@@ -655,6 +724,12 @@ function mergeTableBorders(base: TableBorders | undefined, over: TableBorders | 
 // styles.xml
 // ---------------------------------------------------------------------------
 
+/** `w:tblStyleRowBandSize` / `w:tblStyleColBandSize` (§17.4.60 / §17.4.59): band size, clamped to >= 1; `undefined` when absent. */
+export function parseBandSize(tblPr: XmlElement | undefined, name: 'tblStyleRowBandSize' | 'tblStyleColBandSize'): number | undefined {
+  const v = parseIntAttr(wChild(tblPr, name), 'val');
+  return v === undefined ? undefined : Math.max(1, v);
+}
+
 function parseTableStyleProps(style: XmlElement, theme: Theme | undefined): TableStyleProps {
   const props: TableStyleProps = { conditional: new Map() };
   const tblPr = wChild(style, 'tblPr');
@@ -664,6 +739,10 @@ function parseTableStyleProps(style: XmlElement, theme: Theme | undefined): Tabl
   if (mar !== undefined) props.cellMarginPt = mar;
   const tblShd = parseShadingFill(wChild(tblPr, 'shd'), theme);
   if (tblShd !== undefined) props.backgroundColor = tblShd;
+  const rowBand = parseBandSize(tblPr, 'tblStyleRowBandSize');
+  if (rowBand !== undefined) props.rowBandSize = rowBand;
+  const colBand = parseBandSize(tblPr, 'tblStyleColBandSize');
+  if (colBand !== undefined) props.colBandSize = colBand;
 
   for (const cond of wChildren(style, 'tblStylePr')) {
     const type = wAttr(cond, 'type');
@@ -805,6 +884,8 @@ export function effectiveTableStyle(sheet: StyleSheet, id: string | undefined): 
     if (borders !== undefined) out.borders = borders;
     if (t.cellMarginPt !== undefined) out.cellMarginPt = { ...out.cellMarginPt, ...t.cellMarginPt };
     if (t.backgroundColor !== undefined) out.backgroundColor = t.backgroundColor;
+    if (t.rowBandSize !== undefined) out.rowBandSize = t.rowBandSize;
+    if (t.colBandSize !== undefined) out.colBandSize = t.colBandSize;
     for (const [type, fmt] of t.conditional) {
       const prev = out.conditional.get(type);
       const merged: ConditionalFormat = {
@@ -872,6 +953,7 @@ export function toParagraphStyle(props: ParaProps): { style: ParagraphStyle; pag
       if (edge !== undefined && edge.style !== 'none') visible[side] = edge;
     }
     if (Object.keys(visible).length > 0) style.borders = visible;
+    if (props.borders.between !== undefined) style.borderBetween = props.borders.between;
   }
   if (props.direction !== undefined) style.direction = props.direction;
   if (props.contextualSpacing) style.contextualSpacing = true;
@@ -906,6 +988,31 @@ export interface ResolvedRun {
   readonly hidden: boolean;
   readonly eastAsiaFont?: string;
   readonly csFont?: string;
+  /** Complex-script overrides (`w:bCs` / `w:iCs` / `w:szCs`) that were explicitly set; present only when at least one is. */
+  readonly cs?: ComplexScriptOverrides;
+}
+
+/** `w:bCs` / `w:iCs` / `w:szCs` values (§17.3.2) used instead of `b` / `i` / `sz` for complex-script (RTL) text. */
+export interface ComplexScriptOverrides {
+  readonly bold?: boolean;
+  readonly italic?: boolean;
+  readonly fontSizePt?: number;
+}
+
+/** Applies explicitly-set complex-script bold / italic / size to `style`, leaving unset properties on their Latin values. */
+export function applyComplexScriptStyle(style: RunStyle, cs: ComplexScriptOverrides | undefined): RunStyle {
+  if (cs === undefined) return style;
+  const out: { -readonly [K in keyof RunStyle]: RunStyle[K] } = { ...style };
+  if (cs.bold !== undefined) {
+    if (cs.bold) out.bold = true;
+    else delete out.bold;
+  }
+  if (cs.italic !== undefined) {
+    if (cs.italic) out.italic = true;
+    else delete out.italic;
+  }
+  if (cs.fontSizePt !== undefined) out.fontSizePt = cs.fontSizePt;
+  return out;
 }
 
 type ToggleKey = 'bold' | 'italic' | 'strike' | 'dstrike' | 'caps' | 'smallCaps' | 'hidden';
@@ -927,7 +1034,11 @@ function isDark(hex: string): boolean {
  * so `Strong` inside a bold heading is NOT bold), and one that turns it OFF forces it off;
  * direct formatting is absolute.
  */
-export function resolveRunProps(sheet: StyleSheet, input: RunCascadeInput): RunProps & { toggles: Record<ToggleKey, boolean> } {
+type CsToggleKey = 'boldCs' | 'italicCs';
+const CS_TOGGLE_KEYS: readonly CsToggleKey[] = ['boldCs', 'italicCs'];
+type ResolvedRunProps = RunProps & { toggles: Record<ToggleKey, boolean>; csToggles?: Record<CsToggleKey, boolean> };
+
+export function resolveRunProps(sheet: StyleSheet, input: RunCascadeInput): ResolvedRunProps {
   const pStyleId = input.paragraphStyleId ?? sheet.defaultParagraphStyleId;
   const cStyleId = input.characterStyleId ?? sheet.defaultCharacterStyleId;
 
@@ -943,7 +1054,8 @@ export function resolveRunProps(sheet: StyleSheet, input: RunCascadeInput): RunP
   merged = mergeRunProps(merged, direct);
 
   const toggles = {} as Record<ToggleKey, boolean>;
-  for (const key of TOGGLE_KEYS) {
+  const csToggles = {} as Record<CsToggleKey, boolean>;
+  for (const key of [...TOGGLE_KEYS, ...CS_TOGGLE_KEYS]) {
     let v = sheet.docDefaults.rPr[key] === 'on';
     const t = tableLayer[key];
     if (t === 'on') v = true;
@@ -957,13 +1069,14 @@ export function resolveRunProps(sheet: StyleSheet, input: RunCascadeInput): RunP
     const d = direct[key];
     if (d === 'on') v = true;
     else if (d === 'off') v = false;
-    toggles[key] = v;
+    if (key === 'boldCs' || key === 'italicCs') csToggles[key] = v;
+    else toggles[key] = v;
   }
-  return Object.assign(merged, { toggles });
+  return Object.assign(merged, { toggles, csToggles });
 }
 
 /** Converts cascaded run properties into the IR `RunStyle`. */
-export function toRunStyle(resolved: RunProps & { toggles: Record<ToggleKey, boolean> }): ResolvedRun {
+export function toRunStyle(resolved: ResolvedRunProps): ResolvedRun {
   const style: { -readonly [K in keyof RunStyle]: RunStyle[K] } = {};
   const t = resolved.toggles;
   if (resolved.fontFamily !== undefined) style.fontFamily = resolved.fontFamily;
@@ -999,9 +1112,17 @@ export function toRunStyle(resolved: RunProps & { toggles: Record<ToggleKey, boo
   if (resolved.direction === 'rtl') style.direction = 'rtl';
   if (resolved.baselineShiftPt !== undefined && resolved.baselineShiftPt !== 0) style.baselineShiftPt = resolved.baselineShiftPt;
 
+  const csOverrides: { -readonly [K in keyof ComplexScriptOverrides]: ComplexScriptOverrides[K] } = {};
+  if (resolved.boldCs !== undefined && resolved.csToggles !== undefined) csOverrides.bold = resolved.csToggles.boldCs;
+  if (resolved.italicCs !== undefined && resolved.csToggles !== undefined) csOverrides.italic = resolved.csToggles.italicCs;
+  if (resolved.fontSizeCsPt !== undefined) csOverrides.fontSizePt = resolved.fontSizeCsPt;
+  const cs = Object.keys(csOverrides).length > 0 ? csOverrides : undefined;
+  const finalStyle = resolved.direction === 'rtl' ? applyComplexScriptStyle(style, cs) : style;
+
   return {
-    style,
+    style: finalStyle,
     hidden: t.hidden,
+    ...(cs !== undefined ? { cs } : {}),
     ...(resolved.eastAsiaFont !== undefined ? { eastAsiaFont: resolved.eastAsiaFont } : {}),
     ...(resolved.csFont !== undefined ? { csFont: resolved.csFont } : {}),
   };

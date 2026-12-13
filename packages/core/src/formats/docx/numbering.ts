@@ -212,7 +212,7 @@ export function normalizeBullet(text: string): string {
 const MARKER_TOGGLES = ['bold', 'italic', 'strike', 'dstrike', 'caps', 'smallCaps', 'hidden'] as const;
 
 /** `w:lvl/w:rPr` as an IR run style, or undefined when it carries no formatting. */
-function markerRunStyle(rPr: RunProps): RunStyle | undefined {
+export function markerRunStyle(rPr: RunProps): RunStyle | undefined {
   const toggles = Object.fromEntries(MARKER_TOGGLES.map((key) => [key, rPr[key] === 'on'])) as Record<(typeof MARKER_TOGGLES)[number], boolean>;
   const { style } = toRunStyle(Object.assign({ ...rPr }, { toggles }));
   return Object.keys(style).length > 0 ? style : undefined;

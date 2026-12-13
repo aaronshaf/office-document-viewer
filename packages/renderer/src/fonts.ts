@@ -133,16 +133,84 @@ export interface FontFaceFactory {
 
 export type FontLoadCleanup = () => void;
 
+function sanitizeCssFontUrl(rawUrl: string): string | undefined {
+  const trimmed = rawUrl.trim();
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('javascript:') || lower.startsWith('vbscript:')) {
+    return undefined;
+  }
+  const escaped = trimmed.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  return `url("${escaped}")`;
+}
+
+/**
+ * Inline `@font-face` rules for SSR/HTML when embedded font asset URLs are available.
+ */
+export function buildEmbeddedFontFaceCss(
+  doc: OfficeDocumentIR,
+  assetUrls: ReadonlyMap<string, string>,
+): string {
+  const rules: string[] = [];
+
+  for (const font of doc.fonts) {
+    const embedded = font.embedded;
+    if (embedded === undefined) {
+      continue;
+    }
+
+    const family = quoteFontName(font.name);
+    const variants: ReadonlyArray<{
+      assetId: string | undefined;
+      weight?: string;
+      style?: string;
+    }> = [
+      { assetId: embedded.regularAssetId },
+      { assetId: embedded.boldAssetId, weight: 'bold' },
+      { assetId: embedded.italicAssetId, style: 'italic' },
+      { assetId: embedded.boldItalicAssetId, weight: 'bold', style: 'italic' },
+    ];
+
+    for (const { assetId, weight, style } of variants) {
+      if (assetId === undefined) {
+        continue;
+      }
+      const assetUrl = assetUrls.get(assetId);
+      if (assetUrl === undefined) {
+        continue;
+      }
+      const src = sanitizeCssFontUrl(assetUrl);
+      if (src === undefined) {
+        continue;
+      }
+      const decls = [`font-family: ${family}`, `src: ${src}`, 'font-display: swap'];
+      if (weight !== undefined) {
+        decls.push(`font-weight: ${weight}`);
+      }
+      if (style !== undefined) {
+        decls.push(`font-style: ${style}`);
+      }
+      rules.push(`@font-face{${decls.join(';')}}`);
+    }
+  }
+
+  return rules.join('');
+}
+
+export interface FontLoadWithReady {
+  readonly cleanup: FontLoadCleanup;
+  readonly ready: Promise<boolean>;
+}
+
 /**
  * Registers embedded font assets from the document via the browser `FontFace` API.
  * No-ops in non-DOM / SSR environments.
  */
-export function loadEmbeddedFonts(
+export function loadEmbeddedFontsWithReady(
   doc: OfficeDocumentIR,
   fontFaceFactory?: FontFaceFactory,
-): FontLoadCleanup {
+): FontLoadWithReady {
   if (typeof document === 'undefined' || (fontFaceFactory === undefined && typeof FontFace === 'undefined')) {
-    return () => {};
+    return { cleanup: () => {}, ready: Promise.resolve(false) };
   }
 
   const factory: FontFaceFactory =
@@ -153,6 +221,7 @@ export function loadEmbeddedFonts(
     };
 
   const loaded: FontFace[] = [];
+  const loadOutcomes: Promise<boolean>[] = [];
 
   for (const font of doc.fonts) {
     const embedded = font.embedded;
@@ -184,24 +253,39 @@ export function loadEmbeddedFonts(
         descriptors !== undefined
           ? factory.create(font.name, `url(${url})`, descriptors)
           : factory.create(font.name, `url(${url})`);
-      void face
+      const outcome = face
         .load()
         .then(() => {
           document.fonts.add(face);
+          return true;
         })
-        .catch(() => {
-          // Ignore malformed embedded font binary so rendering degrades gracefully.
-        })
+        .catch(() => false)
         .finally(() => {
           URL.revokeObjectURL(url);
         });
+      loadOutcomes.push(outcome);
       loaded.push(face);
     }
   }
 
-  return () => {
-    for (const face of loaded) {
-      void document.fonts.delete(face);
-    }
+  const ready =
+    loadOutcomes.length === 0
+      ? Promise.resolve(false)
+      : Promise.all(loadOutcomes).then((results) => results.some((ok) => ok));
+
+  return {
+    cleanup: () => {
+      for (const face of loaded) {
+        void document.fonts.delete(face);
+      }
+    },
+    ready,
   };
+}
+
+export function loadEmbeddedFonts(
+  doc: OfficeDocumentIR,
+  fontFaceFactory?: FontFaceFactory,
+): FontLoadCleanup {
+  return loadEmbeddedFontsWithReady(doc, fontFaceFactory).cleanup;
 }

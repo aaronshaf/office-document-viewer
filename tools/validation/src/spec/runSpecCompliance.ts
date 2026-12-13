@@ -7,6 +7,11 @@
  *
  * Usage:  bun tools/validation/src/spec/runSpecCompliance.ts      (exit 0 = all clauses pass)
  */
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { strToU8, zipSync } from 'fflate';
+
 import {
   collectIRViolations,
   computeDocumentIntegrity,
@@ -14,9 +19,11 @@ import {
   readArchive,
   type BlockNode,
   type FlowDocumentIR,
+  type FootnoteRefNode,
   type InlineNode,
   type OfficeDocumentIR,
   type ParagraphBlock,
+  type TableBlock,
   type TextRunNode,
 } from '@office-document-viewer/core';
 import { renderDocumentToHtml } from '@office-document-viewer/renderer';
@@ -825,6 +832,419 @@ function clausePaginate(assert: Assert): void {
 }
 
 // ---------------------------------------------------------------------------
+// Wave 15 clauses (23–30)
+// ---------------------------------------------------------------------------
+
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
+const IEEE_PAPER_DOCX = join(REPO_ROOT, 'tools/validation/corpus/academic/ieee-two-column-paper.docx');
+
+const MC_NS = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
+const OPC_REL = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const OPC_CT = 'http://schemas.openxmlformats.org/package/2006/content-types';
+
+const TRANSITIONAL_NS = {
+  w: 'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
+  r: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+  a: 'http://schemas.openxmlformats.org/drawingml/2006/main',
+  wp: 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing',
+  c: 'http://schemas.openxmlformats.org/drawingml/2006/chart',
+  pic: 'http://schemas.openxmlformats.org/drawingml/2006/picture',
+  m: 'http://schemas.openxmlformats.org/officeDocument/2006/math',
+  rt: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+} as const;
+
+const STRICT_NS = {
+  w: 'http://purl.oclc.org/ooxml/wordprocessingml/main',
+  r: 'http://purl.oclc.org/ooxml/officeDocument/relationships',
+  a: 'http://purl.oclc.org/ooxml/drawingml/main',
+  wp: 'http://purl.oclc.org/ooxml/drawingml/wordprocessingDrawing',
+  c: 'http://purl.oclc.org/ooxml/drawingml/chart',
+  pic: 'http://purl.oclc.org/ooxml/drawingml/picture',
+  m: 'http://purl.oclc.org/ooxml/officeDocument/math',
+  rt: 'http://purl.oclc.org/ooxml/officeDocument/relationships',
+} as const;
+
+interface NsSet {
+  readonly w: string;
+  readonly r: string;
+  readonly a: string;
+  readonly wp: string;
+  readonly c: string;
+  readonly pic: string;
+  readonly m: string;
+  readonly rt: string;
+}
+
+function footnoteMarkers(doc: FlowDocumentIR, kind: 'footnote' | 'endnote'): string[] {
+  return allInlines(doc)
+    .filter((n): n is FootnoteRefNode => n.kind === 'footnoteRef' && n.noteKind === kind)
+    .map((n) => n.marker);
+}
+
+function buildIsoStrictDocx(ns: NsSet): Uint8Array {
+  const body = `
+      <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Strict Heading</w:t></w:r></w:p>
+      <w:p><w:r><w:rPr><w:b w:val="true"/></w:rPr><w:t>Bold strict text</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p>
+      <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:ind w:start="720" w:end="360"/></w:pPr><w:r><w:t>Listed</w:t></w:r></w:p>
+      <w:p><w:r><w:drawing><wp:inline><wp:extent cx="5486400" cy="3200400"/><wp:docPr id="1" name="Chart 1"/>
+        <a:graphic><a:graphicData uri="${ns.c}"><c:chart r:id="rIdChart"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>
+      <w:p><m:oMath><m:r><m:t>x=1</m:t></m:r></m:oMath></w:p>
+      <w:p><w:commentRangeStart w:id="0"/><w:r><w:t>Commented</w:t></w:r><w:commentRangeEnd w:id="0"/></w:p>`;
+  const chart = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      <c:chartSpace xmlns:c="${ns.c}" xmlns:a="${ns.a}" xmlns:r="${ns.r}"><c:chart><c:plotArea><c:layout/>
+        <c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:ser><c:idx val="0"/><c:order val="0"/>
+          <c:tx><c:strRef><c:f>S!$A$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Revenue</c:v></c:pt></c:strCache></c:strRef></c:tx>
+          <c:cat><c:strRef><c:f>S!$A$2</c:f><c:strCache><c:ptCount val="2"/><c:pt idx="0"><c:v>N</c:v></c:pt><c:pt idx="1"><c:v>S</c:v></c:pt></c:strCache></c:strRef></c:cat>
+          <c:val><c:numRef><c:f>S!$B$2</c:f><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>10</c:v></c:pt><c:pt idx="1"><c:v>20</c:v></c:pt></c:numCache></c:numRef></c:val>
+        </c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>`;
+  const styles = `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+          <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext w:val="true"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b w:val="true"/><w:color w:val="1F4E79"/></w:rPr></w:style>`;
+  const numbering = `<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>`;
+  const comments = `<w:comment w:id="0" w:author="Ann"><w:p><w:r><w:t>Nice</w:t></w:r></w:p></w:comment>`;
+  return zipStrictPackage(ns, body, chart, styles, numbering, comments);
+}
+
+function zipStrictPackage(
+  ns: NsSet,
+  body: string,
+  chart: string,
+  styles: string,
+  numbering: string,
+  comments: string,
+): Uint8Array {
+  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="${ns.w}" xmlns:r="${ns.r}" xmlns:a="${ns.a}" xmlns:wp="${ns.wp}" xmlns:c="${ns.c}" xmlns:pic="${ns.pic}" xmlns:m="${ns.m}" xmlns:mc="${MC_NS}">
+  <w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body>
+</w:document>`;
+  const wrap = (root: string, inner: string): string =>
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:${root} xmlns:w="${ns.w}" xmlns:r="${ns.r}">${inner}</w:${root}>`;
+  const footnotes = wrap('footnotes', `<w:footnote w:id="1"><w:p><w:r><w:t>Note 1</w:t></w:r></w:p></w:footnote>`);
+  const overrides = [
+    `<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>`,
+    `<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>`,
+    `<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>`,
+    `<Override PartName="/word/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>`,
+    `<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>`,
+    `<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/>`,
+    `<Override PartName="/word/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`,
+  ];
+  const rels = [
+    `<Relationship Id="rId1" Type="${ns.rt}/styles" Target="styles.xml"/>`,
+    `<Relationship Id="rId2" Type="${ns.rt}/numbering" Target="numbering.xml"/>`,
+    `<Relationship Id="rId3" Type="${ns.rt}/theme" Target="theme/theme1.xml"/>`,
+    `<Relationship Id="rId4" Type="${ns.rt}/footnotes" Target="footnotes.xml"/>`,
+    `<Relationship Id="rId5" Type="${ns.rt}/comments" Target="comments.xml"/>`,
+    `<Relationship Id="rIdChart" Type="${ns.rt}/chart" Target="charts/chart1.xml"/>`,
+  ];
+  const theme = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="${ns.a}" name="t"><a:themeElements><a:clrScheme name="t">
+        <a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="44546A"/></a:dk2><a:lt2><a:srgbClr val="E7E6E6"/></a:lt2>
+        <a:accent1><a:srgbClr val="1F4E79"/></a:accent1><a:accent2><a:srgbClr val="ED7D31"/></a:accent2><a:accent3><a:srgbClr val="A5A5A5"/></a:accent3>
+        <a:accent4><a:srgbClr val="FFC000"/></a:accent4><a:accent5><a:srgbClr val="5B9BD5"/></a:accent5><a:accent6><a:srgbClr val="70AD47"/></a:accent6>
+        <a:hlink><a:srgbClr val="0563C1"/></a:hlink><a:folHlink><a:srgbClr val="954F72"/></a:folHlink>
+      </a:clrScheme></a:themeElements></a:theme>`;
+  const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="${OPC_CT}"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${overrides.join('')}</Types>`;
+  const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="${OPC_REL}"><Relationship Id="rIdOffice" Type="${ns.rt}/officeDocument" Target="word/document.xml"/></Relationships>`;
+  const docRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="${OPC_REL}">${rels.join('')}</Relationships>`;
+  return zipSync({
+    '[Content_Types].xml': strToU8(contentTypes),
+    '_rels/.rels': strToU8(rootRels),
+    'word/document.xml': strToU8(documentXml),
+    'word/_rels/document.xml.rels': strToU8(docRels),
+    'word/styles.xml': strToU8(wrap('styles', styles)),
+    'word/numbering.xml': strToU8(wrap('numbering', numbering)),
+    'word/theme/theme1.xml': strToU8(theme),
+    'word/footnotes.xml': strToU8(footnotes),
+    'word/comments.xml': strToU8(wrap('comments', comments)),
+    'word/charts/chart1.xml': strToU8(chart),
+  });
+}
+
+function clauseIso29500Strict(assert: Assert): void {
+  const strict = parseFlow(buildIsoStrictDocx(STRICT_NS));
+  const transitionalBody = `
+      <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Strict Heading</w:t></w:r></w:p>
+      <w:p><w:r><w:rPr><w:b w:val="true"/></w:rPr><w:t>Bold strict text</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p>
+      <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:ind w:start="720" w:end="360"/></w:pPr><w:r><w:t>Listed</w:t></w:r></w:p>
+      <w:p><w:r><w:drawing><wp:inline><wp:extent cx="5486400" cy="3200400"/><wp:docPr id="1" name="Chart 1"/>
+        <a:graphic><a:graphicData uri="${TRANSITIONAL_NS.c}"><c:chart r:id="rIdChart"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>
+      <w:p><m:oMath><m:r><m:t>x=1</m:t></m:r></m:oMath></w:p>
+      <w:p><w:commentRangeStart w:id="0"/><w:r><w:t>Commented</w:t></w:r><w:commentRangeEnd w:id="0"/></w:p>`;
+  const transitionalChart = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      <c:chartSpace xmlns:c="${TRANSITIONAL_NS.c}" xmlns:a="${TRANSITIONAL_NS.a}" xmlns:r="${TRANSITIONAL_NS.r}"><c:chart><c:plotArea><c:layout/>
+        <c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:ser><c:idx val="0"/><c:order val="0"/>
+          <c:tx><c:strRef><c:f>S!$A$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Revenue</c:v></c:pt></c:strCache></c:strRef></c:tx>
+          <c:cat><c:strRef><c:f>S!$A$2</c:f><c:strCache><c:ptCount val="2"/><c:pt idx="0"><c:v>N</c:v></c:pt><c:pt idx="1"><c:v>S</c:v></c:pt></c:strCache></c:strRef></c:cat>
+          <c:val><c:numRef><c:f>S!$B$2</c:f><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>10</c:v></c:pt><c:pt idx="1"><c:v>20</c:v></c:pt></c:numCache></c:numRef></c:val>
+        </c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>`;
+  const styles = `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+          <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext w:val="true"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b w:val="true"/><w:color w:val="1F4E79"/></w:rPr></w:style>`;
+  const numbering = `<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>`;
+  const comments = `<w:comment w:id="0" w:author="Ann"><w:p><w:r><w:t>Nice</w:t></w:r></w:p></w:comment>`;
+  const transitional = parseFlow(zipStrictPackage(TRANSITIONAL_NS, transitionalBody, transitionalChart, styles, numbering, comments));
+
+  const integrity = computeDocumentIntegrity(strict);
+  assert('integrity grade verified', integrity.grade === 'verified', `grade=${integrity.grade}`);
+  assert('zero non-info diagnostics', strict.diagnostics.filter((d) => d.severity !== 'info').length === 0);
+  assert('strict IR matches transitional twin', JSON.stringify(strict.sections) === JSON.stringify(transitional.sections));
+  assert('footnotes equivalent', JSON.stringify(strict.footnotes) === JSON.stringify(transitional.footnotes));
+  assert('comments equivalent', JSON.stringify(strict.comments) === JSON.stringify(transitional.comments));
+  assertIrSound(strict, assert, 'ISO Strict');
+}
+
+function clauseContextualSpacing(assert: Assert): void {
+  const styles = wrapStyles(`
+    <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:pPr><w:spacing w:before="100" w:after="200"/></w:pPr></w:style>
+    <w:style w:type="paragraph" w:styleId="ListPara"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:before="100" w:after="200"/><w:contextualSpacing/></w:pPr></w:style>
+    <w:style w:type="paragraph" w:styleId="Other"><w:name w:val="Other"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:before="100" w:after="200"/><w:contextualSpacing/></w:pPr></w:style>`);
+  const sp = (id: string, text: string): string =>
+    paragraph(text, `<w:pStyle w:val="${id}"/>`);
+  const doc = parseFlow(buildDocxFixture(sp('ListPara', 'a') + sp('ListPara', 'b') + sp('Other', 'c'), { 'word/styles.xml': styles }));
+  const [a, b, c] = paragraphsIn(bodyBlocks(doc));
+  assert('same-style pair collapses after on first para', near(a?.style.spaceAfterPt, 0) && near(b?.style.spaceBeforePt, 0));
+  assert('different style preserves spacing on boundary', near(b?.style.spaceAfterPt, 10) && near(c?.style.spaceBeforePt, 5));
+  assertIrSound(doc, assert, 'contextualSpacing');
+}
+
+function clauseIndStartEnd(assert: Assert): void {
+  const doc = parseFlow(buildDocxFixture(paragraph('Indented', '<w:ind w:start="720" w:end="360" w:hanging="360"/>')));
+  const p = firstParagraph(doc, headerOf('Indented'));
+  assert('w:start → left indent 36pt', near(p?.style.indentLeftPt, 36));
+  assert('w:end → right indent 18pt', near(p?.style.indentRightPt, 18));
+  assert('hanging with start', near(p?.style.firstLineIndentPt, -18));
+  assertIrSound(doc, assert, 'ind start/end');
+}
+
+function clauseBorderNil(assert: Assert): void {
+  const styles = wrapStyles(`
+    <w:style w:type="paragraph" w:styleId="Boxed"><w:name w:val="Boxed"/><w:pPr><w:pBdr><w:top w:val="single" w:sz="4" w:color="00FF00"/><w:bottom w:val="single" w:sz="4" w:color="00FF00"/></w:pBdr></w:pPr></w:style>`);
+  const body =
+    paragraph('plain', '<w:pStyle w:val="Boxed"/>') +
+    paragraph('nil bottom', '<w:pStyle w:val="Boxed"/><w:pBdr><w:bottom w:val="nil"/></w:pBdr>') +
+    `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2880"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcBorders><w:top w:val="nil"/></w:tcBorders></w:tcPr>${paragraph('cell')}</w:tc></w:tr></w:tbl>`;
+  const doc = parseFlow(buildDocxFixture(body, { 'word/styles.xml': styles }));
+  const plain = firstParagraph(doc, headerOf('plain'));
+  const suppressed = firstParagraph(doc, headerOf('nil bottom'));
+  assert('inherited paragraph borders present', plain?.style.borders?.top !== undefined);
+  assert('nil bottom suppresses inherited bottom border', suppressed?.style.borders?.bottom === undefined);
+  const table = bodyBlocks(doc).find((b): b is TableBlock => b.kind === 'table');
+  assert('nil tc border is style none', table?.rows[0]?.cells[0]?.borders?.top?.style === 'none');
+  assertIrSound(doc, assert, 'border nil');
+}
+
+function clauseFootnotePr(assert: Assert): void {
+  const separators =
+    `<w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>` +
+    `<w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>`;
+  const footnotes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:footnotes ${WML_NS}>${separators}${[1, 2, 3, 4, 5].map((id) => `<w:footnote w:id="${id}"><w:p><w:r><w:t>Fn ${id}</w:t></w:r></w:p></w:footnote>`).join('')}</w:footnotes>`;
+  const endnotes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:endnotes ${WML_NS}><w:endnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:endnote><w:endnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:endnote>${[1, 2, 3].map((id) => `<w:endnote w:id="${id}"><w:p><w:r><w:t>En ${id}</w:t></w:r></w:p></w:endnote>`).join('')}</w:endnotes>`;
+  const refs = (ids: readonly number[], tag: 'footnoteReference' | 'endnoteReference'): string =>
+    ids.map((id) => `<w:r><w:${tag} w:id="${id}"/></w:r>`).join('');
+  const body = `<w:p>${refs([1, 2, 3, 4, 5], 'footnoteReference')}${refs([1, 2, 3], 'endnoteReference')}</w:p>`;
+  const settings = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:settings ${WML_NS}><w:footnotePr><w:numFmt w:val="chicago"/><w:numStart w:val="1"/><w:numRestart w:val="eachSect"/></w:footnotePr><w:endnotePr><w:numFmt w:val="lowerGreek"/><w:numStart w:val="1"/></w:endnotePr></w:settings>`;
+  const sectBreak = `<w:p><w:pPr><w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:pPr><w:r><w:footnoteReference w:id="2"/></w:r></w:p>`;
+  const bodyRestart = `<w:p>${refs([1], 'footnoteReference')}</w:p>${sectBreak}<w:p>${refs([3, 4], 'footnoteReference')}</w:p>`;
+  const footIds = [1, 2, 3, 4, 5];
+  const doc = parseFlow(
+    buildDocxFixture(
+      body,
+      { 'word/footnotes.xml': footnotes, 'word/endnotes.xml': endnotes, 'word/settings.xml': settings },
+      [
+        ['rIdFn', FOOTNOTES_TYPE, 'footnotes.xml'],
+        ['rIdEn', ENDNOTES_TYPE, 'endnotes.xml'],
+      ],
+    ),
+  );
+  assert('chicago footnote markers * † ‡ § **', footnoteMarkers(doc, 'footnote').slice(0, 5).join(',') === '*,†,‡,§,**');
+  assert('lowerGreek endnotes α β γ', footnoteMarkers(doc, 'endnote').join(',') === 'α,β,γ');
+
+  const restartDoc = parseFlow(
+    buildDocxFixture(
+      bodyRestart,
+      { 'word/footnotes.xml': footnotes, 'word/settings.xml': settings },
+      [['rIdFn', FOOTNOTES_TYPE, 'footnotes.xml']],
+    ),
+  );
+  assert('numRestart eachSect restarts footnote series per section', footnoteMarkers(restartDoc, 'footnote').join(',') === '*,†,*,†');
+  assertIrSound(doc, assert, 'footnotePr');
+}
+
+function clausePositionDropCap(assert: Assert): void {
+  const settings = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:settings ${WML_NS}><w:defaultTabStop w:val="720"/></w:settings>`;
+  const body =
+    `<w:p><w:r><w:rPr><w:position w:val="8"/></w:rPr><w:t>raised</w:t></w:r></w:p>` +
+    paragraph('Drop', '<w:framePr w:dropCap="drop" w:lines="2" w:wrap="around"/>');
+  const doc = parseFlow(buildDocxFixture(body, { 'word/settings.xml': settings }));
+  const raised = runNamed(doc, 'raised');
+  const drop = firstParagraph(doc, headerOf('Drop'));
+  assert('w:position baseline shift 4pt', near(raised?.style.baselineShiftPt, 4));
+  assert('drop cap lines recorded', drop?.style.dropCapLines === 2);
+  assert('defaultTabStop 720 twips = 36pt on section', near(doc.sections[0]?.pageSetup.defaultTabStopPt, 36));
+  const html = renderDocumentToHtml(doc, { mode: 'reflow' }).html;
+  assert('drop cap CSS class emitted', html.includes('odv-drop-cap'));
+  assertIrSound(doc, assert, 'position/dropCap/defaultTabStop');
+}
+
+function clauseMcIgnorable(assert: Assert): void {
+  const rootAttrs =
+    'xmlns:foo="urn:example:foo" xmlns:w14x="urn:example:w14x" xmlns:bar="urn:example:bar" mc:Ignorable="foo w14x"';
+  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document ${WML_NS} xmlns:mc="${MC_NS}" ${rootAttrs}><w:body><foo:ext/><w:p><foo:inline/><w14x:thing/><w:r><w:t>Hello</w:t></w:r></w:p></w:body></w:document>`;
+  const bytes = buildOpcPackage({
+    'word/document.xml': xml,
+    'word/_rels/document.xml.rels': relationshipsXml(BASE_DOCUMENT_RELS),
+    'word/styles.xml': STANDARD_STYLES_XML,
+    'word/settings.xml': STANDARD_SETTINGS_XML,
+  });
+  const doc = parseFlow(bytes);
+  assert('body text preserved', bodyText(doc).includes('Hello'));
+  assert('no UNSUPPORTED_ELEMENT for ignorable namespaces', !doc.diagnostics.some((d) => d.code === 'UNSUPPORTED_ELEMENT'));
+  const withBar = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document ${WML_NS} xmlns:mc="${MC_NS}" ${rootAttrs}><w:body><w:p><bar:block/><w:r><w:t>x</w:t></w:r></w:p></w:body></w:document>`;
+  const docBar = parseFlow(
+    buildOpcPackage({
+      'word/document.xml': withBar,
+      'word/_rels/document.xml.rels': relationshipsXml(BASE_DOCUMENT_RELS),
+      'word/styles.xml': STANDARD_STYLES_XML,
+      'word/settings.xml': STANDARD_SETTINGS_XML,
+    }),
+  );
+  assert('non-ignorable bar:block still reported', docBar.diagnostics.some((d) => d.code === 'UNSUPPORTED_ELEMENT' && d.qname === 'bar:block'));
+  assertIrSound(doc, assert, 'mc:Ignorable');
+}
+
+function clauseIeeeContinuousLayout(assert: Assert): void {
+  const bytes = readFileSync(IEEE_PAPER_DOCX);
+  const doc = parseFlow(bytes);
+  const integrity = computeDocumentIntegrity(doc);
+  assert('corpus parses verified', integrity.grade === 'verified', `grade=${integrity.grade}`);
+  assert('zero warnings', integrity.warningCount === 0, `warnings=${integrity.warningCount}`);
+  assert('two sections (title band + continuous body)', doc.sections.length >= 2, `sections=${doc.sections.length}`);
+  const bodySection = doc.sections.find((s) => (s.pageSetup.columns ?? 1) >= 2);
+  assert('body section is two-column with rule', bodySection?.pageSetup.columns === 2 && bodySection.pageSetup.columnRule === true);
+
+  const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+  assert('single page sheet', (html.match(/class="odv-page"/g) ?? []).length === 1);
+  assert('two section body wrappers', (html.match(/class="odv-section-body"/g) ?? []).length === 2);
+  assert('column rule in CSS', html.includes('column-rule'));
+  assert('inline math present', html.includes('<math'));
+  assert('chart SVG present', html.includes('<svg'));
+  assert('table present', html.includes('<table'));
+  assert('footnote reference in body', allInlines(doc).some((n) => n.kind === 'footnoteRef'));
+  assert('footer tab spacer', html.includes('odv-tab-spacer'));
+  assertIrSound(doc, assert, 'IEEE continuous layout');
+}
+
+// ---------------------------------------------------------------------------
+// Wave 15 Round 2 clauses (31–37)
+// ---------------------------------------------------------------------------
+
+function clauseTableBandSize(assert: Assert): void {
+  const styles = wrapStyles(`
+    <w:style w:type="table" w:styleId="Banded2"><w:name w:val="Banded2"/>
+      <w:tblPr><w:tblStyleRowBandSize w:val="2"/><w:tblStyleColBandSize w:val="2"/></w:tblPr>
+      <w:tblStylePr w:type="band1Horz"><w:tcPr><w:shd w:val="clear" w:fill="AAAAAA"/></w:tcPr></w:tblStylePr>
+      <w:tblStylePr w:type="band2Horz"><w:tcPr><w:shd w:val="clear" w:fill="BBBBBB"/></w:tcPr></w:tblStylePr>
+      <w:tblStylePr w:type="band1Vert"><w:tcPr><w:shd w:val="clear" w:fill="CCCCCC"/></w:tcPr></w:tblStylePr>
+      <w:tblStylePr w:type="band2Vert"><w:tcPr><w:shd w:val="clear" w:fill="DDDDDD"/></w:tcPr></w:tblStylePr>
+    </w:style>`);
+  const row = (cols: number): string =>
+    `<w:tr>${Array.from({ length: cols }, () => '<w:tc><w:tcPr/><w:p/></w:tc>').join('')}</w:tr>`;
+  const hTable =
+    `<w:tbl><w:tblPr><w:tblStyle w:val="Banded2"/><w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr>` +
+    `<w:tblGrid><w:gridCol w:w="1440"/></w:tblGrid>${row(1).repeat(4)}</w:tbl>`;
+  const vTable =
+    `<w:tbl><w:tblPr><w:tblStyle w:val="Banded2"/><w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="1" w:noVBand="0"/></w:tblPr>` +
+    `<w:tblGrid>${'<w:gridCol w:w="1440"/>'.repeat(4)}</w:tblGrid>${row(4)}</w:tbl>`;
+  const doc = parseFlow(buildDocxFixture(hTable + vTable, { 'word/styles.xml': styles }));
+  const tables = bodyBlocks(doc).filter((b): b is TableBlock => b.kind === 'table');
+  const rowFills = (tables[0]?.rows ?? []).map((r) => r.cells[0]?.backgroundColor);
+  const colFills = (tables[1]?.rows[0]?.cells ?? []).map((c) => c.backgroundColor);
+  assert('w:tblStyleRowBandSize=2 pairs rows AABB', rowFills.join(',') === '#aaaaaa,#aaaaaa,#bbbbbb,#bbbbbb', rowFills.join(','));
+  assert('w:tblStyleColBandSize=2 pairs cols CCDD', colFills.join(',') === '#cccccc,#cccccc,#dddddd,#dddddd', colFills.join(','));
+  assertIrSound(doc, assert, 'tblStyleRowBandSize/ColBandSize');
+}
+
+function clauseParagraphBetweenBorder(assert: Assert): void {
+  const box =
+    '<w:pBdr><w:top w:val="single" w:sz="8" w:color="FF0000"/><w:left w:val="single" w:sz="8" w:color="FF0000"/>' +
+    '<w:bottom w:val="single" w:sz="8" w:color="FF0000"/><w:right w:val="single" w:sz="8" w:color="FF0000"/>' +
+    '<w:between w:val="dashed" w:sz="4" w:color="0000FF"/></w:pBdr>';
+  const doc = parseFlow(buildDocxFixture(paragraph('Box1', box) + paragraph('Box2', box) + paragraph('Box3', box)));
+  const [a, b, c] = paragraphsIn(bodyBlocks(doc));
+  assert('first boxed para keeps top and gets between on bottom', a?.style.borders?.top?.style === 'single' && a.style.borders.bottom?.style === 'dashed');
+  assert('middle boxed para suppresses top and keeps between on bottom', b?.style.borders?.top === undefined && b?.style.borders?.bottom?.style === 'dashed');
+  assert('last boxed para suppresses top and keeps bottom', c?.style.borders?.top === undefined && c?.style.borders?.bottom?.style === 'single');
+  assertIrSound(doc, assert, 'pBdr between');
+}
+
+function clauseAutoSpacing(assert: Assert): void {
+  const body =
+    paragraph('Auto', '<w:spacing w:beforeAutospacing="1" w:afterAutospacing="1"/>') +
+    paragraph('Explicit', '<w:spacing w:before="40" w:beforeAutospacing="1" w:after="100" w:afterAutospacing="1"/>');
+  const doc = parseFlow(buildDocxFixture(body));
+  const [autoP, explicitP] = paragraphsIn(bodyBlocks(doc));
+  assert('beforeAutospacing/afterAutospacing default to 12pt', near(autoP?.style.spaceBeforePt, 12) && near(autoP?.style.spaceAfterPt, 12));
+  assert('explicit w:before/w:after override autospacing', near(explicitP?.style.spaceBeforePt, 2) && near(explicitP?.style.spaceAfterPt, 5));
+  assertIrSound(doc, assert, 'autospacing');
+}
+
+function clauseComplexScriptRunProps(assert: Assert): void {
+  const rpr = '<w:b/><w:sz w:val="22"/><w:szCs w:val="36"/><w:iCs/>';
+  const body =
+    `<w:p><w:r><w:rPr>${rpr}<w:rtl/></w:rPr><w:t>مرحبا</w:t></w:r>` +
+    `<w:r><w:rPr>${rpr}</w:rPr><w:t>Latin</w:t></w:r></w:p>`;
+  const doc = parseFlow(buildDocxFixture(body));
+  const rtl = runNamed(doc, 'مرحبا');
+  const ltr = runNamed(doc, 'Latin');
+  assert('RTL run uses szCs (18pt) and iCs (italic)', near(rtl?.style.fontSizePt, 18) && rtl?.style.italic === true && rtl?.style.direction === 'rtl');
+  assert('LTR run uses sz (11pt) and ignores iCs', near(ltr?.style.fontSizePt, 11) && ltr?.style.italic === undefined);
+  assertIrSound(doc, assert, 'complex-script run props');
+}
+
+function clauseWebHidden(assert: Assert): void {
+  const body = `<w:p><w:r><w:t>Visible </w:t></w:r><w:r><w:rPr><w:webHidden/></w:rPr><w:t>Secret</w:t></w:r><w:r><w:t>Tail</w:t></w:r></w:p>`;
+  const doc = parseFlow(buildDocxFixture(body));
+  const text = bodyText(doc);
+  assert('w:webHidden run omitted from rendered text', text.includes('Visible') && text.includes('Tail') && !text.includes('Secret'));
+  assertIrSound(doc, assert, 'webHidden');
+}
+
+function clauseShadingPatternBlend(assert: Assert): void {
+  const body =
+    paragraph('Grey50', '<w:shd w:val="pct50"/>') +
+    paragraph('Blend20', '<w:shd w:val="pct20" w:color="FF0000" w:fill="0000FF"/>');
+  const doc = parseFlow(buildDocxFixture(body));
+  const [grey, blend] = paragraphsIn(bodyBlocks(doc));
+  assert('pct50 blends black over white to #808080', grey?.style.backgroundColor?.toLowerCase() === '#808080', String(grey?.style.backgroundColor));
+  assert('pct20 blends FF0000 over 0000FF to #3300cc', blend?.style.backgroundColor?.toLowerCase() === '#3300cc', String(blend?.style.backgroundColor));
+  assertIrSound(doc, assert, 'shd pctNN');
+}
+
+function clauseParagraphMarkListStyle(assert: Assert): void {
+  const numbering = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:numbering ${WML_NS}>
+  <w:abstractNum w:abstractNumId="0">
+    <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:rPr><w:color w:val="C00000"/></w:rPr></w:lvl>
+  </w:abstractNum>
+  <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+</w:numbering>`;
+  const body =
+    `<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:rPr><w:b/><w:sz w:val="28"/><w:color w:val="00FF00"/></w:rPr></w:pPr><w:r><w:t>Item</w:t></w:r></w:p>`;
+  const doc = parseFlow(buildDocxFixture(body, { 'word/numbering.xml': numbering }, [['rIdNum', NUMBERING_TYPE, 'numbering.xml']]));
+  const p = paragraphsIn(bodyBlocks(doc))[0];
+  assert('pPr/rPr supplies bold & 14pt to list marker', p?.list?.markerStyle?.bold === true && near(p?.list?.markerStyle?.fontSizePt, 14));
+  assert('explicit level color (#c00000) beats pPr/rPr color', p?.list?.markerStyle?.color?.toLowerCase() === '#c00000', String(p?.list?.markerStyle?.color));
+  assertIrSound(doc, assert, 'pPr/rPr list marker');
+}
+
+// ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
 
@@ -851,6 +1271,21 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   { id: 'OMML-§22.1', specRef: 'ECMA-376 Part 1 §22.1 (OMML)', title: 'Office Math display equations to sanitized MathML', run: clauseOmml },
   { id: 'Security', specRef: 'OWASP-style output & URI hardening', title: 'UNSAFE_HREF rejection, HTML escaping, MathML script stripping', run: clauseSecurity },
   { id: 'Paginate', specRef: 'Paginator line split, widowControl, continuous multi-column slicing', title: 'Line-level paragraph splitting and IEEE continuous column slices', run: clausePaginate },
+  { id: 'ISO-29500-Strict', specRef: 'ISO/IEC 29500 Strict OOXML', title: 'Strict purl.oclc.org namespaces & relationships parse verified with Transitional-equivalent IR', run: clauseIso29500Strict },
+  { id: 'WML-§17.3.1.40', specRef: 'ECMA-376 Part 1 §17.3.1.40', title: 'w:contextualSpacing collapses gap between same-style paragraphs only', run: clauseContextualSpacing },
+  { id: 'WML-§17.3.1.12', specRef: 'ECMA-376 Part 1 §17.3.1.12', title: 'Logical w:ind/@w:start and @w:end indents', run: clauseIndStartEnd },
+  { id: 'WML-§17.18.10', specRef: 'ECMA-376 Part 1 §17.18.10', title: 'ST_Border nil suppresses inherited paragraph and table borders', run: clauseBorderNil },
+  { id: 'WML-§17.11.12', specRef: 'ECMA-376 Part 1 §17.11.12', title: 'w:footnotePr / w:endnotePr chicago, lowerGreek, numStart, numRestart eachSect', run: clauseFootnotePr },
+  { id: 'WML-§17.3.2.28', specRef: 'ECMA-376 Part 1 §17.3.2.28', title: 'w:position baseline shift, w:framePr drop cap, w:defaultTabStop', run: clausePositionDropCap },
+  { id: 'MCE-Part3-§10', specRef: 'ECMA-376 Part 3 §10', title: 'mc:Ignorable extension namespaces suppress UNSUPPORTED_ELEMENT noise', run: clauseMcIgnorable },
+  { id: 'IEEE-Continuous-Layout', specRef: 'IEEE two-column academic paper corpus', title: 'ieee-two-column-paper.docx page-sheet: 1 page, 2 column bodies, math/chart/table/footnote/footer tab', run: clauseIeeeContinuousLayout },
+  { id: 'WML-§17.4.60', specRef: 'ECMA-376 Part 1 §17.4.59–60', title: 'w:tblStyleRowBandSize and w:tblStyleColBandSize multi-row/col table banding', run: clauseTableBandSize },
+  { id: 'WML-§17.3.1.5', specRef: 'ECMA-376 Part 1 §17.3.1.5', title: 'w:pBdr/w:between unified frame merging across consecutive matching paragraphs', run: clauseParagraphBetweenBorder },
+  { id: 'WML-§17.3.1.33', specRef: 'ECMA-376 Part 1 §17.3.1.33', title: 'w:spacing beforeAutospacing and afterAutospacing defaults vs explicit overrides', run: clauseAutoSpacing },
+  { id: 'WML-§17.3.2.CS', specRef: 'ECMA-376 Part 1 §17.3.2.2/17/39', title: 'Complex-script run properties w:bCs, w:iCs, w:szCs on RTL runs', run: clauseComplexScriptRunProps },
+  { id: 'WML-§17.3.2.44', specRef: 'ECMA-376 Part 1 §17.3.2.44', title: 'w:webHidden omits web-hidden runs like w:vanish', run: clauseWebHidden },
+  { id: 'WML-§17.3.1.31', specRef: 'ECMA-376 Part 1 §17.3.1.31', title: 'w:shd pctNN pattern tint blending across foreground/background colors', run: clauseShadingPatternBlend },
+  { id: 'WML-§17.3.1.29', specRef: 'ECMA-376 Part 1 §17.3.1.29', title: 'w:pPr/w:rPr paragraph-mark formatting inherited beneath list marker rPr', run: clauseParagraphMarkListStyle },
 ];
 
 // ---------------------------------------------------------------------------
@@ -873,7 +1308,9 @@ function runClause(def: ClauseDefinition): SpecClauseResult {
 }
 
 /** Runs every ECMA-376 conformance clause and returns a structured report (never throws). */
-export function runSpecCompliance(): SpecComplianceReport {
+export function runSpecCompliance(_options: { readonly silent?: boolean } = {}): SpecComplianceReport {
+  // The function itself never prints; `silent` is accepted for callers that pass it and the
+  // scorecard is printed only by the CLI entry point below.
   const clauses = SPEC_CLAUSES.map(runClause);
   const passedCount = clauses.filter((c) => c.passed).length;
   return {

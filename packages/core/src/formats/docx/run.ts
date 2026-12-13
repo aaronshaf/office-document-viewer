@@ -6,7 +6,7 @@ import type { DocxContext } from './context.js';
 import { parseDrawing, parseOleObject, parseVmlPicture } from './drawing.js';
 import { addInstruction, beginField, emitInline, endField, separateField } from './fields.js';
 import { formatNumber, normalizeBullet } from './numbering.js';
-import { parseRunProps, resolveRunStyle } from './styles.js';
+import { applyComplexScriptStyle, type ComplexScriptOverrides, parseRunProps, resolveRunStyle } from './styles.js';
 
 /** Per-paragraph state shared with runs. */
 export interface ParagraphState {
@@ -38,9 +38,19 @@ export function pickAlternateContent(el: XmlElement): XmlElement | undefined {
   return fallback ?? choices[0];
 }
 
-function styleForText(base: RunStyle, text: string, eastAsia: string | undefined, cs: string | undefined): RunStyle {
+function styleForText(
+  base: RunStyle,
+  text: string,
+  eastAsia: string | undefined,
+  cs: string | undefined,
+  csOverrides?: ComplexScriptOverrides,
+): RunStyle {
   if (eastAsia !== undefined && CJK_RE.test(text)) return { ...base, fontFamily: eastAsia };
-  if (cs !== undefined && CS_RE.test(text)) return { ...base, fontFamily: cs };
+  if (CS_RE.test(text)) {
+    // §17.3.2: complex-script characters take `bCs` / `iCs` / `szCs` (an RTL run already has them applied).
+    const styled = base.direction === 'rtl' ? base : applyComplexScriptStyle(base, csOverrides);
+    return cs !== undefined ? { ...styled, fontFamily: cs } : styled;
+  }
   return base;
 }
 
@@ -164,7 +174,7 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
     emitInline(ctx, out, {
       kind: 'text',
       text,
-      style: styleForText(resolved.style, text, resolved.eastAsiaFont, resolved.csFont),
+      style: styleForText(resolved.style, text, resolved.eastAsiaFont, resolved.csFont, resolved.cs),
       ...(ps.revision !== undefined ? { revision: ps.revision } : {}),
       ...commentAnchor(ctx),
     });

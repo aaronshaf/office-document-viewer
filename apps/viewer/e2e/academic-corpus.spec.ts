@@ -320,4 +320,88 @@ test.describe('academic corpus', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
   });
+
+  test('ieee-two-column-paper.docx — two-column academic paper in page-sheet and paginated modes, axe', async ({
+    page,
+  }) => {
+    const stage = await openDocument(page, 'ieee-two-column-paper.docx');
+
+    await openInspector(page);
+    await expect(page.getByTestId('integrity-badge')).toContainText('Verified Integrity');
+
+    const telemetry = page.getByTestId('academic-telemetry');
+    const metric = (label: string) =>
+      telemetry.locator('> div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd');
+    await expect(metric('Equations')).toHaveText('1');
+    await expect(metric('Tables')).toHaveText('1');
+    await expect(metric('Figures')).toHaveText('1');
+    await expect(metric('Footnotes')).toHaveText('1');
+
+    // Page-Sheet mode: one continuous page holding a full-width section and a two-column section.
+    await page.getByRole('button', { name: 'Page-Sheet', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Page-Sheet', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    const pages = stage.locator('.odv-page');
+    await expect(pages).toHaveCount(1);
+    const sectionBodies = pages.first().locator('.odv-section-body');
+    await expect(sectionBodies).toHaveCount(2);
+
+    const twoColumnBody = sectionBodies.nth(1);
+    await expect(twoColumnBody).toHaveAttribute('style', /column-count:\s*2/);
+    await expect(twoColumnBody).toHaveAttribute('style', /column-rule/);
+
+    await expect(stage.locator('math').first()).toBeVisible();
+    await expect(stage.locator('.odv-chart svg').first()).toBeVisible();
+    await expect(stage.locator('table.odv-table').first()).toBeVisible();
+
+    // Paginated mode: Page 1 keeps the full-width Title/Abstract and the two-column body together.
+    await page.getByRole('button', { name: 'Paginated', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Paginated', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const page1 = stage.locator('.odv-page[data-page-number="1"]');
+    await expect(page1).toBeVisible();
+    await expect(page1.locator('.odv-section-body')).toHaveCount(2);
+
+    await expectNoSeriousAxeViolations(page, 'ieee-two-column-paper.docx');
+  });
+
+  test('bme-engineering-thesis.docx — print button, Ctrl+F find, table CSV and BibTeX copy, axe', async ({
+    page,
+  }) => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await openDocument(page, 'bme-engineering-thesis.docx');
+
+    await expect(page.getByTestId('print-button')).toBeVisible();
+
+    await page.keyboard.press('Control+f');
+    const findInput = page.getByRole('searchbox', { name: 'Find in document' });
+    await expect(findInput).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(findInput).not.toBeFocused();
+    await expect(findInput).toHaveValue('');
+
+    const sidebar = page.getByRole('complementary', { name: 'Document outline' });
+    await sidebar.getByRole('tab', { name: /^Index \(\d+\)$/ }).click();
+    const csvButton = page.locator('[data-testid="copy-table-csv"]').first();
+    await expect(csvButton).toHaveAttribute('aria-label', /^Copy Table \d+ as CSV$/);
+    await csvButton.click();
+    await expect(page.getByText(/^Copied Table \d+ CSV$/)).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toMatch(/\S/);
+
+    await openInspector(page);
+    await page.getByTestId('copy-bibtex').click();
+    await expect(page.getByTestId('integrity-badge').getByText('Copied BibTeX')).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toMatch(/^@misc\{/);
+
+    await expectNoSeriousAxeViolations(page, 'bme-engineering-thesis.docx with index and inspector');
+  });
 });

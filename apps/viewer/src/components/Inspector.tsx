@@ -8,6 +8,24 @@ import {
 } from '@office-document-viewer/core';
 import { buildFontPlan } from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
+import { formatApaCitation, formatBibTeX } from '../lib/citation';
+
+/** Writes text to the clipboard, falling back to a hidden textarea when the async API is unavailable. */
+async function writeClipboard(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.left = '-9999px';
+    document.body.appendChild(textarea);
+    textarea.select();
+    document.execCommand('copy');
+    document.body.removeChild(textarea);
+  }
+}
 
 export interface InspectorProps {
   readonly doc: OfficeDocumentIR;
@@ -242,6 +260,14 @@ export function Inspector({
     }, 2000);
   }, [doc, integrity]);
 
+  const copyCitation = useCallback(async (text: string, announcement: string) => {
+    await writeClipboard(text);
+    setCopyAnnounced(announcement);
+    window.setTimeout(() => {
+      setCopyAnnounced('');
+    }, 2000);
+  }, []);
+
   const downloadMarkdown = useCallback(() => {
     if (markdownForExport === null) {
       return;
@@ -307,6 +333,26 @@ export function Inspector({
                 }}
               >
                 Copy Summary
+              </button>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                data-testid="copy-bibtex"
+                onClick={() => {
+                  void copyCitation(formatBibTeX(doc, documentTitle), 'Copied BibTeX');
+                }}
+              >
+                Copy BibTeX
+              </button>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                data-testid="copy-apa"
+                onClick={() => {
+                  void copyCitation(formatApaCitation(doc, documentTitle), 'Copied APA');
+                }}
+              >
+                Copy APA
               </button>
               {markdownForExport !== null && (
                 <>

@@ -262,6 +262,8 @@ export interface ParagraphStyle {
   readonly firstLineIndentPt?: number;
   readonly backgroundColor?: string;
   readonly borders?: BoxBorders;
+  /** `w:pBdr/w:between` (§17.3.1.5): rule drawn between consecutive paragraphs sharing identical borders. */
+  readonly borderBetween?: BorderEdge;
   readonly direction?: 'ltr' | 'rtl';
   readonly tabStops?: readonly TabStop[];
   /** `w:contextualSpacing`: spacing between adjacent paragraphs of the same style is suppressed. */

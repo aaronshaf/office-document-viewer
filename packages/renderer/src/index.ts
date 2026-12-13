@@ -1,9 +1,13 @@
-import type { OfficeDocumentIR } from '@office-document-viewer/core';
-import { createHeuristicMeasureAdapter, paginateDocument } from '@office-document-viewer/paginator';
+import type { FlowDocumentIR, OfficeDocumentIR } from '@office-document-viewer/core';
+import {
+  createDomMeasureAdapter,
+  createHeuristicMeasureAdapter,
+  paginateDocument,
+} from '@office-document-viewer/paginator';
 
 import { AssetRegistry } from './assets.js';
 import { getBaseStylesheet } from './css.js';
-import { loadEmbeddedFonts } from './fonts.js';
+import { loadEmbeddedFonts, loadEmbeddedFontsWithReady } from './fonts.js';
 import {
   type OutlineItem,
   type RenderHtmlResult,
@@ -18,12 +22,20 @@ export { renderChartToSvg } from './chart.js';
 export { AssetRegistry } from './assets.js';
 export type { UrlAdapter } from './assets.js';
 export {
+  buildEmbeddedFontFaceCss,
   buildFontPlan,
   loadEmbeddedFonts,
+  loadEmbeddedFontsWithReady,
   resolveFontStack,
   resolveFontStackFromDescriptor,
 } from './fonts.js';
-export type { FontFaceFactory, FontLoadCleanup, FontPlanEntry, FontPlanSource } from './fonts.js';
+export type {
+  FontFaceFactory,
+  FontLoadCleanup,
+  FontLoadWithReady,
+  FontPlanEntry,
+  FontPlanSource,
+} from './fonts.js';
 export {
   type OutlineItem,
   type RenderHtmlResult,
@@ -61,6 +73,25 @@ function createDocumentId(): string {
   return `odv-doc-${String(Date.now())}`;
 }
 
+type MeasureMode = NonNullable<RenderOptions['measureMode']>;
+
+function paginateForMount(doc: FlowDocumentIR, measureMode?: MeasureMode) {
+  const useDom =
+    measureMode === 'dom' ||
+    ((measureMode ?? 'auto') === 'auto' &&
+      typeof document !== 'undefined' &&
+      document.body !== null);
+  if (useDom && typeof document !== 'undefined') {
+    const adapter = createDomMeasureAdapter(document);
+    try {
+      return paginateDocument(doc, adapter);
+    } finally {
+      adapter.dispose();
+    }
+  }
+  return paginateDocument(doc, createHeuristicMeasureAdapter());
+}
+
 /**
  * Mounts a document into a DOM container with styles, assets, and embedded fonts.
  */
@@ -78,11 +109,10 @@ export function mountDocument(
 
   ensureBaseStylesInjected(theme);
 
-  const paginated =
-    options.paginated ??
-    (mode === 'paginated' && doc.kind === 'flow'
-      ? paginateDocument(doc, createHeuristicMeasureAdapter())
-      : undefined);
+  const needsAutoPagination =
+    mode === 'paginated' && doc.kind === 'flow' && options.paginated === undefined;
+
+  const paginated = options.paginated ?? (needsAutoPagination ? paginateForMount(doc, options.measureMode) : undefined);
 
   const renderOpts: RenderOptions = {
     ...options,
@@ -97,12 +127,25 @@ export function mountDocument(
   container.classList.add('odv-root', modeRootClass(mode));
   container.innerHTML = html;
 
-  const fontCleanup = loadEmbeddedFonts(doc);
+  let disposed = false;
+  const fontHandle = loadEmbeddedFontsWithReady(doc);
+
+  if (needsAutoPagination) {
+    void fontHandle.ready.then((loadedAny) => {
+      if (!loadedAny || disposed) {
+        return;
+      }
+      const repaginated = paginateForMount(doc, options.measureMode);
+      const updated = renderDocumentToHtml(doc, { ...renderOpts, paginated: repaginated });
+      container.innerHTML = updated.html;
+    });
+  }
 
   return {
     outline,
     dispose(): void {
-      fontCleanup();
+      disposed = true;
+      fontHandle.cleanup();
       registry.releaseDocument(docId);
       container.replaceChildren();
       container.classList.remove('odv-root', modeRootClass(mode));

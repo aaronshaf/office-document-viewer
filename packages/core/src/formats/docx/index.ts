@@ -26,7 +26,7 @@ import { canonicalNamespace, childElements, firstChild, getAttr, parseXml, textC
 import { parseFontTable } from '../ooxml/fonts.js';
 import { parseTheme, type Theme } from '../ooxml/theme.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
-import { applyContextualSpacing, parseBlockChildren, parseCellBlocks, type BlockSink } from './blocks.js';
+import { applyBetweenBorders, applyContextualSpacing, parseBlockChildren, parseCellBlocks, type BlockSink } from './blocks.js';
 import type { DocxContext, NoteProps } from './context.js';
 import { withPart } from './context.js';
 import { EMPTY_NUMBERING, NumberingState, parseNumbering } from './numbering.js';
@@ -167,6 +167,7 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
   };
   parseBlockChildren(body, ctx, sink);
   applyContextualSpacing(allBlocks);
+  applyBetweenBorders(allBlocks);
 
   const slices: Array<{ blocks: BlockNode[]; sectPr: XmlElement | undefined }> = [];
   let start = 0;
