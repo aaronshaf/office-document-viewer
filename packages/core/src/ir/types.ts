@@ -119,6 +119,10 @@ export interface RunStyle {
   readonly textEffect?: 'shadow' | 'outline' | 'emboss' | 'imprint';
   /** `w:webHidden` (§17.3.2.44): hidden in web-layout (reflow) view, visible in print/page-sheet layout (e.g. TOC page numbers). */
   readonly webHidden?: boolean;
+  /** `w:em/@w:val` (§17.3.2.9): emphasis mark drawn over/under each character (`dot` / `comma` / `circle` / `underDot`). */
+  readonly emphasisMark?: 'dot' | 'comma' | 'circle' | 'underDot';
+  /** `w:kern/@w:val` (§17.3.2.19): font kerning threshold in pt (`0` disables kerning; `> 0` enables at or above this size). */
+  readonly kerningPt?: number;
 }
 
 export interface RunRevision {
@@ -247,6 +251,8 @@ export interface ChartNode {
   readonly widthPt?: number;
   readonly heightPt?: number;
   readonly alt: string;
+  /** `c:dLbls` (§21.2.2.49): show numeric/percent value labels directly on plotted points, bars, or slices. */
+  readonly showDataLabels?: boolean;
 }
 
 export type InlineNode =
@@ -301,6 +307,10 @@ export interface ParagraphStyle {
   readonly suppressHyphens?: boolean;
   /** `w:textAlignment` (§17.3.1.39): vertical alignment of text on each line when fonts/sizes differ. */
   readonly textVerticalAlign?: 'top' | 'center' | 'baseline' | 'bottom' | 'auto';
+  /** `w:wordWrap/@w:val="0"` (§17.3.1.45): disable word-boundary wrapping (allow mid-word line breaks). Only present when false. */
+  readonly wordWrap?: boolean;
+  /** `w:suppressLineNumbers` (§17.3.1.38): omit margin line numbers on this paragraph even when section line numbering is active. */
+  readonly suppressLineNumbers?: boolean;
 }
 
 export interface ListItemMeta {
@@ -341,6 +351,8 @@ export interface TableCell {
   readonly diagonalDown?: BorderEdge;
   /** Diagonal border from top-right to bottom-left (`w:tr2bl`). */
   readonly diagonalUp?: BorderEdge;
+  /** `w:tcPr/w:hideMark` (§17.4.18): ignore end-of-cell paragraph mark height when the cell is otherwise empty. */
+  readonly hideMark?: boolean;
   readonly blocks: readonly BlockNode[];
 }
 

@@ -374,6 +374,35 @@ function runStyleCss(
   } else if (style.bidiOverride) {
     parts.push('unicode-bidi: bidi-override');
   }
+  if (style.emphasisMark !== undefined) {
+    switch (style.emphasisMark) {
+      case 'dot':
+        parts.push('text-emphasis-style: filled dot');
+        break;
+      case 'circle':
+        parts.push('text-emphasis-style: filled circle');
+        break;
+      case 'comma':
+        parts.push('text-emphasis-style: filled sesame');
+        break;
+      case 'underDot':
+        parts.push('text-emphasis-style: filled dot', 'text-emphasis-position: under right');
+        break;
+      default: {
+        const _exhaustive: never = style.emphasisMark;
+        void _exhaustive;
+      }
+    }
+  }
+  if (style.kerningPt === 0) {
+    parts.push('font-kerning: none');
+  } else if (
+    style.kerningPt !== undefined &&
+    style.kerningPt > 0 &&
+    (style.fontSizePt ?? 11) >= style.kerningPt
+  ) {
+    parts.push('font-kerning: normal');
+  }
   return parts.join('; ');
 }
 
@@ -442,6 +471,9 @@ function paragraphStyleCss(style: ParagraphStyle): string {
   if (style.direction !== undefined) {
     parts.push(`direction: ${style.direction}`);
   }
+  if (style.wordWrap === false) {
+    parts.push('word-break: break-all');
+  }
   return parts.join('; ');
 }
 
@@ -459,10 +491,10 @@ interface RenderContext {
   readonly fonts: readonly FontDescriptor[];
   readonly theme: OdvTheme;
   readonly showMarkup: boolean;
-  readonly pageNumber?: number;
-  readonly totalPages?: number;
+  pageNumber?: number;
+  totalPages?: number;
   /** §17.6.12 `pgNumType/@fmt` of the enclosing section, applied to PAGE / NUMPAGES field results. */
-  readonly pageNumberFormat?: string | undefined;
+  pageNumberFormat?: string | undefined;
   outline: OutlineItem[];
   headingSlugCounts: Map<string, number>;
   seenCommentRefs: Set<string>;
@@ -471,6 +503,12 @@ interface RenderContext {
   /** Table cell (or other block) with explicit light fill — dark text stays legible in dark theme. */
   containerHasLightBg: boolean;
   inlineContainerHasLightBg: boolean;
+  lineNumbering?: PageSetup['lineNumbering'];
+  lineNumberCounter: number;
+  lineNumbersEnabled: boolean;
+  bodyLineNumbersActive: boolean;
+  inHeaderFooter: boolean;
+  tableCellDepth: number;
 }
 
 /** §17.3.2.20 `w:lang` values: a BCP-47 tag (language subtag plus optional script/region/variant subtags). */
@@ -579,7 +617,11 @@ function paragraphHasTabLeader(paragraph: ParagraphBlock): boolean {
     if (child.kind !== 'tab') {
       continue;
     }
-    if (isTabLeaderKind(stops[tabIndex]?.leader)) {
+    const stop = stops[tabIndex];
+    if (isTabLeaderKind(stop?.leader)) {
+      return true;
+    }
+    if (stop?.alignment === 'right' || stop?.alignment === 'center') {
       return true;
     }
     tabIndex += 1;
@@ -686,7 +728,11 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       if (leader !== undefined) {
         return `<span class="odv-inline-tab odv-tab-leader-${leader}${wh}" aria-hidden="true"></span>`;
       }
-      if (node.alignment === 'right' || node.alignment === 'center') {
+      const effectiveAlign = node.alignment ?? stop?.alignment;
+      if (
+        leader === undefined &&
+        (effectiveAlign === 'right' || effectiveAlign === 'center')
+      ) {
         return `<span class="odv-inline-tab odv-tab-spacer${wh}" aria-hidden="true"></span>`;
       }
       return `<span class="odv-inline-tab${wh}" aria-hidden="true"> </span>`;
@@ -794,10 +840,76 @@ function paragraphClassAttr(paragraph: ParagraphBlock): string {
   return classes.join(' ');
 }
 
+function shouldShowMarginLineNumber(ln: NonNullable<PageSetup['lineNumbering']>, n: number): boolean {
+  return ln.countBy === 1 || (n > 0 && n % ln.countBy === 0);
+}
+
+function paragraphLineNumberAttrs(p: ParagraphBlock, ctx: RenderContext): { classSuffix: string; dataAttr: string } {
+  if (
+    !ctx.lineNumbersEnabled ||
+    !ctx.bodyLineNumbersActive ||
+    ctx.inHeaderFooter ||
+    ctx.tableCellDepth > 0 ||
+    ctx.lineNumbering === undefined ||
+    p.style.suppressLineNumbers === true
+  ) {
+    return { classSuffix: '', dataAttr: '' };
+  }
+  const ln = ctx.lineNumbering;
+  const n = ctx.lineNumberCounter;
+  ctx.lineNumberCounter += 1;
+  if (!shouldShowMarginLineNumber(ln, n)) {
+    return { classSuffix: '', dataAttr: '' };
+  }
+  return {
+    classSuffix: ' odv-line-numbered',
+    dataAttr: ` data-line-number="${n}"`,
+  };
+}
+
+function syncLineNumberingState(
+  ctx: RenderContext,
+  pageSetup: PageSetup,
+  event: 'section' | 'page',
+): void {
+  const ln = pageSetup.lineNumbering;
+  if (ln === undefined) {
+    ctx.lineNumbering = undefined;
+    ctx.lineNumbersEnabled = false;
+    return;
+  }
+  const hadActiveLn = ctx.lineNumbering !== undefined;
+  ctx.lineNumbering = ln;
+  ctx.lineNumbersEnabled = true;
+  const restart = ln.restart;
+  if (event === 'page' && restart === 'newPage') {
+    ctx.lineNumberCounter = ln.start;
+    return;
+  }
+  if (event === 'section') {
+    if (restart === 'continuous' && hadActiveLn) {
+      return;
+    }
+    if (restart === 'newSection' || restart === 'newPage' || !hadActiveLn) {
+      ctx.lineNumberCounter = ln.start;
+    }
+  }
+}
+
+function withBodyLineNumbers<T>(ctx: RenderContext, run: () => T): T {
+  const prev = ctx.bodyLineNumbersActive;
+  ctx.bodyLineNumbersActive = ctx.lineNumbersEnabled;
+  const result = run();
+  ctx.bodyLineNumbersActive = prev;
+  return result;
+}
+
 function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
   const inner = renderParagraphInlines(p, ctx);
   const body = inner.length === 0 ? '<br />' : inner;
   const className = paragraphClassAttr(p);
+  const { classSuffix: lineClassSuffix, dataAttr: lineDataAttr } = paragraphLineNumberAttrs(p, ctx);
+  const fullClassName = `${className}${lineClassSuffix}`;
 
   if (p.headingLevel !== undefined) {
     const plain = extractPlainText(p.children);
@@ -816,11 +928,28 @@ function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
       marker !== undefined && marker.length > 0
         ? `<span class="odv-heading-marker" aria-hidden="true">${escapeHtml(marker)} </span>`
         : '';
-    return `<h${level} id="${escapeAttr(id)}" class="${className}"${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${markerHtml}${body}</h${level}>`;
+    return `<h${level} id="${escapeAttr(id)}" class="${fullClassName}"${lineDataAttr}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${markerHtml}${body}</h${level}>`;
   }
 
   const pCss = paragraphStyleCss(p.style);
-  return `<p class="${className}"${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${body}</p>`;
+  return `<p class="${fullClassName}"${lineDataAttr}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${body}</p>`;
+}
+
+function cellHideMarkEmptyContent(cell: Extract<BlockNode, { kind: 'table' }>['rows'][number]['cells'][number]): boolean {
+  if (cell.hideMark !== true) {
+    return false;
+  }
+  if (cell.blocks.length !== 1) {
+    return false;
+  }
+  const block = cell.blocks[0];
+  if (block === undefined || block.kind !== 'paragraph') {
+    return false;
+  }
+  if (block.children.length === 0) {
+    return true;
+  }
+  return block.children.every((child) => child.kind === 'text' && child.text.length === 0);
 }
 
 function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderContext): string {
@@ -893,7 +1022,14 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
         if (cell.noWrap === true) {
           cellStyle['white-space'] = 'nowrap';
         }
-        const cellClass = cell.textDirection === 'btLr' ? ' class="odv-cell-btlr"' : '';
+        const cellClasses: string[] = [];
+        if (cell.textDirection === 'btLr') {
+          cellClasses.push('odv-cell-btlr');
+        }
+        if (cell.hideMark === true) {
+          cellClasses.push('odv-cell-hide-mark');
+        }
+        const cellClass = cellClasses.length > 0 ? ` class="${cellClasses.join(' ')}"` : '';
         const colspan = cell.colSpan > 1 ? ` colspan="${cell.colSpan}"` : '';
         const rowspan = cell.rowSpan > 1 ? ` rowspan="${cell.rowSpan}"` : '';
         const prevContainer = ctx.containerHasLightBg;
@@ -901,7 +1037,10 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
         if (cellBg !== undefined && isLightHexColor(cellBg)) {
           ctx.containerHasLightBg = true;
         }
-        const content = renderBlocks(cell.blocks, ctx);
+        const prevCellDepth = ctx.tableCellDepth;
+        ctx.tableCellDepth += 1;
+        const content = cellHideMarkEmptyContent(cell) ? '' : renderBlocks(cell.blocks, ctx);
+        ctx.tableCellDepth = prevCellDepth;
         ctx.containerHasLightBg = prevContainer;
         return `<${cellTag}${cellClass}${colspan}${rowspan}${styleAttr(cellStyle)}>${content}</${cellTag}>`;
       })
@@ -1150,7 +1289,11 @@ function renderHeaderFooter(
     return '';
   }
   const tag = className === 'odv-header' ? 'header' : 'footer';
-  return `<${tag} class="${className}">${renderBlocks(blocks, ctx)}</${tag}>`;
+  const prev = ctx.inHeaderFooter;
+  ctx.inHeaderFooter = true;
+  const inner = renderBlocks(blocks, ctx);
+  ctx.inHeaderFooter = prev;
+  return `<${tag} class="${className}">${inner}</${tag}>`;
 }
 
 function sectionPageBoxStyle(mode: RenderMode, pageSetup: PageSetup, ctx: RenderContext): string {
@@ -1273,8 +1416,9 @@ function renderGroupedFlowSections(
       : '';
   const bodies = sections
     .map((section) => {
+      syncLineNumberingState(ctx, section.pageSetup, 'section');
       const columnsStyle = sectionColumnsStyle(section.pageSetup);
-      const body = renderBlocks(section.blocks, ctx);
+      const body = withBodyLineNumbers(ctx, () => renderBlocks(section.blocks, ctx));
       return `<div class="odv-section-body"${styleAttr(cssDeclToRecord(columnsStyle))}>${body}</div>`;
     })
     .join('');
@@ -1317,7 +1461,8 @@ function renderFlowSection(
         )
       : '';
 
-  const body = renderBlocks(section.blocks, ctx);
+  syncLineNumberingState(ctx, section.pageSetup, 'section');
+  const body = withBodyLineNumbers(ctx, () => renderBlocks(section.blocks, ctx));
   const bodyWrapper = `<div class="odv-section-body"${styleAttr(cssDeclToRecord(columnsStyle))}>${body}</div>`;
 
   if (mode === 'page-sheet' || mode === 'paginated') {
@@ -1455,12 +1600,20 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
       sectionPageCounts.set(page.sectionId, pageIndexInSection + 1);
 
       const sourceSection = sectionMap.get(page.sectionId);
-      const pageCtx: RenderContext = {
-        ...ctx,
-        pageNumber: page.pageNumber,
-        totalPages: page.totalPages,
-        pageNumberFormat: sourceSection?.pageSetup.pageNumberFormat ?? page.pageSetup.pageNumberFormat,
-      };
+      if (pageIndexInSection === 0) {
+        syncLineNumberingState(ctx, sourceSection?.pageSetup ?? page.pageSetup, 'section');
+      }
+      syncLineNumberingState(ctx, page.pageSetup, 'page');
+
+      const savedPageNumber = ctx.pageNumber;
+      const savedTotalPages = ctx.totalPages;
+      const savedPageNumberFormat = ctx.pageNumberFormat;
+      ctx.pageNumber = page.pageNumber;
+      ctx.totalPages = page.totalPages;
+      ctx.pageNumberFormat =
+        sourceSection?.pageSetup.pageNumberFormat ?? page.pageSetup.pageNumberFormat;
+
+      const pageCtx: RenderContext = ctx;
       const header = renderHeaderFooter(
         selectHeaderFooterBlocks(
           sourceSection?.header,
@@ -1483,7 +1636,7 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
       );
 
       const pageBoxStyle = sectionPageBoxStyle('paginated', page.pageSetup, ctx);
-      const bodyWrapper =
+      const bodyWrapper = withBodyLineNumbers(ctx, () =>
         page.slices !== undefined && page.slices.length > 0
           ? page.slices
               .map((slice) => {
@@ -1496,11 +1649,28 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
               const columnsStyle = sectionColumnsStyle(page.pageSetup);
               const bodyContent = renderBlocks(page.blocks, pageCtx);
               return `<div class="odv-section-body"${styleAttr(cssDeclToRecord(columnsStyle))}>${bodyContent}</div>`;
-            })();
+            })(),
+      );
       const footnotesHtml = renderPageFootnotes(page.footnoteIds, footnotes, pageCtx);
-      return `<div class="odv-page" data-page-number="${page.pageNumber}" data-total-pages="${page.totalPages}" aria-label="Page ${page.pageNumber} of ${page.totalPages}"${styleAttr(
+      const pageHtml = `<div class="odv-page" data-page-number="${page.pageNumber}" data-total-pages="${page.totalPages}" aria-label="Page ${page.pageNumber} of ${page.totalPages}"${styleAttr(
         cssDeclToRecord(pageBoxStyle),
       )}>${header}${bodyWrapper}${footnotesHtml}${footer}</div>`;
+      if (savedPageNumber === undefined) {
+        delete ctx.pageNumber;
+      } else {
+        ctx.pageNumber = savedPageNumber;
+      }
+      if (savedTotalPages === undefined) {
+        delete ctx.totalPages;
+      } else {
+        ctx.totalPages = savedTotalPages;
+      }
+      if (savedPageNumberFormat === undefined) {
+        delete ctx.pageNumberFormat;
+      } else {
+        ctx.pageNumberFormat = savedPageNumberFormat;
+      }
+      return pageHtml;
     })
     .join('');
   return `<div class="odv-mode-paginated"${langAttr(doc.source.metadata.language)}>${pages}</div>`;
@@ -1673,6 +1843,11 @@ function createContext(
     paragraphTabIndex: 0,
     containerHasLightBg: false,
     inlineContainerHasLightBg: false,
+    lineNumberCounter: 0,
+    lineNumbersEnabled: false,
+    bodyLineNumbersActive: false,
+    inHeaderFooter: false,
+    tableCellDepth: 0,
   };
 }
 

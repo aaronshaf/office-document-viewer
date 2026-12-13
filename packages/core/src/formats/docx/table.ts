@@ -419,6 +419,7 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
       const textDirection = dirRaw === 'tbRl' || dirRaw === 'tbRlV' ? 'tbRl' : dirRaw === 'btLr' ? 'btLr' : undefined;
       const width = widthOf(wChild(tcPr, 'tcW'));
       const noWrap = parseToggleAttr(wChild(tcPr, 'noWrap')) === 'on';
+      const hideMark = parseToggleAttr(wChild(tcPr, 'hideMark')) === 'on';
 
       ctx.table = layer;
       let blocks: BlockNode[];
@@ -441,6 +442,7 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
         ...(verticalAlign !== undefined ? { verticalAlign } : {}),
         ...(textDirection !== undefined ? { textDirection } : {}),
         ...(noWrap ? { noWrap: true } : {}),
+        ...(hideMark ? { hideMark: true } : {}),
       };
       const builder: CellBuilder = { cell, rowIdx, gridStart: col, tcBorders, cond };
       row.cells.push(builder);

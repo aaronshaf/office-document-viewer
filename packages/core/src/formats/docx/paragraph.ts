@@ -239,6 +239,8 @@ function runStylesEqual(a: RunStyle, b: RunStyle): boolean {
     a.textScalePct === b.textScalePct &&
     a.textEffect === b.textEffect &&
     a.webHidden === b.webHidden &&
+    a.emphasisMark === b.emphasisMark &&
+    a.kerningPt === b.kerningPt &&
     borderEdgesEqual(a.border, b.border)
   );
 }

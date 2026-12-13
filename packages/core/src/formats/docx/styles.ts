@@ -75,6 +75,10 @@ export interface RunProps {
   emboss?: Toggle;
   /** `w:imprint` (§17.3.2.17). */
   imprint?: Toggle;
+  /** `w:em/@w:val` (§17.3.2.9); `'none'` is kept so a later layer can cancel an inherited mark. */
+  emphasisMark?: NonNullable<RunStyle['emphasisMark']> | 'none';
+  /** `w:kern/@w:val` (§17.3.2.19) in pt (half-points / 2, clamped to 0..1638); 0 is kept so a later layer can disable inherited kerning. */
+  kerningPt?: number;
 }
 
 /** `w:pBdr`: the four box edges plus `w:between` (§17.3.1.5), the rule drawn between consecutive bordered paragraphs. */
@@ -115,6 +119,10 @@ export interface ParaProps {
   suppressHyphens?: boolean;
   /** `w:textAlignment` (§17.3.1.39). */
   textVerticalAlign?: NonNullable<ParagraphStyle['textVerticalAlign']>;
+  /** `w:wordWrap` (§17.3.1.45): `false` allows mid-word line breaks; `true` is Word's default. */
+  wordWrap?: boolean;
+  /** `w:suppressLineNumbers` (§17.3.1.38). */
+  suppressLineNumbers?: boolean;
   numPr?: NumPr;
   /** Keyed by position; `clear` entries cancel inherited stops and are dropped by `toParagraphStyle`. */
   tabStops?: ParaTab[];
@@ -554,6 +562,14 @@ export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefi
     if (el !== undefined) out[effect] = parseToggleAttr(el);
   }
 
+  // §17.3.2.9 `w:em`: emphasis mark; `none` is kept so it can cancel an inherited mark.
+  const em = wVal(wChild(rPr, 'em'));
+  if (em === 'dot' || em === 'comma' || em === 'circle' || em === 'underDot' || em === 'none') out.emphasisMark = em;
+
+  // §17.3.2.19 `w:kern`: half-points, clamped to 0..1638 pt (0 disables kerning); a malformed value is ignored.
+  const kern = parseIntAttr(wChild(rPr, 'kern'), 'val');
+  if (kern !== undefined) out.kerningPt = Math.min(1638, Math.max(0, halfPointsToPt(kern)));
+
   const va = wVal(wChild(rPr, 'vertAlign'));
   if (va === 'superscript' || va === 'subscript' || va === 'baseline') out.verticalAlign = va;
 
@@ -738,6 +754,11 @@ export function parseParagraphProps(pPr: XmlElement | undefined, theme: Theme | 
   if (textAlign === 'top' || textAlign === 'center' || textAlign === 'baseline' || textAlign === 'bottom' || textAlign === 'auto') {
     out.textVerticalAlign = textAlign;
   }
+
+  const wordWrap = onOff(wChild(pPr, 'wordWrap'));
+  if (wordWrap !== undefined) out.wordWrap = wordWrap;
+  const suppressLineNumbers = onOff(wChild(pPr, 'suppressLineNumbers'));
+  if (suppressLineNumbers !== undefined) out.suppressLineNumbers = suppressLineNumbers;
 
   const contextual = onOff(wChild(pPr, 'contextualSpacing'));
   if (contextual !== undefined) out.contextualSpacing = contextual;
@@ -1070,6 +1091,9 @@ export function toParagraphStyle(props: ParaProps): { style: ParagraphStyle; pag
   if (props.dropCapLines !== undefined) style.dropCapLines = props.dropCapLines;
   if (props.suppressHyphens) style.suppressHyphens = true;
   if (props.textVerticalAlign !== undefined) style.textVerticalAlign = props.textVerticalAlign;
+  // Word wraps at word boundaries by default, so only an explicit `off` is reported.
+  if (props.wordWrap === false) style.wordWrap = false;
+  if (props.suppressLineNumbers) style.suppressLineNumbers = true;
   if (props.tabStops !== undefined) {
     const stops: TabStop[] = props.tabStops
       .filter((t): t is ParaTab & { alignment: TabStop['alignment'] } => t.alignment !== 'clear')
@@ -1256,6 +1280,8 @@ export function toRunStyle(resolved: ResolvedRunProps): ResolvedRun {
   else if (fx.outline) style.textEffect = 'outline';
   else if (fx.shadow) style.textEffect = 'shadow';
   if (fx.webHidden) style.webHidden = true;
+  if (resolved.emphasisMark !== undefined && resolved.emphasisMark !== 'none') style.emphasisMark = resolved.emphasisMark;
+  if (resolved.kerningPt !== undefined) style.kerningPt = resolved.kerningPt;
 
   const csOverrides: { -readonly [K in keyof ComplexScriptOverrides]: ComplexScriptOverrides[K] } = {};
   if (resolved.boldCs !== undefined && resolved.csToggles !== undefined) csOverrides.bold = resolved.csToggles.boldCs;

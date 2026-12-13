@@ -21,6 +21,22 @@ const CHART_ELEMENT_KIND: Readonly<Record<string, ChartKind | 'bar-or-column'>> 
   scatterChart: 'scatter',
 };
 
+/** CT_Boolean (§21.2.2): a present element with no `@val` is true; `0` / `false` is false. */
+function chartBool(el: XmlElement | undefined): boolean {
+  if (el === undefined) return false;
+  const raw = getAttr(el, null, 'val');
+  if (raw === undefined) return true;
+  const v = raw.trim().toLowerCase();
+  return v !== '0' && v !== 'false';
+}
+
+/** `c:dLbls` (§21.2.2.49) shows value or percent labels, and is not suppressed by a sibling `c:delete`. */
+function dLblsShowValues(dLbls: XmlElement | undefined): boolean {
+  if (dLbls === undefined) return false;
+  if (chartBool(cChild(dLbls, 'delete'))) return false;
+  return chartBool(cChild(dLbls, 'showVal')) || chartBool(cChild(dLbls, 'showPercent'));
+}
+
 export interface ChartMeta {
   readonly widthPt?: number;
   readonly heightPt?: number;
@@ -177,6 +193,7 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
   const kinds: ChartKind[] = [];
   const series: ChartSeries[] = [];
   let categories: string[] | undefined;
+  let showDataLabels = false;
 
   for (const el of childElements(plotArea, NS.c)) {
     const mapped = CHART_ELEMENT_KIND[el.localName];
@@ -184,9 +201,11 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
     const kind: ChartKind =
       mapped === 'bar-or-column' ? (getAttr(cChild(el, 'barDir'), null, 'val') === 'bar' ? 'bar' : 'column') : mapped;
     if (!kinds.includes(kind)) kinds.push(kind);
+    if (dLblsShowValues(cChild(el, 'dLbls'))) showDataLabels = true;
 
     for (const ser of childElements(el, NS.c, 'ser')) {
       const index = series.length;
+      if (dLblsShowValues(cChild(ser, 'dLbls'))) showDataLabels = true;
       const isScatter = kind === 'scatter';
       const values = readNumbers(cChild(ser, 'val') ?? cChild(ser, 'yVal'));
       const xValues = isScatter ? readNumbers(cChild(ser, 'xVal')) : [];
@@ -220,6 +239,7 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
       ...(title !== undefined ? { title } : {}),
       categories: categories ?? [],
       series,
+      ...(showDataLabels ? { showDataLabels: true } : {}),
       ...(meta.widthPt !== undefined ? { widthPt: meta.widthPt } : {}),
       ...(meta.heightPt !== undefined ? { heightPt: meta.heightPt } : {}),
       alt,

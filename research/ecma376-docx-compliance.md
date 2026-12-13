@@ -1,6 +1,6 @@
 # ECMA-376 / ISO 29500 DOCX compliance matrix
 
-Living reference for the **60 executable conformance clauses** in `tools/validation/src/spec/runSpecCompliance.ts` (`pnpm validate:spec`). Each clause is a synthetic or corpus fixture parsed with `@office-document-viewer/core`, IR-checked, and (where noted) rendered with `@office-document-viewer/renderer`. Round 5 adds numbering-style binding, language tags, tooltips, RTL tables, row revisions, section parity breaks, border spacing/shadow, SYMBOL/IF fields, per-field Roman page numbers, plus corrected **print-vs-web** `w:webHidden` semantics (TOC page numbers visible in `page-sheet` / paginated layout).
+Living reference for the **66 executable conformance clauses** in `tools/validation/src/spec/runSpecCompliance.ts` (`pnpm validate:spec`). Each clause is a synthetic or corpus fixture parsed with `@office-document-viewer/core`, IR-checked, and (where noted) rendered with `@office-document-viewer/renderer`. Round 6 adds `w:em` emphasis marks, `w:kern` thresholds, `w:wordWrap`, margin line numbers with `w:suppressLineNumbers`, `w:hideMark` cell collapse, leaderless right-tab flex spacers, and ChartML `c:dLbls` value/percent labels. Earlier rounds include numbering-style binding, language tags, tooltips, RTL tables, row revisions, section parity breaks, border spacing/shadow, SYMBOL/IF fields, per-field Roman page numbers, plus corrected **print-vs-web** `w:webHidden` semantics (TOC page numbers visible in `page-sheet` / paginated layout).
 
 ## Executable clause index
 
@@ -66,11 +66,19 @@ Living reference for the **60 executable conformance clauses** in `tools/validat
 | 58 | `WML-§17.3.1.24` | Part 1 §17.3.1.24 | `w:pBdr` `@w:space` padding & `@w:shadow` drop-shadow CSS | `packages/core/src/formats/docx/styles.ts`, `packages/renderer/src/html.ts` |
 | 59 | `WML-§17.16.5.SymIf` | Part 1 §17.16.5 | `SYMBOL` glyph decoding & `IF` numeric/lexical conditional fields | `packages/core/src/formats/docx/fields.ts` |
 | 60 | `WML-§17.16.4.3` | Part 1 §17.16.4.3 | `PAGE \\* roman` / `NUMPAGES \\* ROMAN` per-field formats + `ucl-thesis-template.docx` Roman footers | `packages/core/src/formats/docx/fields.ts`, `packages/renderer/src/html.ts`, corpus `tools/validation/corpus/academic/` |
+| 61 | `WML-§17.3.2.9` | Part 1 §17.3.2.9 | `w:em` emphasis marks (`dot`/`comma`/`circle`/`underDot`, `none` override) → IR + `text-emphasis-*` CSS | `packages/core/src/formats/docx/styles.ts`, `packages/renderer/src/html.ts` |
+| 62 | `WML-§17.3.2.19` | Part 1 §17.3.2.19 | `w:kern` half-point threshold → `font-kerning: none` / `normal` when `fontSizePt >= kerningPt` | `packages/core/src/formats/docx/styles.ts`, `packages/renderer/src/html.ts` |
+| 63 | `WML-§17.3.1.45` | Part 1 §17.3.1.45 | `w:wordWrap` `val="0"` → `word-break: break-all`; `val="1"` clears inherited nowrap | `packages/core/src/formats/docx/styles.ts`, `packages/renderer/src/html.ts` |
+| 64 | `WML-§17.3.1.38.LineNum` | Part 1 §17.3.1.38 & §17.6.7 | `w:lnNumType` margin numbers (`odv-line-numbered`, `data-line-number`) + `w:suppressLineNumbers` + copy-safe `::before` | `packages/core/src/formats/docx/styles.ts`, `sections.ts`, `packages/renderer/src/html.ts`, `css.ts` |
+| 65 | `WML-§17.4.18` | Part 1 §17.4.18 & §17.3.1.38 | `w:tcPr/w:hideMark` empty cell collapse (`odv-cell-hide-mark`, no `<br />`) + right `w:tabs` `.odv-tab-spacer` without leader | `packages/core/src/formats/docx/table.ts`, `packages/renderer/src/html.ts`, `css.ts` |
+| 66 | `ChartML-§21.2.2.49` | Part 1 §21.2.2.49 | `c:dLbls` `c:showVal` / `c:showPercent` → `ChartNode.showDataLabels` + `.odv-chart-data-label` in SVG | `packages/core/src/formats/docx/chart.ts`, `packages/renderer/src/charts.ts` |
 
 ## Formal verification & mutation audit
 
 | Surface | Mutation / property score | Notes |
 |---------|---------------------------|-------|
+| `packages/core/src/formats/docx/sections.ts` | **293/293 (100%)** | `56` oracle tests, `0` gaps, `0` unowned |
+| `packages/core/src/security/sanitize.ts` | **91/91 (100%)** | `81` oracle tests, `0` gaps, `0` unowned |
 | `packages/core/src/formats/docx/numbering.ts` | **286/286 (100%)** | Spock + oracle-backed level formats |
 | `packages/core/src/formats/docx/math.ts` | **537/549 (97.8%)** | OMML → sanitized MathML + plain-text fallback oracle (`47` tests) |
 | `packages/core/src/formats/docx/fields.ts` | **721/741 (97.3%)** | Field instruction parser, SEQ/IF/SYMBOL/DOCPROPERTY, lifecycle & sanitization oracle (`35` tests, `0` unowned) |

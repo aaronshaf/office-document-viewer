@@ -61,6 +61,28 @@ function fmtValue(v: number): string {
   return String(+v.toFixed(abs < 1 ? 3 : 2));
 }
 
+/** Compact value for on-chart data labels (no K/M/B compression). */
+function formatDataLabelValue(v: number): string {
+  if (!Number.isFinite(v)) {
+    return '0';
+  }
+  if (Number.isInteger(v)) {
+    return String(v);
+  }
+  return String(+v.toFixed(2)).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+}
+
+const DATA_LABEL_FILL = 'var(--odv-text-color, #1f2937)';
+
+function dataLabel(
+  x: number,
+  y: number,
+  content: string,
+  opts: { anchor?: 'start' | 'middle' | 'end' } = {},
+): string {
+  return `<text class="odv-chart-data-label" x="${n(x)}" y="${n(y)}" text-anchor="${opts.anchor ?? 'middle'}" font-size="10" font-family="${esc(FONT)}" fill="${DATA_LABEL_FILL}">${esc(content)}</text>`;
+}
+
 function truncate(text: string, maxChars: number): string {
   const max = Math.max(1, Math.floor(maxChars));
   return text.length <= max ? text : `${text.slice(0, Math.max(1, max - 1))}…`;
@@ -370,10 +392,20 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
         const tip = `<title>${esc(`${s.name}, ${categoryLabel(node, i)}: ${fmtValue(v)}`)}</title>`;
         if (horizontal) {
           const x = Math.min(zero, end);
-          body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(Math.max(Math.abs(end - zero), 0.5))}" height="${n(Math.max(barSize - 1, 1))}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+          const barW = Math.max(Math.abs(end - zero), 0.5);
+          body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(barW)}" height="${n(Math.max(barSize - 1, 1))}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+          if (node.showDataLabels === true) {
+            body += dataLabel(x + barW + 4, offset + barSize / 2 + 3, formatDataLabelValue(v), {
+              anchor: 'start',
+            });
+          }
         } else {
           const y = Math.min(zero, end);
-          body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(barSize - 1, 1))}" height="${n(Math.max(Math.abs(end - zero), 0.5))}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+          const barH = Math.max(Math.abs(end - zero), 0.5);
+          body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(barSize - 1, 1))}" height="${n(barH)}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+          if (node.showDataLabels === true) {
+            body += dataLabel(offset + barSize / 2, y - 4, formatDataLabelValue(v));
+          }
         }
       }
     });
@@ -400,6 +432,9 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
       body += `<polyline points="${pts.map((p) => `${n(p.x)},${n(p.y)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>`;
       for (const p of pts) {
         body += `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="3.5" fill="${color}" stroke="#ffffff" stroke-width="1"><title>${esc(`${s.name}, ${categoryLabel(node, p.i)}: ${fmtValue(p.v)}`)}</title></circle>`;
+        if (node.showDataLabels === true) {
+          body += dataLabel(p.x, p.y - 6, formatDataLabelValue(p.v));
+        }
       }
     });
   }
@@ -450,7 +485,12 @@ function renderScatter(node: ChartNode, width: number, height: number): string {
   }
   for (const p of points) {
     const color = seriesColor(node.series[p.s] as ChartSeries, p.s);
-    body += `<circle cx="${n(px(p.x))}" cy="${n(py(p.y))}" r="4" fill="${color}" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>${esc(`${node.series[p.s]?.name ?? ''}: (${fmtValue(p.x)}, ${fmtValue(p.y)})`)}</title></circle>`;
+    const cx = px(p.x);
+    const cy = py(p.y);
+    body += `<circle cx="${n(cx)}" cy="${n(cy)}" r="4" fill="${color}" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>${esc(`${node.series[p.s]?.name ?? ''}: (${fmtValue(p.x)}, ${fmtValue(p.y)})`)}</title></circle>`;
+    if (node.showDataLabels === true) {
+      body += dataLabel(cx, cy - 6, formatDataLabelValue(p.y));
+    }
   }
   return wrap(node, width, height, body, legend);
 }
@@ -521,6 +561,15 @@ function renderPie(node: ChartNode, width: number, height: number): string {
       ? `M ${polar(cx, cy, r, angle)} A ${n(r)} ${n(r)} 0 ${large} 1 ${polar(cx, cy, r, end)} L ${polar(cx, cy, inner, end)} A ${n(inner)} ${n(inner)} 0 ${large} 0 ${polar(cx, cy, inner, angle)} Z`
       : `M ${n(cx)} ${n(cy)} L ${polar(cx, cy, r, angle)} A ${n(r)} ${n(r)} 0 ${large} 1 ${polar(cx, cy, r, end)} Z`;
     body += `<path d="${d}" fill="${s.color}" stroke="#ffffff" stroke-width="1.5">${tip}</path>`;
+    if (node.showDataLabels === true && frac >= 0.05) {
+      const mid = angle + sweep / 2;
+      const labelR = doughnut ? (r + inner) / 2 : r * 0.62;
+      body += dataLabel(
+        cx + labelR * Math.cos(mid),
+        cy + labelR * Math.sin(mid) + 3.5,
+        formatDataLabelValue(s.value),
+      );
+    }
     angle = end;
   }
 

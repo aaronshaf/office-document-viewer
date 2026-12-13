@@ -1690,6 +1690,140 @@ function clausePageFieldRomanFormat(assert: Assert): void {
   assertIrSound(ucl, assert, 'ucl PAGE roman');
 }
 
+function clauseEmphasisMark(assert: Assert): void {
+  const styles = wrapStyles(`
+    <w:docDefaults><w:rPrDefault><w:rPr><w:em w:val="dot"/></w:rPr></w:rPrDefault></w:docDefaults>
+    <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>`);
+  const body =
+    `<w:p><w:r><w:rPr><w:em w:val="circle"/></w:rPr><w:t>circleMark</w:t></w:r></w:p>` +
+    `<w:p><w:r><w:rPr><w:em w:val="comma"/></w:rPr><w:t>commaMark</w:t></w:r></w:p>` +
+    `<w:p><w:r><w:rPr><w:em w:val="underDot"/></w:rPr><w:t>underDotMark</w:t></w:r></w:p>` +
+    `<w:p><w:r><w:rPr><w:em w:val="none"/></w:rPr><w:t>noneOverride</w:t></w:r></w:p>` +
+    paragraph('inheritDot');
+  const doc = parseFlow(buildDocxFixture(body, { 'word/styles.xml': styles }));
+  assert('w:em circle → RunStyle.emphasisMark', runNamed(doc, 'circleMark')?.style.emphasisMark === 'circle');
+  assert('w:em comma → emphasisMark', runNamed(doc, 'commaMark')?.style.emphasisMark === 'comma');
+  assert('w:em underDot → emphasisMark', runNamed(doc, 'underDotMark')?.style.emphasisMark === 'underDot');
+  assert('w:em none cancels docDefaults dot', runNamed(doc, 'noneOverride')?.style.emphasisMark === undefined);
+  assert('docDefaults dot cascades', runNamed(doc, 'inheritDot')?.style.emphasisMark === 'dot');
+  const html = renderHtml(doc);
+  assert('CSS text-emphasis-style filled circle', html.includes('text-emphasis-style: filled circle'));
+  assert('CSS text-emphasis-style filled sesame (comma)', html.includes('text-emphasis-style: filled sesame'));
+  assert('CSS text-emphasis-position under right', html.includes('text-emphasis-position: under right'));
+  assertIrSound(doc, assert, 'w:em emphasis marks');
+}
+
+function clauseFontKerning(assert: Assert): void {
+  const body =
+    `<w:p><w:r><w:rPr><w:kern w:val="0"/></w:rPr><w:t>kernOff</w:t></w:r></w:p>` +
+    `<w:p><w:r><w:rPr><w:kern w:val="16"/><w:sz w:val="24"/></w:rPr><w:t>kernOn</w:t></w:r></w:p>` +
+    `<w:p><w:r><w:rPr><w:kern w:val="32"/><w:sz w:val="20"/></w:rPr><w:t>kernBelowThreshold</w:t></w:r></w:p>`;
+  const doc = parseFlow(buildDocxFixture(body));
+  assert('w:kern 0 → kerningPt 0', runNamed(doc, 'kernOff')?.style.kerningPt === 0);
+  assert('w:kern 16 half-pts → 8pt', runNamed(doc, 'kernOn')?.style.kerningPt === 8);
+  assert('fontSizePt 12 from w:sz 24', runNamed(doc, 'kernOn')?.style.fontSizePt === 12);
+  const html = renderHtml(doc);
+  assert('font-kerning none when threshold 0', html.includes('font-kerning: none'));
+  assert('font-kerning normal when fontSizePt >= kerningPt', html.includes('font-kerning: normal'));
+  assertIrSound(doc, assert, 'w:kern threshold');
+}
+
+function clauseWordWrap(assert: Assert): void {
+  const styles = wrapStyles(`
+    <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+    <w:style w:type="paragraph" w:styleId="NoWrap"><w:name w:val="NoWrap"/><w:pPr><w:wordWrap w:val="0"/></w:pPr></w:style>`);
+  const body =
+    paragraph('breakAll', '<w:wordWrap w:val="0"/>') +
+    paragraph('styleWrap', '<w:pStyle w:val="NoWrap"/>') +
+    paragraph('cleared', '<w:pStyle w:val="NoWrap"/><w:wordWrap w:val="1"/>');
+  const doc = parseFlow(buildDocxFixture(body, { 'word/styles.xml': styles }));
+  const paras = paragraphsIn(bodyBlocks(doc));
+  assert('direct w:wordWrap val=0 → wordWrap false', paras[0]?.style.wordWrap === false);
+  assert('style cascade wordWrap false', paras[1]?.style.wordWrap === false);
+  assert('val=1 override clears inherited nowrap', paras[2]?.style.wordWrap === undefined);
+  const html = renderHtml(doc);
+  assert('renderer word-break break-all for nowrap paragraphs', html.includes('word-break: break-all'));
+  assertIrSound(doc, assert, 'w:wordWrap');
+}
+
+function clauseMarginLineNumbers(assert: Assert): void {
+  const body =
+    paragraph('Line one') +
+    paragraph('Line two') +
+    paragraph('Line three') +
+    paragraph('Line four') +
+    paragraph('Suppressed line', '<w:suppressLineNumbers/>') +
+    `<w:sectPr>${DEFAULT_SECT_INNER}<w:lnNumType w:countBy="2" w:start="1" w:restart="newSection"/></w:sectPr>`;
+  const doc = parseFlow(buildDocxFixture(body));
+  const suppressed = firstParagraph(doc, headerOf('Suppressed line'));
+  assert('w:suppressLineNumbers parsed true', suppressed?.style.suppressLineNumbers === true);
+  assert('w:lnNumType on final sectPr', doc.sections[0]?.pageSetup.lineNumbering?.countBy === 2);
+  const html = renderDocumentToHtml(doc, { mode: 'reflow' }).html;
+  const css = renderDocumentToHtml(doc, { mode: 'reflow' }).css;
+  assert('numbered paragraphs carry odv-line-numbered', html.includes('odv-line-numbered') && html.includes('data-line-number="2"'));
+  assert('suppressLineNumbers omits data-line-number on that paragraph', !html.includes('Suppressed line" data-line-number'));
+  assert('copy-safe ::before rule in stylesheet', css.includes('.odv-line-numbered::before') && css.includes('content: attr(data-line-number)'));
+  assertIrSound(doc, assert, 'margin line numbers');
+}
+
+function clauseHideMarkAndTabSpacer(assert: Assert): void {
+  const tabPara =
+    '<w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="9000"/></w:tabs></w:pPr>' +
+    '<w:r><w:t>Equation</w:t></w:r><w:r><w:tab/></w:r><w:r><w:t>(1)</w:t></w:r></w:p>';
+  const table =
+    `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2880"/><w:gridCol w:w="2880"/></w:tblGrid>` +
+    `<w:tr><w:tc><w:tcPr><w:hideMark/></w:tcPr><w:p/></w:tc><w:tc>${paragraph('filled')}</w:tc></w:tr></w:tbl>`;
+  const doc = parseFlow(buildDocxFixture(tabPara + table));
+  const tableBlock = bodyBlocks(doc).find((b): b is TableBlock => b.kind === 'table');
+  assert('w:tcPr/w:hideMark → TableCell.hideMark', tableBlock?.rows[0]?.cells[0]?.hideMark === true);
+  const tabParaBlock = paragraphsIn(bodyBlocks(doc)).find((p) => inlineText(p.children).includes('Equation'));
+  const rightStop = tabParaBlock?.style.tabStops?.find((s) => s.alignment === 'right');
+  assert('right tab stop at 9000 twips = 450pt without leader', near(rightStop?.positionPt, 450) && rightStop?.leader === undefined);
+  const html = renderHtml(doc);
+  assert('flex tab spacer without leader', html.includes('odv-tab-spacer') && html.includes('odv-has-tab-leader'));
+  assert('hideMark cell class and no br filler', html.includes('odv-cell-hide-mark') && !html.includes('<p class="odv-paragraph"><br /></p>'));
+  assertIrSound(doc, assert, 'hideMark and tab spacer');
+}
+
+function chartXmlWithDataLabels(
+  kind: 'bar' | 'line' | 'pie',
+  title: string,
+  categories: readonly string[],
+  series: readonly (readonly [string, readonly number[]])[],
+  dLblsInner: string,
+): string {
+  const base = chartXml(kind, title, categories, series);
+  const dLbls = `<c:dLbls>${dLblsInner}</c:dLbls>`;
+  if (kind === 'pie') {
+    return base.replace('</c:pieChart>', `${dLbls}</c:pieChart>`);
+  }
+  if (kind === 'line') {
+    return base.replace('<c:marker val="1"/>', `<c:marker val="1"/>${dLbls}`);
+  }
+  return base.replace('<c:axId val="1"/>', `${dLbls}<c:axId val="1"/>`);
+}
+
+function clauseChartDataLabels(assert: Assert): void {
+  const parts = {
+    'word/charts/chart1.xml': chartXmlWithDataLabels('bar', 'Values', ['A', 'B'], [['S', [12, 3.5]]], '<c:showVal val="1"/>'),
+    'word/charts/chart2.xml': chartXmlWithDataLabels('pie', 'Share', ['X', 'Y'], [['S', [40, 60]]], '<c:showPercent val="1"/>'),
+  };
+  const doc = parseFlow(
+    buildDocxFixture(chartBody(['rIdChDl1', 'rIdChDl2']), parts, [
+      ['rIdChDl1', CHART_TYPE, 'charts/chart1.xml'],
+      ['rIdChDl2', CHART_TYPE, 'charts/chart2.xml'],
+    ]),
+  );
+  const charts = allInlines(doc).filter((n) => n.kind === 'chart');
+  assert('chart showDataLabels from c:showVal', charts[0]?.kind === 'chart' && charts[0].showDataLabels === true);
+  assert('chart showDataLabels from c:showPercent on pie', charts[1]?.kind === 'chart' && charts[1].showDataLabels === true);
+  const html = renderHtml(doc);
+  assert('SVG chart data labels rendered', html.includes('<svg') && html.includes('odv-chart-data-label'));
+  assert('numeric label text preserved in SVG', html.includes('>12<') || html.includes('>12</'));
+  assert('well-formed SVG (no NaN)', !html.includes('NaN') && !html.includes('Infinity'));
+  assertIrSound(doc, assert, 'ChartML dLbls');
+}
+
 // ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
@@ -1755,6 +1889,12 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   { id: 'WML-§17.3.1.24', specRef: 'ECMA-376 Part 1 §17.3.1.24', title: 'w:pBdr @w:space padding and @w:shadow drop-shadow CSS', run: clauseParagraphBorderSpaceShadow },
   { id: 'WML-§17.16.5.SymIf', specRef: 'ECMA-376 Part 1 §17.16.5', title: 'SYMBOL glyph decoding and IF conditional field evaluation', run: clauseSymbolAndIfFields },
   { id: 'WML-§17.16.4.3', specRef: 'ECMA-376 Part 1 §17.16.4.3', title: 'PAGE \\* roman / NUMPAGES \\* ROMAN per-field formats in paginated mode (+ ucl-thesis footers)', run: clausePageFieldRomanFormat },
+  { id: 'WML-§17.3.2.9', specRef: 'ECMA-376 Part 1 §17.3.2.9', title: 'w:em emphasis marks (dot/comma/circle/underDot, none override) → text-emphasis CSS', run: clauseEmphasisMark },
+  { id: 'WML-§17.3.2.19', specRef: 'ECMA-376 Part 1 §17.3.2.19', title: 'w:kern font kerning threshold → font-kerning none/normal CSS', run: clauseFontKerning },
+  { id: 'WML-§17.3.1.45', specRef: 'ECMA-376 Part 1 §17.3.1.45', title: 'w:wordWrap val=0 character wrapping and val=1 style override', run: clauseWordWrap },
+  { id: 'WML-§17.3.1.38.LineNum', specRef: 'ECMA-376 Part 1 §17.3.1.38 & §17.6.7', title: 'w:lnNumType margin line numbers and w:suppressLineNumbers exemption', run: clauseMarginLineNumbers },
+  { id: 'WML-§17.4.18', specRef: 'ECMA-376 Part 1 §17.4.18 & §17.3.1.38', title: 'w:tcPr/w:hideMark empty cell collapse and right/center w:tabs flex spacer', run: clauseHideMarkAndTabSpacer },
+  { id: 'ChartML-§21.2.2.49', specRef: 'ECMA-376 Part 1 §21.2.2.49', title: 'c:dLbls c:showVal / c:showPercent chart data labels in SVG', run: clauseChartDataLabels },
 ];
 
 // ---------------------------------------------------------------------------

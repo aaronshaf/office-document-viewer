@@ -696,6 +696,27 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   vertical-align: baseline;
 }
 
+.odv-line-numbered {
+  position: relative;
+}
+
+.odv-line-numbered::before {
+  content: attr(data-line-number);
+  position: absolute;
+  left: -2.4em;
+  width: 2em;
+  text-align: right;
+  font-size: 0.72em;
+  line-height: inherit;
+  color: var(--odv-muted-color);
+  user-select: none;
+  pointer-events: none;
+}
+
+.odv-cell-hide-mark {
+  line-height: 1;
+}
+
 .odv-comments {
   margin-top: 2rem;
   padding: 1rem 1.1rem;
