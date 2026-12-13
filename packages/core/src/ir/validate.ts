@@ -30,6 +30,11 @@ export function collectIRViolations(doc: OfficeDocumentIR): string[] {
         case 'ruby':
           inline(n.base, `${p}.base`);
           break;
+        case 'chart':
+          n.series.forEach((s, j) => {
+            if (s.values.some((v) => !Number.isFinite(v))) out.push(`${p}.series[${j}]: chart series values must be finite numbers`);
+          });
+          break;
         default:
           break;
       }

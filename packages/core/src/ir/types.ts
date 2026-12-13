@@ -192,6 +192,29 @@ export interface RubyNode {
   readonly annotation: string;
 }
 
+export type ChartKind = 'column' | 'bar' | 'line' | 'pie' | 'doughnut' | 'area' | 'scatter';
+
+export interface ChartSeries {
+  readonly name: string;
+  readonly values: readonly number[];
+  /** X coordinates of a scatter series (`c:xVal`). */
+  readonly xValues?: readonly number[];
+  /** Series color as `#rrggbb`. */
+  readonly color?: string;
+}
+
+/** A native OOXML chart (`c:chartSpace`) reduced to its cached data. */
+export interface ChartNode {
+  readonly kind: 'chart';
+  readonly chartKind: ChartKind;
+  readonly title?: string;
+  readonly categories: readonly string[];
+  readonly series: readonly ChartSeries[];
+  readonly widthPt?: number;
+  readonly heightPt?: number;
+  readonly alt: string;
+}
+
 export type InlineNode =
   | TextRunNode
   | BreakNode
@@ -202,7 +225,8 @@ export type InlineNode =
   | FootnoteRefNode
   | BookmarkNode
   | MathNode
-  | RubyNode;
+  | RubyNode
+  | ChartNode;
 
 export interface ParagraphPaginationHints {
   readonly keepNext?: boolean;
@@ -258,6 +282,8 @@ export interface TableCell {
   readonly borders?: BoxBorders;
   readonly paddingPt?: BoxSpacingPt;
   readonly verticalAlign?: 'top' | 'middle' | 'bottom';
+  /** Vertical text flow (`w:textDirection`): `tbRl` reads top-to-bottom, `btLr` bottom-to-top. */
+  readonly textDirection?: 'tbRl' | 'btLr';
   readonly blocks: readonly BlockNode[];
 }
 

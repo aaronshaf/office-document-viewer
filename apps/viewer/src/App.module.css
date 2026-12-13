@@ -954,6 +954,139 @@ button[data-integrity-grade='degraded'] .integrityDot {
   color: #ffffff;
 }
 
+/* ---------- Manuscript compare dialog ---------- */
+
+.compareBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: rgb(16 24 40 / 0.45);
+}
+
+.compareDialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(720px, 100%);
+  max-height: min(88vh, 920px);
+  padding: 16px 18px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: 0 20px 48px rgb(16 24 40 / 0.22);
+  overflow: hidden;
+  outline: none;
+}
+
+.compareDialogHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.compareDialogTitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.compareAgainst {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.compareFileLabel {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.compareFileInput {
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.compareDialogFooter {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+  border-top: 1px solid var(--color-border);
+}
+
+.diffTelemetry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.diffBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  gap: 10px;
+  padding: 4px 2px 8px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.diffBlockUnchanged {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.diffBlockAdded {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 4px solid var(--color-success);
+  background: #ecfdf3;
+  color: #14532d;
+}
+
+.diffBlockRemoved {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 4px solid var(--color-danger);
+  background: #fef2f2;
+  color: #7f1d1d;
+}
+
+.diffBlockModified {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 4px solid var(--color-accent);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.diffIns {
+  text-decoration: none;
+  background: #bbf7d0;
+  color: #14532d;
+  font-weight: 600;
+}
+
+.diffDel {
+  text-decoration: line-through;
+  background: #fecaca;
+  color: #7f1d1d;
+  font-weight: 600;
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 860px) {

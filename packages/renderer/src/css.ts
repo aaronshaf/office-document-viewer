@@ -239,6 +239,37 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   margin: 0 0 0.75rem;
 }
 
+.odv-chart {
+  display: block;
+  margin: 0.75rem auto;
+  max-width: 100%;
+}
+
+.odv-chart-svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  background: var(--odv-page-bg);
+  border: 1px solid var(--odv-border-color);
+  border-radius: 6px;
+}
+
+.odv-column-break {
+  display: block;
+  height: 0;
+  break-after: column;
+  -webkit-column-break-after: always;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@supports not (writing-mode: sideways-lr) {
+  .odv-cell-btlr {
+    writing-mode: vertical-rl !important;
+  }
+}
+
 .odv-page-break {
   break-after: page;
   page-break-after: always;

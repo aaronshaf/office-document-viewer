@@ -124,6 +124,7 @@ export {
   type NumberingDefinitions,
 } from './formats/docx/numbering.js';
 export { parseTable } from './formats/docx/table.js';
+export { parseChartPart } from './formats/docx/chart.js';
 export { parseDocumentBackground, parseSectPr, type ParsedSection, type SectPrExtras } from './formats/docx/sections.js';
 export { parseFieldInstruction } from './formats/docx/fields.js';
 export { detectImageMime } from './formats/docx/drawing.js';
@@ -137,6 +138,20 @@ export {
   type LoadOutcome,
   type LoadState,
 } from './worker/coordinator.js';
+
+// Export & Diff
+export {
+  exportDocumentToMarkdown,
+  exportGridToMarkdownTable,
+  type MarkdownExportOptions,
+} from './export/markdown.js';
+export {
+  diffFlowDocuments,
+  type DiffBlock,
+  type DiffToken,
+  type DocumentDiff,
+  type DocumentDiffStats,
+} from './diff/diffDocuments.js';
 
 /**
  * Parses any supported Office document, auto-detecting the format from the package structure.

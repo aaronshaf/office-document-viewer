@@ -1,5 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const TEST1_DOCX = path.join(__dirname, '../public/test-documents/test1.docx');
 
 const STAGE = '[data-testid="document-stage"]';
 
@@ -264,5 +269,55 @@ test.describe('academic corpus', () => {
     await expect(overlay).toHaveCount(0);
 
     await expectNoSeriousAxeViolations(page, 'lo-slides-cellspan.odp');
+  });
+
+  test('lo-docx-chart.docx — native SVG chart, index tab, markdown export, axe', async ({
+    page,
+  }) => {
+    const stage = await openDocument(page, 'lo-docx-chart.docx');
+
+    await expect(stage.locator('.odv-chart svg')).toBeVisible();
+
+    await openInspector(page);
+    await expect(page.getByTestId('integrity-badge')).toContainText('Verified Integrity');
+    await expect(page.getByRole('button', { name: 'Export Markdown', exact: true })).toBeVisible();
+
+    const sidebar = page.getByRole('complementary', { name: 'Document outline' });
+    const indexTab = sidebar.getByRole('tab', { name: 'Index (1)', exact: true });
+    await expect(indexTab).toBeVisible();
+    await indexTab.click();
+    await expect(sidebar.getByRole('button', { name: /^Chart 1:/ })).toBeVisible();
+
+    await expectNoSeriousAxeViolations(page, 'lo-docx-chart.docx');
+  });
+
+  test('english-en.docx vs test1.docx — two-version manuscript compare dialog, axe', async ({
+    page,
+  }) => {
+    await openDocument(page, 'english-en.docx');
+
+    await page.getByRole('button', { name: 'Compare', exact: true }).click();
+    const dialog = page.getByTestId('compare-dialog');
+    await expect(dialog).toBeVisible();
+
+    await dialog.locator('input[type="file"]').setInputFiles(TEST1_DOCX);
+    await expect(page.getByTestId('diff-telemetry')).toContainText('words');
+    await expect(dialog.locator('ins').first()).toBeVisible();
+    await expect(dialog.locator('del').first()).toBeVisible();
+
+    const dialogAxe = await new AxeBuilder({ page })
+      .include('[data-testid="compare-dialog"]')
+      .disableRules(['scrollable-region-focusable'])
+      .analyze();
+    const dialogBad = dialogAxe.violations.filter(
+      (v) => v.impact === 'critical' || v.impact === 'serious',
+    );
+    expect(
+      dialogBad.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target) })),
+      'compare dialog should have no critical/serious a11y violations',
+    ).toEqual([]);
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
   });
 });

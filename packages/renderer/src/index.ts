@@ -14,6 +14,7 @@ import {
 
 export type { OdvTheme } from './css.js';
 export { getBaseStylesheet } from './css.js';
+export { renderChartToSvg } from './chart.js';
 export { AssetRegistry } from './assets.js';
 export type { UrlAdapter } from './assets.js';
 export {

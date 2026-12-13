@@ -28,6 +28,12 @@ export const NS = {
   w10: 'urn:schemas-microsoft-com:office:word',
   /** WordprocessingDrawingML shapes (wps:wsp, wps:txbx) */
   wps: 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape',
+  /** DrawingML chart (c:chartSpace, c:ser, …) */
+  c: 'http://schemas.openxmlformats.org/drawingml/2006/chart',
+  /** DrawingML diagram / SmartArt (dgm:relIds, dgm:pt, …) */
+  dgm: 'http://schemas.openxmlformats.org/drawingml/2006/diagram',
+  /** WordprocessingDrawingML group shape (wpg:wgp) */
+  wpg: 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup',
   /** DrawingML SVG blip extension (asvg:svgBlip) */
   asvg: 'http://schemas.microsoft.com/office/drawing/2016/SVG/main',
   /** Word 2010 extensions */

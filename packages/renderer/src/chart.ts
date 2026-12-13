@@ -1,0 +1,611 @@
+import type { ChartNode, ChartSeries } from '@office-document-viewer/core';
+
+/**
+ * Zero-dependency SVG chart renderer.
+ *
+ * Pure string emission: no DOM, safe for SSR. Every piece of document-supplied text
+ * (title, categories, series names, alt text, colors) is escaped or validated before it
+ * reaches the output, and every numeric coordinate passes through `n()` so the SVG can
+ * never contain `NaN` / `Infinity`.
+ */
+
+export const CHART_PALETTE: readonly string[] = [
+  '#2563eb',
+  '#d97706',
+  '#059669',
+  '#dc2626',
+  '#7c3aed',
+  '#0891b2',
+  '#db2777',
+  '#65a30d',
+];
+
+const GRID = '#e2e8f0';
+const AXIS = '#94a3b8';
+const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+const CHAR_W = 6.2;
+
+const ESCAPES: Readonly<Record<string, string>> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+function esc(text: string): string {
+  return String(text).replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
+}
+
+/** Finite-number guard + compact formatting for SVG coordinates. */
+function n(v: number): number {
+  return Number.isFinite(v) ? Math.round(v * 100) / 100 : 0;
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+function fmtValue(v: number): string {
+  if (!Number.isFinite(v)) {
+    return '0';
+  }
+  const abs = Math.abs(v);
+  if (abs >= 1e9) {
+    return `${+(v / 1e9).toFixed(2)}B`;
+  }
+  if (abs >= 1e6) {
+    return `${+(v / 1e6).toFixed(2)}M`;
+  }
+  return String(+v.toFixed(abs < 1 ? 3 : 2));
+}
+
+function truncate(text: string, maxChars: number): string {
+  const max = Math.max(1, Math.floor(maxChars));
+  return text.length <= max ? text : `${text.slice(0, Math.max(1, max - 1))}…`;
+}
+
+function safeColor(color: string | undefined, fallback: string): string {
+  return color !== undefined && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(color) ? color : fallback;
+}
+
+function seriesColor(series: ChartSeries, index: number): string {
+  return safeColor(series.color, CHART_PALETTE[index % CHART_PALETTE.length] as string);
+}
+
+function finiteValues(series: ChartSeries): number[] {
+  return series.values.filter((v) => typeof v === 'number' && Number.isFinite(v));
+}
+
+// ---------- scales ----------
+
+interface Scale {
+  readonly min: number;
+  readonly max: number;
+  readonly ticks: readonly number[];
+}
+
+function niceStep(raw: number): number {
+  if (!Number.isFinite(raw) || raw <= 0) {
+    return 1;
+  }
+  const exp = Math.floor(Math.log10(raw));
+  const base = 10 ** exp;
+  const f = raw / base;
+  const nf = f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10;
+  return nf * base;
+}
+
+function niceScale(lo: number, hi: number, target = 5): Scale {
+  let a = Number.isFinite(lo) ? lo : 0;
+  let b = Number.isFinite(hi) ? hi : 1;
+  if (a > b) {
+    [a, b] = [b, a];
+  }
+  if (a === b) {
+    if (a === 0) {
+      b = 1;
+    } else if (a > 0) {
+      a = 0;
+    } else {
+      b = 0;
+    }
+  }
+  const step = niceStep((b - a) / target);
+  const min = Math.floor(a / step + 1e-9) * step;
+  const max = Math.ceil(b / step - 1e-9) * step;
+  const count = clamp(Math.round((max - min) / step), 1, 20);
+  const ticks: number[] = [];
+  for (let i = 0; i <= count; i += 1) {
+    ticks.push(Math.round((min + i * step) * 1e9) / 1e9);
+  }
+  const first = ticks[0] as number;
+  const last = ticks[ticks.length - 1] as number;
+  return { min: first, max: last > first ? last : first + 1, ticks };
+}
+
+function rangeOf(values: readonly number[], includeZero: boolean): [number, number] {
+  let lo = includeZero ? 0 : Infinity;
+  let hi = includeZero ? 0 : -Infinity;
+  for (const v of values) {
+    lo = Math.min(lo, v);
+    hi = Math.max(hi, v);
+  }
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) {
+    return [0, 1];
+  }
+  return [lo, hi];
+}
+
+// ---------- layout primitives ----------
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+interface LegendItem {
+  readonly name: string;
+  readonly color: string;
+}
+
+function text(
+  x: number,
+  y: number,
+  content: string,
+  opts: { anchor?: 'start' | 'middle' | 'end'; size?: number; weight?: string; opacity?: number } = {},
+): string {
+  const size = opts.size ?? 11;
+  const weight = opts.weight !== undefined ? ` font-weight="${opts.weight}"` : '';
+  const opacity = opts.opacity !== undefined ? ` fill-opacity="${opts.opacity}"` : '';
+  return `<text x="${n(x)}" y="${n(y)}" text-anchor="${opts.anchor ?? 'start'}" font-size="${size}" font-family="${esc(FONT)}"${weight} fill="currentColor"${opacity}>${esc(content)}</text>`;
+}
+
+function layoutLegend(items: readonly LegendItem[], width: number): LegendItem[][] {
+  const rows: LegendItem[][] = [];
+  let row: LegendItem[] = [];
+  let used = 0;
+  const avail = width - 24;
+  for (const item of items) {
+    const w = legendItemWidth(item);
+    if (row.length > 0 && used + w > avail) {
+      rows.push(row);
+      row = [];
+      used = 0;
+    }
+    row.push(item);
+    used += w;
+  }
+  if (row.length > 0) {
+    rows.push(row);
+  }
+  return rows;
+}
+
+function legendItemWidth(item: LegendItem): number {
+  return 20 + Math.min(item.name.length, 32) * CHAR_W + 16;
+}
+
+function legendHeight(items: readonly LegendItem[], width: number): number {
+  return items.length === 0 ? 0 : layoutLegend(items, width).length * 18 + 8;
+}
+
+function renderLegend(items: readonly LegendItem[], width: number, bottomY: number): string {
+  const rows = layoutLegend(items, width);
+  const top = bottomY - rows.length * 18;
+  let out = '<g class="odv-chart-legend">';
+  rows.forEach((row, r) => {
+    const total = row.reduce((sum, item) => sum + legendItemWidth(item), 0) - 16;
+    let x = Math.max(12, (width - total) / 2);
+    const cy = top + r * 18 + 9;
+    for (const item of row) {
+      out += `<rect x="${n(x)}" y="${n(cy - 5)}" width="10" height="10" rx="2" fill="${item.color}"/>`;
+      out += text(x + 15, cy + 4, truncate(item.name, 32));
+      x += legendItemWidth(item);
+    }
+  });
+  return `${out}</g>`;
+}
+
+function renderTitle(title: string | undefined, width: number): string {
+  if (title === undefined || title.trim().length === 0) {
+    return '';
+  }
+  const maxChars = Math.floor((width - 24) / 7.6);
+  return text(width / 2, 22, truncate(title.trim(), maxChars), {
+    anchor: 'middle',
+    size: 14,
+    weight: '600',
+  });
+}
+
+function emptyState(width: number, height: number, plot: Box): string {
+  return (
+    `<rect x="${n(plot.x)}" y="${n(plot.y)}" width="${n(plot.w)}" height="${n(plot.h)}" fill="none" stroke="${GRID}"/>` +
+    text(width / 2, height / 2, 'No data', { anchor: 'middle', size: 13, opacity: 0.65 })
+  );
+}
+
+// ---------- chart bodies ----------
+
+interface Frame {
+  readonly width: number;
+  readonly height: number;
+  readonly plot: Box;
+  readonly legendItems: readonly LegendItem[];
+}
+
+function makeFrame(
+  node: ChartNode,
+  width: number,
+  height: number,
+  legendItems: readonly LegendItem[],
+  leftMargin: number,
+  bottomAxis: number,
+  rightMargin = 20,
+): Frame {
+  const top = node.title !== undefined && node.title.trim().length > 0 ? 38 : 16;
+  const bottom = bottomAxis + legendHeight(legendItems, width) + 6;
+  const plot: Box = {
+    x: leftMargin,
+    y: top,
+    w: Math.max(40, width - leftMargin - rightMargin),
+    h: Math.max(40, height - top - bottom),
+  };
+  return { width, height, plot, legendItems };
+}
+
+function categoryCount(node: ChartNode): number {
+  let count = node.categories.length;
+  for (const s of node.series) {
+    count = Math.max(count, s.values.length);
+  }
+  return count;
+}
+
+function categoryLabel(node: ChartNode, i: number): string {
+  return node.categories[i] ?? String(i + 1);
+}
+
+function tickLabelWidth(scale: Scale): number {
+  let max = 1;
+  for (const t of scale.ticks) {
+    max = Math.max(max, fmtValue(t).length);
+  }
+  return max * CHAR_W;
+}
+
+function seriesLegend(node: ChartNode): LegendItem[] {
+  return node.series.map((s, i) => ({
+    name: s.name.length > 0 ? s.name : `Series ${i + 1}`,
+    color: seriesColor(s, i),
+  }));
+}
+
+function allValues(node: ChartNode): number[] {
+  return node.series.flatMap(finiteValues);
+}
+
+/** column / bar / line / area share a category axis. */
+function renderCartesianCategory(node: ChartNode, width: number, height: number): string {
+  const horizontal = node.chartKind === 'bar';
+  const filled = node.chartKind === 'column' || node.chartKind === 'bar' || node.chartKind === 'area';
+  const values = allValues(node);
+  const count = categoryCount(node);
+  const legend = seriesLegend(node);
+  const hasData = values.length > 0 && count > 0;
+  const [lo, hi] = rangeOf(values, filled);
+  const scale = niceScale(lo, hi);
+
+  let longestCat = 1;
+  for (let i = 0; i < count; i += 1) {
+    longestCat = Math.max(longestCat, categoryLabel(node, i).length);
+  }
+
+  const frame = horizontal
+    ? makeFrame(node, width, height, legend, clamp(longestCat, 3, 18) * CHAR_W + 18, 22)
+    : makeFrame(node, width, height, legend, Math.max(36, tickLabelWidth(scale) + 18), 24);
+  const { plot } = frame;
+
+  let body = '';
+  const valueToCoord = horizontal
+    ? (v: number) => plot.x + ((v - scale.min) / (scale.max - scale.min)) * plot.w
+    : (v: number) => plot.y + plot.h - ((v - scale.min) / (scale.max - scale.min)) * plot.h;
+
+  // gridlines + value tick labels
+  for (const t of scale.ticks) {
+    const c = valueToCoord(t);
+    if (horizontal) {
+      body += `<line x1="${n(c)}" y1="${n(plot.y)}" x2="${n(c)}" y2="${n(plot.y + plot.h)}" stroke="${GRID}" stroke-width="1"/>`;
+      body += text(c, plot.y + plot.h + 14, fmtValue(t), { anchor: 'middle', size: 10, opacity: 0.8 });
+    } else {
+      body += `<line x1="${n(plot.x)}" y1="${n(c)}" x2="${n(plot.x + plot.w)}" y2="${n(c)}" stroke="${GRID}" stroke-width="1"/>`;
+      body += text(plot.x - 6, c + 3.5, fmtValue(t), { anchor: 'end', size: 10, opacity: 0.8 });
+    }
+  }
+
+  if (!hasData) {
+    return wrap(node, width, height, `${body}${emptyState(width, height, plot)}`, legend);
+  }
+
+  const zero = valueToCoord(clamp(0, scale.min, scale.max));
+  const bandSize = (horizontal ? plot.h : plot.w) / count;
+  const bandStart = horizontal ? plot.y : plot.x;
+
+  // zero / baseline axis
+  body += horizontal
+    ? `<line x1="${n(zero)}" y1="${n(plot.y)}" x2="${n(zero)}" y2="${n(plot.y + plot.h)}" stroke="${AXIS}" stroke-width="1"/>`
+    : `<line x1="${n(plot.x)}" y1="${n(zero)}" x2="${n(plot.x + plot.w)}" y2="${n(zero)}" stroke="${AXIS}" stroke-width="1"/>`;
+
+  // category labels (thinned when crowded)
+  const labelStep = horizontal ? Math.max(1, Math.ceil(14 / Math.max(bandSize, 1))) : Math.max(1, Math.ceil(Math.min(longestCat, 12) * CHAR_W / Math.max(bandSize, 1)));
+  const maxChars = horizontal ? 18 : Math.max(3, (bandSize * labelStep) / 6.5);
+  for (let i = 0; i < count; i += labelStep) {
+    const label = truncate(categoryLabel(node, i), maxChars);
+    const mid = bandStart + bandSize * (i + 0.5);
+    if (horizontal) {
+      body += text(plot.x - 6, mid + 3.5, label, { anchor: 'end', size: 10.5 });
+    } else {
+      body += text(mid, plot.y + plot.h + 16, label, { anchor: 'middle', size: 10.5 });
+    }
+  }
+
+  const seriesCount = Math.max(1, node.series.length);
+
+  if (node.chartKind === 'column' || node.chartKind === 'bar') {
+    const groupSize = bandSize * 0.72;
+    const barSize = Math.max(1, groupSize / seriesCount);
+    node.series.forEach((s, si) => {
+      const color = seriesColor(s, si);
+      for (let i = 0; i < count; i += 1) {
+        const v = s.values[i];
+        if (typeof v !== 'number' || !Number.isFinite(v)) {
+          continue;
+        }
+        const offset = bandStart + bandSize * i + (bandSize - groupSize) / 2 + barSize * si;
+        const end = valueToCoord(clamp(v, scale.min, scale.max));
+        const tip = `<title>${esc(`${s.name}, ${categoryLabel(node, i)}: ${fmtValue(v)}`)}</title>`;
+        if (horizontal) {
+          const x = Math.min(zero, end);
+          body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(Math.max(Math.abs(end - zero), 0.5))}" height="${n(Math.max(barSize - 1, 1))}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+        } else {
+          const y = Math.min(zero, end);
+          body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(barSize - 1, 1))}" height="${n(Math.max(Math.abs(end - zero), 0.5))}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+        }
+      }
+    });
+  } else {
+    node.series.forEach((s, si) => {
+      const color = seriesColor(s, si);
+      const pts: Array<{ x: number; y: number; v: number; i: number }> = [];
+      for (let i = 0; i < count; i += 1) {
+        const v = s.values[i];
+        if (typeof v !== 'number' || !Number.isFinite(v)) {
+          continue;
+        }
+        pts.push({ x: plot.x + bandSize * (i + 0.5), y: valueToCoord(clamp(v, scale.min, scale.max)), v, i });
+      }
+      if (pts.length === 0) {
+        return;
+      }
+      if (node.chartKind === 'area') {
+        const first = pts[0] as { x: number };
+        const last = pts[pts.length - 1] as { x: number };
+        const poly = [`${n(first.x)},${n(zero)}`, ...pts.map((p) => `${n(p.x)},${n(p.y)}`), `${n(last.x)},${n(zero)}`].join(' ');
+        body += `<polygon points="${poly}" fill="${color}" fill-opacity="0.18"/>`;
+      }
+      body += `<polyline points="${pts.map((p) => `${n(p.x)},${n(p.y)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>`;
+      for (const p of pts) {
+        body += `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="3.5" fill="${color}" stroke="#ffffff" stroke-width="1"><title>${esc(`${s.name}, ${categoryLabel(node, p.i)}: ${fmtValue(p.v)}`)}</title></circle>`;
+      }
+    });
+  }
+
+  return wrap(node, width, height, body, legend);
+}
+
+function renderScatter(node: ChartNode, width: number, height: number): string {
+  const legend = seriesLegend(node);
+  const points: Array<{ x: number; y: number; s: number }> = [];
+  node.series.forEach((s, si) => {
+    s.values.forEach((v, i) => {
+      if (typeof v !== 'number' || !Number.isFinite(v)) {
+        return;
+      }
+      const xv = s.xValues?.[i];
+      const x = typeof xv === 'number' && Number.isFinite(xv) ? xv : i + 1;
+      points.push({ x, y: v, s: si });
+    });
+  });
+  const [ylo, yhi] = rangeOf(
+    points.map((p) => p.y),
+    false,
+  );
+  const [xlo, xhi] = rangeOf(
+    points.map((p) => p.x),
+    false,
+  );
+  const yScale = niceScale(ylo, yhi);
+  const xScale = niceScale(xlo, xhi);
+  const frame = makeFrame(node, width, height, legend, Math.max(36, tickLabelWidth(yScale) + 18), 24);
+  const { plot } = frame;
+  const px = (v: number) => plot.x + ((v - xScale.min) / (xScale.max - xScale.min)) * plot.w;
+  const py = (v: number) => plot.y + plot.h - ((v - yScale.min) / (yScale.max - yScale.min)) * plot.h;
+
+  let body = '';
+  for (const t of yScale.ticks) {
+    body += `<line x1="${n(plot.x)}" y1="${n(py(t))}" x2="${n(plot.x + plot.w)}" y2="${n(py(t))}" stroke="${GRID}" stroke-width="1"/>`;
+    body += text(plot.x - 6, py(t) + 3.5, fmtValue(t), { anchor: 'end', size: 10, opacity: 0.8 });
+  }
+  for (const t of xScale.ticks) {
+    body += `<line x1="${n(px(t))}" y1="${n(plot.y)}" x2="${n(px(t))}" y2="${n(plot.y + plot.h)}" stroke="${GRID}" stroke-width="1"/>`;
+    body += text(px(t), plot.y + plot.h + 16, fmtValue(t), { anchor: 'middle', size: 10, opacity: 0.8 });
+  }
+  body += `<rect x="${n(plot.x)}" y="${n(plot.y)}" width="${n(plot.w)}" height="${n(plot.h)}" fill="none" stroke="${AXIS}" stroke-width="1"/>`;
+  if (points.length === 0) {
+    body += text(width / 2, height / 2, 'No data', { anchor: 'middle', size: 13, opacity: 0.65 });
+  }
+  for (const p of points) {
+    const color = seriesColor(node.series[p.s] as ChartSeries, p.s);
+    body += `<circle cx="${n(px(p.x))}" cy="${n(py(p.y))}" r="4" fill="${color}" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>${esc(`${node.series[p.s]?.name ?? ''}: (${fmtValue(p.x)}, ${fmtValue(p.y)})`)}</title></circle>`;
+  }
+  return wrap(node, width, height, body, legend);
+}
+
+function pctLabel(v: number, sum: number): string {
+  return `${+((v / sum) * 100).toFixed(1)}%`;
+}
+
+function polar(cx: number, cy: number, r: number, angle: number): string {
+  return `${n(cx + r * Math.cos(angle))} ${n(cy + r * Math.sin(angle))}`;
+}
+
+function renderPie(node: ChartNode, width: number, height: number): string {
+  const doughnut = node.chartKind === 'doughnut';
+  const first = node.series[0];
+  const slices: Array<{ name: string; value: number; color: string }> = [];
+  if (first !== undefined) {
+    first.values.forEach((v, i) => {
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+        slices.push({
+          name: categoryLabel(node, i),
+          value: v,
+          color: CHART_PALETTE[i % CHART_PALETTE.length] as string,
+        });
+      }
+    });
+  }
+  const sum = slices.reduce((acc, s) => acc + s.value, 0);
+  const hasTitle = node.title !== undefined && node.title.trim().length > 0;
+  const top = hasTitle ? 38 : 16;
+  const sideLegend = width >= 440;
+  const legendItems: LegendItem[] = slices.map((s) => ({
+    name: `${s.name} (${pctLabel(s.value, sum)})`,
+    color: s.color,
+  }));
+
+  const bottomLegendH = sideLegend ? 0 : legendHeight(legendItems, width);
+  const areaW = sideLegend ? width * 0.5 : width;
+  const areaH = height - top - bottomLegendH - 12;
+  const cx = sideLegend ? areaW / 2 + 8 : width / 2;
+  const cy = top + areaH / 2;
+  const r = Math.max(20, Math.min(areaW / 2, areaH / 2) - 8);
+  const inner = r * 0.55;
+
+  let body = '';
+  if (sum <= 0) {
+    body += `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}" fill="none" stroke="${GRID}" stroke-width="${doughnut ? n(r - inner) : 1}"/>`;
+    body += text(cx, cy + 4, 'No data', { anchor: 'middle', size: 13, opacity: 0.65 });
+    return wrap(node, width, height, body, []);
+  }
+
+  let angle = -Math.PI / 2;
+  for (const s of slices) {
+    const frac = s.value / sum;
+    const tip = `<title>${esc(`${s.name}: ${fmtValue(s.value)} (${pctLabel(s.value, sum)})`)}</title>`;
+    if (frac >= 0.99999) {
+      if (doughnut) {
+        body += `<path d="M ${n(cx - r)} ${n(cy)} A ${n(r)} ${n(r)} 0 1 1 ${n(cx + r)} ${n(cy)} A ${n(r)} ${n(r)} 0 1 1 ${n(cx - r)} ${n(cy)} Z M ${n(cx - inner)} ${n(cy)} A ${n(inner)} ${n(inner)} 0 1 0 ${n(cx + inner)} ${n(cy)} A ${n(inner)} ${n(inner)} 0 1 0 ${n(cx - inner)} ${n(cy)} Z" fill-rule="evenodd" fill="${s.color}">${tip}</path>`;
+      } else {
+        body += `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}" fill="${s.color}">${tip}</circle>`;
+      }
+      break;
+    }
+    const sweep = frac * Math.PI * 2;
+    const end = angle + sweep;
+    const large = sweep > Math.PI ? 1 : 0;
+    const d = doughnut
+      ? `M ${polar(cx, cy, r, angle)} A ${n(r)} ${n(r)} 0 ${large} 1 ${polar(cx, cy, r, end)} L ${polar(cx, cy, inner, end)} A ${n(inner)} ${n(inner)} 0 ${large} 0 ${polar(cx, cy, inner, angle)} Z`
+      : `M ${n(cx)} ${n(cy)} L ${polar(cx, cy, r, angle)} A ${n(r)} ${n(r)} 0 ${large} 1 ${polar(cx, cy, r, end)} Z`;
+    body += `<path d="${d}" fill="${s.color}" stroke="#ffffff" stroke-width="1.5">${tip}</path>`;
+    angle = end;
+  }
+
+  if (sideLegend) {
+    const rowH = 20;
+    const maxRows = Math.max(1, Math.floor((height - top - 12) / rowH));
+    const shown = legendItems.slice(0, maxRows);
+    const blockH = shown.length * rowH;
+    const x0 = width * 0.55;
+    let y = cy - blockH / 2;
+    body += '<g class="odv-chart-legend">';
+    for (const item of shown) {
+      body += `<rect x="${n(x0)}" y="${n(y + 4)}" width="10" height="10" rx="2" fill="${item.color}"/>`;
+      body += text(x0 + 16, y + 13, truncate(item.name, Math.floor((width - x0 - 24) / CHAR_W)));
+      y += rowH;
+    }
+    body += '</g>';
+    return wrap(node, width, height, body, []);
+  }
+  return wrap(node, width, height, body, legendItems);
+}
+
+// ---------- wrapper ----------
+
+function wrap(
+  node: ChartNode,
+  width: number,
+  height: number,
+  body: string,
+  legend: readonly LegendItem[],
+): string {
+  void node;
+  return legend.length > 0 ? `${body}${renderLegend(legend, width, height - 6)}` : body;
+}
+
+function chartLabel(node: ChartNode): string {
+  if (node.alt.trim().length > 0) {
+    return node.alt;
+  }
+  if (node.title !== undefined && node.title.trim().length > 0) {
+    return node.title;
+  }
+  return `${node.chartKind} chart`;
+}
+
+function pickSize(node: ChartNode): { width: number; height: number } {
+  const w =
+    typeof node.widthPt === 'number' && Number.isFinite(node.widthPt) && node.widthPt > 0
+      ? clamp(Math.round(node.widthPt * 1.25), 320, 680)
+      : 520;
+  const h =
+    typeof node.heightPt === 'number' && Number.isFinite(node.heightPt) && node.heightPt > 0
+      ? clamp(Math.round(node.heightPt * 1.25), 220, 440)
+      : 300;
+  return { width: w, height: h };
+}
+
+/** Render a {@link ChartNode} as an inline-safe, accessible SVG wrapped in a `<span class="odv-chart">`. */
+export function renderChartToSvg(node: ChartNode): string {
+  const { width, height } = pickSize(node);
+  const label = chartLabel(node);
+
+  let inner: string;
+  switch (node.chartKind) {
+    case 'pie':
+    case 'doughnut':
+      inner = renderPie(node, width, height);
+      break;
+    case 'scatter':
+      inner = renderScatter(node, width, height);
+      break;
+    case 'column':
+    case 'bar':
+    case 'line':
+    case 'area':
+    default:
+      inner = renderCartesianCategory(node, width, height);
+      break;
+  }
+
+  return (
+    `<span class="odv-chart" role="img" aria-label="${esc(label)}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" class="odv-chart-svg">` +
+    `<title>${esc(label)}</title>` +
+    renderTitle(node.title, width) +
+    inner +
+    `</svg></span>`
+  );
+}

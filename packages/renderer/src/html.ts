@@ -19,6 +19,7 @@ import type {
 import type { PaginatedDocumentIR } from '@office-document-viewer/paginator';
 
 import type { OdvTheme } from './css.js';
+import { renderChartToSvg } from './chart.js';
 import { getBaseStylesheet } from './css.js';
 import { resolveFontStack, resolveFontStackFromDescriptor } from './fonts.js';
 
@@ -346,6 +347,9 @@ function extractPlainText(nodes: readonly InlineNode[]): string {
       case 'ruby':
         out += extractPlainText(node.base);
         break;
+      case 'chart':
+        out += node.title ?? node.alt;
+        break;
       default:
         break;
     }
@@ -436,7 +440,12 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       }
       return output;
     }
+    case 'chart':
+      return renderChartToSvg(node);
     case 'break':
+      if (node.breakType === 'column') {
+        return '<span class="odv-column-break" aria-hidden="true"></span>';
+      }
       if (node.breakType === 'line') {
         return '<br />';
       }
@@ -619,14 +628,21 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
         if (cell.paddingPt !== undefined) {
           cellStyle['padding'] = `${pt(cell.paddingPt.top)} ${pt(cell.paddingPt.right)} ${pt(cell.paddingPt.bottom)} ${pt(cell.paddingPt.left)}`;
         }
+        if (cell.textDirection === 'tbRl') {
+          cellStyle['writing-mode'] = 'vertical-rl';
+          cellStyle['text-orientation'] = 'mixed';
+        } else if (cell.textDirection === 'btLr') {
+          cellStyle['writing-mode'] = 'sideways-lr';
+        }
         const cellBorder = bordersToCss(cell.borders);
         if (cellBorder) {
           Object.assign(cellStyle, Object.fromEntries(cellBorder.split('; ').map(splitStylePair)));
         }
+        const cellClass = cell.textDirection === 'btLr' ? ' class="odv-cell-btlr"' : '';
         const colspan = cell.colSpan > 1 ? ` colspan="${cell.colSpan}"` : '';
         const rowspan = cell.rowSpan > 1 ? ` rowspan="${cell.rowSpan}"` : '';
         const content = renderBlocks(cell.blocks, ctx);
-        return `<${cellTag}${colspan}${rowspan}${styleAttr(cellStyle)}>${content}</${cellTag}>`;
+        return `<${cellTag}${cellClass}${colspan}${rowspan}${styleAttr(cellStyle)}>${content}</${cellTag}>`;
       })
       .join('');
     return `<tr>${cells}</tr>`;

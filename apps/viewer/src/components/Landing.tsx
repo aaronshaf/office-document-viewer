@@ -14,6 +14,10 @@ export const ACADEMIC_SAMPLE_DOCUMENTS = [
     path: '/test-documents/lo-equation-captions.docx',
   },
   {
+    name: 'Embedded Word Chart (.docx)',
+    path: '/test-documents/lo-docx-chart.docx',
+  },
+  {
     name: 'OpenDocument Slides (.odp)',
     path: '/test-documents/lo-slides-cellspan.odp',
   },

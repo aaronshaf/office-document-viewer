@@ -1,10 +1,12 @@
-import { getPartBytes, hasPart } from '../../archive/zip.js';
-import type { ImageNode } from '../../ir/types.js';
+import { getPartBytes, hasPart, tryGetPartText } from '../../archive/zip.js';
+import type { ChartNode, ImageNode } from '../../ir/types.js';
 import { NS } from '../../xml/namespaces.js';
 import { childElements, findDescendant, firstChild, getAttr, getAttrLocal, textContent, type XmlElement } from '../../xml/parser.js';
 import { emuToPt } from '../ooxml/units.js';
 import type { DocxContext } from './context.js';
-import { hoistVmlTextboxFromPict, hoistWpsTextboxFromDrawing } from './textbox.js';
+import { parseChartPartDetailed } from './chart.js';
+import { extractSmartArtParagraphs } from './smartart.js';
+import { hoistVmlTextboxFromPict, hoistWpsShapesFromDrawing } from './textbox.js';
 
 const EXT_MIME: Readonly<Record<string, string>> = {
   png: 'image/png',
@@ -62,7 +64,7 @@ export function loadImageAsset(ctx: DocxContext, relId: string): string | undefi
 }
 
 /** Prefers `asvg:svgBlip` over the raster fallback on `a:blip`. */
-function blipEmbedId(blip: XmlElement | undefined, ctx: DocxContext): string | undefined {
+export function blipEmbedId(blip: XmlElement | undefined, ctx: DocxContext): string | undefined {
   if (blip === undefined) return undefined;
   const extLst = firstChild(blip, NS.a, 'extLst');
   if (extLst !== undefined) {
@@ -115,12 +117,82 @@ function parseAnchorLayout(anchor: XmlElement): ImageNode['layout'] | undefined 
   return { wrap: effectiveWrap, ...(align !== undefined ? { align } : {}) };
 }
 
+/** Extent (pt), alt text and title of a `wp:inline` / `wp:anchor`. */
+function readDrawingMeta(container: XmlElement): { widthPt?: number; heightPt?: number; alt: string; title: string | undefined } {
+  const extent = findDescendant(container, NS.wp, 'extent');
+  const cx = Number(getAttr(extent, null, 'cx'));
+  const cy = Number(getAttr(extent, null, 'cy'));
+  const docPr = findDescendant(container, NS.wp, 'docPr');
+  const descr = getAttr(docPr, null, 'descr');
+  const title = getAttr(docPr, null, 'title');
+  const name = getAttr(docPr, null, 'name');
+  const alt = descr !== undefined && descr !== '' ? descr : title !== undefined && title !== '' ? title : (name ?? '');
+  return {
+    ...(Number.isFinite(cx) && cx > 0 ? { widthPt: emuToPt(cx) } : {}),
+    ...(Number.isFinite(cy) && cy > 0 ? { heightPt: emuToPt(cy) } : {}),
+    alt,
+    title,
+  };
+}
+
+/** `c:chart r:id` → chart part → `ChartNode` (or a warning when the part cannot be read). */
+function parseChartDrawing(chartRef: XmlElement, container: XmlElement | undefined, ctx: DocxContext): ChartNode | undefined {
+  const rid = getAttr(chartRef, NS.r, 'id');
+  const rel = rid === undefined ? undefined : ctx.rels.byId.get(rid);
+  const xml = rel?.partPath === undefined || rel.targetMode === 'External' ? undefined : tryGetPartText(ctx.archive, rel.partPath);
+  if (rel?.partPath === undefined || xml === undefined) {
+    ctx.diagnostics.warn('MISSING_PART', ctx.partPath, `Chart part for ${rid ?? 'c:chart'} is missing`, 'c:chart');
+    return undefined;
+  }
+  const meta = container === undefined ? undefined : readDrawingMeta(container);
+  const parsed = parseChartPartDetailed(xml, ctx.theme, {
+    partPath: rel.partPath,
+    ...(meta?.widthPt !== undefined ? { widthPt: meta.widthPt } : {}),
+    ...(meta?.heightPt !== undefined ? { heightPt: meta.heightPt } : {}),
+    ...(meta !== undefined && meta.alt !== '' ? { alt: meta.alt } : {}),
+    ...(meta?.title !== undefined && meta.title !== '' ? { title: meta.title } : {}),
+  });
+  if (parsed === undefined) {
+    ctx.diagnostics.warn('UNSUPPORTED_DRAWING', ctx.partPath, 'Unsupported drawing content (chart type)', 'w:drawing');
+    return undefined;
+  }
+  if (parsed.kinds.length > 1) {
+    ctx.diagnostics.info('CHART_COMBO_SIMPLIFIED', ctx.partPath, `Combo chart (${parsed.kinds.join(' + ')}) is shown as a single ${parsed.kinds[0]} chart`, 'c:plotArea');
+  }
+  return parsed.node;
+}
+
 /**
- * Parses a `w:drawing` into an `ImageNode`. Charts, SmartArt and shape/text-box drawings are reported
- * as diagnostics and produce `undefined`.
+ * Parses a `w:drawing` into an `ImageNode` or native `ChartNode`. Group shapes, text-box shapes and SmartArt text
+ * are hoisted as blocks after the host paragraph (producing `undefined`); other shape content is reported as a diagnostic.
  */
-export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode | undefined {
-  const hoistedTextbox = hoistWpsTextboxFromDrawing(drawing, ctx);
+export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode | ChartNode | undefined {
+  const graphicData = findDescendant(drawing, NS.a, 'graphicData');
+  const chartRef = graphicData === undefined ? undefined : findDescendant(graphicData, NS.c, 'chart');
+  if (chartRef !== undefined) {
+    const chartContainer = findDescendant(drawing, NS.wp, 'inline') ?? findDescendant(drawing, NS.wp, 'anchor');
+    return parseChartDrawing(chartRef, chartContainer, ctx);
+  }
+
+  if (graphicData !== undefined && findDescendant(graphicData, NS.dgm, 'relIds') !== undefined) {
+    const paragraphs = extractSmartArtParagraphs(graphicData, ctx);
+    if (paragraphs === undefined) {
+      ctx.diagnostics.warn('UNSUPPORTED_DRAWING', ctx.partPath, 'SmartArt data part could not be read', 'w:drawing');
+    } else {
+      if (ctx.hoist !== undefined) ctx.hoist.push(...paragraphs);
+      ctx.diagnostics.info('SMARTART_TEXT_ONLY', ctx.partPath, 'SmartArt diagram is shown as its text content', 'dgm:relIds');
+    }
+    return undefined;
+  }
+
+  const hoistedTextbox = hoistWpsShapesFromDrawing(drawing, ctx);
+  if (graphicData !== undefined && findDescendant(graphicData, NS.wpg, 'wgp') !== undefined) {
+    // Group shapes are fully handled by the shape walker (textboxes, pictures, nested groups).
+    if (!hoistedTextbox) {
+      ctx.diagnostics.info('DECORATIVE_GROUP', ctx.partPath, 'Group shape without text or pictures was not rendered', 'wpg:wgp');
+    }
+    return undefined;
+  }
 
   const container = findDescendant(drawing, NS.wp, 'inline') ?? findDescendant(drawing, NS.wp, 'anchor');
   if (container === undefined) {
@@ -144,14 +216,7 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
     ctx.diagnostics.info('FLOATING_IMAGE_INLINED', ctx.partPath, 'Floating images are rendered inline', 'wp:anchor');
   }
 
-  const extent = findDescendant(container, NS.wp, 'extent');
-  const cx = Number(getAttr(extent, null, 'cx'));
-  const cy = Number(getAttr(extent, null, 'cy'));
-  const docPr = findDescendant(container, NS.wp, 'docPr');
-  const descr = getAttr(docPr, null, 'descr');
-  const title = getAttr(docPr, null, 'title');
-  const name = getAttr(docPr, null, 'name');
-  const alt = descr !== undefined && descr !== '' ? descr : title !== undefined && title !== '' ? title : (name ?? '');
+  const { widthPt, heightPt, alt, title } = readDrawingMeta(container);
 
   const xfrm = findDescendant(container, NS.a, 'xfrm');
   const rot = Number(getAttr(xfrm, null, 'rot'));
@@ -163,8 +228,8 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
     assetId,
     alt,
     ...(title !== undefined && title !== '' && title !== alt ? { title } : {}),
-    ...(Number.isFinite(cx) && cx > 0 ? { widthPt: emuToPt(cx) } : {}),
-    ...(Number.isFinite(cy) && cy > 0 ? { heightPt: emuToPt(cy) } : {}),
+    ...(widthPt !== undefined ? { widthPt } : {}),
+    ...(heightPt !== undefined ? { heightPt } : {}),
     ...(Number.isFinite(rot) && rot !== 0 ? { rotationDeg: rot / 60000 } : {}),
     ...(crop !== undefined ? { crop } : {}),
     ...(layout !== undefined ? { layout } : {}),
@@ -222,4 +287,62 @@ export function parseVmlPicture(pict: XmlElement, ctx: DocxContext): ImageNode |
   if (assetId === undefined) return undefined;
   const alt = getAttr(imageData, null, 'title') ?? getAttr(findDescendant(pict, NS.v, 'shape'), null, 'alt') ?? '';
   return { kind: 'image', assetId, alt };
+}
+
+
+/** Image types browsers can paint directly. */
+const RENDERABLE_IMAGE_MIME: ReadonlySet<string> = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml', 'image/bmp']);
+
+/** `width:77.25pt;height:50.25pt` from a VML `style` attribute. */
+function vmlSizePt(style: string | undefined): { widthPt?: number; heightPt?: number } {
+  if (style === undefined) return {};
+  const pt = (prop: string): number | undefined => {
+    const m = new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([0-9.]+)pt`, 'i').exec(style);
+    const n = m === null ? NaN : Number(m[1]);
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  };
+  const widthPt = pt('width');
+  const heightPt = pt('height');
+  return { ...(widthPt !== undefined ? { widthPt } : {}), ...(heightPt !== undefined ? { heightPt } : {}) };
+}
+
+/**
+ * Legacy OLE embed (`w:object`). A browser-renderable preview (`v:imagedata`) becomes an `ImageNode`;
+ * Windows-metafile previews and binary OLE payloads are recorded as an `info` diagnostic (`LEGACY_OLE_OBJECT`).
+ */
+export function parseOleObject(object: XmlElement, ctx: DocxContext): ImageNode | ChartNode | undefined {
+  const modern = findDescendant(object, NS.w, 'drawing');
+  if (modern !== undefined) return parseDrawing(modern, ctx);
+
+  const ole = findDescendant(object, NS.o, 'OLEObject');
+  const progId = getAttr(ole, null, 'ProgID');
+  const label = progId !== undefined && progId !== '' ? ` (${progId})` : '';
+  const shape = findDescendant(object, NS.v, 'shape');
+  const imageData = findDescendant(object, NS.v, 'imagedata');
+  const rid = getAttr(imageData, NS.r, 'id') ?? getAttr(imageData, NS.o, 'relid');
+
+  if (imageData === undefined || rid === undefined) {
+    if (ole === undefined && shape === undefined) {
+      ctx.diagnostics.warn('UNSUPPORTED_OBJECT', ctx.partPath, 'Unsupported embedded object content', 'w:object');
+    } else {
+      ctx.diagnostics.info('LEGACY_OLE_OBJECT', ctx.partPath, `Embedded OLE object${label} has no preview image and was not rendered`, 'w:object');
+    }
+    return undefined;
+  }
+
+  const rel = ctx.rels.byId.get(rid);
+  if (rel === undefined || rel.targetMode === 'External' || rel.partPath === undefined || !hasPart(ctx.archive, rel.partPath)) {
+    ctx.diagnostics.info('LEGACY_OLE_OBJECT', ctx.partPath, `Embedded OLE object${label} preview image is unavailable`, 'w:object');
+    return undefined;
+  }
+  const bytes = getPartBytes(ctx.archive, rel.partPath);
+  const mime = detectImageMime(bytes, rel.partPath.slice(rel.partPath.lastIndexOf('/') + 1));
+  if (!RENDERABLE_IMAGE_MIME.has(mime)) {
+    ctx.diagnostics.info('LEGACY_OLE_OBJECT', ctx.partPath, `Embedded OLE object${label} preview (${mime}) is not rendered`, 'w:object');
+    return undefined;
+  }
+  const assetId = loadImageAsset(ctx, rid);
+  if (assetId === undefined) return undefined;
+  const alt = getAttr(shape, null, 'alt') ?? getAttr(imageData, null, 'title') ?? (progId !== undefined ? `Embedded ${progId}` : '');
+  return { kind: 'image', assetId, alt, ...vmlSizePt(getAttr(shape, null, 'style')) };
 }

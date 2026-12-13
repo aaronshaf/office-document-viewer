@@ -16,7 +16,7 @@ export interface DocumentCounts {
   readonly paragraphs: number;
   readonly headings: number;
   readonly tables: number;
-  /** Inline images plus picture elements on slides. */
+  /** Inline images and native charts, plus picture elements on slides. */
   readonly figures: number;
   readonly equations: number;
   readonly footnotes: number;
@@ -139,6 +139,10 @@ class Walker {
           break;
         case 'image':
           this.tally.figures += 1;
+          break;
+        case 'chart':
+          this.tally.figures += 1;
+          text += ` ${[n.title ?? '', ...n.categories, ...n.series.map((s) => s.name)].join(' ')} `;
           break;
         case 'math':
           this.tally.equations += 1;

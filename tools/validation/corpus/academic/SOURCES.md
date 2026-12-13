@@ -1,6 +1,6 @@
 # Public Academic Corpus: Sources and Attribution
 
-These 33 real-world documents are third-party public files used as **validation fixtures** for the
+These 43 real-world documents are third-party public files used as **validation fixtures** for the
 ODV parser and renderer. They are not part of the product. Each row names the upstream project,
 its license, and the academic or Office features the file exercises.
 
@@ -35,7 +35,7 @@ oracle) and `tools/validation/src/coverage/runCoverage.ts` (IR coverage).
 
 ## LibreOffice/core fixtures (MPL-2.0)
 
-These 12 files are test fixtures from the `LibreOffice/core` project, licensed under the
+These 22 files are test fixtures from the `LibreOffice/core` project, licensed under the
 Mozilla Public License 2.0 (MPL-2.0). The `lo-*.docx` files come from
 `sw/qa/extras/ooxmlexport/data/` (Writer OOXML export tests). The `lo-*.odp` files come from
 `sd/qa/unit/data/odp/` (Impress unit tests). Each is used only as a validation input.
@@ -54,6 +54,16 @@ Mozilla Public License 2.0 (MPL-2.0). The `lo-*.docx` files come from
 | `lo-slides-table-fill.odp` | ODP | `LibreOffice/core` (`sd/qa/unit/data/odp/`), LibreOffice contributors | MPL-2.0 | Table cell fill colours |
 | `lo-slides-cellspan.odp` | ODP | `LibreOffice/core` (`sd/qa/unit/data/odp/`), LibreOffice contributors | MPL-2.0 | Merged table cells (cell spans) |
 | `lo-slides-svg-image.odp` | ODP | `LibreOffice/core` (`sd/qa/unit/data/odp/`), LibreOffice contributors | MPL-2.0 | Embedded SVG image |
+| `lo-docx-chart.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Native OOXML column/bar chart (`word/charts/chart1.xml`, 3 series) |
+| `lo-docx-chart-prop.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | OOXML chart with legend & plot properties (`word/charts/chart1.xml`, 3 series) |
+| `lo-docx-embedded-chart.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Legacy OLE embedded chart object (`w:object` + `.emf` preview) |
+| `lo-docx-groupshape-textbox.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | DrawingML `wpg:wgp` grouped textboxes |
+| `lo-docx-groupshape-picture.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Grouped picture drawing (`wpc` fallback) |
+| `lo-docx-groupshape-sdt.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | DrawingML `wpg:wgp` grouped shapes containing `w:sdt` content controls |
+| `lo-docx-btlr-textbox.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Bottom-to-top (`btLr`) vertical text textbox |
+| `lo-docx-page-borders.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | A4 page setup with `w:pgBorders` page borders |
+| `lo-docx-column-break.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Multi-column layout with `<w:br w:type="column"/>` column breaks |
+| `lo-docx-toc.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Word TOC field with internal cross-reference hyperlinks |
 
 ## Licensing notes
 
@@ -69,7 +79,7 @@ Mozilla Public License 2.0 (MPL-2.0). The `lo-*.docx` files come from
 
 ## Showcase copies
 
-Six of these files are also copied to `apps/viewer/public/test-documents/` so they can be opened
+Seven of these files are also copied to `apps/viewer/public/test-documents/` so they can be opened
 in the viewer:
 
 - `ucl-thesis-template.docx`
@@ -78,3 +88,4 @@ in the viewer:
 - `pandoc-lecture-speaker-notes.pptx`
 - `lo-equation-captions.docx`
 - `lo-slides-cellspan.odp`
+- `lo-docx-chart.docx`

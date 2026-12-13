@@ -10,6 +10,7 @@ import {
 import { mountDocument, type OutlineItem, type RenderMode } from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
 import { clearHighlights, findMatches, paintHighlights } from '../lib/find';
+import { CompareDialog } from './CompareDialog';
 import { Inspector } from './Inspector';
 
 const ZOOM_STEPS = [40, 50, 75, 90, 100, 115, 125, 150, 175, 200] as const;
@@ -90,7 +91,10 @@ function collectAcademicIndex(stage: HTMLElement): {
   let equationNum = 0;
   let tableNum = 0;
   let figureNum = 0;
-  const nodes = stage.querySelectorAll<HTMLElement>('.odv-math, table.odv-table, img.odv-image');
+  let chartNum = 0;
+  const nodes = stage.querySelectorAll<HTMLElement>(
+    '.odv-math, table.odv-table, img.odv-image, .odv-chart',
+  );
   nodes.forEach((element, index) => {
     const id = `odv-idx-${index}`;
     element.dataset.odvIndexId = id;
@@ -103,6 +107,10 @@ function collectAcademicIndex(stage: HTMLElement): {
       tableNum += 1;
       const description = firstTableCellText(element) || 'Table';
       label = `Table ${tableNum}: ${truncateNoteLabel(description)}`;
+    } else if (element.classList.contains('odv-chart')) {
+      chartNum += 1;
+      const description = element.getAttribute('aria-label')?.trim() || 'Embedded chart';
+      label = `Chart ${chartNum}: ${truncateNoteLabel(description)}`;
     } else {
       figureNum += 1;
       const img = element as HTMLImageElement;
@@ -263,6 +271,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
   const [academicIndex, setAcademicIndex] = useState<readonly AcademicIndexItem[]>([]);
   const [presentationOpen, setPresentationOpen] = useState(false);
   const [presentationNotesOpen, setPresentationNotesOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
 
   const flowDoc = doc.kind === 'flow' ? doc : null;
   const sidebarNotesCount =
@@ -300,6 +309,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     setPresentationOpen(false);
     setPresentationNotesOpen(false);
     presentationFullscreenRef.current = false;
+    setCompareOpen(false);
   }, [doc]);
 
   // Compute Fit-to-Width zoom whenever the workspace resizes or the document changes.
@@ -766,6 +776,11 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
           closeNotePopover(true);
           return;
         }
+        if (compareOpen) {
+          event.preventDefault();
+          setCompareOpen(false);
+          return;
+        }
         if (document.activeElement !== findInputRef.current && inspectorOpen) {
           setInspectorOpen(false);
         }
@@ -818,7 +833,15 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [doc.kind, inspectorOpen, jumpToSlide, closeNotePopover, presentationOpen, exitPresentation]);
+  }, [
+    doc.kind,
+    inspectorOpen,
+    compareOpen,
+    jumpToSlide,
+    closeNotePopover,
+    presentationOpen,
+    exitPresentation,
+  ]);
 
   const handleFindKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
@@ -1025,6 +1048,16 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
               onClick={() => setShowMarkup((on) => !on)}
             >
               Markup
+            </button>
+          )}
+          {flowDoc !== null && (
+            <button
+              type="button"
+              className={styles.button}
+              aria-pressed={compareOpen}
+              onClick={() => setCompareOpen((open) => !open)}
+            >
+              Compare
             </button>
           )}
           <button
@@ -1338,7 +1371,12 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
                 ×
               </button>
             </div>
-            <Inspector doc={doc} documentTitle={title} integrity={integrity} />
+            <Inspector
+              doc={doc}
+              documentTitle={title}
+              integrity={integrity}
+              showMarkup={showMarkup}
+            />
           </aside>
         )}
       </div>
@@ -1380,6 +1418,15 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
             </button>
           </div>
         </div>
+      )}
+
+      {flowDoc !== null && compareOpen && (
+        <CompareDialog
+          open={compareOpen}
+          baseDoc={flowDoc}
+          baseDocName={title}
+          onClose={() => setCompareOpen(false)}
+        />
       )}
 
       {presentationOpen && isPresentation && doc.slides.length > 0 && (

@@ -1,9 +1,9 @@
-import type { ImageNode, InlineNode, RunRevision, RunStyle } from '../../ir/types.js';
+import type { ChartNode, ImageNode, InlineNode, RunRevision, RunStyle } from '../../ir/types.js';
 import { findDescendant, getAttr, textContent, type XmlElement } from '../../xml/parser.js';
 import { NS } from '../../xml/namespaces.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
 import type { DocxContext } from './context.js';
-import { parseDrawing, parseVmlPicture } from './drawing.js';
+import { parseDrawing, parseOleObject, parseVmlPicture } from './drawing.js';
 import { addInstruction, beginField, emitInline, endField, separateField } from './fields.js';
 import { formatNumber, normalizeBullet } from './numbering.js';
 import { parseRunProps, resolveRunStyle } from './styles.js';
@@ -27,11 +27,12 @@ export function pickAlternateContent(el: XmlElement): XmlElement | undefined {
     if (child.localName === 'Choice') choices.push(child);
     else if (child.localName === 'Fallback') fallback = child;
   }
-  const hardUnsupported = /\b(wpg|wpc|wpi|cx\d?|c14)\b/;
+  const hardUnsupported = /\b(wpc|wpi|cx\d?|c14)\b/;
   for (const choice of choices) {
     const requires = getAttr(choice, null, 'Requires') ?? '';
     if (hardUnsupported.test(requires)) continue;
-    if (/\bwps\b/.test(requires) && findDescendant(choice, NS.wps, 'txbx') === undefined) continue;
+    if (/\bwpg\b/.test(requires) && findDescendant(choice, NS.wpg, 'wgp') === undefined) continue;
+    if (/\bwps\b/.test(requires) && !/\bwpg\b/.test(requires) && findDescendant(choice, NS.wps, 'txbx') === undefined) continue;
     return choice;
   }
   return fallback ?? choices[0];
@@ -88,7 +89,7 @@ export function symbolText(char: string, font?: string): string {
   return String.fromCodePoint(code);
 }
 
-function pushImage(ctx: DocxContext, out: InlineNode[], image: ImageNode | undefined): void {
+function pushImage(ctx: DocxContext, out: InlineNode[], image: ImageNode | ChartNode | undefined): void {
   if (image) emitInline(ctx, out, image);
 }
 
@@ -215,7 +216,7 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
           break;
         case 'object':
           flush();
-          ctx.diagnostics.warn('UNSUPPORTED_OBJECT', ctx.partPath, 'Embedded OLE objects are not rendered', 'w:object');
+          pushImage(ctx, out, parseOleObject(child, ctx));
           break;
         case 'footnoteReference':
         case 'endnoteReference': {

@@ -334,6 +334,8 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
       const margins = parseCellMargins(wChild(tcPr, 'tcMar'));
       const vAlignRaw = wVal(wChild(tcPr, 'vAlign'));
       const verticalAlign = vAlignRaw === 'center' ? 'middle' : vAlignRaw === 'bottom' ? 'bottom' : vAlignRaw === 'top' ? 'top' : undefined;
+      const dirRaw = wVal(wChild(tcPr, 'textDirection'));
+      const textDirection = dirRaw === 'tbRl' || dirRaw === 'tbRlV' ? 'tbRl' : dirRaw === 'btLr' ? 'btLr' : undefined;
       const width = widthOf(wChild(tcPr, 'tcW'));
 
       ctx.table = layer;
@@ -355,6 +357,7 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
         ...(width !== undefined ? { widthPt: width } : {}),
         ...(cssFill !== undefined ? { backgroundColor: cssFill } : {}),
         ...(verticalAlign !== undefined ? { verticalAlign } : {}),
+        ...(textDirection !== undefined ? { textDirection } : {}),
       };
       const builder: CellBuilder = { cell, rowIdx, gridStart: col, tcBorders, cond };
       row.cells.push(builder);

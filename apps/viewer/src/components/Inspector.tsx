@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
   computeDocumentIntegrity,
+  exportDocumentToMarkdown,
   type Diagnostic,
   type DocumentIntegrityReport,
   type OfficeDocumentIR,
@@ -14,6 +15,8 @@ export interface InspectorProps {
   readonly documentTitle?: string;
   /** Precomputed integrity report; computed from `doc` when omitted. */
   readonly integrity?: DocumentIntegrityReport;
+  /** When true, tracked revisions appear in Markdown export. */
+  readonly showMarkup?: boolean;
 }
 
 function safeExportBasename(title: string | undefined): string {
@@ -172,6 +175,7 @@ export function Inspector({
   doc,
   documentTitle,
   integrity: providedIntegrity,
+  showMarkup = false,
 }: InspectorProps) {
   const fontPlan = [...buildFontPlan(doc)].sort((a, b) =>
     a.requestedName.localeCompare(b.requestedName),
@@ -186,6 +190,11 @@ export function Inspector({
   const summary = integrity === undefined ? undefined : integritySummary(integrity);
   const metrics = integrity === undefined ? [] : telemetryMetrics(doc, integrity);
   const [copyAnnounced, setCopyAnnounced] = useState('');
+
+  const markdownForExport = useMemo(
+    () => exportDocumentToMarkdown(doc, { showMarkup, includeFrontmatter: true }),
+    [doc, showMarkup],
+  );
 
   const downloadIntegrityJson = useCallback(() => {
     if (integrity === undefined) {
@@ -233,6 +242,42 @@ export function Inspector({
     }, 2000);
   }, [doc, integrity]);
 
+  const downloadMarkdown = useCallback(() => {
+    if (markdownForExport === null) {
+      return;
+    }
+    const blob = new Blob([markdownForExport], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${safeExportBasename(documentTitle)}.md`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }, [documentTitle, markdownForExport]);
+
+  const copyMarkdown = useCallback(async () => {
+    if (markdownForExport === null) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(markdownForExport);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = markdownForExport;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-9999px';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
+    setCopyAnnounced('Copied Markdown');
+    window.setTimeout(() => {
+      setCopyAnnounced('');
+    }, 2000);
+  }, [markdownForExport]);
+
   return (
     <>
       {integrity !== undefined && summary !== undefined && (
@@ -263,6 +308,26 @@ export function Inspector({
               >
                 Copy Summary
               </button>
+              {markdownForExport !== null && (
+                <>
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.buttonSecondary}`}
+                    onClick={downloadMarkdown}
+                  >
+                    Export Markdown
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.buttonSecondary}`}
+                    onClick={() => {
+                      void copyMarkdown();
+                    }}
+                  >
+                    Copy Markdown
+                  </button>
+                </>
+              )}
               <span className={styles.copyStatus} aria-live="polite">
                 {copyAnnounced}
               </span>
