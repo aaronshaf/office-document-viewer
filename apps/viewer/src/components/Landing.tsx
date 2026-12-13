@@ -4,6 +4,7 @@ import styles from '../App.module.css';
 export const SAMPLE_DOCUMENTS = [
   { name: 'test1.docx', path: '/test-documents/test1.docx' },
   { name: 'english-en.docx', path: '/test-documents/english-en.docx' },
+  { name: 'test1.odt', path: '/test-documents/test1.odt' },
 ] as const;
 
 export interface LandingProps {
@@ -76,7 +77,8 @@ export function Landing({ error, loadingLabel, onOpenFile, onOpenRemote }: Landi
         <section className={styles.hero} aria-labelledby="landing-heading">
           <h1 id="landing-heading">Open an Office document</h1>
           <p className={styles.lede}>
-            Read Word documents with faithful layout, then inspect the OOXML structure behind them.
+            Read Word (.docx), OpenDocument (.odt), and PowerPoint (.pptx) files with faithful
+            layout, then inspect the structure behind them.
           </p>
           <p className={styles.privacy}>100% client-side — your files never leave your browser.</p>
         </section>
@@ -97,7 +99,9 @@ export function Landing({ error, loadingLabel, onOpenFile, onOpenRemote }: Landi
         <div className={styles.cards}>
           <section className={styles.card} aria-labelledby="dropzone-heading">
             <h2 id="dropzone-heading">Choose a file</h2>
-            <p className={styles.cardHint}>Drag a .docx file onto the area below, or pick it from your computer.</p>
+            <p className={styles.cardHint}>
+              Drag a .docx, .odt, or .pptx file onto the area below, or pick it from your computer.
+            </p>
 
             <div
               className={`${styles.dropzone} ${dragging ? styles.dropzoneActive : ''}`}
@@ -108,16 +112,16 @@ export function Landing({ error, loadingLabel, onOpenFile, onOpenRemote }: Landi
               <span className={styles.dropzoneIcon} aria-hidden="true">
                 ⇪
               </span>
-              <p className={styles.dropzoneTitle}>Drop your .docx file here</p>
+              <p className={styles.dropzoneTitle}>Drop your Office document here</p>
               <p className={styles.dropzoneNote}>or</p>
               <label className="visually-hidden" htmlFor="document-file-input">
-                Choose a .docx file
+                Choose an Office document (.docx, .odt, .pptx)
               </label>
               <input
                 id="document-file-input"
                 className={styles.fileInput}
                 type="file"
-                accept=".docx"
+                accept=".docx,.odt,.pptx"
                 disabled={busy}
                 onChange={handleFileInput}
               />

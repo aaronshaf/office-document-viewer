@@ -7,3 +7,16 @@ export {
   type ContentBox,
 } from './paginate.js';
 export { createHeuristicMeasureAdapter } from './heuristicMeasure.js';
+export {
+  createDomMeasureAdapter,
+  pxToPt,
+  type DomMeasureDocument,
+  type DomMeasureElement,
+  type DomMeasureHost,
+  type DomMeasureNode,
+  type DomMeasureOptions,
+  type DomMeasureRange,
+  type DomMeasureRect,
+  type DomMeasureRectList,
+  type DomMeasureStyle,
+} from './domMeasure.js';

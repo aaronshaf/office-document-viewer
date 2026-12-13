@@ -1,0 +1,1026 @@
+import { getPartBytes, getPartText, hasPart, normalizeEntryName, readArchive, type Archive } from '../../archive/zip.js';
+import { DiagnosticCollector } from '../../diagnostics.js';
+import { DocumentParseError } from '../../errors.js';
+import { collectIRViolations, IRValidationError } from '../../ir/validate.js';
+import type {
+  AssetEntry,
+  BlockNode,
+  BoxBorders,
+  DocumentMetadata,
+  DocumentSection,
+  FlowDocumentIR,
+  FootnoteEntry,
+  HeaderFooterSet,
+  ImageNode,
+  InlineNode,
+  ListItemMeta,
+  ParagraphBlock,
+  RunStyle,
+  TableBlock,
+  TableCell,
+  TableRow,
+} from '../../ir/types.js';
+import { sanitizeHref } from '../../security/sanitize.js';
+import { ScriptDetector } from '../../text/scripts.js';
+import { childElements, getAttr, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
+import type { ParseOptions } from '../docx/index.js';
+import { detectImageMime } from '../docx/drawing.js';
+import { ODF_NS } from './ns.js';
+import {
+  OdfStyleSheet,
+  applyTextLayer,
+  buildPageSetup,
+  paragraphStyleOf,
+  type ListLevelDef,
+  type MasterPageDef,
+  type StyleScope,
+} from './styles.js';
+import { parseOdfLengthPt } from './units.js';
+
+/** Safety caps against hostile repeat counts / nesting. */
+const MAX_REPEAT = 1000;
+const MAX_SPACES = 10_000;
+const MAX_TABLE_CELLS = 200_000;
+const MAX_BLOCK_DEPTH = 64;
+
+interface OdtCtx {
+  readonly archive: Archive;
+  readonly styles: OdfStyleSheet;
+  readonly diag: DiagnosticCollector;
+  readonly assets: Record<string, AssetEntry>;
+  readonly footnotes: Record<string, FootnoteEntry>;
+  readonly counters: { footnote: number; endnote: number; list: number };
+  readonly lists: Map<string, number[]>;
+  readonly lastListByStyle: Map<string, string>;
+  tableCellBudget: number;
+  part: string;
+  scope: StyleScope;
+  /** Blocks that must follow the paragraph currently being built (text boxes, shapes). */
+  hoist: BlockNode[] | undefined;
+  noteDepth: number;
+  depth: number;
+}
+
+interface ListFrame {
+  readonly listId: string;
+  readonly styleName: string | undefined;
+  readonly level: number;
+}
+
+const tx = (el: XmlElement | undefined, name: string): string | undefined => getAttr(el, ODF_NS.text, name);
+const tb = (el: XmlElement | undefined, name: string): string | undefined => getAttr(el, ODF_NS.table, name);
+const dr = (el: XmlElement | undefined, name: string): string | undefined => getAttr(el, ODF_NS.draw, name);
+const sv = (el: XmlElement | undefined, name: string): string | undefined => getAttr(el, ODF_NS.svg, name);
+
+function repeatCount(v: string | undefined, cap = MAX_REPEAT): number {
+  const n = Number.parseInt(v ?? '1', 10);
+  return Number.isFinite(n) && n >= 1 ? Math.min(n, cap) : 1;
+}
+
+function intAttr(v: string | undefined): number {
+  const n = Number.parseInt(v ?? '1', 10);
+  return Number.isFinite(n) && n >= 1 ? Math.min(n, MAX_REPEAT) : 1;
+}
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
+
+export function parseOdt(bytes: Uint8Array, options: ParseOptions = {}): FlowDocumentIR {
+  return parseOdtArchive(readArchive(bytes, options.limits), options);
+}
+
+export function parseOdtArchive(archive: Archive, options: ParseOptions = {}): FlowDocumentIR {
+  const diag = new DiagnosticCollector();
+
+  if (hasPart(archive, 'mimetype')) {
+    const mime = getPartText(archive, 'mimetype').trim();
+    if (mime !== '' && !mime.startsWith('application/vnd.oasis.opendocument.text')) {
+      throw new DocumentParseError('UNSUPPORTED_FORMAT', `Not an OpenDocument text document (${mime})`, { part: 'mimetype' });
+    }
+  }
+  if (!hasPart(archive, 'content.xml')) {
+    throw new DocumentParseError('MISSING_PART', 'Missing package part: content.xml', { part: 'content.xml' });
+  }
+
+  const contentRoot = parseXml(getPartText(archive, 'content.xml'), 'content.xml');
+
+  let stylesRoot: XmlElement | undefined;
+  if (hasPart(archive, 'styles.xml')) {
+    try {
+      stylesRoot = parseXml(getPartText(archive, 'styles.xml'), 'styles.xml');
+    } catch (error) {
+      if (!(error instanceof DocumentParseError)) throw error;
+      diag.warn(error.code, 'styles.xml', `Optional part could not be parsed: ${error.message}`);
+    }
+  }
+
+  const sheet = new OdfStyleSheet();
+  if (stylesRoot !== undefined) sheet.parseFontDecls(stylesRoot);
+  sheet.parseFontDecls(contentRoot);
+  if (stylesRoot !== undefined) sheet.parseStyles(stylesRoot, 'styles');
+  sheet.parseStyles(contentRoot, 'content');
+
+  const body = childElements(contentRoot, ODF_NS.office, 'body')[0];
+  const text = body === undefined ? undefined : childElements(body, ODF_NS.office, 'text')[0];
+  if (text === undefined) {
+    throw new DocumentParseError('UNSUPPORTED_FORMAT', 'content.xml has no office:body/office:text', { part: 'content.xml' });
+  }
+
+  const ctx: OdtCtx = {
+    archive,
+    styles: sheet,
+    diag,
+    assets: {},
+    footnotes: {},
+    counters: { footnote: 0, endnote: 0, list: 0 },
+    lists: new Map(),
+    lastListByStyle: new Map(),
+    tableCellBudget: MAX_TABLE_CELLS,
+    part: 'content.xml',
+    scope: 'content',
+    hoist: undefined,
+    noteDepth: 0,
+    depth: 0,
+  };
+
+  // ---- body ---------------------------------------------------------------
+  const blocks: BlockNode[] = [];
+  const breakpoints: Array<{ index: number; master: string }> = [];
+  for (const el of text.children) {
+    if (el.type !== 'element') continue;
+    const master = masterPageOf(el, ctx);
+    if (master !== undefined) breakpoints.push({ index: blocks.length, master });
+    parseBlockElement(el, ctx, blocks, undefined);
+  }
+
+  // ---- sections / headers / footers ---------------------------------------
+  const sections = buildSections(blocks, breakpoints, ctx);
+
+  // ---- metadata -----------------------------------------------------------
+  const metadata = readMetadata(archive, sheet, diag);
+
+  // ---- scripts ------------------------------------------------------------
+  const detector = new ScriptDetector();
+  for (const s of sections) {
+    collectText(s.blocks, detector);
+    for (const set of [s.header, s.footer]) {
+      if (set === undefined) continue;
+      collectText(set.defaultBlocks, detector);
+      collectText(set.firstBlocks, detector);
+      collectText(set.evenBlocks, detector);
+    }
+  }
+  for (const note of Object.values(ctx.footnotes)) collectText(note.blocks, detector);
+
+  if (sheet.cycleIds.size > 0) {
+    diag.warn('STYLE_CYCLE', 'content.xml', `Style inheritance cycle detected: ${[...sheet.cycleIds].join(', ')}`);
+  }
+
+  const draft: FlowDocumentIR = {
+    kind: 'flow',
+    format: 'odt',
+    metadata,
+    fonts: sheet.fonts,
+    detectedScripts: detector.result(),
+    assets: ctx.assets,
+    diagnostics: [],
+    sections,
+    footnotes: ctx.footnotes,
+  };
+
+  const violations = collectIRViolations(draft);
+  if (violations.length > 0) {
+    if (options.strict) throw new IRValidationError(violations);
+    for (const v of violations) diag.error('IR_INVARIANT', 'content.xml', v);
+  }
+  return { ...draft, diagnostics: diag.toArray() };
+}
+
+// ---------------------------------------------------------------------------
+// Sections
+// ---------------------------------------------------------------------------
+
+function masterPageOf(el: XmlElement, ctx: OdtCtx): string | undefined {
+  if (el.ns === ODF_NS.text && (el.localName === 'p' || el.localName === 'h')) {
+    return ctx.styles.resolve('paragraph', tx(el, 'style-name'), 'content').masterPageName;
+  }
+  if (el.ns === ODF_NS.table && el.localName === 'table') {
+    return ctx.styles.resolve('table', tb(el, 'style-name'), 'content').masterPageName;
+  }
+  return undefined;
+}
+
+function dropLeadingPageBreak(blocks: BlockNode[]): BlockNode[] {
+  const first = blocks[0];
+  if (first === undefined || first.kind !== 'paragraph' || first.pagination.pageBreakBefore !== true) return blocks;
+  const { pageBreakBefore: _drop, ...rest } = first.pagination;
+  return [{ ...first, pagination: rest }, ...blocks.slice(1)];
+}
+
+function buildSections(blocks: BlockNode[], breakpoints: Array<{ index: number; master: string }>, ctx: OdtCtx): DocumentSection[] {
+  const sheet = ctx.styles;
+  const slices: Array<{ master: MasterPageDef | undefined; blocks: BlockNode[] }> = [];
+  let current = sheet.defaultMasterPage;
+  let start = 0;
+  for (const bp of breakpoints) {
+    const next = sheet.masterPages.get(bp.master);
+    if (next === undefined || next === current) continue;
+    if (bp.index > start) {
+      slices.push({ master: current, blocks: blocks.slice(start, bp.index) });
+      start = bp.index;
+    }
+    current = next;
+  }
+  slices.push({ master: current, blocks: blocks.slice(start) });
+
+  const hfCache = new Map<MasterPageDef, { header?: HeaderFooterSet; footer?: HeaderFooterSet }>();
+  const loadHf = (master: MasterPageDef): { header?: HeaderFooterSet; footer?: HeaderFooterSet } => {
+    const cached = hfCache.get(master);
+    if (cached !== undefined) return cached;
+    const build = (def: Record<'defaultBlocks' | 'firstBlocks' | 'evenBlocks', XmlElement | undefined>): HeaderFooterSet | undefined => {
+      const out: { defaultBlocks?: BlockNode[]; firstBlocks?: BlockNode[]; evenBlocks?: BlockNode[] } = {};
+      for (const k of ['defaultBlocks', 'firstBlocks', 'evenBlocks'] as const) {
+        const el = def[k];
+        if (el === undefined) continue;
+        const list: BlockNode[] = [];
+        parseBlocks(el, ctx, list, undefined);
+        if (list.length > 0) out[k] = list;
+      }
+      return Object.keys(out).length > 0 ? out : undefined;
+    };
+    const prevPart = ctx.part;
+    const prevScope = ctx.scope;
+    ctx.part = 'styles.xml';
+    ctx.scope = 'styles';
+    const header = build({ defaultBlocks: master.header, firstBlocks: master.headerFirst, evenBlocks: master.headerLeft });
+    const footer = build({ defaultBlocks: master.footer, firstBlocks: master.footerFirst, evenBlocks: master.footerLeft });
+    ctx.part = prevPart;
+    ctx.scope = prevScope;
+    const result = { ...(header !== undefined ? { header } : {}), ...(footer !== undefined ? { footer } : {}) };
+    hfCache.set(master, result);
+    return result;
+  };
+
+  return slices.map((slice, i) => {
+    const layout = slice.master?.layoutName === undefined ? undefined : sheet.pageLayouts.get(slice.master.layoutName);
+    const hf = slice.master === undefined ? {} : loadHf(slice.master);
+    return {
+      id: `section-${i + 1}`,
+      pageSetup: buildPageSetup(layout, slice.master),
+      blocks: dropLeadingPageBreak(slice.blocks),
+      ...hf,
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Blocks
+// ---------------------------------------------------------------------------
+
+const SILENT_BLOCKS: ReadonlySet<string> = new Set([
+  'tracked-changes',
+  'sequence-decls',
+  'variable-decls',
+  'user-field-decls',
+  'user-field-get',
+  'dde-connection-decls',
+  'alphabetical-index-auto-mark-file',
+  'soft-page-break',
+  'table-of-content-source',
+  'illustration-index-source',
+  'table-index-source',
+  'object-index-source',
+  'user-index-source',
+  'alphabetical-index-source',
+  'bibliography-source',
+  'change',
+  'change-start',
+  'change-end',
+]);
+
+const BLOCK_CONTAINERS: ReadonlySet<string> = new Set([
+  'section',
+  'index-body',
+  'index-title',
+  'table-of-content',
+  'illustration-index',
+  'table-index',
+  'object-index',
+  'user-index',
+  'alphabetical-index',
+  'bibliography',
+]);
+
+function parseBlocks(parent: XmlElement, ctx: OdtCtx, out: BlockNode[], list: ListFrame | undefined): void {
+  for (const el of parent.children) {
+    if (el.type === 'element') parseBlockElement(el, ctx, out, list);
+  }
+}
+
+function parseBlockElement(el: XmlElement, ctx: OdtCtx, out: BlockNode[], list: ListFrame | undefined): void {
+  if (ctx.depth >= MAX_BLOCK_DEPTH) {
+    ctx.diag.warn('DEPTH_LIMIT', ctx.part, 'Block nesting exceeds the supported depth; content skipped', el.qname);
+    return;
+  }
+  ctx.depth += 1;
+  try {
+    if (el.ns === ODF_NS.text) {
+      switch (el.localName) {
+        case 'p':
+          out.push(...buildParagraph(el, ctx, { list: undefined }));
+          return;
+        case 'h':
+          out.push(...buildParagraph(el, ctx, { heading: true, list: undefined }));
+          return;
+        case 'list':
+          parseList(el, ctx, out, list);
+          return;
+        default:
+          if (BLOCK_CONTAINERS.has(el.localName)) {
+            parseBlocks(el, ctx, out, list);
+            return;
+          }
+          if (SILENT_BLOCKS.has(el.localName)) return;
+          break;
+      }
+    } else if (el.ns === ODF_NS.table) {
+      if (el.localName === 'table') {
+        parseTable(el, ctx, out);
+        return;
+      }
+      return; // content-validations etc.
+    } else if (el.ns === ODF_NS.draw) {
+      if (el.localName === 'frame') {
+        const image = parseFrame(el, ctx);
+        if (image !== undefined) {
+          out.push({ kind: 'paragraph', style: {}, pagination: {}, children: [image] });
+        }
+        return;
+      }
+      return;
+    } else if (el.ns === ODF_NS.office) {
+      return; // office:forms, office:annotation ...
+    }
+    ctx.diag.info('UNSUPPORTED_ELEMENT', ctx.part, 'Unsupported block element ignored', el.qname);
+  } finally {
+    ctx.depth -= 1;
+  }
+}
+
+interface ParagraphOptions {
+  readonly heading?: boolean;
+  readonly list: { readonly meta: ListItemMeta; readonly level: ListLevelDef | undefined } | undefined;
+}
+
+function buildParagraph(el: XmlElement, ctx: OdtCtx, opts: ParagraphOptions): BlockNode[] {
+  const styleName = tx(el, 'style-name');
+  const resolved = ctx.styles.resolve('paragraph', styleName, ctx.scope);
+  const paraStyle = { ...paragraphStyleOf(resolved.para) };
+  const level = opts.list?.level;
+  if (level !== undefined) {
+    const mut = paraStyle as { indentLeftPt?: number; firstLineIndentPt?: number };
+    if (level.indentLeftPt !== undefined && resolved.para.set.indentLeftPt === undefined) mut.indentLeftPt = level.indentLeftPt;
+    if (level.firstLineIndentPt !== undefined && resolved.para.set.firstLineIndentPt === undefined) {
+      mut.firstLineIndentPt = level.firstLineIndentPt;
+    }
+  }
+  const baseRun = applyTextLayer({}, resolved.text);
+
+  const savedHoist = ctx.hoist;
+  const hoisted: BlockNode[] = [];
+  ctx.hoist = hoisted;
+  const children: InlineNode[] = [];
+  parseInlineChildren(el, ctx, baseRun, children, { lastSpace: true });
+  ctx.hoist = savedHoist;
+
+  let headingLevel: ParagraphBlock['headingLevel'];
+  if (opts.heading === true) {
+    const n = Number.parseInt(tx(el, 'outline-level') ?? '1', 10);
+    headingLevel = (Number.isFinite(n) ? Math.min(6, Math.max(1, n)) : 1) as NonNullable<ParagraphBlock['headingLevel']>;
+  }
+
+  const paragraph: ParagraphBlock = {
+    kind: 'paragraph',
+    ...(styleName !== undefined ? { styleId: styleName } : {}),
+    ...(headingLevel !== undefined ? { headingLevel } : {}),
+    ...(opts.list !== undefined ? { list: opts.list.meta } : {}),
+    style: paraStyle,
+    pagination: { ...resolved.para.pagination },
+    children,
+  };
+  return [paragraph, ...hoisted];
+}
+
+// ---------------------------------------------------------------------------
+// Inline content
+// ---------------------------------------------------------------------------
+
+interface InlineState {
+  lastSpace: boolean;
+}
+
+function sameRunStyle(a: RunStyle, b: RunStyle): boolean {
+  const ak = Object.keys(a) as Array<keyof RunStyle>;
+  if (ak.length !== Object.keys(b).length) return false;
+  for (const k of ak) if (a[k] !== b[k]) return false;
+  return true;
+}
+
+function pushText(out: InlineNode[], text: string, style: RunStyle): void {
+  const last = out[out.length - 1];
+  if (last !== undefined && last.kind === 'text' && sameRunStyle(last.style, style)) {
+    out[out.length - 1] = { kind: 'text', text: last.text + text, style: last.style };
+  } else {
+    out.push({ kind: 'text', text, style });
+  }
+}
+
+function pushNode(out: InlineNode[], node: InlineNode): void {
+  if (node.kind === 'text') pushText(out, node.text, node.style);
+  else out.push(node);
+}
+
+function parseInlineChildren(parent: XmlElement, ctx: OdtCtx, style: RunStyle, out: InlineNode[], state: InlineState): void {
+  for (const node of parent.children) {
+    if (node.type === 'text') {
+      let t = node.text.replace(/[ \t\r\n]+/g, ' ');
+      if (state.lastSpace && t.startsWith(' ')) t = t.slice(1);
+      if (t === '') continue;
+      state.lastSpace = t.endsWith(' ');
+      pushText(out, t, style);
+      continue;
+    }
+    parseInlineElement(node, ctx, style, out, state);
+  }
+}
+
+const FIELD_TYPES: Readonly<Record<string, 'page' | 'numpages' | 'date'>> = {
+  'page-number': 'page',
+  'page-count': 'numpages',
+  date: 'date',
+  time: 'date',
+  'creation-date': 'date',
+  'modification-date': 'date',
+  'print-date': 'date',
+};
+
+const SILENT_INLINE: ReadonlySet<string> = new Set([
+  'soft-page-break',
+  'bookmark-end',
+  'change',
+  'change-start',
+  'change-end',
+  'reference-mark',
+  'reference-mark-start',
+  'reference-mark-end',
+  'index-entry-bibliography',
+]);
+
+function parseInlineElement(el: XmlElement, ctx: OdtCtx, style: RunStyle, out: InlineNode[], state: InlineState): void {
+  if (el.ns === ODF_NS.text) {
+    const name = el.localName;
+    switch (name) {
+      case 's': {
+        const n = repeatCount(tx(el, 'c'), MAX_SPACES);
+        pushText(out, ' '.repeat(n), style);
+        state.lastSpace = false;
+        return;
+      }
+      case 'tab':
+        out.push({ kind: 'tab' });
+        state.lastSpace = false;
+        return;
+      case 'line-break':
+        out.push({ kind: 'break', breakType: 'line' });
+        state.lastSpace = false;
+        return;
+      case 'span': {
+        const spanStyle = tx(el, 'style-name');
+        const next = spanStyle === undefined ? style : applyTextLayer(style, ctx.styles.resolve('text', spanStyle, ctx.scope).text);
+        parseInlineChildren(el, ctx, next, out, state);
+        return;
+      }
+      case 'a':
+        parseLink(el, ctx, style, out, state);
+        return;
+      case 'bookmark':
+      case 'bookmark-start': {
+        const bm = tx(el, 'name');
+        if (bm !== undefined && bm !== '') out.push({ kind: 'bookmark', name: bm });
+        return;
+      }
+      case 'note':
+        parseNote(el, ctx, out);
+        return;
+      default:
+        break;
+    }
+    const field = FIELD_TYPES[name];
+    if (field !== undefined) {
+      const fallback = textContent(el).trim();
+      out.push({ kind: 'field', fieldType: field, fallbackText: fallback === '' && field === 'page' ? '1' : fallback, style });
+      state.lastSpace = false;
+      return;
+    }
+    if (SILENT_INLINE.has(name)) return;
+    // Everything else (text:ruby, text:meta, fields, ...) keeps its text content.
+    parseInlineChildren(el, ctx, style, out, state);
+    return;
+  }
+
+  if (el.ns === ODF_NS.draw) {
+    switch (el.localName) {
+      case 'frame': {
+        const image = parseFrame(el, ctx);
+        if (image !== undefined) {
+          out.push(image);
+          state.lastSpace = false;
+        }
+        return;
+      }
+      case 'custom-shape':
+      case 'text-box':
+        hoistBlocks(el, ctx);
+        return;
+      default:
+        ctx.diag.info('UNSUPPORTED_DRAWING', ctx.part, 'Unsupported drawing element ignored', el.qname);
+        return;
+    }
+  }
+
+  if (el.ns === ODF_NS.office) return; // office:annotation, office:annotation-end
+
+  ctx.diag.info('UNSUPPORTED_ELEMENT', ctx.part, 'Unsupported inline element ignored', el.qname);
+}
+
+/** Paragraphs inside text boxes / shapes become blocks that follow the host paragraph. */
+function hoistBlocks(el: XmlElement, ctx: OdtCtx): void {
+  if (ctx.hoist === undefined) return;
+  const target = ctx.hoist;
+  const saved = ctx.depth;
+  for (const child of el.children) {
+    if (child.type !== 'element') continue;
+    if (child.ns === ODF_NS.text) parseBlockElement(child, ctx, target, undefined);
+    else if (child.ns === ODF_NS.draw && child.localName === 'text-box') hoistBlocks(child, ctx);
+  }
+  ctx.depth = saved;
+}
+
+function parseLink(el: XmlElement, ctx: OdtCtx, style: RunStyle, out: InlineNode[], state: InlineState): void {
+  const raw = getAttr(el, ODF_NS.xlink, 'href');
+  const safe = sanitizeHref(raw);
+  const linkStyleName = tx(el, 'style-name');
+  const linkStyle = linkStyleName === undefined ? style : applyTextLayer(style, ctx.styles.resolve('text', linkStyleName, ctx.scope).text);
+  const children: InlineNode[] = [];
+  parseInlineChildren(el, ctx, linkStyle, children, state);
+  if (safe === null) {
+    if (raw !== undefined && raw.trim() !== '') {
+      ctx.diag.warn('UNSAFE_HREF', ctx.part, 'Unsafe or unsupported link target removed', 'text:a');
+    }
+    for (const c of children) pushNode(out, c);
+    return;
+  }
+  if (children.length === 0) return;
+  const title = getAttr(el, ODF_NS.office, 'title');
+  out.push({
+    kind: 'hyperlink',
+    href: safe,
+    external: !safe.startsWith('#'),
+    ...(title !== undefined && title !== '' ? { tooltip: title } : {}),
+    children,
+  });
+}
+
+function parseNote(el: XmlElement, ctx: OdtCtx, out: InlineNode[]): void {
+  if (ctx.noteDepth > 0) {
+    ctx.diag.info('NESTED_NOTE', ctx.part, 'Nested footnote ignored', 'text:note');
+    return;
+  }
+  const kind = tx(el, 'note-class') === 'endnote' ? 'endnote' : 'footnote';
+  const n = kind === 'footnote' ? ++ctx.counters.footnote : ++ctx.counters.endnote;
+  const id = `${kind === 'footnote' ? 'fn' : 'en'}${n}`;
+  const citation = childElements(el, ODF_NS.text, 'note-citation')[0];
+  const body = childElements(el, ODF_NS.text, 'note-body')[0];
+  const label = citation === undefined ? '' : textContent(citation).trim();
+  const marker = label !== '' ? label : String(n);
+
+  const blocks: BlockNode[] = [];
+  if (body !== undefined) {
+    ctx.noteDepth += 1;
+    const savedHoist = ctx.hoist;
+    ctx.hoist = undefined;
+    parseBlocks(body, ctx, blocks, undefined);
+    ctx.hoist = savedHoist;
+    ctx.noteDepth -= 1;
+  }
+  ctx.footnotes[id] = { id, kind, blocks };
+  out.push({ kind: 'footnoteRef', noteId: id, noteKind: kind, marker });
+}
+
+// ---------------------------------------------------------------------------
+// Images
+// ---------------------------------------------------------------------------
+
+function loadImage(href: string, ctx: OdtCtx): string | undefined {
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(href) || href.startsWith('//')) {
+    ctx.diag.warn('EXTERNAL_IMAGE', ctx.part, 'Linked (external) images are not loaded', 'draw:image');
+    return undefined;
+  }
+  let path = href.replace(/^(\.\/)+/, '');
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // keep the raw spelling
+  }
+  try {
+    path = normalizeEntryName(path);
+  } catch {
+    ctx.diag.warn('UNSAFE_PATH', ctx.part, `Image path ${JSON.stringify(href)} is not allowed`, 'draw:image');
+    return undefined;
+  }
+  if (!hasPart(ctx.archive, path)) {
+    ctx.diag.warn('MISSING_PART', ctx.part, `Image part ${path} is missing`, 'draw:image');
+    return undefined;
+  }
+  const id = `img:${path}`;
+  if (ctx.assets[id] === undefined) {
+    const bytes = getPartBytes(ctx.archive, path);
+    const fileName = path.slice(path.lastIndexOf('/') + 1);
+    ctx.assets[id] = { id, mimeType: detectImageMime(bytes, fileName), bytes, fileName };
+  }
+  return id;
+}
+
+function parseFrame(frame: XmlElement, ctx: OdtCtx): ImageNode | undefined {
+  const image = childElements(frame, ODF_NS.draw, 'image')[0];
+  let node: ImageNode | undefined;
+  if (image !== undefined) {
+    const href = getAttr(image, ODF_NS.xlink, 'href');
+    if (href !== undefined && href !== '') {
+      const assetId = loadImage(href, ctx);
+      if (assetId !== undefined) {
+        const desc = childElements(frame, ODF_NS.svg, 'desc')[0];
+        const title = childElements(frame, ODF_NS.svg, 'title')[0];
+        const descText = desc === undefined ? '' : textContent(desc).trim();
+        const titleText = title === undefined ? '' : textContent(title).trim();
+        const widthPt = parseOdfLengthPt(sv(frame, 'width'));
+        const heightPt = parseOdfLengthPt(sv(frame, 'height'));
+        node = {
+          kind: 'image',
+          assetId,
+          alt: descText !== '' ? descText : titleText,
+          ...(titleText !== '' ? { title: titleText } : {}),
+          ...(widthPt !== undefined ? { widthPt } : {}),
+          ...(heightPt !== undefined ? { heightPt } : {}),
+        };
+        if (getAttr(frame, ODF_NS.text, 'anchor-type') !== undefined && getAttr(frame, ODF_NS.text, 'anchor-type') !== 'as-char') {
+          ctx.diag.info('FLOATING_IMAGE_INLINED', ctx.part, 'Floating images are rendered inline', 'draw:frame');
+        }
+      }
+    }
+  }
+  for (const c of frame.children) {
+    if (c.type !== 'element' || c.ns !== ODF_NS.draw) continue;
+    if (c.localName === 'text-box') hoistBlocks(c, ctx);
+    else if (c.localName === 'object' || c.localName === 'object-ole' || c.localName === 'plugin') {
+      ctx.diag.info('UNSUPPORTED_DRAWING', ctx.part, 'Embedded objects are not rendered', `draw:${c.localName}`);
+    }
+  }
+  return node;
+}
+
+// ---------------------------------------------------------------------------
+// Lists
+// ---------------------------------------------------------------------------
+
+function alpha(n: number, upper: boolean): string {
+  let s = '';
+  let v = n;
+  while (v > 0) {
+    v -= 1;
+    s = String.fromCharCode((upper ? 65 : 97) + (v % 26)) + s;
+    v = Math.floor(v / 26);
+  }
+  return s;
+}
+
+function roman(n: number, upper: boolean): string {
+  const table: Array<[number, string]> = [
+    [1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'],
+    [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i'],
+  ];
+  let s = '';
+  let v = n;
+  for (const [value, sym] of table) {
+    while (v >= value) {
+      s += sym;
+      v -= value;
+    }
+  }
+  return upper ? s.toUpperCase() : s;
+}
+
+function formatNumber(n: number, fmt: string): string {
+  if (n < 1) return String(n);
+  switch (fmt) {
+    case 'a':
+      return alpha(n, false);
+    case 'A':
+      return alpha(n, true);
+    case 'i':
+      return n < 4000 ? roman(n, false) : String(n);
+    case 'I':
+      return n < 4000 ? roman(n, true) : String(n);
+    default:
+      return String(n);
+  }
+}
+
+function levelDefOf(ctx: OdtCtx, styleName: string | undefined, level: number): ListLevelDef | undefined {
+  const style = ctx.styles.listStyle(styleName, ctx.scope);
+  if (style === undefined) return undefined;
+  const exact = style.levels.get(level);
+  if (exact !== undefined) return exact;
+  for (let l = level - 1; l >= 0; l--) {
+    const d = style.levels.get(l);
+    if (d !== undefined) return d;
+  }
+  return undefined;
+}
+
+function listMetaFor(ctx: OdtCtx, frame: ListFrame, counters: number[], styleName: string | undefined): { meta: ListItemMeta; level: ListLevelDef | undefined } {
+  const def = levelDefOf(ctx, styleName, frame.level);
+  if (def === undefined || def.kind !== 'number') {
+    return {
+      meta: { listId: frame.listId, level: frame.level, ordered: false, markerText: def?.kind === 'bullet' ? def.bulletChar : '•' },
+      level: def,
+    };
+  }
+  const parts: string[] = [];
+  const from = Math.max(0, frame.level - def.displayLevels + 1);
+  for (let l = from; l <= frame.level; l++) {
+    const d = levelDefOf(ctx, styleName, l) ?? def;
+    parts.push(formatNumber(counters[l] ?? d.startValue, l === frame.level ? def.numFormat : d.numFormat));
+  }
+  const ordered = def.numFormat !== '';
+  const marker = ordered ? `${def.prefix}${parts.join('.')}${def.suffix}` : `${def.prefix}${def.suffix}`;
+  return { meta: { listId: frame.listId, level: frame.level, ordered, markerText: marker }, level: def };
+}
+
+function parseList(el: XmlElement, ctx: OdtCtx, out: BlockNode[], parent: ListFrame | undefined): void {
+  const ownStyle = tx(el, 'style-name');
+  let frame: ListFrame;
+  if (parent === undefined) {
+    const xmlId = getAttr(el, ODF_NS.xml, 'id');
+    const cont = tx(el, 'continue-list');
+    let id: string;
+    if (cont !== undefined && ctx.lists.has(cont)) id = cont;
+    else if (tx(el, 'continue-numbering') === 'true' && ownStyle !== undefined && ctx.lastListByStyle.has(ownStyle)) {
+      id = ctx.lastListByStyle.get(ownStyle) as string;
+    } else id = xmlId ?? `list-${++ctx.counters.list}`;
+    let counters = ctx.lists.get(id);
+    if (counters === undefined) {
+      counters = [];
+      ctx.lists.set(id, counters);
+    }
+    if (xmlId !== undefined && !ctx.lists.has(xmlId)) ctx.lists.set(xmlId, counters);
+    if (ownStyle !== undefined) ctx.lastListByStyle.set(ownStyle, id);
+    frame = { listId: id, styleName: ownStyle, level: 0 };
+  } else {
+    frame = { listId: parent.listId, styleName: ownStyle ?? parent.styleName, level: parent.level + 1 };
+  }
+  const counters = ctx.lists.get(frame.listId) as number[];
+
+  for (const item of el.children) {
+    if (item.type !== 'element' || item.ns !== ODF_NS.text) continue;
+    const isHeader = item.localName === 'list-header';
+    if (item.localName !== 'list-item' && !isHeader) continue;
+
+    let value: number | undefined;
+    if (!isHeader) {
+      const def = levelDefOf(ctx, frame.styleName, frame.level);
+      const override = Number.parseInt(tx(item, 'start-value') ?? '', 10);
+      counters.length = frame.level + 1;
+      const prev = counters[frame.level];
+      value = Number.isFinite(override) ? override : prev === undefined ? (def?.startValue ?? 1) : prev + 1;
+      counters[frame.level] = value;
+    }
+
+    let first = !isHeader;
+    for (const c of item.children) {
+      if (c.type !== 'element') continue;
+      if (c.ns === ODF_NS.text && c.localName === 'list') {
+        parseList(c, ctx, out, frame);
+      } else if (c.ns === ODF_NS.text && (c.localName === 'p' || c.localName === 'h')) {
+        if (first) {
+          first = false;
+          const paraStyle = ctx.styles.resolve('paragraph', tx(c, 'style-name'), ctx.scope);
+          const styleName = frame.styleName ?? paraStyle.listStyleName;
+          out.push(...buildParagraph(c, ctx, { ...(c.localName === 'h' ? { heading: true } : {}), list: listMetaFor(ctx, frame, counters, styleName) }));
+        } else {
+          parseBlockElement(c, ctx, out, frame);
+        }
+      } else {
+        parseBlockElement(c, ctx, out, frame);
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Tables
+// ---------------------------------------------------------------------------
+
+function emptyParagraph(): ParagraphBlock {
+  return { kind: 'paragraph', style: {}, pagination: {}, children: [] };
+}
+
+interface TableState {
+  readonly columns: Array<number | undefined>;
+  readonly rows: TableRow[];
+}
+
+function collectColumns(el: XmlElement, ctx: OdtCtx, state: TableState): void {
+  for (const c of childElements(el, ODF_NS.table)) {
+    if (c.localName === 'table-column') {
+      const width = ctx.styles.resolve('table-column', tb(c, 'style-name'), ctx.scope).columnWidthPt;
+      const n = Math.min(repeatCount(tb(c, 'number-columns-repeated')), Math.max(0, MAX_REPEAT - state.columns.length));
+      for (let i = 0; i < n; i++) state.columns.push(width);
+    } else if (c.localName === 'table-columns' || c.localName === 'table-header-columns' || c.localName === 'table-column-group') {
+      collectColumns(c, ctx, state);
+    }
+  }
+}
+
+function collectRows(el: XmlElement, ctx: OdtCtx, state: TableState, header: boolean): void {
+  for (const c of childElements(el, ODF_NS.table)) {
+    if (c.localName === 'table-row') {
+      const rowStyle = ctx.styles.resolve('table-row', tb(c, 'style-name'), ctx.scope);
+      const cells = parseRowCells(c, ctx, state);
+      const heightPt = rowStyle.rowHeightPt ?? rowStyle.minRowHeightPt;
+      const row: TableRow = {
+        isHeader: header,
+        cantSplit: rowStyle.rowKeepTogether === true,
+        ...(heightPt !== undefined ? { heightPt } : {}),
+        cells,
+      };
+      const n = repeatCount(tb(c, 'number-rows-repeated'));
+      for (let i = 0; i < n; i++) {
+        if (i > 0) {
+          ctx.tableCellBudget -= cells.length;
+          if (ctx.tableCellBudget < 0) {
+            ctx.diag.warn('TABLE_LIMIT', ctx.part, 'Table exceeds the supported size; remaining rows skipped', 'table:table-row');
+            return;
+          }
+        }
+        state.rows.push(row);
+      }
+    } else if (c.localName === 'table-header-rows') {
+      collectRows(c, ctx, state, true);
+    } else if (c.localName === 'table-rows' || c.localName === 'table-row-group') {
+      collectRows(c, ctx, state, header);
+    }
+  }
+}
+
+function parseRowCells(row: XmlElement, ctx: OdtCtx, state: TableState): TableCell[] {
+  const cells: TableCell[] = [];
+  let col = 0;
+  for (const c of childElements(row, ODF_NS.table)) {
+    if (c.localName === 'covered-table-cell') {
+      col += repeatCount(tb(c, 'number-columns-repeated'));
+      continue;
+    }
+    if (c.localName !== 'table-cell') continue;
+    const colSpan = intAttr(tb(c, 'number-columns-spanned'));
+    const rowSpan = intAttr(tb(c, 'number-rows-spanned'));
+    const repeat = repeatCount(tb(c, 'number-columns-repeated'));
+    ctx.tableCellBudget -= 1;
+    if (ctx.tableCellBudget < 0) {
+      ctx.diag.warn('TABLE_LIMIT', ctx.part, 'Table exceeds the supported size; remaining cells skipped', 'table:table-cell');
+      return cells;
+    }
+
+    const style = ctx.styles.resolve('table-cell', tb(c, 'style-name'), ctx.scope).cell;
+    const blocks: BlockNode[] = [];
+    const savedHoist = ctx.hoist;
+    ctx.hoist = undefined;
+    parseBlocks(c, ctx, blocks, undefined);
+    ctx.hoist = savedHoist;
+    if (blocks.length === 0) blocks.push(emptyParagraph());
+
+    let widthPt: number | undefined = 0;
+    for (let i = col; i < col + colSpan; i++) {
+      const w = state.columns[i];
+      if (w === undefined) {
+        widthPt = undefined;
+        break;
+      }
+      widthPt += w;
+    }
+
+    const borders: BoxBorders = style.borders;
+    const pad = style.padding;
+    const hasPad = pad.top !== undefined || pad.right !== undefined || pad.bottom !== undefined || pad.left !== undefined;
+    const cell: TableCell = {
+      colSpan,
+      rowSpan,
+      ...(widthPt !== undefined ? { widthPt } : {}),
+      ...(style.backgroundColor !== undefined ? { backgroundColor: style.backgroundColor } : {}),
+      ...(Object.keys(borders).length > 0 ? { borders } : {}),
+      ...(hasPad ? { paddingPt: { top: pad.top ?? 0, right: pad.right ?? 0, bottom: pad.bottom ?? 0, left: pad.left ?? 0 } } : {}),
+      ...(style.verticalAlign !== undefined ? { verticalAlign: style.verticalAlign } : {}),
+      blocks,
+    };
+    for (let i = 0; i < repeat; i++) {
+      cells.push(cell);
+      if (i > 0) ctx.tableCellBudget -= 1;
+    }
+    col += colSpan * repeat;
+  }
+  return cells;
+}
+
+function parseTable(el: XmlElement, ctx: OdtCtx, out: BlockNode[]): void {
+  const tableStyle = ctx.styles.resolve('table', tb(el, 'style-name'), ctx.scope);
+  const state: TableState = { columns: [], rows: [] };
+  collectColumns(el, ctx, state);
+  collectRows(el, ctx, state, false);
+
+  const known = state.columns.filter((w): w is number => w !== undefined);
+  const knownSum = known.reduce((a, b) => a + b, 0);
+  const unknown = state.columns.length - known.length;
+  let columnWidthsPt = state.columns.map((w) => w ?? 0);
+  if (unknown > 0 && tableStyle.tableWidthPt !== undefined && tableStyle.tableWidthPt > knownSum) {
+    const share = (tableStyle.tableWidthPt - knownSum) / unknown;
+    columnWidthsPt = state.columns.map((w) => w ?? share);
+  }
+  const widthPt = tableStyle.tableWidthPt ?? (unknown === 0 && known.length > 0 ? knownSum : undefined);
+
+  const table: TableBlock = {
+    kind: 'table',
+    columnWidthsPt,
+    ...(widthPt !== undefined ? { widthPt } : {}),
+    rows: state.rows,
+  };
+  out.push(table);
+}
+
+// ---------------------------------------------------------------------------
+// Metadata / scripts
+// ---------------------------------------------------------------------------
+
+function readMetadata(archive: Archive, sheet: OdfStyleSheet, diag: DiagnosticCollector): DocumentMetadata {
+  const meta: { -readonly [K in keyof DocumentMetadata]: DocumentMetadata[K] } = {};
+  if (hasPart(archive, 'meta.xml')) {
+    try {
+      const root = parseXml(getPartText(archive, 'meta.xml'), 'meta.xml');
+      const office = childElements(root, ODF_NS.office, 'meta')[0];
+      if (office !== undefined) {
+        const read = (ns: string, name: string): string | undefined => {
+          const e = childElements(office, ns, name)[0];
+          const v = e === undefined ? undefined : textContent(e).trim();
+          return v === undefined || v === '' ? undefined : v;
+        };
+        const title = read(ODF_NS.dc, 'title');
+        const author = read(ODF_NS.dc, 'creator') ?? read(ODF_NS.meta, 'initial-creator');
+        const subject = read(ODF_NS.dc, 'subject');
+        const createdAt = read(ODF_NS.meta, 'creation-date');
+        const modifiedAt = read(ODF_NS.dc, 'date');
+        const language = read(ODF_NS.dc, 'language');
+        if (title !== undefined) meta.title = title;
+        if (author !== undefined) meta.author = author;
+        if (subject !== undefined) meta.subject = subject;
+        if (createdAt !== undefined) meta.createdAt = createdAt;
+        if (modifiedAt !== undefined) meta.modifiedAt = modifiedAt;
+        if (language !== undefined) meta.language = language;
+      }
+    } catch (error) {
+      if (!(error instanceof DocumentParseError)) throw error;
+      diag.warn(error.code, 'meta.xml', `Document properties could not be parsed: ${error.message}`);
+    }
+  }
+  if (meta.language === undefined) {
+    const lang = sheet.defaultLanguage;
+    if (lang !== undefined) meta.language = lang;
+  }
+  return meta;
+}
+
+function collectText(blocks: readonly BlockNode[] | undefined, detector: ScriptDetector): void {
+  if (blocks === undefined) return;
+  const inline = (nodes: readonly InlineNode[]): void => {
+    for (const n of nodes) {
+      if (n.kind === 'text') detector.add(n.text);
+      else if (n.kind === 'hyperlink') inline(n.children);
+      else if (n.kind === 'field') detector.add(n.fallbackText);
+    }
+  };
+  for (const b of blocks) {
+    if (b.kind === 'paragraph') inline(b.children);
+    else if (b.kind === 'table') {
+      for (const row of b.rows) for (const cell of row.cells) collectText(cell.blocks, detector);
+    }
+  }
+}

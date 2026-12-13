@@ -31,8 +31,9 @@ test.describe('document loading', () => {
     await page.goto('/');
 
     await expect(page.getByRole('heading', { name: 'Open an Office document' })).toBeVisible();
-    await expect(page.locator('input[type="file"][accept=".docx"]')).toHaveCount(1);
+    await expect(page.locator('input[type="file"][accept*=".docx"]')).toHaveCount(1);
     await expect(page.getByRole('button', { name: /test1\.docx/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /english-en\.docx/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /test1\.odt/ })).toBeVisible();
   });
 });

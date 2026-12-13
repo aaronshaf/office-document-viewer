@@ -9,7 +9,9 @@ interface ThemeColorHistory {
 }
 
 const arbHexByte = fc.integer({ min: 0, max: 255 }).map((n) => n.toString(16).padStart(2, '0').toUpperCase());
-const arbHexColor = fc.tuple(arbHexByte, arbHexByte, arbHexByte).map(([r, g, b]) => `${r}${g}${b}`);
+const arbRgbColor = fc.tuple(arbHexByte, arbHexByte, arbHexByte).map(([r, g, b]) => `${r}${g}${b}`);
+const arbGrayColor = arbHexByte.map((b) => `${b}${b}${b}`);
+const arbHexColor = fc.oneof({ weight: 4, arbitrary: arbRgbColor }, { weight: 1, arbitrary: arbGrayColor });
 
 const arbThemeHistory: fc.Arbitrary<ThemeColorHistory> = fc
   .tuple(arbHexColor, fc.integer({ min: 0, max: 255 }), fc.integer({ min: 0, max: 255 }))
@@ -41,6 +43,10 @@ function isValidHex6(s: unknown): s is string {
 
 oracleProperty({
   id: 'theme.tint-and-shade-laws',
+  owns: [
+    'packages/core/src/formats/ooxml/theme.ts#applyTint',
+    'packages/core/src/formats/ooxml/theme.ts#applyShade',
+  ],
   law: {
     statement:
       'applyTint and applyShade produce valid #RRGGBB colors with [0,255] channels, map tint=00 to #ffffff and shade=00 to #000000, preserve identity at FF (within 8-bit HSL rounding), and preserve monotonic lightness ordering.',
@@ -67,6 +73,10 @@ oracleProperty({
     observe('tintF2', applyTint(plan.hex, toHex2(plan.f2)));
     observe('shadeF1', applyShade(plan.hex, toHex2(plan.f1)));
     observe('shadeF2', applyShade(plan.hex, toHex2(plan.f2)));
+    observe('tintInvalidHex', applyTint('NOTHEX', '80'));
+    observe('tintInvalidFactor', applyTint(plan.hex, 'ZZ'));
+    observe('shadeInvalidHex', applyShade('NOTHEX', '80'));
+    observe('shadeInvalidFactor', applyShade(plan.hex, 'ZZ'));
   },
   check(plan, observations: ReadonlyArray<Observation>): Verdict {
     const byCp = new Map(observations.map((o) => [o.checkpoint, o.value]));
@@ -144,6 +154,21 @@ oracleProperty({
         'monotonic shade lightness',
         { actual: hslLightness(shadeF1), expected: `<= ${hslLightness(shadeF2)}` },
       );
+    }
+
+    for (const [cp, expected] of [
+      ['tintInvalidHex', 'NOTHEX'],
+      ['tintInvalidFactor', plan.hex],
+      ['shadeInvalidHex', 'NOTHEX'],
+      ['shadeInvalidFactor', plan.hex],
+    ] as const) {
+      const actual = byCp.get(cp);
+      if (actual !== expected) {
+        return violation(cp, `Expected fallback ${expected}, got ${JSON.stringify(actual)}`, 'invalid input passthrough', {
+          actual,
+          expected,
+        });
+      }
     }
 
     return pass;

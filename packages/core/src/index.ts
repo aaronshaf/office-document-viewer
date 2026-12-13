@@ -2,6 +2,8 @@ import { readArchive } from './archive/zip.js';
 import { detectPackageKind } from './detect.js';
 import { DocumentParseError } from './errors.js';
 import { parseDocxArchive, type ParseOptions } from './formats/docx/index.js';
+import { parseOdtArchive } from './formats/odf/index.js';
+import { parsePptxArchive } from './formats/pptx/index.js';
 import type { OfficeDocumentIR } from './ir/types.js';
 
 export * from './ir/types.js';
@@ -74,6 +76,12 @@ export { deobfuscateOdttf, parseFontTable, type FontTableResult } from './format
 
 // DOCX
 export { parseDocx, parseDocxArchive, type ParseOptions } from './formats/docx/index.js';
+
+// ODF (.odt)
+export { parseOdfBorder, parseOdfLengthPt, parseOdt, parseOdtArchive } from './formats/odf/index.js';
+
+// PPTX (.pptx)
+export { parsePptx, parsePptxArchive } from './formats/pptx/index.js';
 export {
   effectiveTableStyle,
   emptyStyleSheet,
@@ -125,7 +133,7 @@ export {
 
 /**
  * Parses any supported Office document, auto-detecting the format from the package structure.
- * Currently supports `.docx`; other recognized formats throw `UNSUPPORTED_FORMAT`.
+ * Supports `.docx`, `.odt`, and `.pptx`; other recognized formats throw `UNSUPPORTED_FORMAT`.
  */
 export function parseDocument(bytes: Uint8Array, options: ParseOptions = {}): OfficeDocumentIR {
   const archive = readArchive(bytes, options.limits);
@@ -133,9 +141,11 @@ export function parseDocument(bytes: Uint8Array, options: ParseOptions = {}): Of
   switch (kind) {
     case 'docx':
       return parseDocxArchive(archive, options);
-    case 'pptx':
-    case 'xlsx':
     case 'odf':
+      return parseOdtArchive(archive, options);
+    case 'pptx':
+      return parsePptxArchive(archive, options);
+    case 'xlsx':
       throw new DocumentParseError('UNSUPPORTED_FORMAT', `The ${kind} format is not supported yet`);
     default:
       throw new DocumentParseError('UNSUPPORTED_FORMAT', 'Unrecognized document format');
