@@ -36,6 +36,20 @@ export function parseFieldInstruction(instr: string): ParsedInstruction {
       return { kind: 'date', fieldType: 'date' };
     case 'TOC':
       return { kind: 'other', fieldType: 'toc' };
+    case 'REF':
+    case 'PAGEREF':
+    case 'NOTEREF': {
+      // `REF <bookmark> [\h ...]`: the first non-switch token names the target bookmark.
+      let target: string | undefined;
+      for (let i = 1; i < tokens.length; i++) {
+        const t = tokens[i] as string;
+        if (t.startsWith('\\')) continue;
+        target = t;
+        break;
+      }
+      const href = target === undefined ? null : sanitizeHref(`#${target}`);
+      return { kind: href === null ? 'other' : 'xref', fieldType: 'unknown', ...(href !== null ? { href } : {}) };
+    }
     case 'HYPERLINK': {
       let target: string | undefined;
       let anchor: string | undefined;
@@ -58,6 +72,16 @@ export function parseFieldInstruction(instr: string): ParsedInstruction {
     default:
       return { kind: 'other', fieldType: 'unknown' };
   }
+}
+
+/** Replaces nested hyperlinks by their children (anchors must not nest, e.g. a `PAGEREF` inside a TOC link). */
+export function unwrapNestedLinks(nodes: readonly InlineNode[]): InlineNode[] {
+  const out: InlineNode[] = [];
+  for (const n of nodes) {
+    if (n.kind === 'hyperlink') out.push(...unwrapNestedLinks(n.children));
+    else out.push(n);
+  }
+  return out;
 }
 
 export function textOfNodes(nodes: readonly InlineNode[]): string {
@@ -126,6 +150,14 @@ export function buildFieldNodes(ctx: DocxContext, frame: FieldFrame): InlineNode
       },
     ];
   }
+  if (frame.kind === 'xref') {
+    // `REF` / `PAGEREF` / `NOTEREF` results become internal links to the bookmark. An enclosing link
+    // (a TOC entry's `HYPERLINK \l`) already makes the result clickable, so it is left as plain content.
+    const enclosed = ctx.fieldStack.some((f) => f.phase === 'result' && (f.kind === 'hyperlink' || f.kind === 'xref'));
+    const href = frame.href === undefined ? null : sanitizeHref(frame.href);
+    if (href === null || enclosed || frame.swallowed.length === 0) return unwrapNestedLinks(frame.swallowed);
+    return [{ kind: 'hyperlink', href, external: false, children: unwrapNestedLinks(frame.swallowed) }];
+  }
   if (frame.kind === 'hyperlink') {
     const href = frame.href === undefined ? null : sanitizeHref(frame.href);
     if (href === null) {
@@ -139,7 +171,7 @@ export function buildFieldNodes(ctx: DocxContext, frame: FieldFrame): InlineNode
         kind: 'hyperlink',
         href,
         external: !href.startsWith('#'),
-        children: frame.swallowed,
+        children: unwrapNestedLinks(frame.swallowed),
       },
     ];
   }

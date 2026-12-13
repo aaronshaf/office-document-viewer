@@ -4,7 +4,7 @@ import { NS } from '../../xml/namespaces.js';
 import { getAttr, getAttrLocal, type XmlElement } from '../../xml/parser.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
 import type { DocxContext } from './context.js';
-import { emitInline, flushSwallowingFields, parseFieldInstruction, textOfNodes } from './fields.js';
+import { emitInline, flushSwallowingFields, parseFieldInstruction, textOfNodes, unwrapNestedLinks } from './fields.js';
 import { convertMathElement } from './math.js';
 import { type ParagraphState, parseRun, pickAlternateContent } from './run.js';
 import { headingLevelOf, parseParagraphProps, resolveParagraphProps, toParagraphStyle } from './styles.js';
@@ -60,7 +60,7 @@ function parseHyperlink(el: XmlElement, ctx: DocxContext, ps: ParagraphState, ou
     kind: 'hyperlink',
     href,
     external: !href.startsWith('#'),
-    children,
+    children: unwrapNestedLinks(children),
     ...(tooltip !== undefined && tooltip !== '' ? { tooltip } : {}),
   });
 }
@@ -82,10 +82,17 @@ function parseSimpleField(el: XmlElement, ctx: DocxContext, ps: ParagraphState, 
     });
     return;
   }
-  if (parsed.kind === 'hyperlink') {
+  if (parsed.kind === 'xref') {
+    const href = parsed.href === undefined ? null : sanitizeHref(parsed.href);
+    const enclosed = ctx.fieldStack.some((f) => f.phase === 'result' && (f.kind === 'hyperlink' || f.kind === 'xref'));
+    if (href !== null && !enclosed && children.length > 0) {
+      emitInline(ctx, out, { kind: 'hyperlink', href, external: false, children: unwrapNestedLinks(children) });
+      return;
+    }
+  } else if (parsed.kind === 'hyperlink') {
     const href = parsed.href === undefined ? null : sanitizeHref(parsed.href);
     if (href !== null) {
-      emitInline(ctx, out, { kind: 'hyperlink', href, external: !href.startsWith('#'), children });
+      emitInline(ctx, out, { kind: 'hyperlink', href, external: !href.startsWith('#'), children: unwrapNestedLinks(children) });
       return;
     }
     ctx.diagnostics.warn('UNSAFE_HREF', ctx.partPath, 'Removed a hyperlink with a disallowed target');

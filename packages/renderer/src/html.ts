@@ -812,11 +812,19 @@ function sectionPageBoxStyle(mode: RenderMode, pageSetup: PageSetup): string {
   if (mode === 'reflow') {
     return '';
   }
-  return [
+  const parts = [
     `width: ${pt(pageSetup.widthPt)}`,
     `min-height: ${pt(pageSetup.heightPt)}`,
     spacingToCssPadding(pageSetup.marginsPt),
-  ].join('; ');
+  ];
+  if (pageSetup.backgroundColor !== undefined) {
+    parts.push(`background-color: ${pageSetup.backgroundColor}`);
+  }
+  const pageBorderCss = bordersToCss(pageSetup.pageBorders);
+  if (pageBorderCss) {
+    parts.push(pageBorderCss);
+  }
+  return parts.join('; ');
 }
 
 function sectionColumnsStyle(pageSetup: PageSetup): string {

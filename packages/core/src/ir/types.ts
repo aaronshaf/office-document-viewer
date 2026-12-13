@@ -298,6 +298,10 @@ export interface PageSetup {
   readonly columnRule?: boolean;
   /** Section starts on the same page as the previous one (`w:type="continuous"`). */
   readonly continuous?: boolean;
+  /** Page borders (`w:sectPr/w:pgBorders`). */
+  readonly pageBorders?: BoxBorders;
+  /** Page background color as `#rrggbb` (`w:document/w:background`). */
+  readonly backgroundColor?: string;
 }
 
 export interface HeaderFooterSet {

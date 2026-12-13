@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { computeDocumentIntegrity, type OfficeDocumentIR } from '@office-document-viewer/core';
+import {
+  computeDocumentIntegrity,
+  type BlockNode,
+  type FlowDocumentIR,
+  type FootnoteEntry,
+  type InlineNode,
+  type OfficeDocumentIR,
+} from '@office-document-viewer/core';
 import { mountDocument, type OutlineItem, type RenderMode } from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
 import { clearHighlights, findMatches, paintHighlights } from '../lib/find';
@@ -57,6 +64,54 @@ const POPOVER_WIDTH_PX = 360;
 const POPOVER_MAX_HEIGHT_PX = 280;
 const POPOVER_MARGIN_PX = 12;
 
+type SidebarTab = 'outline' | 'notes';
+
+function plainTextFromInlines(nodes: readonly InlineNode[]): string {
+  const parts: string[] = [];
+  for (const node of nodes) {
+    if (node.kind === 'text') {
+      parts.push(node.text);
+    } else if (node.kind === 'hyperlink') {
+      parts.push(plainTextFromInlines(node.children));
+    } else if (node.kind === 'ruby') {
+      parts.push(plainTextFromInlines(node.base));
+    }
+  }
+  return parts.join('');
+}
+
+function plainTextFromBlocks(blocks: readonly BlockNode[]): string {
+  const parts: string[] = [];
+  for (const block of blocks) {
+    if (block.kind === 'paragraph') {
+      const text = plainTextFromInlines(block.children).trim();
+      if (text !== '') {
+        parts.push(text);
+      }
+    } else if (block.kind === 'table') {
+      for (const row of block.rows) {
+        for (const cell of row.cells) {
+          parts.push(plainTextFromBlocks(cell.blocks));
+        }
+      }
+    }
+  }
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+function truncateNoteLabel(text: string, max = 72): string {
+  if (text.length <= max) {
+    return text;
+  }
+  return `${text.slice(0, max - 1).trimEnd()}…`;
+}
+
+function footnoteOrdinal(entry: FootnoteEntry, footnotes: FlowDocumentIR['footnotes']): number {
+  const siblings = Object.values(footnotes).filter((note) => note.kind === entry.kind);
+  const index = siblings.findIndex((note) => note.id === entry.id);
+  return index >= 0 ? index + 1 : 0;
+}
+
 /** Reads a rendered note (`<li id="odv-fn-…">`) as plain text, without the leading `↩` back-link. */
 function readRenderedNote(stage: HTMLElement, noteId: string): string | null {
   const item = stage.querySelector<HTMLElement>(`li[id="odv-fn-${CSS.escape(noteId)}"]`);
@@ -103,6 +158,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
   const popoverRef = useRef<HTMLDivElement>(null);
   const popoverAnchorRef = useRef<HTMLElement | null>(null);
   const slideViewRef = useRef<SlideView>('scroll');
+  const pendingCommentJumpRef = useRef<string | null>(null);
 
   const isPresentation = doc.kind === 'presentation';
 
@@ -131,6 +187,14 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
   const [findQuery, setFindQuery] = useState('');
   const [matchIndex, setMatchIndex] = useState(-1);
   const [matchCount, setMatchCount] = useState(0);
+  const [sidebarTab, setSidebarTab] = useState<SidebarTab>('outline');
+
+  const flowDoc = doc.kind === 'flow' ? doc : null;
+  const sidebarNotesCount =
+    flowDoc === null
+      ? 0
+      : Object.keys(flowDoc.footnotes).length + Object.keys(flowDoc.comments ?? {}).length;
+  const showSidebarNotesTabs = flowDoc !== null && sidebarNotesCount > 0;
 
   const zoom = fitToWidth ? fitZoom : manualZoom;
 
@@ -143,6 +207,8 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     setSlideView('scroll');
     popoverAnchorRef.current = null;
     setNotePopover(null);
+    setSidebarTab('outline');
+    pendingCommentJumpRef.current = null;
   }, [doc]);
 
   // Compute Fit-to-Width zoom whenever the workspace resizes or the document changes.
@@ -202,6 +268,27 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
       return undefined;
     }
   }, [doc, mode, highContrast, showMarkup]);
+
+  useEffect(() => {
+    const commentId = pendingCommentJumpRef.current;
+    if (commentId === null || !showMarkup) {
+      return;
+    }
+    pendingCommentJumpRef.current = null;
+    const frame = window.requestAnimationFrame(() => {
+      const stage = stageRef.current;
+      if (!stage) {
+        return;
+      }
+      const target =
+        stage.querySelector<HTMLElement>(`#odv-comment-${CSS.escape(commentId)}`) ??
+        stage.querySelector<HTMLElement>(`#odv-comment-ref-${CSS.escape(commentId)}`);
+      target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+    };
+  }, [showMarkup, doc, mode, highContrast]);
 
   // High contrast applies to the chrome as well as the document.
   useEffect(() => {
@@ -384,6 +471,40 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
   function jumpToOutline(id: string): void {
     const target = stageRef.current?.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
     target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+
+  function scrollToCommentTarget(commentId: string): void {
+    const stage = stageRef.current;
+    if (!stage) {
+      return;
+    }
+    const target =
+      stage.querySelector<HTMLElement>(`#odv-comment-${CSS.escape(commentId)}`) ??
+      stage.querySelector<HTMLElement>(`#odv-comment-ref-${CSS.escape(commentId)}`);
+    target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
+  function jumpToComment(commentId: string): void {
+    closeNotePopover(false);
+    if (!showMarkup) {
+      pendingCommentJumpRef.current = commentId;
+      setShowMarkup(true);
+      return;
+    }
+    scrollToCommentTarget(commentId);
+  }
+
+  function jumpToFootnoteRef(noteId: string): void {
+    closeNotePopover(false);
+    const stage = stageRef.current;
+    if (!stage) {
+      return;
+    }
+    const target =
+      stage.querySelector<HTMLElement>(`#odv-fnref-${CSS.escape(noteId)}`) ??
+      stage.querySelector<HTMLElement>(`#odv-fn-${CSS.escape(noteId)}`) ??
+      stage.querySelector<HTMLElement>(`a[href="#odv-fn-${CSS.escape(noteId)}"]`);
+    target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
   const jumpToSlide = useCallback(
@@ -677,7 +798,11 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
           <aside className={`${styles.sidebar} no-print`} aria-label="Document outline">
             <div className={styles.panelHeader}>
               <h2 className={styles.panelTitle}>
-                {isPresentation ? `Slides (${doc.slides.length})` : 'Outline'}
+                {isPresentation
+                  ? `Slides (${doc.slides.length})`
+                  : showSidebarNotesTabs
+                    ? 'Navigator'
+                    : 'Outline'}
               </h2>
               <button
                 type="button"
@@ -688,6 +813,36 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
                 ×
               </button>
             </div>
+            {showSidebarNotesTabs && (
+              <div
+                className={`${styles.sidebarTabList} no-print`}
+                role="tablist"
+                aria-label="Sidebar sections"
+              >
+                <button
+                  type="button"
+                  className={styles.sidebarTab}
+                  role="tab"
+                  id="sidebar-tab-outline"
+                  aria-selected={sidebarTab === 'outline'}
+                  aria-controls="sidebar-panel-outline"
+                  onClick={() => setSidebarTab('outline')}
+                >
+                  Outline
+                </button>
+                <button
+                  type="button"
+                  className={styles.sidebarTab}
+                  role="tab"
+                  id="sidebar-tab-notes"
+                  aria-selected={sidebarTab === 'notes'}
+                  aria-controls="sidebar-panel-notes"
+                  onClick={() => setSidebarTab('notes')}
+                >
+                  Notes ({sidebarNotesCount})
+                </button>
+              </div>
+            )}
             {isPresentation ? (
               doc.slides.length === 0 ? (
                 <p className={styles.muted}>This presentation has no slides.</p>
@@ -711,23 +866,139 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
                   })}
                 </ul>
               )
+            ) : showSidebarNotesTabs && sidebarTab === 'notes' && flowDoc !== null ? (
+              <div
+                id="sidebar-panel-notes"
+                role="tabpanel"
+                aria-labelledby="sidebar-tab-notes"
+                className={styles.notesPanel}
+              >
+                {Object.keys(flowDoc.comments ?? {}).length > 0 && (
+                  <section aria-labelledby="sidebar-comments-heading">
+                    <h3 className={styles.notesGroupTitle} id="sidebar-comments-heading">
+                      Comments
+                    </h3>
+                    <ul className={styles.notesList}>
+                      {Object.values(flowDoc.comments ?? {}).map((entry) => {
+                        const author = entry.author?.trim() || 'Unknown author';
+                        const excerpt = truncateNoteLabel(entry.text.trim() || '(empty comment)');
+                        return (
+                          <li key={entry.id}>
+                            <button
+                              type="button"
+                              className={styles.notesItemButton}
+                              onClick={() => jumpToComment(entry.id)}
+                            >
+                              <span className={styles.notesItemMeta}>Comment · {author}</span>
+                              <span className={styles.notesItemText}>{excerpt}</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                )}
+                {Object.values(flowDoc.footnotes).some((n) => n.kind === 'footnote') && (
+                  <section aria-labelledby="sidebar-footnotes-heading">
+                    <h3 className={styles.notesGroupTitle} id="sidebar-footnotes-heading">
+                      Footnotes
+                    </h3>
+                    <ul className={styles.notesList}>
+                      {Object.values(flowDoc.footnotes)
+                        .filter((entry) => entry.kind === 'footnote')
+                        .sort(
+                          (a, b) =>
+                            footnoteOrdinal(a, flowDoc.footnotes) -
+                            footnoteOrdinal(b, flowDoc.footnotes),
+                        )
+                        .map((entry) => {
+                          const number = footnoteOrdinal(entry, flowDoc.footnotes);
+                          const excerpt = truncateNoteLabel(plainTextFromBlocks(entry.blocks));
+                          return (
+                            <li key={entry.id}>
+                              <button
+                                type="button"
+                                className={styles.notesItemButton}
+                                onClick={() => jumpToFootnoteRef(entry.id)}
+                              >
+                                <span className={styles.notesItemMeta}>Footnote {number}</span>
+                                <span className={styles.notesItemText}>
+                                  {excerpt || '(empty footnote)'}
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                    </ul>
+                  </section>
+                )}
+                {Object.values(flowDoc.footnotes).some((n) => n.kind === 'endnote') && (
+                  <section aria-labelledby="sidebar-endnotes-heading">
+                    <h3 className={styles.notesGroupTitle} id="sidebar-endnotes-heading">
+                      Endnotes
+                    </h3>
+                    <ul className={styles.notesList}>
+                      {Object.values(flowDoc.footnotes)
+                        .filter((entry) => entry.kind === 'endnote')
+                        .sort(
+                          (a, b) =>
+                            footnoteOrdinal(a, flowDoc.footnotes) -
+                            footnoteOrdinal(b, flowDoc.footnotes),
+                        )
+                        .map((entry) => {
+                          const number = footnoteOrdinal(entry, flowDoc.footnotes);
+                          const excerpt = truncateNoteLabel(plainTextFromBlocks(entry.blocks));
+                          return (
+                            <li key={entry.id}>
+                              <button
+                                type="button"
+                                className={styles.notesItemButton}
+                                onClick={() => jumpToFootnoteRef(entry.id)}
+                              >
+                                <span className={styles.notesItemMeta}>Endnote {number}</span>
+                                <span className={styles.notesItemText}>
+                                  {excerpt || '(empty endnote)'}
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                    </ul>
+                  </section>
+                )}
+              </div>
             ) : outline.length === 0 ? (
-              <p className={styles.muted}>This document has no headings.</p>
+              <div
+                id={showSidebarNotesTabs ? 'sidebar-panel-outline' : undefined}
+                role={showSidebarNotesTabs ? 'tabpanel' : undefined}
+                aria-labelledby={showSidebarNotesTabs ? 'sidebar-tab-outline' : undefined}
+              >
+                <p className={styles.muted}>This document has no headings.</p>
+              </div>
             ) : (
-              <ul className={styles.outlineList}>
-                {outline.map((item) => (
-                  <li key={item.id} style={{ paddingLeft: `${Math.max(0, item.level - 1) * 12}px` }}>
-                    <button
-                      type="button"
-                      className={styles.outlineButton}
-                      title={item.text}
-                      onClick={() => jumpToOutline(item.id)}
+              <div
+                id={showSidebarNotesTabs ? 'sidebar-panel-outline' : undefined}
+                role={showSidebarNotesTabs ? 'tabpanel' : undefined}
+                aria-labelledby={showSidebarNotesTabs ? 'sidebar-tab-outline' : undefined}
+              >
+                <ul className={styles.outlineList}>
+                  {outline.map((item) => (
+                    <li
+                      key={item.id}
+                      style={{ paddingLeft: `${Math.max(0, item.level - 1) * 12}px` }}
                     >
-                      {item.text}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                      <button
+                        type="button"
+                        className={styles.outlineButton}
+                        title={item.text}
+                        onClick={() => jumpToOutline(item.id)}
+                      >
+                        {item.text}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </aside>
         )}
@@ -783,7 +1054,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
                 ×
               </button>
             </div>
-            <Inspector doc={doc} integrity={integrity} />
+            <Inspector doc={doc} documentTitle={title} integrity={integrity} />
           </aside>
         )}
       </div>

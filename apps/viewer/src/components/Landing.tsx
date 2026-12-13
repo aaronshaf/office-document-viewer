@@ -89,8 +89,8 @@ export function Landing({ error, loadingLabel, onOpenFile, onOpenRemote }: Landi
         <section className={styles.hero} aria-labelledby="landing-heading">
           <h1 id="landing-heading">Open an Office document</h1>
           <p className={styles.lede}>
-            Read Word (.docx), OpenDocument (.odt), and PowerPoint (.pptx) files with faithful
-            layout, then inspect the structure behind them.
+            Read Word (.docx), OpenDocument (.odt), PowerPoint (.pptx), and Impress (.odp) files
+            with faithful layout, then inspect the structure behind them.
           </p>
           <p className={styles.privacy}>100% client-side — your files never leave your browser.</p>
         </section>
@@ -112,7 +112,8 @@ export function Landing({ error, loadingLabel, onOpenFile, onOpenRemote }: Landi
           <section className={styles.card} aria-labelledby="dropzone-heading">
             <h2 id="dropzone-heading">Choose a file</h2>
             <p className={styles.cardHint}>
-              Drag a .docx, .odt, or .pptx file onto the area below, or pick it from your computer.
+              Drag a .docx, .odt, .pptx, or .odp file onto the area below, or pick it from your
+              computer.
             </p>
 
             <div
@@ -127,13 +128,13 @@ export function Landing({ error, loadingLabel, onOpenFile, onOpenRemote }: Landi
               <p className={styles.dropzoneTitle}>Drop your Office document here</p>
               <p className={styles.dropzoneNote}>or</p>
               <label className="visually-hidden" htmlFor="document-file-input">
-                Choose an Office document (.docx, .odt, .pptx)
+                Choose an Office document (.docx, .odt, .pptx, .odp)
               </label>
               <input
                 id="document-file-input"
                 className={styles.fileInput}
                 type="file"
-                accept=".docx,.odt,.pptx"
+                accept=".docx,.odt,.pptx,.odp"
                 disabled={busy}
                 onChange={handleFileInput}
               />

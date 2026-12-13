@@ -48,14 +48,19 @@ function runSoffice(args: readonly string[]): void {
   execFileSync(bin, [...prefixArgs, ...args], { stdio: 'pipe' });
 }
 
+let cachedSofficeVersion: string | undefined;
+
+/** Memoized per process: `soffice --version` costs far more than a cache hit, so it must not run per document. */
 function sofficeVersion(): string {
+  if (cachedSofficeVersion !== undefined) return cachedSofficeVersion;
   try {
     const { bin, prefixArgs } = sofficeCmd();
     const out = execFileSync(bin, [...prefixArgs, '--version'], { encoding: 'utf8' }).trim();
-    return out.replace(/\s+/g, ' ');
+    cachedSofficeVersion = out.replace(/\s+/g, ' ');
   } catch {
-    return 'soffice-unknown';
+    cachedSofficeVersion = 'soffice-unknown';
   }
+  return cachedSofficeVersion;
 }
 
 function sha256(bytes: Uint8Array): string {
@@ -288,6 +293,54 @@ export interface OracleRow {
 }
 
 /**
+ * Per-thesis recall ratchet (token recall % against LibreOffice 24.2) for flagship real-world
+ * academic and reference documents. Each floor sits at or just below the currently measured score,
+ * so a regression in any of these files fails the oracle even though it clears the global 50% floor.
+ * Keys are corpus labels as printed by the oracle.
+ */
+export const RECALL_FLOORS: Readonly<Record<string, number>> = {
+  'academic/bme-engineering-thesis.docx': 95,
+  'academic/libreoffice-thesis.odt': 92,
+  'academic/ucl-thesis-template.docx': 88,
+  'academic/pandoc-formula.odt': 95,
+  'academic/pandoc-zotero-citations.docx': 95,
+  'academic/pandoc-mendeley-citations.docx': 95,
+  'academic/pandoc-sdt-in-footnote.docx': 92,
+  'academic/pandoc-comments.docx': 95,
+  'english-en.docx': 95,
+  'test1.docx': 92,
+};
+
+/** Global floor applied to every measured document that has no entry in {@link RECALL_FLOORS}. */
+export const GLOBAL_RECALL_FLOOR = 50;
+
+/**
+ * Diagnostics for the recall gate. A flagship document fails when it is below its own floor, or when
+ * it could not be measured at all (an unscored flagship would otherwise bypass its ratchet silently).
+ * Every other measured document fails only below {@link GLOBAL_RECALL_FLOOR}.
+ */
+export function recallFloorFailures(rows: readonly OracleRow[]): string[] {
+  const failures: string[] = [];
+  for (const row of rows) {
+    const floor = RECALL_FLOORS[row.label];
+    if (floor !== undefined) {
+      if (row.tokenRecallPct === null) {
+        failures.push(`${row.label}: flagship document could not be measured (floor ${floor}%)`);
+      } else if (row.tokenRecallPct < floor) {
+        failures.push(
+          `${row.label}: token recall ${row.tokenRecallPct.toFixed(1)}% is below its per-thesis floor of ${floor}%`,
+        );
+      }
+    } else if (row.tokenRecallPct !== null && row.tokenRecallPct < GLOBAL_RECALL_FLOOR) {
+      failures.push(
+        `${row.label}: token recall ${row.tokenRecallPct.toFixed(1)}% is below the global floor of ${GLOBAL_RECALL_FLOOR}%`,
+      );
+    }
+  }
+  return failures;
+}
+
+/**
  * Final stdout line for CI and developers:
  * `ORACLE_SUMMARY docs=<N> measured=<M> avgRecall=<X.X>% minRecall=<Y.Y>% (<docName>)`.
  * `measured` counts rows the oracle could score; unscored rows (no LibreOffice output) are excluded
@@ -382,8 +435,10 @@ ${htmlSections.join('\n')}
 
   console.log(summaryLine(rows));
 
-  if (onlyCorpus && rows.some((r) => r.tokenRecallPct !== null && r.tokenRecallPct < 50)) {
-    console.error('FAILED: one or more documents have very low token recall (<50%)');
+  const failures = recallFloorFailures(rows);
+  if (onlyCorpus && failures.length > 0) {
+    console.error('FAILED: recall floor violations:');
+    for (const failure of failures) console.error(`  ${failure}`);
     return 1;
   }
   return 0;

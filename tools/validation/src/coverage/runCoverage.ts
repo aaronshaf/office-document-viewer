@@ -5,9 +5,11 @@ import { fileURLToPath } from 'node:url';
 
 import {
   collectIRViolations,
+  computeDocumentIntegrity,
   parseDocument,
   validateDocumentIR,
   type Diagnostic,
+  type DocumentIntegrityReport,
 } from '@office-document-viewer/core';
 
 import { collectCorpusFiles } from '../corpus/collectCorpusFiles.js';
@@ -18,6 +20,61 @@ const here = dirname(fileURLToPath(import.meta.url));
 const packageRoot = join(here, '../..');
 const corpusDir = join(packageRoot, 'corpus');
 const baselinePath = join(packageRoot, 'coverage/baseline.json');
+
+/** Label prefix of the real-world academic documents (see `corpus/academic/SOURCES.md`). */
+export const ACADEMIC_LABEL_PREFIX = 'corpus/academic/';
+
+export function isAcademicLabel(label: string): boolean {
+  return label.startsWith(ACADEMIC_LABEL_PREFIX);
+}
+
+export interface LabeledIntegrity {
+  readonly label: string;
+  readonly integrity: DocumentIntegrityReport;
+}
+
+/**
+ * Hard integrity gate. Returns one message per violation (empty when the gate passes):
+ * - any document (corpus, academic, or synthetic) graded `degraded`;
+ * - any `corpus/academic/` document not graded `verified` (zero tolerance for warnings).
+ */
+export function integrityGateFailures(reports: readonly LabeledIntegrity[]): string[] {
+  const failures: string[] = [];
+  for (const { label, integrity } of reports) {
+    if (integrity.grade === 'degraded') {
+      failures.push(`${label}: integrity grade is degraded (errors ${integrity.errorCount}, IR violations ${integrity.irViolationCount})`);
+    } else if (isAcademicLabel(label) && integrity.grade !== 'verified') {
+      failures.push(`${label}: academic document must be verified but is ${integrity.grade} (warnings ${integrity.warningCount})`);
+    }
+  }
+  return failures;
+}
+
+/** Fixed-width table of every `corpus/academic/` document: grade, structure and warning counts. */
+export function academicIntegrityTable(reports: readonly LabeledIntegrity[]): string {
+  const header = ['document', 'grade', 'words', 'headings', 'tables', 'figures', 'equations', 'notes', 'comments', 'warnings'];
+  const body = reports
+    .filter((r) => isAcademicLabel(r.label))
+    .map(({ label, integrity: i }) => {
+      const c = i.counts;
+      return [
+        label.slice(ACADEMIC_LABEL_PREFIX.length),
+        i.grade,
+        String(i.wordCount),
+        String(c.headings),
+        String(c.tables),
+        String(c.figures),
+        String(c.equations),
+        String(c.footnotes + c.endnotes),
+        String(c.comments),
+        String(i.warningCount),
+      ];
+    });
+  const widths = header.map((h, col) => Math.max(h.length, ...body.map((row) => (row[col] ?? '').length)));
+  const fmt = (cells: readonly string[]): string =>
+    cells.map((cell, col) => (col === 0 ? cell.padEnd(widths[col] ?? 0) : cell.padStart(widths[col] ?? 0))).join('  ');
+  return [fmt(header), ...body.map(fmt)].join('\n');
+}
 
 interface DiagnosticKey {
   readonly severity: string;
@@ -42,6 +99,8 @@ interface DocResult {
   readonly violationCount: number;
   readonly warningCount: number;
   readonly diagnostics: readonly Diagnostic[];
+  /** Absent only when the parser crashed. */
+  readonly integrity?: DocumentIntegrityReport;
 }
 
 function groupDiagnostics(diagnostics: readonly Diagnostic[]): Map<string, { key: DiagnosticKey; count: number }> {
@@ -92,6 +151,7 @@ function parseOne(label: string, bytes: Uint8Array, source: 'corpus' | 'syntheti
       violationCount: violations.length,
       warningCount,
       diagnostics: doc.diagnostics,
+      integrity: computeDocumentIntegrity(doc),
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -139,6 +199,15 @@ export function runCoverage(argv: readonly string[] = process.argv.slice(2)): nu
   }
   const ranked = [...merged.values()].sort((a, b) => b.count - a.count);
 
+  const reports: LabeledIntegrity[] = results.flatMap((r) =>
+    r.integrity === undefined ? [] : [{ label: r.label, integrity: r.integrity }],
+  );
+  const sumOf = (pick: (i: DocumentIntegrityReport) => number): number =>
+    reports.reduce((s, r) => s + pick(r.integrity), 0);
+  const gradeCount = (grade: DocumentIntegrityReport['grade']): number =>
+    reports.filter((r) => r.integrity.grade === grade).length;
+  const integrityFailures = integrityGateFailures(reports);
+
   const scorecard = {
     totalDocuments: results.length,
     corpusDocuments: results.filter((r) => r.source === 'corpus').length,
@@ -147,6 +216,19 @@ export function runCoverage(argv: readonly string[] = process.argv.slice(2)): nu
     irViolationCount: violationTotal,
     warningCount: warningTotal,
     topWarnings: ranked.slice(0, 15).map((r) => ({ ...r.key, count: r.count })),
+    verifiedCount: gradeCount('verified'),
+    advisoryCount: gradeCount('advisory'),
+    degradedCount: gradeCount('degraded'),
+    academicDocuments: reports.filter((r) => isAcademicLabel(r.label)).length,
+    integrityFailures: integrityFailures.length,
+    totalWords: sumOf((i) => i.wordCount),
+    totalHeadings: sumOf((i) => i.counts.headings),
+    totalTables: sumOf((i) => i.counts.tables),
+    totalFigures: sumOf((i) => i.counts.figures),
+    totalEquations: sumOf((i) => i.counts.equations),
+    totalFootnotes: sumOf((i) => i.counts.footnotes),
+    totalEndnotes: sumOf((i) => i.counts.endnotes),
+    totalComments: sumOf((i) => i.counts.comments),
   };
 
   console.log('ODV_COVERAGE_JSON=' + JSON.stringify(scorecard));
@@ -167,11 +249,24 @@ export function runCoverage(argv: readonly string[] = process.argv.slice(2)): nu
     }
   }
 
+  console.log('');
+  console.log(
+    `Integrity grades: ${scorecard.verifiedCount} verified, ${scorecard.advisoryCount} advisory, ${scorecard.degradedCount} degraded`,
+  );
+  console.log('');
+  console.log('=== Academic Corpus Integrity Table ===');
+  console.log(academicIntegrityTable(reports));
+
   if (crashCount > 0) {
     console.error('\nFAILED: parser crashes detected:');
     for (const r of results.filter((x) => x.crashed)) {
       console.error(`  ${r.label}: ${r.crashMessage}`);
     }
+  }
+
+  if (integrityFailures.length > 0) {
+    console.error('\nFAILED: document integrity gate (degraded documents, or non-verified academic documents):');
+    for (const failure of integrityFailures) console.error(`  ${failure}`);
   }
 
   const baseline = loadBaseline();
@@ -184,7 +279,7 @@ export function runCoverage(argv: readonly string[] = process.argv.slice(2)): nu
     };
     writeFileSync(baselinePath, `${JSON.stringify(next, null, 2)}\n`);
     console.log(`\nBaseline updated at ${baselinePath}`);
-    return crashCount > 0 ? 1 : 0;
+    return crashCount > 0 || integrityFailures.length > 0 ? 1 : 0;
   }
 
   if (baseline.minDocuments !== undefined && results.length < baseline.minDocuments) {
@@ -199,7 +294,7 @@ export function runCoverage(argv: readonly string[] = process.argv.slice(2)): nu
     return 1;
   }
 
-  return crashCount > 0 || violationTotal > 0 ? 1 : 0;
+  return crashCount > 0 || violationTotal > 0 || integrityFailures.length > 0 ? 1 : 0;
 }
 
 if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('runCoverage.ts')) {

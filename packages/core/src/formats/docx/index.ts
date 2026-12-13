@@ -30,7 +30,7 @@ import { parseBlockChildren, parseCellBlocks, type BlockSink } from './blocks.js
 import type { DocxContext } from './context.js';
 import { withPart } from './context.js';
 import { EMPTY_NUMBERING, NumberingState, parseNumbering } from './numbering.js';
-import { loadHeaderFooter, parseSectPr, type HeaderFooterRefs } from './sections.js';
+import { loadHeaderFooter, parseDocumentBackground, parseSectPr, type HeaderFooterRefs } from './sections.js';
 import { emptyStyleSheet, parseStyles, resolveStyleChain, type StyleSheet } from './styles.js';
 
 export interface ParseOptions {
@@ -136,6 +136,8 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
     throw new DocumentParseError('MALFORMED_XML', 'w:document has no w:body', { part: mainPath });
   }
 
+  const pageBackground = parseDocumentBackground(documentRoot, theme);
+
   const breaks: Array<{ end: number; sectPr: XmlElement }> = [];
   const allBlocks: BlockNode[] = [];
   const sink: BlockSink = {
@@ -171,7 +173,7 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
   };
 
   slices.forEach((slice, i) => {
-    const parsed = parseSectPr(slice.sectPr, evenAndOddHeaders);
+    const parsed = parseSectPr(slice.sectPr, evenAndOddHeaders, { theme, backgroundColor: pageBackground });
     const headerRefs: HeaderFooterRefs = parsed.headerRefs;
     const footerRefs: HeaderFooterRefs = parsed.footerRefs;
     const header = inherit(loadHeaderFooter(headerRefs, ctx, parseCellBlocks), prevHeader);

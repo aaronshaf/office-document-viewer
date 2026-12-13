@@ -2,7 +2,7 @@ import { readArchive } from './archive/zip.js';
 import { detectPackageKind } from './detect.js';
 import { DocumentParseError } from './errors.js';
 import { parseDocxArchive, type ParseOptions } from './formats/docx/index.js';
-import { parseOdtArchive } from './formats/odf/index.js';
+import { parseOdpArchive, parseOdtArchive } from './formats/odf/index.js';
 import { parsePptxArchive } from './formats/pptx/index.js';
 import type { OfficeDocumentIR } from './ir/types.js';
 
@@ -84,8 +84,8 @@ export { deobfuscateOdttf, parseFontTable, type FontTableResult } from './format
 // DOCX
 export { parseDocx, parseDocxArchive, type ParseOptions } from './formats/docx/index.js';
 
-// ODF (.odt)
-export { parseOdfBorder, parseOdfLengthPt, parseOdt, parseOdtArchive } from './formats/odf/index.js';
+// ODF (.odt, .odp)
+export { parseOdfBorder, parseOdfLengthPt, parseOdp, parseOdpArchive, parseOdt, parseOdtArchive } from './formats/odf/index.js';
 
 // PPTX (.pptx)
 export { parsePptx, parsePptxArchive } from './formats/pptx/index.js';
@@ -124,7 +124,7 @@ export {
   type NumberingDefinitions,
 } from './formats/docx/numbering.js';
 export { parseTable } from './formats/docx/table.js';
-export { parseSectPr, type ParsedSection } from './formats/docx/sections.js';
+export { parseDocumentBackground, parseSectPr, type ParsedSection, type SectPrExtras } from './formats/docx/sections.js';
 export { parseFieldInstruction } from './formats/docx/fields.js';
 export { detectImageMime } from './formats/docx/drawing.js';
 export { ScriptDetector, scriptOf } from './text/scripts.js';
@@ -140,7 +140,7 @@ export {
 
 /**
  * Parses any supported Office document, auto-detecting the format from the package structure.
- * Supports `.docx`, `.odt`, and `.pptx`; other recognized formats throw `UNSUPPORTED_FORMAT`.
+ * Supports `.docx`, `.odt`, `.odp`, and `.pptx`; other recognized formats throw `UNSUPPORTED_FORMAT`.
  */
 export function parseDocument(bytes: Uint8Array, options: ParseOptions = {}): OfficeDocumentIR {
   const archive = readArchive(bytes, options.limits);
@@ -150,6 +150,8 @@ export function parseDocument(bytes: Uint8Array, options: ParseOptions = {}): Of
       return parseDocxArchive(archive, options);
     case 'odf':
       return parseOdtArchive(archive, options);
+    case 'odp':
+      return parseOdpArchive(archive, options);
     case 'pptx':
       return parsePptxArchive(archive, options);
     case 'xlsx':

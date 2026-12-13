@@ -45,7 +45,7 @@ const MAX_SPACES = 10_000;
 const MAX_TABLE_CELLS = 200_000;
 const MAX_BLOCK_DEPTH = 64;
 
-interface OdtCtx {
+export interface OdtCtx {
   readonly archive: Archive;
   readonly styles: OdfStyleSheet;
   readonly diag: DiagnosticCollector;
@@ -199,6 +199,26 @@ export function parseOdtArchive(archive: Archive, options: ParseOptions = {}): F
   return { ...draft, diagnostics: diag.toArray() };
 }
 
+/** Builds the shared block/inline parsing context (used by `.odp` to reuse the ODT paragraph/table/frame parsers). */
+export function createOdfContext(archive: Archive, styles: OdfStyleSheet, diag: DiagnosticCollector): OdtCtx {
+  return {
+    archive,
+    styles,
+    diag,
+    assets: {},
+    footnotes: {},
+    counters: { footnote: 0, endnote: 0, list: 0 },
+    lists: new Map(),
+    lastListByStyle: new Map(),
+    tableCellBudget: MAX_TABLE_CELLS,
+    part: 'content.xml',
+    scope: 'content',
+    hoist: undefined,
+    noteDepth: 0,
+    depth: 0,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Sections
 // ---------------------------------------------------------------------------
@@ -320,7 +340,7 @@ function parseBlocks(parent: XmlElement, ctx: OdtCtx, out: BlockNode[], list: Li
   }
 }
 
-function parseBlockElement(el: XmlElement, ctx: OdtCtx, out: BlockNode[], list: ListFrame | undefined): void {
+export function parseBlockElement(el: XmlElement, ctx: OdtCtx, out: BlockNode[], list: ListFrame | undefined): void {
   if (ctx.depth >= MAX_BLOCK_DEPTH) {
     ctx.diag.warn('DEPTH_LIMIT', ctx.part, 'Block nesting exceeds the supported depth; content skipped', el.qname);
     return;
@@ -687,7 +707,7 @@ function parseEmbeddedMath(obj: XmlElement, ctx: OdtCtx): MathNode | undefined {
   return sanitizeOdfMathMl(root);
 }
 
-function parseFrame(frame: XmlElement, ctx: OdtCtx): ImageNode | MathNode | undefined {
+export function parseFrame(frame: XmlElement, ctx: OdtCtx): ImageNode | MathNode | undefined {
   // A formula object comes with a bitmap replacement (`draw:image`) next to it; prefer the native math.
   let math: MathNode | undefined;
   for (const c of frame.children) {
@@ -987,7 +1007,7 @@ function parseRowCells(row: XmlElement, ctx: OdtCtx, state: TableState): TableCe
   return cells;
 }
 
-function parseTable(el: XmlElement, ctx: OdtCtx, out: BlockNode[]): void {
+export function parseTable(el: XmlElement, ctx: OdtCtx, out: BlockNode[]): void {
   const tableStyle = ctx.styles.resolve('table', tb(el, 'style-name'), ctx.scope);
   const state: TableState = { columns: [], rows: [] };
   collectColumns(el, ctx, state);
@@ -1016,7 +1036,7 @@ function parseTable(el: XmlElement, ctx: OdtCtx, out: BlockNode[]): void {
 // Metadata / scripts
 // ---------------------------------------------------------------------------
 
-function readMetadata(archive: Archive, sheet: OdfStyleSheet, diag: DiagnosticCollector): DocumentMetadata {
+export function readMetadata(archive: Archive, sheet: OdfStyleSheet, diag: DiagnosticCollector): DocumentMetadata {
   const meta: { -readonly [K in keyof DocumentMetadata]: DocumentMetadata[K] } = {};
   if (hasPart(archive, 'meta.xml')) {
     try {
@@ -1053,7 +1073,7 @@ function readMetadata(archive: Archive, sheet: OdfStyleSheet, diag: DiagnosticCo
   return meta;
 }
 
-function collectText(blocks: readonly BlockNode[] | undefined, detector: ScriptDetector): void {
+export function collectText(blocks: readonly BlockNode[] | undefined, detector: ScriptDetector): void {
   if (blocks === undefined) return;
   const inline = (nodes: readonly InlineNode[]): void => {
     for (const n of nodes) {

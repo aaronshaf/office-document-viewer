@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 /** File types the corpus runners understand. Shared so coverage and the oracle never disagree. */
-export const CORPUS_EXTENSIONS = ['.docx', '.odt', '.pptx'] as const;
+export const CORPUS_EXTENSIONS = ['.docx', '.odt', '.pptx', '.odp'] as const;
 
 export interface CorpusFile {
   /** Stable, `/`-separated path relative to the corpus root, prefixed when requested. */

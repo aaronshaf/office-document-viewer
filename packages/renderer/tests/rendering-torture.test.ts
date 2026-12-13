@@ -855,4 +855,61 @@ describe('rendering torture suite', () => {
     expect(outline[0]?.text).toBe('1. Introduction');
     expect(outline[1]?.text).toBe('1.1 Background');
   });
+
+  it('renders PageSetup pageBorders and backgroundColor in page-sheet mode and ODP slides', () => {
+    const doc: FlowDocumentIR = {
+      ...flowDoc([]),
+      sections: [
+        {
+          id: 'bordered-page',
+          pageSetup: pageSetup({
+            backgroundColor: '#fffbeb',
+            pageBorders: {
+              top: { widthPt: 1.5, style: 'solid', color: '#1e3a8a' },
+              bottom: { widthPt: 1.5, style: 'solid', color: '#1e3a8a' },
+            },
+          }),
+          blocks: [para('Certificate Body')],
+        },
+      ],
+    };
+
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+    expect(html).toContain('background-color: #fffbeb');
+    expect(html).toContain('border-top: 1.5pt solid #1e3a8a');
+    expect(html).toContain('border-bottom: 1.5pt solid #1e3a8a');
+
+    const odpDeck: PresentationIR = {
+      kind: 'presentation',
+      format: 'odp',
+      metadata: { title: 'ODP Seminar' },
+      fonts: [],
+      detectedScripts: ['Latin'],
+      assets: {},
+      diagnostics: [],
+      slideWidthPt: 720,
+      slideHeightPt: 405,
+      slides: [
+        {
+          index: 0,
+          title: 'ODP Intro',
+          backgroundColor: '#f8fafc',
+          elements: [
+            {
+              id: 'e1',
+              xPt: 36,
+              yPt: 36,
+              widthPt: 600,
+              heightPt: 60,
+              zIndex: 0,
+              content: { type: 'text', blocks: [para('OpenDocument Presentation Slide')] },
+            },
+          ],
+        },
+      ],
+    };
+    const odpHtml = renderDocumentToHtml(odpDeck).html;
+    expect(odpHtml).toContain('id="odv-slide-1"');
+    expect(odpHtml).toContain('OpenDocument Presentation Slide');
+  });
 });

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   computeDocumentIntegrity,
   type Diagnostic,
@@ -10,8 +10,49 @@ import styles from '../App.module.css';
 
 export interface InspectorProps {
   readonly doc: OfficeDocumentIR;
+  /** Display name used for exported integrity filenames. */
+  readonly documentTitle?: string;
   /** Precomputed integrity report; computed from `doc` when omitted. */
   readonly integrity?: DocumentIntegrityReport;
+}
+
+function safeExportBasename(title: string | undefined): string {
+  const raw =
+    title === undefined || title.trim() === ''
+      ? 'document'
+      : title.trim().replace(/\.[a-z0-9]+$/i, '');
+  const safe = raw.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '');
+  return safe === '' ? 'document' : safe;
+}
+
+function academicIntegrityParagraph(
+  doc: OfficeDocumentIR,
+  integrity: DocumentIntegrityReport,
+): string {
+  const title = doc.metadata.title?.trim() || 'Untitled document';
+  const grade =
+    integrity.grade === 'verified'
+      ? 'verified integrity'
+      : integrity.grade === 'advisory'
+        ? 'advisory integrity (warnings only)'
+        : 'degraded integrity';
+  const { counts } = integrity;
+  const reading =
+    integrity.readingTimeMinutes === 0
+      ? 'negligible reading time'
+      : `approximately ${integrity.readingTimeMinutes} minute${integrity.readingTimeMinutes === 1 ? '' : 's'} reading time`;
+  const structure =
+    doc.kind === 'presentation'
+      ? `${counts.slides} slides, ${counts.tables} tables, ${counts.figures} figures`
+      : `${counts.headings} headings, ${counts.tables} tables, ${counts.figures} figures, ${counts.equations} equations, ${counts.footnotes} footnotes, ${counts.endnotes} endnotes, ${counts.comments} comments`;
+  const diagnostics = `${integrity.errorCount} errors, ${integrity.warningCount} warnings, ${integrity.irViolationCount} invariant violation${integrity.irViolationCount === 1 ? '' : 's'}`;
+  return (
+    `${title} (${doc.format.toUpperCase()}) was assessed with ${grade}: ` +
+    `${integrity.wordCount.toLocaleString()} words (${reading}); ` +
+    `structure includes ${structure}; ` +
+    `fonts declared ${integrity.fonts.total} (${integrity.fonts.embedded} embedded); ` +
+    `parser diagnostics: ${diagnostics}.`
+  );
 }
 
 function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
@@ -127,7 +168,11 @@ function severityClass(severity: Diagnostic['severity']): string {
   }
 }
 
-export function Inspector({ doc, integrity: providedIntegrity }: InspectorProps) {
+export function Inspector({
+  doc,
+  documentTitle,
+  integrity: providedIntegrity,
+}: InspectorProps) {
   const fontPlan = [...buildFontPlan(doc)].sort((a, b) =>
     a.requestedName.localeCompare(b.requestedName),
   );
@@ -140,6 +185,53 @@ export function Inspector({ doc, integrity: providedIntegrity }: InspectorProps)
   const integrity = providedIntegrity ?? computedIntegrity;
   const summary = integrity === undefined ? undefined : integritySummary(integrity);
   const metrics = integrity === undefined ? [] : telemetryMetrics(doc, integrity);
+  const [copyAnnounced, setCopyAnnounced] = useState('');
+
+  const downloadIntegrityJson = useCallback(() => {
+    if (integrity === undefined) {
+      return;
+    }
+    const payload = {
+      format: doc.format,
+      metadata: doc.metadata,
+      integrity,
+      fontPlan,
+      diagnostics: doc.diagnostics,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${safeExportBasename(documentTitle)}-integrity.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }, [doc, documentTitle, fontPlan, integrity]);
+
+  const copyIntegritySummary = useCallback(async () => {
+    if (integrity === undefined) {
+      return;
+    }
+    const text = academicIntegrityParagraph(doc, integrity);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-9999px';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
+    setCopyAnnounced('Copied');
+    window.setTimeout(() => {
+      setCopyAnnounced('');
+    }, 2000);
+  }, [doc, integrity]);
 
   return (
     <>
@@ -153,6 +245,28 @@ export function Inspector({ doc, integrity: providedIntegrity }: InspectorProps)
           >
             <span className={styles.integrityPill}>{summary.label}</span>
             <p className={styles.integrityDetail}>{summary.detail}</p>
+            <div className={styles.integrityActions}>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                data-testid="download-integrity-json"
+                onClick={downloadIntegrityJson}
+              >
+                Download Integrity JSON
+              </button>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                onClick={() => {
+                  void copyIntegritySummary();
+                }}
+              >
+                Copy Summary
+              </button>
+              <span className={styles.copyStatus} aria-live="polite">
+                {copyAnnounced}
+              </span>
+            </div>
           </section>
 
           <h2 className={styles.sectionTitle}>Academic telemetry</h2>

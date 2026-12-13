@@ -103,10 +103,23 @@ test.describe('academic corpus', () => {
   test('bme-engineering-thesis.docx — markup comments, footnote popover, axe', async ({ page }) => {
     const stage = await openDocument(page, 'bme-engineering-thesis.docx');
 
+    const sidebar = page.getByRole('complementary', { name: 'Document outline' });
+    const notesTab = sidebar.getByRole('tab', { name: 'Notes (6)', exact: true });
+    await expect(notesTab).toBeVisible();
+    await notesTab.click();
+    await expect(notesTab).toHaveAttribute('aria-selected', 'true');
+    await expect(sidebar.getByRole('heading', { name: 'Comments', exact: true })).toBeVisible();
+    await expect(sidebar.getByRole('heading', { name: 'Footnotes', exact: true })).toBeVisible();
+    const firstComment = sidebar
+      .locator('section[aria-labelledby="sidebar-comments-heading"] button')
+      .first();
+    await expect(firstComment).toBeVisible();
+
     const markup = page.getByRole('button', { name: 'Markup', exact: true });
     await expect(markup).toBeVisible();
+    await expect(markup).toHaveAttribute('aria-pressed', 'false');
     await expect(stage.locator('.odv-comments')).toHaveCount(0);
-    await markup.click();
+    await firstComment.click();
     await expect(markup).toHaveAttribute('aria-pressed', 'true');
 
     const comments = stage.locator('.odv-comments');
@@ -134,7 +147,9 @@ test.describe('academic corpus', () => {
     await popover.getByRole('button', { name: 'Close' }).click();
     await expect(popover).toHaveCount(0);
 
-    await expectNoSeriousAxeViolations(page, 'bme-engineering-thesis.docx');
+    await openInspector(page);
+    await expect(page.getByTestId('download-integrity-json')).toBeVisible();
+    await expectNoSeriousAxeViolations(page, 'bme-engineering-thesis.docx with inspector');
   });
 
   test('libreoffice-thesis.odt — multi-section ODT with verified integrity, axe', async ({

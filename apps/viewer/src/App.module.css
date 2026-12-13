@@ -444,6 +444,102 @@
   font-weight: 600;
 }
 
+.sidebarTabList {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  user-select: none;
+}
+
+.sidebarTab {
+  user-select: none;
+  flex: 1 1 0;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sidebarTab:hover {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-accent);
+}
+
+.sidebarTab[aria-selected='true'] {
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  color: var(--color-accent);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.08);
+}
+
+.notesPanel {
+  display: grid;
+  gap: 16px;
+}
+
+.notesGroupTitle {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.notesList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.notesItemButton {
+  user-select: none;
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notesItemButton:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.notesItemMeta {
+  font-weight: 650;
+  color: var(--color-text);
+}
+
+.notesItemText {
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .muted {
   color: var(--color-text-muted);
   font-size: 0.875rem;
@@ -594,6 +690,34 @@
   margin: 8px 0 0;
   color: var(--color-text-muted);
   font-size: 0.8rem;
+}
+
+.integrityActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  user-select: none;
+}
+
+.buttonSecondary {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+
+.buttonSecondary:hover:not(:disabled) {
+  background: var(--color-surface);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.copyStatus {
+  min-width: 4ch;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-success);
 }
 
 .integrityDot {
@@ -773,5 +897,12 @@ button[data-integrity-grade='degraded'] .integrityDot {
 
   .stage {
     box-shadow: none;
+  }
+
+  .notePopover,
+  .footnotePopover,
+  .slideControls,
+  .sidebarTabList {
+    display: none !important;
   }
 }

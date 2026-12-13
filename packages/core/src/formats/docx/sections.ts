@@ -1,12 +1,15 @@
 import { readRelationships } from '../../archive/opc.js';
 import { getPartText, hasPart } from '../../archive/zip.js';
 import { DEFAULT_PAGE_SETUP } from '../../defaults.js';
-import type { BlockNode, HeaderFooterSet, PageSetup } from '../../ir/types.js';
+import type { BlockNode, BorderEdge, BoxBorders, HeaderFooterSet, PageSetup } from '../../ir/types.js';
+import { sanitizeCssColor } from '../../security/sanitize.js';
 import { NS } from '../../xml/namespaces.js';
 import { childElements, getAttr, parseXml, type XmlElement } from '../../xml/parser.js';
+import { resolveColor, type Theme } from '../ooxml/theme.js';
 import { parseIntAttr, parseToggleAttr, twipsToPt } from '../ooxml/units.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
 import { withPart, type DocxContext } from './context.js';
+import { parseBorderEdge } from './styles.js';
 
 export interface HeaderFooterRefs {
   default?: string;
@@ -31,12 +34,51 @@ function readRefs(sectPr: XmlElement, localName: 'headerReference' | 'footerRefe
   return refs;
 }
 
+export interface SectPrExtras {
+  /** Theme used to resolve themed page-border colors. */
+  readonly theme?: Theme | undefined;
+  /** Document-level page background (`w:document/w:background`) applied to the section. */
+  readonly backgroundColor?: string | undefined;
+}
+
+/** Parses `w:pgBorders` (top/right/bottom/left); edges that are `none` are dropped. */
+function parsePageBorders(pgBorders: XmlElement | undefined, theme: Theme | undefined): BoxBorders | undefined {
+  if (pgBorders === undefined) return undefined;
+  const out: { -readonly [K in keyof BoxBorders]?: BorderEdge } = {};
+  for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+    const el = wChild(pgBorders, side);
+    if (el === undefined) continue;
+    const edge = parseBorderEdge(el, theme);
+    if (edge.style !== 'none') out[side] = edge;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** Reads `w:document/w:background/@w:color` (or its theme color) as `#rrggbb`. */
+export function parseDocumentBackground(documentRoot: XmlElement, theme: Theme | undefined): string | undefined {
+  const bg = wChild(documentRoot, 'background');
+  if (bg === undefined) return undefined;
+  const color = resolveColor(theme, {
+    val: wAttr(bg, 'color'),
+    themeColor: wAttr(bg, 'themeColor'),
+    themeTint: wAttr(bg, 'themeTint'),
+    themeShade: wAttr(bg, 'themeShade'),
+  });
+  return sanitizeCssColor(color);
+}
+
 /** Parses a `w:sectPr` (or `undefined` for documents without one) into page setup and header/footer references. */
-export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = false): ParsedSection {
+export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = false, extras: SectPrExtras = {}): ParsedSection {
   const d = DEFAULT_PAGE_SETUP;
+  const backgroundColor = extras.backgroundColor;
   if (sectPr === undefined) {
     return {
-      pageSetup: { ...d, marginsPt: { ...d.marginsPt }, evenAndOddHeaders },
+      pageSetup: {
+        ...d,
+        marginsPt: { ...d.marginsPt },
+        evenAndOddHeaders,
+        ...(backgroundColor !== undefined ? { backgroundColor } : {}),
+      },
       headerRefs: {},
       footerRefs: {},
     };
@@ -65,6 +107,7 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
   const continuous = wAttr(wChild(sectPr, 'type'), 'val') === 'continuous';
   const titlePg = wChild(sectPr, 'titlePg');
   const start = parseIntAttr(wChild(sectPr, 'pgNumType'), 'start');
+  const pageBorders = parsePageBorders(wChild(sectPr, 'pgBorders'), extras.theme);
 
   return {
     pageSetup: {
@@ -86,6 +129,8 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
       ...(space !== undefined && space >= 0 ? { columnGapPt: twipsToPt(space) } : {}),
       ...(colRule ? { columnRule: true } : {}),
       ...(continuous ? { continuous: true } : {}),
+      ...(pageBorders !== undefined ? { pageBorders } : {}),
+      ...(backgroundColor !== undefined ? { backgroundColor } : {}),
     },
     headerRefs: readRefs(sectPr, 'headerReference'),
     footerRefs: readRefs(sectPr, 'footerReference'),
