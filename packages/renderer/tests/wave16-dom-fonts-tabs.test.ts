@@ -212,4 +212,34 @@ describe('Wave 16 DOM fonts and tabs', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('renders threaded Word comment replies nested under parents with Resolved badge', () => {
+    const doc = minimalFlowDoc({
+      comments: {
+        '0': {
+          id: '0',
+          author: 'Reviewer A',
+          text: 'Clarify the proof assumption.',
+          resolved: true,
+        },
+        '1': {
+          id: '1',
+          author: 'Author B',
+          text: 'Updated in Lemma 2.',
+          parentId: '0',
+        },
+      },
+    });
+    const { html } = renderDocumentToHtml(doc, { mode: 'reflow', showMarkup: true });
+    expect(html).toContain('data-resolved="true"');
+    expect(html).toContain('<span class="odv-comment-resolved">Resolved</span>');
+    expect(html).toContain('<ol class="odv-comment-replies">');
+    expect(html).toContain('Updated in Lemma 2.');
+    const parentIdx = html.indexOf('id="odv-comment-0"');
+    const repliesIdx = html.indexOf('class="odv-comment-replies"');
+    const childIdx = html.indexOf('id="odv-comment-1"');
+    expect(parentIdx).toBeGreaterThan(-1);
+    expect(repliesIdx).toBeGreaterThan(parentIdx);
+    expect(childIdx).toBeGreaterThan(repliesIdx);
+  });
 });

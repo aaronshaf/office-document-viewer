@@ -397,8 +397,13 @@ interface BaseDocumentIR {
 export interface CommentEntry {
   readonly id: string;
   readonly author?: string;
+  readonly initials?: string;
   readonly date?: string;
   readonly text: string;
+  /** Parent `CommentEntry.id` for threaded replies (from `word/commentsExtended.xml`). */
+  readonly parentId?: string;
+  /** True when the thread is marked resolved (`w15:commentEx/@w15:done` is `1`/`true`). */
+  readonly resolved?: boolean;
 }
 
 export interface FlowDocumentIR extends BaseDocumentIR {

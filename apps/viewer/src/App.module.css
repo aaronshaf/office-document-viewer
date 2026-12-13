@@ -11,7 +11,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 24px;
+  padding: 14px 24px;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
 }
@@ -20,20 +20,22 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-weight: 650;
+  font-family: var(--font-serif);
+  font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--color-text);
   text-decoration: none;
 }
 
 .brandMark {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
   background: var(--color-accent);
   color: var(--color-accent-contrast);
   display: inline-grid;
   place-items: center;
+  font-family: var(--font-serif);
   font-size: 14px;
   font-weight: 700;
 }
@@ -41,94 +43,118 @@
 .landingMain {
   flex: 1;
   width: 100%;
-  max-width: 1040px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 48px 16px 64px;
+  padding: 44px 24px 64px;
 }
 
 .hero {
   margin-bottom: 32px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .hero h1 {
-  margin: 0 0 8px;
-  font-size: clamp(1.75rem, 4vw, 2.4rem);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  margin: 0 0 10px;
+  font-family: var(--font-serif);
+  font-size: clamp(1.875rem, 4.2vw, 2.6rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
 }
 
 .lede {
   margin: 0;
   color: var(--color-text-muted);
-  max-width: 60ch;
+  max-width: 62ch;
+  text-wrap: pretty;
 }
 
+/* Quiet archival note: hairline rule, muted ink, no pill, no promo colour. */
 .privacy {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 14px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 14px 0 0;
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--color-border-strong);
+  color: var(--color-text-muted);
   font-size: 0.875rem;
-  font-weight: 550;
+  font-style: italic;
+  text-wrap: pretty;
 }
 
 .cards {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   gap: 20px;
   align-items: start;
 }
 
+.landingLeft {
+  position: sticky;
+  top: 24px;
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
 .card {
+  min-width: 0;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-panel);
-  padding: 24px;
+  padding: 22px 24px;
 }
 
 .card h2 {
   margin: 0 0 4px;
-  font-size: 1.05rem;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 .cardHint {
   margin: 0 0 16px;
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
+  text-wrap: pretty;
 }
 
+/* Tactile paper dropzone: a true-white sheet laid on the desk. */
 .dropzone {
   display: grid;
   justify-items: center;
-  gap: 12px;
-  padding: 40px 24px;
-  border: 2px dashed var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-muted);
+  gap: 10px;
+  padding: 30px 20px;
+  border: 1.5px dashed var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-paper);
+  box-shadow: 0 1px 2px rgb(24 24 27 / 0.05);
   text-align: center;
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 
 .dropzoneActive {
   border-color: var(--color-accent);
+  border-style: solid;
   background: var(--color-accent-soft);
 }
 
 .dropzoneIcon {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: var(--color-surface);
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
   border: 1px solid var(--color-border);
   display: grid;
   place-items: center;
   color: var(--color-accent);
-  font-size: 22px;
+  font-size: 20px;
 }
 
 .dropzoneTitle {
@@ -145,12 +171,12 @@
 .fileInput {
   max-width: 100%;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .fileInput::file-selector-button {
   margin-right: 12px;
-  padding: 8px 14px;
+  padding: 6px 12px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
@@ -160,9 +186,21 @@
   cursor: pointer;
 }
 
+.fileInput::file-selector-button:hover {
+  background: var(--color-surface-muted);
+}
+
 .form {
   display: grid;
-  gap: 10px;
+  gap: 8px;
+}
+
+.form .button {
+  justify-self: start;
+  min-height: 34px;
+  padding: 6px 14px;
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
 }
 
 .label {
@@ -172,61 +210,115 @@
 
 .textInput {
   width: 100%;
-  padding: 10px 12px;
+  padding: 8px 10px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
-  background: var(--color-surface);
+  background: var(--color-paper);
   color: var(--color-text);
   font: inherit;
+  font-size: 0.9rem;
 }
 
 .textInput:focus-visible {
+  border-color: var(--color-accent);
   box-shadow: var(--focus-ring);
+}
+
+/* Sample library: sleek single-line hairline rows. */
+.card h3.label {
+  margin: 22px 0 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--color-border-strong);
+  font-family: var(--font-serif);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.card h2 + h3.label,
+.card .cardHint + h3.label {
+  margin-top: 8px;
 }
 
 .sampleList {
   list-style: none;
-  margin: 16px 0 0;
+  margin: 0;
   padding: 0;
-  display: grid;
-  gap: 8px;
+  display: block;
 }
 
 .sampleButton {
   width: 100%;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border: 1px solid var(--color-border);
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-bottom-color: var(--color-border);
   border-radius: var(--radius-sm);
-  background: var(--color-surface);
+  background: transparent;
   color: var(--color-text);
   font: inherit;
+  font-size: 0.875rem;
   text-align: left;
   cursor: pointer;
+  transition: background-color 100ms ease, border-color 100ms ease;
 }
 
-.sampleButton:hover {
-  border-color: var(--color-accent);
+.sampleButton:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--color-accent) 6%, var(--color-surface));
+  border-color: color-mix(in oklch, var(--color-accent) 22%, transparent);
+}
+
+.sampleButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sampleBadge {
+  flex: none;
+  min-width: 42px;
+  padding: 1px 5px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
 }
 
 .sampleName {
+  flex: 0 1 auto;
+  min-width: 0;
   font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .samplePath {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   color: var(--color-text-muted);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .alert {
   margin: 0 0 20px;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--color-danger);
+  border-left-width: 3px;
   background: var(--color-danger-soft);
   color: var(--color-danger);
   font-weight: 550;
@@ -237,8 +329,10 @@
   align-items: center;
   gap: 12px;
   margin: 0 0 20px;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in oklch, var(--color-accent) 24%, transparent);
+  border-left-width: 3px;
   background: var(--color-accent-soft);
   color: var(--color-accent);
   font-weight: 550;
@@ -270,6 +364,7 @@
   overflow: hidden;
 }
 
+/* Quiet single-row desktop toolbar: hairline rule, ghost-first controls, graceful wrap below 1120px. */
 .toolbar {
   position: sticky;
   top: 0;
@@ -278,50 +373,69 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  padding: 8px 16px;
+  gap: 4px 6px;
+  padding: 6px 12px;
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
-  box-shadow: var(--shadow-panel);
   /* Dragging across the document must never highlight toolbar chrome. */
   user-select: none;
+}
+
+@media (min-width: 1121px) {
+  .toolbar {
+    flex-wrap: nowrap;
+  }
 }
 
 .toolbarGroup {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .toolbarTitle {
-  flex: 1 1 180px;
-  min-width: 0;
+  flex: 1 1 120px;
+  min-width: 96px;
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   font-weight: 600;
+  letter-spacing: -0.005em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.toolbarDivider {
+  width: 1px;
+  height: 20px;
+  background: var(--color-border);
+  flex: none;
+}
+
 .button {
   user-select: none;
-  min-height: 34px;
-  padding: 6px 12px;
-  border: 1px solid var(--color-border-strong);
+  min-height: 30px;
+  padding: 4px 9px;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--color-surface);
+  background: transparent;
   color: var(--color-text);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 550;
+  line-height: 1.3;
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color 100ms ease, border-color 100ms ease, color 100ms ease;
 }
 
 .button:hover:not(:disabled) {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+  border-color: var(--color-border);
+  background: color-mix(in oklch, var(--color-surface-muted) 70%, var(--color-surface));
+}
+
+.button:active:not(:disabled) {
+  background: var(--color-surface-muted);
 }
 
 .button:disabled {
@@ -330,37 +444,140 @@
 }
 
 .button[aria-pressed='true'] {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--color-accent-contrast);
+  background: var(--color-accent-soft);
+  border-color: color-mix(in oklch, var(--color-accent) 32%, transparent);
+  color: var(--color-accent);
+  font-weight: 600;
 }
 
-.button[aria-pressed='true']:hover {
-  color: var(--color-accent-contrast);
+.button[aria-pressed='true']:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--color-accent) 14%, var(--color-surface));
+  color: var(--color-accent);
+}
+
+:root[data-theme='high-contrast'] .button:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: #000000;
+}
+
+:root[data-theme='high-contrast'] .button[aria-pressed='true'],
+:root[data-theme='high-contrast'] .button[aria-pressed='true']:hover:not(:disabled) {
+  background: #0000b3;
+  border-color: #0000b3;
+  color: #ffffff;
+}
+
+/* Secondary / form buttons carry an explicit hairline. */
+.buttonSecondary,
+.notePopover .button,
+.compareDialog .button {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+
+.buttonSecondary:hover:not(:disabled),
+.notePopover .button:hover:not(:disabled),
+.compareDialog .button:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.iconButton {
+  min-height: 26px;
+  min-width: 26px;
+  padding: 2px 6px;
+  display: inline-grid;
+  place-items: center;
 }
 
 .zoomReadout {
-  min-width: 60px;
+  min-width: 52px;
   font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
-.findInput {
-  width: 200px;
-  min-height: 34px;
-  padding: 6px 10px;
+/* Connected hairline pill-track: one control, several modes. */
+.segmentedControl {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.segmentedControl .button {
+  min-height: 26px;
+  padding: 3px 8px;
+  border: 1px solid transparent;
+}
+
+.segmentedControl .button[aria-pressed='true'] {
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+  box-shadow: 0 1px 2px rgb(24 24 27 / 0.08);
+}
+
+:root[data-theme='high-contrast'] .segmentedControl .button[aria-pressed='true'],
+:root[data-theme='high-contrast'] .segmentedControl .button[aria-pressed='true']:hover:not(:disabled) {
+  background: #0000b3;
+  border-color: #0000b3;
+  color: #ffffff;
+  box-shadow: none;
+}
+
+/* Find: one hairline capsule holding input, count and step buttons. */
+.findGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 3px 2px 8px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
+}
+
+.findGroup:focus-within {
+  border-color: var(--color-accent);
+  box-shadow: var(--focus-ring);
+}
+
+.findInput {
+  width: 120px;
+  min-height: 26px;
+  padding: 2px 4px 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--color-text);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  transition: width 140ms ease;
+}
+
+.findInput:focus {
+  width: 168px;
+}
+
+/* The capsule's focus-within ring is the visible indicator. */
+.findInput:focus-visible {
+  outline: none;
 }
 
 .findCount {
-  min-width: 72px;
+  padding: 0 4px;
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.findCount:empty {
+  display: none;
 }
 
 .body {
@@ -374,20 +591,21 @@
   flex: none;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
+  container-type: inline-size;
   background: var(--color-surface);
-  box-shadow: var(--shadow-panel);
 }
 
 .sidebar {
   width: var(--sidebar-width);
   border-right: 1px solid var(--color-border);
-  padding: 16px;
+  padding: 14px 12px 14px 16px;
 }
 
 .inspector {
   width: var(--inspector-width);
   border-left: 1px solid var(--color-border);
-  padding: 16px;
+  padding: 14px 12px 20px 16px;
 }
 
 .panelHeader {
@@ -395,17 +613,20 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
   user-select: none;
 }
 
-.panelTitle {
+/* Quiet sentence-case editorial headings (no tracked micro-caps). */
+.panelTitle,
+.sectionTitle,
+.notesGroupTitle,
+.notePopoverTitle {
   margin: 0;
-  font-size: 0.8rem;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--color-text);
 }
 
 .outlineList {
@@ -413,24 +634,25 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 2px;
+  gap: 1px;
 }
 
 .outlineButton {
   user-select: none;
   width: 100%;
-  padding: 6px 8px;
+  padding: 5px 8px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   text-align: left;
   cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: background-color 100ms ease;
 }
 
 .outlineButton:hover {
@@ -442,13 +664,14 @@
   background: var(--color-accent-soft);
   color: var(--color-accent);
   font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--color-accent);
 }
 
 .sidebarTabList {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   margin: 0 0 12px;
-  padding: 3px;
+  padding: 2px;
   border-radius: var(--radius-sm);
   background: var(--color-surface-muted);
   border: 1px solid var(--color-border);
@@ -458,15 +681,15 @@
 .sidebarTab {
   user-select: none;
   flex: 1 1 0;
-  min-height: 32px;
-  padding: 6px 8px;
+  min-height: 28px;
+  padding: 4px 6px;
   border: 1px solid transparent;
   border-radius: calc(var(--radius-sm) - 2px);
   background: transparent;
   color: var(--color-text);
   font: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.8125rem;
+  font-weight: 550;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -474,14 +697,14 @@
 .sidebarTab:hover {
   background: var(--color-surface);
   border-color: var(--color-border);
-  color: var(--color-accent);
 }
 
 .sidebarTab[aria-selected='true'] {
   background: var(--color-surface);
   border-color: var(--color-border-strong);
   color: var(--color-accent);
-  box-shadow: 0 1px 2px rgb(16 24 40 / 0.08);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(24 24 27 / 0.08);
 }
 
 .notesPanel {
@@ -491,11 +714,6 @@
 
 .notesGroupTitle {
   margin: 0 0 6px;
-  font-size: 0.75rem;
-  font-weight: 650;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
 }
 
 .notesList {
@@ -503,29 +721,32 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 4px;
+  gap: 0;
 }
 
+/* Quiet editorial list rows: hairline rule between entries, warm wash on hover. */
 .notesItemButton {
   user-select: none;
   width: 100%;
   display: grid;
   gap: 2px;
-  padding: 8px;
-  border: 1px solid var(--color-border);
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-bottom-color: var(--color-border);
   border-radius: var(--radius-sm);
-  background: var(--color-surface-muted);
+  background: transparent;
   color: var(--color-text);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   text-align: left;
   cursor: pointer;
+  transition: background-color 100ms ease, border-color 100ms ease;
 }
 
 .notesItemButton:hover {
-  border-color: var(--color-accent);
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
+  border-color: color-mix(in oklch, var(--color-accent) 24%, transparent);
+  background: color-mix(in oklch, var(--color-accent) 6%, var(--color-surface));
+  color: var(--color-text);
 }
 
 /* Index row: jump button fills the row, with a compact CSV action beside it for tables. */
@@ -542,13 +763,16 @@
 
 .indexCsvButton {
   min-height: 0;
-  padding: 4px 8px;
+  padding: 2px 8px;
+  align-self: center;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
   font-size: 0.75rem;
   flex: 0 0 auto;
 }
 
 .notesItemMeta {
-  font-weight: 650;
+  font-weight: 600;
   color: var(--color-text);
 }
 
@@ -561,13 +785,15 @@
 
 .muted {
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  text-wrap: pretty;
 }
 
 .workspace {
   flex: 1;
   min-width: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   background: var(--color-surface-muted);
   padding: 32px 24px 64px;
 }
@@ -594,7 +820,6 @@
 
 /* Quieter than the primary layout buttons; pressed state inherits the .button[aria-pressed] rule. */
 .subtleToggle {
-  border-style: dashed;
   color: var(--color-text-muted);
 }
 
@@ -611,7 +836,7 @@
   user-select: none;
 }
 
-/* Inverted tokens: text-colored fill with surface-colored text (~16:1 in Light, 21:1 in High Contrast). */
+/* Inverted tokens: text-colored fill with surface-colored text (~17:1 in Light, 21:1 in High Contrast). */
 .selectionStats {
   pointer-events: auto;
   display: inline-flex;
@@ -629,7 +854,7 @@
   user-select: none;
 }
 
-/* Copy sits on the surface fill with text-colored label (same ~16:1 pair, inverted). */
+/* Copy sits on the surface fill with text-colored label (same pair, inverted). */
 .selectionCopyButton {
   min-height: 28px;
   padding: 4px 10px;
@@ -654,14 +879,316 @@
   outline-offset: 2px;
 }
 
-/* Inspector content */
+/* Highlight swatches inside the inverted pill: a surface-colored ring keeps each dot >= 3:1 against the dark fill. */
+.selectionSwatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+}
+
+.selectionSwatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--ann-amber);
+  cursor: pointer;
+  user-select: none;
+}
+
+.selectionSwatch[data-annotation-color='amber'] {
+  background: var(--ann-amber);
+}
+
+.selectionSwatch[data-annotation-color='sage'] {
+  background: var(--ann-sage);
+}
+
+.selectionSwatch[data-annotation-color='rose'] {
+  background: var(--ann-rose);
+}
+
+.selectionSwatch[data-annotation-color='sky'] {
+  background: var(--ann-sky);
+}
+
+.selectionSwatch:hover {
+  transform: scale(1.12);
+}
+
+.selectionSwatch:focus-visible {
+  outline: 3px solid var(--color-surface);
+  outline-offset: 2px;
+}
+
+/* ---------- Reader annotations (Notes tab) ---------- */
+
+.annHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-bottom: 6px;
+}
+
+.annHeader .notesGroupTitle {
+  margin: 0;
+}
+
+.annHeaderActions,
+.annActions,
+.annFormActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.annFormActions {
+  justify-content: flex-end;
+}
+
+.annActionButton {
+  user-select: none;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.annActionButton:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--color-accent) 6%, var(--color-surface));
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.annActionButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.annPrimaryButton {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-contrast);
+  font-weight: 600;
+}
+
+.annPrimaryButton:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+  color: var(--color-accent-contrast);
+}
+
+.annStatus {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-success);
+}
+
+.annComposer,
+.annEditForm {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+
+.annEditForm {
+  margin: 6px 0 0;
+}
+
+.annQuote {
+  margin: 0;
+  padding-left: 8px;
+  border-left: 3px solid var(--color-border-strong);
+  color: var(--color-text-muted);
+  font-family: var(--font-serif);
+  font-size: 0.8125rem;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.annColorChoice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.annColorOption {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--color-text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.annColorInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.annColorDot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border-strong);
+  background: var(--ann-amber);
+}
+
+.annColorDot[data-annotation-color='sage'] {
+  background: var(--ann-sage);
+}
+
+.annColorDot[data-annotation-color='rose'] {
+  background: var(--ann-rose);
+}
+
+.annColorDot[data-annotation-color='sky'] {
+  background: var(--ann-sky);
+}
+
+.annColorInput:checked + .annColorDot {
+  box-shadow: 0 0 0 2px var(--color-text);
+}
+
+.annColorInput:focus-visible + .annColorDot {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.annColorLabel {
+  color: var(--color-text);
+}
+
+.annTextarea {
+  width: 100%;
+  min-height: 60px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.annTextarea:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: var(--focus-ring);
+}
+
+.annList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.annItem {
+  --ann-stripe: var(--ann-amber);
+  display: grid;
+  gap: 4px;
+  padding: 6px 8px 6px 10px;
+  border-left: 3px solid var(--ann-stripe);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.annItem[data-annotation-color='sage'] {
+  --ann-stripe: var(--ann-sage);
+}
+
+.annItem[data-annotation-color='rose'] {
+  --ann-stripe: var(--ann-rose);
+}
+
+.annItem[data-annotation-color='sky'] {
+  --ann-stripe: var(--ann-sky);
+}
+
+.annQuoteButton {
+  user-select: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-serif);
+  font-size: 0.8125rem;
+  font-style: italic;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.annQuoteButton:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.annNote {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Threaded & resolved Word comments ---------- */
+
+.commentReplies {
+  list-style: none;
+  margin: 0 0 0 10px;
+  padding: 0;
+}
+
+.commentReply {
+  border-left: 2px solid var(--color-border-strong);
+  padding-left: 6px;
+}
+
+.resolvedPill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--color-success);
+  border-radius: 999px;
+  color: var(--color-success);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  vertical-align: 1px;
+}
+
+/* ---------- Inspector content ---------- */
 
 .dl {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 8px 12px;
-  margin: 0 0 20px;
-  font-size: 0.875rem;
+  gap: 6px 12px;
+  margin: 0 0 4px;
+  font-size: 0.8125rem;
 }
 
 .dl dt {
@@ -676,24 +1203,24 @@
 .chipList {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 0 20px;
+  gap: 5px;
+  margin: 0 0 4px;
   padding: 0;
   list-style: none;
 }
 
 .chip {
-  padding: 2px 8px;
+  padding: 1px 8px;
   border-radius: 999px;
   background: var(--color-surface-muted);
   border: 1px solid var(--color-border);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
 }
 
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
 }
 
 .table th,
@@ -731,23 +1258,32 @@
   font-weight: 600;
 }
 
+/* Hairline-separated inspector sections; first section sits flush. */
 .sectionTitle {
   margin: 0 0 8px;
-  font-size: 0.8rem;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
+}
+
+.inspectorSection {
+  margin: 0;
+  padding: 14px 0 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.inspectorSection:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
 /* ---------- Document integrity & academic telemetry ---------- */
 
+/* Editorial card: hairline perimeter with a single 3px grade stripe. */
 .integrityBanner {
   --integrity-color: var(--color-integrity-verified);
   margin: 0 0 16px;
-  padding: 12px;
-  border: 1px solid var(--integrity-color);
-  border-radius: var(--radius-md);
+  padding: 10px 12px 12px;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--integrity-color);
+  border-radius: var(--radius-sm);
   background: var(--color-surface);
 }
 
@@ -765,44 +1301,49 @@
 
 .integrityPill {
   display: inline-block;
-  padding: 3px 12px;
+  padding: 2px 10px;
   border-radius: 999px;
   background: var(--integrity-color);
   color: #ffffff;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 650;
 }
 
 .integrityDetail {
   margin: 8px 0 0;
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
+  text-wrap: pretty;
 }
 
+/* Six export/cite actions in a uniform two-column grid (three balanced rows). */
 .integrityActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
   margin-top: 12px;
   user-select: none;
 }
 
-.buttonSecondary {
-  background: var(--color-surface-muted);
-  color: var(--color-text);
-  border-color: var(--color-border-strong);
+.integrityActions .button {
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
 }
 
-.buttonSecondary:hover:not(:disabled) {
-  background: var(--color-surface);
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+@container (max-width: 220px) {
+  .integrityActions {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .copyStatus {
-  min-width: 4ch;
-  font-size: 0.8rem;
+  grid-column: 1 / -1;
+  min-height: 1.2em;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--color-success);
 }
@@ -827,18 +1368,30 @@ button[data-integrity-grade='degraded'] .integrityDot {
   background: var(--color-integrity-degraded);
 }
 
+/* Editorial hairline ledger: a two-column table feel instead of KPI boxes. */
 .metricGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0 0 20px;
+  gap: 0;
+  margin: 0 0 4px;
+  border-top: 1px solid var(--color-border);
 }
 
 .metricCard {
-  padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-muted);
+  padding: 8px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.metricCard:nth-child(odd) {
+  padding-right: 10px;
+  border-right: 1px solid var(--color-border);
+}
+
+.metricCard:nth-child(even) {
+  padding-left: 10px;
 }
 
 .metricCard dt {
@@ -847,10 +1400,10 @@ button[data-integrity-grade='degraded'] .integrityDot {
 }
 
 .metricCard dd {
-  margin: 2px 0 0;
+  margin: 1px 0 0;
   color: var(--color-text);
-  font-size: 1.1rem;
-  font-weight: 650;
+  font-size: 1rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -877,15 +1430,6 @@ button[data-integrity-grade='degraded'] .integrityDot {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-
-.notePopoverTitle {
-  margin: 0;
-  font-size: 0.8rem;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
 }
 
 .notePopoverBody {
@@ -996,10 +1540,9 @@ button[data-integrity-grade='degraded'] .integrityDot {
 
 .presentationNotesTitle {
   margin: 0 0 6px;
-  font-size: 0.75rem;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
   color: #9fb0c3;
 }
 
@@ -1043,6 +1586,7 @@ button[data-integrity-grade='degraded'] .integrityDot {
 
 /* ---------- Manuscript compare dialog ---------- */
 
+/* Legacy overlay wrapper; the native <dialog> below supplies its own ::backdrop. */
 .compareBackdrop {
   position: fixed;
   inset: 0;
@@ -1054,18 +1598,37 @@ button[data-integrity-grade='degraded'] .integrityDot {
 }
 
 .compareDialog {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: min(720px, 100%);
-  max-height: min(88vh, 920px);
-  padding: 16px 18px;
+  margin: auto;
+  padding: 18px 20px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
-  box-shadow: 0 20px 48px rgb(16 24 40 / 0.22);
+  color: var(--color-text);
+  box-shadow: 0 24px 56px rgb(16 24 40 / 0.24);
+  width: min(720px, calc(100vw - 32px));
+  max-height: min(88dvh, 900px);
   overflow: hidden;
-  outline: none;
+}
+
+.compareDialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Wrapper inside the native <dialog>: lets .diffBody scroll while the footer stays pinned. */
+.compareDialogInner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.compareDialog::backdrop {
+  background: rgb(16 24 40 / 0.45);
+  backdrop-filter: blur(2px);
 }
 
 .compareDialogHeader {
@@ -1077,8 +1640,11 @@ button[data-integrity-grade='degraded'] .integrityDot {
 
 .compareDialogTitle {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 650;
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 .compareAgainst {
@@ -1181,8 +1747,20 @@ button[data-integrity-grade='degraded'] .integrityDot {
     grid-template-columns: 1fr;
   }
 
+  .landingMain {
+    padding-top: 32px;
+  }
+
+  .landingLeft {
+    position: static;
+  }
+
   .findInput {
-    width: 140px;
+    width: 112px;
+  }
+
+  .findInput:focus {
+    width: 144px;
   }
 
   .sidebar,

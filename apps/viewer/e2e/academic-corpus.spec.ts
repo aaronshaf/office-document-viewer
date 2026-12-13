@@ -370,6 +370,95 @@ test.describe('academic corpus', () => {
     await expectNoSeriousAxeViolations(page, 'ieee-two-column-paper.docx');
   });
 
+  test('ieee-two-column-paper.docx — reader highlights, notes persistence, mode switch, edit/delete, export, axe', async ({
+    page,
+  }) => {
+    const NOTE = 'Key verification theorem';
+    await page.goto('/');
+    await page.evaluate(() => window.localStorage.clear());
+    const stage = await openDocument(page, 'ieee-two-column-paper.docx');
+
+    // Triple-click a long body paragraph: the selection pill offers swatches and a Note composer.
+    const paragraph = stage.locator('p').filter({ hasText: /.{120,}/ }).first();
+    await paragraph.scrollIntoViewIfNeeded();
+    await paragraph.click({ clickCount: 3 });
+    const pill = page.getByTestId('selection-stats');
+    await expect(pill).toContainText(/\d+ words? · \d+ chars?/);
+    await expect(pill.getByTestId('highlight-amber')).toBeVisible();
+    await expect(pill.getByTestId('annotate-selection')).toBeVisible();
+
+    // Note composer: opens the Notes tab, saves a note.
+    await pill.getByTestId('annotate-selection').click();
+    const sidebar = page.getByRole('complementary', { name: 'Document outline' });
+    await expect(sidebar.getByRole('tab', { name: /^Notes( \(\d+\))?$/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    const noteInput = page.getByTestId('annotation-note-input');
+    await expect(noteInput).toBeFocused();
+    await noteInput.fill(NOTE);
+    await page.getByTestId('save-annotation').click();
+
+    const list = page.getByTestId('annotations-list');
+    await expect(list).toContainText(NOTE);
+    await expect(list.locator('li')).toHaveCount(1);
+    await expect(sidebar.getByRole('tab', { name: /^Notes \(\d+\)$/ })).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber')))
+      .toBe(true);
+
+    // The annotation survives a layout-mode switch.
+    await page.getByRole('button', { name: 'Reflow', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Reflow', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(stage).toHaveAttribute('data-doc-loaded', 'true');
+    await expect(list).toContainText(NOTE);
+    await expect
+      .poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber')))
+      .toBe(true);
+
+    // Edit the note inline.
+    await list.getByRole('button', { name: 'Edit annotation' }).click();
+    const editInput = list.getByRole('textbox', { name: 'Annotation note' });
+    await editInput.fill(`${NOTE} (revised)`);
+    await list.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(list).toContainText(`${NOTE} (revised)`);
+
+    // Export is enabled and downloads JSON.
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByTestId('export-annotations').click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe('ieee-two-column-paper-annotations.json');
+
+    // Persistence across reload (localStorage).
+    await page.reload();
+    await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
+      timeout: 45_000,
+    });
+    await page
+      .getByRole('complementary', { name: 'Document outline' })
+      .getByRole('tab', { name: /^Notes \(\d+\)$/ })
+      .click();
+    await expect(page.getByTestId('annotations-list')).toContainText(`${NOTE} (revised)`);
+    await expect
+      .poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber')))
+      .toBe(true);
+
+    await expectNoSeriousAxeViolations(page, 'ieee-two-column-paper.docx with annotations');
+
+    // Delete removes the annotation and its highlight.
+    await page.getByRole('button', { name: 'Delete annotation' }).click();
+    await expect(page.getByTestId('annotations-list')).toHaveCount(0);
+    await expect(page.getByText('Select any text in the document to highlight')).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber')))
+      .toBe(false);
+
+    await expectNoSeriousAxeViolations(page, 'ieee-two-column-paper.docx after deleting annotations');
+  });
+
   test('bme-engineering-thesis.docx — print button, Ctrl+F find, table CSV and BibTeX copy, axe', async ({
     page,
   }) => {

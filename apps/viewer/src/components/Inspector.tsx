@@ -380,94 +380,106 @@ export function Inspector({
             </div>
           </section>
 
-          <h2 className={styles.sectionTitle}>Academic telemetry</h2>
-          <dl className={styles.metricGrid} data-testid="academic-telemetry">
-            {metrics.map((metric) => (
-              <div key={metric.label} className={styles.metricCard}>
-                <dt>{metric.label}</dt>
-                <dd>{metric.value}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className={styles.inspectorSection}>
+            <h2 className={styles.sectionTitle}>Telemetry</h2>
+            <dl className={styles.metricGrid} data-testid="academic-telemetry">
+              {metrics.map((metric) => (
+                <div key={metric.label} className={styles.metricCard}>
+                  <dt>{metric.label}</dt>
+                  <dd>{metric.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </>
       )}
 
-      <h2 className={styles.sectionTitle}>Document</h2>
-      <dl className={styles.dl}>
-        <dt>Format</dt>
-        <dd>
-          {doc.format.toUpperCase()} · {doc.kind === 'flow' ? 'flowing' : 'presentation'}
-        </dd>
-        <dt>Title</dt>
-        <dd>{doc.metadata.title ?? '—'}</dd>
-        <dt>Author</dt>
-        <dd>{doc.metadata.author ?? '—'}</dd>
-        <dt>Assets</dt>
-        <dd>{assetCount}</dd>
-      </dl>
+      <div className={styles.inspectorSection}>
+        <h2 className={styles.sectionTitle}>Document</h2>
+        <dl className={styles.dl}>
+          <dt>Format</dt>
+          <dd>
+            {doc.format.toUpperCase()} · {doc.kind === 'flow' ? 'flowing' : 'presentation'}
+          </dd>
+          <dt>Title</dt>
+          <dd>{doc.metadata.title ?? '—'}</dd>
+          <dt>Author</dt>
+          <dd>{doc.metadata.author ?? '—'}</dd>
+          <dt>Assets</dt>
+          <dd>{assetCount}</dd>
+        </dl>
+      </div>
 
-      <h2 className={styles.sectionTitle}>Fonts ({fontPlan.length})</h2>
-      {fontPlan.length === 0 ? (
-        <p className={styles.muted}>No fonts declared.</p>
-      ) : (
-        <ul className={styles.chipList}>
-          {fontPlan.map((entry) => (
-            <li
-              key={entry.requestedName}
-              className={styles.chip}
-              title={`${entry.source}: ${entry.resolvedStack}`}
-            >
-              {entry.twinName ? `${entry.requestedName} → ${entry.twinName}` : entry.requestedName}
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className={styles.inspectorSection}>
+        <h2 className={styles.sectionTitle}>Fonts ({fontPlan.length})</h2>
+        {fontPlan.length === 0 ? (
+          <p className={styles.muted}>No fonts declared.</p>
+        ) : (
+          <ul className={styles.chipList}>
+            {fontPlan.map((entry) => (
+              <li
+                key={entry.requestedName}
+                className={styles.chip}
+                title={`${entry.source}: ${entry.resolvedStack}`}
+              >
+                {entry.twinName ? `${entry.requestedName} → ${entry.twinName}` : entry.requestedName}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
-      <h2 className={styles.sectionTitle}>Detected scripts</h2>
-      {doc.detectedScripts.length === 0 ? (
-        <p className={styles.muted}>None detected.</p>
-      ) : (
-        <ul className={styles.chipList}>
-          {doc.detectedScripts.map((script) => (
-            <li key={script} className={styles.chip}>
-              {script}
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className={styles.inspectorSection}>
+        <h2 className={styles.sectionTitle}>Detected scripts</h2>
+        {doc.detectedScripts.length === 0 ? (
+          <p className={styles.muted}>None detected.</p>
+        ) : (
+          <ul className={styles.chipList}>
+            {doc.detectedScripts.map((script) => (
+              <li key={script} className={styles.chip}>
+                {script}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
-      <h2 className={styles.sectionTitle}>Diagnostics</h2>
-      {groups.length === 0 ? (
-        <p className={styles.muted}>No unhandled OOXML elements were reported.</p>
-      ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table className={styles.table}>
-            <caption className="visually-hidden">Unhandled OOXML elements grouped by occurrence</caption>
-            <thead>
-              <tr>
-                <th scope="col">Count</th>
-                <th scope="col">Severity</th>
-                <th scope="col">Element</th>
-                <th scope="col">Part</th>
-              </tr>
-            </thead>
-            <tbody>
-              {groups.map((group) => (
-                <tr key={`${group.severity}|${group.code}|${group.part}|${group.qname}`}>
-                  <td>{group.count}</td>
-                  <td className={severityClass(group.severity)}>{group.severity}</td>
-                  <td>
-                    {group.qname || group.code}
-                    <br />
-                    <span className={styles.muted}>{group.message}</span>
-                  </td>
-                  <td>{group.part}</td>
+      <div className={styles.inspectorSection}>
+        <h2 className={styles.sectionTitle}>Diagnostics</h2>
+        {groups.length === 0 ? (
+          <p className={styles.muted}>No unhandled OOXML elements were reported.</p>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className={styles.table}>
+              <caption className="visually-hidden">
+                Unhandled OOXML elements grouped by occurrence
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Count</th>
+                  <th scope="col">Severity</th>
+                  <th scope="col">Element</th>
+                  <th scope="col">Part</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {groups.map((group) => (
+                  <tr key={`${group.severity}|${group.code}|${group.part}|${group.qname}`}>
+                    <td>{group.count}</td>
+                    <td className={severityClass(group.severity)}>{group.severity}</td>
+                    <td>
+                      {group.qname || group.code}
+                      <br />
+                      <span className={styles.muted}>{group.message}</span>
+                    </td>
+                    <td>{group.part}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </>
   );
 }

@@ -264,11 +264,39 @@ function emitFootnotes(
 function emitComments(writer: MarkdownWriter, comments: Readonly<Record<string, CommentEntry>>): void {
   writer.blank();
   writer.push('## Comments');
-  for (const c of Object.values(comments)) {
+
+  const all = Object.values(comments);
+  const ids = new Set(all.map((c) => c.id));
+  // Replies are attached only to a parent that exists and is not the comment itself.
+  const parentOf = (c: CommentEntry): string | undefined =>
+    c.parentId !== undefined && c.parentId !== c.id && ids.has(c.parentId) ? c.parentId : undefined;
+  const repliesOf = new Map<string, CommentEntry[]>();
+  for (const c of all) {
+    const parent = parentOf(c);
+    if (parent === undefined) continue;
+    const list = repliesOf.get(parent) ?? [];
+    list.push(c);
+    repliesOf.set(parent, list);
+  }
+
+  const emitted = new Set<string>();
+  const emit = (c: CommentEntry, depth: number): void => {
+    if (emitted.has(c.id)) return;
+    emitted.add(c.id);
     const author = c.author ?? 'Unknown';
     const date = c.date !== undefined ? ` (${c.date})` : '';
-    writer.push(`- **${author}**${date}: ${c.text}`);
-  }
+    const resolved = c.resolved === true ? ' [Resolved]' : '';
+    if (depth === 0) {
+      writer.push(`- **${author}**${resolved}${date}: ${c.text}`);
+    } else {
+      writer.push(`${'  '.repeat(depth)}- Reply by **${author}**${resolved}${date}: ${c.text}`);
+    }
+    for (const reply of repliesOf.get(c.id) ?? []) emit(reply, depth + 1);
+  };
+
+  // Roots first, in source order; then anything left (e.g. a reply whose parent chain loops) as top level.
+  for (const c of all) if (parentOf(c) === undefined) emit(c, 0);
+  for (const c of all) emit(c, 0);
 }
 
 function yamlEscape(value: string): string {

@@ -22,7 +22,7 @@ import type {
 } from '../../ir/types.js';
 import { ScriptDetector } from '../../text/scripts.js';
 import { NS } from '../../xml/namespaces.js';
-import { canonicalNamespace, childElements, firstChild, getAttr, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
+import { canonicalNamespace, childElements, firstChild, getAttr, getAttrLocal, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
 import { parseFontTable } from '../ooxml/fonts.js';
 import { parseTheme, type Theme } from '../ooxml/theme.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
@@ -233,12 +233,15 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
 
   // ---- comments -------------------------------------------------------
   const comments: Record<string, CommentEntry> = {};
+  /** Normalized (uppercase) `w14:paraId` of any comment paragraph → comment id. */
+  const paraIdToCommentId = new Map<string, string>();
   optional(partOf(archive, mainRels, '/comments', 'word/comments.xml'), (xml, p) => {
     const root = parseXml(xml, p);
     for (const c of childElements(root, NS.w, 'comment')) {
       const id = wAttr(c, 'id');
       if (id === undefined) continue;
       const author = wAttr(c, 'author');
+      const initials = wAttr(c, 'initials');
       const date = wAttr(c, 'date');
       const text = childElements(c, NS.w, 'p')
         .map((para) => wText(para))
@@ -248,7 +251,52 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
         id,
         text,
         ...(author !== undefined && author !== '' ? { author } : {}),
+        ...(initials !== undefined && initials !== '' ? { initials } : {}),
         ...(date !== undefined && date !== '' ? { date } : {}),
+      };
+      for (const paraId of collectCommentParaIds(c)) {
+        if (!paraIdToCommentId.has(paraId)) paraIdToCommentId.set(paraId, id);
+      }
+    }
+    return undefined;
+  });
+
+  // Threading and resolution live in word/commentsExtended.xml (Word 2012+), keyed by paraId.
+  optional(partOf(archive, mainRels, '/commentsExtended', 'word/commentsExtended.xml'), (xml, p) => {
+    const root = parseXml(xml, p);
+    /** True when following `parentId` links from `from` reaches `target` (would form a cycle). */
+    const reaches = (from: string, target: string): boolean => {
+      const seen = new Set<string>();
+      let cur: string | undefined = from;
+      while (cur !== undefined && !seen.has(cur)) {
+        if (cur === target) return true;
+        seen.add(cur);
+        cur = comments[cur]?.parentId;
+      }
+      return false;
+    };
+    for (const ex of childElements(root, undefined, 'commentEx')) {
+      const paraId = getAttrLocal(ex, 'paraId')?.toUpperCase();
+      if (paraId === undefined) continue;
+      const commentId = paraIdToCommentId.get(paraId);
+      const current = commentId === undefined ? undefined : comments[commentId];
+      if (commentId === undefined || current === undefined) continue;
+
+      const parentParaId = getAttrLocal(ex, 'paraIdParent')?.toUpperCase();
+      const parentCommentId = parentParaId === undefined ? undefined : paraIdToCommentId.get(parentParaId);
+      const parentId =
+        parentCommentId !== undefined && parentCommentId !== commentId && !reaches(parentCommentId, commentId)
+          ? parentCommentId
+          : undefined;
+
+      const done = getAttrLocal(ex, 'done');
+      const resolved = done === '1' || done === 'true';
+
+      if (parentId === undefined && !resolved) continue;
+      comments[commentId] = {
+        ...current,
+        ...(parentId !== undefined ? { parentId } : {}),
+        ...(resolved ? { resolved: true } : {}),
       };
     }
     return undefined;
@@ -326,6 +374,26 @@ export function collectIgnorableNamespaces(root: XmlElement): ReadonlySet<string
     const uri = prefix === '' ? undefined : declared.get(prefix);
     if (uri !== undefined) out.add(canonicalNamespace(uri));
   }
+  return out;
+}
+
+/**
+ * Normalized paraIds of every paragraph beneath a comment. Word stamps `w14:paraId` on each
+ * paragraph; `commentsExtended.xml` may reference any of them (commonly the last one).
+ */
+function collectCommentParaIds(comment: XmlElement): string[] {
+  const out: string[] = [];
+  const visit = (el: XmlElement): void => {
+    for (const child of el.children) {
+      if (child.type !== 'element') continue;
+      if (child.localName === 'p') {
+        const paraId = getAttr(child, NS.w14, 'paraId') ?? getAttrLocal(child, 'paraId');
+        if (paraId !== undefined && paraId !== '') out.push(paraId.toUpperCase());
+      }
+      visit(child);
+    }
+  };
+  visit(comment);
   return out;
 }
 

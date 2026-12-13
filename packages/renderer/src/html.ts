@@ -1102,21 +1102,49 @@ function renderComments(doc: FlowDocumentIR, ctx: RenderContext): string {
   if (entries.length === 0) {
     return '';
   }
-  const items = entries
-    .map((entry) => {
-      const authorPart =
-        entry.author !== undefined && entry.author.length > 0
-          ? `<strong>${escapeHtml(entry.author)}</strong>`
-          : '';
-      const datePart =
-        entry.date !== undefined && entry.date.length > 0
-          ? ` <time datetime="${escapeAttr(entry.date)}">${escapeHtml(entry.date)}</time>`
-          : '';
-      const lead = authorPart.length > 0 || datePart.length > 0 ? `${authorPart}${datePart}: ` : '';
-      const back = `<a class="odv-comment-back" href="#odv-comment-ref-${escapeAttr(entry.id)}" aria-label="Back to commented text">↩</a> `;
-      return `<li id="odv-comment-${escapeAttr(entry.id)}">${back}${lead}<span>${escapeHtml(entry.text)}</span></li>`;
-    })
-    .join('');
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const childrenByParent = new Map<string, FlowDocumentIR['comments'] extends Readonly<Record<string, infer T>> | undefined ? T[] : never>();
+  const roots: typeof entries = [];
+  for (const entry of entries) {
+    if (entry.parentId !== undefined && entry.parentId !== entry.id && byId.has(entry.parentId)) {
+      const list = childrenByParent.get(entry.parentId) ?? [];
+      list.push(entry);
+      childrenByParent.set(entry.parentId, list);
+    } else {
+      roots.push(entry);
+    }
+  }
+  const visited = new Set<string>();
+  const renderEntry = (entry: (typeof entries)[number], isReply: boolean): string => {
+    if (visited.has(entry.id)) {
+      return '';
+    }
+    visited.add(entry.id);
+    const authorPart =
+      entry.author !== undefined && entry.author.length > 0
+        ? `<strong>${escapeHtml(entry.author)}</strong>`
+        : '';
+    const datePart =
+      entry.date !== undefined && entry.date.length > 0
+        ? ` <time datetime="${escapeAttr(entry.date)}">${escapeHtml(entry.date)}</time>`
+        : '';
+    const resolvedPart = entry.resolved === true ? ' <span class="odv-comment-resolved">Resolved</span>' : '';
+    const lead = authorPart.length > 0 || datePart.length > 0 ? `${authorPart}${datePart}${resolvedPart}: ` : resolvedPart.length > 0 ? `${resolvedPart} ` : '';
+    const back = isReply
+      ? ''
+      : `<a class="odv-comment-back" href="#odv-comment-ref-${escapeAttr(entry.id)}" aria-label="Back to commented text">↩</a> `;
+    const replies = childrenByParent.get(entry.id) ?? [];
+    const repliesHtml =
+      replies.length > 0
+        ? `<ol class="odv-comment-replies">${replies.map((reply) => renderEntry(reply, true)).join('')}</ol>`
+        : '';
+    const resolvedAttr = entry.resolved === true ? ' data-resolved="true"' : '';
+    return `<li id="odv-comment-${escapeAttr(entry.id)}"${resolvedAttr}>${back}${lead}<span>${escapeHtml(entry.text)}</span>${repliesHtml}</li>`;
+  };
+  const items = [
+    ...roots.map((entry) => renderEntry(entry, false)),
+    ...entries.filter((entry) => !visited.has(entry.id)).map((entry) => renderEntry(entry, false)),
+  ].join('');
   return `<section class="odv-comments" aria-label="Comments"><h2>Comments</h2><ol>${items}</ol></section>`;
 }
 

@@ -42,6 +42,37 @@ export interface LandingProps {
   readonly onOpenRemote: (raw: string) => void;
 }
 
+function formatBadge(path: string): string {
+  const match = /\.([a-z0-9]+)$/i.exec(path);
+  return match?.[1] ? match[1].toUpperCase() : 'FILE';
+}
+
+interface SampleButtonProps {
+  readonly sample: { readonly name: string; readonly path: string };
+  readonly busy: boolean;
+  readonly onOpen: (path: string) => void;
+}
+
+/** Single-line hairline row; the format badge is decorative so the button's accessible name stays clean. */
+function SampleButton({ sample, busy, onOpen }: SampleButtonProps) {
+  return (
+    <button
+      type="button"
+      className={styles.sampleButton}
+      disabled={busy}
+      onClick={() => onOpen(sample.path)}
+    >
+      <span className={styles.sampleBadge} aria-hidden="true">
+        {formatBadge(sample.path)}
+      </span>
+      <span className={styles.sampleName}>{sample.name}</span>
+      <span className={styles.samplePath} title={sample.path}>
+        {sample.path}
+      </span>
+    </button>
+  );
+}
+
 export function Landing({ error, loadingLabel, onOpenFile, onOpenRemote }: LandingProps) {
   const [dragging, setDragging] = useState(false);
   const [address, setAddress] = useState('');
@@ -125,101 +156,95 @@ export function Landing({ error, loadingLabel, onOpenFile, onOpenRemote }: Landi
         )}
 
         <div className={styles.cards}>
-          <section className={styles.card} aria-labelledby="dropzone-heading">
-            <h2 id="dropzone-heading">Choose a file</h2>
+          <div className={styles.landingLeft}>
+            <section className={styles.card} aria-labelledby="dropzone-heading">
+              <h2 id="dropzone-heading">Choose a file</h2>
+              <p className={styles.cardHint}>
+                Drag a .docx, .odt, .pptx, or .odp file onto the area below, or pick it from your
+                computer.
+              </p>
+
+              <div
+                className={`${styles.dropzone} ${dragging ? styles.dropzoneActive : ''}`}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+              >
+                <span className={styles.dropzoneIcon} aria-hidden="true">
+                  ⇪
+                </span>
+                <p className={styles.dropzoneTitle}>Drop your Office document here</p>
+                <p className={styles.dropzoneNote}>or</p>
+                <label className="visually-hidden" htmlFor="document-file-input">
+                  Choose an Office document (.docx, .odt, .pptx, .odp)
+                </label>
+                <input
+                  id="document-file-input"
+                  className={styles.fileInput}
+                  type="file"
+                  accept=".docx,.odt,.pptx,.odp"
+                  disabled={busy}
+                  onChange={handleFileInput}
+                />
+              </div>
+            </section>
+
+            <aside className={styles.card} aria-labelledby="sources-heading">
+              <h2 id="sources-heading">Open from a link</h2>
+              <p className={styles.cardHint}>
+                Enter a path on this site, or an https:// address that allows cross-origin
+                requests.
+              </p>
+              <form className={styles.form} onSubmit={handleAddressSubmit}>
+                <label className={styles.label} htmlFor="document-address-input">
+                  Document address
+                </label>
+                <input
+                  id="document-address-input"
+                  className={styles.textInput}
+                  type="text"
+                  inputMode="url"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="/test-documents/english-en.docx"
+                  value={address}
+                  onChange={(event) => setAddress(event.currentTarget.value)}
+                />
+                <button
+                  type="submit"
+                  className={styles.button}
+                  disabled={busy || address.trim() === ''}
+                >
+                  Open address
+                </button>
+              </form>
+            </aside>
+          </div>
+
+          <section className={styles.card} aria-labelledby="library-heading">
+            <h2 id="library-heading">Sample library</h2>
             <p className={styles.cardHint}>
-              Drag a .docx, .odt, .pptx, or .odp file onto the area below, or pick it from your
-              computer.
+              Bundled documents for trying the viewer without uploading anything.
             </p>
 
-            <div
-              className={`${styles.dropzone} ${dragging ? styles.dropzoneActive : ''}`}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-            >
-              <span className={styles.dropzoneIcon} aria-hidden="true">
-                ⇪
-              </span>
-              <p className={styles.dropzoneTitle}>Drop your Office document here</p>
-              <p className={styles.dropzoneNote}>or</p>
-              <label className="visually-hidden" htmlFor="document-file-input">
-                Choose an Office document (.docx, .odt, .pptx, .odp)
-              </label>
-              <input
-                id="document-file-input"
-                className={styles.fileInput}
-                type="file"
-                accept=".docx,.odt,.pptx,.odp"
-                disabled={busy}
-                onChange={handleFileInput}
-              />
-            </div>
-          </section>
-
-          <aside className={styles.card} aria-labelledby="sources-heading">
-            <h2 id="sources-heading">Open from a link</h2>
-            <p className={styles.cardHint}>
-              Enter a path on this site, or an https:// address that allows cross-origin requests.
-            </p>
-            <form className={styles.form} onSubmit={handleAddressSubmit}>
-              <label className={styles.label} htmlFor="document-address-input">
-                Document address
-              </label>
-              <input
-                id="document-address-input"
-                className={styles.textInput}
-                type="text"
-                inputMode="url"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="/test-documents/english-en.docx"
-                value={address}
-                onChange={(event) => setAddress(event.currentTarget.value)}
-              />
-              <button type="submit" className={styles.button} disabled={busy || address.trim() === ''}>
-                Open address
-              </button>
-            </form>
-
-            <h3 className={styles.label} style={{ marginTop: 20 }}>
-              Academic sample corpus
-            </h3>
+            <h3 className={styles.label}>Academic sample corpus</h3>
             <ul className={styles.sampleList} aria-label="Academic sample corpus">
               {ACADEMIC_SAMPLE_DOCUMENTS.map((sample) => (
                 <li key={sample.path}>
-                  <button
-                    type="button"
-                    className={styles.sampleButton}
-                    disabled={busy}
-                    onClick={() => onOpenRemote(sample.path)}
-                  >
-                    <span className={styles.sampleName}>{sample.name}</span>
-                    <span className={styles.samplePath}>{sample.path}</span>
-                  </button>
+                  <SampleButton sample={sample} busy={busy} onOpen={onOpenRemote} />
                 </li>
               ))}
             </ul>
 
-            <h3 className={styles.label} style={{ marginTop: 20 }}>
-              Validation &amp; torture samples
-            </h3>
+            <h3 className={styles.label}>Validation &amp; torture samples</h3>
             <ul className={styles.sampleList} aria-label="Validation and torture samples">
               {SAMPLE_DOCUMENTS.map((sample) => (
                 <li key={sample.path}>
-                  <button
-                    type="button"
-                    className={styles.sampleButton}
-                    disabled={busy}
-                    onClick={() => onOpenRemote(sample.path)}
-                  >
-                    <span className={styles.sampleName}>{sample.name}</span>
-                    <span className={styles.samplePath}>{sample.path}</span>
-                  </button>
+                  <SampleButton sample={sample} busy={busy} onOpen={onOpenRemote} />
                 </li>
               ))}
             </ul>
-          </aside>
+          </section>
         </div>
       </main>
     </div>

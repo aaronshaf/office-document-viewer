@@ -495,6 +495,24 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   margin: 0.25rem 0 0;
 }
 
+.odv-comment-replies {
+  list-style: none;
+  margin: 0.4rem 0 0 0.75rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--odv-border-color);
+}
+
+.odv-comment-resolved {
+  display: inline-block;
+  margin-left: 0.35em;
+  padding: 0 0.45em;
+  font-size: 0.72em;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--odv-border-color);
+  opacity: 0.85;
+}
+
 .odv-comment-anchor {
   background-color: #fef3c7;
   color: #111827;

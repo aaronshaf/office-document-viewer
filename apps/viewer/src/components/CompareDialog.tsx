@@ -6,7 +6,9 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type MouseEvent,
   type ReactNode,
+  type SyntheticEvent,
 } from 'react';
 import {
   diffFlowDocuments,
@@ -94,7 +96,8 @@ function DiffBlockView({
 
 export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDialogProps) {
   const titleId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [compareError, setCompareError] = useState<string | null>(null);
   const [diff, setDiff] = useState<DocumentDiff | null>(null);
@@ -111,11 +114,68 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
 
   useEffect(() => {
     if (!open) {
-      resetRevision();
-      return;
+      return undefined;
     }
-    dialogRef.current?.focus();
+    const dialog = dialogRef.current;
+    if (!dialog) {
+      return undefined;
+    }
+
+    previouslyFocusedRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!dialog.open) {
+      if (typeof dialog.showModal === 'function') {
+        dialog.showModal();
+      } else {
+        dialog.setAttribute('open', '');
+      }
+    }
+
+    return () => {
+      if (dialog.open) {
+        dialog.close();
+      }
+      resetRevision();
+      const previouslyFocused = previouslyFocusedRef.current;
+      requestAnimationFrame(() => {
+        if (previouslyFocused?.isConnected) {
+          previouslyFocused.focus();
+        }
+      });
+    };
   }, [open, resetRevision]);
+
+  const handleDialogClick = useCallback(
+    (event: MouseEvent<HTMLDialogElement>) => {
+      const dialog = dialogRef.current;
+      if (!dialog) {
+        return;
+      }
+      if (event.target === dialog) {
+        onClose();
+        return;
+      }
+      const rect = dialog.getBoundingClientRect();
+      const { clientX, clientY } = event;
+      if (
+        clientX < rect.left ||
+        clientX > rect.right ||
+        clientY < rect.top ||
+        clientY > rect.bottom
+      ) {
+        onClose();
+      }
+    },
+    [onClose],
+  );
+
+  const handleCancel = useCallback(
+    (event: SyntheticEvent<HTMLDialogElement>) => {
+      event.preventDefault();
+      onClose();
+    },
+    [onClose],
+  );
 
   const handleFileChange = useCallback(
     async (event: ChangeEvent<HTMLInputElement>) => {
@@ -142,24 +202,19 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
     [baseDoc],
   );
 
-  if (!open) {
-    return null;
-  }
-
   const stats = diff?.stats;
 
   return (
-    <div className={styles.compareBackdrop} data-testid="compare-dialog-backdrop">
-      <div
-        ref={dialogRef}
-        className={styles.compareDialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-label="Compare documents"
-        data-testid="compare-dialog"
-        tabIndex={-1}
-      >
+    <dialog
+      ref={dialogRef}
+      className={styles.compareDialog}
+      aria-labelledby={titleId}
+      aria-label="Compare documents"
+      data-testid="compare-dialog"
+      onClick={handleDialogClick}
+      onCancel={handleCancel}
+    >
+      <div className={styles.compareDialogInner ?? ''}>
         <header className={styles.compareDialogHeader}>
           <h2 id={titleId} className={styles.compareDialogTitle}>
             Compare manuscripts
@@ -226,6 +281,6 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
           </button>
         </footer>
       </div>
-    </div>
+    </dialog>
   );
 }

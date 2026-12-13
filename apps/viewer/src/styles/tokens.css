@@ -7,41 +7,54 @@
   --font-serif: Georgia, 'Times New Roman', Times, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 
-  --color-bg: #f5f6f8;
-  --color-surface: #ffffff;
-  --color-surface-muted: #eceff4;
+  /* Warm archival reading desk: alabaster stone, desk linen, true-white paper, charcoal ink, Prussian accent. */
+  --color-bg: oklch(0.968 0.005 80);
+  --color-surface: oklch(0.994 0.002 80);
+  --color-surface-muted: oklch(0.946 0.007 80);
   --color-paper: #ffffff;
-  --color-border: #d8dde6;
-  --color-border-strong: #b9c2d0;
-  --color-text: #161c2b;
-  --color-text-muted: #5a6478;
-  --color-accent: #2452d6;
-  --color-accent-hover: #1b43b5;
+  --color-border: oklch(0.885 0.008 80);
+  --color-border-strong: oklch(0.79 0.012 80);
+  --color-text: oklch(0.205 0.014 260);
+  --color-text-muted: oklch(0.45 0.014 260);
+  --color-accent: oklch(0.42 0.105 256);
+  --color-accent-hover: oklch(0.35 0.105 256);
   --color-accent-contrast: #ffffff;
-  --color-accent-soft: #e7eeff;
-  --color-danger: #b42318;
-  --color-danger-soft: #fdecea;
-  --color-success: #067647;
-  --color-warning: #a15c07;
+  --color-accent-soft: color-mix(in oklch, var(--color-accent) 10%, var(--color-surface));
+  --color-danger: #a6231a;
+  --color-danger-soft: oklch(0.965 0.018 25);
+  --color-success: #0c6b43;
+  --color-warning: #7c4704;
   /* Solid integrity-pill fills; each meets WCAG AA (>= 4.5:1) against white text. */
-  --color-integrity-verified: #067647;
-  --color-integrity-advisory: #7a4504;
-  --color-integrity-degraded: #b42318;
+  --color-integrity-verified: #0c6b43;
+  --color-integrity-advisory: #7c4704;
+  --color-integrity-degraded: #a6231a;
 
   --highlight-match: #fff1a8;
   --highlight-active: #ffb84d;
 
-  --shadow-sheet: 0 1px 2px rgb(16 24 40 / 0.06), 0 10px 28px rgb(16 24 40 / 0.10);
-  --shadow-panel: 0 1px 2px rgb(16 24 40 / 0.05);
-  --focus-ring: 0 0 0 3px rgb(36 82 214 / 0.35);
+  /* Reader annotations: translucent highlighter tints for the page, solid accents for swatches and card stripes. */
+  --ann-amber-tint: rgb(245 190 60 / 0.42);
+  --ann-sage-tint: rgb(120 170 110 / 0.40);
+  --ann-rose-tint: rgb(235 120 140 / 0.36);
+  --ann-sky-tint: rgb(100 170 230 / 0.38);
+  --ann-amber: #c98a0a;
+  --ann-sage: #4f8a4b;
+  --ann-rose: #c24560;
+  --ann-sky: #2f7fc0;
+
+  /* Layered paper edge: hairline, contact shadow, ambient lift. */
+  --shadow-sheet: 0 0 0 1px rgb(24 24 27 / 0.06), 0 2px 6px rgb(24 24 27 / 0.05),
+    0 14px 32px rgb(24 24 27 / 0.08);
+  --shadow-panel: 0 1px 2px rgb(24 24 27 / 0.04);
+  --focus-ring: 0 0 0 3px color-mix(in oklch, var(--color-accent) 35%, transparent);
 
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
 
-  --toolbar-height: 56px;
-  --sidebar-width: 260px;
-  --inspector-width: 320px;
+  --toolbar-height: 48px;
+  --sidebar-width: 268px;
+  --inspector-width: 316px;
 }
 
 :root[data-theme='high-contrast'] {
@@ -70,6 +83,15 @@
   --highlight-match: #ffff00;
   --highlight-active: #00e5ff;
 
+  --ann-amber-tint: #ffd966;
+  --ann-sage-tint: #9be59b;
+  --ann-rose-tint: #ffb3c6;
+  --ann-sky-tint: #99d6ff;
+  --ann-amber: #8a5a00;
+  --ann-sage: #1f6b1f;
+  --ann-rose: #a0123a;
+  --ann-sky: #0b4f99;
+
   --shadow-sheet: 0 0 0 2px #000000;
   --shadow-panel: none;
   --focus-ring: 0 0 0 4px #000000;
@@ -92,6 +114,16 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
 #root {
   min-height: 100vh;
   min-height: 100dvh;
@@ -110,6 +142,27 @@ body {
 
 ::highlight(odv-find-active) {
   background-color: var(--highlight-active);
+  color: #000000;
+}
+
+/* Reader annotations (CSS Custom Highlight API): crisp black text over warm translucent tints. */
+::highlight(odv-ann-amber) {
+  background-color: var(--ann-amber-tint);
+  color: #000000;
+}
+
+::highlight(odv-ann-sage) {
+  background-color: var(--ann-sage-tint);
+  color: #000000;
+}
+
+::highlight(odv-ann-rose) {
+  background-color: var(--ann-rose-tint);
+  color: #000000;
+}
+
+::highlight(odv-ann-sky) {
+  background-color: var(--ann-sky-tint);
   color: #000000;
 }
 

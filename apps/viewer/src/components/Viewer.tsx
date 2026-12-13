@@ -1,7 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import {
   computeDocumentIntegrity,
   type BlockNode,
+  type CommentEntry,
   type FlowDocumentIR,
   type FootnoteEntry,
   type InlineNode,
@@ -9,6 +19,24 @@ import {
 } from '@office-document-viewer/core';
 import { mountDocument, type OutlineItem, type RenderMode } from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
+import {
+  ANNOTATION_COLORS,
+  captureSelectionAnchor,
+  clearAnnotationHighlights,
+  computeDocumentKey,
+  createAnnotationId,
+  formatAnnotationsMarkdown,
+  loadAnnotations,
+  mergeAnnotations,
+  paintAnnotationHighlights,
+  parseAnnotationsJson,
+  resolveAnnotationRange,
+  saveAnnotations,
+  serializeAnnotationsJson,
+  type AnnotationColor,
+  type ReaderAnnotation,
+  type SelectionAnchor,
+} from '../lib/annotations';
 import { clearHighlights, findMatches, paintHighlights } from '../lib/find';
 import { gridToCsv, htmlTableToGrid } from '../lib/exportTable';
 import { CompareDialog } from './CompareDialog';
@@ -306,6 +334,49 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
   return copyWithExecCommand(text);
 }
 
+const EMPTY_ANNOTATIONS: readonly ReaderAnnotation[] = [];
+const ANNOTATION_STATUS_MS = 2600;
+
+/** Groups threaded Word comments: replies nest under an existing parent; orphans stay top-level. */
+function groupCommentThreads(comments: Readonly<Record<string, CommentEntry>> | undefined): {
+  readonly roots: readonly CommentEntry[];
+  readonly replies: ReadonlyMap<string, readonly CommentEntry[]>;
+} {
+  const entries = Object.values(comments ?? {});
+  const ids = new Set(entries.map((entry) => entry.id));
+  const replies = new Map<string, CommentEntry[]>();
+  const roots: CommentEntry[] = [];
+  for (const entry of entries) {
+    if (entry.parentId !== undefined && entry.parentId !== entry.id && ids.has(entry.parentId)) {
+      const list = replies.get(entry.parentId) ?? [];
+      list.push(entry);
+      replies.set(entry.parentId, list);
+    } else {
+      roots.push(entry);
+    }
+  }
+  return { roots, replies };
+}
+
+function annotationFileBase(title: string): string {
+  const base = title
+    .replace(/\.[^./\\]+$/, '')
+    .replace(/[^\p{L}\p{N}._-]+/gu, '-')
+    .replace(/^-+|-+$/g, '');
+  return base === '' ? 'document' : base;
+}
+
+function downloadTextFile(filename: string, text: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export interface ViewerProps {
   readonly doc: OfficeDocumentIR;
   readonly title: string;
@@ -326,6 +397,10 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
   const presentationOverlayRef = useRef<HTMLDivElement>(null);
   const presentationHostRef = useRef<HTMLDivElement>(null);
   const presentationFullscreenRef = useRef(false);
+  const outlineButtonRef = useRef<HTMLButtonElement>(null);
+  const inspectorButtonRef = useRef<HTMLButtonElement>(null);
+  const presentButtonRef = useRef<HTMLButtonElement>(null);
+  const sidebarTabRefs = useRef<Partial<Record<SidebarTab, HTMLButtonElement | null>>>({});
 
   const isPresentation = doc.kind === 'presentation';
 
@@ -363,6 +438,26 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
   const [selectionCopyState, setSelectionCopyState] = useState<SelectionCopyState>('idle');
   const [focusedWidth, setFocusedWidth] = useState(false);
   const selectionCopyTimerRef = useRef<number | null>(null);
+  const docKey = useMemo(() => computeDocumentKey(doc, title), [doc, title]);
+  const [annotationState, setAnnotationState] = useState(() => ({
+    key: docKey,
+    items: loadAnnotations(docKey),
+  }));
+  const readerAnnotations =
+    annotationState.key === docKey ? annotationState.items : EMPTY_ANNOTATIONS;
+  const readerAnnotationsRef = useRef<readonly ReaderAnnotation[]>(readerAnnotations);
+  readerAnnotationsRef.current = readerAnnotations;
+  const annotationRangesRef = useRef<ReadonlyMap<string, Range>>(new Map());
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const composerTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const annotationStatusTimerRef = useRef<number | null>(null);
+  const [annotationStatus, setAnnotationStatus] = useState('');
+  const [draftAnchor, setDraftAnchor] = useState<SelectionAnchor | null>(null);
+  const [draftColor, setDraftColor] = useState<AnnotationColor>('amber');
+  const [draftNote, setDraftNote] = useState('');
+  const [editingAnnotationId, setEditingAnnotationId] = useState<string | null>(null);
+  const [editColor, setEditColor] = useState<AnnotationColor>('amber');
+  const [editNote, setEditNote] = useState('');
   const [tableCopyStatus, setTableCopyStatus] = useState('');
   const tableCopyTimerRef = useRef<number | null>(null);
 
@@ -379,9 +474,18 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     flowDoc === null
       ? 0
       : Object.keys(flowDoc.footnotes).length + Object.keys(flowDoc.comments ?? {}).length;
+  const totalNotesCount = sidebarNotesCount + readerAnnotations.length;
   const academicIndexCount = academicIndex.length;
-  const showFlowSidebarTabs =
-    flowDoc !== null && (sidebarNotesCount > 0 || academicIndexCount > 0);
+  // Reader annotations make the Notes tab available on every flow document.
+  const showFlowSidebarTabs = flowDoc !== null;
+  const availableTabs = useMemo((): SidebarTab[] => {
+    return [
+      'outline',
+      ...(showFlowSidebarTabs ? (['notes'] as const) : []),
+      ...(academicIndexCount > 0 ? (['index'] as const) : []),
+    ];
+  }, [showFlowSidebarTabs, academicIndexCount]);
+  const commentThreads = useMemo(() => groupCommentThreads(flowDoc?.comments), [flowDoc]);
   const activePresentationSlide =
     doc.kind === 'presentation' ? doc.slides[activeSlideIndex] : undefined;
   const activeSlideHasSpeakerNotes =
@@ -413,7 +517,33 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     setCompareOpen(false);
     setFocusedWidth(false);
     setSelectionCopyState('idle');
+    setDraftAnchor(null);
+    setDraftNote('');
+    setEditingAnnotationId(null);
   }, [doc]);
+
+  // Load the persisted annotations that belong to the current document fingerprint.
+  useEffect(() => {
+    setAnnotationState((previous) =>
+      previous.key === docKey ? previous : { key: docKey, items: loadAnnotations(docKey) },
+    );
+  }, [docKey]);
+
+  useEffect(() => {
+    return () => {
+      clearAnnotationHighlights();
+      if (annotationStatusTimerRef.current !== null) {
+        window.clearTimeout(annotationStatusTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Focus the note textarea whenever a new annotation draft opens.
+  useEffect(() => {
+    if (draftAnchor !== null) {
+      composerTextareaRef.current?.focus();
+    }
+  }, [draftAnchor]);
 
   // Live selection telemetry. Only selections whose both endpoints sit inside the document stage
   // count, so selecting toolbar or inspector chrome never shows the pill.
@@ -542,6 +672,15 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
       return undefined;
     }
   }, [doc, mode, highContrast, showMarkup]);
+
+  // Re-anchor reader highlights after every (re)mount: they survive Page-Sheet / Paginated / Reflow.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) {
+      return;
+    }
+    annotationRangesRef.current = paintAnnotationHighlights(stage, readerAnnotations);
+  }, [doc, mode, showMarkup, highContrast, readerAnnotations]);
 
   useEffect(() => {
     const commentId = pendingCommentJumpRef.current;
@@ -742,6 +881,239 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     });
   }
 
+  function announceAnnotation(message: string): void {
+    setAnnotationStatus(message);
+    if (annotationStatusTimerRef.current !== null) {
+      window.clearTimeout(annotationStatusTimerRef.current);
+    }
+    annotationStatusTimerRef.current = window.setTimeout(() => {
+      annotationStatusTimerRef.current = null;
+      setAnnotationStatus('');
+    }, ANNOTATION_STATUS_MS);
+  }
+
+  function commitAnnotations(next: readonly ReaderAnnotation[]): void {
+    const sorted = [...next].sort((a, b) => a.startOffset - b.startOffset);
+    readerAnnotationsRef.current = sorted;
+    setAnnotationState({ key: docKey, items: sorted });
+    saveAnnotations(docKey, sorted);
+  }
+
+  function buildAnnotation(anchor: SelectionAnchor, color: AnnotationColor, note: string): ReaderAnnotation {
+    const now = new Date().toISOString();
+    return { id: createAnnotationId(), color, ...anchor, note, createdAt: now, updatedAt: now };
+  }
+
+  function highlightSelection(color: AnnotationColor): void {
+    const stage = stageRef.current;
+    if (stage === null) {
+      return;
+    }
+    const anchor = captureSelectionAnchor(stage, window.getSelection());
+    if (anchor === null) {
+      announceAnnotation('Could not highlight that selection');
+      return;
+    }
+    commitAnnotations([...readerAnnotationsRef.current, buildAnnotation(anchor, color, '')]);
+    window.getSelection()?.removeAllRanges();
+    announceAnnotation('Highlighted selection');
+  }
+
+  function openAnnotationComposer(): void {
+    const stage = stageRef.current;
+    if (stage === null) {
+      return;
+    }
+    const anchor = captureSelectionAnchor(stage, window.getSelection());
+    if (anchor === null) {
+      announceAnnotation('Could not annotate that selection');
+      return;
+    }
+    setDraftAnchor(anchor);
+    setDraftColor('amber');
+    setDraftNote('');
+    setEditingAnnotationId(null);
+    setOutlineOpen(true);
+    setSidebarTab('notes');
+    window.getSelection()?.removeAllRanges();
+  }
+
+  function closeComposer(): void {
+    setDraftAnchor(null);
+    setDraftNote('');
+    requestAnimationFrame(() => {
+      sidebarTabRefs.current.notes?.focus();
+    });
+  }
+
+  function saveDraftAnnotation(): void {
+    if (draftAnchor === null) {
+      return;
+    }
+    commitAnnotations([
+      ...readerAnnotationsRef.current,
+      buildAnnotation(draftAnchor, draftColor, draftNote.trim()),
+    ]);
+    announceAnnotation('Saved annotation');
+    closeComposer();
+  }
+
+  function startEditingAnnotation(annotation: ReaderAnnotation): void {
+    setDraftAnchor(null);
+    setEditingAnnotationId(annotation.id);
+    setEditColor(annotation.color);
+    setEditNote(annotation.note);
+  }
+
+  function saveEditedAnnotation(): void {
+    const id = editingAnnotationId;
+    if (id === null) {
+      return;
+    }
+    const now = new Date().toISOString();
+    commitAnnotations(
+      readerAnnotationsRef.current.map((item) =>
+        item.id === id ? { ...item, color: editColor, note: editNote.trim(), updatedAt: now } : item,
+      ),
+    );
+    setEditingAnnotationId(null);
+    announceAnnotation('Updated annotation');
+  }
+
+  function deleteAnnotation(id: string): void {
+    commitAnnotations(readerAnnotationsRef.current.filter((item) => item.id !== id));
+    if (editingAnnotationId === id) {
+      setEditingAnnotationId(null);
+    }
+    announceAnnotation('Deleted annotation');
+  }
+
+  function jumpToAnnotation(annotation: ReaderAnnotation): void {
+    const stage = stageRef.current;
+    if (stage === null) {
+      return;
+    }
+    const range =
+      annotationRangesRef.current.get(annotation.id) ?? resolveAnnotationRange(stage, annotation);
+    const target = range?.startContainer.parentElement ?? null;
+    if (target === null) {
+      announceAnnotation('Could not find this passage in the document');
+      return;
+    }
+    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    flashJumpTarget(target);
+  }
+
+  function exportAnnotations(): void {
+    if (readerAnnotations.length === 0) {
+      return;
+    }
+    downloadTextFile(
+      `${annotationFileBase(title)}-annotations.json`,
+      serializeAnnotationsJson(title, docKey, readerAnnotations),
+      'application/json',
+    );
+    announceAnnotation('Exported annotations');
+  }
+
+  async function importAnnotations(event: ChangeEvent<HTMLInputElement>): Promise<void> {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (file === undefined) {
+      return;
+    }
+    try {
+      const parsed = parseAnnotationsJson(await file.text());
+      if (!parsed.ok) {
+        announceAnnotation(parsed.error);
+      } else {
+        commitAnnotations(mergeAnnotations(readerAnnotationsRef.current, parsed.annotations));
+        const count = parsed.annotations.length;
+        announceAnnotation(`Imported ${count} ${count === 1 ? 'annotation' : 'annotations'}`);
+      }
+    } catch {
+      announceAnnotation('Could not read that file');
+    } finally {
+      input.value = '';
+    }
+  }
+
+  async function copyAnnotationsMarkdown(): Promise<void> {
+    if (readerAnnotations.length === 0) {
+      return;
+    }
+    const copied = await copyTextToClipboard(formatAnnotationsMarkdown(title, readerAnnotations));
+    announceAnnotation(copied ? 'Copied notes' : 'Copy failed');
+  }
+
+  function renderColorChoice(
+    groupName: string,
+    value: AnnotationColor,
+    onChange: (color: AnnotationColor) => void,
+  ) {
+    return (
+      <div className={styles.annColorChoice} role="radiogroup" aria-label="Highlight color">
+        {ANNOTATION_COLORS.map((c) => (
+          <label key={c.id} className={styles.annColorOption}>
+            <input
+              type="radio"
+              name={groupName}
+              value={c.id}
+              checked={value === c.id}
+              onChange={() => onChange(c.id)}
+              className={styles.annColorInput}
+            />
+            <span className={styles.annColorDot} data-annotation-color={c.id} aria-hidden="true" />
+            <span className={styles.annColorLabel}>{c.label}</span>
+          </label>
+        ))}
+      </div>
+    );
+  }
+
+  function handleNoteKeyDown(
+    event: KeyboardEvent<HTMLTextAreaElement>,
+    onSubmit: () => void,
+    onCancel: () => void,
+  ): void {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      onSubmit();
+    } else if (event.key === 'Escape') {
+      // Cancel the draft only; the window-level Escape handler must not also close the Inspector.
+      event.preventDefault();
+      event.stopPropagation();
+      onCancel();
+    }
+  }
+
+  function renderCommentThread(entry: CommentEntry, depth: number, seen: Set<string>) {
+    seen.add(entry.id);
+    const author = entry.author?.trim() || 'Unknown author';
+    const excerpt = truncateNoteLabel(entry.text.trim() || '(empty comment)');
+    const children = (commentThreads.replies.get(entry.id) ?? []).filter((c) => !seen.has(c.id));
+    return (
+      <li key={entry.id} className={depth > 0 ? styles.commentReply : undefined}>
+        <button
+          type="button"
+          className={styles.notesItemButton}
+          onClick={() => jumpToComment(entry.id)}
+        >
+          <span className={styles.notesItemMeta}>
+            {depth > 0 ? 'Reply' : 'Comment'} · {author}
+            {entry.resolved === true && <span className={styles.resolvedPill}>Resolved</span>}
+          </span>
+          <span className={styles.notesItemText}>{excerpt}</span>
+        </button>
+        {children.length > 0 && (
+          <ul className={styles.commentReplies}>
+            {children.map((child) => renderCommentThread(child, depth + 1, seen))}
+          </ul>
+        )}
+      </li>
+    );
+  }
+
   function jumpToOutline(id: string): void {
     const target = stageRef.current?.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
     target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -831,6 +1203,12 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     [doc],
   );
 
+  const restorePresentButtonFocus = useCallback(() => {
+    requestAnimationFrame(() => {
+      presentButtonRef.current?.focus();
+    });
+  }, []);
+
   const exitPresentation = useCallback(() => {
     if (presentationFullscreenRef.current && document.fullscreenElement !== null) {
       void document.exitFullscreen().catch(() => undefined);
@@ -838,7 +1216,8 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     presentationFullscreenRef.current = false;
     setPresentationOpen(false);
     setPresentationNotesOpen(false);
-  }, []);
+    restorePresentButtonFocus();
+  }, [restorePresentButtonFocus]);
 
   const enterPresentation = useCallback(() => {
     if (doc.kind !== 'presentation' || doc.slides.length === 0) {
@@ -934,13 +1313,53 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
         setPresentationOpen(false);
         setPresentationNotesOpen(false);
         presentationFullscreenRef.current = false;
+        restorePresentButtonFocus();
       }
     };
     document.addEventListener('fullscreenchange', onFullscreenChange);
     return () => {
       document.removeEventListener('fullscreenchange', onFullscreenChange);
     };
-  }, [presentationOpen]);
+  }, [presentationOpen, restorePresentButtonFocus]);
+
+  const focusSidebarTab = useCallback((tab: SidebarTab) => {
+    setSidebarTab(tab);
+    requestAnimationFrame(() => {
+      sidebarTabRefs.current[tab]?.focus();
+    });
+  }, []);
+
+  const handleSidebarTabListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const tabs = availableTabs;
+    const currentIndex = tabs.indexOf(sidebarTab);
+    if (currentIndex < 0) {
+      return;
+    }
+    let nextTab: SidebarTab | undefined;
+    switch (event.key) {
+      case 'ArrowRight':
+        event.preventDefault();
+        nextTab = tabs[(currentIndex + 1) % tabs.length];
+        break;
+      case 'ArrowLeft':
+        event.preventDefault();
+        nextTab = tabs[(currentIndex - 1 + tabs.length) % tabs.length];
+        break;
+      case 'Home':
+        event.preventDefault();
+        nextTab = tabs[0];
+        break;
+      case 'End':
+        event.preventDefault();
+        nextTab = tabs[tabs.length - 1];
+        break;
+      default:
+        return;
+    }
+    if (nextTab !== undefined) {
+      focusSidebarTab(nextTab);
+    }
+  };
 
   // Global keyboard shortcuts: Cmd/Ctrl+F, Escape for Inspector, and presentation slide navigation.
   useEffect(() => {
@@ -953,7 +1372,10 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
         // Inside an open dialog, leave Ctrl/Cmd+F to the browser rather than the document find.
         const target = event.target instanceof Element ? event.target : null;
         const inDialog =
-          compareOpen || presentationOpen || target?.closest('[role="dialog"]') != null;
+          compareOpen ||
+          presentationOpen ||
+          target?.closest('dialog') != null ||
+          target?.closest('[role="dialog"]') != null;
         if (!inDialog) {
           event.preventDefault();
           findInputRef.current?.focus();
@@ -973,12 +1395,14 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
           return;
         }
         if (compareOpen) {
-          event.preventDefault();
-          setCompareOpen(false);
+          // Native <dialog> onCancel in CompareDialog closes via React state.
           return;
         }
         if (document.activeElement !== findInputRef.current && inspectorOpen) {
           setInspectorOpen(false);
+          requestAnimationFrame(() => {
+            inspectorButtonRef.current?.focus();
+          });
         }
         return;
       }
@@ -1064,6 +1488,9 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
 
   return (
     <div className={styles.viewer}>
+      <div className="visually-hidden" role="status" aria-live="polite" data-testid="annotation-status">
+        {annotationStatus}
+      </div>
       <header className={`${styles.toolbar} no-print`}>
         <div className={styles.toolbarGroup}>
           <button type="button" className={styles.button} onClick={onClose}>
@@ -1075,8 +1502,10 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
           {title}
         </h1>
 
+        <span className={styles.toolbarDivider ?? ''} aria-hidden="true" />
+
         {!isPresentation && (
-          <div className={styles.toolbarGroup} role="group" aria-label="Layout">
+          <div className={styles.segmentedControl ?? ''} role="group" aria-label="Layout">
             <button
               type="button"
               className={styles.button}
@@ -1115,7 +1544,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
         )}
 
         {isPresentation && (
-          <div className={styles.toolbarGroup} role="group" aria-label="Slide view">
+          <div className={styles.segmentedControl ?? ''} role="group" aria-label="Slide view">
             <button
               type="button"
               className={styles.button}
@@ -1136,6 +1565,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
               Single Slide
             </button>
             <button
+              ref={presentButtonRef}
               type="button"
               className={styles.button}
               aria-pressed={presentationOpen}
@@ -1147,10 +1577,12 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
           </div>
         )}
 
-        <div className={styles.toolbarGroup} role="group" aria-label="Zoom">
+        <span className={styles.toolbarDivider ?? ''} aria-hidden="true" />
+
+        <div className={styles.segmentedControl ?? ''} role="group" aria-label="Zoom">
           <button
             type="button"
-            className={styles.button}
+            className={`${styles.button} ${styles.iconButton ?? ''}`}
             aria-label="Zoom out"
             disabled={!fitToWidth && manualZoom <= MIN_ZOOM}
             onClick={() => {
@@ -1175,7 +1607,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
           </button>
           <button
             type="button"
-            className={styles.button}
+            className={`${styles.button} ${styles.iconButton ?? ''}`}
             aria-label="Zoom in"
             disabled={!fitToWidth && manualZoom >= MAX_ZOOM}
             onClick={() => {
@@ -1197,8 +1629,11 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
           </button>
         </div>
 
+        <span className={styles.toolbarDivider ?? ''} aria-hidden="true" />
+
         <div className={styles.toolbarGroup}>
           <button
+            ref={outlineButtonRef}
             type="button"
             className={styles.button}
             aria-pressed={outlineOpen}
@@ -1206,38 +1641,42 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
           >
             Outline
           </button>
-          <input
-            ref={findInputRef}
-            type="search"
-            className={styles.findInput}
-            placeholder="Find in document"
-            aria-label="Find in document"
-            value={findQuery}
-            onChange={(event) => setFindQuery(event.currentTarget.value)}
-            onKeyDown={handleFindKeyDown}
-          />
-          <span className={styles.findCount} aria-live="polite">
-            {countLabel}
-          </span>
-          <button
-            type="button"
-            className={styles.button}
-            aria-label="Previous match"
-            disabled={matchCount === 0}
-            onClick={() => jumpToMatch(-1)}
-          >
-            ↑
-          </button>
-          <button
-            type="button"
-            className={styles.button}
-            aria-label="Next match"
-            disabled={matchCount === 0}
-            onClick={() => jumpToMatch(1)}
-          >
-            ↓
-          </button>
+          <div className={styles.findGroup ?? ''}>
+            <input
+              ref={findInputRef}
+              type="search"
+              className={styles.findInput}
+              placeholder="Find in document"
+              aria-label="Find in document"
+              value={findQuery}
+              onChange={(event) => setFindQuery(event.currentTarget.value)}
+              onKeyDown={handleFindKeyDown}
+            />
+            <span className={styles.findCount} aria-live="polite">
+              {countLabel}
+            </span>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.iconButton ?? ''}`}
+              aria-label="Previous match"
+              disabled={matchCount === 0}
+              onClick={() => jumpToMatch(-1)}
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.iconButton ?? ''}`}
+              aria-label="Next match"
+              disabled={matchCount === 0}
+              onClick={() => jumpToMatch(1)}
+            >
+              ↓
+            </button>
+          </div>
         </div>
+
+        <span className={styles.toolbarDivider ?? ''} aria-hidden="true" />
 
         <div className={styles.toolbarGroup}>
           <button
@@ -1278,6 +1717,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
             </button>
           )}
           <button
+            ref={inspectorButtonRef}
             type="button"
             className={styles.button}
             aria-pressed={inspectorOpen}
@@ -1304,9 +1744,14 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
               </h2>
               <button
                 type="button"
-                className={styles.button}
+                className={`${styles.button} ${styles.iconButton ?? ''}`}
                 aria-label="Hide outline"
-                onClick={() => setOutlineOpen(false)}
+                onClick={() => {
+                  setOutlineOpen(false);
+                  requestAnimationFrame(() => {
+                    outlineButtonRef.current?.focus();
+                  });
+                }}
               >
                 ×
               </button>
@@ -1316,39 +1761,50 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
                 className={`${styles.sidebarTabList} no-print`}
                 role="tablist"
                 aria-label="Sidebar sections"
+                onKeyDown={handleSidebarTabListKeyDown}
               >
                 <button
+                  ref={(node) => {
+                    sidebarTabRefs.current.outline = node;
+                  }}
                   type="button"
                   className={styles.sidebarTab}
                   role="tab"
                   id="sidebar-tab-outline"
                   aria-selected={sidebarTab === 'outline'}
                   aria-controls="sidebar-panel-outline"
+                  tabIndex={sidebarTab === 'outline' ? 0 : -1}
                   onClick={() => setSidebarTab('outline')}
                 >
                   Outline
                 </button>
-                {sidebarNotesCount > 0 && (
-                  <button
-                    type="button"
-                    className={styles.sidebarTab}
-                    role="tab"
-                    id="sidebar-tab-notes"
-                    aria-selected={sidebarTab === 'notes'}
-                    aria-controls="sidebar-panel-notes"
-                    onClick={() => setSidebarTab('notes')}
-                  >
-                    Notes ({sidebarNotesCount})
-                  </button>
-                )}
+                <button
+                  ref={(node) => {
+                    sidebarTabRefs.current.notes = node;
+                  }}
+                  type="button"
+                  className={styles.sidebarTab}
+                  role="tab"
+                  id="sidebar-tab-notes"
+                  aria-selected={sidebarTab === 'notes'}
+                  aria-controls="sidebar-panel-notes"
+                  tabIndex={sidebarTab === 'notes' ? 0 : -1}
+                  onClick={() => setSidebarTab('notes')}
+                >
+                  {totalNotesCount > 0 ? `Notes (${totalNotesCount})` : 'Notes'}
+                </button>
                 {academicIndexCount > 0 && (
                   <button
+                    ref={(node) => {
+                      sidebarTabRefs.current.index = node;
+                    }}
                     type="button"
                     className={styles.sidebarTab}
                     role="tab"
                     id="sidebar-tab-index"
                     aria-selected={sidebarTab === 'index'}
                     aria-controls="sidebar-panel-index"
+                    tabIndex={sidebarTab === 'index' ? 0 : -1}
                     onClick={() => setSidebarTab('index')}
                   >
                     Index ({academicIndexCount})
@@ -1422,28 +1878,196 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
                 aria-labelledby="sidebar-tab-notes"
                 className={styles.notesPanel}
               >
-                {Object.keys(flowDoc.comments ?? {}).length > 0 && (
+                <section aria-labelledby="sidebar-annotations-heading">
+                  <div className={styles.annHeader}>
+                    <h3 className={styles.notesGroupTitle} id="sidebar-annotations-heading">
+                      {readerAnnotations.length > 0
+                        ? `Annotations (${readerAnnotations.length})`
+                        : 'Annotations'}
+                    </h3>
+                    <div className={styles.annHeaderActions}>
+                      <button
+                        type="button"
+                        className={styles.annActionButton}
+                        data-testid="export-annotations"
+                        disabled={readerAnnotations.length === 0}
+                        title="Export annotations as JSON"
+                        onClick={exportAnnotations}
+                      >
+                        Export
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.annActionButton}
+                        title="Import annotations from JSON"
+                        onClick={() => importInputRef.current?.click()}
+                      >
+                        Import
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.annActionButton}
+                        data-testid="copy-annotations-md"
+                        disabled={readerAnnotations.length === 0}
+                        title="Copy annotations as Markdown"
+                        onClick={() => void copyAnnotationsMarkdown()}
+                      >
+                        MD
+                      </button>
+                      <input
+                        ref={importInputRef}
+                        type="file"
+                        hidden
+                        accept=".json,application/json"
+                        aria-label="Import annotations JSON file"
+                        data-testid="import-annotations-input"
+                        onChange={(event) => void importAnnotations(event)}
+                      />
+                    </div>
+                  </div>
+                  {annotationStatus !== '' && (
+                    <p className={styles.annStatus} aria-hidden="true">
+                      {annotationStatus}
+                    </p>
+                  )}
+                  {draftAnchor !== null && (
+                    <form
+                      className={styles.annComposer}
+                      data-testid="annotation-composer"
+                      aria-label="New annotation"
+                      onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                        event.preventDefault();
+                        saveDraftAnnotation();
+                      }}
+                    >
+                      <blockquote className={styles.annQuote}>
+                        {`“${truncateNoteLabel(draftAnchor.quote, 160)}”`}
+                      </blockquote>
+                      {renderColorChoice('annotation-draft-color', draftColor, setDraftColor)}
+                      <textarea
+                        ref={composerTextareaRef}
+                        className={styles.annTextarea}
+                        data-testid="annotation-note-input"
+                        aria-label="Annotation note"
+                        placeholder="Add a reading note..."
+                        rows={3}
+                        value={draftNote}
+                        onChange={(event) => setDraftNote(event.target.value)}
+                        onKeyDown={(event) =>
+                          handleNoteKeyDown(event, saveDraftAnnotation, closeComposer)
+                        }
+                      />
+                      <div className={styles.annFormActions}>
+                        <button type="button" className={styles.annActionButton} onClick={closeComposer}>
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
+                          data-testid="save-annotation"
+                        >
+                          Save note
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                  {readerAnnotations.length === 0 && draftAnchor === null && (
+                    <p className={styles.muted}>
+                      Select any text in the document to highlight or add a reading note.
+                    </p>
+                  )}
+                  {readerAnnotations.length > 0 && (
+                    <ul className={styles.annList} data-testid="annotations-list">
+                      {readerAnnotations.map((ann) => (
+                        <li
+                          key={ann.id}
+                          className={styles.annItem}
+                          data-annotation-color={ann.color}
+                          data-testid="annotation-item"
+                        >
+                          <button
+                            type="button"
+                            className={styles.annQuoteButton}
+                            onClick={() => jumpToAnnotation(ann)}
+                          >
+                            {`“${truncateNoteLabel(ann.quote, 96)}”`}
+                          </button>
+                          {editingAnnotationId === ann.id ? (
+                            <form
+                              className={styles.annEditForm}
+                              aria-label="Edit annotation"
+                              onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                                event.preventDefault();
+                                saveEditedAnnotation();
+                              }}
+                            >
+                              {renderColorChoice(`annotation-edit-color-${ann.id}`, editColor, setEditColor)}
+                              <textarea
+                                className={styles.annTextarea}
+                                aria-label="Annotation note"
+                                placeholder="Add a reading note..."
+                                rows={3}
+                                value={editNote}
+                                // eslint-disable-next-line jsx-a11y/no-autofocus
+                                autoFocus
+                                onChange={(event) => setEditNote(event.target.value)}
+                                onKeyDown={(event) =>
+                                  handleNoteKeyDown(event, saveEditedAnnotation, () =>
+                                    setEditingAnnotationId(null),
+                                  )
+                                }
+                              />
+                              <div className={styles.annFormActions}>
+                                <button
+                                  type="button"
+                                  className={styles.annActionButton}
+                                  onClick={() => setEditingAnnotationId(null)}
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="submit"
+                                  className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
+                                >
+                                  Save
+                                </button>
+                              </div>
+                            </form>
+                          ) : (
+                            <>
+                              {ann.note !== '' && <p className={styles.annNote}>{ann.note}</p>}
+                              <div className={styles.annActions}>
+                                <button
+                                  type="button"
+                                  className={styles.annActionButton}
+                                  aria-label="Edit annotation"
+                                  onClick={() => startEditingAnnotation(ann)}
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  className={styles.annActionButton}
+                                  aria-label="Delete annotation"
+                                  onClick={() => deleteAnnotation(ann.id)}
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+                {commentThreads.roots.length > 0 && (
                   <section aria-labelledby="sidebar-comments-heading">
                     <h3 className={styles.notesGroupTitle} id="sidebar-comments-heading">
                       Comments
                     </h3>
                     <ul className={styles.notesList}>
-                      {Object.values(flowDoc.comments ?? {}).map((entry) => {
-                        const author = entry.author?.trim() || 'Unknown author';
-                        const excerpt = truncateNoteLabel(entry.text.trim() || '(empty comment)');
-                        return (
-                          <li key={entry.id}>
-                            <button
-                              type="button"
-                              className={styles.notesItemButton}
-                              onClick={() => jumpToComment(entry.id)}
-                            >
-                              <span className={styles.notesItemMeta}>Comment · {author}</span>
-                              <span className={styles.notesItemText}>{excerpt}</span>
-                            </button>
-                          </li>
-                        );
-                      })}
+                      {commentThreads.roots.map((entry) => renderCommentThread(entry, 0, new Set()))}
                     </ul>
                   </section>
                 )}
@@ -1599,6 +2223,36 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
                 <span>
                   {`${selectionStats.wordCount} ${selectionStats.wordCount === 1 ? 'word' : 'words'} · ${selectionStats.charCount} chars`}
                 </span>
+                {flowDoc !== null && (
+                  <>
+                    <div className={styles.selectionSwatches} role="group" aria-label="Highlight color">
+                      {ANNOTATION_COLORS.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className={styles.selectionSwatch}
+                          data-annotation-color={c.id}
+                          data-testid={`highlight-${c.id}`}
+                          aria-label={`Highlight ${c.label}`}
+                          title={`Highlight (${c.label})`}
+                          // Keep the document selection alive so the anchor can still be captured.
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => highlightSelection(c.id)}
+                        />
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className={styles.selectionCopyButton}
+                      data-testid="annotate-selection"
+                      aria-label="Add annotation note"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={openAnnotationComposer}
+                    >
+                      Note
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   className={styles.selectionCopyButton}
@@ -1623,9 +2277,14 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
               <h2 className={styles.panelTitle}>Inspector</h2>
               <button
                 type="button"
-                className={styles.button}
+                className={`${styles.button} ${styles.iconButton ?? ''}`}
                 aria-label="Hide inspector"
-                onClick={() => setInspectorOpen(false)}
+                onClick={() => {
+                  setInspectorOpen(false);
+                  requestAnimationFrame(() => {
+                    inspectorButtonRef.current?.focus();
+                  });
+                }}
               >
                 ×
               </button>
@@ -1659,7 +2318,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
             <h2 className={styles.notePopoverTitle}>{notePopover.title}</h2>
             <button
               type="button"
-              className={styles.button}
+              className={`${styles.button} ${styles.iconButton ?? ''}`}
               aria-label="Close"
               onClick={() => closeNotePopover(true)}
             >
