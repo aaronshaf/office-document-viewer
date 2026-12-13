@@ -1,0 +1,233 @@
+export type OdvTheme = 'light' | 'high-contrast';
+
+const THEME_VARS: Record<OdvTheme, string> = {
+  light: `
+  --odv-page-bg: #ffffff;
+  --odv-surface-bg: #f8f9fa;
+  --odv-text-color: #1a1a1a;
+  --odv-border-color: #d0d7de;
+  --odv-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);
+`,
+  'high-contrast': `
+  --odv-page-bg: #000000;
+  --odv-surface-bg: #0a0a0a;
+  --odv-text-color: #ffffff;
+  --odv-border-color: #ffffff;
+  --odv-shadow: none;
+`,
+};
+
+/**
+ * Scoped base stylesheet for Office Document Viewer rendering.
+ */
+export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
+  const vars = THEME_VARS[theme];
+  return `
+.odv-root {
+  color: var(--odv-text-color);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  box-sizing: border-box;
+  ${vars}
+}
+
+.odv-root *,
+.odv-root *::before,
+.odv-root *::after {
+  box-sizing: inherit;
+}
+
+.odv-mode-page-sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  background: var(--odv-surface-bg);
+}
+
+.odv-mode-reflow {
+  max-width: 100%;
+  padding: 1rem;
+  background: var(--odv-surface-bg);
+}
+
+.odv-mode-paginated {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  background: var(--odv-surface-bg);
+}
+
+.odv-section {
+  width: 100%;
+}
+
+.odv-page {
+  background: var(--odv-page-bg);
+  color: var(--odv-text-color);
+  box-shadow: var(--odv-shadow);
+  position: relative;
+  overflow: hidden;
+}
+
+.odv-header,
+.odv-footer {
+  font-size: 0.85em;
+  color: var(--odv-text-color);
+}
+
+.odv-header {
+  border-bottom: 1px solid var(--odv-border-color);
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.25rem;
+}
+
+.odv-footer {
+  border-top: 1px solid var(--odv-border-color);
+  margin-top: 0.5rem;
+  padding-top: 0.25rem;
+}
+
+.odv-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+}
+
+.odv-table th,
+.odv-table td {
+  vertical-align: top;
+}
+
+.odv-list {
+  margin: 0.25rem 0;
+  padding-left: 1.5rem;
+}
+
+.odv-list li {
+  margin: 0.125rem 0;
+}
+
+.odv-image {
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+}
+
+.odv-image-placeholder {
+  display: inline-block;
+  background: var(--odv-surface-bg);
+  border: 1px dashed var(--odv-border-color);
+  color: var(--odv-text-color);
+  font-size: 0.75rem;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.odv-footnote-ref {
+  font-size: 0.75em;
+  vertical-align: super;
+  text-decoration: none;
+  color: inherit;
+}
+
+.odv-footnotes {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--odv-border-color);
+  font-size: 0.9em;
+}
+
+.odv-footnotes ol {
+  padding-left: 1.5rem;
+}
+
+.odv-page-break {
+  break-after: page;
+  page-break-after: always;
+  height: 0;
+  margin: 0;
+  border: 0;
+}
+
+.odv-slide-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2rem;
+  padding: 1.5rem;
+  background: var(--odv-surface-bg);
+}
+
+.odv-slide {
+  position: relative;
+  width: 100%;
+  max-width: 960px;
+  background: var(--odv-page-bg);
+  box-shadow: var(--odv-shadow);
+  overflow: hidden;
+}
+
+.odv-slide-element {
+  position: absolute;
+  overflow: hidden;
+}
+
+.odv-inline-tab {
+  display: inline-block;
+  width: 2em;
+}
+
+.odv-bookmark {
+  /* anchor target */
+}
+
+.odv-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media print {
+  .odv-mode-page-sheet,
+  .odv-mode-paginated,
+  .odv-slide-stage {
+    padding: 0;
+    gap: 0;
+    background: transparent;
+  }
+
+  .odv-page,
+  .odv-slide {
+    box-shadow: none;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .odv-page:last-child,
+  .odv-slide:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .odv-root a[href]::after {
+    content: none;
+  }
+
+  .odv-root {
+    color: #000;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+`.trim();
+}

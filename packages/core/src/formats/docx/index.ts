@@ -1,0 +1,298 @@
+import {
+  firstRelOfType,
+  parseContentTypes,
+  readRelationships,
+  type RelationshipSet,
+} from '../../archive/opc.js';
+import { getPartText, hasPart, readArchive, type Archive, type ZipLimits } from '../../archive/zip.js';
+import { DiagnosticCollector } from '../../diagnostics.js';
+import { DocumentParseError } from '../../errors.js';
+import { collectIRViolations, IRValidationError } from '../../ir/validate.js';
+import type {
+  AssetEntry,
+  BlockNode,
+  DocumentMetadata,
+  DocumentSection,
+  FlowDocumentIR,
+  FontDescriptor,
+  FootnoteEntry,
+  HeaderFooterSet,
+  InlineNode,
+} from '../../ir/types.js';
+import { ScriptDetector } from '../../text/scripts.js';
+import { NS } from '../../xml/namespaces.js';
+import { childElements, firstChild, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
+import { parseFontTable } from '../ooxml/fonts.js';
+import { parseTheme, type Theme } from '../ooxml/theme.js';
+import { wAttr, wChild } from '../ooxml/wml.js';
+import { parseBlockChildren, parseCellBlocks, type BlockSink } from './blocks.js';
+import type { DocxContext } from './context.js';
+import { withPart } from './context.js';
+import { EMPTY_NUMBERING, NumberingState, parseNumbering } from './numbering.js';
+import { loadHeaderFooter, parseSectPr, type HeaderFooterRefs } from './sections.js';
+import { emptyStyleSheet, parseStyles, resolveStyleChain, type StyleSheet } from './styles.js';
+
+export interface ParseOptions {
+  /** Overrides for ZIP safety limits. */
+  readonly limits?: Partial<ZipLimits>;
+  /** Throw `IRValidationError` instead of recording invariant violations as diagnostics. */
+  readonly strict?: boolean;
+  /** Extract embedded `.odttf` fonts into `assets` (default `true`). */
+  readonly extractEmbeddedFonts?: boolean;
+}
+
+const WORD_MAIN_FALLBACK = 'word/document.xml';
+
+export function parseDocx(bytes: Uint8Array, options: ParseOptions = {}): FlowDocumentIR {
+  return parseDocxArchive(readArchive(bytes, options.limits), options);
+}
+
+function partOf(archive: Archive, rels: RelationshipSet, typeSuffix: string, fallback: string): string | undefined {
+  const rel = firstRelOfType(rels, typeSuffix);
+  if (rel?.partPath !== undefined && hasPart(archive, rel.partPath)) return rel.partPath;
+  return hasPart(archive, fallback) ? fallback : undefined;
+}
+
+export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): FlowDocumentIR {
+  const diagnostics = new DiagnosticCollector();
+
+  const rootRels = readRelationships(archive, '');
+  const mainPath = firstRelOfType(rootRels, '/officeDocument')?.partPath ?? WORD_MAIN_FALLBACK;
+  if (!hasPart(archive, mainPath)) {
+    throw new DocumentParseError('MISSING_PART', `Missing main document part: ${mainPath}`, { part: mainPath });
+  }
+  if (hasPart(archive, '[Content_Types].xml')) {
+    const type = parseContentTypes(archive).contentTypeOf(mainPath);
+    if (type !== undefined && !type.includes('wordprocessingml') && !type.includes('ms-word')) {
+      throw new DocumentParseError('UNSUPPORTED_FORMAT', `Main part ${mainPath} is not a WordprocessingML document (${type})`, { part: mainPath });
+    }
+  }
+  const mainRels = readRelationships(archive, mainPath);
+
+  /** Parses an optional part; a failure is recorded as a warning instead of aborting the load. */
+  const optional = <T>(path: string | undefined, fn: (xml: string, path: string) => T): T | undefined => {
+    if (path === undefined) return undefined;
+    try {
+      return fn(getPartText(archive, path), path);
+    } catch (error) {
+      if (!(error instanceof DocumentParseError)) throw error;
+      diagnostics.warn(error.code, path, `Optional part could not be parsed: ${error.message}`);
+      return undefined;
+    }
+  };
+
+  const theme: Theme | undefined = optional(partOf(archive, mainRels, '/theme', 'word/theme/theme1.xml'), parseTheme);
+  const styles: StyleSheet =
+    optional(partOf(archive, mainRels, '/styles', 'word/styles.xml'), (xml, p) => parseStyles(xml, theme, p)) ?? emptyStyleSheet();
+  const numberingDefs =
+    optional(partOf(archive, mainRels, '/numbering', 'word/numbering.xml'), (xml, p) => parseNumbering(xml, theme, p)) ?? EMPTY_NUMBERING;
+
+  const settingsPart = partOf(archive, mainRels, '/settings', 'word/settings.xml');
+  const evenAndOddHeaders =
+    optional(settingsPart, (xml, p) => {
+      const root = parseXml(xml, p);
+      const el = wChild(root, 'evenAndOddHeaders');
+      if (el === undefined) return false;
+      const v = wAttr(el, 'val');
+      return !(v === '0' || v === 'false' || v === 'off');
+    }) ?? false;
+
+  const assets: Record<string, AssetEntry> = {};
+  let fonts: FontDescriptor[] = [];
+  const fontPart = partOf(archive, mainRels, '/fontTable', 'word/fontTable.xml');
+  const fontResult = optional(fontPart, (xml, p) =>
+    parseFontTable(xml, readRelationships(archive, p), archive, {
+      part: p,
+      extractEmbedded: options.extractEmbeddedFonts !== false,
+    }),
+  );
+  if (fontResult) {
+    fonts = fontResult.fonts;
+    for (const a of fontResult.assets) assets[a.id] = a;
+    for (const issue of fontResult.issues) diagnostics.warn('EMBEDDED_FONT', fontPart ?? 'word/fontTable.xml', issue);
+  }
+
+  const ctx: DocxContext = {
+    archive,
+    theme,
+    styles,
+    numbering: new NumberingState(numberingDefs),
+    diagnostics,
+    assets,
+    counters: { footnote: 0, endnote: 0, paragraph: 0 },
+    headerFooterCache: new Map(),
+    partPath: mainPath,
+    rels: mainRels,
+    table: undefined,
+    fieldStack: [],
+  };
+
+  // ---- body -----------------------------------------------------------
+  const documentRoot = parseXml(getPartText(archive, mainPath), mainPath);
+  const body = wChild(documentRoot, 'body');
+  if (body === undefined) {
+    throw new DocumentParseError('MALFORMED_XML', 'w:document has no w:body', { part: mainPath });
+  }
+
+  const breaks: Array<{ end: number; sectPr: XmlElement }> = [];
+  const allBlocks: BlockNode[] = [];
+  const sink: BlockSink = {
+    blocks: allBlocks,
+    onSectionBreak: (sectPr) => breaks.push({ end: allBlocks.length, sectPr }),
+  };
+  parseBlockChildren(body, ctx, sink);
+
+  const finalSectPr = wChild(body, 'sectPr');
+  const slices: Array<{ blocks: BlockNode[]; sectPr: XmlElement | undefined }> = [];
+  let start = 0;
+  for (const b of breaks) {
+    slices.push({ blocks: allBlocks.slice(start, b.end), sectPr: b.sectPr });
+    start = b.end;
+  }
+  const tail = allBlocks.slice(start);
+  if (tail.length > 0 || slices.length === 0) slices.push({ blocks: tail, sectPr: finalSectPr });
+
+  const sections: DocumentSection[] = [];
+  let prevHeader: HeaderFooterSet | undefined;
+  let prevFooter: HeaderFooterSet | undefined;
+  const inherit = (loaded: HeaderFooterSet | undefined, prev: HeaderFooterSet | undefined): HeaderFooterSet | undefined => {
+    if (loaded === undefined) return prev;
+    if (prev === undefined) return loaded;
+    const dBlocks = loaded.defaultBlocks ?? prev.defaultBlocks;
+    const fBlocks = loaded.firstBlocks ?? prev.firstBlocks;
+    const eBlocks = loaded.evenBlocks ?? prev.evenBlocks;
+    return {
+      ...(dBlocks !== undefined ? { defaultBlocks: dBlocks } : {}),
+      ...(fBlocks !== undefined ? { firstBlocks: fBlocks } : {}),
+      ...(eBlocks !== undefined ? { evenBlocks: eBlocks } : {}),
+    };
+  };
+
+  slices.forEach((slice, i) => {
+    const parsed = parseSectPr(slice.sectPr, evenAndOddHeaders);
+    const headerRefs: HeaderFooterRefs = parsed.headerRefs;
+    const footerRefs: HeaderFooterRefs = parsed.footerRefs;
+    const header = inherit(loadHeaderFooter(headerRefs, ctx, parseCellBlocks), prevHeader);
+    const footer = inherit(loadHeaderFooter(footerRefs, ctx, parseCellBlocks), prevFooter);
+    prevHeader = header;
+    prevFooter = footer;
+    sections.push({
+      id: `section-${i + 1}`,
+      pageSetup: parsed.pageSetup,
+      blocks: slice.blocks,
+      ...(header !== undefined ? { header } : {}),
+      ...(footer !== undefined ? { footer } : {}),
+    });
+  });
+
+  // ---- footnotes / endnotes ------------------------------------------
+  const footnotes: Record<string, FootnoteEntry> = {};
+  const loadNotes = (typeSuffix: string, fallback: string, elementName: 'footnote' | 'endnote'): void => {
+    const path = partOf(archive, mainRels, typeSuffix, fallback);
+    optional(path, (xml, p) => {
+      const root = parseXml(xml, p);
+      const noteCtx = withPart(ctx, p, readRelationships(archive, p));
+      for (const note of childElements(root, NS.w, elementName)) {
+        const id = wAttr(note, 'id');
+        const type = wAttr(note, 'type');
+        if (id === undefined || (type !== undefined && type !== 'normal')) continue;
+        const key = `${elementName === 'footnote' ? 'fn' : 'en'}${id}`;
+        footnotes[key] = { id: key, kind: elementName, blocks: parseCellBlocks(note, noteCtx) };
+      }
+      return undefined;
+    });
+  };
+  loadNotes('/footnotes', 'word/footnotes.xml', 'footnote');
+  loadNotes('/endnotes', 'word/endnotes.xml', 'endnote');
+
+  // ---- metadata -------------------------------------------------------
+  const metadata = readMetadata(archive, rootRels, styles, diagnostics);
+
+  // ---- scripts --------------------------------------------------------
+  const detector = new ScriptDetector();
+  for (const s of sections) {
+    collectText(s.blocks, detector);
+    for (const set of [s.header, s.footer]) {
+      if (!set) continue;
+      collectText(set.defaultBlocks, detector);
+      collectText(set.firstBlocks, detector);
+      collectText(set.evenBlocks, detector);
+    }
+  }
+  for (const note of Object.values(footnotes)) collectText(note.blocks, detector);
+
+  for (const id of styles.styles.keys()) resolveStyleChain(styles, id); // surfaces basedOn cycles
+  if (styles.cycleIds.size > 0) {
+    diagnostics.warn('STYLE_CYCLE', 'word/styles.xml', `Style inheritance cycle detected: ${[...styles.cycleIds].join(', ')}`);
+  }
+
+  const draft: FlowDocumentIR = {
+    kind: 'flow',
+    format: 'docx',
+    metadata,
+    fonts,
+    detectedScripts: detector.result(),
+    assets,
+    diagnostics: [],
+    sections,
+    footnotes,
+  };
+
+  const violations = collectIRViolations(draft);
+  if (violations.length > 0) {
+    if (options.strict) throw new IRValidationError(violations);
+    for (const v of violations) diagnostics.error('IR_INVARIANT', mainPath, v);
+  }
+  return { ...draft, diagnostics: diagnostics.toArray() };
+}
+
+function collectText(blocks: readonly BlockNode[] | undefined, detector: ScriptDetector): void {
+  if (blocks === undefined) return;
+  const inline = (nodes: readonly InlineNode[]): void => {
+    for (const n of nodes) {
+      if (n.kind === 'text') detector.add(n.text);
+      else if (n.kind === 'hyperlink') inline(n.children);
+      else if (n.kind === 'field') detector.add(n.fallbackText);
+    }
+  };
+  for (const b of blocks) {
+    if (b.kind === 'paragraph') inline(b.children);
+    else if (b.kind === 'table') {
+      for (const row of b.rows) for (const cell of row.cells) collectText(cell.blocks, detector);
+    }
+  }
+}
+
+function readMetadata(archive: Archive, rootRels: RelationshipSet, styles: StyleSheet, diagnostics: DiagnosticCollector): DocumentMetadata {
+  const path = partOf(archive, rootRels, '/core-properties', 'docProps/core.xml');
+  const meta: { -readonly [K in keyof DocumentMetadata]: DocumentMetadata[K] } = {};
+  if (path !== undefined) {
+    try {
+      const root = parseXml(getPartText(archive, path), path);
+      const read = (ns: string, name: string): string | undefined => {
+        const el = firstChild(root, ns, name);
+        const v = el === undefined ? undefined : textContent(el).trim();
+        return v === undefined || v === '' ? undefined : v;
+      };
+      const title = read(NS.dc, 'title');
+      const author = read(NS.dc, 'creator');
+      const subject = read(NS.dc, 'subject');
+      const createdAt = read(NS.dcterms, 'created');
+      const modifiedAt = read(NS.dcterms, 'modified');
+      const language = read(NS.dc, 'language');
+      if (title !== undefined) meta.title = title;
+      if (author !== undefined) meta.author = author;
+      if (subject !== undefined) meta.subject = subject;
+      if (createdAt !== undefined) meta.createdAt = createdAt;
+      if (modifiedAt !== undefined) meta.modifiedAt = modifiedAt;
+      if (language !== undefined) meta.language = language;
+    } catch (error) {
+      if (!(error instanceof DocumentParseError)) throw error;
+      diagnostics.warn(error.code, path, `Document properties could not be parsed: ${error.message}`);
+    }
+  }
+  if (meta.language === undefined && styles.docDefaults.rPr.language !== undefined) {
+    meta.language = styles.docDefaults.rPr.language;
+  }
+  return meta;
+}

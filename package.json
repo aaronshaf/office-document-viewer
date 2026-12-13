@@ -1,50 +1,39 @@
 {
-  "name": "docx-viewer",
-  "version": "0.1.0",
+  "name": "office-document-viewer-workspace",
+  "version": "2.0.0-alpha.0",
   "private": true,
-  "dependencies": {
-    "@instructure/canvas-high-contrast-theme": "^7.1.0",
-    "@instructure/canvas-theme": "^7.1.0",
-    "@instructure/ui-billboard": "^7.1.0",
-    "@instructure/ui-breadcrumb": "7.1.0",
-    "@instructure/ui-buttons": "7.1.0",
-    "@instructure/ui-file-drop": "^7.1.0",
-    "@instructure/ui-flex": "^7.1.0",
-    "@instructure/ui-forms": "6.27.0",
-    "@instructure/ui-icons": "7.1.0",
-    "@instructure/ui-pagination": "7.1.0",
-    "@instructure/ui-spinner": "^7.1.0",
-    "@instructure/ui-text-input": "^7.1.0",
-    "@instructure/ui-themes": "7.1.0",
-    "@instructure/ui-view": "^7.1.0",
-    "@testing-library/jest-dom": "5.11.0",
-    "react": "^16.13.1",
-    "react-dom": "^16.13.1",
-    "react-scripts": "3.4.1",
-    "recoil": "^0.0.10",
-    "superstatic": "^6.0.4",
-    "testcafe": "^1.8.7"
+  "type": "module",
+  "packageManager": "pnpm@10.30.0",
+  "engines": {
+    "node": ">=22.0.0"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "testcafe chrome ./tests/test.* -L",
-    "eject": "react-scripts eject",
-    "test-headless": "testcafe chrome:headless,firefox:headless ./tests/test.*  --page-load-timeout 10000 --assertion-timeout 10000 --app \"node_modules/.bin/superstatic -p 3000 ./build -s\""
+    "dev": "pnpm --filter @office-document-viewer/viewer dev",
+    "build": "pnpm -r --workspace-concurrency=2 build",
+    "typecheck": "pnpm -r --workspace-concurrency=2 typecheck",
+    "test": "vitest run --maxWorkers=3",
+    "test:unit": "vitest run --maxWorkers=3 --exclude '**/*.oracle.test.ts' --exclude '**/*.pbt.test.ts'",
+    "test:oracles": "vitest run --maxWorkers=3 'packages/**/tests/oracles/**/*.oracle.test.ts'",
+    "test:pbt": "vitest run --maxWorkers=3 'packages/**/tests/tear/**/*.pbt.test.ts'",
+    "test:tear": "tear test 'packages/core/tests/tear/*.tear.ts' --runs 40",
+    "test:tear:deep": "tear test 'packages/core/tests/tear/*.tear.ts' --runs 500",
+    "test:e2e": "pnpm --filter @office-document-viewer/viewer test:e2e",
+    "validate:precommit": "pnpm typecheck && pnpm test && pnpm test:tear",
+    "validate:nightly": "pnpm typecheck && pnpm test && pnpm test:tear:deep && pnpm build && pnpm test:e2e",
+    "hooks:install": "git config core.hooksPath .githooks"
   },
-  "eslintConfig": {
-    "extends": "react-app"
+  "devDependencies": {
+    "@anomaly/tear": "^0.3.1",
+    "@fast-check/vitest": "^0.5.0",
+    "@tanstack/oracles": "^0.0.7",
+    "@types/node": "^22.15.0",
+    "fast-check": "^4.10.2",
+    "typescript": "^5.9.2",
+    "vitest": "^4.1.12"
   },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
     ]
   }
 }

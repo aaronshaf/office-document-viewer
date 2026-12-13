@@ -1,0 +1,748 @@
+import type {
+  BlockNode,
+  BoxBorders,
+  BoxSpacingPt,
+  FlowDocumentIR,
+  FontDescriptor,
+  InlineNode,
+  OfficeDocumentIR,
+  ParagraphBlock,
+  ParagraphStyle,
+  PresentationIR,
+  RunStyle,
+  TextAlignment,
+} from '@office-document-viewer/core';
+import type { PaginatedDocumentIR } from '@office-document-viewer/paginator';
+
+import type { OdvTheme } from './css.js';
+import { getBaseStylesheet } from './css.js';
+import { resolveFontStack, resolveFontStackFromDescriptor } from './fonts.js';
+
+export type RenderMode = 'reflow' | 'page-sheet' | 'paginated';
+
+export interface OutlineItem {
+  readonly id: string;
+  readonly level: 1 | 2 | 3 | 4 | 5 | 6;
+  readonly text: string;
+}
+
+export interface RenderOptions {
+  readonly mode?: RenderMode;
+  readonly theme?: OdvTheme;
+  readonly highContrast?: boolean;
+  readonly assetUrls?: ReadonlyMap<string, string>;
+  readonly paginated?: PaginatedDocumentIR;
+  readonly fonts?: readonly FontDescriptor[];
+}
+
+export interface RenderHtmlResult {
+  readonly html: string;
+  readonly css: string;
+  readonly outline: readonly OutlineItem[];
+}
+
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function escapeAttr(value: string): string {
+  return escapeHtml(value);
+}
+
+function pt(value: number): string {
+  return `${value}pt`;
+}
+
+function alignmentToCss(alignment: TextAlignment | undefined): string | undefined {
+  if (alignment === undefined) {
+    return undefined;
+  }
+  switch (alignment) {
+    case 'start':
+      return 'start';
+    case 'end':
+      return 'end';
+    default:
+      return alignment;
+  }
+}
+
+function borderEdgeCss(
+  edge: NonNullable<BoxBorders['top']>,
+): string {
+  const style = edge.style === 'single' ? 'solid' : edge.style === 'thick' ? 'solid' : edge.style;
+  const width = edge.style === 'thick' ? Math.max(edge.widthPt, 2) : edge.widthPt;
+  const color = edge.color ?? 'currentColor';
+  return `${pt(width)} ${style} ${color}`;
+}
+
+function bordersToCss(borders: BoxBorders | undefined): string {
+  if (borders === undefined) {
+    return '';
+  }
+  const parts: string[] = [];
+  if (borders.top !== undefined) {
+    parts.push(`border-top: ${borderEdgeCss(borders.top)}`);
+  }
+  if (borders.right !== undefined) {
+    parts.push(`border-right: ${borderEdgeCss(borders.right)}`);
+  }
+  if (borders.bottom !== undefined) {
+    parts.push(`border-bottom: ${borderEdgeCss(borders.bottom)}`);
+  }
+  if (borders.left !== undefined) {
+    parts.push(`border-left: ${borderEdgeCss(borders.left)}`);
+  }
+  return parts.join('; ');
+}
+
+function spacingToCssPadding(spacing: BoxSpacingPt): string {
+  return `padding: ${pt(spacing.top)} ${pt(spacing.right)} ${pt(spacing.bottom)} ${pt(spacing.left)}`;
+}
+
+function styleAttr(styles: Record<string, string | undefined>): string {
+  const entries = Object.entries(styles).filter(
+    (entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== '',
+  );
+  if (entries.length === 0) {
+    return '';
+  }
+  const css = entries.map(([k, v]) => `${k}: ${v}`).join('; ');
+  return ` style="${escapeAttr(css)}"`;
+}
+
+function cssDeclAttr(css: string): string {
+  if (css.length === 0) {
+    return '';
+  }
+  return ` style="${escapeAttr(css)}"`;
+}
+
+function splitStylePair(pair: string): [string, string] {
+  const idx = pair.indexOf(':');
+  if (idx < 0) {
+    return ['', ''];
+  }
+  return [pair.slice(0, idx).trim(), pair.slice(idx + 1).trim()];
+}
+
+function cssDeclToRecord(css: string): Record<string, string | undefined> {
+  if (css.length === 0) {
+    return {};
+  }
+  return Object.fromEntries(css.split('; ').map(splitStylePair));
+}
+
+function findFontDescriptor(
+  fonts: readonly FontDescriptor[] | undefined,
+  family: string | undefined,
+): FontDescriptor | undefined {
+  if (family === undefined || fonts === undefined) {
+    return undefined;
+  }
+  const lower = family.toLowerCase();
+  return fonts.find(
+    (f) =>
+      f.name.toLowerCase() === lower ||
+      f.altNames?.some((alt) => alt.toLowerCase() === lower),
+  );
+}
+
+function runStyleCss(style: RunStyle, fonts: readonly FontDescriptor[] | undefined): string {
+  const parts: string[] = [];
+  if (style.fontFamily !== undefined) {
+    const descriptor = findFontDescriptor(fonts, style.fontFamily);
+    const stack =
+      descriptor !== undefined
+        ? resolveFontStackFromDescriptor(descriptor)
+        : resolveFontStack(style.fontFamily);
+    parts.push(`font-family: ${stack}`);
+  }
+  if (style.fontSizePt !== undefined) {
+    parts.push(`font-size: ${pt(style.fontSizePt)}`);
+  }
+  if (style.bold === true) {
+    parts.push('font-weight: bold');
+  }
+  if (style.italic === true) {
+    parts.push('font-style: italic');
+  }
+  if (style.underline !== undefined && style.underline !== 'none') {
+    const deco = style.underline === 'wave' ? 'wavy' : style.underline;
+    parts.push(`text-decoration: underline ${deco}`);
+  }
+  if (style.strikethrough !== undefined && style.strikethrough !== 'none') {
+    parts.push('text-decoration: line-through');
+  }
+  if (style.verticalAlign === 'superscript') {
+    parts.push('vertical-align: super');
+  } else if (style.verticalAlign === 'subscript') {
+    parts.push('vertical-align: sub');
+  }
+  if (style.textTransform !== undefined && style.textTransform !== 'none') {
+    parts.push(`text-transform: ${style.textTransform === 'small-caps' ? 'small-caps' : style.textTransform}`);
+  }
+  if (style.color !== undefined) {
+    parts.push(`color: ${style.color}`);
+  }
+  const bg = style.backgroundColor ?? style.highlight;
+  if (bg !== undefined) {
+    parts.push(`background-color: ${bg}`);
+  }
+  if (style.direction !== undefined) {
+    parts.push(`direction: ${style.direction}`);
+  }
+  return parts.join('; ');
+}
+
+function paragraphStyleCss(style: ParagraphStyle): string {
+  const parts: string[] = [];
+  const align = alignmentToCss(style.alignment);
+  if (align !== undefined) {
+    parts.push(`text-align: ${align}`);
+  }
+  if (style.spaceBeforePt !== undefined) {
+    parts.push(`margin-top: ${pt(style.spaceBeforePt)}`);
+  }
+  if (style.spaceAfterPt !== undefined) {
+    parts.push(`margin-bottom: ${pt(style.spaceAfterPt)}`);
+  }
+  if (style.lineHeight !== undefined) {
+    parts.push(`line-height: ${style.lineHeight}`);
+  }
+  if (style.indentLeftPt !== undefined) {
+    parts.push(`padding-left: ${pt(style.indentLeftPt)}`);
+  }
+  if (style.indentRightPt !== undefined) {
+    parts.push(`padding-right: ${pt(style.indentRightPt)}`);
+  }
+  if (style.firstLineIndentPt !== undefined) {
+    parts.push(`text-indent: ${pt(style.firstLineIndentPt)}`);
+  }
+  if (style.backgroundColor !== undefined) {
+    parts.push(`background-color: ${style.backgroundColor}`);
+  }
+  const borderCss = bordersToCss(style.borders);
+  if (borderCss) {
+    parts.push(borderCss);
+  }
+  if (style.direction !== undefined) {
+    parts.push(`direction: ${style.direction}`);
+  }
+  return parts.join('; ');
+}
+
+interface RenderContext {
+  readonly assetUrls: ReadonlyMap<string, string>;
+  readonly fonts: readonly FontDescriptor[];
+  outline: OutlineItem[];
+  headingSlugCounts: Map<string, number>;
+}
+
+function slugifyHeading(text: string): string {
+  const base = text
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return base.length > 0 ? base : 'heading';
+}
+
+function allocateHeadingId(ctx: RenderContext, text: string, explicitId?: string): string {
+  if (explicitId !== undefined && explicitId.length > 0) {
+    return explicitId;
+  }
+  const slug = slugifyHeading(text);
+  const count = ctx.headingSlugCounts.get(slug) ?? 0;
+  ctx.headingSlugCounts.set(slug, count + 1);
+  return count === 0 ? slug : `${slug}-${count + 1}`;
+}
+
+function extractPlainText(nodes: readonly InlineNode[]): string {
+  let out = '';
+  for (const node of nodes) {
+    switch (node.kind) {
+      case 'text':
+        out += node.text;
+        break;
+      case 'hyperlink':
+        out += extractPlainText(node.children);
+        break;
+      case 'field':
+        out += node.fallbackText;
+        break;
+      case 'footnoteRef':
+        out += node.marker;
+        break;
+      default:
+        break;
+    }
+  }
+  return out;
+}
+
+function renderInlineNodes(nodes: readonly InlineNode[], ctx: RenderContext): string {
+  return nodes.map((node) => renderInlineNode(node, ctx)).join('');
+}
+
+function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
+  switch (node.kind) {
+    case 'text': {
+      const css = runStyleCss(node.style, ctx.fonts);
+      if (css.length > 0) {
+        return `<span${cssDeclAttr(css)}>${escapeHtml(node.text)}</span>`;
+      }
+      return escapeHtml(node.text);
+    }
+    case 'break':
+      if (node.breakType === 'line') {
+        return '<br />';
+      }
+      if (node.breakType === 'page') {
+        return '<div class="odv-page-break" role="separator" aria-hidden="true"></div>';
+      }
+      return '<br />';
+    case 'tab':
+      return '<span class="odv-inline-tab" aria-hidden="true"> </span>';
+    case 'hyperlink': {
+      const href = node.external
+        ? node.href
+        : node.href.startsWith('#')
+          ? node.href
+          : `#${node.href}`;
+      const attrs = [
+        `href="${escapeAttr(href)}"`,
+        node.external ? 'target="_blank" rel="noopener noreferrer"' : '',
+        node.tooltip !== undefined ? `title="${escapeAttr(node.tooltip)}"` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      return `<a ${attrs}>${renderInlineNodes(node.children, ctx)}</a>`;
+    }
+    case 'image': {
+      const src = ctx.assetUrls.get(node.assetId);
+      const w = node.widthPt !== undefined ? pt(node.widthPt) : undefined;
+      const h = node.heightPt !== undefined ? pt(node.heightPt) : undefined;
+      const titleAttr = node.title !== undefined ? ` title="${escapeAttr(node.title)}"` : '';
+      if (src !== undefined) {
+        return `<img class="odv-image" src="${escapeAttr(src)}" alt="${escapeAttr(node.alt)}"${titleAttr}${styleAttr({
+          width: w,
+          height: h,
+        })} />`;
+      }
+      const pw = w ?? pt(48);
+      const ph = h ?? pt(48);
+      return `<span class="odv-image odv-image-placeholder"${styleAttr({
+        width: pw,
+        height: ph,
+        'line-height': ph,
+      })} role="img" aria-label="${escapeAttr(node.alt || 'Missing image')}">[image]</span>`;
+    }
+    case 'field': {
+      const css = runStyleCss(node.style, ctx.fonts);
+      return `<span${cssDeclAttr(css)}>${escapeHtml(node.fallbackText)}</span>`;
+    }
+    case 'footnoteRef': {
+      const safeId = escapeAttr(node.noteId);
+      return `<a class="odv-footnote-ref" href="#odv-fn-${safeId}" id="odv-fnref-${safeId}">${escapeHtml(node.marker)}</a>`;
+    }
+    case 'bookmark':
+      return `<span class="odv-bookmark" id="${escapeAttr(node.name)}"></span>`;
+    default: {
+      const _exhaustive: never = node;
+      return _exhaustive;
+    }
+  }
+}
+
+function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
+  const inner = renderInlineNodes(p.children, ctx);
+  const body = inner.length === 0 ? '<br />' : inner;
+
+  if (p.headingLevel !== undefined) {
+    const plain = extractPlainText(p.children);
+    const id = allocateHeadingId(ctx, plain, p.id);
+    ctx.outline.push({ id, level: p.headingLevel, text: plain });
+    const level = p.headingLevel;
+    const pCss = paragraphStyleCss(p.style);
+    return `<h${level} id="${escapeAttr(id)}"${styleAttr(cssDeclToRecord(pCss))}>${body}</h${level}>`;
+  }
+
+  const pCss = paragraphStyleCss(p.style);
+  return `<p${styleAttr(cssDeclToRecord(pCss))}>${body}</p>`;
+}
+
+function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderContext): string {
+  const colgroup = table.columnWidthsPt.length
+    ? `<colgroup>${table.columnWidthsPt
+        .map((w) => `<col${styleAttr({ width: pt(w) })} />`)
+        .join('')}</colgroup>`
+    : '';
+
+  const tableStyle: Record<string, string | undefined> = {};
+  if (table.widthPt !== undefined) {
+    tableStyle['width'] = pt(table.widthPt);
+  }
+  const borderCss = bordersToCss(table.borders);
+  if (borderCss) {
+    Object.assign(tableStyle, Object.fromEntries(borderCss.split('; ').map(splitStylePair)));
+  }
+
+  const rows = table.rows;
+  const headerRows = rows.filter((r) => r.isHeader);
+  const bodyRows = rows.filter((r) => !r.isHeader);
+
+  const renderRow = (row: (typeof rows)[number], cellTag: 'th' | 'td'): string => {
+    const cells = row.cells
+      .map((cell) => {
+        const cellStyle: Record<string, string | undefined> = {};
+        if (cell.backgroundColor !== undefined) {
+          cellStyle['background-color'] = cell.backgroundColor;
+        }
+        if (cell.verticalAlign !== undefined) {
+          cellStyle['vertical-align'] = cell.verticalAlign;
+        }
+        if (cell.paddingPt !== undefined) {
+          cellStyle['padding'] = `${pt(cell.paddingPt.top)} ${pt(cell.paddingPt.right)} ${pt(cell.paddingPt.bottom)} ${pt(cell.paddingPt.left)}`;
+        }
+        const cellBorder = bordersToCss(cell.borders);
+        if (cellBorder) {
+          Object.assign(cellStyle, Object.fromEntries(cellBorder.split('; ').map(splitStylePair)));
+        }
+        const colspan = cell.colSpan > 1 ? ` colspan="${cell.colSpan}"` : '';
+        const rowspan = cell.rowSpan > 1 ? ` rowspan="${cell.rowSpan}"` : '';
+        const content = renderBlocks(cell.blocks, ctx);
+        return `<${cellTag}${colspan}${rowspan}${styleAttr(cellStyle)}>${content}</${cellTag}>`;
+      })
+      .join('');
+    return `<tr>${cells}</tr>`;
+  };
+
+  const thead =
+    headerRows.length > 0
+      ? `<thead>${headerRows.map((r) => renderRow(r, 'th')).join('')}</thead>`
+      : '';
+  const tbody = `<tbody>${bodyRows.map((r) => renderRow(r, 'td')).join('')}</tbody>`;
+
+  return `<table class="odv-table"${styleAttr(tableStyle)}>${colgroup}${thead}${tbody}</table>`;
+}
+
+function renderBlock(block: BlockNode, ctx: RenderContext): string {
+  switch (block.kind) {
+    case 'paragraph':
+      return renderParagraph(block, ctx);
+    case 'table':
+      return renderTable(block, ctx);
+    case 'pageBreak':
+      return '<div class="odv-page-break" role="separator" aria-label="Page break"></div>';
+    default: {
+      const _exhaustive: never = block;
+      return _exhaustive;
+    }
+  }
+}
+
+function renderBlocks(blocks: readonly BlockNode[], ctx: RenderContext): string {
+  const parts: string[] = [];
+  let i = 0;
+  while (i < blocks.length) {
+    const block = blocks[i];
+    if (block === undefined) {
+      i += 1;
+      continue;
+    }
+    if (block.kind === 'paragraph' && block.list !== undefined) {
+      const listHtml = renderListGroup(blocks, i, ctx);
+      parts.push(listHtml.html);
+      i = listHtml.nextIndex;
+      continue;
+    }
+    parts.push(renderBlock(block, ctx));
+    i += 1;
+  }
+  return parts.join('');
+}
+
+interface ListGroupResult {
+  readonly html: string;
+  readonly nextIndex: number;
+}
+
+function renderListGroup(
+  blocks: readonly BlockNode[],
+  start: number,
+  ctx: RenderContext,
+): ListGroupResult {
+  const first = blocks[start];
+  if (first === undefined || first.kind !== 'paragraph' || first.list === undefined) {
+    return { html: '', nextIndex: start + 1 };
+  }
+
+  let end = start;
+  while (end < blocks.length) {
+    const b = blocks[end];
+    if (b === undefined || b.kind !== 'paragraph' || b.list === undefined) {
+      break;
+    }
+    end += 1;
+  }
+
+  const slice = blocks.slice(start, end).filter(
+    (b): b is ParagraphBlock => b.kind === 'paragraph' && b.list !== undefined,
+  );
+
+  const html = renderListForest(slice, ctx);
+  return { html, nextIndex: end };
+}
+
+interface ListTreeNode {
+  readonly paragraph: ParagraphBlock;
+  readonly children: ListTreeNode[];
+}
+
+function buildListForest(paragraphs: readonly ParagraphBlock[]): ListTreeNode[] {
+  const root: ListTreeNode[] = [];
+  const stack: { level: number; node: ListTreeNode }[] = [];
+
+  for (const paragraph of paragraphs) {
+    const list = paragraph.list;
+    if (list === undefined) {
+      continue;
+    }
+    const node: ListTreeNode = { paragraph, children: [] };
+    while (stack.length > 0) {
+      const top = stack[stack.length - 1];
+      if (top === undefined || top.level < list.level) {
+        break;
+      }
+      stack.pop();
+    }
+    const parent = stack[stack.length - 1];
+    if (parent === undefined) {
+      root.push(node);
+    } else {
+      parent.node.children.push(node);
+    }
+    stack.push({ level: list.level, node });
+  }
+
+  return root;
+}
+
+function renderListForest(paragraphs: readonly ParagraphBlock[], ctx: RenderContext): string {
+  if (paragraphs.length === 0) {
+    return '';
+  }
+  const forest = buildListForest(paragraphs);
+  const ordered = paragraphs[0]?.list?.ordered ?? false;
+  const tag = ordered ? 'ol' : 'ul';
+  return `<${tag} class="odv-list">${forest.map((node) => renderListItem(node, ctx)).join('')}</${tag}>`;
+}
+
+function renderNestedList(nodes: readonly ListTreeNode[], ctx: RenderContext): string {
+  if (nodes.length === 0) {
+    return '';
+  }
+  const ordered = nodes[0]?.paragraph.list?.ordered ?? false;
+  const tag = ordered ? 'ol' : 'ul';
+  return `<${tag} class="odv-list">${nodes.map((node) => renderListItem(node, ctx)).join('')}</${tag}>`;
+}
+
+function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
+  const liBody = renderInlineNodes(node.paragraph.children, ctx);
+  const pCss = paragraphStyleCss(node.paragraph.style);
+  const pWrap = pCss
+    ? `<p${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
+    : liBody || '<br />';
+  const children = renderNestedList(node.children, ctx);
+  return `<li>${pWrap}${children}</li>`;
+}
+
+function renderHeaderFooter(
+  blocks: readonly BlockNode[] | undefined,
+  ctx: RenderContext,
+  className: 'odv-header' | 'odv-footer',
+): string {
+  if (blocks === undefined || blocks.length === 0) {
+    return '';
+  }
+  return `<div class="${className}">${renderBlocks(blocks, ctx)}</div>`;
+}
+
+function sectionPageStyle(
+  mode: RenderMode,
+  pageSetup: FlowDocumentIR['sections'][number]['pageSetup'],
+): string {
+  if (mode === 'reflow') {
+    return '';
+  }
+  const innerWidth =
+    pageSetup.widthPt - pageSetup.marginsPt.left - pageSetup.marginsPt.right;
+  const parts = [
+    `width: ${pt(pageSetup.widthPt)}`,
+    `min-height: ${pt(pageSetup.heightPt)}`,
+    spacingToCssPadding(pageSetup.marginsPt),
+  ];
+  if (pageSetup.columns > 1) {
+    parts.push(`column-count: ${pageSetup.columns}`);
+    parts.push(`column-gap: ${pt(24)}`);
+    parts.push(`width: ${pt(innerWidth + pageSetup.marginsPt.left + pageSetup.marginsPt.right)}`);
+  }
+  return parts.join('; ');
+}
+
+function renderFlowSection(
+  section: FlowDocumentIR['sections'][number],
+  mode: RenderMode,
+  ctx: RenderContext,
+): string {
+  const pageStyle = sectionPageStyle(mode, section.pageSetup);
+  const header =
+    mode === 'page-sheet'
+      ? renderHeaderFooter(section.header?.defaultBlocks, ctx, 'odv-header')
+      : '';
+  const footer =
+    mode === 'page-sheet'
+      ? renderHeaderFooter(section.footer?.defaultBlocks, ctx, 'odv-footer')
+      : '';
+
+  const body = renderBlocks(section.blocks, ctx);
+  const pageClass = mode === 'page-sheet' || mode === 'paginated' ? ' odv-page' : '';
+
+  return `<section class="odv-section" data-section-id="${escapeAttr(section.id)}"><div class="odv-section-body${pageClass}"${styleAttr(
+    cssDeclToRecord(pageStyle),
+  )}>${header}${body}${footer}</div></section>`;
+}
+
+function renderFootnotes(doc: FlowDocumentIR, ctx: RenderContext): string {
+  const entries = Object.values(doc.footnotes);
+  if (entries.length === 0) {
+    return '';
+  }
+  const items = entries
+    .map((entry) => {
+      const content = renderBlocks(entry.blocks, ctx);
+      return `<li id="odv-fn-${escapeAttr(entry.id)}"><a href="#odv-fnref-${escapeAttr(entry.id)}" aria-label="Back to reference">↩</a> ${content}</li>`;
+    })
+    .join('');
+  return `<aside class="odv-footnotes"><h2 class="odv-visually-hidden">Footnotes</h2><ol>${items}</ol></aside>`;
+}
+
+function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
+  const pages = doc.pages
+    .map((page) => {
+      const pageStyle = sectionPageStyle('paginated', page.pageSetup);
+      const body = renderBlocks(page.blocks, ctx);
+      return `<div class="odv-page" data-page="${page.pageNumber}" aria-label="Page ${page.pageNumber} of ${page.totalPages}"${styleAttr(
+        cssDeclToRecord(pageStyle),
+      )}>${body}</div>`;
+    })
+    .join('');
+  return `<div class="odv-mode-paginated">${pages}</div>`;
+}
+
+function renderFlowDocument(
+  doc: FlowDocumentIR,
+  options: RenderOptions,
+  ctx: RenderContext,
+): string {
+  const mode = options.mode ?? 'reflow';
+
+  if (mode === 'paginated' && options.paginated !== undefined) {
+    return renderPaginated(options.paginated, ctx);
+  }
+
+  const modeClass =
+    mode === 'page-sheet'
+      ? 'odv-mode-page-sheet'
+      : mode === 'paginated'
+        ? 'odv-mode-paginated'
+        : 'odv-mode-reflow';
+
+  const sections = doc.sections.map((s) => renderFlowSection(s, mode, ctx)).join('');
+  const footnotes = renderFootnotes(doc, ctx);
+  return `<div class="${modeClass}">${sections}${footnotes}</div>`;
+}
+
+function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
+  const aspect = doc.slideWidthPt / doc.slideHeightPt;
+  const slides = doc.slides
+    .map((slide) => {
+      const sorted = [...slide.elements].sort((a, b) => a.zIndex - b.zIndex);
+      const elements = sorted
+        .map((el) => {
+          const pos = {
+            left: pt(el.xPt),
+            top: pt(el.yPt),
+            width: pt(el.widthPt),
+            height: pt(el.heightPt),
+          };
+          if (el.rotationDeg !== undefined) {
+            Object.assign(pos, { transform: `rotate(${el.rotationDeg}deg)` });
+          }
+          let inner = '';
+          switch (el.content.type) {
+            case 'text':
+              inner = renderBlocks(el.content.blocks, ctx);
+              break;
+            case 'image':
+              inner = renderInlineNode(el.content.image, ctx);
+              break;
+            case 'table':
+              inner = renderTable(el.content.table, ctx);
+              break;
+            case 'shape':
+              inner = `<svg viewBox="0 0 ${el.widthPt} ${el.heightPt}" width="100%" height="100%" aria-hidden="true"><path d="${escapeAttr(el.content.svgPath)}" fill="${escapeAttr(el.content.fill ?? 'none')}" stroke="${escapeAttr(el.content.stroke ?? 'none')}" /></svg>`;
+              break;
+            default: {
+              const _exhaustive: never = el.content;
+              inner = _exhaustive;
+            }
+          }
+          return `<div class="odv-slide-element" data-element-id="${escapeAttr(el.id)}"${styleAttr(pos)}>${inner}</div>`;
+        })
+        .join('');
+      const bg = slide.backgroundColor !== undefined ? slide.backgroundColor : undefined;
+      return `<section class="odv-slide" data-slide-index="${slide.index}"${styleAttr({
+        'aspect-ratio': `${doc.slideWidthPt} / ${doc.slideHeightPt}`,
+        'background-color': bg,
+      })} aria-label="${escapeAttr(slide.title ?? `Slide ${slide.index + 1}`)}">${elements}</section>`;
+    })
+    .join('');
+
+  return `<div class="odv-slide-stage" style="--odv-slide-aspect: ${aspect}">${slides}</div>`;
+}
+
+function createContext(doc: OfficeDocumentIR, options: RenderOptions): RenderContext {
+  return {
+    assetUrls: options.assetUrls ?? new Map(),
+    fonts: options.fonts ?? doc.fonts,
+    outline: [],
+    headingSlugCounts: new Map(),
+  };
+}
+
+export function renderDocumentToHtml(
+  doc: OfficeDocumentIR,
+  options: RenderOptions = {},
+): RenderHtmlResult {
+  const theme = options.theme ?? 'light';
+  const css = getBaseStylesheet(theme);
+  const ctx = createContext(doc, options);
+
+  const html =
+    doc.kind === 'flow'
+      ? renderFlowDocument(doc, options, ctx)
+      : renderPresentation(doc, ctx);
+
+  return {
+    html,
+    css,
+    outline: [...ctx.outline],
+  };
+}

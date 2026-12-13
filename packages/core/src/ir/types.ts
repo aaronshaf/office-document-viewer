@@ -1,0 +1,313 @@
+/**
+ * Format-agnostic, JSON-serializable Intermediate Representation (IR) for Office documents.
+ *
+ * Designed from Day 1 around two complementary document families:
+ * - `FlowDocumentIR` for flowing documents (`.docx`, future `.odt`)
+ * - `PresentationIR` for fixed-canvas slide decks (future `.pptx`, `.odp`)
+ *
+ * All measurements are normalized to canonical units (`pt` for typography/geometry).
+ * Raw XML DOM nodes NEVER cross the core boundary.
+ */
+
+export type DocumentFormat = 'docx' | 'odt' | 'pptx' | 'odp';
+
+export type DiagnosticSeverity = 'info' | 'warning' | 'error';
+
+export interface Diagnostic {
+  readonly severity: DiagnosticSeverity;
+  readonly code: string;
+  readonly part: string;
+  readonly qname?: string;
+  readonly message: string;
+  readonly count: number;
+  readonly samplePath?: string;
+}
+
+export interface DocumentMetadata {
+  readonly title?: string;
+  readonly author?: string;
+  readonly subject?: string;
+  readonly createdAt?: string;
+  readonly modifiedAt?: string;
+  readonly language?: string;
+}
+
+export type FontGenericFamily =
+  | 'sans-serif'
+  | 'serif'
+  | 'monospace'
+  | 'cursive'
+  | 'fantasy';
+
+export interface FontDescriptor {
+  readonly name: string;
+  readonly altNames?: readonly string[];
+  readonly genericFamily?: FontGenericFamily;
+  readonly pitch?: 'fixed' | 'variable';
+  readonly panose1?: string;
+  readonly embedded?: {
+    readonly regularAssetId?: string;
+    readonly boldAssetId?: string;
+    readonly italicAssetId?: string;
+    readonly boldItalicAssetId?: string;
+  };
+}
+
+export interface AssetEntry {
+  readonly id: string;
+  readonly mimeType: string;
+  readonly bytes: Uint8Array;
+  readonly fileName?: string;
+}
+
+export interface BorderEdge {
+  readonly style: 'none' | 'single' | 'double' | 'dotted' | 'dashed' | 'thick';
+  readonly widthPt: number;
+  readonly color?: string;
+}
+
+export interface BoxBorders {
+  readonly top?: BorderEdge;
+  readonly right?: BorderEdge;
+  readonly bottom?: BorderEdge;
+  readonly left?: BorderEdge;
+}
+
+export interface BoxSpacingPt {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
+
+export type TextAlignment = 'left' | 'center' | 'right' | 'justify' | 'start' | 'end';
+
+export interface RunStyle {
+  readonly fontFamily?: string;
+  readonly fontSizePt?: number;
+  readonly bold?: boolean;
+  readonly italic?: boolean;
+  readonly underline?: 'none' | 'single' | 'double' | 'dotted' | 'dashed' | 'wave';
+  readonly strikethrough?: 'none' | 'single' | 'double';
+  readonly verticalAlign?: 'baseline' | 'superscript' | 'subscript';
+  readonly textTransform?: 'none' | 'uppercase' | 'small-caps';
+  readonly color?: string;
+  readonly backgroundColor?: string;
+  readonly highlight?: string;
+  readonly language?: string;
+  readonly direction?: 'ltr' | 'rtl';
+}
+
+export interface TextRunNode {
+  readonly kind: 'text';
+  readonly text: string;
+  readonly style: RunStyle;
+}
+
+export interface BreakNode {
+  readonly kind: 'break';
+  readonly breakType: 'line' | 'page' | 'column';
+}
+
+export interface TabNode {
+  readonly kind: 'tab';
+}
+
+export interface HyperlinkNode {
+  readonly kind: 'hyperlink';
+  readonly href: string;
+  readonly external: boolean;
+  readonly tooltip?: string;
+  readonly children: readonly InlineNode[];
+}
+
+export interface ImageNode {
+  readonly kind: 'image';
+  readonly assetId: string;
+  readonly alt: string;
+  readonly title?: string;
+  readonly widthPt?: number;
+  readonly heightPt?: number;
+  readonly rotationDeg?: number;
+}
+
+export interface FieldNode {
+  readonly kind: 'field';
+  readonly fieldType: 'page' | 'numpages' | 'date' | 'toc' | 'unknown';
+  readonly fallbackText: string;
+  readonly style: RunStyle;
+}
+
+export interface FootnoteRefNode {
+  readonly kind: 'footnoteRef';
+  readonly noteId: string;
+  readonly noteKind: 'footnote' | 'endnote';
+  readonly marker: string;
+}
+
+export interface BookmarkNode {
+  readonly kind: 'bookmark';
+  readonly name: string;
+}
+
+export type InlineNode =
+  | TextRunNode
+  | BreakNode
+  | TabNode
+  | HyperlinkNode
+  | ImageNode
+  | FieldNode
+  | FootnoteRefNode
+  | BookmarkNode;
+
+export interface ParagraphPaginationHints {
+  readonly keepNext?: boolean;
+  readonly keepLines?: boolean;
+  readonly pageBreakBefore?: boolean;
+  readonly widowControl?: boolean;
+}
+
+export interface ParagraphStyle {
+  readonly alignment?: TextAlignment;
+  readonly spaceBeforePt?: number;
+  readonly spaceAfterPt?: number;
+  readonly lineHeight?: number;
+  readonly lineHeightRule?: 'auto' | 'exact' | 'atLeast';
+  readonly indentLeftPt?: number;
+  readonly indentRightPt?: number;
+  readonly firstLineIndentPt?: number;
+  readonly backgroundColor?: string;
+  readonly borders?: BoxBorders;
+  readonly direction?: 'ltr' | 'rtl';
+}
+
+export interface ListItemMeta {
+  readonly listId: string;
+  readonly level: number;
+  readonly ordered: boolean;
+  readonly markerText: string;
+}
+
+export interface ParagraphBlock {
+  readonly kind: 'paragraph';
+  readonly id?: string;
+  readonly styleId?: string;
+  readonly headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
+  readonly list?: ListItemMeta;
+  readonly style: ParagraphStyle;
+  readonly pagination: ParagraphPaginationHints;
+  readonly children: readonly InlineNode[];
+}
+
+export interface TableCell {
+  readonly colSpan: number;
+  readonly rowSpan: number;
+  readonly widthPt?: number;
+  readonly backgroundColor?: string;
+  readonly borders?: BoxBorders;
+  readonly paddingPt?: BoxSpacingPt;
+  readonly verticalAlign?: 'top' | 'middle' | 'bottom';
+  readonly blocks: readonly BlockNode[];
+}
+
+export interface TableRow {
+  readonly isHeader: boolean;
+  readonly cantSplit: boolean;
+  readonly heightPt?: number;
+  readonly cells: readonly TableCell[];
+}
+
+export interface TableBlock {
+  readonly kind: 'table';
+  readonly id?: string;
+  readonly widthPt?: number;
+  readonly columnWidthsPt: readonly number[];
+  readonly borders?: BoxBorders;
+  readonly rows: readonly TableRow[];
+}
+
+export interface PageBreakBlock {
+  readonly kind: 'pageBreak';
+}
+
+export type BlockNode = ParagraphBlock | TableBlock | PageBreakBlock;
+
+export interface PageSetup {
+  readonly widthPt: number;
+  readonly heightPt: number;
+  readonly orientation: 'portrait' | 'landscape';
+  readonly marginsPt: BoxSpacingPt;
+  readonly headerDistancePt: number;
+  readonly footerDistancePt: number;
+  readonly columns: number;
+  readonly differentFirstPage: boolean;
+  readonly evenAndOddHeaders: boolean;
+  readonly pageNumberStart?: number;
+}
+
+export interface HeaderFooterSet {
+  readonly defaultBlocks?: readonly BlockNode[];
+  readonly firstBlocks?: readonly BlockNode[];
+  readonly evenBlocks?: readonly BlockNode[];
+}
+
+export interface DocumentSection {
+  readonly id: string;
+  readonly pageSetup: PageSetup;
+  readonly header?: HeaderFooterSet;
+  readonly footer?: HeaderFooterSet;
+  readonly blocks: readonly BlockNode[];
+}
+
+export interface FootnoteEntry {
+  readonly id: string;
+  readonly kind: 'footnote' | 'endnote';
+  readonly blocks: readonly BlockNode[];
+}
+
+interface BaseDocumentIR {
+  readonly format: DocumentFormat;
+  readonly metadata: DocumentMetadata;
+  readonly fonts: readonly FontDescriptor[];
+  readonly detectedScripts: readonly string[];
+  readonly assets: Readonly<Record<string, AssetEntry>>;
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+export interface FlowDocumentIR extends BaseDocumentIR {
+  readonly kind: 'flow';
+  readonly sections: readonly DocumentSection[];
+  readonly footnotes: Readonly<Record<string, FootnoteEntry>>;
+}
+
+export interface SlideElement {
+  readonly id: string;
+  readonly xPt: number;
+  readonly yPt: number;
+  readonly widthPt: number;
+  readonly heightPt: number;
+  readonly rotationDeg?: number;
+  readonly zIndex: number;
+  readonly content:
+    | { readonly type: 'text'; readonly blocks: readonly BlockNode[] }
+    | { readonly type: 'image'; readonly image: ImageNode }
+    | { readonly type: 'table'; readonly table: TableBlock }
+    | { readonly type: 'shape'; readonly svgPath: string; readonly fill?: string; readonly stroke?: string };
+}
+
+export interface SlideNode {
+  readonly index: number;
+  readonly title?: string;
+  readonly backgroundColor?: string;
+  readonly elements: readonly SlideElement[];
+  readonly speakerNotes?: readonly BlockNode[];
+}
+
+export interface PresentationIR extends BaseDocumentIR {
+  readonly kind: 'presentation';
+  readonly slideWidthPt: number;
+  readonly slideHeightPt: number;
+  readonly slides: readonly SlideNode[];
+}
+
+export type OfficeDocumentIR = FlowDocumentIR | PresentationIR;

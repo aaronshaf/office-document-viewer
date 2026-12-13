@@ -1,0 +1,180 @@
+import { DocumentParseError } from '../errors.js';
+import { NS } from '../xml/namespaces.js';
+import { childElements, getAttr, parseXml } from '../xml/parser.js';
+import { getPartText, hasPart, type Archive } from './zip.js';
+
+// ---------------------------------------------------------------------------
+// Content types
+// ---------------------------------------------------------------------------
+
+export interface ContentTypes {
+  /** Lowercased extension -> content type. */
+  readonly defaults: ReadonlyMap<string, string>;
+  /** Part path (no leading slash) -> content type. */
+  readonly overrides: ReadonlyMap<string, string>;
+  contentTypeOf(partPath: string): string | undefined;
+}
+
+export const CONTENT_TYPES_PART = '[Content_Types].xml';
+
+export function parseContentTypes(archive: Archive): ContentTypes {
+  const root = parseXml(getPartText(archive, CONTENT_TYPES_PART), CONTENT_TYPES_PART);
+  const defaults = new Map<string, string>();
+  const overrides = new Map<string, string>();
+  for (const el of childElements(root, NS.ct)) {
+    const contentType = getAttr(el, null, 'ContentType');
+    if (contentType === undefined) continue;
+    if (el.localName === 'Default') {
+      const ext = getAttr(el, null, 'Extension');
+      if (ext !== undefined) defaults.set(ext.toLowerCase(), contentType);
+    } else if (el.localName === 'Override') {
+      const name = getAttr(el, null, 'PartName');
+      if (name !== undefined) overrides.set(name.startsWith('/') ? name.slice(1) : name, contentType);
+    }
+  }
+  return {
+    defaults,
+    overrides,
+    contentTypeOf(partPath: string): string | undefined {
+      const p = partPath.startsWith('/') ? partPath.slice(1) : partPath;
+      const override = overrides.get(p);
+      if (override !== undefined) return override;
+      const dot = p.lastIndexOf('.');
+      return dot === -1 ? undefined : defaults.get(p.slice(dot + 1).toLowerCase());
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Relationships
+// ---------------------------------------------------------------------------
+
+export interface Relationship {
+  readonly id: string;
+  readonly type: string;
+  /** Raw `Target` attribute. */
+  readonly target: string;
+  readonly targetMode: 'Internal' | 'External';
+  /** Resolved absolute part path (no leading slash) for internal targets; `undefined` for external or unresolvable ones. */
+  readonly partPath?: string;
+}
+
+export interface RelationshipSet {
+  /** The part owning these relationships; `''` for the package root. */
+  readonly sourcePart: string;
+  readonly byId: ReadonlyMap<string, Relationship>;
+  readonly all: readonly Relationship[];
+}
+
+export const EMPTY_RELATIONSHIPS: RelationshipSet = { sourcePart: '', byId: new Map(), all: [] };
+
+/** `word/document.xml` -> `word/_rels/document.xml.rels`; `''` -> `_rels/.rels`. */
+export function relsPathFor(partPath: string): string {
+  if (partPath === '') return '_rels/.rels';
+  const slash = partPath.lastIndexOf('/');
+  const dir = slash === -1 ? '' : partPath.slice(0, slash + 1);
+  const base = slash === -1 ? partPath : partPath.slice(slash + 1);
+  return `${dir}_rels/${base}.rels`;
+}
+
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/**
+ * Resolves a relationship target relative to its source part, per OPC rules.
+ * `/word/styles.xml` is absolute; `media/a.png` and `../media/a.png` are relative to the source directory.
+ * Throws `UNSAFE_PATH` if the result would escape the package root or contains NUL.
+ */
+export function resolvePartTarget(sourcePart: string, target: string): string {
+  if (target.includes('\0')) {
+    throw new DocumentParseError('UNSAFE_PATH', 'Relationship target contains a NUL byte');
+  }
+  // Strip query/fragment; they are not part names.
+  let t = target.replace(/\\/g, '/');
+  const hash = t.indexOf('#');
+  if (hash !== -1) t = t.slice(0, hash);
+
+  const segments: string[] = [];
+  let base: string[];
+  if (t.startsWith('/')) {
+    base = [];
+    t = t.slice(1);
+  } else {
+    const slash = sourcePart.lastIndexOf('/');
+    base = slash === -1 ? [] : sourcePart.slice(0, slash).split('/');
+  }
+  segments.push(...base);
+  for (const seg of t.split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') {
+      if (segments.length === 0) {
+        throw new DocumentParseError('UNSAFE_PATH', `Relationship target escapes the package root: ${JSON.stringify(target)}`, {
+          part: sourcePart,
+        });
+      }
+      segments.pop();
+    } else {
+      segments.push(seg);
+    }
+  }
+  return segments.join('/');
+}
+
+/** Resolves a target and prefers the percent-decoded spelling if only that exists in the archive. */
+export function resolvePartTargetInArchive(archive: Archive, sourcePart: string, target: string): string {
+  const raw = resolvePartTarget(sourcePart, target);
+  if (hasPart(archive, raw)) return raw;
+  const decoded = safeDecode(raw);
+  if (decoded !== raw && hasPart(archive, decoded)) return decoded;
+  return raw;
+}
+
+/** Reads the relationships of `partPath` (`''` for the package root). Missing `.rels` yields an empty set. */
+export function readRelationships(archive: Archive, partPath: string): RelationshipSet {
+  const relsPath = relsPathFor(partPath);
+  if (!hasPart(archive, relsPath)) return { sourcePart: partPath, byId: new Map(), all: [] };
+
+  const root = parseXml(getPartText(archive, relsPath), relsPath);
+  const byId = new Map<string, Relationship>();
+  const all: Relationship[] = [];
+  for (const el of childElements(root, NS.rel, 'Relationship')) {
+    const id = getAttr(el, null, 'Id');
+    const type = getAttr(el, null, 'Type');
+    const target = getAttr(el, null, 'Target');
+    if (id === undefined || type === undefined || target === undefined) continue;
+    const external = (getAttr(el, null, 'TargetMode') ?? 'Internal').toLowerCase() === 'external';
+    let partTarget: string | undefined;
+    if (!external) {
+      try {
+        partTarget = resolvePartTargetInArchive(archive, partPath, target);
+      } catch (error) {
+        if (!(error instanceof DocumentParseError)) throw error;
+        partTarget = undefined; // unsafe target: left unresolved, never followed
+      }
+    }
+    const rel: Relationship = {
+      id,
+      type,
+      target,
+      targetMode: external ? 'External' : 'Internal',
+      ...(partTarget !== undefined ? { partPath: partTarget } : {}),
+    };
+    if (!byId.has(id)) byId.set(id, rel);
+    all.push(rel);
+  }
+  return { sourcePart: partPath, byId, all };
+}
+
+/** Relationships whose type URI ends with `typeSuffix` (e.g. `/styles`). */
+export function relsOfType(set: RelationshipSet, typeSuffix: string): Relationship[] {
+  return set.all.filter((r) => r.type.endsWith(typeSuffix));
+}
+
+export function firstRelOfType(set: RelationshipSet, typeSuffix: string): Relationship | undefined {
+  return set.all.find((r) => r.type.endsWith(typeSuffix));
+}

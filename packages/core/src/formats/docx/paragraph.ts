@@ -1,0 +1,181 @@
+import type { InlineNode, ParagraphBlock } from '../../ir/types.js';
+import { sanitizeHref } from '../../security/sanitize.js';
+import { NS } from '../../xml/namespaces.js';
+import { getAttr, getAttrLocal, type XmlElement } from '../../xml/parser.js';
+import { wAttr, wChild } from '../ooxml/wml.js';
+import type { DocxContext } from './context.js';
+import { emitInline, flushSwallowingFields, parseFieldInstruction, textOfNodes } from './fields.js';
+import { type ParagraphState, parseRun, pickAlternateContent } from './run.js';
+import { headingLevelOf, parseParagraphProps, resolveParagraphProps, toParagraphStyle } from './styles.js';
+
+const SILENT_SKIP: ReadonlySet<string> = new Set([
+  'pPr',
+  'proofErr',
+  'permStart',
+  'permEnd',
+  'bookmarkEnd',
+  'commentRangeStart',
+  'commentRangeEnd',
+  'sdtPr',
+  'sdtEndPr',
+  'del',
+  'moveFrom',
+  'moveFromRangeStart',
+  'moveFromRangeEnd',
+  'moveToRangeStart',
+  'moveToRangeEnd',
+  'customXmlPr',
+  'smartTagPr',
+  'rPr',
+]);
+
+const RECURSE: ReadonlySet<string> = new Set(['ins', 'moveTo', 'smartTag', 'customXml', 'dir', 'bdo']);
+
+function parseHyperlink(el: XmlElement, ctx: DocxContext, ps: ParagraphState, out: InlineNode[]): void {
+  const children: InlineNode[] = [];
+  parseInlineChildren(el, ctx, ps, children);
+
+  const rid = getAttr(el, NS.r, 'id');
+  const anchor = wAttr(el, 'anchor');
+  const tooltip = wAttr(el, 'tooltip');
+  let raw: string | undefined;
+  if (rid !== undefined) {
+    const rel = ctx.rels.byId.get(rid);
+    if (rel !== undefined) {
+      raw = rel.target;
+      if (anchor !== undefined && !raw.includes('#')) raw += `#${anchor}`;
+    }
+  } else if (anchor !== undefined) {
+    raw = `#${anchor}`;
+  }
+
+  const href = raw === undefined ? null : sanitizeHref(raw);
+  if (href === null) {
+    ctx.diagnostics.warn(
+      raw === undefined ? 'MISSING_HYPERLINK_TARGET' : 'UNSAFE_HREF',
+      ctx.partPath,
+      raw === undefined ? 'Hyperlink has no resolvable target' : 'Removed a hyperlink with a disallowed target',
+    );
+    for (const c of children) emitInline(ctx, out, c);
+    return;
+  }
+  emitInline(ctx, out, {
+    kind: 'hyperlink',
+    href,
+    external: !href.startsWith('#'),
+    children,
+    ...(tooltip !== undefined && tooltip !== '' ? { tooltip } : {}),
+  });
+}
+
+function parseSimpleField(el: XmlElement, ctx: DocxContext, ps: ParagraphState, out: InlineNode[]): void {
+  const instr = wAttr(el, 'instr') ?? '';
+  const parsed = parseFieldInstruction(instr);
+  const children: InlineNode[] = [];
+  parseInlineChildren(el, ctx, ps, children);
+
+  if (parsed.kind === 'page' || parsed.kind === 'numpages' || parsed.kind === 'date') {
+    const text = textOfNodes(children);
+    const first = children.find((c) => c.kind === 'text');
+    emitInline(ctx, out, {
+      kind: 'field',
+      fieldType: parsed.fieldType,
+      fallbackText: text !== '' ? text : parsed.kind === 'date' ? '' : '1',
+      style: first?.kind === 'text' ? first.style : {},
+    });
+    return;
+  }
+  if (parsed.kind === 'hyperlink') {
+    const href = parsed.href === undefined ? null : sanitizeHref(parsed.href);
+    if (href !== null) {
+      emitInline(ctx, out, { kind: 'hyperlink', href, external: !href.startsWith('#'), children });
+      return;
+    }
+    ctx.diagnostics.warn('UNSAFE_HREF', ctx.partPath, 'Removed a hyperlink with a disallowed target');
+  }
+  for (const c of children) emitInline(ctx, out, c);
+}
+
+function parseInlineElement(el: XmlElement, ctx: DocxContext, ps: ParagraphState, out: InlineNode[]): void {
+  if (el.ns === NS.mc && el.localName === 'AlternateContent') {
+    const branch = pickAlternateContent(el);
+    if (branch) parseInlineChildren(branch, ctx, ps, out);
+    return;
+  }
+  if (el.ns !== NS.w) {
+    ctx.diagnostics.info('UNSUPPORTED_ELEMENT', ctx.partPath, 'Unsupported inline element was skipped', el.qname);
+    return;
+  }
+  const name = el.localName;
+  if (name === 'r') return parseRun(el, ctx, ps, out);
+  if (name === 'hyperlink') return parseHyperlink(el, ctx, ps, out);
+  if (name === 'fldSimple') return parseSimpleField(el, ctx, ps, out);
+  if (name === 'bookmarkStart') {
+    const bm = wAttr(el, 'name');
+    if (bm !== undefined && bm !== '' && bm !== '_GoBack') emitInline(ctx, out, { kind: 'bookmark', name: bm });
+    return;
+  }
+  if (name === 'sdt') {
+    const content = wChild(el, 'sdtContent');
+    if (content) parseInlineChildren(content, ctx, ps, out);
+    return;
+  }
+  if (RECURSE.has(name)) return parseInlineChildren(el, ctx, ps, out);
+  if (SILENT_SKIP.has(name)) return;
+  ctx.diagnostics.info('UNSUPPORTED_ELEMENT', ctx.partPath, 'Unsupported inline element was skipped', el.qname);
+}
+
+/** Parses all inline-level children of `parent` (paragraph, hyperlink, sdtContent, …). */
+export function parseInlineChildren(parent: XmlElement, ctx: DocxContext, ps: ParagraphState, out: InlineNode[]): void {
+  for (const child of parent.children) {
+    if (child.type === 'element') parseInlineElement(child, ctx, ps, out);
+  }
+}
+
+export interface ParagraphResult {
+  readonly block: ParagraphBlock;
+  /** `w:sectPr` found in `w:pPr`, marking the end of a section. */
+  readonly sectPr: XmlElement | undefined;
+}
+
+export function parseParagraph(el: XmlElement, ctx: DocxContext): ParagraphResult {
+  const pPrEl = wChild(el, 'pPr');
+  const direct = parseParagraphProps(pPrEl, ctx.theme);
+  const sectPr = wChild(pPrEl, 'sectPr');
+
+  let props = resolveParagraphProps(ctx.styles, { styleId: direct.styleId, table: ctx.table, direct });
+  const effectiveStyleId = direct.styleId ?? ctx.styles.defaultParagraphStyleId;
+
+  let list: ParagraphBlock['list'];
+  const numId = props.numPr?.numId;
+  if (numId !== undefined && numId !== '0') {
+    const marker = ctx.numbering.next(numId, props.numPr?.ilvl ?? 0);
+    if (marker) {
+      list = marker.meta;
+      props = resolveParagraphProps(ctx.styles, { styleId: direct.styleId, table: ctx.table, numbering: marker.pPr, direct });
+    } else {
+      ctx.diagnostics.warn('UNKNOWN_NUMBERING', ctx.partPath, `Paragraph references undefined list ${numId}`);
+    }
+  }
+
+  const { style, pagination } = toParagraphStyle(props);
+  const ps: ParagraphState = { styleId: effectiveStyleId };
+  const children: InlineNode[] = [];
+  parseInlineChildren(el, ctx, ps, children);
+  flushSwallowingFields(ctx, children);
+
+  const headingLevel = headingLevelOf(ctx.styles, props, effectiveStyleId);
+  const paraId = getAttrLocal(el, 'paraId');
+
+  const block: ParagraphBlock = {
+    kind: 'paragraph',
+    style,
+    pagination,
+    children,
+    ...(paraId !== undefined ? { id: paraId } : {}),
+    ...(effectiveStyleId !== undefined ? { styleId: effectiveStyleId } : {}),
+    ...(headingLevel !== undefined ? { headingLevel } : {}),
+    ...(list !== undefined ? { list } : {}),
+  };
+  return { block, sectPr };
+}

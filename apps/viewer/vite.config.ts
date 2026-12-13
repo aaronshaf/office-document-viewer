@@ -1,0 +1,44 @@
+import { fileURLToPath } from 'node:url';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+const fromHere = (relativePath: string): string =>
+  fileURLToPath(new URL(relativePath, import.meta.url));
+
+export default defineConfig(({ command }) => ({
+  plugins: [react()],
+  resolve: {
+    dedupe: ['react', 'react-dom'],
+    // Dev server: point workspace packages at their TypeScript sources so edits
+    // in packages/* hot-reload without a build step. Build and preview use the
+    // packages' built dist/ output, matching what would be published.
+    alias:
+      command === 'serve'
+        ? [
+            {
+              find: /^@office-document-viewer\/core$/,
+              replacement: fromHere('../../packages/core/src/index.ts'),
+            },
+            {
+              find: /^@office-document-viewer\/renderer$/,
+              replacement: fromHere('../../packages/renderer/src/index.ts'),
+            },
+          ]
+        : [],
+  },
+  server: {
+    port: 5173,
+  },
+  preview: {
+    // Bind IPv4 loopback so Playwright's webServer probe on 127.0.0.1 succeeds.
+    host: '127.0.0.1',
+    port: 4173,
+    strictPort: true,
+  },
+  build: {
+    target: 'es2022',
+    outDir: 'dist',
+    sourcemap: true,
+    chunkSizeWarningLimit: 900,
+  },
+}));

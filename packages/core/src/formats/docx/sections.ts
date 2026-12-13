@@ -1,0 +1,116 @@
+import { readRelationships } from '../../archive/opc.js';
+import { getPartText, hasPart } from '../../archive/zip.js';
+import { DEFAULT_PAGE_SETUP } from '../../defaults.js';
+import type { BlockNode, HeaderFooterSet, PageSetup } from '../../ir/types.js';
+import { NS } from '../../xml/namespaces.js';
+import { childElements, getAttr, parseXml, type XmlElement } from '../../xml/parser.js';
+import { parseIntAttr, parseToggleAttr, twipsToPt } from '../ooxml/units.js';
+import { wAttr, wChild } from '../ooxml/wml.js';
+import { withPart, type DocxContext } from './context.js';
+
+export interface HeaderFooterRefs {
+  default?: string;
+  first?: string;
+  even?: string;
+}
+
+export interface ParsedSection {
+  readonly pageSetup: PageSetup;
+  readonly headerRefs: HeaderFooterRefs;
+  readonly footerRefs: HeaderFooterRefs;
+}
+
+function readRefs(sectPr: XmlElement, localName: 'headerReference' | 'footerReference'): HeaderFooterRefs {
+  const refs: HeaderFooterRefs = {};
+  for (const el of childElements(sectPr, NS.w, localName)) {
+    const type = wAttr(el, 'type') ?? 'default';
+    const id = getAttr(el, NS.r, 'id');
+    if (id === undefined) continue;
+    if (type === 'default' || type === 'first' || type === 'even') refs[type] = id;
+  }
+  return refs;
+}
+
+/** Parses a `w:sectPr` (or `undefined` for documents without one) into page setup and header/footer references. */
+export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = false): ParsedSection {
+  const d = DEFAULT_PAGE_SETUP;
+  if (sectPr === undefined) {
+    return {
+      pageSetup: { ...d, marginsPt: { ...d.marginsPt }, evenAndOddHeaders },
+      headerRefs: {},
+      footerRefs: {},
+    };
+  }
+
+  const pgSz = wChild(sectPr, 'pgSz');
+  const w = parseIntAttr(pgSz, 'w');
+  const h = parseIntAttr(pgSz, 'h');
+  const widthPt = w !== undefined && w > 0 ? twipsToPt(w) : d.widthPt;
+  const heightPt = h !== undefined && h > 0 ? twipsToPt(h) : d.heightPt;
+  const orient = wAttr(pgSz, 'orient');
+  const orientation: PageSetup['orientation'] = orient === 'landscape' || (orient === undefined && widthPt > heightPt) ? 'landscape' : 'portrait';
+
+  const pgMar = wChild(sectPr, 'pgMar');
+  const m = (name: string, fallback: number): number => {
+    const v = parseIntAttr(pgMar, name);
+    return v !== undefined ? twipsToPt(v) : fallback;
+  };
+  const gutter = m('gutter', 0);
+
+  const cols = parseIntAttr(wChild(sectPr, 'cols'), 'num');
+  const titlePg = wChild(sectPr, 'titlePg');
+  const start = parseIntAttr(wChild(sectPr, 'pgNumType'), 'start');
+
+  return {
+    pageSetup: {
+      widthPt,
+      heightPt,
+      orientation,
+      marginsPt: {
+        top: Math.abs(m('top', d.marginsPt.top)),
+        right: m('right', d.marginsPt.right),
+        bottom: Math.abs(m('bottom', d.marginsPt.bottom)),
+        left: m('left', d.marginsPt.left) + gutter,
+      },
+      headerDistancePt: m('header', d.headerDistancePt),
+      footerDistancePt: m('footer', d.footerDistancePt),
+      columns: cols !== undefined && cols > 0 ? cols : 1,
+      differentFirstPage: titlePg !== undefined && parseToggleAttr(titlePg) === 'on',
+      evenAndOddHeaders,
+      ...(start !== undefined ? { pageNumberStart: start } : {}),
+    },
+    headerRefs: readRefs(sectPr, 'headerReference'),
+    footerRefs: readRefs(sectPr, 'footerReference'),
+  };
+}
+
+export type BlockParser = (container: XmlElement, ctx: DocxContext) => BlockNode[];
+
+function loadPart(relId: string, ctx: DocxContext, parseBlocks: BlockParser): BlockNode[] | undefined {
+  const rel = ctx.rels.byId.get(relId);
+  const path = rel?.partPath;
+  if (path === undefined || !hasPart(ctx.archive, path)) {
+    ctx.diagnostics.warn('MISSING_PART', ctx.partPath, `Header/footer relationship ${relId} could not be resolved`);
+    return undefined;
+  }
+  const cached = ctx.headerFooterCache.get(path);
+  if (cached) return cached;
+  const root = parseXml(getPartText(ctx.archive, path), path);
+  const partCtx = withPart(ctx, path, readRelationships(ctx.archive, path));
+  const blocks = parseBlocks(root, partCtx);
+  ctx.headerFooterCache.set(path, blocks);
+  return blocks;
+}
+
+/** Loads the `header*.xml` / `footer*.xml` parts referenced by a section. */
+export function loadHeaderFooter(refs: HeaderFooterRefs, ctx: DocxContext, parseBlocks: BlockParser): HeaderFooterSet | undefined {
+  const defaultBlocks = refs.default === undefined ? undefined : loadPart(refs.default, ctx, parseBlocks);
+  const firstBlocks = refs.first === undefined ? undefined : loadPart(refs.first, ctx, parseBlocks);
+  const evenBlocks = refs.even === undefined ? undefined : loadPart(refs.even, ctx, parseBlocks);
+  if (defaultBlocks === undefined && firstBlocks === undefined && evenBlocks === undefined) return undefined;
+  return {
+    ...(defaultBlocks !== undefined ? { defaultBlocks } : {}),
+    ...(firstBlocks !== undefined ? { firstBlocks } : {}),
+    ...(evenBlocks !== undefined ? { evenBlocks } : {}),
+  };
+}

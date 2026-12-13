@@ -1,0 +1,124 @@
+import { getPartBytes, hasPart } from '../../archive/zip.js';
+import type { ImageNode } from '../../ir/types.js';
+import { NS } from '../../xml/namespaces.js';
+import { findDescendant, getAttr, getAttrLocal, type XmlElement } from '../../xml/parser.js';
+import { emuToPt } from '../ooxml/units.js';
+import type { DocxContext } from './context.js';
+
+const EXT_MIME: Readonly<Record<string, string>> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  jpe: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  bmp: 'image/bmp',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
+  emf: 'image/x-emf',
+  wmf: 'image/x-wmf',
+};
+
+/** Determines an image MIME type from magic bytes, falling back to the file extension. */
+export function detectImageMime(bytes: Uint8Array, fileName: string): string {
+  const b = bytes;
+  if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length >= 4 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38) return 'image/gif';
+  if (b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) {
+    return 'image/webp';
+  }
+  const dot = fileName.lastIndexOf('.');
+  const ext = dot === -1 ? '' : fileName.slice(dot + 1).toLowerCase();
+  return EXT_MIME[ext] ?? 'application/octet-stream';
+}
+
+/**
+ * Loads the image related by `relId` into `ctx.assets` (deduplicated by part path) and returns its asset id.
+ */
+export function loadImageAsset(ctx: DocxContext, relId: string): string | undefined {
+  const rel = ctx.rels.byId.get(relId);
+  if (rel === undefined) {
+    ctx.diagnostics.warn('MISSING_RELATIONSHIP', ctx.partPath, `Image relationship ${relId} not found`);
+    return undefined;
+  }
+  if (rel.targetMode === 'External' || rel.partPath === undefined) {
+    ctx.diagnostics.warn('EXTERNAL_IMAGE', ctx.partPath, 'Linked (external) images are not loaded');
+    return undefined;
+  }
+  const path = rel.partPath;
+  const id = `img:${path}`;
+  if (ctx.assets[id] !== undefined) return id;
+  if (!hasPart(ctx.archive, path)) {
+    ctx.diagnostics.warn('MISSING_PART', ctx.partPath, `Image part ${path} is missing`);
+    return undefined;
+  }
+  const bytes = getPartBytes(ctx.archive, path);
+  const fileName = path.slice(path.lastIndexOf('/') + 1);
+  ctx.assets[id] = { id, mimeType: detectImageMime(bytes, fileName), bytes, fileName };
+  return id;
+}
+
+/**
+ * Parses a `w:drawing` into an `ImageNode`. Charts, SmartArt and shape/text-box drawings are reported
+ * as diagnostics and produce `undefined`.
+ */
+export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode | undefined {
+  const container = findDescendant(drawing, NS.wp, 'inline') ?? findDescendant(drawing, NS.wp, 'anchor');
+  if (container === undefined) {
+    ctx.diagnostics.warn('UNSUPPORTED_DRAWING', ctx.partPath, 'Drawing without wp:inline or wp:anchor', 'w:drawing');
+    return undefined;
+  }
+  const blip = findDescendant(container, NS.a, 'blip');
+  const embed = getAttr(blip, NS.r, 'embed') ?? getAttr(blip, NS.r, 'link');
+  if (blip === undefined || embed === undefined) {
+    const graphicData = findDescendant(container, NS.a, 'graphicData');
+    const uri = getAttrLocal(graphicData, 'uri') ?? '';
+    const kind = uri.endsWith('/chart') ? 'chart' : uri.endsWith('/diagram') ? 'smartart' : 'shape';
+    ctx.diagnostics.warn('UNSUPPORTED_DRAWING', ctx.partPath, `Unsupported drawing content (${kind})`, 'w:drawing');
+    return undefined;
+  }
+  const assetId = loadImageAsset(ctx, embed);
+  if (assetId === undefined) return undefined;
+
+  if (container.localName === 'anchor') {
+    ctx.diagnostics.info('FLOATING_IMAGE_INLINED', ctx.partPath, 'Floating images are rendered inline', 'wp:anchor');
+  }
+
+  const extent = findDescendant(container, NS.wp, 'extent');
+  const cx = Number(getAttr(extent, null, 'cx'));
+  const cy = Number(getAttr(extent, null, 'cy'));
+  const docPr = findDescendant(container, NS.wp, 'docPr');
+  const descr = getAttr(docPr, null, 'descr');
+  const title = getAttr(docPr, null, 'title');
+  const name = getAttr(docPr, null, 'name');
+  const alt = descr !== undefined && descr !== '' ? descr : title !== undefined && title !== '' ? title : (name ?? '');
+
+  const xfrm = findDescendant(container, NS.a, 'xfrm');
+  const rot = Number(getAttr(xfrm, null, 'rot'));
+
+  return {
+    kind: 'image',
+    assetId,
+    alt,
+    ...(title !== undefined && title !== '' && title !== alt ? { title } : {}),
+    ...(Number.isFinite(cx) && cx > 0 ? { widthPt: emuToPt(cx) } : {}),
+    ...(Number.isFinite(cy) && cy > 0 ? { heightPt: emuToPt(cy) } : {}),
+    ...(Number.isFinite(rot) && rot !== 0 ? { rotationDeg: rot / 60000 } : {}),
+  };
+}
+
+/** Legacy VML picture (`w:pict` / `v:imagedata`). */
+export function parseVmlPicture(pict: XmlElement, ctx: DocxContext): ImageNode | undefined {
+  const imageData = findDescendant(pict, NS.v, 'imagedata');
+  const rid = getAttr(imageData, NS.r, 'id');
+  if (imageData === undefined || rid === undefined) {
+    ctx.diagnostics.warn('UNSUPPORTED_PICT', ctx.partPath, 'Unsupported VML picture content', 'w:pict');
+    return undefined;
+  }
+  const assetId = loadImageAsset(ctx, rid);
+  if (assetId === undefined) return undefined;
+  const alt = getAttr(imageData, null, 'title') ?? getAttr(findDescendant(pict, NS.v, 'shape'), null, 'alt') ?? '';
+  return { kind: 'image', assetId, alt };
+}

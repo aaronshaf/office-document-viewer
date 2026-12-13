@@ -1,0 +1,35 @@
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+
+const fromRoot = (relativePath: string): string =>
+  fileURLToPath(new URL(relativePath, import.meta.url));
+
+/**
+ * Workspace packages resolve straight to their TypeScript sources so tests run
+ * without a build step. Production/package builds still use each package's
+ * `exports` map (dist/), so this alias is test-only.
+ */
+export default defineConfig({
+  resolve: {
+    alias: [
+      {
+        find: /^@office-document-viewer\/core$/,
+        replacement: fromRoot('./packages/core/src/index.ts'),
+      },
+      {
+        find: /^@office-document-viewer\/paginator$/,
+        replacement: fromRoot('./packages/paginator/src/index.ts'),
+      },
+      {
+        find: /^@office-document-viewer\/renderer$/,
+        replacement: fromRoot('./packages/renderer/src/index.ts'),
+      },
+    ],
+  },
+  test: {
+    pool: 'threads',
+    maxWorkers: 3,
+    include: ['packages/**/*.{test,spec}.ts', 'tools/**/*.{test,spec}.ts'],
+    exclude: ['**/node_modules/**', '**/dist/**', 'apps/**'],
+  },
+});

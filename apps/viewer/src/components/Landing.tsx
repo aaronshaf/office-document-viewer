@@ -1,0 +1,175 @@
+import { useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
+import styles from '../App.module.css';
+
+export const SAMPLE_DOCUMENTS = [
+  { name: 'test1.docx', path: '/test-documents/test1.docx' },
+  { name: 'english-en.docx', path: '/test-documents/english-en.docx' },
+] as const;
+
+export interface LandingProps {
+  readonly error: string | null;
+  readonly loadingLabel: string | null;
+  readonly onOpenFile: (file: File) => void;
+  readonly onOpenRemote: (raw: string) => void;
+}
+
+export function Landing({ error, loadingLabel, onOpenFile, onOpenRemote }: LandingProps) {
+  const [dragging, setDragging] = useState(false);
+  const [address, setAddress] = useState('');
+  const busy = loadingLabel !== null;
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    if (!busy) {
+      setDragging(true);
+    }
+  };
+
+  const handleDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setDragging(false);
+    }
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragging(false);
+    if (busy) {
+      return;
+    }
+    const file = event.dataTransfer.files.item(0);
+    if (file) {
+      onOpenFile(file);
+    }
+  };
+
+  const handleFileInput = (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.item(0);
+    if (file) {
+      onOpenFile(file);
+    }
+    // Reset so choosing the same file again still fires a change event.
+    input.value = '';
+  };
+
+  const handleAddressSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmed = address.trim();
+    if (trimmed !== '' && !busy) {
+      onOpenRemote(trimmed);
+    }
+  };
+
+  return (
+    <div className={styles.landing}>
+      <header className={styles.landingHeader}>
+        <span className={styles.brand}>
+          <span className={styles.brandMark} aria-hidden="true">
+            O
+          </span>
+          Office Document Viewer
+        </span>
+      </header>
+
+      <main className={styles.landingMain}>
+        <section className={styles.hero} aria-labelledby="landing-heading">
+          <h1 id="landing-heading">Open an Office document</h1>
+          <p className={styles.lede}>
+            Read Word documents with faithful layout, then inspect the OOXML structure behind them.
+          </p>
+          <p className={styles.privacy}>100% client-side — your files never leave your browser.</p>
+        </section>
+
+        {error !== null && (
+          <div role="alert" className={styles.alert}>
+            {error}
+          </div>
+        )}
+
+        {loadingLabel !== null && (
+          <div role="status" aria-live="polite" className={styles.status}>
+            <span className={styles.spinner} aria-hidden="true" />
+            {loadingLabel}
+          </div>
+        )}
+
+        <div className={styles.cards}>
+          <section className={styles.card} aria-labelledby="dropzone-heading">
+            <h2 id="dropzone-heading">Choose a file</h2>
+            <p className={styles.cardHint}>Drag a .docx file onto the area below, or pick it from your computer.</p>
+
+            <div
+              className={`${styles.dropzone} ${dragging ? styles.dropzoneActive : ''}`}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+            >
+              <span className={styles.dropzoneIcon} aria-hidden="true">
+                ⇪
+              </span>
+              <p className={styles.dropzoneTitle}>Drop your .docx file here</p>
+              <p className={styles.dropzoneNote}>or</p>
+              <label className="visually-hidden" htmlFor="document-file-input">
+                Choose a .docx file
+              </label>
+              <input
+                id="document-file-input"
+                className={styles.fileInput}
+                type="file"
+                accept=".docx"
+                disabled={busy}
+                onChange={handleFileInput}
+              />
+            </div>
+          </section>
+
+          <aside className={styles.card} aria-labelledby="sources-heading">
+            <h2 id="sources-heading">Open from a link</h2>
+            <p className={styles.cardHint}>
+              Enter a path on this site, or an https:// address that allows cross-origin requests.
+            </p>
+            <form className={styles.form} onSubmit={handleAddressSubmit}>
+              <label className={styles.label} htmlFor="document-address-input">
+                Document address
+              </label>
+              <input
+                id="document-address-input"
+                className={styles.textInput}
+                type="text"
+                inputMode="url"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="/test-documents/english-en.docx"
+                value={address}
+                onChange={(event) => setAddress(event.currentTarget.value)}
+              />
+              <button type="submit" className={styles.button} disabled={busy || address.trim() === ''}>
+                Open address
+              </button>
+            </form>
+
+            <h3 className={styles.label} style={{ marginTop: 20 }}>
+              Sample documents
+            </h3>
+            <ul className={styles.sampleList}>
+              {SAMPLE_DOCUMENTS.map((sample) => (
+                <li key={sample.path}>
+                  <button
+                    type="button"
+                    className={styles.sampleButton}
+                    disabled={busy}
+                    onClick={() => onOpenRemote(sample.path)}
+                  >
+                    <span className={styles.sampleName}>{sample.name}</span>
+                    <span className={styles.samplePath}>{sample.path}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        </div>
+      </main>
+    </div>
+  );
+}

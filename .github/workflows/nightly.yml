@@ -1,0 +1,71 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: '15 9 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: nightly-ci
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: ${{ vars.CI_RUNNER != '' }}
+    runs-on: ${{ vars.CI_RUNNER }}
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Skip if HEAD was already validated
+        id: check
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
+          STATE_FILE="$CACHE_DIR/odv-nightly-last-sha"
+          HEAD_SHA="$(git rev-parse HEAD)"
+          SKIP="false"
+          if [ "$EVENT_NAME" != "workflow_dispatch" ] && [ -f "$STATE_FILE" ] && [ "$(cat "$STATE_FILE")" = "$HEAD_SHA" ]; then
+            SKIP="true"
+            echo "HEAD $HEAD_SHA already passed nightly validation; skipping."
+          fi
+          echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
+
+      - name: Set up pnpm
+        if: ${{ steps.check.outputs.skip == 'false' }}
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        if: ${{ steps.check.outputs.skip == 'false' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        if: ${{ steps.check.outputs.skip == 'false' }}
+        run: pnpm install --prefer-offline --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        if: ${{ steps.check.outputs.skip == 'false' }}
+        run: pnpm --filter @office-document-viewer/viewer exec playwright install chromium
+
+      - name: Run nightly validation
+        if: ${{ steps.check.outputs.skip == 'false' }}
+        run: pnpm validate:nightly
+
+      - name: Record validated SHA
+        if: ${{ success() && steps.check.outputs.skip == 'false' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
+          mkdir -p "$CACHE_DIR"
+          git rev-parse HEAD > "$CACHE_DIR/odv-nightly-last-sha"
