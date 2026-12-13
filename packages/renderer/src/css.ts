@@ -267,6 +267,28 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   -webkit-user-select: none;
 }
 
+.odv-math {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.odv-math-block {
+  display: block;
+  text-align: center;
+  margin: 0.75em 0;
+}
+
+.odv-ins {
+  background-color: rgba(22, 163, 74, 0.14);
+  text-decoration: underline solid #15803d;
+}
+
+.odv-del {
+  background-color: rgba(220, 38, 38, 0.14);
+  color: #b91c1c;
+  text-decoration: line-through;
+}
+
 .odv-slide-speaker-notes {
   width: 100%;
   max-width: 100%;

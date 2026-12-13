@@ -3,6 +3,7 @@ import type { BlockNode, FlowDocumentIR, PageSetup, ParagraphBlock, TableRow } f
 import {
   createHeuristicMeasureAdapter,
   paginateDocument,
+  paragraphPlainText,
   planParagraphSplit,
   type MeasureAdapter,
 } from '../src/index.js';
@@ -143,6 +144,92 @@ describe('paginateDocument', () => {
     };
     const r = paginateDocument(two, fixed);
     expect(r.pages.map((p) => [p.sectionId, p.pageNumber, p.totalPages])).toEqual([['s1', 7, 2], ['s2', 8, 2]]);
+  });
+});
+
+function paragraphLineCount(p: ParagraphBlock): number {
+  const t = paragraphPlainText(p);
+  if (t.startsWith('fill') || /^f\d+$/.test(t) || t.startsWith('pre')) return 2;
+  if (t.startsWith('keep ')) return 6;
+  return Math.max(1, Math.ceil(t.length / 12));
+}
+
+const adaptiveMeasure = (linePt = 10): MeasureAdapter => ({
+  measureParagraphLineHeightsPt: (p) =>
+    Array.from({ length: paragraphLineCount(p) }, () => linePt),
+  measureBlockHeightPt: (p) => {
+    if (p.kind !== 'paragraph') return p.kind === 'table' ? p.rows.length * 20 : 0;
+    return (p.style.spaceBeforePt ?? 0) + paragraphLineCount(p) * linePt + (p.style.spaceAfterPt ?? 0);
+  },
+  measureTableRowHeightPt: () => 20,
+});
+
+describe('paragraph line splitting', () => {
+  it('splits across pages with widowControl (>=2 lines per side)', () => {
+    const longText = 'word '.repeat(40).trim();
+    const long = para(longText, { widowControl: true });
+    const blocks = [...Array.from({ length: 4 }, (_, i) => para(`fill${i}`)), long];
+    const m = adaptiveMeasure();
+    const r = paginateDocument(doc(blocks, 172), m);
+    expect(r.pages.length).toBeGreaterThanOrEqual(2);
+    const longParts = r.pages.flatMap((pg) => pg.blocks).filter(
+      (b): b is ParagraphBlock => b.kind === 'paragraph' && paragraphPlainText(b).startsWith('word'),
+    );
+    expect(longParts.length).toBeGreaterThanOrEqual(2);
+    const firstLines = m.measureParagraphLineHeightsPt(longParts[0]!, 400).length;
+    const secondLines = m.measureParagraphLineHeightsPt(longParts[1]!, 400).length;
+    expect(firstLines).toBeGreaterThanOrEqual(2);
+    expect(secondLines).toBeGreaterThanOrEqual(2);
+    expect(longParts.map(paragraphPlainText).join('')).toBe(paragraphPlainText(long));
+  });
+
+  it('moves a 6-line paragraph intact when keepLines is true', () => {
+    const tall = para('keep '.repeat(50), { keepLines: true });
+    const blocks = [...Array.from({ length: 4 }, (_, i) => para(`f${i}`)), tall];
+    const m = adaptiveMeasure();
+    const r = paginateDocument(doc(blocks, 172), m);
+    expect(r.pages[0]!.blocks.length).toBe(4);
+    expect(r.pages[1]!.blocks.length).toBe(1);
+    expect(paragraphPlainText(r.pages[1]!.blocks[0] as ParagraphBlock)).toBe(paragraphPlainText(tall));
+  });
+
+  it('splits a paragraph taller than one page across multiple pages without looping', () => {
+    const long = para('x '.repeat(500));
+    const m = adaptiveMeasure(10);
+    const r = paginateDocument(doc([long], 172), m);
+    expect(r.pages.length).toBeGreaterThanOrEqual(2);
+    expect(r.pages.length).toBeLessThanOrEqual(80);
+    const out = r.pages.flatMap((pg) => pg.blocks).filter((b): b is ParagraphBlock => b.kind === 'paragraph');
+    expect(out.map(paragraphPlainText).join('')).toBe(paragraphPlainText(long));
+  });
+
+  it('continuation fragment has no id, list, or heading and conserves text', () => {
+    const text = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda '.repeat(3).trim();
+    const heading: ParagraphBlock = {
+      kind: 'paragraph',
+      id: 'h1',
+      headingLevel: 2,
+      list: { listId: 'l1', level: 0, ordered: false, markerText: '•' },
+      style: { spaceBeforePt: 6, spaceAfterPt: 6, firstLineIndentPt: 12 },
+      pagination: { widowControl: true },
+      children: [{ kind: 'text', text, style: {} }],
+    };
+    const blocks = [...Array.from({ length: 3 }, (_, i) => para(`pre${i}`)), heading];
+    const m = adaptiveMeasure();
+    const r = paginateDocument(doc(blocks, 172), m);
+    const preTexts = new Set(blocks.slice(0, 3).map((b) => paragraphPlainText(b as ParagraphBlock)));
+    const headingParts = r.pages
+      .flatMap((pg) => pg.blocks)
+      .filter((b): b is ParagraphBlock => b.kind === 'paragraph' && !preTexts.has(paragraphPlainText(b)));
+    expect(headingParts.length).toBeGreaterThanOrEqual(2);
+    const cont = headingParts.find((p) => p.id === undefined);
+    expect(cont).toBeDefined();
+    expect(cont!.list).toBeUndefined();
+    expect(cont!.headingLevel).toBeUndefined();
+    expect(headingParts.map(paragraphPlainText).join('')).toBe(text);
+    const withId = headingParts.filter((p) => p.id !== undefined);
+    expect(withId).toHaveLength(1);
+    expect(withId[0]!.id).toBe('h1');
   });
 });
 

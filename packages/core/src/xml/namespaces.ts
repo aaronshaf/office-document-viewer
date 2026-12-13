@@ -4,6 +4,8 @@ export const NS = {
   xmlns: 'http://www.w3.org/2000/xmlns/',
   /** WordprocessingML (transitional) */
   w: 'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
+  /** Office Math (OMML) */
+  m: 'http://schemas.openxmlformats.org/officeDocument/2006/math',
   /** Office relationships (r:id, r:embed ...) */
   r: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
   /** Package relationships (.rels files) */

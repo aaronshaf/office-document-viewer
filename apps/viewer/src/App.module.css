@@ -438,6 +438,12 @@
   color: var(--color-accent);
 }
 
+.outlineButton[aria-current='true'] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
 .muted {
   color: var(--color-text-muted);
   font-size: 0.875rem;

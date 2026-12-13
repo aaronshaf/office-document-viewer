@@ -64,6 +64,111 @@ function parseLook(tblPr: XmlElement | undefined): TableLook {
   };
 }
 
+/** ECMA-376 §17.4.8 `w:cnfStyle/@w:val`: 12 chars, one per conditional-format flag (in this order). */
+const CNF_KEYS = [
+  'firstRow',
+  'lastRow',
+  'firstCol',
+  'lastCol',
+  'band1Vert',
+  'band2Vert',
+  'band1Horz',
+  'band2Horz',
+  'nwCell', // firstRowFirstColumn
+  'neCell', // firstRowLastColumn
+  'swCell', // lastRowFirstColumn
+  'seCell', // lastRowLastColumn
+] as const;
+
+/** Application order of conditional formats (later wins). */
+const COND_ORDER: readonly string[] = [
+  'band1Horz',
+  'band2Horz',
+  'band1Vert',
+  'band2Vert',
+  'firstCol',
+  'lastCol',
+  'firstRow',
+  'lastRow',
+  'nwCell',
+  'neCell',
+  'swCell',
+  'seCell',
+];
+
+const ROW_CNF_KEYS: ReadonlySet<string> = new Set(['firstRow', 'lastRow', 'band1Horz', 'band2Horz']);
+
+/**
+ * Parses a `w:cnfStyle` element into the set of conditional-format keys it flags.
+ * Accepts the 12-char bit string in `w:val` and/or the individual boolean attributes.
+ * Returns `undefined` when absent or when no flag is set (an all-zero mask carries no information).
+ */
+export function parseCnfStyle(el: XmlElement | undefined): Set<string> | undefined {
+  if (el === undefined) return undefined;
+  const keys = new Set<string>();
+  const val = wAttr(el, 'val');
+  if (val !== undefined && /^[01]{12}$/.test(val)) {
+    CNF_KEYS.forEach((k, i) => {
+      if (val[i] === '1') keys.add(k);
+    });
+  }
+  const flag = (attr: string, key: string): void => {
+    const v = wAttr(el, attr);
+    if (v === '1' || v === 'true' || v === 'on') keys.add(key);
+  };
+  flag('firstRow', 'firstRow');
+  flag('lastRow', 'lastRow');
+  flag('firstColumn', 'firstCol');
+  flag('lastColumn', 'lastCol');
+  flag('oddVBand', 'band1Vert');
+  flag('evenVBand', 'band2Vert');
+  flag('oddHBand', 'band1Horz');
+  flag('evenHBand', 'band2Horz');
+  flag('firstRowFirstColumn', 'nwCell');
+  flag('firstRowLastColumn', 'neCell');
+  flag('lastRowFirstColumn', 'swCell');
+  flag('lastRowLastColumn', 'seCell');
+  return keys.size > 0 ? keys : undefined;
+}
+
+function parseTblWidth(tblW: XmlElement | undefined): { widthPt?: number; widthPct?: number } {
+  if (tblW === undefined) return {};
+  const type = wAttr(tblW, 'type');
+  const raw = wAttr(tblW, 'w');
+  if (type === 'pct') {
+    if (raw === undefined) return {};
+    const n = raw.endsWith('%') ? Number.parseFloat(raw) : Number.parseFloat(raw) / 50;
+    if (!Number.isFinite(n) || n <= 0) return {};
+    return { widthPct: Math.min(100, Math.max(0, n)) };
+  }
+  const w = widthOf(tblW);
+  return w !== undefined ? { widthPt: w } : {};
+}
+
+function parseTblAlignment(tblPr: XmlElement | undefined): TableBlock['alignment'] {
+  switch (wVal(wChild(tblPr, 'jc')) ?? wVal(wChild(tblPr, 'tblJc'))) {
+    case 'left':
+    case 'start':
+      return 'left';
+    case 'center':
+      return 'center';
+    case 'right':
+    case 'end':
+      return 'right';
+    default:
+      return undefined;
+  }
+}
+
+function parseTblIndent(tblPr: XmlElement | undefined): number | undefined {
+  const ind = wChild(tblPr, 'tblInd');
+  if (ind === undefined) return undefined;
+  const type = wAttr(ind, 'type');
+  if (type !== undefined && type !== 'dxa') return undefined;
+  const w = parseIntAttr(ind, 'w');
+  return w !== undefined && w !== 0 ? twipsToPt(w) : undefined;
+}
+
 function toBorderEdge(edge: BorderEdge | undefined): BorderEdge | undefined {
   return edge;
 }
@@ -88,10 +193,13 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
   const look = parseLook(tblPr);
 
   const directBorders = parseTableBorders(wChild(tblPr, 'tblBorders'), ctx.theme);
-  const tableBorders: TableBorders = { ...(tstyle.borders ?? {}), ...(directBorders ?? {}) };
+  const styleBorders: TableBorders = tstyle.borders ?? {};
+  const tableBorders: TableBorders = { ...styleBorders, ...(directBorders ?? {}) };
   const tableMargins: Partial<BoxSpacingPt> = { ...(tstyle.cellMarginPt ?? {}), ...(parseCellMargins(wChild(tblPr, 'tblCellMar')) ?? {}) };
   const tableFill = parseShadingFill(wChild(tblPr, 'shd'), ctx.theme) ?? tstyle.backgroundColor;
-  const tblW = widthOf(wChild(tblPr, 'tblW'));
+  const tblW = parseTblWidth(wChild(tblPr, 'tblW'));
+  const tblAlign = parseTblAlignment(tblPr);
+  const tblIndent = parseTblIndent(tblPr);
 
   const wholeTable: TableLayer = {
     pPr: effectiveStyleParaProps(sheet, styleId),
@@ -112,6 +220,7 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
 
   trs.forEach((tr, rowIdx) => {
     const trPr = wChild(tr, 'trPr');
+    const rowCnf = parseCnfStyle(wChild(trPr, 'cnfStyle'));
     const heightEl = wChild(trPr, 'trHeight');
     const heightTw = parseIntAttr(heightEl, 'val');
     const row: { isHeader: boolean; cantSplit: boolean; heightPt?: number; cells: CellBuilder[] } = {
@@ -153,21 +262,38 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
         ctx.diagnostics.warn('ORPHAN_VMERGE', ctx.partPath, 'vMerge continuation without a restart cell; treated as a normal cell');
       }
 
-      // Conditional formatting selection.
+      // Conditional formatting selection (cell/row `cnfStyle` masks override the computed selection).
+      const keys = new Set<string>();
+      const dataRow = look.firstRow ? rowIdx - 1 : rowIdx;
+      const isFirstRow = look.firstRow && rowIdx === 0;
+      const isLastRow = look.lastRow && rowIdx === trs.length - 1;
+      const isFirstCol = look.firstColumn && col === 0;
+      const isLastCol = look.lastColumn && gridWidths.length > 0 && col + span >= gridWidths.length;
+      if (!look.noHBand && dataRow >= 0 && !isLastRow) keys.add(dataRow % 2 === 0 ? 'band1Horz' : 'band2Horz');
+      if (!look.noVBand) keys.add((look.firstColumn ? col - 1 : col) % 2 === 0 ? 'band1Vert' : 'band2Vert');
+      if (isFirstCol) keys.add('firstCol');
+      if (isLastCol) keys.add('lastCol');
+      if (isFirstRow) keys.add('firstRow');
+      if (isLastRow) keys.add('lastRow');
+      if (isFirstRow && isFirstCol) keys.add('nwCell');
+      if (isFirstRow && isLastCol) keys.add('neCell');
+      if (isLastRow && isFirstCol) keys.add('swCell');
+      if (isLastRow && isLastCol) keys.add('seCell');
+
+      const cellCnf = parseCnfStyle(wChild(tcPr, 'cnfStyle'));
+      let selected = keys;
+      if (cellCnf !== undefined) {
+        selected = cellCnf;
+      } else if (rowCnf !== undefined) {
+        selected = new Set([...keys].filter((k) => !ROW_CNF_KEYS.has(k)));
+        for (const k of rowCnf) if (ROW_CNF_KEYS.has(k)) selected.add(k);
+      }
       const conds: ConditionalFormat[] = [];
-      const addCond = (type: string): void => {
+      for (const type of COND_ORDER) {
+        if (!selected.has(type)) continue;
         const c = tstyle.conditional.get(type);
         if (c) conds.push(c);
-      };
-      const dataRow = look.firstRow ? rowIdx - 1 : rowIdx;
-      if (!look.noHBand && dataRow >= 0 && !(look.lastRow && rowIdx === trs.length - 1)) {
-        addCond(dataRow % 2 === 0 ? 'band1Horz' : 'band2Horz');
       }
-      if (!look.noVBand) addCond((look.firstColumn ? col - 1 : col) % 2 === 0 ? 'band1Vert' : 'band2Vert');
-      if (look.firstColumn && col === 0) addCond('firstCol');
-      if (look.lastColumn && gridWidths.length > 0 && col + span >= gridWidths.length) addCond('lastCol');
-      if (look.firstRow && rowIdx === 0) addCond('firstRow');
-      if (look.lastRow && rowIdx === trs.length - 1) addCond('lastRow');
 
       let cond: ConditionalFormat | undefined;
       for (const c of conds) {
@@ -249,16 +375,22 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
       const c = b.cell;
       const endRow = b.rowIdx + c.rowSpan - 1;
       const endCol = b.gridStart + c.colSpan;
+      // Precedence: tcPr/tcBorders > tblPr/tblBorders (direct) > tblStylePr conditional > table style borders.
       const pick = (
         direct: BorderEdge | undefined,
         cond: BorderEdge | undefined,
-        table: BorderEdge | undefined,
-      ): BorderEdge | undefined => toBorderEdge(direct ?? cond ?? table);
+        tblDirect: BorderEdge | undefined,
+        tblStyle: BorderEdge | undefined,
+      ): BorderEdge | undefined => toBorderEdge(direct ?? tblDirect ?? cond ?? tblStyle);
+      const edgeRef = (isOuter: boolean, outer: keyof TableBorders, inner: 'insideH' | 'insideV'): [BorderEdge | undefined, BorderEdge | undefined] => {
+        const key = isOuter ? outer : inner;
+        return [directBorders?.[key], styleBorders[key]];
+      };
       const borders: { -readonly [K in keyof BoxBorders]: BoxBorders[K] } = {};
-      const top = pick(b.tcBorders?.top, b.cond?.borders?.top, b.rowIdx === 0 ? tableBorders.top : tableBorders.insideH);
-      const bottom = pick(b.tcBorders?.bottom, b.cond?.borders?.bottom, endRow >= lastRowIdx ? tableBorders.bottom : tableBorders.insideH);
-      const left = pick(b.tcBorders?.left, b.cond?.borders?.left, b.gridStart === 0 ? tableBorders.left : tableBorders.insideV);
-      const right = pick(b.tcBorders?.right, b.cond?.borders?.right, endCol >= gridCols ? tableBorders.right : tableBorders.insideV);
+      const top = pick(b.tcBorders?.top, b.cond?.borders?.top, ...edgeRef(b.rowIdx === 0, 'top', 'insideH'));
+      const bottom = pick(b.tcBorders?.bottom, b.cond?.borders?.bottom, ...edgeRef(endRow >= lastRowIdx, 'bottom', 'insideH'));
+      const left = pick(b.tcBorders?.left, b.cond?.borders?.left, ...edgeRef(b.gridStart === 0, 'left', 'insideV'));
+      const right = pick(b.tcBorders?.right, b.cond?.borders?.right, ...edgeRef(endCol >= gridCols, 'right', 'insideV'));
       if (top) borders.top = top;
       if (right) borders.right = right;
       if (bottom) borders.bottom = bottom;
@@ -289,7 +421,10 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
     kind: 'table',
     columnWidthsPt,
     rows,
-    ...(tblW !== undefined ? { widthPt: tblW } : {}),
+    ...(tblW.widthPt !== undefined ? { widthPt: tblW.widthPt } : {}),
+    ...(tblW.widthPct !== undefined ? { widthPct: tblW.widthPct } : {}),
+    ...(tblAlign !== undefined ? { alignment: tblAlign } : {}),
+    ...(tblIndent !== undefined ? { indentPt: tblIndent } : {}),
     ...(Object.keys(outer).length > 0 ? { borders: outer } : {}),
   };
 }

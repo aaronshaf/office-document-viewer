@@ -5,6 +5,7 @@ import type {
   ParagraphPaginationHints,
   ParagraphStyle,
   RunStyle,
+  TabStop,
   TextAlignment,
 } from '../../ir/types.js';
 import { NS } from '../../xml/namespaces.js';
@@ -72,6 +73,14 @@ export interface ParaProps {
   pageBreakBefore?: boolean;
   widowControl?: boolean;
   numPr?: NumPr;
+  /** Keyed by position; `clear` entries cancel inherited stops and are dropped by `toParagraphStyle`. */
+  tabStops?: ParaTab[];
+}
+
+export interface ParaTab {
+  positionPt: number;
+  alignment: TabStop['alignment'] | 'clear';
+  leader?: NonNullable<TabStop['leader']>;
 }
 
 export interface TableBorders {
@@ -232,7 +241,12 @@ export function parseBorderEdge(el: XmlElement, theme: Theme | undefined): Borde
       style = 'single';
   }
   const sz = parseIntAttr(el, 'sz');
-  const color = colorOf(el, theme);
+  const color = resolveColor(theme, {
+    val: wAttr(el, 'color'),
+    themeColor: wAttr(el, 'themeColor'),
+    themeTint: wAttr(el, 'themeTint'),
+    themeShade: wAttr(el, 'themeShade'),
+  });
   const hex = color === undefined || color === 'auto' ? undefined : color;
   const css = hex === undefined ? undefined : sanitizeCssColor(hex);
   return {
@@ -421,6 +435,49 @@ function onOff(el: XmlElement | undefined): boolean | undefined {
   return t === 'inherit' ? undefined : t === 'on';
 }
 
+function parseTabStops(tabs: XmlElement | undefined): ParaTab[] | undefined {
+  if (tabs === undefined) return undefined;
+  const out: ParaTab[] = [];
+  for (const tab of wChildren(tabs, 'tab')) {
+    const pos = parseIntAttr(tab, 'pos');
+    if (pos === undefined) continue;
+    const val = wVal(tab);
+    let alignment: ParaTab['alignment'];
+    switch (val) {
+      case 'clear':
+        alignment = 'clear';
+        break;
+      case 'center':
+        alignment = 'center';
+        break;
+      case 'right':
+      case 'end':
+        alignment = 'right';
+        break;
+      case 'decimal':
+        alignment = 'decimal';
+        break;
+      case 'bar':
+        continue; // vertical bar decoration, not a tab stop
+      default:
+        alignment = 'left'; // left, start, num, missing
+    }
+    const leaderRaw = wAttr(tab, 'leader');
+    const leader: ParaTab['leader'] | undefined =
+      leaderRaw === 'dot' || leaderRaw === 'middleDot'
+        ? 'dot'
+        : leaderRaw === 'hyphen'
+          ? 'hyphen'
+          : leaderRaw === 'underscore' || leaderRaw === 'heavy'
+            ? 'underscore'
+            : leaderRaw === 'none'
+              ? 'none'
+              : undefined;
+    out.push({ positionPt: twipsToPt(pos), alignment, ...(leader !== undefined ? { leader } : {}) });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 /** Parses `w:pPr` into sparse `ParaProps` (the nested `w:rPr` and `w:sectPr` are ignored here). */
 export function parseParagraphProps(pPr: XmlElement | undefined, theme: Theme | undefined): ParaProps {
   const out: ParaProps = {};
@@ -502,6 +559,9 @@ export function parseParagraphProps(pPr: XmlElement | undefined, theme: Theme | 
   const widow = onOff(wChild(pPr, 'widowControl'));
   if (widow !== undefined) out.widowControl = widow;
 
+  const tabs = parseTabStops(wChild(pPr, 'tabs'));
+  if (tabs !== undefined) out.tabStops = tabs;
+
   const numPr = wChild(pPr, 'numPr');
   if (numPr !== undefined) {
     const np: NumPr = {};
@@ -540,6 +600,11 @@ export function mergeParaProps(base: ParaProps, over: ParaProps | undefined): Pa
     if (v === undefined) continue;
     if (key === 'borders') {
       out.borders = { ...(base.borders ?? {}), ...(over.borders ?? {}) };
+    } else if (key === 'tabStops') {
+      const byPos = new Map<number, ParaTab>();
+      for (const t of base.tabStops ?? []) byPos.set(t.positionPt, t);
+      for (const t of over.tabStops ?? []) byPos.set(t.positionPt, t);
+      out.tabStops = [...byPos.values()];
     } else if (key === 'numPr') {
       out.numPr = { ...(base.numPr ?? {}), ...(over.numPr ?? {}) };
     } else {
@@ -756,6 +821,13 @@ export function toParagraphStyle(props: ParaProps): { style: ParagraphStyle; pag
   }
   if (props.borders !== undefined) style.borders = props.borders;
   if (props.direction !== undefined) style.direction = props.direction;
+  if (props.tabStops !== undefined) {
+    const stops: TabStop[] = props.tabStops
+      .filter((t): t is ParaTab & { alignment: TabStop['alignment'] } => t.alignment !== 'clear')
+      .map((t) => ({ positionPt: t.positionPt, alignment: t.alignment, ...(t.leader !== undefined ? { leader: t.leader } : {}) }))
+      .sort((a, b) => a.positionPt - b.positionPt);
+    if (stops.length > 0) style.tabStops = stops;
+  }
 
   const pagination: { -readonly [K in keyof ParagraphPaginationHints]: ParagraphPaginationHints[K] } = {};
   if (props.keepNext) pagination.keepNext = true;

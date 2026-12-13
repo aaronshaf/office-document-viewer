@@ -3,6 +3,7 @@ import {
   parseDocument,
   type OfficeDocumentIR,
 } from '@office-document-viewer/core';
+import type { ParseWorkerRequest, ParseWorkerResponse } from './parseWorker';
 
 /**
  * Where a document comes from. Local files are read in place; URLs are fetched
@@ -66,13 +67,13 @@ export async function loadDocument(
 ): Promise<LoadedDocument> {
   if (source.kind === 'file') {
     const bytes = new Uint8Array(await source.file.arrayBuffer());
-    return { doc: decode(bytes, source.file.name), title: source.file.name };
+    return { doc: await decode(bytes, source.file.name, signal), title: source.file.name };
   }
 
   const url = resolveRemoteUrl(source.raw);
   const bytes = await fetchBytes(url, signal);
   const title = fileNameFromUrl(url);
-  return { doc: decode(bytes, title), title };
+  return { doc: await decode(bytes, title, signal), title };
 }
 
 async function fetchBytes(url: URL, signal: AbortSignal): Promise<Uint8Array> {
@@ -114,10 +115,108 @@ async function fetchBytes(url: URL, signal: AbortSignal): Promise<Uint8Array> {
   return new Uint8Array(await response.arrayBuffer());
 }
 
-function decode(bytes: Uint8Array, name: string): OfficeDocumentIR {
+let nextWorkerRequestId = 1;
+
+function createAbortError(): DOMException {
+  return new DOMException('The operation was aborted.', 'AbortError');
+}
+
+/**
+ * Parses a document off the main thread in a Web Worker, automatically falling back to
+ * main-thread `parseDocument` if Workers are unavailable or fail during startup.
+ */
+export function parseDocumentInWorker(
+  bytes: Uint8Array,
+  signal: AbortSignal,
+): Promise<OfficeDocumentIR> {
+  if (signal.aborted) {
+    return Promise.reject(createAbortError());
+  }
+
+  if (typeof Worker === 'undefined') {
+    return Promise.resolve().then(() => parseDocument(bytes));
+  }
+
+  let worker: Worker;
   try {
-    return parseDocument(bytes);
+    worker = new Worker(new URL('./parseWorker.ts', import.meta.url), { type: 'module' });
+  } catch {
+    return Promise.resolve().then(() => parseDocument(bytes));
+  }
+
+  const id = nextWorkerRequestId++;
+  // Copy into a dedicated ArrayBuffer so transferring it leaves `bytes` intact for fallback.
+  const buffer = new Uint8Array(bytes).buffer;
+
+  return new Promise<OfficeDocumentIR>((resolve, reject) => {
+    let settled = false;
+
+    const cleanup = () => {
+      signal.removeEventListener('abort', onAbort);
+      worker.removeEventListener('message', onMessage);
+      worker.removeEventListener('error', onError);
+      worker.terminate();
+    };
+
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(createAbortError());
+    };
+
+    const onMessage = (event: MessageEvent<ParseWorkerResponse>) => {
+      if (settled || event.data.id !== id) return;
+      settled = true;
+      cleanup();
+      if (event.data.ok) {
+        resolve(event.data.doc);
+      } else if (event.data.code !== null) {
+        reject(new DocumentParseError(event.data.code, event.data.message));
+      } else {
+        reject(new Error(event.data.message));
+      }
+    };
+
+    const onError = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (signal.aborted) {
+        reject(createAbortError());
+        return;
+      }
+      try {
+        resolve(parseDocument(bytes));
+      } catch (error: unknown) {
+        reject(error);
+      }
+    };
+
+    signal.addEventListener('abort', onAbort, { once: true });
+    worker.addEventListener('message', onMessage);
+    worker.addEventListener('error', onError);
+
+    const request: ParseWorkerRequest = { id, bytes: buffer };
+    try {
+      worker.postMessage(request, [buffer]);
+    } catch {
+      onError();
+    }
+  });
+}
+
+async function decode(
+  bytes: Uint8Array,
+  name: string,
+  signal: AbortSignal,
+): Promise<OfficeDocumentIR> {
+  try {
+    return await parseDocumentInWorker(bytes, signal);
   } catch (error: unknown) {
+    if (signal.aborted) {
+      throw error;
+    }
     if (error instanceof DocumentParseError) {
       throw new FriendlyLoadError(
         `"${name}" could not be opened. It is not a valid or supported Office document (${error.message}).`,

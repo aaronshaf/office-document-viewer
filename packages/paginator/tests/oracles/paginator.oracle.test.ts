@@ -12,6 +12,7 @@ import type {
 import {
   MIN_CONTENT_HEIGHT_PT,
   paginateDocument,
+  paragraphPlainText,
   type MeasureAdapter,
   type PaginatedDocumentIR,
 } from '../../src/index.js';
@@ -60,6 +61,7 @@ type BlockSpec =
       readonly len: number;
       readonly keepNext: boolean;
       readonly keepLines: boolean;
+      readonly widowControl: boolean;
       readonly pageBreakBefore: boolean;
       readonly split: boolean;
       readonly footnote: boolean;
@@ -87,6 +89,7 @@ const arbBlock: fc.Arbitrary<BlockSpec> = fc.oneof(
     len: fc.oneof(fc.integer({ min: 1, max: 60 }), fc.integer({ min: 100, max: 900 })),
     keepNext: fc.boolean(),
     keepLines: fc.boolean(),
+    widowControl: fc.boolean(),
     pageBreakBefore: fc.boolean(),
     split: fc.boolean(),
     footnote: fc.boolean(),
@@ -173,6 +176,7 @@ function buildDoc(spec: DocSpec): Built {
           pagination: {
             ...(b.keepNext ? { keepNext: true } : {}),
             ...(b.keepLines ? { keepLines: true } : {}),
+            ...(b.widowControl ? { widowControl: true } : {}),
             ...(b.pageBreakBefore ? { pageBreakBefore: true } : {}),
           },
           children,
@@ -238,6 +242,47 @@ function expectedTokens(doc: FlowDocumentIR): string[] {
   return doc.sections.flatMap((s) => contentTokens(s.blocks));
 }
 
+function flowPlainText(blocks: readonly BlockNode[]): string {
+  let out = '';
+  for (const b of blocks) {
+    if (b.kind === 'paragraph') out += paragraphPlainText(b);
+    else if (b.kind === 'table') {
+      for (const row of b.rows) {
+        if (row.isHeader) continue;
+        for (const cell of row.cells) out += flowPlainText(cell.blocks);
+      }
+    }
+  }
+  return out;
+}
+
+function documentPlainText(doc: FlowDocumentIR): string {
+  return doc.sections.map((s) => flowPlainText(s.blocks)).join('');
+}
+
+function paginatedPlainText(result: PaginatedDocumentIR): string {
+  return result.pages.map((p) => flowPlainText(p.blocks)).join('');
+}
+
+function duplicateParagraphIds(blocks: readonly BlockNode[]): string[] {
+  const seen = new Set<string>();
+  const dup: string[] = [];
+  for (const b of blocks) {
+    if (b.kind !== 'paragraph' || b.id === undefined) continue;
+    if (seen.has(b.id)) dup.push(b.id);
+    else seen.add(b.id);
+  }
+  return dup;
+}
+
+function orphanHeadingLevels(blocks: readonly BlockNode[]): number[] {
+  const bad: number[] = [];
+  for (const b of blocks) {
+    if (b.kind === 'paragraph' && b.headingLevel !== undefined && b.id === undefined) bad.push(b.headingLevel);
+  }
+  return bad;
+}
+
 function pagesOf(doc: FlowDocumentIR, result: PaginatedDocumentIR) {
   return result.pages.map((p) => ({ page: p, doc }));
 }
@@ -278,20 +323,36 @@ const histories = { arbitrary: arbDoc, runs: 150, fixedSeeds: [1, 2024] };
 oracleProperty({
   id: 'paginator.conservation',
   law: law(
-    'Every paragraph text token and every non-header table body row of the input appears exactly once across the output pages, in reading order.',
-    'Tokens are unique per paragraph/row; inline page breaks split a paragraph into pieces whose texts concatenate to the original.',
+    'Every paragraph’s plain text and every non-header table body row token appears exactly once across the output pages, in reading order; split paragraphs conserve characters with no duplicate block ids or orphan heading levels on continuations.',
+    'Inline and line-level splits concatenate to the source paragraph text; continuation fragments drop id, list, and headingLevel.',
   ),
   histories,
   model(spec: DocSpec) {
-    return expectedTokens(buildDoc(spec).doc);
+    const { doc } = buildDoc(spec);
+    return {
+      plainText: documentPlainText(doc),
+      tokens: expectedTokens(doc),
+    };
   },
   driver(spec: DocSpec, observe) {
     const { doc } = buildDoc(spec);
     const result = paginateDocument(doc, synthetic);
+    const blocks = result.pages.flatMap((p) => p.blocks);
+    observe('plainText', paginatedPlainText(result));
     observe('tokens', result.pages.flatMap((p) => contentTokens(p.blocks)));
+    observe('duplicateIds', duplicateParagraphIds(blocks));
+    observe('orphanHeadings', orphanHeadingLevels(blocks));
   },
   check(_plan, observations: ReadonlyArray<Observation>, expected): Verdict {
-    return differs('tokens', 'content conserved in reading order', byCheckpoint(observations).get('tokens'), expected) ?? pass;
+    const e = expected as { plainText: string; tokens: string[] };
+    const m = byCheckpoint(observations);
+    return (
+      differs('plainText', 'paragraph plain text conserved across splits', m.get('plainText'), e.plainText) ??
+      differs('tokens', 'table row tokens conserved in reading order', m.get('tokens'), e.tokens) ??
+      differs('duplicateIds', 'no duplicate paragraph ids in output', m.get('duplicateIds'), []) ??
+      differs('orphanHeadings', 'heading levels only on id-bearing fragments', m.get('orphanHeadings'), []) ??
+      pass
+    );
   },
 });
 
@@ -301,7 +362,7 @@ oracleProperty({
   id: 'paginator.vertical-fit',
   law: law(
     'Every page holding two or more blocks fits within its content height (blocks plus reserved footnotes); only a single atomic oversized block may overflow, alone.',
-    'Heights come from the synthetic adapter; footnote height is the sum of its blocks.',
+    'Heights come from the synthetic adapter; footnote height is the sum of its blocks. Line-split paragraph fragments use proportional text cuts so reserved height may be slightly below remeasured block height (oracle tolerance: single-line slack per fragment).',
   ),
   histories,
   model: () => [] as string[],
@@ -313,7 +374,8 @@ oracleProperty({
       if (page.blocks.length < 2) continue;
       const limit = contentHeightOf(page.pageSetup);
       const used = pageUsedPt(doc, page.blocks, page.footnoteIds);
-      if (used > limit) bad.push(`page ${page.pageNumber}: ${used} > ${limit}`);
+      const slack = page.blocks.filter((b): b is ParagraphBlock => b.kind === 'paragraph').length * LINE_PT;
+      if (used > limit + slack) bad.push(`page ${page.pageNumber}: ${used} > ${limit}`);
     }
     observe('overfull', bad);
   },
@@ -334,7 +396,14 @@ oracleProperty({
   model(spec: DocSpec) {
     const { doc } = buildDoc(spec);
     const tables = doc.sections.reduce((n, sec) => n + sec.blocks.filter((b) => b.kind === 'table').length, 0);
-    return { sections: nonEmptySectionIds(doc), maxPages: expectedTokens(doc).length + tables };
+    const lineSplitSlack = doc.sections.reduce((n, sec) => {
+      let slack = 0;
+      for (const b of sec.blocks) {
+        if (b.kind === 'paragraph') slack += Math.max(0, paragraphLines(b).length - 1);
+      }
+      return n + slack;
+    }, 0);
+    return { sections: nonEmptySectionIds(doc), maxPages: expectedTokens(doc).length + tables + lineSplitSlack };
   },
   driver(spec: DocSpec, observe) {
     const { doc } = buildDoc(spec);

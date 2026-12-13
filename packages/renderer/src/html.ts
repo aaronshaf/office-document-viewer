@@ -33,6 +33,7 @@ export interface RenderOptions {
   readonly mode?: RenderMode;
   readonly theme?: OdvTheme;
   readonly highContrast?: boolean;
+  readonly showMarkup?: boolean;
   readonly assetUrls?: ReadonlyMap<string, string>;
   readonly paginated?: PaginatedDocumentIR;
   readonly fonts?: readonly FontDescriptor[];
@@ -281,6 +282,7 @@ function paragraphStyleCss(style: ParagraphStyle): string {
 interface RenderContext {
   readonly assetUrls: ReadonlyMap<string, string>;
   readonly fonts: readonly FontDescriptor[];
+  readonly showMarkup: boolean;
   readonly pageNumber?: number;
   readonly totalPages?: number;
   outline: OutlineItem[];
@@ -332,6 +334,9 @@ function extractPlainText(nodes: readonly InlineNode[]): string {
       case 'footnoteRef':
         out += node.marker;
         break;
+      case 'math':
+        out += node.fallbackText;
+        break;
       default:
         break;
     }
@@ -346,12 +351,28 @@ function renderInlineNodes(nodes: readonly InlineNode[], ctx: RenderContext): st
 function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
   switch (node.kind) {
     case 'text': {
+      if (node.revision?.kind === 'del' && !ctx.showMarkup) {
+        return '';
+      }
       const css = runStyleCss(node.style, ctx.fonts);
       const dir = dirAttr(node.style.direction);
-      if (css.length > 0 || dir.length > 0) {
-        return `<span${dir}${cssDeclAttr(css)}>${escapeHtml(node.text)}</span>`;
+      const escaped = escapeHtml(node.text);
+      const inner =
+        css.length > 0 || dir.length > 0
+          ? `<span${dir}${cssDeclAttr(css)}>${escaped}</span>`
+          : escaped;
+      if (node.revision !== undefined && ctx.showMarkup) {
+        const tag = node.revision.kind === 'del' ? 'del' : 'ins';
+        const meta = [
+          node.revision.kind === 'del' ? 'Deleted' : 'Inserted',
+          node.revision.author ? `by ${node.revision.author}` : '',
+          node.revision.date ? `(${node.revision.date})` : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        return `<${tag} class="odv-${tag}" title="${escapeAttr(meta)}">${inner}</${tag}>`;
       }
-      return escapeHtml(node.text);
+      return inner;
     }
     case 'break':
       if (node.breakType === 'line') {
@@ -415,6 +436,11 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
     }
     case 'bookmark':
       return `<span class="odv-bookmark" id="${escapeAttr(node.name)}"></span>`;
+    case 'math': {
+      const cls = node.display === 'block' ? 'odv-math odv-math-block' : 'odv-math';
+      const tag = node.display === 'block' ? 'div' : 'span';
+      return `<${tag} class="${cls}" aria-label="${escapeAttr(node.fallbackText)}">${node.mathml}</${tag}>`;
+    }
     default: {
       const _exhaustive: never = node;
       return _exhaustive;
@@ -440,15 +466,27 @@ function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
 }
 
 function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderContext): string {
-  const colgroup = table.columnWidthsPt.length
+  const hasExplicitCols = table.columnWidthsPt.some((w) => w > 0);
+  const colgroup = hasExplicitCols
     ? `<colgroup>${table.columnWidthsPt
-        .map((w) => `<col${styleAttr({ width: pt(w) })} />`)
+        .map((w) => (w > 0 ? `<col${styleAttr({ width: pt(w) })} />` : '<col />'))
         .join('')}</colgroup>`
     : '';
 
   const tableStyle: Record<string, string | undefined> = {};
-  if (table.widthPt !== undefined) {
+  if (table.widthPct !== undefined) {
+    tableStyle['width'] = `${table.widthPct}%`;
+  } else if (table.widthPt !== undefined) {
     tableStyle['width'] = pt(table.widthPt);
+  }
+  if (table.alignment === 'center') {
+    tableStyle['margin-left'] = 'auto';
+    tableStyle['margin-right'] = 'auto';
+  } else if (table.alignment === 'right') {
+    tableStyle['margin-left'] = 'auto';
+    tableStyle['margin-right'] = '0';
+  } else if (table.indentPt !== undefined && table.indentPt > 0) {
+    tableStyle['margin-left'] = pt(table.indentPt);
   }
   const borderCss = bordersToCss(table.borders);
   if (borderCss) {
@@ -904,6 +942,7 @@ function createContext(doc: OfficeDocumentIR, options: RenderOptions): RenderCon
   return {
     assetUrls: options.assetUrls ?? new Map(),
     fonts: options.fonts ?? doc.fonts,
+    showMarkup: options.showMarkup ?? false,
     outline: [],
     headingSlugCounts: new Map(),
   };

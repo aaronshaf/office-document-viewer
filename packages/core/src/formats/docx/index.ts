@@ -11,6 +11,7 @@ import { collectIRViolations, IRValidationError } from '../../ir/validate.js';
 import type {
   AssetEntry,
   BlockNode,
+  CommentEntry,
   DocumentMetadata,
   DocumentSection,
   FlowDocumentIR,
@@ -205,6 +206,29 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
   loadNotes('/footnotes', 'word/footnotes.xml', 'footnote');
   loadNotes('/endnotes', 'word/endnotes.xml', 'endnote');
 
+  // ---- comments -------------------------------------------------------
+  const comments: Record<string, CommentEntry> = {};
+  optional(partOf(archive, mainRels, '/comments', 'word/comments.xml'), (xml, p) => {
+    const root = parseXml(xml, p);
+    for (const c of childElements(root, NS.w, 'comment')) {
+      const id = wAttr(c, 'id');
+      if (id === undefined) continue;
+      const author = wAttr(c, 'author');
+      const date = wAttr(c, 'date');
+      const text = childElements(c, NS.w, 'p')
+        .map((para) => wText(para))
+        .join('\n')
+        .trim();
+      comments[id] = {
+        id,
+        text,
+        ...(author !== undefined && author !== '' ? { author } : {}),
+        ...(date !== undefined && date !== '' ? { date } : {}),
+      };
+    }
+    return undefined;
+  });
+
   // ---- metadata -------------------------------------------------------
   const metadata = readMetadata(archive, rootRels, styles, diagnostics);
 
@@ -236,6 +260,7 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
     diagnostics: [],
     sections,
     footnotes,
+    ...(Object.keys(comments).length > 0 ? { comments } : {}),
   };
 
   const violations = collectIRViolations(draft);
@@ -246,6 +271,19 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
   return { ...draft, diagnostics: diagnostics.toArray() };
 }
 
+/** Concatenates `w:t` text beneath `el` (comment paragraphs). */
+function wText(el: XmlElement): string {
+  let out = '';
+  for (const child of el.children) {
+    if (child.type !== 'element') continue;
+    if (child.ns === NS.w && child.localName === 't') out += textContent(child);
+    else if (child.ns === NS.w && child.localName === 'tab') out += '\t';
+    else if (child.ns === NS.w && (child.localName === 'br' || child.localName === 'cr')) out += '\n';
+    else if (child.ns === NS.w) out += wText(child);
+  }
+  return out;
+}
+
 function collectText(blocks: readonly BlockNode[] | undefined, detector: ScriptDetector): void {
   if (blocks === undefined) return;
   const inline = (nodes: readonly InlineNode[]): void => {
@@ -253,6 +291,7 @@ function collectText(blocks: readonly BlockNode[] | undefined, detector: ScriptD
       if (n.kind === 'text') detector.add(n.text);
       else if (n.kind === 'hyperlink') inline(n.children);
       else if (n.kind === 'field') detector.add(n.fallbackText);
+      else if (n.kind === 'math') detector.add(n.fallbackText);
     }
   };
   for (const b of blocks) {

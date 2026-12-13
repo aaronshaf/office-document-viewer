@@ -9,6 +9,7 @@ import type {
   TableRow,
 } from '@office-document-viewer/core';
 import type { MeasureAdapter, PaginatedDocumentIR, PaginatedPage } from './types.js';
+import { splitParagraphAtLines } from './splitParagraph.js';
 
 /** Safety floor for the usable content height of a page (1 inch). */
 export const MIN_CONTENT_HEIGHT_PT = 72;
@@ -214,6 +215,8 @@ function paginateSection(
     fnIds = fnIds.concat(ids);
   };
 
+  const MAX_PARAGRAPH_SPLITS = 512;
+
   const placeAtomic = (block: BlockNode, h: number): void => {
     const refs: string[] = [];
     collectBlockFootnotes(block, refs);
@@ -224,6 +227,90 @@ function paginateSection(
       fresh = freshFootnotes(refs, new Set(fnIds));
     }
     commit(block, h, fresh.ids, fresh.height);
+  };
+
+  const paragraphFits = (paragraph: ParagraphBlock, h: number): boolean => {
+    const refs: string[] = [];
+    collectBlockFootnotes(paragraph, refs);
+    const fresh = freshFootnotes(refs, new Set(fnIds));
+    return used + fnUsed + h + fresh.height <= contentH;
+  };
+
+  const commitParagraph = (paragraph: ParagraphBlock, h: number): void => {
+    const refs: string[] = [];
+    collectBlockFootnotes(paragraph, refs);
+    const fresh = freshFootnotes(refs, new Set(fnIds));
+    commit(paragraph, h, fresh.ids, fresh.height);
+  };
+
+  const placeParagraph = (paragraph: ParagraphBlock): void => {
+    if (paragraph.pagination.pageBreakBefore === true) pending = true;
+    let work = paragraph;
+    let splits = 0;
+
+    while (true) {
+      if (pending) flush();
+      const h = blockH(work);
+      if (paragraphFits(work, h)) {
+        commitParagraph(work, h);
+        return;
+      }
+
+      const wasEmpty = blocks.length === 0;
+      if (work.pagination.keepLines === true) {
+        if (wasEmpty) {
+          placeAtomic(work, h);
+          return;
+        }
+        flush();
+        continue;
+      }
+
+      const lineHeights = measure.measureParagraphLineHeightsPt(work, contentW);
+      const spaceBefore = work.style.spaceBeforePt ?? 0;
+      const remainingForLines = contentH - used - fnUsed - spaceBefore;
+      const k = planParagraphSplit(lineHeights, remainingForLines, work.pagination);
+
+      if (k <= 0 || k >= lineHeights.length) {
+        if (wasEmpty) {
+          placeAtomic(work, h);
+          return;
+        }
+        flush();
+        continue;
+      }
+
+      const minLines = work.pagination.widowControl === false ? 1 : 2;
+      let placed: { readonly head: ParagraphBlock; readonly tail: ParagraphBlock } | null = null;
+      for (let tryK = k; tryK >= minLines; tryK--) {
+        const pieces = splitParagraphAtLines(work, tryK, lineHeights.length);
+        if (pieces === null) continue;
+        const [head, tail] = pieces;
+        const headH = blockH(head);
+        if (paragraphFits(head, headH)) {
+          placed = { head, tail };
+          break;
+        }
+      }
+      if (placed === null) {
+        if (wasEmpty) {
+          placeAtomic(work, h);
+          return;
+        }
+        flush();
+        continue;
+      }
+
+      splits++;
+      if (splits > MAX_PARAGRAPH_SPLITS) {
+        placeAtomic(work, h);
+        return;
+      }
+
+      commitParagraph(placed.head, blockH(placed.head));
+      flush();
+      work = placed.tail;
+    }
   };
 
   const placeTable = (table: TableBlock): void => {
@@ -301,8 +388,9 @@ function paginateSection(
       pending = true;
     } else if (block.kind === 'table') {
       placeTable(block);
+    } else if (block.kind === 'paragraph') {
+      placeParagraph(block);
     } else {
-      if (block.pagination.pageBreakBefore === true) pending = true;
       placeAtomic(block, blockH(block));
     }
   };
@@ -367,7 +455,8 @@ function paginateSection(
 
 /**
  * Splits a flow document into physical pages. Pure and DOM-free: all geometry comes from the
- * injected {@link MeasureAdapter}. Paragraphs are atomic except at inline page breaks; tables
+ * injected {@link MeasureAdapter}. Paragraphs split at line boundaries (keepLines, widowControl)
+ * and at inline page breaks; tables
  * split between rows (rows are never divided, so `cantSplit` always holds) and repeat their
  * leading `isHeader` rows on every continuation page.
  */

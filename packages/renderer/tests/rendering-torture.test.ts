@@ -550,4 +550,59 @@ describe('rendering torture suite', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('renders MathNode as native MathML and includes fallback text in headings', () => {
+    const mathml = '<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mfrac><mn>1</mn><mn>2</mn></mfrac></math>';
+    const doc = flowDoc([
+      para('', {}, [
+        { kind: 'math', display: 'block', mathml, fallbackText: '1/2' },
+      ]),
+    ]);
+    const { html } = renderDocumentToHtml(doc);
+    expect(html).toContain('<div class="odv-math odv-math-block" aria-label="1/2">');
+    expect(html).toContain('<mfrac><mn>1</mn><mn>2</mn></mfrac>');
+  });
+
+  it('hides deleted tracked changes in Final mode and renders <ins>/<del> when showMarkup is true', () => {
+    const doc = flowDoc([
+      para('', {}, [
+        { kind: 'text', text: 'Keep ', style: {} },
+        { kind: 'text', text: 'old', style: {}, revision: { kind: 'del', author: 'Alice' } },
+        { kind: 'text', text: 'new', style: {}, revision: { kind: 'ins', author: 'Bob' } },
+      ]),
+    ]);
+    const finalRes = renderDocumentToHtml(doc);
+    expect(finalRes.html).toContain('Keep ');
+    expect(finalRes.html).toContain('new');
+    expect(finalRes.html).not.toContain('old');
+
+    const markupRes = renderDocumentToHtml(doc, { showMarkup: true });
+    expect(markupRes.html).toContain('<del class="odv-del" title="Deleted by Alice">old</del>');
+    expect(markupRes.html).toContain('<ins class="odv-ins" title="Inserted by Bob">new</ins>');
+  });
+
+  it('renders centered percentage-width tables without emitting 0pt <col> widths', () => {
+    const doc = flowDoc([
+      {
+        kind: 'table',
+        widthPct: 80,
+        alignment: 'center',
+        columnWidthsPt: [0, 0],
+        rows: [
+          {
+            isHeader: false,
+            cantSplit: false,
+            cells: [
+              { colSpan: 1, rowSpan: 1, blocks: [para('A')] },
+              { colSpan: 1, rowSpan: 1, blocks: [para('B')] },
+            ],
+          },
+        ],
+      },
+    ]);
+    const { html } = renderDocumentToHtml(doc);
+    expect(html).toContain('width: 80%');
+    expect(html).toContain('margin-left: auto; margin-right: auto');
+    expect(html).not.toContain('width: 0pt');
+  });
 });

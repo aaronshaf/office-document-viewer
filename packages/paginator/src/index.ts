@@ -7,6 +7,7 @@ export {
   type ContentBox,
 } from './paginate.js';
 export { createHeuristicMeasureAdapter } from './heuristicMeasure.js';
+export { paragraphPlainText, splitParagraphAtLines } from './splitParagraph.js';
 export {
   createDomMeasureAdapter,
   pxToPt,

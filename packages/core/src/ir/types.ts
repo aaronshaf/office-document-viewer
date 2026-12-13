@@ -99,10 +99,18 @@ export interface RunStyle {
   readonly direction?: 'ltr' | 'rtl';
 }
 
+export interface RunRevision {
+  readonly kind: 'ins' | 'del';
+  readonly author?: string;
+  readonly date?: string;
+}
+
 export interface TextRunNode {
   readonly kind: 'text';
   readonly text: string;
   readonly style: RunStyle;
+  /** Tracked change (`w:ins` / `w:del`) this run belongs to. */
+  readonly revision?: RunRevision;
 }
 
 export interface BreakNode {
@@ -151,6 +159,16 @@ export interface BookmarkNode {
   readonly name: string;
 }
 
+/** Math converted from OMML to a sanitized, self-contained MathML string (no scripts, no foreign markup). */
+export interface MathNode {
+  readonly kind: 'math';
+  readonly display: 'inline' | 'block';
+  /** `<math xmlns="http://www.w3.org/1998/Math/MathML" display="...">…</math>` */
+  readonly mathml: string;
+  /** Readable plain-text rendering for fallback / search. */
+  readonly fallbackText: string;
+}
+
 export type InlineNode =
   | TextRunNode
   | BreakNode
@@ -159,13 +177,20 @@ export type InlineNode =
   | ImageNode
   | FieldNode
   | FootnoteRefNode
-  | BookmarkNode;
+  | BookmarkNode
+  | MathNode;
 
 export interface ParagraphPaginationHints {
   readonly keepNext?: boolean;
   readonly keepLines?: boolean;
   readonly pageBreakBefore?: boolean;
   readonly widowControl?: boolean;
+}
+
+export interface TabStop {
+  readonly positionPt: number;
+  readonly alignment: 'left' | 'center' | 'right' | 'decimal';
+  readonly leader?: 'none' | 'dot' | 'hyphen' | 'underscore';
 }
 
 export interface ParagraphStyle {
@@ -180,6 +205,7 @@ export interface ParagraphStyle {
   readonly backgroundColor?: string;
   readonly borders?: BoxBorders;
   readonly direction?: 'ltr' | 'rtl';
+  readonly tabStops?: readonly TabStop[];
 }
 
 export interface ListItemMeta {
@@ -222,6 +248,11 @@ export interface TableBlock {
   readonly kind: 'table';
   readonly id?: string;
   readonly widthPt?: number;
+  /** Preferred table width as a percentage of the available width (0..100). */
+  readonly widthPct?: number;
+  readonly alignment?: 'left' | 'center' | 'right';
+  /** Leading indent (`w:tblInd`) in pt. */
+  readonly indentPt?: number;
   readonly columnWidthsPt: readonly number[];
   readonly borders?: BoxBorders;
   readonly rows: readonly TableRow[];
@@ -275,10 +306,18 @@ interface BaseDocumentIR {
   readonly diagnostics: readonly Diagnostic[];
 }
 
+export interface CommentEntry {
+  readonly id: string;
+  readonly author?: string;
+  readonly date?: string;
+  readonly text: string;
+}
+
 export interface FlowDocumentIR extends BaseDocumentIR {
   readonly kind: 'flow';
   readonly sections: readonly DocumentSection[];
   readonly footnotes: Readonly<Record<string, FootnoteEntry>>;
+  readonly comments?: Readonly<Record<string, CommentEntry>>;
 }
 
 export interface SlideElement {

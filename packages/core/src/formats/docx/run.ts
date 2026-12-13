@@ -1,4 +1,4 @@
-import type { ImageNode, InlineNode, RunStyle } from '../../ir/types.js';
+import type { ImageNode, InlineNode, RunRevision, RunStyle } from '../../ir/types.js';
 import { findDescendant, getAttr, textContent, type XmlElement } from '../../xml/parser.js';
 import { NS } from '../../xml/namespaces.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
@@ -11,6 +11,8 @@ import { parseRunProps, resolveRunStyle } from './styles.js';
 /** Per-paragraph state shared with runs. */
 export interface ParagraphState {
   readonly styleId: string | undefined;
+  /** Active tracked change (`w:ins` / `w:del`) while its children are parsed. */
+  revision?: RunRevision | undefined;
 }
 
 const CJK_RE = /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF\u{20000}-\u{2FFFF}]/u;
@@ -72,6 +74,7 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
       kind: 'text',
       text,
       style: styleForText(resolved.style, text, resolved.eastAsiaFont, resolved.csFont),
+      ...(ps.revision !== undefined ? { revision: ps.revision } : {}),
     });
   };
 
@@ -88,6 +91,7 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
 
       switch (child.localName) {
         case 't':
+        case 'delText':
           buffer += textContent(child);
           break;
         case 'tab':
@@ -157,7 +161,6 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
           break;
         // Properties and markers that carry no renderable content.
         case 'rPr':
-        case 'delText':
         case 'delInstrText':
         case 'lastRenderedPageBreak':
         case 'footnoteRef':

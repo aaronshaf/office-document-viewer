@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { OfficeDocumentIR } from '@office-document-viewer/core';
+import { DocumentLoadCoordinator, type OfficeDocumentIR } from '@office-document-viewer/core';
 import { Landing } from './components/Landing';
 import { Viewer } from './components/Viewer';
 import {
@@ -41,36 +41,34 @@ function errorMessage(error: unknown): string {
   return 'Something went wrong while opening this document. Try another file.';
 }
 
+function createCoordinator(): DocumentLoadCoordinator<DocumentSource> {
+  return new DocumentLoadCoordinator<DocumentSource>(async (source, signal) => {
+    const { doc } = await loadDocument(source, signal as AbortSignal);
+    return doc;
+  });
+}
+
 export function App() {
   const [phase, setPhase] = useState<Phase>({ kind: 'landing', error: null });
-  const controllerRef = useRef<AbortController | null>(null);
+  const coordinatorRef = useRef<DocumentLoadCoordinator<DocumentSource> | null>(null);
+  const titlesRef = useRef(new Map<number, string>());
+
+  const getCoordinator = useCallback(() => {
+    if (coordinatorRef.current === null) {
+      coordinatorRef.current = createCoordinator();
+    }
+    return coordinatorRef.current;
+  }, []);
 
   const cancelPending = useCallback(() => {
-    controllerRef.current?.abort();
-    controllerRef.current = null;
+    coordinatorRef.current?.cancel();
   }, []);
 
   const open = useCallback(
     (source: DocumentSource) => {
-      cancelPending();
-      const controller = new AbortController();
-      controllerRef.current = controller;
-      setPhase({ kind: 'loading', label: `Opening ${describeSource(source)}…` });
-
-      loadDocument(source, controller.signal).then(
-        ({ doc, title }) => {
-          if (!controller.signal.aborted) {
-            setPhase({ kind: 'ready', doc, title });
-          }
-        },
-        (error: unknown) => {
-          if (!controller.signal.aborted) {
-            setPhase({ kind: 'landing', error: errorMessage(error) });
-          }
-        },
-      );
+      void getCoordinator().load(source);
     },
-    [cancelPending],
+    [getCoordinator],
   );
 
   const openRemote = useCallback(
@@ -90,34 +88,64 @@ export function App() {
   );
 
   const closeDocument = useCallback(() => {
-    cancelPending();
     writeFileParam(null);
-    setPhase({ kind: 'landing', error: null });
+    cancelPending();
   }, [cancelPending]);
 
-  // Load `?file=` on start, and keep the view in step with browser back/forward.
+  // Subscribe to the load coordinator, load `?file=` on start, and sync with browser back/forward.
   useEffect(() => {
+    const coordinator = getCoordinator();
+    const titles = titlesRef.current;
+
+    const unsubscribe = coordinator.subscribe((state) => {
+      switch (state.status) {
+        case 'idle':
+          setPhase({ kind: 'landing', error: null });
+          break;
+        case 'loading': {
+          const title = describeSource(state.source);
+          titles.set(state.requestId, title);
+          setPhase({ kind: 'loading', label: `Opening ${title}…` });
+          break;
+        }
+        case 'ready': {
+          const title = titles.get(state.requestId) ?? 'Document';
+          titles.delete(state.requestId);
+          setPhase({ kind: 'ready', doc: state.document, title });
+          break;
+        }
+        case 'error':
+          titles.delete(state.requestId);
+          setPhase({ kind: 'landing', error: errorMessage(state.error) });
+          break;
+      }
+    });
+
     const initial = readFileParam();
     if (initial !== null) {
-      open({ kind: 'url', raw: initial });
+      void coordinator.load({ kind: 'url', raw: initial });
     }
 
     const onPopState = () => {
       const raw = readFileParam();
       if (raw !== null) {
-        open({ kind: 'url', raw });
+        void coordinator.load({ kind: 'url', raw });
       } else {
-        cancelPending();
-        setPhase({ kind: 'landing', error: null });
+        coordinator.cancel();
       }
     };
 
     window.addEventListener('popstate', onPopState);
     return () => {
       window.removeEventListener('popstate', onPopState);
-      cancelPending();
+      unsubscribe();
+      coordinator.dispose();
+      if (coordinatorRef.current === coordinator) {
+        coordinatorRef.current = null;
+      }
+      titles.clear();
     };
-  }, [open, cancelPending]);
+  }, [getCoordinator]);
 
   if (phase.kind === 'ready') {
     return <Viewer doc={phase.doc} title={phase.title} onClose={closeDocument} />;

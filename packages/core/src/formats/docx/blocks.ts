@@ -3,6 +3,7 @@ import { NS } from '../../xml/namespaces.js';
 import type { XmlElement } from '../../xml/parser.js';
 import { wChild } from '../ooxml/wml.js';
 import type { DocxContext } from './context.js';
+import { convertMathElement } from './math.js';
 import { parseParagraph } from './paragraph.js';
 import { pickAlternateContent } from './run.js';
 import { parseTable } from './table.js';
@@ -41,6 +42,13 @@ export function parseBlockElement(el: XmlElement, ctx: DocxContext, sink: BlockS
   if (el.ns === NS.mc && el.localName === 'AlternateContent') {
     const branch = pickAlternateContent(el);
     if (branch) parseBlockChildren(branch, ctx, sink);
+    return;
+  }
+  if (el.ns === NS.m) {
+    const maths = convertMathElement(el);
+    if (maths.length > 0) {
+      sink.blocks.push({ kind: 'paragraph', style: { spaceBeforePt: 0, spaceAfterPt: 0 }, pagination: { widowControl: true }, children: maths });
+    }
     return;
   }
   if (el.ns !== NS.w) {

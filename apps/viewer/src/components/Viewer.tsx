@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { OfficeDocumentIR } from '@office-document-viewer/core';
 import { mountDocument, type OutlineItem, type RenderMode } from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
 import { clearHighlights, findMatches, paintHighlights } from '../lib/find';
 import { Inspector } from './Inspector';
 
-const ZOOM_STEPS = [50, 75, 90, 100, 115, 125, 150, 175, 200] as const;
-const DEFAULT_ZOOM_INDEX = ZOOM_STEPS.indexOf(100);
+const ZOOM_STEPS = [40, 50, 75, 90, 100, 115, 125, 150, 175, 200] as const;
+const MIN_ZOOM: number = ZOOM_STEPS[0];
+const MAX_ZOOM: number = ZOOM_STEPS[ZOOM_STEPS.length - 1] ?? 200;
+const DEFAULT_ZOOM = 100;
 
 export interface ViewerProps {
   readonly doc: OfficeDocumentIR;
@@ -16,20 +18,65 @@ export interface ViewerProps {
 
 export function Viewer({ doc, title, onClose }: ViewerProps) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const workspaceRef = useRef<HTMLElement>(null);
+  const findInputRef = useRef<HTMLInputElement>(null);
   const matchesRef = useRef<Range[]>([]);
+  const activeSlideRef = useRef(0);
+
+  const isPresentation = doc.kind === 'presentation';
 
   const [mode, setMode] = useState<RenderMode>('page-sheet');
   const [highContrast, setHighContrast] = useState(false);
-  const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM_INDEX);
+  const [fitToWidth, setFitToWidth] = useState(isPresentation);
+  const [manualZoom, setManualZoom] = useState(DEFAULT_ZOOM);
+  const [fitZoom, setFitZoom] = useState(DEFAULT_ZOOM);
   const [outlineOpen, setOutlineOpen] = useState(true);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [outline, setOutline] = useState<readonly OutlineItem[]>([]);
+  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [findQuery, setFindQuery] = useState('');
   const [matchIndex, setMatchIndex] = useState(-1);
   const [matchCount, setMatchCount] = useState(0);
 
-  const zoom = ZOOM_STEPS[zoomIndex] ?? 100;
+  const zoom = fitToWidth ? fitZoom : manualZoom;
+
+  useEffect(() => {
+    setFitToWidth(doc.kind === 'presentation');
+    setManualZoom(DEFAULT_ZOOM);
+    activeSlideRef.current = 0;
+    setActiveSlideIndex(0);
+  }, [doc]);
+
+  // Compute Fit-to-Width zoom whenever the workspace resizes or the document changes.
+  useEffect(() => {
+    const workspace = workspaceRef.current;
+    if (!workspace) {
+      return undefined;
+    }
+
+    const widthPt =
+      doc.kind === 'presentation'
+        ? doc.slideWidthPt
+        : (doc.sections[0]?.pageSetup.widthPt ?? 612);
+    const targetWidthPx = Math.max(1, widthPt * (96 / 72));
+
+    const updateFitZoom = () => {
+      const workspaceWidth = workspace.clientWidth;
+      if (workspaceWidth <= 0) {
+        return;
+      }
+      const raw = Math.floor(((workspaceWidth - 64) / targetWidthPx) * 100);
+      setFitZoom(Math.max(40, Math.min(150, raw)));
+    };
+
+    updateFitZoom();
+    const observer = new ResizeObserver(updateFitZoom);
+    observer.observe(workspace);
+    return () => {
+      observer.disconnect();
+    };
+  }, [doc]);
 
   // Mount the document. Disposing on cleanup releases every blob URL the renderer created.
   useEffect(() => {
@@ -108,6 +155,72 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
     target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
+  const jumpToSlide = useCallback(
+    (index: number) => {
+      if (doc.kind !== 'presentation' || doc.slides.length === 0) {
+        return;
+      }
+      const clamped = Math.max(0, Math.min(doc.slides.length - 1, index));
+      activeSlideRef.current = clamped;
+      setActiveSlideIndex(clamped);
+      const target = stageRef.current?.querySelector<HTMLElement>(
+        `section.odv-slide[data-slide-index="${clamped}"]`,
+      );
+      target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    },
+    [doc],
+  );
+
+  // Global keyboard shortcuts: Cmd/Ctrl+F, Escape for Inspector, and presentation slide navigation.
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        findInputRef.current?.focus();
+        findInputRef.current?.select();
+        return;
+      }
+
+      if (event.key === 'Escape') {
+        if (document.activeElement !== findInputRef.current && inspectorOpen) {
+          setInspectorOpen(false);
+        }
+        return;
+      }
+
+      if (
+        doc.kind === 'presentation' &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        const target = event.target as HTMLElement | null;
+        const tag = target?.tagName;
+        const isEditable =
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          target?.isContentEditable === true;
+        if (isEditable) {
+          return;
+        }
+
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'PageDown') {
+          event.preventDefault();
+          jumpToSlide(activeSlideRef.current + 1);
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp' || event.key === 'PageUp') {
+          event.preventDefault();
+          jumpToSlide(activeSlideRef.current - 1);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [doc.kind, inspectorOpen, jumpToSlide]);
+
   const handleFindKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
       event.preventDefault();
@@ -139,40 +252,47 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
           {title}
         </h1>
 
-        <div className={styles.toolbarGroup} role="group" aria-label="Layout">
-          <button
-            type="button"
-            className={styles.button}
-            aria-pressed={mode === 'page-sheet'}
-            onClick={() => setMode('page-sheet')}
-          >
-            Page-Sheet
-          </button>
-          <button
-            type="button"
-            className={styles.button}
-            aria-pressed={mode === 'paginated'}
-            onClick={() => setMode('paginated')}
-          >
-            Paginated
-          </button>
-          <button
-            type="button"
-            className={styles.button}
-            aria-pressed={mode === 'reflow'}
-            onClick={() => setMode('reflow')}
-          >
-            Reflow
-          </button>
-        </div>
+        {!isPresentation && (
+          <div className={styles.toolbarGroup} role="group" aria-label="Layout">
+            <button
+              type="button"
+              className={styles.button}
+              aria-pressed={mode === 'page-sheet'}
+              onClick={() => setMode('page-sheet')}
+            >
+              Page-Sheet
+            </button>
+            <button
+              type="button"
+              className={styles.button}
+              aria-pressed={mode === 'paginated'}
+              onClick={() => setMode('paginated')}
+            >
+              Paginated
+            </button>
+            <button
+              type="button"
+              className={styles.button}
+              aria-pressed={mode === 'reflow'}
+              onClick={() => setMode('reflow')}
+            >
+              Reflow
+            </button>
+          </div>
+        )}
 
         <div className={styles.toolbarGroup} role="group" aria-label="Zoom">
           <button
             type="button"
             className={styles.button}
             aria-label="Zoom out"
-            disabled={zoomIndex === 0}
-            onClick={() => setZoomIndex((index) => Math.max(0, index - 1))}
+            disabled={!fitToWidth && manualZoom <= MIN_ZOOM}
+            onClick={() => {
+              const next =
+                [...ZOOM_STEPS].reverse().find((step) => step < zoom) ?? MIN_ZOOM;
+              setFitToWidth(false);
+              setManualZoom(next);
+            }}
           >
             -
           </button>
@@ -180,7 +300,10 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
             type="button"
             className={`${styles.button} ${styles.zoomReadout}`}
             aria-label={`Reset zoom to 100%, currently ${zoom}%`}
-            onClick={() => setZoomIndex(DEFAULT_ZOOM_INDEX)}
+            onClick={() => {
+              setFitToWidth(false);
+              setManualZoom(DEFAULT_ZOOM);
+            }}
           >
             {zoom}%
           </button>
@@ -188,10 +311,23 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
             type="button"
             className={styles.button}
             aria-label="Zoom in"
-            disabled={zoomIndex === ZOOM_STEPS.length - 1}
-            onClick={() => setZoomIndex((index) => Math.min(ZOOM_STEPS.length - 1, index + 1))}
+            disabled={!fitToWidth && manualZoom >= MAX_ZOOM}
+            onClick={() => {
+              const next =
+                ZOOM_STEPS.find((step) => step > zoom) ?? MAX_ZOOM;
+              setFitToWidth(false);
+              setManualZoom(next);
+            }}
           >
             +
+          </button>
+          <button
+            type="button"
+            className={styles.button}
+            aria-pressed={fitToWidth}
+            onClick={() => setFitToWidth((on) => !on)}
+          >
+            Fit
           </button>
         </div>
 
@@ -205,6 +341,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
             Outline
           </button>
           <input
+            ref={findInputRef}
             type="search"
             className={styles.findInput}
             placeholder="Find in document"
@@ -263,7 +400,9 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
         {outlineOpen && (
           <aside className={`${styles.sidebar} no-print`} aria-label="Document outline">
             <div className={styles.panelHeader}>
-              <h2 className={styles.panelTitle}>Outline</h2>
+              <h2 className={styles.panelTitle}>
+                {isPresentation ? `Slides (${doc.slides.length})` : 'Outline'}
+              </h2>
               <button
                 type="button"
                 className={styles.button}
@@ -273,7 +412,30 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
                 ×
               </button>
             </div>
-            {outline.length === 0 ? (
+            {isPresentation ? (
+              doc.slides.length === 0 ? (
+                <p className={styles.muted}>This presentation has no slides.</p>
+              ) : (
+                <ul className={styles.outlineList}>
+                  {doc.slides.map((slide) => {
+                    const slideLabel = `${slide.index + 1}. ${slide.title?.trim() || `Slide ${slide.index + 1}`}`;
+                    return (
+                      <li key={slide.index}>
+                        <button
+                          type="button"
+                          className={styles.outlineButton}
+                          aria-current={activeSlideIndex === slide.index ? 'true' : undefined}
+                          title={slideLabel}
+                          onClick={() => jumpToSlide(slide.index)}
+                        >
+                          {slideLabel}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )
+            ) : outline.length === 0 ? (
               <p className={styles.muted}>This document has no headings.</p>
             ) : (
               <ul className={styles.outlineList}>
@@ -294,7 +456,7 @@ export function Viewer({ doc, title, onClose }: ViewerProps) {
           </aside>
         )}
 
-        <main className={styles.workspace} aria-label="Document" tabIndex={0}>
+        <main ref={workspaceRef} className={styles.workspace} aria-label="Document" tabIndex={0}>
           {renderError !== null && (
             <div role="alert" className={styles.alert}>
               {renderError}

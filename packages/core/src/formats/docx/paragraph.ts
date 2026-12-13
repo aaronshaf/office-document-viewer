@@ -1,10 +1,11 @@
-import type { BlockNode, BorderEdge, InlineNode, ParagraphBlock, RunStyle } from '../../ir/types.js';
+import type { BlockNode, BorderEdge, InlineNode, ParagraphBlock, RunRevision, RunStyle } from '../../ir/types.js';
 import { sanitizeHref } from '../../security/sanitize.js';
 import { NS } from '../../xml/namespaces.js';
 import { getAttr, getAttrLocal, type XmlElement } from '../../xml/parser.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
 import type { DocxContext } from './context.js';
 import { emitInline, flushSwallowingFields, parseFieldInstruction, textOfNodes } from './fields.js';
+import { convertMathElement } from './math.js';
 import { type ParagraphState, parseRun, pickAlternateContent } from './run.js';
 import { headingLevelOf, parseParagraphProps, resolveParagraphProps, toParagraphStyle } from './styles.js';
 
@@ -18,7 +19,6 @@ const SILENT_SKIP: ReadonlySet<string> = new Set([
   'commentRangeEnd',
   'sdtPr',
   'sdtEndPr',
-  'del',
   'moveFrom',
   'moveFromRangeStart',
   'moveFromRangeEnd',
@@ -29,7 +29,7 @@ const SILENT_SKIP: ReadonlySet<string> = new Set([
   'rPr',
 ]);
 
-const RECURSE: ReadonlySet<string> = new Set(['ins', 'moveTo', 'smartTag', 'customXml', 'dir', 'bdo']);
+const RECURSE: ReadonlySet<string> = new Set(['moveTo', 'smartTag', 'customXml', 'dir', 'bdo']);
 
 function parseHyperlink(el: XmlElement, ctx: DocxContext, ps: ParagraphState, out: InlineNode[]): void {
   const children: InlineNode[] = [];
@@ -102,11 +102,32 @@ function parseInlineElement(el: XmlElement, ctx: DocxContext, ps: ParagraphState
     if (branch) parseInlineChildren(branch, ctx, ps, out);
     return;
   }
+  if (el.ns === NS.m) {
+    for (const math of convertMathElement(el)) emitInline(ctx, out, math);
+    return;
+  }
   if (el.ns !== NS.w) {
     ctx.diagnostics.info('UNSUPPORTED_ELEMENT', ctx.partPath, 'Unsupported inline element was skipped', el.qname);
     return;
   }
   const name = el.localName;
+  if (name === 'ins' || name === 'del') {
+    const author = wAttr(el, 'author');
+    const date = wAttr(el, 'date');
+    const revision: RunRevision = {
+      kind: name,
+      ...(author !== undefined && author !== '' ? { author } : {}),
+      ...(date !== undefined && date !== '' ? { date } : {}),
+    };
+    const saved = ps.revision;
+    ps.revision = revision;
+    try {
+      parseInlineChildren(el, ctx, ps, out);
+    } finally {
+      ps.revision = saved;
+    }
+    return;
+  }
   if (name === 'r') return parseRun(el, ctx, ps, out);
   if (name === 'hyperlink') return parseHyperlink(el, ctx, ps, out);
   if (name === 'fldSimple') return parseSimpleField(el, ctx, ps, out);
@@ -128,6 +149,11 @@ function parseInlineElement(el: XmlElement, ctx: DocxContext, ps: ParagraphState
 function borderEdgesEqual(a: BorderEdge | undefined, b: BorderEdge | undefined): boolean {
   if (a === undefined || b === undefined) return a === b;
   return a.style === b.style && a.widthPt === b.widthPt && a.color === b.color;
+}
+
+function revisionsEqual(a: RunRevision | undefined, b: RunRevision | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return a.kind === b.kind && a.author === b.author && a.date === b.date;
 }
 
 function runStylesEqual(a: RunStyle, b: RunStyle): boolean {
@@ -165,8 +191,13 @@ export function coalesceInlines(inlines: readonly InlineNode[]): InlineNode[] {
       continue;
     }
     const prev = out[out.length - 1];
-    if (prev?.kind === 'text' && runStylesEqual(prev.style, node.style)) {
-      out[out.length - 1] = { kind: 'text', text: prev.text + node.text, style: prev.style };
+    if (prev?.kind === 'text' && runStylesEqual(prev.style, node.style) && revisionsEqual(prev.revision, node.revision)) {
+      out[out.length - 1] = {
+        kind: 'text',
+        text: prev.text + node.text,
+        style: prev.style,
+        ...(prev.revision !== undefined ? { revision: prev.revision } : {}),
+      };
       continue;
     }
     out.push(node);
