@@ -513,6 +513,12 @@
 .table th {
   color: var(--color-text-muted);
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.table td:nth-child(1),
+.table td:nth-child(2) {
+  white-space: nowrap;
 }
 
 .severityWarning {

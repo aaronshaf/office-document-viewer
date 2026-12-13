@@ -94,6 +94,7 @@ export interface RunStyle {
   readonly color?: string;
   readonly backgroundColor?: string;
   readonly highlight?: string;
+  readonly border?: BorderEdge;
   readonly language?: string;
   readonly direction?: 'ltr' | 'rtl';
 }

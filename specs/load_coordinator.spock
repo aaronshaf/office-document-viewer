@@ -1,0 +1,160 @@
+// Model of DocumentLoadCoordinator (packages/core/src/worker/coordinator.ts).
+//
+// `latest` is the monotonically increasing request id, `status` is the public LoadState with the
+// request id as payload, `inflight` holds loader promises that have not settled yet (settling
+// order is arbitrary: a slow early load may finish after a newer one), and `disposed` is the
+// terminal flag.
+
+const MAX_REQ: Int = 5;
+// Mutation switch: when true, a stale completion overwrites the active state (the classic race).
+const BUGGY: Bool;
+type Req = 1..=MAX_REQ;
+
+type Status = | Idle | Loading(Int) | Ready(Int) | Error(Int)
+
+struct State {
+    latest: 0..=MAX_REQ,
+    status: Status,
+    inflight: Set<Req>,
+    disposed: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State { latest: 0, status: Idle, inflight: {}, disposed: false }
+    }
+
+    // load(): ignored once disposed (the real code returns `superseded` without calling the loader).
+    action start_load(self) -> State {
+        require !self.disposed;
+        require self.latest < MAX_REQ;
+        let id = self.latest + 1;
+        Self {
+            ..self,
+            latest: id,
+            status: Loading(id),
+            inflight: self.inflight | {id},
+        }
+    }
+
+    // The loader promise for request `r` resolves. Only the newest request may commit.
+    action complete_load(self, r: Req) -> State {
+        require r in self.inflight;
+        Self {
+            ..self,
+            inflight: self.inflight - {r},
+            status: if r == self.latest || BUGGY { Ready(r) } else { self.status },
+        }
+    }
+
+    // The loader promise for request `r` rejects.
+    action fail_load(self, r: Req) -> State {
+        require r in self.inflight;
+        Self {
+            ..self,
+            inflight: self.inflight - {r},
+            status: if r == self.latest { Error(r) } else { self.status },
+        }
+    }
+
+    // cancel() always invalidates every request, even after dispose.
+    action cancel(self) -> State {
+        require self.latest < MAX_REQ;
+        Self { ..self, latest: self.latest + 1, status: Idle }
+    }
+
+    // dispose() is idempotent; the first call invalidates everything.
+    action dispose(self) -> State {
+        require !self.disposed;
+        require self.latest < MAX_REQ;
+        Self { ..self, latest: self.latest + 1, status: Idle, disposed: true }
+    }
+
+    action next(self) -> State {
+        any {
+            self.start_load(),
+            self.cancel(),
+            self.dispose(),
+            any r: Req { self.complete_load(r), self.fail_load(r) },
+        }
+    }
+
+    // ---- safety ----
+
+    // A committed (ready/error) or loading state always belongs to the newest request.
+    fn status_is_latest(self) -> Bool {
+        match self.status {
+            Idle => true,
+            Loading(r) => r == self.latest,
+            Ready(r) => r == self.latest,
+            Error(r) => r == self.latest,
+        }
+    }
+
+    // After cancel()/dispose() the state is never stuck in `loading`: a loading state always has
+    // a live loader promise that will settle it.
+    fn loading_never_stuck(self) -> Bool {
+        match self.status {
+            Loading(r) => r in self.inflight,
+            _ => true,
+        }
+    }
+
+    // A ready document's request has already settled.
+    fn ready_is_settled(self) -> Bool {
+        match self.status {
+            Ready(r) => !(r in self.inflight),
+            Error(r) => !(r in self.inflight),
+            _ => true,
+        }
+    }
+
+    fn disposed_stays_idle(self) -> Bool {
+        self.disposed ==> self.status == Idle
+    }
+
+    // Step properties.
+
+    // The request id counter never goes backwards.
+    fn latest_monotonic(self, next: State) -> Bool {
+        self.latest <= next.latest
+    }
+
+    // A step may only produce Ready/Error for the newest request: a stale/superseded settlement
+    // can never overwrite the active document.
+    fn stale_never_overwrites(self, next: State) -> Bool {
+        match next.status {
+            Ready(r) => self.status == next.status || r == self.latest,
+            Error(r) => self.status == next.status || r == self.latest,
+            _ => true,
+        }
+    }
+
+    fn disposed_is_terminal(self, next: State) -> Bool {
+        self.disposed ==> (next.disposed && next.status == Idle)
+    }
+}
+
+model checked {
+    const BUGGY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::status_is_latest,
+        State::loading_never_stuck,
+        State::ready_is_settled,
+        State::disposed_stays_idle,
+    ];
+    step_properties = [
+        State::latest_monotonic,
+        State::stale_never_overwrites,
+        State::disposed_is_terminal,
+    ];
+    deadlock = false;
+}
+
+model bug_stale_overwrites {
+    ..checked;
+    const BUGGY = true;
+    expect = invariant(State::status_is_latest);
+}

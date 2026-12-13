@@ -15,11 +15,14 @@
     "test:unit": "vitest run --maxWorkers=3 --exclude '**/*.oracle.test.ts' --exclude '**/*.pbt.test.ts'",
     "test:oracles": "vitest run --maxWorkers=3 'packages/**/tests/oracles/**/*.oracle.test.ts'",
     "test:pbt": "vitest run --maxWorkers=3 'packages/**/tests/tear/**/*.pbt.test.ts'",
-    "test:tear": "tear test 'packages/core/tests/tear/*.tear.ts' --runs 40",
-    "test:tear:deep": "tear test 'packages/core/tests/tear/*.tear.ts' --runs 500",
+    "test:tear": "tear test packages/core/tests/tear/coordinator.tear.ts packages/renderer/tests/assets.tear.ts --runs 40",
+    "test:tear:deep": "tear test packages/core/tests/tear/coordinator.tear.ts packages/renderer/tests/assets.tear.ts --runs 500",
+    "test:spock": "spock check --workers 2 specs/",
+    "validate:coverage": "bun tools/validation/src/coverage/runCoverage.ts",
+    "validate:oracle": "bun tools/validation/src/oracle/runOracle.ts",
     "test:e2e": "pnpm --filter @office-document-viewer/viewer test:e2e",
-    "validate:precommit": "pnpm typecheck && pnpm test && pnpm test:tear",
-    "validate:nightly": "pnpm typecheck && pnpm test && pnpm test:tear:deep && pnpm build && pnpm test:e2e",
+    "validate:precommit": "pnpm typecheck && pnpm test && pnpm test:tear && pnpm test:spock && pnpm validate:coverage",
+    "validate:nightly": "pnpm typecheck && pnpm test && pnpm test:tear:deep && pnpm test:spock && pnpm validate:coverage && pnpm build && pnpm validate:oracle && pnpm test:e2e",
     "hooks:install": "git config core.hooksPath .githooks"
   },
   "devDependencies": {

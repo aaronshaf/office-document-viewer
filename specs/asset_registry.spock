@@ -1,0 +1,137 @@
+// Model of AssetRegistry (packages/renderer/src/assets.ts).
+//
+// URLs are numbered in creation order (`created` counts createObjectURL calls). `held` maps each
+// document to the URLs it currently owns, `live` is the registry's `activeUrls` set, `revoked`
+// is the set of URLs the adapter has seen revoked and `revoke_calls` counts revokeObjectURL calls.
+
+const MAX_URLS: Int = 6;
+const MAX_ASSETS: Int = 2;
+// Mutation switch: when true, release neither consults `live` nor forgets the document, so a
+// second release of the same document revokes its URLs twice (the guards in the real code are
+// removed).
+const BUGGY: Bool;
+
+type Doc;
+type Url = 1..=MAX_URLS;
+
+struct State {
+    created: 0..=MAX_URLS,
+    held: Map<Doc, Set<Url>>,
+    live: Set<Url>,
+    revoked: Set<Url>,
+    revoke_calls: 0..=MAX_URLS,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            created: 0,
+            held: { d -> {} for d: Doc },
+            live: {},
+            revoked: {},
+            revoke_calls: 0,
+        }
+    }
+
+    // releaseDocument: revoke every URL the doc owns that is still live, then forget the doc.
+    fn release_doc(self, d: Doc) -> State {
+        let owned = self.held[d];
+        let to_revoke = if BUGGY { owned } else { owned & self.live };
+        Self {
+            ..self,
+            held: if BUGGY { self.held } else { self.held.update(d, {}) },
+            live: self.live - to_revoke,
+            revoked: self.revoked | to_revoke,
+            revoke_calls: self.revoke_calls + to_revoke.len(),
+        }
+    }
+
+    action release(self, d: Doc) -> State {
+        self.release_doc(d)
+    }
+
+    // acquireDocument: release any previous record for the id, then create `n` fresh URLs.
+    action acquire(self, d: Doc, n: 0..=MAX_ASSETS) -> State {
+        let r = self.release_doc(d);
+        require r.created + n <= MAX_URLS;
+        let fresh = { u for u in (r.created + 1)..=(r.created + n) };
+        Self {
+            ..r,
+            created: r.created + n,
+            held: r.held.update(d, fresh),
+            live: r.live | fresh,
+        }
+    }
+
+    // disposeAll: release every document.
+    action dispose_all(self) -> State {
+        Self {
+            ..self,
+            held: { d -> {} for d: Doc },
+            live: {},
+            revoked: self.revoked | self.live,
+            revoke_calls: self.revoke_calls + self.live.len(),
+        }
+    }
+
+    action next(self) -> State {
+        any d: Doc {
+            self.release(d),
+            any n: 0..=MAX_ASSETS { self.acquire(d, n) },
+            self.dispose_all(),
+        }
+    }
+
+    // ---- safety ----
+
+    // Every revokeObjectURL call hit a distinct URL: no URL is revoked twice.
+    fn no_double_revoke(self) -> Bool {
+        self.revoke_calls == self.revoked.len()
+    }
+
+    // Nothing leaks: every live URL is owned by an acquired document...
+    fn no_url_leak(self) -> Bool {
+        all u in self.live { exists d: Doc { u in self.held[d] } }
+    }
+
+    // ...and every URL owned by a document is live, never already revoked.
+    fn owned_urls_are_live(self) -> Bool {
+        all d: Doc { self.held[d] <= self.live && (self.held[d] & self.revoked).len() == 0 }
+    }
+
+    // Documents never share a URL, so activeUrlCount() equals the exact number of assets held.
+    fn active_matches_acquired(self) -> Bool {
+        all d: Doc {
+            all e: Doc { d != e ==> (self.held[d] & self.held[e]).len() == 0 }
+        }
+    }
+
+    // A URL is either live or revoked once created, never both and never neither.
+    fn created_urls_accounted(self) -> Bool {
+        (self.live & self.revoked).len() == 0
+            && self.live.len() + self.revoked.len() == self.created
+    }
+}
+
+model checked {
+    const BUGGY = false;
+    type Doc = {d1, d2, d3};
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::no_double_revoke,
+        State::no_url_leak,
+        State::owned_urls_are_live,
+        State::active_matches_acquired,
+        State::created_urls_accounted,
+    ];
+    symmetry = [Doc];
+    deadlock = false;
+}
+
+model bug_double_revoke {
+    ..checked;
+    const BUGGY = true;
+    invariants = [State::no_double_revoke];
+    expect = invariant(State::no_double_revoke);
+}

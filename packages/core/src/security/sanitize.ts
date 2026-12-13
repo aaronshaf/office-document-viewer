@@ -23,6 +23,9 @@ export function sanitizeHref(raw: string | undefined | null): string | null {
   const scheme = compact.slice(0, colon).toLowerCase();
   if (!/^[a-z][a-z0-9+.-]*$/.test(scheme)) return null;
   if (!ALLOWED_SCHEMES.has(scheme)) return null;
+  // Reject schemes obfuscated with zero-width or whitespace characters in the raw string.
+  const rawColon = trimmed.indexOf(':');
+  if (rawColon === -1 || trimmed.slice(0, rawColon).toLowerCase() !== scheme) return null;
   if (scheme === 'http' || scheme === 'https') {
     // Require something after the scheme, e.g. `https://host`.
     if (!/^https?:\/\/[^/\s]/i.test(trimmed)) return null;

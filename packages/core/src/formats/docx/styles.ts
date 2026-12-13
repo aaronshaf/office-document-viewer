@@ -41,6 +41,7 @@ export interface RunProps {
   backgroundColor?: string;
   /** CSS color for `w:highlight`. */
   highlight?: string;
+  border?: BorderEdge;
   language?: string;
   direction?: 'ltr' | 'rtl';
 }
@@ -401,6 +402,9 @@ export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefi
   if (hl !== undefined) {
     out.highlight = hl === 'none' ? '' : (HIGHLIGHT_COLORS[hl] ?? '');
   }
+
+  const bdr = wChild(rPr, 'bdr');
+  if (bdr !== undefined) out.border = parseBorderEdge(bdr, theme);
 
   const lang = wVal(wChild(rPr, 'lang'));
   if (lang !== undefined && lang !== '') out.language = lang;
@@ -863,6 +867,7 @@ export function toRunStyle(resolved: RunProps & { toggles: Record<ToggleKey, boo
   }
 
   if (resolved.highlight !== undefined && resolved.highlight !== '') style.highlight = resolved.highlight;
+  if (resolved.border !== undefined && resolved.border.style !== 'none') style.border = resolved.border;
   if (resolved.language !== undefined) style.language = resolved.language;
   if (resolved.direction === 'rtl') style.direction = 'rtl';
 

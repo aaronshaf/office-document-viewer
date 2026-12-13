@@ -172,12 +172,39 @@ function runStyleCss(style: RunStyle, fonts: readonly FontDescriptor[] | undefin
   if (style.italic === true) {
     parts.push('font-style: italic');
   }
+  const decoLines: string[] = [];
+  let decoStyle: string | undefined;
   if (style.underline !== undefined && style.underline !== 'none') {
-    const deco = style.underline === 'wave' ? 'wavy' : style.underline;
-    parts.push(`text-decoration: underline ${deco}`);
+    decoLines.push('underline');
+    if (style.underline === 'wave') {
+      decoStyle = 'wavy';
+    } else if (style.underline === 'single') {
+      decoStyle = 'solid';
+    } else {
+      decoStyle = style.underline;
+    }
   }
   if (style.strikethrough !== undefined && style.strikethrough !== 'none') {
-    parts.push('text-decoration: line-through');
+    decoLines.push('line-through');
+    if (decoStyle === undefined && style.strikethrough === 'double') {
+      decoStyle = 'double';
+    }
+  }
+  if (decoLines.length > 0) {
+    parts.push(
+      decoStyle !== undefined
+        ? `text-decoration: ${decoLines.join(' ')} ${decoStyle}`
+        : `text-decoration: ${decoLines.join(' ')}`,
+    );
+  }
+  if (style.border !== undefined && style.border.style !== 'none') {
+    const bStyle =
+      style.border.style === 'single' || style.border.style === 'thick'
+        ? 'solid'
+        : style.border.style;
+    const bColor = style.border.color ?? 'currentColor';
+    parts.push(`border: ${pt(Math.max(style.border.widthPt, 0.5))} ${bStyle} ${bColor}`);
+    parts.push('padding: 0 1pt');
   }
   if (style.verticalAlign === 'superscript') {
     parts.push('vertical-align: super');
