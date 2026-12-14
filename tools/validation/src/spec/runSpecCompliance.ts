@@ -2702,6 +2702,45 @@ function clauseOdpGroupZOrderAndPlaceholder(assert: Assert): void {
   assertIrSound(doc, assert, 'odp-group-zorder');
 }
 
+function clauseCnfTocListTextboxPolish(assert: Assert): void {
+  const oxptPath = join(dirname(fileURLToPath(import.meta.url)), '../../corpus/academic/oxpt-complicated-layout.docx');
+  const doc = parseFlow(new Uint8Array(readFileSync(oxptPath)));
+  const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+
+  // 1. Table cell (0,0) "Lorem ipsum dolor sit amet" merges w:trPr firstRow + w:tcPr firstColumn -> blue header fill.
+  const tables = doc.sections.flatMap((s) => s.blocks.filter((b): b is TableBlock => b.kind === 'table'));
+  const gridTbl = tables.find((t) =>
+    t.rows[0]?.cells[0]?.blocks.some(
+      (b) => b.kind === 'paragraph' && b.children.some((c) => c.kind === 'text' && c.text.includes('Lorem ipsum dolor sit amet')),
+    ),
+  );
+  const corner = gridTbl?.rows[0]?.cells[0];
+  assert(
+    'oxpt-complicated-layout GridTable4-Accent5 cell (0,0) inherits firstRow blue background (#4472c4)',
+    corner?.backgroundColor?.toLowerCase() === '#4472c4',
+    `got ${corner?.backgroundColor}`,
+  );
+
+  // 2. TOC entries wrap dot leaders inside flex hyperlinks.
+  assert(
+    'TOC hyperlink entries emit odv-has-tab-leader + odv-link-tab-leader with dot leaders',
+    html.includes('odv-has-tab-leader') && html.includes('class="odv-link-tab-leader"') && html.includes('odv-tab-leader-dot'),
+  );
+
+  // 3. Nested custom lists position rows via padding-inline-start without double-indenting inner <p>.
+  assert(
+    'nested custom list rows use padding-inline-start + marker min-width without negative text-indent inside list content',
+    html.includes('padding-inline-start:') &&
+      html.includes('class="odv-list-marker" aria-hidden="true" style="min-width:') &&
+      !/<div class="odv-list-content"><p[^>]*text-indent: -/.test(html),
+  );
+
+  // 4. Empty unstyled decorative textboxes are suppressed (leaving only real content textboxes).
+  const emptyAside = /<aside class="odv-textbox"[^>]*><p[^>]*>(?:<br \/>|<span[^>]*>\s*<\/span>)<\/p><\/aside>/.test(html);
+  assert('empty unstyled decorative textboxes are not rendered as blank gray cards', !emptyAside);
+  assertIrSound(doc, assert, 'oxpt-complicated-layout');
+}
+
 // ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
@@ -2904,6 +2943,12 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
     specRef: 'ODF 1.3 Part 3 §10.3.15 & §19.231',
     title: 'ODP presentation:placeholder skip, draw:z-index layering, and recursive <draw:g> group traversal',
     run: clauseOdpGroupZOrderAndPlaceholder,
+  },
+  {
+    id: 'WML-§17.4.8.CnfTocList',
+    specRef: 'ECMA-376 Part 1 §17.4.8 / §17.3.1.38 / §17.9',
+    title: 'w:cnfStyle row+cell union, flex hyperlink TOC dot-leaders, clean custom list alignment & empty textbox guard (oxpt-complicated-layout)',
+    run: clauseCnfTocListTextboxPolish,
   },
 ];
 

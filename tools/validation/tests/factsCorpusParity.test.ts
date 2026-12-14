@@ -71,11 +71,11 @@ function alloyFixtures(): string[] {
     .sort();
 }
 
-describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t27)', () => {
+describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t28)', () => {
   const stems = pairedStems();
 
-  it('has at least 27 paired DOCX/ODT fixtures', () => {
-    expect(stems.length).toBeGreaterThanOrEqual(27);
+  it('has at least 28 paired DOCX/ODT fixtures', () => {
+    expect(stems.length).toBeGreaterThanOrEqual(28);
   });
 
   for (const stem of stems) {
@@ -381,6 +381,13 @@ describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t27)', () => {
     expect(renderDocumentToHtml(t27Docx, { mode: 'page-sheet' }).html).toContain('<math');
     expect(renderDocumentToHtml(t27Odt, { mode: 'page-sheet' }).html).toContain('<math');
   });
+
+  it('t28-mc-alternate-content: DOCX MCE allowlist & ODT office:process-content="true" match parity', () => {
+    const t28Docx = loadFlow(join(DOCX_DIR, 't28-mc-alternate-content.docx'));
+    const t28Odt = loadFlow(join(ODT_DIR, 't28-mc-alternate-content.odt'));
+    expect(blocksText(t28Docx.sections[0]?.blocks)).toBe('Fallback wins Choice wins');
+    expect(blocksText(t28Odt.sections[0]?.blocks)).toBe('Fallback wins Choice wins');
+  });
 });
 
 describe('office-format-facts: paired PPTX <-> ODP presentations (p01–p04)', () => {
@@ -418,10 +425,11 @@ describe('office-format-facts: Alloy counterexample fixtures', () => {
   const fixtures = alloyFixtures();
   const safeFixtures = fixtures.filter((f) => f !== 'alloy-traversal-part.docx');
 
-  it('includes all 7 DOCX Alloy counterexample fixtures plus PPTX dangling-slide', () => {
+  it('includes all 8 DOCX Alloy counterexample fixtures plus PPTX dangling-slide', () => {
     expect(fixtures).toEqual([
       'alloy-dangling-comment.docx',
       'alloy-dangling-footnote.docx',
+      'alloy-dup-fallback.docx',
       'alloy-dup-relids.docx',
       'alloy-lonely-bookmark.docx',
       'alloy-missing-header-target.docx',
@@ -482,6 +490,9 @@ describe('office-format-facts: Alloy counterexample fixtures', () => {
 
     const themeDoc = loadFlow(join(DOCX_DIR, 'alloy-missing-theme.docx'));
     expect(blocksText(themeDoc.sections[0]?.blocks)).toContain('minorHAnsi');
+
+    const dupFbDoc = loadFlow(join(DOCX_DIR, 'alloy-dup-fallback.docx'));
+    expect(blocksText(dupFbDoc.sections[0]?.blocks)).toBe('Fallback 1');
   });
 
   it('pptx/alloy-dangling-slide.pptx warns MISSING_PART instead of crashing and has 0 IR violations', () => {

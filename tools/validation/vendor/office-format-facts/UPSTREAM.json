@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "CC0-1.0",
-  "commit": "7b56487eddb43b5cee1f78a37c3fe317ca8c2572",
+  "commit": "03487e517c7df95117a5c0b409e07a1373cfdde3",
   "excludedSuites": [
     "spreadsheet-cells.json",
     "spreadsheet-formats.json"
@@ -15,6 +15,7 @@
     "fields.json",
     "fonts-scripts.json",
     "links-notes.json",
+    "markup-compat.json",
     "math-equations.json",
     "numbering.json",
     "opc.json",
@@ -34,6 +35,7 @@
   "corpusDocx": [
     "alloy-dangling-comment.docx",
     "alloy-dangling-footnote.docx",
+    "alloy-dup-fallback.docx",
     "alloy-dup-relids.docx",
     "alloy-lonely-bookmark.docx",
     "alloy-missing-header-target.docx",
@@ -65,7 +67,8 @@
     "t24-columns-bidi-sdt.docx",
     "t25-advanced-tables.docx",
     "t26-doc-defaults-meta.docx",
-    "t27-math-equation.docx"
+    "t27-math-equation.docx",
+    "t28-mc-alternate-content.docx"
   ],
   "corpusOdt": [
     "t01-two-plain-runs.odt",
@@ -94,7 +97,8 @@
     "t24-columns-bidi-sdt.odt",
     "t25-advanced-tables.odt",
     "t26-doc-defaults-meta.odt",
-    "t27-math-equation.odt"
+    "t27-math-equation.odt",
+    "t28-mc-alternate-content.odt"
   ],
   "corpusPptx": [
     "alloy-dangling-slide.pptx",
@@ -119,6 +123,7 @@
     "conformance/fields.json": "cc041a65b79214b20ea0b5a45c9a1bbdea14e4e5951fcbebd7e5b5736e19d461",
     "conformance/fonts-scripts.json": "3db541ae3171e4be80dce7673cf4e31167806653c409b07f62587a69c435715d",
     "conformance/links-notes.json": "5790e08274c829feabe96579778a30d6f466eaba12b207c41520128155ce19ab",
+    "conformance/markup-compat.json": "b8aeccc9f6103bebbc14bf5f543695eef73bc28a74eaf38965f47188df6f581a",
     "conformance/math-equations.json": "6b1ec5f87cbbffa72c15106b0b7d9f00ffeabb6372c09db3575ac2c30ae5819e",
     "conformance/numbering.json": "d35682da978394dfb94f3f6f6ce94bc81863416ab4ac36ef0fd1d8544dd84f7d",
     "conformance/opc.json": "c4bcb2d0154bc5fbedffea41e38287666cd6660ec263ed843d6b0446c0dd32f8",
@@ -136,6 +141,7 @@
     "conformance/units.json": "0e59e96bb55449e6400a53875ca1d687682eddeba9358018241cb4bc70e70016",
     "corpus/docx/alloy-dangling-comment.docx": "ac3928be1b7f4d7296dbc78cc9abfb0a91fe1c9119d6653624e5c6ba546c97f3",
     "corpus/docx/alloy-dangling-footnote.docx": "17111f51c1e3521227d677caff3677bf67bf564b7b9777e4a2845c71ca87052a",
+    "corpus/docx/alloy-dup-fallback.docx": "0126501a49fd04058198edd55398a05914a320e9809d2ae830330a6a20085dde",
     "corpus/docx/alloy-dup-relids.docx": "569b97e6a7b31c2f6ec2234c75f8f85e092ba49285083b5e2c02868d4e529c0d",
     "corpus/docx/alloy-lonely-bookmark.docx": "e500e62a179ade773cee73a7023614502964c7e3a361750ad44a97a1b817888f",
     "corpus/docx/alloy-missing-header-target.docx": "8dcc6f973c57e4fd20f7ae30a0773f7c23d6ab1bf244287db1a6faa5817fa676",
@@ -168,6 +174,7 @@
     "corpus/docx/t25-advanced-tables.docx": "9624501f88b070752dd5cf37dac6f137c297564737eaf574df8014fc4c8dd309",
     "corpus/docx/t26-doc-defaults-meta.docx": "cef6df88edb30f7988d72446b19548c9c850e91584e15f132fffc8e2ac70245b",
     "corpus/docx/t27-math-equation.docx": "1cd041892c6c75d65cc7d636c828dfd2f4463c2e8c061cd3664f333f8790123e",
+    "corpus/docx/t28-mc-alternate-content.docx": "0f0409a89034430bbe8ee4a024ca158241be8bfa4575c78972047c731ddfa4e0",
     "corpus/odt/t01-two-plain-runs.odt": "43938fc51bb378ac8fbaa71aee0a843dab5cfdec483953d9c496c5c7f32d199d",
     "corpus/odt/t02-bold-italic.odt": "4d29016af48ed634fddcfd0cfbb51c48b4b5042ee6651af020fa2ccbe9266ad5",
     "corpus/odt/t03-onoff-values.odt": "addc022b48850978984a8033e63d7204358b91ff2acdd51a6655d7a9b1d671db",
@@ -195,6 +202,7 @@
     "corpus/odt/t25-advanced-tables.odt": "e7b8bb845c1af5993bcef5aefecaa7e3309405a1d5d29792f57eecedc8039ab4",
     "corpus/odt/t26-doc-defaults-meta.odt": "d0c4479b159502aa5e0f1bae00df0a51c15aa405826f07f122d60bea2f7f9cb8",
     "corpus/odt/t27-math-equation.odt": "773f36df46563b470b5638dce59aed948e0fd0e20dc35e3f5a606b22608846fc",
+    "corpus/odt/t28-mc-alternate-content.odt": "887eeb4c178cbd35d8185f1091c1da7b6d18505c58d11ac636a96b33afae9b2c",
     "corpus/pptx/alloy-dangling-slide.pptx": "5081df8aa62718913aebfcfa159cfb5248e6bc257b43c2bf814693e514d02d20",
     "corpus/pptx/p01-title-body-slide.pptx": "286c304ff06753e76e43fccc7936f611f6547e5ddad1360ed7ce19b9c80ae03d",
     "corpus/pptx/p02-notes-zorder.pptx": "601cdbd866569c7cf1ce94bf584581e4da6942124e99c65dbeab986e5c157078",

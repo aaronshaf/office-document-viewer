@@ -464,6 +464,15 @@ export function parseBlockElement(el: XmlElement, ctx: OdtCtx, out: BlockNode[],
     } else if (el.ns === ODF_NS.office) {
       return; // office:forms, office:annotation ...
     }
+    // ODF 1.3 Part 3 §3.17: foreign elements with office:process-content="true" descend into children; "false" skips silently.
+    const processContent = getAttr(el, ODF_NS.office, 'process-content');
+    if (processContent === 'true') {
+      parseBlocks(el, ctx, out, list);
+      return;
+    }
+    if (processContent === 'false') {
+      return;
+    }
     ctx.diag.info('UNSUPPORTED_ELEMENT', ctx.part, 'Unsupported block element ignored', el.qname);
   } finally {
     ctx.depth -= 1;
@@ -737,6 +746,16 @@ function parseInlineElement(el: XmlElement, ctx: OdtCtx, style: RunStyle, out: I
       }
       return;
     }
+    return;
+  }
+
+  // ODF 1.3 Part 3 §3.17: inside text content, foreign elements default to office:process-content="true" unless explicitly "false".
+  const processContent = getAttr(el, ODF_NS.office, 'process-content');
+  if (processContent === 'false') {
+    return;
+  }
+  if (processContent === 'true' || (processContent === undefined && !(Object.values(ODF_NS) as readonly (string | null)[]).includes(el.ns))) {
+    parseInlineChildren(el, ctx, style, out, state);
     return;
   }
 

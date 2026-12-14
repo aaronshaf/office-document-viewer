@@ -468,4 +468,62 @@ describe('OOXML & ODF facts compliance rendering', () => {
       expect(html).not.toMatch(/NaN|Infinity/);
     });
   });
+
+  describe('11. TOC hyperlink dot-leaders, custom list alignment & empty decorative textbox suppression', () => {
+    it('applies odv-has-tab-leader and odv-link-tab-leader when a tab leader is inside a TOC hyperlink', () => {
+      const tocPara = para('', {
+        style: { tabStops: [{ positionPt: 468, alignment: 'right', leader: 'dot' }] },
+        children: [
+          {
+            kind: 'hyperlink',
+            href: '#_Toc1',
+            external: false,
+            children: [
+              { kind: 'text', text: 'Section 1', style: {} },
+              { kind: 'tab' },
+              { kind: 'text', text: '12', style: {} },
+            ],
+          },
+        ],
+      });
+      const { html, css } = renderDocumentToHtml(flowDoc([tocPara]));
+      expect(css).toContain('.odv-root a.odv-link-tab-leader');
+      expect(html).toContain('class="odv-paragraph odv-has-tab-leader"');
+      expect(html).toContain('class="odv-link-tab-leader" href="#_Toc1"');
+      expect(html).toContain('odv-tab-leader-dot');
+    });
+
+    it('positions custom list markers cleanly via padding-inline-start + marker min-width without double-indenting inner <p>', () => {
+      const items = [
+        para('Level 0 item', {
+          style: { indentLeftPt: 36, firstLineIndentPt: -18 },
+          list: { listId: 'L1', level: 0, ordered: true, markerText: '1)' },
+        }),
+        para('Level 1 item', {
+          style: { indentLeftPt: 72, firstLineIndentPt: -18 },
+          list: { listId: 'L1', level: 1, ordered: true, markerText: 'a)' },
+        }),
+      ];
+      const { html } = renderDocumentToHtml(flowDoc(items));
+      expect(html).toContain('<div class="odv-list-row" style="padding-inline-start: 18pt">');
+      expect(html).toContain('<div class="odv-list-row" style="padding-inline-start: 54pt">');
+      expect(html).toContain('<span class="odv-list-marker" aria-hidden="true" style="min-width: 18pt">a)</span>');
+      // Inner <p> must NOT repeat padding-left: 72pt or text-indent: -18pt
+      expect(html).not.toContain('padding-left: 72pt');
+      expect(html).not.toContain('text-indent: -18pt');
+    });
+
+    it('omits empty unstyled decorative odv-textbox cards while keeping content-bearing and explicitly styled textboxes', () => {
+      const doc = flowDoc([
+        { ...para('   '), textboxFrame: { id: 'tb-empty', widthPt: 200 } },
+        { ...para('Callout body'), textboxFrame: { id: 'tb-content', widthPt: 200 } },
+        { ...para(''), textboxFrame: { id: 'tb-bar', widthPt: 200, backgroundColor: '#4472c4' } },
+      ]);
+      const { html } = renderDocumentToHtml(doc);
+      expect(html).toContain('Callout body');
+      expect(html).toContain('background-color: #4472c4');
+      // Only 2 <aside class="odv-textbox"> elements (tb-empty is omitted)
+      expect((html.match(/<aside class="odv-textbox"/g) ?? []).length).toBe(2);
+    });
+  });
 });

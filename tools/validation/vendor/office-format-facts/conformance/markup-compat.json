@@ -1,0 +1,16 @@
+{
+  "suite": "markup-compat",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"mce-empty-reqs-matches","input":{"supported":["w14","wps"],"reqs":[]},"expected":{"matches":true}},
+    {"id":"mce-wps-matches","input":{"supported":["w14","wps"],"reqs":["wps"]},"expected":{"matches":true}},
+    {"id":"mce-partial-miss","input":{"supported":["w14","wps"],"reqs":["w14","ext99"]},"expected":{"matches":false}},
+    {"id":"mce-first-choice-wins","input":{"supported":["w14","wps"],"choices":[{"reqs":["ext99"],"body":"Alt0"},{"reqs":["wps"],"body":"Alt1"},{"reqs":["w14"],"body":"Alt2"}],"fallback":"Fb"},"expected":{"branch":"Alt1"}},
+    {"id":"mce-fallback-selected","input":{"supported":["w14"],"choices":[{"reqs":["ext99"],"body":"Alt0"}],"fallback":"Fb"},"expected":{"branch":"Fb"}},
+    {"id":"mce-no-match-no-fallback","input":{"supported":["w14"],"choices":[{"reqs":["ext99"],"body":"Alt0"}],"fallback":null},"expected":{"branch":null}},
+    {"id":"odf-process-content-false","input":{"inTextContext":true,"processAttr":false},"expected":{"process":false}},
+    {"id":"odf-process-content-text-default","input":{"inTextContext":true,"processAttr":null},"expected":{"process":true}},
+    {"id":"odf-frame-first-supported","input":{"frameSupported":["draw:object","draw:image"],"children":["draw:text-box","draw:object","draw:image"]},"expected":{"index":1}},
+    {"id":"odf-frame-none-supported","input":{"frameSupported":["draw:object"],"children":["svg:svg"]},"expected":{"index":null}}
+  ]
+}

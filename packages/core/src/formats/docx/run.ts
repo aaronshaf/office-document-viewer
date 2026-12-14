@@ -18,24 +18,69 @@ export interface ParagraphState {
 const CJK_RE = /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF\u{20000}-\u{2FFFF}]/u;
 const CS_RE = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 
-/** Picks the branch of `mc:AlternateContent` to render: a Choice we can handle, else the Fallback. */
+/** OOXML namespace prefixes understood by ODV when evaluating `mc:Choice/@Requires` (ECMA-376 Part 3 §10.2.1). */
+const SUPPORTED_MCE_PREFIXES: ReadonlySet<string> = new Set([
+  'w',
+  'w14',
+  'w15',
+  'w16',
+  'w16se',
+  'w16cid',
+  'w16cex',
+  'w16sdtdh',
+  'a',
+  'a14',
+  'pic',
+  'wp',
+  'wp14',
+  'r',
+  'm',
+  'c',
+  'dgm',
+  'v',
+  'o',
+  'w10',
+  'wps',
+  'wpg',
+  'asvg',
+  'mc',
+]);
+
+/** Picks the branch of `mc:AlternateContent` to render: the first Choice whose Requires prefixes are all supported, else the first Fallback. */
 export function pickAlternateContent(el: XmlElement): XmlElement | undefined {
   const choices: XmlElement[] = [];
   let fallback: XmlElement | undefined;
   for (const child of el.children) {
     if (child.type !== 'element' || child.ns !== NS.mc) continue;
     if (child.localName === 'Choice') choices.push(child);
-    else if (child.localName === 'Fallback') fallback = child;
+    else if (child.localName === 'Fallback' && fallback === undefined) fallback = child;
   }
-  const hardUnsupported = /\b(wpc|wpi|cx\d?|c14)\b/;
   for (const choice of choices) {
-    const requires = getAttr(choice, null, 'Requires') ?? '';
-    if (hardUnsupported.test(requires)) continue;
-    if (/\bwpg\b/.test(requires) && findDescendant(choice, NS.wpg, 'wgp') === undefined) continue;
-    if (/\bwps\b/.test(requires) && !/\bwpg\b/.test(requires) && findDescendant(choice, NS.wps, 'txbx') === undefined) continue;
+    const requires = (getAttr(choice, null, 'Requires') ?? '').trim();
+    const tokens = requires === '' ? [] : requires.split(/\s+/);
+    if (!tokens.every((t) => SUPPORTED_MCE_PREFIXES.has(t))) continue;
+    // Prefer VML fallback for vector-only DrawingML shapes (`wps:wsp` without `wps:txbx`) when a Fallback exists.
+    if (
+      fallback !== undefined &&
+      tokens.includes('wps') &&
+      !tokens.includes('wpg') &&
+      findDescendant(choice, NS.wps, 'wsp') !== undefined &&
+      findDescendant(choice, NS.wps, 'txbx') === undefined
+    ) {
+      continue;
+    }
+    if (
+      fallback !== undefined &&
+      tokens.includes('wpg') &&
+      findDescendant(choice, NS.wpg, 'wgp') === undefined &&
+      findDescendant(choice, NS.w, 'r') === undefined &&
+      findDescendant(choice, NS.w, 'p') === undefined
+    ) {
+      continue;
+    }
     return choice;
   }
-  return fallback ?? choices[0];
+  return fallback;
 }
 
 function styleForText(

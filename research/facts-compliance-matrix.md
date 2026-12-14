@@ -1,16 +1,16 @@
 # `office-format-facts` Comprehensive Compliance Matrix
 
-- **Upstream facts snapshot:** `aaronshaf/office-format-facts` @ `7b56487eddb4` (Round 14 Final Audit, CC0-1.0)
+- **Upstream facts snapshot:** `aaronshaf/office-format-facts` @ `03487e517c7d` (Round 15 MCE & ODF foreign fallback, CC0-1.0)
 - **Viewer scope:** Wordprocessing (`.docx`, `.odt`) and Presentations (`.pptx`, `.odp`). Spreadsheets (`.xlsx`, `.ods`, `spreadsheet-cells.json`, `spreadsheet-formats.json`) are intentionally out of scope.
 - **Verification gates:**
   - `pnpm sync:facts --check` — SHA-256 verification of all vendored files against `UPSTREAM.json`
-  - `pnpm validate:facts` — **23/23** viewer-scope Lean conformance suites, **164/164** vectors passing through real ODV parsers/renderers (`ViewerOracle`)
-  - `tools/validation/tests/factsCorpusParity.test.ts` — **70/70** vendored fixtures (**27** paired DOCX↔ODT `t01–t27`, **4** paired PPTX↔ODP `p01–p04`, **8** Alloy counterexamples)
-  - `pnpm validate:spec` — **88/88** executable ECMA-376 & ODF 1.3 conformance clauses
+  - `pnpm validate:facts` — **24/24** viewer-scope Lean conformance suites, **174/174** vectors passing through real ODV parsers/renderers (`ViewerOracle`)
+  - `tools/validation/tests/factsCorpusParity.test.ts` — **73/73** vendored fixtures (**28** paired DOCX↔ODT `t01–t28`, **4** paired PPTX↔ODP `p01–p04`, **9** Alloy counterexamples)
+  - `pnpm validate:spec` — **89/89** executable ECMA-376 & ODF 1.3 conformance clauses
 
 ---
 
-## 1. Vendored Lean Conformance Suites (23/23 — 164/164 Vectors)
+## 1. Vendored Lean Conformance Suites (24/24 — 174/174 Vectors)
 
 | # | Suite | Vectors | Primary ODV Verification Surface | Status |
 |---|---|---:|---|---|
@@ -22,7 +22,8 @@
 | 6 | `fields.json` | 5 | `w:fldSimple` and complex `begin`/`instrText`/`separate`/`end` state machine | PASS |
 | 7 | `fonts-scripts.json` | 7 | `ScriptDetector` slot classification, theme font fallback, `w:fontTable` generic family mapping | PASS |
 | 8 | `links-notes.json` | 7 | External/internal `w:hyperlink`, internal `_`-prefixed bookmark filter, footnote/endnote separators & `w:footnotePr` restart | PASS |
-| 9 | `math-equations.json` | 8 | OMML→MathML (`m:f`, `m:sSup`, `m:fPr/@type`), reverse tag mapping, paren balance | PASS |
+| 9 | `markup-compat.json` | 10 | OOXML `mc:AlternateContent` allowlist `Requires` matching, first-fallback & no-fallback handling, ODF `office:process-content` | PASS |
+| 10 | `math-equations.json` | 8 | OMML→MathML (`m:f`, `m:sSup`, `m:fPr/@type`), reverse tag mapping, paren balance | PASS |
 | 10 | `numbering.json` | 5 | `w:start` / `w:startOverride` (including `0`), ODT list nesting depth, counter progression | PASS |
 | 11 | `opc.json` | 6 | `isValidPartName`, `partNamesEquivalent`, duplicate relationship ID detection | PASS |
 | 12 | `page-layout.json` | 7 | Page content box twips, `w:evenAndOddHeaders` + `w:titlePg` slot selection, section header inheritance | PASS |
@@ -40,12 +41,12 @@
 
 ---
 
-## 2. Vendored Cross-Format Corpus & Alloy Counterexamples (70/70)
+## 2. Vendored Cross-Format Corpus & Alloy Counterexamples (73/73)
 
-- **Paired DOCX ↔ ODT (`t01`–`t27`, 54 files):** All 27 pairs parse with `grade === 'verified'`, `0` IR violations, matching section/orientation/text parity, and clean page-sheet + paginated HTML rendering (including `t20` decorations/borders, `t21` tracked changes/comments, `t24` columns/BiDi/SDT, `t25` advanced tables, `t26` docDefaults/metadata, and `t27` OMML↔MathML equations).
+- **Paired DOCX ↔ ODT (`t01`–`t28`, 56 files):** All 28 pairs parse with `grade === 'verified'`, `0` IR violations, matching section/orientation/text parity, and clean page-sheet + paginated HTML rendering (including `t20` decorations/borders, `t21` tracked changes/comments, `t24` columns/BiDi/SDT, `t25` advanced tables, `t26` docDefaults/metadata, `t27` OMML↔MathML equations, and `t28` MCE AlternateContent ↔ ODF `office:process-content`).
 - **Paired PPTX ↔ ODP (`p01`–`p04`, 8 files):** All 4 pairs parse `verified` with `0` IR violations and exact rendered text parity across slides and speaker notes (`p01` title/bullets, `p02` speaker notes, `p03` grouped shapes + slide table, `p04` theme colors + gradients).
-- **Alloy Counterexamples (8 files):**
-  - 6 DOCX malformed/dangling fixtures (`alloy-dangling-comment`, `alloy-dangling-footnote`, `alloy-dup-relids`, `alloy-lonely-bookmark`, `alloy-missing-header-target`, `alloy-missing-theme`) parse safely without crashing and with `0` IR violations.
+- **Alloy Counterexamples (9 files):**
+  - 7 DOCX malformed/dangling fixtures (`alloy-dangling-comment`, `alloy-dangling-footnote`, `alloy-dup-fallback`, `alloy-dup-relids`, `alloy-lonely-bookmark`, `alloy-missing-header-target`, `alloy-missing-theme`) parse safely without crashing and with `0` IR violations.
   - `pptx/alloy-dangling-slide.pptx` emits a `MISSING_PART` warning instead of crashing and produces `0` IR violations.
   - `docx/alloy-traversal-part.docx` is rejected with `DocumentParseError` (`code === 'UNSAFE_PATH'`).
 
@@ -62,6 +63,7 @@
 6. **Contiguous `w:tblHeader` prefix (`table.ts`):** Only a contiguous leading prefix of `w:tblHeader` rows is marked `isHeader`.
 7. **Zero-based list start & `w:lvlRestart` (`numbering.ts`):** `w:start="0"` / `w:startOverride="0"` counts `0, 1, 2…` instead of repeating `0`; fixed `w:lvlRestart` threshold comparison and `w:lvlRestart="0"` no-reset semantics.
 8. **Footnote/endnote custom mark (`run.ts`):** `w:customMarkFollows` emits an empty auto marker without incrementing the auto counter.
+9. **Table `w:cnfStyle` row+cell union (`table.ts`):** When `<w:tcPr><w:cnfStyle>` declares only column flags (e.g., `firstColumn="1"`), row-level flags (`firstRow`, `lastRow`, `band1Horz`, `band2Horz`) from `<w:trPr><w:cnfStyle>` are preserved so corner cells `(0,0)` retain full header-row styling.
 
 ### Core ODF (`packages/core/src/formats/odf/`)
 9. **Fixed `fo:line-height` P0 fix (`styles.ts`):** Length `fo:line-height` and `style:line-height-at-least` populate `lineHeightPt` (clearing unitless `lineHeight`); `fo:line-height="normal"` clears inherited line height.
@@ -82,6 +84,9 @@
 22. **Default 36pt column gap & tab size (`html/blocks.ts`, `css.ts`):** Aligns default `column-gap` and `--odv-tab-size` to OOXML's `720 twips` (`36pt`).
 23. **20-hex-char PANOSE-1 & `altNames` font stacks (`fonts.ts`):** Parses OOXML's 10-byte hex `w:panose1` strings and includes `descriptor.altNames` in resolved CSS `font-family` stacks.
 24. **True `a:srcRect` crop-to-fill (`html/inlines.ts`, `css.ts`):** Renders cropped images inside an `overflow: hidden` `.odv-image-crop` wrapper with percentage-scaled inner `<img>` and negative `pt` offsets.
+25. **TOC hyperlink flex dot-leaders (`html/inlines.ts`, `css.ts`):** Recursively detects tab leaders inside `<w:hyperlink>` and applies `.odv-link-tab-leader` (`display: flex; width: 100%; text-decoration: none`) so TOC dot/hyphen/underscore leaders stretch full width with flush-right page numbers.
+26. **Custom list alignment (`html/blocks.ts`, `css.ts`):** Removes double indentation on nested `.odv-list-custom` lists by positioning `.odv-list-row` via `padding-inline-start` + `.odv-list-marker` `min-width` from OOXML `w:ind` left/hanging geometry and stripping duplicate indent from the inner `<p>`.
+27. **Empty decorative textbox guard (`html/blocks.ts`):** Suppresses blank fallback card chrome for whitespace-only `odv-textbox` groups that have no explicit fill or border.
 
 ---
 

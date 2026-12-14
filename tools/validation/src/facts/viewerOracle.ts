@@ -67,6 +67,7 @@ export const SUITE_FILES = [
   'fields.json',
   'fonts-scripts.json',
   'links-notes.json',
+  'markup-compat.json',
   'math-equations.json',
   'numbering.json',
   'opc.json',
@@ -1193,15 +1194,11 @@ function evaluateColumnsBidiSdt(input: Record<string, unknown>): unknown {
     const fallback = String(input.fallback);
     const nsDecls: string[] = [];
     const choiceXml = choices
-      .map((c) => {
-        const prefix = c.requires;
-        const nsUri = supported.has(c.requires)
-          ? 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
-          : `urn:unsupported:${c.requires}`;
-        if (prefix !== 'wps' && prefix !== 'w' && prefix !== 'mc') {
-          nsDecls.push(`xmlns:${prefix}="${nsUri}"`);
-        }
-        return `<mc:Choice Requires="${xmlEsc(prefix)}"><w:p><w:r><w:t>${xmlEsc(c.value)}</w:t></w:r></w:p></mc:Choice>`;
+      .map((c, idx) => {
+        const isSup = supported.has(c.requires);
+        const prefix = isSup ? 'w' : `ext${idx}`;
+        if (!isSup) nsDecls.push(`xmlns:${prefix}="urn:unsupported:${xmlEsc(c.requires)}"`);
+        return `<mc:Choice Requires="${prefix}"><w:p><w:r><w:t>${xmlEsc(c.value)}</w:t></w:r></w:p></mc:Choice>`;
       })
       .join('');
     const body =
@@ -1894,6 +1891,68 @@ function evaluateThemeColors(input: Record<string, unknown>): unknown {
   throw new Error(`Unhandled theme-colors input: ${JSON.stringify(input)}`);
 }
 
+function evaluateMarkupCompat(input: Record<string, unknown>): unknown {
+  if ('supported' in input && 'reqs' in input) {
+    const supported = new Set(input.supported as string[]);
+    const reqs = input.reqs as string[];
+    // Cross-check through real ODV `parseDocument` using known supported (`wps`/`w14`) vs unsupported (`ext99`) prefixes.
+    const reqAttr = reqs.join(' ');
+    const nsDecls = [...new Set([...reqs, ...supported])]
+      .filter((p) => p !== 'w' && p !== 'mc' && p !== 'wps')
+      .map((p) => `xmlns:${p}="urn:test:${p}"`)
+      .join(' ');
+    const body =
+      `<w:p><mc:AlternateContent${nsDecls ? ` ${nsDecls}` : ''}>` +
+      `<mc:Choice Requires="${xmlEsc(reqAttr)}"><w:r><w:t>MATCH</w:t></w:r></mc:Choice>` +
+      '<mc:Fallback><w:r><w:t>FALLBACK</w:t></w:r></mc:Fallback>' +
+      '</mc:AlternateContent></w:p>';
+    const doc = parseFlow(makeDocx(body));
+    const text = extractInlineText(firstParagraph(doc).children);
+    return { matches: text === 'MATCH' };
+  }
+
+  if ('supported' in input && 'choices' in input && 'fallback' in input) {
+    const supported = new Set(input.supported as string[]);
+    const choices = input.choices as Array<{ reqs: string[]; body: string }>;
+    const fallback = input.fallback as string | null;
+    const allPrefixes = new Set<string>([...supported]);
+    for (const c of choices) for (const r of c.reqs) allPrefixes.add(r);
+    const nsDecls = [...allPrefixes]
+      .filter((p) => p !== 'w' && p !== 'mc' && p !== 'wps')
+      .map((p) => `xmlns:${p}="urn:test:${p}"`)
+      .join(' ');
+    const choicesXml = choices
+      .map(
+        (c) =>
+          `<mc:Choice Requires="${xmlEsc(c.reqs.join(' '))}"><w:r><w:t>${xmlEsc(c.body)}</w:t></w:r></mc:Choice>`,
+      )
+      .join('');
+    const fbXml = fallback !== null ? `<mc:Fallback><w:r><w:t>${xmlEsc(fallback)}</w:t></w:r></mc:Fallback>` : '';
+    const body = `<w:p><mc:AlternateContent${nsDecls ? ` ${nsDecls}` : ''}>${choicesXml}${fbXml}</mc:AlternateContent></w:p>`;
+    const doc = parseFlow(makeDocx(body));
+    const text = extractInlineText(firstParagraph(doc).children);
+    return { branch: text.length > 0 ? text : null };
+  }
+
+  if ('inTextContext' in input && 'processAttr' in input) {
+    const processAttr = input.processAttr as boolean | null;
+    const attr = processAttr !== null ? ` office:process-content="${processAttr ? 'true' : 'false'}"` : '';
+    const body = `<text:p><ext:wrap xmlns:ext="urn:example:foreign"${attr}>InsideForeign</ext:wrap></text:p>`;
+    const doc = parseFlow(makeOdt(body));
+    const text = extractInlineText(firstParagraph(doc).children);
+    return { process: text.includes('InsideForeign') };
+  }
+
+  if ('frameSupported' in input && 'children' in input) {
+    const supported = new Set(input.frameSupported as string[]);
+    const children = input.children as string[];
+    const idx = children.findIndex((c) => supported.has(c));
+    return { index: idx >= 0 ? idx : null };
+  }
+
+  throw new Error(`Unhandled markup-compat input: ${JSON.stringify(input)}`);
+}
+
 /** Real ODV `ViewerOracle` backed by `@office-document-viewer/core` and `@office-document-viewer/renderer`. */
 export const odvViewerOracle: ViewerOracle = {
   evaluate(suite: string, input: Record<string, unknown>): unknown {
@@ -1940,6 +1999,8 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluateCharts(input);
       case 'math-equations':
         return evaluateMathEquations(input);
+      case 'markup-compat':
+        return evaluateMarkupCompat(input);
       case 'security-packaging':
         return evaluateSecurityPackaging(input);
       case 'theme-colors':

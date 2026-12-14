@@ -96,9 +96,27 @@ function tabNodeNeedsFlexLayout(tab: Extract<InlineNode, { kind: 'tab' }>): bool
   return tab.alignment === 'right' || tab.alignment === 'center';
 }
 
+function collectTabsInNodes(
+  nodes: readonly InlineNode[],
+  out: Array<Extract<InlineNode, { kind: 'tab' }>> = [],
+): Array<Extract<InlineNode, { kind: 'tab' }>> {
+  for (const child of nodes) {
+    if (child.kind === 'tab') {
+      out.push(child);
+    } else if (child.kind === 'hyperlink') {
+      collectTabsInNodes(child.children, out);
+    }
+  }
+  return out;
+}
+
 function paragraphHasTabLeader(paragraph: ParagraphBlock): boolean {
-  for (const child of paragraph.children) {
-    if (child.kind === 'tab' && tabNodeNeedsFlexLayout(child)) {
+  const tabs = collectTabsInNodes(paragraph.children);
+  if (tabs.length === 0) {
+    return false;
+  }
+  for (const tab of tabs) {
+    if (tabNodeNeedsFlexLayout(tab)) {
       return true;
     }
   }
@@ -106,19 +124,37 @@ function paragraphHasTabLeader(paragraph: ParagraphBlock): boolean {
   if (stops === undefined || stops.length === 0) {
     return false;
   }
-  let tabIndex = 0;
-  for (const child of paragraph.children) {
-    if (child.kind !== 'tab') {
-      continue;
-    }
-    const stop = stops[tabIndex];
+  for (let i = 0; i < tabs.length; i += 1) {
+    const stop = stops[i];
     if (isTabLeaderKind(stop?.leader)) {
       return true;
     }
     if (stop?.alignment === 'right' || stop?.alignment === 'center') {
       return true;
     }
-    tabIndex += 1;
+  }
+  return false;
+}
+
+function hyperlinkHasTabLeader(
+  children: readonly InlineNode[],
+  ctx: RenderContext,
+): boolean {
+  const tabs = collectTabsInNodes(children);
+  if (tabs.length === 0) {
+    return false;
+  }
+  const stops = ctx.paragraphTabStops;
+  let idx = ctx.paragraphTabIndex;
+  for (const tab of tabs) {
+    if (tabNodeNeedsFlexLayout(tab)) {
+      return true;
+    }
+    const stop = stops?.[idx];
+    if (isTabLeaderKind(stop?.leader) || stop?.alignment === 'right' || stop?.alignment === 'center') {
+      return true;
+    }
+    idx += 1;
   }
   return false;
 }
@@ -246,7 +282,9 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
         visibleText === '' && !hasImageChild
           ? node.tooltip?.trim() || href
           : undefined;
+      const isTabFlexLink = hyperlinkHasTabLeader(node.children, ctx);
       const attrs = [
+        isTabFlexLink ? 'class="odv-link-tab-leader"' : '',
         `href="${escapeAttr(href)}"`,
         node.external ? 'target="_blank" rel="noopener noreferrer"' : '',
         node.tooltip !== undefined && node.tooltip.trim() !== '' ? `title="${escapeAttr(node.tooltip)}"` : '',

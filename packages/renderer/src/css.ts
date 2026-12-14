@@ -391,13 +391,13 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 
 .odv-list-custom {
   list-style: none;
-  padding-left: 1.25rem;
+  padding-left: 0;
 }
 
 .odv-list-row {
   display: flex;
   align-items: baseline;
-  gap: 0.4em;
+  gap: 0.35em;
 }
 
 .odv-list-marker {
@@ -706,6 +706,14 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 .odv-paragraph.odv-has-tab-leader {
   display: flex;
   align-items: baseline;
+}
+
+.odv-root a.odv-link-tab-leader {
+  display: flex;
+  flex: 1 1 auto;
+  width: 100%;
+  align-items: baseline;
+  text-decoration: none;
 }
 
 .odv-inline-tab.odv-tab-leader-dot,

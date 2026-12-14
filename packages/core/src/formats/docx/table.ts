@@ -384,7 +384,11 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
       const cellCnf = parseCnfStyle(wChild(tcPr, 'cnfStyle'));
       let selected = keys;
       if (cellCnf !== undefined) {
-        selected = cellCnf;
+        selected = new Set(cellCnf);
+        // Word emits row-level cnfStyle flags on w:trPr and column-level flags on w:tcPr without repeating row bits.
+        if (rowCnf !== undefined && ![...cellCnf].some((k) => ROW_CNF_KEYS.has(k))) {
+          for (const k of rowCnf) if (ROW_CNF_KEYS.has(k)) selected.add(k);
+        }
       } else if (rowCnf !== undefined) {
         selected = new Set([...keys].filter((k) => !ROW_CNF_KEYS.has(k)));
         for (const k of rowCnf) if (ROW_CNF_KEYS.has(k)) selected.add(k);

@@ -342,6 +342,39 @@ describe('Part A: OOXML/WML fact compliance fixes', () => {
       { kind: 'footnoteRef', noteId: 'en3', noteKind: 'endnote', marker: 'ii' },
     ]);
   });
+
+  it('5b. w:cnfStyle row flags (w:trPr) merge with column-only cell flags (w:tcPr) so corner cell (0,0) keeps firstRow styling', () => {
+    const doc = makeDocx({
+      styles: `
+        <w:style w:type="table" w:styleId="GridHdr">
+          <w:name w:val="GridHdr"/>
+          <w:tblStylePr w:type="firstRow">
+            <w:rPr><w:b/><w:color w:val="FFFFFF"/></w:rPr>
+            <w:tcPr><w:shd w:val="clear" w:fill="4472C4"/></w:tcPr>
+          </w:tblStylePr>
+          <w:tblStylePr w:type="firstCol">
+            <w:rPr><w:b/></w:rPr>
+          </w:tblStylePr>
+        </w:style>`,
+      body: `<w:tbl>
+        <w:tblPr><w:tblStyle w:val="GridHdr"/><w:tblLook w:firstRow="1" w:firstColumn="1"/></w:tblPr>
+        <w:tblGrid><w:gridCol w:w="2880"/><w:gridCol w:w="2880"/></w:tblGrid>
+        <w:tr>
+          <w:trPr><w:cnfStyle w:val="100000000000" w:firstRow="1"/></w:trPr>
+          <w:tc><w:tcPr><w:cnfStyle w:val="001000000000" w:firstColumn="1"/></w:tcPr><w:p><w:r><w:t>Corner</w:t></w:r></w:p></w:tc>
+          <w:tc><w:tcPr/><w:p><w:r><w:t>Header2</w:t></w:r></w:p></w:tc>
+        </w:tr>
+      </w:tbl>`,
+    });
+    const tbl = firstTableOf(doc);
+    const corner = tbl.rows[0]?.cells[0];
+    const hdr2 = tbl.rows[0]?.cells[1];
+    expect(corner?.backgroundColor?.toLowerCase()).toBe('#4472c4');
+    expect(hdr2?.backgroundColor?.toLowerCase()).toBe('#4472c4');
+    const cornerRun = corner?.blocks[0]?.kind === 'paragraph' ? textRunsOf(corner.blocks[0])[0] : undefined;
+    expect(cornerRun?.style.color?.toLowerCase()).toBe('#ffffff');
+    expect(cornerRun?.style.bold).toBe(true);
+  });
 });
 
 // ===========================================================================

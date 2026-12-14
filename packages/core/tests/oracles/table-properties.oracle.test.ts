@@ -767,8 +767,12 @@ function modelTable(plan: Plan): TableView {
       const cellCnf = cnfSet(cell.cnf);
       const rowCnf = cnfSet(row.cnf);
       let selected: Set<CondType> = keys;
-      if (cellCnf !== undefined) selected = cellCnf;
-      else if (rowCnf !== undefined) {
+      if (cellCnf !== undefined) {
+        selected = new Set(cellCnf);
+        if (rowCnf !== undefined && ![...cellCnf].some((k) => ROW_CNF.has(k))) {
+          for (const k of rowCnf) if (ROW_CNF.has(k)) selected.add(k);
+        }
+      } else if (rowCnf !== undefined) {
         selected = new Set([...keys].filter((k) => !ROW_CNF.has(k)));
         for (const k of rowCnf) if (ROW_CNF.has(k)) selected.add(k);
       }

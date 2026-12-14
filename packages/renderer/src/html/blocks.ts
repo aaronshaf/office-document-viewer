@@ -153,6 +153,34 @@ function textboxFrameId(paragraph: ParagraphBlock): string | undefined {
   return id !== undefined && id.length > 0 ? id : undefined;
 }
 
+function textboxHasVisibleContent(paragraphs: readonly ParagraphBlock[]): boolean {
+  for (const p of paragraphs) {
+    if (extractPlainText(p.children).trim().length > 0) return true;
+    for (const child of p.children) {
+      if (
+        child.kind === 'image' ||
+        child.kind === 'math' ||
+        child.kind === 'chart' ||
+        child.kind === 'footnoteRef' ||
+        child.kind === 'field' ||
+        child.kind === 'ruby'
+      ) {
+        return true;
+      }
+      if (child.kind === 'hyperlink' && child.children.some((c) => c.kind === 'image' || c.kind === 'math' || c.kind === 'chart')) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function textboxHasExplicitChrome(frame: TextboxFrameStyle): boolean {
+  const hasBg = frame.backgroundColor !== undefined && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(frame.backgroundColor);
+  const hasBorder = bordersToCss(frame.borders).length > 0;
+  return hasBg || hasBorder;
+}
+
 const DEFAULT_TEXTBOX_PADDING = { top: 6, right: 10, bottom: 6, left: 10 } as const;
 
 function textboxAsideStyle(frame: TextboxFrameStyle, ctx: RenderContext): string {
@@ -206,10 +234,12 @@ function renderBlocks(blocks: readonly BlockNode[], ctx: RenderContext): string 
           end += 1;
         }
         const frame = block.textboxFrame;
-        const inner = blocks
-          .slice(i, end)
-          .map((b) => renderParagraph(b as ParagraphBlock, ctx))
-          .join('');
+        const group = blocks.slice(i, end) as ParagraphBlock[];
+        if (!textboxHasVisibleContent(group) && !textboxHasExplicitChrome(frame)) {
+          i = end;
+          continue;
+        }
+        const inner = group.map((b) => renderParagraph(b, ctx)).join('');
         parts.push(`<aside class="odv-textbox"${cssDeclAttr(textboxAsideStyle(frame, ctx))}>${inner}</aside>`);
         i = end;
         continue;
@@ -332,36 +362,84 @@ function renderListForest(paragraphs: readonly ParagraphBlock[], ctx: RenderCont
   return renderListContainer(forest, ctx);
 }
 
+function customListRowLayout(
+  p: ParagraphBlock,
+): { rowCss: string; markerMinWidthPt?: number; contentStyle: ParagraphBlock['style'] } {
+  const leftPt = p.style.indentLeftPt;
+  const firstPt = p.style.firstLineIndentPt;
+  const hangingPt = firstPt !== undefined && firstPt < 0 ? -firstPt : 0;
+  const level = p.list?.level ?? 0;
+
+  let markerStartPt: number;
+  if (leftPt !== undefined) {
+    markerStartPt = Math.max(0, leftPt - hangingPt);
+  } else {
+    markerStartPt = (level + 1) * 18;
+  }
+
+  const rowDecls: string[] = [];
+  if (markerStartPt > 0) {
+    rowDecls.push(`padding-inline-start: ${pt(markerStartPt)}`);
+  }
+
+  // Strip indentLeftPt and negative hanging firstLineIndentPt from the inner <p> because
+  // `.odv-list-row` + `.odv-list-marker` already position both the marker and wrapped text lines.
+  const { indentLeftPt: _dropLeft, firstLineIndentPt: _dropFirst, ...restStyle } = p.style;
+  const contentStyle: ParagraphBlock['style'] =
+    firstPt !== undefined && firstPt > 0 ? { ...restStyle, firstLineIndentPt: firstPt } : restStyle;
+
+  return {
+    rowCss: rowDecls.join('; '),
+    ...(hangingPt > 0 ? { markerMinWidthPt: hangingPt } : {}),
+    contentStyle,
+  };
+}
+
 function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
   const liBody = renderParagraphInlines(node.paragraph, ctx);
-  const pCss = paragraphStyleCss(node.paragraph.style, node.paragraph.pagination);
   const markerText = node.paragraph.list?.markerText;
   const children = renderListContainer(node.children, ctx);
   const className = paragraphClassAttr(node.paragraph);
 
   if (markerText !== undefined && markerText.length > 0) {
-    const bodyHtml = pCss
-      ? `<p class="${className}"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
+    const { rowCss, markerMinWidthPt, contentStyle } = customListRowLayout(node.paragraph);
+    const contentCss = paragraphStyleCss(contentStyle, node.paragraph.pagination);
+    const bodyHtml = contentCss
+      ? `<p class="${className}"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(contentCss))}>${liBody || '<br />'}</p>`
       : `<span class="odv-list-body">${liBody || '<br />'}</span>`;
     const markerStyle = node.paragraph.list?.markerStyle;
-    const markerCss =
+    const markerRunCss =
       markerStyle !== undefined && Object.keys(markerStyle).length > 0
         ? runStyleCss(markerStyle, ctx.fonts, ctx)
         : '';
+    const markerCss = [
+      markerRunCss,
+      markerMinWidthPt !== undefined ? `min-width: ${pt(markerMinWidthPt)}` : '',
+    ]
+      .filter(Boolean)
+      .join('; ');
     const markerHtml = `<span class="odv-list-marker" aria-hidden="true"${cssDeclAttr(markerCss)}>${escapeHtml(markerText)}</span>`;
-    return `<li class="odv-list-item-custom"><div class="odv-list-row">${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
+    return `<li class="odv-list-item-custom"><div class="odv-list-row"${dirAttr(node.paragraph.style.direction)}${cssDeclAttr(rowCss)}>${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
   }
 
   const markerStyle = node.paragraph.list?.markerStyle;
   if (markerStyle !== undefined && Object.keys(markerStyle).length > 0) {
-    const markerCss = runStyleCss(markerStyle, ctx.fonts, ctx);
+    const { rowCss, markerMinWidthPt, contentStyle } = customListRowLayout(node.paragraph);
+    const contentCss = paragraphStyleCss(contentStyle, node.paragraph.pagination);
+    const markerCss = [
+      runStyleCss(markerStyle, ctx.fonts, ctx),
+      markerMinWidthPt !== undefined ? `min-width: ${pt(markerMinWidthPt)}` : '',
+    ]
+      .filter(Boolean)
+      .join('; ');
     const markerHtml = `<span class="odv-list-marker" aria-hidden="true"${cssDeclAttr(markerCss)}></span>`;
-    const bodyHtml = pCss
-      ? `<p class="${className}"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
+    const bodyHtml = contentCss
+      ? `<p class="${className}"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(contentCss))}>${liBody || '<br />'}</p>`
       : `<span class="odv-list-body">${liBody || '<br />'}</span>`;
-    return `<li class="odv-list-item-custom"><div class="odv-list-row">${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
+    return `<li class="odv-list-item-custom"><div class="odv-list-row"${dirAttr(node.paragraph.style.direction)}${cssDeclAttr(rowCss)}>${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
   }
 
+  const pCss = paragraphStyleCss(node.paragraph.style, node.paragraph.pagination);
   const pWrap = pCss
     ? `<p class="${className}"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
     : liBody || '<br />';
