@@ -122,7 +122,7 @@ function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
       ctx.outline.push({ id, level: p.headingLevel, text: outlineText });
     }
     const level = p.headingLevel;
-    const pCss = paragraphStyleCss(p.style);
+    const pCss = paragraphStyleCss(p.style, p.pagination);
     const markerHtml =
       marker !== undefined && marker.length > 0
         ? `<span class="odv-heading-marker" aria-hidden="true">${escapeHtml(marker)} </span>`
@@ -130,7 +130,7 @@ function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
     return `<h${level} id="${escapeAttr(id)}" class="${fullClassName}"${lineDataAttr}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${markerHtml}${body}</h${level}>`;
   }
 
-  const pCss = paragraphStyleCss(p.style);
+  const pCss = paragraphStyleCss(p.style, p.pagination);
   return `<p class="${fullClassName}"${lineDataAttr}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${body}</p>`;
 }
 function renderBlock(block: BlockNode, ctx: RenderContext): string {
@@ -334,7 +334,7 @@ function renderListForest(paragraphs: readonly ParagraphBlock[], ctx: RenderCont
 
 function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
   const liBody = renderParagraphInlines(node.paragraph, ctx);
-  const pCss = paragraphStyleCss(node.paragraph.style);
+  const pCss = paragraphStyleCss(node.paragraph.style, node.paragraph.pagination);
   const markerText = node.paragraph.list?.markerText;
   const children = renderListContainer(node.children, ctx);
   const className = paragraphClassAttr(node.paragraph);

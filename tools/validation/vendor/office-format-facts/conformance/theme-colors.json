@@ -1,0 +1,15 @@
+{
+  "suite": "theme-colors",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"clrmap-bg1-to-lt1","input":{"slot":"bg1"},"expected":{"themeSlot":"lt1"}},
+    {"id":"clrmap-accent1-passthrough","input":{"slot":"accent1"},"expected":{"themeSlot":"accent1"}},
+    {"id":"tint-zero-identity","input":{"channel":100,"tint100k":0},"expected":{"channel":100}},
+    {"id":"tint-50pct","input":{"channel":100,"tint100k":50000},"expected":{"channel":177}},
+    {"id":"tint-clamp-255","input":{"channel":300,"tint100k":50000},"expected":{"channel":255}},
+    {"id":"shade-full-identity","input":{"channel":180,"shade100k":100000},"expected":{"channel":180}},
+    {"id":"shade-50pct","input":{"channel":200,"shade100k":50000},"expected":{"channel":100}},
+    {"id":"grad-stop-neg-clamp","input":{"gradPos":-25},"expected":{"pos":0}},
+    {"id":"grad-stop-upper-clamp","input":{"gradPos":150000},"expected":{"pos":100000}}
+  ]
+}

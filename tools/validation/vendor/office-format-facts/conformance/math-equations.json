@@ -1,0 +1,14 @@
+{
+  "suite": "math-equations",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"omml-f-to-mfrac","input":{"ommlTag":"f"},"expected":{"mathMlTag":"mfrac"}},
+    {"id":"omml-ssup-to-msup","input":{"ommlTag":"sSup"},"expected":{"mathMlTag":"msup"}},
+    {"id":"mathml-mfrac-to-f","input":{"mathMlTag":"mfrac"},"expected":{"ommlTag":"f"}},
+    {"id":"frac-default-bar","input":{"rawFracType":null},"expected":{"fracType":"bar"}},
+    {"id":"frac-explicit-skw","input":{"rawFracType":"skw"},"expected":{"fracType":"skw"}},
+    {"id":"parens-balanced-nested","input":{"expr":"((a+b)/2)"},"expected":{"balanced":true}},
+    {"id":"parens-unclosed-open","input":{"expr":"(a+b"},"expected":{"balanced":false}},
+    {"id":"parens-leading-close","input":{"expr":")a("},"expected":{"balanced":false}}
+  ]
+}

@@ -296,13 +296,21 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
           const id = wAttr(child, 'id');
           if (id === undefined) break;
           const isFoot = child.localName === 'footnoteReference';
-          const global = isFoot ? ++ctx.counters.footnote : ++ctx.counters.endnote;
-          const inSection = isFoot ? ++ctx.counters.footnoteInSection : ++ctx.counters.endnoteInSection;
+          const customRaw = wAttr(child, 'customMarkFollows')?.trim().toLowerCase();
+          const customMarkFollows = customRaw === '1' || customRaw === 'true' || customRaw === 'on';
+          let marker: string;
+          if (customMarkFollows) {
+            marker = '';
+          } else {
+            const global = isFoot ? ++ctx.counters.footnote : ++ctx.counters.endnote;
+            const inSection = isFoot ? ++ctx.counters.footnoteInSection : ++ctx.counters.endnoteInSection;
+            marker = noteMarker(ctx, isFoot ? 'footnote' : 'endnote', global, inSection);
+          }
           emitInline(ctx, out, {
             kind: 'footnoteRef',
             noteId: `${isFoot ? 'fn' : 'en'}${id}`,
             noteKind: isFoot ? 'footnote' : 'endnote',
-            marker: noteMarker(ctx, isFoot ? 'footnote' : 'endnote', global, inSection),
+            marker,
           });
           break;
         }

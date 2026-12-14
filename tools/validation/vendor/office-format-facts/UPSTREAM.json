@@ -1,28 +1,34 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "CC0-1.0",
-  "commit": "ddb9a06bcea62bc02cf39d6349ba6b8a5f8b6f38",
+  "commit": "7b56487eddb43b5cee1f78a37c3fe317ca8c2572",
   "excludedSuites": [
-    "spreadsheet-cells.json"
+    "spreadsheet-cells.json",
+    "spreadsheet-formats.json"
   ],
   "conformanceSuites": [
+    "charts.json",
     "columns-bidi-sdt.json",
     "decorations-borders.json",
+    "drawing-transforms.json",
     "drawings.json",
     "fields.json",
     "fonts-scripts.json",
     "links-notes.json",
+    "math-equations.json",
     "numbering.json",
     "opc.json",
     "page-layout.json",
     "paragraph-layout.json",
     "presentation-slides.json",
     "revisions-comments.json",
+    "security-packaging.json",
     "settings-metadata.json",
     "style-resolution.json",
     "tables-advanced.json",
     "tables.json",
     "tabs-breaks.json",
+    "theme-colors.json",
     "units.json"
   ],
   "corpusDocx": [
@@ -32,6 +38,7 @@
     "alloy-lonely-bookmark.docx",
     "alloy-missing-header-target.docx",
     "alloy-missing-theme.docx",
+    "alloy-traversal-part.docx",
     "t01-two-plain-runs.docx",
     "t02-bold-italic.docx",
     "t03-onoff-values.docx",
@@ -57,7 +64,8 @@
     "t23-fonts-scripts.docx",
     "t24-columns-bidi-sdt.docx",
     "t25-advanced-tables.docx",
-    "t26-doc-defaults-meta.docx"
+    "t26-doc-defaults-meta.docx",
+    "t27-math-equation.docx"
   ],
   "corpusOdt": [
     "t01-two-plain-runs.odt",
@@ -85,36 +93,46 @@
     "t23-fonts-scripts.odt",
     "t24-columns-bidi-sdt.odt",
     "t25-advanced-tables.odt",
-    "t26-doc-defaults-meta.odt"
+    "t26-doc-defaults-meta.odt",
+    "t27-math-equation.odt"
   ],
   "corpusPptx": [
     "alloy-dangling-slide.pptx",
     "p01-title-body-slide.pptx",
-    "p02-notes-zorder.pptx"
+    "p02-notes-zorder.pptx",
+    "p03-shapes-group-table.pptx",
+    "p04-theme-colors-gradients.pptx"
   ],
   "corpusOdp": [
     "p01-title-body-slide.odp",
-    "p02-notes-zorder.odp"
+    "p02-notes-zorder.odp",
+    "p03-shapes-group-table.odp",
+    "p04-theme-colors-gradients.odp"
   ],
   "sha256": {
     "LICENSE": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+    "conformance/charts.json": "b584b7f019e8c1858401036d1839de44ee6ce977fbd2d2ccbe47849f41d0fce4",
     "conformance/columns-bidi-sdt.json": "0556f04672e5ca937670f1f18d7bf9a7f94d2f92a7e1c21f17c5a425c61ecf0d",
     "conformance/decorations-borders.json": "da3f7ecf56f639379040821981575746c629b661b9f464bc88d8a442d456fc0d",
+    "conformance/drawing-transforms.json": "c1aa8c2e909050c9b39e49081765f80551b51f860e98d73877aab26b90eb3e19",
     "conformance/drawings.json": "ca47ec7da9963384921d145f5df873bdb47dd5ca4752891e8f2087b80a746890",
     "conformance/fields.json": "cc041a65b79214b20ea0b5a45c9a1bbdea14e4e5951fcbebd7e5b5736e19d461",
     "conformance/fonts-scripts.json": "3db541ae3171e4be80dce7673cf4e31167806653c409b07f62587a69c435715d",
     "conformance/links-notes.json": "5790e08274c829feabe96579778a30d6f466eaba12b207c41520128155ce19ab",
+    "conformance/math-equations.json": "6b1ec5f87cbbffa72c15106b0b7d9f00ffeabb6372c09db3575ac2c30ae5819e",
     "conformance/numbering.json": "d35682da978394dfb94f3f6f6ce94bc81863416ab4ac36ef0fd1d8544dd84f7d",
     "conformance/opc.json": "c4bcb2d0154bc5fbedffea41e38287666cd6660ec263ed843d6b0446c0dd32f8",
     "conformance/page-layout.json": "c3dfdc0cc83447de1f5caffdddf2e3308d7d9cd8856a946ae24655c06d7d9e7f",
     "conformance/paragraph-layout.json": "495dbb759e0cc428c10703267a1a26d54238325740212ab13dd0aa1bf8874634",
     "conformance/presentation-slides.json": "efb4da7e80598d2b5e66491e8501e9bca8b86400ca4e04c33cf689ce3b66e3e3",
     "conformance/revisions-comments.json": "76a1c8a1c578ec8faf5e36533fefec6a4396dbd13809dc3cb5904cd878e3ed5e",
+    "conformance/security-packaging.json": "75437ffb31d1dd3451657a396e4b529d84089c015260c70bc9b6ea418ab52f0b",
     "conformance/settings-metadata.json": "2d24659c7a31cdba76525ed576f7a9689a5c4e23ec5a7b0416459341e2833b73",
     "conformance/style-resolution.json": "30f7733262fc81ef02e2e5c65dd73f7af4cace570298641fc8ffb2af5ac76d2f",
     "conformance/tables-advanced.json": "3cb115d88e4abc1de7cc55a6e3afa4425016e2592cb75cdb2b183b54c51f8f14",
     "conformance/tables.json": "56046251991cf07feec9c313d8078965f477154f868d1c1070121ff387acc489",
     "conformance/tabs-breaks.json": "5cea208789f1a61cf04f88aa5f6a57705365e6639b2ec5e6027c6382af65fbe7",
+    "conformance/theme-colors.json": "d70810c61f844e3c4e6c703ce20b572533ab7b3e2b0e17df775b38400ebe2ed3",
     "conformance/units.json": "0e59e96bb55449e6400a53875ca1d687682eddeba9358018241cb4bc70e70016",
     "corpus/docx/alloy-dangling-comment.docx": "ac3928be1b7f4d7296dbc78cc9abfb0a91fe1c9119d6653624e5c6ba546c97f3",
     "corpus/docx/alloy-dangling-footnote.docx": "17111f51c1e3521227d677caff3677bf67bf564b7b9777e4a2845c71ca87052a",
@@ -122,6 +140,7 @@
     "corpus/docx/alloy-lonely-bookmark.docx": "e500e62a179ade773cee73a7023614502964c7e3a361750ad44a97a1b817888f",
     "corpus/docx/alloy-missing-header-target.docx": "8dcc6f973c57e4fd20f7ae30a0773f7c23d6ab1bf244287db1a6faa5817fa676",
     "corpus/docx/alloy-missing-theme.docx": "670dc27ba9e1adff5c0a0f8fd21cf809ec1fb6fa71159708f513d8d339aa1b62",
+    "corpus/docx/alloy-traversal-part.docx": "9731beeab7fa2d91e71681e1a6d44ac4ddc7cfc51cfcfed11114bca45f2f8907",
     "corpus/docx/t01-two-plain-runs.docx": "d5b463d01424d6f67acf100dc6836f263b5b3aa55f655d593456e5d323d55686",
     "corpus/docx/t02-bold-italic.docx": "76a846e523d38818a56438db8cd0f7c744fd23f766c98abc1ea14a9328423b9b",
     "corpus/docx/t03-onoff-values.docx": "be67bc06600f251c920ba71c30849c26ab173cb55c3e70585011974e7d62a2e6",
@@ -148,6 +167,7 @@
     "corpus/docx/t24-columns-bidi-sdt.docx": "1248dc07dc90bedd58c65a4a2fdf5771381e054043a7cfbc30ab0922341d3107",
     "corpus/docx/t25-advanced-tables.docx": "9624501f88b070752dd5cf37dac6f137c297564737eaf574df8014fc4c8dd309",
     "corpus/docx/t26-doc-defaults-meta.docx": "cef6df88edb30f7988d72446b19548c9c850e91584e15f132fffc8e2ac70245b",
+    "corpus/docx/t27-math-equation.docx": "1cd041892c6c75d65cc7d636c828dfd2f4463c2e8c061cd3664f333f8790123e",
     "corpus/odt/t01-two-plain-runs.odt": "43938fc51bb378ac8fbaa71aee0a843dab5cfdec483953d9c496c5c7f32d199d",
     "corpus/odt/t02-bold-italic.odt": "4d29016af48ed634fddcfd0cfbb51c48b4b5042ee6651af020fa2ccbe9266ad5",
     "corpus/odt/t03-onoff-values.odt": "addc022b48850978984a8033e63d7204358b91ff2acdd51a6655d7a9b1d671db",
@@ -174,10 +194,15 @@
     "corpus/odt/t24-columns-bidi-sdt.odt": "43cfcc98bb0563e37a646d4939bda5fc80608fde6452938a26da5a03b1bd8291",
     "corpus/odt/t25-advanced-tables.odt": "e7b8bb845c1af5993bcef5aefecaa7e3309405a1d5d29792f57eecedc8039ab4",
     "corpus/odt/t26-doc-defaults-meta.odt": "d0c4479b159502aa5e0f1bae00df0a51c15aa405826f07f122d60bea2f7f9cb8",
+    "corpus/odt/t27-math-equation.odt": "773f36df46563b470b5638dce59aed948e0fd0e20dc35e3f5a606b22608846fc",
     "corpus/pptx/alloy-dangling-slide.pptx": "5081df8aa62718913aebfcfa159cfb5248e6bc257b43c2bf814693e514d02d20",
     "corpus/pptx/p01-title-body-slide.pptx": "286c304ff06753e76e43fccc7936f611f6547e5ddad1360ed7ce19b9c80ae03d",
     "corpus/pptx/p02-notes-zorder.pptx": "601cdbd866569c7cf1ce94bf584581e4da6942124e99c65dbeab986e5c157078",
+    "corpus/pptx/p03-shapes-group-table.pptx": "5b79d65bb91c1397454ecf61e0ec4928c66d11231e31f0bf1c62a79007f2b8ad",
+    "corpus/pptx/p04-theme-colors-gradients.pptx": "bc1736aee97b510c1d28e3c2d244607bd082742903af643d4f0c9001bb9bef05",
     "corpus/odp/p01-title-body-slide.odp": "a8ba1028eb026958cd8cef212f023915bfd92a5e5f31cee051a5e5d6cdfd61e2",
-    "corpus/odp/p02-notes-zorder.odp": "f63b8bfba284e8a38ec78b8c6d69cdfb1cbb847e71f53911a78ba93a77adef1d"
+    "corpus/odp/p02-notes-zorder.odp": "f63b8bfba284e8a38ec78b8c6d69cdfb1cbb847e71f53911a78ba93a77adef1d",
+    "corpus/odp/p03-shapes-group-table.odp": "25e2549b0e9e95602af9e5b4deb825d248e923b82d9855cdd4ff375dd136238c",
+    "corpus/odp/p04-theme-colors-gradients.odp": "55352882679f74b76c24e37a58009214ce4d361c86a2fa4435e3eec5eca11a57"
   }
 }

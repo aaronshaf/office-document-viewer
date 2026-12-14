@@ -402,7 +402,7 @@ export interface ListMarker {
  * Instances sharing an abstract definition continue one sequence unless they declare a `startOverride`.
  */
 export class NumberingState {
-  private readonly counters = new Map<string, number[]>();
+  private readonly counters = new Map<string, Array<number | undefined>>();
 
   constructor(private readonly defs: NumberingDefinitions) {}
 
@@ -427,21 +427,21 @@ export class NumberingState {
     const key = hasOverride ? `num:${num.numId}` : `abs:${num.abstractNumId}`;
     let counts = this.counters.get(key);
     if (counts === undefined) {
-      counts = new Array<number>(9).fill(0);
+      counts = new Array<number | undefined>(9).fill(undefined);
       this.counters.set(key, counts);
     }
 
     const startOf = (lvl: NumLevel): number => num.startOverrides.get(lvl.ilvl) ?? lvl.start;
-    const prev = counts[ilvl] ?? 0;
-    counts[ilvl] = prev === 0 ? startOf(level) : prev + 1;
+    const prev = counts[ilvl];
+    counts[ilvl] = prev === undefined ? startOf(level) : prev + 1;
 
-    // Restart deeper levels.
+    // Restart deeper levels (ECMA-376 §17.9.11): lvlRestart is 1-based; 0 = never; absent = any higher level (j - 1).
     for (let j = ilvl + 1; j < 9; j++) {
       const deeper = this.levelFor(num, abs, j);
       const restart = deeper?.lvlRestart;
       if (restart === 0) continue;
-      const threshold = restart === undefined ? 0 : restart - 1;
-      if (ilvl >= threshold) counts[j] = 0;
+      const threshold = restart === undefined ? j - 1 : restart - 1;
+      if (ilvl <= threshold) counts[j] = undefined;
     }
 
     const ordered = level.numFmt !== 'bullet' && level.numFmt !== 'none';
@@ -452,7 +452,7 @@ export class NumberingState {
       markerText = level.lvlText.replace(/%([1-9])/g, (_m, d: string) => {
         const idx = Number(d) - 1;
         const lvl = this.levelFor(num, abs, idx);
-        const value = counts[idx] === 0 || counts[idx] === undefined ? (lvl ? startOf(lvl) : 1) : (counts[idx] as number);
+        const value = counts[idx] === undefined ? (lvl ? startOf(lvl) : 1) : (counts[idx] as number);
         const fmt = level.isLgl && idx !== ilvl ? 'decimal' : (lvl?.numFmt ?? 'decimal');
         return formatNumber(value, fmt === 'bullet' ? 'decimal' : fmt);
       });

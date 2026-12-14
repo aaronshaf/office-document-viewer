@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   collectIRViolations,
   computeDocumentIntegrity,
+  DocumentParseError,
   parseDocument,
   readArchive,
   readRelationships,
@@ -70,11 +71,11 @@ function alloyFixtures(): string[] {
     .sort();
 }
 
-describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t26)', () => {
+describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t27)', () => {
   const stems = pairedStems();
 
-  it('has at least 26 paired DOCX/ODT fixtures', () => {
-    expect(stems.length).toBeGreaterThanOrEqual(26);
+  it('has at least 27 paired DOCX/ODT fixtures', () => {
+    expect(stems.length).toBeGreaterThanOrEqual(27);
   });
 
   for (const stem of stems) {
@@ -367,16 +368,29 @@ describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t26)', () => {
     expect(rDocx?.kind === 'text' ? rDocx.style.fontSizePt : undefined).toBe(14);
     expect(rOdt?.kind === 'text' ? rOdt.style.fontSizePt : undefined).toBe(14);
   });
+
+  it('t27-math-equation: both DOCX OMML and ODT MathML parse math nodes cleanly with text parity', () => {
+    const t27Docx = loadFlow(join(DOCX_DIR, 't27-math-equation.docx'));
+    const t27Odt = loadFlow(join(ODT_DIR, 't27-math-equation.odt'));
+    const mathOf = (doc: FlowDocumentIR) =>
+      doc.sections[0]!.blocks.flatMap((b) =>
+        b.kind === 'paragraph' ? b.children.filter((c) => c.kind === 'math') : [],
+      );
+    expect(mathOf(t27Docx).length).toBeGreaterThanOrEqual(1);
+    expect(mathOf(t27Odt).length).toBeGreaterThanOrEqual(1);
+    expect(renderDocumentToHtml(t27Docx, { mode: 'page-sheet' }).html).toContain('<math');
+    expect(renderDocumentToHtml(t27Odt, { mode: 'page-sheet' }).html).toContain('<math');
+  });
 });
 
-describe('office-format-facts: paired PPTX <-> ODP presentations (p01–p02)', () => {
+describe('office-format-facts: paired PPTX <-> ODP presentations (p01–p04)', () => {
   const presStems = readdirSync(ODP_DIR)
     .filter((f) => f.endsWith('.odp'))
     .map((f) => f.slice(0, -4))
     .sort();
 
-  it('has at least 2 paired PPTX/ODP fixtures', () => {
-    expect(presStems.length).toBeGreaterThanOrEqual(2);
+  it('has at least 4 paired PPTX/ODP fixtures', () => {
+    expect(presStems.length).toBeGreaterThanOrEqual(4);
   });
 
   for (const stem of presStems) {
@@ -402,8 +416,9 @@ describe('office-format-facts: paired PPTX <-> ODP presentations (p01–p02)', (
 
 describe('office-format-facts: Alloy counterexample fixtures', () => {
   const fixtures = alloyFixtures();
+  const safeFixtures = fixtures.filter((f) => f !== 'alloy-traversal-part.docx');
 
-  it('includes all 6 DOCX Alloy counterexample fixtures plus PPTX dangling-slide', () => {
+  it('includes all 7 DOCX Alloy counterexample fixtures plus PPTX dangling-slide', () => {
     expect(fixtures).toEqual([
       'alloy-dangling-comment.docx',
       'alloy-dangling-footnote.docx',
@@ -411,10 +426,11 @@ describe('office-format-facts: Alloy counterexample fixtures', () => {
       'alloy-lonely-bookmark.docx',
       'alloy-missing-header-target.docx',
       'alloy-missing-theme.docx',
+      'alloy-traversal-part.docx',
     ]);
   });
 
-  for (const name of fixtures) {
+  for (const name of safeFixtures) {
     it(`${name}: parses without crashing, has 0 IR violations, and renders safely`, () => {
       const doc = loadFlow(join(DOCX_DIR, name));
       expect(collectIRViolations(doc)).toEqual([]);
@@ -423,6 +439,18 @@ describe('office-format-facts: Alloy counterexample fixtures', () => {
       expect(html.length).toBeGreaterThan(0);
     });
   }
+
+  it('alloy-traversal-part.docx rejects path-traversal ZIP entry with UNSAFE_PATH', () => {
+    const bytes = new Uint8Array(readFileSync(join(DOCX_DIR, 'alloy-traversal-part.docx')));
+    let caught: unknown;
+    try {
+      parseDocument(bytes);
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(DocumentParseError);
+    expect((caught as DocumentParseError).code).toBe('UNSAFE_PATH');
+  });
 
   it('alloy-missing-header-target.docx reports MISSING_PART warning and preserves body text', () => {
     const doc = loadFlow(join(DOCX_DIR, 'alloy-missing-header-target.docx'));

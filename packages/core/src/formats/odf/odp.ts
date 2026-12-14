@@ -227,36 +227,54 @@ function parseSlide(
   let titleText: string | undefined;
   let speakerNotes: BlockNode[] | undefined;
   let z = 0;
+  let warnedLimit = false;
 
-  for (const el of page.children) {
-    if (el.type !== 'element') continue;
-    if (el.ns === ODF_NS.presentation && el.localName === 'notes') {
-      const blocks = parseNotes(el, ctx);
-      if (blocks.length > 0) speakerNotes = [...(speakerNotes ?? []), ...blocks];
-      continue;
+  const visitChildren = (container: XmlElement, depth: number): void => {
+    if (depth > 32) return;
+    for (const el of container.children) {
+      if (el.type !== 'element') continue;
+      if (depth === 0 && el.ns === ODF_NS.presentation && el.localName === 'notes') {
+        const blocks = parseNotes(el, ctx);
+        if (blocks.length > 0) speakerNotes = [...(speakerNotes ?? []), ...blocks];
+        continue;
+      }
+      if (el.ns !== ODF_NS.draw) continue;
+      if (pres(el, 'placeholder') === 'true') continue;
+      if (el.localName === 'g') {
+        visitChildren(el, depth + 1);
+        continue;
+      }
+      if (el.localName !== 'frame' && el.localName !== 'custom-shape') continue;
+      if (elements.length >= MAX_ELEMENTS_PER_SLIDE) {
+        if (!warnedLimit) {
+          warnedLimit = true;
+          ctx.diag.warn('ELEMENT_LIMIT', ctx.part, `Slide ${index + 1} exceeds ${MAX_ELEMENTS_PER_SLIDE} elements; the rest are skipped`);
+        }
+        return;
+      }
+      const content = parseFrameContent(el, ctx);
+      if (content === undefined) continue;
+      const rawZ = dr(el, 'z-index');
+      const parsedZ = rawZ !== undefined && /^-?\d+$/.test(rawZ.trim()) ? Number.parseInt(rawZ.trim(), 10) : undefined;
+      const zIndex = parsedZ !== undefined && Number.isSafeInteger(parsedZ) ? parsedZ : z;
+      z++;
+      elements.push({
+        id: `slide${index + 1}-el${elements.length + 1}`,
+        xPt: parseOdfLengthPt(sv(el, 'x')) ?? 0,
+        yPt: parseOdfLengthPt(sv(el, 'y')) ?? 0,
+        widthPt: Math.max(0, parseOdfLengthPt(sv(el, 'width')) ?? 0),
+        heightPt: Math.max(0, parseOdfLengthPt(sv(el, 'height')) ?? 0),
+        zIndex,
+        content,
+      });
+      if (titleText === undefined && pres(el, 'class') === 'title' && content.type === 'text') {
+        const t = plainText(content.blocks);
+        if (t !== '') titleText = t;
+      }
     }
-    if (el.ns !== ODF_NS.draw) continue;
-    if (el.localName !== 'frame' && el.localName !== 'custom-shape') continue;
-    if (elements.length >= MAX_ELEMENTS_PER_SLIDE) {
-      ctx.diag.warn('ELEMENT_LIMIT', ctx.part, `Slide ${index + 1} exceeds ${MAX_ELEMENTS_PER_SLIDE} elements; the rest are skipped`);
-      break;
-    }
-    const content = parseFrameContent(el, ctx);
-    if (content === undefined) continue;
-    elements.push({
-      id: `slide${index + 1}-el${elements.length + 1}`,
-      xPt: parseOdfLengthPt(sv(el, 'x')) ?? 0,
-      yPt: parseOdfLengthPt(sv(el, 'y')) ?? 0,
-      widthPt: Math.max(0, parseOdfLengthPt(sv(el, 'width')) ?? 0),
-      heightPt: Math.max(0, parseOdfLengthPt(sv(el, 'height')) ?? 0),
-      zIndex: z++,
-      content,
-    });
-    if (titleText === undefined && pres(el, 'class') === 'title' && content.type === 'text') {
-      const t = plainText(content.blocks);
-      if (t !== '') titleText = t;
-    }
-  }
+  };
+
+  visitChildren(page, 0);
 
   const drawName = dr(page, 'name');
   const title = titleText ?? (drawName !== undefined && drawName.trim() !== '' ? drawName.trim() : undefined);
@@ -325,6 +343,7 @@ function parseTextBlocks(container: XmlElement, ctx: OdtCtx): BlockNode[] {
 function parseNotes(notes: XmlElement, ctx: OdtCtx): BlockNode[] {
   const out: BlockNode[] = [];
   for (const frame of childElements(notes, ODF_NS.draw, 'frame')) {
+    if (pres(frame, 'placeholder') === 'true') continue;
     const cls = pres(frame, 'class');
     if (cls !== undefined && cls !== 'notes') continue;
     const textBox = childElements(frame, ODF_NS.draw, 'text-box')[0];

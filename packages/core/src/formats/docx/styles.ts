@@ -44,7 +44,7 @@ export interface RunProps {
   /** `w:webHidden` (§17.3.2.44): hidden in web-layout view only, preserved in print/page-sheet layout. */
   webHidden?: Toggle;
   underline?: NonNullable<RunStyle['underline']>;
-  /** `w:u/@w:color` as `RRGGBB` (themed colors resolved); `auto` is dropped. */
+  /** `w:u/@w:color` as `#rrggbb` (themed colors resolved), or `'auto'` (dropped in `toRunStyle` after overriding inherited colour). */
   underlineColor?: string;
   /** `w:spacing/@w:val` (§17.3.2.35) in pt, clamped to -10..100; 0 is kept so direct formatting can cancel a style value. */
   letterSpacingPt?: number;
@@ -437,9 +437,15 @@ export function parseCellMargins(el: XmlElement | undefined): Partial<BoxSpacing
   if (el === undefined) return undefined;
   const out: { -readonly [K in keyof BoxSpacingPt]?: number } = {};
   for (const child of childElements(el, NS.w)) {
-    const w = parseIntAttr(child, 'w');
-    if (w === undefined) continue;
-    const pt = twipsToPt(w);
+    const type = wAttr(child, 'type');
+    let pt: number;
+    if (type === 'nil') {
+      pt = 0;
+    } else {
+      const w = parseIntAttr(child, 'w');
+      if (w === undefined) continue;
+      pt = twipsToPt(w);
+    }
     switch (child.localName) {
       case 'top':
         out.top = pt;
@@ -545,8 +551,12 @@ export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefi
       themeTint: wAttr(u, 'themeTint'),
       themeShade: wAttr(u, 'themeShade'),
     });
-    const uCss = uColor === undefined ? undefined : sanitizeCssColor(uColor);
-    if (uCss !== undefined) out.underlineColor = uCss;
+    if (uColor === 'auto') {
+      out.underlineColor = 'auto';
+    } else {
+      const uCss = uColor === undefined ? undefined : sanitizeCssColor(uColor);
+      if (uCss !== undefined) out.underlineColor = uCss;
+    }
   }
 
   // §17.3.2.35 `w:spacing`: signed twips of extra advance between characters.
@@ -717,13 +727,13 @@ export function parseParagraphProps(pPr: XmlElement | undefined, theme: Theme | 
 
   const ind = wChild(pPr, 'ind');
   if (ind !== undefined) {
-    const left = parseIntAttr(ind, 'left') ?? parseIntAttr(ind, 'start');
-    const right = parseIntAttr(ind, 'right') ?? parseIntAttr(ind, 'end');
+    const left = parseIntAttr(ind, 'start') ?? parseIntAttr(ind, 'left');
+    const right = parseIntAttr(ind, 'end') ?? parseIntAttr(ind, 'right');
     const firstLine = parseIntAttr(ind, 'firstLine');
     const hanging = parseIntAttr(ind, 'hanging');
     if (left !== undefined) out.indentLeftPt = twipsToPt(left);
     if (right !== undefined) out.indentRightPt = twipsToPt(right);
-    if (hanging !== undefined && hanging > 0) out.firstLineIndentPt = -twipsToPt(hanging);
+    if (hanging !== undefined && hanging >= 0) out.firstLineIndentPt = hanging === 0 ? 0 : -twipsToPt(hanging);
     else if (firstLine !== undefined) out.firstLineIndentPt = twipsToPt(firstLine);
   }
 
@@ -1162,7 +1172,9 @@ type ToggleKey = 'bold' | 'italic' | 'strike' | 'dstrike' | 'caps' | 'smallCaps'
 const TOGGLE_KEYS: readonly ToggleKey[] = ['bold', 'italic', 'strike', 'dstrike', 'caps', 'smallCaps', 'hidden'];
 
 function isDark(hex: string): boolean {
-  const n = Number.parseInt(hex, 16);
+  const clean = hex.startsWith('#') ? hex.slice(1) : hex;
+  const n = Number.parseInt(clean, 16);
+  if (!Number.isFinite(n)) return false;
   const r = (n >> 16) & 255;
   const g = (n >> 8) & 255;
   const b = n & 255;
@@ -1234,7 +1246,7 @@ export function toRunStyle(resolved: ResolvedRunProps): ResolvedRun {
   if (t.italic) style.italic = true;
   if (resolved.underline !== undefined && resolved.underline !== 'none') {
     style.underline = resolved.underline;
-    if (resolved.underlineColor !== undefined) style.underlineColor = resolved.underlineColor;
+    if (resolved.underlineColor !== undefined && resolved.underlineColor !== 'auto') style.underlineColor = resolved.underlineColor;
   }
   if (resolved.letterSpacingPt !== undefined && resolved.letterSpacingPt !== 0) style.letterSpacingPt = resolved.letterSpacingPt;
   if (t.dstrike) style.strikethrough = 'double';
@@ -1243,28 +1255,30 @@ export function toRunStyle(resolved: ResolvedRunProps): ResolvedRun {
   if (t.smallCaps) style.textTransform = 'small-caps';
   if (t.caps) style.textTransform = 'uppercase';
 
+  const hl = resolved.highlight !== undefined && resolved.highlight !== '' ? resolved.highlight : undefined;
   const bgHex = resolved.backgroundColor;
   const bg = bgHex === undefined ? undefined : sanitizeCssColor(bgHex);
   if (bg !== undefined) style.backgroundColor = bg;
 
+  const effectiveBg = hl ?? bgHex;
   if (resolved.color !== undefined) {
     if (resolved.color === 'auto') {
-      // "Automatic" text flips to white on dark shading.
-      if (bgHex !== undefined && isDark(bgHex)) style.color = '#ffffff';
+      // "Automatic" text flips to white on dark highlight/shading (highlight takes precedence over shading).
+      if (effectiveBg !== undefined && isDark(effectiveBg)) style.color = '#ffffff';
     } else {
       const c = sanitizeCssColor(resolved.color);
       if (c !== undefined) style.color = c;
     }
-  } else if (bgHex !== undefined && isDark(bgHex)) {
+  } else if (effectiveBg !== undefined && isDark(effectiveBg)) {
     style.color = '#ffffff';
   }
 
-  if (resolved.highlight !== undefined && resolved.highlight !== '') style.highlight = resolved.highlight;
+  if (hl !== undefined) style.highlight = hl;
   if (resolved.border !== undefined && resolved.border.style !== 'none') style.border = resolved.border;
   // §17.3.2.20: right-to-left runs take the complex-script language (falling back to the default one).
   const language = resolved.direction === 'rtl' ? (resolved.languageCs ?? resolved.language) : resolved.language;
   if (language !== undefined) style.language = language;
-  if (resolved.direction === 'rtl') style.direction = 'rtl';
+  if (resolved.direction !== undefined) style.direction = resolved.direction;
   if (resolved.baselineShiftPt !== undefined && resolved.baselineShiftPt !== 0) style.baselineShiftPt = resolved.baselineShiftPt;
   if (resolved.textScalePct !== undefined && resolved.textScalePct !== 100) style.textScalePct = resolved.textScalePct;
   // Callers that build `ResolvedRunProps` by hand (list markers) have no cascade: read the effects straight off the props.

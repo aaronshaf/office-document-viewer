@@ -65,7 +65,8 @@ export interface OdtCtx {
   readonly trackedChanges: Map<string, OdfTrackedChange>;
   readonly activeChanges: string[];
   readonly activeAnnotations: string[];
-  readonly counters: { footnote: number; endnote: number; list: number; comment: number };
+  readonly annotationEndNames: ReadonlySet<string>;
+  readonly counters: { footnote: number; endnote: number; list: number; comment: number; inlineImage: number };
   readonly lists: Map<string, number[]>;
   readonly lastListByStyle: Map<string, string>;
   tableCellBudget: number;
@@ -143,6 +144,10 @@ export function parseOdtArchive(archive: Archive, options: ParseOptions = {}): F
     throw new DocumentParseError('UNSUPPORTED_FORMAT', 'content.xml has no office:body/office:text', { part: 'content.xml' });
   }
 
+  const annotationEndNames = new Set<string>();
+  collectAnnotationEndNames(text, annotationEndNames);
+  collectAnnotationEndNames(stylesRoot, annotationEndNames);
+
   const ctx: OdtCtx = {
     archive,
     styles: sheet,
@@ -153,7 +158,8 @@ export function parseOdtArchive(archive: Archive, options: ParseOptions = {}): F
     trackedChanges: new Map(),
     activeChanges: [],
     activeAnnotations: [],
-    counters: { footnote: 0, endnote: 0, list: 0, comment: 0 },
+    annotationEndNames,
+    counters: { footnote: 0, endnote: 0, list: 0, comment: 0, inlineImage: 0 },
     lists: new Map(),
     lastListByStyle: new Map(),
     tableCellBudget: MAX_TABLE_CELLS,
@@ -235,7 +241,8 @@ export function createOdfContext(archive: Archive, styles: OdfStyleSheet, diag: 
     trackedChanges: new Map(),
     activeChanges: [],
     activeAnnotations: [],
-    counters: { footnote: 0, endnote: 0, list: 0, comment: 0 },
+    annotationEndNames: new Set<string>(),
+    counters: { footnote: 0, endnote: 0, list: 0, comment: 0, inlineImage: 0 },
     lists: new Map(),
     lastListByStyle: new Map(),
     tableCellBudget: MAX_TABLE_CELLS,
@@ -245,6 +252,20 @@ export function createOdfContext(archive: Archive, styles: OdfStyleSheet, diag: 
     noteDepth: 0,
     depth: 0,
   };
+}
+
+/** Collects every `<office:annotation-end office:name="..."/>` name so unclosed named annotations never leak open. */
+function collectAnnotationEndNames(root: XmlElement | undefined, out: Set<string>): void {
+  if (root === undefined) return;
+  for (const child of root.children) {
+    if (child.type !== 'element') continue;
+    if (child.ns === ODF_NS.office && child.localName === 'annotation-end') {
+      const name = getAttr(child, ODF_NS.office, 'name');
+      if (name !== undefined && name !== '') out.add(name);
+    } else {
+      collectAnnotationEndNames(child, out);
+    }
+  }
 }
 
 /** Parses `<text:tracked-changes>` regions into `ctx.trackedChanges` (ODF 1.3 §5.5). */
@@ -347,7 +368,7 @@ function buildSections(blocks: BlockNode[], breakpoints: Array<{ index: number; 
     const hf = slice.master === undefined ? {} : loadHf(slice.master);
     return {
       id: `section-${i + 1}`,
-      pageSetup: buildPageSetup(layout, slice.master),
+      pageSetup: buildPageSetup(layout, slice.master, sheet.defaultTabStopPt),
       blocks: dropLeadingPageBreak(slice.blocks),
       ...hf,
     };
@@ -417,6 +438,7 @@ export function parseBlockElement(el: XmlElement, ctx: OdtCtx, out: BlockNode[],
           parseList(el, ctx, out, list);
           return;
         default:
+          if (el.localName === 'section' && tx(el, 'display') === 'none') return;
           if (BLOCK_CONTAINERS.has(el.localName)) {
             parseBlocks(el, ctx, out, list);
             return;
@@ -806,10 +828,10 @@ function parseAnnotation(el: XmlElement, ctx: OdtCtx, out: InlineNode[]): void {
     ...(initials !== undefined && initials !== '' ? { initials } : {}),
     ...(date !== undefined && date !== '' ? { date } : {}),
   };
-  if (named !== undefined && named !== '') {
+  if (named !== undefined && named !== '' && ctx.annotationEndNames.has(named)) {
     ctx.activeAnnotations.push(id);
   } else {
-    // Point annotation: attach to the immediately preceding text run if one exists.
+    // Point annotation (or named annotation without a matching annotation-end): attach to the immediately preceding text run if one exists.
     for (let i = out.length - 1; i >= 0; i--) {
       const node = out[i];
       if (node !== undefined && node.kind === 'text') {
@@ -827,32 +849,116 @@ function parseAnnotation(el: XmlElement, ctx: OdtCtx, out: InlineNode[]): void {
 // Images
 // ---------------------------------------------------------------------------
 
-function loadImage(href: string, ctx: OdtCtx): string | undefined {
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(href) || href.startsWith('//')) {
-    ctx.diag.warn('EXTERNAL_IMAGE', ctx.part, 'Linked (external) images are not loaded', 'draw:image');
-    return undefined;
+const DECODABLE_IMAGE_MIMES: ReadonlySet<string> = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'image/svg+xml',
+  'image/bmp',
+  'image/avif',
+]);
+
+function detectOdfImageMime(bytes: Uint8Array, fileName: string, hintMime?: string): string {
+  const base = detectImageMime(bytes, fileName);
+  if (base !== 'application/octet-stream') return base;
+  if (bytes.length >= 2 && bytes[0] === 0x42 && bytes[1] === 0x4d) return 'image/bmp';
+  if (
+    bytes.length >= 12 &&
+    bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70 &&
+    bytes[8] === 0x61 && bytes[9] === 0x76 && bytes[10] === 0x69 && (bytes[11] === 0x66 || bytes[11] === 0x73)
+  ) {
+    return 'image/avif';
   }
-  let path = href.replace(/^(\.\/)+/, '');
+  const dot = fileName.lastIndexOf('.');
+  if (dot !== -1 && fileName.slice(dot + 1).toLowerCase() === 'avif') return 'image/avif';
+  // Detect inline SVG payloads when no filename extension is available.
+  let head = '';
+  const limit = Math.min(bytes.length, 256);
+  for (let i = 0; i < limit; i++) head += String.fromCharCode(bytes[i] as number);
+  const trimmedHead = head.trimStart();
+  if (trimmedHead.startsWith('<svg') || (trimmedHead.startsWith('<?xml') && trimmedHead.includes('<svg'))) {
+    return 'image/svg+xml';
+  }
+  if (hintMime !== undefined && DECODABLE_IMAGE_MIMES.has(hintMime)) return hintMime;
+  return base;
+}
+
+function decodeBase64(raw: string): Uint8Array | undefined {
+  const cleaned = raw.replace(/\s+/g, '');
+  if (cleaned === '') return undefined;
   try {
-    path = decodeURIComponent(path);
+    const bin = atob(cleaned);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
   } catch {
-    // keep the raw spelling
-  }
-  try {
-    path = normalizeEntryName(path);
-  } catch {
-    ctx.diag.warn('UNSAFE_PATH', ctx.part, `Image path ${JSON.stringify(href)} is not allowed`, 'draw:image');
     return undefined;
   }
-  if (!hasPart(ctx.archive, path)) {
-    ctx.diag.warn('MISSING_PART', ctx.part, `Image part ${path} is missing`, 'draw:image');
-    return undefined;
-  }
-  const id = `img:${path}`;
-  if (ctx.assets[id] === undefined) {
+}
+
+interface ImageCandidate {
+  readonly id?: string;
+  readonly mimeType: string;
+  readonly bytes: Uint8Array;
+  readonly fileName?: string;
+}
+
+function inspectImage(image: XmlElement, ctx: OdtCtx, deferredWarnings: Array<() => void>): ImageCandidate | undefined {
+  const hintMime = dr(image, 'mime-type');
+  const href = getAttr(image, ODF_NS.xlink, 'href');
+  if (href !== undefined && href !== '') {
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(href) || href.startsWith('//')) {
+      deferredWarnings.push(() => ctx.diag.warn('EXTERNAL_IMAGE', ctx.part, 'Linked (external) images are not loaded', 'draw:image'));
+      return undefined;
+    }
+    let path = href.replace(/^(\.\/)+/, '');
+    try {
+      path = decodeURIComponent(path);
+    } catch {
+      // keep the raw spelling
+    }
+    try {
+      path = normalizeEntryName(path);
+    } catch {
+      deferredWarnings.push(() => ctx.diag.warn('UNSAFE_PATH', ctx.part, `Image path ${JSON.stringify(href)} is not allowed`, 'draw:image'));
+      return undefined;
+    }
+    if (!hasPart(ctx.archive, path)) {
+      deferredWarnings.push(() => ctx.diag.warn('MISSING_PART', ctx.part, `Image part ${path} is missing`, 'draw:image'));
+      return undefined;
+    }
+    const id = `img:${path}`;
+    const existing = ctx.assets[id];
+    if (existing !== undefined) {
+      return {
+        id,
+        mimeType: existing.mimeType,
+        bytes: existing.bytes,
+        ...(existing.fileName !== undefined ? { fileName: existing.fileName } : {}),
+      };
+    }
     const bytes = getPartBytes(ctx.archive, path);
     const fileName = path.slice(path.lastIndexOf('/') + 1);
-    ctx.assets[id] = { id, mimeType: detectImageMime(bytes, fileName), bytes, fileName };
+    return { id, mimeType: detectOdfImageMime(bytes, fileName, hintMime), bytes, fileName };
+  }
+
+  const binEl = childElements(image, ODF_NS.office, 'binary-data')[0];
+  if (binEl === undefined) return undefined;
+  const bytes = decodeBase64(textContent(binEl));
+  if (bytes === undefined || bytes.length === 0) return undefined;
+  return { mimeType: detectOdfImageMime(bytes, '', hintMime), bytes };
+}
+
+function commitImage(candidate: ImageCandidate, ctx: OdtCtx): string {
+  const id = candidate.id ?? `img:inline-${++ctx.counters.inlineImage}`;
+  if (ctx.assets[id] === undefined) {
+    ctx.assets[id] = {
+      id,
+      mimeType: candidate.mimeType,
+      bytes: candidate.bytes,
+      ...(candidate.fileName !== undefined ? { fileName: candidate.fileName } : {}),
+    };
   }
   return id;
 }
@@ -901,31 +1007,43 @@ export function parseFrame(frame: XmlElement, ctx: OdtCtx): ImageNode | MathNode
   }
   if (math !== undefined) return math;
 
-  const image = childElements(frame, ODF_NS.draw, 'image')[0];
+  const images = childElements(frame, ODF_NS.draw, 'image');
   let node: ImageNode | undefined;
-  if (image !== undefined) {
-    const href = getAttr(image, ODF_NS.xlink, 'href');
-    if (href !== undefined && href !== '') {
-      const assetId = loadImage(href, ctx);
-      if (assetId !== undefined) {
-        const desc = childElements(frame, ODF_NS.svg, 'desc')[0];
-        const title = childElements(frame, ODF_NS.svg, 'title')[0];
-        const descText = desc === undefined ? '' : textContent(desc).trim();
-        const titleText = title === undefined ? '' : textContent(title).trim();
-        const widthPt = parseOdfLengthPt(sv(frame, 'width'));
-        const heightPt = parseOdfLengthPt(sv(frame, 'height'));
-        node = {
-          kind: 'image',
-          assetId,
-          alt: descText !== '' ? descText : titleText,
-          ...(titleText !== '' ? { title: titleText } : {}),
-          ...(widthPt !== undefined ? { widthPt } : {}),
-          ...(heightPt !== undefined ? { heightPt } : {}),
-        };
-        if (getAttr(frame, ODF_NS.text, 'anchor-type') !== undefined && getAttr(frame, ODF_NS.text, 'anchor-type') !== 'as-char') {
-          ctx.diag.info('FLOATING_IMAGE_INLINED', ctx.part, 'Floating images are rendered inline', 'draw:frame');
-        }
+  if (images.length > 0) {
+    const deferredWarnings: Array<() => void> = [];
+    let firstValid: ImageCandidate | undefined;
+    let chosen: ImageCandidate | undefined;
+    for (const imageEl of images) {
+      const cand = inspectImage(imageEl, ctx, deferredWarnings);
+      if (cand === undefined) continue;
+      if (firstValid === undefined) firstValid = cand;
+      if (DECODABLE_IMAGE_MIMES.has(cand.mimeType)) {
+        chosen = cand;
+        break;
       }
+    }
+    chosen ??= firstValid;
+    if (chosen !== undefined) {
+      const assetId = commitImage(chosen, ctx);
+      const desc = childElements(frame, ODF_NS.svg, 'desc')[0];
+      const title = childElements(frame, ODF_NS.svg, 'title')[0];
+      const descText = desc === undefined ? '' : textContent(desc).trim();
+      const titleText = title === undefined ? '' : textContent(title).trim();
+      const widthPt = parseOdfLengthPt(sv(frame, 'width'));
+      const heightPt = parseOdfLengthPt(sv(frame, 'height'));
+      node = {
+        kind: 'image',
+        assetId,
+        alt: descText !== '' ? descText : titleText,
+        ...(titleText !== '' ? { title: titleText } : {}),
+        ...(widthPt !== undefined ? { widthPt } : {}),
+        ...(heightPt !== undefined ? { heightPt } : {}),
+      };
+      if (getAttr(frame, ODF_NS.text, 'anchor-type') !== undefined && getAttr(frame, ODF_NS.text, 'anchor-type') !== 'as-char') {
+        ctx.diag.info('FLOATING_IMAGE_INLINED', ctx.part, 'Floating images are rendered inline', 'draw:frame');
+      }
+    } else {
+      for (const warn of deferredWarnings) warn();
     }
   }
   for (const c of frame.children) {
@@ -1107,10 +1225,12 @@ function collectRows(el: XmlElement, ctx: OdtCtx, state: TableState, header: boo
       const rowStyle = ctx.styles.resolve('table-row', tb(c, 'style-name'), ctx.scope);
       const cells = parseRowCells(c, ctx, state);
       const heightPt = rowStyle.rowHeightPt ?? rowStyle.minRowHeightPt;
+      const heightRule = heightPt !== undefined ? (rowStyle.rowHeightPt !== undefined ? 'exact' : 'atLeast') : undefined;
       const row: TableRow = {
         isHeader: header,
         cantSplit: rowStyle.rowKeepTogether === true,
         ...(heightPt !== undefined ? { heightPt } : {}),
+        ...(heightRule !== undefined ? { heightRule } : {}),
         cells,
       };
       const n = repeatCount(tb(c, 'number-rows-repeated'));

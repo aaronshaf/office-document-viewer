@@ -194,9 +194,9 @@ describe('Round 3 §17.3.2.40: w:u styles and @w:color', () => {
     expect(rPrOf('<w:u/>').underline).toBe('single');
   });
 
-  it('parses @w:color into a sanitised #rrggbb underlineColor', () => {
+  it('parses @w:color into a sanitised #rrggbb underlineColor (preserving auto until toRunStyle)', () => {
     expect(rPrOf('<w:u w:val="wave" w:color="FF0000"/>').underlineColor).toBe('#ff0000');
-    expect(rPrOf('<w:u w:val="single" w:color="auto"/>').underlineColor).toBeUndefined();
+    expect(rPrOf('<w:u w:val="single" w:color="auto"/>').underlineColor).toBe('auto');
     expect(rPrOf('<w:u w:val="single" w:color="not-a-color"/>').underlineColor).toBeUndefined();
   });
 

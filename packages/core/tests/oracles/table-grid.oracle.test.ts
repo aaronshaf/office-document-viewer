@@ -203,15 +203,25 @@ function parseTableFromPlan(plan: TablePlan): { table: TableBlock; orphanWarning
   return { table, orphanWarnings };
 }
 
+/** ECMA-376 §17.4.50: w:tblHeader applies only to a contiguous prefix of rows starting at row 0. */
+function expectedHeaderFlags(plan: TablePlan): boolean[] {
+  let prefix = true;
+  return plan.rows.map((r) => {
+    if (!r.isHeader) prefix = false;
+    return prefix && r.isHeader;
+  });
+}
+
 function occupancyFromParsed(plan: TablePlan, table: TableBlock): boolean[][] | string {
   const rows = plan.rows.length;
   const cols = plan.cols;
   const grid = Array.from({ length: rows }, () => Array.from({ length: cols }, () => false));
   if (table.rows.length !== rows) return `row count ${table.rows.length} !== ${rows}`;
+  const headers = expectedHeaderFlags(plan);
 
   for (let r = 0; r < rows; r++) {
     const row = table.rows[r]!;
-    if (row.isHeader !== plan.rows[r]!.isHeader) {
+    if (row.isHeader !== headers[r]!) {
       return `row ${r} isHeader mismatch`;
     }
     if (row.cantSplit !== plan.rows[r]!.cantSplit) {
@@ -256,8 +266,8 @@ oracleProperty({
   owns: ['packages/core/src/formats/docx/table.ts#parseTable'],
   law: {
     statement:
-      'parseTable lays out cells on an R×C grid with no overlaps or holes; colSpan/rowSpan stay in bounds; tblHeader and cantSplit mirror the source XML rows.',
-    authority: 'core/src/formats/docx/table.ts#parseTable',
+      'parseTable lays out cells on an R×C grid with no overlaps or holes; colSpan/rowSpan stay in bounds; tblHeader applies only to a contiguous leading prefix of rows (ECMA-376 §17.4.50) and cantSplit mirrors the source XML rows.',
+    authority: 'ECMA-376 §17.4.50 & core/src/formats/docx/table.ts#parseTable',
     limits: 'Synthetic tables up to 6×6 with gridSpan ≤3 (or legacy hMerge), generated vMerge chains, and orphan vMerge continuations.',
   },
   histories: {
@@ -282,7 +292,7 @@ oracleProperty({
         cellBorders: plan.rows.map((_, r) => anchors.filter((a) => a.r === r).map(() => undefined)),
         cellFills: plan.rows.map((_, r) => anchors.filter((a) => a.r === r).map(() => undefined)),
       },
-      headerFlags: plan.rows.map((r) => r.isHeader),
+      headerFlags: expectedHeaderFlags(plan),
       cantSplitFlags: plan.rows.map((r) => r.cantSplit),
     };
   },

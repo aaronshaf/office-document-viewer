@@ -607,7 +607,7 @@ const BULLETS: ReadonlyArray<readonly [string, string]> = [
 
 const arbLevelCfg: fc.Arbitrary<LevelCfg> = fc.record({
   fmt: fc.constantFrom<LevelFmt>('decimal', 'lowerLetter', 'upperRoman', 'bullet', 'none'),
-  start: fc.integer({ min: 1, max: 5 }),
+  start: fc.integer({ min: 0, max: 5 }),
   restart: fc.constantFrom<number | undefined>(undefined, 0, 0, 1, 2, 3),
   isLgl: fc.boolean(),
   bold: fc.boolean(),
@@ -724,7 +724,7 @@ oracleProperty({
   ],
   law: {
     statement:
-      'Definitions parsed from numbering.xml drive NumberingState so that: instances of one abstractNum share a counter sequence unless they carry a startOverride or a replacement level (then they count independently); deeper levels restart per lvlRestart (absent = after any shallower level, 0 = never, n = after level n-1); isLgl forces decimal for other levels; placeholders for undefined levels render as 1; bullets are unordered and normalized; the marker carries the level rPr as markerStyle (absent when it formats nothing) and the level suff / indentation; ordered markers report their counter as start; unknown numIds and undefined levels yield no marker and out-of-range levels clamp to 0..8.',
+      'Definitions parsed from numbering.xml drive NumberingState so that: instances of one abstractNum share a counter sequence unless they carry a startOverride or a replacement level (then they count independently); start=0 / startOverride=0 counts 0, 1, 2... without repeating; deeper levels restart per lvlRestart (absent = after any shallower level, 0 = never, n = after level n-1 or shallower); isLgl forces decimal for other levels; placeholders for undefined levels render as 1; bullets are unordered and normalized; the marker carries the level rPr as markerStyle (absent when it formats nothing) and the level suff / indentation; ordered markers report their counter as start; unknown numIds and undefined levels yield no marker and out-of-range levels clamp to 0..8.',
     authority: 'ECMA-376 §17.9.3–§17.9.12 (lvl, lvlRestart, isLgl, startOverride, lvlOverride) & core/src/formats/docx/numbering.ts',
     limits: 'One abstractNum with five levels; level text is the dotted placeholder chain (bullets use their glyph); marker run properties limited to b/i/strike/dstrike/caps/smallCaps/color; indentation limited to w:ind/@w:left.',
   },
@@ -735,7 +735,7 @@ oracleProperty({
   },
   model(plan): ReadonlyArray<MarkerView | undefined> {
     const { cfg, steps } = plan;
-    const counters = new Map<string, number[]>();
+    const counters = new Map<string, Array<number | undefined>>();
     const levelsOf = (numId: NumId): readonly (LevelCfg | undefined)[] =>
       numId === '5'
         ? [cfg.replacement, undefined, undefined, undefined, undefined]
@@ -755,14 +755,15 @@ oracleProperty({
       const key = step.numId === '3' || step.numId === '4' || step.numId === '5' ? `num:${step.numId}` : 'abs:A';
       let c = counters.get(key);
       if (c === undefined) {
-        c = new Array<number>(9).fill(0);
+        c = new Array<number | undefined>(9).fill(undefined);
         counters.set(key, c);
       }
-      c[ilvl] = c[ilvl] === 0 ? startOf(step.numId, ilvl) : (c[ilvl] as number) + 1;
+      c[ilvl] = c[ilvl] === undefined ? startOf(step.numId, ilvl) : (c[ilvl] as number) + 1;
       for (let j = ilvl + 1; j < 9; j++) {
         const r = levels[j]?.restart;
         if (r === 0) continue;
-        if (ilvl >= (r === undefined ? 0 : r - 1)) c[j] = 0;
+        const threshold = r === undefined ? j - 1 : r - 1;
+        if (ilvl <= threshold) c[j] = undefined;
       }
       const ordered = level.fmt !== 'bullet' && level.fmt !== 'none';
       let markerText: string;
@@ -772,8 +773,8 @@ oracleProperty({
         markerText = levelText(level, ilvl).replace(/%([1-9])/g, (_m, d: string) => {
           const idx = Number(d) - 1;
           const lvl = levels[idx];
-          const raw = c[idx] as number;
-          const value = raw === 0 ? (lvl ? startOf(step.numId, idx) : 1) : raw;
+          const raw = c[idx];
+          const value = raw === undefined ? (lvl ? startOf(step.numId, idx) : 1) : raw;
           const fmt = level.isLgl && idx !== ilvl ? 'decimal' : (lvl?.fmt ?? 'decimal');
           return formatNumber(value, fmt === 'bullet' ? 'decimal' : fmt);
         });

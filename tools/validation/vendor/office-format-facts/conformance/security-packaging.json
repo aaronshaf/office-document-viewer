@@ -1,0 +1,16 @@
+{
+  "suite": "security-packaging",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"encrypt-ole-priority","input":{"hasOleEncrypted":true,"hasOdfManifestEnc":false},"expected":{"container":"ooxml-ole-encrypted"}},
+    {"id":"encrypt-odf-manifest","input":{"hasOleEncrypted":false,"hasOdfManifestEnc":true},"expected":{"container":"odf-manifest-encrypted"}},
+    {"id":"encrypt-plain","input":{"hasOleEncrypted":false,"hasOdfManifestEnc":false},"expected":{"container":"unencrypted"}},
+    {"id":"external-blocked-default","input":{"isExternal":true,"userOptIn":false},"expected":{"allowed":false}},
+    {"id":"external-opt-in","input":{"isExternal":true,"userOptIn":true},"expected":{"allowed":true}},
+    {"id":"internal-always-allowed","input":{"isExternal":false,"userOptIn":false},"expected":{"allowed":true}},
+    {"id":"zip-valid-part","input":{"zipPath":"word/document.xml"},"expected":{"safe":true}},
+    {"id":"zip-parent-traversal","input":{"zipPath":"word/../escape.xml"},"expected":{"safe":false}},
+    {"id":"zip-backslash-rejected","input":{"zipPath":"word\\escape.xml"},"expected":{"safe":false}},
+    {"id":"zip-leading-slash-rejected","input":{"zipPath":"/word/document.xml"},"expected":{"safe":false}}
+  ]
+}

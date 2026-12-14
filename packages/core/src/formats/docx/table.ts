@@ -195,6 +195,7 @@ function toBorderEdge(edge: BorderEdge | undefined): BorderEdge | undefined {
 function widthOf(tcW: XmlElement | undefined): number | undefined {
   if (tcW === undefined) return undefined;
   const type = wAttr(tcW, 'type');
+  if (type === 'nil') return undefined;
   if (type !== undefined && type !== 'dxa') return undefined;
   const w = parseIntAttr(tcW, 'w');
   return w !== undefined && w > 0 ? twipsToPt(w) : undefined;
@@ -296,14 +297,18 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
   const openMerges = new Map<number, CellBuilder>();
   let maxCols = gridWidths.length;
   const previousTable = ctx.table;
+  // ECMA-376 §17.4.50: w:tblHeader only applies to a contiguous set of rows starting at the first row of the table.
+  let inHeaderPrefix = true;
 
   trs.forEach((tr, rowIdx) => {
     const trPr = wChild(tr, 'trPr');
     const rowCnf = parseCnfStyle(wChild(trPr, 'cnfStyle'));
     const heightEl = wChild(trPr, 'trHeight');
     const heightTw = parseIntAttr(heightEl, 'val');
+    const hasTblHeader = parseToggleAttr(wChild(trPr, 'tblHeader')) === 'on';
+    if (!hasTblHeader) inHeaderPrefix = false;
     const row: RowBuilder = {
-      isHeader: parseToggleAttr(wChild(trPr, 'tblHeader')) === 'on',
+      isHeader: inHeaderPrefix && hasTblHeader,
       cantSplit: parseToggleAttr(wChild(trPr, 'cantSplit')) === 'on',
       cells: [],
     };

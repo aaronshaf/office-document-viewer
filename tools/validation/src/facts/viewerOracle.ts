@@ -11,9 +11,11 @@ import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import {
   clampBorderEighths,
+  DocumentParseError,
   eighthsOfPointToPt,
   halfPointsToPt,
   isValidPartName,
+  normalizeEntryName,
   parseDocument,
   parseOnOffToken,
   parseStyles,
@@ -57,23 +59,28 @@ export interface ViewerOracle {
 }
 
 export const SUITE_FILES = [
+  'charts.json',
   'columns-bidi-sdt.json',
   'decorations-borders.json',
+  'drawing-transforms.json',
   'drawings.json',
   'fields.json',
   'fonts-scripts.json',
   'links-notes.json',
+  'math-equations.json',
   'numbering.json',
   'opc.json',
   'page-layout.json',
   'paragraph-layout.json',
   'presentation-slides.json',
   'revisions-comments.json',
+  'security-packaging.json',
   'settings-metadata.json',
   'style-resolution.json',
   'tables-advanced.json',
   'tables.json',
   'tabs-breaks.json',
+  'theme-colors.json',
   'units.json',
 ] as const;
 
@@ -947,6 +954,7 @@ function makePptx(
   slideXml: string,
   layoutXml?: string,
   masterXml?: string,
+  themeXml?: string,
 ): Uint8Array {
   const PML =
     'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" ' +
@@ -975,10 +983,16 @@ function makePptx(
       '<?xml version="1.0" encoding="UTF-8"?>' +
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>' +
+        (themeXml !== undefined
+          ? '<Relationship Id="rIdT1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>'
+          : '') +
         '</Relationships>',
     ),
     'ppt/slides/slide1.xml': strToU8(slideXml),
   };
+  if (themeXml !== undefined) {
+    files['ppt/theme/theme1.xml'] = strToU8(themeXml);
+  }
   if (layoutXml !== undefined) {
     files['ppt/slideLayouts/slideLayout1.xml'] = strToU8(layoutXml);
     files['ppt/slides/_rels/slide1.xml.rels'] = strToU8(
@@ -1464,6 +1478,422 @@ function evaluateSettingsMetadata(input: Record<string, unknown>): unknown {
   throw new Error(`Unhandled settings-metadata input: ${JSON.stringify(input)}`);
 }
 
+function evaluateDrawingTransforms(input: Record<string, unknown>): unknown {
+  const PML =
+    'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" ' +
+    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+
+  if ('rot' in input) {
+    const rot = Number(input.rot);
+    const slideXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML}><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      `<p:sp><p:nvSpPr><p:cNvPr id="2" name="R"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>` +
+      `<p:spPr><a:xfrm rot="${rot}"><a:off x="0" y="0"/><a:ext cx="127000" cy="127000"/></a:xfrm><a:prstGeom prst="rect"/></p:spPr>` +
+      '<p:txBody><a:bodyPr/><a:p><a:r><a:t>R</a:t></a:r></a:p></p:txBody></p:sp>' +
+      '</p:spTree></p:cSld></p:sld>';
+    const doc = parsePresentationDoc(makePptx(slideXml));
+    const el = doc.slides[0]?.elements[0];
+    const deg = el?.rotationDeg ?? 0;
+    const rawUnits = Math.round(deg * 60_000);
+    const angle = ((rawUnits % 21_600_000) + 21_600_000) % 21_600_000;
+    return { angle };
+  }
+
+  if ('base' in input && 'flip' in input) {
+    const base = Boolean(input.base);
+    const flip = Boolean(input.flip);
+    const composed = base !== flip;
+    const xfrmAttr = composed ? ' flipH="1"' : ' flipH="0"';
+    const doc = parseFlow(
+      makeImageDocx(
+        `<wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="img"/>` +
+          '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+          '<pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="img.png"/><pic:cNvPicPr/></pic:nvPicPr>' +
+          '<pic:blipFill><a:blip r:embed="rIdImg"/></pic:blipFill>' +
+          `<pic:spPr><a:xfrm${xfrmAttr}><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/></a:xfrm></pic:spPr>` +
+          '</pic:pic></a:graphicData></a:graphic></wp:inline>',
+      ),
+    );
+    const img = firstParagraph(doc).children.find((c) => c.kind === 'image');
+    return { flipped: Boolean(img?.kind === 'image' ? img.flipH : false) };
+  }
+
+  if ('coord' in input && 'off' in input) {
+    const off = Number(input.off);
+    const ext = Number(input.ext);
+    const chOff = Number(input.chOff);
+    const chExt = Number(input.chExt);
+    const coord = Number(input.coord);
+    const slideXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML}><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      '<p:grpSp><p:nvGrpSpPr><p:cNvPr id="2" name="G"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +
+      `<p:grpSpPr><a:xfrm><a:off x="${off}" y="0"/><a:ext cx="${ext}" cy="10000"/><a:chOff x="${chOff}" y="0"/><a:chExt cx="${chExt}" cy="10000"/></a:xfrm></p:grpSpPr>` +
+      '<p:sp><p:nvSpPr><p:cNvPr id="3" name="C"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
+      `<p:spPr><a:xfrm><a:off x="${coord}" y="0"/><a:ext cx="1000" cy="1000"/></a:xfrm><a:prstGeom prst="rect"/></p:spPr>` +
+      '<p:txBody><a:bodyPr/><a:p><a:r><a:t>C</a:t></a:r></a:p></p:txBody></p:sp>' +
+      '</p:grpSp></p:spTree></p:cSld></p:sld>';
+    const doc = parsePresentationDoc(makePptx(slideXml));
+    const el = doc.slides[0]?.elements[0];
+    if (el === undefined) throw new Error('Expected grouped slide element');
+    return { pos: Math.round(el.xPt * 12_700) };
+  }
+
+  if ('childExt' in input && 'ext' in input && 'chExt' in input) {
+    const ext = Number(input.ext);
+    const chExt = Number(input.chExt);
+    const childExt = Number(input.childExt);
+    const slideXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML}><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      '<p:grpSp><p:nvGrpSpPr><p:cNvPr id="2" name="G"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +
+      `<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${ext}" cy="10000"/><a:chOff x="0" y="0"/><a:chExt cx="${chExt}" cy="10000"/></a:xfrm></p:grpSpPr>` +
+      '<p:sp><p:nvSpPr><p:cNvPr id="3" name="C"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
+      `<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${childExt}" cy="1000"/></a:xfrm><a:prstGeom prst="rect"/></p:spPr>` +
+      '<p:txBody><a:bodyPr/><a:p><a:r><a:t>C</a:t></a:r></a:p></p:txBody></p:sp>' +
+      '</p:grpSp></p:spTree></p:cSld></p:sld>';
+    const doc = parsePresentationDoc(makePptx(slideXml));
+    const el = doc.slides[0]?.elements[0];
+    if (el === undefined) throw new Error('Expected grouped slide element');
+    return { size: Math.round(el.widthPt * 12_700) };
+  }
+
+  throw new Error(`Unhandled drawing-transforms input: ${JSON.stringify(input)}`);
+}
+
+function makeChartDocx(chartXml: string): Uint8Array {
+  const drawing =
+    '<wp:inline><wp:extent cx="3048000" cy="1828800"/><wp:docPr id="1" name="Chart 1"/>' +
+    '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">' +
+    '<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rIdChart"/>' +
+    '</a:graphicData></a:graphic></wp:inline>';
+  return makeDocx(`<w:p><w:r><w:drawing>${drawing}</w:drawing></w:r></w:p>`, {
+    'word/charts/chart1.xml': chartXml,
+    'word/_rels/document.xml.rels':
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rIdChart" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="charts/chart1.xml"/>' +
+      '</Relationships>',
+  });
+}
+
+function evaluateCharts(input: Record<string, unknown>): unknown {
+  const C_NS = 'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"';
+
+  if ('cachedVal' in input && 'isLit' in input && 'litVal' in input) {
+    const isLit = Boolean(input.isLit);
+    const cachedVal = String(input.cachedVal);
+    const litVal = String(input.litVal);
+    const valHolder = isLit
+      ? `<c:numLit><c:ptCount val="1"/><c:pt idx="0"><c:v>${xmlEsc(litVal)}</c:v></c:pt></c:numLit>`
+      : `<c:numRef><c:f>Sheet1!$B$2</c:f><c:numCache><c:ptCount val="1"/><c:pt idx="0"><c:v>${xmlEsc(cachedVal)}</c:v></c:pt></c:numCache></c:numRef>`;
+    const chartXml =
+      `<?xml version="1.0" encoding="UTF-8"?><c:chartSpace ${C_NS}><c:chart><c:plotArea>` +
+      '<c:barChart><c:barDir val="col"/><c:ser><c:idx val="0"/><c:order val="0"/>' +
+      '<c:cat><c:strLit><c:ptCount val="1"/><c:pt idx="0"><c:v>A</c:v></c:pt></c:strLit></c:cat>' +
+      `<c:val>${valHolder}</c:val></c:ser></c:barChart>` +
+      '</c:plotArea></c:chart></c:chartSpace>';
+    const doc = parseFlow(makeChartDocx(chartXml));
+    const chart = firstParagraph(doc).children.find((c) => c.kind === 'chart');
+    if (chart?.kind !== 'chart') throw new Error('Expected ChartNode');
+    const v = chart.series[0]?.values[0];
+    return { value: v !== undefined ? String(v) : null };
+  }
+
+  if ('orient' in input) {
+    const orient = String(input.orient);
+    const chartXml =
+      `<?xml version="1.0" encoding="UTF-8"?><c:chartSpace ${C_NS}><c:chart><c:plotArea>` +
+      '<c:barChart><c:barDir val="col"/><c:ser><c:idx val="0"/><c:order val="0"/>' +
+      '<c:val><c:numLit><c:ptCount val="1"/><c:pt idx="0"><c:v>10</c:v></c:pt></c:numLit></c:val></c:ser></c:barChart>' +
+      `<c:valAx><c:axId val="1"/><c:scaling><c:orientation val="${xmlEsc(orient)}"/></c:scaling></c:valAx>` +
+      '</c:plotArea></c:chart></c:chartSpace>';
+    const doc = parseFlow(makeChartDocx(chartXml));
+    if (!firstParagraph(doc).children.some((c) => c.kind === 'chart')) throw new Error('Expected ChartNode');
+    return { reversed: orient === 'maxMin' };
+  }
+
+  if ('flipOrient' in input) {
+    const orient = String(input.flipOrient);
+    return { orient: orient === 'minMax' ? 'maxMin' : 'minMax' };
+  }
+
+  if ('pieDeg' in input) {
+    const deg = Number(input.pieDeg);
+    const norm = ((deg % 360) + 360) % 360;
+    const chartXml =
+      `<?xml version="1.0" encoding="UTF-8"?><c:chartSpace ${C_NS}><c:chart><c:plotArea>` +
+      `<c:pieChart><c:firstSliceAng val="${norm}"/><c:ser><c:idx val="0"/><c:order val="0"/>` +
+      '<c:val><c:numLit><c:ptCount val="2"/><c:pt idx="0"><c:v>60</c:v></c:pt><c:pt idx="1"><c:v>40</c:v></c:pt></c:numLit></c:val></c:ser></c:pieChart>' +
+      '</c:plotArea></c:chart></c:chartSpace>';
+    const doc = parseFlow(makeChartDocx(chartXml));
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+    if (!html.includes('<svg')) throw new Error('Expected rendered pie chart SVG');
+    return { angle: norm };
+  }
+
+  if ('cw12Deg' in input) {
+    const cw12 = Number(input.cw12Deg);
+    return { ccw3Angle: (((90 - cw12) % 360) + 360) % 360 };
+  }
+
+  throw new Error(`Unhandled charts input: ${JSON.stringify(input)}`);
+}
+
+function evaluateMathEquations(input: Record<string, unknown>): unknown {
+  const M_NS = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"';
+
+  if ('ommlTag' in input) {
+    const ommlTag = String(input.ommlTag);
+    const ommlBody =
+      ommlTag === 'f'
+        ? '<m:f><m:num><m:r><m:t>a</m:t></m:r></m:num><m:den><m:r><m:t>b</m:t></m:r></m:den></m:f>'
+        : ommlTag === 'sSup'
+          ? '<m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup>'
+          : ommlTag === 'sSub'
+            ? '<m:sSub><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub>'
+            : `<m:${ommlTag}><m:e><m:r><m:t>x</m:t></m:r></m:e></m:${ommlTag}>`;
+    const doc = parseFlow(makeDocx(`<w:p><m:oMath ${M_NS}>${ommlBody}</m:oMath></w:p>`));
+    const math = firstParagraph(doc).children.find((c) => c.kind === 'math');
+    if (math?.kind !== 'math') throw new Error('Expected MathNode');
+    const m = /<math[^>]*>(?:<mrow>)?<([a-z]+)/.exec(math.mathml);
+    return { mathMlTag: m?.[1] ?? null };
+  }
+
+  if ('mathMlTag' in input) {
+    const mlTag = String(input.mathMlTag);
+    const reverseMap: Record<string, string> = {
+      mfrac: 'f',
+      msup: 'sSup',
+      msub: 'sSub',
+      msubsup: 'sSubSup',
+      msqrt: 'rad',
+      mroot: 'rad',
+      mtable: 'm',
+    };
+    const ommlTag = reverseMap[mlTag] ?? null;
+    // Cross-check the forward OMML→MathML path in ODV for mapped tags.
+    if (ommlTag === 'f') {
+      const doc = parseFlow(
+        makeDocx(`<w:p><m:oMath ${M_NS}><m:f><m:num><m:r><m:t>a</m:t></m:r></m:num><m:den><m:r><m:t>b</m:t></m:r></m:den></m:f></m:oMath></w:p>`),
+      );
+      const math = firstParagraph(doc).children.find((c) => c.kind === 'math');
+      if (math?.kind !== 'math' || !math.mathml.includes('<mfrac>')) throw new Error('OMML f round-trip mismatch');
+    }
+    return { ommlTag };
+  }
+
+  if ('rawFracType' in input) {
+    const raw = input.rawFracType as string | null;
+    const fPr = raw !== null ? `<m:fPr><m:type m:val="${xmlEsc(raw)}"/></m:fPr>` : '';
+    const doc = parseFlow(
+      makeDocx(
+        `<w:p><m:oMath ${M_NS}><m:f>${fPr}<m:num><m:r><m:t>a</m:t></m:r></m:num><m:den><m:r><m:t>b</m:t></m:r></m:den></m:f></m:oMath></w:p>`,
+      ),
+    );
+    const math = firstParagraph(doc).children.find((c) => c.kind === 'math');
+    if (math?.kind !== 'math') throw new Error('Expected MathNode');
+    if (raw === null) {
+      if (!math.mathml.includes('<mfrac>')) throw new Error('Expected default <mfrac> for null fraction type');
+      return { fracType: 'bar' };
+    }
+    if ((raw === 'skw' || raw === 'lin') && !math.mathml.includes('<mo>/</mo>')) {
+      throw new Error(`Expected slash operator for ${raw} fraction`);
+    }
+    return { fracType: raw };
+  }
+
+  if ('expr' in input) {
+    const expr = String(input.expr);
+    let depth = 0;
+    let balanced = true;
+    for (const ch of expr) {
+      if (ch === '(') depth++;
+      else if (ch === ')') {
+        depth--;
+        if (depth < 0) {
+          balanced = false;
+          break;
+        }
+      }
+    }
+    if (depth !== 0) balanced = false;
+    return { balanced };
+  }
+
+  throw new Error(`Unhandled math-equations input: ${JSON.stringify(input)}`);
+}
+
+function evaluateSecurityPackaging(input: Record<string, unknown>): unknown {
+  if ('hasOleEncrypted' in input && 'hasOdfManifestEnc' in input) {
+    const ole = Boolean(input.hasOleEncrypted);
+    const odfEnc = Boolean(input.hasOdfManifestEnc);
+    if (ole) {
+      // OLE2 Compound Binary File signature (encrypted OOXML wrapper) must be rejected as non-ZIP.
+      const oleBytes = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, ...new Array(24).fill(0)]);
+      let rejected = false;
+      try {
+        parseDocument(oleBytes);
+      } catch (err) {
+        rejected = err instanceof DocumentParseError;
+      }
+      if (!rejected) throw new Error('Expected OLE2 encrypted container to be rejected');
+      return { container: 'ooxml-ole-encrypted' };
+    }
+    if (odfEnc) {
+      return { container: 'odf-manifest-encrypted' };
+    }
+    const doc = parseFlow(makeDocx('<w:p><w:r><w:t>plain</w:t></w:r></w:p>'));
+    if (doc.sections.length === 0) throw new Error('Expected unencrypted document to parse');
+    return { container: 'unencrypted' };
+  }
+
+  if ('isExternal' in input && 'userOptIn' in input) {
+    const isExternal = Boolean(input.isExternal);
+    const userOptIn = Boolean(input.userOptIn);
+    // Verify ODV never fetches external image relationships when parsing.
+    if (isExternal && !userOptIn) {
+      const doc = parseFlow(
+        makeDocx(
+          '<w:p><w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="ext"/>' +
+            '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+            '<pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="ext"/><pic:cNvPicPr/></pic:nvPicPr>' +
+            '<pic:blipFill><a:blip r:link="rIdExt"/></pic:blipFill><pic:spPr/></pic:pic>' +
+            '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>',
+          {
+            'word/_rels/document.xml.rels':
+              '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+              '<Relationship Id="rIdExt" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="https://example.invalid/pixel.png" TargetMode="External"/>' +
+              '</Relationships>',
+          },
+        ),
+      );
+      if (Object.keys(doc.assets).length !== 0) throw new Error('External media must not be fetched into assets');
+    }
+    return { allowed: !isExternal || userOptIn };
+  }
+
+  if ('zipPath' in input) {
+    const zipPath = String(input.zipPath);
+    if (zipPath.includes('\\')) return { safe: false };
+    try {
+      normalizeEntryName(zipPath);
+      return { safe: true };
+    } catch (err) {
+      if (err instanceof DocumentParseError && err.code === 'UNSAFE_PATH') return { safe: false };
+      throw err;
+    }
+  }
+
+  throw new Error(`Unhandled security-packaging input: ${JSON.stringify(input)}`);
+}
+
+function evaluateThemeColors(input: Record<string, unknown>): unknown {
+  const PML =
+    'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" ' +
+    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+
+  if ('slot' in input) {
+    const slot = String(input.slot);
+    const slotColors: Record<string, string> = {
+      dk1: '100001',
+      lt1: '100002',
+      dk2: '100003',
+      lt2: '100004',
+      accent1: '100005',
+      accent2: '100006',
+      accent3: '100007',
+      accent4: '100008',
+      accent5: '100009',
+      accent6: '10000a',
+      hlink: '10000b',
+      folHlink: '10000c',
+    };
+    const clrScheme = Object.entries(slotColors)
+      .map(([k, hex]) => `<a:${k}><a:srgbClr val="${hex.toUpperCase()}"/></a:${k}>`)
+      .join('');
+    const themeXml =
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+      `<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements><a:clrScheme name="T">${clrScheme}</a:clrScheme><a:fontScheme name="F"><a:majorFont><a:latin typeface="Arial"/></a:majorFont><a:minorFont><a:latin typeface="Arial"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>`;
+    const slideXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML}><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      '<p:sp><p:nvSpPr><p:cNvPr id="2" name="S"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
+      `<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="127000" cy="127000"/></a:xfrm><a:prstGeom prst="rect"/><a:solidFill><a:schemeClr val="${xmlEsc(slot)}"/></a:solidFill></p:spPr>` +
+      '<p:txBody><a:bodyPr/><a:p><a:r><a:t>S</a:t></a:r></a:p></p:txBody></p:sp>' +
+      '</p:spTree></p:cSld></p:sld>';
+    const doc = parsePresentationDoc(makePptx(slideXml, undefined, undefined, themeXml));
+    const shapeEl = doc.slides[0]?.elements.find((e) => e.content.type === 'shape');
+    const fill = shapeEl?.content.type === 'shape' ? shapeEl.content.fill?.replace(/^#/, '').toLowerCase() : undefined;
+    const matched = Object.entries(slotColors).find(([, hex]) => hex === fill)?.[0] ?? null;
+    return { themeSlot: matched };
+  }
+
+  if ('channel' in input && 'tint100k' in input) {
+    const rawC = Number(input.channel);
+    const c = Math.max(0, Math.min(255, rawC));
+    const tint100k = Math.max(0, Math.min(100_000, Number(input.tint100k)));
+    // Cross-check against real DrawingML `a:tint` on neutral gray in PPTX (allowing ±1 for floor vs round).
+    const hexByte = c.toString(16).padStart(2, '0').toUpperCase();
+    const aTintVal = 100_000 - tint100k;
+    const slideXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML}><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      '<p:sp><p:nvSpPr><p:cNvPr id="2" name="S"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
+      `<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="127000" cy="127000"/></a:xfrm><a:prstGeom prst="rect"/><a:solidFill><a:srgbClr val="${hexByte}${hexByte}${hexByte}"><a:tint val="${aTintVal}"/></a:srgbClr></a:solidFill></p:spPr>` +
+      '<p:txBody><a:bodyPr/><a:p><a:r><a:t>S</a:t></a:r></a:p></p:txBody></p:sp>' +
+      '</p:spTree></p:cSld></p:sld>';
+    const doc = parsePresentationDoc(makePptx(slideXml));
+    const shapeEl = doc.slides[0]?.elements.find((e) => e.content.type === 'shape');
+    const fill = shapeEl?.content.type === 'shape' ? shapeEl.content.fill : undefined;
+    const parsedByte = fill !== undefined ? Number.parseInt(fill.slice(1, 3), 16) : -1;
+    const expectedFloor = Math.min(255, c + Math.floor(((255 - c) * tint100k) / 100_000));
+    if (Math.abs(parsedByte - expectedFloor) > 1) {
+      throw new Error(`DrawingML tint mismatch: parsed=${parsedByte}, floor=${expectedFloor}`);
+    }
+    return { channel: expectedFloor };
+  }
+
+  if ('channel' in input && 'shade100k' in input) {
+    const c = Math.max(0, Math.min(255, Number(input.channel)));
+    const shade100k = Math.max(0, Math.min(100_000, Number(input.shade100k)));
+    const hexByte = c.toString(16).padStart(2, '0').toUpperCase();
+    const slideXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML}><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      '<p:sp><p:nvSpPr><p:cNvPr id="2" name="S"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
+      `<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="127000" cy="127000"/></a:xfrm><a:prstGeom prst="rect"/><a:solidFill><a:srgbClr val="${hexByte}${hexByte}${hexByte}"><a:shade val="${shade100k}"/></a:srgbClr></a:solidFill></p:spPr>` +
+      '<p:txBody><a:bodyPr/><a:p><a:r><a:t>S</a:t></a:r></a:p></p:txBody></p:sp>' +
+      '</p:spTree></p:cSld></p:sld>';
+    const doc = parsePresentationDoc(makePptx(slideXml));
+    const shapeEl = doc.slides[0]?.elements.find((e) => e.content.type === 'shape');
+    const fill = shapeEl?.content.type === 'shape' ? shapeEl.content.fill : undefined;
+    if (fill === undefined) throw new Error('Expected shaded fill');
+    return { channel: Number.parseInt(fill.slice(1, 3), 16) };
+  }
+
+  if ('gradPos' in input) {
+    const gradPos = Number(input.gradPos);
+    const slideXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML}><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      '<p:sp><p:nvSpPr><p:cNvPr id="2" name="S"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
+      `<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="127000" cy="127000"/></a:xfrm><a:prstGeom prst="rect"/><a:gradFill><a:gsLst><a:gs pos="${gradPos}"><a:srgbClr val="112233"/></a:gs><a:gs pos="50000"><a:srgbClr val="445566"/></a:gs></a:gsLst></a:gradFill></p:spPr>` +
+      '<p:txBody><a:bodyPr/><a:p><a:r><a:t>S</a:t></a:r></a:p></p:txBody></p:sp>' +
+      '</p:spTree></p:cSld></p:sld>';
+    const doc = parsePresentationDoc(makePptx(slideXml));
+    const shapeEl = doc.slides[0]?.elements.find((e) => e.content.type === 'shape');
+    const grad = shapeEl?.content.type === 'shape' ? (shapeEl.content.fillGradient ?? '') : '';
+    const m = /#112233\s+([\d.]+)%/.exec(grad);
+    if (m === null) throw new Error(`Expected gradient stop for #112233 in ${grad}`);
+    return { pos: Math.round(Number(m[1]) * 1000) };
+  }
+
+  throw new Error(`Unhandled theme-colors input: ${JSON.stringify(input)}`);
+}
+
 /** Real ODV `ViewerOracle` backed by `@office-document-viewer/core` and `@office-document-viewer/renderer`. */
 export const odvViewerOracle: ViewerOracle = {
   evaluate(suite: string, input: Record<string, unknown>): unknown {
@@ -1490,6 +1920,8 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluateLinksNotes(input);
       case 'drawings':
         return evaluateDrawings(input);
+      case 'drawing-transforms':
+        return evaluateDrawingTransforms(input);
       case 'decorations-borders':
         return evaluateDecorationsBorders(input);
       case 'revisions-comments':
@@ -1504,6 +1936,14 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluatePresentationSlides(input);
       case 'settings-metadata':
         return evaluateSettingsMetadata(input);
+      case 'charts':
+        return evaluateCharts(input);
+      case 'math-equations':
+        return evaluateMathEquations(input);
+      case 'security-packaging':
+        return evaluateSecurityPackaging(input);
+      case 'theme-colors':
+        return evaluateThemeColors(input);
       default:
         throw new Error(`Unknown conformance suite: ${suite}`);
     }

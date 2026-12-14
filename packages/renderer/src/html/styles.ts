@@ -1,4 +1,10 @@
-import type { FontDescriptor, PageSetup, ParagraphStyle, RunStyle } from '@office-document-viewer/core';
+import type {
+  FontDescriptor,
+  PageSetup,
+  ParagraphPaginationHints,
+  ParagraphStyle,
+  RunStyle,
+} from '@office-document-viewer/core';
 
 import { resolveFontStack, resolveFontStackFromDescriptor } from '../fonts.js';
 import type { RenderContext, RenderMode } from './context.js';
@@ -45,14 +51,25 @@ function runStyleCss(
         : resolveFontStack(style.fontFamily);
     parts.push(`font-family: ${stack}`);
   }
-  if (style.fontSizePt !== undefined) {
+  const isScript = style.verticalAlign === 'superscript' || style.verticalAlign === 'subscript';
+  if (isScript) {
+    const scaledSize =
+      style.fontSizePt !== undefined
+        ? pt(Math.round(style.fontSizePt * 0.65 * 100) / 100)
+        : '0.65em';
+    parts.push(`font-size: ${scaledSize}`);
+  } else if (style.fontSizePt !== undefined) {
     parts.push(`font-size: ${pt(style.fontSizePt)}`);
   }
   if (style.bold === true) {
     parts.push('font-weight: bold');
+  } else if (style.bold === false) {
+    parts.push('font-weight: normal');
   }
   if (style.italic === true) {
     parts.push('font-style: italic');
+  } else if (style.italic === false) {
+    parts.push('font-style: normal');
   }
   const decoLines: string[] = [];
   let decoStyle: string | undefined;
@@ -110,21 +127,25 @@ function runStyleCss(
     parts.push('padding: 0 1pt');
   }
   if (style.verticalAlign === 'superscript') {
-    parts.push('vertical-align: super');
+    parts.push('vertical-align: super', 'line-height: 0');
   } else if (style.verticalAlign === 'subscript') {
-    parts.push('vertical-align: sub');
+    parts.push('vertical-align: sub', 'line-height: 0');
   } else if (style.baselineShiftPt !== undefined && style.baselineShiftPt !== 0) {
     parts.push(`vertical-align: ${pt(style.baselineShiftPt)}`);
   }
-  if (style.textTransform !== undefined && style.textTransform !== 'none') {
-    parts.push(`text-transform: ${style.textTransform === 'small-caps' ? 'small-caps' : style.textTransform}`);
+  if (style.textTransform === 'small-caps') {
+    parts.push('font-variant-caps: small-caps');
+  } else if (style.textTransform !== undefined && style.textTransform !== 'none') {
+    parts.push(`text-transform: ${style.textTransform}`);
   }
+  const effectiveHighlight =
+    style.highlight !== undefined && style.highlight !== 'none' ? style.highlight : undefined;
   if (style.color !== undefined) {
     const omitDarkInk =
       isDarkTheme(ctx?.theme) &&
       isVeryDarkHexColor(style.color) &&
       style.backgroundColor === undefined &&
-      style.highlight === undefined &&
+      effectiveHighlight === undefined &&
       ctx?.inlineContainerHasLightBg !== true;
     const luminance = hexRelativeLuminance(style.color);
     const omitLightInk =
@@ -133,13 +154,14 @@ function runStyleCss(
       luminance !== undefined &&
       luminance > 0.7 &&
       style.backgroundColor === undefined &&
-      style.highlight === undefined &&
+      effectiveHighlight === undefined &&
       ctx?.inlineContainerHasLightBg !== true;
     if (!omitDarkInk && !omitLightInk) {
       parts.push(`color: ${style.color}`);
     }
   }
-  const bg = style.backgroundColor ?? style.highlight;
+  // ECMA-376 §17.3.2.15: non-none w:highlight takes precedence over w:shd background.
+  const bg = effectiveHighlight ?? style.backgroundColor;
   if (bg !== undefined) {
     parts.push(`background-color: ${bg}`);
   }
@@ -180,7 +202,7 @@ function runStyleCss(
   }
   return parts.join('; ');
 }
-function paragraphStyleCss(style: ParagraphStyle): string {
+function paragraphStyleCss(style: ParagraphStyle, pagination?: ParagraphPaginationHints): string {
   const parts: string[] = [];
   const align = alignmentToCss(style.alignment);
   if (align !== undefined) {
@@ -238,6 +260,15 @@ function paragraphStyleCss(style: ParagraphStyle): string {
   if (style.wordWrap === false) {
     parts.push('word-break: break-all');
   }
+  if (pagination?.pageBreakBefore === true) {
+    parts.push('break-before: page');
+  }
+  if (pagination?.keepNext === true) {
+    parts.push('break-after: avoid');
+  }
+  if (pagination?.keepLines === true) {
+    parts.push('break-inside: avoid');
+  }
   return parts.join('; ');
 }
 function sectionPageBoxStyle(mode: RenderMode, pageSetup: PageSetup, ctx: RenderContext): string {
@@ -279,7 +310,7 @@ function sectionColumnsStyle(pageSetup: PageSetup): string {
   if (pageSetup.columns > 1) {
     parts.push(
       `column-count: ${pageSetup.columns}`,
-      `column-gap: ${pt(pageSetup.columnGapPt ?? 24)}`,
+      `column-gap: ${pt(pageSetup.columnGapPt ?? 36)}`,
     );
     if (pageSetup.columnRule) {
       parts.push('column-rule: 1pt solid var(--odv-border-color)');

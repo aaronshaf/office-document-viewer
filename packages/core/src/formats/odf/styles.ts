@@ -8,6 +8,7 @@ import type {
   ParagraphPaginationHints,
   ParagraphStyle,
   RunStyle,
+  TabStop,
 } from '../../ir/types.js';
 import { sanitizeCssColor } from '../../security/sanitize.js';
 import { childElements, getAttr, type XmlElement } from '../../xml/parser.js';
@@ -69,6 +70,7 @@ export interface OdfStyleProps {
   readonly tableWidthPt?: number;
   readonly listStyleName?: string;
   readonly masterPageName?: string;
+  readonly tabStopDistancePt?: number;
 }
 
 export interface OdfStyle extends OdfStyleProps {
@@ -112,6 +114,10 @@ function mergeText(a: TextLayer, b: TextLayer): TextLayer {
 
 function mergePara(a: ParaLayer, b: ParaLayer): ParaLayer {
   const set: Mut<ParagraphStyle> = { ...a.set, ...b.set };
+  if (b.set.lineHeightRule !== undefined) {
+    if (b.set.lineHeight === undefined) delete set.lineHeight;
+    if (b.set.lineHeightPt === undefined) delete set.lineHeightPt;
+  }
   if (a.set.borders !== undefined || b.set.borders !== undefined) {
     set.borders = mergeBorders(a.set.borders ?? {}, b.set.borders ?? {});
   }
@@ -154,6 +160,7 @@ export function mergeProps(a: OdfStyleProps, b: OdfStyleProps): OdfStyleProps {
   const tableWidthPt = b.tableWidthPt ?? a.tableWidthPt;
   const listStyleName = b.listStyleName ?? a.listStyleName;
   const masterPageName = b.masterPageName ?? a.masterPageName;
+  const tabStopDistancePt = b.tabStopDistancePt ?? a.tabStopDistancePt;
   return {
     text: mergeText(a.text, b.text),
     para: mergePara(a.para, b.para),
@@ -165,6 +172,7 @@ export function mergeProps(a: OdfStyleProps, b: OdfStyleProps): OdfStyleProps {
     ...(tableWidthPt !== undefined ? { tableWidthPt } : {}),
     ...(listStyleName !== undefined ? { listStyleName } : {}),
     ...(masterPageName !== undefined ? { masterPageName } : {}),
+    ...(tabStopDistancePt !== undefined ? { tabStopDistancePt } : {}),
   };
 }
 
@@ -266,8 +274,11 @@ function parseTextProps(el: XmlElement, fontFamilies: ReadonlyMap<string, string
 
   const fontName = st(el, 'font-name');
   const fontFamily = fo(el, 'font-family');
-  if (fontFamily !== undefined && fontFamily.trim() !== '') set.fontFamily = stripQuotes(fontFamily);
-  else if (fontName !== undefined && fontName !== '') set.fontFamily = fontFamilies.get(fontName) ?? fontName;
+  if (fontName !== undefined && fontName !== '') set.fontFamily = fontFamilies.get(fontName) ?? fontName;
+  else if (fontFamily !== undefined && fontFamily.trim() !== '') {
+    const primary = stripQuotes(fontFamily);
+    if (primary !== '') set.fontFamily = primary;
+  }
 
   const position = st(el, 'text-position');
   if (position !== undefined) {
@@ -298,9 +309,35 @@ function parseTextProps(el: XmlElement, fontFamilies: ReadonlyMap<string, string
 }
 
 function stripQuotes(v: string): string {
-  const t = v.trim();
-  if (t.length >= 2 && ((t.startsWith("'") && t.endsWith("'")) || (t.startsWith('"') && t.endsWith('"')))) return t.slice(1, -1);
-  return t;
+  for (const part of v.split(',')) {
+    const t = part.trim();
+    const unquoted =
+      t.length >= 2 && ((t.startsWith("'") && t.endsWith("'")) || (t.startsWith('"') && t.endsWith('"')))
+        ? t.slice(1, -1).trim()
+        : t;
+    if (unquoted !== '') return unquoted;
+  }
+  return '';
+}
+
+function parseTabLeader(leaderStyle: string | undefined, leaderText: string | undefined): TabStop['leader'] | undefined {
+  if (leaderStyle === 'none') return 'none';
+  if (leaderText === '.') return 'dot';
+  if (leaderText === '-') return 'hyphen';
+  if (leaderText === '_') return 'underscore';
+  switch (leaderStyle) {
+    case 'dotted':
+      return 'dot';
+    case 'dash':
+    case 'long-dash':
+    case 'dot-dash':
+    case 'dot-dot-dash':
+      return 'hyphen';
+    case 'solid':
+      return 'underscore';
+    default:
+      return leaderText === ' ' ? 'none' : undefined;
+  }
 }
 
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
@@ -358,23 +395,48 @@ function parseParaProps(el: XmlElement): ParaLayer {
   if (indent !== undefined) set.firstLineIndentPt = indent;
 
   const lineHeight = fo(el, 'line-height');
-  if (lineHeight !== undefined && lineHeight !== 'normal') {
-    const pct = parseOdfPercent(lineHeight);
-    if (pct !== undefined) {
-      set.lineHeight = pct;
+  if (lineHeight !== undefined) {
+    if (lineHeight === 'normal') {
+      delete set.lineHeight;
+      delete set.lineHeightPt;
       set.lineHeightRule = 'auto';
     } else {
-      const pt = parseOdfLengthPt(lineHeight);
-      if (pt !== undefined && pt > 0) {
-        set.lineHeight = pt;
-        set.lineHeightRule = 'exact';
+      const pct = parseOdfPercent(lineHeight);
+      if (pct !== undefined) {
+        set.lineHeight = pct;
+        delete set.lineHeightPt;
+        set.lineHeightRule = 'auto';
+      } else {
+        const pt = parseOdfLengthPt(lineHeight);
+        if (pt !== undefined && pt > 0) {
+          delete set.lineHeight;
+          set.lineHeightPt = pt;
+          set.lineHeightRule = 'exact';
+        }
       }
     }
   }
   const atLeast = parseOdfLengthPt(st(el, 'line-height-at-least'));
   if (atLeast !== undefined && atLeast > 0) {
-    set.lineHeight = atLeast;
+    delete set.lineHeight;
+    set.lineHeightPt = atLeast;
     set.lineHeightRule = 'atLeast';
+  }
+
+  const tabStopsEl = child(el, 'tab-stops');
+  if (tabStopsEl !== undefined) {
+    const stops: TabStop[] = [];
+    for (const stop of childElements(tabStopsEl, ODF_NS.style, 'tab-stop')) {
+      const pos = parseOdfLengthPt(st(stop, 'position'));
+      if (pos === undefined) continue;
+      const rawType = st(stop, 'type');
+      const alignment: TabStop['alignment'] =
+        rawType === 'center' ? 'center' : rawType === 'right' ? 'right' : rawType === 'char' ? 'decimal' : 'left';
+      const leader = parseTabLeader(st(stop, 'leader-style'), st(stop, 'leader-text'));
+      stops.push({ positionPt: pos, alignment, ...(leader !== undefined ? { leader } : {}) });
+    }
+    stops.sort((a, b) => a.positionPt - b.positionPt);
+    if (stops.length > 0) set.tabStops = stops;
   }
 
   const bg = fo(el, 'background-color');
@@ -447,6 +509,7 @@ function propsFromStyleElement(el: XmlElement, fontFamilies: ReadonlyMap<string,
   const minRowHeightPt = parseOdfLengthPt(st(rowEl, 'min-row-height'));
   const keep = fo(rowEl, 'keep-together');
   const tableWidthPt = parseOdfLengthPt(st(tableEl, 'width'));
+  const tabStopDistancePt = parseOdfLengthPt(st(paraEl, 'tab-stop-distance'));
 
   props = {
     text: textEl !== undefined ? parseTextProps(textEl, fontFamilies) : EMPTY_PROPS.text,
@@ -459,6 +522,7 @@ function propsFromStyleElement(el: XmlElement, fontFamilies: ReadonlyMap<string,
     ...(tableWidthPt !== undefined ? { tableWidthPt } : {}),
     ...(listStyleName !== undefined && listStyleName !== '' ? { listStyleName } : {}),
     ...(masterPageName !== undefined && masterPageName !== '' ? { masterPageName } : {}),
+    ...(tabStopDistancePt !== undefined && tabStopDistancePt > 0 ? { tabStopDistancePt } : {}),
   };
   return props;
 }
@@ -547,6 +611,8 @@ export interface PageLayoutDef {
   readonly orientation?: 'portrait' | 'landscape';
   readonly margins: { top?: number; right?: number; bottom?: number; left?: number };
   readonly columns: number;
+  readonly columnGapPt?: number;
+  readonly columnRule?: boolean;
   readonly headerHeightPt: number;
   readonly headerGapPt: number;
   readonly footerHeightPt: number;
@@ -574,6 +640,9 @@ function parsePageLayout(el: XmlElement, name: string): PageLayoutDef {
   const orientation = orient === 'landscape' || orient === 'portrait' ? orient : undefined;
   const columnsEl = props === undefined ? undefined : child(props, 'columns');
   const colCount = Number.parseInt(fo(columnsEl, 'column-count') ?? '1', 10);
+  const columnGapPt = parseOdfLengthPt(fo(columnsEl, 'column-gap'));
+  const colSepEl = columnsEl === undefined ? undefined : child(columnsEl, 'column-sep');
+  const columnRule = colSepEl !== undefined && st(colSepEl, 'style') !== 'none' ? true : undefined;
   const first = Number.parseInt(st(props, 'first-page-number') ?? '', 10);
 
   const hf = (container: 'header-style' | 'footer-style'): { height: number; gap: number } => {
@@ -594,6 +663,8 @@ function parsePageLayout(el: XmlElement, name: string): PageLayoutDef {
     ...(orientation !== undefined ? { orientation } : {}),
     margins,
     columns: Number.isFinite(colCount) && colCount >= 1 ? Math.min(colCount, 20) : 1,
+    ...(columnGapPt !== undefined && columnGapPt >= 0 ? { columnGapPt } : {}),
+    ...(columnRule ? { columnRule: true } : {}),
     headerHeightPt: header.height,
     headerGapPt: header.gap,
     footerHeightPt: footer.height,
@@ -606,9 +677,15 @@ function parsePageLayout(el: XmlElement, name: string): PageLayoutDef {
  * Converts an ODF page layout into `PageSetup`. ODF headers/footers live INSIDE the page margin,
  * so the IR body margin is `margin + header height + gap` and the header distance is the raw margin.
  */
-export function buildPageSetup(layout: PageLayoutDef | undefined, master: MasterPageDef | undefined): PageSetup {
+export function buildPageSetup(layout: PageLayoutDef | undefined, master: MasterPageDef | undefined, defaultTabStopPt?: number): PageSetup {
   const d = DEFAULT_PAGE_SETUP;
-  if (layout === undefined) return { ...d, marginsPt: { ...d.marginsPt } };
+  if (layout === undefined) {
+    return {
+      ...d,
+      marginsPt: { ...d.marginsPt },
+      ...(defaultTabStopPt !== undefined && defaultTabStopPt > 0 ? { defaultTabStopPt } : {}),
+    };
+  }
   const widthPt = layout.widthPt ?? d.widthPt;
   const heightPt = layout.heightPt ?? d.heightPt;
   const hasHeader = master?.header !== undefined || master?.headerLeft !== undefined || master?.headerFirst !== undefined;
@@ -629,9 +706,12 @@ export function buildPageSetup(layout: PageLayoutDef | undefined, master: Master
     headerDistancePt: hasHeader ? top : d.headerDistancePt,
     footerDistancePt: hasFooter ? bottom : d.footerDistancePt,
     columns: layout.columns,
+    ...(layout.columnGapPt !== undefined ? { columnGapPt: layout.columnGapPt } : {}),
+    ...(layout.columnRule ? { columnRule: true } : {}),
     differentFirstPage: master?.headerFirst !== undefined || master?.footerFirst !== undefined,
     evenAndOddHeaders: master?.headerLeft !== undefined || master?.footerLeft !== undefined,
     ...(layout.pageNumberStart !== undefined ? { pageNumberStart: layout.pageNumberStart } : {}),
+    ...(defaultTabStopPt !== undefined && defaultTabStopPt > 0 ? { defaultTabStopPt } : {}),
   };
 }
 
@@ -669,14 +749,15 @@ export class OdfStyleSheet {
         if (name === undefined || name === '' || this.fontNames.has(name)) continue;
         this.fontNames.add(name);
         const rawFamily = sv(face, 'font-family');
-        const family = rawFamily !== undefined && rawFamily.trim() !== '' ? stripQuotes(rawFamily) : name;
+        const stripped = rawFamily !== undefined ? stripQuotes(rawFamily) : '';
+        const family = stripped !== '' ? stripped : name;
         this.fontFamilies.set(name, family);
         const generic = GENERIC[st(face, 'font-family-generic') ?? ''];
         const pitch = st(face, 'font-pitch');
         const panose = sv(face, 'panose-1');
         this.fonts.push({
-          name,
-          ...(family !== name ? { altNames: [family] } : {}),
+          name: family,
+          ...(family !== name ? { altNames: [name] } : {}),
           ...(generic !== undefined ? { genericFamily: generic } : {}),
           ...(pitch === 'fixed' || pitch === 'variable' ? { pitch } : {}),
           ...(panose !== undefined && panose.trim() !== '' ? { panose1: panose.trim() } : {}),
@@ -701,7 +782,10 @@ export class OdfStyleSheet {
           const name = st(mp, 'name');
           if (name === undefined) continue;
           const layoutName = st(mp, 'page-layout-name');
-          const pick = (n: string): XmlElement | undefined => childElements(mp, ODF_NS.style, n)[0];
+          const pick = (n: string): XmlElement | undefined => {
+            const el = childElements(mp, ODF_NS.style, n)[0];
+            return el !== undefined && st(el, 'display') !== 'false' ? el : undefined;
+          };
           const header = pick('header');
           const footer = pick('footer');
           const headerLeft = pick('header-left');
@@ -806,5 +890,10 @@ export class OdfStyleSheet {
   /** Default document language from the default paragraph style. */
   get defaultLanguage(): string | undefined {
     return this.defaults.get('paragraph')?.text.set.language;
+  }
+
+  /** Default tab-stop interval in pt from the default paragraph style (`style:tab-stop-distance`). */
+  get defaultTabStopPt(): number | undefined {
+    return this.defaults.get('paragraph')?.tabStopDistancePt;
   }
 }

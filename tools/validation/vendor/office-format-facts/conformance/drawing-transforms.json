@@ -1,0 +1,14 @@
+{
+  "suite": "drawing-transforms",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"angle-wrap-360","input":{"rot":21600000},"expected":{"angle":0}},
+    {"id":"angle-neg-90","input":{"rot":-5400000},"expected":{"angle":16200000}},
+    {"id":"angle-45deg","input":{"rot":2700000},"expected":{"angle":2700000}},
+    {"id":"flip-cancel","input":{"base":true,"flip":true},"expected":{"flipped":false}},
+    {"id":"flip-apply","input":{"base":false,"flip":true},"expected":{"flipped":true}},
+    {"id":"group-coord-scale","input":{"off":1000,"ext":2000,"chOff":0,"chExt":1000,"coord":250},"expected":{"pos":1500}},
+    {"id":"group-coord-zero-chext","input":{"off":1000,"ext":2000,"chOff":0,"chExt":0,"coord":250},"expected":{"pos":1250}},
+    {"id":"group-ext-scale","input":{"ext":2000,"chExt":1000,"childExt":400},"expected":{"size":800}}
+  ]
+}

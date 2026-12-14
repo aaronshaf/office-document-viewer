@@ -186,7 +186,7 @@ function headerOf(text: string): (p: ParagraphBlock) => boolean {
 }
 
 /** Asserts that the IR is structurally sound and integrity-graded without errors. */
-function assertIrSound(doc: FlowDocumentIR, assert: Assert, label: string): void {
+function assertIrSound(doc: OfficeDocumentIR, assert: Assert, label: string): void {
   const violations = collectIRViolations(doc);
   assert(`${label}: no IR invariant violations`, violations.length === 0, violations.slice(0, 3).map(String).join('; '));
   const integrity = computeDocumentIntegrity(doc);
@@ -2440,6 +2440,268 @@ function clauseOdfTrackAnnot(assert: Assert): void {
   }
 }
 
+function clauseVertSmallCapsExplicitOff(assert: Assert): void {
+  const stylesXml =
+    `<?xml version="1.0" encoding="UTF-8"?><w:styles ${WML_NS}>` +
+    '<w:style w:type="paragraph" w:styleId="BoldPara"><w:name w:val="BoldPara"/><w:rPr><w:b/><w:i/></w:rPr></w:style>' +
+    '</w:styles>';
+  const body =
+    '<w:p><w:pPr><w:pStyle w:val="BoldPara"/><w:keepNext/><w:keepLines/><w:pageBreakBefore/></w:pPr>' +
+    '<w:r><w:rPr><w:vertAlign w:val="superscript"/><w:sz w:val="24"/></w:rPr><w:t>2</w:t></w:r>' +
+    '<w:r><w:rPr><w:smallCaps/></w:rPr><w:t>Small</w:t></w:r>' +
+    '<w:r><w:rPr><w:b w:val="0"/><w:i w:val="0"/></w:rPr><w:t>Plain</w:t></w:r>' +
+    '</w:p>';
+  const doc = parseFlow(buildDocxFixture(body, { 'word/styles.xml': stylesXml }));
+  const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+  const plainRun = textRuns(doc).find((r) => r.text === 'Plain');
+  const explicitFalseDoc: FlowDocumentIR = {
+    ...doc,
+    sections: [
+      {
+        ...doc.sections[0]!,
+        blocks: [
+          {
+            kind: 'paragraph',
+            id: 'p-explicit-off',
+            headingLevel: 1,
+            style: {},
+            pagination: {},
+            children: [{ kind: 'text', text: 'NormalInHeading', style: { bold: false, italic: false } }],
+          },
+        ],
+      },
+    ],
+  };
+  const explicitHtml = renderDocumentToHtml(explicitFalseDoc, { mode: 'page-sheet' }).html;
+
+  assert('superscript scales font-size to 0.65x and sets line-height: 0', html.includes('font-size: 7.8pt') && html.includes('line-height: 0'));
+  assert('smallCaps renders valid CSS font-variant-caps: small-caps', html.includes('font-variant-caps: small-caps') && !html.includes('text-transform: small-caps'));
+  assert('w:b val="0" cancels inherited BoldPara bold/italic', plainRun?.style.bold !== true && plainRun?.style.italic !== true);
+  assert('explicit bold=false/italic=false emits font-weight: normal and font-style: normal', explicitHtml.includes('font-weight: normal') && explicitHtml.includes('font-style: normal'));
+  assert('paragraph pagination hints emit CSS break-before/after/inside', html.includes('break-before: page') && html.includes('break-after: avoid') && html.includes('break-inside: avoid'));
+  assertIrSound(doc, assert, 'vertAlign/smallCaps/explicit-off');
+}
+
+function clauseHighlightShdUnderlineAuto(assert: Assert): void {
+  const stylesXml =
+    `<?xml version="1.0" encoding="UTF-8"?><w:styles ${WML_NS}>` +
+    '<w:style w:type="character" w:styleId="RedUl"><w:name w:val="RedUl"/><w:rPr><w:u w:val="single" w:color="FF0000"/></w:rPr></w:style>' +
+    '</w:styles>';
+  const body =
+    '<w:p>' +
+    '<w:r><w:rPr><w:highlight w:val="yellow"/><w:shd w:val="clear" w:fill="001122"/><w:color w:val="auto"/></w:rPr><w:t>HiWins</w:t></w:r>' +
+    '<w:r><w:rPr><w:rStyle w:val="RedUl"/><w:u w:val="single" w:color="auto"/></w:rPr><w:t>AutoUl</w:t></w:r>' +
+    '</w:p>';
+  const doc = parseFlow(buildDocxFixture(body, { 'word/styles.xml': stylesXml }));
+  const runs = textRuns(doc);
+  const hiRun = runs.find((r) => r.text === 'HiWins');
+  const ulRun = runs.find((r) => r.text === 'AutoUl');
+  const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+
+  assert('w:highlight beats w:shd for auto ink contrast (yellow -> dark ink, not white)', hiRun?.style.color !== '#ffffff');
+  assert('CSS background-color uses w:highlight (#ffff00) over w:shd (#001122)', html.includes('background-color: #ffff00') && !html.includes('background-color: #001122'));
+  assert('w:u/@w:color="auto" clears inherited RedUl #FF0000 underlineColor', ulRun?.style.underline === 'single' && ulRun.style.underlineColor === undefined);
+  assertIrSound(doc, assert, 'highlight/shd/u-auto');
+}
+
+function clauseTableHeaderPrefixAndRowRules(assert: Assert): void {
+  const tbl =
+    '<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="3600"/></w:tblGrid>' +
+    `<w:tr><w:trPr><w:tblHeader/><w:cantSplit/><w:trHeight w:val="720" w:hRule="auto"/></w:trPr><w:tc>${paragraph('H1')}</w:tc></w:tr>` +
+    `<w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc>${paragraph('H2')}</w:tc></w:tr>` +
+    `<w:tr><w:tc>${paragraph('Body1')}</w:tc></w:tr>` +
+    `<w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc>${paragraph('StrayHeader')}</w:tc></w:tr>` +
+    '</w:tbl>';
+  const doc = parseFlow(buildDocxFixture(tbl));
+  const table = doc.sections[0]?.blocks[0] as TableBlock;
+  const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+
+  assert('contiguous leading w:tblHeader rows are marked isHeader, stray mid-table row is not', table.rows[0]?.isHeader === true && table.rows[1]?.isHeader === true && table.rows[2]?.isHeader === false && table.rows[3]?.isHeader === false);
+  assert('<thead> wraps leading H1/H2 only and StrayHeader stays in <tbody>', /<thead>[\s\S]*H1[\s\S]*H2[\s\S]*<\/thead><tbody>[\s\S]*Body1[\s\S]*StrayHeader[\s\S]*<\/tbody>/.test(html));
+  assert('trHeight hRule="auto" omits fixed CSS height while cantSplit emits break-inside: avoid', !html.includes('height: 36pt') && html.includes('break-inside: avoid'));
+  assertIrSound(doc, assert, 'table-header-prefix');
+}
+
+function clauseNumberingStartZeroAndLvlRestart(assert: Assert): void {
+  const numberingXml =
+    `<?xml version="1.0" encoding="UTF-8"?><w:numbering ${WML_NS}>` +
+    '<w:abstractNum w:abstractNumId="0">' +
+    '<w:lvl w:ilvl="0"><w:start w:val="0"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl>' +
+    '<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/><w:lvlRestart w:val="0"/><w:lvlText w:val="%2)"/></w:lvl>' +
+    '</w:abstractNum>' +
+    '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>' +
+    '</w:numbering>';
+  const body =
+    '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>z0</w:t></w:r></w:p>' +
+    '<w:p><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>subA</w:t></w:r></w:p>' +
+    '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>z1</w:t></w:r></w:p>' +
+    '<w:p><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>subB</w:t></w:r></w:p>';
+  const doc = parseFlow(
+    buildDocxFixture(body, { 'word/numbering.xml': numberingXml }, [['rIdNum', `${REL_BASE}/numbering`, 'numbering.xml']]),
+  );
+  const markers = doc.sections[0]!.blocks.map((b) => (b.kind === 'paragraph' ? b.list?.markerText : undefined));
+
+  assert('w:start="0" increments 0., 1. instead of sticking on 0.', markers[0] === '0.' && markers[2] === '1.', `got ${JSON.stringify(markers)}`);
+  assert('w:lvlRestart="0" suppresses reset on level-0 advance (a), b))', markers[1] === 'a)' && markers[3] === 'b)', `got ${JSON.stringify(markers)}`);
+  assertIrSound(doc, assert, 'numbering-zero-restart');
+}
+
+function clauseFootnoteCustomMarkFollows(assert: Assert): void {
+  const footnotesXml =
+    `<?xml version="1.0" encoding="UTF-8"?><w:footnotes ${WML_NS}>` +
+    `<w:footnote w:id="1">${paragraph('Auto first')}</w:footnote>` +
+    `<w:footnote w:id="2">${paragraph('Custom dagger')}</w:footnote>` +
+    `<w:footnote w:id="3">${paragraph('Auto second')}</w:footnote>` +
+    '</w:footnotes>';
+  const body =
+    '<w:p>' +
+    '<w:r><w:t>A</w:t><w:footnoteReference w:id="1"/></w:r>' +
+    '<w:r><w:t>†</w:t><w:footnoteReference w:id="2" w:customMarkFollows="1"/></w:r>' +
+    '<w:r><w:t>B</w:t><w:footnoteReference w:id="3"/></w:r>' +
+    '</w:p>';
+  const doc = parseFlow(
+    buildDocxFixture(body, { 'word/footnotes.xml': footnotesXml }, [['rIdFn', `${REL_BASE}/footnotes`, 'footnotes.xml']]),
+  );
+  const para = doc.sections[0]?.blocks[0] as ParagraphBlock;
+  const refs = para.children.filter((c): c is FootnoteRefNode => c.kind === 'footnoteRef');
+
+  assert('w:customMarkFollows skips auto counter so markers are 1, "", 2', refs.map((r) => r.marker).join('|') === '1||2', `got ${refs.map((r) => r.marker).join('|')}`);
+  assertIrSound(doc, assert, 'customMarkFollows');
+}
+
+function clausePanoseAltFontsAndCropWrapper(assert: Assert): void {
+  const fontTableXml =
+    `<?xml version="1.0" encoding="UTF-8"?><w:fonts ${WML_NS}>` +
+    '<w:font w:name="MyCustomSerif"><w:altName w:val="Liberation Serif"/><w:panose1 w:val="02020603050405020304"/></w:font>' +
+    '</w:fonts>';
+  const drawing =
+    '<w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Cropped"/>' +
+    '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic>' +
+    '<pic:nvPicPr><pic:cNvPr id="1" name="a.png"/><pic:cNvPicPr/></pic:nvPicPr>' +
+    '<pic:blipFill><a:blip r:embed="rIdImg"/>' +
+    '<a:srcRect l="25000" t="0" r="25000" b="0"/></pic:blipFill><pic:spPr/>' +
+    '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>';
+  const body = `<w:p><w:r><w:rPr><w:rFonts w:ascii="MyCustomSerif"/></w:rPr><w:t>Serif</w:t>${drawing}</w:r></w:p>`;
+  const doc = parseFlow(
+    buildDocxFixture(
+      body,
+      { 'word/fontTable.xml': fontTableXml, 'word/media/a.png': TINY_PNG },
+      [
+        ['rIdFonts', `${REL_BASE}/fontTable`, 'fontTable.xml'],
+        ['rIdImg', `${REL_BASE}/image`, 'media/a.png'],
+      ],
+    ),
+  );
+  const { html } = renderDocumentToHtml(doc, {
+    mode: 'page-sheet',
+    assetUrls: new Map([['img:word/media/a.png', 'blob:odv/a.png']]),
+  });
+  const baseCss = getBaseStylesheet();
+
+  assert('font stack includes w:altName and PANOSE-1 serif fallback', html.includes('Liberation Serif') && html.includes('serif'));
+  assert('a:srcRect renders true crop-to-fill odv-image-crop wrapper with scaled width', html.includes('odv-image-crop') && html.includes('width: 200%') && html.includes('margin-left: -36pt'));
+  assert('default tab size is 36pt (720 twips) in base stylesheet', baseCss.includes('var(--odv-tab-size, 36pt)'));
+  assertIrSound(doc, assert, 'panose-alt-crop');
+}
+
+function clauseOdfLineHeightTabsColsHiddenAndFallback(assert: Assert): void {
+  const NS_ODF =
+    'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
+    'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" ' +
+    'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" ' +
+    'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" ' +
+    'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" ' +
+    'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" ' +
+    'xmlns:xlink="http://www.w3.org/1999/xlink"';
+  const manifestXml =
+    '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">' +
+    '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>' +
+    '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>' +
+    '<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>' +
+    '<manifest:file-entry manifest:full-path="Pictures/fallback.png" manifest:media-type="image/png"/>' +
+    '</manifest:manifest>';
+  const stylesXml =
+    `<?xml version="1.0" encoding="UTF-8"?><office:document-styles ${NS_ODF} office:version="1.3">` +
+    '<office:styles><style:default-style style:family="paragraph"><style:paragraph-properties style:tab-stop-distance="0.75in"/></style:default-style></office:styles>' +
+    '<office:automatic-styles><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="8.5in" fo:page-height="11in" fo:margin="1in">' +
+    '<style:columns fo:column-count="2" fo:column-gap="0.5in"><style:column-sep style:width="0.5pt"/></style:columns>' +
+    '</style:page-layout-properties></style:page-layout></office:automatic-styles>' +
+    '<office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1">' +
+    '<style:header style:display="false"><text:p>HiddenHdr</text:p></style:header>' +
+    '</style:master-page></office:master-styles></office:document-styles>';
+  const contentXml =
+    `<?xml version="1.0" encoding="UTF-8"?><office:document-content ${NS_ODF} office:version="1.3">` +
+    '<office:automatic-styles>' +
+    '<style:style style:name="PFix" style:family="paragraph"><style:paragraph-properties fo:line-height="18pt">' +
+    '<style:tab-stops><style:tab-stop style:position="2in" style:type="right" style:leader-text="."/></style:tab-stops>' +
+    '</style:paragraph-properties></style:style>' +
+    '</office:automatic-styles>' +
+    '<office:body><office:text>' +
+    '<text:p text:style-name="PFix">LineFixed</text:p>' +
+    '<text:section text:name="SecHidden" text:display="none"><text:p>Secret</text:p></text:section>' +
+    '<text:p><draw:frame svg:width="1in" svg:height="0.5in">' +
+    '<draw:image xlink:href="Pictures/vector.svm"/>' +
+    '<draw:image xlink:href="Pictures/fallback.png"/>' +
+    '</draw:frame></text:p>' +
+    '</office:text></office:body></office:document-content>';
+  const odtBytes = zipSync({
+    mimetype: strToU8('application/vnd.oasis.opendocument.text'),
+    'META-INF/manifest.xml': strToU8(manifestXml),
+    'styles.xml': strToU8(stylesXml),
+    'content.xml': strToU8(contentXml),
+    'Pictures/vector.svm': new Uint8Array([0x56, 0x43, 0x4c]),
+    'Pictures/fallback.png': TINY_PNG,
+  });
+  const doc = parseFlow(odtBytes);
+  const p0 = doc.sections[0]?.blocks[0] as ParagraphBlock;
+  const p1 = doc.sections[0]?.blocks[1] as ParagraphBlock;
+  const img = p1?.children.find((c): c is ImageNode => c.kind === 'image');
+
+  assert('ODT fixed fo:line-height="18pt" populates lineHeightPt (not unitless lineHeight)', p0.style.lineHeightPt === 18 && p0.style.lineHeight === undefined);
+  assert('ODT style:tab-stops & defaultTabStopPt parsed', p0.style.tabStops?.[0]?.positionPt === 144 && doc.sections[0]?.pageSetup.defaultTabStopPt === 54);
+  assert('ODT fo:column-gap and style:column-sep parsed', doc.sections[0]?.pageSetup.columnGapPt === 36 && doc.sections[0]?.pageSetup.columnRule === true);
+  assert('ODT style:display="false" header and text:section display="none" are skipped', doc.sections[0]?.header === undefined && doc.sections[0]?.blocks.length === 2);
+  assert('ODT draw:frame chooses browser-decodable PNG fallback over .svm', img !== undefined && doc.assets[img.assetId]?.mimeType === 'image/png');
+  assertIrSound(doc, assert, 'odf-line-tabs-cols-fallback');
+}
+
+function clauseOdpGroupZOrderAndPlaceholder(assert: Assert): void {
+  const NS_ODP =
+    'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
+    'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" ' +
+    'xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" ' +
+    'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" ' +
+    'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"';
+  const manifestXml =
+    '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">' +
+    '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.presentation"/>' +
+    '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>' +
+    '</manifest:manifest>';
+  const contentXml =
+    `<?xml version="1.0" encoding="UTF-8"?><office:document-content ${NS_ODP} office:version="1.3">` +
+    '<office:body><office:presentation><draw:page draw:name="page1">' +
+    '<draw:frame presentation:placeholder="true" svg:x="0in" svg:y="0in" svg:width="2in" svg:height="1in"><draw:text-box><text:p>GhostPlaceholder</text:p></draw:text-box></draw:frame>' +
+    '<draw:frame draw:z-index="10" svg:x="1in" svg:y="1in" svg:width="2in" svg:height="1in"><draw:text-box><text:p>TopLayer</text:p></draw:text-box></draw:frame>' +
+    '<draw:g><draw:frame draw:z-index="2" svg:x="1in" svg:y="2in" svg:width="2in" svg:height="1in"><draw:text-box><text:p>GroupedChild</text:p></draw:text-box></draw:frame></draw:g>' +
+    '</draw:page></office:presentation></office:body></office:document-content>';
+  const odpBytes = zipSync({
+    mimetype: strToU8('application/vnd.oasis.opendocument.presentation'),
+    'META-INF/manifest.xml': strToU8(manifestXml),
+    'content.xml': strToU8(contentXml),
+  });
+  const doc = parseDocument(odpBytes);
+  if (doc.kind !== 'presentation') throw new Error(`Expected presentation, got ${doc.kind}`);
+  const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+  const zValues = doc.slides[0]!.elements.map((e) => e.zIndex);
+
+  assert('ODP presentation:placeholder="true" is skipped', !html.includes('GhostPlaceholder'));
+  assert('ODP <draw:g> grouped children are traversed and rendered', html.includes('GroupedChild') && html.includes('TopLayer'));
+  assert('ODP draw:z-index is preserved (2 and 10)', zValues.includes(2) && zValues.includes(10), `got ${JSON.stringify(zValues)}`);
+  assertIrSound(doc, assert, 'odp-group-zorder');
+}
+
 // ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
@@ -2594,6 +2856,54 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
     specRef: 'ODF 1.3 Part 3 §5.5 & §14.1',
     title: 'ODF tracked-changes (deletion/insertion) and office:annotation comments matching DOCX parity',
     run: clauseOdfTrackAnnot,
+  },
+  {
+    id: 'WML-§17.3.2.VertSmallCaps',
+    specRef: 'ECMA-376 Part 1 §17.3.2.33/42',
+    title: 'Superscript/subscript 0.65x scaling + line-height: 0, valid font-variant-caps: small-caps, explicit bold/italic off, CSS break hints',
+    run: clauseVertSmallCapsExplicitOff,
+  },
+  {
+    id: 'WML-§17.3.2.15.HighlightShd',
+    specRef: 'ECMA-376 Part 1 §17.3.2.15/40',
+    title: 'w:highlight beats w:shd for background & auto ink contrast; w:u/@w:color="auto" clears inherited underlineColor',
+    run: clauseHighlightShdUnderlineAuto,
+  },
+  {
+    id: 'WML-§17.4.50.TblHeaderPrefix',
+    specRef: 'ECMA-376 Part 1 §17.4.50/81',
+    title: 'w:tblHeader contiguous leading prefix -> <thead>, trHeight hRule="auto" & cantSplit break-inside: avoid',
+    run: clauseTableHeaderPrefixAndRowRules,
+  },
+  {
+    id: 'WML-§17.9.11.LvlRestartZero',
+    specRef: 'ECMA-376 Part 1 §17.9.11/25',
+    title: 'w:start="0" counting 0, 1, 2... and w:lvlRestart="0" disabling sub-level counter reset',
+    run: clauseNumberingStartZeroAndLvlRestart,
+  },
+  {
+    id: 'WML-§17.11.CustomMark',
+    specRef: 'ECMA-376 Part 1 §17.11.14',
+    title: 'w:footnoteReference/@w:customMarkFollows omits auto marker without incrementing footnote counter',
+    run: clauseFootnoteCustomMarkFollows,
+  },
+  {
+    id: 'WML-§17.8.PanoseAltFonts',
+    specRef: 'ECMA-376 Part 1 §17.8.3 & §20.1.8.55',
+    title: '20-hex-char w:panose1 + w:altName font fallback stacks, 36pt default tab size, true a:srcRect crop-to-fill',
+    run: clausePanoseAltFontsAndCropWrapper,
+  },
+  {
+    id: 'ODF-§20.2.LineTabCol',
+    specRef: 'ODF 1.3 Part 3 §20.2 / §17.12 / §10.4',
+    title: 'ODT fixed fo:line-height -> lineHeightPt, style:tab-stops, column-gap/sep, hidden header/section skip, PNG image fallback',
+    run: clauseOdfLineHeightTabsColsHiddenAndFallback,
+  },
+  {
+    id: 'ODF-§10.OdpGroupZOrder',
+    specRef: 'ODF 1.3 Part 3 §10.3.15 & §19.231',
+    title: 'ODP presentation:placeholder skip, draw:z-index layering, and recursive <draw:g> group traversal',
+    run: clauseOdpGroupZOrderAndPlaceholder,
   },
 ];
 

@@ -1,0 +1,14 @@
+{
+  "suite": "charts",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"series-cache-preferred","input":{"cachedVal":"42.5","isLit":false,"litVal":"99"},"expected":{"value":"42.5"}},
+    {"id":"series-lit-override","input":{"cachedVal":"42.5","isLit":true,"litVal":"18"},"expected":{"value":"18"}},
+    {"id":"axis-maxmin-reversed","input":{"orient":"maxMin"},"expected":{"reversed":true}},
+    {"id":"axis-minmax-forward","input":{"orient":"minMax"},"expected":{"reversed":false}},
+    {"id":"axis-flip-orientation","input":{"flipOrient":"minMax"},"expected":{"orient":"maxMin"}},
+    {"id":"pie-deg-wrap-neg","input":{"pieDeg":-45},"expected":{"angle":315}},
+    {"id":"pie-cw12-0-to-ccw3","input":{"cw12Deg":0},"expected":{"ccw3Angle":90}},
+    {"id":"pie-cw12-90-to-ccw3","input":{"cw12Deg":90},"expected":{"ccw3Angle":0}}
+  ]
+}

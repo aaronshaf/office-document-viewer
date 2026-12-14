@@ -521,8 +521,8 @@ describe('Wave 14B: §17.3.1.12 w:ind @w:start / @w:end', () => {
     expect(ind('w:start="720" w:firstLine="240"')).toMatchObject({ indentLeftPt: 36, firstLineIndentPt: 12 });
   });
 
-  it('prefers w:left / w:right when both spellings are present', () => {
-    expect(ind('w:left="200" w:start="720" w:right="100" w:end="360"')).toMatchObject({ indentLeftPt: 10, indentRightPt: 5 });
+  it('prefers w:start / w:end over legacy w:left / w:right when both spellings are present (ECMA-376 §17.3.1.12)', () => {
+    expect(ind('w:left="200" w:start="720" w:right="100" w:end="360"')).toMatchObject({ indentLeftPt: 36, indentRightPt: 18 });
   });
 
   it('start/end inherit from styles like left/right', () => {

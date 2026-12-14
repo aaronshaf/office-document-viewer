@@ -20,25 +20,71 @@ const OFFICE_FONT_STACKS: Readonly<Record<string, string>> = {
   aptos: "'Aptos', 'Segoe UI', 'Inter', 'Liberation Sans', system-ui, sans-serif",
 };
 
+function parsePanoseBytes(panose1: string): number[] | undefined {
+  const trimmed = panose1.trim();
+  if (trimmed === '') return undefined;
+  // OOXML w:panose1/@w:val is a 20-char contiguous hex string (10 bytes).
+  if (/^[0-9a-fA-F]{20}$/.test(trimmed)) {
+    const bytes: number[] = [];
+    for (let i = 0; i < 20; i += 2) {
+      bytes.push(Number.parseInt(trimmed.slice(i, i + 2), 16));
+    }
+    return bytes;
+  }
+  const parts = trimmed.split(/\s+/);
+  if (parts.length < 4) return undefined;
+  const bytes = parts.map((part) => (/^\d+$/.test(part) ? Number.parseInt(part, 10) : Number.NaN));
+  if (bytes.some((n) => !Number.isFinite(n))) return undefined;
+  return bytes;
+}
+
 function genericFamilyFromPanose(panose1: string | undefined): FontGenericFamily | undefined {
-  if (panose1 === undefined || panose1.trim() === '') return undefined;
-  const bytes = panose1
-    .trim()
-    .split(/\s+/)
-    .map((part) => Number.parseInt(part, 10));
-  if (bytes.length < 4 || bytes.some((n) => !Number.isFinite(n))) return undefined;
+  if (panose1 === undefined) return undefined;
+  const bytes = parsePanoseBytes(panose1);
+  if (bytes === undefined || bytes.length < 4) return undefined;
   const familyKind = bytes[0]!;
+  const serifStyle = bytes[1]!;
   const proportion = bytes[3]!;
-  if (proportion === 9) return 'monospace';
+  if (proportion === 9 && (familyKind === 2 || familyKind === 0)) return 'monospace';
   if (familyKind === 3) return 'cursive';
   if (familyKind === 4) return 'fantasy';
-  if (familyKind === 2) return 'sans-serif';
+  if (familyKind === 2) {
+    // PANOSE-1 bSerifStyle: 2..10 = serif styles (Cove..Triangle), 11..15 = sans-serif styles.
+    if (serifStyle >= 2 && serifStyle <= 10) return 'serif';
+    return 'sans-serif';
+  }
   return undefined;
 }
 
 function quoteFontName(name: string): string {
   const escaped = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   return `'${escaped}'`;
+}
+
+function normalizeAltNames(primaryName: string, altNames: readonly string[] | undefined): string[] {
+  if (altNames === undefined || altNames.length === 0) return [];
+  const seen = new Set<string>([primaryName.trim().toLowerCase()]);
+  const result: string[] = [];
+  for (const raw of altNames) {
+    const trimmed = raw.trim();
+    if (trimmed === '') continue;
+    const lower = trimmed.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    result.push(trimmed);
+  }
+  return result;
+}
+
+function unquoteFontToken(token: string): string {
+  const trimmed = token.trim();
+  if (
+    (trimmed.startsWith("'") && trimmed.endsWith("'")) ||
+    (trimmed.startsWith('"') && trimmed.endsWith('"'))
+  ) {
+    return trimmed.slice(1, -1).replace(/\\(['"\\])/g, '$1').toLowerCase();
+  }
+  return trimmed.toLowerCase();
 }
 
 /**
@@ -49,26 +95,48 @@ export function resolveFontStack(
   genericFamily?: FontGenericFamily,
   pitch?: FontDescriptor['pitch'],
   panose1?: string,
+  altNames?: readonly string[],
 ): string {
-  const normalized = fontFamily.trim().toLowerCase();
+  const trimmedPrimary = fontFamily.trim();
+  const normalized = trimmedPrimary.toLowerCase();
+  const distinctAlts = normalizeAltNames(trimmedPrimary, altNames);
+  const quotedAlts = distinctAlts.map(quoteFontName);
+  const altLowerSet = new Set(distinctAlts.map((n) => n.toLowerCase()));
+
   const known = OFFICE_FONT_STACKS[normalized];
   if (known !== undefined) {
-    return known;
+    if (quotedAlts.length === 0) {
+      return known;
+    }
+    const tokens = known.split(',').map((t) => t.trim());
+    const first = tokens[0]!;
+    const rest = tokens.slice(1).filter((t) => !altLowerSet.has(unquoteFontToken(t)));
+    return [first, ...quotedAlts, ...rest].join(', ');
   }
 
-  const primary = quoteFontName(fontFamily.trim());
+  const primary = quoteFontName(trimmedPrimary);
+  const leading = quotedAlts.length > 0 ? [primary, ...quotedAlts].join(', ') : primary;
   const effectiveGeneric = genericFamily ?? genericFamilyFromPanose(panose1);
   if (effectiveGeneric !== undefined) {
-    return `${primary}, ${effectiveGeneric}`;
+    return `${leading}, ${effectiveGeneric}`;
   }
   if (pitch === 'fixed') {
-    return `${primary}, 'Liberation Mono', 'Cousine', monospace`;
+    const monoFallbacks = ["'Liberation Mono'", "'Cousine'", 'monospace'].filter(
+      (t) => !altLowerSet.has(unquoteFontToken(t)),
+    );
+    return `${leading}, ${monoFallbacks.join(', ')}`;
   }
-  return `${primary}, system-ui, sans-serif`;
+  return `${leading}, system-ui, sans-serif`;
 }
 
 export function resolveFontStackFromDescriptor(descriptor: FontDescriptor): string {
-  return resolveFontStack(descriptor.name, descriptor.genericFamily, descriptor.pitch, descriptor.panose1);
+  return resolveFontStack(
+    descriptor.name,
+    descriptor.genericFamily,
+    descriptor.pitch,
+    descriptor.panose1,
+    descriptor.altNames,
+  );
 }
 
 export type FontPlanSource = 'embedded-odttf' | 'metric-twin' | 'open-web' | 'panose-fallback';

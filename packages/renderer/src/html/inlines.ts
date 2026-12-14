@@ -11,6 +11,7 @@ import {
   isLightHexColor,
   langAttr,
   pt,
+  roundPt,
   styleAttr,
 } from './escape.js';
 import { runStyleCss } from './styles.js';
@@ -293,6 +294,40 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       const imgClass = layoutClasses.join(' ');
       const titleAttr = node.title !== undefined ? ` title="${escapeAttr(node.title)}"` : '';
       if (src !== undefined) {
+        const crop = node.crop;
+        if (
+          crop !== undefined &&
+          node.widthPt !== undefined &&
+          node.heightPt !== undefined &&
+          crop.leftPct + crop.rightPct < 100 &&
+          crop.topPct + crop.bottomPct < 100
+        ) {
+          const visibleW = 100 - crop.leftPct - crop.rightPct;
+          const visibleH = 100 - crop.topPct - crop.bottomPct;
+          const imgWidthPct = `${roundPt(10000 / visibleW)}%`;
+          const imgHeightPct = `${roundPt(10000 / visibleH)}%`;
+          const marginLeft =
+            crop.leftPct !== 0 ? pt(-roundPt((crop.leftPct / visibleW) * node.widthPt)) : '0';
+          const marginTop =
+            crop.topPct !== 0 ? pt(-roundPt((crop.topPct / visibleH) * node.heightPt)) : '0';
+          const wrapperClasses = ['odv-image-crop', ...layoutClasses.slice(1)].join(' ');
+          return `<span class="${wrapperClasses}"${styleAttr({
+            display: node.layout?.wrap === 'topAndBottom' ? 'block' : 'inline-block',
+            overflow: 'hidden',
+            width: w,
+            height: h,
+            position: 'relative',
+            'vertical-align': 'bottom',
+            transform,
+          })}><img class="odv-image" src="${escapeAttr(src)}" alt="${escapeAttr(node.alt)}"${titleAttr}${styleAttr({
+            display: 'block',
+            'max-width': 'none',
+            width: imgWidthPct,
+            height: imgHeightPct,
+            'margin-left': marginLeft,
+            'margin-top': marginTop,
+          })} /></span>`;
+        }
         return `<img class="${imgClass}" src="${escapeAttr(src)}" alt="${escapeAttr(node.alt)}"${titleAttr}${styleAttr({
           width: w,
           height: h,

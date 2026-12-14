@@ -193,7 +193,7 @@ describe('rendering torture suite', () => {
     expect(html).toContain('text-decoration: underline line-through wavy');
     expect(html).toContain('vertical-align: super');
     expect(html).toContain('vertical-align: sub');
-    expect(html).toContain('text-transform: small-caps');
+    expect(html).toContain('font-variant-caps: small-caps');
     expect(html).toContain('border:');
   });
 
@@ -494,7 +494,7 @@ describe('rendering torture suite', () => {
 
     const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
     const headerIdx = html.indexOf('<header class="odv-header">');
-    const bodyIdx = html.indexOf('<div class="odv-section-body" style="column-count: 2; column-gap: 24pt">');
+    const bodyIdx = html.indexOf('<div class="odv-section-body" style="column-count: 2; column-gap: 36pt">');
     const footerIdx = html.indexOf('<footer class="odv-footer">');
     expect(headerIdx).toBeGreaterThan(-1);
     expect(bodyIdx).toBeGreaterThan(headerIdx);
@@ -658,7 +658,7 @@ describe('rendering torture suite', () => {
     expect(html).not.toContain('width: 0pt');
   });
 
-  it('renders image crop clip-path and multi-column gap + rule', () => {
+  it('renders image crop-to-fill wrapper and multi-column gap + rule', () => {
     const doc: FlowDocumentIR = {
       ...flowDoc([]),
       sections: [
@@ -685,7 +685,12 @@ describe('rendering torture suite', () => {
       mode: 'page-sheet',
       assetUrls: new Map([['img-crop', 'blob:cropped']]),
     });
-    expect(html).toContain('clip-path: inset(10% 5% 15% 20%)');
+    expect(html).toContain('<span class="odv-image-crop"');
+    expect(html).toContain('overflow: hidden');
+    expect(html).toContain('width: 120pt; height: 80pt');
+    expect(html).toContain('width: 133.33%; height: 133.33%');
+    expect(html).toContain('margin-left: -32pt; margin-top: -10.67pt');
+    expect(html).not.toContain('clip-path:');
     expect(html).toContain('column-gap: 36pt');
     expect(html).toContain('column-rule: 1pt solid var(--odv-border-color)');
   });

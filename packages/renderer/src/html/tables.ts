@@ -70,8 +70,13 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
       !(r.revision?.kind === 'del' && ctx.revisionMode === 'final') &&
       !(r.revision?.kind === 'ins' && ctx.revisionMode === 'original'),
   );
-  const headerRows = rows.filter((r) => r.isHeader);
-  const bodyRows = rows.filter((r) => !r.isHeader);
+  // ECMA-376 §17.4.50: w:tblHeader only applies to a leading contiguous prefix of rows.
+  let headerEnd = 0;
+  while (headerEnd < rows.length && rows[headerEnd]!.isHeader) {
+    headerEnd += 1;
+  }
+  const headerRows = rows.slice(0, headerEnd);
+  const bodyRows = rows.slice(headerEnd);
 
   const renderRow = (row: (typeof rows)[number], cellTag: 'th' | 'td'): string => {
     const cells = row.cells
@@ -127,13 +132,17 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
       })
       .join('');
     const rowStyle: Record<string, string | undefined> = {};
-    if (row.heightPt !== undefined && row.heightPt > 0) {
+    // ECMA-376 §17.4.81: hRule="auto" sizes row height from content and ignores val.
+    if (row.heightPt !== undefined && row.heightPt > 0 && row.heightRule !== 'auto') {
       if (row.heightRule === 'exact') {
         rowStyle['height'] = pt(row.heightPt);
         rowStyle['max-height'] = pt(row.heightPt);
       } else {
         rowStyle['height'] = pt(row.heightPt);
       }
+    }
+    if (row.cantSplit === true) {
+      rowStyle['break-inside'] = 'avoid';
     }
     const rowClass =
       ctx.showMarkup && row.revision?.kind === 'ins'

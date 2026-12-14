@@ -417,6 +417,11 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   vertical-align: middle;
 }
 
+.odv-image-crop > .odv-image {
+  display: block;
+  max-width: none;
+}
+
 .odv-image-placeholder {
   display: inline-block;
   background: var(--odv-surface-bg);
@@ -695,7 +700,7 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 
 .odv-inline-tab {
   display: inline-block;
-  width: var(--odv-tab-size, 2em);
+  width: var(--odv-tab-size, 36pt);
 }
 
 .odv-paragraph.odv-has-tab-leader {

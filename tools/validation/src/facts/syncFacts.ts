@@ -48,7 +48,7 @@ export interface UpstreamManifest {
 }
 
 /** Suites out of scope for ODV (document & presentation viewer; spreadsheets are intentionally excluded). */
-const EXCLUDED_SUITES: ReadonlySet<string> = new Set(['spreadsheet-cells.json']);
+const EXCLUDED_SUITES: ReadonlySet<string> = new Set(['spreadsheet-cells.json', 'spreadsheet-formats.json']);
 
 function sha256OfBytes(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
