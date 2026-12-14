@@ -1,8 +1,9 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "CC0-1.0",
-  "commit": "be721271092dae8e7e370de3c97fb2086ee0b51c",
+  "commit": "c6a9f7ed7ce78c2b822053ce88541cc652335ce0",
   "excludedSuites": [
+    "formula-semantics.json",
     "spreadsheet-cells.json",
     "spreadsheet-formats.json",
     "spreadsheet-tables-filters.json"
@@ -23,6 +24,7 @@
     "page-layout.json",
     "paragraph-layout.json",
     "presentation-slides.json",
+    "presentation-transitions.json",
     "revisions-comments.json",
     "security-packaging.json",
     "settings-metadata.json",
@@ -102,17 +104,20 @@
     "t28-mc-alternate-content.odt"
   ],
   "corpusPptx": [
+    "alloy-dangling-slide-jump.pptx",
     "alloy-dangling-slide.pptx",
     "p01-title-body-slide.pptx",
     "p02-notes-zorder.pptx",
     "p03-shapes-group-table.pptx",
-    "p04-theme-colors-gradients.pptx"
+    "p04-theme-colors-gradients.pptx",
+    "p05-transitions-size-links.pptx"
   ],
   "corpusOdp": [
     "p01-title-body-slide.odp",
     "p02-notes-zorder.odp",
     "p03-shapes-group-table.odp",
-    "p04-theme-colors-gradients.odp"
+    "p04-theme-colors-gradients.odp",
+    "p05-transitions-size-links.odp"
   ],
   "sha256": {
     "LICENSE": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
@@ -127,10 +132,11 @@
     "conformance/markup-compat.json": "b8aeccc9f6103bebbc14bf5f543695eef73bc28a74eaf38965f47188df6f581a",
     "conformance/math-equations.json": "6b1ec5f87cbbffa72c15106b0b7d9f00ffeabb6372c09db3575ac2c30ae5819e",
     "conformance/numbering.json": "d35682da978394dfb94f3f6f6ce94bc81863416ab4ac36ef0fd1d8544dd84f7d",
-    "conformance/opc.json": "c4bcb2d0154bc5fbedffea41e38287666cd6660ec263ed843d6b0446c0dd32f8",
+    "conformance/opc.json": "7bda7eb2ebff4e11174a1837faeab751de5b7917b029ad6ace097b0830d62cbf",
     "conformance/page-layout.json": "c3dfdc0cc83447de1f5caffdddf2e3308d7d9cd8856a946ae24655c06d7d9e7f",
     "conformance/paragraph-layout.json": "495dbb759e0cc428c10703267a1a26d54238325740212ab13dd0aa1bf8874634",
     "conformance/presentation-slides.json": "efb4da7e80598d2b5e66491e8501e9bca8b86400ca4e04c33cf689ce3b66e3e3",
+    "conformance/presentation-transitions.json": "fe8a0157f510a772ab570bd00f12463ae07cc66a6ba34f22b9eab6b2ab583022",
     "conformance/revisions-comments.json": "76a1c8a1c578ec8faf5e36533fefec6a4396dbd13809dc3cb5904cd878e3ed5e",
     "conformance/security-packaging.json": "75437ffb31d1dd3451657a396e4b529d84089c015260c70bc9b6ea418ab52f0b",
     "conformance/settings-metadata.json": "2d24659c7a31cdba76525ed576f7a9689a5c4e23ec5a7b0416459341e2833b73",
@@ -204,14 +210,17 @@
     "corpus/odt/t26-doc-defaults-meta.odt": "d0c4479b159502aa5e0f1bae00df0a51c15aa405826f07f122d60bea2f7f9cb8",
     "corpus/odt/t27-math-equation.odt": "773f36df46563b470b5638dce59aed948e0fd0e20dc35e3f5a606b22608846fc",
     "corpus/odt/t28-mc-alternate-content.odt": "887eeb4c178cbd35d8185f1091c1da7b6d18505c58d11ac636a96b33afae9b2c",
+    "corpus/pptx/alloy-dangling-slide-jump.pptx": "ddb44427a4be0b1eedd499def6b5821409a1e3674659314b90a4173f4145f158",
     "corpus/pptx/alloy-dangling-slide.pptx": "5081df8aa62718913aebfcfa159cfb5248e6bc257b43c2bf814693e514d02d20",
     "corpus/pptx/p01-title-body-slide.pptx": "286c304ff06753e76e43fccc7936f611f6547e5ddad1360ed7ce19b9c80ae03d",
     "corpus/pptx/p02-notes-zorder.pptx": "601cdbd866569c7cf1ce94bf584581e4da6942124e99c65dbeab986e5c157078",
     "corpus/pptx/p03-shapes-group-table.pptx": "5b79d65bb91c1397454ecf61e0ec4928c66d11231e31f0bf1c62a79007f2b8ad",
     "corpus/pptx/p04-theme-colors-gradients.pptx": "bc1736aee97b510c1d28e3c2d244607bd082742903af643d4f0c9001bb9bef05",
+    "corpus/pptx/p05-transitions-size-links.pptx": "d807cecc08485e05a4c5a223ed469b12c484780b545edbb37db594c5ccb6f3b1",
     "corpus/odp/p01-title-body-slide.odp": "a8ba1028eb026958cd8cef212f023915bfd92a5e5f31cee051a5e5d6cdfd61e2",
     "corpus/odp/p02-notes-zorder.odp": "f63b8bfba284e8a38ec78b8c6d69cdfb1cbb847e71f53911a78ba93a77adef1d",
     "corpus/odp/p03-shapes-group-table.odp": "25e2549b0e9e95602af9e5b4deb825d248e923b82d9855cdd4ff375dd136238c",
-    "corpus/odp/p04-theme-colors-gradients.odp": "55352882679f74b76c24e37a58009214ce4d361c86a2fa4435e3eec5eca11a57"
+    "corpus/odp/p04-theme-colors-gradients.odp": "55352882679f74b76c24e37a58009214ce4d361c86a2fa4435e3eec5eca11a57",
+    "corpus/odp/p05-transitions-size-links.odp": "14a73f9bb355b2434403dbc27a6851f85d31bc3366a32b5cbad03baa15fab812"
   }
 }

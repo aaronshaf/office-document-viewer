@@ -10,26 +10,36 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { strToU8, zipSync } from 'fflate';
+import { strFromU8, strToU8, zipSync } from 'fflate';
 
 import {
   clampBorderEighths,
   collectIRViolations,
   computeDocumentIntegrity,
+  diffFlowDocuments,
+  exportDiffToHtmlReport,
   exportDocumentToMarkdown,
   isValidPartName,
+  mathMlToLatex,
+  mathMlToSpeech,
+  parseContentTypes,
   parseDocument,
+  parseDocumentWithProgress,
   parseOnOffToken,
   parseToggleAttr,
   parseXml,
   partNamesEquivalent,
   readArchive,
+  resolveContentType,
+  transcodeMetafileToSvg,
   type BlockNode,
   type FlowDocumentIR,
   type FootnoteRefNode,
   type InlineNode,
+  type MathNode,
   type OfficeDocumentIR,
   type ParagraphBlock,
+  type ParseProgressEvent,
   type HyperlinkNode,
   type ImageNode,
   type TableBlock,
@@ -37,6 +47,7 @@ import {
 } from '@office-document-viewer/core';
 import {
   OfficeDocumentViewerElement,
+  exportSelfContainedHtml,
   getBaseStylesheet,
   renderDocumentToHtml,
 } from '@office-document-viewer/renderer';
@@ -2761,8 +2772,38 @@ function clauseRendererAcademicPolish(assert: Assert): void {
     /\.odv-line-numbered::before\s*\{[^}]*font-size:\s*8\.5pt;[^}]*font-weight:\s*400;[^}]*text-indent:\s*0;/.test(baseCss),
   );
   assert(
-    'bme-engineering-thesis WMF asset renders as accessible placeholder instead of broken <img>',
-    !bmeRendered.html.includes('image1.wmf') && bmeRendered.html.includes('odv-image-placeholder'),
+    'bme-engineering-thesis WMF asset transcodes to image/svg+xml and renders as real <img> without broken WMF tags',
+    bme.assets['img:word/media/image1.wmf']?.mimeType === 'image/svg+xml' &&
+      /<img\b[^>]*src="blob:test\/img%3Aword%2Fmedia%2Fimage1\.wmf"/.test(bmeRendered.html) &&
+      !bmeRendered.html.includes('odv-image-placeholder'),
+  );
+  const corruptWmfDocx = buildOpcPackage({
+    '[Content_Types].xml':
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Default Extension="wmf" ContentType="image/x-wmf"/>' +
+      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+      '</Types>',
+    'word/_rels/document.xml.rels': relationshipsXml([
+      ['rId1', `${REL_BASE}/image`, 'media/corrupt.wmf'],
+    ]),
+    'word/document.xml': documentXml(
+      '<w:p><w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name=""/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="rId1"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p><w:sectPr/>',
+    ),
+    'word/media/corrupt.wmf': new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]),
+  });
+  const corruptWmfDoc = parseFlow(corruptWmfDocx);
+  const corruptWmfHtml = renderDocumentToHtml(corruptWmfDoc, {
+    mode: 'page-sheet',
+    assetUrls: new Map(Object.keys(corruptWmfDoc.assets).map((id) => [id, `blob:test/${encodeURIComponent(id)}`])),
+  }).html;
+  assert(
+    'unparseable corrupt WMF asset falls back cleanly to .odv-image-placeholder ([WMF figure])',
+    corruptWmfDoc.assets['img:word/media/corrupt.wmf']?.mimeType === 'image/x-wmf' &&
+      corruptWmfHtml.includes('odv-image-placeholder') &&
+      corruptWmfHtml.includes('[WMF figure]'),
   );
   assert(
     'utokyo-master-thesis empty default headers are omitted without phantom header dividers',
@@ -2770,6 +2811,347 @@ function clauseRendererAcademicPolish(assert: Assert): void {
   );
   assertIrSound(bme, assert, 'bme-engineering-thesis');
   assertIrSound(utokyo, assert, 'utokyo-master-thesis-ja');
+}
+
+function buildSyntheticPlaceableWmf(): Uint8Array {
+  const bytes: number[] = [];
+  const u16 = (v: number) => bytes.push(v & 0xff, (v >>> 8) & 0xff);
+  const i16 = (v: number) => u16(v & 0xffff);
+  const u32 = (v: number) => {
+    u16(v & 0xffff);
+    u16(v >>> 16);
+  };
+  const rec = (fn: number, params: number[]) => {
+    u32(3 + params.length);
+    u16(fn);
+    for (const p of params) i16(p);
+  };
+  const bodyStart = 22 + 18;
+  // Aldus placeable header (22 bytes)
+  u32(0x9ac6cdd7);
+  u16(0);
+  i16(0);
+  i16(0);
+  i16(1000);
+  i16(500);
+  u16(1000);
+  u32(0);
+  u16(0);
+  // Standard WMF header (18 bytes) + records placeholder
+  u16(1);
+  u16(9);
+  u16(0x0300);
+  u32(0);
+  u16(0);
+  u32(0);
+  u16(0);
+  rec(0x020b, [0, 0]); // SetWindowOrg(0, 0)
+  rec(0x020c, [500, 1000]); // SetWindowExt(1000, 500)
+  rec(0x041b, [400, 900, 100, 100]); // Rectangle
+  rec(0x0000, []); // EOF
+  const out = Uint8Array.from(bytes);
+  new DataView(out.buffer).setUint32(22 + 6, (out.length - 22) / 2, true);
+  // Compute Aldus checksum (XOR of first 10 uint16 words)
+  let sum = 0;
+  const view = new DataView(out.buffer);
+  for (let i = 0; i < 20; i += 2) sum ^= view.getUint16(i, true);
+  view.setUint16(20, sum, true);
+  void bodyStart;
+  return out;
+}
+
+function buildSyntheticEmf(): Uint8Array {
+  const rec = (type: number, ints: number[]) => {
+    const size = 8 + ints.length * 4;
+    const buf = new Uint8Array(size);
+    const dv = new DataView(buf.buffer);
+    dv.setUint32(0, type, true);
+    dv.setUint32(4, size, true);
+    for (let i = 0; i < ints.length; i++) dv.setInt32(8 + i * 4, ints[i]!, true);
+    return buf;
+  };
+  // EMR_HEADER (1) minimal 88 bytes (20 ints after 8-byte record header)
+  const header = rec(1, [
+    0, 0, 999, 499, // bounds
+    0, 0, 26458, 13229, // frame
+    0x464d4520, 0x10000, 0, 3, // signature, version, nBytes (patched), nRecords
+    1, 0, 0, 0, 0, // nHandles, reserved, desc, offDesc, nPalEntries
+    1000, 500, 265, 132, // device / mm
+  ]);
+  const rect = rec(43, [10, 20, 210, 120]); // EMR_RECTANGLE
+  const eof = rec(14, [0, 0, 0]); // EMR_EOF
+  const out = new Uint8Array(header.length + rect.length + eof.length);
+  out.set(header, 0);
+  out.set(rect, header.length);
+  out.set(eof, header.length + rect.length);
+  new DataView(out.buffer).setUint32(48, out.length, true);
+  return out;
+}
+
+function clauseDmlWmfEmfSvg(assert: Assert): void {
+  const wmfSvgBytes = transcodeMetafileToSvg(buildSyntheticPlaceableWmf());
+  const emfSvgBytes = transcodeMetafileToSvg(buildSyntheticEmf());
+  const wmfSvg = wmfSvgBytes !== undefined ? strFromU8(wmfSvgBytes) : '';
+  const emfSvg = emfSvgBytes !== undefined ? strFromU8(emfSvgBytes) : '';
+
+  const isSafeSvg = (svg: string): boolean => {
+    if (!svg.startsWith('<svg ')) return false;
+    if (/NaN|Infinity|<script|javascript:|href="https?:/i.test(svg)) return false;
+    return parseXml(svg).localName === 'svg';
+  };
+
+  assert('synthetic WMF transcodes to valid XSS-safe SVG', isSafeSvg(wmfSvg) && wmfSvg.includes('<rect'));
+  assert('synthetic EMF transcodes to valid XSS-safe SVG', isSafeSvg(emfSvg) && emfSvg.includes('<rect'));
+
+  const corpusDir = join(dirname(fileURLToPath(import.meta.url)), '../../corpus/academic');
+  const bme = parseFlow(new Uint8Array(readFileSync(join(corpusDir, 'bme-engineering-thesis.docx'))));
+  const loChart = parseFlow(new Uint8Array(readFileSync(join(corpusDir, 'lo-docx-embedded-chart.docx'))));
+
+  assert(
+    'bme-engineering-thesis.docx image1.wmf transcodes to image/svg+xml asset',
+    bme.assets['img:word/media/image1.wmf']?.mimeType === 'image/svg+xml',
+  );
+  const loImages = paragraphsIn(bodyBlocks(loChart))
+    .flatMap((p) => flatInlines(p.children))
+    .filter((n): n is ImageNode => n.kind === 'image');
+  assert(
+    'lo-docx-embedded-chart.docx image1.emf becomes ImageNode backed by image/svg+xml',
+    loChart.assets['img:word/media/image1.emf']?.mimeType === 'image/svg+xml' &&
+      loImages.some((img) => img.assetId === 'img:word/media/image1.emf'),
+  );
+  assertIrSound(bme, assert, 'bme-engineering-thesis');
+  assertIrSound(loChart, assert, 'lo-docx-embedded-chart');
+}
+
+function clauseOpcPart2Round18(assert: Assert): void {
+  assert('trailing dot in part name /word/doc. is rejected', !isValidPartName('/word/doc.'));
+  assert('space in part name /word/a b.xml is rejected', !isValidPartName('/word/a b.xml'));
+  assert('backslash in part name /word/a\\b.xml is rejected', !isValidPartName('/word/a\\b.xml'));
+  assert('percent-encoded slash /word/a%2Fb.xml is rejected', !isValidPartName('/word/a%2Fb.xml'));
+  assert('valid OPC part name /word/document.xml is accepted', isValidPartName('/word/document.xml'));
+
+  const ctArchive = readArchive(
+    zipSync({
+      '[Content_Types].xml': strToU8(
+        '<?xml version="1.0" encoding="UTF-8"?>' +
+          '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+          '<Default Extension="xml" ContentType="application/xml"/>' +
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+          '<Override PartName="/Word/Document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+          '</Types>',
+      ),
+    }),
+  );
+  const ct = parseContentTypes(ctArchive);
+  assert(
+    'case-insensitive Override beats Default in resolveContentType',
+    resolveContentType(ct, '/word/document.xml') ===
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml',
+  );
+  assert(
+    'dotfile /_rels/.rels resolves via rels Default extension',
+    resolveContentType(ct, '/_rels/.rels') === 'application/vnd.openxmlformats-package.relationships+xml',
+  );
+}
+
+function clauseOmmlLatexSpeech(assert: Assert): void {
+  const quadratic =
+    '<math xmlns="http://www.w3.org/1998/Math/MathML">' +
+    '<mi>x</mi><mo>=</mo>' +
+    '<mfrac><mrow><mo>-</mo><mi>b</mi><mo>±</mo><msqrt><msup><mi>b</mi><mn>2</mn></msup><mo>-</mo><mn>4</mn><mi>a</mi><mi>c</mi></msqrt></mrow>' +
+    '<mrow><mn>2</mn><mi>a</mi></mrow></mfrac>' +
+    '</math>';
+  const quadLatex = mathMlToLatex(quadratic);
+  const quadSpeech = mathMlToSpeech(quadratic);
+  assert(
+    'quadratic formula converts to clean LaTeX',
+    quadLatex.includes('\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}'),
+    quadLatex,
+  );
+  assert(
+    'quadratic formula converts to readable spoken math',
+    quadSpeech.includes('equals') && quadSpeech.includes('plus or minus') && quadSpeech.includes('square root'),
+    quadSpeech,
+  );
+
+  const corpusDir = join(dirname(fileURLToPath(import.meta.url)), '../../corpus/academic');
+  const firstMathMl = (fileName: string): string => {
+    const doc = parseFlow(new Uint8Array(readFileSync(join(corpusDir, fileName))));
+    const math = paragraphsIn(bodyBlocks(doc))
+      .flatMap((p) => flatInlines(p.children))
+      .find((n): n is MathNode => n.kind === 'math');
+    return math?.mathml ?? '';
+  };
+
+  const plosMath = firstMathMl('plos-one-template.docx');
+  const ieeeMath = firstMathMl('ieee-two-column-paper.docx');
+  assert(
+    'PLOS ONE equation produces clean LaTeX and spoken math',
+    mathMlToLatex(plosMath) === 'A=\\pi{r}^{2}' && mathMlToSpeech(plosMath) === 'A equals pi r squared',
+  );
+  assert(
+    'IEEE equation produces clean LaTeX and spoken math',
+    mathMlToLatex(ieeeMath).includes('\\sum_{i=1}^{N}') && mathMlToSpeech(ieeeMath).includes('sum from i equals 1 to N'),
+  );
+
+  let threw = false;
+  let badResultsEmpty = true;
+  for (const bad of ['', 'not xml', '<<<>>>', '<math><mfrac></math>']) {
+    try {
+      if (mathMlToLatex(bad) !== '' || mathMlToSpeech(bad) !== '') badResultsEmpty = false;
+    } catch {
+      threw = true;
+    }
+  }
+  assert('malformed MathML never throws and returns empty string', !threw && badResultsEmpty);
+}
+
+function clauseDiffTableRedline(assert: Assert): void {
+  const mkDoc = (rowsXml: string, bodyTextVal: string): FlowDocumentIR =>
+    parseFlow(
+      buildDocxFixture(
+        `<w:p><w:r><w:t>${escapeXml(bodyTextVal)}</w:t></w:r></w:p>` +
+          `<w:tbl><w:tblGrid><w:gridCol w:w="2400"/><w:gridCol w:w="2400"/></w:tblGrid>${rowsXml}</w:tbl>` +
+          `<w:sectPr/>`,
+      ),
+    );
+  const tr = (a: string, b: string) =>
+    `<w:tr><w:tc><w:p><w:r><w:t>${escapeXml(a)}</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>${escapeXml(b)}</w:t></w:r></w:p></w:tc></w:tr>`;
+
+  const base = mkDoc(tr('Item', 'Qty') + tr('Alpha', '1') + tr('Legacy', 'old'), 'Intro old');
+  const rev = mkDoc(tr('Item', 'Qty') + tr('Alpha', '2') + tr('Added', '<script>alert(1)</script>'), 'Intro new');
+
+  const diff = diffFlowDocuments(base, rev);
+  const tableBlocks = diff.blocks.filter((b) => b.blockKind === 'table');
+  const statuses = tableBlocks.flatMap((b) => (b.tableRows ?? []).map((r) => r.status));
+  assert(
+    'diffFlowDocuments tracks table-row blocks with unchanged/modified/added/removed statuses',
+    tableBlocks.length >= 4 &&
+      statuses.includes('unchanged') &&
+      statuses.includes('modified') &&
+      statuses.includes('added') &&
+      statuses.includes('removed'),
+  );
+
+  const reportHtml = exportDiffToHtmlReport(diff, {
+    baseTitle: 'base<img src=x onerror=alert(1)>.docx',
+    revisionTitle: '</title><script>alert(2)</script>',
+  });
+  assert(
+    'exportDiffToHtmlReport emits CSP header and <ins>/<del> redline markup without unescaped scripts',
+    reportHtml.includes('<meta http-equiv="Content-Security-Policy"') &&
+      reportHtml.includes('<ins>') &&
+      reportHtml.includes('<del>') &&
+      reportHtml.includes('<table class="redline">') &&
+      !reportHtml.includes('<script') &&
+      !reportHtml.includes('<img'),
+  );
+}
+
+function clausePaginatorCalibStream(assert: Assert): void {
+  const uclPath = join(dirname(fileURLToPath(import.meta.url)), '../../corpus/academic/ucl-thesis-template.docx');
+  const uclBytes = new Uint8Array(readFileSync(uclPath));
+
+  const events: ParseProgressEvent[] = [];
+  const docFromProgress = parseDocumentWithProgress(uclBytes, {}, (e) => events.push(e));
+  const docDirect = parseFlow(uclBytes);
+  const phases = events.map((e) => e.phase);
+  const monotonic = events.every((e, i) => i === 0 || e.fraction >= events[i - 1]!.fraction);
+  assert(
+    'parseDocumentWithProgress emits monotonic unzip -> detect -> parse -> complete phases',
+    phases[0] === 'unzip' &&
+      phases.includes('detect') &&
+      phases.includes('parse') &&
+      phases.at(-1) === 'complete' &&
+      events[0]?.fraction === 0 &&
+      events.at(-1)?.fraction === 1 &&
+      monotonic &&
+      JSON.stringify(docFromProgress) === JSON.stringify(docDirect),
+  );
+
+  const adapter = paginatorSource.createHeuristicMeasureAdapter();
+  const batch = paginatorSource.paginateDocument(docDirect, adapter);
+  assert(
+    'ucl-thesis-template.docx reports calibrated contentPageCount 39 vs 56 total pages',
+    batch.pages.length === 56 && batch.contentPageCount === 39,
+    `pages=${batch.pages.length}, contentPageCount=${batch.contentPageCount}`,
+  );
+
+  const streamed: paginatorSource.PaginatedPage[] = [];
+  const inc = paginatorSource.paginateDocumentIncremental(docDirect, adapter, {
+    onPage: (page) => streamed.push(page),
+  });
+  assert(
+    'paginateDocumentIncremental streams all pages in order and matches paginateDocument identically',
+    streamed.length === batch.pages.length &&
+      streamed.every(
+        (p, i) =>
+          p.pageNumber === batch.pages[i]!.pageNumber &&
+          p.sectionId === batch.pages[i]!.sectionId &&
+          p.blocks.length === batch.pages[i]!.blocks.length,
+      ) &&
+      inc.contentPageCount === batch.contentPageCount &&
+      JSON.stringify(inc) === JSON.stringify(batch),
+  );
+}
+
+function clauseRendererA11yArchival(assert: Assert): void {
+  const docx = buildDocxFixture(
+    // Equation paragraph (a/b -> "a over b") + 2-row grouped header table + inline image
+    '<w:p><m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">' +
+      '<m:f><m:num><m:r><m:t>a</m:t></m:r></m:num><m:den><m:r><m:t>b</m:t></m:r></m:den></m:f>' +
+      '</m:oMath></w:p>' +
+      '<w:tbl>' +
+      '<w:tblGrid><w:gridCol w:w="2400"/><w:gridCol w:w="2400"/></w:tblGrid>' +
+      '<w:tr><w:trPr><w:tblHeader/></w:trPr>' +
+      '<w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t>Metrics</w:t></w:r></w:p></w:tc>' +
+      '</w:tr>' +
+      '<w:tr><w:trPr><w:tblHeader/></w:trPr>' +
+      '<w:tc><w:p><w:r><w:t>Mean</w:t></w:r></w:p></w:tc>' +
+      '<w:tc><w:p><w:r><w:t>SD</w:t></w:r></w:p></w:tc>' +
+      '</w:tr>' +
+      '<w:tr>' +
+      '<w:tc><w:p><w:r><w:t>4.2</w:t></w:r></w:p></w:tc>' +
+      '<w:tc><w:p><w:r><w:t>0.3</w:t></w:r></w:p></w:tc>' +
+      '</w:tr>' +
+      '</w:tbl>' +
+      '<w:p><w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Fig"/>' +
+      '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic>' +
+      '<pic:nvPicPr><pic:cNvPr id="1" name="a.png"/><pic:cNvPicPr/></pic:nvPicPr>' +
+      '<pic:blipFill><a:blip r:embed="rIdImg"/></pic:blipFill><pic:spPr/>' +
+      '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>' +
+      '<w:sectPr/>',
+    { 'word/media/a.png': TINY_PNG },
+    [['rIdImg', `${REL_BASE}/image`, 'media/a.png']],
+  );
+  const doc = parseFlow(docx);
+  const rendered = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+  assert(
+    'MathML element emits spoken aria-label from mathMlToSpeech',
+    rendered.html.includes('aria-label="a over b"'),
+  );
+  assert(
+    'multi-row spanned header table emits scope="colgroup", header ids, and td headers references',
+    rendered.html.includes('scope="colgroup"') &&
+      /id="t\d+-h0-0"/.test(rendered.html) &&
+      /headers="t\d+-h0-0 t\d+-h1-0"/.test(rendered.html),
+  );
+
+  const archival = exportSelfContainedHtml(doc, {
+    title: 'Archival </title><script>alert(1)</script>',
+    notes: [{ quote: '4.2', note: 'Verified <img src=x onerror=alert(1)>' }],
+  });
+  assert(
+    'exportSelfContainedHtml embeds CSP, base64 data URI image, escaped title/notes, and zero scripts',
+    archival.includes('<!DOCTYPE html>') &&
+      archival.includes('<meta http-equiv="Content-Security-Policy"') &&
+      archival.includes('data:image/png;base64,') &&
+      archival.includes('odv-archival-notes') &&
+      archival.includes('&lt;script&gt;alert(1)&lt;/script&gt;') &&
+      !archival.includes('<script') &&
+      !archival.includes('<img src=x'),
+  );
+  assertIrSound(doc, assert, 'renderer-a11y-archival');
 }
 
 // ---------------------------------------------------------------------------
@@ -2984,8 +3366,44 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   {
     id: 'Renderer-Academic-Polish',
     specRef: 'ODV academic thesis rendering fidelity',
-    title: 'Inline math text-indent reset, uniform 8.5pt margin line numbers, WMF/EMF safe placeholder & empty header/footer suppression',
+    title: 'Inline math text-indent reset, uniform 8.5pt margin line numbers, WMF->SVG + corrupt WMF placeholder fallback & empty header/footer suppression',
     run: clauseRendererAcademicPolish,
+  },
+  {
+    id: 'DML-WMF-EMF-SVG',
+    specRef: 'ECMA-376 Part 1 §20.4 & WMF/EMF vector transcoder',
+    title: 'Zero-dependency WMF/EMF -> XSS-safe SVG transcoding on synthetic vectors and academic corpus assets',
+    run: clauseDmlWmfEmfSvg,
+  },
+  {
+    id: 'OPC-Part2-Round18',
+    specRef: 'ECMA-376 Part 2 §9.1.1.1 & §10.1.2.2.3',
+    title: 'Strict OPC part-name validation and case-insensitive Override / dotfile ContentTypes resolution',
+    run: clauseOpcPart2Round18,
+  },
+  {
+    id: 'OMML-LaTeX-Speech',
+    specRef: 'ECMA-376 Part 1 §22.1 / MathML -> LaTeX & Speech',
+    title: 'MathML -> LaTeX and spoken English conversion on quadratic, PLOS ONE & IEEE equations with total malformed-input guard',
+    run: clauseOmmlLatexSpeech,
+  },
+  {
+    id: 'Diff-Table-Redline',
+    specRef: 'ODV table-aware diff & CSP redline HTML report',
+    title: 'Table-row diff statuses (unchanged/modified/added/removed) and XSS-safe CSP redline HTML export',
+    run: clauseDiffTableRedline,
+  },
+  {
+    id: 'Paginator-Calib-Stream',
+    specRef: 'ODV paginator calibration, incremental streaming & parse progress',
+    title: 'ucl-thesis-template contentPageCount (39/56), paginateDocumentIncremental equivalence & monotonic parseDocumentWithProgress',
+    run: clausePaginatorCalibStream,
+  },
+  {
+    id: 'Renderer-A11y-Archival',
+    specRef: 'WAI-ARIA table headers / MathML speech & self-contained archival HTML export',
+    title: 'MathML spoken aria-label, multi-row table id/scope/headers bindings, and XSS-safe base64 archival HTML export',
+    run: clauseRendererA11yArchival,
   },
 ];
 

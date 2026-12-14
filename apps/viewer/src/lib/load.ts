@@ -1,9 +1,13 @@
 import {
   DocumentParseError,
   parseDocument,
+  parseDocumentWithProgress,
   type OfficeDocumentIR,
+  type ParseProgressEvent,
 } from '@office-document-viewer/core';
-import type { ParseWorkerRequest, ParseWorkerResponse } from './parseWorker';
+import type { ParseWorkerProgressMessage, ParseWorkerRequest, ParseWorkerResponse } from './parseWorker';
+
+export type { ParseProgressEvent };
 
 /**
  * Where a document comes from. Local files are read in place; URLs are fetched
@@ -64,16 +68,20 @@ export function resolveRemoteUrl(raw: string): URL {
 export async function loadDocument(
   source: DocumentSource,
   signal: AbortSignal,
+  onProgress?: (event: ParseProgressEvent) => void,
 ): Promise<LoadedDocument> {
   if (source.kind === 'file') {
     const bytes = new Uint8Array(await source.file.arrayBuffer());
-    return { doc: await decode(bytes, source.file.name, signal), title: source.file.name };
+    return {
+      doc: await decode(bytes, source.file.name, signal, onProgress),
+      title: source.file.name,
+    };
   }
 
   const url = resolveRemoteUrl(source.raw);
   const bytes = await fetchBytes(url, signal);
   const title = fileNameFromUrl(url);
-  return { doc: await decode(bytes, title, signal), title };
+  return { doc: await decode(bytes, title, signal, onProgress), title };
 }
 
 async function fetchBytes(url: URL, signal: AbortSignal): Promise<Uint8Array> {
@@ -128,20 +136,29 @@ function createAbortError(): DOMException {
 export function parseDocumentInWorker(
   bytes: Uint8Array,
   signal: AbortSignal,
+  onProgress?: (event: ParseProgressEvent) => void,
 ): Promise<OfficeDocumentIR> {
   if (signal.aborted) {
     return Promise.reject(createAbortError());
   }
 
   if (typeof Worker === 'undefined') {
-    return Promise.resolve().then(() => parseDocument(bytes));
+    return Promise.resolve().then(() =>
+      onProgress === undefined
+        ? parseDocument(bytes)
+        : parseDocumentWithProgress(bytes, {}, onProgress),
+    );
   }
 
   let worker: Worker;
   try {
     worker = new Worker(new URL('./parseWorker.ts', import.meta.url), { type: 'module' });
   } catch {
-    return Promise.resolve().then(() => parseDocument(bytes));
+    return Promise.resolve().then(() =>
+      onProgress === undefined
+        ? parseDocument(bytes)
+        : parseDocumentWithProgress(bytes, {}, onProgress),
+    );
   }
 
   const id = nextWorkerRequestId++;
@@ -165,16 +182,28 @@ export function parseDocumentInWorker(
       reject(createAbortError());
     };
 
-    const onMessage = (event: MessageEvent<ParseWorkerResponse>) => {
+    const onMessage = (
+      event: MessageEvent<ParseWorkerResponse | ParseWorkerProgressMessage>,
+    ) => {
       if (settled || event.data.id !== id) return;
+      if ('type' in event.data && event.data.type === 'progress') {
+        const progress = event.data;
+        onProgress?.({
+          phase: progress.phase,
+          fraction: progress.fraction,
+          ...(progress.detail !== undefined ? { detail: progress.detail } : {}),
+        });
+        return;
+      }
       settled = true;
       cleanup();
-      if (event.data.ok) {
-        resolve(event.data.doc);
-      } else if (event.data.code !== null) {
-        reject(new DocumentParseError(event.data.code, event.data.message));
+      const data = event.data as ParseWorkerResponse;
+      if (data.ok) {
+        resolve(data.doc);
+      } else if (data.code !== null) {
+        reject(new DocumentParseError(data.code, data.message));
       } else {
-        reject(new Error(event.data.message));
+        reject(new Error(data.message));
       }
     };
 
@@ -187,7 +216,11 @@ export function parseDocumentInWorker(
         return;
       }
       try {
-        resolve(parseDocument(bytes));
+        resolve(
+          onProgress === undefined
+            ? parseDocument(bytes)
+            : parseDocumentWithProgress(bytes, {}, onProgress),
+        );
       } catch (error: unknown) {
         reject(error);
       }
@@ -210,9 +243,10 @@ async function decode(
   bytes: Uint8Array,
   name: string,
   signal: AbortSignal,
+  onProgress?: (event: ParseProgressEvent) => void,
 ): Promise<OfficeDocumentIR> {
   try {
-    return await parseDocumentInWorker(bytes, signal);
+    return await parseDocumentInWorker(bytes, signal, onProgress);
   } catch (error: unknown) {
     if (signal.aborted) {
       throw error;

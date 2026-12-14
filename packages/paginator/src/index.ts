@@ -3,6 +3,7 @@ export {
   computeContentBox,
   MIN_CONTENT_HEIGHT_PT,
   paginateDocument,
+  paginateDocumentIncremental,
   planParagraphSplit,
   type ContentBox,
 } from './paginate.js';

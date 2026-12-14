@@ -21,26 +21,49 @@ const CELL_PAD_Y_PT = 2;
 const DEFAULT_COLUMN_PT = 100;
 const HEADING_SCALE: readonly number[] = [1.9, 1.5, 1.3, 1.15, 1.05, 1];
 
-const NARROW = new Set("iljtfI.,;:'|! ()[]");
+const NARROW = new Set("iljtfI.,;:'|!()[]-/");
 const WIDE = new Set('mwMW@%');
 
-function charEm(ch: string, bold: boolean, mono: boolean): number {
+type FontClass = 'serif' | 'sans' | 'mono';
+
+function classifyFont(fontFamily: string | undefined): FontClass {
+  if (fontFamily === undefined) return 'sans';
+  if (/mono|courier|consolas|menlo/i.test(fontFamily)) return 'mono';
+  if (/times|garamond|georgia|cambria|century|palatino|baskerville|serif|nimbusrom/i.test(fontFamily)) {
+    return 'serif';
+  }
+  return 'sans';
+}
+
+function charEm(ch: string, bold: boolean, fontClass: FontClass): number {
   const code = ch.codePointAt(0) ?? 0;
+  if (code >= 0xff61 && code <= 0xffdc) return 0.5;
   if (code >= 0x2e80) return 1;
-  if (mono) return 0.6;
-  let em = 0.5;
-  if (NARROW.has(ch)) em = 0.3;
-  else if (WIDE.has(ch)) em = 0.85;
-  else if (ch >= 'A' && ch <= 'Z') em = 0.65;
-  else if (ch >= '0' && ch <= '9') em = 0.55;
+  if (fontClass === 'mono') return 0.6;
+  let em: number;
+  if (fontClass === 'serif') {
+    em = 0.44;
+    if (ch === ' ') em = 0.25;
+    else if (NARROW.has(ch)) em = 0.27;
+    else if (WIDE.has(ch)) em = 0.78;
+    else if (ch >= 'A' && ch <= 'Z') em = 0.62;
+    else if (ch >= '0' && ch <= '9') em = 0.5;
+    return bold ? em * 1.05 : em;
+  }
+  em = 0.48;
+  if (ch === ' ') em = 0.28;
+  else if (NARROW.has(ch)) em = 0.29;
+  else if (WIDE.has(ch)) em = 0.82;
+  else if (ch >= 'A' && ch <= 'Z') em = 0.64;
+  else if (ch >= '0' && ch <= '9') em = 0.52;
   return bold ? em * 1.06 : em;
 }
 
 function textWidthPt(text: string, fontPt: number, style: RunStyle): number {
   const bold = style.bold === true;
-  const mono = style.fontFamily !== undefined && /mono|courier|consolas/i.test(style.fontFamily);
+  const fontClass = classifyFont(style.fontFamily);
   let em = 0;
-  for (const ch of text) em += charEm(ch, bold, mono);
+  for (const ch of text) em += charEm(ch, bold, fontClass);
   return em * fontPt;
 }
 
@@ -56,8 +79,11 @@ function paragraphDefaultFont(p: ParagraphBlock): number {
 
 function lineHeightPt(p: ParagraphBlock, line: Line): number {
   const font = line.font > 0 ? line.font : paragraphDefaultFont(p);
-  const lh = p.style.lineHeight;
   const rule = p.style.lineHeightRule ?? 'auto';
+  const lh =
+    rule === 'exact' || rule === 'atLeast'
+      ? (p.style.lineHeightPt ?? p.style.lineHeight)
+      : p.style.lineHeight;
   let text: number;
   if (lh === undefined || !(lh > 0)) text = font * LINE_FACTOR;
   else if (rule === 'exact') text = lh;
@@ -66,15 +92,63 @@ function lineHeightPt(p: ParagraphBlock, line: Line): number {
   return Math.max(text, line.image);
 }
 
-function layoutParagraph(p: ParagraphBlock, availableWidthPt: number): number[] {
+interface FloatReservation {
+  readonly nodes: ReadonlySet<InlineNode>;
+  readonly widthPt: number;
+  readonly heightPt: number;
+}
+
+function collectFloatingWraps(nodes: readonly InlineNode[], baseWidthPt: number): FloatReservation {
+  const floatNodes = new Set<InlineNode>();
+  let widthPt = 0;
+  let heightPt = 0;
+  const scan = (list: readonly InlineNode[]): void => {
+    for (const n of list) {
+      if (n.kind === 'image' && (n.layout?.wrap === 'square' || n.layout?.wrap === 'tight')) {
+        const w = n.widthPt ?? DEFAULT_IMAGE_PT;
+        const h = n.heightPt ?? DEFAULT_IMAGE_PT;
+        if (w < 0.7 * baseWidthPt) {
+          floatNodes.add(n);
+          widthPt += w;
+          heightPt = Math.max(heightPt, h);
+        }
+      } else if (n.kind === 'hyperlink') {
+        scan(n.children);
+      }
+    }
+  };
+  scan(nodes);
+  return {
+    nodes: floatNodes,
+    widthPt: Math.min(widthPt, Math.max(0, baseWidthPt - MIN_LINE_WIDTH_PT)),
+    heightPt,
+  };
+}
+
+function layoutParagraph(p: ParagraphBlock, availableWidthPt: number, noWrap = false): number[] {
   const style = p.style;
-  const base = availableWidthPt - (style.indentLeftPt ?? 0) - (style.indentRightPt ?? 0);
+  const base = Math.max(
+    MIN_LINE_WIDTH_PT,
+    availableWidthPt - (style.indentLeftPt ?? 0) - (style.indentRightPt ?? 0),
+  );
   const firstIndent = style.firstLineIndentPt ?? 0;
+  const floats = noWrap
+    ? { nodes: new Set<InlineNode>(), widthPt: 0, heightPt: 0 }
+    : collectFloatingWraps(p.children, base);
+
   const lines: Line[] = [];
+  let accHeight = 0;
   let cur: Line = { font: 0, image: 0 };
   let used = 0;
-  const capacity = (): number => Math.max(MIN_LINE_WIDTH_PT, base + (lines.length === 0 ? firstIndent : 0));
+  const capacity = (): number => {
+    const floatDed = accHeight < floats.heightPt ? floats.widthPt : 0;
+    return Math.max(
+      MIN_LINE_WIDTH_PT,
+      base - floatDed + (lines.length === 0 ? firstIndent : 0),
+    );
+  };
   const newline = (): void => {
+    accHeight += lineHeightPt(p, cur);
     lines.push(cur);
     cur = { font: 0, image: 0 };
     used = 0;
@@ -83,6 +157,11 @@ function layoutParagraph(p: ParagraphBlock, availableWidthPt: number): number[] 
 
   const addText = (text: string, runStyle: RunStyle): void => {
     const font = runStyle.fontSizePt ?? defaultFont;
+    if (noWrap) {
+      cur.font = Math.max(cur.font, font);
+      used += textWidthPt(text, font, runStyle);
+      return;
+    }
     for (const token of text.split(/(\s+)/)) {
       if (token === '') continue;
       const isSpace = /^\s+$/.test(token);
@@ -124,9 +203,10 @@ function layoutParagraph(p: ParagraphBlock, availableWidthPt: number): number[] 
           if (n.breakType === 'line') newline();
           break;
         case 'image': {
+          if (floats.nodes.has(n)) break;
           const w = n.widthPt ?? DEFAULT_IMAGE_PT;
           const h = n.heightPt ?? DEFAULT_IMAGE_PT;
-          if (used > 0 && used + w > capacity()) newline();
+          if (!noWrap && used > 0 && used + w > capacity()) newline();
           used += w;
           cur.image = Math.max(cur.image, h);
           break;
@@ -144,7 +224,7 @@ function layoutParagraph(p: ParagraphBlock, availableWidthPt: number): number[] 
             cur.image = Math.max(cur.image, h);
             used = capacity();
           } else {
-            if (used > 0 && used + w > capacity()) newline();
+            if (!noWrap && used > 0 && used + w > capacity()) newline();
             cur.font = Math.max(cur.font, font);
             cur.image = Math.max(cur.image, h);
             used += w;
@@ -157,7 +237,7 @@ function layoutParagraph(p: ParagraphBlock, availableWidthPt: number): number[] 
         case 'chart': {
           const w = n.widthPt ?? DEFAULT_CHART_WIDTH_PT;
           const h = n.heightPt ?? DEFAULT_CHART_HEIGHT_PT;
-          if (used > 0 && used + w > capacity()) newline();
+          if (!noWrap && used > 0 && used + w > capacity()) newline();
           used += w;
           cur.image = Math.max(cur.image, h);
           break;
@@ -169,7 +249,14 @@ function layoutParagraph(p: ParagraphBlock, availableWidthPt: number): number[] 
   };
   walk(p.children);
   lines.push(cur);
-  return lines.map((l) => lineHeightPt(p, l));
+  const heights = lines.map((l) => lineHeightPt(p, l));
+  if (floats.heightPt > 0) {
+    const totalTextH = heights.reduce((a, b) => a + b, 0);
+    if (totalTextH < floats.heightPt) {
+      heights[heights.length - 1]! += floats.heightPt - totalTextH;
+    }
+  }
+  return heights;
 }
 
 function equalColumns(count: number, availableWidthPt: number): number[] {
@@ -177,13 +264,64 @@ function equalColumns(count: number, availableWidthPt: number): number[] {
   return Array.from({ length: n }, () => availableWidthPt / n);
 }
 
+/** Resolves effective column widths for a table, falling back to `widthPt`/`widthPct`/equal split. */
+export function resolveTableColumnWidths(table: TableBlock, availableWidthPt: number): number[] {
+  const maxCols = Math.max(
+    1,
+    ...table.rows.map((r) => r.cells.reduce((sum, c) => sum + Math.max(1, c.colSpan), 0)),
+  );
+  if (table.columnWidthsPt.length > 0) {
+    if (table.columnWidthsPt.length >= maxCols) return [...table.columnWidthsPt];
+    const sum = table.columnWidthsPt.reduce((a, b) => a + b, 0);
+    const missing = maxCols - table.columnWidthsPt.length;
+    const fill =
+      availableWidthPt > sum
+        ? (availableWidthPt - sum) / missing
+        : sum / table.columnWidthsPt.length;
+    return [...table.columnWidthsPt, ...Array.from({ length: missing }, () => Math.max(1, fill))];
+  }
+  const targetWidthPt =
+    table.widthPt !== undefined && table.widthPt > 0
+      ? Math.min(availableWidthPt, table.widthPt)
+      : table.widthPct !== undefined && table.widthPct > 0
+        ? availableWidthPt * (table.widthPct / 100)
+        : availableWidthPt;
+  const fullRow = table.rows.find(
+    (r) => r.cells.length === maxCols && r.cells.every((c) => c.widthPt !== undefined && c.widthPt > 0),
+  );
+  if (fullRow !== undefined) {
+    const raw = fullRow.cells.map((c) => c.widthPt!);
+    const rawSum = raw.reduce((a, b) => a + b, 0);
+    if (rawSum > 0) {
+      const scale = rawSum > availableWidthPt ? availableWidthPt / rawSum : 1;
+      return raw.map((w) => w * scale);
+    }
+  }
+  return equalColumns(maxCols, Math.max(1, targetWidthPt));
+}
+
+function isHideMarkEmptyCell(cell: TableRow['cells'][number]): boolean {
+  if (cell.hideMark !== true) return false;
+  if (cell.blocks.length === 0) return true;
+  if (cell.blocks.length !== 1) return false;
+  const b = cell.blocks[0];
+  if (b === undefined || b.kind !== 'paragraph') return false;
+  if (b.children.length === 0) return true;
+  return b.children.every((c) => c.kind === 'text' && c.text.length === 0);
+}
+
 function rowHeight(row: TableRow, columnWidthsPt: readonly number[]): number {
-  let height = row.heightPt ?? 0;
+  if (row.heightRule === 'exact' && row.heightPt !== undefined && row.heightPt > 0) {
+    return row.heightPt;
+  }
+  let height = row.heightRule === 'auto' ? 0 : (row.heightPt ?? 0);
   let col = 0;
   for (const cell of row.cells) {
     const span = Math.max(1, cell.colSpan);
     let width = 0;
-    for (let c = col; c < col + span; c++) width += columnWidthsPt[c] ?? DEFAULT_COLUMN_PT;
+    for (let c = col; c < col + span; c++) {
+      width += columnWidthsPt[c] ?? cell.widthPt ?? DEFAULT_COLUMN_PT;
+    }
     col += span;
     const padL = cell.paddingPt?.left ?? CELL_PAD_X_PT;
     const padR = cell.paddingPt?.right ?? CELL_PAD_X_PT;
@@ -191,18 +329,42 @@ function rowHeight(row: TableRow, columnWidthsPt: readonly number[]): number {
     const padB = cell.paddingPt?.bottom ?? CELL_PAD_Y_PT;
     const inner = Math.max(MIN_LINE_WIDTH_PT, width - padL - padR);
     let content = 0;
-    for (const b of cell.blocks) content += blockHeight(b, inner);
-    if (cell.blocks.length === 0) content = DEFAULT_FONT_PT * LINE_FACTOR;
+    if (!isHideMarkEmptyCell(cell)) {
+      let prevPara: ParagraphBlock | null = null;
+      for (const b of cell.blocks) {
+        let bh =
+          b.kind === 'paragraph' && cell.noWrap === true
+            ? (b.style.spaceBeforePt ?? 0) +
+              layoutParagraph(b, inner, true).reduce((a, x) => a + x, 0) +
+              (b.style.spaceAfterPt ?? 0)
+            : blockHeight(b, inner);
+        if (b.kind === 'paragraph') {
+          if (prevPara !== null) {
+            if (
+              b.style.contextualSpacing === true &&
+              b.styleId !== undefined &&
+              b.styleId === prevPara.styleId
+            ) {
+              bh -= (prevPara.style.spaceAfterPt ?? 0) + (b.style.spaceBeforePt ?? 0);
+            } else {
+              bh -= Math.min(prevPara.style.spaceAfterPt ?? 0, b.style.spaceBeforePt ?? 0);
+            }
+          }
+          prevPara = b;
+        } else {
+          prevPara = null;
+        }
+        content += Math.max(0, bh);
+      }
+      if (cell.blocks.length === 0) content = DEFAULT_FONT_PT * LINE_FACTOR;
+    }
     height = Math.max(height, content + padT + padB);
   }
   return row.cells.length === 0 ? Math.max(height, DEFAULT_FONT_PT * LINE_FACTOR) : height;
 }
 
 function tableHeight(table: TableBlock, availableWidthPt: number): number {
-  const widths =
-    table.columnWidthsPt.length > 0
-      ? table.columnWidthsPt
-      : equalColumns(Math.max(0, ...table.rows.map((r) => r.cells.length)), availableWidthPt);
+  const widths = resolveTableColumnWidths(table, availableWidthPt);
   let h = 0;
   for (const r of table.rows) h += rowHeight(r, widths);
   return h;

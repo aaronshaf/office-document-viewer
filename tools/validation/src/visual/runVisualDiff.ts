@@ -16,21 +16,31 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { computeDocumentIntegrity, parseDocument } from '@office-document-viewer/core';
+import { computeDocumentIntegrity, parseDocument, type FlowDocumentIR } from '@office-document-viewer/core';
+import { getBaseStylesheet, renderDocumentToHtml } from '@office-document-viewer/renderer';
 
 // Paginator is imported from source, matching runBench.ts and the spec-compliance runner.
 import {
   createHeuristicMeasureAdapter,
   paginateDocument,
+  type PaginatedDocumentIR,
 } from '../../../../packages/paginator/dist/index.js';
+
+import {
+  computePageSsimScores,
+  summarizePageSsim,
+  type SsimResult,
+} from './ssim.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const packageRoot = join(here, '../..');
@@ -79,7 +89,12 @@ export interface VisualRow {
   readonly hasPreview: boolean;
   /** Base64 PNG of LibreOffice's first page. Kept out of the JSON line; embedded only in the report. */
   readonly previewPngBase64?: string;
+  /** Per-page SSIM vs ODV print PNGs when both raster sets were produced. */
+  readonly pageSsim?: readonly number[];
 }
+
+/** Aggregate visual parity output (page counts + optional SSIM telemetry). */
+export type VisualDiffResult = VisualRunResult;
 
 export interface VisualTools {
   readonly soffice: string | null;
@@ -101,7 +116,21 @@ export interface VisualRunResult {
   readonly rows: readonly VisualRow[];
   readonly summary: VisualSummary;
   readonly reportPath: string;
+  /** Mean SSIM across all compared pages in the run; present only when SSIM was computed. */
+  readonly meanSsim?: number;
+  /** Lowest page SSIM in the run; present only when SSIM was computed. */
+  readonly minSsim?: number;
 }
+
+export interface VisualParityOptions {
+  /** When set, exit non-zero if any compared page SSIM falls below this value. */
+  readonly ssimFloor?: number;
+  /** Raster DPI for LibreOffice PDF and ODV print PNG comparison (default 96). */
+  readonly ssimDpi?: number;
+}
+
+/** Default DPI for print/PDF visual SSIM (matches oracle page PNGs). */
+export const VISUAL_SSIM_DPI = 96;
 
 // ---------------------------------------------------------------------------
 // Pure helpers (unit-tested without LibreOffice)
@@ -319,6 +348,117 @@ function pdfPageCount(pdfPath: string): number | null {
   return parsePdfPageCount(out);
 }
 
+function ptToPx(pt: number, dpi: number): number {
+  return Math.max(1, Math.round((pt * dpi) / 72));
+}
+
+/** Parses `--ssim-floor <0..1>` from CLI args; leaves other args untouched for future flags. */
+export function parseVisualParityArgv(argv: readonly string[]): VisualParityOptions {
+  const options: { ssimFloor?: number; ssimDpi?: number } = {};
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--ssim-floor') {
+      const raw = argv[i + 1];
+      if (raw === undefined) throw new Error('--ssim-floor requires a numeric argument in [0, 1]');
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < 0 || n > 1) {
+        throw new Error(`--ssim-floor must be a number in [0, 1], got ${raw}`);
+      }
+      options.ssimFloor = n;
+      i += 1;
+    }
+  }
+  return options;
+}
+
+function findHeadlessChromium(): string | null {
+  for (const bin of ['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable']) {
+    if (commandAvailable(bin, ['--version'])) return bin;
+  }
+  return null;
+}
+
+/** All PDF pages as PNG bytes via `pdftoppm`; `undefined` when conversion fails. */
+export function libreOfficePdfPagePngs(pdfPath: string, dpi: number = VISUAL_SSIM_DPI): Uint8Array[] | undefined {
+  const work = mkdtempSync(join(tmpdir(), 'odv-lo-png-'));
+  const prefix = join(work, 'page');
+  try {
+    execFileSync('pdftoppm', ['-png', '-r', String(dpi), pdfPath, prefix], {
+      stdio: 'pipe',
+      timeout: 120000,
+    });
+    const names = readdirSync(work)
+      .filter((f) => f.startsWith('page-') && f.endsWith('.png'))
+      .sort();
+    return names.map((name) => new Uint8Array(readFileSync(join(work, name))));
+  } catch {
+    return undefined;
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+function wrapPaginatedPrintHtml(doc: FlowDocumentIR, paginated: PaginatedDocumentIR): string {
+  const { html } = renderDocumentToHtml(doc, { mode: 'paginated', paginated, theme: 'light' });
+  const css = getBaseStylesheet('light');
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><style>
+${css}
+html,body{margin:0;padding:0;background:#6e6e73;}
+.odv-root{margin:0;}
+</style></head><body class="odv-root odv-mode-paginated">${html}</body></html>`;
+}
+
+/**
+ * Rasterizes ODV paginated pages to PNG bytes using headless Chromium when available.
+ * Returns `undefined` when no suitable browser binary is installed or capture fails.
+ */
+export function captureOdvPaginatedPagePngs(
+  doc: FlowDocumentIR,
+  paginated: PaginatedDocumentIR,
+  dpi: number = VISUAL_SSIM_DPI,
+): Uint8Array[] | undefined {
+  const chromium = findHeadlessChromium();
+  if (chromium === null) return undefined;
+
+  const work = mkdtempSync(join(tmpdir(), 'odv-page-png-'));
+  const pngs: Uint8Array[] = [];
+  try {
+    for (let i = 0; i < paginated.pages.length; i++) {
+      const page = paginated.pages[i]!;
+      const single: PaginatedDocumentIR = { source: paginated.source, pages: [page] };
+      const htmlPath = join(work, `page-${i + 1}.html`);
+      const pngPath = join(work, `page-${i + 1}.png`);
+      writeFileSync(htmlPath, wrapPaginatedPrintHtml(doc, single));
+      const w = ptToPx(page.pageSetup.widthPt, dpi);
+      const h = ptToPx(page.pageSetup.heightPt, dpi);
+      const result = spawnSync(
+        chromium,
+        [
+          '--headless=new',
+          '--disable-gpu',
+          '--hide-scrollbars',
+          '--run-all-compositor-stages-before-draw',
+          `--window-size=${w},${h}`,
+          `--screenshot=${pngPath}`,
+          `file://${htmlPath}`,
+        ],
+        { stdio: 'pipe', timeout: 60000 },
+      );
+      if (result.status !== 0 || !existsSync(pngPath)) return undefined;
+      pngs.push(new Uint8Array(readFileSync(pngPath)));
+    }
+    return pngs;
+  } catch {
+    return undefined;
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+export function comparePagePngSets(loPngs: readonly Uint8Array[], odvPngs: readonly Uint8Array[]): readonly number[] {
+  return computePageSsimScores(loPngs, odvPngs);
+}
+
 /** First-page PNG at low resolution; returns base64 or `undefined` when pdftoppm is unavailable or fails. */
 function firstPagePreview(pdfPath: string): string | undefined {
   const prefix = `${pdfPath.replace(/\.pdf$/, '')}-p1`;
@@ -338,7 +478,7 @@ function firstPagePreview(pdfPath: string): string | undefined {
 // ---------------------------------------------------------------------------
 
 /** Measures one document. Never throws for a missing tool; conversion failures become a note. */
-function measureDocument(label: string, tools: VisualTools): VisualRow {
+function measureDocument(label: string, tools: VisualTools, ssimDpi: number): VisualRow {
   const bytes = readFileSync(join(corpusDir, label));
   const ext = label.slice(label.lastIndexOf('.'));
   const doc = parseDocument(bytes);
@@ -388,6 +528,19 @@ function measureDocument(label: string, tools: VisualTools): VisualRow {
   if (!tools.pdftoppm) notes.push('pdftoppm not installed: no page preview');
   if (pdf.cached) notes.push('LibreOffice PDF from cache');
 
+  let pageSsim: readonly number[] | undefined;
+  if (tools.pdftoppm) {
+    const loPngs = libreOfficePdfPagePngs(pdf.pdfPath, ssimDpi);
+    const odvPngs = loPngs !== undefined ? captureOdvPaginatedPagePngs(doc, paginated, ssimDpi) : undefined;
+    if (loPngs !== undefined && odvPngs !== undefined && loPngs.length > 0 && odvPngs.length > 0) {
+      pageSsim = comparePagePngSets(loPngs, odvPngs);
+    } else if (loPngs === undefined) {
+      notes.push('LibreOffice page PNGs unavailable for SSIM');
+    } else if (odvPngs === undefined) {
+      notes.push('ODV print PNG capture unavailable (headless Chromium not installed or capture failed)');
+    }
+  }
+
   return {
     ...base,
     loPages,
@@ -396,38 +549,69 @@ function measureDocument(label: string, tools: VisualTools): VisualRow {
     pageMatch: pageDelta === 0,
     hasPreview: preview !== undefined,
     ...(preview !== undefined ? { previewPngBase64: preview } : {}),
+    ...(pageSsim !== undefined ? { pageSsim } : {}),
     ...(notes.length > 0 ? { note: notes.join('; ') } : {}),
   };
 }
 
-export function runVisualParity(labels: readonly string[] = VISUAL_DOCUMENTS): VisualRunResult {
+function aggregateRunSsim(rows: readonly VisualRow[]): { meanSsim?: number; minSsim?: number } {
+  const allPages = rows.flatMap((r) => (r.pageSsim !== undefined ? [...r.pageSsim] : []));
+  const summary = summarizePageSsim(allPages);
+  return summary === undefined ? {} : summary;
+}
+
+export function runVisualParity(
+  labels: readonly string[] = VISUAL_DOCUMENTS,
+  options: VisualParityOptions = {},
+): VisualDiffResult {
   const tools = probeTools();
-  const rows = labels.map((label) => measureDocument(label, tools));
+  const ssimDpi = options.ssimDpi ?? VISUAL_SSIM_DPI;
+  const rows = labels.map((label) => measureDocument(label, tools, ssimDpi));
   const summary = summarizeVisual(rows);
   mkdirSync(cacheDir, { recursive: true });
   writeFileSync(reportPath, renderVisualReportHtml(rows, tools, summary));
-  return { tools, rows, summary, reportPath };
+  const ssimAgg = aggregateRunSsim(rows);
+  return { tools, rows, summary, reportPath, ...ssimAgg };
 }
 
 /** The JSON line omits preview bytes; the HTML report carries them. */
-function jsonPayload(result: VisualRunResult): unknown {
+function jsonPayload(result: VisualDiffResult): unknown {
   return {
     tools: result.tools,
     summary: result.summary,
     reportPath: result.reportPath,
+    ...(result.meanSsim !== undefined ? { meanSsim: result.meanSsim } : {}),
+    ...(result.minSsim !== undefined ? { minSsim: result.minSsim } : {}),
     docs: result.rows.map(({ previewPngBase64: _preview, ...row }) => row),
   };
 }
 
-export function main(): number {
-  const result = runVisualParity();
+export function ssimFloorFailures(result: VisualDiffResult, floor: number): string[] {
+  const failures: string[] = [];
+  for (const row of result.rows) {
+    if (row.pageSsim === undefined) continue;
+    for (let i = 0; i < row.pageSsim.length; i++) {
+      const score = row.pageSsim[i]!;
+      if (score < floor) failures.push(`${row.label} page ${i + 1}: SSIM ${score} < floor ${floor}`);
+    }
+  }
+  return failures;
+}
+
+export function main(argv: readonly string[] = process.argv.slice(2)): number {
+  const options = parseVisualParityArgv(argv);
+  const result = runVisualParity(VISUAL_DOCUMENTS, options);
   for (const r of result.rows) {
     console.log(
       `VISUAL\t${r.label}\todvPages=${r.odvPages}\todvContentPages=${r.odvContentPages}\tloPages=${r.loPages ?? 'null'}\t` +
         `delta=${r.pageDelta ?? 'null'}\tcontentDelta=${r.contentPageDelta ?? 'null'}\twords=${r.structure.words}\theadings=${r.structure.headings}\t` +
         `tables=${r.structure.tables}\tfigures=${r.structure.figures}\tequations=${r.structure.equations}` +
+        (r.pageSsim !== undefined ? `\tpageSsim=${r.pageSsim.join(',')}` : '') +
         (r.note !== undefined ? `\tNOTE=${r.note}` : ''),
     );
+  }
+  if (result.meanSsim !== undefined && result.minSsim !== undefined) {
+    console.log(`VISUAL_SSIM mean=${result.meanSsim} min=${result.minSsim}`);
   }
   console.log(`Report: ${result.reportPath}`);
   console.log(
@@ -442,8 +626,18 @@ export function main(): number {
     for (const f of invariants) console.error(`  ${f}`);
     return 1;
   }
+  if (options.ssimFloor !== undefined) {
+    const ssimFails = ssimFloorFailures(result, options.ssimFloor);
+    if (ssimFails.length > 0) {
+      console.error(`FAILED: SSIM below floor ${options.ssimFloor}:`);
+      for (const f of ssimFails) console.error(`  ${f}`);
+      return 1;
+    }
+  }
   return 0;
 }
+
+export type { SsimResult };
 
 if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('runVisualDiff.ts')) {
   process.exit(main());

@@ -1,5 +1,5 @@
 import type { InlineNode, ParagraphBlock, TabStop } from '@office-document-viewer/core';
-import { formatNumber } from '@office-document-viewer/core';
+import { formatNumber, mathMlToSpeech } from '@office-document-viewer/core';
 
 import { renderChartToSvg } from '../chart.js';
 import type { RenderContext } from './context.js';
@@ -430,7 +430,8 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       return `<span class="odv-bookmark" id="${escapeAttr(node.name)}"></span>`;
     case 'math': {
       const cls = node.display === 'block' ? 'odv-math odv-math-block' : 'odv-math';
-      return `<span class="${cls}" role="math" aria-label="${escapeAttr(node.fallbackText)}">${node.mathml}</span>`;
+      const speech = mathMlToSpeech(node.mathml).trim();
+      return `<span class="${cls}" role="math" aria-label="${escapeAttr(speech || node.fallbackText)}">${node.mathml}</span>`;
     }
     case 'ruby':
       return `<ruby class="odv-ruby">${renderInlineNodes(node.base, ctx)}<rp>(</rp><rt>${escapeHtml(node.annotation)}</rt><rp>)</rp></ruby>`;

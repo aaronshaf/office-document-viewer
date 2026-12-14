@@ -5,12 +5,25 @@ export interface DiffToken {
   readonly text: string;
 }
 
+/** One table row of a table-derived diff block. Cells are the plain text of each cell, in column order. */
+export interface DiffTableRow {
+  readonly status: 'unchanged' | 'added' | 'removed' | 'modified';
+  readonly baseCells?: readonly string[];
+  readonly revisionCells?: readonly string[];
+}
+
 export interface DiffBlock {
   readonly kind: 'unchanged' | 'added' | 'removed' | 'modified';
   readonly beforeText?: string;
   readonly afterText?: string;
   readonly headingLevel?: number;
   readonly tokens?: readonly DiffToken[];
+  /** `'table'` when the block is a table row (its text is the row's cells joined by ` | `). */
+  readonly blockKind?: 'paragraph' | 'table';
+  /** Index of the section (in the revision for added/unchanged/modified blocks, in the base for removed ones). */
+  readonly sectionIndex?: number;
+  /** Row-level detail for table blocks (one entry per diff block). */
+  readonly tableRows?: readonly DiffTableRow[];
 }
 
 export interface DocumentDiffStats {
@@ -27,6 +40,9 @@ export interface DocumentDiff {
   readonly stats: DocumentDiffStats;
 }
 
+/** Result of {@link diffFlowDocuments}. */
+export type DocumentDiffResult = DocumentDiff;
+
 const WORD_RE = /[\p{L}\p{N}]+/gu;
 const MAX_DP_CELLS = 250_000;
 const MODIFIED_SIMILARITY = 0.25;
@@ -34,6 +50,10 @@ const MODIFIED_SIMILARITY = 0.25;
 interface PlainParagraph {
   readonly text: string;
   readonly headingLevel?: number;
+  readonly blockKind: 'paragraph' | 'table';
+  readonly sectionIndex: number;
+  /** Plain text of each cell (table rows only). */
+  readonly cells?: readonly string[];
 }
 
 function countWords(text: string): number {
@@ -83,36 +103,38 @@ function blocksPlain(blocks: readonly BlockNode[]): string {
   return parts.join('\n');
 }
 
+function tableRowCells(table: TableBlock): string[][] {
+  return table.rows.map((row) => row.cells.map((cell) => blocksPlain(cell.blocks).replace(/\s+/g, ' ').trim()));
+}
+
 function tableRowLines(table: TableBlock): string[] {
-  const lines: string[] = [];
-  for (const row of table.rows) {
-    const cells = row.cells.map((cell) => blocksPlain(cell.blocks).replace(/\s+/g, ' ').trim());
-    lines.push(cells.join(' | '));
-  }
-  return lines;
+  return tableRowCells(table).map((cells) => cells.join(' | '));
 }
 
 function extractParagraphs(doc: FlowDocumentIR): PlainParagraph[] {
   const out: PlainParagraph[] = [];
-  for (const section of doc.sections) {
-    walkBlocks(section.blocks, out);
-  }
+  doc.sections.forEach((section, sectionIndex) => {
+    walkBlocks(section.blocks, out, sectionIndex);
+  });
   return out;
 }
 
-function walkBlocks(blocks: readonly BlockNode[], out: PlainParagraph[]): void {
+function walkBlocks(blocks: readonly BlockNode[], out: PlainParagraph[], sectionIndex: number): void {
   for (const block of blocks) {
     if (block.kind === 'paragraph') {
       const text = finalInlineText(block.children).replace(/\s+/g, ' ').trim();
       if (text === '') continue;
       out.push({
         text,
+        blockKind: 'paragraph',
+        sectionIndex,
         ...(block.headingLevel !== undefined ? { headingLevel: block.headingLevel } : {}),
       });
     } else if (block.kind === 'table') {
-      for (const line of tableRowLines(block)) {
+      for (const cells of tableRowCells(block)) {
+        const line = cells.join(' | ');
         if (line.trim() === '') continue;
-        out.push({ text: line });
+        out.push({ text: line, blockKind: 'table', sectionIndex, cells });
       }
     }
   }
@@ -300,6 +322,24 @@ interface RawSegment {
   readonly kind: 'same' | 'del' | 'ins';
   readonly text: string;
   readonly headingLevel?: number;
+  readonly before?: PlainParagraph;
+  readonly after?: PlainParagraph;
+}
+
+type BlockKind = DiffBlock['kind'];
+
+/** `blockKind` / `sectionIndex` / `tableRows` carried over from the paragraphs a diff block was built from. */
+function blockExtras(status: BlockKind, before: PlainParagraph | undefined, after: PlainParagraph | undefined): Pick<DiffBlock, 'blockKind' | 'sectionIndex' | 'tableRows'> {
+  const anchor = status === 'removed' ? before : (after ?? before);
+  if (anchor === undefined) return {};
+  const isTable = (before === undefined || before.blockKind === 'table') && (after === undefined || after.blockKind === 'table') && anchor.blockKind === 'table';
+  if (!isTable) return { blockKind: 'paragraph', sectionIndex: anchor.sectionIndex };
+  const row: DiffTableRow = {
+    status,
+    ...(before?.cells !== undefined ? { baseCells: before.cells } : {}),
+    ...(after?.cells !== undefined ? { revisionCells: after.cells } : {}),
+  };
+  return { blockKind: 'table', sectionIndex: anchor.sectionIndex, tableRows: [row] };
 }
 
 function opsToSegments(
@@ -313,16 +353,32 @@ function opsToSegments(
   for (const op of ops) {
     if (op.kind === 'same') {
       const heading = beforeParas[ai]?.headingLevel ?? afterParas[bi]?.headingLevel;
-      segments.push({ kind: 'same', text: op.value, ...(heading !== undefined ? { headingLevel: heading } : {}) });
+      segments.push({
+        kind: 'same',
+        text: op.value,
+        ...(heading !== undefined ? { headingLevel: heading } : {}),
+        ...(beforeParas[ai] !== undefined ? { before: beforeParas[ai]! } : {}),
+        ...(afterParas[bi] !== undefined ? { after: afterParas[bi]! } : {}),
+      });
       ai += 1;
       bi += 1;
     } else if (op.kind === 'del') {
       const heading = beforeParas[ai]?.headingLevel;
-      segments.push({ kind: 'del', text: op.value, ...(heading !== undefined ? { headingLevel: heading } : {}) });
+      segments.push({
+        kind: 'del',
+        text: op.value,
+        ...(heading !== undefined ? { headingLevel: heading } : {}),
+        ...(beforeParas[ai] !== undefined ? { before: beforeParas[ai]! } : {}),
+      });
       ai += 1;
     } else {
       const heading = afterParas[bi]?.headingLevel;
-      segments.push({ kind: 'ins', text: op.value, ...(heading !== undefined ? { headingLevel: heading } : {}) });
+      segments.push({
+        kind: 'ins',
+        text: op.value,
+        ...(heading !== undefined ? { headingLevel: heading } : {}),
+        ...(afterParas[bi] !== undefined ? { after: afterParas[bi]! } : {}),
+      });
       bi += 1;
     }
   }
@@ -344,6 +400,7 @@ function buildBlocks(beforeParas: readonly PlainParagraph[], afterParas: readonl
         beforeText: s.text,
         afterText: s.text,
         ...(s.headingLevel !== undefined ? { headingLevel: s.headingLevel } : {}),
+        ...blockExtras('unchanged', s.before, s.after),
       });
       i += 1;
       continue;
@@ -379,6 +436,7 @@ function buildBlocks(beforeParas: readonly PlainParagraph[], afterParas: readonl
             kind: 'added',
             afterText: skipped.text,
             ...(skipped.headingLevel !== undefined ? { headingLevel: skipped.headingLevel } : {}),
+            ...blockExtras('added', undefined, skipped.after),
           });
           nextIns += 1;
         }
@@ -395,6 +453,7 @@ function buildBlocks(beforeParas: readonly PlainParagraph[], afterParas: readonl
             : n.headingLevel !== undefined
               ? { headingLevel: n.headingLevel }
               : {}),
+          ...blockExtras('modified', d.before, n.after),
         });
         nextIns = best + 1;
       } else {
@@ -402,6 +461,7 @@ function buildBlocks(beforeParas: readonly PlainParagraph[], afterParas: readonl
           kind: 'removed',
           beforeText: dels[di]!.text,
           ...(dels[di]!.headingLevel !== undefined ? { headingLevel: dels[di]!.headingLevel } : {}),
+          ...blockExtras('removed', dels[di]!.before, undefined),
         });
       }
     }
@@ -411,6 +471,7 @@ function buildBlocks(beforeParas: readonly PlainParagraph[], afterParas: readonl
         kind: 'added',
         afterText: rest.text,
         ...(rest.headingLevel !== undefined ? { headingLevel: rest.headingLevel } : {}),
+        ...blockExtras('added', undefined, rest.after),
       });
       nextIns += 1;
     }
@@ -472,4 +533,176 @@ export function diffFlowDocuments(before: FlowDocumentIR, after: FlowDocumentIR)
   const blocks = buildBlocks(beforeParas, afterParas);
   const stats = computeStats(blocks);
   return { blocks, stats };
+}
+
+// ---------------------------------------------------------------------------
+// Redline HTML report
+// ---------------------------------------------------------------------------
+
+export interface DiffHtmlReportOptions {
+  readonly baseTitle?: string;
+  readonly revisionTitle?: string;
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => {
+    switch (c) {
+      case '&':
+        return '&amp;';
+      case '<':
+        return '&lt;';
+      case '>':
+        return '&gt;';
+      case '"':
+        return '&quot;';
+      default:
+        return '&#39;';
+    }
+  });
+}
+
+function tokensHtml(tokens: readonly DiffToken[]): string {
+  return tokens
+    .map((t) => {
+      const text = escapeHtml(t.text);
+      if (t.kind === 'ins') return `<ins>${text}</ins>`;
+      if (t.kind === 'del') return `<del>${text}</del>`;
+      return text;
+    })
+    .join('');
+}
+
+function cellHtml(base: string | undefined, revision: string | undefined, status: DiffTableRow['status']): string {
+  if (status === 'added') return escapeHtml(revision ?? '');
+  if (status === 'removed') return `<del>${escapeHtml(base ?? '')}</del>`;
+  if (base === undefined || revision === undefined || base === revision) return escapeHtml(revision ?? base ?? '');
+  return tokensHtml(wordLcsTokens(base, revision));
+}
+
+function tableRowHtml(row: DiffTableRow): string {
+  const base = row.baseCells ?? [];
+  const revision = row.revisionCells ?? [];
+  const cols = Math.max(base.length, revision.length);
+  const cells: string[] = [];
+  for (let i = 0; i < cols; i++) {
+    cells.push(`<td>${cellHtml(base[i], revision[i], row.status)}</td>`);
+  }
+  return `<tr class="row-${row.status}">${cells.join('')}</tr>`;
+}
+
+function blockHtml(block: DiffBlock): string {
+  const level = block.headingLevel !== undefined ? Math.min(6, Math.max(1, Math.trunc(block.headingLevel))) : undefined;
+  const tag = level !== undefined ? `h${level}` : 'p';
+  let inner: string;
+  switch (block.kind) {
+    case 'unchanged':
+      inner = escapeHtml(block.afterText ?? block.beforeText ?? '');
+      break;
+    case 'added':
+      inner = `<ins>${escapeHtml(block.afterText ?? '')}</ins>`;
+      break;
+    case 'removed':
+      inner = `<del>${escapeHtml(block.beforeText ?? '')}</del>`;
+      break;
+    default:
+      inner = block.tokens !== undefined ? tokensHtml(block.tokens) : `<del>${escapeHtml(block.beforeText ?? '')}</del><ins>${escapeHtml(block.afterText ?? '')}</ins>`;
+      break;
+  }
+  return `<${tag} class="block block-${block.kind}">${inner}</${tag}>`;
+}
+
+const REPORT_CSS = `
+:root{color-scheme:light dark;--bg:#fff;--fg:#1d2327;--muted:#5c6770;--line:#d8dee3;--card:#f6f8fa;--ins-bg:#d6f5dc;--ins-fg:#0b5d1e;--del-bg:#fddcdc;--del-fg:#8a1c1c;--mod-bg:#fff4cc}
+@media (prefers-color-scheme:dark){:root{--bg:#14181c;--fg:#e6e9ec;--muted:#9aa5ae;--line:#2f3a43;--card:#1c2228;--ins-bg:#14391f;--ins-fg:#8be3a0;--del-bg:#4a1c1c;--del-fg:#ff9d9d;--mod-bg:#3d3414}}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 16px;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto}
+h1.report-title{font-size:1.5rem;margin:0 0 4px}
+.subtitle{color:var(--muted);margin:0 0 20px}
+.telemetry{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 24px;padding:0;list-style:none}
+.telemetry li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.telemetry .value{display:block;font-size:1.4rem;font-weight:650;font-variant-numeric:tabular-nums}
+.telemetry .label{color:var(--muted);font-size:.8rem}
+.legend{margin:0 0 20px;color:var(--muted);font-size:.9rem}
+ins{background:var(--ins-bg);color:var(--ins-fg);text-decoration:none;border-radius:2px;padding:0 1px}
+del{background:var(--del-bg);color:var(--del-fg);text-decoration:line-through;border-radius:2px;padding:0 1px}
+.block{margin:0 0 .7em;padding-left:10px;border-left:3px solid transparent;overflow-wrap:anywhere}
+.block-added{border-left-color:var(--ins-fg)}
+.block-removed{border-left-color:var(--del-fg)}
+.block-modified{border-left-color:#d9a400;background:var(--mod-bg)}
+table.redline{border-collapse:collapse;width:100%;margin:0 0 1em;font-size:.95rem}
+table.redline td{border:1px solid var(--line);padding:4px 8px;vertical-align:top;overflow-wrap:anywhere}
+tr.row-added td{background:var(--ins-bg)}
+tr.row-removed td{background:var(--del-bg)}
+tr.row-modified td{background:var(--mod-bg)}
+.empty{color:var(--muted);font-style:italic}
+@media print{body{padding:0;background:#fff;color:#000;font-size:11pt}main{max-width:none}.telemetry li{break-inside:avoid}table.redline,.block{break-inside:avoid}ins{background:none;color:#0b5d1e;text-decoration:underline}del{background:none;color:#8a1c1c}tr.row-added td,tr.row-removed td,tr.row-modified td,.block-modified{background:none}}
+`;
+
+/**
+ * Renders a diff as a self-contained redline HTML document: summary telemetry, then the document in reading order with
+ * insertions (`<ins>`), deletions (`<del>`) and row-aligned table changes. All text is HTML-escaped; the page contains
+ * no scripts, no external resources, and carries a locked-down CSP.
+ */
+export function exportDiffToHtmlReport(diff: DocumentDiffResult, options: DiffHtmlReportOptions = {}): string {
+  const baseTitle = options.baseTitle ?? 'Base document';
+  const revisionTitle = options.revisionTitle ?? 'Revision';
+  const { stats } = diff;
+
+  const body: string[] = [];
+  let pendingRows: string[] = [];
+  const flushTable = (): void => {
+    if (pendingRows.length === 0) return;
+    body.push(`<table class="redline"><tbody>${pendingRows.join('')}</tbody></table>`);
+    pendingRows = [];
+  };
+  let tableSection: number | undefined;
+  for (const block of diff.blocks) {
+    if (block.blockKind === 'table' && block.tableRows !== undefined && block.tableRows.length > 0) {
+      if (tableSection !== undefined && block.sectionIndex !== tableSection) flushTable();
+      tableSection = block.sectionIndex;
+      for (const row of block.tableRows) pendingRows.push(tableRowHtml(row));
+      continue;
+    }
+    flushTable();
+    tableSection = undefined;
+    body.push(blockHtml(block));
+  }
+  flushTable();
+
+  const changedBlocks = diff.blocks.filter((b) => b.kind !== 'unchanged').length;
+  const density = diff.blocks.length === 0 ? 0 : Math.round((changedBlocks / diff.blocks.length) * 1000) / 10;
+  const telemetry: ReadonlyArray<readonly [string, number | string]> = [
+    ['Words added', stats.addedWords],
+    ['Words removed', stats.removedWords],
+    ['Paragraphs added', stats.addedParagraphs],
+    ['Paragraphs removed', stats.removedParagraphs],
+    ['Paragraphs modified', stats.modifiedParagraphs],
+    ['Paragraphs unchanged', stats.unchangedParagraphs],
+    ['Change density', `${density}%`],
+  ];
+  const cards = telemetry.map(([label, value]) => `<li><span class="value">${escapeHtml(String(value))}</span><span class="label">${escapeHtml(label)}</span></li>`).join('');
+
+  return [
+    '<!doctype html>',
+    '<html lang="en">',
+    '<head>',
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">",
+    `<title>${escapeHtml(`Redline: ${baseTitle} → ${revisionTitle}`)}</title>`,
+    `<style>${REPORT_CSS}</style>`,
+    '</head>',
+    '<body>',
+    '<main>',
+    '<h1 class="report-title">Redline comparison</h1>',
+    `<p class="subtitle">${escapeHtml(baseTitle)} → ${escapeHtml(revisionTitle)}</p>`,
+    `<ul class="telemetry">${cards}</ul>`,
+    '<p class="legend"><ins>Inserted</ins> · <del>Deleted</del></p>',
+    body.length === 0 ? '<p class="empty">Both documents are empty.</p>' : body.join('\n'),
+    '</main>',
+    '</body>',
+    '</html>',
+    '',
+  ].join('\n');
 }

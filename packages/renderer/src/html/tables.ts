@@ -29,6 +29,84 @@ function cellHideMarkEmptyContent(cell: Extract<BlockNode, { kind: 'table' }>['r
   return block.children.every((child) => child.kind === 'text' && child.text.length === 0);
 }
 
+type TableRowIR = Extract<BlockNode, { kind: 'table' }>['rows'][number];
+
+interface CellPlacement {
+  readonly col: number;
+  readonly span: number;
+}
+
+/** Resolves each cell's starting grid column, honouring columns still occupied by earlier row spans. */
+function placeRows(rows: readonly TableRowIR[]): CellPlacement[][] {
+  const occupiedUntil: number[] = [];
+  return rows.map((row, rowIdx) => {
+    let col = 0;
+    return row.cells.map((cell) => {
+      while ((occupiedUntil[col] ?? -1) > rowIdx) {
+        col += 1;
+      }
+      const span = Math.max(1, cell.colSpan);
+      const rowSpan = Math.max(1, cell.rowSpan);
+      for (let c = col; c < col + span; c += 1) {
+        occupiedUntil[c] = rowIdx + rowSpan;
+      }
+      const placement: CellPlacement = { col, span };
+      col += span;
+      return placement;
+    });
+  });
+}
+
+interface HeaderAccessibility {
+  headerAttrs(rowIdx: number, cellIdx: number): string;
+  bodyAttrs(rowIdx: number, cellIdx: number): string;
+}
+
+const NO_ATTRS: HeaderAccessibility = { headerAttrs: () => '', bodyAttrs: () => '' };
+
+/**
+ * Header cell semantics: `scope="col"` for simple single-row headers; deterministic ids plus
+ * `headers` wiring on body cells when the header is multi-row or uses spans.
+ */
+function buildHeaderAccessibility(
+  headerRows: readonly TableRowIR[],
+  bodyRows: readonly TableRowIR[],
+  tableIdx: number,
+): HeaderAccessibility {
+  if (headerRows.length === 0) {
+    return NO_ATTRS;
+  }
+  const complex =
+    headerRows.length > 1 ||
+    headerRows.some((r) => r.cells.some((c) => c.colSpan > 1 || c.rowSpan > 1));
+  if (!complex) {
+    return { headerAttrs: () => ' scope="col"', bodyAttrs: () => '' };
+  }
+
+  const headerPlacements = placeRows(headerRows);
+  const bodyPlacements = placeRows(bodyRows);
+  const headerCells: { id: string; col: number; end: number }[] = [];
+  headerRows.forEach((row, r) => {
+    row.cells.forEach((_cell, c) => {
+      const p = headerPlacements[r]![c]!;
+      headerCells.push({ id: `t${tableIdx}-h${r}-${c}`, col: p.col, end: p.col + p.span });
+    });
+  });
+
+  return {
+    headerAttrs(rowIdx, cellIdx) {
+      const cell = headerRows[rowIdx]!.cells[cellIdx]!;
+      const scope = cell.colSpan > 1 ? 'colgroup' : 'col';
+      return ` id="t${tableIdx}-h${rowIdx}-${cellIdx}" scope="${scope}"`;
+    },
+    bodyAttrs(rowIdx, cellIdx) {
+      const p = bodyPlacements[rowIdx]![cellIdx]!;
+      const ids = headerCells.filter((h) => h.col < p.col + p.span && p.col < h.end).map((h) => h.id);
+      return ids.length > 0 ? ` headers="${ids.join(' ')}"` : '';
+    },
+  };
+}
+
 function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderContext): string {
   const hasExplicitCols = table.columnWidthsPt.some((w) => w > 0);
   const colgroup = hasExplicitCols
@@ -78,9 +156,12 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
   const headerRows = rows.slice(0, headerEnd);
   const bodyRows = rows.slice(headerEnd);
 
-  const renderRow = (row: (typeof rows)[number], cellTag: 'th' | 'td'): string => {
+  const tableIdx = ++ctx.tableCounter;
+  const a11y = buildHeaderAccessibility(headerRows, bodyRows, tableIdx);
+
+  const renderRow = (row: (typeof rows)[number], cellTag: 'th' | 'td', rowIdx: number): string => {
     const cells = row.cells
-      .map((cell) => {
+      .map((cell, cellIdx) => {
         const cellStyle: Record<string, string | undefined> = {};
         if (cell.backgroundColor !== undefined) {
           cellStyle['background-color'] = cell.backgroundColor;
@@ -128,7 +209,8 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
         const content = cellHideMarkEmptyContent(cell) ? '' : renderBlocks(cell.blocks, ctx);
         ctx.tableCellDepth = prevCellDepth;
         ctx.containerHasLightBg = prevContainer;
-        return `<${cellTag}${cellClass}${colspan}${rowspan}${styleAttr(cellStyle)}>${content}</${cellTag}>`;
+        const a11yAttrs = cellTag === 'th' ? a11y.headerAttrs(rowIdx, cellIdx) : a11y.bodyAttrs(rowIdx, cellIdx);
+        return `<${cellTag}${cellClass}${colspan}${rowspan}${a11yAttrs}${styleAttr(cellStyle)}>${content}</${cellTag}>`;
       })
       .join('');
     const rowStyle: Record<string, string | undefined> = {};
@@ -155,9 +237,9 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
 
   const thead =
     headerRows.length > 0
-      ? `<thead>${headerRows.map((r) => renderRow(r, 'th')).join('')}</thead>`
+      ? `<thead>${headerRows.map((r, i) => renderRow(r, 'th', i)).join('')}</thead>`
       : '';
-  const tbody = `<tbody>${bodyRows.map((r) => renderRow(r, 'td')).join('')}</tbody>`;
+  const tbody = `<tbody>${bodyRows.map((r, i) => renderRow(r, 'td', i)).join('')}</tbody>`;
 
   const captionParts: string[] = [];
   if (table.caption !== undefined && table.caption.trim() !== '') {

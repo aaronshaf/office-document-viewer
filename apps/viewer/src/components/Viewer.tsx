@@ -13,6 +13,7 @@ import {
 } from 'react';
 import {
   computeDocumentIntegrity,
+  mathMlToLatex,
   type BlockNode,
   type CommentEntry,
   type FlowDocumentIR,
@@ -110,11 +111,23 @@ interface NotePopover {
   readonly width: number;
 }
 
+interface XrefPreview {
+  readonly label: string;
+  readonly snippet: string;
+  readonly top: number;
+  readonly left: number;
+  readonly width: number;
+}
+
 const POPOVER_WIDTH_PX = 360;
 const POPOVER_MAX_HEIGHT_PX = 280;
 const POPOVER_MARGIN_PX = 12;
 const MATH_POPOVER_WIDTH_PX = 320;
-const MATH_POPOVER_HEIGHT_PX = 132;
+const MATH_POPOVER_HEIGHT_PX = 168;
+const XREF_PREVIEW_WIDTH_PX = 300;
+const XREF_PREVIEW_MAX_HEIGHT_PX = 120;
+const XREF_OPEN_DELAY_MS = 150;
+const XREF_SNIPPET_MAX = 220;
 
 type SidebarTab = 'outline' | 'notes' | 'index';
 
@@ -328,6 +341,88 @@ function footnoteOrdinal(entry: FootnoteEntry, footnotes: FlowDocumentIR['footno
 }
 
 /** Reads a rendered note (`<li id="odv-fn-…">`) as plain text, without the leading `↩` back-link. */
+function truncateSnippet(text: string, max = XREF_SNIPPET_MAX): string {
+  const normalized = text.replace(/\s+/g, ' ').trim();
+  if (normalized.length <= max) {
+    return normalized;
+  }
+  return `${normalized.slice(0, max - 1).trimEnd()}…`;
+}
+
+function textFromContainer(element: Element | null): string {
+  if (element === null) {
+    return '';
+  }
+  return truncateSnippet((element as HTMLElement).innerText ?? element.textContent ?? '');
+}
+
+function xrefTargetLabel(target: HTMLElement): string {
+  const tag = target.tagName;
+  if (/^H[1-6]$/.test(tag)) {
+    return 'Section';
+  }
+  if (target.classList.contains('odv-math') || target.querySelector('math') !== null) {
+    return 'Equation';
+  }
+  if (target instanceof HTMLTableElement || target.classList.contains('odv-table')) {
+    return 'Table';
+  }
+  if (target.classList.contains('odv-chart')) {
+    return 'Figure';
+  }
+  if (target instanceof HTMLImageElement || target.classList.contains('odv-image')) {
+    return 'Figure';
+  }
+  if (target.classList.contains('odv-bookmark')) {
+    return 'Bookmark';
+  }
+  return 'Bookmark';
+}
+
+function snippetForXrefTarget(target: HTMLElement): string {
+  if (target.classList.contains('odv-bookmark')) {
+    const text = textFromContainer(target);
+    if (text !== '') {
+      return text;
+    }
+    const enclosure =
+      target.closest('p, h1, h2, h3, h4, h5, h6, section, table, li, .odv-section-body') ??
+      target.parentElement;
+    return textFromContainer(enclosure);
+  }
+  const aria = target.getAttribute('aria-label')?.trim();
+  if (aria !== undefined && aria !== '') {
+    return truncateSnippet(aria);
+  }
+  return textFromContainer(target);
+}
+
+function resolveXrefTarget(stage: HTMLElement, hashId: string): { label: string; snippet: string } | null {
+  const target = stage.querySelector<HTMLElement>(`#${CSS.escape(hashId)}`);
+  if (!target) {
+    return null;
+  }
+  const snippet = snippetForXrefTarget(target);
+  if (snippet === '') {
+    return null;
+  }
+  return { label: xrefTargetLabel(target), snippet };
+}
+
+function isInternalXrefLink(link: HTMLAnchorElement): boolean {
+  const href = link.getAttribute('href') ?? '';
+  if (!href.startsWith('#') || href.length <= 1) {
+    return false;
+  }
+  if (link.classList.contains('odv-fnref')) {
+    return false;
+  }
+  if (href.startsWith('#odv-fn-') || href.startsWith('#odv-fnref-')) {
+    return false;
+  }
+  return true;
+}
+
 function readRenderedNote(stage: HTMLElement, noteId: string): string | null {
   const item = stage.querySelector<HTMLElement>(`li[id="odv-fn-${CSS.escape(noteId)}"]`);
   if (!item) {
@@ -561,8 +656,12 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   slideViewRef.current = slideView;
   const [notePopover, setNotePopover] = useState<NotePopover | null>(null);
   const [mathPopover, setMathPopover] = useState<MathPopover | null>(null);
+  const [xrefPreview, setXrefPreview] = useState<XrefPreview | null>(null);
   const [mathCopyStatus, setMathCopyStatus] = useState('');
   const mathPopoverRef = useRef<HTMLDivElement>(null);
+  const xrefAnchorRef = useRef<HTMLAnchorElement | null>(null);
+  const xrefPreviewRef = useRef<HTMLDivElement>(null);
+  const xrefOpenTimerRef = useRef<number | null>(null);
   const mathAnchorRef = useRef<HTMLElement | null>(null);
   const hashScrolledDocRef = useRef<unknown>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -591,6 +690,15 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     annotationState.key === docKey ? annotationState.items : EMPTY_ANNOTATIONS;
   const readerAnnotationsRef = useRef<readonly ReaderAnnotation[]>(readerAnnotations);
   readerAnnotationsRef.current = readerAnnotations;
+  const archivalReaderNotes = useMemo(
+    () =>
+      readerAnnotations.map((item) => ({
+        quote: item.quote,
+        note: item.note,
+        color: item.color,
+      })),
+    [readerAnnotations],
+  );
   const annotationRangesRef = useRef<ReadonlyMap<string, Range>>(new Map());
   const importInputRef = useRef<HTMLInputElement>(null);
   const composerTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -1041,6 +1149,127 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     };
   }, [doc]);
 
+  const closeXrefPreview = useCallback(() => {
+    if (xrefOpenTimerRef.current !== null) {
+      window.clearTimeout(xrefOpenTimerRef.current);
+      xrefOpenTimerRef.current = null;
+    }
+    xrefAnchorRef.current = null;
+    setXrefPreview(null);
+  }, []);
+
+  // Internal hash links: hover/focus preview of the jump target (footnote refs keep their own popover).
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || doc.kind !== 'flow') {
+      return undefined;
+    }
+
+    const openForLink = (link: HTMLAnchorElement) => {
+      if (!isInternalXrefLink(link)) {
+        return;
+      }
+      const hash = link.getAttribute('href')?.slice(1) ?? '';
+      let hashId: string;
+      try {
+        hashId = decodeURIComponent(hash);
+      } catch {
+        hashId = hash;
+      }
+      const resolved = resolveXrefTarget(stage, hashId);
+      if (resolved === null) {
+        return;
+      }
+      const bounds =
+        workspaceRef.current?.getBoundingClientRect() ??
+        new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+      xrefAnchorRef.current = link;
+      setXrefPreview({
+        ...resolved,
+        ...placePopover(link, bounds, XREF_PREVIEW_MAX_HEIGHT_PX, XREF_PREVIEW_WIDTH_PX),
+      });
+    };
+
+    const scheduleOpen = (link: HTMLAnchorElement) => {
+      if (xrefOpenTimerRef.current !== null) {
+        window.clearTimeout(xrefOpenTimerRef.current);
+      }
+      xrefOpenTimerRef.current = window.setTimeout(() => {
+        xrefOpenTimerRef.current = null;
+        openForLink(link);
+      }, XREF_OPEN_DELAY_MS);
+    };
+
+    const onPointerOver = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) {
+        return;
+      }
+      const link = target.closest<HTMLAnchorElement>('a[href^="#"]');
+      if (!link || !stage.contains(link) || !isInternalXrefLink(link)) {
+        return;
+      }
+      scheduleOpen(link);
+    };
+
+    const onPointerOut = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) {
+        return;
+      }
+      const link = target.closest<HTMLAnchorElement>('a[href^="#"]');
+      if (!link || link !== xrefAnchorRef.current) {
+        return;
+      }
+      const related = event.relatedTarget;
+      if (related instanceof Node && xrefPreviewRef.current?.contains(related)) {
+        return;
+      }
+      closeXrefPreview();
+    };
+
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLAnchorElement) || !stage.contains(target)) {
+        return;
+      }
+      if (!isInternalXrefLink(target)) {
+        return;
+      }
+      openForLink(target);
+    };
+
+    const onFocusOut = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLAnchorElement) || target !== xrefAnchorRef.current) {
+        return;
+      }
+      const related = event.relatedTarget;
+      if (related instanceof Node && xrefPreviewRef.current?.contains(related)) {
+        return;
+      }
+      closeXrefPreview();
+    };
+
+    const onScroll = () => {
+      closeXrefPreview();
+    };
+
+    stage.addEventListener('pointerover', onPointerOver);
+    stage.addEventListener('pointerout', onPointerOut);
+    stage.addEventListener('focusin', onFocusIn);
+    stage.addEventListener('focusout', onFocusOut);
+    workspaceRef.current?.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      stage.removeEventListener('pointerover', onPointerOver);
+      stage.removeEventListener('pointerout', onPointerOut);
+      stage.removeEventListener('focusin', onFocusIn);
+      stage.removeEventListener('focusout', onFocusOut);
+      workspaceRef.current?.removeEventListener('scroll', onScroll);
+      closeXrefPreview();
+    };
+  }, [doc, closeXrefPreview]);
+
   const closeNotePopover = useCallback((restoreFocus: boolean) => {
     const anchor = popoverAnchorRef.current;
     popoverAnchorRef.current = null;
@@ -1207,7 +1436,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     };
   }, [mathPopoverOpen, closeMathPopover]);
 
-  function copyMathAction(kind: 'mathml' | 'text' | 'link'): void {
+  function copyMathAction(kind: 'mathml' | 'latex' | 'text' | 'link'): void {
     const anchor = mathAnchorRef.current;
     if (!anchor?.isConnected || mathPopover === null) {
       return;
@@ -1218,6 +1447,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       const mathElement = anchor.querySelector('math');
       payload = (mathElement?.outerHTML ?? anchor.innerHTML).trim();
       label = 'Copied MathML';
+    } else if (kind === 'latex') {
+      const mathElement = anchor.querySelector('math');
+      payload = mathMlToLatex((mathElement?.outerHTML ?? anchor.innerHTML).trim());
+      label = 'Copied LaTeX';
     } else if (kind === 'text') {
       payload = (anchor.getAttribute('aria-label') ?? anchor.textContent ?? '').trim();
       label = 'Copied plain text';
@@ -1939,6 +2172,11 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           closeMathPopover(true);
           return;
         }
+        if (xrefPreview !== null) {
+          event.preventDefault();
+          closeXrefPreview();
+          return;
+        }
         if (popoverAnchorRef.current !== null) {
           closeNotePopover(true);
           return;
@@ -2005,6 +2243,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     jumpToSlide,
     closeNotePopover,
     closeMathPopover,
+    closeXrefPreview,
+    xrefPreview,
     presentationOpen,
     exitPresentation,
     zoom,
@@ -2991,10 +3231,29 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               documentTitle={title}
               integrity={integrity}
               revisionMode={revisionMode}
+              readerNotes={archivalReaderNotes}
             />
           </aside>
         )}
       </div>
+
+      {xrefPreview !== null && (
+        <div
+          ref={xrefPreviewRef}
+          className={`${styles.xrefPreview} no-print`}
+          role="tooltip"
+          data-testid="xref-preview"
+          style={{
+            top: xrefPreview.top,
+            left: xrefPreview.left,
+            width: xrefPreview.width,
+            maxHeight: XREF_PREVIEW_MAX_HEIGHT_PX,
+          }}
+        >
+          <span className={styles.xrefPreviewLabel}>{xrefPreview.label}</span>
+          <p className={styles.xrefPreviewSnippet}>{xrefPreview.snippet}</p>
+        </div>
+      )}
 
       {notePopover !== null && (
         <div
@@ -3062,6 +3321,14 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           <div className={styles.mathPopoverActions}>
             <button type="button" className={styles.button} onClick={() => copyMathAction('mathml')}>
               Copy MathML
+            </button>
+            <button
+              type="button"
+              className={styles.button}
+              data-testid="equation-copy-latex"
+              onClick={() => copyMathAction('latex')}
+            >
+              Copy LaTeX
             </button>
             <button type="button" className={styles.button} onClick={() => copyMathAction('text')}>
               Copy Plain Text

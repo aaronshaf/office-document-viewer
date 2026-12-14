@@ -14,6 +14,7 @@ import {
   readRelationships,
   relsOfType,
   relsPathFor,
+  resolveContentType,
   resolvePartTarget,
   resolvePartTargetInArchive,
   type Relationship,
@@ -1207,6 +1208,21 @@ const PART_NAME_CASES: ReadonlyArray<{ readonly name: string; readonly valid: bo
   { name: '/word/../document.xml', valid: false },
   { name: '/.', valid: false },
   { name: '/..', valid: false },
+  { name: '/word/doc.', valid: false },
+  { name: '/word./doc.xml', valid: false },
+  { name: '/word/my doc.xml', valid: false },
+  { name: '/word/ doc.xml', valid: false },
+  { name: '/word\\doc.xml', valid: false },
+  { name: '/word/a%2Fb.xml', valid: false },
+  { name: '/word/a%2fb.xml', valid: false },
+  { name: '/word/a%5Cb.xml', valid: false },
+  { name: '/word/a%5cb.xml', valid: false },
+  { name: '/word/a%zzb.xml', valid: false },
+  { name: '/word/a%2', valid: false },
+  { name: '/word/a%20b.xml', valid: true },
+  { name: '/word/a%C3%A9.xml', valid: true },
+  { name: '/_rels/.rels', valid: true },
+  { name: '/[Content_Types].xml', valid: true },
 ];
 
 oracleProperty({
@@ -1214,9 +1230,9 @@ oracleProperty({
   owns: ['packages/core/src/archive/opc.ts#isValidPartName'],
   law: {
     statement:
-      'isValidPartName accepts only OPC part names starting with / whose /-separated segments are all non-empty and neither . nor ..',
+      'isValidPartName accepts only OPC part names starting with / whose /-separated segments are all non-empty, neither . nor .., and not ending with .; the name has no space, backslash or control character, only well-formed percent-escapes, and no escaped / or \\ (%2F, %5C in either case).',
     authority: 'ECMA-376 Part 2 (OPC) §9.1.1.1 Part Name syntax; office-format-facts formal/lean/OPC.lean',
-    limits: 'Named corpus covering valid multi-segment names, root, trailing/double slashes, missing leading slash, and dot segments.',
+    limits: 'Named corpus covering valid multi-segment names, root, trailing/double slashes, missing leading slash, dot segments, trailing-dot segments, spaces, backslashes and percent-encoding.',
   },
   histories: PART_NAME_CASES,
   work: { ratio: 1 },
@@ -1256,5 +1272,54 @@ oracleProperty({
   },
   check(_plan, observations, expected): Verdict {
     return differs('equiv', 'part name equivalence', observations.find((o) => o.checkpoint === 'equiv')?.value, expected) ?? pass;
+  },
+});
+
+// ---------------------------------------------------------------------------------------------
+// 9. resolveContentType (ECMA-376 Part 2 §10.1.2.2.3, Round 18)
+// ---------------------------------------------------------------------------------------------
+
+const RESOLVE_CT_FIXTURE = {
+  defaults: new Map<string, string>([
+    ['rels', 'application/vnd.openxmlformats-package.relationships+xml'],
+    ['xml', 'application/xml'],
+    ['png', 'image/png'],
+  ]),
+  overrides: new Map<string, string>([['word/document.xml', 'application/vnd.document+xml']]),
+  contentTypeOf: () => undefined,
+};
+
+const RESOLVE_CT_CASES: ReadonlyArray<{ readonly part: string; readonly type: string | null }> = [
+  { part: '/word/document.xml', type: 'application/vnd.document+xml' },
+  { part: '/WORD/Document.XML', type: 'application/vnd.document+xml' },
+  { part: 'word/document.xml', type: 'application/vnd.document+xml' },
+  { part: '/word/styles.xml', type: 'application/xml' },
+  { part: '/_rels/.rels', type: 'application/vnd.openxmlformats-package.relationships+xml' },
+  { part: '/word/_rels/document.xml.rels', type: 'application/vnd.openxmlformats-package.relationships+xml' },
+  { part: '/word/media/IMAGE1.PNG', type: 'image/png' },
+  { part: '/word/media/a.b/noext', type: null },
+  { part: '/word/media/trailing.', type: null },
+  { part: '/word/media/image1.jpeg', type: null },
+];
+
+oracleProperty({
+  id: 'opc.resolve-content-type',
+  owns: ['packages/core/src/archive/opc.ts#resolveContentType'],
+  law: {
+    statement:
+      'resolveContentType answers with the Override whose part name equals the (leading-slash, lower-cased) part name, otherwise with the Default for the lower-cased text after the LAST dot of the final segment (so /_rels/.rels resolves through the rels Default), otherwise undefined.',
+    authority: 'ECMA-376 Part 2 (OPC) §10.1.2.2.3 Content Types stream; office-format-facts Round 18',
+    limits: 'Named parts over a fixed Default/Override table: case variants, dotfiles, missing/trailing extension, directory dots.',
+  },
+  histories: RESOLVE_CT_CASES,
+  work: { ratio: 1 },
+  model(plan) {
+    return plan.type;
+  },
+  driver(plan, observe) {
+    observe('type', resolveContentType(RESOLVE_CT_FIXTURE, plan.part) ?? null);
+  },
+  check(_plan, observations, expected): Verdict {
+    return differs('type', 'resolved content type', observations.find((o) => o.checkpoint === 'type')?.value, expected) ?? pass;
   },
 });

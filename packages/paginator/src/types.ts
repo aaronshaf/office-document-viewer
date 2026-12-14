@@ -31,7 +31,14 @@ export interface PaginatedPage {
   readonly slices?: readonly PaginatedSectionSlice[];
 }
 
+export interface PaginateOptions {
+  /** Optional callback invoked as each page is finalized during incremental pagination. */
+  readonly onPage?: ((page: PaginatedPage) => void) | undefined;
+}
+
 export interface PaginatedDocumentIR {
   readonly source: FlowDocumentIR;
   readonly pages: readonly PaginatedPage[];
+  /** Number of pages carrying content (`page.blocks.length > 0`), excluding blank duplex parity pages. */
+  readonly contentPageCount?: number;
 }

@@ -2,6 +2,7 @@ import { getPartBytes, hasPart, tryGetPartText } from '../../archive/zip.js';
 import type { ChartNode, ImageNode } from '../../ir/types.js';
 import { NS } from '../../xml/namespaces.js';
 import { childElements, findDescendant, firstChild, getAttr, getAttrLocal, textContent, type XmlElement } from '../../xml/parser.js';
+import { transcodeMetafileToSvg } from '../ooxml/metafileToSvg.js';
 import { emuToPt } from '../ooxml/units.js';
 import type { DocxContext } from './context.js';
 import { parseChartPartDetailed } from './chart.js';
@@ -37,6 +38,21 @@ export function detectImageMime(bytes: Uint8Array, fileName: string): string {
   return EXT_MIME[ext] ?? 'application/octet-stream';
 }
 
+const METAFILE_MIME: ReadonlySet<string> = new Set(['image/x-wmf', 'image/wmf', 'image/x-emf', 'image/emf']);
+
+/**
+ * Detects the MIME type of an image part and, for Windows metafiles (WMF/EMF), transcodes the bytes to SVG so every
+ * browser can paint them. Corrupt or unsupported metafiles keep their original bytes and MIME type.
+ */
+export function prepareImageBytes(bytes: Uint8Array, fileName: string): { readonly mimeType: string; readonly bytes: Uint8Array } {
+  const mimeType = detectImageMime(bytes, fileName);
+  if (METAFILE_MIME.has(mimeType) || mimeType === 'application/octet-stream') {
+    const svg = transcodeMetafileToSvg(bytes, mimeType);
+    if (svg !== undefined) return { mimeType: 'image/svg+xml', bytes: svg };
+  }
+  return { mimeType, bytes };
+}
+
 /**
  * Loads the image related by `relId` into `ctx.assets` (deduplicated by part path) and returns its asset id.
  */
@@ -59,7 +75,8 @@ export function loadImageAsset(ctx: DocxContext, relId: string): string | undefi
   }
   const bytes = getPartBytes(ctx.archive, path);
   const fileName = path.slice(path.lastIndexOf('/') + 1);
-  ctx.assets[id] = { id, mimeType: detectImageMime(bytes, fileName), bytes, fileName };
+  const prepared = prepareImageBytes(bytes, fileName);
+  ctx.assets[id] = { id, mimeType: prepared.mimeType, bytes: prepared.bytes, fileName };
   return id;
 }
 
@@ -316,8 +333,9 @@ function vmlSizePt(style: string | undefined): { widthPt?: number; heightPt?: nu
 }
 
 /**
- * Legacy OLE embed (`w:object`). A browser-renderable preview (`v:imagedata`) becomes an `ImageNode`;
- * Windows-metafile previews and binary OLE payloads are recorded as an `info` diagnostic (`LEGACY_OLE_OBJECT`).
+ * Legacy OLE embed (`w:object`). A browser-renderable preview (`v:imagedata`) becomes an `ImageNode`; Windows-metafile
+ * previews are transcoded to SVG first, and only those that cannot be transcoded (and binary OLE payloads) are
+ * recorded as an `info` diagnostic (`LEGACY_OLE_OBJECT`).
  */
 export function parseOleObject(object: XmlElement, ctx: DocxContext): ImageNode | ChartNode | undefined {
   const modern = findDescendant(object, NS.w, 'drawing');
@@ -345,7 +363,7 @@ export function parseOleObject(object: XmlElement, ctx: DocxContext): ImageNode 
     return undefined;
   }
   const bytes = getPartBytes(ctx.archive, rel.partPath);
-  const mime = detectImageMime(bytes, rel.partPath.slice(rel.partPath.lastIndexOf('/') + 1));
+  const mime = prepareImageBytes(bytes, rel.partPath.slice(rel.partPath.lastIndexOf('/') + 1)).mimeType;
   if (!RENDERABLE_IMAGE_MIME.has(mime)) {
     ctx.diagnostics.info('LEGACY_OLE_OBJECT', ctx.partPath, `Embedded OLE object${label} preview (${mime}) is not rendered`, 'w:object');
     return undefined;

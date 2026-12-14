@@ -1,5 +1,5 @@
-import { readArchive } from './archive/zip.js';
-import { detectPackageKind } from './detect.js';
+import { readArchive, type Archive } from './archive/zip.js';
+import { detectPackageKind, type PackageKind } from './detect.js';
 import { DocumentParseError } from './errors.js';
 import { parseDocxArchive, type ParseOptions } from './formats/docx/index.js';
 import { parseOdpArchive, parseOdtArchive } from './formats/odf/index.js';
@@ -44,6 +44,7 @@ export {
   readRelationships,
   relsOfType,
   relsPathFor,
+  resolveContentType,
   resolvePartTarget,
   type ContentTypes,
   type Relationship,
@@ -152,19 +153,28 @@ export {
 } from './export/markdown.js';
 export {
   diffFlowDocuments,
+  exportDiffToHtmlReport,
   type DiffBlock,
+  type DiffHtmlReportOptions,
+  type DiffTableRow,
   type DiffToken,
   type DocumentDiff,
+  type DocumentDiffResult,
   type DocumentDiffStats,
 } from './diff/diffDocuments.js';
 
-/**
- * Parses any supported Office document, auto-detecting the format from the package structure.
- * Supports `.docx`, `.odt`, `.odp`, and `.pptx`; other recognized formats throw `UNSUPPORTED_FORMAT`.
- */
-export function parseDocument(bytes: Uint8Array, options: ParseOptions = {}): OfficeDocumentIR {
-  const archive = readArchive(bytes, options.limits);
-  const kind = detectPackageKind(archive);
+// Metafile transcoding, math verbalization
+export { transcodeMetafileToSvg } from './formats/ooxml/metafileToSvg.js';
+export { mathMlToLatex, mathMlToSpeech } from './formats/docx/mathLatex.js';
+
+/** A coarse progress notification emitted while a document is being opened. `fraction` is monotonic in [0, 1]. */
+export interface ParseProgressEvent {
+  readonly phase: 'unzip' | 'detect' | 'parse' | 'complete';
+  readonly fraction: number;
+  readonly detail?: string;
+}
+
+function parseArchiveByKind(archive: Archive, kind: PackageKind, options: ParseOptions): OfficeDocumentIR {
   switch (kind) {
     case 'docx':
       return parseDocxArchive(archive, options);
@@ -179,4 +189,44 @@ export function parseDocument(bytes: Uint8Array, options: ParseOptions = {}): Of
     default:
       throw new DocumentParseError('UNSUPPORTED_FORMAT', 'Unrecognized document format');
   }
+}
+
+/**
+ * Parses any supported Office document, auto-detecting the format from the package structure.
+ * Supports `.docx`, `.odt`, `.odp`, and `.pptx`; other recognized formats throw `UNSUPPORTED_FORMAT`.
+ */
+export function parseDocument(bytes: Uint8Array, options: ParseOptions = {}): OfficeDocumentIR {
+  const archive = readArchive(bytes, options.limits);
+  return parseArchiveByKind(archive, detectPackageKind(archive), options);
+}
+
+/**
+ * Like {@link parseDocument}, but reports coarse progress through `onProgress` (`unzip` → `detect` → `parse` →
+ * `complete`). Parsing itself is synchronous, so the callback fires between stages; a throwing callback never aborts the
+ * parse. On failure no `complete` event is emitted and the original error propagates.
+ */
+export function parseDocumentWithProgress(
+  bytes: Uint8Array,
+  options: ParseOptions = {},
+  onProgress?: (event: ParseProgressEvent) => void,
+): OfficeDocumentIR {
+  const report = (event: ParseProgressEvent): void => {
+    if (onProgress === undefined) return;
+    try {
+      onProgress(event);
+    } catch {
+      // Progress observers must never break parsing.
+    }
+  };
+  report({ phase: 'unzip', fraction: 0, detail: `Reading ${bytes.length} bytes` });
+  const archive = readArchive(bytes, options.limits);
+  report({ phase: 'unzip', fraction: 0.2, detail: 'Archive read' });
+  report({ phase: 'detect', fraction: 0.25, detail: 'Detecting document format' });
+  const kind = detectPackageKind(archive);
+  report({ phase: 'detect', fraction: 0.3, detail: kind });
+  report({ phase: 'parse', fraction: 0.35, detail: `Parsing ${kind}` });
+  const document = parseArchiveByKind(archive, kind, options);
+  report({ phase: 'parse', fraction: 0.95, detail: `Parsed ${kind}` });
+  report({ phase: 'complete', fraction: 1 });
+  return document;
 }

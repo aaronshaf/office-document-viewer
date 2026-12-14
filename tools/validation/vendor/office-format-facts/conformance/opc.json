@@ -5,8 +5,14 @@
     {"id":"part-valid-main","input":{"partName":"/word/document.xml"},"expected":{"valid":true}},
     {"id":"part-invalid-double-slash","input":{"partName":"/word//document.xml"},"expected":{"valid":false}},
     {"id":"part-invalid-trailing-slash","input":{"partName":"/word/"},"expected":{"valid":false}},
+    {"id":"part-invalid-trailing-dot","input":{"partName":"/word/doc."},"expected":{"valid":false}},
+    {"id":"part-invalid-backslash","input":{"partName":"/word/a\\b.xml"},"expected":{"valid":false}},
+    {"id":"part-invalid-space","input":{"partName":"/word/a b.xml"},"expected":{"valid":false}},
+    {"id":"part-invalid-pct-slash","input":{"partName":"/word/a%2Fb.xml"},"expected":{"valid":false}},
     {"id":"part-equiv-case","input":{"partA":"/Word/Document.xml","partB":"/word/document.xml"},"expected":{"equivalent":true}},
     {"id":"rels-unique","input":{"ids":["rId1","rId2"]},"expected":{"uniqueIds":true}},
-    {"id":"rels-duplicate","input":{"ids":["rId1","rId1"]},"expected":{"uniqueIds":false}}
+    {"id":"rels-duplicate","input":{"ids":["rId1","rId1"]},"expected":{"uniqueIds":false}},
+    {"id":"ct-override-beats-default","input":{"contentTypes":{"defaults":[["xml","application/xml"]],"overrides":[["/Word/Document.xml","application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"]]},"part":"/word/document.xml"},"expected":{"contentType":"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"}},
+    {"id":"ct-default-dotfile-rels","input":{"contentTypes":{"defaults":[["rels","application/vnd.openxmlformats-package.relationships+xml"]],"overrides":[]},"part":"/_rels/.rels"},"expected":{"contentType":"application/vnd.openxmlformats-package.relationships+xml"}}
   ]
 }

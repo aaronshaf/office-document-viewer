@@ -7,12 +7,18 @@ import {
   describeSource,
   loadDocument,
   type DocumentSource,
+  type ParseProgressEvent,
 } from './lib/load';
 import { useDisplayPreferences } from './lib/theme';
 
 type Phase =
   | { readonly kind: 'landing'; readonly error: string | null }
-  | { readonly kind: 'loading'; readonly label: string }
+  | {
+      readonly kind: 'loading';
+      readonly label: string;
+      readonly progressFraction: number;
+      readonly progressDetail: string | null;
+    }
   | { readonly kind: 'ready'; readonly doc: OfficeDocumentIR; readonly title: string };
 
 const FILE_PARAM = 'file';
@@ -42,9 +48,13 @@ function errorMessage(error: unknown): string {
   return 'Something went wrong while opening this document. Try another file.';
 }
 
-function createCoordinator(): DocumentLoadCoordinator<DocumentSource> {
+function createCoordinator(
+  onProgressRef: { readonly current: ((event: ParseProgressEvent) => void) | null },
+): DocumentLoadCoordinator<DocumentSource> {
   return new DocumentLoadCoordinator<DocumentSource>(async (source, signal) => {
-    const { doc } = await loadDocument(source, signal as AbortSignal);
+    const { doc } = await loadDocument(source, signal as AbortSignal, (event) => {
+      onProgressRef.current?.(event);
+    });
     return doc;
   });
 }
@@ -54,10 +64,11 @@ export function App() {
   const [phase, setPhase] = useState<Phase>({ kind: 'landing', error: null });
   const coordinatorRef = useRef<DocumentLoadCoordinator<DocumentSource> | null>(null);
   const titlesRef = useRef(new Map<number, string>());
+  const progressHandlerRef = useRef<((event: ParseProgressEvent) => void) | null>(null);
 
   const getCoordinator = useCallback(() => {
     if (coordinatorRef.current === null) {
-      coordinatorRef.current = createCoordinator();
+      coordinatorRef.current = createCoordinator(progressHandlerRef);
     }
     return coordinatorRef.current;
   }, []);
@@ -107,17 +118,40 @@ export function App() {
         case 'loading': {
           const title = describeSource(state.source);
           titles.set(state.requestId, title);
-          setPhase({ kind: 'loading', label: `Opening ${title}…` });
+          progressHandlerRef.current = (event) => {
+            setPhase((current) =>
+              current.kind === 'loading'
+                ? {
+                    ...current,
+                    progressFraction: event.fraction,
+                    progressDetail: event.detail ?? null,
+                  }
+                : {
+                    kind: 'loading',
+                    label: `Opening ${title}…`,
+                    progressFraction: event.fraction,
+                    progressDetail: event.detail ?? null,
+                  },
+            );
+          };
+          setPhase({
+            kind: 'loading',
+            label: `Opening ${title}…`,
+            progressFraction: 0,
+            progressDetail: null,
+          });
           break;
         }
         case 'ready': {
           const title = titles.get(state.requestId) ?? 'Document';
           titles.delete(state.requestId);
+          progressHandlerRef.current = null;
           setPhase({ kind: 'ready', doc: state.document, title });
           break;
         }
         case 'error':
           titles.delete(state.requestId);
+          progressHandlerRef.current = null;
           setPhase({ kind: 'landing', error: errorMessage(state.error) });
           break;
       }
@@ -164,6 +198,8 @@ export function App() {
     <Landing
       error={phase.kind === 'landing' ? phase.error : null}
       loadingLabel={phase.kind === 'loading' ? phase.label : null}
+      loadingProgress={phase.kind === 'loading' ? phase.progressFraction : null}
+      loadingProgressDetail={phase.kind === 'loading' ? phase.progressDetail : null}
       onOpenFile={openFile}
       onOpenRemote={openRemote}
       display={display}

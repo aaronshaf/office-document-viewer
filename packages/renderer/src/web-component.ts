@@ -6,7 +6,8 @@ import {
 } from '@office-document-viewer/core';
 
 import type { OdvTheme } from './css.js';
-import type { RenderMode, RenderOptions } from './html/context.js';
+import { type ArchivalHtmlOptions, exportSelfContainedHtml } from './exportHtml.js';
+import type { OutlineItem, RenderMode, RenderOptions } from './html/context.js';
 import { mountDocument, type RenderHandle } from './index.js';
 
 const BaseElement = (typeof HTMLElement !== 'undefined' ? HTMLElement : class {}) as typeof HTMLElement;
@@ -77,14 +78,22 @@ export class OfficeDocumentViewerElement extends BaseElement {
   private handle: RenderHandle | null = null;
   private doc: OfficeDocumentIR | null = null;
   private loadSeq = 0;
+  private emptySlot: HTMLElement | null = null;
 
   constructor() {
     super();
     if (typeof this.attachShadow === 'function') {
       const shadow = this.attachShadow({ mode: 'open' });
+      const toolbar = document.createElement('slot');
+      toolbar.setAttribute('name', 'toolbar');
       const host = document.createElement('div');
       host.className = 'odv-wc-host';
+      const empty = document.createElement('slot');
+      empty.setAttribute('name', 'empty');
+      shadow.appendChild(toolbar);
       shadow.appendChild(host);
+      shadow.appendChild(empty);
+      this.emptySlot = empty;
     }
   }
 
@@ -99,6 +108,7 @@ export class OfficeDocumentViewerElement extends BaseElement {
   disconnectedCallback(): void {
     this.disposeHandle();
     this.doc = null;
+    this.setEmptyVisible(true);
   }
 
   attributeChangedCallback(name: ObservedAttribute, oldValue: string | null, newValue: string | null): void {
@@ -132,6 +142,7 @@ export class OfficeDocumentViewerElement extends BaseElement {
     }
     const options = this.buildRenderOptions();
     this.handle = mountDocument(host, doc, options);
+    this.setEmptyVisible(false);
     const integrity = computeDocumentIntegrity(doc);
     this.dispatchEvent(
       new CustomEvent('odv-load', {
@@ -140,6 +151,24 @@ export class OfficeDocumentViewerElement extends BaseElement {
         composed: true,
       }),
     );
+  }
+
+  /** Heading outline of the currently loaded document (empty when none is loaded). */
+  getOutline(): readonly OutlineItem[] {
+    return this.handle?.outline ?? [];
+  }
+
+  /** Standalone, script-free HTML for the loaded document, or `undefined` when none is loaded. */
+  exportArchivalHtml(options: ArchivalHtmlOptions = {}): string | undefined {
+    if (this.doc === null) {
+      return undefined;
+    }
+    const revisionMode = parseRevisionMode(this.getAttribute('revision-mode'));
+    return exportSelfContainedHtml(this.doc, {
+      theme: parseTheme(this.getAttribute('theme')),
+      ...(revisionMode !== undefined ? { revisionMode } : {}),
+      ...options,
+    });
   }
 
   loadBytes(bytes: Uint8Array): void {
@@ -218,9 +247,16 @@ export class OfficeDocumentViewerElement extends BaseElement {
     this.handle = null;
   }
 
+  private setEmptyVisible(visible: boolean): void {
+    if (this.emptySlot !== null) {
+      this.emptySlot.hidden = !visible;
+    }
+  }
+
   private showError(error: unknown): void {
     this.disposeHandle();
     this.doc = null;
+    this.setEmptyVisible(false);
     const host = this.mountHost();
     if (host === null) {
       return;

@@ -1,0 +1,16 @@
+{
+  "suite": "presentation-transitions",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"speed-fast","input":{"speed":"fast"},"expected":{"ms":500}},
+    {"id":"speed-default-med","input":{"speed":"med"},"expected":{"ms":750}},
+    {"id":"speed-slow","input":{"speed":"slow"},"expected":{"ms":1000}},
+    {"id":"aspect-16-9","input":{"cx":12192000,"cy":6858000},"expected":{"aspect":"16:9"}},
+    {"id":"aspect-4-3","input":{"cx":9144000,"cy":6858000},"expected":{"aspect":"4:3"}},
+    {"id":"aspect-custom","input":{"cx":10000000,"cy":5000000},"expected":{"aspect":"custom"}},
+    {"id":"clicks-zero-with-prev","input":{"clicks":0,"steps":["withPrev","onClick","afterPrev"]},"expected":{"revealed":1}},
+    {"id":"clicks-one-reveals-group","input":{"clicks":1,"steps":["withPrev","onClick","afterPrev","onClick"]},"expected":{"revealed":3}},
+    {"id":"jump-next-valid","input":{"slideCount":5,"currentIdx":2,"action":"next"},"expected":{"targetIdx":3}},
+    {"id":"jump-prev-at-start","input":{"slideCount":5,"currentIdx":0,"action":"prev"},"expected":{"targetIdx":null}}
+  ]
+}

@@ -13,7 +13,9 @@ import type {
   PaginatedDocumentIR,
   PaginatedPage,
   PaginatedSectionSlice,
+  PaginateOptions,
 } from './types.js';
+import { resolveTableColumnWidths } from './heuristicMeasure.js';
 import { splitParagraphAtLines } from './splitParagraph.js';
 
 /** Safety floor for the usable content height of a page (1 inch). */
@@ -242,22 +244,28 @@ function measureUsedOnPage(
   return { used, fnUsed, fnIds };
 }
 
+function canContinuousContinue(
+  last: DraftPage | undefined,
+  section: DocumentSection,
+): last is DraftPage {
+  if (section.pageSetup.continuous !== true || last === undefined) return false;
+  if (
+    section.pageSetup.pageNumberStart !== undefined &&
+    section.pageSetup.pageNumberStart !== last.pageNumber
+  ) {
+    return false;
+  }
+  return pageGeometryMatches(last.pageSetup, section.pageSetup);
+}
+
 function tryContinuousContinuation(
   out: DraftPage[],
   section: DocumentSection,
   measure: MeasureAdapter,
   doc: FlowDocumentIR,
 ): ContinuationState | null {
-  if (section.pageSetup.continuous !== true) return null;
   const last = out[out.length - 1];
-  if (last === undefined) return null;
-  if (
-    section.pageSetup.pageNumberStart !== undefined &&
-    section.pageSetup.pageNumberStart !== last.pageNumber
-  ) {
-    return null;
-  }
-  if (!pageGeometryMatches(last.pageSetup, section.pageSetup)) return null;
+  if (!canContinuousContinue(last, section)) return null;
   out.pop();
   const { used, fnUsed, fnIds } = measureUsedOnPage(last.blocks, last.pageSetup, measure, doc);
   const slices: PaginatedSectionSlice[] =
@@ -283,6 +291,7 @@ function applySectionBreakParity(
   numbering: Numbering,
   out: DraftPage[],
   continuedFromPrevious: boolean,
+  onDraftPushed?: () => void,
 ): void {
   if (continuedFromPrevious || sectionIndex === 0) return;
   if (section.pageSetup.pageNumberStart !== undefined) return;
@@ -302,6 +311,7 @@ function applySectionBreakParity(
       blocks: [],
       footnoteIds: [],
     });
+    onDraftPushed?.();
   }
 }
 
@@ -312,6 +322,7 @@ function paginateSection(
   out: DraftPage[],
   numbering: Numbering,
   continuation: ContinuationState | null = null,
+  onDraftPushed?: () => void,
 ): void {
   const contentBox = computeContentBox(section.pageSetup);
   const { heightPt: contentH } = contentBox;
@@ -355,6 +366,13 @@ function paginateSection(
   let sharedPageNumber: number | undefined = continuation?.pageNumber;
   let primarySectionId = continuation?.sectionId ?? section.id;
   let primaryPageSetup = continuation?.pageSetup ?? section.pageSetup;
+  let prevPara: ParagraphBlock | null = null;
+  if (pageBlocks.length > 0) {
+    const tailBlock = pageBlocks[pageBlocks.length - 1];
+    if (tailBlock?.kind === 'paragraph') prevPara = tailBlock;
+  }
+
+  const pageHasBlocks = (): boolean => blocks.length > 0 || pageBlocks.length > 0;
 
   const finalizeSlice = (): void => {
     if (blocks.length === 0) return;
@@ -386,6 +404,7 @@ function paginateSection(
       footnoteIds: fnIds,
       ...(slicesOut !== undefined ? { slices: slicesOut } : {}),
     });
+    onDraftPushed?.();
     pageBlocks = [];
     mergedSlices = [];
     blocks = [];
@@ -394,6 +413,7 @@ function paginateSection(
     fnIds = [];
     primarySectionId = section.id;
     primaryPageSetup = section.pageSetup;
+    prevPara = null;
   };
 
   /** Footnote ids (known to the document, not yet on the page) with their reserved height. */
@@ -408,22 +428,38 @@ function paginateSection(
     return { ids, height };
   };
 
+  const contextualReduction = (block: BlockNode, prev: ParagraphBlock | null): number => {
+    if (
+      block.kind === 'paragraph' &&
+      prev !== null &&
+      block.style.contextualSpacing === true &&
+      block.styleId !== undefined &&
+      block.styleId === prev.styleId
+    ) {
+      return ((prev.style.spaceAfterPt ?? 0) + (block.style.spaceBeforePt ?? 0)) * layout.verticalScale;
+    }
+    return 0;
+  };
+
   const commit = (block: BlockNode, h: number, ids: readonly string[], idsHeight: number): void => {
     blocks.push(block);
     used += h;
     fnUsed += idsHeight;
     fnIds = fnIds.concat(ids);
+    prevPara = block.kind === 'paragraph' ? block : null;
   };
 
   const MAX_PARAGRAPH_SPLITS = 512;
 
-  const placeAtomic = (block: BlockNode, h: number): void => {
+  const placeAtomic = (block: BlockNode, rawH: number): void => {
     const refs: string[] = [];
     collectBlockFootnotes(block, refs);
     if (pending) flush();
+    let h = Math.max(0, rawH - contextualReduction(block, prevPara));
     let fresh = freshFootnotes(refs, new Set(fnIds));
-    if (blocks.length > 0 && used + fnUsed + h + fresh.height > contentH) {
+    if (pageHasBlocks() && used + fnUsed + h + fresh.height > contentH) {
       flush();
+      h = rawH;
       fresh = freshFootnotes(refs, new Set(fnIds));
     }
     commit(block, h, fresh.ids, fresh.height);
@@ -450,16 +486,17 @@ function paginateSection(
 
     while (true) {
       if (pending) flush();
-      const h = blockH(work);
+      const rawH = blockH(work);
+      const h = Math.max(0, rawH - contextualReduction(work, prevPara));
       if (paragraphFits(work, h)) {
         commitParagraph(work, h);
         return;
       }
 
-      const wasEmpty = blocks.length === 0;
+      const wasEmpty = !pageHasBlocks();
       if (work.pagination.keepLines === true) {
         if (wasEmpty) {
-          placeAtomic(work, h);
+          placeAtomic(work, rawH);
           return;
         }
         flush();
@@ -467,14 +504,15 @@ function paginateSection(
       }
 
       const lineHeights = measure.measureParagraphLineHeightsPt(work, layout.colWidth);
-      const spaceBefore = (work.style.spaceBeforePt ?? 0) * layout.verticalScale;
+      const ctxRed = contextualReduction(work, prevPara);
+      const spaceBefore = Math.max(0, (work.style.spaceBeforePt ?? 0) * layout.verticalScale - ctxRed);
       const remainingForLines = contentH - used - fnUsed - spaceBefore;
-      const scaledLineHeights = lineHeights.map((h) => h * layout.verticalScale);
+      const scaledLineHeights = lineHeights.map((lh) => lh * layout.verticalScale);
       const k = planParagraphSplit(scaledLineHeights, remainingForLines, work.pagination);
 
       if (k <= 0 || k >= lineHeights.length) {
         if (wasEmpty) {
-          placeAtomic(work, h);
+          placeAtomic(work, rawH);
           return;
         }
         flush();
@@ -487,7 +525,7 @@ function paginateSection(
         const pieces = splitParagraphAtLines(work, tryK, lineHeights.length);
         if (pieces === null) continue;
         const [head, tail] = pieces;
-        const headH = blockH(head);
+        const headH = Math.max(0, blockH(head) - contextualReduction(head, prevPara));
         if (paragraphFits(head, headH)) {
           placed = { head, tail };
           break;
@@ -495,7 +533,7 @@ function paginateSection(
       }
       if (placed === null) {
         if (wasEmpty) {
-          placeAtomic(work, h);
+          placeAtomic(work, rawH);
           return;
         }
         flush();
@@ -504,23 +542,24 @@ function paginateSection(
 
       splits++;
       if (splits > MAX_PARAGRAPH_SPLITS) {
-        placeAtomic(work, h);
+        placeAtomic(work, rawH);
         return;
       }
 
-      commitParagraph(placed.head, blockH(placed.head));
+      commitParagraph(placed.head, Math.max(0, blockH(placed.head) - contextualReduction(placed.head, prevPara)));
       flush();
       work = placed.tail;
     }
   };
 
   const placeTable = (table: TableBlock): void => {
+    const colWidths = resolveTableColumnWidths(table, layout.contentW);
     const rows = table.rows;
     let headerCount = 0;
     while (headerCount < rows.length && rows[headerCount]!.isHeader) headerCount++;
     const headers = rows.slice(0, headerCount);
     const body = rows.slice(headerCount);
-    const rowH = rows.map((r) => sane(measure.measureTableRowHeightPt(r, table.columnWidthsPt)));
+    const rowH = rows.map((r) => sane(measure.measureTableRowHeightPt(r, colWidths)));
     const rowRefs = rows.map((r) => {
       const refs: string[] = [];
       collectRowFootnotes(r, refs);
@@ -562,7 +601,7 @@ function paginateSection(
         taken++;
       }
       if (taken === 0) {
-        if (blocks.length > 0) {
+        if (pageHasBlocks()) {
           flush();
           continue;
         }
@@ -597,15 +636,29 @@ function paginateSection(
   };
 
   const anchorHeight = (block: BlockNode): number => {
-    if (block.kind !== 'table') return blockH(block);
-    let hc = 0;
-    while (hc < block.rows.length && block.rows[hc]!.isHeader) hc++;
-    const n = Math.min(block.rows.length, hc + 1);
-    let h = 0;
-    for (let i = 0; i < n; i++) {
-      h += sane(measure.measureTableRowHeightPt(block.rows[i]!, block.columnWidthsPt));
+    if (block.kind === 'table') {
+      const colWidths = resolveTableColumnWidths(block, layout.contentW);
+      let hc = 0;
+      while (hc < block.rows.length && block.rows[hc]!.isHeader) hc++;
+      const n = Math.min(block.rows.length, hc + 1);
+      let h = 0;
+      for (let i = 0; i < n; i++) {
+        h += sane(measure.measureTableRowHeightPt(block.rows[i]!, colWidths));
+      }
+      return h;
     }
-    return h;
+    if (block.kind === 'paragraph' && block.pagination.keepLines !== true) {
+      const lineHeights = measure.measureParagraphLineHeightsPt(block, layout.colWidth);
+      const minLines = block.pagination.widowControl === false ? 1 : 2;
+      const canSplit =
+        block.pagination.widowControl === false ? lineHeights.length >= 2 : lineHeights.length >= 4;
+      if (canSplit) {
+        let h = block.style.spaceBeforePt ?? 0;
+        for (let li = 0; li < minLines; li++) h += sane(lineHeights[li]!);
+        return h * layout.verticalScale;
+      }
+    }
+    return blockH(block);
   };
 
   const items = expandBlocks(section.blocks);
@@ -633,14 +686,21 @@ function paginateSection(
       if (first.pagination.pageBreakBefore === true) pending = true;
       if (chain.length > 1) {
         const refs: string[] = [];
-        let h = 0;
+        let hereH = 0;
+        let freshH = 0;
+        let simHerePrev = prevPara;
+        let simFreshPrev: ParagraphBlock | null = null;
         chain.forEach((b, n) => {
-          h += n === chain.length - 1 ? anchorHeight(b) : blockH(b);
+          const raw = n === chain.length - 1 ? anchorHeight(b) : blockH(b);
+          hereH += Math.max(0, raw - contextualReduction(b, simHerePrev));
+          freshH += Math.max(0, raw - contextualReduction(b, simFreshPrev));
+          simHerePrev = b.kind === 'paragraph' ? b : null;
+          simFreshPrev = b.kind === 'paragraph' ? b : null;
           collectBlockFootnotes(b, refs);
         });
-        const onFresh = h + freshFootnotes(refs, new Set()).height;
-        const here = h + freshFootnotes(refs, new Set(fnIds)).height;
-        if (onFresh <= contentH && blocks.length > 0 && !pending && used + fnUsed + here > contentH) {
+        const onFresh = freshH + freshFootnotes(refs, new Set()).height;
+        const here = hereH + freshFootnotes(refs, new Set(fnIds)).height;
+        if (onFresh <= contentH && pageHasBlocks() && !pending && used + fnUsed + here > contentH) {
           pending = true;
         }
       }
@@ -654,6 +714,54 @@ function paginateSection(
   flush();
 }
 
+function runPaginate(
+  doc: FlowDocumentIR,
+  measure: MeasureAdapter,
+  options?: PaginateOptions,
+): PaginatedDocumentIR {
+  const drafts: DraftPage[] = [];
+  const numbering: Numbering = { next: 1 };
+  const onPage = options?.onPage;
+  let emittedCount = 0;
+
+  const emitUpTo = (limit: number): void => {
+    if (onPage === undefined) return;
+    while (emittedCount < limit) {
+      const draft = drafts[emittedCount]!;
+      onPage({ ...draft, totalPages: drafts.length });
+      emittedCount++;
+    }
+  };
+  const onDraftPushed = (): void => {
+    emitUpTo(Math.max(0, drafts.length - 1));
+  };
+
+  for (let sectionIndex = 0; sectionIndex < doc.sections.length; sectionIndex++) {
+    const section = doc.sections[sectionIndex]!;
+    const continuation = tryContinuousContinuation(drafts, section, measure, doc);
+    applySectionBreakParity(
+      sectionIndex,
+      section,
+      numbering,
+      drafts,
+      continuation !== null,
+      onDraftPushed,
+    );
+    paginateSection(doc, section, measure, drafts, numbering, continuation, onDraftPushed);
+
+    const nextSection = doc.sections[sectionIndex + 1];
+    if (nextSection === undefined || !canContinuousContinue(drafts[drafts.length - 1], nextSection)) {
+      emitUpTo(drafts.length);
+    }
+  }
+  emitUpTo(drafts.length);
+
+  const totalPages = drafts.length;
+  const pages: PaginatedPage[] = drafts.map((d) => ({ ...d, totalPages }));
+  const contentPageCount = pages.filter((p) => p.blocks.length > 0).length;
+  return { source: doc, pages, contentPageCount };
+}
+
 /**
  * Splits a flow document into physical pages. Pure and DOM-free: all geometry comes from the
  * injected {@link MeasureAdapter}. Paragraphs split at line boundaries (keepLines, widowControl)
@@ -661,16 +769,22 @@ function paginateSection(
  * split between rows (rows are never divided, so `cantSplit` always holds) and repeat their
  * leading `isHeader` rows on every continuation page.
  */
-export function paginateDocument(doc: FlowDocumentIR, measure: MeasureAdapter): PaginatedDocumentIR {
-  const drafts: DraftPage[] = [];
-  const numbering: Numbering = { next: 1 };
-  for (let sectionIndex = 0; sectionIndex < doc.sections.length; sectionIndex++) {
-    const section = doc.sections[sectionIndex]!;
-    const continuation = tryContinuousContinuation(drafts, section, measure, doc);
-    applySectionBreakParity(sectionIndex, section, numbering, drafts, continuation !== null);
-    paginateSection(doc, section, measure, drafts, numbering, continuation);
-  }
-  const totalPages = drafts.length;
-  const pages: PaginatedPage[] = drafts.map((d) => ({ ...d, totalPages }));
-  return { source: doc, pages };
+export function paginateDocument(
+  doc: FlowDocumentIR,
+  measure: MeasureAdapter,
+  options?: PaginateOptions,
+): PaginatedDocumentIR {
+  return runPaginate(doc, measure, options);
+}
+
+/**
+ * Incremental / streaming variant of {@link paginateDocument} that invokes `options.onPage` as each
+ * page is finalized while returning the exact same deterministic {@link PaginatedDocumentIR}.
+ */
+export function paginateDocumentIncremental(
+  doc: FlowDocumentIR,
+  measure: MeasureAdapter,
+  options?: PaginateOptions & { readonly onPage?: (page: PaginatedPage) => void },
+): PaginatedDocumentIR {
+  return runPaginate(doc, measure, options);
 }

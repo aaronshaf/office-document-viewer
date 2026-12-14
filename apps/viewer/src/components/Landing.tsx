@@ -56,6 +56,8 @@ export const SAMPLE_DOCUMENTS = [
 export interface LandingProps {
   readonly error: string | null;
   readonly loadingLabel: string | null;
+  readonly loadingProgress: number | null;
+  readonly loadingProgressDetail: string | null;
   readonly onOpenFile: (file: File) => void;
   readonly onOpenRemote: (raw: string) => void;
   readonly display: UseDisplayPreferences;
@@ -95,6 +97,8 @@ function SampleButton({ sample, busy, onOpen }: SampleButtonProps) {
 export function Landing({
   error,
   loadingLabel,
+  loadingProgress,
+  loadingProgressDetail,
   onOpenFile,
   onOpenRemote,
   display,
@@ -202,7 +206,25 @@ export function Landing({
         {loadingLabel !== null && (
           <div role="status" aria-live="polite" className={styles.status}>
             <span className={styles.spinner} aria-hidden="true" />
-            {loadingLabel}
+            <div className={styles.loadingStatusBody}>
+              <span>{loadingLabel}</span>
+              {loadingProgress !== null && (
+                <div
+                  className={styles.parseProgress}
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(loadingProgress * 100)}
+                  aria-label="Opening document"
+                  title={loadingProgressDetail ?? undefined}
+                >
+                  <div
+                    className={styles.parseProgressFill}
+                    style={{ width: `${Math.round(loadingProgress * 100)}%` }}
+                  />
+                </div>
+              )}
+            </div>
           </div>
         )}
 

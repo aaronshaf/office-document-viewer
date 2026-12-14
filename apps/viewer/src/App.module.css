@@ -348,6 +348,27 @@
   font-weight: 550;
 }
 
+.loadingStatusBody {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.parseProgress {
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--color-accent) 18%, transparent);
+  overflow: hidden;
+}
+
+.parseProgressFill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+  transition: width 200ms ease;
+}
+
 .spinner {
   width: 18px;
   height: 18px;
@@ -1962,6 +1983,109 @@ button[data-integrity-grade='degraded'] .integrityDot {
   background: #fecaca;
   color: #7f1d1d;
   font-weight: 600;
+}
+
+.diffBlockActive {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.diffChangeNav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.diffChangeCounter {
+  font-variant-numeric: tabular-nums;
+  min-width: 7rem;
+  text-align: center;
+}
+
+.diffSplitPane {
+  display: grid;
+  gap: 8px;
+}
+
+.diffSplitHeaders {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-surface);
+  padding: 4px 0;
+}
+
+.diffSplitRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.diffSplitCol {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.diffSplitEmpty {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.diffTableCompact {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.diffTableCompact td {
+  border: 1px solid var(--color-border);
+  padding: 3px 6px;
+  vertical-align: top;
+}
+
+.xrefPreview {
+  position: fixed;
+  z-index: 45;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+}
+
+.xrefPreviewLabel {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  margin-bottom: 4px;
+}
+
+.xrefPreviewSnippet {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--color-text);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
 }
 
 /* Compare manuscripts in Dark: deep tinted blocks with light ink (>= 7:1) and luminous change marks. */

@@ -49,7 +49,7 @@ export interface UpstreamManifest {
 
 /** Suites out of scope for ODV (document & presentation viewer; spreadsheets are intentionally excluded). */
 function isExcludedSuite(file: string): boolean {
-  return file.startsWith('spreadsheet-');
+  return file.startsWith('spreadsheet-') || file === 'formula-semantics.json';
 }
 
 function sha256OfBytes(bytes: Uint8Array): string {

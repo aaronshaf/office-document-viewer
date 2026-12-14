@@ -17,6 +17,8 @@ import {
 } from './html.js';
 
 export type { OdvTheme } from './css.js';
+export { exportSelfContainedHtml } from './exportHtml.js';
+export type { ArchivalHtmlOptions } from './exportHtml.js';
 export { getBaseStylesheet } from './css.js';
 export { renderChartToSvg } from './chart.js';
 export { AssetRegistry } from './assets.js';

@@ -1,16 +1,16 @@
 # `office-format-facts` Comprehensive Compliance Matrix
 
-- **Upstream facts snapshot:** `aaronshaf/office-format-facts` @ `be721271092d` (Round 17 Lean guardrails, CC0-1.0)
-- **Viewer scope:** Wordprocessing (`.docx`, `.odt`) and Presentations (`.pptx`, `.odp`). Spreadsheets (`.xlsx`, `.ods`, `spreadsheet-*.json`) are intentionally out of scope.
+- **Upstream facts snapshot:** `aaronshaf/office-format-facts` @ `c6a9f7ed7ce7` (Round 20 presentation transitions & slide links, CC0-1.0)
+- **Viewer scope:** Wordprocessing (`.docx`, `.odt`) and Presentations (`.pptx`, `.odp`). Spreadsheets (`.xlsx`, `.ods`, `spreadsheet-*.json`, `formula-semantics.json`) are intentionally out of scope.
 - **Verification gates:**
   - `pnpm sync:facts --check` — SHA-256 verification of all vendored files against `UPSTREAM.json`
-  - `pnpm validate:facts` — **24/24** viewer-scope Lean conformance suites, **174/174** vectors passing through real ODV parsers/renderers (`ViewerOracle`)
-  - `tools/validation/tests/factsCorpusParity.test.ts` — **73/73** vendored fixtures (**28** paired DOCX↔ODT `t01–t28`, **4** paired PPTX↔ODP `p01–p04`, **9** Alloy counterexamples)
-  - `pnpm validate:spec` — **90/90** executable ECMA-376 & ODF 1.3 conformance clauses
+  - `pnpm validate:facts` — **25/25** viewer-scope Lean conformance suites, **190/190** vectors passing through real ODV parsers/renderers (`ViewerOracle`)
+  - `tools/validation/tests/factsCorpusParity.test.ts` — **76/76** vendored fixtures (**28** paired DOCX↔ODT `t01–t28`, **5** paired PPTX↔ODP `p01–p05`, **10** Alloy counterexamples)
+  - `pnpm validate:spec` — **96/96** executable ECMA-376 & ODF 1.3 conformance clauses
 
 ---
 
-## 1. Vendored Lean Conformance Suites (24/24 — 174/174 Vectors)
+## 1. Vendored Lean Conformance Suites (25/25 — 190/190 Vectors)
 
 | # | Suite | Vectors | Primary ODV Verification Surface | Status |
 |---|---|---:|---|---|
@@ -24,29 +24,30 @@
 | 8 | `links-notes.json` | 7 | External/internal `w:hyperlink`, internal `_`-prefixed bookmark filter, footnote/endnote separators & `w:footnotePr` restart | PASS |
 | 9 | `markup-compat.json` | 10 | OOXML `mc:AlternateContent` allowlist `Requires` matching, first-fallback & no-fallback handling, ODF `office:process-content` | PASS |
 | 10 | `math-equations.json` | 8 | OMML→MathML (`m:f`, `m:sSup`, `m:fPr/@type`), reverse tag mapping, paren balance | PASS |
-| 10 | `numbering.json` | 5 | `w:start` / `w:startOverride` (including `0`), ODT list nesting depth, counter progression | PASS |
-| 11 | `opc.json` | 6 | `isValidPartName`, `partNamesEquivalent`, duplicate relationship ID detection | PASS |
-| 12 | `page-layout.json` | 7 | Page content box twips, `w:evenAndOddHeaders` + `w:titlePg` slot selection, section header inheritance | PASS |
-| 13 | `paragraph-layout.json` | 9 | `w:ind` (`left`/`firstLine`/`hanging`), `w:spacing` (`auto`/`exact`/`atLeast`), OOXML collapse vs ODF additive spacing, `w:jc` | PASS |
-| 14 | `presentation-slides.json` | 6 | Hundredth-pt font size, slide → layout → master inheritance chain, placeholder type mapping | PASS |
-| 15 | `revisions-comments.json` | 5 | `RevisionViewMode` (`final`/`original`/`all-markup`) and comment range balance | PASS |
-| 16 | `security-packaging.json` | 10 | OLE2 encrypted container rejection, ODF manifest encryption classification, zero external media fetch, ZIP path safety | PASS |
-| 17 | `settings-metadata.json` | 9 | 5-tier style cascade (`docDefaults` → table → paragraph → char → direct), `w:defaultTabStop`, `compatibilityMode`, `w:zoom` | PASS |
-| 18 | `style-resolution.json` | 6 | `w:basedOn` cycle termination and toggle XOR across paragraph/character/direct runs | PASS |
-| 19 | `tables-advanced.json` | 9 | `w:tcBorders` vs `w:tblBorders`, `w:trHeight` (`exact`/`atLeast`/`auto`), contiguous `w:tblHeader` prefix, `w:tblLook` precedence | PASS |
-| 20 | `tables.json` | 5 | `w:gridSpan` clamping, row slot totals, `w:vMerge` (`restart`/`continue`/omitted) | PASS |
-| 21 | `tabs-breaks.json` | 7 | Custom/cleared `w:tabs` + `w:defaultTabStop`, ODF `<text:s text:c>`, `w:br/@w:type` | PASS |
-| 22 | `theme-colors.json` | 9 | `p:clrMap` logical slot mapping (`bg1→lt1`), DrawingML `a:tint`/`a:shade` clamping, `a:gradFill` stop clamping | PASS |
-| 23 | `units.json` | 7 | `halfPointsToPt`, `twipsToPt`, strict `ST_OnOff` lexical space | PASS |
+| 11 | `numbering.json` | 5 | `w:start` / `w:startOverride` (including `0`), ODT list nesting depth, counter progression | PASS |
+| 12 | `opc.json` | 12 | Round 18 strict `isValidPartName`, `partNamesEquivalent`, duplicate relationship IDs, `parseContentTypes` + `resolveContentType` (`Override` & dotfile defaults) | PASS |
+| 13 | `page-layout.json` | 7 | Page content box twips, `w:evenAndOddHeaders` + `w:titlePg` slot selection, section header inheritance | PASS |
+| 14 | `paragraph-layout.json` | 9 | `w:ind` (`left`/`firstLine`/`hanging`), `w:spacing` (`auto`/`exact`/`atLeast`), OOXML collapse vs ODF additive spacing, `w:jc` | PASS |
+| 15 | `presentation-slides.json` | 6 | Hundredth-pt font size, slide → layout → master inheritance chain, placeholder type mapping | PASS |
+| 16 | `presentation-transitions.json` | 10 | Slide transition speed (`fast`/`med`/`slow`), `p:sldSz` aspect ratios (`16:9`/`4:3`/`custom`), SMIL click groups & slide-jump actions | PASS |
+| 17 | `revisions-comments.json` | 5 | `RevisionViewMode` (`final`/`original`/`all-markup`) and comment range balance | PASS |
+| 18 | `security-packaging.json` | 10 | OLE2 encrypted container rejection, ODF manifest encryption classification, zero external media fetch, ZIP path safety | PASS |
+| 19 | `settings-metadata.json` | 9 | 5-tier style cascade (`docDefaults` → table → paragraph → char → direct), `w:defaultTabStop`, `compatibilityMode`, `w:zoom` | PASS |
+| 20 | `style-resolution.json` | 6 | `w:basedOn` cycle termination and toggle XOR across paragraph/character/direct runs | PASS |
+| 21 | `tables-advanced.json` | 9 | `w:tcBorders` vs `w:tblBorders`, `w:trHeight` (`exact`/`atLeast`/`auto`), contiguous `w:tblHeader` prefix, `w:tblLook` precedence | PASS |
+| 22 | `tables.json` | 5 | `w:gridSpan` clamping, row slot totals, `w:vMerge` (`restart`/`continue`/omitted) | PASS |
+| 23 | `tabs-breaks.json` | 7 | Custom/cleared `w:tabs` + `w:defaultTabStop`, ODF `<text:s text:c>`, `w:br/@w:type` | PASS |
+| 24 | `theme-colors.json` | 9 | `p:clrMap` logical slot mapping (`bg1→lt1`), DrawingML `a:tint`/`a:shade` clamping, `a:gradFill` stop clamping | PASS |
+| 25 | `units.json` | 7 | `halfPointsToPt`, `twipsToPt`, strict `ST_OnOff` lexical space | PASS |
 
 ---
 
-## 2. Vendored Cross-Format Corpus & Alloy Counterexamples (73/73)
+## 2. Vendored Cross-Format Corpus & Alloy Counterexamples (76/76)
 
 - **Paired DOCX ↔ ODT (`t01`–`t28`, 56 files):** All 28 pairs parse with `grade === 'verified'`, `0` IR violations, matching section/orientation/text parity, and clean page-sheet + paginated HTML rendering (including `t20` decorations/borders, `t21` tracked changes/comments, `t24` columns/BiDi/SDT, `t25` advanced tables, `t26` docDefaults/metadata, `t27` OMML↔MathML equations, and `t28` MCE AlternateContent ↔ ODF `office:process-content`).
-- **Paired PPTX ↔ ODP (`p01`–`p04`, 8 files):** All 4 pairs parse `verified` with `0` IR violations and exact rendered text parity across slides and speaker notes (`p01` title/bullets, `p02` speaker notes, `p03` grouped shapes + slide table, `p04` theme colors + gradients).
-- **Alloy Counterexamples (9 files):**
-  - 7 DOCX malformed/dangling fixtures (`alloy-dangling-comment`, `alloy-dangling-footnote`, `alloy-dup-fallback`, `alloy-dup-relids`, `alloy-lonely-bookmark`, `alloy-missing-header-target`, `alloy-missing-theme`) parse safely without crashing and with `0` IR violations.
+- **Paired PPTX ↔ ODP (`p01`–`p05`, 10 files):** All 5 pairs parse `verified` with `0` IR violations and exact rendered text parity across slides and speaker notes (`p01` title/bullets, `p02` speaker notes, `p03` grouped shapes + slide table, `p04` theme colors + gradients, `p05` slide transitions, sizes & slide links).
+- **Alloy Counterexamples (10 files):**
+  - 7 DOCX malformed/dangling fixtures (`alloy-dangling-comment`, `alloy-dangling-footnote`, `alloy-dup-fallback`, `alloy-dup-relids`, `alloy-lonely-bookmark`, `alloy-missing-header-target`, `alloy-missing-theme`) plus 1 PPTX (`alloy-dangling-slide-jump.pptx`) parse safely without crashing and with `0` IR violations.
   - `pptx/alloy-dangling-slide.pptx` emits a `MISSING_PART` warning instead of crashing and produces `0` IR violations.
   - `docx/alloy-traversal-part.docx` is rejected with `DocumentParseError` (`code === 'UNSAFE_PATH'`).
 
@@ -87,7 +88,15 @@
 25. **TOC hyperlink flex dot-leaders (`html/inlines.ts`, `css.ts`):** Recursively detects tab leaders inside `<w:hyperlink>` and applies `.odv-link-tab-leader` (`display: flex; width: 100%; text-decoration: none`) so TOC dot/hyphen/underscore leaders stretch full width with flush-right page numbers.
 26. **Custom list alignment (`html/blocks.ts`, `css.ts`):** Removes double indentation on nested `.odv-list-custom` lists by positioning `.odv-list-row` via `padding-inline-start` + `.odv-list-marker` `min-width` from OOXML `w:ind` left/hanging geometry and stripping duplicate indent from the inner `<p>`.
 27. **Empty decorative textbox guard (`html/blocks.ts`):** Suppresses blank fallback card chrome for whitespace-only `odv-textbox` groups that have no explicit fill or border.
-28. **Academic thesis rendering polish (`html.ts`, `inlines.ts`, `css.ts`, `App.module.css`):** Resets `text-indent: 0` on `.odv-math`, locks `.odv-line-numbered::before` to uniform `8.5pt` tabular numerals in the left margin, renders legacy non-browser WMF/EMF/TIFF images as accessible `.odv-image-placeholder` figures instead of broken `<img>` tags, omits empty whitespace-only `.odv-header`/`.odv-footer` divider rules, and fixes CSS Grid `min-width: 0` outline ellipsis truncation + toolbar find placeholder.
+28. **Academic thesis rendering polish (`html.ts`, `inlines.ts`, `css.ts`, `App.module.css`):** Resets `text-indent: 0` on `.odv-math`, locks `.odv-line-numbered::before` to uniform `8.5pt` tabular numerals in the left margin, renders unparseable/corrupt legacy WMF/EMF/TIFF images as accessible `.odv-image-placeholder` figures instead of broken `<img>` tags, omits empty whitespace-only `.odv-header`/`.odv-footer` divider rules, and fixes CSS Grid `min-width: 0` outline ellipsis truncation + toolbar find placeholder.
+
+### Wave A1–A3 & Round 18–19 Enhancements
+29. **WMF/EMF → SVG transcoder (`metafileToSvg.ts`, `drawing.ts`):** Zero-dependency, bounds-checked WMF/EMF GDI vector transcoder emits sanitized `image/svg+xml` assets for DrawingML, VML, and OLE preview images, while corrupt/unparseable metafiles retain original bytes and fall back to `.odv-image-placeholder`.
+30. **Round 18 OPC hardening (`opc.ts`):** Enforces strict part-name rules (rejecting trailing `.`, spaces, backslashes, and `%2F`/`%5C`) and `resolveContentType` precedence (case-insensitive `Override` beats `Default`; dotfiles like `/_rels/.rels` resolve via extension `rels`).
+31. **MathML → LaTeX & Speech (`mathLatex.ts`):** Converts Presentation MathML into clean LaTeX (`mathMlToLatex`) and screen-reader spoken English (`mathMlToSpeech`) with a total, non-throwing guard on malformed input.
+32. **Table-aware diff & CSP redline HTML (`diffDocuments.ts`):** Tracks `blockKind: 'table'` and row-level `tableRows` statuses (`unchanged`/`modified`/`added`/`removed`) in `diffFlowDocuments`, and exports XSS-escaped, CSP-locked HTML reports with `<ins>`/`<del>` redlines via `exportDiffToHtmlReport`.
+33. **Paginator calibration, streaming & parse progress (`packages/paginator/`, `packages/core/`):** Adds `contentPageCount` excluding synthetic parity blanks (e.g., 39 content pages vs 56 total on `ucl-thesis-template.docx`), `paginateDocumentIncremental` page-by-page streaming, table/CJK heuristic calibration, and `parseDocumentWithProgress` (`unzip` → `detect` → `parse` → `complete`).
+34. **Visual SSIM parity gate (`tools/validation/src/visual/ssim.ts`, `runVisualDiff.ts`):** Adds structural similarity (`SSIM`) perceptual scoring alongside pixel diffing in the visual parity suite.
 
 ---
 

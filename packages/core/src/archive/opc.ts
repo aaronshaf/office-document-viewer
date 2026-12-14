@@ -18,16 +18,60 @@ export interface ContentTypes {
 export const CONTENT_TYPES_PART = '[Content_Types].xml';
 
 /**
- * Validates an OPC part name per ECMA-376 Part 2 §9.1.1.1:
- * starts with `/`, has at least one non-empty segment, no trailing `/` or `//`,
- * and no `.` or `..` segments.
+ * Validates an OPC part name per ECMA-376 Part 2 §9.1.1.1 (Round 18 strict profile):
+ * starts with `/`, has at least one non-empty segment, no trailing `/` or `//`, no `.` or `..` segments,
+ * no segment ending with `.`, no spaces, backslashes or control characters, only well-formed percent-encoding,
+ * and no percent-encoded `/` or `\` (`%2F`, `%5C`, in either case).
  */
 export function isValidPartName(name: string): boolean {
   if (!name.startsWith('/')) return false;
+  for (let i = 0; i < name.length; i++) {
+    const c = name.charCodeAt(i);
+    if (c <= 0x20 || c === 0x7f || c === 0x5c) return false; // control chars, space, backslash
+    if (c === 0x25) {
+      // '%' must introduce exactly two hex digits
+      const hex = name.slice(i + 1, i + 3);
+      if (!/^[0-9a-fA-F]{2}$/.test(hex)) return false;
+      const upper = hex.toUpperCase();
+      if (upper === '2F' || upper === '5C') return false;
+      i += 2;
+    }
+  }
   return name
     .slice(1)
     .split('/')
-    .every((seg) => seg.length > 0 && seg !== '.' && seg !== '..');
+    .every((seg) => seg.length > 0 && seg !== '.' && seg !== '..' && !seg.endsWith('.'));
+}
+
+const lowercaseOverrideCache = new WeakMap<ReadonlyMap<string, string>, Map<string, string>>();
+
+function lowercaseOverrides(overrides: ReadonlyMap<string, string>): ReadonlyMap<string, string> {
+  let cached = lowercaseOverrideCache.get(overrides);
+  if (cached === undefined || cached.size > overrides.size) {
+    cached = new Map();
+    for (const [key, value] of overrides) {
+      const k = (key.startsWith('/') ? key.slice(1) : key).toLowerCase();
+      if (!cached.has(k)) cached.set(k, value);
+    }
+    lowercaseOverrideCache.set(overrides, cached);
+  }
+  return cached;
+}
+
+/**
+ * Resolves the content type of an OPC part (ECMA-376 Part 2 §10.1.2.2.3): a case-insensitive `Override` match
+ * on the part name wins; otherwise the `Default` for the lower-cased extension after the LAST `.` of the final
+ * segment (a dotfile such as `/_rels/.rels` has extension `rels`).
+ */
+export function resolveContentType(contentTypes: ContentTypes, partName: string): string | undefined {
+  const normalized = (partName.startsWith('/') ? partName : `/${partName}`).toLowerCase();
+  const override = lowercaseOverrides(contentTypes.overrides).get(normalized.slice(1));
+  if (override !== undefined) return override;
+  const lastSlash = normalized.lastIndexOf('/');
+  const segment = normalized.slice(lastSlash + 1);
+  const dot = segment.lastIndexOf('.');
+  if (dot === -1 || dot === segment.length - 1) return undefined;
+  return contentTypes.defaults.get(segment.slice(dot + 1));
 }
 
 /** ASCII case-insensitive OPC part-name equivalence (ECMA-376 Part 2 §9.1.1.1). */

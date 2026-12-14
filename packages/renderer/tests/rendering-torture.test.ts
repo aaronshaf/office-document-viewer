@@ -559,7 +559,7 @@ describe('rendering torture suite', () => {
       ]),
     ]);
     const { html } = renderDocumentToHtml(doc);
-    expect(html).toContain('<span class="odv-math odv-math-block" role="math" aria-label="1/2">');
+    expect(html).toContain('<span class="odv-math odv-math-block" role="math" aria-label="1 over 2">');
     expect(html).toContain('<mfrac><mn>1</mn><mn>2</mn></mfrac>');
   });
 

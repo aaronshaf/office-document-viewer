@@ -7,7 +7,7 @@ import {
   type OfficeDocumentIR,
   type RevisionViewMode,
 } from '@office-document-viewer/core';
-import { buildFontPlan } from '@office-document-viewer/renderer';
+import { buildFontPlan, exportSelfContainedHtml } from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
 import { formatApaCitation, formatBibTeX } from '../lib/citation';
 import {
@@ -44,6 +44,12 @@ export interface InspectorProps {
   readonly revisionMode?: RevisionViewMode;
   /** When true, tracked revisions appear in Markdown export (superseded by `revisionMode`). */
   readonly showMarkup?: boolean;
+  /** Reader highlights and notes to embed in archival HTML export. */
+  readonly readerNotes?: readonly {
+    readonly quote?: string;
+    readonly note: string;
+    readonly color?: string;
+  }[];
 }
 
 function safeExportBasename(title: string | undefined): string {
@@ -204,6 +210,7 @@ export function Inspector({
   integrity: providedIntegrity,
   revisionMode,
   showMarkup = false,
+  readerNotes,
 }: InspectorProps) {
   const effectiveRevisionMode: RevisionViewMode =
     revisionMode ?? (showMarkup ? 'all-markup' : 'final');
@@ -312,6 +319,23 @@ export function Inspector({
     URL.revokeObjectURL(url);
   }, [documentTitle, markdownForExport]);
 
+  const downloadArchivalHtml = useCallback(() => {
+    const html = exportSelfContainedHtml(doc, {
+      ...(documentTitle !== undefined ? { title: documentTitle } : {}),
+      mode: 'page-sheet',
+      theme: 'light',
+      revisionMode: effectiveRevisionMode,
+      ...(readerNotes !== undefined ? { notes: readerNotes } : {}),
+    });
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${safeExportBasename(documentTitle)}-archival.html`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }, [doc, documentTitle, effectiveRevisionMode, readerNotes]);
+
   const copyMarkdown = useCallback(async () => {
     if (markdownForExport === null) {
       return;
@@ -393,6 +417,14 @@ export function Inspector({
                     onClick={downloadMarkdown}
                   >
                     Export Markdown
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.buttonSecondary}`}
+                    data-testid="export-archival-html"
+                    onClick={downloadArchivalHtml}
+                  >
+                    Export Archival HTML
                   </button>
                   <button
                     type="button"

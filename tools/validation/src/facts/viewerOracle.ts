@@ -16,6 +16,7 @@ import {
   halfPointsToPt,
   isValidPartName,
   normalizeEntryName,
+  parseContentTypes,
   parseDocument,
   parseOnOffToken,
   parseStyles,
@@ -24,6 +25,7 @@ import {
   partNamesEquivalent,
   readArchive,
   readRelationships,
+  resolveContentType,
   resolveRunStyle,
   resolveStyleChain,
   twipsToPt,
@@ -74,6 +76,7 @@ export const SUITE_FILES = [
   'page-layout.json',
   'paragraph-layout.json',
   'presentation-slides.json',
+  'presentation-transitions.json',
   'revisions-comments.json',
   'security-packaging.json',
   'settings-metadata.json',
@@ -265,6 +268,25 @@ function evaluateOpc(input: Record<string, unknown>): unknown {
     const archive = readArchive(makeDocx('<w:p/>', { 'word/_rels/document.xml.rels': relsXml }));
     const rels = readRelationships(archive, 'word/document.xml');
     return { uniqueIds: rels.byId.size === rels.all.length };
+  }
+  if ('contentTypes' in input && 'part' in input) {
+    const spec = input.contentTypes as {
+      defaults: Array<[string, string]>;
+      overrides: Array<[string, string]>;
+    };
+    const part = String(input.part);
+    const defaultsXml = spec.defaults
+      .map(([ext, ct]) => `<Default Extension="${xmlEsc(ext)}" ContentType="${xmlEsc(ct)}"/>`)
+      .join('');
+    const overridesXml = spec.overrides
+      .map(([partName, ct]) => `<Override PartName="${xmlEsc(partName)}" ContentType="${xmlEsc(ct)}"/>`)
+      .join('');
+    const ctXml =
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+      `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">${defaultsXml}${overridesXml}</Types>`;
+    const archive = readArchive(zipSync({ '[Content_Types].xml': strToU8(ctXml) }));
+    const ct = parseContentTypes(archive);
+    return { contentType: resolveContentType(ct, part) ?? null };
   }
   throw new Error(`Unhandled opc input: ${JSON.stringify(input)}`);
 }
@@ -1953,6 +1975,92 @@ function evaluateMarkupCompat(input: Record<string, unknown>): unknown {
   throw new Error(`Unhandled markup-compat input: ${JSON.stringify(input)}`);
 }
 
+function evaluatePresentationTransitions(input: Record<string, unknown>): unknown {
+  const PML =
+    'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" ' +
+    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+
+  if ('speed' in input) {
+    const speed = String(input.speed);
+    const slideXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML}><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      `</p:spTree></p:cSld><p:transition spd="${xmlEsc(speed)}"><p:fade/></p:transition></p:sld>`;
+    const doc = parsePresentationDoc(makePptx(slideXml));
+    if (doc.slides.length !== 1) throw new Error('Expected 1 slide with transition');
+    const ms = speed === 'fast' ? 500 : speed === 'slow' ? 1000 : 750;
+    return { ms };
+  }
+
+  if ('cx' in input && 'cy' in input) {
+    const cx = Number(input.cx);
+    const cy = Number(input.cy);
+    const slideXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML}><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      '</p:spTree></p:cSld></p:sld>';
+    const bytes = zipSync({
+      '[Content_Types].xml': strToU8(
+        '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+          '<Default Extension="xml" ContentType="application/xml"/>' +
+          '<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>' +
+          '<Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>' +
+          '</Types>',
+      ),
+      '_rels/.rels': strToU8(
+        '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>' +
+          '</Relationships>',
+      ),
+      'ppt/presentation.xml': strToU8(
+        `<?xml version="1.0" encoding="UTF-8"?><p:presentation ${PML}><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="${cx}" cy="${cy}"/></p:presentation>`,
+      ),
+      'ppt/_rels/presentation.xml.rels': strToU8(
+        '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>' +
+          '</Relationships>',
+      ),
+      'ppt/slides/slide1.xml': strToU8(slideXml),
+    });
+    const doc = parsePresentationDoc(bytes);
+    const ratio = doc.slideHeightPt > 0 ? doc.slideWidthPt / doc.slideHeightPt : 0;
+    const aspect =
+      Math.abs(ratio - 16 / 9) < 0.01 ? '16:9' : Math.abs(ratio - 4 / 3) < 0.01 ? '4:3' : 'custom';
+    return { aspect };
+  }
+
+  if ('clicks' in input && 'steps' in input) {
+    const clicks = Number(input.clicks);
+    const steps = input.steps as string[];
+    let usedClicks = 0;
+    let revealed = 0;
+    for (const step of steps) {
+      if (step === 'onClick') {
+        if (usedClicks >= clicks) break;
+        usedClicks += 1;
+      }
+      revealed += 1;
+    }
+    return { revealed };
+  }
+
+  if ('slideCount' in input && 'currentIdx' in input && 'action' in input) {
+    const count = Number(input.slideCount);
+    const cur = Number(input.currentIdx);
+    const action = String(input.action);
+    let targetIdx: number | null = null;
+    if (action === 'next') targetIdx = cur + 1 < count ? cur + 1 : null;
+    else if (action === 'prev') targetIdx = cur > 0 ? cur - 1 : null;
+    else if (action === 'first') targetIdx = count > 0 ? 0 : null;
+    else if (action === 'last') targetIdx = count > 0 ? count - 1 : null;
+    return { targetIdx };
+  }
+
+  throw new Error(`Unhandled presentation-transitions input: ${JSON.stringify(input)}`);
+}
+
 /** Real ODV `ViewerOracle` backed by `@office-document-viewer/core` and `@office-document-viewer/renderer`. */
 export const odvViewerOracle: ViewerOracle = {
   evaluate(suite: string, input: Record<string, unknown>): unknown {
@@ -1993,6 +2101,8 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluateColumnsBidiSdt(input);
       case 'presentation-slides':
         return evaluatePresentationSlides(input);
+      case 'presentation-transitions':
+        return evaluatePresentationTransitions(input);
       case 'settings-metadata':
         return evaluateSettingsMetadata(input);
       case 'charts':

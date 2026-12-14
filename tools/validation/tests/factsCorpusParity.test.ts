@@ -390,14 +390,14 @@ describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t28)', () => {
   });
 });
 
-describe('office-format-facts: paired PPTX <-> ODP presentations (p01–p04)', () => {
+describe('office-format-facts: paired PPTX <-> ODP presentations (p01–p05)', () => {
   const presStems = readdirSync(ODP_DIR)
     .filter((f) => f.endsWith('.odp'))
     .map((f) => f.slice(0, -4))
     .sort();
 
-  it('has at least 4 paired PPTX/ODP fixtures', () => {
-    expect(presStems.length).toBeGreaterThanOrEqual(4);
+  it('has at least 5 paired PPTX/ODP fixtures', () => {
+    expect(presStems.length).toBeGreaterThanOrEqual(5);
   });
 
   for (const stem of presStems) {
@@ -500,6 +500,15 @@ describe('office-format-facts: Alloy counterexample fixtures', () => {
     expect(doc.kind).toBe('presentation');
     expect(collectIRViolations(doc)).toEqual([]);
     expect(doc.diagnostics.some((d) => d.severity === 'warning' && d.code === 'MISSING_PART')).toBe(true);
+    expect(computeDocumentIntegrity(doc).grade).not.toBe('degraded');
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+    expect(html.length).toBeGreaterThan(0);
+  });
+
+  it('pptx/alloy-dangling-slide-jump.pptx parses cleanly with 0 IR violations and safe HTML rendering', () => {
+    const doc = parseDocument(new Uint8Array(readFileSync(join(PPTX_DIR, 'alloy-dangling-slide-jump.pptx'))));
+    expect(doc.kind).toBe('presentation');
+    expect(collectIRViolations(doc)).toEqual([]);
     expect(computeDocumentIntegrity(doc).grade).not.toBe('degraded');
     const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
     expect(html.length).toBeGreaterThan(0);

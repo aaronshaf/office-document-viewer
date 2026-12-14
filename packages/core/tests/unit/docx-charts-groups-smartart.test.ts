@@ -568,10 +568,13 @@ describe('LibreOffice DOCX corpus (tools/validation/corpus/academic/lo-docx-*)',
     expect(computeDocumentIntegrity(doc).grade).toBe('verified');
   });
 
-  it('lo-docx-embedded-chart.docx records the legacy OLE EMF preview as info only', () => {
+  it('lo-docx-embedded-chart.docx transcodes the legacy OLE EMF preview to an SVG image instead of dropping it', () => {
     const doc = loadCorpus('lo-docx-embedded-chart.docx');
     expect(warnings(doc)).toEqual([]);
-    expect(doc.diagnostics.some((d) => d.severity === 'info' && d.code === 'LEGACY_OLE_OBJECT')).toBe(true);
+    expect(doc.diagnostics.some((d) => d.code === 'LEGACY_OLE_OBJECT')).toBe(false);
+    const image = inlines(doc).find((n) => n.kind === 'image');
+    expect(image).toBeDefined();
+    expect(doc.assets[(image as { assetId: string }).assetId]?.mimeType).toBe('image/svg+xml');
     expect(computeDocumentIntegrity(doc).grade).toBe('verified');
   });
 

@@ -56,6 +56,8 @@ export interface RenderContext {
   bodyLineNumbersActive: boolean;
   inHeaderFooter: boolean;
   tableCellDepth: number;
+  /** Monotonic count of tables rendered so far; yields deterministic header-cell ids (`t1-h0-0`). */
+  tableCounter: number;
 }
 
 export function createContext(
@@ -82,10 +84,21 @@ export function createContext(
     bodyLineNumbersActive: false,
     inHeaderFooter: false,
     tableCellDepth: 0,
+    tableCounter: 0,
   };
 }
 
 /** Scopes a context to one section so its §17.6.12 page-number format applies to PAGE / NUMPAGES fields. */
 export function withSectionPageNumberFormat(outerCtx: RenderContext, pageSetup: PageSetup): RenderContext {
-  return { ...outerCtx, pageNumberFormat: pageSetup.pageNumberFormat };
+  const scoped: RenderContext = { ...outerCtx, pageNumberFormat: pageSetup.pageNumberFormat };
+  // Keep the table counter shared with the outer context so ids stay unique across sections.
+  Object.defineProperty(scoped, 'tableCounter', {
+    get: () => outerCtx.tableCounter,
+    set: (value: number) => {
+      outerCtx.tableCounter = value;
+    },
+    enumerable: true,
+    configurable: true,
+  });
+  return scoped;
 }
