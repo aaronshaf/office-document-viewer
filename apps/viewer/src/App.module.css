@@ -446,8 +446,37 @@
 }
 
 .toolbarPrimary,
-.toolbarSecondary {
+.toolbarSecondary,
+.toolbarModeRow {
   display: contents;
+}
+
+.outlineTrigger {
+  order: 2;
+}
+
+.findGroup {
+  order: 3;
+}
+
+.toolbarDividerAfterFind {
+  order: 4;
+}
+
+.printTrigger {
+  order: 5;
+}
+
+.displayTrigger {
+  order: 6;
+}
+
+.revisionGroup {
+  order: 7;
+}
+
+.compareTrigger {
+  order: 8;
 }
 
 .inspectorTrigger {
@@ -937,15 +966,27 @@
   min-width: 0;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior-x: contain;
   scrollbar-gutter: stable;
   background: var(--color-bg);
   padding: 24px 24px 56px;
+}
+
+/* Lock vertical-only scroll when Fit-to-Width or unzoomed Reflow is active so touch never wobbles sideways. */
+.workspace[data-fit-width='true'],
+.workspace[data-render-mode='reflow']:not([data-zoom-over='true']) {
+  overflow-x: hidden;
+  touch-action: pan-y;
 }
 
 .zoomFrame {
   width: max-content;
   min-width: 100%;
   margin: 0 auto;
+}
+
+.zoomFrame[data-fit-width='true'] {
+  min-width: 0;
 }
 
 .stage {
@@ -957,6 +998,8 @@
 }
 
 /* Let sheet, paginated, and slide surfaces sit directly on the calm desk canvas without double framing. */
+.stage:global(.odv-mode-paginated),
+.stage:global(.odv-mode-page-sheet),
 .stage:has(:global(.odv-mode-paginated)),
 .stage:has(:global(.odv-mode-page-sheet)),
 .stage:has(:global(.odv-slide-stage)) {
@@ -964,10 +1007,20 @@
   box-shadow: none;
 }
 
+.stage:global(.odv-root),
+.stage:global(.odv-root.odv-theme-light),
+.stage:global(.odv-root.odv-theme-dark),
 .stage :global(.odv-root),
 .stage :global(.odv-root.odv-theme-light),
 .stage :global(.odv-root.odv-theme-dark) {
   --odv-surface-bg: transparent;
+}
+
+.stage:global(.odv-mode-reflow),
+.stage :global(.odv-mode-reflow) {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* ---------- Minimalist bottom status bar ---------- */
@@ -2482,7 +2535,7 @@ button[data-integrity-grade='degraded'] .integrityDot {
     overflow-x: clip;
   }
 
-  /* Compact two-row native app bar: Row 1 title + back + inspector, Row 2 scrollable ribbon. */
+  /* Non-scrolling stacked mobile chrome: Row 1 app bar, Row 2 layout/actions, Row 3 full-width find. */
   .toolbar {
     display: flex;
     flex-direction: column;
@@ -2496,32 +2549,29 @@ button[data-integrity-grade='degraded'] .integrityDot {
   .toolbarPrimary {
     display: flex;
     align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    padding: calc(4px + env(safe-area-inset-top)) 10px 4px;
+    gap: 4px;
+    min-height: 42px;
+    padding: calc(4px + env(safe-area-inset-top)) 8px 4px;
   }
 
   .toolbarSecondary {
     display: flex;
-    align-items: center;
-    flex-wrap: nowrap;
+    flex-direction: column;
+    align-items: stretch;
     gap: 6px;
-    padding: 5px 10px 6px;
+    padding: 6px 8px;
     border-top: 1px solid var(--color-border);
     background: var(--color-surface-subtle);
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
     max-width: 100%;
   }
 
-  .toolbarSecondary::-webkit-scrollbar {
-    display: none;
-  }
-
-  .toolbarSecondary > * {
-    flex: none;
+  .toolbarModeRow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 3px;
+    width: 100%;
   }
 
   .toolbarDivider,
@@ -2529,17 +2579,28 @@ button[data-integrity-grade='degraded'] .integrityDot {
     display: none;
   }
 
+  .outlineTrigger,
+  .findGroup,
+  .printTrigger,
+  .displayTrigger,
+  .revisionGroup,
+  .compareTrigger,
   .inspectorTrigger {
     order: 0;
+  }
+
+  .displayTrigger,
+  .inspectorTrigger {
     flex: none;
-    min-height: 34px;
-    padding: 4px 10px;
+    min-height: 32px;
+    padding: 4px 7px;
+    font-size: 0.78rem;
   }
 
   .backButton {
-    min-width: 34px;
-    min-height: 34px;
-    padding: 4px 8px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 4px 6px;
     font-size: 1rem;
   }
 
@@ -2550,39 +2611,54 @@ button[data-integrity-grade='degraded'] .integrityDot {
   .toolbarTitle {
     flex: 1 1 0;
     min-width: 0;
-    font-size: 0.9rem;
+    font-size: 0.875rem;
   }
 
-  .toolbarSecondary .button {
-    min-height: 32px;
-    padding: 4px 9px;
-  }
-
-  .toolbarSecondary .segmentedControl .button {
+  .toolbarModeRow .button {
     min-height: 28px;
-    padding: 3px 9px;
+    padding: 2px 5px;
+    font-size: 0.75rem;
+  }
+
+  .toolbarModeRow .segmentedControl .button {
+    min-height: 26px;
+    padding: 2px 6px;
   }
 
   .findGroup {
-    max-width: none;
-    padding: 1px 3px 1px 8px;
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    padding: 1px 4px 1px 10px;
+    background: var(--color-surface);
   }
 
   .findInput {
-    width: 108px;
-    min-width: 88px;
+    flex: 1 1 0;
+    width: 100%;
+    min-width: 0;
     min-height: 30px;
     /* 16px prevents iOS Safari from auto-zooming the viewport on focus. */
     font-size: 16px;
   }
 
   .findInput:focus {
-    width: 140px;
+    width: 100%;
   }
 
   .findOptionButton {
     min-height: 28px;
     min-width: 28px;
+  }
+
+  .revisionGroup {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .revisionGroup .button {
+    flex: 1 1 0;
+    min-height: 28px;
   }
 
   /* Full-screen native drawer sheets for Outline and Inspector. */
@@ -2640,23 +2716,29 @@ button[data-integrity-grade='degraded'] .integrityDot {
     min-width: 0;
   }
 
+  .stage:global(.odv-mode-reflow),
   .stage:has(:global(.odv-mode-reflow)) {
     width: 100%;
+    max-width: 100%;
     border-radius: 0;
     box-shadow: none;
+    overflow-x: clip;
   }
 
+  .stage:global(.odv-mode-reflow),
   .stage :global(.odv-mode-reflow) {
     padding: 16px 14px 32px;
     background: var(--color-paper);
   }
 
   /* Collapse multi-column print layouts to one crisp reading column on phones. */
+  .stage:global(.odv-mode-reflow) :global(.odv-section-body),
   .stage :global(.odv-mode-reflow .odv-section-body) {
     column-count: 1 !important;
     columns: auto !important;
   }
 
+  .stage:global(.odv-mode-reflow) table,
   .stage :global(.odv-mode-reflow table) {
     display: block;
     max-width: 100%;
@@ -2664,22 +2746,28 @@ button[data-integrity-grade='degraded'] .integrityDot {
     -webkit-overflow-scrolling: touch;
   }
 
+  .stage:global(.odv-mode-reflow) img,
+  .stage:global(.odv-mode-reflow) svg,
   .stage :global(.odv-mode-reflow img),
   .stage :global(.odv-mode-reflow svg) {
     max-width: 100%;
     height: auto;
   }
 
+  .stage:global(.odv-mode-reflow) :global(.odv-math-display),
+  .stage:global(.odv-mode-reflow) math[display='block'],
   .stage :global(.odv-mode-reflow .odv-math-display),
   .stage :global(.odv-mode-reflow math[display='block']) {
     max-width: 100%;
     overflow-x: auto;
   }
 
+  .stage:global(.odv-mode-page-sheet),
+  .stage:global(.odv-mode-paginated),
   .stage :global(.odv-mode-page-sheet),
   .stage :global(.odv-mode-paginated) {
-    padding: 10px 6px;
-    gap: 12px;
+    padding: 8px 4px;
+    gap: 10px;
   }
 
   /* Thumb-friendly bottom status & zoom bar with safe-area padding. */

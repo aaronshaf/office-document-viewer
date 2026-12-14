@@ -287,33 +287,56 @@ test.describe('mobile viewer chrome', () => {
     await expectNoSeriousAxeViolations(page, 'review switcher and precision find');
   });
 
-  test('phone defaults to readable single-column Reflow, auto-fits Paginated, and keeps header compact', async ({
+  test('phone defaults to readable single-column Reflow, auto-fits Paginated/Page-Sheet with zero horizontal scroll', async ({
     page,
   }) => {
     test.skip(!isMobile(page), 'mobile-only layout assertions');
-    const stage = await openDocument(page, 'ieee-two-column-paper.docx');
+    const workspace = page.getByRole('main', { name: 'Document' });
 
-    // Phone defaults to Reflow mode with zero horizontal overflow.
+    const expectZeroWorkspaceHorizontalScroll = async (label: string) => {
+      const dims = await workspace.evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      }));
+      expect(
+        dims.scrollWidth,
+        `${label}: workspace should not scroll horizontally`,
+      ).toBeLessThanOrEqual(dims.clientWidth + 1);
+    };
+
+    // libreoffice-thesis.odt: long German headings in Reflow + Page-Sheet + Paginated.
+    await openDocument(page, 'libreoffice-thesis.odt');
     await expect(page.getByRole('button', { name: 'Reflow', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
     await expectNoHorizontalPageOverflow(page);
-    const stageOverflow = await stage.evaluate((el) => el.scrollWidth - el.clientWidth);
-    expect(stageOverflow).toBeLessThanOrEqual(4);
+    await expectZeroWorkspaceHorizontalScroll('libreoffice-thesis.odt Reflow');
 
-    // Compact two-row header stays sleek (never 4 wrapped rows).
-    const headerBox = await page.locator('header').first().boundingBox();
-    expect(headerBox).not.toBeNull();
-    expect(headerBox!.height).toBeLessThanOrEqual(100);
+    await page.getByRole('button', { name: 'Page-Sheet', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Fit', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expectNoHorizontalPageOverflow(page);
+    await expectZeroWorkspaceHorizontalScroll('libreoffice-thesis.odt Page-Sheet');
 
-    // Switching to Paginated auto-enables Fit-to-Width so the full page fits the 390px phone screen.
     await page.getByRole('button', { name: 'Paginated', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Fit', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
     await expectNoHorizontalPageOverflow(page);
+    await expectZeroWorkspaceHorizontalScroll('libreoffice-thesis.odt Paginated');
+
+    // Compact non-scrolling mobile header stays bounded.
+    const headerDims = await page.locator('header').first().evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+      height: el.getBoundingClientRect().height,
+    }));
+    expect(headerDims.scrollWidth).toBeLessThanOrEqual(headerDims.clientWidth + 1);
+    expect(headerDims.height).toBeLessThanOrEqual(132);
 
     // Opening Outline and selecting a heading auto-dismisses the full-screen sheet on phones.
     await page.getByRole('button', { name: 'Outline', exact: true }).click();
@@ -322,5 +345,13 @@ test.describe('mobile viewer chrome', () => {
     await sidebar.getByRole('button').nth(1).click();
     await expect(sidebar).toHaveCount(0);
     await expectNoSeriousAxeViolations(page, 'mobile paginated reading view');
+
+    // utokyo-master-thesis-ja.docx (endnotes) & torture-complex.docx (landscape section) fit with zero horizontal scroll.
+    for (const file of ['utokyo-master-thesis-ja.docx', 'torture-complex.docx']) {
+      await openDocument(page, file);
+      await expectZeroWorkspaceHorizontalScroll(`${file} Reflow`);
+      await page.getByRole('button', { name: 'Page-Sheet', exact: true }).click();
+      await expectZeroWorkspaceHorizontalScroll(`${file} Page-Sheet`);
+    }
   });
 });

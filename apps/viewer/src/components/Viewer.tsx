@@ -899,7 +899,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     const widthPt =
       doc.kind === 'presentation'
         ? doc.slideWidthPt
-        : (doc.sections[0]?.pageSetup.widthPt ?? 612);
+        : Math.max(
+            612,
+            ...doc.sections.map((section) => section.pageSetup.widthPt),
+          );
     const targetWidthPx = Math.max(1, widthPt * (96 / 72));
 
     const updateFitZoom = () => {
@@ -913,10 +916,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             ? 24
             : PRESENTATION_FIT_RESERVE_PX
           : workspaceWidth <= 768
-            ? 16
+            ? 24
             : DOCUMENT_FIT_RESERVE_PX;
       const raw = Math.floor(((workspaceWidth - reservePx) / targetWidthPx) * 100);
-      setFitZoom(Math.max(35, Math.min(150, raw)));
+      setFitZoom(Math.max(28, Math.min(150, raw)));
     };
 
     updateFitZoom();
@@ -2401,6 +2404,23 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           </h1>
 
           <button
+            ref={displayMenuButtonRef}
+            type="button"
+            className={`${styles.button} ${styles.displayTrigger}`}
+            data-testid="display-menu-button"
+            aria-expanded={displayMenuOpen}
+            aria-haspopup="dialog"
+            aria-controls={displayMenuOpen ? 'display-popover' : undefined}
+            title="Display, theme, high contrast, and dyslexia settings"
+            onClick={() => setDisplayMenuOpen((open) => !open)}
+          >
+            Display
+            {(highContrast || dyslexiaMode) && (
+              <span className={styles.displayDot} aria-hidden="true" />
+            )}
+          </button>
+
+          <button
             ref={inspectorButtonRef}
             type="button"
             className={`${styles.button} ${styles.inspectorTrigger}`}
@@ -2417,208 +2437,106 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         <span className={styles.toolbarDivider ?? ''} aria-hidden="true" />
 
         <div className={styles.toolbarSecondary}>
-          {!isPresentation && (
-            <div className={styles.segmentedControl ?? ''} role="group" aria-label="Layout">
-              <button
-                type="button"
-                className={styles.button}
-                aria-pressed={mode === 'page-sheet'}
-                onClick={() => selectRenderMode('page-sheet')}
-              >
-                Page-Sheet
-              </button>
-              <button
-                type="button"
-                className={styles.button}
-                aria-pressed={mode === 'paginated'}
-                onClick={() => selectRenderMode('paginated')}
-              >
-                Paginated
-              </button>
-              <button
-                type="button"
-                className={styles.button}
-                aria-pressed={mode === 'reflow'}
-                onClick={() => selectRenderMode('reflow')}
-              >
-                Reflow
-              </button>
-              {flowDoc !== null && mode === 'reflow' && (
+          <div className={styles.toolbarModeRow}>
+            {!isPresentation && (
+              <div className={styles.segmentedControl ?? ''} role="group" aria-label="Layout">
                 <button
                   type="button"
-                  className={`${styles.button} ${styles.subtleToggle} ${styles.desktopOnlyToggle}`}
-                  aria-pressed={focusedWidth}
-                  onClick={() => setFocusedWidth((on) => !on)}
+                  className={styles.button}
+                  aria-pressed={mode === 'page-sheet'}
+                  onClick={() => selectRenderMode('page-sheet')}
                 >
-                  Focused width
+                  Page-Sheet
                 </button>
-              )}
-            </div>
-          )}
+                <button
+                  type="button"
+                  className={styles.button}
+                  aria-pressed={mode === 'paginated'}
+                  onClick={() => selectRenderMode('paginated')}
+                >
+                  Paginated
+                </button>
+                <button
+                  type="button"
+                  className={styles.button}
+                  aria-pressed={mode === 'reflow'}
+                  onClick={() => selectRenderMode('reflow')}
+                >
+                  Reflow
+                </button>
+                {flowDoc !== null && mode === 'reflow' && (
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.subtleToggle} ${styles.desktopOnlyToggle}`}
+                    aria-pressed={focusedWidth}
+                    onClick={() => setFocusedWidth((on) => !on)}
+                  >
+                    Focused width
+                  </button>
+                )}
+              </div>
+            )}
 
-          {isPresentation && (
-            <div className={styles.segmentedControl ?? ''} role="group" aria-label="Slide view">
-              <button
-                type="button"
-                className={styles.button}
-                aria-pressed={slideView === 'scroll'}
-                onClick={() => setSlideView('scroll')}
-              >
-                Scroll
-              </button>
-              <button
-                type="button"
-                className={styles.button}
-                aria-pressed={slideView === 'single'}
-                onClick={() => {
-                  setSlideView('single');
-                  workspaceRef.current?.scrollTo({ top: 0, behavior: 'auto' });
-                }}
-              >
-                Single Slide
-              </button>
-              <button
-                ref={presentButtonRef}
-                type="button"
-                className={styles.button}
-                aria-pressed={presentationOpen}
-                disabled={doc.slides.length === 0}
-                onClick={() => enterPresentation()}
-              >
-                Present
-              </button>
-            </div>
-          )}
+            {isPresentation && (
+              <div className={styles.segmentedControl ?? ''} role="group" aria-label="Slide view">
+                <button
+                  type="button"
+                  className={styles.button}
+                  aria-pressed={slideView === 'scroll'}
+                  onClick={() => setSlideView('scroll')}
+                >
+                  Scroll
+                </button>
+                <button
+                  type="button"
+                  className={styles.button}
+                  aria-pressed={slideView === 'single'}
+                  onClick={() => {
+                    setSlideView('single');
+                    workspaceRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+                  }}
+                >
+                  Single Slide
+                </button>
+                <button
+                  ref={presentButtonRef}
+                  type="button"
+                  className={styles.button}
+                  aria-pressed={presentationOpen}
+                  disabled={doc.slides.length === 0}
+                  onClick={() => enterPresentation()}
+                >
+                  Present
+                </button>
+              </div>
+            )}
 
-          <span className={styles.toolbarDivider ?? ''} aria-hidden="true" />
+            <span className={styles.toolbarDivider ?? ''} aria-hidden="true" />
 
-          <div className={styles.toolbarGroup}>
             <button
               ref={outlineButtonRef}
               type="button"
-              className={styles.button}
+              className={`${styles.button} ${styles.outlineTrigger}`}
               aria-pressed={outlineOpen}
               onClick={() => setOutlineOpen((open) => !open)}
             >
               Outline
             </button>
-            <div className={styles.findGroup ?? ''}>
-              <input
-                ref={findInputRef}
-                type="search"
-                className={styles.findInput}
-                placeholder="Find…"
-                aria-label="Find in document"
-                value={findQuery}
-                onChange={(event) => setFindQuery(event.currentTarget.value)}
-                onKeyDown={handleFindKeyDown}
-              />
-              <span className={styles.findCount} aria-live="polite">
-                {countLabel}
-              </span>
-              <button
-                type="button"
-                className={`${styles.button} ${styles.findOptionButton ?? ''}`}
-                aria-label="Match case"
-                title="Match case"
-                aria-pressed={findMatchCase}
-                onClick={() => setFindMatchCase((on) => !on)}
-              >
-                Aa
-              </button>
-              <button
-                type="button"
-                className={`${styles.button} ${styles.findOptionButton ?? ''}`}
-                aria-label="Whole word"
-                title="Whole word"
-                aria-pressed={findWholeWord}
-                onClick={() => setFindWholeWord((on) => !on)}
-              >
-                W
-              </button>
-              <button
-                type="button"
-                className={`${styles.button} ${styles.iconButton ?? ''}`}
-                aria-label="Previous match"
-                disabled={matchCount === 0}
-                onClick={() => jumpToMatch(-1)}
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                className={`${styles.button} ${styles.iconButton ?? ''}`}
-                aria-label="Next match"
-                disabled={matchCount === 0}
-                onClick={() => jumpToMatch(1)}
-              >
-                ↓
-              </button>
-            </div>
-          </div>
 
-          <span className={styles.toolbarDivider ?? ''} aria-hidden="true" />
-
-          <div className={styles.toolbarGroup}>
             <button
               type="button"
-              className={styles.button}
+              className={`${styles.button} ${styles.printTrigger}`}
               data-testid="print-button"
               title="Print or save as PDF (Ctrl+P)"
               onClick={() => window.print()}
             >
               Print
             </button>
-            <button
-              ref={displayMenuButtonRef}
-              type="button"
-              className={styles.button}
-              data-testid="display-menu-button"
-              aria-expanded={displayMenuOpen}
-              aria-haspopup="dialog"
-              aria-controls={displayMenuOpen ? 'display-popover' : undefined}
-              title="Display, theme, high contrast, and dyslexia settings"
-              onClick={() => setDisplayMenuOpen((open) => !open)}
-            >
-              Display
-              {(highContrast || dyslexiaMode) && (
-                <span className={styles.displayDot} aria-hidden="true" />
-              )}
-            </button>
-            {flowDoc !== null && docHasMarkup && (
-              <div className={styles.segmentedControl ?? ''} role="group" aria-label="Revision view">
-                <button
-                  type="button"
-                  className={styles.button}
-                  aria-pressed={revisionMode === 'final'}
-                  onClick={() => setRevisionMode('final')}
-                >
-                  Final
-                </button>
-                <button
-                  type="button"
-                  className={styles.button}
-                  aria-pressed={revisionMode === 'all-markup'}
-                  onClick={() =>
-                    setRevisionMode((current) => (current === 'all-markup' ? 'final' : 'all-markup'))
-                  }
-                >
-                  Markup
-                </button>
-                <button
-                  type="button"
-                  className={styles.button}
-                  aria-pressed={revisionMode === 'original'}
-                  onClick={() => setRevisionMode('original')}
-                >
-                  Original
-                </button>
-              </div>
-            )}
+
             {flowDoc !== null && (
               <button
                 type="button"
-                className={styles.button}
+                className={`${styles.button} ${styles.compareTrigger}`}
                 aria-pressed={compareOpen}
                 onClick={() => setCompareOpen((open) => !open)}
               >
@@ -2626,6 +2544,100 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               </button>
             )}
           </div>
+
+          <div className={styles.findGroup ?? ''}>
+            <input
+              ref={findInputRef}
+              type="search"
+              className={styles.findInput}
+              placeholder="Find…"
+              aria-label="Find in document"
+              value={findQuery}
+              onChange={(event) => setFindQuery(event.currentTarget.value)}
+              onKeyDown={handleFindKeyDown}
+            />
+            <span className={styles.findCount} aria-live="polite">
+              {countLabel}
+            </span>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.findOptionButton ?? ''}`}
+              aria-label="Match case"
+              title="Match case"
+              aria-pressed={findMatchCase}
+              onClick={() => setFindMatchCase((on) => !on)}
+            >
+              Aa
+            </button>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.findOptionButton ?? ''}`}
+              aria-label="Whole word"
+              title="Whole word"
+              aria-pressed={findWholeWord}
+              onClick={() => setFindWholeWord((on) => !on)}
+            >
+              W
+            </button>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.iconButton ?? ''}`}
+              aria-label="Previous match"
+              disabled={matchCount === 0}
+              onClick={() => jumpToMatch(-1)}
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.iconButton ?? ''}`}
+              aria-label="Next match"
+              disabled={matchCount === 0}
+              onClick={() => jumpToMatch(1)}
+            >
+              ↓
+            </button>
+          </div>
+
+          <span
+            className={`${styles.toolbarDivider ?? ''} ${styles.toolbarDividerAfterFind ?? ''}`}
+            aria-hidden="true"
+          />
+
+          {flowDoc !== null && docHasMarkup && (
+            <div
+              className={`${styles.segmentedControl ?? ''} ${styles.revisionGroup}`}
+              role="group"
+              aria-label="Revision view"
+            >
+              <button
+                type="button"
+                className={styles.button}
+                aria-pressed={revisionMode === 'final'}
+                onClick={() => setRevisionMode('final')}
+              >
+                Final
+              </button>
+              <button
+                type="button"
+                className={styles.button}
+                aria-pressed={revisionMode === 'all-markup'}
+                onClick={() =>
+                  setRevisionMode((current) => (current === 'all-markup' ? 'final' : 'all-markup'))
+                }
+              >
+                Markup
+              </button>
+              <button
+                type="button"
+                className={styles.button}
+                aria-pressed={revisionMode === 'original'}
+                onClick={() => setRevisionMode('original')}
+              >
+                Original
+              </button>
+            </div>
+          )}
         </div>
       </header>
 
@@ -3175,7 +3187,15 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               />
             </div>
           )}
-          <main ref={workspaceRef} className={styles.workspace} aria-label="Document" tabIndex={0}>
+          <main
+            ref={workspaceRef}
+            className={styles.workspace}
+            aria-label="Document"
+            tabIndex={0}
+            data-fit-width={fitToWidth ? 'true' : undefined}
+            data-render-mode={mode}
+            data-zoom-over={zoom > 100 ? 'true' : undefined}
+          >
           {renderError !== null && (
             <div role="alert" className={styles.alert}>
               {renderError}
@@ -3208,7 +3228,11 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               </button>
             </div>
           )}
-          <div className={styles.zoomFrame} style={{ zoom: zoom / 100 }}>
+          <div
+            className={styles.zoomFrame}
+            data-fit-width={fitToWidth ? 'true' : undefined}
+            style={{ zoom: zoom / 100 }}
+          >
             <div ref={stageRef} className={styles.stage} data-testid="document-stage" />
           </div>
           {selectionStats !== null && (

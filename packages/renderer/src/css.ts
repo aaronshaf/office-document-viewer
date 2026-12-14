@@ -291,6 +291,7 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   max-width: 100%;
   padding: 1rem;
   background: var(--odv-surface-bg);
+  overflow-wrap: anywhere;
 }
 
 /* ECMA-376 §17.3.2.44 w:webHidden: hidden in web/reflow view, visible in page-sheet and paginated print layout */
@@ -472,6 +473,19 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   padding-top: 1rem;
   border-top: 1px solid var(--odv-border-color);
   font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.odv-mode-page-sheet .odv-footnotes,
+.odv-mode-page-sheet .odv-endnotes,
+.odv-mode-page-sheet .odv-comments,
+.odv-mode-paginated .odv-footnotes,
+.odv-mode-paginated .odv-endnotes,
+.odv-mode-paginated .odv-comments {
+  width: 100%;
+  max-width: 595pt;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
 }
 
 .odv-footnotes ol,

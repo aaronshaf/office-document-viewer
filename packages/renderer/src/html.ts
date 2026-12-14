@@ -468,7 +468,7 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
         documentMarkers,
         pageMarkers: page.footnoteMarkers,
       });
-      const pageHtml = `<div class="odv-page" data-page-number="${page.pageNumber}" data-total-pages="${page.totalPages}" aria-label="Page ${page.pageNumber} of ${page.totalPages}"${styleAttr(
+      const pageHtml = `<div class="odv-page" role="region" data-page-number="${page.pageNumber}" data-total-pages="${page.totalPages}" aria-label="Page ${page.pageNumber} of ${page.totalPages}"${styleAttr(
         cssDeclToRecord(pageBoxStyle),
       )}>${header}${bodyWrapper}${footnotesHtml}${footer}</div>`;
       if (savedPageNumber === undefined) {
