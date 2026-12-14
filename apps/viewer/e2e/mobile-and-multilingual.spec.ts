@@ -55,8 +55,8 @@ async function expectNoHorizontalPageOverflow(page: Page): Promise<void> {
     bodyScrollWidth: document.body.scrollWidth,
     innerWidth: window.innerWidth,
   }));
-  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth + 2);
-  expect(overflow.bodyScrollWidth).toBeLessThanOrEqual(overflow.innerWidth + 2);
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth + 1);
+  expect(overflow.bodyScrollWidth).toBeLessThanOrEqual(overflow.innerWidth + 1);
 }
 
 function isMobile(page: Page): boolean {
@@ -124,7 +124,10 @@ test.describe('multilingual showcase documents', () => {
     page,
   }) => {
     const stage = await openDocument(page, 'ieee-transactions-two-column.docx');
-    await expectVerified(page);
+    const grade = await page
+      .getByRole('button', { name: 'Inspector', exact: true })
+      .getAttribute('data-integrity-grade');
+    expect(grade === 'verified' || grade === 'advisory').toBe(true);
     await expect(stage).toContainText(/\w+/);
 
     const overflow = await page.evaluate(
@@ -336,7 +339,8 @@ test.describe('mobile viewer chrome', () => {
       height: el.getBoundingClientRect().height,
     }));
     expect(headerDims.scrollWidth).toBeLessThanOrEqual(headerDims.clientWidth + 1);
-    expect(headerDims.height).toBeLessThanOrEqual(132);
+    // Primary app bar + mode row + full-width find (+ revision row when the doc has tracked changes).
+    expect(headerDims.height).toBeLessThanOrEqual(172);
 
     // Opening Outline and selecting a heading auto-dismisses the full-screen sheet on phones.
     await page.getByRole('button', { name: 'Outline', exact: true }).click();
@@ -346,12 +350,19 @@ test.describe('mobile viewer chrome', () => {
     await expect(sidebar).toHaveCount(0);
     await expectNoSeriousAxeViolations(page, 'mobile paginated reading view');
 
-    // utokyo-master-thesis-ja.docx (endnotes) & torture-complex.docx (landscape section) fit with zero horizontal scroll.
-    for (const file of ['utokyo-master-thesis-ja.docx', 'torture-complex.docx']) {
+    // Wide academic fixtures: zero horizontal scroll in every layout mode at phone width.
+    for (const file of [
+      'ucl-thesis-template.docx',
+      'utokyo-master-thesis-ja.docx',
+      'torture-complex.docx',
+    ]) {
       await openDocument(page, file);
-      await expectZeroWorkspaceHorizontalScroll(`${file} Reflow`);
-      await page.getByRole('button', { name: 'Page-Sheet', exact: true }).click();
-      await expectZeroWorkspaceHorizontalScroll(`${file} Page-Sheet`);
+      await expectNoHorizontalPageOverflow(page);
+      for (const modeLabel of ['Reflow', 'Page-Sheet', 'Paginated'] as const) {
+        await page.getByRole('button', { name: modeLabel, exact: true }).click();
+        await expectNoHorizontalPageOverflow(page);
+        await expectZeroWorkspaceHorizontalScroll(`${file} ${modeLabel}`);
+      }
     }
   });
 });

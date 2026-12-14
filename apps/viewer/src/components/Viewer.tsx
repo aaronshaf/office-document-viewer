@@ -75,6 +75,8 @@ const DEFAULT_ZOOM = 100;
  */
 const PRESENTATION_FIT_RESERVE_PX = 112;
 const DOCUMENT_FIT_RESERVE_PX = 64;
+/** Extra horizontal slack on phones for page chrome (padding, hairline borders, zoom rounding). */
+const MOBILE_DOCUMENT_FIT_EXTRA_PX = 20;
 const MOBILE_BREAKPOINT_QUERY = '(max-width: 768px)';
 
 function isMobileViewport(): boolean {
@@ -932,15 +934,17 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       if (workspaceWidth <= 0) {
         return;
       }
+      const isMobileFit = workspaceWidth <= 768;
       const reservePx =
         doc.kind === 'presentation'
-          ? workspaceWidth <= 768
+          ? isMobileFit
             ? 24
             : PRESENTATION_FIT_RESERVE_PX
-          : workspaceWidth <= 768
-            ? 24
+          : isMobileFit
+            ? MOBILE_DOCUMENT_FIT_EXTRA_PX
             : DOCUMENT_FIT_RESERVE_PX;
-      const raw = Math.floor(((workspaceWidth - reservePx) / targetWidthPx) * 100);
+      const slackPx = isMobileFit && doc.kind !== 'presentation' ? MOBILE_DOCUMENT_FIT_EXTRA_PX : 0;
+      const raw = Math.floor(((workspaceWidth - reservePx - slackPx) / targetWidthPx) * 100);
       setFitZoom(Math.max(28, Math.min(150, raw)));
     };
 

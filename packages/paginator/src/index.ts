@@ -6,9 +6,15 @@ export {
   paginateDocument,
   paginateDocumentIncremental,
   planParagraphSplit,
+  resolveOrphanWidowLimits,
   type ContentBox,
+  type ParagraphSplitHints,
 } from './paginate.js';
-export { createHeuristicMeasureAdapter } from './heuristicMeasure.js';
+export {
+  adjacentParagraphSpacingReductionPt,
+  createHeuristicMeasureAdapter,
+  topOfPageSpaceBeforeReductionPt,
+} from './heuristicMeasure.js';
 export {
   createWasmShaperMeasureAdapter,
   extractEmbeddedFontsFromDocument,

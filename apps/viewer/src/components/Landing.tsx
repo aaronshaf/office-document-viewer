@@ -4,6 +4,14 @@ import type { UseDisplayPreferences } from '../lib/theme';
 import { ThemeSegmented } from './ThemeSegmented';
 
 export const ACADEMIC_SAMPLE_DOCUMENTS = [
+  {
+    name: 'Jurisprudence Thesis — 77 Footnotes (.docx)',
+    path: '/test-documents/hart-natural-law-thesis.docx',
+  },
+  {
+    name: 'Jurisprudence Thesis — 77 Footnotes (.odt)',
+    path: '/test-documents/hart-natural-law-thesis.odt',
+  },
   { name: 'UCL PhD Thesis (.docx)', path: '/test-documents/ucl-thesis-template.docx' },
   { name: 'BME Engineering Thesis (.docx)', path: '/test-documents/bme-engineering-thesis.docx' },
   { name: 'LibreOffice Thesis (.odt)', path: '/test-documents/libreoffice-thesis.odt' },

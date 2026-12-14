@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { runSpecCompliance } from '../src/spec/runSpecCompliance.js';
 
-const report = runSpecCompliance();
+const report = await runSpecCompliance();
 
 describe('ECMA-376 spec conformance suite, per clause', () => {
-  it('covers at least 22 named conformance clauses', () => {
-    expect(report.total).toBeGreaterThanOrEqual(22);
+  it('covers at least 150 named conformance clauses', () => {
+    expect(report.total).toBeGreaterThanOrEqual(150);
     expect(report.clauses).toHaveLength(report.total);
   });
 

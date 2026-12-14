@@ -1,6 +1,6 @@
 import {
   computeDocumentIntegrity,
-  parseDocument,
+  parseDocumentAsync,
   type OfficeDocumentIR,
   type RevisionViewMode,
 } from '@office-document-viewer/core';
@@ -79,6 +79,8 @@ export class OfficeDocumentViewerElement extends BaseElement {
   private doc: OfficeDocumentIR | null = null;
   private loadSeq = 0;
   private emptySlot: HTMLElement | null = null;
+  /** Optional decryption password for protected documents (also settable via the `password` attribute). */
+  password: string | undefined;
 
   constructor() {
     super();
@@ -171,9 +173,13 @@ export class OfficeDocumentViewerElement extends BaseElement {
     });
   }
 
-  loadBytes(bytes: Uint8Array): void {
+  async loadBytes(bytes: Uint8Array): Promise<void> {
+    const password = this.password ?? this.getAttribute('password') ?? undefined;
     try {
-      const doc = parseDocument(bytes);
+      const doc = await parseDocumentAsync(
+        bytes,
+        password !== undefined && password !== '' ? { password } : {},
+      );
       this.loadDocument(doc);
     } catch (error: unknown) {
       this.showError(error);
@@ -198,7 +204,7 @@ export class OfficeDocumentViewerElement extends BaseElement {
       if (seq !== this.loadSeq) {
         return;
       }
-      this.loadBytes(new Uint8Array(buf));
+      await this.loadBytes(new Uint8Array(buf));
     } catch (error: unknown) {
       if (seq !== this.loadSeq) {
         return;

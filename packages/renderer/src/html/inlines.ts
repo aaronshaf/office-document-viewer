@@ -29,6 +29,41 @@ const BROWSER_DECODABLE_IMAGE_MIMES: ReadonlySet<string> = new Set([
   'image/vnd.microsoft.icon',
 ]);
 
+interface WrapPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * Tight/through float wrapping: when the IR carries a normalized (0..1 or 0..100) wrap polygon,
+ * emit `shape-outside: polygon(...)` so text hugs the figure outline.
+ */
+function floatWrapShape(node: object): { shapeOutside: string; shapeMargin?: string } | undefined {
+  const layout = (node as { layout?: { wrap?: string; wrapPolygon?: unknown; wrapDistancePt?: unknown } }).layout;
+  if (layout === undefined || (layout.wrap !== 'tight' && layout.wrap !== 'through')) {
+    return undefined;
+  }
+  const raw = layout.wrapPolygon;
+  if (!Array.isArray(raw) || raw.length < 3) {
+    return undefined;
+  }
+  const points: WrapPoint[] = [];
+  for (const p of raw as unknown[]) {
+    const pt0 = p as Partial<WrapPoint> | null;
+    if (pt0 === null || typeof pt0 !== 'object' || !Number.isFinite(pt0.x) || !Number.isFinite(pt0.y)) {
+      return undefined;
+    }
+    points.push({ x: pt0.x as number, y: pt0.y as number });
+  }
+  const scale = points.every((p) => p.x <= 1 && p.y <= 1) ? 100 : 1;
+  const poly = points.map((p) => `${roundPt(p.x * scale)}% ${roundPt(p.y * scale)}%`).join(', ');
+  const dist = layout.wrapDistancePt;
+  return {
+    shapeOutside: `polygon(${poly})`,
+    ...(typeof dist === 'number' && dist > 0 ? { shapeMargin: pt(dist) } : {}),
+  };
+}
+
 function isBrowserDecodableMime(mime: string | undefined): boolean {
   if (mime === undefined) return true;
   return BROWSER_DECODABLE_IMAGE_MIMES.has(mime.trim().toLowerCase());
@@ -360,6 +395,9 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
         }
       }
       const imgClass = layoutClasses.join(' ');
+      const wrapShape = floatWrapShape(node);
+      const shapeOutside = wrapShape?.shapeOutside;
+      const shapeMargin = wrapShape?.shapeMargin;
       const titleAttr = node.title !== undefined ? ` title="${escapeAttr(node.title)}"` : '';
       if (src !== undefined) {
         const crop = node.crop;
@@ -387,6 +425,8 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
             position: 'relative',
             'vertical-align': 'bottom',
             transform,
+            'shape-outside': shapeOutside,
+            'shape-margin': shapeMargin,
           })}><img class="odv-image" src="${escapeAttr(src)}" alt="${escapeAttr(node.alt)}"${titleAttr}${styleAttr({
             display: 'block',
             'max-width': 'none',
@@ -401,6 +441,8 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
           height: h,
           transform,
           'clip-path': clipPath,
+          'shape-outside': shapeOutside,
+          'shape-margin': shapeMargin,
         })} />`;
       }
       const pw = w ?? pt(48);
@@ -413,6 +455,8 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
         height: ph,
         'line-height': ph,
         transform,
+        'shape-outside': shapeOutside,
+        'shape-margin': shapeMargin,
       })} role="img" aria-label="${escapeAttr(node.alt || placeholderText)}">${escapeHtml(placeholderText)}</span>`;
     }
     case 'field': {

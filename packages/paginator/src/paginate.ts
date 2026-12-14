@@ -16,7 +16,11 @@ import type {
   PaginatedSectionSlice,
   PaginateOptions,
 } from './types.js';
-import { resolveTableColumnWidths } from './heuristicMeasure.js';
+import {
+  adjacentParagraphSpacingReductionPt,
+  resolveTableColumnWidths,
+  topOfPageSpaceBeforeReductionPt,
+} from './heuristicMeasure.js';
 import { splitParagraphAtLines } from './splitParagraph.js';
 
 /** Safety floor for the usable content height of a page (1 inch). */
@@ -58,21 +62,52 @@ export function computeContentBox(setup: PageSetup): ContentBox {
   return { widthPt, heightPt };
 }
 
+/** Optional numeric ODF `fo:orphans` / `fo:widows` carried on pagination hints. */
+export type ParagraphSplitHints = {
+  readonly keepLines?: boolean | undefined;
+  readonly widowControl?: boolean | undefined;
+  readonly orphans?: number | undefined;
+  readonly widows?: number | undefined;
+};
+
+function finiteLineCount(n: number | undefined): number | undefined {
+  return n !== undefined && Number.isFinite(n) ? Math.max(1, Math.floor(n)) : undefined;
+}
+
+/** Resolves orphan/widow minima; unconstrained matches `widowControl === false` with no numeric counts. */
+export function resolveOrphanWidowLimits(hints: ParagraphSplitHints): {
+  readonly orphanMin: number;
+  readonly widowMin: number;
+  readonly unconstrained: boolean;
+} {
+  const orphans = finiteLineCount(hints.orphans);
+  const widows = finiteLineCount(hints.widows);
+  if (orphans === undefined && widows === undefined) {
+    if (hints.widowControl === false) return { orphanMin: 1, widowMin: 1, unconstrained: true };
+    return { orphanMin: 2, widowMin: 2, unconstrained: false };
+  }
+  return { orphanMin: orphans ?? 2, widowMin: widows ?? 2, unconstrained: false };
+}
+
 /**
  * Plans a line-level split of a paragraph that does not fit into `remainingPt`.
  * Returns how many leading lines stay on the current page: `0` means "move the whole
  * paragraph to the next page"; `lineHeightsPt.length` means "everything fits".
- * Honours `keepLines` and widow/orphan control (>= 2 lines on each side).
+ * Honours `keepLines` and widow/orphan control (>= 2 lines on each side, or numeric
+ * `orphans` / `widows` when present). A paragraph shorter than `orphans + widows`
+ * is kept intact.
  */
 export function planParagraphSplit(
   lineHeightsPt: readonly number[],
   remainingPt: number,
-  hints: { readonly keepLines?: boolean | undefined; readonly widowControl?: boolean | undefined },
+  hints: ParagraphSplitHints,
 ): number {
   const total = lineHeightsPt.reduce((a, b) => a + b, 0);
   if (total <= remainingPt) return lineHeightsPt.length;
   if (hints.keepLines === true) return 0;
-  if (lineHeightsPt.length < 4) return 0;
+  const { orphanMin, widowMin, unconstrained } = resolveOrphanWidowLimits(hints);
+  const minTogether = unconstrained ? 4 : orphanMin + widowMin;
+  if (lineHeightsPt.length < minTogether) return 0;
   let fit = 0;
   let acc = 0;
   for (const h of lineHeightsPt) {
@@ -80,9 +115,9 @@ export function planParagraphSplit(
     acc += h;
     fit++;
   }
-  if (hints.widowControl === false) return fit;
-  const first = Math.min(fit, lineHeightsPt.length - 2);
-  return first >= 2 ? first : 0;
+  if (unconstrained) return fit;
+  const first = Math.min(fit, lineHeightsPt.length - widowMin);
+  return first >= orphanMin ? first : 0;
 }
 
 type Item = { readonly kind: 'block'; readonly block: BlockNode } | { readonly kind: 'break' };
@@ -261,6 +296,7 @@ function measureUsedOnPage(
   let used = 0;
   const fnIds: string[] = [];
   let fnUsed = 0;
+  let prevPara: ParagraphBlock | null = null;
   for (const block of blocks) {
     const refs: string[] = [];
     collectBlockFootnotes(block, refs);
@@ -270,7 +306,14 @@ function measureUsedOnPage(
       fnIds.push(id);
       fnUsed += fnH(id);
     }
-    used += blockHLocal(block);
+    let h = blockHLocal(block);
+    if (block.kind === 'paragraph') {
+      h = Math.max(0, h - adjacentParagraphSpacingReductionPt(prevPara, block) * layout.verticalScale);
+      prevPara = block;
+    } else {
+      prevPara = null;
+    }
+    used += h;
   }
   void contentH;
   return { used, fnUsed, fnIds };
@@ -406,6 +449,7 @@ function paginateSection(
   let primarySectionId = continuation?.sectionId ?? section.id;
   let primaryPageSetup = continuation?.pageSetup ?? section.pageSetup;
   let prevPara: ParagraphBlock | null = null;
+  let suppressTopSpaceBefore = false;
   if (pageBlocks.length > 0) {
     const tailBlock = pageBlocks[pageBlocks.length - 1];
     if (tailBlock?.kind === 'paragraph') prevPara = tailBlock;
@@ -424,10 +468,14 @@ function paginateSection(
     blocks = [];
   };
 
-  const flush = (): void => {
+  const flush = (reason: 'overflow' | 'explicit' | 'end' = 'end'): void => {
     pending = false;
     if (blocks.length > 0) finalizeSlice();
-    if (pageBlocks.length === 0) return;
+    if (pageBlocks.length === 0) {
+      suppressTopSpaceBefore = reason === 'overflow';
+      prevPara = null;
+      return;
+    }
     const pageNumber = sharedPageNumber ?? numbering.next++;
     if (sharedPageNumber !== undefined) {
       numbering.next = Math.max(numbering.next, pageNumber + 1);
@@ -457,6 +505,7 @@ function paginateSection(
     primarySectionId = section.id;
     primaryPageSetup = section.pageSetup;
     prevPara = null;
+    suppressTopSpaceBefore = reason === 'overflow';
   };
 
   /** Footnote ids (known to the document, not yet on the page) with their reserved height (including separator rule when first on page). */
@@ -472,17 +521,26 @@ function paginateSection(
     return { ids, height };
   };
 
-  const contextualReduction = (block: BlockNode, prev: ParagraphBlock | null): number => {
-    if (
-      block.kind === 'paragraph' &&
-      prev !== null &&
-      block.style.contextualSpacing === true &&
-      block.styleId !== undefined &&
-      block.styleId === prev.styleId
-    ) {
-      return ((prev.style.spaceAfterPt ?? 0) + (block.style.spaceBeforePt ?? 0)) * layout.verticalScale;
-    }
-    return 0;
+  const spacingReduction = (
+    block: BlockNode,
+    prev: ParagraphBlock | null,
+    atTop: boolean,
+    suppressTop: boolean,
+  ): number => {
+    if (block.kind !== 'paragraph') return 0;
+    const red =
+      atTop && suppressTop
+        ? topOfPageSpaceBeforeReductionPt(block, true)
+        : adjacentParagraphSpacingReductionPt(prev, block);
+    return red * layout.verticalScale;
+  };
+
+  const blockReduction = (block: BlockNode, prev: ParagraphBlock | null): number =>
+    spacingReduction(block, prev, !pageHasBlocks(), suppressTopSpaceBefore);
+
+  const effectiveLeadingPt = (paragraph: ParagraphBlock, prev: ParagraphBlock | null): number => {
+    const before = (paragraph.style.spaceBeforePt ?? 0) * layout.verticalScale;
+    return Math.max(0, before - blockReduction(paragraph, prev));
   };
 
   const commit = (block: BlockNode, h: number, ids: readonly string[], idsHeight: number): void => {
@@ -498,12 +556,12 @@ function paginateSection(
   const placeAtomic = (block: BlockNode, rawH: number): void => {
     const refs: string[] = [];
     collectBlockFootnotes(block, refs);
-    if (pending) flush();
-    let h = Math.max(0, rawH - contextualReduction(block, prevPara));
+    if (pending) flush('explicit');
+    let h = Math.max(0, rawH - blockReduction(block, prevPara));
     let fresh = freshFootnotes(refs, new Set(fnIds));
     if (pageHasBlocks() && used + fnUsed + h + fresh.height > contentH) {
-      flush();
-      h = rawH;
+      flush('overflow');
+      h = Math.max(0, rawH - blockReduction(block, prevPara));
       fresh = freshFootnotes(refs, new Set(fnIds));
     }
     commit(block, h, fresh.ids, fresh.height);
@@ -529,9 +587,9 @@ function paginateSection(
     let splits = 0;
 
     while (true) {
-      if (pending) flush();
+      if (pending) flush('explicit');
       const rawH = blockH(work);
-      const h = Math.max(0, rawH - contextualReduction(work, prevPara));
+      const h = Math.max(0, rawH - blockReduction(work, prevPara));
       if (paragraphFits(work, h)) {
         commitParagraph(work, h);
         return;
@@ -543,13 +601,12 @@ function paginateSection(
           placeAtomic(work, rawH);
           return;
         }
-        flush();
+        flush('overflow');
         continue;
       }
 
       const lineHeights = measure.measureParagraphLineHeightsPt(work, layout.colWidth);
-      const ctxRed = contextualReduction(work, prevPara);
-      const spaceBefore = Math.max(0, (work.style.spaceBeforePt ?? 0) * layout.verticalScale - ctxRed);
+      const spaceBefore = effectiveLeadingPt(work, prevPara);
       const remainingForLines = contentH - used - fnUsed - spaceBefore;
       const scaledLineHeights = lineHeights.map((lh) => lh * layout.verticalScale);
       const k = planParagraphSplit(scaledLineHeights, remainingForLines, work.pagination);
@@ -559,17 +616,18 @@ function paginateSection(
           placeAtomic(work, rawH);
           return;
         }
-        flush();
+        flush('overflow');
         continue;
       }
 
-      const minLines = work.pagination.widowControl === false ? 1 : 2;
+      const { orphanMin, unconstrained } = resolveOrphanWidowLimits(work.pagination);
+      const minLines = unconstrained ? 1 : orphanMin;
       let placed: { readonly head: ParagraphBlock; readonly tail: ParagraphBlock } | null = null;
       for (let tryK = k; tryK >= minLines; tryK--) {
         const pieces = splitParagraphAtLines(work, tryK, lineHeights.length);
         if (pieces === null) continue;
         const [head, tail] = pieces;
-        const headH = Math.max(0, blockH(head) - contextualReduction(head, prevPara));
+        const headH = Math.max(0, blockH(head) - blockReduction(head, prevPara));
         if (paragraphFits(head, headH)) {
           placed = { head, tail };
           break;
@@ -580,7 +638,7 @@ function paginateSection(
           placeAtomic(work, rawH);
           return;
         }
-        flush();
+        flush('overflow');
         continue;
       }
 
@@ -590,8 +648,8 @@ function paginateSection(
         return;
       }
 
-      commitParagraph(placed.head, Math.max(0, blockH(placed.head) - contextualReduction(placed.head, prevPara)));
-      flush();
+      commitParagraph(placed.head, Math.max(0, blockH(placed.head) - blockReduction(placed.head, prevPara)));
+      flush('overflow');
       work = placed.tail;
     }
   };
@@ -617,7 +675,7 @@ function paginateSection(
     const headerRefs = rowRefs.slice(0, headerCount).flat();
     let idx = 0;
     while (idx < body.length) {
-      if (pending) flush();
+      if (pending) flush('explicit');
       const known = new Set(fnIds);
       const sliceIds: string[] = [];
       let sliceFnH = 0;
@@ -647,7 +705,7 @@ function paginateSection(
       }
       if (taken === 0) {
         if (pageHasBlocks()) {
-          flush();
+          flush('overflow');
           continue;
         }
         // Oversized atomic row on an empty page: take exactly one row (guarantees progress).
@@ -665,7 +723,7 @@ function paginateSection(
         : { ...table, rows: [...headers, ...body.slice(idx, idx + taken)] };
       commit(slice, sliceH, sliceIds, sliceFnH);
       idx += taken;
-      if (idx < body.length) flush();
+      if (idx < body.length) flush('overflow');
     }
   };
 
@@ -695,9 +753,11 @@ function paginateSection(
     }
     if (block.kind === 'paragraph' && block.pagination.keepLines !== true) {
       const lineHeights = measure.measureParagraphLineHeightsPt(block, layout.colWidth);
-      const minLines = block.pagination.widowControl === false ? 1 : 2;
-      const canSplit =
-        block.pagination.widowControl === false ? lineHeights.length >= 2 : lineHeights.length >= 4;
+      const { orphanMin, widowMin, unconstrained } = resolveOrphanWidowLimits(block.pagination);
+      const minLines = unconstrained ? 1 : orphanMin;
+      const canSplit = unconstrained
+        ? lineHeights.length >= 2
+        : lineHeights.length >= orphanMin + widowMin;
       if (canSplit) {
         let h = block.style.spaceBeforePt ?? 0;
         for (let li = 0; li < minLines; li++) h += sane(lineHeights[li]!);
@@ -736,10 +796,16 @@ function paginateSection(
         let freshH = 0;
         let simHerePrev = prevPara;
         let simFreshPrev: ParagraphBlock | null = null;
+        const hereAtTop = !pageHasBlocks();
         chain.forEach((b, n) => {
           const raw = n === chain.length - 1 ? anchorHeight(b) : blockH(b);
-          hereH += Math.max(0, raw - contextualReduction(b, simHerePrev));
-          freshH += Math.max(0, raw - contextualReduction(b, simFreshPrev));
+          const hereTop = n === 0 ? hereAtTop : simHerePrev === null;
+          const freshTop = simFreshPrev === null;
+          hereH += Math.max(
+            0,
+            raw - spacingReduction(b, simHerePrev, hereTop, hereTop && suppressTopSpaceBefore),
+          );
+          freshH += Math.max(0, raw - spacingReduction(b, simFreshPrev, freshTop, true));
           simHerePrev = b.kind === 'paragraph' ? b : null;
           simFreshPrev = b.kind === 'paragraph' ? b : null;
           collectBlockFootnotes(b, refs);
@@ -747,7 +813,7 @@ function paginateSection(
         const onFresh = freshH + freshFootnotes(refs, new Set()).height;
         const here = hereH + freshFootnotes(refs, new Set(fnIds)).height;
         if (onFresh <= contentH && pageHasBlocks() && !pending && used + fnUsed + here > contentH) {
-          pending = true;
+          flush('overflow');
         }
       }
       for (const b of chain) placeBlock(b);
@@ -757,7 +823,7 @@ function paginateSection(
     placeBlock(first);
     i++;
   }
-  flush();
+  flush('end');
 }
 
 function runPaginate(

@@ -142,10 +142,9 @@ function layoutParagraph(p: ParagraphBlock, availableWidthPt: number, noWrap = f
   let used = 0;
   const capacity = (): number => {
     const floatDed = accHeight < floats.heightPt ? floats.widthPt : 0;
-    return Math.max(
-      MIN_LINE_WIDTH_PT,
-      base - floatDed + (lines.length === 0 ? firstIndent : 0),
-    );
+    // Positive first-line indent shortens the first line; hanging (negative) lengthens it.
+    const indentDed = lines.length === 0 ? firstIndent : 0;
+    return Math.max(MIN_LINE_WIDTH_PT, base - floatDed - indentDed);
   };
   const newline = (): void => {
     accHeight += lineHeightPt(p, cur);
@@ -339,17 +338,7 @@ function rowHeight(row: TableRow, columnWidthsPt: readonly number[]): number {
               (b.style.spaceAfterPt ?? 0)
             : blockHeight(b, inner);
         if (b.kind === 'paragraph') {
-          if (prevPara !== null) {
-            if (
-              b.style.contextualSpacing === true &&
-              b.styleId !== undefined &&
-              b.styleId === prevPara.styleId
-            ) {
-              bh -= (prevPara.style.spaceAfterPt ?? 0) + (b.style.spaceBeforePt ?? 0);
-            } else {
-              bh -= Math.min(prevPara.style.spaceAfterPt ?? 0, b.style.spaceBeforePt ?? 0);
-            }
-          }
+          bh -= adjacentParagraphSpacingReductionPt(prevPara, b);
           prevPara = b;
         } else {
           prevPara = null;
@@ -368,6 +357,35 @@ function tableHeight(table: TableBlock, availableWidthPt: number): number {
   let h = 0;
   for (const r of table.rows) h += rowHeight(r, widths);
   return h;
+}
+
+/**
+ * How much to subtract from the *next* paragraph's measured height so adjacent
+ * `spaceAfter` / `spaceBefore` match ECMA-376 §17.3.1.33 / ODF `fo:margin-*`
+ * collapsing (`max`, not sum). Same-style `contextualSpacing` suppresses both.
+ */
+export function adjacentParagraphSpacingReductionPt(
+  prev: ParagraphBlock | null,
+  next: ParagraphBlock,
+): number {
+  const before = next.style.spaceBeforePt ?? 0;
+  if (prev === null) return 0;
+  const after = prev.style.spaceAfterPt ?? 0;
+  const sameStyle = next.styleId !== undefined && next.styleId === prev.styleId;
+  const contextual =
+    sameStyle &&
+    (next.style.contextualSpacing === true || prev.style.contextualSpacing === true);
+  if (contextual) return after + before;
+  return Math.min(after, before);
+}
+
+/** `spaceBefore` is dropped at the top of a page after a soft page break (§17.3.1.33). */
+export function topOfPageSpaceBeforeReductionPt(
+  paragraph: ParagraphBlock,
+  suppressTopSpaceBefore: boolean,
+): number {
+  if (!suppressTopSpaceBefore || paragraph.pagination.pageBreakBefore === true) return 0;
+  return paragraph.style.spaceBeforePt ?? 0;
 }
 
 function blockHeight(block: BlockNode, availableWidthPt: number): number {

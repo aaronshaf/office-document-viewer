@@ -216,15 +216,15 @@ describe('OfficeDocumentViewerElement (DOM)', () => {
     expect(loads[0]?.detail.integrity.grade).toBeDefined();
   });
 
-  it('loadBytes parses DOCX and invalid bytes dispatch odv-error', () => {
+  it('loadBytes parses DOCX and invalid bytes dispatch odv-error', async () => {
     const el = createViewer();
     const errors: CustomEvent[] = [];
     el.addEventListener('odv-error', (e) => errors.push(e as CustomEvent));
 
-    el.loadBytes(SAMPLE_DOCX);
+    await el.loadBytes(SAMPLE_DOCX);
     expect(mountSpy).toHaveBeenCalledTimes(1);
 
-    el.loadBytes(new Uint8Array([0, 1, 2]));
+    await el.loadBytes(new Uint8Array([0, 1, 2]));
     expect(errors).toHaveLength(1);
   });
 

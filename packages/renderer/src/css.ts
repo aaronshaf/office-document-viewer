@@ -396,6 +396,21 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   word-break: break-word;
 }
 
+.odv-table th .odv-paragraph,
+.odv-table td .odv-paragraph {
+  text-align-last: start;
+  overflow-wrap: break-word;
+}
+
+.odv-table th .odv-paragraph[style*='text-align: center'],
+.odv-table td .odv-paragraph[style*='text-align: center'],
+.odv-table th .odv-paragraph[style*='text-align: right'],
+.odv-table td .odv-paragraph[style*='text-align: right'],
+.odv-table th .odv-paragraph[style*='text-align: end'],
+.odv-table td .odv-paragraph[style*='text-align: end'] {
+  text-align-last: auto;
+}
+
 .odv-table .odv-table {
   margin: 0.25rem 0;
   width: 100%;

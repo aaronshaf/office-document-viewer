@@ -115,15 +115,24 @@ function alignmentToCss(alignment: TextAlignment | undefined): string | undefine
 function borderEdgeCss(
   edge: NonNullable<BoxBorders['top']>,
 ): string {
+  if (edge.style === 'none') {
+    return 'none';
+  }
   const style = edge.style === 'single' ? 'solid' : edge.style === 'thick' ? 'solid' : edge.style;
-  const width = edge.style === 'thick' ? Math.max(edge.widthPt, 2) : edge.widthPt;
+  // Sub-pixel hairlines (e.g. 0.05pt) round to 0px in browsers; clamp to a visible floor.
+  const width =
+    edge.style === 'thick'
+      ? Math.max(edge.widthPt, 2)
+      : edge.widthPt > 0
+        ? Math.max(edge.widthPt, 0.5)
+        : edge.widthPt;
   const color = edge.color ?? 'currentColor';
   return `${pt(width)} ${style} ${color}`;
 }
 
 function diagonalCellGradient(edge: BorderEdge, kind: 'down' | 'up'): string {
   const color = edge.color ?? 'currentColor';
-  const half = edge.widthPt / 2;
+  const half = Math.max(edge.widthPt, 0.5) / 2;
   const halfCss = pt(half);
   const direction = kind === 'down' ? 'to bottom right' : 'to top right';
   return `linear-gradient(${direction}, transparent calc(50% - ${halfCss}), ${color} calc(50% - ${halfCss}), ${color} calc(50% + ${halfCss}), transparent calc(50% + ${halfCss}))`;

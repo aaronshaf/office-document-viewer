@@ -488,14 +488,18 @@ const edgeInput: fc.Arbitrary<BorderEdge> = fc
 const maybeEdge = fc.option(edgeInput, { nil: undefined });
 
 function modelEdge(edge: BorderEdge): string {
+  if (edge.style === 'none') {
+    return 'none';
+  }
   const style = edge.style === 'single' || edge.style === 'thick' ? 'solid' : edge.style;
-  const width = edge.style === 'thick' ? (edge.widthPt < 2 ? 2 : edge.widthPt) : edge.widthPt;
+  const width =
+    edge.style === 'thick' ? (edge.widthPt < 2 ? 2 : edge.widthPt) : edge.widthPt > 0 && edge.widthPt < 0.5 ? 0.5 : edge.widthPt;
   return `${width}pt ${style} ${edge.color === undefined ? 'currentColor' : edge.color}`;
 }
 
 function modelGradient(edge: BorderEdge, kind: 'down' | 'up'): string {
   const color = edge.color === undefined ? 'currentColor' : edge.color;
-  const half = `${edge.widthPt / 2}pt`;
+  const half = `${Math.max(edge.widthPt, 0.5) / 2}pt`;
   const direction = kind === 'down' ? 'to bottom right' : 'to top right';
   return `linear-gradient(${direction}, transparent calc(50% - ${half}), ${color} calc(50% - ${half}), ${color} calc(50% + ${half}), transparent calc(50% + ${half}))`;
 }
@@ -510,7 +514,7 @@ oracleProperty({
   ],
   law: {
     statement:
-      'borderEdgeCss is "<width>pt <style> <color>" with single and thick drawn as solid, thick at least 2pt wide and a missing color as currentColor; bordersToCss joins the present edges as "border-top/right/bottom/left: <edge>" with "; " in that order and is empty without borders; diagonalCellGradient is a 50% gradient line half the border width either side, to bottom right for down and to top right for up; cellDiagonalBackground joins the down then up gradients of diagonals whose style is not none with ", " and is undefined when there are none.',
+      'borderEdgeCss is "<width>pt <style> <color>" with single and thick drawn as solid, none rendered as "none", positive widths floored at 0.5pt, thick at least 2pt wide and a missing color as currentColor; bordersToCss joins the present edges as "border-top/right/bottom/left: <edge>" with "; " in that order and is empty without borders; diagonalCellGradient is a 50% gradient line half the border width either side, to bottom right for down and to top right for up; cellDiagonalBackground joins the down then up gradients of diagonals whose style is not none with ", " and is undefined when there are none.',
     authority: 'src/html/escape.ts',
     limits: 'All six border styles, widths around the 2pt thick minimum, absent/present colors, every present/absent combination of edges and diagonals.',
   },

@@ -240,7 +240,7 @@ function renderBlocks(blocks: readonly BlockNode[], ctx: RenderContext): string 
           continue;
         }
         const inner = group.map((b) => renderParagraph(b, ctx)).join('');
-        parts.push(`<aside class="odv-textbox"${cssDeclAttr(textboxAsideStyle(frame, ctx))}>${inner}</aside>`);
+        parts.push(`<aside class="odv-textbox" data-textbox-id="${escapeAttr(frameId)}"${cssDeclAttr(textboxAsideStyle(frame, ctx))}>${inner}</aside>`);
         i = end;
         continue;
       }

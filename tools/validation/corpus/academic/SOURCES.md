@@ -223,6 +223,8 @@ Test fixtures from the Pandoc suite (validation input only).
 | `ucl-thesis-template.docx` | `opavon/ThesisTemplate` | CC BY-NC-SA 4.0 | UCL Word thesis: TOC, Roman footers, chapters |
 | `bme-engineering-thesis.docx` | `ftsrg-edu/thesis-template-word` | See upstream | Engineering thesis: figures, comments, footnotes |
 | `libreoffice-thesis.odt` | `moritz89/libreoffice-thesis` | See upstream | Multi-section ODT thesis |
+| `hart-natural-law-thesis.docx` | Ubaldina Diaz Romero, *A Promethean Thesis: H.L.A. Hart's Minimum Contents of Natural Law* (`10.5281/zenodo.15244381`) | CC-BY-4.0 | Real jurisprudence thesis with 77 bottom-of-page footnotes across 20 pages, headings, tables |
+| `hart-natural-law-thesis.odt` | LibreOffice Writer ODF conversion of Ubaldina Diaz Romero, *A Promethean Thesis: H.L.A. Hart's Minimum Contents of Natural Law* (`10.5281/zenodo.15244381`) | CC-BY-4.0 | OpenDocument twin of the 77-footnote thesis for DOCX/ODT footnote pagination parity |
 | `ieee-two-column-paper.docx` | ODV synthetic IEEE paper (`tools/validation/src/synthetic/ieeePaper.ts`) | Project-owned | Continuous two-column IEEE layout gate (ECMA clause 30) |
 
 ## Licensing notes
@@ -234,8 +236,10 @@ Test fixtures from the Pandoc suite (validation input only).
 
 ## Showcase copies
 
-Seven files are also copied to `apps/viewer/public/test-documents/` for manual viewing:
+Nine files are also copied to `apps/viewer/public/test-documents/` for manual viewing:
 
+- `hart-natural-law-thesis.docx`
+- `hart-natural-law-thesis.odt`
 - `ucl-thesis-template.docx`
 - `bme-engineering-thesis.docx`
 - `libreoffice-thesis.odt`

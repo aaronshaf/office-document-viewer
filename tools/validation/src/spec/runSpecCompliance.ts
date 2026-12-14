@@ -37,7 +37,9 @@ import {
   parseContentTypes,
   lookupSlideCommentAuthor,
   parseDocument,
+  parseDocumentAsync,
   parseDocumentWithProgress,
+  upgradeLegacyMediaAssets,
   parseOdfChart,
   parseOdfManifestVersion,
   parseOdfStarWeights,
@@ -149,7 +151,7 @@ interface ClauseDefinition {
   readonly id: string;
   readonly specRef: string;
   readonly title: string;
-  readonly run: (assert: Assert) => void;
+  readonly run: (assert: Assert) => void | Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -2290,7 +2292,10 @@ function clauseBorderClamp(assert: Assert): void {
   assert('table cell border sz=120 -> 12pt (96 eighths)', near(cellBorders?.bottom?.widthPt, 12, 1e-6), `got ${cellBorders?.bottom?.widthPt}`);
 
   const html = renderDocumentToHtml(doc, { mode: 'page-sheet' }).html;
-  assert('rendered HTML reflects clamped 0.25pt and 12pt border widths', html.includes('0.25pt') && html.includes('12pt'));
+  assert(
+    'rendered HTML reflects clamped hairline (0.25pt IR, 0.5pt paint floor) and 12pt border widths',
+    (html.includes('0.25pt') || html.includes('0.5pt')) && html.includes('12pt'),
+  );
   const md = exportDocumentToMarkdown(doc);
   assert('markdown export preserves bordered text', md.includes('Clamped paragraph borders') && md.includes('Clamped cell borders'));
   assertIrSound(doc, assert, 'border clamp');
@@ -3119,8 +3124,8 @@ function clausePaginatorCalibStream(assert: Assert): void {
   const adapter = paginatorSource.createHeuristicMeasureAdapter();
   const batch = paginatorSource.paginateDocument(docDirect, adapter);
   assert(
-    'ucl-thesis-template.docx reports calibrated contentPageCount 39 vs 56 total pages',
-    batch.pages.length === 56 && batch.contentPageCount === 39,
+    'ucl-thesis-template.docx reports calibrated contentPageCount (32) vs 43 physical pages (with odd-page parity pads)',
+    batch.pages.length === 43 && batch.contentPageCount === 32,
     `pages=${batch.pages.length}, contentPageCount=${batch.contentPageCount}`,
   );
 
@@ -4778,6 +4783,274 @@ function clauseMoveRevisionsAndOdfTrackedChanges(assert: Assert): void {
 }
 
 // ---------------------------------------------------------------------------
+// Round 2C (clauses 146–150): WASM zero-startup, Flat ODF, security, OPC/MCE
+// ---------------------------------------------------------------------------
+
+const R146_PNG_1X1 = Uint8Array.from(
+  atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')
+    .split('')
+    .map((ch) => ch.charCodeAt(0)),
+);
+
+function r146U32(v: number): number[] {
+  return [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255];
+}
+
+function r146BuildTiff2x2(): Uint8Array {
+  const strip = [255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255];
+  const p16 = (v: number): number[] => [v & 255, v >> 8];
+  const entries: Array<[number, number, number]> = [
+    [256, 4, 2],
+    [257, 4, 2],
+    [258, 3, 8],
+    [259, 3, 1],
+    [262, 3, 2],
+    [273, 4, 0],
+    [277, 3, 3],
+    [278, 4, 2],
+    [279, 4, strip.length],
+  ];
+  const stripOff = 8 + 2 + entries.length * 12 + 4;
+  const out: number[] = [0x49, 0x49, 0x2a, 0, ...r146U32(8), ...p16(entries.length)];
+  for (const [tag, typ, val] of entries) {
+    out.push(...p16(tag), ...p16(typ), ...r146U32(1));
+    if (tag === 273) out.push(...r146U32(stripOff));
+    else if (typ === 3) out.push(...p16(val), 0, 0);
+    else out.push(...r146U32(val));
+  }
+  out.push(...r146U32(0), ...strip);
+  return Uint8Array.from(out);
+}
+
+function r146DocxWithMedia(media: { readonly name: string; readonly bytes: Uint8Array } | undefined): Uint8Array {
+  const ext = media?.name.split('.').pop() ?? 'png';
+  const files: Record<string, Uint8Array> = {
+    '[Content_Types].xml': strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="${ext}" ContentType="image/${ext}"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`,
+    ),
+    '_rels/.rels': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    ),
+  };
+  let body = '<w:p><w:r><w:t>Hello</w:t></w:r></w:p>';
+  if (media !== undefined) {
+    files['word/_rels/document.xml.rels'] = strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${media.name}"/></Relationships>`,
+    );
+    files[`word/media/${media.name}`] = media.bytes;
+    body +=
+      '<w:p><w:r><w:drawing><wp:inline><wp:extent cx="952500" cy="952500"/><wp:docPr id="1" name="Picture 1"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="rId5"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+  }
+  files['word/document.xml'] = strToU8(
+    `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}</w:body></w:document>`,
+  );
+  return zipSync(files);
+}
+
+const r146AssetMimes = (doc: OfficeDocumentIR): string[] =>
+  Object.values(doc.assets).map((a) => a.mimeType);
+
+async function clauseWasmMediaZeroStartupAndUpgrade(assert: Assert): Promise<void> {
+  let loaderHits = 0;
+  const throwingLoader = async () => {
+    loaderHits += 1;
+    throw new Error('wasm media loader must not run');
+  };
+  await parseDocumentAsync(r146DocxWithMedia(undefined), { wasmMediaLoader: throwingLoader });
+  await parseDocumentAsync(r146DocxWithMedia({ name: 'image1.png', bytes: R146_PNG_1X1 }), {
+    wasmMediaLoader: throwingLoader,
+  });
+  assert('plain DOCX never invokes wasmMediaLoader', loaderHits === 0);
+
+  const syncPlain = parseDocument(r146DocxWithMedia(undefined));
+  const upgradedPlain = await upgradeLegacyMediaAssets(syncPlain, { wasmMediaLoader: throwingLoader });
+  assert('upgradeLegacyMediaAssets is a no-op without legacy candidates', upgradedPlain === syncPlain && loaderHits === 0);
+
+  const corruptTiff = r146BuildTiff2x2().subarray(0, 40);
+  const tiffDoc = parseDocument(r146DocxWithMedia({ name: 'image1.tiff', bytes: corruptTiff }));
+  let upgradeLoaderHits = 0;
+  const upgradedTiff = await upgradeLegacyMediaAssets(tiffDoc, {
+    wasmMediaLoader: async () => {
+      upgradeLoaderHits += 1;
+      return {
+        decodeTiffToPng: () => {
+          throw new Error('corrupt');
+        },
+        decodeEmfPlusToSvg: () => '<svg/>',
+      };
+    },
+  });
+  assert(
+    'corrupt TIFF upgrade warns with LEGACY_MEDIA_DECODE_FAILED without throwing',
+    r146AssetMimes(upgradedTiff)[0] === 'image/tiff' &&
+      upgradedTiff.diagnostics.some((d) => d.code === 'LEGACY_MEDIA_DECODE_FAILED' && d.severity === 'warning'),
+  );
+  assert('upgrade invokes loader only when legacy media is present', upgradeLoaderHits === 1);
+  assertIrSound(upgradedTiff, assert, 'wasm-media-upgrade');
+}
+
+async function clauseWasmShaperZeroStartupFallback(assert: Assert): Promise<void> {
+  const setup = (heightPt: number) => ({
+    widthPt: 612,
+    heightPt,
+    orientation: 'portrait' as const,
+    marginsPt: { top: 36, right: 72, bottom: 36, left: 72 },
+    headerDistancePt: 18,
+    footerDistancePt: 18,
+    columns: 1,
+    differentFirstPage: false,
+    evenAndOddHeaders: false,
+  });
+  const simpleDoc: FlowDocumentIR = {
+    kind: 'flow',
+    format: 'docx',
+    metadata: {},
+    fonts: [],
+    detectedScripts: [],
+    assets: {},
+    diagnostics: [],
+    sections: [
+      {
+        id: 's',
+        pageSetup: setup(400),
+        blocks: [
+          {
+            kind: 'paragraph',
+            style: {},
+            pagination: {},
+            children: [{ kind: 'text', text: 'hello', style: {} }],
+          },
+        ],
+      },
+    ],
+    footnotes: {},
+  };
+  let shaperLoaderHits = 0;
+  const session = await paginatorSource.createWasmShaperMeasureAdapter({
+    document: simpleDoc,
+    shaperLoader: async () => {
+      shaperLoaderHits += 1;
+      throw new Error('shaper loader must not run');
+    },
+  });
+  assert('no embedded fonts → loadedWasm false and shaperLoader untouched', session.loadedWasm === false && shaperLoaderHits === 0);
+  const heuristic = paginatorSource.createHeuristicMeasureAdapter();
+  const baseline = paginatorSource.paginateDocument(simpleDoc, heuristic);
+  const withAdapter = paginatorSource.paginateDocument(simpleDoc, session.adapter);
+  assert(
+    'paginateDocument page counts match heuristic baseline',
+    withAdapter.pages.length === baseline.pages.length,
+  );
+  session.dispose();
+
+  const multi = {
+    ...simpleDoc,
+    sections: [
+      {
+        ...simpleDoc.sections[0]!,
+        blocks: Array.from({ length: 6 }, (_, i) => ({
+          kind: 'paragraph' as const,
+          style: {},
+          pagination: {},
+          children: [{ kind: 'text' as const, text: `line ${i}`, style: {} }],
+        })),
+      },
+    ],
+  };
+  shaperLoaderHits = 0;
+  const paged = await paginatorSource.paginateDocumentWithShaper(multi, {
+    shaperLoader: async () => {
+      shaperLoaderHits += 1;
+      throw new Error('shaper loader must not run');
+    },
+  });
+  const expectedPages = paginatorSource.paginateDocument(multi, heuristic).pages.length;
+  assert(
+    'paginateDocumentWithShaper matches paginateDocument without wasm',
+    shaperLoaderHits === 0 && paged.pages.length === expectedPages,
+  );
+}
+
+function clauseOdfFlatOdfFodtFodp(assert: Assert): void {
+  const fodt =
+    `<?xml version="1.0" encoding="UTF-8"?><office:document ${NS_ODF} office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.text">` +
+    '<office:meta><dc:title>Fodt R2C</dc:title></office:meta>' +
+    '<office:body><office:text><text:p>Flat text body</text:p></office:text></office:body></office:document>';
+  const fodp =
+    `<?xml version="1.0" encoding="UTF-8"?><office:document ${NS_ODF} office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.presentation">` +
+    '<office:meta><dc:title>Fodp R2C</dc:title></office:meta>' +
+    '<office:body><office:presentation><draw:page draw:name="Slide1"><draw:frame><draw:text-box><text:p>Slide copy</text:p></draw:text-box></draw:frame></draw:page></office:presentation></office:body></office:document>';
+  assert('office:document flat payloads are detected', isFlatOdfXml(strToU8(fodt)) && isFlatOdfXml(strToU8(fodp)));
+  const textDoc = parseDocument(strToU8(fodt));
+  const slideDoc = parseDocument(strToU8(fodp));
+  assert(
+    'parseDocument auto-routes .fodt text and .fodp presentation',
+    textDoc.kind === 'flow' &&
+      textDoc.format === 'odt' &&
+      textDoc.metadata.title === 'Fodt R2C' &&
+      bodyText(textDoc).includes('Flat text body') &&
+      slideDoc.kind === 'presentation' &&
+      slideDoc.format === 'odp' &&
+      slideDoc.metadata.title === 'Fodp R2C',
+  );
+  if (textDoc.kind === 'flow') assertIrSound(textDoc, assert, 'flat-fodt');
+  assertIrSound(slideDoc, assert, 'flat-fodp');
+}
+
+function clauseOdfPgpAndWmlDocVars(assert: Assert): void {
+  const pgpManifest =
+    '<?xml version="1.0"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">' +
+    '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>' +
+    '<manifest:encrypted-key><manifest:PGPData><manifest:PGPKeyID>AQID</manifest:PGPKeyID></manifest:PGPData></manifest:encrypted-key>' +
+    '</manifest:manifest>';
+  const enc = odfZip('application/vnd.oasis.opendocument.text', {
+    'META-INF/manifest.xml': pgpManifest,
+    'content.xml': `<?xml version="1.0"?><office:document-content ${NS_ODF}><office:body><office:text><text:p>x</text:p></office:text></office:body></office:document-content>`,
+  });
+  assert(
+    'manifest:PGPData / manifest:encrypted-key → ENCRYPTED_DOCUMENT',
+    expectParseCode(() => parseDocument(enc), 'ENCRYPTED_DOCUMENT') && expectParseCode(() => parseOdt(enc), 'ENCRYPTED_DOCUMENT'),
+  );
+
+  const settings =
+    `<?xml version="1.0"?><w:settings ${WML_NS}>` +
+    '<w:docVars><w:docVar w:name="Client" w:val="VAR_ACME"/></w:docVars></w:settings>';
+  const docVarsDoc = parseDocx(
+    buildDocxFixture(r31Field('DOCVARIABLE Client'), {
+      'word/settings.xml': settings,
+    }),
+  );
+  assert('DOCVARIABLE resolves w:docVars entry', bodyText(docVarsDoc).includes('VAR_ACME'));
+
+  const controlRel = ['rId10', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/control', 'activeX/activeX1.xml'] as const;
+  const controlBody =
+    '<w:p><w:r><w:control r:id="rId10" w:name="CommandButton1" w:shapeid="_x0000_i1025"/>' +
+    '<w:pict><v:roundrect><v:textbox><w:txbxContent><w:p><w:r><w:t>SafeVml</w:t></w:r></w:p></w:txbxContent></v:textbox></v:roundrect></w:pict></w:r></w:p>';
+  const controlDoc = parseDocx(
+    buildDocxFixture(
+      controlBody,
+      {
+        'word/activeX/activeX1.xml':
+          '<?xml version="1.0"?><ax:ocx xmlns:ax="http://schemas.microsoft.com/office/2006/activeX" ax:classid="{8BD21D40-EC42-11CE-9E0D-00AA006002F3}" ax:persistence="persistPropertyBag"/>',
+      },
+      [controlRel],
+      MC_VML_DOC_ATTRS,
+    ),
+  );
+  assert(
+    'w:control surfaces ACTIVEX_CONTROL_IGNORED without removing VML fallback',
+    controlDoc.diagnostics.some((d) => d.code === 'ACTIVEX_CONTROL_IGNORED') && bodyText(controlDoc).includes('SafeVml'),
+  );
+  assertIrSound(docVarsDoc, assert, 'wml-docvars-r2c');
+  assertIrSound(controlDoc, assert, 'wml-control-r2c');
+}
+
+function clauseOpcInterleavedAndMceExtLst(assert: Assert): void {
+  clauseOpcInterleavedPieces(assert);
+  clauseMceExtLstIsolation(assert);
+}
+
+// ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
 
@@ -5097,19 +5370,24 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   { id: 'WML-ODF.Style-ToggleProps-PercentFont', specRef: 'ECMA-376 Part 1 §17.7.3 & ODF 1.3 §20.183', title: 'OOXML toggle XOR vs non-toggle dstrike and ODF 150% font-size inheritance', run: clauseStyleToggleAndOdfPercentFont },
   { id: 'WML-§17.4.GridBeforeAfter-TblWidthPct', specRef: 'ECMA-376 Part 1 §17.4.15–16 / §17.4.63', title: 'w:tblGrid + w:gridBefore/w:gridAfter + w:tblW type=pct fiftieths-of-percent layout', run: clauseTableGridBeforeAfterAndPctWidth },
   { id: 'WML-ODF.MoveRevisions-TrackedChanges', specRef: 'ECMA-376 Part 1 §17.13.5 & ODF 1.3 §5.5', title: 'w:moveFrom/w:moveTo final vs original vs all-markup and ODF text:tracked-changes', run: clauseMoveRevisionsAndOdfTrackedChanges },
+  { id: 'WASM-Media.ZeroStartup-And-Upgrade', specRef: 'ODV WASM media lazy loader', title: 'parseDocumentAsync plain DOCX never loads wasmMediaLoader; upgradeLegacyMediaAssets warns on corrupt TIFF', run: clauseWasmMediaZeroStartupAndUpgrade },
+  { id: 'WASM-Shaper.ZeroStartup-Fallback', specRef: 'ODV WASM shaper lazy loader', title: 'createWasmShaperMeasureAdapter without fonts keeps loadedWasm false; paginateDocumentWithShaper matches paginateDocument', run: clauseWasmShaperZeroStartupFallback },
+  { id: 'ODF-§2.2.FlatOdf-Fodt-Fodp', specRef: 'ODF 1.3 Part 3 §2.2 office:document', title: 'parseDocument automatically parses flat .fodt text and .fodp presentation payloads', run: clauseOdfFlatOdfFodtFodp },
+  { id: 'ODF-PGP-And-WML-DocVars', specRef: 'ODF 1.3 Part 2 §3.4.2 & ECMA-376 §17.15.1.32', title: 'PGP encrypted manifests, DOCVARIABLE docVars, and w:control ACTIVEX_CONTROL_IGNORED', run: clauseOdfPgpAndWmlDocVars },
+  { id: 'OPC-Interleaved-And-MCE-ExtLst', specRef: 'ECMA-376 Part 2 §10.1.3 & Part 3 §10.1', title: 'reassembleInterleavedPart piece order and MCE extLst MustUnderstand suspension', run: clauseOpcInterleavedAndMceExtLst },
 ];
 
 // ---------------------------------------------------------------------------
 // Runner
 // ---------------------------------------------------------------------------
 
-function runClause(def: ClauseDefinition): SpecClauseResult {
+async function runClause(def: ClauseDefinition): Promise<SpecClauseResult> {
   const checks: SpecCheck[] = [];
   const assert: Assert = (name, condition, detail) => {
     checks.push(detail !== undefined ? { name, passed: condition, detail } : { name, passed: condition });
   };
   try {
-    def.run(assert);
+    await def.run(assert);
     const passed = checks.length > 0 && checks.every((c) => c.passed);
     return { id: def.id, specRef: def.specRef, title: def.title, passed, checks };
   } catch (error) {
@@ -5119,10 +5397,10 @@ function runClause(def: ClauseDefinition): SpecClauseResult {
 }
 
 /** Runs every ECMA-376 conformance clause and returns a structured report (never throws). */
-export function runSpecCompliance(_options: { readonly silent?: boolean } = {}): SpecComplianceReport {
+export async function runSpecCompliance(_options: { readonly silent?: boolean } = {}): Promise<SpecComplianceReport> {
   // The function itself never prints; `silent` is accepted for callers that pass it and the
   // scorecard is printed only by the CLI entry point below.
-  const clauses = SPEC_CLAUSES.map(runClause);
+  const clauses = await Promise.all(SPEC_CLAUSES.map(runClause));
   const passedCount = clauses.filter((c) => c.passed).length;
   return {
     total: clauses.length,
@@ -5160,7 +5438,7 @@ function isEntryPoint(): boolean {
 }
 
 if (isEntryPoint()) {
-  const report = runSpecCompliance();
+  const report = await runSpecCompliance();
   console.log(formatScorecard(report));
   const summary = {
     total: report.total,
