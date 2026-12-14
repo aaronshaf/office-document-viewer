@@ -11,8 +11,9 @@
   align-items: center;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 10px 16px;
-  padding: 14px 24px;
+  gap: 8px 16px;
+  min-height: var(--toolbar-height);
+  padding: 6px 20px;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
 }
@@ -22,15 +23,16 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px 8px;
+  gap: 4px 6px;
   margin-left: auto;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font-family: var(--font-serif);
+  gap: 9px;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--color-text);
@@ -38,75 +40,71 @@
 }
 
 .brandMark {
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
   background: var(--color-accent);
   color: var(--color-accent-contrast);
   display: inline-grid;
   place-items: center;
-  font-family: var(--font-serif);
-  font-size: 14px;
-  font-weight: 700;
+  flex: none;
 }
 
 .landingMain {
   flex: 1;
   width: 100%;
-  max-width: 1080px;
+  max-width: 1060px;
   margin: 0 auto;
-  padding: 44px 24px 64px;
+  padding: 28px 24px 48px;
 }
 
 .hero {
-  margin-bottom: 32px;
-  padding-bottom: 24px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--color-border);
 }
 
 .hero h1 {
-  margin: 0 0 10px;
-  font-family: var(--font-serif);
-  font-size: clamp(1.875rem, 4.2vw, 2.6rem);
+  margin: 0 0 6px;
+  font-family: var(--font-sans);
+  font-size: clamp(1.375rem, 2.5vw, 1.625rem);
   font-weight: 600;
-  line-height: 1.12;
-  letter-spacing: -0.025em;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
 .lede {
   margin: 0;
   color: var(--color-text-muted);
-  max-width: 62ch;
+  font-size: 0.9rem;
+  max-width: 68ch;
   text-wrap: pretty;
 }
 
-/* Quiet archival note: hairline rule, muted ink, no pill, no promo colour. */
 .privacy {
-  display: block;
-  width: fit-content;
-  max-width: 100%;
-  margin: 14px 0 0;
-  padding: 0 0 0 10px;
-  border-left: 2px solid var(--color-border-strong);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
-  font-style: italic;
+  font-size: 0.8125rem;
   text-wrap: pretty;
 }
 
 .cards {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  gap: 20px;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.2fr);
+  gap: 16px;
   align-items: start;
 }
 
 .landingLeft {
   position: sticky;
-  top: 24px;
+  top: 20px;
   display: grid;
-  gap: 20px;
+  gap: 16px;
   min-width: 0;
 }
 
@@ -116,35 +114,34 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-panel);
-  padding: 22px 24px;
+  padding: 18px 20px;
 }
 
 .card h2 {
   margin: 0 0 4px;
-  font-family: var(--font-serif);
-  font-size: 1.15rem;
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
   font-weight: 600;
   letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
 .cardHint {
-  margin: 0 0 16px;
+  margin: 0 0 14px;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   text-wrap: pretty;
 }
 
-/* Tactile paper dropzone: a true-white sheet laid on the desk. */
+/* Tactile sheet dropzone on a calm surface. */
 .dropzone {
   display: grid;
   justify-items: center;
-  gap: 10px;
-  padding: 30px 20px;
+  gap: 8px;
+  padding: 24px 16px;
   border: 1.5px dashed var(--color-border-strong);
   border-radius: var(--radius-sm);
-  background: var(--color-paper);
-  box-shadow: 0 1px 2px rgb(24 24 27 / 0.05);
+  background: var(--color-surface-subtle);
   text-align: center;
   transition: border-color 120ms ease, background-color 120ms ease;
 }
@@ -156,37 +153,36 @@
 }
 
 .dropzoneIcon {
-  width: 42px;
-  height: 42px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--radius-sm);
-  background: var(--color-surface-muted);
-  border: 1px solid var(--color-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
   display: grid;
   place-items: center;
-  color: var(--color-accent);
-  font-size: 20px;
 }
 
 .dropzoneTitle {
   margin: 0;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
 .dropzoneNote {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .fileInput {
   max-width: 100%;
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 .fileInput::file-selector-button {
-  margin-right: 12px;
-  padding: 6px 12px;
+  margin-right: 10px;
+  padding: 5px 12px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
@@ -202,52 +198,75 @@
 
 .form {
   display: grid;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
+  align-items: center;
+}
+
+.form .label {
+  grid-column: 1 / -1;
 }
 
 .form .button {
-  justify-self: start;
   min-height: 34px;
   padding: 6px 14px;
-  border-color: var(--color-border-strong);
-  background: var(--color-surface);
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  font-weight: 600;
+}
+
+.form .button:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+  color: var(--color-accent-contrast);
+}
+
+.form .button:disabled {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
+  opacity: 0.8;
 }
 
 .label {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
 .textInput {
   width: 100%;
-  padding: 8px 10px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 10px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
-  background: var(--color-paper);
+  background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .textInput:focus-visible {
+  outline: none;
   border-color: var(--color-accent);
   box-shadow: var(--focus-ring);
 }
 
-/* Sample library: sleek single-line hairline rows. */
+/* Sample library: sleek single-line hairline rows with format-coded tags. */
 .card h3.label {
-  margin: 22px 0 6px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--color-border-strong);
-  font-family: var(--font-serif);
-  font-size: 0.95rem;
+  margin: 18px 0 4px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--color-border);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
   font-weight: 600;
-  letter-spacing: -0.005em;
+  color: var(--color-text-muted);
 }
 
 .card h2 + h3.label,
 .card .cardHint + h3.label {
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .sampleList {
@@ -263,22 +282,23 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
-  padding: 7px 8px;
+  padding: 6px 8px;
   border: 1px solid transparent;
   border-bottom-color: var(--color-border);
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.84rem;
   text-align: left;
   cursor: pointer;
   transition: background-color 100ms ease, border-color 100ms ease;
 }
 
 .sampleButton:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--color-accent) 6%, var(--color-surface));
-  border-color: color-mix(in oklch, var(--color-accent) 22%, transparent);
+  background: var(--color-surface-muted);
+  border-color: transparent;
+  border-bottom-color: var(--color-border);
 }
 
 .sampleButton:disabled {
@@ -288,23 +308,29 @@
 
 .sampleBadge {
   flex: none;
-  min-width: 42px;
+  min-width: 40px;
   padding: 1px 5px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 4px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-muted);
+  border: 1px solid var(--color-badge-doc-border);
+  border-radius: 3px;
+  background: var(--color-badge-doc-bg);
+  color: var(--color-badge-doc-fg);
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 600;
+  font-size: 0.65rem;
+  font-weight: 700;
   line-height: 1.5;
   text-align: center;
+}
+
+.sampleBadgeSlide {
+  border-color: var(--color-badge-slide-border);
+  background: var(--color-badge-slide-bg);
+  color: var(--color-badge-slide-fg);
 }
 
 .sampleName {
   flex: 0 1 auto;
   min-width: 0;
-  font-weight: 550;
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -315,7 +341,7 @@
   min-width: 0;
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: var(--color-text-muted);
   text-align: right;
   overflow: hidden;
@@ -395,7 +421,7 @@
   overflow: hidden;
 }
 
-/* Quiet single-row desktop toolbar: hairline rule, ghost-first controls, graceful wrap below 1120px. */
+/* Minimalist single-row command bar: crisp hairline, flat ghost actions, calm spacing. */
 .toolbar {
   position: sticky;
   top: 0;
@@ -405,32 +431,72 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 6px;
-  padding: 6px 12px;
+  padding: 5px 12px;
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
   /* Dragging across the document must never highlight toolbar chrome. */
   user-select: none;
 }
 
-@media (min-width: 1440px) {
+@media (min-width: 1180px) {
   .toolbar {
     flex-wrap: nowrap;
   }
 }
 
+.toolbarPrimary,
+.toolbarSecondary {
+  display: contents;
+}
+
+.inspectorTrigger {
+  order: 10;
+}
+
+.backButton {
+  flex: none;
+}
+
+.backButtonLabel {
+  display: inline;
+}
+
+.desktopOnlyToggle {
+  display: inline-flex;
+}
+
 .toolbarGroup {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
+}
+
+.toolbarDocIcon {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  background: var(--color-badge-doc-bg);
+  border: 1px solid var(--color-badge-doc-border);
+  color: var(--color-badge-doc-fg);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.toolbarDocIconSlide {
+  background: var(--color-badge-slide-bg);
+  border-color: var(--color-badge-slide-border);
+  color: var(--color-badge-slide-fg);
 }
 
 .toolbarTitle {
   flex: 1 1 120px;
   min-width: 72px;
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.01em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -438,51 +504,56 @@
 
 .toolbarDivider {
   width: 1px;
-  height: 20px;
+  height: 18px;
+  margin: 0 2px;
   background: var(--color-border);
   flex: none;
 }
 
 .button {
   user-select: none;
-  min-height: 30px;
-  padding: 4px 7px;
+  touch-action: manipulation;
+  min-height: 28px;
+  padding: 3px 8px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text);
   font: inherit;
   font-size: 0.8125rem;
-  font-weight: 550;
+  font-weight: 500;
   line-height: 1.3;
   cursor: pointer;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   transition: background-color 100ms ease, border-color 100ms ease, color 100ms ease;
 }
 
 .button:hover:not(:disabled) {
-  border-color: var(--color-border);
-  background: color-mix(in oklch, var(--color-surface-muted) 70%, var(--color-surface));
-}
-
-.button:active:not(:disabled) {
   background: var(--color-surface-muted);
 }
 
+.button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--color-border) 55%, var(--color-surface-muted));
+}
+
 .button:disabled {
-  opacity: 0.45;
+  opacity: 0.42;
   cursor: not-allowed;
 }
 
 .button[aria-pressed='true'] {
   background: var(--color-accent-soft);
-  border-color: color-mix(in oklch, var(--color-accent) 32%, transparent);
   color: var(--color-accent);
   font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--color-accent);
 }
 
 .button[aria-pressed='true']:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--color-accent) 14%, var(--color-surface));
+  background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
   color: var(--color-accent);
 }
 
@@ -512,54 +583,65 @@
 }
 
 .zoomReadout {
-  min-width: 52px;
+  min-width: 48px;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
-/* Connected hairline pill-track: one control, several modes. */
+/* Compact flat segmented switcher. */
 .segmentedControl {
   display: inline-flex;
   align-items: center;
   padding: 2px;
-  gap: 2px;
+  gap: 1px;
   background: var(--color-surface-muted);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
 }
 
 .segmentedControl .button {
-  min-height: 26px;
-  padding: 3px 8px;
+  min-height: 24px;
+  padding: 2px 8px;
   border: 1px solid transparent;
+  box-shadow: none;
 }
 
 .segmentedControl .button[aria-pressed='true'] {
   background: var(--color-surface);
-  border-color: var(--color-border-strong);
-  color: var(--color-text);
-  box-shadow: 0 1px 2px rgb(24 24 27 / 0.08);
+  border-color: var(--color-border);
+  color: var(--color-accent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
 }
 
-/* Find: one hairline capsule holding input, count, option toggles and step buttons. */
+/* Minimalist inline find bar with bottom accent focus line. */
 .findGroup {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   max-width: 100%;
-  padding: 2px 3px 2px 8px;
-  border: 1px solid var(--color-border-strong);
+  padding: 1px 3px 1px 8px;
+  border: 1px solid var(--color-border);
+  border-bottom-color: var(--color-border-strong);
   border-radius: var(--radius-sm);
+  background: var(--color-surface-subtle);
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.findGroup:hover {
   background: var(--color-surface);
+  border-color: var(--color-border-strong);
 }
 
 .findGroup:focus-within {
-  border-color: var(--color-accent);
-  box-shadow: var(--focus-ring);
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  border-bottom-color: var(--color-accent);
+  box-shadow: inset 0 -1px 0 var(--color-accent);
 }
 
 .findInput {
-  width: 104px;
+  width: 96px;
   min-width: 0;
   min-height: 26px;
   padding: 2px 4px 2px 0;
@@ -573,20 +655,20 @@
 }
 
 .findInput:focus {
-  width: 148px;
+  width: 152px;
 }
 
-/* The capsule's focus-within ring is the visible indicator. */
+/* The find bar's bottom accent line is the visible indicator. */
 .findInput:focus-visible {
   outline: none;
 }
 
 .findOptionButton {
   user-select: none;
-  min-height: 24px;
-  min-width: 24px;
+  min-height: 22px;
+  min-width: 22px;
   padding: 2px 5px;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 600;
   line-height: 1.2;
   display: inline-grid;
@@ -618,19 +700,19 @@
   overflow-y: auto;
   scrollbar-gutter: stable;
   container-type: inline-size;
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
 }
 
 .sidebar {
   width: var(--sidebar-width);
   border-right: 1px solid var(--color-border);
-  padding: 14px 12px 14px 16px;
+  padding: 12px 10px 16px 14px;
 }
 
 .inspector {
   width: var(--inspector-width);
   border-left: 1px solid var(--color-border);
-  padding: 14px 12px 20px 16px;
+  padding: 12px 12px 20px 14px;
 }
 
 .panelHeader {
@@ -638,11 +720,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   user-select: none;
 }
 
-/* Quiet sentence-case editorial headings (no tracked micro-caps). */
+/* Quiet sentence-case navigation headings. */
 .panelTitle,
 .sectionTitle,
 .notesGroupTitle,
@@ -670,7 +752,7 @@
   user-select: none;
   box-sizing: border-box;
   width: 100%;
-  padding: 5px 8px;
+  padding: 5px 8px 5px 10px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -682,12 +764,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: background-color 100ms ease;
+  transition: background-color 100ms ease, color 100ms ease;
 }
 
 .outlineButton:hover {
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
 }
 
 .outlineButton[aria-current='true'],
@@ -695,47 +777,49 @@
   background: var(--color-accent-soft);
   color: var(--color-accent);
   font-weight: 600;
-  box-shadow: inset 2px 0 0 var(--color-accent);
+  box-shadow: inset 3px 0 0 var(--color-accent);
 }
 
+/* Clean underline tab strip for Navigation Pane sections. */
 .sidebarTabList {
   display: flex;
   gap: 2px;
-  margin: 0 0 12px;
-  padding: 2px;
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-muted);
-  border: 1px solid var(--color-border);
+  margin: 0 0 10px;
+  padding: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
   user-select: none;
 }
 
 .sidebarTab {
   user-select: none;
   flex: 1 1 0;
-  min-height: 28px;
-  padding: 4px 6px;
-  border: 1px solid transparent;
-  border-radius: calc(var(--radius-sm) - 2px);
+  min-height: 30px;
+  padding: 4px 6px 6px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   background: transparent;
-  color: var(--color-text);
+  color: var(--color-text-muted);
   font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 550;
+  font-size: 0.8rem;
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+  transition: color 100ms ease, background-color 100ms ease, border-color 100ms ease;
 }
 
 .sidebarTab:hover {
-  background: var(--color-surface);
-  border-color: var(--color-border);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
 }
 
 .sidebarTab[aria-selected='true'] {
-  background: var(--color-surface);
-  border-color: var(--color-border-strong);
+  background: transparent;
+  border-bottom-color: var(--color-accent);
   color: var(--color-accent);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgb(24 24 27 / 0.08);
 }
 
 .notesPanel {
@@ -854,8 +938,8 @@
   min-height: 0;
   overflow: auto;
   scrollbar-gutter: stable;
-  background: var(--color-surface-muted);
-  padding: 32px 24px 64px;
+  background: var(--color-bg);
+  padding: 24px 24px 56px;
 }
 
 .zoomFrame {
@@ -870,6 +954,86 @@
   box-shadow: var(--shadow-sheet);
   border-radius: 2px;
   user-select: text;
+}
+
+/* Let sheet, paginated, and slide surfaces sit directly on the calm desk canvas without double framing. */
+.stage:has(:global(.odv-mode-paginated)),
+.stage:has(:global(.odv-mode-page-sheet)),
+.stage:has(:global(.odv-slide-stage)) {
+  background: transparent;
+  box-shadow: none;
+}
+
+.stage :global(.odv-root),
+.stage :global(.odv-root.odv-theme-light),
+.stage :global(.odv-root.odv-theme-dark) {
+  --odv-surface-bg: transparent;
+}
+
+/* ---------- Minimalist bottom status bar ---------- */
+
+.statusBar {
+  flex: none;
+  min-height: var(--statusbar-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 12px;
+  background: var(--color-surface-subtle);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.statusBarLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.statusBarItem {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.statusBarSep {
+  width: 1px;
+  height: 12px;
+  background: var(--color-border);
+  flex: none;
+}
+
+.statusBarZoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.statusBarZoom .button {
+  min-height: 22px;
+  padding: 1px 6px;
+  font-size: 0.75rem;
+  color: var(--color-text);
+  box-shadow: none;
+}
+
+.statusBarZoom .iconButton {
+  min-height: 22px;
+  min-width: 22px;
+  padding: 1px 4px;
+}
+
+.statusBarZoom .button[aria-pressed='true'] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  box-shadow: none;
 }
 
 /* Reflow reading width: a ~68ch measure for long-form academic reading. */
@@ -1770,8 +1934,8 @@ button[data-integrity-grade='degraded'] .integrityDot {
 
 .shortcutsDialogTitle {
   margin: 0;
-  font-family: var(--font-serif);
-  font-size: 1.125rem;
+  font-family: var(--font-sans);
+  font-size: 1rem;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -1885,8 +2049,8 @@ button[data-integrity-grade='degraded'] .integrityDot {
 
 .compareDialogTitle {
   margin: 0;
-  font-family: var(--font-serif);
-  font-size: 1.125rem;
+  font-family: var(--font-sans);
+  font-size: 1rem;
   font-weight: 600;
   letter-spacing: -0.01em;
   text-wrap: balance;
@@ -2133,7 +2297,7 @@ button[data-integrity-grade='degraded'] .integrityDot {
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text);
-  box-shadow: 0 12px 32px rgb(16 24 40 / 0.22);
+  box-shadow: var(--shadow-popover);
   user-select: none;
 }
 
@@ -2175,29 +2339,28 @@ button[data-integrity-grade='degraded'] .integrityDot {
   cursor: pointer;
 }
 
-/* ---------- Dark pass #2: recessed tracks, elevated active pills, specular panel edges ---------- */
+/* ---------- Neutral charcoal dark refinements ---------- */
 
 :root[data-theme='dark']:not([data-contrast='high']) .brandMark {
-  background: oklch(0.46 0.12 254);
+  background: #185abd;
   color: #ffffff;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
 }
 
-:root[data-theme='dark']:not([data-contrast='high']) .segmentedControl,
-:root[data-theme='dark']:not([data-contrast='high']) .sidebarTabList {
-  background: oklch(0.142 0.009 262);
+:root[data-theme='dark']:not([data-contrast='high']) .segmentedControl {
+  background: #141414;
   border-color: var(--color-border);
 }
 
-:root[data-theme='dark']:not([data-contrast='high']) .segmentedControl .button[aria-pressed='true'],
-:root[data-theme='dark']:not([data-contrast='high']) .sidebarTab[aria-selected='true'] {
-  background: oklch(0.275 0.013 258);
+:root[data-theme='dark']:not([data-contrast='high']) .segmentedControl .button[aria-pressed='true'] {
+  background: #2b2b2b;
   border-color: var(--color-border-strong);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.35);
+  color: var(--color-accent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.35);
 }
 
 :root[data-theme='dark']:not([data-contrast='high']) .card {
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), var(--shadow-panel);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), var(--shadow-panel);
 }
 
 :root[data-theme='dark']:not([data-contrast='high']) .compareDialog,
@@ -2206,7 +2369,7 @@ button[data-integrity-grade='degraded'] .integrityDot {
 }
 
 :root[data-theme='dark']:not([data-contrast='high']) .displayPopover {
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 12px 32px rgb(0 0 0 / 0.55);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), var(--shadow-popover);
 }
 
 /* ---------- High contrast (Light and Dark): colours come from the tokens, so one rule serves both ---------- */
@@ -2224,11 +2387,19 @@ button[data-integrity-grade='degraded'] .integrityDot {
 }
 
 :root[data-contrast='high'] .segmentedControl .button[aria-pressed='true'],
-:root[data-contrast='high'] .segmentedControl .button[aria-pressed='true']:hover:not(:disabled) {
+:root[data-contrast='high'] .segmentedControl .button[aria-pressed='true']:hover:not(:disabled),
+:root[data-contrast='high'] .statusBarZoom .button[aria-pressed='true'],
+:root[data-contrast='high'] .statusBarZoom .button[aria-pressed='true']:hover:not(:disabled) {
   background: var(--color-accent);
   border-color: var(--color-accent);
   color: var(--color-accent-contrast);
   box-shadow: none;
+}
+
+:root[data-contrast='high'] .sidebarTab[aria-selected='true'] {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  border-bottom-color: var(--color-accent);
 }
 
 :root[data-contrast='high'] .displayDot {
@@ -2303,7 +2474,7 @@ button[data-integrity-grade='degraded'] .integrityDot {
   }
 }
 
-/* ---------- Mobile (≤768px, e.g. 390×844): wrapped toolbar, full-width overlays, stacked landing ---------- */
+/* ---------- Mobile-first shell (≤768px, e.g. 390×844 phones) ---------- */
 
 @media (max-width: 768px) {
   .viewer,
@@ -2311,52 +2482,303 @@ button[data-integrity-grade='degraded'] .integrityDot {
     overflow-x: clip;
   }
 
+  /* Compact two-row native app bar: Row 1 title + back + inspector, Row 2 scrollable ribbon. */
   .toolbar {
-    height: auto;
-    flex-wrap: wrap;
-    padding: 6px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    min-height: 0;
+    padding: 0;
+    gap: 0;
   }
 
+  .toolbarPrimary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: calc(4px + env(safe-area-inset-top)) 10px 4px;
+  }
+
+  .toolbarSecondary {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 5px 10px 6px;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface-subtle);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    max-width: 100%;
+  }
+
+  .toolbarSecondary::-webkit-scrollbar {
+    display: none;
+  }
+
+  .toolbarSecondary > * {
+    flex: none;
+  }
+
+  .toolbarDivider,
+  .desktopOnlyToggle {
+    display: none;
+  }
+
+  .inspectorTrigger {
+    order: 0;
+    flex: none;
+    min-height: 34px;
+    padding: 4px 10px;
+  }
+
+  .backButton {
+    min-width: 34px;
+    min-height: 34px;
+    padding: 4px 8px;
+    font-size: 1rem;
+  }
+
+  .backButtonLabel {
+    display: none;
+  }
+
+  .toolbarTitle {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 0.9rem;
+  }
+
+  .toolbarSecondary .button {
+    min-height: 32px;
+    padding: 4px 9px;
+  }
+
+  .toolbarSecondary .segmentedControl .button {
+    min-height: 28px;
+    padding: 3px 9px;
+  }
+
+  .findGroup {
+    max-width: none;
+    padding: 1px 3px 1px 8px;
+  }
+
+  .findInput {
+    width: 108px;
+    min-width: 88px;
+    min-height: 30px;
+    /* 16px prevents iOS Safari from auto-zooming the viewport on focus. */
+    font-size: 16px;
+  }
+
+  .findInput:focus {
+    width: 140px;
+  }
+
+  .findOptionButton {
+    min-height: 28px;
+    min-width: 28px;
+  }
+
+  /* Full-screen native drawer sheets for Outline and Inspector. */
   .sidebar,
   .inspector {
     position: fixed;
-    inset: 48px 0 0 0;
+    inset: 0;
     width: 100%;
     max-width: 100%;
-    z-index: 30;
+    z-index: 40;
     border-left: 0;
     border-right: 0;
+    padding: 0 14px calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .sidebar .panelHeader,
+  .inspector .panelHeader {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin: 0 -14px 10px;
+    padding: calc(8px + env(safe-area-inset-top)) 14px 8px;
+    min-height: 48px;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .sidebar .panelHeader .iconButton,
+  .inspector .panelHeader .iconButton {
+    min-width: 36px;
+    min-height: 36px;
+    font-size: 1.125rem;
+  }
+
+  .sidebarTab {
+    min-height: 38px;
+    font-size: 0.875rem;
+  }
+
+  .outlineButton,
+  .notesItemButton {
+    min-height: 40px;
+    padding: 8px 10px;
+    font-size: 0.875rem;
+  }
+
+  /* Edge-to-edge readable phone document canvas. */
+  .workspace {
+    padding: 0 0 24px;
+    scrollbar-gutter: auto;
+  }
+
+  .zoomFrame:has(:global(.odv-mode-reflow)) {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .stage:has(:global(.odv-mode-reflow)) {
+    width: 100%;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .stage :global(.odv-mode-reflow) {
+    padding: 16px 14px 32px;
+    background: var(--color-paper);
+  }
+
+  /* Collapse multi-column print layouts to one crisp reading column on phones. */
+  .stage :global(.odv-mode-reflow .odv-section-body) {
+    column-count: 1 !important;
+    columns: auto !important;
+  }
+
+  .stage :global(.odv-mode-reflow table) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .stage :global(.odv-mode-reflow img),
+  .stage :global(.odv-mode-reflow svg) {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .stage :global(.odv-mode-reflow .odv-math-display),
+  .stage :global(.odv-mode-reflow math[display='block']) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .stage :global(.odv-mode-page-sheet),
+  .stage :global(.odv-mode-paginated) {
+    padding: 10px 6px;
+    gap: 12px;
+  }
+
+  /* Thumb-friendly bottom status & zoom bar with safe-area padding. */
+  .statusBar {
+    min-height: 40px;
+    padding: 4px 10px calc(4px + env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+
+  .statusBarMetaSecondary {
+    display: none;
+  }
+
+  .statusBarZoom .button {
+    min-height: 32px;
+    padding: 4px 8px;
+    font-size: 0.8125rem;
+  }
+
+  .statusBarZoom .iconButton {
+    min-height: 32px;
+    min-width: 32px;
+  }
+
+  .selectionStats {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100vw - 16px);
+    border-radius: var(--radius-md);
+    padding: 8px 10px;
+  }
+
+  /* Mobile-first Landing / Start screen. */
+  .landingHeader {
+    padding: calc(8px + env(safe-area-inset-top)) 14px 8px;
+    gap: 8px 10px;
+  }
+
+  .displayControls {
+    width: 100%;
+    justify-content: flex-start;
   }
 
   .landingMain {
-    padding-left: 16px;
-    padding-right: 16px;
+    padding: 16px 14px calc(36px + env(safe-area-inset-bottom));
+  }
+
+  .hero {
+    margin-bottom: 14px;
+    padding-bottom: 12px;
   }
 
   .cards {
     grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
 
   .landingLeft {
     position: static;
+    gap: 12px;
   }
 
-  .workspace {
-    padding: 16px 8px 48px;
+  .card {
+    padding: 16px;
   }
 
-  .findGroup {
-    max-width: 100%;
+  .dropzone {
+    padding: 18px 14px;
   }
 
-  .findInput {
-    width: 96px;
-    min-width: 72px;
-    flex: 1 1 72px;
+  .form {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .findInput:focus {
-    width: 112px;
+  .textInput,
+  .annTextarea {
+    font-size: 16px;
+    min-height: 42px;
+  }
+
+  .form .button {
+    width: 100%;
+    min-height: 42px;
+  }
+
+  .sampleButton {
+    min-height: 44px;
+    padding: 9px 6px;
+    font-size: 0.875rem;
+  }
+
+  .samplePath {
+    display: none;
+  }
+
+  .compareDialog,
+  .shortcutsDialog {
+    width: calc(100vw - 16px);
+    max-height: 90dvh;
   }
 }
 
@@ -2413,6 +2835,7 @@ button[data-integrity-grade='degraded'] .integrityDot {
   }
 
   .readingProgress,
+  .statusBar,
   .notePopover,
   .footnotePopover,
   .slideControls,

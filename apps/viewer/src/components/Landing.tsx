@@ -68,6 +68,10 @@ function formatBadge(path: string): string {
   return match?.[1] ? match[1].toUpperCase() : 'FILE';
 }
 
+function isSlidePath(path: string): boolean {
+  return /\.(pptx|odp)$/i.test(path);
+}
+
 interface SampleButtonProps {
   readonly sample: { readonly name: string; readonly path: string };
   readonly busy: boolean;
@@ -76,6 +80,9 @@ interface SampleButtonProps {
 
 /** Single-line hairline row; the format badge is decorative so the button's accessible name stays clean. */
 function SampleButton({ sample, busy, onOpen }: SampleButtonProps) {
+  const badgeClass = isSlidePath(sample.path)
+    ? `${styles.sampleBadge} ${styles.sampleBadgeSlide}`
+    : styles.sampleBadge;
   return (
     <button
       type="button"
@@ -83,7 +90,7 @@ function SampleButton({ sample, busy, onOpen }: SampleButtonProps) {
       disabled={busy}
       onClick={() => onOpen(sample.path)}
     >
-      <span className={styles.sampleBadge} aria-hidden="true">
+      <span className={badgeClass} aria-hidden="true">
         {formatBadge(sample.path)}
       </span>
       <span className={styles.sampleName}>{sample.name}</span>
@@ -155,7 +162,20 @@ export function Landing({
       <header className={styles.landingHeader}>
         <span className={styles.brand}>
           <span className={styles.brandMark} aria-hidden="true">
-            O
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <path
+                d="M3.5 2.5h6l3 3v8a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M5.5 8h5M5.5 10.75h3.5"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+            </svg>
           </span>
           Office Document Viewer
         </span>
@@ -244,7 +264,15 @@ export function Landing({
                 onDrop={handleDrop}
               >
                 <span className={styles.dropzoneIcon} aria-hidden="true">
-                  ⇪
+                  <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
+                    <path
+                      d="M8 10.5V3m0 0L5 6m3-3 3 3M3 11.5v1a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
                 </span>
                 <p className={styles.dropzoneTitle}>Drop your Office document here</p>
                 <p className={styles.dropzoneNote}>or</p>

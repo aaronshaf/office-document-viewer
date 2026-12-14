@@ -286,4 +286,41 @@ test.describe('mobile viewer chrome', () => {
     await expectNoHorizontalPageOverflow(page);
     await expectNoSeriousAxeViolations(page, 'review switcher and precision find');
   });
+
+  test('phone defaults to readable single-column Reflow, auto-fits Paginated, and keeps header compact', async ({
+    page,
+  }) => {
+    test.skip(!isMobile(page), 'mobile-only layout assertions');
+    const stage = await openDocument(page, 'ieee-two-column-paper.docx');
+
+    // Phone defaults to Reflow mode with zero horizontal overflow.
+    await expect(page.getByRole('button', { name: 'Reflow', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expectNoHorizontalPageOverflow(page);
+    const stageOverflow = await stage.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(stageOverflow).toBeLessThanOrEqual(4);
+
+    // Compact two-row header stays sleek (never 4 wrapped rows).
+    const headerBox = await page.locator('header').first().boundingBox();
+    expect(headerBox).not.toBeNull();
+    expect(headerBox!.height).toBeLessThanOrEqual(100);
+
+    // Switching to Paginated auto-enables Fit-to-Width so the full page fits the 390px phone screen.
+    await page.getByRole('button', { name: 'Paginated', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Fit', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expectNoHorizontalPageOverflow(page);
+
+    // Opening Outline and selecting a heading auto-dismisses the full-screen sheet on phones.
+    await page.getByRole('button', { name: 'Outline', exact: true }).click();
+    const sidebar = page.getByRole('complementary', { name: 'Document outline' });
+    await expect(sidebar).toBeVisible();
+    await sidebar.getByRole('button').nth(1).click();
+    await expect(sidebar).toHaveCount(0);
+    await expectNoSeriousAxeViolations(page, 'mobile paginated reading view');
+  });
 });
