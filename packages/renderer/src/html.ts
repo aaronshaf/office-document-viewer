@@ -56,12 +56,39 @@ export function selectHeaderFooterBlocks(
   return set.defaultBlocks;
 }
 
+function headerFooterHasVisibleContent(blocks: readonly BlockNode[]): boolean {
+  for (const block of blocks) {
+    if (block.kind === 'table') return true;
+    if (block.kind === 'paragraph') {
+      if (block.style.backgroundColor !== undefined) return true;
+      if (block.style.borders !== undefined && Object.values(block.style.borders).some((e) => e !== undefined && e.style !== 'none')) {
+        return true;
+      }
+      for (const child of block.children) {
+        if (child.kind === 'text' && child.text.trim().length > 0) return true;
+        if (
+          child.kind === 'field' ||
+          child.kind === 'image' ||
+          child.kind === 'math' ||
+          child.kind === 'chart' ||
+          child.kind === 'ruby' ||
+          child.kind === 'footnoteRef'
+        ) {
+          return true;
+        }
+        if (child.kind === 'hyperlink' && child.children.length > 0) return true;
+      }
+    }
+  }
+  return false;
+}
+
 function renderHeaderFooter(
   blocks: readonly BlockNode[] | undefined,
   ctx: RenderContext,
   className: 'odv-header' | 'odv-footer',
 ): string {
-  if (blocks === undefined || blocks.length === 0) {
+  if (blocks === undefined || blocks.length === 0 || !headerFooterHasVisibleContent(blocks)) {
     return '';
   }
   const tag = className === 'odv-header' ? 'header' : 'footer';

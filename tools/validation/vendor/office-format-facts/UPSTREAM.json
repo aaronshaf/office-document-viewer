@@ -1,10 +1,11 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "CC0-1.0",
-  "commit": "03487e517c7df95117a5c0b409e07a1373cfdde3",
+  "commit": "be721271092dae8e7e370de3c97fb2086ee0b51c",
   "excludedSuites": [
     "spreadsheet-cells.json",
-    "spreadsheet-formats.json"
+    "spreadsheet-formats.json",
+    "spreadsheet-tables-filters.json"
   ],
   "conformanceSuites": [
     "charts.json",

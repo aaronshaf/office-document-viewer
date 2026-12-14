@@ -641,8 +641,13 @@
   gap: 1px;
 }
 
+.outlineList > li {
+  min-width: 0;
+}
+
 .outlineButton {
   user-select: none;
+  box-sizing: border-box;
   width: 100%;
   padding: 5px 8px;
   border: 0;

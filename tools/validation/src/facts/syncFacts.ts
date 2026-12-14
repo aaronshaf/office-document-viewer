@@ -48,7 +48,9 @@ export interface UpstreamManifest {
 }
 
 /** Suites out of scope for ODV (document & presentation viewer; spreadsheets are intentionally excluded). */
-const EXCLUDED_SUITES: ReadonlySet<string> = new Set(['spreadsheet-cells.json', 'spreadsheet-formats.json']);
+function isExcludedSuite(file: string): boolean {
+  return file.startsWith('spreadsheet-');
+}
 
 function sha256OfBytes(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
@@ -130,7 +132,9 @@ export function syncFromCheckout(
         .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     };
 
-    const suites = listTree('conformance', '.json').filter((f) => !EXCLUDED_SUITES.has(f));
+    const allSuites = listTree('conformance', '.json');
+    const excludedSuites = allSuites.filter(isExcludedSuite);
+    const suites = allSuites.filter((f) => !isExcludedSuite(f));
     const docxFiles = listTree('corpus/docx', '.docx');
     const odtFiles = listTree('corpus/odt', '.odt');
     const pptxFiles = listTree('corpus/pptx', '.pptx');
@@ -167,7 +171,7 @@ export function syncFromCheckout(
       repository: 'https://github.com/aaronshaf/office-format-facts',
       license: 'CC0-1.0',
       commit,
-      excludedSuites: [...EXCLUDED_SUITES],
+      excludedSuites,
       conformanceSuites: suites,
       corpusDocx: docxFiles,
       corpusOdt: odtFiles,
@@ -190,7 +194,9 @@ export function syncFromCheckout(
     throw new Error(`Invalid office-format-facts checkout at ${sourceDir}`);
   }
 
-  const suites = sortedFiles(conformanceSrc, '.json').filter((f) => !EXCLUDED_SUITES.has(f));
+  const allSuites = sortedFiles(conformanceSrc, '.json');
+  const excludedSuites = allSuites.filter(isExcludedSuite);
+  const suites = allSuites.filter((f) => !isExcludedSuite(f));
   const docxFiles = sortedFiles(docxSrc, '.docx');
   const odtFiles = sortedFiles(odtSrc, '.odt');
   const pptxFiles = sortedFiles(pptxSrc, '.pptx');
@@ -241,7 +247,7 @@ export function syncFromCheckout(
     repository: 'https://github.com/aaronshaf/office-format-facts',
     license: 'CC0-1.0',
     commit: gitText(sourceDir, ['rev-parse', 'HEAD']) ?? 'unknown',
-    excludedSuites: [...EXCLUDED_SUITES],
+    excludedSuites,
     conformanceSuites: suites,
     corpusDocx: docxFiles,
     corpusOdt: odtFiles,

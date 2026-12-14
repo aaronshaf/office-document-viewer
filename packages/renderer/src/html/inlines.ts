@@ -16,6 +16,35 @@ import {
 } from './escape.js';
 import { runStyleCss } from './styles.js';
 
+const BROWSER_DECODABLE_IMAGE_MIMES: ReadonlySet<string> = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/gif',
+  'image/webp',
+  'image/svg+xml',
+  'image/bmp',
+  'image/avif',
+  'image/x-icon',
+  'image/vnd.microsoft.icon',
+]);
+
+function isBrowserDecodableMime(mime: string | undefined): boolean {
+  if (mime === undefined) return true;
+  return BROWSER_DECODABLE_IMAGE_MIMES.has(mime.trim().toLowerCase());
+}
+
+function unsupportedImageLabel(mime: string | undefined, alt: string): string {
+  const cleanAlt = alt.trim();
+  if (cleanAlt !== '') return cleanAlt;
+  const lower = (mime ?? '').toLowerCase();
+  if (lower.includes('wmf')) return '[WMF figure]';
+  if (lower.includes('emf')) return '[EMF figure]';
+  if (lower.includes('tiff')) return '[TIFF figure]';
+  if (lower.includes('svm')) return '[SVM figure]';
+  return '[image]';
+}
+
 function formatPageFieldNumber(value: number, format: string | undefined): string {
   return format ? formatNumber(value, format) : String(value);
 }
@@ -295,7 +324,8 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       return `<a ${attrs}>${renderInlineNodes(node.children, ctx)}</a>`;
     }
     case 'image': {
-      const src = ctx.assetUrls.get(node.assetId);
+      const assetMime = ctx.assets[node.assetId]?.mimeType;
+      const src = isBrowserDecodableMime(assetMime) ? ctx.assetUrls.get(node.assetId) : undefined;
       const w = node.widthPt !== undefined ? pt(node.widthPt) : undefined;
       const h = node.heightPt !== undefined ? pt(node.heightPt) : undefined;
       const transformParts: string[] = [];
@@ -375,12 +405,15 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       }
       const pw = w ?? pt(48);
       const ph = h ?? pt(48);
+      const placeholderText = !isBrowserDecodableMime(assetMime)
+        ? unsupportedImageLabel(assetMime, node.alt)
+        : '[image]';
       return `<span class="${imgClass} odv-image-placeholder"${styleAttr({
         width: pw,
         height: ph,
         'line-height': ph,
         transform,
-      })} role="img" aria-label="${escapeAttr(node.alt || 'Missing image')}">[image]</span>`;
+      })} role="img" aria-label="${escapeAttr(node.alt || placeholderText)}">${escapeHtml(placeholderText)}</span>`;
     }
     case 'field': {
       const css = runStyleCss(node.style, ctx.fonts, ctx);

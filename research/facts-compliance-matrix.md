@@ -1,12 +1,12 @@
 # `office-format-facts` Comprehensive Compliance Matrix
 
-- **Upstream facts snapshot:** `aaronshaf/office-format-facts` @ `03487e517c7d` (Round 15 MCE & ODF foreign fallback, CC0-1.0)
-- **Viewer scope:** Wordprocessing (`.docx`, `.odt`) and Presentations (`.pptx`, `.odp`). Spreadsheets (`.xlsx`, `.ods`, `spreadsheet-cells.json`, `spreadsheet-formats.json`) are intentionally out of scope.
+- **Upstream facts snapshot:** `aaronshaf/office-format-facts` @ `be721271092d` (Round 17 Lean guardrails, CC0-1.0)
+- **Viewer scope:** Wordprocessing (`.docx`, `.odt`) and Presentations (`.pptx`, `.odp`). Spreadsheets (`.xlsx`, `.ods`, `spreadsheet-*.json`) are intentionally out of scope.
 - **Verification gates:**
   - `pnpm sync:facts --check` — SHA-256 verification of all vendored files against `UPSTREAM.json`
   - `pnpm validate:facts` — **24/24** viewer-scope Lean conformance suites, **174/174** vectors passing through real ODV parsers/renderers (`ViewerOracle`)
   - `tools/validation/tests/factsCorpusParity.test.ts` — **73/73** vendored fixtures (**28** paired DOCX↔ODT `t01–t28`, **4** paired PPTX↔ODP `p01–p04`, **9** Alloy counterexamples)
-  - `pnpm validate:spec` — **89/89** executable ECMA-376 & ODF 1.3 conformance clauses
+  - `pnpm validate:spec` — **90/90** executable ECMA-376 & ODF 1.3 conformance clauses
 
 ---
 
@@ -87,6 +87,7 @@
 25. **TOC hyperlink flex dot-leaders (`html/inlines.ts`, `css.ts`):** Recursively detects tab leaders inside `<w:hyperlink>` and applies `.odv-link-tab-leader` (`display: flex; width: 100%; text-decoration: none`) so TOC dot/hyphen/underscore leaders stretch full width with flush-right page numbers.
 26. **Custom list alignment (`html/blocks.ts`, `css.ts`):** Removes double indentation on nested `.odv-list-custom` lists by positioning `.odv-list-row` via `padding-inline-start` + `.odv-list-marker` `min-width` from OOXML `w:ind` left/hanging geometry and stripping duplicate indent from the inner `<p>`.
 27. **Empty decorative textbox guard (`html/blocks.ts`):** Suppresses blank fallback card chrome for whitespace-only `odv-textbox` groups that have no explicit fill or border.
+28. **Academic thesis rendering polish (`html.ts`, `inlines.ts`, `css.ts`, `App.module.css`):** Resets `text-indent: 0` on `.odv-math`, locks `.odv-line-numbered::before` to uniform `8.5pt` tabular numerals in the left margin, renders legacy non-browser WMF/EMF/TIFF images as accessible `.odv-image-placeholder` figures instead of broken `<img>` tags, omits empty whitespace-only `.odv-header`/`.odv-footer` divider rules, and fixes CSS Grid `min-width: 0` outline ellipsis truncation + toolbar find placeholder.
 
 ---
 

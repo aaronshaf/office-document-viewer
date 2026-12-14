@@ -2741,6 +2741,37 @@ function clauseCnfTocListTextboxPolish(assert: Assert): void {
   assertIrSound(doc, assert, 'oxpt-complicated-layout');
 }
 
+function clauseRendererAcademicPolish(assert: Assert): void {
+  const bmePath = join(dirname(fileURLToPath(import.meta.url)), '../../corpus/academic/bme-engineering-thesis.docx');
+  const utokyoPath = join(dirname(fileURLToPath(import.meta.url)), '../../corpus/academic/utokyo-master-thesis-ja.docx');
+  const bme = parseFlow(new Uint8Array(readFileSync(bmePath)));
+  const utokyo = parseFlow(new Uint8Array(readFileSync(utokyoPath)));
+
+  const assetUrls = new Map(Object.keys(bme.assets).map((id) => [id, `blob:test/${encodeURIComponent(id)}`]));
+  const bmeRendered = renderDocumentToHtml(bme, { mode: 'page-sheet', assetUrls });
+  const utokyoRendered = renderDocumentToHtml(utokyo, { mode: 'page-sheet' });
+  const baseCss = getBaseStylesheet();
+
+  assert(
+    'inline math resets text-indent: 0 so indented paragraphs never shift equations',
+    /\.odv-math\s*\{[^}]*text-indent:\s*0;/.test(baseCss),
+  );
+  assert(
+    'margin line numbers lock to uniform 8.5pt non-bold numerals with text-indent: 0',
+    /\.odv-line-numbered::before\s*\{[^}]*font-size:\s*8\.5pt;[^}]*font-weight:\s*400;[^}]*text-indent:\s*0;/.test(baseCss),
+  );
+  assert(
+    'bme-engineering-thesis WMF asset renders as accessible placeholder instead of broken <img>',
+    !bmeRendered.html.includes('image1.wmf') && bmeRendered.html.includes('odv-image-placeholder'),
+  );
+  assert(
+    'utokyo-master-thesis empty default headers are omitted without phantom header dividers',
+    !utokyoRendered.html.includes('<header class="odv-header"><p class="odv-paragraph"'),
+  );
+  assertIrSound(bme, assert, 'bme-engineering-thesis');
+  assertIrSound(utokyo, assert, 'utokyo-master-thesis-ja');
+}
+
 // ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
@@ -2949,6 +2980,12 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
     specRef: 'ECMA-376 Part 1 §17.4.8 / §17.3.1.38 / §17.9',
     title: 'w:cnfStyle row+cell union, flex hyperlink TOC dot-leaders, clean custom list alignment & empty textbox guard (oxpt-complicated-layout)',
     run: clauseCnfTocListTextboxPolish,
+  },
+  {
+    id: 'Renderer-Academic-Polish',
+    specRef: 'ODV academic thesis rendering fidelity',
+    title: 'Inline math text-indent reset, uniform 8.5pt margin line numbers, WMF/EMF safe placeholder & empty header/footer suppression',
+    run: clauseRendererAcademicPolish,
   },
 ];
 

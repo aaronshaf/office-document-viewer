@@ -526,4 +526,59 @@ describe('OOXML & ODF facts compliance rendering', () => {
       expect((html.match(/<aside class="odv-textbox"/g) ?? []).length).toBe(2);
     });
   });
+
+  describe('12. Inline math text-indent reset, uniform margin line numbers, WMF/EMF fallback & empty header/footer suppression', () => {
+    it('resets text-indent on .odv-math and locks .odv-line-numbered::before to uniform 8.5pt tabular numerals', () => {
+      const css = getBaseStylesheet('light');
+      expect(css).toMatch(/\.odv-math\s*\{[^}]*text-indent:\s*0;/);
+      expect(css).toMatch(/\.odv-line-numbered::before\s*\{[^}]*font-size:\s*8\.5pt;[^}]*font-weight:\s*400;[^}]*text-indent:\s*0;/);
+    });
+
+    it('renders non-browser-decodable WMF/EMF assets as accessible .odv-image-placeholder instead of broken <img> tags', () => {
+      const doc = flowDoc(
+        [
+          para('', {
+            children: [
+              { kind: 'image', assetId: 'img:wmf1', alt: '', widthPt: 120, heightPt: 60 },
+              { kind: 'image', assetId: 'img:png1', alt: 'Diagram', widthPt: 120, heightPt: 60 },
+            ],
+          }),
+        ],
+        {
+          assets: {
+            'img:wmf1': { id: 'img:wmf1', mimeType: 'image/x-wmf', bytes: new Uint8Array([1, 2, 3, 4]) },
+            'img:png1': { id: 'img:png1', mimeType: 'image/png', bytes: new Uint8Array([137, 80, 78, 71]) },
+          },
+        },
+      );
+      const { html } = renderDocumentToHtml(doc, {
+        assetUrls: new Map([
+          ['img:wmf1', 'blob:wmf1'],
+          ['img:png1', 'blob:png1'],
+        ]),
+      });
+      expect(html).not.toContain('src="blob:wmf1"');
+      expect(html).toContain('odv-image-placeholder');
+      expect(html).toContain('[WMF figure]');
+      expect(html).toContain('src="blob:png1"');
+    });
+
+    it('omits empty whitespace-only headers and footers so no phantom divider rules render', () => {
+      const base = flowDoc([para('Body')]);
+      const doc: FlowDocumentIR = {
+        ...base,
+        sections: [
+          {
+            ...base.sections[0]!,
+            header: { defaultBlocks: [para('   ')] },
+            footer: { defaultBlocks: [para('Page 1')] },
+          },
+        ],
+      };
+      const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+      expect(html).not.toContain('<header class="odv-header">');
+      expect(html).toContain('<footer class="odv-footer">');
+      expect(html).toContain('Page 1');
+    });
+  });
 });

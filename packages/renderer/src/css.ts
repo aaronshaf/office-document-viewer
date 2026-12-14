@@ -622,11 +622,13 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 .odv-math {
   display: inline-block;
   vertical-align: middle;
+  text-indent: 0;
 }
 
 .odv-math-block {
   display: block;
   text-align: center;
+  text-indent: 0;
   margin: 0.75em 0;
 }
 
@@ -757,10 +759,15 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 .odv-line-numbered::before {
   content: attr(data-line-number);
   position: absolute;
-  left: -2.4em;
-  width: 2em;
+  left: -30pt;
+  top: 0;
+  width: 22pt;
   text-align: right;
-  font-size: 0.72em;
+  font-size: 8.5pt;
+  font-weight: 400;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  text-indent: 0;
   line-height: inherit;
   color: var(--odv-muted-color);
   user-select: none;

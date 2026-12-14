@@ -2193,7 +2193,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               ref={findInputRef}
               type="search"
               className={styles.findInput}
-              placeholder="Find in document"
+              placeholder="Find…"
               aria-label="Find in document"
               value={findQuery}
               onChange={(event) => setFindQuery(event.currentTarget.value)}

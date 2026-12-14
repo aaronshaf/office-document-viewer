@@ -1,4 +1,4 @@
-import type { FontDescriptor, OfficeDocumentIR, PageSetup, RevisionViewMode, TabStop } from '@office-document-viewer/core';
+import type { AssetEntry, FontDescriptor, OfficeDocumentIR, PageSetup, RevisionViewMode, TabStop } from '@office-document-viewer/core';
 import type { PaginatedDocumentIR } from '@office-document-viewer/paginator';
 
 import type { OdvTheme } from '../css.js';
@@ -33,6 +33,7 @@ export interface RenderHtmlResult {
 
 export interface RenderContext {
   readonly assetUrls: ReadonlyMap<string, string>;
+  readonly assets: Readonly<Record<string, AssetEntry>>;
   readonly fonts: readonly FontDescriptor[];
   readonly theme: OdvTheme;
   readonly showMarkup: boolean;
@@ -65,6 +66,7 @@ export function createContext(
   const revisionMode: RevisionViewMode = options.revisionMode ?? (options.showMarkup ? 'all-markup' : 'final');
   return {
     assetUrls: options.assetUrls ?? new Map(),
+    assets: doc.assets,
     fonts: options.fonts ?? doc.fonts,
     theme,
     showMarkup: revisionMode === 'all-markup',
