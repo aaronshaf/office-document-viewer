@@ -168,6 +168,80 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "wml.font.odttfDeobfuscation",
+      "kind": "behavior",
+      "subject": ["w:fontKey", "application/vnd.openxmlformats-officedocument.obfuscatedFont"],
+      "value": {
+        "content_types": {
+          "obfuscated": "application/vnd.openxmlformats-officedocument.obfuscatedFont",
+          "plain_ttf": "application/x-font-ttf",
+          "plain_fontdata": "application/x-fontdata"
+        },
+        "xor_header_bytes": 32,
+        "guid_key_bytes": 16,
+        "algorithm": "strip braces and hyphens from w:fontKey to parse 16 raw hex bytes, reverse the 16-byte sequence (index 15 down to 0), and XOR it against bytes 0..15 and again against bytes 16..31 of the ODTTF stream; bytes from offset 32 onward remain unmodified"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.13 Font Part, §17.8.1 Font Embedding" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sym.element",
+      "kind": "content-model",
+      "subject": "w:sym",
+      "value": {
+        "attrs": {
+          "w:font": "explicit typeface name overriding run w:rFonts for this glyph",
+          "w:char": "4-hex-digit character code (commonly F0xx in the Private Use Area for symbol-encoded faces like Wingdings or Symbol)"
+        },
+        "behavior": "emits a single symbol glyph inside w:r without consulting w:t or script-slot routing"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.30 w:sym" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.rFonts.cascadeMerge",
+      "kind": "behavior",
+      "subject": "w:rFonts inheritance",
+      "value": {
+        "per_slot_merge": "ascii, hAnsi, eastAsia, and cs slots merge independently across docDefaults, paragraph style, run style, and direct w:rPr",
+        "literal_clears_theme": "an explicit literal slot (such as w:ascii) on a closer cascade level clears an inherited theme binding (w:asciiTheme) for that slot unless that same w:rFonts element also specifies the theme attribute"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.26 w:rFonts" },
+        { "spec": "MS-OI29500", "ref": "§2.1.88 Part 1 §17.3.2.26 rFonts" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.fonts.metricsAndSpacing",
+      "kind": "attributes",
+      "subject": ["w:w", "w:spacing", "w:kern", "w:position", "w:fitText"],
+      "value": {
+        "w:w": "horizontal glyph width scale percentage (1..600, default 100)",
+        "w:spacing": "signed twips expanding (positive) or condensing (negative) inter-character advance",
+        "w:kern": "minimum font size threshold in half-points at or above which pairwise kerning activates (0 disables)",
+        "w:position": "signed half-points raising (positive) or lowering (negative) run text relative to baseline without shrinking font size",
+        "w:fitText": "target advance width in twips (@w:val) across consecutive runs sharing @w:id"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.14 w:fitText, §17.3.2.19 w:kern, §17.3.2.24 w:position, §17.3.2.35 w:spacing, §17.3.2.43 w:w" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.fonts.w14OpenType",
+      "kind": "attributes",
+      "subject": ["w14:ligatures", "w14:numForm", "w14:numSpacing", "w14:stylisticSets", "w14:cntxtAlts"],
+      "value": {
+        "prefix": "w14 (Word 2010 WordprocessingML extension)",
+        "w14:ligatures": "selects OpenType ligature feature subsets (none, standard, contextual, historical, discretional, and combinations)",
+        "w14:numForm": "figure height style: default, lining, or oldStyle",
+        "w14:numSpacing": "figure advance width: default, proportional, or tabular",
+        "w14:stylisticSets": "child w14:styleSet/@w14:id (1..20) enabling OpenType ss01..ss20 glyph variants",
+        "w14:cntxtAlts": "on-off toggle enabling OpenType calt contextual alternates"
+      },
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.6.1.2 cntxtAlts, §2.6.1.17 ligatures, §2.6.1.18 numForm, §2.6.1.19 numSpacing, §2.6.2 CT_StylisticSets" }],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "wml.fonts.viewer",
       "kind": "invariant",
       "subject": "viewer checklist",

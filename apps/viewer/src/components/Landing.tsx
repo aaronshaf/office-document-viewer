@@ -71,13 +71,40 @@ export interface LandingProps {
   readonly display: UseDisplayPreferences;
 }
 
-function formatBadge(path: string): string {
-  const match = /\.([a-z0-9]+)$/i.exec(path);
-  return match?.[1] ? match[1].toUpperCase() : 'FILE';
+type SampleKind = 'docx' | 'odt' | 'slide';
+
+function sampleKind(path: string): SampleKind {
+  if (/\.(pptx|odp)$/i.test(path)) {
+    return 'slide';
+  }
+  return /\.odt$/i.test(path) ? 'odt' : 'docx';
 }
 
-function isSlidePath(path: string): boolean {
-  return /\.(pptx|odp)$/i.test(path);
+function SampleGlyph({ kind }: { readonly kind: SampleKind }) {
+  if (kind === 'slide') {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <rect x="2" y="3" width="12" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M8 11v2.5M5.5 13.5h5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M4 2h5l3 3v8.5a.5.5 0 0 1-.5.5h-7a.5.5 0 0 1-.5-.5v-11A.5.5 0 0 1 4 2Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d={kind === 'odt' ? 'M6 8h4M6 10.5h2.5' : 'M6 7.5h4M6 10h4M6 12h2'}
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
 }
 
 interface SampleButtonProps {
@@ -88,9 +115,10 @@ interface SampleButtonProps {
 
 /** Single-line hairline row; the format badge is decorative so the button's accessible name stays clean. */
 function SampleButton({ sample, busy, onOpen }: SampleButtonProps) {
-  const badgeClass = isSlidePath(sample.path)
-    ? `${styles.sampleBadge} ${styles.sampleBadgeSlide}`
-    : styles.sampleBadge;
+  const kind = sampleKind(sample.path);
+  const badgeClass = `${styles.sampleBadge} ${
+    kind === 'slide' ? styles.sampleBadgeSlide : kind === 'odt' ? styles.sampleBadgeOdt : ''
+  }`;
   return (
     <button
       type="button"
@@ -99,7 +127,7 @@ function SampleButton({ sample, busy, onOpen }: SampleButtonProps) {
       onClick={() => onOpen(sample.path)}
     >
       <span className={badgeClass} aria-hidden="true">
-        {formatBadge(sample.path)}
+        <SampleGlyph kind={kind} />
       </span>
       <span className={styles.sampleName}>{sample.name}</span>
       <span className={styles.samplePath} title={sample.path}>

@@ -501,6 +501,33 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
   ),
   ...r30(['odf.impress.backgroundAndMasterVisibility'], [`${ODF}/odp.ts`], [T_R31_ODF, T_R30_ODF, T_SPEC]),
   ...r30(['odf.draw.strokeJoinCapAndOpacity'], [`${ODF}/odp.ts`, `${ODF}/styles.ts`], [T_R31_ODF, T_SPEC]),
+  // --- Round 34 (#34) font facts ---
+  ...r30(
+    [
+      'odf.font.descriptors',
+      'odf.font.metricsAndSpacing',
+      'odf.font.loEmbeddedPackaging',
+      'odf.font.calcImpressDefaults',
+    ],
+    [`${ODF}/styles.ts`, `${ODF}/odt.ts`, `${ODF}/odp.ts`],
+    [T_CONFORMANCE, T_SPEC, T_R31_ODF],
+  ),
+  ...r30(
+    ['dml.rPr.typefaceAndThemeTokens', 'pml.embeddedFontLst'],
+    [`${PPTX}/text.ts`, `${PPTX}/index.ts`, `${OOXML}/theme.ts`],
+    [T_R30_DML, T_CONFORMANCE, T_SPEC],
+  ),
+  ...r30(
+    [
+      'wml.font.odttfDeobfuscation',
+      'wml.sym.element',
+      'wml.rFonts.cascadeMerge',
+      'wml.fonts.metricsAndSpacing',
+      'wml.fonts.w14OpenType',
+    ],
+    [`${OOXML}/fonts.ts`, `${DOCX}/run.ts`, `${DOCX}/styles.ts`],
+    [T_CONFORMANCE, T_SPEC, T_R31_OOXML],
+  ),
 };
 
 // ---------------------------------------------------------------------------

@@ -301,6 +301,12 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   display: none;
 }
 
+.odv-mode-reflow .odv-paragraph {
+  hyphens: auto;
+  text-align-last: start;
+  overflow-wrap: break-word;
+}
+
 .odv-mode-paginated {
   display: flex;
   flex-direction: column;
@@ -365,15 +371,11 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 }
 
 .odv-header {
-  border-bottom: 1px solid var(--odv-border-color);
-  margin-bottom: 0.5rem;
-  padding-bottom: 0.25rem;
+  margin-bottom: 0.4rem;
 }
 
 .odv-footer {
-  border-top: 1px solid var(--odv-border-color);
-  margin-top: 0.5rem;
-  padding-top: 0.25rem;
+  margin-top: 0.4rem;
 }
 
 .odv-paragraph {

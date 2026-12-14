@@ -1595,6 +1595,40 @@ function evaluateFontsScripts(input: Record<string, unknown>): unknown {
     return { suffix: s === 'eastAsia' ? '-asian' : s === 'cs' ? '-complex' : '' };
   }
 
+  if ('dmlTypeface' in input) {
+    const tf = String(input.dmlTypeface);
+    const map: Record<string, string> = {
+      '+mj-lt': String(input.majorLt),
+      '+mn-lt': String(input.minorLt),
+      '+mj-ea': String(input.majorEa),
+      '+mn-ea': String(input.minorEa),
+      '+mj-cs': String(input.majorCs),
+      '+mn-cs': String(input.minorCs),
+    };
+    return { typeface: map[tf] ?? tf };
+  }
+
+  if ('childTheme' in input || 'childLit' in input) {
+    const ct = input.childTheme ?? null;
+    const cl = input.childLit ?? null;
+    const pt = input.parentTheme ?? null;
+    const pl = input.parentLit ?? null;
+    if (ct !== null) return { theme: ct, literal: cl ?? pl };
+    if (cl !== null) return { theme: null, literal: cl };
+    return { theme: pt, literal: pl };
+  }
+
+  if ('odttfBytePos' in input) {
+    const pos = Number(input.odttfBytePos);
+    return { keyIndex: pos < 32 ? 15 - (pos % 16) : null };
+  }
+
+  if ('fontHalfPts' in input && 'kernMinHalfPts' in input) {
+    const sz = Number(input.fontHalfPts);
+    const km = Number(input.kernMinHalfPts);
+    return { enabled: km > 0 && sz >= km };
+  }
+
   throw new Error(`Unhandled fonts-scripts input: ${JSON.stringify(input)}`);
 }
 

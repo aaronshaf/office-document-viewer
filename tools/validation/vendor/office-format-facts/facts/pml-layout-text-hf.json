@@ -197,6 +197,41 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "dml.rPr.typefaceAndThemeTokens",
+      "kind": "value-space",
+      "subject": ["a:rPr", "a:defRPr", "a:latin", "a:ea", "a:cs", "a:sym"],
+      "value": {
+        "font_children": ["a:latin", "a:ea", "a:cs", "a:sym"],
+        "attrs": ["typeface", "panose", "pitchFamily", "charset"],
+        "theme_tokens": {
+          "+mj-lt": "theme a:majorFont/a:latin",
+          "+mn-lt": "theme a:minorFont/a:latin",
+          "+mj-ea": "theme a:majorFont/a:ea",
+          "+mn-ea": "theme a:minorFont/a:ea",
+          "+mj-cs": "theme a:majorFont/a:cs",
+          "+mn-cs": "theme a:minorFont/a:cs"
+        },
+        "rule": "any typeface starting with '+mj-' or '+mn-' resolves dynamically against the active slide/master theme a:fontScheme; all other strings are literal family names"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.10.81 ST_TextTypeface, §21.1.2.3.1 a:cs, §21.1.2.3.2 a:defRPr, §21.1.2.3.3 a:ea, §21.1.2.3.7 a:latin, §21.1.2.3.9 a:rPr, §21.1.2.3.10 a:sym" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.embeddedFontLst",
+      "kind": "packaging",
+      "subject": ["p:presentation/p:embeddedFontLst", "p:embeddedFont"],
+      "value": {
+        "descriptor": "p:font (@typeface, @panose, @pitchFamily, @charset)",
+        "variants": ["p:regular", "p:bold", "p:italic", "p:boldItalic"],
+        "rel_target": "r:id targets /ppt/fonts/*.fntdata parts",
+        "presentation_flags": ["embedTrueTypeFonts", "saveSubsetFonts"]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.9 p:embeddedFont, §19.2.1.10 p:embeddedFontLst" }],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "pml.layoutTextHf.viewer",
       "kind": "invariant",
       "subject": "viewer checklist",

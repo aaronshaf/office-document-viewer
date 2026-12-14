@@ -12,6 +12,12 @@
     {"id":"font-pitch-fixed-valid","input":{"fontPitch":"fixed"},"expected":{"valid":true}},
     {"id":"hint-overrides-ambiguous","input":{"isAmbiguous":true,"hintSlot":"eastAsia","baseSlot":"ascii"},"expected":{"slot":"eastAsia"}},
     {"id":"hint-ignored-non-ambiguous","input":{"isAmbiguous":false,"hintSlot":"eastAsia","baseSlot":"ascii"},"expected":{"slot":"ascii"}},
-    {"id":"odf-script-suffix-cs","input":{"scriptSlot":"cs"},"expected":{"suffix":"-complex"}}
+    {"id":"odf-script-suffix-cs","input":{"scriptSlot":"cs"},"expected":{"suffix":"-complex"}},
+    {"id":"dml-theme-token-mj-lt","input":{"dmlTypeface":"+mj-lt","majorLt":"Calibri Light","minorLt":"Calibri","majorEa":"Yu Gothic","minorEa":"Yu Mincho","majorCs":"Arial","minorCs":"Times New Roman"},"expected":{"typeface":"Calibri Light"}},
+    {"id":"dml-theme-token-literal","input":{"dmlTypeface":"Georgia","majorLt":"Calibri Light","minorLt":"Calibri","majorEa":"Yu Gothic","minorEa":"Yu Mincho","majorCs":"Arial","minorCs":"Times New Roman"},"expected":{"typeface":"Georgia"}},
+    {"id":"wml-rfonts-literal-clears-theme","input":{"childTheme":null,"childLit":"Arial","parentTheme":"minorHAnsi","parentLit":"Calibri"},"expected":{"theme":null,"literal":"Arial"}},
+    {"id":"odttf-xor-key-byte-0","input":{"odttfBytePos":0},"expected":{"keyIndex":15}},
+    {"id":"odttf-xor-key-byte-32-none","input":{"odttfBytePos":32},"expected":{"keyIndex":null}},
+    {"id":"wml-kern-threshold-met","input":{"fontHalfPts":24,"kernMinHalfPts":24},"expected":{"enabled":true}}
   ]
 }

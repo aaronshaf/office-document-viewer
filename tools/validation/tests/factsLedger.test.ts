@@ -39,7 +39,7 @@ describe('facts compliance ledger', () => {
     expect(report.errors).toEqual([]);
     expect(report.ok).toBe(true);
     expect(report.totalFactSets).toBe(57);
-    expect(report.totalFacts).toBeGreaterThanOrEqual(712);
+    expect(report.totalFacts).toBeGreaterThanOrEqual(723);
     expect(report.mappedFacts).toBe(report.totalFacts);
     expect(report.unmappedFactIds).toEqual([]);
     expect(report.staleFactIds).toEqual([]);

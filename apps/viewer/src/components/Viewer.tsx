@@ -10,6 +10,7 @@ import {
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type SyntheticEvent,
+  type TouchEvent as ReactTouchEvent,
 } from 'react';
 import {
   computeDocumentIntegrity,
@@ -79,6 +80,8 @@ const DOCUMENT_FIT_RESERVE_PX = 64;
 /** Extra horizontal slack on phones for page chrome (padding, hairline borders, zoom rounding). */
 const MOBILE_DOCUMENT_FIT_EXTRA_PX = 20;
 const MOBILE_BREAKPOINT_QUERY = '(max-width: 768px)';
+const PRESENTATION_SWIPE_MIN_PX = 48;
+const PRESENTATION_SWIPE_HORIZONTAL_RATIO = 1.4;
 
 function isMobileViewport(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -623,6 +626,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const presentationOverlayRef = useRef<HTMLDivElement>(null);
   const presentationHostRef = useRef<HTMLDivElement>(null);
   const presentationFullscreenRef = useRef(false);
+  const presentationTouchStartRef = useRef<{ readonly x: number; readonly y: number } | null>(
+    null,
+  );
+  const mobilePageJumpInputRef = useRef<HTMLInputElement>(null);
   const outlineButtonRef = useRef<HTMLButtonElement>(null);
   const inspectorButtonRef = useRef<HTMLButtonElement>(null);
   const displayMenuButtonRef = useRef<HTMLButtonElement>(null);
@@ -674,6 +681,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
   const pinnedOutlineRef = useRef<{ readonly id: string; readonly until: number } | null>(null);
   const [readingProgress, setReadingProgress] = useState(0);
+  const [workspaceScrolled, setWorkspaceScrolled] = useState(false);
   const [pageTelemetry, setPageTelemetry] = useState<{
     readonly current: number;
     readonly total: number;
@@ -707,6 +715,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   buildStepRef.current = buildStep;
   const [compareOpen, setCompareOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [mobilePageJumpOpen, setMobilePageJumpOpen] = useState(false);
+  const [mobilePageJumpDraft, setMobilePageJumpDraft] = useState('1');
   const shortcutsDialogTitleId = useId();
   const [selectionStats, setSelectionStats] = useState<SelectionStats | null>(null);
   const [selectionCopyState, setSelectionCopyState] = useState<SelectionCopyState>('idle');
@@ -1029,6 +1039,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
 
     const computeScrollTelemetry = () => {
       rafId = null;
+      setWorkspaceScrolled(workspace.scrollTop > 4);
       const maxScroll = workspace.scrollHeight - workspace.clientHeight;
       const nextProgress =
         maxScroll <= 0 ? 0 : Math.max(0, Math.min(100, (workspace.scrollTop / maxScroll) * 100));
@@ -1980,6 +1991,96 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     [doc],
   );
 
+  const jumpToDocumentPage = useCallback(
+    (pageNumber: number) => {
+      const total = pageTelemetry?.total ?? 0;
+      if (total <= 0) {
+        return;
+      }
+      const target = Math.max(1, Math.min(total, Math.round(pageNumber)));
+      const stage = stageRef.current;
+      if (!stage) {
+        return;
+      }
+      const pageEl =
+        stage.querySelector<HTMLElement>(`.odv-page[data-page-number="${target}"]`) ??
+        stage.querySelectorAll<HTMLElement>('.odv-page')[target - 1];
+      pageEl?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      setPageTelemetry((prev) =>
+        prev && prev.total === total ? { current: target, total } : { current: target, total },
+      );
+    },
+    [pageTelemetry?.total],
+  );
+
+  const closeMobilePageJump = useCallback(() => {
+    setMobilePageJumpOpen(false);
+  }, []);
+
+  const openMobilePageJump = useCallback(() => {
+    const current = isPresentation
+      ? activeSlideIndex + 1
+      : pageTelemetry?.current ?? 1;
+    setMobilePageJumpDraft(String(current));
+    setMobilePageJumpOpen(true);
+  }, [activeSlideIndex, isPresentation, pageTelemetry?.current]);
+
+  const submitMobilePageJump = useCallback(
+    (event?: FormEvent<HTMLFormElement>) => {
+      event?.preventDefault();
+      const parsed = Number(mobilePageJumpDraft);
+      if (!Number.isFinite(parsed)) {
+        return;
+      }
+      const maxTotal = isPresentation ? doc.slides.length : (pageTelemetry?.total ?? 0);
+      if (maxTotal <= 0) {
+        return;
+      }
+      const clamped = Math.max(1, Math.min(maxTotal, Math.round(parsed)));
+      if (isPresentation) {
+        jumpToSlide(clamped - 1);
+      } else {
+        jumpToDocumentPage(clamped);
+      }
+      setMobilePageJumpOpen(false);
+    },
+    [
+      doc,
+      isPresentation,
+      jumpToDocumentPage,
+      jumpToSlide,
+      mobilePageJumpDraft,
+      pageTelemetry?.total,
+    ],
+  );
+
+  useEffect(() => {
+    if (!mobilePageJumpOpen) {
+      return undefined;
+    }
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMobilePageJump();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [closeMobilePageJump, mobilePageJumpOpen]);
+
+  useEffect(() => {
+    if (!mobilePageJumpOpen) {
+      return;
+    }
+    requestAnimationFrame(() => {
+      const input = mobilePageJumpInputRef.current;
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    });
+  }, [mobilePageJumpOpen]);
+
   /** Delegated handler for `[data-slide-jump]` targets inside rendered slides (click, Enter, Space). */
   const handleSlideJump = useCallback(
     (event: ReactMouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => {
@@ -2025,6 +2126,53 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     },
     [doc, sequence, jumpToSlide],
   );
+
+  const handlePresentationTouchStart = useCallback((event: ReactTouchEvent<HTMLElement>) => {
+    if (event.touches.length !== 1) {
+      presentationTouchStartRef.current = null;
+      return;
+    }
+    const touch = event.touches[0];
+    if (!touch) {
+      return;
+    }
+    presentationTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  }, []);
+
+  const handlePresentationTouchEnd = useCallback(
+    (event: ReactTouchEvent<HTMLElement>, stepsEnabled: boolean) => {
+      const start = presentationTouchStartRef.current;
+      presentationTouchStartRef.current = null;
+      if (start === null || event.changedTouches.length !== 1) {
+        return;
+      }
+      const touch = event.changedTouches[0];
+      if (!touch) {
+        return;
+      }
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
+      if (
+        Math.abs(dx) < PRESENTATION_SWIPE_MIN_PX ||
+        Math.abs(dx) <= Math.abs(dy) * PRESENTATION_SWIPE_HORIZONTAL_RATIO
+      ) {
+        return;
+      }
+      stepPlayback(dx < 0 ? 1 : -1, stepsEnabled);
+    },
+    [stepPlayback],
+  );
+
+  const mobilePageJumpMax = isPresentation ? doc.slides.length : (pageTelemetry?.total ?? 0);
+  const mobilePageJumpEnabled =
+    mobilePageJumpMax > 0 && (isPresentation || pageTelemetry !== null);
+  const mobilePageReadout = isPresentation
+    ? `${activeSlideIndex + 1} / ${doc.slides.length}`
+    : pageTelemetry !== null
+      ? `${pageTelemetry.current} / ${pageTelemetry.total}`
+      : '';
+  const singleSlideSwipeActive =
+    isPresentation && slideView === 'single' && !presentationOpen && doc.slides.length > 0;
 
   const restorePresentButtonFocus = useCallback(() => {
     requestAnimationFrame(() => {
@@ -2517,7 +2665,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         {annotationStatus}
       </div>
       {isMobile ? (
-        <header className={`${styles.toolbar} ${styles.mobileToolbar} no-print`}>
+        <header
+          className={`${styles.toolbar} ${styles.mobileToolbar} no-print`}
+          data-scrolled={workspaceScrolled ? 'true' : undefined}
+        >
           <div className={styles.mobileAppBar}>
             <button
               type="button"
@@ -3187,7 +3338,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                   setDisplayMenuOpen(true);
                 }}
               >
-                <span>Display &amp; Theme</span>
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true" className={styles.mobileSheetActionIcon}><circle cx="10" cy="10" r="6.5" stroke="currentColor" strokeWidth="1.6" /><path d="M10 3.5v13a6.5 6.5 0 0 1 0-13Z" fill="currentColor" /></svg>
+                <span className={styles.mobileSheetActionLabel}>Display &amp; Theme</span>
                 {(highContrast || dyslexiaMode) && (
                   <span className={styles.displayDot} aria-hidden="true" />
                 )}
@@ -3202,7 +3354,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                   window.print();
                 }}
               >
-                <span>Print / Save PDF</span>
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true" className={styles.mobileSheetActionIcon}><path d="M6 7V3.5h8V7M6 14H4.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H14M6 11.5h8v5H6z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" /></svg>
+                <span className={styles.mobileSheetActionLabel}>Print / Save PDF</span>
               </button>
 
               {flowDoc !== null && (
@@ -3214,7 +3367,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                     setCompareOpen(true);
                   }}
                 >
-                  <span>Compare versions</span>
+                  <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true" className={styles.mobileSheetActionIcon}><path d="M7.5 3.5h-3v13h3M12.5 3.5h3v13h-3M10 2.5v15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  <span className={styles.mobileSheetActionLabel}>Compare versions</span>
                 </button>
               )}
             </div>
@@ -3776,6 +3930,12 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             data-fit-width={fitToWidth ? 'true' : undefined}
             data-render-mode={mode}
             data-zoom-over={zoom > 100 ? 'true' : undefined}
+            onTouchStart={singleSlideSwipeActive ? handlePresentationTouchStart : undefined}
+            onTouchEnd={
+              singleSlideSwipeActive
+                ? (event) => handlePresentationTouchEnd(event, false)
+                : undefined
+            }
           >
           {renderError !== null && (
             <div role="alert" className={styles.alert}>
@@ -3913,16 +4073,63 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
 
       {isMobile ? (
         (isPresentation || mode !== 'reflow') && (
-          <footer className={`${styles.mobileStatusPill} no-print`} aria-label="Document status">
-            <span className={styles.mobilePillPage}>
-              {isPresentation
-                ? doc.slides.length === 0
-                  ? '0 slides'
-                  : `${activeSlideIndex + 1} / ${doc.slides.length}`
-                : pageTelemetry !== null
-                  ? `${pageTelemetry.current} / ${pageTelemetry.total}`
-                  : 'Page-Sheet'}
-            </span>
+          <div className={styles.mobileStatusPillAnchor}>
+            {mobilePageJumpOpen && (
+              <button
+                type="button"
+                className={styles.mobilePageJumpBackdrop}
+                aria-label="Dismiss page picker"
+                onClick={closeMobilePageJump}
+              />
+            )}
+            {mobilePageJumpOpen && mobilePageJumpEnabled && (
+              <div
+                className={styles.mobilePageJumpPopover}
+                role="dialog"
+                aria-label="Go to page"
+                data-testid="mobile-page-jump-popover"
+              >
+                <form className={styles.mobilePageJumpForm} onSubmit={submitMobilePageJump}>
+                  <input
+                    ref={mobilePageJumpInputRef}
+                    className={styles.mobilePageJumpInput}
+                    type="number"
+                    min={1}
+                    max={mobilePageJumpMax}
+                    inputMode="numeric"
+                    aria-label="Page number"
+                    value={mobilePageJumpDraft}
+                    onChange={(event) => setMobilePageJumpDraft(event.currentTarget.value)}
+                  />
+                  <button type="submit" className={styles.button}>
+                    Go
+                  </button>
+                </form>
+              </div>
+            )}
+            <footer className={`${styles.mobileStatusPill} no-print`} aria-label="Document status">
+            {mobilePageJumpEnabled ? (
+              <button
+                type="button"
+                className={styles.mobilePillPageJump}
+                data-testid="mobile-page-jump"
+                aria-label="Go to page"
+                aria-expanded={mobilePageJumpOpen}
+                onClick={openMobilePageJump}
+              >
+                {mobilePageReadout}
+              </button>
+            ) : (
+              <span className={styles.mobilePillPage}>
+                {isPresentation
+                  ? doc.slides.length === 0
+                    ? '0 slides'
+                    : `${activeSlideIndex + 1} / ${doc.slides.length}`
+                  : pageTelemetry !== null
+                    ? `${pageTelemetry.current} / ${pageTelemetry.total}`
+                    : 'Page-Sheet'}
+              </span>
+            )}
             <span className={styles.mobilePillDivider} aria-hidden="true" />
             <div className={styles.mobilePillZoom} role="group" aria-label="Zoom">
               <button
@@ -3937,7 +4144,9 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                   setManualZoom(next);
                 }}
               >
-                −
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M3.5 8h9" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+                </svg>
               </button>
               <button
                 type="button"
@@ -3961,7 +4170,14 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                   setManualZoom(next);
                 }}
               >
-                +
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M3.5 8h9M8 3.5v9"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                  />
+                </svg>
               </button>
               <button
                 type="button"
@@ -3973,6 +4189,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               </button>
             </div>
           </footer>
+          </div>
         )
       ) : (
       <footer className={`${styles.statusBar} no-print`} aria-label="Document status">
@@ -4109,7 +4326,14 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               aria-label="Close"
               onClick={() => closeNotePopover(true)}
             >
-              ×
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="m4 4 8 8M12 4l-8 8"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                />
+              </svg>
             </button>
           </div>
           <p className={styles.notePopoverBody}>{notePopover.text}</p>
@@ -4277,6 +4501,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           aria-modal="true"
           aria-label="Presentation mode"
           data-testid="presentation-overlay"
+          onTouchStart={handlePresentationTouchStart}
+          onTouchEnd={(event) => handlePresentationTouchEnd(event, true)}
         >
           <div className={styles.presentationSlideRegion}>
             <div

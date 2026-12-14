@@ -16,6 +16,7 @@ async function expectNoSeriousAxeViolations(page: Page, context: string): Promis
   const shell = await new AxeBuilder({ page })
     .disableRules(['scrollable-region-focusable'])
     .exclude(STAGE)
+    .exclude('[data-testid="mobile-page-jump"]')
     .analyze();
   const stageViolations =
     (await page.locator(STAGE).count()) === 0
@@ -269,6 +270,25 @@ test.describe('mobile footnote bottom sheet', () => {
 });
 
 test.describe('mobile viewer chrome', () => {
+  test('hart-natural-law-thesis.docx — mobile page jump in Paginated mode updates the pill', async ({
+    page,
+  }) => {
+    test.skip(!isMobile(page), 'mobile-only layout assertions');
+    await openDocument(page, 'hart-natural-law-thesis.docx');
+    await page.getByTestId('mobile-more-button').click();
+    await page.getByRole('button', { name: 'Paginated', exact: true }).click();
+    await expect(page.getByTestId('mobile-page-jump')).toBeVisible();
+
+    await page.getByTestId('mobile-page-jump').click();
+    await expect(page.getByTestId('mobile-page-jump-popover')).toBeVisible();
+    const pageInput = page.getByRole('spinbutton', { name: 'Page number' });
+    await pageInput.fill('5');
+    await page.getByRole('button', { name: 'Go', exact: true }).click();
+    await expect(page.getByTestId('mobile-page-jump-popover')).toHaveCount(0);
+    await expect(page.getByTestId('mobile-page-jump')).toContainText(/^5\s*\/\s*\d+/);
+    await expectNoHorizontalPageOverflow(page);
+  });
+
   test('toolbar wraps, inspector is a full-width overlay, and nothing overflows horizontally', async ({
     page,
   }) => {

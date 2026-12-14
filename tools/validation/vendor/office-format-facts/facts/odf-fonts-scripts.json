@@ -65,6 +65,62 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "odf.font.descriptors",
+      "kind": "attributes",
+      "subject": "style:font-face SVG descriptors",
+      "value": {
+        "style_axes": ["svg:font-weight", "svg:font-style", "svg:font-variant", "svg:font-stretch"],
+        "classification": ["svg:panose-1", "svg:unicode-range"],
+        "metrics": ["svg:units-per-em", "svg:ascent", "svg:descent"],
+        "purpose": "optional CSS2/SVG font-face descriptors assisting viewer font matching and fallback metric estimation"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.23 style:font-face, §19.525, §19.531, §19.534–§19.537, §19.551, §19.568–§19.569" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.font.metricsAndSpacing",
+      "kind": "attributes",
+      "subject": ["fo:letter-spacing", "style:letter-kerning", "style:font-size-rel", "fo:font-variant", "fo:text-transform"],
+      "value": {
+        "fo:letter-spacing": "normal or signed length adjusting inter-character advance",
+        "style:letter-kerning": "boolean enabling pairwise font kerning (unlike OOXML w:kern, ODF uses a boolean rather than a half-point size threshold)",
+        "style:font-size-rel": "signed length delta added to parent style font height (with -asian and -complex script counterparts)",
+        "fo:font-variant": "normal or small-caps",
+        "fo:text-transform": "none, lowercase, uppercase, or capitalize"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.192 fo:font-variant, §20.203 fo:letter-spacing, §20.227 fo:text-transform, §20.286–§20.288 style:font-size-rel*, §20.316 style:letter-kerning" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.font.loEmbeddedPackaging",
+      "kind": "packaging",
+      "subject": ["Fonts/", "META-INF/manifest.xml", "svg:font-face-uri"],
+      "value": {
+        "streams": "unobfuscated TrueType/OpenType binaries stored under Fonts/ and listed in META-INF/manifest.xml with application/x-font-ttf or font/otf media types",
+        "face_variants": "LibreOffice emits multiple svg:font-face-uri entries inside svg:font-face-src annotated with loext:font-style and loext:font-weight to distinguish Regular, Bold, Italic, and BoldItalic binaries"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.24–§16.26" },
+        { "spec": "LibreOffice-ODF-extensions", "ref": "ODF embedded font export under Fonts/ with loext:font-style and loext:font-weight" }
+      ],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "odf.font.calcImpressDefaults",
+      "kind": "behavior",
+      "subject": ["office:font-face-decls", "style:default-style"],
+      "value": {
+        "decls_scope": "both styles.xml and content.xml may carry their own office:font-face-decls tables; viewers should merge or resolve per-stream style:name keys",
+        "family_defaults": "Calc cells inherit base font metrics from style:default-style[@style:family='table-cell'] while Impress shapes inherit from 'graphic' or 'presentation' default styles"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §3.14 office:font-face-decls, §16.4 style:default-style" }],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "odf.fonts.viewer",
       "kind": "invariant",
       "subject": "viewer checklist",

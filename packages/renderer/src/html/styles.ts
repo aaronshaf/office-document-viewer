@@ -193,12 +193,9 @@ function runStyleCss(
   }
   if (style.kerningPt === 0) {
     parts.push('font-kerning: none');
-  } else if (
-    style.kerningPt !== undefined &&
-    style.kerningPt > 0 &&
-    (style.fontSizePt ?? 11) >= style.kerningPt
-  ) {
-    parts.push('font-kerning: normal');
+  } else if (style.kerningPt !== undefined && style.kerningPt > 0) {
+    // §17.3.2.19: kerning applies only when the run size meets the threshold.
+    parts.push((style.fontSizePt ?? 11) >= style.kerningPt ? 'font-kerning: normal' : 'font-kerning: none');
   }
   return parts.join('; ');
 }

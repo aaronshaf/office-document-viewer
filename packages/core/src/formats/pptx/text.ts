@@ -93,7 +93,7 @@ function parseRunProps(rPr: XmlElement | undefined, ctx: TextParseContext): RunS
   const color = parseSolidFill(rPr, ctx.theme, ctx.colorMap);
   if (color !== undefined) style.color = color;
   const latin = childElements(rPr, NS.a, 'latin')[0];
-  const face = resolveTypeface(getAttr(latin, null, 'typeface'), ctx.theme);
+  const face = resolveDmlTypeface(getAttr(latin, null, 'typeface'), ctx.theme);
   if (face !== undefined) {
     style.fontFamily = face;
     ctx.fonts.add(face);
@@ -101,13 +101,15 @@ function parseRunProps(rPr: XmlElement | undefined, ctx: TextParseContext): RunS
   return style;
 }
 
-/** Resolves `+mj-lt`/`+mn-lt` theme font references; returns `undefined` for empty/unresolvable faces. */
-function resolveTypeface(face: string | undefined, theme: Theme | undefined): string | undefined {
+/** Resolves DrawingML theme font tokens (`+mj-lt`/`+mn-lt`/`+mj-ea`/`+mn-ea`/`+mj-cs`/`+mn-cs`); literal names pass through; unresolvable tokens yield `undefined`. */
+export function resolveDmlTypeface(face: string | undefined, theme: Theme | undefined): string | undefined {
   if (face === undefined || face === '') return undefined;
   if (face.startsWith('+')) {
-    if (face === '+mj-lt') return theme?.majorFont.latin;
-    if (face === '+mn-lt') return theme?.minorFont.latin;
-    return undefined;
+    const m = /^\+(mj|mn)-(lt|ea|cs)$/.exec(face);
+    if (m === null || theme === undefined) return undefined;
+    const set = m[1] === 'mj' ? theme.majorFont : theme.minorFont;
+    const v = m[2] === 'lt' ? set.latin : m[2] === 'ea' ? set.ea : set.cs;
+    return v === undefined || v === '' ? undefined : v;
   }
   return face;
 }

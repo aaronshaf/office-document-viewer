@@ -18,6 +18,7 @@ import {
   clampBorderEighths,
   collectIRViolations,
   computeDocumentIntegrity,
+  deobfuscateOdttf,
   detectMacroEnabled,
   diffFlowDocuments,
   dmlAngleToDeg,
@@ -100,6 +101,7 @@ import {
   getBaseStylesheet,
   renderChartToSvg,
   renderDocumentToHtml,
+  resolveFontStackFromDescriptor,
 } from '@office-document-viewer/renderer';
 
 // The paginator is not a declared dependency of tools/validation, so it is imported from source.
@@ -5156,6 +5158,213 @@ async function clauseWasmMediaTiffLzwRealCorpus(assert: Assert): Promise<void> {
   assertIrSound(doc, assert, 'ieee-tiff-lzw');
 }
 
+// Clauses 156–160: office-format-facts #34 font facts & Lean vectors
+function clauseWmlFontOdttfDeobfuscationMap(assert: Assert): void {
+  const pos0 = odvViewerOracle.evaluate('fonts-scripts', { odttfBytePos: 0 }) as { keyIndex: number | null };
+  const pos15 = odvViewerOracle.evaluate('fonts-scripts', { odttfBytePos: 15 }) as { keyIndex: number | null };
+  const pos16 = odvViewerOracle.evaluate('fonts-scripts', { odttfBytePos: 16 }) as { keyIndex: number | null };
+  const pos32 = odvViewerOracle.evaluate('fonts-scripts', { odttfBytePos: 32 }) as { keyIndex: number | null };
+  assert(
+    'ODTTF XOR keyIndex reverses GUID bytes across 0..31 and returns null at 32',
+    pos0.keyIndex === 15 && pos15.keyIndex === 0 && pos16.keyIndex === 15 && pos32.keyIndex === null,
+  );
+
+  const raw = new Uint8Array(40);
+  raw[35] = 0xab;
+  const decoded = deobfuscateOdttf(raw, '00010203-0405-0607-0809-0a0b0c0d0e0f');
+  assert(
+    'deobfuscateOdttf XORs bytes 0..31 with reversed GUID key and leaves bytes >=32 untouched',
+    decoded[0] === 0x0f && decoded[15] === 0x00 && decoded[16] === 0x0f && decoded[35] === 0xab,
+  );
+
+  const fontTableXml =
+    `<?xml version="1.0" encoding="UTF-8"?><w:fonts ${WML_NS}>` +
+    `<w:font w:name="SpecCustomFont"><w:family w:val="swiss"/><w:pitch w:val="variable"/></w:font>` +
+    `</w:fonts>`;
+  const relsXml = relationshipsXml([
+    ['rId1', `${REL_BASE}/styles`, 'styles.xml'],
+    ['rIdF', `${REL_BASE}/fontTable`, 'fontTable.xml'],
+  ]);
+  const doc = parseFlow(
+    buildDocxFixture('<w:p><w:r><w:rPr><w:rFonts w:ascii="SpecCustomFont"/></w:rPr><w:t>abc</w:t></w:r></w:p>', {
+      'word/fontTable.xml': fontTableXml,
+      'word/_rels/document.xml.rels': relsXml,
+    }),
+  );
+  assert(
+    'parseDocument extracts SpecCustomFont into doc.fonts',
+    doc.fonts.some((f) => f.name === 'SpecCustomFont' && f.genericFamily === 'sans-serif'),
+  );
+  assertIrSound(doc, assert, 'wml-font-odttf-map');
+}
+
+function clauseWmlFontRFontsCascadeAndSym(assert: Assert): void {
+  const cascade = odvViewerOracle.evaluate('fonts-scripts', {
+    childTheme: null,
+    childLit: 'Arial',
+    parentTheme: 'minorHAnsi',
+    parentLit: 'Calibri',
+  }) as { theme: string | null; literal: string | null };
+  assert(
+    'w:rFonts literal without theme clears inherited theme font',
+    cascade.theme === null && cascade.literal === 'Arial',
+  );
+
+  const doc = parseFlow(
+    buildDocxFixture(
+      '<w:p>' +
+        '<w:r><w:rPr><w:rFonts w:ascii="Georgia"/></w:rPr><w:t>text</w:t></w:r>' +
+        '<w:r><w:sym w:font="Wingdings" w:char="F0FC"/></w:r>' +
+        '</w:p>',
+    ),
+  );
+  const para = doc.sections[0]?.blocks[0];
+  const firstRun = para?.kind === 'paragraph' ? para.children[0] : undefined;
+  const secondRun = para?.kind === 'paragraph' ? para.children[1] : undefined;
+  assert(
+    'literal w:rFonts sets fontFamily=Georgia and w:sym decodes Wingdings glyph',
+    firstRun?.kind === 'text' &&
+      firstRun.style.fontFamily === 'Georgia' &&
+      secondRun?.kind === 'text' &&
+      secondRun.text.length > 0,
+  );
+  assertIrSound(doc, assert, 'wml-rfonts-sym');
+}
+
+function clauseDmlFontThemeTokensAndFallbacks(assert: Assert): void {
+  const themeInput = {
+    majorLt: 'Calibri Light',
+    minorLt: 'Calibri',
+    majorEa: 'Yu Gothic',
+    minorEa: 'Yu Mincho',
+    majorCs: 'Arial',
+    minorCs: 'Times New Roman',
+  };
+  const mjLt = odvViewerOracle.evaluate('fonts-scripts', { dmlTypeface: '+mj-lt', ...themeInput }) as { typeface: string };
+  const mnEa = odvViewerOracle.evaluate('fonts-scripts', { dmlTypeface: '+mn-ea', ...themeInput }) as { typeface: string };
+  const mnCs = odvViewerOracle.evaluate('fonts-scripts', { dmlTypeface: '+mn-cs', ...themeInput }) as { typeface: string };
+  const lit = odvViewerOracle.evaluate('fonts-scripts', { dmlTypeface: 'Georgia', ...themeInput }) as { typeface: string };
+  assert(
+    'DrawingML theme tokens resolve to theme fonts and literal typefaces pass through',
+    mjLt.typeface === 'Calibri Light' &&
+      mnEa.typeface === 'Yu Mincho' &&
+      mnCs.typeface === 'Times New Roman' &&
+      lit.typeface === 'Georgia',
+  );
+
+  const pptxBytes = zipSync({
+    '[Content_Types].xml': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>' +
+        '<Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>' +
+        '<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>' +
+        '</Types>',
+    ),
+    '_rels/.rels': strToU8(
+      relationshipsXml([
+        [
+          'rId1',
+          'http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument',
+          'ppt/presentation.xml',
+        ],
+      ]),
+    ),
+    'ppt/presentation.xml': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+        '<p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst>' +
+        '<p:sldSz cx="9144000" cy="6858000"/>' +
+        '</p:presentation>',
+    ),
+    'ppt/_rels/presentation.xml.rels': strToU8(
+      relationshipsXml([
+        [
+          'rId1',
+          'http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide',
+          'slides/slide1.xml',
+        ],
+        [
+          'rId2',
+          'http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme',
+          'theme/theme1.xml',
+        ],
+      ]),
+    ),
+    'ppt/theme/theme1.xml': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Spec">' +
+        '<a:themeElements><a:clrScheme name="Spec"/><a:fontScheme name="Spec">' +
+        '<a:majorFont><a:latin typeface="Calibri Light"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>' +
+        '<a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>' +
+        '</a:fontScheme><a:fmtScheme name="Spec"/></a:themeElements></a:theme>',
+    ),
+    'ppt/slides/slide1.xml': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">' +
+        '<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+        '<p:sp><p:nvSpPr><p:cNvPr id="2" name="T"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
+        '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1000000" cy="500000"/></a:xfrm></p:spPr>' +
+        '<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr><a:latin typeface="+mj-lt"/></a:rPr><a:t>Heading</a:t></a:r>' +
+        '<a:r><a:rPr><a:latin typeface="Georgia"/></a:rPr><a:t>Literal</a:t></a:r></a:p></p:txBody>' +
+        '</p:sp></p:spTree></p:cSld></p:sld>',
+    ),
+  });
+  const pres = parseDocument(pptxBytes);
+  assert('PPTX with +mj-lt and literal typeface parses as presentation', pres.kind === 'presentation');
+  assertIrSound(pres, assert, 'dml-font-tokens');
+}
+
+function clauseWmlFontKernThresholdHalfPts(assert: Assert): void {
+  const met = odvViewerOracle.evaluate('fonts-scripts', { fontHalfPts: 24, kernMinHalfPts: 24 }) as { enabled: boolean };
+  const below = odvViewerOracle.evaluate('fonts-scripts', { fontHalfPts: 20, kernMinHalfPts: 24 }) as { enabled: boolean };
+  const zero = odvViewerOracle.evaluate('fonts-scripts', { fontHalfPts: 24, kernMinHalfPts: 0 }) as { enabled: boolean };
+  assert(
+    'w:kern half-point threshold enables at >= kernMinHalfPts and disables below or when 0',
+    met.enabled === true && below.enabled === false && zero.enabled === false,
+  );
+
+  const doc = parseFlow(
+    buildDocxFixture('<w:p><w:r><w:rPr><w:sz w:val="24"/><w:kern w:val="24"/></w:rPr><w:t>Kerned</w:t></w:r></w:p>'),
+  );
+  const { html } = renderDocumentToHtml(doc);
+  assert('rendered HTML enables font-kerning: normal when threshold met', html.includes('font-kerning: normal'));
+  assertIrSound(doc, assert, 'wml-kern-threshold');
+}
+
+function clauseOdfFontDescriptorsAndMetricTwins(assert: Assert): void {
+  const fodt =
+    '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
+    'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" ' +
+    'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" ' +
+    'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" ' +
+    'office:mimetype="application/vnd.oasis.opendocument.text">' +
+    '<office:font-face-decls>' +
+    '<style:font-face style:name="Calibri" svg:font-family="Calibri" style:font-family-generic="swiss" style:font-pitch="variable"/>' +
+    '<style:font-face style:name="Courier New" svg:font-family="\'Courier New\'" style:font-family-generic="modern" style:font-pitch="fixed"/>' +
+    '</office:font-face-decls>' +
+    '<office:body><office:text><text:p>Hello ODF Fonts</text:p></office:text></office:body>' +
+    '</office:document>';
+  const doc = parseFlow(strToU8(fodt));
+  assert('parseDocument extracts ODF style:font-face descriptors into doc.fonts', doc.fonts.length >= 2);
+  const calibri = doc.fonts.find((f) => f.name === 'Calibri');
+  const courier = doc.fonts.find((f) => f.name === 'Courier New');
+  assert(
+    'ODF generic family maps swiss->sans-serif and modern->monospace',
+    calibri?.genericFamily === 'sans-serif' && courier?.genericFamily === 'monospace',
+  );
+  const calibriStack = calibri ? resolveFontStackFromDescriptor(calibri) : '';
+  const courierStack = courier ? resolveFontStackFromDescriptor(courier) : '';
+  assert(
+    'resolveFontStackFromDescriptor includes metric-compatible twin stacks',
+    calibriStack.includes('Carlito') && courierStack.includes('monospace'),
+  );
+  assertIrSound(doc, assert, 'odf-font-descriptors');
+}
+
 // ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
@@ -5486,6 +5695,11 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   { id: 'WML-ODF.Tabs-Bar-And-Leaders', specRef: 'ECMA-376 Part 1 §17.3.1.38 / §17.3.3.1', title: 'bar tab stop skipped, middleDot vs wave leader validation, omitted w:br/@w:clear defaults to none', run: clauseTabsBarAndLeaders },
   { id: 'WML-ODF.FootnotePos-And-CustomMark', specRef: 'ECMA-376 Part 1 §17.11.12 & ODF 1.3 §19.865', title: 'footnotePos beneathText vs margin, ODF chapter restart -> eachSect, customMark *, and 77-footnote hart corpus', run: clauseFootnotePosAndCustomMark },
   { id: 'WASM-Media.TIFF-LZW-Real-Corpus', specRef: 'ODV WASM TIFF LZW decoder', title: 'parseDocumentAsync decodes real 766x490 LZW TIFF in ieee-transactions-two-column.docx to PNG with 0 warnings', run: clauseWasmMediaTiffLzwRealCorpus },
+  { id: 'WML-Font.Odttf-Deobfuscation-Map', specRef: 'ECMA-376 Part 2 §14.2.1 / Part 1 §17.8.1', title: 'ODTTF 32-byte GUID XOR reversal and fontTable.xml descriptor extraction', run: clauseWmlFontOdttfDeobfuscationMap },
+  { id: 'WML-Font.RFonts-Cascade-And-Sym', specRef: 'ECMA-376 Part 1 §17.3.2.26 / §17.3.3.30', title: 'w:rFonts literal clears inherited theme font and w:sym symbol glyph decoding', run: clauseWmlFontRFontsCascadeAndSym },
+  { id: 'DML-Font.ThemeTokens-And-Fallbacks', specRef: 'ECMA-376 Part 1 §21.1.2.3.10', title: 'DrawingML +mj-lt/+mn-ea/+mn-cs theme tokens and literal typeface pass-through', run: clauseDmlFontThemeTokensAndFallbacks },
+  { id: 'WML-Font.Kern-Threshold-HalfPts', specRef: 'ECMA-376 Part 1 §17.3.2.19', title: 'w:kern/@w:val half-point threshold comparison and font-kerning CSS', run: clauseWmlFontKernThresholdHalfPts },
+  { id: 'ODF-Font.Descriptors-And-MetricTwins', specRef: 'ODF 1.3 Part 3 §16.21 style:font-face', title: 'ODF style:font-face descriptors parsed into doc.fonts and resolved to metric-compatible CSS stacks', run: clauseOdfFontDescriptorsAndMetricTwins },
 ];
 
 // ---------------------------------------------------------------------------

@@ -308,17 +308,20 @@
 
 .sampleBadge {
   flex: none;
-  min-width: 40px;
-  padding: 1px 5px;
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
   border: 1px solid var(--color-badge-doc-border);
-  border-radius: 3px;
+  border-radius: 8px;
   background: var(--color-badge-doc-bg);
   color: var(--color-badge-doc-fg);
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  font-weight: 700;
-  line-height: 1.5;
-  text-align: center;
+}
+
+.sampleBadgeOdt {
+  border-color: var(--color-badge-odt-border);
+  background: var(--color-badge-odt-bg);
+  color: var(--color-badge-odt-fg);
 }
 
 .sampleBadgeSlide {
@@ -2536,7 +2539,7 @@ button[data-integrity-grade='degraded'] .integrityDot {
     overflow-x: clip;
   }
 
-  /* Single-row minimalist mobile top app bar (<= 56px). */
+  /* Airy single-row mobile top app bar: flat at rest, soft elevation once scrolled. */
   .mobileToolbar {
     position: relative;
     display: flex;
@@ -2547,14 +2550,21 @@ button[data-integrity-grade='degraded'] .integrityDot {
     gap: 0;
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
+    transition: box-shadow 160ms ease, border-color 160ms ease;
+  }
+
+  .mobileToolbar[data-scrolled='true'] {
+    border-bottom-color: transparent;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    z-index: 5;
   }
 
   .mobileAppBar {
     display: flex;
     align-items: center;
     gap: 4px;
-    min-height: calc(52px + env(safe-area-inset-top));
-    padding: calc(6px + env(safe-area-inset-top)) 8px 6px;
+    min-height: calc(56px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 8px 0;
     width: 100%;
     min-width: 0;
   }
@@ -2563,11 +2573,12 @@ button[data-integrity-grade='degraded'] .integrityDot {
     flex: 1 1 0;
     min-width: 0;
     margin: 0;
-    padding: 0 4px;
+    padding: 0 6px;
     font-family: var(--font-sans);
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 500;
-    line-height: 1.25;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
     color: var(--color-text);
     white-space: nowrap;
     overflow: hidden;
@@ -2589,10 +2600,34 @@ button[data-integrity-grade='degraded'] .integrityDot {
     min-width: 40px;
     min-height: 40px;
     padding: 0;
-    border-radius: 999px;
+    border: 0;
+    border-radius: 50%;
     display: inline-grid;
     place-items: center;
+    color: var(--color-text-muted);
+    box-shadow: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobileIconButton svg {
+    stroke-width: 1.75;
+  }
+
+  .mobileIconButton:hover:not(:disabled),
+  .mobileIconButton:active:not(:disabled),
+  .mobileIconButton[aria-pressed='true'],
+  .mobileIconButton[aria-expanded='true'] {
     color: var(--color-text);
+    background: color-mix(in srgb, var(--color-text) 8%, transparent);
+    box-shadow: none;
+  }
+
+  .mobileIconButton:active:not(:disabled) {
+    background: color-mix(in srgb, var(--color-text) 14%, transparent);
+  }
+
+  .mobileIconButton:focus:not(:focus-visible) {
+    outline: none;
   }
 
   .mobileIntegrityDot {
@@ -2603,6 +2638,15 @@ button[data-integrity-grade='degraded'] .integrityDot {
     height: 8px;
     margin-left: 0;
     border-width: 1.5px;
+  }
+
+  .readingProgress {
+    height: 2px;
+  }
+
+  .readingProgressBar {
+    border-radius: 0 2px 2px 0;
+    transition: width 140ms ease-out;
   }
 
   .mobileFindOverlay {
@@ -2667,14 +2711,45 @@ button[data-integrity-grade='degraded'] .integrityDot {
     z-index: 45;
     display: grid;
     gap: 14px;
-    padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
     background: var(--color-surface);
     color: var(--color-text);
-    border-top: 1px solid var(--color-border-strong);
-    border-radius: 18px 18px 0 0;
-    box-shadow: 0 -8px 28px color-mix(in srgb, #000000 18%, transparent);
+    border-top: 1px solid var(--color-border);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -8px 32px rgba(15, 23, 42, 0.16);
     max-height: 82dvh;
     overflow-y: auto;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .mobileSheet {
+      animation: sheetSlideUp 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    /* Footnote sheet fades in place so its measured geometry is stable immediately. */
+    .notePopover {
+      animation: sheetFadeIn 160ms ease-out;
+    }
+
+    @keyframes sheetFadeIn {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    @keyframes sheetSlideUp {
+      from {
+        transform: translateY(24px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
   }
 
   .mobileSheetHandle {
@@ -2687,7 +2762,7 @@ button[data-integrity-grade='degraded'] .integrityDot {
 
   .mobileSheetSection {
     display: grid;
-    gap: 6px;
+    gap: 8px;
   }
 
   .mobileSheetLabel {
@@ -2700,30 +2775,45 @@ button[data-integrity-grade='degraded'] .integrityDot {
   .mobileSheetSegmented {
     width: 100%;
     display: flex;
+    gap: 2px;
+    padding: 3px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--color-surface-muted);
   }
 
   .mobileSheetSegmented .button {
     flex: 1 1 0;
     min-height: 38px;
+    border: 0;
+    border-radius: 9px;
     font-size: 0.875rem;
+    box-shadow: none;
+  }
+
+  .mobileSheetSegmented .button[aria-pressed='true'] {
+    background: var(--color-surface);
+    color: var(--color-accent);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.04);
   }
 
   .mobileSheetActions {
     display: grid;
-    gap: 2px;
+    gap: 0;
     border-top: 1px solid var(--color-border);
-    padding-top: 8px;
+    padding-top: 6px;
   }
 
   .mobileSheetActionRow {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 14px;
     width: 100%;
-    min-height: 44px;
-    padding: 8px 10px;
+    min-height: 48px;
+    padding: 0 10px;
     border: 0;
-    border-radius: var(--radius-sm);
+    border-radius: 12px;
     background: transparent;
     color: var(--color-text);
     font-family: var(--font-sans);
@@ -2731,11 +2821,26 @@ button[data-integrity-grade='degraded'] .integrityDot {
     font-weight: 500;
     text-align: left;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobileSheetActionIcon {
+    flex: none;
+    color: var(--color-text-muted);
+  }
+
+  .mobileSheetActionLabel {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .mobileSheetActionRow:hover,
   .mobileSheetActionRow:active {
-    background: var(--color-surface-muted);
+    background: color-mix(in srgb, var(--color-text) 8%, transparent);
+  }
+
+  .mobileSheetActionRow:active {
+    background: color-mix(in srgb, var(--color-text) 14%, transparent);
   }
 
   .displayPopover {
@@ -2865,42 +2970,157 @@ button[data-integrity-grade='degraded'] .integrityDot {
     overflow-x: auto;
   }
 
+  .workspace {
+    background: #f1f3f4;
+  }
+
+  :global(:root[data-theme='dark']) .workspace {
+    background: #121316;
+  }
+
+  :global(:root[data-contrast='high']) .workspace {
+    background: var(--color-bg);
+  }
+
   .stage:global(.odv-mode-page-sheet),
   .stage:global(.odv-mode-paginated),
   .stage :global(.odv-mode-page-sheet),
   .stage :global(.odv-mode-paginated) {
-    padding: 8px 4px 64px;
-    gap: 10px;
+    padding: 12px 4px 64px;
+    gap: 12px;
+  }
+
+  .stage :global(.odv-page),
+  .stage :global(.odv-mode-page-sheet) > :global(*) {
+    border-radius: 2px;
+  }
+
+  .stage:global(.odv-mode-paginated) :global(.odv-page),
+  .stage :global(.odv-mode-paginated) :global(.odv-page) {
+    box-shadow: 0 1px 3px rgba(60, 64, 67, 0.14), 0 1px 2px rgba(60, 64, 67, 0.08);
+    border-radius: 2px;
   }
 
   /* Floating translucent bottom reading pill for Paginated / Page-Sheet / Slides. */
-  .mobileStatusPill {
+  .mobileStatusPillAnchor {
     position: fixed;
     left: 50%;
     transform: translateX(-50%);
     bottom: max(10px, env(safe-area-inset-bottom));
     z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: calc(100vw - 24px);
+  }
+
+  .mobilePageJumpBackdrop {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: color-mix(in srgb, #000000 12%, transparent);
+    cursor: default;
+  }
+
+  .mobilePageJumpPopover {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: max(200px, 100%);
+    padding: 8px 10px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border-strong);
+    background: var(--color-surface);
+    box-shadow: 0 8px 24px color-mix(in srgb, #000000 18%, transparent);
+  }
+
+  .mobilePageJumpForm {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mobilePageJumpInput {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 40px;
+    padding: 6px 10px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mobilePageJumpForm .button {
+    flex: none;
+    min-height: 40px;
+    min-width: 44px;
+    padding: 0 12px;
+  }
+
+  .mobileStatusPill {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 6px;
     max-width: calc(100vw - 24px);
     padding: 4px 10px;
     border-radius: 999px;
-    border: 1px solid var(--color-border-strong);
-    background: color-mix(in srgb, var(--color-surface) 90%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    box-shadow: 0 4px 16px color-mix(in srgb, #000000 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-border) 85%, transparent);
+    background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.1), 0 1px 3px rgba(15, 23, 42, 0.06);
     color: var(--color-text);
     font-family: var(--font-sans);
     font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+
+  :global(:root[data-contrast='high']) .mobileStatusPill {
+    border-color: var(--color-border-strong);
+    background: var(--color-surface);
   }
 
   .mobilePillPage {
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     padding: 0 2px;
+  }
+
+  .mobilePillPageJump {
+    margin: 0;
+    padding: 6px 8px;
+    min-height: 32px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobilePillPageJump:hover {
+    background: color-mix(in srgb, var(--color-text) 8%, transparent);
+  }
+
+  .mobilePillPageJump[aria-expanded='true'] {
+    background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  }
+
+  .mobilePillPageJump:focus:not(:focus-visible) {
+    outline: none;
   }
 
   .mobilePillDivider {
@@ -2918,15 +3138,43 @@ button[data-integrity-grade='degraded'] .integrityDot {
 
   .mobilePillZoom .button {
     min-height: 30px;
-    padding: 2px 7px;
+    padding: 2px 8px;
     font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    border: 0;
     border-radius: 999px;
+    box-shadow: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobilePillZoom .button:focus:not(:focus-visible) {
+    outline: none;
   }
 
   .mobilePillZoom .iconButton {
     min-height: 30px;
     min-width: 30px;
     padding: 0;
+    color: var(--color-text-muted);
+  }
+
+  .mobilePillZoom .iconButton:hover:not(:disabled) {
+    color: var(--color-text);
+  }
+
+  .mobilePillZoom .button[aria-pressed='true'],
+  .mobilePillZoom .button[aria-pressed='true']:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-accent) 13%, transparent);
+    color: var(--color-accent);
+    border: 0;
+    box-shadow: none;
+    font-weight: 600;
+    border-radius: 999px;
+  }
+
+  :global(:root[data-contrast='high']) .mobilePillZoom .button[aria-pressed='true'] {
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
   }
 
   .mobilePillZoomReadout {
@@ -2955,12 +3203,28 @@ button[data-integrity-grade='degraded'] .integrityDot {
   }
 
   .landingMain {
-    padding: 16px 14px calc(36px + env(safe-area-inset-bottom));
+    padding: 12px 14px calc(28px + env(safe-area-inset-bottom));
   }
 
   .hero {
-    margin-bottom: 14px;
-    padding-bottom: 12px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom-width: 0;
+  }
+
+  .hero h1 {
+    margin-bottom: 4px;
+    font-size: 1.25rem;
+  }
+
+  .lede {
+    font-size: 0.875rem;
+    line-height: 1.35;
+  }
+
+  .privacy {
+    margin-top: 6px;
+    font-size: 0.75rem;
   }
 
   .cards {
@@ -2974,11 +3238,29 @@ button[data-integrity-grade='degraded'] .integrityDot {
   }
 
   .card {
-    padding: 16px;
+    padding: 14px;
+  }
+
+  .card h2 {
+    margin-bottom: 4px;
+  }
+
+  .cardHint {
+    margin-bottom: 8px;
+    font-size: 0.8125rem;
+    line-height: 1.35;
   }
 
   .dropzone {
-    padding: 18px 14px;
+    padding: 14px 12px;
+  }
+
+  .dropzoneTitle {
+    font-size: 0.9375rem;
+  }
+
+  .sampleList {
+    min-width: 0;
   }
 
   .form {
@@ -3014,16 +3296,47 @@ button[data-integrity-grade='degraded'] .integrityDot {
 
   .notePopover {
     position: fixed;
-    left: 12px !important;
-    right: 12px !important;
-    bottom: max(12px, env(safe-area-inset-bottom)) !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
     top: auto !important;
     width: auto !important;
     max-width: none;
     max-height: 46dvh;
     overflow-y: auto;
-    border-radius: 12px;
+    padding: 14px 18px calc(16px + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 1px solid var(--color-border);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -8px 32px rgba(15, 23, 42, 0.16);
     z-index: 45;
+  }
+
+  .notePopoverBody {
+    font-size: 14.5px;
+    line-height: 1.55;
+  }
+
+  .notePopover .iconButton {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--color-text) 6%, transparent);
+    color: var(--color-text-muted);
+  }
+
+  .notePopover .iconButton:hover:not(:disabled),
+  .notePopover .iconButton:active:not(:disabled) {
+    background: color-mix(in srgb, var(--color-text) 12%, transparent);
+    color: var(--color-text);
+  }
+
+  .notePopover .iconButton:focus:not(:focus-visible) {
+    outline: none;
   }
 }
 

@@ -34,6 +34,9 @@
   --color-badge-slide-bg: #fdf0ec;
   --color-badge-slide-fg: #b53816;
   --color-badge-slide-border: #f3c8bc;
+  --color-badge-odt-bg: #e4f4ef;
+  --color-badge-odt-fg: #0b6b5c;
+  --color-badge-odt-border: #b5e0d4;
 
   /* Solid integrity-pill fills; each meets WCAG AA (>= 4.5:1) against white text. */
   --color-integrity-verified: #0e6f45;
@@ -102,6 +105,9 @@
   --color-badge-slide-bg: #3a211b;
   --color-badge-slide-fg: #f4977c;
   --color-badge-slide-border: #5c3329;
+  --color-badge-odt-bg: #173a33;
+  --color-badge-odt-fg: #6fd6c0;
+  --color-badge-odt-border: #2a5e53;
 
   /* Pills keep white text, so the fills stay deep enough for >= 5:1 against #ffffff. */
   --color-integrity-verified: #0f764b;
@@ -158,6 +164,9 @@
   --color-badge-slide-bg: #ffffff;
   --color-badge-slide-fg: #000000;
   --color-badge-slide-border: #000000;
+  --color-badge-odt-bg: #ffffff;
+  --color-badge-odt-fg: #000000;
+  --color-badge-odt-border: #000000;
   --color-integrity-verified: #004d1a;
   --color-integrity-advisory: #5c3500;
   --color-integrity-degraded: #8b0000;
@@ -210,6 +219,9 @@
   --color-badge-slide-bg: #000000;
   --color-badge-slide-fg: #ffffff;
   --color-badge-slide-border: #ffffff;
+  --color-badge-odt-bg: #000000;
+  --color-badge-odt-fg: #ffffff;
+  --color-badge-odt-border: #ffffff;
   --color-integrity-verified: #0f764b;
   --color-integrity-advisory: #8a4f05;
   --color-integrity-degraded: #b82920;
