@@ -52,6 +52,105 @@ impl Rd<'_> {
     }
 }
 
+fn lzw_decode(src: &[u8], expect: usize) -> Result<Vec<u8>, MediaError> {
+    const CLEAR: usize = 256;
+    const EOI: usize = 257;
+    const MAX_TABLE: usize = 4096;
+
+    let mut out = Vec::with_capacity(expect);
+    let mut table: Vec<(u16, u8)> = Vec::with_capacity(MAX_TABLE);
+    let mut stack = Vec::with_capacity(256);
+    let mut bit_buf: u32 = 0;
+    let mut bit_cnt: u32 = 0;
+    let mut pos: usize = 0;
+    let mut code_size: u32 = 9;
+    let mut prev: Option<usize> = None;
+
+    let mut read_code = |width: u32| -> Option<usize> {
+        while bit_cnt < width {
+            let b = *src.get(pos)?;
+            pos += 1;
+            bit_buf = (bit_buf << 8) | u32::from(b);
+            bit_cnt += 8;
+        }
+        bit_cnt -= width;
+        Some(((bit_buf >> bit_cnt) & ((1u32 << width) - 1)) as usize)
+    };
+
+    let reset = |table: &mut Vec<(u16, u8)>, code_size: &mut u32, prev: &mut Option<usize>| {
+        table.clear();
+        for b in 0..=255u8 {
+            table.push((u16::MAX, b));
+        }
+        table.push((u16::MAX, 0));
+        table.push((u16::MAX, 0));
+        *code_size = 9;
+        *prev = None;
+    };
+
+    reset(&mut table, &mut code_size, &mut prev);
+
+    while out.len() < expect {
+        let Some(code) = read_code(code_size) else {
+            break;
+        };
+        if code == EOI {
+            break;
+        }
+        if code == CLEAR {
+            reset(&mut table, &mut code_size, &mut prev);
+            continue;
+        }
+        let first_byte = if code < table.len() {
+            stack.clear();
+            let mut cur = code;
+            while cur != usize::from(u16::MAX) {
+                let &(p, b) = table.get(cur).ok_or(MediaError::Invalid)?;
+                stack.push(b);
+                if stack.len() > MAX_TABLE {
+                    return Err(MediaError::Invalid);
+                }
+                cur = usize::from(p);
+            }
+            let first = *stack.last().ok_or(MediaError::Invalid)?;
+            out.extend(stack.iter().rev().copied());
+            first
+        } else if code == table.len() {
+            let Some(pcode) = prev else {
+                return Err(MediaError::Invalid);
+            };
+            stack.clear();
+            let mut cur = pcode;
+            while cur != usize::from(u16::MAX) {
+                let &(p, b) = table.get(cur).ok_or(MediaError::Invalid)?;
+                stack.push(b);
+                if stack.len() > MAX_TABLE {
+                    return Err(MediaError::Invalid);
+                }
+                cur = usize::from(p);
+            }
+            let first = *stack.last().ok_or(MediaError::Invalid)?;
+            out.extend(stack.iter().rev().copied());
+            out.push(first);
+            first
+        } else {
+            return Err(MediaError::Invalid);
+        };
+
+        if let Some(pcode) = prev {
+            if table.len() < MAX_TABLE {
+                table.push((pcode as u16, first_byte));
+                if matches!(table.len(), 511 | 1023 | 2047) && code_size < 12 {
+                    code_size += 1;
+                }
+            }
+        }
+        prev = Some(code);
+    }
+    out.truncate(expect);
+    Ok(out)
+}
+
 fn packbits(src: &[u8], expect: usize) -> Result<Vec<u8>, MediaError> {
     let mut out = Vec::with_capacity(expect);
     let mut i = 0;
@@ -135,7 +234,7 @@ pub fn decode_to_png(data: &[u8]) -> Result<Vec<u8>, MediaError> {
         (3, 1) if bits <= 8 && cmap.len() >= 3usize << bits => (3, 2),
         _ => return Err(MediaError::Invalid),
     };
-    if !matches!(comp, 1 | 8 | 32773 | 32946) {
+    if !matches!(comp, 1 | 5 | 8 | 32773 | 32946) {
         return Err(MediaError::Invalid);
     }
     if pred != 1 && !(pred == 2 && bits == 8) {
@@ -160,6 +259,7 @@ pub fn decode_to_png(data: &[u8]) -> Result<Vec<u8>, MediaError> {
         let src = data.get(o as usize..end).ok_or(MediaError::Invalid)?;
         let strip = match comp {
             1 => src.to_vec(),
+            5 => lzw_decode(src, exp)?,
             32773 => packbits(src, exp)?,
             _ => decompress_to_vec_zlib_with_limit(src, exp).map_err(|_| MediaError::Invalid)?,
         };
@@ -258,6 +358,30 @@ mod tests {
     fn packbits_roundtrip() {
         let t = tiff(true, (4, 1), 32773, 1, 8, 1, &[0xFD, 7, 0, 9]);
         assert!(decode_to_png(&t).is_ok());
+    }
+
+    #[test]
+    fn lzw_roundtrip() {
+        // 9-bit MSB-first codes: CLEAR(256), 7, 7, 258(=[7,7]), EOI(257) -> [7, 7, 7, 7]
+        let codes: [u16; 5] = [256, 7, 7, 258, 257];
+        let mut bits: u64 = 0;
+        let mut cnt = 0u32;
+        let mut strip = Vec::new();
+        for c in codes {
+            bits = (bits << 9) | u64::from(c);
+            cnt += 9;
+            while cnt >= 8 {
+                cnt -= 8;
+                strip.push(((bits >> cnt) & 0xFF) as u8);
+            }
+        }
+        if cnt > 0 {
+            strip.push(((bits << (8 - cnt)) & 0xFF) as u8);
+        }
+        let t = tiff(true, (4, 1), 5, 1, 8, 1, &strip);
+        let p = decode_to_png(&t).unwrap();
+        assert_eq!(&p[..4], &[0x89, 0x50, 0x4E, 0x47]);
+        assert_eq!(&p[16..24], &[0, 0, 0, 4, 0, 0, 0, 1]);
     }
 
     #[test]

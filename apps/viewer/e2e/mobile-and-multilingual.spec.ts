@@ -124,10 +124,7 @@ test.describe('multilingual showcase documents', () => {
     page,
   }) => {
     const stage = await openDocument(page, 'ieee-transactions-two-column.docx');
-    const grade = await page
-      .getByRole('button', { name: 'Inspector', exact: true })
-      .getAttribute('data-integrity-grade');
-    expect(grade === 'verified' || grade === 'advisory').toBe(true);
+    await expectVerified(page);
     await expect(stage).toContainText(/\w+/);
 
     const overflow = await page.evaluate(
