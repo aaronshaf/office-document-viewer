@@ -8,6 +8,10 @@
     {"id":"tab-exact-boundary-advances","input":{"inherited":[720],"cleared":[],"custom":[],"defaultStep":720,"currentX":720},"expected":{"nextX":1440}},
     {"id":"odf-space-omitted","input":{"odfSpaceAttr":null},"expected":{"spaces":1}},
     {"id":"odf-space-count-3","input":{"odfSpaceAttr":3},"expected":{"spaces":3}},
-    {"id":"wml-br-default-type","input":{"wmlBreakType":null},"expected":{"kind":"textWrapping"}}
+    {"id":"wml-br-default-type","input":{"wmlBreakType":null},"expected":{"kind":"textWrapping"}},
+    {"id":"tab-bar-skipped","input":{"tabVal":"bar"},"expected":{"skipped":true}},
+    {"id":"tab-leader-middleDot-valid","input":{"tabLeader":"middleDot"},"expected":{"valid":true}},
+    {"id":"tab-leader-wave-invalid","input":{"tabLeader":"wave"},"expected":{"valid":false}},
+    {"id":"wml-clear-omitted-none","input":{"wmlClear":null},"expected":{"clear":"none"}}
   ]
 }

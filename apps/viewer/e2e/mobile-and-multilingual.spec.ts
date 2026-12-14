@@ -240,6 +240,34 @@ test.describe('equation click-to-copy popover and deep links', () => {
   });
 });
 
+test.describe('mobile footnote bottom sheet', () => {
+  test('hart-natural-law-thesis.docx — footnote popover fits in the viewport with citation text', async ({
+    page,
+  }) => {
+    test.skip(!isMobile(page), 'mobile-only layout assertions');
+    const stage = await openDocument(page, 'hart-natural-law-thesis.docx');
+    await expectVerified(page);
+    await expectNoHorizontalPageOverflow(page);
+
+    const fnRef = stage.locator('a.odv-fnref').first();
+    await expect(fnRef).toBeAttached();
+    await fnRef.scrollIntoViewIfNeeded();
+    await fnRef.click();
+
+    const popover = page.getByTestId('footnote-popover');
+    await expect(popover).toBeVisible();
+    const box = await popover.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(391);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(845);
+
+    const bodyText = (await popover.locator('p').first().textContent())?.trim() ?? '';
+    expect(bodyText.length).toBeGreaterThan(24);
+    expect(bodyText).toMatch(/\w{4,}/);
+  });
+});
+
 test.describe('mobile viewer chrome', () => {
   test('toolbar wraps, inspector is a full-width overlay, and nothing overflows horizontally', async ({
     page,

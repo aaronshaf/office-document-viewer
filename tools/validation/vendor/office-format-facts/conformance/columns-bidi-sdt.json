@@ -7,6 +7,10 @@
     {"id":"bidi-rtl-to-rl-tb","input":{"wmlBidi":true},"expected":{"writingMode":"rl-tb"}},
     {"id":"outline-lvl-0-to-1","input":{"wmlOutlineLvl":0},"expected":{"odfLevel":1}},
     {"id":"outline-lvl-9-body","input":{"wmlOutlineLvl":9},"expected":{"odfLevel":null}},
-    {"id":"mc-fallback-when-unsupported","input":{"supported":["wml"],"choices":[{"requires":"wps","value":"shape"},{"requires":"wml","value":"compat"}],"fallback":"plain"},"expected":{"chosen":"compat"}}
+    {"id":"mc-fallback-when-unsupported","input":{"supported":["wml"],"choices":[{"requires":"wps","value":"shape"},{"requires":"wml","value":"compat"}],"fallback":"plain"},"expected":{"chosen":"compat"}},
+    {"id":"odf-writing-mode-sideways-lr","input":{"odfWritingMode":"sideways-lr"},"expected":{"valid":true}},
+    {"id":"odf-section-condition-false","input":{"displayMode":"condition","condVal":false},"expected":{"visible":false}},
+    {"id":"wml-cols-clamp-max-45","input":{"rawCols":60},"expected":{"cols":45}},
+    {"id":"wml-cols-clamp-min-1","input":{"rawCols":0},"expected":{"cols":1}}
   ]
 }

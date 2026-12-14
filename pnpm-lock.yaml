@@ -32,7 +32,25 @@ importers:
 
   apps/viewer:
     dependencies:
+      '@fontsource/arimo':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/caladea':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/carlito':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/cousine':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/gelasio':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/opendyslexic':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/tinos':
         specifier: ^5.3.1
         version: 5.3.1
       '@office-document-viewer/core':
@@ -427,8 +445,26 @@ packages:
     peerDependencies:
       vitest: ^4.1.0 || ^5.0.0
 
+  '@fontsource/arimo@5.3.1':
+    resolution: {integrity: sha512-lmRWOGRXT8x7GdxZF0OGdxVNyRdwhXWn9ovwkW5qiFacvBSbNqOdvdyaZU7T4OtTNEBctjoowK49ZNoyqWsOMA==}
+
+  '@fontsource/caladea@5.3.1':
+    resolution: {integrity: sha512-ED2GovsGAl5b3jzLw5+Oml+zyiaXwQi87yRO6wz5IYLi/gbK8XtRNs2d8R13h514PyKxh7ftnTq9hKu72f4cQw==}
+
+  '@fontsource/carlito@5.3.1':
+    resolution: {integrity: sha512-mKfNBvuexGg2pQ67sQQf5TdlIk3K9+MoVh/p/6Rnp8h28tl/C/0FO8nDbfTEWRPnXy3wWXYZ2RTTgmZ4L/I4mQ==}
+
+  '@fontsource/cousine@5.3.1':
+    resolution: {integrity: sha512-uwmubVPWWAgbwvanGrzApCdO51/jZeoHZ54rS7AFMXPgqYA+OD3Atq3IzT8UOoB6IsdzrwltX7Dsc59X+L5AiA==}
+
+  '@fontsource/gelasio@5.3.1':
+    resolution: {integrity: sha512-ZYEJaVp8K7Dj3iz9erCMfNYxMtXUWUSineYCKYVI78feNPxT8vqqOUUVlEmoQnFs0Br+FFDvlUeVRKuGdshd8A==}
+
   '@fontsource/opendyslexic@5.3.1':
     resolution: {integrity: sha512-KcduLYZgUi+sBsaf363MTpjrgT6tv8D9IFosji6rSDBgt4s33fCcEErNqM3VPeBLkEnxigRjlG2doMDmqnpibw==}
+
+  '@fontsource/tinos@5.3.1':
+    resolution: {integrity: sha512-bXnM8Sg4+g2ooAqgxq4MJOypjiYuI0vxNUFdw1pMXHDrAynqwDi+oaRRGDMbe0FidsGO51dg65LqhLXsNngdAA==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1211,7 +1247,19 @@ snapshots:
       fast-check: 4.11.0
       vitest: 4.1.12(@types/node@22.20.8)(vite@6.4.6(@types/node@22.20.8))
 
+  '@fontsource/arimo@5.3.1': {}
+
+  '@fontsource/caladea@5.3.1': {}
+
+  '@fontsource/carlito@5.3.1': {}
+
+  '@fontsource/cousine@5.3.1': {}
+
+  '@fontsource/gelasio@5.3.1': {}
+
   '@fontsource/opendyslexic@5.3.1': {}
+
+  '@fontsource/tinos@5.3.1': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

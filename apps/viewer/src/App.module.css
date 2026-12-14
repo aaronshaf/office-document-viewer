@@ -2909,6 +2909,20 @@ button[data-integrity-grade='degraded'] .integrityDot {
     width: calc(100vw - 16px);
     max-height: 90dvh;
   }
+
+  .notePopover {
+    position: fixed;
+    left: 12px !important;
+    right: 12px !important;
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
+    top: auto !important;
+    width: auto !important;
+    max-width: none;
+    max-height: 46dvh;
+    overflow-y: auto;
+    border-radius: 12px;
+    z-index: 40;
+  }
 }
 
 /* ---------- Print ---------- */

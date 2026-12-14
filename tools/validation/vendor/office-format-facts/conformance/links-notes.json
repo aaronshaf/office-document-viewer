@@ -8,6 +8,10 @@
     {"id":"bookmark-internal-underscore","input":{"bookmarkName":"_GoBack"},"expected":{"internal":true}},
     {"id":"note-separator-filtered","input":{"noteType":"separator"},"expected":{"visible":false}},
     {"id":"note-normal-included","input":{"noteType":null},"expected":{"visible":true}},
-    {"id":"note-restart-each-page","input":{"restart":"eachPage","newPage":true,"newSect":false,"startAt":1,"current":4},"expected":{"next":1}}
+    {"id":"note-restart-each-page","input":{"restart":"eachPage","newPage":true,"newSect":false,"startAt":1,"current":4},"expected":{"next":1}},
+    {"id":"odf-note-restart-chapter","input":{"odfRestart":"chapter"},"expected":{"wmlRestart":"eachSect"}},
+    {"id":"note-custom-mark-star","input":{"customMark":"*"},"expected":{"custom":true}},
+    {"id":"footnote-pos-beneathText-valid","input":{"footnotePos":"beneathText"},"expected":{"valid":true}},
+    {"id":"footnote-pos-margin-invalid","input":{"footnotePos":"margin"},"expected":{"valid":false}}
   ]
 }

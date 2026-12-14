@@ -12,7 +12,13 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource/arimo": "^5.3.1",
+    "@fontsource/caladea": "^5.3.1",
+    "@fontsource/carlito": "^5.3.1",
+    "@fontsource/cousine": "^5.3.1",
+    "@fontsource/gelasio": "^5.3.1",
     "@fontsource/opendyslexic": "^5.3.1",
+    "@fontsource/tinos": "^5.3.1",
     "@office-document-viewer/core": "workspace:*",
     "@office-document-viewer/renderer": "workspace:*",
     "react": "^19.1.0",

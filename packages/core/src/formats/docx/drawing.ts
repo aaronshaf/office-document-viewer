@@ -113,6 +113,7 @@ export function parseSrcRectCrop(blipFill: XmlElement | undefined): ImageNode['c
 /** Wrap mode and horizontal alignment of a `wp:anchor` (undefined when it carries neither). */
 function parseAnchorLayout(anchor: XmlElement): ImageNode['layout'] | undefined {
   let wrap: 'inline' | 'square' | 'tight' | 'topAndBottom' | undefined;
+  let wrapPolygon: Array<readonly [number, number]> | undefined;
   for (const child of anchor.children) {
     if (child.type !== 'element' || child.ns !== NS.wp) continue;
     if (child.localName === 'wrapSquare') {
@@ -121,6 +122,7 @@ function parseAnchorLayout(anchor: XmlElement): ImageNode['layout'] | undefined 
     }
     if (child.localName === 'wrapTight' || child.localName === 'wrapThrough') {
       wrap = 'tight';
+      wrapPolygon = parseWrapPolygon(child);
       break;
     }
     if (child.localName === 'wrapTopAndBottom') {
@@ -135,7 +137,40 @@ function parseAnchorLayout(anchor: XmlElement): ImageNode['layout'] | undefined 
   // A centered anchor without an explicit wrap is a block-level figure.
   const effectiveWrap = wrap ?? (align === 'center' ? 'topAndBottom' : undefined);
   if (effectiveWrap === undefined) return undefined;
-  return { wrap: effectiveWrap, ...(align !== undefined ? { align } : {}) };
+  const distEmu = Math.max(emuAttr(anchor, 'distL'), emuAttr(anchor, 'distR'));
+  const wrapDistancePt = distEmu > 0 ? Math.round((distEmu / 12700) * 100) / 100 : 0;
+  const behind = getAttr(anchor, null, 'behindDoc');
+  return {
+    wrap: effectiveWrap,
+    ...(align !== undefined ? { align } : {}),
+    ...(wrapPolygon !== undefined ? { wrapPolygon } : {}),
+    ...(wrapPolygon !== undefined && wrapDistancePt > 0 ? { wrapDistancePt } : {}),
+    ...(behind === '1' || behind === 'true' ? { behindText: true } : {}),
+  };
+}
+
+function emuAttr(el: XmlElement, name: string): number {
+  const n = Number(getAttr(el, null, name));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** `wp:wrapPolygon` (0..21600 space) → vertices normalized to 0..1; needs >= 3 distinct points. */
+function parseWrapPolygon(wrapEl: XmlElement): Array<readonly [number, number]> | undefined {
+  const poly = firstChild(wrapEl, NS.wp, 'wrapPolygon');
+  if (poly === undefined) return undefined;
+  const pts: Array<readonly [number, number]> = [];
+  const seen = new Set<string>();
+  for (const c of poly.children) {
+    if (c.type !== 'element' || c.ns !== NS.wp || (c.localName !== 'start' && c.localName !== 'lineTo')) continue;
+    const x = Number(getAttr(c, null, 'x'));
+    const y = Number(getAttr(c, null, 'y'));
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const clamp = (v: number): number => Math.max(0, Math.min(1, v / 21600));
+    const pt: readonly [number, number] = [Math.round(clamp(x) * 10000) / 10000, Math.round(clamp(y) * 10000) / 10000];
+    pts.push(pt);
+    seen.add(`${pt[0]},${pt[1]}`);
+  }
+  return seen.size >= 3 ? pts : undefined;
 }
 
 /** Extent (pt), alt text and title of a `wp:inline` / `wp:anchor`. */

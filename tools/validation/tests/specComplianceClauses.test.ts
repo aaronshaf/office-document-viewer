@@ -5,8 +5,8 @@ import { runSpecCompliance } from '../src/spec/runSpecCompliance.js';
 const report = await runSpecCompliance();
 
 describe('ECMA-376 spec conformance suite, per clause', () => {
-  it('covers at least 150 named conformance clauses', () => {
-    expect(report.total).toBeGreaterThanOrEqual(150);
+  it('covers at least 155 named conformance clauses', () => {
+    expect(report.total).toBeGreaterThanOrEqual(155);
     expect(report.clauses).toHaveLength(report.total);
   });
 

@@ -634,6 +634,8 @@ function parseParaProps(el: XmlElement, fontSizePt?: number): ParaLayer {
     if (Number.isFinite(w) || Number.isFinite(o)) {
       pagination.widowControl = (Number.isFinite(w) && w >= 2) || (Number.isFinite(o) && o >= 2);
     }
+    if (Number.isFinite(o) && o >= 1) pagination.orphans = Math.min(16, o);
+    if (Number.isFinite(w) && w >= 1) pagination.widows = Math.min(16, w);
   }
 
   return { set, clearBackground, pagination };

@@ -7,6 +7,10 @@
     {"id":"crop-left-25pct","input":{"total":1000,"leftPct1000":25000,"rightPct1000":0},"expected":{"extent":750}},
     {"id":"crop-over-100pct-clamped","input":{"total":1000,"leftPct1000":60000,"rightPct1000":50000},"expected":{"extent":0}},
     {"id":"wrap-square-to-parallel","input":{"wmlWrap":"wrapSquare"},"expected":{"odfWrap":"parallel"}},
-    {"id":"anchor-inline-to-as-char","input":{"wmlAnchor":"inline"},"expected":{"odfAnchor":"as-char"}}
+    {"id":"anchor-inline-to-as-char","input":{"wmlAnchor":"inline"},"expected":{"odfAnchor":"as-char"}},
+    {"id":"odf-wrap-biggest-side-text","input":{"odfWrapMode":"biggest"},"expected":{"allowsSideText":true}},
+    {"id":"wml-anchor-behind-doc","input":{"behindDoc":true},"expected":{"layer":"behind-text"}},
+    {"id":"odf-frame-fallback-ole","input":{"hasObj":false,"hasOle":true,"hasImage":true},"expected":{"kind":"object-ole"}},
+    {"id":"odf-frame-fallback-image","input":{"hasObj":false,"hasOle":false,"hasImage":true},"expected":{"kind":"image"}}
   ]
 }

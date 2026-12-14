@@ -8,6 +8,10 @@
     {"id":"slot-titlepg-first","input":{"evenAndOdd":true,"titlePg":true,"isFirstPage":true,"isEvenPage":false},"expected":{"slot":"first"}},
     {"id":"slot-even-active","input":{"evenAndOdd":true,"titlePg":true,"isFirstPage":false,"isEvenPage":true},"expected":{"slot":"even"}},
     {"id":"slot-even-disabled","input":{"evenAndOdd":false,"titlePg":false,"isFirstPage":false,"isEvenPage":true},"expected":{"slot":"default"}},
-    {"id":"header-inherit-prev","input":{"sections":[{"hasDefault":true},{"hasFirst":true}],"sectionIndex":1,"slot":"default"},"expected":{"ownerSection":0}}
+    {"id":"header-inherit-prev","input":{"sections":[{"hasDefault":true},{"hasFirst":true}],"sectionIndex":1,"slot":"default"},"expected":{"ownerSection":0}},
+    {"id":"odf-page-usage-mirrored","input":{"pageUsage":"mirrored","isRightPage":false},"expected":{"allowed":true}},
+    {"id":"odf-page-usage-left-blocks-right","input":{"pageUsage":"left","isRightPage":true},"expected":{"allowed":false}},
+    {"id":"mirror-margins-even-swaps","input":{"mirrorMargins":true,"isEvenPage":true,"marginLeft":1440,"marginRight":1080},"expected":{"effectiveLeftTwips":1080}},
+    {"id":"section-continuous-no-break","input":{"sectionType":"continuous"},"expected":{"forcesBreak":false}}
   ]
 }

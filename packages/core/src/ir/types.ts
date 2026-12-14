@@ -203,8 +203,14 @@ export interface ImageNode {
   };
   /** Floating-figure layout from `wp:anchor` (absent for `wp:inline` images). */
   readonly layout?: {
-    readonly wrap: 'inline' | 'square' | 'tight' | 'topAndBottom';
+    readonly wrap: 'inline' | 'square' | 'tight' | 'through' | 'topAndBottom';
     readonly align?: 'left' | 'center' | 'right';
+    /** `wp:wrapPolygon` vertices normalized to 0..1 of the image box. */
+    readonly wrapPolygon?: ReadonlyArray<readonly [number, number]>;
+    /** Text clearance around the figure in points (`max(distL, distR)`). */
+    readonly wrapDistancePt?: number;
+    /** `behindDoc="1"`: the figure sits behind the text layer. */
+    readonly behindText?: boolean;
   };
 }
 
@@ -340,6 +346,10 @@ export interface ParagraphPaginationHints {
   readonly keepLines?: boolean;
   readonly pageBreakBefore?: boolean;
   readonly widowControl?: boolean;
+  /** Minimum lines kept at the bottom of a page before a break (1..16). */
+  readonly orphans?: number;
+  /** Minimum lines carried to the top of the next page after a break (1..16). */
+  readonly widows?: number;
 }
 
 export interface TabStop {

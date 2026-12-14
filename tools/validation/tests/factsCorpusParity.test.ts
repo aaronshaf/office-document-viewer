@@ -600,4 +600,13 @@ describe('office-format-facts: Alloy counterexample fixtures', () => {
     const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
     expect(html.length).toBeGreaterThan(0);
   });
+
+  it('pptx/alloy-mismatched-tblgrid.pptx parses cleanly without crashing, has 0 IR violations, and renders safely', () => {
+    const doc = parseDocument(new Uint8Array(readFileSync(join(PPTX_DIR, 'alloy-mismatched-tblgrid.pptx'))));
+    expect(doc.kind).toBe('presentation');
+    expect(collectIRViolations(doc)).toEqual([]);
+    expect(computeDocumentIntegrity(doc).grade).not.toBe('degraded');
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+    expect(html.length).toBeGreaterThan(0);
+  });
 });

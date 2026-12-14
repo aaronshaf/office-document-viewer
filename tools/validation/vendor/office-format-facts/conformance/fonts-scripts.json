@@ -8,6 +8,10 @@
     {"id":"script-cs-arabic","input":{"codePoint":1575},"expected":{"slot":"cs"}},
     {"id":"font-theme-wins","input":{"themeFont":"Calibri","literalFont":"Arial","fallbackFont":"Liberation Sans"},"expected":{"font":"Calibri"}},
     {"id":"font-missing-theme-fallback","input":{"themeFont":null,"literalFont":"Arial","fallbackFont":"Liberation Sans"},"expected":{"font":"Arial"}},
-    {"id":"font-family-auto-to-system","input":{"wmlFamily":"auto"},"expected":{"odfGeneric":"system"}}
+    {"id":"font-family-auto-to-system","input":{"wmlFamily":"auto"},"expected":{"odfGeneric":"system"}},
+    {"id":"font-pitch-fixed-valid","input":{"fontPitch":"fixed"},"expected":{"valid":true}},
+    {"id":"hint-overrides-ambiguous","input":{"isAmbiguous":true,"hintSlot":"eastAsia","baseSlot":"ascii"},"expected":{"slot":"eastAsia"}},
+    {"id":"hint-ignored-non-ambiguous","input":{"isAmbiguous":false,"hintSlot":"eastAsia","baseSlot":"ascii"},"expected":{"slot":"ascii"}},
+    {"id":"odf-script-suffix-cs","input":{"scriptSlot":"cs"},"expected":{"suffix":"-complex"}}
   ]
 }

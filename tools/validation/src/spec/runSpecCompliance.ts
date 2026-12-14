@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { strFromU8, strToU8, zipSync } from 'fflate';
 import { VENDOR_DIR } from '../facts/syncFacts.js';
+import { odvViewerOracle } from '../facts/viewerOracle.js';
 
 import {
   clampBorderEighths,
@@ -5050,6 +5051,111 @@ function clauseOpcInterleavedAndMceExtLst(assert: Assert): void {
   clauseMceExtLstIsolation(assert);
 }
 
+// Clauses 151–155: office-format-facts #33 parity + real corpus media/footnotes
+function clauseAlloyPptxMismatchedTblGrid(assert: Assert): void {
+  const bytes = new Uint8Array(readFileSync(join(VENDOR_DIR, 'corpus/pptx/alloy-mismatched-tblgrid.pptx')));
+  const doc = parseDocument(bytes);
+  assert('alloy-mismatched-tblgrid.pptx parses as presentation', doc.kind === 'presentation');
+  assertIrSound(doc, assert, 'alloy-mismatched-tblgrid');
+  const html = renderDocumentToHtml(doc, { mode: 'page-sheet' }).html;
+  assert('alloy-mismatched-tblgrid.pptx renders non-empty HTML safely', html.length > 0);
+}
+
+function clauseMirrorMarginsAndPageUsage(assert: Assert): void {
+  const evenSwap = odvViewerOracle.evaluate('page-layout', {
+    mirrorMargins: true,
+    isEvenPage: true,
+    marginLeft: 1440,
+    marginRight: 1080,
+  }) as { effectiveLeftTwips: number };
+  assert('mirrorMargins swaps effectiveLeftTwips on even pages (1440/1080 -> 1080)', evenSwap.effectiveLeftTwips === 1080);
+
+  const oddNoSwap = odvViewerOracle.evaluate('page-layout', {
+    mirrorMargins: true,
+    isEvenPage: false,
+    marginLeft: 1440,
+    marginRight: 1080,
+  }) as { effectiveLeftTwips: number };
+  assert('mirrorMargins keeps marginLeft on odd pages (1440)', oddNoSwap.effectiveLeftTwips === 1440);
+
+  const leftBlocksRight = odvViewerOracle.evaluate('page-layout', {
+    pageUsage: 'left',
+    isRightPage: true,
+  }) as { allowed: boolean };
+  assert('ODF page-usage="left" blocks right pages', leftBlocksRight.allowed === false);
+
+  const mirroredAllowsBoth =
+    (odvViewerOracle.evaluate('page-layout', { pageUsage: 'mirrored', isRightPage: false }) as { allowed: boolean }).allowed &&
+    (odvViewerOracle.evaluate('page-layout', { pageUsage: 'mirrored', isRightPage: true }) as { allowed: boolean }).allowed;
+  assert('ODF page-usage="mirrored" allows both left and right pages', mirroredAllowsBoth);
+}
+
+function clauseTabsBarAndLeaders(assert: Assert): void {
+  const bar = odvViewerOracle.evaluate('tabs-breaks', { tabVal: 'bar' }) as { skipped: boolean };
+  assert('bar tab stop (w:val="bar") is skipped for advancement', bar.skipped === true);
+
+  const middleDot = odvViewerOracle.evaluate('tabs-breaks', { tabLeader: 'middleDot' }) as { valid: boolean };
+  const wave = odvViewerOracle.evaluate('tabs-breaks', { tabLeader: 'wave' }) as { valid: boolean };
+  assert('tabLeader middleDot valid and wave invalid', middleDot.valid === true && wave.valid === false);
+
+  const omittedClear = odvViewerOracle.evaluate('tabs-breaks', { wmlClear: null }) as { clear: string };
+  assert('w:br/@w:clear omitted defaults to none', omittedClear.clear === 'none');
+
+  const doc = parseFlow(
+    buildDocxFixture(
+      '<w:p><w:pPr><w:tabs><w:tab w:val="bar" w:pos="1440"/><w:tab w:val="left" w:leader="middleDot" w:pos="2880"/></w:tabs></w:pPr><w:r><w:t>a</w:t><w:tab/><w:br/><w:t>b</w:t></w:r></w:p>',
+    ),
+  );
+  assertIrSound(doc, assert, 'tabs-bar-leaders');
+}
+
+function clauseFootnotePosAndCustomMark(assert: Assert): void {
+  const beneathValid = odvViewerOracle.evaluate('links-notes', { footnotePos: 'beneathText' }) as { valid: boolean };
+  const marginInvalid = odvViewerOracle.evaluate('links-notes', { footnotePos: 'margin' }) as { valid: boolean };
+  assert('footnotePos beneathText valid and margin invalid', beneathValid.valid === true && marginInvalid.valid === false);
+
+  const chapterRestart = odvViewerOracle.evaluate('links-notes', { odfRestart: 'chapter' }) as { wmlRestart: string | null };
+  assert('ODF chapter restart maps to eachSect', chapterRestart.wmlRestart === 'eachSect');
+
+  const customStar = odvViewerOracle.evaluate('links-notes', { customMark: '*' }) as { custom: boolean };
+  assert('customMark "*" is flagged as custom', customStar.custom === true);
+
+  for (const file of ['hart-natural-law-thesis.docx', 'hart-natural-law-thesis.odt']) {
+    const doc = parseFlow(new Uint8Array(readFileSync(join(REPO_ROOT, 'tools/validation/corpus/academic', file))));
+    assert(`${file} parses with 77 footnotes`, Object.keys(doc.footnotes).length === 77);
+    assert(
+      `${file} achieves verified integrity`,
+      computeDocumentIntegrity(doc).grade === 'verified',
+      `grade=${computeDocumentIntegrity(doc).grade}`,
+    );
+    assertIrSound(doc, assert, file);
+  }
+}
+
+async function clauseWasmMediaTiffLzwRealCorpus(assert: Assert): Promise<void> {
+  const bytes = new Uint8Array(
+    readFileSync(join(REPO_ROOT, 'tools/validation/corpus/academic/ieee-transactions-two-column.docx')),
+  );
+  const doc = await parseDocumentAsync(bytes);
+  assert('ieee-transactions-two-column.docx parses as flow', doc.kind === 'flow');
+  if (doc.kind !== 'flow') return;
+
+  const tiffAsset = doc.assets['img:word/media/image3.tiff'];
+  assert('word/media/image3.tiff decoded to image/png', tiffAsset?.mimeType === 'image/png');
+  const sig = tiffAsset ? Array.from(tiffAsset.bytes.slice(0, 4)) : [];
+  assert(
+    'decoded PNG starts with 89 50 4E 47 magic bytes',
+    sig.length === 4 && sig[0] === 0x89 && sig[1] === 0x50 && sig[2] === 0x4e && sig[3] === 0x47,
+  );
+  const warnings = doc.diagnostics.filter((d) => d.severity === 'warning');
+  assert('0 warning diagnostics on real-corpus TIFF LZW decode', warnings.length === 0, `warnings=${warnings.length}`);
+  assert(
+    'ieee-transactions-two-column.docx achieves verified integrity',
+    computeDocumentIntegrity(doc).grade === 'verified',
+  );
+  assertIrSound(doc, assert, 'ieee-tiff-lzw');
+}
+
 // ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
@@ -5375,6 +5481,11 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   { id: 'ODF-§2.2.FlatOdf-Fodt-Fodp', specRef: 'ODF 1.3 Part 3 §2.2 office:document', title: 'parseDocument automatically parses flat .fodt text and .fodp presentation payloads', run: clauseOdfFlatOdfFodtFodp },
   { id: 'ODF-PGP-And-WML-DocVars', specRef: 'ODF 1.3 Part 2 §3.4.2 & ECMA-376 §17.15.1.32', title: 'PGP encrypted manifests, DOCVARIABLE docVars, and w:control ACTIVEX_CONTROL_IGNORED', run: clauseOdfPgpAndWmlDocVars },
   { id: 'OPC-Interleaved-And-MCE-ExtLst', specRef: 'ECMA-376 Part 2 §10.1.3 & Part 3 §10.1', title: 'reassembleInterleavedPart piece order and MCE extLst MustUnderstand suspension', run: clauseOpcInterleavedAndMceExtLst },
+  { id: 'Alloy-PPTX.Mismatched-TblGrid', specRef: 'ECMA-376 Part 1 §21.1.3.13 / Alloy', title: 'alloy-mismatched-tblgrid.pptx parses without throwing, passes IR soundness, and renders safely', run: clauseAlloyPptxMismatchedTblGrid },
+  { id: 'WML-ODF.MirrorMargins-And-PageUsage', specRef: 'ECMA-376 Part 1 §17.15.1.57 & ODF 1.3 §19.476', title: 'mirrorMargins swaps effectiveLeftTwips on even pages; ODF page-usage="left" vs "mirrored"', run: clauseMirrorMarginsAndPageUsage },
+  { id: 'WML-ODF.Tabs-Bar-And-Leaders', specRef: 'ECMA-376 Part 1 §17.3.1.38 / §17.3.3.1', title: 'bar tab stop skipped, middleDot vs wave leader validation, omitted w:br/@w:clear defaults to none', run: clauseTabsBarAndLeaders },
+  { id: 'WML-ODF.FootnotePos-And-CustomMark', specRef: 'ECMA-376 Part 1 §17.11.12 & ODF 1.3 §19.865', title: 'footnotePos beneathText vs margin, ODF chapter restart -> eachSect, customMark *, and 77-footnote hart corpus', run: clauseFootnotePosAndCustomMark },
+  { id: 'WASM-Media.TIFF-LZW-Real-Corpus', specRef: 'ODV WASM TIFF LZW decoder', title: 'parseDocumentAsync decodes real 766x490 LZW TIFF in ieee-transactions-two-column.docx to PNG with 0 warnings', run: clauseWasmMediaTiffLzwRealCorpus },
 ];
 
 // ---------------------------------------------------------------------------

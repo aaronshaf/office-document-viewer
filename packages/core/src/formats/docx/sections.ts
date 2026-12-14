@@ -205,7 +205,7 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
       },
       headerDistancePt: m('header', d.headerDistancePt),
       footerDistancePt: m('footer', d.footerDistancePt),
-      columns: cols !== undefined && cols > 0 ? cols : 1,
+      columns: cols !== undefined ? Math.max(1, Math.min(45, cols)) : 1,
       differentFirstPage: titlePg !== undefined && parseToggleAttr(titlePg) === 'on',
       evenAndOddHeaders,
       ...(start !== undefined ? { pageNumberStart: start } : {}),

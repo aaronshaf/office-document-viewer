@@ -57,6 +57,7 @@ import {
   slideSequence,
   type PlaybackContext,
 } from '../lib/playback';
+import { ensureMetricFontsForDocument } from '../lib/metricFonts';
 import type { UseDisplayPreferences } from '../lib/theme';
 import { ThemeSegmented } from './ThemeSegmented';
 import { CompareDialog } from './CompareDialog';
@@ -954,6 +955,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     return () => {
       observer.disconnect();
     };
+  }, [doc]);
+
+  useEffect(() => {
+    void ensureMetricFontsForDocument(doc);
   }, [doc]);
 
   // Mount the document. Disposing on cleanup releases every blob URL the renderer created.
