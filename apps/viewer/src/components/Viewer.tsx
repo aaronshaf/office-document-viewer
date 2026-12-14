@@ -1055,9 +1055,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         return;
       }
       const rect = button.getBoundingClientRect();
+      const maxRight = Math.max(8, window.innerWidth - 296 - 8);
       setDisplayMenuPlacement({
         top: Math.round(rect.bottom + 6),
-        right: Math.max(8, Math.round(window.innerWidth - rect.right)),
+        right: Math.min(maxRight, Math.max(8, Math.round(window.innerWidth - rect.right))),
       });
     };
     const onPointerDown = (event: PointerEvent) => {

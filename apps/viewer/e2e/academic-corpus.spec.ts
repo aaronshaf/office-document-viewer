@@ -821,7 +821,7 @@ test.describe('archival dark mode', () => {
     // Outside click also dismisses it.
     await page.getByTestId('display-menu-button').click();
     await expect(page.getByTestId('display-popover')).toBeVisible();
-    await page.locator(STAGE).click({ position: { x: 5, y: 5 }, force: true });
+    await page.mouse.click(640, 600);
     await expect(page.getByTestId('display-popover')).toHaveCount(0);
   });
 
