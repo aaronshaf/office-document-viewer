@@ -241,6 +241,8 @@ export interface FootnoteRefNode {
   readonly noteId: string;
   readonly noteKind: 'footnote' | 'endnote';
   readonly marker: string;
+  /** True when the source explicitly supplied a custom mark (e.g. `*`, `†`, or intentionally unmarked). */
+  readonly customMark?: boolean;
 }
 
 export interface BookmarkNode {

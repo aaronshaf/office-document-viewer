@@ -183,7 +183,7 @@ test.describe('academic corpus', () => {
     await expect(popover).toBeVisible();
     await expect(popover).toHaveAttribute('role', 'dialog');
     await expect(popover).toContainText(/Footnote|Endnote/);
-    await expect(popover.getByRole('button', { name: 'Jump to notes' })).toBeVisible();
+    await expect(popover.getByRole('button', { name: 'Jump to note' })).toBeVisible();
 
     await expectNoSeriousAxeViolations(page, 'bme-engineering-thesis.docx with popover');
 
@@ -193,7 +193,7 @@ test.describe('academic corpus', () => {
     // Reopen, then dismiss through the Close button.
     await reference.click();
     await expect(popover).toBeVisible();
-    await popover.getByRole('button', { name: 'Close' }).click();
+    await popover.getByRole('button', { name: 'Close footnote' }).click();
     await expect(popover).toHaveCount(0);
 
     await openInspector(page);

@@ -44,6 +44,10 @@ export interface RenderContext {
   pageNumberFormat?: string | undefined;
   /** Per-page restarted footnote markers (`noteId -> marker`) when `w:numRestart="eachPage"` is active. */
   pageFootnoteMarkers?: Readonly<Record<string, string>> | undefined;
+  /** Occurrence counts of in-body note refs, used to mint unique `id="odv-fnref-…"` values. */
+  seenNoteRefCounts?: Map<string, number>;
+  /** Note ids present on the document (`Object.keys(doc.footnotes)`); dangling refs miss this set. */
+  knownNoteIds?: ReadonlySet<string>;
   outline: OutlineItem[];
   headingSlugCounts: Map<string, number>;
   seenCommentRefs: Set<string>;

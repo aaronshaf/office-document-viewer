@@ -276,14 +276,81 @@ function renderComments(doc: FlowDocumentIR, ctx: RenderContext): string {
   return `<section class="odv-comments" aria-label="Comments"><h2>Comments</h2><ol>${items}</ol></section>`;
 }
 
+function isEmptyFootnoteParagraphInner(inner: string): boolean {
+  const trimmed = inner.trim();
+  return trimmed === '' || /^<br\s*\/?>$/.test(trimmed);
+}
+
+function injectInlineFootnoteMarker(content: string, markerHtml: string): string {
+  if (markerHtml === '') {
+    return `<div class="odv-fn-body">${content}</div>`;
+  }
+  const openPRe = /^<p\b[^>]*>/;
+  let offset = 0;
+  while (offset < content.length) {
+    const rest = content.slice(offset);
+    const openP = openPRe.exec(rest);
+    if (openP === null) {
+      break;
+    }
+    const closeIdx = rest.indexOf('</p>');
+    if (closeIdx === -1) {
+      break;
+    }
+    const inner = rest.slice(openP[0].length, closeIdx);
+    if (isEmptyFootnoteParagraphInner(inner)) {
+      offset += closeIdx + '</p>'.length;
+      continue;
+    }
+    // Spacing after the marker comes from CSS (margin-inline-end), so drop any
+    // literal leading whitespace in the note text (bare or inside the first span).
+    const afterOpen = content
+      .slice(offset + openP[0].length)
+      .replace(/^\s+/, '')
+      .replace(/^(<span\b[^>]*>)\s+/, '$1');
+    return `<div class="odv-fn-body">${content.slice(0, offset)}${openP[0]}${markerHtml}${afterOpen}</div>`;
+  }
+  return `<span class="odv-fn-lead">${markerHtml}</span><div class="odv-fn-body">${content}</div>`;
+}
+
+function footnoteMarkerAnchorHtml(safeId: string, marker: string): string {
+  if (marker === '') {
+    return '';
+  }
+  const safeMarkerAttr = escapeAttr(marker);
+  return `<a class="odv-fn-marker odv-fn-backref" href="#odv-fnref-${safeId}" aria-label="Back to reference ${safeMarkerAttr}">${escapeHtml(marker)}</a>`;
+}
+
+function resolvedNoteMarker(
+  id: string,
+  index: number,
+  documentMarkers: ReadonlyMap<string, string>,
+  pageMarkers?: Readonly<Record<string, string>>,
+): string {
+  const fromPage = pageMarkers?.[id];
+  if (fromPage !== undefined) {
+    return fromPage;
+  }
+  const fromDoc = documentMarkers.get(id);
+  if (fromDoc !== undefined) {
+    return fromDoc;
+  }
+  return String(index + 1);
+}
+
 function renderFootnoteListItems(
   entries: FlowDocumentIR['footnotes'][string][],
   ctx: RenderContext,
+  documentMarkers: ReadonlyMap<string, string>,
 ): string {
   return entries
-    .map((entry) => {
+    .map((entry, index) => {
+      const marker = resolvedNoteMarker(entry.id, index, documentMarkers);
       const content = renderBlocks(entry.blocks, ctx);
-      return `<li id="odv-fn-${escapeAttr(entry.id)}"><a href="#odv-fnref-${escapeAttr(entry.id)}" aria-label="Back to reference" class="odv-fn-backref">↩&#xFE0E;</a> ${content}</li>`;
+      const safeId = escapeAttr(entry.id);
+      const safeMarkerAttr = escapeAttr(marker);
+      const markerHtml = footnoteMarkerAnchorHtml(safeId, marker);
+      return `<li id="odv-fn-${safeId}" data-footnote-marker="${safeMarkerAttr}">${injectInlineFootnoteMarker(content, markerHtml)}</li>`;
     })
     .join('');
 }
@@ -295,15 +362,16 @@ function renderFootnotes(doc: FlowDocumentIR, ctx: RenderContext): string {
   }
   const footnotes = entries.filter((entry) => entry.kind === 'footnote');
   const endnotes = entries.filter((entry) => entry.kind === 'endnote');
+  const documentMarkers = collectDocumentNoteMarkers(doc);
   const parts: string[] = [];
   if (footnotes.length > 0) {
     parts.push(
-      `<aside class="odv-footnotes" aria-label="Footnotes"><h2 class="odv-notes-heading">Footnotes</h2><ol>${renderFootnoteListItems(footnotes, ctx)}</ol></aside>`,
+      `<aside class="odv-footnotes" aria-label="Footnotes"><h2 class="odv-notes-heading">Footnotes</h2><ol>${renderFootnoteListItems(footnotes, ctx, documentMarkers)}</ol></aside>`,
     );
   }
   if (endnotes.length > 0) {
     parts.push(
-      `<aside class="odv-endnotes" aria-label="Endnotes"><h2 class="odv-notes-heading">Endnotes</h2><ol>${renderFootnoteListItems(endnotes, ctx)}</ol></aside>`,
+      `<aside class="odv-endnotes" aria-label="Endnotes"><h2 class="odv-notes-heading">Endnotes</h2><ol>${renderFootnoteListItems(endnotes, ctx, documentMarkers)}</ol></aside>`,
     );
   }
   return parts.join('');
@@ -316,7 +384,7 @@ function collectNoteMarkersFromBlocks(
   const walkInlines = (nodes: readonly import('@office-document-viewer/core').InlineNode[]): void => {
     for (const node of nodes) {
       if (node.kind === 'footnoteRef') {
-        if (!out.has(node.noteId) && node.marker !== '') {
+        if (!out.has(node.noteId)) {
           out.set(node.noteId, node.marker);
         }
       } else if (node.kind === 'hyperlink') {
@@ -353,29 +421,39 @@ function renderPageFootnotes(
     readonly position: 'pageBottom' | 'beneathText';
     readonly documentMarkers: ReadonlyMap<string, string>;
     readonly pageMarkers?: Readonly<Record<string, string>> | undefined;
+    readonly page: { readonly pageNumber: number };
   },
 ): string {
   if (footnoteIds.length === 0) {
     return '';
   }
+  // Structural extras from the paginator (may land before that package's types rebuild).
+  const pageExtras = options.page as {
+    readonly pageNumber: number;
+    readonly footnoteSlices?: Readonly<Record<string, readonly BlockNode[]>>;
+    readonly footnoteContinuedIds?: readonly string[];
+  };
+  const pageSlices = pageExtras.footnoteSlices;
+  const continuedSet = new Set(pageExtras.footnoteContinuedIds ?? []);
   const items = footnoteIds
     .map((id, index) => {
       const entry = footnotes[id];
       if (entry === undefined) {
         return '';
       }
-      const marker =
-        options.pageMarkers?.[id] ?? options.documentMarkers.get(id) ?? String(index + 1);
-      const content = renderBlocks(entry.blocks, ctx);
+      const isContinued = continuedSet.has(id);
+      const blocksToRender = pageSlices?.[id] ?? entry.blocks;
+      const marker = resolvedNoteMarker(id, index, options.documentMarkers, options.pageMarkers);
+      const content = renderBlocks(blocksToRender, ctx);
       const safeId = escapeAttr(entry.id);
       const safeMarkerAttr = escapeAttr(marker);
-      const markerHtml = `<a class="odv-fn-marker odv-fn-backref" href="#odv-fnref-${safeId}" aria-label="Back to reference ${safeMarkerAttr}">${escapeHtml(marker)}</a>`;
-      const openP = /^<p\b[^>]*>/.exec(content);
-      const body =
-        openP === null
-          ? `${markerHtml}<div class="odv-fn-body">${content}</div>`
-          : `<div class="odv-fn-body">${openP[0]}${markerHtml} ${content.slice(openP[0].length).replace(/^\s+/, '')}</div>`;
-      return `<li id="odv-fn-${safeId}" data-footnote-marker="${safeMarkerAttr}">${body}</li>`;
+      const markerHtml = isContinued ? '' : footnoteMarkerAnchorHtml(safeId, marker);
+      const body = injectInlineFootnoteMarker(content, markerHtml);
+      const liId = isContinued
+        ? `odv-fn-${safeId}-cont-${options.page.pageNumber}`
+        : `odv-fn-${safeId}`;
+      const continuedAttr = isContinued ? ' data-footnote-continued="true"' : '';
+      return `<li id="${liId}" data-footnote-marker="${safeMarkerAttr}"${continuedAttr}>${body}</li>`;
     })
     .filter((item) => item.length > 0)
     .join('');
@@ -386,7 +464,8 @@ function renderPageFootnotes(
     options.position === 'beneathText'
       ? 'odv-page-footnotes-beneath'
       : 'odv-page-footnotes-bottom';
-  return `<aside class="odv-footnotes odv-page-footnotes ${posClass}" data-footnote-position="${options.position}" aria-label="Footnotes"><h3 class="odv-visually-hidden">Footnotes</h3><ol>${items}</ol></aside>`;
+  const continuedClass = continuedSet.size > 0 ? ' odv-page-footnotes-continued' : '';
+  return `<aside class="odv-footnotes odv-page-footnotes ${posClass}${continuedClass}" data-footnote-position="${options.position}" aria-label="Footnotes"><h3 class="odv-visually-hidden">Footnotes</h3><ol>${items}</ol></aside>`;
 }
 
 function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
@@ -477,6 +556,7 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
         position: footnotePosition,
         documentMarkers,
         pageMarkers: page.footnoteMarkers,
+        page,
       });
       const sectionIndex = sectionIndexMap.get(page.sectionId);
       const sectionIndexAttr = sectionIndex !== undefined ? ` data-section-index="${sectionIndex}"` : '';
@@ -510,7 +590,7 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
   const endnotes = Object.values(footnotes).filter((entry) => entry.kind === 'endnote');
   const endnotesHtml =
     endnotes.length > 0
-      ? `<aside class="odv-endnotes" aria-label="Endnotes"><h2 class="odv-notes-heading">Endnotes</h2><ol>${renderFootnoteListItems(endnotes, ctx)}</ol></aside>`
+      ? `<aside class="odv-endnotes" aria-label="Endnotes"><h2 class="odv-notes-heading">Endnotes</h2><ol>${renderFootnoteListItems(endnotes, ctx, documentMarkers)}</ol></aside>`
       : '';
   return `<div class="odv-mode-paginated"${langAttr(doc.source.metadata.language)}>${pages}${endnotesHtml}</div>`;
 }
@@ -633,6 +713,10 @@ export function renderDocumentToHtml(
   const baseCss = getBaseStylesheet(theme);
   const css = printPageCss.length > 0 ? `${baseCss}\n${printPageCss}` : baseCss;
   const ctx = createContext(doc, options, theme);
+  if (doc.kind === 'flow') {
+    ctx.knownNoteIds = new Set(Object.keys(doc.footnotes));
+    ctx.seenNoteRefCounts = new Map();
+  }
 
   let html =
     doc.kind === 'flow'

@@ -471,7 +471,17 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       const marker =
         (node.noteKind === 'footnote' ? ctx.pageFootnoteMarkers?.[node.noteId] : undefined) ??
         node.marker;
-      return `<a class="odv-fnref" href="#odv-fn-${safeId}" id="odv-fnref-${safeId}" data-note-id="${safeId}" data-note-kind="${safeKind}">${escapeHtml(marker)}</a>`;
+      if (ctx.knownNoteIds !== undefined && !ctx.knownNoteIds.has(node.noteId)) {
+        return `<sup class="odv-fnref odv-fnref-dangling" data-note-id="${safeId}" data-note-kind="${safeKind}">${escapeHtml(marker)}</sup>`;
+      }
+      const seen = ctx.seenNoteRefCounts;
+      const occurrence = (seen?.get(node.noteId) ?? 0) + 1;
+      seen?.set(node.noteId, occurrence);
+      const refIdAttr = occurrence === 1 ? `odv-fnref-${safeId}` : `odv-fnref-${safeId}-${occurrence}`;
+      if (node.marker === '') {
+        return `<span class="odv-fnref odv-fnref-empty" id="${refIdAttr}" data-note-id="${safeId}" data-note-kind="${safeKind}" aria-hidden="true"></span>`;
+      }
+      return `<a class="odv-fnref" href="#odv-fn-${safeId}" id="${refIdAttr}" data-note-id="${safeId}" data-note-kind="${safeKind}">${escapeHtml(marker)}</a>`;
     }
     case 'bookmark':
       return `<span class="odv-bookmark" id="${escapeAttr(node.name)}"></span>`;

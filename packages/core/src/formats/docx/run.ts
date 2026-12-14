@@ -347,7 +347,8 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
   };
 
   const walk = (container: XmlElement): void => {
-    for (const child of container.children) {
+    for (let ci = 0; ci < container.children.length; ci++) {
+      const child = container.children[ci]!;
       if (child.type !== 'element') continue;
 
       if (child.ns === NS.mc && child.localName === 'AlternateContent') {
@@ -461,6 +462,24 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
           let marker: string;
           if (customMarkFollows) {
             marker = '';
+            // Look ahead to the immediately following element child inside the same <w:r>.
+            let nextEl: XmlElement | undefined;
+            let nextIdx = -1;
+            for (let j = ci + 1; j < container.children.length; j++) {
+              const cand = container.children[j]!;
+              if (cand.type === 'element') {
+                nextEl = cand;
+                nextIdx = j;
+                break;
+              }
+            }
+            if (nextEl !== undefined && nextEl.ns === NS.w && nextEl.localName === 't') {
+              const trimmed = textContent(nextEl).trim();
+              if (trimmed.length >= 1 && trimmed.length <= 4) {
+                marker = trimmed;
+                ci = nextIdx;
+              }
+            }
           } else {
             const global = isFoot ? ++ctx.counters.footnote : ++ctx.counters.endnote;
             const inSection = isFoot ? ++ctx.counters.footnoteInSection : ++ctx.counters.endnoteInSection;
@@ -471,6 +490,7 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
             noteId: `${isFoot ? 'fn' : 'en'}${id}`,
             noteKind: isFoot ? 'footnote' : 'endnote',
             marker,
+            ...(customMarkFollows ? { customMark: true } : {}),
           });
           break;
         }

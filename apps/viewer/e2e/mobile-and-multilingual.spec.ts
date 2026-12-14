@@ -257,6 +257,8 @@ test.describe('mobile footnote bottom sheet', () => {
 
     const popover = page.getByTestId('footnote-popover');
     await expect(popover).toBeVisible();
+    await expect(popover.getByRole('heading', { level: 2 })).toContainText(/Footnote 1 of 77/);
+
     const box = await popover.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -266,6 +268,19 @@ test.describe('mobile footnote bottom sheet', () => {
     const bodyText = (await popover.locator('p').first().textContent())?.trim() ?? '';
     expect(bodyText.length).toBeGreaterThan(24);
     expect(bodyText).toMatch(/\w{4,}/);
+
+    await popover.getByRole('button', { name: 'Next footnote' }).click();
+    await expect(popover.getByRole('heading', { level: 2 })).toContainText(/Footnote 2 of 77/);
+    const footnoteTwo =
+      (await popover.locator('p').first().textContent())?.replace(/\s+/g, ' ').trim() ?? '';
+    expect(footnoteTwo).toMatch(/Austin/i);
+    expect(footnoteTwo).toMatch(/page 18/i);
+
+    const steppedBox = await popover.boundingBox();
+    expect(steppedBox).not.toBeNull();
+    expect(steppedBox!.x + steppedBox!.width).toBeLessThanOrEqual(391);
+    expect(steppedBox!.y + steppedBox!.height).toBeLessThanOrEqual(845);
+    await expectNoSeriousAxeViolations(page, 'hart-natural-law footnote sheet step 2');
   });
 });
 
@@ -418,5 +433,150 @@ test.describe('mobile viewer chrome', () => {
         await expectZeroWorkspaceHorizontalScroll(`${file} ${modeLabel}`);
       }
     }
+  });
+});
+
+test.describe('highlights are tappable in the document', () => {
+  test('ieee-two-column-paper.docx — click a highlight to recolor, edit its note, and delete it', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.evaluate(() => window.localStorage.clear());
+    const stage = await openDocument(page, 'ieee-two-column-paper.docx');
+
+    // Select the first words of a long body paragraph and remember where they are on screen.
+    const paragraph = stage.locator('p').filter({ hasText: /.{120,}/ }).first();
+    await paragraph.scrollIntoViewIfNeeded();
+    const point = await paragraph.evaluate((el) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let node = walker.nextNode();
+      while (node !== null && (node.textContent ?? '').length < 40) {
+        node = walker.nextNode();
+      }
+      if (node === null) {
+        throw new Error('no text node');
+      }
+      const range = document.createRange();
+      range.setStart(node, 0);
+      range.setEnd(node, 24);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      const rect = range.getClientRects()[0]!;
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    });
+    await page.getByTestId('highlight-amber').click();
+    await expect.poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber'))).toBe(true);
+    await expect(page.getByTestId('selection-stats')).toHaveCount(0);
+
+    const popover = page.getByTestId('annotation-popover');
+    const clickHighlight = async () => {
+      await paragraph.scrollIntoViewIfNeeded();
+      await page.mouse.click(point.x, point.y);
+    };
+
+    // Clicking the painted highlight opens its card with a quote, swatches, and a note field.
+    await expect(popover).toHaveCount(0);
+    await clickHighlight();
+    await expect(popover).toBeVisible();
+    await expect(popover.getByRole('heading', { name: 'Highlight' })).toBeVisible();
+    await expect(popover.getByTestId('annotation-popover-quote')).not.toBeEmpty();
+    await expect(popover.getByRole('button', { name: 'Amber' })).toHaveAttribute('aria-pressed', 'true');
+    if (isMobile(page)) {
+      const box = await popover.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(391);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(845);
+    }
+
+    // Add a note.
+    const note = popover.getByRole('textbox', { name: 'Highlight note' });
+    await note.fill('Key verification theorem');
+    await popover.getByRole('button', { name: 'Save note' }).click();
+    await expect(popover.getByRole('heading', { name: 'Note' })).toBeVisible();
+
+    // One-tap recolor repaints under the Sky highlight name.
+    await popover.getByRole('button', { name: 'Sky' }).click();
+    await expect(popover.getByRole('button', { name: 'Sky' })).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-sky'))).toBe(true);
+    await expect.poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber'))).toBe(false);
+
+    // Escape closes; clicking again reopens with the saved note, which can be revised.
+    await page.keyboard.press('Escape');
+    await expect(popover).toHaveCount(0);
+    await clickHighlight();
+    await expect(popover).toBeVisible();
+    await expect(note).toHaveValue('Key verification theorem');
+    await note.fill('Key verification theorem (revised)');
+    await popover.getByRole('button', { name: 'Close highlight' }).click();
+    await expect(popover).toHaveCount(0);
+    await clickHighlight();
+    await expect(note).toHaveValue('Key verification theorem (revised)');
+
+    // Delete removes the card and the painted highlight.
+    await popover.getByRole('button', { name: 'Delete highlight' }).click();
+    await expect(popover).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-sky'))).toBe(false);
+    await page.mouse.click(point.x, point.y);
+    await expect(popover).toHaveCount(0);
+  });
+});
+
+test.describe('text size controls', () => {
+  test('hart-natural-law-thesis.docx — mobile More sheet A+ grows Reflow text with zero horizontal overflow', async ({
+    page,
+  }) => {
+    test.skip(!isMobile(page), 'mobile-only layout assertions');
+    await openDocument(page, 'hart-natural-law-thesis.docx');
+    const workspace = page.getByRole('main', { name: 'Document' });
+    const stageHeight = () =>
+      page.getByTestId('document-stage').evaluate((el) => el.getBoundingClientRect().height);
+    const expectNoOverflow = async () => {
+      await expectNoHorizontalPageOverflow(page);
+      const dims = await workspace.evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      }));
+      expect(dims.scrollWidth).toBeLessThanOrEqual(dims.clientWidth + 1);
+    };
+
+    await page.getByTestId('mobile-more-button').click();
+    const sheet = page.getByTestId('mobile-more-sheet');
+    await expect(sheet.getByText('Text size', { exact: true }).first()).toBeVisible();
+    const readout = sheet.getByTestId('mobile-zoom-readout');
+    await expect(readout).toHaveText('100%');
+    const baseHeight = await stageHeight();
+
+    await sheet.getByRole('button', { name: 'Increase text size' }).click();
+    await expect(readout).toHaveText('115%');
+    await sheet.getByRole('button', { name: 'Increase text size' }).click();
+    await sheet.getByRole('button', { name: 'Increase text size' }).click();
+    await expect(readout).toHaveText('150%');
+    await expectNoOverflow();
+    expect(await stageHeight()).toBeGreaterThan(baseHeight);
+
+    await sheet.getByRole('button', { name: 'Decrease text size' }).click();
+    await expect(readout).toHaveText('125%');
+    await readout.click();
+    await expect(readout).toHaveText('100%');
+
+    // Paginated swaps the section to Zoom with a Fit toggle.
+    await sheet.getByRole('button', { name: 'Paginated', exact: true }).click();
+    await page.getByTestId('mobile-more-button').click();
+    await expect(page.getByTestId('mobile-more-sheet').getByRole('button', { name: 'Zoom in' })).toBeVisible();
+    await expect(page.getByTestId('mobile-more-sheet').getByRole('button', { name: 'Fit', exact: true })).toBeVisible();
+  });
+
+  test('hart-natural-law-thesis.docx — Display popover Text size stepper changes zoom', async ({ page }) => {
+    test.skip(isMobile(page), 'desktop popover anchored to the toolbar button');
+    await openDocument(page, 'hart-natural-law-thesis.docx');
+    await page.getByTestId('display-menu-button').click();
+    const popover = page.getByTestId('display-popover');
+    await expect(popover.getByTestId('display-text-readout')).toHaveText('100%');
+    await popover.getByTestId('display-text-increase').click();
+    await expect(popover.getByTestId('display-text-readout')).toHaveText('115%');
+    await popover.getByTestId('display-text-decrease').click();
+    await expect(popover.getByTestId('display-text-readout')).toHaveText('100%');
   });
 });

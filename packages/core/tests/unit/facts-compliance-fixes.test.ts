@@ -335,10 +335,10 @@ describe('Part A: OOXML/WML fact compliance fixes', () => {
     const refs = (paragraphsOf(doc)[0]?.children ?? []).filter((n) => n.kind === 'footnoteRef');
     expect(refs).toEqual([
       { kind: 'footnoteRef', noteId: 'fn1', noteKind: 'footnote', marker: '1' },
-      { kind: 'footnoteRef', noteId: 'fn2', noteKind: 'footnote', marker: '' },
+      { kind: 'footnoteRef', noteId: 'fn2', noteKind: 'footnote', marker: '*', customMark: true },
       { kind: 'footnoteRef', noteId: 'fn3', noteKind: 'footnote', marker: '2' },
       { kind: 'footnoteRef', noteId: 'en1', noteKind: 'endnote', marker: 'i' },
-      { kind: 'footnoteRef', noteId: 'en2', noteKind: 'endnote', marker: '' },
+      { kind: 'footnoteRef', noteId: 'en2', noteKind: 'endnote', marker: '†', customMark: true },
       { kind: 'footnoteRef', noteId: 'en3', noteKind: 'endnote', marker: 'ii' },
     ]);
   });

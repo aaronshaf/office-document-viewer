@@ -32,10 +32,12 @@ import {
 import styles from '../App.module.css';
 import {
   ANNOTATION_COLORS,
+  annotationRectsAtPoint,
   captureSelectionAnchor,
   clearAnnotationHighlights,
   computeDocumentKey,
   createAnnotationId,
+  findAnnotationAtPoint,
   formatAnnotationsMarkdown,
   loadAnnotations,
   mergeAnnotations,
@@ -127,6 +129,9 @@ interface NotePopover {
   readonly noteId: string;
   readonly title: string;
   readonly text: string;
+  readonly html: string;
+  readonly prevNoteId: string | null;
+  readonly nextNoteId: string | null;
   readonly top: number;
   readonly left: number;
   readonly width: number;
@@ -141,7 +146,8 @@ interface XrefPreview {
 }
 
 const POPOVER_WIDTH_PX = 360;
-const POPOVER_MAX_HEIGHT_PX = 280;
+const POPOVER_MAX_HEIGHT_PX = 320;
+const NOTE_COPY_FEEDBACK_MS = 1600;
 const POPOVER_MARGIN_PX = 12;
 const MATH_POPOVER_WIDTH_PX = 320;
 const MATH_POPOVER_HEIGHT_PX = 168;
@@ -444,19 +450,173 @@ function isInternalXrefLink(link: HTMLAnchorElement): boolean {
   return true;
 }
 
-function readRenderedNote(stage: HTMLElement, noteId: string): string | null {
+type NoteKind = 'footnote' | 'endnote';
+
+interface RenderedNoteContent {
+  readonly text: string;
+  readonly html: string;
+}
+
+const NOTE_PRINT_LAYOUT_STYLES = [
+  'padding-left',
+  'padding-right',
+  'text-indent',
+  'margin-left',
+  'margin-right',
+  'font-family',
+  'font-size',
+  'line-height',
+  'color',
+] as const;
+
+function stripNotePrintLayoutStyles(root: HTMLElement): void {
+  for (const el of root.querySelectorAll<HTMLElement>('[style]')) {
+    for (const prop of NOTE_PRINT_LAYOUT_STYLES) {
+      el.style.removeProperty(prop);
+    }
+    if (!(el.getAttribute('style') ?? '').trim()) {
+      el.removeAttribute('style');
+    }
+  }
+}
+
+function hardenNoteLinks(root: HTMLElement): void {
+  for (const anchor of root.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+    const href = anchor.getAttribute('href') ?? '';
+    if (href.startsWith('#')) {
+      continue;
+    }
+    if (/^(https?:|mailto:)/i.test(href)) {
+      anchor.setAttribute('target', '_blank');
+      anchor.setAttribute('rel', 'noopener noreferrer');
+    }
+  }
+}
+
+function readRenderedNote(stage: HTMLElement, noteId: string): RenderedNoteContent | null {
   const item = stage.querySelector<HTMLElement>(`li[id="odv-fn-${CSS.escape(noteId)}"]`);
   if (!item) {
     return null;
   }
   const clone = item.cloneNode(true) as HTMLElement;
   clone.querySelectorAll('a[href^="#odv-fnref-"]').forEach((link) => link.remove());
-  return (clone.textContent ?? '').replace(/\s+/g, ' ').trim();
+  clone.querySelectorAll('.odv-fn-marker').forEach((marker) => marker.remove());
+  const bodyEl = clone.querySelector<HTMLElement>('.odv-fn-body') ?? clone;
+  stripNotePrintLayoutStyles(bodyEl);
+  hardenNoteLinks(bodyEl);
+  const text = (bodyEl.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const html = bodyEl.innerHTML.trim();
+  if (text === '' && html === '') {
+    return null;
+  }
+  return { text, html };
 }
+
+function collectRenderedNoteIds(
+  stage: HTMLElement,
+  kind: NoteKind,
+  footnotes: FlowDocumentIR['footnotes'],
+): string[] {
+  const ids: string[] = [];
+  for (const li of stage.querySelectorAll<HTMLElement>('li[id^="odv-fn-"]')) {
+    const noteId = li.id.slice('odv-fn-'.length);
+    if (noteId === '') {
+      continue;
+    }
+    const entry = footnotes[noteId];
+    const noteKind = (entry?.kind ?? 'footnote') as NoteKind;
+    if (noteKind === kind) {
+      ids.push(noteId);
+    }
+  }
+  return ids;
+}
+
+function notePopoverTitleFor(kind: NoteKind, index: number, total: number): string {
+  const noun = kind === 'endnote' ? 'Endnote' : 'Footnote';
+  if (total <= 1) {
+    return `${noun} 1`;
+  }
+  return `${noun} ${index + 1} of ${total}`;
+}
+
+function buildNotePopoverFields(
+  stage: HTMLElement,
+  noteId: string,
+  kind: NoteKind,
+  footnotes: FlowDocumentIR['footnotes'],
+  content: RenderedNoteContent,
+): Pick<NotePopover, 'noteId' | 'title' | 'text' | 'html' | 'prevNoteId' | 'nextNoteId'> {
+  const ordered = collectRenderedNoteIds(stage, kind, footnotes);
+  if (ordered.length === 0) {
+    const entry = footnotes[noteId];
+    const siblings = Object.values(footnotes).filter((note) => note.kind === kind);
+    const ordinal =
+      entry === undefined ? 0 : siblings.findIndex((note) => note.id === entry.id) + 1;
+    const noun = kind === 'endnote' ? 'Endnote' : 'Footnote';
+    const title =
+      siblings.length > 1 && ordinal > 0
+        ? `${noun} ${ordinal} of ${siblings.length}`
+        : ordinal > 0
+          ? `${noun} ${ordinal}`
+          : noun;
+    return {
+      noteId,
+      title,
+      text: content.text,
+      html: content.html,
+      prevNoteId: null,
+      nextNoteId: null,
+    };
+  }
+  const index = ordered.indexOf(noteId);
+  const resolvedIndex = index >= 0 ? index : 0;
+  const title =
+    index >= 0
+      ? notePopoverTitleFor(kind, index, ordered.length)
+      : notePopoverTitleFor(kind, resolvedIndex, ordered.length);
+  const prevNoteId = index > 0 ? ordered[index - 1]! : null;
+  const nextNoteId = index >= 0 && index < ordered.length - 1 ? ordered[index + 1]! : null;
+  return {
+    noteId,
+    title,
+    text: content.text,
+    html: content.html,
+    prevNoteId,
+    nextNoteId,
+  };
+}
+
+/** "A−" / "A+" glyph drawn as an icon so the button's accessible name stays its aria-label. */
+function TextSizeGlyph({ sign }: { readonly sign: 'minus' | 'plus' }) {
+  return (
+    <svg width="26" height="16" viewBox="0 0 26 16" fill="none" aria-hidden="true">
+      <text x="0" y="13" fontSize="14" fontWeight="700" fill="currentColor" fontFamily="system-ui, sans-serif">
+        A
+      </text>
+      <path
+        d={sign === 'minus' ? 'M14.5 8h8' : 'M14.5 8h8M18.5 4v8'}
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+interface AnnotationPopover {
+  readonly id: string;
+  readonly top: number;
+  readonly left: number;
+  readonly width: number;
+}
+
+const ANNOTATION_POPOVER_MAX_HEIGHT_PX = 380;
+const ANNOTATION_POPOVER_WIDTH_PX = 340;
 
 /** Positions a popover under (or above) its anchor, clamped inside the workspace/viewport bounds. */
 function placePopover(
-  anchor: Element,
+  anchor: { getBoundingClientRect(): DOMRect },
   bounds: DOMRect,
   maxHeight: number = POPOVER_MAX_HEIGHT_PX,
   preferredWidth: number = POPOVER_WIDTH_PX,
@@ -690,7 +850,16 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const [slideView, setSlideView] = useState<SlideView>('scroll');
   slideViewRef.current = slideView;
   const [notePopover, setNotePopover] = useState<NotePopover | null>(null);
+  const [noteCopyState, setNoteCopyState] = useState<'idle' | 'copied'>('idle');
   const [mathPopover, setMathPopover] = useState<MathPopover | null>(null);
+  const [annPopover, setAnnPopover] = useState<AnnotationPopover | null>(null);
+  const [annPopNote, setAnnPopNote] = useState('');
+  const [annPopCopyState, setAnnPopCopyState] = useState<'idle' | 'copied'>('idle');
+  const annPopoverRef = useRef<HTMLDivElement>(null);
+  const annPopAnchorRef = useRef<{ id: string; clientX: number; clientY: number } | null>(null);
+  const annPopReturnFocusRef = useRef<HTMLElement | null>(null);
+  const annPopNoteRef = useRef('');
+  annPopNoteRef.current = annPopNote;
   const [xrefPreview, setXrefPreview] = useState<XrefPreview | null>(null);
   const [mathCopyStatus, setMathCopyStatus] = useState('');
   const mathPopoverRef = useRef<HTMLDivElement>(null);
@@ -805,6 +974,15 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   }, []);
 
   const zoom = fitToWidth ? fitZoom : manualZoom;
+
+  function stepZoom(direction: -1 | 1): void {
+    const next =
+      direction < 0
+        ? ([...ZOOM_STEPS].reverse().find((step) => step < zoom) ?? MIN_ZOOM)
+        : (ZOOM_STEPS.find((step) => step > zoom) ?? MAX_ZOOM);
+    setFitToWidth(false);
+    setManualZoom(next);
+  }
 
   useEffect(() => {
     const mobile = isMobileViewport();
@@ -1266,23 +1444,18 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       if (noteId === '') {
         return;
       }
-      const text = readRenderedNote(stage, noteId);
-      if (text === null) {
+      const content = readRenderedNote(stage, noteId);
+      if (content === null) {
         return;
       }
       event.preventDefault();
       const entry = doc.footnotes[noteId];
-      const kind = entry?.kind ?? 'footnote';
-      const siblings = Object.values(doc.footnotes).filter((note) => note.kind === kind);
-      const ordinal = entry === undefined ? 0 : siblings.findIndex((note) => note.id === entry.id) + 1;
-      const marker = ordinal > 0 ? String(ordinal) : (link.textContent ?? '').trim();
-      const noun = kind === 'endnote' ? 'Endnote' : 'Footnote';
+      const kind = (entry?.kind ?? 'footnote') as NoteKind;
       const bounds = workspaceRef.current?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight);
       popoverAnchorRef.current = link;
+      setNoteCopyState('idle');
       setNotePopover({
-        noteId,
-        title: marker === '' ? noun : `${noun} ${marker}`,
-        text,
+        ...buildNotePopoverFields(stage, noteId, kind, doc.footnotes, content),
         ...placePopover(link, bounds),
       });
     };
@@ -1417,6 +1590,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     const anchor = popoverAnchorRef.current;
     popoverAnchorRef.current = null;
     setNotePopover(null);
+    setNoteCopyState('idle');
     if (restoreFocus && anchor?.isConnected) {
       anchor.focus({ preventScroll: true });
     }
@@ -1465,6 +1639,47 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       `li[id="odv-fn-${CSS.escape(noteId)}"]`,
     );
     target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
+  function stepNotePopover(direction: 'prev' | 'next'): void {
+    if (notePopover === null || doc.kind !== 'flow') {
+      return;
+    }
+    const targetId = direction === 'prev' ? notePopover.prevNoteId : notePopover.nextNoteId;
+    if (targetId === null) {
+      return;
+    }
+    const stage = stageRef.current;
+    if (!stage) {
+      return;
+    }
+    const content = readRenderedNote(stage, targetId);
+    if (content === null) {
+      return;
+    }
+    const kind = (doc.footnotes[targetId]?.kind ?? 'footnote') as NoteKind;
+    setNoteCopyState('idle');
+    setNotePopover((current) =>
+      current === null
+        ? current
+        : {
+            ...current,
+            ...buildNotePopoverFields(stage, targetId, kind, doc.footnotes, content),
+          },
+    );
+  }
+
+  function copyNotePopoverText(): void {
+    if (notePopover === null) {
+      return;
+    }
+    void copyTextToClipboard(notePopover.text).then((copied) => {
+      if (!copied) {
+        return;
+      }
+      setNoteCopyState('copied');
+      window.setTimeout(() => setNoteCopyState('idle'), NOTE_COPY_FEEDBACK_MS);
+    });
   }
 
   const closeMathPopover = useCallback((restoreFocus: boolean) => {
@@ -1606,6 +1821,213 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     }
     void copyTextToClipboard(payload).then((copied) => {
       setMathCopyStatus(copied ? label : 'Copy failed');
+    });
+  }
+
+  const closeAnnotationPopover = useCallback((restoreFocus: boolean, saveDraft = true) => {
+    const anchor = annPopAnchorRef.current;
+    if (anchor !== null && saveDraft) {
+      const current = readerAnnotationsRef.current.find((item) => item.id === anchor.id);
+      const draft = annPopNoteRef.current.trim();
+      if (current !== undefined && draft !== current.note) {
+        const now = new Date().toISOString();
+        const sorted = readerAnnotationsRef.current
+          .map((item) => (item.id === anchor.id ? { ...item, note: draft, updatedAt: now } : item))
+          .sort((a, b) => a.startOffset - b.startOffset);
+        readerAnnotationsRef.current = sorted;
+        setAnnotationState({ key: docKey, items: sorted });
+        saveAnnotations(docKey, sorted);
+      }
+    }
+    annPopAnchorRef.current = null;
+    setAnnPopover(null);
+    setAnnPopCopyState('idle');
+    const returnTo = annPopReturnFocusRef.current;
+    annPopReturnFocusRef.current = null;
+    if (restoreFocus && returnTo?.isConnected) {
+      returnTo.focus({ preventScroll: true });
+    }
+  }, [docKey]);
+
+  /** Anchor rect for the clicked line box of a highlight, so the card sits next to what was tapped. */
+  const annotationAnchorRect = useCallback((): DOMRect | null => {
+    const anchor = annPopAnchorRef.current;
+    if (anchor === null) {
+      return null;
+    }
+    const range = annotationRangesRef.current.get(anchor.id);
+    if (range === undefined) {
+      return null;
+    }
+    const lines = Array.from(range.getClientRects()).filter((r) => r.width > 0 || r.height > 0);
+    const hit = annotationRectsAtPoint(range, anchor.clientX, anchor.clientY, 4)[0];
+    return hit ?? lines[0] ?? range.getBoundingClientRect();
+  }, []);
+
+  // Tapping or clicking a painted highlight (no DOM element of its own) opens its card.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || doc.kind !== 'flow') {
+      return undefined;
+    }
+    const onClick = (event: globalThis.MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) {
+        return;
+      }
+      if (
+        target.closest(
+          'a, button, input, textarea, select, summary, [role="button"], .odv-fnref, .odv-math, math, [data-slide-jump]',
+        ) !== null
+      ) {
+        return;
+      }
+      if (window.getSelection()?.isCollapsed === false) {
+        return;
+      }
+      const id = findAnnotationAtPoint(event.clientX, event.clientY, annotationRangesRef.current);
+      if (id === null) {
+        return;
+      }
+      const annotation = readerAnnotationsRef.current.find((item) => item.id === id);
+      if (annotation === undefined) {
+        return;
+      }
+      if (annPopAnchorRef.current?.id === id) {
+        return;
+      }
+      if (annPopAnchorRef.current !== null) {
+        closeAnnotationPopover(false);
+      }
+      annPopAnchorRef.current = { id, clientX: event.clientX, clientY: event.clientY };
+      const active = document.activeElement;
+      annPopReturnFocusRef.current =
+        active instanceof HTMLElement && active !== document.body ? active : workspaceRef.current;
+      const rect = annotationAnchorRect();
+      const bounds =
+        workspaceRef.current?.getBoundingClientRect() ??
+        new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+      const placed =
+        rect === null
+          ? { top: 80, left: 16, width: ANNOTATION_POPOVER_WIDTH_PX }
+          : placePopover(
+              { getBoundingClientRect: () => rect },
+              bounds,
+              ANNOTATION_POPOVER_MAX_HEIGHT_PX,
+              ANNOTATION_POPOVER_WIDTH_PX,
+            );
+      setAnnPopNote(annotation.note);
+      setAnnPopCopyState('idle');
+      setAnnPopover({ id, ...placed });
+    };
+    stage.addEventListener('click', onClick);
+    return () => {
+      stage.removeEventListener('click', onClick);
+    };
+  }, [doc, closeAnnotationPopover, annotationAnchorRect]);
+
+  const annPopoverOpen = annPopover !== null;
+  useEffect(() => {
+    if (!annPopoverOpen) {
+      return undefined;
+    }
+    annPopoverRef.current?.focus({ preventScroll: true });
+    const reposition = () => {
+      const rect = annotationAnchorRect();
+      const workspace = workspaceRef.current;
+      if (rect === null || !workspace) {
+        return;
+      }
+      const placed = placePopover(
+        { getBoundingClientRect: () => rect },
+        workspace.getBoundingClientRect(),
+        ANNOTATION_POPOVER_MAX_HEIGHT_PX,
+        ANNOTATION_POPOVER_WIDTH_PX,
+      );
+      setAnnPopover((current) => (current === null ? current : { ...current, ...placed }));
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) {
+        return;
+      }
+      if (annPopoverRef.current?.contains(target)) {
+        return;
+      }
+      // Tapping another highlight swaps cards through the stage click handler.
+      closeAnnotationPopover(false);
+    };
+    const workspace = workspaceRef.current;
+    workspace?.addEventListener('scroll', reposition, { passive: true });
+    window.addEventListener('resize', reposition);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      workspace?.removeEventListener('scroll', reposition);
+      window.removeEventListener('resize', reposition);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
+  }, [annPopoverOpen, closeAnnotationPopover, annotationAnchorRect]);
+
+  // The card disappears if its highlight is deleted elsewhere (sidebar, import, other tab).
+  useEffect(() => {
+    if (annPopover !== null && !readerAnnotations.some((item) => item.id === annPopover.id)) {
+      annPopAnchorRef.current = null;
+      setAnnPopover(null);
+    }
+  }, [annPopover, readerAnnotations]);
+
+  const activeAnnotation =
+    annPopover === null ? null : (readerAnnotations.find((item) => item.id === annPopover.id) ?? null);
+
+  function recolorActiveAnnotation(color: AnnotationColor): void {
+    if (activeAnnotation === null || activeAnnotation.color === color) {
+      return;
+    }
+    const now = new Date().toISOString();
+    commitAnnotations(
+      readerAnnotationsRef.current.map((item) =>
+        item.id === activeAnnotation.id ? { ...item, color, updatedAt: now } : item,
+      ),
+    );
+    announceAnnotation(`Highlight color changed to ${color}`);
+  }
+
+  function saveActiveAnnotationNote(): void {
+    if (activeAnnotation === null) {
+      return;
+    }
+    const draft = annPopNote.trim();
+    if (draft === activeAnnotation.note) {
+      return;
+    }
+    const now = new Date().toISOString();
+    commitAnnotations(
+      readerAnnotationsRef.current.map((item) =>
+        item.id === activeAnnotation.id ? { ...item, note: draft, updatedAt: now } : item,
+      ),
+    );
+    announceAnnotation('Saved note');
+  }
+
+  function deleteActiveAnnotation(): void {
+    if (activeAnnotation === null) {
+      return;
+    }
+    const id = activeAnnotation.id;
+    closeAnnotationPopover(true, false);
+    deleteAnnotation(id);
+  }
+
+  function copyActiveAnnotationQuote(): void {
+    if (activeAnnotation === null) {
+      return;
+    }
+    void copyTextToClipboard(activeAnnotation.quote).then((copied) => {
+      if (!copied) {
+        return;
+      }
+      setAnnPopCopyState('copied');
+      window.setTimeout(() => setAnnPopCopyState('idle'), NOTE_COPY_FEEDBACK_MS);
     });
   }
 
@@ -2549,6 +2971,11 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           displayMenuButtonRef.current?.focus();
           return;
         }
+        if (annPopAnchorRef.current !== null) {
+          event.preventDefault();
+          closeAnnotationPopover(true);
+          return;
+        }
         if (mathAnchorRef.current !== null) {
           event.preventDefault();
           closeMathPopover(true);
@@ -2623,6 +3050,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     stepPlayback,
     closeNotePopover,
     closeMathPopover,
+    closeAnnotationPopover,
     closeXrefPreview,
     xrefPreview,
     presentationOpen,
@@ -3209,6 +3637,80 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               </section>
             )}
 
+            {!isPresentation && (
+              <section className={styles.mobileSheetSection} data-testid="mobile-text-size">
+                <span className={styles.mobileSheetLabel}>
+                  {mode === 'reflow' ? 'Text size' : 'Zoom'}
+                </span>
+                <div
+                  className={styles.mobileSheetStepper}
+                  role="group"
+                  aria-label={mode === 'reflow' ? 'Text size' : 'Zoom'}
+                >
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-label={mode === 'reflow' ? 'Decrease text size' : 'Zoom out'}
+                    disabled={!fitToWidth && manualZoom <= MIN_ZOOM}
+                    onClick={() => stepZoom(-1)}
+                  >
+                    {mode === 'reflow' ? (
+                      <TextSizeGlyph sign="minus" />
+                    ) : (
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M3.5 8h9" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+                      </svg>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.mobileSheetStepperReadout}`}
+                    data-testid="mobile-zoom-readout"
+                    aria-label={
+                      mode === 'reflow'
+                        ? `Reset text size to 100%, currently ${zoom}%`
+                        : `Toggle fit to width, currently ${zoom}%`
+                    }
+                    onClick={() => {
+                      if (mode === 'reflow') {
+                        setFitToWidth(false);
+                        setManualZoom(DEFAULT_ZOOM);
+                      } else {
+                        setFitToWidth((on) => !on);
+                      }
+                    }}
+                  >
+                    {zoom}%
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-label={mode === 'reflow' ? 'Increase text size' : 'Zoom in'}
+                    disabled={!fitToWidth && manualZoom >= MAX_ZOOM}
+                    onClick={() => stepZoom(1)}
+                  >
+                    {mode === 'reflow' ? (
+                      <TextSizeGlyph sign="plus" />
+                    ) : (
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M3.5 8h9M8 3.5v9" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+                      </svg>
+                    )}
+                  </button>
+                  {mode !== 'reflow' && (
+                    <button
+                      type="button"
+                      className={styles.button}
+                      aria-pressed={fitToWidth}
+                      onClick={() => setFitToWidth((on) => !on)}
+                    >
+                      Fit
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
+
             {isPresentation && (
               <section className={styles.mobileSheetSection}>
                 <span className={styles.mobileSheetLabel}>Slide view</span>
@@ -3396,6 +3898,45 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 Following OS ({systemDark ? 'Dark' : 'Light'})
               </p>
             )}
+          </section>
+          <section className={styles.displaySection} aria-labelledby="display-textsize-heading">
+            <h2 id="display-textsize-heading" className={styles.displayHeading}>
+              Text size
+            </h2>
+            <div className={styles.displayStepper} role="group" aria-label="Text size">
+              <button
+                type="button"
+                className={styles.button}
+                data-testid="display-text-decrease"
+                aria-label="Decrease text size"
+                disabled={!fitToWidth && manualZoom <= MIN_ZOOM}
+                onClick={() => stepZoom(-1)}
+              >
+                <TextSizeGlyph sign="minus" />
+              </button>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.displayStepperReadout}`}
+                data-testid="display-text-readout"
+                aria-label={`Reset text size to 100%, currently ${zoom}%`}
+                onClick={() => {
+                  setFitToWidth(false);
+                  setManualZoom(DEFAULT_ZOOM);
+                }}
+              >
+                {zoom}%
+              </button>
+              <button
+                type="button"
+                className={styles.button}
+                data-testid="display-text-increase"
+                aria-label="Increase text size"
+                disabled={!fitToWidth && manualZoom >= MAX_ZOOM}
+                onClick={() => stepZoom(1)}
+              >
+                <TextSizeGlyph sign="plus" />
+              </button>
+            </div>
           </section>
           <section className={styles.displaySection} aria-labelledby="display-contrast-heading">
             <h2 id="display-contrast-heading" className={styles.displayHeading}>
@@ -4323,7 +4864,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             <button
               type="button"
               className={`${styles.button} ${styles.iconButton ?? ''}`}
-              aria-label="Close"
+              aria-label="Close footnote"
               onClick={() => closeNotePopover(true)}
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -4336,15 +4877,164 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               </svg>
             </button>
           </div>
-          <p className={styles.notePopoverBody}>{notePopover.text}</p>
+          <div className={styles.notePopoverBody}>
+            {notePopover.html !== '' ? (
+              <div
+                className={styles.notePopoverRich}
+                dangerouslySetInnerHTML={{ __html: notePopover.html }}
+              />
+            ) : (
+              <p>{notePopover.text}</p>
+            )}
+          </div>
           <div className={styles.notePopoverFooter}>
+            {(notePopover.prevNoteId !== null || notePopover.nextNoteId !== null) && (
+              <div className={styles.notePopoverFooterNav}>
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.buttonSecondary} ${styles.notePopoverNavButton}`}
+                  aria-label="Previous footnote"
+                  disabled={notePopover.prevNoteId === null}
+                  onClick={() => stepNotePopover('prev')}
+                >
+                  ‹ Previous
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.buttonSecondary} ${styles.notePopoverNavButton}`}
+                  aria-label="Next footnote"
+                  disabled={notePopover.nextNoteId === null}
+                  onClick={() => stepNotePopover('next')}
+                >
+                  Next ›
+                </button>
+              </div>
+            )}
+            <div className={styles.notePopoverFooterActions}>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                aria-label="Copy footnote"
+                onClick={() => copyNotePopoverText()}
+              >
+                {noteCopyState === 'copied' ? 'Copied' : 'Copy'}
+              </button>
+              <button
+                type="button"
+                className={styles.button}
+                onClick={() => jumpToNote(notePopover.noteId)}
+              >
+                Jump to note
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {annPopover !== null && activeAnnotation !== null && (
+        <div
+          ref={annPopoverRef}
+          className={`${styles.notePopover} ${styles.annPopover} no-print`}
+          role="dialog"
+          aria-label={activeAnnotation.note !== '' ? 'Note' : 'Highlight'}
+          data-testid="annotation-popover"
+          tabIndex={-1}
+          style={{
+            top: annPopover.top,
+            left: annPopover.left,
+            width: annPopover.width,
+            maxHeight: ANNOTATION_POPOVER_MAX_HEIGHT_PX,
+          }}
+        >
+          <div className={styles.notePopoverHeader}>
+            <h2 className={styles.annPopoverTitle}>
+              <span
+                className={styles.annColorDot}
+                data-annotation-color={activeAnnotation.color}
+                aria-hidden="true"
+              />
+              {activeAnnotation.note !== '' ? 'Note' : 'Highlight'}
+            </h2>
             <button
               type="button"
-              className={styles.button}
-              onClick={() => jumpToNote(notePopover.noteId)}
+              className={`${styles.button} ${styles.iconButton ?? ''}`}
+              aria-label="Close highlight"
+              onClick={() => closeAnnotationPopover(true)}
             >
-              Jump to notes
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+              </svg>
             </button>
+          </div>
+          <div className={styles.annPopoverBody}>
+            <blockquote className={styles.annPopoverQuote} data-testid="annotation-popover-quote">
+              {activeAnnotation.quote}
+            </blockquote>
+            <div className={styles.annSwatches} role="group" aria-label="Highlight color">
+              {ANNOTATION_COLORS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={styles.annSwatch}
+                  data-annotation-color={c.id}
+                  aria-label={c.label}
+                  aria-pressed={activeAnnotation.color === c.id}
+                  onClick={() => recolorActiveAnnotation(c.id)}
+                />
+              ))}
+            </div>
+            <textarea
+              className={styles.annPopoverTextarea}
+              aria-label="Highlight note"
+              placeholder="Add a note…"
+              rows={3}
+              value={annPopNote}
+              onChange={(event) => setAnnPopNote(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                  event.preventDefault();
+                  saveActiveAnnotationNote();
+                }
+              }}
+            />
+          </div>
+          <div className={styles.notePopoverFooter}>
+            <div className={styles.notePopoverFooterActions}>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                aria-label="Copy highlighted text"
+                onClick={copyActiveAnnotationQuote}
+              >
+                {annPopCopyState === 'copied' ? 'Copied' : 'Copy'}
+              </button>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                aria-label="Delete highlight"
+                onClick={deleteActiveAnnotation}
+              >
+                Delete
+              </button>
+              {annPopNote.trim() !== activeAnnotation.note ? (
+                <button
+                  type="button"
+                  className={styles.button}
+                  aria-label="Save note"
+                  onClick={saveActiveAnnotationNote}
+                >
+                  Save
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.button}
+                  onClick={() => closeAnnotationPopover(true)}
+                >
+                  Done
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

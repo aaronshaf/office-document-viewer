@@ -382,6 +382,34 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
   });
 
   // ---- footnotes / endnotes ------------------------------------------
+  const stripLeadingNoteTabs = (blocks: readonly BlockNode[]): readonly BlockNode[] => {
+    const idx = blocks.findIndex(
+      (b) =>
+        b.kind === 'paragraph' &&
+        b.children.some((c) => c.kind !== 'text' || c.text.trim() !== ''),
+    );
+    if (idx < 0) return blocks;
+    const para = blocks[idx]!;
+    if (para.kind !== 'paragraph') return blocks;
+    let cut = 0;
+    let sawTab = false;
+    while (cut < para.children.length) {
+      const c = para.children[cut]!;
+      if (c.kind === 'tab') {
+        sawTab = true;
+        cut++;
+      } else if (c.kind === 'text' && c.text.trim() === '') {
+        cut++;
+      } else {
+        break;
+      }
+    }
+    if (!sawTab || cut === 0) return blocks;
+    const next = [...blocks];
+    next[idx] = { ...para, children: para.children.slice(cut) };
+    return next;
+  };
+
   const footnotes: Record<string, FootnoteEntry> = {};
   const loadNotes = (typeSuffix: string, fallback: string, elementName: 'footnote' | 'endnote'): void => {
     const path = partOf(archive, mainRels, typeSuffix, fallback);
@@ -393,7 +421,11 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
         const type = wAttr(note, 'type');
         if (id === undefined || (type !== undefined && type !== 'normal')) continue;
         const key = `${elementName === 'footnote' ? 'fn' : 'en'}${id}`;
-        footnotes[key] = { id: key, kind: elementName, blocks: parseCellBlocks(note, noteCtx) };
+        footnotes[key] = {
+          id: key,
+          kind: elementName,
+          blocks: stripLeadingNoteTabs(parseCellBlocks(note, noteCtx)),
+        };
       }
       return undefined;
     });

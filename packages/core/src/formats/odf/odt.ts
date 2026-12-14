@@ -1177,7 +1177,10 @@ function parseNote(el: XmlElement, ctx: OdtCtx, out: InlineNode[]): void {
   const id = `${kind === 'footnote' ? 'fn' : 'en'}${n}`;
   const citation = childElements(el, ODF_NS.text, 'note-citation')[0];
   const body = childElements(el, ODF_NS.text, 'note-body')[0];
-  const label = citation === undefined ? '' : textContent(citation).trim();
+  const labelAttr = citation === undefined ? undefined : tx(citation, 'label')?.trim();
+  const labelText = citation === undefined ? '' : textContent(citation).trim();
+  const label = labelAttr !== undefined && labelAttr !== '' ? labelAttr : labelText;
+  const customMark = labelAttr !== undefined && labelAttr !== '' && !/^\d+$/.test(labelAttr);
   const marker = label !== '' ? label : String(n);
 
   const blocks: BlockNode[] = [];
@@ -1190,7 +1193,13 @@ function parseNote(el: XmlElement, ctx: OdtCtx, out: InlineNode[]): void {
     ctx.noteDepth -= 1;
   }
   ctx.footnotes[id] = { id, kind, blocks };
-  out.push({ kind: 'footnoteRef', noteId: id, noteKind: kind, marker });
+  out.push({
+    kind: 'footnoteRef',
+    noteId: id,
+    noteKind: kind,
+    marker,
+    ...(customMark ? { customMark: true } : {}),
+  });
 }
 
 /** Parses an ODF `<office:annotation>` into `ctx.comments` and links it to range or preceding runs. */

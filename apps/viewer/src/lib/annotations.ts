@@ -594,3 +594,51 @@ export function formatAnnotationsMarkdown(
   });
   return lines.join('\n').trimEnd() + '\n';
 }
+
+/** Client rects of one range that contain the point, inflated by `padPx`. */
+export function annotationRectsAtPoint(
+  range: Range,
+  clientX: number,
+  clientY: number,
+  padPx = 4,
+): DOMRect[] {
+  const hits: DOMRect[] = [];
+  for (const rect of Array.from(range.getClientRects())) {
+    if (rect.width <= 0 && rect.height <= 0) {
+      continue;
+    }
+    if (
+      clientX >= rect.left - padPx &&
+      clientX <= rect.right + padPx &&
+      clientY >= rect.top - padPx &&
+      clientY <= rect.bottom + padPx
+    ) {
+      hits.push(rect);
+    }
+  }
+  return hits;
+}
+
+/**
+ * Hit-tests painted reader highlights (which have no DOM elements) at a viewport point.
+ * With overlapping highlights the innermost one (smallest hit rect) wins.
+ */
+export function findAnnotationAtPoint(
+  clientX: number,
+  clientY: number,
+  ranges: ReadonlyMap<string, Range>,
+  padPx = 4,
+): string | null {
+  let bestId: string | null = null;
+  let bestArea = Number.POSITIVE_INFINITY;
+  for (const [id, range] of ranges.entries()) {
+    for (const rect of annotationRectsAtPoint(range, clientX, clientY, padPx)) {
+      const area = rect.width * rect.height;
+      if (area < bestArea) {
+        bestArea = area;
+        bestId = id;
+      }
+    }
+  }
+  return bestId;
+}

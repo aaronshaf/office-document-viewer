@@ -36,15 +36,19 @@ function footnoteSeparatorOverhead(existingCount: number, addedCount: number): n
 function buildPerPageFootnoteMarkers(
   fnIds: readonly string[],
   pageSetup: PageSetup,
+  customMarkedIds: ReadonlySet<string>,
 ): Readonly<Record<string, string>> | undefined {
   if (fnIds.length === 0 || pageSetup.footnoteRestart !== 'eachPage') return undefined;
   const start = pageSetup.footnoteStart ?? 1;
   const fmt = pageSetup.footnoteNumFmt ?? 'decimal';
   const markers: Record<string, string> = {};
-  for (let i = 0; i < fnIds.length; i++) {
-    markers[fnIds[i]!] = formatNumber(start + i, fmt);
+  let seq = 0;
+  for (const id of fnIds) {
+    if (customMarkedIds.has(id)) continue;
+    markers[id] = formatNumber(start + seq, fmt);
+    seq++;
   }
-  return markers;
+  return Object.keys(markers).length > 0 ? markers : undefined;
 }
 
 export interface ContentBox {
@@ -192,8 +196,129 @@ function collectInlineFootnotes(nodes: readonly InlineNode[], out: string[]): vo
       if (n.noteKind === 'footnote') out.push(n.noteId);
     } else if (n.kind === 'hyperlink') {
       collectInlineFootnotes(n.children, out);
+    } else if (n.kind === 'ruby') {
+      collectInlineFootnotes(n.base, out);
     }
   }
+}
+
+function collectCustomMarkedInlines(nodes: readonly InlineNode[], out: Set<string>): void {
+  for (const n of nodes) {
+    if (n.kind === 'footnoteRef') {
+      if (n.noteKind === 'footnote' && (n.customMark === true || n.marker === '')) {
+        out.add(n.noteId);
+      }
+    } else if (n.kind === 'hyperlink') {
+      collectCustomMarkedInlines(n.children, out);
+    } else if (n.kind === 'ruby') {
+      collectCustomMarkedInlines(n.base, out);
+    }
+  }
+}
+
+function collectCustomMarkedBlocks(blocks: readonly BlockNode[], out: Set<string>): void {
+  for (const block of blocks) {
+    if (block.kind === 'paragraph') {
+      collectCustomMarkedInlines(block.children, out);
+    } else if (block.kind === 'table') {
+      for (const row of block.rows) {
+        for (const cell of row.cells) {
+          collectCustomMarkedBlocks(cell.blocks, out);
+        }
+      }
+    }
+  }
+}
+
+function collectCustomMarkedFootnotes(doc: FlowDocumentIR): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const section of doc.sections) {
+    collectCustomMarkedBlocks(section.blocks, out);
+  }
+  return out;
+}
+
+const MAX_FOOTNOTE_CONTINUATION_PAGES = 64;
+
+interface PendingFootnoteContinuation {
+  readonly id: string;
+  readonly blocks: readonly BlockNode[];
+  readonly isContinuation: boolean;
+}
+
+function measureFootnoteBlocksHeight(
+  blocks: readonly BlockNode[],
+  measure: MeasureAdapter,
+  widthPt: number,
+): number {
+  let total = 0;
+  for (const b of blocks) {
+    if (b.kind !== 'pageBreak') total += sane(measure.measureBlockHeightPt(b, widthPt));
+  }
+  return total;
+}
+
+function splitFootnoteBlocks(
+  blocks: readonly BlockNode[],
+  budgetPt: number,
+  measure: MeasureAdapter,
+  widthPt: number,
+  mustMakeProgress: boolean,
+): { head: readonly BlockNode[]; tail: readonly BlockNode[] } {
+  const head: BlockNode[] = [];
+  let accH = 0;
+  let idx = 0;
+  while (idx < blocks.length) {
+    const b = blocks[idx]!;
+    const bH = b.kind === 'pageBreak' ? 0 : sane(measure.measureBlockHeightPt(b, widthPt));
+    if (accH + bH > budgetPt) break;
+    head.push(b);
+    accH += bH;
+    idx++;
+  }
+
+  if (idx >= blocks.length) {
+    return { head: blocks, tail: [] };
+  }
+
+  const nextBlock = blocks[idx]!;
+  const remaining = Math.max(0, budgetPt - accH);
+  if (nextBlock.kind === 'paragraph') {
+    const lineHeights = measure.measureParagraphLineHeightsPt(nextBlock, widthPt).map(sane);
+    if (lineHeights.length >= 2) {
+      let k = 0;
+      let lineAcc = 0;
+      for (const lh of lineHeights) {
+        if (lineAcc + lh > remaining) break;
+        lineAcc += lh;
+        k++;
+      }
+      if (k < 2 && head.length === 0 && mustMakeProgress) {
+        k = Math.min(2, lineHeights.length - 1);
+      }
+      if (k >= 2 && k < lineHeights.length) {
+        const pieces = splitParagraphAtLines(nextBlock, k, lineHeights.length);
+        if (pieces !== null) {
+          return {
+            head: [...head, pieces[0]],
+            tail: [pieces[1], ...blocks.slice(idx + 1)],
+          };
+        }
+      }
+    }
+  }
+
+  if (head.length === 0 && mustMakeProgress) {
+    return {
+      head: [nextBlock],
+      tail: blocks.slice(idx + 1),
+    };
+  }
+
+  return {
+    head,
+    tail: blocks.slice(idx),
+  };
 }
 
 function collectBlockFootnotes(block: BlockNode, out: string[]): void {
@@ -398,6 +523,7 @@ function paginateSection(
   numbering: Numbering,
   continuation: ContinuationState | null = null,
   onDraftPushed?: () => void,
+  customMarkedIds: ReadonlySet<string> = new Set(),
 ): void {
   const contentBox = computeContentBox(section.pageSetup);
   const { heightPt: contentH } = contentBox;
@@ -442,6 +568,10 @@ function paginateSection(
   let used = continuation?.used ?? 0;
   let fnUsed = continuation?.fnUsed ?? 0;
   let fnIds: string[] = continuation ? [...continuation.fnIds] : [];
+  let fnSlicesMap = new Map<string, readonly BlockNode[]>();
+  let fnContinuedSet = new Set<string>();
+  let pendingContinuedFootnotes: PendingFootnoteContinuation[] = [];
+  let continuationPages = 0;
   let pending = false;
   let mergedSlices: PaginatedSectionSlice[] = continuation ? [...continuation.slices] : [];
   let pageBlocks: BlockNode[] = continuation ? [...continuation.pageBlocks] : [];
@@ -471,11 +601,86 @@ function paginateSection(
   const flush = (reason: 'overflow' | 'explicit' | 'end' = 'end'): void => {
     pending = false;
     if (blocks.length > 0) finalizeSlice();
-    if (pageBlocks.length === 0) {
+    if (pageBlocks.length === 0 && fnIds.length === 0) {
       suppressTopSpaceBefore = reason === 'overflow';
       prevPara = null;
       return;
     }
+
+    let emittedFnIds: string[] = fnIds;
+    let emittedSlices = fnSlicesMap;
+    let emittedContinued = fnContinuedSet;
+
+    if (
+      used + fnUsed > contentH &&
+      fnIds.length > 0 &&
+      continuationPages < MAX_FOOTNOTE_CONTINUATION_PAGES
+    ) {
+      let remainingBudget = Math.max(0, contentH - used - FOOTNOTE_SEPARATOR_HEIGHT_PT);
+      const keptIds: string[] = [];
+      const nextSlices = new Map<string, readonly BlockNode[]>();
+      const nextContinuedSet = new Set<string>();
+      const overflowQueue: PendingFootnoteContinuation[] = [];
+      let overflowed = false;
+
+      for (const id of fnIds) {
+        const noteBlocks = fnSlicesMap.get(id) ?? doc.footnotes[id]?.blocks ?? [];
+        if (noteBlocks.length === 0) {
+          keptIds.push(id);
+          continue;
+        }
+        if (overflowed) {
+          overflowQueue.push({
+            id,
+            blocks: noteBlocks,
+            isContinuation: fnContinuedSet.has(id),
+          });
+          continue;
+        }
+        const fullH = measureFootnoteBlocksHeight(noteBlocks, measure, layout.contentW);
+        if (fullH <= remainingBudget) {
+          keptIds.push(id);
+          remainingBudget -= fullH;
+          if (fnSlicesMap.has(id)) nextSlices.set(id, noteBlocks);
+          if (fnContinuedSet.has(id)) nextContinuedSet.add(id);
+        } else {
+          overflowed = true;
+          const mustMakeProgress = keptIds.length === 0;
+          const { head, tail } = splitFootnoteBlocks(
+            noteBlocks,
+            remainingBudget,
+            measure,
+            layout.contentW,
+            mustMakeProgress,
+          );
+          if (head.length > 0) {
+            keptIds.push(id);
+            if (tail.length > 0) {
+              nextSlices.set(id, head);
+              overflowQueue.push({ id, blocks: tail, isContinuation: true });
+            } else if (fnSlicesMap.has(id)) {
+              nextSlices.set(id, head);
+            }
+            if (fnContinuedSet.has(id)) nextContinuedSet.add(id);
+          } else {
+            overflowQueue.push({
+              id,
+              blocks: noteBlocks,
+              isContinuation: fnContinuedSet.has(id),
+            });
+          }
+        }
+      }
+
+      if (overflowQueue.length > 0) {
+        continuationPages++;
+        pendingContinuedFootnotes = overflowQueue;
+        emittedFnIds = keptIds;
+        emittedSlices = nextSlices;
+        emittedContinued = nextContinuedSet;
+      }
+    }
+
     const pageNumber = sharedPageNumber ?? numbering.next++;
     if (sharedPageNumber !== undefined) {
       numbering.next = Math.max(numbering.next, pageNumber + 1);
@@ -484,15 +689,23 @@ function paginateSection(
     const slicesOut: PaginatedSectionSlice[] | undefined =
       mergedSlices.length > 1 ? mergedSlices : undefined;
     const fnPos = primaryPageSetup.footnotePosition ?? section.pageSetup.footnotePosition;
-    const fnMarkers = buildPerPageFootnoteMarkers(fnIds, primaryPageSetup);
+    const fnMarkers = buildPerPageFootnoteMarkers(emittedFnIds, primaryPageSetup, customMarkedIds);
+    const footnoteSlicesOut =
+      emittedSlices.size > 0 ? Object.fromEntries(emittedSlices) : undefined;
+    const footnoteContinuedIdsOut =
+      emittedContinued.size > 0 ? [...emittedContinued] : undefined;
     out.push({
       pageNumber,
       sectionId: primarySectionId,
       pageSetup: primaryPageSetup,
       blocks: pageBlocks,
-      footnoteIds: fnIds,
+      footnoteIds: emittedFnIds,
       ...(fnPos !== undefined ? { footnotePosition: fnPos } : {}),
       ...(fnMarkers !== undefined ? { footnoteMarkers: fnMarkers } : {}),
+      ...(footnoteSlicesOut !== undefined ? { footnoteSlices: footnoteSlicesOut } : {}),
+      ...(footnoteContinuedIdsOut !== undefined
+        ? { footnoteContinuedIds: footnoteContinuedIdsOut }
+        : {}),
       ...(slicesOut !== undefined ? { slices: slicesOut } : {}),
     });
     onDraftPushed?.();
@@ -502,6 +715,18 @@ function paginateSection(
     used = 0;
     fnUsed = 0;
     fnIds = [];
+    fnSlicesMap = new Map();
+    fnContinuedSet = new Set();
+    if (pendingContinuedFootnotes.length > 0) {
+      for (const item of pendingContinuedFootnotes) {
+        fnIds.push(item.id);
+        fnSlicesMap.set(item.id, item.blocks);
+        if (item.isContinuation) fnContinuedSet.add(item.id);
+        fnUsed += measureFootnoteBlocksHeight(item.blocks, measure, layout.contentW);
+      }
+      if (fnIds.length > 0) fnUsed += FOOTNOTE_SEPARATOR_HEIGHT_PT;
+      pendingContinuedFootnotes = [];
+    }
     primarySectionId = section.id;
     primaryPageSetup = section.pageSetup;
     prevPara = null;
@@ -824,6 +1049,9 @@ function paginateSection(
     i++;
   }
   flush('end');
+  while (fnIds.length > 0) {
+    flush('overflow');
+  }
 }
 
 function runPaginate(
@@ -831,6 +1059,7 @@ function runPaginate(
   measure: MeasureAdapter,
   options?: PaginateOptions,
 ): PaginatedDocumentIR {
+  const customMarkedIds = collectCustomMarkedFootnotes(doc);
   const drafts: DraftPage[] = [];
   const numbering: Numbering = { next: 1 };
   const onPage = options?.onPage;
@@ -859,7 +1088,16 @@ function runPaginate(
       continuation !== null,
       onDraftPushed,
     );
-    paginateSection(doc, section, measure, drafts, numbering, continuation, onDraftPushed);
+    paginateSection(
+      doc,
+      section,
+      measure,
+      drafts,
+      numbering,
+      continuation,
+      onDraftPushed,
+      customMarkedIds,
+    );
 
     const nextSection = doc.sections[sectionIndex + 1];
     if (nextSection === undefined || !canContinuousContinue(drafts[drafts.length - 1], nextSection)) {

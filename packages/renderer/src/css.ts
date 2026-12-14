@@ -11,6 +11,7 @@ const HIGH_CONTRAST_DARK_VARS = `
   --odv-text-color: #ffffff;
   --odv-border-color: #ffffff;
   --odv-shadow: 0 0 0 2px #ffffff;
+  --odv-fn-color: #7dd3fc;
 `;
 
 const THEME_VARS: Record<OdvTheme, string> = {
@@ -20,6 +21,7 @@ const THEME_VARS: Record<OdvTheme, string> = {
   --odv-text-color: #1a1a1a;
   --odv-border-color: #d5d0c8;
   --odv-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);
+  --odv-fn-color: #1a56db;
 `,
   dark: `
   --odv-page-bg: #1e222c;
@@ -27,6 +29,7 @@ const THEME_VARS: Record<OdvTheme, string> = {
   --odv-text-color: #eceae4;
   --odv-border-color: #3a404e;
   --odv-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.48), 0 18px 40px rgba(0, 0, 0, 0.56);
+  --odv-fn-color: #7db3ff;
 `,
   'high-contrast-light': `
   --odv-page-bg: #ffffff;
@@ -34,6 +37,7 @@ const THEME_VARS: Record<OdvTheme, string> = {
   --odv-text-color: #000000;
   --odv-border-color: #000000;
   --odv-shadow: 0 0 0 2px #000000;
+  --odv-fn-color: #0000ee;
 `,
   'high-contrast-dark': HIGH_CONTRAST_DARK_VARS,
   'high-contrast': HIGH_CONTRAST_DARK_VARS,
@@ -483,8 +487,23 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   line-height: 0;
   font-weight: 500;
   text-decoration: none;
-  color: inherit;
+  color: var(--odv-fn-color, #1a56db);
   padding: 0 0.08em;
+  border-radius: 3px;
+  transition: background-color 120ms ease;
+}
+
+.odv-fnref:hover,
+.odv-fnref:focus-visible {
+  background-color: color-mix(in srgb, var(--odv-fn-color, #1a56db) 14%, transparent);
+}
+
+.odv-fnref-empty {
+  display: none;
+}
+
+.odv-fnref-dangling {
+  opacity: 0.65;
 }
 
 .odv-ruby rt {
@@ -514,7 +533,40 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 
 .odv-footnotes ol,
 .odv-endnotes ol {
-  padding-left: 1.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.odv-footnotes li,
+.odv-endnotes li {
+  display: block;
+  margin: 0 0 0.65rem;
+  padding: 0.15rem 0.25rem;
+  border-radius: 4px;
+  transition: background-color 200ms ease;
+}
+
+.odv-footnotes li:target,
+.odv-endnotes li:target {
+  background: color-mix(in srgb, var(--odv-fn-color, #1a56db) 10%, transparent);
+}
+
+.odv-footnotes:not(.odv-page-footnotes) .odv-paragraph,
+.odv-endnotes .odv-paragraph {
+  line-height: 1.48 !important;
+}
+
+.odv-mode-reflow .odv-footnotes .odv-paragraph,
+.odv-mode-reflow .odv-endnotes .odv-paragraph {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  text-indent: 0 !important;
+}
+
+.odv-page-footnotes .odv-paragraph[style*="line-height: 1;"],
+.odv-page-footnotes .odv-paragraph[style$="line-height: 1"] {
+  line-height: 1.3 !important;
 }
 
 .odv-page-footnotes {
@@ -537,6 +589,10 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   margin-inline-end: auto;
 }
 
+.odv-page-footnotes-continued::before {
+  width: 100%;
+}
+
 .odv-page-footnotes-beneath {
   margin-top: 10pt;
 }
@@ -549,7 +605,8 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 
 .odv-page-footnotes li {
   display: block;
-  margin: 0 0 3pt;
+  margin: 0 0 4pt;
+  padding: 0;
 }
 
 .odv-page-footnotes li:last-child {
@@ -562,13 +619,17 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   vertical-align: super;
   line-height: 0;
   margin-inline-end: 0.25em;
-  color: inherit;
+  color: var(--odv-fn-color, #1a56db);
   text-decoration: none;
   font-weight: 500;
+  padding: 0 0.1em;
+  border-radius: 3px;
+  transition: background-color 120ms ease;
 }
 
 .odv-fn-marker:hover,
 .odv-fn-marker:focus-visible {
+  background-color: color-mix(in srgb, var(--odv-fn-color, #1a56db) 14%, transparent);
   text-decoration: underline;
 }
 
@@ -580,6 +641,15 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 
 .odv-fn-body > .odv-paragraph:first-child {
   margin-top: 0;
+}
+
+.odv-fn-body > .odv-paragraph + .odv-paragraph {
+  margin-top: 3pt;
+}
+
+.odv-fn-body .odv-table {
+  font-size: 0.92em;
+  margin: 3pt 0;
 }
 
 .odv-fn-backref {
@@ -599,13 +669,22 @@ a.odv-fn-backref:not(.odv-fn-marker):focus-visible {
 }
 
 .odv-notes-heading {
-  font-size: 0.85em;
+  font-size: 0.8em;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--odv-text-color);
   opacity: 0.72;
-  margin: 0 0 0.75rem;
+  margin: 0 0 0.9rem;
+}
+
+.odv-notes-heading::after {
+  content: '';
+  display: block;
+  width: 2.5rem;
+  margin-top: 0.4rem;
+  border-top: 1px solid currentColor;
+  opacity: 0.45;
 }
 
 .odv-chart {
@@ -1168,6 +1247,13 @@ ${DYSLEXIA_RULES}
 
   .odv-root a[href]::after {
     content: none;
+  }
+
+  .odv-fnref,
+  .odv-fn-marker {
+    color: #000000;
+    text-decoration: none;
+    background: none;
   }
 
   .odv-table thead {

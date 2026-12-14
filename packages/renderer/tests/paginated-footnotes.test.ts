@@ -89,7 +89,7 @@ describe('paginated footnote positioning & numbering', () => {
     // Page 2 footnotes retain markers 2 and 3 (NOT reset to 1, 2).
     expect(html).toContain('data-footnote-marker="2"');
     expect(html).toContain('data-footnote-marker="3"');
-    expect(html).toMatch(/<p\b[^>]*><a class="odv-fn-marker odv-fn-backref" href="#odv-fnref-fn2"[^>]*>2<\/a> /);
+    expect(html).toMatch(/<p\b[^>]*><a class="odv-fn-marker odv-fn-backref" href="#odv-fnref-fn2"[^>]*>2<\/a>Second note text/);
     expect(html).toMatch(/<a class="odv-fn-marker odv-fn-backref" href="#odv-fnref-fn3"[^>]*>3<\/a>/);
     expect(html).not.toContain('<span class="odv-fn-marker"');
     expect(html.replace(/↩\uFE0E/g, '').replace(/↩&#xFE0E;/g, '')).not.toContain('↩');
@@ -211,5 +211,47 @@ describe('footnote rendering on real corpus (hart-natural-law-thesis)', () => {
     const print = css.slice(css.indexOf('@media print'));
     expect(print).toContain('a.odv-fn-backref:not(.odv-fn-marker)');
     expect(print).not.toMatch(/\n\s*\.odv-fn-backref,/);
+  });
+});
+
+describe('end-of-document footnote list & footnote CSS upgrades', () => {
+  const noteDoc = makeDoc(
+    [paraWithFootnote('Claim', 'fn7', '7'), paraWithFootnote('Other', 'en1', 'i')],
+    {
+      fn7: { id: 'fn7', kind: 'footnote', blocks: [para(' And that is so.')] },
+      en1: { id: 'en1', kind: 'endnote', blocks: [para('Endnote body')] },
+    },
+  );
+
+  it.each(['reflow', 'page-sheet'] as const)(
+    'renders inline markers inside the first <p> with no orphan arrow in %s mode',
+    (mode) => {
+      const { html } = renderDocumentToHtml(noteDoc, { mode });
+      expect(html).toContain('odv-footnotes');
+      expect(html).toContain('<li id="odv-fn-fn7" data-footnote-marker="7">');
+      expect(html).toMatch(
+        /<div class="odv-fn-body"><p\b[^>]*><a class="odv-fn-marker odv-fn-backref" href="#odv-fnref-fn7"[^>]*>7<\/a>/,
+      );
+      expect(html).toMatch(/<a class="odv-fn-marker[^>]*>i<\/a>/);
+      expect(html).not.toContain('↩');
+      // No literal double space after the marker.
+      expect(html).not.toMatch(/>7<\/a>(<span[^>]*>)?\s/);
+      expect(html).toMatch(/>7<\/a>(<span[^>]*>)?And that is so\./);
+    },
+  );
+
+  it('ships the footnote CSS refinements', () => {
+    const css = getBaseStylesheet('light');
+    expect(css).toContain('--odv-fn-color: #1a56db');
+    expect(getBaseStylesheet('dark')).toContain('--odv-fn-color: #7db3ff');
+    expect(css).toMatch(/\.odv-fnref \{[^}]*color: var\(--odv-fn-color/);
+    expect(css).toMatch(/\.odv-fn-marker \{[^}]*color: var\(--odv-fn-color/);
+    expect(css).toContain('.odv-footnotes li:target');
+    expect(css).toContain('line-height: 1.3 !important');
+    expect(css).toContain('line-height: 1.48 !important');
+    expect(css).toContain('.odv-mode-reflow .odv-footnotes .odv-paragraph');
+    expect(css).toContain('text-indent: 0 !important');
+    const print = css.slice(css.indexOf('@media print'));
+    expect(print).toMatch(/\.odv-fn-marker \{[^}]*color: #000000/);
   });
 });

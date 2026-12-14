@@ -32,6 +32,10 @@ export interface PaginatedPage {
   readonly footnotePosition?: 'pageBottom' | 'beneathText';
   /** Per-page restarted footnote markers (`noteId -> marker`) when `w:numRestart="eachPage"` is active. */
   readonly footnoteMarkers?: Readonly<Record<string, string>>;
+  /** Present only when a footnote was split across pages, giving its exact blocks on this page. */
+  readonly footnoteSlices?: Readonly<Record<string, readonly BlockNode[]>>;
+  /** Present only when one or more footnotes on this page are continuations from the previous page. */
+  readonly footnoteContinuedIds?: readonly string[];
   readonly slices?: readonly PaginatedSectionSlice[];
 }
 
