@@ -31,6 +31,8 @@ export interface ParsedInstruction {
   readonly docPropArg?: string;
   /** `DOCPROPERTY <name>`: the (case-insensitive) name of a built-in or custom property to display. */
   readonly docPropName?: string;
+  /** `DOCVARIABLE <name>`: a `w:settings/w:docVars/w:docVar` name (case-insensitive). */
+  readonly docVarName?: string;
   /** `CREATEDATE` / `SAVEDATE`: the core date property shown when Word cached no result. */
   readonly dateProp?: 'createdAt' | 'modifiedAt';
   /** `\* Upper|Lower|FirstCap|Caps` text-case switch of a document-property field. */
@@ -254,6 +256,18 @@ const BUILTIN_DOCPROPERTIES: Readonly<Record<string, keyof DocumentProperties>> 
   savetime: 'modifiedAt',
 };
 
+const docVariablesByArchive = new WeakMap<object, ReadonlyMap<string, string>>();
+
+/** Registers a package's `w:settings/w:docVars` (keys lower-cased) for `DOCVARIABLE` fields; call before parsing parts. */
+export function setDocumentVariables(archive: object, vars: ReadonlyMap<string, string>): void {
+  docVariablesByArchive.set(archive, vars);
+}
+
+/** The `w:docVar/@w:val` named `name` (case-insensitive), or `undefined`. */
+export function lookupDocumentVariable(ctx: DocxContext, name: string): string | undefined {
+  return docVariablesByArchive.get(ctx.archive)?.get(name.trim().toLowerCase());
+}
+
 /** Resolves a `DOCPROPERTY` name against the core properties first, then `docProps/custom.xml`, ignoring case. */
 export function lookupDocumentProperty(props: DocumentProperties | undefined, name: string): string | undefined {
   if (props === undefined) return undefined;
@@ -314,6 +328,9 @@ export function resolveComputedField(ctx: DocxContext, instr: string, cached: re
     computed = evaluateSymbol(parsed.symbol);
   } else if (parsed.condition !== undefined) {
     computed = evaluateIf(parsed.condition);
+  } else if (parsed.docVarName !== undefined) {
+    const raw = lookupDocumentVariable(ctx, parsed.docVarName);
+    computed = raw === undefined ? undefined : applyTextCase(raw, parsed.textCase);
   } else if (parsed.docPropName !== undefined) {
     const raw = lookupDocumentProperty(ctx.documentProperties, parsed.docPropName);
     computed = raw === undefined ? undefined : applyTextCase(raw, parsed.textCase);
@@ -379,6 +396,18 @@ export function parseFieldInstruction(instr: string): ParsedInstruction {
     case 'TIME':
     case 'PRINTDATE':
       return { kind: 'date', fieldType: 'date' };
+    case 'DOCVARIABLE': {
+      // `DOCVARIABLE <name>` / `DOCVARIABLE "Some name"`: the first non-switch token is the document variable name.
+      let varName: string | undefined;
+      for (let i = 1; i < tokens.length && varName === undefined; i++) {
+        const t = tokens[i] as string;
+        if (t === '\\*') i++;
+        else if (!t.startsWith('\\')) varName = t;
+      }
+      if (varName === undefined) return { kind: 'other', fieldType: 'unknown' };
+      const textCase = parseTextCase(tokens);
+      return { kind: 'docprop', fieldType: 'unknown', docVarName: varName, ...(textCase !== undefined ? { textCase } : {}) };
+    }
     case 'DOCPROPERTY': {
       // `DOCPROPERTY <name>` / `DOCPROPERTY "Thesis Advisor"`: the first non-switch token is the property name.
       let propName: string | undefined;

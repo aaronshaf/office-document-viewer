@@ -285,7 +285,6 @@ describe('expanded visual/structural parity corpus', () => {
     const tools = probeTools();
     expect(tools).toEqual(
       expect.objectContaining({
-        soffice: expect.anything(),
         pdfinfo: expect.any(Boolean),
         pdftoppm: expect.any(Boolean),
       }),

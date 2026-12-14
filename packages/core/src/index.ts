@@ -3,7 +3,7 @@ import { detectPackageKind, type PackageKind } from './detect.js';
 import { DocumentParseError } from './errors.js';
 import { parseDocxArchive, type ParseOptions } from './formats/docx/index.js';
 import { decryptOdfArchive, isEncryptedOdfArchive, type WasmCryptoModule } from './formats/odf/decrypt.js';
-import { parseOdpArchive, parseOdtArchive } from './formats/odf/index.js';
+import { isFlatOdfXml, parseFlatOdf, parseOdpArchive, parseOdtArchive } from './formats/odf/index.js';
 import { decryptOoxmlCfbf } from './formats/ooxml/decrypt.js';
 import { isCfbfEncryptedContainer } from './formats/ooxml/security.js';
 import { parsePptxArchive } from './formats/pptx/index.js';
@@ -46,6 +46,7 @@ export {
   parseOdfManifestVersion,
   partNamesEquivalent,
   readRelationships,
+  reassembleInterleavedPart,
   relsOfType,
   relsPathFor,
   resolveContentType,
@@ -176,8 +177,18 @@ export {
 // DOCX
 export { parseDocx, parseDocxArchive, type ParseOptions } from './formats/docx/index.js';
 
-// ODF (.odt, .odp)
-export { parseOdfBorder, parseOdfLengthPt, parseOdp, parseOdpArchive, parseOdt, parseOdtArchive } from './formats/odf/index.js';
+// ODF (.odt, .odp, .fodt, .fodp)
+export {
+  isFlatOdfXml,
+  parseFlatOdf,
+  parseOdfAngleDeg,
+  parseOdfBorder,
+  parseOdfLengthPt,
+  parseOdp,
+  parseOdpArchive,
+  parseOdt,
+  parseOdtArchive,
+} from './formats/odf/index.js';
 export { parseOdfChart } from './formats/odf/chart.js';
 export { parseOdfStarWeights } from './formats/odf/units.js';
 
@@ -303,6 +314,9 @@ export async function parseDocumentAsync(
     }
     workingBytes = await decryptOoxmlCfbf(workingBytes, options.password, options.crypto);
   }
+  if (isFlatOdfXml(workingBytes)) {
+    return parseFlatOdf(workingBytes, options);
+  }
   let archive = readArchive(workingBytes, options.limits);
   const kind = detectPackageKind(archive);
   if ((kind === 'odf' || kind === 'odp') && isEncryptedOdfArchive(archive)) {
@@ -321,6 +335,9 @@ export async function parseDocumentAsync(
 export function parseDocument(bytes: Uint8Array, options: ParseOptions = {}): OfficeDocumentIR {
   if (isCfbfEncryptedContainer(bytes)) {
     throw new DocumentParseError('ENCRYPTED_DOCUMENT', 'Document is an encrypted or legacy OLE compound container (CFBF)');
+  }
+  if (isFlatOdfXml(bytes)) {
+    return parseFlatOdf(bytes, options);
   }
   const archive = readArchive(bytes, options.limits);
   return parseArchiveByKind(archive, detectPackageKind(archive), options);
@@ -347,6 +364,14 @@ export function parseDocumentWithProgress(
   report({ phase: 'unzip', fraction: 0, detail: `Reading ${bytes.length} bytes` });
   if (isCfbfEncryptedContainer(bytes)) {
     throw new DocumentParseError('ENCRYPTED_DOCUMENT', 'Document is an encrypted or legacy OLE compound container (CFBF)');
+  }
+  if (isFlatOdfXml(bytes)) {
+    report({ phase: 'detect', fraction: 0.3, detail: 'flat-odf' });
+    report({ phase: 'parse', fraction: 0.35, detail: 'Parsing flat ODF' });
+    const document = parseFlatOdf(bytes, options);
+    report({ phase: 'parse', fraction: 0.95, detail: 'Parsed flat ODF' });
+    report({ phase: 'complete', fraction: 1 });
+    return document;
   }
   const archive = readArchive(bytes, options.limits);
   report({ phase: 'unzip', fraction: 0.2, detail: 'Archive read' });

@@ -31,6 +31,7 @@ import { parseTheme, type Theme } from '../ooxml/theme.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
 import { applyBetweenBorders, applyContextualSpacing, parseBlockChildren, parseCellBlocks, type BlockSink } from './blocks.js';
 import type { DocxContext, NoteProps } from './context.js';
+import { setDocumentVariables } from './fields.js';
 import { withPart } from './context.js';
 import { EMPTY_NUMBERING, NumberingState, parseNumbering } from './numbering.js';
 import {
@@ -54,6 +55,73 @@ export interface ParseOptions {
 }
 
 const WORD_MAIN_FALLBACK = 'word/document.xml';
+
+/** `ST_WmlColorSchemeIndex` value → theme color name present in `Theme.colors`. */
+const WML_SCHEME_INDEX_TO_COLOR: Readonly<Record<string, string>> = {
+  dark1: 'dk1',
+  light1: 'lt1',
+  dark2: 'dk2',
+  light2: 'lt2',
+  accent1: 'accent1',
+  accent2: 'accent2',
+  accent3: 'accent3',
+  accent4: 'accent4',
+  accent5: 'accent5',
+  accent6: 'accent6',
+  hyperlink: 'hlink',
+  followedHyperlink: 'folHlink',
+};
+
+/** `w:clrSchemeMapping` attribute → the `w:themeColor` token it controls. */
+const CLR_SCHEME_ATTRS: readonly (readonly [string, string])[] = [
+  ['bg1', 'background1'],
+  ['t1', 'text1'],
+  ['bg2', 'background2'],
+  ['t2', 'text2'],
+  ['accent1', 'accent1'],
+  ['accent2', 'accent2'],
+  ['accent3', 'accent3'],
+  ['accent4', 'accent4'],
+  ['accent5', 'accent5'],
+  ['accent6', 'accent6'],
+  ['hyperlink', 'hyperlink'],
+  ['followedHyperlink', 'followedHyperlink'],
+];
+
+/**
+ * Applies `w:settings/w:clrSchemeMapping` (e.g. `w:t1="light1"` for a dark-background document) so the
+ * `text1`/`background1`/`text2`/`background2`/accent/hyperlink `w:themeColor` tokens resolve through the document's
+ * mapping. Unknown values and absent attributes keep the theme's default alias. The input theme is not mutated.
+ */
+export function applyClrSchemeMapping(theme: Theme, settingsRoot: XmlElement | undefined): Theme {
+  const mapping = settingsRoot === undefined ? undefined : wChild(settingsRoot, 'clrSchemeMapping');
+  if (mapping === undefined) return theme;
+  const colors: Record<string, string> = { ...theme.colors };
+  let changed = false;
+  for (const [attr, token] of CLR_SCHEME_ATTRS) {
+    const target = WML_SCHEME_INDEX_TO_COLOR[wAttr(mapping, attr) ?? ''];
+    const hex = target === undefined ? undefined : theme.colors[target];
+    if (hex !== undefined && colors[token] !== hex) {
+      colors[token] = hex;
+      changed = true;
+    }
+  }
+  return changed ? { ...theme, colors } : theme;
+}
+
+/** `w:settings/w:docVars/w:docVar[@w:name, @w:val]` as a lower-cased-name → value map. */
+export function parseDocVars(settingsRoot: XmlElement | undefined): ReadonlyMap<string, string> {
+  const out = new Map<string, string>();
+  const docVars = settingsRoot === undefined ? undefined : wChild(settingsRoot, 'docVars');
+  if (docVars === undefined) return out;
+  for (const v of childElements(docVars, NS.w, 'docVar')) {
+    const name = wAttr(v, 'name');
+    if (name === undefined || name === '') continue;
+    const key = name.toLowerCase();
+    if (!out.has(key)) out.set(key, wAttr(v, 'val') ?? '');
+  }
+  return out;
+}
 
 function parseCompatibilityMode(settingsRoot: XmlElement): number | undefined {
   const compat = wChild(settingsRoot, 'compat');
@@ -119,15 +187,19 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
     }
   };
 
-  const theme: Theme | undefined = optional(partOf(archive, mainRels, '/theme', 'word/theme/theme1.xml'), parseTheme);
+  const settingsPart = partOf(archive, mainRels, '/settings', 'word/settings.xml');
+  const settingsRoot = optional(settingsPart, parseXml);
+  const baseTheme: Theme | undefined = optional(partOf(archive, mainRels, '/theme', 'word/theme/theme1.xml'), parseTheme);
+  // `w:clrSchemeMapping` remaps `w:themeColor` tokens onto theme slots before any style or run color is resolved.
+  const theme: Theme | undefined = baseTheme === undefined ? undefined : applyClrSchemeMapping(baseTheme, settingsRoot);
+  setDocumentVariables(archive, parseDocVars(settingsRoot));
   const styles: StyleSheet =
     optional(partOf(archive, mainRels, '/styles', 'word/styles.xml'), (xml, p) => parseStyles(xml, theme, p)) ?? emptyStyleSheet();
   const numberingDefs =
     optional(partOf(archive, mainRels, '/numbering', 'word/numbering.xml'), (xml, p) => parseNumbering(xml, theme, p)) ?? EMPTY_NUMBERING;
 
-  const settingsPart = partOf(archive, mainRels, '/settings', 'word/settings.xml');
-  const settings = optional(settingsPart, (xml, p) => {
-    const root = parseXml(xml, p);
+  const settings = optional(settingsRoot === undefined ? undefined : settingsPart, (_xml, p) => {
+    const root = settingsRoot as XmlElement;
     const el = wChild(root, 'evenAndOddHeaders');
     const v = wAttr(el, 'val');
     const evenAndOdd = el !== undefined && !(v === '0' || v === 'false' || v === 'off');

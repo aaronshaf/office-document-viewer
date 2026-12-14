@@ -50,8 +50,8 @@ const sv = (el: XmlElement | undefined, name: string): string | undefined => get
 const pres = (el: XmlElement | undefined, name: string): string | undefined => getAttr(el, ODF_NS.presentation, name);
 const st = (el: XmlElement | undefined, name: string): string | undefined => getAttr(el, ODF_NS.style, name);
 
-/** Matches `<manifest:encryption-data>` under any prefix. */
-const ENCRYPTION_DATA_RE = /<(?:[\w.-]+:)?encryption-data[\s>/]/;
+/** Matches `<manifest:encryption-data>`, `<manifest:encrypted-key>`, or `<manifest:PGPData>` under any prefix. */
+const ENCRYPTION_DATA_RE = /<(?:[\w.-]+:)?(?:encryption-data|encrypted-key|PGPData)[\s>/]/;
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -217,11 +217,14 @@ interface MasterInfo {
   readonly name: string;
   readonly layoutName?: string;
   readonly styleName?: string;
+  readonly element: XmlElement;
 }
 
 interface DrawingPageStyle {
   readonly backgroundColor?: string;
   readonly backgroundGradient?: string;
+  readonly backgroundVisible?: boolean;
+  readonly backgroundObjectsVisible?: boolean;
   readonly hidden?: boolean;
   readonly displayHeader?: boolean;
   readonly displayFooter?: boolean;
@@ -298,6 +301,7 @@ interface GraphicStyleRaw {
   readonly stroke?: string;
   readonly width?: string;
   readonly color?: string;
+  readonly strokeOpacity?: number;
   readonly linecap?: string;
   readonly dash?: string;
   readonly markerStart?: string;
@@ -335,6 +339,13 @@ function collectGraphicStyles(root: XmlElement, out: GraphicStyleTable): void {
       const stroke = dr(props, 'stroke');
       const width = sv(props, 'stroke-width');
       const color = sv(props, 'stroke-color');
+      const opRaw = sv(props, 'stroke-opacity');
+      let strokeOpacity: number | undefined;
+      if (opRaw !== undefined) {
+        const pct = parseOdfPercent(opRaw);
+        const ratio = pct !== undefined ? pct : Number.parseFloat(opRaw.trim());
+        if (Number.isFinite(ratio)) strokeOpacity = Math.max(0, Math.min(1, ratio));
+      }
       const linecap = sv(props, 'stroke-linecap');
       const dash = dr(props, 'stroke-dash');
       const markerStart = dr(props, 'marker-start');
@@ -342,6 +353,7 @@ function collectGraphicStyles(root: XmlElement, out: GraphicStyleTable): void {
       if (stroke !== undefined) raw.stroke = stroke;
       if (width !== undefined) raw.width = width;
       if (color !== undefined) raw.color = color;
+      if (strokeOpacity !== undefined) raw.strokeOpacity = strokeOpacity;
       if (linecap !== undefined) raw.linecap = linecap;
       if (dash !== undefined) raw.dash = dash;
       if (markerStart !== undefined) raw.markerStart = markerStart;
@@ -387,12 +399,16 @@ function collectDrawingPageStyles(root: XmlElement, out: Map<string, DrawingPage
       const displayFooter = boolFlag('display-footer');
       const displayDateTime = boolFlag('display-date-time');
       const displayPageNumber = boolFlag('display-page-number');
+      const backgroundVisible = boolFlag('background-visible');
+      const backgroundObjectsVisible = boolFlag('background-objects-visible');
       const smilType = getAttr(props, SMIL_NS, 'type');
       const speed = pres(props, 'transition-speed');
       const transition = smilType !== undefined || speed !== undefined ? odfTransition(smilType, speed) : undefined;
       out.set(name, {
         ...(backgroundColor !== undefined ? { backgroundColor } : {}),
         ...(backgroundGradient !== undefined ? { backgroundGradient } : {}),
+        ...(backgroundVisible !== undefined ? { backgroundVisible } : {}),
+        ...(backgroundObjectsVisible !== undefined ? { backgroundObjectsVisible } : {}),
         ...(hidden !== undefined ? { hidden } : {}),
         ...(displayHeader !== undefined ? { displayHeader } : {}),
         ...(displayFooter !== undefined ? { displayFooter } : {}),
@@ -465,6 +481,7 @@ function collectMasters(stylesRoot: XmlElement): Map<string, MasterInfo> {
         name,
         ...(layoutName !== undefined ? { layoutName } : {}),
         ...(styleName !== undefined ? { styleName } : {}),
+        element: mp,
       });
     }
   }
@@ -584,6 +601,14 @@ function parseDrawTransform(raw: string | undefined): ParsedTransform {
   };
 }
 
+function applyStrokeOpacity(color: string | undefined, opacity: number | undefined): string | undefined {
+  if (color === undefined || opacity === undefined || opacity >= 1) return color;
+  const m = /^#([0-9a-f]{6})$/i.exec(color);
+  if (m === null) return color;
+  const n = Number.parseInt(m[1] as string, 16);
+  return `rgba(${(n >> 16) & 0xff}, ${(n >> 8) & 0xff}, ${n & 0xff}, ${Number(opacity.toFixed(3))})`;
+}
+
 function buildShapeContent(
   svgPath: string,
   svgViewBox: string | undefined,
@@ -614,7 +639,10 @@ function buildShapeContent(
 
   const strokeMode = gProps?.stroke ?? rawGs?.stroke;
   const suppressed = strokeMode === 'none';
-  const stroke = suppressed ? undefined : (gProps?.strokeColor ?? sanitizeCssColor(rawGs?.color));
+  const strokeOpacity = gProps?.strokeOpacity ?? rawGs?.strokeOpacity;
+  const stroke = suppressed
+    ? undefined
+    : applyStrokeOpacity(gProps?.strokeColor ?? sanitizeCssColor(rawGs?.color), strokeOpacity);
   const strokeWidthPt = suppressed ? undefined : (gProps?.strokeWidthPt ?? parseOdfLengthPt(rawGs?.width));
   const strokeDash = !suppressed && strokeMode === 'dash' ? ('dashed' as const) : undefined;
   const dashName = !suppressed && strokeMode === 'dash' ? (gProps?.strokeDash ?? rawGs?.dash) : undefined;
@@ -923,17 +951,23 @@ function parseSlide(
     }
   };
 
+  const styleName = dr(page, 'style-name');
+  const masterInfo = masterName === undefined ? undefined : masters.get(masterName);
+  const masterStyle = masterInfo?.styleName;
+  const pageStyle = styleName === undefined ? undefined : pageProps.get(styleName);
+  const masterPageStyle = masterStyle === undefined ? undefined : pageProps.get(masterStyle);
+  const bgObjectsVisible = pageStyle?.backgroundObjectsVisible ?? masterPageStyle?.backgroundObjectsVisible ?? true;
+  if (bgObjectsVisible && masterInfo !== undefined) {
+    visitChildren(masterInfo.element, 0);
+  }
   visitChildren(page, 0);
 
   const drawName = dr(page, 'name');
   const title = titleText ?? (drawName !== undefined && drawName.trim() !== '' ? drawName.trim() : undefined);
 
-  const styleName = dr(page, 'style-name');
-  const masterStyle = masterName === undefined ? undefined : masters.get(masterName)?.styleName;
-  const pageStyle = styleName === undefined ? undefined : pageProps.get(styleName);
-  const masterPageStyle = masterStyle === undefined ? undefined : pageProps.get(masterStyle);
-  const backgroundColor = pageStyle?.backgroundColor ?? masterPageStyle?.backgroundColor;
-  const backgroundGradient = pageStyle?.backgroundGradient ?? masterPageStyle?.backgroundGradient;
+  const bgVisible = pageStyle?.backgroundVisible ?? masterPageStyle?.backgroundVisible ?? true;
+  const backgroundColor = pageStyle?.backgroundColor ?? (bgVisible ? masterPageStyle?.backgroundColor : undefined);
+  const backgroundGradient = pageStyle?.backgroundGradient ?? (bgVisible ? masterPageStyle?.backgroundGradient : undefined);
   const hidden = pageStyle?.hidden ?? masterPageStyle?.hidden;
   const displayHeader = pageStyle?.displayHeader ?? masterPageStyle?.displayHeader ?? false;
   const displayFooter = pageStyle?.displayFooter ?? masterPageStyle?.displayFooter ?? true;
@@ -1078,7 +1112,9 @@ function parseConnectorElement(
   const styleName = dr(conn, 'style-name');
   const gs = styleName === undefined ? undefined : graphic.styles.get(styleName);
   const suppressed = gs?.stroke === 'none';
-  const color = suppressed ? undefined : (sanitizeCssColor(gs?.color) ?? '#000000');
+  const color = suppressed
+    ? undefined
+    : applyStrokeOpacity(sanitizeCssColor(gs?.color) ?? '#000000', gs?.strokeOpacity);
   const widthPt = parseOdfLengthPt(gs?.width) ?? DEFAULT_STROKE_PT;
   const cap = gs?.linecap;
   const strokeLineCap: StrokeLineCap | undefined = cap === 'butt' || cap === 'round' || cap === 'square' ? cap : undefined;

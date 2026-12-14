@@ -1,7 +1,7 @@
 import type { BlockNode, BorderEdge, FormControlState, InlineNode, ParagraphBlock, RunRevision, RunStyle } from '../../ir/types.js';
 import { sanitizeHref } from '../../security/sanitize.js';
 import { NS } from '../../xml/namespaces.js';
-import { childElements, findDescendant, getAttr, getAttrLocal, type XmlElement } from '../../xml/parser.js';
+import { childElements, findDescendant, getAttr, getAttrLocal, type XmlElement, type XmlNode } from '../../xml/parser.js';
 import { resolveSdtLock } from '../ooxml/formControls.js';
 import { wAttr, wChild, wChildren, wVal } from '../ooxml/wml.js';
 import { isIgnorableNamespace, type DocxContext } from './context.js';
@@ -73,6 +73,44 @@ function parseSdtFormControl(sdtPr: XmlElement): FormControlState | undefined {
     return { kind: 'text', ...lockFields };
   }
   return undefined;
+}
+
+/**
+ * `w:control` (ActiveX anchor, directly in `w:r` or inside `w:object`) links a VML fallback shape to
+ * `word/activeX/activeX*.xml`. ActiveX/COM controls are never loaded or executed: the anchor is dropped, the sibling
+ * fallback picture still renders, and an `info` diagnostic records the skip.
+ */
+function withoutActiveXControls(run: XmlElement, ctx: DocxContext): XmlElement {
+  const isControl = (c: XmlNode): c is XmlElement => c.type === 'element' && c.ns === NS.w && c.localName === 'control';
+  const holdsControl = (el: XmlElement): boolean => el.children.some(isControl);
+  const needsStrip = holdsControl(run) || run.children.some((c) => c.type === 'element' && c.ns === NS.w && c.localName === 'object' && holdsControl(c));
+  if (!needsStrip) return run;
+  const strip = (el: XmlElement): XmlElement => {
+    const children: XmlNode[] = [];
+    for (const child of el.children) {
+      if (isControl(child)) {
+        const rid = getAttr(child, NS.r, 'id');
+        const target = rid === undefined ? undefined : ctx.rels.byId.get(rid)?.target;
+        ctx.diagnostics.info(
+          'ACTIVEX_CONTROL_IGNORED',
+          ctx.partPath,
+          `ActiveX control${target === undefined ? '' : ` (${target})`} is never loaded or executed; its fallback picture is shown when present`,
+          child.qname,
+        );
+      } else {
+        const nested = child as XmlNode;
+        children.push(nested.type === 'element' && nested.ns === NS.w && nested.localName === 'object' ? strip(nested) : nested);
+      }
+    }
+    return { ...el, children };
+  };
+  return strip(run);
+}
+
+function isOnOff(el: XmlElement | undefined): boolean {
+  if (el === undefined) return false;
+  const v = wAttr(el, 'val')?.trim().toLowerCase();
+  return v !== '0' && v !== 'false' && v !== 'off';
 }
 
 function firstTextStyle(nodes: readonly InlineNode[]): RunStyle {
@@ -234,7 +272,7 @@ function parseInlineElement(el: XmlElement, ctx: DocxContext, ps: ParagraphState
     }
     return;
   }
-  if (name === 'r') return parseRun(el, ctx, ps, out);
+  if (name === 'r') return parseRun(withoutActiveXControls(el, ctx), ctx, ps, out);
   if (name === 'hyperlink') return parseHyperlink(el, ctx, ps, out);
   if (name === 'fldSimple') return parseSimpleField(el, ctx, ps, out);
   if (name === 'bookmarkStart') {
@@ -255,7 +293,9 @@ function parseInlineElement(el: XmlElement, ctx: DocxContext, ps: ParagraphState
     parseInlineChildren(content, ctx, ps, inner);
     const visible = textOfNodes(inner);
     let enriched: FormControlState = formControl;
-    if (formControl.kind === 'dropdown') {
+    // `w:showingPlcHdr`: the visible content is unedited placeholder text, not a selection; it still renders.
+    const showingPlaceholder = sdtPr !== undefined && isOnOff(wChild(sdtPr, 'showingPlcHdr'));
+    if (formControl.kind === 'dropdown' && !showingPlaceholder) {
       const selectedText = visible.trim();
       enriched =
         selectedText !== ''

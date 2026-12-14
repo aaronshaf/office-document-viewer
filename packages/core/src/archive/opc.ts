@@ -332,3 +332,56 @@ export function parseOdfManifestVersion(manifestXml: string): string | undefined
   const version = getAttr(root, ODF_MANIFEST_NS, 'version')?.trim();
   return version === undefined || version === '' ? undefined : version;
 }
+
+// ---------------------------------------------------------------------------
+// Interleaved part pieces (ECMA-376 Part 2 §10.1.3.1)
+// ---------------------------------------------------------------------------
+
+/** Upper bound on pieces considered for one part, so a hostile package cannot force unbounded work. */
+const MAX_INTERLEAVED_PIECES = 4096;
+
+const PIECE_NAME = /^\[(0|[1-9][0-9]{0,6})\](\.last)?\.piece$/i;
+
+/**
+ * Reassembles a physical-package part stored as interleaved pieces: `<part>/[0].piece`, `<part>/[1].piece`, ...,
+ * `<part>/[n].last.piece` (0-based decimal indices without leading zeros, case-insensitive). Pieces are
+ * concatenated in ascending index order.
+ *
+ * Returns `undefined` when the part has no pieces, or when the sequence is not usable: a gap in the indices,
+ * a missing or misplaced `.last` terminal piece, a duplicate index, or more than {@link MAX_INTERLEAVED_PIECES} pieces.
+ */
+export function reassembleInterleavedPart(archive: Archive, partPath: string): Uint8Array | undefined {
+  const base = (partPath.startsWith('/') ? partPath.slice(1) : partPath).replace(/\/+$/, '');
+  if (base === '') return undefined;
+  const prefix = `${base.toLowerCase()}/`;
+  const pieces = new Map<number, Uint8Array>();
+  let lastIndex: number | undefined;
+  for (const [name, bytes] of archive.parts) {
+    const lower = name.toLowerCase();
+    if (!lower.startsWith(prefix)) continue;
+    const match = PIECE_NAME.exec(name.slice(prefix.length));
+    if (match === null) continue;
+    const index = Number(match[1]);
+    if (pieces.has(index) || pieces.size >= MAX_INTERLEAVED_PIECES) return undefined;
+    if (match[2] !== undefined) {
+      if (lastIndex !== undefined) return undefined; // two terminal pieces
+      lastIndex = index;
+    }
+    pieces.set(index, bytes);
+  }
+  if (pieces.size === 0 || lastIndex === undefined || pieces.size !== lastIndex + 1) return undefined;
+  let total = 0;
+  for (let i = 0; i <= lastIndex; i++) {
+    const piece = pieces.get(i);
+    if (piece === undefined) return undefined; // gap (also catches pieces beyond the terminal one)
+    total += piece.length;
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (let i = 0; i <= lastIndex; i++) {
+    const piece = pieces.get(i) as Uint8Array;
+    out.set(piece, offset);
+    offset += piece.length;
+  }
+  return out;
+}

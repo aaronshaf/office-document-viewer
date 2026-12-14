@@ -55,6 +55,7 @@ import {
   parseColorChild,
   parseLineStroke,
   parseLineStyle,
+  resolveEffectiveLine,
   parseShapeAppearance,
   PML_NS,
   presetGeomToPath,
@@ -302,13 +303,18 @@ function parseShape(
   const shapeShadowCss = appearance.shadowCss;
   const fill =
     appearance.fill ?? (hasExplicitNoFill(spPr) ? undefined : (parents?.layout?.appearance.fill ?? parents?.master?.appearance.fill));
+  const styleEl = childElements(sp, PML_NS, 'style')[0];
+  const refLine = styleEl === undefined ? undefined : resolveEffectiveLine(spPr, styleEl, ctx.theme, ctx.colorMap);
   const stroke =
-    appearance.stroke ?? (hasExplicitNoLine(spPr) ? undefined : (parents?.layout?.appearance.stroke ?? parents?.master?.appearance.stroke));
+    refLine?.stroke ??
+    appearance.stroke ??
+    (hasExplicitNoLine(spPr) ? undefined : (parents?.layout?.appearance.stroke ?? parents?.master?.appearance.stroke));
   const fillGradient =
     appearance.fillGradient ??
     (appearance.fill === undefined && !hasExplicitNoFill(spPr) ? (parents?.layout?.appearance.fillGradient ?? parents?.master?.appearance.fillGradient) : undefined);
-  const strokeWidthPt = appearance.strokeWidthPt ?? parents?.layout?.appearance.strokeWidthPt ?? parents?.master?.appearance.strokeWidthPt;
-  const strokeDash = appearance.strokeDash ?? parents?.layout?.appearance.strokeDash ?? parents?.master?.appearance.strokeDash;
+  const strokeWidthPt = refLine?.strokeWidthPt ?? appearance.strokeWidthPt ?? parents?.layout?.appearance.strokeWidthPt ?? parents?.master?.appearance.strokeWidthPt;
+  const strokeDash = refLine?.strokeDash ?? appearance.strokeDash ?? parents?.layout?.appearance.strokeDash ?? parents?.master?.appearance.strokeDash;
+  const strokeDashArray = refLine?.strokeDashArray ?? appearance.strokeDashArray ?? parents?.layout?.appearance.strokeDashArray ?? parents?.master?.appearance.strokeDashArray;
   const prstGeom = spPr === undefined ? undefined : findDescendant(spPr, NS.a, 'prstGeom');
   const prst = getAttr(prstGeom, null, 'prst') ?? (fill !== undefined || stroke !== undefined || fillGradient !== undefined ? (phRef !== undefined ? 'rect' : undefined) : undefined);
   const path =
@@ -333,6 +339,7 @@ function parseShape(
         ...(stroke !== undefined ? { stroke } : {}),
         ...(stroke !== undefined && strokeWidthPt !== undefined ? { strokeWidthPt } : {}),
         ...(stroke !== undefined && strokeDash !== undefined ? { strokeDash } : {}),
+        ...(stroke !== undefined && strokeDashArray !== undefined ? { strokeDashArray } : {}),
         ...(fillGradient !== undefined ? { fillGradient } : {}),
       },
     });
@@ -372,19 +379,28 @@ function parseConnector(cxn: XmlElement, ctx: PptxContext, zIndex: number, group
   const partial = readPartialXfrm(spPr);
   const xfrm = applyGroupToXfrm(resolveXfrm(partial), group);
   const lnEl = spPr === undefined ? undefined : childElements(spPr, NS.a, 'ln')[0];
-  let stroke = parseLineStroke(spPr, ctx.theme, ctx.colorMap);
-  if (stroke === undefined && !hasExplicitNoLine(spPr)) {
-    const style = childElements(cxn, PML_NS, 'style')[0];
-    const lnRef = style === undefined ? undefined : childElements(style, NS.a, 'lnRef')[0];
+  const styleEl = childElements(cxn, PML_NS, 'style')[0];
+  const eff = resolveEffectiveLine(spPr, styleEl, ctx.theme, ctx.colorMap);
+  let stroke = eff.stroke;
+  if (stroke === undefined && !hasExplicitNoLine(spPr) && parseLineStroke(spPr, ctx.theme, ctx.colorMap) === undefined) {
+    const lnRef = styleEl === undefined ? undefined : childElements(styleEl, NS.a, 'lnRef')[0];
     stroke = parseColorChild(lnRef, ctx.theme, ctx.colorMap);
   }
   const widthAttr = getAttr(lnEl, null, 'w');
-  const strokeWidthPt = emuToPt(resolveLineWidthEmu(widthAttr === undefined ? undefined : Number(widthAttr)));
+  const strokeWidthPt =
+    widthAttr === undefined && eff.strokeWidthPt !== undefined
+      ? eff.strokeWidthPt
+      : emuToPt(resolveLineWidthEmu(widthAttr === undefined ? undefined : Number(widthAttr)));
   const capRaw = getAttr(lnEl, null, 'cap');
   const strokeLineCap = capRaw === undefined ? undefined : ooxmlCapToSvg(capRaw) ?? undefined;
   const dashVal = getAttr(lnEl === undefined ? undefined : childElements(lnEl, NS.a, 'prstDash')[0], null, 'val');
-  const lineStyle = parseLineStyle(spPr);
-  const strokeDashArray = dashVal === undefined || dashVal === 'solid' ? undefined : prstDashToArray(dashVal, strokeWidthPt);
+  const lineStyle = { ...parseLineStyle(spPr), ...(eff.strokeDash !== undefined ? { strokeDash: eff.strokeDash } : {}) };
+  const strokeDashArray =
+    eff.strokeDashArray !== undefined && (dashVal === undefined || dashVal === 'solid' || lnEl === undefined || childElements(lnEl, NS.a, 'custDash')[0] !== undefined)
+      ? eff.strokeDashArray
+      : dashVal === undefined || dashVal === 'solid'
+        ? undefined
+        : prstDashToArray(dashVal, strokeWidthPt);
   const headType = getAttr(lnEl === undefined ? undefined : childElements(lnEl, NS.a, 'headEnd')[0], null, 'type');
   const tailType = getAttr(lnEl === undefined ? undefined : childElements(lnEl, NS.a, 'tailEnd')[0], null, 'type');
   const prstGeom = spPr === undefined ? undefined : findDescendant(spPr, NS.a, 'prstGeom');
@@ -614,7 +630,99 @@ interface CommentAuthorInfo {
   readonly initials?: string;
 }
 
-function loadCommentAuthors(archive: Archive, presRels: RelationshipSet, diagnostics: DiagnosticCollector): Map<number, CommentAuthorInfo> {
+/** Both author tables: legacy integer ids and modern GUID ids (`ppt/authors.xml`). */
+interface CommentAuthors {
+  readonly legacy: ReadonlyMap<number, CommentAuthorInfo>;
+  readonly modern: ReadonlyMap<string, CommentAuthorInfo>;
+}
+
+/** Modern threaded comments namespace (`p188:`, PowerPoint 2018/8). */
+const P188_NS = 'http://schemas.microsoft.com/office/powerpoint/2018/8/main';
+
+function loadModernAuthors(archive: Archive, presRels: RelationshipSet, diagnostics: DiagnosticCollector): Map<string, CommentAuthorInfo> {
+  const out = new Map<string, CommentAuthorInfo>();
+  const path = partOf(archive, presRels, '/authors', 'ppt/authors.xml');
+  if (path === undefined) return out;
+  try {
+    const root = parseXml(getPartText(archive, path), path);
+    for (const author of childElements(root, undefined, 'author')) {
+      const id = getAttr(author, null, 'id');
+      if (id === undefined || id === '') continue;
+      const initials = getAttr(author, null, 'initials');
+      out.set(id.toLowerCase(), { name: getAttr(author, null, 'name') ?? '', ...(initials !== undefined && initials !== '' ? { initials } : {}) });
+    }
+  } catch (error) {
+    if (!(error instanceof DocumentParseError)) throw error;
+    diagnostics.warn(error.code, path, `Modern comment authors could not be parsed: ${error.message}`);
+  }
+  return out;
+}
+
+function loadCommentAuthors(archive: Archive, presRels: RelationshipSet, diagnostics: DiagnosticCollector): CommentAuthors {
+  return { legacy: loadLegacyCommentAuthors(archive, presRels, diagnostics), modern: loadModernAuthors(archive, presRels, diagnostics) };
+}
+
+/** Paragraph text of a `p188:txBody` / `p:text`, one line per `a:p`. */
+function paragraphsText(txBody: XmlElement): string {
+  const paras = childElements(txBody, NS.a, 'p');
+  if (paras.length === 0) return textContent(txBody);
+  return paras.map((para) => childElements(para, NS.a).map((c) => (c.localName === 'br' ? '\n' : c.localName === 'r' || c.localName === 'fld' ? textContent(findDescendant(c, NS.a, 't') ?? c) : '')).join('')).join('\n');
+}
+
+function parseModernComments(
+  root: XmlElement,
+  slideNumber: number,
+  authors: ReadonlyMap<string, CommentAuthorInfo>,
+  commentPath: string,
+  diagnostics: DiagnosticCollector,
+  out: SlideComment[],
+): void {
+  const lookup = (id: string | undefined): CommentAuthorInfo | undefined => {
+    if (id === undefined) return undefined;
+    const info = authors.get(id.toLowerCase());
+    if (info === undefined) {
+      diagnostics.warn('DANGLING_COMMENT_AUTHOR', commentPath, `Comment authorId ${id} has no matching p188:author`, 'p188:cm');
+    }
+    return info;
+  };
+  for (const cm of childElements(root, undefined, 'cm')) {
+    const info = lookup(getAttr(cm, null, 'authorId'));
+    const pos = childElements(cm, undefined, 'pos')[0];
+    const x = Number(getAttr(pos, null, 'x'));
+    const y = Number(getAttr(pos, null, 'y'));
+    const created = getAttr(cm, null, 'created');
+    const body = childElements(cm, undefined, 'txBody')[0];
+    const parentId = `slide${slideNumber}-comment${out.length + 1}`;
+    out.push({
+      id: parentId,
+      ...(info !== undefined && info.name !== '' ? { author: info.name } : {}),
+      ...(info?.initials !== undefined ? { initials: info.initials } : {}),
+      ...(created !== undefined && created !== '' ? { date: created } : {}),
+      ...(pos !== undefined && Number.isFinite(x) ? { xPt: emuToPt(x) } : {}),
+      ...(pos !== undefined && Number.isFinite(y) ? { yPt: emuToPt(y) } : {}),
+      text: body === undefined ? '' : paragraphsText(body),
+    });
+    const replyLst = childElements(cm, undefined, 'replyLst')[0];
+    let n = 0;
+    for (const reply of replyLst === undefined ? [] : childElements(replyLst, undefined, 'reply')) {
+      n++;
+      const rInfo = lookup(getAttr(reply, null, 'authorId'));
+      const rCreated = getAttr(reply, null, 'created');
+      const rBody = childElements(reply, undefined, 'txBody')[0];
+      out.push({
+        id: `${parentId}-reply${n}`,
+        ...(rInfo !== undefined && rInfo.name !== '' ? { author: rInfo.name } : {}),
+        ...(rInfo?.initials !== undefined ? { initials: rInfo.initials } : {}),
+        ...(rCreated !== undefined && rCreated !== '' ? { date: rCreated } : {}),
+        ...(pos !== undefined && Number.isFinite(x) ? { xPt: emuToPt(x) } : {}),
+        ...(pos !== undefined && Number.isFinite(y) ? { yPt: emuToPt(y) } : {}),
+        text: rBody === undefined ? '' : paragraphsText(rBody),
+      });
+    }
+  }
+}
+
+function loadLegacyCommentAuthors(archive: Archive, presRels: RelationshipSet, diagnostics: DiagnosticCollector): Map<number, CommentAuthorInfo> {
   const out = new Map<number, CommentAuthorInfo>();
   const path = partOf(archive, presRels, '/commentAuthors', 'ppt/commentAuthors.xml');
   if (path === undefined) return out;
@@ -642,20 +750,30 @@ function parseSlideComments(
   slideNumber: number,
   rels: RelationshipSet,
   archive: Archive,
-  authors: ReadonlyMap<number, CommentAuthorInfo>,
+  commentAuthors: CommentAuthors,
   diagnostics: DiagnosticCollector,
 ): SlideComment[] {
   const out: SlideComment[] = [];
+  const authors = commentAuthors.legacy;
   const authorList = [...authors].map(([id, a]) => ({ id, name: a.name }));
+  const parsed: Array<{ root: XmlElement; commentPath: string }> = [];
   for (const rel of rels.all) {
     if (!rel.type.endsWith('/comments') || rel.partPath === undefined || !hasPart(archive, rel.partPath)) continue;
     const commentPath = rel.partPath;
-    let root: XmlElement;
     try {
-      root = parseXml(getPartText(archive, commentPath), commentPath);
+      parsed.push({ root: parseXml(getPartText(archive, commentPath), commentPath), commentPath });
     } catch (error) {
       if (!(error instanceof DocumentParseError)) throw error;
       diagnostics.warn(error.code, commentPath, `Comments part could not be parsed: ${error.message}`);
+    }
+  }
+  // Producers dual-write a legacy `p:cm` fallback beside the modern part; the modern thread is authoritative.
+  const hasModern = parsed.some((p) => p.root.localName === 'cmLst' && p.root.ns === P188_NS);
+  for (const { root, commentPath } of parsed) {
+    const isModern = root.localName === 'cmLst' && root.ns === P188_NS;
+    if (hasModern && !isModern) continue;
+    if (root.localName === 'cmLst' && root.ns === P188_NS) {
+      parseModernComments(root, slideNumber, commentAuthors.modern, commentPath, diagnostics, out);
       continue;
     }
     for (const cm of childElements(root, PML_NS, 'cm')) {
@@ -734,7 +852,7 @@ function parseSlide(
   ctxBase: CtxBase,
   cache: InheritanceCache,
   defaults: LevelStyles | undefined,
-  authors: ReadonlyMap<number, CommentAuthorInfo>,
+  authors: CommentAuthors,
 ): SlideNode {
   const archive = ctxBase.archive;
   const rels = readRelationships(archive, path);

@@ -32,6 +32,25 @@ export function parseOdfPercent(val: string | undefined): number | undefined {
   return Number.isFinite(n) ? n / 100 : undefined;
 }
 
+const ANGLE_RE = /^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(deg|grad|rad)?\s*$/i;
+
+/**
+ * Parses an ODF angle (`deg`, `grad`, `rad`, or bare tenths-of-a-degree integer/number per
+ * legacy `draw:angle`, e.g. `450` -> `45`) into degrees.
+ */
+export function parseOdfAngleDeg(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const m = ANGLE_RE.exec(raw);
+  if (m === null) return undefined;
+  const n = Number.parseFloat(m[1] as string);
+  if (!Number.isFinite(n)) return undefined;
+  const unit = m[2]?.toLowerCase();
+  if (unit === 'deg') return n;
+  if (unit === 'grad') return n * 0.9;
+  if (unit === 'rad') return (n * 180) / Math.PI;
+  return n / 10;
+}
+
 const BORDER_STYLES: Readonly<Record<string, BorderEdge['style']>> = {
   none: 'none',
   hidden: 'none',

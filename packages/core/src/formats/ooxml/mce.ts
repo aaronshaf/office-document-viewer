@@ -193,12 +193,38 @@ function transformNode(node: XmlNode, parent: MceScope, understood: ReadonlySet<
     return selectAlternate(node, enterScope(node, parent, strictIgnorable), understood, strictIgnorable);
   }
   const scope = enterScope(node, parent, strictIgnorable);
+  if (isApplicationDefinedExtensionList(node)) return [keepExtensionList(node)];
   if (isUnrecognizedIgnorable(node, scope, understood)) {
     if (!matchesProcessContent(node, scope)) return [];
     // ProcessContent unwraps the element: its attributes are dropped and its children are processed inline.
     return node.children.flatMap((child) => transformNode(child, scope, understood, strictIgnorable));
   }
   return [keepElement(node, scope, understood, strictIgnorable)];
+}
+
+/**
+ * `extLst` (`a:extLst`, `p:extLst`, `x:extLst`, ...) holds application-defined extension elements (ECMA-376 Part 3 §8):
+ * MCE processing is suspended inside them. Their `ext` children are consumed only by applications that support the
+ * `@uri`, so unknown content is passed through verbatim (no `mc:MustUnderstand` errors, no unwrapping or stripping).
+ */
+function isApplicationDefinedExtensionList(el: XmlElement): boolean {
+  return el.localName === 'extLst' && el.ns !== null && el.ns !== MCE_NS;
+}
+
+function keepExtensionList(el: XmlElement): XmlElement {
+  return stripExtensionText(el);
+}
+
+/**
+ * Structure is preserved (consumers locate known `@uri` payloads by element name), but character data inside an
+ * extension block is dropped so unknown extension content can never leak into extracted document text.
+ */
+function stripExtensionText(el: XmlElement): XmlElement {
+  const children: XmlNode[] = [];
+  for (const child of el.children) {
+    if (child.type === 'element') children.push(stripExtensionText(child));
+  }
+  return { type: 'element', ns: el.ns, localName: el.localName, prefix: el.prefix, qname: el.qname, attrs: el.attrs, children };
 }
 
 /** Rebuilds a retained element: validates `mc:MustUnderstand`, strips unrecognized ignorable attributes, recurses into children. */

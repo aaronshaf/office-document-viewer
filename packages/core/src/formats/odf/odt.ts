@@ -51,6 +51,8 @@ import {
   type OdfCheckboxState,
 } from '../ooxml/formControls.js';
 
+const LOEXT_NS = 'urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0';
+
 type OdfFormDef =
   | {
       readonly kind: 'checkbox';
@@ -60,10 +62,20 @@ type OdfFormDef =
       readonly label?: string;
     }
   | {
+      readonly kind: 'radio';
+      readonly checked: boolean;
+      readonly label?: string;
+    }
+  | {
       readonly kind: 'listbox';
       readonly options: readonly string[];
       readonly resultIdx: number | null | undefined;
       readonly defaultIdx: number | null | undefined;
+    }
+  | {
+      readonly kind: 'combobox';
+      readonly options: readonly string[];
+      readonly selectedText?: string;
     }
   | {
       readonly kind: 'text';
@@ -76,7 +88,9 @@ function manifestHasEncryption(root: XmlElement): boolean {
   const stack: XmlElement[] = [root];
   while (stack.length > 0) {
     const el = stack.pop() as XmlElement;
-    if (el.localName === 'encryption-data') return true;
+    if (el.localName === 'encryption-data' || el.localName === 'encrypted-key' || el.localName === 'PGPData') {
+      return true;
+    }
     for (const child of el.children) {
       if (child.type === 'element') stack.push(child);
     }
@@ -122,6 +136,32 @@ function registerFormControl(map: Map<string, OdfFormDef>, el: XmlElement): void
       ...(label !== undefined ? { label } : {}),
     };
     map.set(id, entry);
+    return;
+  }
+  if (kind === 'radio') {
+    const curr = formAttr(el, 'current-selected');
+    const def = formAttr(el, 'selected');
+    const checked = curr !== undefined ? curr === 'true' : def === 'true';
+    const label = formAttr(el, 'label') ?? formAttr(el, 'value');
+    map.set(id, {
+      kind: 'radio',
+      checked,
+      ...(label !== undefined ? { label } : {}),
+    });
+    return;
+  }
+  if (kind === 'combobox') {
+    const options: string[] = [];
+    for (const item of childElements(el, ODF_NS.form, 'item')) {
+      const label = formAttr(item, 'label') ?? '';
+      if (label !== '') options.push(label);
+    }
+    const selectedText = formAttr(el, 'current-value') ?? formAttr(el, 'value');
+    map.set(id, {
+      kind: 'combobox',
+      options,
+      ...(selectedText !== undefined ? { selectedText } : {}),
+    });
     return;
   }
   if (kind === 'listbox') {
@@ -204,6 +244,8 @@ export interface OdtCtx {
   readonly counters: { footnote: number; endnote: number; list: number; comment: number; inlineImage: number };
   readonly lists: Map<string, number[]>;
   readonly lastListByStyle: Map<string, string>;
+  readonly outlineCounters: number[];
+  readonly variables: Map<string, string>;
   tableCellBudget: number;
   part: string;
   scope: StyleScope;
@@ -304,6 +346,8 @@ export function parseOdtArchive(archive: Archive, options: ParseOptions = {}): F
     counters: { footnote: 0, endnote: 0, list: 0, comment: 0, inlineImage: 0 },
     lists: new Map(),
     lastListByStyle: new Map(),
+    outlineCounters: [],
+    variables: new Map(),
     tableCellBudget: MAX_TABLE_CELLS,
     part: 'content.xml',
     scope: 'content',
@@ -391,6 +435,8 @@ export function createOdfContext(archive: Archive, styles: OdfStyleSheet, diag: 
     counters: { footnote: 0, endnote: 0, list: 0, comment: 0, inlineImage: 0 },
     lists: new Map(),
     lastListByStyle: new Map(),
+    outlineCounters: [],
+    variables: new Map(),
     tableCellBudget: MAX_TABLE_CELLS,
     part: 'content.xml',
     scope: 'content',
@@ -578,10 +624,13 @@ export function parseBlockElement(el: XmlElement, ctx: OdtCtx, out: BlockNode[],
           out.push(...buildParagraph(el, ctx, { list: undefined }));
           return;
         case 'h':
-          out.push(...buildParagraph(el, ctx, { heading: true, list: undefined }));
+          out.push(...buildParagraph(el, ctx, { heading: true, list: headingOutlineMeta(el, ctx) }));
           return;
         case 'list':
           parseList(el, ctx, out, list);
+          return;
+        case 'numbered-paragraph':
+          parseNumberedParagraph(el, ctx, out);
           return;
         default:
           if (el.localName === 'section' && tx(el, 'display') === 'none') return;
@@ -769,12 +818,32 @@ function inlineNodeFromFormDef(def: OdfFormDef, style: RunStyle, skipVisible: bo
     const fallbackText = skipVisible || label === '' ? '' : label;
     return { kind: 'field', fieldType: 'unknown', fallbackText, style, formControl };
   }
+  if (def.kind === 'radio') {
+    const formControl: FormControlState = {
+      kind: 'checkbox',
+      checked: def.checked,
+      odfState: def.checked ? 'checked' : 'unchecked',
+    };
+    const label = def.label ?? '';
+    const fallbackText = skipVisible || label === '' ? '' : label;
+    return { kind: 'field', fieldType: 'unknown', fallbackText, style, formControl };
+  }
   if (def.kind === 'listbox') {
     const selected = resolveFormDropdown(def.options, def.resultIdx, def.defaultIdx);
     const fallbackText = skipVisible ? '' : (selected ?? '');
     const formControl: FormControlState = {
       kind: 'dropdown',
       ...(selected !== null ? { selectedText: selected } : {}),
+      ...(def.options.length > 0 ? { options: def.options } : {}),
+    };
+    return { kind: 'field', fieldType: 'unknown', fallbackText, style, formControl };
+  }
+  if (def.kind === 'combobox') {
+    const selected = def.selectedText;
+    const fallbackText = skipVisible ? '' : (selected ?? '');
+    const formControl: FormControlState = {
+      kind: 'dropdown',
+      ...(selected !== undefined && selected !== '' ? { selectedText: selected } : {}),
       ...(def.options.length > 0 ? { options: def.options } : {}),
     };
     return { kind: 'field', fieldType: 'unknown', fallbackText, style, formControl };
@@ -803,11 +872,13 @@ function parseDrawControl(
   if (def === undefined) return;
   const trailing = trailingPlainTextAfter(parent, index);
   let skipVisible = false;
-  if (def.kind === 'checkbox' && def.label !== undefined && def.label !== '' && trailing.startsWith(def.label)) {
+  if ((def.kind === 'checkbox' || def.kind === 'radio') && def.label !== undefined && def.label !== '' && trailing.startsWith(def.label)) {
     skipVisible = true;
   } else if (def.kind === 'listbox') {
     const selected = resolveFormDropdown(def.options, def.resultIdx, def.defaultIdx);
     if (selected !== null && trailing.startsWith(selected)) skipVisible = true;
+  } else if (def.kind === 'combobox') {
+    if (def.selectedText !== undefined && def.selectedText !== '' && trailing.startsWith(def.selectedText)) skipVisible = true;
   } else if (def.kind === 'text') {
     const resolved = resolveFormTextValue(def.currentValue, def.defaultValue, def.maxLength);
     if (resolved !== '' && trailing.startsWith(resolved)) skipVisible = true;
@@ -850,8 +921,6 @@ const FIELD_TYPES: Readonly<Record<string, 'page' | 'numpages' | 'date'>> = {
 const SILENT_INLINE: ReadonlySet<string> = new Set([
   'soft-page-break',
   'bookmark-end',
-  'reference-mark',
-  'reference-mark-start',
   'reference-mark-end',
   'index-entry-bibliography',
 ]);
@@ -884,9 +953,54 @@ function parseInlineElement(el: XmlElement, ctx: OdtCtx, style: RunStyle, out: I
         parseLink(el, ctx, style, out, state);
         return;
       case 'bookmark':
-      case 'bookmark-start': {
+      case 'bookmark-start':
+      case 'reference-mark':
+      case 'reference-mark-start': {
         const bm = tx(el, 'name');
         if (bm !== undefined && bm !== '') out.push({ kind: 'bookmark', name: bm });
+        return;
+      }
+      case 'text-input': {
+        const fallback = textContent(el);
+        out.push({
+          kind: 'field',
+          fieldType: 'unknown',
+          fallbackText: fallback,
+          style,
+          formControl: { kind: 'text' },
+        });
+        state.lastSpace = fallback.endsWith(' ');
+        return;
+      }
+      case 'variable-set': {
+        const varName = tx(el, 'name');
+        const inlineText = textContent(el);
+        const rawVal =
+          inlineText !== ''
+            ? inlineText
+            : (getAttr(el, ODF_NS.office, 'string-value') ?? getAttr(el, ODF_NS.office, 'value') ?? '');
+        if (varName !== undefined && varName !== '') ctx.variables.set(varName, rawVal);
+        if (tx(el, 'display') === 'none') return;
+        if (inlineText !== '') {
+          parseInlineChildren(el, ctx, style, out, state);
+        } else if (rawVal !== '') {
+          pushText(out, rawVal, style, activeRevisionOf(ctx), ctx.activeAnnotations);
+          state.lastSpace = rawVal.endsWith(' ');
+        }
+        return;
+      }
+      case 'variable-get': {
+        const inlineText = textContent(el);
+        if (inlineText !== '') {
+          parseInlineChildren(el, ctx, style, out, state);
+          return;
+        }
+        const varName = tx(el, 'name');
+        const val = varName !== undefined ? ctx.variables.get(varName) : undefined;
+        if (val !== undefined && val !== '') {
+          pushText(out, val, style, activeRevisionOf(ctx), ctx.activeAnnotations);
+          state.lastSpace = val.endsWith(' ');
+        }
         return;
       }
       case 'note':
@@ -925,7 +1039,14 @@ function parseInlineElement(el: XmlElement, ctx: OdtCtx, style: RunStyle, out: I
     const field = FIELD_TYPES[name];
     if (field !== undefined) {
       const fallback = textContent(el).trim();
-      out.push({ kind: 'field', fieldType: field, fallbackText: fallback === '' && field === 'page' ? '1' : fallback, style });
+      const numFormat = getAttr(el, ODF_NS.style, 'num-format');
+      out.push({
+        kind: 'field',
+        fieldType: field,
+        fallbackText: fallback === '' && field === 'page' ? '1' : fallback,
+        style,
+        ...(numFormat !== undefined && numFormat !== '' ? { numberFormat: numFormat } : {}),
+      });
       state.lastSpace = false;
       return;
     }
@@ -970,6 +1091,28 @@ function parseInlineElement(el: XmlElement, ctx: OdtCtx, style: RunStyle, out: I
       }
       return;
     }
+    return;
+  }
+
+  if (el.ns === LOEXT_NS && el.localName === 'content-control') {
+    if (getAttr(el, LOEXT_NS, 'checkbox') === 'true') {
+      const checked = getAttr(el, LOEXT_NS, 'checked') === 'true';
+      const fallback = textContent(el);
+      out.push({
+        kind: 'field',
+        fieldType: 'unknown',
+        fallbackText: fallback,
+        style,
+        formControl: {
+          kind: 'checkbox',
+          checked,
+          odfState: checked ? 'checked' : 'unchecked',
+        },
+      });
+      state.lastSpace = fallback.endsWith(' ');
+      return;
+    }
+    parseInlineChildren(el, ctx, style, out, state);
     return;
   }
 
@@ -1056,10 +1199,14 @@ function parseAnnotation(el: XmlElement, ctx: OdtCtx, out: InlineNode[]): void {
   const id = named !== undefined && named !== '' ? named : `c${++ctx.counters.comment}`;
   const authorEl = childElements(el, ODF_NS.dc, 'creator')[0];
   const dateEl = childElements(el, ODF_NS.dc, 'date')[0];
+  const dateStringEl = childElements(el, ODF_NS.meta, 'date-string')[0];
   const initialsEl = childElements(el, ODF_NS.meta, 'creator-initials')[0];
-  const resolved = getAttr(el, 'urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0', 'resolved') === 'true';
+  const resolved = getAttr(el, LOEXT_NS, 'resolved') === 'true';
+  const parentName = getAttr(el, LOEXT_NS, 'parent-name');
   const author = authorEl === undefined ? undefined : textContent(authorEl).trim();
-  const date = dateEl === undefined ? undefined : textContent(dateEl).trim();
+  const rawDate = dateEl === undefined ? '' : textContent(dateEl).trim();
+  const rawDateStr = dateStringEl === undefined ? '' : textContent(dateStringEl).trim();
+  const date = rawDate !== '' ? rawDate : (rawDateStr !== '' ? rawDateStr : undefined);
   const initials = initialsEl === undefined ? undefined : textContent(initialsEl).trim();
   const text = childElements(el, ODF_NS.text, 'p')
     .map((p) => textContent(p))
@@ -1071,6 +1218,7 @@ function parseAnnotation(el: XmlElement, ctx: OdtCtx, out: InlineNode[]): void {
     ...(author !== undefined && author !== '' ? { author } : {}),
     ...(initials !== undefined && initials !== '' ? { initials } : {}),
     ...(date !== undefined && date !== '' ? { date } : {}),
+    ...(parentName !== undefined && parentName !== '' ? { parentId: parentName } : {}),
     ...(resolved ? { resolved: true } : {}),
   };
   if (named !== undefined && named !== '' && ctx.annotationEndNames.has(named)) {
@@ -1394,6 +1542,68 @@ function listMetaFor(ctx: OdtCtx, frame: ListFrame, counters: number[], styleNam
   const ordered = def.numFormat !== '';
   const marker = ordered ? `${def.prefix}${parts.join('.')}${def.suffix}` : `${def.prefix}${def.suffix}`;
   return { meta: { listId: frame.listId, level: frame.level, ordered, markerText: marker }, level: def };
+}
+
+function headingOutlineMeta(el: XmlElement, ctx: OdtCtx): ParagraphOptions['list'] {
+  if (tx(el, 'is-list-header') === 'true') return undefined;
+  const outlineStyle = ctx.styles.outlineStyle;
+  if (outlineStyle === undefined) return undefined;
+  const styleName = tx(el, 'style-name');
+  if (styleName !== undefined && ctx.styles.resolve('paragraph', styleName, ctx.scope).listStyleName !== undefined) {
+    return undefined;
+  }
+  const rawLvl = Number.parseInt(tx(el, 'outline-level') ?? '1', 10);
+  const level = Number.isFinite(rawLvl) && rawLvl >= 1 ? Math.min(rawLvl, 10) - 1 : 0;
+  const def = outlineStyle.levels.get(level);
+  if (def === undefined || def.numFormat === '') return undefined;
+
+  const restart = tx(el, 'restart-numbering') === 'true';
+  const override = Number.parseInt(tx(el, 'start-value') ?? '', 10);
+  const counters = ctx.outlineCounters;
+  counters.length = level + 1;
+  const prev = restart ? undefined : counters[level];
+  const value = Number.isFinite(override) ? override : prev === undefined ? def.startValue : prev + 1;
+  counters[level] = value;
+
+  const parts: string[] = [];
+  const from = Math.max(0, level - def.displayLevels + 1);
+  for (let l = from; l <= level; l++) {
+    const d = outlineStyle.levels.get(l) ?? def;
+    parts.push(formatNumber(counters[l] ?? d.startValue, l === level ? def.numFormat : d.numFormat));
+  }
+  const markerText = `${def.prefix}${parts.join('.')}${def.suffix}`;
+  return {
+    meta: { listId: '__outline__', level, ordered: true, markerText, start: value },
+    level: def,
+  };
+}
+
+function parseNumberedParagraph(el: XmlElement, ctx: OdtCtx, out: BlockNode[]): void {
+  const styleName = tx(el, 'style-name');
+  const listId = tx(el, 'list-id') ?? styleName ?? 'numbered-para-default';
+  const rawLvl = Number.parseInt(tx(el, 'level') ?? '1', 10);
+  const level = Number.isFinite(rawLvl) && rawLvl >= 1 ? Math.min(rawLvl, 10) - 1 : 0;
+  let counters = ctx.lists.get(listId);
+  if (counters === undefined) {
+    counters = [];
+    ctx.lists.set(listId, counters);
+  }
+  const def = levelDefOf(ctx, styleName, level);
+  const override = Number.parseInt(tx(el, 'start-value') ?? '', 10);
+  counters.length = level + 1;
+  const prev = counters[level];
+  const value = Number.isFinite(override) ? override : prev === undefined ? (def?.startValue ?? 1) : prev + 1;
+  counters[level] = value;
+
+  for (const c of el.children) {
+    if (c.type !== 'element' || c.ns !== ODF_NS.text) continue;
+    if (c.localName === 'p' || c.localName === 'h') {
+      const paraStyle = ctx.styles.resolve('paragraph', tx(c, 'style-name'), ctx.scope);
+      const effectiveStyle = styleName ?? paraStyle.listStyleName;
+      const frame: ListFrame = { listId, styleName: effectiveStyle, level };
+      out.push(...buildParagraph(c, ctx, { ...(c.localName === 'h' ? { heading: true } : {}), list: listMetaFor(ctx, frame, counters, effectiveStyle) }));
+    }
+  }
 }
 
 function parseList(el: XmlElement, ctx: OdtCtx, out: BlockNode[], parent: ListFrame | undefined): void {

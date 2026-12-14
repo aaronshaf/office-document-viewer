@@ -1,5 +1,6 @@
 import { NS } from '../../xml/namespaces.js';
 import { childElements, findDescendant, getAttr, type XmlElement } from '../../xml/parser.js';
+import { prstDashToArray, resolveLineWidthEmu } from '../ooxml/connectorsLines.js';
 import { emuToPt } from '../ooxml/units.js';
 import {
   dmlResolvedToCss,
@@ -19,6 +20,8 @@ export interface ShapeAppearance {
   readonly svgViewBox?: string;
   readonly strokeWidthPt?: number;
   readonly strokeDash?: 'solid' | 'dashed' | 'dotted';
+  /** SVG `stroke-dasharray` (pt) from `a:custDash`. */
+  readonly strokeDashArray?: string;
   readonly fillGradient?: string;
   readonly fillOpacity?: number;
   readonly shadowCss?: string;
@@ -101,6 +104,70 @@ export function parseLineStroke(spPr: XmlElement | undefined, theme: Theme | und
 export interface LineStyle {
   readonly strokeWidthPt?: number;
   readonly strokeDash?: 'solid' | 'dashed' | 'dotted';
+  /** SVG `stroke-dasharray` (pt) from `a:custDash`. */
+  readonly strokeDashArray?: string;
+}
+
+/**
+ * `a:custDash/a:ds` stops (`@d` mark, `@sp` gap, each in 1/1000 of a percent of the stroke width: 100000 = 1x width)
+ * as an SVG `stroke-dasharray` in pt. The stop sequence repeats; an odd stop count is not possible (each `ds` adds a
+ * dash and a gap). Returns `undefined` for no usable stops (rendered solid).
+ */
+export function parseCustDashArray(ln: XmlElement | undefined, widthPt: number): string | undefined {
+  const cust = ln === undefined ? undefined : childElements(ln, NS.a, 'custDash')[0];
+  if (cust === undefined) return undefined;
+  const w = Number.isFinite(widthPt) && widthPt > 0 ? widthPt : 0.75;
+  const parts: number[] = [];
+  for (const ds of childElements(cust, NS.a, 'ds')) {
+    const d = Number(getAttr(ds, null, 'd'));
+    const sp = Number(getAttr(ds, null, 'sp'));
+    if (!Number.isFinite(d) || !Number.isFinite(sp) || d < 0 || sp < 0 || d + sp <= 0) continue;
+    parts.push(Number(((d / 100_000) * w).toFixed(3)), Number(((sp / 100_000) * w).toFixed(3)));
+  }
+  return parts.length === 0 ? undefined : parts.join(' ');
+}
+
+/** Line properties of a theme `a:ln` reached through `p:style/a:lnRef/@idx`. */
+export interface LnRefLine {
+  readonly stroke?: string;
+  readonly strokeWidthPt?: number;
+  readonly strokeDash?: 'solid' | 'dashed' | 'dotted';
+  readonly strokeDashArray?: string;
+}
+
+/**
+ * Resolves `p:style/a:lnRef`: `idx` 0 means no theme stroke, `1..N` selects the 1-based entry of
+ * `a:fmtScheme/a:lnStyleLst`. The lnRef's own color child substitutes for `phClr` inside that theme line.
+ * Callers apply explicit `spPr/a:ln` properties over this result individually.
+ */
+export function resolveLnRef(style: XmlElement | undefined, theme: Theme | undefined, colorMap?: ColorMap): LnRefLine | undefined {
+  const lnRef = style === undefined ? undefined : childElements(style, NS.a, 'lnRef')[0];
+  if (lnRef === undefined) return undefined;
+  const idx = Number(getAttr(lnRef, null, 'idx'));
+  if (!Number.isInteger(idx) || idx <= 0) return undefined;
+  const refColor = parseColorChild(lnRef, theme, colorMap);
+  const themeLn = theme?.fmtScheme?.lineStyles[idx - 1];
+  if (themeLn === undefined) return refColor === undefined ? undefined : { stroke: refColor };
+  const phHex = refColor !== undefined && /^#[0-9a-f]{6}$/.test(refColor) ? refColor.slice(1).toUpperCase() : undefined;
+  const hasNoFill = childElements(themeLn, NS.a, 'noFill')[0] !== undefined;
+  const stroke = hasNoFill ? undefined : (parseSolidFill(themeLn, theme, colorMap, phHex) ?? refColor);
+  const w = Number(getAttr(themeLn, null, 'w'));
+  const strokeWidthPt = Number.isFinite(w) && w > 0 ? emuToPt(resolveLineWidthEmu(w)) : undefined;
+  const style2 = parseLineStyle(wrapLn(themeLn));
+  const dashArray =
+    style2.strokeDashArray ??
+    prstDashToArray(getAttr(childElements(themeLn, NS.a, 'prstDash')[0], null, 'val'), strokeWidthPt ?? emuToPt(resolveLineWidthEmu(undefined)));
+  return {
+    ...(stroke !== undefined ? { stroke } : {}),
+    ...(strokeWidthPt !== undefined ? { strokeWidthPt } : {}),
+    ...(style2.strokeDash !== undefined ? { strokeDash: style2.strokeDash } : {}),
+    ...(dashArray !== undefined ? { strokeDashArray: dashArray } : {}),
+  };
+}
+
+/** Wraps a bare `a:ln` in a synthetic `spPr` so `parseLineStyle` can read it. */
+function wrapLn(ln: XmlElement): XmlElement {
+  return { type: 'element', ns: PML_NS, localName: 'spPr', prefix: 'p', qname: 'p:spPr', attrs: [], children: [ln] };
 }
 
 /** `a:ln/@w` (EMU) and `a:ln/a:prstDash/@val` of `spPr`. */
@@ -109,8 +176,12 @@ export function parseLineStyle(spPr: XmlElement | undefined): LineStyle {
   if (ln === undefined) return {};
   const w = Number(getAttr(ln, null, 'w'));
   const dash = getAttr(childElements(ln, NS.a, 'prstDash')[0], null, 'val');
+  const widthPt = emuToPt(resolveLineWidthEmu(Number.isFinite(w) && w > 0 ? w : undefined));
+  const custDashArray = parseCustDashArray(ln, widthPt);
   const strokeDash =
-    dash === 'dash' || dash === 'sysDash' || dash === 'lgDash' || dash === 'dashDot' || dash === 'lgDashDot' || dash === 'lgDashDotDot' || dash === 'sysDashDot' || dash === 'sysDashDotDot'
+    custDashArray !== undefined
+      ? 'dashed'
+      : dash === 'dash' || dash === 'sysDash' || dash === 'lgDash' || dash === 'dashDot' || dash === 'lgDashDot' || dash === 'lgDashDotDot' || dash === 'sysDashDot' || dash === 'sysDashDotDot'
       ? 'dashed'
       : dash === 'dot' || dash === 'sysDot'
         ? 'dotted'
@@ -120,6 +191,7 @@ export function parseLineStyle(spPr: XmlElement | undefined): LineStyle {
   return {
     ...(Number.isFinite(w) && w > 0 ? { strokeWidthPt: emuToPt(w) } : {}),
     ...(strokeDash !== undefined ? { strokeDash } : {}),
+    ...(custDashArray !== undefined ? { strokeDashArray: custDashArray } : {}),
   };
 }
 
@@ -585,4 +657,37 @@ export function applyGroupToXfrm(
     };
   }
   return out;
+}
+
+/**
+ * Explicit `spPr/a:ln` properties layered over the `p:style/a:lnRef` theme line, property by property
+ * (width, fill, dash). An explicit `a:ln/a:noFill` removes the stroke entirely.
+ */
+export function resolveEffectiveLine(
+  spPr: XmlElement | undefined,
+  style: XmlElement | undefined,
+  theme: Theme | undefined,
+  colorMap?: ColorMap,
+): LnRefLine {
+  const ln = spPr === undefined ? undefined : childElements(spPr, NS.a, 'ln')[0];
+  const ref = resolveLnRef(style, theme, colorMap);
+  const noFill = ln !== undefined && childElements(ln, NS.a, 'noFill')[0] !== undefined;
+  const explicitStroke = parseLineStroke(spPr, theme, colorMap);
+  const stroke = noFill ? undefined : (explicitStroke ?? ref?.stroke);
+  const explicit = parseLineStyle(spPr);
+  const strokeWidthPt = explicit.strokeWidthPt ?? ref?.strokeWidthPt;
+  const hasExplicitDash = ln !== undefined && (childElements(ln, NS.a, 'custDash')[0] !== undefined || childElements(ln, NS.a, 'prstDash')[0] !== undefined);
+  let strokeDashArray: string | undefined;
+  if (ln !== undefined && childElements(ln, NS.a, 'custDash')[0] !== undefined) {
+    strokeDashArray = parseCustDashArray(ln, strokeWidthPt ?? emuToPt(resolveLineWidthEmu(undefined)));
+  } else if (!hasExplicitDash) {
+    strokeDashArray = ref?.strokeDashArray;
+  }
+  const strokeDash = hasExplicitDash ? explicit.strokeDash : (ref?.strokeDash ?? (strokeDashArray !== undefined ? 'dashed' : undefined));
+  return {
+    ...(stroke !== undefined ? { stroke } : {}),
+    ...(strokeWidthPt !== undefined ? { strokeWidthPt } : {}),
+    ...(strokeDash !== undefined ? { strokeDash } : {}),
+    ...(strokeDashArray !== undefined ? { strokeDashArray } : {}),
+  };
 }

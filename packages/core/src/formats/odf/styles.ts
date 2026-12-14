@@ -13,7 +13,7 @@ import type {
 import { sanitizeCssColor } from '../../security/sanitize.js';
 import { childElements, getAttr, type XmlElement } from '../../xml/parser.js';
 import { ODF_NS } from './ns.js';
-import { parseOdfBorder, parseOdfLengthPt, parseOdfPercent } from './units.js';
+import { parseOdfAngleDeg, parseOdfBorder, parseOdfLengthPt, parseOdfPercent } from './units.js';
 
 const LOEXT_NS = 'urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0';
 
@@ -76,6 +76,8 @@ export interface GraphicLayer {
   readonly strokeWidthPt?: number;
   readonly strokeColor?: string;
   readonly strokeLineCap?: 'butt' | 'round' | 'square';
+  readonly strokeLineJoin?: 'miter' | 'round' | 'bevel' | 'middle' | 'none';
+  readonly strokeOpacity?: number;
   readonly strokeDash?: string;
   readonly markerStart?: string;
   readonly markerEnd?: string;
@@ -350,25 +352,6 @@ function resolveComplexColor(el: XmlElement | undefined, themeColors: ReadonlyMa
   return toHex(r, g, b);
 }
 
-function parseOdfAngleDeg(raw: string | undefined): number {
-  if (raw === undefined || raw.trim() === '') return 0;
-  const t = raw.trim().toLowerCase();
-  if (t.endsWith('deg')) {
-    const n = Number.parseFloat(t.slice(0, -3));
-    return Number.isFinite(n) ? n : 0;
-  }
-  if (t.endsWith('rad')) {
-    const n = Number.parseFloat(t.slice(0, -3));
-    return Number.isFinite(n) ? (n * 180) / Math.PI : 0;
-  }
-  if (t.endsWith('grad')) {
-    const n = Number.parseFloat(t.slice(0, -4));
-    return Number.isFinite(n) ? n * 0.9 : 0;
-  }
-  const n = Number.parseFloat(t);
-  return Number.isFinite(n) ? n / 10 : 0;
-}
-
 function parseUnderline(type: string | undefined, style: string | undefined): RunStyle['underline'] | undefined {
   if (type === 'none' || style === 'none') return 'none';
   if (type === 'double') return 'double';
@@ -536,7 +519,7 @@ function parseSpacing(el: XmlElement, prefix: string): { top?: number; right?: n
   return out;
 }
 
-function parseParaProps(el: XmlElement): ParaLayer {
+function parseParaProps(el: XmlElement, fontSizePt?: number): ParaLayer {
   const set: Mut<ParagraphStyle> = {};
   const pagination: Mut<ParagraphPaginationHints> = {};
   let clearBackground = false;
@@ -563,8 +546,16 @@ function parseParaProps(el: XmlElement): ParaLayer {
   if (margins.bottom !== undefined) set.spaceAfterPt = margins.bottom;
   if (margins.left !== undefined) set.indentLeftPt = margins.left;
   if (margins.right !== undefined) set.indentRightPt = margins.right;
-  const indent = parseOdfLengthPt(fo(el, 'text-indent'));
-  if (indent !== undefined) set.firstLineIndentPt = indent;
+  const autoIndent = st(el, 'auto-text-indent');
+  if (autoIndent === 'true') {
+    set.firstLineIndentPt = fontSizePt !== undefined ? Number((fontSizePt * 1.2).toFixed(2)) : 14.4;
+  } else {
+    const indent = parseOdfLengthPt(fo(el, 'text-indent'));
+    if (indent !== undefined) set.firstLineIndentPt = indent;
+  }
+  const contextual = st(el, 'contextual-spacing');
+  if (contextual === 'true') set.contextualSpacing = true;
+  else if (contextual === 'false') set.contextualSpacing = false;
 
   const lineHeight = fo(el, 'line-height');
   if (lineHeight !== undefined) {
@@ -640,7 +631,9 @@ function parseParaProps(el: XmlElement): ParaLayer {
   if (widows !== undefined || orphans !== undefined) {
     const w = Number.parseInt(widows ?? '', 10);
     const o = Number.parseInt(orphans ?? '', 10);
-    pagination.widowControl = (Number.isFinite(w) && w >= 2) || (Number.isFinite(o) && o >= 2);
+    if (Number.isFinite(w) || Number.isFinite(o)) {
+      pagination.widowControl = (Number.isFinite(w) && w >= 2) || (Number.isFinite(o) && o >= 2);
+    }
   }
 
   return { set, clearBackground, pagination };
@@ -689,6 +682,18 @@ function parseGraphicProps(el: XmlElement, themeColors: ReadonlyMap<string, stri
   const capRaw = sv(el, 'stroke-linecap');
   const strokeLineCap: GraphicLayer['strokeLineCap'] =
     capRaw === 'butt' || capRaw === 'round' || capRaw === 'square' ? capRaw : undefined;
+  const joinRaw = dr(el, 'stroke-linejoin');
+  const strokeLineJoin: GraphicLayer['strokeLineJoin'] =
+    joinRaw === 'miter' || joinRaw === 'round' || joinRaw === 'bevel' || joinRaw === 'middle' || joinRaw === 'none'
+      ? joinRaw
+      : undefined;
+  const strokeOpRaw = sv(el, 'stroke-opacity');
+  let strokeOpacity: number | undefined;
+  if (strokeOpRaw !== undefined) {
+    const pct = parseOdfPercent(strokeOpRaw);
+    const ratio = pct !== undefined ? pct : Number.parseFloat(strokeOpRaw.trim());
+    if (Number.isFinite(ratio)) strokeOpacity = Math.max(0, Math.min(1, ratio));
+  }
   const strokeDash = dr(el, 'stroke-dash');
   const markerStart = dr(el, 'marker-start');
   const markerEnd = dr(el, 'marker-end');
@@ -736,6 +741,8 @@ function parseGraphicProps(el: XmlElement, themeColors: ReadonlyMap<string, stri
     ...(strokeWidthPt !== undefined ? { strokeWidthPt } : {}),
     ...(strokeColor !== undefined ? { strokeColor } : {}),
     ...(strokeLineCap !== undefined ? { strokeLineCap } : {}),
+    ...(strokeLineJoin !== undefined ? { strokeLineJoin } : {}),
+    ...(strokeOpacity !== undefined ? { strokeOpacity } : {}),
     ...(strokeDash !== undefined ? { strokeDash } : {}),
     ...(markerStart !== undefined ? { markerStart } : {}),
     ...(markerEnd !== undefined ? { markerEnd } : {}),
@@ -772,9 +779,11 @@ function propsFromStyleElement(
   const tabStopDistancePt = parseOdfLengthPt(st(paraEl, 'tab-stop-distance'));
   const graphic = graphicEl !== undefined ? parseGraphicProps(graphicEl, themeColors) : undefined;
 
+  const text = textEl !== undefined ? parseTextProps(textEl, fontFamilies, themeColors) : EMPTY_PROPS.text;
+
   props = {
-    text: textEl !== undefined ? parseTextProps(textEl, fontFamilies, themeColors) : EMPTY_PROPS.text,
-    para: paraEl !== undefined ? parseParaProps(paraEl) : EMPTY_PROPS.para,
+    text,
+    para: paraEl !== undefined ? parseParaProps(paraEl, text.set.fontSizePt) : EMPTY_PROPS.para,
     cell: cellEl !== undefined ? parseCellProps(cellEl) : EMPTY_PROPS.cell,
     ...(graphic !== undefined ? { graphic } : {}),
     ...(columnWidthPt !== undefined ? { columnWidthPt } : {}),
@@ -829,7 +838,7 @@ function parseListStyle(el: XmlElement, name: string): ListStyleDef {
   const levels = new Map<number, ListLevelDef>();
   for (const lvl of childElements(el, ODF_NS.text)) {
     let kind: ListLevelDef['kind'];
-    if (lvl.localName === 'list-level-style-number') kind = 'number';
+    if (lvl.localName === 'list-level-style-number' || lvl.localName === 'outline-level-style') kind = 'number';
     else if (lvl.localName === 'list-level-style-bullet') kind = 'bullet';
     else if (lvl.localName === 'list-level-style-image') kind = 'image';
     else continue;
@@ -902,7 +911,15 @@ function parsePageLayout(el: XmlElement, name: string): PageLayoutDef {
   const orientation = orient === 'landscape' || orient === 'portrait' ? orient : undefined;
   const columnsEl = props === undefined ? undefined : child(props, 'columns');
   const colCount = Number.parseInt(fo(columnsEl, 'column-count') ?? '1', 10);
-  const columnGapPt = parseOdfLengthPt(fo(columnsEl, 'column-gap'));
+  let columnGapPt = parseOdfLengthPt(fo(columnsEl, 'column-gap'));
+  if (columnGapPt === undefined && columnsEl !== undefined) {
+    const colEls = childElements(columnsEl, ODF_NS.style, 'column');
+    if (colEls.length >= 2) {
+      const gap0 = (parseOdfLengthPt(fo(colEls[0], 'space-after')) ?? parseOdfLengthPt(fo(colEls[0], 'end-indent')) ?? 0) +
+        (parseOdfLengthPt(fo(colEls[1], 'space-before')) ?? parseOdfLengthPt(fo(colEls[1], 'start-indent')) ?? 0);
+      if (gap0 > 0) columnGapPt = gap0;
+    }
+  }
   const colSepEl = columnsEl === undefined ? undefined : child(columnsEl, 'column-sep');
   const columnRule = colSepEl !== undefined && st(colSepEl, 'style') !== 'none' ? true : undefined;
   const first = Number.parseInt(st(props, 'first-page-number') ?? '', 10);
@@ -998,7 +1015,7 @@ function parseGradientDef(el: XmlElement, themeColors: ReadonlyMap<string, strin
   const endRaw = sanitizeCssColor(dr(el, 'end-color'));
   const startColor = startRaw !== undefined ? applyIntensity(startRaw, dr(el, 'start-intensity')) : undefined;
   const endColor = endRaw !== undefined ? applyIntensity(endRaw, dr(el, 'end-intensity')) : undefined;
-  const angleDeg = parseOdfAngleDeg(dr(el, 'angle'));
+  const angleDeg = parseOdfAngleDeg(dr(el, 'angle')) ?? 0;
   const cxRatio = parseOdfPercent(dr(el, 'cx')) ?? 0.5;
   const cyRatio = parseOdfPercent(dr(el, 'cy')) ?? 0.5;
   const borderRatio = parseOdfPercent(dr(el, 'border')) ?? 0;
@@ -1081,7 +1098,7 @@ function parseHatchDef(el: XmlElement): OdfHatchDef | undefined {
   const color = sanitizeCssColor(dr(el, 'color'));
   const distancePt = parseOdfLengthPt(dr(el, 'distance'));
   const rotation = dr(el, 'rotation');
-  const rotationDeg = rotation !== undefined ? parseOdfAngleDeg(rotation) : undefined;
+  const rotationDeg = rotation !== undefined ? (parseOdfAngleDeg(rotation) ?? 0) : undefined;
   return {
     name,
     style,
@@ -1129,6 +1146,7 @@ export class OdfStyleSheet {
   readonly themeColors = new Map<string, string>();
   /** Style names that participate in a `style:parent-style-name` cycle. */
   readonly cycleIds = new Set<string>();
+  outlineStyle?: ListStyleDef;
 
   private readonly named = new Map<string, OdfStyle>();
   private readonly autoStyles = new Map<string, OdfStyle>();
@@ -1254,6 +1272,9 @@ export class OdfStyleSheet {
       } else if (el.ns === ODF_NS.text && el.localName === 'list-style') {
         const name = st(el, 'name');
         if (name !== undefined) lists.set(name, parseListStyle(el, name));
+      } else if (el.ns === ODF_NS.text && el.localName === 'outline-style') {
+        const name = st(el, 'name') ?? '__outline__';
+        this.outlineStyle = parseListStyle(el, name);
       } else if (el.ns === ODF_NS.style && el.localName === 'page-layout') {
         const name = st(el, 'name');
         if (name !== undefined) this.pageLayouts.set(name, parsePageLayout(el, name));

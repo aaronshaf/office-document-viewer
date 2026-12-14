@@ -60,6 +60,8 @@ const T_R30_SECURITY = 'packages/core/tests/facts-r30-security-mce-units.test.ts
 const T_R30_DML = 'packages/core/tests/facts-r30-dml-pml-omml.test.ts';
 const T_R30_ODF = 'packages/core/tests/facts-r30-odf-comprehensive.test.ts';
 const T_R30_RENDER = 'packages/renderer/tests/facts-r30-render.test.ts';
+const T_R31_OOXML = 'packages/core/tests/facts-r31-ooxml.test.ts';
+const T_R31_ODF = 'packages/core/tests/facts-r31-odf.test.ts';
 
 const DOCX = `${CORE}/formats/docx`;
 const ODF = `${CORE}/formats/odf`;
@@ -451,6 +453,54 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
     [T_R30_SECURITY],
     'w:latentStyles only describes UI visibility of built-in styles not materialised in styles.xml; no rendering effect.',
   ),
+  // --- Round 31 (#31) per-fact overrides ---
+  ...r30(['opc.interleaving.pieces'], [`${CORE}/archive/opc.ts`], [T_R31_OOXML, T_SPEC]),
+  ...r30(['mce.applicationDefinedExtensionElements'], [`${OOXML}/mce.ts`], [T_R31_OOXML, T_R30_SECURITY, T_SPEC]),
+  ...r30(
+    ['pml.slides.colorMapAndOverride', 'pml.slides.layoutTypesAndFlags', 'pml.slides.spTreeAndMasterZOrder'],
+    [`${PPTX}/index.ts`, `${PPTX}/masters.ts`],
+    [T_R31_OOXML, T_R30_DML, T_SPEC],
+  ),
+  ...r30(['dml.color.clrMapOverride'], [`${OOXML}/theme.ts`, `${PPTX}/index.ts`], [T_R31_OOXML, T_R30_DML, T_SPEC]),
+  ...r30(
+    ['dml.line.customDashStops', 'dml.line.lnRefSchemeCascade'],
+    [`${PPTX}/shapes.ts`],
+    [T_R31_OOXML, T_SPEC],
+  ),
+  ...r30(['pml.comments.modernThreaded'], [`${PPTX}/index.ts`, `${OOXML}/presentationShows.ts`], [T_R31_OOXML, T_SPEC]),
+  ...r30(['wml.settings.clrSchemeAndDocVars'], [`${DOCX}/index.ts`, `${DOCX}/fields.ts`], [T_R31_OOXML, T_R30_SECURITY, T_SPEC]),
+  ...r30(['wml.sdt.placeholderAndMeta'], [`${DOCX}/paragraph.ts`], [T_R31_OOXML, T_SPEC]),
+  ...r30(['wml.control.activeXOcx'], [`${DOCX}/paragraph.ts`], [T_R31_OOXML, T_SPEC]),
+  ...r30(['units.odf-angle'], [`${ODF}/units.ts`], [T_R31_ODF, T_R30_SECURITY, T_SPEC]),
+  ...r30(['odf.package.singleXmlDocument'], [`${ODF}/index.ts`], [T_R31_ODF, T_R30_ODF, T_SPEC]),
+  ...r30(['odf.security.pgpRecipientKeys'], [`${ODF}/odt.ts`, `${ODF}/odp.ts`], [T_R31_ODF, T_R30_SECURITY, T_SPEC]),
+  ...r30(
+    ['odf.list.numberedParagraph', 'odf.outlineStyle.chapterNumbering'],
+    [`${ODF}/odt.ts`],
+    [T_R31_ODF, T_SPEC],
+  ),
+  ...r30(
+    ['odf.p.autoTextIndent', 'odf.p.contextualSpacingRules', 'odf.p.orphansAndWidows'],
+    [`${ODF}/styles.ts`],
+    [T_R31_ODF, T_SPEC],
+  ),
+  ...r30(
+    ['odf.annotation.metadataAndDisplay', 'odf.annotation.loextReplyThread'],
+    [`${ODF}/odt.ts`],
+    [T_R31_ODF, T_SPEC],
+  ),
+  ...r30(
+    ['odf.field.pagination', 'odf.field.crossReferences', 'odf.field.variablesAndExpressions'],
+    [`${ODF}/odt.ts`],
+    [T_R31_ODF, T_SPEC],
+  ),
+  ...r30(
+    ['odf.forms.radioAndComboValues', 'odf.forms.inlineTextInputAndContentControls'],
+    [`${ODF}/odt.ts`],
+    [T_R31_ODF, T_SPEC],
+  ),
+  ...r30(['odf.impress.backgroundAndMasterVisibility'], [`${ODF}/odp.ts`], [T_R31_ODF, T_R30_ODF, T_SPEC]),
+  ...r30(['odf.draw.strokeJoinCapAndOpacity'], [`${ODF}/odp.ts`, `${ODF}/styles.ts`], [T_R31_ODF, T_SPEC]),
 };
 
 // ---------------------------------------------------------------------------
