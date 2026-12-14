@@ -52,9 +52,15 @@ export function resolveRemoteUrl(raw: string): URL {
     throw new FriendlyLoadError('Enter a document path or URL.');
   }
 
+  const base = import.meta.env.BASE_URL ?? '/';
+  const normalized =
+    base !== '/' && value.startsWith('/') && !value.startsWith('//') && !value.startsWith(base)
+      ? `${base.replace(/\/$/, '')}${value}`
+      : value;
+
   let url: URL;
   try {
-    url = new URL(value, window.location.href);
+    url = new URL(normalized, window.location.href);
   } catch {
     throw new FriendlyLoadError(`"${value}" is not a valid URL or path.`);
   }

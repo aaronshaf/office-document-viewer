@@ -650,6 +650,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [outline, setOutline] = useState<readonly OutlineItem[]>([]);
   const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
+  const pinnedOutlineRef = useRef<{ readonly id: string; readonly until: number } | null>(null);
   const [readingProgress, setReadingProgress] = useState(0);
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [slideView, setSlideView] = useState<SlideView>('scroll');
@@ -754,6 +755,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     setFitToWidth(doc.kind === 'presentation');
     setManualZoom(DEFAULT_ZOOM);
     setRevisionMode('final');
+    pinnedOutlineRef.current = null;
     setActiveHeadingId(null);
     setReadingProgress(0);
     activeSlideRef.current = 0;
@@ -973,7 +975,16 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         return;
       }
 
-      const threshold = workspace.getBoundingClientRect().top + 24;
+      const pinned = pinnedOutlineRef.current;
+      if (pinned !== null) {
+        if (Date.now() < pinned.until) {
+          setActiveHeadingId((previous) => (previous === pinned.id ? previous : pinned.id));
+          return;
+        }
+        pinnedOutlineRef.current = null;
+      }
+
+      const threshold = workspace.getBoundingClientRect().top + 48;
       let currentId: string | null = outline[0]?.id ?? null;
       for (const item of outline) {
         const heading = stage.querySelector<HTMLElement>(`#${CSS.escape(item.id)}`);
@@ -1739,6 +1750,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   }
 
   function jumpToOutline(id: string): void {
+    pinnedOutlineRef.current = { id, until: Date.now() + 900 };
     setActiveHeadingId(id);
     const target = stageRef.current?.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
     target?.scrollIntoView({ block: 'start', behavior: 'smooth' });

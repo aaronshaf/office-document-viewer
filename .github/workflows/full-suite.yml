@@ -12,9 +12,9 @@ permissions:
 
 jobs:
   verify:
-    name: Full Build, Unit, Spec, Facts, Coverage & Tear
+    name: Full Build, Unit, Spec, Facts, Coverage, Bench & Tear
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -32,35 +32,33 @@ jobs:
         uses: oven-sh/setup-bun@v2
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --prefer-offline --frozen-lockfile
 
       - name: Build and typecheck workspace
-        run: pnpm build
+        run: pnpm -r --workspace-concurrency=4 build
 
-      - name: Run full Vitest suite (unit, oracle, viewer, validation)
-        run: pnpm exec vitest run --maxWorkers=2 packages/core/tests packages/paginator/tests packages/renderer/tests apps/viewer/src tools/validation/tests
+      - name: Run full Vitest suite
+        run: pnpm exec vitest run --maxWorkers=3 packages/core/tests packages/paginator/tests packages/renderer/tests apps/viewer/src tools/validation/tests
 
-      - name: Verify office-format-facts checksums & Lean conformance
+      - name: Run spec, facts, coverage, bench & Tear in parallel
+        shell: bash
         run: |
-          pnpm sync:facts --check
-          pnpm validate:facts
-
-      - name: Run 96-clause ECMA-376 / ODF spec suite
-        run: pnpm validate:spec
-
-      - name: Run 126-document corpus coverage & integrity gate
-        run: pnpm validate:coverage
-
-      - name: Run performance benchmark gate
-        run: pnpm validate:bench
-
-      - name: Run Tear concurrency stress tests
-        run: pnpm test:tear
+          set -euo pipefail
+          (pnpm sync:facts --check && pnpm validate:facts && pnpm validate:spec) &
+          P1=$!
+          (pnpm validate:coverage && pnpm validate:bench && pnpm test:tear) &
+          P2=$!
+          wait "$P1"
+          wait "$P2"
 
   e2e:
-    name: Full Playwright E2E + axe-core (desktop & mobile)
+    name: Full Playwright E2E + axe (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/2', '2/2']
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -75,13 +73,24 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --prefer-offline --frozen-lockfile
+
+      - name: Cache Playwright Chromium
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-chromium-${{ runner.os }}-${{ hashFiles('apps/viewer/package.json', 'pnpm-lock.yaml') }}
 
       - name: Build workspace
-        run: pnpm build
+        run: pnpm -r --workspace-concurrency=4 build
 
       - name: Install Playwright Chromium
-        run: pnpm --filter @office-document-viewer/viewer exec playwright install --with-deps chromium
+        run: |
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" != "true" ]; then
+            pnpm --filter @office-document-viewer/viewer exec playwright install chromium
+          fi
+          pnpm --filter @office-document-viewer/viewer exec playwright install-deps chromium
 
-      - name: Run full Playwright E2E + axe suite
-        run: pnpm --filter @office-document-viewer/viewer exec playwright test --workers 2
+      - name: Run Playwright E2E + axe suite (shard ${{ matrix.shard }})
+        run: pnpm --filter @office-document-viewer/viewer exec playwright test --workers=2 --shard=${{ matrix.shard }} --reporter=list

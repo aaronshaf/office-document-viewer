@@ -12,7 +12,7 @@
  * `planAffectedChecks` is pure and exported for unit tests; the CLI at the
  * bottom is the only part that touches git or spawns processes.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -291,6 +291,7 @@ export function classify(file: string): Classification {
     path === 'LICENSE' ||
     path === 'NOTICE' ||
     path.toLowerCase().endsWith('.md') ||
+    path.startsWith('docs/') ||
     path.startsWith('research/')
   ) {
     return { kind: 'docs' };
@@ -442,6 +443,7 @@ Options:
   --base <sha>                        pr/main/nightly: diff base...HEAD; omitted -> HEAD~1 or full suite
   --all                               Ignore changes and run the full suite for the mode
   --skip-stage <stage>                Exclude checks in this stage (repeatable, e.g. --skip-stage e2e)
+  --concurrency <n>                   Max checks to run concurrently (default: 1)
   --plan-json                         Print machine-readable JSON plan and exit 0
   --dry-run                           Print the plan without running anything
   -h, --help                          Show this help`;
@@ -476,6 +478,7 @@ export function main(argv: readonly string[]): number {
     'dry-run'?: boolean;
     'plan-json'?: boolean;
     'skip-stage'?: string[];
+    concurrency?: string;
     help?: boolean;
   };
   try {
@@ -488,6 +491,7 @@ export function main(argv: readonly string[]): number {
         'dry-run': { type: 'boolean' },
         'plan-json': { type: 'boolean' },
         'skip-stage': { type: 'string', multiple: true },
+        concurrency: { type: 'string' },
         help: { type: 'boolean', short: 'h' },
       },
       strict: true,
@@ -555,14 +559,15 @@ export function main(argv: readonly string[]): number {
     diff.kind === 'fallback' ? undefined : diff.files,
     diff.kind === 'fallback' ? 'full suite' : diff.source,
   );
-  return runPlan(plan, values['dry-run'] === true);
+  const concurrency = Math.max(1, Number.parseInt(values.concurrency ?? '1', 10) || 1);
+  return runPlan(plan, values['dry-run'] === true, concurrency);
 }
 
 function isSpockAvailable(): boolean {
   return spawnSync('spock', ['--version'], { stdio: 'ignore' }).status === 0;
 }
 
-function runPlan(plan: AffectedPlan, dryRun: boolean): number {
+function runPlan(plan: AffectedPlan, dryRun: boolean, concurrency = 1): number {
   if (dryRun) {
     console.log('== Dry run: nothing executed.');
     return 0;
@@ -573,12 +578,39 @@ function runPlan(plan: AffectedPlan, dryRun: boolean): number {
   }
 
   const hasSpock = plan.checks.some((c) => c.stage === 'spock') ? isSpockAvailable() : true;
-  const total = plan.checks.length;
-  for (const [index, check] of plan.checks.entries()) {
+  const runnable = plan.checks.filter((check) => {
     if (check.stage === 'spock' && !hasSpock) {
-      console.log(`\n>> [${index + 1}/${total}] ${check.label} (skipped: spock CLI not installed)`);
-      continue;
+      console.log(`>> ${check.label} (skipped: spock CLI not installed)`);
+      return false;
     }
+    return true;
+  });
+  if (runnable.length === 0) {
+    console.log('== Nothing to run.');
+    return 0;
+  }
+
+  if (concurrency <= 1 || runnable.length <= 1) {
+    const total = runnable.length;
+    for (const [index, check] of runnable.entries()) {
+      console.log(`\n>> [${index + 1}/${total}] ${check.label}`);
+      const result = spawnSync(check.command, [...check.args], { cwd: REPO_ROOT, stdio: 'inherit' });
+      if (result.error) {
+        console.error(`xx ${check.label}: could not start (${result.error.message})`);
+        return 1;
+      }
+      if (result.status !== 0) {
+        console.error(`xx ${check.label} failed (${result.status === null ? `signal ${result.signal}` : `exit ${result.status}`})`);
+        return result.status ?? 1;
+      }
+    }
+    console.log(`\n== All ${total} affected check(s) passed.`);
+    return 0;
+  }
+
+  // Keep synchronous `main()` deterministic; async CLI entrypoint uses `runPlanAsync` when concurrency > 1.
+  const total = runnable.length;
+  for (const [index, check] of runnable.entries()) {
     console.log(`\n>> [${index + 1}/${total}] ${check.label}`);
     const result = spawnSync(check.command, [...check.args], { cwd: REPO_ROOT, stdio: 'inherit' });
     if (result.error) {
@@ -594,6 +626,136 @@ function runPlan(plan: AffectedPlan, dryRun: boolean): number {
   return 0;
 }
 
+function runCheckAsync(check: CheckStep): Promise<{ code: number; output: string }> {
+  return new Promise((resolveDone) => {
+    const child = spawn(check.command, [...check.args], {
+      cwd: REPO_ROOT,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const chunks: Buffer[] = [];
+    child.stdout?.on('data', (chunk: Buffer) => chunks.push(chunk));
+    child.stderr?.on('data', (chunk: Buffer) => chunks.push(chunk));
+    child.on('error', (err) => {
+      resolveDone({ code: 1, output: `could not start: ${err.message}\n` });
+    });
+    child.on('close', (code, signal) => {
+      const output = Buffer.concat(chunks).toString('utf8');
+      resolveDone({
+        code: code ?? (signal ? 1 : 0),
+        output,
+      });
+    });
+  });
+}
+
+async function runPlanAsync(plan: AffectedPlan, dryRun: boolean, concurrency: number): Promise<number> {
+  if (dryRun || concurrency <= 1) {
+    return runPlan(plan, dryRun, 1);
+  }
+  const hasSpock = plan.checks.some((c) => c.stage === 'spock') ? isSpockAvailable() : true;
+  const runnable = plan.checks.filter((check) => {
+    if (check.stage === 'spock' && !hasSpock) {
+      console.log(`>> ${check.label} (skipped: spock CLI not installed)`);
+      return false;
+    }
+    return true;
+  });
+  if (runnable.length === 0) {
+    console.log('== Nothing to run.');
+    return 0;
+  }
+
+  // Group into parallelizable read-only checks before `build`/`e2e`/`oracle`, and sequential after.
+  const preBuild = runnable.filter((c) => c.stage !== 'build' && c.stage !== 'oracle' && c.stage !== 'e2e');
+  const postBuild = runnable.filter((c) => c.stage === 'build' || c.stage === 'oracle' || c.stage === 'e2e');
+  const total = runnable.length;
+  let completed = 0;
+
+  if (preBuild.length > 0) {
+    let cursor = 0;
+    let firstFailure = 0;
+    const worker = async (): Promise<void> => {
+      while (cursor < preBuild.length && firstFailure === 0) {
+        const check = preBuild[cursor++]!;
+        const started = Date.now();
+        const { code, output } = await runCheckAsync(check);
+        completed++;
+        const sec = ((Date.now() - started) / 1000).toFixed(1);
+        if (code !== 0) {
+          console.error(`\nxx [${completed}/${total}] ${check.label} failed (exit ${code}, ${sec}s)`);
+          if (output.trim()) process.stderr.write(output);
+          if (firstFailure === 0) firstFailure = code;
+          return;
+        }
+        console.log(`>> [${completed}/${total}] ${check.label} passed (${sec}s)`);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(concurrency, preBuild.length) }, () => worker()));
+    if (firstFailure !== 0) return firstFailure;
+  }
+
+  for (const check of postBuild) {
+    completed++;
+    console.log(`\n>> [${completed}/${total}] ${check.label}`);
+    const result = spawnSync(check.command, [...check.args], { cwd: REPO_ROOT, stdio: 'inherit' });
+    if (result.error) {
+      console.error(`xx ${check.label}: could not start (${result.error.message})`);
+      return 1;
+    }
+    if (result.status !== 0) {
+      console.error(`xx ${check.label} failed (${result.status === null ? `signal ${result.signal}` : `exit ${result.status}`})`);
+      return result.status ?? 1;
+    }
+  }
+  console.log(`\n== All ${total} affected check(s) passed.`);
+  return 0;
+}
+
+async function runCli(argv: readonly string[]): Promise<number> {
+  const idx = argv.indexOf('--concurrency');
+  const hasParallel = idx !== -1 && Number.parseInt(argv[idx + 1] ?? '1', 10) > 1;
+  if (!hasParallel || argv.includes('--dry-run') || argv.includes('--plan-json') || argv.includes('--help') || argv.includes('-h')) {
+    return main(argv);
+  }
+  // Parse args identically to main(), then execute via runPlanAsync.
+  const { values } = parseArgs({
+    args: [...argv],
+    options: {
+      mode: { type: 'string' },
+      base: { type: 'string' },
+      all: { type: 'boolean' },
+      'dry-run': { type: 'boolean' },
+      'plan-json': { type: 'boolean' },
+      'skip-stage': { type: 'string', multiple: true },
+      concurrency: { type: 'string' },
+      help: { type: 'boolean', short: 'h' },
+    },
+    strict: true,
+    allowPositionals: false,
+  });
+  const modeArg = values.mode ?? 'precommit';
+  if (!isMode(modeArg)) return main(argv);
+  const mode: Mode = modeArg;
+  const skipStages = new Set(values['skip-stage'] ?? []);
+  const diff = resolveChangedFiles(mode, values.base, values.all === true);
+  const rawPlan =
+    diff.kind === 'fallback'
+      ? fullPlan(mode, `${diff.reason}: full ${mode} suite`)
+      : planAffectedChecks(diff.files, mode);
+  const plan =
+    skipStages.size === 0
+      ? rawPlan
+      : { ...rawPlan, checks: rawPlan.checks.filter((check) => !skipStages.has(check.stage)) };
+  printPlan(
+    plan,
+    mode,
+    diff.kind === 'fallback' ? undefined : diff.files,
+    diff.kind === 'fallback' ? 'full suite' : diff.source,
+  );
+  const concurrency = Math.max(1, Number.parseInt(values.concurrency ?? '1', 10) || 1);
+  return runPlanAsync(plan, false, concurrency);
+}
+
 function isEntrypoint(): boolean {
   const script = process.argv[1];
   if (script === undefined) return false;
@@ -605,5 +767,7 @@ function isEntrypoint(): boolean {
 }
 
 if (isEntrypoint()) {
-  process.exitCode = main(process.argv.slice(2));
+  void runCli(process.argv.slice(2)).then((code) => {
+    process.exitCode = code;
+  });
 }

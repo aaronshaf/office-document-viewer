@@ -6,6 +6,7 @@ const fromHere = (relativePath: string): string =>
   fileURLToPath(new URL(relativePath, import.meta.url));
 
 export default defineConfig(({ command }) => ({
+  base: process.env.VITE_BASE_PATH ?? '/',
   plugins: [react()],
   resolve: {
     dedupe: ['react', 'react-dom'],

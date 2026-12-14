@@ -62,7 +62,7 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.has_verify == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -82,24 +82,29 @@ jobs:
         uses: oven-sh/setup-bun@v2
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --prefer-offline --frozen-lockfile
 
       - name: Build workspace libraries
-        run: pnpm --filter @office-document-viewer/core --filter @office-document-viewer/paginator --filter @office-document-viewer/renderer build
+        run: pnpm --filter @office-document-viewer/core --filter @office-document-viewer/paginator --filter @office-document-viewer/renderer --workspace-concurrency=4 build
 
-      - name: Run selective checks
+      - name: Run selective checks (parallel)
         run: |
           bun tools/validation/src/ci/runAffected.ts \
             --mode "${{ needs.plan.outputs.mode }}" \
             --base "${{ needs.plan.outputs.base }}" \
-            --skip-stage e2e
+            --skip-stage e2e \
+            --concurrency 2
 
   e2e:
-    name: Selective Playwright E2E (post-merge)
-    needs: [plan, verify]
-    if: ${{ always() && !cancelled() && needs.plan.result == 'success' && needs.verify.result != 'failure' && needs.plan.outputs.needs_e2e == 'true' }}
+    name: Selective Playwright E2E (${{ matrix.shard }})
+    needs: plan
+    if: ${{ needs.plan.outputs.needs_e2e == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/2', '2/2']
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -114,13 +119,24 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --prefer-offline --frozen-lockfile
+
+      - name: Cache Playwright Chromium
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-chromium-${{ runner.os }}-${{ hashFiles('apps/viewer/package.json', 'pnpm-lock.yaml') }}
 
       - name: Build workspace
-        run: pnpm build
+        run: pnpm -r --workspace-concurrency=4 build
 
       - name: Install Playwright Chromium
-        run: pnpm --filter @office-document-viewer/viewer exec playwright install --with-deps chromium
+        run: |
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" != "true" ]; then
+            pnpm --filter @office-document-viewer/viewer exec playwright install chromium
+          fi
+          pnpm --filter @office-document-viewer/viewer exec playwright install-deps chromium
 
-      - name: Run Playwright E2E + axe accessibility suite
-        run: pnpm --filter @office-document-viewer/viewer exec playwright test --workers 2
+      - name: Run Playwright E2E + axe suite (shard ${{ matrix.shard }})
+        run: pnpm --filter @office-document-viewer/viewer exec playwright test --workers=2 --shard=${{ matrix.shard }} --reporter=list

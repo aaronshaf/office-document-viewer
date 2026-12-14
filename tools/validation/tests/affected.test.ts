@@ -273,9 +273,9 @@ describe('workflow and package wiring', () => {
 describe('planAffectedChecks: selective CI modes (pr and main)', () => {
   it('docs and LICENSE changes run nothing in pr and main modes', () => {
     for (const mode of ['pr', 'main'] as const) {
-      expect(planAffectedChecks(['README.md', 'LICENSE', 'research/facts-compliance-matrix.md'], mode).checks).toEqual(
-        [],
-      );
+      expect(
+        planAffectedChecks(['README.md', 'LICENSE', 'docs/ci.md', 'research/facts-compliance-matrix.md'], mode).checks,
+      ).toEqual([]);
     }
   });
 
