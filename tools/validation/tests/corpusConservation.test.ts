@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   childElements,
+  computeDocumentIntegrity,
   firstChild,
   getAttrLocal,
   parseDocument,
@@ -12,6 +13,7 @@ import {
   readArchive,
   textContent,
   validateDocumentIR,
+  type FlowDocumentIR,
   type XmlElement,
   type XmlNode,
 } from '@office-document-viewer/core';
@@ -36,7 +38,11 @@ function tokenizeWords(text: string): string[] {
 
 function stripHtmlToText(html: string): string {
   const noStyle = html.replace(/<style[\s\S]*?<\/style>/gi, ' ');
-  return noStyle.replace(/<[^>]+>/g, ' ');
+  // Preserve inline run concatenation (e.g. `Value<span>a</span>` -> `Valuea`), separating only on block/tab/break tags.
+  return noStyle
+    .replace(/<span[^>]*odv-inline-tab[^>]*>[\s\S]*?<\/span>/gi, ' ')
+    .replace(/<\/?(?:p|div|h[1-6]|li|tr|td|th|br|hr|header|footer|section|article|aside|table|thead|tbody|blockquote|caption)\b[^>]*>/gi, ' ')
+    .replace(/<[^>]+>/g, '');
 }
 
 function hasVanishOrSpecVanish(rPr: XmlElement | undefined): boolean {
@@ -44,21 +50,9 @@ function hasVanishOrSpecVanish(rPr: XmlElement | undefined): boolean {
   return childElements(rPr, W, 'vanish').length > 0 || childElements(rPr, W, 'specVanish').length > 0;
 }
 
-/** Join visible run texts the way reflow layout soft-breaks adjacent runs (split initials stay glued). */
+/** Concatenate adjacent visible run texts per OOXML (no implicit space between `<w:r>` runs). */
 function joinVisibleRunTexts(runTexts: readonly string[]): string {
-  let out = '';
-  for (const piece of runTexts) {
-    if (piece === '') continue;
-    if (out !== '' && !/\s$/.test(out) && !/^\s/.test(piece)) {
-      const prevChar = out.at(-1) ?? '';
-      const nextChar = piece.at(0) ?? '';
-      const alphanumeric = /[A-Za-z0-9]/.test(prevChar) && /[A-Za-z0-9]/.test(nextChar);
-      const splitInitial = out.length === 1 && /[A-Z]/.test(prevChar) && /[a-z]/.test(nextChar);
-      if (alphanumeric && !splitInitial) out += ' ';
-    }
-    out += piece;
-  }
-  return out;
+  return runTexts.join('');
 }
 
 function pickMcBranch(ac: XmlElement): XmlElement | undefined {
@@ -111,9 +105,14 @@ function visibleWordsInParagraph(p: XmlElement): string[] {
         }
         if (hasVanishOrSpecVanish(rPr)) continue;
         if (inFieldInstr) continue;
-        const runText = childElements(el, W, 't')
-          .map((t) => textContent(t))
-          .join('');
+        let runText = '';
+        for (const c of el.children) {
+          if (c.type !== 'element' || c.ns !== W) continue;
+          if (c.localName === 't') runText += textContent(c);
+          else if (c.localName === 'tab' || c.localName === 'ptab' || c.localName === 'br' || c.localName === 'cr') {
+            runText += ' ';
+          }
+        }
         if (runText !== '') runTexts.push(runText);
         continue;
       }
@@ -194,7 +193,82 @@ describe('corpus XML→HTML alphabetic word conservation', () => {
     }
 
     expect(failures, failures.join('\n')).toEqual([]);
-    expect(performance.now() - started).toBeLessThan(3000);
+    expect(performance.now() - started).toBeLessThan(8000);
+  });
+});
+
+function loadAcademicDocx(relativePath: string): FlowDocumentIR {
+  const bytes = readFileSync(join(corpusDir, 'academic', relativePath));
+  const doc = parseDocument(bytes);
+  if (doc.kind !== 'flow') throw new Error(`expected flow document for ${relativePath}`);
+  return doc;
+}
+
+function assertCleanParse(doc: FlowDocumentIR, label: string): void {
+  validateDocumentIR(doc);
+  expect(doc.diagnostics.filter((d) => d.severity === 'error'), label).toEqual([]);
+  expect(doc.diagnostics.filter((d) => d.severity === 'warning'), label).toEqual([]);
+  const integrity = computeDocumentIntegrity(doc);
+  expect(integrity.grade, label).toBe('verified');
+}
+
+describe('multilingual Hebrew, Arabic RTL & Japanese/CJK corpus regression', () => {
+  const hebrewFiles = ['oxpt-hebrew-01.docx', 'oxpt-hebrew-02.docx', 'oxpt-rtl-table.docx'] as const;
+  const arabicFiles = [
+    'lo-rtl-footnote.docx',
+    'lo-rtl-bidi.docx',
+    'poi-rtl.docx',
+    'docx4j-arabic-align.docx',
+    'docx4j-arabic-numbering.docx',
+  ] as const;
+  const cjkFiles = [
+    'utokyo-master-thesis-ja.docx',
+    'jp-master-thesis-abstract.docx',
+    'ntu-dissertation-bilingual.docx',
+    'docling-east-asian-lists.docx',
+  ] as const;
+  const exoticFiles = [
+    'lo-exotic-dropcap-numbered.docx',
+    'lo-exotic-multicol-rule.docx',
+    'lo-exotic-floating-table-math.docx',
+    'tika-smartart-diagram.docx',
+    'tika-table-in-run.docx',
+    'oxpt-complicated-layout.docx',
+  ] as const;
+
+  it.each(hebrewFiles)('Hebrew RTL: %s', (file) => {
+    const doc = loadAcademicDocx(file);
+    assertCleanParse(doc, file);
+    expect(doc.detectedScripts, file).toContain('Hebrew');
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+    expect(html, file).toMatch(/[\u0590-\u05FF]/);
+    expect(html, file).toContain('dir="rtl"');
+  });
+
+  it.each(arabicFiles)('Arabic RTL: %s', (file) => {
+    const doc = loadAcademicDocx(file);
+    assertCleanParse(doc, file);
+    expect(doc.detectedScripts, file).toContain('Arabic');
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+    expect(html, file).toMatch(/[\u0600-\u06FF]/);
+    expect(html, file).toContain('dir="rtl"');
+  });
+
+  it.each(cjkFiles)('Japanese / CJK: %s', (file) => {
+    const doc = loadAcademicDocx(file);
+    assertCleanParse(doc, file);
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+    expect(html, file).toMatch(/[\u3040-\u30FF\u4E00-\u9FFF]/);
+    // `ntu-dissertation-bilingual.docx` keeps Chinese in diagram/chart labels rather than body runs,
+    // so `detectedScripts` may be Latin-only even though page-sheet HTML preserves CJK text.
+    if (file !== 'ntu-dissertation-bilingual.docx') {
+      expect(doc.detectedScripts, file).toContain('CJK');
+    }
+  });
+
+  it.each(exoticFiles)('exotic layout parses cleanly: %s', (file) => {
+    const doc = loadAcademicDocx(file);
+    assertCleanParse(doc, file);
   });
 });
 

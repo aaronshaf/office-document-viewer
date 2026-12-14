@@ -503,6 +503,44 @@ test.describe('academic corpus', () => {
 
     await expectNoSeriousAxeViolations(page, 'bme-engineering-thesis.docx with index and inspector');
   });
+
+  test('torture-complex.docx — keyboard shortcuts dialog and reader hotkeys', async ({ page }) => {
+    await openDocument(page, 'torture-complex.docx');
+
+    await page.keyboard.press('?');
+    const dialog = page.getByTestId('shortcuts-dialog');
+    await expect(dialog).toBeVisible();
+    await expectNoSeriousAxeViolations(page, 'torture-complex.docx shortcuts dialog');
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+
+    const markup = page.getByRole('button', { name: 'Markup', exact: true });
+    await expect(markup).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('m');
+    await expect(markup).toHaveAttribute('aria-pressed', 'true');
+
+    const inspector = page.getByRole('button', { name: 'Inspector', exact: true });
+    await expect(inspector).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('i');
+    await expect(inspector).toHaveAttribute('aria-pressed', 'true');
+
+    const reflow = page.getByRole('button', { name: 'Reflow', exact: true });
+    const pageSheet = page.getByRole('button', { name: 'Page-Sheet', exact: true });
+    await page.keyboard.press('3');
+    await expect(reflow).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('1');
+    await expect(pageSheet).toHaveAttribute('aria-pressed', 'true');
+
+    const findInput = page.getByRole('searchbox', { name: 'Find in document' });
+    await page.keyboard.press('/');
+    await expect(findInput).toBeFocused();
+
+    await findInput.fill('m?i');
+    await expect(dialog).not.toBeVisible();
+    await expect(markup).toHaveAttribute('aria-pressed', 'true');
+    await expect(inspector).toHaveAttribute('aria-pressed', 'true');
+  });
 });
 
 test.describe('archival dark mode', () => {

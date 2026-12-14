@@ -11,7 +11,17 @@ const MATHML_NS = 'http://www.w3.org/1998/Math/MathML';
 // ---------------------------------------------------------------------------
 
 type Arg = readonly Node[];
-type Flag = 'absent' | 'bare' | '1' | '0' | 'true';
+type Flag = 'absent' | 'bare' | '1' | '0' | 'true' | 'on' | 'off' | 'false';
+
+/** `m:borderBoxPr` edge flags (ECMA-376 §22.1.2.11) and `m:phantPr/m:show` (§22.1.2.98); only read for their own element kind. */
+interface BoxPr {
+  readonly hideTop: Flag;
+  readonly hideBot: Flag;
+  readonly hideLeft: Flag;
+  readonly hideRight: Flag;
+  readonly show: Flag;
+}
+const NO_BOX_PR: BoxPr = { hideTop: 'absent', hideBot: 'absent', hideLeft: 'absent', hideRight: 'absent', show: 'absent' };
 type Node =
   | { readonly t: 'r'; readonly text: string; readonly sty: string | undefined; readonly nor: boolean | undefined }
   | { readonly t: 'f'; readonly type: string | undefined; readonly num: Arg; readonly den: Arg }
@@ -35,7 +45,7 @@ type Node =
   | { readonly t: 'groupChr'; readonly chr: string | undefined; readonly pos: string | undefined; readonly e: Arg }
   | { readonly t: 'func'; readonly name: Arg; readonly e: Arg }
   | { readonly t: 'lim'; readonly low: boolean; readonly e: Arg; readonly lim: Arg }
-  | { readonly t: 'box'; readonly kind: 'box' | 'borderBox' | 'phant'; readonly e: Arg }
+  | { readonly t: 'box'; readonly kind: 'box' | 'borderBox' | 'phant'; readonly e: Arg; readonly pr: BoxPr }
   | { readonly t: 'oMath'; readonly content: Arg }
   | { readonly t: 'unknown'; readonly content: Arg }
   | { readonly t: 'pr'; readonly content: Arg }
@@ -89,7 +99,8 @@ const arbChr = fc.option(
   ),
   { nil: undefined },
 );
-const arbFlag = fc.constantFrom<Flag>('absent', 'absent', 'bare', '1', '0', 'true');
+const arbFlag = fc.constantFrom<Flag>('absent', 'absent', 'bare', '1', '0', 'true', 'on', 'off', 'false');
+const arbBoxPr: fc.Arbitrary<BoxPr> = fc.record({ hideTop: arbFlag, hideBot: arbFlag, hideLeft: arbFlag, hideRight: arbFlag, show: arbFlag });
 const arbPos = fc.constantFrom<string | undefined>(undefined, 'top', 'bot');
 
 const { arg } = fc.letrec<{ arg: Arg; node: Node }>((tie) => ({
@@ -124,7 +135,7 @@ const { arg } = fc.letrec<{ arg: Arg; node: Node }>((tie) => ({
     fc.record({ t: fc.constant('groupChr' as const), chr: arbChr, pos: arbPos, e: tie('arg') }),
     fc.record({ t: fc.constant('func' as const), name: tie('arg'), e: tie('arg') }),
     fc.record({ t: fc.constant('lim' as const), low: fc.boolean(), e: tie('arg'), lim: tie('arg') }),
-    fc.record({ t: fc.constant('box' as const), kind: fc.constantFrom('box' as const, 'borderBox' as const, 'phant' as const), e: tie('arg') }),
+    fc.record({ t: fc.constant('box' as const), kind: fc.constantFrom('box' as const, 'borderBox' as const, 'phant' as const), e: tie('arg'), pr: arbBoxPr }),
     fc.record({ t: fc.constant('oMath' as const), content: tie('arg') }),
     fc.record({ t: fc.constant('unknown' as const), content: tie('arg') }),
     fc.record({ t: fc.constant('pr' as const), content: tie('arg') }),
@@ -199,8 +210,15 @@ function serialise(bare: boolean, noise: boolean) {
         return el('func', '', argXml('fName', n.name) + argXml('e', n.e));
       case 'lim':
         return el(n.low ? 'limLow' : 'limUpp', '', argXml('e', n.e) + argXml('lim', n.lim));
-      case 'box':
-        return el(n.kind, '', argXml('e', n.e));
+      case 'box': {
+        const boxPr =
+          n.kind === 'borderBox'
+            ? pr('borderBoxPr', flag('hideTop', n.pr.hideTop) + flag('hideBot', n.pr.hideBot) + flag('hideLeft', n.pr.hideLeft) + flag('hideRight', n.pr.hideRight))
+            : n.kind === 'phant'
+              ? pr('phantPr', flag('show', n.pr.show))
+              : '';
+        return el(n.kind, boxPr, argXml('e', n.e));
+      }
       case 'oMath':
         return el('oMath', '', seqXml(n.content));
       case 'unknown':
@@ -234,9 +252,11 @@ function planXml(plan: MathPlan): string {
 
 const MATHML_ELEMENTS: ReadonlySet<string> = new Set([
   'math', 'mrow', 'mi', 'mn', 'mo', 'mtext', 'mfrac', 'msqrt', 'mroot', 'msup', 'msub', 'msubsup', 'mmultiscripts', 'mprescripts',
-  'mover', 'munder', 'munderover', 'mtable', 'mtr', 'mtd', 'mstyle',
+  'mover', 'munder', 'munderover', 'mtable', 'mtr', 'mtd', 'mstyle', 'mphantom',
 ]);
-const ALLOWED_ATTRIBUTES: ReadonlySet<string> = new Set(['xmlns', 'display', 'mathvariant', 'linethickness', 'accent', 'accentunder']);
+const ALLOWED_ATTRIBUTES: ReadonlySet<string> = new Set(['xmlns', 'display', 'mathvariant', 'linethickness', 'accent', 'accentunder', 'class']);
+/** The only `class` value the converter may emit: a fixed odv-math-box vocabulary, never source-controlled text. */
+const BOX_CLASS = /^odv-math-box(?: odv-math-box-(?:notop|nobot|noleft|noright))*$/;
 const TAG = /^<(\/?)([A-Za-z][A-Za-z0-9]*)((?:\s+[A-Za-z:][\w:.-]*="[^"<>&]*")*)\s*(\/?)>/;
 
 /** Walks the markup token by token: balanced known tags only, no foreign attributes, no raw `<`, `>` or stray `&` in text. */
@@ -253,9 +273,10 @@ function analyseMarkup(ml: string): string[] {
       }
       const [whole, closing, name, attrs, selfClosing] = m as unknown as [string, string, string, string, string];
       if (!MATHML_ELEMENTS.has(name)) problems.push(`unknown element <${name}>`);
-      for (const a of attrs.matchAll(/\s([A-Za-z:][\w:.-]*)=/g)) {
+      for (const a of attrs.matchAll(/\s([A-Za-z:][\w:.-]*)="([^"]*)"/g)) {
         const attr = a[1] as string;
         if (!ALLOWED_ATTRIBUTES.has(attr) || /^on/i.test(attr)) problems.push(`disallowed attribute ${attr} on <${name}>`);
+        if (attr === 'class' && !(name === 'mrow' && BOX_CLASS.test(a[2] as string))) problems.push(`disallowed class ${JSON.stringify(a[2])} on <${name}>`);
       }
       if (closing === '/') {
         if (stack.pop() !== name) problems.push(`unbalanced </${name}>`);
@@ -407,7 +428,9 @@ function tokens(text: string, plain: boolean): string {
   return out;
 }
 
-const hidden = (f: Flag): boolean => f !== 'absent' && f !== '0';
+/** CT_OnOff as read by the converter: an absent element is off; a bare element or `1` / `true` / `on` is on; anything else is off. */
+const on = (f: Flag): boolean => f === 'bare' || f === '1' || f === 'true' || f === 'on';
+const hidden = on;
 
 function seq(a: Arg): Out {
   let ml = '';
@@ -527,8 +550,20 @@ function ref(n: Node): Out {
       const l = argOf(n.lim);
       return { ml: t(n.low ? 'munder' : 'mover', b.ml + l.ml), tx: `${b.tx}${n.low ? '_' : '^'}${parens(l.tx)}` };
     }
-    case 'box':
-      return argOf(n.e);
+    case 'box': {
+      const inner = argOf(n.e);
+      if (n.kind === 'borderBox') {
+        const classes = ['odv-math-box'];
+        if (on(n.pr.hideTop)) classes.push('odv-math-box-notop');
+        if (on(n.pr.hideBot)) classes.push('odv-math-box-nobot');
+        if (on(n.pr.hideLeft)) classes.push('odv-math-box-noleft');
+        if (on(n.pr.hideRight)) classes.push('odv-math-box-noright');
+        return { ml: t('mrow', inner.ml, ` class="${classes.join(' ')}"`), tx: inner.tx };
+      }
+      // m:phant is hidden unless m:show is explicitly on (ECMA-376 §22.1.2.98): an invisible spacer with no text.
+      if (n.kind === 'phant' && !on(n.pr.show)) return { ml: t('mphantom', inner.ml), tx: '' };
+      return inner;
+    }
     case 'oMath':
     case 'unknown':
       return seq(n.content);
@@ -575,7 +610,7 @@ function emptyOf(kind: BareKind): Node {
     case 'box':
     case 'borderBox':
     case 'phant':
-      return { t: 'box', kind, e: EMPTY_ARG };
+      return { t: 'box', kind, e: EMPTY_ARG, pr: NO_BOX_PR };
   }
 }
 
@@ -586,7 +621,7 @@ const refMath = (a: Arg, display: 'inline' | 'block'): { mathml: string; fallbac
 
 function boxed(a: Arg, levels: number): Arg {
   let cur = a;
-  for (let i = 0; i < levels; i++) cur = [{ t: 'box', kind: 'box', e: cur }];
+  for (let i = 0; i < levels; i++) cur = [{ t: 'box', kind: 'box', e: cur, pr: NO_BOX_PR }];
   return cur;
 }
 
@@ -635,8 +670,10 @@ function visibleRunText(a: Arg): string {
       case 'acc':
       case 'bar':
       case 'groupChr':
-      case 'box':
         n.e.forEach(walk);
+        break;
+      case 'box':
+        if (n.kind !== 'phant' || on(n.pr.show)) n.e.forEach(walk);
         break;
       case 'func':
         n.name.forEach(walk);
@@ -757,7 +794,7 @@ oracleProperty({
   ],
   law: {
     statement:
-      'Within the depth / node caps, each OMML construct converts to exactly its MathML counterpart and plain-text rendering: runs tokenise into mi / mn / mo (mtext for m:nor, bold via mstyle, multi-letter words only for plain styles), fractions become mfrac (noBar → linethickness 0, lin/skw → inline slash), radicals msqrt / mroot (hidden or empty degree), scripts msup / msub / msubsup / mmultiscripts with Unicode super/subscripts when every character has one, n-ary operators pick sub/sup vs under/over from limLoc, subHide, supHide and the operator, delimiters / matrices / equation arrays / accents / bars / group characters / functions / limits / boxes map to their elements, property elements (…Pr) vanish and unknown elements pass their content through; property values are read from both `m:val` and bare `val`.',
+      'Within the depth / node caps, each OMML construct converts to exactly its MathML counterpart and plain-text rendering: runs tokenise into mi / mn / mo (mtext for m:nor, bold via mstyle, multi-letter words only for plain styles), fractions become mfrac (noBar → linethickness 0, lin/skw → inline slash), radicals msqrt / mroot (hidden or empty degree), scripts msup / msub / msubsup / mmultiscripts with Unicode super/subscripts when every character has one, n-ary operators pick sub/sup vs under/over from limLoc, subHide, supHide and the operator, delimiters / matrices / equation arrays / accents / bars / group characters / functions / limits / boxes map to their elements, m:borderBox becomes an mrow whose class lists odv-math-box plus -notop / -nobot / -noleft / -noright for each hideTop / hideBot / hideLeft / hideRight that is on, m:phant becomes mphantom with no fallback text unless m:phantPr/m:show is explicitly on (ECMA-376 §22.1.2.98), property elements (…Pr) vanish and unknown elements pass their content through; property values are read from both `m:val` and bare `val`.',
     authority: 'ECMA-376 §22.1.2 (OMML elements) & W3C MathML 3 presentation markup & core/src/formats/docx/math.ts',
     limits: 'The reference model is an independent rewrite over the generated tree; depth <= 4 + 6 box wrappers, so the 48-level / 20 000-node caps are exercised by the dedicated cap oracle.',
   },
@@ -772,6 +809,7 @@ oracleProperty({
 });
 
 const r = (text: string, nor?: boolean, sty?: string): Node => ({ t: 'r', text, nor, sty });
+const box = (kind: 'box' | 'borderBox' | 'phant', e: Arg, pr: Partial<BoxPr>): Node => ({ t: 'box', kind, e, pr: { ...NO_BOX_PR, ...pr } });
 const FIXTURES: readonly MathPlan[] = [
   [[r('', true)]],
   [[r('', true), r('x')]],
@@ -780,6 +818,28 @@ const FIXTURES: readonly MathPlan[] = [
   [[{ t: 'script', kind: 'sSub', e: [r('x')], sub: [r('−(i)=+1')], sup: [] }]],
   [[{ t: 'script', kind: 'sSubSup', e: [r('x')], sub: [r('0123456789')], sup: [r('0123456789')] }]],
   [[{ t: 'script', kind: 'sSup', e: [r('x')], sub: [], sup: [r('n'), r('i')] }]],
+  // m:borderBox: every edge flag alone, all together, explicit-off spellings, and no properties at all.
+  [[box('borderBox', [r('x')], {})]],
+  [[box('borderBox', [r('x')], { hideTop: 'bare' })]],
+  [[box('borderBox', [r('x')], { hideBot: '1' })]],
+  [[box('borderBox', [r('x')], { hideLeft: 'true' })]],
+  [[box('borderBox', [r('x')], { hideRight: 'on' })]],
+  [[box('borderBox', [r('x')], { hideTop: 'bare', hideBot: '1', hideLeft: 'true', hideRight: 'on' })]],
+  [[box('borderBox', [r('x')], { hideTop: '0', hideBot: 'off', hideLeft: 'false', hideRight: 'absent' })]],
+  // m:phant: hidden by default, visible only when m:show is explicitly on.
+  [[box('phant', [r('x')], {})]],
+  [[box('phant', [r('x')], { show: '0' })]],
+  [[box('phant', [r('x')], { show: 'off' })]],
+  [[box('phant', [r('x')], { show: 'false' })]],
+  [[box('phant', [r('x')], { show: 'bare' })]],
+  [[box('phant', [r('x')], { show: '1' })]],
+  [[box('phant', [r('x')], { show: 'true' })]],
+  [[box('phant', [r('x')], { show: 'on' })]],
+  [[r('a'), box('phant', [r('b')], {}), r('c')]],
+  // Box flags belong to their own element: borderBox ignores m:show, phant and box ignore the edge flags.
+  [[box('borderBox', [r('x')], { show: '1' })]],
+  [[box('phant', [r('x')], { hideTop: '1', show: '1' })]],
+  [[box('box', [r('x')], { hideTop: '1', show: '1' })]],
 ].map((maths) => ({ maths, para: false, bareAttrs: false, wrap: 0, noise: false }));
 
 oracleProperty({
@@ -808,11 +868,11 @@ oracleProperty({
       'packages/core/src/formats/docx/math.ts#SUB_MAP',
   ],
   law: {
-    statement: 'Edge-case runs and scripts convert exactly as the reference model says: an empty m:nor run vanishes (no empty mtext), and every superscript / subscript character in the Unicode tables (digits, + − - = ( ) n i) is mapped, with unmapped text falling back to ^(…) / _(…).',
+    statement: 'Edge-case runs, scripts and boxes convert exactly as the reference model says: an empty m:nor run vanishes (no empty mtext), every superscript / subscript character in the Unicode tables (digits, + − - = ( ) n i) is mapped, with unmapped text falling back to ^(…) / _(…), m:borderBox lists exactly its hidden edges as classes, and m:phant is an <mphantom> with no fallback text unless m:show is explicitly on.',
     authority: 'ECMA-376 §22.1.2 & core/src/formats/docx/math.ts SUP_MAP / SUB_MAP',
-    limits: 'Seven fixed plans.',
+    limits: 'Fixed plans: runs, scripts, every m:borderBox edge flag and every m:phant m:show spelling.',
   },
-  histories: { arbitrary: fc.nat(FIXTURES.length - 1).map((i) => FIXTURES[i] as MathPlan), runs: 60, fixedSeeds: [1, 2, 3] },
+  histories: { arbitrary: fc.nat(FIXTURES.length - 1).map((i) => FIXTURES[i] as MathPlan), runs: 120, fixedSeeds: [1, 2, 3] },
   model: expectedFor,
   driver(plan, observe) {
     observe('analysis', asRecord(convertXml(planXml(plan))));

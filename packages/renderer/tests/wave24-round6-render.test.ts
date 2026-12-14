@@ -188,4 +188,20 @@ describe('Wave 24 Round 6 renderer', () => {
     expect(pie).toContain('odv-chart-data-label');
     expect(pie).toContain('var(--odv-text-color, #1f2937)');
   });
+
+  it('includes MathML border-box CSS and renders boxed mrow with mphantom', () => {
+    const mathml =
+      '<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow class="odv-math-box odv-math-box-notop"><mi>x</mi><mphantom><mi>gap</mi></mphantom></mrow></math>';
+    const doc = flowDoc([
+      para('', {}, [{ kind: 'math', display: 'inline', mathml, fallbackText: 'x' }]),
+    ]);
+    const { html, css } = renderDocumentToHtml(doc);
+    expect(css).toContain('.odv-math-box {');
+    expect(css).toContain('.odv-math-box-notop');
+    expect(css).toContain('.odv-math-box-nobot');
+    expect(css).toContain('.odv-math-box-noleft');
+    expect(css).toContain('.odv-math-box-noright');
+    expect(html).toContain('<mrow class="odv-math-box odv-math-box-notop">');
+    expect(html).toContain('<mphantom><mi>gap</mi></mphantom>');
+  });
 });

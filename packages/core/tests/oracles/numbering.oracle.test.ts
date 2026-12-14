@@ -872,3 +872,67 @@ oracleProperty({
     return differs('defs', 'parsed numbering definitions', byCp.get('defs'), expected) ?? pass;
   },
 });
+
+// ---------------------------------------------------------------------------
+// §17.9.21 w:numStyleLink / §17.9.27 w:styleLink indirection
+// ---------------------------------------------------------------------------
+
+interface StyleLinkPlan {
+  readonly kind: 'direct' | 'chain' | 'cycle' | 'missing' | 'own-levels';
+  readonly styleName: string;
+}
+
+const arbStyleLinkPlan: fc.Arbitrary<StyleLinkPlan> = fc.record({
+  kind: fc.constantFrom<'direct' | 'chain' | 'cycle' | 'missing' | 'own-levels'>('direct', 'chain', 'cycle', 'missing', 'own-levels'),
+  styleName: fc.constantFrom('H2Restart', 'Defaultul', 'ThesisList'),
+});
+
+oracleProperty({
+  id: 'numbering.num-style-link-indirection',
+  owns: ['parseNumbering'],
+  law: {
+    statement:
+      'An abstractNum with no levels and w:numStyleLink resolves its levels from the abstractNum declaring matching w:styleLink (transitively, with cycle termination); an abstractNum that already defines levels keeps them, and missing or cyclic links leave levels empty without looping.',
+    authority: 'ECMA-376 Part 1 §17.9.21 (numStyleLink) & §17.9.27 (styleLink)',
+    limits: 'Tests direct, two-hop chain, 2-cycle, dangling link, and own-levels precedence.',
+  },
+  histories: { arbitrary: arbStyleLinkPlan, runs: 40, fixedSeeds: [7, 19] },
+  model(plan) {
+    if (plan.kind === 'direct' || plan.kind === 'chain') return '1.';
+    if (plan.kind === 'own-levels') return 'a)';
+    return null;
+  },
+  driver(plan, observe) {
+    const s = plan.styleName;
+    let body = '';
+    if (plan.kind === 'direct') {
+      body = `
+        <w:abstractNum w:abstractNumId="1"><w:styleLink w:val="${s}"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum>
+        <w:abstractNum w:abstractNumId="2"><w:numStyleLink w:val="${s}"/></w:abstractNum>`;
+    } else if (plan.kind === 'chain') {
+      body = `
+        <w:abstractNum w:abstractNumId="1"><w:styleLink w:val="${s}Base"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum>
+        <w:abstractNum w:abstractNumId="3"><w:styleLink w:val="${s}"/><w:numStyleLink w:val="${s}Base"/></w:abstractNum>
+        <w:abstractNum w:abstractNumId="2"><w:numStyleLink w:val="${s}"/></w:abstractNum>`;
+    } else if (plan.kind === 'cycle') {
+      body = `
+        <w:abstractNum w:abstractNumId="2"><w:styleLink w:val="${s}A"/><w:numStyleLink w:val="${s}B"/></w:abstractNum>
+        <w:abstractNum w:abstractNumId="3"><w:styleLink w:val="${s}B"/><w:numStyleLink w:val="${s}A"/></w:abstractNum>`;
+    } else if (plan.kind === 'missing') {
+      body = `<w:abstractNum w:abstractNumId="2"><w:numStyleLink w:val="${s}Missing"/></w:abstractNum>`;
+    } else {
+      body = `
+        <w:abstractNum w:abstractNumId="1"><w:styleLink w:val="${s}"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum>
+        <w:abstractNum w:abstractNumId="2"><w:numStyleLink w:val="${s}"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%1)"/></w:lvl></w:abstractNum>`;
+    }
+    const xml = `<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${body}<w:num w:numId="2"><w:abstractNumId w:val="2"/></w:num></w:numbering>`;
+    const defs = parseNumbering(xml, undefined);
+    const state = new NumberingState(defs);
+    const marker = state.next('2', 0);
+    observe('marker', marker?.meta.markerText ?? null);
+  },
+  check(_plan, observations: ReadonlyArray<Observation>, expected): Verdict {
+    const out = observations.find((o) => o.checkpoint === 'marker')?.value;
+    return differs('marker', 'numStyleLink resolved marker', out, expected) ?? pass;
+  },
+});

@@ -839,6 +839,8 @@ function clausePaginate(assert: Assert): void {
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const IEEE_PAPER_DOCX = join(REPO_ROOT, 'tools/validation/corpus/academic/ieee-two-column-paper.docx');
 const UCL_THESIS_DOCX = join(REPO_ROOT, 'tools/validation/corpus/academic/ucl-thesis-template.docx');
+const IEEE_ACCESS_DOCX = join(REPO_ROOT, 'tools/validation/corpus/academic/ieee-access-template.docx');
+const OFFICEDOWN_THESIS_DOCX = join(REPO_ROOT, 'tools/validation/corpus/academic/officedown-bookdown-thesis.docx');
 
 const DEFAULT_SECT_INNER =
   '<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/>';
@@ -1825,6 +1827,72 @@ function clauseChartDataLabels(assert: Assert): void {
 }
 
 // ---------------------------------------------------------------------------
+// Wave 24 Round 6 clauses (67–68)
+// ---------------------------------------------------------------------------
+
+function clauseNumStyleLink(assert: Assert): void {
+  const lvl = `<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/></w:lvl>`;
+  const numbering = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:numbering ${WML_NS}>
+<w:abstractNum w:abstractNumId="10"><w:numStyleLink w:val="MyListStyle"/></w:abstractNum>
+<w:abstractNum w:abstractNumId="11"><w:styleLink w:val="MyListStyle"/>${lvl}</w:abstractNum>
+<w:abstractNum w:abstractNumId="20"><w:numStyleLink w:val="CyclA"/></w:abstractNum>
+<w:abstractNum w:abstractNumId="21"><w:styleLink w:val="CyclA"/><w:numStyleLink w:val="CyclB"/></w:abstractNum>
+<w:abstractNum w:abstractNumId="22"><w:styleLink w:val="CyclB"/><w:numStyleLink w:val="CyclA"/></w:abstractNum>
+<w:num w:numId="50"><w:abstractNumId w:val="10"/></w:num>
+<w:num w:numId="51"><w:abstractNumId w:val="20"/></w:num>
+</w:numbering>`;
+  const body =
+    `<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="50"/></w:numPr></w:pPr><w:r><w:t>Linked item</w:t></w:r></w:p>` +
+    `<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="51"/></w:numPr></w:pPr><w:r><w:t>Cyclic item</w:t></w:r></w:p>`;
+  const rel = [['rIdNum', NUMBERING_TYPE, 'numbering.xml']] as const;
+  const doc = parseFlow(buildDocxFixture(body, { 'word/numbering.xml': numbering }, [...rel]));
+  const linkedMarker = firstParagraph(doc, headerOf('Linked item'))?.list?.markerText;
+  assert('w:numStyleLink resolves via w:styleLink to concrete levels', linkedMarker === '1.', `got ${linkedMarker}`);
+  const cyclicMarker = firstParagraph(doc, headerOf('Cyclic item'))?.list?.markerText;
+  assert('circular numStyleLink chain guarded (no marker)', cyclicMarker === undefined);
+  assert('cycle guard: re-parse does not throw', !expectThrows(() => parseFlow(buildDocxFixture(body, { 'word/numbering.xml': numbering }, [...rel]))));
+
+  for (const [name, file] of [
+    ['ieee-access-template.docx', IEEE_ACCESS_DOCX],
+    ['officedown-bookdown-thesis.docx', OFFICEDOWN_THESIS_DOCX],
+  ] as const) {
+    const corpus = parseFlow(readFileSync(file));
+    const integrity = computeDocumentIntegrity(corpus);
+    assert(`${name}: corpus parses verified`, integrity.grade === 'verified', `grade=${integrity.grade}`);
+    assert(`${name}: zero warnings`, integrity.warningCount === 0, `warnings=${integrity.warningCount}`);
+  }
+  assertIrSound(doc, assert, 'numStyleLink');
+}
+
+function clauseOmmlBorderBoxPhant(assert: Assert): void {
+  const math =
+    `<m:oMathPara><m:oMath>` +
+    `<m:borderBox><m:borderBoxPr><m:hideTop m:val="1"/><m:hideBot m:val="1"/><m:hideLeft m:val="1"/><m:hideRight m:val="1"/></m:borderBoxPr>` +
+    `<m:e><m:r><m:t>box</m:t></m:r></m:e></m:borderBox>` +
+    `<m:r><m:t>+</m:t></m:r>` +
+    `<m:phant><m:phantPr/><m:e><m:r><m:t>hid</m:t></m:r></m:e></m:phant>` +
+    `<m:r><m:t>+</m:t></m:r>` +
+    `<m:phant><m:phantPr><m:show m:val="1"/></m:phantPr><m:e><m:r><m:t>vis</m:t></m:r></m:e></m:phant>` +
+    `</m:oMath></m:oMathPara>`;
+  const doc = parseFlow(buildDocxFixture(`<w:p>${math}</w:p>`));
+  const node = allInlines(doc).find((n) => n.kind === 'math');
+  const ml = node?.kind === 'math' ? node.mathml : '';
+  const fb = node?.kind === 'math' ? node.fallbackText : '';
+  assert('m:borderBox emits odv-math-box mrow', ml.includes('class="odv-math-box'));
+  assert('hideTop → odv-math-box-notop', ml.includes('odv-math-box-notop'));
+  assert('hideBot → odv-math-box-nobot', ml.includes('odv-math-box-nobot'));
+  assert('hideLeft → odv-math-box-noleft', ml.includes('odv-math-box-noleft'));
+  assert('hideRight → odv-math-box-noright', ml.includes('odv-math-box-noright'));
+  assert('hidden m:phant → mphantom in MathML', ml.includes('<mphantom>'));
+  assert('fallbackText excludes hidden phantom content', fb.includes('box') && fb.includes('vis') && !fb.includes('hid'), fb);
+  const { html, css } = renderDocumentToHtml(doc, { mode: 'reflow' });
+  assert('renderer CSS defines .odv-math-box side rules', css.includes('.odv-math-box {') && css.includes('.odv-math-box-notop'));
+  assert('border-box MathML present in HTML', html.includes('odv-math-box'));
+  assertIrSound(doc, assert, 'OMML borderBox/phant');
+}
+
+// ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
 
@@ -1895,6 +1963,18 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   { id: 'WML-§17.3.1.38.LineNum', specRef: 'ECMA-376 Part 1 §17.3.1.38 & §17.6.7', title: 'w:lnNumType margin line numbers and w:suppressLineNumbers exemption', run: clauseMarginLineNumbers },
   { id: 'WML-§17.4.18', specRef: 'ECMA-376 Part 1 §17.4.18 & §17.3.1.38', title: 'w:tcPr/w:hideMark empty cell collapse and right/center w:tabs flex spacer', run: clauseHideMarkAndTabSpacer },
   { id: 'ChartML-§21.2.2.49', specRef: 'ECMA-376 Part 1 §21.2.2.49', title: 'c:dLbls c:showVal / c:showPercent chart data labels in SVG', run: clauseChartDataLabels },
+  {
+    id: 'WML-§17.9.21',
+    specRef: 'ECMA-376 Part 1 §17.9.21 / §17.9.27',
+    title: 'w:numStyleLink / w:styleLink numbering-style indirection with cycle guard (+ ieee-access & officedown corpus)',
+    run: clauseNumStyleLink,
+  },
+  {
+    id: 'OMML-§22.1.2.11',
+    specRef: 'ECMA-376 Part 1 §22.1.2.11 / §22.1.2.81',
+    title: 'm:borderBox side-hide classes & m:phant visibility / fallbackText',
+    run: clauseOmmlBorderBoxPhant,
+  },
 ];
 
 // ---------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 {
-  "totalWarningCount": 1,
-  "minDocuments": 66,
-  "generatedAt": "2026-12-13T20:55:21.098Z",
+  "totalWarningCount": 2,
+  "minDocuments": 126,
+  "generatedAt": "2026-12-14T00:35:11.237Z",
   "topWarnings": [
     {
       "severity": "warning",

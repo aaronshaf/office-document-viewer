@@ -603,6 +603,25 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   margin: 0.75em 0;
 }
 
+.odv-math-box {
+  display: inline-block;
+  border: 1px solid currentColor;
+  padding: 0.12em 0.28em;
+  border-radius: 1px;
+}
+.odv-math-box-notop {
+  border-top: none;
+}
+.odv-math-box-nobot {
+  border-bottom: none;
+}
+.odv-math-box-noleft {
+  border-left: none;
+}
+.odv-math-box-noright {
+  border-right: none;
+}
+
 .odv-ins {
   background-color: rgba(22, 163, 74, 0.14);
   text-decoration: underline solid #15803d;

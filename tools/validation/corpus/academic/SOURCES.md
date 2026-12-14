@@ -1,86 +1,240 @@
 # Public Academic Corpus: Sources and Attribution
 
-These 43 real-world documents are third-party public files used as **validation fixtures** for the
-ODV parser and renderer. They are not part of the product. Each row names the upstream project,
-its license, and the academic or Office features the file exercises.
+These **103** real-world documents under `tools/validation/corpus/academic/` (plus `tools/validation/corpus/papaja-apa-manuscript.docx` one level up) are third-party public files used as **validation fixtures** for the ODV parser and renderer. They are not part of the product. Each section names the upstream project, its license, and the features the files exercise.
 
-Scoring for these files is done by `tools/validation/src/oracle/runOracle.ts` (LibreOffice
-oracle) and `tools/validation/src/coverage/runCoverage.ts` (IR coverage).
+Scoring: `tools/validation/src/oracle/runOracle.ts` (LibreOffice oracle) and `tools/validation/src/coverage/runCoverage.ts` (IR coverage). Multilingual / RTL / CJK / exotic regressions: `tools/validation/tests/corpusConservation.test.ts`.
 
-## Inventory
+## `drkashifkhattak81-boop/Academic-Publishing-Toolkit` (MIT)
 
-| File | Format | Upstream repo / author | License & attribution | Academic features exercised |
-|---|---|---|---|---|
-| `ucl-thesis-template.docx` | DOCX | `opavon/ThesisTemplate` (`Thesis_and_Cover_Template.docx`), Oriol Pavon Arocas | CC BY-NC-SA 4.0 | Real Word 365 UCL thesis template: 21 sections, cover page, table of contents, chapters, appendices |
-| `bme-engineering-thesis.docx` | DOCX | `ftsrg-edu/thesis-template-word` (`thesis.docx`), BME-VIK | Public university thesis template (see upstream repo for license terms) | Engineering thesis: figures, tables, comments, footnotes, heading hierarchy, table of contents |
-| `libreoffice-thesis.odt` | ODT | `moritz89/libreoffice-thesis` (`Thesis Template.odt`) | Public LibreOffice Writer thesis template (see upstream repo for license terms) | Multi-section ODT thesis: figures, heading hierarchy, tables |
-| `pandoc-zotero-citations.docx` | DOCX | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | Zotero field citations |
-| `pandoc-mendeley-citations.docx` | DOCX | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | Mendeley field citations |
-| `pandoc-notes.docx` | DOCX | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | Footnotes and endnotes |
-| `pandoc-sdt-in-footnote.docx` | DOCX | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | Structured document tag (content control) inside a footnote |
-| `pandoc-comments.docx` | DOCX | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | Inline comments |
-| `pandoc-track-changes-move.docx` | DOCX | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | Tracked moves |
-| `pandoc-cross-reference.docx` | DOCX | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | Cross-references |
-| `pandoc-table-header-rowspan.docx` | DOCX | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | Multi-row table header spans |
-| `pandoc-table-gridbefore.docx` | DOCX | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | Table rows with `gridBefore` offsets |
-| `pandoc-image-textbox-caption.docx` | DOCX | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | Image with textbox caption |
-| `pandoc-lists-level-override.docx` | DOCX | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | List level overrides |
-| `pandoc-dir-bdo-ruby.docx` | DOCX | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | Bidirectional text (BDO/dir) and ruby annotations |
-| `pandoc-footnote.odt` | ODT | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | ODT footnotes |
-| `pandoc-endnote.odt` | ODT | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | ODT endnotes |
-| `pandoc-formula.odt` | ODT | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | ODT MathML formula |
-| `pandoc-lecture-speaker-notes.pptx` | PPTX | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | Themed lecture deck with speaker notes |
-| `pandoc-lecture-images.pptx` | PPTX | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | Themed lecture deck with images |
-| `pandoc-lecture-endnotes.pptx` | PPTX | `jgm/pandoc` test fixtures | GPL-2.0-or-later (validation use only) | Themed lecture deck with slide endnotes |
+Journal and conference Word templates (IEEE, Elsevier, Nature, PLOS, MDPI).
 
-## LibreOffice/core fixtures (MPL-2.0)
+| File | Features exercised |
+|---|---|
+| `ieee-transactions-two-column.docx` | IEEE Transactions two-column layout, headings, equations, footnotes |
+| `ieee-access-template.docx` | IEEE Access open-access template (`w:numStyleLink` / publishing styles) |
+| `elsevier-single-column.docx` | Elsevier single-column article shell |
+| `nature-scientific-reports.docx` | Nature Scientific Reports template |
+| `plos-one-template.docx` | PLOS ONE template with tables, figures, OMML |
+| `mdpi-sensors-template.docx` | MDPI Sensors journal template |
 
-These 22 files are test fixtures from the `LibreOffice/core` project, licensed under the
-Mozilla Public License 2.0 (MPL-2.0). The `lo-*.docx` files come from
-`sw/qa/extras/ooxmlexport/data/` (Writer OOXML export tests). The `lo-*.odp` files come from
-`sd/qa/unit/data/odp/` (Impress unit tests). Each is used only as a validation input.
+## `jackieyyang/ntu-dissertation-template` (MIT)
 
-| File | Format | Upstream repo / author | License & attribution | Academic features exercised |
-|---|---|---|---|---|
-| `lo-equation-scientific-numbering.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | OMML scientific equations with equation numbering |
-| `lo-equation-captions.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Equation captions (caption fields attached to display equations) |
-| `lo-math-accents.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | OMML math accents (hats, bars, tildes over symbols) |
-| `lo-math-delimiters.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | OMML delimiters (parentheses, brackets, braces, absolute value) |
-| `lo-math-escaping.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | OMML character escaping inside equations |
-| `lo-table-captions.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Table captions |
-| `lo-footnote.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Footnotes |
-| `lo-slides-16-9.odp` | ODP | `LibreOffice/core` (`sd/qa/unit/data/odp/`), LibreOffice contributors | MPL-2.0 | 16:9 widescreen slide size |
-| `lo-slides-background.odp` | ODP | `LibreOffice/core` (`sd/qa/unit/data/odp/`), LibreOffice contributors | MPL-2.0 | Slide and page backgrounds |
-| `lo-slides-table-fill.odp` | ODP | `LibreOffice/core` (`sd/qa/unit/data/odp/`), LibreOffice contributors | MPL-2.0 | Table cell fill colours |
-| `lo-slides-cellspan.odp` | ODP | `LibreOffice/core` (`sd/qa/unit/data/odp/`), LibreOffice contributors | MPL-2.0 | Merged table cells (cell spans) |
-| `lo-slides-svg-image.odp` | ODP | `LibreOffice/core` (`sd/qa/unit/data/odp/`), LibreOffice contributors | MPL-2.0 | Embedded SVG image |
-| `lo-docx-chart.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Native OOXML column/bar chart (`word/charts/chart1.xml`, 3 series) |
-| `lo-docx-chart-prop.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | OOXML chart with legend & plot properties (`word/charts/chart1.xml`, 3 series) |
-| `lo-docx-embedded-chart.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Legacy OLE embedded chart object (`w:object` + `.emf` preview) |
-| `lo-docx-groupshape-textbox.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | DrawingML `wpg:wgp` grouped textboxes |
-| `lo-docx-groupshape-picture.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Grouped picture drawing (`wpc` fallback) |
-| `lo-docx-groupshape-sdt.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | DrawingML `wpg:wgp` grouped shapes containing `w:sdt` content controls |
-| `lo-docx-btlr-textbox.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Bottom-to-top (`btLr`) vertical text textbox |
-| `lo-docx-page-borders.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | A4 page setup with `w:pgBorders` page borders |
-| `lo-docx-column-break.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Multi-column layout with `<w:br w:type="column"/>` column breaks |
-| `lo-docx-toc.docx` | DOCX | `LibreOffice/core` (`sw/qa/extras/ooxmlexport/data/`), LibreOffice contributors | MPL-2.0 | Word TOC field with internal cross-reference hyperlinks |
+| File | Features exercised |
+|---|---|
+| `ntu-dissertation-bilingual.docx` | Bilingual English + Chinese (CJK) dissertation; diagram labels |
+
+## `davidgohel/officedown` (MIT)
+
+| File | Features exercised |
+|---|---|
+| `officedown-bookdown-thesis.docx` | Bookdown academic thesis with `w:numStyleLink` / `w:styleLink` numbering styles |
+
+## `davidgohel/officer` (MIT)
+
+| File | Features exercised |
+|---|---|
+| `officer-complex-table.docx` | Complex Word tables from R officer |
+| `officer-multilevel-lists.docx` | Deep multi-level list numbering |
+| `officer-peer-comments.docx` | Comments and review markup |
+
+## `crsh/papaja` (MIT) — `tools/validation/corpus/papaja-apa-manuscript.docx`
+
+| File | Features exercised |
+|---|---|
+| `../papaja-apa-manuscript.docx` | APA journal manuscript with 25 OMML equations and 30+ DOI citations |
+
+## `utlis/llls_depp-thesis_template` (public university template)
+
+University of Tokyo Graduate School of Education — Japanese Master's thesis.
+
+| File | Features exercised |
+|---|---|
+| `utokyo-master-thesis-ja.docx` | Japanese thesis: CJK body text, footnotes, figures |
+
+## `kaityo256/master_thesis` (CC-BY-4.0)
+
+| File | Features exercised |
+|---|---|
+| `jp-master-thesis-abstract.docx` | Japanese Master's thesis abstract (CJK) |
+
+## `maehr/academic-pandoc-template` (MIT)
+
+| File | Features exercised |
+|---|---|
+| `maehr-academic-thesis.docx` | Large academic thesis (~10k words, 189 headings) |
+
+## `mwilliamson/mammoth.js` (BSD-2-Clause)
+
+| File | Features exercised |
+|---|---|
+| `mammoth-iso-strict.docx` | ISO/IEC 29500 Strict OOXML sample |
+
+## `OpenXmlDev/Open-Xml-PowerTools` (MIT)
+
+Real Microsoft Word exports: Hebrew RTL, complicated layout, symbols, charts, tabs.
+
+| File | Features exercised |
+|---|---|
+| `oxpt-hebrew-01.docx` | Hebrew RTL body text |
+| `oxpt-hebrew-02.docx` | Hebrew RTL paragraphs and lists |
+| `oxpt-rtl-table.docx` | RTL table with Hebrew content |
+| `oxpt-complicated-layout.docx` | Multi-column and complex section layout |
+| `oxpt-conflicting-borders.docx` | Conflicting table/paragraph borders |
+| `oxpt-symbols.docx` | Symbol font (`w:sym`) runs |
+| `oxpt-chart.docx` | Embedded native ChartML |
+| `oxpt-tabs.docx` | Custom tab stops and leaders |
+
+## `apache/poi` (Apache-2.0)
+
+| File | Features exercised |
+|---|---|
+| `poi-rtl.docx` | Arabic RTL paragraphs |
+| `poi-unicode-header-footer.docx` | Unicode in headers and footers |
+| `poi-table-footnotes.docx` | Footnotes in tables |
+| `poi-three-col-head-foot.docx` | Three-column headers/footers |
+
+## `apache/tika` (Apache-2.0)
+
+| File | Features exercised |
+|---|---|
+| `tika-smartart-diagram.docx` | SmartArt diagram relationships |
+| `tika-endnote-table.docx` | Large endnote table (~10k words) |
+| `tika-custom-props.docx` | `docProps/custom.xml` properties |
+| `tika-table-in-run.docx` | Table nested inside a run |
+
+## `docling-project/docling` (MIT)
+
+| File | Features exercised |
+|---|---|
+| `docling-east-asian-lists.docx` | East Asian list numbering |
+| `docling-table-equations.docx` | OMML equations inside tables |
+| `docling-multi-omml.docx` | Multiple display equations |
+| `docling-symbol-glyphs.docx` | Symbol glyphs and special characters |
+| `docling-sdt-table-cells.docx` | SDT (content control) in table cells |
+| `docling-iso-strict.docx` | ISO Strict OOXML |
+
+## `Unstructured-IO/unstructured` (Apache-2.0)
+
+| File | Features exercised |
+|---|---|
+| `unstructured-jagged-table.docx` | Jagged tables with incomplete rows |
+
+## `plutext/docx4j` (Apache-2.0)
+
+| File | Features exercised |
+|---|---|
+| `docx4j-arabic-align.docx` | Arabic RTL paragraph alignment |
+| `docx4j-arabic-numbering.docx` | Arabic numbering formats |
+| `docx4j-bidi-word365.docx` | Word 365 BiDi settings |
+
+## `LibreOffice/core` (MPL-2.0)
+
+Writer OOXML export fixtures (`sw/qa/extras/ooxmlexport/data/`) unless noted. Impress fixtures from `sd/qa/unit/data/odp/`.
+
+### RTL, Hebrew, Japanese
+
+| File | Features exercised |
+|---|---|
+| `lo-rtl-table.docx` | RTL table direction |
+| `lo-rtl-para-align.docx` | RTL paragraph alignment |
+| `lo-rtl-footnote.docx` | RTL footnotes |
+| `lo-rtl-bidi.docx` | BiDi runs and embedding |
+| `lo-rtl-gutter.docx` | Gutter margins for binding |
+| `lo-japanese-cjk-list.docx` | Japanese CJK list numbering |
+| `lo-hebrew-rtl-list.docx` | Hebrew RTL lists |
+
+### Exotic layout & math
+
+| File | Features exercised |
+|---|---|
+| `lo-exotic-multicol-rule.docx` | Multi-column section rule |
+| `lo-exotic-floating-table-math.docx` | Floating table with OMML |
+| `lo-exotic-shape-in-floattable.docx` | Shapes inside floating tables |
+| `lo-exotic-rotated-textframe.docx` | Rotated DrawingML text frames |
+| `lo-exotic-vertical-text.docx` | Vertical text direction |
+| `lo-exotic-mce-nested.docx` | Nested `mc:AlternateContent` |
+| `lo-exotic-math-vertical-stacks.docx` | Vertical equation stacks |
+| `lo-exotic-multicol-index.docx` | Multi-column index layout |
+| `lo-exotic-dropcap-numbered.docx` | Numbered drop caps |
+| `lo-exotic-dropcap-sdt.docx` | Drop caps in SDTs |
+
+### Equations, tables, charts (LibreOffice)
+
+| File | Features exercised |
+|---|---|
+| `lo-equation-scientific-numbering.docx` | OMML with equation numbering |
+| `lo-equation-captions.docx` | Equation captions |
+| `lo-math-accents.docx` | Math accents |
+| `lo-math-delimiters.docx` | Delimiters |
+| `lo-math-escaping.docx` | Character escaping in OMML |
+| `lo-table-captions.docx` | Table captions |
+| `lo-footnote.docx` | Footnotes |
+| `lo-docx-chart.docx` | Native column/bar chart |
+| `lo-docx-chart-prop.docx` | Chart legend and plot properties |
+| `lo-docx-embedded-chart.docx` | OLE embedded chart + EMF preview |
+| `lo-docx-groupshape-textbox.docx` | `wpg:wgp` grouped textboxes |
+| `lo-docx-groupshape-picture.docx` | Grouped picture (`wpc` fallback) |
+| `lo-docx-groupshape-sdt.docx` | Grouped shapes with `w:sdt` |
+| `lo-docx-btlr-textbox.docx` | Bottom-to-top vertical textbox |
+| `lo-docx-page-borders.docx` | `w:pgBorders` |
+| `lo-docx-column-break.docx` | Column breaks |
+| `lo-docx-toc.docx` | TOC field with internal hyperlinks |
+
+### Impress (`lo-slides-*.odp`)
+
+| File | Features exercised |
+|---|---|
+| `lo-slides-16-9.odp` | 16:9 slide size |
+| `lo-slides-background.odp` | Slide backgrounds |
+| `lo-slides-table-fill.odp` | Table cell fills |
+| `lo-slides-cellspan.odp` | Merged table cells |
+| `lo-slides-svg-image.odp` | Embedded SVG |
+
+## `jgm/pandoc` (GPL-2.0-or-later)
+
+Test fixtures from the Pandoc suite (validation input only).
+
+| File | Features exercised |
+|---|---|
+| `pandoc-unicode-multilingual.docx` | Mixed scripts and Unicode |
+| `pandoc-zotero-citations.docx` | Zotero citations |
+| `pandoc-mendeley-citations.docx` | Mendeley citations |
+| `pandoc-notes.docx` | Footnotes and endnotes |
+| `pandoc-sdt-in-footnote.docx` | SDT inside a footnote |
+| `pandoc-comments.docx` | Comments |
+| `pandoc-track-changes-move.docx` | Tracked moves |
+| `pandoc-cross-reference.docx` | Cross-references |
+| `pandoc-table-header-rowspan.docx` | Multi-row table headers |
+| `pandoc-table-gridbefore.docx` | `gridBefore` table rows |
+| `pandoc-image-textbox-caption.docx` | Image with textbox caption |
+| `pandoc-lists-level-override.docx` | List level overrides |
+| `pandoc-dir-bdo-ruby.docx` | `dir`/`bdo` and ruby |
+| `pandoc-footnote.odt` | ODT footnotes |
+| `pandoc-endnote.odt` | ODT endnotes |
+| `pandoc-formula.odt` | ODT MathML |
+| `pandoc-lecture-speaker-notes.pptx` | Speaker notes |
+| `pandoc-lecture-images.pptx` | Slide images |
+| `pandoc-lecture-endnotes.pptx` | Slide endnotes |
+
+## Other thesis / showcase templates
+
+| File | Upstream | License | Features exercised |
+|---|---|---|---|
+| `ucl-thesis-template.docx` | `opavon/ThesisTemplate` | CC BY-NC-SA 4.0 | UCL Word thesis: TOC, Roman footers, chapters |
+| `bme-engineering-thesis.docx` | `ftsrg-edu/thesis-template-word` | See upstream | Engineering thesis: figures, comments, footnotes |
+| `libreoffice-thesis.odt` | `moritz89/libreoffice-thesis` | See upstream | Multi-section ODT thesis |
+| `ieee-two-column-paper.docx` | ODV synthetic IEEE paper (`tools/validation/src/synthetic/ieeePaper.ts`) | Project-owned | Continuous two-column IEEE layout gate (ECMA clause 30) |
 
 ## Licensing notes
 
-- **`lo-*` fixtures** come from `LibreOffice/core` under MPL-2.0. MPL-2.0 is file-level copyleft: the
-  files stay under MPL-2.0 and any modified copies must remain available under MPL-2.0. They are used
-  only as validation inputs.
-
-- **`ucl-thesis-template.docx`** is licensed CC BY-NC-SA 4.0: attribution is required, commercial
-  use is not permitted, and derivatives must share alike. It is kept here for validation only.
-- **`pandoc-*` fixtures** come from the `jgm/pandoc` test suite under GPL-2.0-or-later. They are
-  used strictly as parser validation inputs and are not incorporated into ODV source code.
+- **`lo-*` fixtures** — MPL-2.0 file-level copyleft; used only as validation inputs.
+- **`ucl-thesis-template.docx`** — CC BY-NC-SA 4.0 (non-commercial); validation only.
+- **`pandoc-*` fixtures** — GPL-2.0-or-later; not incorporated into ODV source.
 - Files in this directory are third-party material. Do not treat them as project-owned assets.
 
 ## Showcase copies
 
-Seven of these files are also copied to `apps/viewer/public/test-documents/` so they can be opened
-in the viewer:
+Seven files are also copied to `apps/viewer/public/test-documents/` for manual viewing:
 
 - `ucl-thesis-template.docx`
 - `bme-engineering-thesis.docx`

@@ -125,12 +125,21 @@ export function resolvePartTarget(sourcePart: string, target: string): string {
   return segments.join('/');
 }
 
+/**
+ * Defense in depth for a percent-decoded part path: `resolvePartTarget` already normalized the raw spelling, but
+ * decoding can reintroduce what it removed (`%2e%2e`, `%2f`, `%00`, `%5c`). Such a spelling is never looked up.
+ */
+function isSafeDecodedPath(decoded: string): boolean {
+  const path = decoded.replace(/\\/g, '/');
+  return !decoded.includes('\0') && !path.startsWith('/') && !/^[a-zA-Z]:/.test(path) && !path.split('/').includes('..');
+}
+
 /** Resolves a target and prefers the percent-decoded spelling if only that exists in the archive. */
 export function resolvePartTargetInArchive(archive: Archive, sourcePart: string, target: string): string {
   const raw = resolvePartTarget(sourcePart, target);
   if (hasPart(archive, raw)) return raw;
   const decoded = safeDecode(raw);
-  if (decoded !== raw && hasPart(archive, decoded)) return decoded;
+  if (decoded !== raw && isSafeDecodedPath(decoded) && hasPart(archive, decoded)) return decoded;
   return raw;
 }
 

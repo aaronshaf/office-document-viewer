@@ -23,18 +23,13 @@ const CHART_ELEMENT_KIND: Readonly<Record<string, ChartKind | 'bar-or-column'>> 
 
 /** CT_Boolean (§21.2.2): a present element with no `@val` is true; `0` / `false` is false. */
 function chartBool(el: XmlElement | undefined): boolean {
-  if (el === undefined) return false;
-  const raw = getAttr(el, null, 'val');
-  if (raw === undefined) return true;
-  const v = raw.trim().toLowerCase();
-  return v !== '0' && v !== 'false';
+  const raw = el === undefined ? undefined : getAttr(el, null, 'val');
+  return el !== undefined && (raw === undefined || !['0', 'false'].includes(raw.trim().toLowerCase()));
 }
 
 /** `c:dLbls` (§21.2.2.49) shows value or percent labels, and is not suppressed by a sibling `c:delete`. */
 function dLblsShowValues(dLbls: XmlElement | undefined): boolean {
-  if (dLbls === undefined) return false;
-  if (chartBool(cChild(dLbls, 'delete'))) return false;
-  return chartBool(cChild(dLbls, 'showVal')) || chartBool(cChild(dLbls, 'showPercent'));
+  return !chartBool(cChild(dLbls, 'delete')) && (chartBool(cChild(dLbls, 'showVal')) || chartBool(cChild(dLbls, 'showPercent')));
 }
 
 export interface ChartMeta {
@@ -86,32 +81,28 @@ function toText(raw: string): string {
   return raw.trim();
 }
 
-/** Resolves a `c:cat` / `c:val` / `c:xVal` / `c:yVal` holder to its cached cells. */
-function cacheOf(holder: XmlElement | undefined): { cache: XmlElement | undefined; numeric: boolean } {
-  if (holder === undefined) return { cache: undefined, numeric: false };
+/** Resolves a `c:cat` / `c:val` / `c:xVal` / `c:yVal` holder to its cached cells; the first spelling present wins, in this order. */
+function cacheOf(holder: XmlElement | undefined): XmlElement | undefined {
+  if (holder === undefined) return undefined;
   const strRef = cChild(holder, 'strRef');
-  if (strRef !== undefined) return { cache: cChild(strRef, 'strCache'), numeric: false };
+  if (strRef !== undefined) return cChild(strRef, 'strCache');
   const numRef = cChild(holder, 'numRef');
-  if (numRef !== undefined) return { cache: cChild(numRef, 'numCache'), numeric: true };
+  if (numRef !== undefined) return cChild(numRef, 'numCache');
   const strLit = cChild(holder, 'strLit');
-  if (strLit !== undefined) return { cache: strLit, numeric: false };
+  if (strLit !== undefined) return strLit;
   const numLit = cChild(holder, 'numLit');
-  if (numLit !== undefined) return { cache: numLit, numeric: true };
+  if (numLit !== undefined) return numLit;
   const multi = cChild(holder, 'multiLvlStrRef');
-  if (multi !== undefined) {
-    // Multi-level categories: the first `c:lvl` is the innermost (leaf) level.
-    const lvl = cChild(cChild(multi, 'multiLvlStrCache'), 'lvl');
-    return { cache: lvl, numeric: false };
-  }
-  return { cache: undefined, numeric: false };
+  // Multi-level categories: the first `c:lvl` is the innermost (leaf) level.
+  return multi === undefined ? undefined : cChild(cChild(multi, 'multiLvlStrCache'), 'lvl');
 }
 
 function readStrings(holder: XmlElement | undefined): string[] {
-  return readPoints(cacheOf(holder).cache, toText, '');
+  return readPoints(cacheOf(holder), toText, '');
 }
 
 function readNumbers(holder: XmlElement | undefined): number[] {
-  return readPoints(cacheOf(holder).cache, toNumber, 0);
+  return readPoints(cacheOf(holder), toNumber, 0);
 }
 
 function seriesName(ser: XmlElement, index: number): string {
@@ -196,7 +187,8 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
   let showDataLabels = false;
 
   for (const el of childElements(plotArea, NS.c)) {
-    const mapped = CHART_ELEMENT_KIND[el.localName];
+    // Own properties only: a hostile `c:constructor` / `c:toString` must not resolve through Object.prototype.
+    const mapped = Object.hasOwn(CHART_ELEMENT_KIND, el.localName) ? CHART_ELEMENT_KIND[el.localName] : undefined;
     if (mapped === undefined) continue;
     const kind: ChartKind =
       mapped === 'bar-or-column' ? (getAttr(cChild(el, 'barDir'), null, 'val') === 'bar' ? 'bar' : 'column') : mapped;

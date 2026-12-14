@@ -301,9 +301,24 @@ class Converter {
         return { ml: tag(top ? 'mover' : 'munder', b.ml + mo(chr)), tx: b.tx };
       }
       case 'box':
-      case 'borderBox':
-      case 'phant':
         return this.arg(mChild(el, 'e'), d);
+      case 'borderBox': {
+        // ECMA-376 §22.1.2.11 (m:borderBox): a box whose individual edges may be hidden via m:borderBoxPr.
+        const pr = mChild(el, 'borderBoxPr');
+        const inner = this.arg(mChild(el, 'e'), d);
+        const classes = ['odv-math-box'];
+        if (onOff(pr, 'hideTop')) classes.push('odv-math-box-notop');
+        if (onOff(pr, 'hideBot')) classes.push('odv-math-box-nobot');
+        if (onOff(pr, 'hideLeft')) classes.push('odv-math-box-noleft');
+        if (onOff(pr, 'hideRight')) classes.push('odv-math-box-noright');
+        return { ml: tag('mrow', inner.ml, ` class="${classes.join(' ')}"`), tx: inner.tx };
+      }
+      case 'phant': {
+        // ECMA-376 §22.1.2.81 (m:phant) / §22.1.2.98 (m:show): hidden unless m:show is explicitly on.
+        const inner = this.arg(mChild(el, 'e'), d);
+        if (onOff(mChild(el, 'phantPr'), 'show')) return inner;
+        return { ml: tag('mphantom', inner.ml), tx: '' };
+      }
       case 'func': {
         const name = this.arg(mChild(el, 'fName'), d);
         const arg = this.arg(mChild(el, 'e'), d);

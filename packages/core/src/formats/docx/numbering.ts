@@ -77,6 +77,9 @@ export function parseNumbering(xml: string, theme: Theme | undefined, part = 'wo
   const abstractNums = new Map<string, AbstractNum>();
   const nums = new Map<string, NumInstance>();
 
+  const styleLinkToAbs = new Map<string, string>();
+  const numStyleLinks = new Map<string, string>();
+
   for (const abs of wChildren(root, 'abstractNum')) {
     const id = wAttr(abs, 'abstractNumId');
     if (id === undefined) continue;
@@ -85,7 +88,30 @@ export function parseNumbering(xml: string, theme: Theme | undefined, part = 'wo
       const parsed = parseLevel(lvl, theme);
       if (parsed) levels.set(parsed.ilvl, parsed);
     }
+    const styleLink = wVal(wChild(abs, 'styleLink'));
+    if (styleLink !== undefined && styleLink !== '') styleLinkToAbs.set(styleLink, id);
+    const numStyleLink = wVal(wChild(abs, 'numStyleLink'));
+    if (numStyleLink !== undefined && numStyleLink !== '') numStyleLinks.set(id, numStyleLink);
     abstractNums.set(id, { id, levels });
+  }
+
+  // §17.9.21 w:numStyleLink / §17.9.27 w:styleLink: resolve numbering-style indirection with cycle guard.
+  for (const [id, styleName] of numStyleLinks) {
+    const abs = abstractNums.get(id);
+    if (abs === undefined || abs.levels.size > 0) continue;
+    const visited = new Set<string>([id]);
+    let curStyle: string | undefined = styleName;
+    while (curStyle !== undefined) {
+      const targetId = styleLinkToAbs.get(curStyle);
+      if (targetId === undefined || visited.has(targetId)) break;
+      visited.add(targetId);
+      const target = abstractNums.get(targetId);
+      if (target !== undefined && target.levels.size > 0) {
+        abstractNums.set(id, { id, levels: target.levels });
+        break;
+      }
+      curStyle = numStyleLinks.get(targetId);
+    }
   }
 
   for (const num of childElements(root, NS.w, 'num')) {

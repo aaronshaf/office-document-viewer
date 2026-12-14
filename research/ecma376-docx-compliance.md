@@ -1,6 +1,6 @@
 # ECMA-376 / ISO 29500 DOCX compliance matrix
 
-Living reference for the **66 executable conformance clauses** in `tools/validation/src/spec/runSpecCompliance.ts` (`pnpm validate:spec`). Each clause is a synthetic or corpus fixture parsed with `@office-document-viewer/core`, IR-checked, and (where noted) rendered with `@office-document-viewer/renderer`. Round 6 adds `w:em` emphasis marks, `w:kern` thresholds, `w:wordWrap`, margin line numbers with `w:suppressLineNumbers`, `w:hideMark` cell collapse, leaderless right-tab flex spacers, and ChartML `c:dLbls` value/percent labels. Earlier rounds include numbering-style binding, language tags, tooltips, RTL tables, row revisions, section parity breaks, border spacing/shadow, SYMBOL/IF fields, per-field Roman page numbers, plus corrected **print-vs-web** `w:webHidden` semantics (TOC page numbers visible in `page-sheet` / paginated layout).
+Living reference for the **68 executable conformance clauses** in `tools/validation/src/spec/runSpecCompliance.ts` (`pnpm validate:spec`). Each clause is a synthetic or corpus fixture parsed with `@office-document-viewer/core`, IR-checked, and (where noted) rendered with `@office-document-viewer/renderer`. Round 6 adds `w:numStyleLink` / `w:styleLink` numbering indirection (clause 67), OMML `m:borderBox` / `m:phant` (clause 68), `w:em` emphasis marks, `w:kern`, `w:wordWrap`, margin line numbers with `w:suppressLineNumbers`, `w:hideMark` cell collapse, leaderless right-tab flex spacers, ChartML `c:dLbls` labels, and a **95-DOCX** multilingual corpus regression gate (Hebrew, Arabic RTL, Japanese/CJK, exotic layouts). Earlier rounds include numbering-style binding, language tags, tooltips, RTL tables, row revisions, section parity breaks, border spacing/shadow, SYMBOL/IF fields, per-field Roman page numbers, plus corrected **print-vs-web** `w:webHidden` semantics (TOC page numbers visible in `page-sheet` / paginated layout).
 
 ## Executable clause index
 
@@ -72,11 +72,16 @@ Living reference for the **66 executable conformance clauses** in `tools/validat
 | 64 | `WML-§17.3.1.38.LineNum` | Part 1 §17.3.1.38 & §17.6.7 | `w:lnNumType` margin numbers (`odv-line-numbered`, `data-line-number`) + `w:suppressLineNumbers` + copy-safe `::before` | `packages/core/src/formats/docx/styles.ts`, `sections.ts`, `packages/renderer/src/html.ts`, `css.ts` |
 | 65 | `WML-§17.4.18` | Part 1 §17.4.18 & §17.3.1.38 | `w:tcPr/w:hideMark` empty cell collapse (`odv-cell-hide-mark`, no `<br />`) + right `w:tabs` `.odv-tab-spacer` without leader | `packages/core/src/formats/docx/table.ts`, `packages/renderer/src/html.ts`, `css.ts` |
 | 66 | `ChartML-§21.2.2.49` | Part 1 §21.2.2.49 | `c:dLbls` `c:showVal` / `c:showPercent` → `ChartNode.showDataLabels` + `.odv-chart-data-label` in SVG | `packages/core/src/formats/docx/chart.ts`, `packages/renderer/src/charts.ts` |
+| 67 | `WML-§17.9.21` | Part 1 §17.9.21 / §17.9.27 | `w:numStyleLink` → `w:styleLink` numbering-style indirection with cycle guard; `ieee-access-template.docx` & `officedown-bookdown-thesis.docx` verified | `packages/core/src/formats/docx/numbering.ts`, corpus `tools/validation/corpus/academic/` |
+| 68 | `OMML-§22.1.2.11` | Part 1 §22.1.2.11 / §22.1.2.81 | `m:borderBox` → `mrow.odv-math-box` + side-hide classes & CSS; `m:phant` → `<mphantom>` hidden unless `m:show` | `packages/core/src/formats/docx/math.ts`, `packages/renderer/src/css.ts` |
 
 ## Formal verification & mutation audit
 
 | Surface | Mutation / property score | Notes |
 |---------|---------------------------|-------|
+| `packages/core/src/archive/opc.ts` | **183/183 (100%)** | `136` oracle tests, `0` gaps, `0` unowned |
+| `packages/core/src/formats/docx/chart.ts` | **279/280 (99.6%)** | `102` oracle tests, `0` unowned |
+| `packages/core/src/archive/zip.ts` | **112/114 (98.2%)** | `137` oracle tests, `0` unowned |
 | `packages/core/src/formats/docx/sections.ts` | **293/293 (100%)** | `56` oracle tests, `0` gaps, `0` unowned |
 | `packages/core/src/security/sanitize.ts` | **91/91 (100%)** | `81` oracle tests, `0` gaps, `0` unowned |
 | `packages/core/src/formats/docx/numbering.ts` | **286/286 (100%)** | Spock + oracle-backed level formats |
@@ -87,8 +92,8 @@ Living reference for the **66 executable conformance clauses** in `tools/validat
 | `packages/core/src/formats/docx/styles.ts` | **16 known gaps** | Mostly theme tint edge cases & legacy VML style bridges |
 | Spock models | **7/7** | `specs/load_coordinator`, `specs/paginator`, `specs/asset_registry` (+ trace harness) |
 | Tear concurrency | **80/80** passes @ 40 runs (precommit) / 500 (nightly) | `coordinator.tear.ts`, `assets.tear.ts` |
-| Document corpus gate | **66** documents min (`tools/validation/coverage/baseline.json`) | `pnpm validate:coverage` |
-| Corpus text conservation | **35** `.docx` files ≥ **98%** word recall (`page-sheet`) | `tools/validation/tests/corpusConservation.test.ts` |
+| Document corpus gate | **126** documents min (`tools/validation/coverage/baseline.json`) | `pnpm validate:coverage` |
+| Corpus text conservation | **95** `.docx` files ≥ **98%** word recall (`page-sheet`) | `tools/validation/tests/corpusConservation.test.ts` |
 | LibreOffice oracle | **40** scored DOCX fixtures | `pnpm validate:oracle` nightly / validation-area nightly |
 
 CI: `validate:spec` runs on changes to **core**, **paginator**, **renderer**, or **validation** (`tools/validation/src/ci/runAffected.ts`).

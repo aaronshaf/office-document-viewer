@@ -1,12 +1,15 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
   type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type SyntheticEvent,
 } from 'react';
 import {
   computeDocumentIntegrity,
@@ -422,6 +425,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const inspectorButtonRef = useRef<HTMLButtonElement>(null);
   const displayMenuButtonRef = useRef<HTMLButtonElement>(null);
   const displayPopoverRef = useRef<HTMLDivElement>(null);
+  const shortcutsDialogRef = useRef<HTMLDialogElement>(null);
+  const shortcutsPreviouslyFocusedRef = useRef<HTMLElement | null>(null);
   const presentButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarTabRefs = useRef<Partial<Record<SidebarTab, HTMLButtonElement | null>>>({});
 
@@ -469,6 +474,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const [presentationOpen, setPresentationOpen] = useState(false);
   const [presentationNotesOpen, setPresentationNotesOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const shortcutsDialogTitleId = useId();
   const [selectionStats, setSelectionStats] = useState<SelectionStats | null>(null);
   const [selectionCopyState, setSelectionCopyState] = useState<SelectionCopyState>('idle');
   const [focusedWidth, setFocusedWidth] = useState(false);
@@ -819,7 +826,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     if (!stage || doc.kind !== 'flow') {
       return undefined;
     }
-    const onClick = (event: MouseEvent) => {
+    const onClick = (event: globalThis.MouseEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) {
         return;
@@ -1426,27 +1433,170 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     }
   };
 
+  useEffect(() => {
+    if (!shortcutsOpen) {
+      return undefined;
+    }
+    const dialog = shortcutsDialogRef.current;
+    if (!dialog) {
+      return undefined;
+    }
+
+    shortcutsPreviouslyFocusedRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!dialog.open) {
+      if (typeof dialog.showModal === 'function') {
+        dialog.showModal();
+      } else {
+        dialog.setAttribute('open', '');
+      }
+    }
+
+    return () => {
+      if (dialog.open) {
+        dialog.close();
+      }
+      const previouslyFocused = shortcutsPreviouslyFocusedRef.current;
+      requestAnimationFrame(() => {
+        if (previouslyFocused?.isConnected) {
+          previouslyFocused.focus();
+        }
+      });
+    };
+  }, [shortcutsOpen]);
+
+  const handleShortcutsDialogClick = useCallback((event: ReactMouseEvent<HTMLDialogElement>) => {
+    const dialog = shortcutsDialogRef.current;
+    if (!dialog) {
+      return;
+    }
+    if (event.target === dialog) {
+      setShortcutsOpen(false);
+      return;
+    }
+    const rect = dialog.getBoundingClientRect();
+    const { clientX, clientY } = event;
+    if (
+      clientX < rect.left ||
+      clientX > rect.right ||
+      clientY < rect.top ||
+      clientY > rect.bottom
+    ) {
+      setShortcutsOpen(false);
+    }
+  }, []);
+
+  const handleShortcutsDialogCancel = useCallback((event: SyntheticEvent<HTMLDialogElement>) => {
+    event.preventDefault();
+    setShortcutsOpen(false);
+  }, []);
+
   // Global keyboard shortcuts: Cmd/Ctrl+F, Escape for Inspector, and presentation slide navigation.
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      const isEditable =
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        target?.isContentEditable === true;
+      const modifierActive = event.ctrlKey || event.metaKey || event.altKey;
+
       if (
         (event.ctrlKey || event.metaKey) &&
         !event.altKey &&
         event.key.toLowerCase() === 'f'
       ) {
         // Inside an open dialog, leave Ctrl/Cmd+F to the browser rather than the document find.
-        const target = event.target instanceof Element ? event.target : null;
+        const dialogTarget = event.target instanceof Element ? event.target : null;
         const inDialog =
           compareOpen ||
           presentationOpen ||
-          target?.closest('dialog') != null ||
-          target?.closest('[role="dialog"]') != null;
+          shortcutsOpen ||
+          dialogTarget?.closest('dialog') != null ||
+          dialogTarget?.closest('[role="dialog"]') != null;
         if (!inDialog) {
           event.preventDefault();
           findInputRef.current?.focus();
           findInputRef.current?.select();
         }
         return;
+      }
+
+      if (event.key === '?') {
+        if (compareOpen || presentationOpen || modifierActive || isEditable) {
+          return;
+        }
+        event.preventDefault();
+        setShortcutsOpen((open) => !open);
+        return;
+      }
+
+      if (!modifierActive && !isEditable && !compareOpen && !presentationOpen && !shortcutsOpen) {
+        if (event.key === '/') {
+          event.preventDefault();
+          findInputRef.current?.focus();
+          findInputRef.current?.select();
+          return;
+        }
+
+        if (event.key === 'i' || event.key === 'I') {
+          event.preventDefault();
+          setInspectorOpen((open) => !open);
+          return;
+        }
+
+        if (doc.kind === 'flow') {
+          if ((event.key === 'm' || event.key === 'M') && docHasMarkup) {
+            event.preventDefault();
+            setShowMarkup((on) => !on);
+            return;
+          }
+          if (event.key === '1') {
+            event.preventDefault();
+            setMode('page-sheet');
+            return;
+          }
+          if (event.key === '2') {
+            event.preventDefault();
+            setMode('paginated');
+            return;
+          }
+          if (event.key === '3') {
+            event.preventDefault();
+            setMode('reflow');
+            return;
+          }
+        }
+
+        if (event.key === '-' || event.key === '+') {
+          event.preventDefault();
+          if (event.key === '-') {
+            const next =
+              [...ZOOM_STEPS].reverse().find((step) => step < zoom) ?? MIN_ZOOM;
+            setFitToWidth(false);
+            setManualZoom(next);
+          } else {
+            const next = ZOOM_STEPS.find((step) => step > zoom) ?? MAX_ZOOM;
+            setFitToWidth(false);
+            setManualZoom(next);
+          }
+          return;
+        }
+        if (event.key === '=') {
+          event.preventDefault();
+          const next = ZOOM_STEPS.find((step) => step > zoom) ?? MAX_ZOOM;
+          setFitToWidth(false);
+          setManualZoom(next);
+          return;
+        }
+        if (event.key === '0') {
+          event.preventDefault();
+          setFitToWidth(false);
+          setManualZoom(DEFAULT_ZOOM);
+          return;
+        }
       }
 
       if (event.key === 'Escape') {
@@ -1465,8 +1615,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           closeNotePopover(true);
           return;
         }
-        if (compareOpen) {
-          // Native <dialog> onCancel in CompareDialog closes via React state.
+        if (compareOpen || shortcutsOpen) {
+          // Native <dialog> onCancel closes via React state.
           return;
         }
         if (document.activeElement !== findInputRef.current && inspectorOpen) {
@@ -1484,13 +1634,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         !event.metaKey &&
         !event.altKey
       ) {
-        const target = event.target as HTMLElement | null;
-        const tag = target?.tagName;
-        const isEditable =
-          tag === 'INPUT' ||
-          tag === 'TEXTAREA' ||
-          tag === 'SELECT' ||
-          target?.isContentEditable === true;
         if (isEditable) {
           return;
         }
@@ -1526,13 +1669,16 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     };
   }, [
     doc.kind,
+    docHasMarkup,
     inspectorOpen,
     compareOpen,
+    shortcutsOpen,
     displayMenuOpen,
     jumpToSlide,
     closeNotePopover,
     presentationOpen,
     exitPresentation,
+    zoom,
   ]);
 
   const handleFindKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -1877,6 +2023,23 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               Dyslexia mode
             </button>
             <p className={styles.displayNote}>OpenDyslexic font · wider spacing · left-aligned</p>
+          </section>
+          <section className={styles.displaySection} aria-labelledby="display-shortcuts-heading">
+            <h2 id="display-shortcuts-heading" className={styles.displayHeading}>
+              Help
+            </h2>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.displayToggle} ${styles.displayShortcutsButton}`}
+              data-testid="display-shortcuts-button"
+              onClick={() => {
+                setDisplayMenuOpen(false);
+                setShortcutsOpen(true);
+              }}
+            >
+              <span>Keyboard shortcuts</span>
+              <kbd className={styles.shortcutsKeyBadge}>?</kbd>
+            </button>
           </section>
         </div>
       )}
@@ -2496,6 +2659,92 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           onClose={() => setCompareOpen(false)}
         />
       )}
+
+      <dialog
+        ref={shortcutsDialogRef}
+        className={styles.shortcutsDialog}
+        aria-labelledby={shortcutsDialogTitleId}
+        data-testid="shortcuts-dialog"
+        onClick={handleShortcutsDialogClick}
+        onCancel={handleShortcutsDialogCancel}
+      >
+        <div className={styles.shortcutsDialogInner}>
+          <header className={styles.shortcutsDialogHeader}>
+            <h2 id={shortcutsDialogTitleId} className={styles.shortcutsDialogTitle}>
+              Keyboard shortcuts
+            </h2>
+            <button
+              type="button"
+              className={styles.button}
+              aria-label="Close keyboard shortcuts"
+              onClick={() => setShortcutsOpen(false)}
+            >
+              ×
+            </button>
+          </header>
+          <dl className={styles.shortcutsLedger}>
+            <div className={styles.shortcutsRow}>
+              <dt>Find in document</dt>
+              <dd>
+                <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>F</kbd> or <kbd>/</kbd>
+              </dd>
+            </div>
+            {!isPresentation && (
+              <div className={styles.shortcutsRow}>
+                <dt>Layout (documents)</dt>
+                <dd>
+                  <kbd>1</kbd> Page-Sheet · <kbd>2</kbd> Paginated · <kbd>3</kbd> Reflow
+                </dd>
+              </div>
+            )}
+            {docHasMarkup && (
+              <div className={styles.shortcutsRow}>
+                <dt>Tracked changes &amp; comments</dt>
+                <dd>
+                  <kbd>M</kbd>
+                </dd>
+              </div>
+            )}
+            <div className={styles.shortcutsRow}>
+              <dt>Document inspector</dt>
+              <dd>
+                <kbd>I</kbd>
+              </dd>
+            </div>
+            <div className={styles.shortcutsRow}>
+              <dt>Zoom</dt>
+              <dd>
+                <kbd>+</kbd>/<kbd>−</kbd> in · out · <kbd>0</kbd> reset to 100%
+              </dd>
+            </div>
+            {isPresentation && (
+              <div className={styles.shortcutsRow}>
+                <dt>Slides</dt>
+                <dd>
+                  <kbd>←</kbd>/<kbd>→</kbd> or <kbd>PageUp</kbd>/<kbd>PageDown</kbd>
+                </dd>
+              </div>
+            )}
+            <div className={styles.shortcutsRow}>
+              <dt>This cheat sheet</dt>
+              <dd>
+                <kbd>?</kbd>
+              </dd>
+            </div>
+            <div className={styles.shortcutsRow}>
+              <dt>Close panel or dialog</dt>
+              <dd>
+                <kbd>Esc</kbd>
+              </dd>
+            </div>
+          </dl>
+          <footer className={styles.shortcutsDialogFooter}>
+            <button type="button" className={styles.button} onClick={() => setShortcutsOpen(false)}>
+              Close
+            </button>
+          </footer>
+        </div>
+      </dialog>
 
       {presentationOpen && isPresentation && doc.slides.length > 0 && (
         <div
