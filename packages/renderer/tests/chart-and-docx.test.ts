@@ -362,4 +362,27 @@ describe('column breaks and vertical table text', () => {
     const plain = html.match(/<td[^>]*>(?:(?!<\/td>).)*plain/s);
     expect(plain?.[0]).not.toContain('writing-mode');
   });
+
+  it('positions bottom chart legend cleanly below x-axis category labels without overlap', () => {
+    const chart: ChartNode = {
+      kind: 'chart',
+      chartKind: 'column',
+      title: 'Token recall',
+      alt: 'Token recall chart',
+      categories: ['Baseline', 'Pandoc', 'ODV'],
+      series: [
+        { name: 'Thesis', values: [71, 84, 96] },
+        { name: 'STEM Math', values: [58, 62, 93] },
+      ],
+      legendPosition: 'bottom',
+    };
+    const svg = renderChartToSvg(chart);
+    const catYMatch = /<text[^>]*y="([0-9.]+)"[^>]*>Baseline<\/text>/.exec(svg);
+    const legendRectMatch = /<g class="odv-chart-legend"><rect[^>]*y="([0-9.]+)"/.exec(svg);
+    expect(catYMatch).not.toBeNull();
+    expect(legendRectMatch).not.toBeNull();
+    const catY = Number(catYMatch![1]);
+    const legendTopY = Number(legendRectMatch![1]);
+    expect(legendTopY).toBeGreaterThan(catY + 4);
+  });
 });

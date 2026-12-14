@@ -1,0 +1,13 @@
+{
+  "suite": "fonts-scripts",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"script-ascii-a","input":{"codePoint":65},"expected":{"slot":"ascii"}},
+    {"id":"script-hansi-eacute","input":{"codePoint":233},"expected":{"slot":"hAnsi"}},
+    {"id":"script-eastasia-cjk","input":{"codePoint":20013},"expected":{"slot":"eastAsia"}},
+    {"id":"script-cs-arabic","input":{"codePoint":1575},"expected":{"slot":"cs"}},
+    {"id":"font-theme-wins","input":{"themeFont":"Calibri","literalFont":"Arial","fallbackFont":"Liberation Sans"},"expected":{"font":"Calibri"}},
+    {"id":"font-missing-theme-fallback","input":{"themeFont":null,"literalFont":"Arial","fallbackFont":"Liberation Sans"},"expected":{"font":"Arial"}},
+    {"id":"font-family-auto-to-system","input":{"wmlFamily":"auto"},"expected":{"odfGeneric":"system"}}
+  ]
+}

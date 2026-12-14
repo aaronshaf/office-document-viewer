@@ -1,0 +1,12 @@
+{
+  "suite": "presentation-slides",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"pml-sz-2400-to-24pt","input":{"hundredthPt":2400},"expected":{"points":24}},
+    {"id":"ph-slide-wins","input":{"slideVal":"S","layoutVal":"L","masterVal":"M"},"expected":{"resolved":"S"}},
+    {"id":"ph-layout-fallback","input":{"slideVal":null,"layoutVal":"L","masterVal":"M"},"expected":{"resolved":"L"}},
+    {"id":"ph-master-fallback","input":{"slideVal":null,"layoutVal":null,"masterVal":"M"},"expected":{"resolved":"M"}},
+    {"id":"ph-ctrTitle-to-title","input":{"pmlPh":"ctrTitle"},"expected":{"odfClass":"title"}},
+    {"id":"ph-body-to-outline","input":{"pmlPh":"body"},"expected":{"odfClass":"outline"}}
+  ]
+}

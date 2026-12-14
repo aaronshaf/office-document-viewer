@@ -619,7 +619,16 @@ export function parsePptxArchive(archive: Archive, options: ParseOptions = {}): 
       const rid = getAttr(sldId, NS.r, 'id');
       if (rid === undefined) continue;
       const rel = presRels.byId.get(rid);
-      if (rel?.partPath !== undefined) slideIds.push(rel.partPath);
+      if (rel?.partPath === undefined || !hasPart(archive, rel.partPath)) {
+        diagnostics.warn(
+          'MISSING_PART',
+          rel?.partPath ?? mainPath,
+          `Slide relationship ${rid} references a missing slide part`,
+          'p:sldId',
+        );
+        continue;
+      }
+      slideIds.push(rel.partPath);
     }
   }
 

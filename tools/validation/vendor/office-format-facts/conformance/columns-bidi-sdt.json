@@ -1,0 +1,12 @@
+{
+  "suite": "columns-bidi-sdt",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"cols-equal-2","input":{"contentWidthTwips":9360,"numCols":2,"gapTwips":720},"expected":{"colWidthTwips":4320}},
+    {"id":"cols-single-full","input":{"contentWidthTwips":9360,"numCols":1,"gapTwips":720},"expected":{"colWidthTwips":9360}},
+    {"id":"bidi-rtl-to-rl-tb","input":{"wmlBidi":true},"expected":{"writingMode":"rl-tb"}},
+    {"id":"outline-lvl-0-to-1","input":{"wmlOutlineLvl":0},"expected":{"odfLevel":1}},
+    {"id":"outline-lvl-9-body","input":{"wmlOutlineLvl":9},"expected":{"odfLevel":null}},
+    {"id":"mc-fallback-when-unsupported","input":{"supported":["wml"],"choices":[{"requires":"wps","value":"shape"},{"requires":"wml","value":"compat"}],"fallback":"plain"},"expected":{"chosen":"compat"}}
+  ]
+}

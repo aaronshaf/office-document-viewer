@@ -1,0 +1,15 @@
+{
+  "suite": "tables-advanced",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"border-direct-wins","input":{"cellBorder":"double","tableBorder":"single"},"expected":{"resolved":"double"}},
+    {"id":"border-nil-clears","input":{"cellBorder":"nil","tableBorder":"single"},"expected":{"resolved":null}},
+    {"id":"border-table-fallback","input":{"cellBorder":null,"tableBorder":"single"},"expected":{"resolved":"single"}},
+    {"id":"row-height-exact","input":{"hRule":"exact","specTwips":720,"contentTwips":1200},"expected":{"heightTwips":720}},
+    {"id":"row-height-atLeast","input":{"hRule":"atLeast","specTwips":720,"contentTwips":1200},"expected":{"heightTwips":1200}},
+    {"id":"row-height-auto","input":{"hRule":"auto","specTwips":720,"contentTwips":1200},"expected":{"heightTwips":1200}},
+    {"id":"header-contiguous-prefix","input":{"headerFlags":[true,true,false,true]},"expected":{"repeatCount":2}},
+    {"id":"header-nonleading-ignored","input":{"headerFlags":[false,true]},"expected":{"repeatCount":0}},
+    {"id":"look-firstRow-band","input":{"hasDirect":false,"hasFirstRow":true,"hasLastRow":false,"hasFirstCol":true,"hasLastCol":false,"hasBand":true},"expected":{"band":"firstRow"}}
+  ]
+}

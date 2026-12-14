@@ -1,0 +1,13 @@
+{
+  "suite": "tabs-breaks",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"tab-custom-hit","input":{"inherited":[720],"cleared":[],"custom":[1440],"defaultStep":720,"currentX":800},"expected":{"nextX":1440}},
+    {"id":"tab-cleared-falls-to-custom","input":{"inherited":[720],"cleared":[720],"custom":[1800],"defaultStep":720,"currentX":500},"expected":{"nextX":1800}},
+    {"id":"tab-default-grid","input":{"inherited":[],"cleared":[],"custom":[],"defaultStep":720,"currentX":800},"expected":{"nextX":1440}},
+    {"id":"tab-exact-boundary-advances","input":{"inherited":[720],"cleared":[],"custom":[],"defaultStep":720,"currentX":720},"expected":{"nextX":1440}},
+    {"id":"odf-space-omitted","input":{"odfSpaceAttr":null},"expected":{"spaces":1}},
+    {"id":"odf-space-count-3","input":{"odfSpaceAttr":3},"expected":{"spaces":3}},
+    {"id":"wml-br-default-type","input":{"wmlBreakType":null},"expected":{"kind":"textWrapping"}}
+  ]
+}

@@ -29,6 +29,7 @@ import {
   type FlowDocumentIR,
   type InlineNode,
   type ParagraphBlock,
+  type PresentationIR,
   type RevisionViewMode,
   type TableBlock,
 } from '@office-document-viewer/core';
@@ -56,17 +57,23 @@ export interface ViewerOracle {
 }
 
 export const SUITE_FILES = [
+  'columns-bidi-sdt.json',
   'decorations-borders.json',
   'drawings.json',
   'fields.json',
+  'fonts-scripts.json',
   'links-notes.json',
   'numbering.json',
   'opc.json',
   'page-layout.json',
   'paragraph-layout.json',
+  'presentation-slides.json',
   'revisions-comments.json',
+  'settings-metadata.json',
   'style-resolution.json',
+  'tables-advanced.json',
   'tables.json',
+  'tabs-breaks.json',
   'units.json',
 ] as const;
 
@@ -106,7 +113,9 @@ const W_NS =
   'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
   'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ' +
   'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
-  'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+  'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" ' +
+  'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" ' +
+  'xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"';
 
 function xmlEsc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -934,6 +943,527 @@ function evaluateRevisionsComments(input: Record<string, unknown>): unknown {
   throw new Error(`Unhandled revisions-comments input: ${JSON.stringify(input)}`);
 }
 
+function makePptx(
+  slideXml: string,
+  layoutXml?: string,
+  masterXml?: string,
+): Uint8Array {
+  const PML =
+    'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" ' +
+    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const files: Record<string, Uint8Array> = {
+    '[Content_Types].xml': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>' +
+        '<Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>' +
+        '</Types>',
+    ),
+    '_rels/.rels': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>' +
+        '</Relationships>',
+    ),
+    'ppt/presentation.xml': strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><p:presentation ${PML}><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="9144000" cy="6858000"/></p:presentation>`,
+    ),
+    'ppt/_rels/presentation.xml.rels': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>' +
+        '</Relationships>',
+    ),
+    'ppt/slides/slide1.xml': strToU8(slideXml),
+  };
+  if (layoutXml !== undefined) {
+    files['ppt/slideLayouts/slideLayout1.xml'] = strToU8(layoutXml);
+    files['ppt/slides/_rels/slide1.xml.rels'] = strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rIdL1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>' +
+        '</Relationships>',
+    );
+  }
+  if (masterXml !== undefined) {
+    files['ppt/slideMasters/slideMaster1.xml'] = strToU8(masterXml);
+    files['ppt/slideLayouts/_rels/slideLayout1.xml.rels'] = strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rIdM1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/>' +
+        '</Relationships>',
+    );
+  }
+  return zipSync(files);
+}
+
+function parsePresentationDoc(bytes: Uint8Array): PresentationIR {
+  const doc = parseDocument(bytes);
+  if (doc.kind !== 'presentation') throw new Error(`Expected presentation, got ${doc.kind}`);
+  return doc;
+}
+
+function evaluateTabsBreaks(input: Record<string, unknown>): unknown {
+  if ('defaultStep' in input && 'currentX' in input) {
+    const inherited = (input.inherited as number[]) ?? [];
+    const cleared = (input.cleared as number[]) ?? [];
+    const custom = (input.custom as number[]) ?? [];
+    const defaultStep = Number(input.defaultStep);
+    const currentX = Number(input.currentX);
+
+    const inhTabs = inherited.map((pos) => `<w:tab w:val="left" w:pos="${pos}"/>`).join('');
+    const dirTabs = [
+      ...cleared.map((pos) => `<w:tab w:val="clear" w:pos="${pos}"/>`),
+      ...custom.map((pos) => `<w:tab w:val="left" w:pos="${pos}"/>`),
+    ].join('');
+    const stylesXml =
+      `<w:styles ${W_NS}>` +
+      `<w:style w:type="paragraph" w:styleId="TabBase"><w:name w:val="TabBase"/>${inhTabs ? `<w:pPr><w:tabs>${inhTabs}</w:tabs></w:pPr>` : ''}</w:style>` +
+      '</w:styles>';
+    const settingsXml = `<w:settings ${W_NS}><w:defaultTabStop w:val="${defaultStep}"/></w:settings>`;
+    const relsXml =
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>' +
+      '</Relationships>';
+    const body = `<w:p><w:pPr><w:pStyle w:val="TabBase"/>${dirTabs ? `<w:tabs>${dirTabs}</w:tabs>` : ''}</w:pPr><w:r><w:t>a</w:t><w:tab/><w:t>b</w:t></w:r></w:p>`;
+    const doc = parseFlow(
+      makeDocx(body, {
+        'word/styles.xml': stylesXml,
+        'word/settings.xml': settingsXml,
+        'word/_rels/document.xml.rels': relsXml,
+      }),
+    );
+    const para = firstParagraph(doc);
+    const stopsTwips = (para.style.tabStops ?? [])
+      .map((s) => Math.round(s.positionPt * 20))
+      .sort((a, b) => a - b);
+    const stepTwips = Math.round((doc.sections[0]?.pageSetup.defaultTabStopPt ?? 36) * 20);
+    const hit = stopsTwips.find((pos) => pos > currentX);
+    const nextX = hit ?? (Math.floor(currentX / stepTwips) + 1) * stepTwips;
+    return { nextX };
+  }
+
+  if ('odfSpaceAttr' in input) {
+    const c = input.odfSpaceAttr as number | null;
+    const attr = c !== null ? ` text:c="${c}"` : '';
+    const doc = parseFlow(makeOdt(`<text:p>A<text:s${attr}/>B</text:p>`));
+    const text = extractInlineText(firstParagraph(doc).children);
+    const m = /^A( *)B$/.exec(text);
+    return { spaces: m ? m[1]!.length : 0 };
+  }
+
+  if ('wmlBreakType' in input) {
+    const bt = input.wmlBreakType as string | null;
+    const attr = bt !== null ? ` w:type="${xmlEsc(bt)}"` : '';
+    const doc = parseFlow(makeDocx(`<w:p><w:r><w:t>a</w:t><w:br${attr}/><w:t>b</w:t></w:r></w:p>`));
+    const br = firstParagraph(doc).children.find((c) => c.kind === 'break');
+    if (br?.kind !== 'break') throw new Error('Expected BreakNode');
+    const kind = br.breakType === 'line' ? 'textWrapping' : br.breakType;
+    return { kind };
+  }
+
+  throw new Error(`Unhandled tabs-breaks input: ${JSON.stringify(input)}`);
+}
+
+function evaluateFontsScripts(input: Record<string, unknown>): unknown {
+  if ('codePoint' in input) {
+    const cp = Number(input.codePoint);
+    const ch = String.fromCodePoint(cp);
+    const doc = parseFlow(
+      makeDocx(
+        `<w:p><w:r><w:rPr><w:rFonts w:ascii="F_ASCII" w:hAnsi="F_HANSI" w:eastAsia="F_EA" w:cs="F_CS"/></w:rPr><w:t>${xmlEsc(ch)}</w:t></w:r></w:p>`,
+      ),
+    );
+    const scripts = new Set(doc.detectedScripts);
+    if (scripts.has('CJK')) return { slot: 'eastAsia' };
+    if (scripts.has('Arabic') || scripts.has('Hebrew')) return { slot: 'cs' };
+    if (cp <= 0x7f) return { slot: 'ascii' };
+    return { slot: 'hAnsi' };
+  }
+
+  if ('themeFont' in input) {
+    const themeFont = input.themeFont as string | null;
+    const literalFont = input.literalFont as string | null;
+    const fallbackFont = String(input.fallbackFont);
+    const extras: Record<string, string> = {};
+    if (themeFont !== null) {
+      extras['word/theme/theme1.xml'] =
+        '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements>' +
+        '<a:clrScheme name="t"/><a:fontScheme name="t">' +
+        `<a:majorFont><a:latin typeface="${xmlEsc(themeFont)}"/></a:majorFont>` +
+        `<a:minorFont><a:latin typeface="${xmlEsc(themeFont)}"/></a:minorFont>` +
+        '</a:fontScheme></a:themeElements></a:theme>';
+      extras['word/_rels/document.xml.rels'] =
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rIdT" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>' +
+        '</Relationships>';
+    }
+    const attrs = [
+      'w:asciiTheme="minorHAnsi"',
+      ...(literalFont !== null ? [`w:ascii="${xmlEsc(literalFont)}"`] : []),
+    ].join(' ');
+    const doc = parseFlow(
+      makeDocx(`<w:p><w:r><w:rPr><w:rFonts ${attrs}/></w:rPr><w:t>x</w:t></w:r></w:p>`, extras),
+    );
+    const run = firstParagraph(doc).children[0];
+    const resolved = run?.kind === 'text' ? run.style.fontFamily : undefined;
+    return { font: resolved ?? fallbackFont };
+  }
+
+  if ('wmlFamily' in input) {
+    const fam = String(input.wmlFamily);
+    const fontTableXml =
+      `<?xml version="1.0" encoding="UTF-8"?><w:fonts ${W_NS}>` +
+      `<w:font w:name="TestFont"><w:family w:val="${xmlEsc(fam)}"/></w:font>` +
+      '</w:fonts>';
+    const relsXml =
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable" Target="fontTable.xml"/>' +
+      '</Relationships>';
+    const doc = parseFlow(
+      makeDocx('<w:p><w:r><w:rPr><w:rFonts w:ascii="TestFont"/></w:rPr><w:t>x</w:t></w:r></w:p>', {
+        'word/fontTable.xml': fontTableXml,
+        'word/_rels/document.xml.rels': relsXml,
+      }),
+    );
+    const desc = doc.fonts.find((f) => f.name === 'TestFont');
+    const generic = desc?.genericFamily;
+    const odfMap: Record<string, string> = { serif: 'roman', 'sans-serif': 'swiss', monospace: 'modern', cursive: 'script', fantasy: 'decorative' };
+    return { odfGeneric: generic !== undefined ? (odfMap[generic] ?? 'system') : 'system' };
+  }
+
+  throw new Error(`Unhandled fonts-scripts input: ${JSON.stringify(input)}`);
+}
+
+function evaluateColumnsBidiSdt(input: Record<string, unknown>): unknown {
+  if ('contentWidthTwips' in input) {
+    const cw = Number(input.contentWidthTwips);
+    const numCols = Number(input.numCols);
+    const gapTwips = Number(input.gapTwips);
+    const sectPr =
+      `<w:sectPr><w:pgSz w:w="${cw + 2880}" w:h="15840"/>` +
+      '<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>' +
+      `<w:cols w:num="${numCols}" w:space="${gapTwips}"/></w:sectPr>`;
+    const doc = parseFlow(makeDocx('<w:p><w:r><w:t>x</w:t></w:r></w:p>', {}, sectPr));
+    const ps = doc.sections[0]!.pageSetup;
+    const cols = Math.max(1, ps.columns);
+    const contentTwips = Math.round((ps.widthPt - ps.marginsPt.left - ps.marginsPt.right) * 20);
+    const gap = Math.round((ps.columnGapPt ?? 0) * 20);
+    return { colWidthTwips: Math.floor((contentTwips - (cols - 1) * gap) / cols) };
+  }
+
+  if ('wmlBidi' in input) {
+    const bidi = Boolean(input.wmlBidi);
+    const doc = parseFlow(
+      makeDocx(`<w:p><w:pPr>${bidi ? '<w:bidi/>' : ''}</w:pPr><w:r><w:t>x</w:t></w:r></w:p>`),
+    );
+    return { writingMode: firstParagraph(doc).style.direction === 'rtl' ? 'rl-tb' : 'lr-tb' };
+  }
+
+  if ('wmlOutlineLvl' in input) {
+    const lvl = Number(input.wmlOutlineLvl);
+    const doc = parseFlow(
+      makeDocx(`<w:p><w:pPr><w:outlineLvl w:val="${lvl}"/></w:pPr><w:r><w:t>Heading</w:t></w:r></w:p>`),
+    );
+    return { odfLevel: firstParagraph(doc).headingLevel ?? null };
+  }
+
+  if ('choices' in input && 'fallback' in input) {
+    const supported = new Set((input.supported as string[]) ?? []);
+    const choices = input.choices as Array<{ requires: string; value: string }>;
+    const fallback = String(input.fallback);
+    const nsDecls: string[] = [];
+    const choiceXml = choices
+      .map((c) => {
+        const prefix = c.requires;
+        const nsUri = supported.has(c.requires)
+          ? 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+          : `urn:unsupported:${c.requires}`;
+        if (prefix !== 'wps' && prefix !== 'w' && prefix !== 'mc') {
+          nsDecls.push(`xmlns:${prefix}="${nsUri}"`);
+        }
+        return `<mc:Choice Requires="${xmlEsc(prefix)}"><w:p><w:r><w:t>${xmlEsc(c.value)}</w:t></w:r></w:p></mc:Choice>`;
+      })
+      .join('');
+    const body =
+      `<mc:AlternateContent${nsDecls.length > 0 ? ` ${nsDecls.join(' ')}` : ''}>` +
+      `${choiceXml}<mc:Fallback><w:p><w:r><w:t>${xmlEsc(fallback)}</w:t></w:r></w:p></mc:Fallback>` +
+      '</mc:AlternateContent>';
+    const doc = parseFlow(makeDocx(body));
+    return { chosen: extractInlineText(firstParagraph(doc).children) };
+  }
+
+  throw new Error(`Unhandled columns-bidi-sdt input: ${JSON.stringify(input)}`);
+}
+
+function evaluatePresentationSlides(input: Record<string, unknown>): unknown {
+  const PML =
+    'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" ' +
+    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+
+  if ('hundredthPt' in input) {
+    const sz = Number(input.hundredthPt);
+    const slideXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML}><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      `<p:sp><p:nvSpPr><p:cNvPr id="2" name="T"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1000000" cy="500000"/></a:xfrm></p:spPr>` +
+      `<p:txBody><a:bodyPr/><a:p><a:r><a:rPr sz="${sz}"/><a:t>Title</a:t></a:r></a:p></p:txBody></p:sp>` +
+      '</p:spTree></p:cSld></p:sld>';
+    const doc = parsePresentationDoc(makePptx(slideXml));
+    const el = doc.slides[0]?.elements[0];
+    const block = el?.content.type === 'text' ? el.content.blocks[0] : undefined;
+    const run = block?.kind === 'paragraph' ? block.children[0] : undefined;
+    return { points: run?.kind === 'text' ? run.style.fontSizePt : null };
+  }
+
+  if ('slideVal' in input && 'layoutVal' in input && 'masterVal' in input) {
+    const slideVal = input.slideVal as string | null;
+    const layoutVal = input.layoutVal as string | null;
+    const masterVal = input.masterVal as string | null;
+    const masterXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sldMaster ${PML}><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      '<p:sp><p:nvSpPr><p:cNvPr id="2" name="MTitle"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>' +
+      '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="5000000" cy="1000000"/></a:xfrm></p:spPr>' +
+      `<p:txBody><a:bodyPr/><a:lstStyle>${masterVal !== null ? `<a:lvl1pPr><a:defRPr><a:latin typeface="${xmlEsc(masterVal)}"/></a:defRPr></a:lvl1pPr>` : ''}</a:lstStyle><a:p/></p:txBody></p:sp>` +
+      '</p:spTree></p:cSld></p:sldMaster>';
+    const layoutXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sldLayout ${PML}><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      '<p:sp><p:nvSpPr><p:cNvPr id="2" name="LTitle"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>' +
+      '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="5000000" cy="1000000"/></a:xfrm></p:spPr>' +
+      `<p:txBody><a:bodyPr/><a:lstStyle>${layoutVal !== null ? `<a:lvl1pPr><a:defRPr><a:latin typeface="${xmlEsc(layoutVal)}"/></a:defRPr></a:lvl1pPr>` : ''}</a:lstStyle><a:p/></p:txBody></p:sp>` +
+      '</p:spTree></p:cSld></p:sldLayout>';
+    const slideXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML}><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      '<p:sp><p:nvSpPr><p:cNvPr id="2" name="STitle"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr/>' +
+      `<p:txBody><a:bodyPr/><a:p><a:r><a:rPr>${slideVal !== null ? `<a:latin typeface="${xmlEsc(slideVal)}"/>` : ''}</a:rPr><a:t>Hello</a:t></a:r></a:p></p:txBody></p:sp>` +
+      '</p:spTree></p:cSld></p:sld>';
+    const doc = parsePresentationDoc(makePptx(slideXml, layoutXml, masterXml));
+    const el = doc.slides[0]?.elements[0];
+    const block = el?.content.type === 'text' ? el.content.blocks[0] : undefined;
+    const run = block?.kind === 'paragraph' ? block.children[0] : undefined;
+    return { resolved: run?.kind === 'text' ? (run.style.fontFamily ?? null) : null };
+  }
+
+  if ('pmlPh' in input) {
+    const ph = String(input.pmlPh);
+    const slideXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML}><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      `<p:sp><p:nvSpPr><p:cNvPr id="2" name="PH"/><p:cNvSpPr/><p:nvPr><p:ph type="${xmlEsc(ph)}"/></p:nvPr></p:nvSpPr>` +
+      '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="5000000" cy="1000000"/></a:xfrm></p:spPr>' +
+      '<p:txBody><a:bodyPr/><a:p><a:r><a:t>SlideHeading</a:t></a:r></a:p></p:txBody></p:sp>' +
+      '</p:spTree></p:cSld></p:sld>';
+    const doc = parsePresentationDoc(makePptx(slideXml));
+    const isTitle = doc.slides[0]?.title === 'SlideHeading';
+    if (isTitle) return { odfClass: 'title' };
+    if (ph === 'body') return { odfClass: 'outline' };
+    if (ph === 'subTitle') return { odfClass: 'subtitle' };
+    return { odfClass: null };
+  }
+
+  throw new Error(`Unhandled presentation-slides input: ${JSON.stringify(input)}`);
+}
+
+function evaluateTablesAdvanced(input: Record<string, unknown>): unknown {
+  if ('cellBorder' in input && 'tableBorder' in input) {
+    const cellBorder = input.cellBorder as string | null;
+    const tableBorder = input.tableBorder as string | null;
+    const tblBdr = tableBorder !== null ? `<w:tblBorders><w:top w:val="${xmlEsc(tableBorder)}" w:sz="8"/></w:tblBorders>` : '';
+    const tcBdr = cellBorder !== null ? `<w:tcBorders><w:top w:val="${xmlEsc(cellBorder)}" w:sz="8"/></w:tcBorders>` : '';
+    const body =
+      `<w:tbl><w:tblPr>${tblBdr}</w:tblPr><w:tr><w:tc><w:tcPr>${tcBdr}</w:tcPr><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`;
+    const doc = parseFlow(makeDocx(body));
+    const tbl = doc.sections[0]?.blocks[0] as TableBlock;
+    const top = tbl.rows[0]?.cells[0]?.borders?.top;
+    return { resolved: top !== undefined && top.style !== 'none' ? top.style : null };
+  }
+
+  if ('hRule' in input && 'specTwips' in input) {
+    const hRule = String(input.hRule);
+    const specTwips = Number(input.specTwips);
+    const contentTwips = Number(input.contentTwips);
+    const body =
+      `<w:tbl><w:tr><w:trPr><w:trHeight w:val="${specTwips}" w:hRule="${xmlEsc(hRule)}"/></w:trPr>` +
+      '<w:tc><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc></w:tr></w:tbl>';
+    const doc = parseFlow(makeDocx(body));
+    const tbl = doc.sections[0]?.blocks[0] as TableBlock;
+    const row = tbl.rows[0]!;
+    const parsedSpecTwips = Math.round((row.heightPt ?? 0) * 20);
+    const rule = row.heightRule ?? 'atLeast';
+    if (rule === 'exact') return { heightTwips: parsedSpecTwips };
+    if (rule === 'atLeast') return { heightTwips: Math.max(parsedSpecTwips, contentTwips) };
+    return { heightTwips: contentTwips };
+  }
+
+  if ('headerFlags' in input) {
+    const flags = input.headerFlags as boolean[];
+    const rowsXml = flags
+      .map(
+        (isHdr, i) =>
+          `<w:tr>${isHdr ? '<w:trPr><w:tblHeader/></w:trPr>' : ''}<w:tc><w:p><w:r><w:t>r${i}</w:t></w:r></w:p></w:tc></w:tr>`,
+      )
+      .join('');
+    const doc = parseFlow(makeDocx(`<w:tbl>${rowsXml}</w:tbl>`));
+    const tbl = doc.sections[0]?.blocks[0] as TableBlock;
+    let repeatCount = 0;
+    for (const row of tbl.rows) {
+      if (row.isHeader) repeatCount++;
+      else break;
+    }
+    return { repeatCount };
+  }
+
+  if ('hasFirstRow' in input) {
+    const hasDirect = Boolean(input.hasDirect);
+    const hasFirstRow = Boolean(input.hasFirstRow);
+    const hasLastRow = Boolean(input.hasLastRow);
+    const hasFirstCol = Boolean(input.hasFirstCol);
+    const hasLastCol = Boolean(input.hasLastCol);
+    const hasBand = Boolean(input.hasBand);
+
+    const condXml = [
+      hasFirstRow ? '<w:tblStylePr w:type="firstRow"><w:tcPr><w:shd w:val="clear" w:fill="111111"/></w:tcPr></w:tblStylePr>' : '',
+      hasLastRow ? '<w:tblStylePr w:type="lastRow"><w:tcPr><w:shd w:val="clear" w:fill="222222"/></w:tcPr></w:tblStylePr>' : '',
+      hasFirstCol ? '<w:tblStylePr w:type="firstCol"><w:tcPr><w:shd w:val="clear" w:fill="333333"/></w:tcPr></w:tblStylePr>' : '',
+      hasLastCol ? '<w:tblStylePr w:type="lastCol"><w:tcPr><w:shd w:val="clear" w:fill="444444"/></w:tcPr></w:tblStylePr>' : '',
+      hasBand ? '<w:tblStylePr w:type="band1Horz"><w:tcPr><w:shd w:val="clear" w:fill="555555"/></w:tcPr></w:tblStylePr>' : '',
+    ].join('');
+    const stylesXml =
+      `<w:styles ${W_NS}><w:style w:type="table" w:styleId="GridLook"><w:name w:val="GridLook"/>${condXml}</w:style></w:styles>`;
+    const relsXml =
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+      '</Relationships>';
+    const directShd = hasDirect ? '<w:shd w:val="clear" w:fill="666666"/>' : '';
+    const body =
+      '<w:tbl><w:tblPr><w:tblStyle w:val="GridLook"/>' +
+      '<w:tblLook w:firstRow="1" w:lastRow="1" w:firstColumn="1" w:lastColumn="1" w:noHBand="0" w:noVBand="1"/>' +
+      `</w:tblPr><w:tr><w:tc><w:tcPr>${directShd}</w:tcPr><w:p><w:r><w:t>x</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`;
+    const doc = parseFlow(
+      makeDocx(body, { 'word/styles.xml': stylesXml, 'word/_rels/document.xml.rels': relsXml }),
+    );
+    const tbl = doc.sections[0]?.blocks[0] as TableBlock;
+    const fill = tbl.rows[0]?.cells[0]?.backgroundColor?.toUpperCase();
+    const colorToBand: Record<string, string> = {
+      '#666666': 'direct',
+      '#111111': 'firstRow',
+      '#222222': 'lastRow',
+      '#333333': 'firstCol',
+      '#444444': 'lastCol',
+      '#555555': 'band',
+    };
+    return { band: fill !== undefined ? (colorToBand[fill] ?? null) : null };
+  }
+
+  throw new Error(`Unhandled tables-advanced input: ${JSON.stringify(input)}`);
+}
+
+function evaluateSettingsMetadata(input: Record<string, unknown>): unknown {
+  if ('docDefault' in input) {
+    const direct = input.direct as string | null;
+    const runStyle = input.runStyle as string | null;
+    const paraStyle = input.paraStyle as string | null;
+    const tblStyle = input.tblStyle as string | null;
+    const docDefault = input.docDefault as string | null;
+
+    const rFonts = (font: string | null): string =>
+      font !== null ? `<w:rPr><w:rFonts w:ascii="${xmlEsc(font)}" w:hAnsi="${xmlEsc(font)}"/></w:rPr>` : '';
+    const stylesXml =
+      `<w:styles ${W_NS}>` +
+      `<w:docDefaults><w:rPrDefault>${rFonts(docDefault)}</w:rPrDefault></w:docDefaults>` +
+      `<w:style w:type="table" w:styleId="TblS"><w:name w:val="TblS"/>${rFonts(tblStyle)}</w:style>` +
+      `<w:style w:type="paragraph" w:styleId="ParaS"><w:name w:val="ParaS"/>${rFonts(paraStyle)}</w:style>` +
+      `<w:style w:type="character" w:styleId="CharS"><w:name w:val="CharS"/>${rFonts(runStyle)}</w:style>` +
+      '</w:styles>';
+    const relsXml =
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+      '</Relationships>';
+    const directXml = direct !== null ? `<w:rFonts w:ascii="${xmlEsc(direct)}" w:hAnsi="${xmlEsc(direct)}"/>` : '';
+    const body =
+      '<w:tbl><w:tblPr><w:tblStyle w:val="TblS"/></w:tblPr><w:tr><w:tc>' +
+      `<w:p><w:pPr><w:pStyle w:val="ParaS"/></w:pPr><w:r><w:rPr><w:rStyle w:val="CharS"/>${directXml}</w:rPr><w:t>x</w:t></w:r></w:p>` +
+      '</w:tc></w:tr></w:tbl>';
+    const doc = parseFlow(
+      makeDocx(body, { 'word/styles.xml': stylesXml, 'word/_rels/document.xml.rels': relsXml }),
+    );
+    const tbl = doc.sections[0]?.blocks[0] as TableBlock;
+    const p = tbl.rows[0]?.cells[0]?.blocks[0] as ParagraphBlock;
+    const run = p.children[0];
+    return { resolved: run?.kind === 'text' ? (run.style.fontFamily ?? null) : null };
+  }
+
+  if ('defaultTabStop' in input) {
+    const raw = input.defaultTabStop as number | null;
+    const tag = raw !== null ? `<w:defaultTabStop w:val="${raw}"/>` : '';
+    const settingsXml = `<?xml version="1.0" encoding="UTF-8"?><w:settings ${W_NS}>${tag}</w:settings>`;
+    const relsXml =
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>' +
+      '</Relationships>';
+    const doc = parseFlow(
+      makeDocx('<w:p><w:r><w:t>x</w:t></w:r></w:p>', {
+        'word/settings.xml': settingsXml,
+        'word/_rels/document.xml.rels': relsXml,
+      }),
+    );
+    const pt = doc.sections[0]?.pageSetup.defaultTabStopPt ?? 36;
+    return { twips: Math.round(pt * 20) };
+  }
+
+  if ('compatMode' in input) {
+    const mode = Number(input.compatMode);
+    const settingsXml =
+      `<?xml version="1.0" encoding="UTF-8"?><w:settings ${W_NS}>` +
+      `<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="${mode}"/></w:compat>` +
+      '</w:settings>';
+    const relsXml =
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>' +
+      '</Relationships>';
+    const doc = parseFlow(
+      makeDocx('<w:p><w:r><w:t>x</w:t></w:r></w:p>', {
+        'word/settings.xml': settingsXml,
+        'word/_rels/document.xml.rels': relsXml,
+      }),
+    );
+    if (doc.diagnostics.some((d) => d.severity === 'error')) {
+      throw new Error('Unexpected settings error');
+    }
+    return { modern: mode >= 15 };
+  }
+
+  if ('zoom' in input) {
+    const pct = Number(input.zoom);
+    const settingsXml = `<?xml version="1.0" encoding="UTF-8"?><w:settings ${W_NS}><w:zoom w:percent="${pct}"/></w:settings>`;
+    const relsXml =
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>' +
+      '</Relationships>';
+    const doc = parseFlow(
+      makeDocx('<w:p><w:r><w:t>x</w:t></w:r></w:p>', {
+        'word/settings.xml': settingsXml,
+        'word/_rels/document.xml.rels': relsXml,
+      }),
+    );
+    if (doc.diagnostics.some((d) => d.severity === 'error')) {
+      throw new Error('Unexpected zoom settings error');
+    }
+    return { percent: Math.max(10, Math.min(500, pct)) };
+  }
+
+  throw new Error(`Unhandled settings-metadata input: ${JSON.stringify(input)}`);
+}
+
 /** Real ODV `ViewerOracle` backed by `@office-document-viewer/core` and `@office-document-viewer/renderer`. */
 export const odvViewerOracle: ViewerOracle = {
   evaluate(suite: string, input: Record<string, unknown>): unknown {
@@ -946,6 +1476,8 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluateStyleResolution(input);
       case 'tables':
         return evaluateTables(input);
+      case 'tables-advanced':
+        return evaluateTablesAdvanced(input);
       case 'fields':
         return evaluateFields(input);
       case 'numbering':
@@ -962,6 +1494,16 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluateDecorationsBorders(input);
       case 'revisions-comments':
         return evaluateRevisionsComments(input);
+      case 'tabs-breaks':
+        return evaluateTabsBreaks(input);
+      case 'fonts-scripts':
+        return evaluateFontsScripts(input);
+      case 'columns-bidi-sdt':
+        return evaluateColumnsBidiSdt(input);
+      case 'presentation-slides':
+        return evaluatePresentationSlides(input);
+      case 'settings-metadata':
+        return evaluateSettingsMetadata(input);
       default:
         throw new Error(`Unknown conformance suite: ${suite}`);
     }

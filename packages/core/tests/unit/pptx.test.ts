@@ -739,4 +739,44 @@ describe('parsePptx: master/layout/placeholder inheritance', () => {
     expect(html).toContain('Inherited Title');
     expect(html).toContain('background-color');
   });
+
+  it('emits MISSING_PART warning and skips dangling slide relationships without crashing', () => {
+    const bytes = zipSync({
+      '[Content_Types].xml': strToU8(
+        '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+          '<Default Extension="xml" ContentType="application/xml"/>' +
+          '<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>' +
+          '</Types>',
+      ),
+      '_rels/.rels': strToU8(
+        '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>' +
+          '</Relationships>',
+      ),
+      'ppt/presentation.xml': strToU8(
+        '<?xml version="1.0" encoding="UTF-8"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+          '<p:sldIdLst><p:sldId id="256" r:id="rId1"/><p:sldId id="257" r:id="rIdMissing"/></p:sldIdLst>' +
+          '<p:sldSz cx="9144000" cy="6858000"/></p:presentation>',
+      ),
+      'ppt/_rels/presentation.xml.rels': strToU8(
+        '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>' +
+          '<Relationship Id="rIdMissing" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/missing.xml"/>' +
+          '</Relationships>',
+      ),
+      'ppt/slides/slide1.xml': strToU8(
+        '<?xml version="1.0" encoding="UTF-8"?><p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">' +
+          '<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+          '<p:sp><p:nvSpPr><p:cNvPr id="2" name="T"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>' +
+          '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1000000" cy="500000"/></a:xfrm></p:spPr>' +
+          '<p:txBody><a:bodyPr/><a:p><a:r><a:t>Surviving Slide</a:t></a:r></a:p></p:txBody></p:sp>' +
+          '</p:spTree></p:cSld></p:sld>',
+      ),
+    });
+    const parsed = parsePptx(bytes);
+    expect(parsed.slides).toHaveLength(1);
+    expect(parsed.slides[0]?.title).toBe('Surviving Slide');
+    expect(parsed.diagnostics.some((d) => d.severity === 'warning' && d.code === 'MISSING_PART')).toBe(true);
+  });
 });

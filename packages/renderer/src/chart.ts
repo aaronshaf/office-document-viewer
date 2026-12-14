@@ -407,7 +407,7 @@ function makeFrame(
     if (legendPos === 'top') {
       top += legendHeight(legendItems, width) + 6;
     } else if (legendPos === 'bottom') {
-      bottom += legendHeight(legendItems, width) + 6;
+      bottom += legendHeight(legendItems, width) + 12;
     } else if (legendPos === 'left') {
       left += legendSideWidth(legendItems) + 10;
     } else if (legendPos === 'right') {
@@ -929,7 +929,10 @@ function wrap(
     const blockH = legendHeight(legend, width);
     out = `${renderLegendHorizontal(legend, width, plot.y - blockH - 4)}${out}`;
   } else if (pos === 'bottom') {
-    out += renderLegendHorizontal(legend, width, plot.y + plot.h + 10);
+    const hasXTitle = node.xAxisTitle !== undefined && node.xAxisTitle.trim().length > 0;
+    const isRadial = node.chartKind === 'pie' || node.chartKind === 'doughnut';
+    const bottomGap = isRadial ? 10 : hasXTitle ? 44 : 26;
+    out += renderLegendHorizontal(legend, width, plot.y + plot.h + bottomGap);
   } else if (pos === 'left') {
     out += renderLegendVertical(legend, plot.x - legendSideWidth(legend) - 6, plot);
   } else if (pos === 'right') {

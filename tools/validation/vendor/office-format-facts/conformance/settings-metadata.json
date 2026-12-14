@@ -1,0 +1,15 @@
+{
+  "suite": "settings-metadata",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"cascade-direct-wins","input":{"direct":"Arial","runStyle":"Times","paraStyle":"Courier","tblStyle":"Georgia","docDefault":"Calibri"},"expected":{"resolved":"Arial"}},
+    {"id":"cascade-docDefault-fallback","input":{"direct":null,"runStyle":null,"paraStyle":null,"tblStyle":null,"docDefault":"Calibri"},"expected":{"resolved":"Calibri"}},
+    {"id":"tabstop-unset-720","input":{"defaultTabStop":null},"expected":{"twips":720}},
+    {"id":"tabstop-zero-720","input":{"defaultTabStop":0},"expected":{"twips":720}},
+    {"id":"tabstop-custom-1440","input":{"defaultTabStop":1440},"expected":{"twips":1440}},
+    {"id":"compat-mode-15-modern","input":{"compatMode":15},"expected":{"modern":true}},
+    {"id":"compat-mode-12-legacy","input":{"compatMode":12},"expected":{"modern":false}},
+    {"id":"zoom-clamp-low","input":{"zoom":2},"expected":{"percent":10}},
+    {"id":"zoom-clamp-high","input":{"zoom":800},"expected":{"percent":500}}
+  ]
+}

@@ -38,11 +38,17 @@ export interface UpstreamManifest {
   readonly repository: string;
   readonly license: string;
   readonly commit: string;
+  readonly excludedSuites?: readonly string[];
   readonly conformanceSuites: readonly string[];
   readonly corpusDocx: readonly string[];
   readonly corpusOdt: readonly string[];
+  readonly corpusPptx?: readonly string[];
+  readonly corpusOdp?: readonly string[];
   readonly sha256: Readonly<Record<string, string>>;
 }
+
+/** Suites out of scope for ODV (document & presentation viewer; spreadsheets are intentionally excluded). */
+const EXCLUDED_SUITES: ReadonlySet<string> = new Set(['spreadsheet-cells.json']);
 
 function sha256OfBytes(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
@@ -124,9 +130,11 @@ export function syncFromCheckout(
         .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     };
 
-    const suites = listTree('conformance', '.json');
+    const suites = listTree('conformance', '.json').filter((f) => !EXCLUDED_SUITES.has(f));
     const docxFiles = listTree('corpus/docx', '.docx');
     const odtFiles = listTree('corpus/odt', '.odt');
+    const pptxFiles = listTree('corpus/pptx', '.pptx');
+    const odpFiles = listTree('corpus/odp', '.odp');
     if (suites.length === 0 || docxFiles.length === 0) {
       throw new Error(`Invalid office-format-facts tree at ${sourceDir}@${ref}`);
     }
@@ -135,6 +143,8 @@ export function syncFromCheckout(
     mkdirSync(join(vendorDir, 'conformance'), { recursive: true });
     mkdirSync(join(vendorDir, 'corpus/docx'), { recursive: true });
     mkdirSync(join(vendorDir, 'corpus/odt'), { recursive: true });
+    if (pptxFiles.length > 0) mkdirSync(join(vendorDir, 'corpus/pptx'), { recursive: true });
+    if (odpFiles.length > 0) mkdirSync(join(vendorDir, 'corpus/odp'), { recursive: true });
 
     const sha256: Record<string, string> = {};
     const writeFromGit = (rel: string): void => {
@@ -150,14 +160,19 @@ export function syncFromCheckout(
     for (const file of suites) writeFromGit(`conformance/${file}`);
     for (const file of docxFiles) writeFromGit(`corpus/docx/${file}`);
     for (const file of odtFiles) writeFromGit(`corpus/odt/${file}`);
+    for (const file of pptxFiles) writeFromGit(`corpus/pptx/${file}`);
+    for (const file of odpFiles) writeFromGit(`corpus/odp/${file}`);
 
     const manifest: UpstreamManifest = {
       repository: 'https://github.com/aaronshaf/office-format-facts',
       license: 'CC0-1.0',
       commit,
+      excludedSuites: [...EXCLUDED_SUITES],
       conformanceSuites: suites,
       corpusDocx: docxFiles,
       corpusOdt: odtFiles,
+      ...(pptxFiles.length > 0 ? { corpusPptx: pptxFiles } : {}),
+      ...(odpFiles.length > 0 ? { corpusOdp: odpFiles } : {}),
       sha256,
     };
     writeFileSync(join(vendorDir, 'UPSTREAM.json'), `${JSON.stringify(manifest, null, 2)}\n`);
@@ -167,20 +182,26 @@ export function syncFromCheckout(
   const conformanceSrc = join(sourceDir, 'conformance');
   const docxSrc = join(sourceDir, 'corpus/docx');
   const odtSrc = join(sourceDir, 'corpus/odt');
+  const pptxSrc = join(sourceDir, 'corpus/pptx');
+  const odpSrc = join(sourceDir, 'corpus/odp');
   const licenseSrc = join(sourceDir, 'LICENSE');
 
   if (!existsSync(conformanceSrc) || !existsSync(docxSrc) || !existsSync(odtSrc)) {
     throw new Error(`Invalid office-format-facts checkout at ${sourceDir}`);
   }
 
-  const suites = sortedFiles(conformanceSrc, '.json');
+  const suites = sortedFiles(conformanceSrc, '.json').filter((f) => !EXCLUDED_SUITES.has(f));
   const docxFiles = sortedFiles(docxSrc, '.docx');
   const odtFiles = sortedFiles(odtSrc, '.odt');
+  const pptxFiles = sortedFiles(pptxSrc, '.pptx');
+  const odpFiles = sortedFiles(odpSrc, '.odp');
 
   rmSync(vendorDir, { recursive: true, force: true });
   mkdirSync(join(vendorDir, 'conformance'), { recursive: true });
   mkdirSync(join(vendorDir, 'corpus/docx'), { recursive: true });
   mkdirSync(join(vendorDir, 'corpus/odt'), { recursive: true });
+  if (pptxFiles.length > 0) mkdirSync(join(vendorDir, 'corpus/pptx'), { recursive: true });
+  if (odpFiles.length > 0) mkdirSync(join(vendorDir, 'corpus/odp'), { recursive: true });
 
   const sha256: Record<string, string> = {};
 
@@ -205,14 +226,27 @@ export function syncFromCheckout(
     copyFileSync(join(odtSrc, file), dst);
     sha256[`corpus/odt/${file}`] = sha256Of(dst);
   }
+  for (const file of pptxFiles) {
+    const dst = join(vendorDir, 'corpus/pptx', file);
+    copyFileSync(join(pptxSrc, file), dst);
+    sha256[`corpus/pptx/${file}`] = sha256Of(dst);
+  }
+  for (const file of odpFiles) {
+    const dst = join(vendorDir, 'corpus/odp', file);
+    copyFileSync(join(odpSrc, file), dst);
+    sha256[`corpus/odp/${file}`] = sha256Of(dst);
+  }
 
   const manifest: UpstreamManifest = {
     repository: 'https://github.com/aaronshaf/office-format-facts',
     license: 'CC0-1.0',
     commit: gitText(sourceDir, ['rev-parse', 'HEAD']) ?? 'unknown',
+    excludedSuites: [...EXCLUDED_SUITES],
     conformanceSuites: suites,
     corpusDocx: docxFiles,
     corpusOdt: odtFiles,
+    ...(pptxFiles.length > 0 ? { corpusPptx: pptxFiles } : {}),
+    ...(odpFiles.length > 0 ? { corpusOdp: odpFiles } : {}),
     sha256,
   };
 
@@ -251,7 +285,7 @@ function main(argv: readonly string[]): number {
     worktree: values.worktree === true,
   });
   console.log(
-    `Synced office-format-facts @ ${manifest.commit.slice(0, 12)}: ${manifest.conformanceSuites.length} conformance suites, ${manifest.corpusDocx.length} DOCX + ${manifest.corpusOdt.length} ODT fixtures`,
+    `Synced office-format-facts @ ${manifest.commit.slice(0, 12)}: ${manifest.conformanceSuites.length} conformance suites, ${manifest.corpusDocx.length} DOCX + ${manifest.corpusOdt.length} ODT + ${manifest.corpusPptx?.length ?? 0} PPTX + ${manifest.corpusOdp?.length ?? 0} ODP fixtures`,
   );
   return 0;
 }

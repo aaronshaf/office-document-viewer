@@ -11,6 +11,7 @@ import {
   type FlowDocumentIR,
   type InlineNode,
   type ParagraphBlock,
+  type PresentationIR,
   type TableBlock,
 } from '@office-document-viewer/core';
 import { createHeuristicMeasureAdapter, paginateDocument } from '@office-document-viewer/paginator';
@@ -20,6 +21,8 @@ import { VENDOR_DIR } from '../src/facts/syncFacts.js';
 
 const DOCX_DIR = join(VENDOR_DIR, 'corpus/docx');
 const ODT_DIR = join(VENDOR_DIR, 'corpus/odt');
+const PPTX_DIR = join(VENDOR_DIR, 'corpus/pptx');
+const ODP_DIR = join(VENDOR_DIR, 'corpus/odp');
 
 function loadFlow(path: string): FlowDocumentIR {
   const bytes = new Uint8Array(readFileSync(path));
@@ -67,11 +70,11 @@ function alloyFixtures(): string[] {
     .sort();
 }
 
-describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t21)', () => {
+describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t26)', () => {
   const stems = pairedStems();
 
-  it('has at least 21 paired DOCX/ODT fixtures', () => {
-    expect(stems.length).toBeGreaterThanOrEqual(21);
+  it('has at least 26 paired DOCX/ODT fixtures', () => {
+    expect(stems.length).toBeGreaterThanOrEqual(26);
   });
 
   for (const stem of stems) {
@@ -318,18 +321,96 @@ describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t21)', () => {
     expect(docxComments[0]?.text).toBe('Check wording');
     expect(odtComments[0]?.text).toBe('Check wording');
   });
+
+  it('t22–t26: tabs/breaks, multilingual scripts, columns/BiDi/SDT, advanced tables & docDefaults/metadata match across DOCX & ODT', () => {
+    // t22: tabs, spaces, line/page breaks
+    const t22Docx = loadFlow(join(DOCX_DIR, 't22-tabs-breaks-spaces.docx'));
+    const t22Odt = loadFlow(join(ODT_DIR, 't22-tabs-breaks-spaces.odt'));
+    expect(blocksText(t22Docx.sections[0]?.blocks)).toBe(blocksText(t22Odt.sections[0]?.blocks));
+
+    // t23: Latin + CJK + Arabic script detection
+    const t23Docx = loadFlow(join(DOCX_DIR, 't23-fonts-scripts.docx'));
+    const t23Odt = loadFlow(join(ODT_DIR, 't23-fonts-scripts.odt'));
+    for (const doc of [t23Docx, t23Odt]) {
+      expect(doc.detectedScripts).toEqual(expect.arrayContaining(['Latin', 'CJK', 'Arabic']));
+    }
+
+    // t24: multi-column, heading level 1, RTL BiDi, and unwrapped SDT text
+    const t24Docx = loadFlow(join(DOCX_DIR, 't24-columns-bidi-sdt.docx'));
+    const t24Odt = loadFlow(join(ODT_DIR, 't24-columns-bidi-sdt.odt'));
+    expect(blocksText(t24Docx.sections[0]?.blocks)).toBe('Section Heading RTL text Inside SDT');
+    expect(blocksText(t24Odt.sections[0]?.blocks)).toBe('Section Heading RTL text Inside SDT');
+    const headingDocx = t24Docx.sections[0]!.blocks[0] as ParagraphBlock;
+    const headingOdt = t24Odt.sections[0]!.blocks[0] as ParagraphBlock;
+    expect(headingDocx.headingLevel).toBe(1);
+    expect(headingOdt.headingLevel).toBe(1);
+
+    // t25: advanced tables (columnWidths, repeating header, cantSplit)
+    const t25Docx = loadFlow(join(DOCX_DIR, 't25-advanced-tables.docx')).sections[0]!.blocks[0] as TableBlock;
+    const t25Odt = loadFlow(join(ODT_DIR, 't25-advanced-tables.odt')).sections[0]!.blocks[0] as TableBlock;
+    expect(t25Docx.columnWidthsPt).toEqual([180, 180]);
+    expect(t25Odt.columnWidthsPt).toEqual([180, 180]);
+    expect(t25Docx.rows[0]?.isHeader).toBe(true);
+    expect(t25Odt.rows[0]?.isHeader).toBe(true);
+    expect(t25Docx.rows[0]?.cantSplit).toBe(true);
+    expect(t25Odt.rows[0]?.cantSplit).toBe(true);
+
+    // t26: docDefaults 14pt + core metadata title/author
+    const t26Docx = loadFlow(join(DOCX_DIR, 't26-doc-defaults-meta.docx'));
+    const t26Odt = loadFlow(join(ODT_DIR, 't26-doc-defaults-meta.odt'));
+    expect(t26Docx.metadata.title).toBe('Viewer Metadata Spec');
+    expect(t26Odt.metadata.title).toBe('Viewer Metadata Spec');
+    expect(t26Docx.metadata.author).toBe('Author');
+    expect(t26Odt.metadata.author).toBe('Author');
+    const rDocx = (t26Docx.sections[0]!.blocks[0] as ParagraphBlock).children[0];
+    const rOdt = (t26Odt.sections[0]!.blocks[0] as ParagraphBlock).children[0];
+    expect(rDocx?.kind === 'text' ? rDocx.style.fontSizePt : undefined).toBe(14);
+    expect(rOdt?.kind === 'text' ? rOdt.style.fontSizePt : undefined).toBe(14);
+  });
+});
+
+describe('office-format-facts: paired PPTX <-> ODP presentations (p01–p02)', () => {
+  const presStems = readdirSync(ODP_DIR)
+    .filter((f) => f.endsWith('.odp'))
+    .map((f) => f.slice(0, -4))
+    .sort();
+
+  it('has at least 2 paired PPTX/ODP fixtures', () => {
+    expect(presStems.length).toBeGreaterThanOrEqual(2);
+  });
+
+  for (const stem of presStems) {
+    it(`${stem}: both PPTX and ODP parse verified with 0 IR violations and match slide text/notes`, () => {
+      const pptx = parseDocument(new Uint8Array(readFileSync(join(PPTX_DIR, `${stem}.pptx`)))) as PresentationIR;
+      const odp = parseDocument(new Uint8Array(readFileSync(join(ODP_DIR, `${stem}.odp`)))) as PresentationIR;
+      expect(pptx.kind).toBe('presentation');
+      expect(odp.kind).toBe('presentation');
+
+      const renderedTexts: string[] = [];
+      for (const doc of [pptx, odp]) {
+        expect(collectIRViolations(doc)).toEqual([]);
+        expect(computeDocumentIntegrity(doc).grade).toBe('verified');
+        const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+        expect(html.length).toBeGreaterThan(0);
+        renderedTexts.push(html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+      }
+      expect(pptx.slides.length).toBe(odp.slides.length);
+      expect(renderedTexts[0]).toBe(renderedTexts[1]);
+    });
+  }
 });
 
 describe('office-format-facts: Alloy counterexample fixtures', () => {
   const fixtures = alloyFixtures();
 
-  it('includes all 5 Alloy counterexample DOCX fixtures', () => {
+  it('includes all 6 DOCX Alloy counterexample fixtures plus PPTX dangling-slide', () => {
     expect(fixtures).toEqual([
       'alloy-dangling-comment.docx',
       'alloy-dangling-footnote.docx',
       'alloy-dup-relids.docx',
       'alloy-lonely-bookmark.docx',
       'alloy-missing-header-target.docx',
+      'alloy-missing-theme.docx',
     ]);
   });
 
@@ -370,5 +451,18 @@ describe('office-format-facts: Alloy counterexample fixtures', () => {
 
     const bmDoc = loadFlow(join(DOCX_DIR, 'alloy-lonely-bookmark.docx'));
     expect(blocksText(bmDoc.sections[0]?.blocks)).toContain('unclosed bookmark');
+
+    const themeDoc = loadFlow(join(DOCX_DIR, 'alloy-missing-theme.docx'));
+    expect(blocksText(themeDoc.sections[0]?.blocks)).toContain('minorHAnsi');
+  });
+
+  it('pptx/alloy-dangling-slide.pptx warns MISSING_PART instead of crashing and has 0 IR violations', () => {
+    const doc = parseDocument(new Uint8Array(readFileSync(join(PPTX_DIR, 'alloy-dangling-slide.pptx'))));
+    expect(doc.kind).toBe('presentation');
+    expect(collectIRViolations(doc)).toEqual([]);
+    expect(doc.diagnostics.some((d) => d.severity === 'warning' && d.code === 'MISSING_PART')).toBe(true);
+    expect(computeDocumentIntegrity(doc).grade).not.toBe('degraded');
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+    expect(html.length).toBeGreaterThan(0);
   });
 });
