@@ -2568,10 +2568,11 @@ button[data-integrity-grade='degraded'] .integrityDot {
   .toolbarModeRow {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: space-between;
-    gap: 3px;
+    gap: 2px;
     width: 100%;
+    min-width: 0;
   }
 
   .toolbarDivider,
@@ -2616,13 +2617,13 @@ button[data-integrity-grade='degraded'] .integrityDot {
 
   .toolbarModeRow .button {
     min-height: 28px;
-    padding: 2px 5px;
-    font-size: 0.75rem;
+    padding: 2px 4px;
+    font-size: 0.72rem;
   }
 
   .toolbarModeRow .segmentedControl .button {
     min-height: 26px;
-    padding: 2px 6px;
+    padding: 2px 5px;
   }
 
   .findGroup {
