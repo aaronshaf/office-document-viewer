@@ -7,6 +7,11 @@
     {"id":"direct-wins","input":{"paraBold":true,"charBold":true,"directBold":false},"expected":{"bold":false}},
     {"id":"basedOn-cycle","input":{"styles":[{"id":"A","basedOn":"B","bold":true},{"id":"B","basedOn":"A","bold":true}],"targetStyle":"A"},"expected":{"bold":false}},
     {"id":"basedOn-missing-parent","input":{"styles":[{"id":"A","basedOn":"Z","bold":true}],"targetStyle":"A"},"expected":{"bold":true}},
-    {"id":"basedOn-inherit","input":{"styles":[{"id":"A","bold":true},{"id":"B","basedOn":"A"}],"targetStyle":"B"},"expected":{"bold":true}}
+    {"id":"basedOn-inherit","input":{"styles":[{"id":"A","bold":true},{"id":"B","basedOn":"A"}],"targetStyle":"B"},"expected":{"bold":true}},
+    {"id":"toggle-prop-bCs-true","input":{"toggleProp":"w:bCs"},"expected":{"isToggle":true}},
+    {"id":"toggle-prop-dstrike-false","input":{"toggleProp":"w:dstrike"},"expected":{"isToggle":false}},
+    {"id":"odf-percent-font-size-150","input":{"parentPt":12,"percent":150},"expected":{"fontSizePt":18}},
+    {"id":"linked-style-run-context","input":{"isRunContext":true,"hasLinkedChar":true},"expected":{"role":"linked-char"}},
+    {"id":"linked-style-para-context","input":{"isRunContext":false,"hasLinkedChar":true},"expected":{"role":"para-only"}}
   ]
 }

@@ -14,6 +14,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@office-document-viewer/core": "workspace:*"
+    "@office-document-viewer/core": "workspace:*",
+    "@office-document-viewer/wasm-shaper": "workspace:*"
   }
 }

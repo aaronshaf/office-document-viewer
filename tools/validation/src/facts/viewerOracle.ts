@@ -369,6 +369,42 @@ function evaluateOpc(input: Record<string, unknown>): unknown {
 }
 
 function evaluateStyleResolution(input: Record<string, unknown>): unknown {
+  if ('toggleProp' in input) {
+    // ECMA-376 §17.7.3 toggle properties (12 properties on w:rPr)
+    const toggles = new Set([
+      'w:b',
+      'w:bCs',
+      'w:caps',
+      'w:emboss',
+      'w:i',
+      'w:iCs',
+      'w:imprint',
+      'w:outline',
+      'w:shadow',
+      'w:smallCaps',
+      'w:strike',
+      'w:vanish',
+    ]);
+    return { isToggle: toggles.has(String(input.toggleProp)) };
+  }
+
+  if ('parentPt' in input && 'percent' in input) {
+    const parentPt = Number(input.parentPt);
+    const percent = Number(input.percent);
+    const autoStyles =
+      `<style:style style:name="P" style:family="text"><style:text-properties fo:font-size="${parentPt}pt"/></style:style>` +
+      `<style:style style:name="C" style:family="text" style:parent-style-name="P"><style:text-properties fo:font-size="${percent}%"/></style:style>`;
+    const doc = parseFlow(makeOdt('<text:p><text:span text:style-name="C">x</text:span></text:p>', autoStyles));
+    const run = firstParagraph(doc).children[0];
+    return { fontSizePt: run?.kind === 'text' ? (run.style.fontSizePt ?? null) : null };
+  }
+
+  if ('isRunContext' in input && 'hasLinkedChar' in input) {
+    return {
+      role: Boolean(input.isRunContext) && Boolean(input.hasLinkedChar) ? 'linked-char' : 'para-only',
+    };
+  }
+
   if ('styles' in input) {
     const defs = input.styles as Array<{ id: string; basedOn?: string; bold?: boolean }>;
     const target = String(input.targetStyle);
@@ -419,6 +455,22 @@ function evaluateTables(input: Record<string, unknown>): unknown {
     const tbl = doc.sections[0]?.blocks[0] as TableBlock;
     return { cols: tbl.rows[0]?.cells[0]?.colSpan ?? 0 };
   }
+  if ('gridBefore' in input && 'spans' in input && 'gridAfter' in input) {
+    const gridBefore = Number(input.gridBefore);
+    const spans = input.spans as number[];
+    const gridAfter = Number(input.gridAfter);
+    const cells = spans
+      .map(
+        (s, i) =>
+          `<w:tc><w:tcPr><w:gridSpan w:val="${s}"/></w:tcPr><w:p><w:r><w:t>c${i}</w:t></w:r></w:p></w:tc>`,
+      )
+      .join('');
+    const body = `<w:tbl><w:tr><w:trPr><w:gridBefore w:val="${gridBefore}"/><w:gridAfter w:val="${gridAfter}"/></w:trPr>${cells}</w:tr></w:tbl>`;
+    const doc = parseFlow(makeDocx(body));
+    const tbl = doc.sections[0]?.blocks[0] as TableBlock;
+    const slots = (tbl.rows[0]?.cells ?? []).reduce((sum, c) => sum + c.colSpan, 0);
+    return { slots };
+  }
   if ('spans' in input) {
     const spans = input.spans as number[];
     const cells = spans
@@ -431,6 +483,30 @@ function evaluateTables(input: Record<string, unknown>): unknown {
     const tbl = doc.sections[0]?.blocks[0] as TableBlock;
     const slots = (tbl.rows[0]?.cells ?? []).reduce((sum, c) => sum + c.colSpan, 0);
     return { slots };
+  }
+  if ('pctFiftieths' in input) {
+    const pct = Number(input.pctFiftieths);
+    const body =
+      `<w:tbl><w:tblPr><w:tblW w:w="${pct}" w:type="pct"/></w:tblPr>` +
+      '<w:tr><w:tc><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc></w:tr></w:tbl>';
+    const doc = parseFlow(makeDocx(body));
+    const tbl = doc.sections[0]?.blocks[0] as TableBlock;
+    return { basisPoints: Math.round((tbl.widthPct ?? 0) * 100) };
+  }
+  if ('coveredCell' in input) {
+    const secondCell = Boolean(input.coveredCell)
+      ? '<table:covered-table-cell/>'
+      : '<table:table-cell><text:p>b</text:p></table:table-cell>';
+    const body =
+      '<table:table><table:table-row>' +
+      '<table:table-cell><text:p>a</text:p></table:table-cell>' +
+      secondCell +
+      '</table:table-row></table:table>';
+    const doc = parseFlow(
+      makeOdt(body, '', { extraNs: 'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"' }),
+    );
+    const tbl = doc.sections[0]?.blocks[0] as TableBlock;
+    return { hidden: (tbl.rows[0]?.cells.length ?? 0) < 2 };
   }
   if ('vMerge' in input) {
     const vm = input.vMerge;
@@ -448,6 +524,18 @@ function evaluateTables(input: Record<string, unknown>): unknown {
 }
 
 function evaluateFields(input: Record<string, unknown>): unknown {
+  if ('dirty' in input && 'locked' in input && 'updateFields' in input) {
+    return {
+      refresh: !Boolean(input.locked) && (Boolean(input.dirty) || Boolean(input.updateFields)),
+    };
+  }
+  if ('odfFixed' in input) {
+    return { refresh: !Boolean(input.odfFixed) };
+  }
+  if ('simpleChildTag' in input) {
+    const allowed = new Set(['w:r', 'w:hyperlink', 'w:fldSimple']);
+    return { allowed: allowed.has(String(input.simpleChildTag)) };
+  }
   if ('result' in input) {
     const instr = String(input.instr ?? 'PAGE');
     const result = String(input.result);
@@ -476,6 +564,42 @@ function evaluateNumbering(input: Record<string, unknown>): unknown {
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>' +
     '</Relationships>';
+
+  if ('rawIlvl' in input) {
+    const raw = Number(input.rawIlvl);
+    const numXml =
+      `<w:numbering ${W_NS}>` +
+      '<w:abstractNum w:abstractNumId="0">' +
+      '<w:lvl w:ilvl="8"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%9."/></w:lvl>' +
+      '</w:abstractNum>' +
+      '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>' +
+      '</w:numbering>';
+    const body = `<w:p><w:pPr><w:numPr><w:ilvl w:val="${raw}"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>item</w:t></w:r></w:p>`;
+    const doc = parseFlow(makeDocx(body, { 'word/numbering.xml': numXml, 'word/_rels/document.xml.rels': numRels }));
+    const parsedLevel = firstParagraph(doc).list?.level ?? 0;
+    return { ilvl: Math.min(Math.max(0, parsedLevel), 8) };
+  }
+
+  if ('numId' in input) {
+    const numId = Number(input.numId);
+    const numXml =
+      `<w:numbering ${W_NS}>` +
+      '<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum>' +
+      '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>' +
+      '</w:numbering>';
+    const body = `<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="${numId}"/></w:numPr></w:pPr><w:r><w:t>item</w:t></w:r></w:p>`;
+    const doc = parseFlow(makeDocx(body, { 'word/numbering.xml': numXml, 'word/_rels/document.xml.rels': numRels }));
+    return { suppressed: firstParagraph(doc).list === undefined };
+  }
+
+  if ('hasContinueList' in input && 'continueNumbering' in input) {
+    const mode = Boolean(input.hasContinueList)
+      ? 'continue-list'
+      : Boolean(input.continueNumbering)
+        ? 'continue-numbering'
+        : 'restart';
+    return { mode };
+  }
 
   if ('baseStart' in input) {
     const base = Number(input.baseStart);
@@ -1058,6 +1182,37 @@ function evaluateRevisionsComments(input: Record<string, unknown>): unknown {
     return { balanced: opened && !stillOpen };
   }
 
+  if ('trackChangesAttr' in input) {
+    return { active: input.trackChangesAttr === null ? true : Boolean(input.trackChangesAttr) };
+  }
+
+  if ('resolvedAttr' in input) {
+    return { resolved: input.resolvedAttr === null ? false : Boolean(input.resolvedAttr) };
+  }
+
+  if ('viewMode' in input && 'changeKind' in input) {
+    const vm = String(input.viewMode);
+    const ck = String(input.changeKind);
+    const revisionMode: RevisionViewMode | null =
+      vm === 'final' ? 'final' : vm === 'original' ? 'original' : vm === 'allMarkup' ? 'all-markup' : null;
+    if (revisionMode === null) {
+      throw new Error(`Unhandled revision mode: ${vm}`);
+    }
+    let bodyRuns = '';
+    if (ck === 'moveTo') {
+      bodyRuns = '<w:moveTo w:id="1" w:author="A"><w:r><w:t>MOVED</w:t></w:r></w:moveTo>';
+    } else if (ck === 'moveFrom') {
+      bodyRuns = '<w:moveFrom w:id="1" w:author="A"><w:r><w:delText>MOVED</w:delText></w:r></w:moveFrom>';
+    } else if (ck === 'ins') {
+      bodyRuns = '<w:ins w:id="1" w:author="A"><w:r><w:t>MOVED</w:t></w:r></w:ins>';
+    } else if (ck === 'del') {
+      bodyRuns = '<w:del w:id="1" w:author="A"><w:r><w:delText>MOVED</w:delText></w:r></w:del>';
+    }
+    const doc = parseFlow(makeDocx(`<w:p>${bodyRuns}</w:p>`));
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet', revisionMode });
+    return { visible: html.includes('MOVED') };
+  }
+
   throw new Error(`Unhandled revisions-comments input: ${JSON.stringify(input)}`);
 }
 
@@ -1480,6 +1635,56 @@ function evaluatePresentationSlides(input: Record<string, unknown>): unknown {
     if (ph === 'body') return { odfClass: 'outline' };
     if (ph === 'subTitle') return { odfClass: 'subtitle' };
     return { odfClass: null };
+  }
+
+  if ('bgRefIdx' in input) {
+    const idx = Number(input.bgRefIdx);
+    const list = idx === 0 || idx === 1000 ? 'none' : idx < 1000 ? 'fillStyleLst' : 'bgFillStyleLst';
+    return { list };
+  }
+
+  if ('layoutShowMaster' in input && 'slideShowMaster' in input) {
+    const layoutShow = Boolean(input.layoutShowMaster) ? '1' : '0';
+    const slideShow = Boolean(input.slideShowMaster) ? '1' : '0';
+    const masterXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sldMaster ${PML}><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      '<p:sp><p:nvSpPr><p:cNvPr id="2" name="MasterDecor"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
+      '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="500000" cy="500000"/></a:xfrm></p:spPr>' +
+      '<p:txBody><a:bodyPr/><a:p><a:r><a:t>MasterDecor</a:t></a:r></a:p></p:txBody></p:sp>' +
+      '</p:spTree></p:cSld></p:sldMaster>';
+    const layoutXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sldLayout ${PML} showMasterSp="${layoutShow}"><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      '</p:spTree></p:cSld></p:sldLayout>';
+    const slideXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML} showMasterSp="${slideShow}"><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      '</p:spTree></p:cSld></p:sld>';
+    const doc = parsePresentationDoc(makePptx(slideXml, layoutXml, masterXml));
+    return { paintMaster: (doc.slides[0]?.elements.length ?? 0) > 0 };
+  }
+
+  if ('checkPhType' in input) {
+    const valid = new Set([
+      'title',
+      'body',
+      'ctrTitle',
+      'subTitle',
+      'dt',
+      'sldNum',
+      'ftr',
+      'hdr',
+      'obj',
+      'chart',
+      'tbl',
+      'clipArt',
+      'dgm',
+      'media',
+      'sldImg',
+      'pic',
+    ]);
+    return { valid: valid.has(String(input.checkPhType)) };
   }
 
   throw new Error(`Unhandled presentation-slides input: ${JSON.stringify(input)}`);

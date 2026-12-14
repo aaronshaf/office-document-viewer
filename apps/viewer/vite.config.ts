@@ -19,6 +19,14 @@ export default defineConfig(({ command }) => ({
         find: /^@office-document-viewer\/wasm-crypto$/,
         replacement: fromHere('../../packages/wasm-crypto/dist/index.js'),
       },
+      {
+        find: /^@office-document-viewer\/wasm-media$/,
+        replacement: fromHere('../../packages/wasm-media/dist/index.js'),
+      },
+      {
+        find: /^@office-document-viewer\/wasm-shaper$/,
+        replacement: fromHere('../../packages/wasm-shaper/dist/index.js'),
+      },
       ...(command === 'serve'
         ? [
             {

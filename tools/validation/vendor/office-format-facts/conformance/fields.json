@@ -6,6 +6,11 @@
     {"id":"complex-display","input":{"pieces":["begin","instr","separate","result:1","end"]},"expected":{"text":"1"}},
     {"id":"complex-nested-in-instr","input":{"pieces":["begin","instr","begin","instr","separate","result:inner","end","separate","result:outer","end"]},"expected":{"text":"outer"}},
     {"id":"complex-nested-in-result","input":{"pieces":["begin","instr","separate","result:A","begin","instr","separate","result:B","end","result:C","end"]},"expected":{"text":"ABC"}},
-    {"id":"complex-orphan-end","input":{"pieces":["end","begin","instr","separate","result:b","end"]},"expected":{"text":"b"}}
+    {"id":"complex-orphan-end","input":{"pieces":["end","begin","instr","separate","result:b","end"]},"expected":{"text":"b"}},
+    {"id":"field-dirty-triggers-refresh","input":{"dirty":true,"locked":false,"updateFields":false},"expected":{"refresh":true}},
+    {"id":"field-locked-blocks-refresh","input":{"dirty":true,"locked":true,"updateFields":true},"expected":{"refresh":false}},
+    {"id":"odf-fixed-blocks-refresh","input":{"odfFixed":true},"expected":{"refresh":false}},
+    {"id":"fldSimple-allows-hyperlink","input":{"simpleChildTag":"w:hyperlink"},"expected":{"allowed":true}},
+    {"id":"fldSimple-rejects-paragraph","input":{"simpleChildTag":"w:p"},"expected":{"allowed":false}}
   ]
 }

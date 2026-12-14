@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { collectIRViolations, computeDocumentIntegrity, parseDocument } from '@office-document-viewer/core';
 import { describe, expect, it } from 'vitest';
 
-import { checkVendoredFacts } from '../src/facts/syncFacts.js';
+import { checkVendoredFacts, VENDOR_DIR } from '../src/facts/syncFacts.js';
 import {
   deepEqual,
   discoverSuiteFiles,
@@ -39,10 +42,24 @@ describe('office-format-facts: Lean conformance suites via ODV ViewerOracle', ()
     });
   }
 
-  it('passes all 257+ Lean conformance vectors in aggregate with zero failures', () => {
+  it('passes all 287+ Lean conformance vectors in aggregate with zero failures', () => {
     const report = runFactsConformance(odvViewerOracle);
-    expect(report.totalCases).toBeGreaterThanOrEqual(257);
+    expect(report.totalCases).toBeGreaterThanOrEqual(287);
     expect(report.failed).toBe(0);
     expect(report.passed).toBe(report.totalCases);
   });
+});
+
+describe('office-format-facts: Alloy structural counterexample DOCX fixtures', () => {
+  const alloyFixtures = ['alloy-dangling-abstractnum.docx', 'alloy-dangling-basedon.docx'];
+
+  for (const filename of alloyFixtures) {
+    it(`${filename} parses cleanly without throwing and passes IR soundness`, () => {
+      const bytes = readFileSync(join(VENDOR_DIR, 'corpus/docx', filename));
+      const doc = parseDocument(bytes);
+      expect(doc.kind).toBe('flow');
+      expect(collectIRViolations(doc)).toEqual([]);
+      expect(computeDocumentIntegrity(doc).grade).not.toBe('degraded');
+    });
+  }
 });

@@ -6,6 +6,11 @@
     {"id":"row-slots","input":{"spans":[1,2,1]},"expected":{"slots":4}},
     {"id":"vmerge-continue","input":{"vMerge":"continue"},"expected":{"visible":false}},
     {"id":"vmerge-omitted-attr","input":{"vMerge":null},"expected":{"visible":false}},
-    {"id":"vmerge-restart","input":{"vMerge":"restart"},"expected":{"visible":true}}
+    {"id":"vmerge-restart","input":{"vMerge":"restart"},"expected":{"visible":true}},
+    {"id":"row-slots-grid-before-after","input":{"gridBefore":1,"spans":[2,1],"gridAfter":1},"expected":{"slots":5}},
+    {"id":"tbl-width-pct-100","input":{"pctFiftieths":5000},"expected":{"basisPoints":10000}},
+    {"id":"tbl-width-pct-50","input":{"pctFiftieths":2500},"expected":{"basisPoints":5000}},
+    {"id":"odf-covered-cell-hidden","input":{"coveredCell":true},"expected":{"hidden":true}},
+    {"id":"odf-normal-cell-visible","input":{"coveredCell":false},"expected":{"hidden":false}}
   ]
 }

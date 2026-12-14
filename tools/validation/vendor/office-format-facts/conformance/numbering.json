@@ -6,6 +6,11 @@
     {"id":"override-start-zero","input":{"baseStart":1,"overrideStart":0},"expected":{"display":0}},
     {"id":"odf-level-index","input":{"levelAttr":3},"expected":{"ilvl":2}},
     {"id":"odf-level-index-zero","input":{"levelAttr":0},"expected":{"ilvl":0}},
-    {"id":"bump","input":{"counter":2},"expected":{"value":2,"next":3}}
+    {"id":"bump","input":{"counter":2},"expected":{"value":2,"next":3}},
+    {"id":"clamp-ilvl-ceiling","input":{"rawIlvl":12},"expected":{"ilvl":8}},
+    {"id":"numid-zero-suppressed","input":{"numId":0},"expected":{"suppressed":true}},
+    {"id":"numid-positive-active","input":{"numId":1},"expected":{"suppressed":false}},
+    {"id":"odf-continue-list-precedence","input":{"hasContinueList":true,"continueNumbering":false},"expected":{"mode":"continue-list"}},
+    {"id":"odf-continue-flag-fallback","input":{"hasContinueList":false,"continueNumbering":true},"expected":{"mode":"continue-numbering"}}
   ]
 }

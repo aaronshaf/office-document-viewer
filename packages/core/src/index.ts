@@ -8,6 +8,7 @@ import { decryptOoxmlCfbf } from './formats/ooxml/decrypt.js';
 import { isCfbfEncryptedContainer } from './formats/ooxml/security.js';
 import { parsePptxArchive } from './formats/pptx/index.js';
 import type { OfficeDocumentIR } from './ir/types.js';
+import { upgradeLegacyMediaAssets, type WasmMediaModuleLike } from './formats/media/wasmMedia.js';
 
 export * from './ir/types.js';
 export { collectIRViolations, IRValidationError, validateDocumentIR } from './ir/validate.js';
@@ -127,6 +128,7 @@ export {
   parseWmlProtection,
   type WmlProtection,
 } from './formats/ooxml/security.js';
+export { hasEmfPlusSignature, upgradeLegacyMediaAssets, type WasmMediaModuleLike } from './formats/media/wasmMedia.js';
 export { decryptOoxmlCfbf, readCfbfStreams } from './formats/ooxml/decrypt.js';
 export { decryptOdfArchive, isEncryptedOdfArchive, type WasmCryptoModule } from './formats/odf/decrypt.js';
 export { deobfuscateOdttf, parseFontTable, type FontTableResult } from './formats/ooxml/fonts.js';
@@ -296,6 +298,11 @@ export interface AsyncParseOptions extends ParseOptions {
   readonly password?: string;
   /** Optional pre-loaded `@office-document-viewer/wasm-crypto` instance (defaults to lazy `loadWasmCrypto()` only when encrypted). */
   readonly crypto?: WasmCryptoModule;
+  /** Optional pre-loaded media decoder (TIFF -> PNG, EMF+ -> SVG); defaults to lazy loading only when such assets exist. */
+  readonly wasmMedia?: WasmMediaModuleLike;
+  readonly wasmMediaLoader?: () => Promise<WasmMediaModuleLike>;
+  /** Set to `false` to skip upgrading TIFF/EMF+ assets (default `true`). */
+  readonly decodeLegacyMedia?: boolean;
 }
 
 /**
@@ -314,8 +321,10 @@ export async function parseDocumentAsync(
     }
     workingBytes = await decryptOoxmlCfbf(workingBytes, options.password, options.crypto);
   }
+  const finish = async (doc: OfficeDocumentIR): Promise<OfficeDocumentIR> =>
+    options.decodeLegacyMedia === false ? doc : upgradeLegacyMediaAssets(doc, options);
   if (isFlatOdfXml(workingBytes)) {
-    return parseFlatOdf(workingBytes, options);
+    return finish(parseFlatOdf(workingBytes, options));
   }
   let archive = readArchive(workingBytes, options.limits);
   const kind = detectPackageKind(archive);
@@ -325,7 +334,7 @@ export async function parseDocumentAsync(
     }
     archive = await decryptOdfArchive(archive, options.password, options.crypto);
   }
-  return parseArchiveByKind(archive, detectPackageKind(archive), options);
+  return finish(parseArchiveByKind(archive, detectPackageKind(archive), options));
 }
 
 /**

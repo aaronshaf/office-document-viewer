@@ -7,6 +7,11 @@
     {"id":"ph-layout-fallback","input":{"slideVal":null,"layoutVal":"L","masterVal":"M"},"expected":{"resolved":"L"}},
     {"id":"ph-master-fallback","input":{"slideVal":null,"layoutVal":null,"masterVal":"M"},"expected":{"resolved":"M"}},
     {"id":"ph-ctrTitle-to-title","input":{"pmlPh":"ctrTitle"},"expected":{"odfClass":"title"}},
-    {"id":"ph-body-to-outline","input":{"pmlPh":"body"},"expected":{"odfClass":"outline"}}
+    {"id":"ph-body-to-outline","input":{"pmlPh":"body"},"expected":{"odfClass":"outline"}},
+    {"id":"bgRef-fillStyleLst","input":{"bgRefIdx":2},"expected":{"list":"fillStyleLst"}},
+    {"id":"bgRef-bgFillStyleLst","input":{"bgRefIdx":1001},"expected":{"list":"bgFillStyleLst"}},
+    {"id":"bgRef-thousand-none","input":{"bgRefIdx":1000},"expected":{"list":"none"}},
+    {"id":"showMasterSp-slide-hides","input":{"layoutShowMaster":true,"slideShowMaster":false},"expected":{"paintMaster":false}},
+    {"id":"ph-type-hdr-valid","input":{"checkPhType":"hdr"},"expected":{"valid":true}}
   ]
 }

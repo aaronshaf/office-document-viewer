@@ -488,8 +488,10 @@ describe('office-format-facts: Alloy counterexample fixtures', () => {
   const fixtures = alloyFixtures();
   const safeFixtures = fixtures.filter((f) => f !== 'alloy-traversal-part.docx');
 
-  it('includes all 9 DOCX Alloy counterexample fixtures plus PPTX counterexamples', () => {
+  it('includes all 11 DOCX Alloy counterexample fixtures plus PPTX counterexamples', () => {
     expect(fixtures).toEqual([
+      'alloy-dangling-abstractnum.docx',
+      'alloy-dangling-basedon.docx',
       'alloy-dangling-comment.docx',
       'alloy-dangling-footnote.docx',
       'alloy-dup-fallback.docx',

@@ -9,6 +9,15 @@ export {
   type ContentBox,
 } from './paginate.js';
 export { createHeuristicMeasureAdapter } from './heuristicMeasure.js';
+export {
+  createWasmShaperMeasureAdapter,
+  extractEmbeddedFontsFromDocument,
+  normalizeFamilyName,
+  paginateDocumentWithShaper,
+  type Document,
+  type ShaperMeasureSession,
+  type WasmShaperOptions,
+} from './shaperMeasure.js';
 export { paragraphPlainText, splitParagraphAtLines } from './splitParagraph.js';
 export {
   createDomMeasureAdapter,

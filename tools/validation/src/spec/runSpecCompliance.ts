@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { strFromU8, strToU8, zipSync } from 'fflate';
+import { VENDOR_DIR } from '../facts/syncFacts.js';
 
 import {
   clampBorderEighths,
@@ -4655,6 +4656,127 @@ function clauseOdpMasterBgVisibilityStrokeOpacity(assert: Assert): void {
   assertIrSound(pres, assert, 'odp-master-bg-stroke-opacity');
 }
 
+function clauseAlloyDanglingAbstractNum(assert: Assert): void {
+  const bytes = readFileSync(join(VENDOR_DIR, 'corpus/docx/alloy-dangling-abstractnum.docx'));
+  const doc = parseDocument(bytes);
+  assert('alloy-dangling-abstractnum parses as flow', doc.kind === 'flow');
+  assertIrSound(doc, assert, 'alloy-dangling-abstractnum');
+}
+
+function clauseAlloyDanglingBasedOn(assert: Assert): void {
+  const bytes = readFileSync(join(VENDOR_DIR, 'corpus/docx/alloy-dangling-basedon.docx'));
+  const doc = parseDocument(bytes);
+  assert('alloy-dangling-basedon parses as flow', doc.kind === 'flow');
+  assertIrSound(doc, assert, 'alloy-dangling-basedon');
+}
+
+function clauseStyleToggleAndOdfPercentFont(assert: Assert): void {
+  const stylesXml =
+    `<w:styles ${WML_NS}>` +
+    '<w:style w:type="paragraph" w:styleId="PBold"><w:name w:val="PBold"/><w:rPr><w:b/><w:dstrike/></w:rPr></w:style>' +
+    '<w:style w:type="character" w:styleId="CBold"><w:name w:val="CBold"/><w:rPr><w:b/></w:rPr></w:style>' +
+    '</w:styles>';
+  const doc = parseDocx(
+    buildDocxFixture(
+      '<w:p><w:pPr><w:pStyle w:val="PBold"/></w:pPr>' +
+        '<w:r><w:rPr><w:rStyle w:val="CBold"/></w:rPr><w:t>x</w:t></w:r>' +
+        '<w:r><w:rPr><w:rStyle w:val="CBold"/><w:b w:val="1"/></w:rPr><w:t>y</w:t></w:r>' +
+        '</w:p>',
+      { 'word/styles.xml': stylesXml },
+    ),
+  );
+  const p = doc.sections[0]?.blocks[0];
+  assert('paragraph parsed', p?.kind === 'paragraph');
+  if (p?.kind === 'paragraph') {
+    const r0 = p.children[0];
+    const r1 = p.children[1];
+    assert('toggle bold XOR cancels when both para and char set', r0?.kind === 'text' && r0.style.bold !== true);
+    assert('direct w:b="1" overrides toggle XOR', r1?.kind === 'text' && r1.style.bold === true);
+    assert('non-toggle dstrike remains active', r0?.kind === 'text' && r0.style.strikethrough === 'double');
+  }
+
+  const odt = parseOdt(
+    odfZip('application/vnd.oasis.opendocument.text', {
+      'META-INF/manifest.xml': odfManifest('application/vnd.oasis.opendocument.text'),
+      'content.xml':
+        '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
+        'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" ' +
+        'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" ' +
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3">' +
+        '<office:automatic-styles>' +
+        '<style:style style:name="P12" style:family="text"><style:text-properties fo:font-size="12pt"/></style:style>' +
+        '<style:style style:name="C150" style:family="text" style:parent-style-name="P12"><style:text-properties fo:font-size="150%"/></style:style>' +
+        '</office:automatic-styles>' +
+        '<office:body><office:text><text:p><text:span text:style-name="C150">scaled</text:span></text:p></office:text></office:body>' +
+        '</office:document-content>',
+    }),
+  );
+  const op = odt.sections[0]?.blocks[0];
+  const orun = op?.kind === 'paragraph' ? op.children[0] : undefined;
+  assert('ODF 150% of 12pt resolves to 18pt', orun?.kind === 'text' && orun.style.fontSizePt === 18);
+  assertIrSound(doc, assert, 'toggle-props');
+  assertIrSound(odt, assert, 'odf-percent-font');
+}
+
+function clauseTableGridBeforeAfterAndPctWidth(assert: Assert): void {
+  const doc = parseDocx(
+    buildDocxFixture(
+      '<w:tbl>' +
+        '<w:tblPr><w:tblW w:w="2500" w:type="pct"/></w:tblPr>' +
+        '<w:tblGrid><w:gridCol w:w="1440"/><w:gridCol w:w="1440"/><w:gridCol w:w="1440"/><w:gridCol w:w="1440"/><w:gridCol w:w="1440"/></w:tblGrid>' +
+        '<w:tr><w:trPr><w:gridBefore w:val="1"/><w:gridAfter w:val="1"/></w:trPr>' +
+        '<w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t>A</w:t></w:r></w:p></w:tc>' +
+        '<w:tc><w:p><w:r><w:t>B</w:t></w:r></w:p></w:tc>' +
+        '</w:tr></w:tbl>',
+    ),
+  );
+  const tbl = doc.sections[0]?.blocks[0];
+  assert('table block parsed', tbl?.kind === 'table');
+  if (tbl?.kind === 'table') {
+    const slots = (tbl.rows[0]?.cells ?? []).reduce((sum, c) => sum + c.colSpan, 0);
+    assert('gridBefore(1) + spans(2+1) + gridAfter(1) = 5 slots', slots === 5);
+    assert('w:tblW w:w="2500" w:type="pct" -> 50%', tbl.widthPct === 50);
+  }
+  assertIrSound(doc, assert, 'tbl-grid-before-after-pct');
+}
+
+function clauseMoveRevisionsAndOdfTrackedChanges(assert: Assert): void {
+  const doc = parseDocx(
+    buildDocxFixture(
+      '<w:p>' +
+        '<w:moveFrom w:id="1" w:author="A"><w:r><w:delText>OLD_POS</w:delText></w:r></w:moveFrom>' +
+        '<w:moveTo w:id="2" w:author="A"><w:r><w:t>NEW_POS</w:t></w:r></w:moveTo>' +
+        '</w:p>',
+    ),
+  );
+  const finalHtml = renderDocumentToHtml(doc, { mode: 'page-sheet', revisionMode: 'final' }).html;
+  const origHtml = renderDocumentToHtml(doc, { mode: 'page-sheet', revisionMode: 'original' }).html;
+  const allHtml = renderDocumentToHtml(doc, { mode: 'page-sheet', revisionMode: 'all-markup' }).html;
+  assert('final view shows moveTo and hides moveFrom', finalHtml.includes('NEW_POS') && !finalHtml.includes('OLD_POS'));
+  assert('original view shows moveFrom and hides moveTo', origHtml.includes('OLD_POS') && !origHtml.includes('NEW_POS'));
+  assert('all-markup view shows both moveFrom and moveTo', allHtml.includes('OLD_POS') && allHtml.includes('NEW_POS'));
+
+  const odtTracked = parseOdt(
+    odfZip('application/vnd.oasis.opendocument.text', {
+      'META-INF/manifest.xml': odfManifest('application/vnd.oasis.opendocument.text'),
+      'content.xml':
+        '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3">' +
+        '<office:body><office:text>' +
+        '<text:tracked-changes>' +
+        '<text:changed-region text:id="ct1"><text:deletion><text:p>DEL_TEXT</text:p></text:deletion></text:changed-region>' +
+        '</text:tracked-changes>' +
+        '<text:p>Keep<text:change text:change-id="ct1"/></text:p>' +
+        '</office:text></office:body></office:document-content>',
+    }),
+  );
+  assert('ODT tracked-changes defaults active and parses cleanly', odtTracked.sections.length === 1);
+  assertIrSound(doc, assert, 'move-revisions');
+  assertIrSound(odtTracked, assert, 'odf-tracked-changes');
+}
+
 // ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
@@ -4970,6 +5092,11 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   { id: 'ODF-Comments.Metadata-ReplyThread', specRef: 'ODF 1.3 Part 3 §14.1 / loext', title: 'office:annotation initials, date-string, loext:parent-name → parentId', run: clauseOdfCommentsMetadataReplyThread },
   { id: 'ODF-Fields-Forms.CrossRef-Vars-Radio-ContentControl', specRef: 'ODF 1.3 Part 3 §7 / §13', title: 'page-number, reference-mark-start, variables, radio, combobox, text-input, loext:content-control', run: clauseOdfFieldsFormsCrossRef },
   { id: 'ODP-Impress.MasterBgVisibility-StrokeOpacity', specRef: 'ODF 1.3 Part 3 §20.231 / §20.409', title: 'presentation:background-visible/objects-visible false and svg:stroke-opacity', run: clauseOdpMasterBgVisibilityStrokeOpacity },
+  { id: 'Alloy-Structural.Dangling-AbstractNum', specRef: 'ECMA-376 Part 1 §17.9.16 / Alloy', title: 'alloy-dangling-abstractnum.docx parses without throwing and passes IR soundness', run: clauseAlloyDanglingAbstractNum },
+  { id: 'Alloy-Structural.Dangling-BasedOn', specRef: 'ECMA-376 Part 1 §17.7.4.17 / Alloy', title: 'alloy-dangling-basedon.docx parses without throwing and passes IR soundness', run: clauseAlloyDanglingBasedOn },
+  { id: 'WML-ODF.Style-ToggleProps-PercentFont', specRef: 'ECMA-376 Part 1 §17.7.3 & ODF 1.3 §20.183', title: 'OOXML toggle XOR vs non-toggle dstrike and ODF 150% font-size inheritance', run: clauseStyleToggleAndOdfPercentFont },
+  { id: 'WML-§17.4.GridBeforeAfter-TblWidthPct', specRef: 'ECMA-376 Part 1 §17.4.15–16 / §17.4.63', title: 'w:tblGrid + w:gridBefore/w:gridAfter + w:tblW type=pct fiftieths-of-percent layout', run: clauseTableGridBeforeAfterAndPctWidth },
+  { id: 'WML-ODF.MoveRevisions-TrackedChanges', specRef: 'ECMA-376 Part 1 §17.13.5 & ODF 1.3 §5.5', title: 'w:moveFrom/w:moveTo final vs original vs all-markup and ODF text:tracked-changes', run: clauseMoveRevisionsAndOdfTrackedChanges },
 ];
 
 // ---------------------------------------------------------------------------

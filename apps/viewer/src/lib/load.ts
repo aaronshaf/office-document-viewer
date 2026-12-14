@@ -3,6 +3,7 @@ import {
   parseDocument,
   parseDocumentAsync,
   parseDocumentWithProgress,
+  upgradeLegacyMediaAssets,
   type OfficeDocumentIR,
   type ParseProgressEvent,
 } from '@office-document-viewer/core';
@@ -276,7 +277,9 @@ async function decode(
   onProgress?: (event: ParseProgressEvent) => void,
 ): Promise<OfficeDocumentIR> {
   try {
-    return await parseDocumentInWorker(bytes, signal, onProgress);
+    const parsed = await parseDocumentInWorker(bytes, signal, onProgress);
+    // Only documents holding TIFF / EMF assets pay for the media WASM; it is a no-op (and never imported) otherwise.
+    return await upgradeLegacyMediaAssets(parsed);
   } catch (error: unknown) {
     if (signal.aborted) {
       throw error;

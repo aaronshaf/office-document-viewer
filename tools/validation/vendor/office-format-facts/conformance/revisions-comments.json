@@ -6,6 +6,11 @@
     {"id":"rev-original-view","input":{"mode":"original","pieces":[{"kind":"plain","text":"Keep "},{"kind":"del","text":"old "},{"kind":"ins","text":"new"}]},"expected":{"text":"Keep old "}},
     {"id":"rev-all-markup","input":{"mode":"allMarkup","pieces":[{"kind":"plain","text":"Keep "},{"kind":"del","text":"old "},{"kind":"ins","text":"new"}]},"expected":{"text":"Keep old new"}},
     {"id":"comment-range-paired","input":{"starts":[1,2],"ends":[2,1],"cid":2},"expected":{"balanced":true}},
-    {"id":"comment-range-unclosed","input":{"starts":[1],"ends":[],"cid":1},"expected":{"balanced":false}}
+    {"id":"comment-range-unclosed","input":{"starts":[1],"ends":[],"cid":1},"expected":{"balanced":false}},
+    {"id":"odf-track-changes-default-true","input":{"trackChangesAttr":null},"expected":{"active":true}},
+    {"id":"odf-track-changes-false","input":{"trackChangesAttr":false},"expected":{"active":false}},
+    {"id":"comment-resolved-true","input":{"resolvedAttr":true},"expected":{"resolved":true}},
+    {"id":"moveTo-visible-in-final","input":{"viewMode":"final","changeKind":"moveTo"},"expected":{"visible":true}},
+    {"id":"moveFrom-hidden-in-final","input":{"viewMode":"final","changeKind":"moveFrom"},"expected":{"visible":false}}
   ]
 }
