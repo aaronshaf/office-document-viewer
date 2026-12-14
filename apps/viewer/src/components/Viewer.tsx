@@ -973,7 +973,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         return;
       }
 
-      const threshold = workspace.getBoundingClientRect().top + 120;
+      const threshold = workspace.getBoundingClientRect().top + 24;
       let currentId: string | null = outline[0]?.id ?? null;
       for (const item of outline) {
         const heading = stage.querySelector<HTMLElement>(`#${CSS.escape(item.id)}`);

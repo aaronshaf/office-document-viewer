@@ -257,4 +257,58 @@ describe('workflow and package wiring', () => {
     expect(pkg.scripts['validate:precommit']).toContain('validate:affected --mode precommit');
     expect(pkg.scripts['validate:nightly']).toContain('validate:affected --mode nightly');
   });
+
+  it('ci.yml uses selective planAffectedChecks for PRs and post-merge master, and full-suite.yml is manual-only', () => {
+    const ci = readFileSync(join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
+    expect(ci).toContain('--plan-json');
+    expect(ci).toContain('MODE="pr"');
+    expect(ci).toContain('MODE="main"');
+
+    const full = readFileSync(join(repoRoot, '.github/workflows/full-suite.yml'), 'utf8');
+    expect(full).toMatch(/^\s*workflow_dispatch\s*:/m);
+    expect(full).not.toMatch(/^\s*(push|pull_request|schedule)\s*:/m);
+  });
+});
+
+describe('planAffectedChecks: selective CI modes (pr and main)', () => {
+  it('docs and LICENSE changes run nothing in pr and main modes', () => {
+    for (const mode of ['pr', 'main'] as const) {
+      expect(planAffectedChecks(['README.md', 'LICENSE', 'research/facts-compliance-matrix.md'], mode).checks).toEqual(
+        [],
+      );
+    }
+  });
+
+  it('pr mode stays fast and browser-free for viewer and core changes', () => {
+    const viewerPlan = planAffectedChecks(['apps/viewer/src/components/Viewer.tsx'], 'pr');
+    expect(ids(viewerPlan.checks)).toEqual(['typecheck:viewer', 'unit:viewer']);
+    expect(ids(viewerPlan.checks)).not.toContain('e2e');
+
+    const corePlan = planAffectedChecks(['packages/core/src/formats/docx/styles.ts'], 'pr');
+    expect(ids(corePlan.checks)).toEqual([
+      'typecheck:core',
+      'unit:core',
+      'spec',
+      'facts',
+      'tear:coordinator',
+      'coverage',
+    ]);
+    expect(ids(corePlan.checks)).not.toContain('e2e');
+  });
+
+  it('main mode is broader yet selective: runs E2E for viewer/renderer/core, skips E2E for validation-only', () => {
+    const viewerMain = planAffectedChecks(['apps/viewer/src/components/Viewer.tsx'], 'main');
+    expect(ids(viewerMain.checks)).toEqual(['typecheck:viewer', 'unit:viewer', 'build', 'e2e']);
+
+    const validationMain = planAffectedChecks(['tools/validation/src/spec/runSpecCompliance.ts'], 'main');
+    expect(ids(validationMain.checks)).toEqual([
+      'typecheck:validation',
+      'unit:validation',
+      'facts:check',
+      'spec',
+      'facts',
+      'coverage',
+    ]);
+    expect(ids(validationMain.checks)).not.toContain('e2e');
+  });
 });

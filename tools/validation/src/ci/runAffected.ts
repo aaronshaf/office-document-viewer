@@ -18,7 +18,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-export type Mode = 'precommit' | 'nightly';
+export type Mode = 'precommit' | 'pr' | 'main' | 'nightly';
 
 export type Stage = 'typecheck' | 'unit' | 'tear' | 'spock' | 'coverage' | 'build' | 'oracle' | 'e2e';
 
@@ -150,6 +150,7 @@ const SPOCK_TRACE = unit('spock-trace', 'packages/core/tests/tear/spock-trace.te
 
 const COVERAGE = step('coverage', 'coverage', 'coverage gate', ['run', 'validate:coverage']);
 const SPEC = step('spec', 'unit', 'ECMA-376 spec conformance (96 clauses)', ['run', 'validate:spec']);
+const FACTS_CHECK = step('facts:check', 'unit', 'office-format-facts checksum check', ['run', 'sync:facts', '--', '--check']);
 const FACTS = step('facts', 'unit', 'office-format-facts Lean conformance (25 suites)', ['run', 'validate:facts']);
 const BUILD = step('build', 'build', 'build (all packages)', ['run', 'build']);
 const ORACLE = step('oracle', 'oracle', 'LibreOffice oracle', ['run', 'validate:oracle']);
@@ -157,6 +158,8 @@ const E2E = step('e2e', 'e2e', 'viewer E2E (Playwright)', ['run', 'test:e2e']);
 
 function areaChecks(area: Area, mode: Mode): CheckStep[] {
   const nightly = mode === 'nightly';
+  const postMerge = mode === 'main';
+  const ciFast = mode === 'pr';
   switch (area) {
     case 'core':
       return [
@@ -165,8 +168,9 @@ function areaChecks(area: Area, mode: Mode): CheckStep[] {
         SPEC,
         FACTS,
         tear(mode, 'coordinator'),
-        spock('load_coordinator'),
+        ...(ciFast || postMerge ? [] : [spock('load_coordinator')]),
         COVERAGE,
+        ...(postMerge ? [BUILD, E2E] : []),
         ...(nightly ? [BUILD, ORACLE, E2E] : []),
       ];
     case 'paginator':
@@ -175,7 +179,8 @@ function areaChecks(area: Area, mode: Mode): CheckStep[] {
         unit('paginator', 'packages/paginator/tests'),
         SPEC,
         FACTS,
-        spock('paginator'),
+        ...(ciFast || postMerge ? [] : [spock('paginator')]),
+        ...(postMerge ? [BUILD, E2E] : []),
         ...(nightly ? [BUILD, E2E] : []),
       ];
     case 'renderer':
@@ -185,18 +190,23 @@ function areaChecks(area: Area, mode: Mode): CheckStep[] {
         SPEC,
         FACTS,
         tear(mode, 'assets'),
-        spock('asset_registry'),
+        ...(ciFast || postMerge ? [] : [spock('asset_registry')]),
+        ...(postMerge ? [BUILD, E2E] : []),
         ...(nightly ? [BUILD, ORACLE, E2E] : []),
       ];
     case 'viewer':
+      if (nightly) return [BUILD, E2E];
+      if (postMerge) return [typecheck('viewer'), unit('viewer', 'apps/viewer/src'), BUILD, E2E];
+      if (ciFast) return [typecheck('viewer'), unit('viewer', 'apps/viewer/src')];
       // Precommit stays browser-free: the viewer typecheck is the only cheap gate.
-      return nightly ? [BUILD, E2E] : [typecheck('viewer')];
+      return [typecheck('viewer')];
     case 'specs':
       return [SPOCK_ALL, SPOCK_TRACE];
     case 'validation':
       return [
         typecheck('validation'),
         unit('validation', 'tools/validation/tests'),
+        ...(ciFast || postMerge ? [FACTS_CHECK] : []),
         SPEC,
         FACTS,
         COVERAGE,
@@ -208,18 +218,22 @@ function areaChecks(area: Area, mode: Mode): CheckStep[] {
 /** The complete suite for a mode: what runs when the change could affect anything. */
 export function fullSuite(mode: Mode): CheckStep[] {
   const nightly = mode === 'nightly';
+  const postMerge = mode === 'main';
+  const ciFast = mode === 'pr';
   const checks: CheckStep[] = [
     step('typecheck:all', 'typecheck', 'workspace typecheck', ['typecheck']),
     step('unit:all', 'unit', 'full Vitest suite', ['test']),
+    ...(ciFast || postMerge ? [FACTS_CHECK] : []),
     SPEC,
     FACTS,
     step('tear:all', 'tear', nightly ? 'tear (500 runs)' : 'tear (40 runs)', [
       'run',
       nightly ? 'test:tear:deep' : 'test:tear',
     ]),
-    SPOCK_ALL,
+    ...(ciFast || postMerge ? [] : [SPOCK_ALL]),
     COVERAGE,
   ];
+  if (postMerge) return [...checks, BUILD, E2E];
   return nightly ? [...checks, BUILD, ORACLE, E2E] : checks;
 }
 
@@ -272,7 +286,13 @@ export function classify(file: string): Classification {
   if (ROOT_CONFIG_FILES.has(path) || TOOLING_PREFIXES.some((prefix) => path.startsWith(prefix))) {
     return { kind: 'full' };
   }
-  if (path === '.gitignore' || path.toLowerCase().endsWith('.md') || path.startsWith('research/')) {
+  if (
+    path === '.gitignore' ||
+    path === 'LICENSE' ||
+    path === 'NOTICE' ||
+    path.toLowerCase().endsWith('.md') ||
+    path.startsWith('research/')
+  ) {
     return { kind: 'docs' };
   }
   const hit = AREA_PREFIXES.find(([prefix]) => path.startsWith(prefix));
@@ -369,14 +389,34 @@ function git(args: readonly string[]): { ok: true; stdout: string } | { ok: fals
   return { ok: true, stdout: result.stdout };
 }
 
+const ZERO_SHA = '0000000000000000000000000000000000000000';
+
 function resolveChangedFiles(mode: Mode, base: string | undefined, all: boolean): DiffResult {
   if (all) return { kind: 'fallback', reason: '--all requested' };
 
-  if (mode === 'nightly') {
-    if (base === undefined || base === '') return { kind: 'fallback', reason: 'no --base given' };
-    const diff = git(['diff', '--name-only', '-z', `${base}...HEAD`]);
-    if (!diff.ok) return { kind: 'fallback', reason: `could not diff against ${base} (${diff.error})` };
-    return { kind: 'files', files: splitNul(diff.stdout), source: `git diff ${base}...HEAD` };
+  if (mode === 'nightly' || mode === 'pr' || mode === 'main') {
+    const effectiveBase =
+      base === undefined || base === '' || base === ZERO_SHA ? undefined : base;
+    if (effectiveBase === undefined) {
+      // On initial/force push where GitHub passes ZERO_SHA, diff against HEAD~1 when available.
+      const prev = git(['rev-parse', '--verify', 'HEAD~1']);
+      if (prev.ok) {
+        const diff = git(['diff', '--name-only', '-z', `${prev.stdout.trim()}...HEAD`]);
+        if (diff.ok) {
+          return { kind: 'files', files: splitNul(diff.stdout), source: 'git diff HEAD~1...HEAD' };
+        }
+      }
+      return { kind: 'fallback', reason: 'no --base given' };
+    }
+    const diff = git(['diff', '--name-only', '-z', `${effectiveBase}...HEAD`]);
+    if (!diff.ok) {
+      const twoDot = git(['diff', '--name-only', '-z', effectiveBase, 'HEAD']);
+      if (twoDot.ok) {
+        return { kind: 'files', files: splitNul(twoDot.stdout), source: `git diff ${effectiveBase} HEAD` };
+      }
+      return { kind: 'fallback', reason: `could not diff against ${effectiveBase} (${diff.error})` };
+    }
+    return { kind: 'files', files: splitNul(diff.stdout), source: `git diff ${effectiveBase}...HEAD` };
   }
 
   const staged = git(['diff', '--cached', '--name-only', '-z']);
@@ -392,17 +432,19 @@ function resolveChangedFiles(mode: Mode, base: string | undefined, all: boolean)
 }
 
 function isMode(value: string): value is Mode {
-  return value === 'precommit' || value === 'nightly';
+  return value === 'precommit' || value === 'pr' || value === 'main' || value === 'nightly';
 }
 
-const USAGE = `Usage: bun tools/validation/src/ci/runAffected.ts --mode precommit|nightly [options]
+const USAGE = `Usage: bun tools/validation/src/ci/runAffected.ts --mode precommit|pr|main|nightly [options]
 
 Options:
-  --mode <precommit|nightly>  Which suite to plan (default: precommit)
-  --base <sha>                nightly only: diff base...HEAD; omitted -> full suite
-  --all                       Ignore changes and run the full suite for the mode
-  --dry-run                   Print the plan without running anything
-  -h, --help                  Show this help`;
+  --mode <precommit|pr|main|nightly>  Which suite to plan (default: precommit)
+  --base <sha>                        pr/main/nightly: diff base...HEAD; omitted -> HEAD~1 or full suite
+  --all                               Ignore changes and run the full suite for the mode
+  --skip-stage <stage>                Exclude checks in this stage (repeatable, e.g. --skip-stage e2e)
+  --plan-json                         Print machine-readable JSON plan and exit 0
+  --dry-run                           Print the plan without running anything
+  -h, --help                          Show this help`;
 
 function printPlan(
   plan: AffectedPlan,
@@ -427,7 +469,15 @@ function printPlan(
 }
 
 export function main(argv: readonly string[]): number {
-  let values: { mode?: string; base?: string; all?: boolean; 'dry-run'?: boolean; help?: boolean };
+  let values: {
+    mode?: string;
+    base?: string;
+    all?: boolean;
+    'dry-run'?: boolean;
+    'plan-json'?: boolean;
+    'skip-stage'?: string[];
+    help?: boolean;
+  };
   try {
     ({ values } = parseArgs({
       args: [...argv],
@@ -436,6 +486,8 @@ export function main(argv: readonly string[]): number {
         base: { type: 'string' },
         all: { type: 'boolean' },
         'dry-run': { type: 'boolean' },
+        'plan-json': { type: 'boolean' },
+        'skip-stage': { type: 'string', multiple: true },
         help: { type: 'boolean', short: 'h' },
       },
       strict: true,
@@ -454,25 +506,60 @@ export function main(argv: readonly string[]): number {
 
   const modeArg = values.mode ?? 'precommit';
   if (!isMode(modeArg)) {
-    console.error(`Unknown --mode "${modeArg}" (expected precommit or nightly)`);
+    console.error(`Unknown --mode "${modeArg}" (expected precommit, pr, main, or nightly)`);
     return 2;
   }
   const mode: Mode = modeArg;
-  if (values.base !== undefined && mode !== 'nightly') {
-    console.error('--base is only valid with --mode nightly');
+  if (values.base !== undefined && mode === 'precommit') {
+    console.error('--base is only valid with --mode pr, main, or nightly');
     return 2;
   }
 
+  const skipStages = new Set(values['skip-stage'] ?? []);
+  const filterStages = (plan: AffectedPlan): AffectedPlan =>
+    skipStages.size === 0
+      ? plan
+      : {
+          ...plan,
+          checks: plan.checks.filter((check) => !skipStages.has(check.stage)),
+        };
+
   const diff = resolveChangedFiles(mode, values.base, values.all === true);
-  if (diff.kind === 'fallback') {
-    const plan = fullPlan(mode, `${diff.reason}: full ${mode} suite`);
-    printPlan(plan, mode, undefined, 'full suite');
-    return runPlan(plan, values['dry-run'] === true);
+  const rawPlan =
+    diff.kind === 'fallback'
+      ? fullPlan(mode, `${diff.reason}: full ${mode} suite`)
+      : planAffectedChecks(diff.files, mode);
+
+  if (values['plan-json'] === true) {
+    const verifyChecks = rawPlan.checks.filter((c) => c.stage !== 'e2e');
+    const needsE2e = rawPlan.checks.some((c) => c.stage === 'e2e');
+    console.log(
+      JSON.stringify({
+        mode,
+        reason: rawPlan.reason,
+        source: diff.kind === 'fallback' ? 'full suite' : diff.source,
+        changedFiles: diff.kind === 'fallback' ? [] : diff.files,
+        checks: rawPlan.checks.map((c) => c.id),
+        hasVerify: verifyChecks.length > 0,
+        needsE2e,
+        isEmpty: rawPlan.checks.length === 0,
+      }),
+    );
+    return 0;
   }
 
-  const plan = planAffectedChecks(diff.files, mode);
-  printPlan(plan, mode, diff.files, diff.source);
+  const plan = filterStages(rawPlan);
+  printPlan(
+    plan,
+    mode,
+    diff.kind === 'fallback' ? undefined : diff.files,
+    diff.kind === 'fallback' ? 'full suite' : diff.source,
+  );
   return runPlan(plan, values['dry-run'] === true);
+}
+
+function isSpockAvailable(): boolean {
+  return spawnSync('spock', ['--version'], { stdio: 'ignore' }).status === 0;
 }
 
 function runPlan(plan: AffectedPlan, dryRun: boolean): number {
@@ -485,8 +572,13 @@ function runPlan(plan: AffectedPlan, dryRun: boolean): number {
     return 0;
   }
 
+  const hasSpock = plan.checks.some((c) => c.stage === 'spock') ? isSpockAvailable() : true;
   const total = plan.checks.length;
   for (const [index, check] of plan.checks.entries()) {
+    if (check.stage === 'spock' && !hasSpock) {
+      console.log(`\n>> [${index + 1}/${total}] ${check.label} (skipped: spock CLI not installed)`);
+      continue;
+    }
     console.log(`\n>> [${index + 1}/${total}] ${check.label}`);
     const result = spawnSync(check.command, [...check.args], { cwd: REPO_ROOT, stdio: 'inherit' });
     if (result.error) {

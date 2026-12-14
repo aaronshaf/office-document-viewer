@@ -19,6 +19,7 @@ import { AssetRegistry, type UrlAdapter } from '../../../renderer/src/assets.js'
 const SPECS = fileURLToPath(new URL('../../../../specs/', import.meta.url));
 const COORD_SPEC = join(SPECS, 'load_coordinator.spock');
 const ASSET_SPEC = join(SPECS, 'asset_registry.spock');
+const HAS_SPOCK = spawnSync('spock', ['--version'], { stdio: 'ignore' }).status === 0;
 
 let dir: string;
 beforeAll(() => {
@@ -154,7 +155,7 @@ function seeded(seed: number): (enabled: CoordOp[]) => CoordOp | undefined {
   return (enabled) => (enabled.length === 0 ? undefined : enabled[Math.floor(r() * enabled.length)]);
 }
 
-describe('DocumentLoadCoordinator conforms to specs/load_coordinator.spock', () => {
+describe.skipIf(!HAS_SPOCK)('DocumentLoadCoordinator conforms to specs/load_coordinator.spock', () => {
   it('scripted race: slow early load finishing after newer loads, cancel, error, dispose', async () => {
     const lines = await runCoordinator(
       scripted([
@@ -277,7 +278,7 @@ function runAssets(next: (enabled: AssetOp[], created: number) => AssetOp | unde
   return lines;
 }
 
-describe('AssetRegistry conforms to specs/asset_registry.spock', () => {
+describe.skipIf(!HAS_SPOCK)('AssetRegistry conforms to specs/asset_registry.spock', () => {
   it('scripted: re-acquire, double release, disposeAll', () => {
     const script: AssetOp[] = [
       { op: 'acquire', doc: 'd1', n: 2 },

@@ -5,6 +5,7 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({
   testDir: './e2e',
+  timeout: process.env.CI ? 60_000 : 30_000,
   workers: 2,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

@@ -1,9 +1,9 @@
 name: CI
 
 on:
+  pull_request:
   push:
     branches: [master]
-  pull_request:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -13,13 +13,61 @@ permissions:
   contents: read
 
 jobs:
+  plan:
+    name: Plan selective checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      base: ${{ steps.plan.outputs.base }}
+      has_verify: ${{ steps.plan.outputs.has_verify }}
+      needs_e2e: ${{ steps.plan.outputs.needs_e2e }}
+      summary: ${{ steps.plan.outputs.summary }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Compute affected check plan
+        id: plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            MODE="pr"
+            BASE="${{ github.event.pull_request.base.sha }}"
+          else
+            MODE="main"
+            BASE="${{ github.event.before }}"
+          fi
+          PLAN_JSON="$(bun tools/validation/src/ci/runAffected.ts --mode "$MODE" --base "$BASE" --plan-json)"
+          echo "Plan: $PLAN_JSON"
+          HAS_VERIFY="$(echo "$PLAN_JSON" | bun -e 'const d = JSON.parse(await Bun.stdin.text()); console.log(d.hasVerify ? "true" : "false");')"
+          NEEDS_E2E="$(echo "$PLAN_JSON" | bun -e 'const d = JSON.parse(await Bun.stdin.text()); console.log(d.needsE2e ? "true" : "false");')"
+          SUMMARY="$(echo "$PLAN_JSON" | bun -e 'const d = JSON.parse(await Bun.stdin.text()); console.log(`${d.mode}: ${d.reason} (${d.checks.length} checks)`);')"
+          {
+            echo "mode=$MODE"
+            echo "base=$BASE"
+            echo "has_verify=$HAS_VERIFY"
+            echo "needs_e2e=$NEEDS_E2E"
+            echo "summary=$SUMMARY"
+          } >> "$GITHUB_OUTPUT"
+
   verify:
-    name: Build, Unit, Spec & Formal Gates
+    name: Selective verify (${{ needs.plan.outputs.mode }})
+    needs: plan
+    if: ${{ needs.plan.outputs.has_verify == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
@@ -36,28 +84,20 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build and typecheck workspace
-        run: pnpm build
+      - name: Build workspace libraries
+        run: pnpm --filter @office-document-viewer/core --filter @office-document-viewer/paginator --filter @office-document-viewer/renderer build
 
-      - name: Run unit, oracle, and validation tests
-        run: pnpm exec vitest run --maxWorkers=2 packages/core/tests packages/paginator/tests packages/renderer/tests apps/viewer/src tools/validation/tests
-
-      - name: Verify office-format-facts checksums & Lean conformance
+      - name: Run selective checks
         run: |
-          pnpm sync:facts --check
-          pnpm validate:facts
-
-      - name: Run 96-clause ECMA-376 / ODF spec suite
-        run: pnpm validate:spec
-
-      - name: Run 126-document corpus coverage & integrity gate
-        run: pnpm validate:coverage
-
-      - name: Run Tear concurrency stress tests
-        run: pnpm test:tear
+          bun tools/validation/src/ci/runAffected.ts \
+            --mode "${{ needs.plan.outputs.mode }}" \
+            --base "${{ needs.plan.outputs.base }}" \
+            --skip-stage e2e
 
   e2e:
-    name: Viewer Playwright & axe-core E2E
+    name: Selective Playwright E2E (post-merge)
+    needs: [plan, verify]
+    if: ${{ always() && !cancelled() && needs.plan.result == 'success' && needs.verify.result != 'failure' && needs.plan.outputs.needs_e2e == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
