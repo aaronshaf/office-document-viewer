@@ -1,0 +1,13 @@
+{
+  "suite": "drawings",
+  "license": "CC0-1.0",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"emu-inch-96dpi","input":{"emu":914400,"dpi":96},"expected":{"px":96}},
+    {"id":"emu-half-inch-96dpi","input":{"emu":457200,"dpi":96},"expected":{"px":48}},
+    {"id":"crop-left-25pct","input":{"total":1000,"leftPct1000":25000,"rightPct1000":0},"expected":{"extent":750}},
+    {"id":"crop-over-100pct-clamped","input":{"total":1000,"leftPct1000":60000,"rightPct1000":50000},"expected":{"extent":0}},
+    {"id":"wrap-square-to-parallel","input":{"wmlWrap":"wrapSquare"},"expected":{"odfWrap":"parallel"}},
+    {"id":"anchor-inline-to-as-char","input":{"wmlAnchor":"inline"},"expected":{"odfAnchor":"as-char"}}
+  ]
+}

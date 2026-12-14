@@ -1,0 +1,12 @@
+{
+  "suite": "fields",
+  "license": "CC0-1.0",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"simple-result","input":{"instr":"PAGE","result":"3"},"expected":{"text":"3"}},
+    {"id":"complex-display","input":{"pieces":["begin","instr","separate","result:1","end"]},"expected":{"text":"1"}},
+    {"id":"complex-nested-in-instr","input":{"pieces":["begin","instr","begin","instr","separate","result:inner","end","separate","result:outer","end"]},"expected":{"text":"outer"}},
+    {"id":"complex-nested-in-result","input":{"pieces":["begin","instr","separate","result:A","begin","instr","separate","result:B","end","result:C","end"]},"expected":{"text":"ABC"}},
+    {"id":"complex-orphan-end","input":{"pieces":["end","begin","instr","separate","result:b","end"]},"expected":{"text":"b"}}
+  ]
+}

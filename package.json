@@ -23,6 +23,8 @@
     "validate:bench": "bun tools/validation/src/bench/runBench.ts",
     "validate:visual": "bun tools/validation/src/visual/runVisualDiff.ts",
     "validate:spec": "bun tools/validation/src/spec/runSpecCompliance.ts",
+    "validate:facts": "bun tools/validation/src/facts/runFactsConformance.ts",
+    "sync:facts": "bun tools/validation/src/facts/syncFacts.ts",
     "test:e2e": "pnpm --filter @office-document-viewer/viewer test:e2e",
     "validate:affected": "bun tools/validation/src/ci/runAffected.ts",
     "validate:precommit": "pnpm validate:affected --mode precommit",

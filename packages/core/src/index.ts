@@ -38,7 +38,9 @@ export {
 export {
   EMPTY_RELATIONSHIPS,
   firstRelOfType,
+  isValidPartName,
   parseContentTypes,
+  partNamesEquivalent,
   readRelationships,
   relsOfType,
   relsPathFor,
@@ -74,6 +76,7 @@ export {
   emuToPt,
   halfPointsToPt,
   parseIntAttr,
+  parseOnOffToken,
   parseToggleAttr,
   twipsToPt,
   type ToggleValue,

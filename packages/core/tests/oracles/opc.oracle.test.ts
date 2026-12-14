@@ -7,8 +7,10 @@ import {
   CONTENT_TYPES_PART,
   EMPTY_RELATIONSHIPS,
   firstRelOfType,
+  isValidPartName,
   normalizeRelationshipType,
   parseContentTypes,
+  partNamesEquivalent,
   readRelationships,
   relsOfType,
   relsPathFor,
@@ -1184,5 +1186,75 @@ oracleProperty({
     const want = expected as { ids: Outcome; first: Outcome };
     const all = sameOutcome('all', observed(observations, 'all'), want.ids);
     return all !== pass ? all : sameOutcome('first', observed(observations, 'first'), want.first);
+  },
+});
+
+// ---------------------------------------------------------------------------------------------
+// 8. isValidPartName & partNamesEquivalent (ECMA-376 Part 2 §9.1.1.1)
+// ---------------------------------------------------------------------------------------------
+
+const PART_NAME_CASES: ReadonlyArray<{ readonly name: string; readonly valid: boolean }> = [
+  { name: '/word/document.xml', valid: true },
+  { name: '/a', valid: true },
+  { name: '/word/a..b/c.xml', valid: true },
+  { name: '', valid: false },
+  { name: '/', valid: false },
+  { name: 'word/document.xml', valid: false },
+  { name: '/word/', valid: false },
+  { name: '/word//document.xml', valid: false },
+  { name: '//word/document.xml', valid: false },
+  { name: '/word/./document.xml', valid: false },
+  { name: '/word/../document.xml', valid: false },
+  { name: '/.', valid: false },
+  { name: '/..', valid: false },
+];
+
+oracleProperty({
+  id: 'opc.part-name-validity',
+  owns: ['packages/core/src/archive/opc.ts#isValidPartName'],
+  law: {
+    statement:
+      'isValidPartName accepts only OPC part names starting with / whose /-separated segments are all non-empty and neither . nor ..',
+    authority: 'ECMA-376 Part 2 (OPC) §9.1.1.1 Part Name syntax; office-format-facts formal/lean/OPC.lean',
+    limits: 'Named corpus covering valid multi-segment names, root, trailing/double slashes, missing leading slash, and dot segments.',
+  },
+  histories: PART_NAME_CASES,
+  work: { ratio: 1 },
+  model(plan) {
+    return plan.valid;
+  },
+  driver(plan, observe) {
+    observe('valid', isValidPartName(plan.name));
+  },
+  check(_plan, observations, expected): Verdict {
+    return differs('valid', 'part name validity', observations.find((o) => o.checkpoint === 'valid')?.value, expected) ?? pass;
+  },
+});
+
+const PART_EQUIV_CASES: ReadonlyArray<{ readonly a: string; readonly b: string; readonly equiv: boolean }> = [
+  { a: '/Word/Document.xml', b: '/word/document.xml', equiv: true },
+  { a: '/WORD/STYLES.XML', b: '/word/styles.xml', equiv: true },
+  { a: '/word/document.xml', b: '/word/styles.xml', equiv: false },
+  { a: '/word/a.xml', b: '/word/a.xml/', equiv: false },
+];
+
+oracleProperty({
+  id: 'opc.part-name-equivalence',
+  owns: ['packages/core/src/archive/opc.ts#partNamesEquivalent'],
+  law: {
+    statement: 'partNamesEquivalent compares two OPC part names ASCII case-insensitively.',
+    authority: 'ECMA-376 Part 2 (OPC) §9.1.1.1 Part Name equivalence; office-format-facts formal/lean/OPC.lean',
+    limits: 'Named pairs with case variation and non-matching paths.',
+  },
+  histories: PART_EQUIV_CASES,
+  work: { ratio: 1 },
+  model(plan) {
+    return plan.equiv;
+  },
+  driver(plan, observe) {
+    observe('equiv', partNamesEquivalent(plan.a, plan.b));
+  },
+  check(_plan, observations, expected): Verdict {
+    return differs('equiv', 'part name equivalence', observations.find((o) => o.checkpoint === 'equiv')?.value, expected) ?? pass;
   },
 });

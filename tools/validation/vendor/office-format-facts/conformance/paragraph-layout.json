@@ -1,0 +1,16 @@
+{
+  "suite": "paragraph-layout",
+  "license": "CC0-1.0",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"indent-first-line","input":{"left":720,"firstLine":360,"hanging":0},"expected":{"firstLineX":1080}},
+    {"id":"indent-hanging","input":{"left":720,"firstLine":0,"hanging":360},"expected":{"firstLineX":360}},
+    {"id":"indent-hanging-beats-firstline","input":{"left":720,"firstLine":400,"hanging":360},"expected":{"firstLineX":360}},
+    {"id":"line-auto-360","input":{"line":360,"lineRule":"auto"},"expected":{"percent":150}},
+    {"id":"line-exact-280","input":{"line":280,"lineRule":"exact"},"expected":{"twips":280}},
+    {"id":"gap-ooxml-collapse","input":{"model":"ooxml","afterPrev":240,"beforeCurr":120,"contextual":false},"expected":{"gapTwips":240}},
+    {"id":"gap-contextual-zero","input":{"model":"ooxml","afterPrev":240,"beforeCurr":120,"contextual":true},"expected":{"gapTwips":0}},
+    {"id":"gap-odf-additive","input":{"model":"odf","afterPrev":240,"beforeCurr":120,"contextual":false},"expected":{"gapTwips":360}},
+    {"id":"jc-both-to-justify","input":{"wmlJc":"both"},"expected":{"align":"justify"}}
+  ]
+}

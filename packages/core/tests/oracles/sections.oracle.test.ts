@@ -189,8 +189,8 @@ oracleProperty({
 // ---------------------------------------------------------------------------------------------
 
 const SECTION_TYPES = ['nextPage', 'continuous', 'nextColumn', 'evenPage', 'oddPage'] as const;
-const ON_VALUES = [undefined, '1', 'true', 'on', 'TRUE', 'yes'] as const;
-const OFF_VALUES = ['0', 'false', 'off', 'False', 'OFF'] as const;
+const ON_VALUES = [undefined, '1', 'true', 'on', 'TRUE', 'On'] as const;
+const OFF_VALUES = ['0', 'false', 'off', 'False', 'OFF', 'yes', 'maybe'] as const;
 const SEP_TRUE = ['1', 'true', 'on', 'True', 'yes', 'x'] as const;
 const SEP_FALSE = ['0', 'false', 'FALSE', 'off', 'Off'] as const;
 
@@ -277,7 +277,7 @@ oracleProperty({
   owns: ['packages/core/src/formats/docx/sections.ts#parseSectPr'],
   law: {
     statement:
-      'w:cols/@num (>0, default 1) is the column count, @space (>= 0 twips) the gap in pt, and @sep draws a rule unless it is 0/false/off; w:type selects one of the five section break types (continuous also sets the continuous flag, unknown values are dropped); pgNumType gives the page number start (any integer, zero included) and a non-empty format; w:vAlign is kept only for top/center/bottom/both; w:titlePg turns differentFirstPage on unless its val is false; elements nested inside unrelated parents are ignored.',
+      'w:cols/@num (>0, default 1) is the column count, @space (>= 0 twips) the gap in pt, and @sep draws a rule unless it is 0/false/off; w:type selects one of the five section break types (continuous also sets the continuous flag, unknown values are dropped); pgNumType gives the page number start (any integer, zero included) and a non-empty format; w:vAlign is kept only for top/center/bottom/both; w:titlePg turns differentFirstPage on only when bare or a valid ST_OnOff true token (1/true/on); elements nested inside unrelated parents are ignored.',
     authority: 'ECMA-376 Part 1 §17.6.4 cols, §17.6.22 type (ST_SectionMark), §17.6.12 pgNumType, §17.6.23 vAlign, §17.10.6 titlePg, §17.17.4 ST_OnOff.',
     limits: 'Per-column widths (w:col) and equalWidth are not judged; neither is section-break semantics, only the parsed properties.',
   },

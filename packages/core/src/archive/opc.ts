@@ -17,6 +17,24 @@ export interface ContentTypes {
 
 export const CONTENT_TYPES_PART = '[Content_Types].xml';
 
+/**
+ * Validates an OPC part name per ECMA-376 Part 2 §9.1.1.1:
+ * starts with `/`, has at least one non-empty segment, no trailing `/` or `//`,
+ * and no `.` or `..` segments.
+ */
+export function isValidPartName(name: string): boolean {
+  if (!name.startsWith('/')) return false;
+  return name
+    .slice(1)
+    .split('/')
+    .every((seg) => seg.length > 0 && seg !== '.' && seg !== '..');
+}
+
+/** ASCII case-insensitive OPC part-name equivalence (ECMA-376 Part 2 §9.1.1.1). */
+export function partNamesEquivalent(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
 export function parseContentTypes(archive: Archive): ContentTypes {
   const root = parseXml(getPartText(archive, CONTENT_TYPES_PART), CONTENT_TYPES_PART);
   const defaults = new Map<string, string>();

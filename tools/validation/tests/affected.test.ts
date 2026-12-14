@@ -11,7 +11,7 @@ const repoRoot = join(here, '../../..');
 
 const ids = (checks: readonly CheckStep[]): string[] => checks.map((check) => check.id);
 
-const PRECOMMIT_ALL_IDS = ['typecheck:all', 'unit:all', 'spec', 'tear:all', 'spock:all', 'coverage'];
+const PRECOMMIT_ALL_IDS = ['typecheck:all', 'unit:all', 'spec', 'facts', 'tear:all', 'spock:all', 'coverage'];
 const NIGHTLY_ALL_IDS = [...PRECOMMIT_ALL_IDS, 'build', 'oracle', 'e2e'];
 
 describe('planAffectedChecks: docs and research', () => {
@@ -55,7 +55,7 @@ describe('planAffectedChecks: specs', () => {
 describe('planAffectedChecks: packages/paginator', () => {
   it('paginate.ts runs paginator tests + paginator spock only (precommit)', () => {
     const plan = planAffectedChecks(['packages/paginator/src/paginate.ts'], 'precommit');
-    expect(ids(plan.checks)).toEqual(['typecheck:paginator', 'unit:paginator', 'spec', 'spock:paginator']);
+    expect(ids(plan.checks)).toEqual(['typecheck:paginator', 'unit:paginator', 'spec', 'facts', 'spock:paginator']);
     for (const skipped of ['typecheck:core', 'typecheck:renderer', 'tear:coordinator', 'coverage']) {
       expect(plan.skipped).toContain(skipped);
     }
@@ -67,6 +67,7 @@ describe('planAffectedChecks: packages/paginator', () => {
       'typecheck:paginator',
       'unit:paginator',
       'spec',
+      'facts',
       'spock:paginator',
       'build',
       'e2e',
@@ -100,6 +101,7 @@ describe('planAffectedChecks: packages/core', () => {
       'typecheck:core',
       'unit:core',
       'spec',
+      'facts',
       'tear:coordinator',
       'spock:load_coordinator',
       'coverage',
@@ -113,6 +115,7 @@ describe('planAffectedChecks: packages/core', () => {
       'typecheck:core',
       'unit:core',
       'spec',
+      'facts',
       'tear:coordinator',
       'spock:load_coordinator',
       'coverage',
@@ -128,7 +131,7 @@ describe('planAffectedChecks: packages/core', () => {
 describe('planAffectedChecks: packages/renderer', () => {
   it('assets.tear.ts is routed to the renderer tear, not the core tear', () => {
     const plan = planAffectedChecks(['packages/renderer/tests/assets.tear.ts'], 'precommit');
-    expect(ids(plan.checks)).toEqual(['typecheck:renderer', 'unit:renderer', 'spec', 'tear:assets', 'spock:asset_registry']);
+    expect(ids(plan.checks)).toEqual(['typecheck:renderer', 'unit:renderer', 'spec', 'facts', 'tear:assets', 'spock:asset_registry']);
     expect(plan.skipped).not.toContain('tear:assets');
     expect(plan.skipped).toContain('tear:coordinator');
   });
@@ -137,17 +140,17 @@ describe('planAffectedChecks: packages/renderer', () => {
 describe('planAffectedChecks: tools/validation', () => {
   it('validation source runs its typecheck, tests and coverage in precommit', () => {
     const plan = planAffectedChecks(['tools/validation/src/ci/runAffected.ts'], 'precommit');
-    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'coverage']);
+    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'facts', 'coverage']);
   });
 
   it('validation changes add the oracle in nightly', () => {
     const plan = planAffectedChecks(['tools/validation/src/ci/runAffected.ts'], 'nightly');
-    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'coverage', 'oracle']);
+    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'facts', 'coverage', 'oracle']);
   });
 
   it('nested academic corpus documents map to the validation area (precommit: coverage)', () => {
     const plan = planAffectedChecks(['tools/validation/corpus/academic/ucl-thesis-template.docx'], 'precommit');
-    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'coverage']);
+    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'facts', 'coverage']);
     expect(plan.reason).toMatch(/validation/);
     expect(plan.skipped).not.toContain('coverage');
   });
@@ -157,7 +160,7 @@ describe('planAffectedChecks: tools/validation', () => {
       ['tools/validation/corpus/academic/pandoc-lecture-speaker-notes.pptx', 'tools/validation/corpus/academic/SOURCES.md'],
       'nightly',
     );
-    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'coverage', 'oracle']);
+    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'facts', 'coverage', 'oracle']);
     expect(plan.skipped).not.toContain('oracle');
   });
 });
@@ -210,7 +213,7 @@ describe('planAffectedChecks: de-duplication and ordering', () => {
 
   it('spock:all subsumes the per-file spock checks', () => {
     const plan = planAffectedChecks(['specs/paginator.spock', 'packages/paginator/src/x.ts'], 'precommit');
-    expect(ids(plan.checks)).toEqual(['typecheck:paginator', 'unit:paginator', 'spec', 'unit:spock-trace', 'spock:all']);
+    expect(ids(plan.checks)).toEqual(['typecheck:paginator', 'unit:paginator', 'spec', 'facts', 'unit:spock-trace', 'spock:all']);
   });
 
   it('runs checks in topological stage order', () => {
@@ -232,7 +235,7 @@ describe('planAffectedChecks: de-duplication and ordering', () => {
 
   it('normalises ./ and Windows separators', () => {
     const plan = planAffectedChecks(['./packages\\paginator\\src\\paginate.ts'], 'precommit');
-    expect(ids(plan.checks)).toEqual(['typecheck:paginator', 'unit:paginator', 'spec', 'spock:paginator']);
+    expect(ids(plan.checks)).toEqual(['typecheck:paginator', 'unit:paginator', 'spec', 'facts', 'spock:paginator']);
   });
 });
 

@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@office-document-viewer/core": "workspace:*",
+    "@office-document-viewer/paginator": "workspace:*",
     "@office-document-viewer/renderer": "workspace:*",
     "fflate": "^0.8.2"
   }

@@ -1,0 +1,14 @@
+{
+  "suite": "links-notes",
+  "license": "CC0-1.0",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"link-external-only","input":{"relTarget":"https://example.org/docs","anchor":null},"expected":{"href":"https://example.org/docs"}},
+    {"id":"link-anchor-only","input":{"relTarget":null,"anchor":"TargetSection"},"expected":{"href":"#TargetSection"}},
+    {"id":"link-external-and-anchor","input":{"relTarget":"https://example.org/docs","anchor":"TargetSection"},"expected":{"href":"https://example.org/docs#TargetSection"}},
+    {"id":"bookmark-internal-underscore","input":{"bookmarkName":"_GoBack"},"expected":{"internal":true}},
+    {"id":"note-separator-filtered","input":{"noteType":"separator"},"expected":{"visible":false}},
+    {"id":"note-normal-included","input":{"noteType":null},"expected":{"visible":true}},
+    {"id":"note-restart-each-page","input":{"restart":"eachPage","newPage":true,"newSect":false,"startAt":1,"current":4},"expected":{"next":1}}
+  ]
+}

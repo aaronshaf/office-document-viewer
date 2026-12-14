@@ -50,7 +50,7 @@ export interface SectPrExtras {
 /** Reads a boolean `w:settings` toggle (`<w:autoHyphenation/>` is on, `w:val="0"` is off); `undefined` when absent. */
 export function parseSettingsToggle(settingsRoot: XmlElement | undefined, name: string): boolean | undefined {
   const el = wChild(settingsRoot, name);
-  return el === undefined ? undefined : parseToggleAttr(el) !== 'off';
+  return el === undefined ? undefined : parseToggleAttr(el) === 'on';
 }
 
 /** Parses a `w:footnotePr` / `w:endnotePr` element (numFmt, numStart, numRestart); `undefined` when it sets nothing. */

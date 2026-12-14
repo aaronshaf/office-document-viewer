@@ -149,7 +149,8 @@ const SPOCK_ALL = step('spock:all', 'spock', 'spock check (all specs)', [
 const SPOCK_TRACE = unit('spock-trace', 'packages/core/tests/tear/spock-trace.test.ts');
 
 const COVERAGE = step('coverage', 'coverage', 'coverage gate', ['run', 'validate:coverage']);
-const SPEC = step('spec', 'unit', 'ECMA-376 spec conformance (30 clauses)', ['run', 'validate:spec']);
+const SPEC = step('spec', 'unit', 'ECMA-376 spec conformance (75 clauses)', ['run', 'validate:spec']);
+const FACTS = step('facts', 'unit', 'office-format-facts Lean conformance (10 suites)', ['run', 'validate:facts']);
 const BUILD = step('build', 'build', 'build (all packages)', ['run', 'build']);
 const ORACLE = step('oracle', 'oracle', 'LibreOffice oracle', ['run', 'validate:oracle']);
 const E2E = step('e2e', 'e2e', 'viewer E2E (Playwright)', ['run', 'test:e2e']);
@@ -162,6 +163,7 @@ function areaChecks(area: Area, mode: Mode): CheckStep[] {
         typecheck('core'),
         unit('core', 'packages/core/tests'),
         SPEC,
+        FACTS,
         tear(mode, 'coordinator'),
         spock('load_coordinator'),
         COVERAGE,
@@ -172,6 +174,7 @@ function areaChecks(area: Area, mode: Mode): CheckStep[] {
         typecheck('paginator'),
         unit('paginator', 'packages/paginator/tests'),
         SPEC,
+        FACTS,
         spock('paginator'),
         ...(nightly ? [BUILD, E2E] : []),
       ];
@@ -180,6 +183,7 @@ function areaChecks(area: Area, mode: Mode): CheckStep[] {
         typecheck('renderer'),
         unit('renderer', 'packages/renderer/tests'),
         SPEC,
+        FACTS,
         tear(mode, 'assets'),
         spock('asset_registry'),
         ...(nightly ? [BUILD, ORACLE, E2E] : []),
@@ -194,6 +198,7 @@ function areaChecks(area: Area, mode: Mode): CheckStep[] {
         typecheck('validation'),
         unit('validation', 'tools/validation/tests'),
         SPEC,
+        FACTS,
         COVERAGE,
         ...(nightly ? [ORACLE] : []),
       ];
@@ -207,6 +212,7 @@ export function fullSuite(mode: Mode): CheckStep[] {
     step('typecheck:all', 'typecheck', 'workspace typecheck', ['typecheck']),
     step('unit:all', 'unit', 'full Vitest suite', ['test']),
     SPEC,
+    FACTS,
     step('tear:all', 'tear', nightly ? 'tear (500 runs)' : 'tear (40 runs)', [
       'run',
       nightly ? 'test:tear:deep' : 'test:tear',

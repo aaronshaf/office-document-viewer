@@ -1,0 +1,298 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  collectIRViolations,
+  computeDocumentIntegrity,
+  parseDocument,
+  readArchive,
+  readRelationships,
+  type BlockNode,
+  type FlowDocumentIR,
+  type InlineNode,
+  type ParagraphBlock,
+  type TableBlock,
+} from '@office-document-viewer/core';
+import { createHeuristicMeasureAdapter, paginateDocument } from '@office-document-viewer/paginator';
+import { renderDocumentToHtml } from '@office-document-viewer/renderer';
+
+import { VENDOR_DIR } from '../src/facts/syncFacts.js';
+
+const DOCX_DIR = join(VENDOR_DIR, 'corpus/docx');
+const ODT_DIR = join(VENDOR_DIR, 'corpus/odt');
+
+function loadFlow(path: string): FlowDocumentIR {
+  const bytes = new Uint8Array(readFileSync(path));
+  const doc = parseDocument(bytes);
+  expect(doc.kind).toBe('flow');
+  return doc as FlowDocumentIR;
+}
+
+function inlineText(nodes: readonly InlineNode[]): string {
+  let out = '';
+  for (const n of nodes) {
+    if (n.kind === 'text') out += n.text;
+    else if (n.kind === 'field') out += n.fallbackText;
+    else if (n.kind === 'hyperlink') out += inlineText(n.children);
+  }
+  return out;
+}
+
+function blocksText(blocks: readonly BlockNode[] | undefined): string {
+  if (!blocks) return '';
+  return blocks
+    .map((b) => {
+      if (b.kind === 'paragraph') return inlineText(b.children);
+      if (b.kind === 'table') {
+        return b.rows.map((r) => r.cells.map((c) => blocksText(c.blocks)).join(' ')).join(' ');
+      }
+      return '';
+    })
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function pairedStems(): string[] {
+  const odtStems = readdirSync(ODT_DIR)
+    .filter((f) => f.endsWith('.odt'))
+    .map((f) => f.slice(0, -4))
+    .sort();
+  return odtStems;
+}
+
+function alloyFixtures(): string[] {
+  return readdirSync(DOCX_DIR)
+    .filter((f) => f.startsWith('alloy-') && f.endsWith('.docx'))
+    .sort();
+}
+
+describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t19)', () => {
+  const stems = pairedStems();
+
+  it('has at least 19 paired DOCX/ODT fixtures', () => {
+    expect(stems.length).toBeGreaterThanOrEqual(19);
+  });
+
+  for (const stem of stems) {
+    it(`${stem}: both DOCX and ODT parse verified with 0 IR violations and render cleanly`, () => {
+      const docx = loadFlow(join(DOCX_DIR, `${stem}.docx`));
+      const odt = loadFlow(join(ODT_DIR, `${stem}.odt`));
+
+      for (const doc of [docx, odt]) {
+        expect(collectIRViolations(doc)).toEqual([]);
+        expect(computeDocumentIntegrity(doc).grade).toBe('verified');
+        const sheet = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+        expect(sheet.html.length).toBeGreaterThan(0);
+        const paginated = paginateDocument(doc, createHeuristicMeasureAdapter());
+        const paged = renderDocumentToHtml(doc, { mode: 'paginated', paginated });
+        expect(paged.html).toContain('odv-page');
+      }
+
+      // Cross-format orientation & section-count parity.
+      expect(docx.sections.length).toBe(odt.sections.length);
+      expect(docx.sections[0]?.pageSetup.orientation).toBe(odt.sections[0]?.pageSetup.orientation);
+      expect(docx.sections[0]?.pageSetup.differentFirstPage).toBe(odt.sections[0]?.pageSetup.differentFirstPage);
+
+      // Text content parity (t10 ODT intentionally includes `(1)` alongside user-field while DOCX nests PAGE in IF).
+      if (stem !== 't10-complex-nested-field') {
+        expect(blocksText(docx.sections[0]?.blocks)).toBe(blocksText(odt.sections[0]?.blocks));
+      } else {
+        expect(blocksText(docx.sections[0]?.blocks)).toBe('Result: First');
+        expect(blocksText(odt.sections[0]?.blocks)).toContain('Result: First');
+      }
+    });
+  }
+
+  it('t02 & t03 & t05: bold/italic, ST_OnOff tokens, and toggle-style XOR match across DOCX & ODT', () => {
+    const runFlags = (doc: FlowDocumentIR) =>
+      doc.sections[0]!.blocks.flatMap((b) =>
+        b.kind === 'paragraph'
+          ? b.children
+              .filter((c) => c.kind === 'text')
+              .map((c) => ({
+                text: c.text.trim(),
+                bold: Boolean(c.style.bold),
+                italic: Boolean(c.style.italic),
+              }))
+          : [],
+      );
+
+    for (const stem of ['t02-bold-italic', 't03-onoff-values', 't05-toggle-styles']) {
+      const docx = loadFlow(join(DOCX_DIR, `${stem}.docx`));
+      const odt = loadFlow(join(ODT_DIR, `${stem}.odt`));
+      expect(runFlags(docx)).toEqual(runFlags(odt));
+    }
+
+    // Specifically verify toggle cancellation in t05.
+    const t05 = loadFlow(join(DOCX_DIR, 't05-toggle-styles.docx'));
+    const flags = runFlags(t05);
+    expect(flags.find((r) => r.text === 'para-style-only')?.bold).toBe(true);
+    expect(flags.find((r) => r.text.includes('para+char-style'))?.bold).toBe(false);
+    expect(flags.find((r) => r.text === 'char-style-only')?.bold).toBe(true);
+  });
+
+  it('t04-sizes: exact half-point font sizes (11, 12, 14, 10.5, 14 pt) match across DOCX & ODT', () => {
+    const sizes = (doc: FlowDocumentIR) =>
+      doc.sections[0]!.blocks.map((b) => {
+        const p = b as ParagraphBlock;
+        const t = p.children[0];
+        return t?.kind === 'text' ? t.style.fontSizePt : undefined;
+      });
+    const docx = loadFlow(join(DOCX_DIR, 't04-sizes.docx'));
+    const odt = loadFlow(join(ODT_DIR, 't04-sizes.odt'));
+    expect(sizes(docx)).toEqual([11, 12, 14, 10.5, 14]);
+    expect(sizes(odt)).toEqual([11, 12, 14, 10.5, 14]);
+  });
+
+  it('t06, t07, t11: table dimensions, gridSpan, and omitted vMerge match across DOCX & ODT', () => {
+    const shape = (doc: FlowDocumentIR) => {
+      const tbl = doc.sections[0]!.blocks[0] as TableBlock;
+      return tbl.rows.map((r) => r.cells.map((c) => [c.colSpan, c.rowSpan]));
+    };
+    for (const [stem, expected] of [
+      ['t06-simple-table', [[[1, 1], [1, 1]], [[1, 1], [1, 1]]]],
+      ['t07-merge-span', [[[1, 2], [1, 1]], [[1, 1]]]],
+      ['t11-vmerge-omitted-val', [[[2, 2], [1, 1]], [[1, 1]], [[1, 1], [1, 1], [1, 1]]]],
+    ] as const) {
+      expect(shape(loadFlow(join(DOCX_DIR, `${stem}.docx`)))).toEqual(expected);
+      expect(shape(loadFlow(join(ODT_DIR, `${stem}.odt`)))).toEqual(expected);
+    }
+  });
+
+  it('t09 & t12: numbered lists, nesting levels, and start overrides match across DOCX & ODT', () => {
+    const listMeta = (doc: FlowDocumentIR) =>
+      doc.sections[0]!.blocks.map((b) => {
+        const p = b as ParagraphBlock;
+        return { ordered: p.list?.ordered, level: p.list?.level, marker: p.list?.markerText };
+      });
+    const t09Docx = loadFlow(join(DOCX_DIR, 't09-numbered-list.docx'));
+    const t09Odt = loadFlow(join(ODT_DIR, 't09-numbered-list.odt'));
+    expect(listMeta(t09Docx)).toEqual(listMeta(t09Odt));
+
+    const t12Docx = loadFlow(join(DOCX_DIR, 't12-numbering-override.docx'));
+    const t12Odt = loadFlow(join(ODT_DIR, 't12-numbering-override.odt'));
+    expect(listMeta(t12Docx)).toEqual([
+      { ordered: true, level: 0, marker: '5.' },
+      { ordered: true, level: 1, marker: 'a)' },
+      { ordered: true, level: 0, marker: '6.' },
+    ]);
+    expect(listMeta(t12Odt)).toEqual(listMeta(t12Docx));
+  });
+
+  it('t13–t16: landscape setup, titlePg headers, hanging indents & page breaks match across DOCX & ODT', () => {
+    const t13Docx = loadFlow(join(DOCX_DIR, 't13-page-layout-landscape.docx'));
+    const t13Odt = loadFlow(join(ODT_DIR, 't13-page-layout-landscape.odt'));
+    expect(t13Docx.sections[0]!.pageSetup.orientation).toBe('landscape');
+    expect(t13Odt.sections[0]!.pageSetup.orientation).toBe('landscape');
+
+    const t14Docx = loadFlow(join(DOCX_DIR, 't14-headers-footers-titlepg.docx'));
+    const t14Odt = loadFlow(join(ODT_DIR, 't14-headers-footers-titlepg.odt'));
+    expect(blocksText(t14Docx.sections[0]!.header?.firstBlocks)).toBe('First Page Header');
+    expect(blocksText(t14Odt.sections[0]!.header?.firstBlocks)).toBe('First Page Header');
+    expect(blocksText(t14Docx.sections[0]!.header?.defaultBlocks)).toBe('Default Header');
+    expect(blocksText(t14Odt.sections[0]!.header?.defaultBlocks)).toBe('Default Header');
+
+    const t15Docx = loadFlow(join(DOCX_DIR, 't15-paragraph-indents-spacing.docx')).sections[0]!.blocks[0] as ParagraphBlock;
+    const t15Odt = loadFlow(join(ODT_DIR, 't15-paragraph-indents-spacing.odt')).sections[0]!.blocks[0] as ParagraphBlock;
+    expect(t15Docx.style.alignment).toBe('justify');
+    expect(t15Odt.style.alignment).toBe('justify');
+    expect(t15Docx.style.indentLeftPt).toBeCloseTo(36, 1);
+    expect(t15Odt.style.indentLeftPt).toBeCloseTo(36, 1);
+    expect(t15Docx.style.firstLineIndentPt).toBeCloseTo(-18, 1);
+    expect(t15Odt.style.firstLineIndentPt).toBeCloseTo(-18, 1);
+    expect(t15Docx.style.lineHeight).toBeCloseTo(1.5, 2);
+    expect(t15Odt.style.lineHeight).toBeCloseTo(1.5, 2);
+
+    const t16Docx = loadFlow(join(DOCX_DIR, 't16-page-break-keep.docx')).sections[0]!.blocks as ParagraphBlock[];
+    const t16Odt = loadFlow(join(ODT_DIR, 't16-page-break-keep.odt')).sections[0]!.blocks as ParagraphBlock[];
+    expect(t16Docx[0]!.pagination.keepNext).toBe(true);
+    expect(t16Odt[0]!.pagination.keepNext).toBe(true);
+    expect(t16Docx[1]!.pagination.pageBreakBefore).toBe(true);
+    expect(t16Odt[1]!.pagination.pageBreakBefore).toBe(true);
+  });
+
+  it('t17–t19: hyperlinks/bookmarks, footnotes, and inline drawings match across DOCX & ODT', () => {
+    const t17Docx = loadFlow(join(DOCX_DIR, 't17-hyperlinks-bookmarks.docx')).sections[0]!.blocks[0] as ParagraphBlock;
+    const t17Odt = loadFlow(join(ODT_DIR, 't17-hyperlinks-bookmarks.odt')).sections[0]!.blocks[0] as ParagraphBlock;
+    const linksOf = (p: ParagraphBlock) =>
+      p.children.filter((c) => c.kind === 'hyperlink').map((c) => ({ href: c.href, external: c.external }));
+    expect(linksOf(t17Docx)).toEqual([
+      { href: 'https://example.org/docs', external: true },
+      { href: '#TargetSection', external: false },
+    ]);
+    expect(linksOf(t17Odt)).toEqual(linksOf(t17Docx));
+    expect(t17Docx.children.some((c) => c.kind === 'bookmark' && c.name === 'TargetSection')).toBe(true);
+    expect(t17Odt.children.some((c) => c.kind === 'bookmark' && c.name === 'TargetSection')).toBe(true);
+
+    const t18Docx = loadFlow(join(DOCX_DIR, 't18-footnotes-endnotes.docx'));
+    const t18Odt = loadFlow(join(ODT_DIR, 't18-footnotes-endnotes.odt'));
+    expect(blocksText(t18Docx.footnotes['fn1']?.blocks)).toBe('Footnote body text');
+    expect(blocksText(t18Odt.footnotes['fn1']?.blocks)).toBe('Footnote body text');
+
+    const t19Docx = (loadFlow(join(DOCX_DIR, 't19-inline-image-drawing.docx')).sections[0]!.blocks[0] as ParagraphBlock).children.find(
+      (c) => c.kind === 'image',
+    );
+    const t19Odt = (loadFlow(join(ODT_DIR, 't19-inline-image-drawing.odt')).sections[0]!.blocks[0] as ParagraphBlock).children.find(
+      (c) => c.kind === 'image',
+    );
+    expect(t19Docx?.kind).toBe('image');
+    expect(t19Odt?.kind).toBe('image');
+    if (t19Docx?.kind === 'image' && t19Odt?.kind === 'image') {
+      expect(t19Docx.alt).toBe('Sample dot');
+      expect(t19Odt.alt).toBe('Sample dot');
+      expect(t19Docx.widthPt).toBeCloseTo(72, 1);
+      expect(t19Odt.widthPt).toBeCloseTo(72, 1);
+      expect(t19Docx.heightPt).toBeCloseTo(36, 1);
+      expect(t19Odt.heightPt).toBeCloseTo(36, 1);
+    }
+  });
+});
+
+describe('office-format-facts: Alloy counterexample fixtures', () => {
+  const fixtures = alloyFixtures();
+
+  it('includes all 4 Alloy counterexample DOCX fixtures', () => {
+    expect(fixtures).toEqual([
+      'alloy-dangling-footnote.docx',
+      'alloy-dup-relids.docx',
+      'alloy-lonely-bookmark.docx',
+      'alloy-missing-header-target.docx',
+    ]);
+  });
+
+  for (const name of fixtures) {
+    it(`${name}: parses without crashing, has 0 IR violations, and renders safely`, () => {
+      const doc = loadFlow(join(DOCX_DIR, name));
+      expect(collectIRViolations(doc)).toEqual([]);
+      expect(computeDocumentIntegrity(doc).grade).not.toBe('degraded');
+      const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+      expect(html.length).toBeGreaterThan(0);
+    });
+  }
+
+  it('alloy-missing-header-target.docx reports MISSING_PART warning and preserves body text', () => {
+    const doc = loadFlow(join(DOCX_DIR, 'alloy-missing-header-target.docx'));
+    expect(doc.diagnostics.some((d) => d.severity === 'warning' && d.code === 'MISSING_PART')).toBe(true);
+    expect(blocksText(doc.sections[0]?.blocks)).toContain('missing header part target');
+  });
+
+  it('alloy-dup-relids.docx exposes duplicate package relationship IDs while parsing safely', () => {
+    const bytes = new Uint8Array(readFileSync(join(DOCX_DIR, 'alloy-dup-relids.docx')));
+    const archive = readArchive(bytes);
+    const rootRels = readRelationships(archive, '');
+    expect(rootRels.all.length).toBeGreaterThan(rootRels.byId.size);
+
+    const doc = loadFlow(join(DOCX_DIR, 'alloy-dup-relids.docx'));
+    expect(blocksText(doc.sections[0]?.blocks)).toContain('duplicate relationship ids');
+  });
+
+  it('alloy-dangling-footnote.docx and alloy-lonely-bookmark.docx degrade gracefully', () => {
+    const fnDoc = loadFlow(join(DOCX_DIR, 'alloy-dangling-footnote.docx'));
+    expect(blocksText(fnDoc.sections[0]?.blocks)).toContain('dangling footnote reference');
+    expect(Object.keys(fnDoc.footnotes)).toEqual([]);
+
+    const bmDoc = loadFlow(join(DOCX_DIR, 'alloy-lonely-bookmark.docx'));
+    expect(blocksText(bmDoc.sections[0]?.blocks)).toContain('unclosed bookmark');
+  });
+});

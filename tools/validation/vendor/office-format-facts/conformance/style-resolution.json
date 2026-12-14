@@ -1,0 +1,13 @@
+{
+  "suite": "style-resolution",
+  "license": "CC0-1.0",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"toggle-cancel","input":{"paraBold":true,"charBold":true},"expected":{"bold":false}},
+    {"id":"toggle-para-only","input":{"paraBold":true,"charBold":false},"expected":{"bold":true}},
+    {"id":"direct-wins","input":{"paraBold":true,"charBold":true,"directBold":false},"expected":{"bold":false}},
+    {"id":"basedOn-cycle","input":{"styles":[{"id":"A","basedOn":"B","bold":true},{"id":"B","basedOn":"A","bold":true}],"targetStyle":"A"},"expected":{"bold":false}},
+    {"id":"basedOn-missing-parent","input":{"styles":[{"id":"A","basedOn":"Z","bold":true}],"targetStyle":"A"},"expected":{"bold":true}},
+    {"id":"basedOn-inherit","input":{"styles":[{"id":"A","bold":true},{"id":"B","basedOn":"A"}],"targetStyle":"B"},"expected":{"bold":true}}
+  ]
+}
