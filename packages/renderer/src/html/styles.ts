@@ -295,12 +295,14 @@ function sectionPageBoxStyle(mode: RenderMode, pageSetup: PageSetup, ctx: Render
   if (pageBorderCss) {
     parts.push(pageBorderCss);
   }
-  if (pageSetup.verticalAlign === 'center') {
-    parts.push('display: flex', 'flex-direction: column', 'justify-content: center');
-  } else if (pageSetup.verticalAlign === 'bottom') {
-    parts.push('display: flex', 'flex-direction: column', 'justify-content: flex-end');
-  } else if (pageSetup.verticalAlign === 'both') {
-    parts.push('display: flex', 'flex-direction: column', 'justify-content: space-between');
+  if (mode !== 'paginated') {
+    if (pageSetup.verticalAlign === 'center') {
+      parts.push('display: flex', 'flex-direction: column', 'justify-content: center');
+    } else if (pageSetup.verticalAlign === 'bottom') {
+      parts.push('display: flex', 'flex-direction: column', 'justify-content: flex-end');
+    } else if (pageSetup.verticalAlign === 'both') {
+      parts.push('display: flex', 'flex-direction: column', 'justify-content: space-between');
+    }
   }
   return parts.join('; ');
 }

@@ -1,0 +1,16 @@
+{
+  "suite": "presentation-text-layout",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"slide-omitted-show-visible","input":{"showAttr":null},"expected":{"hidden":false}},
+    {"id":"slide-show-false-hidden","input":{"showAttr":false},"expected":{"hidden":true}},
+    {"id":"hf-omitted-flag-enabled","input":{"hfFlag":null},"expected":{"enabled":true}},
+    {"id":"autofit-fontscale-min-clamp","input":{"rawFontScale":500},"expected":{"fontScale":1000}},
+    {"id":"autofit-scaled-24pt-85pct","input":{"baseHundredthPt":2400,"fontScale":85000},"expected":{"scaledPt100":2040}},
+    {"id":"outline-level-clamped-max","input":{"outlineLevel":12},"expected":{"level":8}},
+    {"id":"odf-list-depth-2-lvl-1","input":{"odfListDepth":2},"expected":{"level":1}},
+    {"id":"bullet-buNone-clears-inherited","input":{"buNone":true,"buChar":"*","buAutoNum":null,"inherited":"char"},"expected":{"kind":"none"}},
+    {"id":"bullet-buChar-overrides","input":{"buNone":false,"buChar":"*","buAutoNum":null,"inherited":"none"},"expected":{"kind":"char"}},
+    {"id":"bullet-buAutoNum-active","input":{"buNone":false,"buChar":null,"buAutoNum":"arabicPeriod","inherited":"char"},"expected":{"kind":"autoNum"}}
+  ]
+}

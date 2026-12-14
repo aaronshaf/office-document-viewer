@@ -1,12 +1,14 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "CC0-1.0",
-  "commit": "c6a9f7ed7ce78c2b822053ce88541cc652335ce0",
+  "commit": "0099306064a391f9a4deb6c15bd1e8d2e74cda4e",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
     "spreadsheet-formats.json",
-    "spreadsheet-tables-filters.json"
+    "spreadsheet-pivottables.json",
+    "spreadsheet-tables-filters.json",
+    "spreadsheet-validation.json"
   ],
   "conformanceSuites": [
     "charts.json",
@@ -16,6 +18,7 @@
     "drawings.json",
     "fields.json",
     "fonts-scripts.json",
+    "form-controls.json",
     "links-notes.json",
     "markup-compat.json",
     "math-equations.json",
@@ -24,6 +27,7 @@
     "page-layout.json",
     "paragraph-layout.json",
     "presentation-slides.json",
+    "presentation-text-layout.json",
     "presentation-transitions.json",
     "revisions-comments.json",
     "security-packaging.json",
@@ -40,6 +44,7 @@
     "alloy-dangling-footnote.docx",
     "alloy-dup-fallback.docx",
     "alloy-dup-relids.docx",
+    "alloy-dup-sdt-id.docx",
     "alloy-lonely-bookmark.docx",
     "alloy-missing-header-target.docx",
     "alloy-missing-theme.docx",
@@ -71,7 +76,8 @@
     "t25-advanced-tables.docx",
     "t26-doc-defaults-meta.docx",
     "t27-math-equation.docx",
-    "t28-mc-alternate-content.docx"
+    "t28-mc-alternate-content.docx",
+    "t29-form-controls.docx"
   ],
   "corpusOdt": [
     "t01-two-plain-runs.odt",
@@ -101,23 +107,27 @@
     "t25-advanced-tables.odt",
     "t26-doc-defaults-meta.odt",
     "t27-math-equation.odt",
-    "t28-mc-alternate-content.odt"
+    "t28-mc-alternate-content.odt",
+    "t29-form-controls.odt"
   ],
   "corpusPptx": [
     "alloy-dangling-slide-jump.pptx",
     "alloy-dangling-slide.pptx",
+    "alloy-missing-layout.pptx",
     "p01-title-body-slide.pptx",
     "p02-notes-zorder.pptx",
     "p03-shapes-group-table.pptx",
     "p04-theme-colors-gradients.pptx",
-    "p05-transitions-size-links.pptx"
+    "p05-transitions-size-links.pptx",
+    "p06-hidden-hf-bullets.pptx"
   ],
   "corpusOdp": [
     "p01-title-body-slide.odp",
     "p02-notes-zorder.odp",
     "p03-shapes-group-table.odp",
     "p04-theme-colors-gradients.odp",
-    "p05-transitions-size-links.odp"
+    "p05-transitions-size-links.odp",
+    "p06-hidden-hf-bullets.odp"
   ],
   "sha256": {
     "LICENSE": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
@@ -128,6 +138,7 @@
     "conformance/drawings.json": "ca47ec7da9963384921d145f5df873bdb47dd5ca4752891e8f2087b80a746890",
     "conformance/fields.json": "cc041a65b79214b20ea0b5a45c9a1bbdea14e4e5951fcbebd7e5b5736e19d461",
     "conformance/fonts-scripts.json": "3db541ae3171e4be80dce7673cf4e31167806653c409b07f62587a69c435715d",
+    "conformance/form-controls.json": "a3ed8616ebe7d22ea2a4213d33d73a7d2c58de522a2ef4d5ae2352e25bdc6f79",
     "conformance/links-notes.json": "5790e08274c829feabe96579778a30d6f466eaba12b207c41520128155ce19ab",
     "conformance/markup-compat.json": "b8aeccc9f6103bebbc14bf5f543695eef73bc28a74eaf38965f47188df6f581a",
     "conformance/math-equations.json": "6b1ec5f87cbbffa72c15106b0b7d9f00ffeabb6372c09db3575ac2c30ae5819e",
@@ -136,6 +147,7 @@
     "conformance/page-layout.json": "c3dfdc0cc83447de1f5caffdddf2e3308d7d9cd8856a946ae24655c06d7d9e7f",
     "conformance/paragraph-layout.json": "495dbb759e0cc428c10703267a1a26d54238325740212ab13dd0aa1bf8874634",
     "conformance/presentation-slides.json": "efb4da7e80598d2b5e66491e8501e9bca8b86400ca4e04c33cf689ce3b66e3e3",
+    "conformance/presentation-text-layout.json": "81076221b4bdf41d68ac9508c2333695eca6d5d2f9bbb60736ca060d8954561c",
     "conformance/presentation-transitions.json": "fe8a0157f510a772ab570bd00f12463ae07cc66a6ba34f22b9eab6b2ab583022",
     "conformance/revisions-comments.json": "76a1c8a1c578ec8faf5e36533fefec6a4396dbd13809dc3cb5904cd878e3ed5e",
     "conformance/security-packaging.json": "75437ffb31d1dd3451657a396e4b529d84089c015260c70bc9b6ea418ab52f0b",
@@ -150,6 +162,7 @@
     "corpus/docx/alloy-dangling-footnote.docx": "17111f51c1e3521227d677caff3677bf67bf564b7b9777e4a2845c71ca87052a",
     "corpus/docx/alloy-dup-fallback.docx": "0126501a49fd04058198edd55398a05914a320e9809d2ae830330a6a20085dde",
     "corpus/docx/alloy-dup-relids.docx": "569b97e6a7b31c2f6ec2234c75f8f85e092ba49285083b5e2c02868d4e529c0d",
+    "corpus/docx/alloy-dup-sdt-id.docx": "c52584b7bd2e7b164944ce4691d1134eb775536479f362a7ab30da255c9d416a",
     "corpus/docx/alloy-lonely-bookmark.docx": "e500e62a179ade773cee73a7023614502964c7e3a361750ad44a97a1b817888f",
     "corpus/docx/alloy-missing-header-target.docx": "8dcc6f973c57e4fd20f7ae30a0773f7c23d6ab1bf244287db1a6faa5817fa676",
     "corpus/docx/alloy-missing-theme.docx": "670dc27ba9e1adff5c0a0f8fd21cf809ec1fb6fa71159708f513d8d339aa1b62",
@@ -182,6 +195,7 @@
     "corpus/docx/t26-doc-defaults-meta.docx": "cef6df88edb30f7988d72446b19548c9c850e91584e15f132fffc8e2ac70245b",
     "corpus/docx/t27-math-equation.docx": "1cd041892c6c75d65cc7d636c828dfd2f4463c2e8c061cd3664f333f8790123e",
     "corpus/docx/t28-mc-alternate-content.docx": "0f0409a89034430bbe8ee4a024ca158241be8bfa4575c78972047c731ddfa4e0",
+    "corpus/docx/t29-form-controls.docx": "f11ee4f0eefd2deaca399c449c680c90aba148567a4e5e106a562fc8713dace3",
     "corpus/odt/t01-two-plain-runs.odt": "43938fc51bb378ac8fbaa71aee0a843dab5cfdec483953d9c496c5c7f32d199d",
     "corpus/odt/t02-bold-italic.odt": "4d29016af48ed634fddcfd0cfbb51c48b4b5042ee6651af020fa2ccbe9266ad5",
     "corpus/odt/t03-onoff-values.odt": "addc022b48850978984a8033e63d7204358b91ff2acdd51a6655d7a9b1d671db",
@@ -210,17 +224,21 @@
     "corpus/odt/t26-doc-defaults-meta.odt": "d0c4479b159502aa5e0f1bae00df0a51c15aa405826f07f122d60bea2f7f9cb8",
     "corpus/odt/t27-math-equation.odt": "773f36df46563b470b5638dce59aed948e0fd0e20dc35e3f5a606b22608846fc",
     "corpus/odt/t28-mc-alternate-content.odt": "887eeb4c178cbd35d8185f1091c1da7b6d18505c58d11ac636a96b33afae9b2c",
+    "corpus/odt/t29-form-controls.odt": "744bc304de048f59e4bb64f5335318cbc2a2f95f15b551d1fb085a65da9cf34f",
     "corpus/pptx/alloy-dangling-slide-jump.pptx": "ddb44427a4be0b1eedd499def6b5821409a1e3674659314b90a4173f4145f158",
     "corpus/pptx/alloy-dangling-slide.pptx": "5081df8aa62718913aebfcfa159cfb5248e6bc257b43c2bf814693e514d02d20",
+    "corpus/pptx/alloy-missing-layout.pptx": "a5f8f6c3143d303034ac578e2a150f9667c04b8f8c6a84cc577e5e45f6ca115e",
     "corpus/pptx/p01-title-body-slide.pptx": "286c304ff06753e76e43fccc7936f611f6547e5ddad1360ed7ce19b9c80ae03d",
     "corpus/pptx/p02-notes-zorder.pptx": "601cdbd866569c7cf1ce94bf584581e4da6942124e99c65dbeab986e5c157078",
     "corpus/pptx/p03-shapes-group-table.pptx": "5b79d65bb91c1397454ecf61e0ec4928c66d11231e31f0bf1c62a79007f2b8ad",
     "corpus/pptx/p04-theme-colors-gradients.pptx": "bc1736aee97b510c1d28e3c2d244607bd082742903af643d4f0c9001bb9bef05",
     "corpus/pptx/p05-transitions-size-links.pptx": "d807cecc08485e05a4c5a223ed469b12c484780b545edbb37db594c5ccb6f3b1",
+    "corpus/pptx/p06-hidden-hf-bullets.pptx": "32d4ca13aec54d807d213256a4b5a507bbd71166d637b949bca959b4536d98ca",
     "corpus/odp/p01-title-body-slide.odp": "a8ba1028eb026958cd8cef212f023915bfd92a5e5f31cee051a5e5d6cdfd61e2",
     "corpus/odp/p02-notes-zorder.odp": "f63b8bfba284e8a38ec78b8c6d69cdfb1cbb847e71f53911a78ba93a77adef1d",
     "corpus/odp/p03-shapes-group-table.odp": "25e2549b0e9e95602af9e5b4deb825d248e923b82d9855cdd4ff375dd136238c",
     "corpus/odp/p04-theme-colors-gradients.odp": "55352882679f74b76c24e37a58009214ce4d361c86a2fa4435e3eec5eca11a57",
-    "corpus/odp/p05-transitions-size-links.odp": "14a73f9bb355b2434403dbc27a6851f85d31bc3366a32b5cbad03baa15fab812"
+    "corpus/odp/p05-transitions-size-links.odp": "14a73f9bb355b2434403dbc27a6851f85d31bc3366a32b5cbad03baa15fab812",
+    "corpus/odp/p06-hidden-hf-bullets.odp": "f01dc549f2fdc4834126b3c8529af77679c941f7c2baf0f4c821200ca1eac2d9"
   }
 }

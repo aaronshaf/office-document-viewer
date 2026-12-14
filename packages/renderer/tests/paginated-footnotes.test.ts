@@ -1,0 +1,190 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_PAGE_SETUP,
+  type BlockNode,
+  type FlowDocumentIR,
+  type PageSetup,
+  type ParagraphBlock,
+} from '@office-document-viewer/core';
+import {
+  createHeuristicMeasureAdapter,
+  FOOTNOTE_SEPARATOR_HEIGHT_PT,
+  paginateDocument,
+  type MeasureAdapter,
+} from '@office-document-viewer/paginator';
+import { getBaseStylesheet, renderDocumentToHtml } from '../src/index.js';
+
+function para(text: string, extras: Partial<ParagraphBlock> = {}): ParagraphBlock {
+  return {
+    kind: 'paragraph',
+    style: {},
+    pagination: {},
+    children: [{ kind: 'text', text, style: {} }],
+    ...extras,
+  };
+}
+
+function paraWithFootnote(text: string, noteId: string, marker: string): ParagraphBlock {
+  return {
+    kind: 'paragraph',
+    style: {},
+    pagination: {},
+    children: [
+      { kind: 'text', text, style: {} },
+      { kind: 'footnoteRef', noteId, noteKind: 'footnote', marker },
+    ],
+  };
+}
+
+function makeDoc(
+  blocks: readonly BlockNode[],
+  footnotes: FlowDocumentIR['footnotes'],
+  pageSetupOverrides: Partial<PageSetup> = {},
+): FlowDocumentIR {
+  return {
+    kind: 'flow',
+    format: 'docx',
+    metadata: {},
+    fonts: [],
+    detectedScripts: [],
+    assets: {},
+    diagnostics: [],
+    sections: [
+      {
+        id: 'sec-1',
+        pageSetup: { ...DEFAULT_PAGE_SETUP, ...pageSetupOverrides },
+        blocks,
+      },
+    ],
+    footnotes,
+  };
+}
+
+describe('paginated footnote positioning & numbering', () => {
+  it('renders pageBottom footnotes anchored to bottom via flex column CSS & preserves real footnote markers across pages', () => {
+    const doc = makeDoc(
+      [
+        paraWithFootnote('Page one claim', 'fn1', '1'),
+        { kind: 'pageBreak' },
+        paraWithFootnote('Page two claim', 'fn2', '2'),
+        paraWithFootnote('Page two second claim', 'fn3', '3'),
+      ],
+      {
+        fn1: { id: 'fn1', kind: 'footnote', blocks: [para('First note text')] },
+        fn2: { id: 'fn2', kind: 'footnote', blocks: [para('Second note text')] },
+        fn3: { id: 'fn3', kind: 'footnote', blocks: [para('Third note text')] },
+      },
+    );
+
+    const paginated = paginateDocument(doc, createHeuristicMeasureAdapter());
+    expect(paginated.pages).toHaveLength(2);
+    expect(paginated.pages[0]!.footnoteIds).toEqual(['fn1']);
+    expect(paginated.pages[1]!.footnoteIds).toEqual(['fn2', 'fn3']);
+
+    const { html, css } = renderDocumentToHtml(doc, { mode: 'paginated', paginated });
+
+    // Page 1 & Page 2 both use default pageBottom positioning.
+    expect(html).toContain('odv-page-footnotes-bottom');
+    expect(html).toContain('data-footnote-position="pageBottom"');
+    // Page 2 footnotes retain markers 2 and 3 (NOT reset to 1, 2).
+    expect(html).toContain('data-footnote-marker="2"');
+    expect(html).toContain('data-footnote-marker="3"');
+    expect(html).toContain('<span class="odv-fn-marker" aria-hidden="true">2</span>');
+    expect(html).toContain('<span class="odv-fn-marker" aria-hidden="true">3</span>');
+
+    // Flex column page layout + bottom anchoring + 2-inch separator rule + print parity.
+    expect(css).toContain('.odv-mode-paginated .odv-page {\n  display: flex;\n  flex-direction: column;\n}');
+    expect(css).toContain('.odv-page-footnotes {\n  position: relative;\n  margin-top: auto;');
+    expect(css).toContain('width: min(144pt, 40%);');
+    expect(css).toContain('.odv-page-footnotes-beneath {\n  margin-top: 10pt;\n}');
+    expect(getBaseStylesheet('dark')).toContain('.odv-page-footnotes-bottom + .odv-footer');
+  });
+
+  it('honors w:footnotePr/w:pos="beneathText" while keeping page footer anchored at bottom', () => {
+    const doc = makeDoc(
+      [paraWithFootnote('Short page claim', 'fn1', '1')],
+      { fn1: { id: 'fn1', kind: 'footnote', blocks: [para('Beneath text note')] } },
+      { footnotePosition: 'beneathText' },
+    );
+    const paginated = paginateDocument(doc, createHeuristicMeasureAdapter());
+    expect(paginated.pages[0]!.footnotePosition).toBe('beneathText');
+
+    const { html } = renderDocumentToHtml(doc, { mode: 'paginated', paginated });
+    expect(html).toContain('odv-page-footnotes-beneath');
+    expect(html).toContain('data-footnote-position="beneathText"');
+  });
+
+  it('restarts both in-body superscripts and bottom footnote markers per page when footnoteRestart="eachPage"', () => {
+    const doc = makeDoc(
+      [
+        paraWithFootnote('First page note A', 'fn1', '1'),
+        paraWithFootnote('First page note B', 'fn2', '2'),
+        { kind: 'pageBreak' },
+        paraWithFootnote('Second page note A', 'fn3', '3'),
+        paraWithFootnote('Second page note B', 'fn4', '4'),
+      ],
+      {
+        fn1: { id: 'fn1', kind: 'footnote', blocks: [para('Note 1')] },
+        fn2: { id: 'fn2', kind: 'footnote', blocks: [para('Note 2')] },
+        fn3: { id: 'fn3', kind: 'footnote', blocks: [para('Note 3')] },
+        fn4: { id: 'fn4', kind: 'footnote', blocks: [para('Note 4')] },
+      },
+      { footnoteRestart: 'eachPage', footnoteNumFmt: 'lowerRoman', footnoteStart: 1 },
+    );
+
+    const paginated = paginateDocument(doc, createHeuristicMeasureAdapter());
+    expect(paginated.pages).toHaveLength(2);
+    expect(paginated.pages[0]!.footnoteMarkers).toEqual({ fn1: 'i', fn2: 'ii' });
+    expect(paginated.pages[1]!.footnoteMarkers).toEqual({ fn3: 'i', fn4: 'ii' });
+
+    const { html } = renderDocumentToHtml(doc, { mode: 'paginated', paginated });
+    expect(html).toContain('id="odv-fnref-fn3" data-note-id="fn3" data-note-kind="footnote">i</a>');
+    expect(html).toContain('id="odv-fnref-fn4" data-note-id="fn4" data-note-kind="footnote">ii</a>');
+    expect(html).toContain('id="odv-fn-fn3" data-footnote-marker="i"');
+    expect(html).toContain('id="odv-fn-fn4" data-footnote-marker="ii"');
+  });
+
+  it('preserves endnotes in paginated mode and measures multi-column footnotes at full content width with separator overhead', () => {
+    const measuredWidths: number[] = [];
+    const spyMeasure: MeasureAdapter = {
+      measureBlockHeightPt(block, widthPt) {
+        if (block.kind === 'paragraph' && block.children[0]?.kind === 'text' && block.children[0].text === 'Wide footnote') {
+          measuredWidths.push(widthPt);
+        }
+        return 20;
+      },
+      measureParagraphLineHeightsPt: () => [20],
+      measureTableRowHeightPt: () => 20,
+    };
+
+    const doc = makeDoc(
+      [
+        para('a'),
+        para('b'),
+        para('c'),
+        paraWithFootnote('noted', 'fn1', '1'),
+      ],
+      {
+        fn1: { id: 'fn1', kind: 'footnote', blocks: [para('Wide footnote')] },
+        en1: { id: 'en1', kind: 'endnote', blocks: [para('Endnote preserved')] },
+      },
+      {
+        widthPt: 612,
+        heightPt: 172, // contentH = 172 - 72 = 100pt (with 36pt top/bottom margins)
+        marginsPt: { top: 36, right: 72, bottom: 36, left: 72 },
+        columns: 2,
+        columnGapPt: 18,
+      },
+    );
+
+    const paginated = paginateDocument(doc, spyMeasure);
+    // Footnote must be measured at full page content width (612 - 144 = 468pt), NOT single-column width (~225pt).
+    expect(measuredWidths.length).toBeGreaterThan(0);
+    expect(measuredWidths.every((w) => w === 468)).toBe(true);
+    expect(FOOTNOTE_SEPARATOR_HEIGHT_PT).toBeGreaterThan(0);
+
+    const { html } = renderDocumentToHtml(doc, { mode: 'paginated', paginated });
+    expect(html).toContain('odv-endnotes');
+    expect(html).toContain('Endnote preserved');
+  });
+});

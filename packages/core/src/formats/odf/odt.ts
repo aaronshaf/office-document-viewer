@@ -727,6 +727,10 @@ function parseInlineElement(el: XmlElement, ctx: OdtCtx, style: RunStyle, out: I
       case 'text-box':
         hoistBlocks(el, ctx);
         return;
+      case 'control':
+        // Form control anchors (`<draw:control draw:control="..."/>`) are visual widgets whose
+        // labels/text appear alongside them; ignore cleanly without emitting an unsupported-drawing note.
+        return;
       default:
         ctx.diag.info('UNSUPPORTED_DRAWING', ctx.part, 'Unsupported drawing element ignored', el.qname);
         return;

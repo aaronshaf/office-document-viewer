@@ -1,0 +1,16 @@
+{
+  "suite": "form-controls",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"checkbox-omitted-uses-default","input":{"checkedAttr":null,"defaultAttr":true},"expected":{"checked":true}},
+    {"id":"checkbox-checked-overrides","input":{"checkedAttr":false,"defaultAttr":true},"expected":{"checked":false}},
+    {"id":"odf-checkbox-non-tristate-collapses","input":{"tristate":false,"currentState":"unknown","defaultState":null},"expected":{"state":"unchecked"}},
+    {"id":"odf-checkbox-tristate-keeps-unknown","input":{"tristate":true,"currentState":"unknown","defaultState":"unchecked"},"expected":{"state":"unknown"}},
+    {"id":"dropdown-result-index-1","input":{"entries":["A","B"],"resultIdx":1,"defaultIdx":0},"expected":{"selected":"B"}},
+    {"id":"dropdown-oob-index-none","input":{"entries":["A","B"],"resultIdx":5,"defaultIdx":0},"expected":{"selected":null}},
+    {"id":"sdt-lock-sdtLocked","input":{"lockMode":"sdtLocked"},"expected":{"editable":true,"deletable":false}},
+    {"id":"sdt-lock-contentLocked","input":{"lockMode":"contentLocked"},"expected":{"editable":false,"deletable":true}},
+    {"id":"text-truncate-maxlen-3","input":{"textValue":"abcdef","maxLength":3},"expected":{"text":"abc"}},
+    {"id":"text-current-overrides-default","input":{"currentValue":"Jane","defaultValue":"Default"},"expected":{"value":"Jane"}}
+  ]
+}

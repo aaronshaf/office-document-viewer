@@ -466,6 +466,14 @@ export interface PageSetup {
   readonly autoHyphenation?: boolean;
   /** `w:settings/w:mirrorMargins` (§17.15.1.57): inside/outside margins mirror on facing pages. */
   readonly mirrorMargins?: boolean;
+  /** `w:footnotePr/w:pos/@w:val` (§17.11.21): place footnotes at page bottom (default) or immediately beneath text. */
+  readonly footnotePosition?: 'pageBottom' | 'beneathText';
+  /** `w:footnotePr/w:numRestart/@w:val` (§17.11.18): footnote numbering restart policy. */
+  readonly footnoteRestart?: 'continuous' | 'eachSect' | 'eachPage';
+  /** `w:footnotePr/w:numFmt/@w:val`: footnote numbering format (used for per-page restart in paginated mode). */
+  readonly footnoteNumFmt?: string;
+  /** `w:footnotePr/w:numStart/@w:val`: starting footnote number (default 1). */
+  readonly footnoteStart?: number;
 }
 
 export interface HeaderFooterSet {
@@ -543,6 +551,8 @@ export interface SlideElement {
 export interface SlideNode {
   readonly index: number;
   readonly title?: string;
+  /** True when the slide is hidden (`p:sld/@show="0"` in PPTX or `presentation:visibility="hidden"` in ODP). */
+  readonly hidden?: boolean;
   readonly backgroundColor?: string;
   /** Safe CSS `linear-gradient(...)` slide background. */
   readonly backgroundGradient?: string;

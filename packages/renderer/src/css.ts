@@ -330,6 +330,29 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   -webkit-user-select: text;
 }
 
+.odv-mode-paginated .odv-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.odv-mode-paginated .odv-header,
+.odv-mode-paginated .odv-footer,
+.odv-mode-paginated .odv-page-footnotes {
+  flex-shrink: 0;
+}
+
+.odv-mode-paginated .odv-page-body {
+  min-width: 0;
+}
+
+.odv-mode-paginated .odv-footer {
+  margin-top: auto;
+}
+
+.odv-mode-paginated .odv-page-footnotes-bottom + .odv-footer {
+  margin-top: 0.5rem;
+}
+
 .odv-header,
 .odv-footer {
   font-size: 0.85em;
@@ -454,6 +477,76 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 .odv-footnotes ol,
 .odv-endnotes ol {
   padding-left: 1.5rem;
+}
+
+.odv-page-footnotes {
+  position: relative;
+  margin-top: auto;
+  padding-top: 6pt;
+  border-top: none;
+  font-size: 0.85em;
+  line-height: 1.35;
+}
+
+.odv-page-footnotes::before {
+  content: '';
+  display: block;
+  width: min(144pt, 40%);
+  height: 0;
+  border-top: 0.75pt solid var(--odv-border-color);
+  margin-bottom: 5pt;
+  margin-inline-end: auto;
+}
+
+.odv-page-footnotes-beneath {
+  margin-top: 10pt;
+}
+
+.odv-page-footnotes ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.odv-page-footnotes li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35em;
+  margin: 0 0 2.5pt;
+}
+
+.odv-page-footnotes li:last-child {
+  margin-bottom: 0;
+}
+
+.odv-fn-marker {
+  flex: 0 0 auto;
+  font-size: 0.75em;
+  vertical-align: super;
+  line-height: 1;
+  min-width: 1em;
+}
+
+.odv-fn-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.odv-fn-body > .odv-paragraph:first-child {
+  margin-top: 0;
+}
+
+.odv-fn-backref {
+  flex: 0 0 auto;
+  font-size: 0.8em;
+  opacity: 0.55;
+  text-decoration: none;
+  margin-inline-start: 0.25em;
+}
+
+.odv-fn-backref:hover,
+.odv-fn-backref:focus-visible {
+  opacity: 1;
 }
 
 .odv-notes-heading {
@@ -912,6 +1005,11 @@ ${DYSLEXIA_RULES}
 
   .odv-page {
     content-visibility: visible;
+  }
+
+  .odv-mode-paginated .odv-page {
+    display: flex;
+    flex-direction: column;
   }
 
   .odv-page:last-child,

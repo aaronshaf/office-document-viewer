@@ -1,16 +1,16 @@
 # `office-format-facts` Comprehensive Compliance Matrix
 
-- **Upstream facts snapshot:** `aaronshaf/office-format-facts` @ `c6a9f7ed7ce7` (Round 20 presentation transitions & slide links, CC0-1.0)
+- **Upstream facts snapshot:** `aaronshaf/office-format-facts` @ `0099306064a3` (Round 24 Word/ODF form controls & Round 22 presentation text/layout, CC0-1.0)
 - **Viewer scope:** Wordprocessing (`.docx`, `.odt`) and Presentations (`.pptx`, `.odp`). Spreadsheets (`.xlsx`, `.ods`, `spreadsheet-*.json`, `formula-semantics.json`) are intentionally out of scope.
 - **Verification gates:**
   - `pnpm sync:facts --check` — SHA-256 verification of all vendored files against `UPSTREAM.json`
-  - `pnpm validate:facts` — **25/25** viewer-scope Lean conformance suites, **190/190** vectors passing through real ODV parsers/renderers (`ViewerOracle`)
-  - `tools/validation/tests/factsCorpusParity.test.ts` — **76/76** vendored fixtures (**28** paired DOCX↔ODT `t01–t28`, **5** paired PPTX↔ODP `p01–p05`, **10** Alloy counterexamples)
-  - `pnpm validate:spec` — **96/96** executable ECMA-376 & ODF 1.3 conformance clauses
+  - `pnpm validate:facts` — **27/27** viewer-scope Lean conformance suites, **210/210** vectors passing through real ODV parsers/renderers (`ViewerOracle`)
+  - `tools/validation/tests/factsCorpusParity.test.ts` — **82/82** vendored fixtures (**29** paired DOCX↔ODT `t01–t29`, **6** paired PPTX↔ODP `p01–p06`, **12** Alloy counterexamples)
+  - `pnpm validate:spec` — **98/98** executable ECMA-376 & ODF 1.3 conformance clauses
 
 ---
 
-## 1. Vendored Lean Conformance Suites (25/25 — 190/190 Vectors)
+## 1. Vendored Lean Conformance Suites (27/27 — 210/210 Vectors)
 
 | # | Suite | Vectors | Primary ODV Verification Surface | Status |
 |---|---|---:|---|---|
@@ -21,33 +21,35 @@
 | 5 | `drawings.json` | 6 | EMU→px/pt conversion, `a:srcRect` cropping, `wp:wrap*` and `wp:inline`/`wp:anchor` mapping | PASS |
 | 6 | `fields.json` | 5 | `w:fldSimple` and complex `begin`/`instrText`/`separate`/`end` state machine | PASS |
 | 7 | `fonts-scripts.json` | 7 | `ScriptDetector` slot classification, theme font fallback, `w:fontTable` generic family mapping | PASS |
-| 8 | `links-notes.json` | 7 | External/internal `w:hyperlink`, internal `_`-prefixed bookmark filter, footnote/endnote separators & `w:footnotePr` restart | PASS |
-| 9 | `markup-compat.json` | 10 | OOXML `mc:AlternateContent` allowlist `Requires` matching, first-fallback & no-fallback handling, ODF `office:process-content` | PASS |
-| 10 | `math-equations.json` | 8 | OMML→MathML (`m:f`, `m:sSup`, `m:fPr/@type`), reverse tag mapping, paren balance | PASS |
-| 11 | `numbering.json` | 5 | `w:start` / `w:startOverride` (including `0`), ODT list nesting depth, counter progression | PASS |
-| 12 | `opc.json` | 12 | Round 18 strict `isValidPartName`, `partNamesEquivalent`, duplicate relationship IDs, `parseContentTypes` + `resolveContentType` (`Override` & dotfile defaults) | PASS |
-| 13 | `page-layout.json` | 7 | Page content box twips, `w:evenAndOddHeaders` + `w:titlePg` slot selection, section header inheritance | PASS |
-| 14 | `paragraph-layout.json` | 9 | `w:ind` (`left`/`firstLine`/`hanging`), `w:spacing` (`auto`/`exact`/`atLeast`), OOXML collapse vs ODF additive spacing, `w:jc` | PASS |
-| 15 | `presentation-slides.json` | 6 | Hundredth-pt font size, slide → layout → master inheritance chain, placeholder type mapping | PASS |
-| 16 | `presentation-transitions.json` | 10 | Slide transition speed (`fast`/`med`/`slow`), `p:sldSz` aspect ratios (`16:9`/`4:3`/`custom`), SMIL click groups & slide-jump actions | PASS |
-| 17 | `revisions-comments.json` | 5 | `RevisionViewMode` (`final`/`original`/`all-markup`) and comment range balance | PASS |
-| 18 | `security-packaging.json` | 10 | OLE2 encrypted container rejection, ODF manifest encryption classification, zero external media fetch, ZIP path safety | PASS |
-| 19 | `settings-metadata.json` | 9 | 5-tier style cascade (`docDefaults` → table → paragraph → char → direct), `w:defaultTabStop`, `compatibilityMode`, `w:zoom` | PASS |
-| 20 | `style-resolution.json` | 6 | `w:basedOn` cycle termination and toggle XOR across paragraph/character/direct runs | PASS |
-| 21 | `tables-advanced.json` | 9 | `w:tcBorders` vs `w:tblBorders`, `w:trHeight` (`exact`/`atLeast`/`auto`), contiguous `w:tblHeader` prefix, `w:tblLook` precedence | PASS |
-| 22 | `tables.json` | 5 | `w:gridSpan` clamping, row slot totals, `w:vMerge` (`restart`/`continue`/omitted) | PASS |
-| 23 | `tabs-breaks.json` | 7 | Custom/cleared `w:tabs` + `w:defaultTabStop`, ODF `<text:s text:c>`, `w:br/@w:type` | PASS |
-| 24 | `theme-colors.json` | 9 | `p:clrMap` logical slot mapping (`bg1→lt1`), DrawingML `a:tint`/`a:shade` clamping, `a:gradFill` stop clamping | PASS |
-| 25 | `units.json` | 7 | `halfPointsToPt`, `twipsToPt`, strict `ST_OnOff` lexical space | PASS |
+| 8 | `form-controls.json` | 10 | `w:ffData` checkbox/dropdown/textInput maxLength, ODF tristate collapse, `w:sdtPr/w:lock` permissions | PASS |
+| 9 | `links-notes.json` | 7 | External/internal `w:hyperlink`, internal `_`-prefixed bookmark filter, footnote/endnote separators & `w:footnotePr` restart | PASS |
+| 10 | `markup-compat.json` | 10 | OOXML `mc:AlternateContent` allowlist `Requires` matching, first-fallback & no-fallback handling, ODF `office:process-content` | PASS |
+| 11 | `math-equations.json` | 8 | OMML→MathML (`m:f`, `m:sSup`, `m:fPr/@type`), reverse tag mapping, paren balance | PASS |
+| 12 | `numbering.json` | 5 | `w:start` / `w:startOverride` (including `0`), ODT list nesting depth, counter progression | PASS |
+| 13 | `opc.json` | 12 | Round 18 strict `isValidPartName`, `partNamesEquivalent`, duplicate relationship IDs, `parseContentTypes` + `resolveContentType` (`Override` & dotfile defaults) | PASS |
+| 14 | `page-layout.json` | 7 | Page content box twips, `w:evenAndOddHeaders` + `w:titlePg` slot selection, section header inheritance | PASS |
+| 15 | `paragraph-layout.json` | 9 | `w:ind` (`left`/`firstLine`/`hanging`), `w:spacing` (`auto`/`exact`/`atLeast`), OOXML collapse vs ODF additive spacing, `w:jc` | PASS |
+| 16 | `presentation-slides.json` | 6 | Hundredth-pt font size, slide → layout → master inheritance chain, placeholder type mapping | PASS |
+| 17 | `presentation-text-layout.json` | 10 | `p:sld/@show` hidden slides, `p:hf` defaults, `a:normAutofit/@fontScale` clamping, `a:pPr/@lvl` 0..8 clamp, `a:buNone`/`buChar`/`buAutoNum` | PASS |
+| 18 | `presentation-transitions.json` | 10 | Slide transition speed (`fast`/`med`/`slow`), `p:sldSz` aspect ratios (`16:9`/`4:3`/`custom`), SMIL click groups & slide-jump actions | PASS |
+| 19 | `revisions-comments.json` | 5 | `RevisionViewMode` (`final`/`original`/`all-markup`) and comment range balance | PASS |
+| 20 | `security-packaging.json` | 10 | OLE2 encrypted container rejection, ODF manifest encryption classification, zero external media fetch, ZIP path safety | PASS |
+| 21 | `settings-metadata.json` | 9 | 5-tier style cascade (`docDefaults` → table → paragraph → char → direct), `w:defaultTabStop`, `compatibilityMode`, `w:zoom` | PASS |
+| 22 | `style-resolution.json` | 6 | `w:basedOn` cycle termination and toggle XOR across paragraph/character/direct runs | PASS |
+| 23 | `tables-advanced.json` | 9 | `w:tcBorders` vs `w:tblBorders`, `w:trHeight` (`exact`/`atLeast`/`auto`), contiguous `w:tblHeader` prefix, `w:tblLook` precedence | PASS |
+| 24 | `tables.json` | 5 | `w:gridSpan` clamping, row slot totals, `w:vMerge` (`restart`/`continue`/omitted) | PASS |
+| 25 | `tabs-breaks.json` | 7 | Custom/cleared `w:tabs` + `w:defaultTabStop`, ODF `<text:s text:c>`, `w:br/@w:type` | PASS |
+| 26 | `theme-colors.json` | 9 | `p:clrMap` logical slot mapping (`bg1→lt1`), DrawingML `a:tint`/`a:shade` clamping, `a:gradFill` stop clamping | PASS |
+| 27 | `units.json` | 7 | `halfPointsToPt`, `twipsToPt`, strict `ST_OnOff` lexical space | PASS |
 
 ---
 
-## 2. Vendored Cross-Format Corpus & Alloy Counterexamples (76/76)
+## 2. Vendored Cross-Format Corpus & Alloy Counterexamples (82/82)
 
-- **Paired DOCX ↔ ODT (`t01`–`t28`, 56 files):** All 28 pairs parse with `grade === 'verified'`, `0` IR violations, matching section/orientation/text parity, and clean page-sheet + paginated HTML rendering (including `t20` decorations/borders, `t21` tracked changes/comments, `t24` columns/BiDi/SDT, `t25` advanced tables, `t26` docDefaults/metadata, `t27` OMML↔MathML equations, and `t28` MCE AlternateContent ↔ ODF `office:process-content`).
-- **Paired PPTX ↔ ODP (`p01`–`p05`, 10 files):** All 5 pairs parse `verified` with `0` IR violations and exact rendered text parity across slides and speaker notes (`p01` title/bullets, `p02` speaker notes, `p03` grouped shapes + slide table, `p04` theme colors + gradients, `p05` slide transitions, sizes & slide links).
-- **Alloy Counterexamples (10 files):**
-  - 7 DOCX malformed/dangling fixtures (`alloy-dangling-comment`, `alloy-dangling-footnote`, `alloy-dup-fallback`, `alloy-dup-relids`, `alloy-lonely-bookmark`, `alloy-missing-header-target`, `alloy-missing-theme`) plus 1 PPTX (`alloy-dangling-slide-jump.pptx`) parse safely without crashing and with `0` IR violations.
+- **Paired DOCX ↔ ODT (`t01`–`t29`, 58 files):** All 29 pairs parse with `grade === 'verified'`, `0` IR violations, matching section/orientation/text parity, and clean page-sheet + paginated HTML rendering (including `t27` OMML↔MathML, `t28` MCE AlternateContent ↔ ODF `office:process-content`, and `t29` Word SDT/ffData ↔ ODF form controls).
+- **Paired PPTX ↔ ODP (`p01`–`p06`, 12 files):** All 6 pairs parse `verified` with `0` IR violations, exact rendered text parity, and matching hidden-slide flags (`p06` hidden slides, footers, autofit & bullets).
+- **Alloy Counterexamples (12 files):**
+  - 8 DOCX malformed/dangling fixtures (including `alloy-dup-sdt-id.docx`) plus 2 PPTX (`alloy-dangling-slide-jump.pptx`, `alloy-missing-layout.pptx`) parse safely without crashing and with `0` IR violations.
   - `pptx/alloy-dangling-slide.pptx` emits a `MISSING_PART` warning instead of crashing and produces `0` IR violations.
   - `docx/alloy-traversal-part.docx` is rejected with `DocumentParseError` (`code === 'UNSAFE_PATH'`).
 

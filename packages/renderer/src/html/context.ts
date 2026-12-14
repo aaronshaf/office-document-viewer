@@ -42,6 +42,8 @@ export interface RenderContext {
   totalPages?: number;
   /** §17.6.12 `pgNumType/@fmt` of the enclosing section, applied to PAGE / NUMPAGES field results. */
   pageNumberFormat?: string | undefined;
+  /** Per-page restarted footnote markers (`noteId -> marker`) when `w:numRestart="eachPage"` is active. */
+  pageFootnoteMarkers?: Readonly<Record<string, string>> | undefined;
   outline: OutlineItem[];
   headingSlugCounts: Map<string, number>;
   seenCommentRefs: Set<string>;

@@ -307,33 +307,83 @@ function renderFootnotes(doc: FlowDocumentIR, ctx: RenderContext): string {
   return parts.join('');
 }
 
+function collectNoteMarkersFromBlocks(
+  blocks: readonly BlockNode[],
+  out: Map<string, string>,
+): void {
+  const walkInlines = (nodes: readonly import('@office-document-viewer/core').InlineNode[]): void => {
+    for (const node of nodes) {
+      if (node.kind === 'footnoteRef') {
+        if (!out.has(node.noteId) && node.marker !== '') {
+          out.set(node.noteId, node.marker);
+        }
+      } else if (node.kind === 'hyperlink') {
+        walkInlines(node.children);
+      }
+    }
+  };
+  for (const block of blocks) {
+    if (block.kind === 'paragraph') {
+      walkInlines(block.children);
+    } else if (block.kind === 'table') {
+      for (const row of block.rows) {
+        for (const cell of row.cells) {
+          collectNoteMarkersFromBlocks(cell.blocks, out);
+        }
+      }
+    }
+  }
+}
+
+function collectDocumentNoteMarkers(doc: FlowDocumentIR): ReadonlyMap<string, string> {
+  const out = new Map<string, string>();
+  for (const section of doc.sections) {
+    collectNoteMarkersFromBlocks(section.blocks, out);
+  }
+  return out;
+}
+
 function renderPageFootnotes(
   footnoteIds: readonly string[],
   footnotes: FlowDocumentIR['footnotes'],
   ctx: RenderContext,
+  options: {
+    readonly position: 'pageBottom' | 'beneathText';
+    readonly documentMarkers: ReadonlyMap<string, string>;
+    readonly pageMarkers?: Readonly<Record<string, string>> | undefined;
+  },
 ): string {
   if (footnoteIds.length === 0) {
     return '';
   }
   const items = footnoteIds
-    .map((id) => {
+    .map((id, index) => {
       const entry = footnotes[id];
       if (entry === undefined) {
         return '';
       }
+      const marker =
+        options.pageMarkers?.[id] ?? options.documentMarkers.get(id) ?? String(index + 1);
       const content = renderBlocks(entry.blocks, ctx);
-      return `<li id="odv-fn-${escapeAttr(entry.id)}"><a href="#odv-fnref-${escapeAttr(entry.id)}" aria-label="Back to reference">↩</a> ${content}</li>`;
+      const safeId = escapeAttr(entry.id);
+      const safeMarkerAttr = escapeAttr(marker);
+      return `<li id="odv-fn-${safeId}" data-footnote-marker="${safeMarkerAttr}"><span class="odv-fn-marker" aria-hidden="true">${escapeHtml(marker)}</span><div class="odv-fn-body">${content}</div><a class="odv-fn-backref" href="#odv-fnref-${safeId}" aria-label="Back to reference ${safeMarkerAttr}">↩</a></li>`;
     })
     .filter((item) => item.length > 0)
     .join('');
   if (items.length === 0) {
     return '';
   }
-  return `<aside class="odv-footnotes odv-page-footnotes"><h3 class="odv-visually-hidden">Footnotes</h3><ol>${items}</ol></aside>`;
+  const posClass =
+    options.position === 'beneathText'
+      ? 'odv-page-footnotes-beneath'
+      : 'odv-page-footnotes-bottom';
+  return `<aside class="odv-footnotes odv-page-footnotes ${posClass}" data-footnote-position="${options.position}" aria-label="Footnotes"><h3 class="odv-visually-hidden">Footnotes</h3><ol>${items}</ol></aside>`;
 }
 
 function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
   const footnotes = doc.source.footnotes;
+  const documentMarkers = collectDocumentNoteMarkers(doc.source);
   const sectionMap = new Map<string, DocumentSection>();
   for (const section of doc.source.sections) {
     sectionMap.set(section.id, section);
@@ -354,10 +404,12 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
       const savedPageNumber = ctx.pageNumber;
       const savedTotalPages = ctx.totalPages;
       const savedPageNumberFormat = ctx.pageNumberFormat;
+      const savedPageFootnoteMarkers = ctx.pageFootnoteMarkers;
       ctx.pageNumber = page.pageNumber;
       ctx.totalPages = page.totalPages;
       ctx.pageNumberFormat =
         sourceSection?.pageSetup.pageNumberFormat ?? page.pageSetup.pageNumberFormat;
+      ctx.pageFootnoteMarkers = page.footnoteMarkers;
 
       const pageCtx: RenderContext = ctx;
       const header = renderHeaderFooter(
@@ -382,7 +434,15 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
       );
 
       const pageBoxStyle = sectionPageBoxStyle('paginated', page.pageSetup, ctx);
-      const bodyWrapper = withBodyLineNumbers(ctx, () =>
+      const bodyAlignCss =
+        page.pageSetup.verticalAlign === 'center'
+          ? 'display: flex; flex-direction: column; justify-content: center; flex: 1 0 auto'
+          : page.pageSetup.verticalAlign === 'bottom'
+            ? 'display: flex; flex-direction: column; justify-content: flex-end; flex: 1 0 auto'
+            : page.pageSetup.verticalAlign === 'both'
+              ? 'display: flex; flex-direction: column; justify-content: space-between; flex: 1 0 auto'
+              : '';
+      const bodyContentHtml = withBodyLineNumbers(ctx, () =>
         page.slices !== undefined && page.slices.length > 0
           ? page.slices
               .map((slice) => {
@@ -397,7 +457,17 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
               return `<div class="odv-section-body"${styleAttr(cssDeclToRecord(columnsStyle))}>${bodyContent}</div>`;
             })(),
       );
-      const footnotesHtml = renderPageFootnotes(page.footnoteIds, footnotes, pageCtx);
+      const bodyWrapper = `<div class="odv-page-body"${bodyAlignCss ? styleAttr(cssDeclToRecord(bodyAlignCss)) : ''}>${bodyContentHtml}</div>`;
+      const footnotePosition: 'pageBottom' | 'beneathText' =
+        page.footnotePosition ??
+        page.pageSetup.footnotePosition ??
+        sourceSection?.pageSetup.footnotePosition ??
+        'pageBottom';
+      const footnotesHtml = renderPageFootnotes(page.footnoteIds, footnotes, pageCtx, {
+        position: footnotePosition,
+        documentMarkers,
+        pageMarkers: page.footnoteMarkers,
+      });
       const pageHtml = `<div class="odv-page" data-page-number="${page.pageNumber}" data-total-pages="${page.totalPages}" aria-label="Page ${page.pageNumber} of ${page.totalPages}"${styleAttr(
         cssDeclToRecord(pageBoxStyle),
       )}>${header}${bodyWrapper}${footnotesHtml}${footer}</div>`;
@@ -416,10 +486,21 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
       } else {
         ctx.pageNumberFormat = savedPageNumberFormat;
       }
+      if (savedPageFootnoteMarkers === undefined) {
+        delete ctx.pageFootnoteMarkers;
+      } else {
+        ctx.pageFootnoteMarkers = savedPageFootnoteMarkers;
+      }
       return pageHtml;
     })
     .join('');
-  return `<div class="odv-mode-paginated"${langAttr(doc.source.metadata.language)}>${pages}</div>`;
+
+  const endnotes = Object.values(footnotes).filter((entry) => entry.kind === 'endnote');
+  const endnotesHtml =
+    endnotes.length > 0
+      ? `<aside class="odv-endnotes" aria-label="Endnotes"><h2 class="odv-notes-heading">Endnotes</h2><ol>${renderFootnoteListItems(endnotes, ctx)}</ol></aside>`
+      : '';
+  return `<div class="odv-mode-paginated"${langAttr(doc.source.metadata.language)}>${pages}${endnotesHtml}</div>`;
 }
 
 function renderFlowDocument(

@@ -14,7 +14,7 @@ import type {
 } from '../../ir/types.js';
 import { sanitizeCssColor } from '../../security/sanitize.js';
 import { ScriptDetector } from '../../text/scripts.js';
-import { childElements, getAttr, parseXml, type XmlElement } from '../../xml/parser.js';
+import { childElements, getAttr, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
 import type { ParseOptions } from '../docx/index.js';
 import { ODF_NS } from './ns.js';
 import { collectText, createOdfContext, parseBlockElement, parseFrame, parseTable, readMetadata, type OdtCtx } from './odt.js';
@@ -77,8 +77,14 @@ export function parseOdpArchive(archive: Archive, options: ParseOptions = {}): P
     throw new DocumentParseError('UNSUPPORTED_FORMAT', 'content.xml has no office:body/office:presentation', { part: 'content.xml' });
   }
 
-  const pageBackgrounds = new Map<string, string>();
-  for (const root of [stylesRoot, contentRoot]) if (root !== undefined) collectPageBackgrounds(root, pageBackgrounds);
+  const pageProps = new Map<string, DrawingPageStyle>();
+  for (const root of [stylesRoot, contentRoot]) if (root !== undefined) collectDrawingPageStyles(root, pageProps);
+  const footerDecls = new Map<string, string>();
+  for (const ftr of childElements(presentation, ODF_NS.presentation, 'footer-decl')) {
+    const name = pres(ftr, 'name');
+    const text = textContent(ftr).trim();
+    if (name !== undefined && text !== '') footerDecls.set(name, text);
+  }
   const masters = stylesRoot === undefined ? new Map<string, MasterInfo>() : collectMasters(stylesRoot);
 
   const ctx = createOdfContext(archive, sheet, diag);
@@ -90,7 +96,7 @@ export function parseOdpArchive(archive: Archive, options: ParseOptions = {}): P
     diag.warn('SLIDE_LIMIT', 'content.xml', `Presentation has ${pages.length} slides; only the first ${MAX_SLIDES} are read`);
   }
   for (const page of pages.slice(0, MAX_SLIDES)) {
-    slides.push(parseSlide(page, slides.length, ctx, pageBackgrounds, masters));
+    slides.push(parseSlide(page, slides.length, ctx, pageProps, masters, footerDecls));
   }
 
   // ---- slide size -----------------------------------------------------------
@@ -148,8 +154,14 @@ interface MasterInfo {
   readonly styleName?: string;
 }
 
-/** Reads `drawing-page` styles (slide backgrounds) from `office:styles` / `office:automatic-styles`. */
-function collectPageBackgrounds(root: XmlElement, out: Map<string, string>): void {
+interface DrawingPageStyle {
+  readonly backgroundColor?: string;
+  readonly hidden?: boolean;
+  readonly displayFooter?: boolean;
+}
+
+/** Reads `drawing-page` styles (backgrounds, visibility, header/footer display) from `office:styles` / `office:automatic-styles`. */
+function collectDrawingPageStyles(root: XmlElement, out: Map<string, DrawingPageStyle>): void {
   for (const container of childElements(root, ODF_NS.office)) {
     if (container.localName !== 'styles' && container.localName !== 'automatic-styles') continue;
     for (const style of childElements(container, ODF_NS.style, 'style')) {
@@ -157,8 +169,16 @@ function collectPageBackgrounds(root: XmlElement, out: Map<string, string>): voi
       const name = st(style, 'name');
       const props = childElements(style, ODF_NS.style, 'drawing-page-properties')[0];
       if (name === undefined || props === undefined) continue;
-      const color = pageBackgroundColor(props);
-      if (color !== undefined) out.set(name, color);
+      const backgroundColor = pageBackgroundColor(props);
+      const vis = pres(props, 'visibility');
+      const hidden = vis === 'hidden' ? true : vis === 'visible' ? false : undefined;
+      const dispFtr = pres(props, 'display-footer');
+      const displayFooter = dispFtr === 'false' ? false : dispFtr === 'true' ? true : undefined;
+      out.set(name, {
+        ...(backgroundColor !== undefined ? { backgroundColor } : {}),
+        ...(hidden !== undefined ? { hidden } : {}),
+        ...(displayFooter !== undefined ? { displayFooter } : {}),
+      });
     }
   }
 }
@@ -220,8 +240,9 @@ function parseSlide(
   page: XmlElement,
   index: number,
   ctx: OdtCtx,
-  pageBackgrounds: ReadonlyMap<string, string>,
+  pageProps: ReadonlyMap<string, DrawingPageStyle>,
   masters: ReadonlyMap<string, MasterInfo>,
+  footerDecls: ReadonlyMap<string, string>,
 ): SlideNode {
   const elements: SlideElement[] = [];
   let titleText: string | undefined;
@@ -282,12 +303,33 @@ function parseSlide(
   const styleName = dr(page, 'style-name');
   const masterName = dr(page, 'master-page-name');
   const masterStyle = masterName === undefined ? undefined : masters.get(masterName)?.styleName;
-  const backgroundColor =
-    (styleName === undefined ? undefined : pageBackgrounds.get(styleName)) ??
-    (masterStyle === undefined ? undefined : pageBackgrounds.get(masterStyle));
+  const pageStyle = styleName === undefined ? undefined : pageProps.get(styleName);
+  const masterPageStyle = masterStyle === undefined ? undefined : pageProps.get(masterStyle);
+  const backgroundColor = pageStyle?.backgroundColor ?? masterPageStyle?.backgroundColor;
+  const hidden = pageStyle?.hidden ?? masterPageStyle?.hidden;
+  const displayFooter = pageStyle?.displayFooter ?? masterPageStyle?.displayFooter ?? true;
+  const useFooterName = pres(page, 'use-footer-name');
+  if (displayFooter && useFooterName !== undefined) {
+    const footerText = footerDecls.get(useFooterName);
+    if (footerText !== undefined) {
+      elements.push({
+        id: `slide${index + 1}-footer`,
+        xPt: 36,
+        yPt: DEFAULT_SLIDE_HEIGHT_PT - 36,
+        widthPt: DEFAULT_SLIDE_WIDTH_PT - 72,
+        heightPt: 24,
+        zIndex: z++,
+        content: {
+          type: 'text',
+          blocks: [paragraphOf({ kind: 'text', text: footerText, style: { fontSizePt: 10 } })],
+        },
+      });
+    }
+  }
 
   return {
     index,
+    ...(hidden === true ? { hidden: true } : {}),
     ...(title !== undefined ? { title } : {}),
     ...(backgroundColor !== undefined ? { backgroundColor } : {}),
     elements,

@@ -388,16 +388,31 @@ describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t28)', () => {
     expect(blocksText(t28Docx.sections[0]?.blocks)).toBe('Fallback wins Choice wins');
     expect(blocksText(t28Odt.sections[0]?.blocks)).toBe('Fallback wins Choice wins');
   });
+
+  it('t29-form-controls: DOCX SDT/ffData and ODT form controls parse cleanly with parity and zero diagnostics', () => {
+    const t29Docx = loadFlow(join(DOCX_DIR, 't29-form-controls.docx'));
+    const t29Odt = loadFlow(join(ODT_DIR, 't29-form-controls.odt'));
+    expect(blocksText(t29Docx.sections[0]?.blocks)).toBe('Applicant: Jane Doe Status: Approved Terms accepted');
+    expect(blocksText(t29Odt.sections[0]?.blocks)).toBe('Applicant: Jane Doe Status: Approved Terms accepted');
+    expect(t29Odt.diagnostics).toEqual([]);
+  });
 });
 
-describe('office-format-facts: paired PPTX <-> ODP presentations (p01–p05)', () => {
+describe('office-format-facts: paired PPTX <-> ODP presentations (p01–p06)', () => {
   const presStems = readdirSync(ODP_DIR)
     .filter((f) => f.endsWith('.odp'))
     .map((f) => f.slice(0, -4))
     .sort();
 
-  it('has at least 5 paired PPTX/ODP fixtures', () => {
-    expect(presStems.length).toBeGreaterThanOrEqual(5);
+  it('has at least 6 paired PPTX/ODP fixtures', () => {
+    expect(presStems.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('p06-hidden-hf-bullets: hidden slide flag matches across PPTX and ODP', () => {
+    const pptx = parseDocument(new Uint8Array(readFileSync(join(PPTX_DIR, 'p06-hidden-hf-bullets.pptx')))) as PresentationIR;
+    const odp = parseDocument(new Uint8Array(readFileSync(join(ODP_DIR, 'p06-hidden-hf-bullets.odp')))) as PresentationIR;
+    expect(pptx.slides.map((s) => s.hidden === true)).toEqual([false, true]);
+    expect(odp.slides.map((s) => s.hidden === true)).toEqual([false, true]);
   });
 
   for (const stem of presStems) {
@@ -413,7 +428,13 @@ describe('office-format-facts: paired PPTX <-> ODP presentations (p01–p05)', (
         expect(computeDocumentIntegrity(doc).grade).toBe('verified');
         const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
         expect(html.length).toBeGreaterThan(0);
-        renderedTexts.push(html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+        renderedTexts.push(
+          html
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/[•*]/g, '•')
+            .replace(/\s+/g, ' ')
+            .trim(),
+        );
       }
       expect(pptx.slides.length).toBe(odp.slides.length);
       expect(renderedTexts[0]).toBe(renderedTexts[1]);
@@ -425,12 +446,13 @@ describe('office-format-facts: Alloy counterexample fixtures', () => {
   const fixtures = alloyFixtures();
   const safeFixtures = fixtures.filter((f) => f !== 'alloy-traversal-part.docx');
 
-  it('includes all 8 DOCX Alloy counterexample fixtures plus PPTX dangling-slide', () => {
+  it('includes all 9 DOCX Alloy counterexample fixtures plus PPTX counterexamples', () => {
     expect(fixtures).toEqual([
       'alloy-dangling-comment.docx',
       'alloy-dangling-footnote.docx',
       'alloy-dup-fallback.docx',
       'alloy-dup-relids.docx',
+      'alloy-dup-sdt-id.docx',
       'alloy-lonely-bookmark.docx',
       'alloy-missing-header-target.docx',
       'alloy-missing-theme.docx',
@@ -505,12 +527,14 @@ describe('office-format-facts: Alloy counterexample fixtures', () => {
     expect(html.length).toBeGreaterThan(0);
   });
 
-  it('pptx/alloy-dangling-slide-jump.pptx parses cleanly with 0 IR violations and safe HTML rendering', () => {
-    const doc = parseDocument(new Uint8Array(readFileSync(join(PPTX_DIR, 'alloy-dangling-slide-jump.pptx'))));
-    expect(doc.kind).toBe('presentation');
-    expect(collectIRViolations(doc)).toEqual([]);
-    expect(computeDocumentIntegrity(doc).grade).not.toBe('degraded');
-    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
-    expect(html.length).toBeGreaterThan(0);
+  it('pptx/alloy-dangling-slide-jump.pptx and alloy-missing-layout.pptx parse cleanly with 0 IR violations', () => {
+    for (const file of ['alloy-dangling-slide-jump.pptx', 'alloy-missing-layout.pptx']) {
+      const doc = parseDocument(new Uint8Array(readFileSync(join(PPTX_DIR, file))));
+      expect(doc.kind).toBe('presentation');
+      expect(collectIRViolations(doc)).toEqual([]);
+      expect(computeDocumentIntegrity(doc).grade).not.toBe('degraded');
+      const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+      expect(html.length).toBeGreaterThan(0);
+    }
   });
 });

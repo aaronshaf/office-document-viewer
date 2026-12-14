@@ -10,12 +10,17 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import {
+  clampAutofitFontScale,
   clampBorderEighths,
+  clampPresentationOutlineLevel,
   DocumentParseError,
   eighthsOfPointToPt,
   halfPointsToPt,
+  isHeaderFooterEnabled,
+  isSlideHidden,
   isValidPartName,
   normalizeEntryName,
+  odfListDepthToLevel,
   parseContentTypes,
   parseDocument,
   parseOnOffToken,
@@ -26,13 +31,22 @@ import {
   readArchive,
   readRelationships,
   resolveContentType,
+  resolveFormCheckbox,
+  resolveFormDropdown,
+  resolveFormTextValue,
+  resolveOdfCheckboxState,
+  resolvePresentationBullet,
   resolveRunStyle,
+  resolveSdtLock,
   resolveStyleChain,
+  scaleAutofitHundredthPt,
   twipsToPt,
   type BlockNode,
   type FlowDocumentIR,
   type InlineNode,
+  type OdfCheckboxState,
   type ParagraphBlock,
+  type PresentationBulletKind,
   type PresentationIR,
   type RevisionViewMode,
   type TableBlock,
@@ -68,6 +82,7 @@ export const SUITE_FILES = [
   'drawings.json',
   'fields.json',
   'fonts-scripts.json',
+  'form-controls.json',
   'links-notes.json',
   'markup-compat.json',
   'math-equations.json',
@@ -76,6 +91,7 @@ export const SUITE_FILES = [
   'page-layout.json',
   'paragraph-layout.json',
   'presentation-slides.json',
+  'presentation-text-layout.json',
   'presentation-transitions.json',
   'revisions-comments.json',
   'security-packaging.json',
@@ -2061,6 +2077,140 @@ function evaluatePresentationTransitions(input: Record<string, unknown>): unknow
   throw new Error(`Unhandled presentation-transitions input: ${JSON.stringify(input)}`);
 }
 
+// ---------------------------------------------------------------------------
+// Suite: presentation-text-layout (Round 22)
+// ---------------------------------------------------------------------------
+
+function evaluatePresentationTextLayout(input: Record<string, unknown>): unknown {
+  if ('showAttr' in input) {
+    const show = input.showAttr as boolean | null;
+    const doc = parseDocument(
+      makePptx(
+        `<?xml version="1.0" encoding="UTF-8"?>` +
+          `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"` +
+          `${show === null ? '' : ` show="${show ? '1' : '0'}"`}>` +
+          `<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld></p:sld>`,
+      ),
+    ) as PresentationIR;
+    const parsedHidden = doc.slides[0]?.hidden === true;
+    const fnHidden = isSlideHidden(show);
+    if (parsedHidden !== fnHidden) {
+      throw new Error(`Slide hidden mismatch: parser=${parsedHidden}, helper=${fnHidden}`);
+    }
+    return { hidden: parsedHidden };
+  }
+
+  if ('hfFlag' in input) {
+    return { enabled: isHeaderFooterEnabled(input.hfFlag as boolean | null) };
+  }
+
+  if ('rawFontScale' in input) {
+    return { fontScale: clampAutofitFontScale(Number(input.rawFontScale)) };
+  }
+
+  if ('baseHundredthPt' in input && 'fontScale' in input) {
+    const base = Number(input.baseHundredthPt);
+    const scale = Number(input.fontScale);
+    const doc = parseDocument(
+      makePptx(
+        `<?xml version="1.0" encoding="UTF-8"?>` +
+          `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">` +
+          `<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>` +
+          `<p:sp><p:nvSpPr><p:cNvPr id="2" name="S"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/>` +
+          `<p:txBody><a:bodyPr><a:normAutofit fontScale="${scale}"/></a:bodyPr><a:lstStyle/>` +
+          `<a:p><a:r><a:rPr sz="${base}"/><a:t>Scaled</a:t></a:r></a:p></p:txBody></p:sp>` +
+          `</p:spTree></p:cSld></p:sld>`,
+      ),
+    ) as PresentationIR;
+    const el = doc.slides[0]?.elements[0];
+    const block = el?.content.type === 'text' ? el.content.blocks[0] : undefined;
+    const run = block?.kind === 'paragraph' ? block.children[0] : undefined;
+    const parsedPt100 = run?.kind === 'text' && run.style.fontSizePt !== undefined ? Math.round(run.style.fontSizePt * 100) : scaleAutofitHundredthPt(base, scale);
+    return { scaledPt100: parsedPt100 };
+  }
+
+  if ('outlineLevel' in input) {
+    return { level: clampPresentationOutlineLevel(Number(input.outlineLevel)) };
+  }
+
+  if ('odfListDepth' in input) {
+    return { level: odfListDepthToLevel(Number(input.odfListDepth)) };
+  }
+
+  if ('buNone' in input) {
+    return {
+      kind: resolvePresentationBullet({
+        buNone: input.buNone === true,
+        buChar: (input.buChar as string | null | undefined) ?? null,
+        buAutoNum: (input.buAutoNum as string | null | undefined) ?? null,
+        inherited: input.inherited as PresentationBulletKind | undefined,
+      }),
+    };
+  }
+
+  throw new Error(`Unhandled presentation-text-layout input: ${JSON.stringify(input)}`);
+}
+
+// ---------------------------------------------------------------------------
+// Suite: form-controls (Round 24)
+// ---------------------------------------------------------------------------
+
+function evaluateFormControls(input: Record<string, unknown>): unknown {
+  if ('checkedAttr' in input && 'defaultAttr' in input) {
+    return {
+      checked: resolveFormCheckbox(
+        input.checkedAttr as boolean | null,
+        input.defaultAttr as boolean | null,
+      ),
+    };
+  }
+
+  if ('tristate' in input && 'currentState' in input) {
+    return {
+      state: resolveOdfCheckboxState(
+        input.tristate === true,
+        input.currentState as OdfCheckboxState | null,
+        input.defaultState as OdfCheckboxState | null,
+      ),
+    };
+  }
+
+  if ('entries' in input && 'resultIdx' in input) {
+    return {
+      selected: resolveFormDropdown(
+        input.entries as readonly string[],
+        input.resultIdx as number | null,
+        input.defaultIdx as number | null,
+      ),
+    };
+  }
+
+  if ('lockMode' in input) {
+    return resolveSdtLock(input.lockMode as string | null);
+  }
+
+  if ('textValue' in input && 'maxLength' in input) {
+    return {
+      text: resolveFormTextValue(
+        String(input.textValue),
+        null,
+        input.maxLength as number | null,
+      ),
+    };
+  }
+
+  if ('currentValue' in input && 'defaultValue' in input) {
+    return {
+      value: resolveFormTextValue(
+        input.currentValue as string | null,
+        input.defaultValue as string | null,
+      ),
+    };
+  }
+
+  throw new Error(`Unhandled form-controls input: ${JSON.stringify(input)}`);
+}
+
 /** Real ODV `ViewerOracle` backed by `@office-document-viewer/core` and `@office-document-viewer/renderer`. */
 export const odvViewerOracle: ViewerOracle = {
   evaluate(suite: string, input: Record<string, unknown>): unknown {
@@ -2097,10 +2247,14 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluateTabsBreaks(input);
       case 'fonts-scripts':
         return evaluateFontsScripts(input);
+      case 'form-controls':
+        return evaluateFormControls(input);
       case 'columns-bidi-sdt':
         return evaluateColumnsBidiSdt(input);
       case 'presentation-slides':
         return evaluatePresentationSlides(input);
+      case 'presentation-text-layout':
+        return evaluatePresentationTextLayout(input);
       case 'presentation-transitions':
         return evaluatePresentationTransitions(input);
       case 'settings-metadata':

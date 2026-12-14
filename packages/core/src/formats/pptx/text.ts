@@ -5,6 +5,7 @@ import { sanitizeHref } from '../../security/sanitize.js';
 import { NS } from '../../xml/namespaces.js';
 import { childElements, getAttr, textContent, type XmlElement } from '../../xml/parser.js';
 import { parseToggleAttr } from '../ooxml/units.js';
+import { clampAutofitFontScale, clampPresentationOutlineLevel } from '../ooxml/formControls.js';
 import { parseSolidFill, type ColorMap } from './shapes.js';
 import type { Theme } from '../ooxml/theme.js';
 
@@ -196,8 +197,17 @@ function parseHyperlinkRun(rPr: XmlElement | undefined, children: InlineNode[], 
   });
 }
 
-function parseRunsInParagraph(p: XmlElement, ctx: TextParseContext, inherited: RunStyle | undefined): InlineNode[] {
+function parseRunsInParagraph(
+  p: XmlElement,
+  ctx: TextParseContext,
+  inherited: RunStyle | undefined,
+  fontScaleFactor = 1,
+): InlineNode[] {
   const out: InlineNode[] = [];
+  const applyScale = (style: RunStyle): RunStyle => {
+    if (fontScaleFactor === 1 || style.fontSizePt === undefined) return style;
+    return { ...style, fontSizePt: Math.floor(style.fontSizePt * 100 * fontScaleFactor) / 100 };
+  };
   for (const child of p.children) {
     if (child.type !== 'element' || child.ns !== NS.a) continue;
     switch (child.localName) {
@@ -206,7 +216,7 @@ function parseRunsInParagraph(p: XmlElement, ctx: TextParseContext, inherited: R
         const t = childElements(child, NS.a, 't')[0];
         const text = t === undefined ? '' : textContent(t);
         if (text === '') break;
-        const style: RunStyle = { ...inherited, ...parseRunProps(rPr, ctx) };
+        const style: RunStyle = applyScale({ ...inherited, ...parseRunProps(rPr, ctx) });
         const nodes: InlineNode[] = [{ kind: 'text', text, style }];
         if (rPr !== undefined && childElements(rPr, NS.a, 'hlinkClick')[0] !== undefined) {
           parseHyperlinkRun(rPr, nodes, ctx, out);
@@ -222,7 +232,7 @@ function parseRunsInParagraph(p: XmlElement, ctx: TextParseContext, inherited: R
         const t = childElements(child, NS.a, 't')[0];
         const fallback = t === undefined ? '' : textContent(t);
         const rPr = childElements(child, NS.a, 'rPr')[0];
-        out.push({ kind: 'field', fieldType: 'unknown', fallbackText: fallback, style: { ...inherited, ...parseRunProps(rPr, ctx) } });
+        out.push({ kind: 'field', fieldType: 'unknown', fallbackText: fallback, style: applyScale({ ...inherited, ...parseRunProps(rPr, ctx) }) });
         break;
       }
       default:
@@ -250,14 +260,21 @@ export function parseTextBody(
   inherited: ReadonlyArray<LevelStyles | undefined> = [],
 ): BlockNode[] {
   if (txBody === undefined) return [];
+  const bodyPr = childElements(txBody, NS.a, 'bodyPr')[0];
+  const normAutofit = bodyPr === undefined ? undefined : childElements(bodyPr, NS.a, 'normAutofit')[0];
+  const rawFontScaleAttr = getAttr(normAutofit, null, 'fontScale');
+  const fontScaleFactor =
+    rawFontScaleAttr !== undefined && Number.isFinite(Number(rawFontScaleAttr))
+      ? clampAutofitFontScale(Number(rawFontScaleAttr)) / 100_000
+      : 1;
   const levels = mergeLevelStyles([ctx.defaults, ...inherited, parseLevelStyles(childElements(txBody, NS.a, 'lstStyle')[0], ctx)]);
   const blocks: BlockNode[] = [];
   for (const p of childElements(txBody, NS.a, 'p')) {
     const pPr = childElements(p, NS.a, 'pPr')[0];
-    const lvlRaw = Number(getAttr(pPr, null, 'lvl'));
-    const level = Number.isInteger(lvlRaw) && lvlRaw >= 0 && lvlRaw < LEVEL_COUNT ? lvlRaw : 0;
+    const lvlRawAttr = getAttr(pPr, null, 'lvl');
+    const level = lvlRawAttr !== undefined ? clampPresentationOutlineLevel(Number(lvlRawAttr)) : 0;
     const ls = levels[level];
-    const children = parseRunsInParagraph(p, ctx, ls?.run);
+    const children = parseRunsInParagraph(p, ctx, ls?.run, fontScaleFactor);
     if (children.length === 0 && textContent(p).trim() === '') continue;
     const alignment = alignmentOf(getAttr(pPr, null, 'algn')) ?? ls?.alignment;
     const list = listMeta(pPr, level, ls?.bullet);

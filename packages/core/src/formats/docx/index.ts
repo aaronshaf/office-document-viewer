@@ -225,6 +225,7 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
       defaultTabStopPt,
       autoHyphenation,
       mirrorMargins,
+      footnoteProps: settings?.notes.footnote,
     });
     const headerRefs: HeaderFooterRefs = parsed.headerRefs;
     const footerRefs: HeaderFooterRefs = parsed.footerRefs;

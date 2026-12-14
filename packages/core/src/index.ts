@@ -85,6 +85,23 @@ export {
 } from './formats/ooxml/units.js';
 export { applyShade, applyTint, parseTheme, resolveColor, type Theme, type ThemeFonts } from './formats/ooxml/theme.js';
 export { deobfuscateOdttf, parseFontTable, type FontTableResult } from './formats/ooxml/fonts.js';
+export {
+  clampAutofitFontScale,
+  clampPresentationOutlineLevel,
+  isHeaderFooterEnabled,
+  isSlideHidden,
+  odfListDepthToLevel,
+  resolveFormCheckbox,
+  resolveFormDropdown,
+  resolveFormTextValue,
+  resolveOdfCheckboxState,
+  resolvePresentationBullet,
+  resolveSdtLock,
+  scaleAutofitHundredthPt,
+  type OdfCheckboxState,
+  type PresentationBulletKind,
+  type SdtLockPermissions,
+} from './formats/ooxml/formControls.js';
 
 // DOCX
 export { parseDocx, parseDocxArchive, type ParseOptions } from './formats/docx/index.js';

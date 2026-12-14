@@ -31,6 +31,13 @@ import {
   partNamesEquivalent,
   readArchive,
   resolveContentType,
+  resolveFormCheckbox,
+  resolveFormDropdown,
+  resolveFormTextValue,
+  resolveOdfCheckboxState,
+  resolvePresentationBullet,
+  resolveSdtLock,
+  scaleAutofitHundredthPt,
   transcodeMetafileToSvg,
   type BlockNode,
   type FlowDocumentIR,
@@ -3154,6 +3161,68 @@ function clauseRendererA11yArchival(assert: Assert): void {
   assertIrSound(doc, assert, 'renderer-a11y-archival');
 }
 
+function clausePaginatedFootnotePositioning(assert: Assert): void {
+  const footnotesXml =
+    `<?xml version="1.0" encoding="UTF-8"?><w:footnotes ${WML_NS}>` +
+    `<w:footnote w:id="1">${paragraph('Page one footnote')}</w:footnote>` +
+    `<w:footnote w:id="2">${paragraph('Page two footnote')}</w:footnote>` +
+    `<w:footnote w:id="3">${paragraph('Section two beneath text note')}</w:footnote>` +
+    '</w:footnotes>';
+  const endnotesXml =
+    `<?xml version="1.0" encoding="UTF-8"?><w:endnotes ${WML_NS}>` +
+    `<w:endnote w:id="1">${paragraph('Trailing endnote')}</w:endnote>` +
+    '</w:endnotes>';
+  const settingsXml =
+    `<?xml version="1.0" encoding="UTF-8"?><w:settings ${WML_NS}>` +
+    '<w:footnotePr><w:pos w:val="pageBottom"/><w:numRestart w:val="eachPage"/><w:numFmt w:val="decimal"/><w:numStart w:val="1"/></w:footnotePr>' +
+    '</w:settings>';
+  const body =
+    '<w:p><w:r><w:t>P1</w:t><w:footnoteReference w:id="1"/></w:r></w:p>' +
+    '<w:p><w:r><w:br w:type="page"/></w:r><w:r><w:t>P2</w:t><w:footnoteReference w:id="2"/></w:r></w:p>' +
+    '<w:p><w:pPr><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:pPr></w:p>' +
+    '<w:p><w:r><w:t>S2</w:t><w:footnoteReference w:id="3"/><w:endnoteReference w:id="1"/></w:r></w:p>' +
+    '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>' +
+    '<w:footnotePr><w:pos w:val="beneathText"/><w:numRestart w:val="continuous"/></w:footnotePr></w:sectPr>';
+  const doc = parseFlow(
+    buildDocxFixture(
+      body,
+      {
+        'word/footnotes.xml': footnotesXml,
+        'word/endnotes.xml': endnotesXml,
+        'word/settings.xml': settingsXml,
+      },
+      [
+        ['rIdFn', `${REL_BASE}/footnotes`, 'footnotes.xml'],
+        ['rIdEn', `${REL_BASE}/endnotes`, 'endnotes.xml'],
+        ['rIdSet', `${REL_BASE}/settings`, 'settings.xml'],
+      ],
+    ),
+  );
+  assert('section 1 inherits settings footnotePosition=pageBottom and footnoteRestart=eachPage', doc.sections[0]?.pageSetup.footnotePosition === 'pageBottom' && doc.sections[0]?.pageSetup.footnoteRestart === 'eachPage');
+  assert('section 2 overrides footnotePosition=beneathText and footnoteRestart=continuous', doc.sections[1]?.pageSetup.footnotePosition === 'beneathText' && doc.sections[1]?.pageSetup.footnoteRestart === 'continuous');
+
+  const paginated = paginatorSource.paginateDocument(doc, paginatorSource.createHeuristicMeasureAdapter());
+  const { html, css } = renderDocumentToHtml(doc, { mode: 'paginated', paginated });
+
+  assert('paginated page 1 & page 2 restart footnote markers at 1 on each page', paginated.pages[0]?.footnoteMarkers?.fn1 === '1' && paginated.pages[1]?.footnoteMarkers?.fn2 === '1');
+  assert('paginated HTML emits pageBottom and beneathText classes plus restarted fnref & fn-marker', html.includes('odv-page-footnotes-bottom') && html.includes('odv-page-footnotes-beneath') && html.includes('id="odv-fn-fn2" data-footnote-marker="1"') && html.includes('id="odv-fnref-fn2" data-note-id="fn2" data-note-kind="footnote">1</a>'));
+  assert('paginated HTML preserves endnotes and base CSS pins pageBottom footnotes with flex column + separator rule', html.includes('odv-endnotes') && html.includes('Trailing endnote') && css.includes('.odv-mode-paginated .odv-page') && css.includes('margin-top: auto;'));
+  assertIrSound(doc, assert, 'paginated-footnote-pos');
+}
+
+function clauseRound22And24Facts(assert: Assert): void {
+  const vendorBase = join(dirname(fileURLToPath(import.meta.url)), '../../vendor/office-format-facts/corpus');
+  const p06Pptx = parseDocument(new Uint8Array(readFileSync(join(vendorBase, 'pptx/p06-hidden-hf-bullets.pptx'))));
+  const p06Odp = parseDocument(new Uint8Array(readFileSync(join(vendorBase, 'odp/p06-hidden-hf-bullets.odp'))));
+  const t29Odt = parseFlow(new Uint8Array(readFileSync(join(vendorBase, 'odt/t29-form-controls.odt'))));
+
+  assert('PPTX and ODP p06 mark slide 2 as hidden and slide 1 as visible', p06Pptx.kind === 'presentation' && p06Odp.kind === 'presentation' && p06Pptx.slides[0]?.hidden !== true && p06Pptx.slides[1]?.hidden === true && p06Odp.slides[1]?.hidden === true);
+  assert('autofit fontScale clamps >= 1000 and scales 24pt at 85% to 20.4pt (2040)', scaleAutofitHundredthPt(2400, 85000) === 2040 && resolvePresentationBullet({ buNone: true, buChar: '*', inherited: 'char' }) === 'none');
+  assert('form control resolvers satisfy checkbox, tristate, dropdown, SDT lock & text maxLength laws', resolveFormCheckbox(null, true) === true && resolveOdfCheckboxState(false, 'unknown', null) === 'unchecked' && resolveOdfCheckboxState(true, 'unknown', 'unchecked') === 'unknown' && resolveFormDropdown(['A', 'B'], 1, 0) === 'B' && resolveFormDropdown(['A', 'B'], 5, 0) === null && resolveSdtLock('sdtLocked').deletable === false && resolveFormTextValue('abcdef', null, 3) === 'abc');
+  assert('ODT t29-form-controls parses cleanly with zero diagnostics', t29Odt.diagnostics.length === 0);
+  assertIrSound(t29Odt, assert, 't29-form-controls');
+}
+
 // ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
@@ -3404,6 +3473,18 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
     specRef: 'WAI-ARIA table headers / MathML speech & self-contained archival HTML export',
     title: 'MathML spoken aria-label, multi-row table id/scope/headers bindings, and XSS-safe base64 archival HTML export',
     run: clauseRendererA11yArchival,
+  },
+  {
+    id: 'WML-§17.11.PaginatedPos',
+    specRef: 'ECMA-376 Part 1 §17.11.18 & §17.11.21 (Paginated Footnotes)',
+    title: 'Paginated footnote pageBottom/beneathText positioning, eachPage marker restart, flex layout & endnote preservation',
+    run: clausePaginatedFootnotePositioning,
+  },
+  {
+    id: 'PML-ODF-Round22-24',
+    specRef: 'ECMA-376 §19.3 / §17.16 & ODF 1.3 §13 (Round 22 & 24 Facts)',
+    title: 'Hidden slides, autofit fontScale, bullet precedence, Word/ODF form controls & SDT lock rules',
+    run: clauseRound22And24Facts,
   },
 ];
 

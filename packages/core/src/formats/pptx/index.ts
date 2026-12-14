@@ -23,6 +23,7 @@ import { NS } from '../../xml/namespaces.js';
 import { childElements, findDescendant, firstChild, getAttr, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
 import { detectImageMime } from '../docx/drawing.js';
 import type { ParseOptions } from '../docx/index.js';
+import { isSlideHidden } from '../ooxml/formControls.js';
 import { parseTheme, type Theme } from '../ooxml/theme.js';
 import { emuToPt, parseIntAttr } from '../ooxml/units.js';
 import {
@@ -500,9 +501,11 @@ function parseSlide(
     if (blocks.length > 0) speakerNotes = blocks;
   }
 
+  const hidden = isSlideHidden(getAttr(root, null, 'show'));
   return {
     index,
     elements,
+    ...(hidden ? { hidden: true } : {}),
     ...(titleOut.value !== undefined ? { title: titleOut.value } : {}),
     ...(bgColor !== undefined ? { backgroundColor: bgColor } : {}),
     ...(bgGradient !== undefined ? { backgroundGradient: bgGradient } : {}),

@@ -1,6 +1,7 @@
 export * from './types.js';
 export {
   computeContentBox,
+  FOOTNOTE_SEPARATOR_HEIGHT_PT,
   MIN_CONTENT_HEIGHT_PT,
   paginateDocument,
   paginateDocumentIncremental,

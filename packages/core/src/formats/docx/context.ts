@@ -48,8 +48,10 @@ export interface DocxCounters {
   endnoteInSection: number;
 }
 
-/** `w:footnotePr` / `w:endnotePr` numbering properties (§17.11). */
+/** `w:footnotePr` / `w:endnotePr` numbering and positioning properties (§17.11). */
 export interface NoteNumbering {
+  /** `w:pos/@w:val` (`ST_FtnPos`, §17.11.21): `pageBottom` (default) or `beneathText`. */
+  pos?: 'pageBottom' | 'beneathText';
   /** `w:numFmt/@w:val` (`ST_NumberFormat`). */
   numFmt?: string;
   /** `w:numStart/@w:val`. */

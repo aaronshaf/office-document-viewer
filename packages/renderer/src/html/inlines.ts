@@ -424,7 +424,10 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
     case 'footnoteRef': {
       const safeId = escapeAttr(node.noteId);
       const safeKind = escapeAttr(node.noteKind);
-      return `<a class="odv-fnref" href="#odv-fn-${safeId}" id="odv-fnref-${safeId}" data-note-id="${safeId}" data-note-kind="${safeKind}">${escapeHtml(node.marker)}</a>`;
+      const marker =
+        (node.noteKind === 'footnote' ? ctx.pageFootnoteMarkers?.[node.noteId] : undefined) ??
+        node.marker;
+      return `<a class="odv-fnref" href="#odv-fn-${safeId}" id="odv-fnref-${safeId}" data-note-id="${safeId}" data-note-kind="${safeKind}">${escapeHtml(marker)}</a>`;
     }
     case 'bookmark':
       return `<span class="odv-bookmark" id="${escapeAttr(node.name)}"></span>`;

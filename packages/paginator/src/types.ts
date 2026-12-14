@@ -28,6 +28,10 @@ export interface PaginatedPage {
   readonly pageSetup: PageSetup;
   readonly blocks: readonly BlockNode[];
   readonly footnoteIds: readonly string[];
+  /** Footnote placement for this page (`w:footnotePr/w:pos`, §17.11.21). Defaults to `'pageBottom'`. */
+  readonly footnotePosition?: 'pageBottom' | 'beneathText';
+  /** Per-page restarted footnote markers (`noteId -> marker`) when `w:numRestart="eachPage"` is active. */
+  readonly footnoteMarkers?: Readonly<Record<string, string>>;
   readonly slices?: readonly PaginatedSectionSlice[];
 }
 

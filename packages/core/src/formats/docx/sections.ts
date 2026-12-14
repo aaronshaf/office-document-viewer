@@ -45,6 +45,8 @@ export interface SectPrExtras {
   readonly autoHyphenation?: boolean | undefined;
   /** `w:settings/w:mirrorMargins` (§17.15.1.57); `undefined` when the setting is absent. */
   readonly mirrorMargins?: boolean | undefined;
+  /** Document-level `w:settings/w:footnotePr` defaults to merge beneath section overrides. */
+  readonly footnoteProps?: NoteNumbering | undefined;
 }
 
 /** Reads a boolean `w:settings` toggle (`<w:autoHyphenation/>` is on, `w:val="0"` is off); `undefined` when absent. */
@@ -53,10 +55,12 @@ export function parseSettingsToggle(settingsRoot: XmlElement | undefined, name: 
   return el === undefined ? undefined : parseToggleAttr(el) === 'on';
 }
 
-/** Parses a `w:footnotePr` / `w:endnotePr` element (numFmt, numStart, numRestart); `undefined` when it sets nothing. */
+/** Parses a `w:footnotePr` / `w:endnotePr` element (pos, numFmt, numStart, numRestart); `undefined` when it sets nothing. */
 export function parseNoteNumbering(el: XmlElement | undefined): NoteNumbering | undefined {
   if (el === undefined) return undefined;
   const out: NoteNumbering = {};
+  const pos = wAttr(wChild(el, 'pos'), 'val');
+  if (pos === 'pageBottom' || pos === 'beneathText') out.pos = pos;
   const numFmt = wAttr(wChild(el, 'numFmt'), 'val');
   if (numFmt !== undefined && numFmt !== '') out.numFmt = numFmt;
   const numStart = parseIntAttr(wChild(el, 'numStart'), 'val');
@@ -128,6 +132,17 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
     ...(extras.autoHyphenation !== undefined ? { autoHyphenation: extras.autoHyphenation } : {}),
     ...(extras.mirrorMargins !== undefined ? { mirrorMargins: extras.mirrorMargins } : {}),
   };
+  const sectionFootnotePr = parseNoteNumbering(wChild(sectPr, 'footnotePr'));
+  const mergedFootnotePos = sectionFootnotePr?.pos ?? extras.footnoteProps?.pos;
+  const mergedFootnoteRestart = sectionFootnotePr?.numRestart ?? extras.footnoteProps?.numRestart;
+  const mergedFootnoteFmt = sectionFootnotePr?.numFmt ?? extras.footnoteProps?.numFmt;
+  const mergedFootnoteStart = sectionFootnotePr?.numStart ?? extras.footnoteProps?.numStart;
+  const footnoteLayout = {
+    ...(mergedFootnotePos !== undefined ? { footnotePosition: mergedFootnotePos } : {}),
+    ...(mergedFootnoteRestart !== undefined ? { footnoteRestart: mergedFootnoteRestart } : {}),
+    ...(mergedFootnoteFmt !== undefined ? { footnoteNumFmt: mergedFootnoteFmt } : {}),
+    ...(mergedFootnoteStart !== undefined ? { footnoteStart: mergedFootnoteStart } : {}),
+  };
   if (sectPr === undefined) {
     return {
       pageSetup: {
@@ -137,6 +152,7 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
         ...(backgroundColor !== undefined ? { backgroundColor } : {}),
         ...(defaultTabStopPt !== undefined ? { defaultTabStopPt } : {}),
         ...settingsFlags,
+        ...footnoteLayout,
       },
       headerRefs: {},
       footerRefs: {},
@@ -204,6 +220,7 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
       ...(backgroundColor !== undefined ? { backgroundColor } : {}),
       ...(defaultTabStopPt !== undefined ? { defaultTabStopPt } : {}),
       ...settingsFlags,
+      ...footnoteLayout,
     },
     headerRefs: readRefs(sectPr, 'headerReference'),
     footerRefs: readRefs(sectPr, 'footerReference'),

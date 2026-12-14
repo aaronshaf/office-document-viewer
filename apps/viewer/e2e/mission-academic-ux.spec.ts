@@ -124,4 +124,48 @@ test.describe('Wave C academic UX', () => {
     await page.keyboard.press('Escape');
     await expect(preview).toHaveCount(0);
   });
+
+  test('bme-engineering-thesis.docx — paginated footnotes anchor to bottom of their page', async ({
+    page,
+  }) => {
+    const stage = await openDocument(page, 'bme-engineering-thesis.docx');
+    await page.getByRole('button', { name: 'Paginated', exact: true }).click();
+    await expect(stage.locator('.odv-mode-paginated .odv-page').first()).toBeVisible({
+      timeout: 15_000,
+    });
+    const fnAside = stage.locator('.odv-page-footnotes').first();
+    await expect(fnAside).toBeVisible({ timeout: 15_000 });
+    await fnAside.scrollIntoViewIfNeeded();
+
+    const geom = await fnAside.evaluate((aside) => {
+      const pageEl = aside.closest('.odv-page');
+      if (!pageEl) return null;
+      const bodyEl = pageEl.querySelector('.odv-page-body');
+      const footerEl = pageEl.querySelector('.odv-footer');
+      const pageRect = pageEl.getBoundingClientRect();
+      const asideRect = aside.getBoundingClientRect();
+      const bodyRect = bodyEl?.getBoundingClientRect();
+      const footerRect = footerEl?.getBoundingClientRect();
+      const pageStyle = getComputedStyle(pageEl);
+      return {
+        display: pageStyle.display,
+        flexDirection: pageStyle.flexDirection,
+        positionAttr: aside.getAttribute('data-footnote-position'),
+        belowBody: bodyRect ? asideRect.top >= bodyRect.bottom - 1 : true,
+        aboveFooter: footerRect ? asideRect.bottom <= footerRect.top + 1 : true,
+        bottomRatio: (asideRect.bottom - pageRect.top) / Math.max(1, pageRect.height),
+        hasMarker: aside.querySelector('.odv-fn-marker')?.textContent?.trim() ?? '',
+      };
+    });
+
+    expect(geom).not.toBeNull();
+    expect(geom?.display).toBe('flex');
+    expect(geom?.flexDirection).toBe('column');
+    expect(geom?.positionAttr).toBe('pageBottom');
+    expect(geom?.belowBody).toBe(true);
+    expect(geom?.aboveFooter).toBe(true);
+    // Footnote block sits in the lower region of the page (anchored to bottom above margins/footer).
+    expect(geom?.bottomRatio).toBeGreaterThan(0.65);
+    expect(geom?.hasMarker).not.toBe('');
+  });
 });

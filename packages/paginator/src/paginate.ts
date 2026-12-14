@@ -1,12 +1,13 @@
-import type {
-  BlockNode,
-  DocumentSection,
-  FlowDocumentIR,
-  InlineNode,
-  PageSetup,
-  ParagraphBlock,
-  TableBlock,
-  TableRow,
+import {
+  formatNumber,
+  type BlockNode,
+  type DocumentSection,
+  type FlowDocumentIR,
+  type InlineNode,
+  type PageSetup,
+  type ParagraphBlock,
+  type TableBlock,
+  type TableRow,
 } from '@office-document-viewer/core';
 import type {
   MeasureAdapter,
@@ -20,6 +21,27 @@ import { splitParagraphAtLines } from './splitParagraph.js';
 
 /** Safety floor for the usable content height of a page (1 inch). */
 export const MIN_CONTENT_HEIGHT_PT = 72;
+
+/** Vertical space reserved for the footnote separator rule + gap above the first footnote on a page. */
+export const FOOTNOTE_SEPARATOR_HEIGHT_PT = 12;
+
+function footnoteSeparatorOverhead(existingCount: number, addedCount: number): number {
+  return existingCount === 0 && addedCount > 0 ? FOOTNOTE_SEPARATOR_HEIGHT_PT : 0;
+}
+
+function buildPerPageFootnoteMarkers(
+  fnIds: readonly string[],
+  pageSetup: PageSetup,
+): Readonly<Record<string, string>> | undefined {
+  if (fnIds.length === 0 || pageSetup.footnoteRestart !== 'eachPage') return undefined;
+  const start = pageSetup.footnoteStart ?? 1;
+  const fmt = pageSetup.footnoteNumFmt ?? 'decimal';
+  const markers: Record<string, string> = {};
+  for (let i = 0; i < fnIds.length; i++) {
+    markers[fnIds[i]!] = formatNumber(start + i, fmt);
+  }
+  return markers;
+}
 
 export interface ContentBox {
   readonly widthPt: number;
@@ -71,6 +93,8 @@ interface DraftPage {
   readonly pageSetup: PageSetup;
   readonly blocks: readonly BlockNode[];
   readonly footnoteIds: readonly string[];
+  readonly footnotePosition?: 'pageBottom' | 'beneathText';
+  readonly footnoteMarkers?: Readonly<Record<string, string>>;
   readonly slices?: readonly PaginatedSectionSlice[];
 }
 
@@ -222,7 +246,14 @@ function measureUsedOnPage(
     let h = fnCache.get(id);
     if (h === undefined) {
       const entry = doc.footnotes[id];
-      h = entry === undefined ? 0 : entry.blocks.reduce((acc, b) => acc + blockHLocal(b), 0);
+      // Footnotes span full page content width (`layout.contentW`), even in multi-column sections.
+      h =
+        entry === undefined
+          ? 0
+          : entry.blocks.reduce(
+              (acc, b) => acc + (b.kind === 'pageBreak' ? 0 : sane(measure.measureBlockHeightPt(b, layout.contentW))),
+              0,
+            );
       fnCache.set(id, h);
     }
     return h;
@@ -235,6 +266,7 @@ function measureUsedOnPage(
     collectBlockFootnotes(block, refs);
     for (const id of refs) {
       if (fnIds.includes(id) || doc.footnotes[id] === undefined) continue;
+      if (fnIds.length === 0) fnUsed += FOOTNOTE_SEPARATOR_HEIGHT_PT;
       fnIds.push(id);
       fnUsed += fnH(id);
     }
@@ -350,7 +382,14 @@ function paginateSection(
     let h = fnCache.get(id);
     if (h === undefined) {
       const entry = doc.footnotes[id];
-      h = entry === undefined ? 0 : entry.blocks.reduce((acc, b) => acc + blockH(b), 0);
+      // Footnotes always span full page content width (`layout.contentW`), not column width.
+      h =
+        entry === undefined
+          ? 0
+          : entry.blocks.reduce(
+              (acc, b) => acc + (b.kind === 'pageBreak' ? 0 : sane(measure.measureBlockHeightPt(b, layout.contentW))),
+              0,
+            );
       fnCache.set(id, h);
     }
     return h;
@@ -396,12 +435,16 @@ function paginateSection(
     }
     const slicesOut: PaginatedSectionSlice[] | undefined =
       mergedSlices.length > 1 ? mergedSlices : undefined;
+    const fnPos = primaryPageSetup.footnotePosition ?? section.pageSetup.footnotePosition;
+    const fnMarkers = buildPerPageFootnoteMarkers(fnIds, primaryPageSetup);
     out.push({
       pageNumber,
       sectionId: primarySectionId,
       pageSetup: primaryPageSetup,
       blocks: pageBlocks,
       footnoteIds: fnIds,
+      ...(fnPos !== undefined ? { footnotePosition: fnPos } : {}),
+      ...(fnMarkers !== undefined ? { footnoteMarkers: fnMarkers } : {}),
       ...(slicesOut !== undefined ? { slices: slicesOut } : {}),
     });
     onDraftPushed?.();
@@ -416,7 +459,7 @@ function paginateSection(
     prevPara = null;
   };
 
-  /** Footnote ids (known to the document, not yet on the page) with their reserved height. */
+  /** Footnote ids (known to the document, not yet on the page) with their reserved height (including separator rule when first on page). */
   const freshFootnotes = (refs: readonly string[], known: ReadonlySet<string>): { ids: string[]; height: number } => {
     const ids: string[] = [];
     let height = 0;
@@ -425,6 +468,7 @@ function paginateSection(
       ids.push(id);
       height += fnH(id);
     }
+    height += footnoteSeparatorOverhead(known.size, ids.length);
     return { ids, height };
   };
 
@@ -587,16 +631,17 @@ function paginateSection(
       const headDry = { ids: [] as string[], height: 0 };
       addRefs(headerRefs, headDry);
       sliceIds.push(...headDry.ids);
-      sliceFnH += headDry.height;
+      sliceFnH += headDry.height + footnoteSeparatorOverhead(known.size, headDry.ids.length);
       let sliceH = headerH;
       let taken = 0;
       for (let r = idx; r < body.length; r++) {
         const dry = { ids: [] as string[], height: 0 };
         addRefs(rowRefs[headerCount + r]!, dry);
+        const sepExtra = footnoteSeparatorOverhead(known.size + sliceIds.length, dry.ids.length);
         const h = sliceH + rowH[headerCount + r]!;
-        if (used + fnUsed + h + sliceFnH + dry.height > contentH) break;
+        if (used + fnUsed + h + sliceFnH + dry.height + sepExtra > contentH) break;
         sliceH = h;
-        sliceFnH += dry.height;
+        sliceFnH += dry.height + sepExtra;
         sliceIds.push(...dry.ids);
         taken++;
       }
@@ -608,8 +653,9 @@ function paginateSection(
         // Oversized atomic row on an empty page: take exactly one row (guarantees progress).
         const dry = { ids: [] as string[], height: 0 };
         addRefs(rowRefs[headerCount + idx]!, dry);
+        const sepExtra = footnoteSeparatorOverhead(known.size + sliceIds.length, dry.ids.length);
         sliceH += rowH[headerCount + idx]!;
-        sliceFnH += dry.height;
+        sliceFnH += dry.height + sepExtra;
         sliceIds.push(...dry.ids);
         taken = 1;
       }
