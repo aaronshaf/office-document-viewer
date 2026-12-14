@@ -48,7 +48,7 @@ export const STRICT_NAMESPACE_MAP: Readonly<Record<string, string>> = {
 
 /** Canonical (Transitional) spelling of a namespace URI; unknown URIs pass through unchanged. */
 export function canonicalNamespace(uri: string): string {
-  return STRICT_NAMESPACE_MAP[uri] ?? uri;
+  return Object.hasOwn(STRICT_NAMESPACE_MAP, uri) ? (STRICT_NAMESPACE_MAP[uri] as string) : uri;
 }
 
 interface MutableElement {

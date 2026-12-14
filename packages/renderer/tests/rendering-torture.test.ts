@@ -629,7 +629,7 @@ describe('rendering torture suite', () => {
     const markupRes = renderDocumentToHtml(doc, { showMarkup: true });
     expect(markupRes.html).toContain('<section class="odv-comments" aria-label="Comments">');
     expect(markupRes.html).toContain('<h2>Comments</h2>');
-    expect(markupRes.html).toContain('&lt;img onerror=alert(1)&gt;');
+    expect(markupRes.html).toContain('&lt;img onerror&#61;alert(1)&gt;');
     expect(markupRes.html).not.toMatch(/<img[^>]*onerror/);
   });
 

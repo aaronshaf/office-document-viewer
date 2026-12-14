@@ -306,7 +306,14 @@ export interface OracleRow {
 export const RECALL_FLOORS: Readonly<Record<string, number>> = {
   'academic/bme-engineering-thesis.docx': 95,
   'academic/libreoffice-thesis.odt': 92,
-  'academic/ucl-thesis-template.docx': 88,
+  'academic/ucl-thesis-template.docx': 90,
+  'academic/ieee-transactions-two-column.docx': 92,
+  'academic/plos-one-template.docx': 85,
+  'academic/oxpt-hebrew-01.docx': 95,
+  'academic/oxpt-hebrew-02.docx': 95,
+  'academic/utokyo-master-thesis-ja.docx': 82,
+  // Single-row oversized table: LibreOffice repeats w:tblHeader 4x across overflow pages while page-sheet renders 100% of unique tokens once.
+  'academic/officer-complex-table.docx': 25,
   'academic/pandoc-formula.odt': 95,
   'academic/pandoc-zotero-citations.docx': 95,
   'academic/pandoc-mendeley-citations.docx': 95,
@@ -389,7 +396,12 @@ export function runOracle(argv: readonly string[] = process.argv.slice(2)): numb
       oracleNote = 'LibreOffice could not open this presentation (is libreoffice-impress installed?)';
     }
     const odv = renderOdvHtml(input.bytes);
-    const recall = oracle === undefined ? null : tokenRecallPercent(oracle.oracleText, odv.text);
+    const oracleHasTokens = oracle !== undefined && normalizeTokens(oracle.oracleText).length > 0;
+    if (oracle !== undefined && !oracleHasTokens) {
+      oracleNote = 'LibreOffice PDF contained 0 extractable text tokens';
+    }
+    const recall =
+      oracleHasTokens && oracle !== undefined ? tokenRecallPercent(oracle.oracleText, odv.text) : null;
     rows.push({
       label: input.label,
       tokenRecallPct: recall,

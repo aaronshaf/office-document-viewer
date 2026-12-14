@@ -199,6 +199,92 @@ function toLowerGreek(n: number): string {
   return (letters[(n - 1) % letters.length] as string).repeat(Math.floor((n - 1) / letters.length) + 1);
 }
 
+/**
+ * Repeats one glyph of a fixed alphabet: glyphs[0] … glyphs[k-1], then each doubled, tripled, … (the same
+ * convention Word uses for `lowerLetter`). `n <= 0` has no representation and stays the plain decimal string.
+ */
+function toCycle(n: number, glyphs: readonly string[]): string {
+  if (n <= 0) return String(n);
+  return (glyphs[(n - 1) % glyphs.length] as string).repeat(Math.floor((n - 1) / glyphs.length) + 1);
+}
+
+/** `hebrew2` (§17.18.59): the 22 letters of the Hebrew alphabet, א … ת, then doubled, tripled, … */
+const HEBREW_ALPHABET = [...'אבגדהוזחטיכלמנסעפצקרשת'];
+
+/** `arabicAbjad`: the 28-letter Abjad order. */
+const ARABIC_ABJAD = [...'أبجدهوزحطيكلمنسعفصقرشتثخذضظغ'];
+
+/** `arabicAlpha`: the 28-letter Hijaiyah (alphabetical) order. */
+const ARABIC_ALPHA = [...'أبتثجحخدذرزسشصضطظعغفقكلمنهوي'];
+
+/** `aiueo` / `aiueoFullWidth`: the 46 kana of the gojūon table in a-i-u-e-o order (katakana). */
+const AIUEO = [...'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン'];
+
+/** `iroha` / `irohaFullWidth`: the 47 kana of the Iroha poem (katakana). */
+const IROHA = [...'イロハニホヘトチリヌルヲワカヨタレソツネナラムウヰノオクヤマケフコエテアサキユメミシヱヒモセス'];
+
+/** `ideographTraditional`: the ten Heavenly Stems. */
+const HEAVENLY_STEMS = [...'甲乙丙丁戊己庚辛壬癸'];
+
+/** `ideographZodiac`: the twelve Earthly Branches. */
+const EARTHLY_BRANCHES = [...'子丑寅卯辰巳午未申酉戌亥'];
+
+/** `ganada`: the fourteen Korean syllables 가 나 다 … 하. */
+const GANADA = [...'가나다라마바사아자차카타파하'];
+
+/** `chosung`: the fourteen Korean initial consonants ㄱ ㄴ ㄷ … ㅎ. */
+const CHOSUNG = [...'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ'];
+
+const HEBREW_UNITS = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'] as const;
+const HEBREW_TENS = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'] as const;
+const HEBREW_HUNDREDS = ['', 'ק', 'ר', 'ש'] as const;
+
+/**
+ * `hebrew1` (§17.18.59): Hebrew numerals (gematria) for 1..999: א … ט, י … צ, ק ר ש (100–300), ת (400) and ת repeated for 500–900.
+ * 15 and 16 are written טו and טז so the divine name is never spelled. Geresh/gershayim punctuation is not emitted.
+ */
+function toHebrewNumeral(n: number): string {
+  if (n <= 0 || n >= 1000) return String(n);
+  let rest = n;
+  let out = '';
+  while (rest >= 400) {
+    out += 'ת';
+    rest -= 400;
+  }
+  out += HEBREW_HUNDREDS[Math.floor(rest / 100)] as string;
+  rest %= 100;
+  if (rest === 15) return `${out}טו`;
+  if (rest === 16) return `${out}טז`;
+  return out + (HEBREW_TENS[Math.floor(rest / 10)] as string) + (HEBREW_UNITS[rest % 10] as string);
+}
+
+const CJK_DIGITS = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'] as const;
+const CJK_PLACES = ['', '十', '百', '千'] as const;
+
+/**
+ * `japaneseCounting`, `chineseCounting`, `chineseCountingThousand`, `ideographDigital`: CJK numerals for 1..9999
+ * (一 … 九, 十, 百, 千). A leading 一 is dropped before 十/百/千 (10 = 十, 100 = 百); an inner run of zeros is a single 零.
+ */
+function toCjkNumeral(n: number): string {
+  if (n <= 0 || n >= 10000) return String(n);
+  const digits = String(n).padStart(4, '0');
+  let out = '';
+  let pendingZero = false;
+  for (let i = 0; i < 4; i++) {
+    const d = digits.charCodeAt(i) - 48;
+    const place = 3 - i;
+    if (d === 0) {
+      if (out !== '') pendingZero = true;
+      continue;
+    }
+    if (pendingZero) out += CJK_DIGITS[0];
+    pendingZero = false;
+    if (!(d === 1 && out === '' && place > 0)) out += CJK_DIGITS[d] as string;
+    out += CJK_PLACES[place] as string;
+  }
+  return out;
+}
+
 function ordinal(n: number): string {
   const mod100 = n % 100;
   if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
@@ -235,6 +321,33 @@ export function formatNumber(n: number, numFmt: string): string {
     case 'lowerGreek':
     case 'greekLowerLetter':
       return toLowerGreek(n);
+    case 'hebrew1':
+      return toHebrewNumeral(n);
+    case 'hebrew2':
+      return toCycle(n, HEBREW_ALPHABET);
+    case 'arabicAbjad':
+      return toCycle(n, ARABIC_ABJAD);
+    case 'arabicAlpha':
+      return toCycle(n, ARABIC_ALPHA);
+    case 'aiueo':
+    case 'aiueoFullWidth':
+      return toCycle(n, AIUEO);
+    case 'iroha':
+    case 'irohaFullWidth':
+      return toCycle(n, IROHA);
+    case 'japaneseCounting':
+    case 'chineseCounting':
+    case 'chineseCountingThousand':
+    case 'ideographDigital':
+      return toCjkNumeral(n);
+    case 'ideographTraditional':
+      return toCycle(n, HEAVENLY_STEMS);
+    case 'ideographZodiac':
+      return toCycle(n, EARTHLY_BRANCHES);
+    case 'ganada':
+      return toCycle(n, GANADA);
+    case 'chosung':
+      return toCycle(n, CHOSUNG);
     case 'none':
       return '';
     default:

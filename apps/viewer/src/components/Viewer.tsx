@@ -91,6 +91,15 @@ function hasMarkup(doc: OfficeDocumentIR): boolean {
 
 type SlideView = 'scroll' | 'single';
 
+interface MathPopover {
+  /** DOM id of the equation (`odv-eq-N`), used for deep links. */
+  readonly id: string;
+  readonly title: string;
+  readonly top: number;
+  readonly left: number;
+  readonly width: number;
+}
+
 interface NotePopover {
   readonly noteId: string;
   readonly title: string;
@@ -103,11 +112,15 @@ interface NotePopover {
 const POPOVER_WIDTH_PX = 360;
 const POPOVER_MAX_HEIGHT_PX = 280;
 const POPOVER_MARGIN_PX = 12;
+const MATH_POPOVER_WIDTH_PX = 320;
+const MATH_POPOVER_HEIGHT_PX = 132;
 
 type SidebarTab = 'outline' | 'notes' | 'index';
 
 interface AcademicIndexItem {
   readonly id: string;
+  /** Stable DOM id of the target (`odv-eq-N`, `odv-tbl-N`, `odv-fig-N`, `odv-chart-N`), used as the URL fragment. */
+  readonly domId: string;
   readonly label: string;
   readonly kind: 'equation' | 'table' | 'chart' | 'figure';
   /** One-based position among items of the same kind, as shown in the label. */
@@ -143,36 +156,109 @@ function collectAcademicIndex(stage: HTMLElement): {
     let label: string;
     let kind: AcademicIndexItem['kind'];
     let indexNumber: number;
+    let domPrefix: string;
     if (element.classList.contains('odv-math')) {
       equationNum += 1;
       kind = 'equation';
+      domPrefix = 'odv-eq';
       indexNumber = equationNum;
       const description = element.getAttribute('aria-label')?.trim() || 'Equation';
       label = `Equation ${equationNum}: ${truncateNoteLabel(description)}`;
     } else if (element instanceof HTMLTableElement) {
       tableNum += 1;
       kind = 'table';
+      domPrefix = 'odv-tbl';
       indexNumber = tableNum;
       const description = firstTableCellText(element) || 'Table';
       label = `Table ${tableNum}: ${truncateNoteLabel(description)}`;
     } else if (element.classList.contains('odv-chart')) {
       chartNum += 1;
       kind = 'chart';
+      domPrefix = 'odv-chart';
       indexNumber = chartNum;
       const description = element.getAttribute('aria-label')?.trim() || 'Embedded chart';
       label = `Chart ${chartNum}: ${truncateNoteLabel(description)}`;
     } else {
       figureNum += 1;
       kind = 'figure';
+      domPrefix = 'odv-fig';
       indexNumber = figureNum;
       const img = element as HTMLImageElement;
       const description = img.alt?.trim() || img.title?.trim() || 'Embedded figure';
       label = `Figure ${figureNum}: ${truncateNoteLabel(description)}`;
     }
+    // Deterministic deep-link ids; an id the renderer or author already set is kept.
+    if (element.id === '') {
+      element.id = `${domPrefix}-${indexNumber}`;
+    }
+    if (kind === 'equation') {
+      // Equations are click-to-copy targets, so they must be reachable by keyboard too.
+      if (!element.hasAttribute('tabindex')) {
+        element.setAttribute('tabindex', '0');
+      }
+      element.dataset.odvEquationIndex = String(indexNumber);
+    }
     targets.set(id, element);
-    items.push({ id, label, kind, indexNumber });
+    items.push({ id, domId: element.id, label, kind, indexNumber });
   });
   return { items, targets };
+}
+
+/** Gives links whose rendered content is blank (e.g. an underlined space) an accessible name. */
+function labelNamelessLinks(stage: HTMLElement): void {
+  stage.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((link) => {
+    if (
+      (link.textContent ?? '').trim() !== '' ||
+      link.hasAttribute('aria-label') ||
+      link.hasAttribute('aria-labelledby') ||
+      link.querySelector('img[alt]:not([alt=""]), [role="img"][aria-label], svg[aria-label]') !== null
+    ) {
+      return;
+    }
+    const label = link.title.trim() || link.getAttribute('href')?.trim() || '';
+    if (label !== '') {
+      link.setAttribute('aria-label', label);
+    }
+  });
+}
+
+/** Scrolls to the element named by `location.hash` inside the stage, once per loaded document. */
+function scrollToLocationHash(
+  stage: HTMLElement,
+  doneRef: { current: unknown },
+  doc: unknown,
+): void {
+  const raw = window.location.hash.replace(/^#/, '');
+  if (raw === '' || doneRef.current === doc) {
+    return;
+  }
+  let id = raw;
+  try {
+    id = decodeURIComponent(raw);
+  } catch {
+    // Keep the raw fragment when it is not valid percent-encoding.
+  }
+  const target = stage.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`);
+  if (target === null) {
+    return;
+  }
+  doneRef.current = doc;
+  target.scrollIntoView({ block: 'center', behavior: 'auto' });
+  // Layout (fonts, pagination) can settle after mount; correct once on the next frame.
+  requestAnimationFrame(() => {
+    if (target.isConnected) {
+      target.scrollIntoView({ block: 'center', behavior: 'auto' });
+    }
+  });
+}
+
+/** Writes the fragment without adding a history entry or reloading the viewer. */
+function replaceLocationHash(id: string): void {
+  try {
+    window.history.replaceState(null, '', `#${id}`);
+  } catch {
+    // Sandboxed contexts can reject history changes; the jump itself still works.
+  }
 }
 
 function flashJumpTarget(element: HTMLElement): void {
@@ -255,19 +341,21 @@ function readRenderedNote(stage: HTMLElement, noteId: string): string | null {
 function placePopover(
   anchor: Element,
   bounds: DOMRect,
+  maxHeight: number = POPOVER_MAX_HEIGHT_PX,
+  preferredWidth: number = POPOVER_WIDTH_PX,
 ): { top: number; left: number; width: number } {
   const rect = anchor.getBoundingClientRect();
   const minLeft = Math.max(bounds.left, 0) + POPOVER_MARGIN_PX;
   const maxRight = Math.min(bounds.right, window.innerWidth) - POPOVER_MARGIN_PX;
   const minTop = Math.max(bounds.top, 0) + POPOVER_MARGIN_PX;
   const maxBottom = Math.min(bounds.bottom, window.innerHeight) - POPOVER_MARGIN_PX;
-  const width = Math.max(200, Math.min(POPOVER_WIDTH_PX, maxRight - minLeft));
+  const width = Math.max(200, Math.min(preferredWidth, maxRight - minLeft));
   const left = Math.max(minLeft, Math.min(rect.left, maxRight - width));
   const below = rect.bottom + 8;
-  const fitsBelow = below + POPOVER_MAX_HEIGHT_PX <= maxBottom;
-  const above = rect.top - 8 - POPOVER_MAX_HEIGHT_PX;
+  const fitsBelow = below + maxHeight <= maxBottom;
+  const above = rect.top - 8 - maxHeight;
   const rawTop = fitsBelow || above < minTop ? below : above;
-  const top = Math.max(minTop, Math.min(rawTop, maxBottom - POPOVER_MAX_HEIGHT_PX));
+  const top = Math.max(minTop, Math.min(rawTop, maxBottom - maxHeight));
   return { top, left, width };
 }
 
@@ -458,13 +546,21 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const [fitToWidth, setFitToWidth] = useState(isPresentation);
   const [manualZoom, setManualZoom] = useState(DEFAULT_ZOOM);
   const [fitZoom, setFitZoom] = useState(DEFAULT_ZOOM);
-  const [outlineOpen, setOutlineOpen] = useState(true);
+  // On phones the outline is a full-width overlay, so start with the document visible instead.
+  const [outlineOpen, setOutlineOpen] = useState(
+    () => typeof window.matchMedia !== 'function' || !window.matchMedia('(max-width: 768px)').matches,
+  );
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [outline, setOutline] = useState<readonly OutlineItem[]>([]);
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [slideView, setSlideView] = useState<SlideView>('scroll');
   slideViewRef.current = slideView;
   const [notePopover, setNotePopover] = useState<NotePopover | null>(null);
+  const [mathPopover, setMathPopover] = useState<MathPopover | null>(null);
+  const [mathCopyStatus, setMathCopyStatus] = useState('');
+  const mathPopoverRef = useRef<HTMLDivElement>(null);
+  const mathAnchorRef = useRef<HTMLElement | null>(null);
+  const hashScrolledDocRef = useRef<unknown>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [findQuery, setFindQuery] = useState('');
   const [matchIndex, setMatchIndex] = useState(-1);
@@ -549,6 +645,9 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     setSlideView('scroll');
     popoverAnchorRef.current = null;
     setNotePopover(null);
+    mathAnchorRef.current = null;
+    setMathPopover(null);
+    setMathCopyStatus('');
     setSidebarTab('outline');
     pendingCommentJumpRef.current = null;
     academicIndexTargetsRef.current = new Map();
@@ -700,9 +799,11 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       });
       stage.dataset.docLoaded = 'true';
       setOutline(handle.outline);
+      labelNamelessLinks(stage);
       const index = collectAcademicIndex(stage);
       academicIndexTargetsRef.current = index.targets;
       setAcademicIndex(index.items);
+      scrollToLocationHash(stage, hashScrolledDocRef, doc);
       return () => {
         delete stage.dataset.docLoaded;
         academicIndexTargetsRef.current = new Map();
@@ -918,6 +1019,144 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       `li[id="odv-fn-${CSS.escape(noteId)}"]`,
     );
     target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
+  const closeMathPopover = useCallback((restoreFocus: boolean) => {
+    const anchor = mathAnchorRef.current;
+    mathAnchorRef.current = null;
+    setMathPopover(null);
+    setMathCopyStatus('');
+    if (restoreFocus && anchor?.isConnected) {
+      anchor.focus({ preventScroll: true });
+    }
+  }, []);
+
+  // Clicking (or Enter/Space on) an equation opens a compact copy / deep-link popover.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) {
+      return undefined;
+    }
+    const open = (math: HTMLElement) => {
+      if (math.id === '') {
+        return;
+      }
+      const bounds =
+        workspaceRef.current?.getBoundingClientRect() ??
+        new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+      mathAnchorRef.current = math;
+      setMathCopyStatus('');
+      setMathPopover({
+        id: math.id,
+        title: `Equation ${math.dataset.odvEquationIndex ?? ''}`.trim(),
+        ...placePopover(math, bounds, MATH_POPOVER_HEIGHT_PX, MATH_POPOVER_WIDTH_PX),
+      });
+    };
+    const onClick = (event: globalThis.MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) {
+        return;
+      }
+      const math = target.closest<HTMLElement>('.odv-math');
+      if (!math || !stage.contains(math)) {
+        return;
+      }
+      // A drag-selection that ends on an equation is text selection, not a request for actions.
+      const selection = window.getSelection();
+      if (selection !== null && !selection.isCollapsed && selection.toString().trim() !== '') {
+        return;
+      }
+      // Links inside an equation (rare) keep their own behaviour.
+      if (target.closest('a[href]') !== null) {
+        return;
+      }
+      open(math);
+    };
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Enter' && event.key !== ' ') {
+        return;
+      }
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || !target.classList.contains('odv-math')) {
+        return;
+      }
+      event.preventDefault();
+      open(target);
+    };
+    stage.addEventListener('click', onClick);
+    stage.addEventListener('keydown', onKeyDown);
+    return () => {
+      stage.removeEventListener('click', onClick);
+      stage.removeEventListener('keydown', onKeyDown);
+    };
+  }, [doc]);
+
+  const mathPopoverOpen = mathPopover !== null;
+  useEffect(() => {
+    if (!mathPopoverOpen) {
+      return undefined;
+    }
+    mathPopoverRef.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+    const reposition = () => {
+      const anchor = mathAnchorRef.current;
+      const workspace = workspaceRef.current;
+      if (!anchor?.isConnected || !workspace) {
+        return;
+      }
+      const placed = placePopover(
+        anchor,
+        workspace.getBoundingClientRect(),
+        MATH_POPOVER_HEIGHT_PX,
+        MATH_POPOVER_WIDTH_PX,
+      );
+      setMathPopover((current) => (current === null ? current : { ...current, ...placed }));
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) {
+        return;
+      }
+      if (mathPopoverRef.current?.contains(target)) {
+        return;
+      }
+      // Clicking another equation re-opens for that one via the stage click handler.
+      closeMathPopover(false);
+    };
+    const workspace = workspaceRef.current;
+    workspace?.addEventListener('scroll', reposition, { passive: true });
+    window.addEventListener('resize', reposition);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      workspace?.removeEventListener('scroll', reposition);
+      window.removeEventListener('resize', reposition);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
+  }, [mathPopoverOpen, closeMathPopover]);
+
+  function copyMathAction(kind: 'mathml' | 'text' | 'link'): void {
+    const anchor = mathAnchorRef.current;
+    if (!anchor?.isConnected || mathPopover === null) {
+      return;
+    }
+    let payload: string;
+    let label: string;
+    if (kind === 'mathml') {
+      const mathElement = anchor.querySelector('math');
+      payload = (mathElement?.outerHTML ?? anchor.innerHTML).trim();
+      label = 'Copied MathML';
+    } else if (kind === 'text') {
+      payload = (anchor.getAttribute('aria-label') ?? anchor.textContent ?? '').trim();
+      label = 'Copied plain text';
+    } else {
+      const url = new URL(window.location.href);
+      url.hash = mathPopover.id;
+      payload = url.toString();
+      label = 'Copied link';
+      replaceLocationHash(mathPopover.id);
+    }
+    void copyTextToClipboard(payload).then((copied) => {
+      setMathCopyStatus(copied ? label : 'Copy failed');
+    });
   }
 
   // Recompute matches whenever the query or the rendered layout changes.
@@ -1201,6 +1440,9 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     }
     target.scrollIntoView({ block: 'center', behavior: 'smooth' });
     flashJumpTarget(target);
+    if (target.id !== '') {
+      replaceLocationHash(target.id);
+    }
   }
 
   function copyAcademicTableCsv(item: AcademicIndexItem): void {
@@ -1611,6 +1853,11 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           displayMenuButtonRef.current?.focus();
           return;
         }
+        if (mathAnchorRef.current !== null) {
+          event.preventDefault();
+          closeMathPopover(true);
+          return;
+        }
         if (popoverAnchorRef.current !== null) {
           closeNotePopover(true);
           return;
@@ -1676,6 +1923,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     displayMenuOpen,
     jumpToSlide,
     closeNotePopover,
+    closeMathPopover,
     presentationOpen,
     exitPresentation,
     zoom,
@@ -2648,6 +2896,47 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               Jump to notes
             </button>
           </div>
+        </div>
+      )}
+
+      {mathPopover !== null && (
+        <div
+          ref={mathPopoverRef}
+          className={`${styles.notePopover} no-print`}
+          role="dialog"
+          aria-label="Equation actions"
+          data-testid="math-copy-popover"
+          style={{
+            top: mathPopover.top,
+            left: mathPopover.left,
+            width: mathPopover.width,
+          }}
+        >
+          <div className={styles.notePopoverHeader}>
+            <h2 className={styles.notePopoverTitle}>{mathPopover.title}</h2>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.iconButton ?? ''}`}
+              aria-label="Close"
+              onClick={() => closeMathPopover(true)}
+            >
+              ×
+            </button>
+          </div>
+          <div className={styles.mathPopoverActions}>
+            <button type="button" className={styles.button} onClick={() => copyMathAction('mathml')}>
+              Copy MathML
+            </button>
+            <button type="button" className={styles.button} onClick={() => copyMathAction('text')}>
+              Copy Plain Text
+            </button>
+            <button type="button" className={styles.button} onClick={() => copyMathAction('link')}>
+              Copy Link
+            </button>
+          </div>
+          <span className={styles.mathPopoverStatus} aria-live="polite">
+            {mathCopyStatus}
+          </span>
         </div>
       )}
 

@@ -1,0 +1,371 @@
+import type {
+  BlockNode,
+  DocumentSection,
+  FlowDocumentIR,
+  PageSetup,
+  ParagraphBlock,
+  TextboxFrameStyle,
+} from '@office-document-viewer/core';
+
+import type { RenderContext, RenderMode } from './context.js';
+import {
+  bordersToCss,
+  cssDeclAttr,
+  cssDeclToRecord,
+  dirAttr,
+  escapeAttr,
+  escapeHtml,
+  pt,
+  spacingToCssPadding,
+  styleAttr,
+} from './escape.js';
+import {
+  allocateHeadingId,
+  extractPlainText,
+  paragraphHasTabLeader,
+  renderParagraphInlines,
+} from './inlines.js';
+import { paragraphStyleCss, runStyleCss, sectionColumnsStyle, sectionPageBoxStyle } from './styles.js';
+import { renderTable } from './tables.js';
+
+function paragraphClassAttr(paragraph: ParagraphBlock): string {
+  const classes = ['odv-paragraph'];
+  if (paragraphHasTabLeader(paragraph)) {
+    classes.push('odv-has-tab-leader');
+  }
+  if (paragraph.style.dropCapLines !== undefined && paragraph.style.dropCapLines > 0) {
+    classes.push('odv-drop-cap');
+  }
+  return classes.join(' ');
+}
+
+function shouldShowMarginLineNumber(ln: NonNullable<PageSetup['lineNumbering']>, n: number): boolean {
+  return ln.countBy === 1 || (n > 0 && n % ln.countBy === 0);
+}
+
+function paragraphLineNumberAttrs(p: ParagraphBlock, ctx: RenderContext): { classSuffix: string; dataAttr: string } {
+  if (
+    !ctx.lineNumbersEnabled ||
+    !ctx.bodyLineNumbersActive ||
+    ctx.inHeaderFooter ||
+    ctx.tableCellDepth > 0 ||
+    ctx.lineNumbering === undefined ||
+    p.style.suppressLineNumbers === true
+  ) {
+    return { classSuffix: '', dataAttr: '' };
+  }
+  const ln = ctx.lineNumbering;
+  const n = ctx.lineNumberCounter;
+  ctx.lineNumberCounter += 1;
+  if (!shouldShowMarginLineNumber(ln, n)) {
+    return { classSuffix: '', dataAttr: '' };
+  }
+  return {
+    classSuffix: ' odv-line-numbered',
+    dataAttr: ` data-line-number="${n}"`,
+  };
+}
+
+function syncLineNumberingState(
+  ctx: RenderContext,
+  pageSetup: PageSetup,
+  event: 'section' | 'page',
+): void {
+  const ln = pageSetup.lineNumbering;
+  if (ln === undefined) {
+    ctx.lineNumbering = undefined;
+    ctx.lineNumbersEnabled = false;
+    return;
+  }
+  const hadActiveLn = ctx.lineNumbering !== undefined;
+  ctx.lineNumbering = ln;
+  ctx.lineNumbersEnabled = true;
+  const restart = ln.restart;
+  if (event === 'page' && restart === 'newPage') {
+    ctx.lineNumberCounter = ln.start;
+    return;
+  }
+  if (event === 'section') {
+    if (restart === 'continuous' && hadActiveLn) {
+      return;
+    }
+    if (restart === 'newSection' || restart === 'newPage' || !hadActiveLn) {
+      ctx.lineNumberCounter = ln.start;
+    }
+  }
+}
+
+function withBodyLineNumbers<T>(ctx: RenderContext, run: () => T): T {
+  const prev = ctx.bodyLineNumbersActive;
+  ctx.bodyLineNumbersActive = ctx.lineNumbersEnabled;
+  const result = run();
+  ctx.bodyLineNumbersActive = prev;
+  return result;
+}
+
+function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
+  const inner = renderParagraphInlines(p, ctx);
+  const body = inner.length === 0 ? '<br />' : inner;
+  const className = paragraphClassAttr(p);
+  const { classSuffix: lineClassSuffix, dataAttr: lineDataAttr } = paragraphLineNumberAttrs(p, ctx);
+  const fullClassName = `${className}${lineClassSuffix}`;
+
+  if (p.headingLevel !== undefined) {
+    const plain = extractPlainText(p.children);
+    const marker = p.list?.markerText?.trim();
+    const outlineText =
+      marker !== undefined && marker.length > 0 && plain.trim().length > 0
+        ? `${marker} ${plain.trim()}`
+        : plain.trim();
+    const id = allocateHeadingId(ctx, outlineText || plain, p.id);
+    if (outlineText.length > 0) {
+      ctx.outline.push({ id, level: p.headingLevel, text: outlineText });
+    }
+    const level = p.headingLevel;
+    const pCss = paragraphStyleCss(p.style);
+    const markerHtml =
+      marker !== undefined && marker.length > 0
+        ? `<span class="odv-heading-marker" aria-hidden="true">${escapeHtml(marker)} </span>`
+        : '';
+    return `<h${level} id="${escapeAttr(id)}" class="${fullClassName}"${lineDataAttr}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${markerHtml}${body}</h${level}>`;
+  }
+
+  const pCss = paragraphStyleCss(p.style);
+  return `<p class="${fullClassName}"${lineDataAttr}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${body}</p>`;
+}
+function renderBlock(block: BlockNode, ctx: RenderContext): string {
+  switch (block.kind) {
+    case 'paragraph':
+      return renderParagraph(block, ctx);
+    case 'table':
+      return renderTable(block, ctx);
+    case 'pageBreak':
+      return '<div class="odv-page-break" role="separator" aria-label="Page break"></div>';
+    default: {
+      const _exhaustive: never = block;
+      return _exhaustive;
+    }
+  }
+}
+
+function textboxFrameId(paragraph: ParagraphBlock): string | undefined {
+  const id = paragraph.textboxFrame?.id;
+  return id !== undefined && id.length > 0 ? id : undefined;
+}
+
+const DEFAULT_TEXTBOX_PADDING = { top: 6, right: 10, bottom: 6, left: 10 } as const;
+
+function textboxAsideStyle(frame: TextboxFrameStyle, ctx: RenderContext): string {
+  void ctx;
+  const decls: string[] = [];
+  const bg = frame.backgroundColor;
+  if (bg !== undefined && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(bg)) {
+    decls.push(`background-color: ${bg}`);
+  } else {
+    decls.push('background-color: var(--odv-surface-bg)');
+  }
+  const borderCss = bordersToCss(frame.borders);
+  if (borderCss.length > 0) {
+    decls.push(borderCss);
+  } else {
+    decls.push('border: 1px solid var(--odv-border-color)');
+  }
+  decls.push(spacingToCssPadding(frame.paddingPt ?? DEFAULT_TEXTBOX_PADDING));
+  if (frame.widthPt !== undefined && frame.widthPt > 0) {
+    decls.push(`max-width: ${pt(frame.widthPt)}`);
+  }
+  if (frame.borderRadiusPt !== undefined && frame.borderRadiusPt > 0) {
+    decls.push(`border-radius: ${pt(frame.borderRadiusPt)}`);
+  }
+  if (frame.align === 'center') {
+    decls.push('margin-left: auto', 'margin-right: auto');
+  } else if (frame.align === 'right') {
+    decls.push('margin-left: auto');
+  }
+  return decls.join('; ');
+}
+
+function renderBlocks(blocks: readonly BlockNode[], ctx: RenderContext): string {
+  const parts: string[] = [];
+  let i = 0;
+  while (i < blocks.length) {
+    const block = blocks[i];
+    if (block === undefined) {
+      i += 1;
+      continue;
+    }
+    if (block.kind === 'paragraph') {
+      const frameId = textboxFrameId(block);
+      if (frameId !== undefined && block.textboxFrame !== undefined) {
+        let end = i + 1;
+        while (end < blocks.length) {
+          const next = blocks[end];
+          if (next === undefined || next.kind !== 'paragraph' || textboxFrameId(next) !== frameId) {
+            break;
+          }
+          end += 1;
+        }
+        const frame = block.textboxFrame;
+        const inner = blocks
+          .slice(i, end)
+          .map((b) => renderParagraph(b as ParagraphBlock, ctx))
+          .join('');
+        parts.push(`<aside class="odv-textbox"${cssDeclAttr(textboxAsideStyle(frame, ctx))}>${inner}</aside>`);
+        i = end;
+        continue;
+      }
+    }
+    if (block.kind === 'paragraph' && block.list !== undefined && block.headingLevel === undefined) {
+      const listHtml = renderListGroup(blocks, i, ctx);
+      parts.push(listHtml.html);
+      i = listHtml.nextIndex;
+      continue;
+    }
+    parts.push(renderBlock(block, ctx));
+    i += 1;
+  }
+  return parts.join('');
+}
+
+interface ListGroupResult {
+  readonly html: string;
+  readonly nextIndex: number;
+}
+
+function renderListGroup(
+  blocks: readonly BlockNode[],
+  start: number,
+  ctx: RenderContext,
+): ListGroupResult {
+  const first = blocks[start];
+  if (first === undefined || first.kind !== 'paragraph' || first.list === undefined) {
+    return { html: '', nextIndex: start + 1 };
+  }
+
+  let end = start;
+  while (end < blocks.length) {
+    const b = blocks[end];
+    if (
+      b === undefined ||
+      b.kind !== 'paragraph' ||
+      b.list === undefined ||
+      b.headingLevel !== undefined
+    ) {
+      break;
+    }
+    end += 1;
+  }
+
+  const slice = blocks.slice(start, end).filter(
+    (b): b is ParagraphBlock => b.kind === 'paragraph' && b.list !== undefined,
+  );
+
+  const html = renderListForest(slice, ctx);
+  return { html, nextIndex: end };
+}
+
+interface ListTreeNode {
+  readonly paragraph: ParagraphBlock;
+  readonly children: ListTreeNode[];
+}
+
+function buildListForest(paragraphs: readonly ParagraphBlock[]): ListTreeNode[] {
+  const root: ListTreeNode[] = [];
+  const stack: { level: number; node: ListTreeNode }[] = [];
+
+  for (const paragraph of paragraphs) {
+    const list = paragraph.list;
+    if (list === undefined) {
+      continue;
+    }
+    const node: ListTreeNode = { paragraph, children: [] };
+    while (stack.length > 0) {
+      const top = stack[stack.length - 1];
+      if (top === undefined || top.level < list.level) {
+        break;
+      }
+      stack.pop();
+    }
+    const parent = stack[stack.length - 1];
+    if (parent === undefined) {
+      root.push(node);
+    } else {
+      parent.node.children.push(node);
+    }
+    stack.push({ level: list.level, node });
+  }
+
+  return root;
+}
+
+function hasCustomMarkers(nodes: readonly ListTreeNode[]): boolean {
+  return nodes.some((node) => {
+    const list = node.paragraph.list;
+    if (list === undefined) {
+      return false;
+    }
+    if (list.markerText !== undefined && list.markerText.length > 0) {
+      return true;
+    }
+    return list.markerStyle !== undefined && Object.keys(list.markerStyle).length > 0;
+  });
+}
+
+function renderListContainer(nodes: readonly ListTreeNode[], ctx: RenderContext): string {
+  if (nodes.length === 0) {
+    return '';
+  }
+  const ordered = nodes[0]?.paragraph.list?.ordered ?? false;
+  const tag = ordered ? 'ol' : 'ul';
+  const cls = hasCustomMarkers(nodes) ? 'odv-list odv-list-custom' : 'odv-list';
+  const startVal = nodes[0]?.paragraph.list?.start;
+  const startAttr =
+    ordered && startVal !== undefined && startVal > 1 ? ` start="${startVal}"` : '';
+  return `<${tag} class="${cls}"${startAttr}>${nodes.map((node) => renderListItem(node, ctx)).join('')}</${tag}>`;
+}
+
+function renderListForest(paragraphs: readonly ParagraphBlock[], ctx: RenderContext): string {
+  if (paragraphs.length === 0) {
+    return '';
+  }
+  const forest = buildListForest(paragraphs);
+  return renderListContainer(forest, ctx);
+}
+
+function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
+  const liBody = renderParagraphInlines(node.paragraph, ctx);
+  const pCss = paragraphStyleCss(node.paragraph.style);
+  const markerText = node.paragraph.list?.markerText;
+  const children = renderListContainer(node.children, ctx);
+  const className = paragraphClassAttr(node.paragraph);
+
+  if (markerText !== undefined && markerText.length > 0) {
+    const bodyHtml = pCss
+      ? `<p class="${className}"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
+      : `<span class="odv-list-body">${liBody || '<br />'}</span>`;
+    const markerStyle = node.paragraph.list?.markerStyle;
+    const markerCss =
+      markerStyle !== undefined && Object.keys(markerStyle).length > 0
+        ? runStyleCss(markerStyle, ctx.fonts, ctx)
+        : '';
+    const markerHtml = `<span class="odv-list-marker" aria-hidden="true"${cssDeclAttr(markerCss)}>${escapeHtml(markerText)}</span>`;
+    return `<li class="odv-list-item-custom"><div class="odv-list-row">${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
+  }
+
+  const markerStyle = node.paragraph.list?.markerStyle;
+  if (markerStyle !== undefined && Object.keys(markerStyle).length > 0) {
+    const markerCss = runStyleCss(markerStyle, ctx.fonts, ctx);
+    const markerHtml = `<span class="odv-list-marker" aria-hidden="true"${cssDeclAttr(markerCss)}></span>`;
+    const bodyHtml = pCss
+      ? `<p class="${className}"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
+      : `<span class="odv-list-body">${liBody || '<br />'}</span>`;
+    return `<li class="odv-list-item-custom"><div class="odv-list-row">${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
+  }
+
+  const pWrap = pCss
+    ? `<p class="${className}"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
+    : liBody || '<br />';
+  return `<li>${pWrap}${children}</li>`;
+}
+
+export { renderBlocks, renderParagraph, paragraphClassAttr, syncLineNumberingState, withBodyLineNumbers };

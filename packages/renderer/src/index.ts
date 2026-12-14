@@ -167,3 +167,5 @@ function ensureBaseStylesInjected(theme: Parameters<typeof getBaseStylesheet>[0]
   styleEl.textContent = getBaseStylesheet(theme);
   document.head.appendChild(styleEl);
 }
+
+export { OfficeDocumentViewerElement, registerOfficeDocumentViewer } from './web-component.js';

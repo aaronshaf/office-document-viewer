@@ -26,16 +26,10 @@ const CHART_TEXT = 'var(--odv-text-color, #1e293b)';
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 const CHAR_W = 6.2;
 
-const ESCAPES: Readonly<Record<string, string>> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
+import { escapeHtml } from './html/escape.js';
 
 function esc(text: string): string {
-  return String(text).replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
+  return escapeHtml(String(text));
 }
 
 /** Finite-number guard + compact formatting for SVG coordinates. */
@@ -60,6 +54,19 @@ function fmtValue(v: number): string {
   }
   return String(+v.toFixed(abs < 1 ? 3 : 2));
 }
+
+function formatAxisTick(v: number, node: ChartNode): string {
+  const asPercent = node.grouping === 'percentStacked' || (node.valueFormat?.includes('%') ?? false);
+  if (asPercent) {
+    return `${Number.isInteger(v) ? v : +v.toFixed(1)}%`;
+  }
+  if (node.valueFormat?.startsWith('$')) {
+    return `$${fmtValue(v)}`;
+  }
+  return fmtValue(v);
+}
+
+const AXIS_TITLE_FILL = 'var(--odv-text-color, #1f2937)';
 
 /** Compact value for on-chart data labels (no K/M/B compression). */
 function formatDataLabelValue(v: number): string {
@@ -160,6 +167,54 @@ function rangeOf(values: readonly number[], includeZero: boolean): [number, numb
   return [lo, hi];
 }
 
+function percentStackedScale(): Scale {
+  return { min: 0, max: 100, ticks: [0, 25, 50, 75, 100] };
+}
+
+function stackedValueRange(node: ChartNode, count: number): [number, number] {
+  let lo = 0;
+  let hi = 0;
+  for (let i = 0; i < count; i += 1) {
+    let pos = 0;
+    let neg = 0;
+    for (const s of node.series) {
+      const v = s.values[i];
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        if (v >= 0) {
+          pos += v;
+        } else {
+          neg += v;
+        }
+      }
+    }
+    hi = Math.max(hi, pos);
+    lo = Math.min(lo, neg);
+  }
+  return [lo, hi];
+}
+
+function categoryStackTotal(node: ChartNode, i: number): number {
+  let total = 0;
+  for (const s of node.series) {
+    const v = s.values[i];
+    if (typeof v === 'number' && Number.isFinite(v)) {
+      total += Math.abs(v);
+    }
+  }
+  return total;
+}
+
+function stackSegmentValue(node: ChartNode, v: number, categoryIndex: number): number {
+  if (node.grouping !== 'percentStacked') {
+    return v;
+  }
+  const total = categoryStackTotal(node, categoryIndex);
+  if (total <= 0) {
+    return 0;
+  }
+  return (Math.abs(v) / total) * 100 * (v < 0 ? -1 : 1);
+}
+
 // ---------- layout primitives ----------
 
 interface Box {
@@ -215,14 +270,13 @@ function legendHeight(items: readonly LegendItem[], width: number): number {
   return items.length === 0 ? 0 : layoutLegend(items, width).length * 18 + 8;
 }
 
-function renderLegend(items: readonly LegendItem[], width: number, bottomY: number): string {
+function renderLegendHorizontal(items: readonly LegendItem[], width: number, topY: number): string {
   const rows = layoutLegend(items, width);
-  const top = bottomY - rows.length * 18;
   let out = '<g class="odv-chart-legend">';
   rows.forEach((row, r) => {
     const total = row.reduce((sum, item) => sum + legendItemWidth(item), 0) - 16;
     let x = Math.max(12, (width - total) / 2);
-    const cy = top + r * 18 + 9;
+    const cy = topY + r * 18 + 9;
     for (const item of row) {
       out += `<rect x="${n(x)}" y="${n(cy - 5)}" width="10" height="10" rx="2" fill="${item.color}"/>`;
       out += text(x + 15, cy + 4, truncate(item.name, 32));
@@ -230,6 +284,72 @@ function renderLegend(items: readonly LegendItem[], width: number, bottomY: numb
     }
   });
   return `${out}</g>`;
+}
+
+function legendSideWidth(items: readonly LegendItem[]): number {
+  let max = 72;
+  for (const item of items) {
+    max = Math.max(max, legendItemWidth(item));
+  }
+  return max;
+}
+
+function renderLegendVertical(items: readonly LegendItem[], x: number, plot: Box): string {
+  const rowH = 18;
+  const blockH = items.length * rowH;
+  let y = plot.y + Math.max(0, (plot.h - blockH) / 2);
+  let out = '<g class="odv-chart-legend">';
+  for (const item of items) {
+    out += `<rect x="${n(x)}" y="${n(y + 4)}" width="10" height="10" rx="2" fill="${item.color}"/>`;
+    out += text(x + 16, y + 13, truncate(item.name, 28), { size: 10.5 });
+    y += rowH;
+  }
+  return `${out}</g>`;
+}
+
+function renderAxisTitles(node: ChartNode, plot: Box): string {
+  let out = '';
+  const xt = node.xAxisTitle?.trim();
+  if (xt !== undefined && xt.length > 0) {
+    out += `<text class="odv-chart-axis-title" x="${n(plot.x + plot.w / 2)}" y="${n(plot.y + plot.h + 36)}" text-anchor="middle" font-size="11" font-family="${esc(FONT)}" fill="${AXIS_TITLE_FILL}">${esc(xt)}</text>`;
+  }
+  const yt = node.yAxisTitle?.trim();
+  if (yt !== undefined && yt.length > 0) {
+    const cx = plot.x - 28;
+    const cy = plot.y + plot.h / 2;
+    out += `<text class="odv-chart-axis-title" x="${n(cx)}" y="${n(cy)}" text-anchor="middle" font-size="11" font-family="${esc(FONT)}" fill="${AXIS_TITLE_FILL}" transform="rotate(-90 ${n(cx)} ${n(cy)})">${esc(yt)}</text>`;
+  }
+  return out;
+}
+
+function errorBarVertical(cx: number, v: number, err: number, valueToCoord: (val: number) => number): string {
+  if (!Number.isFinite(err) || err <= 0) {
+    return '';
+  }
+  const yLo = valueToCoord(v - err);
+  const yHi = valueToCoord(v + err);
+  return (
+    `<g class="odv-chart-error-bar">` +
+    `<line x1="${n(cx)}" y1="${n(yLo)}" x2="${n(cx)}" y2="${n(yHi)}" stroke="${AXIS_TITLE_FILL}" stroke-width="1"/>` +
+    `<line x1="${n(cx - 3)}" y1="${n(yLo)}" x2="${n(cx + 3)}" y2="${n(yLo)}" stroke="${AXIS_TITLE_FILL}" stroke-width="1"/>` +
+    `<line x1="${n(cx - 3)}" y1="${n(yHi)}" x2="${n(cx + 3)}" y2="${n(yHi)}" stroke="${AXIS_TITLE_FILL}" stroke-width="1"/>` +
+    `</g>`
+  );
+}
+
+function errorBarHorizontal(cy: number, v: number, err: number, valueToCoord: (val: number) => number): string {
+  if (!Number.isFinite(err) || err <= 0) {
+    return '';
+  }
+  const xLo = valueToCoord(v - err);
+  const xHi = valueToCoord(v + err);
+  return (
+    `<g class="odv-chart-error-bar">` +
+    `<line x1="${n(xLo)}" y1="${n(cy)}" x2="${n(xHi)}" y2="${n(cy)}" stroke="${AXIS_TITLE_FILL}" stroke-width="1"/>` +
+    `<line x1="${n(xLo)}" y1="${n(cy - 3)}" x2="${n(xLo)}" y2="${n(cy + 3)}" stroke="${AXIS_TITLE_FILL}" stroke-width="1"/>` +
+    `<line x1="${n(xHi)}" y1="${n(cy - 3)}" x2="${n(xHi)}" y2="${n(cy + 3)}" stroke="${AXIS_TITLE_FILL}" stroke-width="1"/>` +
+    `</g>`
+  );
 }
 
 function renderTitle(title: string | undefined, width: number): string {
@@ -269,12 +389,36 @@ function makeFrame(
   bottomAxis: number,
   rightMargin = 20,
 ): Frame {
-  const top = node.title !== undefined && node.title.trim().length > 0 ? 38 : 16;
-  const bottom = bottomAxis + legendHeight(legendItems, width) + 6;
+  const legendPos = node.legendPosition ?? 'bottom';
+  const showLegend = legendItems.length > 0 && legendPos !== 'none';
+  let top = node.title !== undefined && node.title.trim().length > 0 ? 38 : 16;
+  let bottom = bottomAxis + 6;
+  let left = leftMargin;
+  let right = rightMargin;
+
+  if (node.yAxisTitle !== undefined && node.yAxisTitle.trim().length > 0) {
+    left += 20;
+  }
+  if (node.xAxisTitle !== undefined && node.xAxisTitle.trim().length > 0) {
+    bottom += 18;
+  }
+
+  if (showLegend) {
+    if (legendPos === 'top') {
+      top += legendHeight(legendItems, width) + 6;
+    } else if (legendPos === 'bottom') {
+      bottom += legendHeight(legendItems, width) + 6;
+    } else if (legendPos === 'left') {
+      left += legendSideWidth(legendItems) + 10;
+    } else if (legendPos === 'right') {
+      right += legendSideWidth(legendItems) + 10;
+    }
+  }
+
   const plot: Box = {
-    x: leftMargin,
+    x: left,
     y: top,
-    w: Math.max(40, width - leftMargin - rightMargin),
+    w: Math.max(40, width - left - right),
     h: Math.max(40, height - top - bottom),
   };
   return { width, height, plot, legendItems };
@@ -292,19 +436,87 @@ function categoryLabel(node: ChartNode, i: number): string {
   return node.categories[i] ?? String(i + 1);
 }
 
-function tickLabelWidth(scale: Scale): number {
+function tickLabelWidth(scale: Scale, node: ChartNode): number {
   let max = 1;
   for (const t of scale.ticks) {
-    max = Math.max(max, fmtValue(t).length);
+    max = Math.max(max, formatAxisTick(t, node).length);
   }
   return max * CHAR_W;
 }
 
+function valuesForScale(node: ChartNode): number[] {
+  const vals = allValues(node);
+  if (node.secondarySeries !== undefined) {
+    vals.push(...node.secondarySeries.flatMap(finiteValues));
+  }
+  return vals;
+}
+
+function renderComboLineOverlay(
+  node: ChartNode,
+  plot: Box,
+  bandSize: number,
+  bandStart: number,
+  count: number,
+  scale: Scale,
+  horizontal: boolean,
+): string {
+  const secondary = node.secondarySeries;
+  if (secondary === undefined || secondary.length === 0) {
+    return '';
+  }
+  const overlayKind = node.secondaryChartKind ?? 'line';
+  if (overlayKind !== 'line') {
+    return '';
+  }
+  if (node.chartKind !== 'column' && node.chartKind !== 'bar') {
+    return '';
+  }
+  const valueToCoord = horizontal
+    ? (v: number) => plot.x + ((v - scale.min) / (scale.max - scale.min)) * plot.w
+    : (v: number) => plot.y + plot.h - ((v - scale.min) / (scale.max - scale.min)) * plot.h;
+
+  let out = '';
+  secondary.forEach((s, si) => {
+    const color = seriesColor(s, node.series.length + si);
+    const pts: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i < count; i += 1) {
+      const v = s.values[i];
+      if (typeof v !== 'number' || !Number.isFinite(v)) {
+        continue;
+      }
+      if (horizontal) {
+        pts.push({ x: valueToCoord(clamp(v, scale.min, scale.max)), y: bandStart + bandSize * (i + 0.5) });
+      } else {
+        pts.push({ x: bandStart + bandSize * (i + 0.5), y: valueToCoord(clamp(v, scale.min, scale.max)) });
+      }
+    }
+    if (pts.length === 0) {
+      return;
+    }
+    out += `<polyline points="${pts.map((p) => `${n(p.x)},${n(p.y)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>`;
+    for (const p of pts) {
+      out += `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="3.5" fill="${color}" stroke="#ffffff" stroke-width="1"/>`;
+    }
+  });
+  return out;
+}
+
 function seriesLegend(node: ChartNode): LegendItem[] {
-  return node.series.map((s, i) => ({
+  const items = node.series.map((s, i) => ({
     name: s.name.length > 0 ? s.name : `Series ${i + 1}`,
     color: seriesColor(s, i),
   }));
+  const secondary = node.secondarySeries;
+  if (secondary !== undefined && secondary.length > 0) {
+    secondary.forEach((s, i) => {
+      items.push({
+        name: s.name.length > 0 ? s.name : `Series ${node.series.length + i + 1}`,
+        color: seriesColor(s, node.series.length + i),
+      });
+    });
+  }
+  return items;
 }
 
 function allValues(node: ChartNode): number[] {
@@ -315,12 +527,24 @@ function allValues(node: ChartNode): number[] {
 function renderCartesianCategory(node: ChartNode, width: number, height: number): string {
   const horizontal = node.chartKind === 'bar';
   const filled = node.chartKind === 'column' || node.chartKind === 'bar' || node.chartKind === 'area';
-  const values = allValues(node);
+  const stacking =
+    filled &&
+    (node.grouping === 'stacked' || node.grouping === 'percentStacked') &&
+    (node.chartKind === 'column' || node.chartKind === 'bar' || node.chartKind === 'area');
+  const values = valuesForScale(node);
   const count = categoryCount(node);
   const legend = seriesLegend(node);
   const hasData = values.length > 0 && count > 0;
-  const [lo, hi] = rangeOf(values, filled);
-  const scale = niceScale(lo, hi);
+  let scale: Scale;
+  if (node.grouping === 'percentStacked' && stacking) {
+    scale = percentStackedScale();
+  } else if (node.grouping === 'stacked' && stacking) {
+    const [sLo, sHi] = stackedValueRange(node, count);
+    scale = niceScale(sLo, sHi);
+  } else {
+    const [lo, hi] = rangeOf(values, filled);
+    scale = niceScale(lo, hi);
+  }
 
   let longestCat = 1;
   for (let i = 0; i < count; i += 1) {
@@ -329,40 +553,38 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
 
   const frame = horizontal
     ? makeFrame(node, width, height, legend, clamp(longestCat, 3, 18) * CHAR_W + 18, 22)
-    : makeFrame(node, width, height, legend, Math.max(36, tickLabelWidth(scale) + 18), 24);
+    : makeFrame(node, width, height, legend, Math.max(36, tickLabelWidth(scale, node) + 18), 24);
   const { plot } = frame;
 
   let body = '';
+  const span = scale.max - scale.min || 1;
   const valueToCoord = horizontal
-    ? (v: number) => plot.x + ((v - scale.min) / (scale.max - scale.min)) * plot.w
-    : (v: number) => plot.y + plot.h - ((v - scale.min) / (scale.max - scale.min)) * plot.h;
+    ? (v: number) => plot.x + ((v - scale.min) / span) * plot.w
+    : (v: number) => plot.y + plot.h - ((v - scale.min) / span) * plot.h;
 
-  // gridlines + value tick labels
   for (const t of scale.ticks) {
     const c = valueToCoord(t);
     if (horizontal) {
       body += `<line x1="${n(c)}" y1="${n(plot.y)}" x2="${n(c)}" y2="${n(plot.y + plot.h)}" stroke="${GRID}" stroke-width="1"/>`;
-      body += text(c, plot.y + plot.h + 14, fmtValue(t), { anchor: 'middle', size: 10, opacity: 0.8 });
+      body += text(c, plot.y + plot.h + 14, formatAxisTick(t, node), { anchor: 'middle', size: 10, opacity: 0.8 });
     } else {
       body += `<line x1="${n(plot.x)}" y1="${n(c)}" x2="${n(plot.x + plot.w)}" y2="${n(c)}" stroke="${GRID}" stroke-width="1"/>`;
-      body += text(plot.x - 6, c + 3.5, fmtValue(t), { anchor: 'end', size: 10, opacity: 0.8 });
+      body += text(plot.x - 6, c + 3.5, formatAxisTick(t, node), { anchor: 'end', size: 10, opacity: 0.8 });
     }
   }
 
   if (!hasData) {
-    return wrap(node, width, height, `${body}${emptyState(width, height, plot)}`, legend);
+    return wrap(node, width, height, `${body}${emptyState(width, height, plot)}`, legend, plot);
   }
 
   const zero = valueToCoord(clamp(0, scale.min, scale.max));
   const bandSize = (horizontal ? plot.h : plot.w) / count;
   const bandStart = horizontal ? plot.y : plot.x;
 
-  // zero / baseline axis
   body += horizontal
     ? `<line x1="${n(zero)}" y1="${n(plot.y)}" x2="${n(zero)}" y2="${n(plot.y + plot.h)}" stroke="${AXIS}" stroke-width="1"/>`
     : `<line x1="${n(plot.x)}" y1="${n(zero)}" x2="${n(plot.x + plot.w)}" y2="${n(zero)}" stroke="${AXIS}" stroke-width="1"/>`;
 
-  // category labels (thinned when crowded)
   const labelStep = horizontal ? Math.max(1, Math.ceil(14 / Math.max(bandSize, 1))) : Math.max(1, Math.ceil(Math.min(longestCat, 12) * CHAR_W / Math.max(bandSize, 1)));
   const maxChars = horizontal ? 18 : Math.max(3, (bandSize * labelStep) / 6.5);
   for (let i = 0; i < count; i += labelStep) {
@@ -377,7 +599,59 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
 
   const seriesCount = Math.max(1, node.series.length);
 
-  if (node.chartKind === 'column' || node.chartKind === 'bar') {
+  if ((node.chartKind === 'column' || node.chartKind === 'bar') && stacking) {
+    const stackBarSize = bandSize * 0.72;
+    for (let i = 0; i < count; i += 1) {
+      let cumPos = 0;
+      let cumNeg = 0;
+      const bandMid = bandStart + bandSize * (i + 0.5);
+      const offset = horizontal ? bandMid - stackBarSize / 2 : bandMid - stackBarSize / 2;
+      node.series.forEach((s, si) => {
+        const raw = s.values[i];
+        if (typeof raw !== 'number' || !Number.isFinite(raw) || raw === 0) {
+          return;
+        }
+        const v = stackSegmentValue(node, raw, i);
+        const color = seriesColor(s, si);
+        const tip = `<title>${esc(`${s.name}, ${categoryLabel(node, i)}: ${fmtValue(raw)}`)}</title>`;
+        if (horizontal) {
+          if (v >= 0) {
+            const x0 = valueToCoord(cumPos);
+            const x1 = valueToCoord(cumPos + v);
+            const x = Math.min(x0, x1);
+            const barW = Math.max(Math.abs(x1 - x0), 0.5);
+            body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(barW)}" height="${n(Math.max(stackBarSize - 1, 1))}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+            cumPos += v;
+          } else {
+            const x0 = valueToCoord(cumNeg);
+            const x1 = valueToCoord(cumNeg + v);
+            const x = Math.min(x0, x1);
+            const barW = Math.max(Math.abs(x1 - x0), 0.5);
+            body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(barW)}" height="${n(Math.max(stackBarSize - 1, 1))}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+            cumNeg += v;
+          }
+          body += errorBarHorizontal(bandMid, raw, s.errorBars?.[i] ?? NaN, valueToCoord);
+        } else {
+          if (v >= 0) {
+            const y0 = valueToCoord(cumPos);
+            const y1 = valueToCoord(cumPos + v);
+            const y = Math.min(y0, y1);
+            const barH = Math.max(Math.abs(y1 - y0), 0.5);
+            body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(stackBarSize - 1, 1))}" height="${n(barH)}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+            cumPos += v;
+          } else {
+            const y0 = valueToCoord(cumNeg);
+            const y1 = valueToCoord(cumNeg + v);
+            const y = Math.min(y0, y1);
+            const barH = Math.max(Math.abs(y1 - y0), 0.5);
+            body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(stackBarSize - 1, 1))}" height="${n(barH)}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+            cumNeg += v;
+          }
+          body += errorBarVertical(bandMid, raw, s.errorBars?.[i] ?? NaN, valueToCoord);
+        }
+      });
+    }
+  } else if (node.chartKind === 'column' || node.chartKind === 'bar') {
     const groupSize = bandSize * 0.72;
     const barSize = Math.max(1, groupSize / seriesCount);
     node.series.forEach((s, si) => {
@@ -390,10 +664,12 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
         const offset = bandStart + bandSize * i + (bandSize - groupSize) / 2 + barSize * si;
         const end = valueToCoord(clamp(v, scale.min, scale.max));
         const tip = `<title>${esc(`${s.name}, ${categoryLabel(node, i)}: ${fmtValue(v)}`)}</title>`;
+        const barCenter = horizontal ? offset + barSize / 2 : offset + barSize / 2;
         if (horizontal) {
           const x = Math.min(zero, end);
           const barW = Math.max(Math.abs(end - zero), 0.5);
           body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(barW)}" height="${n(Math.max(barSize - 1, 1))}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+          body += errorBarHorizontal(barCenter, v, s.errorBars?.[i] ?? NaN, valueToCoord);
           if (node.showDataLabels === true) {
             body += dataLabel(x + barW + 4, offset + barSize / 2 + 3, formatDataLabelValue(v), {
               anchor: 'start',
@@ -403,10 +679,40 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
           const y = Math.min(zero, end);
           const barH = Math.max(Math.abs(end - zero), 0.5);
           body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(barSize - 1, 1))}" height="${n(barH)}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+          body += errorBarVertical(barCenter, v, s.errorBars?.[i] ?? NaN, valueToCoord);
           if (node.showDataLabels === true) {
             body += dataLabel(offset + barSize / 2, y - 4, formatDataLabelValue(v));
           }
         }
+      }
+    });
+  } else if (node.chartKind === 'area' && stacking) {
+    const stacks: number[][] = node.series.map(() => []);
+    for (let si = 0; si < node.series.length; si += 1) {
+      let cum = 0;
+      for (let i = 0; i < count; i += 1) {
+        const raw = node.series[si]?.values[i];
+        const v =
+          typeof raw === 'number' && Number.isFinite(raw) ? stackSegmentValue(node, raw, i) : 0;
+        cum += v;
+        stacks[si]?.push(cum);
+      }
+    }
+    node.series.forEach((s, si) => {
+      const color = seriesColor(s, si);
+      const lower = si === 0 ? new Array<number>(count).fill(0) : (stacks[si - 1] ?? []);
+      const upper = stacks[si] ?? [];
+      const topPts: string[] = [];
+      const botPts: string[] = [];
+      for (let i = 0; i < count; i += 1) {
+        const x = plot.x + bandSize * (i + 0.5);
+        const yTop = valueToCoord(clamp(upper[i] ?? 0, scale.min, scale.max));
+        const yBot = valueToCoord(clamp(lower[i] ?? 0, scale.min, scale.max));
+        topPts.push(`${n(x)},${n(yTop)}`);
+        botPts.unshift(`${n(x)},${n(yBot)}`);
+      }
+      if (topPts.length > 0) {
+        body += `<polygon points="${topPts.join(' ')} ${botPts.join(' ')}" fill="${color}" fill-opacity="0.45"/>`;
       }
     });
   } else {
@@ -418,7 +724,9 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
         if (typeof v !== 'number' || !Number.isFinite(v)) {
           continue;
         }
-        pts.push({ x: plot.x + bandSize * (i + 0.5), y: valueToCoord(clamp(v, scale.min, scale.max)), v, i });
+        const cx = plot.x + bandSize * (i + 0.5);
+        const cy = valueToCoord(clamp(v, scale.min, scale.max));
+        pts.push({ x: cx, y: cy, v, i });
       }
       if (pts.length === 0) {
         return;
@@ -432,6 +740,9 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
       body += `<polyline points="${pts.map((p) => `${n(p.x)},${n(p.y)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>`;
       for (const p of pts) {
         body += `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="3.5" fill="${color}" stroke="#ffffff" stroke-width="1"><title>${esc(`${s.name}, ${categoryLabel(node, p.i)}: ${fmtValue(p.v)}`)}</title></circle>`;
+        if (node.chartKind === 'line') {
+          body += errorBarVertical(p.x, p.v, s.errorBars?.[p.i] ?? NaN, valueToCoord);
+        }
         if (node.showDataLabels === true) {
           body += dataLabel(p.x, p.y - 6, formatDataLabelValue(p.v));
         }
@@ -439,12 +750,14 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
     });
   }
 
-  return wrap(node, width, height, body, legend);
+  body += renderComboLineOverlay(node, plot, bandSize, bandStart, count, scale, horizontal);
+
+  return wrap(node, width, height, body, legend, plot);
 }
 
 function renderScatter(node: ChartNode, width: number, height: number): string {
   const legend = seriesLegend(node);
-  const points: Array<{ x: number; y: number; s: number }> = [];
+  const points: Array<{ x: number; y: number; s: number; i: number }> = [];
   node.series.forEach((s, si) => {
     s.values.forEach((v, i) => {
       if (typeof v !== 'number' || !Number.isFinite(v)) {
@@ -452,7 +765,7 @@ function renderScatter(node: ChartNode, width: number, height: number): string {
       }
       const xv = s.xValues?.[i];
       const x = typeof xv === 'number' && Number.isFinite(xv) ? xv : i + 1;
-      points.push({ x, y: v, s: si });
+      points.push({ x, y: v, s: si, i });
     });
   });
   const [ylo, yhi] = rangeOf(
@@ -465,7 +778,7 @@ function renderScatter(node: ChartNode, width: number, height: number): string {
   );
   const yScale = niceScale(ylo, yhi);
   const xScale = niceScale(xlo, xhi);
-  const frame = makeFrame(node, width, height, legend, Math.max(36, tickLabelWidth(yScale) + 18), 24);
+  const frame = makeFrame(node, width, height, legend, Math.max(36, tickLabelWidth(yScale, node) + 18), 24);
   const { plot } = frame;
   const px = (v: number) => plot.x + ((v - xScale.min) / (xScale.max - xScale.min)) * plot.w;
   const py = (v: number) => plot.y + plot.h - ((v - yScale.min) / (yScale.max - yScale.min)) * plot.h;
@@ -473,7 +786,7 @@ function renderScatter(node: ChartNode, width: number, height: number): string {
   let body = '';
   for (const t of yScale.ticks) {
     body += `<line x1="${n(plot.x)}" y1="${n(py(t))}" x2="${n(plot.x + plot.w)}" y2="${n(py(t))}" stroke="${GRID}" stroke-width="1"/>`;
-    body += text(plot.x - 6, py(t) + 3.5, fmtValue(t), { anchor: 'end', size: 10, opacity: 0.8 });
+    body += text(plot.x - 6, py(t) + 3.5, formatAxisTick(t, node), { anchor: 'end', size: 10, opacity: 0.8 });
   }
   for (const t of xScale.ticks) {
     body += `<line x1="${n(px(t))}" y1="${n(plot.y)}" x2="${n(px(t))}" y2="${n(plot.y + plot.h)}" stroke="${GRID}" stroke-width="1"/>`;
@@ -484,15 +797,17 @@ function renderScatter(node: ChartNode, width: number, height: number): string {
     body += text(width / 2, height / 2, 'No data', { anchor: 'middle', size: 13, opacity: 0.65 });
   }
   for (const p of points) {
-    const color = seriesColor(node.series[p.s] as ChartSeries, p.s);
+    const series = node.series[p.s] as ChartSeries;
+    const color = seriesColor(series, p.s);
     const cx = px(p.x);
     const cy = py(p.y);
     body += `<circle cx="${n(cx)}" cy="${n(cy)}" r="4" fill="${color}" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>${esc(`${node.series[p.s]?.name ?? ''}: (${fmtValue(p.x)}, ${fmtValue(p.y)})`)}</title></circle>`;
+    body += errorBarVertical(cx, p.y, series.errorBars?.[p.i] ?? NaN, py);
     if (node.showDataLabels === true) {
       body += dataLabel(cx, cy - 6, formatDataLabelValue(p.y));
     }
   }
-  return wrap(node, width, height, body, legend);
+  return wrap(node, width, height, body, legend, plot);
 }
 
 function pctLabel(v: number, sum: number): string {
@@ -534,12 +849,13 @@ function renderPie(node: ChartNode, width: number, height: number): string {
   const cy = top + areaH / 2;
   const r = Math.max(20, Math.min(areaW / 2, areaH / 2) - 8);
   const inner = r * 0.55;
+  const piePlot: Box = { x: 12, y: top, w: width - 24, h: Math.max(40, areaH) };
 
   let body = '';
   if (sum <= 0) {
     body += `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}" fill="none" stroke="${GRID}" stroke-width="${doughnut ? n(r - inner) : 1}"/>`;
     body += text(cx, cy + 4, 'No data', { anchor: 'middle', size: 13, opacity: 0.65 });
-    return wrap(node, width, height, body, []);
+    return wrap(node, width, height, body, [], piePlot);
   }
 
   let angle = -Math.PI / 2;
@@ -587,9 +903,9 @@ function renderPie(node: ChartNode, width: number, height: number): string {
       y += rowH;
     }
     body += '</g>';
-    return wrap(node, width, height, body, []);
+    return wrap(node, width, height, body, [], piePlot);
   }
-  return wrap(node, width, height, body, legendItems);
+  return wrap(node, width, height, body, legendItems, piePlot);
 }
 
 // ---------- wrapper ----------
@@ -600,9 +916,26 @@ function wrap(
   height: number,
   body: string,
   legend: readonly LegendItem[],
+  plot: Box,
 ): string {
-  void node;
-  return legend.length > 0 ? `${body}${renderLegend(legend, width, height - 6)}` : body;
+  void height;
+  const pos = node.legendPosition ?? 'bottom';
+  let out = body;
+  out += renderAxisTitles(node, plot);
+  if (legend.length === 0 || pos === 'none') {
+    return out;
+  }
+  if (pos === 'top') {
+    const blockH = legendHeight(legend, width);
+    out = `${renderLegendHorizontal(legend, width, plot.y - blockH - 4)}${out}`;
+  } else if (pos === 'bottom') {
+    out += renderLegendHorizontal(legend, width, plot.y + plot.h + 10);
+  } else if (pos === 'left') {
+    out += renderLegendVertical(legend, plot.x - legendSideWidth(legend) - 6, plot);
+  } else if (pos === 'right') {
+    out += renderLegendVertical(legend, plot.x + plot.w + 8, plot);
+  }
+  return out;
 }
 
 function chartLabel(node: ChartNode): string {

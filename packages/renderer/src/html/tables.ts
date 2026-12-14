@@ -1,0 +1,165 @@
+import type { BlockNode } from '@office-document-viewer/core';
+
+import type { RenderContext } from './context.js';
+import {
+  bordersToCss,
+  cellDiagonalBackground,
+  escapeHtml,
+  isLightHexColor,
+  pt,
+  splitStylePair,
+  styleAttr,
+} from './escape.js';
+import { renderBlocks } from './blocks.js';
+
+function cellHideMarkEmptyContent(cell: Extract<BlockNode, { kind: 'table' }>['rows'][number]['cells'][number]): boolean {
+  if (cell.hideMark !== true) {
+    return false;
+  }
+  if (cell.blocks.length !== 1) {
+    return false;
+  }
+  const block = cell.blocks[0];
+  if (block === undefined || block.kind !== 'paragraph') {
+    return false;
+  }
+  if (block.children.length === 0) {
+    return true;
+  }
+  return block.children.every((child) => child.kind === 'text' && child.text.length === 0);
+}
+
+function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderContext): string {
+  const hasExplicitCols = table.columnWidthsPt.some((w) => w > 0);
+  const colgroup = hasExplicitCols
+    ? `<colgroup>${table.columnWidthsPt
+        .map((w) => (w > 0 ? `<col${styleAttr({ width: pt(w) })} />` : '<col />'))
+        .join('')}</colgroup>`
+    : '';
+
+  const tableStyle: Record<string, string | undefined> = {};
+  if (table.widthPct !== undefined) {
+    tableStyle['width'] = `${table.widthPct}%`;
+  } else if (table.widthPt !== undefined) {
+    tableStyle['width'] = pt(table.widthPt);
+  }
+  if (table.alignment === 'center') {
+    tableStyle['margin-left'] = 'auto';
+    tableStyle['margin-right'] = 'auto';
+  } else if (table.alignment === 'right') {
+    tableStyle['margin-left'] = 'auto';
+    tableStyle['margin-right'] = '0';
+  } else if (table.indentPt !== undefined && table.indentPt > 0) {
+    tableStyle['margin-left'] = pt(table.indentPt);
+  }
+  const borderCss = bordersToCss(table.borders);
+  if (borderCss) {
+    Object.assign(tableStyle, Object.fromEntries(borderCss.split('; ').map(splitStylePair)));
+  }
+  if (table.cellSpacingPt !== undefined && table.cellSpacingPt > 0) {
+    tableStyle['border-collapse'] = 'separate';
+    tableStyle['border-spacing'] = pt(table.cellSpacingPt);
+  }
+  if (table.layout === 'fixed') {
+    tableStyle['table-layout'] = 'fixed';
+  }
+
+  // §17.13.5: a tracked-deleted row is dropped from the Final view and kept (marked) in Markup view.
+  const rows = table.rows.filter((r) => !(r.revision?.kind === 'del' && !ctx.showMarkup));
+  const headerRows = rows.filter((r) => r.isHeader);
+  const bodyRows = rows.filter((r) => !r.isHeader);
+
+  const renderRow = (row: (typeof rows)[number], cellTag: 'th' | 'td'): string => {
+    const cells = row.cells
+      .map((cell) => {
+        const cellStyle: Record<string, string | undefined> = {};
+        if (cell.backgroundColor !== undefined) {
+          cellStyle['background-color'] = cell.backgroundColor;
+        }
+        if (cell.verticalAlign !== undefined) {
+          cellStyle['vertical-align'] = cell.verticalAlign;
+        }
+        if (cell.paddingPt !== undefined) {
+          cellStyle['padding'] = `${pt(cell.paddingPt.top)} ${pt(cell.paddingPt.right)} ${pt(cell.paddingPt.bottom)} ${pt(cell.paddingPt.left)}`;
+        }
+        if (cell.textDirection === 'tbRl') {
+          cellStyle['writing-mode'] = 'vertical-rl';
+          cellStyle['text-orientation'] = 'mixed';
+        } else if (cell.textDirection === 'btLr') {
+          cellStyle['writing-mode'] = 'sideways-lr';
+        }
+        const cellBorder = bordersToCss(cell.borders);
+        if (cellBorder) {
+          Object.assign(cellStyle, Object.fromEntries(cellBorder.split('; ').map(splitStylePair)));
+        }
+        const diagonalBg = cellDiagonalBackground(cell);
+        if (diagonalBg !== undefined) {
+          cellStyle['background-image'] = diagonalBg;
+        }
+        if (cell.noWrap === true) {
+          cellStyle['white-space'] = 'nowrap';
+        }
+        const cellClasses: string[] = [];
+        if (cell.textDirection === 'btLr') {
+          cellClasses.push('odv-cell-btlr');
+        }
+        if (cell.hideMark === true) {
+          cellClasses.push('odv-cell-hide-mark');
+        }
+        const cellClass = cellClasses.length > 0 ? ` class="${cellClasses.join(' ')}"` : '';
+        const colspan = cell.colSpan > 1 ? ` colspan="${cell.colSpan}"` : '';
+        const rowspan = cell.rowSpan > 1 ? ` rowspan="${cell.rowSpan}"` : '';
+        const prevContainer = ctx.containerHasLightBg;
+        const cellBg = cell.backgroundColor;
+        if (cellBg !== undefined && isLightHexColor(cellBg)) {
+          ctx.containerHasLightBg = true;
+        }
+        const prevCellDepth = ctx.tableCellDepth;
+        ctx.tableCellDepth += 1;
+        const content = cellHideMarkEmptyContent(cell) ? '' : renderBlocks(cell.blocks, ctx);
+        ctx.tableCellDepth = prevCellDepth;
+        ctx.containerHasLightBg = prevContainer;
+        return `<${cellTag}${cellClass}${colspan}${rowspan}${styleAttr(cellStyle)}>${content}</${cellTag}>`;
+      })
+      .join('');
+    const rowStyle: Record<string, string | undefined> = {};
+    if (row.heightPt !== undefined && row.heightPt > 0) {
+      if (row.heightRule === 'exact') {
+        rowStyle['height'] = pt(row.heightPt);
+        rowStyle['max-height'] = pt(row.heightPt);
+      } else {
+        rowStyle['height'] = pt(row.heightPt);
+      }
+    }
+    const rowClass =
+      ctx.showMarkup && row.revision?.kind === 'ins'
+        ? ' class="odv-tr-ins"'
+        : ctx.showMarkup && row.revision?.kind === 'del'
+          ? ' class="odv-tr-del"'
+          : '';
+    return `<tr${rowClass}${styleAttr(rowStyle)}>${cells}</tr>`;
+  };
+
+  const thead =
+    headerRows.length > 0
+      ? `<thead>${headerRows.map((r) => renderRow(r, 'th')).join('')}</thead>`
+      : '';
+  const tbody = `<tbody>${bodyRows.map((r) => renderRow(r, 'td')).join('')}</tbody>`;
+
+  const captionParts: string[] = [];
+  if (table.caption !== undefined && table.caption.trim() !== '') {
+    captionParts.push(table.caption.trim());
+  }
+  if (table.description !== undefined && table.description.trim() !== '') {
+    captionParts.push(table.description.trim());
+  }
+  const captionHtml =
+    captionParts.length > 0
+      ? `<caption class="odv-visually-hidden">${escapeHtml(captionParts.join(' — '))}</caption>`
+      : '';
+
+  const tableDir = table.bidiVisual === true ? ' dir="rtl"' : '';
+  return `<table class="odv-table"${tableDir}${styleAttr(tableStyle)}>${captionHtml}${colgroup}${thead}${tbody}</table>`;
+}
+
+export { renderTable, cellHideMarkEmptyContent };

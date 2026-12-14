@@ -24,10 +24,15 @@ import {
   type OfficeDocumentIR,
   type ParagraphBlock,
   type HyperlinkNode,
+  type ImageNode,
   type TableBlock,
   type TextRunNode,
 } from '@office-document-viewer/core';
-import { renderDocumentToHtml } from '@office-document-viewer/renderer';
+import {
+  OfficeDocumentViewerElement,
+  getBaseStylesheet,
+  renderDocumentToHtml,
+} from '@office-document-viewer/renderer';
 
 // The paginator is not a declared dependency of tools/validation, so it is imported from source.
 import * as paginatorSource from '../../../../packages/paginator/dist/index.js';
@@ -841,6 +846,59 @@ const IEEE_PAPER_DOCX = join(REPO_ROOT, 'tools/validation/corpus/academic/ieee-t
 const UCL_THESIS_DOCX = join(REPO_ROOT, 'tools/validation/corpus/academic/ucl-thesis-template.docx');
 const IEEE_ACCESS_DOCX = join(REPO_ROOT, 'tools/validation/corpus/academic/ieee-access-template.docx');
 const OFFICEDOWN_THESIS_DOCX = join(REPO_ROOT, 'tools/validation/corpus/academic/officedown-bookdown-thesis.docx');
+const NTU_DISSERTATION_DOCX = join(REPO_ROOT, 'tools/validation/corpus/academic/ntu-dissertation-bilingual.docx');
+
+const MC_VML_DOC_ATTRS =
+  ' xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:v="urn:schemas-microsoft-com:vml"';
+
+function chartCategoryXml(categories: readonly string[]): string {
+  return `<c:cat><c:strRef><c:f>S!A</c:f><c:strCache><c:ptCount val="${categories.length}"/>${categories
+    .map((c, i) => `<c:pt idx="${i}"><c:v>${escapeXml(c)}</c:v></c:pt>`)
+    .join('')}</c:strCache></c:strRef></c:cat>`;
+}
+
+function chartValuesXml(values: readonly number[]): string {
+  return `<c:val><c:numRef><c:f>S!B</c:f><c:numCache><c:ptCount val="${values.length}"/>${values
+    .map((v, i) => `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`)
+    .join('')}</c:numCache></c:numRef></c:val>`;
+}
+
+function chartSeriesXml(name: string, categories: readonly string[], values: readonly number[], extra = ''): string {
+  return `<c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:v>${escapeXml(name)}</c:v></c:tx>${chartCategoryXml(categories)}${chartValuesXml(values)}${extra}</c:ser>`;
+}
+
+function chartAxisTitleXml(title: string): string {
+  return `<c:title><c:tx><c:rich><a:bodyPr/><a:p><a:r><a:t>${escapeXml(title)}</a:t></a:r></a:p></c:rich></c:tx></c:title>`;
+}
+
+function chartAxesXml(xTitle: string, yTitle: string, valueNumFmt = ''): string {
+  const numFmt =
+    valueNumFmt !== ''
+      ? `<c:numFmt formatCode="${escapeXml(valueNumFmt)}" sourceLinked="0"/>`
+      : '';
+  return `<c:catAx><c:axId val="1"/>${xTitle !== '' ? chartAxisTitleXml(xTitle) : ''}</c:catAx><c:valAx><c:axId val="2"/>${yTitle !== '' ? chartAxisTitleXml(yTitle) : ''}${numFmt}</c:valAx>`;
+}
+
+function chartPlotSpaceWithAxes(plotInner: string, xTitle: string, yTitle: string, valueNumFmt = '', chartTail = ''): string {
+  const axes = chartAxesXml(xTitle, yTitle, valueNumFmt);
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<c:chart><c:plotArea><c:layout/>${plotInner}${axes}</c:plotArea>${chartTail}</c:chart></c:chartSpace>`;
+}
+
+function assertSvgWellFormed(html: string, assert: Assert, label: string): void {
+  assert(`${label}: inline SVG present`, html.includes('<svg'));
+  assert(`${label}: no NaN/Infinity in SVG`, !html.includes('NaN') && !html.includes('Infinity'));
+}
+
+function htmlXssViolation(html: string): string | undefined {
+  if (/<script/i.test(html)) return 'unescaped <script';
+  if (/\sonerror=/i.test(html)) return 'onerror= handler';
+  if (/\sonload=/i.test(html)) return 'onload= handler';
+  if (/<\/style>/i.test(html)) return 'raw </style>';
+  if (/\b(href|src)\s*=\s*"[^"]*javascript:/i.test(html)) return 'javascript: in href/src';
+  return undefined;
+}
 
 const DEFAULT_SECT_INNER =
   '<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/>';
@@ -1893,6 +1951,235 @@ function clauseOmmlBorderBoxPhant(assert: Assert): void {
 }
 
 // ---------------------------------------------------------------------------
+// Wave 27–28 clauses (69–75)
+// ---------------------------------------------------------------------------
+
+function intlNumLvl(fmt: string, start = 1): string {
+  return `<w:lvl w:ilvl="0"><w:start w:val="${start}"/><w:numFmt w:val="${fmt}"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/></w:lvl>`;
+}
+
+function clauseIntlNumberFormats(assert: Assert): void {
+  const numbering = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:numbering ${WML_NS}>
+<w:abstractNum w:abstractNumId="1">${intlNumLvl('hebrew1', 15)}</w:abstractNum>
+<w:abstractNum w:abstractNumId="2">${intlNumLvl('arabicAbjad')}</w:abstractNum>
+<w:abstractNum w:abstractNumId="3">${intlNumLvl('aiueo')}</w:abstractNum>
+<w:abstractNum w:abstractNumId="4">${intlNumLvl('iroha')}</w:abstractNum>
+<w:abstractNum w:abstractNumId="5">${intlNumLvl('japaneseCounting', 15)}</w:abstractNum>
+<w:abstractNum w:abstractNumId="6">${intlNumLvl('ideographTraditional')}</w:abstractNum>
+<w:abstractNum w:abstractNumId="7">${intlNumLvl('ganada')}</w:abstractNum>
+<w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num>
+<w:num w:numId="2"><w:abstractNumId w:val="2"/></w:num>
+<w:num w:numId="3"><w:abstractNumId w:val="3"/></w:num>
+<w:num w:numId="4"><w:abstractNumId w:val="4"/></w:num>
+<w:num w:numId="5"><w:abstractNumId w:val="5"/></w:num>
+<w:num w:numId="6"><w:abstractNumId w:val="6"/></w:num>
+<w:num w:numId="7"><w:abstractNumId w:val="7"/></w:num>
+</w:numbering>`;
+  const listP = (numId: number, text: string): string =>
+    `<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="${numId}"/></w:numPr></w:pPr><w:r><w:t>${text}</w:t></w:r></w:p>`;
+  const body =
+    listP(1, 'hebrew15') +
+    listP(1, 'hebrew16') +
+    listP(2, 'abjad') +
+    listP(3, 'aiueoItem') +
+    listP(4, 'irohaItem') +
+    listP(5, 'jpCount') +
+    listP(6, 'stem') +
+    listP(7, 'ganadaItem');
+  const doc = parseFlow(buildDocxFixture(body, { 'word/numbering.xml': numbering }, [['rIdNum', NUMBERING_TYPE, 'numbering.xml']]));
+  const marker = (text: string) => firstParagraph(doc, headerOf(text))?.list?.markerText;
+  assert('hebrew1 list marker 15 = טו', marker('hebrew15') === 'טו.', `got ${marker('hebrew15')}`);
+  assert('hebrew1 list marker 16 = טז', marker('hebrew16') === 'טז.', `got ${marker('hebrew16')}`);
+  assert('arabicAbjad marker أ', marker('abjad') === 'أ.', `got ${marker('abjad')}`);
+  assert('aiueo marker ア', marker('aiueoItem') === 'ア.', `got ${marker('aiueoItem')}`);
+  assert('iroha marker イ', marker('irohaItem') === 'イ.', `got ${marker('irohaItem')}`);
+  assert('japaneseCounting marker 十五', marker('jpCount') === '十五.', `got ${marker('jpCount')}`);
+  assert('ideographTraditional marker 甲', marker('stem') === '甲.', `got ${marker('stem')}`);
+  assert('ganada marker 가', marker('ganadaItem') === '가.', `got ${marker('ganadaItem')}`);
+  assertIrSound(doc, assert, 'intl numbering synthetic');
+
+  const ntu = parseFlow(readFileSync(NTU_DISSERTATION_DOCX));
+  assert('ntu-dissertation-bilingual.docx detectedScripts includes CJK', ntu.detectedScripts.includes('CJK'), ntu.detectedScripts.join(','));
+  assertIrSound(ntu, assert, 'ntu CJK scripts');
+}
+
+function clauseTextboxStyle(assert: Assert): void {
+  const wps =
+    `<w:p><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="2540000" cy="635000"/><wp:docPr id="1" name="tb"/>` +
+    `<a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:spPr>` +
+    `<a:xfrm><a:off x="0" y="0"/><a:ext cx="2540000" cy="635000"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst/></a:prstGeom>` +
+    `<a:solidFill><a:srgbClr val="FFF2CC"/></a:solidFill><a:ln w="25400"><a:solidFill><a:srgbClr val="C00000"/></a:solidFill></a:ln>` +
+    `</wps:spPr><wps:txbx><w:txbxContent>` +
+    `<w:p><w:r><w:t>BoxOne</w:t></w:r></w:p><w:p><w:r><w:t>BoxTwo</w:t></w:r></w:p>` +
+    `</w:txbxContent></wps:txbx><wps:bodyPr lIns="127000" tIns="63500" rIns="127000" bIns="63500"/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice></mc:AlternateContent></w:r></w:p>`;
+  const vml =
+    `<w:p><w:r><w:pict><v:roundrect fillcolor="#ffeecc" strokecolor="#336699" strokeweight="2pt"><v:textbox><w:txbxContent>` +
+    `<w:p><w:r><w:t>VmlBox</w:t></w:r></w:p></w:txbxContent></v:textbox></v:roundrect></w:pict></w:r></w:p>`;
+  const doc = parseFlow(buildDocxFixture(wps + vml, {}, [], MC_VML_DOC_ATTRS));
+  const p1 = firstParagraph(doc, headerOf('BoxOne'));
+  const p2 = firstParagraph(doc, headerOf('BoxTwo'));
+  assert('wps textboxFrame on first paragraph', p1?.textboxFrame !== undefined);
+  assert('wps paragraphs share textboxFrame id', p1?.textboxFrame?.id === p2?.textboxFrame?.id);
+  assert('roundRect border radius parsed', (p1?.textboxFrame?.borderRadiusPt ?? 0) > 0);
+  assert('VML roundrect text preserved', bodyText(doc).includes('VmlBox'));
+  const { html, css } = renderDocumentToHtml(doc, { mode: 'reflow' });
+  const asides = html.match(/<aside class="odv-textbox"[\s\S]*?<\/aside>/g) ?? [];
+  const wpsAside = asides.find((a) => a.includes('BoxOne') && a.includes('BoxTwo'));
+  assert('wps paragraphs grouped in one odv-textbox aside', wpsAside !== undefined, `aside count=${asides.length}`);
+  assert('VML textbox uses odv-textbox aside', asides.some((a) => a.includes('VmlBox')));
+  assert('textbox fill/border CSS in HTML', html.includes('background-color: #fff2cc') && html.includes('#c00000'));
+  assert('textbox padding in HTML', html.includes('padding:') && html.includes('pt'));
+  assert('stylesheet defines .odv-textbox', css.includes('.odv-textbox'));
+  assertIrSound(doc, assert, 'textbox style');
+}
+
+function clauseWrapTight(assert: Assert): void {
+  const anchored =
+    `<w:p><w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="1" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">` +
+    `<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:align>left</wp:align></wp:positionH>` +
+    `<wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="914400" cy="914400"/>` +
+    `<wp:wrapTight wrapText="bothSides"><wp:wrapPolygon edited="0"><wp:start x="0" y="0"/></wp:wrapPolygon></wp:wrapTight>` +
+    `<wp:docPr id="8" name="Tight" descr="Tight float"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">` +
+    `<pic:pic><pic:nvPicPr><pic:cNvPr id="8" name="t.png" descr="Tight float"/><pic:cNvPicPr/></pic:nvPicPr>` +
+    `<pic:blipFill><a:blip r:embed="rIdImgTight"/></pic:blipFill><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>`;
+  const doc = parseFlow(
+    buildDocxFixture(anchored, { 'word/media/tight.png': TINY_PNG }, [['rIdImgTight', IMAGE_TYPE, 'media/tight.png']], MC_VML_DOC_ATTRS),
+  );
+  const img = allInlines(doc).find((n): n is ImageNode => n.kind === 'image');
+  assert('floating image parsed', img !== undefined);
+  assert('layout.wrap === tight', img?.layout?.wrap === 'tight', JSON.stringify(img?.layout));
+  const { html, css } = renderDocumentToHtml(doc, { mode: 'reflow' });
+  assert('renderer odv-image-tight class', html.includes('odv-image-tight'));
+  assert('shape-outside margin-box in CSS', css.includes('shape-outside: margin-box') || getBaseStylesheet('light').includes('shape-outside: margin-box'));
+  assertIrSound(doc, assert, 'wrapTight');
+}
+
+function clauseChartStacked(assert: Assert): void {
+  const cats = ['Q1', 'Q2'] as const;
+  const barStacked =
+    `<c:barChart><c:barDir val="col"/><c:grouping val="stacked"/>` +
+    `${chartSeriesXml('A', cats, [10, 5])}${chartSeriesXml('B', cats, [15, 8])}<c:axId val="1"/><c:axId val="2"/></c:barChart>`;
+  const barPct =
+    `<c:barChart><c:barDir val="bar"/><c:grouping val="percentStacked"/>` +
+    `${chartSeriesXml('S1', cats, [25, 50])}${chartSeriesXml('S2', cats, [75, 50])}<c:axId val="1"/><c:axId val="2"/></c:barChart>`;
+  const areaStacked =
+    `<c:areaChart><c:grouping val="stacked"/>` +
+    `${chartSeriesXml('Area', cats, [3, 7])}<c:axId val="1"/><c:axId val="2"/></c:areaChart>`;
+  const parts = {
+    'word/charts/chart-stack-col.xml': chartPlotSpaceWithAxes(barStacked, '', '', '0%'),
+    'word/charts/chart-stack-bar.xml': chartPlotSpaceWithAxes(barPct, '', 'Share', '0%'),
+    'word/charts/chart-stack-area.xml': chartPlotSpaceWithAxes(areaStacked, 'Period', 'Units', '$#,##0'),
+  };
+  const doc = parseFlow(
+    buildDocxFixture(chartBody(['rIdSt1', 'rIdSt2', 'rIdSt3']), parts, [
+      ['rIdSt1', CHART_TYPE, 'charts/chart-stack-col.xml'],
+      ['rIdSt2', CHART_TYPE, 'charts/chart-stack-bar.xml'],
+      ['rIdSt3', CHART_TYPE, 'charts/chart-stack-area.xml'],
+    ]),
+  );
+  const charts = allInlines(doc).filter((n) => n.kind === 'chart');
+  assert('three stacked charts parsed', charts.length === 3);
+  assert('column chart grouping stacked', charts[0]?.kind === 'chart' && charts[0].grouping === 'stacked');
+  assert('bar chart grouping percentStacked', charts[1]?.kind === 'chart' && charts[1].grouping === 'percentStacked');
+  assert('area chart chartKind area', charts[2]?.kind === 'chart' && charts[2].chartKind === 'area');
+  assert('value format 0% on column chart', charts[0]?.kind === 'chart' && charts[0].valueFormat === '0%');
+  assert('value format $#,##0 on area chart', charts[2]?.kind === 'chart' && charts[2].valueFormat === '$#,##0');
+  const html = renderHtml(doc);
+  assertSvgWellFormed(html, assert, 'stacked charts');
+  assert('percent stacked tick shows 0%', html.includes('>0%<') || html.includes('>0%</'));
+  assertIrSound(doc, assert, 'ChartML stacked');
+}
+
+function clauseChartAxesLegend(assert: Assert): void {
+  const barPlot =
+    `<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>${chartSeriesXml('Series', ['A', 'B'], [4, 6])}<c:axId val="1"/><c:axId val="2"/></c:barChart>`;
+  const legend = (pos: string): string => `<c:legend><c:legendPos val="${pos}"/></c:legend>`;
+  const chartParts: readonly (readonly [string, string])[] = [
+    ['chart-axis.xml', chartPlotSpaceWithAxes(barPlot, 'Category axis', 'Value axis')],
+    ['chart-leg-top.xml', chartPlotSpaceWithAxes(barPlot, '', '', '', legend('t'))],
+    ['chart-leg-bottom.xml', chartPlotSpaceWithAxes(barPlot, '', '', '', legend('b'))],
+    ['chart-leg-left.xml', chartPlotSpaceWithAxes(barPlot, '', '', '', legend('l'))],
+    ['chart-leg-right.xml', chartPlotSpaceWithAxes(barPlot, '', '', '', legend('r'))],
+    ['chart-leg-none.xml', chartPlotSpaceWithAxes(barPlot, '', '', '', '<c:legend><c:delete val="1"/></c:legend>')],
+  ];
+  const rids = ['rIdAx', 'rIdLt', 'rIdLb', 'rIdLl', 'rIdLr', 'rIdLn'] as const;
+  const parts = Object.fromEntries(chartParts.map(([name, xml]) => [`word/charts/${name}`, xml]));
+  const doc = parseFlow(
+    buildDocxFixture(
+      chartBody([...rids]),
+      parts,
+      rids.map((id, i) => [id, CHART_TYPE, `charts/${chartParts[i]![0]}`] as const),
+    ),
+  );
+  const charts = allInlines(doc).filter((n) => n.kind === 'chart');
+  assert('six chart variants parsed', charts.length === 6);
+  const titled = charts[0];
+  assert('xAxisTitle parsed', titled?.kind === 'chart' && titled.xAxisTitle === 'Category axis');
+  assert('yAxisTitle parsed', titled?.kind === 'chart' && titled.yAxisTitle === 'Value axis');
+  assert('legend top', charts[1]?.kind === 'chart' && charts[1].legendPosition === 'top');
+  assert('legend bottom', charts[2]?.kind === 'chart' && charts[2].legendPosition === 'bottom');
+  assert('legend left', charts[3]?.kind === 'chart' && charts[3].legendPosition === 'left');
+  assert('legend right', charts[4]?.kind === 'chart' && charts[4].legendPosition === 'right');
+  assert('legend none when deleted', charts[5]?.kind === 'chart' && charts[5].legendPosition === 'none');
+  const html = renderHtml(doc);
+  assert('axis title CSS class in SVG', html.includes('odv-chart-axis-title'));
+  assert('axis title text rendered', html.includes('Category axis') && html.includes('Value axis'));
+  assert('legend rendered when top', html.includes('odv-chart-legend'));
+  assertIrSound(doc, assert, 'ChartML axes/legend');
+}
+
+function clauseChartErrCombo(assert: Assert): void {
+  const errSer =
+    chartSeriesXml('Measured', ['T1'], [50], '<c:errBars><c:errBarType val="both"/><c:errValType val="fixedVal"/><c:val val="5"/></c:errBars>');
+  const barPlot = `<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>${errSer}<c:axId val="1"/><c:axId val="2"/></c:barChart>`;
+  const comboPlot =
+    `<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>${chartSeriesXml('Bars', ['A', 'B', 'C'], [1, 2, 3])}<c:axId val="1"/><c:axId val="2"/></c:barChart>` +
+    `<c:lineChart><c:grouping val="standard"/>${chartSeriesXml('Line', ['A', 'B', 'C'], [3, 2, 1], '<c:errBars><c:errValType val="percentage"/><c:val val="10"/></c:errBars>')}<c:axId val="1"/><c:axId val="2"/></c:lineChart>`;
+  const doc = parseFlow(
+    buildDocxFixture(chartBody(['rIdErr', 'rIdCombo']), {
+      'word/charts/chart-err.xml': chartPlotSpaceWithAxes(barPlot, '', ''),
+      'word/charts/chart-combo.xml': chartPlotSpaceWithAxes(comboPlot, '', ''),
+    }, [
+      ['rIdErr', CHART_TYPE, 'charts/chart-err.xml'],
+      ['rIdCombo', CHART_TYPE, 'charts/chart-combo.xml'],
+    ]),
+  );
+  const charts = allInlines(doc).filter((n) => n.kind === 'chart');
+  const errChart = charts[0];
+  const combo = charts[1];
+  assert('error bars on primary series', errChart?.kind === 'chart' && errChart.series[0]?.errorBars?.[0] === 5);
+  assert('combo secondarySeries line overlay', combo?.kind === 'chart' && combo.secondaryChartKind === 'line');
+  assert('combo secondary series values', combo?.kind === 'chart' && combo.secondarySeries?.[0]?.name === 'Line');
+  const html = renderHtml(doc);
+  assert('error bar SVG class', html.includes('odv-chart-error-bar'));
+  assert('combo line polyline present', html.includes('<polyline'));
+  assertSvgWellFormed(html, assert, 'err/combo charts');
+  assertIrSound(doc, assert, 'ChartML err/combo');
+}
+
+function clauseRendererXssVirtual(assert: Assert): void {
+  const hostile =
+    `<w:p><w:r><w:t>&lt;script&gt;alert(1)&lt;/script&gt;</w:t></w:r></w:p>` +
+    `<w:p><w:r><w:t>&lt;/style&gt;&lt;script&gt;evil&lt;/script&gt;</w:t></w:r></w:p>` +
+    `<w:p><w:r><w:t>&lt;img src=x onerror=alert(1)&gt;</w:t></w:r></w:p>` +
+    `<w:p><w:hyperlink r:id="rIdJs"><w:r><w:t>js</w:t></w:r></w:hyperlink></w:p>`;
+  const doc = parseFlow(
+    buildDocxFixture(hostile, {}, [['rIdJs', HYPERLINK_TYPE, 'javascript:alert(1)', 'External']]),
+  );
+  const html = renderHtml(doc);
+  const violation = htmlXssViolation(html);
+  assert('rendered HTML has no XSS vectors', violation === undefined, violation);
+  assert('script literal escaped', html.includes('&lt;script') && !/<script[^>]*>alert/i.test(html));
+  assert('onerror neutralized in text', !/\sonerror=/i.test(html));
+  const sheet = getBaseStylesheet('light');
+  assert('.odv-page content-visibility auto on screen', sheet.includes('content-visibility: auto') && sheet.includes('.odv-page'));
+  assert('.odv-page print override visible', /\@media print[\s\S]*\.odv-page[\s\S]*content-visibility:\s*visible/.test(sheet));
+  assert('OfficeDocumentViewerElement exported', typeof OfficeDocumentViewerElement === 'function');
+  assertIrSound(doc, assert, 'renderer XSS/virtual');
+}
+
+// ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
 
@@ -1974,6 +2261,48 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
     specRef: 'ECMA-376 Part 1 §22.1.2.11 / §22.1.2.81',
     title: 'm:borderBox side-hide classes & m:phant visibility / fallbackText',
     run: clauseOmmlBorderBoxPhant,
+  },
+  {
+    id: 'WML-§17.18.59.Intl',
+    specRef: 'ECMA-376 Part 1 §17.18.59',
+    title: 'International ST_NumberFormat (hebrew1, arabicAbjad, aiueo, iroha, japaneseCounting, ideographTraditional, ganada) + ntu-dissertation CJK scripts',
+    run: clauseIntlNumberFormats,
+  },
+  {
+    id: 'DML-§20.4.TextboxStyle',
+    specRef: 'ECMA-376 Part 1 §20.4',
+    title: 'Styled wps:wsp / VML textboxes grouped into odv-textbox with fill, border, radius, padding',
+    run: clauseTextboxStyle,
+  },
+  {
+    id: 'DML-§20.4.WrapTight',
+    specRef: 'ECMA-376 Part 1 §20.4',
+    title: 'wp:wrapTight floating images → layout.wrap tight & odv-image-tight CSS',
+    run: clauseWrapTight,
+  },
+  {
+    id: 'ChartML-§21.2.Stacked',
+    specRef: 'ECMA-376 Part 1 §21.2',
+    title: 'Stacked / percentStacked column, bar, area charts and c:numFmt tick labels in SVG',
+    run: clauseChartStacked,
+  },
+  {
+    id: 'ChartML-§21.2.AxesLegend',
+    specRef: 'ECMA-376 Part 1 §21.2',
+    title: 'Chart axis titles, legend positions (top/bottom/left/right/none)',
+    run: clauseChartAxesLegend,
+  },
+  {
+    id: 'ChartML-§21.2.ErrCombo',
+    specRef: 'ECMA-376 Part 1 §21.2',
+    title: 'c:errBars symmetric bars and bar+line combo secondarySeries overlay',
+    run: clauseChartErrCombo,
+  },
+  {
+    id: 'Renderer-XSS-Virtual',
+    specRef: 'ODV renderer hardening',
+    title: 'End-to-end XSS invariance, odv-page content-visibility, OfficeDocumentViewerElement export',
+    run: clauseRendererXssVirtual,
   },
 ];
 

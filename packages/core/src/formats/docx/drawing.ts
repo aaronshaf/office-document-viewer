@@ -95,11 +95,15 @@ export function parseSrcRectCrop(blipFill: XmlElement | undefined): ImageNode['c
 
 /** Wrap mode and horizontal alignment of a `wp:anchor` (undefined when it carries neither). */
 function parseAnchorLayout(anchor: XmlElement): ImageNode['layout'] | undefined {
-  let wrap: 'inline' | 'square' | 'topAndBottom' | undefined;
+  let wrap: 'inline' | 'square' | 'tight' | 'topAndBottom' | undefined;
   for (const child of anchor.children) {
     if (child.type !== 'element' || child.ns !== NS.wp) continue;
-    if (child.localName === 'wrapSquare' || child.localName === 'wrapTight' || child.localName === 'wrapThrough') {
+    if (child.localName === 'wrapSquare') {
       wrap = 'square';
+      break;
+    }
+    if (child.localName === 'wrapTight' || child.localName === 'wrapThrough') {
+      wrap = 'tight';
       break;
     }
     if (child.localName === 'wrapTopAndBottom') {
@@ -156,8 +160,8 @@ function parseChartDrawing(chartRef: XmlElement, container: XmlElement | undefin
     ctx.diagnostics.warn('UNSUPPORTED_DRAWING', ctx.partPath, 'Unsupported drawing content (chart type)', 'w:drawing');
     return undefined;
   }
-  if (parsed.kinds.length > 1) {
-    ctx.diagnostics.info('CHART_COMBO_SIMPLIFIED', ctx.partPath, `Combo chart (${parsed.kinds.join(' + ')}) is shown as a single ${parsed.kinds[0]} chart`, 'c:plotArea');
+  if (parsed.kinds.length > 2) {
+    ctx.diagnostics.info('CHART_COMBO_SIMPLIFIED', ctx.partPath, `Combo chart (${parsed.kinds.join(' + ')}) is shown as ${parsed.kinds[0]} plus one overlay chart type`, 'c:plotArea');
   }
   return parsed.node;
 }

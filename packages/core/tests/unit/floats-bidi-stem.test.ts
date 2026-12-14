@@ -108,9 +108,9 @@ describe('wp:anchor floating-figure layout', () => {
     expect(doc.diagnostics.filter((d) => d.severity !== 'info')).toEqual([]);
   });
 
-  it.each(['wrapTight', 'wrapThrough'])('%s maps to square wrapping', (wrapEl) => {
+  it.each(['wrapTight', 'wrapThrough'])('%s maps to tight wrapping', (wrapEl) => {
     const doc = makeDocx(drawing('anchor', `${posH('left')}${posV}<wp:${wrapEl} wrapText="bothSides"><wp:wrapPolygon edited="0"><wp:start x="0" y="0"/></wp:wrapPolygon></wp:${wrapEl}>`));
-    expect(images(doc)[0]!.layout).toEqual({ wrap: 'square', align: 'left' });
+    expect(images(doc)[0]!.layout).toEqual({ wrap: 'tight', align: 'left' });
   });
 
   it('wrapTopAndBottom without an alignment has no align', () => {

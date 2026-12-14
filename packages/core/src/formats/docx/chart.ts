@@ -136,8 +136,8 @@ function seriesColor(ser: XmlElement, theme: Theme | undefined): string | undefi
   return toHexColor(fill ?? line);
 }
 
-function chartTitle(chart: XmlElement): string | undefined {
-  const title = cChild(chart, 'title');
+/** Text of a `c:title` (rich text paragraphs joined by a space, else the cached string reference). */
+function titleText(title: XmlElement | undefined): string | undefined {
   const tx = cChild(title, 'tx');
   if (tx === undefined) return undefined;
   const rich = cChild(tx, 'rich');
@@ -165,10 +165,67 @@ function chartTitle(chart: XmlElement): string | undefined {
   return cached;
 }
 
+function chartTitle(chart: XmlElement): string | undefined {
+  return titleText(cChild(chart, 'title'));
+}
+
+/** `c:grouping/@val` (§21.2.2.76) of a plot chart element; only the stacked modes are reported. */
+function groupingOf(el: XmlElement): ChartNode['grouping'] {
+  const val = getAttr(cChild(el, 'grouping'), null, 'val');
+  return val === 'stacked' || val === 'percentStacked' ? val : undefined;
+}
+
+const LEGEND_POSITIONS: Readonly<Record<string, NonNullable<ChartNode['legendPosition']>>> = {
+  t: 'top',
+  b: 'bottom',
+  l: 'left',
+  r: 'right',
+  tr: 'right',
+};
+
+/** `c:legend` (§21.2.2.93): an explicit position, or `none` when the legend is deleted. */
+function legendPositionOf(chart: XmlElement): ChartNode['legendPosition'] {
+  const legend = cChild(chart, 'legend');
+  if (legend === undefined) return undefined;
+  if (chartBool(cChild(legend, 'delete'))) return 'none';
+  const pos = getAttr(cChild(legend, 'legendPos'), null, 'val');
+  return pos !== undefined && Object.hasOwn(LEGEND_POSITIONS, pos) ? LEGEND_POSITIONS[pos] : undefined;
+}
+
+/** Category and value axis (`c:catAx`/`c:dateAx`/`c:serAx` vs `c:valAx`), x-then-y for scatter's two value axes. */
+function axesOf(plotArea: XmlElement): { x: XmlElement | undefined; y: XmlElement | undefined } {
+  const catAx = cChild(plotArea, 'catAx') ?? cChild(plotArea, 'dateAx');
+  const valAxes = childElements(plotArea, NS.c, 'valAx');
+  if (catAx !== undefined) return { x: catAx, y: valAxes[0] };
+  return valAxes.length > 1 ? { x: valAxes[0], y: valAxes[1] } : { x: undefined, y: valAxes[0] };
+}
+
+/** `c:errBars` (§21.2.2.58) as per-point magnitudes aligned to `values`; `undefined` when absent or all zero. */
+function errorBarsOf(ser: XmlElement, values: readonly number[]): number[] | undefined {
+  const bars = childElements(ser, NS.c, 'errBars').find((b) => getAttr(cChild(b, 'errDir'), null, 'val') !== 'x');
+  if (bars === undefined) return undefined;
+  const type = getAttr(cChild(bars, 'errValType'), null, 'val');
+  const amount = Number(getAttr(cChild(bars, 'val'), null, 'val'));
+  let out: number[] | undefined;
+  if (type === 'fixedVal') {
+    if (Number.isFinite(amount) && amount > 0) out = values.map(() => amount);
+  } else if (type === 'percentage') {
+    if (Number.isFinite(amount) && amount > 0) out = values.map((v) => (Math.abs(v) * amount) / 100);
+  } else if (type === 'cust') {
+    const plus = readNumbers(cChild(bars, 'plus'));
+    const raw = plus.length > 0 ? plus : readNumbers(cChild(bars, 'minus'));
+    const mags = raw.map((n) => (Number.isFinite(n) ? Math.abs(n) : 0));
+    while (mags.length < values.length) mags.push(0);
+    out = mags.slice(0, Math.max(values.length, 0));
+  }
+  return out !== undefined && out.some((n) => n > 0) ? out : undefined;
+}
+
 /**
  * Parses a ChartML part (`c:chartSpace`) into a `ChartNode` from the cached series data.
  * Returns `undefined` for malformed XML or chart types without a mapped `ChartKind`.
- * Combo charts keep the first chart type and merge the series of every recognized chart element.
+ * Combo charts keep the first chart type's series as `series`; the series of the other chart types become `secondarySeries`
+ * (typed by the second distinct chart type).
  */
 export function parseChartPartDetailed(xml: string, theme: Theme | undefined, meta: ChartMeta): ParsedChart | undefined {
   let root: XmlElement;
@@ -183,6 +240,9 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
 
   const kinds: ChartKind[] = [];
   const series: ChartSeries[] = [];
+  const secondarySeries: ChartSeries[] = [];
+  let seriesCount = 0;
+  let grouping: ChartNode['grouping'];
   let categories: string[] | undefined;
   let showDataLabels = false;
 
@@ -193,10 +253,13 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
     const kind: ChartKind =
       mapped === 'bar-or-column' ? (getAttr(cChild(el, 'barDir'), null, 'val') === 'bar' ? 'bar' : 'column') : mapped;
     if (!kinds.includes(kind)) kinds.push(kind);
+    if (kinds.length === 1 && grouping === undefined) grouping = groupingOf(el);
+    // Series of the first chart type are primary; every other chart type in the plot area is the combo overlay.
+    const target = kind === kinds[0] ? series : secondarySeries;
     if (dLblsShowValues(cChild(el, 'dLbls'))) showDataLabels = true;
 
     for (const ser of childElements(el, NS.c, 'ser')) {
-      const index = series.length;
+      const index = seriesCount++;
       if (dLblsShowValues(cChild(ser, 'dLbls'))) showDataLabels = true;
       const isScatter = kind === 'scatter';
       const values = readNumbers(cChild(ser, 'val') ?? cChild(ser, 'yVal'));
@@ -210,11 +273,13 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
         categories = cats;
       }
       const color = seriesColor(ser, theme);
-      series.push({
+      const errorBars = errorBarsOf(ser, values);
+      target.push({
         name: seriesName(ser, index),
         values,
         ...(isScatter && xValues.length > 0 ? { xValues } : {}),
         ...(color !== undefined ? { color } : {}),
+        ...(errorBars !== undefined ? { errorBars } : {}),
       });
     }
   }
@@ -223,6 +288,13 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
 
   const title = chartTitle(chart) ?? (meta.title !== undefined && meta.title !== '' ? meta.title : undefined);
   const alt = meta.alt !== undefined && meta.alt !== '' ? meta.alt : (title ?? 'Chart');
+  const legendPosition = legendPositionOf(chart);
+  const axes = axesOf(plotArea);
+  const xAxisTitle = titleText(cChild(axes.x, 'title'));
+  const yAxisTitle = titleText(cChild(axes.y, 'title'));
+  const formatCode = getAttr(cChild(axes.y, 'numFmt'), null, 'formatCode')?.trim();
+  const valueFormat = formatCode === undefined || formatCode === '' || formatCode.toLowerCase() === 'general' ? undefined : formatCode;
+  const secondaryKind = kinds[1];
   return {
     kinds,
     node: {
@@ -232,6 +304,12 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
       categories: categories ?? [],
       series,
       ...(showDataLabels ? { showDataLabels: true } : {}),
+      ...(grouping !== undefined ? { grouping } : {}),
+      ...(legendPosition !== undefined ? { legendPosition } : {}),
+      ...(xAxisTitle !== undefined ? { xAxisTitle } : {}),
+      ...(yAxisTitle !== undefined ? { yAxisTitle } : {}),
+      ...(valueFormat !== undefined ? { valueFormat } : {}),
+      ...(secondaryKind !== undefined && secondarySeries.length > 0 ? { secondarySeries, secondaryChartKind: secondaryKind } : {}),
       ...(meta.widthPt !== undefined ? { widthPt: meta.widthPt } : {}),
       ...(meta.heightPt !== undefined ? { heightPt: meta.heightPt } : {}),
       alt,

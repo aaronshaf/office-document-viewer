@@ -9,6 +9,12 @@ import {
 import { buildFontPlan } from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
 import { formatApaCitation, formatBibTeX } from '../lib/citation';
+import {
+  extractDocumentReferences,
+  referencesToBibTeX,
+  referencesToCslJson,
+  referencesToRIS,
+} from '../lib/references';
 
 /** Writes text to the clipboard, falling back to a hidden textarea when the async API is unavailable. */
 async function writeClipboard(text: string): Promise<void> {
@@ -268,6 +274,21 @@ export function Inspector({
     }, 2000);
   }, []);
 
+  const references = useMemo(() => extractDocumentReferences(doc), [doc]);
+
+  const downloadReferences = useCallback(
+    (content: string, extension: string, mime: string) => {
+      const blob = new Blob([content], { type: `${mime};charset=utf-8` });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `${safeExportBasename(documentTitle)}-references.${extension}`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    },
+    [documentTitle],
+  );
+
   const downloadMarkdown = useCallback(() => {
     if (markdownForExport === null) {
       return;
@@ -392,6 +413,77 @@ export function Inspector({
             </dl>
           </div>
         </>
+      )}
+
+      {references.length > 0 && (
+        <div className={styles.inspectorSection} data-testid="references-ledger">
+          <h2 className={styles.sectionTitle}>References ({references.length})</h2>
+          <ul className={styles.referenceList} aria-label="Extracted references">
+            {references.map((ref) => (
+              <li key={ref.id} className={styles.referenceItem}>
+                <span className={styles.referenceTitle}>{ref.title}</span>
+                <a
+                  className={styles.referenceLink}
+                  href={ref.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {ref.doi === undefined ? ref.url : `doi:${ref.doi}`}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <div className={styles.referenceActions}>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.buttonSecondary}`}
+              data-testid="copy-references-bibtex"
+              onClick={() => {
+                void copyCitation(referencesToBibTeX(references), 'Copied BibTeX references');
+              }}
+            >
+              Copy BibTeX
+            </button>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.buttonSecondary}`}
+              data-testid="download-references-bib"
+              onClick={() => {
+                downloadReferences(referencesToBibTeX(references), 'bib', 'application/x-bibtex');
+              }}
+            >
+              .bib
+            </button>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.buttonSecondary}`}
+              data-testid="download-references-ris"
+              onClick={() => {
+                downloadReferences(
+                  referencesToRIS(references),
+                  'ris',
+                  'application/x-research-info-systems',
+                );
+              }}
+            >
+              .ris
+            </button>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.buttonSecondary}`}
+              data-testid="download-references-csl"
+              onClick={() => {
+                downloadReferences(
+                  referencesToCslJson(references),
+                  'json',
+                  'application/vnd.citationstyles.csl+json',
+                );
+              }}
+            >
+              CSL-JSON
+            </button>
+          </div>
+        </div>
       )}
 
       <div className={styles.inspectorSection}>

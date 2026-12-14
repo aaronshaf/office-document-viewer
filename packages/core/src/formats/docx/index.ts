@@ -448,6 +448,9 @@ function collectText(blocks: readonly BlockNode[] | undefined, detector: ScriptD
       else if (n.kind === 'ruby') {
         inline(n.base);
         detector.add(n.annotation);
+      } else if (n.kind === 'image') {
+        detector.add(n.alt);
+        if (n.title !== undefined) detector.add(n.title);
       } else if (n.kind === 'chart') {
         if (n.title !== undefined) detector.add(n.title);
         for (const c of n.categories) detector.add(c);

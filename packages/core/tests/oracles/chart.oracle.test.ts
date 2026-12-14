@@ -517,14 +517,18 @@ function expectedChart(plan: ChartPlan): Expected | undefined {
   if (plan.root === 'decoyOnly' || !plan.plotArea) return undefined;
   const kinds: string[] = [];
   const series: Array<Record<string, unknown>> = [];
+  const secondary: Array<Record<string, unknown>> = [];
+  let position = 0;
   let categories: string[] | undefined;
   let showDataLabels = false;
   for (const g of plan.groups) {
     const kind = kindOf(g.elem, g.barDir);
     if (!kinds.includes(kind)) kinds.push(kind);
     if (dLblsShown(g.dLbls)) showDataLabels = true;
+    // Series of the first chart type are primary; any other chart type is the combo overlay.
+    const target = kind === kinds[0] ? series : secondary;
     for (const s of g.series) {
-      const position = series.length;
+      const here = position++;
       if (dLblsShown(s.dLbls)) showDataLabels = true;
       const scatter = kind === 'scatter';
       const values = dense(holderPoints(s.val ?? s.yVal), numberOf, 0);
@@ -536,8 +540,8 @@ function expectedChart(plan: ChartPlan): Expected | undefined {
       }
       const cached = s.name?.strRef !== undefined && s.name.strRef.cache ? dense(s.name.strRef.pts, textOf, '').find((t) => t !== '') : undefined;
       const direct = s.name?.v === undefined ? '' : s.name.v.trim();
-      const name = s.name === undefined ? `Series ${position + 1}` : (cached ?? (direct !== '' ? direct : `Series ${position + 1}`));
-      series.push({
+      const name = s.name === undefined ? `Series ${here + 1}` : (cached ?? (direct !== '' ? direct : `Series ${here + 1}`));
+      target.push({
         name,
         values,
         xValues: scatter && xValues.length > 0 ? xValues : undefined,
@@ -557,6 +561,8 @@ function expectedChart(plan: ChartPlan): Expected | undefined {
       title,
       categories: categories ?? [],
       series,
+      secondarySeries: secondary.length > 0 ? secondary : undefined,
+      secondaryChartKind: secondary.length > 0 ? kinds[1] : undefined,
       showDataLabels: showDataLabels ? true : undefined,
       widthPt: plan.meta.widthPt,
       heightPt: plan.meta.heightPt,
@@ -632,7 +638,7 @@ oracleProperty({
   ],
   law: {
     statement:
-      'parseChartPartDetailed reads a ChartML part into a ChartNode from its cached data: the 11 chart elements map to column / bar (c:barDir "bar" only) / line / pie / doughnut / area / scatter with the first one as chartKind and every distinct kind listed in order (combo charts merge all series); categories come from the first series only (strRef / numRef / strLit / numLit / multiLvlStrRef first level, in that priority; scatter falls back to xVal); values come from c:val else c:yVal with each c:pt placed at its idx (an invalid idx takes the next position, positions at or above 10 000 are dropped, gaps and missing c:v become 0 or ""), non-numeric text becoming 0; scatter series keep non-empty xValues; names come from the cached strRef text, else the direct c:v, else "Series N"; colors are #rrggbb from the solid fill (alpha dropped, scheme colors via the theme), else the line fill; the title is the rich text paragraphs joined by a space, else the cached strRef text, else the part meta title; alt is the meta alt, else the title, else "Chart"; data labels are on when a group or series c:dLbls shows values or percentages and is not deleted; elements in foreign namespaces and unknown chart-namespace names (including Object.prototype names) are ignored; malformed XML, a missing plot area or no recognised chart element give undefined; parseChartPart is the node of parseChartPartDetailed.',
+      'parseChartPartDetailed reads a ChartML part into a ChartNode from its cached data: the 11 chart elements map to column / bar (c:barDir "bar" only) / line / pie / doughnut / area / scatter with the first one as chartKind and every distinct kind listed in order (combo charts: series of the first kind are primary, series of every other kind become secondarySeries typed by the second kind); categories come from the first series only (strRef / numRef / strLit / numLit / multiLvlStrRef first level, in that priority; scatter falls back to xVal); values come from c:val else c:yVal with each c:pt placed at its idx (an invalid idx takes the next position, positions at or above 10 000 are dropped, gaps and missing c:v become 0 or ""), non-numeric text becoming 0; scatter series keep non-empty xValues; names come from the cached strRef text, else the direct c:v, else "Series N"; colors are #rrggbb from the solid fill (alpha dropped, scheme colors via the theme), else the line fill; the title is the rich text paragraphs joined by a space, else the cached strRef text, else the part meta title; alt is the meta alt, else the title, else "Chart"; data labels are on when a group or series c:dLbls shows values or percentages and is not deleted; elements in foreign namespaces and unknown chart-namespace names (including Object.prototype names) are ignored; malformed XML, a missing plot area or no recognised chart element give undefined; parseChartPart is the node of parseChartPartDetailed.',
     authority: 'ECMA-376 Part 1 §21.2 DrawingML Charts: §21.2.2 (c:ser, c:cat, c:val, c:xVal, c:yVal, c:tx, c:pt idx, c:dLbls, c:barDir, c:title), §21.2.2.* CT_Boolean; §20.1.2.3 colors',
     limits: 'Up to three groups of up to three series with up to five cached points each, 11 element types, five idx spellings class, five numeric spelling classes; colors from a pool of exactly-round-tripping hex values and a four-color theme; no gradient fills, no color transforms other than alpha.',
   },
@@ -704,20 +710,20 @@ const NAMED: readonly NamedChart[] = [
     }),
   ),
   {
-    label: 'a combo of bar and line keeps the first kind as chartKind, lists both kinds and merges series with global Series N names',
+    label: 'a combo of bar and line keeps the first kind as chartKind, lists both kinds and moves the line series to secondarySeries with global Series N names',
     xml: plot(
       `<c:barChart><c:barDir val="col"/>${ser(`${cats('A', 'B')}${nums('val', 1, 2)}`)}</c:barChart><c:lineChart>${ser(`${cats('X', 'Y')}${nums('val', 3, 4)}`)}${ser(`${tx('Named')}${nums('val', 5, 6)}`)}</c:lineChart>`,
     ),
     theme: false,
     meta: NO_META,
-    expected: want(['column', 'line'], node('column', { categories: ['A', 'B'], series: [{ name: 'Series 1', values: [1, 2] }, { name: 'Series 2', values: [3, 4] }, { name: 'Named', values: [5, 6] }] })),
+    expected: want(['column', 'line'], node('column', { categories: ['A', 'B'], series: [{ name: 'Series 1', values: [1, 2] }], secondaryChartKind: 'line', secondarySeries: [{ name: 'Series 2', values: [3, 4] }, { name: 'Named', values: [5, 6] }] })),
   },
   {
-    label: 'a column and a bar group are two distinct kinds; two groups of one kind list it once',
+    label: 'a column and a bar group are two distinct kinds; two groups of one kind list it once and share the primary series',
     xml: plot(`<c:barChart><c:barDir val="col"/>${oneSeries}</c:barChart><c:barChart><c:barDir val="bar"/>${oneSeries}</c:barChart><c:barChart><c:barDir val="col"/>${oneSeries}</c:barChart>`),
     theme: false,
     meta: NO_META,
-    expected: want(['column', 'bar'], node('column', { categories: ['A', 'B', 'C'], series: [0, 1, 2].map(() => ({ name: 'Revenue', values: [1, 2.5, 3] })) })),
+    expected: want(['column', 'bar'], node('column', { categories: ['A', 'B', 'C'], series: [0, 1].map(() => ({ name: 'Revenue', values: [1, 2.5, 3] })), secondaryChartKind: 'bar', secondarySeries: [{ name: 'Revenue', values: [1, 2.5, 3] }] })),
   },
   {
     label: 'a scatter series keeps xVal as xValues and categories from xVal when it has no cat',
@@ -971,7 +977,7 @@ const NAMED: readonly NamedChart[] = [
     xml: plot(`<c:lineChart>${oneSeries}${ser(`${nums('val', 1)}<c:dLbls><c:showVal val="1"/></c:dLbls>`)}</c:lineChart><c:barChart><c:barDir val="col"/>${oneSeries}</c:barChart>`),
     theme: false,
     meta: NO_META,
-    expected: want(['line', 'column'], node('line', { ...oneSeriesExpected, series: [{ name: 'Revenue', values: [1, 2.5, 3] }, { name: 'Series 2', values: [1] }, { name: 'Revenue', values: [1, 2.5, 3] }], showDataLabels: true })),
+    expected: want(['line', 'column'], node('line', { ...oneSeriesExpected, series: [{ name: 'Revenue', values: [1, 2.5, 3] }, { name: 'Series 2', values: [1] }], secondaryChartKind: 'column', secondarySeries: [{ name: 'Revenue', values: [1, 2.5, 3] }], showDataLabels: true })),
   },
   {
     label: 'a chart-level dLbls outside a group or series is not read',
@@ -1062,7 +1068,7 @@ oracleProperty({
   ],
   law: {
     statement:
-      'Literal ChartML maps to its literal ChartNode: every one of the 11 chart elements and bar directions, combo charts (kinds, merged series, global Series N names), scatter x/y data, all five holder spellings and their priority, sparse / duplicate / invalid idx and the 10 000-position cap, numeric fallback to 0, series names (cache, direct v, Series N), series colors (hex, alpha, theme, line fallback, noFill), titles (rich, cached reference, meta), alt text, data labels (showVal, showPercent, delete, group vs series) and structural failures (malformed XML, no plot area, no chart element, foreign namespaces, Object.prototype names).',
+      'Literal ChartML maps to its literal ChartNode: every one of the 11 chart elements and bar directions, combo charts (kinds, primary vs secondary series, global Series N names), scatter x/y data, all five holder spellings and their priority, sparse / duplicate / invalid idx and the 10 000-position cap, numeric fallback to 0, series names (cache, direct v, Series N), series colors (hex, alpha, theme, line fallback, noFill), titles (rich, cached reference, meta), alt text, data labels (showVal, showPercent, delete, group vs series) and structural failures (malformed XML, no plot area, no chart element, foreign namespaces, Object.prototype names).',
     authority: 'ECMA-376 Part 1 §21.2 DrawingML Charts; core/src/formats/docx/chart.ts contract',
     limits: 'A fixed corpus; breadth is the job of chart.cached-data-mapping.',
   },

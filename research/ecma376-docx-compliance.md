@@ -1,6 +1,6 @@
 # ECMA-376 / ISO 29500 DOCX compliance matrix
 
-Living reference for the **68 executable conformance clauses** in `tools/validation/src/spec/runSpecCompliance.ts` (`pnpm validate:spec`). Each clause is a synthetic or corpus fixture parsed with `@office-document-viewer/core`, IR-checked, and (where noted) rendered with `@office-document-viewer/renderer`. Round 6 adds `w:numStyleLink` / `w:styleLink` numbering indirection (clause 67), OMML `m:borderBox` / `m:phant` (clause 68), `w:em` emphasis marks, `w:kern`, `w:wordWrap`, margin line numbers with `w:suppressLineNumbers`, `w:hideMark` cell collapse, leaderless right-tab flex spacers, ChartML `c:dLbls` labels, and a **95-DOCX** multilingual corpus regression gate (Hebrew, Arabic RTL, Japanese/CJK, exotic layouts). Earlier rounds include numbering-style binding, language tags, tooltips, RTL tables, row revisions, section parity breaks, border spacing/shadow, SYMBOL/IF fields, per-field Roman page numbers, plus corrected **print-vs-web** `w:webHidden` semantics (TOC page numbers visible in `page-sheet` / paginated layout).
+Living reference for the **75 executable conformance clauses** in `tools/validation/src/spec/runSpecCompliance.ts` (`pnpm validate:spec`). Each clause is a synthetic or corpus fixture parsed with `@office-document-viewer/core`, IR-checked, and (where noted) rendered with `@office-document-viewer/renderer`. Waves 27–28 add international `ST_NumberFormat` numbering with `ntu-dissertation-bilingual.docx` CJK script detection (clause 69), styled DrawingML/VML textboxes (70), `wp:wrapTight` floats (71), stacked ChartML charts (72), axis titles and legend placement (73), error bars and combo overlays (74), and renderer XSS plus page virtualization / web-component export (75). Round 6 adds `w:numStyleLink` / `w:styleLink` numbering indirection (clause 67), OMML `m:borderBox` / `m:phant` (clause 68), `w:em` emphasis marks, `w:kern`, `w:wordWrap`, margin line numbers with `w:suppressLineNumbers`, `w:hideMark` cell collapse, leaderless right-tab flex spacers, ChartML `c:dLbls` labels, and a **95-DOCX** multilingual corpus regression gate (Hebrew, Arabic RTL, Japanese/CJK, exotic layouts). Earlier rounds include numbering-style binding, language tags, tooltips, RTL tables, row revisions, section parity breaks, border spacing/shadow, SYMBOL/IF fields, per-field Roman page numbers, plus corrected **print-vs-web** `w:webHidden` semantics (TOC page numbers visible in `page-sheet` / paginated layout).
 
 ## Executable clause index
 
@@ -74,6 +74,13 @@ Living reference for the **68 executable conformance clauses** in `tools/validat
 | 66 | `ChartML-§21.2.2.49` | Part 1 §21.2.2.49 | `c:dLbls` `c:showVal` / `c:showPercent` → `ChartNode.showDataLabels` + `.odv-chart-data-label` in SVG | `packages/core/src/formats/docx/chart.ts`, `packages/renderer/src/charts.ts` |
 | 67 | `WML-§17.9.21` | Part 1 §17.9.21 / §17.9.27 | `w:numStyleLink` → `w:styleLink` numbering-style indirection with cycle guard; `ieee-access-template.docx` & `officedown-bookdown-thesis.docx` verified | `packages/core/src/formats/docx/numbering.ts`, corpus `tools/validation/corpus/academic/` |
 | 68 | `OMML-§22.1.2.11` | Part 1 §22.1.2.11 / §22.1.2.81 | `m:borderBox` → `mrow.odv-math-box` + side-hide classes & CSS; `m:phant` → `<mphantom>` hidden unless `m:show` | `packages/core/src/formats/docx/math.ts`, `packages/renderer/src/css.ts` |
+| 69 | `WML-§17.18.59.Intl` | Part 1 §17.18.59 | International `ST_NumberFormat` (`hebrew1` 15=טו/16=טז, `arabicAbjad`, `aiueo`, `iroha`, `japaneseCounting`, `ideographTraditional`, `ganada`) + `ntu-dissertation-bilingual.docx` `detectedScripts` includes `CJK` | `packages/core/src/formats/docx/numbering.ts`, `packages/core/src/formats/docx/index.ts` |
+| 70 | `DML-§20.4.TextboxStyle` | Part 1 §20.4 | Styled `wps:wsp` (`a:solidFill`, `a:ln`, `roundRect`, `bodyPr` insets) & VML textboxes → `<aside class="odv-textbox">` with fill/border/radius/padding CSS | `packages/core/src/formats/docx/drawing.ts`, `packages/renderer/src/html/blocks.ts`, `packages/renderer/src/css.ts` |
+| 71 | `DML-§20.4.WrapTight` | Part 1 §20.4 | `wp:wrapTight` → `layout.wrap === 'tight'` and `.odv-image-tight` + `shape-outside: margin-box` | `packages/core/src/formats/docx/drawing.ts`, `packages/renderer/src/html/inlines.ts`, `packages/renderer/src/css.ts` |
+| 72 | `ChartML-§21.2.Stacked` | Part 1 §21.2 | `c:grouping` `stacked` / `percentStacked` on column, bar, area charts; `c:valAx/c:numFmt` (`0%`, `$#,##0`) tick formatting in SVG | `packages/core/src/formats/docx/chart.ts`, `packages/renderer/src/chart.ts` |
+| 73 | `ChartML-§21.2.AxesLegend` | Part 1 §21.2 | `c:catAx` / `c:valAx` titles (`.odv-chart-axis-title`); `c:legend/c:legendPos` top/bottom/left/right/none | `packages/core/src/formats/docx/chart.ts`, `packages/renderer/src/chart.ts` |
+| 74 | `ChartML-§21.2.ErrCombo` | Part 1 §21.2 | Symmetric `c:errBars` (`fixedVal` / `percentage` / `cust`) → `.odv-chart-error-bar`; `barChart` + `lineChart` → `secondarySeries` combo overlay | `packages/core/src/formats/docx/chart.ts`, `packages/renderer/src/chart.ts` |
+| 75 | `Renderer-XSS-Virtual` | ODV renderer hardening | Hostile `<script>` / `onerror=` / `javascript:` / `</style>` strings escaped; `.odv-page` `content-visibility: auto` (print `visible`); `OfficeDocumentViewerElement` export | `packages/renderer/src/html/escape.ts`, `packages/renderer/src/css.ts`, `packages/renderer/src/web-component.ts` |
 
 ## Formal verification & mutation audit
 
@@ -84,6 +91,8 @@ Living reference for the **68 executable conformance clauses** in `tools/validat
 | `packages/core/src/archive/zip.ts` | **112/114 (98.2%)** | `137` oracle tests, `0` unowned |
 | `packages/core/src/formats/docx/sections.ts` | **293/293 (100%)** | `56` oracle tests, `0` gaps, `0` unowned |
 | `packages/core/src/security/sanitize.ts` | **91/91 (100%)** | `81` oracle tests, `0` gaps, `0` unowned |
+| `packages/core/src/xml/parser.ts` | **452/453 (99.78%)** | `0` unowned, `1` provably equivalent survivor |
+| `packages/renderer/src/html/escape.ts` | **204/206 (99.0%)** | `0` unowned, `2` provably equivalent sRGB luminance thresholds |
 | `packages/core/src/formats/docx/numbering.ts` | **286/286 (100%)** | Spock + oracle-backed level formats |
 | `packages/core/src/formats/docx/math.ts` | **537/549 (97.8%)** | OMML → sanitized MathML + plain-text fallback oracle (`47` tests) |
 | `packages/core/src/formats/docx/fields.ts` | **721/741 (97.3%)** | Field instruction parser, SEQ/IF/SYMBOL/DOCPROPERTY, lifecycle & sanitization oracle (`35` tests, `0` unowned) |
@@ -94,7 +103,9 @@ Living reference for the **68 executable conformance clauses** in `tools/validat
 | Tear concurrency | **80/80** passes @ 40 runs (precommit) / 500 (nightly) | `coordinator.tear.ts`, `assets.tear.ts` |
 | Document corpus gate | **126** documents min (`tools/validation/coverage/baseline.json`) | `pnpm validate:coverage` |
 | Corpus text conservation | **95** `.docx` files ≥ **98%** word recall (`page-sheet`) | `tools/validation/tests/corpusConservation.test.ts` |
-| LibreOffice oracle | **40** scored DOCX fixtures | `pnpm validate:oracle` nightly / validation-area nightly |
+| Performance benchmark | **5** flagship theses in ~**0.7s** suite gate | `tools/validation/tests/perfBench.test.ts` (`pnpm validate:bench`) |
+| Visual / page-count parity | **6** flagship academic docs vs LibreOffice PDF page counts | `tools/validation/src/visual/runVisualDiff.ts` (`pnpm validate:visual`) |
+| LibreOffice oracle | **109** corpus docs, **96** measured, **94.0%** avg recall | `pnpm validate:oracle` nightly / validation-area nightly |
 
 CI: `validate:spec` runs on changes to **core**, **paginator**, **renderer**, or **validation** (`tools/validation/src/ci/runAffected.ts`).
 

@@ -262,13 +262,15 @@ describe('DOCX native charts', () => {
     expect(warnings(missing).join('\n')).toContain('MISSING_PART');
   });
 
-  it('keeps combo charts as the first kind with every series and records an info diagnostic', () => {
+  it('splits a two-kind combo chart into primary and secondary series without a simplification diagnostic', () => {
     const combo = chartSpace(`<c:barChart><c:barDir val="col"/>${ser(0, 'Bars', CATS, [1, 2, 3])}</c:barChart><c:lineChart>${ser(1, 'Line', CATS, [3, 2, 1])}</c:lineChart>`);
     const doc = parseFlow(makeDocx(chartDrawing('rId10', 1), { 'word/charts/chart1.xml': strToU8(combo) }, `<Relationship Id="rId10" Type="${RT}/chart" Target="charts/chart1.xml"/>`));
     const node = charts(doc)[0];
     expect(node?.chartKind).toBe('column');
-    expect(node?.series.map((s) => s.name)).toEqual(['Bars', 'Line']);
-    expect(doc.diagnostics.some((d) => d.severity === 'info' && d.code === 'CHART_COMBO_SIMPLIFIED')).toBe(true);
+    expect(node?.series.map((s) => s.name)).toEqual(['Bars']);
+    expect(node?.secondaryChartKind).toBe('line');
+    expect(node?.secondarySeries?.map((s) => s.name)).toEqual(['Line']);
+    expect(doc.diagnostics.some((d) => d.code === 'CHART_COMBO_SIMPLIFIED')).toBe(false);
     expect(warnings(doc)).toEqual([]);
   });
 

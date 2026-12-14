@@ -20,6 +20,8 @@
     "test:spock": "spock check --workers 2 specs/",
     "validate:coverage": "bun tools/validation/src/coverage/runCoverage.ts",
     "validate:oracle": "bun tools/validation/src/oracle/runOracle.ts",
+    "validate:bench": "bun tools/validation/src/bench/runBench.ts",
+    "validate:visual": "bun tools/validation/src/visual/runVisualDiff.ts",
     "validate:spec": "bun tools/validation/src/spec/runSpecCompliance.ts",
     "test:e2e": "pnpm --filter @office-document-viewer/viewer test:e2e",
     "validate:affected": "bun tools/validation/src/ci/runAffected.ts",

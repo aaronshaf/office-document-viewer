@@ -1403,6 +1403,73 @@ button[data-integrity-grade='degraded'] .integrityDot {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- Academic reference ledger (Inspector) ---------- */
+
+.referenceList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  margin: 0 0 8px;
+  padding: 0 4px 0 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.referenceItem {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  min-width: 0;
+}
+
+.referenceTitle {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.referenceLink {
+  color: var(--color-accent);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+}
+
+.referenceActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---------- Equation copy / deep-link popover ---------- */
+
+.stage :global(.odv-math) {
+  cursor: pointer;
+}
+
+.stage :global(.odv-math):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.mathPopoverActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mathPopoverStatus {
+  min-height: 1.2em;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
 /* ---------- Footnote / endnote preview popover ---------- */
 
 .notePopover {
@@ -2060,6 +2127,49 @@ button[data-integrity-grade='degraded'] .integrityDot {
 
   .card {
     padding: 18px;
+  }
+}
+
+/* ---------- Mobile (≤768px, e.g. 390×844): wrapped toolbar, full-width overlays, stacked landing ---------- */
+
+@media (max-width: 768px) {
+  .viewer,
+  .landing {
+    overflow-x: clip;
+  }
+
+  .toolbar {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 6px 10px;
+  }
+
+  .sidebar,
+  .inspector {
+    position: fixed;
+    inset: 48px 0 0 0;
+    width: 100%;
+    max-width: 100%;
+    z-index: 30;
+    border-left: 0;
+    border-right: 0;
+  }
+
+  .landingMain {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landingLeft {
+    position: static;
+  }
+
+  .workspace {
+    padding: 16px 8px 48px;
   }
 }
 

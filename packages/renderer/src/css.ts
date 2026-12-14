@@ -324,6 +324,8 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   box-shadow: var(--odv-shadow);
   position: relative;
   overflow: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 792pt;
   user-select: text;
   -webkit-user-select: text;
 }
@@ -582,6 +584,26 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 .odv-image-float-right {
   float: right;
   margin: 0.25rem 0 0.5rem 1rem;
+}
+
+.odv-image-tight {
+  shape-outside: margin-box;
+}
+
+.odv-textbox {
+  display: block;
+  box-sizing: border-box;
+  margin: 0.75rem 0;
+  color: var(--odv-text-color);
+  overflow: auto;
+}
+
+.odv-textbox > .odv-paragraph:first-child {
+  margin-top: 0;
+}
+
+.odv-textbox > .odv-paragraph:last-child {
+  margin-bottom: 0;
 }
 
 .odv-drop-cap::first-letter {
@@ -866,6 +888,10 @@ ${DYSLEXIA_RULES}
     box-shadow: none;
     break-after: page;
     page-break-after: always;
+  }
+
+  .odv-page {
+    content-visibility: visible;
   }
 
   .odv-page:last-child,

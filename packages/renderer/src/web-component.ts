@@ -1,0 +1,235 @@
+import {
+  computeDocumentIntegrity,
+  parseDocument,
+  type OfficeDocumentIR,
+} from '@office-document-viewer/core';
+
+import type { OdvTheme } from './css.js';
+import type { RenderMode, RenderOptions } from './html/context.js';
+import { mountDocument, type RenderHandle } from './index.js';
+
+const BaseElement = (typeof HTMLElement !== 'undefined' ? HTMLElement : class {}) as typeof HTMLElement;
+
+const OBSERVED = ['src', 'mode', 'theme', 'show-markup', 'dyslexia'] as const;
+type ObservedAttribute = (typeof OBSERVED)[number];
+
+const VALID_MODES: readonly RenderMode[] = ['reflow', 'page-sheet', 'paginated'];
+const VALID_THEMES: readonly OdvTheme[] = [
+  'light',
+  'dark',
+  'high-contrast',
+  'high-contrast-light',
+  'high-contrast-dark',
+];
+
+function isTruthyAttr(value: string | null): boolean {
+  return value !== null && value !== '' && value !== 'false' && value !== '0';
+}
+
+function parseMode(value: string | null): RenderMode {
+  if (value !== null && (VALID_MODES as readonly string[]).includes(value)) {
+    return value as RenderMode;
+  }
+  return 'reflow';
+}
+
+function parseTheme(value: string | null): OdvTheme {
+  if (value !== null && (VALID_THEMES as readonly string[]).includes(value)) {
+    return value as OdvTheme;
+  }
+  return 'light';
+}
+
+function applyRootDisplay(theme: OdvTheme, dyslexia: boolean): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  const root = document.documentElement;
+  if (theme === 'dark' || theme === 'high-contrast-dark') {
+    root.dataset.theme = 'dark';
+  } else {
+    root.dataset.theme = 'light';
+  }
+  if (theme === 'high-contrast' || theme === 'high-contrast-light' || theme === 'high-contrast-dark') {
+    root.dataset.contrast = 'high';
+  } else {
+    delete root.dataset.contrast;
+  }
+  if (dyslexia) {
+    root.dataset.dyslexia = 'true';
+  } else {
+    delete root.dataset.dyslexia;
+  }
+}
+
+export class OfficeDocumentViewerElement extends BaseElement {
+  static readonly observedAttributes = OBSERVED;
+
+  private handle: RenderHandle | null = null;
+  private doc: OfficeDocumentIR | null = null;
+  private loadSeq = 0;
+
+  constructor() {
+    super();
+    if (typeof this.attachShadow === 'function') {
+      const shadow = this.attachShadow({ mode: 'open' });
+      const host = document.createElement('div');
+      host.className = 'odv-wc-host';
+      shadow.appendChild(host);
+    }
+  }
+
+  connectedCallback(): void {
+    this.syncDisplayAndMaybeRemount();
+    const src = this.getAttribute('src');
+    if (src !== null && src !== '') {
+      void this.loadUrl(src);
+    }
+  }
+
+  disconnectedCallback(): void {
+    this.disposeHandle();
+    this.doc = null;
+  }
+
+  attributeChangedCallback(name: ObservedAttribute, oldValue: string | null, newValue: string | null): void {
+    if (oldValue === newValue) {
+      return;
+    }
+    if (name === 'src') {
+      if (newValue !== null && newValue !== '') {
+        void this.loadUrl(newValue);
+      }
+      return;
+    }
+    if (name === 'mode' || name === 'theme' || name === 'show-markup' || name === 'dyslexia') {
+      this.syncDisplayAndMaybeRemount();
+    }
+  }
+
+  loadDocument(doc: OfficeDocumentIR): void {
+    this.clearError();
+    this.doc = doc;
+    this.disposeHandle();
+    const host = this.mountHost();
+    if (host === null) {
+      return;
+    }
+    const options = this.buildRenderOptions();
+    this.handle = mountDocument(host, doc, options);
+    const integrity = computeDocumentIntegrity(doc);
+    this.dispatchEvent(
+      new CustomEvent('odv-load', {
+        detail: { doc, integrity },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  loadBytes(bytes: Uint8Array): void {
+    try {
+      const doc = parseDocument(bytes);
+      this.loadDocument(doc);
+    } catch (error: unknown) {
+      this.showError(error);
+      this.dispatchEvent(
+        new CustomEvent('odv-error', {
+          detail: { error },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    }
+  }
+
+  async loadUrl(url: string): Promise<void> {
+    const seq = ++this.loadSeq;
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch document (${response.status} ${response.statusText})`);
+      }
+      const buf = await response.arrayBuffer();
+      if (seq !== this.loadSeq) {
+        return;
+      }
+      this.loadBytes(new Uint8Array(buf));
+    } catch (error: unknown) {
+      if (seq !== this.loadSeq) {
+        return;
+      }
+      this.showError(error);
+      this.dispatchEvent(
+        new CustomEvent('odv-error', {
+          detail: { error },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    }
+  }
+
+  private buildRenderOptions(): RenderOptions {
+    const theme = parseTheme(this.getAttribute('theme'));
+    return {
+      mode: parseMode(this.getAttribute('mode')),
+      theme,
+      showMarkup: isTruthyAttr(this.getAttribute('show-markup')),
+    };
+  }
+
+  private syncDisplayAndMaybeRemount(): void {
+    const theme = parseTheme(this.getAttribute('theme'));
+    const dyslexia = isTruthyAttr(this.getAttribute('dyslexia'));
+    applyRootDisplay(theme, dyslexia);
+    if (this.doc !== null) {
+      this.loadDocument(this.doc);
+    }
+  }
+
+  private mountHost(): HTMLElement | null {
+    const root = this.shadowRoot;
+    if (root === null) {
+      return null;
+    }
+    return root.querySelector<HTMLElement>('.odv-wc-host');
+  }
+
+  private disposeHandle(): void {
+    this.handle?.dispose();
+    this.handle = null;
+  }
+
+  private showError(error: unknown): void {
+    this.disposeHandle();
+    this.doc = null;
+    const host = this.mountHost();
+    if (host === null) {
+      return;
+    }
+    const message =
+      error instanceof Error ? error.message : 'The document could not be loaded or parsed.';
+    host.replaceChildren();
+    const alert = document.createElement('div');
+    alert.className = 'odv-wc-error';
+    alert.setAttribute('role', 'alert');
+    alert.textContent = message;
+    host.appendChild(alert);
+  }
+
+  private clearError(): void {
+    const host = this.mountHost();
+    host?.querySelector('.odv-wc-error')?.remove();
+  }
+}
+
+export function registerOfficeDocumentViewer(tagName = 'office-document-viewer'): void {
+  if (typeof customElements === 'undefined') {
+    return;
+  }
+  if (customElements.get(tagName) !== undefined) {
+    return;
+  }
+  customElements.define(tagName, OfficeDocumentViewerElement);
+}

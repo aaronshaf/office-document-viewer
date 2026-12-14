@@ -259,11 +259,7 @@ describe('multilingual Hebrew, Arabic RTL & Japanese/CJK corpus regression', () 
     assertCleanParse(doc, file);
     const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
     expect(html, file).toMatch(/[\u3040-\u30FF\u4E00-\u9FFF]/);
-    // `ntu-dissertation-bilingual.docx` keeps Chinese in diagram/chart labels rather than body runs,
-    // so `detectedScripts` may be Latin-only even though page-sheet HTML preserves CJK text.
-    if (file !== 'ntu-dissertation-bilingual.docx') {
-      expect(doc.detectedScripts, file).toContain('CJK');
-    }
+    expect(doc.detectedScripts, file).toContain('CJK');
   });
 
   it.each(exoticFiles)('exotic layout parses cleanly: %s', (file) => {

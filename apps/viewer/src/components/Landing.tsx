@@ -24,6 +24,22 @@ export const ACADEMIC_SAMPLE_DOCUMENTS = [
     path: '/test-documents/ieee-two-column-paper.docx',
   },
   {
+    name: 'IEEE Transactions Two-Column (.docx)',
+    path: '/test-documents/ieee-transactions-two-column.docx',
+  },
+  {
+    name: 'PLOS ONE Manuscript (.docx)',
+    path: '/test-documents/plos-one-template.docx',
+  },
+  {
+    name: 'Hebrew RTL Document (.docx)',
+    path: '/test-documents/oxpt-hebrew-01.docx',
+  },
+  {
+    name: "Univ. of Tokyo Master's Thesis (JA) (.docx)",
+    path: '/test-documents/utokyo-master-thesis-ja.docx',
+  },
+  {
     name: 'OpenDocument Slides (.odp)',
     path: '/test-documents/lo-slides-cellspan.odp',
   },

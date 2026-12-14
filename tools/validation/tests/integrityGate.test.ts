@@ -99,11 +99,17 @@ describe('academicIntegrityTable', () => {
 });
 
 describe('RECALL_FLOORS and recallFloorFailures', () => {
-  it('pins the twelve flagship floors', () => {
+  it('pins the flagship recall floors', () => {
     expect(RECALL_FLOORS).toEqual({
       'academic/bme-engineering-thesis.docx': 95,
       'academic/libreoffice-thesis.odt': 92,
-      'academic/ucl-thesis-template.docx': 88,
+      'academic/ucl-thesis-template.docx': 90,
+      'academic/ieee-transactions-two-column.docx': 92,
+      'academic/plos-one-template.docx': 85,
+      'academic/oxpt-hebrew-01.docx': 95,
+      'academic/oxpt-hebrew-02.docx': 95,
+      'academic/utokyo-master-thesis-ja.docx': 82,
+      'academic/officer-complex-table.docx': 25,
       'academic/pandoc-formula.odt': 95,
       'academic/pandoc-zotero-citations.docx': 95,
       'academic/pandoc-mendeley-citations.docx': 95,
@@ -123,13 +129,13 @@ describe('RECALL_FLOORS and recallFloorFailures', () => {
   });
 
   it('passes flagship documents at or above their floor', () => {
-    expect(recallFloorFailures([row('academic/ucl-thesis-template.docx', 88), row('test1.docx', 96.8)])).toEqual([]);
+    expect(recallFloorFailures([row('academic/ucl-thesis-template.docx', 90), row('test1.docx', 96.8)])).toEqual([]);
   });
 
   it('fails a flagship document just below its own floor, with a diagnostic naming the floor', () => {
     const failures = recallFloorFailures([row('academic/ucl-thesis-template.docx', 87.9)]);
     expect(failures).toEqual([
-      'academic/ucl-thesis-template.docx: token recall 87.9% is below its per-thesis floor of 88%',
+      'academic/ucl-thesis-template.docx: token recall 87.9% is below its per-thesis floor of 90%',
     ]);
   });
 

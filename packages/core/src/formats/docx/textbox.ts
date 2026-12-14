@@ -1,4 +1,4 @@
-import type { BlockNode, BorderEdge, BoxBorders, ImageNode, ParagraphBlock } from '../../ir/types.js';
+import type { BlockNode, BorderEdge, BoxBorders, BoxSpacingPt, ImageNode, ParagraphBlock, TextboxFrameStyle } from '../../ir/types.js';
 import { sanitizeCssColor } from '../../security/sanitize.js';
 import { NS } from '../../xml/namespaces.js';
 import { childElements, findDescendant, firstChild, getAttr, type XmlElement } from '../../xml/parser.js';
@@ -92,6 +92,24 @@ export function parseTxbxBlocks(container: XmlElement, ctx: DocxContext): BlockN
 interface ShapeBox {
   readonly fill?: string;
   readonly edge?: BorderEdge;
+  /** Visual frame metadata attached to every hoisted paragraph (without its `id`, assigned at hoist time). */
+  readonly frame?: Omit<TextboxFrameStyle, 'id'>;
+}
+
+/** Deterministic per-document text box ids (`tb-1`, `tb-2`, …), keyed by the document-wide counters object. */
+const TEXTBOX_COUNTERS = new WeakMap<object, number>();
+
+function nextTextboxId(ctx: DocxContext): string {
+  const n = (TEXTBOX_COUNTERS.get(ctx.counters) ?? 0) + 1;
+  TEXTBOX_COUNTERS.set(ctx.counters, n);
+  return `tb-${n}`;
+}
+
+/** Attaches one shared `textboxFrame` to the top-level paragraphs of a hoisted text box (nested boxes keep their own). */
+function attachFrame(blocks: readonly BlockNode[], frame: Omit<TextboxFrameStyle, 'id'>, ctx: DocxContext): BlockNode[] {
+  if (!blocks.some((b) => b.kind === 'paragraph' && b.textboxFrame === undefined)) return [...blocks];
+  const textboxFrame: TextboxFrameStyle = { id: nextTextboxId(ctx), ...frame };
+  return blocks.map((b): BlockNode => (b.kind === 'paragraph' && b.textboxFrame === undefined ? { ...b, textboxFrame } : b));
 }
 
 /** Appends paragraphs/tables from `w:txbxContent` onto `ctx.hoist` after the host paragraph. */
@@ -106,7 +124,8 @@ export function hoistTxbxContent(txbxContent: XmlElement, ctx: DocxContext, box?
   ctx.textboxDepth = depth + 1;
   try {
     const blocks = parseTxbxBlocks(txbxContent, ctx);
-    target.push(...(box === undefined ? blocks : applyShapeBox(blocks, box)));
+    const painted = box === undefined ? blocks : applyShapeBox(blocks, box);
+    target.push(...(box?.frame === undefined ? painted : attachFrame(painted, box.frame, ctx)));
   } finally {
     ctx.textboxDepth = depth;
   }
@@ -177,7 +196,142 @@ function parseShapeBox(wsp: XmlElement, ctx: DocxContext): ShapeBox {
       color: stroke,
     };
   }
-  return { ...(fill !== undefined ? { fill } : {}), ...(edge !== undefined ? { edge } : {}) };
+  const frame = parseDrawingFrame(wsp, ctx);
+  return { ...(fill !== undefined ? { fill } : {}), ...(edge !== undefined ? { edge } : {}), ...(frame !== undefined ? { frame } : {}) };
+}
+
+const DEFAULT_FRAME_STROKE = '#64748b';
+const ROUND_RECT_RADIUS_PT = 6;
+
+type FrameProps = Omit<TextboxFrameStyle, 'id'>;
+
+function allSides(edge: BorderEdge): BoxBorders {
+  return { top: edge, right: edge, bottom: edge, left: edge };
+}
+
+/** Visual frame (fill, outline, corner radius, width, insets) of a `wps:wsp`, or `undefined` when it has none. */
+function parseDrawingFrame(wsp: XmlElement, ctx: DocxContext): FrameProps | undefined {
+  const spPr = firstChild(wsp, NS.wps, 'spPr');
+  const bodyPr = firstChild(wsp, NS.wps, 'bodyPr');
+  const frame: { -readonly [K in keyof FrameProps]: FrameProps[K] } = {};
+
+  if (spPr !== undefined) {
+    const fill = hexOf(parseSolidFill(spPr, ctx.theme));
+    if (fill !== undefined) frame.backgroundColor = fill;
+
+    const ln = childElements(spPr, NS.a, 'ln')[0];
+    if (ln !== undefined && childElements(ln, NS.a, 'noFill').length === 0) {
+      const w = Number(getAttr(ln, null, 'w'));
+      const color = hexOf(parseSolidFill(ln, ctx.theme)) ?? DEFAULT_FRAME_STROKE;
+      const dash = parseLineStyle(spPr).strokeDash;
+      frame.borders = allSides({
+        style: dash === 'dashed' ? 'dashed' : dash === 'dotted' ? 'dotted' : 'single',
+        widthPt: Number.isFinite(w) && w > 0 ? emuToPt(w) : 0.75,
+        color,
+      });
+    }
+
+    if (getAttr(childElements(spPr, NS.a, 'prstGeom')[0], null, 'prst') === 'roundRect') frame.borderRadiusPt = ROUND_RECT_RADIUS_PT;
+
+    const ext = childElements(childElements(spPr, NS.a, 'xfrm')[0] ?? spPr, NS.a, 'ext')[0];
+    const cx = Number(getAttr(ext, null, 'cx'));
+    if (Number.isFinite(cx) && cx > 0) frame.widthPt = emuToPt(cx);
+  }
+
+  if (bodyPr !== undefined) {
+    const inset = (attr: string, fallbackEmu: number): number | undefined => {
+      const raw = getAttr(bodyPr, null, attr);
+      if (raw === undefined) return undefined;
+      const n = Number(raw);
+      return Number.isFinite(n) && n >= 0 ? emuToPt(n) : emuToPt(fallbackEmu);
+    };
+    const l = inset('lIns', 91440);
+    const t = inset('tIns', 45720);
+    const r = inset('rIns', 91440);
+    const b = inset('bIns', 45720);
+    if (l !== undefined || t !== undefined || r !== undefined || b !== undefined) {
+      const padding: BoxSpacingPt = {
+        top: t ?? emuToPt(45720),
+        right: r ?? emuToPt(91440),
+        bottom: b ?? emuToPt(45720),
+        left: l ?? emuToPt(91440),
+      };
+      frame.paddingPt = padding;
+    }
+  }
+  return Object.keys(frame).length > 0 ? frame : undefined;
+}
+
+const VML_NAMED_COLORS: Readonly<Record<string, string>> = {
+  black: '#000000',
+  white: '#ffffff',
+  red: '#ff0000',
+  green: '#008000',
+  blue: '#0000ff',
+  yellow: '#ffff00',
+  gray: '#808080',
+  grey: '#808080',
+  silver: '#c0c0c0',
+  lime: '#00ff00',
+  aqua: '#00ffff',
+  cyan: '#00ffff',
+  fuchsia: '#ff00ff',
+  magenta: '#ff00ff',
+  maroon: '#800000',
+  navy: '#000080',
+  olive: '#808000',
+  purple: '#800080',
+  teal: '#008080',
+  orange: '#ffa500',
+};
+
+/** `#rrggbb` from a VML color (`#rgb`, `#rrggbb`, optionally followed by a ` [fill]` suffix, or `rgb(…)`), else a few named colors. */
+function vmlColor(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  const head = raw.trim().split(/\s+/)[0] ?? '';
+  const named = Object.hasOwn(VML_NAMED_COLORS, head.toLowerCase()) ? VML_NAMED_COLORS[head.toLowerCase()] : undefined;
+  return named ?? hexOf(head.startsWith('#') ? head : /^[0-9a-f]{6}$/i.test(head) ? head : raw.trim());
+}
+
+/** VML length (`1.5pt`, `2px`, `0.02in`, `1mm`, `1cm`) in points; a bare number is points. */
+function vmlLengthPt(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const m = /^\s*(\d*\.?\d+)\s*(pt|px|in|mm|cm|pc)?\s*$/i.exec(raw);
+  if (m === null) return undefined;
+  const n = Number(m[1]);
+  const factor = { pt: 1, px: 0.75, in: 72, mm: 72 / 25.4, cm: 72 / 2.54, pc: 12 }[(m[2] ?? 'pt').toLowerCase()] ?? 1;
+  return n * factor;
+}
+
+const vmlOff = (v: string | undefined): boolean => v !== undefined && ['f', 'false', '0'].includes(v.trim().toLowerCase());
+
+/** Visual frame of the VML shape (`v:shape` / `v:rect` / `v:roundrect`) that hosts a `v:textbox`. */
+function parseVmlFrame(shape: XmlElement): FrameProps | undefined {
+  const frame: { -readonly [K in keyof FrameProps]: FrameProps[K] } = {};
+  if (!vmlOff(getAttr(shape, null, 'filled'))) {
+    const fill = vmlColor(getAttr(shape, null, 'fillcolor'));
+    if (fill !== undefined) frame.backgroundColor = fill;
+  }
+  if (!vmlOff(getAttr(shape, null, 'stroked'))) {
+    const rawColor = getAttr(shape, null, 'strokecolor');
+    const rawWeight = getAttr(shape, null, 'strokeweight');
+    if (rawColor !== undefined || rawWeight !== undefined) {
+      frame.borders = allSides({ style: 'single', widthPt: vmlLengthPt(rawWeight) ?? 0.75, color: vmlColor(rawColor) ?? '#000000' });
+    }
+  }
+  if (shape.localName === 'roundrect') frame.borderRadiusPt = ROUND_RECT_RADIUS_PT;
+  return Object.keys(frame).length > 0 ? frame : undefined;
+}
+
+/** The VML shape element that directly contains `textbox`, searching `pict`'s subtree. */
+function findVmlHost(root: XmlElement, textbox: XmlElement): XmlElement | undefined {
+  for (const child of root.children) {
+    if (child.type !== 'element') continue;
+    if (child === textbox && root.ns === NS.v) return root;
+    const found = findVmlHost(child, textbox);
+    if (found !== undefined) return found;
+  }
+  return undefined;
 }
 
 interface GroupScale {
@@ -280,6 +434,8 @@ export function hoistVmlTextboxFromPict(pict: XmlElement, ctx: DocxContext): boo
   if (textbox === undefined) return false;
   const content = firstChild(textbox, NS.w, 'txbxContent');
   if (content === undefined) return false;
-  hoistTxbxContent(content, ctx);
+  const host = findVmlHost(pict, textbox);
+  const frame = host === undefined || !['shape', 'rect', 'roundrect'].includes(host.localName) ? undefined : parseVmlFrame(host);
+  hoistTxbxContent(content, ctx, frame === undefined ? undefined : { frame });
   return true;
 }

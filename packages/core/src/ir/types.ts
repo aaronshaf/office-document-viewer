@@ -187,7 +187,7 @@ export interface ImageNode {
   };
   /** Floating-figure layout from `wp:anchor` (absent for `wp:inline` images). */
   readonly layout?: {
-    readonly wrap: 'inline' | 'square' | 'topAndBottom';
+    readonly wrap: 'inline' | 'square' | 'tight' | 'topAndBottom';
     readonly align?: 'left' | 'center' | 'right';
   };
 }
@@ -239,6 +239,8 @@ export interface ChartSeries {
   readonly xValues?: readonly number[];
   /** Series color as `#rrggbb`. */
   readonly color?: string;
+  /** Symmetric error-bar magnitudes (`±value`, from `c:errBars`) aligned by index with `values`. */
+  readonly errorBars?: readonly number[];
 }
 
 /** A native OOXML chart (`c:chartSpace`) reduced to its cached data. */
@@ -253,6 +255,20 @@ export interface ChartNode {
   readonly alt: string;
   /** `c:dLbls` (§21.2.2.49): show numeric/percent value labels directly on plotted points, bars, or slices. */
   readonly showDataLabels?: boolean;
+  /** `c:grouping/@val` (§21.2.2.76): series stacking mode for column/bar/area/line charts. */
+  readonly grouping?: 'clustered' | 'stacked' | 'percentStacked';
+  /** `c:legend/c:legendPos/@val` (§21.2.2.94): placement of chart legend, or `none` when omitted/hidden. */
+  readonly legendPosition?: 'top' | 'bottom' | 'left' | 'right' | 'none';
+  /** Category / horizontal axis title (`c:catAx/c:title`). */
+  readonly xAxisTitle?: string;
+  /** Value / vertical axis title (`c:valAx/c:title`). */
+  readonly yAxisTitle?: string;
+  /** Value axis number format code (`c:valAx/c:numFmt/@formatCode`, e.g. `0%`, `$#,##0`). */
+  readonly valueFormat?: string;
+  /** Secondary series in a combo chart (e.g. a line overlay over clustered columns). */
+  readonly secondarySeries?: readonly ChartSeries[];
+  /** Chart kind of `secondarySeries` in a combo chart. */
+  readonly secondaryChartKind?: ChartKind;
 }
 
 export type InlineNode =
@@ -324,6 +340,18 @@ export interface ListItemMeta {
   readonly start?: number;
 }
 
+/** Visual frame metadata for paragraphs hoisted from a DrawingML (`wps:wsp`) or VML (`v:shape`) text box. */
+export interface TextboxFrameStyle {
+  /** Shared identity grouping consecutive paragraphs belonging to the same text box. */
+  readonly id: string;
+  readonly backgroundColor?: string;
+  readonly borders?: BoxBorders;
+  readonly paddingPt?: BoxSpacingPt;
+  readonly widthPt?: number;
+  readonly align?: 'left' | 'center' | 'right';
+  readonly borderRadiusPt?: number;
+}
+
 export interface ParagraphBlock {
   readonly kind: 'paragraph';
   readonly id?: string;
@@ -332,6 +360,8 @@ export interface ParagraphBlock {
   readonly list?: ListItemMeta;
   readonly style: ParagraphStyle;
   readonly pagination: ParagraphPaginationHints;
+  /** Present when this paragraph was hoisted from a styled DrawingML/VML text box or callout shape. */
+  readonly textboxFrame?: TextboxFrameStyle;
   readonly children: readonly InlineNode[];
 }
 

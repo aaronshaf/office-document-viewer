@@ -1,0 +1,343 @@
+import type { InlineNode, ParagraphBlock, TabStop } from '@office-document-viewer/core';
+import { formatNumber } from '@office-document-viewer/core';
+
+import { renderChartToSvg } from '../chart.js';
+import type { RenderContext } from './context.js';
+import {
+  cssDeclAttr,
+  dirAttr,
+  escapeAttr,
+  escapeHtml,
+  isLightHexColor,
+  langAttr,
+  pt,
+  styleAttr,
+} from './escape.js';
+import { runStyleCss } from './styles.js';
+
+function formatPageFieldNumber(value: number, format: string | undefined): string {
+  return format ? formatNumber(value, format) : String(value);
+}
+
+function resolveFieldText(node: Extract<InlineNode, { kind: 'field' }>, ctx: RenderContext): string {
+  const fmt = node.numberFormat ?? ctx.pageNumberFormat;
+  if (node.fieldType === 'page' && ctx.pageNumber !== undefined) {
+    return formatPageFieldNumber(ctx.pageNumber, fmt);
+  }
+  if (node.fieldType === 'numpages' && ctx.totalPages !== undefined) {
+    return formatPageFieldNumber(ctx.totalPages, fmt);
+  }
+  return node.fallbackText;
+}
+
+function slugifyHeading(text: string): string {
+  const base = text
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return base.length > 0 ? base : 'heading';
+}
+
+function allocateHeadingId(ctx: RenderContext, text: string, explicitId?: string): string {
+  if (explicitId !== undefined && explicitId.length > 0) {
+    return explicitId;
+  }
+  const slug = slugifyHeading(text);
+  const count = ctx.headingSlugCounts.get(slug) ?? 0;
+  ctx.headingSlugCounts.set(slug, count + 1);
+  return count === 0 ? slug : `${slug}-${count + 1}`;
+}
+
+function extractPlainText(nodes: readonly InlineNode[]): string {
+  let out = '';
+  for (const node of nodes) {
+    switch (node.kind) {
+      case 'text':
+        out += node.text;
+        break;
+      case 'hyperlink':
+        out += extractPlainText(node.children);
+        break;
+      case 'field':
+        out += node.fallbackText;
+        break;
+      case 'footnoteRef':
+        out += node.marker;
+        break;
+      case 'math':
+        out += node.fallbackText;
+        break;
+      case 'ruby':
+        out += extractPlainText(node.base);
+        break;
+      case 'chart':
+        out += node.title ?? node.alt;
+        break;
+      default:
+        break;
+    }
+  }
+  return out;
+}
+
+type TabLeaderKind = 'dot' | 'hyphen' | 'underscore';
+
+function isTabLeaderKind(leader: TabStop['leader'] | undefined): leader is TabLeaderKind {
+  return leader === 'dot' || leader === 'hyphen' || leader === 'underscore';
+}
+
+function tabNodeNeedsFlexLayout(tab: Extract<InlineNode, { kind: 'tab' }>): boolean {
+  const leader = tab.leader;
+  if (leader === 'dot' || leader === 'hyphen' || leader === 'underscore') {
+    return true;
+  }
+  return tab.alignment === 'right' || tab.alignment === 'center';
+}
+
+function paragraphHasTabLeader(paragraph: ParagraphBlock): boolean {
+  for (const child of paragraph.children) {
+    if (child.kind === 'tab' && tabNodeNeedsFlexLayout(child)) {
+      return true;
+    }
+  }
+  const stops = paragraph.style.tabStops;
+  if (stops === undefined || stops.length === 0) {
+    return false;
+  }
+  let tabIndex = 0;
+  for (const child of paragraph.children) {
+    if (child.kind !== 'tab') {
+      continue;
+    }
+    const stop = stops[tabIndex];
+    if (isTabLeaderKind(stop?.leader)) {
+      return true;
+    }
+    if (stop?.alignment === 'right' || stop?.alignment === 'center') {
+      return true;
+    }
+    tabIndex += 1;
+  }
+  return false;
+}
+
+function beginParagraphInlineContext(paragraph: ParagraphBlock, ctx: RenderContext): void {
+  if (paragraph.style.tabStops !== undefined) {
+    ctx.paragraphTabStops = paragraph.style.tabStops;
+  } else {
+    delete ctx.paragraphTabStops;
+  }
+  ctx.paragraphTabIndex = 0;
+  const paraBg = paragraph.style.backgroundColor;
+  ctx.inlineContainerHasLightBg =
+    ctx.containerHasLightBg || (paraBg !== undefined && isLightHexColor(paraBg));
+}
+
+function renderParagraphInlines(paragraph: ParagraphBlock, ctx: RenderContext): string {
+  beginParagraphInlineContext(paragraph, ctx);
+  return renderInlineNodes(paragraph.children, ctx);
+}
+
+function renderInlineNodes(nodes: readonly InlineNode[], ctx: RenderContext): string {
+  return nodes.map((node) => renderInlineNode(node, ctx)).join('');
+}
+
+function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
+  switch (node.kind) {
+    case 'text': {
+      if (node.revision?.kind === 'del' && !ctx.showMarkup) {
+        return '';
+      }
+      const css = runStyleCss(node.style, ctx.fonts, ctx);
+      const dir = dirAttr(node.style.direction);
+      const lang = langAttr(node.style.language);
+      const webHiddenCls = node.style.webHidden === true ? ' class="odv-web-hidden"' : '';
+      const escaped = escapeHtml(node.text);
+      const inner =
+        css.length > 0 || dir.length > 0 || lang.length > 0 || webHiddenCls.length > 0
+          ? `<span${webHiddenCls}${dir}${lang}${cssDeclAttr(css)}>${escaped}</span>`
+          : escaped;
+      let output = inner;
+      if (node.revision !== undefined && ctx.showMarkup) {
+        const tag = node.revision.kind === 'del' ? 'del' : 'ins';
+        const meta = [
+          node.revision.kind === 'del' ? 'Deleted' : 'Inserted',
+          node.revision.author ? `by ${node.revision.author}` : '',
+          node.revision.date ? `(${node.revision.date})` : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        output = `<${tag} class="odv-${tag}" title="${escapeAttr(meta)}">${inner}</${tag}>`;
+      }
+      if (
+        ctx.showMarkup &&
+        node.commentIds !== undefined &&
+        node.commentIds.length > 0
+      ) {
+        let badges = '';
+        for (const cid of node.commentIds) {
+          if (!ctx.seenCommentRefs.has(cid)) {
+            ctx.seenCommentRefs.add(cid);
+            badges += `<sup class="odv-comment-ref-wrap"><a class="odv-comment-ref" id="odv-comment-ref-${escapeAttr(cid)}" href="#odv-comment-${escapeAttr(cid)}" aria-label="Jump to comment ${escapeAttr(cid)}">C${escapeHtml(cid)}</a></sup>`;
+          }
+        }
+        output = `<mark class="odv-comment-anchor" data-comment-ids="${escapeAttr(node.commentIds.join(','))}">${output}${badges}</mark>`;
+      }
+      return output;
+    }
+    case 'chart':
+      return renderChartToSvg(node);
+    case 'break':
+      if (node.breakType === 'column') {
+        return '<span class="odv-column-break" aria-hidden="true"></span>';
+      }
+      if (node.breakType === 'line') {
+        if (node.clear !== undefined) {
+          const cssClear = node.clear === 'all' ? 'both' : node.clear;
+          return `<br style="clear: ${cssClear}" />`;
+        }
+        return '<br />';
+      }
+      if (node.breakType === 'page') {
+        return '<div class="odv-page-break" role="separator" aria-hidden="true"></div>';
+      }
+      return '<br />';
+    case 'tab': {
+      const stops = ctx.paragraphTabStops;
+      const tabIndex = ctx.paragraphTabIndex;
+      ctx.paragraphTabIndex += 1;
+      const stop = stops?.[tabIndex];
+      const nodeLeader = node.leader;
+      const leader =
+        nodeLeader === 'dot' || nodeLeader === 'hyphen' || nodeLeader === 'underscore'
+          ? nodeLeader
+          : nodeLeader === 'none'
+            ? undefined
+            : isTabLeaderKind(stop?.leader)
+              ? stop.leader
+              : undefined;
+      const wh = node.webHidden === true ? ' odv-web-hidden' : '';
+      if (leader !== undefined) {
+        return `<span class="odv-inline-tab odv-tab-leader-${leader}${wh}" aria-hidden="true"></span>`;
+      }
+      const effectiveAlign = node.alignment ?? stop?.alignment;
+      if (
+        leader === undefined &&
+        (effectiveAlign === 'right' || effectiveAlign === 'center')
+      ) {
+        return `<span class="odv-inline-tab odv-tab-spacer${wh}" aria-hidden="true"></span>`;
+      }
+      return `<span class="odv-inline-tab${wh}" aria-hidden="true"> </span>`;
+    }
+    case 'hyperlink': {
+      const href = node.external
+        ? node.href
+        : node.href.startsWith('#')
+          ? node.href
+          : `#${node.href}`;
+      const visibleText = extractPlainText(node.children).trim();
+      const hasImageChild = node.children.some((c) => c.kind === 'image');
+      const ariaFallback =
+        visibleText === '' && !hasImageChild
+          ? node.tooltip?.trim() || href
+          : undefined;
+      const attrs = [
+        `href="${escapeAttr(href)}"`,
+        node.external ? 'target="_blank" rel="noopener noreferrer"' : '',
+        node.tooltip !== undefined && node.tooltip.trim() !== '' ? `title="${escapeAttr(node.tooltip)}"` : '',
+        ariaFallback !== undefined ? `aria-label="${escapeAttr(ariaFallback)}"` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      return `<a ${attrs}>${renderInlineNodes(node.children, ctx)}</a>`;
+    }
+    case 'image': {
+      const src = ctx.assetUrls.get(node.assetId);
+      const w = node.widthPt !== undefined ? pt(node.widthPt) : undefined;
+      const h = node.heightPt !== undefined ? pt(node.heightPt) : undefined;
+      const transformParts: string[] = [];
+      if (node.rotationDeg !== undefined && node.rotationDeg !== 0) {
+        transformParts.push(`rotate(${node.rotationDeg}deg)`);
+      }
+      if (node.flipH === true) {
+        transformParts.push('scaleX(-1)');
+      }
+      if (node.flipV === true) {
+        transformParts.push('scaleY(-1)');
+      }
+      const transform = transformParts.length > 0 ? transformParts.join(' ') : undefined;
+      const clipPath =
+        node.crop !== undefined
+          ? `inset(${node.crop.topPct}% ${node.crop.rightPct}% ${node.crop.bottomPct}% ${node.crop.leftPct}%)`
+          : undefined;
+      const layoutClasses: string[] = ['odv-image'];
+      if (node.layout?.wrap === 'topAndBottom') {
+        layoutClasses.push('odv-image-block');
+        if (node.layout.align === 'center') {
+          layoutClasses.push('odv-image-align-center');
+        } else if (node.layout.align === 'right') {
+          layoutClasses.push('odv-image-align-right');
+        }
+      } else if (node.layout?.wrap === 'square' || node.layout?.wrap === 'tight') {
+        layoutClasses.push(
+          node.layout.align === 'right' ? 'odv-image-float-right' : 'odv-image-float-left',
+        );
+        if (node.layout.wrap === 'tight') {
+          layoutClasses.push('odv-image-tight');
+        }
+      }
+      const imgClass = layoutClasses.join(' ');
+      const titleAttr = node.title !== undefined ? ` title="${escapeAttr(node.title)}"` : '';
+      if (src !== undefined) {
+        return `<img class="${imgClass}" src="${escapeAttr(src)}" alt="${escapeAttr(node.alt)}"${titleAttr}${styleAttr({
+          width: w,
+          height: h,
+          transform,
+          'clip-path': clipPath,
+        })} />`;
+      }
+      const pw = w ?? pt(48);
+      const ph = h ?? pt(48);
+      return `<span class="${imgClass} odv-image-placeholder"${styleAttr({
+        width: pw,
+        height: ph,
+        'line-height': ph,
+        transform,
+      })} role="img" aria-label="${escapeAttr(node.alt || 'Missing image')}">[image]</span>`;
+    }
+    case 'field': {
+      const css = runStyleCss(node.style, ctx.fonts, ctx);
+      const dir = dirAttr(node.style.direction);
+      const text = resolveFieldText(node, ctx);
+      return `<span${dir}${cssDeclAttr(css)}>${escapeHtml(text)}</span>`;
+    }
+    case 'footnoteRef': {
+      const safeId = escapeAttr(node.noteId);
+      const safeKind = escapeAttr(node.noteKind);
+      return `<a class="odv-fnref" href="#odv-fn-${safeId}" id="odv-fnref-${safeId}" data-note-id="${safeId}" data-note-kind="${safeKind}">${escapeHtml(node.marker)}</a>`;
+    }
+    case 'bookmark':
+      return `<span class="odv-bookmark" id="${escapeAttr(node.name)}"></span>`;
+    case 'math': {
+      const cls = node.display === 'block' ? 'odv-math odv-math-block' : 'odv-math';
+      return `<span class="${cls}" role="math" aria-label="${escapeAttr(node.fallbackText)}">${node.mathml}</span>`;
+    }
+    case 'ruby':
+      return `<ruby class="odv-ruby">${renderInlineNodes(node.base, ctx)}<rp>(</rp><rt>${escapeHtml(node.annotation)}</rt><rp>)</rp></ruby>`;
+    default: {
+      const _exhaustive: never = node;
+      return _exhaustive;
+    }
+  }
+}
+
+export {
+  extractPlainText,
+  paragraphHasTabLeader,
+  resolveFieldText,
+  renderInlineNode,
+  renderInlineNodes,
+  renderParagraphInlines,
+  allocateHeadingId,
+};
