@@ -13,6 +13,12 @@ export function eighthsOfPointToPt(eighths: number): number {
   return eighths / 8;
 }
 
+/** Clamps an OOXML border width in eighths of a point (ECMA-376 §17.3.4): 0 stays 0; positive values clamp to 2..96 (0.25pt..12pt). */
+export function clampBorderEighths(eighths: number): number {
+  if (eighths <= 0) return 0;
+  return Math.max(2, Math.min(96, eighths));
+}
+
 export function emuToPt(emu: number): number {
   return emu / 12700;
 }

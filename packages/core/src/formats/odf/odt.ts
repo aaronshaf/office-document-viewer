@@ -6,6 +6,7 @@ import type {
   AssetEntry,
   BlockNode,
   BoxBorders,
+  CommentEntry,
   DocumentMetadata,
   DocumentSection,
   FlowDocumentIR,
@@ -16,14 +17,16 @@ import type {
   ListItemMeta,
   MathNode,
   ParagraphBlock,
+  RunRevision,
   RunStyle,
   TableBlock,
   TableCell,
   TableRow,
+  TextRunNode,
 } from '../../ir/types.js';
 import { sanitizeHref } from '../../security/sanitize.js';
 import { ScriptDetector } from '../../text/scripts.js';
-import { childElements, getAttr, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
+import { childElements, getAttr, getAttrLocal, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
 import type { ParseOptions } from '../docx/index.js';
 import { detectImageMime } from '../docx/drawing.js';
 import { sanitizeOdfMathMl } from './mathml.js';
@@ -45,13 +48,24 @@ const MAX_SPACES = 10_000;
 const MAX_TABLE_CELLS = 200_000;
 const MAX_BLOCK_DEPTH = 64;
 
+export interface OdfTrackedChange {
+  readonly kind: 'ins' | 'del';
+  readonly author?: string;
+  readonly date?: string;
+  readonly deletedText?: string;
+}
+
 export interface OdtCtx {
   readonly archive: Archive;
   readonly styles: OdfStyleSheet;
   readonly diag: DiagnosticCollector;
   readonly assets: Record<string, AssetEntry>;
   readonly footnotes: Record<string, FootnoteEntry>;
-  readonly counters: { footnote: number; endnote: number; list: number };
+  readonly comments: Record<string, CommentEntry>;
+  readonly trackedChanges: Map<string, OdfTrackedChange>;
+  readonly activeChanges: string[];
+  readonly activeAnnotations: string[];
+  readonly counters: { footnote: number; endnote: number; list: number; comment: number };
   readonly lists: Map<string, number[]>;
   readonly lastListByStyle: Map<string, string>;
   tableCellBudget: number;
@@ -135,7 +149,11 @@ export function parseOdtArchive(archive: Archive, options: ParseOptions = {}): F
     diag,
     assets: {},
     footnotes: {},
-    counters: { footnote: 0, endnote: 0, list: 0 },
+    comments: {},
+    trackedChanges: new Map(),
+    activeChanges: [],
+    activeAnnotations: [],
+    counters: { footnote: 0, endnote: 0, list: 0, comment: 0 },
     lists: new Map(),
     lastListByStyle: new Map(),
     tableCellBudget: MAX_TABLE_CELLS,
@@ -145,6 +163,11 @@ export function parseOdtArchive(archive: Archive, options: ParseOptions = {}): F
     noteDepth: 0,
     depth: 0,
   };
+
+  // ---- tracked changes ----------------------------------------------------
+  for (const tc of childElements(text, ODF_NS.text, 'tracked-changes')) {
+    parseTrackedChanges(tc, ctx);
+  }
 
   // ---- body ---------------------------------------------------------------
   const blocks: BlockNode[] = [];
@@ -189,6 +212,7 @@ export function parseOdtArchive(archive: Archive, options: ParseOptions = {}): F
     diagnostics: [],
     sections,
     footnotes: ctx.footnotes,
+    ...(Object.keys(ctx.comments).length > 0 ? { comments: ctx.comments } : {}),
   };
 
   const violations = collectIRViolations(draft);
@@ -207,7 +231,11 @@ export function createOdfContext(archive: Archive, styles: OdfStyleSheet, diag: 
     diag,
     assets: {},
     footnotes: {},
-    counters: { footnote: 0, endnote: 0, list: 0 },
+    comments: {},
+    trackedChanges: new Map(),
+    activeChanges: [],
+    activeAnnotations: [],
+    counters: { footnote: 0, endnote: 0, list: 0, comment: 0 },
     lists: new Map(),
     lastListByStyle: new Map(),
     tableCellBudget: MAX_TABLE_CELLS,
@@ -217,6 +245,36 @@ export function createOdfContext(archive: Archive, styles: OdfStyleSheet, diag: 
     noteDepth: 0,
     depth: 0,
   };
+}
+
+/** Parses `<text:tracked-changes>` regions into `ctx.trackedChanges` (ODF 1.3 §5.5). */
+function parseTrackedChanges(el: XmlElement, ctx: OdtCtx): void {
+  for (const region of childElements(el, ODF_NS.text, 'changed-region')) {
+    const id = getAttrLocal(region, 'id');
+    if (id === undefined || id === '') continue;
+    const delEl = childElements(region, ODF_NS.text, 'deletion')[0];
+    const insEl = childElements(region, ODF_NS.text, 'insertion')[0];
+    const changeEl = delEl ?? insEl;
+    if (changeEl === undefined) continue;
+    const info = childElements(changeEl, ODF_NS.office, 'change-info')[0];
+    const author = info === undefined ? undefined : childElements(info, ODF_NS.dc, 'creator')[0];
+    const date = info === undefined ? undefined : childElements(info, ODF_NS.dc, 'date')[0];
+    const authorText = author === undefined ? undefined : textContent(author).trim();
+    const dateText = date === undefined ? undefined : textContent(date).trim();
+    let deletedText: string | undefined;
+    if (delEl !== undefined) {
+      const paras = delEl.children
+        .filter((c): c is XmlElement => c.type === 'element' && c.ns === ODF_NS.text && (c.localName === 'p' || c.localName === 'h'))
+        .map((p) => textContent(p));
+      if (paras.length > 0) deletedText = paras.join('\n');
+    }
+    ctx.trackedChanges.set(id, {
+      kind: delEl !== undefined ? 'del' : 'ins',
+      ...(authorText !== undefined && authorText !== '' ? { author: authorText } : {}),
+      ...(dateText !== undefined && dateText !== '' ? { date: dateText } : {}),
+      ...(deletedText !== undefined ? { deletedText } : {}),
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -449,17 +507,66 @@ function sameRunStyle(a: RunStyle, b: RunStyle): boolean {
   return true;
 }
 
-function pushText(out: InlineNode[], text: string, style: RunStyle): void {
+function sameRevision(a: RunRevision | undefined, b: RunRevision | undefined): boolean {
+  if (a === b) return true;
+  if (a === undefined || b === undefined) return false;
+  return a.kind === b.kind && a.author === b.author && a.date === b.date;
+}
+
+function sameCommentIds(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
+  if (a === b) return true;
+  if (a === undefined || b === undefined || a.length !== b.length) return false;
+  return a.every((id, i) => id === b[i]);
+}
+
+function activeRevisionOf(ctx: OdtCtx): RunRevision | undefined {
+  for (let i = ctx.activeChanges.length - 1; i >= 0; i--) {
+    const info = ctx.trackedChanges.get(ctx.activeChanges[i]!);
+    if (info !== undefined && info.kind === 'ins') {
+      return {
+        kind: 'ins',
+        ...(info.author !== undefined ? { author: info.author } : {}),
+        ...(info.date !== undefined ? { date: info.date } : {}),
+      };
+    }
+  }
+  return undefined;
+}
+
+function pushText(
+  out: InlineNode[],
+  text: string,
+  style: RunStyle,
+  revision?: RunRevision,
+  commentIds?: readonly string[],
+): void {
+  const cids = commentIds !== undefined && commentIds.length > 0 ? [...commentIds] : undefined;
   const last = out[out.length - 1];
-  if (last !== undefined && last.kind === 'text' && sameRunStyle(last.style, style)) {
-    out[out.length - 1] = { kind: 'text', text: last.text + text, style: last.style };
+  if (
+    last !== undefined &&
+    last.kind === 'text' &&
+    sameRunStyle(last.style, style) &&
+    sameRevision(last.revision, revision) &&
+    sameCommentIds(last.commentIds, cids)
+  ) {
+    out[out.length - 1] = {
+      ...last,
+      text: last.text + text,
+    };
   } else {
-    out.push({ kind: 'text', text, style });
+    const run: TextRunNode = {
+      kind: 'text',
+      text,
+      style,
+      ...(revision !== undefined ? { revision } : {}),
+      ...(cids !== undefined ? { commentIds: cids } : {}),
+    };
+    out.push(run);
   }
 }
 
 function pushNode(out: InlineNode[], node: InlineNode): void {
-  if (node.kind === 'text') pushText(out, node.text, node.style);
+  if (node.kind === 'text') pushText(out, node.text, node.style, node.revision, node.commentIds);
   else out.push(node);
 }
 
@@ -470,7 +577,7 @@ function parseInlineChildren(parent: XmlElement, ctx: OdtCtx, style: RunStyle, o
       if (state.lastSpace && t.startsWith(' ')) t = t.slice(1);
       if (t === '') continue;
       state.lastSpace = t.endsWith(' ');
-      pushText(out, t, style);
+      pushText(out, t, style, activeRevisionOf(ctx), ctx.activeAnnotations);
       continue;
     }
     parseInlineElement(node, ctx, style, out, state);
@@ -490,9 +597,6 @@ const FIELD_TYPES: Readonly<Record<string, 'page' | 'numpages' | 'date'>> = {
 const SILENT_INLINE: ReadonlySet<string> = new Set([
   'soft-page-break',
   'bookmark-end',
-  'change',
-  'change-start',
-  'change-end',
   'reference-mark',
   'reference-mark-start',
   'reference-mark-end',
@@ -505,7 +609,7 @@ function parseInlineElement(el: XmlElement, ctx: OdtCtx, style: RunStyle, out: I
     switch (name) {
       case 's': {
         const n = repeatCount(tx(el, 'c'), MAX_SPACES);
-        pushText(out, ' '.repeat(n), style);
+        pushText(out, ' '.repeat(n), style, activeRevisionOf(ctx), ctx.activeAnnotations);
         state.lastSpace = false;
         return;
       }
@@ -535,6 +639,33 @@ function parseInlineElement(el: XmlElement, ctx: OdtCtx, style: RunStyle, out: I
       case 'note':
         parseNote(el, ctx, out);
         return;
+      case 'change': {
+        const cid = tx(el, 'change-id');
+        const info = cid === undefined ? undefined : ctx.trackedChanges.get(cid);
+        if (info !== undefined && info.kind === 'del' && info.deletedText !== undefined && info.deletedText !== '') {
+          const rev: RunRevision = {
+            kind: 'del',
+            ...(info.author !== undefined ? { author: info.author } : {}),
+            ...(info.date !== undefined ? { date: info.date } : {}),
+          };
+          pushText(out, info.deletedText, style, rev, ctx.activeAnnotations);
+          state.lastSpace = info.deletedText.endsWith(' ');
+        }
+        return;
+      }
+      case 'change-start': {
+        const cid = tx(el, 'change-id');
+        if (cid !== undefined && cid !== '') ctx.activeChanges.push(cid);
+        return;
+      }
+      case 'change-end': {
+        const cid = tx(el, 'change-id');
+        if (cid !== undefined) {
+          const idx = ctx.activeChanges.lastIndexOf(cid);
+          if (idx !== -1) ctx.activeChanges.splice(idx, 1);
+        }
+        return;
+      }
       default:
         break;
     }
@@ -571,7 +702,21 @@ function parseInlineElement(el: XmlElement, ctx: OdtCtx, style: RunStyle, out: I
     }
   }
 
-  if (el.ns === ODF_NS.office) return; // office:annotation, office:annotation-end
+  if (el.ns === ODF_NS.office) {
+    if (el.localName === 'annotation') {
+      parseAnnotation(el, ctx, out);
+      return;
+    }
+    if (el.localName === 'annotation-end') {
+      const name = getAttr(el, ODF_NS.office, 'name');
+      if (name !== undefined) {
+        const idx = ctx.activeAnnotations.lastIndexOf(name);
+        if (idx !== -1) ctx.activeAnnotations.splice(idx, 1);
+      }
+      return;
+    }
+    return;
+  }
 
   ctx.diag.info('UNSUPPORTED_ELEMENT', ctx.part, 'Unsupported inline element ignored', el.qname);
 }
@@ -638,6 +783,44 @@ function parseNote(el: XmlElement, ctx: OdtCtx, out: InlineNode[]): void {
   }
   ctx.footnotes[id] = { id, kind, blocks };
   out.push({ kind: 'footnoteRef', noteId: id, noteKind: kind, marker });
+}
+
+/** Parses an ODF `<office:annotation>` into `ctx.comments` and links it to range or preceding runs. */
+function parseAnnotation(el: XmlElement, ctx: OdtCtx, out: InlineNode[]): void {
+  const named = getAttr(el, ODF_NS.office, 'name');
+  const id = named !== undefined && named !== '' ? named : `c${++ctx.counters.comment}`;
+  const authorEl = childElements(el, ODF_NS.dc, 'creator')[0];
+  const dateEl = childElements(el, ODF_NS.dc, 'date')[0];
+  const initialsEl = childElements(el, ODF_NS.meta, 'creator-initials')[0];
+  const author = authorEl === undefined ? undefined : textContent(authorEl).trim();
+  const date = dateEl === undefined ? undefined : textContent(dateEl).trim();
+  const initials = initialsEl === undefined ? undefined : textContent(initialsEl).trim();
+  const text = childElements(el, ODF_NS.text, 'p')
+    .map((p) => textContent(p))
+    .join('\n')
+    .trim();
+  ctx.comments[id] = {
+    id,
+    text,
+    ...(author !== undefined && author !== '' ? { author } : {}),
+    ...(initials !== undefined && initials !== '' ? { initials } : {}),
+    ...(date !== undefined && date !== '' ? { date } : {}),
+  };
+  if (named !== undefined && named !== '') {
+    ctx.activeAnnotations.push(id);
+  } else {
+    // Point annotation: attach to the immediately preceding text run if one exists.
+    for (let i = out.length - 1; i >= 0; i--) {
+      const node = out[i];
+      if (node !== undefined && node.kind === 'text') {
+        const prev = node.commentIds ?? [];
+        if (!prev.includes(id)) {
+          out[i] = { ...node, commentIds: [...prev, id] };
+        }
+        break;
+      }
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------

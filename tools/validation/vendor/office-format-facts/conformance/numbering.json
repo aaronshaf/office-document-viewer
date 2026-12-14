@@ -1,6 +1,5 @@
 {
   "suite": "numbering",
-  "license": "CC0-1.0",
   "source": "formal/lean reference model",
   "cases": [
     {"id":"override-start","input":{"baseStart":1,"overrideStart":5},"expected":{"display":5}},

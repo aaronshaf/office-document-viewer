@@ -1,6 +1,5 @@
 {
   "suite": "style-resolution",
-  "license": "CC0-1.0",
   "source": "formal/lean reference model",
   "cases": [
     {"id":"toggle-cancel","input":{"paraBold":true,"charBold":true},"expected":{"bold":false}},

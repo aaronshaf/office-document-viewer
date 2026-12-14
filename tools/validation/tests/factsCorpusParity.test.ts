@@ -67,11 +67,11 @@ function alloyFixtures(): string[] {
     .sort();
 }
 
-describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t19)', () => {
+describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t21)', () => {
   const stems = pairedStems();
 
-  it('has at least 19 paired DOCX/ODT fixtures', () => {
-    expect(stems.length).toBeGreaterThanOrEqual(19);
+  it('has at least 21 paired DOCX/ODT fixtures', () => {
+    expect(stems.length).toBeGreaterThanOrEqual(21);
   });
 
   for (const stem of stems) {
@@ -247,13 +247,85 @@ describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t19)', () => {
       expect(t19Odt.heightPt).toBeCloseTo(36, 1);
     }
   });
+
+  it('t20-decorations-borders: underline, strike, superscript, colors, highlight & 1.5pt blue bottom border match across DOCX & ODT', () => {
+    const t20Docx = loadFlow(join(DOCX_DIR, 't20-decorations-borders.docx'));
+    const t20Odt = loadFlow(join(ODT_DIR, 't20-decorations-borders.odt'));
+
+    const styledRuns = (doc: FlowDocumentIR) =>
+      (doc.sections[0]!.blocks[0] as ParagraphBlock).children
+        .filter((c) => c.kind === 'text' && c.text.trim() !== '')
+        .map((c) => {
+          if (c.kind !== 'text') throw new Error('unreachable');
+          return {
+            text: c.text.trim(),
+            underline: c.style.underline,
+            strikethrough: c.style.strikethrough,
+            verticalAlign: c.style.verticalAlign,
+            color: c.style.color?.toLowerCase(),
+            bg: (c.style.highlight ?? c.style.backgroundColor)?.toLowerCase(),
+          };
+        });
+
+    expect(styledRuns(t20Docx)).toEqual([
+      { text: 'underlined', underline: 'single', strikethrough: undefined, verticalAlign: undefined, color: undefined, bg: undefined },
+      { text: 'struck', underline: undefined, strikethrough: 'single', verticalAlign: undefined, color: undefined, bg: undefined },
+      { text: 'sup', underline: undefined, strikethrough: undefined, verticalAlign: 'superscript', color: undefined, bg: undefined },
+      { text: 'redtext', underline: undefined, strikethrough: undefined, verticalAlign: undefined, color: '#cc0000', bg: undefined },
+      { text: 'hi', underline: undefined, strikethrough: undefined, verticalAlign: undefined, color: undefined, bg: '#ffff00' },
+    ]);
+    expect(styledRuns(t20Odt)).toEqual(styledRuns(t20Docx));
+
+    const bdrDocx = (t20Docx.sections[0]!.blocks[1] as ParagraphBlock).style.borders?.bottom;
+    const bdrOdt = (t20Odt.sections[0]!.blocks[1] as ParagraphBlock).style.borders?.bottom;
+    expect(bdrDocx?.style).toBe('single');
+    expect(bdrOdt?.style).toBe('single');
+    expect(bdrDocx?.widthPt).toBeCloseTo(1.5, 2);
+    expect(bdrOdt?.widthPt).toBeCloseTo(1.5, 2);
+    expect(bdrDocx?.color?.toLowerCase()).toBe('#0000ff');
+    expect(bdrOdt?.color?.toLowerCase()).toBe('#0000ff');
+  });
+
+  it('t21-revisions-comments: tracked del/ins revisions and Reviewer comment match across DOCX & ODT', () => {
+    const t21Docx = loadFlow(join(DOCX_DIR, 't21-revisions-comments.docx'));
+    const t21Odt = loadFlow(join(ODT_DIR, 't21-revisions-comments.odt'));
+
+    const revRuns = (doc: FlowDocumentIR) =>
+      (doc.sections[0]!.blocks[0] as ParagraphBlock).children
+        .filter((c) => c.kind === 'text')
+        .map((c) => {
+          if (c.kind !== 'text') throw new Error('unreachable');
+          return {
+            text: c.text,
+            revKind: c.revision?.kind ?? 'plain',
+            author: c.revision?.author,
+          };
+        });
+
+    expect(revRuns(t21Docx)).toEqual([
+      { text: 'Keep ', revKind: 'plain', author: undefined },
+      { text: 'old ', revKind: 'del', author: 'Reviewer' },
+      { text: 'new', revKind: 'ins', author: 'Reviewer' },
+    ]);
+    expect(revRuns(t21Odt)).toEqual(revRuns(t21Docx));
+
+    const docxComments = Object.values(t21Docx.comments ?? {});
+    const odtComments = Object.values(t21Odt.comments ?? {});
+    expect(docxComments).toHaveLength(1);
+    expect(odtComments).toHaveLength(1);
+    expect(docxComments[0]?.author).toBe('Reviewer');
+    expect(odtComments[0]?.author).toBe('Reviewer');
+    expect(docxComments[0]?.text).toBe('Check wording');
+    expect(odtComments[0]?.text).toBe('Check wording');
+  });
 });
 
 describe('office-format-facts: Alloy counterexample fixtures', () => {
   const fixtures = alloyFixtures();
 
-  it('includes all 4 Alloy counterexample DOCX fixtures', () => {
+  it('includes all 5 Alloy counterexample DOCX fixtures', () => {
     expect(fixtures).toEqual([
+      'alloy-dangling-comment.docx',
       'alloy-dangling-footnote.docx',
       'alloy-dup-relids.docx',
       'alloy-lonely-bookmark.docx',
@@ -287,10 +359,14 @@ describe('office-format-facts: Alloy counterexample fixtures', () => {
     expect(blocksText(doc.sections[0]?.blocks)).toContain('duplicate relationship ids');
   });
 
-  it('alloy-dangling-footnote.docx and alloy-lonely-bookmark.docx degrade gracefully', () => {
+  it('alloy-dangling-footnote.docx, alloy-dangling-comment.docx and alloy-lonely-bookmark.docx degrade gracefully', () => {
     const fnDoc = loadFlow(join(DOCX_DIR, 'alloy-dangling-footnote.docx'));
     expect(blocksText(fnDoc.sections[0]?.blocks)).toContain('dangling footnote reference');
     expect(Object.keys(fnDoc.footnotes)).toEqual([]);
+
+    const cmDoc = loadFlow(join(DOCX_DIR, 'alloy-dangling-comment.docx'));
+    expect(blocksText(cmDoc.sections[0]?.blocks)).toContain('dangling comment reference');
+    expect(Object.keys(cmDoc.comments ?? {})).toContain('5');
 
     const bmDoc = loadFlow(join(DOCX_DIR, 'alloy-lonely-bookmark.docx'));
     expect(blocksText(bmDoc.sections[0]?.blocks)).toContain('unclosed bookmark');

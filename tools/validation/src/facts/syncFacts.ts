@@ -4,11 +4,14 @@
  * `tools/validation/vendor/office-format-facts/`.
  *
  * Usage:
- *   bun tools/validation/src/facts/syncFacts.ts [--from <path>] [--check]
+ *   bun tools/validation/src/facts/syncFacts.ts [--from <path>] [--ref <git-ref>] [--fetch] [--worktree] [--check]
  *
- * Default `--from` resolves sibling `../office-format-facts` relative to this repo root.
- * `--check` verifies the vendored files match `UPSTREAM.json` SHA-256 checksums without
- * requiring the upstream checkout on disk (suitable for CI / offline runs).
+ * - Default `--from` resolves sibling `../office-format-facts` relative to this repo root.
+ * - By default, when `--from` is a git repo, reads committed files from `--ref` (default `origin/main`,
+ *   falling back to `HEAD`) so active feature branches or uncommitted edits in the facts checkout are
+ *   never accidentally vendored. Pass `--worktree` to read directly from the filesystem instead.
+ * - Pass `--fetch` to run `git fetch origin --prune` in the facts repo before syncing.
+ * - `--check` verifies the vendored files match `UPSTREAM.json` SHA-256 checksums offline (no upstream checkout needed).
  */
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -41,14 +44,22 @@ export interface UpstreamManifest {
   readonly sha256: Readonly<Record<string, string>>;
 }
 
-function sha256Of(path: string): string {
-  return createHash('sha256').update(readFileSync(path)).digest('hex');
+function sha256OfBytes(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex');
 }
 
-function gitHead(dir: string): string {
-  const res = spawnSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8' });
-  if (res.status !== 0) return 'unknown';
-  return res.stdout.trim();
+function sha256Of(path: string): string {
+  return sha256OfBytes(readFileSync(path));
+}
+
+function gitText(dir: string, args: readonly string[]): string | undefined {
+  const res = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
+  return res.status === 0 ? res.stdout.trim() : undefined;
+}
+
+function gitBytes(dir: string, args: readonly string[]): Buffer | undefined {
+  const res = spawnSync('git', ['-C', dir, ...args]);
+  return res.status === 0 ? res.stdout : undefined;
 }
 
 function sortedFiles(dir: string, suffix: string): string[] {
@@ -79,7 +90,80 @@ export function checkVendoredFacts(vendorDir: string = VENDOR_DIR): { ok: boolea
   return { ok: errors.length === 0, errors };
 }
 
-export function syncFromCheckout(sourceDir: string, vendorDir: string = VENDOR_DIR): UpstreamManifest {
+export interface SyncOptions {
+  readonly ref?: string;
+  readonly fetch?: boolean;
+  readonly worktree?: boolean;
+}
+
+export function syncFromCheckout(
+  sourceDir: string,
+  vendorDir: string = VENDOR_DIR,
+  options: SyncOptions = {},
+): UpstreamManifest {
+  const isGitRepo = existsSync(join(sourceDir, '.git'));
+  if (isGitRepo && options.fetch) {
+    const fetched = spawnSync('git', ['-C', sourceDir, 'fetch', 'origin', '--prune'], { encoding: 'utf8' });
+    if (fetched.status !== 0) {
+      throw new Error(`git fetch failed in ${sourceDir}: ${fetched.stderr.trim()}`);
+    }
+  }
+
+  if (isGitRepo && !options.worktree) {
+    const ref = options.ref ?? (gitText(sourceDir, ['rev-parse', '--verify', 'origin/main']) ? 'origin/main' : 'HEAD');
+    const commit = gitText(sourceDir, ['rev-parse', ref]);
+    if (!commit) throw new Error(`Could not resolve git ref "${ref}" in ${sourceDir}`);
+
+    const listTree = (prefix: string, suffix: string): string[] => {
+      const out = gitText(sourceDir, ['ls-tree', '--name-only', `${commit}:${prefix}`]);
+      if (!out) return [];
+      return out
+        .split('\n')
+        .map((s) => s.trim())
+        .filter((name) => name.toLowerCase().endsWith(suffix))
+        .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    };
+
+    const suites = listTree('conformance', '.json');
+    const docxFiles = listTree('corpus/docx', '.docx');
+    const odtFiles = listTree('corpus/odt', '.odt');
+    if (suites.length === 0 || docxFiles.length === 0) {
+      throw new Error(`Invalid office-format-facts tree at ${sourceDir}@${ref}`);
+    }
+
+    rmSync(vendorDir, { recursive: true, force: true });
+    mkdirSync(join(vendorDir, 'conformance'), { recursive: true });
+    mkdirSync(join(vendorDir, 'corpus/docx'), { recursive: true });
+    mkdirSync(join(vendorDir, 'corpus/odt'), { recursive: true });
+
+    const sha256: Record<string, string> = {};
+    const writeFromGit = (rel: string): void => {
+      const buf = gitBytes(sourceDir, ['show', `${commit}:${rel}`]);
+      if (!buf) throw new Error(`Missing ${rel} at ${commit}`);
+      writeFileSync(join(vendorDir, rel), buf);
+      sha256[rel] = sha256OfBytes(buf);
+    };
+
+    if (gitBytes(sourceDir, ['show', `${commit}:LICENSE`])) {
+      writeFromGit('LICENSE');
+    }
+    for (const file of suites) writeFromGit(`conformance/${file}`);
+    for (const file of docxFiles) writeFromGit(`corpus/docx/${file}`);
+    for (const file of odtFiles) writeFromGit(`corpus/odt/${file}`);
+
+    const manifest: UpstreamManifest = {
+      repository: 'https://github.com/aaronshaf/office-format-facts',
+      license: 'CC0-1.0',
+      commit,
+      conformanceSuites: suites,
+      corpusDocx: docxFiles,
+      corpusOdt: odtFiles,
+      sha256,
+    };
+    writeFileSync(join(vendorDir, 'UPSTREAM.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+    return manifest;
+  }
+
   const conformanceSrc = join(sourceDir, 'conformance');
   const docxSrc = join(sourceDir, 'corpus/docx');
   const odtSrc = join(sourceDir, 'corpus/odt');
@@ -125,7 +209,7 @@ export function syncFromCheckout(sourceDir: string, vendorDir: string = VENDOR_D
   const manifest: UpstreamManifest = {
     repository: 'https://github.com/aaronshaf/office-format-facts',
     license: 'CC0-1.0',
-    commit: gitHead(sourceDir),
+    commit: gitText(sourceDir, ['rev-parse', 'HEAD']) ?? 'unknown',
     conformanceSuites: suites,
     corpusDocx: docxFiles,
     corpusOdt: odtFiles,
@@ -141,6 +225,9 @@ function main(argv: readonly string[]): number {
     args: [...argv],
     options: {
       from: { type: 'string' },
+      ref: { type: 'string' },
+      fetch: { type: 'boolean' },
+      worktree: { type: 'boolean' },
       check: { type: 'boolean' },
     },
     strict: true,
@@ -153,12 +240,16 @@ function main(argv: readonly string[]): number {
       for (const err of result.errors) console.error(`FAIL ${err}`);
       return 1;
     }
-    console.log(`OK: vendored office-format-facts matches UPSTREAM.json`);
+    console.log('OK: vendored office-format-facts matches UPSTREAM.json');
     return 0;
   }
 
   const sourceDir = resolve(values.from ?? join(REPO_ROOT, '../office-format-facts'));
-  const manifest = syncFromCheckout(sourceDir);
+  const manifest = syncFromCheckout(sourceDir, VENDOR_DIR, {
+    ...(values.ref !== undefined ? { ref: values.ref } : {}),
+    fetch: values.fetch === true,
+    worktree: values.worktree === true,
+  });
   console.log(
     `Synced office-format-facts @ ${manifest.commit.slice(0, 12)}: ${manifest.conformanceSuites.length} conformance suites, ${manifest.corpusDocx.length} DOCX + ${manifest.corpusOdt.length} ODT fixtures`,
   );

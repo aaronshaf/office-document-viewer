@@ -1,6 +1,5 @@
 {
   "suite": "fields",
-  "license": "CC0-1.0",
   "source": "formal/lean reference model",
   "cases": [
     {"id":"simple-result","input":{"instr":"PAGE","result":"3"},"expected":{"text":"3"}},

@@ -1,0 +1,15 @@
+{
+  "suite": "decorations-borders",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"border-clamp-zero","input":{"borderEighths":0},"expected":{"eighths":0}},
+    {"id":"border-clamp-low","input":{"borderEighths":1},"expected":{"eighths":2}},
+    {"id":"border-clamp-high","input":{"borderEighths":120},"expected":{"eighths":96}},
+    {"id":"border-eighths-12","input":{"eighthsToPt":12},"expected":{"points":1.5}},
+    {"id":"color-auto-none","input":{"ooxmlColor":"auto"},"expected":{"css":null}},
+    {"id":"color-hex-upper","input":{"ooxmlColor":"a1b2c3"},"expected":{"css":"#A1B2C3"}},
+    {"id":"bg-highlight-beats-shd","input":{"highlight":"yellow","shdFill":"cccccc"},"expected":{"bg":"#FFFF00"}},
+    {"id":"border-nil-overrides","input":{"inheritedBorder":"single","directBorder":"nil"},"expected":{"border":null}},
+    {"id":"vertalign-super","input":{"wmlVertAlign":"superscript"},"expected":{"odfTextPosition":"super 58%"}}
+  ]
+}

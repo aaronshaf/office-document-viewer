@@ -1,6 +1,5 @@
 {
   "suite": "page-layout",
-  "license": "CC0-1.0",
   "source": "formal/lean reference model",
   "cases": [
     {"id":"content-box-letter","input":{"widthTwips":12240,"heightTwips":15840,"marginLeft":1440,"marginRight":1440,"marginTop":1440,"marginBottom":1440},"expected":{"widthTwips":9360,"heightTwips":12960}},

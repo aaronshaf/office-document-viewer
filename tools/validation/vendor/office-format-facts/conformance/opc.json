@@ -1,6 +1,5 @@
 {
   "suite": "opc",
-  "license": "CC0-1.0",
   "source": "formal/lean reference model",
   "cases": [
     {"id":"part-valid-main","input":{"partName":"/word/document.xml"},"expected":{"valid":true}},

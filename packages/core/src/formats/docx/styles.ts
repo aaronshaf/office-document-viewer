@@ -12,7 +12,7 @@ import type {
 import { NS } from '../../xml/namespaces.js';
 import { childElements, parseXml, type XmlElement } from '../../xml/parser.js';
 import { resolveColor, type Theme } from '../ooxml/theme.js';
-import { eighthsOfPointToPt, halfPointsToPt, parseIntAttr, parseToggleAttr, twipsToPt, type ToggleValue } from '../ooxml/units.js';
+import { clampBorderEighths, eighthsOfPointToPt, halfPointsToPt, parseIntAttr, parseToggleAttr, twipsToPt, type ToggleValue } from '../ooxml/units.js';
 import { wAttr, wChild, wChildren, wVal } from '../ooxml/wml.js';
 import { sanitizeCssColor } from '../../security/sanitize.js';
 
@@ -354,7 +354,7 @@ export function parseBorderEdge(el: XmlElement, theme: Theme | undefined): Borde
   const shadow = isOnAttr(wAttr(el, 'shadow'));
   return {
     style,
-    widthPt: style === 'none' ? 0 : eighthsOfPointToPt(sz ?? 4),
+    widthPt: style === 'none' ? 0 : eighthsOfPointToPt(clampBorderEighths(sz ?? 4)),
     ...(css !== undefined ? { color: css } : {}),
     ...(spacePt > 0 ? { spacePt } : {}),
     ...(shadow ? { shadow: true } : {}),

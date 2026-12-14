@@ -1,6 +1,5 @@
 {
   "suite": "paragraph-layout",
-  "license": "CC0-1.0",
   "source": "formal/lean reference model",
   "cases": [
     {"id":"indent-first-line","input":{"left":720,"firstLine":360,"hanging":0},"expected":{"firstLineX":1080}},

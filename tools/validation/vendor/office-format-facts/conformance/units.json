@@ -1,6 +1,5 @@
 {
   "suite": "units",
-  "license": "CC0-1.0",
   "source": "formal/lean reference model",
   "cases": [
     {"id":"halfPoints-21","input":{"halfPoints":21},"expected":{"points":10.5}},

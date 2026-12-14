@@ -6,10 +6,12 @@
  * through actual ODV parsers, style/numbering resolvers, and HTML/paginated rendering —
  * never re-implemented as a toy reference model.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import {
+  clampBorderEighths,
+  eighthsOfPointToPt,
   halfPointsToPt,
   isValidPartName,
   parseDocument,
@@ -53,17 +55,26 @@ export interface ViewerOracle {
 }
 
 export const SUITE_FILES = [
-  'units.json',
-  'opc.json',
-  'style-resolution.json',
-  'tables.json',
+  'decorations-borders.json',
+  'drawings.json',
   'fields.json',
+  'links-notes.json',
   'numbering.json',
+  'opc.json',
   'page-layout.json',
   'paragraph-layout.json',
-  'links-notes.json',
-  'drawings.json',
+  'revisions-comments.json',
+  'style-resolution.json',
+  'tables.json',
+  'units.json',
 ] as const;
+
+/** Discovers all conformance suite JSON files on disk in deterministic sorted order. */
+export function discoverSuiteFiles(vendorDir: string = VENDOR_DIR): string[] {
+  return readdirSync(join(vendorDir, 'conformance'))
+    .filter((f) => f.endsWith('.json'))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
 
 function numClose(a: number, b: number): boolean {
   return Math.abs(a - b) < 1e-9;
@@ -767,6 +778,169 @@ function evaluateDrawings(input: Record<string, unknown>): unknown {
   throw new Error(`Unhandled drawings input: ${JSON.stringify(input)}`);
 }
 
+function evaluateDecorationsBorders(input: Record<string, unknown>): unknown {
+  if ('borderEighths' in input) {
+    const raw = Number(input.borderEighths);
+    const clamped = clampBorderEighths(raw);
+    const doc = parseFlow(
+      makeDocx(`<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="${raw}"/></w:pBdr></w:pPr><w:r><w:t>x</w:t></w:r></w:p>`),
+    );
+    const widthPt = firstParagraph(doc).style.borders?.bottom?.widthPt ?? 0;
+    const parsedEighths = Math.round(widthPt * 8);
+    if (parsedEighths !== clamped) {
+      throw new Error(`borderEighths mismatch: direct=${clamped}, parsed=${parsedEighths}`);
+    }
+    return { eighths: parsedEighths };
+  }
+
+  if ('eighthsToPt' in input) {
+    const e = Number(input.eighthsToPt);
+    const direct = eighthsOfPointToPt(e);
+    const doc = parseFlow(
+      makeDocx(`<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="${e}"/></w:pBdr></w:pPr><w:r><w:t>x</w:t></w:r></w:p>`),
+    );
+    const parsed = firstParagraph(doc).style.borders?.bottom?.widthPt;
+    if (parsed !== direct) throw new Error(`eighthsToPt mismatch: direct=${direct}, parsed=${parsed}`);
+    return { points: parsed };
+  }
+
+  if ('ooxmlColor' in input) {
+    const val = String(input.ooxmlColor);
+    const doc = parseFlow(
+      makeDocx(`<w:p><w:r><w:rPr><w:color w:val="${xmlEsc(val)}"/></w:rPr><w:t>x</w:t></w:r></w:p>`),
+    );
+    const run = firstParagraph(doc).children[0];
+    const color = run?.kind === 'text' ? run.style.color : undefined;
+    return { css: color !== undefined ? color.toUpperCase() : null };
+  }
+
+  if ('highlight' in input || 'shdFill' in input) {
+    const hl = input.highlight as string | null | undefined;
+    const shd = input.shdFill as string | null | undefined;
+    const hlXml = hl !== null && hl !== undefined ? `<w:highlight w:val="${xmlEsc(hl)}"/>` : '';
+    const shdXml = shd !== null && shd !== undefined ? `<w:shd w:val="clear" w:fill="${xmlEsc(shd)}"/>` : '';
+    const doc = parseFlow(makeDocx(`<w:p><w:r><w:rPr>${hlXml}${shdXml}</w:rPr><w:t>x</w:t></w:r></w:p>`));
+    const run = firstParagraph(doc).children[0];
+    const resolved =
+      run?.kind === 'text' ? (run.style.highlight ?? run.style.backgroundColor) : undefined;
+    return { bg: resolved !== undefined ? resolved.toUpperCase() : null };
+  }
+
+  if ('directBorder' in input || 'inheritedBorder' in input) {
+    const inherited = input.inheritedBorder as string | null | undefined;
+    const direct = input.directBorder as string | null | undefined;
+    const stylesXml =
+      `<w:styles ${W_NS}>` +
+      '<w:style w:type="paragraph" w:styleId="BdrS"><w:name w:val="BdrS"/>' +
+      (inherited !== null && inherited !== undefined
+        ? `<w:pPr><w:pBdr><w:bottom w:val="${xmlEsc(inherited)}" w:sz="8"/></w:pBdr></w:pPr>`
+        : '') +
+      '</w:style></w:styles>';
+    const relsXml =
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+      '</Relationships>';
+    const directXml =
+      direct !== null && direct !== undefined
+        ? `<w:pBdr><w:bottom w:val="${xmlEsc(direct)}" w:sz="8"/></w:pBdr>`
+        : '';
+    const doc = parseFlow(
+      makeDocx(
+        `<w:p><w:pPr><w:pStyle w:val="BdrS"/>${directXml}</w:pPr><w:r><w:t>x</w:t></w:r></w:p>`,
+        { 'word/styles.xml': stylesXml, 'word/_rels/document.xml.rels': relsXml },
+      ),
+    );
+    const edge = firstParagraph(doc).style.borders?.bottom;
+    return { border: edge !== undefined && edge.style !== 'none' ? edge.style : null };
+  }
+
+  if ('wmlVertAlign' in input) {
+    const va = String(input.wmlVertAlign);
+    const doc = parseFlow(
+      makeDocx(`<w:p><w:r><w:rPr><w:vertAlign w:val="${xmlEsc(va)}"/></w:rPr><w:t>x</w:t></w:r></w:p>`),
+    );
+    const run = firstParagraph(doc).children[0];
+    const parsed = run?.kind === 'text' ? run.style.verticalAlign : undefined;
+    const odfMap: Record<string, string> = {
+      superscript: 'super 58%',
+      subscript: 'sub 58%',
+      baseline: '0% 100%',
+    };
+    return { odfTextPosition: parsed !== undefined ? (odfMap[parsed] ?? null) : null };
+  }
+
+  throw new Error(`Unhandled decorations-borders input: ${JSON.stringify(input)}`);
+}
+
+function evaluateRevisionsComments(input: Record<string, unknown>): unknown {
+  if ('mode' in input && 'pieces' in input) {
+    const mode = String(input.mode);
+    const pieces = input.pieces as Array<{ kind: string; text: string }>;
+    const bodyRuns = pieces
+      .map((p, i) => {
+        if (p.kind === 'ins') {
+          return `<w:ins w:id="${i + 1}" w:author="A"><w:r><w:t xml:space="preserve">${xmlEsc(p.text)}</w:t></w:r></w:ins>`;
+        }
+        if (p.kind === 'del') {
+          return `<w:del w:id="${i + 1}" w:author="A"><w:r><w:delText xml:space="preserve">${xmlEsc(p.text)}</w:delText></w:r></w:del>`;
+        }
+        return `<w:r><w:t xml:space="preserve">${xmlEsc(p.text)}</w:t></w:r>`;
+      })
+      .join('');
+    const doc = parseFlow(makeDocx(`<w:p>${bodyRuns}</w:p>`));
+    const para = firstParagraph(doc);
+
+    if (mode === 'final' || mode === 'allMarkup') {
+      const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet', showMarkup: mode === 'allMarkup' });
+      const paraMatch = /<p[^>]*>([\s\S]*?)<\/p>/.exec(html);
+      const renderedText = (paraMatch?.[1] ?? '').replace(/<[^>]+>/g, '');
+      return { text: renderedText };
+    }
+
+    // 'original' view: plain + deleted runs (excluding insertions).
+    let text = '';
+    for (const child of para.children) {
+      if (child.kind !== 'text') continue;
+      if (child.revision?.kind === 'ins') continue;
+      text += child.text;
+    }
+    return { text };
+  }
+
+  if ('starts' in input && 'ends' in input && 'cid' in input) {
+    const starts = input.starts as number[];
+    const ends = input.ends as number[];
+    const cid = String(input.cid);
+    const allIds = [...new Set([...starts, ...ends, Number(cid)])];
+    const commentsXml =
+      `<?xml version="1.0" encoding="UTF-8"?><w:comments ${W_NS}>` +
+      allIds.map((id) => `<w:comment w:id="${id}" w:author="A"><w:p><w:r><w:t>c${id}</w:t></w:r></w:p></w:comment>`).join('') +
+      '</w:comments>';
+    const relsXml =
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rIdC" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/>' +
+      '</Relationships>';
+    const body =
+      '<w:p>' +
+      starts.map((id) => `<w:commentRangeStart w:id="${id}"/>`).join('') +
+      '<w:r><w:t>INSIDE</w:t></w:r>' +
+      ends.map((id) => `<w:commentRangeEnd w:id="${id}"/>`).join('') +
+      '<w:r><w:t>AFTER</w:t></w:r>' +
+      '</w:p>';
+    const doc = parseFlow(
+      makeDocx(body, { 'word/comments.xml': commentsXml, 'word/_rels/document.xml.rels': relsXml }),
+    );
+    const runs = firstParagraph(doc).children.filter((c) => c.kind === 'text');
+    const inside = runs.find((r) => r.text.includes('INSIDE'));
+    const after = runs.find((r) => r.text.includes('AFTER'));
+    const opened = inside?.commentIds?.includes(cid) === true;
+    const stillOpen = after?.commentIds?.includes(cid) === true;
+    return { balanced: opened && !stillOpen };
+  }
+
+  throw new Error(`Unhandled revisions-comments input: ${JSON.stringify(input)}`);
+}
+
 /** Real ODV `ViewerOracle` backed by `@office-document-viewer/core` and `@office-document-viewer/renderer`. */
 export const odvViewerOracle: ViewerOracle = {
   evaluate(suite: string, input: Record<string, unknown>): unknown {
@@ -791,6 +965,10 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluateLinksNotes(input);
       case 'drawings':
         return evaluateDrawings(input);
+      case 'decorations-borders':
+        return evaluateDecorationsBorders(input);
+      case 'revisions-comments':
+        return evaluateRevisionsComments(input);
       default:
         throw new Error(`Unknown conformance suite: ${suite}`);
     }
@@ -799,7 +977,8 @@ export const odvViewerOracle: ViewerOracle = {
 
 export function loadConformanceSuites(vendorDir: string = VENDOR_DIR): ConformanceSuite[] {
   const dir = join(vendorDir, 'conformance');
-  return SUITE_FILES.map((file) => JSON.parse(readFileSync(join(dir, file), 'utf8')) as ConformanceSuite);
+  const files = discoverSuiteFiles(vendorDir);
+  return files.map((file) => JSON.parse(readFileSync(join(dir, file), 'utf8')) as ConformanceSuite);
 }
 
 export interface SuiteRunResult {

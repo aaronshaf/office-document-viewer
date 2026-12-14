@@ -1,6 +1,5 @@
 {
   "suite": "drawings",
-  "license": "CC0-1.0",
   "source": "formal/lean reference model",
   "cases": [
     {"id":"emu-inch-96dpi","input":{"emu":914400,"dpi":96},"expected":{"px":96}},

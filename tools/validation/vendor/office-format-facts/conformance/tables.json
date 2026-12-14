@@ -1,6 +1,5 @@
 {
   "suite": "tables",
-  "license": "CC0-1.0",
   "source": "formal/lean reference model",
   "cases": [
     {"id":"grid-span-default","input":{"gridSpan":0},"expected":{"cols":1}},

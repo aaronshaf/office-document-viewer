@@ -72,6 +72,7 @@ export { sanitizeCssColor, sanitizeHref } from './security/sanitize.js';
 
 // OOXML shared
 export {
+  clampBorderEighths,
   eighthsOfPointToPt,
   emuToPt,
   halfPointsToPt,

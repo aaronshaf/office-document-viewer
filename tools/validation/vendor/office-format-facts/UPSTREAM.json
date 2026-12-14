@@ -1,8 +1,9 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "CC0-1.0",
-  "commit": "50807a93d7aafa101bda03b4d09145ee1a32292b",
+  "commit": "0e161513bd7fc99383ec31053bef596a44373799",
   "conformanceSuites": [
+    "decorations-borders.json",
     "drawings.json",
     "fields.json",
     "links-notes.json",
@@ -10,11 +11,13 @@
     "opc.json",
     "page-layout.json",
     "paragraph-layout.json",
+    "revisions-comments.json",
     "style-resolution.json",
     "tables.json",
     "units.json"
   ],
   "corpusDocx": [
+    "alloy-dangling-comment.docx",
     "alloy-dangling-footnote.docx",
     "alloy-dup-relids.docx",
     "alloy-lonely-bookmark.docx",
@@ -37,7 +40,9 @@
     "t16-page-break-keep.docx",
     "t17-hyperlinks-bookmarks.docx",
     "t18-footnotes-endnotes.docx",
-    "t19-inline-image-drawing.docx"
+    "t19-inline-image-drawing.docx",
+    "t20-decorations-borders.docx",
+    "t21-revisions-comments.docx"
   ],
   "corpusOdt": [
     "t01-two-plain-runs.odt",
@@ -58,20 +63,25 @@
     "t16-page-break-keep.odt",
     "t17-hyperlinks-bookmarks.odt",
     "t18-footnotes-endnotes.odt",
-    "t19-inline-image-drawing.odt"
+    "t19-inline-image-drawing.odt",
+    "t20-decorations-borders.odt",
+    "t21-revisions-comments.odt"
   ],
   "sha256": {
     "LICENSE": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
-    "conformance/drawings.json": "5955183791106ff1ba9b1a41eab177120cf604445c28268be5a8560055be3b59",
-    "conformance/fields.json": "5fe9712ff8e4ab351225705d6a638ce98779e0c841b2e84630f48e885f1c2605",
-    "conformance/links-notes.json": "9f84a0c8fc3b7c9750e49605d3f6782a964b3d92ae19ce13b324c079f38bb2f1",
-    "conformance/numbering.json": "9c000c1b2482e6910d8c171fe5b4e4a009e8cc743023af306aa8a3efb4b0ee1a",
-    "conformance/opc.json": "1a2ba90a422c4d19799058663429534df4ff15b0f53c6ef1793f9372a48216cb",
-    "conformance/page-layout.json": "672ae39a56f5d52556f03c635ed1d2e3ba88675c40e8070daad2d6fc9eff3f55",
-    "conformance/paragraph-layout.json": "9756596f9eaa828beb8f9ab4043a7283b461918a57f6132958309cbfe55307b3",
-    "conformance/style-resolution.json": "9c480929e268321035fc1c5a2ac173f22fb49d0215671abfad71330b25f1a204",
-    "conformance/tables.json": "61a724d4097cb01f59524b890cdd1f8fb8af7a1b1f3fb08e35182af2189142fd",
-    "conformance/units.json": "67b9a7728c536268adb9613aa7cb18fb1517b46a61c7bdc44a593b5581e147a1",
+    "conformance/decorations-borders.json": "da3f7ecf56f639379040821981575746c629b661b9f464bc88d8a442d456fc0d",
+    "conformance/drawings.json": "ca47ec7da9963384921d145f5df873bdb47dd5ca4752891e8f2087b80a746890",
+    "conformance/fields.json": "cc041a65b79214b20ea0b5a45c9a1bbdea14e4e5951fcbebd7e5b5736e19d461",
+    "conformance/links-notes.json": "5790e08274c829feabe96579778a30d6f466eaba12b207c41520128155ce19ab",
+    "conformance/numbering.json": "d35682da978394dfb94f3f6f6ce94bc81863416ab4ac36ef0fd1d8544dd84f7d",
+    "conformance/opc.json": "c4bcb2d0154bc5fbedffea41e38287666cd6660ec263ed843d6b0446c0dd32f8",
+    "conformance/page-layout.json": "c3dfdc0cc83447de1f5caffdddf2e3308d7d9cd8856a946ae24655c06d7d9e7f",
+    "conformance/paragraph-layout.json": "495dbb759e0cc428c10703267a1a26d54238325740212ab13dd0aa1bf8874634",
+    "conformance/revisions-comments.json": "76a1c8a1c578ec8faf5e36533fefec6a4396dbd13809dc3cb5904cd878e3ed5e",
+    "conformance/style-resolution.json": "30f7733262fc81ef02e2e5c65dd73f7af4cace570298641fc8ffb2af5ac76d2f",
+    "conformance/tables.json": "56046251991cf07feec9c313d8078965f477154f868d1c1070121ff387acc489",
+    "conformance/units.json": "0e59e96bb55449e6400a53875ca1d687682eddeba9358018241cb4bc70e70016",
+    "corpus/docx/alloy-dangling-comment.docx": "2acbcebcaa49373f92e286d20b9e02643520cf449de15e4b6c5bee679aa5369d",
     "corpus/docx/alloy-dangling-footnote.docx": "05a6dc56427cbebcd690540f67370f1f66d7f79a3e66991ddab7b4bde0bb9132",
     "corpus/docx/alloy-dup-relids.docx": "39c00e9a4e1e839b35ff4687145f5e706ac18a9b1b782beb15f5ef97e37668e5",
     "corpus/docx/alloy-lonely-bookmark.docx": "d69819ff5f768db236fa7ee453b19c38c82db37a98f8bffce05a71d86365bbdf",
@@ -95,6 +105,8 @@
     "corpus/docx/t17-hyperlinks-bookmarks.docx": "e4498f321fc6ebbb725449310ff04ec38e0faf596c42ffe949c6d033af5683e7",
     "corpus/docx/t18-footnotes-endnotes.docx": "7d03cf96cc82e750b67901b7986844426c517ba9c943eb26d8de9eaff178682c",
     "corpus/docx/t19-inline-image-drawing.docx": "02d6c73e56bbbd65a8e6f284100c626da6f1e5c05e9116134cbdb832d54ba7e4",
+    "corpus/docx/t20-decorations-borders.docx": "ce87f622053028a939f2f217e18643dad17fb81332019187ed4d3ccbb9dbacfc",
+    "corpus/docx/t21-revisions-comments.docx": "56cf0ef688356fcdb1d45d7da837fb252d5367b4a77d7b282deb36a7acaf1d4f",
     "corpus/odt/t01-two-plain-runs.odt": "43938fc51bb378ac8fbaa71aee0a843dab5cfdec483953d9c496c5c7f32d199d",
     "corpus/odt/t02-bold-italic.odt": "4d29016af48ed634fddcfd0cfbb51c48b4b5042ee6651af020fa2ccbe9266ad5",
     "corpus/odt/t03-onoff-values.odt": "addc022b48850978984a8033e63d7204358b91ff2acdd51a6655d7a9b1d671db",
@@ -113,6 +125,8 @@
     "corpus/odt/t16-page-break-keep.odt": "8e29162b58c89c5656e3438260ed2ebc5683f377a5cddd5f09d44ed20c268eb6",
     "corpus/odt/t17-hyperlinks-bookmarks.odt": "b05e3a60c4d22150216ddf4c63cc38f3500fb3c2266903dc218027c7698f1fd0",
     "corpus/odt/t18-footnotes-endnotes.odt": "f028a28cd44f11e6ab0e35cbf92664a58224f7b0cac8eac16dc8994a6cd32308",
-    "corpus/odt/t19-inline-image-drawing.odt": "0cc09ff0d36d99fee60f4f42ea9ed86e643b14af43f1ca4f0f064b55c5756322"
+    "corpus/odt/t19-inline-image-drawing.odt": "0cc09ff0d36d99fee60f4f42ea9ed86e643b14af43f1ca4f0f064b55c5756322",
+    "corpus/odt/t20-decorations-borders.odt": "ba027f7abac7dac59064fc3071b6ae793cf1cd2860678814945694fc630d4a6c",
+    "corpus/odt/t21-revisions-comments.odt": "d3240d58e4623a07cc1f1011f1ac9d7a96829a709ea6aeda5c9d1ad089940983"
   }
 }

@@ -1,6 +1,5 @@
 {
   "suite": "links-notes",
-  "license": "CC0-1.0",
   "source": "formal/lean reference model",
   "cases": [
     {"id":"link-external-only","input":{"relTarget":"https://example.org/docs","anchor":null},"expected":{"href":"https://example.org/docs"}},

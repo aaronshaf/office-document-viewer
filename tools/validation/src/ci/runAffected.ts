@@ -150,7 +150,7 @@ const SPOCK_TRACE = unit('spock-trace', 'packages/core/tests/tear/spock-trace.te
 
 const COVERAGE = step('coverage', 'coverage', 'coverage gate', ['run', 'validate:coverage']);
 const SPEC = step('spec', 'unit', 'ECMA-376 spec conformance (75 clauses)', ['run', 'validate:spec']);
-const FACTS = step('facts', 'unit', 'office-format-facts Lean conformance (10 suites)', ['run', 'validate:facts']);
+const FACTS = step('facts', 'unit', 'office-format-facts Lean conformance (12 suites)', ['run', 'validate:facts']);
 const BUILD = step('build', 'build', 'build (all packages)', ['run', 'build']);
 const ORACLE = step('oracle', 'oracle', 'LibreOffice oracle', ['run', 'validate:oracle']);
 const E2E = step('e2e', 'e2e', 'viewer E2E (Playwright)', ['run', 'test:e2e']);
