@@ -10,8 +10,13 @@
         "attrs": {
           "xlink:href": "target URI or #fragment",
           "xlink:type": "simple",
+          "xlink:actuate": "onRequest",
+          "xlink:show": "new | replace",
+          "office:target-frame-name": "optional frame destination",
           "office:name": "optional link name",
-          "office:title": "optional tooltip text"
+          "office:title": "optional tooltip text",
+          "text:style-name": "unvisited text style",
+          "text:visited-style-name": "visited text style"
         },
         "content": "mixed inline text and spans"
       },
@@ -27,7 +32,7 @@
       "subject": "text:a",
       "value": "internal document jumps encode '#<target-name>' directly inside xlink:href rather than using a separate anchor attribute",
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.910 xlink:href" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.916 xlink:href" },
         { "spec": "corpus", "ref": "t17-hyperlinks-bookmarks" }
       ],
       "confidence": "spec-stated"
@@ -37,7 +42,7 @@
       "kind": "element-type",
       "subject": "text:bookmark",
       "value": {
-        "attr": "text:name",
+        "attrs": ["text:name", "xml:id"],
         "effect": "empty zero-width point target inside inline text"
       },
       "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.2.1.2 text:bookmark" }],
@@ -69,7 +74,7 @@
         "placement": "embedded inline at the citation location inside text:p rather than a separate package XML file"
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.3.1 text:note" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.3.2 text:note" },
         { "spec": "corpus", "ref": "t18-footnotes-endnotes" }
       ],
       "confidence": "spec-stated"
@@ -81,12 +86,12 @@
       "value": {
         "parent": "text:note",
         "sequence": [
-          { "name": "text:note-citation", "effect": "displayed inline marker label" },
+          { "name": "text:note-citation", "effect": "displayed inline marker label; optional text:label overrides text content" },
           { "name": "text:note-body", "effect": "contains note paragraphs or lists rendered at page/document note region" }
         ]
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.3.2, §6.3.3 text:note-citation, text:note-body" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.3.3 text:note-citation, §6.3.4 text:note-body, §19.832" },
         { "spec": "corpus", "ref": "t18-footnotes-endnotes" }
       ],
       "confidence": "spec-stated"
@@ -96,15 +101,23 @@
       "kind": "content-model",
       "subject": "text:notes-configuration",
       "value": {
-        "parent": "office:styles",
+        "parent": ["office:styles", "style:section-properties"],
         "attrs": {
           "text:note-class": ["footnote", "endnote"],
           "style:num-format": "numbering style token",
-          "text:start-value": "starting note counter",
-          "text:start-numbering-at": ["document", "chapter", "page"]
+          "style:num-prefix": "optional prefix string",
+          "style:num-suffix": "optional suffix string",
+          "style:num-letter-sync": "boolean letter repetition mode",
+          "text:start-value": "nonNegativeInteger starting counter (default 1)",
+          "text:start-numbering-at": ["document", "chapter", "page"],
+          "text:footnotes-position": ["text", "page", "section", "document"],
+          "text:citation-style-name": "inline marker style",
+          "text:citation-body-style-name": "note region marker style",
+          "text:default-style-name": "default note paragraph style",
+          "text:master-page-name": "endnote target master page"
         }
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.29.2 text:notes-configuration" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.31.3 text:notes-configuration" }],
       "confidence": "spec-stated"
     },
     {
@@ -115,6 +128,63 @@
       "viewer_relevance": "do not flatten text:note-body straight into surrounding body sentences",
       "provenance": [{ "spec": "observation", "ref": "viewer-read-path:odf-links-notes" }],
       "confidence": "inferred"
+    },
+    {
+      "id": "odf.link.targetAndStyles",
+      "kind": "attributes",
+      "subject": ["office:target-frame-name", "xlink:show", "text:style-name", "text:visited-style-name"],
+      "value": {
+        "office:target-frame-name": ["_blank", "_parent", "_self", "_top", "<named-frame>"],
+        "xlink:show": ["new", "replace"],
+        "text:style-name": "unvisited hyperlink character style",
+        "text:visited-style-name": "visited hyperlink character style"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.1.8, §19.385, §19.880, §19.907, §19.917" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.referenceMark.pointAndRange",
+      "kind": "content-model",
+      "subject": ["text:reference-mark", "text:reference-mark-start", "text:reference-mark-end"],
+      "value": {
+        "key_attr": "text:name",
+        "point": "empty text:reference-mark inside inline text",
+        "range": "text:reference-mark-start paired with text:reference-mark-end across blocks",
+        "target_for": "text:reference-ref cross-reference fields"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.2.2.2–6.2.2.4" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.crossRef.fields",
+      "kind": "content-model",
+      "subject": ["text:bookmark-ref", "text:note-ref", "text:reference-ref", "text:sequence-ref", "text:reference-format"],
+      "value": {
+        "lookup_attr": "text:ref-name (matches target text:name or note text:id)",
+        "common_formats": ["page", "chapter", "direction", "text"],
+        "list_label_formats": ["number", "number-no-superior", "number-all-superior"],
+        "sequence_formats": ["caption", "category-and-value", "value"],
+        "default_format": "page",
+        "note_ref_extra": "text:note-ref adds text:note-class ('footnote'|'endnote')"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.7.5–7.7.8, §19.859, §19.860" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.notesConfig.continuationAndPlacement",
+      "kind": "content-model",
+      "subject": [
+        "text:footnotes-position",
+        "text:note-continuation-notice-forward",
+        "text:note-continuation-notice-backward"
+      ],
+      "value": {
+        "text:footnotes-position": ["text", "page", "section", "document"],
+        "continuation_notices": "optional child text strings rendered when split footnotes cross pages",
+        "start_value_default": 1
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.31.3–16.31.5, §19.810, §19.874.5" }],
+      "confidence": "spec-stated"
     }
   ]
 }

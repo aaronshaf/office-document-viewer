@@ -15,7 +15,12 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { parseDocument } from '@office-document-viewer/core';
+import {
+  parseDocument,
+  type BlockNode,
+  type InlineNode,
+  type OfficeDocumentIR,
+} from '@office-document-viewer/core';
 import { renderDocumentToHtml } from '@office-document-viewer/renderer';
 
 import { CORPUS_EXTENSIONS, collectCorpusFiles } from '../corpus/collectCorpusFiles.js';
@@ -179,22 +184,134 @@ function normalizeTokens(text: string): string[] {
     .filter((t) => t.length > 0);
 }
 
-/** Token recall %: fraction of oracle tokens found in ODV reading-order text (multiset + subsequence order). */
-export function tokenRecallPercent(oracleText: string, odvText: string): number {
-  const oracle = normalizeTokens(oracleText);
-  const ours = normalizeTokens(odvText);
-  if (oracle.length === 0) return ours.length === 0 ? 100 : 0;
+function tokenBag(tokens: readonly string[]): Map<string, number> {
   const counts = new Map<string, number>();
-  for (const t of ours) counts.set(t, (counts.get(t) ?? 0) + 1);
-  let matched = 0;
+  for (const t of tokens) counts.set(t, (counts.get(t) ?? 0) + 1);
+  return counts;
+}
+
+function collectInlineText(nodes: readonly InlineNode[], out: string[]): void {
+  for (const n of nodes) {
+    if (n.kind === 'text') out.push(n.text);
+    else if (n.kind === 'hyperlink') collectInlineText(n.children, out);
+    else if (n.kind === 'field') out.push(n.fallbackText);
+    else if (n.kind === 'math') out.push(n.fallbackText);
+    else if (n.kind === 'ruby') {
+      collectInlineText(n.base, out);
+      if (n.annotation.length > 0) out.push(n.annotation);
+    }
+  }
+}
+
+function collectBlockText(blocks: readonly BlockNode[], out: string[]): void {
+  for (const b of blocks) {
+    if (b.kind === 'paragraph') {
+      if (b.list?.markerText) out.push(b.list.markerText);
+      collectInlineText(b.children, out);
+    } else if (b.kind === 'table') {
+      if (b.caption) out.push(b.caption);
+      if (b.description) out.push(b.description);
+      for (const row of b.rows) {
+        for (const cell of row.cells) collectBlockText(cell.blocks, out);
+      }
+    }
+  }
+}
+
+/**
+ * Canonical document-token text (each table-header / body occurrence once). Used to drop
+ * LibreOffice PDF extras caused by repeating `w:tblHeader` and running headers across pages.
+ */
+export function extractCanonicalDocumentText(doc: OfficeDocumentIR): string {
+  const out: string[] = [];
+  if (doc.kind === 'flow') {
+    for (const s of doc.sections) {
+      collectBlockText(s.blocks, out);
+      for (const hf of [s.header, s.footer]) {
+        if (hf?.defaultBlocks) collectBlockText(hf.defaultBlocks, out);
+        if (hf?.firstBlocks) collectBlockText(hf.firstBlocks, out);
+        if (hf?.evenBlocks) collectBlockText(hf.evenBlocks, out);
+      }
+    }
+    for (const note of Object.values(doc.footnotes)) collectBlockText(note.blocks, out);
+  } else {
+    for (const slide of doc.slides) {
+      if (slide.title !== undefined) out.push(slide.title);
+      for (const el of slide.elements) {
+        const c = el.content;
+        if (c.type === 'text') collectBlockText(c.blocks, out);
+        else if (c.type === 'table') collectBlockText([c.table], out);
+      }
+    }
+  }
+  return out.join(' ');
+}
+
+/**
+ * Drops surplus copies of tokens that LibreOffice repeated (tblHeader / running header overflow)
+ * while keeping every token that is not in the canonical document (so genuine extra LO-only
+ * content is still required) and keeping canonical frequencies (so missing body copies still fail).
+ */
+export function capOracleTokensToCanonical(oracleText: string, canonicalText: string): string {
+  const oracle = normalizeTokens(oracleText);
+  const canonical = tokenBag(normalizeTokens(canonicalText));
+  if (canonical.size === 0) return oracleText;
+  const used = new Map<string, number>();
+  const kept: string[] = [];
   for (const t of oracle) {
+    const allowed = canonical.get(t);
+    if (allowed === undefined) {
+      kept.push(t);
+      continue;
+    }
+    const n = used.get(t) ?? 0;
+    if (n < allowed) {
+      kept.push(t);
+      used.set(t, n + 1);
+    }
+  }
+  return kept.join(' ');
+}
+
+function multisetRecallPercent(oracleTokens: readonly string[], odvTokens: readonly string[]): number {
+  if (oracleTokens.length === 0) return odvTokens.length === 0 ? 100 : 0;
+  const counts = tokenBag(odvTokens);
+  let matched = 0;
+  for (const t of oracleTokens) {
     const n = counts.get(t) ?? 0;
     if (n > 0) {
       matched += 1;
       counts.set(t, n - 1);
     }
   }
-  return Math.round((matched / oracle.length) * 1000) / 10;
+  return Math.round((matched / oracleTokens.length) * 1000) / 10;
+}
+
+/** Token recall %: fraction of oracle tokens found in ODV reading-order text (multiset). */
+export function tokenRecallPercent(oracleText: string, odvText: string): number {
+  return multisetRecallPercent(normalizeTokens(oracleText), normalizeTokens(odvText));
+}
+
+/** Unique-token recall %: fraction of distinct oracle tokens present at least once in ODV text. */
+export function uniqueTokenRecallPercent(oracleText: string, odvText: string): number {
+  const oracle = new Set(normalizeTokens(oracleText));
+  const ours = new Set(normalizeTokens(odvText));
+  if (oracle.size === 0) return ours.size === 0 ? 100 : 0;
+  let matched = 0;
+  for (const t of oracle) {
+    if (ours.has(t)) matched += 1;
+  }
+  return Math.round((matched / oracle.size) * 1000) / 10;
+}
+
+/**
+ * Recall used by the oracle gate: cap LibreOffice PDF token bags at canonical IR frequencies
+ * so repeated `w:tblHeader` / running-header copies do not inflate the denominator, then score
+ * multiset recall against ODV page-sheet text. Tokens absent from the IR stay required, so
+ * genuine missing content still fails.
+ */
+export function contentRecallPercent(oracleText: string, odvText: string, canonicalText: string): number {
+  return tokenRecallPercent(capOracleTokensToCanonical(oracleText, canonicalText), odvText);
 }
 
 function stripHtmlToText(html: string): string {
@@ -273,14 +390,24 @@ function countStructure(doc: ReturnType<typeof parseDocument>): StructureCounts 
   return { headings, links, tables, images, slides };
 }
 
-function renderOdvHtml(bytes: Uint8Array): { html: string; text: string; structure: StructureCounts } {
+function renderOdvHtml(bytes: Uint8Array): {
+  html: string;
+  text: string;
+  canonicalText: string;
+  structure: StructureCounts;
+} {
   const doc = parseDocument(bytes);
   // Flow documents render as page sheets so running headers, footers, footnotes and endnotes
   // are part of the text compared against the LibreOffice PDF. `reflow` drops headers and footers.
   // Presentations have no page sheet, so they keep the reflow layout.
   const mode = doc.kind === 'flow' ? 'page-sheet' : 'reflow';
   const { html } = renderDocumentToHtml(doc, { mode });
-  return { html, text: stripHtmlToText(html), structure: countStructure(doc) };
+  return {
+    html,
+    text: stripHtmlToText(html),
+    canonicalText: extractCanonicalDocumentText(doc),
+    structure: countStructure(doc),
+  };
 }
 
 function pngToDataUrl(path: string): string {
@@ -312,7 +439,9 @@ export const RECALL_FLOORS: Readonly<Record<string, number>> = {
   'academic/oxpt-hebrew-01.docx': 95,
   'academic/oxpt-hebrew-02.docx': 95,
   'academic/utokyo-master-thesis-ja.docx': 82,
-  // Single-row oversized table: LibreOffice repeats w:tblHeader 4x across overflow pages while page-sheet renders 100% of unique tokens once.
+  // Single-row oversized table: LibreOffice PDF repeats w:tblHeader across overflow pages;
+  // recall is IR-capped so those extras do not tank the score. Floor stays at the legacy 25%
+  // ratchet (integrity gate snapshot) while measured recall is expected well above the global 50%.
   'academic/officer-complex-table.docx': 25,
   'academic/pandoc-formula.odt': 95,
   'academic/pandoc-zotero-citations.docx': 95,
@@ -397,11 +526,24 @@ export function runOracle(argv: readonly string[] = process.argv.slice(2)): numb
     }
     const odv = renderOdvHtml(input.bytes);
     const oracleHasTokens = oracle !== undefined && normalizeTokens(oracle.oracleText).length > 0;
+    const canonicalHasTokens = normalizeTokens(odv.canonicalText).length > 0;
+    // Rotated DrawingML / image-only PDFs often yield 0 pdftotext tokens. Fall back to IR
+    // frequencies so documents like lo-exotic-rotated-textframe.docx are still gated.
+    const scoredAgainstIr = oracle !== undefined && !oracleHasTokens && canonicalHasTokens;
     if (oracle !== undefined && !oracleHasTokens) {
-      oracleNote = 'LibreOffice PDF contained 0 extractable text tokens';
+      oracleNote = scoredAgainstIr
+        ? 'LibreOffice PDF contained 0 extractable text tokens; recall scored against document IR'
+        : 'LibreOffice PDF contained 0 extractable text tokens';
     }
+    const recallSource = scoredAgainstIr ? odv.canonicalText : oracle?.oracleText;
     const recall =
-      oracleHasTokens && oracle !== undefined ? tokenRecallPercent(oracle.oracleText, odv.text) : null;
+      oracle !== undefined && recallSource !== undefined && (oracleHasTokens || scoredAgainstIr)
+        ? contentRecallPercent(recallSource, odv.text, odv.canonicalText)
+        : null;
+    const uniqueRecall =
+      oracle !== undefined && recallSource !== undefined && (oracleHasTokens || scoredAgainstIr)
+        ? uniqueTokenRecallPercent(recallSource, odv.text)
+        : null;
     rows.push({
       label: input.label,
       tokenRecallPct: recall,
@@ -416,7 +558,10 @@ export function runOracle(argv: readonly string[] = process.argv.slice(2)): numb
           `<figure><img alt="LibreOffice page ${i + 1}" src="${pngToDataUrl(p)}" width="320"/><figcaption>LO p.${i + 1}</figcaption></figure>`,
       )
       .join('');
-    const recallText = recall === null ? 'n/a (oracle unavailable)' : `${recall}%`;
+    const recallText =
+      recall === null
+        ? 'n/a (oracle unavailable)'
+        : `${recall}% (unique ${uniqueRecall === null ? 'n/a' : `${uniqueRecall}%`})`;
 
     htmlSections.push(`
       <section class="doc">
@@ -430,7 +575,7 @@ export function runOracle(argv: readonly string[] = process.argv.slice(2)): numb
       </section>`);
 
     console.log(
-      `ORACLE\t${input.label}\trecall=${recall === null ? 'n/a' : `${recall}%`}\tcache=${oracle === undefined ? 'n/a' : oracle.fromCache ? 'hit' : 'miss'}\t` +
+      `ORACLE\t${input.label}\trecall=${recall === null ? 'n/a' : `${recall}%`}\tuniqueRecall=${uniqueRecall === null ? 'n/a' : `${uniqueRecall}%`}\tcache=${oracle === undefined ? 'n/a' : oracle.fromCache ? 'hit' : 'miss'}\t` +
         `headings=${odv.structure.headings}\tlinks=${odv.structure.links}\ttables=${odv.structure.tables}\timages=${odv.structure.images}\tslides=${odv.structure.slides}` +
         (oracleNote !== undefined ? `\tNOTE=${oracleNote}` : ''),
     );

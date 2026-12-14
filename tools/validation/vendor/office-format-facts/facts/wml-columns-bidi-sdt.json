@@ -14,10 +14,15 @@
           "w:equalWidth": "on/off switch: equal columns compute (contentWidth - (num - 1) * gap) / num",
           "w:sep": "draw vertical separator rule between columns"
         },
+        "max_col_elements": 45,
+        "col_attrs": {
+          "w:w": "column width in twips",
+          "w:space": "trailing gap after column in twips (default 0)"
+        },
         "children": "optional custom w:col elements specifying explicit w:w and w:space when equalWidth is off"
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.4 CT_Columns" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.3 CT_Column, §17.6.4 CT_Columns" },
         { "spec": "corpus", "ref": "t24-columns-bidi-sdt" }
       ],
       "confidence": "spec-stated"
@@ -30,7 +35,7 @@
         "values": ["top", "center", "both", "bottom"],
         "default": "top"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.23 CT_VerticalJc" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.23 w:vAlign, §17.18.101 ST_VerticalJc" }],
       "confidence": "spec-stated"
     },
     {
@@ -91,7 +96,73 @@
       "kind": "content-model",
       "subject": "w:txbxContent",
       "value": "WordprocessingML block flow container (w:p, w:tbl) embedded inside DrawingML shape containers such as wps:txbx",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.5.1 w:txbxContent" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.38 w:txbxContent (CT_TxbxContent)" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.bidi.tableAndGutter",
+      "kind": "attributes",
+      "subject": ["w:tblPr/w:bidiVisual", "w:sectPr/w:rtlGutter", "w:r/w:dir", "w:r/w:bdo"],
+      "value": {
+        "w:bidiVisual": "on-off in w:tblPr laying out grid column 0 at the right edge of the table",
+        "w:rtlGutter": "on-off in w:sectPr placing page binding gutter on the right side",
+        "w:dir": "inline bidirectional embedding container (@w:val='ltr'|'rtl')",
+        "w:bdo": "inline bidirectional directional override container (@w:val='ltr'|'rtl')"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.3, §17.3.2.8, §17.4.1, §17.6.16, §17.18.12 ST_Direction" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.heading.styleMapping",
+      "kind": "behavior",
+      "subject": ["w:pPr/w:pStyle", "w:pPr/w:outlineLvl"],
+      "value": {
+        "builtin_style_ids": ["Heading1", "Heading2", "Heading3", "Heading4", "Heading5", "Heading6", "Heading7", "Heading8", "Heading9"],
+        "outline_levels": "0..8 (Heading1 -> 0 through Heading9 -> 8; 9 -> body text)",
+        "word_rule": "Word forces Heading1..Heading9 paragraphs to outline levels 0..8, ignoring conflicting direct or style w:outlineLvl values"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.20 w:outlineLvl, §17.3.1.27 w:pStyle" },
+        { "spec": "MS-OI29500", "ref": "§2.1.51 Heading1..Heading9 outlineLvl override" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sdt.contexts",
+      "kind": "content-model",
+      "subject": ["CT_SdtBlock", "CT_SdtRun", "CT_SdtRow", "CT_SdtCell"],
+      "value": {
+        "children_sequence": ["w:sdtPr (0..1)", "w:sdtEndPr (0..1)", "w:sdtContent (0..1)"],
+        "placements": {
+          "block": "inside w:body or w:tc wrapping w:p and w:tbl",
+          "inline": "inside w:p wrapping w:r and inline runs",
+          "row": "inside w:tbl wrapping w:tr rows",
+          "cell": "inside w:tr wrapping w:tc cells"
+        }
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.5.2.29–§17.5.2.38" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sdt.placeholderAndMeta",
+      "kind": "attributes",
+      "subject": [
+        "w:sdtPr/w:showingPlcHdr",
+        "w:sdtPr/w:placeholder",
+        "w:sdtPr/w:temporary",
+        "w:sdtPr/w:alias",
+        "w:sdtPr/w:tag",
+        "w:sdtPr/w:dataBinding"
+      ],
+      "value": {
+        "w:showingPlcHdr": "on-off flagging current w:sdtContent as unedited placeholder text",
+        "w:placeholder": "child w:docPart/@w:val naming glossary building-block placeholder entry",
+        "w:temporary": "on-off stripping the w:sdt wrapper once user edits content",
+        "w:alias": "human-readable UI caption (@w:val)",
+        "w:tag": "developer metadata string (@w:val)",
+        "w:dataBinding": "XPath binding (@w:xpath, @w:prefixMappings, @w:storeItemID) to Custom XML part"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.5.2.1, §17.5.2.6, §17.5.2.25, §17.5.2.39, §17.5.2.42, §17.5.2.43" }],
       "confidence": "spec-stated"
     },
     {

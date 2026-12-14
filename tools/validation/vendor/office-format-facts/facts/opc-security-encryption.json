@@ -8,8 +8,8 @@
       "subject": ["EncryptionInfo", "EncryptedPackage", "OLE Compound File"],
       "value": "encrypted OOXML containers wrap EncryptionInfo and EncryptedPackage streams inside an OLE Compound File rather than exposing a plaintext ZIP central directory",
       "provenance": [
-        { "spec": "MS-OFFCRYPTO", "ref": "§2.1 Compound File Container, §2.3 Standard/Agile Encryption" },
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 OPC" }
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.1.1 File, §2.3.4 ECMA-376 Document Encryption, §2.3.4.4 EncryptedPackage Stream" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §7.3 Mapping to a ZIP File" }
       ],
       "confidence": "spec-stated"
     },
@@ -19,7 +19,7 @@
       "subject": ["ZIP entry path", "Target"],
       "value": "ZIP readers and OPC relationship resolvers must reject empty names, leading '/', backslashes '\\', and any '.' or '..' segment before opening or extracting files",
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §9.1.1 Part Name Syntax" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.2.2.2 Part Name Syntax, §6.4 Resolving Relative References, §7.3.4–7.3.5 ZIP Item Names" },
         { "spec": "corpus", "ref": "alloy-traversal-part.docx" }
       ],
       "confidence": "spec-stated"
@@ -30,7 +30,7 @@
       "subject": "Relationship/@TargetMode='External'",
       "value": "external hyperlink, subdocument, image, and attached-template targets must default to blocked against automatic network or UNC fetches without explicit user opt-in",
       "needs": "confirm enterprise Trust Center ExternalContent behavior in Microsoft Word and Excel",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §9.3.2.2 TargetMode" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.5.3.4 Relationship Element (TargetMode)" }],
       "confidence": "spec-stated"
     },
     {
@@ -38,7 +38,10 @@
       "kind": "packaging",
       "subject": ["vbaProject.bin", "macroEnabled content type"],
       "value": "VBA binary project parts and macro-enabled main part overrides carry executable automation code that read-only viewers never evaluate",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.10 VBA Project Part" }],
+      "provenance": [
+        { "spec": "MS-OI29500", "edition": "current", "ref": "§2.1.527 Macro-Enabled Main Content Types" },
+        { "spec": "MS-OE376", "ref": "§2.1.524 Macro-Enabled Content Types" }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -50,7 +53,10 @@
         "reject ZIP entry names containing backslashes, leading slashes, empty segments, or '.' / '..' traversal",
         "disable network/UNC resolution for TargetMode='External' relationships unless explicitly enabled"
       ],
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §9.1.1, §9.3.2.2" }],
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.2.2.2, §6.5.3.4, §7.3.4–7.3.5" },
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.3.4 ECMA-376 Document Encryption" }
+      ],
       "confidence": "inferred"
     },
     {
@@ -60,11 +66,11 @@
       "value": {
         "cfbf_magic_hex": "D0CF11E0A1B11AE1",
         "package_size_prefix": "8-byte uint64 LE plaintext size prefix",
-        "standard_header": "VersionMinor 2 binary AES-ECB SHA-1",
-        "extensible_header": "VersionMinor 3 custom extensible XML header",
-        "agile_header": "Version 4.4 XML Agile AES-CBC"
+        "standard_header": "VersionMajor 2/3/4, VersionMinor 2 binary AES-ECB SHA-1",
+        "extensible_header": "VersionMajor 3/4, VersionMinor 3 custom extensible XML header",
+        "agile_header": "VersionMajor 4, VersionMinor 4 (0x00000040 reserved) XML Agile descriptor"
       },
-      "provenance": [{ "spec": "MS-OFFCRYPTO", "ref": "§2.1.4 Version, §2.3.4.5 Standard Encryption, §2.3.4.10 Agile Encryption" }],
+      "provenance": [{ "spec": "MS-OFFCRYPTO", "ref": "§2.1.4 Version, §2.3.4.4 EncryptedPackage, §2.3.4.5 Standard, §2.3.4.6 Extensible, §2.3.4.10 Agile" }],
       "confidence": "spec-stated"
     },
     {
@@ -75,12 +81,16 @@
         "part": "/word/settings.xml",
         "edit_modes": ["none", "readOnly", "comments", "trackedChanges", "forms"],
         "enforcement_gate": "active only when @w:enforcement is true",
-        "verifier_attrs": ["w:cryptAlgorithmSid", "w:cryptSpinCount", "w:hash", "w:salt"],
+        "verifier_attrs": ["w:algorithmName", "w:hashValue", "w:saltValue", "w:spinCount", "w:cryptAlgorithmSid", "w:cryptSpinCount", "w:hash", "w:salt"],
+        "formatting_lock": "optional @w:formatting restricts allowed styles",
         "write_hint": "w:writeProtection/@w:recommended requests read-only editor mode",
         "confidentiality": "none; ZIP XML remains plaintext"
       },
       "viewer_relevance": "render directly without prompting for editing password",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.29 documentProtection, §17.15.1.93 writeProtection" }],
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.29 documentProtection, §17.15.1.93 writeProtection, §17.18.18 ST_DocProtect" },
+        { "spec": "MS-OI29500", "edition": "current", "ref": "Part 1 §17.15.1.29 documentProtection" }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -94,7 +104,7 @@
         "format": "W3C XML-DSig over parts and rels",
         "viewer_rule": "non-visual metadata; ignore for layout"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §13.2 Digital Signature Parts and Relationships" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.4.1–10.4.3 Digital Signature Parts" }],
       "confidence": "spec-stated"
     },
     {
@@ -111,9 +121,8 @@
         "viewer_rule": "render main XML normally; skip vbaProject.bin"
       },
       "provenance": [
-        { "spec": "MS-DOCX", "edition": "current", "ref": "§2.1 Content Types and VBA Project Part" },
-        { "spec": "MS-XLSX", "edition": "current", "ref": "§2.1 Macro-Enabled Workbook Content Types" },
-        { "spec": "MS-PPTX", "edition": "current", "ref": "§2.1 Macro-Enabled Presentation Content Types" }
+        { "spec": "MS-OI29500", "edition": "current", "ref": "§2.1.527 Macro-Enabled Document Content Types" },
+        { "spec": "MS-OE376", "ref": "§2.1.524 Macro-Enabled Content Types" }
       ],
       "confidence": "spec-stated"
     },
@@ -139,7 +148,22 @@
         "xml_entities": "forbid DOCTYPE and external entity expansion (XXE)",
         "zip_quotas": "bound decompressed stream bytes and expansion ratios"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §9.3.2.2 TargetMode, Part 1 §17.15.1.6 attachedTemplate" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.2.5 XML Usage (DTD Ban), §6.5.3.4 TargetMode, Part 1 §17.15.1.6 attachedTemplate, §17.17.1.1 subDoc" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.security.smlPmlProtection",
+      "kind": "attributes",
+      "subject": ["workbookProtection", "sheetProtection", "fileSharing", "p:modifyVerifier"],
+      "value": {
+        "sml_elements": ["workbookProtection", "sheetProtection", "fileSharing"],
+        "pml_element": "p:presentation/p:modifyVerifier",
+        "verifier_attrs": ["algorithmName", "hashValue", "saltValue", "spinCount"],
+        "legacy_xor_attrs": ["workbookPassword", "revisionsPassword", "password", "reservationPassword"],
+        "confidentiality": "UI write/structure lock only; package ZIP streams remain unencrypted XML"
+      },
+      "viewer_relevance": "render protected sheets and presentations directly without password prompt",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §18.2.12 fileSharing, §18.2.29 workbookProtection, §18.3.1.85 sheetProtection, §19.2.1.19 modifyVerifier" }],
       "confidence": "spec-stated"
     }
   ]

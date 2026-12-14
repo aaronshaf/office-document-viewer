@@ -13,8 +13,13 @@ export default defineConfig(({ command }) => ({
     // Dev server: point workspace packages at their TypeScript sources so edits
     // in packages/* hot-reload without a build step. Build and preview use the
     // packages' built dist/ output, matching what would be published.
-    alias:
-      command === 'serve'
+    alias: [
+      // Core loads the crypto WASM lazily and only for password-protected files; the host app resolves it.
+      {
+        find: /^@office-document-viewer\/wasm-crypto$/,
+        replacement: fromHere('../../packages/wasm-crypto/dist/index.js'),
+      },
+      ...(command === 'serve'
         ? [
             {
               find: /^@office-document-viewer\/core$/,
@@ -25,7 +30,8 @@ export default defineConfig(({ command }) => ({
               replacement: fromHere('../../packages/renderer/src/index.ts'),
             },
           ]
-        : [],
+        : []),
+    ],
   },
   server: {
     port: 5173,

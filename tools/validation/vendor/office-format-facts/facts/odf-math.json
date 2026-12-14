@@ -8,7 +8,7 @@
       "subject": ["draw:object", "application/vnd.oasis.opendocument.formula", "math"],
       "value": "embedded ODF formulas link a draw:object subdocument directory whose manifest media-type is application/vnd.oasis.opendocument.formula and whose content.xml root is MathML math",
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §3.8, §10.4.6 draw:object, §14 Math" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §2.2.9, §3.19, §10.4.6.2 draw:object, §14.6 math:math" },
         { "spec": "corpus", "ref": "t27-math-equation" }
       ],
       "confidence": "spec-stated"
@@ -19,7 +19,7 @@
       "subject": ["mfrac", "@linethickness"],
       "value": "MathML presentation fractions accept exactly two expression children (numerator, denominator), using linethickness='0' for barless stacked binomials",
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §14; W3C MathML 3" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §14.6 math:math; W3C MathML 3 §3.3.2" },
         { "spec": "corpus", "ref": "t27-math-equation" }
       ],
       "confidence": "spec-stated"
@@ -29,7 +29,7 @@
       "kind": "content-model",
       "subject": ["msup", "msub", "msubsup", "munderover"],
       "value": "MathML script elements match OMML script containers positionally (base, subscript, superscript) with munderover modeling stacked n-ary bounds",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §14 Mathematical Content" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §14.6 math:math; W3C MathML 3 §3.4" }],
       "confidence": "spec-stated"
     },
     {
@@ -39,7 +39,7 @@
       "value": "MathML pairs stretchy operator fences or mfenced wrappers while Writer/Math also stores a StarMath semantics annotation alongside the MathML tree",
       "needs": "confirm StarMath annotation vs MathML tree edit precedence in LibreOffice Math round-trips",
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §14, semantics/annotation" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §14.6 math:math; W3C MathML 3 §3.3.8, §5.2" },
         { "spec": "observation", "ref": "LibreOffice 24.2 Writer FODT equation probe" }
       ],
       "confidence": "observed-in-LibreOffice"
@@ -58,7 +58,7 @@
       "provenance": [
         {
           "spec": "OASIS-ODF-1.4",
-          "ref": "Part 3 §14 Mathematical Content; W3C MathML §3.2 Token Elements"
+          "ref": "Part 3 §14.6 math:math; W3C MathML 3 §3.2"
         }
       ],
       "confidence": "spec-stated"
@@ -76,7 +76,7 @@
       "provenance": [
         {
           "spec": "OASIS-ODF-1.4",
-          "ref": "Part 3 §14 Mathematical Content; W3C MathML §3.3 General Layout Schemata"
+          "ref": "Part 3 §14.6 math:math; W3C MathML 3 §3.3"
         }
       ],
       "confidence": "spec-stated"
@@ -94,7 +94,7 @@
       "provenance": [
         {
           "spec": "OASIS-ODF-1.4",
-          "ref": "Part 3 §14 Mathematical Content; W3C MathML §3.4 Script and Limit Schemata"
+          "ref": "Part 3 §14.6 math:math; W3C MathML 3 §3.4"
         }
       ],
       "confidence": "spec-stated"
@@ -114,7 +114,7 @@
       "provenance": [
         {
           "spec": "OASIS-ODF-1.4",
-          "ref": "Part 3 §14 Mathematical Content; W3C MathML §3.5 Tables and Matrices"
+          "ref": "Part 3 §14.6 math:math; W3C MathML 3 §3.5"
         }
       ],
       "confidence": "spec-stated"
@@ -130,7 +130,7 @@
       "provenance": [
         {
           "spec": "OASIS-ODF-1.4",
-          "ref": "Part 3 §14 Mathematical Content; W3C MathML 3 §3.3.8"
+          "ref": "Part 3 §14.6 math:math; W3C MathML 3 §3.3.8"
         },
         {
           "spec": "observation",
@@ -152,7 +152,7 @@
       "provenance": [
         {
           "spec": "OASIS-ODF-1.4",
-          "ref": "Part 2 §4.3 manifest:file-entry; Part 3 §10.4.6 draw:object, §14 Mathematical Content"
+          "ref": "Part 2 §4.3 manifest:file-entry; Part 3 §10.4.6.2 draw:object, §14.6 math:math"
         }
       ],
       "confidence": "spec-stated"
@@ -166,7 +166,7 @@
         "parse MathML mi/mn/mo/mfrac elements rather than trusting StarMath annotation strings alone",
         "preserve display='block' on standalone equation paragraphs"
       ],
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.4.6, §14" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.4.6.2, §14.6" }],
       "confidence": "inferred"
     }
   ]

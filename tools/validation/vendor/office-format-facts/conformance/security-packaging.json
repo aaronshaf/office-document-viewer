@@ -11,6 +11,12 @@
     {"id":"zip-valid-part","input":{"zipPath":"word/document.xml"},"expected":{"safe":true}},
     {"id":"zip-parent-traversal","input":{"zipPath":"word/../escape.xml"},"expected":{"safe":false}},
     {"id":"zip-backslash-rejected","input":{"zipPath":"word\\escape.xml"},"expected":{"safe":false}},
-    {"id":"zip-leading-slash-rejected","input":{"zipPath":"/word/document.xml"},"expected":{"safe":false}}
+    {"id":"zip-leading-slash-rejected","input":{"zipPath":"/word/document.xml"},"expected":{"safe":false}},
+    {"id":"cfbf-magic-detected","input":{"magicHex":"D0CF11E0A1B11AE1"},"expected":{"cfbfEncrypted":true}},
+    {"id":"cfbf-zip-magic-false","input":{"magicHex":"504B0304"},"expected":{"cfbfEncrypted":false}},
+    {"id":"wml-protection-enforced-advisory","input":{"wmlEditMode":"readOnly","enforcement":true},"expected":{"allowRender":true,"advisoryActive":true}},
+    {"id":"wml-protection-unenforced","input":{"wmlEditMode":"readOnly","enforcement":false},"expected":{"allowRender":true,"advisoryActive":false}},
+    {"id":"macro-docm-main-render","input":{"macroContentType":"application/vnd.ms-word.document.macroEnabled.main+xml"},"expected":{"action":"macro-main-render"}},
+    {"id":"macro-vba-project-skip","input":{"macroContentType":"application/vnd.ms-office.vbaProject"},"expected":{"action":"vba-project-skip"}}
   ]
 }

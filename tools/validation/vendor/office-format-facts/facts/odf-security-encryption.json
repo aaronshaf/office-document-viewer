@@ -7,7 +7,7 @@
       "kind": "packaging",
       "subject": ["META-INF/manifest.xml", "manifest:encryption-data", "manifest:key-derivation"],
       "value": "encrypted ODF documents remain readable ZIP packages where encrypted streams list manifest:encryption-data, algorithm, key-derivation, and unencrypted size in manifest.xml",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §4.8 Encryption, §4.9 Digital Signatures" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 2 §3.4 Encryption, §4.3 manifest:file-entry, §4.4 manifest:encryption-data" }],
       "confidence": "spec-stated"
     },
     {
@@ -15,7 +15,7 @@
       "kind": "behavior",
       "subject": ["xlink:href", "text:section-source", "table:table-source"],
       "value": "external HTTP/SMB URIs on images, section sources, and sheet sources require explicit user consent before fetching remote content",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.910 xlink:href" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §5.4.2 text:section-source, §9.2.6 table:table-source, §19.916 xlink:href" }],
       "confidence": "spec-stated"
     },
     {
@@ -23,7 +23,7 @@
       "kind": "packaging",
       "subject": ["Basic/", "Scripts/", "office:event-listeners"],
       "value": "StarBasic/Python script folders and office:event-listeners store executable document scripts skipped during static viewing",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §14.4 office:scripts, §3.16 Event Listeners" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §3.12 office:scripts, §3.13 office:script, §10.3.19 office:event-listeners, §14.5.2 script:event-listener" }],
       "confidence": "spec-stated"
     },
     {
@@ -35,7 +35,7 @@
         "sanitize manifest:full-path and ZIP entry paths against backslash and '..' traversal",
         "treat external xlink:href targets as blocked unless the host policy opts in"
       ],
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §4.8 Encryption" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 2 §3.4, §3.7, §4.4, Part 3 §19.916" }],
       "confidence": "inferred"
     },
     {
@@ -44,16 +44,17 @@
       "subject": ["manifest:encryption-data", "manifest:algorithm"],
       "value": {
         "plaintext_size_attr": "manifest:file-entry/@manifest:size",
-        "stream_order": "DEFLATE-compress first, then encrypt compressed bytes",
-        "legacy_cipher": "Blowfish CFB (128-bit, 8-byte IV)",
+        "stream_order": "DEFLATE-compress first, encrypt compressed bytes, and flag ZIP entry method as STORED (0)",
+        "legacy_cipher": "Blowfish CFB (128-bit key, 8-byte IV)",
         "xmlenc_prefix": "http://www.w3.org/2001/04/xmlenc#",
-        "odf12_cbc": "aes256-cbc using 16-byte manifest:initialisation-vector",
+        "standard_cbc": "aes256-cbc using 16-byte manifest:initialisation-vector",
         "xmlenc11_prefix": "http://www.w3.org/2009/xmlenc11#",
-        "odf14_gcm": "aes256-gcm AEAD (12B IV, 16B tag)"
+        "extended_gcm": "aes256-gcm AEAD (12-byte IV, 16-byte tag) in LibreOffice Extended ODF packages"
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §4.4 manifest:encryption-data, §4.5 manifest:algorithm" },
-        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 2 §4.5 AES-GCM Algorithm" }
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §3.4.1, §4.4 manifest:encryption-data, §4.5 manifest:algorithm, §4.16.1" },
+        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 2 §3.4.1, §4.5 manifest:algorithm, §4.16.1" },
+        { "spec": "LibreOffice-ODF-extensions", "ref": "xmlenc11#aes256-gcm in Extended ODF packages" }
       ],
       "confidence": "spec-stated"
     },
@@ -62,15 +63,16 @@
       "kind": "content-model",
       "subject": "manifest:key-derivation",
       "value": {
-        "common_attrs": ["manifest:key-derivation-name", "manifest:salt", "manifest:key-size"],
-        "pbkdf2": "PBKDF2-HMAC-SHA1 scaled by manifest:iteration-count",
-        "odf14_argon2id": "argon2id memory-hard KDF (iterations, memory, lanes)",
-        "loext_precursor": "loext:argon2id and loext:argon2-args in LibreOffice"
+        "common_attrs": ["manifest:key-derivation-name", "manifest:salt", "manifest:iteration-count", "manifest:key-size"],
+        "default_key_size_octets": 16,
+        "pbkdf2": "PBKDF2-HMAC-SHA1 scaled by manifest:iteration-count (legacy default 1024)",
+        "pgp_mode": "manifest:key-derivation-name='PGP' binds package-level manifest:encrypted-key",
+        "loext_argon2id": "loext:argon2id with loext:argon2-args (iterations, memory, lanes) in Extended ODF packages"
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §4.6 manifest:key-derivation" },
-        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 2 §4.6 Argon2id Key Derivation" },
-        { "spec": "LibreOffice-ODF-extensions", "ref": "loext:argon2-args" }
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §3.4.2, §4.7 manifest:key-derivation, §4.16.7–4.16.9, §4.16.12" },
+        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 2 §4.7 manifest:key-derivation, §4.16.7–4.16.9" },
+        { "spec": "LibreOffice-ODF-extensions", "ref": "loext:argon2id and loext:argon2-args" }
       ],
       "confidence": "spec-stated"
     },
@@ -82,12 +84,13 @@
         "default_start_key": "SHA-1 (20 bytes) when omitted",
         "odf12_start_key": "SHA-256 via manifest:start-key-generation-name",
         "cbc_checksum": "manifest:checksum over decrypted compressed bytes",
-        "checksum_modes": ["sha256-1k", "SHA1/1K", "sha256"],
+        "checksum_modes": ["SHA1/1K", "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0#sha1-1k", "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0#sha256-1k", "xmlenc#sha256"],
         "gcm_omission": "omit manifest:checksum when AES-GCM authenticates ciphertext"
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §4.4.3 manifest:checksum, §4.7 manifest:start-key-generation" },
-        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 2 §4.4 AEAD Checksum Omission" }
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §4.4, §4.6 manifest:start-key-generation, §4.16.2–4.16.3, §4.16.6–4.16.7" },
+        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 2 §4.4, §4.6 manifest:start-key-generation, §4.16.2–4.16.3, §4.16.6" },
+        { "spec": "LibreOffice-ODF-extensions", "ref": "checksum omitted when xmlenc11#aes256-gcm authenticates ciphertext" }
       ],
       "confidence": "spec-stated"
     },
@@ -102,7 +105,7 @@
         "thumbnails_policy": "plaintext preview omitted when package is encrypted",
         "viewer_rule": "inspect per-entry manifest:encryption-data; never guess"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §3.3, §4.2, §4.4 Per-Stream Encryption Entries" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §3.2, §3.3, §3.4.1, §3.8 Preview Image, §4.4" }],
       "confidence": "spec-stated"
     },
     {
@@ -115,7 +118,7 @@
         "root_element": "dsig:document-signatures containing W3C ds:Signature blocks",
         "viewer_rule": "signature verification metadata; skip during layout"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §5.2–5.3 Document Signatures" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §2.2.1, §3.5, §3.9, §5.2–5.4" }],
       "confidence": "spec-stated"
     },
     {
@@ -129,7 +132,24 @@
         "confidentiality": "UI edit lock only; XML remains plaintext",
         "viewer_rule": "render locked sections and sheets directly"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §19.852–19.854 text:protection-key, §19.701–19.703 table:protection-key" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §19.700–19.702 table:protected/protection-key, §19.855–19.857 text:protected/protection-key" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.security.pgpRecipientKeys",
+      "kind": "content-model",
+      "subject": ["manifest:encrypted-key", "manifest:encryption-method", "manifest:PGPData", "manifest:CipherData"],
+      "value": {
+        "container": "manifest:manifest/manifest:encrypted-key",
+        "method_attr": "manifest:encryption-method/@manifest:PGPAlgorithm",
+        "recipient_identity": "manifest:keyinfo/manifest:PGPData with base64 manifest:PGPKeyID and manifest:PGPKeyPacket",
+        "wrapped_session_key": "manifest:CipherData/manifest:CipherValue base64 payload",
+        "stream_link": "per-stream manifest:key-derivation/@manifest:key-derivation-name='PGP'"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §4.2, §4.8–4.15, §4.16.9, §4.17" },
+        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 2 §4.2, §4.8–4.15, §4.16.9, §4.17" }
+      ],
       "confidence": "spec-stated"
     }
   ]

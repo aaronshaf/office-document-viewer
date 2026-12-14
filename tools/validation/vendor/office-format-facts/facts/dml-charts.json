@@ -8,7 +8,7 @@
       "subject": ["/xl/charts/chartN.xml", "c:chart/@r:id"],
       "value": "embedded OOXML charts live in dedicated chartN.xml parts linked from drawingN.xml relationships rather than inline in worksheet XML",
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §14.2.1 Chart Part, §21.2.2.27 c:chart" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §14.2.1 Chart Part, §21.2.2.26 c:chart (Reference), §21.2.2.27 c:chart, §21.2.2.29 c:chartSpace" },
         { "spec": "corpus", "ref": "alloy-dangling-chart.xlsx" }
       ],
       "confidence": "spec-stated"
@@ -30,16 +30,20 @@
         "default": "minMax",
         "meaning": "maxMin reverses axis scale progression; c:delete='1' hides axis line and labels"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.2.2.131 orientation, §21.2.3.4 ST_Orientation" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.2.2.40 c:delete, §21.2.2.130 c:orientation, §21.2.3.30 ST_Orientation" }],
       "confidence": "spec-stated"
     },
     {
       "id": "dml.chart.pieAngles",
       "kind": "attributes",
       "subject": ["c:firstSliceAng", "c:explosion"],
-      "value": "pie charts specify starting angle in whole degrees modulo 360 moving clockwise from 12 o'clock",
-      "needs": "confirm default firstSliceAng and 3D pie tilt defaults in Microsoft Excel",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.2.2.68 firstSliceAng" }],
+      "value": {
+        "firstSliceAng_range_deg": { "min": 0, "max": 360, "default": 0 },
+        "direction": "whole degrees clockwise from 12 o'clock",
+        "explosion": "c:explosion/@val radial slice offset as unsigned percentage of pie radius"
+      },
+      "needs": "confirm 3D pie view3D tilt defaults in Microsoft Excel",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.2.2.61 c:explosion, §21.2.2.68 c:firstSliceAng, §21.2.3.15 ST_FirstSliceAng" }],
       "confidence": "spec-stated"
     },
     {
@@ -51,7 +55,7 @@
         "default": "r",
         "overlay": "c:overlay='1' allows plot area to expand behind legend"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.2.2.93 legendPos" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.2.2.93 c:legend, §21.2.2.95 c:legendPos, §21.2.2.132 c:overlay, §21.2.3.24 ST_LegendPos" }],
       "confidence": "spec-stated"
     },
     {
@@ -108,7 +112,7 @@
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 1 §21.2.2.17 c:barDir, §21.2.2.76 c:grouping, §21.2.3.4 ST_BarDir, §21.2.3.17 ST_Grouping"
+          "ref": "Part 1 §21.2.2.17 c:barDir, §21.2.2.76 c:grouping, §21.2.2.77 c:grouping (Bar), §21.2.2.131 c:overlap, §21.2.3.3 ST_BarDir, §21.2.3.4 ST_BarGrouping, §21.2.3.17 ST_Grouping"
         }
       ],
       "confidence": "spec-stated"
@@ -127,7 +131,7 @@
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 1 §21.2.2.25 c:catAx, §21.2.2.43 c:dateAx, §21.2.2.99 c:logBase, §21.2.2.226 c:valAx, §21.2.3.24 ST_LogBase"
+          "ref": "Part 1 §21.2.2.9 c:axId, §21.2.2.25 c:catAx, §21.2.2.31 c:crossAx, §21.2.2.39 c:dateAx, §21.2.2.98 c:logBase, §21.2.2.160 c:scaling, §21.2.2.175 c:serAx, §21.2.2.226 c:valAx, §21.2.3.25 ST_LogBase"
         }
       ],
       "confidence": "spec-stated"
@@ -152,7 +156,7 @@
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 1 §21.2.2.47 c:dLbl, §21.2.2.49 c:dLbls, §21.2.2.92 c:legendEntry, §21.2.3.11 ST_DLblPos"
+          "ref": "Part 1 §21.2.2.47 c:dLbl, §21.2.2.48 c:dLblPos, §21.2.2.49 c:dLbls, §21.2.2.94 c:legendEntry, §21.2.3.11 ST_DLblPos"
         }
       ],
       "confidence": "spec-stated"
@@ -176,7 +180,7 @@
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 1 §21.2.2.46 c:dispBlanksAs, §21.2.2.146 c:plotVisOnly, §21.2.3.10 ST_DispBlanksAs"
+          "ref": "Part 1 §21.2.2.42 c:dispBlanksAs, §21.2.2.146 c:plotVisOnly, §21.2.3.10 ST_DispBlanksAs"
         }
       ],
       "confidence": "spec-stated"
@@ -203,7 +207,31 @@
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 1 §21.2.2.52 c:dPt, §21.2.2.197 c:spPr, §21.2.2.217 c:txPr"
+          "ref": "Part 1 §21.2.2.52 c:dPt, §21.2.2.197 c:spPr, §21.2.2.216 c:txPr"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart.manualLayout",
+      "kind": "content-model",
+      "subject": ["c:layout", "c:manualLayout", "c:layoutTarget", "c:xMode", "c:yMode", "c:wMode", "c:hMode"],
+      "value": {
+        "coords": ["c:x", "c:y", "c:w", "c:h"],
+        "modes": {
+          "edge": "c:x or c:y interpreted as normalized [0..1] offset from chartSpace top-left",
+          "factor": "offset or span interpreted relative to default auto-layout anchor or container dimension"
+        },
+        "layout_targets": {
+          "outer": "bounding box includes axis tick labels and titles (schema default)",
+          "inner": "bounding box scopes strictly to inner plot canvas"
+        }
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §21.2.2.88 c:layout, §21.2.2.104 c:manualLayout, §21.2.3.20 ST_LayoutMode, §21.2.3.21 ST_LayoutTarget"
         }
       ],
       "confidence": "spec-stated"

@@ -8,7 +8,7 @@
       "subject": ["draw:fill-color", "fo:color"],
       "value": "ODF graphic and text properties encode explicit #rrggbb hexadecimal literals directly in styles rather than dynamically referencing a theme palette table",
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §18.3.11 color, §19.120 draw:fill-color" },
+        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §18.3.9 color, §20.119 draw:fill-color, §20.187 fo:color" },
         { "spec": "corpus", "ref": "p04-theme-colors-gradients" }
       ],
       "confidence": "spec-stated"
@@ -18,7 +18,7 @@
       "kind": "attributes",
       "subject": "draw:opacity",
       "value": "shape fill translucency uses percentage strings '0%'..'100%' inside style:graphic-properties",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.141 draw:opacity" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §20.152 draw:opacity" }],
       "confidence": "spec-stated"
     },
     {
@@ -27,7 +27,7 @@
       "subject": ["draw:gradient", "draw:fill-gradient-name", "office:styles"],
       "value": "two-stop linear/axial/radial gradients declare draw:gradient in office:styles with draw:start-color, draw:end-color, and draw:angle referenced via draw:fill='gradient'",
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.40.1 draw:gradient, §20.119 draw:fill" },
+        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §16.42.1 draw:gradient, §20.118 draw:fill, §20.120 draw:fill-gradient-name" },
         { "spec": "corpus", "ref": "p04-theme-colors-gradients" }
       ],
       "confidence": "spec-stated"
@@ -41,7 +41,7 @@
         "evaluate #rrggbb solid fills directly without external theme lookup",
         "map draw:fill='solid' vs draw:fill='gradient' consistently across shape styles"
       ],
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.40.1, §19.120" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §16.42.1, §20.118–20.120" }],
       "confidence": "inferred"
     },
     {
@@ -56,7 +56,7 @@
         "bitmap": "lookup draw:fill-image via draw:fill-image-name",
         "hatch_backdrop": "draw:fill-hatch-solid paints draw:fill-color backdrop"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §20.119 draw:fill, §20.123 draw:fill-hatch-solid" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §20.118 draw:fill, §20.122 draw:fill-hatch-solid" }],
       "confidence": "spec-stated"
     },
     {
@@ -70,7 +70,7 @@
         "repeat_modes": ["repeat", "no-repeat", "stretch"],
         "tile_sizing": ["draw:fill-image-width", "draw:fill-image-height", "draw:fill-image-ref-point"]
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §16.40.2 draw:hatch, §16.40.3 draw:fill-image, §20.351 style:repeat" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §16.42.5 draw:hatch, §16.42.6 draw:fill-image, §20.341 style:repeat" }],
       "confidence": "spec-stated"
     },
     {
@@ -84,7 +84,7 @@
         "geometry": ["draw:style", "draw:cx", "draw:cy", "draw:angle", "draw:border"],
         "compositing": "modulates fill alpha over any draw:fill"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §16.40.4 draw:opacity, §20.142 draw:opacity-name" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §16.42.7 draw:opacity, §20.153 draw:opacity-name" }],
       "confidence": "spec-stated"
     },
     {
@@ -92,14 +92,14 @@
       "kind": "attributes",
       "subject": ["draw:style", "draw:cx", "draw:cy", "draw:border", "draw:start-intensity", "draw:end-intensity", "draw:angle"],
       "value": {
-        "styles": ["linear", "axial", "radial", "ellipsoid", "square", "rectangular"],
+        "styles": ["linear", "axial", "radial", "ellipsoid", "square", "rectangular", "rectangle"],
         "axial_ramp": "symmetric end-color -> start-color -> end-color",
         "center_coords": "draw:cx and draw:cy ('0%'..'100%') focal point",
         "border_margin": "draw:border ('0%'..'100%') solid outer band width",
         "intensity_darken": "start/end-intensity darken RGB, never alpha",
-        "angle_tenths": "unitless tenths deg; or deg|rad|grad"
+        "angle_tenths": "ODF 1.3/1.4 angle datatype treats unitless values as degrees (or deg|grad|rad) clockwise from vertical; legacy ODF 1.1 files used unitless 0.1-deg integers"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §19.109 draw:angle, §19.113 draw:border, §19.118–19.119 draw:cx/cy, §19.132/19.216 intensity, §19.218 draw:style" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §18.3.1 angle, §19.112 draw:angle, §19.114 draw:border, §19.129–19.130 draw:cx/cy, §19.143 draw:end-intensity, §19.216 draw:start-intensity, §19.218.2 draw:style" }],
       "confidence": "spec-stated"
     },
     {
@@ -114,7 +114,7 @@
       },
       "provenance": [
         { "spec": "LibreOffice-ODF-extensions", "ref": "MCGR loext:gradient-stop inside draw:gradient" },
-        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §16.40.5–16.40.6 svg:linearGradient, svg:radialGradient" }
+        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §16.42.2–16.42.4 svg:linearGradient, svg:radialGradient, svg:stop" }
       ],
       "confidence": "observed-in-LibreOffice"
     },
@@ -130,6 +130,19 @@
       },
       "provenance": [{ "spec": "LibreOffice-ODF-extensions", "ref": "loext:theme, loext:theme-colors, loext:complex-color" }],
       "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "odf.gradient.stepCount",
+      "kind": "attribute",
+      "subject": "draw:gradient-step-count",
+      "value": {
+        "zero_auto": "0 selects smooth resolution-dependent interpolation",
+        "forbidden_values": [1, 2],
+        "discrete_bands": "integers >= 3 render that exact count of discrete color bands (values > 256 permitted)",
+        "host_elements": ["style:graphic-properties", "style:drawing-page-properties"]
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §20.137 draw:gradient-step-count" }],
+      "confidence": "spec-stated"
     }
   ]
 }

@@ -59,6 +59,8 @@ export const VISUAL_DOCUMENTS = [
   'academic/oxpt-hebrew-01.docx',
   'academic/utokyo-master-thesis-ja.docx',
   'academic/plos-one-template.docx',
+  'academic/officer-complex-table.docx',
+  'academic/pandoc-table-header-rowspan.docx',
 ] as const;
 
 export interface VisualStructure {

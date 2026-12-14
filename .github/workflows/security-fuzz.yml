@@ -1,0 +1,58 @@
+name: Security Fuzz
+
+on:
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Optional fast-check seed for the torture suite
+        required: false
+        type: string
+      runs:
+        description: Optional property-test run count (default 120)
+        required: false
+        type: string
+
+concurrency:
+  group: security-fuzz-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  torture:
+    name: Hostile-document fuzz & security torture
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: pnpm install --prefer-offline --frozen-lockfile
+
+      - name: Run continuous hostile-document fuzz tests
+        env:
+          SECURITY_FUZZ_SEED: ${{ github.event.inputs.seed }}
+          SECURITY_FUZZ_RUNS: ${{ github.event.inputs.runs }}
+        run: pnpm exec vitest run packages/core/tests/security-torture.test.ts packages/core/tests/tear/security-fuzz.pbt.test.ts
+
+      - name: Run Tear deep concurrency suite (500 runs)
+        run: pnpm test:tear:deep
+
+      - name: Enforce WASM size budget
+        run: bun tools/validation/src/ci/wasmSizeBudget.ts

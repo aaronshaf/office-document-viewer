@@ -12,7 +12,7 @@
         "behavior": "drawing-page style sets presentation:visibility='hidden' to skip a draw:page during slide-show playback"
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.237 presentation:visibility" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.241 presentation:visibility" },
         { "spec": "corpus", "ref": "p06-hidden-hf-bullets" }
       ],
       "confidence": "spec-stated"
@@ -31,7 +31,7 @@
         ],
         "rule": "shared text declarations live under office:presentation and attach to draw:page by name while drawing-page-properties flags toggle visibility"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.9.1–§10.9.4, §19.423–§19.425, §20.228–§20.231" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.9.4.2, §10.9.4.4, §10.9.4.6, §19.428–§19.430, §20.233–§20.236" }],
       "confidence": "spec-stated"
     },
     {
@@ -39,7 +39,7 @@
       "kind": "attributes",
       "subject": ["draw:page/@draw:master-page-name", "draw:page/@presentation:presentation-page-layout-name"],
       "value": "draw:master-page-name binds background and master shapes in styles.xml while presentation-page-layout-name binds placeholder slot rectangles from style:presentation-page-layout",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.15, §19.193, §19.407" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.9 style:master-page, §16.43 style:presentation-page-layout, §19.194 draw:master-page-name, §19.413 presentation:presentation-page-layout-name" }],
       "confidence": "spec-stated"
     },
     {
@@ -51,7 +51,7 @@
         "text_shrink": "style:shrink-to-fit",
         "insets": "fo:padding and directional fo:padding-left/right/top/bottom on style:graphic-properties"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.104, §20.105, §20.219, §20.360" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.98 draw:auto-grow-height, §20.99 draw:auto-grow-width, §20.217–§20.221 fo:padding*, §20.360 style:shrink-to-fit" }],
       "confidence": "spec-stated"
     },
     {
@@ -71,7 +71,7 @@
         "binding": "master-scoped presentation styles live in styles.xml/office:styles (typically prefixed by master-page name) and cascade outline2..outline9 via @style:parent-style-name",
         "level_selection": "outline frames select outline1..outline9 according to 1-based text:list nesting depth"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.2 style:style, §19.422 presentation:style-name, §19.480 style:family" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.2 style:style, §19.426 presentation:style-name, §19.480 style:family, §19.510 style:parent-style-name" }],
       "confidence": "spec-stated"
     },
     {
@@ -84,7 +84,7 @@
         "image_level": "text:list-level-style-image[@text:level, @xlink:href] or inline office:binary-data",
         "level_metrics": "child style:list-level-properties sets @text:space-before, @text:min-label-width, @fo:width, @fo:height, and child style:text-properties scales bullet font size"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.34–§16.37, §17.19 style:list-level-properties" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.32–§16.35, §17.19 style:list-level-properties" }],
       "confidence": "spec-stated"
     },
     {
@@ -92,11 +92,11 @@
       "kind": "content-model",
       "subject": ["style:presentation-page-layout", "presentation:placeholder", "@presentation:object"],
       "value": {
-        "objects": ["title", "subtitle", "outline", "graphic", "object", "chart", "table", "orgchart", "page", "notes", "handout"],
+        "objects": ["title", "outline", "subtitle", "text", "graphic", "object", "chart", "table", "orgchart", "page", "notes", "handout", "header", "footer", "date-time", "page-number"],
         "geometry_attrs": ["svg:x", "svg:y", "svg:width", "svg:height"],
         "coordinate_units": "slot coordinates in styles.xml accept absolute CSS/ODF lengths or slide-relative percentages"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.9.5 presentation:placeholder, §16.15 style:presentation-page-layout, §19.404 presentation:object" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.43 style:presentation-page-layout, §16.44 presentation:placeholder, §19.407 presentation:object" }],
       "confidence": "spec-stated"
     },
     {
@@ -108,7 +108,7 @@
         "page_links": "draw:page binds declaration names via @presentation:use-header-name, @presentation:use-footer-name, and @presentation:use-date-time-name",
         "master_rendering": "master-page frames with presentation:class='header'|'footer'|'date-time'|'page-number' render resolved text when the slide style's presentation:display-* flag is true"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.9.2–§10.9.4, §19.419, §19.423–§19.425, §20.228–§20.231" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.9.4.2, §10.9.4.4, §10.9.4.6, §19.420 presentation:source, §19.428–§19.430, §19.473 style:data-style-name, §20.233–§20.236" }],
       "confidence": "spec-stated"
     },
     {
@@ -121,7 +121,7 @@
         "draw:auto-grow-height": "boolean expanding frame height beyond authored svg:height to fit wrapped lines (supersedes vertical shrink when true)",
         "draw:auto-grow-width": "boolean expanding frame width to fit unwrapped line length"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.104, §20.105, §20.125 draw:fit-to-size, §20.360 style:shrink-to-fit" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.98 draw:auto-grow-height, §20.99 draw:auto-grow-width, §20.130 draw:fit-to-size, §20.360 style:shrink-to-fit" }],
       "confidence": "spec-stated"
     },
     {
@@ -133,7 +133,24 @@
         "placeholder_flag": "presentation:placeholder='true' marks an empty template prompt frame that must not render prompt text on slide output",
         "user_transformed": "presentation:user-transformed='true' preserves explicit slide svg:x/y/width/height instead of re-snapping to master layout geometry"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.392 presentation:class, §19.406, §19.427 presentation:user-transformed" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.393 presentation:class, §19.411 presentation:placeholder, §19.431 presentation:user-transformed" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.notesAndHandoutMaster",
+      "kind": "content-model",
+      "subject": ["draw:page/presentation:notes", "style:handout-master", "draw:page-thumbnail"],
+      "value": {
+        "slide_notes": "presentation:notes sits inside draw:page (and inside style:master-page as the notes master template) pairing a draw:page-thumbnail preview with a presentation:class='notes' text frame",
+        "handout_master": "office:master-styles/style:handout-master defines multi-slide handout print layout via draw:page-thumbnail slots, @style:page-layout-name, and @presentation:presentation-page-layout-name",
+        "hf_attrs": "both presentation:notes and style:handout-master accept @presentation:use-header-name, @presentation:use-footer-name, and @presentation:use-date-time-name"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §10.2.1 style:handout-master, §10.3.14 draw:page-thumbnail, §16.19 presentation:notes"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -145,7 +162,7 @@
         "check presentation:visibility='hidden' on the slide drawing-page style when building show playlists",
         "compute zero-based outline level from 1-based text:list nesting depth clamped to 0..8"
       ],
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.4, §10.9, §20" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.4, §10.9.4, §20.233–§20.241" }],
       "confidence": "inferred"
     }
   ]

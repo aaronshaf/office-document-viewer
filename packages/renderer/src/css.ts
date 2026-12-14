@@ -1051,17 +1051,40 @@ ${DYSLEXIA_RULES}
 }
 
 @media print {
+  html,
+  body,
   .odv-mode-page-sheet,
   .odv-mode-paginated,
+  .odv-mode-reflow,
   .odv-slide-stage {
     padding: 0;
+    margin: 0;
     gap: 0;
-    background: transparent;
+    background: #ffffff;
+    color: #000000;
+  }
+
+  .odv-root,
+  :root[data-dyslexia='true'] .odv-root {
+    --odv-page-bg: #ffffff;
+    --odv-surface-bg: #ffffff;
+    --odv-text-color: #000000;
+    --odv-border-color: #000000;
+    --odv-shadow: none;
+    color: #000000;
+    background: #ffffff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .odv-page,
   .odv-slide {
+    background: #ffffff;
+    color: #000000;
     box-shadow: none;
+    margin: 0;
+    border: none;
+    border-radius: 0;
     break-after: page;
     page-break-after: always;
   }
@@ -1081,17 +1104,69 @@ ${DYSLEXIA_RULES}
     page-break-after: auto;
   }
 
+  .odv-section:last-child > .odv-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .odv-comments,
+  .odv-footnotes,
+  .odv-endnotes {
+    background: #ffffff;
+    color: #000000;
+    box-shadow: none;
+    border-radius: 0;
+  }
+
+  .odv-comment-ref-wrap,
+  .odv-comment-back,
+  .odv-fn-backref,
+  .odv-no-print,
+  [data-odv-overlay] {
+    display: none;
+  }
+
+  .odv-root a,
+  .odv-root a:visited {
+    color: #000000;
+  }
+
   .odv-root a[href]::after {
     content: none;
   }
 
-  .odv-root {
-    --odv-page-bg: #ffffff;
-    --odv-text-color: #000000;
-    color: #000;
-    background: #fff;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+  .odv-table thead {
+    display: table-header-group;
+  }
+
+  .odv-table tfoot {
+    display: table-footer-group;
+  }
+
+  .odv-table tr[data-cant-split],
+  .odv-table tr[style*='break-inside: avoid'] {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .odv-root h1,
+  .odv-root h2,
+  .odv-root h3,
+  .odv-root h4,
+  .odv-root h5,
+  .odv-root h6 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .odv-image,
+  .odv-image-crop,
+  .odv-chart,
+  .odv-math,
+  figure,
+  .odv-page-footnotes {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }
 `.trim();

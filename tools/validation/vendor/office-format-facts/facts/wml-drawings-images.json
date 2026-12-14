@@ -23,11 +23,12 @@
       "subject": "wp:inline",
       "value": {
         "attrs": ["distT", "distB", "distL", "distR"],
-        "children": ["wp:extent", "wp:docPr", "a:graphic"],
+        "attr_unit": "unsigned EMU wrap padding (ST_WrapDistance)",
+        "children": ["wp:extent", "wp:effectExtent", "wp:docPr", "wp:cNvGraphicFramePr", "a:graphic"],
         "effect": "flows the graphic as an inline glyph inside the surrounding paragraph line"
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.8 wp:inline" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.8 wp:inline (CT_Inline), §20.4.3.6 ST_WrapDistance" },
         { "spec": "corpus", "ref": "t19-inline-image-drawing" }
       ],
       "confidence": "spec-stated"
@@ -37,11 +38,11 @@
       "kind": "content-model",
       "subject": "wp:anchor",
       "value": {
-        "attrs": ["behindDoc", "relativeHeight", "simplePos"],
-        "children": ["wp:positionH", "wp:positionV", "wp:extent", "wrap mode child", "wp:docPr", "a:graphic"],
+        "attrs": ["distT", "distB", "distL", "distR", "simplePos", "relativeHeight", "behindDoc", "locked", "layoutInCell", "hidden", "allowOverlap"],
+        "children": ["wp:simplePos", "wp:positionH", "wp:positionV", "wp:extent", "wp:effectExtent", "wrap mode child", "wp:docPr", "wp:cNvGraphicFramePr", "a:graphic"],
         "effect": "positions a floating graphic relative to page, margin, column, or character anchors"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.3 wp:anchor" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.3 wp:anchor (CT_Anchor)" }],
       "confidence": "spec-stated"
     },
     {
@@ -57,7 +58,7 @@
         }
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.7 CT_PositiveSize2D" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.7 wp:extent, §20.1.7.3 CT_PositiveSize2D" },
         { "spec": "corpus", "ref": "t19-inline-image-drawing" }
       ],
       "confidence": "spec-stated"
@@ -84,7 +85,7 @@
       "kind": "value-space",
       "subject": "wp:anchor wrap children",
       "value": ["wp:wrapNone", "wp:wrapSquare", "wp:wrapTight", "wp:wrapThrough", "wp:wrapTopAndBottom"],
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.15–§20.4.2.20 wrapping" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.15, §20.4.2.17–§20.4.2.20 EG_WrapType" }],
       "confidence": "spec-stated"
     },
     {
@@ -94,7 +95,7 @@
       "value": {
         "parent": "pic:blipFill",
         "attrs": ["l", "t", "r", "b"],
-        "unit": "thousandths of a percent (ST_Percentage, 100000 = 100%); positive trims inward from that edge"
+        "unit": "%-suffixed percentage or legacy thousandths of a percent (100000 = 100%); positive trims inward"
       },
       "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.55 CT_RelativeRect" }],
       "confidence": "spec-stated",
@@ -104,7 +105,7 @@
       "id": "wml.drawing.docPr",
       "kind": "attributes",
       "subject": "wp:docPr",
-      "value": ["id", "name", "title", "descr"],
+      "value": ["id", "name", "title", "descr", "hidden"],
       "viewer_relevance": "read descr for accessibility alt text and placeholder labels",
       "provenance": [
         { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.5 CT_NonVisualDrawingProps" },
@@ -121,6 +122,32 @@
         { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.14 Image part" },
         { "spec": "corpus", "ref": "t19-inline-image-drawing" }
       ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawing.positionHV",
+      "kind": "content-model",
+      "subject": ["wp:positionH", "wp:positionV"],
+      "value": {
+        "positionH_relativeFrom": ["margin", "page", "column", "character", "leftMargin", "rightMargin", "insideMargin", "outsideMargin"],
+        "positionV_relativeFrom": ["margin", "page", "paragraph", "line", "topMargin", "bottomMargin", "insideMargin", "outsideMargin"],
+        "align_H": ["left", "right", "center", "inside", "outside"],
+        "align_V": ["top", "bottom", "center", "inside", "outside"],
+        "offset_child": "wp:posOffset signed integer in EMU (mutually exclusive with wp:align)"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.1–§20.4.2.2, §20.4.2.10–§20.4.2.12, §20.4.3.1–§20.4.3.5" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawing.pic",
+      "kind": "content-model",
+      "subject": ["a:graphicData", "pic:pic", "pic:blipFill"],
+      "value": {
+        "graphicData_uri": "http://schemas.openxmlformats.org/drawingml/2006/picture",
+        "children": ["pic:nvPicPr", "pic:blipFill", "pic:spPr"],
+        "fill_modes": ["a:stretch", "a:tile"]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.2.2.17 a:graphicData, §20.2.2.1–§20.2.2.6 pic:pic" }],
       "confidence": "spec-stated"
     },
     {

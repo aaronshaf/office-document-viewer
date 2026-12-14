@@ -14,31 +14,45 @@ import {
   clampBorderEighths,
   clampPresentationOutlineLevel,
   connectorEndpointsValid,
+  dmlAngleToDeg,
+  dmlFixedPercentToRatio,
   DocumentParseError,
   eighthsOfPointToPt,
   filterCustomShowSlides,
   halfPointsToPt,
   hasArrowMarker,
+  isCfbfEncryptedContainer,
   isHeaderFooterEnabled,
+  isMacroEnabledContentType,
   isSlideHidden,
   isValidPartName,
   lookupSlideCommentAuthor,
+  MCE_NS,
   normalizeEntryName,
   odfConnectorToOoxml,
   odfListDepthToLevel,
   ooxmlCapToSvg,
   ooxmlConnectorToOdf,
   ooxmlConnectorToRoute,
+  parseChartPart,
   parseContentTypes,
   parseDocument,
+  parseOdfChart,
+  parseOdfStarWeights,
   parseOnOffToken,
   parseStyles,
+  parseTheme,
   parseToggleAttr,
+  parseWmlProtection,
+  parseWmlTblWidth,
   parseXml,
   partNamesEquivalent,
+  preprocessMce,
   readArchive,
   readRelationships,
   resolveContentType,
+  resolveDmlColor,
+  resolveFmtSchemeFill,
   resolveFormCheckbox,
   resolveFormDropdown,
   resolveFormTextValue,
@@ -285,6 +299,29 @@ function evaluateUnits(input: Record<string, unknown>): unknown {
     const fromToggle = toggle === 'on' ? true : toggle === 'off' ? false : null;
     if (fromToggle !== direct) throw new Error(`units token mismatch: direct=${direct}, toggle=${fromToggle}`);
     return { bool: fromToggle };
+  }
+  if ('dmlAngle' in input) {
+    return { degrees: Math.floor(dmlAngleToDeg(Number(input.dmlAngle))) };
+  }
+  if ('dmlFixedPct' in input) {
+    const ratio = dmlFixedPercentToRatio(Number(input.dmlFixedPct));
+    if (ratio === undefined) throw new Error(`Invalid dmlFixedPct: ${input.dmlFixedPct}`);
+    return { percent: Math.floor(ratio * 100) };
+  }
+  if ('wmlTblWidthType' in input && 'wmlTblW' in input) {
+    const parsed = parseWmlTblWidth(String(input.wmlTblW), String(input.wmlTblWidthType));
+    if (parsed?.kind === 'pct') return { unit: 'percent', value: Math.floor(parsed.percent) };
+    if (parsed?.kind === 'dxa') return { unit: 'points', value: Math.floor(twipsToPt(parsed.twips)) };
+    if (parsed?.kind === 'auto') return { unit: 'auto', value: 0 };
+    if (parsed?.kind === 'nil') return { unit: 'nil', value: 0 };
+    throw new Error(`Unhandled wmlTblWidth result: ${JSON.stringify(parsed)}`);
+  }
+  if ('starWeight' in input && 'starTotal' in input) {
+    const w = Number(input.starWeight);
+    const total = Number(input.starTotal);
+    const shares = parseOdfStarWeights(w < total ? [`${w}*`, `${total - w}*`] : [`${w}*`]);
+    if (shares === undefined || shares[0] === undefined) throw new Error(`Invalid star weights: ${w}/${total}`);
+    return { percent: Math.floor(shares[0] * 100) };
   }
   throw new Error(`Unhandled units input: ${JSON.stringify(input)}`);
 }
@@ -1814,6 +1851,55 @@ function evaluateCharts(input: Record<string, unknown>): unknown {
     return { ccw3Angle: (((90 - cw12) % 360) + 360) % 360 };
   }
 
+  if ('dispBlanksAs' in input) {
+    const mode = String(input.dispBlanksAs);
+    const chartXml =
+      `<?xml version="1.0" encoding="UTF-8"?><c:chartSpace ${C_NS}><c:chart><c:dispBlanksAs val="${xmlEsc(mode)}"/><c:plotArea>` +
+      '<c:lineChart><c:ser><c:idx val="0"/><c:order val="0"/>' +
+      '<c:val><c:numLit><c:ptCount val="2"/><c:pt idx="0"><c:v>10</c:v></c:pt><c:pt idx="1"><c:v>20</c:v></c:pt></c:numLit></c:val></c:ser></c:lineChart>' +
+      '</c:plotArea></c:chart></c:chartSpace>';
+    const parsed = parseChartPart(chartXml, undefined, { partPath: 'word/charts/chart1.xml' });
+    const mapped =
+      parsed?.dispBlanksAs === 'gap'
+        ? 'leave-gap'
+        : parsed?.dispBlanksAs === 'span'
+          ? 'ignore'
+          : 'use-zero';
+    return { odfEmptyCells: mapped };
+  }
+
+  if ('odfEmptyCells' in input) {
+    const mode = String(input.odfEmptyCells);
+    const odfXml =
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+      '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
+      'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" ' +
+      'xmlns:chart="urn:oasis:names:tc:opendocument:xmlns:chart:1.0" ' +
+      'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" ' +
+      'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">' +
+      '<office:automatic-styles><style:style style:name="ch1" style:family="chart">' +
+      `<style:chart-properties chart:treat-empty-cells="${xmlEsc(mode)}"/></style:style></office:automatic-styles>` +
+      '<office:body><office:chart><chart:chart chart:class="chart:line" chart:style-name="ch1">' +
+      '<chart:plot-area><chart:series/></chart:plot-area>' +
+      '<table:table><table:table-header-rows><table:table-row><table:table-cell/><table:table-cell><text:p>S1</text:p></table:table-cell></table:table-row></table:table-header-rows>' +
+      '<table:table-rows><table:table-row><table:table-cell><text:p>A</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="5"><text:p>5</text:p></table:table-cell></table:table-row></table:table-rows>' +
+      '</table:table></chart:chart></office:chart></office:body></office:document-content>';
+    const parsed = parseOdfChart(odfXml);
+    return { dispBlanksAs: parsed?.dispBlanksAs ?? 'zero' };
+  }
+
+  if ('logBase' in input) {
+    const base = Number(input.logBase);
+    const chartXml =
+      `<?xml version="1.0" encoding="UTF-8"?><c:chartSpace ${C_NS}><c:chart><c:plotArea>` +
+      '<c:barChart><c:barDir val="col"/><c:ser><c:idx val="0"/><c:order val="0"/>' +
+      '<c:val><c:numLit><c:ptCount val="1"/><c:pt idx="0"><c:v>10</c:v></c:pt></c:numLit></c:val></c:ser></c:barChart>' +
+      `<c:valAx><c:axId val="1"/><c:scaling><c:logBase val="${base}"/></c:scaling></c:valAx>` +
+      '</c:plotArea></c:chart></c:chartSpace>';
+    const parsed = parseChartPart(chartXml, undefined, { partPath: 'word/charts/chart1.xml' });
+    return { valid: parsed?.logBase !== undefined };
+  }
+
   throw new Error(`Unhandled charts input: ${JSON.stringify(input)}`);
 }
 
@@ -1981,6 +2067,32 @@ function evaluateSecurityPackaging(input: Record<string, unknown>): unknown {
     }
   }
 
+  if ('magicHex' in input) {
+    const hex = String(input.magicHex).trim();
+    const bytes = new Uint8Array(Math.floor(hex.length / 2));
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    }
+    return { cfbfEncrypted: isCfbfEncryptedContainer(bytes) };
+  }
+
+  if ('wmlEditMode' in input && 'enforcement' in input) {
+    const edit = String(input.wmlEditMode);
+    const enf = Boolean(input.enforcement) ? '1' : '0';
+    const settingsRoot = parseXml(
+      `<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:documentProtection w:edit="${xmlEsc(edit)}" w:enforcement="${enf}"/></w:settings>`,
+    );
+    const prot = parseWmlProtection(settingsRoot);
+    return { allowRender: true, advisoryActive: prot?.enforced === true };
+  }
+
+  if ('macroContentType' in input) {
+    const ct = String(input.macroContentType);
+    const isMacro = isMacroEnabledContentType(ct);
+    const action = !isMacro ? 'standard' : /vbaproject/i.test(ct) ? 'vba-project-skip' : 'macro-main-render';
+    return { action };
+  }
+
   throw new Error(`Unhandled security-packaging input: ${JSON.stringify(input)}`);
 }
 
@@ -2086,6 +2198,34 @@ function evaluateThemeColors(input: Record<string, unknown>): unknown {
     return { pos: Math.round(Number(m[1]) * 1000) };
   }
 
+  if ('fmtSchemeIdx' in input) {
+    const idx = Number(input.fmtSchemeIdx);
+    const theme = parseTheme(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements>' +
+        '<a:clrScheme name="T"><a:dk1><a:srgbClr val="000000"/></a:dk1></a:clrScheme>' +
+        '<a:fontScheme name="F"><a:majorFont><a:latin typeface="Arial"/></a:majorFont><a:minorFont><a:latin typeface="Arial"/></a:minorFont></a:fontScheme>' +
+        '<a:fmtScheme name="S">' +
+        '<a:fillStyleLst><a:solidFill><a:srgbClr val="010101"/></a:solidFill><a:solidFill><a:srgbClr val="020202"/></a:solidFill><a:solidFill><a:srgbClr val="030303"/></a:solidFill></a:fillStyleLst>' +
+        '<a:bgFillStyleLst><a:solidFill><a:srgbClr val="110101"/></a:solidFill><a:solidFill><a:srgbClr val="120202"/></a:solidFill><a:solidFill><a:srgbClr val="130303"/></a:solidFill></a:bgFillStyleLst>' +
+        '</a:fmtScheme></a:themeElements></a:theme>',
+    );
+    const resolved = resolveFmtSchemeFill(theme, idx);
+    if (idx === 0 || resolved === undefined || resolved.explicitNone === true) return { list: 'none', index: 0 };
+    if (idx >= 1001) return { list: 'bgFillStyleLst', index: idx - 1000 };
+    return { list: 'fillStyleLst', index: idx };
+  }
+
+  if ('sysClrVal' in input && 'lastClr' in input) {
+    const val = String(input.sysClrVal);
+    const lastClr = input.lastClr === null ? undefined : String(input.lastClr);
+    const el = parseXml(
+      `<a:sysClr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" val="${xmlEsc(val)}"${lastClr !== undefined ? ` lastClr="${xmlEsc(lastClr)}"` : ''}/>`,
+    );
+    const resolved = resolveDmlColor(el);
+    return { rgb: resolved?.hex.toUpperCase() ?? null };
+  }
+
   throw new Error(`Unhandled theme-colors input: ${JSON.stringify(input)}`);
 }
 
@@ -2146,6 +2286,69 @@ function evaluateMarkupCompat(input: Record<string, unknown>): unknown {
     const children = input.children as string[];
     const idx = children.findIndex((c) => supported.has(c));
     return { index: idx >= 0 ? idx : null };
+  }
+
+  if ('understood' in input && 'activeMustUnderstand' in input && 'unselectedMustUnderstand' in input) {
+    const understoodPrefixes = input.understood as string[];
+    const activeMu = input.activeMustUnderstand as string[];
+    const unselectedMu = input.unselectedMustUnderstand as string[];
+    const all = new Set<string>([...understoodPrefixes, ...activeMu, ...unselectedMu]);
+    const nsUri = (p: string): string =>
+      p === 'w'
+        ? 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+        : p === 'mc'
+          ? MCE_NS
+          : `urn:test:${p}`;
+    const nsDecls = [...all]
+      .filter((p) => p !== 'w' && p !== 'mc')
+      .map((p) => `xmlns:${p}="${nsUri(p)}"`)
+      .join(' ');
+    const understoodUris = new Set<string>([
+      'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
+      MCE_NS,
+      ...understoodPrefixes.map(nsUri),
+    ]);
+    const activeAttr = activeMu.length > 0 ? ` mc:MustUnderstand="${xmlEsc(activeMu.join(' '))}"` : '';
+    const unselXml =
+      unselectedMu.length > 0
+        ? `<mc:AlternateContent><mc:Choice Requires="neverMatched" xmlns:neverMatched="urn:test:neverMatched" mc:MustUnderstand="${xmlEsc(unselectedMu.join(' '))}"><w:p/></mc:Choice><mc:Fallback><w:p/></mc:Fallback></mc:AlternateContent>`
+        : '<w:p/>';
+    const root = parseXml(
+      `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:mc="${MCE_NS}"${nsDecls ? ` ${nsDecls}` : ''}${activeAttr}>${unselXml}</w:document>`,
+    );
+    let abort = false;
+    try {
+      preprocessMce(root, { understoodUris });
+    } catch (err) {
+      if (err instanceof DocumentParseError) abort = true;
+      else throw err;
+    }
+    return { abort };
+  }
+
+  if ('ignorable' in input && 'processPatterns' in input && 'elemPrefix' in input && 'elemLocal' in input) {
+    const ignorable = input.ignorable as string[];
+    const patterns = input.processPatterns as string[];
+    const elemPrefix = String(input.elemPrefix);
+    const elemLocal = String(input.elemLocal);
+    const all = new Set<string>([...ignorable, elemPrefix]);
+    for (const p of patterns) {
+      const idx = p.indexOf(':');
+      if (idx > 0) all.add(p.slice(0, idx));
+    }
+    const nsDecls = [...all]
+      .filter((p) => p !== 'w' && p !== 'mc')
+      .map((p) => `xmlns:${p}="urn:test:${p}"`)
+      .join(' ');
+    const root = parseXml(
+      `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:mc="${MCE_NS}" ${nsDecls} mc:Ignorable="${xmlEsc(ignorable.join(' '))}" mc:ProcessContent="${xmlEsc(patterns.join(' '))}">` +
+        `<${elemPrefix}:${elemLocal}><w:p/></${elemPrefix}:${elemLocal}></w:document>`,
+    );
+    const out = preprocessMce(root, {
+      understoodUris: new Set(['http://schemas.openxmlformats.org/wordprocessingml/2006/main', MCE_NS]),
+    });
+    const unwrapped = out.children.some((c) => c.type === 'element' && c.localName === 'p');
+    return { unwrap: unwrapped };
   }
 
   throw new Error(`Unhandled markup-compat input: ${JSON.stringify(input)}`);

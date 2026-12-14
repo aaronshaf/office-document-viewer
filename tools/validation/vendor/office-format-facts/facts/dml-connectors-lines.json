@@ -13,7 +13,7 @@
         "meaning": "a:stCxn and a:endCxn bind connector endpoints to a shape cNvPr/@id and connection site index @idx"
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.19 p:cxnSp, §20.1.2.2.15, §20.1.2.2.38" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.19 p:cxnSp, §20.1.2.2.13 a:endCxn, §20.1.2.2.36 a:stCxn" },
         { "spec": "corpus", "ref": "p08-connectors-lines-arrows" },
         { "spec": "corpus", "ref": "alloy-dangling-connector.pptx" }
       ],
@@ -33,7 +33,7 @@
         "default_cmpd": "sng"
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.2.2.24 a:ln, §20.1.10.31, §20.1.10.35" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.2.2.24 a:ln, §20.1.10.15 ST_CompoundLine, §20.1.10.31 ST_LineCap, §20.1.10.35 ST_LineWidth" },
         { "spec": "corpus", "ref": "p08-connectors-lines-arrows" }
       ],
       "confidence": "spec-stated"
@@ -46,7 +46,7 @@
         "join_elements": ["round", "bevel", "miter"],
         "miter_limit": "a:miter/@lim specifies miter limit ratio in thousandths of a percent"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.12, §20.1.8.43, §20.1.8.52" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.9 a:bevel, §20.1.8.43 a:miter, §20.1.8.52 a:round" }],
       "confidence": "spec-stated"
     },
     {
@@ -89,7 +89,7 @@
       },
       "needs": "confirm exact arrowhead geometry scaling multipliers for sm/med/lg in Microsoft PowerPoint",
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.38 headEnd, §20.1.8.57 tailEnd, §20.1.10.33" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.38 a:headEnd, §20.1.8.57 a:tailEnd, §20.1.10.32 ST_LineEndLength, §20.1.10.33 ST_LineEndType, §20.1.10.34 ST_LineEndWidth" },
         { "spec": "corpus", "ref": "p08-connectors-lines-arrows" }
       ],
       "confidence": "spec-stated"
@@ -100,6 +100,134 @@
       "subject": ["a:ln/a:noFill", "a:ln/a:solidFill"],
       "value": "a:noFill inside a:ln suppresses stroke painting even when @w holds a positive EMU width",
       "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.2.2.24 a:ln, §20.1.8.44 a:noFill" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.connector.presetCatalogAndGuides",
+      "kind": "value-space",
+      "subject": ["p:cxnSp/p:spPr/a:prstGeom/@prst", "a:avLst/a:gd", "ST_ShapeType"],
+      "value": {
+        "connector_presets": [
+          "line",
+          "straightConnector1",
+          "bentConnector2",
+          "bentConnector3",
+          "bentConnector4",
+          "bentConnector5",
+          "curvedConnector2",
+          "curvedConnector3",
+          "curvedConnector4",
+          "curvedConnector5"
+        ],
+        "adjust_guides": "bentConnector3..5 and curvedConnector3..5 accept a:avLst/a:gd guides (adj1, adj2, adj3) in 1/100000ths of connector extent to position intermediate orthogonal elbows or Bezier inflection points"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §20.1.9.11 a:gd, §20.1.9.18 a:prstGeom, §20.1.10.56 ST_ShapeType"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.connector.connectionSites",
+      "kind": "content-model",
+      "subject": ["a:cxnLst", "a:cxn", "a:stCxn/@idx", "a:endCxn/@idx"],
+      "value": {
+        "site_entry": "a:cxn pairs @ang (outgoing tangent angle in 1/60000 deg) with child a:pos[@x, @y] coordinates",
+        "indexing": "a:stCxn/@idx and a:endCxn/@idx address 0-based connection sites defined by the target shape's preset or a:custGeom/a:cxnLst",
+        "dangling_fallback": "when stCxn or endCxn is omitted (or its @id is unresolved), viewers anchor endpoints from the connector's own a:xfrm off/ext and flipH/flipV flags"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §20.1.2.2.13 a:endCxn, §20.1.2.2.36 a:stCxn, §20.1.9.9 a:cxn, §20.1.9.10 a:cxnLst"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.line.customDashStops",
+      "kind": "attributes",
+      "subject": ["a:ln/a:prstDash", "a:ln/a:custDash", "a:ds/@d", "a:ds/@sp"],
+      "value": {
+        "choice_group": "EG_LineDashProperties allows either a:prstDash/@val or a:custDash (omitted defaults to solid stroke)",
+        "stop_unit": "1/1000th of a percent of stroke width a:ln/@w (ST_PositivePercentage; 100000 = 100% = 1x stroke width)",
+        "cycle_rule": "ordered a:ds children repeat (@d drawn mark length, @sp unpainted gap length) along open and closed paths"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §20.1.8.21 a:custDash, §20.1.8.22 a:ds, §20.1.8.48 a:prstDash, §20.1.10.46 ST_PositivePercentage"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.line.penAlignmentAndCompound",
+      "kind": "value-space",
+      "subject": ["a:ln/@algn", "a:ln/@cmpd", "a:round", "a:bevel", "a:miter/@lim"],
+      "value": {
+        "pen_alignments": {
+          "ctr": "stroke straddles geometry path equally on both sides",
+          "in": "stroke insets strictly inside closed shape contour"
+        },
+        "compound_profiles": {
+          "sng": "single line",
+          "dbl": "two equal parallel lines",
+          "thickThin": "thick outer / thin inner pair",
+          "thinThick": "thin outer / thick inner pair",
+          "tri": "three parallel rails"
+        },
+        "join_choice": "EG_LineJoinProperties picks at most one of a:round, a:bevel, or a:miter[@lim] where @lim scales sharp-corner bevel cutoff in 1/1000ths of a percent"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §20.1.2.2.24 a:ln, §20.1.8.9 a:bevel, §20.1.8.43 a:miter, §20.1.8.52 a:round, §20.1.10.15 ST_CompoundLine, §20.1.10.39 ST_PenAlignment"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.line.endWidthLengthAndFlip",
+      "kind": "attributes",
+      "subject": ["a:headEnd/@type", "a:headEnd/@w", "a:headEnd/@len", "a:tailEnd/@type", "a:tailEnd/@w", "a:tailEnd/@len"],
+      "value": {
+        "width_enum": ["sm", "med", "lg"],
+        "length_enum": ["sm", "med", "lg"],
+        "omitted_defaults": { "type": "none", "w": "med", "len": "med" },
+        "endpoint_mapping": "a:headEnd decorates path start (0,0) and a:tailEnd decorates path end (ext.cx, ext.cy) in local shape coordinates before applying a:xfrm/@flipH, @flipV, and @rot"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §20.1.7.6 a:xfrm, §20.1.8.38 a:headEnd, §20.1.8.57 a:tailEnd, §20.1.10.32 ST_LineEndLength, §20.1.10.33 ST_LineEndType, §20.1.10.34 ST_LineEndWidth"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.line.lnRefSchemeCascade",
+      "kind": "behavior",
+      "subject": ["p:style/a:lnRef", "a:lnRef/@idx", "a:fmtScheme/a:lnStyleLst"],
+      "value": {
+        "idx_lookup": "0 disables theme stroke; 1..N selects 1-based entry N inside a:theme/a:themeElements/a:fmtScheme/a:lnStyleLst/a:ln",
+        "phClr_binding": "a:lnRef's child color element substitutes for any a:schemeClr/@val='phClr' inside the referenced theme a:ln",
+        "override_order": "explicit spPr/a:ln attributes and child fill/dash/join/end elements override inherited a:lnRef stroke properties individually"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.3.1.46 p:style, §20.1.4.1.21 a:lnStyleLst, §20.1.4.2.19 a:lnRef, §20.1.10.57 ST_StyleMatrixColumnIndex"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {

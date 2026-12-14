@@ -8,7 +8,7 @@
       "subject": ["style:page-layout-properties/@fo:page-width", "@fo:page-height"],
       "value": "Presentation master layouts express slide aspect dimensions via fo:page-width and fo:page-height lengths (e.g. 33.866667cm by 19.05cm matching 16:9 widescreen).",
       "provenance": [
-        { "spec": "OASIS-ODF-1.3", "ref": "Part 3 §17.2 style:page-layout-properties" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.2 style:page-layout-properties, §20.215 fo:page-height, §20.216 fo:page-width" },
         { "spec": "corpus", "ref": "p05-transitions-size-links" }
       ],
       "confidence": "spec-stated"
@@ -23,7 +23,7 @@
       ],
       "value": "Drawing-page automatic styles carry smil:type (such as fade), presentation:transition-speed (slow, medium, fast), and optional ISO presentation:duration.",
       "provenance": [
-        { "spec": "OASIS-ODF-1.3", "ref": "Part 3 §17.22 style:drawing-page-properties, §20.228 transition-speed" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.25 style:drawing-page-properties, §20.237 presentation:duration, §20.238 presentation:transition-speed, §20.245 smil:type" },
         { "spec": "corpus", "ref": "p05-transitions-size-links" }
       ],
       "confidence": "spec-stated"
@@ -34,7 +34,7 @@
       "subject": ["anim:par", "anim:seq", "anim:animate"],
       "value": "ODF slide animations sit inside draw:page using SMIL containers anim:par and anim:seq to orchestrate target shapes and property animations.",
       "provenance": [
-        { "spec": "OASIS-ODF-1.3", "ref": "Part 3 §15 Animations" }
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §15 SMIL Animations, §15.2.2 anim:animate, §15.4.2 anim:par, §15.4.3 anim:seq" }
       ],
       "confidence": "spec-stated"
     },
@@ -44,7 +44,7 @@
       "subject": ["presentation:node-type", "on-click", "with-previous", "after-previous"],
       "value": "Timing nodes declare presentation:node-type values on-click, with-previous, or after-previous to separate user clicks from chained steps.",
       "provenance": [
-        { "spec": "OASIS-ODF-1.3", "ref": "Part 3 §20.225 presentation:node-type" }
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.406 presentation:node-type" }
       ],
       "confidence": "spec-stated"
     },
@@ -54,8 +54,200 @@
       "subject": ["presentation:event-listener", "xlink:href"],
       "value": "Interactive slide navigation uses draw:a links or presentation:event-listener actions targeting page fragment anchors.",
       "provenance": [
-        { "spec": "OASIS-ODF-1.3", "ref": "Part 3 §10.9.3 presentation:event-listener" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.4.12 draw:a, §10.9.2 presentation:event-listener, §19.391 presentation:action" },
         { "spec": "corpus", "ref": "p05-transitions-size-links" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.pres.transitionModeStyleSpeed",
+      "kind": "value-space",
+      "subject": [
+        "style:drawing-page-properties/@presentation:transition-type",
+        "style:drawing-page-properties/@presentation:transition-style",
+        "style:drawing-page-properties/@presentation:transition-speed"
+      ],
+      "value": {
+        "transition_types": ["manual", "automatic", "semi-automatic"],
+        "transition_speeds": ["slow", "medium", "fast"],
+        "representative_styles": [
+          "none",
+          "dissolve",
+          "random",
+          "fade-from-left",
+          "fade-from-top",
+          "fade-from-right",
+          "fade-from-bottom",
+          "fade-from-center",
+          "fade-to-center",
+          "move-from-left",
+          "uncover-to-left",
+          "roll-from-top",
+          "open-vertical",
+          "close-horizontal",
+          "clockwise",
+          "counterclockwise",
+          "fly-away",
+          "melt"
+        ],
+        "smil_precedence": "when @smil:type is present on style:drawing-page-properties, consumers ignore legacy @presentation:transition-style and @presentation:transition-type"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §17.25 style:drawing-page-properties, §20.238 presentation:transition-speed, §20.239 presentation:transition-style, §20.240 presentation:transition-type, §20.245 smil:type"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.pres.smilTransitionFilterAttrs",
+      "kind": "attributes",
+      "subject": [
+        "style:drawing-page-properties/@smil:type",
+        "style:drawing-page-properties/@smil:subtype",
+        "style:drawing-page-properties/@smil:direction",
+        "style:drawing-page-properties/@smil:fadeColor",
+        "anim:transitionFilter"
+      ],
+      "value": {
+        "common_smil_types": [
+          "fade",
+          "barWipe",
+          "boxWipe",
+          "fourBoxWipe",
+          "barnDoorWipe",
+          "diagonalWipe",
+          "irisWipe",
+          "clockWipe",
+          "pushWipe",
+          "slideWipe",
+          "randomBarWipe",
+          "checkerBoardWipe",
+          "dissolve"
+        ],
+        "subtypes": "SMIL 2.0 §12.8 subtype tokens refine geometry (e.g. 'crossfade', 'fadeToColor', 'fadeFromColor', 'fromLeft', 'fromTop', 'horizontal', 'vertical', 'rectangle')",
+        "directions": ["forward", "reverse"],
+        "fade_color": "@smil:fadeColor (#RRGGBB) supplies the intermediate color when @smil:type='fade' uses fadeToColor or fadeFromColor; intra-slide shape transitions reuse the same attributes on anim:transitionFilter"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §15.2.7 anim:transitionFilter, §19.445 smil:direction, §19.449 smil:fadeColor, §19.460 smil:subtype, §19.463 smil:type, §20.242-20.245 smil:*"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.pres.durationAndAdvanceControls",
+      "kind": "attributes",
+      "subject": [
+        "style:drawing-page-properties/@presentation:duration",
+        "style:drawing-page-properties/@presentation:visibility",
+        "presentation:settings/@presentation:transition-on-click",
+        "presentation:settings/@presentation:force-manual"
+      ],
+      "value": {
+        "page_duration": "@presentation:duration encodes slide dwell time as an ISO-8601 xsd:duration literal (e.g. 'PT5S' or 'PT00H00M03S') used under automatic or semi-automatic advance",
+        "page_visibility": ["visible", "hidden"],
+        "deck_settings": "office:presentation/presentation:settings governs deck-wide pointer and loop rules via @presentation:transition-on-click ('enabled' default | 'disabled'), @presentation:force-manual (boolean disabling timed advance), @presentation:endless (boolean loop), and @presentation:pause (xsd:duration inter-loop gap)"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §10.9.4.7 presentation:settings, §19.397 presentation:endless, §19.399 presentation:force-manual, §19.410 presentation:pause, §19.427 presentation:transition-on-click, §20.237 presentation:duration, §20.241 presentation:visibility"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.pres.timeContainersAndNodeTypes",
+      "kind": "value-space",
+      "subject": [
+        "anim:par",
+        "anim:seq",
+        "anim:iterate",
+        "@presentation:node-type",
+        "@presentation:preset-class"
+      ],
+      "value": {
+        "containers": {
+          "anim:par": "parallel time container starting child nodes relative to a shared sync point",
+          "anim:seq": "sequential time container chaining child nodes one after another (typically hosting main-sequence)",
+          "anim:iterate": "staggered container applying child effects across target sub-elements (e.g. by-paragraph or by-word) separated by @anim:iterate-interval (xsd:duration)"
+        },
+        "node_types": [
+          "default",
+          "on-click",
+          "with-previous",
+          "after-previous",
+          "timing-root",
+          "main-sequence",
+          "interactive-sequence"
+        ],
+        "node_type_default": "default",
+        "preset_classes": ["custom", "entrance", "exit", "emphasis", "motion-path", "ole-action", "media-call"]
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §15.4.2 anim:par, §15.4.3 anim:seq, §15.4.4 anim:iterate, §19.8 anim:iterate-interval, §19.9 anim:iterate-type, §19.406 presentation:node-type, §19.414 presentation:preset-class, §19.415 presentation:preset-id"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.pres.smilLeafAnimationElements",
+      "kind": "content-model",
+      "subject": [
+        "anim:set",
+        "anim:animate",
+        "anim:animateMotion",
+        "anim:animateColor",
+        "anim:animateTransform",
+        "anim:audio",
+        "anim:command",
+        "@smil:targetElement"
+      ],
+      "value": {
+        "target_binding": "@smil:targetElement holds an IDREF matching a shape or paragraph @xml:id, optionally refined by @anim:sub-item and @smil:attributeName",
+        "primitives": {
+          "anim:set": "stepwise assignment of @smil:to for the active duration",
+          "anim:animate": "numeric or string interpolation across @smil:from/@smil:to/@smil:by or @smil:values/@smil:keyTimes (@smil:calcMode in 'discrete'|'linear'|'paced'|'spline')",
+          "anim:animateMotion": "2D translation path in @svg:path (default calcMode='paced')",
+          "anim:animateColor": "color-space interpolation over @smil:attributeName (e.g. 'fill-color', 'color')",
+          "anim:animateTransform": "affine transform animation (@svg:type in 'translate'|'scale'|'rotate'|'skewX'|'skewY')",
+          "anim:audio_and_command": "anim:audio plays @xlink:href media; anim:command dispatches presentation/media verbs"
+        }
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §15.2.2-15.2.6 anim:*, §15.5 anim:audio, §15.6.1 anim:command, §19.11 anim:sub-item, §19.439 smil:attributeName, §19.443 smil:calcMode, §19.461 smil:targetElement"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.pres.smilBeginDurEndTriggers",
+      "kind": "attributes",
+      "subject": ["@smil:begin", "@smil:dur", "@smil:end", "@smil:fill", "@smil:restart", "@smil:repeatCount"],
+      "value": {
+        "begin_end_tokens": [
+          "clock offset (e.g. '0s', '0.5s', '250ms')",
+          "'indefinite' (waits for user advance or interactive click)",
+          "'next' (main-sequence step trigger)",
+          "syncbase '<animXmlId>.begin+0.2s' or '<animXmlId>.end'",
+          "event-base '<shapeXmlId>.click' (interactive-sequence shape trigger)"
+        ],
+        "fill_modes": ["remove", "freeze", "hold", "auto", "default", "transition"],
+        "restart_modes": ["always", "whenNotActive", "never", "default"]
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §15.4.1 General, §19.441 smil:begin, §19.446 smil:dur, §19.447 smil:end, §19.450 smil:fill, §19.456 smil:repeatCount, §19.458 smil:restart"
+        }
       ],
       "confidence": "spec-stated"
     },
@@ -69,7 +261,7 @@
         "partition anim:par children cleanly at presentation:node-type='on-click' boundaries"
       ],
       "provenance": [
-        { "spec": "OASIS-ODF-1.3", "ref": "Part 3 §15, §17, §20" }
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §15.4, §17.25, §19.406, §20.245" }
       ],
       "confidence": "inferred"
     }

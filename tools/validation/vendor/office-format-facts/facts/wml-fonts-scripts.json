@@ -11,7 +11,7 @@
         "w:hint": ["default", "eastAsia", "cs"]
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.26 CT_Fonts" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.26 CT_Fonts, §17.18.41 ST_Hint" },
         { "spec": "corpus", "ref": "t23-fonts-scripts" }
       ],
       "confidence": "spec-stated"
@@ -21,7 +21,7 @@
       "kind": "value-space",
       "subject": "w:rFonts theme slots",
       "value": {
-        "attrs": ["w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:csTheme"],
+        "attrs": ["w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:cstheme"],
         "values": [
           "majorAscii", "minorAscii",
           "majorHAnsi", "minorHAnsi",
@@ -29,7 +29,7 @@
           "majorBidi", "minorBidi"
         ]
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.18.96 ST_Theme" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.26 CT_Fonts, §17.18.96 ST_Theme" }],
       "confidence": "spec-stated"
     },
     {
@@ -67,9 +67,17 @@
       "value": {
         "root": "w:fonts",
         "entry": "w:font/@w:name",
-        "metadata": ["w:altName", "w:panose1", "w:charset", "w:family (roman|swiss|modern|script|decorative|auto)", "w:pitch (fixed|variable)"]
+        "metadata": [
+          "w:altName",
+          "w:panose1",
+          "w:charset",
+          "w:family (roman|swiss|modern|script|decorative|auto)",
+          "w:notTrueType",
+          "w:pitch (fixed|variable|default)",
+          "w:sig"
+        ]
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §11.3.5, §17.8.3.10" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §11.3.5, §17.8.3.10–§17.8.3.16, §17.18.30, §17.18.66" }],
       "confidence": "spec-stated"
     },
     {
@@ -84,7 +92,7 @@
       },
       "provenance": [
         { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.26" },
-        { "spec": "MS-OI29500", "ref": "§2.1.87 rFonts hint and range routing" }
+        { "spec": "MS-OI29500", "ref": "§2.1.88 Part 1 §17.3.2.26 rFonts" }
       ],
       "confidence": "spec-stated"
     },
@@ -101,8 +109,63 @@
       "kind": "behavior",
       "subject": "missing font substitution",
       "value": "resolve slot from run/style/docDefaults, consult theme1.xml, then match w:altName and w:family/w:pitch in /word/fontTable.xml when the named face is unavailable locally",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.8.3.1, §17.8.3.8" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.8.2 Font Substitution, §17.8.3.1 w:altName, §17.8.3.9 w:family, §17.8.3.13 w:panose1" }],
       "confidence": "inferred"
+    },
+    {
+      "id": "wml.fontTable.embedding",
+      "kind": "content-model",
+      "subject": ["w:embedRegular", "w:embedBold", "w:embedItalic", "w:embedBoldItalic", "w:embedTrueTypeFonts", "w:saveSubsetFonts"],
+      "value": {
+        "style_variants": ["w:embedRegular", "w:embedBold", "w:embedItalic", "w:embedBoldItalic"],
+        "rel_attrs": {
+          "r:id": "relationship targeting /word/fonts/*",
+          "w:fontKey": "GUID key XOR-deobfuscating leading 32 bytes of obfuscated ODTTF streams",
+          "w:subsetted": "on-off indicating glyph subsetting"
+        },
+        "settings_flags": ["w:embedTrueTypeFonts", "w:embedSystemFonts", "w:saveSubsetFonts"]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.13 Font Part, §17.8.1, §17.8.3.3–§17.8.3.8, §17.8.3.15" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.fontTable.classification",
+      "kind": "attributes",
+      "subject": ["w:panose1", "w:charset", "w:sig", "w:notTrueType"],
+      "value": {
+        "w:panose1": "20-hex-digit 10-byte PANOSE-1 visual classification (@w:val)",
+        "w:charset": "2-hex-digit Windows charset byte (@w:val) or IANA name (@w:characterSet)",
+        "w:sig": "128-bit Unicode subrange mask (@w:usb0..@w:usb3) plus 64-bit codepage mask (@w:csb0..@w:csb1)",
+        "w:notTrueType": "on-off marking device, raster, or PostScript faces without TrueType/OpenType outlines"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.8.3.2, §17.8.3.12, §17.8.3.13, §17.8.3.16" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.theme.scriptResolution",
+      "kind": "behavior",
+      "subject": ["w:themeFontLang", "a:majorFont", "a:minorFont", "a:font/@script"],
+      "value": {
+        "lang_binding": "w:settings/w:themeFontLang (@w:val, @w:eastAsia, @w:bidi)",
+        "script_entries": "a:font[@script][@typeface] children inside a:majorFont and a:minorFont (e.g. Jpan, Hans, Hant, Hang, Arab, Hebr)",
+        "resolution": "when a:ea/@typeface or a:cs/@typeface is empty, map w:themeFontLang locale to matching ISO 15924 @script typeface"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.26, §17.15.1.88 w:themeFontLang, §20.1.4.1.16 a:font, §20.1.4.1.24–§20.1.4.1.25" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.rPr.scriptFormattingSplit",
+      "kind": "behavior",
+      "subject": ["w:b", "w:bCs", "w:i", "w:iCs", "w:sz", "w:szCs", "w:cs", "w:rtl"],
+      "value": {
+        "complex_script_branch": "active w:cs or w:rtl (or CS code points) selects w:bCs, w:iCs, w:szCs, w:lang/@w:bidi, and w:rFonts/@w:cs (@w:cstheme)",
+        "non_cs_branch": "Latin and East Asian slots share w:b, w:i, and w:sz while selecting w:rFonts ascii/hAnsi vs eastAsia and w:lang/@w:val vs @w:eastAsia"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.1–§17.3.2.2, §17.3.2.7, §17.3.2.16–§17.3.2.17, §17.3.2.30, §17.3.2.38–§17.3.2.39" },
+        { "spec": "MS-OI29500", "ref": "§2.1.80–§2.1.81, §2.1.88" }
+      ],
+      "confidence": "spec-stated"
     },
     {
       "id": "wml.fonts.viewer",

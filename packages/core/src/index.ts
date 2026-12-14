@@ -2,7 +2,9 @@ import { readArchive, type Archive } from './archive/zip.js';
 import { detectPackageKind, type PackageKind } from './detect.js';
 import { DocumentParseError } from './errors.js';
 import { parseDocxArchive, type ParseOptions } from './formats/docx/index.js';
+import { decryptOdfArchive, isEncryptedOdfArchive, type WasmCryptoModule } from './formats/odf/decrypt.js';
 import { parseOdpArchive, parseOdtArchive } from './formats/odf/index.js';
+import { decryptOoxmlCfbf } from './formats/ooxml/decrypt.js';
 import { isCfbfEncryptedContainer } from './formats/ooxml/security.js';
 import { parsePptxArchive } from './formats/pptx/index.js';
 import type { OfficeDocumentIR } from './ir/types.js';
@@ -124,6 +126,8 @@ export {
   parseWmlProtection,
   type WmlProtection,
 } from './formats/ooxml/security.js';
+export { decryptOoxmlCfbf, readCfbfStreams } from './formats/ooxml/decrypt.js';
+export { decryptOdfArchive, isEncryptedOdfArchive, type WasmCryptoModule } from './formats/odf/decrypt.js';
 export { deobfuscateOdttf, parseFontTable, type FontTableResult } from './formats/ooxml/fonts.js';
 export {
   clampAutofitFontScale,
@@ -274,6 +278,40 @@ function parseArchiveByKind(archive: Archive, kind: PackageKind, options: ParseO
     default:
       throw new DocumentParseError('UNSUPPORTED_FORMAT', 'Unrecognized document format');
   }
+}
+
+export interface AsyncParseOptions extends ParseOptions {
+  /** Optional password used to decrypt password-protected OOXML (CFBF Agile) or ODF 1.2–1.4 packages locally via WASM. */
+  readonly password?: string;
+  /** Optional pre-loaded `@office-document-viewer/wasm-crypto` instance (defaults to lazy `loadWasmCrypto()` only when encrypted). */
+  readonly crypto?: WasmCryptoModule;
+}
+
+/**
+ * Asynchronous version of {@link parseDocument} that supports client-side decryption of password-protected
+ * OOXML (CFBF Agile) and ODF (1.2/1.3/1.4 Argon2id, Blowfish CFB, AES-CBC/GCM) packages via the lazy
+ * `@office-document-viewer/wasm-crypto` WASM island. Unencrypted documents never load WASM.
+ */
+export async function parseDocumentAsync(
+  bytes: Uint8Array,
+  options: AsyncParseOptions = {},
+): Promise<OfficeDocumentIR> {
+  let workingBytes = bytes;
+  if (isCfbfEncryptedContainer(workingBytes)) {
+    if (options.password === undefined || options.password === '') {
+      throw new DocumentParseError('ENCRYPTED_DOCUMENT', 'Document is password-protected (CFBF encrypted container)');
+    }
+    workingBytes = await decryptOoxmlCfbf(workingBytes, options.password, options.crypto);
+  }
+  let archive = readArchive(workingBytes, options.limits);
+  const kind = detectPackageKind(archive);
+  if ((kind === 'odf' || kind === 'odp') && isEncryptedOdfArchive(archive)) {
+    if (options.password === undefined || options.password === '') {
+      throw new DocumentParseError('ENCRYPTED_DOCUMENT', 'Document is password-protected (encrypted ODF manifest)');
+    }
+    archive = await decryptOdfArchive(archive, options.password, options.crypto);
+  }
+  return parseArchiveByKind(archive, detectPackageKind(archive), options);
 }
 
 /**

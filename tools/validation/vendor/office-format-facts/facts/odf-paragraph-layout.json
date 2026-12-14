@@ -8,7 +8,8 @@
       "subject": "fo:text-align",
       "value": {
         "parent": "style:paragraph-properties",
-        "values": ["start", "end", "left", "right", "center", "justify"]
+        "values": ["start", "end", "left", "right", "center", "justify"],
+        "default": "start"
       },
       "provenance": [
         { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.223 fo:text-align" },
@@ -22,10 +23,10 @@
       "subject": ["fo:margin-left", "fo:margin-right", "fo:text-indent"],
       "value": {
         "parent": "style:paragraph-properties",
-        "effect": "signed lengths; a negative fo:text-indent shifts line 1 left of margin-left to form a hanging indent"
+        "effect": "signed lengths (or percentages referencing parent style); negative fo:text-indent pulls line 1 left for hanging indents"
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.207, §20.208, §20.224" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.207 fo:margin-left, §20.208 fo:margin-right, §20.225 fo:text-indent" },
         { "spec": "corpus", "ref": "t15-paragraph-indents-spacing" }
       ],
       "confidence": "spec-stated"
@@ -35,7 +36,9 @@
       "kind": "behavior",
       "subject": ["fo:margin-top", "fo:margin-bottom", "style:contextual-spacing"],
       "value": "in ODF text layout (and LibreOffice Writer), fo:margin-bottom of one paragraph adds to fo:margin-top of the next rather than collapsing; style:contextual-spacing='true' drops spacing between matching adjacent styles",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.205, §20.209, §20.256" }],
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.205 fo:margin, §20.206 fo:margin-bottom, §20.209 fo:margin-top, §20.255 style:contextual-spacing" }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -44,10 +47,12 @@
       "subject": ["fo:line-height", "style:line-height-at-least", "style:line-spacing"],
       "value": {
         "parent": "style:paragraph-properties",
-        "effect": "fo:line-height takes a percentage (e.g. 150%) or fixed length; style:line-height-at-least enforces a minimum line box; style:line-spacing adds fixed extra leading"
+        "fo:line-height": "'normal', percentage, or nonNegativeLength ('normal' disables line-height-at-least and line-spacing)",
+        "style:line-height-at-least": "nonNegativeLength minimum line box height",
+        "style:line-spacing": "fixed extra distance inserted between lines"
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.204, §20.302, §20.303" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.204 fo:line-height, §20.317 style:line-height-at-least, §20.318 style:line-spacing" },
         { "spec": "corpus", "ref": "t15-paragraph-indents-spacing" }
       ],
       "confidence": "spec-stated"
@@ -62,7 +67,7 @@
         "effect": "always links a paragraph to the following block or prevents splitting lines across a page break"
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.202, §20.203" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.200 fo:keep-together, §20.201 fo:keep-with-next" },
         { "spec": "corpus", "ref": "t16-page-break-keep" }
       ],
       "confidence": "spec-stated"
@@ -76,7 +81,7 @@
         "values": ["auto", "column", "page"]
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.184, §20.185" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.184 fo:break-after, §20.185 fo:break-before" },
         { "spec": "corpus", "ref": "t16-page-break-keep" }
       ],
       "confidence": "spec-stated"
@@ -87,7 +92,7 @@
       "subject": "style:writing-mode",
       "value": {
         "parent": "style:paragraph-properties",
-        "values": ["lr-tb", "rl-tb", "tb-rl", "tb-lr", "page"]
+        "values": ["lr-tb", "lr", "rl-tb", "rl", "tb-rl", "tb", "tb-lr", "sideways-rl", "sideways-lr", "page"]
       },
       "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.404 style:writing-mode" }],
       "confidence": "spec-stated"
@@ -99,6 +104,59 @@
       "value": "viewer resolves style:paragraph-properties through default-style and parent-style chains before automatic style overrides prior to line breaking",
       "provenance": [{ "spec": "observation", "ref": "viewer-read-path:odf-paragraph-layout" }],
       "confidence": "inferred"
+    },
+    {
+      "id": "odf.p.autoTextIndent",
+      "kind": "attributes",
+      "subject": ["style:auto-text-indent", "fo:text-indent"],
+      "value": {
+        "parent": "style:paragraph-properties",
+        "type": "boolean",
+        "precedence": "true computes first-line indent from font metrics and ignores fo:text-indent on the same element"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.225 fo:text-indent, §20.246 style:auto-text-indent" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.contextualSpacingRules",
+      "kind": "behavior",
+      "subject": ["style:contextual-spacing", "fo:margin-top", "fo:margin-bottom"],
+      "value": {
+        "conditions": [
+          "both paragraphs evaluate style:contextual-spacing='true'",
+          "both paragraphs occupy the same content area",
+          "resolved common styles match (via style:parent-style-name or text:cond-style-name)"
+        ],
+        "effect": "suppresses preceding fo:margin-bottom and following fo:margin-top to zero gap"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.255 style:contextual-spacing" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.textAlignLast",
+      "kind": "attributes",
+      "subject": ["fo:text-align-last", "style:justify-single-word"],
+      "value": {
+        "fo:text-align-last": ["start", "center", "justify"],
+        "default_align_last": "start",
+        "dependency": "ignored unless fo:text-align is also present",
+        "style:justify-single-word": "boolean (default false) controls single-word stretch on justified lines"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.223, §20.224 fo:text-align-last, §20.301 style:justify-single-word" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.orphansAndWidows",
+      "kind": "attributes",
+      "subject": ["fo:orphans", "fo:widows"],
+      "value": {
+        "parent": "style:paragraph-properties",
+        "type": "nonNegativeInteger (XSL 'inherit' disallowed)",
+        "fo:orphans": "minimum trailing lines retained at bottom before a break",
+        "fo:widows": "minimum opening lines placed at top after a break"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.214 fo:orphans, §20.228 fo:widows" }],
+      "confidence": "spec-stated"
     }
   ]
 }

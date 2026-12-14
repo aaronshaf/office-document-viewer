@@ -41,7 +41,7 @@
         "default": true,
         "behavior": "omitted boolean flags on p:hf in sldMaster or sldLayout default to true (shown) unless explicitly set false"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.24 p:hf" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.25 p:hf" }],
       "confidence": "spec-stated"
     },
     {
@@ -62,7 +62,7 @@
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 1 §21.1.2.1.1 a:bodyPr, §21.1.2.1.2, §21.1.2.1.32, §21.1.2.1.37"
+          "ref": "Part 1 §21.1.2.1.1 a:bodyPr, §21.1.2.1.2 a:noAutofit, §21.1.2.1.3 a:normAutofit, §21.1.2.1.4 a:spAutoFit"
         }
       ],
       "confidence": "spec-stated",
@@ -91,7 +91,7 @@
         "bodyStyle": "base 9-level paragraph typography for body, subTitle, and content/object placeholders",
         "otherStyle": "base 9-level paragraph typography for freeform shapes, table cells, and dt/ftr/sldNum utility boxes"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.5 p:bodyStyle, §19.3.1.35 p:otherStyle, §19.3.1.49 p:titleStyle, §19.3.1.51 p:txStyles" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.5 p:bodyStyle, §19.3.1.35 p:otherStyle, §19.3.1.49 p:titleStyle, §19.3.1.52 p:txStyles" }],
       "confidence": "spec-stated"
     },
     {
@@ -109,7 +109,7 @@
           "6. presentation.xml/p:defaultTextStyle"
         ]
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.8, §19.3.1.51, §21.1.2.4.12 a:lstStyle, §21.1.2.4.13–§21.1.2.4.21" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.8, §19.3.1.52, §21.1.2.4.12 a:lstStyle, §21.1.2.4.13–§21.1.2.4.21" }],
       "confidence": "spec-stated"
     },
     {
@@ -131,7 +131,7 @@
         "startAt_bounds": { "min": 1, "max": 32767, "default": 1 },
         "sequencing": "counter increments across consecutive numbered paragraphs at the same @lvl and resets after an enclosing shallower @lvl paragraph"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.10.61 ST_TextAutonumberScheme, §20.1.10.65, §21.1.2.4.1 a:buAutoNum" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.10.61 ST_TextAutonumberScheme, §20.1.10.63 ST_TextBulletStartAtNum, §21.1.2.4.1 a:buAutoNum" }],
       "confidence": "spec-stated"
     },
     {
@@ -141,10 +141,10 @@
       "value": {
         "marker_kind": "mutually exclusive a:buNone | a:buChar/@char | a:buAutoNum | a:buBlip/a:blip",
         "font_choice": "a:buFont/@typeface overrides run font, whereas a:buFontTx inherits the first text run font",
-        "size_choice": "a:buSzPct/@val (25000..400000 thousandths of a percent of first run size) | a:buSzPts/@val (100..40000 hundredths of a point) | a:buSzTx",
+        "size_choice": "a:buSzPct/@val (25000..400000 thousandths of a percent of first run size) | a:buSzPts/@val (100..400000 hundredths of a point) | a:buSzTx",
         "color_choice": "a:buClr explicit DrawingML color child vs a:buClrTx inheriting first run fill color"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.1.2.4.2–§21.1.2.4.11 Bullet Properties" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.10.62 ST_TextBulletSizePercent, §20.1.10.68 ST_TextFontSize, §21.1.2.4.2–§21.1.2.4.11" }],
       "confidence": "spec-stated"
     },
     {
@@ -157,7 +157,7 @@
         "spAutoFit": "dynamically expands shape height to enclose wrapped text lines",
         "inheritance": "when a:bodyPr omits all three autofit children, placeholder shapes inherit the autofit mode from layout then master before defaulting to noAutofit"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.1.2.1.1 a:bodyPr, §21.1.2.1.2, §21.1.2.1.32, §21.1.2.1.37" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.1.2.1.1 a:bodyPr, §21.1.2.1.2 a:noAutofit, §21.1.2.1.3 a:normAutofit, §21.1.2.1.4 a:spAutoFit" }],
       "confidence": "spec-stated"
     },
     {
@@ -169,12 +169,31 @@
           "type": "placeholder role token (default 'obj' when omitted)",
           "idx": "unsigned integer slot identifier (default 0)",
           "sz": ["full", "half", "quarter"],
-          "orient": ["horz", "vert"]
+          "orient": ["horz", "vert"],
+          "hasCustomPrompt": "boolean flag (default false) preserving authored prompt text"
         },
         "slide_to_layout": "match slide p:ph to p:sldLayout placeholder by @idx first, falling back to singleton @type (title, ctrTitle, dt, ftr, sldNum)",
         "layout_to_master": "match p:sldLayout placeholder to p:sldMaster placeholder by @type (mapping ctrTitle -> title and subTitle/obj -> body) to inherit omitted a:xfrm and p:spPr"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.36 p:ph, §19.7.9 ST_PlaceholderSize, §19.7.10 ST_PlaceholderType" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.36 p:ph, §19.7.2 ST_Direction, §19.7.9 ST_PlaceholderSize, §19.7.10 ST_PlaceholderType" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.notesHandout.masterHf",
+      "kind": "content-model",
+      "subject": ["p:notes", "p:notesMaster", "p:handoutMaster", "p:hf"],
+      "value": {
+        "notes_placeholders": ["sldImg", "body", "hdr", "ftr", "dt", "sldNum"],
+        "master_hf_scope": "p:notesMaster and p:handoutMaster each carry their own p:hf flags (hdr, ftr, dt, sldNum, all defaulting to true) and p:notesStyle/default text formatting independent of p:sldMaster",
+        "slide_link": "ppt/notesSlides/notesSlideN.xml pairs reciprocally with slideN.xml via notesSlide and slide relationships"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §13.3.3–§13.3.5, §19.3.1.24 p:handoutMaster, §19.3.1.25 p:hf, §19.3.1.26 p:notes, §19.3.1.27 p:notesMaster"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {

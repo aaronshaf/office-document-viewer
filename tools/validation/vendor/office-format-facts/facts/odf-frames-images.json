@@ -7,8 +7,29 @@
       "kind": "content-model",
       "subject": "draw:frame",
       "value": {
-        "attrs": ["svg:width", "svg:height", "text:anchor-type", "draw:style-name", "draw:name", "draw:z-index"],
-        "children": ["draw:image", "draw:text-box", "draw:object", "svg:title", "svg:desc"]
+        "attrs": [
+          "svg:width",
+          "svg:height",
+          "svg:x",
+          "svg:y",
+          "text:anchor-type",
+          "text:anchor-page-number",
+          "draw:style-name",
+          "draw:name",
+          "draw:z-index",
+          "xml:id"
+        ],
+        "children": [
+          "draw:image",
+          "draw:text-box",
+          "draw:object",
+          "draw:object-ole",
+          "draw:contour-polygon",
+          "draw:contour-path",
+          "draw:image-map",
+          "svg:title",
+          "svg:desc"
+        ]
       },
       "provenance": [
         { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.4.2 draw:frame" },
@@ -48,7 +69,7 @@
       "value": ["as-char", "char", "paragraph", "page", "frame"],
       "note": "as-char places the frame inline in text flow; paragraph and page float relative to block or page boxes",
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.757 text:anchor-type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.759 text:anchor-type, §20.418 text:anchor-type" },
         { "spec": "corpus", "ref": "t19-inline-image-drawing" }
       ],
       "confidence": "spec-stated"
@@ -58,11 +79,11 @@
       "kind": "value-space",
       "subject": ["style:wrap", "style:run-through"],
       "value": {
-        "style:wrap": ["none", "left", "right", "parallel", "dynamic", "run-through"],
+        "style:wrap": ["none", "left", "right", "parallel", "dynamic", "biggest", "run-through"],
         "style:run-through": ["foreground", "background"],
         "parent": "style:graphic-properties"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.360, §20.400 style:wrap" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.351 style:run-through, §20.400 style:wrap" }],
       "confidence": "spec-stated"
     },
     {
@@ -85,10 +106,11 @@
       "subject": "fo:clip",
       "value": {
         "parent": "style:graphic-properties",
-        "syntax": "rect(<top> <right> <bottom> <left>)",
-        "effect": "crops rendered image bounds using absolute edge insets rather than percentage fractions"
+        "syntax": "'auto' or 'rect(<top> <right> <bottom> <left>)'",
+        "disallowed_units": ["em", "px"],
+        "effect": "crops rendered image bounds using non-percent edge length insets"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.194 fo:clip" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §18.3.8 clipShape, §20.186 fo:clip" }],
       "confidence": "spec-stated"
     },
     {
@@ -98,6 +120,69 @@
       "value": "viewer excludes svg:title and svg:desc from surrounding body text extraction, sizes the frame via svg:width/svg:height, and renders the first supported draw:image",
       "provenance": [{ "spec": "observation", "ref": "viewer-read-path:odf-frames" }],
       "confidence": "inferred"
+    },
+    {
+      "id": "odf.draw.anchorPageAndCoords",
+      "kind": "attributes",
+      "subject": [
+        "text:anchor-page-number",
+        "style:horizontal-pos",
+        "style:horizontal-rel",
+        "style:vertical-pos",
+        "style:vertical-rel"
+      ],
+      "value": {
+        "text:anchor-page-number": "positiveInteger target physical page when text:anchor-type='page'",
+        "svg:x_active": "used in text flow when style:horizontal-pos is 'from-left' or 'from-inside'",
+        "svg:y_active": "used in text flow when style:vertical-pos is 'from-top'",
+        "rel_bases": ["page", "page-content", "paragraph", "paragraph-content", "char", "line", "baseline", "frame"]
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.758, §20.298, §20.299, §20.397, §20.398" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.wrapContourAndThreshold",
+      "kind": "content-model",
+      "subject": [
+        "style:wrap-contour",
+        "style:wrap-contour-mode",
+        "style:wrap-dynamic-threshold",
+        "draw:contour-polygon",
+        "draw:contour-path"
+      ],
+      "value": {
+        "style:wrap-contour": "boolean; true hugs draw:contour-polygon or draw:contour-path silhouette",
+        "style:wrap-contour-mode": ["outside", "full"],
+        "style:wrap-dynamic-threshold": "nonNegativeLength minimum margin clearance when style:wrap='dynamic'"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.4.11.1–10.4.11.3, §20.401–20.403" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.textBoxAndChaining",
+      "kind": "content-model",
+      "subject": ["draw:text-box", "draw:chain-next-name"],
+      "value": {
+        "parent": "draw:frame",
+        "children": ["text:p", "text:h", "text:list", "table:table", "text:section", "draw:frame"],
+        "bounds": ["fo:min-width", "fo:max-width", "fo:min-height", "fo:max-height"],
+        "chaining": "draw:chain-next-name links overflowing text into target box name"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.4.3 draw:text-box, §19.118 draw:chain-next-name, §19.238–19.241" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.imageMimeAndLink",
+      "kind": "attributes",
+      "subject": ["draw:image", "xlink:href", "draw:mime-type"],
+      "value": {
+        "xlink_attrs": ["xlink:href", "xlink:type='simple'", "xlink:show='embed'", "xlink:actuate='onLoad'"],
+        "draw:mime-type": "media type hint supporting fallback selection before decoding",
+        "draw:filter-name": "optional import filter name",
+        "overlay_children": ["text:p", "text:list", "table:table"]
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.4.4 draw:image, §19.170, §19.191, §19.915–19.919" }],
+      "confidence": "spec-stated"
     }
   ]
 }

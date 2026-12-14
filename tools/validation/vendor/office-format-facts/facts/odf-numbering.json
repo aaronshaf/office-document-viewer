@@ -10,11 +10,12 @@
         "attrs": {
           "text:style-name": "named list style",
           "text:continue-numbering": "boolean",
-          "text:continue-list": "optional list id to resume"
+          "text:continue-list": "optional list id to resume",
+          "xml:id": "unique ID target for text:continue-list"
         },
-        "children": ["text:list-item", "text:list-header"]
+        "children": ["text:list-header", "text:list-item"]
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.3.1 text:list" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.3.1 text:list, §5.3.3 text:list-header" }],
       "confidence": "spec-stated"
     },
     {
@@ -22,7 +23,8 @@
       "kind": "content-model",
       "subject": "text:list-item",
       "value": {
-        "children": ["text:p", "text:h", "text:list"],
+        "attrs": ["text:start-value", "text:style-override", "xml:id"],
+        "children": ["text:p", "text:h", "text:list", "text:number", "text:soft-page-break"],
         "effect": "paragraphs at this item share the same list level until a nested list opens"
       },
       "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.3.4 text:list-item" }],
@@ -36,31 +38,40 @@
         "parent": "text:list-style",
         "children": ["style:list-level-properties", "style:text-properties"],
         "attrs": {
-          "text:level": "1-based level number",
+          "text:level": "1-based positiveInteger level",
           "style:num-format": "1|a|A|i|I|…",
-          "text:start-value": "optional starting counter",
+          "style:num-letter-sync": "boolean letter repetition mode",
+          "style:num-list-format-name": "ODF 1.4 pattern format name",
+          "text:start-value": "nonNegativeInteger starting counter (default 1)",
           "style:num-prefix": "optional text before number",
           "style:num-suffix": "optional text after number",
-          "text:display-levels": "count of ancestor levels included in marker"
+          "text:display-levels": "count of ancestor levels included in marker",
+          "text:style-name": "text style applied to marker label"
         }
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.30 text:list-style, §16.32 text:list-level-style-number" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.32 text:list-style, §16.34 text:list-level-style-number" }],
       "confidence": "spec-stated"
     },
     {
       "id": "odf.list.continue",
       "kind": "behavior",
       "subject": ["text:continue-numbering", "text:continue-list"],
-      "value": "when continue-numbering is false the list restarts its counter; continue-list resumes numbering from another list with matching style",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.3.1 text:continue-numbering, text:continue-list" }],
+      "value": "text:continue-list (IDREF to xml:id) takes precedence over text:continue-numbering; when continue-list is absent, continue-numbering='true' resumes a preceding list sharing the same style",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.3.1 text:list, §19.785 text:continue-list, §19.786 text:continue-numbering" }
+      ],
       "confidence": "spec-stated"
     },
     {
       "id": "odf.list.nesting",
       "kind": "behavior",
       "subject": "text:list",
-      "value": "nested list inside list-item increases effective level; level styles come from the list style definition",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.3.1, §5.3.4 nested text:list" }],
+      "value": {
+        "depth_rule": "uncontained lists start at level 1; nested lists increment parent level by 1",
+        "scope_reset": "lists inside table:table-cell or draw:text-box reset to level 1",
+        "missing_level_fallback": "omitted levels inherit formatting from the nearest lower defined level"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.3.1 text:list, §16.32 text:list-style" }],
       "confidence": "spec-stated"
     },
     {
@@ -70,6 +81,86 @@
       "value": "viewer maintains counters per (list-style, level) key unless continue attributes break the chain; marker formatting combines style:num-prefix, style:num-suffix, and text:display-levels",
       "provenance": [{ "spec": "observation", "ref": "viewer-read-path:odf-list" }],
       "confidence": "inferred"
+    },
+    {
+      "id": "odf.list.numberedParagraph",
+      "kind": "content-model",
+      "subject": ["text:numbered-paragraph", "text:list-id"],
+      "value": {
+        "status": "deprecated alternative to nested text:list",
+        "attrs": ["text:list-id", "text:level", "text:style-name", "text:continue-numbering", "text:start-value", "xml:id"],
+        "children": ["text:p", "text:h", "text:number"],
+        "default_level": 1
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.3.6 text:numbered-paragraph, §19.835 text:list-id" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.list.bulletAndImageLevels",
+      "kind": "content-model",
+      "subject": ["text:list-level-style-bullet", "text:list-level-style-image"],
+      "value": {
+        "bullet_attrs": ["text:level", "text:bullet-char", "text:bullet-relative-size", "style:num-prefix", "style:num-suffix", "text:style-name"],
+        "image_attrs": ["text:level", "xlink:href", "xlink:type", "xlink:show", "xlink:actuate"],
+        "image_children": ["office:binary-data", "style:list-level-properties"],
+        "image_sizing": "fo:width and fo:height on style:list-level-properties"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.33 text:list-level-style-bullet, §16.35 text:list-level-style-image" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.list.startValueScopes",
+      "kind": "attribute",
+      "subject": "text:start-value",
+      "value": {
+        "type": "nonNegativeInteger (0 permitted)",
+        "elements": {
+          "text:list-level-style-number": "level initial count (default 1)",
+          "text:list-item": "resets counter on numbered lists",
+          "text:numbered-paragraph": "resets item counter",
+          "text:outline-level-style": "chapter level initial count (default 1)",
+          "text:h": "restarts heading counter"
+        }
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.874 text:start-value" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.list.levelPositionAndAlignment",
+      "kind": "content-model",
+      "subject": ["style:list-level-properties", "style:list-level-label-alignment", "text:list-level-position-and-space-mode"],
+      "value": {
+        "modes": {
+          "label-alignment": {
+            "child": "style:list-level-label-alignment",
+            "attrs": ["text:label-followed-by (listtab|space|nothing)", "text:list-tab-stop-position", "fo:margin-left", "fo:text-indent"],
+            "override_rule": "paragraph style indent and left margin override when present"
+          },
+          "label-width-and-position": {
+            "attrs": ["text:space-before", "text:min-label-width", "text:min-label-distance"],
+            "alignment_attr": "fo:text-align on style:list-level-properties"
+          }
+        }
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §17.19 style:list-level-properties, §17.20 style:list-level-label-alignment, §19.833, §19.836, §20.431"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.outlineStyle.chapterNumbering",
+      "kind": "content-model",
+      "subject": ["text:outline-style", "text:outline-level-style"],
+      "value": {
+        "parent": "office:styles",
+        "level_attrs": ["text:level", "style:num-format", "style:num-letter-sync", "style:num-prefix", "style:num-suffix", "text:display-levels", "text:start-value", "text:style-name"],
+        "effect": "numbers text:h headings when their paragraph style lacks style:list-style-name"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.36 text:outline-style, §16.37 text:outline-level-style" }],
+      "confidence": "spec-stated"
     }
   ]
 }

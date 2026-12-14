@@ -120,8 +120,8 @@ body.odv-root > main { max-width: 100%; margin: 0 auto; }
 .odv-archival-quote { margin: 0 0 .25rem; font-style: italic; color: #374151; }
 .odv-archival-note p { margin: 0; }
 @media print {
-  html, body.odv-root { background: #fff; padding: 0; }
-  .odv-archival-notes { box-shadow: none; border-radius: 0; break-before: page; }
+  html, body.odv-root { background: #fff; color: #000; padding: 0; }
+  .odv-archival-notes { background: #fff; color: #000; box-shadow: none; border-radius: 0; break-before: page; }
 }
 `.trim();
 

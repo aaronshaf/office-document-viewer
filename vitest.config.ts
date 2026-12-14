@@ -28,6 +28,14 @@ export default defineConfig({
         find: /^@office-document-viewer\/wasm-crypto$/,
         replacement: fromRoot('./packages/wasm-crypto/src/index.ts'),
       },
+      {
+        find: /^@office-document-viewer\/wasm-media$/,
+        replacement: fromRoot('./packages/wasm-media/src/index.ts'),
+      },
+      {
+        find: /^@office-document-viewer\/wasm-shaper$/,
+        replacement: fromRoot('./packages/wasm-shaper/src/index.ts'),
+      },
     ],
   },
   test: {

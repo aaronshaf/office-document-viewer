@@ -11,7 +11,10 @@
         "attrs": {
           "r:id": "relationship id pointing to an external URI in document.xml.rels with TargetMode='External'",
           "w:anchor": "optional internal bookmark name target",
-          "w:tooltip": "optional hover label"
+          "w:tooltip": "optional hover label",
+          "w:tgtFrame": "optional target frame name",
+          "w:docLocation": "optional sub-address string",
+          "w:history": "optional on-off visited-link history flag"
         },
         "children": ["w:r", "nested run-level wrappers"]
       },
@@ -39,12 +42,14 @@
       "value": {
         "attrs": {
           "w:id": "decimal integer pairing start and end markers",
-          "w:name": "bookmark identifier on w:bookmarkStart"
+          "w:name": "bookmark identifier on w:bookmarkStart",
+          "w:colFirst": "optional 0-based first spanned table column on w:bookmarkStart",
+          "w:colLast": "optional 0-based last spanned table column on w:bookmarkStart"
         },
         "shape": "non-hierarchical point markers paired by w:id; spans may cross paragraph and table boundaries"
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.6 CT_Bookmark, CT_MarkupRange" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.6.1 w:bookmarkEnd (CT_MarkupRange), §17.13.6.2 w:bookmarkStart (CT_Bookmark)" },
         { "spec": "corpus", "ref": "t17-hyperlinks-bookmarks" }
       ],
       "confidence": "spec-stated"
@@ -54,7 +59,7 @@
       "kind": "behavior",
       "subject": "w:bookmarkStart",
       "value": "bookmark names beginning with an underscore such as _GoBack, _Toc, or _Ref represent internal editor markers rather than user-authored bookmark names",
-      "provenance": [{ "spec": "MS-OI29500", "edition": "current", "ref": "Word bookmark name conventions" }],
+      "provenance": [{ "spec": "MS-OI29500", "edition": "current", "ref": "§2.1.356 w:bookmarkStart name constraints" }],
       "confidence": "spec-stated",
       "needs": "confirm hidden underscore bookmark visibility in Microsoft Word"
     },
@@ -91,12 +96,13 @@
       "subject": ["w:footnote", "w:endnote"],
       "value": {
         "attr": "w:type",
+        "normal_value": "normal",
         "special_values": ["separator", "continuationSeparator", "continuationNotice"],
         "typical_ids": [-1, 0],
         "effect": "special entries supply divider graphics or rules rather than document note bodies and must be excluded from user-visible note numbering"
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.11.10, §17.11.24 ST_FtnEdn" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.11.2 w:endnote, §17.11.10 w:footnote, §17.18.33 ST_FtnEdn" },
         { "spec": "corpus", "ref": "t18-footnotes-endnotes" }
       ],
       "confidence": "spec-stated"
@@ -127,7 +133,34 @@
         "children": ["w:pos", "w:numFmt", "w:numStart", "w:numRestart"],
         "restart_values": ["continuous", "eachSect", "eachPage"]
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.11.12, §17.11.18 CT_FtnProps" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.11.4–§17.11.5 CT_EdnProps, §17.11.11–§17.11.12 CT_FtnProps, §17.11.19, §17.18.74 ST_RestartNumber" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.note.placement",
+      "kind": "value-space",
+      "subject": ["w:footnotePr/w:pos", "w:endnotePr/w:pos", "w:sectPr/w:noEndnote"],
+      "value": {
+        "footnote_pos": ["pageBottom", "beneathText", "sectEnd", "docEnd"],
+        "footnote_default": "pageBottom",
+        "endnote_pos": ["sectEnd", "docEnd"],
+        "endnote_default": "docEnd",
+        "w:noEndnote": "on-off in w:sectPr deferring section-end endnotes past that section"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.11.16, §17.11.21–§17.11.22, §17.18.22 ST_EdnPos, §17.18.34 ST_FtnPos" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.note.bodyMarks",
+      "kind": "element-type",
+      "subject": ["w:footnoteRef", "w:endnoteRef", "w:separator", "w:continuationSeparator"],
+      "value": {
+        "parent": "w:r (inside note story)",
+        "note_number_marks": ["w:footnoteRef", "w:endnoteRef"],
+        "divider_rule_marks": ["w:separator", "w:continuationSeparator"],
+        "role": "auto-prints matching note counter or divider rule inside footnotes.xml and endnotes.xml"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.11.1, §17.11.6, §17.11.13, §17.11.23" }],
       "confidence": "spec-stated"
     },
     {

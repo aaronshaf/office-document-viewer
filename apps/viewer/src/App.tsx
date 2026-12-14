@@ -1,14 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DocumentLoadCoordinator, type OfficeDocumentIR } from '@office-document-viewer/core';
 import { Landing } from './components/Landing';
+import { PasswordDialog } from './components/PasswordDialog';
 import { Viewer } from './components/Viewer';
 import {
+  EncryptedDocumentError,
   FriendlyLoadError,
   describeSource,
   loadDocument,
   type DocumentSource,
+  unlockDocument,
   type ParseProgressEvent,
 } from './lib/load';
+import {
+  INITIAL_PASSWORD_PROMPT,
+  beginUnlock,
+  clearPrompt,
+  promptForPassword,
+  unlockErrorMessage,
+  unlockFailed,
+  type PasswordPromptState,
+} from './lib/password';
+import { DocumentParseError } from '@office-document-viewer/core';
 import { useDisplayPreferences } from './lib/theme';
 
 type Phase =
@@ -63,6 +76,9 @@ export function App() {
   const display = useDisplayPreferences();
   const [phase, setPhase] = useState<Phase>({ kind: 'landing', error: null });
   const coordinatorRef = useRef<DocumentLoadCoordinator<DocumentSource> | null>(null);
+  const [passwordPrompt, setPasswordPrompt] = useState<PasswordPromptState>(INITIAL_PASSWORD_PROMPT);
+  const passwordPromptRef = useRef(passwordPrompt);
+  passwordPromptRef.current = passwordPrompt;
   const titlesRef = useRef(new Map<number, string>());
   const progressHandlerRef = useRef<((event: ParseProgressEvent) => void) | null>(null);
 
@@ -100,6 +116,30 @@ export function App() {
     [open],
   );
 
+  const cancelPassword = useCallback(() => {
+    setPasswordPrompt(clearPrompt());
+  }, []);
+
+  const submitPassword = useCallback((password: string) => {
+    const pending = passwordPromptRef.current.pending;
+    if (pending === null) {
+      return;
+    }
+    setPasswordPrompt((current) => beginUnlock(current));
+    unlockDocument(pending.bytes, password).then(
+      (doc) => {
+        // Drop the pending bytes (and with them the password) as soon as the document opens.
+        setPasswordPrompt(clearPrompt());
+        writeFileParam(null);
+        setPhase({ kind: 'ready', doc, title: pending.name });
+      },
+      (error: unknown) => {
+        const code = error instanceof DocumentParseError ? error.code : null;
+        setPasswordPrompt((current) => unlockFailed(current, unlockErrorMessage(code, pending.name)));
+      },
+    );
+  }, []);
+
   const closeDocument = useCallback(() => {
     writeFileParam(null);
     cancelPending();
@@ -116,6 +156,7 @@ export function App() {
           setPhase({ kind: 'landing', error: null });
           break;
         case 'loading': {
+          setPasswordPrompt(clearPrompt());
           const title = describeSource(state.source);
           titles.set(state.requestId, title);
           progressHandlerRef.current = (event) => {
@@ -152,7 +193,14 @@ export function App() {
         case 'error':
           titles.delete(state.requestId);
           progressHandlerRef.current = null;
-          setPhase({ kind: 'landing', error: errorMessage(state.error) });
+          if (state.error instanceof EncryptedDocumentError) {
+            setPasswordPrompt(
+              promptForPassword({ bytes: state.error.bytes, name: state.error.fileName }),
+            );
+            setPhase({ kind: 'landing', error: null });
+          } else {
+            setPhase({ kind: 'landing', error: errorMessage(state.error) });
+          }
           break;
       }
     });
@@ -195,6 +243,7 @@ export function App() {
   }
 
   return (
+    <>
     <Landing
       error={phase.kind === 'landing' ? phase.error : null}
       loadingLabel={phase.kind === 'loading' ? phase.label : null}
@@ -204,5 +253,15 @@ export function App() {
       onOpenRemote={openRemote}
       display={display}
     />
+    {passwordPrompt.pending !== null && (
+      <PasswordDialog
+        fileName={passwordPrompt.pending.name}
+        error={passwordPrompt.error}
+        busy={passwordPrompt.busy}
+        onSubmit={submitPassword}
+        onCancel={cancelPassword}
+      />
+    )}
+    </>
   );
 }

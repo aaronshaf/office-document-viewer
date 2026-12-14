@@ -9,11 +9,12 @@
       "value": {
         "parent": "w:pPr",
         "attr": "w:val",
-        "values": ["start", "center", "end", "both", "distribute", "left", "right"],
+        "values": ["start", "center", "end", "both", "mediumKashida", "distribute", "numTab", "highKashida", "lowKashida", "thaiDistribute", "left", "right"],
+        "transitional_aliases": ["left", "right"],
         "effect": "both means full line justification (except last line); start and end follow paragraph base direction"
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.13 ST_Jc" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.13 w:jc, §17.18.44 ST_Jc" },
         { "spec": "corpus", "ref": "t15-paragraph-indents-spacing" }
       ],
       "confidence": "spec-stated"
@@ -32,6 +33,8 @@
           "w:firstLine": "additional first-line indent in twips",
           "w:hanging": "first-line outdent subtracted from left/start indent in twips"
         },
+        "char_unit_attrs": ["w:startChars", "w:endChars", "w:firstLineChars", "w:hangingChars", "w:leftChars", "w:rightChars"],
+        "char_unit": "hundredths of a character width",
         "rule": "when w:hanging is positive it overrides w:firstLine and places line 1 at (left - hanging)"
       },
       "provenance": [
@@ -46,8 +49,8 @@
       "subject": "w:spacing",
       "value": {
         "parent": "w:pPr",
-        "attrs": ["w:before", "w:after", "w:beforeAutospacing", "w:afterAutospacing"],
-        "unit": "twips for w:before and w:after"
+        "attrs": ["w:before", "w:after", "w:beforeLines", "w:afterLines", "w:beforeAutospacing", "w:afterAutospacing"],
+        "unit": "twips for w:before/w:after; hundredths of a line for w:beforeLines/w:afterLines"
       },
       "provenance": [
         { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.33 CT_Spacing" },
@@ -77,7 +80,7 @@
         "units": "when lineRule is auto, w:line is in 240ths of a single line (240 = 100%, 360 = 150%); when exact or atLeast, w:line is in twips"
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.33 ST_LineSpacingRule" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.33 CT_Spacing, §17.18.48 ST_LineSpacingRule" },
         { "spec": "corpus", "ref": "t15-paragraph-indents-spacing" }
       ],
       "confidence": "spec-stated"
@@ -92,7 +95,7 @@
         "effect": "prevents a page break between this paragraph and the next block"
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.14 w:keepNext" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.15 w:keepNext" },
         { "spec": "corpus", "ref": "t16-page-break-keep" }
       ],
       "confidence": "spec-stated"
@@ -107,7 +110,7 @@
         "effect": "prevents splitting lines of this paragraph across a page boundary when the whole paragraph fits on one page"
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.15 w:keepLines" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.14 w:keepLines" },
         { "spec": "corpus", "ref": "t16-page-break-keep" }
       ],
       "confidence": "spec-stated"
@@ -137,7 +140,7 @@
         "values": ["page", "column", "textWrapping"],
         "effect": "page and column force pagination transitions mid-paragraph; omitted type means line break"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.1 CT_Br" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.1 CT_Br, §17.18.4 ST_BrType" }],
       "confidence": "spec-stated"
     },
     {
@@ -150,6 +153,32 @@
         "effect": "sets right-to-left base paragraph direction and flips logical start/end alignment and indents"
       },
       "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.6 w:bidi" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.widowControl",
+      "kind": "default",
+      "subject": "w:widowControl",
+      "value": {
+        "parent": "w:pPr",
+        "type": "on-off",
+        "default_when_omitted": true,
+        "effect": "prevents isolating single first or last paragraph line across a page break; active unless explicitly disabled"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.44 w:widowControl" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.eastAsianLineBreak",
+      "kind": "attributes",
+      "subject": ["w:wordWrap", "w:kinsoku", "w:overflowPunct", "w:mirrorIndents"],
+      "value": {
+        "w:wordWrap": "on-off controlling word-boundary vs character-level wrapping (default true)",
+        "w:kinsoku": "on-off enforcing CJK line-start and line-end character prohibitions (default true)",
+        "w:overflowPunct": "on-off allowing trailing CJK punctuation to hang past line margin",
+        "w:mirrorIndents": "on-off interpreting left/right indents as inside/outside on facing pages"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.16, §17.3.1.18, §17.3.1.21, §17.3.1.45" }],
       "confidence": "spec-stated"
     }
   ]

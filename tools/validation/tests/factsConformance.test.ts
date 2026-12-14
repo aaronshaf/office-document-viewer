@@ -39,9 +39,9 @@ describe('office-format-facts: Lean conformance suites via ODV ViewerOracle', ()
     });
   }
 
-  it('passes all 230+ Lean conformance vectors in aggregate with zero failures', () => {
+  it('passes all 257+ Lean conformance vectors in aggregate with zero failures', () => {
     const report = runFactsConformance(odvViewerOracle);
-    expect(report.totalCases).toBeGreaterThanOrEqual(230);
+    expect(report.totalCases).toBeGreaterThanOrEqual(257);
     expect(report.failed).toBe(0);
     expect(report.passed).toBe(report.totalCases);
   });

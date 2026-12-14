@@ -105,7 +105,7 @@
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 1 §20.1.9.1 a:arcTo, §20.1.9.7 a:cubicBezTo, §20.1.9.8 a:custGeom, §20.1.9.15 a:path"
+          "ref": "Part 1 §20.1.9.4 a:arcTo, §20.1.9.6 a:close, §20.1.9.7 a:cubicBezTo, §20.1.9.8 a:custGeom, §20.1.9.15 a:path"
         }
       ],
       "confidence": "spec-stated"
@@ -125,7 +125,7 @@
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 1 §21.1.2.1.1 a:bodyPr, §20.1.10.59 ST_TextAnchoringType, §20.1.10.83 ST_TextVerticalType, §20.1.10.84 ST_TextWrappingType"
+          "ref": "Part 1 §21.1.2.1.1 a:bodyPr, §20.1.10.60 ST_TextAnchoringType, §20.1.10.65 ST_TextColumnCount, §20.1.10.83 ST_TextVerticalType, §20.1.10.85 ST_TextWrappingType"
         }
       ],
       "confidence": "spec-stated"
@@ -145,7 +145,7 @@
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 1 §20.1.8.25 a:effectLst, §20.1.8.32 a:glow, §20.1.8.40 a:innerShdw, §20.1.8.45 a:outerShdw, §20.1.8.50 a:reflection, §20.1.8.53 a:softEdge"
+          "ref": "Part 1 §20.1.8.26 a:effectLst, §20.1.8.32 a:glow, §20.1.8.40 a:innerShdw, §20.1.8.45 a:outerShdw, §20.1.8.50 a:reflection, §20.1.8.53 a:softEdge"
         }
       ],
       "confidence": "spec-stated"

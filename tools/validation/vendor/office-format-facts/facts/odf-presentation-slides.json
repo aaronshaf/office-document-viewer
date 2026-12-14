@@ -10,7 +10,7 @@
         "mimetype": "application/vnd.oasis.opendocument.presentation",
         "slides": "direct draw:page children inside office:body/office:presentation in deck display order"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §3.8, §10.2.4 draw:page" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §2.2.6, §3.6 office:presentation, §3.19, §10.2.4 draw:page" }],
       "confidence": "spec-stated"
     },
     {
@@ -18,7 +18,7 @@
       "kind": "behavior",
       "subject": "draw:page/@draw:master-page-name",
       "value": "each draw:page binds a style:master-page whose style:page-layout-name provides slide fo:page-width and fo:page-height",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.193, §16.9 style:master-page" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.5 style:page-layout, §16.9 style:master-page, §17.2 style:page-layout-properties, §19.194 draw:master-page-name, §19.508 style:page-layout-name, §20.215 fo:page-height, §20.216 fo:page-width" }],
       "confidence": "spec-stated"
     },
     {
@@ -26,11 +26,11 @@
       "kind": "value-space",
       "subject": ["draw:frame/@presentation:class", "presentation:placeholder"],
       "value": {
-        "classes": ["title", "subtitle", "outline", "notes", "page-number", "date-time", "footer", "graphic", "table"],
+        "classes": ["title", "outline", "subtitle", "text", "graphic", "object", "chart", "table", "orgchart", "page", "notes", "handout", "header", "footer", "date-time", "page-number"],
         "placeholder_flag": "presentation:placeholder='true' marks empty template prompt frames vs populated text boxes"
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.392, §19.406" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.393 presentation:class, §19.411 presentation:placeholder" },
         { "spec": "corpus", "ref": "p01-title-body-slide" }
       ],
       "confidence": "spec-stated"
@@ -59,7 +59,115 @@
       "kind": "content-model",
       "subject": "presentation:notes",
       "value": "child element inside draw:page holding speaker notes separately from main slide draw:frame elements",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.2.5 presentation:notes" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.19 presentation:notes" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.masterAndPageLayoutChain",
+      "kind": "content-model",
+      "subject": ["draw:page/@draw:master-page-name", "style:master-page", "style:page-layout", "style:handout-master"],
+      "value": {
+        "linkage": "draw:page/@draw:master-page-name -> office:master-styles/style:master-page[@style:name] -> @style:page-layout-name -> office:automatic-styles/style:page-layout[@style:name]/style:page-layout-properties",
+        "master_content": "style:master-page hosts shared background shapes and master frames (header, footer, date-time, page-number) rendered behind slide content",
+        "handout_master": "optional office:master-styles/style:handout-master (@style:page-layout-name) arranges draw:page-thumbnail slots for multi-slide printouts"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §3.15.4 office:master-styles, §10.2.1 style:handout-master, §10.2.4 draw:page, §16.5 style:page-layout, §16.9 style:master-page, §17.2 style:page-layout-properties"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.presentationPageLayoutAndNotes",
+      "kind": "content-model",
+      "subject": [
+        "draw:page/@presentation:presentation-page-layout-name",
+        "style:presentation-page-layout",
+        "presentation:placeholder",
+        "presentation:notes",
+        "draw:page-thumbnail"
+      ],
+      "value": {
+        "layout_template": "office:styles/style:presentation-page-layout (@style:name) groups presentation:placeholder slots (@presentation:object, @svg:x, @svg:y, @svg:width, @svg:height) describing slot geometry when re-applying slide layouts",
+        "notes_structure": "draw:page/presentation:notes (@style:page-layout-name, @draw:style-name) pairs a draw:page-thumbnail (@draw:page-number, @presentation:class='page') with speaker-note draw:frame[@presentation:class='notes'], inheriting defaults from style:master-page/presentation:notes"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §10.3.14 draw:page-thumbnail, §16.19 presentation:notes, §16.43 style:presentation-page-layout, §16.44 presentation:placeholder, §19.407 presentation:object, §19.413 presentation:presentation-page-layout-name"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.layerSetVisibility",
+      "kind": "behavior",
+      "subject": ["draw:layer-set", "draw:layer", "draw:layer/@draw:display", "@draw:layer"],
+      "value": {
+        "scoping": "a draw:layer-set inside draw:page or style:master-page overrides the document-wide office:master-styles/draw:layer-set for that page",
+        "display_modes": ["always", "screen", "printer", "none"],
+        "visibility_and_stacking": "shapes reference a layer via @draw:layer; @draw:display='none' (or 'printer' during on-screen slide shows) suppresses rendering while @draw:protected locks editing, without altering @draw:z-index paint order"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §10.2.2 draw:layer-set, §10.2.3 draw:layer, §19.132 draw:display, §19.189 draw:layer, §19.207 draw:protected, §19.231 draw:z-index"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.backgroundAndMasterVisibility",
+      "kind": "attributes",
+      "subject": [
+        "style:drawing-page-properties/@draw:background-size",
+        "style:drawing-page-properties/@presentation:background-visible",
+        "style:drawing-page-properties/@presentation:background-objects-visible"
+      ],
+      "value": {
+        "background_size": {
+          "full": "page background fill covers entire fo:page-width x fo:page-height sheet",
+          "border": "page background fill clips to inner area within fo:margin-* borders"
+        },
+        "master_toggles": {
+          "presentation:background-visible": "boolean showing or hiding master-page background fill",
+          "presentation:background-objects-visible": "boolean showing or hiding static shapes placed on style:master-page",
+          "chrome_toggles": [
+            "presentation:display-header",
+            "presentation:display-footer",
+            "presentation:display-date-time",
+            "presentation:display-page-number"
+          ]
+        }
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §17.25 style:drawing-page-properties, §20.100 draw:background-size, §20.231 presentation:background-objects-visible, §20.232 presentation:background-visible, §20.233-20.236 presentation:display-*"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.drawingPageStyleFallback",
+      "kind": "behavior",
+      "subject": ["draw:page/@draw:style-name", "draw:page/@draw:master-page-name", "style:master-page/@draw:style-name"],
+      "value": {
+        "mandatory_master": "every ODF document must declare at least one style:master-page inside office:master-styles",
+        "property_cascade": [
+          "1. draw:page/@draw:style-name and its style:parent-style-name ancestor chain (family='drawing-page')",
+          "2. style:master-page/@draw:style-name (bound via draw:page/@draw:master-page-name) and its parent-style chain",
+          "3. style:default-style[@style:family='drawing-page'], then spec property defaults"
+        ]
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §16.2 style:style, §16.4 style:default-style, §16.9 style:master-page, §19.194 draw:master-page-name, §19.219 draw:style-name"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -71,7 +179,7 @@
         "exclude presentation:notes and presentation:placeholder='true' prompt text from normal slide rendering",
         "sort frames by integer draw:z-index with document order as tie-breaker"
       ],
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.2, §10.4" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.2.4, §10.4.2, §16.9, §16.19" }],
       "confidence": "inferred"
     }
   ]

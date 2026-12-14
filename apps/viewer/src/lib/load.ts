@@ -1,6 +1,7 @@
 import {
   DocumentParseError,
   parseDocument,
+  parseDocumentAsync,
   parseDocumentWithProgress,
   type OfficeDocumentIR,
   type ParseProgressEvent,
@@ -29,6 +30,29 @@ export class FriendlyLoadError extends Error {
     super(message);
     this.name = 'FriendlyLoadError';
   }
+}
+
+/**
+ * Thrown when a document is password-protected. It carries the raw bytes so the password dialog can retry
+ * decryption locally without fetching or re-reading the file.
+ */
+export class EncryptedDocumentError extends Error {
+  readonly bytes: Uint8Array;
+  readonly fileName: string;
+  constructor(bytes: Uint8Array, fileName: string) {
+    super(`"${fileName}" is password-protected.`);
+    this.name = 'EncryptedDocumentError';
+    this.bytes = bytes;
+    this.fileName = fileName;
+  }
+}
+
+/**
+ * Decrypts and parses a password-protected document entirely on this device (the crypto WASM loads lazily,
+ * only here). Unencrypted input never loads WASM.
+ */
+export function unlockDocument(bytes: Uint8Array, password: string): Promise<OfficeDocumentIR> {
+  return parseDocumentAsync(bytes, { password });
 }
 
 export function describeSource(source: DocumentSource): string {
@@ -256,6 +280,9 @@ async function decode(
   } catch (error: unknown) {
     if (signal.aborted) {
       throw error;
+    }
+    if (error instanceof DocumentParseError && error.code === 'ENCRYPTED_DOCUMENT') {
+      throw new EncryptedDocumentError(bytes, name);
     }
     if (error instanceof DocumentParseError) {
       throw new FriendlyLoadError(

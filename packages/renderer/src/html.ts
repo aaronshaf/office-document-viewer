@@ -140,11 +140,12 @@ function groupContinuousSections(sections: readonly DocumentSection[]): Document
 
 function renderGroupedFlowSections(
   sections: readonly DocumentSection[],
+  sectionIndex: number,
   mode: RenderMode,
   outerCtx: RenderContext,
 ): string {
   if (sections.length === 1) {
-    return renderFlowSection(sections[0]!, mode, outerCtx);
+    return renderFlowSection(sections[0]!, sectionIndex, mode, outerCtx);
   }
   const primary = sections[0]!;
   const ctx = withSectionPageNumberFormat(outerCtx, primary.pageSetup);
@@ -175,15 +176,16 @@ function renderGroupedFlowSections(
     })
     .join('');
   if (mode === 'page-sheet' || mode === 'paginated') {
-    return `<section class="odv-section" data-section-id="${escapeAttr(primary.id)}"><div class="odv-page"${styleAttr(
+    return `<section class="odv-section" data-section-index="${sectionIndex}" data-section-id="${escapeAttr(primary.id)}"><div class="odv-page" data-section-index="${sectionIndex}"${styleAttr(
       cssDeclToRecord(pageBoxStyle),
     )}>${header}${bodies}${footer}</div></section>`;
   }
-  return `<section class="odv-section" data-section-id="${escapeAttr(primary.id)}">${header}${bodies}${footer}</section>`;
+  return `<section class="odv-section" data-section-index="${sectionIndex}" data-section-id="${escapeAttr(primary.id)}">${header}${bodies}${footer}</section>`;
 }
 
 function renderFlowSection(
   section: FlowDocumentIR['sections'][number],
+  sectionIndex: number,
   mode: RenderMode,
   outerCtx: RenderContext,
 ): string {
@@ -213,12 +215,12 @@ function renderFlowSection(
   const bodyWrapper = `<div class="odv-section-body"${styleAttr(cssDeclToRecord(columnsStyle))}>${body}</div>`;
 
   if (mode === 'page-sheet' || mode === 'paginated') {
-    return `<section class="odv-section" data-section-id="${escapeAttr(section.id)}"><div class="odv-page"${styleAttr(
+    return `<section class="odv-section" data-section-index="${sectionIndex}" data-section-id="${escapeAttr(section.id)}"><div class="odv-page" data-section-index="${sectionIndex}"${styleAttr(
       cssDeclToRecord(pageBoxStyle),
     )}>${header}${bodyWrapper}${footer}</div></section>`;
   }
 
-  return `<section class="odv-section" data-section-id="${escapeAttr(section.id)}">${header}${bodyWrapper}${footer}</section>`;
+  return `<section class="odv-section" data-section-index="${sectionIndex}" data-section-id="${escapeAttr(section.id)}">${header}${bodyWrapper}${footer}</section>`;
 }
 function renderComments(doc: FlowDocumentIR, ctx: RenderContext): string {
   if (!ctx.showMarkup || doc.comments === undefined) {
@@ -385,9 +387,11 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
   const footnotes = doc.source.footnotes;
   const documentMarkers = collectDocumentNoteMarkers(doc.source);
   const sectionMap = new Map<string, DocumentSection>();
-  for (const section of doc.source.sections) {
+  const sectionIndexMap = new Map<string, number>();
+  doc.source.sections.forEach((section, idx) => {
     sectionMap.set(section.id, section);
-  }
+    sectionIndexMap.set(section.id, idx);
+  });
   const sectionPageCounts = new Map<string, number>();
 
   const pages = doc.pages
@@ -468,7 +472,9 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
         documentMarkers,
         pageMarkers: page.footnoteMarkers,
       });
-      const pageHtml = `<div class="odv-page" role="region" data-page-number="${page.pageNumber}" data-total-pages="${page.totalPages}" aria-label="Page ${page.pageNumber} of ${page.totalPages}"${styleAttr(
+      const sectionIndex = sectionIndexMap.get(page.sectionId);
+      const sectionIndexAttr = sectionIndex !== undefined ? ` data-section-index="${sectionIndex}"` : '';
+      const pageHtml = `<div class="odv-page" role="region" data-page-number="${page.pageNumber}" data-total-pages="${page.totalPages}"${sectionIndexAttr} aria-label="Page ${page.pageNumber} of ${page.totalPages}"${styleAttr(
         cssDeclToRecord(pageBoxStyle),
       )}>${header}${bodyWrapper}${footnotesHtml}${footer}</div>`;
       if (savedPageNumber === undefined) {
@@ -523,12 +529,15 @@ function renderFlowDocument(
         ? 'odv-mode-paginated'
         : 'odv-mode-reflow';
 
+  const sectionIndexMap = new Map<string, number>();
+  doc.sections.forEach((s, idx) => sectionIndexMap.set(s.id, idx));
+
   const sections =
     mode === 'page-sheet'
       ? groupContinuousSections(doc.sections)
-          .map((group) => renderGroupedFlowSections(group, mode, ctx))
+          .map((group) => renderGroupedFlowSections(group, sectionIndexMap.get(group[0]!.id) ?? 0, mode, ctx))
           .join('')
-      : doc.sections.map((s) => renderFlowSection(s, mode, ctx)).join('');
+      : doc.sections.map((s, idx) => renderFlowSection(s, idx, mode, ctx)).join('');
   const footnotes = renderFootnotes(doc, ctx);
   const comments = renderComments(doc, ctx);
   return `<div class="${modeClass}"${langAttr(doc.metadata.language)}>${sections}${footnotes}${comments}</div>`;
@@ -566,12 +575,57 @@ function shouldEmbedFontFaceCss(doc: OfficeDocumentIR, options: RenderOptions): 
   return assetUrls !== undefined && hasEmbeddedFontAssetUrls(doc, assetUrls);
 }
 
+function formatPrintPt(value: number): string {
+  if (!Number.isFinite(value) || value < 0) return '0pt';
+  return `${Number(value.toFixed(2))}pt`;
+}
+
+/**
+ * Generates dynamic `@media print` `@page` rules for flow sections (preserving per-section portrait/landscape
+ * dimensions and margins via named `@page odv-sec-<idx>` rules) and presentation slide dimensions.
+ */
+export function buildPrintPageCss(doc: OfficeDocumentIR): string {
+  if (doc.kind === 'presentation') {
+    const w = formatPrintPt(doc.slideWidthPt);
+    const h = formatPrintPt(doc.slideHeightPt);
+    return `@media print {\n  @page { size: ${w} ${h}; margin: 0; }\n}`;
+  }
+  if (doc.sections.length === 0) {
+    return '';
+  }
+  const rules: string[] = [];
+  const seen = new Map<string, number>();
+
+  doc.sections.forEach((section, idx) => {
+    const ps = section.pageSetup;
+    const w = formatPrintPt(ps.widthPt);
+    const h = formatPrintPt(ps.heightPt);
+    const m = ps.marginsPt;
+    const margin = `${formatPrintPt(m.top)} ${formatPrintPt(m.right)} ${formatPrintPt(m.bottom)} ${formatPrintPt(m.left)}`;
+    const key = `${w}|${h}|${margin}`;
+    let pageIdx = seen.get(key);
+    if (pageIdx === undefined) {
+      pageIdx = idx;
+      seen.set(key, pageIdx);
+      if (idx === 0) {
+        rules.push(`  @page { size: ${w} ${h}; margin: ${margin}; }`);
+      }
+      rules.push(`  @page odv-sec-${pageIdx} { size: ${w} ${h}; margin: ${margin}; }`);
+    }
+    rules.push(`  .odv-section[data-section-index="${idx}"], .odv-page[data-section-index="${idx}"] { page: odv-sec-${pageIdx}; }`);
+  });
+
+  return `@media print {\n${rules.join('\n')}\n}`;
+}
+
 export function renderDocumentToHtml(
   doc: OfficeDocumentIR,
   options: RenderOptions = {},
 ): RenderHtmlResult {
   const theme = options.theme ?? (options.highContrast ? 'high-contrast' : 'light');
-  const css = getBaseStylesheet(theme);
+  const printPageCss = buildPrintPageCss(doc);
+  const baseCss = getBaseStylesheet(theme);
+  const css = printPageCss.length > 0 ? `${baseCss}\n${printPageCss}` : baseCss;
   const ctx = createContext(doc, options, theme);
 
   let html =

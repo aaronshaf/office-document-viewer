@@ -7,7 +7,7 @@
       "kind": "content-model",
       "subject": ["style:columns", "style:column", "style:column-sep"],
       "value": {
-        "parent": ["style:page-layout-properties", "style:section-properties"],
+        "parent": ["style:page-layout-properties", "style:section-properties", "style:graphic-properties"],
         "attrs": {
           "fo:column-count": "number of columns",
           "fo:column-gap": "uniform gap length when individual style:column elements are omitted",
@@ -15,7 +15,7 @@
         }
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.12, §17.13 columns" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.12 style:columns, §17.13 style:column, §17.14 style:column-sep" },
         { "spec": "corpus", "ref": "t24-columns-bidi-sdt" }
       ],
       "confidence": "spec-stated"
@@ -25,7 +25,7 @@
       "kind": "value-space",
       "subject": "style:writing-mode",
       "value": {
-        "values": ["lr-tb", "rl-tb", "tb-rl", "tb-lr", "page"],
+        "values": ["lr-tb", "lr", "rl-tb", "rl", "tb-rl", "tb", "tb-lr", "sideways-rl", "sideways-lr", "page"],
         "effect": "'rl-tb' selects right-to-left inline progression; 'page' inherits from enclosing page layout or section"
       },
       "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.404 style:writing-mode" }],
@@ -36,15 +36,15 @@
       "kind": "attributes",
       "subject": ["fo:language", "fo:country", "fo:script"],
       "value": "ISO language/country tags on style:text-properties with -asian and -complex variants matching script-specific font slots",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.202, §20.194, §20.219" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.202 fo:language, §20.188 fo:country, §20.222 fo:script" }],
       "confidence": "spec-stated"
     },
     {
       "id": "odf.heading.outline",
       "kind": "attributes",
       "subject": "text:h/@text:outline-level",
-      "value": "positive 1-based integer (1..9+) assigning heading depth inside document outline and tables of contents",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.1.2, §19.844 text:outline-level" }],
+      "value": "1-based positiveInteger assigning heading depth inside document outline and tables of contents (defaults to 1 when omitted)",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.1.2 text:h, §19.850.4 text:outline-level" }],
       "confidence": "spec-stated"
     },
     {
@@ -52,7 +52,7 @@
       "kind": "content-model",
       "subject": "text:section",
       "value": {
-        "attrs": ["text:name", "text:style-name", "text:protected", "text:display"],
+        "attrs": ["text:name", "text:style-name", "text:protected", "text:protection-key", "text:display", "text:condition", "xml:id"],
         "meaning": "block wrapper applying section properties such as columns or visibility without changing master pages"
       },
       "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.4 text:section" }],
@@ -63,7 +63,7 @@
       "kind": "content-model",
       "subject": ["text:table-of-content", "text:index-body"],
       "value": "table of contents container holding cached rendered heading paragraphs and page references inside text:index-body",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.3 text:table-of-content" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.2.2 text:index-body, §8.3 text:table-of-content" }],
       "confidence": "spec-stated"
     },
     {
@@ -77,6 +77,73 @@
       ],
       "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.4, §8.3, §20.404" }],
       "confidence": "inferred"
+    },
+    {
+      "id": "odf.columns.geometryAndSeparator",
+      "kind": "content-model",
+      "subject": ["style:column", "style:column-sep", "text:dont-balance-text-columns"],
+      "value": {
+        "style:column": ["style:rel-width (N*)", "fo:start-indent", "fo:end-indent", "fo:space-before", "fo:space-after"],
+        "style:column-sep": {
+          "style:style": ["none", "solid", "dotted", "dashed", "dot-dashed"],
+          "style:height": "0%..100% (default 100%)",
+          "style:vertical-align": ["top", "middle", "bottom"],
+          "other": ["style:width", "style:color"]
+        },
+        "balancing": "text:dont-balance-text-columns boolean on style:section-properties"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.11, §17.13, §17.14, §19.486, §19.514.3, §19.517, §20.428" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.section.displayAndSource",
+      "kind": "content-model",
+      "subject": ["text:section", "text:section-source", "office:dde-source"],
+      "value": {
+        "text:display": ["true", "none", "condition"],
+        "default_display": "true",
+        "condition_attr": "text:condition hides or shows section when text:display='condition'",
+        "external_link": "mutually exclusive leading child text:section-source (xlink:href, text:section-name, text:filter-name) or office:dde-source above cached blocks"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.4.1, §5.4.2, §19.782, §19.802.6" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.writingMode.layoutScopes",
+      "kind": "behavior",
+      "subject": "style:writing-mode",
+      "value": {
+        "property_elements": ["style:page-layout-properties", "style:section-properties", "style:table-properties", "style:table-cell-properties", "style:paragraph-properties", "style:graphic-properties"],
+        "column_order": "rl-tb and tb-rl order section columns and table columns from right to left",
+        "page_inherit": "'page' resolves from enclosing section or page layout"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.404 style:writing-mode" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.heading.numberingOverrides",
+      "kind": "attributes",
+      "subject": ["text:h", "text:restart-numbering", "text:start-value", "text:is-list-header"],
+      "value": {
+        "text:outline-level": "positiveInteger (default 1)",
+        "text:restart-numbering": "boolean (default false) restarts chapter counter",
+        "text:start-value": "nonNegativeInteger override for restarted heading counter",
+        "text:is-list-header": "boolean (default false); true omits chapter number marker"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.1.2, §19.822, §19.850.4, §19.863, §19.874.2" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.bidi.marginAndIndentDirection",
+      "kind": "behavior",
+      "subject": ["fo:margin-left", "fo:margin-right", "fo:text-indent", "fo:text-align"],
+      "value": {
+        "physical_margins": "fo:margin-left and fo:margin-right remain fixed physical left and right edges regardless of writing-mode",
+        "logical_indent": "fo:text-indent offsets line 1 from inline start edge (right side in rl-tb)",
+        "logical_align": "fo:text-align 'start' and 'end' flip with style:writing-mode inline direction"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.207, §20.208, §20.223, §20.225, §20.404" }],
+      "confidence": "spec-stated"
     }
   ]
 }

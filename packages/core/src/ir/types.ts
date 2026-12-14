@@ -583,6 +583,13 @@ export type ArrowMarkerKind = 'none' | 'triangle' | 'stealth' | 'diamond' | 'ova
 export type ConnectorRouteKind = 'straight' | 'bent' | 'curved' | 'lines';
 export type StrokeLineCap = 'butt' | 'round' | 'square';
 
+export interface SlideAnimationStep {
+  /** Element IDs revealed or animated together in this click step. */
+  readonly elementIds: readonly string[];
+  readonly trigger?: 'click' | 'withPrevious' | 'afterPrevious';
+  readonly effect?: string;
+}
+
 export interface SlideElement {
   readonly id: string;
   readonly xPt: number;
@@ -591,6 +598,8 @@ export interface SlideElement {
   readonly heightPt: number;
   readonly rotationDeg?: number;
   readonly zIndex: number;
+  /** Optional 0-based target slide index for internal slide-jump actions (`hlinkClick` / `presentation:action`). */
+  readonly slideJumpIndex?: number;
   /** Safe CSS drop-shadow / effect filter (`a:effectLst` or ODF `draw:shadow`). */
   readonly shadowCss?: string;
   readonly content:
@@ -672,6 +681,8 @@ export interface SlideNode {
   readonly comments?: readonly SlideComment[];
   /** Slide transition metadata (`p:transition` in PPTX or `smil:type` in ODP). */
   readonly transition?: SlideTransition;
+  /** Ordered click-step build animations (`p:timing` in PPTX or SMIL `presentation:node-type="on-click"` in ODP). */
+  readonly animationSteps?: readonly SlideAnimationStep[];
   /** Slide header/footer slot visibility (`p:hf`). */
   readonly headerFooterFlags?: SlideHeaderFooterFlags;
 }

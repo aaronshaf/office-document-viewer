@@ -10,12 +10,14 @@
         "attrs": {
           "style:name": "symbolic key referenced by text properties",
           "svg:font-family": "actual font family list or quoted name",
+          "style:font-adornments": "face weight or posture label such as Bold",
           "style:font-family-generic": ["roman", "swiss", "modern", "decorative", "script", "system"],
-          "style:font-pitch": ["fixed", "variable"]
+          "style:font-pitch": ["fixed", "variable"],
+          "style:font-charset": "x-symbol or XML encoding name"
         }
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §3.14, §16.23 style:font-face" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §3.14, §16.23 style:font-face, §19.482–19.485, §19.532" },
         { "spec": "corpus", "ref": "t23-fonts-scripts" }
       ],
       "confidence": "spec-stated"
@@ -25,7 +27,7 @@
       "kind": "attributes",
       "subject": ["style:font-name", "fo:font-family"],
       "value": "style:font-name looks up style:font-face/@style:name inside office:font-face-decls; fo:font-family names the font directly when style:font-name is absent",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.273, §20.186" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.277 style:font-name, §20.189 fo:font-family" }],
       "confidence": "spec-stated"
     },
     {
@@ -33,7 +35,7 @@
       "kind": "attributes",
       "subject": ["style:font-name-asian", "style:font-family-asian"],
       "value": "selects font declaration or family name specifically for East Asian script characters in the span or style",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.274, §20.268" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.278 style:font-name-asian, §20.271 style:font-family-asian" }],
       "confidence": "spec-stated"
     },
     {
@@ -41,7 +43,7 @@
       "kind": "attributes",
       "subject": ["style:font-name-complex", "style:font-family-complex"],
       "value": "selects font declaration or family name for complex/RTL scripts such as Arabic, Hebrew, and Indic",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.275, §20.269" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.279 style:font-name-complex, §20.272 style:font-family-complex" }],
       "confidence": "spec-stated"
     },
     {
@@ -49,7 +51,9 @@
       "kind": "behavior",
       "subject": ["style:font-family-generic", "style:font-pitch"],
       "value": "maps generic font categories (roman -> serif, swiss -> sans-serif, modern -> monospace, script -> cursive, decorative -> fantasy) when installed faces are missing",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.270, §20.279" }],
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.484/§20.273 style:font-family-generic, §19.485/§20.280 style:font-pitch" }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -69,8 +73,95 @@
         "strip outer single quotes around svg:font-family names during system font matching",
         "consult style:font-family-generic and style:font-pitch when primary face lookup fails"
       ],
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.23, §20.273..20.275" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.23, §20.277–20.279" }],
       "confidence": "inferred"
+    },
+    {
+      "id": "odf.font.scriptTriplets",
+      "kind": "attributes",
+      "subject": [
+        "fo:font-size",
+        "style:font-size-asian",
+        "style:font-size-complex",
+        "fo:font-weight",
+        "style:font-weight-asian",
+        "style:font-weight-complex",
+        "fo:font-style",
+        "style:font-style-asian",
+        "style:font-style-complex"
+      ],
+      "value": {
+        "parent": "style:text-properties",
+        "latin": ["fo:font-size", "fo:font-weight", "fo:font-style"],
+        "asian": ["style:font-size-asian", "style:font-weight-asian", "style:font-style-asian"],
+        "complex": ["style:font-size-complex", "style:font-weight-complex", "style:font-style-complex"]
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.190, §20.191, §20.193, §20.284, §20.285, §20.289, §20.290, §20.294, §20.295" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.font.localeTriplets",
+      "kind": "attributes",
+      "subject": [
+        "fo:language",
+        "fo:country",
+        "fo:script",
+        "style:language-asian",
+        "style:country-asian",
+        "style:script-asian",
+        "style:language-complex",
+        "style:country-complex",
+        "style:script-complex",
+        "style:rfc-language-tag"
+      ],
+      "value": {
+        "latin": ["fo:language", "fo:country", "fo:script", "style:rfc-language-tag"],
+        "asian": ["style:language-asian", "style:country-asian", "style:script-asian", "style:rfc-language-tag-asian"],
+        "complex": ["style:language-complex", "style:country-complex", "style:script-complex", "style:rfc-language-tag-complex"],
+        "rfc_rule": "style:rfc-language-tag* carries full BCP 47 identifiers beyond language/script/country triplets"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.188, §20.202, §20.222, §20.256, §20.257, §20.302, §20.303, §20.343–20.345, §20.356, §20.357" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.font.embeddedSrc",
+      "kind": "content-model",
+      "subject": ["svg:font-face-src", "svg:font-face-uri", "svg:font-face-format", "svg:font-face-name"],
+      "value": {
+        "parent": "style:font-face",
+        "local_name": "svg:font-face-name/@svg:name",
+        "embedded_uri": "svg:font-face-uri/@xlink:href referencing Fonts/ package binary stream",
+        "format_hint": "optional child svg:font-face-format/@svg:string"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.24–16.28" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.font.scriptClassification",
+      "kind": "behavior",
+      "subject": "style:script-type",
+      "value": {
+        "values": ["latin", "asian", "complex", "ignore"],
+        "table_23": "maps strong Unicode blocks into latin, asian, or complex buckets; unmapped weak punctuation uses consumer context",
+        "ignore_scope": "'ignore' is valid only inside style:default-style, collapsing all scripts to single slot"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.358 style:script-type (Table 23)" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.font.adornmentsAndCharset",
+      "kind": "attributes",
+      "subject": ["style:font-adornments", "style:font-charset"],
+      "value": {
+        "style:font-adornments": "sub-family variant hint (e.g. Regular, Bold) on style:font-face",
+        "style:font-charset": "'x-symbol' marks legacy non-Unicode symbol glyph tables; standard fonts use Unicode encodings"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.482 style:font-adornments, §19.483/§20.268 style:font-charset" }],
+      "confidence": "spec-stated"
     }
   ]
 }

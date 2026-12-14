@@ -9,6 +9,8 @@
       "value": {
         "parent": "w:p",
         "attrs": ["w:id", "w:author", "w:date"],
+        "required_attrs": ["w:id", "w:author"],
+        "optional_attrs": ["w:date"],
         "children": "wrapped w:r runs or inline objects whose text uses normal w:t elements"
       },
       "provenance": [
@@ -24,9 +26,9 @@
       "value": {
         "parent": "w:p",
         "attrs": ["w:id", "w:author", "w:date"],
-        "text_element": "deleted text inside w:del runs uses w:delText (with optional xml:space='preserve') instead of w:t"
+        "text_element": "deleted text inside w:del runs uses w:delText (with optional xml:space='preserve') instead of w:t, and deleted field codes use w:delInstrText"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.5.14, §17.3.3.4" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.5.14 w:del, §17.3.3.7 w:delText, §17.16.13 w:delInstrText" }],
       "confidence": "spec-stated"
     },
     {
@@ -42,8 +44,8 @@
       "id": "wml.move.range",
       "kind": "content-model",
       "subject": ["w:moveFrom", "w:moveTo", "w:moveFromRangeStart", "w:moveFromRangeEnd", "w:moveToRangeStart", "w:moveToRangeEnd"],
-      "value": "move-source runs use w:moveFrom (rendered in original view) and destination runs use w:moveTo (rendered in final view), linked via matching range markers",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.5.21..26" }],
+      "value": "move-source runs use w:moveFrom (original view) and destination runs use w:moveTo (final view), paired via range bookmarks sharing @w:name alongside @w:id, @w:author, and @w:date",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.5.21–§17.13.5.28" }],
       "confidence": "spec-stated"
     },
     {
@@ -52,10 +54,10 @@
       "subject": "/word/comments.xml",
       "value": {
         "root": "w:comments",
-        "entry": "w:comment with integer w:id, optional w:author, w:date, w:initials, containing w:p blocks",
+        "entry": "w:comment with required w:id and w:author plus optional w:date and w:initials, holding w:p blocks (often starting with w:annotationRef)",
         "relationship_type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §11.3.2, §17.13.4.2" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §11.3.2 Comments Part, §17.13.4.1–§17.13.4.2, §17.13.4.6 w:comments" }],
       "confidence": "spec-stated"
     },
     {
@@ -85,6 +87,73 @@
       },
       "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.5" }],
       "confidence": "inferred"
+    },
+    {
+      "id": "wml.change.formattingHistory",
+      "kind": "content-model",
+      "subject": ["w:rPrChange", "w:pPrChange", "w:sectPrChange", "w:tblPrChange", "w:trPrChange", "w:tcPrChange", "w:tblGridChange"],
+      "value": {
+        "track_attrs": "required @w:id and @w:author plus optional ISO 8601 @w:date (w:tblGridChange carries @w:id only)",
+        "snapshot_child": "stores previous property block (w:rPr, w:pPr, w:sectPr, w:tblPr, w:trPr, w:tcPr, w:tblGrid)",
+        "state_model": "enclosing property container holds final/accepted formatting; *Change child holds pre-revision formatting"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.5.29–§17.13.5.37" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.change.tableRowAndCell",
+      "kind": "element-type",
+      "subject": ["w:trPr/w:ins", "w:trPr/w:del", "w:tcPr/w:cellIns", "w:tcPr/w:cellDel", "w:tcPr/w:cellMerge"],
+      "value": {
+        "row_markers": ["w:trPr/w:ins", "w:trPr/w:del"],
+        "cell_markers": ["w:tcPr/w:cellIns", "w:tcPr/w:cellDel"],
+        "cell_merge": "w:tcPr/w:cellMerge (@w:vMerge and @w:vMergeOrig values 'cont'|'rest') recording vertical cell merge or split revisions"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.5.1–§17.13.5.3, §17.13.5.12, §17.13.5.17, §17.18.1 ST_AnnotationVMerge" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.comments.extended",
+      "kind": "packaging",
+      "subject": ["/word/commentsExtended.xml", "w15:commentsEx", "w15:commentEx"],
+      "value": {
+        "namespace_host": "http://schemas.microsoft.com",
+        "namespace_path": "office/word/2012/wordml",
+        "root": "w15:commentsEx",
+        "entry": "w15:commentEx",
+        "attrs": {
+          "w15:paraId": "8-hex ST_LongHexNumber matching @w14:paraId on final w:p of w:comment",
+          "w15:paraIdParent": "optional 8-hex @w14:paraId of parent comment's final w:p for threaded replies",
+          "w15:done": "optional on-off resolved flag (default 0)"
+        }
+      },
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.1.2 commentsExtended, §2.5.1.5 commentsEx, §2.5.3.1 CT_CommentEx" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.comments.idsAndExtensible",
+      "kind": "packaging",
+      "subject": ["/word/commentsIds.xml", "/word/commentsExtensible.xml", "w16cid:commentId", "w16cex:commentExtensible"],
+      "value": {
+        "commentsIds": {
+          "namespace_host": "http://schemas.microsoft.com",
+          "namespace_path": "office/word/2016/wordml/cid",
+          "root": "w16cid:commentsIds",
+          "mapping": "w16cid:commentId links @w16cid:paraId to 8-hex @w16cid:durableId (0 < id < 0x7FFFFFFF)"
+        },
+        "commentsExtensible": {
+          "namespace_host": "http://schemas.microsoft.com",
+          "namespace_path": "office/word/2018/wordml/cex",
+          "root": "w16cex:commentsExtensible",
+          "attrs": [
+            "@w16cex:durableId",
+            "@w16cex:dateUtc (UTC timestamp)",
+            "@w16cex:intelligentPlaceholder (skip placeholder comment when true)"
+          ]
+        }
+      },
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.1.4–§2.1.5, §2.8.1.1, §2.8.3.1, §2.10.1.1, §2.10.3.1" }],
+      "confidence": "spec-stated"
     },
     {
       "id": "wml.revisions.viewer",

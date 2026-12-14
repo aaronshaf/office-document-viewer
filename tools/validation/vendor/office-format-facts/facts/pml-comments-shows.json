@@ -28,7 +28,7 @@
       },
       "needs": "confirm PowerPoint p:pos coordinate scaling (eighth-point vs EMU) across revisions",
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.4.1 cmAuthor, §19.4.2 cm" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.4.1 cm, §19.4.2 cmAuthor, §19.4.5 pos, §19.4.6 text" },
         { "spec": "corpus", "ref": "p07-comments-customshow" },
         { "spec": "corpus", "ref": "alloy-bad-slide-comment-author.pptx" }
       ],
@@ -59,7 +59,7 @@
         "kiosk_restart_default_ms": 300000
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.18 kiosk, §19.2.1.30 showPr" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.3 browse, §19.2.1.18 kiosk, §19.2.1.25 present, §19.2.1.30 showPr" },
         { "spec": "corpus", "ref": "p07-comments-customshow" }
       ],
       "confidence": "spec-stated"
@@ -89,7 +89,93 @@
         "sldRg_rule": "1-based inclusive slide start (@st) and end (@end) indices; empty when st > end or deck is empty",
         "custShow_rule": "@id selects the matching p:custShow/@id from presentation.xml"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.30 showPr, §19.2.1.36 sldRg" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.5 custShow, §19.2.1.30 showPr, §19.2.1.32 sldAll, §19.2.1.38 sldRg" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.comments.authorRegistryAttrs",
+      "kind": "attributes",
+      "subject": ["ppt/commentAuthors.xml", "p:cmAuthorLst/p:cmAuthor", "@id", "@name", "@initials", "@lastIdx", "@clrIdx"],
+      "value": {
+        "required_attrs": ["id", "name", "initials", "lastIdx", "clrIdx"],
+        "types": {
+          "id": "unsignedInt unique author identifier",
+          "name": "xsd:string display name",
+          "initials": "xsd:string short badge label",
+          "lastIdx": "unsignedInt highest per-author comment idx issued so far",
+          "clrIdx": "unsignedInt color slot index (wraps modulo viewer palette length)"
+        }
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.4.2 cmAuthor, §19.4.3 cmAuthorLst" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.comments.posAndIndexRules",
+      "kind": "behavior",
+      "subject": ["ppt/comments/commentN.xml", "p:cmLst/p:cm", "p:cm/@idx", "p:cm/@dt", "p:pos", "p:text"],
+      "value": {
+        "idx_scope": "p:cm/@idx (1-based ST_Index) is unique only per @authorId across the deck, so distinct authors can share idx='1' on the same slide",
+        "pos_unit_discrepancy": "ECMA-376 types p:pos/@x and @y as ST_Coordinate (EMU), whereas Microsoft PowerPoint reads and writes legacy p:pos coordinates in eighth-points (1/8 pt = 1587.5 EMU) measured from the slide top-left corner",
+        "text_model": "p:text stores plain unformatted UTF-8 text (preserving line breaks without DrawingML runs)"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.4.1 cm, §19.4.4 cmLst, §19.4.5 pos, §19.4.6 text" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1137 p:pos ST_EighthPointMeasure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.comments.modernThreaded",
+      "kind": "packaging",
+      "subject": ["p188:cmLst", "p188:cm", "p188:replyLst", "p228:taskDetails", "ppt/authors.xml"],
+      "value": {
+        "namespaces": {
+          "p188": "PowerPoint 2018/8 modern comments namespace (powerpoint/2018/8/main)",
+          "p228": "PowerPoint 2022/08 task-assigned comments namespace (powerpoint/2022/08/main)"
+        },
+        "structure": "modern threaded comments live in dedicated modernComment parts and ppt/authors.xml using GUID @id/@authorId keys, EMU p188:pos (a:CT_Point2D), p188:replyLst/p188:reply threads, @status ('active'|'resolved'|'closed'), and optional p228:taskDetails/anchor extensions",
+        "dual_write": "producers often emit a legacy p:cm fallback part alongside p188:cmLst via slide extLst p188:commentRel"
+      },
+      "provenance": [
+        {
+          "spec": "MS-PPTX",
+          "ref": "§2.1.5 Comment Part, §2.1.6 Author Part, §2.16.3.3 CT_Comment, §2.16.3.6 CT_CommentReply, §2.20 p228"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.customShows.sldLstResolution",
+      "kind": "behavior",
+      "subject": ["p:custShowLst/p:custShow", "p:custShow/@id", "p:custShow/@name", "p:custShow/p:sldLst/p:sld/@r:id"],
+      "value": {
+        "required_attrs": ["name", "id"],
+        "playlist_rules": [
+          "each child p:sldLst/p:sld/@r:id targets a slide relationship in ppt/_rels/presentation.xml.rels",
+          "p:sldLst may reorder slides arbitrarily, omit deck slides, or repeat the same slide r:id multiple times",
+          "explicitly listed custom-show slides play in custom-show runs even when p:sld/@show='0' marks them hidden in the main deck"
+        ]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.6 custShow, §19.2.1.7 custShowLst, §19.2.1.35 sldLst" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.showPr.browseKioskAndPen",
+      "kind": "content-model",
+      "subject": ["p:showPr/p:present", "p:showPr/p:browse", "p:showPr/p:kiosk", "p:showPr/p:penClr"],
+      "value": {
+        "present": "empty p:present element selects full-screen speaker presentation mode (default when mode group omitted)",
+        "browse": "p:browse/@showScrollbar (boolean, default true) selects windowed individual-browsing mode",
+        "kiosk": "p:kiosk/@restart (unsignedInt milliseconds, default 300000 = 5 minutes) resets an idle unattended kiosk show to slide 1 and implies loop=true",
+        "penClr": "optional p:penClr holds a standard DrawingML color choice (srgbClr, schemeClr, prstClr, etc.) for live annotation ink"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.2.1.3 browse, §19.2.1.18 kiosk, §19.2.1.23 penClr, §19.2.1.25 present, §19.2.1.30 showPr"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {

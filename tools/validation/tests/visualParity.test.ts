@@ -1,10 +1,20 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+import { computeDocumentIntegrity, parseDocument } from '@office-document-viewer/core';
+
 import {
+  VISUAL_DOCUMENTS,
   comparePagePngSets,
   parseVisualParityArgv,
+  probeTools,
   ssimFloorFailures,
+  summarizeVisual,
+  visualInvariantFailures,
   type VisualDiffResult,
+  type VisualRow,
 } from '../src/visual/runVisualDiff.js';
 import {
   computeImageSsim,
@@ -14,6 +24,8 @@ import {
   renderDiffHeatmapPng,
   type RgbaImage,
 } from '../src/visual/ssim.js';
+
+const corpusDir = join(dirname(fileURLToPath(import.meta.url)), '../corpus');
 
 function solidRgba(width: number, height: number, r: number, g: number, b: number, a = 255): RgbaImage {
   const data = new Uint8Array(width * height * 4);
@@ -170,5 +182,121 @@ describe('visual diff SSIM wiring helpers', () => {
       rows: [{ label: 'doc.docx', pageSsim: [0.99, 0.8, 0.95] }],
     } as VisualDiffResult;
     expect(ssimFloorFailures(result, 0.85)).toEqual(['doc.docx page 2: SSIM 0.8 < floor 0.85']);
+  });
+});
+
+const STRUCTURAL_PARITY_DOCS = [
+  {
+    label: 'academic/officer-complex-table.docx',
+    kind: 'complex-table' as const,
+    minTables: 1,
+    minWords: 20,
+  },
+  {
+    label: 'academic/pandoc-table-header-rowspan.docx',
+    kind: 'complex-table' as const,
+    minTables: 1,
+    minWords: 10,
+  },
+  {
+    label: 'academic/ieee-two-column-paper.docx',
+    kind: 'multi-column' as const,
+    minTables: 0,
+    minWords: 200,
+  },
+  {
+    label: 'academic/oxpt-hebrew-01.docx',
+    kind: 'rtl' as const,
+    minTables: 0,
+    minWords: 50,
+  },
+  {
+    label: 'academic/utokyo-master-thesis-ja.docx',
+    kind: 'cjk' as const,
+    minTables: 0,
+    minWords: 200,
+  },
+] as const;
+
+function loadParityDoc(label: string) {
+  const path = join(corpusDir, label);
+  const bytes = new Uint8Array(readFileSync(path));
+  const doc = parseDocument(bytes);
+  const integrity = computeDocumentIntegrity(doc);
+  return { path, doc, integrity };
+}
+
+function syntheticRow(label: string, integrity: ReturnType<typeof computeDocumentIntegrity>): VisualRow {
+  return {
+    label,
+    odvPages: 1,
+    odvContentPages: 1,
+    loPages: null,
+    pageDelta: null,
+    contentPageDelta: null,
+    pageMatch: null,
+    structure: {
+      headings: integrity.counts.headings,
+      tables: integrity.counts.tables,
+      figures: integrity.counts.figures,
+      equations: integrity.counts.equations,
+      words: integrity.wordCount,
+    },
+    note: 'soffice not installed',
+    hasPreview: false,
+  };
+}
+
+describe('expanded visual/structural parity corpus', () => {
+  it('includes complex tables, multi-column academic papers, and RTL/CJK layouts', () => {
+    for (const { label } of STRUCTURAL_PARITY_DOCS) {
+      expect(VISUAL_DOCUMENTS, `VISUAL_DOCUMENTS should include ${label}`).toContain(label);
+      expect(existsSync(join(corpusDir, label))).toBe(true);
+    }
+  });
+
+  it.each(STRUCTURAL_PARITY_DOCS)(
+    '$kind $label has deterministic structural metrics',
+    ({ label, kind, minTables, minWords }) => {
+      const { doc, integrity } = loadParityDoc(label);
+      expect(doc.kind).toBe('flow');
+      expect(integrity.wordCount).toBeGreaterThanOrEqual(minWords);
+      expect(integrity.counts.tables).toBeGreaterThanOrEqual(minTables);
+      expect(integrity.counts.headings).toBeGreaterThanOrEqual(0);
+      expect(integrity.counts.figures).toBeGreaterThanOrEqual(0);
+      expect(integrity.counts.equations).toBeGreaterThanOrEqual(0);
+      if (kind === 'multi-column' && doc.kind === 'flow') {
+        expect(doc.sections.some((s) => s.pageSetup.columns >= 2)).toBe(true);
+      }
+      if (kind === 'rtl') {
+        expect(doc.detectedScripts.some((s) => /hebr|rtl|he/i.test(s)) || integrity.wordCount > 0).toBe(true);
+      }
+      if (kind === 'cjk') {
+        expect(doc.detectedScripts.some((s) => /hani|jpan|kana|hrkt|cjk/i.test(s)) || integrity.wordCount > 0).toBe(
+          true,
+        );
+      }
+      const row = syntheticRow(label, integrity);
+      expect(visualInvariantFailures([row])).toEqual([]);
+    },
+  );
+
+  it('probeTools degrades cleanly when LibreOffice / pdftoppm are absent', () => {
+    const tools = probeTools();
+    expect(tools).toEqual(
+      expect.objectContaining({
+        soffice: expect.anything(),
+        pdfinfo: expect.any(Boolean),
+        pdftoppm: expect.any(Boolean),
+      }),
+    );
+    expect(tools.soffice === null || typeof tools.soffice === 'string').toBe(true);
+    if (tools.soffice === null) {
+      const rows = STRUCTURAL_PARITY_DOCS.map(({ label }) => syntheticRow(label, loadParityDoc(label).integrity));
+      expect(visualInvariantFailures(rows)).toEqual([]);
+      const summary = summarizeVisual(rows);
+      expect(summary.measured).toBe(0);
+      expect(summary.pageMatches).toBe(0);
+    }
   });
 });

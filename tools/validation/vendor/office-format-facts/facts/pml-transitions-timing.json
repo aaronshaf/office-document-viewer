@@ -12,7 +12,7 @@
         "standard_cy_emu": 6858000
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.34 p:sldSz" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.39 p:sldSz, §19.7.18 ST_SlideSizeType" },
         { "spec": "corpus", "ref": "p05-transitions-size-links" }
       ],
       "confidence": "spec-stated"
@@ -23,7 +23,7 @@
       "subject": ["p:transition", "p:transition/@spd", "p:fade"],
       "value": "Slide entry effects sit inside p:sld/p:transition naming a single child transition element such as p:fade along with optional speed preset fast, med, or slow.",
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.5.1 transition" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.50 p:transition, §19.5.41 p:fade, §19.7.54 ST_TransitionSpeed" },
         { "spec": "corpus", "ref": "p05-transitions-size-links" }
       ],
       "confidence": "spec-stated"
@@ -34,7 +34,7 @@
       "subject": ["p:timing", "p:tnLst", "p:par", "p:cTn"],
       "value": "Slide animation timelines nest p:par, p:seq, and property set behaviors beneath p:timing/p:tnLst/p:par/p:cTn with integer node ids and timing conditions.",
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.5.2 cTn, §19.5.53 par, §19.5.87 timing" }
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.48 p:timing, §19.5.33 p:cTn, §19.5.53 p:par, §19.5.65 p:seq, §19.5.87 p:tnLst" }
       ],
       "confidence": "spec-stated"
     },
@@ -44,7 +44,7 @@
       "subject": ["p:cTn/@nodeType", "clickEffect", "withEffect", "afterEffect"],
       "value": "Sequential build steps advance on user clicks whenever a timing node marks an interactive click trigger, whereas withEffect and afterEffect steps follow the preceding trigger automatically.",
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.7.46 ST_TLTimeNodeType" }
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.5.33 p:cTn, §19.7.47 ST_TLTimeNodeType" }
       ],
       "confidence": "spec-stated"
     },
@@ -54,7 +54,7 @@
       "subject": ["a:hlinkClick", "ppaction://hlinksldjump", "r:id"],
       "value": "Internal slide-jump actions combine a:hlinkClick/@action='ppaction://hlinksldjump' with an explicit slide relationship id in slideN.xml.rels that must resolve to an existing presentation slide part.",
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.2.2.23 a:hlinkClick" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.12 p:cNvPr, §21.1.2.3.5 a:hlinkClick" },
         { "spec": "corpus", "ref": "p05-transitions-size-links" },
         { "spec": "corpus", "ref": "alloy-dangling-slide-jump.pptx" }
       ],
@@ -67,7 +67,171 @@
       "value": "advTm declares automatic slide advance latency in milliseconds while advClick toggles whether pointer advance remains active.",
       "needs": "confirm interaction between p:transition/@advTm and manual click override in Microsoft PowerPoint",
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.5.1 CT_SlideTransition" }
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.50 p:transition" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.transition.speedAndP14Dur",
+      "kind": "attributes",
+      "subject": ["p:transition/@spd", "p14:dur", "mc:AlternateContent"],
+      "value": {
+        "spd_enum": ["slow", "med", "fast"],
+        "spd_default": "fast",
+        "p14_namespace": {
+          "host": "http://schemas.microsoft.com",
+          "path": "/office/powerpoint/2010/main"
+        },
+        "p14_dur_override": "PowerPoint 2010+ wraps p:transition in mc:AlternateContent with mc:Choice[@Requires='p14'] carrying p14:dur (millisecond duration) overriding @spd, while mc:Fallback retains legacy @spd"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.50 p:transition, §19.7.54 ST_TransitionSpeed" },
+        { "spec": "MS-PPTX", "ref": "§2.2.1 transition, §2.3.2.3 dur" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.transition.catalogAndParams",
+      "kind": "content-model",
+      "subject": ["p:transition", "p:fade", "p:wipe", "p:push", "p:split", "p:cut", "@advClick", "@advTm"],
+      "value": {
+        "standard_variants": [
+          "p:blinds",
+          "p:checker",
+          "p:circle",
+          "p:comb",
+          "p:cover",
+          "p:cut",
+          "p:diamond",
+          "p:dissolve",
+          "p:fade",
+          "p:newsflash",
+          "p:plus",
+          "p:pull",
+          "p:push",
+          "p:random",
+          "p:randomBar",
+          "p:split",
+          "p:strips",
+          "p:wedge",
+          "p:wheel",
+          "p:wipe",
+          "p:zoom"
+        ],
+        "variant_params": {
+          "thruBlk": "boolean (default false) on p:fade and p:cut transitioning via black frame",
+          "side_dir": "l | u | r | d on p:push and p:wipe",
+          "eight_dir": "l | u | r | d | lu | ld | ru | rd on p:cover and p:pull",
+          "split_attrs": "@orient ('horz'|'vert') and @dir ('in'|'out') on p:split",
+          "advance_defaults": "@advClick defaults to true; optional @advTm gives auto-advance delay in unsigned milliseconds"
+        }
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.3.1.50 p:transition, §19.5.34 p:cut, §19.5.41 p:fade, §19.5.59 p:push, §19.5.71 p:split, §19.5.96 p:wipe, §19.7.50-19.7.53 ST_Transition*DirectionType"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.timing.nodeTypeHierarchy",
+      "kind": "value-space",
+      "subject": ["p:cTn/@nodeType", "p:cTn/@presetClass", "p:cTn/@fill", "ST_TLTimeNodeType"],
+      "value": {
+        "node_types": [
+          "tmRoot",
+          "mainSeq",
+          "interactiveSeq",
+          "clickPar",
+          "withGroup",
+          "afterGroup",
+          "clickEffect",
+          "withEffect",
+          "afterEffect"
+        ],
+        "preset_classes": ["entr", "exit", "emph", "path", "verb", "mediacall"],
+        "fill_modes": ["remove", "freeze", "hold", "transition"],
+        "main_seq_nesting": "root p:par (nodeType='tmRoot') -> p:seq (nodeType='mainSeq') -> click-step p:par -> group p:par -> effect p:par (@nodeType in clickEffect|withEffect|afterEffect, @presetClass, @presetID, @presetSubtype)"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.5.33 p:cTn, §19.5.53 p:par, §19.5.65 p:seq, §19.7.41 ST_TLTimeNodeFillType, §19.7.44 ST_TLTimeNodePresetClassType, §19.7.47 ST_TLTimeNodeType"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.timing.behaviorPrimitives",
+      "kind": "content-model",
+      "subject": ["p:set", "p:anim", "p:animEffect", "p:animMotion", "p:animRot", "p:animScale", "p:animClr", "p:cBhvr"],
+      "value": {
+        "common_wrapper": "every behavior embeds p:cBhvr holding p:cTn timing, p:tgtEl target selector, and optional p:attrNameLst/p:attrName property names (e.g. 'style.visibility', 'ppt_x', 'ppt_y', 'style.opacity')",
+        "behaviors": {
+          "p:set": "assigns discrete p:to value (commonly visibility='visible' at entrance start)",
+          "p:anim": "interpolates keyframe list p:tavLst/p:tav[@tm] or @from/@to/@by values",
+          "p:animEffect": "applies visual filter (@filter='fade', 'wipe(right)', etc.) with @transition ('in'|'out'|'none')",
+          "p:animMotion": "moves target along 2D @path commands (M, L, C, Z, E) in normalized slide-size coordinates",
+          "p:animRot_Scale_Clr": "animates rotation (1/60000 deg), x/y scale percentages, or RGB/HSL color transitions"
+        }
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.5.1-19.5.6 p:anim*, §19.5.8 p:attrNameLst, §19.5.22 p:cBhvr, §19.5.28 p:cmd, §19.5.66 p:set, §19.5.72 p:spTgt, §19.5.81 p:tgtEl"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.timing.triggerConditions",
+      "kind": "content-model",
+      "subject": ["p:stCondLst", "p:endCondLst", "p:prevCondLst", "p:nextCondLst", "p:cond/@evt", "p:cond/@delay"],
+      "value": {
+        "events": [
+          "onBegin",
+          "onEnd",
+          "begin",
+          "end",
+          "onClick",
+          "onDblClick",
+          "onMouseOver",
+          "onMouseOut",
+          "onNext",
+          "onPrev",
+          "onStopAudio"
+        ],
+        "delay_values": "unsigned millisecond integer offset or 'indefinite' (waits for external click/event)",
+        "condition_targets": "p:cond optionally scopes its event to p:tgtEl/p:spTgt[@spid] (interactive shape trigger), p:tn[@val] (time node id), or p:rtn; mainSeq p:seq binds onNext in p:nextCondLst and onPrev in p:prevCondLst"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.5.31 p:cond, §19.5.37 p:endCondLst, §19.5.55 p:prevCondLst, §19.5.65 p:seq, §19.5.73 p:stCondLst, §19.7.38 ST_TLTime, §19.7.40 ST_TLTimeIndefinite, §19.7.48 ST_TLTriggerEvent"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.timing.subShapeTextTargets",
+      "kind": "content-model",
+      "subject": ["p:tgtEl/p:spTgt", "p:txEl/p:pRg", "p:bldLst/p:bldP"],
+      "value": {
+        "spid_binding": "p:spTgt/@spid references target shape cNvPr/@id on the same slide",
+        "sub_targets": "optional child p:txEl selects 0-based paragraph range p:pRg[@st, @end] or character range p:charRg[@st, @end]; p:bg targets shape fill only; p:subSp/@spid targets an internal group member",
+        "build_list": "p:timing/p:bldLst/p:bldP (@spid, @grpId, @build, @animBg) associates animated shape paragraphs with build groups for bullet-by-bullet disclosure"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.5.10 p:bg, §19.5.14 p:bldLst, §19.5.16 p:bldP, §19.5.56 p:pRg, §19.5.72 p:spTgt, §19.5.81 p:tgtEl, §19.5.91 p:txEl"
+        }
       ],
       "confidence": "spec-stated"
     },
@@ -82,7 +246,7 @@
         "advance click groups step-by-step without revealing future on-click elements prematurely"
       ],
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2, §19.5, §20.1" }
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2, §19.3.1, §19.5, §21.1.2" }
       ],
       "confidence": "inferred"
     }

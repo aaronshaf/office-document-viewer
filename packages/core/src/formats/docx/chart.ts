@@ -411,7 +411,7 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
   const yScaling = cChild(axes.y, 'scaling');
   const reverseAxis = getAttr(cChild(yScaling, 'orientation'), null, 'val') === 'maxMin';
   const logBaseRaw = Number(getAttr(cChild(yScaling, 'logBase'), null, 'val'));
-  const logBase = Number.isFinite(logBaseRaw) && logBaseRaw >= 2 ? logBaseRaw : undefined;
+  const logBase = Number.isFinite(logBaseRaw) && logBaseRaw >= 2 && logBaseRaw <= 1000 ? logBaseRaw : undefined;
   const axisMinRaw = Number(getAttr(cChild(yScaling, 'min'), null, 'val'));
   const axisMaxRaw = Number(getAttr(cChild(yScaling, 'max'), null, 'val'));
   const axisMin = Number.isFinite(axisMinRaw) ? axisMinRaw : undefined;

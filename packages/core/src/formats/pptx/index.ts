@@ -17,6 +17,7 @@ import type {
   PresentationCustomShow,
   PresentationIR,
   PresentationShowSettings,
+  SlideAnimationStep,
   SlideComment,
   SlideElement,
   SlideHeaderFooterFlags,
@@ -112,6 +113,10 @@ export interface PptxContext {
   readonly idPrefix?: string;
   /** Slide part path → 1-based slide number (internal slide-jump hyperlinks). */
   readonly slidePartToNumber?: ReadonlyMap<string, number> | undefined;
+  /** 0-based index of the slide part being parsed. */
+  readonly slideIndex?: number | undefined;
+  /** Total slides in the deck (bounds slide-jump targets). */
+  readonly slideCount?: number | undefined;
   /** Numeric `cNvPr/@id` of every non-connector shape in the part (connector endpoint validation). */
   readonly shapeIds?: readonly number[] | undefined;
 }
@@ -170,6 +175,92 @@ function isShapeHidden(sp: XmlElement): boolean {
   return hidden === '1' || hidden === 'true';
 }
 
+function parseShapeSlideJump(sp: XmlElement, ctx: PptxContext): number | undefined {
+  const cNvPr = findDescendant(sp, PML_NS, 'cNvPr');
+  const hlink = cNvPr === undefined ? undefined : childElements(cNvPr, NS.a, 'hlinkClick')[0];
+  if (hlink === undefined) return undefined;
+  const action = (getAttr(hlink, null, 'action') ?? '').toLowerCase();
+  const slideIndex = ctx.slideIndex ?? 0;
+  const slideCount = ctx.slideCount ?? 0;
+
+  if (action.includes('hlinkshowjump')) {
+    const jump = /jump=([^&]+)/i.exec(action)?.[1]?.toLowerCase();
+    if (jump === 'nextslide' && slideIndex + 1 < slideCount) return slideIndex + 1;
+    if (jump === 'previousslide' && slideIndex > 0) return slideIndex - 1;
+    if (jump === 'firstslide' && slideCount > 0) return 0;
+    if (jump === 'lastslide' && slideCount > 0) return slideCount - 1;
+    return undefined;
+  }
+
+  const rid = getAttr(hlink, NS.r, 'id');
+  if (rid === undefined) return undefined;
+  const rel = ctx.rels.byId.get(rid);
+  const part = rel?.partPath;
+  if (part === undefined) return undefined;
+  const num = ctx.slidePartToNumber?.get(part);
+  if (num === undefined) return undefined;
+  return num - 1;
+}
+
+function collectSpTgtIds(container: XmlElement, out: string[], prefix: string): void {
+  const stack: XmlElement[] = [container];
+  while (stack.length > 0) {
+    const el = stack.pop() as XmlElement;
+    if (el.ns === PML_NS && el.localName === 'spTgt') {
+      const spid = getAttr(el, null, 'spid');
+      if (spid !== undefined && spid !== '') out.push(`${prefix}shape-${spid}`);
+    }
+    for (const child of el.children) {
+      if (child.type === 'element') stack.push(child);
+    }
+  }
+}
+
+function isClickTimingNode(cTn: XmlElement): boolean {
+  const nodeType = getAttr(cTn, null, 'nodeType');
+  if (nodeType === 'clickEffect') return true;
+  const stCond = childElements(cTn, PML_NS, 'stCondLst')[0];
+  if (stCond === undefined) return false;
+  for (const cond of childElements(stCond, PML_NS, 'cond')) {
+    const evt = getAttr(cond, null, 'evt');
+    if (evt === 'onClick') return true;
+  }
+  return false;
+}
+
+function parseAnimationSteps(root: XmlElement, idPrefix: string): readonly SlideAnimationStep[] | undefined {
+  const timing = childElements(root, PML_NS, 'timing')[0];
+  if (timing === undefined) return undefined;
+  const steps: SlideAnimationStep[] = [];
+  const stack: XmlElement[] = [timing];
+  while (stack.length > 0) {
+    const el = stack.pop() as XmlElement;
+    if (el.ns === PML_NS && el.localName === 'par') {
+      const cTn = childElements(el, PML_NS, 'cTn')[0];
+      if (cTn !== undefined && isClickTimingNode(cTn)) {
+        const ids: string[] = [];
+        collectSpTgtIds(el, ids, idPrefix);
+        const nodeType = getAttr(cTn, null, 'nodeType');
+        const trigger =
+          nodeType === 'withEffect' ? 'withPrevious' : nodeType === 'afterEffect' ? 'afterPrevious' : 'click';
+        const effect = childElements(cTn, PML_NS, 'animEffect')[0];
+        const effectName = effect === undefined ? undefined : getAttr(effect, null, 'filter') ?? getAttr(effect, null, 'transition');
+        if (ids.length > 0) {
+          steps.push({
+            elementIds: ids,
+            trigger,
+            ...(effectName !== undefined && effectName !== '' ? { effect: effectName } : {}),
+          });
+        }
+      }
+    }
+    for (const child of el.children) {
+      if (child.type === 'element') stack.push(child);
+    }
+  }
+  return steps.length > 0 ? steps : undefined;
+}
+
 function shapeId(sp: XmlElement, ctx: PptxContext): string {
   const cNvPr = findDescendant(sp, PML_NS, 'cNvPr');
   const id = getAttr(cNvPr, null, 'id');
@@ -204,6 +295,7 @@ function parseShape(
   const textCtx = textCtxOf(ctx);
   const id = shapeId(sp, ctx);
   const elements: SlideElement[] = [];
+  const slideJumpIndex = parseShapeSlideJump(sp, ctx);
   const phType = phRef?.type;
 
   const appearance = parseShapeAppearance(spPr, ctx.theme, ctx.colorMap);
@@ -230,6 +322,7 @@ function parseShape(
       id: `${id}-shape`,
       ...xfrm,
       zIndex,
+      ...(slideJumpIndex !== undefined ? { slideJumpIndex } : {}),
       ...(shapeShadowCss !== undefined ? { shadowCss: shapeShadowCss } : {}),
       content: {
         type: 'shape',
@@ -261,6 +354,7 @@ function parseShape(
       id: `${id}-text`,
       ...xfrm,
       zIndex: zIndex + 1,
+      ...(slideJumpIndex !== undefined ? { slideJumpIndex } : {}),
       content: { type: 'text', blocks },
     });
   }
@@ -387,10 +481,12 @@ function parsePicture(
   const name = getAttr(cNvPr, null, 'name');
   const alt = descr !== undefined && descr !== '' ? descr : (name ?? '');
   const id = shapeId(pic, ctx);
+  const slideJumpIndex = parseShapeSlideJump(pic, ctx);
   return {
     id,
     ...xfrm,
     zIndex,
+    ...(slideJumpIndex !== undefined ? { slideJumpIndex } : {}),
     content: {
       type: 'image',
       image: {
@@ -484,7 +580,7 @@ function walkSpTree(
   return out;
 }
 
-type CtxBase = Pick<PptxContext, 'archive' | 'diagnostics' | 'assets' | 'fontNames' | 'slidePartToNumber'>;
+type CtxBase = Pick<PptxContext, 'archive' | 'diagnostics' | 'assets' | 'fontNames' | 'slidePartToNumber' | 'slideCount'>;
 
 /** Non-placeholder shapes/pictures of a layout or master, parsed once with zIndex relative to that part. */
 function decorOf(
@@ -658,6 +754,8 @@ function parseSlide(
     defaults,
     layout,
     master,
+    slideIndex: index,
+    slideCount: ctxBase.slideCount ?? 0,
   };
   const cSld = childElements(root, PML_NS, 'cSld')[0];
   const slideBg = parseBackgroundInfo(cSld, slideTheme, colorMap);
@@ -719,10 +817,12 @@ function parseSlide(
   }
 
   const hidden = isSlideHidden(getAttr(root, null, 'show'));
+  const animationSteps = parseAnimationSteps(root, '');
   return {
     index,
     name: slideRid,
     elements,
+    ...(animationSteps !== undefined ? { animationSteps } : {}),
     ...(hidden ? { hidden: true } : {}),
     ...(titleOut.value !== undefined ? { title: titleOut.value } : {}),
     ...(comments.length > 0 ? { comments } : {}),
@@ -939,7 +1039,7 @@ export function parsePptxArchive(archive: Archive, options: ParseOptions = {}): 
   slideIds.forEach((path, i) => {
     if (!slidePartToNumber.has(path)) slidePartToNumber.set(path, i + 1);
   });
-  const ctxBase: CtxBase = { archive, diagnostics, assets, fontNames, slidePartToNumber };
+  const ctxBase: CtxBase = { archive, diagnostics, assets, fontNames, slidePartToNumber, slideCount: slideIds.length };
 
   const defaultsCtx: TextParseContext = {
     theme,

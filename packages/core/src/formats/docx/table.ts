@@ -1,4 +1,4 @@
-import type { BlockNode, BorderEdge, BoxBorders, BoxSpacingPt, RunRevision, TableBlock, TableCell, TableRow } from '../../ir/types.js';
+import type { BlockNode, BorderEdge, BoxBorders, BoxSpacingPt, InlineNode, RunRevision, TableBlock, TableCell, TableRow } from '../../ir/types.js';
 import { type XmlElement } from '../../xml/parser.js';
 import { NS } from '../../xml/namespaces.js';
 import { parseIntAttr, parseToggleAttr, twipsToPt } from '../ooxml/units.js';
@@ -243,6 +243,34 @@ function nonEmpty(v: string | undefined): string | undefined {
   return v === undefined || v.trim() === '' ? undefined : v;
 }
 
+function isNonEmptyInline(node: InlineNode): boolean {
+  switch (node.kind) {
+    case 'text':
+      return node.text.trim().length > 0;
+    case 'hyperlink':
+      return node.children.some(isNonEmptyInline);
+    case 'ruby':
+      return node.base.some(isNonEmptyInline) || node.annotation.trim().length > 0;
+    case 'field':
+      return node.fallbackText.trim().length > 0 || node.fieldType !== 'unknown';
+    case 'image':
+    case 'math':
+    case 'chart':
+    case 'footnoteRef':
+      return true;
+    case 'break':
+    case 'tab':
+    case 'bookmark':
+      return false;
+  }
+}
+
+function isNonEmptyBlock(block: BlockNode): boolean {
+  if (block.kind === 'table') return true;
+  if (block.kind === 'paragraph') return block.children.some(isNonEmptyInline);
+  return false;
+}
+
 /** `w:tblCellSpacing` in pt (dxa only, > 0). */
 function parseCellSpacing(tblPr: XmlElement | undefined): number | undefined {
   const el = wChild(tblPr, 'tblCellSpacing');
@@ -356,6 +384,20 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
           owner.cell.rowSpan += 1;
           touched.add(col);
           col += span;
+          ctx.table = wholeTable;
+          let extraBlocks: BlockNode[];
+          try {
+            extraBlocks = parseCellBlocks(tc, ctx).filter(isNonEmptyBlock);
+          } finally {
+            ctx.table = previousTable;
+          }
+          if (extraBlocks.length > 0) {
+            if (owner.cell.blocks.every((b) => !isNonEmptyBlock(b))) {
+              owner.cell.blocks = extraBlocks;
+            } else {
+              owner.cell.blocks = [...owner.cell.blocks, ...extraBlocks];
+            }
+          }
           continue;
         }
         ctx.diagnostics.warn('ORPHAN_VMERGE', ctx.partPath, 'vMerge continuation without a restart cell; treated as a normal cell');

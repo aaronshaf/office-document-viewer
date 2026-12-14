@@ -11,7 +11,7 @@
         "elements": ["dc:title", "dc:creator", "dc:subject", "cp:keywords", "dcterms:created", "dcterms:modified"]
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §11 Core Properties" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §8.1–8.3 Core Properties" },
         { "spec": "corpus", "ref": "t26-doc-defaults-meta" }
       ],
       "confidence": "spec-stated"
@@ -43,11 +43,15 @@
       "kind": "attributes",
       "subject": "w:compat/w:compatSetting[@w:name='compatibilityMode']",
       "value": {
-        "versions": { "12": "Word 2007", "14": "Word 2010", "15": "Word 2013 and newer" },
+        "uri": "http://schemas.microsoft.com/office/word",
+        "versions": { "11": "Word 2003", "12": "Word 2007", "14": "Word 2010", "15": "Word 2013 and newer" },
         "viewer_effect": "selects legacy vs modern table grid, wrapping, and spacing behavior; Word 2013+ uses mode >= 15"
       },
       "needs": "confirm compatibilityMode 11 vs 12 vs 15 edge behavior in Microsoft Word",
-      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.5.3.2 CT_CompatSetting" }],
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.3.4 w:compatSetting" },
+        { "spec": "MS-DOCX", "edition": "current", "ref": "§2.3.5 compatibilityMode" }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -56,7 +60,7 @@
       "subject": ["w:styles/w:docDefaults", "w:rPrDefault", "w:pPrDefault"],
       "value": "establishes baseline run and paragraph formatting inherited by all styles and paragraphs beneath direct formatting and named styles; if w:defaultTabStop is unset or zero, defaults to 720 twips",
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.7.5.1 CT_DocDefaults" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.7.5.1 CT_DocDefaults, §17.15.1.25 w:defaultTabStop" },
         { "spec": "corpus", "ref": "t26-doc-defaults-meta" }
       ],
       "confidence": "spec-stated"
@@ -74,11 +78,11 @@
       "kind": "content-model",
       "subject": ["cp:coreProperties", "dc:title", "dc:creator", "dcterms:created", "dcterms:modified", "cp:lastModifiedBy", "cp:revision"],
       "value": {
-        "dublin_core": ["dc:title", "dc:subject", "dc:creator", "dc:description", "dc:language"],
-        "opc_properties": ["cp:lastModifiedBy", "cp:revision (integer save counter)", "cp:keywords", "cp:category", "cp:contentStatus"],
+        "dublin_core": ["dc:title", "dc:subject", "dc:creator", "dc:description", "dc:identifier", "dc:language"],
+        "opc_properties": ["cp:category", "cp:contentStatus", "cp:keywords", "cp:lastModifiedBy", "cp:lastPrinted", "cp:revision", "cp:version"],
         "timestamps": "dcterms:created and dcterms:modified require xsi:type='dcterms:W3CDTF' containing ISO 8601 UTC/offset timestamps"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §11.1 Core Properties" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §8.3.3–8.3.4 Core Properties Markup" }],
       "confidence": "spec-stated"
     },
     {
@@ -140,17 +144,24 @@
         },
         "legacy_elements": [
           "w:doNotExpandShiftReturn",
-          "w:useFELayout",
           "w:spaceForUL",
           "w:ulTrailSpace",
           "w:balanceSingleByteDoubleByteWidth",
-          "w:overrideTableStyleFontSizeAndJustification"
+          "w:adjustLineHeightInTable",
+          "w:useFELayout"
+        ],
+        "compat_setting_names": [
+          "compatibilityMode",
+          "overrideTableStyleFontSizeAndJustification",
+          "doNotFlipMirrorIndents",
+          "enableOpenTypeFeatures",
+          "differentiateMultirowTableHeaders"
         ],
         "rule": "omitting compatibilityMode inside w:compat defaults to mode 12 rather than modern mode 15; legacy boolean children alter line break justification, CJK grid metrics, and table style inheritance"
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.21 w:compat, §17.15.1.22 w:compatSetting" },
-        { "spec": "MS-DOCX", "ref": "§2.5.3.2 compatibilityMode values 11/12/14/15" }
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.21 w:compat, §17.15.3.3–17.15.3.8, §17.15.3.4 w:compatSetting" },
+        { "spec": "MS-DOCX", "edition": "current", "ref": "§2.3.1–2.3.9 compatSetting elements (§2.3.5 compatibilityMode)" }
       ],
       "confidence": "spec-stated"
     },
@@ -177,6 +188,18 @@
       ],
       "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.7.5, §17.15.1" }],
       "confidence": "inferred"
+    },
+    {
+      "id": "wml.settings.clrSchemeAndDocVars",
+      "kind": "content-model",
+      "subject": ["w:clrSchemeMapping", "w:docVars", "w:docVar"],
+      "value": {
+        "clrSchemeMapping_attrs": ["w:bg1", "w:t1", "w:bg2", "w:t2", "w:accent1", "w:accent2", "w:accent3", "w:accent4", "w:accent5", "w:accent6", "w:hyperlink", "w:followedHyperlink"],
+        "clrSchemeMapping_role": "remaps WordprocessingML themeColor tokens in /word/settings.xml onto DrawingML a:clrScheme slots",
+        "docVars_storage": "w:docVars holds w:docVar[@w:name, @w:val] key-value pairs evaluated inline by DOCVARIABLE fields"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.20 w:clrSchemeMapping, §17.15.1.31 w:docVar, §17.15.1.32 w:docVars" }],
+      "confidence": "spec-stated"
     }
   ]
 }

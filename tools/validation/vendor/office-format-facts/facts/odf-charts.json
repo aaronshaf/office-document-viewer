@@ -7,7 +7,7 @@
       "kind": "packaging",
       "subject": ["draw:object", "office:chart", "chart:chart"],
       "value": "charts store an embedded ODF subdocument under Object N/content.xml whose office:body/office:chart wraps chart:chart and chart:plot-area",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §3.8 Subdocuments, §10.4.6 draw:object, §11.1 chart:chart" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §3.8 office:chart, §10.4.6.2 draw:object, §11.1 chart:chart, §11.5 chart:plot-area" }],
       "confidence": "spec-stated"
     },
     {
@@ -15,7 +15,7 @@
       "kind": "behavior",
       "subject": ["chart:series", "chart:categories", "table:table"],
       "value": "series cite worksheet ranges in chart:values-cell-range-address while embedded chart subdocuments carry a fallback local table:table holding cached plot values",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.11 chart:series, §11.13 chart:categories" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.10 chart:categories, §11.12 chart:series, §19.28 chart:values-cell-range-address" }],
       "confidence": "spec-stated"
     },
     {
@@ -23,15 +23,15 @@
       "kind": "attributes",
       "subject": ["chart:axis", "style:chart-properties/@chart:reverse-direction"],
       "value": "axis dimension (x/y/z) and reversing behavior live on chart:axis and its style:chart-properties/@chart:reverse-direction boolean attribute",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.8 chart:axis, §20.47 chart:reverse-direction" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.9 chart:axis, §19.18 chart:dimension, §20.51 chart:reverse-direction" }],
       "confidence": "spec-stated"
     },
     {
       "id": "odf.chart.pieAngle",
       "kind": "attributes",
       "subject": "style:chart-properties/@chart:angle-offset",
-      "value": "pie starting angle is measured counter-clockwise in degrees starting from the positive horizontal 3-o'clock axis (so 90 corresponds to 12 o'clock)",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.11 chart:angle-offset" }],
+      "value": "pie starting angle rotates counter-clockwise from the positive 3-o'clock axis (default 90deg = 12 o'clock); sectors progress counter-clockwise unless y-axis chart:reverse-direction='true'",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.15.1 chart:circle, §20.2 chart:angle-offset, §20.51 chart:reverse-direction" }],
       "confidence": "spec-stated"
     },
     {
@@ -77,7 +77,7 @@
       "provenance": [
         {
           "spec": "OASIS-ODF-1.4",
-          "ref": "Part 3 §20.46 chart:percentage, §20.55 chart:stacked, §20.63 chart:vertical"
+          "ref": "Part 3 §20.43 chart:percentage, §20.59 chart:stacked, §20.72 chart:vertical"
         }
       ],
       "confidence": "spec-stated"
@@ -104,7 +104,7 @@
       "provenance": [
         {
           "spec": "OASIS-ODF-1.4",
-          "ref": "Part 3 §11.8 chart:axis, §19.17 chart:dimension, §20.36 chart:logarithmic, §20.38 chart:maximum, §20.39 chart:minimum"
+          "ref": "Part 3 §11.9 chart:axis, §19.13 chart:attached-axis, §19.18 chart:dimension, §20.28 chart:interval-major, §20.36 chart:logarithmic, §20.37 chart:maximum, §20.39 chart:minimum"
         }
       ],
       "confidence": "spec-stated"
@@ -121,7 +121,7 @@
       "provenance": [
         {
           "spec": "OASIS-ODF-1.4",
-          "ref": "Part 3 §11.5 chart:legend, §19.23 chart:legend-align, §19.24 chart:legend-position"
+          "ref": "Part 3 §11.4 chart:legend, §19.22 chart:legend-align, §19.23 chart:legend-position"
         }
       ],
       "confidence": "spec-stated"
@@ -138,7 +138,7 @@
       "provenance": [
         {
           "spec": "OASIS-ODF-1.4",
-          "ref": "Part 3 §11.14 chart:data-point, §11.15 chart:data-label, §20.17 chart:data-label-number"
+          "ref": "Part 3 §11.14 chart:data-point, §11.15 chart:data-label, §19.25 chart:repeated, §20.8 chart:data-label-number, §20.10 chart:data-label-symbol, §20.11 chart:data-label-text"
         }
       ],
       "confidence": "spec-stated"
@@ -153,12 +153,16 @@
           "use-zero": "plot 0 for blank cell (OOXML zero)",
           "ignore": "join line across blank cell (OOXML span)"
         },
+        "defaults": {
+          "chart:scatter": "ignore",
+          "other_classes": "leave-gap"
+        },
         "embedded_fallback": "Object N/content.xml stores a local table:table (typically table:name='local-table') using table:table-header-columns for category labels and table:table-header-rows for series titles so standalone viewers render without parent sheet evaluation"
       },
       "provenance": [
         {
           "spec": "OASIS-ODF-1.4",
-          "ref": "Part 3 §11.1 chart:chart, §20.61 chart:treat-empty-cells"
+          "ref": "Part 3 §11.1 chart:chart, §20.71 chart:treat-empty-cells"
         }
       ],
       "confidence": "spec-stated"
@@ -172,7 +176,7 @@
         "prefer local subdocument table:table cached values when parent range references are unavailable",
         "convert between ODF CCW 3-o'clock angle-offset and OOXML CW 12-o'clock firstSliceAng"
       ],
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.1, §20.11, §20.47" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.1, §20.2, §20.51" }],
       "confidence": "inferred"
     }
   ]

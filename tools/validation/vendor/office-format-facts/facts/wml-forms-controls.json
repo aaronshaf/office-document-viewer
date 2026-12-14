@@ -22,7 +22,7 @@
       "kind": "behavior",
       "subject": ["w:checkBox/w:checked", "w:checkBox/w:default"],
       "value": "explicit w:checked overrides w:default; when both are omitted, a legacy checkbox evaluates to unchecked (false)",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.8 w:checkBox" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.7 w:checkBox, §17.16.8 w:checked, §17.16.12 w:default" }],
       "confidence": "spec-stated"
     },
     {
@@ -30,7 +30,7 @@
       "kind": "behavior",
       "subject": ["w:ddList/w:result", "w:ddList/w:default", "w:ddList/w:listEntry"],
       "value": "w:result/@w:val overrides w:default/@w:val (default 0) as a zero-based index into ordered w:listEntry/@w:val items; out-of-bounds resolves to none",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.12 w:ddList" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.9 w:ddList, §17.16.11 w:default, §17.16.25 w:listEntry, §17.16.28 w:result" }],
       "confidence": "spec-stated"
     },
     {
@@ -44,7 +44,7 @@
       },
       "provenance": [
         { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.5.2 Structured Document Tags" },
-        { "spec": "MS-DOCX", "ref": "§2.5.1 CT_SdtCheckbox" },
+        { "spec": "MS-DOCX", "ref": "§2.6.1.1 w14:checkbox, §2.6.3.28 CT_SdtCheckbox" },
         { "spec": "corpus", "ref": "t29-form-controls" }
       ],
       "confidence": "spec-stated"
@@ -69,9 +69,132 @@
         "lock_modes": ["sdtLocked", "contentLocked", "sdtContentLocked", "unlocked"],
         "placeholder_flag": "w:showingPlcHdr marks w:sdtContent as prompt text rather than entered data"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.5.2.23, §17.5.2.39" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.5.2.23 w:lock, §17.5.2.39 w:showingPlcHdr, §17.18.49 ST_Lock" }],
       "confidence": "spec-stated",
       "needs": "confirm w14:checkbox glyph fallback and showingPlcHdr styling precedence in Microsoft Word"
+    },
+    {
+      "id": "wml.sdt.structuralLevels",
+      "kind": "content-model",
+      "subject": ["w:sdt", "w:sdtPr", "w:sdtEndPr", "w:sdtContent"],
+      "value": {
+        "levels": {
+          "block": "wraps block items (w:p, w:tbl, nested block w:sdt) inside w:body, w:tc, headers, footers, or comments",
+          "inline": "wraps inline run items (w:r, w:hyperlink, w:fldSimple) inside w:p",
+          "row": "wraps w:tr table rows directly inside w:tbl",
+          "cell": "wraps w:tc table cells directly inside w:tr"
+        },
+        "children": [
+          "w:sdtPr (control metadata and type)",
+          "w:sdtEndPr (optional end-character run properties)",
+          "w:sdtContent (payload matching the enclosing structural level)"
+        ]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.5.2.29–§17.5.2.38" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sdt.widgetTypesDetail",
+      "kind": "content-model",
+      "subject": [
+        "w:sdtPr/w:richText",
+        "w:sdtPr/w:text",
+        "w:sdtPr/w:date",
+        "w:sdtPr/w:dropDownList",
+        "w:sdtPr/w:comboBox",
+        "w:sdtPr/w:picture",
+        "w:sdtPr/w:docPartObj",
+        "w:sdtPr/w:group",
+        "w14:checkbox"
+      ],
+      "value": {
+        "default_type": "w:richText (implied when w:sdtPr omits all type elements)",
+        "type_details": {
+          "w:text": "plain text with optional @w:multiLine (ST_OnOff)",
+          "w:date": "@w:fullDate (xsd:dateTime) plus child w:dateFormat, w:lid, w:storeMappedDataAs, w:calendar",
+          "w:dropDownList_and_comboBox": "ordered w:listItem[@w:displayText, @w:value] choices (comboBox also permits freeform entry)",
+          "w:picture": "restricts w:sdtContent to a single inline DrawingML picture",
+          "w:docPartObj_and_docPartList": "building-block gallery picker configured via w:docPartGallery, w:docPartCategory, w:docPartUnique",
+          "w:group": "read-only grouping container allowing edits only inside nested child SDTs",
+          "w14:checkbox": "w14:checked/@w14:val state paired with w14:checkedState and w14:uncheckedState (@w14:val hex glyph code and @w14:font)"
+        }
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.5.2.5, §17.5.2.7, §17.5.2.12–§17.5.2.17, §17.5.2.21–§17.5.2.26, §17.5.2.44"
+        },
+        {
+          "spec": "MS-DOCX",
+          "ref": "§2.6.1.1 w14:checkbox, §2.6.3.28 CT_SdtCheckbox, §2.6.3.29 CT_SdtCheckboxSymbol"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sdt.metadataAndDataBinding",
+      "kind": "attributes",
+      "subject": ["w:sdtPr/w:alias", "w:sdtPr/w:tag", "w:sdtPr/w:id", "w:sdtPr/w:temporary", "w:sdtPr/w:placeholder", "w:sdtPr/w:dataBinding"],
+      "value": {
+        "metadata_elements": {
+          "w:alias/@w:val": "human-readable UI title badge",
+          "w:tag/@w:val": "application-defined developer tag string",
+          "w:temporary": "ST_OnOff removing the w:sdt wrapper once the user edits its content",
+          "w:tabIndex/@w:val": "unsigned integer focus navigation order",
+          "w:placeholder/w:docPart/@w:val": "glossary document part name supplying prompt runs when w:showingPlcHdr is active"
+        },
+        "data_binding": "w:dataBinding[@w:xpath, @w:prefixMappings, @w:storeItemID] synchronizes plain-text, date, or dropdown SDT content two-way with a node in /customXml/itemN.xml matching ds:datastoreItem/@ds:itemID"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.5.2.1, §17.5.2.6, §17.5.2.18, §17.5.2.25, §17.5.2.39–§17.5.2.43" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.ffData.textInputAndProps",
+      "kind": "content-model",
+      "subject": ["w:ffData/w:textInput", "w:textInput/w:type", "w:textInput/w:maxLength", "w:textInput/w:format", "w:ffData/w:calcOnExit", "w:checkBox/w:sizeAuto"],
+      "value": {
+        "text_types": ["regular", "number", "date", "currentTime", "currentDate", "calculated"],
+        "default_text_type": "regular",
+        "textInput_children": {
+          "w:default/@w:val": "initial string (or formula expression when type='calculated')",
+          "w:maxLength/@w:val": "positive character limit (omitted or 0 = unlimited)",
+          "w:format/@w:val": "display picture or case mask"
+        },
+        "common_ffData_children": [
+          "w:name/@w:val",
+          "w:enabled",
+          "w:calcOnExit",
+          "w:helpText[@w:type,@w:val]",
+          "w:statusText[@w:type,@w:val]",
+          "w:entryMacro",
+          "w:exitMacro"
+        ],
+        "checkbox_sizing": "w:checkBox pairs w:size/@w:val (half-points) with w:sizeAuto (default true, matching surrounding run font size)"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.16.6, §17.16.10, §17.16.14, §17.16.17, §17.16.20–§17.16.34, §17.18.28 ST_FFTextType"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.control.activeXOcx",
+      "kind": "packaging",
+      "subject": ["w:control", "w:object/w:control", "word/activeX/activeX*.xml", "ax:ocx", "word/activeX/activeX*.bin"],
+      "value": {
+        "inline_anchor": "w:control[@r:id, @w:name, @w:shapeid] sits inside w:r or w:object, linking @w:shapeid to a VML fallback picture shape rendered when COM/ActiveX execution is unavailable",
+        "xml_part": "control relationship targets word/activeX/activeX*.xml (application/vnd.ms-office.activeX+xml) rooted at ax:ocx (http://schemas.microsoft.com/office/2006/activeX) with @ax:classid, @ax:persistence ('persistPropertyBag'|'persistStream'|'persistStreamInit'|'persistStorage'), and @r:id",
+        "binary_part": "ax:ocx/@r:id (activeXControlBinary relationship) targets internal word/activeX/activeX*.bin raw persistence data"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.9 Embedded Control Persistence Part, §17.3.3.3 w:control" },
+        { "spec": "MS-OE376", "ref": "§3.4.1.1 Embedded Control Persistence Binary Data Part" }
+      ],
+      "confidence": "spec-stated"
     },
     {
       "id": "wml.formsControls.viewer",

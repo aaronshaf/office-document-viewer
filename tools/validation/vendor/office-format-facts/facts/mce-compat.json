@@ -12,7 +12,7 @@
         "scope": "applies across WordprocessingML, SpreadsheetML, PresentationML, and DrawingML XML parts"
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §7 Markup Compatibility Namespace" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §5 General Description, §7.1 Introduction" },
         { "spec": "corpus", "ref": "t28-mc-alternate-content" }
       ],
       "confidence": "spec-stated"
@@ -23,7 +23,7 @@
       "subject": ["mc:AlternateContent", "mc:Choice", "mc:Fallback"],
       "value": "container holds one or more ordered mc:Choice branches followed by at most one optional mc:Fallback branch; preprocessors select strictly the first matching branch and never merge siblings",
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §10.2 AlternateContent" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §7.5 AlternateContent Element, §9.3 Step 2" },
         { "spec": "corpus", "ref": "alloy-dup-fallback.docx" }
       ],
       "confidence": "spec-stated"
@@ -34,7 +34,7 @@
       "subject": ["mc:Choice/@Requires", "supported extension prefixes"],
       "value": "Requires holds a whitespace-delimited list of namespace prefixes; a Choice matches only when every listed prefix binds to an understood extension namespace",
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §10.2.2 Choice Element" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §7.6 Choice Element, §9.3 Step 2" },
         { "spec": "corpus", "ref": "t28-mc-alternate-content" },
         { "spec": "observation", "ref": "LibreOffice 24.2 Writer MCE importer accepts w14/wps extension prefixes cleanly" }
       ],
@@ -46,7 +46,7 @@
       "subject": "mc:Fallback",
       "value": "selected only when every preceding mc:Choice/@Requires fails the viewer's understood namespace set; absence of both matching Choice and Fallback emits nothing",
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §10.2.3 Fallback Element" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §7.7 Fallback Element, §9.3 Step 2" },
         { "spec": "corpus", "ref": "t28-mc-alternate-content" }
       ],
       "confidence": "spec-stated"
@@ -56,7 +56,7 @@
       "kind": "attributes",
       "subject": ["mc:Ignorable", "unknown namespace prefixes"],
       "value": "space-separated list of ignorable extension namespace prefixes whose elements and attributes may be stripped when not understood instead of rejecting the XML part",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §10.1.1 Ignorable Attribute" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §7.2 Ignorable Attribute, §9.2 Step 1" }],
       "confidence": "spec-stated"
     },
     {
@@ -65,7 +65,7 @@
       "subject": ["mc:ProcessContent", "mc:MustUnderstand"],
       "value": "ProcessContent names element QNames inside Ignorable namespaces whose child nodes unwrap into the parent when the outer wrapper is stripped, whereas MustUnderstand fails load if unsupported",
       "needs": "confirm mc:ProcessContent unwrap order around nested DrawingML shape wrappers in Microsoft Word",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §10.1.2 ProcessContent, §10.1.4 MustUnderstand" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §7.3 ProcessContent Attribute, §7.4 MustUnderstand Attribute, §9.4 Step 3" }],
       "confidence": "spec-stated"
     },
     {
@@ -80,7 +80,7 @@
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 3 §8.1 Scoped Attributes, §10.1.1 Ignorable Attribute"
+          "ref": "Part 3 §7.2 Ignorable Attribute, §9.2 Step 1"
         }
       ],
       "confidence": "spec-stated"
@@ -97,7 +97,7 @@
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 3 §10.1.4 MustUnderstand Attribute, §10.2 AlternateContent"
+          "ref": "Part 3 §7.4 MustUnderstand Attribute, §9.3 Step 2, §9.4 Step 3"
         }
       ],
       "confidence": "spec-stated"
@@ -115,7 +115,7 @@
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 3 §10.1.2 ProcessContent Attribute"
+          "ref": "Part 3 §7.1 Introduction, §7.3 ProcessContent Attribute, §9.2 Step 1"
         }
       ],
       "confidence": "spec-stated"
@@ -168,10 +168,10 @@
         }
       },
       "provenance": [
-        { "spec": "MS-DOCX", "ref": "§1.3, §2.1 Word Extension Namespaces" },
-        { "spec": "MS-PPTX", "ref": "§2.1 PowerPoint Extension Namespaces" },
-        { "spec": "MS-XLSX", "ref": "§2.1 SpreadsheetML Extension Namespaces" },
-        { "spec": "MS-ODRAWXML", "ref": "§2.1 Drawing Extension Namespaces" }
+        { "spec": "MS-DOCX", "ref": "§1.3, §2.5–2.10 Word Extension Namespaces" },
+        { "spec": "MS-PPTX", "ref": "§2.3–2.4 PowerPoint Extension Namespaces" },
+        { "spec": "MS-XLSX", "ref": "§2.2, §5.3–5.4 SpreadsheetML Extension Namespaces" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.3, §2.13, §2.16–2.17, §2.25 Drawing and Wordprocessing Shape Namespaces" }
       ],
       "confidence": "spec-stated"
     },
@@ -180,16 +180,21 @@
       "kind": "behavior",
       "subject": ["namespace subsumption", "mc:Choice/@Requires", "w14/w15/w16/a14/p14/x14"],
       "value": {
-        "subsumption_model": "when a newer namespace revision subsumes an older extension URI while preserving local names and semantics, MCE readers map old-namespace tokens onto the newer namespace prior to validation",
+        "subsumption_model": "ECMA-376 1st edition Part 3 §9 defined namespace subsumption, but 3rd–5th editions removed subsumption so MCE processors match exact namespace URIs only",
         "capability_gating": "Office roots declare mc:Ignorable='w14 w15 w16 ...' and wrap shapes, ink, equations, and slicer/chart extensions in mc:AlternateContent (e.g. Choice Requires='wps' vs VML w:pict Fallback); viewers must claim a prefix in Choice/@Requires only when they actually implement its rendering"
       },
       "provenance": [
         {
           "spec": "ECMA-376",
-          "edition": "5th",
-          "ref": "Part 3 §9 Namespace Subsumption, §10.2 AlternateContent"
+          "edition": "1st",
+          "ref": "Part 3 §9 Namespace Subsumption"
         },
-        { "spec": "MS-DOCX", "ref": "§2.5 Markup Compatibility Extensions" }
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 3 §7.5–7.7, §9.3 AlternateContent Processing"
+        },
+        { "spec": "MS-DOCX", "ref": "§1.3, §2.2 Markup Compatibility Extensions" }
       ],
       "confidence": "spec-stated"
     },
@@ -202,8 +207,23 @@
         "fall back to mc:Fallback cleanly when no Choice matches without double-rendering both Choice and Fallback text",
         "ignore unconsumed mc:Ignorable attributes/elements instead of throwing parse failures"
       ],
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §10 MCE Processing Model" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §7.2–7.7, §9.1–9.4 MCE Processing Model" }],
       "confidence": "inferred"
+    },
+    {
+      "id": "mce.applicationDefinedExtensionElements",
+      "kind": "behavior",
+      "subject": ["extLst", "a:ext", "p:ext", "x:ext"],
+      "value": {
+        "suspension_rule": "MCE preprocessing suspends inside elements configured as application-defined extension elements (such as OOXML extLst/ext blocks)",
+        "passthrough": "nested unknown non-ignorable elements, mc:MustUnderstand, and mc:AlternateContent inside ext pass through untouched without triggering part-level mismatch errors",
+        "deferred_evaluation": "consumers inspect or invoke MCE on an ext subtree only when they support its @uri identifier"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §8 Application-Defined Extension Elements, §9.1–9.4" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §18.2.7 ext, §19.2.1.11 ext, §20.1.2.2.14 ext" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

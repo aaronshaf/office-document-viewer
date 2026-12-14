@@ -33,7 +33,7 @@
         "behavior": "viewers drop any referenced page name missing from the deck while retaining declared order"
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.9.5 presentation:settings, §10.9.6 presentation:show" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.9.4.7 presentation:settings, §10.9.4.8 presentation:show, §19.405 presentation:name, §19.408 presentation:pages" },
         { "spec": "corpus", "ref": "p07-comments-customshow" }
       ],
       "confidence": "spec-stated"
@@ -52,7 +52,7 @@
         "selectors": ["presentation:show", "presentation:start-page"]
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.9.5, §19.393, §19.395, §19.413, §19.416" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.9.4.7, §19.392 presentation:animations, §19.397 presentation:endless, §19.400 presentation:full-screen, §19.417 presentation:show, §19.423 presentation:start-page" },
         { "spec": "corpus", "ref": "p07-comments-customshow" }
       ],
       "confidence": "spec-stated"
@@ -65,7 +65,110 @@
         "pause_unit": "ISO 8601 duration before restarting endless slide shows",
         "default_transition_on_click": "enabled"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.405 presentation:pause, §19.420" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.410 presentation:pause, §19.427 presentation:transition-on-click" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.annotationGeometryAndMeta",
+      "kind": "attributes",
+      "subject": ["draw:page/office:annotation", "@svg:x", "@svg:y", "@svg:width", "@svg:height", "dc:creator", "dc:date", "meta:date-string"],
+      "value": {
+        "position_attrs": ["svg:x", "svg:y", "svg:width", "svg:height", "draw:caption-point-x", "draw:caption-point-y", "office:display"],
+        "metadata_children": ["dc:creator", "dc:date (ISO 8601 dateTime)", "meta:date-string"],
+        "body_children": ["text:p", "text:list"],
+        "coordinate_space": "svg:x and svg:y carry physical CSS/ODF lengths (e.g. '4.2cm', '1.5in') relative to the slide top-left origin"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §4.3.2.7 dc:creator, §4.3.2.10 dc:date, §14.1 office:annotation, §19.575.13, §19.581.8" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.customShowPlaylistRules",
+      "kind": "behavior",
+      "subject": ["presentation:settings/presentation:show", "@presentation:name", "@presentation:pages", "presentation:settings/@presentation:show"],
+      "value": {
+        "required_attrs": ["presentation:name", "presentation:pages"],
+        "name_uniqueness": "each child presentation:show declares a unique @presentation:name within presentation:settings",
+        "activation": "presentation:settings/@presentation:show selects the active custom playlist by @presentation:name, allowing slide subsetting, reordering, and repeated draw:page/@draw:name entries"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §10.9.4.7, §10.9.4.8 presentation:show, §19.405 presentation:name, §19.408 presentation:pages, §19.417 presentation:show"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.settingsDefaultsAndMouse",
+      "kind": "value-space",
+      "subject": [
+        "presentation:settings",
+        "@presentation:full-screen",
+        "@presentation:endless",
+        "@presentation:animations",
+        "@presentation:transition-on-click",
+        "@presentation:force-manual",
+        "@presentation:mouse-visible",
+        "@presentation:mouse-as-pen"
+      ],
+      "value": {
+        "boolean_defaults": {
+          "presentation:full-screen": true,
+          "presentation:endless": false,
+          "presentation:force-manual": false,
+          "presentation:mouse-visible": true,
+          "presentation:mouse-as-pen": false,
+          "presentation:stay-on-top": false,
+          "presentation:start-with-navigator": false,
+          "presentation:show-end-of-presentation-slide": true
+        },
+        "enum_defaults": {
+          "presentation:animations": { "values": ["enabled", "disabled"], "default": "enabled" },
+          "presentation:transition-on-click": { "values": ["enabled", "disabled"], "default": "enabled" }
+        },
+        "mode_mapping": "full-screen='false' corresponds to OOXML p:browse windowed playback, whereas endless='true' with @presentation:pause corresponds to looping/kiosk playback"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §10.9.4.7, §19.392, §19.397, §19.399, §19.400, §19.403, §19.404, §19.418, §19.424, §19.425, §19.427"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.startPagePrecedence",
+      "kind": "behavior",
+      "subject": ["presentation:settings/@presentation:start-page", "presentation:settings/@presentation:show", "presentation:settings/@presentation:pause"],
+      "value": {
+        "start_page": "@presentation:start-page cites a draw:page/@draw:name at which linear deck playback starts (analogous to OOXML p:sldRg/@st without an upper end cap)",
+        "precedence": "when @presentation:show selects a custom show, the custom show's @presentation:pages sequence governs playlist order; @presentation:pause (xsd:duration, e.g. 'PT0S' or 'PT10S') sets the inter-loop delay when endless='true'"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.9.4.7, §19.410 presentation:pause, §19.417 presentation:show, §19.423 presentation:start-page" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.navOrderVsZIndex",
+      "kind": "attributes",
+      "subject": ["draw:page/@draw:nav-order", "draw:z-index", "draw:g"],
+      "value": {
+        "type": "IDREFS whitespace-separated shape identifier list",
+        "scope": "lists top-level shapes on draw:page (treating each draw:g group as one atomic entry) in author-defined keyboard and assistive-technology focus order",
+        "orthogonality": "draw:nav-order governs Tab focus traversal without altering visual paint order, which follows draw:z-index (or XML document order when z-index is omitted)"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.2.4 draw:page, §19.198 draw:nav-order, §19.231 draw:z-index" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.showHideShapeEffects",
+      "kind": "content-model",
+      "subject": ["presentation:animations", "presentation:show-shape", "presentation:hide-shape", "presentation:show-text", "presentation:hide-text"],
+      "value": {
+        "elements": ["presentation:show-shape", "presentation:show-text", "presentation:hide-shape", "presentation:hide-text"],
+        "target_attrs": ["draw:shape-id", "presentation:effect", "presentation:direction", "presentation:speed", "presentation:delay", "presentation:start-scale", "presentation:path-id"],
+        "coexistence": "legacy ODF presentation:animations blocks attach directly to draw:page to reveal or hide shapes during slide-show steps, whereas modern ODF 1.2–1.4 decks typically encode build steps via SMIL anim:par and anim:set visibility transitions on draw:page"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.8.1 presentation:animations, §10.8.3–§10.8.6" }],
       "confidence": "spec-stated"
     },
     {
@@ -77,7 +180,7 @@
         "split presentation:show/@presentation:pages on commas and match against draw:page/@draw:name",
         "honor presentation:settings/@presentation:show for active custom show and @presentation:endless for looping"
       ],
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.9, §14.1" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.9.4.7–§10.9.4.8, §14.1" }],
       "confidence": "inferred"
     }
   ]

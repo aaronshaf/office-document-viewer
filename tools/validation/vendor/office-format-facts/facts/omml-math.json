@@ -27,7 +27,7 @@
         "meaning": "fraction builds numerator m:num over denominator m:den; omitted m:type defaults to horizontal bar fraction"
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.1.2.36 m:f, §22.1.3.13 ST_FType" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.1.2.28 m:den, §22.1.2.36 m:f, §22.1.2.75 m:num, §22.1.2.118 m:type, §22.1.3.4 ST_FType" },
         { "spec": "corpus", "ref": "t27-math-equation" }
       ],
       "confidence": "spec-stated"
@@ -37,7 +37,7 @@
       "kind": "content-model",
       "subject": ["m:sSup", "m:sSub", "m:sSubSup", "m:nary"],
       "value": "superscript, subscript, combined sub-sup, and n-ary operator containers hold explicit m:e base plus m:sub and m:sup argument trees",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.1.2.70 m:nary, §22.1.2.95 m:sSup" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.1.2.70 m:nary, §22.1.2.101 m:sSub, §22.1.2.103 m:sSubSup, §22.1.2.105 m:sSup" }],
       "confidence": "spec-stated"
     },
     {
@@ -45,7 +45,7 @@
       "kind": "content-model",
       "subject": ["m:d", "m:dPr/m:begChr", "m:dPr/m:endChr"],
       "value": "delimiter object m:d wraps m:e arguments in begChr/endChr fences (defaulting to '(' and ')') whose nesting must remain balanced",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.1.2.24 m:d" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.1.2.10 m:begChr, §22.1.2.24 m:d, §22.1.2.31 m:dPr, §22.1.2.33 m:endChr" }],
       "confidence": "spec-stated"
     },
     {
@@ -54,7 +54,7 @@
       "subject": ["m:r", "m:t", "m:rPr/m:sty"],
       "value": "math leaf runs store tokens in m:t rather than w:t so plain Word paragraph extractors ignore unrendered equation symbols unless explicitly parsing m:oMath",
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.1.2.87 m:r, §22.1.2.104 m:t" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.1.2.87 m:r, §22.1.2.111 m:sty, §22.1.2.116 m:t" },
         { "spec": "corpus", "ref": "t27-math-equation" }
       ],
       "confidence": "spec-stated"
@@ -73,7 +73,7 @@
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 1 §22.1.2.51 m:jc, §22.1.2.77 m:oMath, §22.1.2.78 m:oMathPara, §22.1.3.10 ST_Jc"
+          "ref": "Part 1 §22.1.2.51 m:jc, §22.1.2.77 m:oMath, §22.1.2.78 m:oMathPara, §22.1.3.7 ST_Jc"
         }
       ],
       "confidence": "spec-stated"
@@ -98,7 +98,7 @@
     {
       "id": "omml.scriptVariantsAndPre",
       "kind": "content-model",
-      "subject": ["m:sSup", "m:sSub", "m:sSubSup", "m:sPre", "m:subHide", "m:supHide"],
+      "subject": ["m:sSup", "m:sSub", "m:sSubSup", "m:sPre", "m:sPrePr"],
       "value": {
         "argument_order": {
           "m:sSub": ["m:e", "m:sub"],
@@ -106,13 +106,13 @@
           "m:sSubSup": ["m:e", "m:sub", "m:sup"],
           "m:sPre": ["m:sub", "m:sup", "m:e"]
         },
-        "pre_scripts": "m:sPre attaches pre-subscript and pre-superscript to the left of base m:e; m:sPrePr supports m:subHide and m:supHide when one pre-script slot is unused"
+        "pre_scripts": "m:sPre attaches pre-subscript and pre-superscript to the left of base m:e; m:sPrePr holds only optional m:ctrlPr, so unused pre-script slots serialize as empty m:sub or m:sup elements"
       },
       "provenance": [
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 1 §22.1.2.99 m:sPre, §22.1.2.101 m:sSub, §22.1.2.103 m:sSubSup, §22.1.2.105 m:sSup"
+          "ref": "Part 1 §22.1.2.99 m:sPre, §22.1.2.100 m:sPrePr, §22.1.2.101 m:sSub, §22.1.2.103 m:sSubSup, §22.1.2.105 m:sSup"
         }
       ],
       "confidence": "spec-stated"
@@ -134,7 +134,7 @@
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 1 §22.1.2.15 m:chr, §22.1.2.56 m:limLoc, §22.1.2.70 m:nary, §22.1.3.11 ST_LimLoc"
+          "ref": "Part 1 §22.1.2.20 m:chr, §22.1.2.53 m:limLoc, §22.1.2.70 m:nary, §22.1.2.113 m:subHide, §22.1.2.115 m:supHide, §22.1.3.8 ST_LimLoc"
         }
       ],
       "confidence": "spec-stated"
@@ -146,13 +146,13 @@
       "value": {
         "grid_tree": "m:m holds optional m:mPr plus m:mr rows, each containing m:e cell expressions",
         "mcs_columns": "m:mPr/m:mcs groups m:mc column descriptors where m:mcPr/m:count repeats column count and m:mcPr/m:mcJc aligns cells ('left', 'center', 'right')",
-        "baseline_and_fences": "m:mPr/m:baseJc ('top', 'bot', or centered default) anchors the grid vertically; brackets or parentheses come from an enclosing m:d delimiter"
+        "baseline_and_fences": "m:mPr/m:baseJc ('top', 'bottom', or 'center' default per ST_YAlign) anchors the grid vertically; brackets or parentheses come from an enclosing m:d delimiter"
       },
       "provenance": [
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 1 §22.1.2.60 m:m, §22.1.2.63 m:mc, §22.1.2.66 m:mcs, §22.1.2.69 m:mr"
+          "ref": "Part 1 §22.1.2.9 m:baseJc, §22.1.2.60 m:m, §22.1.2.64 m:mc, §22.1.2.65 m:mcJc, §22.1.2.67 m:mcs, §22.1.2.69 m:mr, §22.9.2.20 ST_YAlign"
         }
       ],
       "confidence": "spec-stated"
@@ -172,7 +172,7 @@
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 1 §22.1.2.1 m:acc, §22.1.2.7 m:bar, §22.1.2.11 m:borderBox, §22.1.2.13 m:box, §22.1.2.39 m:func, §22.1.2.54 m:limLow, §22.1.2.58 m:limUpp"
+          "ref": "Part 1 §22.1.2.1 m:acc, §22.1.2.7 m:bar, §22.1.2.11 m:borderBox, §22.1.2.13 m:box, §22.1.2.39 m:func, §22.1.2.54 m:limLow, §22.1.2.56 m:limUpp, §22.1.3.13 ST_TopBot"
         }
       ],
       "confidence": "spec-stated"
@@ -195,7 +195,25 @@
         {
           "spec": "ECMA-376",
           "edition": "5th",
-          "ref": "Part 1 §22.1.2.75 m:nor, §22.1.2.91 m:rPr, §22.1.2.96 m:scr, §22.1.2.102 m:sty, §22.1.3.18 ST_Style"
+          "ref": "Part 1 §22.1.2.74 m:nor, §22.1.2.91 m:rPr, §22.1.2.94 m:scr, §22.1.2.111 m:sty, §22.1.3.9 ST_Script, §22.1.3.12 ST_Style"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.eqArr",
+      "kind": "content-model",
+      "subject": ["m:eqArr", "m:eqArrPr", "m:eqArrPr/m:baseJc", "m:e"],
+      "value": {
+        "rows": "m:eqArr stacks one or more m:e row expressions vertically for multi-line aligned equations and piecewise definitions",
+        "alignment_markers": "ampersand '&' tokens inside m:e/m:r/m:t alternate alignment Tab-like anchor points and column separators across rows",
+        "props": ["m:baseJc ('top'|'center'|'bottom')", "m:maxDist", "m:objDist", "m:rSpRule", "m:rSp"]
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §22.1.2.34 m:eqArr, §22.1.2.35 m:eqArrPr"
         }
       ],
       "confidence": "spec-stated"

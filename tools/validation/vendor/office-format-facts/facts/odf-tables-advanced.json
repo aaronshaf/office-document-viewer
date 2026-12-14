@@ -19,7 +19,7 @@
       "subject": "style:table-row-properties/@fo:keep-together",
       "value": "'always' prevents a row from splitting across page or column breaks; 'auto' allows row breaking",
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.17, §20.201 fo:keep-together" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.17 style:table-row-properties, §20.200 fo:keep-together" },
         { "spec": "corpus", "ref": "t25-advanced-tables" }
       ],
       "confidence": "spec-stated"
@@ -30,7 +30,7 @@
       "subject": ["style:row-height", "style:min-row-height"],
       "value": "style:row-height sets a fixed row height matching exact sizing, while style:min-row-height enforces a lower bound that expands for taller cell content",
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.343, §20.320" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.348 style:row-height, §20.320 style:min-row-height" },
         { "spec": "corpus", "ref": "t25-advanced-tables" }
       ],
       "confidence": "spec-stated"
@@ -40,7 +40,7 @@
       "kind": "attributes",
       "subject": ["fo:padding", "fo:padding-left", "fo:padding-right", "fo:padding-top", "fo:padding-bottom"],
       "value": "per-cell inner margins resolved directly on style:table-cell-properties without a separate table-level cell-margin container",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.18, §20.214..218" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.18 style:table-cell-properties, §20.217–20.221 fo:padding*" }],
       "confidence": "spec-stated"
     },
     {
@@ -51,16 +51,16 @@
         "values": ["collapsing", "separating"],
         "meaning": "collapsing merges adjacent cell edges into a single shared stroke; separating keeps distinct border gaps per cell"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.412 table:border-model" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.415 table:border-model" }],
       "confidence": "spec-stated"
     },
     {
       "id": "odf.tblNested",
       "kind": "content-model",
       "subject": ["table:table", "table:is-sub-table"],
-      "value": "nested tables appear as table:table children inside table:table-cell; Writer also emits LibreOffice-compatible sub-tables marked table:is-sub-table='true' or standalone nested tables",
+      "value": "nested tables appear as table:table children inside table:table-cell; standard boolean attribute table:is-sub-table (default false) selects whether outer borders merge seamlessly with the host cell",
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.1.2, §19.656" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.1.2 table:table, §19.659 table:is-sub-table" },
         { "spec": "corpus", "ref": "t25-advanced-tables" }
       ],
       "confidence": "spec-stated"
@@ -74,8 +74,77 @@
         "treat style:row-height as exact and style:min-row-height as at-least bounds",
         "resolve adjacent cell border conflicts cleanly when table:border-model is collapsing"
       ],
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.1, §17.16..17.18" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.1, §17.16–17.18" }],
       "confidence": "inferred"
+    },
+    {
+      "id": "odf.tblBorderModel.conflictAndBoxSizing",
+      "kind": "behavior",
+      "subject": "table:border-model",
+      "value": {
+        "collapsing_conflict": "wider edge stroke wins; half its stroke width sits inside each bordering cell",
+        "separating_box": "each cell renders its own interior borders independently",
+        "border_box_model": "column widths and row heights encompass border strokes and cell padding; column widths sum to table width"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.415 table:border-model" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tblRowHeight.optimalAuto",
+      "kind": "attributes",
+      "subject": ["style:use-optimal-row-height", "style:row-height", "style:min-row-height"],
+      "value": {
+        "style:row-height": "positiveLength fixed height",
+        "style:min-row-height": "nonNegativeLength floor height",
+        "style:use-optimal-row-height": "boolean enabling automatic recalculation from cell content",
+        "omitted_height": "auto-sizes to tallest cell content"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.17, §20.320, §20.348, §20.394" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tblSubTable.semantics",
+      "kind": "behavior",
+      "subject": ["table:is-sub-table", "table:table"],
+      "value": {
+        "true_constraints": "must be sole child of host table:table-cell with zero sibling blocks",
+        "true_rendering": "fills whole host cell, merges outer borders into host cell borders, ignores standalone table style",
+        "false_default": "renders nested table independently inside parent cell padding"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.1.2, §19.659 table:is-sub-table" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tblTemplate.roles",
+      "kind": "content-model",
+      "subject": ["table:table-template", "table:template-name"],
+      "value": {
+        "priority_order": [
+          "table:first-column",
+          "table:last-column",
+          "table:first-row",
+          "table:last-row",
+          "table:even-rows / table:odd-rows",
+          "table:even-columns / table:odd-columns",
+          "table:body"
+        ],
+        "table_activation": "table:template-name plus table:use-*-styles boolean toggles on table:table"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.20 table:table-template, §16.21, §19.737, §19.741–19.746" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tblPagination.breaksAndKeep",
+      "kind": "attributes",
+      "subject": ["style:may-break-between-rows", "fo:keep-with-next", "fo:break-before", "fo:break-after"],
+      "value": {
+        "parent": "style:table-properties",
+        "style:may-break-between-rows": "false forbids page breaks inside table; true permits inter-row breaks",
+        "fo:keep-with-next": ["auto", "always"],
+        "fo:break-before_after": ["auto", "column", "page"]
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.15, §20.184, §20.185, §20.201, §20.319" }],
+      "confidence": "spec-stated"
     }
   ]
 }

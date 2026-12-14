@@ -10,6 +10,12 @@
     {"id":"shade-full-identity","input":{"channel":180,"shade100k":100000},"expected":{"channel":180}},
     {"id":"shade-50pct","input":{"channel":200,"shade100k":50000},"expected":{"channel":100}},
     {"id":"grad-stop-neg-clamp","input":{"gradPos":-25},"expected":{"pos":0}},
-    {"id":"grad-stop-upper-clamp","input":{"gradPos":150000},"expected":{"pos":100000}}
+    {"id":"grad-stop-upper-clamp","input":{"gradPos":150000},"expected":{"pos":100000}},
+    {"id":"fmtscheme-idx-0-none","input":{"fmtSchemeIdx":0},"expected":{"list":"none","index":0}},
+    {"id":"fmtscheme-idx-2-fill","input":{"fmtSchemeIdx":2},"expected":{"list":"fillStyleLst","index":2}},
+    {"id":"fmtscheme-idx-1001-bgfill","input":{"fmtSchemeIdx":1001},"expected":{"list":"bgFillStyleLst","index":1}},
+    {"id":"sysclr-windowtext-fallback","input":{"sysClrVal":"windowText","lastClr":null},"expected":{"rgb":"000000"}},
+    {"id":"sysclr-window-fallback","input":{"sysClrVal":"window","lastClr":null},"expected":{"rgb":"FFFFFF"}},
+    {"id":"sysclr-lastclr-override","input":{"sysClrVal":"windowText","lastClr":"112233"},"expected":{"rgb":"112233"}}
   ]
 }

@@ -7,12 +7,12 @@
       "kind": "content-model",
       "subject": ["office:forms", "form:form", "draw:control"],
       "value": {
-        "forms_container": "office:text/office:forms/form:form",
+        "forms_container": "office:forms/form:form hosted inside office:text, draw:page, table:table, or style:master-page",
         "controls": ["form:text", "form:checkbox", "form:listbox", "form:combobox", "form:formatted-text"],
-        "binding": "draw:control/@draw:control references control form:id or xml:id"
+        "binding": "draw:control/@draw:control references control xml:id (or deprecated form:id)"
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.3.13, §13.1, §13.2" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.3.13 draw:control, §13.2 office:forms, §13.3 form:form, §19.125" },
         { "spec": "corpus", "ref": "t29-form-controls" }
       ],
       "confidence": "spec-stated"
@@ -26,7 +26,7 @@
         "default": "unchecked",
         "precedence": "form:current-state overrides default form:state; unknown applies only when form:is-tristate='true'"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.5.7, §19.267, §19.286, §19.310" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.5.17 form:checkbox, §19.261 form:current-state, §19.281 form:is-tristate, §19.307 form:state" }],
       "confidence": "spec-stated"
     },
     {
@@ -34,7 +34,7 @@
       "kind": "attributes",
       "subject": ["form:listbox", "form:option/@form:current-selected", "form:option/@form:selected"],
       "value": "form:option carries form:label and form:value; runtime form:current-selected overrides initial form:selected",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.5.12, §13.5.13" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.5.13 form:listbox, §13.5.14 form:option, §19.260 form:current-selected, §19.303 form:selected" }],
       "confidence": "spec-stated"
     },
     {
@@ -42,7 +42,7 @@
       "kind": "attributes",
       "subject": ["form:text/@form:current-value", "form:text/@form:value", "form:max-length"],
       "value": "form:current-value overrides default form:value; positive form:max-length caps character count while form:readonly and form:disabled restrict edits",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.5.2, §19.268, §19.293, §19.307" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.5.2 form:text, §19.262 form:current-value, §19.268 form:disabled, §19.288 form:max-length, §19.301 form:readonly, §19.316 form:value" }],
       "confidence": "spec-stated"
     },
     {
@@ -53,6 +53,109 @@
       "provenance": [
         { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.3.13 draw:control" },
         { "spec": "corpus", "ref": "t29-form-controls" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.forms.hostAttrsAndModes",
+      "kind": "attributes",
+      "subject": ["office:forms", "@form:apply-design-mode", "@form:automatic-focus"],
+      "value": {
+        "hosts": ["office:text (Writer)", "table:table (Calc per-sheet)", "draw:page (Impress/Draw per-slide)", "style:master-page"],
+        "defaults": {
+          "form:apply-design-mode": true,
+          "form:automatic-focus": false
+        },
+        "behavior": "apply-design-mode='false' opens forms in live interactive completion mode rather than form-editing design mode; automatic-focus='true' moves initial focus to the first tab-ordered control on load"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.2 office:forms, §19.250 form:apply-design-mode, §19.253 form:automatic-focus" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.forms.controlCatalog",
+      "kind": "content-model",
+      "subject": [
+        "form:form",
+        "form:text",
+        "form:textarea",
+        "form:formatted-text",
+        "form:checkbox",
+        "form:radio",
+        "form:listbox",
+        "form:combobox",
+        "form:button",
+        "form:value-range"
+      ],
+      "value": {
+        "text_controls": ["form:text", "form:textarea", "form:password", "form:formatted-text"],
+        "choice_controls": ["form:checkbox", "form:radio", "form:listbox", "form:combobox"],
+        "action_and_range_controls": ["form:button", "form:image", "form:image-frame", "form:file", "form:fixed-text", "form:value-range", "form:frame", "form:grid"],
+        "implementation_hint": "optional @form:control-implementation carries a namespaced toolkit identifier (e.g. 'ooo:com.sun.star.form.component.TextField') while standard consumers dispatch on the ODF element local name"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.3 form:form, §13.5.2–§13.5.18, §13.5.24, §19.258 form:control-implementation" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.forms.drawControlGeometryLink",
+      "kind": "attributes",
+      "subject": ["draw:control/@draw:control", "@xml:id", "@form:id"],
+      "value": {
+        "idref_attr": "draw:control/@draw:control (IDREF)",
+        "target_id": "xml:id on the target form:* element (paired with deprecated form:id='...' carrying the identical token for backward compatibility)",
+        "geometry_attrs": ["text:anchor-type", "svg:x", "svg:y", "svg:width", "svg:height", "draw:z-index", "draw:style-name", "draw:text-style-name"]
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.3.13 draw:control, §19.125 draw:control, §19.276 form:id, §19.920 xml:id" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.forms.radioAndComboValues",
+      "kind": "behavior",
+      "subject": ["form:radio", "form:combobox", "form:item", "@form:current-selected", "@form:selected", "@form:current-value", "@form:value"],
+      "value": {
+        "radio_grouping": "sibling form:radio controls sharing the same @form:name form a mutually exclusive group; boolean @form:current-selected overrides initial @form:selected (default false), while @form:value holds the submitted option token",
+        "combobox_model": "form:combobox stores freeform or chosen text in @form:current-value (overriding @form:value) and lists suggestion entries via child form:item/@form:label (distinct from form:listbox/form:option)"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §13.5.11 form:combobox, §13.5.12 form:item, §13.5.18 form:radio, §19.260, §19.262, §19.303, §19.316"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.forms.tabOrderAndPrintFlags",
+      "kind": "attributes",
+      "subject": ["@form:tab-index", "@form:tab-stop", "@form:printable", "@form:readonly", "@form:disabled"],
+      "value": {
+        "defaults": {
+          "form:tab-index": 0,
+          "form:tab-stop": true,
+          "form:printable": true,
+          "form:readonly": false,
+          "form:disabled": false
+        },
+        "print_rule": "viewers rendering print or PDF output omit draw:control widgets whose linked form:* control sets form:printable='false'"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §19.268 form:disabled, §19.299 form:printable, §19.301 form:readonly, §19.310 form:tab-index, §19.311 form:tab-stop"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.forms.inlineTextInputAndContentControls",
+      "kind": "content-model",
+      "subject": ["text:text-input", "loext:content-control", "loext:list-item"],
+      "value": {
+        "normative_text_input": "text:text-input[@text:description] embeds a lightweight inline fill-in prompt directly inside text:p (displaying its element text content without office:forms or draw:control)",
+        "loext_content_control": "LibreOffice Writer maps inline OOXML w:sdt controls to loext:content-control (urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0) inside text:p with @loext:alias, @loext:tag, @loext:id, @loext:showing-place-holder, @loext:plain-text, @loext:checkbox/@loext:checked, @loext:date/@loext:date-format, and child loext:list-item[@loext:display-text,@loext:value]"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.4.15 text:text-input" },
+        { "spec": "LibreOffice-ODF-extensions", "ref": "Writer inline loext:content-control and loext:list-item" }
       ],
       "confidence": "spec-stated"
     },

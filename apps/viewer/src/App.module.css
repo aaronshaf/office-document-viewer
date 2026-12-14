@@ -2940,3 +2940,144 @@ button[data-integrity-grade='degraded'] .integrityDot {
     max-width: none;
   }
 }
+
+/* ---------- Password dialog ---------- */
+
+.passwordDialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 24px 56px rgb(16 24 40 / 0.24);
+  width: min(440px, calc(100vw - 32px));
+}
+
+.passwordDialog::backdrop {
+  background: rgb(16 24 40 / 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.passwordDialogInner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+}
+
+.passwordDialogTitle {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.passwordDialogText {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.passwordLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.passwordInput {
+  font: inherit;
+  font-weight: 400;
+  /* 16px keeps iOS Safari from zooming the page on focus. */
+  font-size: 16px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+}
+
+.passwordInput:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.passwordInput[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.passwordError {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  font-size: 0.875rem;
+}
+
+.passwordActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.passwordSubmit:not(:disabled) {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+/* ---------- Presentation playback ---------- */
+
+.showSelect {
+  font: inherit;
+  font-size: 0.85rem;
+  min-height: 32px;
+  max-width: 200px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.stepBadge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #3d4f63;
+  background: #1a2430;
+  color: #cfe2f7;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.presentationNextPreview {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid #3d4f63;
+  font-size: 0.8rem;
+  color: #b4c2d1;
+}
+
+.presentationNextPreview span {
+  font-weight: 600;
+  color: #e8edf2;
+}
+
+:global([data-odv-build-hidden='true']) {
+  opacity: 0 !important;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .stepBadge,
+  .presentationNextPreview {
+    border-color: CanvasText;
+    color: CanvasText;
+    background: Canvas;
+  }
+}

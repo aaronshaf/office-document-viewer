@@ -75,8 +75,8 @@ describe('visual & page-count parity report', () => {
   const tools: VisualTools = { soffice: null, pdfinfo: false, pdftoppm: false };
   const structure = { headings: 1, tables: 0, figures: 0, equations: 0, words: 100 };
 
-  it('exposes the curated six-document flagship set', () => {
-    expect(VISUAL_DOCUMENTS).toHaveLength(6);
+  it('exposes the curated eight-document flagship set', () => {
+    expect(VISUAL_DOCUMENTS.length).toBeGreaterThanOrEqual(8);
     expect(VISUAL_DOCUMENTS).toContain('academic/oxpt-hebrew-01.docx');
   });
 

@@ -16,7 +16,7 @@
       "kind": "content-model",
       "subject": ["draw:custom-shape", "draw:enhanced-geometry"],
       "value": "parametric drawing shapes embed draw:enhanced-geometry (@draw:type, @svg:viewBox, @draw:modifiers) plus inline text:p labels inside draw:custom-shape",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.6 draw:custom-shape, §10.6.2 draw:enhanced-geometry" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.6.1 draw:custom-shape, §10.6.2 draw:enhanced-geometry" }],
       "confidence": "spec-stated"
     },
     {
@@ -59,13 +59,13 @@
           "draw:modifiers": "space-separated numbers referenced as $0, $1, ...",
           "draw:text-areas": "inscribed text box bounds in viewBox units"
         },
-        "path_commands": ["M", "L", "C", "Q", "A", "B", "W", "V", "T", "U", "Z", "N", "F", "S"],
+        "path_commands": ["M", "L", "C", "Q", "A", "B", "G", "W", "V", "T", "U", "X", "Y", "Z", "N", "F", "S"],
         "equations": "child draw:equation (@draw:name='f0', @draw:formula='...') computes trig/if/min/max expressions over $n and built-ins (width, height, logwidth, logheight), referenced as ?f0 in paths"
       },
       "provenance": [
         {
           "spec": "OASIS-ODF-1.4",
-          "ref": "Part 3 §10.6.2 draw:enhanced-geometry, §10.6.3 draw:equation, §19.145 draw:enhanced-path, §19.200 draw:modifiers"
+          "ref": "Part 3 §10.2.5 draw:equation, §10.6.2 draw:enhanced-geometry, §19.145 draw:enhanced-path, §19.196 draw:modifiers, §19.220 draw:text-areas"
         }
       ],
       "confidence": "spec-stated"
@@ -126,7 +126,7 @@
       "provenance": [
         {
           "spec": "OASIS-ODF-1.4",
-          "ref": "Part 3 §20.175 draw:textarea-horizontal-align, §20.176 draw:textarea-vertical-align, §20.217 fo:padding, §20.230 fo:wrap-option"
+          "ref": "Part 3 §20.173 draw:textarea-horizontal-align, §20.174 draw:textarea-vertical-align, §20.217 fo:padding, §20.230 fo:wrap-option"
         }
       ],
       "confidence": "spec-stated"
@@ -144,12 +144,12 @@
       "value": {
         "shadow_toggle": ["visible", "hidden"],
         "offset_and_color": "@draw:shadow-offset-x and @draw:shadow-offset-y give signed Cartesian lengths (+X right, +Y down), @draw:shadow-color sets #RRGGBB color, and @draw:shadow-opacity sets 0%..100% opacity",
-        "blur_note": "core ODF 1.3 omits shadow blur radius, which LibreOffice stores in loext:shadow-blur"
+        "blur_note": "core ODF 1.3/1.4 omits shadow blur radius, which LibreOffice stores in loext:shadow-blur"
       },
       "provenance": [
         {
           "spec": "OASIS-ODF-1.4",
-          "ref": "Part 3 §20.159 draw:shadow, §20.160 draw:shadow-color, §20.161 draw:shadow-offset-x, §20.162 draw:shadow-offset-y, §20.163 draw:shadow-opacity"
+          "ref": "Part 3 §20.158 draw:shadow, §20.159 draw:shadow-color, §20.160 draw:shadow-offset-x, §20.161 draw:shadow-offset-y, §20.162 draw:shadow-opacity"
         },
         { "spec": "LibreOffice-ODF-extensions", "ref": "loext:shadow-blur" }
       ],

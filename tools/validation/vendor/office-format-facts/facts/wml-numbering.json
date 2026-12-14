@@ -7,7 +7,7 @@
       "kind": "packaging",
       "subject": "/word/numbering.xml",
       "value": "optional package part listing abstract numbering definitions and concrete numbering instances",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §11.3.11, §17.9 Numbering Definitions part" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §11.3.11 Numbering Definitions Part, §17.9.16 w:numbering" }],
       "confidence": "spec-stated"
     },
     {
@@ -16,9 +16,11 @@
       "subject": "w:abstractNum",
       "value": {
         "attrs": { "w:abstractNumId": "decimal identifier unique within part" },
-        "includes": ["w:lvl", "w:multiLevelType", "w:nsid", "w:tmpl"]
+        "includes": ["w:nsid", "w:multiLevelType", "w:tmpl", "w:name", "w:styleLink", "w:numStyleLink", "w:lvl"],
+        "multiLevelType_values": ["singleLevel", "multilevel", "hybridMultilevel"],
+        "max_levels": 9
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9 CT_AbstractNum" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9.1 CT_AbstractNum, §17.9.12, §17.18.58 ST_MultiLevelType" }],
       "confidence": "spec-stated"
     },
     {
@@ -30,7 +32,7 @@
         "type": "0-based level index",
         "max_typical": 8
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9 CT_Lvl/@w:ilvl" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9.6 CT_Lvl/@w:ilvl" }],
       "confidence": "spec-stated"
     },
     {
@@ -41,7 +43,7 @@
         "attrs": { "w:numId": "decimal identifier referenced from w:numId on paragraphs" },
         "includes": ["w:abstractNumId", "w:lvlOverride"]
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9 CT_Num" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9.15 CT_Num, §17.9.2 w:abstractNumId" }],
       "confidence": "spec-stated"
     },
     {
@@ -56,7 +58,7 @@
         ],
         "effect": "selects numbering instance and level for the paragraph"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9 CT_NumPr" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.19, §17.9.3 w:ilvl, §17.9.18 w:numId (CT_NumPr)" }],
       "confidence": "spec-stated"
     },
     {
@@ -68,7 +70,7 @@
         "attrs": { "w:ilvl": "level being overridden" },
         "includes": ["w:startOverride", "w:lvl"]
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9 CT_NumLvl" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9.8 CT_NumLvl, §17.9.26 w:startOverride" }],
       "confidence": "spec-stated"
     },
     {
@@ -98,7 +100,7 @@
         "type": "integer 0..9 (1-based level number or 0)",
         "effect": "on level L (w:lvl), w:val is a 1-based level number (1..9) whose occurrence restarts this level L, or 0 to disable automatic restart"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9 CT_DecimalNumber (w:lvlRestart)" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9.10 w:lvlRestart" }],
       "confidence": "spec-stated"
     },
     {
@@ -113,9 +115,38 @@
       },
       "note": "list numbering restarts instead use w:lvlOverride/w:startOverride or w:lvlRestart",
       "viewer_relevance": "do not expect w:numRestart in w:pPr/w:numPr; use w:lvlOverride/w:startOverride or w:lvlRestart for list restarts",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.11 CT_NumRestart, ST_RestartNumber" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.11.19 CT_NumRestart, §17.18.74 ST_RestartNumber" }],
       "confidence": "spec-stated",
       "needs": "confirm footnote/endnote boundary restart behavior in Microsoft Word"
+    },
+    {
+      "id": "wml.lvl.format",
+      "kind": "content-model",
+      "subject": ["w:numFmt", "w:lvlText", "w:suff", "w:isLgl", "w:lvlJc"],
+      "value": {
+        "parent": "w:lvl",
+        "w:numFmt": "ST_NumberFormat token (decimal, lowerLetter, upperLetter, lowerRoman, upperRoman, ordinal, bullet, none, ...)",
+        "w:lvlText": "pattern string interpolating 1-based %1..%9 counters (optional @w:null='1' marks empty label)",
+        "w:suff": ["tab", "space", "nothing"],
+        "suff_default": "tab",
+        "w:isLgl": "on-off forcing Arabic decimal digits for outer %k placeholders",
+        "w:lvlJc": "alignment of label relative to paragraph indent"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9.4, §17.9.7, §17.9.11, §17.9.17, §17.9.28, §17.18.46, §17.18.59" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.numPr.zeroAndStyleLinks",
+      "kind": "behavior",
+      "subject": ["w:numPr/w:numId", "w:lvl/w:pStyle", "w:styleLink", "w:numStyleLink"],
+      "value": {
+        "cancel_numId": 0,
+        "omitted_ilvl_default": 0,
+        "cancel_rule": "w:numId/@w:val='0' removes inherited paragraph-style numbering",
+        "style_links": "w:lvl/w:pStyle binds a paragraph style to a level; w:styleLink and w:numStyleLink delegate definitions through numbering styles"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9.3, §17.9.18, §17.9.21, §17.9.23, §17.9.27" }],
+      "confidence": "spec-stated"
     },
     {
       "id": "wml.numbering.viewer",

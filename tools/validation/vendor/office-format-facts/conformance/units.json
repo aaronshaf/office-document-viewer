@@ -8,6 +8,11 @@
     {"id":"twips-30","input":{"twips":30},"expected":{"points":1.5}},
     {"id":"onoff-true","input":{"token":"on"},"expected":{"bool":true}},
     {"id":"onoff-false","input":{"token":"off"},"expected":{"bool":false}},
-    {"id":"onoff-invalid","input":{"token":"maybe"},"expected":{"bool":null}}
+    {"id":"onoff-invalid","input":{"token":"maybe"},"expected":{"bool":null}},
+    {"id":"dml-angle-90deg","input":{"dmlAngle":5400000},"expected":{"degrees":90}},
+    {"id":"dml-fixed-pct-50","input":{"dmlFixedPct":50000},"expected":{"percent":50}},
+    {"id":"wml-tbl-width-pct-5000","input":{"wmlTblWidthType":"pct","wmlTblW":5000},"expected":{"unit":"percent","value":100}},
+    {"id":"wml-tbl-width-dxa-240","input":{"wmlTblWidthType":"dxa","wmlTblW":240},"expected":{"unit":"points","value":12}},
+    {"id":"odf-rel-star-1-of-4","input":{"starWeight":1,"starTotal":4},"expected":{"percent":25}}
   ]
 }

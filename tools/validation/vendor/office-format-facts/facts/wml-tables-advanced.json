@@ -8,9 +8,23 @@
       "subject": "w:tblLook",
       "value": {
         "attrs": ["w:firstRow", "w:lastRow", "w:firstColumn", "w:lastColumn", "w:noHBand", "w:noVBand"],
-        "legacy_bitmask": "w:val hex bitmask mapped onto the explicit on/off boolean attributes in modern markup"
+        "legacy_bitmask": "w:val hex bitmask mapped onto the explicit on/off boolean attributes in modern markup",
+        "bitmask_hex": {
+          "firstRow": "0x0020",
+          "lastRow": "0x0040",
+          "firstColumn": "0x0080",
+          "lastColumn": "0x0100",
+          "noHBand": "0x0200",
+          "noVBand": "0x0400"
+        },
+        "omitted_default_spec": "0x0000 (row and column banding enabled)",
+        "omitted_default_word": "0x04A0 (firstRow, firstColumn, noVBand)",
+        "precedence": "explicit on/off attributes supersede Transitional @w:val hex bitmask"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.55 CT_TblLook" }],
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.54–§17.4.55 CT_TblLook" },
+        { "spec": "MS-OI29500", "ref": "§2.1.159–§2.1.160 tblLook bitmask and defaults" }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -19,7 +33,7 @@
       "subject": ["w:tblBorders", "w:tcBorders"],
       "value": "cell-level w:tcBorders overrides table-level outer borders (top/bottom/left/right) and interior grid borders (insideH/insideV); w:val='nil' clears an inherited table stroke",
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.39, §17.4.66" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.38 w:tblBorders, §17.4.39 w:tblPrEx/w:tblBorders, §17.4.66 w:tcBorders" },
         { "spec": "corpus", "ref": "t25-advanced-tables" }
       ],
       "confidence": "spec-stated"
@@ -40,12 +54,11 @@
       "kind": "behavior",
       "subject": "w:trPr/w:tblHeader",
       "value": "contiguous rows starting at row 0 marked with w:tblHeader repeat at the top of each continuation page when the table spans pages; non-leading rows marked tblHeader are ignored",
-      "needs": "confirm non-contiguous tblHeader handling in Microsoft Word",
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.50 w:tblHeader" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.49 w:tblHeader" },
         { "spec": "corpus", "ref": "t25-advanced-tables" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "wml.trPr.trHeight",
@@ -59,7 +72,7 @@
         "meaning": "auto sizes from cell content; atLeast takes max(val, content); exact fixes height at val and clips overflow"
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.80, §17.18.41 ST_HeightRule" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.80 w:trHeight, §17.18.37 ST_HeightRule" },
         { "spec": "corpus", "ref": "t25-advanced-tables" }
       ],
       "confidence": "spec-stated"
@@ -69,18 +82,98 @@
       "kind": "attributes",
       "subject": ["w:tblCellMar", "w:tcMar"],
       "value": "cell-level w:tcMar edges override table-level w:tblCellMar padding; lengths are specified in dxa twips per edge",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.41, §17.4.68" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.41–§17.4.42 w:tblCellMar, §17.4.68 w:tcMar" }],
       "confidence": "spec-stated"
     },
     {
       "id": "wml.tbl.nested",
       "kind": "content-model",
       "subject": "w:tc/w:tbl",
-      "value": "nested tables live directly inside parent w:tc cells, lay out within parent inner width, and are followed by a sibling w:p inside the parent cell",
+      "value": "nested w:tbl blocks sit directly inside parent w:tc, size within parent inner cell width, and require a trailing sibling w:p (commonly empty <w:p/>) before </w:tc> in Word",
       "provenance": [
         { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.65 CT_Tc" },
+        { "spec": "MS-OI29500", "ref": "§2.1.168 CT_Tc block content" },
         { "spec": "corpus", "ref": "t25-advanced-tables" }
       ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.tblStyle.banding",
+      "kind": "content-model",
+      "subject": ["w:tblStyle", "w:tblStylePr", "w:tblStyleRowBandSize", "w:tblStyleColBandSize"],
+      "value": {
+        "style_ref": "w:tblPr/w:tblStyle/@w:val targeting w:style[@w:type='table']",
+        "override_types": [
+          "wholeTable", "firstRow", "lastRow", "firstCol", "lastCol",
+          "band1Vert", "band2Vert", "band1Horz", "band2Horz",
+          "neCell", "nwCell", "seCell", "swCell"
+        ],
+        "row_band_size": "w:tblStyleRowBandSize/@w:val rows per stripe (default 1)",
+        "col_band_size": "w:tblStyleColBandSize/@w:val columns per stripe (default 1)"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.62, §17.7.6.5–§17.7.6.7, §17.18.89 ST_TblStyleOverrideType" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.tbl.cnfStyle",
+      "kind": "attributes",
+      "subject": ["w:trPr/w:cnfStyle", "w:tcPr/w:cnfStyle"],
+      "value": {
+        "flags": [
+          "firstRow", "lastRow", "firstColumn", "lastColumn",
+          "oddVBand", "evenVBand", "oddHBand", "evenHBand",
+          "firstRowFirstColumn", "firstRowLastColumn", "lastRowFirstColumn", "lastRowLastColumn"
+        ],
+        "legacy_val": "Transitional 12-character '0'/'1' bitstring @w:val superseded when boolean attributes appear"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.7–§17.4.8 CT_Cnf" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.tblLayout.mode",
+      "kind": "value-space",
+      "subject": "w:tblLayout",
+      "value": {
+        "parent": ["w:tblPr", "w:tblPrEx"],
+        "attr": "w:type",
+        "values": ["fixed", "autofit"],
+        "default": "autofit",
+        "fixed_rule": "locks column widths from w:tblGrid and w:tcW without expanding for wide cell text",
+        "autofit_rule": "resizes columns dynamically from cell min/max content metrics within w:tblW"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.52–§17.4.53, §17.18.87 ST_TblLayoutType" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.tblpPr.floating",
+      "kind": "attributes",
+      "subject": ["w:tblpPr", "w:tblOverlap"],
+      "value": {
+        "anchors": {
+          "w:horzAnchor": ["text", "margin", "page"],
+          "w:vertAnchor": ["text", "margin", "page"]
+        },
+        "coordinates": {
+          "numeric_twips": ["w:tblpX", "w:tblpY"],
+          "relative_align": ["w:tblpXSpec", "w:tblpYSpec"]
+        },
+        "wrap_distances_twips": ["w:leftFromText", "w:rightFromText", "w:topFromText", "w:bottomFromText"],
+        "w:tblOverlap": ["never", "overlap"]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.56–§17.4.57, §17.18.35 ST_HAnchor, §17.18.88 ST_TblOverlap, §17.18.100 ST_VAnchor" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.tcPr.fitAndWrap",
+      "kind": "attributes",
+      "subject": ["w:tcFitText", "w:noWrap", "w:hideMark"],
+      "value": {
+        "parent": "w:tcPr",
+        "w:tcFitText": "on-off scaling horizontal glyph advance/spacing so cell text fits single-line cell width",
+        "w:noWrap": "on-off disabling automatic word wrapping inside the cell",
+        "w:hideMark": "on-off excluding trailing empty cell paragraph mark height from row height"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.21, §17.4.29, §17.4.67" }],
       "confidence": "spec-stated"
     },
     {

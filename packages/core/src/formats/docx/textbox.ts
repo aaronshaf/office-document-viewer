@@ -1,7 +1,7 @@
 import type { BlockNode, BorderEdge, BoxBorders, BoxSpacingPt, ImageNode, ParagraphBlock, TextboxFrameStyle } from '../../ir/types.js';
 import { sanitizeCssColor } from '../../security/sanitize.js';
 import { NS } from '../../xml/namespaces.js';
-import { childElements, findDescendant, firstChild, getAttr, type XmlElement } from '../../xml/parser.js';
+import { childElements, firstChild, getAttr, type XmlElement } from '../../xml/parser.js';
 import { emuToPt } from '../ooxml/units.js';
 import { wChild } from '../ooxml/wml.js';
 import { parseColorChild, parseLineStroke, parseLineStyle, parseSolidFill } from '../pptx/shapes.js';
@@ -305,8 +305,8 @@ function vmlLengthPt(raw: string | undefined): number | undefined {
 
 const vmlOff = (v: string | undefined): boolean => v !== undefined && ['f', 'false', '0'].includes(v.trim().toLowerCase());
 
-/** Visual frame of the VML shape (`v:shape` / `v:rect` / `v:roundrect`) that hosts a `v:textbox`. */
-function parseVmlFrame(shape: XmlElement): FrameProps | undefined {
+/** Visual frame of the VML shape (`v:shape`, `v:rect`, `v:roundrect`, `v:oval`, `v:group`, `v:line`, …) that hosts a `v:textbox`. */
+function parseVmlFrame(shape: XmlElement, textbox?: XmlElement): FrameProps | undefined {
   const frame: { -readonly [K in keyof FrameProps]: FrameProps[K] } = {};
   if (!vmlOff(getAttr(shape, null, 'filled'))) {
     const fill = vmlColor(getAttr(shape, null, 'fillcolor'));
@@ -320,18 +320,23 @@ function parseVmlFrame(shape: XmlElement): FrameProps | undefined {
     }
   }
   if (shape.localName === 'roundrect') frame.borderRadiusPt = ROUND_RECT_RADIUS_PT;
-  return Object.keys(frame).length > 0 ? frame : undefined;
-}
-
-/** The VML shape element that directly contains `textbox`, searching `pict`'s subtree. */
-function findVmlHost(root: XmlElement, textbox: XmlElement): XmlElement | undefined {
-  for (const child of root.children) {
-    if (child.type !== 'element') continue;
-    if (child === textbox && root.ns === NS.v) return root;
-    const found = findVmlHost(child, textbox);
-    if (found !== undefined) return found;
+  const insetRaw = textbox === undefined ? undefined : getAttr(textbox, null, 'inset');
+  if (insetRaw !== undefined) {
+    const parts = insetRaw.split(',');
+    const l = vmlLengthPt(parts[0]);
+    const t = vmlLengthPt(parts[1]);
+    const r = vmlLengthPt(parts[2]);
+    const b = vmlLengthPt(parts[3]);
+    if (l !== undefined || t !== undefined || r !== undefined || b !== undefined) {
+      frame.paddingPt = {
+        top: t ?? 3.6,
+        right: r ?? 7.2,
+        bottom: b ?? 3.6,
+        left: l ?? 7.2,
+      };
+    }
   }
-  return undefined;
+  return Object.keys(frame).length > 0 ? frame : undefined;
 }
 
 interface GroupScale {
@@ -428,14 +433,32 @@ export function hoistWpsTextboxFromDrawing(drawing: XmlElement, ctx: DocxContext
   return hoistWpsShapesFromDrawing(drawing, ctx);
 }
 
-/** Hoists `v:textbox/w:txbxContent` if present; returns whether any text box content was found. */
+/** Hoists every `v:textbox/w:txbxContent` inside `pict` (across all VML shapes/groups); returns whether any text box content was found. */
 export function hoistVmlTextboxFromPict(pict: XmlElement, ctx: DocxContext): boolean {
-  const textbox = findDescendant(pict, NS.v, 'textbox');
-  if (textbox === undefined) return false;
-  const content = firstChild(textbox, NS.w, 'txbxContent');
-  if (content === undefined) return false;
-  const host = findVmlHost(pict, textbox);
-  const frame = host === undefined || !['shape', 'rect', 'roundrect'].includes(host.localName) ? undefined : parseVmlFrame(host);
-  hoistTxbxContent(content, ctx, frame === undefined ? undefined : { frame });
-  return true;
+  let found = false;
+
+  const walk = (el: XmlElement, host: XmlElement | undefined): void => {
+    for (const child of el.children) {
+      if (child.type !== 'element') continue;
+      if (child.ns === NS.mc && child.localName === 'AlternateContent') {
+        const branch = pickAlternateContent(child);
+        if (branch !== undefined) walk(branch, host);
+        continue;
+      }
+      if (child.ns === NS.v && child.localName === 'textbox') {
+        const content = firstChild(child, NS.w, 'txbxContent');
+        if (content !== undefined) {
+          found = true;
+          const frame = host === undefined ? undefined : parseVmlFrame(host, child);
+          hoistTxbxContent(content, ctx, frame === undefined ? undefined : { frame });
+        }
+        continue;
+      }
+      const nextHost = child.ns === NS.v ? child : host;
+      walk(child, nextHost);
+    }
+  };
+
+  walk(pict, undefined);
+  return found;
 }

@@ -90,6 +90,10 @@ importers:
 
   packages/wasm-crypto: {}
 
+  packages/wasm-media: {}
+
+  packages/wasm-shaper: {}
+
   tools/validation:
     dependencies:
       '@office-document-viewer/core':

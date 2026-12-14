@@ -196,7 +196,11 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
               inner = _exhaustive;
             }
           }
-          return `<div class="odv-slide-element${extraClass}" data-element-id="${escapeAttr(el.id)}"${styleAttr(pos)}>${inner}</div>`;
+          const jumpAttr =
+            el.slideJumpIndex !== undefined
+              ? ` data-slide-jump="${el.slideJumpIndex}" role="button" tabindex="0"`
+              : '';
+          return `<div class="odv-slide-element${extraClass}${el.slideJumpIndex !== undefined ? ' odv-slide-jumpable' : ''}" data-element-id="${escapeAttr(el.id)}"${jumpAttr}${styleAttr(pos)}>${inner}</div>`;
         })
         .join('');
       const bg = slide.backgroundColor !== undefined ? slide.backgroundColor : undefined;

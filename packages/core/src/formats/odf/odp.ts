@@ -9,6 +9,7 @@ import type {
   PresentationCustomShow,
   PresentationIR,
   PresentationShowSettings,
+  SlideAnimationStep,
   SlideComment,
   SlideElement,
   SlideNode,
@@ -40,6 +41,7 @@ const MAX_SLIDES = 5000;
 const MAX_ELEMENTS_PER_SLIDE = 5000;
 /** SMIL-compatible namespace carrying `smil:type` on drawing-page properties (slide transitions). */
 const SMIL_NS = 'urn:oasis:names:tc:opendocument:xmlns:smil-compatible:1.0';
+const ANIM_NS = 'urn:oasis:names:tc:opendocument:xmlns:animation:1.0';
 /** `style:graphic-properties` default stroke width (0.75pt) when none is declared. */
 const DEFAULT_STROKE_PT = 0.75;
 
@@ -143,22 +145,29 @@ export function parseOdpArchive(archive: Archive, options: ParseOptions = {}): P
 
   // ---- slides -------------------------------------------------------------
   const slides: SlideNode[] = [];
+  const cappedPages = pages.slice(0, MAX_SLIDES);
+  const slideNameToIndex = new Map<string, number>();
+  for (let i = 0; i < cappedPages.length; i++) {
+    const name = dr(cappedPages[i]!, 'name');
+    if (name !== undefined && name !== '') slideNameToIndex.set(name, i);
+  }
+  const slideEnvBase = {
+    headerDecls,
+    footerDecls,
+    dateTimeDecls,
+    presLayouts,
+    layerDisplay,
+    graphic,
+    slideWidthPt,
+    slideHeightPt,
+    slideNameToIndex,
+    slideCount: cappedPages.length,
+  };
   if (pages.length > MAX_SLIDES) {
     diag.warn('SLIDE_LIMIT', 'content.xml', `Presentation has ${pages.length} slides; only the first ${MAX_SLIDES} are read`);
   }
-  for (const page of pages.slice(0, MAX_SLIDES)) {
-    slides.push(
-      parseSlide(page, slides.length, ctx, pageProps, masters, {
-        headerDecls,
-        footerDecls,
-        dateTimeDecls,
-        presLayouts,
-        layerDisplay,
-        graphic,
-        slideWidthPt,
-        slideHeightPt,
-      }),
-    );
+  for (const page of cappedPages) {
+    slides.push(parseSlide(page, slides.length, ctx, pageProps, masters, slideEnvBase));
   }
   const { customShows, showSettings } = parseShows(presentation, pages.slice(0, MAX_SLIDES), slides.length);
 
@@ -237,6 +246,51 @@ interface SlideParseEnv {
   readonly graphic: GraphicStyleTable;
   readonly slideWidthPt: number;
   readonly slideHeightPt: number;
+  readonly slideNameToIndex: ReadonlyMap<string, number>;
+  readonly slideCount: number;
+}
+
+function resolveOdpSlideJump(
+  actionRaw: string | undefined,
+  href: string | undefined,
+  slideIndex: number,
+  env: SlideParseEnv,
+): number | undefined {
+  const action = actionRaw?.toLowerCase();
+  if (action === 'next-page' && slideIndex + 1 < env.slideCount) return slideIndex + 1;
+  if (action === 'previous-page' && slideIndex > 0) return slideIndex - 1;
+  if (action === 'first-page' && env.slideCount > 0) return 0;
+  if (action === 'last-page' && env.slideCount > 0) return env.slideCount - 1;
+  if (action === 'show' && href !== undefined && href.startsWith('#')) {
+    const idx = env.slideNameToIndex.get(href.slice(1));
+    if (idx !== undefined) return idx;
+  }
+  return undefined;
+}
+
+function parseOdpAnimationSteps(page: XmlElement): readonly SlideAnimationStep[] | undefined {
+  const steps: SlideAnimationStep[] = [];
+  const stack: XmlElement[] = [page];
+  while (stack.length > 0) {
+    const el = stack.pop() as XmlElement;
+    if (el.ns === ANIM_NS && el.localName === 'par' && pres(el, 'node-type') === 'on-click') {
+      const target = getAttr(el, SMIL_NS, 'targetElement');
+      if (target !== undefined && target !== '') steps.push({ elementIds: [target], trigger: 'click' });
+    }
+    for (const child of el.children) {
+      if (child.type === 'element') stack.push(child);
+    }
+  }
+  return steps.length > 0 ? steps : undefined;
+}
+
+function slideJumpFromEventListeners(container: XmlElement, slideIndex: number, env: SlideParseEnv): number | undefined {
+  for (const listener of childElements(container, ODF_NS.presentation, 'event-listener')) {
+    const href = getAttr(listener, ODF_NS.xlink, 'href');
+    const jump = resolveOdpSlideJump(pres(listener, 'action'), href, slideIndex, env);
+    if (jump !== undefined) return jump;
+  }
+  return undefined;
 }
 
 /** Raw `style:graphic-properties` of a `graphic` style; resolved per connector. */
@@ -848,8 +902,10 @@ function parseSlide(
       const content = parseFrameContent(el, ctx, presStyleName, masterName, cls === 'outline');
       if (content === undefined) continue;
       z++;
+      const drawId = dr(el, 'id');
+      const slideJumpIndex = slideJumpFromEventListeners(el, index, env);
       elements.push({
-        id: `slide${index + 1}-el${elements.length + 1}`,
+        id: drawId !== undefined && drawId !== '' ? drawId : `slide${index + 1}-el${elements.length + 1}`,
         xPt,
         yPt,
         widthPt,
@@ -857,6 +913,7 @@ function parseSlide(
         ...(xf.rotationDeg !== undefined ? { rotationDeg: xf.rotationDeg } : {}),
         zIndex,
         ...(shadowCss !== undefined ? { shadowCss } : {}),
+        ...(slideJumpIndex !== undefined ? { slideJumpIndex } : {}),
         content,
       });
       if (titleText === undefined && cls === 'title' && content.type === 'text') {
@@ -922,6 +979,7 @@ function parseSlide(
 
   const comments = parseAnnotations(page, index);
   const transition = pageStyle?.transition;
+  const animationSteps = parseOdpAnimationSteps(page);
 
   return {
     index,
@@ -934,6 +992,7 @@ function parseSlide(
     ...(speakerNotes !== undefined ? { speakerNotes } : {}),
     ...(comments.length > 0 ? { comments } : {}),
     ...(transition !== undefined ? { transition } : {}),
+    ...(animationSteps !== undefined ? { animationSteps } : {}),
   };
 }
 

@@ -49,6 +49,14 @@ import {
 } from '../lib/annotations';
 import { clearHighlights, findMatches, paintHighlights } from '../lib/find';
 import { gridToCsv, htmlTableToGrid } from '../lib/exportTable';
+import {
+  advancePlayback,
+  buildStepGroups,
+  hiddenBuildElementIds,
+  retreatPlayback,
+  slideSequence,
+  type PlaybackContext,
+} from '../lib/playback';
 import type { UseDisplayPreferences } from '../lib/theme';
 import { ThemeSegmented } from './ThemeSegmented';
 import { CompareDialog } from './CompareDialog';
@@ -685,6 +693,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const [academicIndex, setAcademicIndex] = useState<readonly AcademicIndexItem[]>([]);
   const [presentationOpen, setPresentationOpen] = useState(false);
   const [presentationNotesOpen, setPresentationNotesOpen] = useState(false);
+  const [customShowName, setCustomShowName] = useState<string | null>(null);
+  const [buildStep, setBuildStep] = useState(0);
+  const buildStepRef = useRef(0);
+  buildStepRef.current = buildStep;
   const [compareOpen, setCompareOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const shortcutsDialogTitleId = useId();
@@ -751,6 +763,14 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const commentThreads = useMemo(() => groupCommentThreads(flowDoc?.comments), [flowDoc]);
   const activePresentationSlide =
     doc.kind === 'presentation' ? doc.slides[activeSlideIndex] : undefined;
+  const sequence = useMemo(
+    () => (doc.kind === 'presentation' ? slideSequence(doc, customShowName) : []),
+    [doc, customShowName],
+  );
+  const sequencePos = Math.max(0, sequence.indexOf(activeSlideIndex));
+  const activeBuildGroups = useMemo(() => buildStepGroups(activePresentationSlide), [activePresentationSlide]);
+  const nextSlideInSequence =
+    doc.kind === 'presentation' ? doc.slides[sequence[sequencePos + 1] ?? -1] : undefined;
   const activeSlideHasSpeakerNotes =
     activePresentationSlide?.speakerNotes !== undefined &&
     activePresentationSlide.speakerNotes.length > 0;
@@ -792,6 +812,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     setAcademicIndex([]);
     setPresentationOpen(false);
     setPresentationNotesOpen(false);
+    setCustomShowName(null);
+    setBuildStep(0);
     presentationFullscreenRef.current = false;
     setCompareOpen(false);
     setFocusedWidth(false);
@@ -1153,7 +1175,9 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       const index = Number(
         frame.querySelector<HTMLElement>('section.odv-slide')?.dataset.slideIndex ?? '-1',
       );
-      const hide = slideView === 'single' && index !== activeSlideIndex;
+      const hide =
+        (slideView === 'single' && index !== activeSlideIndex) ||
+        (customShowName !== null && !sequence.includes(index));
       frame.style.display = hide ? 'none' : '';
       if (hide) {
         frame.setAttribute('aria-hidden', 'true');
@@ -1165,7 +1189,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       delete stage.dataset.slideView;
       delete stage.dataset.activeSlide;
     };
-  }, [doc, mode, renderTheme, showMarkup, slideView, activeSlideIndex]);
+  }, [doc, mode, renderTheme, showMarkup, slideView, activeSlideIndex, customShowName, sequence]);
 
   // Footnote / endnote reference links open a preview popover instead of jumping.
   useEffect(() => {
@@ -1899,6 +1923,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       const clamped = Math.max(0, Math.min(doc.slides.length - 1, index));
       activeSlideRef.current = clamped;
       setActiveSlideIndex(clamped);
+      setBuildStep(0);
       if (slideViewRef.current === 'single') {
         workspaceRef.current?.scrollTo({ top: 0, behavior: 'auto' });
         return;
@@ -1909,6 +1934,52 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     },
     [doc],
+  );
+
+  /** Delegated handler for `[data-slide-jump]` targets inside rendered slides (click, Enter, Space). */
+  const handleSlideJump = useCallback(
+    (event: ReactMouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => {
+      if (doc.kind !== 'presentation' || !(event.target instanceof Element)) {
+        return;
+      }
+      if ('key' in event && event.key !== 'Enter' && event.key !== ' ') {
+        return;
+      }
+      const el = event.target.closest<HTMLElement>('[data-slide-jump]');
+      if (el === null || !event.currentTarget.contains(el)) {
+        return;
+      }
+      const index = Number(el.dataset.slideJump);
+      if (!Number.isInteger(index) || index < 0 || index >= doc.slides.length) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      jumpToSlide(index);
+    },
+    [doc, jumpToSlide],
+  );
+
+  /** Moves one click forward/back: a build step first (when presenting), otherwise a slide in the active show. */
+  const stepPlayback = useCallback(
+    (direction: 1 | -1, stepsEnabled: boolean) => {
+      if (doc.kind !== 'presentation' || doc.slides.length === 0) {
+        return;
+      }
+      const ctx: PlaybackContext = {
+        sequence,
+        slides: doc.slides,
+        loop: doc.showSettings?.loop === true,
+        stepsEnabled,
+      };
+      const current = { slideIndex: activeSlideRef.current, step: stepsEnabled ? buildStepRef.current : 0 };
+      const next = direction === 1 ? advancePlayback(ctx, current) : retreatPlayback(ctx, current);
+      if (next.slideIndex !== current.slideIndex) {
+        jumpToSlide(next.slideIndex);
+      }
+      setBuildStep(next.step);
+    },
+    [doc, sequence, jumpToSlide],
   );
 
   const restorePresentButtonFocus = useCallback(() => {
@@ -1975,6 +2046,17 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     clone.querySelectorAll('.odv-slide-speaker-notes, .odv-slide-comments').forEach((node) => node.remove());
     clone.style.display = '';
     clone.removeAttribute('aria-hidden');
+    const hiddenIds = hiddenBuildElementIds(
+      buildStepGroups(presentationDoc.slides[activeSlideIndex]),
+      buildStep,
+    );
+    if (hiddenIds.size > 0) {
+      clone.querySelectorAll<HTMLElement>('[data-element-id]').forEach((el) => {
+        if (hiddenIds.has(el.dataset.elementId ?? '')) {
+          el.setAttribute('data-odv-build-hidden', 'true');
+        }
+      });
+    }
     host.appendChild(clone);
 
     const slideSection = clone.querySelector<HTMLElement>('section.odv-slide');
@@ -2010,7 +2092,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       host.style.height = '';
       host.style.transform = '';
     };
-  }, [presentationOpen, activeSlideIndex, doc, mode, renderTheme, showMarkup]);
+  }, [presentationOpen, activeSlideIndex, buildStep, doc, mode, renderTheme, showMarkup]);
 
   useEffect(() => {
     if (!presentationOpen) {
@@ -2285,35 +2367,21 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         }
 
         const inPresentation = presentationOpen;
-        const isLooping = doc.showSettings?.loop === true && doc.slides.length > 1;
-        if (
-          inPresentation &&
-          (event.key === ' ' || event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'PageDown')
-        ) {
+        const forwardKey =
+          event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'PageDown';
+        const backKey = event.key === 'ArrowLeft' || event.key === 'ArrowUp' || event.key === 'PageUp';
+        if (inPresentation && (event.key === ' ' || forwardKey)) {
           event.preventDefault();
-          const nextIdx =
-            activeSlideRef.current >= doc.slides.length - 1 && isLooping
-              ? 0
-              : activeSlideRef.current + 1;
-          jumpToSlide(nextIdx);
-        } else if (
-          inPresentation &&
-          (event.key === 'ArrowLeft' || event.key === 'ArrowUp' || event.key === 'PageUp')
-        ) {
+          stepPlayback(1, true);
+        } else if (inPresentation && backKey) {
           event.preventDefault();
-          const prevIdx =
-            activeSlideRef.current <= 0 && isLooping
-              ? doc.slides.length - 1
-              : activeSlideRef.current - 1;
-          jumpToSlide(prevIdx);
-        } else if (!inPresentation) {
-          if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'PageDown') {
-            event.preventDefault();
-            jumpToSlide(activeSlideRef.current + 1);
-          } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp' || event.key === 'PageUp') {
-            event.preventDefault();
-            jumpToSlide(activeSlideRef.current - 1);
-          }
+          stepPlayback(-1, true);
+        } else if (!inPresentation && forwardKey) {
+          event.preventDefault();
+          stepPlayback(1, false);
+        } else if (!inPresentation && backKey) {
+          event.preventDefault();
+          stepPlayback(-1, false);
         }
       }
     };
@@ -2329,7 +2397,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     compareOpen,
     shortcutsOpen,
     displayMenuOpen,
-    jumpToSlide,
+    stepPlayback,
     closeNotePopover,
     closeMathPopover,
     closeXrefPreview,
@@ -2517,6 +2585,29 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 >
                   Present
                 </button>
+                {doc.customShows !== undefined && doc.customShows.length > 0 && (
+                  <select
+                    className={styles.showSelect}
+                    data-testid="custom-show-select"
+                    aria-label="Slide show"
+                    value={customShowName ?? ''}
+                    onChange={(event) => {
+                      const name = event.target.value === '' ? null : event.target.value;
+                      setCustomShowName(name);
+                      const first = slideSequence(doc, name)[0];
+                      if (first !== undefined) {
+                        jumpToSlide(first);
+                      }
+                    }}
+                  >
+                    <option value="">All slides</option>
+                    {doc.customShows.map((show) => (
+                      <option key={show.name} value={show.name}>
+                        {show.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
             )}
 
@@ -3219,19 +3310,19 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               <button
                 type="button"
                 className={styles.button}
-                disabled={activeSlideIndex <= 0}
-                onClick={() => jumpToSlide(activeSlideIndex - 1)}
+                disabled={sequencePos <= 0}
+                onClick={() => stepPlayback(-1, false)}
               >
                 <span aria-hidden="true">← </span>Previous
               </button>
               <span className={styles.slideCounter} aria-live="polite">
-                Slide {activeSlideIndex + 1} of {doc.slides.length}
+                Slide {sequencePos + 1} of {sequence.length}
               </span>
               <button
                 type="button"
                 className={styles.button}
-                disabled={activeSlideIndex >= doc.slides.length - 1}
-                onClick={() => jumpToSlide(activeSlideIndex + 1)}
+                disabled={sequencePos >= sequence.length - 1}
+                onClick={() => stepPlayback(1, false)}
               >
                 Next<span aria-hidden="true"> →</span>
               </button>
@@ -3242,7 +3333,13 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             data-fit-width={fitToWidth ? 'true' : undefined}
             style={{ zoom: zoom / 100 }}
           >
-            <div ref={stageRef} className={styles.stage} data-testid="document-stage" />
+            <div
+              ref={stageRef}
+              className={styles.stage}
+              data-testid="document-stage"
+              onClick={handleSlideJump}
+              onKeyDown={handleSlideJump}
+            />
           </div>
           {selectionStats !== null && (
             <div className={`${styles.selectionDock} no-print`}>
@@ -3636,61 +3733,67 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           data-testid="presentation-overlay"
         >
           <div className={styles.presentationSlideRegion}>
-            <div ref={presentationHostRef} className={styles.presentationSlideHost} />
+            <div
+              ref={presentationHostRef}
+              className={styles.presentationSlideHost}
+              onClick={handleSlideJump}
+              onKeyDown={handleSlideJump}
+            />
           </div>
-          {presentationNotesOpen && activeSlideHasSpeakerNotes && (
-            <aside className={styles.presentationNotesDrawer} aria-label="Speaker notes">
+          {presentationNotesOpen && (
+            <aside
+              className={styles.presentationNotesDrawer}
+              aria-label="Speaker notes"
+              data-testid="presenter-notes-panel"
+            >
               <h2 className={styles.presentationNotesTitle}>Speaker notes</h2>
-              <p>{activeSlideSpeakerNotesText}</p>
+              <p>{activeSlideHasSpeakerNotes ? activeSlideSpeakerNotesText : 'No speaker notes for this slide.'}</p>
+              <p className={styles.presentationNextPreview} data-testid="presenter-next-slide">
+                <span>Next: </span>
+                {nextSlideInSequence === undefined
+                  ? 'End of show'
+                  : nextSlideInSequence.title ?? `Slide ${(sequence[sequencePos + 1] ?? 0) + 1}`}
+              </p>
             </aside>
           )}
           <div className={styles.presentationBar} role="toolbar" aria-label="Presentation controls">
             <button
               type="button"
               className={styles.button}
-              disabled={!(doc.showSettings?.loop === true && doc.slides.length > 1) && activeSlideIndex <= 0}
-              onClick={() =>
-                jumpToSlide(
-                  activeSlideIndex <= 0 && doc.showSettings?.loop === true && doc.slides.length > 1
-                    ? doc.slides.length - 1
-                    : activeSlideIndex - 1,
-                )
-              }
+              disabled={!(doc.showSettings?.loop === true && sequence.length > 1) && sequencePos <= 0 && buildStep <= 0}
+              onClick={() => stepPlayback(-1, true)}
             >
               Previous
             </button>
             <span className={styles.slideCounter} aria-live="polite">
-              Slide {activeSlideIndex + 1} of {doc.slides.length}
+              Slide {sequencePos + 1} of {sequence.length}
             </span>
+            {activeBuildGroups.length > 0 && (
+              <span className={styles.stepBadge} data-testid="build-step-badge">
+                Step {buildStep}/{activeBuildGroups.length}
+              </span>
+            )}
             <button
               type="button"
               className={styles.button}
               disabled={
-                !(doc.showSettings?.loop === true && doc.slides.length > 1) &&
-                activeSlideIndex >= doc.slides.length - 1
+                !(doc.showSettings?.loop === true && sequence.length > 1) &&
+                sequencePos >= sequence.length - 1 &&
+                buildStep >= activeBuildGroups.length
               }
-              onClick={() =>
-                jumpToSlide(
-                  activeSlideIndex >= doc.slides.length - 1 &&
-                    doc.showSettings?.loop === true &&
-                    doc.slides.length > 1
-                    ? 0
-                    : activeSlideIndex + 1,
-                )
-              }
+              onClick={() => stepPlayback(1, true)}
             >
               Next
             </button>
-            {activeSlideHasSpeakerNotes && (
-              <button
-                type="button"
-                className={styles.button}
-                aria-pressed={presentationNotesOpen}
-                onClick={() => setPresentationNotesOpen((open) => !open)}
-              >
-                Notes
-              </button>
-            )}
+            <button
+              type="button"
+              className={styles.button}
+              data-testid="presenter-notes-toggle"
+              aria-pressed={presentationNotesOpen}
+              onClick={() => setPresentationNotesOpen((open) => !open)}
+            >
+              Notes
+            </button>
             <button type="button" className={styles.button} onClick={() => exitPresentation()}>
               Exit Presentation
             </button>

@@ -7,10 +7,11 @@
       "kind": "content-model",
       "subject": "style:page-layout",
       "value": {
-        "container": "office:automatic-styles (typically in styles.xml)",
+        "container": "office:automatic-styles (typically in styles.xml); fallback style:default-page-layout lives in office:styles",
+        "attrs": ["style:name", "style:page-usage"],
         "children": ["style:page-layout-properties", "style:header-style", "style:footer-style"]
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.5 style:page-layout" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.5 style:page-layout, §16.8 style:default-page-layout" }],
       "confidence": "spec-stated"
     },
     {
@@ -25,7 +26,12 @@
           "fo:margin-top": "top page margin",
           "fo:margin-right": "right page margin",
           "fo:margin-bottom": "bottom page margin",
-          "fo:margin-left": "left page margin"
+          "fo:margin-left": "left page margin",
+          "style:num-format": "page number format token",
+          "style:num-letter-sync": "boolean letter repetition mode",
+          "style:first-page-number": "starting page number",
+          "style:footnote-max-height": "length ceiling for page footnotes",
+          "style:writing-mode": "page layout writing direction"
         }
       },
       "provenance": [
@@ -56,8 +62,8 @@
       "id": "odf.master-page.apply",
       "kind": "behavior",
       "subject": "style:master-page-name",
-      "value": "presence of style:master-page-name on a paragraph or table style forces a new page break and switches pagination to the named master page",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.498 style:master-page-name" }],
+      "value": "style:master-page-name on a paragraph or table style forces a page break and switches pagination to that master page; ignored when the paragraph sits inside a table",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.501 style:master-page-name" }],
       "confidence": "spec-stated"
     },
     {
@@ -66,11 +72,11 @@
       "subject": ["style:header", "style:footer", "style:header-left", "style:footer-left", "style:header-first", "style:footer-first"],
       "value": {
         "parent": "style:master-page",
-        "content": "inline block content (text:p, table:table) embedded inside the master page rather than separate XML parts",
+        "content": "inline blocks (text:p, table:table) or optional 3-column zones (style:region-left, style:region-center, style:region-right)",
         "note": "style:header-first and style:footer-first cover opening pages from ODF 1.3 onward"
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.10–§16.15 headers and footers" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.10–§16.18 headers, footers, and regions" },
         { "spec": "corpus", "ref": "t14-headers-footers-titlepg" }
       ],
       "confidence": "spec-stated"
@@ -83,7 +89,7 @@
         "parent": ["style:header", "style:footer", "style:header-left", "style:footer-left", "style:header-first", "style:footer-first"],
         "effect": "style:display='false' suppresses rendering that header or footer slot while retaining its blocks in XML"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.476 style:display" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.475 style:display" }],
       "confidence": "spec-stated"
     },
     {
@@ -102,6 +108,63 @@
       "value": "viewer begins with the master page named by the initial block style or defaults to Standard, following style:next-style-name on page transitions unless overridden by style:master-page-name",
       "provenance": [{ "spec": "observation", "ref": "viewer-read-path:odf-pages" }],
       "confidence": "inferred"
+    },
+    {
+      "id": "odf.page.usageModes",
+      "kind": "value-space",
+      "subject": "style:page-usage",
+      "value": {
+        "values": ["all", "left", "right", "mirrored"],
+        "default": "all",
+        "effects": {
+          "mirrored": "swaps inner and outer horizontal margins across alternating even/odd pages",
+          "left_right": "restricts page parity and ignores opposite-side header/footer elements"
+        }
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.5 style:page-layout, §19.509 style:page-usage" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.header-footer.sizingProperties",
+      "kind": "content-model",
+      "subject": ["style:header-style", "style:footer-style", "style:header-footer-properties"],
+      "value": {
+        "parent_chain": "style:page-layout -> style:header-style|footer-style -> style:header-footer-properties",
+        "height_attrs": ["svg:height (fixed)", "fo:min-height (expanding lower bound)"],
+        "spacing_attrs": ["fo:margin*", "fo:padding*", "fo:border*", "style:dynamic-spacing (boolean)"]
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.6, §16.7, §17.5, §20.212, §20.264, §20.407.2" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.page.masterBreakAndNumberReset",
+      "kind": "behavior",
+      "subject": ["style:master-page-name", "style:page-number"],
+      "value": {
+        "placement": "style:master-page-name lives on style:style (paragraph or table family, never on text:section and never in fo: namespace)",
+        "style:page-number": "nonNegativeInteger or 'auto' on style:paragraph-properties or style:table-properties resets page numbering on master switch"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.2, §19.501 style:master-page-name, §20.328 style:page-number" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.page.footnoteAreaAndSep",
+      "kind": "content-model",
+      "subject": ["style:footnote-max-height", "style:footnote-sep"],
+      "value": {
+        "style:footnote-max-height": "length ceiling on footnote region; '0cm' removes cap",
+        "style:footnote-sep_attrs": [
+          "style:width",
+          "style:rel-width (percent)",
+          "style:color",
+          "style:line-style",
+          "style:adjustment (left|center|right, default left)",
+          "style:distance-before-sep",
+          "style:distance-after-sep"
+        ]
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.2, §17.4 style:footnote-sep, §19.465, §19.497, §20.296" }],
+      "confidence": "spec-stated"
     }
   ]
 }

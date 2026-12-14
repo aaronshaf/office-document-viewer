@@ -11,7 +11,7 @@
         "presentation_part": "/ppt/presentation.xml",
         "slide_parts": "/ppt/slides/slideN.xml"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3 PresentationML, §19" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.6 Presentation Part, §13.3.8 Slide Part, §19 PresentationML" }],
       "confidence": "spec-stated"
     },
     {
@@ -33,7 +33,7 @@
         "attrs": { "cx": "slide width in EMU", "cy": "slide height in EMU", "type": "screen4x3|screen16x9|custom" },
         "examples": { "4:3": "9144000 x 6858000 EMU (10in x 7.5in)", "16:9": "12192000 x 6858000 EMU" }
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.36 CT_SlideSize" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.39 p:sldSz, §19.7.17 ST_SlideSizeCoordinate, §19.7.18 ST_SlideSizeType" }],
       "confidence": "spec-stated"
     },
     {
@@ -50,7 +50,7 @@
       "subject": "p:ph",
       "value": {
         "parent": "p:nvSpPr/p:nvPr",
-        "types": ["title", "ctrTitle", "subTitle", "body", "dt", "ftr", "sldNum", "pic", "tbl", "obj"],
+        "types": ["title", "body", "ctrTitle", "subTitle", "dt", "sldNum", "ftr", "hdr", "obj", "chart", "tbl", "clipArt", "dgm", "media", "sldImg", "pic"],
         "matching": "pair slide placeholder to layout/master placeholder by p:ph/@idx first, else @type"
       },
       "provenance": [
@@ -64,7 +64,7 @@
       "kind": "content-model",
       "subject": ["p:cSld", "p:spTree"],
       "value": "children p:sp, p:pic, p:graphicFrame, and p:grpSp paint back-to-front in exact XML document order within spTree",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.44 p:spTree" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.16 p:cSld, §19.3.1.45 p:spTree" }],
       "confidence": "spec-stated"
     },
     {
@@ -75,7 +75,7 @@
         "per_point": 100,
         "meaning": "DrawingML text sizes in PresentationML use hundredths of a point rather than WML half-points (2400 = 24 pt)"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.10.77, §21.1.2.3.9 a:rPr" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.51 p:txBody, §20.1.10.68 ST_TextFontSize, §21.1.2.3.9 a:rPr" }],
       "confidence": "spec-stated"
     },
     {
@@ -86,6 +86,139 @@
       "provenance": [
         { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.5 notesSlide" },
         { "spec": "corpus", "ref": "p02-notes-zorder" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.slides.colorMapAndOverride",
+      "kind": "behavior",
+      "subject": ["p:sldMaster/p:clrMap", "p:clrMapOvr", "a:masterClrMapping", "a:overrideClrMapping"],
+      "value": {
+        "logical_roles": [
+          "bg1",
+          "tx1",
+          "bg2",
+          "tx2",
+          "accent1",
+          "accent2",
+          "accent3",
+          "accent4",
+          "accent5",
+          "accent6",
+          "hlink",
+          "folHlink"
+        ],
+        "master_map": "p:sldMaster/p:clrMap maps each of the 12 slide color roles onto a theme a:clrScheme slot (dk1, lt1, dk2, lt2, accent1..6, hlink, folHlink)",
+        "override_choice": "p:sldLayout, p:sld, and p:notes carry optional p:clrMapOvr holding either a:masterClrMapping (inherit master remap) or a:overrideClrMapping (replace all 12 role bindings locally)"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.3.1.6 p:clrMap, §19.3.1.7 p:clrMapOvr, §20.1.6.6 a:masterClrMapping, §20.1.6.8 a:overrideClrMapping, §20.1.10.14 ST_ColorSchemeIndex"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.slides.notesAndHandoutMasters",
+      "kind": "packaging",
+      "subject": ["p:notesMaster", "p:handoutMaster", "p:notesMasterIdLst", "p:handoutMasterIdLst", "p:notesSz"],
+      "value": {
+        "notes_master_part": "/ppt/notesMasters/notesMasterN.xml",
+        "handout_master_part": "/ppt/handoutMasters/handoutMasterN.xml",
+        "notes_role": "p:notesMaster (linked via p:notesMasterIdLst and notesSlide.xml.rels, sized by p:notesSz) supplies sldImg, body, hdr, ftr, dt, and sldNum placeholders plus p:notesStyle text defaults for speaker notes pages",
+        "handout_role": "p:handoutMaster (linked via p:handoutMasterIdLst) defines header, footer, date, and page-number chrome for multi-slide printed handout sheets"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §13.3.3 Handout Master Part, §13.3.4 Notes Master Part, §19.2.1.15 p:handoutMasterIdLst, §19.2.1.21 p:notesMasterIdLst, §19.2.1.22 p:notesSz, §19.3.1.24 p:handoutMaster, §19.3.1.27 p:notesMaster"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.slides.layoutTypesAndFlags",
+      "kind": "value-space",
+      "subject": ["p:sldLayout/@type", "p:sldLayout/@showMasterSp", "p:sldLayout/@preserve", "ST_SlideLayoutType"],
+      "value": {
+        "preset_count": 36,
+        "default_type": "cust",
+        "common_types": [
+          "title",
+          "tx",
+          "twoColTx",
+          "tbl",
+          "chart",
+          "dgm",
+          "titleOnly",
+          "blank",
+          "secHead",
+          "twoObj",
+          "fourObj",
+          "objTx",
+          "picTx",
+          "cust"
+        ],
+        "boolean_defaults": {
+          "showMasterSp": true,
+          "showMasterPhAnim": true,
+          "preserve": false,
+          "userDrawn": false
+        }
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.3.1.39 p:sldLayout, §19.7.15 ST_SlideLayoutType"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.slides.backgroundCascade",
+      "kind": "behavior",
+      "subject": ["p:cSld/p:bg", "p:bgPr", "p:bgRef/@idx"],
+      "value": {
+        "lookup_order": "p:sld/p:cSld/p:bg -> p:sldLayout/p:cSld/p:bg -> p:sldMaster/p:cSld/p:bg (first present p:bg wins)",
+        "bgPr": "inline DrawingML fill (a:solidFill, a:gradFill, a:blipFill, a:pattFill, a:noFill), optional a:effectLst, and boolean @shadeToTitle",
+        "bgRef_idx": {
+          "0_or_1000": "no background fill",
+          "1_to_999": "1-based index into a:fmtScheme/a:fillStyleLst",
+          "1001_plus": "(idx - 1000) 1-based index into a:fmtScheme/a:bgFillStyleLst substituting child color for phClr"
+        }
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.3.1.1 p:bg, §19.3.1.2 p:bgPr, §19.3.1.3 p:bgRef, §20.1.4.1.7 a:bgFillStyleLst, §20.1.4.1.13 a:fillStyleLst"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.slides.spTreeAndMasterZOrder",
+      "kind": "behavior",
+      "subject": ["p:spTree", "p:grpSp", "p:sld/@showMasterSp", "p:sldLayout/@showMasterSp"],
+      "value": {
+        "tier_stacking": [
+          "1. resolved slide background (p:bg)",
+          "2. non-placeholder p:sldMaster/p:cSld/p:spTree shapes when both layout and slide @showMasterSp are true (default)",
+          "3. non-overridden p:sldLayout/p:cSld/p:spTree shapes when slide @showMasterSp is true",
+          "4. p:sld/p:cSld/p:spTree shapes"
+        ],
+        "tree_traversal": "within each p:spTree or nested p:grpSp, visual elements (p:sp, p:grpSp, p:graphicFrame, p:cxnSp, p:pic, p:contentPart) paint strictly back-to-front in depth-first XML document order with no separate z-index attribute"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.3.1.22 p:grpSp, §19.3.1.38 p:sld, §19.3.1.39 p:sldLayout, §19.3.1.42 p:sldMaster, §19.3.1.45 p:spTree"
+        }
       ],
       "confidence": "spec-stated"
     },

@@ -7,13 +7,14 @@
       "kind": "attributes",
       "subject": "style:text-properties",
       "value": {
-        "style:text-underline-style": "line pattern such as solid, dotted, dash, wave, or none",
-        "style:text-underline-type": "single or double",
-        "style:text-underline-width": "auto, normal, bold, or explicit width",
-        "style:text-underline-color": "#RRGGBB or font-color"
+        "style:text-underline-style": ["none", "solid", "dotted", "dash", "long-dash", "dot-dash", "dot-dot-dash", "wave"],
+        "style:text-underline-type": ["single", "double", "none (deprecated)"],
+        "style:text-underline-width": ["auto", "bold", "thin", "medium", "thick", "dash", "percent", "positiveInteger", "positiveLength"],
+        "style:text-underline-color": "'font-color' or '#rrggbb'",
+        "style:text-underline-mode": ["continuous", "skip-white-space"]
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.380..20.383 text underline" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.388–20.392 style:text-underline-*" },
         { "spec": "corpus", "ref": "t20-decorations-borders" }
       ],
       "confidence": "spec-stated"
@@ -23,10 +24,14 @@
       "kind": "attributes",
       "subject": "style:text-properties",
       "value": {
-        "style:text-line-through-style": "solid, dotted, dash, or none",
-        "style:text-line-through-type": "single or double"
+        "style:text-line-through-style": ["none", "solid", "dotted", "dash", "long-dash", "dot-dash", "dot-dot-dash", "wave"],
+        "style:text-line-through-type": ["single", "double", "none (deprecated)"],
+        "style:text-line-through-width": ["auto", "bold", "thin", "medium", "thick", "dash", "percent", "positiveInteger", "positiveLength"],
+        "style:text-line-through-color": "'font-color' or '#rrggbb'",
+        "style:text-line-through-mode": ["continuous", "skip-white-space"],
+        "style:text-line-through-text": "optional character glyph overlay such as '/' or 'X'"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.371..20.372 line-through" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.371–20.377 style:text-line-through-*" }],
       "confidence": "spec-stated"
     },
     {
@@ -48,7 +53,7 @@
         "fo:color": "#RRGGBB foreground color",
         "style:use-window-font-color": "true means pick automatic contrast foreground color instead of fixed fo:color"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.184, §20.389" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.187 fo:color, §20.395 style:use-window-font-color" }],
       "confidence": "spec-stated"
     },
     {
@@ -56,7 +61,7 @@
       "kind": "attributes",
       "subject": "fo:background-color",
       "value": "#RRGGBB fill or 'transparent' on both style:text-properties and style:paragraph-properties",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.181 fo:background-color" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.182 fo:background-color" }],
       "confidence": "spec-stated"
     },
     {
@@ -64,10 +69,12 @@
       "kind": "value-space",
       "subject": ["fo:border", "fo:border-top", "fo:border-bottom", "fo:border-left", "fo:border-right"],
       "value": {
-        "grammar": "'<width-length> <line-style> <#RRGGBB>' or 'none'",
+        "grammar": "'<width> <style> <#rrggbb>' or 'none'",
+        "widths": "length or thin|medium|thick",
+        "styles": ["none", "hidden", "solid", "dotted", "dashed", "double", "groove", "ridge", "inset", "outset"],
         "example": "1.5pt solid #0000ff"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.183 fo:border" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.183.2–20.183.6 fo:border*" }],
       "confidence": "spec-stated"
     },
     {
@@ -75,7 +82,7 @@
       "kind": "attributes",
       "subject": ["fo:padding", "fo:padding-top", "fo:padding-bottom", "fo:padding-left", "fo:padding-right"],
       "value": "non-negative length separating paragraph or cell content from drawn border edges",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.215 fo:padding" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.217–20.221 fo:padding*" }],
       "confidence": "spec-stated"
     },
     {
@@ -87,8 +94,67 @@
         "parse optional second percentage in style:text-position for superscript/subscript size scaling",
         "split fo:border three-part tokens cleanly for per-edge border width, style, and color"
       ],
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.183, §20.384" }],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.183.2, §20.384, §20.395" }],
       "confidence": "inferred"
+    },
+    {
+      "id": "odf.border.doubleLineWidths",
+      "kind": "attributes",
+      "subject": [
+        "style:border-line-width",
+        "style:border-line-width-top",
+        "style:border-line-width-bottom",
+        "style:border-line-width-left",
+        "style:border-line-width-right",
+        "style:join-border"
+      ],
+      "value": {
+        "triple_syntax": "<inner-length> <gap-length> <outer-length>",
+        "applies_when": "corresponding fo:border* style is 'double'",
+        "style:join-border": "boolean merging identical borders across consecutive paragraphs"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.248–20.252 style:border-line-width*, §20.300 style:join-border" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.background.imageAndPrecedence",
+      "kind": "content-model",
+      "subject": ["style:background-image", "fo:background-color", "draw:fill"],
+      "value": {
+        "image_attrs": ["xlink:href", "style:repeat (repeat|no-repeat|stretch)", "style:position", "draw:opacity", "style:filter-name"],
+        "inline_binary": "optional child office:binary-data",
+        "transparent_reset": "fo:background-color='transparent' cancels inherited style:background-image",
+        "draw_fill_override": "present draw:fill suppresses both fo:background-color and style:background-image"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.3 style:background-image, §19.512.2, §19.515, §20.182" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.text.highlightVsShading",
+      "kind": "producer-behavior",
+      "subject": ["fo:background-color", "loext:char-shading-value"],
+      "value": {
+        "core_odf": "style:text-properties/@fo:background-color encodes both highlight and character shading without a second attribute",
+        "loext_marker": "LibreOffice tags imported OOXML shaded runs with loext:char-shading-value alongside fo:background-color"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.182 fo:background-color" },
+        { "spec": "LibreOffice-ODF-extensions", "ref": "loext:char-shading-value on style:text-properties" }
+      ],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "odf.box.shadow",
+      "kind": "value-space",
+      "subject": ["style:shadow", "fo:text-shadow"],
+      "value": {
+        "grammar": "'none' or '[#rrggbb] <x-offset> <y-offset> [<blur-radius>]'",
+        "style:shadow": "applies drop shadow to paragraph, table, cell, graphic, page, and header/footer boxes",
+        "fo:text-shadow": "applies drop shadow to text glyphs on style:text-properties",
+        "excluded": "XSL 'inherit' disallowed"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.226 fo:text-shadow, §20.359 style:shadow" }],
+      "confidence": "spec-stated"
     }
   ]
 }
