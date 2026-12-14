@@ -1,6 +1,7 @@
 {
   "name": "office-document-viewer-workspace",
   "version": "2.0.0-alpha.0",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.30.0",
