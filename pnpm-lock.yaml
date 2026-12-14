@@ -88,6 +88,8 @@ importers:
         specifier: workspace:*
         version: link:../paginator
 
+  packages/wasm-crypto: {}
+
   tools/validation:
     dependencies:
       '@office-document-viewer/core':

@@ -24,6 +24,10 @@ export default defineConfig({
         find: /^@office-document-viewer\/renderer$/,
         replacement: fromRoot('./packages/renderer/src/index.ts'),
       },
+      {
+        find: /^@office-document-viewer\/wasm-crypto$/,
+        replacement: fromRoot('./packages/wasm-crypto/src/index.ts'),
+      },
     ],
   },
   test: {
