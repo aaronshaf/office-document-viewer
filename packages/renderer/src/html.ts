@@ -283,7 +283,7 @@ function renderFootnoteListItems(
   return entries
     .map((entry) => {
       const content = renderBlocks(entry.blocks, ctx);
-      return `<li id="odv-fn-${escapeAttr(entry.id)}"><a href="#odv-fnref-${escapeAttr(entry.id)}" aria-label="Back to reference">↩</a> ${content}</li>`;
+      return `<li id="odv-fn-${escapeAttr(entry.id)}"><a href="#odv-fnref-${escapeAttr(entry.id)}" aria-label="Back to reference" class="odv-fn-backref">↩&#xFE0E;</a> ${content}</li>`;
     })
     .join('');
 }
@@ -369,7 +369,13 @@ function renderPageFootnotes(
       const content = renderBlocks(entry.blocks, ctx);
       const safeId = escapeAttr(entry.id);
       const safeMarkerAttr = escapeAttr(marker);
-      return `<li id="odv-fn-${safeId}" data-footnote-marker="${safeMarkerAttr}"><span class="odv-fn-marker" aria-hidden="true">${escapeHtml(marker)}</span><div class="odv-fn-body">${content}</div><a class="odv-fn-backref" href="#odv-fnref-${safeId}" aria-label="Back to reference ${safeMarkerAttr}">↩</a></li>`;
+      const markerHtml = `<a class="odv-fn-marker odv-fn-backref" href="#odv-fnref-${safeId}" aria-label="Back to reference ${safeMarkerAttr}">${escapeHtml(marker)}</a>`;
+      const openP = /^<p\b[^>]*>/.exec(content);
+      const body =
+        openP === null
+          ? `${markerHtml}<div class="odv-fn-body">${content}</div>`
+          : `<div class="odv-fn-body">${openP[0]}${markerHtml} ${content.slice(openP[0].length).replace(/^\s+/, '')}</div>`;
+      return `<li id="odv-fn-${safeId}" data-footnote-marker="${safeMarkerAttr}">${body}</li>`;
     })
     .filter((item) => item.length > 0)
     .join('');

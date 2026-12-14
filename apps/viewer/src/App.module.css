@@ -2536,155 +2536,217 @@ button[data-integrity-grade='degraded'] .integrityDot {
     overflow-x: clip;
   }
 
-  /* Non-scrolling stacked mobile chrome: Row 1 app bar, Row 2 layout/actions, Row 3 full-width find. */
-  .toolbar {
+  /* Single-row minimalist mobile top app bar (<= 56px). */
+  .mobileToolbar {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    flex-wrap: nowrap;
     min-height: 0;
     padding: 0;
     gap: 0;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
   }
 
-  .toolbarPrimary {
+  .mobileAppBar {
     display: flex;
     align-items: center;
     gap: 4px;
-    min-height: 42px;
-    padding: calc(4px + env(safe-area-inset-top)) 8px 4px;
-  }
-
-  .toolbarSecondary {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 4px;
-    padding: 4px 8px 6px;
-    border-top: 1px solid var(--color-border);
-    background: var(--color-surface-subtle);
-    max-width: 100%;
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  .toolbarModeRow {
-    display: flex;
-    align-items: center;
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    gap: 2px;
+    min-height: calc(52px + env(safe-area-inset-top));
+    padding: calc(6px + env(safe-area-inset-top)) 8px 6px;
     width: 100%;
     min-width: 0;
-    max-width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
   }
 
-  .toolbarModeRow::-webkit-scrollbar {
-    display: none;
-  }
-
-  .toolbarModeRow .segmentedControl {
-    flex: 0 0 auto;
-    min-width: 0;
-    max-width: none;
-  }
-
-  .toolbarModeRow .outlineTrigger,
-  .toolbarModeRow .printTrigger,
-  .toolbarModeRow .compareTrigger {
-    flex: 0 0 auto;
-  }
-
-  .toolbarDivider,
-  .desktopOnlyToggle {
-    display: none;
-  }
-
-  .outlineTrigger,
-  .findGroup,
-  .printTrigger,
-  .displayTrigger,
-  .revisionGroup,
-  .compareTrigger,
-  .inspectorTrigger {
-    order: 0;
-  }
-
-  .displayTrigger,
-  .inspectorTrigger {
-    flex: none;
-    min-height: 32px;
-    padding: 4px 7px;
-    font-size: 0.78rem;
-  }
-
-  .backButton {
-    min-width: 32px;
-    min-height: 32px;
-    padding: 4px 6px;
-    font-size: 1rem;
-  }
-
-  .backButtonLabel {
-    display: none;
-  }
-
-  .toolbarTitle {
+  .mobileToolbarTitle {
     flex: 1 1 0;
     min-width: 0;
+    margin: 0;
+    padding: 0 4px;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobileToolbarActions {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: 0;
+  }
+
+  .mobileIconButton {
+    position: relative;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: 999px;
+    display: inline-grid;
+    place-items: center;
+    color: var(--color-text);
+  }
+
+  .mobileIntegrityDot {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 8px;
+    height: 8px;
+    margin-left: 0;
+    border-width: 1.5px;
+  }
+
+  .mobileFindOverlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: calc(4px + env(safe-area-inset-top)) 6px 4px 10px;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border-strong);
+  }
+
+  .mobileFindInput {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 36px;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    /* 16px prevents iOS Safari from auto-zooming the viewport on focus. */
+    font-size: 16px;
+    outline: none;
+  }
+
+  .mobileFindInput::placeholder {
+    color: var(--color-text-muted);
+  }
+
+  .mobileFindNavButton {
+    flex: none;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0 4px;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 999px;
+  }
+
+  .mobileFindOverlay .findOptionButton {
+    flex: none;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0 4px;
+  }
+
+  /* Bottom action sheet for More options. */
+  .mobileSheetBackdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 44;
+    background: color-mix(in srgb, #000000 32%, transparent);
+  }
+
+  .mobileSheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    display: grid;
+    gap: 14px;
+    padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
+    background: var(--color-surface);
+    color: var(--color-text);
+    border-top: 1px solid var(--color-border-strong);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -8px 28px color-mix(in srgb, #000000 18%, transparent);
+    max-height: 82dvh;
+    overflow-y: auto;
+  }
+
+  .mobileSheetHandle {
+    width: 36px;
+    height: 4px;
+    margin: 0 auto 2px;
+    border-radius: 999px;
+    background: var(--color-border-strong);
+  }
+
+  .mobileSheetSection {
+    display: grid;
+    gap: 6px;
+  }
+
+  .mobileSheetLabel {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--color-text-muted);
+  }
+
+  .mobileSheetSegmented {
+    width: 100%;
+    display: flex;
+  }
+
+  .mobileSheetSegmented .button {
+    flex: 1 1 0;
+    min-height: 38px;
     font-size: 0.875rem;
   }
 
-  .toolbarModeRow .button {
-    min-height: 28px;
-    padding: 2px 4px;
-    font-size: 0.72rem;
+  .mobileSheetActions {
+    display: grid;
+    gap: 2px;
+    border-top: 1px solid var(--color-border);
+    padding-top: 8px;
   }
 
-  .toolbarModeRow .segmentedControl .button {
-    min-height: 26px;
-    padding: 2px 5px;
-  }
-
-  .findGroup {
+  .mobileSheetActionRow {
     display: flex;
+    align-items: center;
+    justify-content: space-between;
     width: 100%;
-    max-width: 100%;
-    padding: 1px 4px 1px 10px;
-    background: var(--color-surface);
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
   }
 
-  .findInput {
-    flex: 1 1 0;
-    width: 100%;
-    min-width: 0;
-    min-height: 30px;
-    /* 16px prevents iOS Safari from auto-zooming the viewport on focus. */
-    font-size: 16px;
+  .mobileSheetActionRow:hover,
+  .mobileSheetActionRow:active {
+    background: var(--color-surface-muted);
   }
 
-  .findInput:focus {
-    width: 100%;
-  }
-
-  .findOptionButton {
-    min-height: 28px;
-    min-width: 28px;
-  }
-
-  .revisionGroup {
-    width: 100%;
-    justify-content: stretch;
-  }
-
-  .revisionGroup .button {
-    flex: 1 1 0;
-    min-height: 28px;
+  .displayPopover {
+    left: 12px;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    top: auto;
+    width: auto;
+    max-width: none;
+    border-radius: 16px;
+    z-index: 45;
   }
 
   /* Full-screen native drawer sheets for Outline and Inspector. */
@@ -2807,30 +2869,70 @@ button[data-integrity-grade='degraded'] .integrityDot {
   .stage:global(.odv-mode-paginated),
   .stage :global(.odv-mode-page-sheet),
   .stage :global(.odv-mode-paginated) {
-    padding: 8px 4px;
+    padding: 8px 4px 64px;
     gap: 10px;
   }
 
-  /* Thumb-friendly bottom status & zoom bar with safe-area padding. */
-  .statusBar {
-    min-height: 40px;
-    padding: 4px 10px calc(4px + env(safe-area-inset-bottom));
-    gap: 8px;
-  }
-
-  .statusBarMetaSecondary {
-    display: none;
-  }
-
-  .statusBarZoom .button {
-    min-height: 32px;
-    padding: 4px 8px;
+  /* Floating translucent bottom reading pill for Paginated / Page-Sheet / Slides. */
+  .mobileStatusPill {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: 20;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: calc(100vw - 24px);
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--color-border-strong);
+    background: color-mix(in srgb, var(--color-surface) 90%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 4px 16px color-mix(in srgb, #000000 14%, transparent);
+    color: var(--color-text);
+    font-family: var(--font-sans);
     font-size: 0.8125rem;
+    white-space: nowrap;
   }
 
-  .statusBarZoom .iconButton {
-    min-height: 32px;
-    min-width: 32px;
+  .mobilePillPage {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    padding: 0 2px;
+  }
+
+  .mobilePillDivider {
+    width: 1px;
+    height: 16px;
+    background: var(--color-border-strong);
+    flex: none;
+  }
+
+  .mobilePillZoom {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .mobilePillZoom .button {
+    min-height: 30px;
+    padding: 2px 7px;
+    font-size: 0.8125rem;
+    border-radius: 999px;
+  }
+
+  .mobilePillZoom .iconButton {
+    min-height: 30px;
+    min-width: 30px;
+    padding: 0;
+  }
+
+  .mobilePillZoomReadout {
+    min-width: 42px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
   }
 
   .selectionStats {
@@ -2921,7 +3023,7 @@ button[data-integrity-grade='degraded'] .integrityDot {
     max-height: 46dvh;
     overflow-y: auto;
     border-radius: 12px;
-    z-index: 40;
+    z-index: 45;
   }
 }
 

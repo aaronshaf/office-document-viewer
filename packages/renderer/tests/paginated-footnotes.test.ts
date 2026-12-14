@@ -89,13 +89,17 @@ describe('paginated footnote positioning & numbering', () => {
     // Page 2 footnotes retain markers 2 and 3 (NOT reset to 1, 2).
     expect(html).toContain('data-footnote-marker="2"');
     expect(html).toContain('data-footnote-marker="3"');
-    expect(html).toContain('<span class="odv-fn-marker" aria-hidden="true">2</span>');
-    expect(html).toContain('<span class="odv-fn-marker" aria-hidden="true">3</span>');
+    expect(html).toMatch(/<p\b[^>]*><a class="odv-fn-marker odv-fn-backref" href="#odv-fnref-fn2"[^>]*>2<\/a> /);
+    expect(html).toMatch(/<a class="odv-fn-marker odv-fn-backref" href="#odv-fnref-fn3"[^>]*>3<\/a>/);
+    expect(html).not.toContain('<span class="odv-fn-marker"');
+    expect(html.replace(/↩\uFE0E/g, '').replace(/↩&#xFE0E;/g, '')).not.toContain('↩');
+    expect(css).toContain('-webkit-text-size-adjust: 100%');
+    expect(css).toContain('a.odv-fn-backref:not(.odv-fn-marker)');
+    expect(css).toContain('width: min(144pt, 36%);');
 
     // Flex column page layout + bottom anchoring + 2-inch separator rule + print parity.
     expect(css).toContain('.odv-mode-paginated .odv-page {\n  display: flex;\n  flex-direction: column;\n}');
     expect(css).toContain('.odv-page-footnotes {\n  position: relative;\n  margin-top: auto;');
-    expect(css).toContain('width: min(144pt, 40%);');
     expect(css).toContain('.odv-page-footnotes-beneath {\n  margin-top: 10pt;\n}');
     expect(getBaseStylesheet('dark')).toContain('.odv-page-footnotes-bottom + .odv-footer');
   });
@@ -186,5 +190,26 @@ describe('paginated footnote positioning & numbering', () => {
     const { html } = renderDocumentToHtml(doc, { mode: 'paginated', paginated });
     expect(html).toContain('odv-endnotes');
     expect(html).toContain('Endnote preserved');
+  });
+});
+
+describe('footnote rendering on real corpus (hart-natural-law-thesis)', () => {
+  it('renders inline markers, no bare arrow, and print keeps markers', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const { parseDocument } = await import('@office-document-viewer/core');
+    const file = resolve(
+      fileURLToPath(new URL('.', import.meta.url)),
+      '../../../tools/validation/corpus/academic/hart-natural-law-thesis.docx',
+    );
+    const doc = parseDocument(new Uint8Array(readFileSync(file)));
+    const { html, css } = renderDocumentToHtml(doc);
+    expect(html.length).toBeGreaterThan(0);
+    expect(html.replace(/↩&#xFE0E;|↩\uFE0E/g, '')).not.toContain('↩');
+    expect(css).toContain('text-size-adjust: 100%');
+    const print = css.slice(css.indexOf('@media print'));
+    expect(print).toContain('a.odv-fn-backref:not(.odv-fn-marker)');
+    expect(print).not.toMatch(/\n\s*\.odv-fn-backref,/);
   });
 });

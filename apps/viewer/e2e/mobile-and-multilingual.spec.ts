@@ -296,13 +296,23 @@ test.describe('mobile viewer chrome', () => {
     page,
   }) => {
     await openDocument(page, 'torture-complex.docx');
+    if (isMobile(page)) {
+      await page.getByTestId('mobile-more-button').click();
+    }
     const revisionGroup = page.getByRole('group', { name: 'Revision view' });
     await expect(revisionGroup).toBeVisible();
     await revisionGroup.getByRole('button', { name: 'Original', exact: true }).click();
+    if (isMobile(page)) {
+      await page.getByTestId('mobile-more-button').click();
+    }
     await expect(revisionGroup.getByRole('button', { name: 'Original', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
+    if (isMobile(page)) {
+      await page.keyboard.press('Escape');
+      await page.getByTestId('mobile-find-toggle').click();
+    }
 
     const matchCaseBtn = page.getByRole('button', { name: 'Match case', exact: true });
     const wholeWordBtn = page.getByRole('button', { name: 'Whole word', exact: true });
@@ -334,13 +344,11 @@ test.describe('mobile viewer chrome', () => {
 
     // libreoffice-thesis.odt: long German headings in Reflow + Page-Sheet + Paginated.
     await openDocument(page, 'libreoffice-thesis.odt');
+    await page.getByTestId('mobile-more-button').click();
     await expect(page.getByRole('button', { name: 'Reflow', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    await expectNoHorizontalPageOverflow(page);
-    await expectZeroWorkspaceHorizontalScroll('libreoffice-thesis.odt Reflow');
-
     await page.getByRole('button', { name: 'Page-Sheet', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Fit', exact: true })).toHaveAttribute(
       'aria-pressed',
@@ -349,6 +357,7 @@ test.describe('mobile viewer chrome', () => {
     await expectNoHorizontalPageOverflow(page);
     await expectZeroWorkspaceHorizontalScroll('libreoffice-thesis.odt Page-Sheet');
 
+    await page.getByTestId('mobile-more-button').click();
     await page.getByRole('button', { name: 'Paginated', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Fit', exact: true })).toHaveAttribute(
       'aria-pressed',
@@ -357,15 +366,14 @@ test.describe('mobile viewer chrome', () => {
     await expectNoHorizontalPageOverflow(page);
     await expectZeroWorkspaceHorizontalScroll('libreoffice-thesis.odt Paginated');
 
-    // Compact non-scrolling mobile header stays bounded.
+    // Compact non-scrolling single-row mobile header stays bounded.
     const headerDims = await page.locator('header').first().evaluate((el) => ({
       scrollWidth: el.scrollWidth,
       clientWidth: el.clientWidth,
       height: el.getBoundingClientRect().height,
     }));
     expect(headerDims.scrollWidth).toBeLessThanOrEqual(headerDims.clientWidth + 1);
-    // Primary app bar + mode row + full-width find (+ revision row when the doc has tracked changes).
-    expect(headerDims.height).toBeLessThanOrEqual(172);
+    expect(headerDims.height).toBeLessThanOrEqual(64);
 
     // Opening Outline and selecting a heading auto-dismisses the full-screen sheet on phones.
     await page.getByRole('button', { name: 'Outline', exact: true }).click();
@@ -384,6 +392,7 @@ test.describe('mobile viewer chrome', () => {
       await openDocument(page, file);
       await expectNoHorizontalPageOverflow(page);
       for (const modeLabel of ['Reflow', 'Page-Sheet', 'Paginated'] as const) {
+        await page.getByTestId('mobile-more-button').click();
         await page.getByRole('button', { name: modeLabel, exact: true }).click();
         await expectNoHorizontalPageOverflow(page);
         await expectZeroWorkspaceHorizontalScroll(`${file} ${modeLabel}`);

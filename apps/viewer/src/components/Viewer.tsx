@@ -630,9 +630,14 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const shortcutsDialogRef = useRef<HTMLDialogElement>(null);
   const shortcutsPreviouslyFocusedRef = useRef<HTMLElement | null>(null);
   const presentButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileFindToggleRef = useRef<HTMLButtonElement>(null);
+  const mobileMoreButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarTabRefs = useRef<Partial<Record<SidebarTab, HTMLButtonElement | null>>>({});
 
   const isPresentation = doc.kind === 'presentation';
+  const [isMobile, setIsMobile] = useState<boolean>(() => isMobileViewport());
+  const [mobileFindOpen, setMobileFindOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Phones default to single-column Reflow so documents are immediately readable without pinching.
   const [mode, setMode] = useState<RenderMode>(() => (isMobileViewport() ? 'reflow' : 'page-sheet'));
@@ -1126,6 +1131,36 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       window.cancelAnimationFrame(frame);
     };
   }, [showMarkup, doc, mode, renderTheme]);
+
+  // Keep mobile shell state reactive across viewport resizes / orientation changes.
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+    const mql = window.matchMedia(MOBILE_BREAKPOINT_QUERY);
+    const onChange = (event: MediaQueryListEvent) => {
+      setIsMobile(event.matches);
+      if (!event.matches) {
+        setMobileFindOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    setIsMobile(mql.matches);
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
+
+  // Auto-focus the mobile find input when the slide-in find bar opens.
+  useEffect(() => {
+    if (!mobileFindOpen) {
+      return undefined;
+    }
+    const id = requestAnimationFrame(() => {
+      findInputRef.current?.focus();
+      findInputRef.current?.select();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [mobileFindOpen]);
 
   // Display settings popover: anchored under the Display button, dismissed by outside click or Escape.
   useEffect(() => {
@@ -2245,8 +2280,16 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           dialogTarget?.closest('[role="dialog"]') != null;
         if (!inDialog) {
           event.preventDefault();
-          findInputRef.current?.focus();
-          findInputRef.current?.select();
+          if (isMobile) {
+            setMobileFindOpen(true);
+            requestAnimationFrame(() => {
+              findInputRef.current?.focus();
+              findInputRef.current?.select();
+            });
+          } else {
+            findInputRef.current?.focus();
+            findInputRef.current?.select();
+          }
         }
         return;
       }
@@ -2263,8 +2306,16 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       if (!modifierActive && !isEditable && !compareOpen && !presentationOpen && !shortcutsOpen) {
         if (event.key === '/') {
           event.preventDefault();
-          findInputRef.current?.focus();
-          findInputRef.current?.select();
+          if (isMobile) {
+            setMobileFindOpen(true);
+            requestAnimationFrame(() => {
+              findInputRef.current?.focus();
+              findInputRef.current?.select();
+            });
+          } else {
+            findInputRef.current?.focus();
+            findInputRef.current?.select();
+          }
           return;
         }
 
@@ -2330,6 +2381,18 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         if (presentationOpen) {
           event.preventDefault();
           exitPresentation();
+          return;
+        }
+        if (mobileMenuOpen) {
+          event.preventDefault();
+          setMobileMenuOpen(false);
+          mobileMoreButtonRef.current?.focus();
+          return;
+        }
+        if (mobileFindOpen) {
+          event.preventDefault();
+          setMobileFindOpen(false);
+          mobileFindToggleRef.current?.focus();
           return;
         }
         if (displayMenuOpen) {
@@ -2406,6 +2469,9 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     compareOpen,
     shortcutsOpen,
     displayMenuOpen,
+    isMobile,
+    mobileFindOpen,
+    mobileMenuOpen,
     stepPlayback,
     closeNotePopover,
     closeMathPopover,
@@ -2427,6 +2493,12 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       // Clearing the query also clears the highlights via the find effect's cleanup.
       setFindQuery('');
       event.currentTarget.blur();
+      if (isMobile) {
+        setMobileFindOpen(false);
+        requestAnimationFrame(() => {
+          mobileFindToggleRef.current?.focus();
+        });
+      }
     }
   };
 
@@ -2444,6 +2516,180 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       <div className="visually-hidden" role="status" aria-live="polite" data-testid="annotation-status">
         {annotationStatus}
       </div>
+      {isMobile ? (
+        <header className={`${styles.toolbar} ${styles.mobileToolbar} no-print`}>
+          <div className={styles.mobileAppBar}>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.mobileIconButton}`}
+              aria-label="Open another"
+              onClick={onClose}
+            >
+              <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path
+                  d="M12.5 4.5 7 10l5.5 5.5"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+
+            <h1 className={styles.mobileToolbarTitle} title={title}>
+              {title}
+            </h1>
+
+            <div className={styles.mobileToolbarActions}>
+              <button
+                ref={mobileFindToggleRef}
+                type="button"
+                className={`${styles.button} ${styles.mobileIconButton}`}
+                data-testid="mobile-find-toggle"
+                aria-label="Find in document"
+                aria-expanded={mobileFindOpen}
+                onClick={() => setMobileFindOpen((open) => !open)}
+              >
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <circle cx="9" cy="9" r="5.5" stroke="currentColor" strokeWidth="1.65" />
+                  <path
+                    d="m13.2 13.2 3.5 3.5"
+                    stroke="currentColor"
+                    strokeWidth="1.65"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+
+              <button
+                ref={outlineButtonRef}
+                type="button"
+                className={`${styles.button} ${styles.mobileIconButton}`}
+                aria-label="Outline"
+                aria-pressed={outlineOpen}
+                onClick={() => setOutlineOpen((open) => !open)}
+              >
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path
+                    d="M3.5 5.5h13M3.5 10h13M3.5 14.5h9"
+                    stroke="currentColor"
+                    strokeWidth="1.65"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+
+              <button
+                ref={inspectorButtonRef}
+                type="button"
+                className={`${styles.button} ${styles.mobileIconButton}`}
+                aria-label="Inspector"
+                aria-pressed={inspectorOpen}
+                title={`Inspector — ${integrityLabel}`}
+                data-integrity-grade={integrity.grade}
+                onClick={() => setInspectorOpen((open) => !open)}
+              >
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.65" />
+                  <path
+                    d="M10 9.2v4.3M10 6.5h.01"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <span className={`${styles.integrityDot} ${styles.mobileIntegrityDot}`} aria-hidden="true" />
+              </button>
+
+              <button
+                ref={mobileMoreButtonRef}
+                type="button"
+                className={`${styles.button} ${styles.mobileIconButton}`}
+                data-testid="mobile-more-button"
+                aria-label="More options"
+                aria-expanded={mobileMenuOpen}
+                aria-haspopup="dialog"
+                onClick={() => setMobileMenuOpen((open) => !open)}
+              >
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <circle cx="10" cy="4.5" r="1.4" />
+                  <circle cx="10" cy="10" r="1.4" />
+                  <circle cx="10" cy="15.5" r="1.4" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          {mobileFindOpen && (
+            <div className={styles.mobileFindOverlay} role="search" aria-label="Find in document">
+              <input
+                ref={findInputRef}
+                type="search"
+                className={styles.mobileFindInput}
+                placeholder="Find…"
+                aria-label="Find in document"
+                value={findQuery}
+                onChange={(event) => setFindQuery(event.currentTarget.value)}
+                onKeyDown={handleFindKeyDown}
+              />
+              <span className={styles.findCount} aria-live="polite">
+                {countLabel}
+              </span>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.findOptionButton ?? ''}`}
+                aria-label="Match case"
+                title="Match case"
+                aria-pressed={findMatchCase}
+                onClick={() => setFindMatchCase((on) => !on)}
+              >
+                Aa
+              </button>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.findOptionButton ?? ''}`}
+                aria-label="Whole word"
+                title="Whole word"
+                aria-pressed={findWholeWord}
+                onClick={() => setFindWholeWord((on) => !on)}
+              >
+                W
+              </button>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.mobileFindNavButton}`}
+                aria-label="Previous match"
+                disabled={matchCount === 0}
+                onClick={() => jumpToMatch(-1)}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.mobileFindNavButton}`}
+                aria-label="Next match"
+                disabled={matchCount === 0}
+                onClick={() => jumpToMatch(1)}
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.mobileFindNavButton}`}
+                aria-label="Close find"
+                onClick={() => {
+                  setMobileFindOpen(false);
+                  requestAnimationFrame(() => {
+                    mobileFindToggleRef.current?.focus();
+                  });
+                }}
+              >
+                ×
+              </button>
+            </div>
+          )}
+        </header>
+      ) : (
       <header className={`${styles.toolbar} no-print`}>
         <div className={styles.toolbarPrimary}>
           <div className={styles.toolbarGroup}>
@@ -2749,6 +2995,232 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           )}
         </div>
       </header>
+      )}
+
+      {isMobile && mobileMenuOpen && (
+        <>
+          <div
+            className={`${styles.mobileSheetBackdrop} no-print`}
+            aria-hidden="true"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <div
+            className={`${styles.mobileSheet} no-print`}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Document options"
+            data-testid="mobile-more-sheet"
+          >
+            <div className={styles.mobileSheetHandle} aria-hidden="true" />
+
+            {!isPresentation && (
+              <section className={styles.mobileSheetSection}>
+                <span className={styles.mobileSheetLabel}>Layout</span>
+                <div
+                  className={`${styles.segmentedControl ?? ''} ${styles.mobileSheetSegmented}`}
+                  role="group"
+                  aria-label="Layout"
+                >
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-pressed={mode === 'page-sheet'}
+                    onClick={() => {
+                      selectRenderMode('page-sheet');
+                      setMobileMenuOpen(false);
+                    }}
+                  >
+                    Page-Sheet
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-pressed={mode === 'paginated'}
+                    onClick={() => {
+                      selectRenderMode('paginated');
+                      setMobileMenuOpen(false);
+                    }}
+                  >
+                    Paginated
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-pressed={mode === 'reflow'}
+                    onClick={() => {
+                      selectRenderMode('reflow');
+                      setMobileMenuOpen(false);
+                    }}
+                  >
+                    Reflow
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {isPresentation && (
+              <section className={styles.mobileSheetSection}>
+                <span className={styles.mobileSheetLabel}>Slide view</span>
+                <div
+                  className={`${styles.segmentedControl ?? ''} ${styles.mobileSheetSegmented}`}
+                  role="group"
+                  aria-label="Slide view"
+                >
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-pressed={slideView === 'scroll'}
+                    onClick={() => {
+                      setSlideView('scroll');
+                      setMobileMenuOpen(false);
+                    }}
+                  >
+                    Scroll
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-pressed={slideView === 'single'}
+                    onClick={() => {
+                      setSlideView('single');
+                      workspaceRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+                      setMobileMenuOpen(false);
+                    }}
+                  >
+                    Single Slide
+                  </button>
+                  <button
+                    ref={presentButtonRef}
+                    type="button"
+                    className={styles.button}
+                    aria-pressed={presentationOpen}
+                    disabled={doc.slides.length === 0}
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      enterPresentation();
+                    }}
+                  >
+                    Present
+                  </button>
+                </div>
+                {doc.customShows !== undefined && doc.customShows.length > 0 && (
+                  <select
+                    className={styles.showSelect}
+                    data-testid="custom-show-select"
+                    aria-label="Slide show"
+                    value={customShowName ?? ''}
+                    onChange={(event) => {
+                      const name = event.target.value === '' ? null : event.target.value;
+                      setCustomShowName(name);
+                      const first = slideSequence(doc, name)[0];
+                      if (first !== undefined) {
+                        jumpToSlide(first);
+                      }
+                      setMobileMenuOpen(false);
+                    }}
+                  >
+                    <option value="">All slides</option>
+                    {doc.customShows.map((show) => (
+                      <option key={show.name} value={show.name}>
+                        {show.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </section>
+            )}
+
+            {flowDoc !== null && docHasMarkup && (
+              <section className={styles.mobileSheetSection}>
+                <span className={styles.mobileSheetLabel}>Revision view</span>
+                <div
+                  className={`${styles.segmentedControl ?? ''} ${styles.mobileSheetSegmented}`}
+                  role="group"
+                  aria-label="Revision view"
+                >
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-pressed={revisionMode === 'final'}
+                    onClick={() => {
+                      setRevisionMode('final');
+                      setMobileMenuOpen(false);
+                    }}
+                  >
+                    Final
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-pressed={revisionMode === 'all-markup'}
+                    onClick={() => {
+                      setRevisionMode((current) =>
+                        current === 'all-markup' ? 'final' : 'all-markup',
+                      );
+                      setMobileMenuOpen(false);
+                    }}
+                  >
+                    Markup
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-pressed={revisionMode === 'original'}
+                    onClick={() => {
+                      setRevisionMode('original');
+                      setMobileMenuOpen(false);
+                    }}
+                  >
+                    Original
+                  </button>
+                </div>
+              </section>
+            )}
+
+            <div className={styles.mobileSheetActions}>
+              <button
+                type="button"
+                className={styles.mobileSheetActionRow}
+                data-testid="display-menu-button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setDisplayMenuOpen(true);
+                }}
+              >
+                <span>Display &amp; Theme</span>
+                {(highContrast || dyslexiaMode) && (
+                  <span className={styles.displayDot} aria-hidden="true" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                className={styles.mobileSheetActionRow}
+                data-testid="print-button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  window.print();
+                }}
+              >
+                <span>Print / Save PDF</span>
+              </button>
+
+              {flowDoc !== null && (
+                <button
+                  type="button"
+                  className={styles.mobileSheetActionRow}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setCompareOpen(true);
+                  }}
+                >
+                  <span>Compare versions</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </>
+      )}
 
       {displayMenuOpen && (
         <div
@@ -2758,7 +3230,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           data-testid="display-popover"
           role="dialog"
           aria-label="Display settings"
-          style={{ top: displayMenuPlacement.top, right: displayMenuPlacement.right }}
+          style={isMobile ? undefined : { top: displayMenuPlacement.top, right: displayMenuPlacement.right }}
         >
           <section className={styles.displaySection} aria-labelledby="display-theme-heading">
             <h2 id="display-theme-heading" className={styles.displayHeading}>
@@ -3439,6 +3911,70 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         )}
       </div>
 
+      {isMobile ? (
+        (isPresentation || mode !== 'reflow') && (
+          <footer className={`${styles.mobileStatusPill} no-print`} aria-label="Document status">
+            <span className={styles.mobilePillPage}>
+              {isPresentation
+                ? doc.slides.length === 0
+                  ? '0 slides'
+                  : `${activeSlideIndex + 1} / ${doc.slides.length}`
+                : pageTelemetry !== null
+                  ? `${pageTelemetry.current} / ${pageTelemetry.total}`
+                  : 'Page-Sheet'}
+            </span>
+            <span className={styles.mobilePillDivider} aria-hidden="true" />
+            <div className={styles.mobilePillZoom} role="group" aria-label="Zoom">
+              <button
+                type="button"
+                className={`${styles.button} ${styles.iconButton ?? ''}`}
+                aria-label="Zoom out"
+                disabled={!fitToWidth && manualZoom <= MIN_ZOOM}
+                onClick={() => {
+                  const next =
+                    [...ZOOM_STEPS].reverse().find((step) => step < zoom) ?? MIN_ZOOM;
+                  setFitToWidth(false);
+                  setManualZoom(next);
+                }}
+              >
+                −
+              </button>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.mobilePillZoomReadout}`}
+                aria-label={`Reset zoom to 100%, currently ${zoom}%`}
+                onClick={() => {
+                  setFitToWidth(false);
+                  setManualZoom(DEFAULT_ZOOM);
+                }}
+              >
+                {zoom}%
+              </button>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.iconButton ?? ''}`}
+                aria-label="Zoom in"
+                disabled={!fitToWidth && manualZoom >= MAX_ZOOM}
+                onClick={() => {
+                  const next = ZOOM_STEPS.find((step) => step > zoom) ?? MAX_ZOOM;
+                  setFitToWidth(false);
+                  setManualZoom(next);
+                }}
+              >
+                +
+              </button>
+              <button
+                type="button"
+                className={styles.button}
+                aria-pressed={fitToWidth}
+                onClick={() => setFitToWidth((on) => !on)}
+              >
+                Fit
+              </button>
+            </div>
+          </footer>
+        )
+      ) : (
       <footer className={`${styles.statusBar} no-print`} aria-label="Document status">
         <div className={styles.statusBarLeft}>
           {isPresentation ? (
@@ -3530,6 +4066,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           </button>
         </div>
       </footer>
+      )}
 
       {xrefPreview !== null && (
         <div

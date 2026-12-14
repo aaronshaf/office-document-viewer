@@ -267,6 +267,8 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   font-family: system-ui, sans-serif;
   line-height: 1.5;
   box-sizing: border-box;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   user-select: text;
   -webkit-user-select: text;
   ${vars}
@@ -325,6 +327,8 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   box-shadow: var(--odv-shadow);
   position: relative;
   overflow: hidden;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   content-visibility: auto;
   contain-intrinsic-size: auto 792pt;
   user-select: text;
@@ -472,10 +476,13 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 }
 
 .odv-fnref {
-  font-size: 0.75em;
+  font-size: 0.68em;
   vertical-align: super;
+  line-height: 0;
+  font-weight: 500;
   text-decoration: none;
   color: inherit;
+  padding: 0 0.08em;
 }
 
 .odv-ruby rt {
@@ -488,7 +495,7 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   padding-top: 1rem;
   border-top: 1px solid var(--odv-border-color);
   font-size: 0.9em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .odv-mode-page-sheet .odv-footnotes,
@@ -500,7 +507,7 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   width: 100%;
   max-width: 595pt;
   box-sizing: border-box;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .odv-footnotes ol,
@@ -520,10 +527,11 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 .odv-page-footnotes::before {
   content: '';
   display: block;
-  width: min(144pt, 40%);
+  width: min(144pt, 36%);
   height: 0;
-  border-top: 0.75pt solid var(--odv-border-color);
-  margin-bottom: 5pt;
+  border-top: 0.75pt solid currentColor;
+  opacity: 0.4;
+  margin-bottom: 6pt;
   margin-inline-end: auto;
 }
 
@@ -538,10 +546,8 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 }
 
 .odv-page-footnotes li {
-  display: flex;
-  align-items: baseline;
-  gap: 0.35em;
-  margin: 0 0 2.5pt;
+  display: block;
+  margin: 0 0 3pt;
 }
 
 .odv-page-footnotes li:last-child {
@@ -549,15 +555,24 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 }
 
 .odv-fn-marker {
-  flex: 0 0 auto;
-  font-size: 0.75em;
+  display: inline;
+  font-size: 0.72em;
   vertical-align: super;
-  line-height: 1;
-  min-width: 1em;
+  line-height: 0;
+  margin-inline-end: 0.25em;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 500;
 }
 
-.odv-fn-body {
-  flex: 1 1 auto;
+.odv-fn-marker:hover,
+.odv-fn-marker:focus-visible {
+  text-decoration: underline;
+}
+
+.odv-page-footnotes .odv-fn-body {
+  display: block;
+  width: 100%;
   min-width: 0;
 }
 
@@ -566,15 +581,18 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 }
 
 .odv-fn-backref {
-  flex: 0 0 auto;
+  font-variant-emoji: text;
+}
+
+a.odv-fn-backref:not(.odv-fn-marker) {
   font-size: 0.8em;
   opacity: 0.55;
   text-decoration: none;
   margin-inline-start: 0.25em;
 }
 
-.odv-fn-backref:hover,
-.odv-fn-backref:focus-visible {
+a.odv-fn-backref:not(.odv-fn-marker):hover,
+a.odv-fn-backref:not(.odv-fn-marker):focus-visible {
   opacity: 1;
 }
 
@@ -1135,7 +1153,7 @@ ${DYSLEXIA_RULES}
 
   .odv-comment-ref-wrap,
   .odv-comment-back,
-  .odv-fn-backref,
+  a.odv-fn-backref:not(.odv-fn-marker),
   .odv-no-print,
   [data-odv-overlay] {
     display: none;
