@@ -94,6 +94,13 @@ export function collectIRViolations(doc: OfficeDocumentIR): string[] {
       });
       blocks(slide.speakerNotes, `slides[${i}].speakerNotes`);
     });
+    doc.customShows?.forEach((show, i) => {
+      show.slideIndices.forEach((idx, j) => {
+        if (!Number.isInteger(idx) || idx < 0 || idx >= doc.slides.length) {
+          out.push(`customShows[${i}].slideIndices[${j}]: index ${idx} out of bounds for ${doc.slides.length} slides`);
+        }
+      });
+    });
   }
   return out;
 }

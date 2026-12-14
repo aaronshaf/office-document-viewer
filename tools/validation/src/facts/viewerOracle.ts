@@ -13,14 +13,22 @@ import {
   clampAutofitFontScale,
   clampBorderEighths,
   clampPresentationOutlineLevel,
+  connectorEndpointsValid,
   DocumentParseError,
   eighthsOfPointToPt,
+  filterCustomShowSlides,
   halfPointsToPt,
+  hasArrowMarker,
   isHeaderFooterEnabled,
   isSlideHidden,
   isValidPartName,
+  lookupSlideCommentAuthor,
   normalizeEntryName,
+  odfConnectorToOoxml,
   odfListDepthToLevel,
+  ooxmlCapToSvg,
+  ooxmlConnectorToOdf,
+  ooxmlConnectorToRoute,
   parseContentTypes,
   parseDocument,
   parseOnOffToken,
@@ -34,21 +42,29 @@ import {
   resolveFormCheckbox,
   resolveFormDropdown,
   resolveFormTextValue,
+  resolveLineWidthEmu,
   resolveOdfCheckboxState,
   resolvePresentationBullet,
   resolveRunStyle,
   resolveSdtLock,
+  resolveShowLoop,
+  resolveShowMode,
+  resolveSlideRange,
   resolveStyleChain,
   scaleAutofitHundredthPt,
+  svgCapToOoxml,
   twipsToPt,
   type BlockNode,
+  type FieldNode,
   type FlowDocumentIR,
+  type FormControlState,
   type InlineNode,
   type OdfCheckboxState,
   type ParagraphBlock,
   type PresentationBulletKind,
   type PresentationIR,
   type RevisionViewMode,
+  type ShowMode,
   type TableBlock,
 } from '@office-document-viewer/core';
 import { createHeuristicMeasureAdapter, paginateDocument } from '@office-document-viewer/paginator';
@@ -77,6 +93,7 @@ export interface ViewerOracle {
 export const SUITE_FILES = [
   'charts.json',
   'columns-bidi-sdt.json',
+  'connectors-lines.json',
   'decorations-borders.json',
   'drawing-transforms.json',
   'drawings.json',
@@ -90,6 +107,7 @@ export const SUITE_FILES = [
   'opc.json',
   'page-layout.json',
   'paragraph-layout.json',
+  'presentation-comments-shows.json',
   'presentation-slides.json',
   'presentation-text-layout.json',
   'presentation-transitions.json',
@@ -179,15 +197,20 @@ function makeDocx(
   return zipSync(files);
 }
 
-function makeOdt(bodyXml: string, autoStylesXml = ''): Uint8Array {
+function makeOdt(
+  bodyXml: string,
+  autoStylesXml = '',
+  opts: { extraNs?: string; prefixXml?: string; manifestXml?: string } = {},
+): Uint8Array {
   const files: Record<string, Uint8Array> = {
     mimetype: strToU8('application/vnd.oasis.opendocument.text'),
     'META-INF/manifest.xml': strToU8(
-      '<?xml version="1.0" encoding="UTF-8"?>' +
-        '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">' +
-        '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>' +
-        '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>' +
-        '</manifest:manifest>',
+      opts.manifestXml ??
+        ('<?xml version="1.0" encoding="UTF-8"?>' +
+          '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">' +
+          '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>' +
+          '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>' +
+          '</manifest:manifest>'),
     ),
     'content.xml': strToU8(
       '<?xml version="1.0" encoding="UTF-8"?>' +
@@ -196,9 +219,10 @@ function makeOdt(bodyXml: string, autoStylesXml = ''): Uint8Array {
         'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" ' +
         'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" ' +
         'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" ' +
+        `${opts.extraNs ?? ''} ` +
         'office:version="1.3">' +
         `<office:automatic-styles>${autoStylesXml}</office:automatic-styles>` +
-        `<office:body><office:text>${bodyXml}</office:text></office:body>` +
+        `<office:body><office:text>${opts.prefixXml ?? ''}${bodyXml}</office:text></office:body>` +
         '</office:document-content>',
     ),
   };
@@ -738,6 +762,17 @@ function evaluateLinksNotes(input: Record<string, unknown>): unknown {
     if (ref1?.kind !== 'footnoteRef' || Number(ref1.marker) !== startAt) {
       throw new Error(`Expected initial footnote marker ${startAt}, got ${ref1?.kind === 'footnoteRef' ? ref1.marker : 'none'}`);
     }
+    if (restart === 'eachPage' && newPage) {
+      const paginated = paginateDocument(doc, createHeuristicMeasureAdapter());
+      const p2 = doc.sections[0]?.blocks[1] as ParagraphBlock | undefined;
+      const ref2 = p2?.children.find((c) => c.kind === 'footnoteRef');
+      if (ref2?.kind !== 'footnoteRef') throw new Error('Expected second footnote reference');
+      const marker = paginated.pages[1]?.footnoteMarkers?.[ref2.noteId];
+      if (marker === undefined) {
+        throw new Error(`Expected eachPage footnoteMarkers on page 2 (pages=${paginated.pages.length})`);
+      }
+      return { next: Number(marker) };
+    }
     const next =
       restart === 'eachPage' && (newPage || newSect)
         ? startAt
@@ -994,6 +1029,7 @@ function makePptx(
   layoutXml?: string,
   masterXml?: string,
   themeXml?: string,
+  extras: Record<string, string> = {},
 ): Uint8Array {
   const PML =
     'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" ' +
@@ -1050,7 +1086,97 @@ function makePptx(
         '</Relationships>',
     );
   }
+  for (const [k, v] of Object.entries(extras)) files[k] = strToU8(v);
   return zipSync(files);
+}
+
+const PML_ATTRS =
+  'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" ' +
+  'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+  'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+
+function emptySpTree(): string {
+  return '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>';
+}
+
+function pptxSlideXml(spTreeInner: string, tail = ''): string {
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML_ATTRS}><p:cSld><p:spTree>${emptySpTree()}${spTreeInner}</p:spTree></p:cSld>${tail}</p:sld>`
+  );
+}
+
+function makePptxSlides(slides: readonly string[], extras: Record<string, string> = {}): Uint8Array {
+  const overrides = [
+    '<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>',
+    ...slides.map(
+      (_, i) =>
+        `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`,
+    ),
+  ];
+  const files: Record<string, Uint8Array> = {
+    '[Content_Types].xml': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        overrides.join('') +
+        '</Types>',
+    ),
+    '_rels/.rels': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>' +
+        '</Relationships>',
+    ),
+    'ppt/presentation.xml': strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><p:presentation ${PML_ATTRS}><p:sldIdLst>` +
+        slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 1}"/>`).join('') +
+        '</p:sldIdLst><p:sldSz cx="9144000" cy="6858000"/></p:presentation>',
+    ),
+    'ppt/_rels/presentation.xml.rels': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        slides
+          .map(
+            (_, i) =>
+              `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${i + 1}.xml"/>`,
+          )
+          .join('') +
+        '</Relationships>',
+    ),
+  };
+  slides.forEach((xml, i) => {
+    files[`ppt/slides/slide${i + 1}.xml`] = strToU8(xml);
+  });
+  for (const [k, v] of Object.entries(extras)) files[k] = strToU8(v);
+  return zipSync(files);
+}
+
+function makeOdp(presentationInner: string, autoStylesXml = ''): Uint8Array {
+  const ns =
+    'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
+    'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" ' +
+    'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" ' +
+    'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" ' +
+    'xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" ' +
+    'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"';
+  return zipSync({
+    mimetype: strToU8('application/vnd.oasis.opendocument.presentation'),
+    'META-INF/manifest.xml': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">' +
+        '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.presentation"/>' +
+        '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>' +
+        '</manifest:manifest>',
+    ),
+    'content.xml': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        `<office:document-content ${ns} office:version="1.3">` +
+        `<office:automatic-styles>${autoStylesXml}</office:automatic-styles>` +
+        `<office:body><office:presentation>${presentationInner}</office:presentation></office:body>` +
+        '</office:document-content>',
+    ),
+  });
 }
 
 function parsePresentationDoc(bytes: Uint8Array): PresentationIR {
@@ -1488,7 +1614,10 @@ function evaluateSettingsMetadata(input: Record<string, unknown>): unknown {
     if (doc.diagnostics.some((d) => d.severity === 'error')) {
       throw new Error('Unexpected settings error');
     }
-    return { modern: mode >= 15 };
+    if (doc.compatibilityMode !== mode) {
+      throw new Error(`compatibilityMode mismatch: parsed=${doc.compatibilityMode}, input=${mode}`);
+    }
+    return { modern: (doc.compatibilityMode ?? 0) >= 15 };
   }
 
   if ('zoom' in input) {
@@ -1507,7 +1636,8 @@ function evaluateSettingsMetadata(input: Record<string, unknown>): unknown {
     if (doc.diagnostics.some((d) => d.severity === 'error')) {
       throw new Error('Unexpected zoom settings error');
     }
-    return { percent: Math.max(10, Math.min(500, pct)) };
+    if (doc.zoomPercent === undefined) throw new Error('Expected parsed zoomPercent');
+    return { percent: doc.zoomPercent };
   }
 
   throw new Error(`Unhandled settings-metadata input: ${JSON.stringify(input)}`);
@@ -1645,8 +1775,14 @@ function evaluateCharts(input: Record<string, unknown>): unknown {
       `<c:valAx><c:axId val="1"/><c:scaling><c:orientation val="${xmlEsc(orient)}"/></c:scaling></c:valAx>` +
       '</c:plotArea></c:chart></c:chartSpace>';
     const doc = parseFlow(makeChartDocx(chartXml));
-    if (!firstParagraph(doc).children.some((c) => c.kind === 'chart')) throw new Error('Expected ChartNode');
-    return { reversed: orient === 'maxMin' };
+    const chart = firstParagraph(doc).children.find((c) => c.kind === 'chart');
+    if (chart?.kind !== 'chart') throw new Error('Expected ChartNode');
+    const reversed = chart.reverseAxis === true;
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+    if (reversed !== html.includes('data-reverse-axis="true"')) {
+      throw new Error('Rendered SVG data-reverse-axis mismatch');
+    }
+    return { reversed };
   }
 
   if ('flipOrient' in input) {
@@ -1656,16 +1792,21 @@ function evaluateCharts(input: Record<string, unknown>): unknown {
 
   if ('pieDeg' in input) {
     const deg = Number(input.pieDeg);
-    const norm = ((deg % 360) + 360) % 360;
     const chartXml =
       `<?xml version="1.0" encoding="UTF-8"?><c:chartSpace ${C_NS}><c:chart><c:plotArea>` +
-      `<c:pieChart><c:firstSliceAng val="${norm}"/><c:ser><c:idx val="0"/><c:order val="0"/>` +
+      `<c:pieChart><c:firstSliceAng val="${deg}"/><c:ser><c:idx val="0"/><c:order val="0"/>` +
       '<c:val><c:numLit><c:ptCount val="2"/><c:pt idx="0"><c:v>60</c:v></c:pt><c:pt idx="1"><c:v>40</c:v></c:pt></c:numLit></c:val></c:ser></c:pieChart>' +
       '</c:plotArea></c:chart></c:chartSpace>';
     const doc = parseFlow(makeChartDocx(chartXml));
+    const chart = firstParagraph(doc).children.find((c) => c.kind === 'chart');
+    if (chart?.kind !== 'chart' || chart.firstSliceAngleDeg === undefined) {
+      throw new Error('Expected ChartNode.firstSliceAngleDeg');
+    }
     const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
-    if (!html.includes('<svg')) throw new Error('Expected rendered pie chart SVG');
-    return { angle: norm };
+    if (!html.includes(`data-first-slice-angle="${chart.firstSliceAngleDeg}"`)) {
+      throw new Error(`Expected SVG data-first-slice-angle="${chart.firstSliceAngleDeg}"`);
+    }
+    return { angle: chart.firstSliceAngleDeg };
   }
 
   if ('cw12Deg' in input) {
@@ -1777,6 +1918,25 @@ function evaluateSecurityPackaging(input: Record<string, unknown>): unknown {
       return { container: 'ooxml-ole-encrypted' };
     }
     if (odfEnc) {
+      const encrypted = makeOdt('<text:p>secret</text:p>', '', {
+        manifestXml:
+          '<?xml version="1.0" encoding="UTF-8"?>' +
+          '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">' +
+          '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>' +
+          '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml">' +
+          '<manifest:encryption-data manifest:checksum-type="sha256-1k">' +
+          '<manifest:algorithm manifest:algorithm-name="http://www.w3.org/2001/04/xmlenc#aes256-cbc"/>' +
+          '</manifest:encryption-data></manifest:file-entry></manifest:manifest>',
+      });
+      let caught: unknown;
+      try {
+        parseDocument(encrypted);
+      } catch (err) {
+        caught = err;
+      }
+      if (!(caught instanceof DocumentParseError) || caught.code !== 'ENCRYPTED_DOCUMENT') {
+        throw new Error(`Expected ENCRYPTED_DOCUMENT, got ${caught instanceof Error ? caught.message : String(caught)}`);
+      }
       return { container: 'odf-manifest-encrypted' };
     }
     const doc = parseFlow(makeDocx('<w:p><w:r><w:t>plain</w:t></w:r></w:p>'));
@@ -2005,7 +2165,8 @@ function evaluatePresentationTransitions(input: Record<string, unknown>): unknow
       `</p:spTree></p:cSld><p:transition spd="${xmlEsc(speed)}"><p:fade/></p:transition></p:sld>`;
     const doc = parsePresentationDoc(makePptx(slideXml));
     if (doc.slides.length !== 1) throw new Error('Expected 1 slide with transition');
-    const ms = speed === 'fast' ? 500 : speed === 'slow' ? 1000 : 750;
+    const ms = doc.slides[0]?.transition?.durationMs;
+    if (ms === undefined) throw new Error('Expected parsed transition.durationMs');
     return { ms };
   }
 
@@ -2101,7 +2262,19 @@ function evaluatePresentationTextLayout(input: Record<string, unknown>): unknown
   }
 
   if ('hfFlag' in input) {
-    return { enabled: isHeaderFooterEnabled(input.hfFlag as boolean | null) };
+    const hfFlag = input.hfFlag as boolean | null;
+    const hfXml =
+      hfFlag === null ? '<p:hf/>' : hfFlag ? '<p:hf hdr="1"/>' : '<p:hf hdr="0"/>';
+    const doc = parsePresentationDoc(
+      makePptx(
+        `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML_ATTRS}><p:cSld><p:spTree>${emptySpTree()}</p:spTree></p:cSld>${hfXml}</p:sld>`,
+      ),
+    );
+    const enabled = doc.slides[0]?.headerFooterFlags?.header;
+    if (enabled === undefined) throw new Error('Expected parsed headerFooterFlags.header');
+    const helper = isHeaderFooterEnabled(hfFlag);
+    if (enabled !== helper) throw new Error(`hfFlag mismatch: parser=${enabled}, helper=${helper}`);
+    return { enabled };
   }
 
   if ('rawFontScale' in input) {
@@ -2130,7 +2303,22 @@ function evaluatePresentationTextLayout(input: Record<string, unknown>): unknown
   }
 
   if ('outlineLevel' in input) {
-    return { level: clampPresentationOutlineLevel(Number(input.outlineLevel)) };
+    const outlineLevel = Number(input.outlineLevel);
+    const doc = parsePresentationDoc(
+      makePptx(
+        pptxSlideXml(
+          `<p:sp><p:nvSpPr><p:cNvPr id="2" name="T"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr/>` +
+            `<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr lvl="${outlineLevel}"><a:buChar char="•"/></a:pPr>` +
+            `<a:r><a:t>Item</a:t></a:r></a:p></p:txBody></p:sp>`,
+        ),
+      ),
+    );
+    const el = doc.slides[0]?.elements[0];
+    const para = el?.content.type === 'text' ? el.content.blocks[0] : undefined;
+    const parsed = para?.kind === 'paragraph' ? para.list?.level : undefined;
+    const helper = clampPresentationOutlineLevel(outlineLevel);
+    if (parsed !== helper) throw new Error(`outlineLevel mismatch: parser=${parsed}, helper=${helper}`);
+    return { level: parsed };
   }
 
   if ('odfListDepth' in input) {
@@ -2138,14 +2326,50 @@ function evaluatePresentationTextLayout(input: Record<string, unknown>): unknown
   }
 
   if ('buNone' in input) {
-    return {
-      kind: resolvePresentationBullet({
-        buNone: input.buNone === true,
-        buChar: (input.buChar as string | null | undefined) ?? null,
-        buAutoNum: (input.buAutoNum as string | null | undefined) ?? null,
-        inherited: input.inherited as PresentationBulletKind | undefined,
-      }),
-    };
+    const buNone = input.buNone === true;
+    const buChar = (input.buChar as string | null | undefined) ?? null;
+    const buAutoNum = (input.buAutoNum as string | null | undefined) ?? null;
+    const inherited = input.inherited as PresentationBulletKind | undefined;
+    const inheritedXml =
+      inherited === 'autoNum'
+        ? '<a:buAutoNum type="arabicPeriod"/>'
+        : inherited === 'char'
+          ? '<a:buChar char="•"/>'
+          : '<a:buNone/>';
+    const overrideXml = buNone
+      ? '<a:buNone/>'
+      : buChar !== null
+        ? `<a:buChar char="${xmlEsc(buChar)}"/>`
+        : buAutoNum !== null
+          ? `<a:buAutoNum type="${xmlEsc(buAutoNum)}"/>`
+          : '';
+    const masterXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sldMaster ${PML_ATTRS}><p:cSld><p:spTree>${emptySpTree()}` +
+      '<p:sp><p:nvSpPr><p:cNvPr id="2" name="MBody"/><p:cNvSpPr/><p:nvPr><p:ph type="body"/></p:nvPr></p:nvSpPr>' +
+      '<p:spPr/><p:txBody><a:bodyPr/><a:lstStyle>' +
+      `<a:lvl1pPr>${inheritedXml}</a:lvl1pPr></a:lstStyle><a:p/></p:txBody></p:sp>` +
+      '</p:spTree></p:cSld></p:sldMaster>';
+    const layoutXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sldLayout ${PML_ATTRS}><p:cSld><p:spTree>${emptySpTree()}` +
+      '<p:sp><p:nvSpPr><p:cNvPr id="2" name="LBody"/><p:cNvSpPr/><p:nvPr><p:ph type="body"/></p:nvPr></p:nvSpPr>' +
+      '<p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>' +
+      '</p:spTree></p:cSld></p:sldLayout>';
+    const slideXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML_ATTRS}><p:cSld><p:spTree>${emptySpTree()}` +
+      '<p:sp><p:nvSpPr><p:cNvPr id="2" name="SBody"/><p:cNvSpPr/><p:nvPr><p:ph type="body"/></p:nvPr></p:nvSpPr>' +
+      '<p:spPr/><p:txBody><a:bodyPr/><a:p>' +
+      `<a:pPr>${overrideXml}</a:pPr><a:r><a:t>Item</a:t></a:r></a:p></p:txBody></p:sp>` +
+      '</p:spTree></p:cSld></p:sld>';
+    const doc = parsePresentationDoc(makePptx(slideXml, layoutXml, masterXml));
+    const el = doc.slides[0]?.elements.find((e) => e.content.type === 'text');
+    const para = el?.content.type === 'text' ? el.content.blocks[0] : undefined;
+    const parsedKind: PresentationBulletKind =
+      para?.kind === 'paragraph' && para.list !== undefined ? (para.list.ordered ? 'autoNum' : 'char') : 'none';
+    const helper = resolvePresentationBullet({ buNone, buChar, buAutoNum, inherited });
+    if (parsedKind !== helper) {
+      throw new Error(`bullet kind mismatch: parser=${parsedKind}, helper=${helper}`);
+    }
+    return { kind: parsedKind };
   }
 
   throw new Error(`Unhandled presentation-text-layout input: ${JSON.stringify(input)}`);
@@ -2155,60 +2379,381 @@ function evaluatePresentationTextLayout(input: Record<string, unknown>): unknown
 // Suite: form-controls (Round 24)
 // ---------------------------------------------------------------------------
 
+function ffFieldPara(ffInner: string, resultText = ''): string {
+  return (
+    '<w:p><w:r><w:fldChar w:fldCharType="begin"><w:ffData>' +
+    ffInner +
+    '</w:ffData></w:fldChar></w:r>' +
+    '<w:r><w:fldChar w:fldCharType="separate"/></w:r>' +
+    (resultText !== '' ? `<w:r><w:t>${xmlEsc(resultText)}</w:t></w:r>` : '') +
+    '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
+  );
+}
+
+function firstFormField(doc: FlowDocumentIR): FieldNode {
+  const walk = (nodes: readonly InlineNode[]): FieldNode | undefined => {
+    for (const n of nodes) {
+      if (n.kind === 'field' && n.formControl !== undefined) return n;
+      if (n.kind === 'hyperlink') {
+        const inner = walk(n.children);
+        if (inner !== undefined) return inner;
+      }
+    }
+    return undefined;
+  };
+  for (const block of doc.sections[0]?.blocks ?? []) {
+    if (block.kind !== 'paragraph') continue;
+    const field = walk(block.children);
+    if (field !== undefined) return field;
+  }
+  throw new Error('Expected FieldNode.formControl');
+}
+
+function odfFormsNs(): string {
+  return (
+    'xmlns:form="urn:oasis:names:tc:opendocument:xmlns:form:1.0" ' +
+    'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"'
+  );
+}
+
 function evaluateFormControls(input: Record<string, unknown>): unknown {
   if ('checkedAttr' in input && 'defaultAttr' in input) {
-    return {
-      checked: resolveFormCheckbox(
-        input.checkedAttr as boolean | null,
-        input.defaultAttr as boolean | null,
-      ),
-    };
+    const checkedAttr = input.checkedAttr as boolean | null;
+    const defaultAttr = input.defaultAttr as boolean | null;
+    const checkedXml = checkedAttr === null ? '' : `<w:checked w:val="${checkedAttr ? '1' : '0'}"/>`;
+    const defaultXml = defaultAttr === null ? '' : `<w:default w:val="${defaultAttr ? '1' : '0'}"/>`;
+    const doc = parseFlow(makeDocx(ffFieldPara(`<w:checkBox>${checkedXml}${defaultXml}</w:checkBox>`)));
+    const fc = firstFormField(doc).formControl as FormControlState;
+    const helper = resolveFormCheckbox(checkedAttr, defaultAttr);
+    if (fc.kind !== 'checkbox' || fc.checked !== helper) {
+      throw new Error(`checkbox mismatch: parsed=${fc.checked}, helper=${helper}`);
+    }
+    return { checked: fc.checked };
   }
 
   if ('tristate' in input && 'currentState' in input) {
-    return {
-      state: resolveOdfCheckboxState(
-        input.tristate === true,
-        input.currentState as OdfCheckboxState | null,
-        input.defaultState as OdfCheckboxState | null,
-      ),
-    };
+    const tristate = input.tristate === true;
+    const currentState = input.currentState as OdfCheckboxState | null;
+    const defaultState = input.defaultState as OdfCheckboxState | null;
+    const currentAttr = currentState === null ? '' : ` form:current-state="${xmlEsc(currentState)}"`;
+    const defaultAttr = defaultState === null ? '' : ` form:state="${xmlEsc(defaultState)}"`;
+    const doc = parseFlow(
+      makeOdt('<text:p><draw:control draw:control="cb1"/></text:p>', '', {
+        extraNs: odfFormsNs(),
+        prefixXml:
+          `<office:forms><form:form form:name="f"><form:checkbox form:id="cb1" form:is-tristate="${tristate ? 'true' : 'false'}"${currentAttr}${defaultAttr}/></form:form></office:forms>`,
+      }),
+    );
+    const fc = firstFormField(doc).formControl as FormControlState;
+    const helper = resolveOdfCheckboxState(tristate, currentState, defaultState);
+    if (fc.odfState !== helper) throw new Error(`odf checkbox mismatch: parsed=${fc.odfState}, helper=${helper}`);
+    return { state: fc.odfState };
   }
 
   if ('entries' in input && 'resultIdx' in input) {
-    return {
-      selected: resolveFormDropdown(
-        input.entries as readonly string[],
-        input.resultIdx as number | null,
-        input.defaultIdx as number | null,
-      ),
-    };
+    const entries = input.entries as readonly string[];
+    const resultIdx = input.resultIdx as number | null;
+    const defaultIdx = input.defaultIdx as number | null;
+    const listXml =
+      entries.map((e) => `<w:listEntry w:val="${xmlEsc(e)}"/>`).join('') +
+      (resultIdx === null ? '' : `<w:result w:val="${resultIdx}"/>`) +
+      (defaultIdx === null ? '' : `<w:default w:val="${defaultIdx}"/>`);
+    const doc = parseFlow(makeDocx(ffFieldPara(`<w:ddList>${listXml}</w:ddList>`)));
+    const fc = firstFormField(doc).formControl as FormControlState;
+    const helper = resolveFormDropdown(entries, resultIdx, defaultIdx);
+    const selected = fc.selectedText ?? null;
+    if (selected !== helper) throw new Error(`dropdown mismatch: parsed=${selected}, helper=${helper}`);
+    return { selected };
   }
 
   if ('lockMode' in input) {
-    return resolveSdtLock(input.lockMode as string | null);
+    const lockMode = input.lockMode as string | null;
+    const lockXml = lockMode === null ? '' : `<w:lock w:val="${xmlEsc(lockMode)}"/>`;
+    const doc = parseFlow(
+      makeDocx(
+        `<w:p><w:sdt><w:sdtPr>${lockXml}</w:sdtPr><w:sdtContent><w:r><w:t>x</w:t></w:r></w:sdtContent></w:sdt></w:p>`,
+      ),
+    );
+    const fc = firstFormField(doc).formControl as FormControlState;
+    const helper = resolveSdtLock(lockMode);
+    if (fc.canEdit !== helper.editable || fc.canDelete !== helper.deletable) {
+      throw new Error('sdt lock mismatch');
+    }
+    return { editable: fc.canEdit === true, deletable: fc.canDelete === true };
   }
 
   if ('textValue' in input && 'maxLength' in input) {
-    return {
-      text: resolveFormTextValue(
-        String(input.textValue),
-        null,
-        input.maxLength as number | null,
-      ),
-    };
+    const textValue = String(input.textValue);
+    const maxLength = input.maxLength as number | null;
+    const maxXml = maxLength === null ? '' : `<w:maxLength w:val="${maxLength}"/>`;
+    const doc = parseFlow(makeDocx(ffFieldPara(`<w:textInput>${maxXml}</w:textInput>`, textValue)));
+    const field = firstFormField(doc);
+    const helper = resolveFormTextValue(textValue, null, maxLength);
+    if (field.fallbackText !== helper) {
+      throw new Error(`textInput mismatch: parsed=${field.fallbackText}, helper=${helper}`);
+    }
+    return { text: field.fallbackText };
   }
 
   if ('currentValue' in input && 'defaultValue' in input) {
-    return {
-      value: resolveFormTextValue(
-        input.currentValue as string | null,
-        input.defaultValue as string | null,
-      ),
-    };
+    const currentValue = input.currentValue as string | null;
+    const defaultValue = input.defaultValue as string | null;
+    const currentAttr = currentValue === null ? '' : ` form:current-value="${xmlEsc(currentValue)}"`;
+    const defaultAttr = defaultValue === null ? '' : ` form:value="${xmlEsc(defaultValue)}"`;
+    const doc = parseFlow(
+      makeOdt('<text:p><draw:control draw:control="t1"/></text:p>', '', {
+        extraNs: odfFormsNs(),
+        prefixXml: `<office:forms><form:form form:name="f"><form:text form:id="t1"${currentAttr}${defaultAttr}/></form:form></office:forms>`,
+      }),
+    );
+    const field = firstFormField(doc);
+    const helper = resolveFormTextValue(currentValue, defaultValue);
+    if (field.fallbackText !== helper) {
+      throw new Error(`form:text mismatch: parsed=${field.fallbackText}, helper=${helper}`);
+    }
+    return { value: field.fallbackText };
   }
 
   throw new Error(`Unhandled form-controls input: ${JSON.stringify(input)}`);
+}
+
+function evaluatePresentationCommentsShows(input: Record<string, unknown>): unknown {
+  if ('authors' in input && 'authorId' in input) {
+    const authors = input.authors as ReadonlyArray<{ readonly id: number; readonly name: string }>;
+    const authorId = Number(input.authorId);
+    const authorsXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:cmAuthorLst ${PML_ATTRS}>` +
+      authors.map((a) => `<p:cmAuthor id="${a.id}" name="${xmlEsc(a.name)}"/>`).join('') +
+      '</p:cmAuthorLst>';
+    const commentsXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:cmLst ${PML_ATTRS}>` +
+      `<p:cm authorId="${authorId}"><p:text>note</p:text></p:cm></p:cmLst>`;
+    const doc = parsePresentationDoc(
+      makePptx(pptxSlideXml(''), undefined, undefined, undefined, {
+        'ppt/commentAuthors.xml': authorsXml,
+        'ppt/comments/comment1.xml': commentsXml,
+        'ppt/slides/_rels/slide1.xml.rels':
+          '<?xml version="1.0" encoding="UTF-8"?>' +
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rIdCmt" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="../comments/comment1.xml"/>' +
+          '</Relationships>',
+      }),
+    );
+    const parsed = doc.slides[0]?.comments?.[0]?.author ?? null;
+    const helper = lookupSlideCommentAuthor(authors, authorId);
+    if (parsed !== helper) throw new Error(`comment author mismatch: parser=${parsed}, helper=${helper}`);
+    return { author: parsed };
+  }
+
+  if ('deck' in input && 'showRefs' in input) {
+    const deck = input.deck as readonly string[];
+    const showRefs = input.showRefs as readonly string[];
+    const pages = deck.map((name) => `<draw:page draw:name="${xmlEsc(name)}"/>`).join('');
+    const show =
+      `<presentation:settings><presentation:show presentation:name="S" presentation:pages="${showRefs.map((r) => xmlEsc(r)).join(',')}"/>` +
+      '</presentation:settings>';
+    const doc = parsePresentationDoc(makeOdp(`${pages}${show}`));
+    const names = (doc.customShows?.[0]?.slideIndices ?? []).map((i) => doc.slides[i]?.name).filter((n): n is string => n !== undefined);
+    const helper = filterCustomShowSlides(deck, showRefs);
+    if (!deepEqual(names, helper)) {
+      throw new Error(`custom show mismatch: parser=${JSON.stringify(names)}, helper=${JSON.stringify(helper)}`);
+    }
+    return { slides: names };
+  }
+
+  if ('present' in input && 'browse' in input && 'kiosk' in input) {
+    const present = Boolean(input.present);
+    const browse = Boolean(input.browse);
+    const kiosk = Boolean(input.kiosk);
+    const children =
+      (present ? '<p:present/>' : '') + (browse ? '<p:browse/>' : '') + (kiosk ? '<p:kiosk/>' : '');
+    const doc = parsePresentationDoc(
+      makePptx(pptxSlideXml(''), undefined, undefined, undefined, {
+        'ppt/presProps.xml': `<?xml version="1.0" encoding="UTF-8"?><p:presentationPr ${PML_ATTRS}><p:showPr>${children}</p:showPr></p:presentationPr>`,
+      }),
+    );
+    const parsed = doc.showSettings?.mode;
+    const helper = resolveShowMode(present, browse, kiosk);
+    if (parsed !== helper) throw new Error(`show mode mismatch: parser=${parsed}, helper=${helper}`);
+    return { mode: parsed };
+  }
+
+  if ('loopAttr' in input && 'mode' in input) {
+    const loopAttr = input.loopAttr as boolean | null;
+    const mode = input.mode as ShowMode;
+    const loopXml = loopAttr === null ? '' : ` loop="${loopAttr ? '1' : '0'}"`;
+    const modeChild = mode === 'kiosk' ? '<p:kiosk/>' : mode === 'browse' ? '<p:browse/>' : '<p:present/>';
+    const doc = parsePresentationDoc(
+      makePptx(pptxSlideXml(''), undefined, undefined, undefined, {
+        'ppt/presProps.xml':
+          `<?xml version="1.0" encoding="UTF-8"?><p:presentationPr ${PML_ATTRS}><p:showPr${loopXml}>${modeChild}</p:showPr></p:presentationPr>`,
+      }),
+    );
+    const parsed = doc.showSettings?.loop;
+    const helper = resolveShowLoop(loopAttr, mode);
+    if (parsed !== helper) throw new Error(`show loop mismatch: parser=${parsed}, helper=${helper}`);
+    return { loop: parsed };
+  }
+
+  if ('totalSlides' in input) {
+    const totalSlides = Number(input.totalSlides);
+    const start = input.start as number | null | undefined;
+    const end = input.end as number | null | undefined;
+    const slides = Array.from({ length: Math.max(0, totalSlides) }, () => pptxSlideXml(''));
+    const stAttr = start === null || start === undefined ? '' : ` st="${start}"`;
+    const endAttr = end === null || end === undefined ? '' : ` end="${end}"`;
+    const doc = parsePresentationDoc(
+      makePptxSlides(slides, {
+        'ppt/presProps.xml':
+          `<?xml version="1.0" encoding="UTF-8"?><p:presentationPr ${PML_ATTRS}><p:showPr><p:sldRg${stAttr}${endAttr}/></p:showPr></p:presentationPr>`,
+      }),
+    );
+    const helper = resolveSlideRange(totalSlides, start, end);
+    const range = doc.showSettings?.slideRange;
+    const fromDoc =
+      range === undefined ? [] : resolveSlideRange(totalSlides, range.start, range.end);
+    if (!deepEqual(fromDoc, helper)) {
+      throw new Error(`slide range mismatch: parser=${JSON.stringify(fromDoc)}, helper=${JSON.stringify(helper)}`);
+    }
+    return { slides: fromDoc };
+  }
+
+  throw new Error(`Unhandled presentation-comments-shows input: ${JSON.stringify(input)}`);
+}
+
+function firstConnectorShape(doc: PresentationIR): Extract<PresentationIR['slides'][number]['elements'][number]['content'], { type: 'shape' }> {
+  for (const slide of doc.slides) {
+    for (const el of slide.elements) {
+      if (el.content.type === 'shape' && el.content.connectorRoute !== undefined) return el.content;
+    }
+  }
+  throw new Error('Expected connector shape');
+}
+
+function cxnSpXml(opts: {
+  readonly id?: number;
+  readonly w?: number | null;
+  readonly cap?: string;
+  readonly prst?: string;
+  readonly tailType?: string;
+  readonly startId?: number | null;
+  readonly endId?: number | null;
+}): string {
+  const lnAttrs =
+    (opts.w !== undefined && opts.w !== null ? ` w="${opts.w}"` : '') +
+    (opts.cap !== undefined ? ` cap="${xmlEsc(opts.cap)}"` : '');
+  const tail = opts.tailType !== undefined ? `<a:tailEnd type="${xmlEsc(opts.tailType)}"/>` : '';
+  const st = opts.startId !== null && opts.startId !== undefined ? `<a:stCxn id="${opts.startId}" idx="0"/>` : '';
+  const en = opts.endId !== null && opts.endId !== undefined ? `<a:endCxn id="${opts.endId}" idx="0"/>` : '';
+  const id = opts.id ?? 4;
+  const prst = opts.prst ?? 'straightConnector1';
+  return (
+    `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id}" name="C"/><p:cNvCxnSpPr>${st}${en}</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr>` +
+    `<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1000000" cy="1000000"/></a:xfrm>` +
+    `<a:prstGeom prst="${xmlEsc(prst)}"/><a:ln${lnAttrs}><a:solidFill><a:srgbClr val="1F4E79"/></a:solidFill>${tail}</a:ln></p:spPr></p:cxnSp>`
+  );
+}
+
+function boundSpXml(id: number): string {
+  return (
+    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="S${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>` +
+    '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="100000" cy="100000"/></a:xfrm></p:spPr>' +
+    '<p:txBody><a:bodyPr/><a:p><a:r><a:t>S</a:t></a:r></a:p></p:txBody></p:sp>'
+  );
+}
+
+function evaluateConnectorsLines(input: Record<string, unknown>): unknown {
+  if ('lineWidthEmu' in input) {
+    const lineWidthEmu = input.lineWidthEmu as number | null;
+    const doc = parsePresentationDoc(makePptx(pptxSlideXml(cxnSpXml({ w: lineWidthEmu }))));
+    const shape = firstConnectorShape(doc);
+    if (shape.strokeWidthPt === undefined) throw new Error('Expected strokeWidthPt');
+    const parsedEmu = Math.round(shape.strokeWidthPt * 12700);
+    const helper = resolveLineWidthEmu(lineWidthEmu);
+    if (parsedEmu !== helper) throw new Error(`line width mismatch: parser=${parsedEmu}, helper=${helper}`);
+    return { widthEmu: parsedEmu };
+  }
+
+  if ('ooxmlCap' in input) {
+    const ooxmlCap = String(input.ooxmlCap);
+    const doc = parsePresentationDoc(makePptx(pptxSlideXml(cxnSpXml({ cap: ooxmlCap }))));
+    const shape = firstConnectorShape(doc);
+    const helper = ooxmlCapToSvg(ooxmlCap);
+    if (shape.strokeLineCap !== helper) {
+      throw new Error(`cap mismatch: parser=${shape.strokeLineCap}, helper=${helper}`);
+    }
+    return { svgCap: shape.strokeLineCap };
+  }
+
+  if ('svgCap' in input) {
+    const svgCap = String(input.svgCap);
+    const auto =
+      `<style:style style:name="gc" style:family="graphic"><style:graphic-properties svg:stroke-color="#000000" svg:stroke-linecap="${xmlEsc(svgCap)}" svg:stroke-width="1pt"/></style:style>`;
+    const doc = parsePresentationDoc(
+      makeOdp(
+        `<draw:page draw:name="p1"><draw:connector draw:style-name="gc" draw:type="line" svg:x1="1cm" svg:y1="1cm" svg:x2="3cm" svg:y2="2cm"/></draw:page>`,
+        auto,
+      ),
+    );
+    const shape = firstConnectorShape(doc);
+    if (shape.strokeLineCap !== svgCap) {
+      throw new Error(`ODP cap mismatch: parser=${shape.strokeLineCap}, input=${svgCap}`);
+    }
+    return { ooxmlCap: svgCapToOoxml(shape.strokeLineCap ?? '') };
+  }
+
+  if ('ooxmlConnector' in input) {
+    const ooxmlConnector = String(input.ooxmlConnector);
+    const doc = parsePresentationDoc(makePptx(pptxSlideXml(cxnSpXml({ prst: ooxmlConnector }))));
+    const shape = firstConnectorShape(doc);
+    const route = ooxmlConnectorToRoute(ooxmlConnector);
+    if (shape.connectorRoute !== route) {
+      throw new Error(`connector route mismatch: parser=${shape.connectorRoute}, helper=${route}`);
+    }
+    return { odfType: ooxmlConnectorToOdf(ooxmlConnector) };
+  }
+
+  if ('odfType' in input) {
+    const odfType = String(input.odfType);
+    const auto =
+      '<style:style style:name="gc" style:family="graphic"><style:graphic-properties svg:stroke-color="#000000" svg:stroke-width="1pt"/></style:style>';
+    const doc = parsePresentationDoc(
+      makeOdp(
+        `<draw:page draw:name="p1"><draw:connector draw:style-name="gc" draw:type="${xmlEsc(odfType)}" svg:x1="1cm" svg:y1="1cm" svg:x2="3cm" svg:y2="2cm"/></draw:page>`,
+        auto,
+      ),
+    );
+    const shape = firstConnectorShape(doc);
+    const helper = odfConnectorToOoxml(odfType);
+    if (shape.connectorRoute === undefined) throw new Error('Expected connectorRoute');
+    return { ooxmlConnector: helper };
+  }
+
+  if ('arrowType' in input) {
+    const arrowType = String(input.arrowType);
+    const doc = parsePresentationDoc(makePptx(pptxSlideXml(cxnSpXml({ tailType: arrowType }))));
+    const shape = firstConnectorShape(doc);
+    const parsedHas = shape.tailMarker !== undefined && shape.tailMarker !== 'none';
+    const helper = hasArrowMarker(arrowType);
+    if (parsedHas !== helper) throw new Error(`arrow marker mismatch: parser=${parsedHas}, helper=${helper}`);
+    return { hasMarker: helper };
+  }
+
+  if ('shapeIds' in input) {
+    const shapeIds = input.shapeIds as readonly number[];
+    const startId = input.startId as number | null | undefined;
+    const endId = input.endId as number | null | undefined;
+    const shapesXml = shapeIds.map(boundSpXml).join('') + cxnSpXml({ startId: startId ?? null, endId: endId ?? null });
+    const doc = parsePresentationDoc(makePptx(pptxSlideXml(shapesXml)));
+    const parsedValid = !doc.diagnostics.some((d) => d.code === 'DANGLING_CONNECTOR_ENDPOINT');
+    const helper = connectorEndpointsValid(shapeIds, startId, endId);
+    if (parsedValid !== helper) {
+      throw new Error(`connector endpoints mismatch: parser=${parsedValid}, helper=${helper}`);
+    }
+    return { valid: parsedValid };
+  }
+
+  throw new Error(`Unhandled connectors-lines input: ${JSON.stringify(input)}`);
 }
 
 /** Real ODV `ViewerOracle` backed by `@office-document-viewer/core` and `@office-document-viewer/renderer`. */
@@ -2257,6 +2802,10 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluatePresentationTextLayout(input);
       case 'presentation-transitions':
         return evaluatePresentationTransitions(input);
+      case 'presentation-comments-shows':
+        return evaluatePresentationCommentsShows(input);
+      case 'connectors-lines':
+        return evaluateConnectorsLines(input);
       case 'settings-metadata':
         return evaluateSettingsMetadata(input);
       case 'charts':

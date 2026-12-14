@@ -192,6 +192,17 @@ export interface ImageNode {
   };
 }
 
+export interface FormControlState {
+  readonly kind: 'checkbox' | 'dropdown' | 'text';
+  readonly checked?: boolean;
+  readonly odfState?: 'unchecked' | 'checked' | 'unknown';
+  readonly selectedText?: string;
+  readonly options?: readonly string[];
+  readonly maxLength?: number;
+  readonly canEdit?: boolean;
+  readonly canDelete?: boolean;
+}
+
 export interface FieldNode {
   readonly kind: 'field';
   readonly fieldType: 'page' | 'numpages' | 'date' | 'toc' | 'unknown';
@@ -199,6 +210,8 @@ export interface FieldNode {
   readonly style: RunStyle;
   /** Per-field `\* roman|ROMAN|alphabetic|ALPHABETIC|arabic` format switch (§17.16.4.3), overriding section `pgNumType/@fmt`. */
   readonly numberFormat?: string;
+  /** Structured legacy `w:ffData` / `w:sdtPr` / ODF `<office:forms>` state when present. */
+  readonly formControl?: FormControlState;
 }
 
 export interface FootnoteRefNode {
@@ -269,6 +282,10 @@ export interface ChartNode {
   readonly secondarySeries?: readonly ChartSeries[];
   /** Chart kind of `secondarySeries` in a combo chart. */
   readonly secondaryChartKind?: ChartKind;
+  /** True when the value axis orientation is reversed (`c:scaling/c:orientation="maxMin"`). */
+  readonly reverseAxis?: boolean;
+  /** Pie chart starting angle in degrees `[0, 360)` (`c:pieChart/c:firstSliceAng/@val`). */
+  readonly firstSliceAngleDeg?: number;
 }
 
 export type InlineNode =
@@ -522,7 +539,15 @@ export interface FlowDocumentIR extends BaseDocumentIR {
   readonly sections: readonly DocumentSection[];
   readonly footnotes: Readonly<Record<string, FootnoteEntry>>;
   readonly comments?: Readonly<Record<string, CommentEntry>>;
+  /** Word compatibility mode integer (`w:compatSetting[@w:name='compatibilityMode']`). */
+  readonly compatibilityMode?: number;
+  /** Document view zoom percentage clamped to `[10, 500]` (`w:zoom/@w:percent`). */
+  readonly zoomPercent?: number;
 }
+
+export type ArrowMarkerKind = 'none' | 'triangle' | 'stealth' | 'diamond' | 'oval' | 'arrow';
+export type ConnectorRouteKind = 'straight' | 'bent' | 'curved' | 'lines';
+export type StrokeLineCap = 'butt' | 'round' | 'square';
 
 export interface SlideElement {
   readonly id: string;
@@ -543,13 +568,55 @@ export interface SlideElement {
         readonly stroke?: string;
         readonly strokeWidthPt?: number;
         readonly strokeDash?: 'solid' | 'dashed' | 'dotted';
+        /** SVG stroke-linecap (`flat`→`butt`, `rnd`→`round`, `sq`→`square`). */
+        readonly strokeLineCap?: StrokeLineCap;
+        /** Optional SVG stroke-dasharray for preset/custom line dashes. */
+        readonly strokeDashArray?: string;
+        /** Connector/line start arrowhead (`a:headEnd/@type` or ODF `draw:marker-start`). */
+        readonly headMarker?: ArrowMarkerKind;
+        /** Connector/line end arrowhead (`a:tailEnd/@type` or ODF `draw:marker-end`). */
+        readonly tailMarker?: ArrowMarkerKind;
+        /** Connector routing preset (`straight`, `bent`, `curved`, `lines`). */
+        readonly connectorRoute?: ConnectorRouteKind;
+        /** Bound start shape identifier (`a:stCxn/@id` or ODF `draw:start-shape`). */
+        readonly startShapeId?: string;
+        /** Bound end shape identifier (`a:endCxn/@id` or ODF `draw:end-shape`). */
+        readonly endShapeId?: string;
         /** Safe CSS `linear-gradient(...)`. */
         readonly fillGradient?: string;
       };
 }
 
+export interface SlideComment {
+  readonly id: string;
+  readonly author?: string;
+  readonly initials?: string;
+  readonly authorId?: number;
+  readonly date?: string;
+  readonly xPt?: number;
+  readonly yPt?: number;
+  readonly text: string;
+}
+
+export interface SlideTransition {
+  readonly kind?: string;
+  readonly speed?: 'fast' | 'med' | 'slow';
+  readonly durationMs: number;
+  readonly advanceOnClick?: boolean;
+  readonly advanceAfterMs?: number;
+}
+
+export interface SlideHeaderFooterFlags {
+  readonly header?: boolean;
+  readonly footer?: boolean;
+  readonly dateTime?: boolean;
+  readonly slideNumber?: boolean;
+}
+
 export interface SlideNode {
   readonly index: number;
+  /** Logical slide identifier (`draw:page/@draw:name` in ODP or slide `r:id` in PPTX). */
+  readonly name?: string;
   readonly title?: string;
   /** True when the slide is hidden (`p:sld/@show="0"` in PPTX or `presentation:visibility="hidden"` in ODP). */
   readonly hidden?: boolean;
@@ -560,6 +627,31 @@ export interface SlideNode {
   readonly backgroundImageAssetId?: string;
   readonly elements: readonly SlideElement[];
   readonly speakerNotes?: readonly BlockNode[];
+  /** Slide comments (`ppt/comments/comment*.xml` in PPTX or `draw:page/office:annotation` in ODP). */
+  readonly comments?: readonly SlideComment[];
+  /** Slide transition metadata (`p:transition` in PPTX or `smil:type` in ODP). */
+  readonly transition?: SlideTransition;
+  /** Slide header/footer slot visibility (`p:hf`). */
+  readonly headerFooterFlags?: SlideHeaderFooterFlags;
+}
+
+export interface PresentationCustomShow {
+  readonly id?: number;
+  readonly name: string;
+  /** Ordered 0-based indices into `PresentationIR.slides` (unknown references dropped). */
+  readonly slideIndices: readonly number[];
+}
+
+export interface PresentationShowSettings {
+  readonly mode: 'present' | 'browse' | 'kiosk';
+  readonly loop: boolean;
+  readonly showNarration?: boolean;
+  readonly showAnimation?: boolean;
+  readonly useTimings?: boolean;
+  readonly kioskRestartMs?: number;
+  readonly activeCustomShowName?: string;
+  /** 1-based inclusive slide subset (`p:sldRg[@st, @end]` or ODF `presentation:start-page`). */
+  readonly slideRange?: { readonly start: number; readonly end: number };
 }
 
 export interface PresentationIR extends BaseDocumentIR {
@@ -567,6 +659,10 @@ export interface PresentationIR extends BaseDocumentIR {
   readonly slideWidthPt: number;
   readonly slideHeightPt: number;
   readonly slides: readonly SlideNode[];
+  /** Named custom slide shows (`p:custShowLst` / `presentation:show`). */
+  readonly customShows?: readonly PresentationCustomShow[];
+  /** Playback mode, loop, and active slide-selection settings (`p:showPr` / `presentation:settings`). */
+  readonly showSettings?: PresentationShowSettings;
 }
 
 export type OfficeDocumentIR = FlowDocumentIR | PresentationIR;

@@ -102,6 +102,32 @@ export {
   type PresentationBulletKind,
   type SdtLockPermissions,
 } from './formats/ooxml/formControls.js';
+export {
+  DEFAULT_KIOSK_RESTART_MS,
+  filterCustomShowSlides,
+  lookupSlideCommentAuthor,
+  resolveShowLoop,
+  resolveShowMode,
+  resolveSlideRange,
+  SHOW_MODE_COUNT,
+  type ShowMode,
+} from './formats/ooxml/presentationShows.js';
+export {
+  connectorEndpointsValid,
+  DEFAULT_LINE_WIDTH_EMU,
+  hasArrowMarker,
+  MAX_LINE_WIDTH_EMU,
+  normalizeArrowMarker,
+  odfConnectorToOoxml,
+  odfConnectorToRoute,
+  odfMarkerToArrowKind,
+  ooxmlCapToSvg,
+  ooxmlConnectorToOdf,
+  ooxmlConnectorToRoute,
+  prstDashToArray,
+  resolveLineWidthEmu,
+  svgCapToOoxml,
+} from './formats/ooxml/connectorsLines.js';
 
 // DOCX
 export { parseDocx, parseDocxArchive, type ParseOptions } from './formats/docx/index.js';

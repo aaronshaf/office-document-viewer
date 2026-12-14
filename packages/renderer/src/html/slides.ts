@@ -1,10 +1,34 @@
-import type { PresentationIR } from '@office-document-viewer/core';
+import type { ArrowMarkerKind, PresentationIR } from '@office-document-viewer/core';
 
 import type { RenderContext } from './context.js';
-import { escapeAttr, pt, styleAttr } from './escape.js';
+import { escapeAttr, escapeHtml, pt, styleAttr } from './escape.js';
 import { renderBlocks } from './blocks.js';
 import { renderInlineNode } from './inlines.js';
 import { renderTable } from './tables.js';
+
+function buildSvgArrowMarker(
+  markerId: string,
+  kind: ArrowMarkerKind,
+  color: string,
+): string | undefined {
+  const safeId = escapeAttr(markerId);
+  const safeColor = escapeAttr(color);
+  switch (kind) {
+    case 'triangle':
+      return `<marker id="${safeId}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" markerUnits="strokeWidth" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="${safeColor}" /></marker>`;
+    case 'stealth':
+      return `<marker id="${safeId}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" markerUnits="strokeWidth" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 L 3 5 z" fill="${safeColor}" /></marker>`;
+    case 'diamond':
+      return `<marker id="${safeId}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" markerUnits="strokeWidth" orient="auto-start-reverse"><path d="M 0 5 L 5 1 L 10 5 L 5 9 z" fill="${safeColor}" /></marker>`;
+    case 'oval':
+      return `<marker id="${safeId}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" markerUnits="strokeWidth" orient="auto-start-reverse"><circle cx="5" cy="5" r="4" fill="${safeColor}" /></marker>`;
+    case 'arrow':
+      return `<marker id="${safeId}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" markerUnits="strokeWidth" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="${safeColor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></marker>`;
+    case 'none':
+    default:
+      return undefined;
+  }
+}
 
 function buildSvgLinearGradient(
   gradId: string,
@@ -32,7 +56,7 @@ function buildSvgLinearGradient(
   const y1 = +(50 - Math.sin(rad) * 50).toFixed(2);
   const x2 = +(50 + Math.cos(rad) * 50).toFixed(2);
   const y2 = +(50 + Math.sin(rad) * 50).toFixed(2);
-  return `<defs><linearGradient id="${escapeAttr(gradId)}" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%">${stops.join('')}</linearGradient></defs>`;
+  return `<linearGradient id="${escapeAttr(gradId)}" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%">${stops.join('')}</linearGradient>`;
 }
 
 function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
@@ -41,7 +65,7 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
     .map((slide) => {
       const sorted = [...slide.elements].sort((a, b) => a.zIndex - b.zIndex);
       const elements = sorted
-        .map((el) => {
+        .map((el, elIdx) => {
           const pos = {
             left: pt(el.xPt),
             top: pt(el.yPt),
@@ -65,27 +89,56 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
               break;
             case 'shape': {
               extraClass = ' odv-slide-shape';
-              let defs = '';
+              const defItems: string[] = [];
+              const safeElId = el.id.replace(/[^a-zA-Z0-9_-]/g, '_');
               let fillValue = el.content.fill ?? 'none';
               if (el.content.fillGradient !== undefined) {
-                const gradId = `odv-grad-${slide.index}-${el.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+                const gradId = `odv-grad-${slide.index}-${safeElId}`;
                 const svgDef = buildSvgLinearGradient(gradId, el.content.fillGradient);
                 if (svgDef !== undefined) {
-                  defs = svgDef;
+                  defItems.push(svgDef);
                   fillValue = `url(#${gradId})`;
                 }
               }
+              const strokeColor =
+                el.content.stroke !== undefined && el.content.stroke !== 'none'
+                  ? el.content.stroke
+                  : 'currentColor';
+              let markerAttrs = '';
+              if (el.content.headMarker !== undefined && el.content.headMarker !== 'none') {
+                const headId = `odv-mhead-${slide.index}-${elIdx}-${safeElId}`;
+                const markerDef = buildSvgArrowMarker(headId, el.content.headMarker, strokeColor);
+                if (markerDef !== undefined) {
+                  defItems.push(markerDef);
+                  markerAttrs += ` marker-start="url(#${escapeAttr(headId)})"`;
+                }
+              }
+              if (el.content.tailMarker !== undefined && el.content.tailMarker !== 'none') {
+                const tailId = `odv-mtail-${slide.index}-${elIdx}-${safeElId}`;
+                const markerDef = buildSvgArrowMarker(tailId, el.content.tailMarker, strokeColor);
+                if (markerDef !== undefined) {
+                  defItems.push(markerDef);
+                  markerAttrs += ` marker-end="url(#${escapeAttr(tailId)})"`;
+                }
+              }
+              const defs = defItems.length > 0 ? `<defs>${defItems.join('')}</defs>` : '';
               const strokeWidthAttr =
                 el.content.strokeWidthPt !== undefined && el.content.strokeWidthPt > 0
                   ? ` stroke-width="${el.content.strokeWidthPt}"`
                   : '';
               const strokeDashAttr =
-                el.content.strokeDash === 'dashed'
-                  ? ' stroke-dasharray="6 4"'
-                  : el.content.strokeDash === 'dotted'
-                    ? ' stroke-dasharray="2 3"'
-                    : '';
-              inner = `<svg viewBox="0 0 ${el.widthPt} ${el.heightPt}" width="100%" height="100%" aria-hidden="true">${defs}<path d="${escapeAttr(el.content.svgPath)}" fill="${escapeAttr(fillValue)}" stroke="${escapeAttr(el.content.stroke ?? 'none')}"${strokeWidthAttr}${strokeDashAttr} /></svg>`;
+                el.content.strokeDashArray !== undefined && el.content.strokeDashArray.trim().length > 0
+                  ? ` stroke-dasharray="${escapeAttr(el.content.strokeDashArray.trim())}"`
+                  : el.content.strokeDash === 'dashed'
+                    ? ' stroke-dasharray="6 4"'
+                    : el.content.strokeDash === 'dotted'
+                      ? ' stroke-dasharray="2 3"'
+                      : '';
+              const strokeLineCapAttr =
+                el.content.strokeLineCap !== undefined
+                  ? ` stroke-linecap="${escapeAttr(el.content.strokeLineCap)}"`
+                  : '';
+              inner = `<svg viewBox="0 0 ${el.widthPt} ${el.heightPt}" width="100%" height="100%" aria-hidden="true">${defs}<path d="${escapeAttr(el.content.svgPath)}" fill="${escapeAttr(fillValue)}" stroke="${escapeAttr(el.content.stroke ?? 'none')}"${strokeWidthAttr}${strokeDashAttr}${strokeLineCapAttr}${markerAttrs} /></svg>`;
               break;
             }
             default: {
@@ -119,7 +172,24 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
         slide.speakerNotes !== undefined && slide.speakerNotes.length > 0
           ? `<details class="odv-slide-speaker-notes"><summary>Speaker notes</summary>${renderBlocks(slide.speakerNotes, ctx)}</details>`
           : '';
-      return `<article class="odv-slide-frame">${slideNumber}${slideCanvas}${speakerNotes}</article>`;
+      const comments =
+        ctx.showMarkup && slide.comments !== undefined && slide.comments.length > 0
+          ? `<aside class="odv-slide-comments" aria-label="Slide comments"><h3 class="odv-slide-comments-title">Comments</h3><ol class="odv-slide-comments-list">${slide.comments
+              .map((comment) => {
+                const author = escapeHtml(
+                  comment.author !== undefined && comment.author.trim().length > 0
+                    ? comment.author
+                    : 'Comment',
+                );
+                const datePart =
+                  comment.date !== undefined && comment.date.trim().length > 0
+                    ? ` <span class="odv-slide-comment-date">${escapeHtml(comment.date)}</span>`
+                    : '';
+                return `<li class="odv-slide-comment"><strong class="odv-slide-comment-author">${author}</strong>${datePart}: <span class="odv-slide-comment-text">${escapeHtml(comment.text)}</span></li>`;
+              })
+              .join('')}</ol></aside>`
+          : '';
+      return `<article class="odv-slide-frame">${slideNumber}${slideCanvas}${speakerNotes}${comments}</article>`;
     })
     .join('');
 

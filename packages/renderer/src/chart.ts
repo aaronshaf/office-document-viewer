@@ -452,6 +452,23 @@ function valuesForScale(node: ChartNode): number[] {
   return vals;
 }
 
+function makeValueToCoord(
+  plot: Box,
+  scale: Scale,
+  horizontal: boolean,
+  reversed: boolean,
+): (v: number) => number {
+  const span = scale.max - scale.min || 1;
+  if (horizontal) {
+    return reversed
+      ? (v: number) => plot.x + plot.w - ((v - scale.min) / span) * plot.w
+      : (v: number) => plot.x + ((v - scale.min) / span) * plot.w;
+  }
+  return reversed
+    ? (v: number) => plot.y + ((v - scale.min) / span) * plot.h
+    : (v: number) => plot.y + plot.h - ((v - scale.min) / span) * plot.h;
+}
+
 function renderComboLineOverlay(
   node: ChartNode,
   plot: Box,
@@ -472,9 +489,7 @@ function renderComboLineOverlay(
   if (node.chartKind !== 'column' && node.chartKind !== 'bar') {
     return '';
   }
-  const valueToCoord = horizontal
-    ? (v: number) => plot.x + ((v - scale.min) / (scale.max - scale.min)) * plot.w
-    : (v: number) => plot.y + plot.h - ((v - scale.min) / (scale.max - scale.min)) * plot.h;
+  const valueToCoord = makeValueToCoord(plot, scale, horizontal, node.reverseAxis === true);
 
   let out = '';
   secondary.forEach((s, si) => {
@@ -557,10 +572,7 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
   const { plot } = frame;
 
   let body = '';
-  const span = scale.max - scale.min || 1;
-  const valueToCoord = horizontal
-    ? (v: number) => plot.x + ((v - scale.min) / span) * plot.w
-    : (v: number) => plot.y + plot.h - ((v - scale.min) / span) * plot.h;
+  const valueToCoord = makeValueToCoord(plot, scale, horizontal, node.reverseAxis === true);
 
   for (const t of scale.ticks) {
     const c = valueToCoord(t);
@@ -858,7 +870,11 @@ function renderPie(node: ChartNode, width: number, height: number): string {
     return wrap(node, width, height, body, [], piePlot);
   }
 
-  let angle = -Math.PI / 2;
+  const startDeg =
+    typeof node.firstSliceAngleDeg === 'number' && Number.isFinite(node.firstSliceAngleDeg)
+      ? node.firstSliceAngleDeg
+      : 0;
+  let angle = ((startDeg - 90) * Math.PI) / 180;
   for (const s of slices) {
     const frac = s.value / sum;
     const tip = `<title>${esc(`${s.name}: ${fmtValue(s.value)} (${pctLabel(s.value, sum)})`)}</title>`;
@@ -986,9 +1002,15 @@ export function renderChartToSvg(node: ChartNode): string {
       break;
   }
 
+  const extraAttrs =
+    (node.reverseAxis === true ? ' data-reverse-axis="true"' : '') +
+    (typeof node.firstSliceAngleDeg === 'number' && Number.isFinite(node.firstSliceAngleDeg)
+      ? ` data-first-slice-angle="${n(node.firstSliceAngleDeg)}"`
+      : '');
+
   return (
     `<span class="odv-chart" role="img" aria-label="${esc(label)}">` +
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" class="odv-chart-svg">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" class="odv-chart-svg"${extraAttrs}>` +
     `<title>${esc(label)}</title>` +
     renderTitle(node.title, width) +
     inner +

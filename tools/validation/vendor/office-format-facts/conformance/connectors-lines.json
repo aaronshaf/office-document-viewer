@@ -1,0 +1,16 @@
+{
+  "suite": "connectors-lines",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"line-width-omitted-default","input":{"lineWidthEmu":null},"expected":{"widthEmu":9525}},
+    {"id":"line-width-clamped-max","input":{"lineWidthEmu":99999999},"expected":{"widthEmu":20116800}},
+    {"id":"cap-rnd-to-round","input":{"ooxmlCap":"rnd"},"expected":{"svgCap":"round"}},
+    {"id":"cap-butt-to-flat","input":{"svgCap":"butt"},"expected":{"ooxmlCap":"flat"}},
+    {"id":"connector-bent-to-standard","input":{"ooxmlConnector":"bentConnector3"},"expected":{"odfType":"standard"}},
+    {"id":"connector-curve-to-curved","input":{"odfType":"curve"},"expected":{"ooxmlConnector":"curvedConnector3"}},
+    {"id":"arrow-triangle-present","input":{"arrowType":"triangle"},"expected":{"hasMarker":true}},
+    {"id":"arrow-none-absent","input":{"arrowType":"none"},"expected":{"hasMarker":false}},
+    {"id":"endpoints-both-present","input":{"shapeIds":[2,3],"startId":2,"endId":3},"expected":{"valid":true}},
+    {"id":"endpoints-dangling-end","input":{"shapeIds":[2,3],"startId":2,"endId":99},"expected":{"valid":false}}
+  ]
+}

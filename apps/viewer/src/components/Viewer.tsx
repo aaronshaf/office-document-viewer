@@ -1972,7 +1972,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       return;
     }
     const clone = frame.cloneNode(true) as HTMLElement;
-    clone.querySelectorAll('.odv-slide-speaker-notes').forEach((node) => node.remove());
+    clone.querySelectorAll('.odv-slide-speaker-notes, .odv-slide-comments').forEach((node) => node.remove());
     clone.style.display = '';
     clone.removeAttribute('aria-hidden');
     host.appendChild(clone);
@@ -2285,18 +2285,27 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         }
 
         const inPresentation = presentationOpen;
+        const isLooping = doc.showSettings?.loop === true && doc.slides.length > 1;
         if (
           inPresentation &&
           (event.key === ' ' || event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'PageDown')
         ) {
           event.preventDefault();
-          jumpToSlide(activeSlideRef.current + 1);
+          const nextIdx =
+            activeSlideRef.current >= doc.slides.length - 1 && isLooping
+              ? 0
+              : activeSlideRef.current + 1;
+          jumpToSlide(nextIdx);
         } else if (
           inPresentation &&
           (event.key === 'ArrowLeft' || event.key === 'ArrowUp' || event.key === 'PageUp')
         ) {
           event.preventDefault();
-          jumpToSlide(activeSlideRef.current - 1);
+          const prevIdx =
+            activeSlideRef.current <= 0 && isLooping
+              ? doc.slides.length - 1
+              : activeSlideRef.current - 1;
+          jumpToSlide(prevIdx);
         } else if (!inPresentation) {
           if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'PageDown') {
             event.preventDefault();
@@ -2314,7 +2323,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [
-    doc.kind,
+    doc,
     docHasMarkup,
     inspectorOpen,
     compareOpen,
@@ -3639,8 +3648,14 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             <button
               type="button"
               className={styles.button}
-              disabled={activeSlideIndex <= 0}
-              onClick={() => jumpToSlide(activeSlideIndex - 1)}
+              disabled={!(doc.showSettings?.loop === true && doc.slides.length > 1) && activeSlideIndex <= 0}
+              onClick={() =>
+                jumpToSlide(
+                  activeSlideIndex <= 0 && doc.showSettings?.loop === true && doc.slides.length > 1
+                    ? doc.slides.length - 1
+                    : activeSlideIndex - 1,
+                )
+              }
             >
               Previous
             </button>
@@ -3650,8 +3665,19 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             <button
               type="button"
               className={styles.button}
-              disabled={activeSlideIndex >= doc.slides.length - 1}
-              onClick={() => jumpToSlide(activeSlideIndex + 1)}
+              disabled={
+                !(doc.showSettings?.loop === true && doc.slides.length > 1) &&
+                activeSlideIndex >= doc.slides.length - 1
+              }
+              onClick={() =>
+                jumpToSlide(
+                  activeSlideIndex >= doc.slides.length - 1 &&
+                    doc.showSettings?.loop === true &&
+                    doc.slides.length > 1
+                    ? 0
+                    : activeSlideIndex + 1,
+                )
+              }
             >
               Next
             </button>

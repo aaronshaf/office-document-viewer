@@ -245,11 +245,22 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
   let grouping: ChartNode['grouping'];
   let categories: string[] | undefined;
   let showDataLabels = false;
+  let firstSliceAngleDeg: number | undefined;
 
   for (const el of childElements(plotArea, NS.c)) {
     // Own properties only: a hostile `c:constructor` / `c:toString` must not resolve through Object.prototype.
     const mapped = Object.hasOwn(CHART_ELEMENT_KIND, el.localName) ? CHART_ELEMENT_KIND[el.localName] : undefined;
     if (mapped === undefined) continue;
+    if (
+      firstSliceAngleDeg === undefined &&
+      (el.localName === 'pieChart' || el.localName === 'pie3DChart' || el.localName === 'doughnutChart' || el.localName === 'ofPieChart')
+    ) {
+      const angRaw = getAttr(cChild(el, 'firstSliceAng'), null, 'val');
+      if (angRaw !== undefined) {
+        const deg = Number.parseInt(angRaw, 10);
+        if (Number.isFinite(deg)) firstSliceAngleDeg = ((deg % 360) + 360) % 360;
+      }
+    }
     const kind: ChartKind =
       mapped === 'bar-or-column' ? (getAttr(cChild(el, 'barDir'), null, 'val') === 'bar' ? 'bar' : 'column') : mapped;
     if (!kinds.includes(kind)) kinds.push(kind);
@@ -290,6 +301,8 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
   const alt = meta.alt !== undefined && meta.alt !== '' ? meta.alt : (title ?? 'Chart');
   const legendPosition = legendPositionOf(chart);
   const axes = axesOf(plotArea);
+  const yScaling = cChild(axes.y, 'scaling');
+  const reverseAxis = getAttr(cChild(yScaling, 'orientation'), null, 'val') === 'maxMin';
   const xAxisTitle = titleText(cChild(axes.x, 'title'));
   const yAxisTitle = titleText(cChild(axes.y, 'title'));
   const formatCode = getAttr(cChild(axes.y, 'numFmt'), null, 'formatCode')?.trim();
@@ -310,6 +323,8 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
       ...(yAxisTitle !== undefined ? { yAxisTitle } : {}),
       ...(valueFormat !== undefined ? { valueFormat } : {}),
       ...(secondaryKind !== undefined && secondarySeries.length > 0 ? { secondarySeries, secondaryChartKind: secondaryKind } : {}),
+      ...(reverseAxis ? { reverseAxis: true } : {}),
+      ...(firstSliceAngleDeg !== undefined ? { firstSliceAngleDeg } : {}),
       ...(meta.widthPt !== undefined ? { widthPt: meta.widthPt } : {}),
       ...(meta.heightPt !== undefined ? { heightPt: meta.heightPt } : {}),
       alt,

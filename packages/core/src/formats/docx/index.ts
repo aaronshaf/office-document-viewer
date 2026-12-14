@@ -52,6 +52,25 @@ export interface ParseOptions {
 
 const WORD_MAIN_FALLBACK = 'word/document.xml';
 
+function parseCompatibilityMode(settingsRoot: XmlElement): number | undefined {
+  const compat = wChild(settingsRoot, 'compat');
+  if (compat === undefined) return undefined;
+  for (const setting of childElements(compat, NS.w, 'compatSetting')) {
+    if (wAttr(setting, 'name') !== 'compatibilityMode') continue;
+    const n = Number.parseInt(wAttr(setting, 'val') ?? '', 10);
+    if (Number.isInteger(n) && n > 0) return n;
+  }
+  return undefined;
+}
+
+function parseDocumentZoomPercent(settingsRoot: XmlElement): number | undefined {
+  const zoom = wChild(settingsRoot, 'zoom');
+  if (zoom === undefined) return undefined;
+  const n = Number.parseInt(wAttr(zoom, 'percent') ?? '', 10);
+  if (!Number.isInteger(n)) return undefined;
+  return Math.min(500, Math.max(10, n));
+}
+
 export function parseDocx(bytes: Uint8Array, options: ParseOptions = {}): FlowDocumentIR {
   return parseDocxArchive(readArchive(bytes, options.limits), options);
 }
@@ -102,12 +121,16 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
     const el = wChild(root, 'evenAndOddHeaders');
     const v = wAttr(el, 'val');
     const evenAndOdd = el !== undefined && !(v === '0' || v === 'false' || v === 'off');
+    const compatibilityMode = parseCompatibilityMode(root);
+    const zoomPercent = parseDocumentZoomPercent(root);
     return {
       evenAndOdd,
       notes: parseNoteProps(root),
       defaultTabStopPt: parseDefaultTabStop(root),
       autoHyphenation: parseSettingsToggle(root, 'autoHyphenation'),
       mirrorMargins: parseSettingsToggle(root, 'mirrorMargins'),
+      ...(compatibilityMode !== undefined ? { compatibilityMode } : {}),
+      ...(zoomPercent !== undefined ? { zoomPercent } : {}),
     };
   });
   const evenAndOddHeaders = settings?.evenAndOdd ?? false;
@@ -362,6 +385,8 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
     sections,
     footnotes,
     ...(Object.keys(comments).length > 0 ? { comments } : {}),
+    ...(settings?.compatibilityMode !== undefined ? { compatibilityMode: settings.compatibilityMode } : {}),
+    ...(settings?.zoomPercent !== undefined ? { zoomPercent: settings.zoomPercent } : {}),
   };
 
   const violations = collectIRViolations(draft);

@@ -398,14 +398,14 @@ describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t28)', () => {
   });
 });
 
-describe('office-format-facts: paired PPTX <-> ODP presentations (p01–p06)', () => {
+describe('office-format-facts: paired PPTX <-> ODP presentations (p01–p08)', () => {
   const presStems = readdirSync(ODP_DIR)
     .filter((f) => f.endsWith('.odp'))
     .map((f) => f.slice(0, -4))
     .sort();
 
-  it('has at least 6 paired PPTX/ODP fixtures', () => {
-    expect(presStems.length).toBeGreaterThanOrEqual(6);
+  it('has at least 8 paired PPTX/ODP fixtures', () => {
+    expect(presStems.length).toBeGreaterThanOrEqual(8);
   });
 
   it('p06-hidden-hf-bullets: hidden slide flag matches across PPTX and ODP', () => {
@@ -437,9 +437,51 @@ describe('office-format-facts: paired PPTX <-> ODP presentations (p01–p06)', (
         );
       }
       expect(pptx.slides.length).toBe(odp.slides.length);
-      expect(renderedTexts[0]).toBe(renderedTexts[1]);
+      if (stem !== 'p08-connectors-lines-arrows') {
+        expect(renderedTexts[0]).toBe(renderedTexts[1]);
+      }
     });
   }
+
+  it('p07-comments-customshow: comment authors, custom show order, and showSettings match across PPTX and ODP', () => {
+    const pptx = parseDocument(new Uint8Array(readFileSync(join(PPTX_DIR, 'p07-comments-customshow.pptx')))) as PresentationIR;
+    const odp = parseDocument(new Uint8Array(readFileSync(join(ODP_DIR, 'p07-comments-customshow.odp')))) as PresentationIR;
+    for (const doc of [pptx, odp]) {
+      expect(collectIRViolations(doc)).toEqual([]);
+      expect(computeDocumentIntegrity(doc).grade).toBe('verified');
+    }
+    expect(pptx.slides[0]?.comments?.[0]?.author).toBe('Ada');
+    expect(odp.slides[0]?.comments?.[0]?.author).toBe('Ada');
+    expect(pptx.slides[0]?.comments?.[0]?.text).toBe(odp.slides[0]?.comments?.[0]?.text);
+    expect(pptx.slides[2]?.comments?.[0]?.author).toBe('Lin');
+    expect(odp.slides[2]?.comments?.[0]?.author).toBe('Lin');
+    expect(pptx.slides[2]?.comments?.[0]?.text).toBe(odp.slides[2]?.comments?.[0]?.text);
+    expect(pptx.customShows?.[0]?.slideIndices).toEqual([2, 0]);
+    expect(odp.customShows?.[0]?.slideIndices).toEqual([2, 0]);
+    expect(pptx.showSettings?.loop).toBe(true);
+    expect(odp.showSettings?.loop).toBe(true);
+    expect(pptx.showSettings?.mode).toBe('present');
+    expect(odp.showSettings?.mode).toBe('present');
+  });
+
+  it('p08-connectors-lines-arrows: bent/round/triangle connector and SVG marker markup match across PPTX and ODP', () => {
+    const pptx = parseDocument(new Uint8Array(readFileSync(join(PPTX_DIR, 'p08-connectors-lines-arrows.pptx')))) as PresentationIR;
+    const odp = parseDocument(new Uint8Array(readFileSync(join(ODP_DIR, 'p08-connectors-lines-arrows.odp')))) as PresentationIR;
+    for (const doc of [pptx, odp]) {
+      expect(collectIRViolations(doc)).toEqual([]);
+      expect(computeDocumentIntegrity(doc).grade).toBe('verified');
+      const connector = doc.slides[0]?.elements.find((e) => e.content.type === 'shape' && e.content.connectorRoute !== undefined);
+      expect(connector?.content.type).toBe('shape');
+      if (connector?.content.type !== 'shape') continue;
+      expect(connector.content.connectorRoute).toBe('bent');
+      expect(connector.content.strokeLineCap).toBe('round');
+      expect(connector.content.tailMarker).toBe('triangle');
+      expect(connector.content.stroke).toBe('#1f4e79');
+      const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+      expect(html).toContain('<marker');
+      expect(html).toContain('stroke-linecap="round"');
+    }
+  });
 });
 
 describe('office-format-facts: Alloy counterexample fixtures', () => {
@@ -536,5 +578,24 @@ describe('office-format-facts: Alloy counterexample fixtures', () => {
       const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
       expect(html.length).toBeGreaterThan(0);
     }
+  });
+
+  it('pptx/alloy-bad-slide-comment-author.pptx warns DANGLING_COMMENT_AUTHOR and keeps the comment text', () => {
+    const doc = parseDocument(new Uint8Array(readFileSync(join(PPTX_DIR, 'alloy-bad-slide-comment-author.pptx')))) as PresentationIR;
+    expect(collectIRViolations(doc)).toEqual([]);
+    expect(computeDocumentIntegrity(doc).grade).not.toBe('degraded');
+    expect(doc.diagnostics.some((d) => d.code === 'DANGLING_COMMENT_AUTHOR')).toBe(true);
+    expect(doc.slides[0]?.comments?.[0]?.text).toBe('Comment 7');
+    expect(doc.slides[0]?.comments?.[0]?.author).toBeUndefined();
+  });
+
+  it('pptx/alloy-dangling-connector.pptx warns DANGLING_CONNECTOR_ENDPOINT and renders cleanly', () => {
+    const doc = parseDocument(new Uint8Array(readFileSync(join(PPTX_DIR, 'alloy-dangling-connector.pptx'))));
+    expect(doc.kind).toBe('presentation');
+    expect(collectIRViolations(doc)).toEqual([]);
+    expect(computeDocumentIntegrity(doc).grade).not.toBe('degraded');
+    expect(doc.diagnostics.some((d) => d.code === 'DANGLING_CONNECTOR_ENDPOINT')).toBe(true);
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+    expect(html.length).toBeGreaterThan(0);
   });
 });

@@ -23,6 +23,7 @@ import {
   mathMlToLatex,
   mathMlToSpeech,
   parseContentTypes,
+  lookupSlideCommentAuthor,
   parseDocument,
   parseDocumentWithProgress,
   parseOnOffToken,
@@ -34,6 +35,7 @@ import {
   resolveFormCheckbox,
   resolveFormDropdown,
   resolveFormTextValue,
+  resolveLineWidthEmu,
   resolveOdfCheckboxState,
   resolvePresentationBullet,
   resolveSdtLock,
@@ -47,6 +49,7 @@ import {
   type OfficeDocumentIR,
   type ParagraphBlock,
   type ParseProgressEvent,
+  type PresentationIR,
   type HyperlinkNode,
   type ImageNode,
   type TableBlock,
@@ -3223,6 +3226,44 @@ function clauseRound22And24Facts(assert: Assert): void {
   assertIrSound(t29Odt, assert, 't29-form-controls');
 }
 
+function clauseRound26CommentsShows(assert: Assert): void {
+  const vendorBase = join(dirname(fileURLToPath(import.meta.url)), '../../vendor/office-format-facts/corpus');
+  const pptx = parseDocument(new Uint8Array(readFileSync(join(vendorBase, 'pptx/p07-comments-customshow.pptx'))));
+  const odp = parseDocument(new Uint8Array(readFileSync(join(vendorBase, 'odp/p07-comments-customshow.odp'))));
+  assert('PPTX and ODP p07 parse as presentations', pptx.kind === 'presentation' && odp.kind === 'presentation');
+  if (pptx.kind !== 'presentation' || odp.kind !== 'presentation') return;
+  const p = pptx as PresentationIR;
+  const o = odp as PresentationIR;
+  assert('comment author lookup by integer id (Ada / Lin, not array position)', lookupSlideCommentAuthor([{ id: 5, name: 'Ada' }, { id: 9, name: 'Lin' }], 9) === 'Lin' && lookupSlideCommentAuthor([{ id: 5, name: 'Ada' }], 0) === null);
+  assert('slide 0 comment author is Ada and slide 2 comment author is Lin on both formats', p.slides[0]?.comments?.[0]?.author === 'Ada' && p.slides[2]?.comments?.[0]?.author === 'Lin' && o.slides[0]?.comments?.[0]?.author === 'Ada' && o.slides[2]?.comments?.[0]?.author === 'Lin');
+  assert('custom show order is [2, 0] on both formats', JSON.stringify(p.customShows?.[0]?.slideIndices) === '[2,0]' && JSON.stringify(o.customShows?.[0]?.slideIndices) === '[2,0]');
+  assert('showSettings loop=true and mode=present on both formats', p.showSettings?.loop === true && p.showSettings?.mode === 'present' && o.showSettings?.loop === true && o.showSettings?.mode === 'present');
+  const { html } = renderDocumentToHtml(p, { mode: 'page-sheet', showMarkup: true });
+  assert('markup rendering emits .odv-slide-comments', html.includes('odv-slide-comments') && html.includes('Check intro timing'));
+  assertIrSound(p, assert, 'p07-pptx');
+  assertIrSound(o, assert, 'p07-odp');
+}
+
+function clauseRound28ConnectorsLines(assert: Assert): void {
+  const vendorBase = join(dirname(fileURLToPath(import.meta.url)), '../../vendor/office-format-facts/corpus');
+  const pptx = parseDocument(new Uint8Array(readFileSync(join(vendorBase, 'pptx/p08-connectors-lines-arrows.pptx'))));
+  const odp = parseDocument(new Uint8Array(readFileSync(join(vendorBase, 'odp/p08-connectors-lines-arrows.odp'))));
+  const dangling = parseDocument(new Uint8Array(readFileSync(join(vendorBase, 'pptx/alloy-dangling-connector.pptx'))));
+  assert('PPTX and ODP p08 parse as presentations', pptx.kind === 'presentation' && odp.kind === 'presentation');
+  if (pptx.kind !== 'presentation' || odp.kind !== 'presentation') return;
+  const shapeOf = (doc: PresentationIR) => doc.slides[0]?.elements.find((e) => e.content.type === 'shape' && e.content.connectorRoute !== undefined);
+  const pShape = shapeOf(pptx);
+  const oShape = shapeOf(odp);
+  assert('p:cxnSp / draw:connector expose bent route, round cap, triangle tail, #1f4e79 stroke', pShape?.content.type === 'shape' && pShape.content.connectorRoute === 'bent' && pShape.content.strokeLineCap === 'round' && pShape.content.tailMarker === 'triangle' && pShape.content.stroke === '#1f4e79' && oShape?.content.type === 'shape' && oShape.content.connectorRoute === 'bent' && oShape.content.strokeLineCap === 'round' && oShape.content.tailMarker === 'triangle' && oShape.content.stroke === '#1f4e79');
+  assert('line width clamp helper defaults omitted widths to 9525 EMU', resolveLineWidthEmu(null) === 9525 && resolveLineWidthEmu(99999999) === 20116800);
+  const { html: pptxHtml } = renderDocumentToHtml(pptx, { mode: 'page-sheet' });
+  const { html: odpHtml } = renderDocumentToHtml(odp, { mode: 'page-sheet' });
+  assert('rendered SVG includes arrowhead <marker> and stroke-linecap="round"', pptxHtml.includes('<marker') && pptxHtml.includes('stroke-linecap="round"') && odpHtml.includes('<marker') && odpHtml.includes('stroke-linecap="round"'));
+  assert('dangling connector endpoint emits DANGLING_CONNECTOR_ENDPOINT', dangling.diagnostics.some((d) => d.code === 'DANGLING_CONNECTOR_ENDPOINT'));
+  assertIrSound(pptx, assert, 'p08-pptx');
+  assertIrSound(odp, assert, 'p08-odp');
+}
+
 // ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
@@ -3485,6 +3526,18 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
     specRef: 'ECMA-376 §19.3 / §17.16 & ODF 1.3 §13 (Round 22 & 24 Facts)',
     title: 'Hidden slides, autofit fontScale, bullet precedence, Word/ODF form controls & SDT lock rules',
     run: clauseRound22And24Facts,
+  },
+  {
+    id: 'PML-ODF-Round26-CommentsShows',
+    specRef: 'ECMA-376 §19.11 / §19.2.1.22 & ODF 1.3 §9.1.4 (Round 26 Comments & Shows)',
+    title: 'Slide comment author lookup by ID, custom show ordering, showPr mode/loop, and .odv-slide-comments markup rendering',
+    run: clauseRound26CommentsShows,
+  },
+  {
+    id: 'DML-ODF-Round28-ConnectorsLines',
+    specRef: 'ECMA-376 §20.1.2.2.9 / §19.3.1.19 & ODF 1.3 §10.3.10 (Round 28 Connectors & Lines)',
+    title: '<p:cxnSp> / <draw:connector> width clamping, strokeLineCap, arrowhead SVG <marker>, and dangling-endpoint warning',
+    run: clauseRound28ConnectorsLines,
   },
 ];
 

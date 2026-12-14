@@ -1,18 +1,21 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "CC0-1.0",
-  "commit": "0099306064a391f9a4deb6c15bd1e8d2e74cda4e",
+  "commit": "554932c82f2098e144a2cee6c17f0570eae2381c",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
     "spreadsheet-formats.json",
+    "spreadsheet-page-setup.json",
     "spreadsheet-pivottables.json",
     "spreadsheet-tables-filters.json",
-    "spreadsheet-validation.json"
+    "spreadsheet-validation.json",
+    "spreadsheet-views-outlines.json"
   ],
   "conformanceSuites": [
     "charts.json",
     "columns-bidi-sdt.json",
+    "connectors-lines.json",
     "decorations-borders.json",
     "drawing-transforms.json",
     "drawings.json",
@@ -26,6 +29,7 @@
     "opc.json",
     "page-layout.json",
     "paragraph-layout.json",
+    "presentation-comments-shows.json",
     "presentation-slides.json",
     "presentation-text-layout.json",
     "presentation-transitions.json",
@@ -111,6 +115,8 @@
     "t29-form-controls.odt"
   ],
   "corpusPptx": [
+    "alloy-bad-slide-comment-author.pptx",
+    "alloy-dangling-connector.pptx",
     "alloy-dangling-slide-jump.pptx",
     "alloy-dangling-slide.pptx",
     "alloy-missing-layout.pptx",
@@ -119,7 +125,9 @@
     "p03-shapes-group-table.pptx",
     "p04-theme-colors-gradients.pptx",
     "p05-transitions-size-links.pptx",
-    "p06-hidden-hf-bullets.pptx"
+    "p06-hidden-hf-bullets.pptx",
+    "p07-comments-customshow.pptx",
+    "p08-connectors-lines-arrows.pptx"
   ],
   "corpusOdp": [
     "p01-title-body-slide.odp",
@@ -127,12 +135,15 @@
     "p03-shapes-group-table.odp",
     "p04-theme-colors-gradients.odp",
     "p05-transitions-size-links.odp",
-    "p06-hidden-hf-bullets.odp"
+    "p06-hidden-hf-bullets.odp",
+    "p07-comments-customshow.odp",
+    "p08-connectors-lines-arrows.odp"
   ],
   "sha256": {
     "LICENSE": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
     "conformance/charts.json": "b584b7f019e8c1858401036d1839de44ee6ce977fbd2d2ccbe47849f41d0fce4",
     "conformance/columns-bidi-sdt.json": "0556f04672e5ca937670f1f18d7bf9a7f94d2f92a7e1c21f17c5a425c61ecf0d",
+    "conformance/connectors-lines.json": "873550c9f21f42eaff48af5f32f7f86982157e1daad06732793245ad48d282df",
     "conformance/decorations-borders.json": "da3f7ecf56f639379040821981575746c629b661b9f464bc88d8a442d456fc0d",
     "conformance/drawing-transforms.json": "c1aa8c2e909050c9b39e49081765f80551b51f860e98d73877aab26b90eb3e19",
     "conformance/drawings.json": "ca47ec7da9963384921d145f5df873bdb47dd5ca4752891e8f2087b80a746890",
@@ -146,6 +157,7 @@
     "conformance/opc.json": "7bda7eb2ebff4e11174a1837faeab751de5b7917b029ad6ace097b0830d62cbf",
     "conformance/page-layout.json": "c3dfdc0cc83447de1f5caffdddf2e3308d7d9cd8856a946ae24655c06d7d9e7f",
     "conformance/paragraph-layout.json": "495dbb759e0cc428c10703267a1a26d54238325740212ab13dd0aa1bf8874634",
+    "conformance/presentation-comments-shows.json": "cd5dd0b9ebf34993c78a5718190a6ca9f4c9716676afe6ceaee1dcf286c6c17a",
     "conformance/presentation-slides.json": "efb4da7e80598d2b5e66491e8501e9bca8b86400ca4e04c33cf689ce3b66e3e3",
     "conformance/presentation-text-layout.json": "81076221b4bdf41d68ac9508c2333695eca6d5d2f9bbb60736ca060d8954561c",
     "conformance/presentation-transitions.json": "fe8a0157f510a772ab570bd00f12463ae07cc66a6ba34f22b9eab6b2ab583022",
@@ -225,6 +237,8 @@
     "corpus/odt/t27-math-equation.odt": "773f36df46563b470b5638dce59aed948e0fd0e20dc35e3f5a606b22608846fc",
     "corpus/odt/t28-mc-alternate-content.odt": "887eeb4c178cbd35d8185f1091c1da7b6d18505c58d11ac636a96b33afae9b2c",
     "corpus/odt/t29-form-controls.odt": "744bc304de048f59e4bb64f5335318cbc2a2f95f15b551d1fb085a65da9cf34f",
+    "corpus/pptx/alloy-bad-slide-comment-author.pptx": "7b4d2ff163953b454d4f097235e334a71344305c968af6757e9c39ea9f649d35",
+    "corpus/pptx/alloy-dangling-connector.pptx": "f7b2712925ac477a5a6535cc1a200f6e6c697578a17c3a98b9f6d416bf04f2f4",
     "corpus/pptx/alloy-dangling-slide-jump.pptx": "ddb44427a4be0b1eedd499def6b5821409a1e3674659314b90a4173f4145f158",
     "corpus/pptx/alloy-dangling-slide.pptx": "5081df8aa62718913aebfcfa159cfb5248e6bc257b43c2bf814693e514d02d20",
     "corpus/pptx/alloy-missing-layout.pptx": "a5f8f6c3143d303034ac578e2a150f9667c04b8f8c6a84cc577e5e45f6ca115e",
@@ -234,11 +248,15 @@
     "corpus/pptx/p04-theme-colors-gradients.pptx": "bc1736aee97b510c1d28e3c2d244607bd082742903af643d4f0c9001bb9bef05",
     "corpus/pptx/p05-transitions-size-links.pptx": "d807cecc08485e05a4c5a223ed469b12c484780b545edbb37db594c5ccb6f3b1",
     "corpus/pptx/p06-hidden-hf-bullets.pptx": "32d4ca13aec54d807d213256a4b5a507bbd71166d637b949bca959b4536d98ca",
+    "corpus/pptx/p07-comments-customshow.pptx": "7e48044b5453d91f4d56795e7e07c7bd9cccbd63c8dced1b2eae0ebcd950d581",
+    "corpus/pptx/p08-connectors-lines-arrows.pptx": "c8dae0cb47511f8cf0d63b24c5a9226be620b910d44263a63ae32f920f991439",
     "corpus/odp/p01-title-body-slide.odp": "a8ba1028eb026958cd8cef212f023915bfd92a5e5f31cee051a5e5d6cdfd61e2",
     "corpus/odp/p02-notes-zorder.odp": "f63b8bfba284e8a38ec78b8c6d69cdfb1cbb847e71f53911a78ba93a77adef1d",
     "corpus/odp/p03-shapes-group-table.odp": "25e2549b0e9e95602af9e5b4deb825d248e923b82d9855cdd4ff375dd136238c",
     "corpus/odp/p04-theme-colors-gradients.odp": "55352882679f74b76c24e37a58009214ce4d361c86a2fa4435e3eec5eca11a57",
     "corpus/odp/p05-transitions-size-links.odp": "14a73f9bb355b2434403dbc27a6851f85d31bc3366a32b5cbad03baa15fab812",
-    "corpus/odp/p06-hidden-hf-bullets.odp": "f01dc549f2fdc4834126b3c8529af77679c941f7c2baf0f4c821200ca1eac2d9"
+    "corpus/odp/p06-hidden-hf-bullets.odp": "f01dc549f2fdc4834126b3c8529af77679c941f7c2baf0f4c821200ca1eac2d9",
+    "corpus/odp/p07-comments-customshow.odp": "2264a6078919aa26cd49107ed29556fac341c3551944588a2032777b30e98707",
+    "corpus/odp/p08-connectors-lines-arrows.odp": "bf8c3a4fd0596e752115e252abc4111399d64cb132916d8189fdf6700c191828"
   }
 }

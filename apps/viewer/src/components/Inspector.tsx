@@ -138,11 +138,16 @@ function telemetryMetrics(doc: OfficeDocumentIR, integrity: DocumentIntegrityRep
     { label: 'Reading time', value: readingTime },
   ];
   if (doc.kind === 'presentation') {
+    const slideComments = doc.slides.reduce(
+      (sum, slide) => sum + (slide.comments?.length ?? 0),
+      0,
+    );
     return [
       { label: 'Slides', value: counts.slides.toLocaleString() },
       ...common,
       { label: 'Tables', value: counts.tables.toLocaleString() },
       { label: 'Figures', value: counts.figures.toLocaleString() },
+      { label: 'Comments', value: slideComments.toLocaleString() },
     ];
   }
   return [
@@ -541,6 +546,27 @@ export function Inspector({
           <dd>{doc.metadata.author ?? '—'}</dd>
           <dt>Assets</dt>
           <dd>{assetCount}</dd>
+          {doc.kind === 'presentation' && doc.showSettings !== undefined && (
+            <>
+              <dt>Show mode</dt>
+              <dd>
+                {doc.showSettings.mode}
+                {doc.showSettings.loop ? ' (Loop)' : ''}
+              </dd>
+            </>
+          )}
+          {doc.kind === 'presentation' &&
+            doc.customShows !== undefined &&
+            doc.customShows.length > 0 && (
+              <>
+                <dt>Custom shows</dt>
+                <dd>
+                  {doc.customShows
+                    .map((show) => `${show.name} (${show.slideIndices.length})`)
+                    .join(', ')}
+                </dd>
+              </>
+            )}
         </dl>
       </div>
 

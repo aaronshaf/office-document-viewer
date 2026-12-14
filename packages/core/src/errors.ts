@@ -4,7 +4,8 @@ export type DocumentParseErrorCode =
   | 'UNSAFE_PATH'
   | 'MISSING_PART'
   | 'MALFORMED_XML'
-  | 'UNSUPPORTED_FORMAT';
+  | 'UNSUPPORTED_FORMAT'
+  | 'ENCRYPTED_DOCUMENT';
 
 /**
  * Typed error thrown for every recoverable-by-the-caller failure in the parsing pipeline.

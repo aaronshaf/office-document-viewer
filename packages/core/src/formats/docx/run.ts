@@ -1,10 +1,16 @@
-import type { ChartNode, ImageNode, InlineNode, RunRevision, RunStyle } from '../../ir/types.js';
+import type { ChartNode, FieldNode, FormControlState, ImageNode, InlineNode, RunRevision, RunStyle } from '../../ir/types.js';
 import { findDescendant, getAttr, textContent, type XmlElement } from '../../xml/parser.js';
 import { NS } from '../../xml/namespaces.js';
-import { wAttr, wChild } from '../ooxml/wml.js';
+import { wAttr, wChild, wChildren } from '../ooxml/wml.js';
 import type { DocxContext } from './context.js';
 import { parseDrawing, parseOleObject, parseVmlPicture } from './drawing.js';
-import { addInstruction, beginField, emitInline, endField, separateField } from './fields.js';
+import type { FieldFrame } from './context.js';
+import {
+  resolveFormCheckbox,
+  resolveFormDropdown,
+  resolveFormTextValue,
+} from '../ooxml/formControls.js';
+import { addInstruction, beginField, emitInline, endField, separateField, textOfNodes } from './fields.js';
 import { formatNumber, normalizeBullet } from './numbering.js';
 import { applyComplexScriptStyle, type ComplexScriptOverrides, parseRunProps, resolveRunStyle } from './styles.js';
 
@@ -172,6 +178,115 @@ function plainText(el: XmlElement): string {
 
 function ptabAlignment(v: string | undefined): 'left' | 'center' | 'right' | undefined {
   return v === 'left' || v === 'center' || v === 'right' ? v : undefined;
+}
+
+type FfDataKind = 'checkbox' | 'dropdown' | 'textInput';
+
+interface FfDataSpec {
+  readonly kind: FfDataKind;
+  readonly checkedAttr?: boolean | null | undefined;
+  readonly defaultChecked?: boolean | null | undefined;
+  readonly entries?: readonly string[];
+  readonly resultIdx?: number | null | undefined;
+  readonly defaultIdx?: number | null | undefined;
+  readonly defaultText?: string | null | undefined;
+  readonly maxLength?: number | null | undefined;
+}
+
+type FieldFrameWithFf = FieldFrame & { ffData?: FfDataSpec };
+
+function ffToggle(el: XmlElement | undefined): boolean | null | undefined {
+  if (el === undefined) return undefined;
+  const val = wAttr(el, 'val');
+  if (val === undefined) return true;
+  const norm = val.trim().toLowerCase();
+  if (norm === '0' || norm === 'false' || norm === 'off') return false;
+  return true;
+}
+
+function ffIndex(el: XmlElement | undefined): number | null | undefined {
+  if (el === undefined) return undefined;
+  const n = Number.parseInt(wAttr(el, 'val') ?? '', 10);
+  return Number.isInteger(n) ? n : null;
+}
+
+/** Legacy `w:ffData` block inside a field-begin `w:fldChar`. */
+function parseFfData(ffData: XmlElement): FfDataSpec | undefined {
+  const checkBox = wChild(ffData, 'checkBox');
+  if (checkBox !== undefined) {
+    return {
+      kind: 'checkbox',
+      checkedAttr: ffToggle(wChild(checkBox, 'checked')),
+      defaultChecked: ffToggle(wChild(checkBox, 'default')),
+    };
+  }
+  const ddList = wChild(ffData, 'ddList');
+  if (ddList !== undefined) {
+    const entries = wChildren(ddList, 'listEntry')
+      .map((e) => wAttr(e, 'val') ?? '')
+      .filter((s) => s !== '');
+    return {
+      kind: 'dropdown',
+      entries,
+      resultIdx: ffIndex(wChild(ddList, 'result')),
+      defaultIdx: ffIndex(wChild(ddList, 'default')),
+    };
+  }
+  const textInput = wChild(ffData, 'textInput');
+  if (textInput !== undefined) {
+    const maxRaw = wAttr(wChild(textInput, 'maxLength'), 'val');
+    const maxLength = maxRaw === undefined ? undefined : Number.parseInt(maxRaw, 10);
+    return {
+      kind: 'textInput',
+      defaultText: wAttr(wChild(textInput, 'default'), 'val') ?? null,
+      maxLength: Number.isInteger(maxLength) ? maxLength : null,
+    };
+  }
+  return undefined;
+}
+
+function firstInlineStyle(nodes: readonly InlineNode[]): RunStyle {
+  for (const n of nodes) if (n.kind === 'text') return n.style;
+  return {};
+}
+
+function fieldFromFfData(spec: FfDataSpec, swallowed: readonly InlineNode[], style: RunStyle): FieldNode {
+  const resultText = textOfNodes(swallowed).trim();
+  const base: Pick<FieldNode, 'kind' | 'fieldType' | 'style'> = { kind: 'field', fieldType: 'unknown', style };
+
+  if (spec.kind === 'checkbox') {
+    const checked = resolveFormCheckbox(spec.checkedAttr, spec.defaultChecked);
+    const formControl: FormControlState = { kind: 'checkbox', checked };
+    // Legacy FORMCHECKBOX fields usually show the label outside the field; omit empty-result glyphs for text parity.
+    const fallbackText = resultText !== '' ? resultText : '';
+    return { ...base, fallbackText, formControl };
+  }
+
+  if (spec.kind === 'dropdown') {
+    const entries = spec.entries ?? [];
+    const selected = resolveFormDropdown(entries, spec.resultIdx, spec.defaultIdx);
+    const fallbackText = resultText !== '' ? resultText : (selected ?? '');
+    const formControl: FormControlState = {
+      kind: 'dropdown',
+      ...(selected !== null ? { selectedText: selected } : {}),
+      ...(entries.length > 0 ? { options: entries } : {}),
+    };
+    return { ...base, fallbackText, formControl };
+  }
+
+  const resolved = resolveFormTextValue(resultText || null, spec.defaultText, spec.maxLength);
+  const formControl: FormControlState = {
+    kind: 'text',
+    ...(spec.maxLength !== null && spec.maxLength !== undefined ? { maxLength: spec.maxLength } : {}),
+  };
+  return { ...base, fallbackText: resolved, formControl };
+}
+
+function endFfDataField(ctx: DocxContext, out: InlineNode[]): void {
+  const frame = ctx.fieldStack.pop() as FieldFrameWithFf | undefined;
+  if (frame === undefined || frame.ffData === undefined) return;
+  const node = fieldFromFfData(frame.ffData, frame.swallowed, frame.style ?? firstInlineStyle(frame.swallowed));
+  emitInline(ctx, out, node);
 }
 
 function ptabLeader(v: string | undefined): 'none' | 'dot' | 'hyphen' | 'underscore' | undefined {
@@ -362,9 +477,27 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
         case 'fldChar': {
           flush();
           const type = wAttr(child, 'fldCharType');
-          if (type === 'begin') beginField(ctx, resolved.style);
-          else if (type === 'separate') separateField(ctx);
-          else if (type === 'end') endField(ctx, out);
+          if (type === 'begin') {
+            beginField(ctx, resolved.style);
+            const ffData = wChild(child, 'ffData');
+            if (ffData !== undefined) {
+              const spec = parseFfData(ffData);
+              if (spec !== undefined) {
+                const top = ctx.fieldStack[ctx.fieldStack.length - 1] as FieldFrameWithFf | undefined;
+                if (top !== undefined) top.ffData = spec;
+              }
+            }
+          } else if (type === 'separate') {
+            separateField(ctx);
+            const sepTop = ctx.fieldStack[ctx.fieldStack.length - 1] as FieldFrameWithFf | undefined;
+            // Legacy `w:ffData` fields must capture their result runs; `kind: 'other'` would emit them early.
+            if (sepTop?.ffData !== undefined) sepTop.kind = 'page';
+          }
+          else if (type === 'end') {
+            const top = ctx.fieldStack[ctx.fieldStack.length - 1] as FieldFrameWithFf | undefined;
+            if (top?.ffData !== undefined) endFfDataField(ctx, out);
+            else endField(ctx, out);
+          }
           break;
         }
         case 'instrText':

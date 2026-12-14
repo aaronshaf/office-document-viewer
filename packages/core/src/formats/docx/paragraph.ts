@@ -1,8 +1,9 @@
-import type { BlockNode, BorderEdge, InlineNode, ParagraphBlock, RunRevision, RunStyle } from '../../ir/types.js';
+import type { BlockNode, BorderEdge, FormControlState, InlineNode, ParagraphBlock, RunRevision, RunStyle } from '../../ir/types.js';
 import { sanitizeHref } from '../../security/sanitize.js';
 import { NS } from '../../xml/namespaces.js';
-import { getAttr, getAttrLocal, type XmlElement } from '../../xml/parser.js';
-import { wAttr, wChild } from '../ooxml/wml.js';
+import { childElements, findDescendant, getAttr, getAttrLocal, type XmlElement } from '../../xml/parser.js';
+import { resolveSdtLock } from '../ooxml/formControls.js';
+import { wAttr, wChild, wChildren, wVal } from '../ooxml/wml.js';
 import { isIgnorableNamespace, type DocxContext } from './context.js';
 import { computedDateText, emitInline, flushSwallowingFields, parseFieldInstruction, resolveComputedField, textOfNodes, unwrapNestedLinks } from './fields.js';
 import { convertMathElement } from './math.js';
@@ -28,6 +29,56 @@ const SILENT_SKIP: ReadonlySet<string> = new Set([
 ]);
 
 const RECURSE: ReadonlySet<string> = new Set(['smartTag', 'customXml']);
+
+function sdtLockFields(sdtPr: XmlElement): Pick<FormControlState, 'canEdit' | 'canDelete'> | undefined {
+  const lockVal = wAttr(wChild(sdtPr, 'lock'), 'val');
+  if (lockVal === undefined) return undefined;
+  const lock = resolveSdtLock(lockVal);
+  return { canEdit: lock.editable, canDelete: lock.deletable };
+}
+
+function w14Checked(checkbox: XmlElement): boolean {
+  const checked = childElements(checkbox, NS.w14, 'checked')[0];
+  if (checked === undefined) return false;
+  const val = getAttr(checked, NS.w14, 'val') ?? getAttr(checked, null, 'val');
+  return val !== '0' && val !== 'false' && val !== 'off';
+}
+
+/** `w:sdtPr` checkbox / dropdown / plain-text controls plus optional `w:lock` permissions. */
+function parseSdtFormControl(sdtPr: XmlElement): FormControlState | undefined {
+  const lockFields = sdtLockFields(sdtPr);
+
+  const w14Cb = findDescendant(sdtPr, NS.w14, 'checkbox');
+  if (w14Cb !== undefined) {
+    return {
+      kind: 'checkbox',
+      checked: w14Checked(w14Cb),
+      ...(lockFields ?? {}),
+    };
+  }
+
+  const dropDown = wChild(sdtPr, 'dropDownList');
+  if (dropDown !== undefined) {
+    const options = wChildren(dropDown, 'listItem')
+      .map((item) => wAttr(item, 'displayText') ?? wVal(item) ?? '')
+      .filter((s) => s !== '');
+    return {
+      kind: 'dropdown',
+      ...(options.length > 0 ? { options } : {}),
+      ...(lockFields ?? {}),
+    };
+  }
+
+  if (lockFields !== undefined) {
+    return { kind: 'text', ...lockFields };
+  }
+  return undefined;
+}
+
+function firstTextStyle(nodes: readonly InlineNode[]): RunStyle {
+  for (const n of nodes) if (n.kind === 'text') return n.style;
+  return {};
+}
 
 function parseHyperlink(el: XmlElement, ctx: DocxContext, ps: ParagraphState, out: InlineNode[]): void {
   const children: InlineNode[] = [];
@@ -192,8 +243,32 @@ function parseInlineElement(el: XmlElement, ctx: DocxContext, ps: ParagraphState
     return;
   }
   if (name === 'sdt') {
+    const sdtPr = wChild(el, 'sdtPr');
+    const formControl = sdtPr === undefined ? undefined : parseSdtFormControl(sdtPr);
     const content = wChild(el, 'sdtContent');
-    if (content) parseInlineChildren(content, ctx, ps, out);
+    if (content === undefined) return;
+    if (formControl === undefined) {
+      parseInlineChildren(content, ctx, ps, out);
+      return;
+    }
+    const inner: InlineNode[] = [];
+    parseInlineChildren(content, ctx, ps, inner);
+    const visible = textOfNodes(inner);
+    let enriched: FormControlState = formControl;
+    if (formControl.kind === 'dropdown') {
+      const selectedText = visible.trim();
+      enriched =
+        selectedText !== ''
+          ? { ...formControl, selectedText }
+          : formControl;
+    }
+    emitInline(ctx, out, {
+      kind: 'field',
+      fieldType: 'unknown',
+      fallbackText: visible,
+      style: firstTextStyle(inner),
+      formControl: enriched,
+    });
     return;
   }
   if (name === 'dir' || name === 'bdo') return parseBidiContainer(el, name === 'bdo', ctx, ps, out);

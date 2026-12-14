@@ -14,18 +14,41 @@ import type {
   DocumentMetadata,
   FontDescriptor,
   FontGenericFamily,
+  PresentationCustomShow,
   PresentationIR,
+  PresentationShowSettings,
+  SlideComment,
   SlideElement,
+  SlideHeaderFooterFlags,
   SlideNode,
+  SlideTransition,
 } from '../../ir/types.js';
 import { ScriptDetector } from '../../text/scripts.js';
 import { NS } from '../../xml/namespaces.js';
 import { childElements, findDescendant, firstChild, getAttr, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
 import { detectImageMime } from '../docx/drawing.js';
 import type { ParseOptions } from '../docx/index.js';
-import { isSlideHidden } from '../ooxml/formControls.js';
+import { isHeaderFooterEnabled, isSlideHidden } from '../ooxml/formControls.js';
+import {
+  connectorEndpointsValid,
+  hasArrowMarker,
+  normalizeArrowMarker,
+  ooxmlCapToSvg,
+  ooxmlConnectorToRoute,
+  prstDashToArray,
+  resolveLineWidthEmu,
+} from '../ooxml/connectorsLines.js';
+import {
+  DEFAULT_KIOSK_RESTART_MS,
+  filterCustomShowSlides,
+  lookupSlideCommentAuthor,
+  resolveShowLoop,
+  resolveShowMode,
+  resolveSlideRange,
+  type ShowMode,
+} from '../ooxml/presentationShows.js';
 import { parseTheme, type Theme } from '../ooxml/theme.js';
-import { emuToPt, parseIntAttr } from '../ooxml/units.js';
+import { emuToPt, parseIntAttr, parseOnOffToken } from '../ooxml/units.js';
 import {
   adjustValue,
   parseColorChild,
@@ -88,6 +111,24 @@ export interface PptxContext {
   readonly idPrefix?: string;
   /** Slide part path → 1-based slide number (internal slide-jump hyperlinks). */
   readonly slidePartToNumber?: ReadonlyMap<string, number> | undefined;
+  /** Numeric `cNvPr/@id` of every non-connector shape in the part (connector endpoint validation). */
+  readonly shapeIds?: readonly number[] | undefined;
+}
+
+/** Collects numeric `cNvPr/@id` of every non-connector shape under `spTree`, recursing into groups. */
+function collectShapeIds(spTree: XmlElement | undefined, out: number[] = []): number[] {
+  if (spTree === undefined) return out;
+  for (const child of spTree.children) {
+    if (child.type !== 'element' || child.ns !== PML_NS) continue;
+    if (child.localName === 'cxnSp') continue;
+    if (child.localName === 'sp' || child.localName === 'pic' || child.localName === 'graphicFrame' || child.localName === 'grpSp') {
+      const cNvPr = findDescendant(child, PML_NS, 'cNvPr');
+      const id = Number(getAttr(cNvPr, null, 'id'));
+      if (Number.isFinite(id)) out.push(id);
+      if (child.localName === 'grpSp') collectShapeIds(childElements(child, PML_NS, 'spTree')[0] ?? child, out);
+    }
+  }
+  return out;
 }
 
 function textCtxOf(ctx: PptxContext): TextParseContext {
@@ -213,23 +254,53 @@ function parseShape(
   return elements;
 }
 
-/** Straight/elbow/curved connector (`p:cxnSp`) drawn as a stroked path from its `a:xfrm` box. */
-function parseConnector(
-  cxn: XmlElement,
-  ctx: PptxContext,
-  zIndex: number,
-  group: GroupTransformEmu | undefined,
-): SlideElement | undefined {
+/**
+ * Straight/elbow/curved connector (`p:cxnSp`) drawn as a stroked path from its `a:xfrm` box.
+ * Every connector is kept; one without a stroke (`a:ln/a:noFill` or no line source) simply has no stroke.
+ * Endpoint ids (`a:stCxn`/`a:endCxn`) that name no shape on the part are dropped with a diagnostic.
+ */
+function parseConnector(cxn: XmlElement, ctx: PptxContext, zIndex: number, group: GroupTransformEmu | undefined): SlideElement {
   const spPr = childElements(cxn, PML_NS, 'spPr')[0];
   const partial = readPartialXfrm(spPr);
   const xfrm = applyGroupToXfrm(resolveXfrm(partial), group);
+  const lnEl = spPr === undefined ? undefined : childElements(spPr, NS.a, 'ln')[0];
   let stroke = parseLineStroke(spPr, ctx.theme, ctx.colorMap);
   if (stroke === undefined && !hasExplicitNoLine(spPr)) {
     const style = childElements(cxn, PML_NS, 'style')[0];
     const lnRef = style === undefined ? undefined : childElements(style, NS.a, 'lnRef')[0];
     stroke = parseColorChild(lnRef, ctx.theme, ctx.colorMap);
   }
-  if (stroke === undefined) return undefined;
+  const widthAttr = getAttr(lnEl, null, 'w');
+  const strokeWidthPt = emuToPt(resolveLineWidthEmu(widthAttr === undefined ? undefined : Number(widthAttr)));
+  const capRaw = getAttr(lnEl, null, 'cap');
+  const strokeLineCap = capRaw === undefined ? undefined : ooxmlCapToSvg(capRaw) ?? undefined;
+  const dashVal = getAttr(lnEl === undefined ? undefined : childElements(lnEl, NS.a, 'prstDash')[0], null, 'val');
+  const lineStyle = parseLineStyle(spPr);
+  const strokeDashArray = dashVal === undefined || dashVal === 'solid' ? undefined : prstDashToArray(dashVal, strokeWidthPt);
+  const headType = getAttr(lnEl === undefined ? undefined : childElements(lnEl, NS.a, 'headEnd')[0], null, 'type');
+  const tailType = getAttr(lnEl === undefined ? undefined : childElements(lnEl, NS.a, 'tailEnd')[0], null, 'type');
+  const prstGeom = spPr === undefined ? undefined : findDescendant(spPr, NS.a, 'prstGeom');
+  const prst = getAttr(prstGeom, null, 'prst') ?? 'line';
+  const connectorRoute = ooxmlConnectorToRoute(prst) ?? 'straight';
+
+  // Bound endpoints: keep only ids that name a shape on this part.
+  const cNvCxnSpPr = findDescendant(cxn, PML_NS, 'cNvCxnSpPr');
+  const shapeIds = ctx.shapeIds ?? [];
+  const endpoint = (tag: 'stCxn' | 'endCxn'): string | undefined => {
+    const raw = getAttr(cNvCxnSpPr === undefined ? undefined : childElements(cNvCxnSpPr, NS.a, tag)[0], null, 'id');
+    if (raw === undefined) return undefined;
+    const num = Number(raw);
+    if (connectorEndpointsValid(shapeIds, num, null)) return raw;
+    ctx.diagnostics.warn(
+      'DANGLING_CONNECTOR_ENDPOINT',
+      ctx.partPath,
+      `Connector ${getAttr(findDescendant(cxn, PML_NS, 'cNvPr'), null, 'id') ?? '?'} references missing shape ${raw} via a:${tag}`,
+      'p:cxnSp',
+    );
+    return undefined;
+  };
+  const startShapeId = endpoint('stCxn');
+  const endShapeId = endpoint('endCxn');
 
   const w0 = xfrm.widthPt;
   const h0 = xfrm.heightPt;
@@ -241,8 +312,6 @@ function parseConnector(
   const fx = (x: number): number => dx + (partial.flipH === true ? w0 - x : x);
   const fy = (y: number): number => dy + (partial.flipV === true ? h0 - y : y);
   const P = (x: number, y: number): string => `${fx(x)} ${fy(y)}`;
-  const prstGeom = spPr === undefined ? undefined : findDescendant(spPr, NS.a, 'prstGeom');
-  const prst = getAttr(prstGeom, null, 'prst') ?? 'line';
   let svgPath: string;
   if (prst === 'bentConnector2') {
     svgPath = `M ${P(0, 0)} L ${P(w0, 0)} L ${P(w0, h0)}`;
@@ -255,7 +324,9 @@ function parseConnector(
     svgPath = `M ${P(0, 0)} L ${P(w0, h0)}`;
   }
 
-  const lineStyle = parseLineStyle(spPr);
+  const headMarker = normalizeArrowMarker(headType);
+  const tailMarker = normalizeArrowMarker(tailType);
+  const hasStroke = stroke !== undefined;
   return {
     id: shapeId(cxn, ctx),
     xPt: xfrm.xPt - dx,
@@ -267,9 +338,16 @@ function parseConnector(
     content: {
       type: 'shape',
       svgPath,
-      stroke,
-      ...(lineStyle.strokeWidthPt !== undefined ? { strokeWidthPt: lineStyle.strokeWidthPt } : {}),
-      ...(lineStyle.strokeDash !== undefined ? { strokeDash: lineStyle.strokeDash } : {}),
+      ...(stroke !== undefined ? { stroke } : {}),
+      ...(hasStroke ? { strokeWidthPt } : {}),
+      ...(hasStroke && lineStyle.strokeDash !== undefined ? { strokeDash: lineStyle.strokeDash } : {}),
+      ...(hasStroke && strokeLineCap !== undefined ? { strokeLineCap } : {}),
+      ...(hasStroke && strokeDashArray !== undefined ? { strokeDashArray } : {}),
+      ...(hasArrowMarker(headType) ? { headMarker } : {}),
+      ...(hasArrowMarker(tailType) ? { tailMarker } : {}),
+      connectorRoute,
+      ...(startShapeId !== undefined ? { startShapeId } : {}),
+      ...(endShapeId !== undefined ? { endShapeId } : {}),
     },
   };
 }
@@ -414,17 +492,137 @@ function decorOf(
   };
   const cSld = childElements(info.root, PML_NS, 'cSld')[0];
   const spTree = cSld === undefined ? undefined : childElements(cSld, PML_NS, 'spTree')[0];
-  info.decor = spTree === undefined ? [] : walkSpTree(spTree, ctx, { n: 0 }, undefined, {});
+  info.decor = spTree === undefined ? [] : walkSpTree(spTree, { ...ctx, shapeIds: collectShapeIds(spTree) }, { n: 0 }, undefined, {});
   return info.decor;
+}
+
+/** Legacy comment author (`ppt/commentAuthors.xml` `p:cmAuthor`), keyed by its integer `id`. */
+interface CommentAuthorInfo {
+  readonly name: string;
+  readonly initials?: string;
+}
+
+function loadCommentAuthors(archive: Archive, presRels: RelationshipSet, diagnostics: DiagnosticCollector): Map<number, CommentAuthorInfo> {
+  const out = new Map<number, CommentAuthorInfo>();
+  const path = partOf(archive, presRels, '/commentAuthors', 'ppt/commentAuthors.xml');
+  if (path === undefined) return out;
+  try {
+    const root = parseXml(getPartText(archive, path), path);
+    for (const author of childElements(root, PML_NS, 'cmAuthor')) {
+      const id = Number(getAttr(author, null, 'id'));
+      if (!Number.isSafeInteger(id)) continue;
+      const name = getAttr(author, null, 'name') ?? '';
+      const initials = getAttr(author, null, 'initials');
+      out.set(id, { name, ...(initials !== undefined && initials !== '' ? { initials } : {}) });
+    }
+  } catch (error) {
+    if (!(error instanceof DocumentParseError)) throw error;
+    diagnostics.warn(error.code, path, `Comment authors could not be parsed: ${error.message}`);
+  }
+  return out;
+}
+
+/**
+ * Slide comments from every `/comments` relationship (`p:cmLst/p:cm`). `p:pos` is in PowerPoint master units
+ * (576 per inch, so 8 per point). A comment whose `authorId` names no `p:cmAuthor` keeps its text with the author omitted.
+ */
+function parseSlideComments(
+  slideNumber: number,
+  rels: RelationshipSet,
+  archive: Archive,
+  authors: ReadonlyMap<number, CommentAuthorInfo>,
+  diagnostics: DiagnosticCollector,
+): SlideComment[] {
+  const out: SlideComment[] = [];
+  const authorList = [...authors].map(([id, a]) => ({ id, name: a.name }));
+  for (const rel of rels.all) {
+    if (!rel.type.endsWith('/comments') || rel.partPath === undefined || !hasPart(archive, rel.partPath)) continue;
+    const commentPath = rel.partPath;
+    let root: XmlElement;
+    try {
+      root = parseXml(getPartText(archive, commentPath), commentPath);
+    } catch (error) {
+      if (!(error instanceof DocumentParseError)) throw error;
+      diagnostics.warn(error.code, commentPath, `Comments part could not be parsed: ${error.message}`);
+      continue;
+    }
+    for (const cm of childElements(root, PML_NS, 'cm')) {
+      const authorIdRaw = getAttr(cm, null, 'authorId');
+      const authorId = authorIdRaw === undefined ? Number.NaN : Number(authorIdRaw);
+      const name = lookupSlideCommentAuthor(authorList, authorId);
+      if (name === null) {
+        diagnostics.warn(
+          'DANGLING_COMMENT_AUTHOR',
+          commentPath,
+          `Comment authorId ${authorIdRaw ?? '(missing)'} has no matching p:cmAuthor`,
+          'p:cm',
+        );
+      }
+      const info = Number.isSafeInteger(authorId) ? authors.get(authorId) : undefined;
+      const pos = childElements(cm, PML_NS, 'pos')[0];
+      const x = Number(getAttr(pos, null, 'x'));
+      const y = Number(getAttr(pos, null, 'y'));
+      const date = getAttr(cm, null, 'dt');
+      const textEl = childElements(cm, PML_NS, 'text')[0];
+      out.push({
+        id: `slide${slideNumber}-comment${out.length + 1}`,
+        ...(name !== null ? { author: name } : {}),
+        ...(info?.initials !== undefined ? { initials: info.initials } : {}),
+        ...(Number.isSafeInteger(authorId) ? { authorId } : {}),
+        ...(date !== undefined && date !== '' ? { date } : {}),
+        ...(Number.isFinite(x) && pos !== undefined ? { xPt: x / 8 } : {}),
+        ...(Number.isFinite(y) && pos !== undefined ? { yPt: y / 8 } : {}),
+        text: textEl === undefined ? '' : textContent(textEl),
+      });
+    }
+  }
+  return out;
+}
+
+/** Slide transition (`p:transition`): `spd` maps fast→500ms, med→750ms (default), slow→1000ms. */
+function parseTransition(root: XmlElement): SlideTransition | undefined {
+  const tr = childElements(root, PML_NS, 'transition')[0];
+  if (tr === undefined) return undefined;
+  const spd = getAttr(tr, null, 'spd');
+  const speed: 'fast' | 'med' | 'slow' | undefined = spd === 'fast' || spd === 'med' || spd === 'slow' ? spd : undefined;
+  const durationMs = speed === 'fast' ? 500 : speed === 'slow' ? 1000 : 750;
+  const kind = childElements(tr, PML_NS).find((c) => c.localName !== 'sndAc')?.localName;
+  const advClick = parseOnOffToken(getAttr(tr, null, 'advClick') ?? '');
+  const advTm = Number(getAttr(tr, null, 'advTm'));
+  return {
+    ...(kind !== undefined ? { kind } : {}),
+    ...(speed !== undefined ? { speed } : {}),
+    durationMs,
+    ...(advClick !== null ? { advanceOnClick: advClick } : {}),
+    ...(getAttr(tr, null, 'advTm') !== undefined && Number.isFinite(advTm) && advTm >= 0 ? { advanceAfterMs: advTm } : {}),
+  };
+}
+
+/** `p:hf` flags from the nearest part that declares them: the slide, then its layout, then its master. */
+function parseHeaderFooterFlags(...sources: ReadonlyArray<XmlElement | undefined>): SlideHeaderFooterFlags | undefined {
+  for (const source of sources) {
+    if (source === undefined) continue;
+    const hf = childElements(source, PML_NS, 'hf')[0];
+    if (hf === undefined) continue;
+    return {
+      header: isHeaderFooterEnabled(getAttr(hf, null, 'hdr')),
+      footer: isHeaderFooterEnabled(getAttr(hf, null, 'ftr')),
+      dateTime: isHeaderFooterEnabled(getAttr(hf, null, 'dt')),
+      slideNumber: isHeaderFooterEnabled(getAttr(hf, null, 'sldNum')),
+    };
+  }
+  return undefined;
 }
 
 function parseSlide(
   path: string,
+  slideRid: string,
   theme: Theme | undefined,
   index: number,
   ctxBase: CtxBase,
   cache: InheritanceCache,
   defaults: LevelStyles | undefined,
+  authors: ReadonlyMap<number, CommentAuthorInfo>,
 ): SlideNode {
   const archive = ctxBase.archive;
   const rels = readRelationships(archive, path);
@@ -481,8 +679,11 @@ function parseSlide(
   }
 
   const titleOut: { value?: string } = {};
-  const own = spTree === undefined ? [] : walkSpTree(spTree, ctx, { n: zBase }, undefined, titleOut);
+  const own = spTree === undefined ? [] : walkSpTree(spTree, { ...ctx, shapeIds: collectShapeIds(spTree) }, { n: zBase }, undefined, titleOut);
   const elements = [...decor, ...own];
+  const comments = parseSlideComments(index + 1, rels, archive, authors, ctx.diagnostics);
+  const transition = parseTransition(root);
+  const headerFooterFlags = parseHeaderFooterFlags(root, layout?.root, master?.root);
 
   let speakerNotes: BlockNode[] | undefined;
   const notesRel = rels.all.find((r) => r.type.endsWith('/notesSlide'));
@@ -504,9 +705,13 @@ function parseSlide(
   const hidden = isSlideHidden(getAttr(root, null, 'show'));
   return {
     index,
+    name: slideRid,
     elements,
     ...(hidden ? { hidden: true } : {}),
     ...(titleOut.value !== undefined ? { title: titleOut.value } : {}),
+    ...(comments.length > 0 ? { comments } : {}),
+    ...(transition !== undefined ? { transition } : {}),
+    ...(headerFooterFlags !== undefined ? { headerFooterFlags } : {}),
     ...(bgColor !== undefined ? { backgroundColor: bgColor } : {}),
     ...(bgGradient !== undefined ? { backgroundGradient: bgGradient } : {}),
     ...(bgImageAssetId !== undefined ? { backgroundImageAssetId: bgImageAssetId } : {}),
@@ -576,6 +781,81 @@ function collectText(blocks: readonly BlockNode[] | undefined, detector: ScriptD
   }
 }
 
+/** `p:custShowLst/p:custShow`: slide references resolved through the presentation rels, unknown ones dropped. */
+function parseCustomShows(root: XmlElement, presRels: RelationshipSet, deckParts: readonly string[]): PresentationCustomShow[] {
+  const lst = childElements(root, PML_NS, 'custShowLst')[0];
+  if (lst === undefined) return [];
+  const out: PresentationCustomShow[] = [];
+  for (const show of childElements(lst, PML_NS, 'custShow')) {
+    const name = getAttr(show, null, 'name') ?? '';
+    const idRaw = getAttr(show, null, 'id');
+    const id = idRaw === undefined ? Number.NaN : Number(idRaw);
+    const sldLst = childElements(show, PML_NS, 'sldLst')[0];
+    const refs: string[] = [];
+    for (const sld of sldLst === undefined ? [] : childElements(sldLst, PML_NS, 'sld')) {
+      const part = presRels.byId.get(getAttr(sld, NS.r, 'id') ?? '')?.partPath;
+      if (part !== undefined) refs.push(part);
+    }
+    const kept = filterCustomShowSlides(deckParts, refs);
+    out.push({
+      ...(Number.isSafeInteger(id) ? { id } : {}),
+      name,
+      slideIndices: kept.map((part) => deckParts.indexOf(part)),
+    });
+  }
+  return out;
+}
+
+function optionalBool(raw: string | undefined): boolean | null {
+  return raw === undefined ? null : parseOnOffToken(raw);
+}
+
+/** `ppt/presProps.xml` `p:showPr`: playback mode, loop and slide selection. */
+function parseShowSettings(
+  presProps: XmlElement,
+  customShows: readonly PresentationCustomShow[],
+  slideCount: number,
+): PresentationShowSettings {
+  const showPr = childElements(presProps, PML_NS, 'showPr')[0];
+  const child = (name: string): XmlElement | undefined => (showPr === undefined ? undefined : childElements(showPr, PML_NS, name)[0]);
+  const kioskEl = child('kiosk');
+  const mode: ShowMode = resolveShowMode(child('present') !== undefined, child('browse') !== undefined, kioskEl !== undefined);
+  const loopAttr = optionalBool(getAttr(showPr, null, 'loop'));
+  const showNarration = optionalBool(getAttr(showPr, null, 'showNarration'));
+  const showAnimation = optionalBool(getAttr(showPr, null, 'showAnimation'));
+  const useTimings = optionalBool(getAttr(showPr, null, 'useTimings'));
+  const restartRaw = getAttr(kioskEl, null, 'restart');
+  const restart = restartRaw === undefined ? Number.NaN : Number(restartRaw);
+  const kioskRestartMs = mode === 'kiosk' ? (Number.isFinite(restart) && restart >= 0 ? restart : DEFAULT_KIOSK_RESTART_MS) : undefined;
+
+  let slideRange: { start: number; end: number } | undefined;
+  const sldRg = child('sldRg');
+  if (sldRg !== undefined) {
+    const nums = resolveSlideRange(slideCount, parseIntAttr(sldRg, 'st', null), parseIntAttr(sldRg, 'end', null));
+    const first = nums[0];
+    const last = nums[nums.length - 1];
+    if (first !== undefined && last !== undefined) slideRange = { start: first, end: last };
+  }
+
+  let activeCustomShowName: string | undefined;
+  const custSel = child('custShow');
+  if (custSel !== undefined) {
+    const selId = Number(getAttr(custSel, null, 'id'));
+    activeCustomShowName = customShows.find((s) => s.id === selId)?.name;
+  }
+
+  return {
+    mode,
+    loop: resolveShowLoop(loopAttr, mode),
+    ...(showNarration !== null ? { showNarration } : {}),
+    ...(showAnimation !== null ? { showAnimation } : {}),
+    ...(useTimings !== null ? { useTimings } : {}),
+    ...(kioskRestartMs !== undefined ? { kioskRestartMs } : {}),
+    ...(activeCustomShowName !== undefined ? { activeCustomShowName } : {}),
+    ...(slideRange !== undefined ? { slideRange } : {}),
+  };
+}
+
 export function parsePptx(bytes: Uint8Array, options: ParseOptions = {}): PresentationIR {
   return parsePptxArchive(readArchive(bytes, options.limits), options);
 }
@@ -616,6 +896,7 @@ export function parsePptxArchive(archive: Archive, options: ParseOptions = {}): 
   const slideHeightPt = cy !== undefined && cy > 0 ? emuToPt(cy) : DEFAULT_SLIDE_HEIGHT_PT;
 
   const slideIds: string[] = [];
+  const slideRids: string[] = [];
   const sldIdLst = childElements(root, PML_NS, 'sldIdLst')[0];
   if (sldIdLst !== undefined) {
     for (const sldId of childElements(sldIdLst, PML_NS, 'sldId')) {
@@ -632,6 +913,7 @@ export function parsePptxArchive(archive: Archive, options: ParseOptions = {}): 
         continue;
       }
       slideIds.push(rel.partPath);
+      slideRids.push(rid);
     }
   }
 
@@ -654,7 +936,21 @@ export function parsePptxArchive(archive: Archive, options: ParseOptions = {}): 
   };
   const defaults = parseLevelStyles(childElements(root, PML_NS, 'defaultTextStyle')[0], defaultsCtx);
   const cache = new InheritanceCache({ archive, diagnostics, fontNames, presentationTheme: theme, defaults });
-  const slides: SlideNode[] = slideIds.map((path, index) => parseSlide(path, theme, index, ctxBase, cache, defaults));
+  const authors = loadCommentAuthors(archive, presRels, diagnostics);
+  const slides: SlideNode[] = slideIds.map((path, index) =>
+    parseSlide(path, slideRids[index] ?? `slide${index + 1}`, theme, index, ctxBase, cache, defaults, authors),
+  );
+  const customShows = parseCustomShows(root, presRels, slideIds);
+  const presPropsPath = partOf(archive, presRels, '/presProps', 'ppt/presProps.xml');
+  let showSettings: PresentationShowSettings | undefined;
+  if (presPropsPath !== undefined) {
+    try {
+      showSettings = parseShowSettings(parseXml(getPartText(archive, presPropsPath), presPropsPath), customShows, slideIds.length);
+    } catch (error) {
+      if (!(error instanceof DocumentParseError)) throw error;
+      diagnostics.warn(error.code, presPropsPath, `Presentation properties could not be parsed: ${error.message}`);
+    }
+  }
 
   const metadata = readMetadata(archive, rootRels, diagnostics);
   const fonts = buildFonts(fontNames, theme);
@@ -680,6 +976,8 @@ export function parsePptxArchive(archive: Archive, options: ParseOptions = {}): 
     slideWidthPt,
     slideHeightPt,
     slides,
+    ...(customShows.length > 0 ? { customShows } : {}),
+    ...(showSettings !== undefined ? { showSettings } : {}),
   };
 
   const violations = collectIRViolations(draft);

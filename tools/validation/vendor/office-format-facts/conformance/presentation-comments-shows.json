@@ -1,0 +1,16 @@
+{
+  "suite": "presentation-comments-shows",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"comment-author-key-hit","input":{"authors":[{"id":5,"name":"Ada"},{"id":9,"name":"Lin"}],"authorId":9},"expected":{"author":"Lin"}},
+    {"id":"comment-author-key-miss","input":{"authors":[{"id":5,"name":"Ada"}],"authorId":0},"expected":{"author":null}},
+    {"id":"custom-show-reorders","input":{"deck":["page1","page2","page3"],"showRefs":["page3","page1"]},"expected":{"slides":["page3","page1"]}},
+    {"id":"custom-show-drops-unknown","input":{"deck":["page1","page2"],"showRefs":["page2","page99","page1"]},"expected":{"slides":["page2","page1"]}},
+    {"id":"show-mode-default-present","input":{"present":false,"browse":false,"kiosk":false},"expected":{"mode":"present"}},
+    {"id":"show-mode-kiosk-precedence","input":{"present":true,"browse":false,"kiosk":true},"expected":{"mode":"kiosk"}},
+    {"id":"loop-kiosk-overrides-false","input":{"loopAttr":false,"mode":"kiosk"},"expected":{"loop":true}},
+    {"id":"loop-present-omitted-false","input":{"loopAttr":null,"mode":"present"},"expected":{"loop":false}},
+    {"id":"slide-range-clamped","input":{"totalSlides":3,"start":2,"end":9},"expected":{"slides":[2,3]}},
+    {"id":"slide-range-inverted-empty","input":{"totalSlides":5,"start":4,"end":2},"expected":{"slides":[]}}
+  ]
+}

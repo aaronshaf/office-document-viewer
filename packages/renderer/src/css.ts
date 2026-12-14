@@ -807,6 +807,43 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   margin-bottom: 0.35rem;
 }
 
+.odv-slide-comments {
+  width: 100%;
+  max-width: 100%;
+  font-size: 0.85rem;
+  color: var(--odv-text-color);
+  border: 1px solid var(--odv-border-color);
+  border-radius: 0.25rem;
+  padding: 0.35rem 0.6rem;
+  background: var(--odv-page-bg);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.odv-slide-comments-title {
+  margin: 0 0 0.25rem 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  opacity: 0.8;
+}
+
+.odv-slide-comments-list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.odv-slide-comment {
+  margin: 0.15rem 0;
+  line-height: 1.35;
+}
+
+.odv-slide-comment-date {
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
 .odv-inline-tab {
   display: inline-block;
   width: var(--odv-tab-size, 36pt);
