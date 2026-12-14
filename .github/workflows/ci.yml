@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build, Unit, Spec & Formal Gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and typecheck workspace
+        run: pnpm build
+
+      - name: Run unit, oracle, and validation tests
+        run: pnpm exec vitest run --maxWorkers=2 packages/core/tests packages/paginator/tests packages/renderer/tests apps/viewer/src tools/validation/tests
+
+      - name: Verify office-format-facts checksums & Lean conformance
+        run: |
+          pnpm sync:facts --check
+          pnpm validate:facts
+
+      - name: Run 96-clause ECMA-376 / ODF spec suite
+        run: pnpm validate:spec
+
+      - name: Run 126-document corpus coverage & integrity gate
+        run: pnpm validate:coverage
+
+      - name: Run Tear concurrency stress tests
+        run: pnpm test:tear
+
+  e2e:
+    name: Viewer Playwright & axe-core E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace
+        run: pnpm build
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @office-document-viewer/viewer exec playwright install --with-deps chromium
+
+      - name: Run Playwright E2E + axe accessibility suite
+        run: pnpm --filter @office-document-viewer/viewer exec playwright test --workers 2

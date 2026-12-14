@@ -1,5 +1,8 @@
 # Office Document Viewer
 
+[![CI](https://github.com/aaronshaf/office-document-viewer/actions/workflows/ci.yml/badge.svg)](https://github.com/aaronshaf/office-document-viewer/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+
 Client-side browser viewer that parses `.docx` (deep ECMA-376 / ISO 29500), `.odt`, `.pptx`, and `.odp` directly into semantic, accessible HTML, CSS, SVG, and MathML. Parsing, layout, and rendering run entirely in the browser—no upload pipeline, no server-side conversion, and no document bytes leave the client unless you explicitly fetch them yourself.
 
 ## Key capabilities
