@@ -1,0 +1,112 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-decorations-borders",
+  "facts": [
+    {
+      "id": "wml.rPr.underline",
+      "kind": "content-model",
+      "subject": "w:u",
+      "value": {
+        "attrs": {
+          "w:val": ["single", "double", "dotted", "dash", "wave", "none"],
+          "w:color": "6-hex RGB color or auto (defaults to current run foreground color)"
+        }
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.40 CT_Underline" },
+        { "spec": "corpus", "ref": "t20-decorations-borders" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.rPr.strike",
+      "kind": "behavior",
+      "subject": ["w:strike", "w:dstrike"],
+      "value": "on/off toggle properties on runs: w:strike draws a single line across the glyph mid-height and w:dstrike draws a parallel double line",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.37, §17.3.2.9" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.rPr.vertAlign",
+      "kind": "value-space",
+      "subject": "w:vertAlign",
+      "value": {
+        "values": ["baseline", "superscript", "subscript"],
+        "viewer_effect": "superscript and subscript shift the baseline and scale down the glyph size automatically without altering w:sz"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.42 ST_VerticalAlignRun" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.rPr.color",
+      "kind": "attributes",
+      "subject": "w:color",
+      "value": {
+        "w:val": "6 uppercase or lowercase hex digits RRGGBB without '#' or 'auto'",
+        "theme": ["w:themeColor", "w:themeTint", "w:themeShade"]
+      },
+      "note": "Viewers should normalize RRGGBB to uppercase #RRGGBB and treat 'auto' as theme/application foreground contrast.",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.6 CT_Color" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.rPr.highlight",
+      "kind": "value-space",
+      "subject": "w:highlight",
+      "value": {
+        "named_palette": [
+          "yellow", "green", "cyan", "magenta", "blue", "red",
+          "darkBlue", "darkCyan", "darkGreen", "darkMagenta", "darkRed",
+          "darkYellow", "darkGray", "lightGray", "black", "white", "none"
+        ]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.18.40 ST_HighlightColor" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.rPr.shd.precedence",
+      "kind": "behavior",
+      "subject": ["w:highlight", "w:shd"],
+      "value": "a non-'none' w:highlight color overrides any w:shd fill on the same run; w:highlight='none' cancels an inherited highlight",
+      "needs": "confirm w:highlight vs w:shd precedence in Microsoft Word",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.15, §17.3.2.32" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "wml.pBdr.edges",
+      "kind": "content-model",
+      "subject": ["w:pBdr", "w:tcBorders"],
+      "value": {
+        "edges": ["top", "bottom", "left", "right", "between", "bar"],
+        "border_attrs": {
+          "w:val": "line style keyword",
+          "w:sz": "line thickness in eighth-points",
+          "w:space": "offset between box edge and border in points",
+          "w:color": "6-hex RGB or auto"
+        }
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.24, §17.4.66" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.border.nil-vs-none",
+      "kind": "behavior",
+      "subject": "CT_Border/@w:val",
+      "value": "direct w:val='nil' clears an inherited style or table border on that edge while 'none' specifies zero line drawn on that edge",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.18.2 ST_Border" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.decorations.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "interpret w:sz in border elements as 1/8 pt clamped to [2, 96] when nonzero",
+        "check w:highlight before w:shd for run background painting",
+        "scale subscript and superscript runs during glyph layout without mutating stored w:sz"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2, §17.18.2" }],
+      "confidence": "inferred"
+    }
+  ]
+}

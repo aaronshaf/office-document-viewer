@@ -1,0 +1,99 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-tables-advanced",
+  "facts": [
+    {
+      "id": "wml.tblLook.flags",
+      "kind": "attributes",
+      "subject": "w:tblLook",
+      "value": {
+        "attrs": ["w:firstRow", "w:lastRow", "w:firstColumn", "w:lastColumn", "w:noHBand", "w:noVBand"],
+        "legacy_bitmask": "w:val hex bitmask mapped onto the explicit on/off boolean attributes in modern markup"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.55 CT_TblLook" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.tblBorders.conflict",
+      "kind": "behavior",
+      "subject": ["w:tblBorders", "w:tcBorders"],
+      "value": "cell-level w:tcBorders overrides table-level outer borders (top/bottom/left/right) and interior grid borders (insideH/insideV); w:val='nil' clears an inherited table stroke",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.39, §17.4.66" },
+        { "spec": "corpus", "ref": "t25-advanced-tables" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.trPr.cantSplit",
+      "kind": "behavior",
+      "subject": "w:trPr/w:cantSplit",
+      "value": "on/off switch keeping a single table row whole on one page instead of splitting its cells across a page break",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.6 w:cantSplit" },
+        { "spec": "corpus", "ref": "t25-advanced-tables" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.trPr.tblHeader",
+      "kind": "behavior",
+      "subject": "w:trPr/w:tblHeader",
+      "value": "contiguous rows starting at row 0 marked with w:tblHeader repeat at the top of each continuation page when the table spans pages; non-leading rows marked tblHeader are ignored",
+      "needs": "confirm non-contiguous tblHeader handling in Microsoft Word",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.50 w:tblHeader" },
+        { "spec": "corpus", "ref": "t25-advanced-tables" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "wml.trPr.trHeight",
+      "kind": "attributes",
+      "subject": "w:trPr/w:trHeight",
+      "value": {
+        "attrs": {
+          "w:val": "row height in twips",
+          "w:hRule": ["auto", "atLeast", "exact"]
+        },
+        "meaning": "auto sizes from cell content; atLeast takes max(val, content); exact fixes height at val and clips overflow"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.80, §17.18.41 ST_HeightRule" },
+        { "spec": "corpus", "ref": "t25-advanced-tables" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.tblCellMar.defaults",
+      "kind": "attributes",
+      "subject": ["w:tblCellMar", "w:tcMar"],
+      "value": "cell-level w:tcMar edges override table-level w:tblCellMar padding; lengths are specified in dxa twips per edge",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.41, §17.4.68" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.tbl.nested",
+      "kind": "content-model",
+      "subject": "w:tc/w:tbl",
+      "value": "nested tables live directly inside parent w:tc cells, lay out within parent inner width, and are followed by a sibling w:p inside the parent cell",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.65 CT_Tc" },
+        { "spec": "corpus", "ref": "t25-advanced-tables" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.tblAdv.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "resolve cell borders over table outer and insideH/insideV borders",
+        "only repeat leading contiguous w:tblHeader rows on overflow pages",
+        "respect w:trHeight/@w:hRule exact vs atLeast vs auto when computing row box heights"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4" }],
+      "confidence": "inferred"
+    }
+  ]
+}

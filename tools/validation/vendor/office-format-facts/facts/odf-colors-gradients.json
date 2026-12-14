@@ -1,0 +1,135 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-colors-gradients",
+  "facts": [
+    {
+      "id": "odf.color.hexLiterals",
+      "kind": "value-space",
+      "subject": ["draw:fill-color", "fo:color"],
+      "value": "ODF graphic and text properties encode explicit #rrggbb hexadecimal literals directly in styles rather than dynamically referencing a theme palette table",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §18.3.11 color, §19.120 draw:fill-color" },
+        { "spec": "corpus", "ref": "p04-theme-colors-gradients" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.color.drawOpacity",
+      "kind": "attributes",
+      "subject": "draw:opacity",
+      "value": "shape fill translucency uses percentage strings '0%'..'100%' inside style:graphic-properties",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.141 draw:opacity" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.gradient.decl",
+      "kind": "content-model",
+      "subject": ["draw:gradient", "draw:fill-gradient-name", "office:styles"],
+      "value": "two-stop linear/axial/radial gradients declare draw:gradient in office:styles with draw:start-color, draw:end-color, and draw:angle referenced via draw:fill='gradient'",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.40.1 draw:gradient, §20.119 draw:fill" },
+        { "spec": "corpus", "ref": "p04-theme-colors-gradients" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.themeColors.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "look up draw:fill-gradient-name in office:styles draw:gradient elements",
+        "evaluate #rrggbb solid fills directly without external theme lookup",
+        "map draw:fill='solid' vs draw:fill='gradient' consistently across shape styles"
+      ],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.40.1, §19.120" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "odf.color.drawFillEnum",
+      "kind": "value-space",
+      "subject": "draw:fill",
+      "value": {
+        "none": "unfilled transparent interior",
+        "solid": "flat fill using draw:fill-color",
+        "gradient": "lookup office:styles/draw:gradient via draw:fill-gradient-name",
+        "hatch": "lookup office:styles/draw:hatch via draw:fill-hatch-name",
+        "bitmap": "lookup draw:fill-image via draw:fill-image-name",
+        "hatch_backdrop": "draw:fill-hatch-solid paints draw:fill-color backdrop"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §20.119 draw:fill, §20.123 draw:fill-hatch-solid" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.color.hatchAndFillImage",
+      "kind": "content-model",
+      "subject": ["draw:hatch", "draw:fill-image"],
+      "value": {
+        "hatch_styles": ["single", "double", "triple"],
+        "hatch_attrs": ["draw:name", "draw:color", "draw:distance", "draw:rotation"],
+        "fill_image_src": "xlink:href stream path or inline office:binary-data",
+        "repeat_modes": ["repeat", "no-repeat", "stretch"],
+        "tile_sizing": ["draw:fill-image-width", "draw:fill-image-height", "draw:fill-image-ref-point"]
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §16.40.2 draw:hatch, §16.40.3 draw:fill-image, §20.351 style:repeat" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.color.opacityGradient",
+      "kind": "content-model",
+      "subject": ["draw:opacity", "draw:opacity-name"],
+      "value": {
+        "selector_attr": "draw:opacity-name on style:graphic-properties",
+        "target_element": "office:styles/draw:opacity alpha-ramp declaration",
+        "endpoints": "draw:start and draw:end ('0%'..'100%' opacity)",
+        "geometry": ["draw:style", "draw:cx", "draw:cy", "draw:angle", "draw:border"],
+        "compositing": "modulates fill alpha over any draw:fill"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §16.40.4 draw:opacity, §20.142 draw:opacity-name" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.gradient.geometryAndIntensity",
+      "kind": "attributes",
+      "subject": ["draw:style", "draw:cx", "draw:cy", "draw:border", "draw:start-intensity", "draw:end-intensity", "draw:angle"],
+      "value": {
+        "styles": ["linear", "axial", "radial", "ellipsoid", "square", "rectangular"],
+        "axial_ramp": "symmetric end-color -> start-color -> end-color",
+        "center_coords": "draw:cx and draw:cy ('0%'..'100%') focal point",
+        "border_margin": "draw:border ('0%'..'100%') solid outer band width",
+        "intensity_darken": "start/end-intensity darken RGB, never alpha",
+        "angle_tenths": "unitless tenths deg; or deg|rad|grad"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §19.109 draw:angle, §19.113 draw:border, §19.118–19.119 draw:cx/cy, §19.132/19.216 intensity, §19.218 draw:style" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.gradient.multiStop",
+      "kind": "content-model",
+      "subject": ["loext:gradient-stop", "draw:gradient-stop", "svg:linearGradient", "svg:radialGradient"],
+      "value": {
+        "mcgr_stops": "child loext:gradient-stop/draw:gradient-stop with svg:offset",
+        "stop_color": "loext:color-type ('rgb'|'theme') and loext:color-value",
+        "two_stop_fallback": "fallback draw:start-color and draw:end-color kept",
+        "svg_alternatives": "office:styles svg:linearGradient and svg:radialGradient with svg:stop"
+      },
+      "provenance": [
+        { "spec": "LibreOffice-ODF-extensions", "ref": "MCGR loext:gradient-stop inside draw:gradient" },
+        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §16.40.5–16.40.6 svg:linearGradient, svg:radialGradient" }
+      ],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "odf.color.loextTheme",
+      "kind": "content-model",
+      "subject": ["loext:theme", "loext:theme-colors", "loext:complex-color", "loext:fill-complex-color", "loext:char-complex-color"],
+      "value": {
+        "theme_table": "loext:theme-colors defines 12 named loext:color slots",
+        "property_bindings": ["loext:fill-complex-color", "loext:char-complex-color", "loext:line-complex-color"],
+        "modifiers": "child loext:transformation (lummod, lumoff, tint, shade)",
+        "static_fallback": "resolved #rrggbb stays on draw:fill-color/fo:color"
+      },
+      "provenance": [{ "spec": "LibreOffice-ODF-extensions", "ref": "loext:theme, loext:theme-colors, loext:complex-color" }],
+      "confidence": "observed-in-LibreOffice"
+    }
+  ]
+}

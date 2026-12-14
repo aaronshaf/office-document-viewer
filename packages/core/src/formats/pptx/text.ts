@@ -6,6 +6,7 @@ import { NS } from '../../xml/namespaces.js';
 import { childElements, getAttr, textContent, type XmlElement } from '../../xml/parser.js';
 import { parseToggleAttr } from '../ooxml/units.js';
 import { clampAutofitFontScale, clampPresentationOutlineLevel } from '../ooxml/formControls.js';
+import { emuToPt } from '../ooxml/units.js';
 import { parseSolidFill, type ColorMap } from './shapes.js';
 import type { Theme } from '../ooxml/theme.js';
 
@@ -23,7 +24,10 @@ export interface TextParseContext {
   readonly slidePartToNumber?: ReadonlyMap<string, number> | undefined;
 }
 
-export type BulletSpec = { readonly kind: 'none' } | { readonly kind: 'char'; readonly char: string } | { readonly kind: 'auto' };
+export type BulletSpec =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'char'; readonly char: string }
+  | { readonly kind: 'auto'; readonly autoType?: string; readonly startAt?: number };
 
 /** Text defaults for one list level (`a:lvlNpPr`): run defaults (`a:defRPr`), alignment and bullet. */
 export interface LevelStyle {
@@ -108,12 +112,52 @@ function resolveTypeface(face: string | undefined, theme: Theme | undefined): st
   return face;
 }
 
+const ROMAN_LC = ['', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
+const ROMAN_UC = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+
+function toAlpha(n: number, upper: boolean): string {
+  let num = Math.max(1, Math.min(26, n));
+  const base = upper ? 65 : 97;
+  return String.fromCharCode(base + num - 1);
+}
+
+export function formatAutoNum(type: string, n: number): string {
+  const v = Math.max(1, Math.min(32_767, Math.trunc(n)));
+  switch (type) {
+    case 'arabicParenR':
+      return `${v})`;
+    case 'arabicParenBoth':
+      return `(${v})`;
+    case 'alphaLcParenR':
+      return `${toAlpha(v, false)})`;
+    case 'alphaLcPeriod':
+      return `${toAlpha(v, false)}.`;
+    case 'alphaUcParenR':
+      return `${toAlpha(v, true)})`;
+    case 'alphaUcPeriod':
+      return `${toAlpha(v, true)}.`;
+    case 'romanLcPeriod':
+      return `${ROMAN_LC[v] ?? String(v)}.`;
+    case 'romanUcPeriod':
+      return `${ROMAN_UC[v] ?? String(v)}.`;
+    case 'arabicPeriod':
+    default:
+      return `${v}.`;
+  }
+}
+
 function bulletOf(pPr: XmlElement | undefined): BulletSpec | undefined {
   if (pPr === undefined) return undefined;
   if (childElements(pPr, NS.a, 'buNone')[0] !== undefined) return { kind: 'none' };
   const buChar = childElements(pPr, NS.a, 'buChar')[0];
   if (buChar !== undefined) return { kind: 'char', char: getAttr(buChar, null, 'char') ?? '•' };
-  if (childElements(pPr, NS.a, 'buAutoNum')[0] !== undefined) return { kind: 'auto' };
+  const buAuto = childElements(pPr, NS.a, 'buAutoNum')[0];
+  if (buAuto !== undefined) {
+    const autoType = getAttr(buAuto, null, 'type') ?? 'arabicPeriod';
+    const startRaw = Number(getAttr(buAuto, null, 'startAt'));
+    const startAt = Number.isFinite(startRaw) ? Math.max(1, Math.trunc(startRaw)) : 1;
+    return { kind: 'auto', autoType, startAt };
+  }
   return undefined;
 }
 
@@ -242,12 +286,69 @@ function parseRunsInParagraph(
   return out;
 }
 
-function listMeta(pPr: XmlElement | undefined, level: number, inherited: BulletSpec | undefined): ParagraphBlock['list'] | undefined {
+export interface BodyPrInfo {
+  readonly insetLeftPt: number;
+  readonly insetRightPt: number;
+  readonly insetTopPt: number;
+  readonly insetBottomPt: number;
+  readonly anchor?: 't' | 'ctr' | 'b' | 'just' | 'dist';
+  readonly autofit?: 'none' | 'norm' | 'shape';
+  readonly fontScaleFactor: number;
+}
+
+const DEFAULT_LR_INSET_EMU = 91_440;
+const DEFAULT_TB_INSET_EMU = 45_720;
+
+export function parseBodyPr(bodyPr: XmlElement | undefined): BodyPrInfo {
+  const readInset = (attr: string, fallback: number): number => {
+    const raw = bodyPr === undefined ? undefined : getAttr(bodyPr, null, attr);
+    const n = raw === undefined ? fallback : Number(raw);
+    return emuToPt(Number.isFinite(n) ? n : fallback);
+  };
+  const normAutofit = bodyPr === undefined ? undefined : childElements(bodyPr, NS.a, 'normAutofit')[0];
+  const rawFontScaleAttr = getAttr(normAutofit, null, 'fontScale');
+  const fontScaleFactor =
+    rawFontScaleAttr !== undefined && Number.isFinite(Number(rawFontScaleAttr))
+      ? clampAutofitFontScale(Number(rawFontScaleAttr)) / 100_000
+      : 1;
+  const autofit =
+    bodyPr !== undefined && childElements(bodyPr, NS.a, 'noAutofit')[0] !== undefined
+      ? 'none'
+      : normAutofit !== undefined
+        ? 'norm'
+        : bodyPr !== undefined && childElements(bodyPr, NS.a, 'spAutoFit')[0] !== undefined
+          ? 'shape'
+          : undefined;
+  const anchorRaw = getAttr(bodyPr, null, 'anchor');
+  const anchor =
+    anchorRaw === 't' || anchorRaw === 'ctr' || anchorRaw === 'b' || anchorRaw === 'just' || anchorRaw === 'dist' ? anchorRaw : undefined;
+  return {
+    insetLeftPt: readInset('lIns', DEFAULT_LR_INSET_EMU),
+    insetRightPt: readInset('rIns', DEFAULT_LR_INSET_EMU),
+    insetTopPt: readInset('tIns', DEFAULT_TB_INSET_EMU),
+    insetBottomPt: readInset('bIns', DEFAULT_TB_INSET_EMU),
+    ...(anchor !== undefined ? { anchor } : {}),
+    ...(autofit !== undefined ? { autofit } : {}),
+    fontScaleFactor,
+  };
+}
+
+function listMeta(
+  pPr: XmlElement | undefined,
+  level: number,
+  inherited: BulletSpec | undefined,
+  counters: Map<number, { type: string; n: number }>,
+): ParagraphBlock['list'] | undefined {
   const bullet = bulletOf(pPr) ?? inherited;
   if (bullet === undefined || bullet.kind === 'none') return undefined;
-  const ordered = bullet.kind === 'auto';
-  const markerText = bullet.kind === 'char' ? bullet.char : '1.';
-  return { listId: 'ppt-bullets', level, ordered, markerText };
+  if (bullet.kind === 'char') return { listId: 'ppt-bullets', level, ordered: false, markerText: bullet.char };
+  const type = bullet.autoType ?? 'arabicPeriod';
+  const startAt = bullet.startAt ?? 1;
+  const state = counters.get(level) ?? { type, n: startAt - 1 };
+  if (state.type !== type) state.type = type;
+  state.n += 1;
+  counters.set(level, state);
+  return { listId: 'ppt-bullets', level, ordered: true, markerText: formatAutoNum(type, state.n) };
 }
 
 /**
@@ -260,24 +361,19 @@ export function parseTextBody(
   inherited: ReadonlyArray<LevelStyles | undefined> = [],
 ): BlockNode[] {
   if (txBody === undefined) return [];
-  const bodyPr = childElements(txBody, NS.a, 'bodyPr')[0];
-  const normAutofit = bodyPr === undefined ? undefined : childElements(bodyPr, NS.a, 'normAutofit')[0];
-  const rawFontScaleAttr = getAttr(normAutofit, null, 'fontScale');
-  const fontScaleFactor =
-    rawFontScaleAttr !== undefined && Number.isFinite(Number(rawFontScaleAttr))
-      ? clampAutofitFontScale(Number(rawFontScaleAttr)) / 100_000
-      : 1;
+  const bodyPrInfo = parseBodyPr(childElements(txBody, NS.a, 'bodyPr')[0]);
   const levels = mergeLevelStyles([ctx.defaults, ...inherited, parseLevelStyles(childElements(txBody, NS.a, 'lstStyle')[0], ctx)]);
   const blocks: BlockNode[] = [];
+  const autoCounters = new Map<number, { type: string; n: number }>();
   for (const p of childElements(txBody, NS.a, 'p')) {
     const pPr = childElements(p, NS.a, 'pPr')[0];
     const lvlRawAttr = getAttr(pPr, null, 'lvl');
     const level = lvlRawAttr !== undefined ? clampPresentationOutlineLevel(Number(lvlRawAttr)) : 0;
     const ls = levels[level];
-    const children = parseRunsInParagraph(p, ctx, ls?.run, fontScaleFactor);
+    const children = parseRunsInParagraph(p, ctx, ls?.run, bodyPrInfo.fontScaleFactor);
     if (children.length === 0 && textContent(p).trim() === '') continue;
     const alignment = alignmentOf(getAttr(pPr, null, 'algn')) ?? ls?.alignment;
-    const list = listMeta(pPr, level, ls?.bullet);
+    const list = listMeta(pPr, level, ls?.bullet, autoCounters);
     const para: ParagraphBlock = {
       kind: 'paragraph',
       style: alignment !== undefined ? { alignment } : {},

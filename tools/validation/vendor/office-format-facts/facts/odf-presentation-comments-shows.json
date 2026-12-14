@@ -1,0 +1,84 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-presentation-comments-shows",
+  "facts": [
+    {
+      "id": "odf.impress.annotations",
+      "kind": "content-model",
+      "subject": ["draw:page/office:annotation", "dc:creator", "dc:date", "text:p"],
+      "value": {
+        "placement": "office:annotation lives directly inside draw:page with optional svg:x/svg:y coordinates",
+        "children": ["dc:creator", "dc:date", "text:p"]
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §14.1 office:annotation" },
+        { "spec": "corpus", "ref": "p07-comments-customshow" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.annotationAuthor",
+      "kind": "behavior",
+      "subject": "office:annotation/dc:creator",
+      "value": "Impress annotations embed creator names inline per note without referencing a central presentation author registry",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §14.1, §4.3.2.7 dc:creator" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.customShows",
+      "kind": "content-model",
+      "subject": ["presentation:settings", "presentation:show/@presentation:name", "presentation:show/@presentation:pages"],
+      "value": {
+        "format": "comma-separated draw:page/@draw:name list specifying custom slide order and filtering",
+        "behavior": "viewers drop any referenced page name missing from the deck while retaining declared order"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.9.5 presentation:settings, §10.9.6 presentation:show" },
+        { "spec": "corpus", "ref": "p07-comments-customshow" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.showSettings",
+      "kind": "attributes",
+      "subject": [
+        "presentation:settings/@presentation:endless",
+        "presentation:settings/@presentation:full-screen",
+        "presentation:settings/@presentation:show",
+        "presentation:settings/@presentation:start-page"
+      ],
+      "value": {
+        "flags": ["presentation:endless", "presentation:full-screen", "presentation:animations"],
+        "selectors": ["presentation:show", "presentation:start-page"]
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.9.5, §19.393, §19.395, §19.413, §19.416" },
+        { "spec": "corpus", "ref": "p07-comments-customshow" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.showPause",
+      "kind": "attributes",
+      "subject": ["presentation:settings/@presentation:pause", "presentation:settings/@presentation:transition-on-click"],
+      "value": {
+        "pause_unit": "ISO 8601 duration before restarting endless slide shows",
+        "default_transition_on_click": "enabled"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.405 presentation:pause, §19.420" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impressCommentsShows.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "collect inline dc:creator and text:p bodies from direct office:annotation children of each draw:page",
+        "split presentation:show/@presentation:pages on commas and match against draw:page/@draw:name",
+        "honor presentation:settings/@presentation:show for active custom show and @presentation:endless for looping"
+      ],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.9, §14.1" }],
+      "confidence": "inferred"
+    }
+  ]
+}

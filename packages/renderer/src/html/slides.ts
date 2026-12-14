@@ -1,10 +1,48 @@
 import type { ArrowMarkerKind, PresentationIR } from '@office-document-viewer/core';
 
+import { renderChartToSvg } from '../chart.js';
 import type { RenderContext } from './context.js';
 import { escapeAttr, escapeHtml, pt, styleAttr } from './escape.js';
 import { renderBlocks } from './blocks.js';
 import { renderInlineNode } from './inlines.js';
 import { renderTable } from './tables.js';
+
+function sanitizeSvgViewBox(raw: string | undefined, widthPt: number, heightPt: number): string {
+  if (raw !== undefined) {
+    const parts = raw.trim().split(/[\s,]+/).filter((p) => p.length > 0);
+    if (parts.length === 4 && parts.every((p) => Number.isFinite(Number(p)))) {
+      return parts.map((p) => String(Number(p))).join(' ');
+    }
+    return '0 0 100 100';
+  }
+  const w = Number.isFinite(widthPt) ? widthPt : 100;
+  const h = Number.isFinite(heightPt) ? heightPt : 100;
+  return `0 0 ${w} ${h}`;
+}
+
+function clamp01(v: number): number {
+  if (!Number.isFinite(v)) {
+    return 1;
+  }
+  return Math.min(1, Math.max(0, v));
+}
+
+function safeDropShadow(css: string | undefined): string | undefined {
+  if (css === undefined) {
+    return undefined;
+  }
+  const trimmed = css.trim();
+  if (trimmed.length === 0 || trimmed.length > 240) {
+    return undefined;
+  }
+  if (!/^drop-shadow\((?:[^()]*|\([^()]*\))*\)$/i.test(trimmed)) {
+    return undefined;
+  }
+  if (/url\s*\(|expression|javascript:|<|>/i.test(trimmed)) {
+    return undefined;
+  }
+  return trimmed;
+}
 
 function buildSvgArrowMarker(
   markerId: string,
@@ -75,6 +113,10 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
           if (el.rotationDeg !== undefined) {
             Object.assign(pos, { transform: `rotate(${el.rotationDeg}deg)` });
           }
+          const shadow = safeDropShadow(el.shadowCss);
+          if (shadow !== undefined) {
+            Object.assign(pos, { filter: shadow });
+          }
           let inner = '';
           let extraClass = '';
           switch (el.content.type) {
@@ -86,6 +128,9 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
               break;
             case 'table':
               inner = renderTable(el.content.table, ctx);
+              break;
+            case 'chart':
+              inner = renderChartToSvg(el.content.chart);
               break;
             case 'shape': {
               extraClass = ' odv-slide-shape';
@@ -138,7 +183,12 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
                 el.content.strokeLineCap !== undefined
                   ? ` stroke-linecap="${escapeAttr(el.content.strokeLineCap)}"`
                   : '';
-              inner = `<svg viewBox="0 0 ${el.widthPt} ${el.heightPt}" width="100%" height="100%" aria-hidden="true">${defs}<path d="${escapeAttr(el.content.svgPath)}" fill="${escapeAttr(fillValue)}" stroke="${escapeAttr(el.content.stroke ?? 'none')}"${strokeWidthAttr}${strokeDashAttr}${strokeLineCapAttr}${markerAttrs} /></svg>`;
+              const fillOpacityAttr =
+                el.content.fillOpacity !== undefined
+                  ? ` fill-opacity="${clamp01(el.content.fillOpacity)}"`
+                  : '';
+              const viewBox = sanitizeSvgViewBox(el.content.svgViewBox, el.widthPt, el.heightPt);
+              inner = `<svg viewBox="${escapeAttr(viewBox)}" width="100%" height="100%" aria-hidden="true">${defs}<path d="${escapeAttr(el.content.svgPath)}" fill="${escapeAttr(fillValue)}"${fillOpacityAttr} stroke="${escapeAttr(el.content.stroke ?? 'none')}"${strokeWidthAttr}${strokeDashAttr}${strokeLineCapAttr}${markerAttrs} /></svg>`;
               break;
             }
             default: {

@@ -19,6 +19,8 @@ const CHART_ELEMENT_KIND: Readonly<Record<string, ChartKind | 'bar-or-column'>> 
   areaChart: 'area',
   area3DChart: 'area',
   scatterChart: 'scatter',
+  radarChart: 'radar',
+  bubbleChart: 'bubble',
 };
 
 /** CT_Boolean (§21.2.2): a present element with no `@val` is true; `0` / `false` is false. */
@@ -105,6 +107,80 @@ function readNumbers(holder: XmlElement | undefined): number[] {
   return readPoints(cacheOf(holder), toNumber, 0);
 }
 
+function cIdx(el: XmlElement): number | undefined {
+  const raw = getAttr(cChild(el, 'idx'), null, 'val') ?? getAttr(el, null, 'idx');
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 0 && n < MAX_POINTS ? n : undefined;
+}
+
+/** Numeric cache/literal with finite values (gaps stay `0`) and `blankIndices` for missing/empty `c:pt` slots. */
+function readNumericSeries(holder: XmlElement | undefined): { values: number[]; blanks: number[] } {
+  const cache = cacheOf(holder);
+  if (cache === undefined) return { values: [], blanks: [] };
+  const points: { idx: number; raw: string | undefined }[] = [];
+  let seq = 0;
+  for (const pt of childElements(cache, NS.c, 'pt')) {
+    const rawIdx = Number(getAttr(pt, null, 'idx'));
+    const idx = Number.isInteger(rawIdx) && rawIdx >= 0 ? rawIdx : seq;
+    seq = idx + 1;
+    if (idx >= MAX_POINTS) continue;
+    const v = cChild(pt, 'v');
+    points.push({ idx, raw: v === undefined ? undefined : textContent(v) });
+  }
+  points.sort((a, b) => a.idx - b.idx);
+  const values: number[] = [];
+  const blanks: number[] = [];
+  for (const p of points) {
+    while (values.length < p.idx) {
+      blanks.push(values.length);
+      values.push(0);
+    }
+    const empty = p.raw === undefined || p.raw.trim() === '';
+    if (empty) {
+      if (!blanks.includes(p.idx)) blanks.push(p.idx);
+      values[p.idx] = 0;
+    } else {
+      values[p.idx] = toNumber(p.raw ?? '');
+    }
+  }
+  return { values, blanks };
+}
+
+function pointColorsOf(ser: XmlElement, theme: Theme | undefined): (string | undefined)[] | undefined {
+  const colors: (string | undefined)[] = [];
+  let any = false;
+  for (const dPt of childElements(ser, NS.c, 'dPt')) {
+    const idx = cIdx(dPt);
+    if (idx === undefined) continue;
+    const spPr = cChild(dPt, 'spPr');
+    const fill = spPr === undefined ? undefined : parseSolidFill(spPr, theme);
+    const hex = toHexColor(fill);
+    if (hex === undefined) continue;
+    colors[idx] = hex;
+    any = true;
+  }
+  return any ? colors : undefined;
+}
+
+function pointLabelsOf(ser: XmlElement): (string | undefined)[] | undefined {
+  const dLbls = cChild(ser, 'dLbls');
+  if (dLbls === undefined) return undefined;
+  const labels: (string | undefined)[] = [];
+  let any = false;
+  for (const dLbl of childElements(dLbls, NS.c, 'dLbl')) {
+    const idx = cIdx(dLbl);
+    if (idx === undefined) continue;
+    any = true;
+    labels[idx] = chartBool(cChild(dLbl, 'delete')) ? '' : '1';
+  }
+  return any ? labels : undefined;
+}
+
+function dispBlanksAsOf(chart: XmlElement): ChartNode['dispBlanksAs'] {
+  const raw = getAttr(cChild(chart, 'dispBlanksAs'), null, 'val')?.trim();
+  return raw === 'gap' || raw === 'span' || raw === 'zero' ? raw : undefined;
+}
+
 function seriesName(ser: XmlElement, index: number): string {
   const tx = cChild(ser, 'tx');
   if (tx !== undefined) {
@@ -121,8 +197,8 @@ function seriesName(ser: XmlElement, index: number): string {
 /** `#rrggbb` from the CSS color helpers (alpha dropped). */
 function toHexColor(css: string | undefined): string | undefined {
   if (css === undefined) return undefined;
-  if (/^#[0-9a-f]{6}$/.test(css)) return css;
-  const m = /^rgba\((\d{1,3}), (\d{1,3}), (\d{1,3}),/.exec(css);
+  if (/^#[0-9a-fA-F]{6}$/.test(css)) return css.toLowerCase();
+  const m = /^rgba\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,/.exec(css);
   if (m === null) return undefined;
   const h = (s: string | undefined): string => Math.min(255, Number(s)).toString(16).padStart(2, '0');
   return `#${h(m[1])}${h(m[2])}${h(m[3])}`;
@@ -184,10 +260,19 @@ const LEGEND_POSITIONS: Readonly<Record<string, NonNullable<ChartNode['legendPos
 };
 
 /** `c:legend` (§21.2.2.93): an explicit position, or `none` when the legend is deleted. */
-function legendPositionOf(chart: XmlElement): ChartNode['legendPosition'] {
+function legendPositionOf(chart: XmlElement, seriesCount: number): ChartNode['legendPosition'] {
   const legend = cChild(chart, 'legend');
   if (legend === undefined) return undefined;
   if (chartBool(cChild(legend, 'delete'))) return 'none';
+  const entries = childElements(legend, NS.c, 'legendEntry');
+  if (entries.length > 0) {
+    const deleted = entries.filter((e) => chartBool(cChild(e, 'delete')));
+    if (deleted.length === entries.length) return 'none';
+    if (seriesCount > 0 && deleted.length >= seriesCount) {
+      const idxs = new Set(deleted.map(cIdx).filter((n): n is number => n !== undefined));
+      if ([...Array(seriesCount).keys()].every((i) => idxs.has(i))) return 'none';
+    }
+  }
   const pos = getAttr(cChild(legend, 'legendPos'), null, 'val');
   return pos !== undefined && Object.hasOwn(LEGEND_POSITIONS, pos) ? LEGEND_POSITIONS[pos] : undefined;
 }
@@ -247,6 +332,7 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
   let showDataLabels = false;
   let firstSliceAngleDeg: number | undefined;
 
+  const dispBlanksAs = dispBlanksAsOf(chart);
   for (const el of childElements(plotArea, NS.c)) {
     // Own properties only: a hostile `c:constructor` / `c:toString` must not resolve through Object.prototype.
     const mapped = Object.hasOwn(CHART_ELEMENT_KIND, el.localName) ? CHART_ELEMENT_KIND[el.localName] : undefined;
@@ -263,21 +349,33 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
     }
     const kind: ChartKind =
       mapped === 'bar-or-column' ? (getAttr(cChild(el, 'barDir'), null, 'val') === 'bar' ? 'bar' : 'column') : mapped;
+    const isExtendedKind = kind === 'radar' || kind === 'bubble';
+    const groupSeriesEls = childElements(el, NS.c, 'ser');
+    if (isExtendedKind && groupSeriesEls.length === 0) continue;
+    let addedAnyForGroup = false;
+    const prevKindsLen = kinds.length;
     if (!kinds.includes(kind)) kinds.push(kind);
     if (kinds.length === 1 && grouping === undefined) grouping = groupingOf(el);
     // Series of the first chart type are primary; every other chart type in the plot area is the combo overlay.
     const target = kind === kinds[0] ? series : secondarySeries;
     if (dLblsShowValues(cChild(el, 'dLbls'))) showDataLabels = true;
 
-    for (const ser of childElements(el, NS.c, 'ser')) {
+    for (const ser of groupSeriesEls) {
       const index = seriesCount++;
       if (dLblsShowValues(cChild(ser, 'dLbls'))) showDataLabels = true;
       const isScatter = kind === 'scatter';
-      const values = readNumbers(cChild(ser, 'val') ?? cChild(ser, 'yVal'));
-      const xValues = isScatter ? readNumbers(cChild(ser, 'xVal')) : [];
+      const isBubble = kind === 'bubble';
+      const numeric = readNumericSeries(cChild(ser, 'val') ?? cChild(ser, 'yVal'));
+      const values = numeric.values;
+      const xValues = isScatter || isBubble ? readNumbers(cChild(ser, 'xVal')) : [];
+      const bubbleSizes = isBubble ? readNumbers(cChild(ser, 'bubbleSize')) : [];
+      if (isExtendedKind && values.length === 0 && xValues.length === 0 && bubbleSizes.length === 0) {
+        continue;
+      }
+      addedAnyForGroup = true;
       if (categories === undefined) {
         let cats = readStrings(cChild(ser, 'cat'));
-        if (cats.length === 0 && isScatter) {
+        if (cats.length === 0 && (isScatter || isBubble)) {
           const xHolder = cChild(ser, 'xVal');
           cats = readStrings(xHolder);
         }
@@ -285,13 +383,22 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
       }
       const color = seriesColor(ser, theme);
       const errorBars = errorBarsOf(ser, values);
+      const pointColors = pointColorsOf(ser, theme);
+      const pointLabels = pointLabelsOf(ser);
       target.push({
         name: seriesName(ser, index),
         values,
-        ...(isScatter && xValues.length > 0 ? { xValues } : {}),
+        ...(xValues.length > 0 ? { xValues } : {}),
+        ...(bubbleSizes.length > 0 ? { bubbleSizes } : {}),
         ...(color !== undefined ? { color } : {}),
         ...(errorBars !== undefined ? { errorBars } : {}),
+        ...(pointColors !== undefined ? { pointColors } : {}),
+        ...(pointLabels !== undefined ? { pointLabels } : {}),
+        ...(dispBlanksAs !== undefined && numeric.blanks.length > 0 ? { blankIndices: numeric.blanks } : {}),
       });
+    }
+    if (isExtendedKind && !addedAnyForGroup && kinds.length > prevKindsLen) {
+      kinds.pop();
     }
   }
   const first = kinds[0];
@@ -299,10 +406,16 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
 
   const title = chartTitle(chart) ?? (meta.title !== undefined && meta.title !== '' ? meta.title : undefined);
   const alt = meta.alt !== undefined && meta.alt !== '' ? meta.alt : (title ?? 'Chart');
-  const legendPosition = legendPositionOf(chart);
+  const legendPosition = legendPositionOf(chart, series.length + secondarySeries.length);
   const axes = axesOf(plotArea);
   const yScaling = cChild(axes.y, 'scaling');
   const reverseAxis = getAttr(cChild(yScaling, 'orientation'), null, 'val') === 'maxMin';
+  const logBaseRaw = Number(getAttr(cChild(yScaling, 'logBase'), null, 'val'));
+  const logBase = Number.isFinite(logBaseRaw) && logBaseRaw >= 2 ? logBaseRaw : undefined;
+  const axisMinRaw = Number(getAttr(cChild(yScaling, 'min'), null, 'val'));
+  const axisMaxRaw = Number(getAttr(cChild(yScaling, 'max'), null, 'val'));
+  const axisMin = Number.isFinite(axisMinRaw) ? axisMinRaw : undefined;
+  const axisMax = Number.isFinite(axisMaxRaw) ? axisMaxRaw : undefined;
   const xAxisTitle = titleText(cChild(axes.x, 'title'));
   const yAxisTitle = titleText(cChild(axes.y, 'title'));
   const formatCode = getAttr(cChild(axes.y, 'numFmt'), null, 'formatCode')?.trim();
@@ -325,6 +438,10 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
       ...(secondaryKind !== undefined && secondarySeries.length > 0 ? { secondarySeries, secondaryChartKind: secondaryKind } : {}),
       ...(reverseAxis ? { reverseAxis: true } : {}),
       ...(firstSliceAngleDeg !== undefined ? { firstSliceAngleDeg } : {}),
+      ...(dispBlanksAs !== undefined ? { dispBlanksAs } : {}),
+      ...(logBase !== undefined ? { logBase } : {}),
+      ...(axisMin !== undefined ? { axisMin } : {}),
+      ...(axisMax !== undefined ? { axisMax } : {}),
       ...(meta.widthPt !== undefined ? { widthPt: meta.widthPt } : {}),
       ...(meta.heightPt !== undefined ? { heightPt: meta.heightPt } : {}),
       alt,
@@ -336,3 +453,6 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
 export function parseChartPart(xml: string, theme: Theme | undefined, meta: ChartMeta): ChartNode | undefined {
   return parseChartPartDetailed(xml, theme, meta)?.node;
 }
+
+/** Alias for {@link parseChartPart}. */
+export const parseChart = parseChartPart;

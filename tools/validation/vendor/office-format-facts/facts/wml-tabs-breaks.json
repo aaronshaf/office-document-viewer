@@ -1,0 +1,108 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-tabs-breaks",
+  "facts": [
+    {
+      "id": "wml.tabs.custom",
+      "kind": "content-model",
+      "subject": ["w:tabs", "w:tab"],
+      "value": {
+        "parent": "w:pPr",
+        "attrs": {
+          "w:val": ["left", "center", "right", "decimal", "bar", "num", "clear"],
+          "w:pos": "horizontal position from text margin in signed twips",
+          "w:leader": ["none", "dot", "hyphen", "underscore", "heavy", "middleDot"]
+        }
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.38 CT_Tabs" },
+        { "spec": "corpus", "ref": "t22-tabs-breaks-spaces" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.tabs.clear",
+      "kind": "behavior",
+      "subject": "w:tab/@w:val='clear'",
+      "value": "cancels an inherited paragraph-style tab stop located at the exact w:pos twip offset without adding a stop",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.18.84 ST_TabJc" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.tabs.default",
+      "kind": "default",
+      "subject": "w:defaultTabStop",
+      "value": {
+        "part": "/word/settings.xml",
+        "unit": "twips",
+        "default_twips": 720,
+        "meaning": "spacing of implicit tab stops when no custom stop follows the cursor (720 twips = 0.5 in)"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.25 w:defaultTabStop" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.tab.inline",
+      "kind": "behavior",
+      "subject": "w:r/w:tab",
+      "value": "advances the line cursor horizontally to the smallest non-cleared custom tab stop strictly past the current x position, or to the next multiple of defaultTabStop when none remain",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.29 w:tab" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.br",
+      "kind": "content-model",
+      "subject": "w:br",
+      "value": {
+        "w:type": ["textWrapping", "page", "column"],
+        "default_type": "textWrapping",
+        "w:clear": ["none", "left", "right", "all"]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.1 CT_Br" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.cr",
+      "kind": "element-type",
+      "subject": "w:cr",
+      "value": "inline carriage return inside w:r rendered equivalently to w:br with default textWrapping type",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.4 w:cr" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.inline.hyphens",
+      "kind": "element-type",
+      "subject": ["w:noBreakHyphen", "w:softHyphen"],
+      "value": {
+        "w:noBreakHyphen": "renders non-breaking hyphen (U+2011) that forbids line wrap across it",
+        "w:softHyphen": "discretionary hyphenation opportunity (U+00AD) visible only if the line wraps there"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.18, §17.3.3.27" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sym",
+      "kind": "attributes",
+      "subject": "w:sym",
+      "value": {
+        "w:font": "font family containing the symbol glyph",
+        "w:char": "4-hex hexadecimal glyph code point"
+      },
+      "needs": "confirm Private Use Area F0xx remapping for Symbol/Wingdings in Microsoft Word",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.30 CT_Sym" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.tabsBreaks.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "apply w:val='clear' tab stops against inherited style stops before computing tab targets",
+        "emit at least one non-empty layout advance on w:tab using 720 twips as fallback defaultTabStop",
+        "treat omitted w:type on w:br identically to w:type='textWrapping'"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.38, §17.3.3.1" }],
+      "confidence": "inferred"
+    }
+  ]
+}

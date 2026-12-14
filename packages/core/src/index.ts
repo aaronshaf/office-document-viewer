@@ -3,6 +3,7 @@ import { detectPackageKind, type PackageKind } from './detect.js';
 import { DocumentParseError } from './errors.js';
 import { parseDocxArchive, type ParseOptions } from './formats/docx/index.js';
 import { parseOdpArchive, parseOdtArchive } from './formats/odf/index.js';
+import { isCfbfEncryptedContainer } from './formats/ooxml/security.js';
 import { parsePptxArchive } from './formats/pptx/index.js';
 import type { OfficeDocumentIR } from './ir/types.js';
 
@@ -21,7 +22,7 @@ export const CORE_VERSION = '2.0.0-alpha.0';
 export { DEFAULT_PAGE_SETUP } from './defaults.js';
 export { DiagnosticCollector } from './diagnostics.js';
 export { DocumentParseError, type DocumentParseErrorCode } from './errors.js';
-export { detectPackageKind, type PackageKind } from './detect.js';
+export { detectMacroEnabled, detectPackageKind, type PackageKind } from './detect.js';
 
 // Archive / OPC
 export {
@@ -40,13 +41,16 @@ export {
   firstRelOfType,
   isValidPartName,
   parseContentTypes,
+  parseOdfManifestVersion,
   partNamesEquivalent,
   readRelationships,
   relsOfType,
   relsPathFor,
   resolveContentType,
   resolvePartTarget,
+  validateOdfMimetypeZipHeader,
   type ContentTypes,
+  type OdfMimetypeCheck,
   type Relationship,
   type RelationshipSet,
 } from './archive/opc.js';
@@ -74,16 +78,52 @@ export { sanitizeCssColor, sanitizeHref } from './security/sanitize.js';
 // OOXML shared
 export {
   clampBorderEighths,
+  dmlAngleToDeg,
+  dmlFixedPercentToRatio,
   eighthsOfPointToPt,
   emuToPt,
   halfPointsToPt,
+  hundredthPtToPt,
   parseIntAttr,
   parseOnOffToken,
+  parseSignedTwipPt,
   parseToggleAttr,
+  parseWmlTblWidth,
   twipsToPt,
   type ToggleValue,
+  type WmlTblWidth,
 } from './formats/ooxml/units.js';
-export { applyShade, applyTint, parseTheme, resolveColor, type Theme, type ThemeFonts } from './formats/ooxml/theme.js';
+export {
+  applyShade,
+  applyTint,
+  dmlResolvedToCss,
+  firstDmlColorEl,
+  parseTheme,
+  PRESET_COLORS,
+  resolveColor,
+  resolveDmlColor,
+  resolveDmlFill,
+  resolveFmtSchemeFill,
+  SYS_COLOR_FALLBACKS,
+  type DmlFillResult,
+  type Theme,
+  type ThemeFmtScheme,
+  type ThemeFonts,
+} from './formats/ooxml/theme.js';
+export {
+  MCE_NS,
+  preprocessMce,
+  UNDERSTOOD_EXTENSION_NAMESPACES,
+  type MceOptions,
+} from './formats/ooxml/mce.js';
+export {
+  DANGEROUS_FIELD_INSTRUCTIONS,
+  isCfbfEncryptedContainer,
+  isExternalOrDdeField,
+  isMacroEnabledContentType,
+  parseWmlProtection,
+  type WmlProtection,
+} from './formats/ooxml/security.js';
 export { deobfuscateOdttf, parseFontTable, type FontTableResult } from './formats/ooxml/fonts.js';
 export {
   clampAutofitFontScale,
@@ -134,6 +174,8 @@ export { parseDocx, parseDocxArchive, type ParseOptions } from './formats/docx/i
 
 // ODF (.odt, .odp)
 export { parseOdfBorder, parseOdfLengthPt, parseOdp, parseOdpArchive, parseOdt, parseOdtArchive } from './formats/odf/index.js';
+export { parseOdfChart } from './formats/odf/chart.js';
+export { parseOdfStarWeights } from './formats/odf/units.js';
 
 // PPTX (.pptx)
 export { parsePptx, parsePptxArchive } from './formats/pptx/index.js';
@@ -239,6 +281,9 @@ function parseArchiveByKind(archive: Archive, kind: PackageKind, options: ParseO
  * Supports `.docx`, `.odt`, `.odp`, and `.pptx`; other recognized formats throw `UNSUPPORTED_FORMAT`.
  */
 export function parseDocument(bytes: Uint8Array, options: ParseOptions = {}): OfficeDocumentIR {
+  if (isCfbfEncryptedContainer(bytes)) {
+    throw new DocumentParseError('ENCRYPTED_DOCUMENT', 'Document is an encrypted or legacy OLE compound container (CFBF)');
+  }
   const archive = readArchive(bytes, options.limits);
   return parseArchiveByKind(archive, detectPackageKind(archive), options);
 }
@@ -262,6 +307,9 @@ export function parseDocumentWithProgress(
     }
   };
   report({ phase: 'unzip', fraction: 0, detail: `Reading ${bytes.length} bytes` });
+  if (isCfbfEncryptedContainer(bytes)) {
+    throw new DocumentParseError('ENCRYPTED_DOCUMENT', 'Document is an encrypted or legacy OLE compound container (CFBF)');
+  }
   const archive = readArchive(bytes, options.limits);
   report({ phase: 'unzip', fraction: 0.2, detail: 'Archive read' });
   report({ phase: 'detect', fraction: 0.25, detail: 'Detecting document format' });

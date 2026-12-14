@@ -1,0 +1,82 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-columns-bidi-sections",
+  "facts": [
+    {
+      "id": "odf.columns",
+      "kind": "content-model",
+      "subject": ["style:columns", "style:column", "style:column-sep"],
+      "value": {
+        "parent": ["style:page-layout-properties", "style:section-properties"],
+        "attrs": {
+          "fo:column-count": "number of columns",
+          "fo:column-gap": "uniform gap length when individual style:column elements are omitted",
+          "style:rel-width": "proportional column widths inside style:column children"
+        }
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.12, §17.13 columns" },
+        { "spec": "corpus", "ref": "t24-columns-bidi-sdt" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.writingMode",
+      "kind": "value-space",
+      "subject": "style:writing-mode",
+      "value": {
+        "values": ["lr-tb", "rl-tb", "tb-rl", "tb-lr", "page"],
+        "effect": "'rl-tb' selects right-to-left inline progression; 'page' inherits from enclosing page layout or section"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.404 style:writing-mode" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.language",
+      "kind": "attributes",
+      "subject": ["fo:language", "fo:country", "fo:script"],
+      "value": "ISO language/country tags on style:text-properties with -asian and -complex variants matching script-specific font slots",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.202, §20.194, §20.219" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.heading.outline",
+      "kind": "attributes",
+      "subject": "text:h/@text:outline-level",
+      "value": "positive 1-based integer (1..9+) assigning heading depth inside document outline and tables of contents",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.1.2, §19.844 text:outline-level" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.text.section",
+      "kind": "content-model",
+      "subject": "text:section",
+      "value": {
+        "attrs": ["text:name", "text:style-name", "text:protected", "text:display"],
+        "meaning": "block wrapper applying section properties such as columns or visibility without changing master pages"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.4 text:section" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.toc",
+      "kind": "content-model",
+      "subject": ["text:table-of-content", "text:index-body"],
+      "value": "table of contents container holding cached rendered heading paragraphs and page references inside text:index-body",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.3 text:table-of-content" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.columnsBidi.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "descend into text:section and text:index-body when walking body paragraphs",
+        "check text:section/@text:display before rendering hidden conditional sections",
+        "map style:writing-mode='rl-tb' to RTL paragraph bidi base direction"
+      ],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.4, §8.3, §20.404" }],
+      "confidence": "inferred"
+    }
+  ]
+}

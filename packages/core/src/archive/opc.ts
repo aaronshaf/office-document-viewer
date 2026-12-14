@@ -1,6 +1,6 @@
 import { DocumentParseError } from '../errors.js';
 import { NS } from '../xml/namespaces.js';
-import { childElements, getAttr, parseXml } from '../xml/parser.js';
+import { childElements, getAttr, parseXml, type XmlElement } from '../xml/parser.js';
 import { getPartText, hasPart, type Archive } from './zip.js';
 
 // ---------------------------------------------------------------------------
@@ -257,4 +257,78 @@ export function relsOfType(set: RelationshipSet, typeSuffix: string): Relationsh
 
 export function firstRelOfType(set: RelationshipSet, typeSuffix: string): Relationship | undefined {
   return set.all.find((r) => r.type.endsWith(typeSuffix));
+}
+
+// ---------------------------------------------------------------------------
+// ODF package header and manifest
+// ---------------------------------------------------------------------------
+
+export interface OdfMimetypeCheck {
+  readonly valid: boolean;
+  /** The media type stored in the `mimetype` entry, when the header is valid. */
+  readonly mimetype?: string;
+  readonly reason?: string;
+}
+
+const ZIP_LOCAL_HEADER_SIGNATURE: readonly number[] = [0x50, 0x4b, 0x03, 0x04];
+const ODF_MIMETYPE_NAME = 'mimetype';
+/** Byte offset of the first entry's name (fixed 30-byte local file header). */
+const ZIP_LOCAL_NAME_OFFSET = 30;
+/** Byte offset of the stored `mimetype` payload: the name (8 bytes) follows the fixed header. */
+const ODF_MIMETYPE_PAYLOAD_OFFSET = ZIP_LOCAL_NAME_OFFSET + ODF_MIMETYPE_NAME.length;
+
+function asciiSlice(bytes: Uint8Array, start: number, end: number): string {
+  let out = '';
+  for (let i = start; i < end; i++) out += String.fromCharCode(bytes[i] as number);
+  return out;
+}
+
+/**
+ * Verifies the ODF packaging rules for ZIP entry 0 (OASIS ODF 1.3 Part 2 §3.3): the first local file header is
+ * `PK\x03\x04` with compression method 0 (stored) and extra field length 0, its name is `mimetype` at byte 30, and
+ * the payload starts at byte 38 as exact ASCII media-type bytes with no trailing newline or whitespace.
+ */
+export function validateOdfMimetypeZipHeader(bytes: Uint8Array): OdfMimetypeCheck {
+  const invalid = (reason: string): OdfMimetypeCheck => ({ valid: false, reason });
+  if (bytes.length < ZIP_LOCAL_NAME_OFFSET) return invalid('ZIP local file header is truncated');
+  if (ZIP_LOCAL_HEADER_SIGNATURE.some((b, i) => bytes[i] !== b)) {
+    return invalid('first ZIP entry is not a local file header (PK\\x03\\x04)');
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const method = view.getUint16(8, true);
+  if (method !== 0) return invalid(`mimetype entry must be stored uncompressed (method ${method})`);
+  const compressedSize = view.getUint32(18, true);
+  const uncompressedSize = view.getUint32(22, true);
+  const nameLength = view.getUint16(26, true);
+  const extraLength = view.getUint16(28, true);
+  if (extraLength !== 0) return invalid(`mimetype entry must have no extra field (length ${extraLength})`);
+  if (nameLength !== ODF_MIMETYPE_NAME.length || asciiSlice(bytes, ZIP_LOCAL_NAME_OFFSET, ODF_MIMETYPE_PAYLOAD_OFFSET) !== ODF_MIMETYPE_NAME) {
+    return invalid('first ZIP entry is not named "mimetype"');
+  }
+  if (compressedSize !== uncompressedSize) return invalid('mimetype entry size fields disagree');
+  if (bytes.length < ODF_MIMETYPE_PAYLOAD_OFFSET + compressedSize) return invalid('mimetype payload is truncated');
+  const mimetype = asciiSlice(bytes, ODF_MIMETYPE_PAYLOAD_OFFSET, ODF_MIMETYPE_PAYLOAD_OFFSET + compressedSize);
+  if (!/^[\x21-\x7e]+$/.test(mimetype)) {
+    return invalid('mimetype payload must be a single ASCII media type with no whitespace or trailing newline');
+  }
+  return { valid: true, mimetype };
+}
+
+const ODF_MANIFEST_NS = 'urn:oasis:names:tc:opendocument:xmlns:manifest:1.0';
+
+/**
+ * Reads the `manifest:version` attribute of `META-INF/manifest.xml` (ODF 1.2+). Returns `undefined` for malformed XML,
+ * a non-manifest root, or a missing or empty version.
+ */
+export function parseOdfManifestVersion(manifestXml: string): string | undefined {
+  let root: XmlElement;
+  try {
+    root = parseXml(manifestXml, 'META-INF/manifest.xml');
+  } catch (error) {
+    if (error instanceof DocumentParseError) return undefined;
+    throw error;
+  }
+  if (root.localName !== 'manifest' || root.ns !== ODF_MANIFEST_NS) return undefined;
+  const version = getAttr(root, ODF_MANIFEST_NS, 'version')?.trim();
+  return version === undefined || version === '' ? undefined : version;
 }

@@ -1,0 +1,224 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-charts",
+  "facts": [
+    {
+      "id": "dml.chart.packaging",
+      "kind": "packaging",
+      "subject": ["/xl/charts/chartN.xml", "c:chart/@r:id"],
+      "value": "embedded OOXML charts live in dedicated chartN.xml parts linked from drawingN.xml relationships rather than inline in worksheet XML",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §14.2.1 Chart Part, §21.2.2.27 c:chart" },
+        { "spec": "corpus", "ref": "alloy-dangling-chart.xlsx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart.seriesCache",
+      "kind": "behavior",
+      "subject": ["c:ser", "c:strCache", "c:numCache"],
+      "value": "chart series cache resolved string labels and numeric points in strCache/numCache beside formula c:f so viewers draw charts without evaluating formulas",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.2.2.123 numRef, §21.2.2.201 strRef" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart.axisOrientation",
+      "kind": "value-space",
+      "subject": ["c:scaling/c:orientation", "c:delete"],
+      "value": {
+        "orientations": ["minMax", "maxMin"],
+        "default": "minMax",
+        "meaning": "maxMin reverses axis scale progression; c:delete='1' hides axis line and labels"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.2.2.131 orientation, §21.2.3.4 ST_Orientation" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart.pieAngles",
+      "kind": "attributes",
+      "subject": ["c:firstSliceAng", "c:explosion"],
+      "value": "pie charts specify starting angle in whole degrees modulo 360 moving clockwise from 12 o'clock",
+      "needs": "confirm default firstSliceAng and 3D pie tilt defaults in Microsoft Excel",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.2.2.68 firstSliceAng" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart.legendPos",
+      "kind": "value-space",
+      "subject": ["c:legend", "c:legendPos"],
+      "value": {
+        "positions": ["b", "tr", "l", "r", "t"],
+        "default": "r",
+        "overlay": "c:overlay='1' allows plot area to expand behind legend"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.2.2.93 legendPos" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart.plotAreaFamilies",
+      "kind": "content-model",
+      "subject": [
+        "c:plotArea",
+        "c:barChart",
+        "c:lineChart",
+        "c:pieChart",
+        "c:scatterChart",
+        "c:areaChart",
+        "c:doughnutChart",
+        "c:radarChart",
+        "c:bubbleChart"
+      ],
+      "value": {
+        "families_2d": [
+          "c:barChart",
+          "c:lineChart",
+          "c:pieChart",
+          "c:doughnutChart",
+          "c:areaChart",
+          "c:scatterChart",
+          "c:radarChart",
+          "c:bubbleChart"
+        ],
+        "combo_plots": "one c:plotArea can host multiple chart-type elements (e.g. c:barChart beside c:lineChart) linked to primary or secondary axes via child c:axId values"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §21.2.2.145 c:plotArea, §21.2.2.16 c:barChart, §21.2.2.97 c:lineChart, §21.2.2.141 c:pieChart, §21.2.2.161 c:scatterChart"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart.groupingAndBarDir",
+      "kind": "value-space",
+      "subject": ["c:grouping", "c:barDir", "c:overlap"],
+      "value": {
+        "bar_grouping": ["clustered", "stacked", "percentStacked", "standard"],
+        "line_area_grouping": ["standard", "stacked", "percentStacked"],
+        "bar_dir": {
+          "col": "vertical columns",
+          "bar": "horizontal bars"
+        },
+        "bar_dir_default": "col",
+        "stack_overlap": "stacked and percentStacked bar groups typically pair with c:overlap/@val='100' so series segments align in one bar"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §21.2.2.17 c:barDir, §21.2.2.76 c:grouping, §21.2.3.4 ST_BarDir, §21.2.3.17 ST_Grouping"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart.axesAndScaling",
+      "kind": "content-model",
+      "subject": ["c:catAx", "c:valAx", "c:dateAx", "c:serAx", "c:axId", "c:crossAx", "c:scaling/c:logBase"],
+      "value": {
+        "axis_kinds": ["c:catAx", "c:valAx", "c:dateAx", "c:serAx"],
+        "cross_wiring": "each chart group cites 2 (or 3 in 3D) c:axId/@val unsigned integers matching axis blocks; paired axes cross-reference each other via c:crossAx/@val",
+        "scaling_fields": ["c:logBase", "c:orientation", "c:min", "c:max"],
+        "logBase_range": { "min": 2, "max": 1000 }
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §21.2.2.25 c:catAx, §21.2.2.43 c:dateAx, §21.2.2.99 c:logBase, §21.2.2.226 c:valAx, §21.2.3.24 ST_LogBase"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart.dataLabelsAndLegendEntries",
+      "kind": "behavior",
+      "subject": ["c:dLbls", "c:dLbl", "c:legend", "c:legendEntry"],
+      "value": {
+        "visibility_flags": [
+          "c:showVal",
+          "c:showCatName",
+          "c:showSerName",
+          "c:showPercent",
+          "c:showBubbleSize",
+          "c:showLegendKey"
+        ],
+        "positions": ["bestFit", "b", "ctr", "inBase", "inEnd", "l", "outEnd", "r", "t"],
+        "cascade": "chart-group c:dLbls -> series c:ser/c:dLbls -> point c:dLbl (0-based c:idx/@val); c:delete='1' hides an individual data label or c:legendEntry"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §21.2.2.47 c:dLbl, §21.2.2.49 c:dLbls, §21.2.2.92 c:legendEntry, §21.2.3.11 ST_DLblPos"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart.blanksAndVisibility",
+      "kind": "value-space",
+      "subject": ["c:dispBlanksAs", "c:plotVisOnly"],
+      "value": {
+        "dispBlanksAs_modes": {
+          "gap": "interrupt line or omit bar at blank point",
+          "span": "bridge line segment across blank point",
+          "zero": "plot blank point as 0"
+        },
+        "schema_default": "zero",
+        "producer_note": "Excel commonly writes explicit val='gap' on new line and bar charts",
+        "plotVisOnly_default": true,
+        "plotVisOnly_effect": "true skips data sourced from hidden worksheet rows or columns"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §21.2.2.46 c:dispBlanksAs, §21.2.2.146 c:plotVisOnly, §21.2.3.10 ST_DispBlanksAs"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart.spPrAndTxPrStyling",
+      "kind": "content-model",
+      "subject": ["c:spPr", "c:txPr", "c:dPt"],
+      "value": {
+        "spPr_targets": [
+          "c:chartSpace",
+          "c:plotArea",
+          "c:ser",
+          "c:dPt",
+          "c:catAx",
+          "c:valAx",
+          "c:majorGridlines",
+          "c:legend"
+        ],
+        "txPr_targets": ["c:chartSpace", "c:title", "c:dLbls", "c:catAx", "c:valAx", "c:legend"],
+        "styling_rule": "c:spPr embeds standard DrawingML fills, a:ln strokes, and effects; c:txPr embeds a:bodyPr and a:p run styles; c:dPt (keyed by 0-based c:idx/@val) overrides c:ser styling for single bars or pie slices"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §21.2.2.52 c:dPt, §21.2.2.197 c:spPr, §21.2.2.217 c:txPr"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.charts.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "verify chartN.xml target exists in drawing relationships before parsing chartSpace",
+        "read strCache/numCache or strLit/numLit values directly without spreadsheet recalculation",
+        "invert axis scale on maxMin and convert clockwise 12-o'clock pie angles cleanly"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.2 DrawingML Charts" }],
+      "confidence": "inferred"
+    }
+  ]
+}

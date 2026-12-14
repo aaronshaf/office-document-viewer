@@ -1,0 +1,193 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-layout-text-hf",
+  "facts": [
+    {
+      "id": "pml.slide.hidden",
+      "kind": "attributes",
+      "subject": "p:sld/@show",
+      "value": {
+        "default": true,
+        "hidden_values": ["0", "false"],
+        "behavior": "omitted show renders the slide; show='0' marks a hidden slide skipped during slide-show playback while preserving its p:sldIdLst slot"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.38 p:sld" },
+        { "spec": "corpus", "ref": "p06-hidden-hf-bullets" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.layoutMaster.rels",
+      "kind": "packaging",
+      "subject": ["slide -> slideLayout", "slideLayout -> slideMaster"],
+      "value": {
+        "slide_layout_rel": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+        "slide_master_rel": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster",
+        "rule": "each slide part must reference an existing slideLayout part and each slideLayout must reference an existing slideMaster part"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.8, §13.3.9, §13.3.10" },
+        { "spec": "corpus", "ref": "alloy-missing-layout.pptx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.headerFooter.flags",
+      "kind": "attributes",
+      "subject": "p:hf",
+      "value": {
+        "attrs": ["sldNum", "hdr", "ftr", "dt"],
+        "default": true,
+        "behavior": "omitted boolean flags on p:hf in sldMaster or sldLayout default to true (shown) unless explicitly set false"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.24 p:hf" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.bodyPr.autofit",
+      "kind": "value-space",
+      "subject": ["a:bodyPr", "a:noAutofit", "a:normAutofit", "a:spAutoFit"],
+      "value": {
+        "modes": ["noAutofit", "normAutofit", "spAutoFit"],
+        "fontScale_unit": "thousandths of a percent",
+        "fontScale_default": 100000,
+        "fontScale_min": 1000,
+        "fontScale_max": 100000,
+        "lnSpcReduction_default": 0,
+        "default_lr_inset_emu": 91440,
+        "default_tb_inset_emu": 45720
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §21.1.2.1.1 a:bodyPr, §21.1.2.1.2, §21.1.2.1.32, §21.1.2.1.37"
+        }
+      ],
+      "confidence": "spec-stated",
+      "needs": "confirm a:normAutofit fontScale floor and line-spacing reduction clamping in Microsoft PowerPoint"
+    },
+    {
+      "id": "dml.text.bullets",
+      "kind": "attributes",
+      "subject": ["a:pPr/@lvl", "a:buNone", "a:buChar", "a:buAutoNum"],
+      "value": {
+        "lvl_min": 0,
+        "lvl_max": 8,
+        "level_count": 9,
+        "startAt_default": 1,
+        "precedence": "a:buNone clears inherited master/layout bullets; a:buChar renders a literal marker; a:buAutoNum sequences from startAt (default 1)"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.1.2.2.7, §21.1.2.4.1–§21.1.2.4.8" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.master.txStyles",
+      "kind": "content-model",
+      "subject": ["p:sldMaster/p:txStyles", "p:titleStyle", "p:bodyStyle", "p:otherStyle"],
+      "value": {
+        "titleStyle": "base 9-level paragraph typography for title and ctrTitle placeholders",
+        "bodyStyle": "base 9-level paragraph typography for body, subTitle, and content/object placeholders",
+        "otherStyle": "base 9-level paragraph typography for freeform shapes, table cells, and dt/ftr/sldNum utility boxes"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.5 p:bodyStyle, §19.3.1.35 p:otherStyle, §19.3.1.49 p:titleStyle, §19.3.1.51 p:txStyles" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.lstStyle.nineLevelCascade",
+      "kind": "behavior",
+      "subject": ["a:lstStyle", "a:defPPr", "a:lvl1pPr..a:lvl9pPr"],
+      "value": {
+        "level_mapping": "paragraph a:pPr/@lvl 0..8 indexes a:lvl1pPr through a:lvl9pPr (omitted @lvl defaults to 0 -> a:lvl1pPr)",
+        "cascade_order": [
+          "1. inline run/paragraph (a:rPr, a:p/a:pPr)",
+          "2. slide shape p:txBody/a:lstStyle",
+          "3. p:sldLayout matching placeholder a:lstStyle",
+          "4. p:sldMaster matching placeholder a:lstStyle",
+          "5. p:sldMaster/p:txStyles bucket (titleStyle/bodyStyle/otherStyle)",
+          "6. presentation.xml/p:defaultTextStyle"
+        ]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.8, §19.3.1.51, §21.1.2.4.12 a:lstStyle, §21.1.2.4.13–§21.1.2.4.21" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.bullets.autoNumSchemes",
+      "kind": "value-space",
+      "subject": ["a:buAutoNum/@type", "a:buAutoNum/@startAt"],
+      "value": {
+        "common_schemes": [
+          "arabicPeriod",
+          "arabicParenR",
+          "arabicParenBoth",
+          "alphaLcParenR",
+          "alphaLcPeriod",
+          "alphaUcParenR",
+          "alphaUcPeriod",
+          "romanLcPeriod",
+          "romanUcPeriod"
+        ],
+        "startAt_bounds": { "min": 1, "max": 32767, "default": 1 },
+        "sequencing": "counter increments across consecutive numbered paragraphs at the same @lvl and resets after an enclosing shallower @lvl paragraph"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.10.61 ST_TextAutonumberScheme, §20.1.10.65, §21.1.2.4.1 a:buAutoNum" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.bullets.appearance",
+      "kind": "content-model",
+      "subject": ["a:buChar", "a:buFont", "a:buBlip", "a:buSzPct", "a:buSzPts", "a:buClr"],
+      "value": {
+        "marker_kind": "mutually exclusive a:buNone | a:buChar/@char | a:buAutoNum | a:buBlip/a:blip",
+        "font_choice": "a:buFont/@typeface overrides run font, whereas a:buFontTx inherits the first text run font",
+        "size_choice": "a:buSzPct/@val (25000..400000 thousandths of a percent of first run size) | a:buSzPts/@val (100..40000 hundredths of a point) | a:buSzTx",
+        "color_choice": "a:buClr explicit DrawingML color child vs a:buClrTx inheriting first run fill color"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.1.2.4.2–§21.1.2.4.11 Bullet Properties" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.bodyPr.autofitModes",
+      "kind": "behavior",
+      "subject": ["a:noAutofit", "a:normAutofit", "a:spAutoFit"],
+      "value": {
+        "noAutofit": "preserves shape a:xfrm and authored font sizes; overflowing lines clip or spill per @vertOverflow/@horzOverflow",
+        "normAutofit": "preserves shape bounds while scaling run sizes by @fontScale (thousandths of a percent) and tightening line spacing by @lnSpcReduction",
+        "spAutoFit": "dynamically expands shape height to enclose wrapped text lines",
+        "inheritance": "when a:bodyPr omits all three autofit children, placeholder shapes inherit the autofit mode from layout then master before defaulting to noAutofit"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.1.2.1.1 a:bodyPr, §21.1.2.1.2, §21.1.2.1.32, §21.1.2.1.37" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.ph.inheritanceChain",
+      "kind": "behavior",
+      "subject": ["p:nvSpPr/p:nvPr/p:ph", "@type", "@idx", "@sz"],
+      "value": {
+        "attrs": {
+          "type": "placeholder role token (default 'obj' when omitted)",
+          "idx": "unsigned integer slot identifier (default 0)",
+          "sz": ["full", "half", "quarter"],
+          "orient": ["horz", "vert"]
+        },
+        "slide_to_layout": "match slide p:ph to p:sldLayout placeholder by @idx first, falling back to singleton @type (title, ctrTitle, dt, ftr, sldNum)",
+        "layout_to_master": "match p:sldLayout placeholder to p:sldMaster placeholder by @type (mapping ctrTitle -> title and subTitle/obj -> body) to inherit omitted a:xfrm and p:spPr"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.36 p:ph, §19.7.9 ST_PlaceholderSize, §19.7.10 ST_PlaceholderType" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.layoutTextHf.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "skip slides whose p:sld/@show evaluates false during show mode while keeping their deck position",
+        "apply omitted p:hf flags and omitted a:bodyPr insets using their spec defaults rather than zero",
+        "honor a:buNone on slide paragraphs so empty bullet overrides clear inherited master markers"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3, §21.1.2" }],
+      "confidence": "inferred"
+    }
+  ]
+}

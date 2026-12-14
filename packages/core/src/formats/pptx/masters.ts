@@ -312,8 +312,8 @@ export function resolvePlaceholderParents(
       ? undefined
       : cls === 'title'
         ? master.titleStyle
-        : cls === 'dt' || cls === 'ftr' || cls === 'sldNum'
-          ? master.otherStyle
-          : master.bodyStyle;
+        : cls === 'body'
+          ? master.bodyStyle
+          : master.otherStyle;
   return { layout: layoutPh, master: masterPh, masterTextStyle: textStyle };
 }

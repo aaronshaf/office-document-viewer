@@ -103,6 +103,39 @@ function seriesColor(series: ChartSeries, index: number): string {
   return safeColor(series.color, CHART_PALETTE[index % CHART_PALETTE.length] as string);
 }
 
+function pointColor(series: ChartSeries, seriesIndex: number, pointIndex: number): string {
+  return safeColor(series.pointColors?.[pointIndex], seriesColor(series, seriesIndex));
+}
+
+function isBlankIndex(series: ChartSeries, i: number): boolean {
+  return series.blankIndices?.includes(i) === true;
+}
+
+function shouldShowPointLabel(node: ChartNode, series: ChartSeries, i: number): boolean {
+  const override = series.pointLabels?.[i];
+  if (override === '') {
+    return false;
+  }
+  if (override !== undefined) {
+    return true;
+  }
+  return node.showDataLabels === true;
+}
+
+function effectivePlotValue(node: ChartNode, series: ChartSeries, i: number): number | undefined {
+  const raw = series.values[i];
+  if (isBlankIndex(series, i)) {
+    if (node.dispBlanksAs === 'gap' || node.dispBlanksAs === 'span') {
+      return undefined;
+    }
+    return 0;
+  }
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return undefined;
+  }
+  return raw;
+}
+
 function finiteValues(series: ChartSeries): number[] {
   return series.values.filter((v) => typeof v === 'number' && Number.isFinite(v));
 }
@@ -452,21 +485,87 @@ function valuesForScale(node: ChartNode): number[] {
   return vals;
 }
 
+function logBaseOf(node: ChartNode): number | undefined {
+  return typeof node.logBase === 'number' && Number.isFinite(node.logBase) && node.logBase >= 2
+    ? node.logBase
+    : undefined;
+}
+
+function valueFraction(v: number, scale: Scale, node: ChartNode): number {
+  const base = logBaseOf(node);
+  if (base !== undefined) {
+    const toLog = (x: number): number => {
+      if (!Number.isFinite(x) || x <= 0) {
+        const floor = scale.min > 0 ? scale.min : 1;
+        return Math.log(floor) / Math.log(base);
+      }
+      return Math.log(x) / Math.log(base);
+    };
+    const a = toLog(scale.min);
+    const b = toLog(scale.max);
+    const span = b - a || 1;
+    return (toLog(v) - a) / span;
+  }
+  const span = scale.max - scale.min || 1;
+  return (v - scale.min) / span;
+}
+
+function logScale(lo: number, hi: number, base: number, axisMin?: number, axisMax?: number): Scale {
+  let min = typeof axisMin === 'number' && Number.isFinite(axisMin) && axisMin > 0 ? axisMin : lo;
+  let max = typeof axisMax === 'number' && Number.isFinite(axisMax) && axisMax > 0 ? axisMax : hi;
+  if (!(min > 0)) {
+    min = 1;
+  }
+  if (!(max > min)) {
+    max = min * base;
+  }
+  const ticks: number[] = [];
+  let t = base ** Math.floor(Math.log(min) / Math.log(base) + 1e-12);
+  if (!Number.isFinite(t) || t <= 0) {
+    t = min;
+  }
+  while (t < min / base) {
+    t *= base;
+  }
+  for (let i = 0; i < 32 && t <= max * 1.0000001; i += 1) {
+    if (t >= min / 1.0000001) {
+      ticks.push(Number(t.toPrecision(12)));
+    }
+    t *= base;
+  }
+  return { min, max, ticks: ticks.length > 0 ? ticks : [min, max] };
+}
+
+function valueScale(node: ChartNode, lo: number, hi: number): Scale {
+  const axisMin = typeof node.axisMin === 'number' && Number.isFinite(node.axisMin) ? node.axisMin : undefined;
+  const axisMax = typeof node.axisMax === 'number' && Number.isFinite(node.axisMax) ? node.axisMax : undefined;
+  const base = logBaseOf(node);
+  if (base !== undefined) {
+    return logScale(lo, hi, base, axisMin, axisMax);
+  }
+  const scale = niceScale(axisMin ?? lo, axisMax ?? hi);
+  return {
+    min: axisMin ?? scale.min,
+    max: axisMax ?? scale.max,
+    ticks: scale.ticks,
+  };
+}
+
 function makeValueToCoord(
   plot: Box,
   scale: Scale,
   horizontal: boolean,
   reversed: boolean,
+  node: ChartNode,
 ): (v: number) => number {
-  const span = scale.max - scale.min || 1;
   if (horizontal) {
     return reversed
-      ? (v: number) => plot.x + plot.w - ((v - scale.min) / span) * plot.w
-      : (v: number) => plot.x + ((v - scale.min) / span) * plot.w;
+      ? (v: number) => plot.x + plot.w - valueFraction(v, scale, node) * plot.w
+      : (v: number) => plot.x + valueFraction(v, scale, node) * plot.w;
   }
   return reversed
-    ? (v: number) => plot.y + ((v - scale.min) / span) * plot.h
-    : (v: number) => plot.y + plot.h - ((v - scale.min) / span) * plot.h;
+    ? (v: number) => plot.y + valueFraction(v, scale, node) * plot.h
+    : (v: number) => plot.y + plot.h - valueFraction(v, scale, node) * plot.h;
 }
 
 function renderComboLineOverlay(
@@ -489,32 +588,54 @@ function renderComboLineOverlay(
   if (node.chartKind !== 'column' && node.chartKind !== 'bar') {
     return '';
   }
-  const valueToCoord = makeValueToCoord(plot, scale, horizontal, node.reverseAxis === true);
+  const valueToCoord = makeValueToCoord(plot, scale, horizontal, node.reverseAxis === true, node);
 
   let out = '';
   secondary.forEach((s, si) => {
     const color = seriesColor(s, node.series.length + si);
-    const pts: Array<{ x: number; y: number }> = [];
-    for (let i = 0; i < count; i += 1) {
-      const v = s.values[i];
-      if (typeof v !== 'number' || !Number.isFinite(v)) {
+    const segments = lineSegments(node, s, count, (i, v) => {
+      if (horizontal) {
+        return { x: valueToCoord(clamp(v, scale.min, scale.max)), y: bandStart + bandSize * (i + 0.5), v, i };
+      }
+      return { x: bandStart + bandSize * (i + 0.5), y: valueToCoord(clamp(v, scale.min, scale.max)), v, i };
+    });
+    for (const pts of segments) {
+      if (pts.length === 0) {
         continue;
       }
-      if (horizontal) {
-        pts.push({ x: valueToCoord(clamp(v, scale.min, scale.max)), y: bandStart + bandSize * (i + 0.5) });
-      } else {
-        pts.push({ x: bandStart + bandSize * (i + 0.5), y: valueToCoord(clamp(v, scale.min, scale.max)) });
+      out += `<polyline points="${pts.map((p) => `${n(p.x)},${n(p.y)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>`;
+      for (const p of pts) {
+        out += `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="3.5" fill="${color}" stroke="#ffffff" stroke-width="1"/>`;
       }
-    }
-    if (pts.length === 0) {
-      return;
-    }
-    out += `<polyline points="${pts.map((p) => `${n(p.x)},${n(p.y)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>`;
-    for (const p of pts) {
-      out += `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="3.5" fill="${color}" stroke="#ffffff" stroke-width="1"/>`;
     }
   });
   return out;
+}
+
+function lineSegments(
+  node: ChartNode,
+  series: ChartSeries,
+  count: number,
+  coord: (i: number, v: number) => { x: number; y: number; v: number; i: number },
+): Array<Array<{ x: number; y: number; v: number; i: number }>> {
+  const splitOnGap = node.dispBlanksAs === 'gap';
+  const segs: Array<Array<{ x: number; y: number; v: number; i: number }>> = [];
+  let cur: Array<{ x: number; y: number; v: number; i: number }> = [];
+  for (let i = 0; i < count; i += 1) {
+    const v = effectivePlotValue(node, series, i);
+    if (v === undefined) {
+      if (splitOnGap && cur.length > 0) {
+        segs.push(cur);
+        cur = [];
+      }
+      continue;
+    }
+    cur.push(coord(i, v));
+  }
+  if (cur.length > 0) {
+    segs.push(cur);
+  }
+  return segs;
 }
 
 function seriesLegend(node: ChartNode): LegendItem[] {
@@ -555,10 +676,10 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
     scale = percentStackedScale();
   } else if (node.grouping === 'stacked' && stacking) {
     const [sLo, sHi] = stackedValueRange(node, count);
-    scale = niceScale(sLo, sHi);
+    scale = valueScale(node, sLo, sHi);
   } else {
     const [lo, hi] = rangeOf(values, filled);
-    scale = niceScale(lo, hi);
+    scale = valueScale(node, lo, hi);
   }
 
   let longestCat = 1;
@@ -572,7 +693,7 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
   const { plot } = frame;
 
   let body = '';
-  const valueToCoord = makeValueToCoord(plot, scale, horizontal, node.reverseAxis === true);
+  const valueToCoord = makeValueToCoord(plot, scale, horizontal, node.reverseAxis === true, node);
 
   for (const t of scale.ticks) {
     const c = valueToCoord(t);
@@ -624,7 +745,7 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
           return;
         }
         const v = stackSegmentValue(node, raw, i);
-        const color = seriesColor(s, si);
+        const color = pointColor(s, si, i);
         const tip = `<title>${esc(`${s.name}, ${categoryLabel(node, i)}: ${fmtValue(raw)}`)}</title>`;
         if (horizontal) {
           if (v >= 0) {
@@ -667,12 +788,12 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
     const groupSize = bandSize * 0.72;
     const barSize = Math.max(1, groupSize / seriesCount);
     node.series.forEach((s, si) => {
-      const color = seriesColor(s, si);
       for (let i = 0; i < count; i += 1) {
-        const v = s.values[i];
-        if (typeof v !== 'number' || !Number.isFinite(v)) {
+        const v = effectivePlotValue(node, s, i);
+        if (v === undefined) {
           continue;
         }
+        const color = pointColor(s, si, i);
         const offset = bandStart + bandSize * i + (bandSize - groupSize) / 2 + barSize * si;
         const end = valueToCoord(clamp(v, scale.min, scale.max));
         const tip = `<title>${esc(`${s.name}, ${categoryLabel(node, i)}: ${fmtValue(v)}`)}</title>`;
@@ -682,7 +803,7 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
           const barW = Math.max(Math.abs(end - zero), 0.5);
           body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(barW)}" height="${n(Math.max(barSize - 1, 1))}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
           body += errorBarHorizontal(barCenter, v, s.errorBars?.[i] ?? NaN, valueToCoord);
-          if (node.showDataLabels === true) {
+          if (shouldShowPointLabel(node, s, i)) {
             body += dataLabel(x + barW + 4, offset + barSize / 2 + 3, formatDataLabelValue(v), {
               anchor: 'start',
             });
@@ -692,7 +813,7 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
           const barH = Math.max(Math.abs(end - zero), 0.5);
           body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(barSize - 1, 1))}" height="${n(barH)}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
           body += errorBarVertical(barCenter, v, s.errorBars?.[i] ?? NaN, valueToCoord);
-          if (node.showDataLabels === true) {
+          if (shouldShowPointLabel(node, s, i)) {
             body += dataLabel(offset + barSize / 2, y - 4, formatDataLabelValue(v));
           }
         }
@@ -730,33 +851,35 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
   } else {
     node.series.forEach((s, si) => {
       const color = seriesColor(s, si);
-      const pts: Array<{ x: number; y: number; v: number; i: number }> = [];
-      for (let i = 0; i < count; i += 1) {
-        const v = s.values[i];
-        if (typeof v !== 'number' || !Number.isFinite(v)) {
-          continue;
-        }
-        const cx = plot.x + bandSize * (i + 0.5);
-        const cy = valueToCoord(clamp(v, scale.min, scale.max));
-        pts.push({ x: cx, y: cy, v, i });
-      }
-      if (pts.length === 0) {
+      const segments = lineSegments(node, s, count, (i, v) => ({
+        x: plot.x + bandSize * (i + 0.5),
+        y: valueToCoord(clamp(v, scale.min, scale.max)),
+        v,
+        i,
+      }));
+      if (segments.length === 0) {
         return;
       }
-      if (node.chartKind === 'area') {
-        const first = pts[0] as { x: number };
-        const last = pts[pts.length - 1] as { x: number };
-        const poly = [`${n(first.x)},${n(zero)}`, ...pts.map((p) => `${n(p.x)},${n(p.y)}`), `${n(last.x)},${n(zero)}`].join(' ');
-        body += `<polygon points="${poly}" fill="${color}" fill-opacity="0.18"/>`;
-      }
-      body += `<polyline points="${pts.map((p) => `${n(p.x)},${n(p.y)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>`;
-      for (const p of pts) {
-        body += `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="3.5" fill="${color}" stroke="#ffffff" stroke-width="1"><title>${esc(`${s.name}, ${categoryLabel(node, p.i)}: ${fmtValue(p.v)}`)}</title></circle>`;
-        if (node.chartKind === 'line') {
-          body += errorBarVertical(p.x, p.v, s.errorBars?.[p.i] ?? NaN, valueToCoord);
+      for (const pts of segments) {
+        if (pts.length === 0) {
+          continue;
         }
-        if (node.showDataLabels === true) {
-          body += dataLabel(p.x, p.y - 6, formatDataLabelValue(p.v));
+        if (node.chartKind === 'area') {
+          const first = pts[0] as { x: number };
+          const last = pts[pts.length - 1] as { x: number };
+          const poly = [`${n(first.x)},${n(zero)}`, ...pts.map((p) => `${n(p.x)},${n(p.y)}`), `${n(last.x)},${n(zero)}`].join(' ');
+          body += `<polygon points="${poly}" fill="${color}" fill-opacity="0.18"/>`;
+        }
+        body += `<polyline points="${pts.map((p) => `${n(p.x)},${n(p.y)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>`;
+        for (const p of pts) {
+          const markerColor = pointColor(s, si, p.i);
+          body += `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="3.5" fill="${markerColor}" stroke="#ffffff" stroke-width="1"><title>${esc(`${s.name}, ${categoryLabel(node, p.i)}: ${fmtValue(p.v)}`)}</title></circle>`;
+          if (node.chartKind === 'line') {
+            body += errorBarVertical(p.x, p.v, s.errorBars?.[p.i] ?? NaN, valueToCoord);
+          }
+          if (shouldShowPointLabel(node, s, p.i)) {
+            body += dataLabel(p.x, p.y - 6, formatDataLabelValue(p.v));
+          }
         }
       }
     });
@@ -788,12 +911,12 @@ function renderScatter(node: ChartNode, width: number, height: number): string {
     points.map((p) => p.x),
     false,
   );
-  const yScale = niceScale(ylo, yhi);
+  const yScale = valueScale(node, ylo, yhi);
   const xScale = niceScale(xlo, xhi);
   const frame = makeFrame(node, width, height, legend, Math.max(36, tickLabelWidth(yScale, node) + 18), 24);
   const { plot } = frame;
-  const px = (v: number) => plot.x + ((v - xScale.min) / (xScale.max - xScale.min)) * plot.w;
-  const py = (v: number) => plot.y + plot.h - ((v - yScale.min) / (yScale.max - yScale.min)) * plot.h;
+  const px = (v: number) => plot.x + ((v - xScale.min) / (xScale.max - xScale.min || 1)) * plot.w;
+  const py = makeValueToCoord(plot, yScale, false, node.reverseAxis === true, node);
 
   let body = '';
   for (const t of yScale.ticks) {
@@ -810,15 +933,142 @@ function renderScatter(node: ChartNode, width: number, height: number): string {
   }
   for (const p of points) {
     const series = node.series[p.s] as ChartSeries;
-    const color = seriesColor(series, p.s);
+    const color = pointColor(series, p.s, p.i);
     const cx = px(p.x);
     const cy = py(p.y);
     body += `<circle cx="${n(cx)}" cy="${n(cy)}" r="4" fill="${color}" fill-opacity="0.85" stroke="#ffffff" stroke-width="1"><title>${esc(`${node.series[p.s]?.name ?? ''}: (${fmtValue(p.x)}, ${fmtValue(p.y)})`)}</title></circle>`;
     body += errorBarVertical(cx, p.y, series.errorBars?.[p.i] ?? NaN, py);
-    if (node.showDataLabels === true) {
+    if (shouldShowPointLabel(node, series, p.i)) {
       body += dataLabel(cx, cy - 6, formatDataLabelValue(p.y));
     }
   }
+  return wrap(node, width, height, body, legend, plot);
+}
+
+function renderBubble(node: ChartNode, width: number, height: number): string {
+  const legend = seriesLegend(node);
+  const points: Array<{ x: number; y: number; size: number; s: number; i: number }> = [];
+  let maxSize = 1;
+  node.series.forEach((s, si) => {
+    s.values.forEach((v, i) => {
+      if (typeof v !== 'number' || !Number.isFinite(v)) {
+        return;
+      }
+      const xv = s.xValues?.[i];
+      const x = typeof xv === 'number' && Number.isFinite(xv) ? xv : i + 1;
+      const rawSize = s.bubbleSizes?.[i];
+      const size = typeof rawSize === 'number' && Number.isFinite(rawSize) && rawSize > 0 ? rawSize : 1;
+      maxSize = Math.max(maxSize, size);
+      points.push({ x, y: v, size, s: si, i });
+    });
+  });
+  const [ylo, yhi] = rangeOf(
+    points.map((p) => p.y),
+    false,
+  );
+  const [xlo, xhi] = rangeOf(
+    points.map((p) => p.x),
+    false,
+  );
+  const yScale = valueScale(node, ylo, yhi);
+  const xScale = niceScale(xlo, xhi);
+  const frame = makeFrame(node, width, height, legend, Math.max(36, tickLabelWidth(yScale, node) + 18), 24);
+  const { plot } = frame;
+  const px = (v: number) => plot.x + ((v - xScale.min) / (xScale.max - xScale.min || 1)) * plot.w;
+  const py = makeValueToCoord(plot, yScale, false, node.reverseAxis === true, node);
+
+  let body = '<g class="odv-chart-bubble">';
+  for (const t of yScale.ticks) {
+    body += `<line x1="${n(plot.x)}" y1="${n(py(t))}" x2="${n(plot.x + plot.w)}" y2="${n(py(t))}" stroke="${GRID}" stroke-width="1"/>`;
+    body += text(plot.x - 6, py(t) + 3.5, formatAxisTick(t, node), { anchor: 'end', size: 10, opacity: 0.8 });
+  }
+  for (const t of xScale.ticks) {
+    body += `<line x1="${n(px(t))}" y1="${n(plot.y)}" x2="${n(px(t))}" y2="${n(plot.y + plot.h)}" stroke="${GRID}" stroke-width="1"/>`;
+    body += text(px(t), plot.y + plot.h + 16, fmtValue(t), { anchor: 'middle', size: 10, opacity: 0.8 });
+  }
+  body += `<rect x="${n(plot.x)}" y="${n(plot.y)}" width="${n(plot.w)}" height="${n(plot.h)}" fill="none" stroke="${AXIS}" stroke-width="1"/>`;
+  if (points.length === 0) {
+    body += text(width / 2, height / 2, 'No data', { anchor: 'middle', size: 13, opacity: 0.65 });
+  }
+  const maxR = Math.min(plot.w, plot.h) * 0.12;
+  for (const p of points) {
+    const series = node.series[p.s] as ChartSeries;
+    const color = pointColor(series, p.s, p.i);
+    const cx = px(p.x);
+    const cy = py(p.y);
+    const r = clamp(4 + (p.size / maxSize) * maxR, 3, maxR);
+    body += `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}" fill="${color}" fill-opacity="0.45" stroke="${color}" stroke-width="1"><title>${esc(`${series.name}: (${fmtValue(p.x)}, ${fmtValue(p.y)}, ${fmtValue(p.size)})`)}</title></circle>`;
+    if (shouldShowPointLabel(node, series, p.i)) {
+      body += dataLabel(cx, cy - r - 4, formatDataLabelValue(p.y));
+    }
+  }
+  body += '</g>';
+  return wrap(node, width, height, body, legend, plot);
+}
+
+function renderRadar(node: ChartNode, width: number, height: number): string {
+  const legend = seriesLegend(node);
+  const count = Math.max(categoryCount(node), 3);
+  const values = valuesForScale(node);
+  const [lo, hi] = rangeOf(values, true);
+  const scale = valueScale(node, lo, hi);
+  const frame = makeFrame(node, width, height, legend, 28, 24);
+  const { plot } = frame;
+  const cx = plot.x + plot.w / 2;
+  const cy = plot.y + plot.h / 2;
+  const radius = Math.max(20, Math.min(plot.w, plot.h) / 2 - 18);
+  const angleAt = (i: number): number => -Math.PI / 2 + (i / count) * Math.PI * 2;
+  const span = scale.max - scale.min || 1;
+  const rAt = (v: number): number => {
+    const frac = logBaseOf(node) !== undefined ? valueFraction(v, scale, node) : (v - scale.min) / span;
+    return clamp(frac, 0, 1) * radius;
+  };
+  const xy = (i: number, v: number): { x: number; y: number } => {
+    const a = angleAt(i);
+    const r = rAt(v);
+    return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+  };
+
+  let body = '<g class="odv-chart-radar">';
+  const rings = scale.ticks.length > 0 ? scale.ticks : [scale.min, scale.max];
+  for (const t of rings) {
+    const pts = Array.from({ length: count }, (_, i) => {
+      const p = xy(i, t);
+      return `${n(p.x)},${n(p.y)}`;
+    });
+    body += `<polygon points="${pts.join(' ')}" fill="none" stroke="${GRID}" stroke-width="1"/>`;
+  }
+  for (let i = 0; i < count; i += 1) {
+    const outer = xy(i, scale.max);
+    body += `<line x1="${n(cx)}" y1="${n(cy)}" x2="${n(outer.x)}" y2="${n(outer.y)}" stroke="${GRID}" stroke-width="1"/>`;
+    const labelR = radius + 14;
+    const a = angleAt(i);
+    const lx = cx + labelR * Math.cos(a);
+    const ly = cy + labelR * Math.sin(a);
+    const anchor = Math.abs(Math.cos(a)) < 0.2 ? 'middle' : Math.cos(a) > 0 ? 'start' : 'end';
+    body += text(lx, ly + 4, truncate(categoryLabel(node, i), 12), { anchor, size: 10.5 });
+  }
+  node.series.forEach((s, si) => {
+    const color = seriesColor(s, si);
+    const pts: Array<{ x: number; y: number; v: number; i: number }> = [];
+    for (let i = 0; i < count; i += 1) {
+      const v = effectivePlotValue(node, s, i) ?? 0;
+      const p = xy(i, clamp(v, scale.min, scale.max));
+      pts.push({ ...p, v, i });
+    }
+    if (pts.length === 0) {
+      return;
+    }
+    body += `<polygon points="${pts.map((p) => `${n(p.x)},${n(p.y)}`).join(' ')}" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-width="2"/>`;
+    for (const p of pts) {
+      const markerColor = pointColor(s, si, p.i);
+      body += `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="3" fill="${markerColor}" stroke="#ffffff" stroke-width="1"/>`;
+      if (shouldShowPointLabel(node, s, p.i)) {
+        body += dataLabel(p.x, p.y - 8, formatDataLabelValue(p.v));
+      }
+    }
+  });
+  body += '</g>';
   return wrap(node, width, height, body, legend, plot);
 }
 
@@ -840,7 +1090,7 @@ function renderPie(node: ChartNode, width: number, height: number): string {
         slices.push({
           name: categoryLabel(node, i),
           value: v,
-          color: CHART_PALETTE[i % CHART_PALETTE.length] as string,
+          color: safeColor(first.pointColors?.[i], CHART_PALETTE[i % CHART_PALETTE.length] as string),
         });
       }
     });
@@ -993,6 +1243,12 @@ export function renderChartToSvg(node: ChartNode): string {
     case 'scatter':
       inner = renderScatter(node, width, height);
       break;
+    case 'bubble':
+      inner = renderBubble(node, width, height);
+      break;
+    case 'radar':
+      inner = renderRadar(node, width, height);
+      break;
     case 'column':
     case 'bar':
     case 'line':
@@ -1006,7 +1262,9 @@ export function renderChartToSvg(node: ChartNode): string {
     (node.reverseAxis === true ? ' data-reverse-axis="true"' : '') +
     (typeof node.firstSliceAngleDeg === 'number' && Number.isFinite(node.firstSliceAngleDeg)
       ? ` data-first-slice-angle="${n(node.firstSliceAngleDeg)}"`
-      : '');
+      : '') +
+    (node.dispBlanksAs !== undefined ? ` data-disp-blanks="${esc(node.dispBlanksAs)}"` : '') +
+    (logBaseOf(node) !== undefined ? ` data-log-base="${n(logBaseOf(node) as number)}"` : '');
 
   return (
     `<span class="odv-chart" role="img" aria-label="${esc(label)}">` +
@@ -1017,3 +1275,6 @@ export function renderChartToSvg(node: ChartNode): string {
     `</svg></span>`
   );
 }
+
+/** Alias for {@link renderChartToSvg}. */
+export const renderChartSvg = renderChartToSvg;

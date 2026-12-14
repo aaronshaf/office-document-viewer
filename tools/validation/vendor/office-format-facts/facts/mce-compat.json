@@ -1,0 +1,209 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "mce-compat",
+  "facts": [
+    {
+      "id": "mce.ns",
+      "kind": "namespace",
+      "subject": "Markup Compatibility and Extensibility",
+      "value": {
+        "uri": "http://schemas.openxmlformats.org/markup-compatibility/2006",
+        "prefix": "mc",
+        "scope": "applies across WordprocessingML, SpreadsheetML, PresentationML, and DrawingML XML parts"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §7 Markup Compatibility Namespace" },
+        { "spec": "corpus", "ref": "t28-mc-alternate-content" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "mce.alternateContent",
+      "kind": "content-model",
+      "subject": ["mc:AlternateContent", "mc:Choice", "mc:Fallback"],
+      "value": "container holds one or more ordered mc:Choice branches followed by at most one optional mc:Fallback branch; preprocessors select strictly the first matching branch and never merge siblings",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §10.2 AlternateContent" },
+        { "spec": "corpus", "ref": "alloy-dup-fallback.docx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "mce.choice.requires",
+      "kind": "attributes",
+      "subject": ["mc:Choice/@Requires", "supported extension prefixes"],
+      "value": "Requires holds a whitespace-delimited list of namespace prefixes; a Choice matches only when every listed prefix binds to an understood extension namespace",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §10.2.2 Choice Element" },
+        { "spec": "corpus", "ref": "t28-mc-alternate-content" },
+        { "spec": "observation", "ref": "LibreOffice 24.2 Writer MCE importer accepts w14/wps extension prefixes cleanly" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "mce.fallback",
+      "kind": "behavior",
+      "subject": "mc:Fallback",
+      "value": "selected only when every preceding mc:Choice/@Requires fails the viewer's understood namespace set; absence of both matching Choice and Fallback emits nothing",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §10.2.3 Fallback Element" },
+        { "spec": "corpus", "ref": "t28-mc-alternate-content" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "mce.ignorable",
+      "kind": "attributes",
+      "subject": ["mc:Ignorable", "unknown namespace prefixes"],
+      "value": "space-separated list of ignorable extension namespace prefixes whose elements and attributes may be stripped when not understood instead of rejecting the XML part",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §10.1.1 Ignorable Attribute" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "mce.processContent",
+      "kind": "attributes",
+      "subject": ["mc:ProcessContent", "mc:MustUnderstand"],
+      "value": "ProcessContent names element QNames inside Ignorable namespaces whose child nodes unwrap into the parent when the outer wrapper is stripped, whereas MustUnderstand fails load if unsupported",
+      "needs": "confirm mc:ProcessContent unwrap order around nested DrawingML shape wrappers in Microsoft Word",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §10.1.2 ProcessContent, §10.1.4 MustUnderstand" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "mce.ignorable.scopingRules",
+      "kind": "behavior",
+      "subject": ["mc:Ignorable", "xmlns prefix bindings"],
+      "value": {
+        "inheritance": "mc:Ignorable scopes downward across descendant elements; every whitespace-separated prefix token must resolve to an in-scope xmlns:<prefix> binding on the declaring element or an ancestor",
+        "uri_binding": "ignorability attaches to the resolved namespace URI within that subtree (declaring unbound prefixes or the mc namespace URI itself is a non-conformant MCE error)"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 3 §8.1 Scoped Attributes, §10.1.1 Ignorable Attribute"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "mce.mustUnderstand.abort",
+      "kind": "behavior",
+      "subject": "mc:MustUnderstand",
+      "value": {
+        "abort_semantics": "evaluated after AlternateContent branch selection; if any whitespace-separated prefix resolves to a namespace URI not in the viewer's understood set, loading that XML part must fail deterministically",
+        "unselected_branch_exemption": "mc:MustUnderstand inside a skipped mc:Choice or unchosen mc:Fallback branch is pruned first and never triggers an error"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 3 §10.1.4 MustUnderstand Attribute, §10.2 AlternateContent"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "mce.processContent.wildcardsAndAttrs",
+      "kind": "behavior",
+      "subject": ["mc:ProcessContent", "xml:lang", "xml:space", "xml:base"],
+      "value": {
+        "qname_patterns": "whitespace-separated QNames ('prefix:localName') or namespace wildcards ('prefix:*') whose prefix belongs to an in-scope mc:Ignorable namespace",
+        "unwrapping": "matching unrecognized elements drop their start/end tags and attributes while splicing child nodes inline into the parent for recursive MCE processing",
+        "xml_scoped_attrs": "Part 3 disallows xml:lang, xml:space, and xml:base on elements marked for ProcessContent unwrapping"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 3 §10.1.2 ProcessContent Attribute"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "mce.preserveElementsAndAttributes",
+      "kind": "attributes",
+      "subject": ["mc:PreserveElements", "mc:PreserveAttributes"],
+      "value": {
+        "role": "legacy Part 3 / MS-OE376 editor hints (QName or 'prefix:*' lists under an in-scope mc:Ignorable prefix) advising round-trip editors to retain unknown elements or attributes on unmodified host nodes",
+        "viewer_handling": "read-only viewers ignore PreserveElements and PreserveAttributes hints and strip the unconsumed ignorable items normally; removed from ECMA-376 3rd-5th edition Part 3 but still present in Office 2007+ files"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "1st",
+          "ref": "Part 3 §10.1.3 PreserveElements, §10.1.4 PreserveAttributes"
+        },
+        {
+          "spec": "MS-OE376",
+          "ref": "Part 3 PreserveElements and PreserveAttributes notes"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "mce.officeExtensionNamespaces",
+      "kind": "namespace",
+      "subject": ["w14", "w15", "w16", "wps", "wpg", "a14", "p14", "x14"],
+      "value": {
+        "base_uri": "http://schemas.microsoft.com/office/",
+        "word_subpaths": {
+          "w14": "word/2010/wordml",
+          "w15": "word/2012/wordml",
+          "w16": "word/2018/wordml",
+          "w16se": "word/2015/wordml/symex",
+          "w16cid": "word/2016/wordml/cid",
+          "w16cex": "word/2018/wordml/cex",
+          "wps": "word/2010/wordprocessingShape",
+          "wpg": "word/2010/wordprocessingGroup",
+          "wpc": "word/2010/wordprocessingCanvas"
+        },
+        "shared_ppt_xl_subpaths": {
+          "a14": "drawing/2010/main",
+          "a16": "drawing/2014/main",
+          "p14": "powerpoint/2010/main",
+          "p15": "powerpoint/2012/main",
+          "x14": "spreadsheetml/2009/9/main",
+          "x15": "spreadsheetml/2010/11/main"
+        }
+      },
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§1.3, §2.1 Word Extension Namespaces" },
+        { "spec": "MS-PPTX", "ref": "§2.1 PowerPoint Extension Namespaces" },
+        { "spec": "MS-XLSX", "ref": "§2.1 SpreadsheetML Extension Namespaces" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.1 Drawing Extension Namespaces" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "mce.subsumptionAndChoiceStrategy",
+      "kind": "behavior",
+      "subject": ["namespace subsumption", "mc:Choice/@Requires", "w14/w15/w16/a14/p14/x14"],
+      "value": {
+        "subsumption_model": "when a newer namespace revision subsumes an older extension URI while preserving local names and semantics, MCE readers map old-namespace tokens onto the newer namespace prior to validation",
+        "capability_gating": "Office roots declare mc:Ignorable='w14 w15 w16 ...' and wrap shapes, ink, equations, and slicer/chart extensions in mc:AlternateContent (e.g. Choice Requires='wps' vs VML w:pict Fallback); viewers must claim a prefix in Choice/@Requires only when they actually implement its rendering"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 3 §9 Namespace Subsumption, §10.2 AlternateContent"
+        },
+        { "spec": "MS-DOCX", "ref": "§2.5 Markup Compatibility Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "mce.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "evaluate mc:AlternateContent in document order and keep strictly the first Choice where all Requires tokens are supported",
+        "fall back to mc:Fallback cleanly when no Choice matches without double-rendering both Choice and Fallback text",
+        "ignore unconsumed mc:Ignorable attributes/elements instead of throwing parse failures"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §10 MCE Processing Model" }],
+      "confidence": "inferred"
+    }
+  ]
+}

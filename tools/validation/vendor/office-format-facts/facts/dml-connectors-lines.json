@@ -1,0 +1,118 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-connectors-lines",
+  "facts": [
+    {
+      "id": "dml.connector.shape",
+      "kind": "content-model",
+      "subject": ["p:cxnSp", "a:stCxn", "a:endCxn", "a:prstGeom"],
+      "value": {
+        "endpoint_attrs": ["id", "idx"],
+        "route_presets": ["straightConnector1", "bentConnector3", "curvedConnector3", "line"],
+        "route_count": 4,
+        "meaning": "a:stCxn and a:endCxn bind connector endpoints to a shape cNvPr/@id and connection site index @idx"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.19 p:cxnSp, §20.1.2.2.15, §20.1.2.2.38" },
+        { "spec": "corpus", "ref": "p08-connectors-lines-arrows" },
+        { "spec": "corpus", "ref": "alloy-dangling-connector.pptx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.line.widthCap",
+      "kind": "attributes",
+      "subject": ["a:ln/@w", "a:ln/@cap", "a:ln/@cmpd"],
+      "value": {
+        "unit": "EMU",
+        "default_width_emu": 9525,
+        "max_width_emu": 20116800,
+        "caps": ["flat", "rnd", "sq"],
+        "default_cap": "flat",
+        "compound_types": ["sng", "dbl", "thickThin", "thinThick", "tri"],
+        "default_cmpd": "sng"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.2.2.24 a:ln, §20.1.10.31, §20.1.10.35" },
+        { "spec": "corpus", "ref": "p08-connectors-lines-arrows" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.line.joins",
+      "kind": "content-model",
+      "subject": ["a:ln/a:round", "a:ln/a:bevel", "a:ln/a:miter"],
+      "value": {
+        "join_elements": ["round", "bevel", "miter"],
+        "miter_limit": "a:miter/@lim specifies miter limit ratio in thousandths of a percent"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.12, §20.1.8.43, §20.1.8.52" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.line.dashes",
+      "kind": "value-space",
+      "subject": ["a:prstDash/@val", "a:custDash/a:ds"],
+      "value": {
+        "preset_count": 11,
+        "presets": [
+          "solid",
+          "sysDot",
+          "sysDash",
+          "dash",
+          "dashDot",
+          "lgDash",
+          "lgDashDot",
+          "lgDashDotDot",
+          "sysDashDot",
+          "sysDashDotDot",
+          "dot"
+        ],
+        "custom_child": "a:custDash/a:ds[@d, @sp]"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.21, §20.1.8.48, §20.1.10.49" },
+        { "spec": "corpus", "ref": "p08-connectors-lines-arrows" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.line.arrows",
+      "kind": "value-space",
+      "subject": ["a:headEnd", "a:tailEnd"],
+      "value": {
+        "type_count": 6,
+        "types": ["none", "triangle", "stealth", "diamond", "oval", "arrow"],
+        "default_type": "none",
+        "sizes": ["sm", "med", "lg"],
+        "default_size": "med"
+      },
+      "needs": "confirm exact arrowhead geometry scaling multipliers for sm/med/lg in Microsoft PowerPoint",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.38 headEnd, §20.1.8.57 tailEnd, §20.1.10.33" },
+        { "spec": "corpus", "ref": "p08-connectors-lines-arrows" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.line.fillAndNoFill",
+      "kind": "behavior",
+      "subject": ["a:ln/a:noFill", "a:ln/a:solidFill"],
+      "value": "a:noFill inside a:ln suppresses stroke painting even when @w holds a positive EMU width",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.2.2.24 a:ln, §20.1.8.44 a:noFill" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.connectorsLines.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "clamp a:ln/@w to 20116800 EMU (defaulting omitted to 9525 EMU) and suppress strokes carrying a:noFill",
+        "resolve a:stCxn/@id and a:endCxn/@id against existing shape cNvPr/@id values before routing connectors",
+        "map headEnd/tailEnd marker types (ignoring none) and preset/custom dash arrays consistently"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1, §20.1.2, §20.1.8" }],
+      "confidence": "inferred"
+    }
+  ]
+}

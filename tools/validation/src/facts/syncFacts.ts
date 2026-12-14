@@ -40,6 +40,8 @@ export interface UpstreamManifest {
   readonly commit: string;
   readonly excludedSuites?: readonly string[];
   readonly conformanceSuites: readonly string[];
+  readonly excludedFactSets?: readonly string[];
+  readonly factSets?: readonly string[];
   readonly corpusDocx: readonly string[];
   readonly corpusOdt: readonly string[];
   readonly corpusPptx?: readonly string[];
@@ -50,6 +52,17 @@ export interface UpstreamManifest {
 /** Suites out of scope for ODV (document & presentation viewer; spreadsheets are intentionally excluded). */
 function isExcludedSuite(file: string): boolean {
   return file.startsWith('spreadsheet-') || file === 'formula-semantics.json';
+}
+
+/** Structured fact sets out of scope for ODV (schema file + spreadsheets). */
+function isExcludedFactSet(file: string): boolean {
+  return (
+    file === 'facts.schema.json' ||
+    file.startsWith('sml-') ||
+    file.startsWith('odf-spreadsheet-') ||
+    file === 'odf-datapilot.json' ||
+    file.startsWith('odf-openformula')
+  );
 }
 
 function sha256OfBytes(bytes: Uint8Array): string {
@@ -135,6 +148,9 @@ export function syncFromCheckout(
     const allSuites = listTree('conformance', '.json');
     const excludedSuites = allSuites.filter(isExcludedSuite);
     const suites = allSuites.filter((f) => !isExcludedSuite(f));
+    const allFactSets = listTree('facts', '.json');
+    const excludedFactSets = allFactSets.filter(isExcludedFactSet);
+    const factSets = allFactSets.filter((f) => !isExcludedFactSet(f));
     const docxFiles = listTree('corpus/docx', '.docx');
     const odtFiles = listTree('corpus/odt', '.odt');
     const pptxFiles = listTree('corpus/pptx', '.pptx');
@@ -145,6 +161,7 @@ export function syncFromCheckout(
 
     rmSync(vendorDir, { recursive: true, force: true });
     mkdirSync(join(vendorDir, 'conformance'), { recursive: true });
+    if (factSets.length > 0) mkdirSync(join(vendorDir, 'facts'), { recursive: true });
     mkdirSync(join(vendorDir, 'corpus/docx'), { recursive: true });
     mkdirSync(join(vendorDir, 'corpus/odt'), { recursive: true });
     if (pptxFiles.length > 0) mkdirSync(join(vendorDir, 'corpus/pptx'), { recursive: true });
@@ -162,6 +179,7 @@ export function syncFromCheckout(
       writeFromGit('LICENSE');
     }
     for (const file of suites) writeFromGit(`conformance/${file}`);
+    for (const file of factSets) writeFromGit(`facts/${file}`);
     for (const file of docxFiles) writeFromGit(`corpus/docx/${file}`);
     for (const file of odtFiles) writeFromGit(`corpus/odt/${file}`);
     for (const file of pptxFiles) writeFromGit(`corpus/pptx/${file}`);
@@ -173,6 +191,8 @@ export function syncFromCheckout(
       commit,
       excludedSuites,
       conformanceSuites: suites,
+      ...(excludedFactSets.length > 0 ? { excludedFactSets } : {}),
+      ...(factSets.length > 0 ? { factSets } : {}),
       corpusDocx: docxFiles,
       corpusOdt: odtFiles,
       ...(pptxFiles.length > 0 ? { corpusPptx: pptxFiles } : {}),
@@ -184,6 +204,7 @@ export function syncFromCheckout(
   }
 
   const conformanceSrc = join(sourceDir, 'conformance');
+  const factsSrc = join(sourceDir, 'facts');
   const docxSrc = join(sourceDir, 'corpus/docx');
   const odtSrc = join(sourceDir, 'corpus/odt');
   const pptxSrc = join(sourceDir, 'corpus/pptx');
@@ -197,6 +218,9 @@ export function syncFromCheckout(
   const allSuites = sortedFiles(conformanceSrc, '.json');
   const excludedSuites = allSuites.filter(isExcludedSuite);
   const suites = allSuites.filter((f) => !isExcludedSuite(f));
+  const allFactSets = sortedFiles(factsSrc, '.json');
+  const excludedFactSets = allFactSets.filter(isExcludedFactSet);
+  const factSets = allFactSets.filter((f) => !isExcludedFactSet(f));
   const docxFiles = sortedFiles(docxSrc, '.docx');
   const odtFiles = sortedFiles(odtSrc, '.odt');
   const pptxFiles = sortedFiles(pptxSrc, '.pptx');
@@ -204,6 +228,7 @@ export function syncFromCheckout(
 
   rmSync(vendorDir, { recursive: true, force: true });
   mkdirSync(join(vendorDir, 'conformance'), { recursive: true });
+  if (factSets.length > 0) mkdirSync(join(vendorDir, 'facts'), { recursive: true });
   mkdirSync(join(vendorDir, 'corpus/docx'), { recursive: true });
   mkdirSync(join(vendorDir, 'corpus/odt'), { recursive: true });
   if (pptxFiles.length > 0) mkdirSync(join(vendorDir, 'corpus/pptx'), { recursive: true });
@@ -221,6 +246,11 @@ export function syncFromCheckout(
     const dst = join(vendorDir, 'conformance', file);
     copyFileSync(join(conformanceSrc, file), dst);
     sha256[`conformance/${file}`] = sha256Of(dst);
+  }
+  for (const file of factSets) {
+    const dst = join(vendorDir, 'facts', file);
+    copyFileSync(join(factsSrc, file), dst);
+    sha256[`facts/${file}`] = sha256Of(dst);
   }
   for (const file of docxFiles) {
     const dst = join(vendorDir, 'corpus/docx', file);
@@ -249,6 +279,8 @@ export function syncFromCheckout(
     commit: gitText(sourceDir, ['rev-parse', 'HEAD']) ?? 'unknown',
     excludedSuites,
     conformanceSuites: suites,
+    ...(excludedFactSets.length > 0 ? { excludedFactSets } : {}),
+    ...(factSets.length > 0 ? { factSets } : {}),
     corpusDocx: docxFiles,
     corpusOdt: odtFiles,
     ...(pptxFiles.length > 0 ? { corpusPptx: pptxFiles } : {}),
@@ -291,7 +323,7 @@ function main(argv: readonly string[]): number {
     worktree: values.worktree === true,
   });
   console.log(
-    `Synced office-format-facts @ ${manifest.commit.slice(0, 12)}: ${manifest.conformanceSuites.length} conformance suites, ${manifest.corpusDocx.length} DOCX + ${manifest.corpusOdt.length} ODT + ${manifest.corpusPptx?.length ?? 0} PPTX + ${manifest.corpusOdp?.length ?? 0} ODP fixtures`,
+    `Synced office-format-facts @ ${manifest.commit.slice(0, 12)}: ${manifest.conformanceSuites.length} conformance suites, ${manifest.factSets?.length ?? 0} fact sets, ${manifest.corpusDocx.length} DOCX + ${manifest.corpusOdt.length} ODT + ${manifest.corpusPptx?.length ?? 0} PPTX + ${manifest.corpusOdp?.length ?? 0} ODP fixtures`,
   );
   return 0;
 }

@@ -1,0 +1,77 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-revisions-comments",
+  "facts": [
+    {
+      "id": "odf.trackedChanges.container",
+      "kind": "content-model",
+      "subject": ["text:tracked-changes", "text:changed-region", "office:change-info"],
+      "value": {
+        "parent": "office:text",
+        "region_id": "xml:id and/or text:id attribute matching body change markers",
+        "metadata": "office:change-info contains dc:creator and dc:date"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.5.1, §5.5.2, §5.5.3" },
+        { "spec": "corpus", "ref": "t21-revisions-comments" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.change.insertion",
+      "kind": "behavior",
+      "subject": ["text:change-start", "text:change-end", "text:insertion"],
+      "value": "inline text inserted during revision remains inside the body paragraph wrapped between text:change-start and text:change-end point markers referencing a text:changed-region via text:change-id",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.5.4, §5.5.8, §5.5.9" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.change.deletion",
+      "kind": "behavior",
+      "subject": ["text:change", "text:deletion"],
+      "value": "deleted paragraphs or inline spans are removed from body flow and moved inside text:changed-region/text:deletion while an empty text:change marker marks the deletion site",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.5.5, §5.5.7 text:change" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.change.formatChange",
+      "kind": "element-type",
+      "subject": "text:format-change",
+      "value": "records formatting-only revision metadata in text:changed-region without moving or deleting body text",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.5.6 text:format-change" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.annotation",
+      "kind": "content-model",
+      "subject": "office:annotation",
+      "value": {
+        "location": "embedded inline inside text:p",
+        "children": ["dc:creator", "dc:date", "text:p"],
+        "viewer_rule": "exclude annotation text:p content from body paragraph extraction"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §14.1 office:annotation" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.annotation.range",
+      "kind": "behavior",
+      "subject": ["office:annotation", "office:annotation-end"],
+      "value": "an annotation spanning multiple runs carries office:name matched by a later empty office:annotation-end/@office:name marker",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §14.2 office:annotation-end" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.revisions.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "skip text:tracked-changes and office:annotation subtrees during plain body text walks",
+        "join text:change-id references from body markers to text:changed-region definitions when showing markup",
+        "pair office:annotation with office:annotation-end by office:name when highlighting commented text ranges"
+      ],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.5, §14.1" }],
+      "confidence": "inferred"
+    }
+  ]
+}

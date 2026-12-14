@@ -82,3 +82,25 @@ export function parseOdfBorder(val: string | undefined): BorderEdge | undefined 
   }
   return { style, widthPt: width, ...(color !== undefined ? { color } : {}) };
 }
+
+const STAR_WEIGHT_RE = /^\s*(\d+\.?\d*|\.\d+)\*\s*$/;
+
+/**
+ * Allocates `N*` proportional shares (`style:rel-column-width="2*"`): each share is `N / sum(weights)`, so the shares
+ * sum to 1. Returns `undefined` when the list is empty, any entry is missing or not a star value, or the weights sum to 0.
+ */
+export function parseOdfStarWeights(raws: readonly (string | undefined)[]): number[] | undefined {
+  if (raws.length === 0) return undefined;
+  const weights: number[] = [];
+  for (const raw of raws) {
+    if (raw === undefined) return undefined;
+    const m = STAR_WEIGHT_RE.exec(raw);
+    if (m === null) return undefined;
+    const n = Number.parseFloat(m[1] as string);
+    if (!Number.isFinite(n)) return undefined;
+    weights.push(n);
+  }
+  const sum = weights.reduce((acc, w) => acc + w, 0);
+  if (!(sum > 0)) return undefined;
+  return weights.map((w) => w / sum);
+}

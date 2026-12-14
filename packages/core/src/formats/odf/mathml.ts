@@ -26,6 +26,7 @@ const ALLOWED_TAGS: ReadonlySet<string> = new Set([
   'munderover',
   'mtable',
   'mtr',
+  'mlabeledtr',
   'mtd',
   'mfenced',
   'mstyle',
@@ -59,6 +60,9 @@ const ALLOWED_ATTRS: ReadonlySet<string> = new Set([
   'notation',
   'accent',
   'accentunder',
+  'width',
+  'height',
+  'depth',
 ]);
 
 /** Elements removed together with all of their content (never unwrapped). */

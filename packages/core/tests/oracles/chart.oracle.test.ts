@@ -281,7 +281,7 @@ function colorOf(c: FillSpec | undefined, theme: boolean): string | undefined {
   }
   if (c.k === 'sys') {
     const hex = normalizeHex(c.val);
-    return hex === undefined ? undefined : `#${hex}`;
+    return hex === undefined ? '#000000' : `#${hex}`;
   }
   if (!theme) return undefined;
   const slot = THEME.colors[c.val] ?? THEME.colors[ALIASES[c.val] ?? ''];
@@ -1017,7 +1017,7 @@ const NAMED: readonly NamedChart[] = [
   },
   {
     label: 'unknown chart-namespace elements are skipped, including Object.prototype member names',
-    xml: plot(`<c:constructor/><c:toString/><c:hasOwnProperty/><c:__proto__/><c:valueOf/><c:radarChart>${oneSeries}</c:radarChart><c:lineChart>${oneSeries}</c:lineChart>`),
+    xml: plot(`<c:constructor/><c:toString/><c:hasOwnProperty/><c:__proto__/><c:valueOf/><c:surfaceChart>${oneSeries}</c:surfaceChart><c:lineChart>${oneSeries}</c:lineChart>`),
     theme: false,
     meta: NO_META,
     expected: want(['line'], node('line', oneSeriesExpected)),

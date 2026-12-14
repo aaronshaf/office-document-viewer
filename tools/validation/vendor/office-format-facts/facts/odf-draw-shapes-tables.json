@@ -1,0 +1,188 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-draw-shapes-tables",
+  "facts": [
+    {
+      "id": "odf.draw.transformList",
+      "kind": "attributes",
+      "subject": "draw:transform",
+      "value": "space-separated 2D transform list using rotate(<radians> CCW), translate(<x> <y>), skewX/Y, and scale functions applied to shape or group geometry",
+      "needs": "confirm combined rotation + flip sign equivalence against PowerPoint OOXML import in LibreOffice Impress",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.228 draw:transform" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.customShape",
+      "kind": "content-model",
+      "subject": ["draw:custom-shape", "draw:enhanced-geometry"],
+      "value": "parametric drawing shapes embed draw:enhanced-geometry (@draw:type, @svg:viewBox, @draw:modifiers) plus inline text:p labels inside draw:custom-shape",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.6 draw:custom-shape, §10.6.2 draw:enhanced-geometry" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.group",
+      "kind": "content-model",
+      "subject": "draw:g",
+      "value": "groups nested draw frames and custom shapes in paint order; child shapes carry page-relative svg:x/svg:y coordinates unless enclosed transform alters them",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.3.15 draw:g" },
+        { "spec": "corpus", "ref": "p03-shapes-group-table" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.frameTable",
+      "kind": "content-model",
+      "subject": ["draw:frame/table:table", "table:table-cell"],
+      "value": "presentation slide tables wrap standard table:table grids inside positioned draw:frame elements sized by svg:width and svg:height",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.4.2 draw:frame, §9.1.2 table:table" },
+        { "spec": "corpus", "ref": "p03-shapes-group-table" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.enhancedGeometry",
+      "kind": "content-model",
+      "subject": [
+        "draw:custom-shape",
+        "draw:enhanced-geometry",
+        "draw:equation",
+        "@draw:enhanced-path",
+        "@draw:modifiers",
+        "@svg:viewBox"
+      ],
+      "value": {
+        "core_attrs": {
+          "draw:type": "preset name (e.g. rectangle, round-rectangle, ellipse, right-arrow, non-primitive)",
+          "svg:viewBox": "'minX minY w h' integer box (often '0 0 21600 21600') scaled to outer svg:width/svg:height",
+          "draw:modifiers": "space-separated numbers referenced as $0, $1, ...",
+          "draw:text-areas": "inscribed text box bounds in viewBox units"
+        },
+        "path_commands": ["M", "L", "C", "Q", "A", "B", "W", "V", "T", "U", "Z", "N", "F", "S"],
+        "equations": "child draw:equation (@draw:name='f0', @draw:formula='...') computes trig/if/min/max expressions over $n and built-ins (width, height, logwidth, logheight), referenced as ?f0 in paths"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §10.6.2 draw:enhanced-geometry, §10.6.3 draw:equation, §19.145 draw:enhanced-path, §19.200 draw:modifiers"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.primitiveShapes",
+      "kind": "content-model",
+      "subject": ["draw:rect", "draw:ellipse", "draw:circle", "draw:line", "draw:polygon", "draw:polyline", "draw:path"],
+      "value": {
+        "rect_and_ellipse": "draw:rect (@svg:x, @svg:y, @svg:width, @svg:height, @draw:corner-radius) and draw:ellipse/draw:circle (supporting @draw:kind='full|section|cut|arc' with @draw:start-angle/@draw:end-angle)",
+        "poly_and_line": "draw:polygon (closed) and draw:polyline (open) map integer @draw:points ('x,y ...') through @svg:viewBox into @svg:width/@svg:height; draw:line uses @svg:x1, @svg:y1, @svg:x2, @svg:y2",
+        "path": "draw:path evaluates SVG path commands in @svg:d within @svg:viewBox"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §10.3.2 draw:rect, §10.3.3 draw:line, §10.3.4 draw:polyline, §10.3.5 draw:polygon, §10.3.7 draw:path, §10.3.9 draw:ellipse"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.transformOrderAndMatrix",
+      "kind": "behavior",
+      "subject": ["draw:transform", "@svg:x", "@svg:y"],
+      "value": {
+        "primitives": [
+          "matrix(a b c d e f)",
+          "translate(tx [ty])",
+          "scale(sx [sy])",
+          "rotate(rad)",
+          "skewX(rad)",
+          "skewY(rad)"
+        ],
+        "point_order": "transforms apply left-to-right to shape-local points (reverse of SVG transform right-to-left point multiplication): 'rotate(r) translate(tx ty)' rotates local [0..w, 0..h] around (0,0) first, then shifts to page (tx, ty)",
+        "length_units": "translate tx/ty and matrix e/f carry explicit length units (cm, mm, in, pt); producers omit svg:x and svg:y when draw:transform encodes translation"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.228 draw:transform" },
+        { "spec": "observation", "ref": "LibreOffice Draw/Impress rotate(rad) translate(x y) serialization" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.textAreaBoxProps",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties/@fo:padding",
+        "style:graphic-properties/@draw:textarea-vertical-align",
+        "style:graphic-properties/@draw:textarea-horizontal-align"
+      ],
+      "value": {
+        "padding_attrs": ["fo:padding", "fo:padding-top", "fo:padding-bottom", "fo:padding-left", "fo:padding-right"],
+        "vertical_align": ["top", "middle", "bottom", "justify"],
+        "horizontal_align": ["left", "center", "right", "justify"],
+        "wrap_and_autofit": "@fo:wrap-option ('wrap' | 'no-wrap') toggles line wrapping; @draw:auto-grow-height and @draw:auto-grow-width resize shape bounds to text"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.175 draw:textarea-horizontal-align, §20.176 draw:textarea-vertical-align, §20.217 fo:padding, §20.230 fo:wrap-option"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.shadowProps",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties/@draw:shadow",
+        "style:graphic-properties/@draw:shadow-offset-x",
+        "style:graphic-properties/@draw:shadow-offset-y",
+        "style:graphic-properties/@draw:shadow-color",
+        "style:graphic-properties/@draw:shadow-opacity"
+      ],
+      "value": {
+        "shadow_toggle": ["visible", "hidden"],
+        "offset_and_color": "@draw:shadow-offset-x and @draw:shadow-offset-y give signed Cartesian lengths (+X right, +Y down), @draw:shadow-color sets #RRGGBB color, and @draw:shadow-opacity sets 0%..100% opacity",
+        "blur_note": "core ODF 1.3 omits shadow blur radius, which LibreOffice stores in loext:shadow-blur"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.159 draw:shadow, §20.160 draw:shadow-color, §20.161 draw:shadow-offset-x, §20.162 draw:shadow-offset-y, §20.163 draw:shadow-opacity"
+        },
+        { "spec": "LibreOffice-ODF-extensions", "ref": "loext:shadow-blur" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.layersAndZIndex",
+      "kind": "behavior",
+      "subject": ["draw:layer-set", "draw:layer", "@draw:layer", "@draw:z-index"],
+      "value": {
+        "layer_display_modes": ["always", "screen", "printer", "none"],
+        "layer_binding": "draw:layer-set defines named draw:layer entries ('layout', 'background', 'backgroundobjects', 'controls', 'measurelines'); shapes citing a layer with @draw:display='none' (or 'printer' on screen) are hidden",
+        "z_order": "shapes render in ascending non-negative @draw:z-index order, breaking ties by XML document order"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §10.2.2 draw:layer-set, §10.2.3 draw:layer, §19.132 draw:display, §19.189 draw:layer, §19.231 draw:z-index"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.shapesTables.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "invert angle sign when converting between ODF CCW radians and OOXML CW 60000ths degrees",
+        "walk draw:g children recursively in document order when building z-ordered display lists",
+        "extract draw:frame/table:table cell text alongside draw:text-box shapes"
+      ],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.3.15, §10.4.2, §19.228" }],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-fonts-scripts",
+  "facts": [
+    {
+      "id": "odf.fontFaceDecls",
+      "kind": "content-model",
+      "subject": ["office:font-face-decls", "style:font-face"],
+      "value": {
+        "attrs": {
+          "style:name": "symbolic key referenced by text properties",
+          "svg:font-family": "actual font family list or quoted name",
+          "style:font-family-generic": ["roman", "swiss", "modern", "decorative", "script", "system"],
+          "style:font-pitch": ["fixed", "variable"]
+        }
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §3.14, §16.23 style:font-face" },
+        { "spec": "corpus", "ref": "t23-fonts-scripts" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.font.latin",
+      "kind": "attributes",
+      "subject": ["style:font-name", "fo:font-family"],
+      "value": "style:font-name looks up style:font-face/@style:name inside office:font-face-decls; fo:font-family names the font directly when style:font-name is absent",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.273, §20.186" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.font.asian",
+      "kind": "attributes",
+      "subject": ["style:font-name-asian", "style:font-family-asian"],
+      "value": "selects font declaration or family name specifically for East Asian script characters in the span or style",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.274, §20.268" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.font.complex",
+      "kind": "attributes",
+      "subject": ["style:font-name-complex", "style:font-family-complex"],
+      "value": "selects font declaration or family name for complex/RTL scripts such as Arabic, Hebrew, and Indic",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.275, §20.269" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.font.genericFallback",
+      "kind": "behavior",
+      "subject": ["style:font-family-generic", "style:font-pitch"],
+      "value": "maps generic font categories (roman -> serif, swiss -> sans-serif, modern -> monospace, script -> cursive, decorative -> fantasy) when installed faces are missing",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.270, §20.279" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.font.charsetQuote",
+      "kind": "value-space",
+      "subject": "svg:font-family",
+      "value": "multi-word font family names inside svg:font-family or fo:font-family frequently wrap names in single quotes such as 'Liberation Serif'",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.532 svg:font-family" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.fonts.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "index office:font-face-decls by style:name before resolving span text properties",
+        "strip outer single quotes around svg:font-family names during system font matching",
+        "consult style:font-family-generic and style:font-pitch when primary face lookup fails"
+      ],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.23, §20.273..20.275" }],
+      "confidence": "inferred"
+    }
+  ]
+}

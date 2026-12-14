@@ -1,0 +1,160 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "style-resolution",
+  "facts": [
+    {
+      "id": "style.ooxml.order",
+      "kind": "behavior",
+      "subject": "WordprocessingML run properties",
+      "value": {
+        "precedence_low_to_high": [
+          "document defaults (docDefaults)",
+          "table / numbering context (when applicable)",
+          "paragraph style chain (basedOn from root to leaf)",
+          "character style chain on w:rStyle",
+          "direct w:rPr on the run"
+        ],
+        "toggle_properties": ["w:b", "w:i", "w:strike", "w:dstrike", "w:smallCaps", "w:caps", "w:outline", "w:shadow", "w:emboss", "w:imprint"]
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.7.2 Style Hierarchy" },
+        { "spec": "MS-OI29500", "edition": "current", "ref": "MS-OI29500 CT_RPr toggle properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "style.ooxml.toggle",
+      "kind": "behavior",
+      "subject": "toggle properties in OOXML",
+      "value": "when a toggle property appears in both paragraph and character style chains, effective boolean is XOR of the two chain contributions; direct formatting sets absolute on/off",
+      "provenance": [
+        { "spec": "MS-OI29500", "edition": "current", "ref": "MS-OI29500 CT_RPr toggle properties" },
+        { "spec": "corpus", "ref": "t05-toggle-styles" }
+      ],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "style.ooxml.basedOn.cycle",
+      "kind": "behavior",
+      "subject": "w:basedOn chains",
+      "value": "basedOn forms a directed graph; resolution must terminate — a cycle without a fixed point is treated as invalid or broken by implementations",
+      "provenance": [{ "spec": "MS-OI29500", "edition": "current", "ref": "MS-OI29500 w:basedOn" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "style.odf.order",
+      "kind": "behavior",
+      "subject": "ODF style resolution",
+      "value": {
+        "precedence_low_to_high": [
+          "default style for family",
+          "parent style chain via style:parent-style-name (root to leaf)",
+          "style referenced by text:style-name on the element"
+        ],
+        "no_toggle": "ODF stores absolute property values on styles"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §16.2 style:style" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "style.odf.percent",
+      "kind": "behavior",
+      "subject": "percentage font sizes",
+      "value": "resolve fo:font-size percent against parent style computed size before using the value",
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §20.183 fo:font-size" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "style.ooxml.docDefaults",
+      "kind": "content-model",
+      "subject": ["w:docDefaults", "w:rPrDefault", "w:pPrDefault"],
+      "value": {
+        "container": "w:styles/w:docDefaults",
+        "paragraph_defaults": "w:pPrDefault/w:pPr base paragraph properties",
+        "run_defaults": "w:rPrDefault/w:rPr base run properties",
+        "precedence_slot": "lowest layer below root styles",
+        "absent_fallback": "10pt size and zero paragraph spacing"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.7.5.1 docDefaults, §17.7.5.3 pPrDefault, §17.7.5.5 rPrDefault" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "style.ooxml.latentStyles",
+      "kind": "attributes",
+      "subject": ["w:latentStyles", "w:lsdException"],
+      "value": {
+        "catalog_attrs": ["w:defLockedState", "w:defUIPriority", "w:defSemiHidden", "w:defUnhideWhenUsed", "w:defQFormat", "w:count"],
+        "exception_key": "w:lsdException/@w:name",
+        "formatting_payload": "none; UI picker metadata only"
+      },
+      "viewer_relevance": "ignore during text and paragraph layout",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.7.4.5 latentStyles, §17.7.4.8 lsdException" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "style.ooxml.linkedStyles",
+      "kind": "behavior",
+      "subject": ["w:link", "w:style/@w:type"],
+      "value": {
+        "pairing": "w:link/@w:val pairs paragraph and character styles",
+        "block_application": "w:pStyle resolves paragraph style w:pPr and w:rPr",
+        "span_application": "w:rStyle resolves paired character style w:rPr",
+        "viewer_rule": "evaluate referenced style ID only"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.7.4.6 link" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "style.ooxml.uiAndNextMetadata",
+      "kind": "attributes",
+      "subject": ["w:next", "w:semiHidden", "w:unhideWhenUsed", "w:uiPriority", "w:qFormat"],
+      "value": {
+        "follow_style": "w:next/@w:val chooses next style on Enter",
+        "visibility_flags": ["w:semiHidden", "w:unhideWhenUsed", "w:uiPriority", "w:qFormat"],
+        "rendering_impact": "no effect on static layout"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.7.4.10 next, §17.7.4.16 semiHidden, §17.7.4.20 unhideWhenUsed" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "style.odf.defaultStyle",
+      "kind": "content-model",
+      "subject": "style:default-style",
+      "value": {
+        "container": "office:styles",
+        "selector_attr": "style:family",
+        "omitted_attrs": ["style:name", "style:parent-style-name"],
+        "cascade_role": "per-family baseline under named styles"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §16.4 style:default-style" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "style.odf.autoVsCommon",
+      "kind": "packaging",
+      "subject": ["office:styles", "office:automatic-styles"],
+      "value": {
+        "common_pool": "styles.xml office:styles shared across package streams",
+        "body_auto_pool": "content.xml automatic styles scoped to body",
+        "master_auto_pool": "styles.xml automatic styles for headers/footers",
+        "inheritance_link": "inherits office:styles via style:parent-style-name"
+      },
+      "viewer_relevance": "keep per-stream automatic style maps separate",
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §3.15.2 office:styles, §3.15.3 office:automatic-styles" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "style.odf.familyScoping",
+      "kind": "invariant",
+      "subject": "style:family",
+      "value": {
+        "families": ["paragraph", "text", "section", "table", "table-column", "table-row", "table-cell", "graphic", "presentation", "drawing-page", "chart", "ruby"],
+        "namespace_key": "(stream_scope, style:family, style:name)",
+        "parent_rule": "style:parent-style-name stays inside matching style:family",
+        "bundled_children": "paragraph/cell styles may hold style:text-properties"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §16.2 style:style, §19.480 style:family" }],
+      "confidence": "spec-stated"
+    }
+  ]
+}

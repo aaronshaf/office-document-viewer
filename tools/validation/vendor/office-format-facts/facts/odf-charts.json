@@ -1,0 +1,179 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-charts",
+  "facts": [
+    {
+      "id": "odf.chart.subdocument",
+      "kind": "packaging",
+      "subject": ["draw:object", "office:chart", "chart:chart"],
+      "value": "charts store an embedded ODF subdocument under Object N/content.xml whose office:body/office:chart wraps chart:chart and chart:plot-area",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §3.8 Subdocuments, §10.4.6 draw:object, §11.1 chart:chart" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chart.seriesCellRange",
+      "kind": "behavior",
+      "subject": ["chart:series", "chart:categories", "table:table"],
+      "value": "series cite worksheet ranges in chart:values-cell-range-address while embedded chart subdocuments carry a fallback local table:table holding cached plot values",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.11 chart:series, §11.13 chart:categories" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chart.axisScale",
+      "kind": "attributes",
+      "subject": ["chart:axis", "style:chart-properties/@chart:reverse-direction"],
+      "value": "axis dimension (x/y/z) and reversing behavior live on chart:axis and its style:chart-properties/@chart:reverse-direction boolean attribute",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.8 chart:axis, §20.47 chart:reverse-direction" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chart.pieAngle",
+      "kind": "attributes",
+      "subject": "style:chart-properties/@chart:angle-offset",
+      "value": "pie starting angle is measured counter-clockwise in degrees starting from the positive horizontal 3-o'clock axis (so 90 corresponds to 12 o'clock)",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.11 chart:angle-offset" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chart.classes",
+      "kind": "value-space",
+      "subject": ["chart:chart/@chart:class", "chart:series/@chart:class"],
+      "value": {
+        "classes": [
+          "chart:bar",
+          "chart:line",
+          "chart:circle",
+          "chart:ring",
+          "chart:area",
+          "chart:scatter",
+          "chart:radar",
+          "chart:filled-radar",
+          "chart:bubble",
+          "chart:stock",
+          "chart:surface",
+          "chart:gantt"
+        ],
+        "combo_override": "chart:chart/@chart:class picks the default plot family while per-series chart:series/@chart:class overrides mix bar and line series inside one plot-area"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.1 chart:chart, §19.15.1 chart:class" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chart.stackingAndOrientation",
+      "kind": "attributes",
+      "subject": [
+        "style:chart-properties/@chart:stacked",
+        "style:chart-properties/@chart:percentage",
+        "style:chart-properties/@chart:vertical"
+      ],
+      "value": {
+        "stack_modes": {
+          "clustered": "stacked=false, percentage=false",
+          "stacked": "stacked=true, percentage=false",
+          "percent_stacked": "percentage=true (overrides stacked)"
+        },
+        "vertical_flag": "chart:vertical='true' flips chart:bar from default vertical columns to horizontal bars (equivalent to OOXML c:barDir='bar')"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.46 chart:percentage, §20.55 chart:stacked, §20.63 chart:vertical"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chart.axisBoundsAndLog",
+      "kind": "attributes",
+      "subject": [
+        "chart:axis/@chart:dimension",
+        "style:chart-properties/@chart:logarithmic",
+        "style:chart-properties/@chart:minimum",
+        "style:chart-properties/@chart:maximum"
+      ],
+      "value": {
+        "dimensions": ["x", "y", "z"],
+        "scale_attrs": {
+          "chart:logarithmic": "boolean base-10 log scale",
+          "chart:minimum": "explicit numeric lower bound (auto when omitted)",
+          "chart:maximum": "explicit numeric upper bound (auto when omitted)",
+          "chart:interval-major": "major tick interval"
+        },
+        "multi_axis": "secondary axes declare a second chart:axis with chart:dimension='y' and distinct @chart:name referenced by chart:series/@chart:attached-axis"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §11.8 chart:axis, §19.17 chart:dimension, §20.36 chart:logarithmic, §20.38 chart:maximum, §20.39 chart:minimum"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chart.legendPosition",
+      "kind": "value-space",
+      "subject": ["chart:legend", "chart:legend/@chart:legend-position", "chart:legend/@chart:legend-align"],
+      "value": {
+        "positions": ["start", "end", "top", "bottom", "top-start", "bottom-start", "top-end", "bottom-end"],
+        "alignments": ["start", "center", "end"],
+        "manual_placement": "svg:x and svg:y position chart:legend explicitly inside the chart box; style:legend-expansion adjusts aspect filling"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §11.5 chart:legend, §19.23 chart:legend-align, §19.24 chart:legend-position"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chart.dataPointsAndLabels",
+      "kind": "content-model",
+      "subject": ["chart:data-point", "chart:data-label", "style:chart-properties/@chart:data-label-number"],
+      "value": {
+        "point_runs": "sequential chart:data-point children inside chart:series advance across points in order, with @chart:repeated (default 1) covering consecutive identically styled points",
+        "data_label_number": ["none", "value", "percentage", "value-and-percentage"],
+        "label_overrides": "@chart:data-label-text and @chart:data-label-symbol toggle category names and legend swatches; child chart:data-label carries custom text:p label overrides"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §11.14 chart:data-point, §11.15 chart:data-label, §20.17 chart:data-label-number"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chart.emptyCellsAndLocalTable",
+      "kind": "behavior",
+      "subject": ["style:chart-properties/@chart:treat-empty-cells", "Object N/content.xml", "table:table"],
+      "value": {
+        "treat_empty_cells": {
+          "leave-gap": "break line or skip bar (OOXML gap)",
+          "use-zero": "plot 0 for blank cell (OOXML zero)",
+          "ignore": "join line across blank cell (OOXML span)"
+        },
+        "embedded_fallback": "Object N/content.xml stores a local table:table (typically table:name='local-table') using table:table-header-columns for category labels and table:table-header-rows for series titles so standalone viewers render without parent sheet evaluation"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §11.1 chart:chart, §20.61 chart:treat-empty-cells"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.charts.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "resolve draw:object/@xlink:href subdocument root office:chart/chart:chart",
+        "prefer local subdocument table:table cached values when parent range references are unavailable",
+        "convert between ODF CCW 3-o'clock angle-offset and OOXML CW 12-o'clock firstSliceAng"
+      ],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.1, §20.11, §20.47" }],
+      "confidence": "inferred"
+    }
+  ]
+}

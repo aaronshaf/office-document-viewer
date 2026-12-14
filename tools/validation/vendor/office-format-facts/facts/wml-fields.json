@@ -1,0 +1,87 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-fields-basic",
+  "facts": [
+    {
+      "id": "wml.fldSimple",
+      "kind": "content-model",
+      "subject": "w:fldSimple",
+      "value": {
+        "attrs": { "w:instr": "field instruction string" },
+        "sequence": [
+          {
+            "group": "field-result",
+            "min": 0,
+            "max": "unbounded",
+            "includes": ["w:r", "w:p", "nested w:fldSimple"]
+          }
+        ]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16 CT_SimpleField" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.fldChar.kinds",
+      "kind": "value-space",
+      "subject": "w:fldChar w:fldCharType",
+      "value": ["begin", "separate", "end"],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16 ST_FldCharType" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.complexField.shape",
+      "kind": "behavior",
+      "subject": ["w:fldChar", "w:instrText", "w:r"],
+      "value": "complex field: begin fldChar, optional instrText runs (and other run content) until separate fldChar, then result runs until end fldChar; instruction text is hidden in typical print layout",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16 CT_FldChar, w:instrText" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.instrText.attrs",
+      "kind": "attributes",
+      "subject": "w:instrText",
+      "value": ["xml:space"],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16 CT_Text (w:instrText)" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.field.nesting",
+      "kind": "behavior",
+      "subject": "w:fldSimple",
+      "value": "simple fields may nest inside other simple fields or inside complex field results; each level keeps its own instruction string",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16 CT_SimpleField" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.field.viewer.simple",
+      "kind": "behavior",
+      "subject": "w:fldSimple",
+      "value": "read-only viewer shows the stored result content; without an evaluator, treat instr as opaque metadata and still render child runs",
+      "viewer_relevance": "do not drop w:fldSimple wrappers",
+      "provenance": [{ "spec": "observation", "ref": "viewer-read-path:wml-fldSimple" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "wml.field.viewer.complex",
+      "kind": "behavior",
+      "subject": "w:fldChar",
+      "value": "between separate and end markers, emit result runs; between begin and separate, suppress instrText for display unless showing field codes",
+      "provenance": [{ "spec": "observation", "ref": "viewer-read-path:wml-fldChar" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "wml.field.locked",
+      "kind": "attribute",
+      "subject": "w:fldLock",
+      "value": {
+        "parent": ["w:fldChar", "w:fldSimple"],
+        "attr": "w:fldLock",
+        "type": "ST_OnOff",
+        "effect": "marks field frozen as an attribute on w:fldChar or w:fldSimple; viewer still reads cached result"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16 CT_FldChar/@w:fldLock, CT_SimpleField/@w:fldLock" }],
+      "confidence": "spec-stated",
+      "needs": "confirm locked-field display in Microsoft Word"
+    }
+  ]
+}

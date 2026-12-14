@@ -1,0 +1,176 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "opc-packaging",
+  "facts": [
+    {
+      "id": "opc.container",
+      "kind": "packaging",
+      "subject": "OOXML package",
+      "value": "ZIP archive per OPC: [Content_Types].xml, _rels/.rels, typed parts under agreed roots",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §9.1, §10.1 OPC Package" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.part-name.rules",
+      "kind": "packaging",
+      "subject": "Part URI",
+      "value": {
+        "must": [
+          "start with /",
+          "use forward slashes",
+          "not end with / except package root",
+          "each segment is non-empty, has no . or .., and does not end with a trailing dot",
+          "forbid whitespace, control characters, backslash, #, ?, and percent-encoded slash (%2F) or backslash (%5C)"
+        ],
+        "case": "ASCII case-insensitive equivalence"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §9.1.1.1, §9.1.1.3 Part Name Equivalence" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.content-types.override",
+      "kind": "packaging",
+      "subject": "[Content_Types].xml",
+      "value": {
+        "Default": "maps lowercase file extension (suffix after final dot, including dotfiles like .rels) to MIME type",
+        "Override": "maps exact part name to MIME type using ASCII case-insensitive match",
+        "precedence": "matching Override beats Default extension fallback"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.1.2.2, §10.1.2.3 Content Types" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.relationships",
+      "kind": "packaging",
+      "subject": "package and part relationships",
+      "value": {
+        "package_rels": "_rels/.rels links package to officeDocument, core-properties, thumbnails",
+        "part_rels": "{part}.rels beside each part that has outbound links",
+        "ids": "rId attributes are unique within that .rels file",
+        "targets": "TargetMode Internal or External; Internal targets resolve relative to source part"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §9.3 Relationships" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.docx.main",
+      "kind": "packaging",
+      "subject": "WordprocessingML document",
+      "value": {
+        "main_part": "/word/document.xml",
+        "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+        "typical_siblings": ["styles.xml", "numbering.xml", "settings.xml", "fontTable.xml", "theme/theme1.xml"]
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §11.3.10 Main Document part" },
+        { "spec": "MS-DOCX", "edition": "current", "ref": "MS-DOCX §2.1 Document Structure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.odf.container",
+      "kind": "packaging",
+      "subject": "ODF package",
+      "value": "ZIP with mimetype file first (uncompressed), META-INF/manifest.xml listing streams",
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §3.1, §4.1 ODF Package and Manifest" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.odf.mimetype",
+      "kind": "packaging",
+      "subject": "mimetype",
+      "value": {
+        "location": "/mimetype at package root",
+        "content": "single line media type (e.g. application/vnd.oasis.opendocument.text)",
+        "compression": "stored uncompressed per ODF packaging"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §3.3 mimetype" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.docProps.parts",
+      "kind": "packaging",
+      "subject": ["/docProps/core.xml", "/docProps/app.xml", "/docProps/custom.xml"],
+      "value": {
+        "discovery": "follow _rels/.rels Type URIs, not paths",
+        "opc_rel_prefix": "http://schemas.openxmlformats.org/package/2006/relationships",
+        "office_rel_prefix": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+        "core_rel_suffix": "/metadata/core-properties (usually /docProps/core.xml)",
+        "app_rel_suffix": "/extended-properties (usually /docProps/app.xml)",
+        "custom_rel_suffix": "/custom-properties (usually /docProps/custom.xml)"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §11.1 Core Properties, Part 1 §15.2.12.3 Extended Properties" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.rels.targetResolution",
+      "kind": "behavior",
+      "subject": ["Relationship/@Target", "Relationship/@TargetMode"],
+      "value": {
+        "default_mode": "Internal when TargetMode is omitted",
+        "package_base": "/ for root /_rels/.rels",
+        "part_base": "source part URI, never _rels folder",
+        "rooted_target": "leading / resolves from package root",
+        "relative_target": "join with source folder and collapse .. segments",
+        "external_mode": "TargetMode='External' references external URI, not ZIP"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §9.3.2.2 Relationship Markup, §A.3 Relative References" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.content-types.normalization",
+      "kind": "behavior",
+      "subject": ["Types/Default/@Extension", "Types/Override/@PartName"],
+      "value": {
+        "override_step": "match normalized Override/@PartName case-insensitively",
+        "extension_step": "lowercase suffix after final basename dot",
+        "dotless_basename": "requires explicit Override entry",
+        "uniqueness": "duplicate folded PartName or Extension is invalid"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.1.2.1–10.1.2.4 Retrieving Content Types" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.odf.mimetypeZipRules",
+      "kind": "invariant",
+      "subject": "ODF ZIP mimetype header",
+      "value": {
+        "entry_index": 0,
+        "compression_method": 0,
+        "extra_field_length": 0,
+        "filename_byte_offset": 30,
+        "payload_byte_offset": 38,
+        "whitespace_rule": "exact ASCII media-type bytes without newline"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §3.3 MIME Type Stream" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.odf.manifestEntries",
+      "kind": "content-model",
+      "subject": ["META-INF/manifest.xml", "manifest:manifest", "manifest:file-entry"],
+      "value": {
+        "manifest_version": "manifest:version attr holds format version",
+        "root_entry": "manifest:full-path='/' with package manifest:media-type",
+        "member_paths": "package-relative paths without leading slash",
+        "subdocuments": "trailing-slash path with subdocument manifest:media-type",
+        "unlisted_files": ["mimetype", "META-INF/manifest.xml"]
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §4.2 manifest:manifest, §4.3 manifest:file-entry" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.odf.xmlStreamsSplit",
+      "kind": "packaging",
+      "subject": ["content.xml", "styles.xml", "meta.xml", "settings.xml"],
+      "value": {
+        "content_xml": "office:document-content for body and auto styles",
+        "styles_xml": "office:document-styles for shared and master styles",
+        "meta_xml": "office:document-meta — Dublin Core metadata and statistics",
+        "settings_xml": "office:document-settings — view state and compatibility flags"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §3.1.3 Package Document Root Elements" }],
+      "confidence": "spec-stated"
+    }
+  ]
+}

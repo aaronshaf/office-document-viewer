@@ -1,0 +1,102 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-revisions-comments",
+  "facts": [
+    {
+      "id": "wml.ins",
+      "kind": "content-model",
+      "subject": "w:ins",
+      "value": {
+        "parent": "w:p",
+        "attrs": ["w:id", "w:author", "w:date"],
+        "children": "wrapped w:r runs or inline objects whose text uses normal w:t elements"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.5.18 CT_RunTrackChange" },
+        { "spec": "corpus", "ref": "t21-revisions-comments" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.del",
+      "kind": "content-model",
+      "subject": ["w:del", "w:delText"],
+      "value": {
+        "parent": "w:p",
+        "attrs": ["w:id", "w:author", "w:date"],
+        "text_element": "deleted text inside w:del runs uses w:delText (with optional xml:space='preserve') instead of w:t"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.5.14, §17.3.3.4" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.del.paraBreak",
+      "kind": "behavior",
+      "subject": "w:pPr/w:rPr/w:del",
+      "value": "a w:del marker inside a paragraph mark property container signifies deletion of the paragraph break, merging the paragraph with the following one in final view",
+      "needs": "confirm deleted paragraph-mark merge rendering in Microsoft Word",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.5.15" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.move.range",
+      "kind": "content-model",
+      "subject": ["w:moveFrom", "w:moveTo", "w:moveFromRangeStart", "w:moveFromRangeEnd", "w:moveToRangeStart", "w:moveToRangeEnd"],
+      "value": "move-source runs use w:moveFrom (rendered in original view) and destination runs use w:moveTo (rendered in final view), linked via matching range markers",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.5.21..26" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.comments.part",
+      "kind": "packaging",
+      "subject": "/word/comments.xml",
+      "value": {
+        "root": "w:comments",
+        "entry": "w:comment with integer w:id, optional w:author, w:date, w:initials, containing w:p blocks",
+        "relationship_type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §11.3.2, §17.13.4.2" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.comment.range",
+      "kind": "behavior",
+      "subject": ["w:commentRangeStart", "w:commentRangeEnd"],
+      "value": "point markers paired by matching w:id across inline and paragraph boundaries to highlight commented text spans",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.4.3, §17.13.4.4" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.comment.ref",
+      "kind": "behavior",
+      "subject": "w:commentReference",
+      "value": "empty inline element inside w:r linking that position to w:comment/@w:id; plain text extraction skips it",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.4.5" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.revisions.viewerMode",
+      "kind": "behavior",
+      "subject": "revision view modes",
+      "value": {
+        "final": "keep plain runs and w:ins text; drop w:del and w:delText",
+        "original": "keep plain runs and w:delText; drop w:ins",
+        "allMarkup": "render plain runs, w:ins additions, and w:delText deletions with distinct styling"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.5" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "wml.revisions.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "descend into w:ins when walking paragraph runs for accepted/final text",
+        "skip w:del completely during accepted/final body extraction",
+        "resolve comment annotations by pairing w:commentRangeStart/End and w:commentReference against /word/comments.xml"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.4, §17.13.5" }],
+      "confidence": "inferred"
+    }
+  ]
+}

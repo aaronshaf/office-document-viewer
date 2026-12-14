@@ -739,6 +739,18 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   margin: 0.75em 0;
 }
 
+.odv-math-left {
+  text-align: left;
+}
+
+.odv-math-right {
+  text-align: right;
+}
+
+.odv-math-center {
+  text-align: center;
+}
+
 .odv-math-box {
   display: inline-block;
   border: 1px solid currentColor;

@@ -30,6 +30,22 @@ export interface DocumentMetadata {
   readonly createdAt?: string;
   readonly modifiedAt?: string;
   readonly language?: string;
+  /** Producer application name (`docProps/app.xml` or `meta:generator`). */
+  readonly application?: string;
+  /** Package specification version (`@office:version` in ODF, e.g. `'1.2'` / `'1.3'` / `'1.4'`). */
+  readonly officeVersion?: string;
+  /** True when the package uses a macro-enabled main content type (`.docm` / `.pptm`; macros are never executed). */
+  readonly macroEnabled?: boolean;
+  /** Informational document statistics (`docProps/app.xml` or ODF `meta:document-statistic`). */
+  readonly statistics?: Readonly<Record<string, number>>;
+  /** Custom / user-defined properties (`docProps/custom.xml` or ODF `meta:user-defined`). */
+  readonly customProperties?: Readonly<Record<string, string>>;
+  /** Advisory editing/write protection metadata (`w:documentProtection` / `w:writeProtection` / ODF `text:protected`). */
+  readonly protection?: {
+    readonly editMode?: string;
+    readonly enforced?: boolean;
+    readonly writeProtected?: boolean;
+  };
 }
 
 export type FontGenericFamily =
@@ -234,6 +250,8 @@ export interface MathNode {
   readonly mathml: string;
   /** Readable plain-text rendering for fallback / search. */
   readonly fallbackText: string;
+  /** Display equation paragraph justification (`m:oMathParaPr/m:jc`). */
+  readonly justification?: 'left' | 'right' | 'center' | 'centerGroup';
 }
 
 /** Ruby / furigana annotation (`w:ruby`): `base` text with a short phonetic `annotation`. */
@@ -243,17 +261,25 @@ export interface RubyNode {
   readonly annotation: string;
 }
 
-export type ChartKind = 'column' | 'bar' | 'line' | 'pie' | 'doughnut' | 'area' | 'scatter';
+export type ChartKind = 'column' | 'bar' | 'line' | 'pie' | 'doughnut' | 'area' | 'scatter' | 'radar' | 'bubble';
 
 export interface ChartSeries {
   readonly name: string;
   readonly values: readonly number[];
-  /** X coordinates of a scatter series (`c:xVal`). */
+  /** X coordinates of a scatter or bubble series (`c:xVal`). */
   readonly xValues?: readonly number[];
+  /** Bubble radii/sizes for a bubble series (`c:bubbleSize`). */
+  readonly bubbleSizes?: readonly number[];
   /** Series color as `#rrggbb`. */
   readonly color?: string;
+  /** Per-point color overrides (`c:dPt` / ODF `chart:data-point`) aligned by index with `values`. */
+  readonly pointColors?: readonly (string | undefined)[];
+  /** Per-point label overrides (`c:dLbl` / ODF `chart:data-label`) aligned by index with `values`. */
+  readonly pointLabels?: readonly (string | undefined)[];
   /** Symmetric error-bar magnitudes (`±value`, from `c:errBars`) aligned by index with `values`. */
   readonly errorBars?: readonly number[];
+  /** Zero-based category indices that were explicitly blank/missing in the source chart data. */
+  readonly blankIndices?: readonly number[];
 }
 
 /** A native OOXML chart (`c:chartSpace`) reduced to its cached data. */
@@ -286,6 +312,14 @@ export interface ChartNode {
   readonly reverseAxis?: boolean;
   /** Pie chart starting angle in degrees `[0, 360)` (`c:pieChart/c:firstSliceAng/@val`). */
   readonly firstSliceAngleDeg?: number;
+  /** Blank-cell plotting policy (`c:dispBlanksAs` or ODF `chart:treat-empty-cells`). */
+  readonly dispBlanksAs?: 'gap' | 'span' | 'zero';
+  /** Value-axis logarithmic base (`c:scaling/c:logBase` or ODF `chart:logarithmic="true"` → `10`). */
+  readonly logBase?: number;
+  /** Explicit value-axis minimum (`c:scaling/c:min` or ODF `chart:minimum`). */
+  readonly axisMin?: number;
+  /** Explicit value-axis maximum (`c:scaling/c:max` or ODF `chart:maximum`). */
+  readonly axisMax?: number;
 }
 
 export type InlineNode =
@@ -557,14 +591,21 @@ export interface SlideElement {
   readonly heightPt: number;
   readonly rotationDeg?: number;
   readonly zIndex: number;
+  /** Safe CSS drop-shadow / effect filter (`a:effectLst` or ODF `draw:shadow`). */
+  readonly shadowCss?: string;
   readonly content:
     | { readonly type: 'text'; readonly blocks: readonly BlockNode[] }
     | { readonly type: 'image'; readonly image: ImageNode }
     | { readonly type: 'table'; readonly table: TableBlock }
+    | { readonly type: 'chart'; readonly chart: ChartNode }
     | {
         readonly type: 'shape';
         readonly svgPath: string;
+        /** Optional custom viewBox `"minX minY width height"` for `a:custGeom` / ODF `draw:enhanced-geometry`. */
+        readonly svgViewBox?: string;
         readonly fill?: string;
+        /** Optional fill opacity in `[0, 1]`. */
+        readonly fillOpacity?: number;
         readonly stroke?: string;
         readonly strokeWidthPt?: number;
         readonly strokeDash?: 'solid' | 'dashed' | 'dotted';
@@ -582,7 +623,7 @@ export interface SlideElement {
         readonly startShapeId?: string;
         /** Bound end shape identifier (`a:endCxn/@id` or ODF `draw:end-shape`). */
         readonly endShapeId?: string;
-        /** Safe CSS `linear-gradient(...)`. */
+        /** Safe CSS `linear-gradient(...)` / `radial-gradient(...)`. */
         readonly fillGradient?: string;
       };
 }

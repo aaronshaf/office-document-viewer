@@ -1,0 +1,110 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-columns-bidi-sdt",
+  "facts": [
+    {
+      "id": "wml.sectPr.cols",
+      "kind": "content-model",
+      "subject": ["w:cols", "w:col"],
+      "value": {
+        "parent": "w:sectPr",
+        "attrs": {
+          "w:num": "column count (defaults to 1)",
+          "w:space": "inter-column gutter gap in twips (defaults to 720 twips)",
+          "w:equalWidth": "on/off switch: equal columns compute (contentWidth - (num - 1) * gap) / num",
+          "w:sep": "draw vertical separator rule between columns"
+        },
+        "children": "optional custom w:col elements specifying explicit w:w and w:space when equalWidth is off"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.4 CT_Columns" },
+        { "spec": "corpus", "ref": "t24-columns-bidi-sdt" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sectPr.vAlign",
+      "kind": "value-space",
+      "subject": "w:sectPr/w:vAlign",
+      "value": {
+        "values": ["top", "center", "both", "bottom"],
+        "default": "top"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.23 CT_VerticalJc" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sectPr.bidi",
+      "kind": "behavior",
+      "subject": "w:sectPr/w:bidi",
+      "value": "on/off switch ordering columns right-to-left across the section page box and swapping default section-level RTL direction",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.1 w:bidi" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.rPr.rtl",
+      "kind": "attributes",
+      "subject": ["w:rPr/w:rtl", "w:rPr/w:lang"],
+      "value": {
+        "w:rtl": "marks weak characters and directional embedding as right-to-left",
+        "w:lang": {
+          "w:val": "Latin BCP-47 tag",
+          "w:eastAsia": "East Asian BCP-47 tag",
+          "w:bidi": "complex-script BCP-47 tag"
+        }
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.30, §17.3.2.20" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.outlineLvl",
+      "kind": "value-space",
+      "subject": "w:pPr/w:outlineLvl",
+      "value": {
+        "heading_range": "0..8 (0-based outline levels mapping to heading levels 1..9)",
+        "body_value": 9
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.20 w:outlineLvl" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sdt",
+      "kind": "content-model",
+      "subject": ["w:sdt", "w:sdtPr", "w:sdtContent"],
+      "value": {
+        "purpose": "Structured Document Tag wrapper around inline runs, paragraphs, rows, or cells",
+        "viewer_rule": "render children of w:sdtContent; inspect w:sdtPr/w:showingPlcHdr to detect placeholder hint text"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.5.2 structured document tags" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.mc.alternateContent",
+      "kind": "behavior",
+      "subject": ["mc:AlternateContent", "mc:Choice", "mc:Fallback"],
+      "value": "Markup Compatibility branch selector: evaluate mc:Choice nodes in document order, take the first whose @Requires namespace prefixes the viewer supports, or else render mc:Fallback",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §7.5 AlternateContent" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.txbxContent",
+      "kind": "content-model",
+      "subject": "w:txbxContent",
+      "value": "WordprocessingML block flow container (w:p, w:tbl) embedded inside DrawingML shape containers such as wps:txbx",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.5.1 w:txbxContent" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.columnsBidiSdt.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "descend through w:sdtContent wrappers rather than ignoring w:sdt elements",
+        "pick one branch of mc:AlternateContent only, never both mc:Choice and mc:Fallback",
+        "convert 0-based w:outlineLvl 0..8 to 1-based heading levels and treat 9 as normal body text"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.20, §17.5.2; Part 3 §7.5" }],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-frames-images",
+  "facts": [
+    {
+      "id": "odf.draw.frame",
+      "kind": "content-model",
+      "subject": "draw:frame",
+      "value": {
+        "attrs": ["svg:width", "svg:height", "text:anchor-type", "draw:style-name", "draw:name", "draw:z-index"],
+        "children": ["draw:image", "draw:text-box", "draw:object", "svg:title", "svg:desc"]
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.4.2 draw:frame" },
+        { "spec": "corpus", "ref": "t19-inline-image-drawing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.image",
+      "kind": "content-model",
+      "subject": "draw:image",
+      "value": {
+        "parent": "draw:frame",
+        "sources": [
+          "xlink:href pointing to package stream (commonly Pictures/image1.png)",
+          "inline office:binary-data base64 element (commonly used in flat .fodt files)"
+        ]
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.4.4 draw:image" },
+        { "spec": "corpus", "ref": "t19-inline-image-drawing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.fallback",
+      "kind": "behavior",
+      "subject": "draw:frame",
+      "value": "a draw:frame may contain multiple ordered draw:image or draw:object children as fallback representations; viewers pick the first child whose format they decode",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.4.2 frame fallback order" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.anchorType",
+      "kind": "value-space",
+      "subject": "text:anchor-type",
+      "value": ["as-char", "char", "paragraph", "page", "frame"],
+      "note": "as-char places the frame inline in text flow; paragraph and page float relative to block or page boxes",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.757 text:anchor-type" },
+        { "spec": "corpus", "ref": "t19-inline-image-drawing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.wrap",
+      "kind": "value-space",
+      "subject": ["style:wrap", "style:run-through"],
+      "value": {
+        "style:wrap": ["none", "left", "right", "parallel", "dynamic", "run-through"],
+        "style:run-through": ["foreground", "background"],
+        "parent": "style:graphic-properties"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.360, §20.400 style:wrap" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.altText",
+      "kind": "content-model",
+      "subject": ["svg:title", "svg:desc"],
+      "value": {
+        "parent": "draw:frame",
+        "effect": "svg:title provides a short accessible label and svg:desc provides detailed alternative text outside main paragraph prose"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.4.2 svg:title, svg:desc" },
+        { "spec": "corpus", "ref": "t19-inline-image-drawing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.clip",
+      "kind": "attribute",
+      "subject": "fo:clip",
+      "value": {
+        "parent": "style:graphic-properties",
+        "syntax": "rect(<top> <right> <bottom> <left>)",
+        "effect": "crops rendered image bounds using absolute edge insets rather than percentage fractions"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.194 fo:clip" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.viewer",
+      "kind": "behavior",
+      "subject": "draw:frame",
+      "value": "viewer excludes svg:title and svg:desc from surrounding body text extraction, sizes the frame via svg:width/svg:height, and renders the first supported draw:image",
+      "provenance": [{ "spec": "observation", "ref": "viewer-read-path:odf-frames" }],
+      "confidence": "inferred"
+    }
+  ]
+}

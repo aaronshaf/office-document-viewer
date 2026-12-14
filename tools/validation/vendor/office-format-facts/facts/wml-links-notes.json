@@ -1,0 +1,142 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-links-notes",
+  "facts": [
+    {
+      "id": "wml.hyperlink",
+      "kind": "content-model",
+      "subject": "w:hyperlink",
+      "value": {
+        "parent": "w:p",
+        "attrs": {
+          "r:id": "relationship id pointing to an external URI in document.xml.rels with TargetMode='External'",
+          "w:anchor": "optional internal bookmark name target",
+          "w:tooltip": "optional hover label"
+        },
+        "children": ["w:r", "nested run-level wrappers"]
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.22 CT_Hyperlink" },
+        { "spec": "corpus", "ref": "t17-hyperlinks-bookmarks" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.hyperlink.anchor",
+      "kind": "behavior",
+      "subject": "w:hyperlink",
+      "value": "when both r:id and w:anchor appear, resolved link target appends '#' + anchor to the external target URI; when only w:anchor is given, target is '#' + anchor within the document",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.22 hyperlink resolution" },
+        { "spec": "corpus", "ref": "t17-hyperlinks-bookmarks" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.bookmark.range",
+      "kind": "content-model",
+      "subject": ["w:bookmarkStart", "w:bookmarkEnd"],
+      "value": {
+        "attrs": {
+          "w:id": "decimal integer pairing start and end markers",
+          "w:name": "bookmark identifier on w:bookmarkStart"
+        },
+        "shape": "non-hierarchical point markers paired by w:id; spans may cross paragraph and table boundaries"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.6 CT_Bookmark, CT_MarkupRange" },
+        { "spec": "corpus", "ref": "t17-hyperlinks-bookmarks" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.bookmark.internal",
+      "kind": "behavior",
+      "subject": "w:bookmarkStart",
+      "value": "bookmark names beginning with an underscore such as _GoBack, _Toc, or _Ref represent internal editor markers rather than user-authored bookmark names",
+      "provenance": [{ "spec": "MS-OI29500", "edition": "current", "ref": "Word bookmark name conventions" }],
+      "confidence": "spec-stated",
+      "needs": "confirm hidden underscore bookmark visibility in Microsoft Word"
+    },
+    {
+      "id": "wml.footnotes.part",
+      "kind": "packaging",
+      "subject": "/word/footnotes.xml",
+      "value": {
+        "root": "w:footnotes",
+        "relationship_type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes",
+        "effect": "holds footnote block containers keyed by integer w:id"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §11.3.7, §17.11.15 Footnotes part" },
+        { "spec": "corpus", "ref": "t18-footnotes-endnotes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.endnotes.part",
+      "kind": "packaging",
+      "subject": "/word/endnotes.xml",
+      "value": {
+        "root": "w:endnotes",
+        "relationship_type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/endnotes",
+        "effect": "holds endnote block containers keyed by integer w:id"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §11.3.4, §17.11.8 Endnotes part" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.footnote.special",
+      "kind": "element-type",
+      "subject": ["w:footnote", "w:endnote"],
+      "value": {
+        "attr": "w:type",
+        "special_values": ["separator", "continuationSeparator", "continuationNotice"],
+        "typical_ids": [-1, 0],
+        "effect": "special entries supply divider graphics or rules rather than document note bodies and must be excluded from user-visible note numbering"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.11.10, §17.11.24 ST_FtnEdn" },
+        { "spec": "corpus", "ref": "t18-footnotes-endnotes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.footnote.ref",
+      "kind": "element-type",
+      "subject": ["w:footnoteReference", "w:endnoteReference"],
+      "value": {
+        "parent": "w:r",
+        "attrs": {
+          "w:id": "integer note identifier matching w:footnote or w:endnote",
+          "w:customMarkFollows": "optional on-off indicating inline mark character follows"
+        }
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.11.14, §17.11.7 CT_FtnEdnRef" },
+        { "spec": "corpus", "ref": "t18-footnotes-endnotes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.note.pr",
+      "kind": "content-model",
+      "subject": ["w:footnotePr", "w:endnotePr"],
+      "value": {
+        "locations": ["w:settings", "w:sectPr"],
+        "children": ["w:pos", "w:numFmt", "w:numStart", "w:numRestart"],
+        "restart_values": ["continuous", "eachSect", "eachPage"]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.11.12, §17.11.18 CT_FtnProps" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.linksNotes.viewer",
+      "kind": "behavior",
+      "subject": ["w:hyperlink", "w:footnoteReference", "w:endnoteReference"],
+      "value": "viewer resolves external relationship URIs and internal bookmark anchors on hyperlinks, excludes separator notes from numbering, and lays out footnote/endnote bodies outside main body paragraphs",
+      "provenance": [{ "spec": "observation", "ref": "viewer-read-path:wml-links-notes" }],
+      "confidence": "inferred"
+    }
+  ]
+}

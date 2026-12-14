@@ -1,0 +1,149 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-sections-pages",
+  "facts": [
+    {
+      "id": "wml.sectPr.placement",
+      "kind": "content-model",
+      "subject": "w:sectPr",
+      "value": {
+        "locations": [
+          "trailing child of w:body for the final (or sole) section",
+          "child of w:p/w:pPr to terminate an earlier section"
+        ],
+        "effect": "each section carries its own page geometry, margins, columns, and header/footer links"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.17 CT_SectPr" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sectPr.type",
+      "kind": "element-type",
+      "subject": "w:type",
+      "value": {
+        "parent": "w:sectPr",
+        "attr": "w:val",
+        "values": ["nextPage", "continuous", "evenPage", "oddPage", "nextColumn"],
+        "default": "nextPage"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.22 ST_SectionMark" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pgSz",
+      "kind": "attributes",
+      "subject": "w:pgSz",
+      "value": {
+        "parent": "w:sectPr",
+        "attrs": {
+          "w:w": "page width in twips",
+          "w:h": "page height in twips",
+          "w:orient": ["portrait", "landscape"]
+        },
+        "note": "producers store physical width and height already swapped when orient is landscape (e.g. w=15840, h=12240 for US Letter landscape)"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.13 CT_PageSz" },
+        { "spec": "corpus", "ref": "t13-page-layout-landscape" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pgMar",
+      "kind": "attributes",
+      "subject": "w:pgMar",
+      "value": {
+        "parent": "w:sectPr",
+        "attrs": {
+          "w:top": "top body margin in twips",
+          "w:right": "right body margin in twips",
+          "w:bottom": "bottom body margin in twips",
+          "w:left": "left body margin in twips",
+          "w:header": "distance from top physical edge to header area in twips",
+          "w:footer": "distance from bottom physical edge to footer area in twips",
+          "w:gutter": "binding gutter allowance in twips"
+        },
+        "note": "top and bottom margins bound the main text frame; header and footer offsets measure independently from physical page edges"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.11 CT_PageMar" },
+        { "spec": "corpus", "ref": "t13-page-layout-landscape" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.headerFooter.refs",
+      "kind": "content-model",
+      "subject": ["w:headerReference", "w:footerReference"],
+      "value": {
+        "parent": "w:sectPr",
+        "attrs": {
+          "w:type": ["default", "first", "even"],
+          "r:id": "relationship id resolving to word/header*.xml or word/footer*.xml"
+        }
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.10.2, §17.10.5 CT_HdrFtrRef" },
+        { "spec": "corpus", "ref": "t14-headers-footers-titlepg" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.titlePg",
+      "kind": "element-type",
+      "subject": "w:titlePg",
+      "value": {
+        "parent": "w:sectPr",
+        "type": "on-off",
+        "effect": "uses the first header and footer slots on the opening page of that section"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.10.6 CT_OnOff (w:titlePg)" },
+        { "spec": "corpus", "ref": "t14-headers-footers-titlepg" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.evenAndOddHeaders",
+      "kind": "element-type",
+      "subject": "w:evenAndOddHeaders",
+      "value": {
+        "part": "/word/settings.xml",
+        "type": "on-off",
+        "effect": "activates even-slot headers and footers on even-numbered pages document-wide; when omitted or false, even pages fall back to default"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.10.1 w:evenAndOddHeaders" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.headerFooter.inherit",
+      "kind": "behavior",
+      "subject": ["w:headerReference", "w:footerReference"],
+      "value": "when a section omits a slot (default, first, or even), viewers inherit that slot from the closest preceding section that defines it; referencing an empty header/footer part breaks inheritance",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.10 Header/Footer inheritance" }],
+      "confidence": "spec-stated",
+      "needs": "confirm empty-header inheritance break in Microsoft Word"
+    },
+    {
+      "id": "wml.cols",
+      "kind": "content-model",
+      "subject": "w:cols",
+      "value": {
+        "parent": "w:sectPr",
+        "attrs": ["w:num", "w:space", "w:equalWidth", "w:sep"],
+        "children": ["w:col"]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.4 CT_Columns" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sectPr.viewer",
+      "kind": "behavior",
+      "subject": "w:sectPr",
+      "value": "viewer builds section boxes and resolves active header/footer relationships per page parity and first-page flags before flowing body blocks",
+      "viewer_relevance": "clamp content dimensions against margins and ignore zero-area negative boxes",
+      "provenance": [{ "spec": "observation", "ref": "viewer-read-path:wml-sections" }],
+      "confidence": "inferred"
+    }
+  ]
+}

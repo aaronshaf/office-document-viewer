@@ -1,0 +1,129 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-numbering-basic",
+  "facts": [
+    {
+      "id": "wml.numbering.part",
+      "kind": "packaging",
+      "subject": "/word/numbering.xml",
+      "value": "optional package part listing abstract numbering definitions and concrete numbering instances",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §11.3.11, §17.9 Numbering Definitions part" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.abstractNum",
+      "kind": "content-model",
+      "subject": "w:abstractNum",
+      "value": {
+        "attrs": { "w:abstractNumId": "decimal identifier unique within part" },
+        "includes": ["w:lvl", "w:multiLevelType", "w:nsid", "w:tmpl"]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9 CT_AbstractNum" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.lvl.index",
+      "kind": "attribute",
+      "subject": "w:lvl",
+      "value": {
+        "attr": "w:ilvl",
+        "type": "0-based level index",
+        "max_typical": 8
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9 CT_Lvl/@w:ilvl" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.num.instance",
+      "kind": "content-model",
+      "subject": "w:num",
+      "value": {
+        "attrs": { "w:numId": "decimal identifier referenced from w:numId on paragraphs" },
+        "includes": ["w:abstractNumId", "w:lvlOverride"]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9 CT_Num" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.p.numPr",
+      "kind": "content-model",
+      "subject": "w:numPr",
+      "value": {
+        "parent": "w:pPr",
+        "children": [
+          { "name": "w:ilvl", "min": 0, "max": 1 },
+          { "name": "w:numId", "min": 0, "max": 1 }
+        ],
+        "effect": "selects numbering instance and level for the paragraph"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9 CT_NumPr" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.lvlOverride",
+      "kind": "content-model",
+      "subject": "w:lvlOverride",
+      "value": {
+        "parent": "w:num",
+        "attrs": { "w:ilvl": "level being overridden" },
+        "includes": ["w:startOverride", "w:lvl"]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9 CT_NumLvl" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.lvl.start",
+      "kind": "attribute",
+      "subject": "w:start",
+      "value": {
+        "parent": "w:lvl",
+        "attr": "w:val",
+        "type": "integer (commonly >= 0; omitted w:start defaults to 0 per ECMA-376 Part 1 §17.9.25 and LibreOffice observation)",
+        "effect": "first displayed value at this level unless overridden"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9.25 CT_DecimalNumber (w:start)" },
+        { "spec": "observation", "ref": "libreoffice-fodt-omitted-start-0" }
+      ],
+      "confidence": "observed-in-LibreOffice",
+      "needs": "confirm omitted w:start default in Microsoft Word"
+    },
+    {
+      "id": "wml.lvlRestart",
+      "kind": "element-type",
+      "subject": "w:lvlRestart",
+      "value": {
+        "parent": "w:lvl",
+        "attr": "w:val",
+        "type": "integer 0..9 (1-based level number or 0)",
+        "effect": "on level L (w:lvl), w:val is a 1-based level number (1..9) whose occurrence restarts this level L, or 0 to disable automatic restart"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9 CT_DecimalNumber (w:lvlRestart)" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.numRestart",
+      "kind": "element-type",
+      "subject": "w:numRestart",
+      "value": {
+        "parent": ["w:footnotePr", "w:endnotePr"],
+        "attr": "w:val",
+        "values": ["continuous", "eachSect", "eachPage"],
+        "effect": "controls footnote or endnote numbering reset at section or page boundaries; does not belong to w:pPr/w:numPr"
+      },
+      "note": "list numbering restarts instead use w:lvlOverride/w:startOverride or w:lvlRestart",
+      "viewer_relevance": "do not expect w:numRestart in w:pPr/w:numPr; use w:lvlOverride/w:startOverride or w:lvlRestart for list restarts",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.11 CT_NumRestart, ST_RestartNumber" }],
+      "confidence": "spec-stated",
+      "needs": "confirm footnote/endnote boundary restart behavior in Microsoft Word"
+    },
+    {
+      "id": "wml.numbering.viewer",
+      "kind": "behavior",
+      "subject": "w:numPr",
+      "value": "viewer resolves numId to abstractNum, applies lvlOverride replacements, then reads w:lvl for level format; counters advance per list instance key (numId, ilvl stack)",
+      "provenance": [{ "spec": "observation", "ref": "viewer-read-path:wml-numbering" }],
+      "confidence": "inferred"
+    }
+  ]
+}

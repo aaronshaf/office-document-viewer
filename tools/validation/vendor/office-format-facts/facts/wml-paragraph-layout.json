@@ -1,0 +1,156 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-paragraph-layout",
+  "facts": [
+    {
+      "id": "wml.pPr.jc",
+      "kind": "element-type",
+      "subject": "w:jc",
+      "value": {
+        "parent": "w:pPr",
+        "attr": "w:val",
+        "values": ["start", "center", "end", "both", "distribute", "left", "right"],
+        "effect": "both means full line justification (except last line); start and end follow paragraph base direction"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.13 ST_Jc" },
+        { "spec": "corpus", "ref": "t15-paragraph-indents-spacing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.ind",
+      "kind": "attributes",
+      "subject": "w:ind",
+      "value": {
+        "parent": "w:pPr",
+        "attrs": {
+          "w:left": "left indent in twips (legacy physical)",
+          "w:right": "right indent in twips (legacy physical)",
+          "w:start": "leading-edge indent in twips",
+          "w:end": "trailing-edge indent in twips",
+          "w:firstLine": "additional first-line indent in twips",
+          "w:hanging": "first-line outdent subtracted from left/start indent in twips"
+        },
+        "rule": "when w:hanging is positive it overrides w:firstLine and places line 1 at (left - hanging)"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.12 CT_Ind" },
+        { "spec": "corpus", "ref": "t15-paragraph-indents-spacing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.spacing.beforeAfter",
+      "kind": "attributes",
+      "subject": "w:spacing",
+      "value": {
+        "parent": "w:pPr",
+        "attrs": ["w:before", "w:after", "w:beforeAutospacing", "w:afterAutospacing"],
+        "unit": "twips for w:before and w:after"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.33 CT_Spacing" },
+        { "spec": "corpus", "ref": "t15-paragraph-indents-spacing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.spacing.collapse",
+      "kind": "behavior",
+      "subject": ["w:spacing", "w:contextualSpacing"],
+      "value": "vertical spacing between consecutive paragraphs collapses to max(prev.after, curr.before); w:contextualSpacing drops spacing between adjacent paragraphs sharing the same paragraph style",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.9, §17.3.1.33" }],
+      "confidence": "spec-stated",
+      "needs": "confirm contextualSpacing with borders in Microsoft Word"
+    },
+    {
+      "id": "wml.pPr.spacing.line",
+      "kind": "behavior",
+      "subject": "w:spacing",
+      "value": {
+        "attrs": {
+          "w:line": "line height magnitude",
+          "w:lineRule": ["auto", "exact", "atLeast"]
+        },
+        "default_rule": "auto",
+        "units": "when lineRule is auto, w:line is in 240ths of a single line (240 = 100%, 360 = 150%); when exact or atLeast, w:line is in twips"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.33 ST_LineSpacingRule" },
+        { "spec": "corpus", "ref": "t15-paragraph-indents-spacing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.keepNext",
+      "kind": "element-type",
+      "subject": "w:keepNext",
+      "value": {
+        "parent": "w:pPr",
+        "type": "on-off",
+        "effect": "prevents a page break between this paragraph and the next block"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.14 w:keepNext" },
+        { "spec": "corpus", "ref": "t16-page-break-keep" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.keepLines",
+      "kind": "element-type",
+      "subject": "w:keepLines",
+      "value": {
+        "parent": "w:pPr",
+        "type": "on-off",
+        "effect": "prevents splitting lines of this paragraph across a page boundary when the whole paragraph fits on one page"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.15 w:keepLines" },
+        { "spec": "corpus", "ref": "t16-page-break-keep" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.pageBreakBefore",
+      "kind": "element-type",
+      "subject": "w:pageBreakBefore",
+      "value": {
+        "parent": "w:pPr",
+        "type": "on-off",
+        "effect": "places this paragraph at the top of a new page before rendering its first line"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.23 w:pageBreakBefore" },
+        { "spec": "corpus", "ref": "t16-page-break-keep" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.r.br.page",
+      "kind": "element-type",
+      "subject": "w:br",
+      "value": {
+        "parent": "w:r",
+        "attr": "w:type",
+        "values": ["page", "column", "textWrapping"],
+        "effect": "page and column force pagination transitions mid-paragraph; omitted type means line break"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.1 CT_Br" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.bidi",
+      "kind": "element-type",
+      "subject": "w:bidi",
+      "value": {
+        "parent": "w:pPr",
+        "type": "on-off",
+        "effect": "sets right-to-left base paragraph direction and flips logical start/end alignment and indents"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.6 w:bidi" }],
+      "confidence": "spec-stated"
+    }
+  ]
+}

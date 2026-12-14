@@ -1,7 +1,14 @@
 import { NS } from '../../xml/namespaces.js';
 import { childElements, findDescendant, getAttr, type XmlElement } from '../../xml/parser.js';
 import { emuToPt } from '../ooxml/units.js';
-import { applyDrawingColorTransforms, normalizeHex, type Theme } from '../ooxml/theme.js';
+import {
+  dmlResolvedToCss,
+  firstDmlColorEl,
+  normalizeHex,
+  resolveDmlColor,
+  resolveDmlFill,
+  type Theme,
+} from '../ooxml/theme.js';
 
 export const PML_NS = 'http://schemas.openxmlformats.org/presentationml/2006/main';
 
@@ -9,9 +16,12 @@ export interface ShapeAppearance {
   readonly fill?: string;
   readonly stroke?: string;
   readonly svgPath?: string;
+  readonly svgViewBox?: string;
   readonly strokeWidthPt?: number;
   readonly strokeDash?: 'solid' | 'dashed' | 'dotted';
   readonly fillGradient?: string;
+  readonly fillOpacity?: number;
+  readonly shadowCss?: string;
 }
 
 /** Logical color name (`bg1`, `tx1`, …) → theme slot (`lt1`, `dk1`, `accent1`, …) from `p:clrMap`. */
@@ -30,57 +40,35 @@ function safeCssColor(v: string): string | undefined {
   return /^rgba\(\d{1,3}, \d{1,3}, \d{1,3}, (?:0|1|0?\.\d{1,3})\)$/.test(v) ? v : undefined;
 }
 
-/** Resolves the first DrawingML color child (`srgbClr`/`schemeClr`/`sysClr`) of `holder` to a CSS color. */
+/** Resolves the first DrawingML color child of `holder` to a CSS color. */
 export function parseColorChild(
   holder: XmlElement | undefined,
   theme: Theme | undefined,
   colorMap?: ColorMap,
+  phClrHex?: string,
 ): string | undefined {
   if (holder === undefined) return undefined;
-  const srgb = childElements(holder, NS.a, 'srgbClr')[0];
-  if (srgb !== undefined) {
-    const hex = normalizeHex(getAttr(srgb, null, 'val'));
-    return hex !== undefined ? safeCssColor(applyDrawingColorTransforms(hex, srgb)) : undefined;
+  const colorEl = firstDmlColorEl(holder);
+  if (colorEl === undefined) return undefined;
+  let ph = phClrHex;
+  if (colorEl.localName === 'schemeClr' && getAttr(colorEl, null, 'val') === 'phClr' && ph === undefined) {
+    ph = resolveSchemeHex(getAttr(holder, null, 'val'), theme, colorMap);
   }
-  const sys = childElements(holder, NS.a, 'sysClr')[0];
-  if (sys !== undefined) {
-    const hex = normalizeHex(getAttr(sys, null, 'lastClr'));
-    return hex !== undefined ? safeCssColor(applyDrawingColorTransforms(hex, sys)) : undefined;
-  }
-  const scheme = childElements(holder, NS.a, 'schemeClr')[0];
-  if (scheme !== undefined) {
-    const hex = resolveSchemeHex(getAttr(scheme, null, 'val'), theme, colorMap);
-    if (hex === undefined) return undefined;
-    return safeCssColor(applyDrawingColorTransforms(hex, scheme));
-  }
-  return undefined;
+  const resolved = resolveDmlColor(colorEl, theme, ph, colorMap);
+  if (resolved === undefined) return undefined;
+  return safeCssColor(dmlResolvedToCss(resolved));
 }
 
-/** `a:gradFill` child of `parent` → safe CSS `linear-gradient(...)`, or `undefined` (needs ≥ 2 resolvable stops). */
+/** `a:gradFill` child of `parent` → safe CSS gradient, or `undefined` (needs ≥ 2 resolvable stops). */
 export function parseGradientFill(
   parent: XmlElement | undefined,
   theme: Theme | undefined,
   colorMap?: ColorMap,
+  phClrHex?: string,
 ): string | undefined {
-  const grad = parent === undefined ? undefined : childElements(parent, NS.a, 'gradFill')[0];
-  if (grad === undefined) return undefined;
-  const lst = childElements(grad, NS.a, 'gsLst')[0];
-  if (lst === undefined) return undefined;
-  const stops: { pos: number; color: string }[] = [];
-  for (const gs of childElements(lst, NS.a, 'gs')) {
-    const color = parseColorChild(gs, theme, colorMap);
-    const pos = Number(getAttr(gs, null, 'pos'));
-    if (color === undefined || !Number.isFinite(pos)) continue;
-    stops.push({ pos: Math.max(0, Math.min(100, pos / 1000)), color });
-  }
-  if (stops.length < 2) return undefined;
-  stops.sort((x, y) => x.pos - y.pos);
-  const lin = childElements(grad, NS.a, 'lin')[0];
-  const ang = Number(getAttr(lin, null, 'ang'));
-  // OOXML 0° = left→right, clockwise; CSS 90deg = left→right.
-  const deg = (((Number.isFinite(ang) ? ang / 60_000 : 0) + 90) % 360 + 360) % 360;
-  const list = stops.map((st) => `${st.color} ${Number(st.pos.toFixed(2))}%`).join(', ');
-  return `linear-gradient(${Number(deg.toFixed(2))}deg, ${list})`;
+  if (parent === undefined) return undefined;
+  const fill = resolveDmlFill(parent, theme, phClrHex, colorMap);
+  return fill?.fillGradient;
 }
 
 /** Resolves a DrawingML `a:solidFill` that is a direct child of `parent` to a CSS color. */
@@ -88,9 +76,12 @@ export function parseSolidFill(
   parent: XmlElement | undefined,
   theme: Theme | undefined,
   colorMap?: ColorMap,
+  phClrHex?: string,
 ): string | undefined {
-  const solid = parent === undefined ? undefined : childElements(parent, NS.a, 'solidFill')[0];
-  return parseColorChild(solid, theme, colorMap);
+  if (parent === undefined) return undefined;
+  const fill = resolveDmlFill(parent, theme, phClrHex, colorMap);
+  if (fill?.explicitNone === true) return undefined;
+  return fill?.fill;
 }
 
 function resolveSchemeHex(name: string | undefined, theme: Theme | undefined, colorMap: ColorMap | undefined): string | undefined {
@@ -205,29 +196,203 @@ export function presetGeomToPath(prst: string, widthPt: number, heightPt: number
   }
 }
 
+function ptOf(raw: number, pathSize: number | undefined, boxPt: number): number {
+  if (pathSize !== undefined && pathSize > 0) return (raw / pathSize) * boxPt;
+  return emuToPt(raw);
+}
+
+function pathPoint(pt: XmlElement | undefined, pathW: number | undefined, pathH: number | undefined, boxW: number, boxH: number): { x: number; y: number } {
+  const x = Number(getAttr(pt, null, 'x'));
+  const y = Number(getAttr(pt, null, 'y'));
+  return {
+    x: Number.isFinite(x) ? ptOf(x, pathW, boxW) : 0,
+    y: Number.isFinite(y) ? ptOf(y, pathH, boxH) : 0,
+  };
+}
+
+/** `a:custGeom/a:pathLst` → SVG path in shape-local pt coordinates. */
+export function custGeomToPath(
+  custGeom: XmlElement | undefined,
+  widthPt: number,
+  heightPt: number,
+): { svgPath: string; svgViewBox?: string } | undefined {
+  if (custGeom === undefined) return undefined;
+  const pathLst = childElements(custGeom, NS.a, 'pathLst')[0];
+  if (pathLst === undefined) return undefined;
+  const paths = childElements(pathLst, NS.a, 'path');
+  if (paths.length === 0) return undefined;
+  let d = '';
+  let minX = 0;
+  let minY = 0;
+  let maxX = widthPt;
+  let maxY = heightPt;
+  const touch = (x: number, y: number): void => {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  };
+  for (const path of paths) {
+    const pathWraw = Number(getAttr(path, null, 'w'));
+    const pathHraw = Number(getAttr(path, null, 'h'));
+    const pathW = Number.isFinite(pathWraw) && pathWraw > 0 ? pathWraw : undefined;
+    const pathH = Number.isFinite(pathHraw) && pathHraw > 0 ? pathHraw : undefined;
+    let cx = 0;
+    let cy = 0;
+    for (const cmd of childElements(path, NS.a)) {
+      switch (cmd.localName) {
+        case 'moveTo': {
+          const p = pathPoint(childElements(cmd, NS.a, 'pt')[0], pathW, pathH, widthPt, heightPt);
+          cx = p.x;
+          cy = p.y;
+          touch(cx, cy);
+          d += `M ${cx} ${cy} `;
+          break;
+        }
+        case 'lnTo': {
+          const p = pathPoint(childElements(cmd, NS.a, 'pt')[0], pathW, pathH, widthPt, heightPt);
+          cx = p.x;
+          cy = p.y;
+          touch(cx, cy);
+          d += `L ${cx} ${cy} `;
+          break;
+        }
+        case 'cubicBezTo': {
+          const pts = childElements(cmd, NS.a, 'pt');
+          if (pts.length < 3) break;
+          const p1 = pathPoint(pts[0], pathW, pathH, widthPt, heightPt);
+          const p2 = pathPoint(pts[1], pathW, pathH, widthPt, heightPt);
+          const p3 = pathPoint(pts[2], pathW, pathH, widthPt, heightPt);
+          touch(p1.x, p1.y);
+          touch(p2.x, p2.y);
+          cx = p3.x;
+          cy = p3.y;
+          touch(cx, cy);
+          d += `C ${p1.x} ${p1.y} ${p2.x} ${p2.y} ${cx} ${cy} `;
+          break;
+        }
+        case 'quadBezTo': {
+          const pts = childElements(cmd, NS.a, 'pt');
+          if (pts.length < 2) break;
+          const p1 = pathPoint(pts[0], pathW, pathH, widthPt, heightPt);
+          const p2 = pathPoint(pts[1], pathW, pathH, widthPt, heightPt);
+          touch(p1.x, p1.y);
+          cx = p2.x;
+          cy = p2.y;
+          touch(cx, cy);
+          d += `Q ${p1.x} ${p1.y} ${cx} ${cy} `;
+          break;
+        }
+        case 'arcTo': {
+          const wR = Number(getAttr(cmd, null, 'wR'));
+          const hR = Number(getAttr(cmd, null, 'hR'));
+          const stAng = Number(getAttr(cmd, null, 'stAng'));
+          const swAng = Number(getAttr(cmd, null, 'swAng'));
+          const rx = ptOf(Number.isFinite(wR) ? wR : 0, pathW, widthPt) / 2;
+          const ry = ptOf(Number.isFinite(hR) ? hR : 0, pathH, heightPt) / 2;
+          const sweep = Number.isFinite(swAng) ? swAng / 60_000 : 0;
+          const large = Math.abs(sweep) > 180 ? 1 : 0;
+          const rad0 = ((Number.isFinite(stAng) ? stAng : 0) / 60_000) * (Math.PI / 180);
+          const rad1 = rad0 + sweep * (Math.PI / 180);
+          const ex = cx + rx * Math.cos(rad1);
+          const ey = cy + ry * Math.sin(rad1);
+          cx = ex;
+          cy = ey;
+          touch(cx, cy);
+          d += `A ${Math.max(rx, 0.01)} ${Math.max(ry, 0.01)} 0 ${large} ${sweep >= 0 ? 1 : 0} ${cx} ${cy} `;
+          break;
+        }
+        case 'close':
+          d += 'Z ';
+          break;
+        default:
+          break;
+      }
+    }
+  }
+  const trimmed = d.trim();
+  if (trimmed === '') return undefined;
+  const vbW = Math.max(maxX - minX, 0.01);
+  const vbH = Math.max(maxY - minY, 0.01);
+  return {
+    svgPath: trimmed,
+    svgViewBox: `${minX} ${minY} ${vbW} ${vbH}`,
+  };
+}
+
+function shadowPx(emu: number): number {
+  return Number((emuToPt(emu) * (96 / 72)).toFixed(2));
+}
+
+/** `a:effectLst` → safe CSS `drop-shadow(...)`. */
+export function parseEffectLst(spPr: XmlElement | undefined, theme: Theme | undefined, colorMap?: ColorMap): string | undefined {
+  const effects = spPr === undefined ? undefined : childElements(spPr, NS.a, 'effectLst')[0];
+  if (effects === undefined) return undefined;
+  const parts: string[] = [];
+  const addShadow = (
+    el: XmlElement,
+    inner: boolean,
+    distAttr = 'dist',
+    blurAttr: 'blurRad' | 'rad' = 'blurRad',
+  ): void => {
+    const dist = Number(getAttr(el, null, distAttr));
+    const blur = Number(getAttr(el, null, blurAttr));
+    const dir = Number(getAttr(el, null, 'dir'));
+    const color = parseColorChild(el, theme, colorMap);
+    if (color === undefined) return;
+    const d = Number.isFinite(dist) ? shadowPx(dist) : 0;
+    const b = Number.isFinite(blur) ? shadowPx(blur) : 0;
+    const ang = Number.isFinite(dir) ? (dir / 60_000) * (Math.PI / 180) : 0;
+    const ox = Number((d * Math.cos(ang)).toFixed(2));
+    const oy = Number((d * Math.sin(ang)).toFixed(2));
+    const prefix = inner ? 'inset ' : '';
+    parts.push(`drop-shadow(${prefix}${ox}px ${oy}px ${b}px ${color})`);
+  };
+  const outer = childElements(effects, NS.a, 'outerShdw')[0];
+  if (outer !== undefined) addShadow(outer, false);
+  const inner = childElements(effects, NS.a, 'innerShdw')[0];
+  if (inner !== undefined) addShadow(inner, true);
+  const glow = childElements(effects, NS.a, 'glow')[0];
+  if (glow !== undefined) addShadow(glow, false, 'dist', 'rad');
+  const soft = childElements(effects, NS.a, 'softEdge')[0];
+  if (soft !== undefined) {
+    const rad = Number(getAttr(soft, null, 'rad'));
+    if (Number.isFinite(rad) && rad > 0) parts.push(`drop-shadow(0 0 ${shadowPx(rad)}px rgba(0,0,0,0.25))`);
+  }
+  return parts.length === 0 ? undefined : parts.join(' ');
+}
+
 export function parseShapeAppearance(
   spPr: XmlElement | undefined,
   theme: Theme | undefined,
   colorMap?: ColorMap,
+  phClrHex?: string,
 ): ShapeAppearance {
   if (spPr === undefined) return {};
   const prstGeom = findDescendant(spPr, NS.a, 'prstGeom');
+  const custGeom = findDescendant(spPr, NS.a, 'custGeom');
   const prst = getAttr(prstGeom, null, 'prst');
-  const fill = parseSolidFill(spPr, theme, colorMap);
+  const fillInfo = resolveDmlFill(spPr, theme, phClrHex, colorMap);
+  const fill = fillInfo?.explicitNone === true ? undefined : fillInfo?.fill;
   const stroke = parseLineStroke(spPr, theme, colorMap);
-  const fillGradient = parseGradientFill(spPr, theme, colorMap);
+  const fillGradient = fillInfo?.fillGradient ?? parseGradientFill(spPr, theme, colorMap, phClrHex);
   const line = parseLineStyle(spPr);
   const ext = findDescendant(spPr, NS.a, 'ext');
   const cx = Number(getAttr(ext, null, 'cx'));
   const cy = Number(getAttr(ext, null, 'cy'));
   const w = Number.isFinite(cx) && cx > 0 ? emuToPt(cx) : 1;
   const h = Number.isFinite(cy) && cy > 0 ? emuToPt(cy) : 1;
-  const svgPath = prst !== undefined ? presetGeomToPath(prst, w, h, prstGeom) : undefined;
+  const custom = custGeomToPath(custGeom, w, h);
+  const svgPath = custom?.svgPath ?? (prst !== undefined ? presetGeomToPath(prst, w, h, prstGeom) : undefined);
+  const shadowCss = parseEffectLst(spPr, theme, colorMap);
   return {
     ...(fill !== undefined ? { fill } : {}),
     ...(stroke !== undefined ? { stroke } : {}),
     ...(svgPath !== undefined ? { svgPath } : {}),
+    ...(custom?.svgViewBox !== undefined ? { svgViewBox: custom.svgViewBox } : {}),
     ...(fillGradient !== undefined ? { fillGradient } : {}),
+    ...(fillInfo?.fillOpacity !== undefined ? { fillOpacity: fillInfo.fillOpacity } : {}),
+    ...(shadowCss !== undefined ? { shadowCss } : {}),
     ...line,
   };
 }
@@ -345,6 +510,23 @@ export function transformRectEmu(
   };
 }
 
+/** Composes nested `p:grpSp` transforms inside-out into slide space. */
+export function composeGroupTransforms(outer: GroupTransformEmu | undefined, inner: GroupTransformEmu): GroupTransformEmu {
+  if (outer === undefined) return inner;
+  const box = transformRectEmu(inner.x, inner.y, inner.w, inner.h, outer);
+  const ch = transformRectEmu(inner.chX, inner.chY, inner.chW, inner.chH, outer);
+  return {
+    x: box.x,
+    y: box.y,
+    w: box.cx,
+    h: box.cy,
+    chX: ch.x,
+    chY: ch.y,
+    chW: ch.cx,
+    chH: ch.cy,
+  };
+}
+
 export function readGroupTransformEmu(grpSpPr: XmlElement | undefined): GroupTransformEmu {
   const xfrm = grpSpPr === undefined ? undefined : findDescendant(grpSpPr, NS.a, 'xfrm');
   const off = xfrm === undefined ? undefined : findDescendant(xfrm, NS.a, 'off');
@@ -368,22 +550,39 @@ export function readGroupTransformEmu(grpSpPr: XmlElement | undefined): GroupTra
 }
 
 export function applyGroupToXfrm(
-  xfrm: { xPt: number; yPt: number; widthPt: number; heightPt: number; rotationDeg?: number },
+  xfrm: { xPt: number; yPt: number; widthPt: number; heightPt: number; rotationDeg?: number; flipH?: boolean; flipV?: boolean },
   group: GroupTransformEmu | undefined,
-): { xPt: number; yPt: number; widthPt: number; heightPt: number; rotationDeg?: number } {
-  if (group === undefined) return xfrm;
-  const rect = transformRectEmu(
-    Math.round(xfrm.xPt * 12700),
-    Math.round(xfrm.yPt * 12700),
-    Math.round(xfrm.widthPt * 12700),
-    Math.round(xfrm.heightPt * 12700),
-    group,
-  );
-  return {
-    xPt: emuToPt(rect.x),
-    yPt: emuToPt(rect.y),
-    widthPt: emuToPt(rect.cx),
-    heightPt: emuToPt(rect.cy),
-    ...(xfrm.rotationDeg !== undefined ? { rotationDeg: xfrm.rotationDeg } : {}),
-  };
+  groupXfrm?: PartialXfrm,
+): { xPt: number; yPt: number; widthPt: number; heightPt: number; rotationDeg?: number; flipH?: boolean; flipV?: boolean } {
+  let out = xfrm;
+  if (group !== undefined) {
+    const rect = transformRectEmu(
+      Math.round(out.xPt * 12700),
+      Math.round(out.yPt * 12700),
+      Math.round(out.widthPt * 12700),
+      Math.round(out.heightPt * 12700),
+      group,
+    );
+    out = {
+      xPt: emuToPt(rect.x),
+      yPt: emuToPt(rect.y),
+      widthPt: emuToPt(rect.cx),
+      heightPt: emuToPt(rect.cy),
+      ...(out.rotationDeg !== undefined ? { rotationDeg: out.rotationDeg } : {}),
+      ...(out.flipH === true ? { flipH: true } : {}),
+      ...(out.flipV === true ? { flipV: true } : {}),
+    };
+  }
+  if (groupXfrm !== undefined) {
+    const rot = (out.rotationDeg ?? 0) + (groupXfrm.rotationDeg ?? 0);
+    const flipH = (out.flipH === true) !== (groupXfrm.flipH === true) ? true : undefined;
+    const flipV = (out.flipV === true) !== (groupXfrm.flipV === true) ? true : undefined;
+    out = {
+      ...out,
+      ...(rot !== 0 ? { rotationDeg: rot } : {}),
+      ...(flipH === true ? { flipH: true } : {}),
+      ...(flipV === true ? { flipV: true } : {}),
+    };
+  }
+  return out;
 }

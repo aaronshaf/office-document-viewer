@@ -1,0 +1,146 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "opc-security-encryption",
+  "facts": [
+    {
+      "id": "opc.security.oleEncryption",
+      "kind": "packaging",
+      "subject": ["EncryptionInfo", "EncryptedPackage", "OLE Compound File"],
+      "value": "encrypted OOXML containers wrap EncryptionInfo and EncryptedPackage streams inside an OLE Compound File rather than exposing a plaintext ZIP central directory",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.1 Compound File Container, §2.3 Standard/Agile Encryption" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 OPC" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.security.zipTraversal",
+      "kind": "invariant",
+      "subject": ["ZIP entry path", "Target"],
+      "value": "ZIP readers and OPC relationship resolvers must reject empty names, leading '/', backslashes '\\', and any '.' or '..' segment before opening or extracting files",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §9.1.1 Part Name Syntax" },
+        { "spec": "corpus", "ref": "alloy-traversal-part.docx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.security.externalRels",
+      "kind": "behavior",
+      "subject": "Relationship/@TargetMode='External'",
+      "value": "external hyperlink, subdocument, image, and attached-template targets must default to blocked against automatic network or UNC fetches without explicit user opt-in",
+      "needs": "confirm enterprise Trust Center ExternalContent behavior in Microsoft Word and Excel",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §9.3.2.2 TargetMode" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.security.macros",
+      "kind": "packaging",
+      "subject": ["vbaProject.bin", "macroEnabled content type"],
+      "value": "VBA binary project parts and macro-enabled main part overrides carry executable automation code that read-only viewers never evaluate",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.10 VBA Project Part" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.security.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "detect OLE CFBF header bytes before invoking ZIP decompression to report encrypted OOXML files cleanly",
+        "reject ZIP entry names containing backslashes, leading slashes, empty segments, or '.' / '..' traversal",
+        "disable network/UNC resolution for TargetMode='External' relationships unless explicitly enabled"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §9.1.1, §9.3.2.2" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "opc.security.cfbAgileVsStandard",
+      "kind": "packaging",
+      "subject": ["EncryptionInfo", "EncryptedPackage"],
+      "value": {
+        "cfbf_magic_hex": "D0CF11E0A1B11AE1",
+        "package_size_prefix": "8-byte uint64 LE plaintext size prefix",
+        "standard_header": "VersionMinor 2 binary AES-ECB SHA-1",
+        "extensible_header": "VersionMinor 3 custom extensible XML header",
+        "agile_header": "Version 4.4 XML Agile AES-CBC"
+      },
+      "provenance": [{ "spec": "MS-OFFCRYPTO", "ref": "§2.1.4 Version, §2.3.4.5 Standard Encryption, §2.3.4.10 Agile Encryption" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.security.wmlProtection",
+      "kind": "attributes",
+      "subject": ["w:documentProtection", "w:writeProtection"],
+      "value": {
+        "part": "/word/settings.xml",
+        "edit_modes": ["none", "readOnly", "comments", "trackedChanges", "forms"],
+        "enforcement_gate": "active only when @w:enforcement is true",
+        "verifier_attrs": ["w:cryptAlgorithmSid", "w:cryptSpinCount", "w:hash", "w:salt"],
+        "write_hint": "w:writeProtection/@w:recommended requests read-only editor mode",
+        "confidentiality": "none; ZIP XML remains plaintext"
+      },
+      "viewer_relevance": "render directly without prompting for editing password",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.29 documentProtection, §17.15.1.93 writeProtection" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.security.xmlDigitalSignatures",
+      "kind": "packaging",
+      "subject": ["/_xmlsignatures/origin.sigs", "/_xmlsignatures/sig*.xml"],
+      "value": {
+        "origin_part": "/_xmlsignatures/origin.sigs",
+        "origin_rel_suffix": "/digital-signature/origin from /_rels/.rels",
+        "sig_rel_suffix": "/digital-signature/signature from origin.sigs.rels",
+        "format": "W3C XML-DSig over parts and rels",
+        "viewer_rule": "non-visual metadata; ignore for layout"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §13.2 Digital Signature Parts and Relationships" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.security.macroContentTypes",
+      "kind": "value-space",
+      "subject": [".docm", ".xlsm", ".pptm", "vbaProject.bin", "vbaData.xml"],
+      "value": {
+        "mime_prefix": "application/vnd.",
+        "docm_main_suffix": "ms-word.document.macroEnabled.main+xml",
+        "xlsm_main_suffix": "ms-excel.sheet.macroEnabled.main+xml",
+        "pptm_main_suffix": "ms-powerpoint.presentation.macroEnabled.main+xml",
+        "vba_project_suffix": "ms-office.vbaProject (OLE CFBF vbaProject.bin)",
+        "companions": ["vbaData.xml", "vbaProjectSignature.bin"],
+        "viewer_rule": "render main XML normally; skip vbaProject.bin"
+      },
+      "provenance": [
+        { "spec": "MS-DOCX", "edition": "current", "ref": "§2.1 Content Types and VBA Project Part" },
+        { "spec": "MS-XLSX", "edition": "current", "ref": "§2.1 Macro-Enabled Workbook Content Types" },
+        { "spec": "MS-PPTX", "edition": "current", "ref": "§2.1 Macro-Enabled Presentation Content Types" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.security.ddeAndFieldVectors",
+      "kind": "invariant",
+      "subject": ["DDE", "DDEAUTO", "INCLUDEPICTURE", "INCLUDETEXT", "ddeLink", "oleLink"],
+      "value": {
+        "wml_fields": ["DDE", "DDEAUTO", "INCLUDETEXT", "INCLUDEPICTURE", "LINK", "DATABASE"],
+        "sml_elements": ["ddeLink", "oleLink", "externalBook", "WEBSERVICE()"],
+        "viewer_policy": "never invoke DDE/COM; render cached values"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.5 Field Definitions, §18.14 Supplementary Workbook Data" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.security.externalVectorsAndXmlSafety",
+      "kind": "invariant",
+      "subject": ["w:attachedTemplate", "w:subDoc", "a:blip/@r:link", "XML DTD"],
+      "value": {
+        "silent_fetch_rels": ["attachedTemplate", "subDocument", "frame", "a:blip/@r:link", "externalLinkPath"],
+        "hyperlink_clicks": "allow explicit clicks only on safe schemes",
+        "xml_entities": "forbid DOCTYPE and external entity expansion (XXE)",
+        "zip_quotas": "bound decompressed stream bytes and expansion ratios"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §9.3.2.2 TargetMode, Part 1 §17.15.1.6 attachedTemplate" }],
+      "confidence": "spec-stated"
+    }
+  ]
+}

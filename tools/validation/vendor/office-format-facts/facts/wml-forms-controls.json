@@ -1,0 +1,89 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-forms-controls",
+  "facts": [
+    {
+      "id": "wml.ffData.legacyFields",
+      "kind": "content-model",
+      "subject": ["w:fldChar/w:ffData", "FORMTEXT", "FORMCHECKBOX", "FORMDROPDOWN"],
+      "value": {
+        "container": "w:fldChar[@w:fldCharType='begin']/w:ffData",
+        "common_attrs": ["w:name", "w:enabled (default true)", "w:calcOnExit (default false)"],
+        "controls": ["w:textInput", "w:checkBox", "w:ddList"]
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.17 w:ffData" },
+        { "spec": "corpus", "ref": "t29-form-controls" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.ffData.checkBoxState",
+      "kind": "behavior",
+      "subject": ["w:checkBox/w:checked", "w:checkBox/w:default"],
+      "value": "explicit w:checked overrides w:default; when both are omitted, a legacy checkbox evaluates to unchecked (false)",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.8 w:checkBox" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.ffData.ddListIndex",
+      "kind": "behavior",
+      "subject": ["w:ddList/w:result", "w:ddList/w:default", "w:ddList/w:listEntry"],
+      "value": "w:result/@w:val overrides w:default/@w:val (default 0) as a zero-based index into ordered w:listEntry/@w:val items; out-of-bounds resolves to none",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.12 w:ddList" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sdt.controls",
+      "kind": "value-space",
+      "subject": ["w:sdtPr/w:text", "w:sdtPr/w:dropDownList", "w:sdtPr/w:comboBox", "w:sdtPr/w:date", "w14:checkbox"],
+      "value": {
+        "controls": ["text", "dropDownList", "comboBox", "date", "w14:checkbox"],
+        "list_item_attrs": ["w:displayText", "w:value"],
+        "w14_extension": "checkbox element uses the w14 Word 2010 namespace prefix"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.5.2 Structured Document Tags" },
+        { "spec": "MS-DOCX", "ref": "§2.5.1 CT_SdtCheckbox" },
+        { "spec": "corpus", "ref": "t29-form-controls" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sdt.uniqueId",
+      "kind": "invariant",
+      "subject": "w:sdtPr/w:id/@w:val",
+      "value": "each content control w:sdtPr/w:id/@w:val must be a unique positive 32-bit integer within the document",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.5.2.18 w:id" },
+        { "spec": "corpus", "ref": "alloy-dup-sdt-id.docx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sdt.locking",
+      "kind": "value-space",
+      "subject": ["w:sdtPr/w:lock", "w:sdtPr/w:showingPlcHdr"],
+      "value": {
+        "count": 4,
+        "lock_modes": ["sdtLocked", "contentLocked", "sdtContentLocked", "unlocked"],
+        "placeholder_flag": "w:showingPlcHdr marks w:sdtContent as prompt text rather than entered data"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.5.2.23, §17.5.2.39" }],
+      "confidence": "spec-stated",
+      "needs": "confirm w14:checkbox glyph fallback and showingPlcHdr styling precedence in Microsoft Word"
+    },
+    {
+      "id": "wml.formsControls.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "resolve legacy form control values from w:ffData before falling back to field result runs",
+        "evaluate w:checked ahead of w:default on legacy checkboxes and bounds-check w:ddList indices",
+        "track w:sdtPr/@lock modes cleanly when rendering or validating editable content controls"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.5.2, §17.16" }],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,135 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-drawings-images",
+  "facts": [
+    {
+      "id": "wml.drawing.root",
+      "kind": "content-model",
+      "subject": "w:drawing",
+      "value": {
+        "parent": "w:r",
+        "wp_namespace": "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
+        "children": ["wp:inline", "wp:anchor"]
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.9 CT_Drawing" },
+        { "spec": "corpus", "ref": "t19-inline-image-drawing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawing.inline",
+      "kind": "content-model",
+      "subject": "wp:inline",
+      "value": {
+        "attrs": ["distT", "distB", "distL", "distR"],
+        "children": ["wp:extent", "wp:docPr", "a:graphic"],
+        "effect": "flows the graphic as an inline glyph inside the surrounding paragraph line"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.8 wp:inline" },
+        { "spec": "corpus", "ref": "t19-inline-image-drawing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawing.anchor",
+      "kind": "content-model",
+      "subject": "wp:anchor",
+      "value": {
+        "attrs": ["behindDoc", "relativeHeight", "simplePos"],
+        "children": ["wp:positionH", "wp:positionV", "wp:extent", "wrap mode child", "wp:docPr", "a:graphic"],
+        "effect": "positions a floating graphic relative to page, margin, column, or character anchors"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.3 wp:anchor" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawing.extent",
+      "kind": "unit",
+      "subject": "wp:extent",
+      "value": {
+        "attrs": { "cx": "width in EMU", "cy": "height in EMU" },
+        "conversions": {
+          "per_inch": 914400,
+          "per_point": 12700,
+          "per_px_96dpi": 9525
+        }
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.7 CT_PositiveSize2D" },
+        { "spec": "corpus", "ref": "t19-inline-image-drawing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawing.blip",
+      "kind": "attributes",
+      "subject": "a:blip",
+      "value": {
+        "parent": "pic:blipFill",
+        "attrs": {
+          "r:embed": "relationship id resolving to embedded image part in word/media/*",
+          "r:link": "relationship id resolving to external image resource"
+        }
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.13 CT_Blip" },
+        { "spec": "corpus", "ref": "t19-inline-image-drawing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawing.wrap",
+      "kind": "value-space",
+      "subject": "wp:anchor wrap children",
+      "value": ["wp:wrapNone", "wp:wrapSquare", "wp:wrapTight", "wp:wrapThrough", "wp:wrapTopAndBottom"],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.15–§20.4.2.20 wrapping" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawing.srcRect",
+      "kind": "attributes",
+      "subject": "a:srcRect",
+      "value": {
+        "parent": "pic:blipFill",
+        "attrs": ["l", "t", "r", "b"],
+        "unit": "thousandths of a percent (ST_Percentage, 100000 = 100%); positive trims inward from that edge"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.55 CT_RelativeRect" }],
+      "confidence": "spec-stated",
+      "needs": "confirm negative srcRect expansion padding in Microsoft Word"
+    },
+    {
+      "id": "wml.drawing.docPr",
+      "kind": "attributes",
+      "subject": "wp:docPr",
+      "value": ["id", "name", "title", "descr"],
+      "viewer_relevance": "read descr for accessibility alt text and placeholder labels",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.5 CT_NonVisualDrawingProps" },
+        { "spec": "corpus", "ref": "t19-inline-image-drawing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.media.part",
+      "kind": "packaging",
+      "subject": "/word/media/*",
+      "value": "embedded raster or vector image parts under /word/media/ declared by extension Default entries in [Content_Types].xml",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.14 Image part" },
+        { "spec": "corpus", "ref": "t19-inline-image-drawing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawing.viewer",
+      "kind": "behavior",
+      "subject": "w:drawing",
+      "value": "viewer converts wp:extent EMU dimensions to layout units, resolves r:embed against the active story part .rels, applies a:srcRect ratios, and flows wp:inline inline or wp:anchor by wrap mode",
+      "provenance": [{ "spec": "observation", "ref": "viewer-read-path:wml-drawings" }],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -5,7 +5,6 @@ import { collectIRViolations, IRValidationError } from '../../ir/validate.js';
 import type {
   BlockNode,
   InlineNode,
-  MathNode,
   ParagraphBlock,
   PresentationCustomShow,
   PresentationIR,
@@ -31,8 +30,8 @@ import {
 } from '../ooxml/presentationShows.js';
 import { ODF_NS } from './ns.js';
 import { collectText, createOdfContext, parseBlockElement, parseFrame, parseTable, readMetadata, type OdtCtx } from './odt.js';
-import { OdfStyleSheet } from './styles.js';
-import { parseOdfLengthPt } from './units.js';
+import { OdfStyleSheet, type GraphicLayer } from './styles.js';
+import { parseOdfLengthPt, parseOdfPercent } from './units.js';
 
 /** Default canvas when the page layout declares no size: 16:9 at 10in x 5.625in. */
 const DEFAULT_SLIDE_WIDTH_PT = 720;
@@ -103,31 +102,37 @@ export function parseOdpArchive(archive: Archive, options: ParseOptions = {}): P
   }
 
   const pageProps = new Map<string, DrawingPageStyle>();
-  for (const root of [stylesRoot, contentRoot]) if (root !== undefined) collectDrawingPageStyles(root, pageProps);
+  for (const root of [stylesRoot, contentRoot]) if (root !== undefined) collectDrawingPageStyles(root, pageProps, sheet);
   const graphic: GraphicStyleTable = { styles: new Map(), dashArrays: new Map() };
   for (const root of [stylesRoot, contentRoot]) if (root !== undefined) collectGraphicStyles(root, graphic);
+  const headerDecls = new Map<string, string>();
+  for (const hdr of childElements(presentation, ODF_NS.presentation, 'header-decl')) {
+    const name = pres(hdr, 'name');
+    const text = textContent(hdr).trim();
+    if (name !== undefined && text !== '') headerDecls.set(name, text);
+  }
   const footerDecls = new Map<string, string>();
   for (const ftr of childElements(presentation, ODF_NS.presentation, 'footer-decl')) {
     const name = pres(ftr, 'name');
     const text = textContent(ftr).trim();
     if (name !== undefined && text !== '') footerDecls.set(name, text);
   }
+  const dateTimeDecls = new Map<string, string>();
+  for (const dt of childElements(presentation, ODF_NS.presentation, 'date-time-decl')) {
+    const name = pres(dt, 'name');
+    const text = textContent(dt).trim();
+    if (name !== undefined && text !== '') dateTimeDecls.set(name, text);
+  }
+  const presLayouts = new Map<string, Map<string, PlaceholderRect>>();
+  for (const root of [stylesRoot, contentRoot]) if (root !== undefined) collectPresentationLayouts(root, presLayouts);
+  const layerDisplay = new Map<string, string>();
+  for (const root of [stylesRoot, contentRoot]) if (root !== undefined) collectLayerSet(root, layerDisplay);
   const masters = stylesRoot === undefined ? new Map<string, MasterInfo>() : collectMasters(stylesRoot);
 
   const ctx = createOdfContext(archive, sheet, diag);
 
-  // ---- slides -------------------------------------------------------------
-  const slides: SlideNode[] = [];
-  const pages = childElements(presentation, ODF_NS.draw, 'page');
-  if (pages.length > MAX_SLIDES) {
-    diag.warn('SLIDE_LIMIT', 'content.xml', `Presentation has ${pages.length} slides; only the first ${MAX_SLIDES} are read`);
-  }
-  for (const page of pages.slice(0, MAX_SLIDES)) {
-    slides.push(parseSlide(page, slides.length, ctx, pageProps, masters, footerDecls, graphic));
-  }
-  const { customShows, showSettings } = parseShows(presentation, pages.slice(0, MAX_SLIDES), slides.length);
-
   // ---- slide size -----------------------------------------------------------
+  const pages = childElements(presentation, ODF_NS.draw, 'page');
   let slideWidthPt = DEFAULT_SLIDE_WIDTH_PT;
   let slideHeightPt = DEFAULT_SLIDE_HEIGHT_PT;
   const firstMasterName = pages[0] === undefined ? undefined : dr(pages[0], 'master-page-name');
@@ -136,8 +141,29 @@ export function parseOdpArchive(archive: Archive, options: ParseOptions = {}): P
   if (layout?.widthPt !== undefined && layout.widthPt > 0) slideWidthPt = layout.widthPt;
   if (layout?.heightPt !== undefined && layout.heightPt > 0) slideHeightPt = layout.heightPt;
 
+  // ---- slides -------------------------------------------------------------
+  const slides: SlideNode[] = [];
+  if (pages.length > MAX_SLIDES) {
+    diag.warn('SLIDE_LIMIT', 'content.xml', `Presentation has ${pages.length} slides; only the first ${MAX_SLIDES} are read`);
+  }
+  for (const page of pages.slice(0, MAX_SLIDES)) {
+    slides.push(
+      parseSlide(page, slides.length, ctx, pageProps, masters, {
+        headerDecls,
+        footerDecls,
+        dateTimeDecls,
+        presLayouts,
+        layerDisplay,
+        graphic,
+        slideWidthPt,
+        slideHeightPt,
+      }),
+    );
+  }
+  const { customShows, showSettings } = parseShows(presentation, pages.slice(0, MAX_SLIDES), slides.length);
+
   // ---- metadata / scripts ---------------------------------------------------
-  const metadata = readMetadata(archive, sheet, diag);
+  const metadata = readMetadata(archive, sheet, diag, contentRoot);
   const detector = new ScriptDetector();
   for (const slide of slides) {
     for (const el of slide.elements) {
@@ -186,9 +212,31 @@ interface MasterInfo {
 
 interface DrawingPageStyle {
   readonly backgroundColor?: string;
+  readonly backgroundGradient?: string;
   readonly hidden?: boolean;
+  readonly displayHeader?: boolean;
   readonly displayFooter?: boolean;
+  readonly displayDateTime?: boolean;
+  readonly displayPageNumber?: boolean;
   readonly transition?: SlideTransition;
+}
+
+interface PlaceholderRect {
+  readonly x?: string;
+  readonly y?: string;
+  readonly width?: string;
+  readonly height?: string;
+}
+
+interface SlideParseEnv {
+  readonly headerDecls: ReadonlyMap<string, string>;
+  readonly footerDecls: ReadonlyMap<string, string>;
+  readonly dateTimeDecls: ReadonlyMap<string, string>;
+  readonly presLayouts: ReadonlyMap<string, ReadonlyMap<string, PlaceholderRect>>;
+  readonly layerDisplay: ReadonlyMap<string, string>;
+  readonly graphic: GraphicStyleTable;
+  readonly slideWidthPt: number;
+  readonly slideHeightPt: number;
 }
 
 /** Raw `style:graphic-properties` of a `graphic` style; resolved per connector. */
@@ -264,7 +312,7 @@ function collectGraphicStyles(root: XmlElement, out: GraphicStyleTable): void {
 }
 
 /** Reads `drawing-page` styles (backgrounds, visibility, header/footer display) from `office:styles` / `office:automatic-styles`. */
-function collectDrawingPageStyles(root: XmlElement, out: Map<string, DrawingPageStyle>): void {
+function collectDrawingPageStyles(root: XmlElement, out: Map<string, DrawingPageStyle>, sheet: OdfStyleSheet): void {
   for (const container of childElements(root, ODF_NS.office)) {
     if (container.localName !== 'styles' && container.localName !== 'automatic-styles') continue;
     for (const style of childElements(container, ODF_NS.style, 'style')) {
@@ -273,21 +321,73 @@ function collectDrawingPageStyles(root: XmlElement, out: Map<string, DrawingPage
       const props = childElements(style, ODF_NS.style, 'drawing-page-properties')[0];
       if (name === undefined || props === undefined) continue;
       const backgroundColor = pageBackgroundColor(props);
+      const gradName = dr(props, 'fill') === 'gradient' ? dr(props, 'fill-gradient-name') : undefined;
+      const backgroundGradient = gradName !== undefined ? sheet.gradients.get(gradName)?.css : undefined;
       const vis = pres(props, 'visibility');
       const hidden = vis === 'hidden' ? true : vis === 'visible' ? false : undefined;
-      const dispFtr = pres(props, 'display-footer');
-      const displayFooter = dispFtr === 'false' ? false : dispFtr === 'true' ? true : undefined;
+      const boolFlag = (attr: string): boolean | undefined => {
+        const v = pres(props, attr);
+        return v === 'false' ? false : v === 'true' ? true : undefined;
+      };
+      const displayHeader = boolFlag('display-header');
+      const displayFooter = boolFlag('display-footer');
+      const displayDateTime = boolFlag('display-date-time');
+      const displayPageNumber = boolFlag('display-page-number');
       const smilType = getAttr(props, SMIL_NS, 'type');
       const speed = pres(props, 'transition-speed');
       const transition = smilType !== undefined || speed !== undefined ? odfTransition(smilType, speed) : undefined;
       out.set(name, {
         ...(backgroundColor !== undefined ? { backgroundColor } : {}),
+        ...(backgroundGradient !== undefined ? { backgroundGradient } : {}),
         ...(hidden !== undefined ? { hidden } : {}),
+        ...(displayHeader !== undefined ? { displayHeader } : {}),
         ...(displayFooter !== undefined ? { displayFooter } : {}),
+        ...(displayDateTime !== undefined ? { displayDateTime } : {}),
+        ...(displayPageNumber !== undefined ? { displayPageNumber } : {}),
         ...(transition !== undefined ? { transition } : {}),
       });
     }
   }
+}
+
+function collectPresentationLayouts(root: XmlElement, out: Map<string, Map<string, PlaceholderRect>>): void {
+  for (const container of childElements(root, ODF_NS.office)) {
+    if (container.localName !== 'styles' && container.localName !== 'automatic-styles') continue;
+    for (const layout of childElements(container, ODF_NS.style, 'presentation-page-layout')) {
+      const name = st(layout, 'name');
+      if (name === undefined || name === '') continue;
+      const map = new Map<string, PlaceholderRect>();
+      for (const ph of childElements(layout, ODF_NS.presentation, 'placeholder')) {
+        const obj = pres(ph, 'object');
+        if (obj === undefined || obj === '') continue;
+        const x = sv(ph, 'x');
+        const y = sv(ph, 'y');
+        const width = sv(ph, 'width');
+        const height = sv(ph, 'height');
+        map.set(obj, {
+          ...(x !== undefined ? { x } : {}),
+          ...(y !== undefined ? { y } : {}),
+          ...(width !== undefined ? { width } : {}),
+          ...(height !== undefined ? { height } : {}),
+        });
+      }
+      out.set(name, map);
+    }
+  }
+}
+
+function collectLayerSet(root: XmlElement, out: Map<string, string>): void {
+  const visit = (container: XmlElement): void => {
+    for (const ls of childElements(container, ODF_NS.draw, 'layer-set')) {
+      for (const layer of childElements(ls, ODF_NS.draw, 'layer')) {
+        const name = dr(layer, 'name');
+        const display = dr(layer, 'display');
+        if (name !== undefined && name !== '' && display !== undefined) out.set(name, display);
+      }
+    }
+  };
+  visit(root);
+  for (const ms of childElements(root, ODF_NS.office, 'master-styles')) visit(ms);
 }
 
 function pageBackgroundColor(props: XmlElement): string | undefined {
@@ -343,14 +443,275 @@ function plainText(blocks: readonly BlockNode[]): string {
   return parts.join(' ');
 }
 
+function resolveCoordPt(raw: string | undefined, refPt: number): number | undefined {
+  if (raw === undefined) return undefined;
+  const pct = parseOdfPercent(raw);
+  if (pct !== undefined) return pct * refPt;
+  return parseOdfLengthPt(raw);
+}
+
+interface ParsedTransform {
+  readonly tx: number;
+  readonly ty: number;
+  readonly sx: number;
+  readonly sy: number;
+  readonly rotationDeg?: number;
+}
+
+/**
+ * Parses `draw:transform` applying transforms left-to-right to shape-local points:
+ * e.g. `rotate(r) translate(tx ty)` rotates local `[0..w, 0..h]` first, then translates by `(tx, ty)`.
+ */
+function parseDrawTransform(raw: string | undefined): ParsedTransform {
+  if (raw === undefined || raw.trim() === '') return { tx: 0, ty: 0, sx: 1, sy: 1 };
+  // Affine matrix [a, b, c, d, e, f] representing [[a, c, e], [b, d, f], [0, 0, 1]].
+  let m: [number, number, number, number, number, number] = [1, 0, 0, 1, 0, 0];
+  const mulLeft = (n: [number, number, number, number, number, number]): void => {
+    // M_new = N * M_old
+    const [a1, b1, c1, d1, e1, f1] = n;
+    const [a0, b0, c0, d0, e0, f0] = m;
+    m = [
+      a1 * a0 + c1 * b0,
+      b1 * a0 + d1 * b0,
+      a1 * c0 + c1 * d0,
+      b1 * c0 + d1 * d0,
+      a1 * e0 + c1 * f0 + e1,
+      b1 * e0 + d1 * f0 + f1,
+    ];
+  };
+
+  const FN_RE = /([a-zA-Z]+)\s*\(([^)]*)\)/g;
+  let match: RegExpExecArray | null;
+  while ((match = FN_RE.exec(raw)) !== null) {
+    const fn = (match[1] as string).trim();
+    const args = (match[2] as string).trim().split(/[\s,]+/).filter((s) => s !== '');
+    if (fn === 'translate') {
+      const tx = parseOdfLengthPt(args[0]) ?? 0;
+      const ty = parseOdfLengthPt(args[1]) ?? 0;
+      mulLeft([1, 0, 0, 1, tx, ty]);
+    } else if (fn === 'scale') {
+      const sx = Number.parseFloat(args[0] ?? '1');
+      const sy = Number.parseFloat(args[1] ?? args[0] ?? '1');
+      if (Number.isFinite(sx) && Number.isFinite(sy)) mulLeft([sx, 0, 0, sy, 0, 0]);
+    } else if (fn === 'rotate') {
+      const rad = Number.parseFloat(args[0] ?? '0');
+      if (Number.isFinite(rad)) {
+        const c = Math.cos(rad);
+        const s = Math.sin(rad);
+        mulLeft([c, s, -s, c, 0, 0]);
+      }
+    } else if (fn === 'skewX') {
+      const rad = Number.parseFloat(args[0] ?? '0');
+      if (Number.isFinite(rad)) mulLeft([1, 0, Math.tan(rad), 1, 0, 0]);
+    } else if (fn === 'skewY') {
+      const rad = Number.parseFloat(args[0] ?? '0');
+      if (Number.isFinite(rad)) mulLeft([1, Math.tan(rad), 0, 1, 0, 0]);
+    } else if (fn === 'matrix' && args.length >= 6) {
+      const a = Number.parseFloat(args[0] as string);
+      const b = Number.parseFloat(args[1] as string);
+      const c = Number.parseFloat(args[2] as string);
+      const d = Number.parseFloat(args[3] as string);
+      const e = parseOdfLengthPt(args[4]) ?? 0;
+      const f = parseOdfLengthPt(args[5]) ?? 0;
+      if ([a, b, c, d].every(Number.isFinite)) mulLeft([a, b, c, d, e, f]);
+    }
+  }
+
+  const sx = Math.hypot(m[0], m[1]);
+  const sy = Math.hypot(m[2], m[3]);
+  const deg = -(Math.atan2(m[1], m[0]) * 180) / Math.PI;
+  const rotationDeg = Math.abs(deg) > 1e-4 ? Number(deg.toFixed(3)) : undefined;
+  return {
+    tx: m[4],
+    ty: m[5],
+    sx: Number.isFinite(sx) && sx > 0 ? sx : 1,
+    sy: Number.isFinite(sy) && sy > 0 ? sy : 1,
+    ...(rotationDeg !== undefined ? { rotationDeg } : {}),
+  };
+}
+
+function buildShapeContent(
+  svgPath: string,
+  svgViewBox: string | undefined,
+  styleName: string | undefined,
+  presStyleName: string | undefined,
+  ctx: OdtCtx,
+  graphicTable: GraphicStyleTable,
+): { content: Extract<SlideElement['content'], { type: 'shape' }>; shadowCss?: string } {
+  const gProps: GraphicLayer | undefined =
+    (styleName !== undefined ? ctx.styles.resolve('graphic', styleName, 'content').graphic : undefined) ??
+    (presStyleName !== undefined ? ctx.styles.resolve('presentation', presStyleName, 'content').graphic : undefined);
+  const rawGs = styleName === undefined ? undefined : graphicTable.styles.get(styleName);
+
+  const fillMode = gProps?.fill;
+  let fill: string | undefined;
+  let fillGradient: string | undefined;
+  if (fillMode === 'gradient' && gProps?.fillGradientName !== undefined) {
+    fillGradient = ctx.styles.gradients.get(gProps.fillGradientName)?.css;
+  } else if (fillMode !== 'none' && gProps?.fillColor !== undefined) {
+    fill = gProps.fillColor;
+  }
+
+  let fillOpacity = gProps?.fillOpacity;
+  if (fillOpacity === undefined && gProps?.opacityName !== undefined) {
+    const op = ctx.styles.opacities.get(gProps.opacityName);
+    if (op !== undefined) fillOpacity = Number(((op.start + op.end) / 2).toFixed(3));
+  }
+
+  const strokeMode = gProps?.stroke ?? rawGs?.stroke;
+  const suppressed = strokeMode === 'none';
+  const stroke = suppressed ? undefined : (gProps?.strokeColor ?? sanitizeCssColor(rawGs?.color));
+  const strokeWidthPt = suppressed ? undefined : (gProps?.strokeWidthPt ?? parseOdfLengthPt(rawGs?.width));
+  const strokeDash = !suppressed && strokeMode === 'dash' ? ('dashed' as const) : undefined;
+  const dashName = !suppressed && strokeMode === 'dash' ? (gProps?.strokeDash ?? rawGs?.dash) : undefined;
+  const strokeDashArray = dashName !== undefined ? graphicTable.dashArrays.get(dashName) : undefined;
+  const strokeLineCap = gProps?.strokeLineCap;
+  const headMarker = odfMarkerToArrowKind(gProps?.markerStart ?? rawGs?.markerStart);
+  const tailMarker = odfMarkerToArrowKind(gProps?.markerEnd ?? rawGs?.markerEnd);
+
+  return {
+    content: {
+      type: 'shape',
+      svgPath,
+      ...(svgViewBox !== undefined ? { svgViewBox } : {}),
+      ...(fill !== undefined ? { fill } : {}),
+      ...(fillGradient !== undefined ? { fillGradient } : {}),
+      ...(fillOpacity !== undefined ? { fillOpacity } : {}),
+      ...(stroke !== undefined ? { stroke, strokeWidthPt: strokeWidthPt ?? DEFAULT_STROKE_PT } : {}),
+      ...(strokeDash !== undefined ? { strokeDash } : {}),
+      ...(strokeDashArray !== undefined ? { strokeDashArray } : {}),
+      ...(strokeLineCap !== undefined ? { strokeLineCap } : {}),
+      ...(headMarker !== 'none' ? { headMarker } : {}),
+      ...(tailMarker !== 'none' ? { tailMarker } : {}),
+    },
+    ...(gProps?.shadowCss !== undefined ? { shadowCss: gProps.shadowCss } : {}),
+  };
+}
+
+function presetShapePath(type: string | undefined): { svgPath: string; svgViewBox: string } {
+  switch (type) {
+    case 'ellipse':
+      return {
+        svgPath: 'M 10800 0 A 10800 10800 0 1 0 10800 21600 A 10800 10800 0 1 0 10800 0 Z',
+        svgViewBox: '0 0 21600 21600',
+      };
+    case 'round-rectangle':
+      return {
+        svgPath: 'M 2160 0 L 19440 0 Q 21600 0 21600 2160 L 21600 19440 Q 21600 21600 19440 21600 L 2160 21600 Q 0 21600 0 19440 L 0 2160 Q 0 0 2160 0 Z',
+        svgViewBox: '0 0 21600 21600',
+      };
+    case 'right-arrow':
+      return {
+        svgPath: 'M 0 5400 L 14400 5400 L 14400 0 L 21600 10800 L 14400 21600 L 14400 16200 L 0 16200 Z',
+        svgViewBox: '0 0 21600 21600',
+      };
+    default:
+      return {
+        svgPath: 'M 0 0 L 21600 0 L 21600 21600 L 0 21600 Z',
+        svgViewBox: '0 0 21600 21600',
+      };
+  }
+}
+
+function normalizeEnhancedPath(raw: string): string {
+  // Strip ODF-only sub-command markers N/F/S while keeping SVG path commands M, L, C, Q, A, Z.
+  return raw.replace(/\b[NFS]\b/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function parsePrimitiveShapeElement(
+  el: XmlElement,
+  pageIndex: number,
+  elementNumber: number,
+  ctx: OdtCtx,
+  graphicTable: GraphicStyleTable,
+): SlideElement | undefined {
+  const lname = el.localName;
+  const xf = parseDrawTransform(dr(el, 'transform'));
+  const styleName = dr(el, 'style-name');
+  const presStyleName = pres(el, 'style-name');
+
+  let xPt = (parseOdfLengthPt(sv(el, 'x')) ?? 0) + xf.tx;
+  let yPt = (parseOdfLengthPt(sv(el, 'y')) ?? 0) + xf.ty;
+  let widthPt = Math.max(0, (parseOdfLengthPt(sv(el, 'width')) ?? 0) * xf.sx);
+  let heightPt = Math.max(0, (parseOdfLengthPt(sv(el, 'height')) ?? 0) * xf.sy);
+  let svgPath: string | undefined;
+  let svgViewBox: string | undefined;
+
+  if (lname === 'rect') {
+    const w = Math.max(widthPt, 1);
+    const h = Math.max(heightPt, 1);
+    const r = Math.min(parseOdfLengthPt(dr(el, 'corner-radius')) ?? 0, w / 2, h / 2);
+    svgViewBox = `0 0 ${Number(w.toFixed(2))} ${Number(h.toFixed(2))}`;
+    svgPath =
+      r > 0
+        ? `M ${r} 0 L ${w - r} 0 Q ${w} 0 ${w} ${r} L ${w} ${h - r} Q ${w} ${h} ${w - r} ${h} L ${r} ${h} Q 0 ${h} 0 ${h - r} L 0 ${r} Q 0 0 ${r} 0 Z`
+        : `M 0 0 L ${w} 0 L ${w} ${h} L 0 ${h} Z`;
+  } else if (lname === 'ellipse' || lname === 'circle') {
+    svgViewBox = '0 0 1000 1000';
+    svgPath = 'M 500 0 A 500 500 0 1 0 500 1000 A 500 500 0 1 0 500 0 Z';
+  } else if (lname === 'polygon' || lname === 'polyline') {
+    const ptsRaw = dr(el, 'points') ?? '';
+    const coords = ptsRaw
+      .trim()
+      .split(/\s+/)
+      .map((pair) => pair.split(',').map((n) => Number.parseFloat(n)))
+      .filter((p): p is [number, number] => p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+    if (coords.length === 0) return undefined;
+    svgViewBox = sv(el, 'viewBox') ?? (() => {
+      const xs = coords.map((c) => c[0]);
+      const ys = coords.map((c) => c[1]);
+      const minX = Math.min(...xs);
+      const minY = Math.min(...ys);
+      const spanW = Math.max(1, Math.max(...xs) - minX);
+      const spanH = Math.max(1, Math.max(...ys) - minY);
+      return `${minX} ${minY} ${spanW} ${spanH}`;
+    })();
+    svgPath =
+      coords.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p[0]} ${p[1]}`).join(' ') + (lname === 'polygon' ? ' Z' : '');
+  } else if (lname === 'path') {
+    const d = sv(el, 'd');
+    if (d === undefined || d.trim() === '') return undefined;
+    svgPath = d.trim();
+    svgViewBox = sv(el, 'viewBox');
+  } else if (lname === 'line') {
+    const x1 = parseOdfLengthPt(sv(el, 'x1'));
+    const y1 = parseOdfLengthPt(sv(el, 'y1'));
+    const x2 = parseOdfLengthPt(sv(el, 'x2'));
+    const y2 = parseOdfLengthPt(sv(el, 'y2'));
+    if (x1 === undefined || y1 === undefined || x2 === undefined || y2 === undefined) return undefined;
+    const minX = Math.min(x1, x2);
+    const minY = Math.min(y1, y2);
+    widthPt = Math.max(Math.abs(x2 - x1), 1);
+    heightPt = Math.max(Math.abs(y2 - y1), 1);
+    xPt = minX + xf.tx;
+    yPt = minY + xf.ty;
+    svgViewBox = `0 0 ${widthPt} ${heightPt}`;
+    svgPath = `M ${x1 - minX} ${y1 - minY} L ${x2 - minX} ${y2 - minY}`;
+  } else {
+    return undefined;
+  }
+
+  const { content, shadowCss } = buildShapeContent(svgPath, svgViewBox, styleName, presStyleName, ctx, graphicTable);
+  return {
+    id: `slide${pageIndex + 1}-el${elementNumber}`,
+    xPt,
+    yPt,
+    widthPt,
+    heightPt,
+    ...(xf.rotationDeg !== undefined ? { rotationDeg: xf.rotationDeg } : {}),
+    zIndex: 0,
+    ...(shadowCss !== undefined ? { shadowCss } : {}),
+    content,
+  };
+}
+
 function parseSlide(
   page: XmlElement,
   index: number,
   ctx: OdtCtx,
   pageProps: ReadonlyMap<string, DrawingPageStyle>,
   masters: ReadonlyMap<string, MasterInfo>,
-  footerDecls: ReadonlyMap<string, string>,
-  graphic: GraphicStyleTable,
+  env: SlideParseEnv,
 ): SlideNode {
   const elements: SlideElement[] = [];
   let titleText: string | undefined;
@@ -358,6 +719,16 @@ function parseSlide(
   let z = 0;
   let warnedLimit = false;
   const drawIds = collectDrawIds(page);
+  const masterName = dr(page, 'master-page-name');
+  const presLayoutName = pres(page, 'presentation-page-layout-name');
+  const presLayout = presLayoutName === undefined ? undefined : env.presLayouts.get(presLayoutName);
+
+  const isLayerHidden = (el: XmlElement): boolean => {
+    const layer = dr(el, 'layer');
+    if (layer === undefined) return false;
+    const disp = env.layerDisplay.get(layer);
+    return disp === 'none' || disp === 'printer';
+  };
 
   const visitChildren = (container: XmlElement, depth: number): void => {
     if (depth > 32) return;
@@ -370,6 +741,7 @@ function parseSlide(
       }
       if (el.ns !== ODF_NS.draw) continue;
       if (pres(el, 'placeholder') === 'true') continue;
+      if (isLayerHidden(el)) continue;
       if (el.localName === 'g') {
         visitChildren(el, depth + 1);
         continue;
@@ -377,9 +749,28 @@ function parseSlide(
       if (el.localName === 'connector') {
         const rawZ = dr(el, 'z-index');
         const parsedZ = rawZ !== undefined && /^-?\d+$/.test(rawZ.trim()) ? Number.parseInt(rawZ.trim(), 10) : undefined;
-        const connector = parseConnectorElement(el, index, elements.length + 1, graphic, drawIds, ctx);
+        const connector = parseConnectorElement(el, index, elements.length + 1, env.graphic, drawIds, ctx);
         if (connector !== undefined) {
           elements.push({ ...connector, zIndex: parsedZ !== undefined && Number.isSafeInteger(parsedZ) ? parsedZ : z });
+          z++;
+        }
+        continue;
+      }
+      if (
+        el.localName === 'rect' ||
+        el.localName === 'ellipse' ||
+        el.localName === 'circle' ||
+        el.localName === 'polygon' ||
+        el.localName === 'polyline' ||
+        el.localName === 'path' ||
+        el.localName === 'line'
+      ) {
+        if (elements.length >= MAX_ELEMENTS_PER_SLIDE) continue;
+        const prim = parsePrimitiveShapeElement(el, index, elements.length + 1, ctx, env.graphic);
+        if (prim !== undefined) {
+          const rawZ = dr(el, 'z-index');
+          const parsedZ = rawZ !== undefined && /^-?\d+$/.test(rawZ.trim()) ? Number.parseInt(rawZ.trim(), 10) : undefined;
+          elements.push({ ...prim, zIndex: parsedZ !== undefined && Number.isSafeInteger(parsedZ) ? parsedZ : z });
           z++;
         }
         continue;
@@ -392,22 +783,83 @@ function parseSlide(
         }
         return;
       }
-      const content = parseFrameContent(el, ctx);
-      if (content === undefined) continue;
+
       const rawZ = dr(el, 'z-index');
       const parsedZ = rawZ !== undefined && /^-?\d+$/.test(rawZ.trim()) ? Number.parseInt(rawZ.trim(), 10) : undefined;
       const zIndex = parsedZ !== undefined && Number.isSafeInteger(parsedZ) ? parsedZ : z;
+      const xf = parseDrawTransform(dr(el, 'transform'));
+      const cls = pres(el, 'class');
+      const userTransformed = pres(el, 'user-transformed') === 'true';
+      const ph = !userTransformed && cls !== undefined ? presLayout?.get(cls) : undefined;
+
+      const xPt = (parseOdfLengthPt(sv(el, 'x')) ?? resolveCoordPt(ph?.x, env.slideWidthPt) ?? 0) + xf.tx;
+      const yPt = (parseOdfLengthPt(sv(el, 'y')) ?? resolveCoordPt(ph?.y, env.slideHeightPt) ?? 0) + xf.ty;
+      const widthPt = Math.max(0, (parseOdfLengthPt(sv(el, 'width')) ?? resolveCoordPt(ph?.width, env.slideWidthPt) ?? 0) * xf.sx);
+      const heightPt = Math.max(0, (parseOdfLengthPt(sv(el, 'height')) ?? resolveCoordPt(ph?.height, env.slideHeightPt) ?? 0) * xf.sy);
+
+      const styleName = dr(el, 'style-name');
+      const presStyleName = pres(el, 'style-name');
+      const gProps = styleName !== undefined ? ctx.styles.resolve('graphic', styleName, 'content').graphic : undefined;
+      const shadowCss = gProps?.shadowCss;
+
+      if (el.localName === 'custom-shape') {
+        const geom = childElements(el, ODF_NS.draw, 'enhanced-geometry')[0];
+        const blocks = parseTextBlocks(el, ctx);
+        if (geom !== undefined) {
+          const rawPath = dr(geom, 'enhanced-path');
+          const preset = presetShapePath(dr(geom, 'type'));
+          const svgPath = rawPath !== undefined && rawPath.trim() !== '' ? normalizeEnhancedPath(rawPath) : preset.svgPath;
+          const svgViewBox = sv(geom, 'viewBox') ?? preset.svgViewBox;
+          const shape = buildShapeContent(svgPath, svgViewBox, styleName, presStyleName, ctx, env.graphic);
+          elements.push({
+            id: `slide${index + 1}-el${elements.length + 1}`,
+            xPt,
+            yPt,
+            widthPt,
+            heightPt,
+            ...(xf.rotationDeg !== undefined ? { rotationDeg: xf.rotationDeg } : {}),
+            zIndex,
+            ...(shape.shadowCss !== undefined ? { shadowCss: shape.shadowCss } : {}),
+            content: shape.content,
+          });
+          z++;
+        }
+        if (blocks.length > 0) {
+          elements.push({
+            id: `slide${index + 1}-el${elements.length + 1}`,
+            xPt,
+            yPt,
+            widthPt,
+            heightPt,
+            ...(xf.rotationDeg !== undefined ? { rotationDeg: xf.rotationDeg } : {}),
+            zIndex: geom !== undefined ? zIndex : z++,
+            ...(geom === undefined && shadowCss !== undefined ? { shadowCss } : {}),
+            content: { type: 'text', blocks },
+          });
+          if (geom === undefined) z++;
+          if (titleText === undefined && cls === 'title') {
+            const t = plainText(blocks);
+            if (t !== '') titleText = t;
+          }
+        }
+        continue;
+      }
+
+      const content = parseFrameContent(el, ctx, presStyleName, masterName, cls === 'outline');
+      if (content === undefined) continue;
       z++;
       elements.push({
         id: `slide${index + 1}-el${elements.length + 1}`,
-        xPt: parseOdfLengthPt(sv(el, 'x')) ?? 0,
-        yPt: parseOdfLengthPt(sv(el, 'y')) ?? 0,
-        widthPt: Math.max(0, parseOdfLengthPt(sv(el, 'width')) ?? 0),
-        heightPt: Math.max(0, parseOdfLengthPt(sv(el, 'height')) ?? 0),
+        xPt,
+        yPt,
+        widthPt,
+        heightPt,
+        ...(xf.rotationDeg !== undefined ? { rotationDeg: xf.rotationDeg } : {}),
         zIndex,
+        ...(shadowCss !== undefined ? { shadowCss } : {}),
         content,
       });
-      if (titleText === undefined && pres(el, 'class') === 'title' && content.type === 'text') {
+      if (titleText === undefined && cls === 'title' && content.type === 'text') {
         const t = plainText(content.blocks);
         if (t !== '') titleText = t;
       }
@@ -420,31 +872,53 @@ function parseSlide(
   const title = titleText ?? (drawName !== undefined && drawName.trim() !== '' ? drawName.trim() : undefined);
 
   const styleName = dr(page, 'style-name');
-  const masterName = dr(page, 'master-page-name');
   const masterStyle = masterName === undefined ? undefined : masters.get(masterName)?.styleName;
   const pageStyle = styleName === undefined ? undefined : pageProps.get(styleName);
   const masterPageStyle = masterStyle === undefined ? undefined : pageProps.get(masterStyle);
   const backgroundColor = pageStyle?.backgroundColor ?? masterPageStyle?.backgroundColor;
+  const backgroundGradient = pageStyle?.backgroundGradient ?? masterPageStyle?.backgroundGradient;
   const hidden = pageStyle?.hidden ?? masterPageStyle?.hidden;
+  const displayHeader = pageStyle?.displayHeader ?? masterPageStyle?.displayHeader ?? false;
   const displayFooter = pageStyle?.displayFooter ?? masterPageStyle?.displayFooter ?? true;
+  const displayDateTime = pageStyle?.displayDateTime ?? masterPageStyle?.displayDateTime ?? false;
+  const displayPageNumber = pageStyle?.displayPageNumber ?? masterPageStyle?.displayPageNumber ?? false;
+
+  const pushHfText = (idSuffix: string, text: string, yPt: number): void => {
+    elements.push({
+      id: `slide${index + 1}-${idSuffix}`,
+      xPt: 36,
+      yPt,
+      widthPt: env.slideWidthPt - 72,
+      heightPt: 24,
+      zIndex: z++,
+      content: {
+        type: 'text',
+        blocks: [paragraphOf({ kind: 'text', text, style: { fontSizePt: 10 } })],
+      },
+    });
+  };
+
+  const useHeaderName = pres(page, 'use-header-name');
+  if (displayHeader && useHeaderName !== undefined) {
+    const headerText = env.headerDecls.get(useHeaderName);
+    if (headerText !== undefined) pushHfText('header', headerText, 12);
+  }
   const useFooterName = pres(page, 'use-footer-name');
   if (displayFooter && useFooterName !== undefined) {
-    const footerText = footerDecls.get(useFooterName);
-    if (footerText !== undefined) {
-      elements.push({
-        id: `slide${index + 1}-footer`,
-        xPt: 36,
-        yPt: DEFAULT_SLIDE_HEIGHT_PT - 36,
-        widthPt: DEFAULT_SLIDE_WIDTH_PT - 72,
-        heightPt: 24,
-        zIndex: z++,
-        content: {
-          type: 'text',
-          blocks: [paragraphOf({ kind: 'text', text: footerText, style: { fontSizePt: 10 } })],
-        },
-      });
-    }
+    const footerText = env.footerDecls.get(useFooterName);
+    if (footerText !== undefined) pushHfText('footer', footerText, env.slideHeightPt - 36);
   }
+  const useDateTimeName = pres(page, 'use-date-time-name');
+  if (displayDateTime && useDateTimeName !== undefined) {
+    const dtText = env.dateTimeDecls.get(useDateTimeName);
+    if (dtText !== undefined) pushHfText('datetime', dtText, env.slideHeightPt - 36);
+  }
+  if (displayPageNumber) {
+    pushHfText('pagenumber', String(index + 1), env.slideHeightPt - 36);
+  }
+
+  // Sort stably by ascending zIndex (breaking ties by document order).
+  // Keep document order; CSS stacking honors each element's explicit `zIndex`.
 
   const comments = parseAnnotations(page, index);
   const transition = pageStyle?.transition;
@@ -455,6 +929,7 @@ function parseSlide(
     ...(hidden === true ? { hidden: true } : {}),
     ...(title !== undefined ? { title } : {}),
     ...(backgroundColor !== undefined ? { backgroundColor } : {}),
+    ...(backgroundGradient !== undefined ? { backgroundGradient } : {}),
     elements,
     ...(speakerNotes !== undefined ? { speakerNotes } : {}),
     ...(comments.length > 0 ? { comments } : {}),
@@ -662,7 +1137,13 @@ function paragraphOf(inline: InlineNode): ParagraphBlock {
 }
 
 /** Converts one `draw:frame` / `draw:custom-shape` into a slide element's content. */
-function parseFrameContent(frame: XmlElement, ctx: OdtCtx): SlideElement['content'] | undefined {
+function parseFrameContent(
+  frame: XmlElement,
+  ctx: OdtCtx,
+  presStyleName?: string,
+  masterName?: string,
+  isOutline?: boolean,
+): SlideElement['content'] | undefined {
   const tableEl = childElements(frame, ODF_NS.table, 'table')[0];
   if (tableEl !== undefined) {
     const out: BlockNode[] = [];
@@ -673,21 +1154,55 @@ function parseFrameContent(frame: XmlElement, ctx: OdtCtx): SlideElement['conten
 
   const textBox = childElements(frame, ODF_NS.draw, 'text-box')[0];
   if (textBox !== undefined) {
-    const blocks = parseTextBlocks(textBox, ctx);
+    const rawBlocks = parseTextBlocks(textBox, ctx);
+    const blocks = applyPresentationDefaults(rawBlocks, ctx, presStyleName, masterName, isOutline);
     return blocks.length === 0 ? undefined : { type: 'text', blocks };
   }
 
   if (frame.localName === 'custom-shape') {
-    const blocks = parseTextBlocks(frame, ctx);
+    const rawBlocks = parseTextBlocks(frame, ctx);
+    const blocks = applyPresentationDefaults(rawBlocks, ctx, presStyleName, masterName, isOutline);
     return blocks.length === 0 ? undefined : { type: 'text', blocks };
   }
 
-  // Embedded formula object (MathML) or picture; a formula takes precedence over its bitmap replacement.
+  // Embedded formula object (MathML), chart (`chart:chart`), or picture; rich objects take precedence over bitmap fallback.
   const node = parseFrame(frame, ctx);
   if (node === undefined) return undefined;
   if (node.kind === 'image') return { type: 'image', image: node };
-  const math: MathNode = node;
-  return { type: 'text', blocks: [paragraphOf(math)] };
+  if (node.kind === 'chart') return { type: 'chart', chart: node };
+  return { type: 'text', blocks: [paragraphOf(node)] };
+}
+
+function applyPresentationDefaults(
+  blocks: BlockNode[],
+  ctx: OdtCtx,
+  presStyleName: string | undefined,
+  masterName: string | undefined,
+  isOutline: boolean | undefined,
+): BlockNode[] {
+  if (presStyleName === undefined && !isOutline) return blocks;
+  const resolvePres = (name: string | undefined) =>
+    name !== undefined ? ctx.styles.resolve('presentation', name, 'styles') : undefined;
+  const baseProps = resolvePres(presStyleName) ?? (presStyleName !== undefined ? ctx.styles.resolve('presentation', presStyleName, 'content') : undefined);
+
+  return blocks.map((b) => {
+    if (b.kind !== 'paragraph') return b;
+    let props = baseProps;
+    if (isOutline && b.list !== undefined) {
+      const lvl = Math.min(9, Math.max(1, b.list.level + 1));
+      const outlineName = masterName !== undefined ? `${masterName}-outline${lvl}` : `outline${lvl}`;
+      const lvlProps = resolvePres(outlineName) ?? resolvePres(`outline${lvl}`);
+      if (lvlProps !== undefined) props = lvlProps;
+    }
+    if (props === undefined) return b;
+    const baseRun = props.text.set;
+    const basePara = props.para.set;
+    const style = { ...basePara, ...b.style };
+    const children = b.children.map((chNode) =>
+      chNode.kind === 'text' ? { ...chNode, style: { ...baseRun, ...chNode.style } } : chNode,
+    );
+    return { ...b, style, children };
+  });
 }
 
 function parseTextBlocks(container: XmlElement, ctx: OdtCtx): BlockNode[] {

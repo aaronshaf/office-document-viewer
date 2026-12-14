@@ -1,0 +1,104 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-paragraph-layout",
+  "facts": [
+    {
+      "id": "odf.p.align",
+      "kind": "attribute",
+      "subject": "fo:text-align",
+      "value": {
+        "parent": "style:paragraph-properties",
+        "values": ["start", "end", "left", "right", "center", "justify"]
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.223 fo:text-align" },
+        { "spec": "corpus", "ref": "t15-paragraph-indents-spacing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.indents",
+      "kind": "attributes",
+      "subject": ["fo:margin-left", "fo:margin-right", "fo:text-indent"],
+      "value": {
+        "parent": "style:paragraph-properties",
+        "effect": "signed lengths; a negative fo:text-indent shifts line 1 left of margin-left to form a hanging indent"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.207, §20.208, §20.224" },
+        { "spec": "corpus", "ref": "t15-paragraph-indents-spacing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.margins",
+      "kind": "behavior",
+      "subject": ["fo:margin-top", "fo:margin-bottom", "style:contextual-spacing"],
+      "value": "in ODF text layout (and LibreOffice Writer), fo:margin-bottom of one paragraph adds to fo:margin-top of the next rather than collapsing; style:contextual-spacing='true' drops spacing between matching adjacent styles",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.205, §20.209, §20.256" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.line-height",
+      "kind": "attributes",
+      "subject": ["fo:line-height", "style:line-height-at-least", "style:line-spacing"],
+      "value": {
+        "parent": "style:paragraph-properties",
+        "effect": "fo:line-height takes a percentage (e.g. 150%) or fixed length; style:line-height-at-least enforces a minimum line box; style:line-spacing adds fixed extra leading"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.204, §20.302, §20.303" },
+        { "spec": "corpus", "ref": "t15-paragraph-indents-spacing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.keep",
+      "kind": "attributes",
+      "subject": ["fo:keep-with-next", "fo:keep-together"],
+      "value": {
+        "parent": "style:paragraph-properties",
+        "values": ["auto", "always"],
+        "effect": "always links a paragraph to the following block or prevents splitting lines across a page break"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.202, §20.203" },
+        { "spec": "corpus", "ref": "t16-page-break-keep" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.breaks",
+      "kind": "attributes",
+      "subject": ["fo:break-before", "fo:break-after"],
+      "value": {
+        "parent": "style:paragraph-properties",
+        "values": ["auto", "column", "page"]
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.184, §20.185" },
+        { "spec": "corpus", "ref": "t16-page-break-keep" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.writing-mode",
+      "kind": "attribute",
+      "subject": "style:writing-mode",
+      "value": {
+        "parent": "style:paragraph-properties",
+        "values": ["lr-tb", "rl-tb", "tb-rl", "tb-lr", "page"]
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.404 style:writing-mode" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.layout.viewer",
+      "kind": "behavior",
+      "subject": "style:paragraph-properties",
+      "value": "viewer resolves style:paragraph-properties through default-style and parent-style chains before automatic style overrides prior to line breaking",
+      "provenance": [{ "spec": "observation", "ref": "viewer-read-path:odf-paragraph-layout" }],
+      "confidence": "inferred"
+    }
+  ]
+}

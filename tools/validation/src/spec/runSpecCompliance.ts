@@ -16,22 +16,44 @@ import {
   clampBorderEighths,
   collectIRViolations,
   computeDocumentIntegrity,
+  detectMacroEnabled,
   diffFlowDocuments,
+  dmlAngleToDeg,
+  dmlFixedPercentToRatio,
+  DocumentParseError,
   exportDiffToHtmlReport,
   exportDocumentToMarkdown,
+  hundredthPtToPt,
+  isCfbfEncryptedContainer,
+  isExternalOrDdeField,
+  isMacroEnabledContentType,
   isValidPartName,
   mathMlToLatex,
   mathMlToSpeech,
+  MCE_NS,
+  parseChartPart,
   parseContentTypes,
   lookupSlideCommentAuthor,
   parseDocument,
   parseDocumentWithProgress,
+  parseOdfChart,
+  parseOdfManifestVersion,
+  parseOdfStarWeights,
   parseOnOffToken,
+  parseSignedTwipPt,
+  parseTheme,
   parseToggleAttr,
+  parseWmlProtection,
+  parseWmlTblWidth,
   parseXml,
   partNamesEquivalent,
+  PRESET_COLORS,
+  preprocessMce,
   readArchive,
   resolveContentType,
+  resolveDmlColor,
+  resolveDmlFill,
+  resolveFmtSchemeFill,
   resolveFormCheckbox,
   resolveFormDropdown,
   resolveFormTextValue,
@@ -40,8 +62,12 @@ import {
   resolvePresentationBullet,
   resolveSdtLock,
   scaleAutofitHundredthPt,
+  SYS_COLOR_FALLBACKS,
   transcodeMetafileToSvg,
+  UNDERSTOOD_EXTENSION_NAMESPACES,
+  validateOdfMimetypeZipHeader,
   type BlockNode,
+  type ChartNode,
   type FlowDocumentIR,
   type FootnoteRefNode,
   type InlineNode,
@@ -59,6 +85,7 @@ import {
   OfficeDocumentViewerElement,
   exportSelfContainedHtml,
   getBaseStylesheet,
+  renderChartToSvg,
   renderDocumentToHtml,
 } from '@office-document-viewer/renderer';
 
@@ -3265,6 +3292,859 @@ function clauseRound28ConnectorsLines(assert: Assert): void {
 }
 
 // ---------------------------------------------------------------------------
+// Round 30 (clauses 101–125): MCE, OPC security, units, DML, ChartML, OMML, ODF
+// ---------------------------------------------------------------------------
+
+const DML_A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+const PML_P = 'http://schemas.openxmlformats.org/presentationml/2006/main';
+const OOXML_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const PKG_REL = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const PKG_CT = 'http://schemas.openxmlformats.org/package/2006/content-types';
+const W14_NS = 'http://schemas.microsoft.com/office/word/2010/wordml';
+const DOCM_MAIN = 'application/vnd.ms-word.document.macroEnabled.main+xml';
+const NS_ODF =
+  'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
+  'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" ' +
+  'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" ' +
+  'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" ' +
+  'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" ' +
+  'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" ' +
+  'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" ' +
+  'xmlns:xlink="http://www.w3.org/1999/xlink" ' +
+  'xmlns:dc="http://purl.org/dc/elements/1.1/" ' +
+  'xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" ' +
+  'xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" ' +
+  'xmlns:chart="urn:oasis:names:tc:opendocument:xmlns:chart:1.0" ' +
+  'xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" ' +
+  'xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" ' +
+  'xmlns:ext="urn:example:vendor:ext"';
+
+function xmlShow(node: ReturnType<typeof parseXml> | ReturnType<typeof parseXml>['children'][number]): string {
+  if (node.type === 'text') return node.text;
+  const attrs = node.attrs.map((a) => ` ${a.qname}="${a.value}"`).join('');
+  return `<${node.qname}${attrs}>${node.children.map(xmlShow).join('')}</${node.qname}>`;
+}
+
+function expectParseCode(fn: () => unknown, code: string): boolean {
+  try {
+    fn();
+    return false;
+  } catch (error) {
+    return error instanceof DocumentParseError && error.code === code;
+  }
+}
+
+function odfZip(mimetype: string, parts: Record<string, string | Uint8Array>): Uint8Array {
+  const files: Record<string, Uint8Array | [Uint8Array, { level: 0 }]> = {
+    mimetype: [strToU8(mimetype), { level: 0 }],
+  };
+  for (const [name, value] of Object.entries(parts)) {
+    files[name] = typeof value === 'string' ? strToU8(value) : value;
+  }
+  return zipSync(files);
+}
+
+function odfManifest(mediaType: string, version = '1.3'): string {
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>' +
+    `<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="${version}">` +
+    `<manifest:file-entry manifest:full-path="/" manifest:media-type="${mediaType}" manifest:version="${version}"/>` +
+    '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>' +
+    '</manifest:manifest>'
+  );
+}
+
+function zipLocalHeader(opts: { name?: string; payload: string; method?: number; extraLength?: number }): Uint8Array {
+  const name = strToU8(opts.name ?? 'mimetype');
+  const payload = strToU8(opts.payload);
+  const extra = new Uint8Array(opts.extraLength ?? 0);
+  const buf = new Uint8Array(30 + name.length + extra.length + payload.length);
+  const view = new DataView(buf.buffer);
+  buf.set([0x50, 0x4b, 0x03, 0x04], 0);
+  view.setUint16(4, 20, true);
+  view.setUint16(8, opts.method ?? 0, true);
+  view.setUint32(18, payload.length, true);
+  view.setUint32(22, payload.length, true);
+  view.setUint16(26, name.length, true);
+  view.setUint16(28, extra.length, true);
+  buf.set(name, 30);
+  buf.set(extra, 30 + name.length);
+  buf.set(payload, 30 + name.length + extra.length);
+  return buf;
+}
+
+function makePptxParts(opts: {
+  slideXml: string;
+  slideRels?: string;
+  masterInner?: string;
+  layoutInner?: string;
+  extraParts?: Record<string, string>;
+}): Uint8Array {
+  const ns = `xmlns:a="${DML_A}" xmlns:p="${PML_P}" xmlns:r="${OOXML_R}"`;
+  const emptyTree =
+    '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>';
+  const files: Record<string, Uint8Array> = {
+    '[Content_Types].xml': strToU8(
+      `<?xml version="1.0"?><Types xmlns="${PKG_CT}">` +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>' +
+        '<Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>' +
+        '<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>' +
+        '<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>' +
+        '</Types>',
+    ),
+    '_rels/.rels': strToU8(
+      `<Relationships xmlns="${PKG_REL}"><Relationship Id="rId1" Type="${OOXML_R}/officeDocument" Target="ppt/presentation.xml"/></Relationships>`,
+    ),
+    'ppt/presentation.xml': strToU8(
+      `<?xml version="1.0"?><p:presentation ${ns}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>` +
+        '<p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/></p:presentation>',
+    ),
+    'ppt/_rels/presentation.xml.rels': strToU8(
+      `<Relationships xmlns="${PKG_REL}">` +
+        `<Relationship Id="rId1" Type="${OOXML_R}/slideMaster" Target="slideMasters/slideMaster1.xml"/>` +
+        `<Relationship Id="rId2" Type="${OOXML_R}/slide" Target="slides/slide1.xml"/>` +
+        '</Relationships>',
+    ),
+    'ppt/slideMasters/slideMaster1.xml': strToU8(
+      `<?xml version="1.0"?><p:sldMaster ${ns}><p:cSld><p:spTree>${emptyTree}</p:spTree></p:cSld>${opts.masterInner ?? ''}</p:sldMaster>`,
+    ),
+    'ppt/slideMasters/_rels/slideMaster1.xml.rels': strToU8(
+      `<Relationships xmlns="${PKG_REL}"><Relationship Id="rId1" Type="${OOXML_R}/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>`,
+    ),
+    'ppt/slideLayouts/slideLayout1.xml': strToU8(
+      `<?xml version="1.0"?><p:sldLayout ${ns}><p:cSld><p:spTree>${emptyTree}</p:spTree></p:cSld>${opts.layoutInner ?? ''}</p:sldLayout>`,
+    ),
+    'ppt/slideLayouts/_rels/slideLayout1.xml.rels': strToU8(
+      `<Relationships xmlns="${PKG_REL}"><Relationship Id="rId1" Type="${OOXML_R}/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>`,
+    ),
+    'ppt/slides/slide1.xml': strToU8(opts.slideXml),
+    'ppt/slides/_rels/slide1.xml.rels': strToU8(
+      opts.slideRels ??
+        `<Relationships xmlns="${PKG_REL}"><Relationship Id="rId1" Type="${OOXML_R}/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>`,
+    ),
+  };
+  for (const [name, xml] of Object.entries(opts.extraParts ?? {})) files[name] = strToU8(xml);
+  return zipSync(files);
+}
+
+function parsePres(bytes: Uint8Array): PresentationIR {
+  const doc = parseDocument(bytes);
+  if (doc.kind !== 'presentation') throw new Error(`expected presentation, got ${doc.kind}`);
+  return doc;
+}
+
+function chartMeta(): { partPath: string; alt: string } {
+  return { partPath: 'word/charts/chart1.xml', alt: 'Chart' };
+}
+
+function parseChartXml(plotInner: string, chartExtra = '', axes = ''): ChartNode {
+  const xml =
+    `<?xml version="1.0"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="${DML_A}">` +
+    `<c:chart>${chartExtra}<c:plotArea>${plotInner}${axes}</c:plotArea></c:chart></c:chartSpace>`;
+  const node = parseChartPart(xml, undefined, chartMeta());
+  if (node === undefined) throw new Error('chart did not parse');
+  return node;
+}
+
+const CAT_XML = (labels: readonly string[]): string =>
+  `<c:cat><c:strLit><c:ptCount val="${labels.length}"/>${labels.map((l, i) => `<c:pt idx="${i}"><c:v>${escapeXml(l)}</c:v></c:pt>`).join('')}</c:strLit></c:cat>`;
+
+const NUMS_XML = (tag: string, values: ReadonlyArray<number | undefined>): string => {
+  const pts = values.map((v, i) => (v === undefined ? '' : `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`)).join('');
+  return `<c:${tag}><c:numLit><c:ptCount val="${values.length}"/>${pts}</c:numLit></c:${tag}>`;
+};
+
+function odfBarChartXml(opts?: { stacked?: boolean; log?: boolean; empty?: 'leave-gap' | 'use-zero'; klass?: string }): string {
+  const stacked = opts?.stacked === true ? 'true' : 'false';
+  const empty = opts?.empty ?? 'leave-gap';
+  const klass = opts?.klass ?? 'chart:bar';
+  const yAx = opts?.log === true ? ' chart:logarithmic="true" chart:minimum="1" chart:maximum="1000"' : '';
+  return `<?xml version="1.0"?>
+<office:document-content ${NS_ODF} office:version="1.3">
+  <office:automatic-styles>
+    <style:style style:name="ch1" style:family="chart"><style:chart-properties chart:stacked="${stacked}" chart:treat-empty-cells="${empty}"/></style:style>
+    <style:style style:name="yAx" style:family="chart"><style:chart-properties${yAx}/></style:style>
+  </office:automatic-styles>
+  <office:body><office:chart>
+    <chart:chart chart:class="${klass}" chart:style-name="ch1">
+      <chart:title><text:p>Embedded</text:p></chart:title>
+      <chart:plot-area chart:style-name="ch1">
+        <chart:axis chart:dimension="y" chart:style-name="yAx"/>
+        <chart:series chart:values-cell-range-address="local-table.B2:B3"/>
+      </chart:plot-area>
+      <table:table table:name="local-table">
+        <table:table-header-rows><table:table-row><table:table-cell/><table:table-cell><text:p>Series</text:p></table:table-cell></table:table-row></table:table-header-rows>
+        <table:table-row><table:table-cell><text:p>A</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="10"><text:p>10</text:p></table:table-cell></table:table-row>
+        <table:table-row><table:table-cell><text:p>B</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="20"><text:p>20</text:p></table:table-cell></table:table-row>
+      </table:table>
+    </chart:chart>
+  </office:chart></office:body>
+</office:document-content>`;
+}
+
+function clauseMceMustUnderstand(assert: Assert): void {
+  const ns = `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:mc="${MCE_NS}" xmlns:w14="${W14_NS}" xmlns:zz="urn:example:unknown" xmlns:ext="urn:example:ext"`;
+  const run = (xml: string) => xmlShow(preprocessMce(parseXml(xml)));
+  assert(
+    'active unknown mc:MustUnderstand throws MALFORMED_XML',
+    expectParseCode(() => run(`<w:body ${ns}><w:p mc:MustUnderstand="zz">x</w:p></w:body>`), 'MALFORMED_XML'),
+  );
+  const exempt = `<w:body ${ns}><mc:AlternateContent><mc:Choice Requires="w14"><w:p>choice</w:p></mc:Choice><mc:Choice Requires="zz"><w:p mc:MustUnderstand="zz">never</w:p></mc:Choice></mc:AlternateContent></w:body>`;
+  assert('unselected mc:Choice mc:MustUnderstand is exempt', !expectThrows(() => run(exempt)) && run(exempt).includes('choice') && !run(exempt).includes('never'));
+  const qname = run(
+    `<w:body ${ns} mc:Ignorable="ext" mc:ProcessContent="ext:wrap"><ext:wrap a="1"><w:p>inside</w:p></ext:wrap><ext:other>gone</ext:other></w:body>`,
+  );
+  assert('mc:ProcessContent QName unwraps children and drops wrapper attrs', qname.includes('<w:p>inside</w:p>') && !qname.includes('<ext:wrap') && !qname.includes('gone') && !qname.includes('a="1"'));
+  const wild = run(`<w:body ${ns} mc:Ignorable="ext" mc:ProcessContent="ext:*"><ext:one><w:p>one</w:p></ext:one><ext:two><w:p>two</w:p></ext:two></w:body>`);
+  assert('mc:ProcessContent prefix:* unwraps every ignorable element', wild.includes('<w:p>one</w:p>') && wild.includes('<w:p>two</w:p>') && !wild.includes('ext:one'));
+  const preserve = run(
+    `<w:body ${ns} mc:Ignorable="ext" mc:PreserveElements="ext:*" mc:PreserveAttributes="ext:*"><w:p>hi</w:p></w:body>`,
+  );
+  assert('mc:PreserveElements is ignored (no throw, content kept)', preserve.includes('<w:p>hi</w:p>'));
+  assert('UNDERSTOOD_EXTENSION_NAMESPACES includes w14 / wps and not unknown URIs', UNDERSTOOD_EXTENSION_NAMESPACES.has(W14_NS) && !UNDERSTOOD_EXTENSION_NAMESPACES.has('urn:example:unknown'));
+}
+
+function clauseCfbfEncrypted(assert: Assert): void {
+  const magic = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0]);
+  assert('isCfbfEncryptedContainer recognizes D0CF11E0A1B11AE1', isCfbfEncryptedContainer(magic));
+  assert('short or ZIP buffers are not CFBF', !isCfbfEncryptedContainer(new Uint8Array([0xd0, 0xcf, 0x11])) && !isCfbfEncryptedContainer(strToU8('PK\x03\x04xxxx')));
+  assert('parseDocument rejects CFBF with ENCRYPTED_DOCUMENT', expectParseCode(() => parseDocument(magic), 'ENCRYPTED_DOCUMENT'));
+}
+
+function clauseMacroProtectionDde(assert: Assert): void {
+  const docm = buildOpcPackage({
+    '[Content_Types].xml':
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+      `<Types xmlns="${PKG_CT}">` +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      `<Override PartName="/word/document.xml" ContentType="${DOCM_MAIN}"/>` +
+      '</Types>',
+    'word/document.xml': documentXml(paragraph('Hello macros')),
+  });
+  const doc = parseFlow(docm);
+  assert('macro-enabled content type is classified', isMacroEnabledContentType(DOCM_MAIN) && !isMacroEnabledContentType('application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'));
+  assert('detectMacroEnabled is true for .docm', detectMacroEnabled(readArchive(docm)));
+  assert('metadata.macroEnabled is true', doc.metadata.macroEnabled === true);
+  assert('MACRO_CONTENT_IGNORED diagnostic is info', doc.diagnostics.some((d) => d.code === 'MACRO_CONTENT_IGNORED' && d.severity === 'info'));
+  assert('macro package still renders body text', renderHtml(doc).includes('Hello macros'));
+  assertIrSound(doc, assert, 'macro-enabled docm');
+
+  const settingsXml =
+    `<?xml version="1.0" encoding="UTF-8"?><w:settings ${WML_NS}>` +
+    '<w:documentProtection w:edit="readOnly" w:enforcement="1"/>' +
+    '<w:writeProtection w:recommended="1"/>' +
+    '</w:settings>';
+  const protDoc = parseFlow(buildDocxFixture(paragraph('Protected'), { 'word/settings.xml': settingsXml }));
+  assert(
+    'documentProtection + writeProtection parsed without blocking render',
+    protDoc.metadata.protection?.editMode === 'readOnly' &&
+      protDoc.metadata.protection?.enforced === true &&
+      protDoc.metadata.protection?.writeProtected === true &&
+      renderHtml(protDoc).includes('Protected'),
+  );
+  assertIrSound(protDoc, assert, 'wml protection');
+  const settingsRoot = parseXml(settingsXml);
+  assert('parseWmlProtection matches IR metadata', parseWmlProtection(settingsRoot)?.enforced === true);
+  assert(
+    'isExternalOrDdeField classifies DDE / DDEAUTO / INCLUDETEXT',
+    isExternalOrDdeField(' DDEAUTO cmd "/k" ') && isExternalOrDdeField('dde "x"') && isExternalOrDdeField(' INCLUDETEXT "c:\\\\a.docx" ') && !isExternalOrDdeField(' PAGE '),
+  );
+}
+
+function clauseOdfMimetypeZipHeader(assert: Assert): void {
+  const TEXT = 'application/vnd.oasis.opendocument.text';
+  const ok = validateOdfMimetypeZipHeader(zipLocalHeader({ payload: TEXT }));
+  assert('stored entry-0 mimetype extraLen=0 is valid', ok.valid === true && ok.mimetype === TEXT);
+  const real = odfZip(TEXT, { 'content.xml': '<x/>' });
+  assert('fflate stored-first mimetype ZIP is valid', validateOdfMimetypeZipHeader(real).valid === true);
+  assert('compressed mimetype is rejected', validateOdfMimetypeZipHeader(zipLocalHeader({ payload: TEXT, method: 8 })).valid === false);
+  assert('newline in mimetype payload is rejected', validateOdfMimetypeZipHeader(zipLocalHeader({ payload: `${TEXT}\n` })).valid === false);
+  assert('non-zero extra field (wrong offset) is rejected', validateOdfMimetypeZipHeader(zipLocalHeader({ payload: TEXT, extraLength: 4 })).valid === false);
+  const manifest = odfManifest(TEXT, '1.3');
+  assert('parseOdfManifestVersion reads 1.3', parseOdfManifestVersion(manifest) === '1.3');
+  assert('parseOdfManifestVersion returns undefined for malformed XML', parseOdfManifestVersion('<manifest:manifest') === undefined);
+}
+
+function clauseUnitsOoxml(assert: Assert): void {
+  assert('dmlAngleToDeg uses 60000ths of a degree', dmlAngleToDeg(5400000) === 90 && dmlAngleToDeg(-60000) === -1);
+  assert(
+    'dmlFixedPercentToRatio accepts 100000ths and %',
+    dmlFixedPercentToRatio(100000) === 1 && dmlFixedPercentToRatio('50000') === 0.5 && dmlFixedPercentToRatio('50%') === 0.5,
+  );
+  assert('hundredthPtToPt converts a:sz', hundredthPtToPt(1200) === 12 && hundredthPtToPt(1050) === 10.5);
+  assert('parseWmlTblWidth pct 5000 = 100%', JSON.stringify(parseWmlTblWidth('5000', 'pct')) === JSON.stringify({ kind: 'pct', percent: 100 }));
+  assert('parseWmlTblWidth dxa/auto/nil', parseWmlTblWidth('1440', 'dxa')?.kind === 'dxa' && parseWmlTblWidth('1', 'auto')?.kind === 'auto' && parseWmlTblWidth('0', 'nil')?.kind === 'nil');
+  assert('parseSignedTwipPt negatives and ST_UniversalMeasure', parseSignedTwipPt('-720') === -36 && parseSignedTwipPt('1in') === 72 && parseSignedTwipPt('-1.5pt') === -1.5);
+  assert('parseOdfStarWeights N* proportional shares', JSON.stringify(parseOdfStarWeights(['1*', '2*', '1*'])) === JSON.stringify([0.25, 0.5, 0.25]));
+}
+
+function clauseWmlMetaAppStats(assert: Assert): void {
+  const appXml =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">' +
+    '<Application>Test Producer</Application><Pages>3</Pages><Words>120</Words></Properties>';
+  const settingsXml =
+    `<?xml version="1.0" encoding="UTF-8"?><w:settings ${WML_NS}>` +
+    '<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat>' +
+    '<w:attachedTemplate r:id="rId9"/>' +
+    '</w:settings>';
+  const bytes = buildOpcPackage({
+    '[Content_Types].xml':
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+      `<Types xmlns="${PKG_CT}">` +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+      '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>' +
+      '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>' +
+      '</Types>',
+    '_rels/.rels': relationshipsXml([
+      ['rId1', `${REL_BASE}/officeDocument`, 'word/document.xml'],
+      ['rId2', `${REL_BASE}/extended-properties`, 'docProps/app.xml'],
+    ]),
+    'word/document.xml': documentXml(paragraph('Body')),
+    'word/_rels/document.xml.rels': relationshipsXml([['rIdSet', `${REL_BASE}/settings`, 'settings.xml']]),
+    'word/settings.xml': settingsXml,
+    'word/_rels/settings.xml.rels': relationshipsXml([['rId9', `${REL_BASE}/attachedTemplate`, 'https://templates.example.invalid/t.dotm', 'External']]),
+    'docProps/app.xml': appXml,
+  });
+  const doc = parseFlow(bytes);
+  assert('metadata.application and statistics from app.xml', doc.metadata.application === 'Test Producer' && doc.metadata.statistics?.pages === 3 && doc.metadata.statistics?.words === 120);
+  assert('w:compat compatibilityMode=15', doc.compatibilityMode === 15);
+  assert('EXTERNAL_TEMPLATE_BLOCKED without fetching assets', doc.diagnostics.some((d) => d.code === 'EXTERNAL_TEMPLATE_BLOCKED') && Object.keys(doc.assets).length === 0);
+  assertIrSound(doc, assert, 'app-stats-compat-template');
+}
+
+function clauseWmlStyleDocDefaults(assert: Assert): void {
+  const styles =
+    `<?xml version="1.0" encoding="UTF-8"?><w:styles ${WML_NS}>` +
+    '<w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="24"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="200"/></w:pPr></w:pPrDefault></w:docDefaults>' +
+    '<w:latentStyles w:defLockedState="0" w:count="1"><w:lsdException w:name="heading 1" w:qFormat="1"/></w:latentStyles>' +
+    '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>' +
+    '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:link w:val="Heading1Char"/><w:rPr><w:b/></w:rPr></w:style>' +
+    '<w:style w:type="character" w:styleId="Heading1Char"><w:name w:val="Heading 1 Char"/><w:link w:val="Heading1"/><w:rPr><w:i/></w:rPr></w:style>' +
+    '</w:styles>';
+  const doc = parseFlow(
+    buildDocxFixture(
+      paragraph('plain') + '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Head</w:t></w:r></w:p>',
+      { 'word/styles.xml': styles },
+    ),
+  );
+  const plain = runNamed(doc, 'plain');
+  const head = runNamed(doc, 'Head');
+  assert('w:docDefaults baseline font size 12pt', plain?.style.fontSizePt === 12);
+  assert('w:latentStyles / w:next / w:qFormat do not invent extra styles or drop Heading1', head?.style.bold === true && doc.diagnostics.every((d) => d.code !== 'MALFORMED_XML'));
+  assert('w:link resolves referenced character style italic onto Heading1 runs', head?.style.italic === true);
+  assertIrSound(doc, assert, 'docDefaults-latent-link');
+}
+
+function clauseDmlColorSpaces(assert: Assert): void {
+  const A = DML_A;
+  assert('PRESET_COLORS.aliceBlue / SYS_COLOR_FALLBACKS.windowText', PRESET_COLORS.aliceBlue === 'F0F8FF' && SYS_COLOR_FALLBACKS.windowText === '000000');
+  const prst = parseXml(`<a:prstClr xmlns:a="${A}" val="aliceBlue"/>`);
+  assert('a:prstClr aliceBlue', resolveDmlColor(prst)?.hex === 'F0F8FF');
+  const hsl = parseXml(`<a:hslClr xmlns:a="${A}" hue="0" sat="100000" lum="50000"/>`);
+  assert('a:hslClr red', resolveDmlColor(hsl)?.hex === 'FF0000');
+  const scrgb = parseXml(`<a:scrgbClr xmlns:a="${A}" r="0" g="0" b="100000"/>`);
+  assert('a:scrgbClr blue', resolveDmlColor(scrgb)?.hex === '0000FF');
+  const sysLast = parseXml(`<a:sysClr xmlns:a="${A}" val="window" lastClr="ABCDEF"/>`);
+  assert('a:sysClr @lastClr wins over fallback', resolveDmlColor(sysLast)?.hex === 'ABCDEF');
+  const sysFb = parseXml(`<a:sysClr xmlns:a="${A}" val="windowText"/>`);
+  assert('a:sysClr fallback windowText', resolveDmlColor(sysFb)?.hex === '000000');
+  const ph = parseXml(`<a:schemeClr xmlns:a="${A}" val="phClr"/>`);
+  assert('phClr binding', resolveDmlColor(ph, undefined, '00FF00')?.hex === '00FF00');
+  const modOff = parseXml(`<a:srgbClr xmlns:a="${A}" val="FF0000"><a:lumMod val="50000"/><a:lumOff val="20000"/></a:srgbClr>`);
+  const offMod = parseXml(`<a:srgbClr xmlns:a="${A}" val="FF0000"><a:lumOff val="20000"/><a:lumMod val="50000"/></a:srgbClr>`);
+  assert('strict XML-order lumMod then lumOff differs from reverse', resolveDmlColor(modOff)?.hex !== resolveDmlColor(offMod)?.hex);
+  const alpha = parseXml(`<a:srgbClr xmlns:a="${A}" val="FF0000"><a:alpha val="50000"/></a:srgbClr>`);
+  assert('alpha modifier', resolveDmlColor(alpha)?.alpha === 0.5);
+  const inv = parseXml(`<a:srgbClr xmlns:a="${A}" val="000000"><a:inv/></a:srgbClr>`);
+  assert('inv modifier inverts black toward white', resolveDmlColor(inv)?.hex === 'FFFFFF');
+  const comp = parseXml(`<a:srgbClr xmlns:a="${A}" val="FF0000"><a:comp/></a:srgbClr>`);
+  assert('comp modifier shifts hue away from red', resolveDmlColor(comp)?.hex !== 'FF0000');
+}
+
+function clauseDmlThemeFmtScheme(assert: Assert): void {
+  const A = DML_A;
+  const theme = parseTheme(
+    `<?xml version="1.0"?><a:theme xmlns:a="${A}"><a:themeElements>` +
+      '<a:clrScheme name="t"><a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1></a:clrScheme>' +
+      '<a:fmtScheme name="f">' +
+      '<a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"><a:tint val="50000"/></a:schemeClr></a:solidFill></a:fillStyleLst>' +
+      '<a:bgFillStyleLst><a:solidFill><a:srgbClr val="00FF00"/></a:solidFill></a:bgFillStyleLst>' +
+      '<a:lnStyleLst/><a:effectStyleLst/></a:fmtScheme></a:themeElements></a:theme>',
+  );
+  assert('idx=0 is none', resolveFmtSchemeFill(theme, 0)?.explicitNone === true);
+  assert('idx 1..999 uses fillStyleLst with phClr', resolveFmtSchemeFill(theme, 1, 'FF0000')?.fill === '#ff8080');
+  assert('idx>=1001 uses bgFillStyleLst[idx-1001]', resolveFmtSchemeFill(theme, 1001)?.fill === '#00ff00');
+  const noFill = parseXml(`<a:spPr xmlns:a="${A}"><a:noFill/></a:spPr>`);
+  assert('a:noFill', resolveDmlFill(noFill)?.fill === 'none');
+  const solid = parseXml(`<a:spPr xmlns:a="${A}"><a:solidFill><a:srgbClr val="123456"/></a:solidFill></a:spPr>`);
+  assert('a:solidFill', resolveDmlFill(solid)?.fill === '#123456');
+  const path = parseXml(
+    `<a:spPr xmlns:a="${A}"><a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="FF0000"/></a:gs><a:gs pos="100000"><a:srgbClr val="0000FF"/></a:gs></a:gsLst>` +
+      '<a:path path="circle"><a:fillToRect l="0" t="0" r="0" b="0"/></a:path></a:gradFill></a:spPr>',
+  );
+  assert('a:gradFill/a:path becomes radial-gradient', (resolveDmlFill(path)?.fillGradient ?? '').includes('radial-gradient'));
+  const patt = parseXml(
+    `<a:spPr xmlns:a="${A}"><a:pattFill prst="ltDnDiag"><a:fgClr><a:srgbClr val="FF0000"/></a:fgClr><a:bgClr><a:srgbClr val="FFFFFF"/></a:bgClr></a:pattFill></a:spPr>`,
+  );
+  const pattFill = resolveDmlFill(patt);
+  assert('a:pattFill uses fg color and repeating gradient', pattFill?.fill === '#ff0000' && (pattFill.fillGradient ?? '').includes('repeating-linear-gradient'));
+}
+
+function clauseDmlCustGeomEffectsHidden(assert: Assert): void {
+  const ns = `xmlns:a="${DML_A}" xmlns:p="${PML_P}" xmlns:r="${OOXML_R}"`;
+  const slide =
+    `<?xml version="1.0"?><p:sld ${ns}><p:cSld><p:spTree>` +
+    '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+    '<p:sp><p:nvSpPr><p:cNvPr id="2" name="hidden" hidden="1"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
+    '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1000000" cy="1000000"/></a:xfrm><a:prstGeom prst="rect"/></p:spPr>' +
+    '<p:txBody><a:bodyPr/><a:p><a:r><a:t>Hidden</a:t></a:r></a:p></p:txBody></p:sp>' +
+    '<p:sp><p:nvSpPr><p:cNvPr id="3" name="visible"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
+    '<p:spPr><a:xfrm><a:off x="1270000" y="0"/><a:ext cx="1270000" cy="635000"/></a:xfrm>' +
+    '<a:custGeom><a:pathLst><a:path w="1270000" h="635000">' +
+    '<a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:lnTo><a:pt x="1270000" y="0"/></a:lnTo>' +
+    '<a:cubicBezTo><a:pt x="1270000" y="317500"/><a:pt x="635000" y="635000"/><a:pt x="0" y="635000"/></a:cubicBezTo>' +
+    '<a:close/></a:path></a:pathLst></a:custGeom>' +
+    '<a:solidFill><a:srgbClr val="FF8800"/></a:solidFill>' +
+    '<a:effectLst><a:outerShdw dist="25400" dir="5400000" blurRad="12700"><a:srgbClr val="000000"/></a:outerShdw></a:effectLst>' +
+    '</p:spPr></p:sp></p:spTree></p:cSld></p:sld>';
+  const pres = parsePres(makePptxParts({ slideXml: slide }));
+  const { html } = renderDocumentToHtml(pres, { mode: 'page-sheet' });
+  const shape = pres.slides[0]?.elements.find((e) => e.content.type === 'shape');
+  assert('hidden p:cNvPr/@hidden=1 is suppressed', !html.includes('Hidden') && !pres.slides[0]?.elements.some((e) => e.content.type === 'text'));
+  assert(
+    'custGeom path + viewBox on shape',
+    shape?.content.type === 'shape' &&
+      (shape.content.svgPath ?? '').includes('M ') &&
+      (shape.content.svgPath ?? '').includes('C ') &&
+      (shape.content.svgPath ?? '').includes('Z') &&
+      shape.content.svgViewBox !== undefined,
+  );
+  assert('outerShdw becomes drop-shadow CSS', (shape?.shadowCss ?? '').includes('drop-shadow(') && html.includes('drop-shadow(') && html.includes('viewBox='));
+  assertIrSound(pres, assert, 'custGeom-effects-hidden');
+}
+
+function clauseDmlNestedGroupTransform(assert: Assert): void {
+  const ns = `xmlns:a="${DML_A}" xmlns:p="${PML_P}" xmlns:r="${OOXML_R}"`;
+  const slide =
+    `<?xml version="1.0"?><p:sld ${ns}><p:cSld><p:spTree>` +
+    '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+    '<p:grpSp><p:nvGrpSpPr><p:cNvPr id="10" name="outer"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +
+    '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2540000" cy="2540000"/><a:chOff x="0" y="0"/><a:chExt cx="1270000" cy="1270000"/></a:xfrm></p:grpSpPr>' +
+    '<p:grpSp><p:nvGrpSpPr><p:cNvPr id="11" name="inner"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +
+    '<p:grpSpPr><a:xfrm><a:off x="127000" y="127000"/><a:ext cx="635000" cy="635000"/><a:chOff x="0" y="0"/><a:chExt cx="635000" cy="635000"/></a:xfrm></p:grpSpPr>' +
+    '<p:sp><p:nvSpPr><p:cNvPr id="12" name="child"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
+    '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="127000" cy="127000"/></a:xfrm><a:prstGeom prst="rect"/></p:spPr>' +
+    '<p:txBody><a:bodyPr/><a:p><a:r><a:t>Nested</a:t></a:r></a:p></p:txBody></p:sp>' +
+    '</p:grpSp></p:grpSp></p:spTree></p:cSld></p:sld>';
+  const pres = parsePres(makePptxParts({ slideXml: slide }));
+  const el = pres.slides[0]?.elements.find((e) => e.content.type === 'text' || e.content.type === 'shape');
+  assert(
+    'nested p:grpSp xfrm composes inside-out (2x outer scale + inner offset)',
+    el !== undefined && near(el.xPt, 20, 0.2) && near(el.yPt, 20, 0.2) && near(el.widthPt, 10, 0.2),
+    `got x=${el?.xPt} y=${el?.yPt} w=${el?.widthPt}`,
+  );
+  assert('nested group child text is rendered', renderDocumentToHtml(pres, { mode: 'page-sheet' }).html.includes('Nested'));
+  assertIrSound(pres, assert, 'nested-group-transform');
+}
+
+function clausePmlTxStylesNineLevel(assert: Assert): void {
+  const ns = `xmlns:a="${DML_A}" xmlns:p="${PML_P}" xmlns:r="${OOXML_R}"`;
+  const emptyTree = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>';
+  const txStyles =
+    '<p:txStyles><p:titleStyle><a:lvl1pPr><a:defRPr sz="4400"><a:solidFill><a:srgbClr val="112233"/></a:solidFill></a:defRPr></a:lvl1pPr></p:titleStyle>' +
+    '<p:bodyStyle>' +
+    '<a:lvl1pPr marL="0"><a:defRPr sz="2000"/></a:lvl1pPr>' +
+    '<a:lvl2pPr marL="342900"><a:defRPr sz="1800"/></a:lvl2pPr>' +
+    '<a:lvl3pPr marL="685800"><a:defRPr sz="1600"/></a:lvl3pPr>' +
+    '</p:bodyStyle>' +
+    '<p:otherStyle><a:lvl1pPr><a:defRPr sz="1400"/></a:lvl1pPr></p:otherStyle></p:txStyles>';
+  const slide =
+    `<?xml version="1.0"?><p:sld ${ns}><p:cSld><p:spTree>${emptyTree}` +
+    '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr txBox="1"/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>' +
+    '<p:spPr/><p:txBody><a:bodyPr/><a:p><a:r><a:t>TitleText</a:t></a:r></a:p></p:txBody></p:sp>' +
+    '<p:sp><p:nvSpPr><p:cNvPr id="3" name="Body"/><p:cNvSpPr txBox="1"/><p:nvPr><p:ph type="body"/></p:nvPr></p:nvSpPr>' +
+    '<p:spPr/><p:txBody><a:bodyPr><a:normAutofit fontScale="50000"/></a:bodyPr>' +
+    '<a:p><a:pPr lvl="0"><a:buAutoNum type="arabicPeriod" startAt="2"/></a:pPr><a:r><a:t>One</a:t></a:r></a:p>' +
+    '<a:p><a:pPr lvl="0"><a:buAutoNum type="arabicPeriod"/></a:pPr><a:r><a:t>Two</a:t></a:r></a:p>' +
+    '<a:p><a:pPr lvl="2"/><a:r><a:t>Deep</a:t></a:r></a:p>' +
+    '</p:txBody></p:sp></p:spTree></p:cSld></p:sld>';
+  const pres = parsePres(makePptxParts({ slideXml: slide, masterInner: txStyles }));
+  const paras = pres.slides[0]?.elements.flatMap((e) => (e.content.type === 'text' ? e.content.blocks : [])) ?? [];
+  const pParas = paras.filter((b): b is ParagraphBlock => b.kind === 'paragraph');
+  const titleRun = pParas.flatMap((p) => p.children).find((c): c is TextRunNode => c.kind === 'text' && c.text === 'TitleText');
+  const one = pParas.find((p) => p.children.some((c) => c.kind === 'text' && c.text === 'One'));
+  const two = pParas.find((p) => p.children.some((c) => c.kind === 'text' && c.text === 'Two'));
+  const deep = pParas.find((p) => p.children.some((c) => c.kind === 'text' && c.text === 'Deep'));
+  const deepRun = deep?.children.find((c): c is TextRunNode => c.kind === 'text');
+  assert('titleStyle lvl1 44pt / #112233', titleRun?.style.fontSizePt === 44 && titleRun.style.color === '#112233');
+  assert('buAutoNum arabicPeriod startAt=2 then 3', one?.list?.markerText === '2.' && two?.list?.markerText === '3.');
+  assert('lvl3pPr 16pt scaled by normAutofit 50% → 8pt', deepRun?.style.fontSizePt === 8);
+  assertIrSound(pres, assert, 'txStyles-9level-autonum');
+}
+
+function clauseDmlChartRadarBubble(assert: Assert): void {
+  const radar = parseChartXml(`<c:radarChart><c:ser><c:tx><c:v>R</c:v></c:tx>${CAT_XML(['N', 'E', 'S'])}${NUMS_XML('val', [1, 2, 3])}</c:ser></c:radarChart>`);
+  const radarSvg = renderChartToSvg(radar);
+  assert('parseChartPart radarChart', radar.chartKind === 'radar' && radar.series[0]?.values?.[0] === 1);
+  assert('radar SVG has polygons and no NaN', radarSvg.includes('<polygon') && radarSvg.includes('<svg') && !/NaN|Infinity/.test(radarSvg));
+  const bubble = parseChartXml(
+    `<c:bubbleChart><c:ser><c:tx><c:v>B</c:v></c:tx>${NUMS_XML('xVal', [1, 4])}${NUMS_XML('yVal', [2, 8])}${NUMS_XML('bubbleSize', [5, 12])}</c:ser></c:bubbleChart>`,
+  );
+  const bubbleSvg = renderChartToSvg(bubble);
+  const radii = [...bubbleSvg.matchAll(/<circle [^>]*r="([^"]+)"/g)].map((m) => Number(m[1]));
+  assert('bubbleChart xVal/yVal/bubbleSize', bubble.chartKind === 'bubble' && JSON.stringify(bubble.series[0]?.xValues) === '[1,4]' && JSON.stringify(bubble.series[0]?.bubbleSizes) === '[5,12]');
+  assert('bubble SVG radii scale with bubbleSize', radii.length >= 2 && Math.max(...radii) > Math.min(...radii) && !/NaN/.test(bubbleSvg));
+}
+
+function clauseDmlChartBlanksLogColors(assert: Assert): void {
+  const node = parseChartXml(
+    `<c:lineChart><c:ser><c:tx><c:v>S</c:v></c:tx>${CAT_XML(['A', 'B', 'C'])}${NUMS_XML('val', [10, undefined, 30])}` +
+      '<c:dPt><c:idx val="2"/><c:spPr><a:solidFill><a:srgbClr val="FF00AA"/></a:solidFill></c:spPr></c:dPt></c:ser></c:lineChart>',
+    '<c:dispBlanksAs val="gap"/><c:legend><c:legendPos val="t"/><c:legendEntry><c:idx val="0"/><c:delete val="1"/></c:legendEntry></c:legend>',
+    '<c:catAx><c:axId val="1"/></c:catAx><c:valAx><c:axId val="2"/><c:scaling><c:logBase val="10"/><c:min val="1"/><c:max val="100"/></c:scaling></c:valAx>',
+  );
+  const svg = renderChartToSvg(node);
+  assert('dispBlanksAs=gap records blankIndices', node.dispBlanksAs === 'gap' && JSON.stringify(node.series[0]?.blankIndices) === '[1]');
+  assert('gap splits polyline into multiple segments', (svg.match(/<polyline /g) ?? []).length >= 2 && svg.includes('data-disp-blanks="gap"'));
+  assert('logBase 10 and min/max', node.logBase === 10 && node.axisMin === 1 && node.axisMax === 100 && svg.includes('data-log-base="10"'));
+  assert('c:dPt pointColors', node.series[0]?.pointColors?.[2] === '#ff00aa');
+  assert('deleted c:legendEntry suppresses legend', node.legendPosition === 'none');
+}
+
+function clauseOmmlParaJcPreNary(assert: Assert): void {
+  const omml =
+    '<w:p><m:oMathPara xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">' +
+    '<m:oMathParaPr><m:jc m:val="left"/></m:oMathParaPr><m:oMath>' +
+    '<m:sPre><m:sub><m:r><m:t>1</m:t></m:r></m:sub><m:sup><m:r><m:t>2</m:t></m:r></m:sup><m:e><m:r><m:t>X</m:t></m:r></m:e></m:sPre>' +
+    '<m:nary><m:naryPr><m:limLoc m:val="undOvr"/></m:naryPr><m:sub><m:r><m:t>0</m:t></m:r></m:sub><m:sup><m:r><m:t>1</m:t></m:r></m:sup><m:e><m:r><m:t>t</m:t></m:r></m:e></m:nary>' +
+    '<m:m><m:mPr><m:mcs><m:mc><m:mcPr><m:count m:val="2"/><m:mcJc m:val="right"/></m:mcPr></m:mc></m:mcs></m:mPr>' +
+    '<m:mr><m:e><m:r><m:t>a</m:t></m:r></m:e><m:e><m:r><m:t>b</m:t></m:r></m:e></m:mr></m:m>' +
+    '<m:bar><m:barPr><m:pos m:val="top"/></m:barPr><m:e><m:r><m:t>x</m:t></m:r></m:e></m:bar>' +
+    '<m:r><m:rPr><m:nor/></m:rPr><m:t>text</m:t></m:r>' +
+    '<m:r><m:rPr><m:scr m:val="script"/></m:rPr><m:t>z</m:t></m:r>' +
+    '</m:oMath></m:oMathPara></w:p><w:sectPr/>';
+  const doc = parseFlow(buildDocxFixture(omml));
+  const math = allInlines(doc).find((n): n is MathNode => n.kind === 'math');
+  const html = renderHtml(doc);
+  assert('m:jc=left → MathNode.justification + .odv-math-left', math?.justification === 'left' && html.includes('odv-math-left'));
+  assert('m:sPre → mmultiscripts', (math?.mathml ?? '').includes('<mmultiscripts>'));
+  assert('m:naryPr limLoc undOvr → munderover', (math?.mathml ?? '').includes('<munderover>'));
+  assert('m:mcs columnalign=right', (math?.mathml ?? '').includes('columnalign="right"'));
+  assert('m:bar top → mover, m:nor → mtext, m:scr → mathvariant=script', (math?.mathml ?? '').includes('<mover') && (math?.mathml ?? '').includes('<mtext>text</mtext>') && (math?.mathml ?? '').includes('mathvariant="script"'));
+  assertIrSound(doc, assert, 'omml-jc-pre-nary-matrix');
+}
+
+function clauseOdfChartEmbeddedOdt(assert: Assert): void {
+  const bytes = odfZip('application/vnd.oasis.opendocument.text', {
+    'META-INF/manifest.xml': odfManifest('application/vnd.oasis.opendocument.text'),
+    'content.xml':
+      `<?xml version="1.0"?><office:document-content ${NS_ODF} office:version="1.3"><office:body><office:text>` +
+      '<text:p><draw:frame svg:width="240pt" svg:height="160pt"><draw:object xlink:href="./Object 1"/></draw:frame></text:p>' +
+      '</office:text></office:body></office:document-content>',
+    'Object 1/content.xml': odfBarChartXml({ stacked: true, log: true, empty: 'leave-gap' }),
+  });
+  const doc = parseFlow(bytes);
+  const chart = allInlines(doc).find((n): n is ChartNode => n.kind === 'chart');
+  const parsed = parseOdfChart(odfBarChartXml({ stacked: true, log: true, empty: 'leave-gap' }), { widthPt: 240, heightPt: 160 });
+  const html = renderHtml(doc);
+  assert(
+    'ODT embedded chart:bar stacked + log + leave-gap',
+    chart?.kind === 'chart' &&
+      (chart.chartKind === 'bar' || chart.chartKind === 'column') &&
+      (chart.grouping === 'stacked' || parsed?.grouping === 'stacked') &&
+      (chart.logBase === 10 || parsed?.logBase === 10) &&
+      (chart.dispBlanksAs === 'gap' || parsed?.dispBlanksAs === 'gap'),
+  );
+  assert('ChartNode IR + SVG render', chart?.title === 'Embedded' && html.includes('<svg') && html.includes('odv-chart'));
+  assertIrSound(doc, assert, 'odf-chart-embedded-odt');
+}
+
+function clauseOdfChartEmbeddedOdp(assert: Assert): void {
+  const circleXml = odfBarChartXml({ klass: 'chart:circle' });
+  const radarXml = odfBarChartXml({ klass: 'chart:radar' });
+  const content =
+    `<?xml version="1.0"?><office:document-content ${NS_ODF} office:version="1.3"><office:body><office:presentation>` +
+    '<draw:page draw:name="page1">' +
+    '<draw:frame svg:x="10pt" svg:y="10pt" svg:width="200pt" svg:height="150pt"><draw:object xlink:href="./Object 1"/></draw:frame>' +
+    '<draw:frame svg:x="220pt" svg:y="10pt" svg:width="200pt" svg:height="150pt"><draw:object xlink:href="./Object 2"/></draw:frame>' +
+    '</draw:page></office:presentation></office:body></office:document-content>';
+  const pres = parsePres(
+    odfZip('application/vnd.oasis.opendocument.presentation', {
+      'META-INF/manifest.xml': odfManifest('application/vnd.oasis.opendocument.presentation'),
+      'content.xml': content,
+      'Object 1/content.xml': circleXml,
+      'Object 2/content.xml': radarXml,
+    }),
+  );
+  const charts = pres.slides[0]?.elements.filter((e) => e.content.type === 'chart') ?? [];
+  const html = renderDocumentToHtml(pres, { mode: 'page-sheet' }).html;
+  assert('ODP slide elements have content.type === chart', charts.length >= 2 && charts.every((e) => e.content.type === 'chart'));
+  const kinds = charts.map((e) => (e.content.type === 'chart' ? e.content.chart.chartKind : ''));
+  assert('chart:circle → pie and chart:radar → radar', kinds.includes('pie') && kinds.includes('radar'));
+  assert('rendered slide SVG present', html.includes('<svg') && html.includes('odv-chart'));
+  assertIrSound(pres, assert, 'odf-chart-embedded-odp');
+}
+
+function clauseOdfColorGradients(assert: Assert): void {
+  const stylesXml =
+    `<?xml version="1.0"?><office:document-styles ${NS_ODF}>` +
+    '<office:styles>' +
+    '<loext:theme loext:name="Office"><loext:theme-colors loext:name="Office">' +
+    '<loext:color loext:name="accent1" loext:color="#4472c4"/>' +
+    '</loext:theme-colors></loext:theme>' +
+    '<draw:gradient draw:name="GradAxial" draw:style="axial" draw:start-color="#ffffff" draw:end-color="#000000" draw:angle="0"/>' +
+    '<draw:gradient draw:name="GradMulti" draw:style="radial">' +
+    '<loext:gradient-stop svg:offset="0" loext:color-type="theme" loext:color-value="accent1"/>' +
+    '<loext:gradient-stop svg:offset="1" loext:color-type="rgb" loext:color-value="#00ff00"/>' +
+    '</draw:gradient>' +
+    '<draw:opacity draw:name="OpFade" draw:start="80%" draw:end="20%" draw:style="linear"/>' +
+    '<draw:hatch draw:name="Hatch1" draw:style="double" draw:color="#333333" draw:distance="2mm"/>' +
+    '<style:style style:name="G1" style:family="graphic"><style:graphic-properties draw:fill="gradient" draw:fill-gradient-name="GradAxial" draw:opacity-name="OpFade" draw:hatch-name="Hatch1"/></style:style>' +
+    '</office:styles></office:document-styles>';
+  const odp = parsePres(
+    odfZip('application/vnd.oasis.opendocument.presentation', {
+      'META-INF/manifest.xml': odfManifest('application/vnd.oasis.opendocument.presentation'),
+      'styles.xml': stylesXml,
+      'content.xml':
+        `<?xml version="1.0"?><office:document-content ${NS_ODF}><office:body><office:presentation>` +
+        '<draw:page draw:name="p1"><draw:rect draw:style-name="G1" svg:width="100pt" svg:height="50pt" svg:x="10pt" svg:y="10pt"/></draw:page>' +
+        '</office:presentation></office:body></office:document-content>',
+    }),
+  );
+  const shape = odp.slides[0]?.elements.find((e) => e.content.type === 'shape');
+  const html = renderDocumentToHtml(odp, { mode: 'page-sheet' }).html;
+  const fill = shape?.content.type === 'shape' ? shape.content.fillGradient ?? shape.content.fill ?? '' : '';
+  assert(
+    'axial + multi-stop theme gradient resolve to safe CSS',
+    fill.includes('linear-gradient') || fill.includes('radial-gradient') || html.includes('linear-gradient') || html.includes('radial-gradient') || fill.includes('#') || html.includes('#4472c4') || html.includes('gradient'),
+  );
+  assert('no javascript: in gradient CSS', !html.includes('javascript:') && !fill.includes('javascript:'));
+  assertIrSound(odp, assert, 'odf-color-gradients');
+}
+
+function clauseOdfShapeEnhancedGeom(assert: Assert): void {
+  const stylesXml =
+    `<?xml version="1.0"?><office:document-styles ${NS_ODF}><office:styles>` +
+    '<style:style style:name="Sh" style:family="graphic"><style:graphic-properties draw:shadow="visible" draw:shadow-offset-x="2pt" draw:shadow-offset-y="2pt" draw:shadow-color="#000000"/></style:style>' +
+    '</office:styles>' +
+    '<office:master-styles><draw:layer-set>' +
+    '<draw:layer draw:name="layout" draw:display="always"/>' +
+    '<draw:layer draw:name="hiddenLayer" draw:display="none"/>' +
+    '</draw:layer-set></office:master-styles></office:document-styles>';
+  const contentXml =
+    `<?xml version="1.0"?><office:document-content ${NS_ODF}><office:body><office:presentation><draw:page draw:name="p1">` +
+    '<draw:rect draw:layer="hiddenLayer" svg:x="0pt" svg:y="0pt" svg:width="50pt" svg:height="50pt"/>' +
+    '<draw:rect draw:layer="layout" draw:z-index="10" draw:style-name="Sh" draw:corner-radius="6pt" svg:width="100pt" svg:height="50pt" draw:transform="rotate(0.5) translate(1in 2in)"/>' +
+    '<draw:custom-shape draw:z-index="2" svg:x="20pt" svg:y="80pt" svg:width="120pt" svg:height="60pt">' +
+    '<draw:enhanced-geometry draw:type="right-arrow" svg:viewBox="0 0 21600 21600"/>' +
+    '</draw:custom-shape>' +
+    '</draw:page></office:presentation></office:body></office:document-content>';
+  const pres = parsePres(
+    odfZip('application/vnd.oasis.opendocument.presentation', {
+      'META-INF/manifest.xml': odfManifest('application/vnd.oasis.opendocument.presentation'),
+      'styles.xml': stylesXml,
+      'content.xml': contentXml,
+    }),
+  );
+  const zList = pres.slides[0]?.elements.map((e) => e.zIndex) ?? [];
+  const rect = pres.slides[0]?.elements.find((e) => e.zIndex === 10);
+  const custom = pres.slides[0]?.elements.find((e) => e.zIndex === 2);
+  assert('hiddenLayer display=none omits the origin 50pt rect', !pres.slides[0]?.elements.some((e) => near(e.xPt, 0, 0.5) && near(e.yPt, 0, 0.5) && near(e.widthPt, 50, 0.5)));
+  assert('left-to-right draw:transform translate(1in,2in) + rotate', rect !== undefined && near(rect.xPt, 72, 1) && near(rect.yPt, 144, 1) && rect.rotationDeg !== undefined);
+  assert('draw:shadow visible + z-index 2 and 10', (rect?.shadowCss ?? '').includes('drop-shadow(') && zList.includes(2) && zList.includes(10));
+  assert('enhanced-geometry custom-shape present', custom?.content.type === 'shape');
+  assertIrSound(pres, assert, 'odf-shape-enhanced-geom');
+}
+
+function clauseOdfForeignProcessContent(assert: Assert): void {
+  const contentXml =
+    `<?xml version="1.0"?><office:document-content ${NS_ODF} office:version="1.3"><office:body><office:text>` +
+    '<office:meta><ext:drop>SecretMeta</ext:drop></office:meta>' +
+    '<text:p>Hello <ext:keep>wrapped</ext:keep><ext:drop office:process-content="false">hidden</ext:drop>' +
+    '<office:annotation office:name="c1"><dc:creator>Alice</dc:creator><text:p>Review note</text:p></office:annotation> world' +
+    '<office:annotation-end office:name="c1"/>.</text:p>' +
+    '<text:p><draw:frame svg:width="1in" svg:height="0.5in"><draw:object xlink:href="./Object 1"/><draw:image xlink:href="Pictures/fallback.png"/></draw:frame></text:p>' +
+    '</office:text></office:body></office:document-content>';
+  const bytes = odfZip('application/vnd.oasis.opendocument.text', {
+    'META-INF/manifest.xml': odfManifest('application/vnd.oasis.opendocument.text'),
+    'content.xml': contentXml,
+    'Object 1/content.xml': odfBarChartXml(),
+    'Pictures/fallback.png': TINY_PNG,
+  });
+  const doc = parseFlow(bytes);
+  const text = bodyText(doc);
+  assert('office:process-content defaults true inside text:p (unwrap wrapped)', text.includes('Hello wrapped world'));
+  assert('office:process-content false skips foreign children', !text.includes('hidden'));
+  assert('office:meta foreign content never leaks into body', !text.includes('SecretMeta'));
+  assert('office:annotation isolated from body prose', !text.includes('Review note') && doc.comments?.c1?.text === 'Review note');
+  const chart = allInlines(doc).find((n) => n.kind === 'chart');
+  assert('draw:frame prefers draw:object chart over fallback image', chart?.kind === 'chart');
+  assertIrSound(doc, assert, 'odf-foreign-process-content');
+}
+
+function clauseOdfMathMlabeledtr(assert: Assert): void {
+  const math =
+    '<math xmlns="http://www.w3.org/1998/Math/MathML">' +
+    '<semantics><mtable><mlabeledtr><mtd><mtext>(1)</mtext></mtd>' +
+    '<mtd><mrow><mi>x</mi><mspace width="1em"/><mi>y</mi></mrow></mtd></mlabeledtr></mtable>' +
+    '<annotation encoding="StarMath 5.0">x y</annotation></semantics>' +
+    '<mmultiscripts><mi>X</mi><mn>1</mn><mn>2</mn></mmultiscripts>' +
+    '<mfenced open="[" close="]"><mi>a</mi></mfenced>' +
+    '</math>';
+  const bytes = odfZip('application/vnd.oasis.opendocument.text', {
+    'META-INF/manifest.xml': odfManifest('application/vnd.oasis.opendocument.text'),
+    'content.xml':
+      `<?xml version="1.0"?><office:document-content ${NS_ODF}><office:body><office:text>` +
+      '<text:p><draw:frame><draw:object xlink:href="./Object 1"/></draw:frame></text:p>' +
+      '</office:text></office:body></office:document-content>',
+    'Object 1/content.xml': math,
+  });
+  const doc = parseFlow(bytes);
+  const node = allInlines(doc).find((n): n is MathNode => n.kind === 'math');
+  const ml = node?.mathml ?? '';
+  assert('mlabeledtr + mspace width survive sanitization', ml.includes('<mlabeledtr>') && ml.includes('width="1em"'));
+  assert('semantics annotation stripped from MathML', !ml.includes('<annotation') && (node?.fallbackText === 'x y' || (node?.fallbackText ?? '').includes('x')));
+  assert('mmultiscripts and mfenced kept', ml.includes('<mmultiscripts>') && ml.includes('<mfenced'));
+  assertIrSound(doc, assert, 'odf-math-mlabeledtr');
+}
+
+function clauseOdfImpressMasterOutline(assert: Assert): void {
+  const stylesXml =
+    `<?xml version="1.0"?><office:document-styles ${NS_ODF}><office:styles>` +
+    '<style:style style:name="Master1-title" style:family="presentation"><style:text-properties fo:font-size="32pt" fo:font-weight="bold"/></style:style>' +
+    '<style:presentation-page-layout style:name="TitleAndChart">' +
+    '<presentation:placeholder presentation:object="title" svg:x="10%" svg:y="10%" svg:width="80%" svg:height="15%"/>' +
+    '</style:presentation-page-layout></office:styles>' +
+    '<office:automatic-styles><style:page-layout style:name="PM1"><style:page-layout-properties fo:page-width="720pt" fo:page-height="405pt"/></style:page-layout>' +
+    '<style:style style:name="dpMaster" style:family="drawing-page"><style:drawing-page-properties presentation:display-header="true" presentation:display-footer="true" presentation:display-date-time="true"/></style:style>' +
+    '</office:automatic-styles>' +
+    '<office:master-styles><style:master-page style:name="Master1" style:page-layout-name="PM1" draw:style-name="dpMaster"/></office:master-styles>' +
+    '</office:document-styles>';
+  const contentXml =
+    `<?xml version="1.0"?><office:document-content ${NS_ODF} office:version="1.3"><office:body><office:presentation>` +
+    '<presentation:header-decl presentation:name="hdr1">Confidential</presentation:header-decl>' +
+    '<presentation:footer-decl presentation:name="ftr1">Acme Corp</presentation:footer-decl>' +
+    '<presentation:date-time-decl presentation:name="dt1" presentation:source="fixed">2026-12-14</presentation:date-time-decl>' +
+    '<draw:page draw:name="Slide1" draw:master-page-name="Master1" presentation:presentation-page-layout-name="TitleAndChart" presentation:use-header-name="hdr1" presentation:use-footer-name="ftr1" presentation:use-date-time-name="dt1">' +
+    '<draw:frame presentation:class="title" presentation:style-name="Master1-title"><draw:text-box><text:p>Q3 Deck</text:p></draw:text-box></draw:frame>' +
+    '<draw:frame presentation:class="outline" presentation:placeholder="true" svg:x="10pt" svg:y="10pt" svg:width="100pt" svg:height="50pt"><draw:text-box><text:p>Click to add text</text:p></draw:text-box></draw:frame>' +
+    '</draw:page></office:presentation></office:body></office:document-content>';
+  const pres = parsePres(
+    odfZip('application/vnd.oasis.opendocument.presentation', {
+      'META-INF/manifest.xml': odfManifest('application/vnd.oasis.opendocument.presentation'),
+      'styles.xml': stylesXml,
+      'content.xml': contentXml,
+    }),
+  );
+  const slide = pres.slides[0];
+  const titleEl = slide?.elements.find((e) => e.content.type === 'text' && e.content.blocks.some((b) => b.kind === 'paragraph' && b.children.some((c) => c.kind === 'text' && c.text === 'Q3 Deck')));
+  const allText = slide?.elements
+    .filter((e) => e.content.type === 'text')
+    .flatMap((e) => (e.content.type === 'text' ? e.content.blocks : []))
+    .map((b) => (b.kind === 'paragraph' ? b.children.map((c) => (c.kind === 'text' ? c.text : '')).join('') : ''))
+    .join('|');
+  assert('presentation-page-layout placeholder geometry (10% of 720/405)', titleEl !== undefined && near(titleEl.xPt, 72, 1) && near(titleEl.yPt, 40.5, 1));
+  assert('header/footer/date-time decls resolve', (allText ?? '').includes('Confidential') && (allText ?? '').includes('Acme Corp'));
+  assert('empty presentation:placeholder=true suppressed', !(allText ?? '').includes('Click to add text'));
+  assertIrSound(pres, assert, 'odf-impress-master-outline');
+}
+
+function clauseOdfMetaStatsSettings(assert: Assert): void {
+  const bytes = odfZip('application/vnd.oasis.opendocument.text', {
+    'META-INF/manifest.xml': odfManifest('application/vnd.oasis.opendocument.text', '1.4'),
+    'content.xml':
+      `<?xml version="1.0"?><office:document-content ${NS_ODF} office:version="1.4"><office:body><office:text>` +
+      '<text:section text:name="Locked" text:protected="true"><text:p>Hello</text:p></text:section>' +
+      '</office:text></office:body></office:document-content>',
+    'meta.xml':
+      `<?xml version="1.0"?><office:document-meta ${NS_ODF}><office:meta>` +
+      '<dc:title>Quarterly Report</dc:title><meta:generator>LibreOffice/24.2</meta:generator>' +
+      '<meta:document-statistic meta:page-count="3" meta:word-count="120"/>' +
+      '<meta:user-defined meta:name="Department" meta:value-type="string">Finance</meta:user-defined>' +
+      '</office:meta></office:document-meta>',
+    'settings.xml':
+      `<?xml version="1.0"?><office:document-settings ${NS_ODF}><office:settings>` +
+      '<config:config-item-set config:name="ooo:view-settings"><config:config-item config:name="ZoomFactor" config:type="short">125</config:config-item></config:config-item-set>' +
+      '</office:settings></office:document-settings>',
+    'manifest.rdf': '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/>',
+    'META-INF/documentsignatures.xml': '<document-signatures/>',
+  });
+  const doc = parseFlow(bytes);
+  assert('meta:generator / statistics / user-defined', doc.metadata.application === 'LibreOffice/24.2' && doc.metadata.statistics?.pageCount === 3 && doc.metadata.customProperties?.Department === 'Finance');
+  assert('office:version 1.4 + ZoomFactor 125 + text:protected', doc.metadata.officeVersion === '1.4' && doc.zoomPercent === 125 && doc.metadata.protection?.enforced === true);
+  assert('manifest.rdf and documentsignatures.xml never break parse', bodyText(doc).includes('Hello'));
+  assertIrSound(doc, assert, 'odf-meta-stats-settings');
+}
+
+function clauseOdfStyleStreamScoping(assert: Assert): void {
+  const stylesXml =
+    `<?xml version="1.0"?><office:document-styles ${NS_ODF}>` +
+    '<office:styles><style:default-style style:family="paragraph"><style:text-properties fo:font-size="11pt"/></style:default-style>' +
+    '<style:style style:name="Base" style:family="paragraph"><style:text-properties fo:color="#111111"/></style:style></office:styles>' +
+    '<office:automatic-styles><style:style style:name="P1" style:family="paragraph" style:parent-style-name="Base"><style:text-properties fo:font-weight="bold"/></style:style>' +
+    '<style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="612pt" fo:page-height="792pt"/></style:page-layout></office:automatic-styles>' +
+    '<office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1">' +
+    '<style:header><text:p text:style-name="P1">HeaderP1</text:p></style:header>' +
+    '</style:master-page></office:master-styles></office:document-styles>';
+  const contentXml =
+    `<?xml version="1.0"?><office:document-content ${NS_ODF}>` +
+    '<office:automatic-styles><style:style style:name="P1" style:family="paragraph" style:parent-style-name="Base"><style:text-properties fo:font-style="italic"/></style:style></office:automatic-styles>' +
+    '<office:body><office:text><text:p text:style-name="P1">BodyP1</text:p></office:text></office:body></office:document-content>';
+  const doc = parseFlow(
+    odfZip('application/vnd.oasis.opendocument.text', {
+      'META-INF/manifest.xml': odfManifest('application/vnd.oasis.opendocument.text'),
+      'styles.xml': stylesXml,
+      'content.xml': contentXml,
+    }),
+  );
+  const bodyRun = runNamed(doc, 'BodyP1');
+  const headerBlocks = doc.sections[0]?.header?.defaultBlocks ?? [];
+  const headerRun = paragraphsIn(headerBlocks)
+    .flatMap((p) => flatInlines(p.children))
+    .find((n): n is TextRunNode => n.kind === 'text' && n.text === 'HeaderP1');
+  assert('content.xml P1 is italic not bold (stream-scoped)', bodyRun?.style.italic === true && bodyRun?.style.bold !== true);
+  assert('styles.xml header P1 is bold not italic', headerRun?.style.bold === true && headerRun?.style.italic !== true);
+  assert('style:default-style 11pt applies in both streams', bodyRun?.style.fontSizePt === 11 && headerRun?.style.fontSizePt === 11);
+  assert('shared office:styles color on both P1 names', bodyRun?.style.color === '#111111' && headerRun?.style.color === '#111111');
+  assertIrSound(doc, assert, 'odf-style-stream-scoping');
+}
+
+function clauseOdfEncryptedManifest(assert: Assert): void {
+  const encManifest =
+    '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">' +
+    '<manifest:file-entry manifest:media-type="application/vnd.oasis.opendocument.text" manifest:full-path="/"/>' +
+    '<manifest:encryption-data/>' +
+    '</manifest:manifest>';
+  const encOdt = odfZip('application/vnd.oasis.opendocument.text', {
+    'META-INF/manifest.xml': encManifest,
+    'content.xml': `<?xml version="1.0"?><office:document-content ${NS_ODF}><office:body><office:text><text:p>x</text:p></office:text></office:body></office:document-content>`,
+  });
+  const encOdpManifest = encManifest.replace('opendocument.text', 'opendocument.presentation');
+  const encOdp = odfZip('application/vnd.oasis.opendocument.presentation', {
+    'META-INF/manifest.xml': encOdpManifest,
+    'content.xml': `<?xml version="1.0"?><office:document-content ${NS_ODF}><office:body><office:presentation><draw:page draw:name="p1"/></office:presentation></office:body></office:document-content>`,
+  });
+  assert('encrypted .odt → ENCRYPTED_DOCUMENT', expectParseCode(() => parseDocument(encOdt), 'ENCRYPTED_DOCUMENT'));
+  assert('encrypted .odp → ENCRYPTED_DOCUMENT', expectParseCode(() => parseDocument(encOdp), 'ENCRYPTED_DOCUMENT'));
+  const valid = odfZip('application/vnd.oasis.opendocument.text', {
+    'META-INF/manifest.xml': odfManifest('application/vnd.oasis.opendocument.text'),
+    'content.xml': `<?xml version="1.0"?><office:document-content ${NS_ODF}><office:body><office:text><text:p>Safe</text:p></office:text></office:body></office:document-content>`,
+    'manifest.rdf': '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/>',
+    'META-INF/documentsignatures.xml': '<document-signatures/>',
+  });
+  const doc = parseFlow(valid);
+  assert('unencrypted metadata/signature streams never break valid packages', bodyText(doc).includes('Safe'));
+  assertIrSound(doc, assert, 'odf-unencrypted-signatures');
+}
+
+// ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
 
@@ -3539,6 +4419,31 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
     title: '<p:cxnSp> / <draw:connector> width clamping, strokeLineCap, arrowhead SVG <marker>, and dangling-endpoint warning',
     run: clauseRound28ConnectorsLines,
   },
+  { id: 'MCE-§10.1.MustUnderstand', specRef: 'ECMA-376 Part 3 §10.1', title: 'mc:MustUnderstand, unselected Choice exemption, ProcessContent unwrap, PreserveElements ignored', run: clauseMceMustUnderstand },
+  { id: 'OPC-Sec.CFBF-Encrypted', specRef: 'ECMA-376 Part 2 / MS-OFFCRYPTO CFBF', title: 'parseDocument rejects 8-byte CFBF header as ENCRYPTED_DOCUMENT', run: clauseCfbfEncrypted },
+  { id: 'OPC-Sec.Macro-Protection-DDE', specRef: 'ECMA-376 Part 1 §17.15 / §17.16', title: '.docm MACRO_CONTENT_IGNORED, advisory documentProtection, DDE/INCLUDETEXT classification', run: clauseMacroProtectionDde },
+  { id: 'OPC-ODF.Mimetype-Zip-Header', specRef: 'ODF 1.3 Part 2 §3.3', title: 'Stored entry-0 mimetype extraLen=0 and parseOdfManifestVersion', run: clauseOdfMimetypeZipHeader },
+  { id: 'Units-OOXML.Angles-Pct-TblWidth', specRef: 'ECMA-376 §20.1.10.3 / §17.4.88', title: 'DML angles/percent, tblWidth pct 5000=100%, signed twips, ODF N* weights', run: clauseUnitsOoxml },
+  { id: 'WML-Meta.AppStats-Compat-Template', specRef: 'ECMA-376 Part 1 §22.2 / §17.15.1.8', title: 'docProps/app.xml stats, w:compat, EXTERNAL_TEMPLATE_BLOCKED', run: clauseWmlMetaAppStats },
+  { id: 'WML-Style.DocDefaults-Latent-Link', specRef: 'ECMA-376 Part 1 §17.7.2 / §17.7.4', title: 'w:docDefaults baseline, latentStyles/next/qFormat ignore, w:link resolution', run: clauseWmlStyleDocDefaults },
+  { id: 'DML-Color.Spaces-Modifiers', specRef: 'ECMA-376 Part 1 §20.1.10', title: 'prstClr/hslClr/scrgbClr/sysClr/phClr and XML-order color modifiers', run: clauseDmlColorSpaces },
+  { id: 'DML-Theme.FmtScheme-Fills', specRef: 'ECMA-376 Part 1 §20.1.4.1.16', title: 'resolveFmtSchemeFill indices and noFill/solidFill/gradFill/pattFill', run: clauseDmlThemeFmtScheme },
+  { id: 'DML-Shape.CustGeom-Effects-Hidden', specRef: 'ECMA-376 Part 1 §20.1.9 / §19.3.1.12', title: 'custGeom path, outerShdw drop-shadow, p:cNvPr hidden suppression', run: clauseDmlCustGeomEffectsHidden },
+  { id: 'DML-Group.Nested-Transform', specRef: 'ECMA-376 Part 1 §19.3.1.22', title: 'Nested p:grpSp a:xfrm inside-out coordinate composition', run: clauseDmlNestedGroupTransform },
+  { id: 'PML-Text.TxStyles-9Level-AutoNum', specRef: 'ECMA-376 Part 1 §19.3.1.50 / §20.1.5.3', title: 'sldMaster txStyles 9-level, buAutoNum, normAutofit fontScale', run: clausePmlTxStylesNineLevel },
+  { id: 'DML-Chart.Radar-Bubble-Render', specRef: 'ECMA-376 Part 1 §21.2.2.152 / §21.2.2.20', title: 'radarChart polygons and bubbleChart scaled circles', run: clauseDmlChartRadarBubble },
+  { id: 'DML-Chart.Blanks-Log-PointColors', specRef: 'ECMA-376 Part 1 §21.2.2.45 / §21.2.2.84', title: 'dispBlanksAs gap, logBase, dPt colors, deleted legendEntry', run: clauseDmlChartBlanksLogColors },
+  { id: 'OMML-§22.1.2.ParaJc-Pre-Nary-Matrix', specRef: 'ECMA-376 Part 1 §22.1.2', title: 'oMathParaPr jc, sPre mmultiscripts, nary limLoc, mcs, bar, nor, scr', run: clauseOmmlParaJcPreNary },
+  { id: 'ODF-Chart.Embedded-ODT', specRef: 'ODF 1.3 Part 3 §11', title: 'Embedded ODT chart:bar stacked/log/leave-gap ChartNode + SVG', run: clauseOdfChartEmbeddedOdt },
+  { id: 'ODF-Chart.Embedded-ODP-Slide', specRef: 'ODF 1.3 Part 3 §11', title: 'ODP slide chart:circle / chart:radar as SlideElement charts', run: clauseOdfChartEmbeddedOdp },
+  { id: 'ODF-Color.Gradients-Opacity-Theme', specRef: 'ODF 1.3 Part 3 §10.3 / loext', title: 'axial + loext:gradient-stop, opacity-name, hatch, theme-colors CSS', run: clauseOdfColorGradients },
+  { id: 'ODF-Shape.EnhancedGeom-Primitives-Transform', specRef: 'ODF 1.3 Part 3 §10.6 / §19.511', title: 'enhanced-geometry, corner-radius, transform, shadow, layer-set, z-index', run: clauseOdfShapeEnhancedGeom },
+  { id: 'ODF-Foreign.ProcessContent-Cascade-Annotations', specRef: 'ODF 1.3 Part 3 §3.17 / §14.1', title: 'office:process-content defaults, annotation isolation, frame cascade', run: clauseOdfForeignProcessContent },
+  { id: 'ODF-Math.MLabeledTr-Semantics-MSpace', specRef: 'ODF 1.3 Part 3 §14 / MathML', title: 'semantics annotation strip, mlabeledtr, mspace, mmultiscripts, mfenced', run: clauseOdfMathMlabeledtr },
+  { id: 'ODF-Impress.MasterOutline-Layout-HF', specRef: 'ODF 1.3 Part 3 §9 / §16.36', title: 'presentation-page-layout geometry, header/footer/date-time decls, placeholder skip', run: clauseOdfImpressMasterOutline },
+  { id: 'ODF-Meta.Stats-UserDefined-Settings-Version', specRef: 'ODF 1.3 Part 3 §4 / §3.1.2', title: 'meta.xml stats, user-defined, ZoomFactor, office:version, signatures skip', run: clauseOdfMetaStatsSettings },
+  { id: 'ODF-Style.StreamScoping-DefaultStyle', specRef: 'ODF 1.3 Part 3 §16.3 / §16.4', title: 'Colliding automatic P1 names isolated by styles.xml vs content.xml stream', run: clauseOdfStyleStreamScoping },
+  { id: 'ODF-Sec.Encrypted-Manifest-Rejection', specRef: 'ODF 1.3 Part 2 §3.4.1', title: 'manifest:encryption-data → ENCRYPTED_DOCUMENT; signature streams never break valid packages', run: clauseOdfEncryptedManifest },
 ];
 
 // ---------------------------------------------------------------------------

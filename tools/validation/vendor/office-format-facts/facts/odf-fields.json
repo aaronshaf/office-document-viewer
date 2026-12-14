@@ -1,0 +1,78 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-fields-basic",
+  "facts": [
+    {
+      "id": "odf.field.simple",
+      "kind": "element-type",
+      "subject": [
+        "text:page-number",
+        "text:page-count",
+        "text:date",
+        "text:time",
+        "text:file-name",
+        "text:initial-creator",
+        "text:creation-date"
+      ],
+      "value": "field elements carry cached display text inside the element (e.g., <text:page-number>1</text:page-number>), which a read-only viewer can display when layout or metadata evaluation is absent",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.3.1, §7.3, §7.5 text field elements" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.field.sequence",
+      "kind": "content-model",
+      "subject": "text:sequence",
+      "value": {
+        "attrs": {
+          "text:name": "sequence identifier",
+          "text:formula": "optional expression",
+          "style:num-format": "display format"
+        },
+        "effect": "increments counters declared in text:sequence-decl"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.4 text:sequence" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.field.sequence-decl",
+      "kind": "content-model",
+      "subject": "text:sequence-decl",
+      "value": {
+        "attrs": {
+          "text:name": "sequence name",
+          "text:display-outline-level": "optional"
+        }
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.4 text:sequence-decl" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.field.user",
+      "kind": "element-type",
+      "subject": "text:user-field-get",
+      "value": {
+        "attrs": { "text:name": "user-defined field key" },
+        "effect": "reads value from <text:user-field-decl> inside <text:user-field-decls> (whereas <text:user-defined> reads office:meta)"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.4 text:user-field-get, text:user-field-decls, text:user-field-decl" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.field.nesting",
+      "kind": "behavior",
+      "subject": "text:span",
+      "value": "fields appear inside paragraphs and may sit inside styled spans; nested fields keep independent names and formats",
+      "provenance": [{ "spec": "observation", "ref": "odf-inline-tree:text:span" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "odf.field.viewer",
+      "kind": "behavior",
+      "subject": "text field elements",
+      "value": "read-only viewer displays cached field element text when layout or metadata evaluation is absent, or substitutes evaluated values when available",
+      "viewer_relevance": "traverse field elements; do not treat them as zero-width",
+      "provenance": [{ "spec": "observation", "ref": "viewer-read-path:odf-fields" }],
+      "confidence": "inferred"
+    }
+  ]
+}

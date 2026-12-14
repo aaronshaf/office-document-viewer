@@ -1,0 +1,159 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-paragraph-run-basic",
+  "facts": [
+    {
+      "id": "wml.ns",
+      "kind": "namespace",
+      "subject": "w",
+      "value": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+      "note": "Transitional WordprocessingML namespace (Part 4 uses 2006/main; Part 1 Strict uses http://purl.oclc.org/ooxml/wordprocessingml/main)",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §11.2, Part 1 §11.2 WordprocessingML targetNamespace" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.p.children",
+      "kind": "content-model",
+      "subject": "w:p",
+      "value": {
+        "sequence": [
+          { "name": "w:pPr", "min": 0, "max": 1 },
+          {
+            "group": "paragraph-content",
+            "min": 0,
+            "max": "unbounded",
+            "includes": ["w:r", "w:hyperlink", "w:fldSimple", "w:subDoc", "(run-level groups)"]
+          }
+        ]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.22 CT_P, EG_PContent" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.p.attrs",
+      "kind": "attributes",
+      "subject": "w:p",
+      "value": ["w:rsidRPr", "w:rsidR", "w:rsidDel", "w:rsidP", "w:rsidRDefault"],
+      "viewer_relevance": "ignore (revision-session ids, 4-byte hex)",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.22 CT_P" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.r.children",
+      "kind": "content-model",
+      "subject": "w:r",
+      "value": {
+        "sequence": [
+          { "name": "w:rPr", "min": 0, "max": 1 },
+          {
+            "group": "run-content",
+            "min": 0,
+            "max": "unbounded",
+            "includes": ["w:t", "w:tab", "w:br", "w:sym", "w:drawing", "w:fldChar", "w:instrText"]
+          }
+        ]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.25 CT_R, EG_RunInnerContent" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.t.space",
+      "kind": "attribute",
+      "subject": "w:t",
+      "value": {
+        "attr": "xml:space",
+        "effect": "preserve keeps leading/trailing spaces; without it a consumer may trim"
+      },
+      "provenance": [{ "spec": "corpus", "ref": "t01-two-plain-runs" }],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "wml.b.type",
+      "kind": "element-type",
+      "subject": ["w:b", "w:i", "w:bCs", "w:iCs"],
+      "value": {
+        "type": "on-off",
+        "attr": "w:val",
+        "attr_optional": true,
+        "absent_attr_means": true
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.17.4 CT_OnOff" },
+        { "spec": "corpus", "ref": "t03-onoff-values" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.onoff.lexical",
+      "kind": "value-space",
+      "subject": "ST_OnOff (transitional)",
+      "value": {
+        "true": ["true", "1", "on"],
+        "false": ["false", "0", "off"]
+      },
+      "note": "strict profile allows only true/false/1/0",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §14.12.2 ST_OnOff" },
+        { "spec": "corpus", "ref": "t03-onoff-values" }
+      ],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "wml.b.scope",
+      "kind": "behavior",
+      "subject": ["w:b", "w:i"],
+      "value": "w:b/w:i govern Latin and East Asian text; w:bCs/w:iCs govern complex-script text independently",
+      "provenance": [{ "spec": "corpus", "ref": "t02-bold-italic" }],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "wml.sz.unit",
+      "kind": "unit",
+      "subject": ["w:sz", "w:szCs"],
+      "value": {
+        "unit": "half-point",
+        "points": "val / 2",
+        "example": { "21": "10.5pt", "28": "14pt" }
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.18.42 ST_HpsMeasure" },
+        { "spec": "corpus", "ref": "t04-sizes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sz.lexical",
+      "kind": "value-space",
+      "subject": "ST_HpsMeasure (transitional)",
+      "value": "unsigned integer, or a positive number with unit suffix (mm|cm|in|pt|pc|pi)",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §14.18 ST_HpsMeasure" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.szCs.independent",
+      "kind": "behavior",
+      "subject": "w:szCs",
+      "value": "complex-script size is separate from w:sz; if absent it does not inherit w:sz",
+      "provenance": [{ "spec": "corpus", "ref": "t04-sizes" }],
+      "confidence": "observed-in-LibreOffice",
+      "needs": "confirm in Microsoft Word"
+    },
+    {
+      "id": "wml.toggle.xor",
+      "kind": "behavior",
+      "subject": ["w:b", "w:i"],
+      "value": "toggle property: when true in both paragraph style chain and character style chain, effective value flips. Direct formatting on the run is absolute.",
+      "provenance": [{ "spec": "corpus", "ref": "t05-toggle-styles" }],
+      "confidence": "observed-in-LibreOffice",
+      "needs": "confirm in Microsoft Word"
+    },
+    {
+      "id": "wml.default.size",
+      "kind": "default",
+      "subject": "w:docDefaults/w:rPrDefault",
+      "value": "run size falls back to docDefaults, then to an application default",
+      "provenance": [{ "spec": "corpus", "ref": "t04-sizes" }],
+      "confidence": "observed-in-LibreOffice"
+    }
+  ]
+}

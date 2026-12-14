@@ -199,12 +199,18 @@ class Converter {
     }
     if (text === '') return EMPTY;
     const sty = prop(rPr, 'sty');
+    const scr = prop(rPr, 'scr');
     const normal = onOff(rPr, 'nor');
     if (normal) return { ml: tag('mtext', escapeXml(text)), tx: text };
     const plain = sty === 'p' || sty === 'b';
     const bold = sty === 'b' || sty === 'bi';
     let ml = tokenizeRun(text, plain);
-    if (bold && ml !== '') ml = tag('mstyle', ml, ' mathvariant="bold"');
+    let variant: string | undefined;
+    if (bold) variant = 'bold';
+    else if (scr === 'script' || scr === 'fraktur' || scr === 'double-struck' || scr === 'sans-serif' || scr === 'monospace') {
+      variant = scr;
+    }
+    if (variant !== undefined && ml !== '') ml = tag('mstyle', ml, ` mathvariant="${variant}"`);
     return { ml, tx: text };
   }
 
@@ -234,9 +240,10 @@ class Converter {
         return { ml: tag('mfrac', num.ml + den.ml, attrs), tx: `${wrap(num.tx)}/${wrap(den.tx)}` };
       }
       case 'rad': {
+        const radPr = mChild(el, 'radPr');
         const base = this.arg(mChild(el, 'e'), d);
         const deg = this.arg(mChild(el, 'deg'), d);
-        const hide = onOff(mChild(el, 'radPr'), 'degHide') || deg.tx.trim() === '';
+        const hide = onOff(radPr, 'degHide') || deg.tx.trim() === '';
         if (hide) return { ml: tag('msqrt', base.ml), tx: `√${wrap(base.tx)}` };
         return { ml: tag('mroot', base.ml + deg.ml), tx: `${script(deg.tx, SUP_MAP, '^')}√${wrap(base.tx)}` };
       }
@@ -382,30 +389,74 @@ class Converter {
   }
 
   private matrix(el: XmlElement, d: number): Out {
+    const mPr = mChild(el, 'mPr');
+    const mcs = mChild(mPr, 'mcs');
+    const colAlign: string[] = [];
+    if (mcs !== undefined) {
+      for (const mc of mChildren(mcs, 'mc')) {
+        const mcPr = mChild(mc, 'mcPr');
+        const count = Number(prop(mcPr, 'count') ?? '1');
+        const jc = prop(mcPr, 'mcJc') ?? 'center';
+        const align = jc === 'left' ? 'left' : jc === 'right' ? 'right' : 'center';
+        const n = Number.isFinite(count) && count > 0 ? Math.trunc(count) : 1;
+        for (let i = 0; i < n; i++) colAlign.push(align);
+      }
+    }
     const rows = mChildren(el, 'mr').map((mr) => mChildren(mr, 'e').map((e) => this.content(e, d)));
-    const ml = tag('mtable', rows.map((r) => tag('mtr', r.map((c) => tag('mtd', row(c.ml))).join(''))).join(''));
+    const ml = tag(
+      'mtable',
+      rows
+        .map((r) =>
+          tag(
+            'mtr',
+            r
+              .map((c, i) => {
+                const align = colAlign[i];
+                const attrs = align !== undefined ? ` columnalign="${align}"` : '';
+                return tag('mtd', row(c.ml), attrs);
+              })
+              .join(''),
+          ),
+        )
+        .join(''),
+    );
     const tx = `[${rows.map((r) => r.map((c) => c.tx).join(', ')).join('; ')}]`;
     return { ml, tx };
   }
 }
 
-function build(display: 'inline' | 'block', inner: Out): MathNode {
+type MathJustification = 'left' | 'right' | 'center' | 'centerGroup';
+
+function build(display: 'inline' | 'block', inner: Out, justification?: MathJustification): MathNode {
   return {
     kind: 'math',
     display,
     mathml: `<math xmlns="${MATHML_NS}" display="${display}">${inner.ml}</math>`,
     fallbackText: inner.tx.replace(ILLEGAL_XML_CHARS, ''),
+    ...(justification !== undefined ? { justification } : {}),
   };
 }
 
+function oMathParaJustification(el: XmlElement): MathJustification {
+  const pr = mChild(el, 'oMathParaPr');
+  const jc = prop(pr, 'jc');
+  if (jc === 'left' || jc === 'right' || jc === 'center' || jc === 'centerGroup') return jc;
+  return 'centerGroup';
+}
+
 /** Converts one `m:oMath` element to a `MathNode`. */
-export function convertOMath(el: XmlElement, display: 'inline' | 'block' = 'inline'): MathNode {
-  return build(display, new Converter().content(el, 0));
+export function convertOMath(
+  el: XmlElement,
+  display: 'inline' | 'block' = 'inline',
+  justification?: MathJustification,
+): MathNode {
+  return build(display, new Converter().content(el, 0), justification);
 }
 
 /** Converts `m:oMathPara` (block display, one `MathNode` per contained `m:oMath`). */
 export function convertOMathPara(el: XmlElement): MathNode[] {
-  return mChildren(el, 'oMath').map((m) => convertOMath(m, 'block'));
+  const justification = oMathParaJustification(el);
+  return mChildren(el, 'oMath').map((m) => convertOMath(m, 'block', justification));
 }
 
 /** Converts `m:oMath` / `m:oMathPara`; returns an empty list for other elements. */

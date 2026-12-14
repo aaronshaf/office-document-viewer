@@ -102,6 +102,7 @@ describe('planAffectedChecks: packages/core', () => {
       'unit:core',
       'spec',
       'facts',
+      'unit:facts-ledger',
       'tear:coordinator',
       'spock:load_coordinator',
       'coverage',
@@ -116,6 +117,7 @@ describe('planAffectedChecks: packages/core', () => {
       'unit:core',
       'spec',
       'facts',
+      'unit:facts-ledger',
       'tear:coordinator',
       'spock:load_coordinator',
       'coverage',
@@ -131,7 +133,7 @@ describe('planAffectedChecks: packages/core', () => {
 describe('planAffectedChecks: packages/renderer', () => {
   it('assets.tear.ts is routed to the renderer tear, not the core tear', () => {
     const plan = planAffectedChecks(['packages/renderer/tests/assets.tear.ts'], 'precommit');
-    expect(ids(plan.checks)).toEqual(['typecheck:renderer', 'unit:renderer', 'spec', 'facts', 'tear:assets', 'spock:asset_registry']);
+    expect(ids(plan.checks)).toEqual(['typecheck:renderer', 'unit:renderer', 'spec', 'facts', 'unit:facts-ledger', 'tear:assets', 'spock:asset_registry']);
     expect(plan.skipped).not.toContain('tear:assets');
     expect(plan.skipped).toContain('tear:coordinator');
   });
@@ -140,17 +142,17 @@ describe('planAffectedChecks: packages/renderer', () => {
 describe('planAffectedChecks: tools/validation', () => {
   it('validation source runs its typecheck, tests and coverage in precommit', () => {
     const plan = planAffectedChecks(['tools/validation/src/ci/runAffected.ts'], 'precommit');
-    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'facts', 'coverage']);
+    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'facts', 'unit:facts-ledger', 'coverage']);
   });
 
   it('validation changes add the oracle in nightly', () => {
     const plan = planAffectedChecks(['tools/validation/src/ci/runAffected.ts'], 'nightly');
-    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'facts', 'coverage', 'oracle']);
+    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'facts', 'unit:facts-ledger', 'coverage', 'oracle']);
   });
 
   it('nested academic corpus documents map to the validation area (precommit: coverage)', () => {
     const plan = planAffectedChecks(['tools/validation/corpus/academic/ucl-thesis-template.docx'], 'precommit');
-    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'facts', 'coverage']);
+    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'facts', 'unit:facts-ledger', 'coverage']);
     expect(plan.reason).toMatch(/validation/);
     expect(plan.skipped).not.toContain('coverage');
   });
@@ -160,7 +162,7 @@ describe('planAffectedChecks: tools/validation', () => {
       ['tools/validation/corpus/academic/pandoc-lecture-speaker-notes.pptx', 'tools/validation/corpus/academic/SOURCES.md'],
       'nightly',
     );
-    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'facts', 'coverage', 'oracle']);
+    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'facts', 'unit:facts-ledger', 'coverage', 'oracle']);
     expect(plan.skipped).not.toContain('oracle');
   });
 });
@@ -290,6 +292,7 @@ describe('planAffectedChecks: selective CI modes (pr and main)', () => {
       'unit:core',
       'spec',
       'facts',
+      'unit:facts-ledger',
       'tear:coordinator',
       'coverage',
     ]);
@@ -307,6 +310,7 @@ describe('planAffectedChecks: selective CI modes (pr and main)', () => {
       'facts:check',
       'spec',
       'facts',
+      'unit:facts-ledger',
       'coverage',
     ]);
     expect(ids(validationMain.checks)).not.toContain('e2e');

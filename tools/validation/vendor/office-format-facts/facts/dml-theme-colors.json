@@ -1,0 +1,149 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-theme-colors",
+  "facts": [
+    {
+      "id": "dml.color.schemeSlots",
+      "kind": "content-model",
+      "subject": ["a:clrScheme", "p:clrMap", "a:schemeClr"],
+      "value": {
+        "scheme_slots": ["dk1", "lt1", "dk2", "lt2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "hlink", "folHlink"],
+        "clrMap_aliases": { "bg1": "lt1", "tx1": "dk1", "bg2": "lt2", "tx2": "dk2" }
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.6.2 a:clrScheme, §19.3.1.6 p:clrMap" },
+        { "spec": "corpus", "ref": "p04-theme-colors-gradients" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.color.tintShade",
+      "kind": "behavior",
+      "subject": ["a:tint", "a:shade"],
+      "value": "fixed-point channel modifiers in 100000ths clamp mixed sRGB channels cleanly inside [0, 255]; identity boundary values leave base channels unchanged",
+      "needs": "confirm OOXML a:tint factor vs HLS luminance behavior across Word, Excel, and PowerPoint",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.2.3.30 a:shade, §20.1.2.3.34 a:tint" },
+        { "spec": "corpus", "ref": "p04-theme-colors-gradients" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.color.sysAndAlpha",
+      "kind": "attributes",
+      "subject": ["a:srgbClr", "a:alpha/@val"],
+      "value": "a:srgbClr supplies 6-hex RGB channels while child a:alpha encodes opacity in 100000ths (0 = transparent, 100000 = opaque)",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.2.3.1 a:alpha, §20.1.2.3.32 a:srgbClr" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.fill.gradFill",
+      "kind": "content-model",
+      "subject": ["a:gradFill", "a:gsLst/a:gs", "a:lin"],
+      "value": "gradients arrange color stops a:gs/@pos clamped within [0, 100000] (percent thousandths) and optional linear angle a:lin/@ang in 60000ths degrees",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.33 a:gradFill, §20.1.8.36 a:gs" },
+        { "spec": "corpus", "ref": "p04-theme-colors-gradients" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.themeColors.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "map bg1/tx1/bg2/tx2 scheme aliases through active slide master p:clrMap before reading a:clrScheme",
+        "clamp transformed sRGB channels to [0, 255] after tint and shade modifiers",
+        "clamp gradient stop @pos percentages within [0, 100000]"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.2, §20.1.6, §20.1.8" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "dml.color.altColorSpaces",
+      "kind": "content-model",
+      "subject": ["a:prstClr", "a:hslClr", "a:scrgbClr"],
+      "value": {
+        "prstClr": "190 named preset tokens mapped to sRGB",
+        "hslClr": "@hue 60000ths deg; @sat/@lum 100000ths",
+        "scrgbClr": "linear RGB 100000ths with sRGB gamma encoding"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.2.3.13 a:hslClr, §20.1.2.3.22 a:prstClr, §20.1.2.3.30 a:scrgbClr" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.color.sysClrAndPhClr",
+      "kind": "attributes",
+      "subject": ["a:sysClr", "a:sysClr/@lastClr", "a:schemeClr/@val='phClr'"],
+      "value": {
+        "sysClr_val": "OS palette slot (windowText, window, btnFace)",
+        "lastClr_cache": "cached 6-hex RGB for deterministic rendering",
+        "fallback_palette": "windowText -> 000000 and window -> FFFFFF",
+        "phClr_binding": "substitutes caller *Ref color inside fmtScheme templates"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.2.3.33 a:sysClr, §20.1.10.54 ST_SchemeColorVal" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.color.modifierPipeline",
+      "kind": "behavior",
+      "subject": ["a:lumMod", "a:lumOff", "a:satMod", "a:alphaMod", "a:comp", "a:inv"],
+      "value": {
+        "order": "evaluate child modifiers strictly in XML order",
+        "lum_pattern": "L' = L * lumMod + lumOff in HLS",
+        "sat_hue": "a:satMod/a:satOff and a:hueMod/a:hueOff shift HLS",
+        "alpha_chain": "a:alpha sets base; a:alphaMod scales; a:alphaOff shifts",
+        "comp_op": "a:comp rotates hue 180 degrees",
+        "inv_op": "a:inv inverts RGB channels (1 - c)"
+      },
+      "needs": "confirm a:inv/a:comp space in Office apps",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.2.3 Color Transform Elements" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.fill.variants",
+      "kind": "content-model",
+      "subject": ["a:noFill", "a:solidFill", "a:pattFill", "a:blipFill", "a:grpFill"],
+      "value": {
+        "noFill": "explicit transparency overriding inherited style fill",
+        "solidFill": "uniform fill from single child color",
+        "pattFill": "54 preset hatches using a:fgClr and a:bgClr",
+        "blipFill": "a:blip with a:srcRect and a:stretch or a:tile",
+        "grpFill": "child shape inherits enclosing group fill"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.14 a:blipFill, §20.1.8.35 a:grpFill, §20.1.8.44 a:noFill, §20.1.8.47 a:pattFill, §20.1.8.54 a:solidFill" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.fill.pathGradientAndTile",
+      "kind": "content-model",
+      "subject": ["a:gradFill/a:path", "a:fillToRect", "a:tileRect"],
+      "value": {
+        "circle_path": "radial/elliptical ramp from a:fillToRect outward",
+        "rect_path": "concentric rectangular ramp toward a:fillToRect",
+        "shape_path": "contour ramp inward from shape outline",
+        "fillToRect": "100000th insets placing pos=0 focus",
+        "tileRect": "sub-box offsets tiled with @flip mode",
+        "rotWithShape_default": true
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.30 a:fillToRect, §20.1.8.33 a:gradFill, §20.1.8.46 a:path, §20.1.8.59 a:tileRect" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.theme.fmtSchemeIndices",
+      "kind": "behavior",
+      "subject": ["a:fmtScheme", "a:fillStyleLst", "a:bgFillStyleLst", "a:lnStyleLst", "a:effectStyleLst"],
+      "value": {
+        "zero_index": "idx=0 selects empty fill/line/effect",
+        "fill_indices": "1..999 indexes 1-based into a:fillStyleLst",
+        "bg_fill_indices": "idx >= 1001 indexes (idx - 1000) into a:bgFillStyleLst",
+        "line_indices": "idx >= 1 indexes 1-based into a:lnStyleLst",
+        "effect_indices": "idx >= 1 indexes 1-based into a:effectStyleLst",
+        "min_list_len": 3
+      },
+      "viewer_relevance": "subtract 1000 for bgFillStyleLst and bind phClr",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.4.1.14 a:fmtScheme, §20.1.4.2.8 a:fillRef, §19.3.1.3 p:bgRef" }],
+      "confidence": "spec-stated"
+    }
+  ]
+}

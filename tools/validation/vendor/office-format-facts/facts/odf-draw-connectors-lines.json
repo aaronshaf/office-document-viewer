@@ -1,0 +1,93 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-draw-connectors-lines",
+  "facts": [
+    {
+      "id": "odf.draw.connector",
+      "kind": "content-model",
+      "subject": [
+        "draw:connector",
+        "draw:connector/@draw:type",
+        "draw:connector/@draw:start-shape",
+        "draw:connector/@draw:end-shape"
+      ],
+      "value": {
+        "routes": ["standard", "lines", "line", "curve"],
+        "default_route": "standard",
+        "attrs": ["draw:start-shape", "draw:end-shape", "draw:start-glue-point", "draw:end-glue-point"]
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.3.10 draw:connector, §19.218, §19.229" },
+        { "spec": "corpus", "ref": "p08-connectors-lines-arrows" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.strokeWidthCap",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties/@svg:stroke-width",
+        "style:graphic-properties/@svg:stroke-color",
+        "style:graphic-properties/@svg:stroke-linecap",
+        "style:graphic-properties/@draw:stroke-linejoin"
+      ],
+      "value": {
+        "linecaps": ["butt", "round", "square"],
+        "meaning": "physical stroke width lengths and SVG cap/join attributes live on style:graphic-properties"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.21 style:graphic-properties, §20.165, §20.380-20.383" },
+        { "spec": "corpus", "ref": "p08-connectors-lines-arrows" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.strokeDash",
+      "kind": "content-model",
+      "subject": ["style:graphic-properties/@draw:stroke", "draw:stroke-dash"],
+      "value": {
+        "modes": ["none", "solid", "dash"],
+        "dash_table": "named draw:stroke-dash entries in office:styles referenced by @draw:stroke-dash"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.40.8 draw:stroke-dash, §20.163, §20.164" },
+        { "spec": "corpus", "ref": "p08-connectors-lines-arrows" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.markers",
+      "kind": "content-model",
+      "subject": ["draw:marker", "draw:marker-start", "draw:marker-end"],
+      "value": {
+        "marker_def": "draw:marker[@draw:name, @svg:viewBox, @svg:d] in office:styles",
+        "style_refs": ["draw:marker-start", "draw:marker-end", "draw:marker-start-width", "draw:marker-end-width"]
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.40.9 draw:marker, §20.145-20.150" },
+        { "spec": "corpus", "ref": "p08-connectors-lines-arrows" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.gluePoints",
+      "kind": "content-model",
+      "subject": ["draw:glue-point", "draw:start-glue-point", "draw:end-glue-point"],
+      "value": "indices 0..3 denote top, right, bottom, left cardinal anchor sites while custom draw:glue-point children assign indices 4 and above",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.3.16 draw:glue-point, §19.222" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawConnectorsLines.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "resolve draw:connector endpoints against shape draw:id or xml:id identifiers on the page",
+        "resolve @draw:stroke-dash and @draw:marker-start/end names through styles.xml office:styles registries",
+        "skip stroke rendering when draw:stroke equals none regardless of svg:stroke-width"
+      ],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.3, §16.40, §20" }],
+      "confidence": "inferred"
+    }
+  ]
+}

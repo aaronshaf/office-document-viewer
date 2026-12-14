@@ -1,0 +1,216 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "omml-math",
+  "facts": [
+    {
+      "id": "omml.ns",
+      "kind": "namespace",
+      "subject": "Office Math Markup Language",
+      "value": {
+        "uri": "http://schemas.openxmlformats.org/officeDocument/2006/math",
+        "block_wrapper": "m:oMathPara",
+        "inline_wrapper": "m:oMath"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.1 Math" },
+        { "spec": "corpus", "ref": "t27-math-equation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.fraction",
+      "kind": "content-model",
+      "subject": ["m:f", "m:fPr/m:type", "m:num", "m:den"],
+      "value": {
+        "types": ["bar", "skw", "lin", "noBar"],
+        "default": "bar",
+        "meaning": "fraction builds numerator m:num over denominator m:den; omitted m:type defaults to horizontal bar fraction"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.1.2.36 m:f, §22.1.3.13 ST_FType" },
+        { "spec": "corpus", "ref": "t27-math-equation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.scripts",
+      "kind": "content-model",
+      "subject": ["m:sSup", "m:sSub", "m:sSubSup", "m:nary"],
+      "value": "superscript, subscript, combined sub-sup, and n-ary operator containers hold explicit m:e base plus m:sub and m:sup argument trees",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.1.2.70 m:nary, §22.1.2.95 m:sSup" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.delimiters",
+      "kind": "content-model",
+      "subject": ["m:d", "m:dPr/m:begChr", "m:dPr/m:endChr"],
+      "value": "delimiter object m:d wraps m:e arguments in begChr/endChr fences (defaulting to '(' and ')') whose nesting must remain balanced",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.1.2.24 m:d" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.runs",
+      "kind": "content-model",
+      "subject": ["m:r", "m:t", "m:rPr/m:sty"],
+      "value": "math leaf runs store tokens in m:t rather than w:t so plain Word paragraph extractors ignore unrendered equation symbols unless explicitly parsing m:oMath",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.1.2.87 m:r, §22.1.2.104 m:t" },
+        { "spec": "corpus", "ref": "t27-math-equation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.paraAndJustification",
+      "kind": "content-model",
+      "subject": ["m:oMathPara", "m:oMathParaPr/m:jc", "m:oMath"],
+      "value": {
+        "containers": "m:oMathPara inside w:p formats one or more m:oMath children as a display block; bare m:oMath beside w:r runs flows inline",
+        "jc_values": ["left", "right", "center", "centerGroup"],
+        "jc_default": "centerGroup",
+        "centerGroup_rule": "aligns multi-equation stacks relative to each other while centering the group box between paragraph margins"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §22.1.2.51 m:jc, §22.1.2.77 m:oMath, §22.1.2.78 m:oMathPara, §22.1.3.10 ST_Jc"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.radical",
+      "kind": "content-model",
+      "subject": ["m:rad", "m:radPr/m:degHide", "m:deg", "m:e"],
+      "value": {
+        "child_order": ["m:radPr", "m:deg", "m:e"],
+        "degHide_behavior": "m:radPr/m:degHide (when present and not false/0) hides the required m:deg child to render a plain square root; otherwise m:deg renders above the radical hook as an nth-root index"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §22.1.2.27 m:degHide, §22.1.2.88 m:rad"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.scriptVariantsAndPre",
+      "kind": "content-model",
+      "subject": ["m:sSup", "m:sSub", "m:sSubSup", "m:sPre", "m:subHide", "m:supHide"],
+      "value": {
+        "argument_order": {
+          "m:sSub": ["m:e", "m:sub"],
+          "m:sSup": ["m:e", "m:sup"],
+          "m:sSubSup": ["m:e", "m:sub", "m:sup"],
+          "m:sPre": ["m:sub", "m:sup", "m:e"]
+        },
+        "pre_scripts": "m:sPre attaches pre-subscript and pre-superscript to the left of base m:e; m:sPrePr supports m:subHide and m:supHide when one pre-script slot is unused"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §22.1.2.99 m:sPre, §22.1.2.101 m:sSub, §22.1.2.103 m:sSubSup, §22.1.2.105 m:sSup"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.naryOperators",
+      "kind": "attributes",
+      "subject": ["m:nary", "m:naryPr/m:chr", "m:naryPr/m:limLoc", "m:naryPr/m:subHide", "m:naryPr/m:supHide"],
+      "value": {
+        "default_chr": "∫",
+        "common_operators": ["∫", "∑", "∏", "⋃", "⋂"],
+        "limLoc": {
+          "undOvr": "stack m:sub below and m:sup above operator",
+          "subSup": "set m:sub and m:sup to the right of operator"
+        },
+        "limit_hiding": "m:subHide and m:supHide suppress empty limit placeholders while m:e holds the operand expression"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §22.1.2.15 m:chr, §22.1.2.56 m:limLoc, §22.1.2.70 m:nary, §22.1.3.11 ST_LimLoc"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.matrix",
+      "kind": "content-model",
+      "subject": ["m:m", "m:mPr/m:mcs", "m:mr", "m:e"],
+      "value": {
+        "grid_tree": "m:m holds optional m:mPr plus m:mr rows, each containing m:e cell expressions",
+        "mcs_columns": "m:mPr/m:mcs groups m:mc column descriptors where m:mcPr/m:count repeats column count and m:mcPr/m:mcJc aligns cells ('left', 'center', 'right')",
+        "baseline_and_fences": "m:mPr/m:baseJc ('top', 'bot', or centered default) anchors the grid vertically; brackets or parentheses come from an enclosing m:d delimiter"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §22.1.2.60 m:m, §22.1.2.63 m:mc, §22.1.2.66 m:mcs, §22.1.2.69 m:mr"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.accentsFunctionsLimitsBoxes",
+      "kind": "content-model",
+      "subject": ["m:acc", "m:bar", "m:box", "m:borderBox", "m:func", "m:limLow", "m:limUpp"],
+      "value": {
+        "m:acc": "stretches combining glyph m:accPr/m:chr (default U+0302 circumflex) over m:e",
+        "m:bar": "draws overline or underline across m:e per m:barPr/m:pos ('top' | 'bot')",
+        "m:box_and_borderBox": "m:box marks logical operator/break grouping (m:opEmu, m:noBreak); m:borderBox adds visible box edges and strike diagonals (m:strikeH, m:strikeV, m:strikeBLTR, m:strikeTLBR)",
+        "m:func": "binds upright function name m:fName (e.g. sin, log, lim) to argument m:e",
+        "m:limLow_and_limUpp": "centers m:lim directly beneath (m:limLow) or above (m:limUpp) base m:e"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §22.1.2.1 m:acc, §22.1.2.7 m:bar, §22.1.2.11 m:borderBox, §22.1.2.13 m:box, §22.1.2.39 m:func, §22.1.2.54 m:limLow, §22.1.2.58 m:limUpp"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.runStyleAndNormalText",
+      "kind": "value-space",
+      "subject": ["m:rPr/m:sty", "m:rPr/m:nor", "m:rPr/m:scr"],
+      "value": {
+        "sty_codes": {
+          "p": "plain upright",
+          "b": "bold upright",
+          "i": "italic",
+          "bi": "bold italic"
+        },
+        "nor_mode": "m:nor marks normal text inside an equation, turning off math auto-italics and math spacing so sibling w:rPr formatting applies",
+        "scripts": ["roman", "script", "fraktur", "double-struck", "sans-serif", "monospace"]
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §22.1.2.75 m:nor, §22.1.2.91 m:rPr, §22.1.2.96 m:scr, §22.1.2.102 m:sty, §22.1.3.18 ST_Style"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.math.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "default m:fPr/m:type to bar when omitted",
+        "keep m:r/m:t math tokens separate from body w:t paragraph text",
+        "verify balanced nesting of delimiter open and close characters"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.1 Math" }],
+      "confidence": "inferred"
+    }
+  ]
+}

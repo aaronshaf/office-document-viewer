@@ -58,6 +58,7 @@ import {
   PML_NS,
   presetGeomToPath,
   applyGroupToXfrm,
+  composeGroupTransforms,
   readGroupTransformEmu,
   readPartialXfrm,
   resolveXfrm,
@@ -163,6 +164,12 @@ function loadImageAsset(ctx: PptxContext, relId: string): string | undefined {
   return id;
 }
 
+function isShapeHidden(sp: XmlElement): boolean {
+  const cNvPr = findDescendant(sp, PML_NS, 'cNvPr');
+  const hidden = getAttr(cNvPr, null, 'hidden');
+  return hidden === '1' || hidden === 'true';
+}
+
 function shapeId(sp: XmlElement, ctx: PptxContext): string {
   const cNvPr = findDescendant(sp, PML_NS, 'cNvPr');
   const id = getAttr(cNvPr, null, 'id');
@@ -200,6 +207,7 @@ function parseShape(
   const phType = phRef?.type;
 
   const appearance = parseShapeAppearance(spPr, ctx.theme, ctx.colorMap);
+  const shapeShadowCss = appearance.shadowCss;
   const fill =
     appearance.fill ?? (hasExplicitNoFill(spPr) ? undefined : (parents?.layout?.appearance.fill ?? parents?.master?.appearance.fill));
   const stroke =
@@ -212,19 +220,23 @@ function parseShape(
   const prstGeom = spPr === undefined ? undefined : findDescendant(spPr, NS.a, 'prstGeom');
   const prst = getAttr(prstGeom, null, 'prst') ?? (fill !== undefined || stroke !== undefined || fillGradient !== undefined ? (phRef !== undefined ? 'rect' : undefined) : undefined);
   const path =
-    prst !== undefined && xfrm.widthPt > 0 && xfrm.heightPt > 0
+    appearance.svgPath ??
+    (prst !== undefined && xfrm.widthPt > 0 && xfrm.heightPt > 0
       ? presetGeomToPath(prst, xfrm.widthPt, xfrm.heightPt, prstGeom)
-      : appearance.svgPath;
+      : undefined);
 
   if (path !== undefined && (fill !== undefined || stroke !== undefined || fillGradient !== undefined || prst !== undefined)) {
     elements.push({
       id: `${id}-shape`,
       ...xfrm,
       zIndex,
+      ...(shapeShadowCss !== undefined ? { shadowCss: shapeShadowCss } : {}),
       content: {
         type: 'shape',
         svgPath: path,
+        ...(appearance.svgViewBox !== undefined ? { svgViewBox: appearance.svgViewBox } : {}),
         ...(fill !== undefined ? { fill } : {}),
+        ...(appearance.fillOpacity !== undefined ? { fillOpacity: appearance.fillOpacity } : {}),
         ...(stroke !== undefined ? { stroke } : {}),
         ...(stroke !== undefined && strokeWidthPt !== undefined ? { strokeWidthPt } : {}),
         ...(stroke !== undefined && strokeDash !== undefined ? { strokeDash } : {}),
@@ -236,7 +248,9 @@ function parseShape(
   if (textBodyHasContent(txBody)) {
     const inheritedLevels =
       parents === undefined
-        ? []
+        ? ctx.master?.otherStyle === undefined
+          ? []
+          : [parseLevelStyles(ctx.master.otherStyle, textCtx)]
         : [parents.masterTextStyle, parents.master?.lstStyle, parents.layout?.lstStyle].map((el) => parseLevelStyles(el, textCtx));
     const blocks = parseTextBody(txBody, textCtx, inheritedLevels);
     if (phType === 'title' || phType === 'ctrTitle') {
@@ -437,9 +451,10 @@ function walkSpTree(
     const z = zCounter.n++;
     switch (child.localName) {
       case 'sp':
-        out.push(...parseShape(child, ctx, z, group, titleOut));
+        if (!isShapeHidden(child)) out.push(...parseShape(child, ctx, z, group, titleOut));
         break;
       case 'pic': {
+        if (isShapeHidden(child)) break;
         const el = parsePicture(child, ctx, z, group);
         if (el !== undefined) out.push(el);
         break;
@@ -455,8 +470,9 @@ function walkSpTree(
         break;
       }
       case 'grpSp': {
+        if (isShapeHidden(child)) break;
         const grpSpPr = childElements(child, PML_NS, 'grpSpPr')[0];
-        const frame = readGroupTransformEmu(grpSpPr);
+        const frame = composeGroupTransforms(group, readGroupTransformEmu(grpSpPr));
         const inner = childElements(child, PML_NS, 'spTree')[0] ?? child;
         out.push(...walkSpTree(inner, ctx, zCounter, frame, titleOut));
         break;

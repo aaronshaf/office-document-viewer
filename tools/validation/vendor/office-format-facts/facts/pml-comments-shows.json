@@ -1,0 +1,108 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-comments-shows",
+  "facts": [
+    {
+      "id": "pml.comments.parts",
+      "kind": "packaging",
+      "subject": ["ppt/commentAuthors.xml", "ppt/comments/comment*.xml"],
+      "value": {
+        "author_part": "single deck-wide commentAuthors part linked via presentation.xml.rels commentAuthors relationship",
+        "slide_comment_part": "per-slide comments XML part linked from each slide rels via comments relationship",
+        "override_types": "presentationml.commentAuthors+xml and presentationml.comments+xml content-type overrides"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.1, §13.3.2" },
+        { "spec": "corpus", "ref": "p07-comments-customshow" },
+        { "spec": "corpus", "ref": "alloy-bad-slide-comment-author.pptx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.comments.authorKey",
+      "kind": "attributes",
+      "subject": ["p:cm/@authorId", "p:cmAuthor/@id", "p:pos"],
+      "value": {
+        "lookup_rule": "p:cm/@authorId resolves against p:cmAuthor/@id by matching explicit integer ID rather than indexing the array positionally",
+        "fields": ["authorId", "dt", "idx", "p:pos/@x", "p:pos/@y", "p:text"]
+      },
+      "needs": "confirm PowerPoint p:pos coordinate scaling (eighth-point vs EMU) across revisions",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.4.1 cmAuthor, §19.4.2 cm" },
+        { "spec": "corpus", "ref": "p07-comments-customshow" },
+        { "spec": "corpus", "ref": "alloy-bad-slide-comment-author.pptx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.customShows.def",
+      "kind": "content-model",
+      "subject": ["p:presentation/p:custShowLst", "p:custShow", "p:sldLst/p:sld/@r:id"],
+      "value": {
+        "attrs": ["name", "id"],
+        "behavior": "custShow defines a named, reordered or filtered slide subset via r:id entries referencing presentation.xml relationships"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.6 custShow, §19.2.1.7 custShowLst" },
+        { "spec": "corpus", "ref": "p07-comments-customshow" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.showPr.modes",
+      "kind": "value-space",
+      "subject": ["ppt/presProps.xml", "p:showPr", "p:present", "p:browse", "p:kiosk"],
+      "value": {
+        "mode_count": 3,
+        "modes": ["present", "browse", "kiosk"],
+        "default_mode": "present",
+        "kiosk_restart_default_ms": 300000
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.18 kiosk, §19.2.1.30 showPr" },
+        { "spec": "corpus", "ref": "p07-comments-customshow" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.showPr.flags",
+      "kind": "attributes",
+      "subject": ["p:showPr/@loop", "p:showPr/@showNarration", "p:showPr/@showAnimation", "p:showPr/@useTimings"],
+      "value": {
+        "defaults": {
+          "loop": false,
+          "showNarration": false,
+          "showAnimation": true,
+          "useTimings": true
+        },
+        "kiosk_rule": "kiosk mode implies continuous looping even when @loop is omitted or false"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.30 showPr" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.showPr.slideSelection",
+      "kind": "content-model",
+      "subject": ["p:showPr/p:sldAll", "p:showPr/p:sldRg", "p:showPr/p:custShow"],
+      "value": {
+        "selectors": ["sldAll", "sldRg", "custShow"],
+        "sldRg_rule": "1-based inclusive slide start (@st) and end (@end) indices; empty when st > end or deck is empty",
+        "custShow_rule": "@id selects the matching p:custShow/@id from presentation.xml"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.30 showPr, §19.2.1.36 sldRg" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.commentsShows.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "join p:cm/@authorId against p:cmAuthor/@id by key rather than 0-based ordinal position",
+        "resolve presProps p:showPr mode (default present; kiosk forces loop) and active custShow or 1-based sldRg bounds",
+        "preserve slide playlist order declared in custShow/sldLst when filtering slides for a named show"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1, §19.4" }],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-links-notes",
+  "facts": [
+    {
+      "id": "odf.link",
+      "kind": "content-model",
+      "subject": "text:a",
+      "value": {
+        "attrs": {
+          "xlink:href": "target URI or #fragment",
+          "xlink:type": "simple",
+          "office:name": "optional link name",
+          "office:title": "optional tooltip text"
+        },
+        "content": "mixed inline text and spans"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.1.8 text:a" },
+        { "spec": "corpus", "ref": "t17-hyperlinks-bookmarks" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.link.anchor",
+      "kind": "behavior",
+      "subject": "text:a",
+      "value": "internal document jumps encode '#<target-name>' directly inside xlink:href rather than using a separate anchor attribute",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.910 xlink:href" },
+        { "spec": "corpus", "ref": "t17-hyperlinks-bookmarks" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.bookmark.point",
+      "kind": "element-type",
+      "subject": "text:bookmark",
+      "value": {
+        "attr": "text:name",
+        "effect": "empty zero-width point target inside inline text"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.2.1.2 text:bookmark" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.bookmark.range",
+      "kind": "content-model",
+      "subject": ["text:bookmark-start", "text:bookmark-end"],
+      "value": {
+        "pairing": "matched by shared text:name string across inline and block boundaries",
+        "note": "unlike OOXML numeric w:id pairing, ODF uses text:name directly on both markers"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.2.1.3, §6.2.1.4 bookmarks" },
+        { "spec": "corpus", "ref": "t17-hyperlinks-bookmarks" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.note.inline",
+      "kind": "content-model",
+      "subject": "text:note",
+      "value": {
+        "attrs": {
+          "text:id": "unique note identifier",
+          "text:note-class": ["footnote", "endnote"]
+        },
+        "placement": "embedded inline at the citation location inside text:p rather than a separate package XML file"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.3.1 text:note" },
+        { "spec": "corpus", "ref": "t18-footnotes-endnotes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.note.citationBody",
+      "kind": "content-model",
+      "subject": ["text:note-citation", "text:note-body"],
+      "value": {
+        "parent": "text:note",
+        "sequence": [
+          { "name": "text:note-citation", "effect": "displayed inline marker label" },
+          { "name": "text:note-body", "effect": "contains note paragraphs or lists rendered at page/document note region" }
+        ]
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.3.2, §6.3.3 text:note-citation, text:note-body" },
+        { "spec": "corpus", "ref": "t18-footnotes-endnotes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.notes-configuration",
+      "kind": "content-model",
+      "subject": "text:notes-configuration",
+      "value": {
+        "parent": "office:styles",
+        "attrs": {
+          "text:note-class": ["footnote", "endnote"],
+          "style:num-format": "numbering style token",
+          "text:start-value": "starting note counter",
+          "text:start-numbering-at": ["document", "chapter", "page"]
+        }
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.29.2 text:notes-configuration" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.linksNotes.viewer",
+      "kind": "behavior",
+      "subject": "text:note",
+      "value": "when extracting body paragraph prose, viewers emit text:note-citation inline and divert text:note-body blocks to footnote or endnote layout containers",
+      "viewer_relevance": "do not flatten text:note-body straight into surrounding body sentences",
+      "provenance": [{ "spec": "observation", "ref": "viewer-read-path:odf-links-notes" }],
+      "confidence": "inferred"
+    }
+  ]
+}

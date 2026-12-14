@@ -1,0 +1,81 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-tables-advanced",
+  "facts": [
+    {
+      "id": "odf.tblHeaderRows",
+      "kind": "content-model",
+      "subject": "table:table-header-rows",
+      "value": "groups contiguous header table:table-row elements to repeat automatically at the top of continuation pages",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.1.7 table:table-header-rows" },
+        { "spec": "corpus", "ref": "t25-advanced-tables" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tblKeepTogether",
+      "kind": "attributes",
+      "subject": "style:table-row-properties/@fo:keep-together",
+      "value": "'always' prevents a row from splitting across page or column breaks; 'auto' allows row breaking",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.17, §20.201 fo:keep-together" },
+        { "spec": "corpus", "ref": "t25-advanced-tables" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tblRowHeight",
+      "kind": "attributes",
+      "subject": ["style:row-height", "style:min-row-height"],
+      "value": "style:row-height sets a fixed row height matching exact sizing, while style:min-row-height enforces a lower bound that expands for taller cell content",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.343, §20.320" },
+        { "spec": "corpus", "ref": "t25-advanced-tables" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tblCellPadding",
+      "kind": "attributes",
+      "subject": ["fo:padding", "fo:padding-left", "fo:padding-right", "fo:padding-top", "fo:padding-bottom"],
+      "value": "per-cell inner margins resolved directly on style:table-cell-properties without a separate table-level cell-margin container",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.18, §20.214..218" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tblBorderModel",
+      "kind": "value-space",
+      "subject": "table:border-model",
+      "value": {
+        "values": ["collapsing", "separating"],
+        "meaning": "collapsing merges adjacent cell edges into a single shared stroke; separating keeps distinct border gaps per cell"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.412 table:border-model" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tblNested",
+      "kind": "content-model",
+      "subject": ["table:table", "table:is-sub-table"],
+      "value": "nested tables appear as table:table children inside table:table-cell; Writer also emits LibreOffice-compatible sub-tables marked table:is-sub-table='true' or standalone nested tables",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.1.2, §19.656" },
+        { "spec": "corpus", "ref": "t25-advanced-tables" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tblAdv.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "repeat table:table-header-rows children on page overflow",
+        "treat style:row-height as exact and style:min-row-height as at-least bounds",
+        "resolve adjacent cell border conflicts cleanly when table:border-model is collapsing"
+      ],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.1, §17.16..17.18" }],
+      "confidence": "inferred"
+    }
+  ]
+}

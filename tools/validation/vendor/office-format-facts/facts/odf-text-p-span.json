@@ -1,0 +1,101 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-text-p-span-basic",
+  "facts": [
+    {
+      "id": "odf.ns.text",
+      "kind": "namespace",
+      "subject": "text",
+      "value": "urn:oasis:names:tc:opendocument:xmlns:text:1.0",
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §1.5 Namespaces (text)" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.attrs",
+      "kind": "attributes",
+      "subject": "text:p",
+      "value": ["text:style-name", "text:class-names", "text:cond-style-name", "xml:id", "text:id"],
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §5.1.3 text:p" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.content",
+      "kind": "content-model",
+      "subject": "text:p",
+      "value": "mixed content: character data interleaved with text:span, text:s, text:tab, text:line-break, text:a, fields, frames",
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §5.1.3 text:p" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.span",
+      "kind": "content-model",
+      "subject": "text:span",
+      "value": {
+        "attrs": ["text:style-name", "text:class-names"],
+        "content": "same mixed content as a paragraph; spans may nest"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §6.1.7 text:span" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.s",
+      "kind": "behavior",
+      "subject": "text:s",
+      "value": "runs of spaces are collapsed in ODF text; repeated spaces use text:s with text:c count",
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §6.1.3 text:s" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.weight",
+      "kind": "value-space",
+      "subject": "fo:font-weight",
+      "value": ["normal", "bold", "100", "200", "300", "400", "500", "600", "700", "800", "900"],
+      "note": "siblings: style:font-weight-asian, style:font-weight-complex",
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 fo:font-weight, style:font-weight-asian, style:font-weight-complex" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.style",
+      "kind": "value-space",
+      "subject": "fo:font-style",
+      "value": ["normal", "italic", "oblique"],
+      "note": "siblings: style:font-style-asian, style:font-style-complex",
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 fo:font-style, style:font-style-asian, style:font-style-complex" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.size",
+      "kind": "value-space",
+      "subject": "fo:font-size",
+      "value": "positive length (e.g. 12pt) or percentage of the parent style size",
+      "note": "siblings: style:font-size-asian, style:font-size-complex",
+      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 fo:font-size, style:font-size-asian, style:font-size-complex" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.style.resolution",
+      "kind": "behavior",
+      "subject": "style:style",
+      "value": "effective formatting = defaults, then parent-style chain root-to-leaf, then automatic style on the element; span overrides paragraph",
+      "provenance": [{ "spec": "corpus", "ref": "t02-bold-italic through t05-toggle-styles" }],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "odf.lo.autostyles",
+      "kind": "producer-behavior",
+      "subject": "LibreOffice",
+      "value": "direct formatting written as automatic styles in office:automatic-styles (P1, T1 naming)",
+      "provenance": [{ "spec": "corpus", "ref": "odt samples" }],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "odf.lo.toggle-import",
+      "kind": "producer-behavior",
+      "subject": "LibreOffice DOCX import",
+      "value": "toggle resolution may set fo:font-weight normal while style:font-weight-asian stays bold",
+      "provenance": [{ "spec": "corpus", "ref": "t05-toggle-styles" }],
+      "confidence": "observed-in-LibreOffice",
+      "viewer_relevance": "pick weight by script of each character"
+    }
+  ]
+}

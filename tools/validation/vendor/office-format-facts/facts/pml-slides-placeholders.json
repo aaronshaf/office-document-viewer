@@ -1,0 +1,105 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-slides-placeholders",
+  "facts": [
+    {
+      "id": "pml.ns",
+      "kind": "namespace",
+      "subject": "PresentationML main",
+      "value": {
+        "uri": "http://schemas.openxmlformats.org/presentationml/2006/main",
+        "presentation_part": "/ppt/presentation.xml",
+        "slide_parts": "/ppt/slides/slideN.xml"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3 PresentationML, §19" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.slideList",
+      "kind": "content-model",
+      "subject": ["p:sldIdLst", "p:sldId"],
+      "value": "ordered p:sldId entries inside presentation.xml resolve slides via r:id in presentation.xml.rels regardless of zip filename numbering",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.33, §19.2.1.34" },
+        { "spec": "corpus", "ref": "alloy-dangling-slide.pptx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.slideSize",
+      "kind": "attributes",
+      "subject": "p:sldSz",
+      "value": {
+        "attrs": { "cx": "slide width in EMU", "cy": "slide height in EMU", "type": "screen4x3|screen16x9|custom" },
+        "examples": { "4:3": "9144000 x 6858000 EMU (10in x 7.5in)", "16:9": "12192000 x 6858000 EMU" }
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.36 CT_SlideSize" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.hierarchy",
+      "kind": "behavior",
+      "subject": ["p:sld", "p:sldLayout", "p:sldMaster"],
+      "value": "three-tier inheritance: slide -> slideLayout -> slideMaster; placeholder position, geometry, and text list styles cascade downward from master through layout to slide",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1 slides, layouts, masters" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.placeholder",
+      "kind": "value-space",
+      "subject": "p:ph",
+      "value": {
+        "parent": "p:nvSpPr/p:nvPr",
+        "types": ["title", "ctrTitle", "subTitle", "body", "dt", "ftr", "sldNum", "pic", "tbl", "obj"],
+        "matching": "pair slide placeholder to layout/master placeholder by p:ph/@idx first, else @type"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.36, §19.7.10 ST_PlaceholderType" },
+        { "spec": "corpus", "ref": "p01-title-body-slide" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.shapeTree",
+      "kind": "content-model",
+      "subject": ["p:cSld", "p:spTree"],
+      "value": "children p:sp, p:pic, p:graphicFrame, and p:grpSp paint back-to-front in exact XML document order within spTree",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.44 p:spTree" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.textBody",
+      "kind": "unit",
+      "subject": ["p:txBody", "a:rPr/@sz"],
+      "value": {
+        "per_point": 100,
+        "meaning": "DrawingML text sizes in PresentationML use hundredths of a point rather than WML half-points (2400 = 24 pt)"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.10.77, §21.1.2.3.9 a:rPr" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.notes",
+      "kind": "packaging",
+      "subject": "/ppt/notesSlides/notesSlideN.xml",
+      "value": "speaker notes live in separate notesSlide parts linked from slideN.xml.rels and are hidden from the slide stage canvas",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.5 notesSlide" },
+        { "spec": "corpus", "ref": "p02-notes-zorder" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "follow p:sldIdLst ordering rather than sorting slideN.xml filenames lexically",
+        "divide a:rPr/@sz by 100 to obtain points in DrawingML text boxes",
+        "resolve omitted shape geometry on slide placeholders via layout then master placeholders"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2, §19.3, §21.1" }],
+      "confidence": "inferred"
+    }
+  ]
+}

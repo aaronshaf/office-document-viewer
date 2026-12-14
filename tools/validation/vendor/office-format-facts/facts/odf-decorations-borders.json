@@ -1,0 +1,94 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-decorations-borders",
+  "facts": [
+    {
+      "id": "odf.text.underline",
+      "kind": "attributes",
+      "subject": "style:text-properties",
+      "value": {
+        "style:text-underline-style": "line pattern such as solid, dotted, dash, wave, or none",
+        "style:text-underline-type": "single or double",
+        "style:text-underline-width": "auto, normal, bold, or explicit width",
+        "style:text-underline-color": "#RRGGBB or font-color"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.380..20.383 text underline" },
+        { "spec": "corpus", "ref": "t20-decorations-borders" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.text.linethrough",
+      "kind": "attributes",
+      "subject": "style:text-properties",
+      "value": {
+        "style:text-line-through-style": "solid, dotted, dash, or none",
+        "style:text-line-through-type": "single or double"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.371..20.372 line-through" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.text.position",
+      "kind": "value-space",
+      "subject": "style:text-position",
+      "value": {
+        "syntax": "vertical offset keyword ('super'|'sub') or signed percentage followed by optional glyph scale percentage such as 'super 58%'",
+        "baseline_reset": "'0% 100%' or '0%'"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.384 style:text-position" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.text.color",
+      "kind": "attributes",
+      "subject": ["fo:color", "style:use-window-font-color"],
+      "value": {
+        "fo:color": "#RRGGBB foreground color",
+        "style:use-window-font-color": "true means pick automatic contrast foreground color instead of fixed fo:color"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.184, §20.389" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.text.background",
+      "kind": "attributes",
+      "subject": "fo:background-color",
+      "value": "#RRGGBB fill or 'transparent' on both style:text-properties and style:paragraph-properties",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.181 fo:background-color" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.border.shorthand",
+      "kind": "value-space",
+      "subject": ["fo:border", "fo:border-top", "fo:border-bottom", "fo:border-left", "fo:border-right"],
+      "value": {
+        "grammar": "'<width-length> <line-style> <#RRGGBB>' or 'none'",
+        "example": "1.5pt solid #0000ff"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.183 fo:border" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.border.padding",
+      "kind": "attributes",
+      "subject": ["fo:padding", "fo:padding-top", "fo:padding-bottom", "fo:padding-left", "fo:padding-right"],
+      "value": "non-negative length separating paragraph or cell content from drawn border edges",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.215 fo:padding" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.decorations.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "check style:use-window-font-color before fo:color when selecting ink color",
+        "parse optional second percentage in style:text-position for superscript/subscript size scaling",
+        "split fo:border three-part tokens cleanly for per-edge border width, style, and color"
+      ],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.183, §20.384" }],
+      "confidence": "inferred"
+    }
+  ]
+}

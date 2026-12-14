@@ -91,6 +91,11 @@ export function collectIRViolations(doc: OfficeDocumentIR): string[] {
           if (assets[c.image.assetId] === undefined) out.push(`${p}: image references missing asset ${JSON.stringify(c.image.assetId)}`);
         } else if (c.type === 'text') blocks(c.blocks, `${p}.blocks`);
         else if (c.type === 'table') table(c.table, `${p}.table`);
+        else if (c.type === 'chart') {
+          c.chart.series.forEach((s, k) => {
+            if (s.values.some((v) => !Number.isFinite(v))) out.push(`${p}.chart.series[${k}]: chart series values must be finite numbers`);
+          });
+        }
       });
       blocks(slide.speakerNotes, `slides[${i}].speakerNotes`);
     });

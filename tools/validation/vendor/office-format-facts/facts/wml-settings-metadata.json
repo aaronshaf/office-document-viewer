@@ -1,0 +1,182 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-settings-metadata",
+  "facts": [
+    {
+      "id": "wml.docProps.core",
+      "kind": "packaging",
+      "subject": "/docProps/core.xml",
+      "value": {
+        "rel_type_suffix": "metadata/core-properties",
+        "elements": ["dc:title", "dc:creator", "dc:subject", "cp:keywords", "dcterms:created", "dcterms:modified"]
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §11 Core Properties" },
+        { "spec": "corpus", "ref": "t26-doc-defaults-meta" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docProps.app",
+      "kind": "packaging",
+      "subject": "/docProps/app.xml",
+      "value": "stores cached document metrics such as Application, Pages, Words, Paragraphs, and TotalTime for document info panels rather than layout recalculation",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.12.3 Extended File Properties" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.settings.part",
+      "kind": "packaging",
+      "subject": "/word/settings.xml",
+      "value": {
+        "root": "w:settings",
+        "key_flags": ["w:defaultTabStop", "w:evenAndOddHeaders", "w:trackRevisions", "w:zoom/@w:percent", "w:compat"]
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §11.3.3, §17.15.1.78 w:settings" },
+        { "spec": "corpus", "ref": "t26-doc-defaults-meta" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.compat.mode",
+      "kind": "attributes",
+      "subject": "w:compat/w:compatSetting[@w:name='compatibilityMode']",
+      "value": {
+        "versions": { "12": "Word 2007", "14": "Word 2010", "15": "Word 2013 and newer" },
+        "viewer_effect": "selects legacy vs modern table grid, wrapping, and spacing behavior; Word 2013+ uses mode >= 15"
+      },
+      "needs": "confirm compatibilityMode 11 vs 12 vs 15 edge behavior in Microsoft Word",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.5.3.2 CT_CompatSetting" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.styles.docDefaults",
+      "kind": "behavior",
+      "subject": ["w:styles/w:docDefaults", "w:rPrDefault", "w:pPrDefault"],
+      "value": "establishes baseline run and paragraph formatting inherited by all styles and paragraphs beneath direct formatting and named styles; if w:defaultTabStop is unset or zero, defaults to 720 twips",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.7.5.1 CT_DocDefaults" },
+        { "spec": "corpus", "ref": "t26-doc-defaults-meta" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.styles.defaultFlag",
+      "kind": "attributes",
+      "subject": "w:style/@w:default",
+      "value": "marks the implicit default style per family (paragraph, character, table, numbering) applied when an element omits an explicit style reference",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.7.4.17 w:style" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docProps.coreDetails",
+      "kind": "content-model",
+      "subject": ["cp:coreProperties", "dc:title", "dc:creator", "dcterms:created", "dcterms:modified", "cp:lastModifiedBy", "cp:revision"],
+      "value": {
+        "dublin_core": ["dc:title", "dc:subject", "dc:creator", "dc:description", "dc:language"],
+        "opc_properties": ["cp:lastModifiedBy", "cp:revision (integer save counter)", "cp:keywords", "cp:category", "cp:contentStatus"],
+        "timestamps": "dcterms:created and dcterms:modified require xsi:type='dcterms:W3CDTF' containing ISO 8601 UTC/offset timestamps"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §11.1 Core Properties" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docProps.appStats",
+      "kind": "content-model",
+      "subject": ["/docProps/app.xml", "Properties", "Application"],
+      "value": {
+        "producer_info": ["Application", "AppVersion", "Template", "Company", "DocSecurity"],
+        "statistics": ["Pages", "Words", "Characters", "CharactersWithSpaces", "Lines", "Paragraphs", "TotalTime"],
+        "viewer_usage": "informational metadata for document properties UI and unpaginated NUMPAGES/NUMWORDS fallbacks; paginated viewers recompute actual page counts"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.12.3, §22.2 Extended File Properties" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docProps.customVt",
+      "kind": "packaging",
+      "subject": ["/docProps/custom.xml", "Properties/property", "vt:*"],
+      "value": {
+        "rel_type_suffix": "officeDocument/2006/relationships/custom-properties",
+        "property_attrs": ["fmtid (UUID string)", "pid (integer >= 2)", "name (case-insensitive custom property key)"],
+        "vt_types": {
+          "vt:lpwstr": "UTF-8/Unicode text",
+          "vt:i4": "32-bit signed integer",
+          "vt:r8": "IEEE-754 double",
+          "vt:bool": "boolean ('true'|'false')",
+          "vt:filetime": "ISO 8601 UTC timestamp"
+        },
+        "field_binding": "referenced inline by DOCPROPERTY fields inside document runs"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.12.2, §22.3 Custom File Properties, §22.4 Variant Types" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.settings.layoutFlags",
+      "kind": "attributes",
+      "subject": ["w:evenAndOddHeaders", "w:mirrorMargins", "w:trackRevisions", "w:autoHyphenation", "w:displayBackgroundShape", "w:themeFontLang"],
+      "value": {
+        "w:evenAndOddHeaders": "enables distinct even-page header/footer stories alongside default odd-page stories",
+        "w:mirrorMargins": "treats section left/right margins as inside/outside gutter margins on odd vs even facing pages",
+        "w:trackRevisions": "indicates active revision tracking for edits (existing w:ins/w:del markup renders regardless of this toggle)",
+        "w:autoHyphenation": "enables automatic syllable hyphenation constrained by w:hyphenationZone and w:consecutiveHyphenLimit",
+        "w:displayBackgroundShape": "must evaluate true for w:document/w:background fill or VML watermark shapes to paint in print layout",
+        "w:themeFontLang": "binds @w:val (Latin), @w:eastAsia, and @w:bidi BCP-47 locales for resolving theme major/minor script fonts"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.10.1, §17.15.1.10, §17.15.1.26, §17.15.1.57, §17.15.1.88, §17.15.1.89" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.compat.legacyFlags",
+      "kind": "behavior",
+      "subject": ["w:compat", "w:compatSetting[@w:name='compatibilityMode']"],
+      "value": {
+        "mode_table": {
+          "11": "Word 2003",
+          "12": "Word 2007 (default when compatibilityMode is omitted)",
+          "14": "Word 2010",
+          "15": "Word 2013 and newer"
+        },
+        "legacy_elements": [
+          "w:doNotExpandShiftReturn",
+          "w:useFELayout",
+          "w:spaceForUL",
+          "w:ulTrailSpace",
+          "w:balanceSingleByteDoubleByteWidth",
+          "w:overrideTableStyleFontSizeAndJustification"
+        ],
+        "rule": "omitting compatibilityMode inside w:compat defaults to mode 12 rather than modern mode 15; legacy boolean children alter line break justification, CJK grid metrics, and table style inheritance"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.21 w:compat, §17.15.1.22 w:compatSetting" },
+        { "spec": "MS-DOCX", "ref": "§2.5.3.2 compatibilityMode values 11/12/14/15" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.settings.viewAndTemplate",
+      "kind": "attributes",
+      "subject": ["w:view/@w:val", "w:attachedTemplate/@r:id", "w:linkStyles"],
+      "value": {
+        "views": ["none", "print", "outline", "masterPages", "normal", "web"],
+        "attachedTemplate": "external relationship in word/_rels/settings.xml.rels (TargetMode='External') naming a .dotx/.dotm template URI",
+        "viewer_safety": "offline and sandboxed viewers render embedded word/styles.xml directly and must not fetch external w:attachedTemplate URIs automatically even when w:linkStyles is present"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.6 w:attachedTemplate, §17.15.1.55 w:linkStyles, §17.15.1.92 w:view" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.settingsMeta.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "apply w:docDefaults beneath Normal and direct formatting in the style cascade",
+        "read w:evenAndOddHeaders, w:trackRevisions, and w:defaultTabStop from /word/settings.xml before laying out pages",
+        "keep docProps/core.xml and docProps/app.xml separated from page body rendering"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.7.5, §17.15.1" }],
+      "confidence": "inferred"
+    }
+  ]
+}

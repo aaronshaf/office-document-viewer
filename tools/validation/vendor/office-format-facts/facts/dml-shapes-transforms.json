@@ -1,0 +1,206 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-shapes-transforms",
+  "facts": [
+    {
+      "id": "dml.xfrm.angleUnits",
+      "kind": "unit",
+      "subject": "a:xfrm/@rot",
+      "value": {
+        "units_per_degree": 60000,
+        "full_turn": 21600000,
+        "direction": "clockwise around center after optional flip"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.7.6 a:xfrm, §20.1.10.3 ST_Angle" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.xfrm.flipFlags",
+      "kind": "behavior",
+      "subject": ["a:xfrm/@flipH", "a:xfrm/@flipV"],
+      "value": "boolean horizontal and vertical reflection flags compose via exclusive-or involution; two successive flips restore the original axis orientation",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.7.6 CT_Transform2D" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.group.coordSpace",
+      "kind": "behavior",
+      "subject": ["p:grpSp", "a:chOff", "a:chExt"],
+      "value": "group transform maps child coordinates (c - chOff) * ext / chExt + off into parent frame space; guard chExt == 0 by treating scaling as 1:1 offset",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.22 p:grpSp, §20.1.7.5 CT_GroupTransform2D" },
+        { "spec": "corpus", "ref": "p03-shapes-group-table" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.presetGeom.adjusts",
+      "kind": "content-model",
+      "subject": ["a:prstGeom", "a:avLst/a:gd"],
+      "value": "named preset shape geometry uses @prst plus guide adjust values in 100000ths inside a:avLst to control corner radii and arrow proportions",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.9.18 a:prstGeom" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.slideTable",
+      "kind": "content-model",
+      "subject": ["p:graphicFrame", "a:tbl", "a:gridCol"],
+      "value": "slide tables sit inside p:graphicFrame/a:graphic/a:graphicData/a:tbl with grid column widths a:gridCol/@w and cell paragraphs a:tc/a:txBody/a:p",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.21 p:graphicFrame, §21.1.3.13 a:tbl" },
+        { "spec": "corpus", "ref": "p03-shapes-group-table" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.presetGeom.catalogAndGuides",
+      "kind": "value-space",
+      "subject": ["a:prstGeom/@prst", "a:avLst/a:gd", "ST_ShapeType"],
+      "value": {
+        "preset_count": 187,
+        "representative_presets": [
+          "rect",
+          "roundRect",
+          "ellipse",
+          "triangle",
+          "rtTriangle",
+          "diamond",
+          "parallelogram",
+          "trapezoid",
+          "pentagon",
+          "hexagon",
+          "star5",
+          "rightArrow",
+          "leftRightArrow",
+          "wedgeRoundRectCallout",
+          "flowChartProcess"
+        ],
+        "adjust_guides": "a:avLst/a:gd pairs @name (adj, adj1, ...) with @fmla='val <int>' in 1/100000ths of shape extent (or 1/60000 deg for angular presets); empty a:avLst falls back to preset default guides and inscribed text bounds"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §20.1.9.11 a:gd, §20.1.9.18 a:prstGeom, §20.1.10.56 ST_ShapeType"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.custGeom.paths",
+      "kind": "content-model",
+      "subject": ["a:custGeom", "a:pathLst/a:path", "a:gdLst", "a:rect"],
+      "value": {
+        "commands": {
+          "a:moveTo": "1 a:pt (@x, @y)",
+          "a:lnTo": "1 a:pt line endpoint",
+          "a:cubicBezTo": "3 a:pt (ctrl1, ctrl2, end)",
+          "a:quadBezTo": "2 a:pt (ctrl, end)",
+          "a:arcTo": "@wR, @hR radii + @stAng, @swAng (1/60000 deg)",
+          "a:close": "close current subpath"
+        },
+        "coordinate_scaling": "positive a:path/@w and @h map path coordinates by (ext.cx / @w, ext.cy / @h); omitted @w/@h interprets coordinates directly in EMUs; @fill ('norm','none','lighten','lightenLess','darken','darkenLess') and @stroke control subpath rendering"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §20.1.9.1 a:arcTo, §20.1.9.7 a:cubicBezTo, §20.1.9.8 a:custGeom, §20.1.9.15 a:path"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.bodyPr.layoutAndColumns",
+      "kind": "attributes",
+      "subject": ["a:txBody", "p:txBody", "a:bodyPr"],
+      "value": {
+        "default_insets_emu": { "lIns": 91440, "rIns": 91440, "tIns": 45720, "bIns": 45720 },
+        "anchor": ["t", "ctr", "b", "just", "dist"],
+        "vert": ["horz", "vert", "vert270", "wordArtVert", "eaVert", "mongolianVert", "wordArtVertRtl"],
+        "wrap": ["square", "none"],
+        "columns": "@numCol (1..16, default 1) and @spcCol (EMU gap) flow shape paragraphs across multi-column text boxes; @anchorCtr='1' centers the text block horizontally"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §21.1.2.1.1 a:bodyPr, §20.1.10.59 ST_TextAnchoringType, §20.1.10.83 ST_TextVerticalType, §20.1.10.84 ST_TextWrappingType"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.effectLst.primitives",
+      "kind": "content-model",
+      "subject": ["a:effectLst", "a:outerShdw", "a:innerShdw", "a:glow", "a:softEdge", "a:reflection"],
+      "value": {
+        "a:outerShdw": "drop shadow with @blurRad (EMU), @dist (EMU), @dir (1/60000 deg CW from +X), @sx/@sy scale, @algn, @rotWithShape, and child color",
+        "a:innerShdw": "inset shadow clipped inside shape boundary (@blurRad, @dist, @dir)",
+        "a:glow": "outer halo of @rad (EMU) using child color + alpha",
+        "a:softEdge": "inward alpha feathering of @rad (EMU) along shape perimeter",
+        "a:reflection": "mirrored alpha-faded copy (@blurRad, @stA, @endA, @endPos, @dist, @dir, @fadeDir, @sy)"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §20.1.8.25 a:effectLst, §20.1.8.32 a:glow, §20.1.8.40 a:innerShdw, §20.1.8.45 a:outerShdw, §20.1.8.50 a:reflection, §20.1.8.53 a:softEdge"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.group.nestedComposition",
+      "kind": "behavior",
+      "subject": ["p:grpSp/p:grpSpPr/a:xfrm", "wpg:grpSp/wpg:grpSpPr/a:xfrm", "xdr:grpSp/xdr:grpSpPr/a:xfrm"],
+      "value": {
+        "cascade": "nested p:grpSpPr transforms compose inside-out: map local coordinates via (p - chOff) * (ext / chExt) + off, then apply that group's flipH/flipV and @rot about its outer center (off + ext / 2)",
+        "anisotropic_shear": "non-uniform ancestor group scaling (ext.cx/chExt.cx != ext.cy/chExt.cy) combined with child @rot induces affine shear on child geometry while a:ln/@w stroke widths stay in unscaled EMUs"
+      },
+      "needs": "confirm stroke width scaling under anisotropic parent group stretch in PowerPoint",
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.3.1.23 p:grpSpPr, §20.1.7.5 CT_GroupTransform2D"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.nvPr.visibilityAndLocks",
+      "kind": "attributes",
+      "subject": ["p:nvSpPr/p:cNvPr", "a:spLocks", "a:cxnSpLocks"],
+      "value": {
+        "cNvPr": {
+          "id": "part-unique unsigned integer object id",
+          "name": "shape label for selection pane and timing targets",
+          "descr": "alt-text description",
+          "hidden": "boolean; '1' or 'true' suppresses rendering of the shape or group"
+        },
+        "locking": "a:spLocks (@noGrp, @noSelect, @noRot, @noChangeAspect, @noMove, @noResize, @noTextEdit) and a:cxnSpLocks restrict UI edits; cNvSpPr/@txBox='1' flags a dedicated text box"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.3.1.12 p:cNvPr, §20.1.2.2.11 a:cxnSpLocks, §20.1.2.2.34 a:spLocks"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.shapesTransforms.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "normalize a:xfrm/@rot modulo 21600000 and apply flip flags before rotation",
+        "recursively map p:grpSp child boxes using chOff/chExt while guarding zero extents",
+        "traverse p:graphicFrame//a:tbl cells to render slide table text"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.22, §20.1.7.6, §21.1.3.13" }],
+      "confidence": "inferred"
+    }
+  ]
+}

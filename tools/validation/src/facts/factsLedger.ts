@@ -1,0 +1,561 @@
+/**
+ * Machine-checked Fact Compliance Ledger for the vendored `office-format-facts` snapshot.
+ *
+ * Every in-scope fact ID (all `vendor/office-format-facts/facts/*.json` sets) must resolve to a
+ * {@link FactCoverageEntry}: the owner source files that implement it plus the tests / vectors /
+ * spec clauses that verify it (or an explicit `safe-ignore` justification). `verifyFactsLedger()`
+ * is the CI ratchet: a newly vendored fact with no ledger entry, a stale ledger key, or a path that
+ * no longer exists on disk fails the gate.
+ *
+ * Resolution order for a fact: `FACT_ID_OVERRIDES[id]` → `FACT_SET_COVERAGE[factSet]`.
+ */
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { REPO_ROOT, UPSTREAM_MANIFEST_PATH, VENDOR_DIR, type UpstreamManifest } from './syncFacts.js';
+
+export type FactVerificationKind = 'conformance-vector' | 'spec-clause' | 'unit-test' | 'safe-ignore';
+
+export interface FactCoverageEntry {
+  readonly factSet: string; // e.g. 'dml-charts.json'
+  readonly ownerFiles: readonly string[]; // repo-relative paths that MUST exist on disk
+  readonly verificationKind: FactVerificationKind;
+  readonly verifiedBy: readonly string[]; // repo-relative test/spec/conformance paths that MUST exist on disk
+  readonly notes?: string;
+}
+
+export type FactCoverageSpec = Omit<FactCoverageEntry, 'factSet'>;
+
+export interface VendoredFact {
+  readonly factSet: string;
+  readonly id: string;
+}
+
+export interface FactsLedgerReport {
+  readonly totalFactSets: number;
+  readonly totalFacts: number;
+  readonly mappedFacts: number;
+  readonly unmappedFactIds: readonly string[];
+  readonly staleFactIds: readonly string[];
+  readonly missingFiles: readonly string[];
+  readonly byKind: Readonly<Record<FactVerificationKind, number>>;
+  readonly errors: readonly string[];
+  readonly ok: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Path vocabulary
+// ---------------------------------------------------------------------------
+
+const CORE = 'packages/core/src';
+const REND = 'packages/renderer/src';
+const CONF = 'tools/validation/vendor/office-format-facts/conformance';
+
+const T_CONFORMANCE = 'tools/validation/tests/factsConformance.test.ts';
+const T_SPEC = 'tools/validation/src/spec/runSpecCompliance.ts';
+const T_CORE_FLOW = 'packages/core/tests/round26-28-flow-controls.test.ts';
+const T_CORE_PRES = 'packages/core/tests/round26-28-presentations.test.ts';
+const T_REND_FACTS = 'packages/renderer/tests/facts-compliance-render.test.ts';
+const T_R30_SECURITY = 'packages/core/tests/facts-r30-security-mce-units.test.ts';
+const T_R30_DML = 'packages/core/tests/facts-r30-dml-pml-omml.test.ts';
+const T_R30_ODF = 'packages/core/tests/facts-r30-odf-comprehensive.test.ts';
+const T_R30_RENDER = 'packages/renderer/tests/facts-r30-render.test.ts';
+
+const DOCX = `${CORE}/formats/docx`;
+const ODF = `${CORE}/formats/odf`;
+const PPTX = `${CORE}/formats/pptx`;
+const OOXML = `${CORE}/formats/ooxml`;
+
+// ---------------------------------------------------------------------------
+// Per-fact-set defaults (all 57 vendored sets)
+// ---------------------------------------------------------------------------
+
+/** Default coverage: Lean conformance vectors for `suite` (via ODV's ViewerOracle) + owner modules. */
+function vectors(suite: string, owners: readonly string[], notes?: string): FactCoverageSpec {
+  return {
+    ownerFiles: owners,
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/${suite}.json`, T_CONFORMANCE],
+    ...(notes ? { notes } : {}),
+  };
+}
+
+export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
+  'dml-charts.json': vectors('charts', [`${DOCX}/chart.ts`, `${REND}/chart.ts`]),
+  'dml-connectors-lines.json': vectors('connectors-lines', [`${OOXML}/connectorsLines.ts`]),
+  'dml-shapes-transforms.json': vectors('drawing-transforms', [`${PPTX}/shapes.ts`]),
+  'dml-theme-colors.json': vectors('theme-colors', [`${OOXML}/theme.ts`]),
+  'mce-compat.json': vectors('markup-compat', [`${OOXML}/mce.ts`]),
+  'odf-charts.json': vectors('charts', [`${ODF}/chart.ts`]),
+  'odf-colors-gradients.json': vectors('theme-colors', [`${ODF}/styles.ts`]),
+  'odf-columns-bidi-sections.json': vectors('columns-bidi-sdt', [`${ODF}/odt.ts`]),
+  'odf-decorations-borders.json': vectors('decorations-borders', [`${ODF}/styles.ts`]),
+  'odf-draw-connectors-lines.json': vectors('connectors-lines', [`${ODF}/odp.ts`]),
+  'odf-draw-shapes-tables.json': vectors('drawing-transforms', [`${ODF}/odp.ts`]),
+  'odf-fields.json': vectors('fields', [`${ODF}/odt.ts`]),
+  'odf-fonts-scripts.json': vectors('fonts-scripts', [`${ODF}/styles.ts`]),
+  'odf-foreign-fallback.json': vectors('markup-compat', [`${ODF}/odt.ts`]),
+  'odf-forms-controls.json': vectors('form-controls', [`${ODF}/odt.ts`]),
+  'odf-frames-images.json': vectors('drawings', [`${ODF}/odt.ts`]),
+  'odf-links-notes.json': vectors('links-notes', [`${ODF}/odt.ts`]),
+  'odf-math.json': vectors('math-equations', [`${ODF}/mathml.ts`]),
+  'odf-numbering.json': vectors('numbering', [`${ODF}/odt.ts`]),
+  'odf-page-layout.json': vectors('page-layout', [`${ODF}/styles.ts`]),
+  'odf-paragraph-layout.json': vectors('paragraph-layout', [`${ODF}/styles.ts`]),
+  'odf-presentation-comments-shows.json': vectors('presentation-comments-shows', [`${ODF}/odp.ts`]),
+  'odf-presentation-layout-text-hf.json': vectors('presentation-text-layout', [`${ODF}/odp.ts`]),
+  'odf-presentation-slides.json': vectors('presentation-slides', [`${ODF}/odp.ts`]),
+  'odf-presentation-transitions.json': vectors('presentation-transitions', [`${ODF}/odp.ts`]),
+  'odf-revisions-comments.json': vectors('revisions-comments', [`${ODF}/odt.ts`]),
+  'odf-security-encryption.json': vectors('security-packaging', [`${CORE}/archive/opc.ts`]),
+  'odf-settings-metadata.json': vectors('settings-metadata', [`${ODF}/odt.ts`]),
+  'odf-tables-advanced.json': vectors('tables-advanced', [`${ODF}/odt.ts`]),
+  'odf-tables.json': vectors('tables', [`${ODF}/odt.ts`]),
+  'odf-tabs-breaks.json': vectors('tabs-breaks', [`${ODF}/odt.ts`]),
+  'odf-text-p-span.json': vectors('paragraph-layout', [`${ODF}/odt.ts`]),
+  'omml-math.json': vectors('math-equations', [`${DOCX}/math.ts`]),
+  'opc-packaging.json': vectors('opc', [`${CORE}/archive/opc.ts`]),
+  'opc-security-encryption.json': vectors('security-packaging', [`${OOXML}/security.ts`]),
+  'pml-comments-shows.json': vectors('presentation-comments-shows', [`${OOXML}/presentationShows.ts`]),
+  'pml-layout-text-hf.json': vectors('presentation-text-layout', [`${PPTX}/text.ts`, `${PPTX}/masters.ts`]),
+  'pml-slides-placeholders.json': vectors('presentation-slides', [`${PPTX}/index.ts`, `${PPTX}/masters.ts`]),
+  'pml-transitions-timing.json': vectors('presentation-transitions', [`${PPTX}/index.ts`]),
+  'style-resolution.json': vectors('style-resolution', [`${DOCX}/styles.ts`, `${ODF}/styles.ts`]),
+  'units-measures.json': vectors('units', [`${OOXML}/units.ts`, `${ODF}/units.ts`]),
+  'wml-columns-bidi-sdt.json': vectors('columns-bidi-sdt', [`${DOCX}/sections.ts`]),
+  'wml-decorations-borders.json': vectors('decorations-borders', [`${DOCX}/paragraph.ts`]),
+  'wml-drawings-images.json': vectors('drawings', [`${DOCX}/drawing.ts`]),
+  'wml-fields.json': vectors('fields', [`${DOCX}/fields.ts`]),
+  'wml-fonts-scripts.json': vectors('fonts-scripts', [`${OOXML}/fonts.ts`]),
+  'wml-forms-controls.json': vectors('form-controls', [`${OOXML}/formControls.ts`]),
+  'wml-links-notes.json': vectors('links-notes', [`${DOCX}/index.ts`]),
+  'wml-numbering.json': vectors('numbering', [`${DOCX}/numbering.ts`]),
+  'wml-paragraph-layout.json': vectors('paragraph-layout', [`${DOCX}/paragraph.ts`]),
+  'wml-paragraph-run.json': vectors('paragraph-layout', [`${DOCX}/run.ts`, `${DOCX}/paragraph.ts`]),
+  'wml-revisions-comments.json': vectors('revisions-comments', [`${DOCX}/index.ts`]),
+  'wml-sections-pages.json': vectors('page-layout', [`${DOCX}/sections.ts`]),
+  'wml-settings-metadata.json': vectors('settings-metadata', [`${DOCX}/index.ts`]),
+  'wml-tables-advanced.json': vectors('tables-advanced', [`${DOCX}/table.ts`]),
+  'wml-tables.json': vectors('tables', [`${DOCX}/table.ts`]),
+  'wml-tabs-breaks.json': vectors('tabs-breaks', [`${DOCX}/run.ts`]),
+};
+
+// ---------------------------------------------------------------------------
+// Round 30 (#30) per-fact overrides: specific module + specific Round 30 test file
+// ---------------------------------------------------------------------------
+
+function r30(
+  ids: readonly string[],
+  ownerFiles: readonly string[],
+  verifiedBy: readonly string[],
+  notes?: string,
+): Record<string, FactCoverageSpec> {
+  const spec: FactCoverageSpec = { ownerFiles, verificationKind: 'unit-test', verifiedBy, ...(notes ? { notes } : {}) };
+  return Object.fromEntries(ids.map((id) => [id, spec]));
+}
+
+function safeIgnore(id: string, ownerFiles: readonly string[], verifiedBy: readonly string[], notes: string) {
+  return { [id]: { ownerFiles, verificationKind: 'safe-ignore', verifiedBy, notes } as FactCoverageSpec };
+}
+
+export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
+  // --- DrawingML charts (OOXML chart parser + SVG renderer) ---
+  ...r30(
+    [
+      'dml.chart.plotAreaFamilies',
+      'dml.chart.groupingAndBarDir',
+      'dml.chart.axesAndScaling',
+      'dml.chart.dataLabelsAndLegendEntries',
+      'dml.chart.blanksAndVisibility',
+      'dml.chart.spPrAndTxPrStyling',
+    ],
+    [`${DOCX}/chart.ts`, `${REND}/chart.ts`],
+    [T_R30_RENDER],
+  ),
+  // --- DrawingML shapes / transforms ---
+  ...r30(
+    [
+      'dml.presetGeom.catalogAndGuides',
+      'dml.custGeom.paths',
+      'dml.bodyPr.layoutAndColumns',
+      'dml.effectLst.primitives',
+      'dml.group.nestedComposition',
+      'dml.nvPr.visibilityAndLocks',
+    ],
+    [`${PPTX}/shapes.ts`],
+    [T_R30_DML],
+  ),
+  // --- DrawingML theme colors / fills ---
+  ...r30(
+    [
+      'dml.color.altColorSpaces',
+      'dml.color.sysClrAndPhClr',
+      'dml.color.modifierPipeline',
+      'dml.fill.variants',
+      'dml.fill.pathGradientAndTile',
+      'dml.theme.fmtSchemeIndices',
+    ],
+    [`${OOXML}/theme.ts`],
+    [T_R30_DML],
+  ),
+  // --- Markup Compatibility & Extensibility ---
+  ...r30(
+    [
+      'mce.ignorable.scopingRules',
+      'mce.mustUnderstand.abort',
+      'mce.processContent.wildcardsAndAttrs',
+      'mce.officeExtensionNamespaces',
+      'mce.subsumptionAndChoiceStrategy',
+    ],
+    [`${OOXML}/mce.ts`],
+    [T_R30_SECURITY],
+  ),
+  ...safeIgnore(
+    'mce.preserveElementsAndAttributes',
+    [`${OOXML}/mce.ts`],
+    [T_R30_SECURITY],
+    'Preserve* only matters to round-trip editors; a read-only viewer never re-serialises, and the Round 30 tests assert the input tree is not mutated.',
+  ),
+  // --- ODF charts ---
+  ...r30(
+    [
+      'odf.chart.stackingAndOrientation',
+      'odf.chart.axisBoundsAndLog',
+      'odf.chart.legendPosition',
+      'odf.chart.dataPointsAndLabels',
+      'odf.chart.emptyCellsAndLocalTable',
+    ],
+    [`${ODF}/chart.ts`],
+    [T_R30_ODF],
+  ),
+  // --- ODF colors / gradients ---
+  ...r30(
+    [
+      'odf.color.drawFillEnum',
+      'odf.color.hatchAndFillImage',
+      'odf.color.opacityGradient',
+      'odf.gradient.geometryAndIntensity',
+      'odf.gradient.multiStop',
+      'odf.color.loextTheme',
+    ],
+    [`${ODF}/styles.ts`],
+    [T_R30_ODF],
+  ),
+  // --- ODF foreign content / fallback ---
+  ...r30(
+    [
+      'odf.foreign.conformanceClasses',
+      'odf.foreign.processContentDefaults',
+      'odf.foreign.libreOfficeNamespaces',
+      'odf.frame.representationCascade',
+      'odf.foreign.annotationIsolation',
+      'odf.foreign.unknownPreservationAndDrop',
+    ],
+    [`${ODF}/odt.ts`],
+    [T_R30_ODF],
+  ),
+  // --- ODF math (MathML) ---
+  ...r30(
+    [
+      'odf.math.rootsAndRows',
+      'odf.math.underOverAndPrescripts',
+      'odf.math.mtable',
+      'odf.math.stretchyFenceEncoding',
+      'odf.math.semanticsAndManifest',
+    ],
+    [`${ODF}/mathml.ts`],
+    [T_R30_ODF],
+  ),
+  // --- ODF presentation slides ---
+  ...r30(
+    [
+      'odf.impress.pageGeometry',
+      'odf.impress.placeholders',
+      'odf.impress.textBox',
+      'odf.impress.zOrder',
+      'odf.impress.notes',
+    ],
+    [`${ODF}/odp.ts`],
+    [T_R30_ODF],
+  ),
+  // --- ODF presentation layout / text / header-footer ---
+  ...r30(
+    [
+      'odf.impress.masterOutlineStyles',
+      'odf.impress.listLevelStyles',
+      'odf.impress.pageLayoutPlaceholders',
+      'odf.impress.hfDeclResolution',
+      'odf.draw.fitAndShrinkModes',
+      'odf.impress.frameClassRoles',
+    ],
+    [`${ODF}/odp.ts`],
+    [T_R30_ODF],
+  ),
+  // --- ODF draw shapes / tables ---
+  ...r30(
+    [
+      'odf.draw.primitiveShapes',
+      'odf.draw.transformOrderAndMatrix',
+      'odf.draw.textAreaBoxProps',
+      'odf.draw.shadowProps',
+      'odf.draw.layersAndZIndex',
+    ],
+    [`${ODF}/odp.ts`, `${ODF}/styles.ts`],
+    [T_R30_ODF],
+  ),
+  // --- ODF security / encryption ---
+  ...r30(
+    [
+      'odf.security.cipherAlgorithms',
+      'odf.security.keyDerivation',
+      'odf.security.startKeyAndChecksum',
+      'odf.security.unencryptedStreams',
+      'odf.security.editProtectionHashes',
+    ],
+    [`${CORE}/archive/opc.ts`],
+    [T_R30_SECURITY],
+  ),
+  ...safeIgnore(
+    'odf.security.digitalSignatures',
+    [`${CORE}/archive/opc.ts`],
+    [T_R30_SECURITY],
+    'Signatures (META-INF/documentsignatures.xml) are never verified or trusted by the viewer; they are safely ignored and no trust UI is shown.',
+  ),
+  // --- ODF settings / metadata ---
+  ...r30(
+    [
+      'odf.meta.coreElements',
+      'odf.meta.documentStatistic',
+      'odf.meta.userDefined',
+      'odf.settings.configItemSets',
+      'odf.package.officeVersion',
+    ],
+    [`${ODF}/odt.ts`, `${CORE}/archive/opc.ts`],
+    [T_R30_ODF, T_R30_SECURITY],
+  ),
+  ...safeIgnore(
+    'odf.meta.manifestRdf',
+    [`${CORE}/archive/opc.ts`],
+    [T_R30_ODF],
+    'manifest.rdf metadata graph carries no rendering semantics; ignored.',
+  ),
+  // --- OMML math ---
+  ...r30(
+    [
+      'omml.paraAndJustification',
+      'omml.radical',
+      'omml.scriptVariantsAndPre',
+      'omml.naryOperators',
+      'omml.matrix',
+      'omml.accentsFunctionsLimitsBoxes',
+      'omml.runStyleAndNormalText',
+    ],
+    [`${DOCX}/math.ts`],
+    [T_R30_DML],
+  ),
+  // --- OPC security / encryption ---
+  ...r30(
+    [
+      'opc.security.cfbAgileVsStandard',
+      'opc.security.wmlProtection',
+      'opc.security.macroContentTypes',
+      'opc.security.ddeAndFieldVectors',
+      'opc.security.externalVectorsAndXmlSafety',
+    ],
+    [`${OOXML}/security.ts`, `${CORE}/detect.ts`],
+    [T_R30_SECURITY],
+  ),
+  ...safeIgnore(
+    'opc.security.xmlDigitalSignatures',
+    [`${CORE}/archive/opc.ts`],
+    [T_R30_SECURITY],
+    'XML-DSig parts (_xmlsignatures) are surfaced as presence metadata only; the viewer neither validates nor trusts them.',
+  ),
+  // --- PML layout / text / header-footer ---
+  ...r30(
+    [
+      'dml.lstStyle.nineLevelCascade',
+      'dml.bullets.autoNumSchemes',
+      'dml.bullets.appearance',
+      'dml.bodyPr.autofitModes',
+      'pml.ph.inheritanceChain',
+    ],
+    [`${PPTX}/text.ts`, `${PPTX}/masters.ts`],
+    [T_R30_DML],
+  ),
+  // --- PML slides / placeholders ---
+  ...r30(
+    ['pml.slideList', 'pml.slideSize', 'pml.hierarchy', 'pml.placeholder', 'pml.shapeTree', 'pml.textBody', 'pml.notes'],
+    [`${PPTX}/index.ts`, `${PPTX}/masters.ts`],
+    [T_R30_DML],
+  ),
+  // --- Units & measures ---
+  ...r30(
+    [
+      'units.dml-angle',
+      'units.dml-fixed-percentage',
+      'units.hundredth-point',
+      'units.wml-tbl-width',
+      'units.signed-twip',
+      'units.odf-lengths',
+      'units.odf-rel-star-percent',
+    ],
+    [`${OOXML}/units.ts`, `${ODF}/units.ts`],
+    [T_R30_SECURITY],
+  ),
+  // --- WML settings / metadata ---
+  ...r30(
+    [
+      'wml.docProps.coreDetails',
+      'wml.docProps.appStats',
+      'wml.docProps.customVt',
+      'wml.settings.layoutFlags',
+      'wml.compat.legacyFlags',
+      'wml.settings.viewAndTemplate',
+    ],
+    [`${DOCX}/index.ts`],
+    [T_R30_SECURITY],
+  ),
+  // --- Style resolution ---
+  ...r30(
+    [
+      'style.ooxml.docDefaults',
+      'style.ooxml.linkedStyles',
+      'style.ooxml.uiAndNextMetadata',
+      'style.odf.defaultStyle',
+      'style.odf.autoVsCommon',
+      'style.odf.familyScoping',
+    ],
+    [`${DOCX}/styles.ts`, `${ODF}/styles.ts`],
+    [T_R30_SECURITY, T_R30_ODF],
+  ),
+  ...r30(
+    [
+      'opc.docProps.parts',
+      'opc.rels.targetResolution',
+      'opc.content-types.normalization',
+      'opc.odf.mimetypeZipRules',
+      'opc.odf.manifestEntries',
+      'opc.odf.xmlStreamsSplit',
+    ],
+    [`${CORE}/archive/opc.ts`, `${DOCX}/index.ts`, `${ODF}/odt.ts`, `${ODF}/odp.ts`],
+    [T_R30_SECURITY, T_R30_ODF],
+  ),
+  ...r30(['odf.chart.classes'], [`${ODF}/chart.ts`], [T_R30_ODF]),
+  ...r30(['odf.draw.enhancedGeometry'], [`${ODF}/odp.ts`], [T_R30_ODF]),
+  ...r30(['odf.math.tokens'], [`${ODF}/mathml.ts`], [T_R30_ODF]),
+  ...r30(['pml.master.txStyles'], [`${CORE}/formats/pptx/masters.ts`, `${CORE}/formats/pptx/text.ts`], [T_R30_DML]),
+  ...safeIgnore(
+    'style.ooxml.latentStyles',
+    [`${DOCX}/styles.ts`],
+    [T_R30_SECURITY],
+    'w:latentStyles only describes UI visibility of built-in styles not materialised in styles.xml; no rendering effect.',
+  ),
+};
+
+// ---------------------------------------------------------------------------
+// Loading & verification
+// ---------------------------------------------------------------------------
+
+const FACTS_DIR = join(VENDOR_DIR, 'facts');
+
+export function loadVendoredFactSets(factsDir: string = FACTS_DIR): ReadonlyMap<string, readonly string[]> {
+  const out = new Map<string, readonly string[]>();
+  const files = readdirSync(factsDir)
+    .filter((f) => f.endsWith('.json') && f !== 'facts.schema.json')
+    .sort();
+  for (const file of files) {
+    const doc = JSON.parse(readFileSync(join(factsDir, file), 'utf8')) as { facts?: { id: string }[] };
+    out.set(
+      file,
+      (doc.facts ?? []).map((f) => f.id),
+    );
+  }
+  return out;
+}
+
+/** Resolve the coverage entry for one vendored fact (override wins over the fact-set default). */
+export function resolveFactCoverage(factSet: string, factId: string): FactCoverageEntry | undefined {
+  const spec = FACT_ID_OVERRIDES[factId] ?? FACT_SET_COVERAGE[factSet];
+  return spec ? { factSet, ...spec } : undefined;
+}
+
+export function verifyFactsLedger(root: string = REPO_ROOT): FactsLedgerReport {
+  const errors: string[] = [];
+  const sets = loadVendoredFactSets();
+
+  // 1. Disk vs UPSTREAM.json factSets.
+  const upstream = JSON.parse(readFileSync(UPSTREAM_MANIFEST_PATH, 'utf8')) as UpstreamManifest;
+  const declared = [...(upstream.factSets ?? [])].sort();
+  const onDisk = [...sets.keys()];
+  for (const f of onDisk.filter((f) => !declared.includes(f))) errors.push(`fact set on disk but not in UPSTREAM.json: ${f}`);
+  for (const f of declared.filter((f) => !onDisk.includes(f))) errors.push(`fact set in UPSTREAM.json but missing on disk: ${f}`);
+
+  const allIds = new Map<string, string>();
+  for (const [set, ids] of sets) {
+    for (const id of ids) {
+      if (allIds.has(id)) errors.push(`duplicate fact id ${id} in ${set} and ${allIds.get(id)}`);
+      allIds.set(id, set);
+    }
+  }
+
+  // 2. Every fact mapped.
+  const unmapped: string[] = [];
+  const byKind: Record<FactVerificationKind, number> = {
+    'conformance-vector': 0,
+    'spec-clause': 0,
+    'unit-test': 0,
+    'safe-ignore': 0,
+  };
+  let mapped = 0;
+  const usedSpecs = new Set<FactCoverageSpec>();
+  for (const [id, set] of allIds) {
+    const entry = resolveFactCoverage(set, id);
+    if (!entry) {
+      unmapped.push(id);
+      continue;
+    }
+    mapped++;
+    byKind[entry.verificationKind]++;
+    usedSpecs.add(FACT_ID_OVERRIDES[id] ?? FACT_SET_COVERAGE[set]!);
+  }
+
+  // 3. No stale ledger keys.
+  const stale: string[] = [];
+  for (const set of Object.keys(FACT_SET_COVERAGE)) if (!sets.has(set)) stale.push(set);
+  for (const id of Object.keys(FACT_ID_OVERRIDES)) if (!allIds.has(id)) stale.push(id);
+
+  // 4. Every referenced path exists (all ledger specs, not only those resolved).
+  const missing = new Set<string>();
+  const allSpecs = [...Object.values(FACT_SET_COVERAGE), ...Object.values(FACT_ID_OVERRIDES)];
+  for (const spec of allSpecs) {
+    if (spec.verifiedBy.length === 0) errors.push('ledger entry with empty verifiedBy');
+    for (const p of [...spec.ownerFiles, ...spec.verifiedBy]) if (!existsSync(join(root, p))) missing.add(p);
+  }
+
+  const missingFiles = [...missing].sort();
+  if (unmapped.length) errors.push(`${unmapped.length} unmapped fact id(s): ${unmapped.join(', ')}`);
+  if (stale.length) errors.push(`${stale.length} stale ledger key(s): ${stale.join(', ')}`);
+  if (missingFiles.length) errors.push(`${missingFiles.length} missing file(s): ${missingFiles.join(', ')}`);
+
+  return {
+    totalFactSets: sets.size,
+    totalFacts: allIds.size,
+    mappedFacts: mapped,
+    unmappedFactIds: unmapped,
+    staleFactIds: stale,
+    missingFiles,
+    byKind,
+    errors,
+    ok: errors.length === 0,
+  };
+}
+
+if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('factsLedger.ts')) {
+  const r = verifyFactsLedger();
+  console.log(
+    `facts ledger: ${r.mappedFacts}/${r.totalFacts} facts mapped across ${r.totalFactSets} sets ${JSON.stringify(r.byKind)}`,
+  );
+  for (const e of r.errors) console.error(`  ${e}`);
+  process.exit(r.ok ? 0 : 1);
+}

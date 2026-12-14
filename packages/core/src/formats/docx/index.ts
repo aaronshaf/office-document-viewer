@@ -5,6 +5,7 @@ import {
   type RelationshipSet,
 } from '../../archive/opc.js';
 import { getPartText, hasPart, readArchive, type Archive, type ZipLimits } from '../../archive/zip.js';
+import { detectMacroEnabled } from '../../detect.js';
 import { DiagnosticCollector } from '../../diagnostics.js';
 import { DocumentParseError } from '../../errors.js';
 import { collectIRViolations, IRValidationError } from '../../ir/validate.js';
@@ -24,6 +25,8 @@ import { ScriptDetector } from '../../text/scripts.js';
 import { NS } from '../../xml/namespaces.js';
 import { canonicalNamespace, childElements, firstChild, getAttr, getAttrLocal, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
 import { parseFontTable } from '../ooxml/fonts.js';
+import { preprocessMce } from '../ooxml/mce.js';
+import { isCfbfEncryptedContainer, parseWmlProtection } from '../ooxml/security.js';
 import { parseTheme, type Theme } from '../ooxml/theme.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
 import { applyBetweenBorders, applyContextualSpacing, parseBlockChildren, parseCellBlocks, type BlockSink } from './blocks.js';
@@ -72,6 +75,13 @@ function parseDocumentZoomPercent(settingsRoot: XmlElement): number | undefined 
 }
 
 export function parseDocx(bytes: Uint8Array, options: ParseOptions = {}): FlowDocumentIR {
+  // Encrypted OOXML is an OLE container, not a ZIP: report it before any archive work.
+  if (isCfbfEncryptedContainer(bytes)) {
+    throw new DocumentParseError(
+      'ENCRYPTED_DOCUMENT',
+      'Document is an OLE compound file: encrypted OOXML or a legacy binary Office format, not a readable package',
+    );
+  }
   return parseDocxArchive(readArchive(bytes, options.limits), options);
 }
 
@@ -123,6 +133,16 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
     const evenAndOdd = el !== undefined && !(v === '0' || v === 'false' || v === 'off');
     const compatibilityMode = parseCompatibilityMode(root);
     const zoomPercent = parseDocumentZoomPercent(root);
+    const protection = parseWmlProtection(root);
+    // `w:attachedTemplate` names a .dotx/.dotm by relationship. The viewer never fetches it: it only reports it.
+    const attachedTemplate = wChild(root, 'attachedTemplate');
+    if (attachedTemplate !== undefined) {
+      const rid = getAttr(attachedTemplate, NS.r, 'id');
+      const rel = rid === undefined ? undefined : readRelationships(archive, p).byId.get(rid);
+      if (rel?.targetMode === 'External') {
+        diagnostics.info('EXTERNAL_TEMPLATE_BLOCKED', p, 'External attached template was not fetched (offline viewer)');
+      }
+    }
     return {
       evenAndOdd,
       notes: parseNoteProps(root),
@@ -131,6 +151,7 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
       mirrorMargins: parseSettingsToggle(root, 'mirrorMargins'),
       ...(compatibilityMode !== undefined ? { compatibilityMode } : {}),
       ...(zoomPercent !== undefined ? { zoomPercent } : {}),
+      ...(protection !== undefined ? { protection } : {}),
     };
   });
   const evenAndOddHeaders = settings?.evenAndOdd ?? false;
@@ -140,7 +161,22 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
 
   // Core properties are read before the body so `TITLE` / `AUTHOR` / `SUBJECT` / `KEYWORDS` fields can resolve against them.
   const core = readCoreProperties(archive, rootRels, diagnostics);
-  const metadata = buildMetadata(core, styles);
+  const app = readAppProperties(archive, rootRels, diagnostics);
+  const macroEnabled = detectMacroEnabled(archive);
+  if (macroEnabled) {
+    diagnostics.info(
+      'MACRO_CONTENT_IGNORED',
+      mainPath,
+      'Macro-enabled package: VBA project content is never executed or rendered',
+    );
+  }
+  const metadata: DocumentMetadata = {
+    ...buildMetadata(core, styles),
+    ...(app.application !== undefined ? { application: app.application } : {}),
+    ...(app.statistics !== undefined ? { statistics: app.statistics } : {}),
+    ...(macroEnabled ? { macroEnabled: true } : {}),
+    ...(settings?.protection !== undefined ? { protection: settings.protection } : {}),
+  };
 
   const assets: Record<string, AssetEntry> = {};
   let fonts: FontDescriptor[] = [];
@@ -186,6 +222,14 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
 
   // ---- body -----------------------------------------------------------
   const documentRoot = parseXml(getPartText(archive, mainPath), mainPath);
+  // MCE gate: a selected branch with an unsupported mc:MustUnderstand prefix fails the load. The body is still read from
+  // the original tree, because the run/paragraph readers choose AlternateContent branches with their own rendering rules.
+  try {
+    preprocessMce(documentRoot, { strictIgnorable: false });
+  } catch (error) {
+    if (!(error instanceof DocumentParseError)) throw error;
+    throw new DocumentParseError(error.code, error.message, { part: mainPath });
+  }
   const body = wChild(documentRoot, 'body');
   if (body === undefined) {
     throw new DocumentParseError('MALFORMED_XML', 'w:document has no w:body', { part: mainPath });
@@ -553,6 +597,51 @@ function readCustomProperties(archive: Archive, rootRels: RelationshipSet, diagn
   } catch (error) {
     if (!(error instanceof DocumentParseError)) throw error;
     diagnostics.warn(error.code, path, `Custom document properties could not be parsed: ${error.message}`);
+  }
+  return props;
+}
+
+interface AppProperties {
+  application?: string;
+  statistics?: Record<string, number>;
+}
+
+/** `docProps/app.xml` element → `metadata.statistics` key. The cached counts are informational, not layout results. */
+const APP_STATISTICS: ReadonlyArray<readonly [string, string]> = [
+  ['Pages', 'pages'],
+  ['Words', 'words'],
+  ['Characters', 'characters'],
+  ['CharactersWithSpaces', 'charactersWithSpaces'],
+  ['Lines', 'lines'],
+  ['Paragraphs', 'paragraphs'],
+  ['TotalTime', 'totalTime'],
+];
+
+/**
+ * Reads the extended properties part (`docProps/app.xml`, found through the root `extended-properties` relationship
+ * or the fallback path). Only `Application` and the numeric statistics are kept; a missing or malformed part yields none.
+ */
+function readAppProperties(archive: Archive, rootRels: RelationshipSet, diagnostics: DiagnosticCollector): AppProperties {
+  const path = partOf(archive, rootRels, '/extended-properties', 'docProps/app.xml');
+  const props: AppProperties = {};
+  if (path === undefined) return props;
+  try {
+    const root = parseXml(getPartText(archive, path), path);
+    const application = firstChild(root, undefined, 'Application');
+    const appName = application === undefined ? '' : textContent(application).trim();
+    if (appName !== '') props.application = appName;
+    const statistics: Record<string, number> = {};
+    for (const [element, key] of APP_STATISTICS) {
+      const el = firstChild(root, undefined, element);
+      if (el === undefined) continue;
+      const raw = textContent(el).trim();
+      const n = Number(raw);
+      if (raw !== '' && Number.isFinite(n)) statistics[key] = n;
+    }
+    if (Object.keys(statistics).length > 0) props.statistics = statistics;
+  } catch (error) {
+    if (!(error instanceof DocumentParseError)) throw error;
+    diagnostics.warn(error.code, path, `Extended document properties could not be parsed: ${error.message}`);
   }
   return props;
 }

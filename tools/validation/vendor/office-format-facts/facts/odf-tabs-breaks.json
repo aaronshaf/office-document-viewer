@@ -1,0 +1,85 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-tabs-breaks",
+  "facts": [
+    {
+      "id": "odf.tabStops",
+      "kind": "content-model",
+      "subject": ["style:tab-stops", "style:tab-stop"],
+      "value": {
+        "parent": "style:paragraph-properties",
+        "attrs": {
+          "style:position": "horizontal offset from paragraph left edge as a length",
+          "style:type": ["left", "center", "right", "char"],
+          "style:char": "alignment character when style:type='char'",
+          "style:leader-style": "none, dotted, solid, dash, dot-dash, or wave",
+          "style:leader-text": "single fill glyph such as '.' or '_'"
+        }
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.8, §17.9 tab stops" },
+        { "spec": "corpus", "ref": "t22-tabs-breaks-spaces" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tabStopDistance",
+      "kind": "attributes",
+      "subject": "style:tab-stop-distance",
+      "value": "default interval length between automatic tab stops when no explicit style:tab-stop lies ahead",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.369 style:tab-stop-distance" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tab.inline",
+      "kind": "element-type",
+      "subject": "text:tab",
+      "value": {
+        "parent": "text:p",
+        "attrs": { "text:tab-ref": "optional 1-based tab stop reference index" }
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.1.4 text:tab" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.lineBreak",
+      "kind": "element-type",
+      "subject": "text:line-break",
+      "value": "empty element forcing an explicit line break inside the enclosing paragraph without starting a new paragraph block",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.1.5 text:line-break" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.spaces.repeated",
+      "kind": "behavior",
+      "subject": "text:s",
+      "value": {
+        "attr": "text:c (positive integer repeat count)",
+        "default_count": 1,
+        "meaning": "preserves exact space runs because XML whitespace sequences normalize to a single space"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.1.3 text:s" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.softPageBreak",
+      "kind": "element-type",
+      "subject": "text:soft-page-break",
+      "value": "cached pagination marker emitted by writers at natural page breaks; reflowing viewers may ignore it",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.1.7 text:soft-page-break" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tabsBreaks.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "expand text:s with omitted text:c to exactly 1 space character",
+        "collapse raw XML whitespace outside text:s while honoring text:tab and text:line-break",
+        "skip text:soft-page-break when computing dynamic pagination"
+      ],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.1.3..6.1.7" }],
+      "confidence": "inferred"
+    }
+  ]
+}

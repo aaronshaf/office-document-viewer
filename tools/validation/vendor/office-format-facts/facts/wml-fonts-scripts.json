@@ -1,0 +1,120 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-fonts-scripts",
+  "facts": [
+    {
+      "id": "wml.rFonts.slots",
+      "kind": "attributes",
+      "subject": "w:rFonts",
+      "value": {
+        "literal_slots": ["w:ascii", "w:hAnsi", "w:eastAsia", "w:cs"],
+        "w:hint": ["default", "eastAsia", "cs"]
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.26 CT_Fonts" },
+        { "spec": "corpus", "ref": "t23-fonts-scripts" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.rFonts.theme",
+      "kind": "value-space",
+      "subject": "w:rFonts theme slots",
+      "value": {
+        "attrs": ["w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:csTheme"],
+        "values": [
+          "majorAscii", "minorAscii",
+          "majorHAnsi", "minorHAnsi",
+          "majorEastAsia", "minorEastAsia",
+          "majorBidi", "minorBidi"
+        ]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.18.96 ST_Theme" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.rFonts.themePrecedence",
+      "kind": "behavior",
+      "subject": "w:rFonts",
+      "value": "for each script slot, a present theme font attribute overrides the corresponding literal font attribute when the package includes /word/theme/theme1.xml; if no theme resolves the slot, viewers fall back to the literal attribute",
+      "needs": "confirm w:rFonts theme vs literal precedence edge cases in Microsoft Word",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.26" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "wml.theme.fontScheme",
+      "kind": "packaging",
+      "subject": "/word/theme/theme1.xml",
+      "value": {
+        "path": "a:themeElements/a:fontScheme",
+        "children": ["a:majorFont", "a:minorFont"],
+        "slots": {
+          "a:latin/@typeface": "ascii and hAnsi themes",
+          "a:ea/@typeface": "eastAsia themes",
+          "a:cs/@typeface": "bidi/cs themes"
+        }
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.4.1.18 CT_FontScheme" },
+        { "spec": "corpus", "ref": "alloy-missing-theme.docx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.fontTable.part",
+      "kind": "packaging",
+      "subject": "/word/fontTable.xml",
+      "value": {
+        "root": "w:fonts",
+        "entry": "w:font/@w:name",
+        "metadata": ["w:altName", "w:panose1", "w:charset", "w:family (roman|swiss|modern|script|decorative|auto)", "w:pitch (fixed|variable)"]
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §11.3.5, §17.8.3.10" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.script.routing",
+      "kind": "behavior",
+      "subject": "per-character font slot routing",
+      "value": {
+        "ascii": "U+0000..U+007F",
+        "eastAsia": "CJK ideographs, Hiragana, Katakana, Hangul",
+        "cs": "Hebrew, Arabic, Syriac, Indic, Thai and RTL/complex blocks",
+        "hAnsi": "remaining Latin, Greek, Cyrillic, punctuation and symbol code points unless w:hint disambiguates neutral characters"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.26" },
+        { "spec": "MS-OI29500", "ref": "§2.1.87 rFonts hint and range routing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.rPr.csFlag",
+      "kind": "behavior",
+      "subject": ["w:cs", "w:rtl"],
+      "value": "on/off toggles instructing layout to classify weak/neutral characters inside the run under complex-script formatting and font slots",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.7, §17.3.2.30" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.fonts.fallback",
+      "kind": "behavior",
+      "subject": "missing font substitution",
+      "value": "resolve slot from run/style/docDefaults, consult theme1.xml, then match w:altName and w:family/w:pitch in /word/fontTable.xml when the named face is unavailable locally",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.8.3.1, §17.8.3.8" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "wml.fonts.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "classify each Unicode code point to one of ascii, hAnsi, eastAsia, or cs before selecting a typeface",
+        "prefer resolved theme slots over literal attributes on the same w:rFonts element",
+        "read w:altName and w:family from /word/fontTable.xml for graceful system fallback"
+      ],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.26, §17.8.3" }],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,173 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-math",
+  "facts": [
+    {
+      "id": "odf.math.subdocument",
+      "kind": "packaging",
+      "subject": ["draw:object", "application/vnd.oasis.opendocument.formula", "math"],
+      "value": "embedded ODF formulas link a draw:object subdocument directory whose manifest media-type is application/vnd.oasis.opendocument.formula and whose content.xml root is MathML math",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §3.8, §10.4.6 draw:object, §14 Math" },
+        { "spec": "corpus", "ref": "t27-math-equation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.math.mfrac",
+      "kind": "content-model",
+      "subject": ["mfrac", "@linethickness"],
+      "value": "MathML presentation fractions accept exactly two expression children (numerator, denominator), using linethickness='0' for barless stacked binomials",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §14; W3C MathML 3" },
+        { "spec": "corpus", "ref": "t27-math-equation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.math.scripts",
+      "kind": "content-model",
+      "subject": ["msup", "msub", "msubsup", "munderover"],
+      "value": "MathML script elements match OMML script containers positionally (base, subscript, superscript) with munderover modeling stacked n-ary bounds",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §14 Mathematical Content" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.math.fenced",
+      "kind": "behavior",
+      "subject": ["mfenced", "mrow", "annotation"],
+      "value": "MathML pairs stretchy operator fences or mfenced wrappers while Writer/Math also stores a StarMath semantics annotation alongside the MathML tree",
+      "needs": "confirm StarMath annotation vs MathML tree edit precedence in LibreOffice Math round-trips",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §14, semantics/annotation" },
+        { "spec": "observation", "ref": "LibreOffice 24.2 Writer FODT equation probe" }
+      ],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "odf.math.tokens",
+      "kind": "content-model",
+      "subject": ["mi", "mn", "mo", "mtext", "mspace"],
+      "value": {
+        "mi": "identifier token; single-character content defaults to italic while multi-character names default to upright normal unless @mathvariant overrides",
+        "mn": "numeric literal rendered upright",
+        "mo": "operator, relation, or fence token governed by operator-dictionary spacing and stretch flags (@stretchy, @fence, @symmetric, @lspace, @rspace)",
+        "mtext": "prose text segment inside a formula (corresponds to OMML m:r with m:nor)",
+        "mspace": "explicit blank box sized by @width, @height, and @depth"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §14 Mathematical Content; W3C MathML §3.2 Token Elements"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.math.rootsAndRows",
+      "kind": "content-model",
+      "subject": ["mrow", "msqrt", "mroot", "mstyle", "mpadded", "mphantom"],
+      "value": {
+        "mrow": "horizontal expression group that also scopes vertical stretching of enclosed <mo> fences",
+        "msqrt": "square root treating its children as an implicit mrow radicand (maps to OMML m:rad with m:degHide)",
+        "mroot": "nth root taking strictly 2 children in order (base, index) — reversed relative to OMML m:rad (m:deg, m:e)",
+        "presentation_wrappers": "mstyle sets @displaystyle/@scriptlevel, mpadded tweaks box metrics, and mphantom reserves layout space invisibly"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §14 Mathematical Content; W3C MathML §3.3 General Layout Schemata"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.math.underOverAndPrescripts",
+      "kind": "content-model",
+      "subject": ["msub", "msup", "msubsup", "munder", "mover", "munderover", "mmultiscripts"],
+      "value": {
+        "munder": "2 children (base, underscript) for lower limits or underbars (@accentunder controls script scaling)",
+        "mover": "2 children (base, overscript) for accents, overbars, or upper limits (@accent='true' preserves full accent size)",
+        "munderover": "3 children (base, underscript, overscript) for display-mode integrals, sums, and products",
+        "mmultiscripts": "encodes pre-scripts via (base, post-pairs*, <mprescripts/>, pre-pairs*) with <none/> placeholders (maps to OMML m:sPre)"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §14 Mathematical Content; W3C MathML §3.4 Script and Limit Schemata"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.math.mtable",
+      "kind": "content-model",
+      "subject": ["mtable", "mtr", "mlabeledtr", "mtd"],
+      "value": {
+        "grid_tree": "mtable contains mtr (or mlabeledtr) rows holding mtd cells for matrices, piecewise cases, and multi-line equation stacks",
+        "alignment": {
+          "columnalign": "left | center | right (space-separated list on mtable or single token on mtr/mtd)",
+          "rowalign": "top | bottom | center | baseline | axis",
+          "spans": "@columnspan and @rowspan merge matrix cells"
+        }
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §14 Mathematical Content; W3C MathML §3.5 Tables and Matrices"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.math.stretchyFenceEncoding",
+      "kind": "behavior",
+      "subject": ["mfenced", "mrow", "mo/@fence", "mo/@stretchy"],
+      "value": {
+        "mfenced_legacy": "MathML 2 wrapper configuring @open (default '('), @close (default ')'), and @separators (default ',') around child expressions",
+        "mo_fences": "MathML 3 and LibreOffice serialize explicit <mrow><mo fence='true' stretchy='true'>...</mo>...</mrow>, supporting asymmetric or one-sided fences such as left braces with no closing glyph"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §14 Mathematical Content; W3C MathML 3 §3.3.8"
+        },
+        {
+          "spec": "observation",
+          "ref": "LibreOffice Writer/Math stretchy mo fence output"
+        }
+      ],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "odf.math.semanticsAndManifest",
+      "kind": "packaging",
+      "subject": ["draw:frame/draw:object", "META-INF/manifest.xml", "semantics", "annotation"],
+      "value": {
+        "mathml_ns": "http://www.w3.org/1998/Math/MathML",
+        "media_type": "application/vnd.oasis.opendocument.formula",
+        "frame_and_manifest": "inline equations sit inside draw:frame (@text:anchor-type='as-char') with draw:object/@xlink:href='./Object N' plus a fallback draw:image; manifest.xml must register 'Object N/' with the formula media-type",
+        "starmath_annotation": "<math display='inline|block'> wraps <semantics> pairing the presentation MathML tree (first child) with <annotation encoding='StarMath 5.0'> holding LibreOffice Math command text"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 2 §4.3 manifest:file-entry; Part 3 §10.4.6 draw:object, §14 Mathematical Content"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.math.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "declare formula subdocument folder with formula media-type in META-INF/manifest.xml",
+        "parse MathML mi/mn/mo/mfrac elements rather than trusting StarMath annotation strings alone",
+        "preserve display='block' on standalone equation paragraphs"
+      ],
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.4.6, §14" }],
+      "confidence": "inferred"
+    }
+  ]
+}

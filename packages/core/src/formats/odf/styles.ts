@@ -15,6 +15,8 @@ import { childElements, getAttr, type XmlElement } from '../../xml/parser.js';
 import { ODF_NS } from './ns.js';
 import { parseOdfBorder, parseOdfLengthPt, parseOdfPercent } from './units.js';
 
+const LOEXT_NS = 'urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0';
+
 type Mut<T> = { -readonly [K in keyof T]?: T[K] };
 
 // ---------------------------------------------------------------------------
@@ -25,6 +27,8 @@ const fo = (el: XmlElement | undefined, name: string): string | undefined => get
 const st = (el: XmlElement | undefined, name: string): string | undefined => getAttr(el, ODF_NS.style, name);
 const tx = (el: XmlElement | undefined, name: string): string | undefined => getAttr(el, ODF_NS.text, name);
 const sv = (el: XmlElement | undefined, name: string): string | undefined => getAttr(el, ODF_NS.svg, name);
+const dr = (el: XmlElement | undefined, name: string): string | undefined => getAttr(el, ODF_NS.draw, name);
+const lx = (el: XmlElement | undefined, name: string): string | undefined => getAttr(el, LOEXT_NS, name);
 
 function child(el: XmlElement, name: string): XmlElement | undefined {
   for (const c of el.children) {
@@ -59,10 +63,74 @@ export interface CellLayer {
   readonly verticalAlign?: 'top' | 'middle' | 'bottom';
 }
 
+export interface GraphicLayer {
+  readonly fill?: 'none' | 'solid' | 'gradient' | 'hatch' | 'bitmap';
+  readonly fillColor?: string;
+  readonly fillGradientName?: string;
+  readonly fillHatchName?: string;
+  readonly fillHatchSolid?: boolean;
+  readonly fillImageName?: string;
+  readonly fillOpacity?: number;
+  readonly opacityName?: string;
+  readonly stroke?: string;
+  readonly strokeWidthPt?: number;
+  readonly strokeColor?: string;
+  readonly strokeLineCap?: 'butt' | 'round' | 'square';
+  readonly strokeDash?: string;
+  readonly markerStart?: string;
+  readonly markerEnd?: string;
+  readonly shadowCss?: string;
+  readonly textareaVerticalAlign?: 'top' | 'middle' | 'bottom' | 'justify';
+  readonly textareaHorizontalAlign?: 'left' | 'center' | 'right' | 'justify';
+  readonly padding?: { top?: number; right?: number; bottom?: number; left?: number };
+  readonly fitToSize?: boolean;
+  readonly shrinkToFit?: boolean;
+}
+
+export interface OdfGradientStop {
+  readonly offset: number;
+  readonly color: string;
+}
+
+export interface OdfGradientDef {
+  readonly name: string;
+  readonly style: 'linear' | 'axial' | 'radial' | 'ellipsoid' | 'square' | 'rectangular';
+  readonly startColor?: string;
+  readonly endColor?: string;
+  readonly angleDeg: number;
+  readonly cxPct: number;
+  readonly cyPct: number;
+  readonly borderPct: number;
+  readonly stops: readonly OdfGradientStop[];
+  readonly css: string;
+}
+
+export interface OdfOpacityDef {
+  readonly name: string;
+  readonly start: number;
+  readonly end: number;
+  readonly style: string;
+}
+
+export interface OdfHatchDef {
+  readonly name: string;
+  readonly style: 'single' | 'double' | 'triple';
+  readonly color?: string;
+  readonly distancePt?: number;
+  readonly rotationDeg?: number;
+}
+
+export interface OdfFillImageDef {
+  readonly name: string;
+  readonly href?: string;
+  readonly binaryBase64?: string;
+}
+
 export interface OdfStyleProps {
   readonly text: TextLayer;
   readonly para: ParaLayer;
   readonly cell: CellLayer;
+  readonly graphic?: GraphicLayer;
   readonly columnWidthPt?: number;
   readonly rowHeightPt?: number;
   readonly minRowHeightPt?: number;
@@ -151,6 +219,16 @@ function mergeCell(a: CellLayer, b: CellLayer): CellLayer {
   };
 }
 
+function mergeGraphic(a: GraphicLayer | undefined, b: GraphicLayer | undefined): GraphicLayer | undefined {
+  if (a === undefined) return b;
+  if (b === undefined) return a;
+  return {
+    ...a,
+    ...b,
+    ...(a.padding !== undefined || b.padding !== undefined ? { padding: { ...a.padding, ...b.padding } } : {}),
+  };
+}
+
 /** Layers `b` over `a`. */
 export function mergeProps(a: OdfStyleProps, b: OdfStyleProps): OdfStyleProps {
   const columnWidthPt = b.columnWidthPt ?? a.columnWidthPt;
@@ -161,10 +239,12 @@ export function mergeProps(a: OdfStyleProps, b: OdfStyleProps): OdfStyleProps {
   const listStyleName = b.listStyleName ?? a.listStyleName;
   const masterPageName = b.masterPageName ?? a.masterPageName;
   const tabStopDistancePt = b.tabStopDistancePt ?? a.tabStopDistancePt;
+  const graphic = mergeGraphic(a.graphic, b.graphic);
   return {
     text: mergeText(a.text, b.text),
     para: mergePara(a.para, b.para),
     cell: mergeCell(a.cell, b.cell),
+    ...(graphic !== undefined ? { graphic } : {}),
     ...(columnWidthPt !== undefined ? { columnWidthPt } : {}),
     ...(rowHeightPt !== undefined ? { rowHeightPt } : {}),
     ...(minRowHeightPt !== undefined ? { minRowHeightPt } : {}),
@@ -201,6 +281,94 @@ function parseColor(v: string | undefined): string | undefined {
   return sanitizeCssColor(v);
 }
 
+function clampByte(n: number): number {
+  return Math.max(0, Math.min(255, Math.round(n)));
+}
+
+function toHex(r: number, g: number, b: number): string {
+  const h = (v: number): string => clampByte(v).toString(16).padStart(2, '0');
+  return `#${h(r)}${h(g)}${h(b)}`;
+}
+
+function parseHexRgb(hex: string): [number, number, number] | undefined {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (m === null) return undefined;
+  const n = Number.parseInt(m[1] as string, 16);
+  return [(n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff];
+}
+
+/** Applies ODF `draw:start-intensity` / `draw:end-intensity` (0%..100%) by darkening RGB, never alpha. */
+function applyIntensity(hex: string, pctStr: string | undefined): string {
+  if (pctStr === undefined) return hex;
+  const ratio = parseOdfPercent(pctStr);
+  if (ratio === undefined || ratio >= 1) return hex;
+  const k = Math.max(0, ratio);
+  const rgb = parseHexRgb(hex);
+  if (rgb === undefined) return hex;
+  return toHex(rgb[0] * k, rgb[1] * k, rgb[2] * k);
+}
+
+/** Resolves `loext:fill-complex-color` or `loext:char-complex-color` against `loext:theme-colors`. */
+function resolveComplexColor(el: XmlElement | undefined, themeColors: ReadonlyMap<string, string>): string | undefined {
+  if (el === undefined) return undefined;
+  const colorType = lx(el, 'color-type') ?? lx(el, 'type');
+  const colorVal = lx(el, 'color-value') ?? lx(el, 'value') ?? lx(el, 'theme-type');
+  let base: string | undefined;
+  if (colorType === 'rgb' && colorVal !== undefined) {
+    base = sanitizeCssColor(colorVal);
+  } else if ((colorType === 'theme' || colorType === undefined) && colorVal !== undefined) {
+    base = themeColors.get(colorVal) ?? themeColors.get(colorVal.toLowerCase());
+  }
+  if (base === undefined) return undefined;
+  const rgb = parseHexRgb(base);
+  if (rgb === undefined) return base;
+  let [r, g, b] = rgb;
+  for (const t of childElements(el, LOEXT_NS, 'transformation')) {
+    const kind = lx(t, 'type');
+    const val = Number.parseFloat(lx(t, 'value') ?? '');
+    if (!Number.isFinite(val)) continue;
+    const f = val > 100 ? val / 100000 : val / 100;
+    if (kind === 'tint') {
+      r = r + (255 - r) * (1 - f);
+      g = g + (255 - g) * (1 - f);
+      b = b + (255 - b) * (1 - f);
+    } else if (kind === 'shade') {
+      r *= f;
+      g *= f;
+      b *= f;
+    } else if (kind === 'lummod') {
+      r *= f;
+      g *= f;
+      b *= f;
+    } else if (kind === 'lumoff') {
+      const off = f * 255;
+      r += off;
+      g += off;
+      b += off;
+    }
+  }
+  return toHex(r, g, b);
+}
+
+function parseOdfAngleDeg(raw: string | undefined): number {
+  if (raw === undefined || raw.trim() === '') return 0;
+  const t = raw.trim().toLowerCase();
+  if (t.endsWith('deg')) {
+    const n = Number.parseFloat(t.slice(0, -3));
+    return Number.isFinite(n) ? n : 0;
+  }
+  if (t.endsWith('rad')) {
+    const n = Number.parseFloat(t.slice(0, -3));
+    return Number.isFinite(n) ? (n * 180) / Math.PI : 0;
+  }
+  if (t.endsWith('grad')) {
+    const n = Number.parseFloat(t.slice(0, -4));
+    return Number.isFinite(n) ? n * 0.9 : 0;
+  }
+  const n = Number.parseFloat(t);
+  return Number.isFinite(n) ? n / 10 : 0;
+}
+
 function parseUnderline(type: string | undefined, style: string | undefined): RunStyle['underline'] | undefined {
   if (type === 'none' || style === 'none') return 'none';
   if (type === 'double') return 'double';
@@ -223,7 +391,11 @@ function parseUnderline(type: string | undefined, style: string | undefined): Ru
   return undefined;
 }
 
-function parseTextProps(el: XmlElement, fontFamilies: ReadonlyMap<string, string>): TextLayer {
+function parseTextProps(
+  el: XmlElement,
+  fontFamilies: ReadonlyMap<string, string>,
+  themeColors: ReadonlyMap<string, string>,
+): TextLayer {
   const set: Mut<RunStyle> = {};
   let clearBackground = false;
   let sizeScale: number | undefined;
@@ -250,7 +422,7 @@ function parseTextProps(el: XmlElement, fontFamilies: ReadonlyMap<string, string
   else if (lineType === 'double') set.strikethrough = 'double';
   else if (lineType === 'single' || lineStyle === 'solid' || lineStyle === 'dash' || lineStyle === 'dotted') set.strikethrough = 'single';
 
-  const color = parseColor(fo(el, 'color'));
+  const color = parseColor(fo(el, 'color')) ?? resolveComplexColor(childElements(el, LOEXT_NS, 'char-complex-color')[0], themeColors);
   if (color !== undefined) set.color = color;
 
   const bg = fo(el, 'background-color');
@@ -493,11 +665,99 @@ function parseCellProps(el: XmlElement): CellLayer {
   };
 }
 
-function propsFromStyleElement(el: XmlElement, fontFamilies: ReadonlyMap<string, string>): OdfStyleProps {
+function parseGraphicProps(el: XmlElement, themeColors: ReadonlyMap<string, string>): GraphicLayer {
+  const fillRaw = dr(el, 'fill');
+  const fill: GraphicLayer['fill'] =
+    fillRaw === 'none' || fillRaw === 'solid' || fillRaw === 'gradient' || fillRaw === 'hatch' || fillRaw === 'bitmap'
+      ? fillRaw
+      : undefined;
+  const fillColor =
+    parseColor(dr(el, 'fill-color')) ??
+    resolveComplexColor(childElements(el, LOEXT_NS, 'fill-complex-color')[0], themeColors);
+  const fillGradientName = dr(el, 'fill-gradient-name');
+  const fillHatchName = dr(el, 'fill-hatch-name');
+  const fillHatchSolidRaw = dr(el, 'fill-hatch-solid');
+  const fillHatchSolid = fillHatchSolidRaw === 'true' ? true : fillHatchSolidRaw === 'false' ? false : undefined;
+  const fillImageName = dr(el, 'fill-image-name');
+  const fillOpacityRatio = parseOdfPercent(dr(el, 'opacity'));
+  const fillOpacity = fillOpacityRatio !== undefined ? Math.max(0, Math.min(1, fillOpacityRatio)) : undefined;
+  const opacityName = dr(el, 'opacity-name');
+
+  const stroke = dr(el, 'stroke');
+  const strokeWidthPt = parseOdfLengthPt(sv(el, 'stroke-width'));
+  const strokeColor = parseColor(sv(el, 'stroke-color'));
+  const capRaw = sv(el, 'stroke-linecap');
+  const strokeLineCap: GraphicLayer['strokeLineCap'] =
+    capRaw === 'butt' || capRaw === 'round' || capRaw === 'square' ? capRaw : undefined;
+  const strokeDash = dr(el, 'stroke-dash');
+  const markerStart = dr(el, 'marker-start');
+  const markerEnd = dr(el, 'marker-end');
+
+  let shadowCss: string | undefined;
+  if (dr(el, 'shadow') === 'visible') {
+    const ox = parseOdfLengthPt(dr(el, 'shadow-offset-x')) ?? 2;
+    const oy = parseOdfLengthPt(dr(el, 'shadow-offset-y')) ?? 2;
+    const blur = parseOdfLengthPt(lx(el, 'shadow-blur')) ?? 0;
+    const sColor = parseColor(dr(el, 'shadow-color')) ?? '#000000';
+    const sOp = parseOdfPercent(dr(el, 'shadow-opacity'));
+    const rgb = parseHexRgb(sColor);
+    const cssColor =
+      rgb !== undefined && sOp !== undefined
+        ? `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${Number(Math.max(0, Math.min(1, sOp)).toFixed(3))})`
+        : sColor;
+    shadowCss = `drop-shadow(${Number(ox.toFixed(2))}pt ${Number(oy.toFixed(2))}pt ${Number(Math.max(0, blur).toFixed(2))}pt ${cssColor})`;
+  }
+
+  const va = dr(el, 'textarea-vertical-align');
+  const textareaVerticalAlign: GraphicLayer['textareaVerticalAlign'] =
+    va === 'top' || va === 'middle' || va === 'bottom' || va === 'justify' ? va : undefined;
+  const ha = dr(el, 'textarea-horizontal-align');
+  const textareaHorizontalAlign: GraphicLayer['textareaHorizontalAlign'] =
+    ha === 'left' || ha === 'center' || ha === 'right' || ha === 'justify' ? ha : undefined;
+
+  const padding = parseSpacing(el, 'padding');
+  const hasPadding = padding.top !== undefined || padding.right !== undefined || padding.bottom !== undefined || padding.left !== undefined;
+
+  const fitRaw = dr(el, 'fit-to-size');
+  const fitToSize = fitRaw === 'true' || fitRaw === 'shrink-to-fit' ? true : fitRaw === 'false' ? false : undefined;
+  const shrinkRaw = st(el, 'shrink-to-fit');
+  const shrinkToFit = shrinkRaw === 'true' ? true : shrinkRaw === 'false' ? false : undefined;
+
+  return {
+    ...(fill !== undefined ? { fill } : {}),
+    ...(fillColor !== undefined ? { fillColor } : {}),
+    ...(fillGradientName !== undefined && fillGradientName !== '' ? { fillGradientName } : {}),
+    ...(fillHatchName !== undefined && fillHatchName !== '' ? { fillHatchName } : {}),
+    ...(fillHatchSolid !== undefined ? { fillHatchSolid } : {}),
+    ...(fillImageName !== undefined && fillImageName !== '' ? { fillImageName } : {}),
+    ...(fillOpacity !== undefined ? { fillOpacity } : {}),
+    ...(opacityName !== undefined && opacityName !== '' ? { opacityName } : {}),
+    ...(stroke !== undefined ? { stroke } : {}),
+    ...(strokeWidthPt !== undefined ? { strokeWidthPt } : {}),
+    ...(strokeColor !== undefined ? { strokeColor } : {}),
+    ...(strokeLineCap !== undefined ? { strokeLineCap } : {}),
+    ...(strokeDash !== undefined ? { strokeDash } : {}),
+    ...(markerStart !== undefined ? { markerStart } : {}),
+    ...(markerEnd !== undefined ? { markerEnd } : {}),
+    ...(shadowCss !== undefined ? { shadowCss } : {}),
+    ...(textareaVerticalAlign !== undefined ? { textareaVerticalAlign } : {}),
+    ...(textareaHorizontalAlign !== undefined ? { textareaHorizontalAlign } : {}),
+    ...(hasPadding ? { padding } : {}),
+    ...(fitToSize !== undefined ? { fitToSize } : {}),
+    ...(shrinkToFit !== undefined ? { shrinkToFit } : {}),
+  };
+}
+
+function propsFromStyleElement(
+  el: XmlElement,
+  fontFamilies: ReadonlyMap<string, string>,
+  themeColors: ReadonlyMap<string, string>,
+): OdfStyleProps {
   let props: OdfStyleProps = EMPTY_PROPS;
   const textEl = child(el, 'text-properties');
   const paraEl = child(el, 'paragraph-properties');
   const cellEl = child(el, 'table-cell-properties');
+  const graphicEl = child(el, 'graphic-properties');
   const colEl = child(el, 'table-column-properties');
   const rowEl = child(el, 'table-row-properties');
   const tableEl = child(el, 'table-properties');
@@ -510,11 +770,13 @@ function propsFromStyleElement(el: XmlElement, fontFamilies: ReadonlyMap<string,
   const keep = fo(rowEl, 'keep-together');
   const tableWidthPt = parseOdfLengthPt(st(tableEl, 'width'));
   const tabStopDistancePt = parseOdfLengthPt(st(paraEl, 'tab-stop-distance'));
+  const graphic = graphicEl !== undefined ? parseGraphicProps(graphicEl, themeColors) : undefined;
 
   props = {
-    text: textEl !== undefined ? parseTextProps(textEl, fontFamilies) : EMPTY_PROPS.text,
+    text: textEl !== undefined ? parseTextProps(textEl, fontFamilies, themeColors) : EMPTY_PROPS.text,
     para: paraEl !== undefined ? parseParaProps(paraEl) : EMPTY_PROPS.para,
     cell: cellEl !== undefined ? parseCellProps(cellEl) : EMPTY_PROPS.cell,
+    ...(graphic !== undefined ? { graphic } : {}),
     ...(columnWidthPt !== undefined ? { columnWidthPt } : {}),
     ...(rowHeightPt !== undefined ? { rowHeightPt } : {}),
     ...(minRowHeightPt !== undefined ? { minRowHeightPt } : {}),
@@ -723,11 +985,148 @@ export type StyleScope = 'content' | 'styles';
 
 const key = (family: string, name: string): string => `${family}\u0000${name}`;
 
+function parseGradientDef(el: XmlElement, themeColors: ReadonlyMap<string, string>): OdfGradientDef | undefined {
+  const name = dr(el, 'name');
+  if (name === undefined || name === '') return undefined;
+  const styleRaw = dr(el, 'style') ?? 'linear';
+  const style: OdfGradientDef['style'] =
+    styleRaw === 'axial' || styleRaw === 'radial' || styleRaw === 'ellipsoid' || styleRaw === 'square' || styleRaw === 'rectangular'
+      ? styleRaw
+      : 'linear';
+
+  const startRaw = sanitizeCssColor(dr(el, 'start-color'));
+  const endRaw = sanitizeCssColor(dr(el, 'end-color'));
+  const startColor = startRaw !== undefined ? applyIntensity(startRaw, dr(el, 'start-intensity')) : undefined;
+  const endColor = endRaw !== undefined ? applyIntensity(endRaw, dr(el, 'end-intensity')) : undefined;
+  const angleDeg = parseOdfAngleDeg(dr(el, 'angle'));
+  const cxRatio = parseOdfPercent(dr(el, 'cx')) ?? 0.5;
+  const cyRatio = parseOdfPercent(dr(el, 'cy')) ?? 0.5;
+  const borderRatio = parseOdfPercent(dr(el, 'border')) ?? 0;
+  const cxPct = Math.max(0, Math.min(100, Math.round(cxRatio * 100)));
+  const cyPct = Math.max(0, Math.min(100, Math.round(cyRatio * 100)));
+  const borderPct = Math.max(0, Math.min(100, Math.round(borderRatio * 100)));
+
+  const stops: OdfGradientStop[] = [];
+  for (const childEl of el.children) {
+    if (childEl.type !== 'element') continue;
+    if ((childEl.ns === LOEXT_NS || childEl.ns === ODF_NS.draw) && childEl.localName === 'gradient-stop') {
+      const offRaw = sv(childEl, 'offset') ?? getAttr(childEl, null, 'offset');
+      let off = 0;
+      if (offRaw !== undefined) {
+        const pct = parseOdfPercent(offRaw);
+        off = pct !== undefined ? pct : Number.parseFloat(offRaw);
+        if (!Number.isFinite(off)) off = 0;
+      }
+      off = Math.max(0, Math.min(1, off));
+      const cType = lx(childEl, 'color-type');
+      const cVal = lx(childEl, 'color-value') ?? sv(childEl, 'stop-color');
+      const color =
+        cType === 'theme' && cVal !== undefined
+          ? (themeColors.get(cVal) ?? themeColors.get(cVal.toLowerCase()))
+          : sanitizeCssColor(cVal);
+      if (color !== undefined) stops.push({ offset: off, color });
+    }
+  }
+
+  let css = '';
+  if (stops.length >= 2) {
+    const list = stops.map((s) => `${s.color} ${Number((s.offset * 100).toFixed(1))}%`).join(', ');
+    css =
+      style === 'radial' || style === 'ellipsoid' || style === 'square' || style === 'rectangular'
+        ? `radial-gradient(at ${cxPct}% ${cyPct}%, ${list})`
+        : `linear-gradient(${Number(angleDeg.toFixed(2))}deg, ${list})`;
+  } else if (startColor !== undefined && endColor !== undefined) {
+    if (style === 'axial') {
+      css = `linear-gradient(${Number(angleDeg.toFixed(2))}deg, ${endColor} 0%, ${startColor} 50%, ${endColor} 100%)`;
+    } else if (style === 'radial' || style === 'ellipsoid' || style === 'square' || style === 'rectangular') {
+      css = `radial-gradient(at ${cxPct}% ${cyPct}%, ${startColor} 0%, ${endColor} ${100 - borderPct}%)`;
+    } else {
+      css = `linear-gradient(${Number(angleDeg.toFixed(2))}deg, ${startColor} ${borderPct}%, ${endColor} 100%)`;
+    }
+  } else if (startColor !== undefined || endColor !== undefined) {
+    const only = startColor ?? endColor ?? '#000000';
+    css = `linear-gradient(${Number(angleDeg.toFixed(2))}deg, ${only} 0%, ${only} 100%)`;
+  } else {
+    return undefined;
+  }
+
+  return {
+    name,
+    style,
+    ...(startColor !== undefined ? { startColor } : {}),
+    ...(endColor !== undefined ? { endColor } : {}),
+    angleDeg,
+    cxPct,
+    cyPct,
+    borderPct,
+    stops,
+    css,
+  };
+}
+
+function parseOpacityDef(el: XmlElement): OdfOpacityDef | undefined {
+  const name = dr(el, 'name');
+  if (name === undefined || name === '') return undefined;
+  const start = Math.max(0, Math.min(1, parseOdfPercent(dr(el, 'start')) ?? 1));
+  const end = Math.max(0, Math.min(1, parseOdfPercent(dr(el, 'end')) ?? 1));
+  const style = dr(el, 'style') ?? 'linear';
+  return { name, start, end, style };
+}
+
+function parseHatchDef(el: XmlElement): OdfHatchDef | undefined {
+  const name = dr(el, 'name');
+  if (name === undefined || name === '') return undefined;
+  const styleRaw = dr(el, 'style');
+  const style: OdfHatchDef['style'] = styleRaw === 'double' || styleRaw === 'triple' ? styleRaw : 'single';
+  const color = sanitizeCssColor(dr(el, 'color'));
+  const distancePt = parseOdfLengthPt(dr(el, 'distance'));
+  const rotation = dr(el, 'rotation');
+  const rotationDeg = rotation !== undefined ? parseOdfAngleDeg(rotation) : undefined;
+  return {
+    name,
+    style,
+    ...(color !== undefined ? { color } : {}),
+    ...(distancePt !== undefined ? { distancePt } : {}),
+    ...(rotationDeg !== undefined ? { rotationDeg } : {}),
+  };
+}
+
+function parseFillImageDef(el: XmlElement): OdfFillImageDef | undefined {
+  const name = dr(el, 'name');
+  if (name === undefined || name === '') return undefined;
+  const href = getAttr(el, ODF_NS.xlink, 'href');
+  const binEl = childElements(el, ODF_NS.office, 'binary-data')[0];
+  const binaryBase64 = binEl !== undefined ? binEl.children.filter((c) => c.type === 'text').map((c) => c.text).join('').trim() : undefined;
+  return {
+    name,
+    ...(href !== undefined && href !== '' ? { href } : {}),
+    ...(binaryBase64 !== undefined && binaryBase64 !== '' ? { binaryBase64 } : {}),
+  };
+}
+
+function parseLoextTheme(el: XmlElement, themeColors: Map<string, string>): void {
+  for (const tc of childElements(el, LOEXT_NS, 'theme-colors')) {
+    for (const c of childElements(tc, LOEXT_NS, 'color')) {
+      const name = lx(c, 'name') ?? getAttr(c, null, 'name');
+      const hex = sanitizeCssColor(lx(c, 'color') ?? getAttr(c, null, 'color'));
+      if (name !== undefined && name !== '' && hex !== undefined) {
+        themeColors.set(name, hex);
+        themeColors.set(name.toLowerCase(), hex);
+      }
+    }
+  }
+}
+
 export class OdfStyleSheet {
   readonly fontFamilies = new Map<string, string>();
   readonly fonts: FontDescriptor[] = [];
   readonly pageLayouts = new Map<string, PageLayoutDef>();
   readonly masterPages = new Map<string, MasterPageDef>();
+  readonly gradients = new Map<string, OdfGradientDef>();
+  readonly opacities = new Map<string, OdfOpacityDef>();
+  readonly hatches = new Map<string, OdfHatchDef>();
+  readonly fillImages = new Map<string, OdfFillImageDef>();
+  readonly themeColors = new Map<string, string>();
   /** Style names that participate in a `style:parent-style-name` cycle. */
   readonly cycleIds = new Set<string>();
 
@@ -813,14 +1212,36 @@ export class OdfStyleSheet {
     lists: Map<string, ListStyleDef>,
     allowDefaults: boolean,
   ): void {
+    // Pass 1: theme colors & drawing declarations (gradients/opacities/hatches/fill-images) before styles so complex colors resolve.
     for (const el of container.children) {
-      if (el.type !== 'element' || el.ns !== ODF_NS.style && el.ns !== ODF_NS.text) continue;
+      if (el.type !== 'element') continue;
+      if (el.ns === LOEXT_NS && el.localName === 'theme') {
+        parseLoextTheme(el, this.themeColors);
+      } else if (el.ns === ODF_NS.draw) {
+        if (el.localName === 'gradient') {
+          const g = parseGradientDef(el, this.themeColors);
+          if (g !== undefined) this.gradients.set(g.name, g);
+        } else if (el.localName === 'opacity') {
+          const op = parseOpacityDef(el);
+          if (op !== undefined) this.opacities.set(op.name, op);
+        } else if (el.localName === 'hatch') {
+          const h = parseHatchDef(el);
+          if (h !== undefined) this.hatches.set(h.name, h);
+        } else if (el.localName === 'fill-image') {
+          const img = parseFillImageDef(el);
+          if (img !== undefined) this.fillImages.set(img.name, img);
+        }
+      }
+    }
+    // Pass 2: styles, defaults, list-styles, page-layouts.
+    for (const el of container.children) {
+      if (el.type !== 'element' || (el.ns !== ODF_NS.style && el.ns !== ODF_NS.text)) continue;
       if (el.ns === ODF_NS.style && el.localName === 'style') {
         const name = st(el, 'name');
         const family = st(el, 'family');
         if (name === undefined || family === undefined) continue;
         const parent = st(el, 'parent-style-name');
-        const props = propsFromStyleElement(el, this.fontFamilies);
+        const props = propsFromStyleElement(el, this.fontFamilies, this.themeColors);
         styles.set(key(family, name), {
           family,
           name,
@@ -829,7 +1250,7 @@ export class OdfStyleSheet {
         });
       } else if (el.ns === ODF_NS.style && el.localName === 'default-style' && allowDefaults) {
         const family = st(el, 'family');
-        if (family !== undefined) this.defaults.set(family, propsFromStyleElement(el, this.fontFamilies));
+        if (family !== undefined) this.defaults.set(family, propsFromStyleElement(el, this.fontFamilies, this.themeColors));
       } else if (el.ns === ODF_NS.text && el.localName === 'list-style') {
         const name = st(el, 'name');
         if (name !== undefined) lists.set(name, parseListStyle(el, name));

@@ -432,7 +432,13 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
     case 'bookmark':
       return `<span class="odv-bookmark" id="${escapeAttr(node.name)}"></span>`;
     case 'math': {
-      const cls = node.display === 'block' ? 'odv-math odv-math-block' : 'odv-math';
+      let cls = node.display === 'block' ? 'odv-math odv-math-block' : 'odv-math';
+      if (node.display === 'block' && node.justification !== undefined) {
+        const align = node.justification === 'centerGroup' ? 'center' : node.justification;
+        if (align === 'left' || align === 'right' || align === 'center') {
+          cls += ` odv-math-${align}`;
+        }
+      }
       const speech = mathMlToSpeech(node.mathml).trim();
       return `<span class="${cls}" role="math" aria-label="${escapeAttr(speech || node.fallbackText)}">${node.mathml}</span>`;
     }

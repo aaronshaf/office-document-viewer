@@ -149,9 +149,10 @@ const SPOCK_ALL = step('spock:all', 'spock', 'spock check (all specs)', [
 const SPOCK_TRACE = unit('spock-trace', 'packages/core/tests/tear/spock-trace.test.ts');
 
 const COVERAGE = step('coverage', 'coverage', 'coverage gate', ['run', 'validate:coverage']);
-const SPEC = step('spec', 'unit', 'ECMA-376 spec conformance (98 clauses)', ['run', 'validate:spec']);
+const SPEC = step('spec', 'unit', 'ECMA-376 spec conformance (125 clauses)', ['run', 'validate:spec']);
 const FACTS_CHECK = step('facts:check', 'unit', 'office-format-facts checksum check', ['run', 'sync:facts', '--', '--check']);
-const FACTS = step('facts', 'unit', 'office-format-facts Lean conformance (27 suites)', ['run', 'validate:facts']);
+const FACTS = step('facts', 'unit', 'office-format-facts Lean conformance (29 suites)', ['run', 'validate:facts']);
+const FACTS_LEDGER = unit('facts-ledger', 'tools/validation/tests/factsLedger.test.ts');
 const BUILD = step('build', 'build', 'build (all packages)', ['run', 'build']);
 const ORACLE = step('oracle', 'oracle', 'LibreOffice oracle', ['run', 'validate:oracle']);
 const E2E = step('e2e', 'e2e', 'viewer E2E (Playwright)', ['run', 'test:e2e']);
@@ -167,6 +168,7 @@ function areaChecks(area: Area, mode: Mode): CheckStep[] {
         unit('core', 'packages/core/tests'),
         SPEC,
         FACTS,
+        FACTS_LEDGER,
         tear(mode, 'coordinator'),
         ...(ciFast || postMerge ? [] : [spock('load_coordinator')]),
         COVERAGE,
@@ -189,6 +191,7 @@ function areaChecks(area: Area, mode: Mode): CheckStep[] {
         unit('renderer', 'packages/renderer/tests'),
         SPEC,
         FACTS,
+        FACTS_LEDGER,
         tear(mode, 'assets'),
         ...(ciFast || postMerge ? [] : [spock('asset_registry')]),
         ...(postMerge ? [BUILD, E2E] : []),
@@ -209,6 +212,7 @@ function areaChecks(area: Area, mode: Mode): CheckStep[] {
         ...(ciFast || postMerge ? [FACTS_CHECK] : []),
         SPEC,
         FACTS,
+        FACTS_LEDGER,
         COVERAGE,
         ...(nightly ? [ORACLE] : []),
       ];
