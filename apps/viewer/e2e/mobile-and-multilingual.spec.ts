@@ -263,4 +263,27 @@ test.describe('mobile viewer chrome', () => {
     await expectNoHorizontalPageOverflow(page);
     await expectNoSeriousAxeViolations(page, 'mobile inspector overlay');
   });
+
+  test('review switcher and precision find controls fit with zero horizontal overflow', async ({
+    page,
+  }) => {
+    await openDocument(page, 'torture-complex.docx');
+    const revisionGroup = page.getByRole('group', { name: 'Revision view' });
+    await expect(revisionGroup).toBeVisible();
+    await revisionGroup.getByRole('button', { name: 'Original', exact: true }).click();
+    await expect(revisionGroup.getByRole('button', { name: 'Original', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    const matchCaseBtn = page.getByRole('button', { name: 'Match case', exact: true });
+    const wholeWordBtn = page.getByRole('button', { name: 'Whole word', exact: true });
+    await matchCaseBtn.click();
+    await wholeWordBtn.click();
+    await expect(matchCaseBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(wholeWordBtn).toHaveAttribute('aria-pressed', 'true');
+
+    await expectNoHorizontalPageOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'review switcher and precision find');
+  });
 });

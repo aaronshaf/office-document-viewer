@@ -391,7 +391,7 @@
   user-select: none;
 }
 
-@media (min-width: 1121px) {
+@media (min-width: 1440px) {
   .toolbar {
     flex-wrap: nowrap;
   }
@@ -520,11 +520,12 @@
   box-shadow: 0 1px 2px rgb(24 24 27 / 0.08);
 }
 
-/* Find: one hairline capsule holding input, count and step buttons. */
+/* Find: one hairline capsule holding input, count, option toggles and step buttons. */
 .findGroup {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  max-width: 100%;
   padding: 2px 3px 2px 8px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
@@ -537,7 +538,8 @@
 }
 
 .findInput {
-  width: 120px;
+  width: 104px;
+  min-width: 0;
   min-height: 26px;
   padding: 2px 4px 2px 0;
   border: 0;
@@ -550,12 +552,24 @@
 }
 
 .findInput:focus {
-  width: 168px;
+  width: 148px;
 }
 
 /* The capsule's focus-within ring is the visible indicator. */
 .findInput:focus-visible {
   outline: none;
+}
+
+.findOptionButton {
+  user-select: none;
+  min-height: 24px;
+  min-width: 24px;
+  padding: 2px 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  display: inline-grid;
+  place-items: center;
 }
 
 .findCount {
@@ -650,7 +664,8 @@
   color: var(--color-accent);
 }
 
-.outlineButton[aria-current='true'] {
+.outlineButton[aria-current='true'],
+.outlineButton[aria-current='location'] {
   background: var(--color-accent-soft);
   color: var(--color-accent);
   font-weight: 600;
@@ -779,9 +794,38 @@
   text-wrap: pretty;
 }
 
+.workspaceShell {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.readingProgress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 6;
+  pointer-events: none;
+  background: transparent;
+  overflow: hidden;
+}
+
+.readingProgressBar {
+  height: 100%;
+  width: 0;
+  background: var(--color-accent);
+  transition: width 80ms linear;
+}
+
 .workspace {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   overflow: auto;
   scrollbar-gutter: stable;
   background: var(--color-surface-muted);
@@ -2171,6 +2215,20 @@ button[data-integrity-grade='degraded'] .integrityDot {
   .workspace {
     padding: 16px 8px 48px;
   }
+
+  .findGroup {
+    max-width: 100%;
+  }
+
+  .findInput {
+    width: 96px;
+    min-width: 72px;
+    flex: 1 1 72px;
+  }
+
+  .findInput:focus {
+    width: 112px;
+  }
 }
 
 /* ---------- Print ---------- */
@@ -2189,8 +2247,13 @@ button[data-integrity-grade='degraded'] .integrityDot {
 }
 
 :root[data-dyslexia='true'] .toolbar .findInput {
-  width: 96px;
+  width: 92px;
   font-size: 0.72rem;
+}
+
+:root[data-dyslexia='true'] .toolbar .findOptionButton {
+  padding: 2px 4px;
+  font-size: 0.7rem;
 }
 
 :root[data-dyslexia='true'] .sidebarTab {
@@ -2205,7 +2268,8 @@ button[data-integrity-grade='degraded'] .integrityDot {
     display: block;
   }
 
-  .body {
+  .body,
+  .workspaceShell {
     display: block;
   }
 
@@ -2219,6 +2283,7 @@ button[data-integrity-grade='degraded'] .integrityDot {
     box-shadow: none;
   }
 
+  .readingProgress,
   .notePopover,
   .footnotePopover,
   .slideControls,

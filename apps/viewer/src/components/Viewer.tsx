@@ -19,6 +19,7 @@ import {
   type FootnoteEntry,
   type InlineNode,
   type OfficeDocumentIR,
+  type RevisionViewMode,
 } from '@office-document-viewer/core';
 import {
   mountDocument,
@@ -81,7 +82,7 @@ function hasMarkup(doc: OfficeDocumentIR): boolean {
       return node.some(visit);
     }
     const record = node as Record<string, unknown>;
-    if (record.kind === 'text' && record.revision !== undefined) {
+    if ('revision' in record && record.revision !== undefined) {
       return true;
     }
     return Object.values(record).some(visit);
@@ -534,7 +535,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         : 'high-contrast-light'
       : resolvedTheme
   ) as NonNullable<RenderOptions['theme']>;
-  const [showMarkup, setShowMarkup] = useState(false);
+  const [revisionMode, setRevisionMode] = useState<RevisionViewMode>('final');
+  const showMarkup = revisionMode === 'all-markup';
   const docHasMarkup = useMemo(() => hasMarkup(doc), [doc]);
   const integrity = useMemo(() => computeDocumentIntegrity(doc), [doc]);
   const integrityLabel =
@@ -552,6 +554,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   );
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [outline, setOutline] = useState<readonly OutlineItem[]>([]);
+  const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
+  const [readingProgress, setReadingProgress] = useState(0);
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [slideView, setSlideView] = useState<SlideView>('scroll');
   slideViewRef.current = slideView;
@@ -563,6 +567,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const hashScrolledDocRef = useRef<unknown>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [findQuery, setFindQuery] = useState('');
+  const [findMatchCase, setFindMatchCase] = useState(false);
+  const [findWholeWord, setFindWholeWord] = useState(false);
   const [matchIndex, setMatchIndex] = useState(-1);
   const [matchCount, setMatchCount] = useState(0);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>('outline');
@@ -639,7 +645,9 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   useEffect(() => {
     setFitToWidth(doc.kind === 'presentation');
     setManualZoom(DEFAULT_ZOOM);
-    setShowMarkup(false);
+    setRevisionMode('final');
+    setActiveHeadingId(null);
+    setReadingProgress(0);
     activeSlideRef.current = 0;
     setActiveSlideIndex(0);
     setSlideView('scroll');
@@ -795,6 +803,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         mode,
         highContrast,
         showMarkup,
+        revisionMode,
         theme: renderTheme,
       });
       stage.dataset.docLoaded = 'true';
@@ -819,7 +828,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       );
       return undefined;
     }
-  }, [doc, mode, highContrast, renderTheme, dyslexiaMode, showMarkup]);
+  }, [doc, mode, highContrast, renderTheme, dyslexiaMode, revisionMode, showMarkup]);
 
   // Re-anchor reader highlights after every (re)mount: they survive Page-Sheet / Paginated / Reflow.
   useEffect(() => {
@@ -828,7 +837,72 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       return;
     }
     annotationRangesRef.current = paintAnnotationHighlights(stage, readerAnnotations);
-  }, [doc, mode, showMarkup, renderTheme, dyslexiaMode, readerAnnotations]);
+  }, [doc, mode, revisionMode, renderTheme, dyslexiaMode, readerAnnotations]);
+
+  // Outline ScrollSpy + razor-thin reading progress bar for flow documents.
+  useEffect(() => {
+    const workspace = workspaceRef.current;
+    const stage = stageRef.current;
+    if (!workspace || !stage || doc.kind !== 'flow') {
+      setReadingProgress(0);
+      setActiveHeadingId(null);
+      return undefined;
+    }
+
+    let rafId: number | null = null;
+
+    const computeScrollTelemetry = () => {
+      rafId = null;
+      const maxScroll = workspace.scrollHeight - workspace.clientHeight;
+      const nextProgress =
+        maxScroll <= 0 ? 0 : Math.max(0, Math.min(100, (workspace.scrollTop / maxScroll) * 100));
+      setReadingProgress((previous) =>
+        Math.abs(previous - nextProgress) < 0.05 ? previous : nextProgress,
+      );
+
+      if (outline.length === 0) {
+        setActiveHeadingId(null);
+        return;
+      }
+
+      const threshold = workspace.getBoundingClientRect().top + 120;
+      let currentId: string | null = outline[0]?.id ?? null;
+      for (const item of outline) {
+        const heading = stage.querySelector<HTMLElement>(`#${CSS.escape(item.id)}`);
+        if (heading === null) {
+          continue;
+        }
+        if (heading.getBoundingClientRect().top <= threshold) {
+          currentId = item.id;
+        }
+      }
+      setActiveHeadingId((previous) => (previous === currentId ? previous : currentId));
+    };
+
+    const scheduleUpdate = () => {
+      if (rafId !== null) {
+        return;
+      }
+      rafId = window.requestAnimationFrame(computeScrollTelemetry);
+    };
+
+    computeScrollTelemetry();
+    const initialFrame = window.requestAnimationFrame(computeScrollTelemetry);
+    workspace.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate);
+    const resizeObserver = new ResizeObserver(scheduleUpdate);
+    resizeObserver.observe(stage);
+
+    return () => {
+      window.cancelAnimationFrame(initialFrame);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+      workspace.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+      resizeObserver.disconnect();
+    };
+  }, [doc, mode, revisionMode, outline, zoom]);
 
   useEffect(() => {
     const commentId = pendingCommentJumpRef.current;
@@ -1159,10 +1233,16 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     });
   }
 
-  // Recompute matches whenever the query or the rendered layout changes.
+  // Recompute matches whenever the query, find options, or rendered layout changes.
   useEffect(() => {
     const stage = stageRef.current;
-    const matches = stage && findQuery.trim() !== '' ? findMatches(stage, findQuery) : [];
+    const matches =
+      stage && findQuery.trim() !== ''
+        ? findMatches(stage, findQuery, {
+            matchCase: findMatchCase,
+            wholeWord: findWholeWord,
+          })
+        : [];
     matchesRef.current = matches;
     setMatchCount(matches.length);
     setMatchIndex(-1);
@@ -1170,7 +1250,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     return () => {
       clearHighlights();
     };
-  }, [doc, mode, renderTheme, findQuery]);
+  }, [doc, mode, renderTheme, revisionMode, findQuery, findMatchCase, findWholeWord]);
 
   function jumpToMatch(direction: 1 | -1): void {
     const matches = matchesRef.current;
@@ -1426,6 +1506,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   }
 
   function jumpToOutline(id: string): void {
+    setActiveHeadingId(id);
     const target = stageRef.current?.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
     target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
@@ -1476,9 +1557,9 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
 
   function jumpToComment(commentId: string): void {
     closeNotePopover(false);
-    if (!showMarkup) {
+    if (revisionMode !== 'all-markup') {
       pendingCommentJumpRef.current = commentId;
-      setShowMarkup(true);
+      setRevisionMode('all-markup');
       return;
     }
     scrollToCommentTarget(commentId);
@@ -1792,7 +1873,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         if (doc.kind === 'flow') {
           if ((event.key === 'm' || event.key === 'M') && docHasMarkup) {
             event.preventDefault();
-            setShowMarkup((on) => !on);
+            setRevisionMode((current) => (current === 'all-markup' ? 'final' : 'all-markup'));
             return;
           }
           if (event.key === '1') {
@@ -2123,6 +2204,26 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             </span>
             <button
               type="button"
+              className={`${styles.button} ${styles.findOptionButton ?? ''}`}
+              aria-label="Match case"
+              title="Match case"
+              aria-pressed={findMatchCase}
+              onClick={() => setFindMatchCase((on) => !on)}
+            >
+              Aa
+            </button>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.findOptionButton ?? ''}`}
+              aria-label="Whole word"
+              title="Whole word"
+              aria-pressed={findWholeWord}
+              onClick={() => setFindWholeWord((on) => !on)}
+            >
+              W
+            </button>
+            <button
+              type="button"
               className={`${styles.button} ${styles.iconButton ?? ''}`}
               aria-label="Previous match"
               disabled={matchCount === 0}
@@ -2170,15 +2271,35 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               <span className={styles.displayDot} aria-hidden="true" />
             )}
           </button>
-          {docHasMarkup && (
-            <button
-              type="button"
-              className={styles.button}
-              aria-pressed={showMarkup}
-              onClick={() => setShowMarkup((on) => !on)}
-            >
-              Markup
-            </button>
+          {flowDoc !== null && docHasMarkup && (
+            <div className={styles.segmentedControl ?? ''} role="group" aria-label="Revision view">
+              <button
+                type="button"
+                className={styles.button}
+                aria-pressed={revisionMode === 'final'}
+                onClick={() => setRevisionMode('final')}
+              >
+                Final
+              </button>
+              <button
+                type="button"
+                className={styles.button}
+                aria-pressed={revisionMode === 'all-markup'}
+                onClick={() =>
+                  setRevisionMode((current) => (current === 'all-markup' ? 'final' : 'all-markup'))
+                }
+              >
+                Markup
+              </button>
+              <button
+                type="button"
+                className={styles.button}
+                aria-pressed={revisionMode === 'original'}
+                onClick={() => setRevisionMode('original')}
+              >
+                Original
+              </button>
+            </div>
           )}
           {flowDoc !== null && (
             <button
@@ -2724,6 +2845,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                       <button
                         type="button"
                         className={styles.outlineButton}
+                        aria-current={activeHeadingId === item.id ? 'location' : undefined}
                         title={item.text}
                         onClick={() => jumpToOutline(item.id)}
                       >
@@ -2737,7 +2859,20 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           </aside>
         )}
 
-        <main ref={workspaceRef} className={styles.workspace} aria-label="Document" tabIndex={0}>
+        <div className={styles.workspaceShell}>
+          {flowDoc !== null && (
+            <div
+              className={`${styles.readingProgress} no-print`}
+              data-testid="reading-progress"
+              aria-hidden="true"
+            >
+              <div
+                className={styles.readingProgressBar}
+                style={{ width: `${readingProgress}%` }}
+              />
+            </div>
+          )}
+          <main ref={workspaceRef} className={styles.workspace} aria-label="Document" tabIndex={0}>
           {renderError !== null && (
             <div role="alert" className={styles.alert}>
               {renderError}
@@ -2831,6 +2966,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             </div>
           )}
         </main>
+        </div>
 
         {inspectorOpen && (
           <aside className={`${styles.inspector} no-print`} aria-label="OOXML inspector">
@@ -2854,7 +2990,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               doc={doc}
               documentTitle={title}
               integrity={integrity}
-              showMarkup={showMarkup}
+              revisionMode={revisionMode}
             />
           </aside>
         )}

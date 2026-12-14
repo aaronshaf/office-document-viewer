@@ -200,6 +200,76 @@ describe('paginateDocument', () => {
     expect(all).toEqual([...texts(intro), ...many.map((_, i) => `b${i}`)]);
   });
 
+  it('merges continuous section with matching pageNumberStart onto page 1 (IEEE Transactions pattern)', () => {
+    const title = para('IEEE Paper Title');
+    const abstract = para('Abstract text');
+    const bodyParas = Array.from({ length: 14 }, (_, i) => para(`body${i}`));
+    const d: FlowDocumentIR = {
+      ...doc([]),
+      sections: [
+        {
+          id: 's1',
+          pageSetup: setup(172, { columns: 1, pageNumberStart: 1 }),
+          blocks: [title, abstract],
+        },
+        {
+          id: 's2',
+          pageSetup: setup(172, {
+            continuous: true,
+            columns: 2,
+            columnGapPt: 18,
+            pageNumberStart: 1,
+          }),
+          blocks: bodyParas,
+        },
+      ],
+    };
+    const r = paginateDocument(d, fixed);
+    expect(r.pages.length).toBeGreaterThanOrEqual(2);
+    const p0 = r.pages[0]!;
+    expect(p0.pageNumber).toBe(1);
+    expect(p0.slices).toHaveLength(2);
+    expect(p0.slices![0]!.sectionId).toBe('s1');
+    expect(p0.slices![1]!.sectionId).toBe('s2');
+    expect(r.pages[1]!.pageNumber).toBe(2);
+    expect(r.pages[1]!.sectionId).toBe('s2');
+    expect(r.pages.flatMap((p) => texts(p.blocks))).toEqual([
+      'IEEE Paper Title',
+      'Abstract text',
+      ...bodyParas.map((_, i) => `body${i}`),
+    ]);
+  });
+
+  it('forces a new page when continuous section has a discontinuous pageNumberStart', () => {
+    const d: FlowDocumentIR = {
+      ...doc([]),
+      sections: [
+        {
+          id: 's1',
+          pageSetup: setup(792, { columns: 1, pageNumberStart: 1 }),
+          blocks: [para('Cover')],
+        },
+        {
+          id: 's2',
+          pageSetup: setup(792, {
+            continuous: true,
+            columns: 2,
+            pageNumberStart: 5,
+          }),
+          blocks: [para('Body')],
+        },
+      ],
+    };
+    const r = paginateDocument(d, fixed);
+    expect(r.pages).toHaveLength(2);
+    expect(r.pages[0]!.pageNumber).toBe(1);
+    expect(r.pages[0]!.sectionId).toBe('s1');
+    expect(r.pages[0]!.slices).toBeUndefined();
+    expect(r.pages[1]!.pageNumber).toBe(5);
+    expect(r.pages[1]!.sectionId).toBe('s2');
+    expect(r.pages[1]!.totalPages).toBe(2);
+  });
+
   it('starts a new page when continuous section changes orientation', () => {
     const d: FlowDocumentIR = {
       kind: 'flow',
@@ -448,5 +518,190 @@ describe('createHeuristicMeasureAdapter', () => {
     const blocks = Array.from({ length: 60 }, (_, i) => para(`Paragraph ${i} `.repeat(30)));
     const r = paginateDocument(doc(blocks, 792), m);
     expect(r.pages.length).toBeGreaterThan(3);
+  });
+
+  it('measures inline and display math nodes with width, height, and clean display breaks', () => {
+    const plain = para('x');
+    const inlineMath: ParagraphBlock = {
+      kind: 'paragraph',
+      style: {},
+      pagination: {},
+      children: [
+        { kind: 'text', text: 'Let ', style: {} },
+        { kind: 'math', display: 'inline', mathml: '<math><mi>x</mi></math>', fallbackText: 'x' },
+        { kind: 'text', text: ' be real.', style: {} },
+      ],
+    };
+    const inlineLines = m.measureParagraphLineHeightsPt(inlineMath, 400);
+    expect(inlineLines).toHaveLength(1);
+    expect(inlineLines[0]!).toBeCloseTo(11 * 1.35, 5);
+    expect(m.measureBlockHeightPt(inlineMath, 400)).toBeGreaterThan(m.measureBlockHeightPt(plain, 400));
+
+    // Inline math respects minimum width (~36pt) and wraps when repeated.
+    const manyInlineMath: ParagraphBlock = {
+      kind: 'paragraph',
+      style: {},
+      pagination: {},
+      children: Array.from({ length: 6 }, () => ({
+        kind: 'math' as const,
+        display: 'inline' as const,
+        mathml: '<math><mi>x</mi></math>',
+        fallbackText: 'x',
+      })),
+    };
+    expect(m.measureParagraphLineHeightsPt(manyInlineMath, 100).length).toBeGreaterThanOrEqual(3);
+
+    // Standalone display math occupies a single tall line without trailing blank line.
+    const soloDisplayMath: ParagraphBlock = {
+      kind: 'paragraph',
+      style: {},
+      pagination: {},
+      children: [
+        { kind: 'math', display: 'block', mathml: '<math display="block"><mi>E</mi></math>', fallbackText: 'E = mc^2' },
+      ],
+    };
+    const soloLines = m.measureParagraphLineHeightsPt(soloDisplayMath, 400);
+    expect(soloLines).toHaveLength(1);
+    expect(soloLines[0]!).toBeCloseTo(Math.max(11 * 2.2, 24), 5);
+
+    // Display math surrounded by text breaks cleanly onto its own line.
+    const surroundedDisplayMath: ParagraphBlock = {
+      kind: 'paragraph',
+      style: {},
+      pagination: {},
+      children: [
+        { kind: 'text', text: 'Before ', style: {} },
+        { kind: 'math', display: 'block', mathml: '<math display="block"><mi>E</mi></math>', fallbackText: 'E = mc^2' },
+        { kind: 'text', text: ' After', style: {} },
+      ],
+    };
+    const surroundedLines = m.measureParagraphLineHeightsPt(surroundedDisplayMath, 400);
+    expect(surroundedLines).toHaveLength(3);
+    expect(surroundedLines[0]!).toBeCloseTo(11 * 1.2, 5);
+    expect(surroundedLines[1]!).toBeCloseTo(Math.max(11 * 2.2, 24), 5);
+    expect(surroundedLines[2]!).toBeCloseTo(11 * 1.2, 5);
+  });
+
+  it('measures ruby base text so CJK ruby runs wrap instead of having zero width', () => {
+    const rubyPara: ParagraphBlock = {
+      kind: 'paragraph',
+      style: {},
+      pagination: {},
+      children: Array.from({ length: 6 }, () => ({
+        kind: 'ruby' as const,
+        base: [{ kind: 'text' as const, text: '日本語漢字', style: {} }],
+        annotation: 'にほんごかんじ',
+      })),
+    };
+    const equivalentPlain: ParagraphBlock = {
+      kind: 'paragraph',
+      style: {},
+      pagination: {},
+      children: Array.from({ length: 6 }, () => ({
+        kind: 'text' as const,
+        text: '日本語漢字',
+        style: {},
+      })),
+    };
+    const rubyLines = m.measureParagraphLineHeightsPt(rubyPara, 100);
+    expect(rubyLines.length).toBeGreaterThan(2);
+    expect(m.measureBlockHeightPt(rubyPara, 100)).toBeCloseTo(
+      m.measureBlockHeightPt(equivalentPlain, 100),
+      5,
+    );
+  });
+
+  it('reserves default and explicit dimensions for chart nodes', () => {
+    const defaultChart: ParagraphBlock = {
+      kind: 'paragraph',
+      style: {},
+      pagination: {},
+      children: [
+        {
+          kind: 'chart',
+          chartKind: 'column',
+          categories: ['Q1', 'Q2'],
+          series: [{ name: 'Sales', values: [10, 20] }],
+          alt: 'Sales chart',
+        },
+      ],
+    };
+    expect(m.measureBlockHeightPt(defaultChart, 400)).toBe(220);
+
+    const sizedChart: ParagraphBlock = {
+      kind: 'paragraph',
+      style: {},
+      pagination: {},
+      children: [
+        {
+          kind: 'chart',
+          chartKind: 'line',
+          categories: ['A', 'B'],
+          series: [{ name: 'Metric', values: [1, 2] }],
+          widthPt: 260,
+          heightPt: 180,
+          alt: 'Metric chart',
+        },
+      ],
+    };
+    expect(m.measureBlockHeightPt(sizedChart, 400)).toBe(180);
+
+    // Chart wraps to a new line when preceding text leaves insufficient horizontal room.
+    const textThenChart: ParagraphBlock = {
+      kind: 'paragraph',
+      style: {},
+      pagination: {},
+      children: [
+        { kind: 'text', text: 'Figure 1 shows the quarterly trend: ', style: {} },
+        {
+          kind: 'chart',
+          chartKind: 'bar',
+          categories: ['Q1'],
+          series: [{ name: 'Rev', values: [5] }],
+          alt: 'Quarterly trend',
+        },
+      ],
+    };
+    const chartLines = m.measureParagraphLineHeightsPt(textThenChart, 360);
+    expect(chartLines).toHaveLength(2);
+    expect(chartLines[1]!).toBe(220);
+  });
+
+  it('skips deleted revision runs while still measuring inserted runs', () => {
+    const base = para('Keep this text.');
+    const withDel: ParagraphBlock = {
+      kind: 'paragraph',
+      style: {},
+      pagination: {},
+      children: [
+        { kind: 'text', text: 'Keep this text.', style: {} },
+        {
+          kind: 'text',
+          text: 'Deleted words that would otherwise wrap onto many extra lines. '.repeat(30),
+          style: {},
+          revision: { kind: 'del', author: 'Reviewer' },
+        },
+      ],
+    };
+    expect(m.measureParagraphLineHeightsPt(withDel, 300)).toEqual(
+      m.measureParagraphLineHeightsPt(base, 300),
+    );
+    expect(m.measureBlockHeightPt(withDel, 300)).toBe(m.measureBlockHeightPt(base, 300));
+
+    const withIns: ParagraphBlock = {
+      kind: 'paragraph',
+      style: {},
+      pagination: {},
+      children: [
+        { kind: 'text', text: 'Keep this text. ', style: {} },
+        {
+          kind: 'text',
+          text: 'Inserted words that should wrap onto extra lines. '.repeat(20),
+          style: {},
+          revision: { kind: 'ins', author: 'Author' },
+        },
+      ],
+    };
+    expect(m.measureParagraphLineHeightsPt(withIns, 300).length).toBeGreaterThan(3);
   });
 });

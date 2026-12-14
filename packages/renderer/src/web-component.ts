@@ -2,6 +2,7 @@ import {
   computeDocumentIntegrity,
   parseDocument,
   type OfficeDocumentIR,
+  type RevisionViewMode,
 } from '@office-document-viewer/core';
 
 import type { OdvTheme } from './css.js';
@@ -10,10 +11,11 @@ import { mountDocument, type RenderHandle } from './index.js';
 
 const BaseElement = (typeof HTMLElement !== 'undefined' ? HTMLElement : class {}) as typeof HTMLElement;
 
-const OBSERVED = ['src', 'mode', 'theme', 'show-markup', 'dyslexia'] as const;
+const OBSERVED = ['src', 'mode', 'theme', 'show-markup', 'revision-mode', 'dyslexia'] as const;
 type ObservedAttribute = (typeof OBSERVED)[number];
 
 const VALID_MODES: readonly RenderMode[] = ['reflow', 'page-sheet', 'paginated'];
+const VALID_REVISION_MODES: readonly RevisionViewMode[] = ['final', 'all-markup', 'original'];
 const VALID_THEMES: readonly OdvTheme[] = [
   'light',
   'dark',
@@ -31,6 +33,13 @@ function parseMode(value: string | null): RenderMode {
     return value as RenderMode;
   }
   return 'reflow';
+}
+
+function parseRevisionMode(value: string | null): RevisionViewMode | undefined {
+  if (value !== null && (VALID_REVISION_MODES as readonly string[]).includes(value)) {
+    return value as RevisionViewMode;
+  }
+  return undefined;
 }
 
 function parseTheme(value: string | null): OdvTheme {
@@ -102,7 +111,13 @@ export class OfficeDocumentViewerElement extends BaseElement {
       }
       return;
     }
-    if (name === 'mode' || name === 'theme' || name === 'show-markup' || name === 'dyslexia') {
+    if (
+      name === 'mode' ||
+      name === 'theme' ||
+      name === 'show-markup' ||
+      name === 'revision-mode' ||
+      name === 'dyslexia'
+    ) {
       this.syncDisplayAndMaybeRemount();
     }
   }
@@ -172,10 +187,12 @@ export class OfficeDocumentViewerElement extends BaseElement {
 
   private buildRenderOptions(): RenderOptions {
     const theme = parseTheme(this.getAttribute('theme'));
+    const revisionMode = parseRevisionMode(this.getAttribute('revision-mode'));
     return {
       mode: parseMode(this.getAttribute('mode')),
       theme,
       showMarkup: isTruthyAttr(this.getAttribute('show-markup')),
+      ...(revisionMode !== undefined ? { revisionMode } : {}),
     };
   }
 

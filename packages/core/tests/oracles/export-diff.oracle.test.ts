@@ -366,6 +366,120 @@ describe('exportDocumentToMarkdown unit', () => {
     expect(marked).toContain('~~old~~');
     expect(marked).toContain('<ins>new</ins>');
   });
+
+  it('supports 3-mode revisionMode: final, all-markup, and original', () => {
+    const doc = flowFromBlocks(
+      [
+        {
+          kind: 'paragraph',
+          style: {},
+          pagination: {},
+          children: [
+            { kind: 'text', text: 'Keep ', style: {} },
+            { kind: 'text', text: 'removed', style: {}, revision: { kind: 'del', author: 'Alice' } },
+            { kind: 'text', text: 'added', style: {}, revision: { kind: 'ins', author: 'Bob' } },
+            { kind: 'text', text: ' end.', style: {} },
+          ],
+        },
+        {
+          kind: 'table',
+          columnWidthsPt: [100, 100],
+          rows: [
+            {
+              isHeader: true,
+              cantSplit: false,
+              cells: [
+                { colSpan: 1, rowSpan: 1, blocks: [para('Col A')] },
+                { colSpan: 1, rowSpan: 1, blocks: [para('Col B')] },
+              ],
+            },
+            {
+              isHeader: false,
+              cantSplit: false,
+              revision: { kind: 'del' },
+              cells: [
+                { colSpan: 1, rowSpan: 1, blocks: [para('DeletedRow')] },
+                { colSpan: 1, rowSpan: 1, blocks: [para('OldVal')] },
+              ],
+            },
+            {
+              isHeader: false,
+              cantSplit: false,
+              revision: { kind: 'ins' },
+              cells: [
+                { colSpan: 1, rowSpan: 1, blocks: [para('InsertedRow')] },
+                { colSpan: 1, rowSpan: 1, blocks: [para('NewVal')] },
+              ],
+            },
+            {
+              isHeader: false,
+              cantSplit: false,
+              cells: [
+                {
+                  colSpan: 1,
+                  rowSpan: 1,
+                  blocks: [
+                    {
+                      kind: 'paragraph',
+                      style: {},
+                      pagination: {},
+                      children: [
+                        { kind: 'text', text: 'CellOld', style: {}, revision: { kind: 'del' } },
+                        { kind: 'text', text: 'CellNew', style: {}, revision: { kind: 'ins' } },
+                      ],
+                    },
+                  ],
+                },
+                { colSpan: 1, rowSpan: 1, blocks: [para('PlainCell')] },
+              ],
+            },
+          ],
+        },
+      ],
+      {
+        comments: {
+          c1: { id: 'c1', author: 'Reviewer', text: 'Check phrasing' },
+        },
+      },
+    );
+
+    const finalMd = exportDocumentToMarkdown(doc, { revisionMode: 'final' });
+    expect(finalMd).toContain('Keep added end.');
+    expect(finalMd).not.toContain('removed');
+    expect(finalMd).not.toContain('~~');
+    expect(finalMd).not.toContain('<ins>');
+    expect(finalMd).not.toContain('## Comments');
+    expect(finalMd).not.toContain('Check phrasing');
+    expect(finalMd).not.toContain('DeletedRow');
+    expect(finalMd).toContain('InsertedRow');
+    expect(finalMd).toContain('CellNew');
+    expect(finalMd).not.toContain('CellOld');
+
+    const markupMd = exportDocumentToMarkdown(doc, { revisionMode: 'all-markup' });
+    expect(markupMd).toContain('Keep ~~removed~~<ins>added</ins> end.');
+    expect(markupMd).toContain('## Comments');
+    expect(markupMd).toContain('Check phrasing');
+    expect(markupMd).toContain('DeletedRow');
+    expect(markupMd).toContain('InsertedRow');
+    expect(markupMd).toContain('~~CellOld~~<ins>CellNew</ins>');
+
+    const originalMd = exportDocumentToMarkdown(doc, { revisionMode: 'original' });
+    expect(originalMd).toContain('Keep removed end.');
+    expect(originalMd).not.toContain('added');
+    expect(originalMd).not.toContain('~~');
+    expect(originalMd).not.toContain('<ins>');
+    expect(originalMd).not.toContain('## Comments');
+    expect(originalMd).not.toContain('Check phrasing');
+    expect(originalMd).toContain('DeletedRow');
+    expect(originalMd).not.toContain('InsertedRow');
+    expect(originalMd).toContain('CellOld');
+    expect(originalMd).not.toContain('CellNew');
+
+    // Explicit revisionMode takes precedence over showMarkup.
+    expect(exportDocumentToMarkdown(doc, { showMarkup: true, revisionMode: 'original' })).toBe(originalMd);
+    expect(exportDocumentToMarkdown(doc, { showMarkup: true, revisionMode: 'final' })).toBe(finalMd);
+    expect(exportDocumentToMarkdown(doc, { showMarkup: false, revisionMode: 'all-markup' })).toBe(markupMd);
+  });
 });
 
 describe('corpus smoke — export & diff', () => {

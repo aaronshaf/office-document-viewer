@@ -146,7 +146,10 @@ function renderInlineNodes(nodes: readonly InlineNode[], ctx: RenderContext): st
 function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
   switch (node.kind) {
     case 'text': {
-      if (node.revision?.kind === 'del' && !ctx.showMarkup) {
+      if (node.revision?.kind === 'del' && ctx.revisionMode === 'final') {
+        return '';
+      }
+      if (node.revision?.kind === 'ins' && ctx.revisionMode === 'original') {
         return '';
       }
       const css = runStyleCss(node.style, ctx.fonts, ctx);

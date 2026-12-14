@@ -13,9 +13,16 @@ import { fileURLToPath } from 'node:url';
 import { strToU8, zipSync } from 'fflate';
 
 import {
+  clampBorderEighths,
   collectIRViolations,
   computeDocumentIntegrity,
+  exportDocumentToMarkdown,
+  isValidPartName,
   parseDocument,
+  parseOnOffToken,
+  parseToggleAttr,
+  parseXml,
+  partNamesEquivalent,
   readArchive,
   type BlockNode,
   type FlowDocumentIR,
@@ -847,6 +854,8 @@ const UCL_THESIS_DOCX = join(REPO_ROOT, 'tools/validation/corpus/academic/ucl-th
 const IEEE_ACCESS_DOCX = join(REPO_ROOT, 'tools/validation/corpus/academic/ieee-access-template.docx');
 const OFFICEDOWN_THESIS_DOCX = join(REPO_ROOT, 'tools/validation/corpus/academic/officedown-bookdown-thesis.docx');
 const NTU_DISSERTATION_DOCX = join(REPO_ROOT, 'tools/validation/corpus/academic/ntu-dissertation-bilingual.docx');
+const FACTS_T21_DOCX = join(REPO_ROOT, 'tools/validation/vendor/office-format-facts/corpus/docx/t21-revisions-comments.docx');
+const FACTS_T21_ODT = join(REPO_ROOT, 'tools/validation/vendor/office-format-facts/corpus/odt/t21-revisions-comments.odt');
 
 const MC_VML_DOC_ATTRS =
   ' xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:v="urn:schemas-microsoft-com:vml"';
@@ -2179,6 +2188,258 @@ function clauseRendererXssVirtual(assert: Assert): void {
   assertIrSound(doc, assert, 'renderer XSS/virtual');
 }
 
+function clauseBorderClamp(assert: Assert): void {
+  assert('clampBorderEighths(0) -> 0', clampBorderEighths(0) === 0);
+  assert('clampBorderEighths(1) -> 2 (0.25pt)', clampBorderEighths(1) === 2);
+  assert('clampBorderEighths(120) -> 96 (12pt)', clampBorderEighths(120) === 96);
+
+  const paraBody = paragraph(
+    'Clamped paragraph borders',
+    '<w:pBdr>' +
+      '<w:top w:val="single" w:sz="0" w:space="0" w:color="000000"/>' +
+      '<w:left w:val="single" w:sz="1" w:space="0" w:color="000000"/>' +
+      '<w:bottom w:val="single" w:sz="120" w:space="0" w:color="000000"/>' +
+      '<w:right w:val="single" w:sz="8" w:space="0" w:color="000000"/>' +
+      '</w:pBdr>',
+  );
+  const tblBody =
+    '<w:tbl><w:tblPr>' +
+    '<w:tblBorders>' +
+    '<w:top w:val="single" w:sz="0" w:space="0" w:color="000000"/>' +
+    '<w:left w:val="single" w:sz="1" w:space="0" w:color="000000"/>' +
+    '<w:bottom w:val="single" w:sz="120" w:space="0" w:color="000000"/>' +
+    '</w:tblBorders></w:tblPr>' +
+    '<w:tblGrid><w:gridCol w:w="4320"/></w:tblGrid>' +
+    `<w:tr><w:tc><w:tcPr>` +
+    '<w:tcBorders>' +
+    '<w:top w:val="single" w:sz="0" w:space="0" w:color="000000"/>' +
+    '<w:left w:val="single" w:sz="1" w:space="0" w:color="000000"/>' +
+    '<w:bottom w:val="single" w:sz="120" w:space="0" w:color="000000"/>' +
+    '</w:tcBorders></w:tcPr>' +
+    `${paragraph('Clamped cell borders')}</w:tc></w:tr></w:tbl>`;
+
+  const doc = parseFlow(buildDocxFixture(paraBody + tblBody));
+  const p = firstParagraph(doc, headerOf('Clamped paragraph borders'));
+  assert('paragraph border sz=0 -> 0pt', near(p?.style.borders?.top?.widthPt, 0, 1e-6), `got ${p?.style.borders?.top?.widthPt}`);
+  assert('paragraph border sz=1 -> 0.25pt (2 eighths)', near(p?.style.borders?.left?.widthPt, 0.25, 1e-6), `got ${p?.style.borders?.left?.widthPt}`);
+  assert('paragraph border sz=120 -> 12pt (96 eighths)', near(p?.style.borders?.bottom?.widthPt, 12, 1e-6), `got ${p?.style.borders?.bottom?.widthPt}`);
+  assert('paragraph border sz=8 -> 1pt', near(p?.style.borders?.right?.widthPt, 1, 1e-6), `got ${p?.style.borders?.right?.widthPt}`);
+
+  const tbl = bodyBlocks(doc).find((b): b is TableBlock => b.kind === 'table');
+  const cellBorders = tbl?.rows[0]?.cells[0]?.borders;
+  assert('table cell border sz=0 -> 0pt', near(cellBorders?.top?.widthPt, 0, 1e-6), `got ${cellBorders?.top?.widthPt}`);
+  assert('table cell border sz=1 -> 0.25pt (2 eighths)', near(cellBorders?.left?.widthPt, 0.25, 1e-6), `got ${cellBorders?.left?.widthPt}`);
+  assert('table cell border sz=120 -> 12pt (96 eighths)', near(cellBorders?.bottom?.widthPt, 12, 1e-6), `got ${cellBorders?.bottom?.widthPt}`);
+
+  const html = renderDocumentToHtml(doc, { mode: 'page-sheet' }).html;
+  assert('rendered HTML reflects clamped 0.25pt and 12pt border widths', html.includes('0.25pt') && html.includes('12pt'));
+  const md = exportDocumentToMarkdown(doc);
+  assert('markdown export preserves bordered text', md.includes('Clamped paragraph borders') && md.includes('Clamped cell borders'));
+  assertIrSound(doc, assert, 'border clamp');
+}
+
+function clauseOnOffLexical(assert: Assert): void {
+  assert('parseOnOffToken 1/true/on -> true', parseOnOffToken('1') === true && parseOnOffToken('true') === true && parseOnOffToken('on') === true);
+  assert('parseOnOffToken 0/false/off -> false', parseOnOffToken('0') === false && parseOnOffToken('false') === false && parseOnOffToken('off') === false);
+  assert('parseOnOffToken invalid "maybe" -> null', parseOnOffToken('maybe') === null);
+
+  const toggle = (attr: string) =>
+    parseToggleAttr(parseXml(`<w:b xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"${attr}/>`));
+  assert('parseToggleAttr bare element -> on', toggle('') === 'on');
+  assert('parseToggleAttr 1/true/on -> on', toggle(' w:val="1"') === 'on' && toggle(' w:val="true"') === 'on' && toggle(' w:val="on"') === 'on');
+  assert('parseToggleAttr 0/false/off -> off', toggle(' w:val="0"') === 'off' && toggle(' w:val="false"') === 'off' && toggle(' w:val="off"') === 'off');
+  assert('parseToggleAttr invalid "maybe" -> inherit', toggle(' w:val="maybe"') === 'inherit');
+
+  const styles = wrapStyles(`
+    <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+    <w:style w:type="paragraph" w:styleId="BoldStyle"><w:name w:val="BoldStyle"/><w:rPr><w:b/></w:rPr></w:style>
+  `);
+  const body =
+    '<w:p><w:r><w:rPr><w:b w:val="1"/></w:rPr><w:t>On1</w:t></w:r></w:p>' +
+    '<w:p><w:r><w:rPr><w:b w:val="true"/></w:rPr><w:t>OnTrue</w:t></w:r></w:p>' +
+    '<w:p><w:r><w:rPr><w:b w:val="on"/></w:rPr><w:t>OnWord</w:t></w:r></w:p>' +
+    '<w:p><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>Off0</w:t></w:r></w:p>' +
+    '<w:p><w:r><w:rPr><w:b w:val="false"/></w:rPr><w:t>OffFalse</w:t></w:r></w:p>' +
+    '<w:p><w:r><w:rPr><w:b w:val="off"/></w:rPr><w:t>OffWord</w:t></w:r></w:p>' +
+    '<w:p><w:r><w:rPr><w:b w:val="maybe"/></w:rPr><w:t>MaybeNormal</w:t></w:r></w:p>' +
+    '<w:p><w:pPr><w:pStyle w:val="BoldStyle"/></w:pPr><w:r><w:rPr><w:b w:val="false"/></w:rPr><w:t>BoldOff</w:t></w:r></w:p>' +
+    '<w:p><w:pPr><w:pStyle w:val="BoldStyle"/></w:pPr><w:r><w:rPr><w:b w:val="maybe"/></w:rPr><w:t>MaybeBold</w:t></w:r></w:p>';
+
+  const doc = parseFlow(buildDocxFixture(body, { 'word/styles.xml': styles }));
+  assert('w:b 1/true/on enable bold', runNamed(doc, 'On1')?.style.bold === true && runNamed(doc, 'OnTrue')?.style.bold === true && runNamed(doc, 'OnWord')?.style.bold === true);
+  assert('w:b 0/false/off disable bold', !runNamed(doc, 'Off0')?.style.bold && !runNamed(doc, 'OffFalse')?.style.bold && !runNamed(doc, 'OffWord')?.style.bold);
+  assert('w:b="maybe" on Normal inherits non-bold', !runNamed(doc, 'MaybeNormal')?.style.bold);
+  assert('w:b="false" overrides BoldStyle', !runNamed(doc, 'BoldOff')?.style.bold);
+  assert('w:b="maybe" on BoldStyle inherits bold', runNamed(doc, 'MaybeBold')?.style.bold === true);
+
+  const html = renderDocumentToHtml(doc, { mode: 'reflow' }).html;
+  assert('HTML renders bold runs', html.includes('OnTrue') && html.includes('MaybeBold'));
+  const md = exportDocumentToMarkdown(doc);
+  assert('Markdown marks bold runs', md.includes('**On1**') && md.includes('**MaybeBold**'));
+  assertIrSound(doc, assert, 'ST_OnOff lexical space');
+}
+
+function clauseOpcPartName(assert: Assert): void {
+  assert('valid part names accepted', isValidPartName('/word/document.xml') && isValidPartName('/[Content_Types].xml') && isValidPartName('/a'));
+  assert('missing leading slash rejected', !isValidPartName('word/document.xml'));
+  assert('empty segment (//) rejected', !isValidPartName('/word//document.xml'));
+  assert('trailing slash rejected', !isValidPartName('/word/') && !isValidPartName('/'));
+  assert('dot and dot-dot segments rejected', !isValidPartName('/word/./document.xml') && !isValidPartName('/word/../document.xml'));
+  assert('empty string rejected', !isValidPartName(''));
+  assert('ASCII case-insensitive equivalence holds', partNamesEquivalent('/word/document.xml', '/WORD/Document.XML'));
+  assert('distinct part names not equivalent', !partNamesEquivalent('/word/styles.xml', '/word/numbering.xml'));
+
+  const doc = parseFlow(buildDocxFixture(paragraph('OPC part-name check')));
+  assert('HTML renders OPC fixture', renderDocumentToHtml(doc, { mode: 'reflow' }).html.includes('OPC part-name check'));
+  assert('Markdown exports OPC fixture', exportDocumentToMarkdown(doc).includes('OPC part-name check'));
+  assertIrSound(doc, assert, 'OPC part names');
+}
+
+function clauseRevisionModes(assert: Assert): void {
+  const para =
+    '<w:p>' +
+    '<w:r><w:t xml:space="preserve">Keep </w:t></w:r>' +
+    '<w:del w:id="1" w:author="Editor"><w:r><w:delText xml:space="preserve">OldRun </w:delText></w:r></w:del>' +
+    '<w:ins w:id="2" w:author="Editor"><w:r><w:t>NewRun</w:t></w:r></w:ins>' +
+    '</w:p>';
+  const tbl =
+    '<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4320"/></w:tblGrid>' +
+    `<w:tr><w:tc>${paragraph('PlainRow')}</w:tc></w:tr>` +
+    `<w:tr><w:trPr><w:ins w:id="3" w:author="Editor"/></w:trPr><w:tc>${paragraph('InsRow')}</w:tc></w:tr>` +
+    `<w:tr><w:trPr><w:del w:id="4" w:author="Editor"/></w:trPr><w:tc>${paragraph('DelRow')}</w:tc></w:tr>` +
+    '</w:tbl>';
+
+  const doc = parseFlow(buildDocxFixture(para + tbl));
+
+  const htmlFinal = renderDocumentToHtml(doc, { mode: 'page-sheet', revisionMode: 'final' }).html;
+  const htmlOriginal = renderDocumentToHtml(doc, { mode: 'page-sheet', revisionMode: 'original' }).html;
+  const htmlAll = renderDocumentToHtml(doc, { mode: 'page-sheet', revisionMode: 'all-markup' }).html;
+
+  assert(
+    'HTML final: keeps plain+ins runs & rows, drops del runs & rows',
+    htmlFinal.includes('Keep') &&
+      htmlFinal.includes('NewRun') &&
+      !htmlFinal.includes('OldRun') &&
+      htmlFinal.includes('PlainRow') &&
+      htmlFinal.includes('InsRow') &&
+      !htmlFinal.includes('DelRow'),
+  );
+  assert(
+    'HTML original: keeps plain+del runs & rows, drops ins runs & rows',
+    htmlOriginal.includes('Keep') &&
+      htmlOriginal.includes('OldRun') &&
+      !htmlOriginal.includes('NewRun') &&
+      htmlOriginal.includes('PlainRow') &&
+      htmlOriginal.includes('DelRow') &&
+      !htmlOriginal.includes('InsRow'),
+  );
+  assert(
+    'HTML all-markup: renders all runs & rows with ins/del tags',
+    htmlAll.includes('Keep') &&
+      htmlAll.includes('OldRun') &&
+      htmlAll.includes('NewRun') &&
+      htmlAll.includes('PlainRow') &&
+      htmlAll.includes('InsRow') &&
+      htmlAll.includes('DelRow') &&
+      htmlAll.includes('<ins') &&
+      htmlAll.includes('<del'),
+  );
+
+  const mdFinal = exportDocumentToMarkdown(doc, { revisionMode: 'final' });
+  const mdOriginal = exportDocumentToMarkdown(doc, { revisionMode: 'original' });
+  const mdAll = exportDocumentToMarkdown(doc, { revisionMode: 'all-markup' });
+
+  assert(
+    'Markdown final: keeps plain+ins runs & rows, drops del runs & rows',
+    mdFinal.includes('Keep') &&
+      mdFinal.includes('NewRun') &&
+      !mdFinal.includes('OldRun') &&
+      mdFinal.includes('PlainRow') &&
+      mdFinal.includes('InsRow') &&
+      !mdFinal.includes('DelRow'),
+  );
+  assert(
+    'Markdown original: keeps plain+del runs & rows, drops ins runs & rows',
+    mdOriginal.includes('Keep') &&
+      mdOriginal.includes('OldRun') &&
+      !mdOriginal.includes('NewRun') &&
+      mdOriginal.includes('PlainRow') &&
+      mdOriginal.includes('DelRow') &&
+      !mdOriginal.includes('InsRow'),
+  );
+  assert(
+    'Markdown all-markup: marks ~~del~~ and <ins>ins</ins> and retains all table rows',
+    mdAll.includes('~~OldRun ~~') &&
+      mdAll.includes('<ins>NewRun</ins>') &&
+      mdAll.includes('PlainRow') &&
+      mdAll.includes('InsRow') &&
+      mdAll.includes('DelRow'),
+  );
+  assertIrSound(doc, assert, 'revision modes');
+}
+
+function clauseOdfTrackAnnot(assert: Assert): void {
+  const docx = parseFlow(new Uint8Array(readFileSync(FACTS_T21_DOCX)));
+  const odt = parseFlow(new Uint8Array(readFileSync(FACTS_T21_ODT)));
+
+  assert('ODT parses as odt format', odt.format === 'odt');
+  assertIrSound(docx, assert, 't21 docx');
+  assertIrSound(odt, assert, 't21 odt');
+
+  const extractRevs = (doc: FlowDocumentIR) =>
+    textRuns(doc).map((r) => `${r.revision?.kind ?? 'plain'}:${r.revision?.author ?? ''}:${r.text}`);
+  const docxRevs = extractRevs(docx);
+  const odtRevs = extractRevs(odt);
+  assert('ODT tracked-changes runs match DOCX parity', JSON.stringify(odtRevs) === JSON.stringify(docxRevs), `${JSON.stringify(odtRevs)} vs ${JSON.stringify(docxRevs)}`);
+  assert('ODT has del ("old ") and ins ("new") runs', odtRevs.includes('del:Reviewer:old ') && odtRevs.includes('ins:Reviewer:new'));
+
+  const docxComments = Object.values(docx.comments ?? {});
+  const odtComments = Object.values(odt.comments ?? {});
+  assert(
+    'ODT office:annotation comment matches DOCX comments.xml',
+    odtComments.length === 1 &&
+      docxComments.length === 1 &&
+      odtComments[0]?.author === docxComments[0]?.author &&
+      odtComments[0]?.text === docxComments[0]?.text,
+    `odt=${JSON.stringify(odtComments[0])} docx=${JSON.stringify(docxComments[0])}`,
+  );
+
+  for (const revisionMode of ['final', 'original', 'all-markup'] as const) {
+    const htmlDocx = renderDocumentToHtml(docx, { mode: 'page-sheet', revisionMode }).html;
+    const htmlOdt = renderDocumentToHtml(odt, { mode: 'page-sheet', revisionMode }).html;
+    const bodyParaText = (s: string) =>
+      (/<p[^>]*>([\s\S]*?)<\/p>/.exec(s)?.[1] ?? '')
+        .replace(/<sup[^>]*class="odv-comment-ref-wrap"[^>]*>[\s\S]*?<\/sup>/g, '')
+        .replace(/<[^>]+>/g, '');
+    assert(
+      `HTML ${revisionMode} body text matches across DOCX and ODT`,
+      bodyParaText(htmlOdt) === bodyParaText(htmlDocx),
+      `odt=${JSON.stringify(bodyParaText(htmlOdt))} docx=${JSON.stringify(bodyParaText(htmlDocx))}`,
+    );
+    if (revisionMode === 'all-markup') {
+      assert(
+        'HTML all-markup renders ins, del, and comment badge for both DOCX and ODT',
+        htmlOdt.includes('<del') &&
+          htmlOdt.includes('<ins') &&
+          htmlOdt.includes('odv-comment-ref-wrap') &&
+          htmlDocx.includes('<del') &&
+          htmlDocx.includes('<ins') &&
+          htmlDocx.includes('odv-comment-ref-wrap'),
+      );
+    }
+
+    const mdDocx = exportDocumentToMarkdown(docx, { revisionMode });
+    const mdOdt = exportDocumentToMarkdown(odt, { revisionMode });
+    // Normalize optional trailing UTC `Z` in fixture comment timestamps (DOCX `...00Z` vs ODT `...00`).
+    const normDateZ = (s: string) => s.replace(/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})Z\)/g, '$1)');
+    assert(
+      `Markdown ${revisionMode} matches across DOCX and ODT`,
+      normDateZ(mdOdt) === normDateZ(mdDocx),
+      `odt=${JSON.stringify(mdOdt)} docx=${JSON.stringify(mdDocx)}`,
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
@@ -2303,6 +2564,36 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
     specRef: 'ODV renderer hardening',
     title: 'End-to-end XSS invariance, odv-page content-visibility, OfficeDocumentViewerElement export',
     run: clauseRendererXssVirtual,
+  },
+  {
+    id: 'WML-§17.3.4.BorderClamp',
+    specRef: 'ECMA-376 Part 1 §17.3.4',
+    title: 'w:sz eighth-point clamping (0->0pt, 1->0.25pt, 120->12pt) on paragraph and table borders',
+    run: clauseBorderClamp,
+  },
+  {
+    id: 'WML-§17.17.4.OnOff',
+    specRef: 'ECMA-376 Part 1 §17.17.4 / §22.9.2.13',
+    title: 'Strict ST_OnOff lexical space (1/true/on, 0/false/off, invalid token rejected as null/inherit)',
+    run: clauseOnOffLexical,
+  },
+  {
+    id: 'OPC-Part2-§9.1.1.1',
+    specRef: 'ECMA-376 Part 2 §9.1.1.1',
+    title: 'OPC isValidPartName validation and ASCII case-insensitive partNamesEquivalent',
+    run: clauseOpcPartName,
+  },
+  {
+    id: 'WML-§17.13.RevModes',
+    specRef: 'ECMA-376 Part 1 §17.13',
+    title: '3-mode tracked-change rendering (final, original, all-markup) in HTML and Markdown for runs and table rows',
+    run: clauseRevisionModes,
+  },
+  {
+    id: 'ODF-§5.5.TrackAnnot',
+    specRef: 'ODF 1.3 Part 3 §5.5 & §14.1',
+    title: 'ODF tracked-changes (deletion/insertion) and office:annotation comments matching DOCX parity',
+    run: clauseOdfTrackAnnot,
   },
 ];
 

@@ -62,10 +62,14 @@ export interface VisualStructure {
 export interface VisualRow {
   readonly label: string;
   readonly odvPages: number;
+  /** Pages carrying content (`page.blocks.length > 0`), excluding automatic recto `oddPage` blank verso pages. */
+  readonly odvContentPages: number;
   /** `null` when LibreOffice could not produce a page count for this document. */
   readonly loPages: number | null;
   /** `odvPages - loPages`; `null` when there is no LibreOffice count. */
   readonly pageDelta: number | null;
+  /** `Math.abs(odvContentPages - loPages)`; `null` when there is no LibreOffice count. */
+  readonly contentPageDelta: number | null;
   /** `null` when there is no LibreOffice count. */
   readonly pageMatch: boolean | null;
   readonly structure: VisualStructure;
@@ -136,8 +140,11 @@ export function visualInvariantFailures(rows: readonly VisualRow[]): string[] {
     if (!Number.isInteger(r.odvPages) || r.odvPages < 1) {
       failures.push(`${r.label}: ODV page count ${r.odvPages} must be an integer >= 1`);
     }
+    if (!Number.isInteger(r.odvContentPages) || r.odvContentPages < 0 || r.odvContentPages > r.odvPages) {
+      failures.push(`${r.label}: odvContentPages ${r.odvContentPages} must be an integer in [0, ${r.odvPages}]`);
+    }
     if (r.loPages === null) {
-      if (r.pageDelta !== null || r.pageMatch !== null) {
+      if (r.pageDelta !== null || r.contentPageDelta !== null || r.pageMatch !== null) {
         failures.push(`${r.label}: delta/match must be null when LibreOffice has no page count`);
       }
       if (r.note === undefined) {
@@ -146,6 +153,9 @@ export function visualInvariantFailures(rows: readonly VisualRow[]): string[] {
     } else {
       if (r.pageDelta !== r.odvPages - r.loPages) {
         failures.push(`${r.label}: pageDelta ${r.pageDelta} != odvPages - loPages`);
+      }
+      if (r.contentPageDelta !== Math.abs(r.odvContentPages - r.loPages)) {
+        failures.push(`${r.label}: contentPageDelta ${r.contentPageDelta} != |odvContentPages - loPages|`);
       }
       if (r.pageMatch !== (r.pageDelta === 0)) {
         failures.push(`${r.label}: pageMatch disagrees with pageDelta`);
@@ -181,7 +191,9 @@ export function renderVisualReportHtml(rows: readonly VisualRow[], tools: Visual
       (r) => `<tr>
         <td><code>${escapeHtml(r.label)}</code></td>
         <td class="num">${r.odvPages}</td>
+        <td class="num">${r.odvContentPages}</td>
         <td class="num">${r.loPages === null ? 'n/a' : r.loPages}</td>
+        <td class="num">${r.contentPageDelta === null ? 'n/a' : r.contentPageDelta}</td>
         <td>${badge(r)}</td>
         <td class="num">${r.structure.words}</td>
         <td class="num">${r.structure.headings}</td>
@@ -201,7 +213,7 @@ export function renderVisualReportHtml(rows: readonly VisualRow[], tools: Visual
       const note = r.note !== undefined ? `<p class="note">${escapeHtml(r.note)}</p>` : '';
       return `<section>
         <h2><code>${escapeHtml(r.label)}</code></h2>
-        <p>ODV <strong>${r.odvPages}</strong> page(s) · LibreOffice <strong>${r.loPages === null ? 'n/a' : r.loPages}</strong> · ${badge(r)}</p>
+        <p>ODV <strong>${r.odvPages}</strong> page(s) (<strong>${r.odvContentPages}</strong> content) · LibreOffice <strong>${r.loPages === null ? 'n/a' : r.loPages}</strong> · content |Δ| <strong>${r.contentPageDelta === null ? 'n/a' : r.contentPageDelta}</strong> · ${badge(r)}</p>
         ${note}
         <figure>${preview}<figcaption>LibreOffice page 1</figcaption></figure>
       </section>`;
@@ -237,7 +249,7 @@ export function renderVisualReportHtml(rows: readonly VisualRow[], tools: Visual
 <p class="muted">${toolLine}</p>
 <p>${summary.measured} of ${summary.total} measured · ${summary.pageMatches} page-count matches · ${summary.pageMismatches} mismatches · mean |Δ| ${summary.meanAbsPageDelta ?? 'n/a'} · max |Δ| ${summary.maxAbsPageDelta ?? 'n/a'}</p>
 <table>
-  <thead><tr><th>Document</th><th class="num">ODV pages</th><th class="num">LO pages</th><th>Match</th><th class="num">Words</th><th class="num">Headings</th><th class="num">Tables</th><th class="num">Figures</th><th class="num">Equations</th></tr></thead>
+  <thead><tr><th>Document</th><th class="num">ODV pages</th><th class="num">ODV content pages</th><th class="num">LO pages</th><th class="num">Content |Δ|</th><th>Match</th><th class="num">Words</th><th class="num">Headings</th><th class="num">Tables</th><th class="num">Figures</th><th class="num">Equations</th></tr></thead>
   <tbody>
 ${tableRows}
   </tbody>
@@ -332,7 +344,9 @@ function measureDocument(label: string, tools: VisualTools): VisualRow {
   const doc = parseDocument(bytes);
   if (doc.kind !== 'flow') throw new Error(`${label}: visual parity expects a flow document, got ${doc.kind}`);
 
-  const odvPages = paginateDocument(doc, createHeuristicMeasureAdapter()).pages.length;
+  const paginated = paginateDocument(doc, createHeuristicMeasureAdapter());
+  const odvPages = paginated.pages.length;
+  const odvContentPages = paginated.pages.filter((page) => page.blocks.length > 0).length;
   const integrity = computeDocumentIntegrity(doc);
   const structure: VisualStructure = {
     headings: integrity.counts.headings,
@@ -342,11 +356,12 @@ function measureDocument(label: string, tools: VisualTools): VisualRow {
     words: integrity.wordCount,
   };
 
-  const base = { label, odvPages, structure };
+  const base = { label, odvPages, odvContentPages, structure };
   const withoutLo = (note: string): VisualRow => ({
     ...base,
     loPages: null,
     pageDelta: null,
+    contentPageDelta: null,
     pageMatch: null,
     note,
     hasPreview: false,
@@ -368,6 +383,7 @@ function measureDocument(label: string, tools: VisualTools): VisualRow {
 
   const preview = tools.pdftoppm ? firstPagePreview(pdf.pdfPath) : undefined;
   const pageDelta = odvPages - loPages;
+  const contentPageDelta = Math.abs(odvContentPages - loPages);
   const notes: string[] = [];
   if (!tools.pdftoppm) notes.push('pdftoppm not installed: no page preview');
   if (pdf.cached) notes.push('LibreOffice PDF from cache');
@@ -376,6 +392,7 @@ function measureDocument(label: string, tools: VisualTools): VisualRow {
     ...base,
     loPages,
     pageDelta,
+    contentPageDelta,
     pageMatch: pageDelta === 0,
     hasPreview: preview !== undefined,
     ...(preview !== undefined ? { previewPngBase64: preview } : {}),
@@ -406,8 +423,8 @@ export function main(): number {
   const result = runVisualParity();
   for (const r of result.rows) {
     console.log(
-      `VISUAL\t${r.label}\todvPages=${r.odvPages}\tloPages=${r.loPages ?? 'null'}\t` +
-        `delta=${r.pageDelta ?? 'null'}\twords=${r.structure.words}\theadings=${r.structure.headings}\t` +
+      `VISUAL\t${r.label}\todvPages=${r.odvPages}\todvContentPages=${r.odvContentPages}\tloPages=${r.loPages ?? 'null'}\t` +
+        `delta=${r.pageDelta ?? 'null'}\tcontentDelta=${r.contentPageDelta ?? 'null'}\twords=${r.structure.words}\theadings=${r.structure.headings}\t` +
         `tables=${r.structure.tables}\tfigures=${r.structure.figures}\tequations=${r.structure.equations}` +
         (r.note !== undefined ? `\tNOTE=${r.note}` : ''),
     );

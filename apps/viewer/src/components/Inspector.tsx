@@ -5,6 +5,7 @@ import {
   type Diagnostic,
   type DocumentIntegrityReport,
   type OfficeDocumentIR,
+  type RevisionViewMode,
 } from '@office-document-viewer/core';
 import { buildFontPlan } from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
@@ -39,7 +40,9 @@ export interface InspectorProps {
   readonly documentTitle?: string;
   /** Precomputed integrity report; computed from `doc` when omitted. */
   readonly integrity?: DocumentIntegrityReport;
-  /** When true, tracked revisions appear in Markdown export. */
+  /** Active revision view used for Markdown export (`final`, `all-markup`, or `original`). */
+  readonly revisionMode?: RevisionViewMode;
+  /** When true, tracked revisions appear in Markdown export (superseded by `revisionMode`). */
   readonly showMarkup?: boolean;
 }
 
@@ -199,8 +202,11 @@ export function Inspector({
   doc,
   documentTitle,
   integrity: providedIntegrity,
+  revisionMode,
   showMarkup = false,
 }: InspectorProps) {
+  const effectiveRevisionMode: RevisionViewMode =
+    revisionMode ?? (showMarkup ? 'all-markup' : 'final');
   const fontPlan = [...buildFontPlan(doc)].sort((a, b) =>
     a.requestedName.localeCompare(b.requestedName),
   );
@@ -216,8 +222,12 @@ export function Inspector({
   const [copyAnnounced, setCopyAnnounced] = useState('');
 
   const markdownForExport = useMemo(
-    () => exportDocumentToMarkdown(doc, { showMarkup, includeFrontmatter: true }),
-    [doc, showMarkup],
+    () =>
+      exportDocumentToMarkdown(doc, {
+        revisionMode: effectiveRevisionMode,
+        includeFrontmatter: true,
+      }),
+    [doc, effectiveRevisionMode],
   );
 
   const downloadIntegrityJson = useCallback(() => {

@@ -88,9 +88,9 @@ describe('visual & page-count parity report', () => {
 
   it('summarises matches, mismatches and absolute deltas, ignoring rows without a LibreOffice count', () => {
     const rows: VisualRow[] = [
-      { label: 'a.docx', odvPages: 10, loPages: 10, pageDelta: 0, pageMatch: true, structure, hasPreview: false },
-      { label: 'b.docx', odvPages: 7, loPages: 9, pageDelta: -2, pageMatch: false, structure, hasPreview: false },
-      { label: 'c.docx', odvPages: 3, loPages: null, pageDelta: null, pageMatch: null, structure, hasPreview: false, note: 'soffice not installed' },
+      { label: 'a.docx', odvPages: 10, odvContentPages: 10, loPages: 10, pageDelta: 0, contentPageDelta: 0, pageMatch: true, structure, hasPreview: false },
+      { label: 'b.docx', odvPages: 7, odvContentPages: 7, loPages: 9, pageDelta: -2, contentPageDelta: 2, pageMatch: false, structure, hasPreview: false },
+      { label: 'c.docx', odvPages: 3, odvContentPages: 3, loPages: null, pageDelta: null, contentPageDelta: null, pageMatch: null, structure, hasPreview: false, note: 'soffice not installed' },
     ];
     expect(summarizeVisual(rows)).toEqual({
       total: 3,
@@ -105,7 +105,7 @@ describe('visual & page-count parity report', () => {
 
   it('reports null aggregates when nothing could be measured (soffice absent)', () => {
     const rows: VisualRow[] = [
-      { label: 'a.docx', odvPages: 4, loPages: null, pageDelta: null, pageMatch: null, structure, hasPreview: false, note: 'soffice not installed' },
+      { label: 'a.docx', odvPages: 4, odvContentPages: 4, loPages: null, pageDelta: null, contentPageDelta: null, pageMatch: null, structure, hasPreview: false, note: 'soffice not installed' },
     ];
     expect(summarizeVisual(rows)).toEqual({
       total: 1,
@@ -120,13 +120,22 @@ describe('visual & page-count parity report', () => {
 
   it('catches inconsistent rows', () => {
     const bad: VisualRow[] = [
-      { label: 'x.docx', odvPages: 5, loPages: 6, pageDelta: 0, pageMatch: true, structure, hasPreview: false },
-      { label: 'y.docx', odvPages: 0, loPages: null, pageDelta: null, pageMatch: null, structure, hasPreview: false },
+      { label: 'x.docx', odvPages: 5, odvContentPages: 5, loPages: 6, pageDelta: 0, contentPageDelta: 0, pageMatch: true, structure, hasPreview: false },
+      { label: 'y.docx', odvPages: 0, odvContentPages: 2, loPages: null, pageDelta: null, contentPageDelta: null, pageMatch: null, structure, hasPreview: false },
     ];
     const failures = visualInvariantFailures(bad);
     expect(failures.some((f) => f.includes('x.docx') && f.includes('pageDelta'))).toBe(true);
+    expect(failures.some((f) => f.includes('x.docx') && f.includes('contentPageDelta'))).toBe(true);
     expect(failures.some((f) => f.includes('y.docx') && f.includes('>= 1'))).toBe(true);
+    expect(failures.some((f) => f.includes('y.docx') && f.includes('odvContentPages'))).toBe(true);
     expect(failures.some((f) => f.includes('y.docx') && f.includes('note'))).toBe(true);
+  });
+
+  it('accepts double-sided recto rows where odvContentPages < odvPages', () => {
+    const rows: VisualRow[] = [
+      { label: 'thesis.docx', odvPages: 56, odvContentPages: 38, loPages: 38, pageDelta: 18, contentPageDelta: 0, pageMatch: false, structure, hasPreview: false },
+    ];
+    expect(visualInvariantFailures(rows)).toEqual([]);
   });
 
   it('renders a self-contained HTML report that escapes labels and explains a missing soffice', () => {
@@ -134,8 +143,10 @@ describe('visual & page-count parity report', () => {
       {
         label: 'academic/<script>x</script>.docx',
         odvPages: 4,
+        odvContentPages: 4,
         loPages: null,
         pageDelta: null,
+        contentPageDelta: null,
         pageMatch: null,
         structure,
         hasPreview: false,

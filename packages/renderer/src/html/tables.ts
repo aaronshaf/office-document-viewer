@@ -64,8 +64,12 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
     tableStyle['table-layout'] = 'fixed';
   }
 
-  // §17.13.5: a tracked-deleted row is dropped from the Final view and kept (marked) in Markup view.
-  const rows = table.rows.filter((r) => !(r.revision?.kind === 'del' && !ctx.showMarkup));
+  // §17.13.5: Final drops tracked-deleted rows, Original drops tracked-inserted rows, All Markup keeps both marked.
+  const rows = table.rows.filter(
+    (r) =>
+      !(r.revision?.kind === 'del' && ctx.revisionMode === 'final') &&
+      !(r.revision?.kind === 'ins' && ctx.revisionMode === 'original'),
+  );
   const headerRows = rows.filter((r) => r.isHeader);
   const bodyRows = rows.filter((r) => !r.isHeader);
 

@@ -1,4 +1,4 @@
-import type { FontDescriptor, OfficeDocumentIR, PageSetup, TabStop } from '@office-document-viewer/core';
+import type { FontDescriptor, OfficeDocumentIR, PageSetup, RevisionViewMode, TabStop } from '@office-document-viewer/core';
 import type { PaginatedDocumentIR } from '@office-document-viewer/paginator';
 
 import type { OdvTheme } from '../css.js';
@@ -16,6 +16,8 @@ export interface RenderOptions {
   readonly theme?: OdvTheme;
   readonly highContrast?: boolean;
   readonly showMarkup?: boolean;
+  /** Tracked-change display mode: `'final'` (default), `'all-markup'`, or `'original'`. Overrides `showMarkup`. */
+  readonly revisionMode?: RevisionViewMode;
   readonly assetUrls?: ReadonlyMap<string, string>;
   readonly paginated?: PaginatedDocumentIR;
   readonly fonts?: readonly FontDescriptor[];
@@ -34,6 +36,7 @@ export interface RenderContext {
   readonly fonts: readonly FontDescriptor[];
   readonly theme: OdvTheme;
   readonly showMarkup: boolean;
+  readonly revisionMode: RevisionViewMode;
   pageNumber?: number;
   totalPages?: number;
   /** §17.6.12 `pgNumType/@fmt` of the enclosing section, applied to PAGE / NUMPAGES field results. */
@@ -59,11 +62,13 @@ export function createContext(
   options: RenderOptions,
   theme: OdvTheme,
 ): RenderContext {
+  const revisionMode: RevisionViewMode = options.revisionMode ?? (options.showMarkup ? 'all-markup' : 'final');
   return {
     assetUrls: options.assetUrls ?? new Map(),
     fonts: options.fonts ?? doc.fonts,
     theme,
-    showMarkup: options.showMarkup ?? false,
+    showMarkup: revisionMode === 'all-markup',
+    revisionMode,
     outline: [],
     headingSlugCounts: new Map(),
     seenCommentRefs: new Set(),

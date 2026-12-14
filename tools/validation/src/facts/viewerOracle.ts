@@ -29,6 +29,7 @@ import {
   type FlowDocumentIR,
   type InlineNode,
   type ParagraphBlock,
+  type RevisionViewMode,
   type TableBlock,
 } from '@office-document-viewer/core';
 import { createHeuristicMeasureAdapter, paginateDocument } from '@office-document-viewer/paginator';
@@ -888,23 +889,15 @@ function evaluateRevisionsComments(input: Record<string, unknown>): unknown {
       })
       .join('');
     const doc = parseFlow(makeDocx(`<w:p>${bodyRuns}</w:p>`));
-    const para = firstParagraph(doc);
-
-    if (mode === 'final' || mode === 'allMarkup') {
-      const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet', showMarkup: mode === 'allMarkup' });
-      const paraMatch = /<p[^>]*>([\s\S]*?)<\/p>/.exec(html);
-      const renderedText = (paraMatch?.[1] ?? '').replace(/<[^>]+>/g, '');
-      return { text: renderedText };
+    const revisionMode: RevisionViewMode | null =
+      mode === 'final' ? 'final' : mode === 'original' ? 'original' : mode === 'allMarkup' ? 'all-markup' : null;
+    if (revisionMode === null) {
+      throw new Error(`Unhandled revision mode: ${mode}`);
     }
-
-    // 'original' view: plain + deleted runs (excluding insertions).
-    let text = '';
-    for (const child of para.children) {
-      if (child.kind !== 'text') continue;
-      if (child.revision?.kind === 'ins') continue;
-      text += child.text;
-    }
-    return { text };
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet', revisionMode });
+    const paraMatch = /<p[^>]*>([\s\S]*?)<\/p>/.exec(html);
+    const renderedText = (paraMatch?.[1] ?? '').replace(/<[^>]+>/g, '');
+    return { text: renderedText };
   }
 
   if ('starts' in input && 'ends' in input && 'cid' in input) {

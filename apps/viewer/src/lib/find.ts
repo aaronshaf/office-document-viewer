@@ -25,10 +25,65 @@ function highlightConstructor(): HighlightConstructor | null {
   return (globalThis as unknown as { Highlight?: HighlightConstructor }).Highlight ?? null;
 }
 
-/** Returns every case-insensitive occurrence of `query` inside `root`, in document order. */
-export function findMatches(root: HTMLElement, query: string): Range[] {
-  const needle = query.trim().toLowerCase();
+export interface FindOptions {
+  readonly matchCase?: boolean;
+  readonly wholeWord?: boolean;
+}
+
+export interface TextMatchOffset {
+  readonly start: number;
+  readonly end: number;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function buildSearchPattern(query: string, options: FindOptions = {}): RegExp | null {
+  const needle = query.trim();
   if (needle === '') {
+    return null;
+  }
+  const escaped = escapeRegExp(needle);
+  const source = options.wholeWord
+    ? `(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`
+    : escaped;
+  const flags = options.matchCase ? 'gu' : 'giu';
+  return new RegExp(source, flags);
+}
+
+/** Pure helper returning UTF-16 [start, end) match spans in `text` for `query`. */
+export function findTextOffsets(
+  text: string,
+  query: string,
+  options: FindOptions = {},
+): TextMatchOffset[] {
+  const pattern = buildSearchPattern(query, options);
+  if (pattern === null) {
+    return [];
+  }
+  const offsets: TextMatchOffset[] = [];
+  let match = pattern.exec(text);
+  while (match !== null) {
+    const length = match[0].length;
+    if (length > 0) {
+      offsets.push({ start: match.index, end: match.index + length });
+    } else {
+      pattern.lastIndex += 1;
+    }
+    match = pattern.exec(text);
+  }
+  return offsets;
+}
+
+/** Returns every occurrence of `query` inside `root`, in document order. */
+export function findMatches(
+  root: HTMLElement,
+  query: string,
+  options: FindOptions = {},
+): Range[] {
+  const pattern = buildSearchPattern(query, options);
+  if (pattern === null) {
     return [];
   }
 
@@ -38,14 +93,20 @@ export function findMatches(root: HTMLElement, query: string): Range[] {
 
   let node = walker.nextNode();
   while (node !== null) {
-    const text = (node.textContent ?? '').toLowerCase();
-    let index = text.indexOf(needle);
-    while (index !== -1) {
-      const range = document.createRange();
-      range.setStart(node, index);
-      range.setEnd(node, index + needle.length);
-      ranges.push(range);
-      index = text.indexOf(needle, index + needle.length);
+    const text = node.textContent ?? '';
+    pattern.lastIndex = 0;
+    let match = pattern.exec(text);
+    while (match !== null) {
+      const length = match[0].length;
+      if (length > 0) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + length);
+        ranges.push(range);
+      } else {
+        pattern.lastIndex += 1;
+      }
+      match = pattern.exec(text);
     }
     node = walker.nextNode();
   }

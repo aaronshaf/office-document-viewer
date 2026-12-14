@@ -17,6 +17,8 @@ const NS_DECL = [
   'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"',
   'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"',
   'xmlns:xlink="http://www.w3.org/1999/xlink"',
+  'xmlns:dc="http://purl.org/dc/elements/1.1/"',
+  'xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0"',
   'xmlns:xml="http://www.w3.org/XML/1998/namespace"',
 ].join(' ');
 
@@ -390,5 +392,87 @@ describe('parseOdt: synthetic documents', () => {
     validateDocumentIR(doc);
     const table = doc.sections[0]?.blocks[0];
     expect(table?.kind === 'table' && table.rows.length).toBeLessThanOrEqual(1000);
+  });
+
+  it('extracts tracked-changes deletions and insertions with author and date metadata', () => {
+    const doc = parseOdt(
+      makeOdt(
+        `<text:tracked-changes>
+           <text:changed-region xml:id="ct-del">
+             <text:deletion>
+               <office:change-info>
+                 <dc:creator>Alice</dc:creator>
+                 <dc:date>2026-01-15T10:00:00Z</dc:date>
+               </office:change-info>
+               <text:p>removed</text:p>
+             </text:deletion>
+           </text:changed-region>
+           <text:changed-region text:id="ct-ins">
+             <text:insertion>
+               <office:change-info>
+                 <dc:creator>Bob</dc:creator>
+                 <dc:date>2026-01-16T11:30:00Z</dc:date>
+               </office:change-info>
+             </text:insertion>
+           </text:changed-region>
+         </text:tracked-changes>
+         <text:p>Before <text:change text:change-id="ct-del"/><text:change-start text:change-id="ct-ins"/>inserted<text:change-end text:change-id="ct-ins"/> after.</text:p>`,
+      ),
+    );
+    validateDocumentIR(doc);
+    const runs = (paragraphs(doc)[0]?.children ?? []).filter((n) => n.kind === 'text');
+    expect(runs.map((r) => ({ text: r.text, revision: r.revision }))).toEqual([
+      { text: 'Before ', revision: undefined },
+      {
+        text: 'removed',
+        revision: { kind: 'del', author: 'Alice', date: '2026-01-15T10:00:00Z' },
+      },
+      {
+        text: 'inserted',
+        revision: { kind: 'ins', author: 'Bob', date: '2026-01-16T11:30:00Z' },
+      },
+      { text: ' after.', revision: undefined },
+    ]);
+  });
+
+  it('extracts point and named range office:annotation comments', () => {
+    const doc = parseOdt(
+      makeOdt(
+        `<text:p>Point target<office:annotation><dc:creator>Reviewer</dc:creator><meta:creator-initials>RV</meta:creator-initials><dc:date>2026-02-01T08:00:00Z</dc:date><text:p>Point note</text:p></office:annotation> plain</text:p>
+         <text:p>Before <office:annotation office:name="ann1"><dc:creator>Editor</dc:creator><dc:date>2026-02-02T09:00:00Z</dc:date><text:p>Range line 1</text:p><text:p>Range line 2</text:p></office:annotation>inside <text:span text:style-name="B">bold</text:span><office:annotation-end office:name="ann1"/> outside.</text:p>`,
+        `<style:style style:name="B" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>`,
+      ),
+    );
+    validateDocumentIR(doc);
+    expect(doc.comments).toEqual({
+      c1: {
+        id: 'c1',
+        author: 'Reviewer',
+        initials: 'RV',
+        date: '2026-02-01T08:00:00Z',
+        text: 'Point note',
+      },
+      ann1: {
+        id: 'ann1',
+        author: 'Editor',
+        date: '2026-02-02T09:00:00Z',
+        text: 'Range line 1\nRange line 2',
+      },
+    });
+
+    const [p1, p2] = paragraphs(doc);
+    const p1Runs = (p1?.children ?? []).filter((n) => n.kind === 'text');
+    expect(p1Runs.map((r) => ({ text: r.text, commentIds: r.commentIds }))).toEqual([
+      { text: 'Point target', commentIds: ['c1'] },
+      { text: ' plain', commentIds: undefined },
+    ]);
+
+    const p2Runs = (p2?.children ?? []).filter((n) => n.kind === 'text');
+    expect(p2Runs.map((r) => ({ text: r.text, commentIds: r.commentIds }))).toEqual([
+      { text: 'Before ', commentIds: undefined },
+      { text: 'inside ', commentIds: ['ann1'] },
+      { text: 'bold', commentIds: ['ann1'] },
+      { text: ' outside.', commentIds: undefined },
+    ]);
   });
 });

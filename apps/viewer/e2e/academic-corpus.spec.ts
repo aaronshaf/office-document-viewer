@@ -541,6 +541,142 @@ test.describe('academic corpus', () => {
     await expect(markup).toHaveAttribute('aria-pressed', 'true');
     await expect(inspector).toHaveAttribute('aria-pressed', 'true');
   });
+
+  test('torture-complex.docx — 3-mode review switcher (Final | Markup | Original), markdown export, axe', async ({
+    page,
+  }) => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const stage = await openDocument(page, 'torture-complex.docx');
+    const statusLine = stage.locator('p', { hasText: 'Status:' }).first();
+
+    const revisionGroup = page.getByRole('group', { name: 'Revision view' });
+    await expect(revisionGroup).toBeVisible();
+    const finalBtn = revisionGroup.getByRole('button', { name: 'Final', exact: true });
+    const markupBtn = revisionGroup.getByRole('button', { name: 'Markup', exact: true });
+    const originalBtn = revisionGroup.getByRole('button', { name: 'Original', exact: true });
+
+    // Default: Final mode (accepted text only).
+    await expect(finalBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(markupBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(originalBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(statusLine).toContainText('Approved');
+    await expect(statusLine).not.toContainText('Draft');
+    await expect(statusLine.locator('del')).toHaveCount(0);
+
+    // Switch to Markup: both deletion and insertion appear.
+    await markupBtn.click();
+    await expect(finalBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(markupBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(originalBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(statusLine.locator('del', { hasText: 'Draft' })).toBeVisible();
+    await expect(statusLine.locator('ins', { hasText: 'Approved' })).toBeVisible();
+
+    // Clicking Markup again toggles back to Final.
+    await markupBtn.click();
+    await expect(finalBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(markupBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(statusLine).toContainText('Approved');
+    await expect(statusLine).not.toContainText('Draft');
+
+    // Switch to Original: deleted text is restored and insertion is omitted.
+    await originalBtn.click();
+    await expect(finalBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(markupBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(originalBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(statusLine).toContainText('Draft');
+    await expect(statusLine).not.toContainText('Approved');
+    await expect(statusLine.locator('del')).toHaveCount(0);
+    await expect(statusLine.locator('ins')).toHaveCount(0);
+
+    // Inspector Markdown export respects the active Original revision view.
+    await openInspector(page);
+    await page.getByRole('button', { name: 'Copy Markdown', exact: true }).click();
+    await expect(page.getByText('Copied Markdown')).toBeVisible();
+    const exportedMd = await page.evaluate(() => navigator.clipboard.readText());
+    expect(exportedMd).toContain('Draft');
+    expect(exportedMd).not.toContain('Approved');
+
+    await expectNoSeriousAxeViolations(page, 'torture-complex.docx original revision mode');
+
+    // Return to Final via the Final button.
+    await finalBtn.click();
+    await expect(finalBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(statusLine).toContainText('Approved');
+    await expect(statusLine).not.toContainText('Draft');
+  });
+
+  test('ucl-thesis-template.docx — precision find (Match case & Whole word), outline ScrollSpy, reading progress, axe', async ({
+    page,
+  }) => {
+    await openDocument(page, 'ucl-thesis-template.docx');
+
+    // Reading progress bar is present and decorative.
+    const progress = page.getByTestId('reading-progress');
+    await expect(progress).toBeAttached();
+    await expect(progress).toHaveAttribute('aria-hidden', 'true');
+
+    // Outline ScrollSpy marks the first heading initially and updates on heading jump.
+    const outline = page.getByRole('complementary', { name: 'Document outline' });
+    const outlineButtons = outline.locator('li button');
+    await expect.poll(() => outlineButtons.count(), { timeout: 15_000 }).toBeGreaterThanOrEqual(20);
+    await expect(outlineButtons.first()).toHaveAttribute('aria-current', 'location');
+
+    const targetHeadingButton = outlineButtons.nth(8);
+    await targetHeadingButton.click();
+    await expect(targetHeadingButton).toHaveAttribute('aria-current', 'location', {
+      timeout: 5_000,
+    });
+    await expect(outlineButtons.first()).not.toHaveAttribute('aria-current', 'location');
+
+    // Reading progress advances above 0% after scrolling down.
+    await expect
+      .poll(async () =>
+        progress.locator('> div').evaluate((el) => Number.parseFloat((el as HTMLElement).style.width || '0')),
+      )
+      .toBeGreaterThan(0);
+
+    // Precision Academic Find: Match case (Aa) and Whole word (W) narrow match counts.
+    const findInput = page.getByRole('searchbox', { name: 'Find in document' });
+    const matchCaseBtn = page.getByRole('button', { name: 'Match case', exact: true });
+    const wholeWordBtn = page.getByRole('button', { name: 'Whole word', exact: true });
+    const countLocator = page.locator('header [aria-live="polite"]').first();
+
+    const readMatchCount = async (): Promise<number> => {
+      const label = (await countLocator.textContent())?.trim() ?? '';
+      const parsed = /^(\d+)\s+match/.exec(label);
+      return parsed ? Number(parsed[1]) : 0;
+    };
+
+    await findInput.fill('The');
+    await expect.poll(readMatchCount).toBeGreaterThan(50);
+    const defaultCount = await readMatchCount();
+
+    // Match case only narrows results.
+    await matchCaseBtn.click();
+    await expect(matchCaseBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(readMatchCount).toBeLessThan(defaultCount);
+    const caseOnlyCount = await readMatchCount();
+    expect(caseOnlyCount).toBeGreaterThan(0);
+
+    // Both Match case + Whole word narrows further.
+    await wholeWordBtn.click();
+    await expect(wholeWordBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(readMatchCount).toBeLessThan(caseOnlyCount);
+    const bothCount = await readMatchCount();
+    expect(bothCount).toBeGreaterThan(0);
+
+    // Whole word only (turn off Match case) is between bothCount and defaultCount.
+    await matchCaseBtn.click();
+    await expect(matchCaseBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(readMatchCount).toBeGreaterThan(bothCount);
+    const wordOnlyCount = await readMatchCount();
+    expect(wordOnlyCount).toBeLessThan(defaultCount);
+
+    await expectNoSeriousAxeViolations(
+      page,
+      'ucl-thesis-template.docx with ScrollSpy and precision find',
+    );
+  });
 });
 
 test.describe('archival dark mode', () => {

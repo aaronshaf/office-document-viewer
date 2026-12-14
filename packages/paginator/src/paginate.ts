@@ -249,9 +249,14 @@ function tryContinuousContinuation(
   doc: FlowDocumentIR,
 ): ContinuationState | null {
   if (section.pageSetup.continuous !== true) return null;
-  if (section.pageSetup.pageNumberStart !== undefined) return null;
   const last = out[out.length - 1];
   if (last === undefined) return null;
+  if (
+    section.pageSetup.pageNumberStart !== undefined &&
+    section.pageSetup.pageNumberStart !== last.pageNumber
+  ) {
+    return null;
+  }
   if (!pageGeometryMatches(last.pageSetup, section.pageSetup)) return null;
   out.pop();
   const { used, fnUsed, fnIds } = measureUsedOnPage(last.blocks, last.pageSetup, measure, doc);
@@ -311,7 +316,7 @@ function paginateSection(
   const contentBox = computeContentBox(section.pageSetup);
   const { heightPt: contentH } = contentBox;
   const layout = columnLayout(section.pageSetup, contentBox);
-  if (section.pageSetup.pageNumberStart !== undefined) {
+  if (continuation === null && section.pageSetup.pageNumberStart !== undefined) {
     numbering.next = section.pageSetup.pageNumberStart;
   }
 

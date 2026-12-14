@@ -8,11 +8,19 @@ import type {
   PresentationIR,
   RunStyle,
   TableBlock,
+  TableRow,
 } from '../ir/types.js';
+
+export type RevisionViewMode = 'final' | 'all-markup' | 'original';
 
 export interface MarkdownExportOptions {
   readonly showMarkup?: boolean;
+  readonly revisionMode?: RevisionViewMode;
   readonly includeFrontmatter?: boolean;
+}
+
+function resolveRevisionMode(options: MarkdownExportOptions): RevisionViewMode {
+  return options.revisionMode ?? (options.showMarkup ? 'all-markup' : 'final');
 }
 
 const HEADING_MARKS = ['#', '##', '###', '####', '#####', '######'] as const;
@@ -55,17 +63,23 @@ export function exportGridToMarkdownTable(rows: readonly (readonly string[])[]):
 
 class MarkdownWriter {
   private readonly lines: string[] = [];
-  private readonly showMarkup: boolean;
+  private readonly revisionMode: RevisionViewMode;
   private readonly monospaceFonts: ReadonlySet<string>;
 
   constructor(
-    showMarkup: boolean,
+    revisionMode: RevisionViewMode,
     fonts: readonly { readonly name: string; readonly genericFamily?: string }[],
   ) {
-    this.showMarkup = showMarkup;
+    this.revisionMode = revisionMode;
     this.monospaceFonts = new Set(
       fonts.filter((f) => f.genericFamily === 'monospace').map((f) => f.name),
     );
+  }
+
+  private shouldIncludeRow(row: TableRow): boolean {
+    if (row.revision?.kind === 'del' && this.revisionMode === 'final') return false;
+    if (row.revision?.kind === 'ins' && this.revisionMode === 'original') return false;
+    return true;
   }
 
   push(line: string): void {
@@ -112,7 +126,11 @@ class MarkdownWriter {
   }
 
   private exportTable(table: TableBlock): void {
-    const grid = tableToGrid(table, (blocks) => this.blocksPlain(blocks));
+    const grid = tableToGrid(
+      table,
+      (blocks) => this.blocksPlain(blocks),
+      (row) => this.shouldIncludeRow(row),
+    );
     if (grid.length === 0) return;
     this.blank();
     this.push(exportGridToMarkdownTable(grid));
@@ -125,6 +143,7 @@ class MarkdownWriter {
       if (b.kind === 'paragraph') parts.push(this.plainInline(b.children));
       else if (b.kind === 'table') {
         for (const row of b.rows) {
+          if (!this.shouldIncludeRow(row)) continue;
           for (const cell of row.cells) parts.push(this.blocksPlain(cell.blocks));
         }
       }
@@ -136,7 +155,16 @@ class MarkdownWriter {
     let out = '';
     for (const n of nodes) {
       if (n.kind === 'text') {
-        if (n.revision?.kind === 'del') continue;
+        if (n.revision?.kind === 'del') {
+          if (this.revisionMode === 'final') continue;
+          out += this.revisionMode === 'all-markup' ? `~~${escapeTilde(n.text)}~~` : n.text;
+          continue;
+        }
+        if (n.revision?.kind === 'ins') {
+          if (this.revisionMode === 'original') continue;
+          out += this.revisionMode === 'all-markup' ? `<ins>${escapeAngle(n.text)}</ins>` : n.text;
+          continue;
+        }
         out += n.text;
       } else if (n.kind === 'hyperlink') out += this.plainInline(n.children);
       else if (n.kind === 'ruby') out += this.plainInline(n.base);
@@ -160,16 +188,16 @@ class MarkdownWriter {
     switch (n.kind) {
       case 'text': {
         if (n.revision?.kind === 'del') {
-          if (!this.showMarkup) return '';
-          return `~~${escapeTilde(n.text)}~~`;
+          if (this.revisionMode === 'final') return '';
+          if (this.revisionMode === 'all-markup') return `~~${escapeTilde(n.text)}~~`;
+          return this.formatRun(n.text, n.style);
         }
-        let t = n.text;
-        if (n.revision?.kind === 'ins' && this.showMarkup) {
-          t = `<ins>${escapeAngle(t)}</ins>`;
-        } else {
-          t = this.formatRun(t, n.style);
+        if (n.revision?.kind === 'ins') {
+          if (this.revisionMode === 'original') return '';
+          if (this.revisionMode === 'all-markup') return `<ins>${escapeAngle(n.text)}</ins>`;
+          return this.formatRun(n.text, n.style);
         }
-        return t;
+        return this.formatRun(n.text, n.style);
       }
       case 'break':
         return n.breakType === 'line' ? '\n' : '\n\n';
@@ -234,16 +262,21 @@ function escapeAngle(s: string): string {
   return s.replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function tableToGrid(table: TableBlock, cellText: (blocks: readonly BlockNode[]) => string): string[][] {
+function tableToGrid(
+  table: TableBlock,
+  cellText: (blocks: readonly BlockNode[]) => string,
+  includeRow: (row: TableRow) => boolean,
+): string[][] {
   const grid: string[][] = [];
   for (const row of table.rows) {
+    if (!includeRow(row)) continue;
     grid.push(row.cells.map((cell) => cellText(cell.blocks)));
   }
   return grid;
 }
 
-function footnotePlain(blocks: readonly BlockNode[]): string {
-  const w = new MarkdownWriter(false, []);
+function footnotePlain(blocks: readonly BlockNode[], revisionMode: RevisionViewMode): string {
+  const w = new MarkdownWriter(revisionMode, []);
   w.exportBlocks(blocks);
   return w.join('\n').replace(/\n+/g, ' ').trim();
 }
@@ -252,12 +285,13 @@ function emitFootnotes(
   writer: MarkdownWriter,
   footnotes: Readonly<Record<string, FootnoteEntry>>,
   kind: 'footnote' | 'endnote',
+  revisionMode: RevisionViewMode,
 ): void {
   const entries = Object.values(footnotes)
     .filter((e) => e.kind === kind)
     .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
   for (const entry of entries) {
-    writer.push(`[^${entry.id}]: ${footnotePlain(entry.blocks)}`);
+    writer.push(`[^${entry.id}]: ${footnotePlain(entry.blocks, revisionMode)}`);
   }
 }
 
@@ -315,8 +349,8 @@ function frontmatter(metadata: { readonly title?: string; readonly author?: stri
 }
 
 function exportFlow(doc: FlowDocumentIR, options: MarkdownExportOptions): string {
-  const showMarkup = options.showMarkup === true;
-  const writer = new MarkdownWriter(showMarkup, doc.fonts);
+  const mode = resolveRevisionMode(options);
+  const writer = new MarkdownWriter(mode, doc.fonts);
 
   const fm =
     options.includeFrontmatter === true ? frontmatter(doc.metadata) : undefined;
@@ -332,11 +366,11 @@ function exportFlow(doc: FlowDocumentIR, options: MarkdownExportOptions): string
   const hasFootnotes = Object.keys(doc.footnotes).length > 0;
   if (hasFootnotes) {
     writer.blank();
-    emitFootnotes(writer, doc.footnotes, 'footnote');
-    emitFootnotes(writer, doc.footnotes, 'endnote');
+    emitFootnotes(writer, doc.footnotes, 'footnote', mode);
+    emitFootnotes(writer, doc.footnotes, 'endnote', mode);
   }
 
-  if (showMarkup && doc.comments !== undefined && Object.keys(doc.comments).length > 0) {
+  if (mode === 'all-markup' && doc.comments !== undefined && Object.keys(doc.comments).length > 0) {
     emitComments(writer, doc.comments);
   }
 
@@ -344,8 +378,8 @@ function exportFlow(doc: FlowDocumentIR, options: MarkdownExportOptions): string
 }
 
 function exportPresentation(doc: PresentationIR, options: MarkdownExportOptions): string {
-  const showMarkup = options.showMarkup === true;
-  const writer = new MarkdownWriter(showMarkup, doc.fonts);
+  const mode = resolveRevisionMode(options);
+  const writer = new MarkdownWriter(mode, doc.fonts);
 
   const fm =
     options.includeFrontmatter === true ? frontmatter(doc.metadata) : undefined;
@@ -371,7 +405,7 @@ function exportPresentation(doc: PresentationIR, options: MarkdownExportOptions)
     }
 
     if (slide.speakerNotes !== undefined && slide.speakerNotes.length > 0) {
-      const notes = new MarkdownWriter(showMarkup, doc.fonts);
+      const notes = new MarkdownWriter(mode, doc.fonts);
       notes.exportBlocks(slide.speakerNotes);
       const noteText = notes.join('\n').trim();
       if (noteText !== '') writer.push(`> **Speaker Notes:** ${noteText.replace(/\n/g, ' ')}`);

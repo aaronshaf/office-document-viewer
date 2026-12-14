@@ -12,6 +12,9 @@ const DEFAULT_FONT_PT = 11;
 const LINE_FACTOR = 1.2;
 const MIN_LINE_WIDTH_PT = 12;
 const DEFAULT_IMAGE_PT = 72;
+const MIN_MATH_WIDTH_PT = 36;
+const DEFAULT_CHART_WIDTH_PT = 320;
+const DEFAULT_CHART_HEIGHT_PT = 220;
 const TAB_PT = 36;
 const CELL_PAD_X_PT = 5.4;
 const CELL_PAD_Y_PT = 2;
@@ -102,6 +105,7 @@ function layoutParagraph(p: ParagraphBlock, availableWidthPt: number): number[] 
     for (const n of nodes) {
       switch (n.kind) {
         case 'text':
+          if (n.revision?.kind === 'del') break;
           addText(n.text, n.style);
           break;
         case 'field':
@@ -122,6 +126,37 @@ function layoutParagraph(p: ParagraphBlock, availableWidthPt: number): number[] 
         case 'image': {
           const w = n.widthPt ?? DEFAULT_IMAGE_PT;
           const h = n.heightPt ?? DEFAULT_IMAGE_PT;
+          if (used > 0 && used + w > capacity()) newline();
+          used += w;
+          cur.image = Math.max(cur.image, h);
+          break;
+        }
+        case 'math': {
+          const isDisplay = n.display === 'block';
+          if (isDisplay && (used > 0 || cur.image > 0)) newline();
+          const font = cur.font > 0 ? cur.font : defaultFont;
+          const fallback = n.fallbackText.trim();
+          const estW = fallback.length > 0 ? textWidthPt(fallback, font, {}) : 0;
+          const w = Math.max(MIN_MATH_WIDTH_PT, estW);
+          const h = isDisplay ? Math.max(font * 2.2, 24) : font * 1.35;
+          if (isDisplay) {
+            cur.font = Math.max(cur.font, font);
+            cur.image = Math.max(cur.image, h);
+            used = capacity();
+          } else {
+            if (used > 0 && used + w > capacity()) newline();
+            cur.font = Math.max(cur.font, font);
+            cur.image = Math.max(cur.image, h);
+            used += w;
+          }
+          break;
+        }
+        case 'ruby':
+          walk(n.base);
+          break;
+        case 'chart': {
+          const w = n.widthPt ?? DEFAULT_CHART_WIDTH_PT;
+          const h = n.heightPt ?? DEFAULT_CHART_HEIGHT_PT;
           if (used > 0 && used + w > capacity()) newline();
           used += w;
           cur.image = Math.max(cur.image, h);

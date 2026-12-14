@@ -148,6 +148,7 @@ export {
   exportDocumentToMarkdown,
   exportGridToMarkdownTable,
   type MarkdownExportOptions,
+  type RevisionViewMode,
 } from './export/markdown.js';
 export {
   diffFlowDocuments,
