@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import {
   useRef,
   useState,
@@ -870,7 +871,7 @@ export function Landing({
               <span aria-hidden="true">·</span>
               <span>100% client-side, zero uploads</span>
               <span aria-hidden="true">·</span>
-              <a href={`${import.meta.env.BASE_URL}status/`}>Parity status</a>
+              <Link to="/status">Parity status</Link>
             </span>
           </footer>
         </section>

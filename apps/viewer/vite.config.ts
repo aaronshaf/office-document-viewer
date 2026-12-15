@@ -1,13 +1,32 @@
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vite';
+
+/** GitHub Pages: deep links under `/status/` and `/404.html` need a copy of the SPA shell. */
+function githubPagesSpaFallbacks(): Plugin {
+  return {
+    name: 'odv-github-pages-spa-fallbacks',
+    apply: 'build',
+    closeBundle() {
+      const distDir = join(dirname(fileURLToPath(import.meta.url)), 'dist');
+      const indexHtml = join(distDir, 'index.html');
+      const statusDir = join(distDir, 'status');
+      mkdirSync(statusDir, { recursive: true });
+      copyFileSync(indexHtml, join(statusDir, 'index.html'));
+      copyFileSync(indexHtml, join(distDir, '404.html'));
+    },
+  };
+}
 
 const fromHere = (relativePath: string): string =>
   fileURLToPath(new URL(relativePath, import.meta.url));
 
 export default defineConfig(({ command }) => ({
   base: process.env.VITE_BASE_PATH ?? '/',
-  plugins: [react()],
+  plugins: [react(), githubPagesSpaFallbacks()],
   resolve: {
     dedupe: ['react', 'react-dom'],
     // Dev server: point workspace packages at their TypeScript sources so edits

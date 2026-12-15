@@ -16,12 +16,81 @@ import {
   STRESS_SAMPLE_DOCUMENTS,
 } from './components/Landing';
 import { App } from './App';
+import { StatusPage } from './components/StatusPage';
 
 const VIEWER_MODES = ['page-sheet', 'paginated', 'reflow'] as const;
 const LANDING_FILTER_TYPES = ['docx', 'odt', 'pdf', 'slides', 'documents'] as const;
 
 export type ViewerSearchMode = (typeof VIEWER_MODES)[number];
 export type LandingFilterType = (typeof LANDING_FILTER_TYPES)[number];
+
+export type StatusTab = 'visual' | 'a11y';
+export type StatusFormatFilter = 'docx' | 'odt' | 'pptx' | 'odp' | 'pdf';
+export type StatusSortCol =
+  | 'title'
+  | 'pages'
+  | 'ssim'
+  | 'file'
+  | 'bodyPreservation'
+  | 'readingOrderTau'
+  | 'headingF1'
+  | 'tableF1'
+  | 'footnoteF1';
+export type StatusSortDir = 'asc' | 'desc';
+
+export interface StatusSearch {
+  readonly tab?: StatusTab;
+  readonly format?: StatusFormatFilter;
+  readonly sort?: StatusSortCol;
+  readonly dir?: StatusSortDir;
+}
+
+const STATUS_FORMATS = ['docx', 'odt', 'pptx', 'odp', 'pdf'] as const;
+const STATUS_SORT_COLS = [
+  'title',
+  'pages',
+  'ssim',
+  'file',
+  'bodyPreservation',
+  'readingOrderTau',
+  'headingF1',
+  'tableF1',
+  'footnoteF1',
+] as const;
+const STATUS_SORT_DIRS = ['asc', 'desc'] as const;
+
+export function validateStatusSearch(raw: Record<string, unknown>): StatusSearch {
+  const tabRaw = typeof raw.tab === 'string' ? raw.tab.trim().toLowerCase() : undefined;
+  const tab =
+    tabRaw === 'a11y' || tabRaw === 'accessibility' ? ('a11y' as const) : undefined;
+
+  const formatRaw = typeof raw.format === 'string' ? raw.format.trim().toLowerCase() : undefined;
+  const format =
+    formatRaw !== undefined &&
+    formatRaw !== 'all' &&
+    (STATUS_FORMATS as readonly string[]).includes(formatRaw)
+      ? (formatRaw as StatusFormatFilter)
+      : undefined;
+
+  const sortRaw = typeof raw.sort === 'string' ? raw.sort.trim().toLowerCase() : undefined;
+  const sort =
+    sortRaw !== undefined && (STATUS_SORT_COLS as readonly string[]).includes(sortRaw)
+      ? (sortRaw as StatusSortCol)
+      : undefined;
+
+  const dirRaw = typeof raw.dir === 'string' ? raw.dir.trim().toLowerCase() : undefined;
+  const dir =
+    dirRaw !== undefined && (STATUS_SORT_DIRS as readonly string[]).includes(dirRaw)
+      ? (dirRaw as StatusSortDir)
+      : undefined;
+
+  return {
+    ...(tab === 'a11y' ? { tab } : {}),
+    ...(format !== undefined ? { format } : {}),
+    ...(sort !== undefined ? { sort } : {}),
+    ...(dir !== undefined && sort !== undefined ? { dir } : {}),
+  };
+}
 
 export interface ViewerSearch {
   readonly file?: string;
@@ -177,13 +246,21 @@ const sampleRoute = createRoute({
   component: SampleEntry,
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, sampleRoute]);
+const statusRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/status',
+  validateSearch: validateStatusSearch,
+  component: StatusPage,
+});
+
+const routeTree = rootRoute.addChildren([indexRoute, sampleRoute, statusRoute]);
 
 export function createViewerRouter(history?: RouterHistory) {
   return createRouter({
     routeTree,
     history: history ?? createBrowserHistory(),
     basepath: normalizeViewerBasepath(import.meta.env.BASE_URL),
+    trailingSlash: 'preserve',
     defaultNotFoundComponent: ViewerNotFound,
   });
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createViewerRouter,
   resolveSamplePath,
+  validateStatusSearch,
   validateViewerSearch,
 } from '../../router';
 
@@ -110,6 +111,30 @@ describe('validateViewerSearch', () => {
   });
 });
 
+describe('validateStatusSearch', () => {
+  it('accepts a11y tab and format filters; drops all/visual defaults', () => {
+    expect(validateStatusSearch({ tab: 'a11y' })).toEqual({ tab: 'a11y' });
+    expect(validateStatusSearch({ tab: 'ACCESSIBILITY' })).toEqual({ tab: 'a11y' });
+    expect(validateStatusSearch({ tab: 'visual' })).toEqual({});
+    expect(validateStatusSearch({ format: 'docx' })).toEqual({ format: 'docx' });
+    expect(validateStatusSearch({ format: 'ALL' })).toEqual({});
+    expect(validateStatusSearch({ format: 'xlsx' })).toEqual({});
+  });
+
+  it('accepts sort/dir only when sort is valid; normalizes case', () => {
+    expect(validateStatusSearch({ sort: 'ssim', dir: 'asc' })).toEqual({
+      sort: 'ssim',
+      dir: 'asc',
+    });
+    expect(validateStatusSearch({ sort: 'TITLE', dir: 'DESC' })).toEqual({
+      sort: 'title',
+      dir: 'desc',
+    });
+    expect(validateStatusSearch({ dir: 'asc' })).toEqual({});
+    expect(validateStatusSearch({ sort: 'nope' })).toEqual({});
+  });
+});
+
 describe('createViewerRouter', () => {
   it('resolves index search and updates via navigate', async () => {
     const history = createMemoryHistory({
@@ -139,6 +164,26 @@ describe('createViewerRouter', () => {
     expect(resolveSamplePath(sampleMatch?.params.sampleId ?? '')).toBe(
       '/test-documents/test1.docx',
     );
+  });
+
+  it('matches /status and /status/ with validated search', async () => {
+    const history = createMemoryHistory({
+      initialEntries: ['/status?format=docx&sort=ssim&dir=asc'],
+    });
+    const router = createViewerRouter(history);
+    await router.load();
+    const match = router.state.matches.find((m) => m.routeId === '/status');
+    expect(match?.search).toEqual({ format: 'docx', sort: 'ssim', dir: 'asc' });
+
+    history.push('/status/?tab=a11y');
+    await router.load();
+    const slash = router.state.matches.find((m) => m.routeId === '/status');
+    expect(slash?.search).toEqual({ tab: 'a11y' });
+
+    history.push('/status?sort=ssim&dir=desc');
+    await router.load();
+    const sorted = router.state.matches.find((m) => m.routeId === '/status');
+    expect(sorted?.search).toEqual({ sort: 'ssim', dir: 'desc' });
   });
 
   it('registers a default not-found fallback and rejects unknown sample ids', async () => {
