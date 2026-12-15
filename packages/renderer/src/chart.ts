@@ -1229,8 +1229,13 @@ function pickSize(node: ChartNode): { width: number; height: number } {
   return { width: w, height: h };
 }
 
+export interface RenderChartOptions {
+  /** Resolves an IR asset ID (e.g. `c:chartSpace/c:spPr/a:blipFill`) to a safe image URL. */
+  readonly resolveAssetUrl?: (assetId: string) => string | undefined;
+}
+
 /** Render a {@link ChartNode} as an inline-safe, accessible SVG wrapped in a `<span class="odv-chart">`. */
-export function renderChartToSvg(node: ChartNode): string {
+export function renderChartToSvg(node: ChartNode, options?: RenderChartOptions): string {
   const { width, height } = pickSize(node);
   const label = chartLabel(node);
 
@@ -1258,6 +1263,26 @@ export function renderChartToSvg(node: ChartNode): string {
       break;
   }
 
+  const bgImageUrl =
+    node.backgroundImageAssetId !== undefined
+      ? options?.resolveAssetUrl?.(node.backgroundImageAssetId)
+      : undefined;
+  let bgLayer = '';
+  if (bgImageUrl !== undefined && bgImageUrl !== '') {
+    bgLayer = `<image class="odv-chart-bg-image" href="${esc(bgImageUrl)}" x="0" y="0" width="${width}" height="${height}" preserveAspectRatio="none"/>`;
+  } else if (node.backgroundColor !== undefined && node.backgroundColor.trim() !== '') {
+    bgLayer = `<rect class="odv-chart-bg" x="0" y="0" width="${width}" height="${height}" fill="${esc(node.backgroundColor)}"/>`;
+  }
+
+  let borderLayer = '';
+  if (node.borderColor !== undefined && node.borderColor.trim() !== '') {
+    const sw =
+      typeof node.borderWidthPt === 'number' && Number.isFinite(node.borderWidthPt) && node.borderWidthPt > 0
+        ? clamp(node.borderWidthPt * 1.25, 0.75, 8)
+        : 1;
+    borderLayer = `<rect class="odv-chart-border" x="${n(sw / 2)}" y="${n(sw / 2)}" width="${n(width - sw)}" height="${n(height - sw)}" fill="none" stroke="${esc(node.borderColor)}" stroke-width="${n(sw)}"/>`;
+  }
+
   const extraAttrs =
     (node.reverseAxis === true ? ' data-reverse-axis="true"' : '') +
     (typeof node.firstSliceAngleDeg === 'number' && Number.isFinite(node.firstSliceAngleDeg)
@@ -1270,8 +1295,10 @@ export function renderChartToSvg(node: ChartNode): string {
     `<span class="odv-chart" role="img" aria-label="${esc(label)}">` +
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" class="odv-chart-svg"${extraAttrs}>` +
     `<title>${esc(label)}</title>` +
+    bgLayer +
     renderTitle(node.title, width) +
     inner +
+    borderLayer +
     `</svg></span>`
   );
 }

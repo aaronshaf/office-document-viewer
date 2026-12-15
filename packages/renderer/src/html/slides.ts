@@ -149,7 +149,9 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
               inner = renderTable(el.content.table, ctx);
               break;
             case 'chart':
-              inner = renderChartToSvg(el.content.chart);
+              inner = renderChartToSvg(el.content.chart, {
+                resolveAssetUrl: (id) => ctx.assetUrls.get(id),
+              });
               break;
             case 'shape': {
               extraClass = ' odv-slide-shape';

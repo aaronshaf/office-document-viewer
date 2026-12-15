@@ -557,10 +557,13 @@ function parseGraphicFrame(
     const rel = rid === undefined ? undefined : ctx.rels.byId.get(rid);
     if (rel?.partPath !== undefined && rel.targetMode !== 'External' && hasPart(ctx.archive, rel.partPath)) {
       const xml = getPartText(ctx.archive, rel.partPath);
+      const chartRels = readRelationships(ctx.archive, rel.partPath);
+      const chartCtx: PptxContext = { ...ctx, rels: chartRels };
       const parsed = parseChartPartDetailed(xml, ctx.theme, {
         partPath: rel.partPath,
         ...(xfrm.widthPt > 0 ? { widthPt: xfrm.widthPt } : {}),
         ...(xfrm.heightPt > 0 ? { heightPt: xfrm.heightPt } : {}),
+        resolveImage: (embedId) => loadImageAsset(chartCtx, embedId),
       });
       if (parsed !== undefined) {
         return {

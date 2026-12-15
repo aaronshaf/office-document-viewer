@@ -1034,6 +1034,21 @@ a.odv-fn-backref:not(.odv-fn-marker):focus-visible {
   border-radius: 6px;
 }
 
+.odv-slide .odv-chart {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.odv-slide .odv-chart-svg {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
 .odv-column-break {
   display: block;
   height: 0;
@@ -1182,6 +1197,11 @@ a.odv-fn-backref:not(.odv-fn-marker):focus-visible {
 
 .odv-textbox > .odv-paragraph:last-child {
   margin-bottom: 0;
+}
+
+.odv-drop-cap-group {
+  break-inside: avoid;
+  display: flow-root;
 }
 
 .odv-drop-cap-frame {
@@ -1536,6 +1556,11 @@ ${DYSLEXIA_RULES}
 .odv-mode-reflow math[display='block'] {
   max-width: 100%;
   overflow-x: auto;
+}
+
+/* ECMA-376 Part 1 §17.3.1.33: omitted w:spacing/@w:line in WordprocessingML defaults to single-line auto spacing. */
+.odv-root[data-format='docx'] .odv-page {
+  line-height: 1.15;
 }
 
 .odv-bookmark {

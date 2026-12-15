@@ -175,8 +175,20 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
   const gutter = m('gutter', 0);
 
   const colsEl = wChild(sectPr, 'cols');
-  const cols = parseIntAttr(colsEl, 'num');
-  const space = parseIntAttr(colsEl, 'space');
+  const colChildren = colsEl !== undefined ? childElements(colsEl, NS.w, 'col') : [];
+  const equalWidthRaw = wAttr(colsEl, 'equalWidth');
+  const isUnequalCols = equalWidthRaw === '0' || equalWidthRaw?.toLowerCase() === 'false';
+  const colsAttr = parseIntAttr(colsEl, 'num');
+  const cols = colsAttr ?? (isUnequalCols && colChildren.length > 0 ? colChildren.length : undefined);
+  // ECMA-376 Part 1 §17.6.4: when w:equalWidth="0" and w:col children exist, inter-column
+  // spacing comes from w:col/@w:space rather than the parent w:cols/@w:space attribute.
+  const firstColSpace = isUnequalCols
+    ? colChildren
+        .slice(0, Math.max(1, colChildren.length - 1))
+        .map((c) => parseIntAttr(c, 'space'))
+        .find((s): s is number => s !== undefined && s >= 0)
+    : undefined;
+  const space = firstColSpace ?? parseIntAttr(colsEl, 'space');
   const sepRaw = wAttr(colsEl, 'sep');
   const colRule = sepRaw !== undefined && sepRaw !== '0' && sepRaw.toLowerCase() !== 'false' && sepRaw.toLowerCase() !== 'off';
   const typeRaw = wAttr(wChild(sectPr, 'type'), 'val');

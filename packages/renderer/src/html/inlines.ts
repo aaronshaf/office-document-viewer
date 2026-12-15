@@ -291,7 +291,7 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       return output;
     }
     case 'chart':
-      return renderChartToSvg(node);
+      return renderChartToSvg(node, { resolveAssetUrl: (id) => ctx.assetUrls.get(id) });
     case 'break':
       if (node.breakType === 'column') {
         return '<span class="odv-column-break" aria-hidden="true"></span>';

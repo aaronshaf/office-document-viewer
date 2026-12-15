@@ -159,6 +159,6 @@ export function exportSelfContainedHtml(doc: OfficeDocumentIR, options: Archival
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:;">` +
     `<title>${escapeHtml(title)}</title>` +
     `<style>${css}\n${ARCHIVAL_CSS}</style></head>` +
-    `<body class="odv-root" data-odv-theme="${escapeAttr(theme)}" style="${rootStyle}"><main>${html}</main>${notes}</body></html>`
+    `<body class="odv-root" data-odv-theme="${escapeAttr(theme)}" data-format="${escapeAttr(doc.format)}" style="${rootStyle}"><main>${html}</main>${notes}</body></html>`
   );
 }

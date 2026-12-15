@@ -40,6 +40,8 @@ export interface ChartMeta {
   readonly alt?: string;
   readonly title?: string;
   readonly partPath: string;
+  /** Optional resolver mapping a chart-part relationship ID (`r:embed`) to a registered asset ID. */
+  readonly resolveImage?: (relId: string) => string | undefined;
 }
 
 export interface ParsedChart {
@@ -245,6 +247,50 @@ function chartTitle(chart: XmlElement): string | undefined {
   return titleText(cChild(chart, 'title'));
 }
 
+interface ChartSpaceChrome {
+  readonly backgroundColor?: string;
+  readonly backgroundImageAssetId?: string;
+  readonly borderColor?: string;
+  readonly borderWidthPt?: number;
+}
+
+/** Parses ECMA-376 §21.2.2.29 `c:chartSpace/c:spPr` fill (picture/solid) and outer border stroke. */
+function chartSpaceChromeOf(
+  root: XmlElement,
+  theme: Theme | undefined,
+  resolveImage?: (relId: string) => string | undefined,
+): ChartSpaceChrome {
+  const spPr = cChild(root, 'spPr');
+  if (spPr === undefined) return {};
+  let backgroundImageAssetId: string | undefined;
+  const blipFill = childElements(spPr, NS.a, 'blipFill')[0];
+  if (blipFill !== undefined && resolveImage !== undefined) {
+    const blip = childElements(blipFill, NS.a, 'blip')[0];
+    const embedId = blip === undefined ? undefined : getAttr(blip, NS.r, 'embed');
+    if (embedId !== undefined) {
+      backgroundImageAssetId = resolveImage(embedId);
+    }
+  }
+  const solidFill = backgroundImageAssetId === undefined ? parseSolidFill(spPr, theme) : undefined;
+  let borderColor: string | undefined;
+  let borderWidthPt: number | undefined;
+  const ln = childElements(spPr, NS.a, 'ln')[0];
+  if (ln !== undefined && childElements(ln, NS.a, 'noFill').length === 0) {
+    const lnFill = parseSolidFill(ln, theme);
+    if (lnFill !== undefined) {
+      borderColor = lnFill;
+      const wRaw = Number(getAttr(ln, null, 'w'));
+      borderWidthPt = Number.isFinite(wRaw) && wRaw > 0 ? Math.round((wRaw / 12700) * 100) / 100 : 0.75;
+    }
+  }
+  return {
+    ...(solidFill !== undefined ? { backgroundColor: solidFill } : {}),
+    ...(backgroundImageAssetId !== undefined ? { backgroundImageAssetId } : {}),
+    ...(borderColor !== undefined ? { borderColor } : {}),
+    ...(borderWidthPt !== undefined ? { borderWidthPt } : {}),
+  };
+}
+
 /** `c:grouping/@val` (§21.2.2.76) of a plot chart element; only the stacked modes are reported. */
 function groupingOf(el: XmlElement): ChartNode['grouping'] {
   const val = getAttr(cChild(el, 'grouping'), null, 'val');
@@ -405,6 +451,7 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
   if (first === undefined) return undefined;
 
   const title = chartTitle(chart) ?? (meta.title !== undefined && meta.title !== '' ? meta.title : undefined);
+  const chrome = chartSpaceChromeOf(root, theme, meta.resolveImage);
   const alt = meta.alt !== undefined && meta.alt !== '' ? meta.alt : (title ?? 'Chart');
   const legendPosition = legendPositionOf(chart, series.length + secondarySeries.length);
   const axes = axesOf(plotArea);
@@ -442,6 +489,7 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
       ...(logBase !== undefined ? { logBase } : {}),
       ...(axisMin !== undefined ? { axisMin } : {}),
       ...(axisMax !== undefined ? { axisMax } : {}),
+      ...chrome,
       ...(meta.widthPt !== undefined ? { widthPt: meta.widthPt } : {}),
       ...(meta.heightPt !== undefined ? { heightPt: meta.heightPt } : {}),
       alt,

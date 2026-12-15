@@ -497,27 +497,38 @@ export function libreOfficePdfPagePngs(
   }
 }
 
+function buildInlineAssetUrls(assets: Readonly<Record<string, { readonly mimeType: string; readonly bytes: Uint8Array }>>): ReadonlyMap<string, string> {
+  const map = new Map<string, string>();
+  for (const [id, asset] of Object.entries(assets)) {
+    const b64 = Buffer.from(asset.bytes).toString('base64');
+    map.set(id, `data:${asset.mimeType};base64,${b64}`);
+  }
+  return map;
+}
+
 function wrapPaginatedPrintHtml(doc: FlowDocumentIR, paginated: PaginatedDocumentIR): string {
-  const { html } = renderDocumentToHtml(doc, { mode: 'paginated', paginated, theme: 'light' });
+  const assetUrls = buildInlineAssetUrls(doc.assets);
+  const { html } = renderDocumentToHtml(doc, { mode: 'paginated', paginated, theme: 'light', assetUrls });
   const css = getBaseStylesheet('light');
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><style>
 ${css}
 html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
 .odv-root,.odv-mode-paginated,.odv-mode-page-sheet{margin:0 !important;padding:0 !important;gap:0 !important;background:#fff !important;}
 .odv-page{margin:0 !important;box-shadow:none !important;border:0 !important;}
-</style></head><body>${html}</body></html>`;
+</style></head><body><div class="odv-root" data-format="${doc.format}">${html}</div></body></html>`;
 }
 
 function wrapPdfSinglePageHtml(doc: PdfDocumentIR, pageIndex: number): string {
   const single: PdfDocumentIR = { ...doc, pages: [doc.pages[pageIndex]!] };
-  const { html } = renderDocumentToHtml(single, { mode: 'page-sheet', theme: 'light' });
+  const assetUrls = buildInlineAssetUrls(doc.assets);
+  const { html } = renderDocumentToHtml(single, { mode: 'page-sheet', theme: 'light', assetUrls });
   const css = getBaseStylesheet('light');
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><style>
 ${css}
 html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
 .odv-root,.odv-mode-paginated,.odv-mode-page-sheet{margin:0 !important;padding:0 !important;gap:0 !important;background:#fff !important;}
 .odv-pdf-page{margin:0 !important;box-shadow:none !important;border:0 !important;}
-</style></head><body>${html}<script>
+</style></head><body><div class="odv-root" data-format="pdf">${html}</div><script>
 (function(){
   var spans = document.querySelectorAll('.odv-pdf-span[data-pdf-target-w]');
   for (var i = 0; i < spans.length; i++) {
@@ -539,14 +550,16 @@ html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
 
 function wrapSlideSingleHtml(doc: PresentationIR, slideIndex: number): string {
   const single: PresentationIR = { ...doc, slides: [doc.slides[slideIndex]!] };
-  const { html } = renderDocumentToHtml(single, { theme: 'light' });
+  const assetUrls = buildInlineAssetUrls(doc.assets);
+  const { html } = renderDocumentToHtml(single, { theme: 'light', assetUrls });
   const css = getBaseStylesheet('light');
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><style>
 ${css}
 html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
-.odv-root,.odv-deck{margin:0 !important;padding:0 !important;gap:0 !important;background:#fff !important;}
-.odv-slide{margin:0 !important;box-shadow:none !important;border:0 !important;}
-</style></head><body>${html}</body></html>`;
+.odv-root,.odv-deck,.odv-slide-stage,.odv-slide-frame{margin:0 !important;padding:0 !important;gap:0 !important;background:#fff !important;width:100% !important;max-width:none !important;}
+.odv-slide{margin:0 !important;box-shadow:none !important;border:0 !important;border-radius:0 !important;width:100% !important;height:100% !important;}
+.odv-slide-number,.odv-slide-speaker-notes,.odv-slide-comments{display:none !important;}
+</style></head><body><div class="odv-root" data-format="${doc.format}">${html}</div></body></html>`;
 }
 
 function captureHtmlPages(

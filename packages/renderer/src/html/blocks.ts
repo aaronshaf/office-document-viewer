@@ -28,6 +28,17 @@ import {
 import { paragraphStyleCss, runStyleCss, sectionColumnsStyle, sectionPageBoxStyle } from './styles.js';
 import { renderTable } from './tables.js';
 
+function isDropCapFrameParagraph(block: BlockNode): block is ParagraphBlock {
+  if (block.kind !== 'paragraph') {
+    return false;
+  }
+  if (block.style.dropCapLines === undefined || block.style.dropCapLines <= 0) {
+    return false;
+  }
+  const plain = extractPlainText(block.children).trim();
+  return plain.length > 0 && plain.length <= 3;
+}
+
 function paragraphClassAttr(paragraph: ParagraphBlock): string {
   const classes = ['odv-paragraph'];
   if (paragraphHasTabLeader(paragraph)) {
@@ -251,6 +262,22 @@ function renderBlocks(blocks: readonly BlockNode[], ctx: RenderContext): string 
       parts.push(listHtml.html);
       i = listHtml.nextIndex;
       continue;
+    }
+    // ECMA-376 §17.3.1.11 w:framePr w:dropCap: keep a drop-cap paragraph glued to its
+    // following host paragraph so CSS multi-column/page layout never tears them apart.
+    if (isDropCapFrameParagraph(block)) {
+      const next = blocks[i + 1];
+      if (
+        next !== undefined &&
+        next.kind === 'paragraph' &&
+        next.list === undefined &&
+        next.headingLevel === undefined &&
+        next.textboxFrame === undefined
+      ) {
+        parts.push(`<div class="odv-drop-cap-group">${renderParagraph(block, ctx)}${renderParagraph(next, ctx)}</div>`);
+        i += 2;
+        continue;
+      }
     }
     parts.push(renderBlock(block, ctx));
     i += 1;

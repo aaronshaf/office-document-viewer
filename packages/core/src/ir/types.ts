@@ -328,6 +328,14 @@ export interface ChartNode {
   readonly axisMin?: number;
   /** Explicit value-axis maximum (`c:scaling/c:max` or ODF `chart:maximum`). */
   readonly axisMax?: number;
+  /** Chart area solid fill (`c:chartSpace/c:spPr/a:solidFill`) as CSS color. */
+  readonly backgroundColor?: string;
+  /** Chart area picture fill (`c:chartSpace/c:spPr/a:blipFill`) asset id. */
+  readonly backgroundImageAssetId?: string;
+  /** Chart area border stroke color (`c:chartSpace/c:spPr/a:ln/a:solidFill`). */
+  readonly borderColor?: string;
+  /** Chart area border stroke width in points (`c:chartSpace/c:spPr/a:ln/@w`). */
+  readonly borderWidthPt?: number;
 }
 
 export type InlineNode =

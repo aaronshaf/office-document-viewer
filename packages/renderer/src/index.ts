@@ -259,8 +259,8 @@ export function mountDocument(
   const needsAutoPagination =
     mode === 'paginated' && doc.kind === 'flow' && options.paginated === undefined;
 
-  if (doc.kind === 'pdf') {
-    container.setAttribute('data-format', 'pdf');
+  if (typeof container.setAttribute === 'function') {
+    container.setAttribute('data-format', doc.format);
     container.setAttribute('data-mode', mode);
     container.setAttribute('data-theme', theme);
   }

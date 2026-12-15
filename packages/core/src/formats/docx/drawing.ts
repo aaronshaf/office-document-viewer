@@ -1,3 +1,4 @@
+import { readRelationships } from '../../archive/opc.js';
 import { getPartBytes, hasPart, tryGetPartText } from '../../archive/zip.js';
 import type { ChartNode, ImageNode } from '../../ir/types.js';
 import { NS } from '../../xml/namespaces.js';
@@ -201,12 +202,15 @@ function parseChartDrawing(chartRef: XmlElement, container: XmlElement | undefin
     return undefined;
   }
   const meta = container === undefined ? undefined : readDrawingMeta(container);
+  const chartRels = readRelationships(ctx.archive, rel.partPath);
+  const chartCtx: DocxContext = { ...ctx, partPath: rel.partPath, rels: chartRels };
   const parsed = parseChartPartDetailed(xml, ctx.theme, {
     partPath: rel.partPath,
     ...(meta?.widthPt !== undefined ? { widthPt: meta.widthPt } : {}),
     ...(meta?.heightPt !== undefined ? { heightPt: meta.heightPt } : {}),
     ...(meta !== undefined && meta.alt !== '' ? { alt: meta.alt } : {}),
     ...(meta?.title !== undefined && meta.title !== '' ? { title: meta.title } : {}),
+    resolveImage: (embedId) => loadImageAsset(chartCtx, embedId),
   });
   if (parsed === undefined) {
     ctx.diagnostics.warn('UNSUPPORTED_DRAWING', ctx.partPath, 'Unsupported drawing content (chart type)', 'w:drawing');
