@@ -491,6 +491,9 @@ export function Landing({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      <a href="#odv-landing-browser" className="skip-link">
+        Skip to documents
+      </a>
       <header className={styles.landingHeader}>
         <span className={styles.brand}>
           <span className={styles.brandMark} aria-hidden="true">
@@ -730,7 +733,12 @@ export function Landing({
           <p className={styles.privacyNote}>Drop a file anywhere · Local only</p>
         </div>
 
-        <section className={styles.landingBrowser} aria-labelledby="landing-heading">
+        <section
+          id="odv-landing-browser"
+          tabIndex={-1}
+          className={styles.landingBrowser}
+          aria-labelledby="landing-heading"
+        >
           <div className={styles.browserHeading}>
             <div className={styles.browserHeadingText}>
               <h1 id="landing-heading">Open an Office document</h1>

@@ -326,7 +326,7 @@ function footnoteMarkerAnchorHtml(safeId: string, marker: string): string {
     return '';
   }
   const safeMarkerAttr = escapeAttr(marker);
-  return `<a class="odv-fn-marker odv-fn-backref" href="#odv-fnref-${safeId}" aria-label="Back to reference ${safeMarkerAttr}">${escapeHtml(marker)}</a>`;
+  return `<a class="odv-fn-marker odv-fn-backref" href="#odv-fnref-${safeId}" role="doc-backlink" aria-label="Back to reference ${safeMarkerAttr}">${escapeHtml(marker)}</a>`;
 }
 
 function resolvedNoteMarker(

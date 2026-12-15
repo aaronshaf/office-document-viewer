@@ -35,6 +35,7 @@ import {
   type RenderOptions,
 } from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
+import { focusFirstFocusable, preferredScrollBehavior, trapFocusKeyDown } from '../lib/a11y';
 import {
   ANNOTATION_COLORS,
   QUICK_REACTIONS,
@@ -847,6 +848,19 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const presentButtonRef = useRef<HTMLButtonElement>(null);
   const mobileFindToggleRef = useRef<HTMLButtonElement>(null);
   const mobileMoreButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileSheetRef = useRef<HTMLDivElement>(null);
+  const [viewerStatus, setViewerStatus] = useState('');
+  const viewerStatusTimerRef = useRef<number | null>(null);
+  const announceViewer = useCallback((message: string) => {
+    setViewerStatus(message);
+    if (viewerStatusTimerRef.current !== null) {
+      window.clearTimeout(viewerStatusTimerRef.current);
+    }
+    viewerStatusTimerRef.current = window.setTimeout(() => {
+      viewerStatusTimerRef.current = null;
+      setViewerStatus('');
+    }, 1800);
+  }, []);
 
   const isPresentation = doc.kind === 'presentation';
   const isPdf = doc.kind === 'pdf';
@@ -1074,7 +1088,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     if (isMobileViewport()) {
       setFitToWidth(nextMode !== 'reflow');
     }
-  }, []);
+    announceViewer(nextMode === 'reflow' ? 'Reader view' : 'Pages view');
+  }, [announceViewer]);
 
   const zoom = fitToWidth ? fitZoom : manualZoom;
 
@@ -1136,6 +1151,9 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       clearAnnotationHighlights();
       if (annotationStatusTimerRef.current !== null) {
         window.clearTimeout(annotationStatusTimerRef.current);
+      }
+      if (viewerStatusTimerRef.current !== null) {
+        window.clearTimeout(viewerStatusTimerRef.current);
       }
     };
   }, []);
@@ -1742,7 +1760,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       const target =
         stage.querySelector<HTMLElement>(`#odv-comment-${CSS.escape(commentId)}`) ??
         stage.querySelector<HTMLElement>(`#odv-comment-ref-${CSS.escape(commentId)}`);
-      target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      target?.scrollIntoView({ block: 'center', behavior: preferredScrollBehavior() });
     });
     return () => {
       window.cancelAnimationFrame(frame);
@@ -1779,11 +1797,25 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     return () => cancelAnimationFrame(id);
   }, [mobileFindOpen]);
 
+  // Focus the mobile More sheet when opened so keyboard and screen-reader users land inside it.
+  useEffect(() => {
+    if (!mobileMenuOpen) {
+      return undefined;
+    }
+    const id = requestAnimationFrame(() => {
+      focusFirstFocusable(mobileSheetRef.current);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [mobileMenuOpen]);
+
   // Display settings popover: anchored under the Display button, dismissed by outside click or Escape.
   useEffect(() => {
     if (!displayMenuOpen) {
       return undefined;
     }
+    const focusId = requestAnimationFrame(() => {
+      focusFirstFocusable(displayPopoverRef.current);
+    });
     const place = () => {
       const button = displayMenuButtonRef.current;
       if (button === null) {
@@ -1813,6 +1845,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     window.addEventListener('resize', place);
     document.addEventListener('pointerdown', onPointerDown, true);
     return () => {
+      cancelAnimationFrame(focusId);
       window.removeEventListener('resize', place);
       document.removeEventListener('pointerdown', onPointerDown, true);
     };
@@ -2108,7 +2141,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     const target = stageRef.current?.querySelector<HTMLElement>(
       `li[id="odv-fn-${CSS.escape(noteId)}"]`,
     );
-    target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    target?.scrollIntoView({ block: 'center', behavior: preferredScrollBehavior() });
   }
 
   function stepNotePopover(direction: 'prev' | 'next'): void {
@@ -2536,7 +2569,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     paintHighlights(matches, next);
     matches[next]?.startContainer.parentElement?.scrollIntoView({
       block: 'center',
-      behavior: 'smooth',
+      behavior: preferredScrollBehavior(),
     });
   }
 
@@ -2724,7 +2757,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     if (isMobileViewport()) {
       setOutlineOpen(false);
     }
-    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    target.scrollIntoView({ block: 'center', behavior: preferredScrollBehavior() });
     flashJumpTarget(target);
   }
 
@@ -2890,7 +2923,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     const target =
       stage.querySelector<HTMLElement>(`#odv-comment-${CSS.escape(commentId)}`) ??
       stage.querySelector<HTMLElement>(`#odv-comment-ref-${CSS.escape(commentId)}`);
-    target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    target?.scrollIntoView({ block: 'center', behavior: preferredScrollBehavior() });
   }
 
   function jumpToComment(commentId: string): void {
@@ -2919,7 +2952,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       stage.querySelector<HTMLElement>(`#odv-fnref-${CSS.escape(noteId)}`) ??
       stage.querySelector<HTMLElement>(`#odv-fn-${CSS.escape(noteId)}`) ??
       stage.querySelector<HTMLElement>(`a[href="#odv-fn-${CSS.escape(noteId)}"]`);
-    target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    target?.scrollIntoView({ block: 'center', behavior: preferredScrollBehavior() });
   }
 
   const jumpToSlide = useCallback(
@@ -2960,7 +2993,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           `.odv-pdf-page[data-page-number="${target}"], .odv-page[data-page-number="${target}"]`,
         ) ??
         stage.querySelectorAll<HTMLElement>('.odv-pdf-page, .odv-page')[target - 1];
-      pageEl?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      pageEl?.scrollIntoView({ block: 'start', behavior: preferredScrollBehavior() });
       setPageTelemetry((prev) =>
         prev && prev.total === total ? { current: target, total } : { current: target, total },
       );
@@ -3154,6 +3187,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     setPresentationNotesOpen(false);
     window.requestAnimationFrame(() => {
       const overlay = presentationOverlayRef.current;
+      focusFirstFocusable(overlay);
       if (overlay?.requestFullscreen) {
         void overlay.requestFullscreen().then(
           () => {
@@ -3684,11 +3718,13 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+    announceViewer('Saved filled PDF');
   }
 
   function resetPdfForm(): void {
     setPdfFormValues(new Map());
     setFormResetTick((tick) => tick + 1);
+    announceViewer('Form fields reset');
   }
 
   function documentMenuEntries(id: DocumentMenuId): readonly DocumentMenuEntry[] {
@@ -3998,8 +4034,14 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
 
   return (
     <div className={styles.viewer}>
+      <a href="#odv-document-workspace" className="skip-link no-print">
+        Skip to document
+      </a>
       <div className="visually-hidden" role="status" aria-live="polite" data-testid="annotation-status">
         {annotationStatus}
+      </div>
+      <div className="visually-hidden" role="status" aria-live="polite" data-testid="viewer-status">
+        {viewerStatus}
       </div>
       {isMobile ? (
         <header
@@ -4723,14 +4765,22 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           <div
             className={`${styles.mobileSheetBackdrop} no-print`}
             aria-hidden="true"
-            onClick={() => setMobileMenuOpen(false)}
+            onClick={() => {
+              setMobileMenuOpen(false);
+              requestAnimationFrame(() => {
+                mobileMoreButtonRef.current?.focus();
+              });
+            }}
           />
           <div
+            ref={mobileSheetRef}
             className={`${styles.mobileSheet} no-print`}
             role="dialog"
             aria-modal="true"
             aria-label="Document options"
             data-testid="mobile-more-sheet"
+            tabIndex={-1}
+            onKeyDown={(event) => trapFocusKeyDown(mobileSheetRef.current, event)}
           >
             <div className={styles.mobileSheetHandle} aria-hidden="true" />
 
@@ -5062,6 +5112,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           data-testid="display-popover"
           role="dialog"
           aria-label="Display settings"
+          tabIndex={-1}
+          onKeyDown={(event) => trapFocusKeyDown(displayPopoverRef.current, event)}
           style={isMobile ? undefined : { top: displayMenuPlacement.top, right: displayMenuPlacement.right }}
         >
           <section className={styles.displaySection} aria-labelledby="display-theme-heading">
@@ -5314,6 +5366,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           )}
           {showRuler && <WorkspaceRuler scale={zoom / 100} />}
           <main
+            id="odv-document-workspace"
             ref={workspaceRef}
             className={styles.workspace}
             aria-label="Document"
@@ -5878,7 +5931,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         )}
 
         {inspectorOpen && (
-          <aside className={`${styles.inspector} no-print`} aria-label="OOXML inspector">
+          <aside className={`${styles.inspector} no-print`} aria-label="Document inspector">
             <div className={styles.panelHeader}>
               <h2 className={styles.panelTitle}>Inspector</h2>
               <button
@@ -6176,6 +6229,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           aria-label="Note preview"
           data-testid="footnote-popover"
           tabIndex={-1}
+          onKeyDown={(event) => trapFocusKeyDown(popoverRef.current, event)}
           style={{
             top: notePopover.top,
             left: notePopover.left,
@@ -6263,6 +6317,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           aria-label={activeAnnotation.note !== '' ? 'Note' : 'Highlight'}
           data-testid="annotation-popover"
           tabIndex={-1}
+          onKeyDown={(event) => trapFocusKeyDown(annPopoverRef.current, event)}
           style={{
             top: annPopover.top,
             left: annPopover.left,
@@ -6375,6 +6430,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           role="dialog"
           aria-label="Equation actions"
           data-testid="math-copy-popover"
+          tabIndex={-1}
+          onKeyDown={(event) => trapFocusKeyDown(mathPopoverRef.current, event)}
           style={{
             top: mathPopover.top,
             left: mathPopover.left,
@@ -6574,6 +6631,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           aria-modal="true"
           aria-label="Presentation mode"
           data-testid="presentation-overlay"
+          tabIndex={-1}
+          onKeyDown={(event) => trapFocusKeyDown(presentationOverlayRef.current, event)}
           onTouchStart={handlePresentationTouchStart}
           onTouchEnd={(event) => handlePresentationTouchEnd(event, true)}
         >

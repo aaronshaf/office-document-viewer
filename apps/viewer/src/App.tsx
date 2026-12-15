@@ -339,7 +339,7 @@ export function App() {
           >
             ← Back
           </button>
-          <span className={styles.loadingTitle}>{loadingTitle}</span>
+          <h1 className={styles.loadingTitle}>{loadingTitle}</h1>
         </header>
         <div
           className={styles.loadingProgressTrack}

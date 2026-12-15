@@ -481,7 +481,8 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       if (node.marker === '') {
         return `<span class="odv-fnref odv-fnref-empty" id="${refIdAttr}" data-note-id="${safeId}" data-note-kind="${safeKind}" aria-hidden="true"></span>`;
       }
-      return `<a class="odv-fnref" href="#odv-fn-${safeId}" id="${refIdAttr}" data-note-id="${safeId}" data-note-kind="${safeKind}">${escapeHtml(marker)}</a>`;
+      const refLabel = `${node.noteKind === 'endnote' ? 'Endnote' : 'Footnote'} ${marker}`;
+      return `<a class="odv-fnref" href="#odv-fn-${safeId}" role="doc-noteref" aria-label="${escapeAttr(refLabel)}" id="${refIdAttr}" data-note-id="${safeId}" data-note-kind="${safeKind}">${escapeHtml(marker)}</a>`;
     }
     case 'bookmark':
       return `<span class="odv-bookmark" id="${escapeAttr(node.name)}"></span>`;

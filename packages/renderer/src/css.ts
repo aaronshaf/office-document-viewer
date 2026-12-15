@@ -1656,5 +1656,28 @@ ${DYSLEXIA_RULES}
     page-break-inside: avoid;
   }
 }
+
+@media (forced-colors: active) {
+  .odv-pdf-field-control {
+    border: 1px solid ButtonBorder;
+    color: CanvasText;
+  }
+
+  .odv-pdf-field-control:focus,
+  .odv-pdf-field-control:focus-visible,
+  .odv-pdf-field-control:focus-within,
+  .odv-pdf-annot-link:focus-visible,
+  .odv-fnref:focus-visible,
+  .odv-fn-marker:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .odv-table,
+  .odv-table th,
+  .odv-table td {
+    border-color: CanvasText;
+  }
+}
 `.trim();
 }

@@ -22,6 +22,7 @@ import {
   type FlowDocumentIR,
 } from '@office-document-viewer/core';
 import styles from '../App.module.css';
+import { preferredScrollBehavior } from '../lib/a11y';
 
 export interface CompareDialogProps {
   readonly open: boolean;
@@ -378,7 +379,7 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
       const target = host?.querySelector<HTMLElement>(
         `[data-diff-block-index="${blockIndex}"]`,
       );
-      target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      target?.scrollIntoView({ block: 'center', behavior: preferredScrollBehavior() });
     },
     [changeBlockIndices],
   );
@@ -501,7 +502,6 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
       ref={dialogRef}
       className={styles.compareDialog}
       aria-labelledby={titleId}
-      aria-label="Compare documents"
       data-testid="compare-dialog"
       onClick={handleDialogClick}
       onCancel={handleCancel}
@@ -582,7 +582,7 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
                   <button
                     type="button"
                     className={styles.button}
-                    aria-label="Prev"
+                    aria-label="Previous change"
                     onClick={() =>
                       setActiveChangeIndex(
                         (current) => (current - 1 + changeCount) % changeCount,
@@ -597,7 +597,7 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
                   <button
                     type="button"
                     className={styles.button}
-                    aria-label="Next"
+                    aria-label="Next change"
                     data-testid="compare-next-change"
                     onClick={() => setActiveChangeIndex((current) => (current + 1) % changeCount)}
                   >

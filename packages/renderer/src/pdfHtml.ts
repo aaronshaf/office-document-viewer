@@ -570,12 +570,25 @@ function renderFormLayer(page: PdfPage): string {
   return `<div class="odv-pdf-form-layer">${inner}</div>`;
 }
 
-function pageSectionOpen(page: PdfPage): string {
+function pdfPageAriaLabel(page: PdfPage, totalPages: number): string {
+  const numeric = `Page ${page.pageNumber} of ${totalPages}`;
+  if (
+    page.label !== undefined &&
+    page.label.trim() !== '' &&
+    page.label.trim() !== String(page.pageNumber)
+  ) {
+    return `Page ${page.label.trim()} (${page.pageNumber} of ${totalPages})`;
+  }
+  return numeric;
+}
+
+function pageSectionOpen(page: PdfPage, totalPages: number): string {
   const labelAttr =
     page.label !== undefined && page.label !== ''
       ? ` data-page-label="${escapeAttr(page.label)}"`
       : '';
-  return `<section class="odv-page odv-pdf-page" id="odv-pdf-page-${page.pageNumber}" data-page="${page.pageNumber}" data-page-number="${page.pageNumber}"${labelAttr} style="width: ${pt(page.widthPt)}; height: ${pt(page.heightPt)};">`;
+  const ariaLabel = escapeAttr(pdfPageAriaLabel(page, totalPages));
+  return `<section class="odv-page odv-pdf-page" id="odv-pdf-page-${page.pageNumber}" data-page="${page.pageNumber}" data-page-number="${page.pageNumber}"${labelAttr} aria-label="${ariaLabel}" style="width: ${pt(page.widthPt)}; height: ${pt(page.heightPt)};">`;
 }
 
 function renderFixedPage(
@@ -586,7 +599,7 @@ function renderFixedPage(
   visibility: ReadonlyMap<string, boolean>,
 ): string {
   return (
-    pageSectionOpen(page) +
+    pageSectionOpen(page, doc.pages.length) +
     renderSvgLayer(page, visibility) +
     renderImagesLayer(page, assetUrls, visibility) +
     renderAnnotsLayer(page) +
@@ -679,7 +692,8 @@ function renderReflowPage(
   } else {
     inner = renderReflowFallback(page, assetUrls, visibility);
   }
-  return `<div class="odv-pdf-reflow-page" id="odv-pdf-page-${page.pageNumber}" data-page="${page.pageNumber}">${inner}</div>`;
+  const ariaLabel = escapeAttr(pdfPageAriaLabel(page, doc.pages.length));
+  return `<section class="odv-pdf-reflow-page" id="odv-pdf-page-${page.pageNumber}" data-page="${page.pageNumber}" aria-label="${ariaLabel}">${inner}</section>`;
 }
 
 const PT_TO_PX = 96 / 72;

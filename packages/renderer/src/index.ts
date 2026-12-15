@@ -124,6 +124,25 @@ function attachPdfFormHandlers(container: HTMLElement): () => void {
     );
   };
 
+  const selectRadio = (control: HTMLElement): void => {
+    const name = control.dataset.fieldName;
+    if (name !== undefined && name !== '') {
+      for (const sibling of container.querySelectorAll<HTMLElement>(
+        '.odv-pdf-field-control[role="radio"]',
+      )) {
+        if (sibling.dataset.fieldName === name && sibling !== control) {
+          sibling.setAttribute('aria-checked', 'false');
+          sibling.dataset.fieldChecked = 'false';
+          sibling.textContent = '';
+        }
+      }
+    }
+    control.setAttribute('aria-checked', 'true');
+    control.dataset.fieldChecked = 'true';
+    control.textContent = '●';
+    emitChange(control, control.dataset.fieldOnValue ?? 'On');
+  };
+
   const onClick = (event: MouseEvent): void => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) {
@@ -141,22 +160,44 @@ function attachPdfFormHandlers(container: HTMLElement): () => void {
       control.textContent = next ? '✓' : '';
       emitChange(control, next);
     } else if (role === 'radio') {
-      const name = control.dataset.fieldName;
-      if (name !== undefined && name !== '') {
-        for (const sibling of container.querySelectorAll<HTMLElement>(
-          '.odv-pdf-field-control[role="radio"]',
-        )) {
-          if (sibling.dataset.fieldName === name && sibling !== control) {
-            sibling.setAttribute('aria-checked', 'false');
-            sibling.dataset.fieldChecked = 'false';
-            sibling.textContent = '';
-          }
-        }
-      }
-      control.setAttribute('aria-checked', 'true');
-      control.dataset.fieldChecked = 'true';
-      control.textContent = '●';
-      emitChange(control, control.dataset.fieldOnValue ?? 'On');
+      selectRadio(control);
+    }
+  };
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) {
+      return;
+    }
+    const radio = target.closest<HTMLElement>('.odv-pdf-field-control[role="radio"]');
+    if (radio === null || !container.contains(radio)) {
+      return;
+    }
+    const delta =
+      event.key === 'ArrowDown' || event.key === 'ArrowRight'
+        ? 1
+        : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
+          ? -1
+          : 0;
+    if (delta === 0) {
+      return;
+    }
+    const name = radio.dataset.fieldName;
+    if (name === undefined || name === '') {
+      return;
+    }
+    const group = Array.from(
+      container.querySelectorAll<HTMLElement>('.odv-pdf-field-control[role="radio"]'),
+    ).filter((el) => el.dataset.fieldName === name);
+    if (group.length < 2) {
+      return;
+    }
+    event.preventDefault();
+    const index = group.indexOf(radio);
+    const next = group[(index + delta + group.length) % group.length];
+    if (next !== undefined) {
+      next.focus();
+      selectRadio(next);
     }
   };
 
@@ -187,10 +228,12 @@ function attachPdfFormHandlers(container: HTMLElement): () => void {
   };
 
   container.addEventListener('click', onClick);
+  container.addEventListener('keydown', onKeyDown);
   container.addEventListener('input', onInput);
   container.addEventListener('change', onInput);
   return () => {
     container.removeEventListener('click', onClick);
+    container.removeEventListener('keydown', onKeyDown);
     container.removeEventListener('input', onInput);
     container.removeEventListener('change', onInput);
   };

@@ -30,7 +30,7 @@ export default defineConfig({
       name: 'mobile',
       // Chromium at a 390×844 phone viewport (no WebKit/Firefox needed in CI).
       use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 } },
-      testMatch: /mobile-and-multilingual\.spec\.ts/,
+      testMatch: /(?:mobile-and-multilingual|accessibility)\.spec\.ts/,
     },
   ],
 });
