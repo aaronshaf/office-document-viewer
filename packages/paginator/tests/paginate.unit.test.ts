@@ -577,9 +577,9 @@ describe('createHeuristicMeasureAdapter', () => {
     };
     const surroundedLines = m.measureParagraphLineHeightsPt(surroundedDisplayMath, 400);
     expect(surroundedLines).toHaveLength(3);
-    expect(surroundedLines[0]!).toBeCloseTo(11 * 1.2, 5);
+    expect(surroundedLines[0]!).toBeCloseTo(11 * 1.15, 5);
     expect(surroundedLines[1]!).toBeCloseTo(Math.max(11 * 2.2, 24), 5);
-    expect(surroundedLines[2]!).toBeCloseTo(11 * 1.2, 5);
+    expect(surroundedLines[2]!).toBeCloseTo(11 * 1.15, 5);
   });
 
   it('measures ruby base text so CJK ruby runs wrap instead of having zero width', () => {

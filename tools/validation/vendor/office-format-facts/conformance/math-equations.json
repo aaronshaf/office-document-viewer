@@ -9,6 +9,9 @@
     {"id":"frac-explicit-skw","input":{"rawFracType":"skw"},"expected":{"fracType":"skw"}},
     {"id":"parens-balanced-nested","input":{"expr":"((a+b)/2)"},"expected":{"balanced":true}},
     {"id":"parens-unclosed-open","input":{"expr":"(a+b"},"expected":{"balanced":false}},
-    {"id":"parens-leading-close","input":{"expr":")a("},"expected":{"balanced":false}}
+    {"id":"parens-leading-close","input":{"expr":")a("},"expected":{"balanced":false}},
+    {"id":"omml-limloc-subSup-valid","input":{"checkLimLoc":"subSup"},"expected":{"valid":true}},
+    {"id":"omml-limloc-default-undOvr","input":{"rawLimLoc":null},"expected":{"limLoc":"undOvr"}},
+    {"id":"omml-matrix-align-default-center","input":{"rawMatrixAlign":null},"expected":{"align":"center"}}
   ]
 }

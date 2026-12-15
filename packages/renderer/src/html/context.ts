@@ -64,6 +64,10 @@ export interface RenderContext {
   tableCellDepth: number;
   /** Monotonic count of tables rendered so far; yields deterministic header-cell ids (`t1-h0-0`). */
   tableCounter: number;
+  /** `w:compat/w:noLeading`: drop OpenType OS/2 external leading (natural line factor → 1.0). */
+  noLeading?: boolean;
+  /** Active section `pageSetup.lineGridPitchPt` for body paragraph line-grid snapping. */
+  lineGridPitchPt?: number;
 }
 
 export function createContext(
@@ -91,12 +95,21 @@ export function createContext(
     inHeaderFooter: false,
     tableCellDepth: 0,
     tableCounter: 0,
+    ...(doc.kind === 'flow' && doc.compat?.noLeading === true ? { noLeading: true } : {}),
   };
 }
 
 /** Scopes a context to one section so its §17.6.12 page-number format applies to PAGE / NUMPAGES fields. */
 export function withSectionPageNumberFormat(outerCtx: RenderContext, pageSetup: PageSetup): RenderContext {
-  const scoped: RenderContext = { ...outerCtx, pageNumberFormat: pageSetup.pageNumberFormat };
+  const scoped: RenderContext = {
+    ...outerCtx,
+    pageNumberFormat: pageSetup.pageNumberFormat,
+  };
+  if (pageSetup.lineGridPitchPt !== undefined) {
+    scoped.lineGridPitchPt = pageSetup.lineGridPitchPt;
+  } else {
+    delete scoped.lineGridPitchPt;
+  }
   // Keep the table counter shared with the outer context so ids stay unique across sections.
   Object.defineProperty(scoped, 'tableCounter', {
     get: () => outerCtx.tableCounter,

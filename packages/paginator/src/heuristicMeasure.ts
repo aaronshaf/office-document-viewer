@@ -1,15 +1,16 @@
-import type {
-  BlockNode,
-  InlineNode,
-  ParagraphBlock,
-  RunStyle,
-  TableBlock,
-  TableRow,
+import {
+  naturalFontLineFactor,
+  snapLineHeightToGridPt,
+  type BlockNode,
+  type InlineNode,
+  type ParagraphBlock,
+  type RunStyle,
+  type TableBlock,
+  type TableRow,
 } from '@office-document-viewer/core';
-import type { MeasureAdapter } from './types.js';
+import type { LineHeightContext, MeasureAdapter } from './types.js';
 
 const DEFAULT_FONT_PT = 11;
-const LINE_FACTOR = 1.2;
 const MIN_LINE_WIDTH_PT = 12;
 const DEFAULT_IMAGE_PT = 72;
 const MIN_MATH_WIDTH_PT = 36;
@@ -70,6 +71,30 @@ function textWidthPt(text: string, fontPt: number, style: RunStyle): number {
 interface Line {
   font: number;
   image: number;
+  fontFamily?: string;
+}
+
+export function defaultNaturalLineHeightPt(
+  fontPt: number,
+  fontFamily?: string,
+  ctx?: LineHeightContext,
+): number {
+  return fontPt * naturalFontLineFactor(fontFamily, ctx?.noLeading);
+}
+
+export function applySuppressTopAutoLeadingToHeights(
+  paragraph: ParagraphBlock,
+  heights: readonly number[],
+  ctx?: LineHeightContext,
+): readonly number[] {
+  if (ctx?.suppressTopAutoLeading !== true || heights.length === 0) return heights;
+  const rule = paragraph.style.lineHeightRule ?? 'auto';
+  const lhMult = paragraph.style.lineHeight;
+  if (rule === 'exact' || lhMult === undefined || !(lhMult > 1)) return heights;
+  const h0 = heights[0]!;
+  const capped = h0 / lhMult;
+  if (!(capped < h0 - 1e-6)) return heights;
+  return [capped, ...heights.slice(1)];
 }
 
 function paragraphDefaultFont(p: ParagraphBlock): number {
@@ -77,19 +102,29 @@ function paragraphDefaultFont(p: ParagraphBlock): number {
   return DEFAULT_FONT_PT * scale;
 }
 
-function lineHeightPt(p: ParagraphBlock, line: Line): number {
+export function lineHeightPt(p: ParagraphBlock, line: Line, ctx?: LineHeightContext): number {
   const font = line.font > 0 ? line.font : paragraphDefaultFont(p);
+  const naturalFactor = naturalFontLineFactor(line.fontFamily, ctx?.noLeading);
+  const naturalH = font * naturalFactor;
+  const extra =
+    p.style.lineSpacingExtraPt !== undefined && p.style.lineSpacingExtraPt > 0
+      ? p.style.lineSpacingExtraPt
+      : 0;
   const rule = p.style.lineHeightRule ?? 'auto';
   const lh =
     rule === 'exact' || rule === 'atLeast'
       ? (p.style.lineHeightPt ?? p.style.lineHeight)
       : p.style.lineHeight;
-  let text: number;
-  if (lh === undefined || !(lh > 0)) text = font * LINE_FACTOR;
-  else if (rule === 'exact') text = lh;
-  else if (rule === 'atLeast') text = Math.max(lh, font * LINE_FACTOR);
-  else text = font * LINE_FACTOR * lh;
-  return Math.max(text, line.image);
+  let raw: number;
+  if (rule === 'exact' && lh !== undefined && lh > 0) {
+    raw = lh;
+  } else if (rule === 'atLeast' && lh !== undefined && lh > 0) {
+    raw = Math.max(lh, naturalH + extra, line.image);
+  } else {
+    const text = (lh !== undefined && lh > 0 ? naturalH * lh : naturalH) + extra;
+    raw = Math.max(text, line.image);
+  }
+  return snapLineHeightToGridPt(raw, ctx?.lineGridPitchPt, p.style.snapToGrid);
 }
 
 interface FloatReservation {
@@ -125,7 +160,12 @@ function collectFloatingWraps(nodes: readonly InlineNode[], baseWidthPt: number)
   };
 }
 
-function layoutParagraph(p: ParagraphBlock, availableWidthPt: number, noWrap = false): number[] {
+function layoutParagraph(
+  p: ParagraphBlock,
+  availableWidthPt: number,
+  noWrap = false,
+  ctx?: LineHeightContext,
+): number[] {
   const style = p.style;
   const base = Math.max(
     MIN_LINE_WIDTH_PT,
@@ -146,8 +186,15 @@ function layoutParagraph(p: ParagraphBlock, availableWidthPt: number, noWrap = f
     const indentDed = lines.length === 0 ? firstIndent : 0;
     return Math.max(MIN_LINE_WIDTH_PT, base - floatDed - indentDed);
   };
+  const bumpFont = (font: number, runStyle: RunStyle): void => {
+    if (font >= cur.font) {
+      cur.font = font;
+      if (runStyle.fontFamily !== undefined) cur.fontFamily = runStyle.fontFamily;
+    }
+  };
+
   const newline = (): void => {
-    accHeight += lineHeightPt(p, cur);
+    accHeight += lineHeightPt(p, cur, ctx);
     lines.push(cur);
     cur = { font: 0, image: 0 };
     used = 0;
@@ -157,7 +204,7 @@ function layoutParagraph(p: ParagraphBlock, availableWidthPt: number, noWrap = f
   const addText = (text: string, runStyle: RunStyle): void => {
     const font = runStyle.fontSizePt ?? defaultFont;
     if (noWrap) {
-      cur.font = Math.max(cur.font, font);
+      bumpFont(font, runStyle);
       used += textWidthPt(text, font, runStyle);
       return;
     }
@@ -166,14 +213,14 @@ function layoutParagraph(p: ParagraphBlock, availableWidthPt: number, noWrap = f
       const isSpace = /^\s+$/.test(token);
       if (isSpace && used === 0) continue;
       let w = textWidthPt(token, font, runStyle);
-      cur.font = Math.max(cur.font, font);
+      bumpFont(font, runStyle);
       if (!isSpace && used > 0 && used + w > capacity()) newline();
-      cur.font = Math.max(cur.font, font);
+      bumpFont(font, runStyle);
       // Overlong word: spill over as many full lines as needed.
       while (!isSpace && w > capacity()) {
         w -= capacity();
         newline();
-        cur.font = Math.max(cur.font, font);
+        bumpFont(font, runStyle);
       }
       used += w;
     }
@@ -248,7 +295,8 @@ function layoutParagraph(p: ParagraphBlock, availableWidthPt: number, noWrap = f
   };
   walk(p.children);
   lines.push(cur);
-  const heights = lines.map((l) => lineHeightPt(p, l));
+  let heights = lines.map((l) => lineHeightPt(p, l, ctx));
+  heights = [...applySuppressTopAutoLeadingToHeights(p, heights, ctx)];
   if (floats.heightPt > 0) {
     const totalTextH = heights.reduce((a, b) => a + b, 0);
     if (totalTextH < floats.heightPt) {
@@ -309,7 +357,7 @@ function isHideMarkEmptyCell(cell: TableRow['cells'][number]): boolean {
   return b.children.every((c) => c.kind === 'text' && c.text.length === 0);
 }
 
-function rowHeight(row: TableRow, columnWidthsPt: readonly number[]): number {
+function rowHeight(row: TableRow, columnWidthsPt: readonly number[], ctx?: LineHeightContext): number {
   if (row.heightRule === 'exact' && row.heightPt !== undefined && row.heightPt > 0) {
     return row.heightPt;
   }
@@ -334,9 +382,9 @@ function rowHeight(row: TableRow, columnWidthsPt: readonly number[]): number {
         let bh =
           b.kind === 'paragraph' && cell.noWrap === true
             ? (b.style.spaceBeforePt ?? 0) +
-              layoutParagraph(b, inner, true).reduce((a, x) => a + x, 0) +
+              layoutParagraph(b, inner, true, ctx).reduce((a, x) => a + x, 0) +
               (b.style.spaceAfterPt ?? 0)
-            : blockHeight(b, inner);
+            : blockHeight(b, inner, ctx);
         if (b.kind === 'paragraph') {
           bh -= adjacentParagraphSpacingReductionPt(prevPara, b);
           prevPara = b;
@@ -345,17 +393,19 @@ function rowHeight(row: TableRow, columnWidthsPt: readonly number[]): number {
         }
         content += Math.max(0, bh);
       }
-      if (cell.blocks.length === 0) content = DEFAULT_FONT_PT * LINE_FACTOR;
+      if (cell.blocks.length === 0) content = defaultNaturalLineHeightPt(DEFAULT_FONT_PT, undefined, ctx);
     }
     height = Math.max(height, content + padT + padB);
   }
-  return row.cells.length === 0 ? Math.max(height, DEFAULT_FONT_PT * LINE_FACTOR) : height;
+  return row.cells.length === 0
+    ? Math.max(height, defaultNaturalLineHeightPt(DEFAULT_FONT_PT, undefined, ctx))
+    : height;
 }
 
-function tableHeight(table: TableBlock, availableWidthPt: number): number {
+function tableHeight(table: TableBlock, availableWidthPt: number, ctx?: LineHeightContext): number {
   const widths = resolveTableColumnWidths(table, availableWidthPt);
   let h = 0;
-  for (const r of table.rows) h += rowHeight(r, widths);
+  for (const r of table.rows) h += rowHeight(r, widths, ctx);
   return h;
 }
 
@@ -388,14 +438,23 @@ export function topOfPageSpaceBeforeReductionPt(
   return paragraph.style.spaceBeforePt ?? 0;
 }
 
-function blockHeight(block: BlockNode, availableWidthPt: number): number {
+function measureEmptyParagraphHeightPt(p: ParagraphBlock, ctx?: LineHeightContext): number {
+  const font = paragraphDefaultFont(p);
+  const line: Line = { font, image: 0 };
+  return lineHeightPt(p, line, ctx);
+}
+
+function blockHeight(block: BlockNode, availableWidthPt: number, ctx?: LineHeightContext): number {
   switch (block.kind) {
     case 'pageBreak':
       return 0;
     case 'table':
-      return tableHeight(block, availableWidthPt);
+      return tableHeight(block, availableWidthPt, ctx);
     case 'paragraph': {
-      const lines = layoutParagraph(block, availableWidthPt);
+      const lines =
+        block.children.length === 0
+          ? [measureEmptyParagraphHeightPt(block, ctx)]
+          : layoutParagraph(block, availableWidthPt, false, ctx);
       let h = block.style.spaceBeforePt ?? 0;
       for (const l of lines) h += l;
       return h + (block.style.spaceAfterPt ?? 0);
@@ -409,9 +468,9 @@ function blockHeight(block: BlockNode, availableWidthPt: number): number {
  */
 export function createHeuristicMeasureAdapter(): MeasureAdapter {
   return {
-    measureBlockHeightPt: (block, availableWidthPt) => blockHeight(block, availableWidthPt),
-    measureParagraphLineHeightsPt: (paragraph, availableWidthPt) =>
-      layoutParagraph(paragraph, availableWidthPt),
-    measureTableRowHeightPt: (row, columnWidthsPt) => rowHeight(row, columnWidthsPt),
+    measureBlockHeightPt: (block, availableWidthPt, ctx) => blockHeight(block, availableWidthPt, ctx),
+    measureParagraphLineHeightsPt: (paragraph, availableWidthPt, ctx) =>
+      layoutParagraph(paragraph, availableWidthPt, false, ctx),
+    measureTableRowHeightPt: (row, columnWidthsPt, ctx) => rowHeight(row, columnWidthsPt, ctx),
   };
 }

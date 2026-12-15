@@ -180,6 +180,69 @@
       },
       "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.16, §17.3.1.18, §17.3.1.21, §17.3.1.45" }],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.lineHeight.fontMetrics",
+      "kind": "behavior",
+      "subject": ["w:spacing/@w:line", "w:spacing/@w:lineRule"],
+      "value": {
+        "auto_base": "single-line height under w:lineRule='auto' (240 = 1.0x) is derived from the tallest run's OpenType OS/2 metrics (usWinAscent + usWinDescent, or sTypoAscender - sTypoDescender + sTypoLineGap when fsSelection bit 7 USE_TYPO_METRICS is set) scaled by that run's w:sz, plus inline objects on the line",
+        "multiplier": "w:line / 240 scales the natural line box height proportionally; omitted w:line defaults to 240 (1.0x)"
+      },
+      "needs": "confirm OS/2 vs hhea metric selection across macOS and Windows Word builds",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.33 CT_Spacing, §17.18.48 ST_LineSpacingRule" },
+        { "spec": "MS-OI29500", "ref": "§2.1.60 Part 1 §17.3.1.33 spacing" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "wml.pPr.lineHeight.exactClipping",
+      "kind": "behavior",
+      "subject": ["w:spacing/@w:lineRule='exact'", "w:spacing/@w:lineRule='atLeast'"],
+      "value": {
+        "exact": "locks the line box strictly to w:line twips; glyphs or inline drawings taller than w:line clip vertically rather than expanding the line",
+        "atLeast": "establishes a minimum floor max(w:line, naturalLineHeight) in twips so taller runs or inline images still expand the line box"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.33 CT_Spacing, §17.18.48 ST_LineSpacingRule" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.lineHeight.snapToGrid",
+      "kind": "behavior",
+      "subject": ["w:pPr/w:snapToGrid", "w:sectPr/w:docGrid"],
+      "value": {
+        "default_when_omitted": true,
+        "grid_types": ["default", "lines", "linesAndChars", "snapToChars"],
+        "rule": "when w:snapToGrid is active (default true) and the section w:docGrid defines @w:type='lines'|'linesAndChars'|'snapToChars' with positive @w:linePitch (twips), each line box rounds up to ceil(lineHeight / linePitch) * linePitch"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.32 w:snapToGrid, §17.6.5 w:docGrid" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.lineHeight.textAlignment",
+      "kind": "attributes",
+      "subject": "w:pPr/w:textAlignment",
+      "value": {
+        "attr": "w:val",
+        "values": ["top", "center", "baseline", "bottom", "auto"],
+        "default": "auto",
+        "effect": "controls vertical placement of mixed-size runs and inline frames within the resolved line box height (auto aligns Latin scripts on baseline and CJK on center)"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.39 w:textAlignment" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.lineHeight.compatFlags",
+      "kind": "behavior",
+      "subject": ["w:compat/w:noLeading", "w:compat/w:suppressTopSpacing", "w:compat/w:suppressTopSpacingWP"],
+      "value": {
+        "w:noLeading": "omits external font leading (lineGap) from single-line auto height calculations",
+        "w:suppressTopSpacing": "suppresses extra auto line-spacing above the first line on a page so line 1 starts flush with the top margin",
+        "w:suppressTopSpacingWP": "applies WordPerfect-compatible top-of-page line spacing suppression"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.21 w:compat" }],
+      "confidence": "spec-stated"
     }
   ]
 }

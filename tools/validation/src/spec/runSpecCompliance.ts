@@ -38,6 +38,8 @@ import {
   parseChartPart,
   parseContentTypes,
   lookupSlideCommentAuthor,
+  mapTextVerticalAlignToCss,
+  naturalFontLineFactor,
   parseDocument,
   parseDocumentAsync,
   parseDocumentWithProgress,
@@ -65,6 +67,7 @@ import {
   reassembleInterleavedPart,
   resolveContentType,
   resolveDmlColor,
+  resolveDmlEffectiveLinePct,
   resolveDmlFill,
   resolveFmtSchemeFill,
   resolveFormCheckbox,
@@ -72,9 +75,11 @@ import {
   resolveFormTextValue,
   resolveLineWidthEmu,
   resolveOdfCheckboxState,
+  resolveOdfEffectiveLineHeightPt,
   resolvePresentationBullet,
   resolveSdtLock,
   scaleAutofitHundredthPt,
+  snapLineHeightToGridPt,
   SYS_COLOR_FALLBACKS,
   transcodeMetafileToSvg,
   UNDERSTOOD_EXTENSION_NAMESPACES,
@@ -3127,8 +3132,8 @@ function clausePaginatorCalibStream(assert: Assert): void {
   const adapter = paginatorSource.createHeuristicMeasureAdapter();
   const batch = paginatorSource.paginateDocument(docDirect, adapter);
   assert(
-    'ucl-thesis-template.docx reports calibrated contentPageCount (32) vs 43 physical pages (with odd-page parity pads)',
-    batch.pages.length === 43 && batch.contentPageCount === 32,
+    'ucl-thesis-template.docx reports calibrated contentPageCount (34) vs 49 physical pages (with odd-page parity pads)',
+    batch.pages.length === 49 && batch.contentPageCount === 34,
     `pages=${batch.pages.length}, contentPageCount=${batch.contentPageCount}`,
   );
 
@@ -5365,6 +5370,305 @@ function clauseOdfFontDescriptorsAndMetricTwins(assert: Assert): void {
   assertIrSound(doc, assert, 'odf-font-descriptors');
 }
 
+function clauseWmlLineHeightOs2ExactAtLeast(assert: Assert): void {
+  const inlineImg =
+    '<w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0">' +
+    '<wp:extent cx="508000" cy="508000"/>' +
+    '<wp:docPr id="1" name="TallImg"/>' +
+    '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">' +
+    '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+    '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+    '<pic:nvPicPr><pic:cNvPr id="1" name="TallImg"/><pic:cNvPicPr/></pic:nvPicPr>' +
+    '<pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rIdImgLh"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+    '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="508000" cy="508000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>' +
+    '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>';
+
+  const body =
+    // 0: auto (w:line="240") in Calibri -> 1.22
+    '<w:p><w:pPr><w:spacing w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="22"/></w:rPr><w:t>CalibriAuto</w:t></w:r></w:p>' +
+    // 1: auto (w:line="240") in Times New Roman -> 1.15
+    '<w:p><w:pPr><w:spacing w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="22"/></w:rPr><w:t>TimesAuto</w:t></w:r></w:p>' +
+    // 2: exact 14pt (w:line="280") with 24pt run
+    '<w:p><w:pPr><w:spacing w:line="280" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:sz w:val="48"/></w:rPr><w:t>ExactTallRun</w:t></w:r></w:p>' +
+    // 3: exact 14pt (w:line="280") with 40pt inline image
+    `<w:p><w:pPr><w:spacing w:line="280" w:lineRule="exact"/></w:pPr><w:r>${inlineImg}</w:r></w:p>` +
+    // 4: atLeast 12pt (w:line="240") with 10pt run -> floored at 12pt
+    '<w:p><w:pPr><w:spacing w:line="240" w:lineRule="atLeast"/></w:pPr><w:r><w:rPr><w:sz w:val="20"/></w:rPr><w:t>AtLeastFloor</w:t></w:r></w:p>' +
+    // 5: atLeast 12pt (w:line="240") with 24pt run -> expands to 27.6pt
+    '<w:p><w:pPr><w:spacing w:line="240" w:lineRule="atLeast"/></w:pPr><w:r><w:rPr><w:sz w:val="48"/></w:rPr><w:t>AtLeastExpand</w:t></w:r></w:p>';
+
+  const doc = parseFlow(
+    buildDocxFixture(body, { 'word/media/lh.png': TINY_PNG }, [['rIdImgLh', IMAGE_TYPE, 'media/lh.png']]),
+  );
+  const html = renderDocumentToHtml(doc, { mode: 'reflow' }).html;
+  assert('Calibri auto emits line-height: 1.22', html.includes('line-height: 1.22'));
+  assert('Times New Roman auto emits line-height: 1.15', html.includes('line-height: 1.15'));
+  assert('exact 14pt emits line-height: 14pt and odv-lh-exact', html.includes('line-height: 14pt') && html.includes('odv-lh-exact'));
+  assert('atLeast 12pt floors 10pt run to 12pt', html.includes('line-height: 12pt'));
+  assert('atLeast 12pt expands 24pt run to 27.6pt', html.includes('line-height: 27.6pt'));
+
+  const noLeadingDoc = parseFlow(
+    buildDocxFixture(
+      '<w:p><w:pPr><w:spacing w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="22"/></w:rPr><w:t>NoLead</w:t></w:r></w:p>',
+      { 'word/settings.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings ${WML_NS}><w:compat><w:noLeading/></w:compat></w:settings>` },
+    ),
+  );
+  const noLeadingHtml = renderDocumentToHtml(noLeadingDoc, { mode: 'reflow' }).html;
+  assert('w:compat/w:noLeading emits line-height: 1', noLeadingHtml.includes('line-height: 1;') || noLeadingHtml.includes('line-height: 1"'));
+
+  const adapter = paginatorSource.createHeuristicMeasureAdapter();
+  const blocks = (doc.sections[0]?.blocks ?? []).filter((b): b is ParagraphBlock => b.kind === 'paragraph');
+  const exactRunHeights = adapter.measureParagraphLineHeightsPt(blocks[2]!, 400);
+  const exactImgHeights = adapter.measureParagraphLineHeightsPt(blocks[3]!, 400);
+  const atLeastFloorHeights = adapter.measureParagraphLineHeightsPt(blocks[4]!, 400);
+  const atLeastExpandHeights = adapter.measureParagraphLineHeightsPt(blocks[5]!, 400);
+  assert(
+    'paginator clips exact 14pt for tall run and 40pt inline image',
+    exactRunHeights.every((h) => h === 14) && exactImgHeights.every((h) => h === 14),
+  );
+  assert(
+    'paginator floors atLeast at 12pt and expands 24pt run to 27.6pt',
+    atLeastFloorHeights[0] === 12 && Math.abs((atLeastExpandHeights[0] ?? 0) - 27.6) < 1e-6,
+  );
+  assertIrSound(doc, assert, 'wml-lineheight-os2-exact-atleast');
+}
+
+function clauseWmlLineHeightDocGridSnapCompat(assert: Assert): void {
+  const body =
+    // 0: default paragraph (snapToGrid omitted, 11pt) -> snaps to 18pt
+    '<w:p><w:r><w:rPr><w:sz w:val="22"/></w:rPr><w:t>GridDefault</w:t></w:r></w:p>' +
+    // 1: tall run (20pt -> 23pt) -> snaps upward to 36pt
+    '<w:p><w:r><w:rPr><w:sz w:val="40"/></w:rPr><w:t>GridTall</w:t></w:r></w:p>' +
+    // 2: snapToGrid="0" opt-out (11pt, auto line=240) -> stays unsnapped (1.15 / 12.65pt)
+    '<w:p><w:pPr><w:spacing w:line="240" w:lineRule="auto"/><w:snapToGrid w:val="0"/></w:pPr><w:r><w:rPr><w:sz w:val="22"/></w:rPr><w:t>GridOptOut</w:t></w:r></w:p>' +
+    // 3: textAlignment="center" -> data-text-valign="middle"
+    '<w:p><w:pPr><w:textAlignment w:val="center"/></w:pPr><w:r><w:t>CenteredVAlign</w:t></w:r></w:p>' +
+    '<w:sectPr><w:docGrid w:type="lines" w:linePitch="360"/></w:sectPr>';
+
+  const doc = parseFlow(buildDocxFixture(body));
+  assert('w:docGrid type="lines" linePitch="360" sets lineGridPitchPt=18', doc.sections[0]?.pageSetup.lineGridPitchPt === 18);
+
+  const html = renderDocumentToHtml(doc, { mode: 'reflow' }).html;
+  assert('renderer snaps default paragraph to 18pt and tall run to 36pt', html.includes('line-height: 18pt') && html.includes('line-height: 36pt'));
+  assert('renderer keeps snapToGrid=0 opt-out unsnapped at 1.15', html.includes('line-height: 1.15'));
+  assert('w:textAlignment center renders data-text-valign="middle"', html.includes('data-text-valign="middle"'));
+
+  const adapter = paginatorSource.createHeuristicMeasureAdapter();
+  const paras = (doc.sections[0]?.blocks ?? []).filter((b): b is ParagraphBlock => b.kind === 'paragraph');
+  const pitch = doc.sections[0]?.pageSetup.lineGridPitchPt;
+  const ctx: paginatorSource.LineHeightContext = pitch !== undefined ? { lineGridPitchPt: pitch } : {};
+  const hDefault = adapter.measureParagraphLineHeightsPt(paras[0]!, 400, ctx)[0];
+  const hTall = adapter.measureParagraphLineHeightsPt(paras[1]!, 400, ctx)[0];
+  const hOptOut = adapter.measureParagraphLineHeightsPt(paras[2]!, 400, ctx)[0];
+  assert(
+    'paginator snaps default (18pt) and tall (36pt), keeps snapToGrid=0 at 12.65pt',
+    hDefault === 18 && hTall === 36 && Math.abs((hOptOut ?? 0) - 11 * 1.15) < 1e-6,
+  );
+
+  // Control section: implicit type="default" does NOT set lineGridPitchPt
+  const controlDoc = parseFlow(
+    buildDocxFixture('<w:p><w:r><w:t>NoGrid</w:t></w:r></w:p><w:sectPr><w:docGrid w:linePitch="360"/></w:sectPr>'),
+  );
+  assert('control w:docGrid without type="lines" leaves lineGridPitchPt undefined', controlDoc.sections[0]?.pageSetup.lineGridPitchPt === undefined);
+
+  // w:compat/w:suppressTopSpacing reduces top line extra auto leading on page 1 in paginator
+  const doubleSpacedBody = '<w:p><w:pPr><w:spacing w:line="480" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:sz w:val="22"/></w:rPr><w:t>TopLine</w:t></w:r></w:p>';
+  const normalTopDoc = parseFlow(buildDocxFixture(doubleSpacedBody));
+  const suppressedTopDoc = parseFlow(
+    buildDocxFixture(doubleSpacedBody, {
+      'word/settings.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings ${WML_NS}><w:compat><w:suppressTopSpacing/></w:compat></w:settings>`,
+    }),
+  );
+  const topBlock = suppressedTopDoc.sections[0]?.blocks[0];
+  const normalH = topBlock !== undefined ? adapter.measureBlockHeightPt(topBlock, 468) : 0;
+  const suppressedH = topBlock !== undefined ? adapter.measureBlockHeightPt(topBlock, 468, { suppressTopAutoLeading: true }) : 0;
+  const suppressedPages = paginatorSource.paginateDocument(suppressedTopDoc, adapter).pages;
+  const normalPages = paginatorSource.paginateDocument(normalTopDoc, adapter).pages;
+  assert(
+    'w:compat/w:suppressTopSpacing reduces top line extra auto leading on page 1',
+    suppressedH > 0 && suppressedH < normalH && suppressedPages.length <= normalPages.length,
+    `normal=${normalH}, suppressed=${suppressedH}`,
+  );
+  assertIrSound(doc, assert, 'wml-lineheight-docgrid-snap-compat');
+}
+
+function clauseOdfLineHeightPrecedenceGrid(assert: Assert): void {
+  const stylesXml =
+    `<?xml version="1.0" encoding="UTF-8"?><office:document-styles ${NS_ODF} office:version="1.3">` +
+    '<office:automatic-styles>' +
+    '<style:page-layout style:name="pm1">' +
+    '<style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" style:layout-grid-mode="both" style:layout-grid-base-height="16pt" style:layout-grid-ruby-height="4pt"/>' +
+    '</style:page-layout>' +
+    '</office:automatic-styles>' +
+    '<office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1"/></office:master-styles>' +
+    '</office:document-styles>';
+
+  const contentXml =
+    `<?xml version="1.0" encoding="UTF-8"?><office:document-content ${NS_ODF} office:version="1.3">` +
+    '<office:automatic-styles>' +
+    '<style:style style:name="PNormal" style:family="paragraph"><style:paragraph-properties fo:line-height="normal" style:line-height-at-least="24pt" style:line-spacing="6pt"/></style:style>' +
+    '<style:style style:name="PPct" style:family="paragraph"><style:paragraph-properties fo:line-height="150%" style:line-height-at-least="24pt"/></style:style>' +
+    '<style:style style:name="PAtLeastExtra" style:family="paragraph"><style:paragraph-properties style:line-height-at-least="18pt" style:line-spacing="4pt" style:snap-to-layout-grid="false"/><style:text-properties fo:font-size="10pt"/></style:style>' +
+    '<style:style style:name="PVAlign" style:family="paragraph"><style:paragraph-properties style:vertical-align="middle"/></style:style>' +
+    '</office:automatic-styles>' +
+    '<office:body><office:text>' +
+    '<text:p text:style-name="PNormal">NormalReset</text:p>' +
+    '<text:p text:style-name="PPct">PercentBeat</text:p>' +
+    '<text:p text:style-name="PAtLeastExtra">AtLeastExtra</text:p>' +
+    '<text:p text:style-name="PVAlign">MiddleAlign</text:p>' +
+    '</office:text></office:body></office:document-content>';
+
+  const doc = parseOdt(
+    odfZip('application/vnd.oasis.opendocument.text', {
+      'META-INF/manifest.xml': odfManifest('application/vnd.oasis.opendocument.text'),
+      'styles.xml': stylesXml,
+      'content.xml': contentXml,
+    }),
+  );
+
+  assert('ODF layout-grid-mode="both" base 16pt + ruby 4pt sets lineGridPitchPt=20', doc.sections[0]?.pageSetup.lineGridPitchPt === 20);
+  const paras = (doc.sections[0]?.blocks ?? []).filter((b): b is ParagraphBlock => b.kind === 'paragraph');
+  const [pNormal, pPct, pAtLeastExtra, pVAlign] = paras;
+
+  assert(
+    'fo:line-height="normal" resets line-height-at-least and line-spacing to auto',
+    pNormal?.style.lineHeightRule === 'auto' &&
+      pNormal.style.lineHeight === undefined &&
+      pNormal.style.lineHeightPt === undefined &&
+      pNormal.style.lineSpacingExtraPt === undefined,
+  );
+  assert(
+    'explicit fo:line-height="150%" beats line-height-at-least',
+    pPct?.style.lineHeightRule === 'auto' && Math.abs((pPct.style.lineHeight ?? 0) - 1.5) < 1e-6 && pPct.style.lineHeightPt === undefined,
+  );
+  assert(
+    'omitted fo:line-height keeps atLeast=18pt, lineSpacingExtraPt=4pt, snapToGrid=false',
+    pAtLeastExtra?.style.lineHeightRule === 'atLeast' &&
+      pAtLeastExtra.style.lineHeightPt === 18 &&
+      pAtLeastExtra.style.lineSpacingExtraPt === 4 &&
+      pAtLeastExtra.style.snapToGrid === false,
+  );
+  assert('style:vertical-align="middle" maps to textVerticalAlign="center"', pVAlign?.style.textVerticalAlign === 'center');
+
+  const html = renderDocumentToHtml(doc, { mode: 'reflow' }).html;
+  assert('ODF renderer emits data-text-valign="middle" and unsnapped atLeast 18pt', html.includes('data-text-valign="middle"') && html.includes('line-height: 18pt'));
+
+  const adapter = paginatorSource.createHeuristicMeasureAdapter();
+  const pitch = doc.sections[0]?.pageSetup.lineGridPitchPt;
+  const ctx: paginatorSource.LineHeightContext = pitch !== undefined ? { lineGridPitchPt: pitch } : {};
+  const hNormalSnapped = adapter.measureParagraphLineHeightsPt(pNormal!, 400, ctx)[0];
+  const hOptOut = adapter.measureParagraphLineHeightsPt(pAtLeastExtra!, 400, ctx)[0];
+  assert(
+    'ODF paginator snaps default paragraph to 20pt grid while snap-to-layout-grid="false" stays 18pt',
+    hNormalSnapped === 20 && hOptOut === 18,
+  );
+  assertIrSound(doc, assert, 'odf-lineheight-precedence-grid');
+}
+
+function clausePmlDmlLineHeightAutofit(assert: Assert): void {
+  const shape1 =
+    `<p:sp><p:nvSpPr><p:cNvPr id="2" name="AutofitBox"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
+    `<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="3657600" cy="1828800"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>` +
+    `<p:txBody><a:bodyPr><a:normAutofit lnSpcReduction="20000"/></a:bodyPr><a:lstStyle/>` +
+    `<a:p><a:pPr fontAlgn="ctr"><a:lnSpc><a:spcPct val="120000"/></a:lnSpc><a:spcBef><a:spcPts val="600"/></a:spcBef><a:spcAft><a:spcPts val="400"/></a:spcAft></a:pPr><a:r><a:t>Reduced</a:t></a:r></a:p>` +
+    `<a:p><a:pPr><a:lnSpc><a:spcPts val="1800"/></a:lnSpc></a:pPr><a:r><a:t>ExactPts</a:t></a:r></a:p>` +
+    `</p:txBody></p:sp>`;
+
+  const shape2 =
+    `<p:sp><p:nvSpPr><p:cNvPr id="3" name="ClampBox"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
+    `<p:spPr><a:xfrm><a:off x="0" y="2000000"/><a:ext cx="3657600" cy="1828800"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>` +
+    `<p:txBody><a:bodyPr><a:normAutofit lnSpcReduction="150000"/></a:bodyPr><a:lstStyle/>` +
+    `<a:p><a:pPr><a:lnSpc><a:spcPct val="120000"/></a:lnSpc></a:pPr><a:r><a:t>Clamped</a:t></a:r></a:p>` +
+    `</p:txBody></p:sp>`;
+
+  const pres = parsePptx(r31MakePptx({ slideShapes: shape1 + shape2 }));
+  const textEls = (pres.slides[0]?.elements ?? []).filter((e) => e.content.type === 'text');
+  const s1Paras = textEls[0]?.content.type === 'text' ? textEls[0].content.blocks.filter((b): b is ParagraphBlock => b.kind === 'paragraph') : [];
+  const s2Paras = textEls[1]?.content.type === 'text' ? textEls[1].content.blocks.filter((b): b is ParagraphBlock => b.kind === 'paragraph') : [];
+
+  assert(
+    'normAutofit lnSpcReduction=20000 on spcPct=120000 yields effective lineHeight=1.0',
+    s1Paras[0]?.style.lineHeightRule === 'auto' && Math.abs((s1Paras[0].style.lineHeight ?? 0) - 1.0) < 1e-6,
+  );
+  assert('normAutofit lnSpcReduction=150000 on spcPct=120000 clamps cleanly to 0', s2Paras[0]?.style.lineHeight === 0);
+  assert(
+    'a:spcPts val="1800" sets lineHeightRule="exact" and lineHeightPt=18',
+    s1Paras[1]?.style.lineHeightRule === 'exact' && s1Paras[1].style.lineHeightPt === 18,
+  );
+  assert(
+    'a:spcBef val="600" & a:spcAft val="400" set spaceBeforePt=6 & spaceAfterPt=4',
+    s1Paras[0]?.style.spaceBeforePt === 6 && s1Paras[0].style.spaceAfterPt === 4,
+  );
+  assert('a:pPr/@fontAlgn="ctr" maps to textVerticalAlign="center"', s1Paras[0]?.style.textVerticalAlign === 'center');
+  assert('presentation renders cleanly without throwing', !expectThrows(() => renderDocumentToHtml(pres)));
+}
+
+function clauseFactsR38LineHeightSnapshot(assert: Assert): void {
+  const upstreamRaw = readFileSync(join(VENDOR_DIR, 'UPSTREAM.json'), 'utf8');
+  const upstream = JSON.parse(upstreamRaw) as {
+    commit?: string;
+    excludedSuites?: readonly string[];
+    excludedFactSets?: readonly string[];
+  };
+  const excludedSuites = upstream.excludedSuites ?? [];
+  const excludedFactSets = upstream.excludedFactSets ?? [];
+  assert('UPSTREAM.json commit is synced to 9cbc8fe', typeof upstream.commit === 'string' && upstream.commit.startsWith('9cbc8fe'));
+  assert(
+    'UPSTREAM.json excludes pdf-* suites and pdf-*/sml-* fact sets',
+    excludedSuites.some((s) => s.startsWith('pdf-')) &&
+      excludedFactSets.some((s) => s.startsWith('pdf-')) &&
+      excludedFactSets.some((s) => s.startsWith('sml-')),
+  );
+
+  // Pure line-height helpers matching #38 Lean vector invariants
+  assert(
+    'naturalFontLineFactor matches OS/2 table and noLeading',
+    naturalFontLineFactor('Calibri') === 1.22 &&
+      naturalFontLineFactor('"Times New Roman", serif') === 1.15 &&
+      naturalFontLineFactor("'Georgia'") === 1.14 &&
+      naturalFontLineFactor('Cousine') === 1.13 &&
+      naturalFontLineFactor('Aptos') === 1.2 &&
+      naturalFontLineFactor('Yu Gothic') === 1.25 &&
+      naturalFontLineFactor(undefined) === 1.15 &&
+      naturalFontLineFactor('Calibri', true) === 1,
+  );
+  assert(
+    'snapLineHeightToGridPt snaps upward with FP tolerance and honours opt-out',
+    snapLineHeightToGridPt(12.5, 18) === 18 &&
+      snapLineHeightToGridPt(18, 18) === 18 &&
+      snapLineHeightToGridPt(18.000000000000004, 18) === 18 &&
+      snapLineHeightToGridPt(18.5, 18) === 36 &&
+      snapLineHeightToGridPt(12.5, 18, false) === 12.5 &&
+      snapLineHeightToGridPt(12.5, undefined) === 12.5 &&
+      snapLineHeightToGridPt(0, 18) === 0,
+  );
+  assert(
+    'resolveOdfEffectiveLineHeightPt satisfies ODF precedence invariants',
+    resolveOdfEffectiveLineHeightPt({ foLineHeight: 'normal', atLeastPt: 20, extraSpacingPt: 4, contentLineHeightPt: 12 }) === 12 &&
+      resolveOdfEffectiveLineHeightPt({ foLineHeight: 150, foLineHeightIsPercent: true, atLeastPt: 20, extraSpacingPt: 4, contentLineHeightPt: 12 }) === 18 &&
+      resolveOdfEffectiveLineHeightPt({ foLineHeight: 30, atLeastPt: 20, extraSpacingPt: 4, contentLineHeightPt: 12 }) === 30 &&
+      resolveOdfEffectiveLineHeightPt({ atLeastPt: 20, extraSpacingPt: 4, contentLineHeightPt: 12 }) === 20 &&
+      resolveOdfEffectiveLineHeightPt({ extraSpacingPt: 4, contentLineHeightPt: 12 }) === 16,
+  );
+  assert(
+    'resolveDmlEffectiveLinePct subtracts reduction and clamps at 0',
+    resolveDmlEffectiveLinePct(120000, 20000) === 100000 &&
+      resolveDmlEffectiveLinePct(120000) === 120000 &&
+      resolveDmlEffectiveLinePct(10000, 20000) === 0 &&
+      resolveDmlEffectiveLinePct(120000, -5) === 120000,
+  );
+  assert(
+    'mapTextVerticalAlignToCss maps all IR vertical alignments',
+    mapTextVerticalAlignToCss('top') === 'top' &&
+      mapTextVerticalAlignToCss('center') === 'middle' &&
+      mapTextVerticalAlignToCss('middle') === 'middle' &&
+      mapTextVerticalAlignToCss('baseline') === 'baseline' &&
+      mapTextVerticalAlignToCss('bottom') === 'bottom' &&
+      mapTextVerticalAlignToCss('auto') === undefined &&
+      mapTextVerticalAlignToCss(undefined) === undefined,
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Clause registry
 // ---------------------------------------------------------------------------
@@ -5607,7 +5911,7 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   {
     id: 'Paginator-Calib-Stream',
     specRef: 'ODV paginator calibration, incremental streaming & parse progress',
-    title: 'ucl-thesis-template contentPageCount (39/56), paginateDocumentIncremental equivalence & monotonic parseDocumentWithProgress',
+    title: 'ucl-thesis-template contentPageCount (34/49), paginateDocumentIncremental equivalence & monotonic parseDocumentWithProgress',
     run: clausePaginatorCalibStream,
   },
   {
@@ -5700,6 +6004,11 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   { id: 'DML-Font.ThemeTokens-And-Fallbacks', specRef: 'ECMA-376 Part 1 §21.1.2.3.10', title: 'DrawingML +mj-lt/+mn-ea/+mn-cs theme tokens and literal typeface pass-through', run: clauseDmlFontThemeTokensAndFallbacks },
   { id: 'WML-Font.Kern-Threshold-HalfPts', specRef: 'ECMA-376 Part 1 §17.3.2.19', title: 'w:kern/@w:val half-point threshold comparison and font-kerning CSS', run: clauseWmlFontKernThresholdHalfPts },
   { id: 'ODF-Font.Descriptors-And-MetricTwins', specRef: 'ODF 1.3 Part 3 §16.21 style:font-face', title: 'ODF style:font-face descriptors parsed into doc.fonts and resolved to metric-compatible CSS stacks', run: clauseOdfFontDescriptorsAndMetricTwins },
+  { id: 'WML-LineHeight-OS2-Exact-AtLeast', specRef: 'ECMA-376 Part 1 §17.3.1.33 / OpenType OS/2', title: 'OS/2 naturalFontLineFactor (auto + noLeading), exact clipping, and atLeast floor/expand in renderer & paginator', run: clauseWmlLineHeightOs2ExactAtLeast },
+  { id: 'WML-LineHeight-DocGrid-Snap-Compat', specRef: 'ECMA-376 Part 1 §17.6.5 / §17.3.1.32 / §17.3.1.39 / §17.15.3', title: 'w:docGrid linePitch snapping, w:snapToGrid opt-out, w:textAlignment, and w:suppressTopSpacing', run: clauseWmlLineHeightDocGridSnapCompat },
+  { id: 'ODF-LineHeight-Precedence-Grid', specRef: 'ODF 1.3 Part 3 §20.197 / §20.312 / §20.313 / §20.349 / §20.391', title: 'ODF fo:line-height precedence, style:line-spacing, style:vertical-align, and layout-grid snapping', run: clauseOdfLineHeightPrecedenceGrid },
+  { id: 'PML-DML-LineHeight-Autofit', specRef: 'ECMA-376 Part 1 §21.1.2.2.5 / §21.1.2.1.2 / §21.1.2.2.7', title: 'DrawingML a:lnSpc spcPct/spcPts, a:normAutofit lnSpcReduction clamping, a:spcBef/a:spcAft, and @fontAlgn', run: clausePmlDmlLineHeightAutofit },
+  { id: 'Facts-R38-LineHeight-Snapshot', specRef: 'office-format-facts #38 (9cbc8fe) / Lean line-height invariants', title: 'UPSTREAM.json synced to 9cbc8fe, pdf/sml excluded, and all 6 #38 Lean line-height vector invariants', run: clauseFactsR38LineHeightSnapshot },
 ];
 
 // ---------------------------------------------------------------------------

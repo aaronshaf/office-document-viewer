@@ -59,7 +59,7 @@ function blocksText(blocks: readonly BlockNode[] | undefined): string {
 
 function pairedStems(): string[] {
   const odtStems = readdirSync(ODT_DIR)
-    .filter((f) => f.endsWith('.odt'))
+    .filter((f) => !f.startsWith('alloy-') && f.endsWith('.odt'))
     .map((f) => f.slice(0, -4))
     .sort();
   return odtStems;
@@ -488,19 +488,23 @@ describe('office-format-facts: Alloy counterexample fixtures', () => {
   const fixtures = alloyFixtures();
   const safeFixtures = fixtures.filter((f) => f !== 'alloy-traversal-part.docx');
 
-  it('includes all 11 DOCX Alloy counterexample fixtures plus PPTX counterexamples', () => {
+  it('includes all 15 DOCX Alloy counterexample fixtures plus PPTX and ODT counterexamples', () => {
     expect(fixtures).toEqual([
       'alloy-dangling-abstractnum.docx',
       'alloy-dangling-basedon.docx',
+      'alloy-dangling-blip.docx',
       'alloy-dangling-comment.docx',
       'alloy-dangling-footnote.docx',
       'alloy-dup-fallback.docx',
       'alloy-dup-relids.docx',
       'alloy-dup-sdt-id.docx',
+      'alloy-empty-omml-frac.docx',
       'alloy-lonely-bookmark.docx',
       'alloy-missing-header-target.docx',
       'alloy-missing-theme.docx',
+      'alloy-table-grid-overflow.docx',
       'alloy-traversal-part.docx',
+      'alloy-unclosed-field.docx',
     ]);
   });
 
@@ -604,6 +608,23 @@ describe('office-format-facts: Alloy counterexample fixtures', () => {
   it('pptx/alloy-mismatched-tblgrid.pptx parses cleanly without crashing, has 0 IR violations, and renders safely', () => {
     const doc = parseDocument(new Uint8Array(readFileSync(join(PPTX_DIR, 'alloy-mismatched-tblgrid.pptx'))));
     expect(doc.kind).toBe('presentation');
+    expect(collectIRViolations(doc)).toEqual([]);
+    expect(computeDocumentIntegrity(doc).grade).not.toBe('degraded');
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+    expect(html.length).toBeGreaterThan(0);
+  });
+
+  it('pptx/alloy-missing-clrmap-slot.pptx parses cleanly without crashing, has 0 IR violations, and renders safely', () => {
+    const doc = parseDocument(new Uint8Array(readFileSync(join(PPTX_DIR, 'alloy-missing-clrmap-slot.pptx'))));
+    expect(doc.kind).toBe('presentation');
+    expect(collectIRViolations(doc)).toEqual([]);
+    expect(computeDocumentIntegrity(doc).grade).not.toBe('degraded');
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+    expect(html.length).toBeGreaterThan(0);
+  });
+
+  it('odt/alloy-odf-missing-manifest.odt parses cleanly without crashing, has 0 IR violations, and renders safely', () => {
+    const doc = loadFlow(join(ODT_DIR, 'alloy-odf-missing-manifest.odt'));
     expect(collectIRViolations(doc)).toEqual([]);
     expect(computeDocumentIntegrity(doc).grade).not.toBe('degraded');
     const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });

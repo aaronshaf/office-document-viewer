@@ -148,7 +148,7 @@ describe('table measurement calibration', () => {
       ],
     };
     // Collapsed gap between the two paragraphs is max(10, 10) = 10pt, not 20pt.
-    const twoLineH = 2 * 11 * 1.2 + 10;
+    const twoLineH = 2 * 11 * 1.15 + 10;
     expect(m.measureTableRowHeightPt(multiParaRow, [200])).toBeCloseTo(twoLineH, 5);
   });
 });
@@ -222,8 +222,8 @@ describe('paragraph, empty-line, and keepNext lookahead calibration', () => {
 
   it('measures empty paragraphs accurately with lineHeightPt and spacing without double-counting', () => {
     const emptyDefault = para('');
-    expect(m.measureParagraphLineHeightsPt(emptyDefault, 400)).toEqual([11 * 1.2]);
-    expect(m.measureBlockHeightPt(emptyDefault, 400)).toBeCloseTo(11 * 1.2, 5);
+    expect(m.measureParagraphLineHeightsPt(emptyDefault, 400)).toEqual([11 * 1.15]);
+    expect(m.measureBlockHeightPt(emptyDefault, 400)).toBeCloseTo(11 * 1.15, 5);
 
     const emptyExact = para('', {
       style: { lineHeightRule: 'exact', lineHeightPt: 18, spaceBeforePt: 4, spaceAfterPt: 6 },

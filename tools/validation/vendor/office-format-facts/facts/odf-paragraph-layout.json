@@ -157,6 +157,49 @@
       },
       "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.214 fo:orphans, §20.228 fo:widows" }],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.lineHeight.precedence",
+      "kind": "behavior",
+      "subject": ["fo:line-height", "style:line-height-at-least", "style:line-spacing"],
+      "value": {
+        "normal_resets": "fo:line-height='normal' disables both style:line-height-at-least and style:line-spacing on the same paragraph style",
+        "fo_overrides": "an explicit length or percentage on fo:line-height takes precedence over style:line-height-at-least and style:line-spacing",
+        "extra_spacing": "style:line-spacing adds a fixed vertical gap strictly between consecutive lines of the paragraph rather than above line 1"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.204 fo:line-height, §20.317 style:line-height-at-least, §20.318 style:line-spacing" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.lineHeight.percentBase",
+      "kind": "behavior",
+      "subject": "fo:line-height percentage",
+      "value": "a percentage value on fo:line-height multiplies the font height of the tallest character on each line rather than inheriting a computed length from a parent style",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.204 fo:line-height" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.lineHeight.verticalAlign",
+      "kind": "attributes",
+      "subject": "style:paragraph-properties/@style:vertical-align",
+      "value": {
+        "values": ["top", "middle", "bottom", "auto", "baseline"],
+        "default": "auto",
+        "effect": "aligns mixed-size text spans and as-char frames vertically inside the resolved line box"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.396 style:vertical-align" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.lineHeight.snapToLayoutGrid",
+      "kind": "behavior",
+      "subject": ["style:snap-to-layout-grid", "style:layout-grid-mode", "style:layout-grid-base-height", "style:layout-grid-ruby-height"],
+      "value": {
+        "default_when_omitted": true,
+        "rule": "when style:snap-to-layout-grid='true' and the active page layout sets style:layout-grid-mode='line' or 'both', each line snaps to multiples of (style:layout-grid-base-height + style:layout-grid-ruby-height)"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.304, §20.309, §20.312, §20.361 style:snap-to-layout-grid" }],
+      "confidence": "spec-stated"
     }
   ]
 }

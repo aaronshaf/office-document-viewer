@@ -6,13 +6,25 @@ import type {
   TableRow,
 } from '@office-document-viewer/core';
 
+export interface LineHeightContext {
+  readonly lineGridPitchPt?: number;
+  readonly noLeading?: boolean;
+  /** When true, trim extra auto line-spacing above the first line (ECMA-376 compat flags). */
+  readonly suppressTopAutoLeading?: boolean;
+}
+
 export interface MeasureAdapter {
-  measureBlockHeightPt(block: BlockNode, availableWidthPt: number): number;
+  measureBlockHeightPt(block: BlockNode, availableWidthPt: number, ctx?: LineHeightContext): number;
   measureParagraphLineHeightsPt(
     paragraph: ParagraphBlock,
     availableWidthPt: number,
+    ctx?: LineHeightContext,
   ): readonly number[];
-  measureTableRowHeightPt(row: TableRow, columnWidthsPt: readonly number[]): number;
+  measureTableRowHeightPt(
+    row: TableRow,
+    columnWidthsPt: readonly number[],
+    ctx?: LineHeightContext,
+  ): number;
 }
 
 export interface PaginatedSectionSlice {

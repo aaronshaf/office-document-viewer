@@ -13,7 +13,17 @@
         "to_points": "divide by 2",
         "to_twips": "multiply by 10"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.18.42 ST_HpsMeasure" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.18.42 ST_HpsMeasure"
+        },
+        {
+          "spec": "corpus",
+          "ref": "t04-sizes"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -26,7 +36,13 @@
         "to_points": "divide by 20",
         "to_emu": "multiply by 635"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.9.2.14 ST_TwipsMeasure" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §22.9.2.14 ST_TwipsMeasure"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -41,7 +57,13 @@
         "to_inches": "divide by 914400",
         "to_points": "divide by 12700"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.2.1 EMU Unit of Measurement, §20.1.10.16 ST_Coordinate" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §20.1.2.1 EMU Unit of Measurement, §20.1.10.16 ST_Coordinate"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -55,7 +77,13 @@
         "max_visible": 96,
         "to_points": "divide by 8"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.18.23 ST_EighthPointMeasure, §17.3.2.4 w:bdr" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.18.23 ST_EighthPointMeasure, §17.3.2.4 w:bdr"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -67,8 +95,15 @@
         "meaning": "transitional integer val / 1000 yields percentage points (50000 = 50%); strict lexical form writes '50%'"
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.10.40 ST_Percentage, §22.9.2.9 ST_Percentage" },
-        { "spec": "MS-OE376", "ref": "Part 4 DrawingML ST_Percentage integer 1000ths" }
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §20.1.10.40 ST_Percentage, §22.9.2.9 ST_Percentage"
+        },
+        {
+          "spec": "MS-OE376",
+          "ref": "Part 4 DrawingML ST_Percentage integer 1000ths"
+        }
       ],
       "confidence": "spec-stated"
     },
@@ -80,7 +115,13 @@
         "syntax": "number followed by %",
         "relative_to": "parent computed value for the same property"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §18.3.23 percent" }],
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "edition": "1.3",
+          "ref": "Part 3 §18.3.23 percent"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -92,8 +133,16 @@
         "odf": "#RRGGBB (six hex digits after a hash)"
       },
       "provenance": [
-        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.18.38 ST_HexColor, §17.18.39 ST_HexColorAuto, §22.9.2.5 ST_HexColorRGB" },
-        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §18.3.9 color" }
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.18.38 ST_HexColor, §17.18.39 ST_HexColorAuto, §22.9.2.5 ST_HexColorRGB"
+        },
+        {
+          "spec": "OASIS-ODF-1.3",
+          "edition": "1.3",
+          "ref": "Part 3 §18.3.9 color"
+        }
       ],
       "confidence": "spec-stated"
     },
@@ -102,16 +151,32 @@
       "kind": "value-space",
       "subject": "ST_UniversalMeasure",
       "value": {
-        "suffixes": ["mm", "cm", "in", "pt", "pc", "pi"],
+        "suffixes": [
+          "mm",
+          "cm",
+          "in",
+          "pt",
+          "pc",
+          "pi"
+        ],
         "sign": "optional leading minus on some uses"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.9.2.12 ST_PositiveUniversalMeasure, §22.9.2.15 ST_UniversalMeasure" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §22.9.2.12 ST_PositiveUniversalMeasure, §22.9.2.15 ST_UniversalMeasure"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
       "id": "units.dml-angle",
       "kind": "unit",
-      "subject": ["ST_Angle", "ST_PositiveFixedAngle"],
+      "subject": [
+        "ST_Angle",
+        "ST_PositiveFixedAngle"
+      ],
       "value": {
         "per_degree": 60000,
         "quarter_turn": 5400000,
@@ -120,41 +185,85 @@
         "positive_fixed_bounds": "[0, 21600000)",
         "to_degrees": "val / 60000"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.10.3 ST_Angle, §20.1.10.44 ST_PositiveFixedAngle" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §20.1.10.3 ST_Angle, §20.1.10.44 ST_PositiveFixedAngle"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
       "id": "units.dml-fixed-percentage",
       "kind": "unit",
-      "subject": ["ST_PositiveFixedPercentage", "ST_FixedPercentage"],
+      "subject": [
+        "ST_PositiveFixedPercentage",
+        "ST_FixedPercentage"
+      ],
       "value": {
         "unit_scale_100pct": 100000,
         "to_unit_ratio": "val / 100000",
-        "positive_bounds": [0, 100000],
-        "signed_bounds": [-100000, 100000],
+        "positive_bounds": [
+          0,
+          100000
+        ],
+        "signed_bounds": [
+          -100000,
+          100000
+        ],
         "transitional_form": "integer 100000ths or decimal with trailing %"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.10.24 ST_FixedPercentage, §20.1.10.45 ST_PositiveFixedPercentage, §22.9.2.3, §22.9.2.10" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §20.1.10.24 ST_FixedPercentage, §20.1.10.45 ST_PositiveFixedPercentage, §22.9.2.3, §22.9.2.10"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
       "id": "units.hundredth-point",
       "kind": "unit",
-      "subject": ["ST_TextFontSize", "ST_TextPoint"],
+      "subject": [
+        "ST_TextFontSize",
+        "ST_TextPoint"
+      ],
       "value": {
         "per_point": 100,
         "emu_per_unit": 127,
-        "font_size_bounds": [100, 400000],
-        "attributes": ["a:rPr/@sz", "a:defRPr/@sz", "a:spcPts/@val", "a:rPr/@spc", "a:rPr/@kern"],
+        "font_size_bounds": [
+          100,
+          400000
+        ],
+        "attributes": [
+          "a:rPr/@sz",
+          "a:defRPr/@sz",
+          "a:spcPts/@val",
+          "a:rPr/@spc",
+          "a:rPr/@kern"
+        ],
         "to_points": "val / 100"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.10.68 ST_TextFontSize, §20.1.10.74 ST_TextPoint" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §20.1.10.68 ST_TextFontSize, §20.1.10.74 ST_TextPoint"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
       "id": "units.wml-tbl-width",
       "kind": "value-space",
-      "subject": ["CT_TblWidth", "ST_TblWidth", "w:tblW", "w:tcW"],
+      "subject": [
+        "CT_TblWidth",
+        "ST_TblWidth",
+        "w:tblW",
+        "w:tcW"
+      ],
       "value": {
         "dxa": "width in twips (20 per point)",
         "pct": "transitional fiftieths of a percent (5000 = 100%) or strict trailing-% string",
@@ -162,7 +271,13 @@
         "nil": "explicit zero width"
       },
       "viewer_relevance": "distinguish table pct (5000) from DrawingML (100000)",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.63 w:tblW, §17.4.71 w:tcW, §17.18.90 ST_TblWidth, §17.18.107 ST_MeasurementOrPercent" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.4.63 w:tblW, §17.4.71 w:tcW, §17.18.90 ST_TblWidth, §17.18.107 ST_MeasurementOrPercent"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -172,15 +287,31 @@
       "value": {
         "integer_twips": "signed integer in twips (negative allowed)",
         "transitional_units": "signed decimal with ST_UniversalMeasure unit suffix",
-        "attributes": ["w:ind/@w:left", "w:ind/@w:right", "w:ind/@w:start", "w:ind/@w:end", "w:rPr/w:spacing/@w:val"]
+        "attributes": [
+          "w:ind/@w:left",
+          "w:ind/@w:right",
+          "w:ind/@w:start",
+          "w:ind/@w:end",
+          "w:rPr/w:spacing/@w:val"
+        ]
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.18.81 ST_SignedTwipsMeasure" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.18.81 ST_SignedTwipsMeasure"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
       "id": "units.odf-lengths",
       "kind": "unit",
-      "subject": ["ODF length", "nonNegativeLength", "positiveLength"],
+      "subject": [
+        "ODF length",
+        "nonNegativeLength",
+        "positiveLength"
+      ],
       "value": {
         "in": "72 pt (914400 EMU)",
         "cm": "72 / 2.54 pt (360000 EMU)",
@@ -190,34 +321,73 @@
         "px": "0.75 pt at 96 dpi baseline",
         "zero_rule": "unit suffix required; accept bare 0 defensively"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §18.3.18 length, §18.3.20 nonNegativeLength, §18.3.26 positiveLength" }],
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "edition": "1.3",
+          "ref": "Part 3 §18.3.18 length, §18.3.20 nonNegativeLength, §18.3.26 positiveLength"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
       "id": "units.odf-rel-star-percent",
       "kind": "value-space",
-      "subject": ["style:rel-column-width", "style:rel-width", "style:rel-height"],
+      "subject": [
+        "style:rel-column-width",
+        "style:rel-width",
+        "style:rel-height"
+      ],
       "value": {
         "star_proportional": "N* allocates proportional N / sum(weights) share",
         "container_percent": "N% scales relative to enclosing box",
-        "aspect_keywords": ["scale", "scale-min"]
+        "aspect_keywords": [
+          "scale",
+          "scale-min"
+        ]
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §20.338 style:rel-column-width, §20.339 style:rel-height, §20.340 style:rel-width" }],
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "edition": "1.3",
+          "ref": "Part 3 §20.338 style:rel-column-width, §20.339 style:rel-height, §20.340 style:rel-width"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
       "id": "units.odf-angle",
       "kind": "unit",
-      "subject": ["ODF angle", "draw:angle", "style:rotation-angle"],
+      "subject": [
+        "ODF angle",
+        "draw:angle",
+        "style:rotation-angle"
+      ],
       "value": {
-        "unit_suffixes": ["deg", "grad", "rad"],
+        "unit_suffixes": [
+          "deg",
+          "grad",
+          "rad"
+        ],
         "unitless_default": "degrees in ODF 1.2/1.3/1.4 angle datatype",
-        "conversions": { "deg": "1 degree", "grad": "0.9 degrees (400 per turn)", "rad": "180 / pi degrees" },
+        "conversions": {
+          "deg": "1 degree",
+          "grad": "0.9 degrees (400 per turn)",
+          "rad": "180 / pi degrees"
+        },
         "legacy_odf11_caveat": "ODF 1.1 producers wrote unitless integer tenths of a degree on draw:gradient/@draw:angle"
       },
       "provenance": [
-        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §18.3.1 angle" },
-        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §18.3.1 angle, §19.112 draw:angle, §20.347 style:rotation-angle" }
+        {
+          "spec": "OASIS-ODF-1.3",
+          "edition": "1.3",
+          "ref": "Part 3 §18.3.1 angle"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "edition": "1.4",
+          "ref": "Part 3 §18.3.1 angle, §19.112 draw:angle, §20.347 style:rotation-angle"
+        }
       ],
       "confidence": "spec-stated"
     }

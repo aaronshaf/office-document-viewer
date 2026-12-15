@@ -1,9 +1,9 @@
-import type { BlockNode, FlowDocumentIR, InlineNode, ParagraphBlock } from '@office-document-viewer/core';
+import { snapLineHeightToGridPt, type BlockNode, type FlowDocumentIR, type InlineNode, type ParagraphBlock } from '@office-document-viewer/core';
 import type { WasmShaperModule } from '@office-document-viewer/wasm-shaper';
 import { createWasmShaperMeasureAdapter as createWasmLayoutMeasureAdapter } from '@office-document-viewer/wasm-shaper';
-import { createHeuristicMeasureAdapter } from './heuristicMeasure.js';
+import { applySuppressTopAutoLeadingToHeights, createHeuristicMeasureAdapter } from './heuristicMeasure.js';
 import { paginateDocument } from './paginate.js';
-import type { MeasureAdapter, PaginateOptions, PaginatedDocumentIR } from './types.js';
+import type { LineHeightContext, MeasureAdapter, PaginateOptions, PaginatedDocumentIR } from './types.js';
 
 export type Document = FlowDocumentIR;
 
@@ -142,28 +142,83 @@ function paragraphUsesOnlyRegisteredFamilies(
   return families.every((f) => registeredNormalized.has(normalizeFamilyName(f)));
 }
 
+function postProcessShaperLineHeightsPt(
+  paragraph: ParagraphBlock,
+  heights: readonly number[],
+  ctx?: LineHeightContext,
+): readonly number[] {
+  if (heights.length === 0) return heights;
+  const extra =
+    paragraph.style.lineSpacingExtraPt !== undefined && paragraph.style.lineSpacingExtraPt > 0
+      ? paragraph.style.lineSpacingExtraPt
+      : 0;
+  const rule = paragraph.style.lineHeightRule ?? 'auto';
+  const lhSpec =
+    rule === 'exact' || rule === 'atLeast'
+      ? (paragraph.style.lineHeightPt ?? paragraph.style.lineHeight)
+      : undefined;
+  let out = heights.map((h) => {
+    let raw = h;
+    if (extra > 0) raw += extra;
+    if (rule === 'exact' && lhSpec !== undefined && lhSpec > 0) raw = lhSpec;
+    else if (rule === 'atLeast' && lhSpec !== undefined && lhSpec > 0) raw = Math.max(raw, lhSpec);
+    return snapLineHeightToGridPt(raw, ctx?.lineGridPitchPt, paragraph.style.snapToGrid);
+  });
+  out = [...applySuppressTopAutoLeadingToHeights(paragraph, out, ctx)];
+  return out;
+}
+
 function createDelegatingMeasureAdapter(
   shaperMeasure: MeasureAdapter,
   fallback: MeasureAdapter,
   registeredNormalized: ReadonlySet<string>,
 ): MeasureAdapter {
   return {
-    measureBlockHeightPt(block, availableWidthPt) {
+    measureBlockHeightPt(block, availableWidthPt, ctx) {
       if (block.kind === 'pageBreak') return 0;
-      if (block.kind === 'table') return fallback.measureBlockHeightPt(block, availableWidthPt);
+      if (block.kind === 'table') return fallback.measureBlockHeightPt(block, availableWidthPt, ctx);
       if (block.kind === 'paragraph' && paragraphUsesOnlyRegisteredFamilies(block, registeredNormalized)) {
-        return shaperMeasure.measureBlockHeightPt(block, availableWidthPt);
+        if (ctx?.noLeading === true) {
+          return fallback.measureBlockHeightPt(block, availableWidthPt, ctx);
+        }
+        const h = shaperMeasure.measureBlockHeightPt(block, availableWidthPt);
+        const lines = shaperMeasure.measureParagraphLineHeightsPt(block, availableWidthPt);
+        const adjusted = postProcessShaperLineHeightsPt(block, lines, ctx);
+        if (adjusted.length === lines.length) {
+          const before = block.style.spaceBeforePt ?? 0;
+          const after = block.style.spaceAfterPt ?? 0;
+          const lineSum = adjusted.reduce((a, b) => a + b, 0);
+          const origLines = lines.reduce((a, b) => a + b, 0);
+          if (Math.abs(lineSum - origLines) > 1e-6) {
+            return before + lineSum + after;
+          }
+        }
+        return h;
       }
-      return fallback.measureBlockHeightPt(block, availableWidthPt);
+      return fallback.measureBlockHeightPt(block, availableWidthPt, ctx);
     },
-    measureParagraphLineHeightsPt(paragraph, availableWidthPt) {
-      if (paragraphUsesOnlyRegisteredFamilies(paragraph, registeredNormalized)) {
-        return shaperMeasure.measureParagraphLineHeightsPt(paragraph, availableWidthPt);
+    measureParagraphLineHeightsPt(paragraph, availableWidthPt, ctx) {
+      if (
+        paragraphUsesOnlyRegisteredFamilies(paragraph, registeredNormalized) &&
+        ctx?.noLeading !== true
+      ) {
+        const wasm = shaperMeasure.measureParagraphLineHeightsPt(paragraph, availableWidthPt);
+        const needsHeuristic =
+          (paragraph.style.lineSpacingExtraPt ?? 0) > 0 ||
+          (ctx?.lineGridPitchPt !== undefined &&
+            ctx.lineGridPitchPt > 0 &&
+            paragraph.style.snapToGrid !== false) ||
+          ctx?.suppressTopAutoLeading === true;
+        if (needsHeuristic) {
+          const heuristic = fallback.measureParagraphLineHeightsPt(paragraph, availableWidthPt, ctx);
+          if (heuristic.length === wasm.length) return heuristic;
+        }
+        return postProcessShaperLineHeightsPt(paragraph, wasm, ctx);
       }
-      return fallback.measureParagraphLineHeightsPt(paragraph, availableWidthPt);
+      return fallback.measureParagraphLineHeightsPt(paragraph, availableWidthPt, ctx);
     },
-    measureTableRowHeightPt(row, columnWidthsPt) {
-      return fallback.measureTableRowHeightPt(row, columnWidthsPt);
+    measureTableRowHeightPt(row, columnWidthsPt, ctx) {
+      return fallback.measureTableRowHeightPt(row, columnWidthsPt, ctx);
     },
   };
 }

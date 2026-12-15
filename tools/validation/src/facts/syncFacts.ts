@@ -49,19 +49,20 @@ export interface UpstreamManifest {
   readonly sha256: Readonly<Record<string, string>>;
 }
 
-/** Suites out of scope for ODV (document & presentation viewer; spreadsheets are intentionally excluded). */
+/** Suites out of scope for ODV (document & presentation viewer; spreadsheets and PDFs are intentionally excluded). */
 function isExcludedSuite(file: string): boolean {
-  return file.startsWith('spreadsheet-') || file === 'formula-semantics.json';
+  return file.startsWith('spreadsheet-') || file === 'formula-semantics.json' || file.startsWith('pdf-');
 }
 
-/** Structured fact sets out of scope for ODV (schema file + spreadsheets). */
+/** Structured fact sets out of scope for ODV (schema file, spreadsheets, and PDFs). */
 function isExcludedFactSet(file: string): boolean {
   return (
     file === 'facts.schema.json' ||
     file.startsWith('sml-') ||
     file.startsWith('odf-spreadsheet-') ||
     file === 'odf-datapilot.json' ||
-    file.startsWith('odf-openformula')
+    file.startsWith('odf-openformula') ||
+    file.startsWith('pdf-')
   );
 }
 

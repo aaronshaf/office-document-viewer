@@ -15,7 +15,16 @@
         "text:creation-date"
       ],
       "value": "field elements carry cached display text inside the element (e.g., <text:page-number>1</text:page-number>), which a read-only viewer can display when layout or metadata evaluation is absent",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.3.1–§7.3.4, §7.3.9, §7.5.2, §7.5.3, §7.5.18.2" }],
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §7.3.1–§7.3.4, §7.3.9, §7.5.2, §7.5.3, §7.5.18.2"
+        },
+        {
+          "spec": "corpus",
+          "ref": "t08-fldSimple"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -30,7 +39,12 @@
         },
         "effect": "increments counters declared in text:sequence-decl"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.4.13 text:sequence" }],
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §7.4.13 text:sequence"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -43,7 +57,12 @@
           "text:display-outline-level": "optional"
         }
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.4.11 text:sequence-decls, §7.4.12 text:sequence-decl" }],
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §7.4.11 text:sequence-decls, §7.4.12 text:sequence-decl"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -51,10 +70,17 @@
       "kind": "element-type",
       "subject": "text:user-field-get",
       "value": {
-        "attrs": { "text:name": "user-defined field key" },
+        "attrs": {
+          "text:name": "user-defined field key"
+        },
         "effect": "reads value from <text:user-field-decl> inside <text:user-field-decls> (whereas <text:user-defined> reads office:meta)"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.4.7–§7.4.9, §7.5.6 text:user-defined" }],
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §7.4.7–§7.4.9, §7.5.6 text:user-defined"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -62,7 +88,12 @@
       "kind": "behavior",
       "subject": "text:span",
       "value": "fields appear inside paragraphs and may sit inside styled spans; nested fields keep independent names and formats",
-      "provenance": [{ "spec": "observation", "ref": "odf-inline-tree:text:span" }],
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "odf-inline-tree:text:span"
+        }
+      ],
       "confidence": "inferred"
     },
     {
@@ -71,21 +102,37 @@
       "subject": "text field elements",
       "value": "read-only viewer displays cached field element text when layout or metadata evaluation is absent, or substitutes evaluated values when available",
       "viewer_relevance": "traverse field elements; do not treat them as zero-width",
-      "provenance": [{ "spec": "observation", "ref": "viewer-read-path:odf-fields" }],
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "viewer-read-path:odf-fields"
+        }
+      ],
       "confidence": "inferred"
     },
     {
       "id": "odf.field.pagination",
       "kind": "attributes",
-      "subject": ["text:page-number", "text:page-count", "text:page-continuation"],
+      "subject": [
+        "text:page-number",
+        "text:page-count",
+        "text:page-continuation"
+      ],
       "value": {
         "page_number_attrs": {
-          "text:select-page": ["previous", "current", "next"],
+          "text:select-page": [
+            "previous",
+            "current",
+            "next"
+          ],
           "text:page-adjust": "integer offset added to selected page",
           "style:num-format": "numbering scheme ('1', 'i', 'I', 'a', 'A')",
           "text:fixed": "boolean freeze flag"
         },
-        "page_count_attrs": ["style:num-format", "style:num-letter-sync"],
+        "page_count_attrs": [
+          "style:num-format",
+          "style:num-letter-sync"
+        ],
         "page_continuation": "renders conditional continuation label (@text:string-value or element text) only when @text:select-page ('previous'|'next') resolves to an existing page"
       },
       "provenance": [
@@ -99,13 +146,39 @@
     {
       "id": "odf.field.dateTimeAndDocMeta",
       "kind": "content-model",
-      "subject": ["text:date", "text:time", "text:title", "text:subject", "text:description", "text:keywords", "text:author-name"],
+      "subject": [
+        "text:date",
+        "text:time",
+        "text:title",
+        "text:subject",
+        "text:description",
+        "text:keywords",
+        "text:author-name"
+      ],
       "value": {
         "temporal_fields": {
-          "text:date": ["@text:date-value (ISO 8601)", "@text:date-adjust (duration)", "@style:data-style-name", "@text:fixed"],
-          "text:time": ["@text:time-value", "@text:time-adjust", "@style:data-style-name", "@text:fixed"]
+          "text:date": [
+            "@text:date-value (ISO 8601)",
+            "@text:date-adjust (duration)",
+            "@style:data-style-name",
+            "@text:fixed"
+          ],
+          "text:time": [
+            "@text:time-value",
+            "@text:time-adjust",
+            "@style:data-style-name",
+            "@text:fixed"
+          ]
         },
-        "metadata_fields": ["text:title", "text:subject", "text:description", "text:keywords", "text:initial-creator", "text:author-name", "text:file-name"],
+        "metadata_fields": [
+          "text:title",
+          "text:subject",
+          "text:description",
+          "text:keywords",
+          "text:initial-creator",
+          "text:author-name",
+          "text:file-name"
+        ],
         "resolution": "metadata fields mirror matching meta.xml (dc:title, dc:subject, dc:description, meta:keyword, meta:initial-creator, dc:creator) while caching display text inline"
       },
       "provenance": [
@@ -130,9 +203,25 @@
       ],
       "value": {
         "targets": "point text:reference-mark or range text:reference-mark-start/end (keyed by @text:name), bookmarks, and footnotes/endnotes",
-        "ref_elements": ["text:reference-ref", "text:bookmark-ref", "text:note-ref"],
-        "common_formats": ["page", "chapter", "direction", "text"],
-        "sequence_and_list_formats": ["caption", "category-and-value", "value", "number", "number-no-superior", "number-all-superior"],
+        "ref_elements": [
+          "text:reference-ref",
+          "text:bookmark-ref",
+          "text:note-ref"
+        ],
+        "common_formats": [
+          "page",
+          "chapter",
+          "direction",
+          "text"
+        ],
+        "sequence_and_list_formats": [
+          "caption",
+          "category-and-value",
+          "value",
+          "number",
+          "number-no-superior",
+          "number-all-superior"
+        ],
         "default_format": "page"
       },
       "provenance": [
@@ -146,21 +235,40 @@
     {
       "id": "odf.field.variablesAndExpressions",
       "kind": "content-model",
-      "subject": ["text:variable-decls", "text:variable-decl", "text:variable-set", "text:variable-get", "text:expression"],
+      "subject": [
+        "text:variable-decls",
+        "text:variable-decl",
+        "text:variable-set",
+        "text:variable-get",
+        "text:expression"
+      ],
       "value": {
         "declarations": "office:text/text:variable-decls groups text:variable-decl[@text:name, @office:value-type]",
         "flow_mutation": "text:variable-set updates the named variable at its document position (with @text:display='none' hiding inline assignment output) while subsequent text:variable-get elements read the latest value",
         "expression": "text:expression evaluates @text:formula (prefixed e.g. 'ooow:' or 'of:') using typed @office:value-type/@office:value attributes and @style:data-style-name"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.4.2–§7.4.6, §7.4.14 text:expression, §19.802 text:formula" }],
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §7.4.2–§7.4.6, §7.4.14 text:expression, §19.802 text:formula"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
       "id": "odf.field.tableOfContentBody",
       "kind": "content-model",
-      "subject": ["text:table-of-content", "text:table-of-content-source", "text:index-body", "text:index-title"],
+      "subject": [
+        "text:table-of-content",
+        "text:table-of-content-source",
+        "text:index-body",
+        "text:index-title"
+      ],
       "value": {
-        "children": ["text:table-of-content-source", "text:index-body"],
+        "children": [
+          "text:table-of-content-source",
+          "text:index-body"
+        ],
         "source_rules": "text:table-of-content-source configures @text:outline-level, index marks, styles, and per-level text:table-of-content-entry-template tokens",
         "cached_rendering": "text:index-body stores optional text:index-title plus materialized TOC paragraphs, tab leaders, page numbers, and text:a hyperlinks so viewers render the table of contents without repagination"
       },
@@ -192,7 +300,12 @@
         ],
         "behavior": "text:fixed='true' freezes the field's stored value against automatic refresh on open or save (analogous to OOXML @w:fldLock='1'), whereas false permits dynamic recalculation"
       },
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.809 text:fixed" }],
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §19.809 text:fixed"
+        }
+      ],
       "confidence": "spec-stated"
     }
   ]

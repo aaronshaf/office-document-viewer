@@ -170,6 +170,11 @@ function renderGroupedFlowSections(
   const bodies = sections
     .map((section) => {
       syncLineNumberingState(ctx, section.pageSetup, 'section');
+      if (section.pageSetup.lineGridPitchPt !== undefined) {
+        ctx.lineGridPitchPt = section.pageSetup.lineGridPitchPt;
+      } else {
+        delete ctx.lineGridPitchPt;
+      }
       const columnsStyle = sectionColumnsStyle(section.pageSetup);
       const body = withBodyLineNumbers(ctx, () => renderBlocks(section.blocks, ctx));
       return `<div class="odv-section-body"${styleAttr(cssDeclToRecord(columnsStyle))}>${body}</div>`;
@@ -494,11 +499,18 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
       const savedTotalPages = ctx.totalPages;
       const savedPageNumberFormat = ctx.pageNumberFormat;
       const savedPageFootnoteMarkers = ctx.pageFootnoteMarkers;
+      const savedLineGridPitchPt = ctx.lineGridPitchPt;
       ctx.pageNumber = page.pageNumber;
       ctx.totalPages = page.totalPages;
       ctx.pageNumberFormat =
         sourceSection?.pageSetup.pageNumberFormat ?? page.pageSetup.pageNumberFormat;
       ctx.pageFootnoteMarkers = page.footnoteMarkers;
+      const nextLineGridPitchPt = sourceSection?.pageSetup.lineGridPitchPt ?? page.pageSetup.lineGridPitchPt;
+      if (nextLineGridPitchPt !== undefined) {
+        ctx.lineGridPitchPt = nextLineGridPitchPt;
+      } else {
+        delete ctx.lineGridPitchPt;
+      }
 
       const pageCtx: RenderContext = ctx;
       const header = renderHeaderFooter(
@@ -582,6 +594,11 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
         delete ctx.pageFootnoteMarkers;
       } else {
         ctx.pageFootnoteMarkers = savedPageFootnoteMarkers;
+      }
+      if (savedLineGridPitchPt === undefined) {
+        delete ctx.lineGridPitchPt;
+      } else {
+        ctx.lineGridPitchPt = savedLineGridPitchPt;
       }
       return pageHtml;
     })

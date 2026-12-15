@@ -29,6 +29,7 @@ import { preprocessMce } from '../ooxml/mce.js';
 import { isCfbfEncryptedContainer, parseWmlProtection } from '../ooxml/security.js';
 import { parseTheme, type Theme } from '../ooxml/theme.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
+import { parseToggleAttr } from '../ooxml/units.js';
 import { applyBetweenBorders, applyContextualSpacing, parseBlockChildren, parseCellBlocks, type BlockSink } from './blocks.js';
 import type { DocxContext, NoteProps } from './context.js';
 import { setDocumentVariables } from './fields.js';
@@ -134,6 +135,21 @@ function parseCompatibilityMode(settingsRoot: XmlElement): number | undefined {
   return undefined;
 }
 
+function parseCompatFlags(settingsRoot: XmlElement): FlowDocumentIR['compat'] {
+  const compat = wChild(settingsRoot, 'compat');
+  if (compat === undefined) return undefined;
+  const flag = (name: string): boolean => parseToggleAttr(wChild(compat, name)) === 'on';
+  const noLeading = flag('noLeading');
+  const suppressTopSpacing = flag('suppressTopSpacing');
+  const suppressTopSpacingWP = flag('suppressTopSpacingWP');
+  if (!noLeading && !suppressTopSpacing && !suppressTopSpacingWP) return undefined;
+  return {
+    ...(noLeading ? { noLeading } : {}),
+    ...(suppressTopSpacing ? { suppressTopSpacing } : {}),
+    ...(suppressTopSpacingWP ? { suppressTopSpacingWP } : {}),
+  };
+}
+
 function parseDocumentZoomPercent(settingsRoot: XmlElement): number | undefined {
   const zoom = wChild(settingsRoot, 'zoom');
   if (zoom === undefined) return undefined;
@@ -204,6 +220,7 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
     const v = wAttr(el, 'val');
     const evenAndOdd = el !== undefined && !(v === '0' || v === 'false' || v === 'off');
     const compatibilityMode = parseCompatibilityMode(root);
+    const compatFlags = parseCompatFlags(root);
     const zoomPercent = parseDocumentZoomPercent(root);
     const protection = parseWmlProtection(root);
     // `w:attachedTemplate` names a .dotx/.dotm by relationship. The viewer never fetches it: it only reports it.
@@ -222,6 +239,7 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
       autoHyphenation: parseSettingsToggle(root, 'autoHyphenation'),
       mirrorMargins: parseSettingsToggle(root, 'mirrorMargins'),
       ...(compatibilityMode !== undefined ? { compatibilityMode } : {}),
+      ...(compatFlags !== undefined ? { compat: compatFlags } : {}),
       ...(zoomPercent !== undefined ? { zoomPercent } : {}),
       ...(protection !== undefined ? { protection } : {}),
     };
@@ -534,6 +552,7 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
     footnotes,
     ...(Object.keys(comments).length > 0 ? { comments } : {}),
     ...(settings?.compatibilityMode !== undefined ? { compatibilityMode: settings.compatibilityMode } : {}),
+    ...(settings?.compat !== undefined ? { compat: settings.compat } : {}),
     ...(settings?.zoomPercent !== undefined ? { zoomPercent: settings.zoomPercent } : {}),
   };
 

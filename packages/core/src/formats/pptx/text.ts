@@ -1,6 +1,7 @@
 import type { RelationshipSet } from '../../archive/opc.js';
 import type { DiagnosticCollector } from '../../diagnostics.js';
-import type { BlockNode, InlineNode, ParagraphBlock, RunStyle, TextAlignment } from '../../ir/types.js';
+import { resolveDmlEffectiveLinePct } from '../../ir/lineHeight.js';
+import type { BlockNode, InlineNode, ParagraphBlock, ParagraphStyle, RunStyle, TextAlignment } from '../../ir/types.js';
 import { sanitizeHref } from '../../security/sanitize.js';
 import { NS } from '../../xml/namespaces.js';
 import { childElements, getAttr, textContent, type XmlElement } from '../../xml/parser.js';
@@ -34,7 +35,18 @@ export interface LevelStyle {
   readonly run: RunStyle;
   readonly alignment?: TextAlignment;
   readonly bullet?: BulletSpec;
+  /** `a:lnSpc/a:spcPct/@val`, thousandths of a percent. */
+  readonly lnSpcPctThousandths?: number;
+  /** `a:lnSpc/a:spcPts/@val` converted to pt. */
+  readonly lnSpcPts?: number;
+  /** `a:spcBef` / `a:spcAft`: either fixed pt or thousandths of a percent of the run font size. */
+  readonly spcBefore?: DmlSpacing;
+  readonly spcAfter?: DmlSpacing;
+  /** `a:pPr/@fontAlgn`. */
+  readonly fontAlgn?: NonNullable<ParagraphStyle['textVerticalAlign']>;
 }
+
+export type DmlSpacing = { readonly pts: number } | { readonly pctThousandths: number };
 
 /** Nine entries, index 0 = `a:lvl1pPr`. */
 export type LevelStyles = ReadonlyArray<LevelStyle | undefined>;
@@ -163,6 +175,60 @@ function bulletOf(pPr: XmlElement | undefined): BulletSpec | undefined {
   return undefined;
 }
 
+function fontAlgnOf(v: string | undefined): LevelStyle['fontAlgn'] {
+  switch (v) {
+    case 't':
+      return 'top';
+    case 'ctr':
+      return 'center';
+    case 'base':
+      return 'baseline';
+    case 'b':
+      return 'bottom';
+    case 'auto':
+      return 'auto';
+    default:
+      return undefined;
+  }
+}
+
+function spacingOf(pPr: XmlElement, name: 'spcBef' | 'spcAft'): DmlSpacing | undefined {
+  const el = childElements(pPr, NS.a, name)[0];
+  if (el === undefined) return undefined;
+  const pts = Number(getAttr(childElements(el, NS.a, 'spcPts')[0], null, 'val'));
+  if (childElements(el, NS.a, 'spcPts')[0] !== undefined && Number.isFinite(pts) && pts >= 0) return { pts: pts / 100 };
+  const pct = Number(getAttr(childElements(el, NS.a, 'spcPct')[0], null, 'val'));
+  if (childElements(el, NS.a, 'spcPct')[0] !== undefined && Number.isFinite(pct) && pct >= 0) return { pctThousandths: pct };
+  return undefined;
+}
+
+type ParaLayout = Omit<LevelStyle, 'run' | 'alignment' | 'bullet'>;
+
+/** Paragraph-level properties shared by `a:lvlNpPr` / `a:defPPr` and `a:p/a:pPr` (everything but run defaults and bullets). */
+function layoutOf(pPr: XmlElement | undefined): ParaLayout {
+  if (pPr === undefined) return {};
+  const out: { -readonly [K in keyof ParaLayout]: ParaLayout[K] } = {};
+  const lnSpc = childElements(pPr, NS.a, 'lnSpc')[0];
+  if (lnSpc !== undefined) {
+    const pctEl = childElements(lnSpc, NS.a, 'spcPct')[0];
+    const ptsEl = childElements(lnSpc, NS.a, 'spcPts')[0];
+    if (ptsEl !== undefined) {
+      const v = Number(getAttr(ptsEl, null, 'val'));
+      if (Number.isFinite(v) && v > 0) out.lnSpcPts = v / 100;
+    } else if (pctEl !== undefined) {
+      const v = Number(getAttr(pctEl, null, 'val'));
+      if (Number.isFinite(v) && v >= 0) out.lnSpcPctThousandths = v;
+    }
+  }
+  const before = spacingOf(pPr, 'spcBef');
+  if (before !== undefined) out.spcBefore = before;
+  const after = spacingOf(pPr, 'spcAft');
+  if (after !== undefined) out.spcAfter = after;
+  const fontAlgn = fontAlgnOf(getAttr(pPr, null, 'fontAlgn'));
+  if (fontAlgn !== undefined) out.fontAlgn = fontAlgn;
+  return out;
+}
+
 function levelStyleOf(pPr: XmlElement, ctx: TextParseContext): LevelStyle {
   const defRPr = childElements(pPr, NS.a, 'defRPr')[0];
   const alignment = alignmentOf(getAttr(pPr, null, 'algn'));
@@ -171,6 +237,7 @@ function levelStyleOf(pPr: XmlElement, ctx: TextParseContext): LevelStyle {
     run: parseRunProps(defRPr, ctx),
     ...(alignment !== undefined ? { alignment } : {}),
     ...(bullet !== undefined ? { bullet } : {}),
+    ...layoutOf(pPr),
   };
 }
 
@@ -179,10 +246,23 @@ function mergeLevel(a: LevelStyle | undefined, b: LevelStyle | undefined): Level
   if (b === undefined) return a;
   const alignment = b.alignment ?? a.alignment;
   const bullet = b.bullet ?? a.bullet;
+  // `a:lnSpc` is one choice element: a child's value replaces the parent's whole line spacing.
+  const lnSpc =
+    b.lnSpcPctThousandths !== undefined || b.lnSpcPts !== undefined
+      ? { lnSpcPctThousandths: b.lnSpcPctThousandths, lnSpcPts: b.lnSpcPts }
+      : { lnSpcPctThousandths: a.lnSpcPctThousandths, lnSpcPts: a.lnSpcPts };
+  const spcBefore = b.spcBefore ?? a.spcBefore;
+  const spcAfter = b.spcAfter ?? a.spcAfter;
+  const fontAlgn = b.fontAlgn ?? a.fontAlgn;
   return {
     run: { ...a.run, ...b.run },
     ...(alignment !== undefined ? { alignment } : {}),
     ...(bullet !== undefined ? { bullet } : {}),
+    ...(lnSpc.lnSpcPctThousandths !== undefined ? { lnSpcPctThousandths: lnSpc.lnSpcPctThousandths } : {}),
+    ...(lnSpc.lnSpcPts !== undefined ? { lnSpcPts: lnSpc.lnSpcPts } : {}),
+    ...(spcBefore !== undefined ? { spcBefore } : {}),
+    ...(spcAfter !== undefined ? { spcAfter } : {}),
+    ...(fontAlgn !== undefined ? { fontAlgn } : {}),
   };
 }
 
@@ -296,6 +376,8 @@ export interface BodyPrInfo {
   readonly anchor?: 't' | 'ctr' | 'b' | 'just' | 'dist';
   readonly autofit?: 'none' | 'norm' | 'shape';
   readonly fontScaleFactor: number;
+  /** `a:normAutofit/@lnSpcReduction` in thousandths of a percent, clamped to `>= 0` (0 when absent). */
+  readonly lnSpcReductionThousandths: number;
 }
 
 const DEFAULT_LR_INSET_EMU = 91_440;
@@ -313,6 +395,8 @@ export function parseBodyPr(bodyPr: XmlElement | undefined): BodyPrInfo {
     rawFontScaleAttr !== undefined && Number.isFinite(Number(rawFontScaleAttr))
       ? clampAutofitFontScale(Number(rawFontScaleAttr)) / 100_000
       : 1;
+  const reductionRaw = Number(getAttr(normAutofit, null, 'lnSpcReduction'));
+  const lnSpcReductionThousandths = Number.isFinite(reductionRaw) ? Math.max(0, reductionRaw) : 0;
   const autofit =
     bodyPr !== undefined && childElements(bodyPr, NS.a, 'noAutofit')[0] !== undefined
       ? 'none'
@@ -332,7 +416,46 @@ export function parseBodyPr(bodyPr: XmlElement | undefined): BodyPrInfo {
     ...(anchor !== undefined ? { anchor } : {}),
     ...(autofit !== undefined ? { autofit } : {}),
     fontScaleFactor,
+    lnSpcReductionThousandths,
   };
+}
+
+const DEFAULT_PPT_FONT_PT = 18;
+
+function dominantFontPt(children: readonly InlineNode[], fallback: number | undefined): number {
+  for (const c of children) if (c.kind === 'text' && c.style.fontSizePt !== undefined) return c.style.fontSizePt;
+  return fallback ?? DEFAULT_PPT_FONT_PT;
+}
+
+function dmlParagraphStyle(
+  ls: LevelStyle | undefined,
+  pLayout: ParaLayout,
+  alignment: TextAlignment | undefined,
+  body: BodyPrInfo,
+  children: readonly InlineNode[],
+): ParagraphStyle {
+  const style: { -readonly [K in keyof ParagraphStyle]: ParagraphStyle[K] } = {};
+  if (alignment !== undefined) style.alignment = alignment;
+  const own = pLayout.lnSpcPctThousandths !== undefined || pLayout.lnSpcPts !== undefined;
+  const pct = own ? pLayout.lnSpcPctThousandths : ls?.lnSpcPctThousandths;
+  const pts = own ? pLayout.lnSpcPts : ls?.lnSpcPts;
+  if (pts !== undefined) {
+    style.lineHeightRule = 'exact';
+    style.lineHeightPt = pts;
+  } else if (pct !== undefined) {
+    const effective = body.autofit === 'norm' ? resolveDmlEffectiveLinePct(pct, body.lnSpcReductionThousandths) : pct;
+    style.lineHeightRule = 'auto';
+    style.lineHeight = effective / 100_000;
+  }
+  const fontPt = dominantFontPt(children, ls?.run.fontSizePt);
+  const toPt = (s: DmlSpacing): number => ('pts' in s ? s.pts : (fontPt * s.pctThousandths) / 100_000);
+  const before = pLayout.spcBefore ?? ls?.spcBefore;
+  if (before !== undefined) style.spaceBeforePt = toPt(before);
+  const after = pLayout.spcAfter ?? ls?.spcAfter;
+  if (after !== undefined) style.spaceAfterPt = toPt(after);
+  const algn = pLayout.fontAlgn ?? ls?.fontAlgn;
+  if (algn !== undefined) style.textVerticalAlign = algn;
+  return style;
 }
 
 function listMeta(
@@ -378,7 +501,7 @@ export function parseTextBody(
     const list = listMeta(pPr, level, ls?.bullet, autoCounters);
     const para: ParagraphBlock = {
       kind: 'paragraph',
-      style: alignment !== undefined ? { alignment } : {},
+      style: dmlParagraphStyle(ls, layoutOf(pPr), alignment, bodyPrInfo, children),
       pagination: {},
       children,
       ...(list !== undefined ? { list } : {}),

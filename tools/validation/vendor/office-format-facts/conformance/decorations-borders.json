@@ -10,6 +10,9 @@
     {"id":"color-hex-upper","input":{"ooxmlColor":"a1b2c3"},"expected":{"css":"#A1B2C3"}},
     {"id":"bg-highlight-beats-shd","input":{"highlight":"yellow","shdFill":"cccccc"},"expected":{"bg":"#FFFF00"}},
     {"id":"border-nil-overrides","input":{"inheritedBorder":"single","directBorder":"nil"},"expected":{"border":null}},
-    {"id":"vertalign-super","input":{"wmlVertAlign":"superscript"},"expected":{"odfTextPosition":"super 58%"}}
+    {"id":"vertalign-super","input":{"wmlVertAlign":"superscript"},"expected":{"odfTextPosition":"super 58%"}},
+    {"id":"underline-wavyDouble-valid","input":{"underlineStyle":"wavyDouble"},"expected":{"valid":true}},
+    {"id":"shd-solid-uses-color","input":{"shdVal":"solid","shdFillHex":"EEEEEE","shdColorHex":"112233"},"expected":{"css":"#112233"}},
+    {"id":"shd-nil-clears","input":{"shdVal":"nil","shdFillHex":"EEEEEE","shdColorHex":"112233"},"expected":{"css":null}}
   ]
 }

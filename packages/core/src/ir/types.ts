@@ -386,6 +386,10 @@ export interface ParagraphStyle {
   readonly suppressHyphens?: boolean;
   /** `w:textAlignment` (§17.3.1.39): vertical alignment of text on each line when fonts/sizes differ. */
   readonly textVerticalAlign?: 'top' | 'center' | 'baseline' | 'bottom' | 'auto';
+  /** w:snapToGrid (§17.3.1.32) / ODF style:snap-to-layout-grid. Only stored when explicitly false (default is true). */
+  readonly snapToGrid?: boolean;
+  /** ODF style:line-spacing extra vertical gap between consecutive lines, in pt. Only present when fo:line-height is omitted and > 0. */
+  readonly lineSpacingExtraPt?: number;
   /** `w:wordWrap/@w:val="0"` (§17.3.1.45): disable word-boundary wrapping (allow mid-word line breaks). Only present when false. */
   readonly wordWrap?: boolean;
   /** `w:suppressLineNumbers` (§17.3.1.38): omit margin line numbers on this paragraph even when section line numbering is active. */
@@ -491,6 +495,10 @@ export interface PageBreakBlock {
 export type BlockNode = ParagraphBlock | TableBlock | PageBreakBlock;
 
 export interface PageSetup {
+  /** Section document/layout line grid pitch in pt (w:sectPr/w:docGrid/@w:linePitch or ODF layout-grid-base-height + layout-grid-ruby-height). */
+  readonly lineGridPitchPt?: number;
+  /** Active line grid mode (w:docGrid/@w:type or ODF style:layout-grid-mode). */
+  readonly lineGridMode?: 'default' | 'lines' | 'linesAndChars' | 'snapToChars';
   readonly widthPt: number;
   readonly heightPt: number;
   readonly orientation: 'portrait' | 'landscape';
@@ -587,6 +595,8 @@ export interface FlowDocumentIR extends BaseDocumentIR {
   readonly comments?: Readonly<Record<string, CommentEntry>>;
   /** Word compatibility mode integer (`w:compatSetting[@w:name='compatibilityMode']`). */
   readonly compatibilityMode?: number;
+  /** Relevant document layout compatibility flags from word/settings.xml (w:compat). */
+  readonly compat?: { readonly noLeading?: boolean; readonly suppressTopSpacing?: boolean; readonly suppressTopSpacingWP?: boolean };
   /** Document view zoom percentage clamped to `[10, 500]` (`w:zoom/@w:percent`). */
   readonly zoomPercent?: number;
 }

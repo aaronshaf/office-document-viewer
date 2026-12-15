@@ -191,6 +191,22 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
   const vAlign = wAttr(wChild(sectPr, 'vAlign'), 'val');
   const verticalAlign = vAlign === 'top' || vAlign === 'center' || vAlign === 'bottom' || vAlign === 'both' ? vAlign : undefined;
   const pageBorders = parsePageBorders(wChild(sectPr, 'pgBorders'), extras.theme);
+  const docGrid = wChild(sectPr, 'docGrid');
+  const gridTypeRaw = wAttr(docGrid, 'type');
+  const gridMode: NonNullable<PageSetup['lineGridMode']> | undefined =
+    docGrid === undefined
+      ? undefined
+      : gridTypeRaw === 'lines' || gridTypeRaw === 'linesAndChars' || gridTypeRaw === 'snapToChars'
+        ? gridTypeRaw
+        : 'default';
+  const linePitch = parseIntAttr(docGrid, 'linePitch');
+  // Only the `lines` / `linesAndChars` / `snapToChars` grids snap line boxes; `default` (the usual `w:linePitch`-only element) is no grid.
+  const lineGridPitchPt =
+    linePitch !== undefined &&
+    linePitch > 0 &&
+    (gridMode === 'lines' || gridMode === 'linesAndChars' || gridMode === 'snapToChars')
+      ? twipsToPt(linePitch)
+      : undefined;
 
   return {
     pageSetup: {
@@ -217,6 +233,7 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
       ...(sectionType !== undefined ? { sectionType } : {}),
       ...(lineNumbering !== undefined ? { lineNumbering } : {}),
       ...(pageBorders !== undefined ? { pageBorders } : {}),
+      ...(lineGridPitchPt !== undefined && gridMode !== undefined ? { lineGridPitchPt, lineGridMode: gridMode } : {}),
       ...(backgroundColor !== undefined ? { backgroundColor } : {}),
       ...(defaultTabStopPt !== undefined ? { defaultTabStopPt } : {}),
       ...settingsFlags,

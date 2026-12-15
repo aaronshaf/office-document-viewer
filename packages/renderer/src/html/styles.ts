@@ -1,9 +1,14 @@
-import type {
-  FontDescriptor,
-  PageSetup,
-  ParagraphPaginationHints,
-  ParagraphStyle,
-  RunStyle,
+import {
+  mapTextVerticalAlignToCss,
+  naturalFontLineFactor,
+  snapLineHeightToGridPt,
+  type FontDescriptor,
+  type InlineNode,
+  type PageSetup,
+  type ParagraphBlock,
+  type ParagraphPaginationHints,
+  type ParagraphStyle,
+  type RunStyle,
 } from '@office-document-viewer/core';
 
 import { resolveFontStack, resolveFontStackFromDescriptor } from '../fonts.js';
@@ -199,7 +204,119 @@ function runStyleCss(
   }
   return parts.join('; ');
 }
-function paragraphStyleCss(style: ParagraphStyle, pagination?: ParagraphPaginationHints): string {
+
+const HEADING_DEFAULT_FONT_PT = [20.9, 16.5, 14.3, 12.65, 11.55, 11] as const;
+
+export interface ParagraphCssBits {
+  readonly css: string;
+  readonly classSuffix: string;
+  readonly dataAttrs: string;
+}
+
+function defaultParagraphFontSizePt(headingLevel: ParagraphBlock['headingLevel']): number {
+  if (headingLevel !== undefined && headingLevel >= 1 && headingLevel <= 6) {
+    return HEADING_DEFAULT_FONT_PT[headingLevel - 1] ?? 11;
+  }
+  return 11;
+}
+
+function collectParagraphRunMetrics(nodes: readonly InlineNode[]): {
+  dominantFontFamily: string | undefined;
+  maxFontSizePt: number | undefined;
+} {
+  let dominantFontFamily: string | undefined;
+  let maxFontSizePt: number | undefined;
+  const walk = (list: readonly InlineNode[]): void => {
+    for (const node of list) {
+      if (node.kind === 'text' || node.kind === 'field') {
+        const family = node.style.fontFamily;
+        if (dominantFontFamily === undefined && family !== undefined && family.length > 0) {
+          dominantFontFamily = family;
+        }
+        if (node.style.fontSizePt !== undefined) {
+          maxFontSizePt =
+            maxFontSizePt === undefined ? node.style.fontSizePt : Math.max(maxFontSizePt, node.style.fontSizePt);
+        }
+      } else if (node.kind === 'hyperlink') {
+        walk(node.children);
+      } else if (node.kind === 'ruby') {
+        walk(node.base);
+      }
+    }
+  };
+  walk(nodes);
+  return { dominantFontFamily, maxFontSizePt };
+}
+
+function usesGridOrExtra(
+  extraPt: number,
+  gridPitchPt: number | undefined,
+  snap: boolean | undefined,
+): boolean {
+  return extraPt > 0 || (gridPitchPt !== undefined && gridPitchPt > 0 && snap !== false);
+}
+
+function paragraphLineHeightCss(
+  style: ParagraphStyle,
+  ctx: Pick<RenderContext, 'noLeading' | 'lineGridPitchPt' | 'inHeaderFooter' | 'tableCellDepth'> | undefined,
+  metricsSource: { readonly children: readonly InlineNode[]; readonly headingLevel?: ParagraphBlock['headingLevel'] },
+): { lineHeightCss: string[]; classSuffix: string; dataAttrs: string } {
+  const { dominantFontFamily, maxFontSizePt: runMax } = collectParagraphRunMetrics(metricsSource.children);
+  const maxFontSizePt = runMax ?? defaultParagraphFontSizePt(metricsSource.headingLevel);
+  const naturalFactor = naturalFontLineFactor(dominantFontFamily, ctx?.noLeading);
+  const gridPitchPt =
+    ctx !== undefined && (ctx.inHeaderFooter || ctx.tableCellDepth > 0) ? undefined : ctx?.lineGridPitchPt;
+  const snap = style.snapToGrid;
+  const extraPt =
+    style.lineSpacingExtraPt !== undefined && style.lineSpacingExtraPt > 0 ? style.lineSpacingExtraPt : 0;
+  const lineHeightCss: string[] = [];
+  let classSuffix = '';
+  const dataParts: string[] = [];
+
+  if (style.lineHeightRule === 'exact' && style.lineHeightPt !== undefined) {
+    const exactPt = roundPt(snapLineHeightToGridPt(style.lineHeightPt, gridPitchPt, snap));
+    lineHeightCss.push(`line-height: ${pt(exactPt)}`, `--odv-exact-lh: ${pt(exactPt)}`);
+    classSuffix = ' odv-lh-exact';
+    dataParts.push(' data-line-height-rule="exact"');
+  } else if (style.lineHeightRule === 'atLeast' && style.lineHeightPt !== undefined) {
+    const naturalPt = maxFontSizePt * naturalFactor + extraPt;
+    const resolvedPt = roundPt(
+      snapLineHeightToGridPt(Math.max(style.lineHeightPt, naturalPt), gridPitchPt, snap),
+    );
+    lineHeightCss.push(`line-height: ${pt(resolvedPt)}`);
+  } else if (style.lineHeight !== undefined) {
+    if (!(style.lineHeight > 0)) {
+      lineHeightCss.push('line-height: 1');
+    } else {
+      const scaled = Math.round(style.lineHeight * naturalFactor * 1000) / 1000;
+      if (usesGridOrExtra(extraPt, gridPitchPt, snap)) {
+        const resolvedPt = roundPt(snapLineHeightToGridPt(maxFontSizePt * scaled + extraPt, gridPitchPt, snap));
+        lineHeightCss.push(`line-height: ${pt(resolvedPt)}`);
+      } else {
+        lineHeightCss.push(`line-height: ${scaled}`);
+      }
+    }
+  } else if (style.lineHeightPt === undefined && usesGridOrExtra(extraPt, gridPitchPt, snap)) {
+    const resolvedPt = roundPt(
+      snapLineHeightToGridPt(maxFontSizePt * naturalFactor + extraPt, gridPitchPt, snap),
+    );
+    lineHeightCss.push(`line-height: ${pt(resolvedPt)}`);
+  }
+
+  const va = mapTextVerticalAlignToCss(style.textVerticalAlign);
+  if (va !== undefined) {
+    dataParts.push(` data-text-valign="${va}"`);
+  }
+
+  return { lineHeightCss, classSuffix, dataAttrs: dataParts.join('') };
+}
+
+function paragraphStyleCss(
+  style: ParagraphStyle,
+  pagination: ParagraphPaginationHints | undefined,
+  ctx: Pick<RenderContext, 'noLeading' | 'lineGridPitchPt' | 'inHeaderFooter' | 'tableCellDepth'> | undefined,
+  metricsSource: { readonly children: readonly InlineNode[]; readonly headingLevel?: ParagraphBlock['headingLevel'] },
+): ParagraphCssBits {
   const parts: string[] = [];
   const align = alignmentToCss(style.alignment);
   if (align !== undefined) {
@@ -211,11 +328,8 @@ function paragraphStyleCss(style: ParagraphStyle, pagination?: ParagraphPaginati
   if (style.spaceAfterPt !== undefined) {
     parts.push(`margin-bottom: ${pt(style.spaceAfterPt)}`);
   }
-  if ((style.lineHeightRule === 'exact' || style.lineHeightRule === 'atLeast') && style.lineHeightPt !== undefined) {
-    parts.push(`line-height: ${pt(style.lineHeightPt)}`);
-  } else if (style.lineHeight !== undefined) {
-    parts.push(`line-height: ${style.lineHeight}`);
-  }
+  const { lineHeightCss, classSuffix, dataAttrs } = paragraphLineHeightCss(style, ctx, metricsSource);
+  parts.push(...lineHeightCss);
   if (style.suppressHyphens === true) {
     parts.push('hyphens: none');
   }
@@ -266,7 +380,7 @@ function paragraphStyleCss(style: ParagraphStyle, pagination?: ParagraphPaginati
   if (pagination?.keepLines === true) {
     parts.push('break-inside: avoid');
   }
-  return parts.join('; ');
+  return { css: parts.join('; '), classSuffix, dataAttrs };
 }
 function sectionPageBoxStyle(mode: RenderMode, pageSetup: PageSetup, ctx: RenderContext): string {
   if (mode === 'reflow') {
@@ -321,4 +435,10 @@ function sectionColumnsStyle(pageSetup: PageSetup): string {
   return parts.join('; ');
 }
 
-export { findFontDescriptor, runStyleCss, paragraphStyleCss, sectionPageBoxStyle, sectionColumnsStyle };
+export {
+  findFontDescriptor,
+  runStyleCss,
+  paragraphStyleCss,
+  sectionPageBoxStyle,
+  sectionColumnsStyle,
+};

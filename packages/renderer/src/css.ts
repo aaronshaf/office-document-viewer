@@ -388,6 +388,15 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   -webkit-user-select: text;
 }
 
+.odv-root [data-text-valign='top'] > span { vertical-align: top; }
+.odv-root [data-text-valign='middle'] > span { vertical-align: middle; }
+.odv-root [data-text-valign='bottom'] > span { vertical-align: bottom; }
+.odv-root [data-text-valign='baseline'] > span { vertical-align: baseline; }
+
+.odv-root .odv-lh-exact img {
+  max-height: var(--odv-exact-lh);
+}
+
 .odv-table {
   width: 100%;
   max-width: 100%;
@@ -562,11 +571,6 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   padding-left: 0 !important;
   padding-right: 0 !important;
   text-indent: 0 !important;
-}
-
-.odv-page-footnotes .odv-paragraph[style*="line-height: 1;"],
-.odv-page-footnotes .odv-paragraph[style$="line-height: 1"] {
-  line-height: 1.3 !important;
 }
 
 .odv-page-footnotes {

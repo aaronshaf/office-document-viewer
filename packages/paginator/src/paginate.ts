@@ -10,6 +10,7 @@ import {
   type TableRow,
 } from '@office-document-viewer/core';
 import type {
+  LineHeightContext,
   MeasureAdapter,
   PaginatedDocumentIR,
   PaginatedPage,
@@ -246,14 +247,31 @@ interface PendingFootnoteContinuation {
   readonly isContinuation: boolean;
 }
 
+function buildLineHeightCtx(
+  pageSetup: PageSetup,
+  doc: FlowDocumentIR,
+  atPageTop: boolean,
+): LineHeightContext {
+  const suppressCompat =
+    doc.compat?.suppressTopSpacing === true || doc.compat?.suppressTopSpacingWP === true;
+  return {
+    suppressTopAutoLeading: atPageTop && suppressCompat,
+    ...(pageSetup.lineGridPitchPt !== undefined
+      ? { lineGridPitchPt: pageSetup.lineGridPitchPt }
+      : {}),
+    ...(doc.compat?.noLeading === true ? { noLeading: true } : {}),
+  };
+}
+
 function measureFootnoteBlocksHeight(
   blocks: readonly BlockNode[],
   measure: MeasureAdapter,
   widthPt: number,
+  lineHeightCtx: LineHeightContext,
 ): number {
   let total = 0;
   for (const b of blocks) {
-    if (b.kind !== 'pageBreak') total += sane(measure.measureBlockHeightPt(b, widthPt));
+    if (b.kind !== 'pageBreak') total += sane(measure.measureBlockHeightPt(b, widthPt, lineHeightCtx));
   }
   return total;
 }
@@ -264,13 +282,14 @@ function splitFootnoteBlocks(
   measure: MeasureAdapter,
   widthPt: number,
   mustMakeProgress: boolean,
+  lineHeightCtx: LineHeightContext,
 ): { head: readonly BlockNode[]; tail: readonly BlockNode[] } {
   const head: BlockNode[] = [];
   let accH = 0;
   let idx = 0;
   while (idx < blocks.length) {
     const b = blocks[idx]!;
-    const bH = b.kind === 'pageBreak' ? 0 : sane(measure.measureBlockHeightPt(b, widthPt));
+    const bH = b.kind === 'pageBreak' ? 0 : sane(measure.measureBlockHeightPt(b, widthPt, lineHeightCtx));
     if (accH + bH > budgetPt) break;
     head.push(b);
     accH += bH;
@@ -284,7 +303,7 @@ function splitFootnoteBlocks(
   const nextBlock = blocks[idx]!;
   const remaining = Math.max(0, budgetPt - accH);
   if (nextBlock.kind === 'paragraph') {
-    const lineHeights = measure.measureParagraphLineHeightsPt(nextBlock, widthPt).map(sane);
+    const lineHeights = measure.measureParagraphLineHeightsPt(nextBlock, widthPt, lineHeightCtx).map(sane);
     if (lineHeights.length >= 2) {
       let k = 0;
       let lineAcc = 0;
@@ -387,17 +406,20 @@ function measureUsedOnPage(
 ): { used: number; fnUsed: number; fnIds: string[] } {
   const { heightPt: contentH } = computeContentBox(setup);
   const layout = columnLayout(setup, computeContentBox(setup));
+  const fnLineHeightCtx = buildLineHeightCtx(setup, doc, false);
   const heightCache = new Map<BlockNode, number>();
-  const blockHLocal = (b: BlockNode): number => {
-    let h = heightCache.get(b);
+  const blockHLocal = (b: BlockNode, atTop: boolean): number => {
+    const cacheKey = atTop ? null : b;
+    let h = cacheKey !== null ? heightCache.get(cacheKey) : undefined;
     if (h === undefined) {
       if (b.kind === 'pageBreak') h = 0;
       else {
         const w = b.kind === 'paragraph' ? layout.colWidth : layout.contentW;
-        h = sane(measure.measureBlockHeightPt(b, w));
+        const ctx = buildLineHeightCtx(setup, doc, atTop);
+        h = sane(measure.measureBlockHeightPt(b, w, ctx));
         if (b.kind === 'paragraph' && layout.cols > 1) h *= layout.verticalScale;
       }
-      heightCache.set(b, h);
+      if (cacheKey !== null) heightCache.set(cacheKey, h);
     }
     return h;
   };
@@ -411,7 +433,11 @@ function measureUsedOnPage(
         entry === undefined
           ? 0
           : entry.blocks.reduce(
-              (acc, b) => acc + (b.kind === 'pageBreak' ? 0 : sane(measure.measureBlockHeightPt(b, layout.contentW))),
+              (acc, b) =>
+                acc +
+                (b.kind === 'pageBreak'
+                  ? 0
+                  : sane(measure.measureBlockHeightPt(b, layout.contentW, fnLineHeightCtx))),
               0,
             );
       fnCache.set(id, h);
@@ -422,6 +448,7 @@ function measureUsedOnPage(
   const fnIds: string[] = [];
   let fnUsed = 0;
   let prevPara: ParagraphBlock | null = null;
+  let simAtTop = true;
   for (const block of blocks) {
     const refs: string[] = [];
     collectBlockFootnotes(block, refs);
@@ -431,7 +458,7 @@ function measureUsedOnPage(
       fnIds.push(id);
       fnUsed += fnH(id);
     }
-    let h = blockHLocal(block);
+    let h = blockHLocal(block, simAtTop);
     if (block.kind === 'paragraph') {
       h = Math.max(0, h - adjacentParagraphSpacingReductionPt(prevPara, block) * layout.verticalScale);
       prevPara = block;
@@ -439,6 +466,7 @@ function measureUsedOnPage(
       prevPara = null;
     }
     used += h;
+    simAtTop = false;
   }
   void contentH;
   return { used, fnUsed, fnIds };
@@ -532,17 +560,23 @@ function paginateSection(
     numbering.next = section.pageSetup.pageNumberStart;
   }
 
+  const suppressTopSpacingCompat =
+    doc.compat?.suppressTopSpacing === true || doc.compat?.suppressTopSpacingWP === true;
+  const fnLineHeightCtx = buildLineHeightCtx(section.pageSetup, doc, false);
   const heightCache = new Map<BlockNode, number>();
   const blockH = (b: BlockNode): number => {
-    let h = heightCache.get(b);
+    const atTop = !pageHasBlocks();
+    const cacheable = !(suppressTopSpacingCompat && b.kind === 'paragraph' && atTop);
+    let h = cacheable ? heightCache.get(b) : undefined;
     if (h === undefined) {
       if (b.kind === 'pageBreak') h = 0;
       else {
         const w = b.kind === 'paragraph' ? layout.colWidth : layout.contentW;
-        h = sane(measure.measureBlockHeightPt(b, w));
+        const ctx = buildLineHeightCtx(section.pageSetup, doc, atTop);
+        h = sane(measure.measureBlockHeightPt(b, w, ctx));
         if (b.kind === 'paragraph' && layout.cols > 1) h *= layout.verticalScale;
       }
-      heightCache.set(b, h);
+      if (cacheable) heightCache.set(b, h);
     }
     return h;
   };
@@ -556,7 +590,11 @@ function paginateSection(
         entry === undefined
           ? 0
           : entry.blocks.reduce(
-              (acc, b) => acc + (b.kind === 'pageBreak' ? 0 : sane(measure.measureBlockHeightPt(b, layout.contentW))),
+              (acc, b) =>
+                acc +
+                (b.kind === 'pageBreak'
+                  ? 0
+                  : sane(measure.measureBlockHeightPt(b, layout.contentW, fnLineHeightCtx))),
               0,
             );
       fnCache.set(id, h);
@@ -637,7 +675,7 @@ function paginateSection(
           });
           continue;
         }
-        const fullH = measureFootnoteBlocksHeight(noteBlocks, measure, layout.contentW);
+        const fullH = measureFootnoteBlocksHeight(noteBlocks, measure, layout.contentW, fnLineHeightCtx);
         if (fullH <= remainingBudget) {
           keptIds.push(id);
           remainingBudget -= fullH;
@@ -652,6 +690,7 @@ function paginateSection(
             measure,
             layout.contentW,
             mustMakeProgress,
+            fnLineHeightCtx,
           );
           if (head.length > 0) {
             keptIds.push(id);
@@ -722,7 +761,7 @@ function paginateSection(
         fnIds.push(item.id);
         fnSlicesMap.set(item.id, item.blocks);
         if (item.isContinuation) fnContinuedSet.add(item.id);
-        fnUsed += measureFootnoteBlocksHeight(item.blocks, measure, layout.contentW);
+        fnUsed += measureFootnoteBlocksHeight(item.blocks, measure, layout.contentW, fnLineHeightCtx);
       }
       if (fnIds.length > 0) fnUsed += FOOTNOTE_SEPARATOR_HEIGHT_PT;
       pendingContinuedFootnotes = [];
@@ -830,7 +869,11 @@ function paginateSection(
         continue;
       }
 
-      const lineHeights = measure.measureParagraphLineHeightsPt(work, layout.colWidth);
+      const lineHeights = measure.measureParagraphLineHeightsPt(
+        work,
+        layout.colWidth,
+        buildLineHeightCtx(section.pageSetup, doc, !pageHasBlocks()),
+      );
       const spaceBefore = effectiveLeadingPt(work, prevPara);
       const remainingForLines = contentH - used - fnUsed - spaceBefore;
       const scaledLineHeights = lineHeights.map((lh) => lh * layout.verticalScale);
@@ -886,7 +929,7 @@ function paginateSection(
     while (headerCount < rows.length && rows[headerCount]!.isHeader) headerCount++;
     const headers = rows.slice(0, headerCount);
     const body = rows.slice(headerCount);
-    const rowH = rows.map((r) => sane(measure.measureTableRowHeightPt(r, colWidths)));
+    const rowH = rows.map((r) => sane(measure.measureTableRowHeightPt(r, colWidths, fnLineHeightCtx)));
     const rowRefs = rows.map((r) => {
       const refs: string[] = [];
       collectRowFootnotes(r, refs);
@@ -972,12 +1015,16 @@ function paginateSection(
       const n = Math.min(block.rows.length, hc + 1);
       let h = 0;
       for (let i = 0; i < n; i++) {
-        h += sane(measure.measureTableRowHeightPt(block.rows[i]!, colWidths));
+        h += sane(measure.measureTableRowHeightPt(block.rows[i]!, colWidths, fnLineHeightCtx));
       }
       return h;
     }
     if (block.kind === 'paragraph' && block.pagination.keepLines !== true) {
-      const lineHeights = measure.measureParagraphLineHeightsPt(block, layout.colWidth);
+      const lineHeights = measure.measureParagraphLineHeightsPt(
+        block,
+        layout.colWidth,
+        buildLineHeightCtx(section.pageSetup, doc, !pageHasBlocks()),
+      );
       const { orphanMin, widowMin, unconstrained } = resolveOrphanWidowLimits(block.pagination);
       const minLines = unconstrained ? 1 : orphanMin;
       const canSplit = unconstrained

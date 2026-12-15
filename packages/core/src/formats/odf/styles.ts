@@ -188,6 +188,7 @@ function mergePara(a: ParaLayer, b: ParaLayer): ParaLayer {
     if (b.set.lineHeight === undefined) delete set.lineHeight;
     if (b.set.lineHeightPt === undefined) delete set.lineHeightPt;
   }
+  if (set.lineSpacingExtraPt === 0) delete set.lineSpacingExtraPt;
   if (a.set.borders !== undefined || b.set.borders !== undefined) {
     set.borders = mergeBorders(a.set.borders ?? {}, b.set.borders ?? {});
   }
@@ -272,6 +273,8 @@ export function applyTextLayer(base: RunStyle, layer: TextLayer): RunStyle {
 export function paragraphStyleOf(layer: ParaLayer): ParagraphStyle {
   const out: Mut<ParagraphStyle> = { ...layer.set };
   if (layer.clearBackground) delete out.backgroundColor;
+  if (out.lineSpacingExtraPt === 0) delete out.lineSpacingExtraPt;
+  if (out.snapToGrid === true) delete out.snapToGrid;
   return out;
 }
 
@@ -557,34 +560,52 @@ function parseParaProps(el: XmlElement, fontSizePt?: number): ParaLayer {
   if (contextual === 'true') set.contextualSpacing = true;
   else if (contextual === 'false') set.contextualSpacing = false;
 
+  // ODF line-height precedence (§20.204 / §20.317 / §20.318): an explicit `fo:line-height` (normal, %, length) wins over
+  // `style:line-height-at-least` and `style:line-spacing`; those two only apply, and coexist, when `fo:line-height` is omitted.
+  // `lineSpacingExtraPt = 0` is a layer-level "clear inherited extra spacing" marker, stripped when layers are merged / finalized.
   const lineHeight = fo(el, 'line-height');
   if (lineHeight !== undefined) {
     if (lineHeight === 'normal') {
       delete set.lineHeight;
       delete set.lineHeightPt;
       set.lineHeightRule = 'auto';
+      set.lineSpacingExtraPt = 0;
     } else {
       const pct = parseOdfPercent(lineHeight);
       if (pct !== undefined) {
         set.lineHeight = pct;
         delete set.lineHeightPt;
         set.lineHeightRule = 'auto';
+        set.lineSpacingExtraPt = 0;
       } else {
         const pt = parseOdfLengthPt(lineHeight);
         if (pt !== undefined && pt > 0) {
           delete set.lineHeight;
           set.lineHeightPt = pt;
           set.lineHeightRule = 'exact';
+          set.lineSpacingExtraPt = 0;
         }
       }
     }
   }
-  const atLeast = parseOdfLengthPt(st(el, 'line-height-at-least'));
-  if (atLeast !== undefined && atLeast > 0) {
-    delete set.lineHeight;
-    set.lineHeightPt = atLeast;
-    set.lineHeightRule = 'atLeast';
+  const foApplied = set.lineSpacingExtraPt === 0 && set.lineHeightRule !== undefined;
+  if (!foApplied) {
+    const atLeast = parseOdfLengthPt(st(el, 'line-height-at-least'));
+    if (atLeast !== undefined && atLeast > 0) {
+      delete set.lineHeight;
+      set.lineHeightPt = atLeast;
+      set.lineHeightRule = 'atLeast';
+    }
+    const extra = parseOdfLengthPt(st(el, 'line-spacing'));
+    if (extra !== undefined) set.lineSpacingExtraPt = extra > 0 ? extra : 0;
   }
+
+  const vAlign = st(el, 'vertical-align');
+  if (vAlign === 'top' || vAlign === 'baseline' || vAlign === 'bottom' || vAlign === 'auto') set.textVerticalAlign = vAlign;
+  else if (vAlign === 'middle') set.textVerticalAlign = 'center';
+  const snap = st(el, 'snap-to-layout-grid');
+  if (snap === 'false') set.snapToGrid = false;
+  else if (snap === 'true') set.snapToGrid = true;
 
   const tabStopsEl = child(el, 'tab-stops');
   if (tabStopsEl !== undefined) {
@@ -891,6 +912,8 @@ export interface PageLayoutDef {
   readonly footerHeightPt: number;
   readonly footerGapPt: number;
   readonly pageNumberStart?: number;
+  readonly lineGridPitchPt?: number;
+  readonly lineGridMode?: 'lines' | 'linesAndChars';
 }
 
 export interface MasterPageDef {
@@ -925,6 +948,11 @@ function parsePageLayout(el: XmlElement, name: string): PageLayoutDef {
   const colSepEl = columnsEl === undefined ? undefined : child(columnsEl, 'column-sep');
   const columnRule = colSepEl !== undefined && st(colSepEl, 'style') !== 'none' ? true : undefined;
   const first = Number.parseInt(st(props, 'first-page-number') ?? '', 10);
+  const gridModeRaw = st(props, 'layout-grid-mode');
+  const lineGridMode = gridModeRaw === 'line' ? 'lines' : gridModeRaw === 'both' ? 'linesAndChars' : undefined;
+  const gridBasePt = parseOdfLengthPt(st(props, 'layout-grid-base-height'));
+  const gridRubyPt = parseOdfLengthPt(st(props, 'layout-grid-ruby-height'));
+  const lineGridPitchPt = gridBasePt !== undefined && gridBasePt > 0 ? gridBasePt + (gridRubyPt !== undefined && gridRubyPt > 0 ? gridRubyPt : 0) : undefined;
 
   const hf = (container: 'header-style' | 'footer-style'): { height: number; gap: number } => {
     const wrap = child(el, container);
@@ -951,6 +979,7 @@ function parsePageLayout(el: XmlElement, name: string): PageLayoutDef {
     footerHeightPt: footer.height,
     footerGapPt: footer.gap,
     ...(Number.isFinite(first) && first > 0 ? { pageNumberStart: first } : {}),
+    ...(lineGridMode !== undefined && lineGridPitchPt !== undefined ? { lineGridMode, lineGridPitchPt } : {}),
   };
 }
 
@@ -992,6 +1021,9 @@ export function buildPageSetup(layout: PageLayoutDef | undefined, master: Master
     differentFirstPage: master?.headerFirst !== undefined || master?.footerFirst !== undefined,
     evenAndOddHeaders: master?.headerLeft !== undefined || master?.footerLeft !== undefined,
     ...(layout.pageNumberStart !== undefined ? { pageNumberStart: layout.pageNumberStart } : {}),
+    ...(layout.lineGridMode !== undefined && layout.lineGridPitchPt !== undefined
+      ? { lineGridMode: layout.lineGridMode, lineGridPitchPt: layout.lineGridPitchPt }
+      : {}),
     ...(defaultTabStopPt !== undefined && defaultTabStopPt > 0 ? { defaultTabStopPt } : {}),
   };
 }

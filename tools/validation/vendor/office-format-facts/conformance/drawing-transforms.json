@@ -9,6 +9,9 @@
     {"id":"flip-apply","input":{"base":false,"flip":true},"expected":{"flipped":true}},
     {"id":"group-coord-scale","input":{"off":1000,"ext":2000,"chOff":0,"chExt":1000,"coord":250},"expected":{"pos":1500}},
     {"id":"group-coord-zero-chext","input":{"off":1000,"ext":2000,"chOff":0,"chExt":0,"coord":250},"expected":{"pos":1250}},
-    {"id":"group-ext-scale","input":{"ext":2000,"chExt":1000,"childExt":400},"expected":{"size":800}}
+    {"id":"group-ext-scale","input":{"ext":2000,"chExt":1000,"childExt":400},"expected":{"size":800}},
+    {"id":"dml-angle-to-deg-90","input":{"rotToDeg":5400000},"expected":{"degrees":90}},
+    {"id":"preset-geom-roundRect","input":{"presetGeom":"roundRect"},"expected":{"valid":true}},
+    {"id":"odf-ccw90-to-dml-cw270","input":{"odfDegCCW":90},"expected":{"dmlCW":16200000}}
   ]
 }

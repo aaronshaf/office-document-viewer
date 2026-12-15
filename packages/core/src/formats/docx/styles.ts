@@ -119,6 +119,8 @@ export interface ParaProps {
   suppressHyphens?: boolean;
   /** `w:textAlignment` (§17.3.1.39). */
   textVerticalAlign?: NonNullable<ParagraphStyle['textVerticalAlign']>;
+  /** `w:snapToGrid` (§17.3.1.32). */
+  snapToGrid?: boolean;
   /** `w:wordWrap` (§17.3.1.45): `false` allows mid-word line breaks; `true` is Word's default. */
   wordWrap?: boolean;
   /** `w:suppressLineNumbers` (§17.3.1.38). */
@@ -765,6 +767,8 @@ export function parseParagraphProps(pPr: XmlElement | undefined, theme: Theme | 
     out.textVerticalAlign = textAlign;
   }
 
+  const snapToGrid = onOff(wChild(pPr, 'snapToGrid'));
+  if (snapToGrid !== undefined) out.snapToGrid = snapToGrid;
   const wordWrap = onOff(wChild(pPr, 'wordWrap'));
   if (wordWrap !== undefined) out.wordWrap = wordWrap;
   const suppressLineNumbers = onOff(wChild(pPr, 'suppressLineNumbers'));
@@ -1103,6 +1107,8 @@ export function toParagraphStyle(props: ParaProps): { style: ParagraphStyle; pag
   if (props.textVerticalAlign !== undefined) style.textVerticalAlign = props.textVerticalAlign;
   // Word wraps at word boundaries by default, so only an explicit `off` is reported.
   if (props.wordWrap === false) style.wordWrap = false;
+  // Grid snapping defaults to on, so only an explicit `off` is reported.
+  if (props.snapToGrid === false) style.snapToGrid = false;
   if (props.suppressLineNumbers) style.suppressLineNumbers = true;
   if (props.tabStops !== undefined) {
     const stops: TabStop[] = props.tabStops

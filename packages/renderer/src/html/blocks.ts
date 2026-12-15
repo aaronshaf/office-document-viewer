@@ -122,16 +122,16 @@ function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
       ctx.outline.push({ id, level: p.headingLevel, text: outlineText });
     }
     const level = p.headingLevel;
-    const pCss = paragraphStyleCss(p.style, p.pagination);
+    const layout = paragraphStyleCss(p.style, p.pagination, ctx, p);
     const markerHtml =
       marker !== undefined && marker.length > 0
         ? `<span class="odv-heading-marker" aria-hidden="true">${escapeHtml(marker)} </span>`
         : '';
-    return `<h${level} id="${escapeAttr(id)}" class="${fullClassName}"${lineDataAttr}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${markerHtml}${body}</h${level}>`;
+    return `<h${level} id="${escapeAttr(id)}" class="${fullClassName}${layout.classSuffix}"${lineDataAttr}${layout.dataAttrs}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(layout.css))}>${markerHtml}${body}</h${level}>`;
   }
 
-  const pCss = paragraphStyleCss(p.style, p.pagination);
-  return `<p class="${fullClassName}"${lineDataAttr}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${body}</p>`;
+  const layout = paragraphStyleCss(p.style, p.pagination, ctx, p);
+  return `<p class="${fullClassName}${layout.classSuffix}"${lineDataAttr}${layout.dataAttrs}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(layout.css))}>${body}</p>`;
 }
 function renderBlock(block: BlockNode, ctx: RenderContext): string {
   switch (block.kind) {
@@ -403,10 +403,11 @@ function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
 
   if (markerText !== undefined && markerText.length > 0) {
     const { rowCss, markerMinWidthPt, contentStyle } = customListRowLayout(node.paragraph);
-    const contentCss = paragraphStyleCss(contentStyle, node.paragraph.pagination);
-    const bodyHtml = contentCss
-      ? `<p class="${className}"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(contentCss))}>${liBody || '<br />'}</p>`
-      : `<span class="odv-list-body">${liBody || '<br />'}</span>`;
+    const layout = paragraphStyleCss(contentStyle, node.paragraph.pagination, ctx, node.paragraph);
+    const bodyHtml =
+      layout.css || layout.dataAttrs || layout.classSuffix
+        ? `<p class="${className}${layout.classSuffix}"${layout.dataAttrs}${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(layout.css))}>${liBody || '<br />'}</p>`
+        : `<span class="odv-list-body">${liBody || '<br />'}</span>`;
     const markerStyle = node.paragraph.list?.markerStyle;
     const markerRunCss =
       markerStyle !== undefined && Object.keys(markerStyle).length > 0
@@ -425,7 +426,7 @@ function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
   const markerStyle = node.paragraph.list?.markerStyle;
   if (markerStyle !== undefined && Object.keys(markerStyle).length > 0) {
     const { rowCss, markerMinWidthPt, contentStyle } = customListRowLayout(node.paragraph);
-    const contentCss = paragraphStyleCss(contentStyle, node.paragraph.pagination);
+    const layout = paragraphStyleCss(contentStyle, node.paragraph.pagination, ctx, node.paragraph);
     const markerCss = [
       runStyleCss(markerStyle, ctx.fonts, ctx),
       markerMinWidthPt !== undefined ? `min-width: ${pt(markerMinWidthPt)}` : '',
@@ -433,16 +434,18 @@ function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
       .filter(Boolean)
       .join('; ');
     const markerHtml = `<span class="odv-list-marker" aria-hidden="true"${cssDeclAttr(markerCss)}></span>`;
-    const bodyHtml = contentCss
-      ? `<p class="${className}"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(contentCss))}>${liBody || '<br />'}</p>`
-      : `<span class="odv-list-body">${liBody || '<br />'}</span>`;
+    const bodyHtml =
+      layout.css || layout.dataAttrs || layout.classSuffix
+        ? `<p class="${className}${layout.classSuffix}"${layout.dataAttrs}${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(layout.css))}>${liBody || '<br />'}</p>`
+        : `<span class="odv-list-body">${liBody || '<br />'}</span>`;
     return `<li class="odv-list-item-custom"><div class="odv-list-row"${dirAttr(node.paragraph.style.direction)}${cssDeclAttr(rowCss)}>${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
   }
 
-  const pCss = paragraphStyleCss(node.paragraph.style, node.paragraph.pagination);
-  const pWrap = pCss
-    ? `<p class="${className}"${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(pCss))}>${liBody || '<br />'}</p>`
-    : liBody || '<br />';
+  const layout = paragraphStyleCss(node.paragraph.style, node.paragraph.pagination, ctx, node.paragraph);
+  const pWrap =
+    layout.css || layout.dataAttrs || layout.classSuffix
+      ? `<p class="${className}${layout.classSuffix}"${layout.dataAttrs}${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(layout.css))}>${liBody || '<br />'}</p>`
+      : liBody || '<br />';
   return `<li>${pWrap}${children}</li>`;
 }
 

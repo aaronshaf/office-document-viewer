@@ -1,16 +1,20 @@
-import type {
-  BlockNode,
-  InlineNode,
-  ParagraphBlock,
-  RunStyle,
-  TableBlock,
-  TableRow,
+import {
+  naturalFontLineFactor,
+  snapLineHeightToGridPt,
+  type BlockNode,
+  type InlineNode,
+  type ParagraphBlock,
+  type RunStyle,
+  type TableBlock,
+  type TableRow,
 } from '@office-document-viewer/core';
-import { createHeuristicMeasureAdapter } from './heuristicMeasure.js';
-import type { MeasureAdapter } from './types.js';
+import {
+  applySuppressTopAutoLeadingToHeights,
+  createHeuristicMeasureAdapter,
+} from './heuristicMeasure.js';
+import type { LineHeightContext, MeasureAdapter } from './types.js';
 
 const DEFAULT_FONT_PT = 11;
-const DEFAULT_LINE_FACTOR = 1.2;
 const DEFAULT_IMAGE_PT = 72;
 const TAB_PT = 36;
 const CELL_PAD_X_PT = 5.4;
@@ -203,16 +207,65 @@ function appendInlines(
   return hasContent;
 }
 
-function applyParagraphLineHeight(el: DomMeasureElement, p: ParagraphBlock): void {
-  const lh = p.style.lineHeight;
+function dominantParagraphFontFamily(p: ParagraphBlock, defaultFontFamily?: string): string | undefined {
+  const walk = (nodes: readonly InlineNode[]): string | undefined => {
+    for (const n of nodes) {
+      if (n.kind === 'text' || n.kind === 'field') {
+        if (n.style.fontFamily !== undefined) return n.style.fontFamily;
+      } else if (n.kind === 'hyperlink') {
+        const hit = walk(n.children);
+        if (hit !== undefined) return hit;
+      }
+    }
+    return undefined;
+  };
+  return walk(p.children) ?? defaultFontFamily;
+}
+
+function applyParagraphLineHeight(
+  el: DomMeasureElement,
+  p: ParagraphBlock,
+  defaultFontFamily?: string,
+  ctx?: LineHeightContext,
+): void {
+  const factor = naturalFontLineFactor(dominantParagraphFontFamily(p, defaultFontFamily), ctx?.noLeading);
   const rule = p.style.lineHeightRule ?? 'auto';
+  const lh =
+    rule === 'exact' || rule === 'atLeast'
+      ? (p.style.lineHeightPt ?? p.style.lineHeight)
+      : p.style.lineHeight;
   if (lh === undefined || !(lh > 0)) {
-    el.style.lineHeight = `${DEFAULT_LINE_FACTOR}`;
+    el.style.lineHeight = `${factor}`;
   } else if (rule === 'exact' || rule === 'atLeast') {
     el.style.lineHeight = `${lh}pt`;
   } else {
-    el.style.lineHeight = `${DEFAULT_LINE_FACTOR * lh}`;
+    el.style.lineHeight = `${factor * lh}`;
   }
+}
+
+function postProcessDomLineHeightsPt(
+  paragraph: ParagraphBlock,
+  lines: readonly number[],
+  ctx?: LineHeightContext,
+): readonly number[] {
+  if (lines.length === 0) return lines;
+  const extra =
+    paragraph.style.lineSpacingExtraPt !== undefined && paragraph.style.lineSpacingExtraPt > 0
+      ? paragraph.style.lineSpacingExtraPt
+      : 0;
+  const rule = paragraph.style.lineHeightRule ?? 'auto';
+  const lhSpec =
+    rule === 'exact' || rule === 'atLeast'
+      ? (paragraph.style.lineHeightPt ?? paragraph.style.lineHeight)
+      : paragraph.style.lineHeight;
+  let out = lines.map((h) => {
+    let raw = h;
+    if (extra > 0) raw += extra;
+    if (rule === 'exact' && lhSpec !== undefined && lhSpec > 0) raw = lhSpec;
+    return snapLineHeightToGridPt(raw, ctx?.lineGridPitchPt, paragraph.style.snapToGrid);
+  });
+  out = [...applySuppressTopAutoLeadingToHeights(paragraph, out, ctx)];
+  return out;
 }
 
 function renderParagraph(
@@ -220,6 +273,7 @@ function renderParagraph(
   p: ParagraphBlock,
   includeSpacing: boolean,
   defaultFontFamily?: string,
+  ctx?: LineHeightContext,
 ): DomMeasureElement {
   const el = doc.createElement('p');
   el.style.margin = '0';
@@ -230,7 +284,7 @@ function renderParagraph(
 
   const defaultFontPt = paragraphDefaultFontPt(p);
   el.style.fontSize = `${defaultFontPt}pt`;
-  applyParagraphLineHeight(el, p);
+  applyParagraphLineHeight(el, p, defaultFontFamily, ctx);
 
   const st = p.style;
   if (st.alignment !== undefined) el.style.textAlign = st.alignment;
@@ -259,6 +313,7 @@ function renderTableRow(
   row: TableRow,
   columnWidthsPt: readonly number[],
   defaultFontFamily?: string,
+  ctx?: LineHeightContext,
 ): DomMeasureElement {
   const tr = doc.createElement('tr');
   if (row.heightPt !== undefined && row.heightPt > 0) {
@@ -292,12 +347,12 @@ function renderTableRow(
       empty.style.margin = '0';
       empty.style.padding = '0';
       empty.style.fontSize = `${DEFAULT_FONT_PT}pt`;
-      empty.style.lineHeight = `${DEFAULT_LINE_FACTOR}`;
+      empty.style.lineHeight = `${naturalFontLineFactor(defaultFontFamily, undefined)}`;
       empty.appendChild(doc.createTextNode('\u200B'));
       td.appendChild(empty);
     } else {
       for (const block of cell.blocks) {
-        const rendered = renderBlock(doc, block, widthPt, defaultFontFamily);
+        const rendered = renderBlock(doc, block, widthPt, defaultFontFamily, ctx);
         if (rendered !== null) td.appendChild(rendered);
       }
     }
@@ -320,6 +375,7 @@ function renderTable(
   table: TableBlock,
   availableWidthPt: number,
   defaultFontFamily?: string,
+  ctx?: LineHeightContext,
 ): DomMeasureElement {
   const el = doc.createElement('table');
   el.style.borderCollapse = 'collapse';
@@ -330,7 +386,7 @@ function renderTable(
   const totalW = widths.reduce((sum, w) => sum + w, 0);
   if (totalW > 0) el.style.width = `${totalW}pt`;
   for (const row of table.rows) {
-    el.appendChild(renderTableRow(doc, row, widths, defaultFontFamily));
+    el.appendChild(renderTableRow(doc, row, widths, defaultFontFamily, ctx));
   }
   return el;
 }
@@ -340,14 +396,15 @@ function renderBlock(
   block: BlockNode,
   availableWidthPt: number,
   defaultFontFamily?: string,
+  ctx?: LineHeightContext,
 ): DomMeasureElement | null {
   switch (block.kind) {
     case 'pageBreak':
       return null;
     case 'paragraph':
-      return renderParagraph(doc, block, true, defaultFontFamily);
+      return renderParagraph(doc, block, true, defaultFontFamily, ctx);
     case 'table':
-      return renderTable(doc, block, availableWidthPt, defaultFontFamily);
+      return renderTable(doc, block, availableWidthPt, defaultFontFamily, ctx);
   }
 }
 
@@ -428,45 +485,45 @@ export function createDomMeasureAdapter(
   };
 
   return {
-    measureBlockHeightPt(block, availableWidthPt) {
+    measureBlockHeightPt(block, availableWidthPt, ctx) {
       if (block.kind === 'pageBreak') return 0;
       const box = ensureSandbox();
-      if (box === null) return fallback.measureBlockHeightPt(block, availableWidthPt);
+      if (box === null) return fallback.measureBlockHeightPt(block, availableWidthPt, ctx);
       clearSandbox(box);
       box.style.width = `${Math.max(1, availableWidthPt)}pt`;
-      const el = renderBlock(hostDocument, block, availableWidthPt, defaultFontFamily);
+      const el = renderBlock(hostDocument, block, availableWidthPt, defaultFontFamily, ctx);
       if (el === null) return 0;
       box.appendChild(el);
       const hPx = el.getBoundingClientRect().height;
       clearSandbox(box);
       if (!Number.isFinite(hPx) || hPx <= 0) {
-        return fallback.measureBlockHeightPt(block, availableWidthPt);
+        return fallback.measureBlockHeightPt(block, availableWidthPt, ctx);
       }
       return pxToPt(hPx);
     },
 
-    measureParagraphLineHeightsPt(paragraph, availableWidthPt) {
+    measureParagraphLineHeightsPt(paragraph, availableWidthPt, ctx) {
       const box = ensureSandbox();
       if (box === null || typeof hostDocument.createRange !== 'function') {
-        return fallback.measureParagraphLineHeightsPt(paragraph, availableWidthPt);
+        return fallback.measureParagraphLineHeightsPt(paragraph, availableWidthPt, ctx);
       }
       clearSandbox(box);
       box.style.width = `${Math.max(1, availableWidthPt)}pt`;
-      const pEl = renderParagraph(hostDocument, paragraph, false, defaultFontFamily);
+      const pEl = renderParagraph(hostDocument, paragraph, false, defaultFontFamily, ctx);
       box.appendChild(pEl);
       const range = hostDocument.createRange();
       range.selectNodeContents(pEl);
       const lines = groupLineRectsToHeightsPt(range.getClientRects(), tolerancePx);
       clearSandbox(box);
       if (lines.length === 0) {
-        return fallback.measureParagraphLineHeightsPt(paragraph, availableWidthPt);
+        return fallback.measureParagraphLineHeightsPt(paragraph, availableWidthPt, ctx);
       }
-      return lines;
+      return postProcessDomLineHeightsPt(paragraph, lines, ctx);
     },
 
-    measureTableRowHeightPt(row, columnWidthsPt) {
+    measureTableRowHeightPt(row, columnWidthsPt, ctx) {
       const box = ensureSandbox();
-      if (box === null) return fallback.measureTableRowHeightPt(row, columnWidthsPt);
+      if (box === null) return fallback.measureTableRowHeightPt(row, columnWidthsPt, ctx);
       clearSandbox(box);
       const totalWidthPt = columnWidthsPt.reduce((sum, w) => sum + w, 0);
       box.style.width = totalWidthPt > 0 ? `${totalWidthPt}pt` : 'auto';
@@ -476,14 +533,14 @@ export function createDomMeasureAdapter(
       table.style.margin = '0';
       table.style.padding = '0';
       if (totalWidthPt > 0) table.style.width = `${totalWidthPt}pt`;
-      const tr = renderTableRow(hostDocument, row, columnWidthsPt, defaultFontFamily);
+      const tr = renderTableRow(hostDocument, row, columnWidthsPt, defaultFontFamily, ctx);
       table.appendChild(tr);
       box.appendChild(table);
       const trHeightPx = tr.getBoundingClientRect().height;
       const heightPx = trHeightPx > 0 ? trHeightPx : table.getBoundingClientRect().height;
       clearSandbox(box);
       if (!Number.isFinite(heightPx) || heightPx <= 0) {
-        return fallback.measureTableRowHeightPt(row, columnWidthsPt);
+        return fallback.measureTableRowHeightPt(row, columnWidthsPt, ctx);
       }
       return pxToPt(heightPx);
     },

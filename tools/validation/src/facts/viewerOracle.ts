@@ -844,6 +844,64 @@ function evaluateParagraphLayout(input: Record<string, unknown>): unknown {
     return { align: alignment !== undefined ? (map[alignment] ?? null) : null };
   }
 
+  if ('checkLineRule' in input) {
+    const rule = String(input.checkLineRule);
+    return { valid: ['auto', 'exact', 'atLeast'].includes(rule) };
+  }
+
+  if ('widowControl' in input) {
+    const raw = input.widowControl;
+    return { enabled: raw === null ? true : Boolean(raw) };
+  }
+
+  if ('heightRule' in input && 'lineVal' in input && 'contentTwips' in input) {
+    const rule = String(input.heightRule);
+    const lineVal = Number(input.lineVal);
+    const contentTwips = Number(input.contentTwips);
+    if (rule === 'exact') return { heightTwips: lineVal };
+    if (rule === 'atLeast') return { heightTwips: Math.max(lineVal, contentTwips) };
+    if (rule === 'auto') return { heightTwips: Math.floor((contentTwips * lineVal) / 240) };
+    return { heightTwips: contentTwips };
+  }
+
+  if ('lineHeightTwips' in input && 'gridPitchTwips' in input && 'snapEnabled' in input) {
+    const h = Number(input.lineHeightTwips);
+    const p = Number(input.gridPitchTwips);
+    const snap = Boolean(input.snapEnabled);
+    const heightTwips = snap && p > 0 ? Math.floor((h + p - 1) / p) * p : h;
+    return { heightTwips };
+  }
+
+  if ('odfFoKind' in input) {
+    const foKind = String(input.odfFoKind);
+    const foVal = Number(input.foVal);
+    const atLeastVal = Number(input.atLeastVal);
+    const extraSpacing = Number(input.extraSpacing);
+    const contentTwips = Number(input.contentTwips);
+    if (foKind === 'normal') return { heightTwips: contentTwips };
+    if (foKind === 'fixed') return { heightTwips: foVal };
+    if (foKind === 'pct') return { heightTwips: Math.floor((contentTwips * foVal) / 100) };
+    return { heightTwips: Math.max(atLeastVal, contentTwips + extraSpacing) };
+  }
+
+  if ('spcPct' in input && 'lnSpcReduction' in input) {
+    const spcPct = Number(input.spcPct);
+    const reduction = Number(input.lnSpcReduction);
+    return { effectivePct: Math.max(0, spcPct - reduction) };
+  }
+
+  if ('wmlTextAlign' in input) {
+    const ta = String(input.wmlTextAlign);
+    const map: Record<string, string> = {
+      top: 'top',
+      center: 'middle',
+      baseline: 'baseline',
+      bottom: 'bottom',
+      auto: 'auto',
+    };
+    return { odfVerticalAlign: map[ta] ?? null };
+  }
+
   throw new Error(`Unhandled paragraph-layout input: ${JSON.stringify(input)}`);
 }
 
@@ -1178,6 +1236,39 @@ function evaluateDecorationsBorders(input: Record<string, unknown>): unknown {
       baseline: '0% 100%',
     };
     return { odfTextPosition: parsed !== undefined ? (odfMap[parsed] ?? null) : null };
+  }
+
+  if ('underlineStyle' in input) {
+    const u = String(input.underlineStyle);
+    const valid = [
+      'single',
+      'words',
+      'double',
+      'thick',
+      'dotted',
+      'dottedHeavy',
+      'dash',
+      'dashedHeavy',
+      'dashLong',
+      'dashLongHeavy',
+      'dotDash',
+      'dashDotHeavy',
+      'dotDotDash',
+      'dashDotDotHeavy',
+      'wave',
+      'wavyHeavy',
+      'wavyDouble',
+      'none',
+    ].includes(u);
+    return { valid };
+  }
+
+  if ('shdVal' in input) {
+    const val = String(input.shdVal);
+    if (val === 'nil') return { css: null };
+    const rawHex = val === 'solid' ? (input.shdColorHex as string | null) : (input.shdFillHex as string | null);
+    const norm = rawHex !== null && /^[0-9a-fA-F]{6}$/.test(rawHex) ? `#${rawHex.toUpperCase()}` : null;
+    return { css: norm };
   }
 
   throw new Error(`Unhandled decorations-borders input: ${JSON.stringify(input)}`);
@@ -1929,6 +2020,21 @@ function evaluateTablesAdvanced(input: Record<string, unknown>): unknown {
     return { band: fill !== undefined ? (colorToBand[fill] ?? null) : null };
   }
 
+  if ('tblLayout' in input) {
+    return { valid: ['fixed', 'autofit'].includes(String(input.tblLayout)) };
+  }
+
+  if ('cellMarginTwips' in input && 'tblMarginTwips' in input && 'defaultMarginTwips' in input) {
+    const cell = input.cellMarginTwips as number | null;
+    const tbl = input.tblMarginTwips as number | null;
+    const def = Number(input.defaultMarginTwips);
+    return { marginTwips: cell ?? tbl ?? def };
+  }
+
+  if ('cantSplit' in input) {
+    return { cantSplit: input.cantSplit === null ? false : Boolean(input.cantSplit) };
+  }
+
   throw new Error(`Unhandled tables-advanced input: ${JSON.stringify(input)}`);
 }
 
@@ -2030,6 +2136,14 @@ function evaluateSettingsMetadata(input: Record<string, unknown>): unknown {
     return { percent: doc.zoomPercent };
   }
 
+  if ('viewMode' in input) {
+    return { valid: ['none', 'print', 'outline', 'masterPages', 'normal', 'web'].includes(String(input.viewMode)) };
+  }
+
+  if ('trackRevisions' in input) {
+    return { enabled: input.trackRevisions === null ? false : Boolean(input.trackRevisions) };
+  }
+
   throw new Error(`Unhandled settings-metadata input: ${JSON.stringify(input)}`);
 }
 
@@ -2113,6 +2227,33 @@ function evaluateDrawingTransforms(input: Record<string, unknown>): unknown {
     const el = doc.slides[0]?.elements[0];
     if (el === undefined) throw new Error('Expected grouped slide element');
     return { size: Math.round(el.widthPt * 12_700) };
+  }
+
+  if ('rotToDeg' in input) {
+    const rot = Number(input.rotToDeg);
+    const norm = ((rot % 21_600_000) + 21_600_000) % 21_600_000;
+    return { degrees: Math.floor(norm / 60_000) };
+  }
+
+  if ('presetGeom' in input) {
+    const valid = [
+      'rect',
+      'roundRect',
+      'ellipse',
+      'triangle',
+      'rightArrow',
+      'line',
+      'straightConnector1',
+      'bentConnector3',
+    ].includes(String(input.presetGeom));
+    return { valid };
+  }
+
+  if ('odfDegCCW' in input) {
+    const degCCW = Number(input.odfDegCCW);
+    const mod = ((degCCW % 360) + 360) % 360;
+    const raw = (360 - mod) * 60_000;
+    return { dmlCW: ((raw % 21_600_000) + 21_600_000) % 21_600_000 };
   }
 
   throw new Error(`Unhandled drawing-transforms input: ${JSON.stringify(input)}`);
@@ -2335,6 +2476,20 @@ function evaluateMathEquations(input: Record<string, unknown>): unknown {
     }
     if (depth !== 0) balanced = false;
     return { balanced };
+  }
+
+  if ('checkLimLoc' in input) {
+    return { valid: ['undOvr', 'subSup'].includes(String(input.checkLimLoc)) };
+  }
+
+  if ('rawLimLoc' in input) {
+    const raw = input.rawLimLoc as string | null;
+    return { limLoc: raw === null || raw === '' ? 'undOvr' : raw };
+  }
+
+  if ('rawMatrixAlign' in input) {
+    const raw = input.rawMatrixAlign as string | null;
+    return { align: raw === null || raw === '' ? 'center' : raw };
   }
 
   throw new Error(`Unhandled math-equations input: ${JSON.stringify(input)}`);

@@ -10,6 +10,9 @@
     {"id":"row-height-auto","input":{"hRule":"auto","specTwips":720,"contentTwips":1200},"expected":{"heightTwips":1200}},
     {"id":"header-contiguous-prefix","input":{"headerFlags":[true,true,false,true]},"expected":{"repeatCount":2}},
     {"id":"header-nonleading-ignored","input":{"headerFlags":[false,true]},"expected":{"repeatCount":0}},
-    {"id":"look-firstRow-band","input":{"hasDirect":false,"hasFirstRow":true,"hasLastRow":false,"hasFirstCol":true,"hasLastCol":false,"hasBand":true},"expected":{"band":"firstRow"}}
+    {"id":"look-firstRow-band","input":{"hasDirect":false,"hasFirstRow":true,"hasLastRow":false,"hasFirstCol":true,"hasLastCol":false,"hasBand":true},"expected":{"band":"firstRow"}},
+    {"id":"tbl-layout-fixed-valid","input":{"tblLayout":"fixed"},"expected":{"valid":true}},
+    {"id":"cell-margin-overrides-tbl","input":{"cellMarginTwips":144,"tblMarginTwips":108,"defaultMarginTwips":108},"expected":{"marginTwips":144}},
+    {"id":"cantSplit-default-false","input":{"cantSplit":null},"expected":{"cantSplit":false}}
   ]
 }

@@ -11,6 +11,13 @@ import type { OfficeDocumentIR } from './ir/types.js';
 import { upgradeLegacyMediaAssets, type WasmMediaModuleLike } from './formats/media/wasmMedia.js';
 
 export * from './ir/types.js';
+export {
+  mapTextVerticalAlignToCss,
+  naturalFontLineFactor,
+  resolveDmlEffectiveLinePct,
+  resolveOdfEffectiveLineHeightPt,
+  snapLineHeightToGridPt,
+} from './ir/lineHeight.js';
 export { collectIRViolations, IRValidationError, validateDocumentIR } from './ir/validate.js';
 export {
   computeDocumentIntegrity,

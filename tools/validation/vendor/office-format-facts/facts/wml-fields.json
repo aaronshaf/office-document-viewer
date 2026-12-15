@@ -17,35 +17,77 @@
             "group": "field-result",
             "min": 0,
             "max": "unbounded",
-            "includes": ["w:r", "w:hyperlink", "nested w:fldSimple"]
+            "includes": [
+              "w:r",
+              "w:hyperlink",
+              "nested w:fldSimple"
+            ]
           }
         ]
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.19 w:fldSimple" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.16.19 w:fldSimple"
+        },
+        {
+          "spec": "corpus",
+          "ref": "t08-fldSimple"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
       "id": "wml.fldChar.kinds",
       "kind": "value-space",
       "subject": "w:fldChar w:fldCharType",
-      "value": ["begin", "separate", "end"],
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.18 w:fldChar, §17.18.29 ST_FldCharType" }],
+      "value": [
+        "begin",
+        "separate",
+        "end"
+      ],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.16.18 w:fldChar, §17.18.29 ST_FldCharType"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
       "id": "wml.complexField.shape",
       "kind": "behavior",
-      "subject": ["w:fldChar", "w:instrText", "w:r"],
+      "subject": [
+        "w:fldChar",
+        "w:instrText",
+        "w:r"
+      ],
       "value": "complex field: begin fldChar, optional instrText runs (and other run content) until separate fldChar, then result runs until end fldChar; instruction text is hidden in typical print layout",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.2, §17.16.18 w:fldChar, §17.16.23 w:instrText" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.16.2, §17.16.18 w:fldChar, §17.16.23 w:instrText"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
       "id": "wml.instrText.attrs",
       "kind": "attributes",
       "subject": "w:instrText",
-      "value": ["xml:space"],
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.13 w:delInstrText, §17.16.23 w:instrText" }],
+      "value": [
+        "xml:space"
+      ],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.16.13 w:delInstrText, §17.16.23 w:instrText"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -53,7 +95,13 @@
       "kind": "behavior",
       "subject": "w:fldSimple",
       "value": "simple fields may nest inside other simple fields or inside complex field results; each level keeps its own instruction string",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.2, §17.16.19 w:fldSimple" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.16.2, §17.16.19 w:fldSimple"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -62,7 +110,12 @@
       "subject": "w:fldSimple",
       "value": "read-only viewer shows the stored result content; without an evaluator, treat instr as opaque metadata and still render child runs",
       "viewer_relevance": "do not drop w:fldSimple wrappers",
-      "provenance": [{ "spec": "observation", "ref": "viewer-read-path:wml-fldSimple" }],
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "viewer-read-path:wml-fldSimple"
+        }
+      ],
       "confidence": "inferred"
     },
     {
@@ -70,7 +123,12 @@
       "kind": "behavior",
       "subject": "w:fldChar",
       "value": "between separate and end markers, emit result runs; between begin and separate, suppress instrText for display unless showing field codes",
-      "provenance": [{ "spec": "observation", "ref": "viewer-read-path:wml-fldChar" }],
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "viewer-read-path:wml-fldChar"
+        }
+      ],
       "confidence": "inferred"
     },
     {
@@ -78,32 +136,58 @@
       "kind": "attribute",
       "subject": "w:fldLock",
       "value": {
-        "parent": ["w:fldChar", "w:fldSimple"],
+        "parent": [
+          "w:fldChar",
+          "w:fldSimple"
+        ],
         "attr": "w:fldLock",
         "type": "ST_OnOff",
         "effect": "marks field frozen as an attribute on w:fldChar or w:fldSimple; viewer still reads cached result"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.18 w:fldChar, §17.16.19 w:fldSimple" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.16.18 w:fldChar, §17.16.19 w:fldSimple"
+        }
+      ],
       "confidence": "spec-stated",
       "needs": "confirm locked-field display in Microsoft Word"
     },
     {
       "id": "wml.field.dirtyAndSimpleVsComplex",
       "kind": "attributes",
-      "subject": ["w:fldSimple/@w:instr", "w:fldSimple/@w:dirty", "w:fldChar/@w:fldCharType", "w:fldChar/@w:dirty"],
+      "subject": [
+        "w:fldSimple/@w:instr",
+        "w:fldSimple/@w:dirty",
+        "w:fldChar/@w:fldCharType",
+        "w:fldChar/@w:dirty"
+      ],
       "value": {
         "fldSimple_scope": "inline single-paragraph wrapper storing @w:instr on the element and cached result runs as children",
         "fldChar_scope": "run-delimited state machine (begin -> optional separate -> end) capable of spanning multiple paragraphs, tables, and rich blocks",
         "dirty_flag": "@w:dirty (ST_OnOff on w:fldSimple or begin w:fldChar) marks cached output invalidated since last calculation",
         "omitted_separate": "fields with no displayable result (such as TC, XE, SET, or RD) omit the separate w:fldChar and transition directly from begin + instrText to end"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.2, §17.16.18 w:fldChar, §17.16.19 w:fldSimple" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.16.2, §17.16.18 w:fldChar, §17.16.19 w:fldSimple"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
       "id": "wml.field.instructionSyntax",
       "kind": "value-space",
-      "subject": ["w:instrText", "w:fldSimple/@w:instr", "\\@", "\\#", "\\*"],
+      "subject": [
+        "w:instrText",
+        "w:fldSimple/@w:instr",
+        "\\@",
+        "\\#",
+        "\\*"
+      ],
       "value": {
         "grammar": "FIELDNAME [Arguments] [Switches] (or '= Expression [Switches]' for formula fields)",
         "quoting": "double quotes wrap arguments containing whitespace, with backslash-escaped literal quotes (\\\")",
@@ -113,17 +197,59 @@
           "\\*": "general text, case, number-word, or character-style switch"
         }
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.1 Syntax, §17.16.3 Formulas, §17.16.4 Field formatting" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.16.1 Syntax, §17.16.3 Formulas, §17.16.4 Field formatting"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
       "id": "wml.field.commonCatalog",
       "kind": "value-space",
-      "subject": ["PAGE", "NUMPAGES", "DATE", "TIME", "TOC", "REF", "PAGEREF", "HYPERLINK", "MERGEFIELD", "SEQ", "IF"],
+      "subject": [
+        "PAGE",
+        "NUMPAGES",
+        "DATE",
+        "TIME",
+        "TOC",
+        "REF",
+        "PAGEREF",
+        "HYPERLINK",
+        "MERGEFIELD",
+        "SEQ",
+        "IF"
+      ],
       "value": {
-        "pagination_and_time": ["PAGE", "NUMPAGES", "SECTIONPAGES", "DATE", "TIME", "CREATEDATE", "SAVEDATE"],
-        "navigation_and_refs": ["TOC", "REF", "PAGEREF", "NOTEREF", "STYLEREF", "HYPERLINK"],
-        "numbering_merge_logic": ["SEQ", "MERGEFIELD", "IF", "DOCPROPERTY", "DOCVARIABLE", "FILENAME", "AUTHOR", "TITLE"]
+        "pagination_and_time": [
+          "PAGE",
+          "NUMPAGES",
+          "SECTIONPAGES",
+          "DATE",
+          "TIME",
+          "CREATEDATE",
+          "SAVEDATE"
+        ],
+        "navigation_and_refs": [
+          "TOC",
+          "REF",
+          "PAGEREF",
+          "NOTEREF",
+          "STYLEREF",
+          "HYPERLINK"
+        ],
+        "numbering_merge_logic": [
+          "SEQ",
+          "MERGEFIELD",
+          "IF",
+          "DOCPROPERTY",
+          "DOCVARIABLE",
+          "FILENAME",
+          "AUTHOR",
+          "TITLE"
+        ]
       },
       "provenance": [
         {
@@ -137,13 +263,23 @@
     {
       "id": "wml.field.nestedStackAndFormatSwitches",
       "kind": "behavior",
-      "subject": ["w:fldChar", "\\* MERGEFORMAT", "\\* CHARFORMAT"],
+      "subject": [
+        "w:fldChar",
+        "\\* MERGEFORMAT",
+        "\\* CHARFORMAT"
+      ],
       "value": {
         "stack_rule": "complex fields nest arbitrarily inside both instruction runs (e.g. IF comparing a nested MERGEFIELD) and result runs; parsers maintain a LIFO stack of open begin markers so separate and end bind strictly to the innermost active field",
         "MERGEFORMAT": "retains prior cached result run formatting chunk-by-chunk across recalculations",
         "CHARFORMAT": "applies the w:rPr formatting of the first non-whitespace instruction character across the entire recalculated result"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.2 XML representation, §17.16.4.3 General formatting" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.16.2 XML representation, §17.16.4.3 General formatting"
+        }
+      ],
       "confidence": "spec-stated"
     },
     {
@@ -155,7 +291,13 @@
         "default": false,
         "behavior": "when w:updateFields/@w:val evaluates true in word/settings.xml, editing consumers recalculate all unlocked fields (where w:fldLock is not true) on open; read-only viewers without a layout/field engine render stored result runs as fallback while noting pagination/TOC results may be placeholders"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.90 w:updateFields" }],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.15.1.90 w:updateFields"
+        }
+      ],
       "confidence": "spec-stated"
     }
   ]

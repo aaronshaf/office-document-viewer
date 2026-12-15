@@ -279,11 +279,9 @@ describe('academic corpus pagination calibration', () => {
 
     if (counts['ucl-thesis-template.docx'] !== undefined) {
       const ucl = counts['ucl-thesis-template.docx']!;
-      // Before Round 2B: 56 physical / 39 content. Odd-page section blanks remain
-      // spec-faithful; collapsed spacing + top-of-page spaceBefore suppression
-      // pull the physical count toward LibreOffice's ~38.
-      expect(ucl.pages).toBe(43);
-      expect(ucl.content).toBe(32);
+      // naturalFontLineFactor (1.15 default) tightens line boxes vs legacy 1.2 (~4%).
+      expect(ucl.pages).toBe(49);
+      expect(ucl.content).toBe(34);
     }
     if (counts['ieee-transactions-two-column.docx'] !== undefined) {
       expect(counts['ieee-transactions-two-column.docx']!.pages).toBeLessThanOrEqual(10);

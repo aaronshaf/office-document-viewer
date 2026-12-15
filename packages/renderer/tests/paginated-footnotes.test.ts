@@ -247,8 +247,9 @@ describe('end-of-document footnote list & footnote CSS upgrades', () => {
     expect(css).toMatch(/\.odv-fnref \{[^}]*color: var\(--odv-fn-color/);
     expect(css).toMatch(/\.odv-fn-marker \{[^}]*color: var\(--odv-fn-color/);
     expect(css).toContain('.odv-footnotes li:target');
-    expect(css).toContain('line-height: 1.3 !important');
     expect(css).toContain('line-height: 1.48 !important');
+    expect(css).toContain('line-height: 1.35');
+    expect(css).not.toContain('[style$="line-height: 1"]');
     expect(css).toContain('.odv-mode-reflow .odv-footnotes .odv-paragraph');
     expect(css).toContain('text-indent: 0 !important');
     const print = css.slice(css.indexOf('@media print'));

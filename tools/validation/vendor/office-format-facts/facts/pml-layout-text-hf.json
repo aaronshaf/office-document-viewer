@@ -232,6 +232,32 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "dml.pPr.lnSpc",
+      "kind": "content-model",
+      "subject": ["a:pPr/a:lnSpc", "a:spcPct", "a:spcPts"],
+      "value": {
+        "choices": {
+          "a:spcPct/@val": "thousandths of a percent of the largest run's single-line height (100000 = 100%, bounds 0..13200000)",
+          "a:spcPts/@val": "hundredths of a point fixed line box height (1400 = 14pt, bounds 0..158400)"
+        },
+        "autofit_interaction": "active a:normAutofit/@lnSpcReduction subtracts thousandths of a percent from effective a:spcPct (clamped at 0)"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.1.2.2.5 a:lnSpc, §21.1.2.2.11 a:spcPct, §21.1.2.2.12 a:spcPts" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.pPr.spcBefAftAndFontAlgn",
+      "kind": "attributes",
+      "subject": ["a:pPr/a:spcBef", "a:pPr/a:spcAft", "a:pPr/@fontAlgn"],
+      "value": {
+        "paragraph_gaps": "a:spcBef and a:spcAft each accept mutually exclusive a:spcPct or a:spcPts children",
+        "fontAlgn_values": ["auto", "t", "ctr", "base", "b"],
+        "fontAlgn_effect": "positions mixed-height runs vertically inside the DrawingML line box (t=top, ctr=center, base=baseline, b=bottom)"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.1.2.2.7 a:pPr, §21.1.2.2.9 a:spcAft, §21.1.2.2.10 a:spcBef" }],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "pml.layoutTextHf.viewer",
       "kind": "invariant",
       "subject": "viewer checklist",
