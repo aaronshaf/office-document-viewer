@@ -813,6 +813,11 @@ export interface PdfTextSpan {
   readonly rotationDeg?: number;
   /** ISO 32000-1 §9.4.4 horizontal anisotropy (`Tz` × `Tm`/`CTM`); omitted when ≈ 1. */
   readonly horizontalScale?: number;
+  /**
+   * ISO 32000-1 §9.3.3 (`Tw`) / §9.4.3 (`TJ`) justified word spacing: extra advance in page points added to each ASCII
+   * space (`U+0020`) in `text` beyond the font's nominal space width; omitted when `|value| < 0.05`.
+   */
+  readonly wordSpacingPt?: number;
   readonly ocgId?: string;
 }
 

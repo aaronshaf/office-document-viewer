@@ -28,7 +28,11 @@ import {
   isVeryDarkHexColor,
   pt,
 } from './html/escape.js';
-import { orderPdfSpansForSelection, type OrderedPdfSpan } from './pdfReadingOrder.js';
+import {
+  orderPdfSpansForSelection,
+  tagPreorderedPdfSpans,
+  type OrderedPdfSpan,
+} from './pdfReadingOrder.js';
 
 export type RenderHtmlOptions = RenderOptions;
 
@@ -539,6 +543,10 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+function round3(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}
+
 function renderTextSpan(
   item: OrderedPdfSpan,
   pageNumber: number,
@@ -595,6 +603,13 @@ function renderTextSpan(
     decls.push(`transform: rotate(${rot}deg)`);
   } else if (hs !== undefined && Math.abs(hs - 1) > 0.005) {
     decls.push(`transform: scaleX(${round2(hs)})`);
+  }
+  // ISO 32000-1 §9.3.3 / §9.4.3 justified word spacing. `wordSpacingPt` is in final page points, but CSS
+  // `word-spacing` is applied before the span's `scaleX(hs)` transform, so divide the anisotropy back out.
+  const wordSpacing = finiteNumber(span.wordSpacingPt);
+  if (wordSpacing !== undefined && wordSpacing !== 0) {
+    const hsDiv = hs !== undefined && hs > 0 ? hs : 1;
+    decls.push(`word-spacing: ${pt(round3(wordSpacing / hsDiv))}`);
   }
   const rotatedClass = item.isRotated ? ' odv-pdf-span-rotated' : '';
   const dataAttrs = [
@@ -819,49 +834,14 @@ function renderTextLayer(
     page.spanOrder.length === page.textSpans.length &&
     page.spanOrder.every((idx) => Number.isInteger(idx) && idx >= 0 && idx < page.textSpans.length)
   ) {
-    const built: OrderedPdfSpan[] = [];
-    let currentCol = 0;
-    let prevY = -Infinity;
-    const recentWindow: { left: number; right: number }[] = [];
-    for (let lineIndex = 0; lineIndex < page.spanOrder.length; lineIndex += 1) {
-      const spanIndex = page.spanOrder[lineIndex]!;
-      const span = page.textSpans[spanIndex];
-      if (span === undefined || !isOcgVisible(visibility, span.ocgId)) {
-        continue;
+    const orderedSpans: PdfTextSpan[] = [];
+    for (let i = 0; i < page.spanOrder.length; i += 1) {
+      const span = page.textSpans[page.spanOrder[i]!];
+      if (span !== undefined && isOcgVisible(visibility, span.ocgId)) {
+        orderedSpans.push(span);
       }
-      const rot = span.rotationDeg ?? 0;
-      const isRotated = Math.abs(rot) > 15;
-      const estWidthPt =
-        span.widthPt ?? Math.max(1, span.fontSizePt * Math.max(1, span.text.length) * 0.45);
-      if (!isRotated) {
-        const left = span.xPt;
-        const right = span.xPt + estWidthPt;
-        if (recentWindow.length > 0 && span.yPt < prevY - 24) {
-          let maxR = -Infinity;
-          let minL = Infinity;
-          for (const prev of recentWindow) {
-            if (prev.right > maxR) maxR = prev.right;
-            if (prev.left < minL) minL = prev.left;
-          }
-          if (left >= maxR - 16 || right <= minL + 16) {
-            currentCol += 1;
-            recentWindow.length = 0;
-          }
-        }
-        recentWindow.push({ left, right });
-        if (recentWindow.length > 8) recentWindow.shift();
-        prevY = span.yPt;
-      }
-      built.push({
-        span,
-        colIndex: currentCol,
-        paraIndex: 0,
-        lineIndex,
-        isRotated,
-        estWidthPt,
-      });
     }
-    ordered = built;
+    ordered = tagPreorderedPdfSpans(orderedSpans);
   } else {
     ordered = orderPdfSpansForSelection(visibleSpans, page.widthPt);
   }

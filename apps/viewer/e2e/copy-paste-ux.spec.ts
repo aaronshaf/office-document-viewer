@@ -109,4 +109,61 @@ test.describe('copy and selection UX', () => {
     expect(copied.html).not.toMatch(/class="odv-/);
     expect(copied.html).not.toMatch(/rgb\(/);
   });
+
+  test('PDF two-column upward drag above a paragraph stays locked to column 1 without yanking column 2', async ({
+    page,
+  }) => {
+    await page.goto('/?file=%2Ftest-documents%2Fpdfjs-tracemonkey.pdf&mode=paginated&page=2');
+    const page2 = page.locator('.odv-pdf-page').nth(1);
+    await expect(page2.locator('.odv-pdf-span').first()).toBeVisible({ timeout: 20_000 });
+
+    const coords = await page2.evaluate((pageEl) => {
+      const spans = Array.from(pageEl.querySelectorAll<HTMLElement>('.odv-pdf-span'));
+      const follows = spans.find((el) => (el.textContent ?? '').includes('follows'));
+      const compile = spans.find(
+        (el) =>
+          (el.textContent ?? '').includes('compile') &&
+          follows !== undefined &&
+          el.getBoundingClientRect().top > follows.getBoundingClientRect().top,
+      );
+      if (!follows || !compile) {
+        return null;
+      }
+      follows.scrollIntoView({ block: 'center' });
+      const fRect = follows.getBoundingClientRect();
+      const cRect = compile.getBoundingClientRect();
+      const pageRect = pageEl.getBoundingClientRect();
+      return {
+        startX: cRect.left + cRect.width * 0.6,
+        startY: cRect.top + cRect.height * 0.5,
+        followsX: fRect.right - 8,
+        followsY: fRect.top + fRect.height * 0.5,
+        aboveGapY: fRect.top - 10,
+        marginX: Math.max(8, pageRect.left - 40),
+      };
+    });
+    expect(coords).not.toBeNull();
+    const { startX, startY, followsX, followsY, aboveGapY, marginX } = coords!;
+
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+
+    const checkpoints: Array<[number, number]> = [
+      [followsX, followsY],
+      [followsX, aboveGapY],
+      [followsX, aboveGapY - 12],
+      [marginX, followsY],
+    ];
+    for (const [x, y] of checkpoints) {
+      await page.mouse.move(x, y, { steps: 4 });
+      const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+      expect(selected).not.toMatch(/Overview:\s*Example\s*Tracing\s*Run/i);
+      expect(selected).not.toMatch(/TraceMonkey always begins/i);
+    }
+
+    await page.mouse.up();
+    const finalSelection = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+    expect(finalSelection.length).toBeGreaterThan(10);
+    expect(finalSelection).not.toMatch(/Overview:\s*Example\s*Tracing\s*Run/i);
+  });
 });

@@ -5,7 +5,11 @@ import {
   renderPdfDocumentToHtml,
   resolveSentinelPlacement,
 } from '../src/index.js';
-import { inferSpanColumns } from '../src/pdfSelectionStability.js';
+import {
+  inferSpanColumns,
+  isForwardInReadingOrder,
+  resolveBoundaryFocus,
+} from '../src/pdfSelectionStability.js';
 
 function span(
   text: string,
@@ -176,6 +180,85 @@ describe('PDF reading order & multi-line selection stability', () => {
     expect(resolveSentinelPlacement(boxes, 240, 620, 0, false)).toEqual({
       target: speedups,
       position: 'after',
+    });
+  });
+
+  it('uses DOM column order before vertical position for reading-order drag direction', () => {
+    // Dragging from Column 0 bottom (y=650) into Column 1 top (y=120) is FORWARD in reading order.
+    expect(isForwardInReadingOrder(0, 1, 650, 120)).toBe(true);
+    // Dragging from Column 1 top (y=120) back into Column 0 bottom (y=650) is BACKWARD.
+    expect(isForwardInReadingOrder(1, 0, 120, 650)).toBe(false);
+    // Same column falls back to vertical comparison.
+    expect(isForwardInReadingOrder(0, 0, 400, 350)).toBe(false);
+    expect(isForwardInReadingOrder(0, 0, 400, 450)).toBe(true);
+  });
+
+  it('keeps mixed-height sibling spans on the same visual row without snapping across the line', () => {
+    const makeEl = (id: string) => ({ id }) as unknown as HTMLElement;
+    const word1 = makeEl('word1');
+    const italicWord2 = makeEl('italicWord2');
+    const word3 = makeEl('word3');
+
+    // italicWord2 has a 1.5px taller box than word1/word3; pointer at y=100.5 is inside
+    // italicWord2's top..bottom and within 2px of word1/word3, in the gap between word1 and italicWord2.
+    const boxes = [
+      { el: word1, col: 0, left: 50, right: 110, top: 101.5, bottom: 112 },
+      { el: italicWord2, col: 0, left: 118, right: 180, top: 100, bottom: 113 },
+      { el: word3, col: 0, left: 188, right: 250, top: 101.5, bottom: 112 },
+    ];
+
+    expect(resolveSentinelPlacement(boxes, 114, 100.5, 0, false)).toEqual({
+      target: word1,
+      position: 'after',
+    });
+  });
+
+  it('stays locked to activeCol across taller 30px paragraph gaps without leaking to column 2', () => {
+    const makeEl = (id: string) => ({ id }) as unknown as HTMLElement;
+    const para1End = makeEl('para1End');
+    const para2Start = makeEl('para2Start');
+    const col2Line = makeEl('col2Line');
+
+    // 30px vertical gap between para1End (bottom=300) and para2Start (top=330) in col 0.
+    const boxes = [
+      { el: para1End, col: 0, left: 54, right: 200, top: 288, bottom: 300 },
+      { el: para2Start, col: 0, left: 54, right: 285, top: 330, bottom: 342 },
+      { el: col2Line, col: 1, left: 315, right: 540, top: 310, bottom: 322 },
+    ];
+
+    // Pointer in the middle of the 30px gap (x=240, y=315) while dragging upward from col 0:
+    expect(resolveSentinelPlacement(boxes, 240, 315, 0, false)).toEqual({
+      target: para2Start,
+      position: 'before',
+    });
+    // Pointer dragging far left into the grey margin (x=-180, y=335) stays clamped before para2Start:
+    expect(resolveSentinelPlacement(boxes, -180, 335, 0, false)).toEqual({
+      target: para2Start,
+      position: 'before',
+    });
+  });
+
+  it('resolves exact edge text nodes for before/after boundary focus clamping', () => {
+    const textA = { nodeValue: 'Hello ' } as unknown as Text;
+    const textB = { nodeValue: 'world' } as unknown as Text;
+    const makeSpan = (texts: Text[]): HTMLElement => {
+      let i = 0;
+      return {
+        ownerDocument: {
+          createTreeWalker: () => ({
+            nextNode: () => (i < texts.length ? texts[i++]! : null),
+          }),
+        },
+      } as unknown as HTMLElement;
+    };
+
+    expect(resolveBoundaryFocus(makeSpan([textA, textB]), 'before')).toEqual({
+      node: textA,
+      offset: 0,
+    });
+    expect(resolveBoundaryFocus(makeSpan([textA, textB]), 'after')).toEqual({
+      node: textB,
+      offset: 5,
     });
   });
 });

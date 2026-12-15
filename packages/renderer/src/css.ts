@@ -745,6 +745,14 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 
 .odv-header {
   margin-bottom: 0.4rem;
+  overflow: visible;
+}
+
+/* ODF 1.3 §16.2: header/footer paragraph styles carry their own font size; do not shrink them. */
+.odv-root[data-format='odt'] .odv-header,
+.odv-root[data-format='odt'] .odv-footer {
+  font-size: inherit;
+  color: inherit;
 }
 
 .odv-footer {
@@ -1016,6 +1024,28 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   margin-inline-end: auto;
 }
 
+/* ODF 1.3 §20.20 style:footnote-sep: Writer default is a short left-aligned solid rule (~25% rel-width). */
+.odv-root[data-format='odt'] .odv-page-footnotes::before {
+  width: min(144pt, 25%);
+  border-top-width: 0.5pt;
+  opacity: 1;
+  margin-top: 2.85pt;
+  margin-bottom: 2.85pt;
+}
+
+.odv-root[data-format='odt'] .odv-fn-marker,
+.odv-root[data-format='odt'] .odv-fnref {
+  color: inherit;
+}
+
+.odv-root[data-format='odt'] .odv-page-footnotes .odv-fn-marker {
+  font-size: inherit;
+  top: 0;
+  vertical-align: baseline;
+  font-weight: inherit;
+  margin-inline-end: 0.4em;
+}
+
 .odv-page-footnotes-continued::before {
   width: 100%;
 }
@@ -1285,6 +1315,14 @@ a.odv-fn-backref:not(.odv-fn-marker):focus-visible {
 .odv-image-float-right {
   float: right;
   margin: 0.25rem 0 0.5rem 1rem;
+}
+
+/* ODF 1.3 §20.298 style:horizontal-pos=center: keep the frame in the line and centre the box. */
+.odv-image-float-center {
+  float: none;
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 0.15em;
 }
 
 .odv-image-tight {
@@ -1759,6 +1797,7 @@ ${DYSLEXIA_RULES}
   left: var(--odv-margin-left, 72pt);
   right: var(--odv-margin-right, 72pt);
   margin: 0;
+  overflow: visible;
 }
 
 .odv-mode-paginated .odv-page[data-ftr-band='true'] > .odv-footer {

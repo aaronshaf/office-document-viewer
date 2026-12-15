@@ -22,7 +22,7 @@ import {
   resolveTableColumnWidths,
   topOfPageSpaceBeforeReductionPt,
 } from './heuristicMeasure.js';
-import { splitParagraphAtLines } from './splitParagraph.js';
+import { splitParagraphAtLines, splitParagraphBeforeFirstInlineImage } from './splitParagraph.js';
 
 /** Safety floor for the usable content height of a page (1 inch). */
 export const MIN_CONTENT_HEIGHT_PT = 72;
@@ -314,11 +314,12 @@ function buildLineHeightCtx(
     doc.compat?.suppressTopSpacing === true || doc.compat?.suppressTopSpacingWP === true;
   return {
     suppressTopAutoLeading: atPageTop && suppressCompat,
+    documentFormat: doc.format,
     ...(pageSetup.lineGridPitchPt !== undefined
       ? { lineGridPitchPt: pageSetup.lineGridPitchPt }
       : {}),
     ...(doc.compat?.noLeading === true ? { noLeading: true } : {}),
-  };
+  } as LineHeightContext;
 }
 
 function measureFootnoteBlocksHeight(
@@ -1070,6 +1071,24 @@ function paginateSection(
         return;
       }
 
+      if (doc.format === 'docx') {
+        const earlyImageSplit = splitParagraphBeforeFirstInlineImage(work);
+        if (earlyImageSplit !== null) {
+          const [head, tail] = earlyImageSplit;
+          const headH = Math.max(0, blockH(head) - blockReduction(head, prevPara));
+          if (paragraphFits(head, headH)) {
+            commitParagraph(head, headH);
+            work = tail;
+            splits++;
+            if (splits > MAX_PARAGRAPH_SPLITS) {
+              placeAtomic(work, blockH(work));
+              return;
+            }
+            continue;
+          }
+        }
+      }
+
       const wasEmpty = !pageHasBlocks();
       if (wasEmpty && isOverflowAbsorbableEmptyParagraph(work)) {
         return;
@@ -1105,8 +1124,19 @@ function paginateSection(
       const { orphanMin, unconstrained } = resolveOrphanWidowLimits(work.pagination);
       const minLines = unconstrained ? 1 : orphanMin;
       let placed: { readonly head: ParagraphBlock; readonly tail: ParagraphBlock } | null = null;
+      const tryImageSplit = (): { readonly head: ParagraphBlock; readonly tail: ParagraphBlock } | null => {
+        if (doc.format !== 'docx') return null;
+        const pieces = splitParagraphBeforeFirstInlineImage(work);
+        if (pieces === null) return null;
+        const [head, tail] = pieces;
+        const headH = Math.max(0, blockH(head) - blockReduction(head, prevPara));
+        return paragraphFits(head, headH) ? { head, tail } : null;
+      };
       for (let tryK = k; tryK >= minLines; tryK--) {
-        const pieces = splitParagraphAtLines(work, tryK, lineHeights.length);
+        let pieces = splitParagraphAtLines(work, tryK, lineHeights.length);
+        if (pieces === null && doc.format === 'docx') {
+          pieces = splitParagraphBeforeFirstInlineImage(work);
+        }
         if (pieces === null) continue;
         const [head, tail] = pieces;
         const headH = Math.max(0, blockH(head) - blockReduction(head, prevPara));
@@ -1114,6 +1144,9 @@ function paginateSection(
           placed = { head, tail };
           break;
         }
+      }
+      if (placed === null) {
+        placed = tryImageSplit();
       }
       if (placed === null) {
         if (wasEmpty) {

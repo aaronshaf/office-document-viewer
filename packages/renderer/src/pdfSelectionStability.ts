@@ -1,17 +1,22 @@
 /**
  * Stabilizes browser drag-selection across absolutely positioned PDF text-layer spans.
  *
- * Without an active end-of-content sentinel, dragging a pointer into an inter-line gap,
- * a column gutter, or the empty space past a short line causes Blink/WebKit hit-testing
- * to fall through onto `.odv-pdf-text-layer` and snap the selection to the last span on
- * the page (flashing the whole page selected on every line crossing).
+ * Without active stabilization, dragging a pointer into an inter-line gap, a paragraph
+ * break, a column gutter, an inter-page gap, or the empty space past a short line causes
+ * Blink/WebKit hit-testing to fall through onto `.odv-pdf-text-layer`, `.odv-pages`, or
+ * an empty `.odv-pdf-end-of-content` block and yank the selection to Column 2 or the end
+ * of the page/document.
  *
- * During an active pointer drag, we activate `.odv-pdf-end-of-content` behind the text
- * spans (`z-index: -1`) and reposition it in DOM order adjacent to the visually nearest
- * horizontal span in the active column before the browser updates the selection.
+ * We combine two complementary guards during an active pointer drag:
+ * 1. Capture-phase sentinel placement using scroll-invariant layer-local coordinates and
+ *    strict active-column hysteresis.
+ * 2. A `selectionchange` + empty-space `selection.extend(...)` clamp that immediately
+ *    snaps stray focus nodes (off-span containers, page chrome, or cross-column jumps
+ *    while the pointer stays over the active column) back to the geometrically resolved
+ *    span boundary before paint.
  */
 
-interface CachedSpanBox {
+export interface CachedSpanBox {
   readonly el: HTMLElement;
   readonly col: number;
   readonly left: number;
@@ -23,15 +28,25 @@ interface CachedSpanBox {
 interface ActiveLayerCache {
   readonly layer: HTMLElement;
   readonly sentinel: HTMLElement;
+  /** Span boxes in layer-local CSS px (relative to `layer.getBoundingClientRect().left/top`). */
   readonly boxes: readonly CachedSpanBox[];
   readonly colByEl: ReadonlyMap<HTMLElement, number>;
   /** Reference node before the rotated layer so restoring on pointerup preserves original order. */
   readonly rotatedLayer: Element | null;
 }
 
+interface SafeFocusTarget {
+  readonly node: Node;
+  readonly offset: number;
+  readonly col: number;
+  readonly layer: HTMLElement;
+}
+
 const HORIZONTAL_SPAN_SELECTOR = '.odv-pdf-span:not(.odv-pdf-span-rotated)';
 const SENTINEL_SELECTOR = '.odv-pdf-end-of-content';
 const SELECTING_CLASS = 'odv-pdf-selecting';
+const ROW_VERTICAL_TOLERANCE_PX = 2;
+const COLUMN_BAND_RADIUS_PX = 36;
 
 function parseCol(el: HTMLElement): number {
   const raw = el.getAttribute('data-pdf-col');
@@ -89,6 +104,10 @@ function buildLayerCache(layer: HTMLElement): ActiveLayerCache | null {
   if (sentinel === null) {
     return null;
   }
+  const layerRect =
+    typeof layer.getBoundingClientRect === 'function'
+      ? layer.getBoundingClientRect()
+      : { left: 0, top: 0 };
   const spans = Array.from(layer.querySelectorAll<HTMLElement>(HORIZONTAL_SPAN_SELECTOR));
   const rawBoxes: CachedSpanBox[] = [];
   for (const el of spans) {
@@ -102,10 +121,10 @@ function buildLayerCache(layer: HTMLElement): ActiveLayerCache | null {
     rawBoxes.push({
       el,
       col: parseCol(el),
-      left: rect.left,
-      right: rect.right,
-      top: rect.top,
-      bottom: rect.bottom,
+      left: rect.left - layerRect.left,
+      right: rect.right - layerRect.left,
+      top: rect.top - layerRect.top,
+      bottom: rect.bottom - layerRect.top,
     });
   }
   const boxes = inferSpanColumns(rawBoxes);
@@ -154,15 +173,92 @@ function restoreSentinel(cache: ActiveLayerCache): void {
   }
 }
 
+function findEdgeTextNode(el: HTMLElement, side: 'start' | 'end'): Text | null {
+  const showText = typeof NodeFilter !== 'undefined' ? NodeFilter.SHOW_TEXT : 4;
+  const walker = el.ownerDocument.createTreeWalker(el, showText);
+  let chosen: Text | null = null;
+  let current = walker.nextNode();
+  while (current !== null) {
+    const txt = current as Text;
+    if ((txt.nodeValue?.length ?? 0) > 0) {
+      if (side === 'start') {
+        return txt;
+      }
+      chosen = txt;
+    }
+    current = walker.nextNode();
+  }
+  return chosen;
+}
+
+/**
+ * Resolves a DOM `(node, offset)` boundary at the start (`'before'`) or end (`'after'`)
+ * of a target PDF text span so `Selection.extend()` lands inside a real text node.
+ */
+export function resolveBoundaryFocus(
+  target: HTMLElement,
+  position: 'before' | 'after',
+): { readonly node: Node; readonly offset: number } | null {
+  const textNode = findEdgeTextNode(target, position === 'before' ? 'start' : 'end');
+  if (textNode !== null) {
+    return {
+      node: textNode,
+      offset: position === 'before' ? 0 : (textNode.nodeValue?.length ?? 0),
+    };
+  }
+  const parent = target.parentNode;
+  if (parent === null) {
+    return null;
+  }
+  const idx = Array.prototype.indexOf.call(parent.childNodes, target);
+  if (idx < 0) {
+    return null;
+  }
+  return { node: parent, offset: position === 'before' ? idx : idx + 1 };
+}
+
+/**
+ * Determines whether a target span/column is forward in reading order relative to the drag anchor.
+ * Uses DOM column order before vertical position so dragging from Column 1 bottom into Column 2
+ * top stays forward even though `localY < anchorLocalY`.
+ */
+export function isForwardInReadingOrder(
+  anchorCol: number | null,
+  targetCol: number | null,
+  anchorY: number,
+  targetY: number,
+  anchorEl?: HTMLElement | null,
+  targetEl?: HTMLElement | null,
+): boolean {
+  if (anchorEl !== undefined && anchorEl !== null && targetEl !== undefined && targetEl !== null) {
+    if (anchorEl !== targetEl && anchorEl.isConnected && targetEl.isConnected) {
+      const rel = anchorEl.compareDocumentPosition(targetEl);
+      if ((rel & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) {
+        return true;
+      }
+      if ((rel & Node.DOCUMENT_POSITION_PRECEDING) !== 0) {
+        return false;
+      }
+    }
+  }
+  if (anchorCol !== null && targetCol !== null && anchorCol !== targetCol) {
+    return targetCol > anchorCol;
+  }
+  return targetY >= anchorY;
+}
+
 /**
  * Pure geometric resolver: given cached span boxes for a page's text layer and a pointer
  * point in empty space (inter-line gap, right margin, left margin, or column gutter),
  * determines which span the sentinel should sit immediately before or after.
+ *
+ * Works identically in viewport or layer-local coordinates as long as `boxes` and
+ * `(pointX, pointY)` share the same coordinate space.
  */
 export function resolveSentinelPlacement(
   boxes: readonly CachedSpanBox[],
-  clientX: number,
-  clientY: number,
+  pointX: number,
+  pointY: number,
   activeCol: number | null,
   draggingForward: boolean,
 ): { readonly target: HTMLElement; readonly position: 'before' | 'after' } | null {
@@ -180,13 +276,17 @@ export function resolveSentinelPlacement(
       // Only leave activeCol if the pointer explicitly enters another column's horizontal
       // footprint in this vertical neighborhood. Never jump across a gutter or paragraph
       // gap into a neighboring column while the pointer stays horizontally over activeCol.
-      const localBand = boxes.filter((box) => clientY >= box.top - 24 && clientY <= box.bottom + 24);
+      const localBand = boxes.filter(
+        (box) =>
+          pointY >= box.top - COLUMN_BAND_RADIUS_PX &&
+          pointY <= box.bottom + COLUMN_BAND_RADIUS_PX,
+      );
       const otherDirectHit = localBand.find(
-        (box) => box.col !== activeCol && clientX >= box.left - 4 && clientX <= box.right + 4,
+        (box) => box.col !== activeCol && pointX >= box.left - 4 && pointX <= box.right + 4,
       );
       if (otherDirectHit !== undefined) {
         const activeCoversX = localBand.some(
-          (box) => box.col === activeCol && clientX >= box.left - 4 && clientX <= box.right + 4,
+          (box) => box.col === activeCol && pointX >= box.left - 4 && pointX <= box.right + 4,
         );
         candidates = activeCoversX
           ? activeColBoxes
@@ -197,24 +297,40 @@ export function resolveSentinelPlacement(
     }
   }
 
-  // 1. Check if clientY falls vertically within a visual row of spans in this column.
-  const rowBoxes = candidates.filter((box) => clientY >= box.top && clientY <= box.bottom);
+  // 1. Check if pointY falls vertically within a visual row of spans in this column.
+  //    Allow ±2px tolerance so sub-pixel italic/bold/superscript height differences on the
+  //    same line never drop a sibling span and jump across the row.
+  const directRow = candidates.filter((box) => pointY >= box.top && pointY <= box.bottom);
+  let rowBoxes: CachedSpanBox[] = directRow;
+  if (directRow.length > 0) {
+    let minTop = Infinity;
+    let maxBottom = -Infinity;
+    for (const box of directRow) {
+      if (box.top < minTop) minTop = box.top;
+      if (box.bottom > maxBottom) maxBottom = box.bottom;
+    }
+    rowBoxes = candidates.filter(
+      (box) =>
+        box.bottom >= minTop - ROW_VERTICAL_TOLERANCE_PX &&
+        box.top <= maxBottom + ROW_VERTICAL_TOLERANCE_PX,
+    );
+  }
   if (rowBoxes.length > 0) {
-    // Row boxes are already in left-to-right DOM reading order.
-    const firstOnRow = rowBoxes[0]!;
-    const lastOnRow = rowBoxes[rowBoxes.length - 1]!;
-    if (clientX <= firstOnRow.left) {
+    const sortedRow = rowBoxes.length > 1 ? [...rowBoxes].sort((a, b) => a.left - b.left) : rowBoxes;
+    const firstOnRow = sortedRow[0]!;
+    const lastOnRow = sortedRow[sortedRow.length - 1]!;
+    if (pointX <= firstOnRow.left) {
       return { target: firstOnRow.el, position: 'before' };
     }
-    if (clientX >= lastOnRow.right) {
+    if (pointX >= lastOnRow.right) {
       return { target: lastOnRow.el, position: 'after' };
     }
     // Pointer is in a horizontal gap between two spans on the same row.
     let leftNeighbor = firstOnRow;
-    for (const box of rowBoxes) {
-      if (box.right <= clientX) {
+    for (const box of sortedRow) {
+      if (box.right <= pointX) {
         leftNeighbor = box;
-      } else if (box.left > clientX) {
+      } else if (box.left > pointX) {
         return { target: leftNeighbor.el, position: 'after' };
       }
     }
@@ -228,7 +344,7 @@ export function resolveSentinelPlacement(
   let belowTop = Infinity;
 
   for (const box of candidates) {
-    if (box.bottom <= clientY) {
+    if (box.bottom <= pointY) {
       // Keep the rightmost/last-in-DOM span of the nearest row above.
       if (box.bottom > aboveBottom + 2) {
         aboveBottom = box.bottom;
@@ -236,7 +352,7 @@ export function resolveSentinelPlacement(
       } else if (Math.abs(box.bottom - aboveBottom) <= 2) {
         aboveLast = box;
       }
-    } else if (box.top >= clientY) {
+    } else if (box.top >= pointY) {
       // Keep the leftmost/first-in-DOM span of the nearest row below.
       if (box.top < belowTop - 2) {
         belowTop = box.top;
@@ -265,18 +381,24 @@ export function resolveSentinelPlacement(
 }
 
 /**
- * Attaches pointer listeners on a mounted PDF document container so dragging selection
- * across lines, inter-line gaps, short lines, and column gutters never snaps to the end
- * of the page. Returns a cleanup callback invoked by `mountDocument().dispose()`.
+ * Attaches capture-phase pointer and `selectionchange` guards on a mounted PDF document
+ * container so dragging selection across lines, inter-line gaps, paragraph breaks, short
+ * lines, column gutters, page margins, and page breaks never snaps to Column 2 or page end.
+ * Returns a cleanup callback invoked by `mountDocument().dispose()`.
  */
 export function attachPdfSelectionStabilizer(container: HTMLElement): () => void {
   const doc = container.ownerDocument;
   const win = doc.defaultView;
 
   let active = false;
-  let anchorY = 0;
+  let clamping = false;
+  let anchorLocalY = 0;
+  let anchorCol: number | null = null;
   let activeCol: number | null = null;
   let anchorSpan: HTMLElement | null = null;
+  let anchorLayer: HTMLElement | null = null;
+  let pointerOnEmptySpace = false;
+  let lastSafeFocus: SafeFocusTarget | null = null;
   const activeLayers = new Map<HTMLElement, ActiveLayerCache>();
 
   const getOrBuildLayer = (layer: HTMLElement): ActiveLayerCache | null => {
@@ -297,14 +419,32 @@ export function attachPdfSelectionStabilizer(container: HTMLElement): () => void
       return;
     }
     active = false;
+    clamping = false;
     anchorSpan = null;
+    anchorLayer = null;
+    anchorCol = null;
     activeCol = null;
+    pointerOnEmptySpace = false;
+    lastSafeFocus = null;
     for (const cache of activeLayers.values()) {
       restoreSentinel(cache);
     }
     activeLayers.clear();
   };
 
+  const toLayerLocal = (layer: HTMLElement, clientX: number, clientY: number): { x: number; y: number } => {
+    if (typeof layer.getBoundingClientRect !== 'function') {
+      return { x: clientX, y: clientY };
+    }
+    const rect = layer.getBoundingClientRect();
+    return { x: clientX - rect.left, y: clientY - rect.top };
+  };
+
+  /**
+   * Resolves the text layer under `(clientX, clientY)`, falling back to the vertically
+   * nearest text layer in `container` during an active drag so dragging into wide margins
+   * or inter-page gaps never drops to `null` and lets Blink snap to the end of the document.
+   */
   const findLayerAtPoint = (target: EventTarget | null, clientX: number, clientY: number): HTMLElement | null => {
     if (target instanceof Element) {
       const direct = target.closest<HTMLElement>('.odv-pdf-text-layer');
@@ -312,31 +452,94 @@ export function attachPdfSelectionStabilizer(container: HTMLElement): () => void
         return direct;
       }
     }
-    for (const layer of container.querySelectorAll<HTMLElement>('.odv-pdf-text-layer')) {
+    const layers = Array.from(container.querySelectorAll<HTMLElement>('.odv-pdf-text-layer'));
+    if (layers.length === 0) {
+      return null;
+    }
+    let nearest: HTMLElement | null = null;
+    let bestDist = Infinity;
+    for (const layer of layers) {
+      if (typeof layer.getBoundingClientRect !== 'function') {
+        continue;
+      }
       const rect = layer.getBoundingClientRect();
-      if (
-        clientX >= rect.left - 48 &&
-        clientX <= rect.right + 48 &&
-        clientY >= rect.top - 24 &&
-        clientY <= rect.bottom + 24
-      ) {
+      if (rect.width <= 0 && rect.height <= 0) {
+        continue;
+      }
+      if (clientY >= rect.top && clientY <= rect.bottom && clientX >= rect.left - 48 && clientX <= rect.right + 48) {
         return layer;
       }
+      const dy = clientY < rect.top ? rect.top - clientY : clientY > rect.bottom ? clientY - rect.bottom : 0;
+      const dx = clientX < rect.left ? rect.left - clientX : clientX > rect.right ? clientX - rect.right : 0;
+      const dist = dy * 1000 + dx;
+      if (dist < bestDist) {
+        bestDist = dist;
+        nearest = layer;
+      }
     }
-    return null;
+    return nearest;
   };
 
-  const isForwardRelativeToAnchor = (candidate: HTMLElement, clientY: number): boolean => {
-    if (anchorSpan !== null && anchorSpan !== candidate && anchorSpan.isConnected) {
-      const rel = anchorSpan.compareDocumentPosition(candidate);
-      if ((rel & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) {
-        return true;
+  const extendSelectionToSafeFocus = (): void => {
+    if (!active || clamping || lastSafeFocus === null || win === null) {
+      return;
+    }
+    const sel = win.getSelection();
+    if (sel === null || sel.anchorNode === null || typeof sel.extend !== 'function') {
+      return;
+    }
+    if (!container.contains(sel.anchorNode) || !lastSafeFocus.node.isConnected) {
+      return;
+    }
+    if (sel.focusNode === lastSafeFocus.node && sel.focusOffset === lastSafeFocus.offset) {
+      return;
+    }
+    clamping = true;
+    try {
+      sel.extend(lastSafeFocus.node, lastSafeFocus.offset);
+    } catch {
+      // Ignore cross-shadow or detached selection edge cases.
+    } finally {
+      clamping = false;
+    }
+  };
+
+  const onSelectionChange = (): void => {
+    if (!active || clamping || lastSafeFocus === null || win === null) {
+      return;
+    }
+    const sel = win.getSelection();
+    if (sel === null || sel.anchorNode === null || sel.focusNode === null) {
+      return;
+    }
+    if (!container.contains(sel.anchorNode)) {
+      return;
+    }
+    const focusEl =
+      sel.focusNode instanceof Element ? sel.focusNode : sel.focusNode.parentElement;
+    const focusSpan = focusEl?.closest<HTMLElement>(HORIZONTAL_SPAN_SELECTOR) ?? null;
+
+    // 1. Focus jumped outside any horizontal PDF text span (e.g. onto `.odv-pdf-end-of-content`,
+    //    `.odv-pdf-text-layer`, `.odv-pdf-page`, `.odv-pages`, or page chrome).
+    if (focusSpan === null || !container.contains(focusSpan)) {
+      extendSelectionToSafeFocus();
+      return;
+    }
+
+    // 2. While the pointer is in empty space (inter-line gap, paragraph break, gutter, margin),
+    //    never let Blink jump focus into a different column or different page than our resolved safe focus.
+    if (pointerOnEmptySpace) {
+      const focusLayer = focusSpan.closest<HTMLElement>('.odv-pdf-text-layer');
+      if (focusLayer !== lastSafeFocus.layer) {
+        extendSelectionToSafeFocus();
+        return;
       }
-      if ((rel & Node.DOCUMENT_POSITION_PRECEDING) !== 0) {
-        return false;
+      const cache = activeLayers.get(focusLayer);
+      const focusCol = cache?.colByEl.get(focusSpan) ?? parseCol(focusSpan);
+      if (focusCol !== lastSafeFocus.col) {
+        extendSelectionToSafeFocus();
       }
     }
-    return clientY >= anchorY;
   };
 
   const onPointerDown = (event: PointerEvent): void => {
@@ -354,24 +557,40 @@ export function attachPdfSelectionStabilizer(container: HTMLElement): () => void
       return;
     }
     active = true;
-    anchorY = event.clientY;
+    anchorLayer = layer;
+    const local = toLayerLocal(layer, event.clientX, event.clientY);
+    anchorLocalY = local.y;
     const span = target?.closest<HTMLElement>(HORIZONTAL_SPAN_SELECTOR) ?? null;
     if (span !== null && layer.contains(span)) {
+      pointerOnEmptySpace = false;
       anchorSpan = span;
-      activeCol = cache.colByEl.get(span) ?? parseCol(span);
+      const col = cache.colByEl.get(span) ?? parseCol(span);
+      anchorCol = col;
+      activeCol = col;
       moveSentinel(cache.sentinel, span, 'after');
+      const focus = resolveBoundaryFocus(span, 'after');
+      if (focus !== null) {
+        lastSafeFocus = { ...focus, col, layer };
+      }
     } else {
+      pointerOnEmptySpace = true;
       const placement = resolveSentinelPlacement(
         cache.boxes,
-        event.clientX,
-        event.clientY,
+        local.x,
+        local.y,
         null,
         true,
       );
       if (placement !== null) {
         anchorSpan = placement.target;
-        activeCol = cache.colByEl.get(placement.target) ?? parseCol(placement.target);
+        const col = cache.colByEl.get(placement.target) ?? parseCol(placement.target);
+        anchorCol = col;
+        activeCol = col;
         moveSentinel(cache.sentinel, placement.target, placement.position);
+        const focus = resolveBoundaryFocus(placement.target, placement.position);
+        if (focus !== null) {
+          lastSafeFocus = { ...focus, col, layer };
+        }
       }
     }
   };
@@ -392,37 +611,66 @@ export function attachPdfSelectionStabilizer(container: HTMLElement): () => void
     if (cache === null) {
       return;
     }
+    const local = toLayerLocal(layer, event.clientX, event.clientY);
     const target = event.target instanceof Element ? event.target : null;
     const span = target?.closest<HTMLElement>(HORIZONTAL_SPAN_SELECTOR) ?? null;
     if (span !== null && layer.contains(span)) {
-      const forward = isForwardRelativeToAnchor(span, event.clientY);
-      activeCol = cache.colByEl.get(span) ?? parseCol(span);
+      pointerOnEmptySpace = false;
+      const spanCol = cache.colByEl.get(span) ?? parseCol(span);
+      const forward = isForwardInReadingOrder(
+        anchorCol,
+        spanCol,
+        anchorLocalY,
+        local.y,
+        anchorSpan,
+        span,
+      );
+      activeCol = spanCol;
       moveSentinel(cache.sentinel, span, forward ? 'after' : 'before');
+      const focus = resolveBoundaryFocus(span, forward ? 'after' : 'before');
+      if (focus !== null) {
+        lastSafeFocus = { ...focus, col: spanCol, layer };
+      }
       return;
     }
-    const draggingForward = event.clientY >= anchorY;
+
+    pointerOnEmptySpace = true;
+    const colForLayer = layer === anchorLayer ? activeCol : null;
+    const draggingForward =
+      anchorLayer !== null && layer !== anchorLayer
+        ? (anchorLayer.compareDocumentPosition(layer) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+        : isForwardInReadingOrder(anchorCol, colForLayer, anchorLocalY, local.y);
+
     const placement = resolveSentinelPlacement(
       cache.boxes,
-      event.clientX,
-      event.clientY,
-      activeCol,
+      local.x,
+      local.y,
+      colForLayer,
       draggingForward,
     );
     if (placement !== null) {
+      const targetCol = cache.colByEl.get(placement.target) ?? parseCol(placement.target);
       moveSentinel(cache.sentinel, placement.target, placement.position);
+      const focus = resolveBoundaryFocus(placement.target, placement.position);
+      if (focus !== null) {
+        lastSafeFocus = { ...focus, col: targetCol, layer };
+      }
+      extendSelectionToSafeFocus();
     }
   };
 
-  container.addEventListener('pointerdown', onPointerDown);
-  doc.addEventListener('pointermove', onPointerMove, { passive: true });
+  container.addEventListener('pointerdown', onPointerDown, { capture: true });
+  doc.addEventListener('pointermove', onPointerMove, { capture: true, passive: true });
+  doc.addEventListener('selectionchange', onSelectionChange);
   doc.addEventListener('pointerup', reset);
   doc.addEventListener('pointercancel', reset);
   win?.addEventListener('blur', reset);
 
   return () => {
     reset();
-    container.removeEventListener('pointerdown', onPointerDown);
-    doc.removeEventListener('pointermove', onPointerMove);
+    container.removeEventListener('pointerdown', onPointerDown, { capture: true });
+    doc.removeEventListener('pointermove', onPointerMove, { capture: true });
+    doc.removeEventListener('selectionchange', onSelectionChange);
     doc.removeEventListener('pointerup', reset);
     doc.removeEventListener('pointercancel', reset);
     win?.removeEventListener('blur', reset);

@@ -1631,32 +1631,71 @@ function parseEmbeddedObject(
 }
 
 /**
+ * Frame offsets from `svg:x` / `svg:y`. `ImageNode.layout` in types.ts has no offset fields, so
+ * these travel as extra properties for the HTML renderer (ODF 1.3 §20.298 / §20.327).
+ */
+type OdfImageLayout = NonNullable<ImageNode['layout']> & {
+  readonly offsetXPt?: number;
+  readonly offsetYPt?: number;
+};
+
+function roundLayoutPt(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+/**
+ * ODF 1.3 §20.298: `style:horizontal-pos="from-left"|"from-inside"` uses `svg:x`.
+ * ODF 1.3 §20.327: `style:vertical-pos="from-top"` uses `svg:y`.
+ */
+function frameOffsets(frame: XmlElement, g: GraphicLayer | undefined): { offsetXPt?: number; offsetYPt?: number } {
+  const hPos = g?.horizontalPos;
+  const vPos = g?.verticalPos;
+  const xPt = parseOdfLengthPt(sv(frame, 'x'));
+  const yPt = parseOdfLengthPt(sv(frame, 'y'));
+  const offsetXPt =
+    (hPos === 'from-left' || hPos === 'from-inside') && xPt !== undefined && xPt !== 0
+      ? roundLayoutPt(xPt)
+      : undefined;
+  const offsetYPt =
+    vPos === 'from-top' && yPt !== undefined && yPt !== 0 ? roundLayoutPt(yPt) : undefined;
+  return {
+    ...(offsetXPt !== undefined ? { offsetXPt } : {}),
+    ...(offsetYPt !== undefined ? { offsetYPt } : {}),
+  };
+}
+
+/**
  * ODF 1.3 §20.393 `style:wrap` + §19.6 `text:anchor-type`: `as-char` stays in the line box;
  * other anchors are floating figures whose wrap mode maps onto IR `ImageNode.layout`.
+ *
+ * `wrapDistancePt` is always set (0 when `fo:margin-*` is absent) so the renderer can replace
+ * UA float margins with the spec wrap distance instead of the DOCX-oriented 1rem default.
  */
-function imageLayoutFromFrame(frame: XmlElement, ctx: OdtCtx): ImageNode['layout'] | undefined {
+function imageLayoutFromFrame(frame: XmlElement, ctx: OdtCtx): OdfImageLayout | undefined {
   const anchor = getAttr(frame, ODF_NS.text, 'anchor-type');
   if (anchor === undefined || anchor === 'as-char') return undefined;
   const styleName = dr(frame, 'style-name');
   const g: GraphicLayer | undefined = ctx.styles.resolve('graphic', styleName, ctx.scope).graphic;
   const wrap = g?.wrap ?? 'parallel';
-  if (wrap === 'none') {
-    return { wrap: 'topAndBottom', ...wrapAlign(g?.horizontalPos) };
-  }
   const dist = g?.wrapDistancePt;
-  const distField = dist !== undefined && dist > 0 ? { wrapDistancePt: dist } : {};
+  const distField = { wrapDistancePt: dist !== undefined && dist > 0 ? dist : 0 };
+  const offsets = frameOffsets(frame, g);
+  if (wrap === 'none') {
+    return { wrap: 'topAndBottom', ...wrapAlign(g?.horizontalPos), ...distField, ...offsets };
+  }
   if (wrap === 'run-through') {
     return {
       wrap: 'through',
       ...wrapAlign(g?.horizontalPos),
       ...(g?.runThrough === 'background' ? { behindText: true } : {}),
       ...distField,
+      ...offsets,
     };
   }
   // left / right / parallel / dynamic / biggest → square wrap (paginator floats square/tight).
   const align =
     wrap === 'right' ? ('right' as const) : wrap === 'left' ? ('left' as const) : wrapAlign(g?.horizontalPos).align;
-  return { wrap: 'square', ...(align !== undefined ? { align } : {}), ...distField };
+  return { wrap: 'square', ...(align !== undefined ? { align } : {}), ...distField, ...offsets };
 }
 
 function wrapAlign(horizontalPos: string | undefined): { align?: 'left' | 'center' | 'right' } {

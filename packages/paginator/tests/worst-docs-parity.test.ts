@@ -23,6 +23,31 @@ function loadPaginated(name: string) {
 }
 
 describe('worst-docs parity guards (page counts + column footnote layout)', () => {
+  it('IEEE two-column template paragraph can split before inline Fig. 1. image', () => {
+    const result = loadPaginated('ieee-transactions-two-column.docx');
+    if (result === null) return;
+    const page2 = result.pages[1];
+    if (page2 === undefined) return;
+    const figIdx = page2.blocks.findIndex(
+      (b) =>
+        b.kind === 'paragraph' &&
+        b.children.some(
+          (c) => c.kind === 'image' || (c.kind === 'text' && c.text.includes('Fig. 1.')),
+        ),
+    );
+    expect(figIdx).toBeGreaterThanOrEqual(0);
+    const figBlock = page2.blocks[figIdx];
+    expect(figBlock?.kind).toBe('paragraph');
+    if (figBlock?.kind === 'paragraph') {
+      const imgAt = figBlock.children.findIndex((c) => c.kind === 'image');
+      expect(imgAt).toBeGreaterThanOrEqual(0);
+      if (imgAt > 0) {
+        const lead = paragraphText({ ...figBlock, children: figBlock.children.slice(0, imgAt) });
+        expect(lead).toMatch(/Microsoft/i);
+      }
+    }
+  });
+
   it('IEEE two-column: 7 pages, column-1 footnote split below full-width header band', () => {
     const result = loadPaginated('ieee-transactions-two-column.docx');
     if (result === null) return;

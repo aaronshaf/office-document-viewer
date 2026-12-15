@@ -11,6 +11,8 @@ import {
   applySuppressTopAutoLeadingToHeights,
   defaultNaturalLineHeightPt,
   lineHeightPt,
+  resolveBaseFontSizePt,
+  resolveParagraphDefaultFontPt,
   type MeasureLine,
 } from './measure.js';
 
@@ -20,7 +22,6 @@ export {
   lineHeightPt,
 } from './measure.js';
 
-const DEFAULT_FONT_PT = 11;
 const MIN_LINE_WIDTH_PT = 12;
 const DEFAULT_IMAGE_PT = 72;
 const MIN_MATH_WIDTH_PT = 36;
@@ -30,8 +31,6 @@ const TAB_PT = 36;
 const CELL_PAD_X_PT = 5.4;
 const CELL_PAD_Y_PT = 2;
 const DEFAULT_COLUMN_PT = 100;
-const HEADING_SCALE: readonly number[] = [1.9, 1.5, 1.3, 1.15, 1.05, 1];
-
 const NARROW = new Set("iljtfI.,;:'|!()[]-/");
 const WIDE = new Set('mwMW@%');
 
@@ -79,11 +78,6 @@ function textWidthPt(text: string, fontPt: number, style: RunStyle): number {
 }
 
 type Line = MeasureLine;
-
-function paragraphDefaultFont(p: ParagraphBlock): number {
-  const scale = p.headingLevel !== undefined ? (HEADING_SCALE[p.headingLevel - 1] ?? 1) : 1;
-  return DEFAULT_FONT_PT * scale;
-}
 
 interface FloatReservation {
   readonly nodes: ReadonlySet<InlineNode>;
@@ -157,7 +151,7 @@ function layoutParagraph(
     cur = { font: 0, image: 0 };
     used = 0;
   };
-  const defaultFont = paragraphDefaultFont(p);
+  const defaultFont = resolveParagraphDefaultFontPt(p, ctx);
 
   const addText = (text: string, runStyle: RunStyle): void => {
     const font = runStyle.fontSizePt ?? defaultFont;
@@ -360,12 +354,12 @@ function rowHeight(row: TableRow, columnWidthsPt: readonly number[], ctx?: LineH
         }
         content += Math.max(0, bh);
       }
-      if (cell.blocks.length === 0) content = defaultNaturalLineHeightPt(DEFAULT_FONT_PT, undefined, ctx);
+      if (cell.blocks.length === 0) content = defaultNaturalLineHeightPt(resolveBaseFontSizePt(ctx), undefined, ctx);
     }
     height = Math.max(height, content + padT + padB);
   }
   return row.cells.length === 0
-    ? Math.max(height, defaultNaturalLineHeightPt(DEFAULT_FONT_PT, undefined, ctx))
+    ? Math.max(height, defaultNaturalLineHeightPt(resolveBaseFontSizePt(ctx), undefined, ctx))
     : height;
 }
 
@@ -406,7 +400,7 @@ export function topOfPageSpaceBeforeReductionPt(
 }
 
 function measureEmptyParagraphHeightPt(p: ParagraphBlock, ctx?: LineHeightContext): number {
-  const font = p.style.emptyLineFontSizePt ?? paragraphDefaultFont(p);
+  const font = p.style.emptyLineFontSizePt ?? resolveParagraphDefaultFontPt(p, ctx);
   const line: Line = {
     font,
     image: 0,

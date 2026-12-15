@@ -106,7 +106,10 @@ interface AssembledLine {
   readonly clean: string;
   readonly raw: string;
   readonly runs: readonly PdfTextRun[];
+  readonly x: number;
   readonly y: number;
+  readonly fs: number;
+  readonly allBold: boolean;
   readonly pageH: number;
   readonly artifact: boolean;
 }
@@ -169,15 +172,24 @@ function mergeRuns(runs: PdfTextRun[], fragment: PdfSpanFragment, gap: string): 
     return [{ ...next, text: gap + next.text }];
   }
   const last = runs[runs.length - 1];
-  if (
-    last !== undefined &&
-    last.bold === next.bold &&
-    last.italic === next.italic &&
-    gap === ''
-  ) {
-    return [...runs.slice(0, -1), { ...last, text: last.text + next.text }];
+  if (last !== undefined && last.bold === next.bold && last.italic === next.italic) {
+    return [...runs.slice(0, -1), { ...last, text: last.text + gap + next.text }];
+  }
+  if (gap !== '' && (next.bold === true || next.italic === true)) {
+    if (last !== undefined && last.bold !== true && last.italic !== true) {
+      return [...runs.slice(0, -1), { ...last, text: last.text + gap }, next];
+    }
+    return [...runs, { text: gap }, next];
   }
   return [...runs, { ...next, text: gap + next.text }];
+}
+
+function lineRunsMostlyBold(runs: readonly PdfTextRun[]): boolean {
+  const substantive = runs.filter((run) => /[\p{L}\p{N}]/u.test(run.text));
+  if (substantive.length === 0) {
+    return false;
+  }
+  return substantive.every((run) => run.bold === true);
 }
 
 function assembleLines(fragments: readonly PdfSpanFragment[]): AssembledLine[] {
@@ -188,17 +200,27 @@ function assembleLines(fragments: readonly PdfSpanFragment[]): AssembledLine[] {
     clean: string;
     raw: string;
     runs: PdfTextRun[];
+    minX: number;
+    fsSum: number;
+    fsWeight: number;
   } | null = null;
   const flush = () => {
     if (current !== null) {
+      const normalizedRuns = current.runs.map((run) => ({
+        ...run,
+        text: normalizePdfPlainText(run.text),
+      }));
       lines.push({
         page: current.head.page,
         col: current.head.col,
         para: current.head.para,
         clean: normalizePdfPlainText(current.clean.replace(/[ \t]+/g, ' ').trim()),
         raw: current.raw.replace(/[ ]+$/g, '').replace(/^[ ]+/, ''),
-        runs: current.runs.map((run) => ({ ...run, text: normalizePdfPlainText(run.text) })),
+        runs: normalizedRuns,
+        x: current.minX,
         y: current.head.y,
+        fs: current.fsWeight > 0 ? current.fsSum / current.fsWeight : current.head.fs,
+        allBold: lineRunsMostlyBold(normalizedRuns),
         pageH: current.head.pageH ?? 0,
         artifact: current.head.artifact === true,
       });
@@ -209,26 +231,43 @@ function assembleLines(fragments: readonly PdfSpanFragment[]): AssembledLine[] {
     if (fragment.text === '') {
       continue;
     }
+    const minFs = current !== null ? Math.min(current.head.fs, fragment.fs) : fragment.fs;
+    const sameVisualBaseline =
+      current !== null &&
+      current.last.page === fragment.page &&
+      current.last.col === fragment.col &&
+      current.head.para === fragment.para &&
+      fragment.y > 0 &&
+      Math.abs(fragment.y - current.head.y) <= Math.max(2, 0.35 * minFs) &&
+      fragment.x >= current.last.x + Math.max(0, current.last.w - 2);
     if (
       current !== null &&
       current.last.page === fragment.page &&
       current.last.col === fragment.col &&
-      current.last.line === fragment.line
+      (current.last.line === fragment.line || sameVisualBaseline)
     ) {
       const gapClean = separatorBetween(current.last, fragment, false);
       const gapRaw = separatorBetween(current.last, fragment, true);
       current.clean += gapClean + fragment.text;
       current.raw += gapRaw + fragment.text;
       current.runs = mergeRuns(current.runs, fragment, gapClean);
+      current.minX = Math.min(current.minX, fragment.x);
+      const weight = Math.max(1, fragment.text.trim().length);
+      current.fsSum += fragment.fs * weight;
+      current.fsWeight += weight;
       current.last = fragment;
     } else {
       flush();
+      const weight = Math.max(1, fragment.text.trim().length);
       current = {
         head: fragment,
         last: fragment,
         clean: fragment.text,
         raw: fragment.text,
         runs: [runFromFragment(fragment, fragment.text)],
+        minX: fragment.x,
+        fsSum: fragment.fs * weight,
+        fsWeight: weight,
       };
     }
   }
@@ -236,8 +275,72 @@ function assembleLines(fragments: readonly PdfSpanFragment[]): AssembledLine[] {
   return lines.filter((line) => line.clean !== '');
 }
 
-function sameParagraph(a: AssembledLine, b: AssembledLine): boolean {
-  return a.page === b.page && a.col === b.col && a.para === b.para;
+const LIST_ITEM_START = /^(?:[•●▪▸◦‣]\s+|\(\d+\)\s+|\d+[.)]\s+)/;
+
+function computeTypicalLineStep(lines: readonly AssembledLine[]): number {
+  const gaps: number[] = [];
+  for (let i = 1; i < lines.length; i += 1) {
+    const a = lines[i - 1]!;
+    const b = lines[i]!;
+    if (a.page !== b.page || a.col !== b.col) {
+      continue;
+    }
+    const maxFs = Math.max(a.fs, b.fs);
+    if (Math.abs(b.fs - a.fs) > 1.2) {
+      continue;
+    }
+    const dy = b.y - a.y;
+    if (dy >= 0.85 * maxFs && dy <= 2.3 * maxFs) {
+      gaps.push(dy);
+    }
+  }
+  if (gaps.length === 0) {
+    return 0;
+  }
+  gaps.sort((x, y) => x - y);
+  const mid = Math.floor(gaps.length / 2);
+  return gaps.length % 2 === 1 ? gaps[mid]! : (gaps[mid - 1]! + gaps[mid]!) / 2;
+}
+
+function sameParagraph(a: AssembledLine, b: AssembledLine, typicalLineStep: number): boolean {
+  if (a.page !== b.page || a.col !== b.col || a.para !== b.para) {
+    return false;
+  }
+  // When geometry is populated (distinct baselines), detect headings, vertical paragraph gaps,
+  // first-line indents and list items even when upstream flattened `data-pdf-para`.
+  if (a.y !== b.y) {
+    const minFs = Math.min(a.fs, b.fs);
+    const maxFs = Math.max(a.fs, b.fs);
+    const dy = b.y - a.y;
+    if (dy < -0.5 * minFs) {
+      return false;
+    }
+    const gapLimit = Math.max(
+      1.75 * maxFs,
+      typicalLineStep > 0 ? typicalLineStep * 1.32 : 0,
+    );
+    if (dy > gapLimit) {
+      return false;
+    }
+    if (Math.abs(b.fs - a.fs) >= Math.max(1.2, 0.14 * minFs)) {
+      return false;
+    }
+    if (a.allBold !== b.allBold) {
+      if (a.allBold && a.clean.length <= 80 && !/[,;:\-–—]$/.test(a.clean)) {
+        return false;
+      }
+      if (b.allBold && b.clean.length <= 80 && (ENDS_SENTENCE.test(a.clean) || dy > 1.35 * maxFs)) {
+        return false;
+      }
+    }
+    if (b.x - a.x > 0.85 * b.fs && ENDS_SENTENCE.test(a.clean)) {
+      return false;
+    }
+    if (LIST_ITEM_START.test(b.clean)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function crossPageContinuation(previous: AssembledLine, line: AssembledLine): boolean {
@@ -355,6 +458,7 @@ export function assembleIntelligentPdfText(
   const pageNumbers = [...new Set(lines.map((line) => line.page))].sort((a, b) => a - b);
   const multiPage = pageNumbers.length >= 2;
   lines = lines.filter((line) => !isMarginalLine(line, multiPage));
+  const typicalLineStep = computeTypicalLineStep(lines);
 
   let clean = '';
   let raw = '';
@@ -377,7 +481,7 @@ export function assembleIntelligentPdfText(
       raw = line.raw;
       paragraphRuns = [...line.runs];
       paragraphs = 1;
-    } else if (sameParagraph(previous, line)) {
+    } else if (sameParagraph(previous, line, typicalLineStep)) {
       raw += `\n${line.raw}`;
       const tail = clean;
       const joined = joinCleanLines(tail, line.clean);

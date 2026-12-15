@@ -21,7 +21,7 @@ export function lineHeightPt(
   line: MeasureLine,
   ctx?: LineHeightContext,
 ): number {
-  const font = line.font > 0 ? line.font : paragraphDefaultFontPt(paragraph);
+  const font = line.font > 0 ? line.font : paragraphDefaultFontPt(paragraph, ctx);
   const naturalFactor = naturalFontLineFactor(line.fontFamily, ctx?.noLeading);
   const naturalH = font * naturalFactor;
   const extra =
@@ -69,10 +69,42 @@ export function applySuppressTopAutoLeadingToHeights(
   return [capped, ...heights.slice(1)];
 }
 
-const DEFAULT_FONT_PT = 11;
+/** ECMA-376 Part 1 §17.3.2.38: omitted `w:sz` defaults to 20 half-points (10pt). */
+export const DOCX_DEFAULT_FONT_PT = 10;
+const LEGACY_DEFAULT_FONT_PT = 11;
 const HEADING_SCALE: readonly number[] = [1.9, 1.5, 1.3, 1.15, 1.05, 1];
 
-function paragraphDefaultFontPt(p: ParagraphBlock): number {
+/** Optional document typography passed alongside {@link LineHeightContext} (structural extras). */
+export interface DocumentTypographyContext extends LineHeightContext {
+  readonly documentFormat?: string;
+  readonly defaultFontSizePt?: number;
+}
+
+export function resolveBaseFontSizePt(ctx?: LineHeightContext): number {
+  const ext = ctx as DocumentTypographyContext | undefined;
+  if (ext?.defaultFontSizePt !== undefined && ext.defaultFontSizePt > 0) {
+    return ext.defaultFontSizePt;
+  }
+  if (ext?.documentFormat === 'docx') return DOCX_DEFAULT_FONT_PT;
+  return LEGACY_DEFAULT_FONT_PT;
+}
+
+/**
+ * Default run font when `fontSizePt` is omitted.
+ * DOCX headings use inherited 10pt (§17.3.1.20). Multi-column DOCX sections use §17.3.2.38 10pt
+ * on body runs without `fontSizePt`; single-column sections keep 11pt line boxes for LO parity.
+ */
+export function resolveParagraphDefaultFontPt(p: ParagraphBlock, ctx?: LineHeightContext): number {
+  const ext = ctx as DocumentTypographyContext | undefined;
+  if (ext?.documentFormat === 'docx') {
+    if (p.headingLevel !== undefined) return DOCX_DEFAULT_FONT_PT;
+    return LEGACY_DEFAULT_FONT_PT;
+  }
+  const base = resolveBaseFontSizePt(ctx);
   const scale = p.headingLevel !== undefined ? (HEADING_SCALE[p.headingLevel - 1] ?? 1) : 1;
-  return DEFAULT_FONT_PT * scale;
+  return base * scale;
+}
+
+function paragraphDefaultFontPt(p: ParagraphBlock, ctx?: LineHeightContext): number {
+  return resolveParagraphDefaultFontPt(p, ctx);
 }

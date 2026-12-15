@@ -130,6 +130,59 @@ describe('assembleIntelligentPdfText', () => {
     expect(broke.paragraphCount).toBe(2);
   });
 
+  it('inserts paragraph breaks around section headings even when data-pdf-para is flattened to 0', () => {
+    const out = assembleIntelligentPdfText([
+      frag('average and the minimum time is less than 1% in all parsing functions. The non-parsing', {
+        line: 0,
+        para: 0,
+        x: 72,
+        y: 120,
+        w: 360,
+        fs: 10,
+      }),
+      frag('file reading function has more variation (about 20%), but it is also significantly faster.', {
+        line: 1,
+        para: 0,
+        x: 72,
+        y: 132,
+        w: 340,
+        fs: 10,
+      }),
+      frag('6.2', { line: 2, para: 0, x: 72, y: 158, w: 18, fs: 11.5, bold: true }),
+      frag('|', { line: 3, para: 0, x: 96, y: 158, w: 4, fs: 11.5 }),
+      frag('Benchmarking Method', { line: 4, para: 0, x: 106, y: 158, w: 130, fs: 11.5, bold: true }),
+      frag('Zone files are used to persist zone data to disk. While zone files can be copied by means of a file transfer protocol,', {
+        line: 5,
+        para: 0,
+        x: 72,
+        y: 178,
+        w: 410,
+        fs: 10,
+      }),
+    ]);
+    expect(out.paragraphCount).toBe(3);
+    expect(out.cleanText).toBe(
+      'average and the minimum time is less than 1% in all parsing functions. The non-parsing file reading function has more variation (about 20%), but it is also significantly faster.\n\n' +
+        '6.2 | Benchmarking Method\n\n' +
+        'Zone files are used to persist zone data to disk. While zone files can be copied by means of a file transfer protocol,',
+    );
+    expect(out.cleanHtml).toContain('<p><strong>6.2</strong> | <strong>Benchmarking Method</strong></p>');
+    expect(out.cleanHtml.match(/<p>/g)?.length).toBe(3);
+  });
+
+  it('detects indented new paragraphs and list item breaks from geometry', () => {
+    const out = assembleIntelligentPdfText([
+      frag('First sentence ends here.', { line: 0, para: 0, x: 72, y: 100, w: 140, fs: 10 }),
+      frag('Indented second paragraph starts here.', { line: 1, para: 0, x: 84, y: 112, w: 180, fs: 10 }),
+      frag('• First bullet item', { line: 2, para: 0, x: 72, y: 124, w: 100, fs: 10 }),
+      frag('• Second bullet item', { line: 3, para: 0, x: 72, y: 136, w: 110, fs: 10 }),
+    ]);
+    expect(out.paragraphCount).toBe(4);
+    expect(out.cleanText).toBe(
+      'First sentence ends here.\n\nIndented second paragraph starts here.\n\n• First bullet item\n\n• Second bullet item',
+    );
+  });
+
   it('formats quotes with single page, contiguous range and gaps; strips .pdf', () => {
     const q1 = assembleIntelligentPdfText([frag('Quoted words', { page: 3 })], 'RFC 9457.pdf');
     expect(q1.quotedText).toBe('“Quoted words” (RFC 9457, p. 3)');

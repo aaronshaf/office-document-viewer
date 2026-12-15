@@ -35,6 +35,63 @@ interface WrapPoint {
 }
 
 /**
+ * Extra ODF frame offsets (`svg:x` / `svg:y`) are stored on `layout` without an `ImageLayout`
+ * field in types.ts. Read them structurally so square-wrap CSS can honour ODF 1.3 §20.298 / §20.327.
+ */
+type FloatLayoutExt = {
+  readonly wrap?: string;
+  readonly align?: string;
+  readonly wrapDistancePt?: number;
+  readonly offsetXPt?: number;
+  readonly offsetYPt?: number;
+  readonly behindText?: boolean;
+};
+
+function floatLayoutExt(node: { layout?: unknown }): FloatLayoutExt | undefined {
+  const layout = node.layout;
+  if (layout === undefined || layout === null || typeof layout !== 'object') return undefined;
+  return layout as FloatLayoutExt;
+}
+
+/** CSS margins for square/tight floats: spec wrap distance + from-left/from-top offsets. */
+function floatBoxStyle(node: { layout?: unknown; widthPt?: number }): Record<string, string | undefined> {
+  const layout = floatLayoutExt(node);
+  if (layout === undefined) return {};
+  const wrap = layout.wrap;
+  if (wrap !== 'square' && wrap !== 'tight' && wrap !== 'through') return {};
+  const dist = layout.wrapDistancePt;
+  const specified = typeof dist === 'number';
+  const ox = typeof layout.offsetXPt === 'number' ? layout.offsetXPt : undefined;
+  const oy = typeof layout.offsetYPt === 'number' ? layout.offsetYPt : undefined;
+  if (!specified && ox === undefined && oy === undefined && layout.align !== 'center') return {};
+
+  const style: Record<string, string | undefined> = {};
+  if (layout.behindText === true) {
+    style.position = 'relative';
+    style['z-index'] = '0';
+  }
+  const wrapGap = specified ? dist : 0;
+  if (layout.align === 'center') {
+    style['margin-left'] = pt(wrapGap);
+    style['margin-right'] = pt(wrapGap);
+    style['margin-top'] = pt(oy ?? 0);
+    style['margin-bottom'] = pt(0);
+    return style;
+  }
+  const isRight = layout.align === 'right';
+  if (isRight) {
+    style['margin-right'] = pt(ox ?? 0);
+    style['margin-left'] = pt(wrapGap);
+  } else {
+    style['margin-left'] = pt(ox ?? 0);
+    style['margin-right'] = pt(wrapGap);
+  }
+  style['margin-top'] = pt(oy ?? 0);
+  style['margin-bottom'] = pt(0);
+  return style;
+}
+
+/**
  * Tight/through float wrapping: when the IR carries a normalized (0..1 or 0..100) wrap polygon,
  * emit `shape-outside: polygon(...)` so text hugs the figure outline.
  */
@@ -621,9 +678,13 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
           layoutClasses.push('odv-image-align-right');
         }
       } else if (node.layout?.wrap === 'square' || node.layout?.wrap === 'tight') {
-        layoutClasses.push(
-          node.layout.align === 'right' ? 'odv-image-float-right' : 'odv-image-float-left',
-        );
+        if (node.layout.align === 'right') {
+          layoutClasses.push('odv-image-float-right');
+        } else if (node.layout.align === 'center') {
+          layoutClasses.push('odv-image-float-center');
+        } else {
+          layoutClasses.push('odv-image-float-left');
+        }
         if (node.layout.wrap === 'tight') {
           layoutClasses.push('odv-image-tight');
         }
@@ -632,6 +693,7 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       const wrapShape = floatWrapShape(node);
       const shapeOutside = wrapShape?.shapeOutside;
       const shapeMargin = wrapShape?.shapeMargin;
+      const floatStyle = floatBoxStyle(node);
       const titleAttr = node.title !== undefined ? ` title="${escapeAttr(node.title)}"` : '';
       if (src !== undefined) {
         const crop = node.crop;
@@ -656,11 +718,16 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
             overflow: 'hidden',
             width: w,
             height: h,
-            position: 'relative',
+            position: floatStyle.position ?? 'relative',
             'vertical-align': 'bottom',
             transform,
             'shape-outside': shapeOutside,
             'shape-margin': shapeMargin,
+            'z-index': floatStyle['z-index'],
+            'margin-left': floatStyle['margin-left'],
+            'margin-right': floatStyle['margin-right'],
+            'margin-top': floatStyle['margin-top'],
+            'margin-bottom': floatStyle['margin-bottom'],
           })}><img class="odv-image" src="${escapeAttr(src)}" alt="${escapeAttr(node.alt)}"${titleAttr}${styleAttr({
             display: 'block',
             'max-width': 'none',
@@ -677,6 +744,7 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
           'clip-path': clipPath,
           'shape-outside': shapeOutside,
           'shape-margin': shapeMargin,
+          ...floatStyle,
         })} />`;
       }
       const pw = w ?? pt(48);
@@ -691,6 +759,7 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
         transform,
         'shape-outside': shapeOutside,
         'shape-margin': shapeMargin,
+        ...floatStyle,
       })} role="img" aria-label="${escapeAttr(node.alt || placeholderText)}">${escapeHtml(placeholderText)}</span>`;
     }
     case 'field': {

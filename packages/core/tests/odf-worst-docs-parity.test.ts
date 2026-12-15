@@ -294,6 +294,65 @@ describe('ODF 1.3 floating wrap and section background (ODT)', () => {
     expect(floats[0]?.kind === 'image' ? floats[0].layout?.wrap : undefined).toBe('square');
   });
 
+  itWrap('maps lo-odt-floating-wrap.odt header from-left + svg:x/svg:y and footnote horizontal-pos=center', () => {
+    const doc = parseOdt(wrapBytes!) as FlowDocumentIR;
+    const header = doc.sections[0]!.header?.defaultBlocks?.[0];
+    const headerImg = header?.kind === 'paragraph' ? header.children.find((c) => c.kind === 'image') : undefined;
+    expect(headerImg?.kind).toBe('image');
+    if (headerImg?.kind !== 'image') return;
+    expect(headerImg.layout?.wrap).toBe('square');
+    expect(headerImg.layout?.align).toBe('left');
+    expect(headerImg.layout?.wrapDistancePt).toBe(0);
+    const headerExt = headerImg.layout as { offsetXPt?: number; offsetYPt?: number };
+    expect(headerExt.offsetXPt).toBeCloseTo(0.268 * CM, 2);
+    expect(headerExt.offsetYPt).toBeCloseTo(-0.173 * CM, 2);
+
+    const footnoteImgs = Object.values(doc.footnotes).flatMap((n) =>
+      n.blocks.flatMap((b) => (b.kind === 'paragraph' ? b.children.filter((c) => c.kind === 'image') : [])),
+    );
+    expect(footnoteImgs).toHaveLength(1);
+    const fnImg = footnoteImgs[0];
+    expect(fnImg?.kind).toBe('image');
+    if (fnImg?.kind !== 'image') return;
+    expect(fnImg.layout?.wrap).toBe('square');
+    expect(fnImg.layout?.align).toBe('center');
+    expect(fnImg.layout?.wrapDistancePt).toBe(0);
+  });
+
+  it('maps style:horizontal-pos=from-left + svg:x/svg:y onto wrapDistance 0 and frame offsets', () => {
+    const styles = `<?xml version="1.0"?><office:document-styles ${NS}>
+      <office:styles>
+        <style:style style:name="Graphics" style:family="graphic">
+          <style:graphic-properties style:wrap="dynamic" style:horizontal-pos="from-left" style:vertical-pos="from-top"/>
+        </style:style>
+      </office:styles>
+    </office:document-styles>`;
+    const content = `<?xml version="1.0"?><office:document-content ${NS}>
+      <office:body><office:text>
+        <text:p>Hello <draw:frame draw:style-name="Graphics" text:anchor-type="char" svg:x="0.268cm" svg:y="-0.173cm" svg:width="1cm" svg:height="1cm">
+          <draw:image xlink:href="Pictures/t.png" xlink:type="simple"/>
+        </draw:frame> world</text:p>
+      </office:text></office:body>
+    </office:document-content>`;
+    const doc = parseOdt(
+      zipSync({
+        mimetype: strToU8('application/vnd.oasis.opendocument.text'),
+        'content.xml': strToU8(content),
+        'styles.xml': strToU8(styles),
+        'Pictures/t.png': PNG_1X1,
+      }),
+    );
+    const img = paragraphs(doc)[0]?.children.find((c) => c.kind === 'image');
+    expect(img?.kind).toBe('image');
+    if (img?.kind !== 'image') return;
+    expect(img.layout?.wrap).toBe('square');
+    expect(img.layout?.align).toBe('left');
+    expect(img.layout?.wrapDistancePt).toBe(0);
+    const ext = img.layout as { offsetXPt?: number; offsetYPt?: number };
+    expect(ext.offsetXPt).toBeCloseTo(0.268 * CM, 2);
+    expect(ext.offsetYPt).toBeCloseTo(-0.173 * CM, 2);
+  });
+
   const sectBytes = loadPublic('lo-odt-contextual-sections.odt');
   const itSect = sectBytes === undefined ? it.skip : it;
   itSect('keeps contextual spacing collapsed between consecutive same-style section paragraphs', () => {

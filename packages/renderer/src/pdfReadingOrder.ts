@@ -97,6 +97,106 @@ export function orderPdfSpansForSelection(
   return result;
 }
 
+/**
+ * Tags spans that are ALREADY in reading order (e.g. from `@office-document-viewer/pdf-a11y`'s
+ * `page.spanOrder`) with visual column, paragraph, and line indices WITHOUT altering their order.
+ */
+export function tagPreorderedPdfSpans(
+  orderedSpans: readonly PdfTextSpan[],
+): readonly OrderedPdfSpan[] {
+  const horizontal: SpanWork[] = [];
+  const rotated: SpanWork[] = [];
+  for (const span of orderedSpans) {
+    const work: SpanWork = {
+      span,
+      estWidthPt: estimateWidthPt(span),
+      isRotated: Math.abs(span.rotationDeg ?? 0) > ROTATION_THRESHOLD_DEG,
+    };
+    if (work.isRotated) {
+      rotated.push(work);
+    } else {
+      horizontal.push(work);
+    }
+  }
+
+  const taggedLines: TaggedLine[] = [];
+  let currentCol = 0;
+  let prevY = -Infinity;
+  const recentWindow: { left: number; right: number }[] = [];
+
+  for (const work of horizontal) {
+    const { span, estWidthPt } = work;
+    const left = span.xPt;
+    const right = span.xPt + estWidthPt;
+    if (recentWindow.length > 0 && span.yPt < prevY - 24) {
+      let maxR = -Infinity;
+      let minL = Infinity;
+      for (const prev of recentWindow) {
+        if (prev.right > maxR) maxR = prev.right;
+        if (prev.left < minL) minL = prev.left;
+      }
+      if (left >= maxR - 16 || right <= minL + 16) {
+        currentCol += 1;
+        recentWindow.length = 0;
+      }
+    }
+    recentWindow.push({ left, right });
+    if (recentWindow.length > 8) recentWindow.shift();
+    prevY = span.yPt;
+
+    const lastLine = taggedLines[taggedLines.length - 1];
+    const lastWork = lastLine?.items[lastLine.items.length - 1];
+    if (
+      lastLine !== undefined &&
+      lastWork !== undefined &&
+      lastLine.colIndex === currentCol &&
+      sameLine(lastWork, work) &&
+      span.xPt >= lastWork.span.xPt - 4
+    ) {
+      lastLine.items.push(work);
+    } else {
+      taggedLines.push({ items: [work], colIndex: currentCol });
+    }
+  }
+
+  const typicalLeadingByCol = computeTypicalLeadingByColumn(taggedLines);
+  const result: OrderedPdfSpan[] = [];
+  let paraIndex = 0;
+  let lineIndex = 0;
+  let prevLine: TaggedLine | undefined;
+
+  for (const line of taggedLines) {
+    if (
+      prevLine !== undefined &&
+      isNewParagraph(prevLine, line, typicalLeadingByCol.get(line.colIndex) ?? 0)
+    ) {
+      paraIndex += 1;
+      lineIndex = 0;
+    } else if (prevLine !== undefined) {
+      lineIndex += 1;
+    }
+    pushLine(result, line, paraIndex, lineIndex);
+    prevLine = line;
+  }
+
+  for (const item of rotated) {
+    if (result.length > 0) {
+      paraIndex += 1;
+      lineIndex = 0;
+    }
+    result.push({
+      span: item.span,
+      colIndex: 0,
+      paraIndex,
+      lineIndex,
+      isRotated: true,
+      estWidthPt: item.estWidthPt,
+    });
+  }
+
+  return result;
+}
+
 function estimateWidthPt(span: PdfTextSpan): number {
   if (span.widthPt !== undefined && span.widthPt > 0) {
     return span.widthPt;
@@ -398,7 +498,11 @@ function lineText(line: readonly SpanWork[]): string {
 }
 
 function lineAllBold(line: readonly SpanWork[]): boolean {
-  return line.length > 0 && line.every((item) => item.span.bold === true);
+  const substantive = line.filter((item) => /[\p{L}\p{N}]/u.test(item.span.text));
+  if (substantive.length === 0) {
+    return line.length > 0 && line.every((item) => item.span.bold === true);
+  }
+  return substantive.every((item) => item.span.bold === true);
 }
 
 function isShortLine(line: readonly SpanWork[]): boolean {
@@ -453,11 +557,15 @@ function isNewParagraph(prev: TaggedLine, next: TaggedLine, typicalLeading: numb
   const nextY = avgY(next.items);
   const prevFs = avgFontSize(prev.items);
   const nextFs = avgFontSize(next.items);
+  const dy = nextY - prevY;
+  if (dy < -0.5 * Math.max(prevFs, nextFs)) {
+    return true;
+  }
   const paraGapThreshold = Math.max(
     PARA_Y_GAP_FACTOR * Math.max(prevFs, nextFs),
     typicalLeading > 0 ? typicalLeading * 1.25 : 0,
   );
-  if (nextY - prevY > paraGapThreshold) {
+  if (dy > paraGapThreshold) {
     return true;
   }
   if (Math.abs(nextFs - prevFs) > PARA_FS_DELTA_PT) {

@@ -112,6 +112,8 @@ export interface GraphicLayer {
   readonly runThrough?: 'foreground' | 'background';
   /** `style:horizontal-pos` (`left` / `center` / `right` / `from-left` / …). */
   readonly horizontalPos?: string;
+  /** `style:vertical-pos` (`top` / `middle` / `bottom` / `from-top` / …). */
+  readonly verticalPos?: string;
   /** Wrap clearance from `fo:margin-*` on graphic-properties, in pt (`max(left, right)`). */
   readonly wrapDistancePt?: number;
 }
@@ -815,6 +817,7 @@ function parseGraphicProps(el: XmlElement, themeColors: ReadonlyMap<string, stri
   const runThrough: GraphicLayer['runThrough'] =
     runThroughRaw === 'foreground' || runThroughRaw === 'background' ? runThroughRaw : undefined;
   const horizontalPos = st(el, 'horizontal-pos');
+  const verticalPos = st(el, 'vertical-pos');
   const wrapMargin = parseSpacing(el, 'margin');
   const wrapDist = Math.max(wrapMargin.left ?? 0, wrapMargin.right ?? 0, wrapMargin.top ?? 0, wrapMargin.bottom ?? 0);
   const wrapDistancePt = wrapDist > 0 ? wrapDist : undefined;
@@ -854,6 +857,7 @@ function parseGraphicProps(el: XmlElement, themeColors: ReadonlyMap<string, stri
     ...(wrap !== undefined ? { wrap } : {}),
     ...(runThrough !== undefined ? { runThrough } : {}),
     ...(horizontalPos !== undefined && horizontalPos !== '' ? { horizontalPos } : {}),
+    ...(verticalPos !== undefined && verticalPos !== '' ? { verticalPos } : {}),
     ...(wrapDistancePt !== undefined ? { wrapDistancePt } : {}),
   };
 }

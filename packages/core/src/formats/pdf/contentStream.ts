@@ -32,6 +32,30 @@ import type { PdfReader } from './xref.js';
 export const MAX_FORM_DEPTH = 16;
 const MAX_OPERATORS = 4_000_000;
 const MAX_SPANS = 250_000;
+/** A `TJ` word space deviating from the span's mean space by more than this many page points starts a new span. */
+const SPACE_SPLIT_PT = 1.5;
+
+function resetSpaces(s: SpaceStats): void {
+  s.count = 0;
+  s.delta = 0;
+  s.glyphAdv = 0;
+  s.tjSpaceAdv = 0;
+}
+
+/**
+ * Running ASCII-space tally for one emitted span (text-space units, `Th` included):
+ * - `count` / `delta`: spaces in the text and their summed advance beyond the font's nominal space width
+ *   (§9.3.3 `Tw`, §9.4.3 `TJ` word-space gaps); `delta` drives the outlier split.
+ * - `glyphAdv`: nominal advance of every decoded glyph; `tjSpaceAdv`: nominal width of each `TJ`-inserted space.
+ *   `adv - glyphAdv - tjSpaceAdv` is everything a browser would not reproduce from the text alone (word-space stretch,
+ *   `TJ` kerns, `Tc`), which is pooled into the span's per-space `wordSpacingPt`.
+ */
+interface SpaceStats {
+  count: number;
+  delta: number;
+  glyphAdv: number;
+  tjSpaceAdv: number;
+}
 const MAX_PATHS = 250_000;
 const MAX_IMAGES = 10_000;
 const MAX_PATH_SEGMENTS = 1_000_000;
@@ -986,6 +1010,9 @@ export class ContentInterpreter {
     let text = '';
     let adv = 0; // text-space advance accumulated for the span
     let trackEm = 0;
+    // ISO 32000-1 §9.3.3 (`Tw`) / §9.4.3 (`TJ`) justified-line word spacing: ASCII spaces in `text`, and the summed
+    // text-space advance they occupy beyond the font's nominal space width (so `pushSpan` can emit one CSS word-spacing).
+    const spaces: SpaceStats = { count: 0, delta: 0, glyphAdv: 0, tjSpaceAdv: 0 };
     for (let idx = 0; idx < items.length; idx += 1) {
       const item = items[idx] as PdfObj;
       if (typeof item === 'number') {
@@ -1009,15 +1036,37 @@ export class ContentInterpreter {
           // Split tracked runs (pdf.docfmt.trackedTjLetterSpacingVsScaleX) so each glyph is placed at its exact
           // PDF xPt without inflating widthPt (which would otherwise trigger horizontal scaleX distortion), while
           // keeping trackEm on the split spans so textBlocks.ts still joins them into one word.
-          this.pushSpan(start, text, adv, trackEm);
+          this.pushSpan(start, text, adv, trackEm, spaces);
           text = '';
           adv = 0;
+          resetSpaces(spaces);
           if (regime === 'tabularJump') trackEm = 0;
           this.tm = multiplyMatrix([1, 0, 0, 1, shift, 0], this.tm);
           start = multiplyMatrix(this.tm, g.ctm);
           continue;
         }
-        if (regime === 'wordSpace' && !text.endsWith(' ')) text += ' ';
+        if (regime === 'wordSpace') {
+          // The gap replaces one nominal space: its excess over `spaceWidth` is this line's justification stretch.
+          const delta = shift - (g.font.spaceWidth / 1000) * g.fontSize * g.Th;
+          if (!text.endsWith(' ')) {
+            // A pdfTeX-style line repeats one (±1 rounding) space per line; a space that deviates by more than
+            // SPACE_SPLIT_PT from the span's mean (e.g. a wide sentence-end gap) starts its own span instead of
+            // skewing the shared word-spacing of its neighbours.
+            if (spaces.count > 0 && Math.abs(delta - spaces.delta / spaces.count) * Math.hypot(start[0], start[1]) > SPACE_SPLIT_PT) {
+              this.pushSpan(start, text, adv, trackEm, spaces);
+              text = '';
+              adv = 0;
+              resetSpaces(spaces);
+              this.tm = multiplyMatrix([1, 0, 0, 1, shift, 0], this.tm);
+              start = multiplyMatrix(this.tm, g.ctm);
+              continue;
+            }
+            text += ' ';
+            spaces.count += 1;
+            spaces.tjSpaceAdv += (g.font.spaceWidth / 1000) * g.fontSize * g.Th;
+          }
+          spaces.delta += delta;
+        }
         adv += shift;
         this.tm = multiplyMatrix([1, 0, 0, 1, shift, 0], this.tm);
         continue;
@@ -1026,14 +1075,19 @@ export class ContentInterpreter {
       for (const glyph of g.font.decode(item.b)) {
         text += glyph.text;
         const tx = ((glyph.width / 1000) * g.fontSize + g.Tc + (glyph.isSpace ? g.Tw : 0)) * g.Th;
+        spaces.glyphAdv += (glyph.width / 1000) * g.fontSize * g.Th;
+        if (glyph.isSpace && glyph.text === ' ') {
+          spaces.count += 1;
+          spaces.delta += (((glyph.width - g.font.spaceWidth) / 1000) * g.fontSize + g.Tw) * g.Th;
+        }
         adv += tx;
         this.tm = multiplyMatrix([1, 0, 0, 1, tx, 0], this.tm);
       }
     }
-    this.pushSpan(start, text, adv, trackEm);
+    this.pushSpan(start, text, adv, trackEm, spaces);
   }
 
-  private pushSpan(start: Matrix, text: string, adv: number, trackEm: number): void {
+  private pushSpan(start: Matrix, text: string, adv: number, trackEm: number, spaces: SpaceStats): void {
     const g = this.gs;
     if (text.trim() === '' || this.out.spans.length >= MAX_SPANS) {
       if (this.out.spans.length >= MAX_SPANS) this.warnOnce('PDF_SPAN_LIMIT', 'Text span limit reached; further text ignored');
@@ -1052,6 +1106,12 @@ export class ContentInterpreter {
         const clamped = Math.min(4, Math.max(0.25, hs));
         if (Math.abs(clamped - 1) > 0.005) horizontalScale = Math.round(clamped * 10000) / 10000;
       }
+    }
+    let wordSpacingPt: number | undefined;
+    if (spaces.count > 0) {
+      const extra = adv - spaces.glyphAdv - spaces.tjSpaceAdv;
+      const ws = Math.min(size * 1.5, Math.max(-size * 0.4, (extra / spaces.count) * sx));
+      if (Number.isFinite(ws) && Math.abs(ws) >= 0.05) wordSpacingPt = Math.round(ws * 1000) / 1000;
     }
     let rot = (Math.atan2(start[1], start[0]) * 180) / Math.PI;
     if (Math.abs(rot) < 0.01) rot = 0;
@@ -1073,6 +1133,7 @@ export class ContentInterpreter {
       ...(invisible ? { opacity: 0 } : g.ca < 1 ? { opacity: g.ca } : {}),
       ...(rot !== 0 ? { rotationDeg: Math.round(rot * 100) / 100 } : {}),
       ...(horizontalScale !== undefined ? { horizontalScale } : {}),
+      ...(wordSpacingPt !== undefined ? { wordSpacingPt } : {}),
       ...(oc.id !== undefined ? { ocgId: oc.id } : {}),
     };
     this.out.spans.push({

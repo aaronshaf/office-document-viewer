@@ -420,6 +420,15 @@ function paragraphStyleCss(
   if (metricsSource.children.length === 0 && style.emptyLineFontSizePt !== undefined) {
     parts.push(`font-size: ${pt(style.emptyLineFontSizePt)}`);
   }
+  if (
+    metricsSource.children.length === 0 &&
+    style.emptyLineFontFamily !== undefined &&
+    style.emptyLineFontFamily.length > 0
+  ) {
+    const desc = findFontDescriptor(ctx?.fonts, style.emptyLineFontFamily);
+    const stack = desc !== undefined ? resolveFontStackFromDescriptor(desc) : resolveFontStack(style.emptyLineFontFamily);
+    parts.push(`font-family: ${stack}`);
+  }
   if (style.backgroundColor !== undefined) {
     parts.push(`background-color: ${style.backgroundColor}`);
     if (isDarkTheme(ctx?.theme) && isLightHexColor(style.backgroundColor)) {

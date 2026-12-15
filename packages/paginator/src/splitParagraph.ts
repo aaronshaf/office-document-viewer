@@ -188,30 +188,49 @@ export function splitParagraphAtLines(
 
   if (plainTextOf(leftChildren) + plainTextOf(rightChildren) !== full) return null;
 
-  const { id, headingLevel, list, style, pagination, styleId, kind } = paragraph;
+  return fragmentPair(paragraph, leftChildren, rightChildren);
+}
 
+export function paragraphPlainText(paragraph: ParagraphBlock): string {
+  return plainTextOf(paragraph.children);
+}
+
+function fragmentPair(
+  paragraph: ParagraphBlock,
+  leftChildren: readonly InlineNode[],
+  rightChildren: readonly InlineNode[],
+): [ParagraphBlock, ParagraphBlock] | null {
+  if (leftChildren.length === 0 || rightChildren.length === 0) return null;
+  const { id, headingLevel, list, style, pagination, styleId, kind } = paragraph;
   const first: ParagraphBlock = {
     kind,
     style: firstFragmentStyle(style),
     pagination,
-    children: leftChildren,
+    children: [...leftChildren],
     ...(styleId !== undefined ? { styleId } : {}),
     ...(id !== undefined ? { id } : {}),
     ...(headingLevel !== undefined ? { headingLevel } : {}),
     ...(list !== undefined ? { list } : {}),
   };
-
   const cont: ParagraphBlock = {
     kind,
     style: continuationStyle(style),
     pagination,
-    children: rightChildren,
+    children: [...rightChildren],
     ...(styleId !== undefined ? { styleId } : {}),
   };
-
   return [first, cont];
 }
 
-export function paragraphPlainText(paragraph: ParagraphBlock): string {
-  return plainTextOf(paragraph.children);
+function isSplittableInlineImage(node: InlineNode): boolean {
+  return node.kind === 'image' && node.layout === undefined;
+}
+
+/** Split before the first inline (non-floating) image when leading text does not include it. */
+export function splitParagraphBeforeFirstInlineImage(
+  paragraph: ParagraphBlock,
+): [ParagraphBlock, ParagraphBlock] | null {
+  const idx = paragraph.children.findIndex(isSplittableInlineImage);
+  if (idx <= 0) return null;
+  return fragmentPair(paragraph, paragraph.children.slice(0, idx), paragraph.children.slice(idx));
 }
