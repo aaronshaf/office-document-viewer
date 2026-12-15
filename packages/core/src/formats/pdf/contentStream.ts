@@ -564,7 +564,9 @@ export class ContentInterpreter {
     for (const item of items) {
       if (typeof item === 'number') {
         const shift = (-item / 1000) * g.fontSize * g.Th;
-        if (item <= -200 && text !== '' && !text.endsWith(' ')) text += ' ';
+        // Tight justified lines in LaTeX/typesetting PDFs use TJ adjustments down to ~-120 for word spaces;
+        // true glyph kerning adjustments are smaller in magnitude (typically within +/-80).
+        if (item <= -120 && text !== '' && !text.endsWith(' ')) text += ' ';
         adv += shift;
         this.tm = multiplyMatrix([1, 0, 0, 1, shift, 0], this.tm);
         continue;

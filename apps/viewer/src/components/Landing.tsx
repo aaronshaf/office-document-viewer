@@ -51,6 +51,22 @@ export const ACADEMIC_SAMPLE_DOCUMENTS = [
     name: 'OpenDocument Slides (.odp)',
     path: '/test-documents/lo-slides-cellspan.odp',
   },
+  {
+    name: 'IETF RFC 9457 — Problem Details for HTTP APIs (.pdf)',
+    path: '/test-documents/rfc9457-problem-details.pdf',
+  },
+  {
+    name: 'arXiv CS Paper — Parsing Millions of DNS Records (.pdf)',
+    path: '/test-documents/arxiv-2411-12035-dns-parsing.pdf',
+  },
+  {
+    name: 'IRS Form W-9 — Tax Form & AcroForm (.pdf)',
+    path: '/test-documents/irs-form-w9.pdf',
+  },
+  {
+    name: 'PDF 2.0 UTF-8, Embedded Image & Tagged Sample (.pdf)',
+    path: '/test-documents/pdf20-utf8-test.pdf',
+  },
 ] as const;
 
 export const SAMPLE_DOCUMENTS = [

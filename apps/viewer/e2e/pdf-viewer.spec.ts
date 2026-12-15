@@ -90,4 +90,24 @@ test.describe('PDF showcase', () => {
     );
     expect(bad.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) }))).toEqual([]);
   });
+
+  test('opens real-world open-license demo PDFs cleanly (RFC 9457, arXiv, Form W-9, PDF 2.0)', async ({ page }) => {
+    const cases: ReadonlyArray<{ path: string; text: string; pages: number; grade: string }> = [
+      { path: '/test-documents/rfc9457-problem-details.pdf', text: 'Problem Details for HTTP APIs', pages: 16, grade: 'verified' },
+      { path: '/test-documents/arxiv-2411-12035-dns-parsing.pdf', text: 'Parsing Millions of DNS Records per Second', pages: 17, grade: 'verified' },
+      { path: '/test-documents/irs-form-w9.pdf', text: 'Request for Taxpayer', pages: 6, grade: 'advisory' },
+      { path: '/test-documents/pdf20-utf8-test.pdf', text: 'PDF 2.0 with UTF-8 test file', pages: 1, grade: 'verified' },
+    ];
+    for (const item of cases) {
+      await page.goto(`/?file=${item.path}`);
+      const stage = page.getByTestId('document-stage');
+      await expect(stage).toHaveAttribute('data-doc-loaded', 'true', { timeout: 45_000 });
+      await expect(stage).toContainText(item.text);
+      await expect(stage.locator(`#odv-pdf-page-${item.pages}`)).toBeAttached();
+      await expect(page.getByRole('button', { name: 'Inspector', exact: true })).toHaveAttribute(
+        'data-integrity-grade',
+        item.grade,
+      );
+    }
+  });
 });

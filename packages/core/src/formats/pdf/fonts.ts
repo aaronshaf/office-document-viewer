@@ -353,8 +353,20 @@ export function resolveFont(reader: PdfReader, fontObj: PdfObj | undefined): Pdf
   }
   if (baseName !== undefined) table = baseEncoding(baseName);
   if (table === undefined) {
-    const fixed = /^(Symbol|ZapfDingbats)/i.test(stripSubsetPrefix(baseFont));
-    table = baseEncoding(subtype === 'TrueType' || symbolic || fixed ? 'WinAnsiEncoding' : 'StandardEncoding') as EncodingTable;
+    const stripped = stripSubsetPrefix(baseFont);
+    if (/^ZapfDingbats/i.test(stripped)) {
+      const z: Array<string | undefined> = new Array(256).fill(undefined);
+      const map: Readonly<Record<number, string>> = {
+        0x20: ' ', 0x27: '✂', 0x2b: '☛', 0x2c: '☞', 0x33: '✓', 0x34: '✔', 0x35: '✕', 0x36: '✖',
+        0x37: '✗', 0x38: '✘', 0x48: '★', 0x49: '☆', 0x6c: '●', 0x6d: '❍', 0x6e: '■', 0x6f: '☐',
+        0x70: '☐', 0x71: '☐', 0x72: '☐', 0x73: '▲', 0x74: '▼', 0x75: '◆', 0x76: '❖', 0xd4: '→',
+      };
+      for (const [k, v] of Object.entries(map)) z[Number(k)] = v;
+      table = z;
+    } else {
+      const fixed = /^Symbol/i.test(stripped);
+      table = [...(baseEncoding(subtype === 'TrueType' || symbolic || fixed ? 'WinAnsiEncoding' : 'StandardEncoding') as EncodingTable)];
+    }
   } else table = [...table];
   if (diffs !== undefined) {
     let code = 0;

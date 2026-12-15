@@ -226,6 +226,10 @@ Test fixtures from the Pandoc suite (validation input only).
 | `hart-natural-law-thesis.docx` | Ubaldina Diaz Romero, *A Promethean Thesis: H.L.A. Hart's Minimum Contents of Natural Law* (`10.5281/zenodo.15244381`) | CC-BY-4.0 | Real jurisprudence thesis with 77 bottom-of-page footnotes across 20 pages, headings, tables |
 | `hart-natural-law-thesis.odt` | LibreOffice Writer ODF conversion of Ubaldina Diaz Romero, *A Promethean Thesis: H.L.A. Hart's Minimum Contents of Natural Law* (`10.5281/zenodo.15244381`) | CC-BY-4.0 | OpenDocument twin of the 77-footnote thesis for DOCX/ODT footnote pagination parity |
 | `ieee-two-column-paper.docx` | ODV synthetic IEEE paper (`tools/validation/src/synthetic/ieeePaper.ts`) | Project-owned | Continuous two-column IEEE layout gate (ECMA clause 30) |
+| `rfc9457-problem-details.pdf` | M. Nottingham, E. Wilde, S. Dalal — IETF RFC 9457 (`https://www.rfc-editor.org/rfc/rfc9457.pdf`) | IETF Trust / BCP 78 | Real 16-page ISO 32000 PDF 1.7 technical standard with 237 links, outlines, rules, and verified integrity |
+| `arxiv-2411-12035-dns-parsing.pdf` | J. Koekkoek & D. Lemire, *Parsing Millions of DNS Records per Second* (`https://arxiv.org/abs/2411.12035`) | CC-BY-4.0 | Real 17-page LaTeX PDF 1.5 paper with compressed object streams, rotated watermark, shaded abstract, 7 outlines, 92 links |
+| `irs-form-w9.pdf` | U.S. Internal Revenue Service — Form W-9, Rev. March 2024 (`https://www.irs.gov/pub/irs-pdf/fw9.pdf`) | Public Domain (17 U.S.C. § 105) | Real 6-page Tagged PDF 1.7 AcroForm with 162 vector paths, 23 form widgets, rotated margin text, and document-level JS blocking |
+| `pdf20-utf8-test.pdf` | PDF Association & Datalogics (`https://github.com/pdf-association/pdf20examples`) | CC-BY-SA-4.0 | Real ISO 32000-2 PDF 2.0 sample with UTF-8 bookmarks, embedded Flate RGB logo image, and Tagged PDF structure |
 
 ## Licensing notes
 
