@@ -1550,10 +1550,11 @@ ${DYSLEXIA_RULES}
   .odv-slide {
     background: #ffffff;
     color: #000000;
-    box-shadow: none;
+    box-shadow: none !important;
     margin: 0;
-    border: none;
-    border-radius: 0;
+    border: none !important;
+    outline: none !important;
+    border-radius: 0 !important;
     break-after: page;
     page-break-after: always;
   }

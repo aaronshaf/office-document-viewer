@@ -5199,8 +5199,26 @@ button[data-integrity-grade='degraded'] .integrityDot {
     background: none;
   }
 
-  .stage {
-    box-shadow: none;
+  .zoomFrame {
+    zoom: 1 !important;
+  }
+
+  .stage,
+  .stage :global(.odv-page),
+  .stage :global(.odv-pdf-page),
+  .stage :global(.odv-slide) {
+    box-shadow: none !important;
+    border: none !important;
+    outline: none !important;
+    border-radius: 0 !important;
+  }
+
+  .stage :global(.odv-mode-page-sheet),
+  .stage :global(.odv-mode-paginated),
+  .stage :global(.odv-mode-reflow) {
+    padding: 0 !important;
+    gap: 0 !important;
+    background: #ffffff !important;
   }
 
   .statusBar,

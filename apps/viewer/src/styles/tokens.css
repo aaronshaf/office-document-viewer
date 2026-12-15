@@ -505,9 +505,13 @@ p {
     display: none !important;
   }
 
+  :root,
   html,
   html[data-theme],
   body {
+    --shadow-page: none;
+    --shadow-sheet: none;
+    --shadow-floating: none;
     background: #ffffff;
     color: #000000;
   }

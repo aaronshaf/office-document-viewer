@@ -357,5 +357,21 @@ test.describe('PDF showcase', () => {
     expect(savedText.startsWith('%PDF-1.7')).toBe(true);
     expect(savedText).toContain('(Quarterly Review 2026)');
     expect(savedText).toContain('/AS /Yes');
+
+    // Print media strips page box-shadows, borders, and outlines so sheets print borderless.
+    await page.emulateMedia({ media: 'print' });
+    const printStyles = await stage.locator('.odv-pdf-page').first().evaluate((el) => {
+      const cs = window.getComputedStyle(el);
+      return {
+        boxShadow: cs.boxShadow,
+        borderTopStyle: cs.borderTopStyle,
+        outlineStyle: cs.outlineStyle,
+      };
+    });
+    expect(printStyles).toEqual({
+      boxShadow: 'none',
+      borderTopStyle: 'none',
+      outlineStyle: 'none',
+    });
   });
 });
