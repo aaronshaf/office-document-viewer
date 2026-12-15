@@ -271,6 +271,13 @@ export interface RubyNode {
 
 export type ChartKind = 'column' | 'bar' | 'line' | 'pie' | 'doughnut' | 'area' | 'scatter' | 'radar' | 'bubble';
 
+/** DrawingML run styling from chart `c:txPr` (title, axes, legend). */
+export interface ChartTextStyle {
+  readonly fontSizePt?: number;
+  readonly bold?: boolean;
+  readonly color?: string;
+}
+
 export interface ChartSeries {
   readonly name: string;
   readonly values: readonly number[];
@@ -336,6 +343,18 @@ export interface ChartNode {
   readonly borderColor?: string;
   /** Chart area border stroke width in points (`c:chartSpace/c:spPr/a:ln/@w`). */
   readonly borderWidthPt?: number;
+  /** Bar/column gap width (`c:gapWidth`, §21.2.2.75): percent of single bar width, default `150`, range `0..500`. */
+  readonly gapWidth?: number;
+  /** Bar/column series overlap (`c:overlap`, §21.2.2.131): percent, default clustered `0` / stacked `100`, range `-100..100`. */
+  readonly overlap?: number;
+  /** Chart title `c:txPr` styling (applies to synthesized auto-title text too). */
+  readonly titleStyle?: ChartTextStyle;
+  /** Category axis tick label `c:catAx/c:txPr` styling. */
+  readonly categoryAxisLabelStyle?: ChartTextStyle;
+  /** Value axis tick label `c:valAx/c:txPr` styling. */
+  readonly valueAxisLabelStyle?: ChartTextStyle;
+  /** Legend `c:legend/c:txPr` styling. */
+  readonly legendLabelStyle?: ChartTextStyle;
 }
 
 export type InlineNode =
@@ -402,6 +421,10 @@ export interface ParagraphStyle {
   readonly wordWrap?: boolean;
   /** `w:suppressLineNumbers` (§17.3.1.38): omit margin line numbers on this paragraph even when section line numbering is active. */
   readonly suppressLineNumbers?: boolean;
+  /** ECMA-376 §17.3.1.29 `w:pPr/w:rPr`: resolved paragraph-mark font size in pt for empty paragraphs (`children.length === 0`). */
+  readonly emptyLineFontSizePt?: number;
+  /** ECMA-376 §17.3.1.29 `w:pPr/w:rPr`: resolved paragraph-mark font family for empty paragraphs (`children.length === 0`). */
+  readonly emptyLineFontFamily?: string;
 }
 
 export interface ListItemMeta {

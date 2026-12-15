@@ -147,17 +147,15 @@ interface DraftPage {
 
 const PAGE_GEOMETRY_EPS_PT = 0.5;
 
-function pageGeometryMatches(a: PageSetup, b: PageSetup): boolean {
+/**
+ * Whether two sections share one physical sheet. ECMA-376 Part 1 §17.6.22 (`w:type=continuous`)
+ * says the section begins on the same page as the previous one with no geometry exception; only a
+ * change of sheet (§17.6.13 `w:pgSz` width, height or orientation) forces a new physical page.
+ * Margin-only changes (§17.6.11) take effect inside the continued page, so they do not split it.
+ */
+function sheetGeometryMatches(a: PageSetup, b: PageSetup): boolean {
   const m = (x: number, y: number) => Math.abs(x - y) <= PAGE_GEOMETRY_EPS_PT;
-  return (
-    m(a.widthPt, b.widthPt) &&
-    m(a.heightPt, b.heightPt) &&
-    a.orientation === b.orientation &&
-    m(a.marginsPt.top, b.marginsPt.top) &&
-    m(a.marginsPt.right, b.marginsPt.right) &&
-    m(a.marginsPt.bottom, b.marginsPt.bottom) &&
-    m(a.marginsPt.left, b.marginsPt.left)
-  );
+  return m(a.widthPt, b.widthPt) && m(a.heightPt, b.heightPt) && a.orientation === b.orientation;
 }
 
 interface ColumnLayout {
@@ -431,11 +429,13 @@ function measureUsedOnPage(
     return h;
   };
   const fnCache = new Map<string, number>();
+  const fnWidth = layout.cols > 1 ? layout.colWidth : layout.contentW;
+  const fnScale = layout.cols > 1 ? layout.verticalScale : 1;
   const fnH = (id: string): number => {
     let h = fnCache.get(id);
     if (h === undefined) {
       const entry = doc.footnotes[id];
-      // Footnotes span full page content width (`layout.contentW`), even in multi-column sections.
+      // Multi-column sections lay out footnotes at column width (occupying 1/cols of total column flow).
       h =
         entry === undefined
           ? 0
@@ -444,9 +444,9 @@ function measureUsedOnPage(
                 acc +
                 (b.kind === 'pageBreak'
                   ? 0
-                  : sane(measure.measureBlockHeightPt(b, layout.contentW, fnLineHeightCtx))),
+                  : sane(measure.measureBlockHeightPt(b, fnWidth, fnLineHeightCtx))),
               0,
-            );
+            ) * fnScale;
       fnCache.set(id, h);
     }
     return h;
@@ -461,7 +461,7 @@ function measureUsedOnPage(
     collectBlockFootnotes(block, refs);
     for (const id of refs) {
       if (fnIds.includes(id) || doc.footnotes[id] === undefined) continue;
-      if (fnIds.length === 0) fnUsed += FOOTNOTE_SEPARATOR_HEIGHT_PT;
+      if (fnIds.length === 0) fnUsed += FOOTNOTE_SEPARATOR_HEIGHT_PT * fnScale;
       fnIds.push(id);
       fnUsed += fnH(id);
     }
@@ -490,7 +490,7 @@ function canContinuousContinue(
   ) {
     return false;
   }
-  return pageGeometryMatches(last.pageSetup, section.pageSetup);
+  return sheetGeometryMatches(last.pageSetup, section.pageSetup);
 }
 
 function tryContinuousContinuation(
@@ -588,11 +588,13 @@ function paginateSection(
     return h;
   };
   const fnCache = new Map<string, number>();
+  const fnWidth = layout.cols > 1 ? layout.colWidth : layout.contentW;
+  const fnScale = layout.cols > 1 ? layout.verticalScale : 1;
   const fnH = (id: string): number => {
     let h = fnCache.get(id);
     if (h === undefined) {
       const entry = doc.footnotes[id];
-      // Footnotes always span full page content width (`layout.contentW`), not column width.
+      // Multi-column sections lay out footnotes at column width (occupying 1/cols of column flow height).
       h =
         entry === undefined
           ? 0
@@ -601,9 +603,9 @@ function paginateSection(
                 acc +
                 (b.kind === 'pageBreak'
                   ? 0
-                  : sane(measure.measureBlockHeightPt(b, layout.contentW, fnLineHeightCtx))),
+                  : sane(measure.measureBlockHeightPt(b, fnWidth, fnLineHeightCtx))),
               0,
-            );
+            ) * fnScale;
       fnCache.set(id, h);
     }
     return h;
@@ -611,6 +613,7 @@ function paginateSection(
 
   let blocks: BlockNode[] = [];
   let used = continuation?.used ?? 0;
+  let precedingSlicesHeightPt = continuation?.used ?? 0;
   let fnUsed = continuation?.fnUsed ?? 0;
   let fnIds: string[] = continuation ? [...continuation.fnIds] : [];
   let fnSlicesMap = new Map<string, readonly BlockNode[]>();
@@ -661,7 +664,10 @@ function paginateSection(
       fnIds.length > 0 &&
       continuationPages < MAX_FOOTNOTE_CONTINUATION_PAGES
     ) {
-      let remainingBudget = Math.max(0, contentH - used - FOOTNOTE_SEPARATOR_HEIGHT_PT);
+      let remainingBudget = Math.max(
+        0,
+        (contentH - used) / fnScale - FOOTNOTE_SEPARATOR_HEIGHT_PT,
+      );
       const keptIds: string[] = [];
       const nextSlices = new Map<string, readonly BlockNode[]>();
       const nextContinuedSet = new Set<string>();
@@ -682,7 +688,7 @@ function paginateSection(
           });
           continue;
         }
-        const fullH = measureFootnoteBlocksHeight(noteBlocks, measure, layout.contentW, fnLineHeightCtx);
+        const fullH = measureFootnoteBlocksHeight(noteBlocks, measure, fnWidth, fnLineHeightCtx);
         if (fullH <= remainingBudget) {
           keptIds.push(id);
           remainingBudget -= fullH;
@@ -695,7 +701,7 @@ function paginateSection(
             noteBlocks,
             remainingBudget,
             measure,
-            layout.contentW,
+            fnWidth,
             mustMakeProgress,
             fnLineHeightCtx,
           );
@@ -727,13 +733,76 @@ function paginateSection(
       }
     }
 
+    // Compute Column-1 footnote split boundary for multi-column slices owning footnotes.
+    if (layout.cols > 1 && emittedFnIds.length > 0 && mergedSlices.length > 0) {
+      const lastIdx = mergedSlices.length - 1;
+      const lastSlice = mergedSlices[lastIdx]!;
+      if (lastSlice.pageSetup.columns > 1 && lastSlice.blocks.length > 1) {
+        let rawColFnH = FOOTNOTE_SEPARATOR_HEIGHT_PT;
+        for (const id of emittedFnIds) {
+          const noteBlocks = emittedSlices.get(id) ?? doc.footnotes[id]?.blocks ?? [];
+          rawColFnH += measureFootnoteBlocksHeight(noteBlocks, measure, layout.colWidth, fnLineHeightCtx);
+        }
+        const remainingColH = Math.max(MIN_CONTENT_HEIGHT_PT, contentH - precedingSlicesHeightPt);
+        const col1Budget = Math.max(0, remainingColH - rawColFnH);
+        let col1Used = 0;
+        let colPrevPara: ParagraphBlock | null = null;
+        let splitIdx = 0;
+        const blockColHeights: number[] = [];
+        for (let i = 0; i < lastSlice.blocks.length; i++) {
+          const b = lastSlice.blocks[i]!;
+          let bh =
+            b.kind === 'pageBreak'
+              ? 0
+              : sane(measure.measureBlockHeightPt(b, layout.colWidth, fnLineHeightCtx));
+          if (b.kind === 'paragraph') {
+            bh = Math.max(0, bh - adjacentParagraphSpacingReductionPt(colPrevPara, b));
+            colPrevPara = b;
+          } else {
+            colPrevPara = null;
+          }
+          blockColHeights.push(bh);
+        }
+        for (let i = 0; i < lastSlice.blocks.length; i++) {
+          const b = lastSlice.blocks[i]!;
+          // Honor keepNext chains at the Column 1 / Column 2 boundary.
+          let chainH = blockColHeights[i]!;
+          let chainEnd = i;
+          if (b.kind === 'paragraph' && b.pagination.keepNext === true) {
+            while (
+              chainEnd + 1 < lastSlice.blocks.length &&
+              lastSlice.blocks[chainEnd]!.kind === 'paragraph' &&
+              (lastSlice.blocks[chainEnd] as ParagraphBlock).pagination.keepNext === true
+            ) {
+              chainEnd++;
+              chainH += blockColHeights[chainEnd]!;
+            }
+          }
+          if (col1Used + chainH <= col1Budget + 0.5) {
+            col1Used += blockColHeights[i]!;
+            splitIdx = i + 1;
+          } else {
+            break;
+          }
+        }
+        if (splitIdx > 0 && splitIdx < lastSlice.blocks.length) {
+          mergedSlices[lastIdx] = {
+            ...lastSlice,
+            columnFootnoteSplitIndex: splitIdx,
+          };
+        }
+      }
+    }
+
     const pageNumber = sharedPageNumber ?? numbering.next++;
     if (sharedPageNumber !== undefined) {
       numbering.next = Math.max(numbering.next, pageNumber + 1);
       sharedPageNumber = undefined;
     }
     const slicesOut: PaginatedSectionSlice[] | undefined =
-      mergedSlices.length > 1 ? mergedSlices : undefined;
+      mergedSlices.length > 1 || mergedSlices.some((s) => s.columnFootnoteSplitIndex !== undefined)
+        ? mergedSlices
+        : undefined;
     const fnPos = primaryPageSetup.footnotePosition ?? section.pageSetup.footnotePosition;
     const fnMarkers = buildPerPageFootnoteMarkers(emittedFnIds, primaryPageSetup, customMarkedIds);
     const footnoteSlicesOut =
@@ -759,6 +828,7 @@ function paginateSection(
     mergedSlices = [];
     blocks = [];
     used = 0;
+    precedingSlicesHeightPt = 0;
     fnUsed = 0;
     fnIds = [];
     fnSlicesMap = new Map();
@@ -768,9 +838,10 @@ function paginateSection(
         fnIds.push(item.id);
         fnSlicesMap.set(item.id, item.blocks);
         if (item.isContinuation) fnContinuedSet.add(item.id);
-        fnUsed += measureFootnoteBlocksHeight(item.blocks, measure, layout.contentW, fnLineHeightCtx);
+        fnUsed +=
+          measureFootnoteBlocksHeight(item.blocks, measure, fnWidth, fnLineHeightCtx) * fnScale;
       }
-      if (fnIds.length > 0) fnUsed += FOOTNOTE_SEPARATOR_HEIGHT_PT;
+      if (fnIds.length > 0) fnUsed += FOOTNOTE_SEPARATOR_HEIGHT_PT * fnScale;
       pendingContinuedFootnotes = [];
     }
     primarySectionId = section.id;
@@ -788,7 +859,7 @@ function paginateSection(
       ids.push(id);
       height += fnH(id);
     }
-    height += footnoteSeparatorOverhead(known.size, ids.length);
+    height += footnoteSeparatorOverhead(known.size, ids.length) * fnScale;
     return { ids, height };
   };
 
@@ -800,9 +871,11 @@ function paginateSection(
   ): number => {
     if (block.kind !== 'paragraph') return 0;
     const red =
-      atTop && suppressTop
-        ? topOfPageSpaceBeforeReductionPt(block, true)
-        : adjacentParagraphSpacingReductionPt(prev, block);
+      atTop && out.length === 0 && continuation === null
+        ? (block.style.spaceBeforePt ?? 0)
+        : atTop && suppressTop
+          ? topOfPageSpaceBeforeReductionPt(block, true)
+          : adjacentParagraphSpacingReductionPt(prev, block);
     return red * layout.verticalScale;
   };
 

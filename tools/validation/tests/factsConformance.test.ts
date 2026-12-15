@@ -24,7 +24,7 @@ describe('office-format-facts: vendored snapshot integrity', () => {
     const onDisk = discoverSuiteFiles();
     expect(onDisk).toEqual([...SUITE_FILES].sort());
     const suites = loadConformanceSuites();
-    expect(suites.length).toBeGreaterThanOrEqual(44);
+    expect(suites.length).toBeGreaterThanOrEqual(45);
   });
 });
 

@@ -53,6 +53,8 @@ export interface ParaLayer {
   readonly set: Mut<ParagraphStyle>;
   readonly clearBackground: boolean;
   readonly pagination: Mut<ParagraphPaginationHints>;
+  /** `fo:break-after="page"` — not an IR pagination field; the ODT parser emits a following page break. */
+  readonly breakAfterPage?: boolean;
 }
 
 export interface CellLayer {
@@ -199,7 +201,13 @@ function mergePara(a: ParaLayer, b: ParaLayer): ParaLayer {
   } else if (b.set.backgroundColor !== undefined) {
     clearBackground = false;
   }
-  return { set, clearBackground, pagination: { ...a.pagination, ...b.pagination } };
+  const breakAfterPage = b.breakAfterPage !== undefined ? b.breakAfterPage : a.breakAfterPage;
+  return {
+    set,
+    clearBackground,
+    pagination: { ...a.pagination, ...b.pagination },
+    ...(breakAfterPage === true ? { breakAfterPage: true } : {}),
+  };
 }
 
 function mergeCell(a: CellLayer, b: CellLayer): CellLayer {
@@ -240,7 +248,9 @@ export function mergeProps(a: OdfStyleProps, b: OdfStyleProps): OdfStyleProps {
   const rowKeepTogether = b.rowKeepTogether ?? a.rowKeepTogether;
   const tableWidthPt = b.tableWidthPt ?? a.tableWidthPt;
   const listStyleName = b.listStyleName ?? a.listStyleName;
-  const masterPageName = b.masterPageName ?? a.masterPageName;
+  // Empty `style:master-page-name=""` clears an inherited master (common named-style pattern).
+  const masterPageName =
+    b.masterPageName !== undefined ? (b.masterPageName === '' ? undefined : b.masterPageName) : a.masterPageName;
   const tabStopDistancePt = b.tabStopDistancePt ?? a.tabStopDistancePt;
   const graphic = mergeGraphic(a.graphic, b.graphic);
   return {
@@ -647,6 +657,10 @@ function parseParaProps(el: XmlElement, fontSizePt?: number): ParaLayer {
   if (keepTogether !== undefined) pagination.keepLines = keepTogether === 'always';
   const breakBefore = fo(el, 'break-before');
   if (breakBefore !== undefined) pagination.pageBreakBefore = breakBefore === 'page';
+  const breakAfter = fo(el, 'break-after');
+  let breakAfterPage: boolean | undefined;
+  if (breakAfter === 'page') breakAfterPage = true;
+  else if (breakAfter !== undefined) breakAfterPage = false;
   const widows = fo(el, 'widows');
   const orphans = fo(el, 'orphans');
   if (widows !== undefined || orphans !== undefined) {
@@ -659,7 +673,7 @@ function parseParaProps(el: XmlElement, fontSizePt?: number): ParaLayer {
     if (Number.isFinite(w) && w >= 1) pagination.widows = Math.min(16, w);
   }
 
-  return { set, clearBackground, pagination };
+  return { set, clearBackground, pagination, ...(breakAfterPage !== undefined ? { breakAfterPage } : {}) };
 }
 
 function parseCellProps(el: XmlElement): CellLayer {
@@ -816,7 +830,7 @@ function propsFromStyleElement(
     ...(keep !== undefined ? { rowKeepTogether: keep === 'always' } : {}),
     ...(tableWidthPt !== undefined ? { tableWidthPt } : {}),
     ...(listStyleName !== undefined && listStyleName !== '' ? { listStyleName } : {}),
-    ...(masterPageName !== undefined && masterPageName !== '' ? { masterPageName } : {}),
+    ...(masterPageName !== undefined ? { masterPageName } : {}),
     ...(tabStopDistancePt !== undefined && tabStopDistancePt > 0 ? { tabStopDistancePt } : {}),
   };
   return props;

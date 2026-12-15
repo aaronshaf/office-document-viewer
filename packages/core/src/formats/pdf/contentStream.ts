@@ -56,8 +56,43 @@ export interface InterpretShared {
   readonly imageIds: Map<number, string | null>;
 }
 
+interface ClipRect {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
+function intersectClipRect(a: ClipRect | undefined, b: ClipRect): ClipRect {
+  if (a === undefined) return b;
+  return {
+    x0: Math.max(a.x0, b.x0),
+    y0: Math.max(a.y0, b.y0),
+    x1: Math.min(a.x1, b.x1),
+    y1: Math.min(a.y1, b.y1),
+  };
+}
+
+function isAxisAlignedRect(xs: readonly number[], ys: readonly number[]): ClipRect | undefined {
+  if (xs.length < 4 || ys.length < 4) return undefined;
+  const x0 = Math.min(...xs);
+  const x1 = Math.max(...xs);
+  const y0 = Math.min(...ys);
+  const y1 = Math.max(...ys);
+  if (x1 - x0 < 1e-4 || y1 - y0 < 1e-4) return undefined;
+  for (let i = 0; i < xs.length; i += 1) {
+    const x = xs[i] as number;
+    const y = ys[i] as number;
+    if ((Math.abs(x - x0) > 1e-2 && Math.abs(x - x1) > 1e-2) || (Math.abs(y - y0) > 1e-2 && Math.abs(y - y1) > 1e-2)) {
+      return undefined;
+    }
+  }
+  return { x0, y0, x1, y1 };
+}
+
 interface GState {
   ctm: Matrix;
+  clipRect?: ClipRect;
   fillCs: ColorSpace;
   strokeCs: ColorSpace;
   fill: string;
@@ -143,6 +178,10 @@ export class ContentInterpreter {
   private tm: Matrix = [1, 0, 0, 1, 0, 0];
   private tlm: Matrix = [1, 0, 0, 1, 0, 0];
   private path: string[] = [];
+  private pathXs: number[] = [];
+  private pathYs: number[] = [];
+  private pathHasCurve = false;
+  private pendingClip: 'nonzero' | 'evenodd' | null = null;
   private segs = 0;
   private cx = 0;
   private cy = 0;
@@ -300,7 +339,13 @@ export class ContentInterpreter {
         if (isName(nm)) this.applyExtGState(this.shared.reader.dict(this.resource(resources, 'ExtGState', nm.v)));
         return;
       }
-      case 'ri': case 'i': case 'MP': case 'DP': case 'BX': case 'EX': case 'd0': case 'd1': case 'W': case 'W*':
+      case 'ri': case 'i': case 'MP': case 'DP': case 'BX': case 'EX': case 'd0': case 'd1':
+        return;
+      case 'W':
+        this.pendingClip = 'nonzero';
+        return;
+      case 'W*':
+        this.pendingClip = 'evenodd';
         return;
 
       // path construction
@@ -331,7 +376,11 @@ export class ContentInterpreter {
       case 'B*': this.paint(true, true, true, false); return;
       case 'b': this.closePath(); this.paint(true, true, false, false); return;
       case 'b*': this.closePath(); this.paint(true, true, true, false); return;
-      case 'n': this.path = []; this.segs = 0; return;
+      case 'n': {
+        this.applyPendingClip(this.pathXs, this.pathYs, this.pathHasCurve);
+        this.resetPath();
+        return;
+      }
       case 'sh': this.warnOnce('PDF_SHADING_UNSUPPORTED', 'Shading fills (sh) are not rendered', 'info'); return;
 
       // colour
@@ -482,9 +531,29 @@ export class ContentInterpreter {
 
   // ------------------------------------------------------------ paths
 
+  private resetPath(): void {
+    this.path = [];
+    this.pathXs = [];
+    this.pathYs = [];
+    this.pathHasCurve = false;
+    this.segs = 0;
+  }
+
+  private applyPendingClip(xs: readonly number[], ys: readonly number[], hasCurve: boolean): void {
+    if (this.pendingClip === null) return;
+    this.pendingClip = null;
+    if (hasCurve) return;
+    const rect = isAxisAlignedRect(xs, ys);
+    if (rect !== undefined) {
+      this.gs.clipRect = intersectClipRect(this.gs.clipRect, rect);
+    }
+  }
+
   private moveTo(x: number, y: number): void {
     const [dx, dy] = this.pt(x, y);
     this.path.push(`M${f(dx)} ${f(dy)}`);
+    this.pathXs.push(dx);
+    this.pathYs.push(dy);
     this.cx = x; this.cy = y; this.sx = x; this.sy = y;
     this.segs += 1;
   }
@@ -492,6 +561,8 @@ export class ContentInterpreter {
     if (this.path.length === 0) { this.moveTo(x, y); return; }
     const [dx, dy] = this.pt(x, y);
     this.path.push(`L${f(dx)} ${f(dy)}`);
+    this.pathXs.push(dx);
+    this.pathYs.push(dy);
     this.cx = x; this.cy = y;
     this.segs += 1;
   }
@@ -501,6 +572,9 @@ export class ContentInterpreter {
     const [c, d] = this.pt(x2, y2);
     const [e, g] = this.pt(x3, y3);
     this.path.push(`C${f(a)} ${f(b)} ${f(c)} ${f(d)} ${f(e)} ${f(g)}`);
+    this.pathXs.push(a, c, e);
+    this.pathYs.push(b, d, g);
+    this.pathHasCurve = true;
     this.cx = x3; this.cy = y3;
     this.segs += 1;
   }
@@ -511,37 +585,67 @@ export class ContentInterpreter {
   }
 
   private paint(fill: boolean, stroke: boolean, evenOdd: boolean, _clip: boolean): void {
-    const d = this.path.join('');
+    let d = this.path.join('');
     const segs = this.segs;
-    this.path = [];
-    this.segs = 0;
-    if (d === '' || segs > MAX_PATH_SEGMENTS) return;
-    if (this.out.paths.length >= MAX_PATHS) {
-      this.warnOnce('PDF_PATH_LIMIT', 'Path count limit reached; further paths ignored');
-      return;
-    }
-    const g = this.gs;
-    const scale = Math.sqrt(det(g.ctm));
-    const oc = this.currentOc();
-    const op: PdfPathOp = {
-      d,
-      ...(fill ? { fill: g.fill, fillRule: evenOdd ? 'evenodd' as const : 'nonzero' as const } : {}),
-      ...(stroke
-        ? {
-            stroke: g.stroke,
-            strokeWidthPt: Math.round(g.lineWidth * scale * 1000) / 1000,
-            lineCap: lineCapName(g.cap),
-            lineJoin: lineJoinName(g.join),
-            miterLimit: g.miter,
-            ...(g.dash.length > 0 ? { dashArray: g.dash.map((v) => Math.round(v * scale * 1000) / 1000) } : {}),
+    const xs = this.pathXs;
+    const ys = this.pathYs;
+    const hasCurve = this.pathHasCurve;
+    const clip = this.gs.clipRect;
+    this.resetPath();
+    try {
+      if (d === '' || segs > MAX_PATH_SEGMENTS) return;
+      if (this.out.paths.length >= MAX_PATHS) {
+        this.warnOnce('PDF_PATH_LIMIT', 'Path count limit reached; further paths ignored');
+        return;
+      }
+      const g = this.gs;
+      const scale = Math.sqrt(det(g.ctm));
+      if (clip !== undefined && xs.length > 0) {
+        const pad = stroke ? (g.lineWidth * scale) / 2 : 0;
+        const minX = Math.min(...xs) - pad;
+        const maxX = Math.max(...xs) + pad;
+        const minY = Math.min(...ys) - pad;
+        const maxY = Math.max(...ys) + pad;
+        if (maxX < clip.x0 - 1e-3 || minX > clip.x1 + 1e-3 || maxY < clip.y0 - 1e-3 || minY > clip.y1 + 1e-3) {
+          return;
+        }
+        if (!hasCurve && fill && !stroke) {
+          const rect = isAxisAlignedRect(xs, ys);
+          if (rect !== undefined) {
+            const cx0 = Math.max(rect.x0, clip.x0);
+            const cy0 = Math.max(rect.y0, clip.y0);
+            const cx1 = Math.min(rect.x1, clip.x1);
+            const cy1 = Math.min(rect.y1, clip.y1);
+            if (cx1 <= cx0 + 1e-4 || cy1 <= cy0 + 1e-4) return;
+            if (cx0 !== rect.x0 || cy0 !== rect.y0 || cx1 !== rect.x1 || cy1 !== rect.y1) {
+              d = `M${f(cx0)} ${f(cy0)}L${f(cx1)} ${f(cy0)}L${f(cx1)} ${f(cy1)}L${f(cx0)} ${f(cy1)}Z`;
+            }
           }
-        : {}),
-      ...(fill && g.ca < 1 ? { fillOpacity: g.ca } : {}),
-      ...(stroke && g.CA < 1 ? { strokeOpacity: g.CA } : {}),
-      ...(g.bm !== 'Normal' ? { blendMode: g.bm } : {}),
-      ...(oc.id !== undefined ? { ocgId: oc.id } : {}),
-    };
-    this.out.paths.push(op);
+        }
+      }
+      const oc = this.currentOc();
+      const op: PdfPathOp = {
+        d,
+        ...(fill ? { fill: g.fill, fillRule: evenOdd ? 'evenodd' as const : 'nonzero' as const } : {}),
+        ...(stroke
+          ? {
+              stroke: g.stroke,
+              strokeWidthPt: Math.round(g.lineWidth * scale * 1000) / 1000,
+              lineCap: lineCapName(g.cap),
+              lineJoin: lineJoinName(g.join),
+              miterLimit: g.miter,
+              ...(g.dash.length > 0 ? { dashArray: g.dash.map((v) => Math.round(v * scale * 1000) / 1000) } : {}),
+            }
+          : {}),
+        ...(fill && g.ca < 1 ? { fillOpacity: g.ca } : {}),
+        ...(stroke && g.CA < 1 ? { strokeOpacity: g.CA } : {}),
+        ...(g.bm !== 'Normal' ? { blendMode: g.bm } : {}),
+        ...(oc.id !== undefined ? { ocgId: oc.id } : {}),
+      };
+      this.out.paths.push(op);
+    } finally {
+      this.applyPendingClip(xs, ys, hasCurve);
+    }
   }
 
   // ------------------------------------------------------------ text
@@ -707,6 +811,19 @@ export class ContentInterpreter {
     this.stack = [];
     const matrix = reader.numbers(form.dict.m.get('Matrix'));
     if (matrix.length === 6) this.gs.ctm = multiplyMatrix(matrix as unknown as Matrix, this.gs.ctm);
+    const bbox = reader.numbers(form.dict.m.get('BBox'));
+    if (bbox.length === 4) {
+      const [bx0, by0, bx1, by1] = bbox as [number, number, number, number];
+      const corners = [this.pt(bx0, by0), this.pt(bx1, by0), this.pt(bx0, by1), this.pt(bx1, by1)];
+      const bxs = corners.map((c) => c[0]);
+      const bys = corners.map((c) => c[1]);
+      this.gs.clipRect = intersectClipRect(this.gs.clipRect, {
+        x0: Math.min(...bxs),
+        y0: Math.min(...bys),
+        x1: Math.max(...bxs),
+        y1: Math.max(...bys),
+      });
+    }
     const res = reader.dict(form.dict.m.get('Resources')) ?? parentResources;
     try {
       this.run(reader.decoded(form), res, depth + 1);

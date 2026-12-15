@@ -84,42 +84,67 @@ function headerFooterHasVisibleContent(blocks: readonly BlockNode[]): boolean {
   return false;
 }
 
+function headerFooterParagraphSimple(block: Extract<BlockNode, { kind: 'paragraph' }>): 'empty' | 'simple' | 'complex' {
+  let hasContent = false;
+  for (const child of block.children) {
+    if (child.kind === 'image' || child.kind === 'chart') {
+      return 'complex';
+    }
+    if (child.kind === 'text') {
+      if (child.text.trim() !== '') {
+        hasContent = true;
+      }
+    } else {
+      hasContent = true;
+    }
+  }
+  return hasContent ? 'simple' : 'empty';
+}
+
 /**
- * ECMA-376 Part 1 §17.6.11 (`w:pgMar`): headers and footers fit inside the top/bottom margin
- * band (measured from physical page edges) when their simple text content fits within
- * `marginPt - edgeDistancePt`. Multi-block / table / image letterheads stay in flow so they
- * grow the margin downward rather than colliding with body text.
+ * ECMA-376 Part 1 §17.6.11 (`w:pgMar`): headers and footers live inside the top/bottom margin
+ * band (measured from physical page edges) when their content fits within
+ * `marginPt - edgeDistancePt`. Supports both simple paragraphs and compact 1-2 row text-only
+ * header/footer layout tables (standard page-number + rule headers). Multi-row / image
+ * letterheads stay in flow so they grow the margin downward rather than colliding with body text.
  */
 function headerFooterFitsMarginBand(blocks: readonly BlockNode[] | undefined, availablePt: number): boolean {
   if (blocks === undefined || blocks.length === 0 || availablePt < 16) {
     return false;
   }
-  let nonEmptyParas = 0;
+  let nonEmptyUnits = 0;
   for (const block of blocks) {
-    if (block.kind !== 'paragraph') {
+    if (block.kind === 'paragraph') {
+      const kind = headerFooterParagraphSimple(block);
+      if (kind === 'complex') return false;
+      if (kind === 'simple') {
+        nonEmptyUnits += 1;
+        if (nonEmptyUnits > 2) return false;
+      }
+    } else if (block.kind === 'table') {
+      if (block.rows.length === 0 || block.rows.length > 2) return false;
+      let maxCellUnits = 0;
+      for (const row of block.rows) {
+        let rowUnits = 0;
+        for (const cell of row.cells) {
+          let cellUnits = 0;
+          for (const cb of cell.blocks) {
+            if (cb.kind !== 'paragraph') return false;
+            const kind = headerFooterParagraphSimple(cb);
+            if (kind === 'complex') return false;
+            if (kind === 'simple') cellUnits += 1;
+          }
+          rowUnits = Math.max(rowUnits, Math.max(1, cellUnits));
+        }
+        maxCellUnits += rowUnits;
+      }
+      nonEmptyUnits += maxCellUnits;
+      if (nonEmptyUnits > 2) return false;
+    } else {
       return false;
     }
-    let hasContent = false;
-    for (const child of block.children) {
-      if (child.kind === 'image' || child.kind === 'chart') {
-        return false;
-      }
-      if (child.kind === 'text') {
-        if (child.text.trim() !== '') {
-          hasContent = true;
-        }
-      } else {
-        hasContent = true;
-      }
-    }
-    if (hasContent) {
-      nonEmptyParas += 1;
-      if (nonEmptyParas > 2) {
-        return false;
-      }
-    }
   }
-  return nonEmptyParas > 0;
+  return nonEmptyUnits > 0;
 }
 
 function renderHeaderFooter(
@@ -616,10 +641,45 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
             : page.pageSetup.verticalAlign === 'both'
               ? 'display: flex; flex-direction: column; justify-content: space-between; flex: 1 0 auto'
               : '';
+      const footnotePosition: 'pageBottom' | 'beneathText' =
+        page.footnotePosition ??
+        page.pageSetup.footnotePosition ??
+        sourceSection?.pageSetup.footnotePosition ??
+        'pageBottom';
+      const footnotesHtml = renderPageFootnotes(page.footnoteIds, footnotes, pageCtx, {
+        position: footnotePosition,
+        documentMarkers,
+        pageMarkers: page.footnoteMarkers,
+        page,
+      });
+      const colFnSliceIdx =
+        footnotesHtml !== '' && page.slices !== undefined
+          ? page.slices.findIndex(
+              (s) => s.columnFootnoteSplitIndex !== undefined && s.pageSetup.columns > 1,
+            )
+          : -1;
       const bodyContentHtml = withBodyLineNumbers(ctx, () =>
         page.slices !== undefined && page.slices.length > 0
           ? page.slices
-              .map((slice) => {
+              .map((slice, idx) => {
+                if (idx === colFnSliceIdx && slice.columnFootnoteSplitIndex !== undefined) {
+                  const cols = Math.max(2, Math.floor(slice.pageSetup.columns));
+                  const gapPt = slice.pageSetup.columnGapPt ?? 24;
+                  const splitAt = slice.columnFootnoteSplitIndex;
+                  const col1Body = renderBlocks(slice.blocks.slice(0, splitAt), pageCtx);
+                  const restBody = renderBlocks(slice.blocks.slice(splitAt), pageCtx);
+                  const gapStr = `${Number(gapPt.toFixed(2))}pt`;
+                  const gridStyle = `grid-template-columns: repeat(${cols}, minmax(0, 1fr)); column-gap: ${gapStr}`;
+                  const restStyle =
+                    cols > 2
+                      ? ` style="grid-column: 2 / -1; column-count: ${cols - 1}; column-gap: ${gapStr}"`
+                      : '';
+                  const colFootnotes = footnotesHtml.replace(
+                    'class="odv-footnotes"',
+                    'class="odv-footnotes odv-footnotes-col"',
+                  );
+                  return `<div class="odv-section-body odv-multicol-fn-grid"${styleAttr(cssDeclToRecord(gridStyle))}><div class="odv-multicol-fn-col1"><div class="odv-multicol-fn-col1-body">${col1Body}</div>${colFootnotes}</div><div class="odv-multicol-fn-rest"${restStyle}>${restBody}</div></div>`;
+                }
                 const sliceColumns = sectionColumnsStyle(slice.pageSetup);
                 const sliceBody = renderBlocks(slice.blocks, pageCtx);
                 return `<div class="odv-section-body"${styleAttr(cssDeclToRecord(sliceColumns))}>${sliceBody}</div>`;
@@ -632,24 +692,14 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
             })(),
       );
       const bodyWrapper = `<div class="odv-page-body"${bodyAlignCss ? styleAttr(cssDeclToRecord(bodyAlignCss)) : ''}>${bodyContentHtml}</div>`;
-      const footnotePosition: 'pageBottom' | 'beneathText' =
-        page.footnotePosition ??
-        page.pageSetup.footnotePosition ??
-        sourceSection?.pageSetup.footnotePosition ??
-        'pageBottom';
-      const footnotesHtml = renderPageFootnotes(page.footnoteIds, footnotes, pageCtx, {
-        position: footnotePosition,
-        documentMarkers,
-        pageMarkers: page.footnoteMarkers,
-        page,
-      });
+      const pageFootnotesHtml = colFnSliceIdx >= 0 ? '' : footnotesHtml;
       const sectionIndex = sectionIndexMap.get(page.sectionId);
       const sectionIndexAttr = sectionIndex !== undefined ? ` data-section-index="${sectionIndex}"` : '';
       const bandAttrs =
         (hdrBand ? ' data-hdr-band="true"' : '') + (ftrBand ? ' data-ftr-band="true"' : '');
       const pageHtml = `<div class="odv-page" role="region" data-page-number="${page.pageNumber}" data-total-pages="${page.totalPages}"${sectionIndexAttr}${bandAttrs} aria-label="Page ${page.pageNumber} of ${page.totalPages}"${styleAttr(
         cssDeclToRecord(pageBoxStyle),
-      )}>${header}${bodyWrapper}${footnotesHtml}${footer}</div>`;
+      )}>${header}${bodyWrapper}${pageFootnotesHtml}${footer}</div>`;
       if (savedPageNumber === undefined) {
         delete ctx.pageNumber;
       } else {

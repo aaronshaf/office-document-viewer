@@ -467,9 +467,29 @@ export function parseParagraph(el: XmlElement, ctx: DocxContext): ParagraphResul
   const headingLevel = headingLevelOf(ctx.styles, props, effectiveStyleId);
   const paraId = getAttrLocal(el, 'paraId');
 
+  // ECMA-376 Part 1 §17.3.1.29 (`w:pPr/w:rPr`): an empty paragraph's vertical line box is governed
+  // by its resolved paragraph-mark run properties (direct `w:pPr/w:rPr` over paragraph style & docDefaults).
+  let finalStyle = style;
+  if (coalesced.length === 0) {
+    const markRPr = wChild(pPrEl, 'rPr');
+    const directMark = markRPr !== undefined ? parseRunProps(markRPr, ctx.theme) : undefined;
+    const resolvedMark = resolveRunStyle(ctx.styles, {
+      paragraphStyleId: effectiveStyleId,
+      table: ctx.table,
+      ...(directMark !== undefined ? { direct: directMark } : {}),
+    }).style;
+    if (resolvedMark.fontSizePt !== undefined || resolvedMark.fontFamily !== undefined) {
+      finalStyle = {
+        ...style,
+        ...(resolvedMark.fontSizePt !== undefined ? { emptyLineFontSizePt: resolvedMark.fontSizePt } : {}),
+        ...(resolvedMark.fontFamily !== undefined ? { emptyLineFontFamily: resolvedMark.fontFamily } : {}),
+      };
+    }
+  }
+
   const block: ParagraphBlock = {
     kind: 'paragraph',
-    style,
+    style: finalStyle,
     pagination,
     children: coalesced,
     ...(paraId !== undefined ? { id: paraId } : {}),

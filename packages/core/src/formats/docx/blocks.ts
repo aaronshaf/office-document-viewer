@@ -58,7 +58,21 @@ export function parseBlockElement(el: XmlElement, ctx: DocxContext, sink: BlockS
   switch (el.localName) {
     case 'p': {
       const { block, sectPr, hoisted } = parseParagraph(el, ctx);
-      sink.blocks.push(block);
+      // ECMA-376 §17.6.17: an empty paragraph carrying <w:pPr><w:sectPr> marks a section boundary
+      // without adding an extra blank paragraph + spaceAfter when the section already has content.
+      const isEmptySectBreakCarrier =
+        sectPr !== undefined &&
+        hoisted.length === 0 &&
+        sink.blocks.length > 0 &&
+        block.kind === 'paragraph' &&
+        block.children.length === 0 &&
+        block.list === undefined &&
+        block.style.borders === undefined &&
+        block.style.backgroundColor === undefined &&
+        block.pagination.pageBreakBefore !== true;
+      if (!isEmptySectBreakCarrier) {
+        sink.blocks.push(block);
+      }
       for (const h of hoisted) sink.blocks.push(h);
       if (sectPr !== undefined) sink.onSectionBreak?.(sectPr);
       return;

@@ -392,7 +392,7 @@ function renderListForest(paragraphs: readonly ParagraphBlock[], ctx: RenderCont
 
 function customListRowLayout(
   p: ParagraphBlock,
-): { rowCss: string; markerMinWidthPt?: number; contentStyle: ParagraphBlock['style'] } {
+): { rowCss: string; liCss: string; markerMinWidthPt?: number; contentStyle: ParagraphBlock['style'] } {
   const leftPt = p.style.indentLeftPt;
   const firstPt = p.style.firstLineIndentPt;
   const hangingPt = firstPt !== undefined && firstPt < 0 ? -firstPt : 0;
@@ -410,14 +410,32 @@ function customListRowLayout(
     rowDecls.push(`padding-inline-start: ${pt(markerStartPt)}`);
   }
 
-  // Strip indentLeftPt and negative hanging firstLineIndentPt from the inner <p> because
-  // `.odv-list-row` + `.odv-list-marker` already position both the marker and wrapped text lines.
-  const { indentLeftPt: _dropLeft, firstLineIndentPt: _dropFirst, ...restStyle } = p.style;
+  // Hoist vertical paragraph margins (spaceBeforePt / spaceAfterPt) onto the enclosing <li> so
+  // standard CSS block margin collapsing applies across adjacent paragraphs and list boundaries
+  // (ECMA-376 §17.3.1.33 max(after, before)) instead of being trapped inside the flex .odv-list-row.
+  const liDecls: string[] = [];
+  if (p.style.spaceBeforePt !== undefined && p.style.spaceBeforePt > 0) {
+    liDecls.push(`margin-top: ${pt(p.style.spaceBeforePt)}`);
+  }
+  if (p.style.spaceAfterPt !== undefined && p.style.spaceAfterPt > 0) {
+    liDecls.push(`margin-bottom: ${pt(p.style.spaceAfterPt)}`);
+  }
+
+  // Strip indentLeftPt, negative hanging firstLineIndentPt, and hoisted vertical margins from the inner <p>
+  // because `.odv-list-item-custom` + `.odv-list-row` + `.odv-list-marker` own them cleanly.
+  const {
+    indentLeftPt: _dropLeft,
+    firstLineIndentPt: _dropFirst,
+    spaceBeforePt: _dropBefore,
+    spaceAfterPt: _dropAfter,
+    ...restStyle
+  } = p.style;
   const contentStyle: ParagraphBlock['style'] =
     firstPt !== undefined && firstPt > 0 ? { ...restStyle, firstLineIndentPt: firstPt } : restStyle;
 
   return {
     rowCss: rowDecls.join('; '),
+    liCss: liDecls.join('; '),
     ...(hangingPt > 0 ? { markerMinWidthPt: hangingPt } : {}),
     contentStyle,
   };
@@ -457,31 +475,51 @@ function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
   const className = paragraphClassAttr(node.paragraph);
 
   if (markerText !== undefined && markerText.length > 0) {
-    const { rowCss, markerMinWidthPt, contentStyle } = customListRowLayout(node.paragraph);
+    const { rowCss, liCss, markerMinWidthPt, contentStyle } = customListRowLayout(node.paragraph);
     const layout = paragraphStyleCss(contentStyle, node.paragraph.pagination, ctx, node.paragraph);
     const bodyHtml =
       layout.css || layout.dataAttrs || layout.classSuffix
         ? `<p class="${className}${layout.classSuffix}"${layout.dataAttrs}${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(layout.css))}>${liBody || '<br />'}</p>`
         : `<span class="odv-list-body">${liBody || '<br />'}</span>`;
     const markerStyle = node.paragraph.list?.markerStyle;
+    const firstTextRun = node.paragraph.children.find((c) => c.kind === 'text');
+    const inheritedMarkerStyle: typeof markerStyle = (() => {
+      const base = markerStyle ?? {};
+      const ff = base.fontFamily ?? firstTextRun?.style.fontFamily;
+      const fs = base.fontSizePt ?? firstTextRun?.style.fontSizePt;
+      if (markerStyle !== undefined && Object.keys(markerStyle).length > 0) {
+        return {
+          ...markerStyle,
+          ...(ff !== undefined ? { fontFamily: ff } : {}),
+          ...(fs !== undefined ? { fontSizePt: fs } : {}),
+        };
+      }
+      if (ff !== undefined || fs !== undefined) {
+        return {
+          ...(ff !== undefined ? { fontFamily: ff } : {}),
+          ...(fs !== undefined ? { fontSizePt: fs } : {}),
+        };
+      }
+      return undefined;
+    })();
     const markerRunCss =
-      markerStyle !== undefined && Object.keys(markerStyle).length > 0
-        ? runStyleCss(markerStyle, ctx.fonts, ctx)
+      inheritedMarkerStyle !== undefined && Object.keys(inheritedMarkerStyle).length > 0
+        ? runStyleCss(inheritedMarkerStyle, ctx.fonts, ctx)
         : '';
     const markerCss = [
       markerCustomPropertyCss(markerStyle),
-      markerRunCss,
       markerMinWidthPt !== undefined ? `min-width: ${pt(markerMinWidthPt)}` : '',
+      markerRunCss,
     ]
       .filter(Boolean)
       .join('; ');
     const markerHtml = `<span class="odv-list-marker" aria-hidden="true"${cssDeclAttr(markerCss)}>${escapeHtml(markerText)}</span>`;
-    return `<li class="odv-list-item-custom"><div class="odv-list-row"${dirAttr(node.paragraph.style.direction)}${cssDeclAttr(rowCss)}>${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
+    return `<li class="odv-list-item-custom"${cssDeclAttr(liCss)}><div class="odv-list-row"${dirAttr(node.paragraph.style.direction)}${cssDeclAttr(rowCss)}>${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
   }
 
   const markerStyle = node.paragraph.list?.markerStyle;
   if (markerStyle !== undefined && Object.keys(markerStyle).length > 0) {
-    const { rowCss, markerMinWidthPt, contentStyle } = customListRowLayout(node.paragraph);
+    const { rowCss, liCss, markerMinWidthPt, contentStyle } = customListRowLayout(node.paragraph);
     const layout = paragraphStyleCss(contentStyle, node.paragraph.pagination, ctx, node.paragraph);
     const markerCss = [
       markerCustomPropertyCss(markerStyle),
@@ -495,7 +533,8 @@ function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
       layout.css || layout.dataAttrs || layout.classSuffix
         ? `<p class="${className}${layout.classSuffix}"${layout.dataAttrs}${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(layout.css))}>${liBody || '<br />'}</p>`
         : `<span class="odv-list-body">${liBody || '<br />'}</span>`;
-    return `<li class="odv-list-item-custom"${cssDeclAttr(markerCustomPropertyCss(markerStyle))}><div class="odv-list-row"${dirAttr(node.paragraph.style.direction)}${cssDeclAttr(rowCss)}>${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
+    const liCombinedCss = [markerCustomPropertyCss(markerStyle), liCss].filter(Boolean).join('; ');
+    return `<li class="odv-list-item-custom"${cssDeclAttr(liCombinedCss)}><div class="odv-list-row"${dirAttr(node.paragraph.style.direction)}${cssDeclAttr(rowCss)}>${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
   }
 
   const layout = paragraphStyleCss(node.paragraph.style, node.paragraph.pagination, ctx, node.paragraph);

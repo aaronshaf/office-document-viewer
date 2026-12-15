@@ -1,0 +1,167 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-image-masking-matte-decode",
+  "facts": [
+    {
+      "id": "pdf.imgmask.mattePreblendUndo",
+      "kind": "behavior",
+      "subject": "Soft-mask /Matte pre-blended colour removal",
+      "value": "when an image's /SMask stream carries a /Matte array [m_0 ... m_{n-1}], the parent image's colour samples c' were pre-blended against matte colour m (c' = m + alpha * (c - m)); viewers must recover the un-matted colour c = m + (c' - m) / alpha (for alpha > 0, clamped to [0, 1]) before compositing",
+      "viewer_relevance": "omitting /Matte un-preblending produces dark or white fringe halos around semi-transparent PNG/PSD artwork placed in PDFs",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.6.5.3 Soft-Mask Images, Table 145 (/Matte)" },
+        { "spec": "observation", "ref": "pdf.js image.js sumPreblendedRow /Matte un-blending" },
+        { "spec": "corpus", "ref": "d18-images-filters-deep" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.imgmask.imageMaskPolarity",
+      "kind": "behavior",
+      "subject": "Stencil /ImageMask true (IM) polarity and /Decode [0 1] vs [1 0]",
+      "value": "an /ImageMask true image must have /BitsPerComponent 1 and omit /ColorSpace; under default /Decode [0 1], sample 0 paints the current non-stroking colour (or pattern) and sample 1 is transparent, while /Decode [1 0] inverts masked vs painted pixels",
+      "viewer_relevance": "reversing /ImageMask polarity turns scanned 1-bit signatures or bitmap fonts into inverted solid rectangles",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.9.6.2 Stencil Masking" },
+        { "spec": "corpus", "ref": "d07-streams-filters-images" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.imgmask.colorKeyMasking",
+      "kind": "behavior",
+      "subject": "Colour-key /Mask [min_0 max_0 ...] raw-sample range testing",
+      "value": "when /Mask is an integer array of length 2 * nComps, each pixel's raw integer samples (BEFORE /Decode mapping) are tested; a pixel is masked out (transparent) if and only if min_i <= sample_i <= max_i for every component i",
+      "viewer_relevance": "testing /Mask bounds after /Decode mapping breaks colour-key transparency on indexed and inverted-decode images",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.9.6.4 Colour Key Masking" },
+        { "spec": "corpus", "ref": "d18-images-filters-deep" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.imgmask.explicitStencilMask",
+      "kind": "behavior",
+      "subject": "Explicit /Mask stream independent resolution mapping",
+      "value": "when /Mask references an explicit 1-bit /ImageMask true stream, its pixel dimensions (W_m x H_m) need not equal the parent image's dimensions (W x H); both the image and its mask map onto the exact same [0, 1] x [0, 1] unit square in image space",
+      "viewer_relevance": "viewers must resample or align mismatched-resolution /Mask streams onto the parent image's unit square rather than assuming 1:1 pixel indexing",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.9.6.3 Explicit Masking" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.imgmask.smaskInDataJpx",
+      "kind": "value-space",
+      "subject": "JPEG2000 /SMaskInData values (0, 1, 2) and /SMask precedence",
+      "value": {
+        "0": "default; ignore any opacity channel inside the JPX stream",
+        "1": "use the JPX stream's un-premultiplied opacity channel as the image's soft mask",
+        "2": "use the JPX stream's pre-multiplied opacity channel (requiring un-premultiplication against colour channels)",
+        "precedence": "when /SMaskInData is 1 or 2, any separate /SMask entry in the image dictionary is ignored"
+      },
+      "viewer_relevance": "honoring /SMaskInData avoids opaque black backgrounds on JPEG2000 images with embedded alpha channels",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.9.5 Image Dictionaries, Table 89 (/SMaskInData)" },
+        { "spec": "observation", "ref": "pdf.js image.js smaskInData handling" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.imgmask.decodeArrayMapping",
+      "kind": "behavior",
+      "subject": "Image /Decode linear sample mapping and /Indexed default",
+      "value": "for each component i, /Decode [D_min D_max] maps integer sample x in 0..(2^BPC - 1) linearly to D_min + x * (D_max - D_min) / (2^BPC - 1); omitted /Decode defaults to [0 1] per component for Device/Cal/ICC spaces, [0 100 -100 100 -100 100] (or Range) for /Lab, and [0 (2^BPC - 1)] for /Indexed",
+      "viewer_relevance": "applying [0 1] default decode to an /Indexed image collapses all palette indices above 1 to index 1",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.9.5.2 Decode Arrays, Table 90" },
+        { "spec": "corpus", "ref": "d07-streams-filters-images" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.imgmask.cmykJpegAdobeApp14Invert",
+      "kind": "producer-behavior",
+      "subject": "Adobe APP14 CMYK/YCCK JPEG channel inversion and /Decode [1 0 1 0 1 0 1 0]",
+      "value": "4-component CMYK/YCCK JPEGs written by Adobe tools store inverted ink values (marked by JPEG APP14 Adobe header) and pair them in PDF with /Decode [1 0 1 0 1 0 1 0]; decoders must coordinate APP14 transform handling with /Decode so channels are inverted once, not twice",
+      "viewer_relevance": "double-inverting APP14 CMYK JPEGs turns print photographs into photographic negatives",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.8 DCTDecode Filter, Table 13 (/ColorTransform)" },
+        { "spec": "observation", "ref": "pdf.js jpeg_stream.js / jpg.js Adobe APP14 CMYK handling" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.imgmask.jbig2SingleBitImplicit",
+      "kind": "behavior",
+      "subject": "JBIG2Decode implicit 1-bit monochrome and /JBIG2Globals shared symbol stream",
+      "value": "streams filtered with /JBIG2Decode are implicitly 1-bit single-component monochrome (BitsPerComponent = 1, numComps = 1) and may reference a shared /DecodeParms /JBIG2Globals stream holding symbol dictionaries reused across multiple scanned pages",
+      "viewer_relevance": "omitting /JBIG2Globals causes JBIG2 decoding to fail with missing symbol-table errors on multi-page scanned archives",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.7 JBIG2Decode Filter, Table 12" },
+        { "spec": "observation", "ref": "pdf.js image.js JBIG2Decode implicit 1-bit setup" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.imgmask.jpxColorSpaceFallback",
+      "kind": "behavior",
+      "subject": "JPXDecode optional PDF /ColorSpace falling back to embedded JPX colr box",
+      "value": "unlike other image filters, a /JPXDecode image may omit /ColorSpace in its PDF stream dictionary; when omitted, viewers read the colour space from the JPEG2000 file's embedded colr box (enumerated sRGB, Greyscale, sYCC, or embedded ICC profile)",
+      "viewer_relevance": "requiring a PDF-level /ColorSpace on /JPXDecode images rejects valid ISO 32000 JPEG2000 XObjects",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.9 JPXDecode Filter, §8.9.5 Table 89" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.imgmask.interpolateDefaultFalse",
+      "kind": "default",
+      "subject": "Image /Interpolate (I) default false",
+      "value": "/Interpolate defaults to false; when false, viewers should avoid blurring low-resolution 1-bit masks, pixel art, and barcodes, whereas /Interpolate true requests smooth resampling",
+      "viewer_relevance": "controls canvas imageSmoothingEnabled on upscaled 1-bit masks and barcodes",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.9.5.3 Image Interpolation, Table 89" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.imgmask.unitSquareYAxisFlip",
+      "kind": "behavior",
+      "subject": "Image XObject [0, 1] x [0, 1] unit square and top-down row order",
+      "value": "every Image XObject is defined in the [0, 1] x [0, 1] unit square with sample row 0 at y = 1 (top) descending to y = 0 (bottom); producers scale and position images via CTM (e.g. 'w 0 0 h x y cm /Im Do'), and negative h flips the image vertically",
+      "viewer_relevance": "canvas 2D drawImage uses top-down Y, so PDF renderers flip Y inside the unit square (scale(1, -1) + translate(0, -1)) before drawing",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.9.4 Image Coordinate System" },
+        { "spec": "corpus", "ref": "d07-streams-filters-images" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.imgmask.smaskOverridesMask",
+      "kind": "behavior",
+      "subject": "Precedence when both /SMask and /Mask appear on an Image XObject",
+      "value": "ISO 32000 forbids specifying both /SMask and /Mask on the same image dictionary; when both appear in non-conforming PDFs, viewers apply /SMask and ignore /Mask",
+      "viewer_relevance": "avoids double-masking or hard-edge clipping when legacy producers emit both a fallback /Mask and a soft /SMask",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.9.5 Image Dictionaries, Table 89" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.imgmask.viewerChecklist",
+      "kind": "invariant",
+      "subject": "image masking, /Matte, and /Decode viewer checklist",
+      "value": [
+        "undo /Matte pre-blending via c = m + (c' - m) / alpha before compositing soft-masked images",
+        "evaluate colour-key /Mask [min max ...] on raw integer samples before applying /Decode",
+        "use [0 2^BPC - 1] default /Decode for /Indexed images and honour /ImageMask [0 1] vs [1 0] polarity",
+        "pass /JBIG2Globals for JBIG2Decode, fall back to JPX colr boxes when /ColorSpace is omitted, and avoid double-inverting APP14 CMYK JPEGs"
+      ],
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§7.4.7, §7.4.8, §7.4.9, §8.9.5, §8.9.6, §11.6.5.3" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

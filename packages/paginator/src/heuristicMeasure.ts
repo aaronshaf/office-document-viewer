@@ -439,8 +439,12 @@ export function topOfPageSpaceBeforeReductionPt(
 }
 
 function measureEmptyParagraphHeightPt(p: ParagraphBlock, ctx?: LineHeightContext): number {
-  const font = paragraphDefaultFont(p);
-  const line: Line = { font, image: 0 };
+  const font = p.style.emptyLineFontSizePt ?? paragraphDefaultFont(p);
+  const line: Line = {
+    font,
+    image: 0,
+    ...(p.style.emptyLineFontFamily !== undefined ? { fontFamily: p.style.emptyLineFontFamily } : {}),
+  };
   return lineHeightPt(p, line, ctx);
 }
 

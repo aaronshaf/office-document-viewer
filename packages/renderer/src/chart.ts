@@ -1,4 +1,4 @@
-import type { ChartNode, ChartSeries } from '@office-document-viewer/core';
+import type { ChartNode, ChartSeries, ChartTextStyle } from '@office-document-viewer/core';
 
 /**
  * Zero-dependency SVG chart renderer.
@@ -187,6 +187,23 @@ function niceScale(lo: number, hi: number, target = 5): Scale {
   return { min: first, max: last > first ? last : first + 1, ticks };
 }
 
+/** Adds one major tick above the data max when it sits on the top gridline (spreadsheet-style headroom). */
+function extendValueAxisHeadroom(scale: Scale, dataHi: number): Scale {
+  if (scale.ticks.length < 2 || !Number.isFinite(dataHi)) {
+    return scale;
+  }
+  const step = (scale.ticks[1] as number) - (scale.ticks[0] as number);
+  if (!(step > 0)) {
+    return scale;
+  }
+  const eps = Math.max(1e-9, Math.abs(step) * 1e-6);
+  if (dataHi < scale.max - eps) {
+    return scale;
+  }
+  const newMax = Math.round((scale.max + step) * 1e9) / 1e9;
+  return { min: scale.min, max: newMax, ticks: [...scale.ticks, newMax] };
+}
+
 function rangeOf(values: readonly number[], includeZero: boolean): [number, number] {
   let lo = includeZero ? 0 : Infinity;
   let hi = includeZero ? 0 : -Infinity;
@@ -262,16 +279,57 @@ interface LegendItem {
   readonly color: string;
 }
 
+function textStyleWeight(style: ChartTextStyle | undefined, fallback?: string): string | undefined {
+  if (style?.bold === true) {
+    return '600';
+  }
+  if (style?.bold === false) {
+    return '400';
+  }
+  return fallback;
+}
+
+function styledTextOpts(
+  style: ChartTextStyle | undefined,
+  defaults: { size: number; weight?: string; fill: string; opacity?: number; anchor?: 'start' | 'middle' | 'end' },
+): {
+  anchor?: 'start' | 'middle' | 'end';
+  size?: number;
+  weight?: string;
+  opacity?: number;
+  fill?: string;
+} {
+  const weight = textStyleWeight(style, defaults.weight);
+  return {
+    ...(defaults.anchor !== undefined ? { anchor: defaults.anchor } : {}),
+    size: style?.fontSizePt ?? defaults.size,
+    ...(weight !== undefined ? { weight } : {}),
+    fill: textStyleFill(style, defaults.fill),
+    ...(defaults.opacity !== undefined ? { opacity: defaults.opacity } : {}),
+  };
+}
+
+function textStyleFill(style: ChartTextStyle | undefined, fallback: string): string {
+  return style?.color !== undefined ? safeColor(style.color, fallback) : fallback;
+}
+
 function text(
   x: number,
   y: number,
   content: string,
-  opts: { anchor?: 'start' | 'middle' | 'end'; size?: number; weight?: string; opacity?: number } = {},
+  opts: {
+    anchor?: 'start' | 'middle' | 'end';
+    size?: number;
+    weight?: string;
+    opacity?: number;
+    fill?: string;
+  } = {},
 ): string {
   const size = opts.size ?? 11;
   const weight = opts.weight !== undefined ? ` font-weight="${opts.weight}"` : '';
   const opacity = opts.opacity !== undefined ? ` fill-opacity="${opts.opacity}"` : '';
-  return `<text x="${n(x)}" y="${n(y)}" text-anchor="${opts.anchor ?? 'start'}" font-size="${size}" font-family="${esc(FONT)}"${weight} fill="${CHART_TEXT}"${opacity}>${esc(content)}</text>`;
+  const fill = opts.fill ?? CHART_TEXT;
+  return `<text x="${n(x)}" y="${n(y)}" text-anchor="${opts.anchor ?? 'start'}" font-size="${size}" font-family="${esc(FONT)}"${weight} fill="${fill}"${opacity}>${esc(content)}</text>`;
 }
 
 function layoutLegend(items: readonly LegendItem[], width: number): LegendItem[][] {
@@ -303,7 +361,12 @@ function legendHeight(items: readonly LegendItem[], width: number): number {
   return items.length === 0 ? 0 : layoutLegend(items, width).length * 18 + 8;
 }
 
-function renderLegendHorizontal(items: readonly LegendItem[], width: number, topY: number): string {
+function renderLegendHorizontal(
+  items: readonly LegendItem[],
+  width: number,
+  topY: number,
+  labelStyle?: ChartTextStyle,
+): string {
   const rows = layoutLegend(items, width);
   let out = '<g class="odv-chart-legend">';
   rows.forEach((row, r) => {
@@ -312,7 +375,7 @@ function renderLegendHorizontal(items: readonly LegendItem[], width: number, top
     const cy = topY + r * 18 + 9;
     for (const item of row) {
       out += `<rect x="${n(x)}" y="${n(cy - 5)}" width="10" height="10" rx="2" fill="${item.color}"/>`;
-      out += text(x + 15, cy + 4, truncate(item.name, 32));
+      out += text(x + 15, cy + 4, truncate(item.name, 32), styledTextOpts(labelStyle, { size: 11, fill: CHART_TEXT }));
       x += legendItemWidth(item);
     }
   });
@@ -327,17 +390,53 @@ function legendSideWidth(items: readonly LegendItem[]): number {
   return max;
 }
 
-function renderLegendVertical(items: readonly LegendItem[], x: number, plot: Box): string {
+function renderLegendVertical(items: readonly LegendItem[], x: number, plot: Box, labelStyle?: ChartTextStyle): string {
   const rowH = 18;
   const blockH = items.length * rowH;
   let y = plot.y + Math.max(0, (plot.h - blockH) / 2);
   let out = '<g class="odv-chart-legend">';
   for (const item of items) {
     out += `<rect x="${n(x)}" y="${n(y + 4)}" width="10" height="10" rx="2" fill="${item.color}"/>`;
-    out += text(x + 16, y + 13, truncate(item.name, 28), { size: 10.5 });
+    out += text(x + 16, y + 13, truncate(item.name, 28), styledTextOpts(labelStyle, { size: 10.5, fill: CHART_TEXT }));
     y += rowH;
   }
   return `${out}</g>`;
+}
+
+function effectiveGapWidth(node: ChartNode): number {
+  return typeof node.gapWidth === 'number' && Number.isFinite(node.gapWidth) ? clamp(node.gapWidth, 0, 500) : 150;
+}
+
+function effectiveOverlap(node: ChartNode): number {
+  if (typeof node.overlap === 'number' && Number.isFinite(node.overlap)) {
+    return clamp(node.overlap, -100, 100);
+  }
+  return node.grouping === 'stacked' || node.grouping === 'percentStacked' ? 100 : 0;
+}
+
+/** ECMA-376 §21.2.2.75 / §21.2.2.131 bar pitch within one category band. */
+function clusteredBarLayout(
+  bandSize: number,
+  seriesCount: number,
+  gapWidth: number,
+  overlap: number,
+): { readonly barWidth: number; readonly seriesOffset: (si: number) => number } {
+  const n = Math.max(1, seriesCount);
+  const g = gapWidth / 100;
+  const o = overlap / 100;
+  const groupSpanFactor = 1 + (n - 1) * (1 - o);
+  const barWidth = bandSize / (groupSpanFactor + g);
+  const groupSpan = barWidth * groupSpanFactor;
+  const groupStart = (bandSize - groupSpan) / 2;
+  const pitch = barWidth * (1 - o);
+  return {
+    barWidth,
+    seriesOffset: (si) => groupStart + pitch * si,
+  };
+}
+
+function stackedBarWidth(bandSize: number, gapWidth: number): number {
+  return bandSize / (1 + gapWidth / 100);
 }
 
 function renderAxisTitles(node: ChartNode, plot: Box): string {
@@ -385,16 +484,18 @@ function errorBarHorizontal(cy: number, v: number, err: number, valueToCoord: (v
   );
 }
 
-function renderTitle(title: string | undefined, width: number): string {
+function renderTitle(title: string | undefined, width: number, style?: ChartTextStyle): string {
   if (title === undefined || title.trim().length === 0) {
     return '';
   }
-  const maxChars = Math.floor((width - 24) / 7.6);
-  return text(width / 2, 22, truncate(title.trim(), maxChars), {
-    anchor: 'middle',
-    size: 14,
-    weight: '600',
-  });
+  const size = style?.fontSizePt ?? 14;
+  const maxChars = Math.floor((width - 24) / Math.max(size * 0.55, 7));
+  return text(
+    width / 2,
+    22,
+    truncate(title.trim(), maxChars),
+    styledTextOpts(style, { anchor: 'middle', size, weight: '600', fill: CHART_TEXT }),
+  );
 }
 
 function emptyState(width: number, height: number, plot: Box): string {
@@ -536,14 +637,17 @@ function logScale(lo: number, hi: number, base: number, axisMin?: number, axisMa
   return { min, max, ticks: ticks.length > 0 ? ticks : [min, max] };
 }
 
-function valueScale(node: ChartNode, lo: number, hi: number): Scale {
+function valueScale(node: ChartNode, lo: number, hi: number, dataHi?: number): Scale {
   const axisMin = typeof node.axisMin === 'number' && Number.isFinite(node.axisMin) ? node.axisMin : undefined;
   const axisMax = typeof node.axisMax === 'number' && Number.isFinite(node.axisMax) ? node.axisMax : undefined;
   const base = logBaseOf(node);
   if (base !== undefined) {
     return logScale(lo, hi, base, axisMin, axisMax);
   }
-  const scale = niceScale(axisMin ?? lo, axisMax ?? hi);
+  let scale = niceScale(axisMin ?? lo, axisMax ?? hi);
+  if (axisMax === undefined && dataHi !== undefined && node.grouping !== 'percentStacked') {
+    scale = extendValueAxisHeadroom(scale, dataHi);
+  }
   return {
     min: axisMin ?? scale.min,
     max: axisMax ?? scale.max,
@@ -676,16 +780,23 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
     scale = percentStackedScale();
   } else if (node.grouping === 'stacked' && stacking) {
     const [sLo, sHi] = stackedValueRange(node, count);
-    scale = valueScale(node, sLo, sHi);
+    scale = valueScale(node, sLo, sHi, sHi);
   } else {
     const [lo, hi] = rangeOf(values, filled);
-    scale = valueScale(node, lo, hi);
+    scale = valueScale(node, lo, hi, hi);
   }
 
   let longestCat = 1;
   for (let i = 0; i < count; i += 1) {
     longestCat = Math.max(longestCat, categoryLabel(node, i).length);
   }
+
+  const valueTickStyle = node.valueAxisLabelStyle;
+  const categoryTickStyle = node.categoryAxisLabelStyle;
+  const valueTickSize = valueTickStyle?.fontSizePt ?? 10;
+  const categoryTickSize = categoryTickStyle?.fontSizePt ?? 10.5;
+  const valueTickFill = textStyleFill(valueTickStyle, CHART_TEXT);
+  const categoryTickFill = textStyleFill(categoryTickStyle, CHART_TEXT);
 
   const frame = horizontal
     ? makeFrame(node, width, height, legend, clamp(longestCat, 3, 18) * CHAR_W + 18, 22)
@@ -699,10 +810,20 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
     const c = valueToCoord(t);
     if (horizontal) {
       body += `<line x1="${n(c)}" y1="${n(plot.y)}" x2="${n(c)}" y2="${n(plot.y + plot.h)}" stroke="${GRID}" stroke-width="1"/>`;
-      body += text(c, plot.y + plot.h + 14, formatAxisTick(t, node), { anchor: 'middle', size: 10, opacity: 0.8 });
+      body += text(
+        c,
+        plot.y + plot.h + 14,
+        formatAxisTick(t, node),
+        styledTextOpts(valueTickStyle, { anchor: 'middle', size: valueTickSize, fill: valueTickFill, opacity: 0.8 }),
+      );
     } else {
       body += `<line x1="${n(plot.x)}" y1="${n(c)}" x2="${n(plot.x + plot.w)}" y2="${n(c)}" stroke="${GRID}" stroke-width="1"/>`;
-      body += text(plot.x - 6, c + 3.5, formatAxisTick(t, node), { anchor: 'end', size: 10, opacity: 0.8 });
+      body += text(
+        plot.x - 6,
+        c + 3.5,
+        formatAxisTick(t, node),
+        styledTextOpts(valueTickStyle, { anchor: 'end', size: valueTickSize, fill: valueTickFill, opacity: 0.8 }),
+      );
     }
   }
 
@@ -724,16 +845,28 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
     const label = truncate(categoryLabel(node, i), maxChars);
     const mid = bandStart + bandSize * (i + 0.5);
     if (horizontal) {
-      body += text(plot.x - 6, mid + 3.5, label, { anchor: 'end', size: 10.5 });
+      body += text(
+        plot.x - 6,
+        mid + 3.5,
+        label,
+        styledTextOpts(categoryTickStyle, { anchor: 'end', size: categoryTickSize, fill: categoryTickFill }),
+      );
     } else {
-      body += text(mid, plot.y + plot.h + 16, label, { anchor: 'middle', size: 10.5 });
+      body += text(
+        mid,
+        plot.y + plot.h + 16,
+        label,
+        styledTextOpts(categoryTickStyle, { anchor: 'middle', size: categoryTickSize, fill: categoryTickFill }),
+      );
     }
   }
 
   const seriesCount = Math.max(1, node.series.length);
+  const gapW = effectiveGapWidth(node);
+  const overlap = effectiveOverlap(node);
 
   if ((node.chartKind === 'column' || node.chartKind === 'bar') && stacking) {
-    const stackBarSize = bandSize * 0.72;
+    const stackBarSize = stackedBarWidth(bandSize, gapW);
     for (let i = 0; i < count; i += 1) {
       let cumPos = 0;
       let cumNeg = 0;
@@ -785,8 +918,8 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
       });
     }
   } else if (node.chartKind === 'column' || node.chartKind === 'bar') {
-    const groupSize = bandSize * 0.72;
-    const barSize = Math.max(1, groupSize / seriesCount);
+    const clustered = clusteredBarLayout(bandSize, seriesCount, gapW, overlap);
+    const barSize = Math.max(1, clustered.barWidth);
     node.series.forEach((s, si) => {
       for (let i = 0; i < count; i += 1) {
         const v = effectivePlotValue(node, s, i);
@@ -794,7 +927,7 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
           continue;
         }
         const color = pointColor(s, si, i);
-        const offset = bandStart + bandSize * i + (bandSize - groupSize) / 2 + barSize * si;
+        const offset = bandStart + bandSize * i + clustered.seriesOffset(si);
         const end = valueToCoord(clamp(v, scale.min, scale.max));
         const tip = `<title>${esc(`${s.name}, ${categoryLabel(node, i)}: ${fmtValue(v)}`)}</title>`;
         const barCenter = horizontal ? offset + barSize / 2 : offset + barSize / 2;
@@ -1186,6 +1319,7 @@ function wrap(
 ): string {
   void height;
   const pos = node.legendPosition ?? 'bottom';
+  const legendStyle = node.legendLabelStyle;
   let out = body;
   out += renderAxisTitles(node, plot);
   if (legend.length === 0 || pos === 'none') {
@@ -1193,16 +1327,16 @@ function wrap(
   }
   if (pos === 'top') {
     const blockH = legendHeight(legend, width);
-    out = `${renderLegendHorizontal(legend, width, plot.y - blockH - 4)}${out}`;
+    out = `${renderLegendHorizontal(legend, width, plot.y - blockH - 4, legendStyle)}${out}`;
   } else if (pos === 'bottom') {
     const hasXTitle = node.xAxisTitle !== undefined && node.xAxisTitle.trim().length > 0;
     const isRadial = node.chartKind === 'pie' || node.chartKind === 'doughnut';
     const bottomGap = isRadial ? 10 : hasXTitle ? 44 : 26;
-    out += renderLegendHorizontal(legend, width, plot.y + plot.h + bottomGap);
+    out += renderLegendHorizontal(legend, width, plot.y + plot.h + bottomGap, legendStyle);
   } else if (pos === 'left') {
-    out += renderLegendVertical(legend, plot.x - legendSideWidth(legend) - 6, plot);
+    out += renderLegendVertical(legend, plot.x - legendSideWidth(legend) - 6, plot, legendStyle);
   } else if (pos === 'right') {
-    out += renderLegendVertical(legend, plot.x + plot.w + 8, plot);
+    out += renderLegendVertical(legend, plot.x + plot.w + 8, plot, legendStyle);
   }
   return out;
 }
@@ -1296,7 +1430,7 @@ export function renderChartToSvg(node: ChartNode, options?: RenderChartOptions):
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" class="odv-chart-svg"${extraAttrs}>` +
     `<title>${esc(label)}</title>` +
     bgLayer +
-    renderTitle(node.title, width) +
+    renderTitle(node.title, width, node.titleStyle) +
     inner +
     borderLayer +
     `</svg></span>`

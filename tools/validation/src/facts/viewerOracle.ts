@@ -13,6 +13,13 @@ import {
   clampAutofitFontScale,
   clampBorderEighths,
   clampHairlineWidthMilliPt,
+  effectiveOcgVisible,
+  isColorKeyMasked,
+  isValidBitsPerSample,
+  jpxSmaskMode,
+  selectStitchingSubfunction,
+  shadingUsesBackground,
+  unmatteChannelMilli,
   clampPresentationOutlineLevel,
   computeCombCellPt,
   connectorEndpointsValid,
@@ -145,6 +152,7 @@ export const SUITE_FILES = [
   'pdf-doc-formatting.json',
   'pdf-fonts-security.json',
   'pdf-graphics-ctm.json',
+  'pdf-image-and-functions.json',
   'pdf-interactive-structure.json',
   'pdf-pages-boxes.json',
   'pdf-paths-extgstate.json',
@@ -4049,6 +4057,45 @@ function evaluatePdfArchivalAndForms(input: Record<string, unknown>): unknown {
   throw new Error(`Unhandled pdf-archival-and-forms input: ${JSON.stringify(input)}`);
 }
 
+function evaluatePdfImageAndFunctions(input: Record<string, unknown>): unknown {
+  if ('sample' in input && 'minVal' in input && 'maxVal' in input) {
+    return { masked: isColorKeyMasked(Number(input.sample), Number(input.minVal), Number(input.maxVal)) };
+  }
+  if ('preblendedMilli' in input && 'matteMilli' in input && 'alphaMilli' in input) {
+    return {
+      channelMilli: unmatteChannelMilli(
+        Number(input.preblendedMilli),
+        Number(input.matteMilli),
+        Number(input.alphaMilli),
+      ),
+    };
+  }
+  if ('x' in input && 'bounds' in input) {
+    return { index: selectStitchingSubfunction(Number(input.x), (input.bounds as unknown[]).map(Number)) };
+  }
+  if ('bps' in input) {
+    return { valid: isValidBitsPerSample(Number(input.bps)) };
+  }
+  if ('isPatternPaint' in input) {
+    return { usesBackground: shadingUsesBackground(Boolean(input.isPatternPaint)) };
+  }
+  if ('userSet' in input && 'baseVisible' in input && 'isPrint' in input) {
+    return {
+      visible: effectiveOcgVisible(
+        Boolean(input.userSet),
+        Boolean(input.baseVisible),
+        Boolean(input.isPrint),
+        input.printState === undefined || input.printState === null ? undefined : Boolean(input.printState),
+        input.viewState === undefined || input.viewState === null ? undefined : Boolean(input.viewState),
+      ),
+    };
+  }
+  if ('smaskInData' in input) {
+    return { mode: jpxSmaskMode(Number(input.smaskInData)) };
+  }
+  throw new Error(`Unhandled pdf-image-and-functions input: ${JSON.stringify(input)}`);
+}
+
 function evaluatePdfViewerEdgeCases(input: Record<string, unknown>): unknown {
   if ('columns' in input && 'colors' in input && 'bpc' in input) {
     return { rowBytes: predictorRowBytes(Number(input.columns), Number(input.colors), Number(input.bpc)) };
@@ -4218,6 +4265,8 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluatePdfFontsSecurity(input);
       case 'pdf-graphics-ctm':
         return evaluatePdfGraphicsCtm(input);
+      case 'pdf-image-and-functions':
+        return evaluatePdfImageAndFunctions(input);
       case 'pdf-interactive-structure':
         return evaluatePdfInteractiveStructure(input);
       case 'pdf-pages-boxes':

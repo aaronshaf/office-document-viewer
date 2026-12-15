@@ -1,0 +1,15 @@
+{
+  "suite": "pdf-image-and-functions",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"colorkey-250-in-245-255","input":{"sample":250,"minVal":245,"maxVal":255},"expected":{"masked":true}},
+    {"id":"colorkey-240-outside-245-255","input":{"sample":240,"minVal":245,"maxVal":255},"expected":{"masked":false}},
+    {"id":"matte-unpreblend-half-alpha","input":{"preblendedMilli":500,"matteMilli":1000,"alphaMilli":500},"expected":{"channelMilli":0}},
+    {"id":"stitching-500-selects-idx-1","input":{"x":500,"bounds":[250,750]},"expected":{"index":1}},
+    {"id":"stitching-1000-selects-last-idx-2","input":{"x":1000,"bounds":[250,750]},"expected":{"index":2}},
+    {"id":"func0-bps-12-valid","input":{"bps":12},"expected":{"valid":true}},
+    {"id":"shading-sh-ignores-background","input":{"isPatternPaint":false},"expected":{"usesBackground":false}},
+    {"id":"ocg-print-usage-off-hides","input":{"userSet":false,"baseVisible":true,"isPrint":true,"printState":false,"viewState":true},"expected":{"visible":false}},
+    {"id":"jpx-smask-in-data-2-premultiplied","input":{"smaskInData":2},"expected":{"mode":"premultiplied"}}
+  ]
+}

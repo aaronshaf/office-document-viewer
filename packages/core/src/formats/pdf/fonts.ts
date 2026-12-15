@@ -307,8 +307,9 @@ function cleanName(raw: string): string {
 
 function detectStyle(baseFont: string, desc: PdfDict | undefined, reader: PdfReader): { bold: boolean; italic: boolean } {
   const n = stripSubsetPrefix(baseFont);
-  let bold = /bold|black|heavy|demi(?!.*light)|semibold/i.test(n);
-  let italic = /italic|oblique|ital\b|-it\b/i.test(n);
+  // ISO 32000-1 §9.8.1 Table 122: match full weight/slant names as well as standard PS/OT abbreviations (-Bd, -BdIt, -BlkCn, -It, -Obl).
+  let bold = /(?:bold|black|heavy|demi(?!.*light)|semibold|extrabold|ultrabold|[-,]bd(?:it|cn|cond)?\b|[-,]blk(?:cn|cond)?\b)/i.test(n);
+  let italic = /(?:italic|oblique|ital\b|[-,](?:bd)?it\b|[-,]obl\b|slant)/i.test(n);
   if (desc !== undefined) {
     const flags = reader.num(desc.m.get('Flags'));
     if (flags !== undefined) {
@@ -316,7 +317,7 @@ function detectStyle(baseFont: string, desc: PdfDict | undefined, reader: PdfRea
       if ((flags & 0x40000) !== 0) bold = true;
     }
     const weight = reader.num(desc.m.get('FontWeight'));
-    if (weight !== undefined && weight >= 700) bold = true;
+    if (weight !== undefined && weight >= 600) bold = true;
     const angle = reader.num(desc.m.get('ItalicAngle'));
     if (angle !== undefined && angle !== 0) italic = true;
   }

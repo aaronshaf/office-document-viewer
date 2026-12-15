@@ -1563,6 +1563,23 @@ ${DYSLEXIA_RULES}
   line-height: 1.15;
 }
 
+/* OOXML/ODF list items are paragraphs whose vertical spacing comes strictly from w:spacing / w:contextualSpacing. */
+.odv-page .odv-list,
+.odv-page .odv-list li {
+  margin: 0;
+}
+
+/* When .odv-list-marker carries an explicit OOXML hanging-indent min-width, omit extra flex gap so text aligns at exact indentLeftPt. */
+.odv-list-row:has(> .odv-list-marker[style*='min-width']) {
+  gap: 0;
+  column-gap: 0;
+}
+
+.odv-list-row:has(> .odv-list-marker[style*='min-width']) > .odv-list-marker {
+  box-sizing: border-box;
+  padding-inline-end: 0.25em;
+}
+
 /* ECMA-376 Part 1 §17.6.11 w:pgMar: headers and footers live inside the top/bottom margin
    bands measured from physical page edges when they fit, preventing vertical body drift. */
 .odv-mode-paginated .odv-page[data-hdr-band='true'],
@@ -1584,6 +1601,54 @@ ${DYSLEXIA_RULES}
   left: var(--odv-margin-left, 72pt);
   right: var(--odv-margin-right, 72pt);
   margin: 0;
+}
+
+.odv-header > .odv-table,
+.odv-footer > .odv-table {
+  margin: 0;
+}
+
+/* ECMA-376 Part 1 §17.3.1.33: spaceBefore is suppressed at the top of a page. */
+.odv-mode-paginated .odv-page-body > .odv-section-body:first-child > :first-child,
+.odv-mode-paginated .odv-page-body > .odv-section-body:first-child > .odv-list:first-child > li:first-child {
+  margin-top: 0 !important;
+}
+
+/* Align custom list markers on text baseline so font metrics match first paragraph line. */
+.odv-list-row {
+  align-items: baseline;
+}
+
+/* Multi-column pages with column-width footnotes (ECMA-376 §17.11.12 / Word & LibreOffice default):
+   Column 1 places footnotes at the column bottom while Columns 2..N flow full-height to the margin. */
+.odv-mode-paginated .odv-page-body:has(> .odv-multicol-fn-grid) {
+  display: flex;
+  flex-direction: column;
+}
+
+.odv-multicol-fn-grid {
+  display: grid;
+  flex: 1 0 auto;
+  align-items: stretch;
+}
+
+.odv-multicol-fn-col1 {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.odv-multicol-fn-col1 > .odv-footnotes-col {
+  margin-top: auto;
+  padding-top: 8pt;
+}
+
+.odv-multicol-fn-rest {
+  min-width: 0;
+}
+
+.odv-multicol-fn-rest > :first-child {
+  margin-top: 0 !important;
 }
 
 .odv-bookmark {

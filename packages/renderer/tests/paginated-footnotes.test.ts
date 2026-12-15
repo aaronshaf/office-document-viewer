@@ -182,9 +182,10 @@ describe('paginated footnote positioning & numbering', () => {
     );
 
     const paginated = paginateDocument(doc, spyMeasure);
-    // Footnote must be measured at full page content width (612 - 144 = 468pt), NOT single-column width (~225pt).
+    // Multi-column sections measure footnotes at column width ((468 - 18) / 2 = 225pt)
+    // so Column 1 carries footnotes while Column 2 flows full height (ECMA-376 §17.11.12).
     expect(measuredWidths.length).toBeGreaterThan(0);
-    expect(measuredWidths.every((w) => w === 468)).toBe(true);
+    expect(measuredWidths.every((w) => w === 225)).toBe(true);
     expect(FOOTNOTE_SEPARATOR_HEIGHT_PT).toBeGreaterThan(0);
 
     const { html } = renderDocumentToHtml(doc, { mode: 'paginated', paginated });

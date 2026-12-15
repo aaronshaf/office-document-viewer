@@ -373,6 +373,9 @@ function paragraphStyleCss(
   if (style.firstLineIndentPt !== undefined) {
     parts.push(`text-indent: ${pt(style.firstLineIndentPt)}`);
   }
+  if (metricsSource.children.length === 0 && style.emptyLineFontSizePt !== undefined) {
+    parts.push(`font-size: ${pt(style.emptyLineFontSizePt)}`);
+  }
   if (style.backgroundColor !== undefined) {
     parts.push(`background-color: ${style.backgroundColor}`);
     if (isDarkTheme(ctx?.theme) && isLightHexColor(style.backgroundColor)) {

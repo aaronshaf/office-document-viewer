@@ -427,3 +427,59 @@ export function isValidXrefGen(gen: number): boolean {
 export function clampHairlineWidthMilliPt(lineWidthMilliPt: number, minDevicePixelMilliPt: number): number {
   return lineWidthMilliPt === 0 ? minDevicePixelMilliPt : lineWidthMilliPt;
 }
+
+/** ISO 32000-1 §8.9.6.4 colour-key `/Mask` tests a raw integer sample against `[minVal, maxVal]` (inclusive). */
+export function isColorKeyMasked(sample: number, minVal: number, maxVal: number): boolean {
+  return minVal <= sample && sample <= maxVal;
+}
+
+/** ISO 32000-1 §11.6.5.3 `/Matte` un-preblending in milli-units: `c = m + (c' - m) / alpha` (alpha > 0). */
+export function unmatteChannelMilli(preblendedMilli: number, matteMilli: number, alphaMilli: number): number {
+  if (alphaMilli <= 0) return matteMilli;
+  // Floor division on integers (matches the Lean `Int` reference for negative numerators).
+  return matteMilli + Math.floor(((preblendedMilli - matteMilli) * 1000) / alphaMilli);
+}
+
+/** ISO 32000-1 §7.10.4 Type 3 Stitching Function: index of the sub-function selected over sorted `/Bounds`. */
+export function selectStitchingSubfunction(x: number, bounds: readonly number[]): number {
+  let index = 0;
+  for (const b of bounds) {
+    if (x < b) return index;
+    index++;
+  }
+  return index;
+}
+
+/** ISO 32000-1 §7.10.2 valid Type 0 Function `/BitsPerSample` values. */
+export function isValidBitsPerSample(bps: number): boolean {
+  return bps === 1 || bps === 2 || bps === 4 || bps === 8 || bps === 12 || bps === 16 || bps === 24 || bps === 32;
+}
+
+/** ISO 32000-1 §8.7.4.3 shading `/Background` applies only to `/PatternType 2` paints, never the `sh` operator. */
+export function shadingUsesBackground(isPatternPaint: boolean): boolean {
+  return isPatternPaint;
+}
+
+/**
+ * ISO 32000-1 §8.11.4.4 OCG visibility combining user override, base state, and `/Usage`
+ * (`/PrintState` when printing, `/ViewState` when displaying).
+ */
+export function effectiveOcgVisible(
+  userSet: boolean,
+  baseVisible: boolean,
+  isPrint: boolean,
+  printState: boolean | undefined,
+  viewState: boolean | undefined,
+): boolean {
+  if (userSet) return baseVisible;
+  if (!baseVisible) return false;
+  const usage = isPrint ? printState : viewState;
+  return usage === undefined ? true : usage;
+}
+
+/** ISO 32000-1 §8.9.5 Table 89 `/SMaskInData` mode for `/JPXDecode`. */
+export function jpxSmaskMode(smaskInData: number): 'unpremultiplied' | 'premultiplied' | 'ignore' {
+  if (smaskInData === 1) return 'unpremultiplied';
+  if (smaskInData === 2) return 'premultiplied';
+  return 'ignore';
+}

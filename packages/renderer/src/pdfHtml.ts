@@ -263,11 +263,15 @@ function renderTextSpan(
   ];
   if (span.fontFamily !== undefined && span.fontFamily.trim() !== '') {
     const descriptor = fonts.find((f) => f.name === span.fontFamily);
-    decls.push(
-      `font-family: ${descriptor !== undefined ? resolveFontStackFromName(span.fontFamily, descriptor) : resolveFontStack(span.fontFamily)}`,
-    );
-  }
-  if (span.bold === true) {
+    decls.push(`font-family: ${resolvePdfFontStack(span.fontFamily, descriptor)}`);
+    if (span.bold === true) {
+      const weight = resolvePdfBoldWeight(descriptor);
+      decls.push(`font-weight: ${weight}`);
+      if (isCondensedOnlyFont(descriptor)) {
+        decls.push('font-stretch: condensed');
+      }
+    }
+  } else if (span.bold === true) {
     decls.push('font-weight: 700');
   }
   if (span.italic === true) {
@@ -314,6 +318,53 @@ function resolveFontStackFromName(
     descriptor.panose1,
     descriptor.altNames,
   );
+}
+
+function resolvePdfFontStack(
+  name: string,
+  descriptor: PdfDocumentIR['fonts'][number] | undefined,
+): string {
+  const base = descriptor !== undefined ? resolveFontStackFromName(name, descriptor) : resolveFontStack(name);
+  if (
+    (descriptor?.genericFamily === 'monospace' || descriptor?.pitch === 'fixed') &&
+    !base.includes('Liberation Mono')
+  ) {
+    return `'${name.replace(/'/g, '')}', 'Liberation Mono', 'DejaVu Sans Mono', monospace`;
+  }
+  if (
+    descriptor?.genericFamily === 'sans-serif' &&
+    /franklin/i.test(name) &&
+    base.endsWith(', sans-serif') &&
+    !base.includes('Liberation Sans')
+  ) {
+    return base.replace(/, sans-serif$/, `, 'Liberation Sans', 'Arial', sans-serif`);
+  }
+  return base;
+}
+
+function resolvePdfBoldWeight(descriptor: PdfDocumentIR['fonts'][number] | undefined): number {
+  const alts = descriptor?.altNames;
+  if (alts === undefined || alts.length === 0) {
+    return 700;
+  }
+  const hasHeavy = alts.some((a) => /(?:heavy|black|[-,]blk(?:cn|cond)?\b)/i.test(a));
+  const hasStdBold = alts.some((a) => /(?:bold|[-,]bd(?:it)?\b)/i.test(a) && !/semibold|demibold|extrabold|ultrabold/i.test(a));
+  const hasDemi = alts.some((a) => /(?:demi(?!.*light)|semibold)/i.test(a));
+  if (hasDemi && !hasStdBold && !hasHeavy) {
+    return 600;
+  }
+  if (hasHeavy && !hasStdBold) {
+    return 900;
+  }
+  return 700;
+}
+
+function isCondensedOnlyFont(descriptor: PdfDocumentIR['fonts'][number] | undefined): boolean {
+  const alts = descriptor?.altNames;
+  if (alts === undefined || alts.length === 0) {
+    return false;
+  }
+  return alts.every((a) => /(?:condensed|[-,]blkcn\b|[-,]cn\b)/i.test(a));
 }
 
 function renderTextLayer(

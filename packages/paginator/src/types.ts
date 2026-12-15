@@ -31,6 +31,12 @@ export interface PaginatedSectionSlice {
   readonly sectionId: string;
   readonly pageSetup: PageSetup;
   readonly blocks: readonly BlockNode[];
+  /**
+   * When a multi-column slice (`columns > 1`) owns column-width footnotes (Word / LibreOffice
+   * default for multi-column sections), marks the block index where Column 1 ends above the
+   * footnote area and Columns 2..N begin full-height flow to the bottom margin.
+   */
+  readonly columnFootnoteSplitIndex?: number;
 }
 
 export interface PaginatedPage {

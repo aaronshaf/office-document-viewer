@@ -4,6 +4,7 @@ import { DocumentParseError } from '../../errors.js';
 import { collectIRViolations, IRValidationError } from '../../ir/validate.js';
 import type {
   BlockNode,
+  BoxSpacingPt,
   InlineNode,
   ParagraphBlock,
   PresentationCustomShow,
@@ -604,6 +605,30 @@ function parseDrawTransform(raw: string | undefined): ParsedTransform {
   };
 }
 
+/** Maps `style:graphic-properties` textarea padding/align onto IR text-frame layout (ODF §20.396 / §17.21). */
+function textLayoutFromGraphic(
+  g: GraphicLayer | undefined,
+): Pick<Extract<SlideElement['content'], { type: 'text' }>, 'verticalAlign' | 'insetsPt'> {
+  const va = g?.textareaVerticalAlign;
+  const verticalAlign: 'top' | 'middle' | 'bottom' | undefined =
+    va === 'top' || va === 'middle' || va === 'bottom' ? va : undefined;
+  const pad = g?.padding;
+  let insetsPt: BoxSpacingPt | undefined;
+  if (pad !== undefined) {
+    const top = pad.top ?? 0;
+    const right = pad.right ?? 0;
+    const bottom = pad.bottom ?? 0;
+    const left = pad.left ?? 0;
+    if (top !== 0 || right !== 0 || bottom !== 0 || left !== 0) {
+      insetsPt = { top, right, bottom, left };
+    }
+  }
+  return {
+    ...(verticalAlign !== undefined ? { verticalAlign } : {}),
+    ...(insetsPt !== undefined ? { insetsPt } : {}),
+  };
+}
+
 function applyStrokeOpacity(color: string | undefined, opacity: number | undefined): string | undefined {
   if (color === undefined || opacity === undefined || opacity >= 1) return color;
   const m = /^#([0-9a-f]{6})$/i.exec(color);
@@ -919,7 +944,7 @@ function parseSlide(
             ...(xf.rotationDeg !== undefined ? { rotationDeg: xf.rotationDeg } : {}),
             zIndex: geom !== undefined ? zIndex : z++,
             ...(geom === undefined && shadowCss !== undefined ? { shadowCss } : {}),
-            content: { type: 'text', blocks },
+            content: { type: 'text', blocks, ...textLayoutFromGraphic(gProps) },
           });
           if (geom === undefined) z++;
           if (titleText === undefined && cls === 'title') {
@@ -1254,13 +1279,21 @@ function parseFrameContent(
   if (textBox !== undefined) {
     const rawBlocks = parseTextBlocks(textBox, ctx);
     const blocks = applyPresentationDefaults(rawBlocks, ctx, presStyleName, masterName, isOutline);
-    return blocks.length === 0 ? undefined : { type: 'text', blocks };
+    if (blocks.length === 0) return undefined;
+    const g =
+      ctx.styles.resolve('graphic', dr(frame, 'style-name'), 'content').graphic ??
+      (presStyleName !== undefined ? ctx.styles.resolve('presentation', presStyleName, 'content').graphic : undefined);
+    return { type: 'text', blocks, ...textLayoutFromGraphic(g) };
   }
 
   if (frame.localName === 'custom-shape') {
     const rawBlocks = parseTextBlocks(frame, ctx);
     const blocks = applyPresentationDefaults(rawBlocks, ctx, presStyleName, masterName, isOutline);
-    return blocks.length === 0 ? undefined : { type: 'text', blocks };
+    if (blocks.length === 0) return undefined;
+    const g =
+      ctx.styles.resolve('graphic', dr(frame, 'style-name'), 'content').graphic ??
+      (presStyleName !== undefined ? ctx.styles.resolve('presentation', presStyleName, 'content').graphic : undefined);
+    return { type: 'text', blocks, ...textLayoutFromGraphic(g) };
   }
 
   // Embedded formula object (MathML), chart (`chart:chart`), or picture; rich objects take precedence over bitmap fallback.

@@ -1,0 +1,167 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-functions-shadings-ocg-deep",
+  "facts": [
+    {
+      "id": "pdf.func.type0SampledMultilinear",
+      "kind": "behavior",
+      "subject": "Type 0 Sampled Functions (/Size, /BitsPerSample, /Order, /Encode, /Decode)",
+      "value": "Type 0 sampled functions clamp each input x_i to /Domain, map through /Encode (default [0, Size_i - 1]) into an m-dimensional lookup table of /BitsPerSample (1, 2, 4, 8, 12, 16, 24, or 32) unsigned integers, interpolate via multilinear (/Order 1, default) or cubic spline (/Order 3), decode via /Decode (default /Range), and clamp outputs to /Range",
+      "viewer_relevance": "backs ICC-like separation tint transforms, transfer curves, and smooth non-linear shading colour ramps",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.10.2 Type 0 (Sampled) Functions, Table 40" },
+        { "spec": "observation", "ref": "pdf.js function.js constructSampled" },
+        { "spec": "corpus", "ref": "d21-patterns-gradients-fills" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.func.type2ExponentialFormula",
+      "kind": "behavior",
+      "subject": "Type 2 Exponential Interpolation Functions (/C0, /C1, /N)",
+      "value": "takes a single input x clamped to /Domain and computes y_j = C0_j + (x ^ N) * (C1_j - C0_j) for each output channel j, defaulting /C0 to [0] and /C1 to [1]; when /N is non-integer, negative inputs are invalid",
+      "viewer_relevance": "most common tint transform for /Separation spot inks and two-stop linear/gamma gradients",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.10.3 Type 2 (Exponential Interpolation) Functions, Table 41" },
+        { "spec": "corpus", "ref": "d23-color-management-spaces" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.func.type3StitchingBounds",
+      "kind": "behavior",
+      "subject": "Type 3 Stitching Functions (/Functions, /Bounds, /Encode)",
+      "value": "combines k 1-input sub-functions using k - 1 strictly increasing /Bounds values partitioning [Domain_0, Domain_1]; clamped input x selects sub-function i where Bounds[i-1] <= x < Bounds[i] (with the final interval closed at x == Domain_1) and linearly remaps x into [Encode[2i], Encode[2i+1]]",
+      "viewer_relevance": "multi-stop PDF gradients compile to Type 3 stitching functions over Type 2 segments; off-by-one boundary checks glitch at the final stop x == 1",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.10.4 Type 3 (Stitching) Functions, Table 42" },
+        { "spec": "observation", "ref": "pdf.js function.js constructStitched" },
+        { "spec": "corpus", "ref": "d21-patterns-gradients-fills" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.func.type4PostScriptSubset",
+      "kind": "behavior",
+      "subject": "Type 4 PostScript Calculator Functions restricted operator set",
+      "value": "executes a sandboxed stack-based PostScript subset inside '{ ... }' supporting arithmetic, trig in DEGREES (sin, cos, atan), relational/bitwise ops, if/ifelse, and stack ops (dup, exch, pop, copy, index, roll) — with NO loops, NO strings/dictionaries, and outputs clamped to /Range",
+      "viewer_relevance": "using radians instead of degrees for sin/cos/atan or allowing unbounded loops breaks /DeviceN colour transforms and opens DoS vectors",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.10.5 Type 4 (PostScript Calculator) Functions, Table 43" },
+        { "spec": "observation", "ref": "pdf.js function.js constructPostScript" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.func.shadingMeshStreamRequired",
+      "kind": "invariant",
+      "subject": "Mesh Shadings (Types 4, 5, 6, 7) stream requirement and bit-depth keys",
+      "value": "Shading Types 4 (Free-form Gouraud), 5 (Lattice-form Gouraud), 6 (Coons patch), and 7 (Tensor-product patch) MUST be stream objects (never bare dictionaries) specifying /BitsPerCoordinate (1, 2, 4, 8, 12, 16, 24, 32), /BitsPerComponent (1, 2, 4, 8, 12, 16), /Decode, and (for Types 4/6/7) /BitsPerFlag (2, 4, 8)",
+      "viewer_relevance": "packed bit-stream vertices are padded to byte boundaries between flag/coordinate records according to BitsPerFlag and BitsPerCoordinate",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.4.5.5–§8.7.4.5.8 Mesh Shadings, Tables 81–84" },
+        { "spec": "observation", "ref": "pdf.js pattern.js MeshShading validation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.func.shadingType1DomainMatrix",
+      "kind": "behavior",
+      "subject": "Type 1 Function-Based Shading /Domain and /Matrix",
+      "value": "evaluates a 2-input /Function over /Domain (default [0 1 0 1]) and maps (x, y) domain coordinates into shading space via /Matrix (default identity [1 0 0 1 0 0])",
+      "viewer_relevance": "requires inverting /Matrix when sampling pixels in shading space back to (x, y) function inputs",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.4.5.2 Type 1 (Function-Based) Shadings, Table 79" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.func.shadingAxialRadialExtend",
+      "kind": "behavior",
+      "subject": "Axial (Type 2) and Radial (Type 3) /Domain and /Extend [start end]",
+      "value": "evaluates parametric t over /Domain (default [0 1]); /Extend [extendStart extendEnd] (default [false false]) determines whether the colour at Domain[0] or Domain[1] extends infinitely beyond the start or end point",
+      "viewer_relevance": "CSS/Canvas gradients always extend both ends by default, so PDF viewers must clip un-extended Axial/Radial shadings strictly to [t0, t1]",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.4.5.3 Type 2 (Axial) Shadings, §8.7.4.5.4 Type 3 (Radial) Shadings" },
+        { "spec": "corpus", "ref": "d21-patterns-gradients-fills" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.func.shadingBackgroundVsShOp",
+      "kind": "behavior",
+      "subject": "Shading /Background colour honored for /PatternType 2, ignored by sh operator",
+      "value": "a shading dictionary's /Background colour array fills the target region outside the shading's painted domain ONLY when invoked as a Shading Pattern (/PatternType 2); when invoked directly via the 'sh' operator, /Background MUST be ignored",
+      "viewer_relevance": "painting /Background during a direct 'sh' operator overwrites underlying page content outside the gradient",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.4.3 Shading Dictionaries, Table 78 (/Background)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.func.shadingRadialConeDegeneracy",
+      "kind": "behavior",
+      "subject": "Radial (Type 3) shading quadratic r(s) >= 0 and nested vs disjoint circles",
+      "value": "for /Coords [x0 y0 r0 x1 y1 r1], circles interpolate center and radius r(s) = r0 + s*(r1 - r0) for all s with r(s) >= 0; when one circle encloses the other, extended circles fill the plane, whereas disjoint circles terminate at a cone apex where r(s) = 0",
+      "viewer_relevance": "higher s values always paint on top of lower s values when circles overlap, matching Canvas createRadialGradient when mapped to valid non-negative radii",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.4.5.4 Type 3 (Radial) Shadings" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.func.ocgUsageViewPrintExport",
+      "kind": "behavior",
+      "subject": "OCG /Usage (/View, /Print, /Export, /Zoom) intent-dependent visibility",
+      "value": "an OCG's /Usage dictionary provides /View /ViewState (ON|OFF), /Print /PrintState (ON|OFF), /Export /ExportState (ON|OFF), and /Zoom /min /max; viewers apply /ViewState for on-screen display and /PrintState when printing unless the user explicitly overrides the layer in the UI",
+      "viewer_relevance": "keeps print-only watermarks hidden on screen and screen-only interactive buttons hidden on printouts",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.11.4.4 Usage and Usage Application Dictionaries, Table 102" },
+        { "spec": "observation", "ref": "pdf.js optional_content_config.js DISPLAY vs PRINT visibility" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.func.ocgRadioButtonGroups",
+      "kind": "behavior",
+      "subject": "OCG /OCProperties /D /RBGroups mutually exclusive layer sets",
+      "value": "/RBGroups is an array of arrays of OCG references; when a user or action turns any OCG inside an RBGroup ON, every other OCG in that same RBGroup is automatically turned OFF",
+      "viewer_relevance": "enables CAD, map, and multilingual PDFs to switch cleanly between mutually exclusive layer overlays",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.11.4.2 Optional Content Configuration Dictionaries, Table 100 (/RBGroups)" },
+        { "spec": "observation", "ref": "pdf.js optional_content_config.js rbGroups toggle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.func.ocgLockedAndIntent",
+      "kind": "attributes",
+      "subject": "OCG /Locked array and /Intent (/View, /Design, /All)",
+      "value": {
+        "Locked": "/OCProperties /D /Locked lists OCGs whose state the user interface must not allow the user to toggle",
+        "Intent": "OCG /Intent (default /View, or /Design, or array [/View /Design]) and configuration /Intent (/View, /Design, /All) determine whether a group participates in viewer visibility evaluation"
+      },
+      "viewer_relevance": "prevents users from accidentally toggling locked legal/branding layers in the layer sidebar",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.11.2.1 Optional Content Groups, §8.11.4.2 Table 100" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.func.viewerChecklist",
+      "kind": "invariant",
+      "subject": "functions, shadings, and OCG deep viewer checklist",
+      "value": [
+        "clamp Type 0/2/3/4 function inputs to /Domain, use degrees in Type 4 trig, and close the last Type 3 /Bounds interval at Domain[1]",
+        "ignore shading /Background on direct 'sh' operators and clip Axial/Radial shadings when /Extend flags are false",
+        "require stream objects for Mesh Shadings (Types 4..7) with valid BitsPerCoordinate/BitsPerComponent/BitsPerFlag",
+        "evaluate OCG /Usage (/ViewState vs /PrintState) by rendering intent and enforce /RBGroups mutual exclusion and /Locked UI guards"
+      ],
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§7.10, §8.7.4, §8.11.4" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

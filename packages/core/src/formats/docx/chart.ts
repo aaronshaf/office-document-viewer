@@ -1,4 +1,4 @@
-import type { ChartKind, ChartNode, ChartSeries } from '../../ir/types.js';
+import type { ChartKind, ChartNode, ChartSeries, ChartTextStyle } from '../../ir/types.js';
 import { NS } from '../../xml/namespaces.js';
 import { childElements, findDescendant, getAttr, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
 import type { Theme } from '../ooxml/theme.js';
@@ -214,6 +214,55 @@ function seriesColor(ser: XmlElement, theme: Theme | undefined): string | undefi
   return toHexColor(fill ?? line);
 }
 
+function clampInt(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, Math.round(v)));
+}
+
+/** First `a:defRPr` (or `a:rPr`) under chart `c:txPr` paragraph defaults. */
+function defRPrFromTxPr(txPr: XmlElement | undefined): XmlElement | undefined {
+  if (txPr === undefined) return undefined;
+  for (const p of childElements(txPr, NS.a, 'p')) {
+    const pPr = childElements(p, NS.a, 'pPr')[0];
+    const fromPPr = pPr === undefined ? undefined : childElements(pPr, NS.a, 'defRPr')[0];
+    if (fromPPr !== undefined) return fromPPr;
+    for (const r of childElements(p, NS.a, 'r')) {
+      const rPr = childElements(r, NS.a, 'rPr')[0];
+      if (rPr !== undefined) return rPr;
+    }
+  }
+  return undefined;
+}
+
+/** Parses `c:txPr` font size (`a:defRPr/@sz` in 1/100 pt), bold, and solid fill (incl. themed lumMod/lumOff). */
+function chartTextStyleOf(txPr: XmlElement | undefined, theme: Theme | undefined): ChartTextStyle | undefined {
+  const defRPr = defRPrFromTxPr(txPr);
+  if (defRPr === undefined) return undefined;
+  const szRaw = Number(getAttr(defRPr, null, 'sz'));
+  const fontSizePt = Number.isFinite(szRaw) && szRaw > 0 ? Math.round((szRaw / 100) * 100) / 100 : undefined;
+  const b = getAttr(defRPr, null, 'b')?.trim().toLowerCase();
+  const bold = b === '1' || b === 'true' ? true : b === '0' || b === 'false' ? false : undefined;
+  const fill = parseSolidFill(defRPr, theme);
+  const color = toHexColor(fill);
+  if (fontSizePt === undefined && bold === undefined && color === undefined) {
+    return undefined;
+  }
+  return {
+    ...(fontSizePt !== undefined ? { fontSizePt } : {}),
+    ...(bold !== undefined ? { bold } : {}),
+    ...(color !== undefined ? { color } : {}),
+  };
+}
+
+function gapWidthOf(el: XmlElement): number | undefined {
+  const raw = Number(getAttr(cChild(el, 'gapWidth'), null, 'val'));
+  return Number.isFinite(raw) ? clampInt(raw, 0, 500) : undefined;
+}
+
+function overlapOf(el: XmlElement): number | undefined {
+  const raw = Number(getAttr(cChild(el, 'overlap'), null, 'val'));
+  return Number.isFinite(raw) ? clampInt(raw, -100, 100) : undefined;
+}
+
 /** Text of a `c:title` (rich text paragraphs joined by a space, else the cached string reference). */
 function titleText(title: XmlElement | undefined): string | undefined {
   const tx = cChild(title, 'tx');
@@ -396,6 +445,8 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
   let categories: string[] | undefined;
   let showDataLabels = false;
   let firstSliceAngleDeg: number | undefined;
+  let gapWidth: number | undefined;
+  let overlap: number | undefined;
 
   const dispBlanksAs = dispBlanksAsOf(chart);
   for (const el of childElements(plotArea, NS.c)) {
@@ -421,6 +472,14 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
     const prevKindsLen = kinds.length;
     if (!kinds.includes(kind)) kinds.push(kind);
     if (kinds.length === 1 && grouping === undefined) grouping = groupingOf(el);
+    if (
+      (el.localName === 'barChart' || el.localName === 'bar3DChart') &&
+      gapWidth === undefined &&
+      overlap === undefined
+    ) {
+      gapWidth = gapWidthOf(el);
+      overlap = overlapOf(el);
+    }
     // Series of the first chart type are primary; every other chart type in the plot area is the combo overlay.
     const target = kind === kinds[0] ? series : secondarySeries;
     if (dLblsShowValues(cChild(el, 'dLbls'))) showDataLabels = true;
@@ -485,6 +544,13 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
   const alt = meta.alt !== undefined && meta.alt !== '' ? meta.alt : (title ?? 'Chart');
   const legendPosition = legendPositionOf(chart, series.length + secondarySeries.length);
   const axes = axesOf(plotArea);
+  const legend = cChild(chart, 'legend');
+  const titleEl = cChild(chart, 'title');
+  const titleStyle =
+    chartTextStyleOf(cChild(titleEl, 'txPr'), theme) ?? chartTextStyleOf(cChild(root, 'txPr'), theme);
+  const categoryAxisLabelStyle = chartTextStyleOf(cChild(axes.x, 'txPr'), theme);
+  const valueAxisLabelStyle = chartTextStyleOf(cChild(axes.y, 'txPr'), theme);
+  const legendLabelStyle = chartTextStyleOf(cChild(legend, 'txPr'), theme);
   const yScaling = cChild(axes.y, 'scaling');
   const reverseAxis = getAttr(cChild(yScaling, 'orientation'), null, 'val') === 'maxMin';
   const logBaseRaw = Number(getAttr(cChild(yScaling, 'logBase'), null, 'val'));
@@ -519,6 +585,12 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
       ...(logBase !== undefined ? { logBase } : {}),
       ...(axisMin !== undefined ? { axisMin } : {}),
       ...(axisMax !== undefined ? { axisMax } : {}),
+      ...(gapWidth !== undefined ? { gapWidth } : {}),
+      ...(overlap !== undefined ? { overlap } : {}),
+      ...(titleStyle !== undefined ? { titleStyle } : {}),
+      ...(categoryAxisLabelStyle !== undefined ? { categoryAxisLabelStyle } : {}),
+      ...(valueAxisLabelStyle !== undefined ? { valueAxisLabelStyle } : {}),
+      ...(legendLabelStyle !== undefined ? { legendLabelStyle } : {}),
       ...chrome,
       ...(meta.widthPt !== undefined ? { widthPt: meta.widthPt } : {}),
       ...(meta.heightPt !== undefined ? { heightPt: meta.heightPt } : {}),

@@ -253,6 +253,8 @@ export interface OdtCtx {
   hoist: BlockNode[] | undefined;
   noteDepth: number;
   depth: number;
+  /** `fo:break-after="page"` from the previous block; consumed by the next block or flushed as a page break. */
+  pendingPageBreak: boolean;
 }
 
 interface ListFrame {
@@ -354,6 +356,7 @@ export function parseOdtArchive(archive: Archive, options: ParseOptions = {}): F
     hoist: undefined,
     noteDepth: 0,
     depth: 0,
+    pendingPageBreak: false,
   };
 
   // ---- tracked changes ----------------------------------------------------
@@ -370,6 +373,7 @@ export function parseOdtArchive(archive: Archive, options: ParseOptions = {}): F
     if (master !== undefined) breakpoints.push({ index: blocks.length, master });
     parseBlockElement(el, ctx, blocks, undefined);
   }
+  flushPendingPageBreak(ctx, blocks);
 
   // ---- sections / headers / footers ---------------------------------------
   const sections = buildSections(blocks, breakpoints, ctx);
@@ -443,6 +447,7 @@ export function createOdfContext(archive: Archive, styles: OdfStyleSheet, diag: 
     hoist: undefined,
     noteDepth: 0,
     depth: 0,
+    pendingPageBreak: false,
   };
 }
 
@@ -605,10 +610,17 @@ const BLOCK_CONTAINERS: ReadonlySet<string> = new Set([
   'bibliography',
 ]);
 
+function flushPendingPageBreak(ctx: OdtCtx, out: BlockNode[]): void {
+  if (!ctx.pendingPageBreak) return;
+  ctx.pendingPageBreak = false;
+  out.push({ kind: 'pageBreak' });
+}
+
 function parseBlocks(parent: XmlElement, ctx: OdtCtx, out: BlockNode[], list: ListFrame | undefined): void {
   for (const el of parent.children) {
     if (el.type === 'element') parseBlockElement(el, ctx, out, list);
   }
+  flushPendingPageBreak(ctx, out);
 }
 
 export function parseBlockElement(el: XmlElement, ctx: OdtCtx, out: BlockNode[], list: ListFrame | undefined): void {
@@ -643,12 +655,14 @@ export function parseBlockElement(el: XmlElement, ctx: OdtCtx, out: BlockNode[],
       }
     } else if (el.ns === ODF_NS.table) {
       if (el.localName === 'table') {
+        flushPendingPageBreak(ctx, out);
         parseTable(el, ctx, out);
         return;
       }
       return; // content-validations etc.
     } else if (el.ns === ODF_NS.draw) {
       if (el.localName === 'frame') {
+        flushPendingPageBreak(ctx, out);
         const image = parseFrame(el, ctx);
         if (image !== undefined) {
           out.push({ kind: 'paragraph', style: {}, pagination: {}, children: [image] });
@@ -682,7 +696,7 @@ interface ParagraphOptions {
 function buildParagraph(el: XmlElement, ctx: OdtCtx, opts: ParagraphOptions): BlockNode[] {
   const styleName = tx(el, 'style-name');
   const resolved = ctx.styles.resolve('paragraph', styleName, ctx.scope);
-  const paraStyle = { ...paragraphStyleOf(resolved.para) };
+  let paraStyle = { ...paragraphStyleOf(resolved.para) };
   const level = opts.list?.level;
   if (level !== undefined) {
     const mut = paraStyle as { indentLeftPt?: number; firstLineIndentPt?: number };
@@ -706,15 +720,37 @@ function buildParagraph(el: XmlElement, ctx: OdtCtx, opts: ParagraphOptions): Bl
     headingLevel = (Number.isFinite(n) ? Math.min(6, Math.max(1, n)) : 1) as NonNullable<ParagraphBlock['headingLevel']>;
   }
 
+  // ODF 1.3/1.4 Part 3 §5.1.3 / §20.204: an empty text:p still reserves a line box from
+  // resolved style:text-properties (fo:font-size, style:font-name / fo:font-family).
+  if (children.length === 0 && (baseRun.fontSizePt !== undefined || baseRun.fontFamily !== undefined)) {
+    paraStyle = {
+      ...paraStyle,
+      ...(baseRun.fontSizePt !== undefined ? { emptyLineFontSizePt: baseRun.fontSizePt } : {}),
+      ...(baseRun.fontFamily !== undefined && baseRun.fontFamily !== '' ? { emptyLineFontFamily: baseRun.fontFamily } : {}),
+    };
+  }
+
+  // ODF 1.4 Part 3 §19.501: style:master-page-name on a paragraph style forces a page break
+  // and switches the master (section split happens separately in buildSections).
+  const pagination = { ...resolved.para.pagination };
+  if (ctx.pendingPageBreak) {
+    pagination.pageBreakBefore = true;
+    ctx.pendingPageBreak = false;
+  }
+  if (resolved.masterPageName !== undefined && resolved.masterPageName !== '') {
+    pagination.pageBreakBefore = true;
+  }
+
   const paragraph: ParagraphBlock = {
     kind: 'paragraph',
     ...(styleName !== undefined ? { styleId: styleName } : {}),
     ...(headingLevel !== undefined ? { headingLevel } : {}),
     ...(opts.list !== undefined ? { list: opts.list.meta } : {}),
     style: paraStyle,
-    pagination: { ...resolved.para.pagination },
+    pagination,
     children,
   };
+  if (resolved.para.breakAfterPage === true) ctx.pendingPageBreak = true;
   return [paragraph, ...hoisted];
 }
 
