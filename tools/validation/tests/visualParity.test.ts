@@ -171,10 +171,23 @@ describe('visual diff SSIM wiring helpers', () => {
     expect(scores).toEqual([1, 1]);
   });
 
-  it('parseVisualParityArgv reads --ssim-floor', () => {
+  it('parseVisualParityArgv reads --ssim-floor, --dpi, --max-pages, and --files', () => {
     expect(parseVisualParityArgv(['--ssim-floor', '0.92'])).toEqual({ ssimFloor: 0.92 });
+    expect(parseVisualParityArgv(['--dpi', '120', '--max-pages', '3', '--files', 'a.odt,b.pdf'])).toEqual({
+      ssimDpi: 120,
+      maxPages: 3,
+      files: ['a.odt', 'b.pdf'],
+    });
     expect(parseVisualParityArgv([])).toEqual({});
     expect(() => parseVisualParityArgv(['--ssim-floor', '1.2'])).toThrow(/\[0, 1\]/);
+  });
+
+  it('VISUAL_DOCUMENTS covers DOCX, ODT, PDF, PPTX, and ODP fixtures', () => {
+    const exts = new Set(VISUAL_DOCUMENTS.map((d) => d.slice(d.lastIndexOf('.'))));
+    expect([...exts].sort()).toEqual(['.docx', '.odp', '.odt', '.pdf', '.pptx']);
+    for (const label of VISUAL_DOCUMENTS) {
+      expect(existsSync(join(corpusDir, label)), `${label} should exist in corpus`).toBe(true);
+    }
   });
 
   it('ssimFloorFailures flags pages under the floor', () => {

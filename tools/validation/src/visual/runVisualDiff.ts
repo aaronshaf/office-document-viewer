@@ -22,11 +22,17 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { homedir, tmpdir } from 'node:os';
+import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { computeDocumentIntegrity, parseDocument, type FlowDocumentIR } from '@office-document-viewer/core';
+import {
+  computeDocumentIntegrity,
+  parseDocument,
+  type FlowDocumentIR,
+  type PdfDocumentIR,
+  type PresentationIR,
+} from '@office-document-viewer/core';
 import { getBaseStylesheet, renderDocumentToHtml } from '@office-document-viewer/renderer';
 
 // Paginator is imported from source, matching runBench.ts and the spec-compliance runner.
@@ -38,6 +44,8 @@ import {
 
 import {
   computePageSsimScores,
+  decodePngToRgba,
+  renderDiffHeatmapPng,
   summarizePageSsim,
   type SsimResult,
 } from './ssim.js';
@@ -51,7 +59,7 @@ const reportPath = join(cacheDir, 'visual-report.html');
 /** Persistent LibreOffice profile: the first start is slow, later conversions reuse it. */
 const loProfileDir = join(visualCacheDir, 'lo-profile');
 
-/** Curated flagship academic set. Labels are corpus-relative, as collectCorpusFiles prints them. */
+/** Curated flagship cross-format visual parity set (DOCX, ODT, PDF, PPTX, ODP). */
 export const VISUAL_DOCUMENTS = [
   'academic/ucl-thesis-template.docx',
   'academic/ieee-transactions-two-column.docx',
@@ -61,6 +69,12 @@ export const VISUAL_DOCUMENTS = [
   'academic/plos-one-template.docx',
   'academic/officer-complex-table.docx',
   'academic/pandoc-table-header-rowspan.docx',
+  'academic/hart-natural-law-thesis.odt',
+  'academic/libreoffice-thesis.odt',
+  'academic/pandoc-footnote.odt',
+  'academic/rfc9457-problem-details.pdf',
+  'sample-deck.pptx',
+  'academic/lo-slides-table-fill.odp',
 ] as const;
 
 export interface VisualStructure {
@@ -89,8 +103,12 @@ export interface VisualRow {
   readonly note?: string;
   /** Whether a LibreOffice first-page PNG preview was produced (embedded in the HTML report). */
   readonly hasPreview: boolean;
-  /** Base64 PNG of LibreOffice's first page. Kept out of the JSON line; embedded only in the report. */
+  /** Base64 PNG of reference (LibreOffice or Poppler) first page. Kept out of the JSON line; embedded only in the report. */
   readonly previewPngBase64?: string;
+  /** Base64 PNG of ODV's rendered first page. Kept out of the JSON line; embedded only in the report. */
+  readonly odvPreviewPngBase64?: string;
+  /** Base64 PNG diff heatmap between reference and ODV first pages. Kept out of the JSON line. */
+  readonly diffPreviewPngBase64?: string;
   /** Per-page SSIM vs ODV print PNGs when both raster sets were produced. */
   readonly pageSsim?: readonly number[];
 }
@@ -127,12 +145,18 @@ export interface VisualRunResult {
 export interface VisualParityOptions {
   /** When set, exit non-zero if any compared page SSIM falls below this value. */
   readonly ssimFloor?: number;
-  /** Raster DPI for LibreOffice PDF and ODV print PNG comparison (default 96). */
+  /** Raster DPI for reference PDF and ODV print PNG comparison (default 96). */
   readonly ssimDpi?: number;
+  /** Cap the number of pages rasterized for SSIM per document (default 5). */
+  readonly maxPages?: number;
+  /** Optional explicit list of corpus-relative labels or absolute paths to compare. */
+  readonly files?: readonly string[];
 }
 
 /** Default DPI for print/PDF visual SSIM (matches oracle page PNGs). */
 export const VISUAL_SSIM_DPI = 96;
+/** Default max pages rasterized per document for SSIM comparison. */
+export const VISUAL_SSIM_MAX_PAGES = 5;
 
 // ---------------------------------------------------------------------------
 // Pure helpers (unit-tested without LibreOffice)
@@ -218,35 +242,52 @@ function badge(row: VisualRow): string {
 /** Self-contained HTML comparison report. No external scripts or stylesheets. */
 export function renderVisualReportHtml(rows: readonly VisualRow[], tools: VisualTools, summary: VisualSummary): string {
   const tableRows = rows
-    .map(
-      (r) => `<tr>
+    .map((r) => {
+      const meanSsim =
+        r.pageSsim !== undefined && r.pageSsim.length > 0
+          ? (r.pageSsim.reduce((a, b) => a + b, 0) / r.pageSsim.length).toFixed(4)
+          : 'n/a';
+      return `<tr>
         <td><code>${escapeHtml(r.label)}</code></td>
         <td class="num">${r.odvPages}</td>
         <td class="num">${r.odvContentPages}</td>
         <td class="num">${r.loPages === null ? 'n/a' : r.loPages}</td>
         <td class="num">${r.contentPageDelta === null ? 'n/a' : r.contentPageDelta}</td>
         <td>${badge(r)}</td>
+        <td class="num">${meanSsim}</td>
         <td class="num">${r.structure.words}</td>
         <td class="num">${r.structure.headings}</td>
         <td class="num">${r.structure.tables}</td>
         <td class="num">${r.structure.figures}</td>
         <td class="num">${r.structure.equations}</td>
-      </tr>`,
-    )
+      </tr>`;
+    })
     .join('\n');
 
   const sections = rows
     .map((r) => {
-      const preview =
+      const refPreview =
         r.previewPngBase64 !== undefined ?
-          `<img alt="LibreOffice page 1 of ${escapeHtml(r.label)}" src="data:image/png;base64,${r.previewPngBase64}"/>`
-        : '<p class="muted">No LibreOffice preview.</p>';
+          `<figure><img alt="Reference page 1 of ${escapeHtml(r.label)}" src="data:image/png;base64,${r.previewPngBase64}"/><figcaption>Reference page 1</figcaption></figure>`
+        : '<p class="muted">No reference preview.</p>';
+      const odvPreview =
+        r.odvPreviewPngBase64 !== undefined ?
+          `<figure><img alt="ODV page 1 of ${escapeHtml(r.label)}" src="data:image/png;base64,${r.odvPreviewPngBase64}"/><figcaption>ODV page 1</figcaption></figure>`
+        : '';
+      const diffPreview =
+        r.diffPreviewPngBase64 !== undefined ?
+          `<figure><img alt="Diff heatmap page 1 of ${escapeHtml(r.label)}" src="data:image/png;base64,${r.diffPreviewPngBase64}"/><figcaption>Pixel diff heatmap</figcaption></figure>`
+        : '';
+      const ssimLine =
+        r.pageSsim !== undefined && r.pageSsim.length > 0
+          ? ` · SSIM <strong>${r.pageSsim.map((s) => s.toFixed(4)).join(', ')}</strong>`
+          : '';
       const note = r.note !== undefined ? `<p class="note">${escapeHtml(r.note)}</p>` : '';
       return `<section>
         <h2><code>${escapeHtml(r.label)}</code></h2>
-        <p>ODV <strong>${r.odvPages}</strong> page(s) (<strong>${r.odvContentPages}</strong> content) · LibreOffice <strong>${r.loPages === null ? 'n/a' : r.loPages}</strong> · content |Δ| <strong>${r.contentPageDelta === null ? 'n/a' : r.contentPageDelta}</strong> · ${badge(r)}</p>
+        <p>ODV <strong>${r.odvPages}</strong> page(s) (<strong>${r.odvContentPages}</strong> content) · Reference <strong>${r.loPages === null ? 'n/a' : r.loPages}</strong> · content |Δ| <strong>${r.contentPageDelta === null ? 'n/a' : r.contentPageDelta}</strong> · ${badge(r)}${ssimLine}</p>
         ${note}
-        <figure>${preview}<figcaption>LibreOffice page 1</figcaption></figure>
+        <div class="compare-grid">${refPreview}${odvPreview}${diffPreview}</div>
       </section>`;
     })
     .join('\n');
@@ -273,14 +314,15 @@ export function renderVisualReportHtml(rows: readonly VisualRow[], tools: Visual
   .ok{color:var(--ok)} .bad{color:var(--bad)} .na{color:var(--na)}
   .note{color:var(--note)} .muted{color:var(--muted)}
   section{border-top:1px solid var(--line);margin-top:16px;padding-top:8px}
+  .compare-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;align-items:start}
   img{max-width:100%;height:auto;border:1px solid var(--line);background:#fff}
   figure{margin:8px 0}
 </style></head><body>
-<h1>ODV vs LibreOffice page-count parity</h1>
+<h1>ODV vs Reference visual &amp; page-count parity</h1>
 <p class="muted">${toolLine}</p>
 <p>${summary.measured} of ${summary.total} measured · ${summary.pageMatches} page-count matches · ${summary.pageMismatches} mismatches · mean |Δ| ${summary.meanAbsPageDelta ?? 'n/a'} · max |Δ| ${summary.maxAbsPageDelta ?? 'n/a'}</p>
 <table>
-  <thead><tr><th>Document</th><th class="num">ODV pages</th><th class="num">ODV content pages</th><th class="num">LO pages</th><th class="num">Content |Δ|</th><th>Match</th><th class="num">Words</th><th class="num">Headings</th><th class="num">Tables</th><th class="num">Figures</th><th class="num">Equations</th></tr></thead>
+  <thead><tr><th>Document</th><th class="num">ODV pages</th><th class="num">ODV content pages</th><th class="num">Ref pages</th><th class="num">Content |Δ|</th><th>Match</th><th class="num">Mean SSIM</th><th class="num">Words</th><th class="num">Headings</th><th class="num">Tables</th><th class="num">Figures</th><th class="num">Equations</th></tr></thead>
   <tbody>
 ${tableRows}
   </tbody>
@@ -354,9 +396,14 @@ function ptToPx(pt: number, dpi: number): number {
   return Math.max(1, Math.round((pt * dpi) / 72));
 }
 
-/** Parses `--ssim-floor <0..1>` from CLI args; leaves other args untouched for future flags. */
+/** Parses `--ssim-floor <0..1>`, `--dpi <N>`, `--max-pages <N>`, and `--files <a,b>` from CLI args. */
 export function parseVisualParityArgv(argv: readonly string[]): VisualParityOptions {
-  const options: { ssimFloor?: number; ssimDpi?: number } = {};
+  const options: {
+    ssimFloor?: number;
+    ssimDpi?: number;
+    maxPages?: number;
+    files?: readonly string[];
+  } = {};
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--ssim-floor') {
@@ -368,24 +415,74 @@ export function parseVisualParityArgv(argv: readonly string[]): VisualParityOpti
       }
       options.ssimFloor = n;
       i += 1;
+    } else if (arg === '--dpi') {
+      const raw = argv[i + 1];
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < 24 || n > 300) {
+        throw new Error(`--dpi must be a number in [24, 300], got ${raw}`);
+      }
+      options.ssimDpi = Math.round(n);
+      i += 1;
+    } else if (arg === '--max-pages') {
+      const raw = argv[i + 1];
+      const n = Number(raw);
+      if (!Number.isInteger(n) || n < 1) {
+        throw new Error(`--max-pages must be a positive integer, got ${raw}`);
+      }
+      options.maxPages = n;
+      i += 1;
+    } else if (arg === '--files') {
+      const raw = argv[i + 1];
+      if (raw === undefined || raw.trim() === '') {
+        throw new Error('--files requires a comma-separated list of corpus labels or file paths');
+      }
+      options.files = raw
+        .split(',')
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0);
+      i += 1;
     }
   }
   return options;
 }
 
 function findHeadlessChromium(): string | null {
-  for (const bin of ['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable']) {
+  const envBin = process.env['PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH'];
+  if (envBin && existsSync(envBin)) return envBin;
+  for (const bin of ['chromium', 'chromium-browser']) {
     if (commandAvailable(bin, ['--version'])) return bin;
+  }
+  const pwCache = join(homedir(), '.cache', 'ms-playwright');
+  if (existsSync(pwCache)) {
+    const dirs = readdirSync(pwCache)
+      .filter((d) => d.startsWith('chromium-'))
+      .sort()
+      .reverse();
+    for (const dir of dirs) {
+      for (const rel of ['chrome-linux64/chrome', 'chrome-linux/chrome']) {
+        const candidate = join(pwCache, dir, rel);
+        if (existsSync(candidate)) return candidate;
+      }
+    }
   }
   return null;
 }
 
-/** All PDF pages as PNG bytes via `pdftoppm`; `undefined` when conversion fails. */
-export function libreOfficePdfPagePngs(pdfPath: string, dpi: number = VISUAL_SSIM_DPI): Uint8Array[] | undefined {
+/** Reference PDF pages as PNG bytes via `pdftoppm` (up to `maxPages` when set); `undefined` when conversion fails. */
+export function libreOfficePdfPagePngs(
+  pdfPath: string,
+  dpi: number = VISUAL_SSIM_DPI,
+  maxPages?: number,
+): Uint8Array[] | undefined {
   const work = mkdtempSync(join(tmpdir(), 'odv-lo-png-'));
   const prefix = join(work, 'page');
   try {
-    execFileSync('pdftoppm', ['-png', '-r', String(dpi), pdfPath, prefix], {
+    const args = ['-png', '-r', String(dpi)];
+    if (maxPages !== undefined && maxPages >= 1) {
+      args.push('-f', '1', '-l', String(maxPages));
+    }
+    args.push(pdfPath, prefix);
+    execFileSync('pdftoppm', args, {
       stdio: 'pipe',
       timeout: 120000,
     });
@@ -405,19 +502,39 @@ function wrapPaginatedPrintHtml(doc: FlowDocumentIR, paginated: PaginatedDocumen
   const css = getBaseStylesheet('light');
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><style>
 ${css}
-html,body{margin:0;padding:0;background:#6e6e73;}
-.odv-root{margin:0;}
+html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
+.odv-root{margin:0;padding:0;}
+.odv-page{margin:0 !important;box-shadow:none !important;border:0 !important;}
 </style></head><body class="odv-root odv-mode-paginated">${html}</body></html>`;
 }
 
-/**
- * Rasterizes ODV paginated pages to PNG bytes using headless Chromium when available.
- * Returns `undefined` when no suitable browser binary is installed or capture fails.
- */
-export function captureOdvPaginatedPagePngs(
-  doc: FlowDocumentIR,
-  paginated: PaginatedDocumentIR,
-  dpi: number = VISUAL_SSIM_DPI,
+function wrapPdfSinglePageHtml(doc: PdfDocumentIR, pageIndex: number): string {
+  const single: PdfDocumentIR = { ...doc, pages: [doc.pages[pageIndex]!] };
+  const { html } = renderDocumentToHtml(single, { mode: 'page-sheet', theme: 'light' });
+  const css = getBaseStylesheet('light');
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><style>
+${css}
+html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
+.odv-root{margin:0;padding:0;}
+.odv-pdf-page{margin:0 !important;box-shadow:none !important;border:0 !important;}
+</style></head><body class="odv-root odv-mode-page-sheet">${html}</body></html>`;
+}
+
+function wrapSlideSingleHtml(doc: PresentationIR, slideIndex: number): string {
+  const single: PresentationIR = { ...doc, slides: [doc.slides[slideIndex]!] };
+  const { html } = renderDocumentToHtml(single, { theme: 'light' });
+  const css = getBaseStylesheet('light');
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><style>
+${css}
+html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
+.odv-root,.odv-deck{margin:0;padding:0;gap:0;}
+.odv-slide{margin:0 !important;box-shadow:none !important;border:0 !important;}
+</style></head><body class="odv-root">${html}</body></html>`;
+}
+
+function captureHtmlPages(
+  items: readonly { readonly html: string; readonly widthPt: number; readonly heightPt: number }[],
+  dpi: number,
 ): Uint8Array[] | undefined {
   const chromium = findHeadlessChromium();
   if (chromium === null) return undefined;
@@ -425,20 +542,21 @@ export function captureOdvPaginatedPagePngs(
   const work = mkdtempSync(join(tmpdir(), 'odv-page-png-'));
   const pngs: Uint8Array[] = [];
   try {
-    for (let i = 0; i < paginated.pages.length; i++) {
-      const page = paginated.pages[i]!;
-      const single: PaginatedDocumentIR = { source: paginated.source, pages: [page] };
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]!;
       const htmlPath = join(work, `page-${i + 1}.html`);
       const pngPath = join(work, `page-${i + 1}.png`);
-      writeFileSync(htmlPath, wrapPaginatedPrintHtml(doc, single));
-      const w = ptToPx(page.pageSetup.widthPt, dpi);
-      const h = ptToPx(page.pageSetup.heightPt, dpi);
+      writeFileSync(htmlPath, item.html);
+      const w = ptToPx(item.widthPt, dpi);
+      const h = ptToPx(item.heightPt, dpi);
       const result = spawnSync(
         chromium,
         [
           '--headless=new',
+          '--no-sandbox',
           '--disable-gpu',
           '--hide-scrollbars',
+          '--force-device-scale-factor=1',
           '--run-all-compositor-stages-before-draw',
           `--window-size=${w},${h}`,
           `--screenshot=${pngPath}`,
@@ -457,13 +575,64 @@ export function captureOdvPaginatedPagePngs(
   }
 }
 
+/**
+ * Rasterizes ODV paginated pages to PNG bytes using headless Chromium when available.
+ * Returns `undefined` when no suitable browser binary is installed or capture fails.
+ */
+export function captureOdvPaginatedPagePngs(
+  doc: FlowDocumentIR,
+  paginated: PaginatedDocumentIR,
+  dpi: number = VISUAL_SSIM_DPI,
+  maxPages?: number,
+): Uint8Array[] | undefined {
+  const limit = maxPages !== undefined ? Math.min(paginated.pages.length, maxPages) : paginated.pages.length;
+  const items = paginated.pages.slice(0, limit).map((page) => ({
+    html: wrapPaginatedPrintHtml(doc, { source: paginated.source, pages: [page] }),
+    widthPt: page.pageSetup.widthPt,
+    heightPt: page.pageSetup.heightPt,
+  }));
+  return captureHtmlPages(items, dpi);
+}
+
+/** Rasterizes ODV PDF pages to PNG bytes using headless Chromium when available. */
+export function captureOdvPdfPagePngs(
+  doc: PdfDocumentIR,
+  dpi: number = VISUAL_SSIM_DPI,
+  maxPages?: number,
+): Uint8Array[] | undefined {
+  const limit = maxPages !== undefined ? Math.min(doc.pages.length, maxPages) : doc.pages.length;
+  const items = doc.pages.slice(0, limit).map((page, index) => ({
+    html: wrapPdfSinglePageHtml(doc, index),
+    widthPt: page.widthPt,
+    heightPt: page.heightPt,
+  }));
+  return captureHtmlPages(items, dpi);
+}
+
+/** Rasterizes ODV presentation slides (PPTX / ODP) to PNG bytes using headless Chromium when available. */
+export function captureOdvSlidePngs(
+  doc: PresentationIR,
+  dpi: number = VISUAL_SSIM_DPI,
+  maxPages?: number,
+): Uint8Array[] | undefined {
+  const limit = maxPages !== undefined ? Math.min(doc.slides.length, maxPages) : doc.slides.length;
+  const items = doc.slides.slice(0, limit).map((_, index) => ({
+    html: wrapSlideSingleHtml(doc, index),
+    widthPt: doc.slideWidthPt,
+    heightPt: doc.slideHeightPt,
+  }));
+  return captureHtmlPages(items, dpi);
+}
+
 export function comparePagePngSets(loPngs: readonly Uint8Array[], odvPngs: readonly Uint8Array[]): readonly number[] {
   return computePageSsimScores(loPngs, odvPngs);
 }
 
 /** First-page PNG at low resolution; returns base64 or `undefined` when pdftoppm is unavailable or fails. */
 function firstPagePreview(pdfPath: string): string | undefined {
-  const prefix = `${pdfPath.replace(/\.pdf$/, '')}-p1`;
+  mkdirSync(visualCacheDir, { recursive: true });
+  const key = createHash('sha256').update(pdfPath).digest('hex').slice(0, 24);
+  const prefix = join(visualCacheDir, `${key}-p1`);
   try {
     execFileSync('pdftoppm', ['-png', '-r', '40', '-f', '1', '-l', '1', '-singlefile', pdfPath, prefix], {
       stdio: 'pipe',
@@ -479,16 +648,28 @@ function firstPagePreview(pdfPath: string): string | undefined {
 // Runner
 // ---------------------------------------------------------------------------
 
-/** Measures one document. Never throws for a missing tool; conversion failures become a note. */
-function measureDocument(label: string, tools: VisualTools, ssimDpi: number): VisualRow {
-  const bytes = readFileSync(join(corpusDir, label));
-  const ext = label.slice(label.lastIndexOf('.'));
+/** Measures one document (DOCX, ODT, PDF, PPTX, or ODP). Never throws for a missing tool. */
+function measureDocument(label: string, tools: VisualTools, ssimDpi: number, maxPages: number): VisualRow {
+  const filePath = isAbsolute(label) ? label : join(corpusDir, label);
+  const bytes = readFileSync(filePath);
+  const ext = label.slice(label.lastIndexOf('.')).toLowerCase();
   const doc = parseDocument(bytes);
-  if (doc.kind !== 'flow') throw new Error(`${label}: visual parity expects a flow document, got ${doc.kind}`);
 
-  const paginated = paginateDocument(doc, createHeuristicMeasureAdapter());
-  const odvPages = paginated.pages.length;
-  const odvContentPages = paginated.pages.filter((page) => page.blocks.length > 0).length;
+  let paginated: PaginatedDocumentIR | undefined;
+  let odvPages: number;
+  let odvContentPages: number;
+  if (doc.kind === 'flow') {
+    paginated = paginateDocument(doc, createHeuristicMeasureAdapter());
+    odvPages = paginated.pages.length;
+    odvContentPages = paginated.pages.filter((page) => page.blocks.length > 0).length;
+  } else if (doc.kind === 'pdf') {
+    odvPages = Math.max(1, doc.pages.length);
+    odvContentPages = doc.pages.length;
+  } else {
+    odvPages = Math.max(1, doc.slides.length);
+    odvContentPages = doc.slides.length;
+  }
+
   const integrity = computeDocumentIntegrity(doc);
   const structure: VisualStructure = {
     headings: integrity.counts.headings,
@@ -509,15 +690,19 @@ function measureDocument(label: string, tools: VisualTools, ssimDpi: number): Vi
     hasPreview: false,
   });
 
-  if (tools.soffice === null) return withoutLo('soffice not installed');
-  if (!tools.pdfinfo) return withoutLo('pdfinfo not installed (needed to read the LibreOffice PDF page count)');
+  if (!tools.pdfinfo) return withoutLo('pdfinfo not installed (needed to read the reference PDF page count)');
 
   let pdf: PdfOutcome;
-  try {
-    pdf = convertToPdf(bytes, ext, tools.soffice);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message.split('\n')[0] : String(error);
-    return withoutLo(`LibreOffice conversion failed: ${reason}`);
+  if (doc.kind === 'pdf') {
+    pdf = { pdfPath: filePath, cached: true };
+  } else {
+    if (tools.soffice === null) return withoutLo('soffice not installed');
+    try {
+      pdf = convertToPdf(bytes, ext, tools.soffice);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message.split('\n')[0] : String(error);
+      return withoutLo(`LibreOffice conversion failed: ${reason}`);
+    }
   }
 
   const loPages = pdfPageCount(pdf.pdfPath);
@@ -528,16 +713,34 @@ function measureDocument(label: string, tools: VisualTools, ssimDpi: number): Vi
   const contentPageDelta = Math.abs(odvContentPages - loPages);
   const notes: string[] = [];
   if (!tools.pdftoppm) notes.push('pdftoppm not installed: no page preview');
-  if (pdf.cached) notes.push('LibreOffice PDF from cache');
+  if (doc.kind !== 'pdf' && pdf.cached) notes.push('LibreOffice PDF from cache');
 
   let pageSsim: readonly number[] | undefined;
+  let odvPreviewPngBase64: string | undefined;
+  let diffPreviewPngBase64: string | undefined;
   if (tools.pdftoppm) {
-    const loPngs = libreOfficePdfPagePngs(pdf.pdfPath, ssimDpi);
-    const odvPngs = loPngs !== undefined ? captureOdvPaginatedPagePngs(doc, paginated, ssimDpi) : undefined;
-    if (loPngs !== undefined && odvPngs !== undefined && loPngs.length > 0 && odvPngs.length > 0) {
-      pageSsim = comparePagePngSets(loPngs, odvPngs);
-    } else if (loPngs === undefined) {
-      notes.push('LibreOffice page PNGs unavailable for SSIM');
+    const refPngs = libreOfficePdfPagePngs(pdf.pdfPath, ssimDpi, maxPages);
+    const odvPngs =
+      refPngs !== undefined
+        ? doc.kind === 'flow' && paginated !== undefined
+          ? captureOdvPaginatedPagePngs(doc, paginated, ssimDpi, maxPages)
+          : doc.kind === 'pdf'
+            ? captureOdvPdfPagePngs(doc, ssimDpi, maxPages)
+            : doc.kind === 'presentation'
+              ? captureOdvSlidePngs(doc, ssimDpi, maxPages)
+              : undefined
+        : undefined;
+    if (refPngs !== undefined && odvPngs !== undefined && refPngs.length > 0 && odvPngs.length > 0) {
+      pageSsim = comparePagePngSets(refPngs, odvPngs);
+      odvPreviewPngBase64 = Buffer.from(odvPngs[0]!).toString('base64');
+      try {
+        const diffPng = renderDiffHeatmapPng(decodePngToRgba(refPngs[0]!), decodePngToRgba(odvPngs[0]!));
+        diffPreviewPngBase64 = Buffer.from(diffPng).toString('base64');
+      } catch {
+        // Ignore heatmap encoding error; SSIM scores are already computed.
+      }
+    } else if (refPngs === undefined) {
+      notes.push('Reference page PNGs unavailable for SSIM');
     } else if (odvPngs === undefined) {
       notes.push('ODV print PNG capture unavailable (headless Chromium not installed or capture failed)');
     }
@@ -551,6 +754,8 @@ function measureDocument(label: string, tools: VisualTools, ssimDpi: number): Vi
     pageMatch: pageDelta === 0,
     hasPreview: preview !== undefined,
     ...(preview !== undefined ? { previewPngBase64: preview } : {}),
+    ...(odvPreviewPngBase64 !== undefined ? { odvPreviewPngBase64 } : {}),
+    ...(diffPreviewPngBase64 !== undefined ? { diffPreviewPngBase64 } : {}),
     ...(pageSsim !== undefined ? { pageSsim } : {}),
     ...(notes.length > 0 ? { note: notes.join('; ') } : {}),
   };
@@ -568,7 +773,9 @@ export function runVisualParity(
 ): VisualDiffResult {
   const tools = probeTools();
   const ssimDpi = options.ssimDpi ?? VISUAL_SSIM_DPI;
-  const rows = labels.map((label) => measureDocument(label, tools, ssimDpi));
+  const maxPages = options.maxPages ?? VISUAL_SSIM_MAX_PAGES;
+  const targets = options.files ?? labels;
+  const rows = targets.map((label) => measureDocument(label, tools, ssimDpi, maxPages));
   const summary = summarizeVisual(rows);
   mkdirSync(cacheDir, { recursive: true });
   writeFileSync(reportPath, renderVisualReportHtml(rows, tools, summary));
@@ -584,7 +791,9 @@ function jsonPayload(result: VisualDiffResult): unknown {
     reportPath: result.reportPath,
     ...(result.meanSsim !== undefined ? { meanSsim: result.meanSsim } : {}),
     ...(result.minSsim !== undefined ? { minSsim: result.minSsim } : {}),
-    docs: result.rows.map(({ previewPngBase64: _preview, ...row }) => row),
+    docs: result.rows.map(
+      ({ previewPngBase64: _ref, odvPreviewPngBase64: _odv, diffPreviewPngBase64: _diff, ...row }) => row,
+    ),
   };
 }
 
