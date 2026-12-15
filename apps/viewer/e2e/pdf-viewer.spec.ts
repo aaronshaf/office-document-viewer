@@ -51,7 +51,7 @@ test.describe('PDF showcase', () => {
     await expect(stage.locator('#odv-pdf-page-3')).toBeInViewport();
   });
 
-  test('Reflow mode shows the extracted text and can return to Page-Sheet', async ({ page }) => {
+  test('Reflow mode shows the extracted text and can return to Pages', async ({ page }) => {
     const stage = await openShowcase(page);
     const layout = page.getByRole('group', { name: 'Layout' });
     await layout.getByRole('button', { name: 'Reflow' }).click();
@@ -68,10 +68,17 @@ test.describe('PDF showcase', () => {
     expect(inspectorBox).not.toBeNull();
     expect((inspectorBox!.x + inspectorBox!.width)).toBeLessThanOrEqual(vpWidth);
 
-    await layout.getByRole('button', { name: 'Page-Sheet' }).click();
-    await expect(layout.getByRole('button', { name: 'Page-Sheet' })).toHaveAttribute(
+    // PDFs expose a clean two-mode switcher: Pages | Reflow (no redundant Page-Sheet / Paginated).
+    await expect(layout.getByRole('button', { name: 'Page-Sheet' })).toHaveCount(0);
+    await expect(layout.getByRole('button', { name: 'Pages' })).toBeVisible();
+    await layout.getByRole('button', { name: 'Pages' }).click();
+    await expect(layout.getByRole('button', { name: 'Pages' })).toHaveAttribute(
       'aria-pressed',
       'true',
+    );
+    await expect(layout.getByRole('button', { name: 'Reflow' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
     );
     await expect(stage.locator('#odv-pdf-page-1')).toBeAttached();
   });

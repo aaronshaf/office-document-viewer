@@ -3423,31 +3423,25 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           )}
         </header>
       ) : (
-      <header className={`${styles.toolbar} no-print`}>
+      <header className={`${styles.toolbar} ${styles.toolbarDesktop} no-print`}>
         <div className={styles.toolbarPrimary}>
-          <div className={styles.toolbarGroup}>
-            <button
-              type="button"
-              className={`${styles.button} ${styles.backButton}`}
-              aria-label="Open another"
-              onClick={onClose}
-            >
-              <span aria-hidden="true">←</span>
-              <span className={styles.backButtonLabel}>Open another</span>
-            </button>
-          </div>
-
           <span
-            className={`${styles.toolbarDocIcon} ${isPresentation ? styles.toolbarDocIconSlide : ''}`}
+            className={`${styles.toolbarDocIcon} ${
+              isPresentation
+                ? styles.toolbarDocIconAmber
+                : isPdf
+                  ? styles.toolbarDocIconRed
+                  : styles.toolbarDocIconBlue
+            }`}
             aria-hidden="true"
           >
             {isPresentation ? (
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                 <rect x="2" y="3" width="12" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.4" />
                 <path d="M5.5 14h5M8 12v2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
               </svg>
             ) : (
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                 <path
                   d="M3.5 2.5h6l3 3v8a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z"
                   stroke="currentColor"
@@ -3464,153 +3458,21 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             )}
           </span>
 
+          <button
+            type="button"
+            className={`${styles.button} ${styles.backButton}`}
+            aria-label="Open another"
+            onClick={onClose}
+          >
+            <span aria-hidden="true">←</span>
+            <span className={styles.backButtonLabel}>Open another</span>
+          </button>
+
           <h1 className={styles.toolbarTitle} title={title}>
             {title}
           </h1>
 
-          <button
-            ref={displayMenuButtonRef}
-            type="button"
-            className={`${styles.button} ${styles.displayTrigger}`}
-            data-testid="display-menu-button"
-            aria-expanded={displayMenuOpen}
-            aria-haspopup="dialog"
-            aria-controls={displayMenuOpen ? 'display-popover' : undefined}
-            title="Display, theme, high contrast, and dyslexia settings"
-            onClick={() => setDisplayMenuOpen((open) => !open)}
-          >
-            Display
-            {(highContrast || dyslexiaMode) && (
-              <span className={styles.displayDot} aria-hidden="true" />
-            )}
-          </button>
-
-          <button
-            ref={inspectorButtonRef}
-            type="button"
-            className={`${styles.button} ${styles.inspectorTrigger}`}
-            aria-pressed={inspectorOpen}
-            title={`Inspector — ${integrityLabel}`}
-            data-integrity-grade={integrity.grade}
-            onClick={() => setInspectorOpen((open) => !open)}
-          >
-            Inspector
-            <span className={styles.integrityDot} aria-hidden="true" />
-          </button>
-        </div>
-
-        <span className={styles.toolbarDivider ?? ''} aria-hidden="true" />
-
-        <div className={styles.toolbarSecondary}>
-          <div className={styles.toolbarModeRow}>
-            {!isPresentation && (
-              <div className={styles.segmentedControl ?? ''} role="group" aria-label="Layout">
-                <button
-                  type="button"
-                  className={styles.button}
-                  aria-pressed={mode === 'page-sheet'}
-                  onClick={() => selectRenderMode('page-sheet')}
-                >
-                  Page-Sheet
-                </button>
-                <button
-                  type="button"
-                  className={styles.button}
-                  aria-pressed={mode === 'paginated'}
-                  onClick={() => selectRenderMode('paginated')}
-                >
-                  Paginated
-                </button>
-                <button
-                  type="button"
-                  className={styles.button}
-                  aria-pressed={mode === 'reflow'}
-                  onClick={() => selectRenderMode('reflow')}
-                >
-                  Reflow
-                </button>
-              </div>
-            )}
-
-            {isPresentation && (
-              <div className={styles.segmentedControl ?? ''} role="group" aria-label="Slide view">
-                <button
-                  type="button"
-                  className={styles.button}
-                  aria-pressed={slideView === 'scroll'}
-                  onClick={() => setSlideView('scroll')}
-                >
-                  Scroll
-                </button>
-                <button
-                  type="button"
-                  className={styles.button}
-                  aria-pressed={slideView === 'single'}
-                  onClick={() => {
-                    setSlideView('single');
-                    workspaceRef.current?.scrollTo({ top: 0, behavior: 'auto' });
-                  }}
-                >
-                  Single Slide
-                </button>
-                <button
-                  ref={presentButtonRef}
-                  type="button"
-                  className={styles.button}
-                  aria-pressed={presentationOpen}
-                  disabled={doc.slides.length === 0}
-                  onClick={() => enterPresentation()}
-                >
-                  Present
-                </button>
-                {doc.customShows !== undefined && doc.customShows.length > 0 && (
-                  <select
-                    className={styles.showSelect}
-                    data-testid="custom-show-select"
-                    aria-label="Slide show"
-                    value={customShowName ?? ''}
-                    onChange={(event) => {
-                      const name = event.target.value === '' ? null : event.target.value;
-                      setCustomShowName(name);
-                      const first = slideSequence(doc, name)[0];
-                      if (first !== undefined) {
-                        jumpToSlide(first);
-                      }
-                    }}
-                  >
-                    <option value="">All slides</option>
-                    {doc.customShows.map((show) => (
-                      <option key={show.name} value={show.name}>
-                        {show.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-            )}
-
-            <span className={styles.toolbarDivider ?? ''} aria-hidden="true" />
-
-            <button
-              ref={outlineButtonRef}
-              type="button"
-              className={`${styles.button} ${styles.outlineTrigger}`}
-              aria-pressed={outlineOpen}
-              onClick={() => setOutlineOpen((open) => !open)}
-            >
-              Outline
-            </button>
-
-            <button
-              type="button"
-              className={`${styles.button} ${styles.printTrigger}`}
-              data-testid="print-button"
-              title="Print or save as PDF (Ctrl+P)"
-              onClick={() => window.print()}
-            >
-              Print
-            </button>
-
+          <div className={styles.toolbarPrimaryActions}>
             {flowDoc !== null && (
               <button
                 type="button"
@@ -3621,6 +3483,243 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 Compare
               </button>
             )}
+
+            <button
+              ref={displayMenuButtonRef}
+              type="button"
+              className={`${styles.button} ${styles.displayTrigger}`}
+              data-testid="display-menu-button"
+              aria-expanded={displayMenuOpen}
+              aria-haspopup="dialog"
+              aria-controls={displayMenuOpen ? 'display-popover' : undefined}
+              title="Display, theme, high contrast, and dyslexia settings"
+              onClick={() => setDisplayMenuOpen((open) => !open)}
+            >
+              Display
+              {(highContrast || dyslexiaMode) && (
+                <span className={styles.displayDot} aria-hidden="true" />
+              )}
+            </button>
+
+            <button
+              ref={inspectorButtonRef}
+              type="button"
+              className={`${styles.button} ${styles.inspectorTrigger}`}
+              aria-pressed={inspectorOpen}
+              title={`Inspector — ${integrityLabel}`}
+              data-integrity-grade={integrity.grade}
+              onClick={() => setInspectorOpen((open) => !open)}
+            >
+              Inspector
+              <span className={styles.integrityDot} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div className={styles.toolbarSecondary}>
+          {!isPresentation && (
+            <div className={styles.segmentedControl ?? ''} role="group" aria-label="Layout">
+              {isPdf ? (
+                <>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-pressed={mode !== 'reflow'}
+                    onClick={() => selectRenderMode('page-sheet')}
+                  >
+                    Pages
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-pressed={mode === 'reflow'}
+                    onClick={() => selectRenderMode('reflow')}
+                  >
+                    Reflow
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-pressed={mode === 'page-sheet'}
+                    onClick={() => selectRenderMode('page-sheet')}
+                  >
+                    Page-Sheet
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-pressed={mode === 'paginated'}
+                    onClick={() => selectRenderMode('paginated')}
+                  >
+                    Paginated
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-pressed={mode === 'reflow'}
+                    onClick={() => selectRenderMode('reflow')}
+                  >
+                    Reflow
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+          {isPresentation && (
+            <div className={styles.segmentedControl ?? ''} role="group" aria-label="Slide view">
+              <button
+                type="button"
+                className={styles.button}
+                aria-pressed={slideView === 'scroll'}
+                onClick={() => setSlideView('scroll')}
+              >
+                Scroll
+              </button>
+              <button
+                type="button"
+                className={styles.button}
+                aria-pressed={slideView === 'single'}
+                onClick={() => {
+                  setSlideView('single');
+                  workspaceRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+                }}
+              >
+                Single Slide
+              </button>
+              <button
+                ref={presentButtonRef}
+                type="button"
+                className={styles.button}
+                aria-pressed={presentationOpen}
+                disabled={doc.slides.length === 0}
+                onClick={() => enterPresentation()}
+              >
+                Present
+              </button>
+              {doc.customShows !== undefined && doc.customShows.length > 0 && (
+                <select
+                  className={styles.showSelect}
+                  data-testid="custom-show-select"
+                  aria-label="Slide show"
+                  value={customShowName ?? ''}
+                  onChange={(event) => {
+                    const name = event.target.value === '' ? null : event.target.value;
+                    setCustomShowName(name);
+                    const first = slideSequence(doc, name)[0];
+                    if (first !== undefined) {
+                      jumpToSlide(first);
+                    }
+                  }}
+                >
+                  <option value="">All slides</option>
+                  {doc.customShows.map((show) => (
+                    <option key={show.name} value={show.name}>
+                      {show.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
+
+          <span className={styles.toolbarDivider ?? ''} aria-hidden="true" />
+
+          <button
+            type="button"
+            className={`${styles.button} ${styles.printTrigger}`}
+            data-testid="print-button"
+            title="Print or save as PDF (Ctrl+P)"
+            onClick={() => window.print()}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M4.5 6V2.5h7V6M4.5 11.5h-1a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v3.5a1 1 0 0 1-1 1h-1"
+                stroke="currentColor"
+                strokeWidth="1.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <rect
+                x="4.5"
+                y="9.5"
+                width="7"
+                height="4"
+                rx="0.75"
+                stroke="currentColor"
+                strokeWidth="1.3"
+                strokeLinejoin="round"
+              />
+            </svg>
+            Print
+          </button>
+
+          <button
+            ref={outlineButtonRef}
+            type="button"
+            className={`${styles.button} ${styles.outlineTrigger}`}
+            aria-pressed={outlineOpen}
+            onClick={() => setOutlineOpen((open) => !open)}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <rect
+                x="2"
+                y="2.5"
+                width="12"
+                height="11"
+                rx="1.5"
+                stroke="currentColor"
+                strokeWidth="1.3"
+              />
+              <path d="M6 2.75v10.5" stroke="currentColor" strokeWidth="1.3" />
+              <path d="M3.4 5.5h1.2M3.4 8h1.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+            </svg>
+            Outline
+          </button>
+
+          <span className={styles.toolbarDivider ?? ''} aria-hidden="true" />
+
+          <div className={styles.toolbarZoom} role="group" aria-label="Zoom">
+            <button
+              type="button"
+              className={`${styles.button} ${styles.iconButton ?? ''}`}
+              aria-label="Zoom out"
+              disabled={!fitToWidth && manualZoom <= MIN_ZOOM}
+              onClick={() => stepZoom(-1)}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.zoomReadout}`}
+              aria-label={`Reset zoom to 100%, currently ${zoom}%`}
+              onClick={() => {
+                setFitToWidth(false);
+                setManualZoom(DEFAULT_ZOOM);
+              }}
+            >
+              {zoom}%
+            </button>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.iconButton ?? ''}`}
+              aria-label="Zoom in"
+              disabled={!fitToWidth && manualZoom >= MAX_ZOOM}
+              onClick={() => stepZoom(1)}
+            >
+              +
+            </button>
+            <button
+              type="button"
+              className={styles.button}
+              aria-pressed={fitToWidth}
+              onClick={() => setFitToWidth((on) => !on)}
+            >
+              Fit
+            </button>
           </div>
 
           <div className={styles.findGroup ?? ''}>
@@ -3677,44 +3776,42 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             </button>
           </div>
 
-          <span
-            className={`${styles.toolbarDivider ?? ''} ${styles.toolbarDividerAfterFind ?? ''}`}
-            aria-hidden="true"
-          />
-
           {flowDoc !== null && docHasMarkup && (
-            <div
-              className={`${styles.segmentedControl ?? ''} ${styles.revisionGroup}`}
-              role="group"
-              aria-label="Revision view"
-            >
-              <button
-                type="button"
-                className={styles.button}
-                aria-pressed={revisionMode === 'final'}
-                onClick={() => setRevisionMode('final')}
+            <>
+              <span className={styles.toolbarDivider ?? ''} aria-hidden="true" />
+              <div
+                className={`${styles.segmentedControl ?? ''} ${styles.revisionGroup}`}
+                role="group"
+                aria-label="Revision view"
               >
-                Final
-              </button>
-              <button
-                type="button"
-                className={styles.button}
-                aria-pressed={revisionMode === 'all-markup'}
-                onClick={() =>
-                  setRevisionMode((current) => (current === 'all-markup' ? 'final' : 'all-markup'))
-                }
-              >
-                Markup
-              </button>
-              <button
-                type="button"
-                className={styles.button}
-                aria-pressed={revisionMode === 'original'}
-                onClick={() => setRevisionMode('original')}
-              >
-                Original
-              </button>
-            </div>
+                <button
+                  type="button"
+                  className={styles.button}
+                  aria-pressed={revisionMode === 'final'}
+                  onClick={() => setRevisionMode('final')}
+                >
+                  Final
+                </button>
+                <button
+                  type="button"
+                  className={styles.button}
+                  aria-pressed={revisionMode === 'all-markup'}
+                  onClick={() =>
+                    setRevisionMode((current) => (current === 'all-markup' ? 'final' : 'all-markup'))
+                  }
+                >
+                  Markup
+                </button>
+                <button
+                  type="button"
+                  className={styles.button}
+                  aria-pressed={revisionMode === 'original'}
+                  onClick={() => setRevisionMode('original')}
+                >
+                  Original
+                </button>
+              </div>
+            </>
           )}
         </div>
       </header>
@@ -3744,28 +3841,44 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                   role="group"
                   aria-label="Layout"
                 >
-                  <button
-                    type="button"
-                    className={styles.button}
-                    aria-pressed={mode === 'page-sheet'}
-                    onClick={() => {
-                      selectRenderMode('page-sheet');
-                      setMobileMenuOpen(false);
-                    }}
-                  >
-                    Page-Sheet
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.button}
-                    aria-pressed={mode === 'paginated'}
-                    onClick={() => {
-                      selectRenderMode('paginated');
-                      setMobileMenuOpen(false);
-                    }}
-                  >
-                    Paginated
-                  </button>
+                  {isPdf ? (
+                    <button
+                      type="button"
+                      className={styles.button}
+                      aria-pressed={mode !== 'reflow'}
+                      onClick={() => {
+                        selectRenderMode('page-sheet');
+                        setMobileMenuOpen(false);
+                      }}
+                    >
+                      Pages
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className={styles.button}
+                        aria-pressed={mode === 'page-sheet'}
+                        onClick={() => {
+                          selectRenderMode('page-sheet');
+                          setMobileMenuOpen(false);
+                        }}
+                      >
+                        Page-Sheet
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.button}
+                        aria-pressed={mode === 'paginated'}
+                        onClick={() => {
+                          selectRenderMode('paginated');
+                          setMobileMenuOpen(false);
+                        }}
+                      >
+                        Paginated
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     className={styles.button}
@@ -4987,55 +5100,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           <span className={`${styles.statusBarItem} ${styles.statusBarMetaSecondary}`}>
             {doc.format.toUpperCase()}
           </span>
-        </div>
-
-        <div className={styles.statusBarZoom} role="group" aria-label="Zoom">
-          <button
-            type="button"
-            className={`${styles.button} ${styles.iconButton ?? ''}`}
-            aria-label="Zoom out"
-            disabled={!fitToWidth && manualZoom <= MIN_ZOOM}
-            onClick={() => {
-              const next =
-                [...ZOOM_STEPS].reverse().find((step) => step < zoom) ?? MIN_ZOOM;
-              setFitToWidth(false);
-              setManualZoom(next);
-            }}
-          >
-            −
-          </button>
-          <button
-            type="button"
-            className={`${styles.button} ${styles.zoomReadout}`}
-            aria-label={`Reset zoom to 100%, currently ${zoom}%`}
-            onClick={() => {
-              setFitToWidth(false);
-              setManualZoom(DEFAULT_ZOOM);
-            }}
-          >
-            {zoom}%
-          </button>
-          <button
-            type="button"
-            className={`${styles.button} ${styles.iconButton ?? ''}`}
-            aria-label="Zoom in"
-            disabled={!fitToWidth && manualZoom >= MAX_ZOOM}
-            onClick={() => {
-              const next = ZOOM_STEPS.find((step) => step > zoom) ?? MAX_ZOOM;
-              setFitToWidth(false);
-              setManualZoom(next);
-            }}
-          >
-            +
-          </button>
-          <button
-            type="button"
-            className={styles.button}
-            aria-pressed={fitToWidth}
-            onClick={() => setFitToWidth((on) => !on)}
-          >
-            Fit
-          </button>
         </div>
       </footer>
       )}

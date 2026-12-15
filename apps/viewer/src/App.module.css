@@ -424,70 +424,76 @@
   overflow: hidden;
 }
 
-/* Minimalist single-row command bar: crisp hairline, flat ghost actions, calm spacing. */
+/* Tonal two-tier document chrome: calm header row above a floating pill action toolbar, no hard rules. */
 .toolbar {
   position: sticky;
   top: 0;
   z-index: 10;
   min-height: var(--toolbar-height);
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-  padding: 5px 12px;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  background: var(--color-bg);
   /* Dragging across the document must never highlight toolbar chrome. */
   user-select: none;
 }
 
+/* Row 1: document identity on the left, document-level actions on the right. */
+.toolbarPrimary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 16px 2px;
+  min-width: 0;
+}
+
+.toolbarPrimaryActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex: none;
+}
+
+/* Row 2: soft tonal pill floating on the canvas backdrop. */
+.toolbarSecondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 4px 16px 8px;
+  padding: 4px 12px;
+  min-height: 44px;
+  border-radius: 1.5rem;
+  background: var(--color-surface-muted);
+  min-width: 0;
+}
+
 @media (min-width: 1180px) {
-  .toolbar {
-    flex-wrap: nowrap;
+  .toolbarSecondary {
+    border-radius: 9999px;
   }
 }
 
-.toolbarPrimary,
-.toolbarSecondary,
-.toolbarModeRow {
-  display: contents;
-}
-
-.outlineTrigger {
-  order: 2;
-}
-
-.findGroup {
-  order: 3;
-}
-
-.toolbarDividerAfterFind {
-  order: 4;
-}
-
-.printTrigger {
-  order: 5;
-}
-
-.displayTrigger {
-  order: 6;
-}
-
-.revisionGroup {
-  order: 7;
-}
-
-.compareTrigger {
-  order: 8;
-}
-
+.outlineTrigger,
+.printTrigger,
+.displayTrigger,
+.compareTrigger,
 .inspectorTrigger {
-  order: 10;
+  flex: none;
 }
 
-.backButton {
+.printTrigger svg,
+.outlineTrigger svg {
   flex: none;
+}
+
+.toolbar .backButton {
+  flex: none;
+  color: var(--color-text-muted);
 }
 
 .backButtonLabel {
@@ -504,30 +510,43 @@
   gap: 2px;
 }
 
+/* Format-coded rounded document icon badge. */
 .toolbarDocIcon {
-  width: 22px;
-  height: 22px;
-  border-radius: var(--radius-sm);
-  background: var(--color-badge-doc-bg);
-  border: 1px solid var(--color-badge-doc-border);
-  color: var(--color-badge-doc-fg);
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--color-format-blue-bg);
+  color: var(--color-format-blue-fg);
   display: inline-grid;
   place-items: center;
   flex: none;
 }
 
-.toolbarDocIconSlide {
-  background: var(--color-badge-slide-bg);
-  border-color: var(--color-badge-slide-border);
-  color: var(--color-badge-slide-fg);
+.toolbarDocIconBlue {
+  background: var(--color-format-blue-bg);
+  color: var(--color-format-blue-fg);
+}
+
+.toolbarDocIconRed {
+  background: var(--color-format-red-bg);
+  color: var(--color-format-red-fg);
+}
+
+.toolbarDocIconAmber {
+  background: var(--color-format-amber-bg);
+  color: var(--color-format-amber-fg);
+}
+
+:root[data-contrast='high'] .toolbarDocIcon {
+  border: 1px solid var(--color-border-strong);
 }
 
 .toolbarTitle {
-  flex: 1 1 120px;
-  min-width: 72px;
+  flex: 0 1 auto;
+  min-width: 120px;
   margin: 0;
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: 1.05rem;
+  font-weight: 500;
   letter-spacing: -0.01em;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -538,8 +557,87 @@
   width: 1px;
   height: 18px;
   margin: 0 2px;
-  background: var(--color-border);
+  background: var(--color-border-strong);
+  opacity: 0.7;
   flex: none;
+}
+
+.toolbarZoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+/* Pill-shaped actions inside the toolbar chrome. */
+.toolbar .button {
+  border-radius: 9999px;
+}
+
+.toolbarSecondary .button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
+.toolbarSecondary .button[aria-pressed='true']:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent-soft) 82%, var(--color-text));
+  color: var(--color-accent-ink);
+}
+
+.toolbarSecondary .button {
+  padding: 3px 10px;
+}
+
+.toolbarSecondary .iconButton {
+  padding: 2px 6px;
+}
+
+/* Calm outlined Display pill. */
+.toolbar .displayTrigger {
+  padding: 3px 14px;
+  border-color: var(--color-border-strong);
+  background: transparent;
+  color: var(--color-text);
+}
+
+.toolbar .displayTrigger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  border-color: var(--color-accent);
+}
+
+/* Prominent tonal Inspector pill with a verified/advisory indicator dot. */
+.toolbar .inspectorTrigger,
+.toolbar .inspectorTrigger[aria-pressed='true'] {
+  padding: 3px 14px;
+  border-radius: 9999px;
+  border-color: transparent;
+  background: var(--color-pill-verified);
+  color: var(--color-pill-verified-ink);
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.toolbar .inspectorTrigger:hover:not(:disabled),
+.toolbar .inspectorTrigger[aria-pressed='true']:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-pill-verified) 86%, var(--color-pill-verified-ink));
+  color: var(--color-pill-verified-ink);
+}
+
+.toolbar .inspectorTrigger[aria-pressed='true'] {
+  font-weight: 600;
+  box-shadow: inset 0 0 0 2px var(--color-pill-verified-ink);
+}
+
+.toolbar .inspectorTrigger .integrityDot {
+  margin-left: 6px;
+  border-color: var(--color-pill-verified);
+}
+
+:root[data-contrast='high'] .inspectorTrigger {
+  border: 2px solid var(--color-border-strong);
+}
+
+.toolbar .compareTrigger {
+  color: var(--color-text-muted);
 }
 
 .button {
@@ -560,7 +658,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   transition: background-color 100ms ease, border-color 100ms ease, color 100ms ease;
 }
 
@@ -577,16 +675,16 @@
   cursor: not-allowed;
 }
 
+/* Tonal active state: soft accent fill with deep ink, no underline. */
 .button[aria-pressed='true'] {
   background: var(--color-accent-soft);
-  color: var(--color-accent);
-  font-weight: 600;
-  box-shadow: inset 0 -2px 0 var(--color-accent);
+  color: var(--color-accent-ink);
+  font-weight: 500;
 }
 
 .button[aria-pressed='true']:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
-  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent-soft) 82%, var(--color-text));
+  color: var(--color-accent-ink);
 }
 
 /* Secondary / form buttons carry an explicit hairline. */
@@ -620,56 +718,56 @@
   text-align: center;
 }
 
-/* Compact flat segmented switcher. */
+/* Outlined pill segmented switcher with a tonal active segment. */
 .segmentedControl {
   display: inline-flex;
   align-items: center;
   padding: 2px;
-  gap: 1px;
-  background: var(--color-surface-muted);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  gap: 2px;
+  background: transparent;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 9999px;
+  flex: none;
 }
 
 .segmentedControl .button {
-  min-height: 24px;
-  padding: 2px 8px;
+  min-height: 26px;
+  padding: 2px 12px;
   border: 1px solid transparent;
+  border-radius: 9999px;
   box-shadow: none;
 }
 
 .segmentedControl .button[aria-pressed='true'] {
-  background: var(--color-surface);
-  border-color: var(--color-border);
-  color: var(--color-accent);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  background: var(--color-accent-soft);
+  border-color: transparent;
+  color: var(--color-accent-ink);
+  font-weight: 500;
+  box-shadow: none;
 }
 
-/* Minimalist inline find bar with bottom accent focus line. */
+/* Integrated rounded find pill with accent focus ring. */
 .findGroup {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  min-width: 0;
   max-width: 100%;
-  padding: 1px 3px 1px 8px;
+  margin-left: auto;
+  padding: 1px 4px 1px 14px;
   border: 1px solid var(--color-border);
-  border-bottom-color: var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-subtle);
+  border-radius: 9999px;
+  background: var(--color-surface);
   transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
 
 .findGroup:hover {
-  background: var(--color-surface);
   border-color: var(--color-border-strong);
 }
 
 .findGroup:focus-within {
-  background: var(--color-surface);
-  border-color: var(--color-border-strong);
-  border-bottom-color: var(--color-accent);
-  box-shadow: inset 0 -1px 0 var(--color-accent);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
 }
 
 .findInput {
@@ -687,10 +785,10 @@
 }
 
 .findInput:focus {
-  width: 152px;
+  width: 128px;
 }
 
-/* The find bar's bottom accent line is the visible indicator. */
+/* The find pill's accent ring (via :focus-within) is the visible focus indicator. */
 .findInput:focus-visible {
   outline: none;
 }
@@ -735,10 +833,12 @@
   background: var(--color-surface-subtle);
 }
 
+/* Borderless tonal navigator rail that melts into the canvas backdrop. */
 .sidebar {
   width: var(--sidebar-width);
-  border-right: 1px solid var(--color-border);
-  padding: 12px 10px 16px 14px;
+  border-right: none;
+  background: var(--color-bg);
+  padding: 8px 10px 16px 16px;
 }
 
 .inspector {
@@ -784,9 +884,9 @@
   user-select: none;
   box-sizing: border-box;
   width: 100%;
-  padding: 5px 8px 5px 10px;
+  padding: 6px 14px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 9999px;
   background: transparent;
   color: var(--color-text);
   font: inherit;
@@ -807,18 +907,16 @@
 .outlineButton[aria-current='true'],
 .outlineButton[aria-current='location'] {
   background: var(--color-accent-soft);
-  color: var(--color-accent);
-  font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--color-accent);
+  color: var(--color-accent-ink);
+  font-weight: 500;
 }
 
 /* Clean underline tab strip for Navigation Pane sections. */
 .sidebarTabList {
   display: flex;
-  gap: 2px;
-  margin: 0 0 10px;
+  gap: 4px;
+  margin: 0 0 12px;
   padding: 0;
-  border-bottom: 1px solid var(--color-border);
   background: transparent;
   user-select: none;
 }
@@ -827,11 +925,9 @@
   user-select: none;
   flex: 1 1 0;
   min-height: 30px;
-  padding: 4px 6px 6px;
+  padding: 4px 8px;
   border: 0;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  border-radius: 9999px;
   background: transparent;
   color: var(--color-text-muted);
   font: inherit;
@@ -842,16 +938,15 @@
   transition: color 100ms ease, background-color 100ms ease, border-color 100ms ease;
 }
 
-.sidebarTab:hover {
+.sidebarTab:hover:not([aria-selected='true']) {
   background: var(--color-surface-muted);
   color: var(--color-text);
 }
 
 .sidebarTab[aria-selected='true'] {
-  background: transparent;
-  border-bottom-color: var(--color-accent);
-  color: var(--color-accent);
-  font-weight: 600;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-ink);
+  font-weight: 500;
 }
 
 .notesPanel {
@@ -1004,9 +1099,24 @@
 .stage {
   margin: 0 auto;
   background: var(--color-paper);
-  box-shadow: var(--shadow-sheet);
+  box-shadow: var(--shadow-page);
   border-radius: 2px;
   user-select: text;
+}
+
+/* Crisp elevated sheets floating on the canvas backdrop, with generous breathing room between pages. */
+.stage :global(.odv-page),
+.stage :global(.odv-pdf-page) {
+  box-shadow: var(--shadow-page);
+}
+
+.stage:global(.odv-mode-page-sheet),
+.stage:global(.odv-mode-paginated),
+.stage :global(.odv-mode-page-sheet),
+.stage :global(.odv-mode-paginated) {
+  gap: 20px;
+  padding-top: 20px;
+  padding-bottom: 20px;
 }
 
 /* Let sheet, paginated, and slide surfaces sit directly on the calm desk canvas without double framing. */
@@ -1045,9 +1155,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 2px 12px;
-  background: var(--color-surface-subtle);
-  border-top: 1px solid var(--color-border);
+  padding: 2px 16px;
+  background: var(--color-bg);
   color: var(--color-text-muted);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
@@ -1073,33 +1182,6 @@
   height: 12px;
   background: var(--color-border);
   flex: none;
-}
-
-.statusBarZoom {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  flex: none;
-}
-
-.statusBarZoom .button {
-  min-height: 22px;
-  padding: 1px 6px;
-  font-size: 0.75rem;
-  color: var(--color-text);
-  box-shadow: none;
-}
-
-.statusBarZoom .iconButton {
-  min-height: 22px;
-  min-width: 22px;
-  padding: 1px 4px;
-}
-
-.statusBarZoom .button[aria-pressed='true'] {
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-  box-shadow: none;
 }
 
 /* Reflow reading width: a ~68ch measure for long-form academic reading. */
@@ -2583,18 +2665,6 @@ button[data-integrity-grade='degraded'] .integrityDot {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
 }
 
-:root[data-theme='dark']:not([data-contrast='high']) .segmentedControl {
-  background: #141414;
-  border-color: var(--color-border);
-}
-
-:root[data-theme='dark']:not([data-contrast='high']) .segmentedControl .button[aria-pressed='true'] {
-  background: #2b2b2b;
-  border-color: var(--color-border-strong);
-  color: var(--color-accent);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.35);
-}
-
 :root[data-theme='dark']:not([data-contrast='high']) .card {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), var(--shadow-panel);
 }
@@ -2624,8 +2694,8 @@ button[data-integrity-grade='degraded'] .integrityDot {
 
 :root[data-contrast='high'] .segmentedControl .button[aria-pressed='true'],
 :root[data-contrast='high'] .segmentedControl .button[aria-pressed='true']:hover:not(:disabled),
-:root[data-contrast='high'] .statusBarZoom .button[aria-pressed='true'],
-:root[data-contrast='high'] .statusBarZoom .button[aria-pressed='true']:hover:not(:disabled) {
+:root[data-contrast='high'] .toolbarSecondary .button[aria-pressed='true'],
+:root[data-contrast='high'] .toolbarSecondary .button[aria-pressed='true']:hover:not(:disabled) {
   background: var(--color-accent);
   border-color: var(--color-accent);
   color: var(--color-accent-contrast);
@@ -2727,15 +2797,20 @@ button[data-integrity-grade='degraded'] .integrityDot {
     min-height: 0;
     padding: 0;
     gap: 0;
-    background: var(--color-surface);
-    border-bottom: 1px solid var(--color-border);
-    transition: box-shadow 160ms ease, border-color 160ms ease;
+    background: var(--color-bg);
+    border-bottom: 1px solid transparent;
+    transition: box-shadow 160ms ease, background-color 160ms ease;
   }
 
+  /* Once content scrolls beneath, the tonal bar lifts onto the soft pill surface. */
   .mobileToolbar[data-scrolled='true'] {
-    border-bottom-color: transparent;
-    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    background: var(--color-surface-muted);
+    box-shadow: var(--shadow-floating);
     z-index: 5;
+  }
+
+  :global(:root[data-contrast='high']) .mobileToolbar {
+    border-bottom-color: var(--color-border);
   }
 
   .mobileAppBar {

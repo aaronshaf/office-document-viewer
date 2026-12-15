@@ -8,20 +8,33 @@
   --font-serif: Georgia, 'Times New Roman', Times, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 
-  /* Minimalist neutral document workspace: cool canvas, crisp white chrome, cobalt accent. */
-  --color-bg: #f3f3f3;
+  /* Tonal document workspace: cool canvas backdrop, crisp white paper, soft tonal pill surfaces. */
+  --color-bg: #f9fbfd;
   --color-surface: #ffffff;
-  --color-surface-subtle: #fafafa;
-  --color-surface-muted: #efefef;
+  --color-surface-subtle: #f0f4f9;
+  --color-surface-muted: #edf2fa;
   --color-paper: #ffffff;
-  --color-border: #e1e1e1;
-  --color-border-strong: #c7c7c7;
-  --color-text: #242424;
-  --color-text-muted: #5c5c5c;
-  --color-accent: #185abd;
-  --color-accent-hover: #104596;
+  --color-border: #dadce0;
+  --color-border-strong: #c4c7c5;
+  --color-text: #1f1f1f;
+  --color-text-muted: #444746;
+  --color-accent: #0b57d0;
+  --color-accent-hover: #0842a0;
   --color-accent-contrast: #ffffff;
-  --color-accent-soft: #ebf3fc;
+  /* Tonal active pill: soft fill with deep ink. */
+  --color-accent-soft: #d3e3fd;
+  --color-accent-ink: #041e49;
+  /* Calm verified pill (Inspector trigger). */
+  --color-pill-verified: #c2e7ff;
+  --color-pill-verified-ink: #001d35;
+
+  /* Format-coded document icon badges: soft fill + saturated glyph. */
+  --color-format-blue-bg: #d3e3fd;
+  --color-format-blue-fg: #0b57d0;
+  --color-format-red-bg: #fad2cf;
+  --color-format-red-fg: #b3261e;
+  --color-format-amber-bg: #fde3c0;
+  --color-format-amber-fg: #a85400;
   --color-danger: #b12018;
   --color-danger-soft: #fdf2f2;
   --color-success: #0e6f45;
@@ -59,8 +72,9 @@
   --ann-sky: #2f7fc0;
 
   /* Crisp paper edge on a quiet neutral canvas. */
-  --shadow-sheet: 0 0 0 1px rgb(0 0 0 / 0.08), 0 2px 6px rgb(0 0 0 / 0.06),
-    0 8px 20px rgb(0 0 0 / 0.05);
+  --shadow-page: 0 1px 3px 1px rgba(60, 64, 67, 0.14), 0 1px 2px 0 rgba(60, 64, 67, 0.22);
+  --shadow-floating: 0 4px 16px rgba(60, 64, 67, 0.14), 0 1px 4px rgba(60, 64, 67, 0.1);
+  --shadow-sheet: var(--shadow-page);
   --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.04);
   --shadow-popover: 0 4px 16px rgb(0 0 0 / 0.12), 0 0 0 1px rgb(0 0 0 / 0.06);
   --shadow-md: var(--shadow-popover);
@@ -80,20 +94,30 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-bg: #141414;
-  --color-surface: #1f1f1f;
-  --color-surface-subtle: #1a1a1a;
-  --color-surface-muted: #2b2b2b;
+  --color-bg: #181a1f;
+  --color-surface: #1f2229;
+  --color-surface-subtle: #232730;
+  --color-surface-muted: #282d38;
   --color-paper: #1e222c;
-  --color-border: #333333;
-  /* Crisp non-text boundary for interactive controls against dark chrome. */
-  --color-border-strong: #525252;
-  --color-text: #f3f3f3;
-  --color-text-muted: #b3b3b3;
-  --color-accent: #74b8fa;
-  --color-accent-hover: #93c9fc;
-  --color-accent-contrast: #0a0a0a;
-  --color-accent-soft: #1a2d42;
+  --color-border: #383e4a;
+  /* Crisp boundary for interactive controls against dark chrome. */
+  --color-border-strong: #4a5262;
+  --color-text: #e3e3e3;
+  --color-text-muted: #b0b5be;
+  --color-accent: #a8c7fa;
+  --color-accent-hover: #c2d7fb;
+  --color-accent-contrast: #062e6f;
+  --color-accent-soft: #263959;
+  --color-accent-ink: #d3e3fd;
+  --color-pill-verified: #004a77;
+  --color-pill-verified-ink: #c2e7ff;
+
+  --color-format-blue-bg: #263959;
+  --color-format-blue-fg: #a8c7fa;
+  --color-format-red-bg: #4a2523;
+  --color-format-red-fg: #f6aea9;
+  --color-format-amber-bg: #4a3315;
+  --color-format-amber-fg: #fdc875;
   --color-danger: #f57c73;
   --color-danger-soft: #351a19;
   --color-success: #5dd39e;
@@ -129,8 +153,10 @@
   --ann-rose: #e07a92;
   --ann-sky: #6aaee6;
 
-  --shadow-sheet: 0 0 0 1px rgb(255 255 255 / 0.08), 0 4px 14px rgb(0 0 0 / 0.45),
+  --shadow-page: 0 0 0 1px rgb(255 255 255 / 0.08), 0 4px 14px rgb(0 0 0 / 0.45),
     0 12px 28px rgb(0 0 0 / 0.5);
+  --shadow-floating: 0 4px 16px rgb(0 0 0 / 0.45), 0 1px 4px rgb(0 0 0 / 0.35);
+  --shadow-sheet: var(--shadow-page);
   --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-popover: 0 8px 28px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.08);
   --shadow-md: var(--shadow-popover);
@@ -154,6 +180,15 @@
   --color-accent-hover: #000080;
   --color-accent-contrast: #ffffff;
   --color-accent-soft: #e6ebff;
+  --color-accent-ink: #000000;
+  --color-pill-verified: #ffffff;
+  --color-pill-verified-ink: #000000;
+  --color-format-blue-bg: #ffffff;
+  --color-format-blue-fg: #000000;
+  --color-format-red-bg: #ffffff;
+  --color-format-red-fg: #000000;
+  --color-format-amber-bg: #ffffff;
+  --color-format-amber-fg: #000000;
   --color-danger: #8b0000;
   --color-danger-soft: #ffffff;
   --color-success: #004d1a;
@@ -185,7 +220,9 @@
   --ann-rose: #a0123a;
   --ann-sky: #0b4f99;
 
-  --shadow-sheet: 0 0 0 2px #000000;
+  --shadow-page: 0 0 0 2px #000000;
+  --shadow-floating: 0 0 0 2px #000000;
+  --shadow-sheet: var(--shadow-page);
   --shadow-panel: none;
   --shadow-popover: 0 0 0 2px #000000;
   --shadow-md: var(--shadow-popover);
@@ -209,6 +246,15 @@
   --color-accent-hover: #a8d8ff;
   --color-accent-contrast: #000000;
   --color-accent-soft: #102a43;
+  --color-accent-ink: #ffffff;
+  --color-pill-verified: #000000;
+  --color-pill-verified-ink: #ffffff;
+  --color-format-blue-bg: #000000;
+  --color-format-blue-fg: #ffffff;
+  --color-format-red-bg: #000000;
+  --color-format-red-fg: #ffffff;
+  --color-format-amber-bg: #000000;
+  --color-format-amber-fg: #ffffff;
   --color-danger: #ff7b72;
   --color-danger-soft: #2d0b0e;
   --color-success: #56d364;
@@ -240,7 +286,9 @@
   --ann-rose: #ff9db4;
   --ann-sky: #7cc4ff;
 
-  --shadow-sheet: 0 0 0 2px #ffffff;
+  --shadow-page: 0 0 0 2px #ffffff;
+  --shadow-floating: 0 0 0 2px #ffffff;
+  --shadow-sheet: var(--shadow-page);
   --shadow-panel: none;
   --shadow-popover: 0 0 0 2px #ffffff;
   --shadow-md: var(--shadow-popover);
