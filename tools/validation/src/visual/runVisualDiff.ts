@@ -503,9 +503,9 @@ function wrapPaginatedPrintHtml(doc: FlowDocumentIR, paginated: PaginatedDocumen
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><style>
 ${css}
 html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
-.odv-root{margin:0;padding:0;}
+.odv-root,.odv-mode-paginated,.odv-mode-page-sheet{margin:0 !important;padding:0 !important;gap:0 !important;background:#fff !important;}
 .odv-page{margin:0 !important;box-shadow:none !important;border:0 !important;}
-</style></head><body class="odv-root odv-mode-paginated">${html}</body></html>`;
+</style></head><body>${html}</body></html>`;
 }
 
 function wrapPdfSinglePageHtml(doc: PdfDocumentIR, pageIndex: number): string {
@@ -515,9 +515,26 @@ function wrapPdfSinglePageHtml(doc: PdfDocumentIR, pageIndex: number): string {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><style>
 ${css}
 html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
-.odv-root{margin:0;padding:0;}
+.odv-root,.odv-mode-paginated,.odv-mode-page-sheet{margin:0 !important;padding:0 !important;gap:0 !important;background:#fff !important;}
 .odv-pdf-page{margin:0 !important;box-shadow:none !important;border:0 !important;}
-</style></head><body class="odv-root odv-mode-page-sheet">${html}</body></html>`;
+</style></head><body>${html}<script>
+(function(){
+  var spans = document.querySelectorAll('.odv-pdf-span[data-pdf-target-w]');
+  for (var i = 0; i < spans.length; i++) {
+    var el = spans[i];
+    if (el.hasAttribute('data-pdf-rot')) continue;
+    var targetPt = parseFloat(el.getAttribute('data-pdf-target-w') || '');
+    if (!(targetPt > 0)) continue;
+    var targetPx = targetPt * (96 / 72);
+    var measured = el.getBoundingClientRect().width;
+    if (!(measured > 0)) continue;
+    var sx = targetPx / measured;
+    if (sx < 0.99 || sx > 1.01) {
+      el.style.transform = 'scaleX(' + Math.max(0.5, Math.min(2.0, sx)).toFixed(4) + ')';
+    }
+  }
+})();
+</script></body></html>`;
 }
 
 function wrapSlideSingleHtml(doc: PresentationIR, slideIndex: number): string {
@@ -527,9 +544,9 @@ function wrapSlideSingleHtml(doc: PresentationIR, slideIndex: number): string {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><style>
 ${css}
 html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
-.odv-root,.odv-deck{margin:0;padding:0;gap:0;}
+.odv-root,.odv-deck{margin:0 !important;padding:0 !important;gap:0 !important;background:#fff !important;}
 .odv-slide{margin:0 !important;box-shadow:none !important;border:0 !important;}
-</style></head><body class="odv-root">${html}</body></html>`;
+</style></head><body>${html}</body></html>`;
 }
 
 function captureHtmlPages(
@@ -547,8 +564,9 @@ function captureHtmlPages(
       const htmlPath = join(work, `page-${i + 1}.html`);
       const pngPath = join(work, `page-${i + 1}.png`);
       writeFileSync(htmlPath, item.html);
-      const w = ptToPx(item.widthPt, dpi);
-      const h = ptToPx(item.heightPt, dpi);
+      const scale = dpi / 96;
+      const w = ptToPx(item.widthPt, 96);
+      const h = ptToPx(item.heightPt, 96);
       const result = spawnSync(
         chromium,
         [
@@ -556,7 +574,7 @@ function captureHtmlPages(
           '--no-sandbox',
           '--disable-gpu',
           '--hide-scrollbars',
-          '--force-device-scale-factor=1',
+          `--force-device-scale-factor=${scale}`,
           '--run-all-compositor-stages-before-draw',
           `--window-size=${w},${h}`,
           `--screenshot=${pngPath}`,
