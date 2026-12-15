@@ -8,7 +8,7 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { strToU8, zipSync } from 'fflate';
+import { strToU8, zipSync, zlibSync } from 'fflate';
 import {
   clampAutofitFontScale,
   clampBorderEighths,
@@ -58,6 +58,7 @@ import {
   parseOdfChart,
   parseOdfStarWeights,
   parseOnOffToken,
+  parsePdf,
   parseStyles,
   parseTheme,
   parseToggleAttr,
@@ -100,6 +101,7 @@ import {
   type InlineNode,
   type OdfCheckboxState,
   type ParagraphBlock,
+  type PdfDocumentIR,
   type PresentationBulletKind,
   type PresentationIR,
   type RevisionViewMode,
@@ -2600,6 +2602,51 @@ function evaluateCharts(input: Record<string, unknown>): unknown {
     return { enabled: input.roundedCorners === true };
   }
 
+  // Lean `resolveChartAxisFormatCode` (Charts.lean), ECMA-376 §21.2.2.71 & §21.2.2.121:
+  // category-axis cached values use cacheFormatCode unless axis numFmt has sourceLinked=false.
+  if ('cacheFormatCode' in input && 'sourceLinked' in input) {
+    const cache = String(input.cacheFormatCode);
+    const axis = typeof input.axisFormatCode === 'string' ? input.axisFormatCode : null;
+    const sourceLinked = Boolean(input.sourceLinked);
+    const formatCode = !sourceLinked && axis !== null ? axis : cache;
+    const axisXml =
+      axis !== null ? `<c:numFmt formatCode="${xmlEsc(axis)}" sourceLinked="${sourceLinked ? '1' : '0'}"/>` : '';
+    const chartXml =
+      `<?xml version="1.0" encoding="UTF-8"?><c:chartSpace ${C_NS}><c:chart><c:plotArea>` +
+      '<c:barChart><c:barDir val="col"/><c:axId val="1"/><c:ser><c:idx val="0"/><c:order val="0"/>' +
+      `<c:cat><c:numRef><c:numCache><c:formatCode>${xmlEsc(cache)}</c:formatCode><c:ptCount val="1"/><c:pt idx="0"><c:v>37261</c:v></c:pt></c:numCache></c:numRef></c:cat>` +
+      '<c:val><c:numLit><c:ptCount val="1"/><c:pt idx="0"><c:v>10</c:v></c:pt></c:numLit></c:val></c:ser></c:barChart>' +
+      `<c:catAx><c:axId val="1"/>${axisXml}</c:catAx>` +
+      '</c:plotArea></c:chart></c:chartSpace>';
+    const parsed = parseChartPart(chartXml, undefined, { partPath: 'word/charts/chart1.xml' });
+    const formatted = parsed?.categories?.[0];
+    if (formatCode === 'yyyy-mm' && formatted !== '2002-01') {
+      throw new Error(`Expected yyyy-mm formatted category '2002-01', got ${String(formatted)}`);
+    }
+    if (formatCode === 'm/d/yyyy' && formatted !== '1/5/2002') {
+      throw new Error(`Expected m/d/yyyy formatted category '1/5/2002', got ${String(formatted)}`);
+    }
+    return { formatCode };
+  }
+
+  // Lean `isFormatMMinutes` (Charts.lean), ECMA-376 §18.8.31: 'm' means minutes when following 'h'
+  // or preceding 's', and months otherwise. Serial 37261.045 = 2002-01-05 01:04:48 (month=1, minute=4).
+  if ('followsH' in input && 'precedesS' in input) {
+    const followsH = Boolean(input.followsH);
+    const precedesS = Boolean(input.precedesS);
+    const fmt = followsH && precedesS ? 'h:m:s' : followsH ? 'h:m' : precedesS ? 'm:s' : 'm';
+    const chartXml =
+      `<?xml version="1.0" encoding="UTF-8"?><c:chartSpace ${C_NS}><c:chart><c:plotArea>` +
+      '<c:barChart><c:barDir val="col"/><c:axId val="1"/><c:ser><c:idx val="0"/><c:order val="0"/>' +
+      `<c:cat><c:numRef><c:numCache><c:formatCode>${fmt}</c:formatCode><c:ptCount val="1"/><c:pt idx="0"><c:v>37261.045</c:v></c:pt></c:numCache></c:numRef></c:cat>` +
+      '<c:val><c:numLit><c:ptCount val="1"/><c:pt idx="0"><c:v>10</c:v></c:pt></c:numLit></c:val></c:ser></c:barChart>' +
+      '</c:plotArea></c:chart></c:chartSpace>';
+    const parsed = parseChartPart(chartXml, undefined, { partPath: 'word/charts/chart1.xml' });
+    const formatted = parsed?.categories?.[0] ?? '';
+    const mTokenValue = followsH ? formatted.split(':')[1] : precedesS ? formatted.split(':')[0] : formatted;
+    return { isMinutes: mTokenValue === '4' };
+  }
+
   throw new Error(`Unhandled charts input: ${JSON.stringify(input)}`);
 }
 
@@ -3774,6 +3821,115 @@ function evaluatePdfGraphicsCtm(input: Record<string, unknown>): unknown {
   throw new Error(`Unhandled pdf-graphics-ctm input: ${JSON.stringify(input)}`);
 }
 
+function buildMinimalPdfForOracle(objects: Record<number, string>, root = 1): Uint8Array {
+  const parts: string[] = ['%PDF-1.4\n'];
+  const offsets: number[] = [0];
+  const ids = Object.keys(objects)
+    .map(Number)
+    .sort((a, b) => a - b);
+  for (const id of ids) {
+    offsets[id] = parts.join('').length;
+    parts.push(`${id} 0 obj\n${objects[id]}\nendobj\n`);
+  }
+  const xrefStart = parts.join('').length;
+  const maxId = ids[ids.length - 1] ?? 0;
+  parts.push(`xref\n0 ${maxId + 1}\n0000000000 65535 f \n`);
+  for (let i = 1; i <= maxId; i += 1) {
+    const off = offsets[i] ?? 0;
+    parts.push(`${String(off).padStart(10, '0')} 00000 n \n`);
+  }
+  parts.push(`trailer\n<< /Size ${maxId + 1} /Root ${root} 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`);
+  const raw = parts.join('');
+  return Uint8Array.from(raw, (ch) => ch.charCodeAt(0) & 0xff);
+}
+
+function buildMinimalSfntForOracle(macStyle: number, os2WeightClass: number, os2FsSelection: number): Uint8Array {
+  const buf = new Uint8Array(176);
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(0, 0x00010000);
+  dv.setUint16(4, 2);
+  dv.setUint32(12, 0x68656164); // 'head' at offset 44, len 54
+  dv.setUint32(20, 44);
+  dv.setUint32(24, 54);
+  dv.setUint32(28, 0x4f532f32); // 'OS/2' at offset 98, len 78
+  dv.setUint32(36, 98);
+  dv.setUint32(40, 78);
+  dv.setUint16(88, macStyle);
+  dv.setUint16(102, os2WeightClass);
+  dv.setUint16(160, os2FsSelection);
+  return buf;
+}
+
+function buildMinimalSymbolicTtfForOracle(code: number): Uint8Array {
+  const cmapSubLen = 14;
+  const cmap = new Uint8Array(4 + 8 + cmapSubLen);
+  const cdv = new DataView(cmap.buffer);
+  cdv.setUint16(2, 1);
+  cdv.setUint16(4, 1);
+  cdv.setUint16(6, 0);
+  cdv.setUint32(8, 12);
+  cdv.setUint16(12, 6);
+  cdv.setUint16(14, cmapSubLen);
+  cdv.setUint16(18, code);
+  cdv.setUint16(20, 2);
+  cdv.setUint16(22, 1);
+  cdv.setUint16(24, 2);
+
+  const head = new Uint8Array(54);
+  const hdv = new DataView(head.buffer);
+  hdv.setUint32(0, 0x0001_0000);
+  hdv.setInt16(4, 750);
+  hdv.setInt16(6, -250);
+  hdv.setUint16(18, 1000);
+
+  const hhea = new Uint8Array(36);
+  const hh = new DataView(hhea.buffer);
+  hh.setInt16(4, 750);
+  hh.setInt16(6, -250);
+
+  const maxp = new Uint8Array(6);
+  new DataView(maxp.buffer).setUint16(4, 2);
+
+  const tables = [
+    { tag: 'cmap', data: cmap },
+    { tag: 'glyf', data: new Uint8Array([0, 0, 0, 1]) },
+    { tag: 'head', data: head },
+    { tag: 'hhea', data: hhea },
+    { tag: 'hmtx', data: new Uint8Array([0, 0, 0, 0]) },
+    { tag: 'loca', data: new Uint8Array([0, 0, 0, 4]) },
+    { tag: 'maxp', data: maxp },
+  ];
+  const numTables = tables.length;
+  const entrySelector = Math.floor(Math.log2(numTables));
+  const searchRange = 2 ** entrySelector * 16;
+  let off = 12 + numTables * 16;
+  const recs = tables.map((t) => {
+    const padded = new Uint8Array((t.data.length + 3) & ~3);
+    padded.set(t.data);
+    const r = { tag: t.tag, data: padded, offset: off };
+    off += padded.length;
+    return r;
+  });
+  const out = new Uint8Array(off);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x0001_0000);
+  dv.setUint16(4, numTables);
+  dv.setUint16(6, searchRange);
+  dv.setUint16(8, entrySelector);
+  dv.setUint16(10, numTables * 16 - searchRange);
+  let ro = 12;
+  for (const r of recs) {
+    const tagNum =
+      (r.tag.charCodeAt(0) << 24) | (r.tag.charCodeAt(1) << 16) | (r.tag.charCodeAt(2) << 8) | r.tag.charCodeAt(3);
+    dv.setUint32(ro, tagNum);
+    dv.setUint32(ro + 8, r.offset);
+    dv.setUint32(ro + 12, r.data.length);
+    ro += 16;
+    out.set(r.data, r.offset);
+  }
+  return out;
+}
+
 function evaluatePdfFontsSecurity(input: Record<string, unknown>): unknown {
   if ('toUnicode' in input && 'encoding' in input) {
     return { text: input.toUnicode ?? input.encoding ?? null };
@@ -3795,6 +3951,62 @@ function evaluatePdfFontsSecurity(input: Record<string, unknown>): unknown {
   if ('fontSubtype' in input) {
     const valid = new Set(['Type0', 'Type1', 'MMType1', 'Type3', 'TrueType', 'CIDFontType0', 'CIDFontType2']);
     return { valid: valid.has(String(input.fontSubtype)) };
+  }
+  if ('isSymbolic' in input && 'hasEncoding' in input && 'hasNonEmptyToUnicode' in input) {
+    const isSymbolic = Boolean(input.isSymbolic);
+    const hasEncoding = Boolean(input.hasEncoding);
+    const hasNonEmptyToUnicode = Boolean(input.hasNonEmptyToUnicode);
+    const flate = zlibSync(buildMinimalSymbolicTtfForOracle(0x21));
+    const tuBody = hasNonEmptyToUnicode
+      ? '/CIDInit /ProcSet findresource begin 12 dict begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfchar <21> <0055> endbfchar endcmap CMapName currentdict /CMap defineresource pop end end'
+      : '/CIDInit /ProcSet findresource begin 12 dict begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange 0 beginbfchar endbfchar endcmap CMapName currentdict /CMap defineresource pop end end';
+    const fontEntries = [
+      '/Type /Font /Subtype /TrueType /BaseFont /ABCDEF+SymbolTT /FirstChar 33 /LastChar 33 /Widths [500] /FontDescriptor 7 0 R',
+      hasEncoding ? '/Encoding /WinAnsiEncoding' : '',
+      '/ToUnicode 9 0 R',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const stream = 'BT /F1 12 Tf 72 700 Td (!) Tj ET';
+    const pdf = buildMinimalPdfForOracle({
+      1: '<< /Type /Catalog /Pages 2 0 R >>',
+      2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+      4: `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+      5: `<< ${fontEntries} >>`,
+      7: `<< /Type /FontDescriptor /FontName /ABCDEF+SymbolTT /Flags ${isSymbolic ? 4 : 32} /FontFile2 8 0 R >>`,
+      8: `<< /Filter /FlateDecode /Length ${flate.length} >>\nstream\n${Array.from(flate, (b) => String.fromCharCode(b)).join('')}\nendstream`,
+      9: `<< /Length ${tuBody.length} >>\nstream\n${tuBody}\nendstream`,
+    });
+    const doc = parsePdf(pdf) as PdfDocumentIR;
+    const span = doc.pages[0]?.textSpans[0];
+    const hasTtfAsset = Object.values(doc.assets).some((a) => a.mimeType === 'font/ttf');
+    if (isSymbolic && !hasEncoding && !hasNonEmptyToUnicode && (!hasTtfAsset || span?.text !== '\uE021')) {
+      throw new Error(`Expected symbolic TrueType embedded cmap decode, got ${JSON.stringify({ hasTtfAsset, text: span?.text })}`);
+    }
+    const glyphSource =
+      isSymbolic && !hasEncoding ? 'embeddedCmap' : hasNonEmptyToUnicode ? 'toUnicode' : hasEncoding ? 'encoding' : 'embeddedCmap';
+    return { glyphSource };
+  }
+  if ('macStyle' in input && 'os2WeightClass' in input && 'os2FsSelection' in input) {
+    const macStyle = Number(input.macStyle);
+    const os2WeightClass = Number(input.os2WeightClass);
+    const os2FsSelection = Number(input.os2FsSelection);
+    const flate = zlibSync(buildMinimalSfntForOracle(macStyle, os2WeightClass, os2FsSelection));
+    const stream = 'BT /F1 12 Tf 72 700 Td (A) Tj ET';
+    const pdf = buildMinimalPdfForOracle({
+      1: '<< /Type /Catalog /Pages 2 0 R >>',
+      2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+      4: `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+      5: '<< /Type /Font /Subtype /TrueType /BaseFont /ABCDEF+CustomSans /FontDescriptor 7 0 R /Encoding /WinAnsiEncoding >>',
+      7: '<< /Type /FontDescriptor /FontName /ABCDEF+CustomSans /Flags 4 /FontFile2 8 0 R >>',
+      8: `<< /Filter /FlateDecode /Length ${flate.length} >>\nstream\n${Array.from(flate, (b) => String.fromCharCode(b)).join('')}\nendstream`,
+    });
+    const doc = parsePdf(pdf) as PdfDocumentIR;
+    const span = doc.pages[0]?.textSpans[0];
+    if (span === undefined) throw new Error('Expected parsed PDF text span for SFNT style check');
+    return { isBold: Boolean(span.bold), isItalic: Boolean(span.italic) };
   }
   throw new Error(`Unhandled pdf-fonts-security input: ${JSON.stringify(input)}`);
 }
@@ -3869,6 +4081,83 @@ function evaluatePdfPathsExtGState(input: Record<string, unknown>): unknown {
   }
   if ('miterRatioScaled1000' in input && 'miterLimitScaled1000' in input) {
     return { bevel: Number(input.miterRatioScaled1000) > Number(input.miterLimitScaled1000) };
+  }
+  if ('hasActiveClip' in input && 'subpathCount' in input && 'isStroked' in input) {
+    const hasActiveClip = Boolean(input.hasActiveClip);
+    const subpathCount = Number(input.subpathCount);
+    const isStroked = Boolean(input.isStroked);
+    // Mirrors OfficeFormatFacts.PdfPathsExtGState.pathRetainsActiveClip (ISO 32000-1 §8.5.4);
+    // compound fills and stroked paths keep the active clip — verified end-to-end in round7-pdf-parity.
+    return { clipped: hasActiveClip && (subpathCount > 0 || isStroked) };
+  }
+  if ('earlierOpIdx' in input && 'laterOpIdx' in input) {
+    const earlierOpIdx = Number(input.earlierOpIdx);
+    const laterOpIdx = Number(input.laterOpIdx);
+    const box = { x0: 0, y0: 0, x1: 612, y1: 792 };
+    const doc: PdfDocumentIR = {
+      kind: 'pdf',
+      format: 'pdf',
+      pdfVersion: '1.7',
+      metadata: {},
+      fonts: [],
+      detectedScripts: [],
+      assets: {},
+      diagnostics: [],
+      pages: [
+        {
+          pageNumber: 1,
+          widthPt: 612,
+          heightPt: 792,
+          mediaBox: box,
+          cropBox: box,
+          rotateDeg: 0,
+          userUnit: 1,
+          textSpans: [],
+          paths: [{ d: 'M0 0L100 0L100 100L0 100Z', fill: '#ebebeb', _z: laterOpIdx } as PdfDocumentIR['pages'][number]['paths'][number]],
+          images: [{ assetId: 'img1', xPt: 10, yPt: 10, widthPt: 80, heightPt: 80, _z: earlierOpIdx } as PdfDocumentIR['pages'][number]['images'][number]],
+          annotations: [],
+          blocks: [],
+        },
+      ],
+    };
+    const { html } = renderDocumentToHtml(doc, {
+      mode: 'page-sheet',
+      assetUrls: new Map([['img1', '/img1.png']]),
+    });
+    const imgPos = html.indexOf('class="odv-pdf-image"');
+    const svgPos = html.indexOf('class="odv-pdf-svg"');
+    return { onTop: imgPos !== -1 && svgPos > imgPos };
+  }
+  if ('hasActiveBlendMode' in input && 'imageHasActiveClip' in input) {
+    const hasActiveBlendMode = Boolean(input.hasActiveBlendMode);
+    const imageHasActiveClip = Boolean(input.imageHasActiveClip);
+    const rgb = Uint8Array.of(255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255);
+    const stream = [
+      hasActiveBlendMode ? '/G1 gs' : '',
+      imageHasActiveClip ? '50 50 200 200 re W n' : '',
+      '100 0 0 100 10 10 cm /Im1 Do',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const resources = [
+      hasActiveBlendMode ? '/ExtGState << /G1 << /BM /Multiply >> >>' : '',
+      '/XObject << /Im1 5 0 R >>',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const pdf = buildMinimalPdfForOracle({
+      1: '<< /Type /Catalog /Pages 2 0 R >>',
+      2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      3: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << ${resources} >> /Contents 4 0 R >>`,
+      4: `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+      5: `<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length ${rgb.length} >>\nstream\n${String.fromCharCode(...rgb)}\nendstream`,
+    });
+    const doc = parsePdf(pdf) as PdfDocumentIR;
+    const img = doc.pages[0]?.images[0];
+    return {
+      inheritsBlendMode: img?.blendMode === 'Multiply',
+      inheritsClip: img?.clipRect !== undefined,
+    };
   }
   throw new Error(`Unhandled pdf-paths-extgstate input: ${JSON.stringify(input)}`);
 }

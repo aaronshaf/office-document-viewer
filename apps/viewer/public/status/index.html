@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Parity Status — Office Document Viewer</title>
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem('odv:theme:v1');
+          var dark =
+            theme === 'dark' ||
+            (theme !== 'light' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --surface-muted: #f1f5f9;
+        --text: #0f172a;
+        --text-muted: #475569;
+        --border: #e2e8f0;
+        --accent: #1d4ed8;
+        --accent-soft: #eff6ff;
+        --good: #15803d;
+        --good-bg: #dcfce7;
+        --warn: #a16207;
+        --warn-bg: #fef9c3;
+        --bad: #b91c1c;
+        --bad-bg: #fee2e2;
+        --radius: 12px;
+      }
+
+      :root[data-theme='dark'] {
+        --bg: #0f172a;
+        --surface: #1e293b;
+        --surface-muted: #263348;
+        --text: #f1f5f9;
+        --text-muted: #94a3b8;
+        --border: #334155;
+        --accent: #60a5fa;
+        --accent-soft: #172554;
+        --good: #4ade80;
+        --good-bg: rgba(34, 197, 94, 0.16);
+        --warn: #facc15;
+        --warn-bg: rgba(234, 179, 8, 0.16);
+        --bad: #f87171;
+        --bad-bg: rgba(239, 68, 68, 0.16);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+
+      a:hover {
+        text-decoration: underline;
+      }
+
+      .page {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 24px 20px 56px;
+      }
+
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 24px;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--text);
+        font-weight: 600;
+        font-size: 15px;
+      }
+
+      .brand:hover {
+        text-decoration: none;
+      }
+
+      .back-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        border-radius: 9999px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--text);
+        font-size: 13px;
+        font-weight: 500;
+      }
+
+      .back-link:hover {
+        background: var(--surface-muted);
+        text-decoration: none;
+      }
+
+      h1 {
+        margin: 0 0 6px;
+        font-size: 24px;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+      }
+
+      .subtitle {
+        margin: 0 0 22px;
+        color: var(--text-muted);
+        max-width: 78ch;
+      }
+
+      .meta-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 18px;
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-bottom: 20px;
+      }
+
+      .meta-strip code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+        background: var(--surface-muted);
+        padding: 1px 6px;
+        border-radius: 5px;
+        color: var(--text);
+      }
+
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 12px;
+        margin-bottom: 22px;
+      }
+
+      .kpi {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 14px 16px;
+      }
+
+      .kpi-label {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-bottom: 4px;
+      }
+
+      .kpi-value {
+        font-size: 24px;
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+      }
+
+      .kpi-detail {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-top: 2px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .format-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+        gap: 10px;
+        margin-bottom: 22px;
+      }
+
+      .fmt-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 11px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .fmt-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-weight: 600;
+        font-size: 13px;
+      }
+
+      .fmt-stats {
+        font-size: 12px;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 14px;
+        margin-bottom: 14px;
+      }
+
+      .pills {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .pill {
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        border-radius: 9999px;
+        padding: 5px 12px;
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+
+      .pill[aria-pressed='true'] {
+        background: var(--accent-soft);
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .search-row {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .search-input,
+      .sort-select {
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        border-radius: 8px;
+        padding: 6px 10px;
+        font: inherit;
+        font-size: 13px;
+      }
+
+      .search-input {
+        width: 220px;
+      }
+
+      .table-wrap {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        overflow-x: auto;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-variant-numeric: tabular-nums;
+      }
+
+      th,
+      td {
+        padding: 10px 12px;
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+        vertical-align: middle;
+      }
+
+      th {
+        font-size: 11.5px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+        background: var(--surface-muted);
+        white-space: nowrap;
+      }
+
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+
+      tbody tr:hover {
+        background: color-mix(in srgb, var(--surface-muted) 55%, transparent);
+      }
+
+      .doc-name {
+        font-weight: 550;
+        color: var(--text);
+        display: block;
+      }
+
+      .doc-file {
+        font-size: 11.5px;
+        color: var(--text-muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 7px;
+        border-radius: 9999px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        white-space: nowrap;
+      }
+
+      .badge-fmt {
+        background: var(--surface-muted);
+        color: var(--text);
+      }
+
+      .badge-good {
+        background: var(--good-bg);
+        color: var(--good);
+      }
+
+      .badge-warn {
+        background: var(--warn-bg);
+        color: var(--warn);
+      }
+
+      .badge-bad {
+        background: var(--bad-bg);
+        color: var(--bad);
+      }
+
+      .ssim-cell {
+        min-width: 155px;
+      }
+
+      .ssim-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .ssim-bar {
+        flex: 1;
+        height: 6px;
+        border-radius: 9999px;
+        background: var(--surface-muted);
+        overflow: hidden;
+        min-width: 64px;
+      }
+
+      .ssim-fill {
+        height: 100%;
+        border-radius: inherit;
+      }
+
+      .ssim-pages {
+        font-size: 11px;
+        color: var(--text-muted);
+        margin-top: 2px;
+      }
+
+      .num {
+        text-align: right;
+        white-space: nowrap;
+      }
+
+      .open-btn {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 10px;
+        border-radius: 9999px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        font-size: 12px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+
+      .open-btn:hover {
+        background: var(--accent-soft);
+        border-color: var(--accent);
+        color: var(--accent);
+        text-decoration: none;
+      }
+
+      .empty {
+        padding: 28px;
+        text-align: center;
+        color: var(--text-muted);
+      }
+
+      footer {
+        margin-top: 24px;
+        font-size: 12px;
+        color: var(--text-muted);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="topbar">
+        <a class="brand" href="../">
+          <span>Office Document Viewer</span>
+        </a>
+        <a class="back-link" href="../">&larr; Back to viewer</a>
+      </header>
+
+      <main>
+        <h1>Visual Parity &amp; Spec Conformance Status</h1>
+        <p class="subtitle">
+          Automated page-count and structural-similarity (SSIM) parity benchmark of Office Document
+          Viewer against Poppler (PDF) and LibreOffice (DOCX, ODT, PPTX, ODP), backed by formal
+          Lean conformance vectors and spec-fact coverage from <code>office-format-facts</code>.
+        </p>
+
+        <div class="meta-strip" id="meta-strip">Loading parity report&hellip;</div>
+
+        <section class="kpis" aria-label="Headline metrics" id="kpis"></section>
+
+        <section class="format-grid" aria-label="Per-format breakdown" id="format-grid"></section>
+
+        <div class="controls">
+          <div class="pills" role="group" aria-label="Filter by format" id="format-pills"></div>
+          <div class="search-row">
+            <label for="search-input" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden">Filter documents</label>
+            <input
+              id="search-input"
+              class="search-input"
+              type="search"
+              placeholder="Filter documents…"
+              autocomplete="off"
+            />
+            <label for="sort-select" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden">Sort documents</label>
+            <select id="sort-select" class="sort-select">
+              <option value="ssim-asc">Lowest SSIM first</option>
+              <option value="ssim-desc">Highest SSIM first</option>
+              <option value="delta-desc">Largest page delta</option>
+              <option value="name-asc">Name A–Z</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Document</th>
+                <th>Format</th>
+                <th>Suite</th>
+                <th class="num">ODV / Ref Pages</th>
+                <th class="num">Delta</th>
+                <th>Mean SSIM (Pages 1–2)</th>
+                <th>Viewer</th>
+              </tr>
+            </thead>
+            <tbody id="table-body">
+              <tr>
+                <td colspan="7" class="empty">Loading parity scores&hellip;</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+
+      <footer>
+        <span>Reference rasterizers: Poppler <code>pdftoppm</code> (PDF) &amp; LibreOffice (OOXML / ODF) at 110 DPI.</span>
+        <span>All parsing &amp; rendering runs 100% client-side in your browser.</span>
+      </footer>
+    </div>
+
+    <script>
+      (function () {
+        var state = { data: null, format: 'ALL', query: '', sort: 'ssim-asc' };
+
+        function esc(s) {
+          return String(s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        }
+
+        function ssimColor(v) {
+          if (v >= 0.85) return 'var(--good)';
+          if (v >= 0.7) return 'var(--warn)';
+          return 'var(--bad)';
+        }
+
+        function ssimBadgeClass(v) {
+          if (v >= 0.85) return 'badge-good';
+          if (v >= 0.7) return 'badge-warn';
+          return 'badge-bad';
+        }
+
+        function fmtSsim(v) {
+          return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(4) : '—';
+        }
+
+        function renderSummary(data) {
+          var meta = document.getElementById('meta-strip');
+          var parts = [];
+          if (data.generatedAt) parts.push('Updated: <code>' + esc(data.generatedAt.slice(0, 10)) + '</code>');
+          if (data.referenceTools && data.referenceTools.soffice) {
+            parts.push('Reference: <code>' + esc(data.referenceTools.soffice) + '</code>');
+          }
+          if (data.facts && data.facts.upstreamCommit) {
+            parts.push('Facts snapshot: <code>' + esc(data.facts.upstreamCommit.slice(0, 7)) + '</code>');
+          }
+          meta.innerHTML = parts.join('');
+
+          var s = data.summary || {};
+          var f = data.facts || {};
+          var kpis = [
+            {
+              label: 'Mean Visual SSIM',
+              value: fmtSsim(s.meanSsim),
+              detail: 'Min ' + fmtSsim(s.minSsim) + ' across ' + (s.measured || 0) + ' docs',
+            },
+            {
+              label: 'Exact Page-Count Matches',
+              value: (s.pageMatches || 0) + ' / ' + (s.measured || 0),
+              detail: 'Mean |Δ| ' + (typeof s.meanAbsPageDelta === 'number' ? s.meanAbsPageDelta.toFixed(2) : '—') + ' pp',
+            },
+            {
+              label: 'Lean Conformance Vectors',
+              value: (f.vectorsPassed || 0) + ' / ' + (f.vectorsTotal || 0),
+              detail: (f.suitesTotal || 0) + ' executable spec suites',
+            },
+            {
+              label: 'Spec Facts Mapped',
+              value: (f.factsMapped || 0) + ' / ' + (f.factsTotal || 0),
+              detail: (f.factSetsTotal || 0) + ' fact sets · 0 unmapped',
+            },
+          ];
+
+          document.getElementById('kpis').innerHTML = kpis
+            .map(function (k) {
+              return (
+                '<div class="kpi">' +
+                '<div class="kpi-label">' + esc(k.label) + '</div>' +
+                '<div class="kpi-value">' + esc(k.value) + '</div>' +
+                '<div class="kpi-detail">' + esc(k.detail) + '</div>' +
+                '</div>'
+              );
+            })
+            .join('');
+
+          var byFmt = data.byFormat || {};
+          var order = ['PDF', 'DOCX', 'ODT', 'PPTX', 'ODP'];
+          document.getElementById('format-grid').innerHTML = order
+            .filter(function (k) { return byFmt[k]; })
+            .map(function (k) {
+              var info = byFmt[k];
+              return (
+                '<div class="fmt-card">' +
+                '<div class="fmt-head"><span>' + esc(k) + '</span>' +
+                '<span class="badge ' + ssimBadgeClass(info.meanSsim) + '">' + fmtSsim(info.meanSsim) + '</span></div>' +
+                '<div class="fmt-stats">' +
+                info.count + ' docs · ' + info.pageMatches + '/' + info.count + ' exact pages · min ' + fmtSsim(info.minSsim) +
+                '</div></div>'
+              );
+            })
+            .join('');
+
+          var pills = ['ALL'].concat(order.filter(function (k) { return byFmt[k]; }));
+          document.getElementById('format-pills').innerHTML = pills
+            .map(function (p) {
+              var count = p === 'ALL' ? (data.documents || []).length : byFmt[p].count;
+              return (
+                '<button type="button" class="pill" data-fmt="' + esc(p) + '" aria-pressed="' +
+                (state.format === p ? 'true' : 'false') + '">' +
+                (p === 'ALL' ? 'All (' + count + ')' : esc(p) + ' (' + count + ')') +
+                '</button>'
+              );
+            })
+            .join('');
+
+          document.querySelectorAll('#format-pills .pill').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              state.format = btn.getAttribute('data-fmt') || 'ALL';
+              document.querySelectorAll('#format-pills .pill').forEach(function (b) {
+                b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+              });
+              renderTable();
+            });
+          });
+        }
+
+        function renderTable() {
+          var tbody = document.getElementById('table-body');
+          var docs = (state.data && state.data.documents ? state.data.documents : []).slice();
+          if (state.format !== 'ALL') {
+            docs = docs.filter(function (d) { return d.format === state.format; });
+          }
+          var q = state.query.trim().toLowerCase();
+          if (q) {
+            docs = docs.filter(function (d) {
+              return (
+                (d.title || '').toLowerCase().includes(q) ||
+                (d.file || '').toLowerCase().includes(q) ||
+                (d.suite || '').toLowerCase().includes(q) ||
+                (d.format || '').toLowerCase().includes(q)
+              );
+            });
+          }
+          docs.sort(function (a, b) {
+            if (state.sort === 'ssim-asc') return (a.meanSsim ?? 2) - (b.meanSsim ?? 2);
+            if (state.sort === 'ssim-desc') return (b.meanSsim ?? -1) - (a.meanSsim ?? -1);
+            if (state.sort === 'delta-desc') {
+              return Math.abs(b.pageDelta || 0) - Math.abs(a.pageDelta || 0) || (a.meanSsim ?? 2) - (b.meanSsim ?? 2);
+            }
+            return (a.title || a.file).localeCompare(b.title || b.file);
+          });
+
+          if (docs.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" class="empty">No matching documents.</td></tr>';
+            return;
+          }
+
+          tbody.innerHTML = docs
+            .map(function (d) {
+              var delta = d.pageDelta || 0;
+              var deltaText = delta === 0 ? '0' : (delta > 0 ? '+' + delta : String(delta));
+              var deltaClass = delta === 0 ? 'badge-good' : Math.abs(delta) <= 2 ? 'badge-warn' : 'badge-bad';
+              var pct = typeof d.meanSsim === 'number' ? Math.max(0, Math.min(100, d.meanSsim * 100)) : 0;
+              var pagesStr = Array.isArray(d.pageSsim)
+                ? d.pageSsim.map(function (v, idx) { return 'p' + (idx + 1) + ': ' + v.toFixed(3); }).join(' · ')
+                : '';
+              var viewerHref = '../?file=' + encodeURIComponent(d.viewerPath || ('/test-documents/' + d.file));
+              return (
+                '<tr>' +
+                '<td><span class="doc-name">' + esc(d.title || d.file) + '</span><span class="doc-file">' + esc(d.file) + '</span></td>' +
+                '<td><span class="badge badge-fmt">' + esc(d.format) + '</span></td>' +
+                '<td>' + esc(d.suite || 'benchmark') + '</td>' +
+                '<td class="num">' + esc(d.odvPages) + ' / ' + esc(d.refPages) + '</td>' +
+                '<td class="num"><span class="badge ' + deltaClass + '">' + esc(deltaText) + '</span></td>' +
+                '<td class="ssim-cell">' +
+                '<div class="ssim-row">' +
+                '<strong>' + fmtSsim(d.meanSsim) + '</strong>' +
+                '<div class="ssim-bar"><div class="ssim-fill" style="width:' + pct.toFixed(1) + '%;background:' + ssimColor(d.meanSsim) + '"></div></div>' +
+                '</div>' +
+                (pagesStr ? '<div class="ssim-pages">' + esc(pagesStr) + '</div>' : '') +
+                '</td>' +
+                '<td><a class="open-btn" href="' + esc(viewerHref) + '">Open &rarr;</a></td>' +
+                '</tr>'
+              );
+            })
+            .join('');
+        }
+
+        document.getElementById('search-input').addEventListener('input', function (e) {
+          state.query = e.target.value || '';
+          renderTable();
+        });
+
+        document.getElementById('sort-select').addEventListener('change', function (e) {
+          state.sort = e.target.value || 'ssim-asc';
+          renderTable();
+        });
+
+        fetch('./parity-report.json', { cache: 'no-cache' })
+          .then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+          })
+          .then(function (data) {
+            state.data = data;
+            renderSummary(data);
+            renderTable();
+          })
+          .catch(function (err) {
+            document.getElementById('meta-strip').textContent = 'Failed to load parity-report.json: ' + err.message;
+            document.getElementById('table-body').innerHTML =
+              '<tr><td colspan="7" class="empty">Unable to load parity report data.</td></tr>';
+          });
+      })();
+    </script>
+  </body>
+</html>

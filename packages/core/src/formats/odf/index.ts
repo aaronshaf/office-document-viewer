@@ -9,7 +9,7 @@ import { parseOdt, parseOdtArchive } from './odt.js';
 
 export { parseOdt, parseOdtArchive } from './odt.js';
 export { parseOdp, parseOdpArchive } from './odp.js';
-export { parseOdfAngleDeg, parseOdfBorder, parseOdfLengthPt } from './units.js';
+export { parseOdfAngleDeg, parseOdfBorder, parseOdfLengthPt, rasterPixelSize } from './units.js';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: false });

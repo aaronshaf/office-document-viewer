@@ -31,13 +31,32 @@ import {
   type ShowMode,
 } from '../ooxml/presentationShows.js';
 import { ODF_NS } from './ns.js';
-import { collectText, createOdfContext, parseBlockElement, parseFrame, parseTable, readMetadata, type OdtCtx } from './odt.js';
-import { OdfStyleSheet, type GraphicLayer } from './styles.js';
+import {
+  collectText,
+  createOdfContext,
+  parseBlockElement,
+  parseFrame,
+  parseTable,
+  rasterSizePt,
+  readMetadata,
+  registerOdfImageAsset,
+  type OdtCtx,
+} from './odt.js';
+import {
+  fillImageRefPointToCss,
+  OdfStyleSheet,
+  parseFillImageRefPoint,
+  parseOdfFillRepeat,
+  type GraphicLayer,
+  type OdfFillImageDef,
+} from './styles.js';
 import { parseOdfLengthPt, parseOdfPercent } from './units.js';
 
 /** Default canvas when the page layout declares no size: 16:9 at 10in x 5.625in. */
 const DEFAULT_SLIDE_WIDTH_PT = 720;
 const DEFAULT_SLIDE_HEIGHT_PT = 405;
+/** Master-page `presentation:class` values that are field placeholders rather than drawable content. */
+const MASTER_FIELD_PLACEHOLDER_CLASSES: ReadonlySet<string> = new Set(['header', 'footer', 'date-time', 'page-number']);
 const MAX_SLIDES = 5000;
 const MAX_ELEMENTS_PER_SLIDE = 5000;
 /** SMIL-compatible namespace carrying `smil:type` on drawing-page properties (slide transitions). */
@@ -227,6 +246,13 @@ interface MasterInfo {
 interface DrawingPageStyle {
   readonly backgroundColor?: string;
   readonly backgroundGradient?: string;
+  readonly backgroundFillImageName?: string;
+  readonly backgroundImageRepeat?: 'stretch' | 'repeat' | 'no-repeat';
+  readonly backgroundImageWidthPt?: number;
+  readonly backgroundImageHeightPt?: number;
+  readonly backgroundImageWidthRatio?: number;
+  readonly backgroundImageHeightRatio?: number;
+  readonly backgroundImageRefPoint?: string;
   readonly backgroundVisible?: boolean;
   readonly backgroundObjectsVisible?: boolean;
   readonly hidden?: boolean;
@@ -391,8 +417,15 @@ function collectDrawingPageStyles(root: XmlElement, out: Map<string, DrawingPage
       const props = childElements(style, ODF_NS.style, 'drawing-page-properties')[0];
       if (name === undefined || props === undefined) continue;
       const backgroundColor = pageBackgroundColor(props);
-      const gradName = dr(props, 'fill') === 'gradient' ? dr(props, 'fill-gradient-name') : undefined;
+      const fillMode = dr(props, 'fill');
+      const gradName = fillMode === 'gradient' ? dr(props, 'fill-gradient-name') : undefined;
       const backgroundGradient = gradName !== undefined ? sheet.gradients.get(gradName)?.css : undefined;
+      const bitmapName = fillMode === 'bitmap' ? dr(props, 'fill-image-name') : undefined;
+      const backgroundImageRepeat = fillMode === 'bitmap' ? parseOdfFillRepeat(st(props, 'repeat')) : undefined;
+      const imgW = fillMode === 'bitmap' ? parseFillExtent(dr(props, 'fill-image-width')) : {};
+      const imgH = fillMode === 'bitmap' ? parseFillExtent(dr(props, 'fill-image-height')) : {};
+      const backgroundImageRefPoint =
+        fillMode === 'bitmap' ? parseFillImageRefPoint(dr(props, 'fill-image-ref-point')) : undefined;
       const vis = pres(props, 'visibility');
       const hidden = vis === 'hidden' ? true : vis === 'visible' ? false : undefined;
       const boolFlag = (attr: string): boolean | undefined => {
@@ -411,6 +444,13 @@ function collectDrawingPageStyles(root: XmlElement, out: Map<string, DrawingPage
       out.set(name, {
         ...(backgroundColor !== undefined ? { backgroundColor } : {}),
         ...(backgroundGradient !== undefined ? { backgroundGradient } : {}),
+        ...(bitmapName !== undefined && bitmapName !== '' ? { backgroundFillImageName: bitmapName } : {}),
+        ...(backgroundImageRepeat !== undefined ? { backgroundImageRepeat } : {}),
+        ...(imgW.pt !== undefined ? { backgroundImageWidthPt: imgW.pt } : {}),
+        ...(imgH.pt !== undefined ? { backgroundImageHeightPt: imgH.pt } : {}),
+        ...(imgW.ratio !== undefined ? { backgroundImageWidthRatio: imgW.ratio } : {}),
+        ...(imgH.ratio !== undefined ? { backgroundImageHeightRatio: imgH.ratio } : {}),
+        ...(backgroundImageRefPoint !== undefined ? { backgroundImageRefPoint } : {}),
         ...(backgroundVisible !== undefined ? { backgroundVisible } : {}),
         ...(backgroundObjectsVisible !== undefined ? { backgroundObjectsVisible } : {}),
         ...(hidden !== undefined ? { hidden } : {}),
@@ -468,9 +508,50 @@ function pageBackgroundColor(props: XmlElement): string | undefined {
   const fill = getAttr(props, ODF_NS.draw, 'fill');
   if (fill === 'none') return undefined;
   const solid = sanitizeCssColor(getAttr(props, ODF_NS.draw, 'fill-color'));
-  if (solid !== undefined && (fill === undefined || fill === 'solid')) return solid;
+  if (solid !== undefined && (fill === undefined || fill === 'solid' || fill === 'bitmap')) return solid;
   const bg = getAttr(props, ODF_NS.fo, 'background-color');
   return bg === undefined || bg === 'transparent' ? undefined : sanitizeCssColor(bg);
+}
+
+function parseFillExtent(raw: string | undefined): { pt?: number; ratio?: number } {
+  if (raw === undefined) return {};
+  const ratio = parseOdfPercent(raw);
+  if (ratio !== undefined) return { ratio };
+  const pt = parseOdfLengthPt(raw);
+  if (pt !== undefined && pt > 0) return { pt };
+  return {};
+}
+
+function resolveFillImageAsset(ctx: OdtCtx, name: string | undefined): { assetId: string; def: OdfFillImageDef } | undefined {
+  if (name === undefined || name === '') return undefined;
+  const def = ctx.styles.fillImages.get(name);
+  if (def === undefined) return undefined;
+  const assetId = registerOdfImageAsset(ctx, def.href, def.binaryBase64);
+  if (assetId === undefined) return undefined;
+  return { assetId, def };
+}
+
+function resolveBitmapTileSizePt(
+  ctx: OdtCtx,
+  assetId: string,
+  boxW: number,
+  boxH: number,
+  widthPt: number | undefined,
+  heightPt: number | undefined,
+  widthRatio: number | undefined,
+  heightRatio: number | undefined,
+): { widthPt: number; heightPt: number } | undefined {
+  let w = widthRatio !== undefined ? widthRatio * boxW : widthPt;
+  let h = heightRatio !== undefined ? heightRatio * boxH : heightPt;
+  if (w === undefined || h === undefined) {
+    const orig = rasterSizePt(ctx.assets[assetId]?.bytes ?? new Uint8Array());
+    if (orig !== undefined) {
+      w ??= orig.widthPt;
+      h ??= orig.heightPt;
+    }
+  }
+  if (w === undefined || h === undefined || !(w > 0) || !(h > 0)) return undefined;
+  return { widthPt: Number(w.toFixed(2)), heightPt: Number(h.toFixed(2)) };
 }
 
 function collectMasters(stylesRoot: XmlElement): Map<string, MasterInfo> {
@@ -644,6 +725,8 @@ function buildShapeContent(
   presStyleName: string | undefined,
   ctx: OdtCtx,
   graphicTable: GraphicStyleTable,
+  boxW = 0,
+  boxH = 0,
 ): { content: Extract<SlideElement['content'], { type: 'shape' }>; shadowCss?: string } {
   const gProps: GraphicLayer | undefined =
     (styleName !== undefined ? ctx.styles.resolve('graphic', styleName, 'content').graphic : undefined) ??
@@ -653,8 +736,30 @@ function buildShapeContent(
   const fillMode = gProps?.fill;
   let fill: string | undefined;
   let fillGradient: string | undefined;
+  let fillImageAssetId: string | undefined;
+  let fillImageRepeat: 'stretch' | 'repeat' | 'no-repeat' | undefined;
+  let fillImageSizePt: { widthPt: number; heightPt: number } | undefined;
   if (fillMode === 'gradient' && gProps?.fillGradientName !== undefined) {
     fillGradient = ctx.styles.gradients.get(gProps.fillGradientName)?.css;
+  } else if (fillMode === 'bitmap' && gProps?.fillImageName !== undefined) {
+    const loaded = resolveFillImageAsset(ctx, gProps.fillImageName);
+    if (loaded !== undefined) {
+      fillImageAssetId = loaded.assetId;
+      fillImageRepeat = gProps.fillRepeat ?? 'repeat';
+      if (fillImageRepeat === 'repeat' || fillImageRepeat === 'no-repeat') {
+        fillImageSizePt = resolveBitmapTileSizePt(
+          ctx,
+          loaded.assetId,
+          boxW,
+          boxH,
+          gProps.fillImageWidthPt,
+          gProps.fillImageHeightPt,
+          gProps.fillImageWidthRatio,
+          gProps.fillImageHeightRatio,
+        );
+      }
+    }
+    if (gProps.fillColor !== undefined) fill = gProps.fillColor;
   } else if (fillMode !== 'none' && gProps?.fillColor !== undefined) {
     fill = gProps.fillColor;
   }
@@ -686,6 +791,9 @@ function buildShapeContent(
       ...(svgViewBox !== undefined ? { svgViewBox } : {}),
       ...(fill !== undefined ? { fill } : {}),
       ...(fillGradient !== undefined ? { fillGradient } : {}),
+      ...(fillImageAssetId !== undefined ? { fillImageAssetId } : {}),
+      ...(fillImageRepeat !== undefined ? { fillImageRepeat } : {}),
+      ...(fillImageSizePt !== undefined ? { fillImageSizePt } : {}),
       ...(fillOpacity !== undefined ? { fillOpacity } : {}),
       ...(stroke !== undefined ? { stroke, strokeWidthPt: visibleStrokePt(strokeWidthPt ?? DEFAULT_STROKE_PT) } : {}),
       ...(strokeDash !== undefined ? { strokeDash } : {}),
@@ -801,7 +909,7 @@ function parsePrimitiveShapeElement(
     return undefined;
   }
 
-  const { content, shadowCss } = buildShapeContent(svgPath, svgViewBox, styleName, presStyleName, ctx, graphicTable);
+  const { content, shadowCss } = buildShapeContent(svgPath, svgViewBox, styleName, presStyleName, ctx, graphicTable, widthPt, heightPt);
   return {
     id: `slide${pageIndex + 1}-el${elementNumber}`,
     xPt,
@@ -828,6 +936,8 @@ function parseSlide(
   let speakerNotes: BlockNode[] | undefined;
   let z = 0;
   let warnedLimit = false;
+  /** True while walking the master page: its field placeholders are not drawn literally (see below). */
+  let visitingMaster = false;
   const drawIds = collectDrawIds(page);
   const masterName = dr(page, 'master-page-name');
   const presLayoutName = pres(page, 'presentation-page-layout-name');
@@ -899,6 +1009,10 @@ function parseSlide(
       const zIndex = parsedZ !== undefined && Number.isSafeInteger(parsedZ) ? parsedZ : z;
       const xf = parseDrawTransform(dr(el, 'transform'));
       const cls = pres(el, 'class');
+      // ODF 1.3 `presentation:class` header / footer / date-time / page-number on a master page are field
+      // placeholders: their text is the master's literal placeholder (e.g. `<number>`), and the slide's
+      // own values come from its `presentation:use-*-name` declarations (pushHfText below).
+      if (visitingMaster && cls !== undefined && MASTER_FIELD_PLACEHOLDER_CLASSES.has(cls)) continue;
       const userTransformed = pres(el, 'user-transformed') === 'true';
       const ph = !userTransformed && cls !== undefined ? presLayout?.get(cls) : undefined;
 
@@ -920,7 +1034,7 @@ function parseSlide(
           const preset = presetShapePath(dr(geom, 'type'));
           const svgPath = rawPath !== undefined && rawPath.trim() !== '' ? normalizeEnhancedPath(rawPath) : preset.svgPath;
           const svgViewBox = sv(geom, 'viewBox') ?? preset.svgViewBox;
-          const shape = buildShapeContent(svgPath, svgViewBox, styleName, presStyleName, ctx, env.graphic);
+          const shape = buildShapeContent(svgPath, svgViewBox, styleName, presStyleName, ctx, env.graphic, widthPt, heightPt);
           elements.push({
             id: `slide${index + 1}-el${elements.length + 1}`,
             xPt,
@@ -986,7 +1100,9 @@ function parseSlide(
   const masterPageStyle = masterStyle === undefined ? undefined : pageProps.get(masterStyle);
   const bgObjectsVisible = pageStyle?.backgroundObjectsVisible ?? masterPageStyle?.backgroundObjectsVisible ?? true;
   if (bgObjectsVisible && masterInfo !== undefined) {
+    visitingMaster = true;
     visitChildren(masterInfo.element, 0);
+    visitingMaster = false;
   }
   visitChildren(page, 0);
 
@@ -996,6 +1112,26 @@ function parseSlide(
   const bgVisible = pageStyle?.backgroundVisible ?? masterPageStyle?.backgroundVisible ?? true;
   const backgroundColor = pageStyle?.backgroundColor ?? (bgVisible ? masterPageStyle?.backgroundColor : undefined);
   const backgroundGradient = pageStyle?.backgroundGradient ?? (bgVisible ? masterPageStyle?.backgroundGradient : undefined);
+  const bitmapStyle = pageStyle?.backgroundFillImageName !== undefined ? pageStyle : bgVisible ? masterPageStyle : undefined;
+  const bitmapLoaded =
+    bitmapStyle?.backgroundFillImageName !== undefined ? resolveFillImageAsset(ctx, bitmapStyle.backgroundFillImageName) : undefined;
+  const backgroundImageAssetId = bitmapLoaded?.assetId;
+  const backgroundImageRepeat = bitmapLoaded !== undefined ? (bitmapStyle?.backgroundImageRepeat ?? 'repeat') : undefined;
+  const backgroundImageSizePt =
+    bitmapLoaded !== undefined && backgroundImageRepeat !== 'stretch'
+      ? resolveBitmapTileSizePt(
+          ctx,
+          bitmapLoaded.assetId,
+          env.slideWidthPt,
+          env.slideHeightPt,
+          bitmapStyle?.backgroundImageWidthPt,
+          bitmapStyle?.backgroundImageHeightPt,
+          bitmapStyle?.backgroundImageWidthRatio,
+          bitmapStyle?.backgroundImageHeightRatio,
+        )
+      : undefined;
+  const backgroundImagePosition =
+    bitmapLoaded !== undefined ? fillImageRefPointToCss(bitmapStyle?.backgroundImageRefPoint) : undefined;
   const hidden = pageStyle?.hidden ?? masterPageStyle?.hidden;
   const displayHeader = pageStyle?.displayHeader ?? masterPageStyle?.displayHeader ?? false;
   const displayFooter = pageStyle?.displayFooter ?? masterPageStyle?.displayFooter ?? true;
@@ -1050,6 +1186,10 @@ function parseSlide(
     ...(title !== undefined ? { title } : {}),
     ...(backgroundColor !== undefined ? { backgroundColor } : {}),
     ...(backgroundGradient !== undefined ? { backgroundGradient } : {}),
+    ...(backgroundImageAssetId !== undefined ? { backgroundImageAssetId } : {}),
+    ...(backgroundImageRepeat !== undefined ? { backgroundImageRepeat } : {}),
+    ...(backgroundImageSizePt !== undefined ? { backgroundImageSizePt } : {}),
+    ...(backgroundImagePosition !== undefined ? { backgroundImagePosition } : {}),
     elements,
     ...(speakerNotes !== undefined ? { speakerNotes } : {}),
     ...(comments.length > 0 ? { comments } : {}),
@@ -1314,7 +1454,11 @@ function applyPresentationDefaults(
   if (presStyleName === undefined && !isOutline) return blocks;
   const resolvePres = (name: string | undefined) =>
     name !== undefined ? ctx.styles.resolve('presentation', name, 'styles') : undefined;
-  const baseProps = resolvePres(presStyleName) ?? (presStyleName !== undefined ? ctx.styles.resolve('presentation', presStyleName, 'content') : undefined);
+  // A frame's `presentation:style-name` is an automatic style in content.xml (its parent chain reaches the
+  // named master style in styles.xml). Resolve it in the content scope: `resolve` never yields undefined, so
+  // a styles-scope lookup would shadow the content automatic style with the family defaults.
+  const baseProps =
+    presStyleName !== undefined ? ctx.styles.resolve('presentation', presStyleName, 'content') : undefined;
 
   return blocks.map((b) => {
     if (b.kind !== 'paragraph') return b;

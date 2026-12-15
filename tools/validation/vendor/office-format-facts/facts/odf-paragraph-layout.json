@@ -120,12 +120,12 @@
     {
       "id": "odf.p.contextualSpacingRules",
       "kind": "behavior",
-      "subject": ["style:contextual-spacing", "fo:margin-top", "fo:margin-bottom"],
+      "subject": ["style:contextual-spacing", "fo:margin-top", "fo:margin-bottom", "text:section"],
       "value": {
         "conditions": [
           "both paragraphs evaluate style:contextual-spacing='true'",
-          "both paragraphs occupy the same content area",
-          "resolved common styles match (via style:parent-style-name or text:cond-style-name)"
+          "both paragraphs occupy the same content area (<text:section> forms a content-area boundary that blocks margin suppression across it)",
+          "both paragraphs share a named common ancestor style (via style:parent-style-name or text:cond-style-name) that itself carries style:contextual-spacing='true' (walking through a shared root such as 'Standard' without the flag does not match)"
         ],
         "effect": "suppresses preceding fo:margin-bottom and following fo:margin-top to zero gap"
       },

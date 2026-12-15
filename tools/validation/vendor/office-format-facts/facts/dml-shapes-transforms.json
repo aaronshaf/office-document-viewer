@@ -71,7 +71,9 @@
           "hexagon",
           "star5",
           "rightArrow",
+          "stripedRightArrow",
           "leftRightArrow",
+          "smileyFace",
           "wedgeRoundRectCallout",
           "flowChartProcess"
         ],
@@ -187,6 +189,17 @@
           "edition": "5th",
           "ref": "Part 1 §19.3.1.12 p:cNvPr, §20.1.2.2.11 a:cxnSpLocks, §20.1.2.2.34 a:spLocks"
         }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.textRun.gradFillAndOutline",
+      "kind": "content-model",
+      "subject": ["a:rPr/a:gradFill", "a:rPr/a:ln"],
+      "value": "DrawingML CT_TextCharacterProperties (a:rPr) supports run-level gradient text fills (a:gradFill when a:solidFill is absent) and glyph outline strokes (a:ln with width in EMUs and fill child) for stylized titles and WordArt-like slide runs",
+      "viewer_relevance": "reading only a:solidFill on a:rPr leaves gradient-filled or outlined presentation text runs unstyled or invisible",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.1.2.3.9 a:rPr (CT_TextCharacterProperties), §20.1.8.33 a:gradFill, §20.1.2.2.24 a:ln" }
       ],
       "confidence": "spec-stated"
     },

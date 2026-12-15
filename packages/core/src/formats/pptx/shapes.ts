@@ -8,6 +8,7 @@ import {
   normalizeHex,
   resolveDmlColor,
   resolveDmlFill,
+  resolveFmtSchemeFill,
   type Theme,
 } from '../ooxml/theme.js';
 
@@ -85,6 +86,33 @@ export function parseSolidFill(
   const fill = resolveDmlFill(parent, theme, phClrHex, colorMap);
   if (fill?.explicitNone === true) return undefined;
   return fill?.fill;
+}
+
+/**
+ * Resolves a DML paint on `parent` to a single CSS color (ECMA-376 §20.1.8.54 `a:solidFill`,
+ * §20.1.8.30 `a:gradFill`, §20.1.8.47 `a:pattFill`). Run style has no gradient field, so a
+ * gradient uses the last `a:gs` stop (typically `pos="100000"`).
+ */
+export function parseFillColor(
+  parent: XmlElement | undefined,
+  theme: Theme | undefined,
+  colorMap?: ColorMap,
+  phClrHex?: string,
+): string | undefined {
+  const solid = parseSolidFill(parent, theme, colorMap, phClrHex);
+  if (solid !== undefined) return solid;
+  if (parent === undefined) return undefined;
+  const fill = resolveDmlFill(parent, theme, phClrHex, colorMap);
+  if (fill?.explicitNone === true) return undefined;
+  const grad = childElements(parent, NS.a, 'gradFill')[0];
+  if (grad === undefined) return undefined;
+  const lst = childElements(grad, NS.a, 'gsLst')[0];
+  const stops = lst === undefined ? [] : childElements(lst, NS.a, 'gs');
+  for (let i = stops.length - 1; i >= 0; i--) {
+    const c = parseColorChild(stops[i], theme, colorMap, phClrHex);
+    if (c !== undefined) return c;
+  }
+  return undefined;
 }
 
 function resolveSchemeHex(name: string | undefined, theme: Theme | undefined, colorMap: ColorMap | undefined): string | undefined {
@@ -262,6 +290,34 @@ export function presetGeomToPath(prst: string, widthPt: number, heightPt: number
         pts.push(`${cx + r * Math.cos(angle)} ${cy + r * Math.sin(angle)}`);
       }
       return `M ${pts.join(' L ')} Z`;
+    }
+    case 'smileyFace': {
+      // ECMA-376 ST_ShapeType smileyFace: inscribed ellipse (eyes/mouth are preset guides; filled body is the ellipse).
+      return `M ${cx} 0 A ${w / 2} ${h / 2} 0 1 1 ${cx - 0.01} 0 Z`;
+    }
+    case 'stripedRightArrow': {
+      // ECMA-376 presetShapeDefinitions `stripedRightArrow`, with ss = min(w, h):
+      //   adj1 (default 50000) = shaft thickness a1, pinned to [0, 100000];
+      //   adj2 (default 50000) = head length a2, pinned to [0, maxAdj2] where maxAdj2 = 84375 * w / ss;
+      //   dx2 = ss * a2, x2 = w - dx2 (head base); dy2 = (h / 2) * a1, y1/y2 = h/2 ∓ dy2 (shaft edges).
+      // Path: stripe [0, ss/32], stripe [ss/16, ss/8], then the shaft from x = 5ss/32 to x2 with a head
+      // whose base spans y 0..h and whose tip is (w, h/2).
+      const ss = Math.min(w, h);
+      const a1 = Math.min(Math.max(adjustValue(prstGeom, 'adj1', 0.5), 0), 1);
+      const a2 = Math.min(Math.max(adjustValue(prstGeom, 'adj2', 0.5), 0), (84375 * w) / 100_000 / ss);
+      const x2 = w - ss * a2;
+      const dy2 = (h / 2) * a1;
+      const y1 = h / 2 - dy2;
+      const y2 = h / 2 + dy2;
+      const s1 = ss / 32;
+      const s2 = ss / 16;
+      const s3 = ss / 8;
+      const s4 = (ss * 5) / 32;
+      return [
+        `M 0 ${y1} L ${s1} ${y1} L ${s1} ${y2} L 0 ${y2} Z`,
+        `M ${s2} ${y1} L ${s3} ${y1} L ${s3} ${y2} L ${s2} ${y2} Z`,
+        `M ${s4} ${y1} L ${x2} ${y1} L ${x2} 0 L ${w} ${cy} L ${x2} ${h} L ${x2} ${y2} L ${s4} ${y2} Z`,
+      ].join(' ');
     }
     default:
       return undefined;
@@ -657,6 +713,32 @@ export function applyGroupToXfrm(
     };
   }
   return out;
+}
+
+/**
+ * Resolves `p:style/a:fillRef`: `idx` 0 means no theme fill, `1..999` selects the 1-based entry of
+ * `a:fmtScheme/a:fillStyleLst`, `>= 1001` indexes `a:bgFillStyleLst`. The fillRef's own color child
+ * substitutes for `phClr` inside that theme fill (ECMA-376 §19.3.1.46 / §20.1.4.2.10).
+ */
+export function resolveFillRef(
+  style: XmlElement | undefined,
+  theme: Theme | undefined,
+  colorMap?: ColorMap,
+): { fill?: string; fillGradient?: string; fillOpacity?: number } | undefined {
+  const fillRef = style === undefined ? undefined : childElements(style, NS.a, 'fillRef')[0];
+  if (fillRef === undefined) return undefined;
+  const idx = Number(getAttr(fillRef, null, 'idx'));
+  if (!Number.isInteger(idx) || idx <= 0) return undefined;
+  const refColor = parseColorChild(fillRef, theme, colorMap);
+  const phHex = refColor !== undefined && /^#[0-9a-fA-F]{6}$/.test(refColor) ? refColor.slice(1).toUpperCase() : undefined;
+  const fmt = theme !== undefined ? resolveFmtSchemeFill(theme, idx, phHex) : undefined;
+  if (fmt?.explicitNone === true) return undefined;
+  const fill = fmt?.fill !== undefined && fmt.fill !== 'none' ? fmt.fill : refColor;
+  return {
+    ...(fill !== undefined ? { fill } : {}),
+    ...(fmt?.fillGradient !== undefined ? { fillGradient: fmt.fillGradient } : {}),
+    ...(fmt?.fillOpacity !== undefined ? { fillOpacity: fmt.fillOpacity } : {}),
+  };
 }
 
 /**

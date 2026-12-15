@@ -65,6 +65,9 @@ export interface CellLayer {
   readonly verticalAlign?: 'top' | 'middle' | 'bottom';
 }
 
+export type OdfFillRepeat = 'stretch' | 'repeat' | 'no-repeat';
+export type OdfWrapMode = 'none' | 'left' | 'right' | 'parallel' | 'dynamic' | 'biggest' | 'run-through';
+
 export interface GraphicLayer {
   readonly fill?: 'none' | 'solid' | 'gradient' | 'hatch' | 'bitmap';
   readonly fillColor?: string;
@@ -72,6 +75,16 @@ export interface GraphicLayer {
   readonly fillHatchName?: string;
   readonly fillHatchSolid?: boolean;
   readonly fillImageName?: string;
+  /** `style:repeat` on graphic / drawing-page properties (ODF 1.3 §20.341). */
+  readonly fillRepeat?: OdfFillRepeat;
+  /** Absolute `draw:fill-image-width` when > 0 (0 means the image's original size). */
+  readonly fillImageWidthPt?: number;
+  readonly fillImageHeightPt?: number;
+  /** Percentage `draw:fill-image-width` / `height` relative to the filled area. */
+  readonly fillImageWidthRatio?: number;
+  readonly fillImageHeightRatio?: number;
+  /** `draw:fill-image-ref-point` (`top-left` … `bottom-right`). */
+  readonly fillImageRefPoint?: string;
   readonly fillOpacity?: number;
   readonly opacityName?: string;
   readonly stroke?: string;
@@ -89,6 +102,12 @@ export interface GraphicLayer {
   readonly padding?: { top?: number; right?: number; bottom?: number; left?: number };
   readonly fitToSize?: boolean;
   readonly shrinkToFit?: boolean;
+  /** `style:wrap` (ODF 1.3 §20.393). */
+  readonly wrap?: OdfWrapMode;
+  /** `style:run-through` when `wrap="run-through"`. */
+  readonly runThrough?: 'foreground' | 'background';
+  /** `style:horizontal-pos` (`left` / `center` / `right` / `from-left` / …). */
+  readonly horizontalPos?: string;
 }
 
 export interface OdfGradientStop {
@@ -709,6 +728,10 @@ function parseGraphicProps(el: XmlElement, themeColors: ReadonlyMap<string, stri
   const fillHatchSolidRaw = dr(el, 'fill-hatch-solid');
   const fillHatchSolid = fillHatchSolidRaw === 'true' ? true : fillHatchSolidRaw === 'false' ? false : undefined;
   const fillImageName = dr(el, 'fill-image-name');
+  const fillRepeat = parseOdfFillRepeat(st(el, 'repeat'));
+  const fillImageWidth = parseFillExtent(dr(el, 'fill-image-width'));
+  const fillImageHeight = parseFillExtent(dr(el, 'fill-image-height'));
+  const fillImageRefPoint = parseFillImageRefPoint(dr(el, 'fill-image-ref-point'));
   const fillOpacityRatio = parseOdfPercent(dr(el, 'opacity'));
   const fillOpacity = fillOpacityRatio !== undefined ? Math.max(0, Math.min(1, fillOpacityRatio)) : undefined;
   const opacityName = dr(el, 'opacity-name');
@@ -765,6 +788,21 @@ function parseGraphicProps(el: XmlElement, themeColors: ReadonlyMap<string, stri
   const fitToSize = fitRaw === 'true' || fitRaw === 'shrink-to-fit' ? true : fitRaw === 'false' ? false : undefined;
   const shrinkRaw = st(el, 'shrink-to-fit');
   const shrinkToFit = shrinkRaw === 'true' ? true : shrinkRaw === 'false' ? false : undefined;
+  const wrapRaw = st(el, 'wrap');
+  const wrap: GraphicLayer['wrap'] =
+    wrapRaw === 'none' ||
+    wrapRaw === 'left' ||
+    wrapRaw === 'right' ||
+    wrapRaw === 'parallel' ||
+    wrapRaw === 'dynamic' ||
+    wrapRaw === 'biggest' ||
+    wrapRaw === 'run-through'
+      ? wrapRaw
+      : undefined;
+  const runThroughRaw = st(el, 'run-through');
+  const runThrough: GraphicLayer['runThrough'] =
+    runThroughRaw === 'foreground' || runThroughRaw === 'background' ? runThroughRaw : undefined;
+  const horizontalPos = st(el, 'horizontal-pos');
 
   return {
     ...(fill !== undefined ? { fill } : {}),
@@ -773,6 +811,12 @@ function parseGraphicProps(el: XmlElement, themeColors: ReadonlyMap<string, stri
     ...(fillHatchName !== undefined && fillHatchName !== '' ? { fillHatchName } : {}),
     ...(fillHatchSolid !== undefined ? { fillHatchSolid } : {}),
     ...(fillImageName !== undefined && fillImageName !== '' ? { fillImageName } : {}),
+    ...(fillRepeat !== undefined ? { fillRepeat } : {}),
+    ...(fillImageWidth.pt !== undefined ? { fillImageWidthPt: fillImageWidth.pt } : {}),
+    ...(fillImageHeight.pt !== undefined ? { fillImageHeightPt: fillImageHeight.pt } : {}),
+    ...(fillImageWidth.ratio !== undefined ? { fillImageWidthRatio: fillImageWidth.ratio } : {}),
+    ...(fillImageHeight.ratio !== undefined ? { fillImageHeightRatio: fillImageHeight.ratio } : {}),
+    ...(fillImageRefPoint !== undefined ? { fillImageRefPoint } : {}),
     ...(fillOpacity !== undefined ? { fillOpacity } : {}),
     ...(opacityName !== undefined && opacityName !== '' ? { opacityName } : {}),
     ...(stroke !== undefined ? { stroke } : {}),
@@ -790,7 +834,73 @@ function parseGraphicProps(el: XmlElement, themeColors: ReadonlyMap<string, stri
     ...(hasPadding ? { padding } : {}),
     ...(fitToSize !== undefined ? { fitToSize } : {}),
     ...(shrinkToFit !== undefined ? { shrinkToFit } : {}),
+    ...(wrap !== undefined ? { wrap } : {}),
+    ...(runThrough !== undefined ? { runThrough } : {}),
+    ...(horizontalPos !== undefined && horizontalPos !== '' ? { horizontalPos } : {}),
   };
+}
+
+/** `style:repeat` (ODF 1.3 §20.341): `no-repeat` | `repeat` | `stretch`. */
+export function parseOdfFillRepeat(raw: string | undefined): OdfFillRepeat | undefined {
+  if (raw === 'stretch' || raw === 'repeat' || raw === 'no-repeat') return raw;
+  return undefined;
+}
+
+const FILL_IMAGE_REF_POINTS = new Set([
+  'top-left',
+  'top',
+  'top-right',
+  'left',
+  'center',
+  'right',
+  'bottom-left',
+  'bottom',
+  'bottom-right',
+]);
+
+export function parseFillImageRefPoint(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  const v = raw.trim().toLowerCase();
+  return FILL_IMAGE_REF_POINTS.has(v) ? v : undefined;
+}
+
+/** Maps `draw:fill-image-ref-point` onto a safe CSS `background-position`. */
+export function fillImageRefPointToCss(point: string | undefined): string | undefined {
+  switch (point) {
+    case 'top-left':
+      return 'left top';
+    case 'top':
+      return 'center top';
+    case 'top-right':
+      return 'right top';
+    case 'left':
+      return 'left center';
+    case 'center':
+      return 'center';
+    case 'right':
+      return 'right center';
+    case 'bottom-left':
+      return 'left bottom';
+    case 'bottom':
+      return 'center bottom';
+    case 'bottom-right':
+      return 'right bottom';
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * `draw:fill-image-width` / `height`: a percentage of the filled area, a positive length, or 0/omitted
+ * for the image's original size (ODF 1.3 §19.162 / §19.166).
+ */
+function parseFillExtent(raw: string | undefined): { pt?: number; ratio?: number } {
+  if (raw === undefined) return {};
+  const ratio = parseOdfPercent(raw);
+  if (ratio !== undefined) return { ratio };
+  const pt = parseOdfLengthPt(raw);
+  if (pt !== undefined && pt > 0) return { pt };
+  return {};
 }
 
 function propsFromStyleElement(
@@ -1382,6 +1492,30 @@ export class OdfStyleSheet {
     const k = key(family, name);
     const auto = scope === 'content' ? this.autoContent : this.autoStyles;
     return preferNamed ? (this.named.get(k) ?? auto.get(k)) : (auto.get(k) ?? this.named.get(k));
+  }
+
+  /**
+   * Common paragraph style used by `style:contextual-spacing` (ODF 1.3 §20.251 / 1.4 §20.255):
+   * the nearest named ancestor that itself evaluates `style:contextual-spacing` as true
+   * (`style:parent-style-name`). Walking through a named style that does not carry the
+   * attribute (typically `Standard`) is not a match — automatic children of that style
+   * compare by their applied `text:style-name` instead.
+   */
+  paragraphCommonStyleName(name: string | undefined, scope: StyleScope): string {
+    if (name === undefined || name === '') return '';
+    const applied = name;
+    const seen = new Set<string>();
+    let current = this.lookup('paragraph', name, scope, false);
+    while (current !== undefined) {
+      if (seen.has(current.name)) break;
+      seen.add(current.name);
+      if (this.named.has(key('paragraph', current.name))) {
+        const props = this.resolve('paragraph', current.name, scope);
+        if (props.para.set.contextualSpacing === true) return current.name;
+      }
+      current = current.parentName === undefined ? undefined : this.lookup('paragraph', current.parentName, scope, true);
+    }
+    return applied;
   }
 
   /** Looks up a list style by name (automatic styles of the scope first). */

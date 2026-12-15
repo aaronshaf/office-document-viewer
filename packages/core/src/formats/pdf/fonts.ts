@@ -5,7 +5,13 @@
  */
 import { isDict, isName, PdfLexer, pdfDocByteToChar, isString, isKeyword, type PdfDict, type PdfObj } from './lexer.js';
 import type { PdfReader } from './xref.js';
+import {
+  decodeSymbolicByte,
+  isSymbolicEmbeddedTrueType,
+  registerSymbolicEmbeddedTrueType,
+} from './embeddedTtf.js';
 import { isValidPdfFontSubtype } from './specHelpers.js';
+import type { AssetEntry } from '../../ir/types.js';
 
 export interface DecodedGlyph {
   readonly text: string;
@@ -27,6 +33,8 @@ export interface PdfFont {
   readonly metrics: 'mono' | 'serif' | 'sans';
   /** Advance of the space glyph in thousandths of an em (drives `TJ` regime classification). */
   readonly spaceWidth: number;
+  /** Registered embedded symbolic font asset (`font/ttf`), when synthesized for OTS-compliant @font-face. */
+  readonly embeddedAssetId?: string;
   /** Decodes a show-string operand. */
   decode(bytes: Uint8Array): DecodedGlyph[];
 }
@@ -109,9 +117,18 @@ const GLYPH_NAMES: Readonly<Record<string, string>> = {
   Scaron: 'Š', scaron: 'š', Zcaron: 'Ž', zcaron: 'ž', Ydieresis: 'Ÿ', Lslash: 'Ł', lslash: 'ł', dotlessi: 'ı', florin: 'ƒ',
   perthousand: '‰', fraction: '⁄', circumflex: 'ˆ', tilde: '˜', nbspace: ' ', nonbreakingspace: ' ',
   zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9',
-  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', theta: 'θ', lambda: 'λ', pi: 'π', sigma: 'σ', omega: 'ω', Omega: 'Ω',
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', iota: 'ι', kappa: 'κ', lambda: 'λ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
+  Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Upsilon: 'Υ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
+  theta1: 'ϑ', phi1: 'ϕ', omega1: 'ϖ', sigma1: 'ς',
   summation: '∑', product: '∏', integral: '∫', radical: '√', infinity: '∞', notequal: '≠', lessequal: '≤', greaterequal: '≥',
-  approxequal: '≈', partialdiff: '∂', arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓', checkmark: '✓',
+  approxequal: '≈', equivalence: '≡', similar: '∼', similarequal: '≃', congruent: '≅', proportional: '∝', partialdiff: '∂',
+  arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓', arrowboth: '↔', arrowdblleft: '⇐', arrowdblright: '⇒', arrowdblboth: '⇔',
+  checkmark: '✓', asteriskmath: '*', circlecopyrt: '◯', circlemultiply: '⊗', circleplus: '⊕',
+  element: '∈', notelement: '∉', propersubset: '⊂', reflexsubset: '⊆', propersuperset: '⊃', reflexsuperset: '⊇',
+  union: '∪', intersection: '∩', universal: '∀', existential: '∃', perpendicular: '⊥', emptyset: '∅', aleph: 'ℵ',
+  logicaland: '∧', logicalor: '∨', angbracketleft: '⟨', angbracketright: '⟩', bardbl: '‖',
+  prime: '′', minute: '′', second: '″', dotmath: '⋅', minusplus: '∓', star: '⋆', diamond: '⋄', openbullet: '◦', filledbox: '■',
+  Rfraktur: 'ℜ', Ifraktur: 'ℑ',
 };
 
 /** Maps an Adobe glyph name to Unicode text (`uniXXXX`, `uXXXX`, accented Latin, common punctuation, single letters). */
@@ -284,9 +301,26 @@ function mapFamily(baseFont: string, flags: number | undefined): FamilyInfo {
   const lower = raw.toLowerCase().replace(/[\s_]/g, '');
   if (/^(symbol)/.test(lower)) return { family: 'Symbol', metrics: 'sans' };
   if (/^zapfdingbats/.test(lower)) return { family: 'Zapf Dingbats', metrics: 'sans' };
-  if (/courier|consolas|mono|typewriter|lucidaconsole|menlo/.test(lower)) return { family: /courier/.test(lower) ? 'Courier New' : cleanName(raw), metrics: 'mono' };
-  if (/helvetica|arial|liberationsans|nimbussans/.test(lower)) return { family: /helvetica/.test(lower) ? 'Helvetica' : 'Arial', metrics: 'sans' };
-  if (/timesnewroman|times|liberationserif|nimbusroman|tinos/.test(lower)) return { family: 'Times New Roman', metrics: 'serif' };
+  if (/courier|consolas|mono|typewriter|lucidaconsole|menlo|nimbusmonl/.test(lower)) {
+    return { family: /courier|nimbusmonl/.test(lower) ? 'Courier New' : cleanName(raw), metrics: 'mono' };
+  }
+  // pdfTeX Computer Modern font names (ISO 32000-1 §9.6.2 BaseFont).
+  if (/^(?:cmtt|cmsltt)\d*$/.test(lower)) return { family: 'Courier New', metrics: 'mono' };
+  if (/^cmsy\d*$/.test(lower)) return { family: 'Symbol', metrics: 'sans' };
+  if (/^(?:cmmi|cmr|cmex|cmbx|cmb|cmti|cmsl|cmcsc|cmbxti|cmbxsl)\d*$/.test(lower)) {
+    return { family: 'Times New Roman', metrics: 'serif' };
+  }
+  if (/^cmss[a-z]*\d*$/.test(lower)) return { family: 'Helvetica', metrics: 'sans' };
+  if (/helvetica|arial|liberationsans|nimbussans|nimbussanl/.test(lower)) {
+    const base = /helvetica|nimbussan/.test(lower) ? 'Helvetica' : 'Arial';
+    if (/(?:[-,]bdou\b|outline)/i.test(raw)) return { family: `${base} Outline`, metrics: 'sans' };
+    if (/(?:[-,]blk(?:cn|cond)\b|black.*cond|heavy.*cond)/i.test(raw)) return { family: `${base} Black Condensed`, metrics: 'sans' };
+    if (/(?:[-,](?:bd)?cn(?:o)?\b|cond|condensed|narrow)/i.test(raw)) return { family: `${base} Condensed`, metrics: 'sans' };
+    if (/(?:[-,]blk\b|black|heavy)/i.test(raw)) return { family: `${base} Black`, metrics: 'sans' };
+    return { family: base, metrics: 'sans' };
+  }
+  // URW Nimbus Roman No9 L matches Times New Roman metrics (§9.8.1 font substitution).
+  if (/timesnewroman|times|liberationserif|nimbusrom|tinos/.test(lower)) return { family: 'Times New Roman', metrics: 'serif' };
   const name = cleanName(raw);
   if (/serif/.test(lower) && !/sans/.test(lower)) return { family: name, metrics: 'serif' };
   if (flags !== undefined) {
@@ -305,21 +339,68 @@ function cleanName(raw: string): string {
   return n === '' ? raw : n;
 }
 
+/** Reads bold/italic bits from embedded TrueType/OpenType `head.macStyle` and `OS/2` tables (ISO/IEC 14496-22). */
+function readTrueTypeStyle(ttf: Uint8Array): { bold: boolean; italic: boolean } {
+  if (ttf.length < 12) return { bold: false, italic: false };
+  const dv = new DataView(ttf.buffer, ttf.byteOffset, ttf.byteLength);
+  const sfnt = dv.getUint32(0);
+  if (sfnt !== 0x00010000 && sfnt !== 0x74727565 && sfnt !== 0x4f54544f) {
+    return { bold: false, italic: false };
+  }
+  const numTables = Math.min(64, dv.getUint16(4));
+  let bold = false;
+  let italic = false;
+  for (let i = 0; i < numTables; i += 1) {
+    const rec = 12 + i * 16;
+    if (rec + 16 > ttf.length) break;
+    const tag = dv.getUint32(rec);
+    const off = dv.getUint32(rec + 8);
+    const len = dv.getUint32(rec + 12);
+    if (tag === 0x68656164 && len >= 46 && off + 46 <= ttf.length) {
+      // `head.macStyle` (offset 44): bit 0 = Bold, bit 1 = Italic.
+      const macStyle = dv.getUint16(off + 44);
+      if ((macStyle & 1) !== 0) bold = true;
+      if ((macStyle & 2) !== 0) italic = true;
+    } else if (tag === 0x4f532f32 && len >= 64 && off + 64 <= ttf.length) {
+      // `OS/2.usWeightClass` (offset 4) and `OS/2.fsSelection` (offset 62).
+      const weightClass = dv.getUint16(off + 4);
+      const fsSel = dv.getUint16(off + 62);
+      if (weightClass >= 600 || (fsSel & 32) !== 0) bold = true;
+      if ((fsSel & 1) !== 0 || (fsSel & 512) !== 0) italic = true;
+    }
+  }
+  return { bold, italic };
+}
+
 function detectStyle(baseFont: string, desc: PdfDict | undefined, reader: PdfReader): { bold: boolean; italic: boolean } {
   const n = stripSubsetPrefix(baseFont);
-  // ISO 32000-1 §9.8.1 Table 122: match full weight/slant names as well as standard PS/OT abbreviations (-Bd, -BdIt, -BlkCn, -It, -Obl).
-  let bold = /(?:bold|black|heavy|demi(?!.*light)|semibold|extrabold|ultrabold|[-,]bd(?:it|cn|cond)?\b|[-,]blk(?:cn|cond)?\b)/i.test(n);
-  let italic = /(?:italic|oblique|ital\b|[-,](?:bd)?it\b|[-,]obl\b|slant)/i.test(n);
+  const lower = n.toLowerCase();
+  // ISO 32000-1 §9.8.1 Table 122: match full weight/slant names as well as standard PS/OT abbreviations (-Bd, -BdIt, -BlkCn, -It, -Obl) and URW/CM conventions.
+  let bold = /(?:bold|black|heavy|demi(?!.*light)|semibold|extrabold|ultrabold|[-,]bd(?:it|cn|cond|ou)?\b|[-,]blk(?:cn|cond)?\b)/i.test(n)
+    || /^(?:cmbx|cmb|cmssbx|cmssdc|sfbx|sfsx|sfxc)/i.test(lower);
+  // URW NimbusRomNo9L-Medi / NimbusSanL-Medi serves as Times/Helvetica Bold in pdfTeX when FontWeight is absent.
+  const weight = desc !== undefined ? reader.num(desc.m.get('FontWeight')) : undefined;
+  if (weight !== undefined && weight >= 600) bold = true;
+  else if (weight === undefined && /[-,]medi(?:ital)?\b/i.test(n)) bold = true;
+
+  let italic = /(?:italic|obli(?:que)?\b|ital\b|[-,](?:bd)?it\b|[-,]obl\b|[-,](?:bd)?(?:cn)?o\b|slant)/i.test(n)
+    || /^(?:cmti|cmsl|cmbxti|cmbxsl|cmssi|sfti|sfsl|sfsi|sfso)/i.test(lower);
   if (desc !== undefined) {
     const flags = reader.num(desc.m.get('Flags'));
     if (flags !== undefined) {
       if ((flags & 64) !== 0) italic = true;
       if ((flags & 0x40000) !== 0) bold = true;
     }
-    const weight = reader.num(desc.m.get('FontWeight'));
-    if (weight !== undefined && weight >= 600) bold = true;
     const angle = reader.num(desc.m.get('ItalicAngle'));
     if (angle !== undefined && angle !== 0) italic = true;
+    if ((!bold || !italic) && desc.m.has('FontFile2')) {
+      const ff2 = reader.stream(desc.m.get('FontFile2'));
+      if (ff2 !== undefined) {
+        const tt = readTrueTypeStyle(reader.decoded(ff2));
+        if (tt.bold) bold = true;
+        if (tt.italic) italic = true;
+      }
+    }
   }
   return { bold, italic };
 }
@@ -329,7 +410,11 @@ function detectStyle(baseFont: string, desc: PdfDict | undefined, reader: PdfRea
 const FALLBACK_SPACE: DecodedGlyph = { text: ' ', width: 278, isSpace: true };
 
 /** Builds a decoder for a `/Font` dictionary. Unknown / dangling fonts decode as Latin-1 with Helvetica metrics. */
-export function resolveFont(reader: PdfReader, fontObj: PdfObj | undefined): PdfFont {
+export function resolveFont(
+  reader: PdfReader,
+  fontObj: PdfObj | undefined,
+  assets?: Record<string, AssetEntry>,
+): PdfFont {
   const dict = reader.dict(fontObj);
   if (dict === undefined) return fallbackFont();
   const subtype = reader.name(dict.m.get('Subtype')) ?? 'Type1';
@@ -420,20 +505,36 @@ export function resolveFont(reader: PdfReader, fontObj: PdfObj | undefined): Pdf
   } else spaceWidth = metrics === 'serif' ? 250 : 278;
 
   const encTable = table;
+
+  let displayFamily = fam.family;
+  let embeddedAssetId: string | undefined;
+  let symbolicDecode = false;
+  if (assets !== undefined && isSymbolicEmbeddedTrueType(reader, dict, subtype, toUnicode)) {
+    const reg = registerSymbolicEmbeddedTrueType(reader, dict, assets, style.bold);
+    if (reg !== undefined) {
+      displayFamily = reg.cssFamily;
+      embeddedAssetId = reg.assetId;
+      symbolicDecode = true;
+    }
+  }
+
   return {
     subtype,
     baseFont,
-    family: fam.family,
+    family: displayFamily,
     bold: style.bold,
     italic: style.italic,
-    embedded,
+    embedded: embedded || embeddedAssetId !== undefined,
     vertical: false,
     metrics,
     spaceWidth,
+    ...(embeddedAssetId !== undefined ? { embeddedAssetId } : {}),
     decode(bytes) {
       const out: DecodedGlyph[] = [];
       for (const code of bytes) {
-        const mapped = toUnicode?.lookup(code, 1) ?? encTable[code] ?? (code >= 0x20 ? String.fromCharCode(code) : '');
+        const mapped = symbolicDecode
+          ? decodeSymbolicByte(code)
+          : toUnicode?.lookup(code, 1) ?? encTable[code] ?? (code >= 0x20 ? String.fromCharCode(code) : '');
         let w: number | undefined;
         if (widths !== undefined && code >= first && code - first < widths.length) w = (widths[code - first] as number) * widthScale;
         if (w === undefined || (w === 0 && missing > 0)) w = missing > 0 ? missing : builtinWidth(metrics, mapped);

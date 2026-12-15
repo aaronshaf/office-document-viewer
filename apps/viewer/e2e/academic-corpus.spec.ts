@@ -83,6 +83,7 @@ test.describe('academic corpus', () => {
       'verified',
     );
 
+    await page.getByRole('button', { name: 'Outline', exact: true }).click();
     const outline = page.getByRole('complementary', { name: 'Document outline' });
     await expect
       .poll(() => outline.locator('li button').count(), { timeout: 15_000 })
@@ -127,6 +128,7 @@ test.describe('academic corpus', () => {
   }) => {
     await openDocument(page, 'bme-engineering-thesis.docx');
 
+    await page.getByRole('button', { name: 'Outline', exact: true }).click();
     const sidebar = page.getByRole('complementary', { name: 'Document outline' });
     await expect(sidebar).toBeVisible();
     await expect(sidebar.getByRole('tablist')).toHaveCount(0);
@@ -211,6 +213,7 @@ test.describe('academic corpus', () => {
   test('pandoc-lecture-speaker-notes.pptx — single-slide focus mode, axe', async ({ page }) => {
     const stage = await openDocument(page, 'pandoc-lecture-speaker-notes.pptx');
 
+    await page.getByRole('button', { name: 'Outline', exact: true }).click();
     const outline = page.getByRole('complementary', { name: 'Document outline' });
     await expect(outline.getByText(/^slides \(2\)$/i)).toBeVisible();
     await expect(stage.locator('.odv-slide-frame')).toHaveCount(2);
@@ -585,6 +588,7 @@ test.describe('academic corpus', () => {
     await openDocument(page, 'ucl-thesis-template.docx');
 
     // Outline ScrollSpy marks the first heading initially and updates on heading jump.
+    await page.getByRole('button', { name: 'Outline', exact: true }).click();
     const outline = page.getByRole('complementary', { name: 'Document outline' });
     const outlineButtons = outline.locator('li button');
     await expect.poll(() => outlineButtons.count(), { timeout: 15_000 }).toBeGreaterThanOrEqual(20);

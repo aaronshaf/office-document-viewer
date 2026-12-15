@@ -169,6 +169,21 @@
         { "spec": "ISO-32000-2", "ref": "§7.3.5, §7.4.4.4, §7.6.4.3.3, §8.4.3.2, §11.6.5.2" }
       ],
       "confidence": "inferred"
+    },
+    {
+      "id": "pdf.edge.urwAndComputerModernBaseFonts",
+      "kind": "producer-behavior",
+      "subject": "URW Base-35 (NimbusRomNo9L, NimbusSanL, NimbusMonL) and TeX Computer Modern (CMR/CMMI/CMSY/CMTT) BaseFont family resolution",
+      "value": {
+        "URW_aliases": "NimbusRomNo9L-* maps to Times/Serif metrics, NimbusSanL-* to Helvetica/Sans metrics, and NimbusMonL-* to Courier/Monospace metrics (Ghostscript/dvips/LaTeX URW Base-35 names)",
+        "TeX_CM_families": "CMR*/CMBX*/CMTI*/CMMI*/CMSY* map to serif/math serif families while CMTT*/SFTT* map to fixed-pitch monospace (with weight/slant derived from BX/TI/SL/IT suffixes)"
+      },
+      "viewer_relevance": "recognizing URW and Computer Modern BaseFont prefixes prevents academic LaTeX/Ghostscript PDFs from falling back to generic sans-serif when Type 1 PFB programs are substituted",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.2 Type 1 Fonts (/BaseFont), §9.8.1 Font Descriptors" },
+        { "spec": "observation", "ref": "pdfjs-tracemonkey.pdf NimbusRomNo9L and TeX CM* BaseFont substitution" }
+      ],
+      "confidence": "inferred"
     }
   ]
 }

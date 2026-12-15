@@ -28,6 +28,53 @@ export interface ViewerSearch {
   readonly mode?: ViewerSearchMode;
   readonly type?: LandingFilterType;
   readonly q?: string;
+  /** Percentage zoom (50–200) or `'fit'` for Fit-to-Width. */
+  readonly zoom?: number | 'fit';
+  /** 1-based page number for fixed-page documents (Pages mode). */
+  readonly page?: number;
+  /** 1-based slide number for presentations. */
+  readonly slide?: number;
+  /** Vertical scroll position as a 0–1 ratio of the scrollable range. */
+  readonly pos?: number;
+}
+
+const ZOOM_MIN = 50;
+const ZOOM_MAX = 200;
+
+/** Reads a URL search value that may arrive as a number or a numeric string. */
+function finiteNumberFrom(raw: unknown): number | undefined {
+  const value =
+    typeof raw === 'number'
+      ? raw
+      : typeof raw === 'string' && raw.trim() !== ''
+        ? Number(raw.trim())
+        : Number.NaN;
+  return Number.isFinite(value) ? value : undefined;
+}
+
+function parseZoom(raw: unknown): number | 'fit' | undefined {
+  if (typeof raw === 'string' && raw.trim().toLowerCase() === 'fit') {
+    return 'fit';
+  }
+  const value = finiteNumberFrom(raw);
+  if (value === undefined) {
+    return undefined;
+  }
+  const rounded = Math.round(value);
+  return rounded >= ZOOM_MIN && rounded <= ZOOM_MAX ? rounded : undefined;
+}
+
+function parsePositiveInteger(raw: unknown): number | undefined {
+  const value = finiteNumberFrom(raw);
+  return value !== undefined && Number.isInteger(value) && value >= 1 ? value : undefined;
+}
+
+function parsePos(raw: unknown): number | undefined {
+  const value = finiteNumberFrom(raw);
+  if (value === undefined || value < 0 || value > 1) {
+    return undefined;
+  }
+  return Math.round(value * 1000) / 1000;
 }
 
 export function normalizeViewerBasepath(baseUrl: string): string {
@@ -56,11 +103,19 @@ export function validateViewerSearch(raw: Record<string, unknown>): ViewerSearch
     typeof raw.q === 'string' && raw.q.trim() !== ''
       ? raw.q
       : undefined;
+  const zoom = parseZoom(raw.zoom);
+  const page = parsePositiveInteger(raw.page);
+  const slide = parsePositiveInteger(raw.slide);
+  const pos = parsePos(raw.pos);
   return {
     ...(file !== undefined ? { file } : {}),
     ...(mode !== undefined ? { mode } : {}),
     ...(type !== undefined ? { type } : {}),
     ...(q !== undefined ? { q } : {}),
+    ...(zoom !== undefined ? { zoom } : {}),
+    ...(page !== undefined ? { page } : {}),
+    ...(slide !== undefined ? { slide } : {}),
+    ...(pos !== undefined ? { pos } : {}),
   };
 }
 

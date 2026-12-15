@@ -68,6 +68,63 @@ function buildSvgArrowMarker(
   }
 }
 
+function safeBackgroundPosition(raw: string | undefined): string | undefined {
+  if (raw === undefined) {
+    return undefined;
+  }
+  const t = raw.trim().toLowerCase();
+  if (
+    /^(?:(?:left|center|right|top|bottom)(?:\s+(?:left|center|right|top|bottom))?|(?:-?\d+(?:\.\d+)?%)(?:\s+(?:-?\d+(?:\.\d+)?%))?)$/.test(
+      t,
+    )
+  ) {
+    return t;
+  }
+  return undefined;
+}
+
+function viewBoxSize(raw: string | undefined, widthPt: number, heightPt: number): { w: number; h: number } {
+  const vb = sanitizeSvgViewBox(raw, widthPt, heightPt).split(' ');
+  const w = Number(vb[2]);
+  const h = Number(vb[3]);
+  return {
+    w: Number.isFinite(w) && w > 0 ? w : Math.max(widthPt, 1),
+    h: Number.isFinite(h) && h > 0 ? h : Math.max(heightPt, 1),
+  };
+}
+
+function buildSvgImagePattern(
+  patId: string,
+  url: string,
+  repeat: 'stretch' | 'repeat' | 'no-repeat',
+  sizePt: { readonly widthPt: number; readonly heightPt: number } | undefined,
+  svgViewBox: string | undefined,
+  shapeW: number,
+  shapeH: number,
+): string | undefined {
+  const safeUrl = url.replace(/["\\<>]/g, '');
+  if (safeUrl.length === 0) {
+    return undefined;
+  }
+  const vb = viewBoxSize(svgViewBox, shapeW, shapeH);
+  const boxW = Math.max(shapeW, 1e-3);
+  const boxH = Math.max(shapeH, 1e-3);
+  let patW: number;
+  let patH: number;
+  if (repeat === 'stretch') {
+    patW = vb.w;
+    patH = vb.h;
+  } else if (sizePt !== undefined && sizePt.widthPt > 0 && sizePt.heightPt > 0) {
+    patW = (sizePt.widthPt / boxW) * vb.w;
+    patH = (sizePt.heightPt / boxH) * vb.h;
+  } else {
+    patW = vb.w;
+    patH = vb.h;
+  }
+  const units = 'userSpaceOnUse';
+  return `<pattern id="${escapeAttr(patId)}" patternUnits="${units}" width="${patW}" height="${patH}"><image href="${escapeAttr(safeUrl)}" x="0" y="0" width="${patW}" height="${patH}" preserveAspectRatio="${repeat === 'stretch' ? 'none' : 'xMinYMin slice'}" /></pattern>`;
+}
+
 function buildSvgLinearGradient(
   gradId: string,
   cssGradient: string,
@@ -166,6 +223,26 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
                   fillValue = `url(#${gradId})`;
                 }
               }
+              const fillImgUrl =
+                el.content.fillImageAssetId !== undefined
+                  ? ctx.assetUrls.get(el.content.fillImageAssetId)
+                  : undefined;
+              if (fillImgUrl !== undefined) {
+                const patId = `odv-pat-${slide.index}-${safeElId}`;
+                const svgDef = buildSvgImagePattern(
+                  patId,
+                  fillImgUrl,
+                  el.content.fillImageRepeat ?? 'stretch',
+                  el.content.fillImageSizePt,
+                  el.content.svgViewBox,
+                  el.widthPt,
+                  el.heightPt,
+                );
+                if (svgDef !== undefined) {
+                  defItems.push(svgDef);
+                  fillValue = `url(#${patId})`;
+                }
+              }
               const strokeColor =
                 el.content.stroke !== undefined && el.content.stroke !== 'none'
                   ? el.content.stroke
@@ -233,6 +310,21 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
         bgImgUrl !== undefined
           ? `url("${bgImgUrl.replace(/["\\]/g, '')}")`
           : slide.backgroundGradient;
+      const repeatMode = slide.backgroundImageRepeat ?? (bgImgUrl !== undefined ? 'stretch' : undefined);
+      const bgRepeat =
+        repeatMode === 'repeat' ? 'repeat' : repeatMode === 'no-repeat' ? 'no-repeat' : bgImgUrl !== undefined ? 'no-repeat' : undefined;
+      const bgSize =
+        bgImgUrl === undefined
+          ? undefined
+          : repeatMode === 'stretch' || repeatMode === undefined
+            ? '100% 100%'
+            : slide.backgroundImageSizePt !== undefined
+              ? `${pt(slide.backgroundImageSizePt.widthPt)} ${pt(slide.backgroundImageSizePt.heightPt)}`
+              : 'auto';
+      const bgPos =
+        bgImgUrl === undefined
+          ? undefined
+          : safeBackgroundPosition(slide.backgroundImagePosition) ?? (repeatMode === 'stretch' || repeatMode === undefined ? 'left top' : 'center');
       const slideCanvas = `<section class="odv-slide" id="odv-slide-${slide.index + 1}" data-slide-index="${slide.index}"${styleAttr({
         width: pt(doc.slideWidthPt),
         height: pt(doc.slideHeightPt),
@@ -240,8 +332,10 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
         'background-color': bg,
         'background-image': bgImage,
         // ECMA-376 §20.1.8.56: default slide `a:blipFill` with `a:stretch/a:fillRect` fills the slide box.
-        'background-size': bgImgUrl !== undefined ? '100% 100%' : undefined,
-        'background-position': bgImgUrl !== undefined ? 'left top' : undefined,
+        // ODF 1.3 §20.341 `style:repeat`: `repeat` tiles; `stretch` fills the box; `no-repeat` paints once.
+        'background-repeat': bgRepeat,
+        'background-size': bgSize,
+        'background-position': bgPos,
       })} aria-label="${escapeAttr(slide.title ?? `Slide ${slide.index + 1}`)}">${elements}</section>`;
       const slideNumber = `<span class="odv-slide-number" aria-hidden="true">${slide.index + 1}</span>`;
       const speakerNotes =

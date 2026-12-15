@@ -365,7 +365,10 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
     const swap = rotate === 90 || rotate === 270;
     const base = pageMatrix(crop, userUnit, rotate);
 
-    const interp = new ContentInterpreter(shared, base);
+    const interp = new ContentInterpreter(shared, base, {
+      widthPt: round3(swap ? rawH : rawW),
+      heightPt: round3(swap ? rawW : rawH),
+    });
     try {
       const resources = reader.dict(node.resources);
       const contents = reader.resolve(node.dict.m.get('Contents') ?? null);
@@ -471,11 +474,19 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
   const fonts: FontDescriptor[] = [...byFamily].map(([name, alts]) => {
     const altNames = [...alts].filter((a) => a !== name);
     const metrics = [...alts].map((a) => shared.fonts.get(a)?.metrics).find((m) => m === 'mono') ?? shared.fonts.get([...alts][0] as string)?.metrics;
+    const embeddedAssetId = [...alts]
+      .map((a) => shared.fonts.get(a)?.embeddedAssetId)
+      .find((id) => id !== undefined);
     const generic: Pick<FontDescriptor, 'pitch' | 'genericFamily'> =
       metrics === 'mono' ? { pitch: 'fixed', genericFamily: 'monospace' }
       : metrics === 'serif' ? { genericFamily: 'serif' }
       : { genericFamily: 'sans-serif' };
-    return { name, ...(altNames.length > 0 ? { altNames } : {}), ...generic };
+    return {
+      name,
+      ...(altNames.length > 0 ? { altNames } : {}),
+      ...generic,
+      ...(embeddedAssetId !== undefined ? { embedded: { regularAssetId: embeddedAssetId } } : {}),
+    };
   });
 
   // Signatures.

@@ -159,6 +159,7 @@ test.describe('complex format coverage', () => {
     expect(geometry, 'Figure 4 uint64_t / newline spans should both render on page 8').not.toBeNull();
     expect(geometry!.fieldLeft).toBeGreaterThan(geometry!.typeRight);
 
+    await page.getByRole('button', { name: 'Outline', exact: true }).click();
     const outline = page.getByRole('complementary', { name: 'Document outline' });
     const introduction = outline.getByRole('button', { name: /Introduction/ }).first();
     const conclusion = outline.getByRole('button', { name: /Conclusion/ }).first();

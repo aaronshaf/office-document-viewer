@@ -151,6 +151,32 @@
         { "spec": "observation", "ref": "pdf.js float64 matrix arithmetic for large-coordinate PDFs" }
       ],
       "confidence": "inferred"
+    },
+    {
+      "id": "pdf.vec.clipAppliesToCompoundAndStrokedPaths",
+      "kind": "invariant",
+      "subject": ["W", "W*", "n", "re re f*", "S", "B", "B*"],
+      "value": "an active clipping path (W or W* finalized by n or a painting operator — including unclosed 4-vertex m l l l W* n strips — or a Form XObject /BBox) MUST clip ALL subsequent painted paths in the current q/Q graphics state, including multi-subpath compound fills (re re f*, f), stroked paths (S, s, B, B*), and cubic Bezier curves (c, v, y), never just single filled rectangles",
+      "viewer_relevance": "HTML-to-PDF engines like WeasyPrint emit single-edge borders by clipping a full-page 2-subpath compound frame (re re f*) to a 0.75 pt m l l l W* n strip; failing to retain the active clip on compound paths leaks spurious vertical edge seams across the entire page",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.5.4 Clipping Path Operators" },
+        { "spec": "observation", "ref": "WeasyPrint 56.1 rfc9457-problem-details.pdf single-edge border clipping" },
+        { "spec": "corpus", "ref": "d12-paths-extgstate" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.vec.paintersOrderInterleaving",
+      "kind": "invariant",
+      "subject": ["painter's model", "paths", "Do", "sh", "BT..ET"],
+      "value": "all PDF graphic objects — vector paths (f/f*/S/B), raster Image XObjects (Do), shadings (sh), and text — MUST be composited strictly in content-stream painter's order; when paths follow an image in the stream (e.g. filled diagram pills drawn over soft-shadow Image XObjects), those paths paint on top of the image",
+      "viewer_relevance": "bucketing all vector paths into a single SVG layer beneath a separate image layer violates ISO 32000-1 §8.2 and paints dark shadow images on top of light diagram shapes (as in pdfjs-tracemonkey.pdf Figure 2)",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.2 Graphics Objects (Imaging Model / Painter's Model)" },
+        { "spec": "observation", "ref": "pdfjs-tracemonkey.pdf Figure 2 interleaved shadow images and vector pills" },
+        { "spec": "corpus", "ref": "d12-paths-extgstate" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

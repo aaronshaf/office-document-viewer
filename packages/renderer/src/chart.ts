@@ -26,7 +26,7 @@ const CHART_TEXT = 'var(--odv-text-color, #1e293b)';
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 const CHAR_W = 6.2;
 
-import { escapeHtml } from './html/escape.js';
+import { escapeHtml, pt } from './html/escape.js';
 
 function esc(text: string): string {
   return escapeHtml(String(text));
@@ -1172,12 +1172,24 @@ function renderRadar(node: ChartNode, width: number, height: number): string {
 
   let body = '<g class="odv-chart-radar">';
   const rings = scale.ticks.length > 0 ? scale.ticks : [scale.min, scale.max];
+  const valueTickStyle = node.valueAxisLabelStyle;
+  const valueTickSize = valueTickStyle?.fontSizePt ?? 9;
+  const valueTickFill = textStyleFill(valueTickStyle, CHART_TEXT);
   for (const t of rings) {
     const pts = Array.from({ length: count }, (_, i) => {
       const p = xy(i, t);
       return `${n(p.x)},${n(p.y)}`;
     });
     body += `<polygon points="${pts.join(' ')}" fill="none" stroke="${GRID}" stroke-width="1"/>`;
+    if (t !== scale.min) {
+      const tip = xy(0, t);
+      body += text(
+        tip.x,
+        tip.y - 5,
+        formatAxisTick(t, node),
+        styledTextOpts(valueTickStyle, { anchor: 'middle', size: valueTickSize, fill: valueTickFill, opacity: 0.85 }),
+      );
+    }
   }
   for (let i = 0; i < count; i += 1) {
     const outer = xy(i, scale.max);
@@ -1187,7 +1199,12 @@ function renderRadar(node: ChartNode, width: number, height: number): string {
     const lx = cx + labelR * Math.cos(a);
     const ly = cy + labelR * Math.sin(a);
     const anchor = Math.abs(Math.cos(a)) < 0.2 ? 'middle' : Math.cos(a) > 0 ? 'start' : 'end';
-    body += text(lx, ly + 4, truncate(categoryLabel(node, i), 12), { anchor, size: 10.5 });
+    body += text(
+      lx,
+      ly + 4,
+      truncate(categoryLabel(node, i), 12),
+      styledTextOpts(node.categoryAxisLabelStyle, { anchor, size: 10.5, fill: CHART_TEXT }),
+    );
   }
   node.series.forEach((s, si) => {
     const color = seriesColor(s, si);
@@ -1374,12 +1391,33 @@ function pickSize(node: ChartNode): { width: number; height: number } {
   }
   let w = Math.round((ptW ?? 416) * PX_PER_PT);
   let h = Math.round((ptH ?? 240) * PX_PER_PT);
-  if (ptW !== undefined && ptH !== undefined && w > maxW && h > maxH) {
+  if (ptW !== undefined && ptH !== undefined && (w > maxW || h > maxH)) {
     const scaleDown = Math.min(maxW / w, maxH / h, 1);
     w = Math.round(w * scaleDown);
     h = Math.round(h * scaleDown);
   }
   return { width: clamp(w, minW, maxW), height: clamp(h, minH, maxH) };
+}
+
+function hasWpExtent(node: ChartNode): boolean {
+  return (
+    typeof node.widthPt === 'number' &&
+    Number.isFinite(node.widthPt) &&
+    node.widthPt > 0 &&
+    typeof node.heightPt === 'number' &&
+    Number.isFinite(node.heightPt) &&
+    node.heightPt > 0
+  );
+}
+
+function chartHasOoxmlFrame(node: ChartNode): boolean {
+  const bg = node.backgroundColor?.trim();
+  const border = node.borderColor?.trim();
+  return (
+    node.backgroundImageAssetId !== undefined ||
+    (bg !== undefined && bg.length > 0) ||
+    (border !== undefined && border.length > 0)
+  );
 }
 
 export interface RenderChartOptions {
@@ -1444,9 +1482,16 @@ export function renderChartToSvg(node: ChartNode, options?: RenderChartOptions):
     (node.dispBlanksAs !== undefined ? ` data-disp-blanks="${esc(node.dispBlanksAs)}"` : '') +
     (logBaseOf(node) !== undefined ? ` data-log-base="${n(logBaseOf(node) as number)}"` : '');
 
+  const extent = hasWpExtent(node);
+  const frameAttr = chartHasOoxmlFrame(node) ? ' data-ooxml-frame="true"' : '';
+  const extentAttrs = extent
+    ? ` data-wp-extent="true" style="width:${pt(node.widthPt as number)};height:${pt(node.heightPt as number)}"`
+    : '';
+  const svgSizeAttrs = extent ? 'width="100%" height="100%"' : `width="${width}" height="${height}"`;
+
   return (
-    `<span class="odv-chart" role="img" aria-label="${esc(label)}">` +
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" class="odv-chart-svg"${extraAttrs}>` +
+    `<span class="odv-chart" role="img" aria-label="${esc(label)}"${frameAttr}${extentAttrs}>` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" ${svgSizeAttrs} class="odv-chart-svg"${extraAttrs}>` +
     `<title>${esc(label)}</title>` +
     bgLayer +
     renderTitle(node.title, width, node.titleStyle) +

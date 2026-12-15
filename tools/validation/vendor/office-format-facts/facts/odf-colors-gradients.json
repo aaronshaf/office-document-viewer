@@ -143,6 +143,21 @@
       },
       "provenance": [{ "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §20.137 draw:gradient-step-count" }],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.color.bitmapTilePhysicalDpiAndBackdrop",
+      "kind": "behavior",
+      "subject": ["draw:fill-image-width", "draw:fill-image-height", "style:repeat", "draw:fill-image-ref-point", "draw:fill-color"],
+      "value": {
+        "native_tile_size": "when draw:fill-image-width or draw:fill-image-height is 0 or omitted, the native tile size is derived from the raster image's embedded physical density (JPEG JFIF DPI or PNG pHYs pixels-per-meter), falling back to 96 DPI only when no physical density metadata is stored (e.g. 512x512 at 300 DPI yields a 122.88pt tile)",
+        "repeat_default": "on drawing-page-properties and graphic-properties, style:repeat accepts 'repeat', 'stretch', or 'no-repeat' with bitmap default 'repeat'",
+        "ref_point_and_backdrop": "draw:fill-image-ref-point ('top-left'..'bottom-right') sets the tile alignment origin, and draw:fill-color paints underneath transparent or unfilled tile regions"
+      },
+      "viewer_relevance": "assuming 96 DPI for 300 DPI tile bitmaps or omitting draw:fill-color behind transparent tiles produces oversized, mis-aligned slide backgrounds",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §19.166 draw:fill-image-width, §19.165 draw:fill-image-height, §20.125 draw:fill-image-ref-point, §20.341 style:repeat" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

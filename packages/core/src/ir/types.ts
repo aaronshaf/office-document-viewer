@@ -694,6 +694,12 @@ export interface SlideElement {
         readonly endShapeId?: string;
         /** Safe CSS `linear-gradient(...)` / `radial-gradient(...)`. */
         readonly fillGradient?: string;
+        /** Asset id of a picture/bitmap shape fill (`a:blipFill` / ODF `draw:fill="bitmap"`). */
+        readonly fillImageAssetId?: string;
+        /** Bitmap fill repeat mode (`stretch` / `repeat` / `no-repeat`, ODF `style:repeat` §20.341 or OOXML `a:tile`). */
+        readonly fillImageRepeat?: 'stretch' | 'repeat' | 'no-repeat';
+        /** Explicit tile size in pt when `fillImageRepeat === 'repeat'`. */
+        readonly fillImageSizePt?: { readonly widthPt: number; readonly heightPt: number };
       };
 }
 
@@ -735,6 +741,12 @@ export interface SlideNode {
   readonly backgroundGradient?: string;
   /** Asset id of a picture slide background. */
   readonly backgroundImageAssetId?: string;
+  /** Picture slide background repeat mode (`stretch` default, `repeat` for tiled `style:repeat="repeat"` / `a:tile`, `no-repeat`). */
+  readonly backgroundImageRepeat?: 'stretch' | 'repeat' | 'no-repeat';
+  /** Explicit tile size in pt when `backgroundImageRepeat === 'repeat'` (ODF `draw:fill-image-width`/`height`). */
+  readonly backgroundImageSizePt?: { readonly widthPt: number; readonly heightPt: number };
+  /** Safe CSS `background-position` when `backgroundImageRepeat` is `repeat` or `no-repeat`. */
+  readonly backgroundImagePosition?: string;
   readonly elements: readonly SlideElement[];
   readonly speakerNotes?: readonly BlockNode[];
   /** Slide comments (`ppt/comments/comment*.xml` in PPTX or `draw:page/office:annotation` in ODP). */
@@ -802,10 +814,27 @@ export interface PdfTextSpan {
   readonly ocgId?: string;
 }
 
+/** A linear gradient stop for a PDF Type 2 axial shading (ISO 32000-1 §8.7.4.5.4). */
+export interface PdfGradientStop {
+  readonly offset: number;
+  readonly color: string;
+}
+
+/** A PDF Type 2 axial shading mapped to top-down page coordinates (ISO 32000-1 §8.7.4.5.4). */
+export interface PdfLinearGradient {
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+  readonly stops: readonly PdfGradientStop[];
+}
+
 /** A painted path as an SVG `d` string in top-down page points. */
 export interface PdfPathOp {
   readonly d: string;
   readonly fill?: string;
+  /** Optional axial linear gradient fill from PDF `sh` Type 2 shading (ISO 32000-1 §8.7.4.5.4). */
+  readonly fillGradient?: PdfLinearGradient;
   readonly stroke?: string;
   readonly strokeWidthPt?: number;
   readonly lineCap?: 'butt' | 'round' | 'square';
@@ -828,6 +857,10 @@ export interface PdfImagePlacement {
   readonly widthPt: number;
   readonly heightPt: number;
   readonly opacity?: number;
+  /** PDF `/BM` blend mode from active ExtGState (ISO 32000-1 §11.3.5). */
+  readonly blendMode?: string;
+  /** Optional active rectangular clip region [x0, y0, x1, y1] in top-down page points (ISO 32000-1 §8.5.4). */
+  readonly clipRect?: readonly [number, number, number, number];
   readonly alt?: string;
   readonly ocgId?: string;
 }

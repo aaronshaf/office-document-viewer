@@ -41,8 +41,10 @@ test.describe('PDF showcase', () => {
     await expect(page.getByRole('group', { name: 'Zoom' }).getByText('100%', { exact: true })).toBeVisible();
   });
 
-  test('Outline lists bookmarks and jumps to the target page', async ({ page }) => {
+  test('Outline starts collapsed by default, lists bookmarks when opened, and jumps to target page', async ({ page }) => {
     const stage = await openShowcase(page);
+    await expect(page.getByRole('complementary', { name: 'Document outline' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Outline', exact: true }).click();
     const outline = page.getByRole('complementary', { name: 'Document outline' });
     await expect(outline.getByRole('button', { name: '1. Document Structure' })).toBeVisible();
     await expect(outline.getByRole('button', { name: '1.2 Navigation' })).toBeVisible();
@@ -403,6 +405,9 @@ test.describe('PDF showcase', () => {
 
     await page.getByRole('button', { name: 'Reader', exact: true }).click();
     await expect(stage.locator('.odv-mode-reflow')).toBeVisible();
+    // Open the outline first so we can verify narrow-viewport auto-collapse and restore.
+    await page.getByRole('button', { name: 'Outline', exact: true }).click();
+    await expect(page.getByRole('complementary', { name: 'Document outline' })).toBeVisible();
 
     // Fit button is hidden in Reader mode and zoom stays at 100% even when narrowing.
     await expect(page.getByRole('button', { name: 'Fit', exact: true })).toHaveCount(0);

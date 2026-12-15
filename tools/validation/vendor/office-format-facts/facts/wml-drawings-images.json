@@ -151,6 +151,18 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "wml.drawing.inlineExtentOverflow",
+      "kind": "behavior",
+      "subject": ["wp:inline/wp:extent"],
+      "value": "in paginated WordprocessingML layout, inline drawings and embedded charts preserve their explicit wp:extent cx and cy dimensions — overflowing into the right page margin when cx exceeds the text column width — rather than clamping to 100% column width",
+      "viewer_relevance": "prevents wide inline charts and figures from being artificially shrunk to fit the paragraph column when Word renders them at full wp:extent size",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.7 wp:extent, §20.4.2.8 wp:inline" },
+        { "spec": "observation", "ref": "Microsoft Word and LibreOffice Writer paginated layout of wide inline charts and images" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "wml.drawing.viewer",
       "kind": "behavior",
       "subject": "w:drawing",

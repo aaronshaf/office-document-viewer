@@ -68,6 +68,7 @@ test.describe('docx fidelity and accessibility', () => {
 
     await expect(stage.locator('img').first()).toBeVisible();
 
+    await page.getByRole('button', { name: 'Outline', exact: true }).click();
     const outlineItem = page.getByRole('button', { name: 'Heading 1' });
     await expect(outlineItem).toBeVisible();
     await outlineItem.click();

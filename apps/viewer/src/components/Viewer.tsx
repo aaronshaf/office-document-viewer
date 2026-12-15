@@ -802,14 +802,110 @@ const DOCUMENT_MENUS: readonly { readonly id: DocumentMenuId; readonly label: st
   { id: 'help', label: 'Help' },
 ];
 
+/** Visual state mirrored into the URL (`mode`, `zoom`, `page`, `slide`, `pos`) so links restore the same view. */
+export interface ViewerUrlViewState {
+  readonly mode?: 'page-sheet' | 'paginated' | 'reflow';
+  readonly zoom?: number | 'fit';
+  readonly page?: number;
+  readonly slide?: number;
+  readonly pos?: number;
+}
+
+/** Latest visual state, read by the debounced URL sync without re-running effects on every scroll frame. */
+interface ViewStateSnapshot {
+  readonly isPresentation: boolean;
+  readonly mode: RenderMode;
+  readonly fitToWidth: boolean;
+  readonly manualZoom: number;
+  readonly activeSlideIndex: number;
+  readonly pageCurrent: number | null;
+}
+
+/** Keeps a restored zoom inside the same bounds the zoom controls step through. */
+function clampRestoredZoom(zoom: number): number {
+  return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(zoom)));
+}
+
+/** Render mode restored from the URL; URL `paginated`/`page-sheet` both mean Pages (PDFs use `page-sheet`). */
+function initialRenderMode(
+  doc: OfficeDocumentIR,
+  viewState: ViewerUrlViewState | undefined,
+): RenderMode {
+  if (viewState?.mode === 'reflow') {
+    return 'reflow';
+  }
+  if (viewState?.mode === 'paginated' || viewState?.mode === 'page-sheet') {
+    return doc.kind === 'pdf' ? 'page-sheet' : 'paginated';
+  }
+  return isMobileViewport() ? 'reflow' : doc.kind === 'pdf' ? 'page-sheet' : 'paginated';
+}
+
+function initialFitToWidth(viewState: ViewerUrlViewState | undefined): boolean {
+  return typeof viewState?.zoom === 'number' ? false : true;
+}
+
+function initialManualZoom(viewState: ViewerUrlViewState | undefined): number {
+  return typeof viewState?.zoom === 'number' ? clampRestoredZoom(viewState.zoom) : DEFAULT_ZOOM;
+}
+
+function initialSlideIndex(doc: OfficeDocumentIR, viewState: ViewerUrlViewState | undefined): number {
+  if (doc.kind !== 'presentation' || doc.slides.length === 0) {
+    return 0;
+  }
+  const requested = (viewState?.slide ?? 1) - 1;
+  return Math.max(0, Math.min(doc.slides.length - 1, requested));
+}
+
+/** Fraction (0–1) of the scrollable range the workspace is currently scrolled through. */
+function scrollRatioOf(workspace: HTMLElement): number {
+  const range = workspace.scrollHeight - workspace.clientHeight;
+  if (range <= 0) {
+    return 0;
+  }
+  return Math.min(1, Math.max(0, workspace.scrollTop / range));
+}
+
+/** Visual state to mirror into the URL for the current snapshot (Reader and Pages share `mode=reflow|paginated`). */
+function viewUrlStateFor(
+  snapshot: ViewStateSnapshot,
+  workspace: HTMLElement | null,
+): ViewerUrlViewState {
+  const zoom: number | 'fit' = snapshot.fitToWidth ? 'fit' : snapshot.manualZoom;
+  if (snapshot.isPresentation) {
+    return { zoom, slide: snapshot.activeSlideIndex + 1 };
+  }
+  const reflow = snapshot.mode === 'reflow';
+  const ratio = workspace === null ? 0 : scrollRatioOf(workspace);
+  return {
+    mode: reflow ? 'reflow' : 'paginated',
+    zoom,
+    ...(!reflow && snapshot.pageCurrent !== null ? { page: snapshot.pageCurrent } : {}),
+    ...(ratio > 0.005 ? { pos: Math.round(ratio * 1000) / 1000 } : {}),
+  };
+}
+
 export interface ViewerProps {
   readonly doc: OfficeDocumentIR;
   readonly title: string;
   readonly onClose: () => void;
   readonly display: UseDisplayPreferences;
+  /** View state from the URL, applied once when this document mounts. */
+  readonly initialViewState?: ViewerUrlViewState;
+  /** Called (debounced) when the visual state changes, so the URL can mirror it without new history entries. */
+  readonly onViewStateChange?: (state: ViewerUrlViewState) => void;
 }
 
-export function Viewer({ doc, title, onClose, display }: ViewerProps) {
+const VIEW_SYNC_SCROLL_DEBOUNCE_MS = 250;
+const VIEW_SYNC_CHANGE_DEBOUNCE_MS = 60;
+
+export function Viewer({
+  doc,
+  title,
+  onClose,
+  display,
+  initialViewState,
+  onViewStateChange,
+}: ViewerProps) {
   const {
     themePreference,
     resolvedTheme,
@@ -828,6 +924,15 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const findInputRef = useRef<HTMLInputElement>(null);
   const matchesRef = useRef<Range[]>([]);
   const activeSlideRef = useRef(0);
+  // Document whose view state was seeded from the URL (or reset on a later doc swap), used to skip the first reset.
+  const viewStateDocRef = useRef<OfficeDocumentIR | null>(doc);
+  // The document this Viewer mounted with; only its URL state is restored, and only once.
+  const mountedDocRef = useRef(doc);
+  const viewRestoredRef = useRef(false);
+  const viewSyncTimerRef = useRef<number | null>(null);
+  const viewSnapshotRef = useRef<ViewStateSnapshot | null>(null);
+  const onViewStateChangeRef = useRef(onViewStateChange);
+  onViewStateChangeRef.current = onViewStateChange;
   const popoverRef = useRef<HTMLDivElement>(null);
   const popoverAnchorRef = useRef<HTMLElement | null>(null);
   const slideViewRef = useRef<SlideView>('scroll');
@@ -871,9 +976,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const pagesMode: RenderMode = isPdf ? 'page-sheet' : 'paginated';
   // Phones default to single-column Reader so documents are immediately readable without pinching;
   // desktop defaults to real Pages (paginated for flow docs, fixed pages for PDFs).
-  const [mode, setMode] = useState<RenderMode>(() =>
-    isMobileViewport() ? 'reflow' : doc.kind === 'pdf' ? 'page-sheet' : 'paginated',
-  );
+  const [mode, setMode] = useState<RenderMode>(() => initialRenderMode(doc, initialViewState));
   const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
   const [displayMenuPlacement, setDisplayMenuPlacement] = useState<{
     readonly top: number;
@@ -897,17 +1000,18 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       : integrity.grade === 'advisory'
         ? 'Advisory'
         : 'Degraded';
-  const [fitToWidth, setFitToWidth] = useState(true);
-  const [manualZoom, setManualZoom] = useState(DEFAULT_ZOOM);
+  const [fitToWidth, setFitToWidth] = useState(() => initialFitToWidth(initialViewState));
+  const [manualZoom, setManualZoom] = useState(() => initialManualZoom(initialViewState));
   const [fitZoom, setFitZoom] = useState(DEFAULT_ZOOM);
-  // On phones the outline is a full-width overlay, so start with the document visible instead.
-  const [outlineOpen, setOutlineOpen] = useState(() => !isMobileViewport());
+  // Start with the document outline collapsed by default so the reading canvas has maximum room.
+  const [outlineOpen, setOutlineOpen] = useState(false);
   const autoCollapsedOutlineRef = useRef(false);
   const reflowAnchorRef = useRef<{ readonly element: Element; readonly progress: number } | null>(null);
   const lastReflowWidthRef = useRef(0);
   const restoringReflowScrollRef = useRef(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [showAnnotations, setShowAnnotations] = useState(true);
   const notesTriggerRef = useRef<HTMLButtonElement>(null);
   // Two-line document header: collapsible for extra reading room, with a quiet text menu strip.
   const [headerCollapsed, setHeaderCollapsed] = useState(false);
@@ -931,7 +1035,9 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     readonly current: number;
     readonly total: number;
   } | null>(null);
-  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
+  const [activeSlideIndex, setActiveSlideIndex] = useState(() =>
+    initialSlideIndex(doc, initialViewState),
+  );
   const [slideView, setSlideView] = useState<SlideView>('scroll');
   slideViewRef.current = slideView;
   const [notePopover, setNotePopover] = useState<NotePopover | null>(null);
@@ -1110,16 +1216,22 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   }
 
   useEffect(() => {
-    const mobile = isMobileViewport();
-    setMode(mobile ? 'reflow' : doc.kind === 'pdf' ? 'page-sheet' : 'paginated');
-    setFitToWidth(true);
-    setManualZoom(DEFAULT_ZOOM);
+    // The first run for this document keeps the view state seeded from the URL; later doc swaps reset it.
+    const seededFromUrl = viewStateDocRef.current === doc;
+    viewStateDocRef.current = doc;
+    if (!seededFromUrl) {
+      setMode(initialRenderMode(doc, undefined));
+      setFitToWidth(true);
+      setManualZoom(DEFAULT_ZOOM);
+      activeSlideRef.current = 0;
+      setActiveSlideIndex(0);
+    } else {
+      activeSlideRef.current = initialSlideIndex(doc, initialViewState);
+    }
     setRevisionMode('final');
     pinnedOutlineRef.current = null;
     setActiveHeadingId(null);
     setPageTelemetry(null);
-    activeSlideRef.current = 0;
-    setActiveSlideIndex(0);
     setSlideView('scroll');
     popoverAnchorRef.current = null;
     setNotePopover(null);
@@ -1283,7 +1395,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     const visible = readerAnnotations.filter(
       (ann) => ann.note.trim() !== '' || ann.reaction !== undefined,
     );
-    if (isMobile || commentsOpen || inspectorOpen || visible.length === 0) {
+    if (isMobile || !showAnnotations || commentsOpen || inspectorOpen || visible.length === 0) {
       setMarginItems([]);
       return undefined;
     }
@@ -1359,7 +1471,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       workspace.removeEventListener('scroll', reposition);
       window.removeEventListener('resize', reposition);
     };
-  }, [isMobile, commentsOpen, inspectorOpen, readerAnnotations, zoom, mode, outlineOpen]);
+  }, [isMobile, showAnnotations, commentsOpen, inspectorOpen, readerAnnotations, zoom, mode, outlineOpen]);
 
   useEffect(() => {
     return () => {
@@ -1761,8 +1873,13 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     if (!stage) {
       return;
     }
+    if (!showAnnotations) {
+      clearAnnotationHighlights();
+      annotationRangesRef.current = new Map();
+      return;
+    }
     annotationRangesRef.current = paintAnnotationHighlights(stage, readerAnnotations);
-  }, [doc, mode, revisionMode, renderTheme, dyslexiaMode, readerAnnotations]);
+  }, [doc, mode, revisionMode, renderTheme, dyslexiaMode, readerAnnotations, showAnnotations]);
 
   // Outline ScrollSpy and page telemetry for flow and PDF documents.
   useEffect(() => {
@@ -2737,6 +2854,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       announceAnnotation('Could not highlight that selection');
       return;
     }
+    setShowAnnotations(true);
     commitAnnotations([...readerAnnotationsRef.current, buildAnnotation(anchor, color, '')]);
     selectionAnchorRef.current = null;
     setReactionPickerOpen(false);
@@ -2754,6 +2872,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       announceAnnotation('Could not react to that selection');
       return;
     }
+    setShowAnnotations(true);
     commitAnnotations([...readerAnnotationsRef.current, buildAnnotation(anchor, 'amber', '', emoji)]);
     selectionAnchorRef.current = null;
     setReactionPickerOpen(false);
@@ -2800,6 +2919,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       announceAnnotation('Could not annotate that selection');
       return;
     }
+    setShowAnnotations(true);
     setDraftAnchor(anchor);
     setDraftColor('amber');
     setDraftNote('');
@@ -3186,6 +3306,110 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       }
     });
   }, [mobilePageJumpOpen]);
+
+  // Snapshot the live visual state for the URL sync. Written during render (like buildStepRef) so the
+  // debounced timers always read the latest committed values.
+  viewSnapshotRef.current = {
+    isPresentation,
+    mode,
+    fitToWidth,
+    manualZoom,
+    activeSlideIndex,
+    pageCurrent: pageTelemetry?.current ?? null,
+  };
+
+  // Restore scroll position / page / slide from the URL exactly once, after the document has mounted into the stage.
+  useEffect(() => {
+    if (mountedDocRef.current !== doc || viewRestoredRef.current) {
+      return undefined;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      if (viewRestoredRef.current) {
+        return;
+      }
+      const workspace = workspaceRef.current;
+      const stage = stageRef.current;
+      if (workspace !== null && stage !== null && initialViewState !== undefined) {
+        if (doc.kind === 'presentation') {
+          if (initialViewState.slide !== undefined) {
+            stage
+              .querySelector<HTMLElement>(
+                `section.odv-slide[data-slide-index="${activeSlideRef.current}"]`,
+              )
+              ?.scrollIntoView({ block: 'start', behavior: 'auto' });
+          }
+        } else if (initialViewState.pos !== undefined && initialViewState.pos > 0) {
+          const range = Math.max(0, workspace.scrollHeight - workspace.clientHeight);
+          workspace.scrollTop = Math.round(initialViewState.pos * range);
+        } else if (
+          initialViewState.page !== undefined &&
+          initialViewState.page > 1 &&
+          initialViewState.mode !== 'reflow'
+        ) {
+          const target = initialViewState.page;
+          const pageEl =
+            stage.querySelector<HTMLElement>(`#${CSS.escape(pdfPageDomId(target))}`) ??
+            stage.querySelector<HTMLElement>(
+              `.odv-pdf-page[data-page-number="${target}"], .odv-page[data-page-number="${target}"]`,
+            ) ??
+            stage.querySelectorAll<HTMLElement>('.odv-pdf-page, .odv-page')[target - 1];
+          pageEl?.scrollIntoView({ block: 'start', behavior: 'auto' });
+        }
+      }
+      viewRestoredRef.current = true;
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+    };
+  }, [doc, initialViewState]);
+
+  const scheduleViewSync = useCallback((delayMs: number) => {
+    if (viewSyncTimerRef.current !== null) {
+      window.clearTimeout(viewSyncTimerRef.current);
+    }
+    viewSyncTimerRef.current = window.setTimeout(() => {
+      viewSyncTimerRef.current = null;
+      const onChange = onViewStateChangeRef.current;
+      const snapshot = viewSnapshotRef.current;
+      if (!viewRestoredRef.current || onChange === undefined || snapshot === null) {
+        return;
+      }
+      onChange(viewUrlStateFor(snapshot, workspaceRef.current));
+    }, delayMs);
+  }, []);
+
+  // Discrete changes (mode, zoom, slide, page) sync after a short debounce so rapid stepping stays quiet.
+  useEffect(() => {
+    if (viewRestoredRef.current) {
+      scheduleViewSync(VIEW_SYNC_CHANGE_DEBOUNCE_MS);
+    }
+  }, [mode, fitToWidth, manualZoom, activeSlideIndex, pageTelemetry?.current, scheduleViewSync]);
+
+  // Scrolling syncs the position after a longer debounce, so the URL is written once the reader settles.
+  useEffect(() => {
+    const workspace = workspaceRef.current;
+    if (!workspace) {
+      return undefined;
+    }
+    const onScroll = () => {
+      if (viewRestoredRef.current) {
+        scheduleViewSync(VIEW_SYNC_SCROLL_DEBOUNCE_MS);
+      }
+    };
+    workspace.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      workspace.removeEventListener('scroll', onScroll);
+    };
+  }, [doc, scheduleViewSync]);
+
+  useEffect(() => {
+    return () => {
+      if (viewSyncTimerRef.current !== null) {
+        window.clearTimeout(viewSyncTimerRef.current);
+        viewSyncTimerRef.current = null;
+      }
+    };
+  }, []);
 
   /** Delegated handler for `[data-slide-jump]` targets inside rendered slides (click, Enter, Space). */
   const handleSlideJump = useCallback(
@@ -3947,6 +4171,25 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           role: 'menuitemcheckbox',
           checked: rulerVisible,
           onSelect: () => setRulerVisible((on) => !on),
+        });
+      }
+      if (supportsNotesPanel) {
+        entries.push({
+          kind: 'item',
+          key: 'show-annotations',
+          label: 'Show comments & highlights',
+          role: 'menuitemcheckbox',
+          checked: showAnnotations,
+          onSelect: () => {
+            setShowAnnotations((on) => {
+              const next = !on;
+              if (!next) {
+                setCommentsOpen(false);
+                setAnnPopover(null);
+              }
+              return next;
+            });
+          },
         });
       }
       entries.push({
@@ -5558,6 +5801,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               ref={stageRef}
               className={styles.stage}
               data-testid="document-stage"
+              data-hide-annotations={!showAnnotations ? 'true' : undefined}
               onClick={handleStageClick}
               onKeyDown={handleSlideJump}
               onCopy={handleStageCopy}
@@ -5714,19 +5958,39 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               <h2 className={styles.panelTitle}>
                 {totalNotesCount > 0 ? `Comments & notes (${totalNotesCount})` : 'Comments & notes'}
               </h2>
-              <button
-                type="button"
-                className={`${styles.button} ${styles.iconButton ?? ''}`}
-                aria-label="Hide comments and notes"
-                onClick={() => {
-                  setCommentsOpen(false);
-                  requestAnimationFrame(() => {
-                    notesTriggerRef.current?.focus();
-                  });
-                }}
-              >
-                ×
-              </button>
+              <div className={styles.annActions}>
+                <button
+                  type="button"
+                  className={styles.annActionButton}
+                  data-testid="toggle-annotations-visibility"
+                  aria-pressed={showAnnotations}
+                  title={showAnnotations ? 'Hide highlights and comments in document' : 'Show highlights and comments in document'}
+                  onClick={() => {
+                    setShowAnnotations((on) => {
+                      const next = !on;
+                      if (!next) {
+                        setAnnPopover(null);
+                      }
+                      return next;
+                    });
+                  }}
+                >
+                  {showAnnotations ? 'Hide in doc' : 'Show in doc'}
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.iconButton ?? ''}`}
+                  aria-label="Hide comments and notes"
+                  onClick={() => {
+                    setCommentsOpen(false);
+                    requestAnimationFrame(() => {
+                      notesTriggerRef.current?.focus();
+                    });
+                  }}
+                >
+                  ×
+                </button>
+              </div>
             </div>
             <div className={styles.notesPanel}>
               {availableNotesFilters.length >= 2 && (
@@ -5756,16 +6020,28 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                         : 'Annotations'}
                     </h3>
                     <div className={styles.annHeaderActions}>
-                      <button
-                        type="button"
-                        className={styles.annActionButton}
-                        data-testid="export-annotations"
-                        disabled={readerAnnotations.length === 0}
-                        title="Export annotations as JSON"
-                        onClick={exportAnnotations}
-                      >
-                        Export
-                      </button>
+                      {readerAnnotations.length > 0 && (
+                        <>
+                          <button
+                            type="button"
+                            className={styles.annActionButton}
+                            data-testid="export-annotations"
+                            title="Export annotations as JSON"
+                            onClick={exportAnnotations}
+                          >
+                            Export
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.annActionButton}
+                            data-testid="copy-annotations-md"
+                            title="Copy annotations as Markdown"
+                            onClick={() => void copyAnnotationsMarkdown()}
+                          >
+                            MD
+                          </button>
+                        </>
+                      )}
                       <button
                         type="button"
                         className={styles.annActionButton}
@@ -5773,16 +6049,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                         onClick={() => importInputRef.current?.click()}
                       >
                         Import
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.annActionButton}
-                        data-testid="copy-annotations-md"
-                        disabled={readerAnnotations.length === 0}
-                        title="Copy annotations as Markdown"
-                        onClick={() => void copyAnnotationsMarkdown()}
-                      >
-                        MD
                       </button>
                       <input
                         ref={importInputRef}
@@ -5811,37 +6077,39 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                       }}
                     >
                       <blockquote className={styles.annQuote}>
-                        {`“${truncateNoteLabel(draftAnchor.quote, 160)}”`}
+                        {`“${truncateNoteLabel(draftAnchor.quote, 140)}”`}
                       </blockquote>
-                      {renderColorChoice('annotation-draft-color', draftColor, setDraftColor)}
                       <textarea
                         ref={composerTextareaRef}
                         className={styles.annTextarea}
                         data-testid="annotation-note-input"
                         aria-label="Annotation note"
-                        placeholder="Add a reading note..."
-                        rows={3}
+                        placeholder="Comment or note…"
+                        rows={2}
                         value={draftNote}
                         onChange={(event) => setDraftNote(event.target.value)}
                         onKeyDown={(event) =>
                           handleNoteKeyDown(event, saveDraftAnnotation, closeComposer)
                         }
                       />
-                      <div className={styles.annFormActions}>
-                        <button
-                          type="button"
-                          className={`${styles.annActionButton} ${styles.annCancelButton}`}
-                          onClick={closeComposer}
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
-                          data-testid="save-annotation"
-                        >
-                          Save note
-                        </button>
+                      <div className={styles.annFormFooter}>
+                        {renderColorChoice('annotation-draft-color', draftColor, setDraftColor)}
+                        <div className={styles.annFormActions}>
+                          <button
+                            type="button"
+                            className={`${styles.annActionButton} ${styles.annCancelButton}`}
+                            onClick={closeComposer}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
+                            data-testid="save-annotation"
+                          >
+                            Save note
+                          </button>
+                        </div>
                       </div>
                     </form>
                   )}
@@ -5891,12 +6159,11 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                               <blockquote className={styles.annQuote}>
                                 {`“${truncateNoteLabel(ann.quote, 96)}”`}
                               </blockquote>
-                              {renderColorChoice(`annotation-edit-color-${ann.id}`, editColor, setEditColor)}
                               <textarea
                                 className={styles.annTextarea}
                                 aria-label="Annotation note"
-                                placeholder="Add a reading note..."
-                                rows={3}
+                                placeholder="Comment or note…"
+                                rows={2}
                                 value={editNote}
                                 // eslint-disable-next-line jsx-a11y/no-autofocus
                                 autoFocus
@@ -5907,20 +6174,23 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                                   )
                                 }
                               />
-                              <div className={styles.annFormActions}>
-                                <button
-                                  type="button"
-                                  className={`${styles.annActionButton} ${styles.annCancelButton}`}
-                                  onClick={() => setEditingAnnotationId(null)}
-                                >
-                                  Cancel
-                                </button>
-                                <button
-                                  type="submit"
-                                  className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
-                                >
-                                  Save
-                                </button>
+                              <div className={styles.annFormFooter}>
+                                {renderColorChoice(`annotation-edit-color-${ann.id}`, editColor, setEditColor)}
+                                <div className={styles.annFormActions}>
+                                  <button
+                                    type="button"
+                                    className={`${styles.annActionButton} ${styles.annCancelButton}`}
+                                    onClick={() => setEditingAnnotationId(null)}
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="submit"
+                                    className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
+                                  >
+                                    Save
+                                  </button>
+                                </div>
                               </div>
                             </form>
                           ) : (
@@ -6490,6 +6760,22 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             <blockquote className={styles.annPopoverQuote} data-testid="annotation-popover-quote">
               {activeAnnotation.quote}
             </blockquote>
+            <textarea
+              className={styles.annPopoverTextarea}
+              aria-label="Highlight note"
+              placeholder="Comment or note…"
+              rows={2}
+              value={annPopNote}
+              onChange={(event) => setAnnPopNote(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                  event.preventDefault();
+                  saveActiveAnnotationNote();
+                }
+              }}
+            />
+          </div>
+          <div className={styles.annPopoverFooter}>
             <div className={styles.annSwatches} role="group" aria-label="Highlight color">
               {ANNOTATION_COLORS.map((c) => (
                 <button
@@ -6503,26 +6789,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 />
               ))}
             </div>
-            <textarea
-              className={styles.annPopoverTextarea}
-              aria-label="Highlight note"
-              placeholder="Add a note…"
-              rows={3}
-              value={annPopNote}
-              onChange={(event) => setAnnPopNote(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-                  event.preventDefault();
-                  saveActiveAnnotationNote();
-                }
-              }}
-            />
-          </div>
-          <div className={styles.notePopoverFooter}>
-            <div className={styles.notePopoverFooterActions}>
+            <div className={styles.annFormActions}>
               <button
                 type="button"
-                className={`${styles.button} ${styles.buttonSecondary}`}
+                className={styles.annActionButton}
                 aria-label="Copy highlighted text"
                 onClick={copyActiveAnnotationQuote}
               >
@@ -6530,7 +6800,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               </button>
               <button
                 type="button"
-                className={`${styles.button} ${styles.buttonSecondary}`}
+                className={`${styles.annActionButton} ${styles.annDeleteButton}`}
                 aria-label="Delete highlight"
                 onClick={deleteActiveAnnotation}
               >
@@ -6539,7 +6809,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               {annPopNote.trim() !== activeAnnotation.note ? (
                 <button
                   type="button"
-                  className={styles.button}
+                  className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
                   aria-label="Save note"
                   onClick={saveActiveAnnotationNote}
                 >
@@ -6548,7 +6818,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               ) : (
                 <button
                   type="button"
-                  className={styles.button}
+                  className={`${styles.annActionButton} ${styles.annCancelButton}`}
                   onClick={() => closeAnnotationPopover(true)}
                 >
                   Done

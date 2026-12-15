@@ -89,106 +89,33 @@ export const ACADEMIC_SAMPLE_DOCUMENTS = [
   },
 ] as const;
 
+/** Curated subset of larger, multi-feature showcase documents shown on the Landing page.
+ *  Smaller micro-fixtures & visual-parity stress files remain in `public/test-documents/`
+ *  for direct `?file=` loading, `/status/`, and automated parity suites without cluttering the demo. */
 export const STRESS_SAMPLE_DOCUMENTS = [
   {
-    name: 'IRS Form 1040 — 207 AcroForm Fields & 906 Vector Paths (.pdf)',
-    path: '/test-documents/irs-form-1040.pdf',
-  },
-  {
-    name: 'TraceMonkey PLDI Paper — 14 Pages, 604 Paths & 90 Images (.pdf)',
+    name: 'TraceMonkey PLDI Paper — 14 Pages, 90 Figures (.pdf)',
     path: '/test-documents/pdfjs-tracemonkey.pdf',
   },
   {
-    name: 'Vector Canvas Curves, Paths & Clipping Stress (.pdf)',
-    path: '/test-documents/pdfjs-canvas-vectors.pdf',
+    name: 'IRS Form 1040 — 207 Fillable Fields & Vector Rules (.pdf)',
+    path: '/test-documents/irs-form-1040.pdf',
   },
   {
-    name: 'DeviceCMYK JPEG Color Space Conversion (.pdf)',
-    path: '/test-documents/pdfjs-cmyk-jpeg.pdf',
-  },
-  {
-    name: 'PDF Transparency & Blend Modes — 32 Images (.pdf)',
-    path: '/test-documents/pdfjs-blendmode.pdf',
-  },
-  {
-    name: 'Color-Key Image Masking Stress (.pdf)',
-    path: '/test-documents/pdfjs-colorkeymask.pdf',
-  },
-  {
-    name: 'Arabic RTL Logical-Order PDF (.pdf)',
-    path: '/test-documents/pdfjs-arabic-rtl.pdf',
-  },
-  {
-    name: 'Mixed Page Rotations — 0°/90°/180°/270° (.pdf)',
-    path: '/test-documents/pdfjs-rotation-mixed.pdf',
-  },
-  {
-    name: 'Interactive AcroForm Text Widgets (.pdf)',
-    path: '/test-documents/pdfjs-text-widget.pdf',
-  },
-  {
-    name: 'NTU Bilingual Chinese/English Dissertation — 25 Pages (.docx)',
+    name: 'NTU Bilingual Dissertation (ZH/EN) — 25 Pages (.docx)',
     path: '/test-documents/ntu-dissertation-bilingual.docx',
   },
   {
-    name: 'Complicated Layout — TOC Leaders, Nested Lists & GridTable4 (.docx)',
+    name: 'Complex Multi-Section Layout — TOC, Lists & Tables (.docx)',
     path: '/test-documents/oxpt-complicated-layout.docx',
   },
   {
-    name: 'Heavy Multi-Equation OMML Math Torture (.docx)',
-    path: '/test-documents/docling-multi-omml.docx',
-  },
-  {
-    name: 'Embedded SmartArt Diagram & Fallback (.docx)',
-    path: '/test-documents/tika-smartart-diagram.docx',
-  },
-  {
-    name: 'Hebrew RTL Bidi Table Torture (.docx)',
-    path: '/test-documents/oxpt-rtl-table.docx',
-  },
-  {
-    name: 'Rotated Text Frame & Floating Anchor (.docx)',
-    path: '/test-documents/lo-exotic-rotated-textframe.docx',
-  },
-  {
-    name: 'Modern Extended ChartEx Document (.docx)',
-    path: '/test-documents/poi-chartex-modern.docx',
-  },
-  {
-    name: 'ODT Contextual Spacing & Multi-Section Flow (.odt)',
-    path: '/test-documents/lo-odt-contextual-sections.odt',
-  },
-  {
-    name: 'ODT Floating Images & No-Body-Wrap (.odt)',
-    path: '/test-documents/lo-odt-floating-wrap.odt',
-  },
-  {
-    name: 'ODT Form Controls & Z-Index Layering (.odt)',
-    path: '/test-documents/lo-odt-form-zindex.odt',
-  },
-  {
-    name: '28-Slide Keyframes Stress Deck — 1,149 Elements (.pptx)',
+    name: '28-Slide Vector & Shape Deck — 1,149 Elements (.pptx)',
     path: '/test-documents/poi-keyframes-shapes.pptx',
   },
   {
-    name: '11-Slide Presentation with Comments — 84 Elements (.pptx)',
+    name: '11-Slide Annotated Presentation with Comments (.pptx)',
     path: '/test-documents/poi-comments-deck.pptx',
-  },
-  {
-    name: 'Master & Layout Placeholder Color Inheritance (.pptx)',
-    path: '/test-documents/poi-placeholder-colors.pptx',
-  },
-  {
-    name: 'ODP Tiled Bitmap Background & 39 Objects (.odp)',
-    path: '/test-documents/lo-odp-tile-background.odp',
-  },
-  {
-    name: 'ODP Resilient Malformed Dash Enum Parsing (.odp)',
-    path: '/test-documents/lo-odp-invalid-enums.odp',
-  },
-  {
-    name: 'ODP Slide Table Cell Fills & Borders (.odp)',
-    path: '/test-documents/lo-slides-table-fill.odp',
   },
 ] as const;
 
@@ -232,7 +159,7 @@ interface LibraryEntry {
 
 const COLLECTIONS: readonly { readonly id: CollectionId; readonly heading: string }[] = [
   { id: 'academic', heading: 'Academic sample corpus' },
-  { id: 'stress', heading: 'Stress & edge-case tests' },
+  { id: 'stress', heading: 'Complex & multi-feature showcase' },
   { id: 'fixtures', heading: 'Quick test fixtures' },
 ];
 
@@ -302,7 +229,7 @@ const LIBRARY: readonly LibraryEntry[] = [
 
 const COLLECTION_LABEL: Readonly<Record<CollectionId, string>> = {
   academic: 'Academic corpus',
-  stress: 'Stress test',
+  stress: 'Showcase',
   fixtures: 'Quick fixture',
 };
 
@@ -925,6 +852,8 @@ export function Landing({
               <span>DOCX · ODT · PPTX · ODP · PDF</span>
               <span aria-hidden="true">·</span>
               <span>100% client-side, zero uploads</span>
+              <span aria-hidden="true">·</span>
+              <a href={`${import.meta.env.BASE_URL}status/`}>Parity status</a>
             </span>
           </footer>
         </section>

@@ -454,6 +454,7 @@ test.describe('multi-format rendering', () => {
   }) => {
     const stage = await openDocument(page, '/test-documents/sample-deck.pptx');
 
+    await page.getByRole('button', { name: 'Outline', exact: true }).click();
     const outline = page.getByRole('complementary', { name: 'Document outline' });
     await expect(outline.getByText(/^slides \(3\)$/i)).toBeVisible();
 

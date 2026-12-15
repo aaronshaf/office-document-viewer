@@ -3,6 +3,7 @@ import { NS } from '../../xml/namespaces.js';
 import { childElements, findDescendant, getAttr, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
 import type { Theme } from '../ooxml/theme.js';
 import { parseSolidFill } from '../pptx/shapes.js';
+import { formatChartCategoryValue } from './chartNumberFormat.js';
 
 /** Caps guarding against hostile `c:pt idx` values that would force huge sparse arrays. */
 const MAX_POINTS = 10_000;
@@ -21,6 +22,8 @@ const CHART_ELEMENT_KIND: Readonly<Record<string, ChartKind | 'bar-or-column'>> 
   scatterChart: 'scatter',
   radarChart: 'radar',
   bubbleChart: 'bubble',
+  // §21.2.2.198 `c:stockChart`: high / low / open / close series over a category (usually date) axis, drawn as lines.
+  stockChart: 'line',
 };
 
 /** CT_Boolean (§21.2.2): a present element with no `@val` is true; `0` / `false` is false. */
@@ -103,6 +106,42 @@ function cacheOf(holder: XmlElement | undefined): XmlElement | undefined {
 
 function readStrings(holder: XmlElement | undefined): string[] {
   return readPoints(cacheOf(holder), toText, '');
+}
+
+/** `c:formatCode` (§21.2.2.71) of a numeric cache/literal (`c:numRef/c:numCache`, `c:numLit`); `undefined` for string data. */
+function cacheFormatCode(holder: XmlElement | undefined): string | undefined {
+  if (holder === undefined) return undefined;
+  const cache = cChild(cChild(holder, 'numRef'), 'numCache') ?? cChild(holder, 'numLit');
+  const code = cache === undefined ? undefined : cChild(cache, 'formatCode');
+  const text = code === undefined ? undefined : textContent(code).trim();
+  return text === undefined || text === '' ? undefined : text;
+}
+
+/**
+ * Category labels of a `c:cat` / `c:xVal` holder. Numeric categories are displayed through their number format
+ * (§21.2.2.71): the axis `c:numFmt` when it is not source-linked, else the cache's own `c:formatCode`, so a date
+ * serial such as `37261` reads `1/5/2002` instead of the raw number. String categories pass through unchanged.
+ */
+function readCategoryLabels(holder: XmlElement | undefined, axisNumFmt: XmlElement | undefined, date1904: boolean): string[] {
+  const raw = readStrings(holder);
+  const cacheCode = cacheFormatCode(holder);
+  if (cacheCode === undefined) return raw;
+  const sourceLinked = getAttr(axisNumFmt, null, 'sourceLinked');
+  const axisCode = getAttr(axisNumFmt, null, 'formatCode')?.trim();
+  const code = axisCode !== undefined && axisCode !== '' && (sourceLinked === '0' || sourceLinked === 'false') ? axisCode : cacheCode;
+  return raw.map((label) => (label === '' ? label : formatChartCategoryValue(label, code, date1904)));
+}
+
+/**
+ * True when a series paints nothing: its line is `a:noFill` (§20.1.2.2.24) and its marker symbol is `none`
+ * (§21.2.2.32 `c:marker/c:symbol`). A series with a visible marker (e.g. a stock chart's close dots) still paints.
+ */
+function seriesPaintsNothing(ser: XmlElement): boolean {
+  const spPr = cChild(ser, 'spPr');
+  const ln = spPr === undefined ? undefined : childElements(spPr, NS.a, 'ln')[0];
+  const lineHidden = ln !== undefined && childElements(ln, NS.a, 'noFill').length > 0;
+  const symbol = getAttr(cChild(cChild(ser, 'marker'), 'symbol'), null, 'val');
+  return lineHidden && symbol === 'none';
 }
 
 function readNumbers(holder: XmlElement | undefined): number[] {
@@ -449,6 +488,9 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
   let overlap: number | undefined;
 
   const dispBlanksAs = dispBlanksAsOf(chart);
+  const date1904 = chartBool(cChild(root, 'date1904'));
+  const axes = axesOf(plotArea);
+  const categoryNumFmt = cChild(axes.x, 'numFmt');
   for (const el of childElements(plotArea, NS.c)) {
     // Own properties only: a hostile `c:constructor` / `c:toString` must not resolve through Object.prototype.
     const mapped = Object.hasOwn(CHART_ELEMENT_KIND, el.localName) ? CHART_ELEMENT_KIND[el.localName] : undefined;
@@ -486,6 +528,12 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
 
     for (const ser of groupSeriesEls) {
       const index = seriesCount++;
+      // A stock series with `a:ln/a:noFill` and no marker (the high / low series, drawn only as hi-low lines) paints
+      // nothing; keep just its category labels so the axes still read.
+      if (el.localName === 'stockChart' && seriesPaintsNothing(ser)) {
+        if (categories === undefined) categories = readCategoryLabels(cChild(ser, 'cat'), categoryNumFmt, date1904);
+        continue;
+      }
       if (dLblsShowValues(cChild(ser, 'dLbls'))) showDataLabels = true;
       const isScatter = kind === 'scatter';
       const isBubble = kind === 'bubble';
@@ -498,10 +546,10 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
       }
       addedAnyForGroup = true;
       if (categories === undefined) {
-        let cats = readStrings(cChild(ser, 'cat'));
+        let cats = readCategoryLabels(cChild(ser, 'cat'), categoryNumFmt, date1904);
         if (cats.length === 0 && (isScatter || isBubble)) {
           const xHolder = cChild(ser, 'xVal');
-          cats = readStrings(xHolder);
+          cats = readCategoryLabels(xHolder, categoryNumFmt, date1904);
         }
         categories = cats;
       }
@@ -543,7 +591,6 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
   const chrome = chartSpaceChromeOf(root, theme, meta.resolveImage);
   const alt = meta.alt !== undefined && meta.alt !== '' ? meta.alt : (title ?? 'Chart');
   const legendPosition = legendPositionOf(chart, series.length + secondarySeries.length);
-  const axes = axesOf(plotArea);
   const legend = cChild(chart, 'legend');
   const titleEl = cChild(chart, 'title');
   const titleStyle =

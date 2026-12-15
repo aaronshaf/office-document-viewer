@@ -162,6 +162,19 @@
         { "spec": "ISO-32000-2", "ref": "§7.4.7, §7.4.8, §7.4.9, §8.9.5, §8.9.6, §11.6.5.3" }
       ],
       "confidence": "inferred"
+    },
+    {
+      "id": "pdf.imgmask.doInheritsBlendModeAndClip",
+      "kind": "invariant",
+      "subject": ["Image XObject Do", "ExtGState /BM", "ExtGState /ca", "W/W* clip"],
+      "value": "a raster Image XObject painted via Do inherits the active graphics state's blend mode (/BM), non-stroking alpha (/ca), and active clipping path (W/W* n or enclosing Form /BBox), identical to vector paths and shadings",
+      "viewer_relevance": "applying /BM and clipping only to vector paths breaks blended raster overlays (e.g. pdfjs-blendmode.pdf) and unclipped masked images",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.4 Graphics State Parameter Dictionaries, §8.5.4 Clipping Path Operators, §11.3.5 Blend Mode" },
+        { "spec": "observation", "ref": "pdfjs-blendmode.pdf Image XObject /BM and clip inheritance" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

@@ -654,11 +654,15 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
     [`${ODF}/odt.ts`],
     [T_R31_ODF, T_SPEC],
   ),
-  ...r30(
-    ['odf.p.autoTextIndent', 'odf.p.contextualSpacingRules', 'odf.p.orphansAndWidows'],
-    [`${ODF}/styles.ts`],
-    [T_R31_ODF, T_SPEC],
-  ),
+  ...r30(['odf.p.autoTextIndent', 'odf.p.orphansAndWidows'], [`${ODF}/styles.ts`], [T_R31_ODF, T_SPEC]),
+  'odf.p.contextualSpacingRules': {
+    ownerFiles: [`${ODF}/styles.ts`, `${ODF}/odt.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: [T_R31_ODF, T_SPEC, 'packages/core/tests/c3-r6-odf-pptx-parity.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'Named-ancestor contextual-spacing matching and <text:section> content-area boundary enforced in odf/styles.ts + odf/odt.ts.',
+  },
   ...r30(
     ['odf.annotation.metadataAndDisplay', 'odf.annotation.loextReplyThread'],
     [`${ODF}/odt.ts`],
@@ -795,6 +799,131 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [`${CONF}/pdf-archival-and-forms.json`, T_CONFORMANCE],
     implementationStatus: 'implemented',
     notes: 'isDelimitedInlineImageEi implemented in specHelpers.ts and verified by Lean inline-image-ei-delimited.',
+  },
+  'pdf.vec.clipAppliesToCompoundAndStrokedPaths': {
+    ownerFiles: [`${CORE}/formats/pdf/contentStream.ts`, `${REND}/pdfHtml.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [
+      `${CONF}/pdf-paths-extgstate.json`,
+      T_CONFORMANCE,
+      'packages/core/tests/round7-pdf-parity.test.ts',
+      'packages/renderer/tests/round7-pdf-render.test.ts',
+    ],
+    implementationStatus: 'implemented',
+    notes:
+      'ContentInterpreter propagates clipRect onto compound fills and stroked/curve paths; pdfHtml.ts emits SVG <clipPath> per distinct clipRect.',
+  },
+  // --- Campaign 3 (office-format-facts PRs #58–#61 @ 085dd5a) ---
+  'dml.chart.catNumFmtAndDate1904': {
+    ownerFiles: [`${DOCX}/chartNumberFormat.ts`, `${DOCX}/chart.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/charts.json`, T_CONFORMANCE, 'packages/core/tests/c3-r4-docx-parity.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'chartNumberFormat.ts implements 1900/1904 serial conversion and m/mm minute vs month disambiguation; chart.ts applies sourceLinked=0 c:numFmt overrides.',
+  },
+  'dml.chart.stockChartHiLowLines': {
+    ownerFiles: [`${DOCX}/chart.ts`, `${REND}/chart.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/c3-r4-docx-parity.test.ts', 'packages/paginator/tests/c3-r4-pagination-parity.test.ts'],
+    implementationStatus: 'implemented',
+    notes: 'c:stockChart series with a:ln/a:noFill and marker symbol none omit polylines/markers while preserving date categories and visible series.',
+  },
+  'dml.textRun.gradFillAndOutline': {
+    ownerFiles: [`${PPTX}/shapes.ts`, `${PPTX}/text.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/c3-r6-odf-pptx-parity.test.ts'],
+    implementationStatus: 'implemented',
+    notes: 'a:rPr/a:gradFill resolves representative stop color when a:solidFill is absent and a:rPr/a:ln maps to textEffect outline.',
+  },
+  'odf.color.bitmapTilePhysicalDpiAndBackdrop': {
+    ownerFiles: [`${ODF}/styles.ts`, `${ODF}/units.ts`, `${ODF}/odp.ts`, `${REND}/html/slides.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/c3-r6-odf-pptx-parity.test.ts', 'packages/renderer/tests/c3-r6-slides-render.test.ts'],
+    implementationStatus: 'implemented',
+    notes: 'Zero/omitted draw:fill-image-width/height derives physical tile size from JPEG JFIF DPI or PNG pHYs and emits repeat/backdrop CSS and SVG patterns.',
+  },
+  'odf.draw.wrapDefaultAndAnchorMapping': {
+    ownerFiles: [`${ODF}/odt.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: [
+      'packages/core/tests/c3-r6-odf-pptx-parity.test.ts',
+      'packages/core/tests/c3-r7-odp-pptx-odt-parity.test.ts',
+      'packages/paginator/tests/c3-r7-odt-float-parity.test.ts',
+    ],
+    implementationStatus: 'implemented',
+    notes: 'style:wrap=dynamic/parallel maps to square float layout for char/paragraph/page/frame anchors while as-char remains inline in the line box.',
+  },
+  'pdf.fontprog.sfntStyleMetadataFallback': {
+    ownerFiles: [`${CORE}/formats/pdf/fonts.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/pdf-fonts-security.json`, T_CONFORMANCE, 'packages/core/tests/c3-r3-pdf-deep-parity.test.ts'],
+    implementationStatus: 'implemented',
+    notes: 'readTrueTypeStyle reads embedded FontFile2 head.macStyle and OS/2 usWeightClass/fsSelection when BaseFont and FontDescriptor omit style flags.',
+  },
+  'pdf.fontprog.symbolicTrueTypeEmptyToUnicode': {
+    ownerFiles: [`${CORE}/formats/pdf/fonts.ts`, `${CORE}/formats/pdf/embeddedTtf.ts`, `${REND}/pdfHtml.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [
+      `${CONF}/pdf-fonts-security.json`,
+      T_CONFORMANCE,
+      'packages/core/tests/c3-r8-pdf-charts-parity.test.ts',
+      'packages/renderer/tests/c3-r8-pdf-charts-render.test.ts',
+    ],
+    implementationStatus: 'implemented',
+    notes: 'Symbolic TrueType fonts with no /Encoding and empty /ToUnicode decode via embedded FontFile2 cmap and register OTS-compliant font/ttf @font-face assets.',
+  },
+  'pdf.imgmask.doInheritsBlendModeAndClip': {
+    ownerFiles: [`${CORE}/formats/pdf/contentStream.ts`, `${CORE}/formats/pdf/images.ts`, `${REND}/pdfHtml.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [
+      `${CONF}/pdf-paths-extgstate.json`,
+      T_CONFORMANCE,
+      'packages/core/tests/c3-r2-pdf-parity.test.ts',
+      'packages/renderer/tests/c3-r2-pdf-render.test.ts',
+    ],
+    implementationStatus: 'implemented',
+    notes: 'Image XObject Do inherits active ExtGState /BM and clipRect, emitted by pdfHtml.ts as mix-blend-mode and clip-path inset().',
+  },
+  'pdf.text.trStrokeAndSyntheticBold': {
+    ownerFiles: [`${CORE}/formats/pdf/contentStream.ts`, `${REND}/pdfHtml.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/c3-r3-pdf-deep-parity.test.ts', 'packages/renderer/tests/c3-r3-pdf-deep-render.test.ts'],
+    implementationStatus: 'implemented',
+    notes: 'contentStream.ts handles Tr 1/5 outline strokes and Tr 2/6 synthetic bold; pdfHtml.ts renders -webkit-text-stroke and bold spans.',
+  },
+  'pdf.vec.paintersOrderInterleaving': {
+    ownerFiles: [`${CORE}/formats/pdf/contentStream.ts`, `${REND}/pdfHtml.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [
+      `${CONF}/pdf-paths-extgstate.json`,
+      T_CONFORMANCE,
+      'packages/core/tests/c3-r3-pdf-deep-parity.test.ts',
+      'packages/renderer/tests/c3-r3-pdf-deep-render.test.ts',
+    ],
+    implementationStatus: 'implemented',
+    notes: 'pdfHtml.ts renderGraphicsLayers interleaves SVG path runs and raster images in ISO 32000-1 §8.2 painter order using _z stream indices.',
+  },
+  'pdf.edge.urwAndComputerModernBaseFonts': {
+    ownerFiles: [`${CORE}/formats/pdf/fonts.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/c3-r2-pdf-parity.test.ts', 'packages/core/tests/c3-r3-pdf-deep-parity.test.ts'],
+    implementationStatus: 'implemented',
+    notes: 'fonts.ts maps URW Base-35 (NimbusRomNo9L/NimbusSanL/NimbusMonL) and TeX Computer Modern (CMR/CMBX/CMTI/CMMI/CMSY/CMTT) prefixes and weights.',
+  },
+  'wml.drawing.inlineExtentOverflow': {
+    ownerFiles: [`${DOCX}/drawing.ts`, `${REND}/chart.ts`, `${REND}/css.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/renderer/tests/c3-r5-docx-chart-render.test.ts'],
+    implementationStatus: 'implemented',
+    notes: 'Paginated and page-sheet CSS honor explicit wp:extent dimensions on inline charts/images with max-width: none.',
+  },
+  'wml.tbl.absoluteWidthOverflow': {
+    ownerFiles: [`${DOCX}/table.ts`, `${REND}/html/tables.ts`, `${REND}/css.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC, 'packages/core/tests/unit/docx-math-tables-markup.test.ts'],
+    implementationStatus: 'implemented',
+    notes: 'Fixed-width w:tblW tables emit data-fixed-width="true" in tables.ts with max-width: none in paginated/page-sheet CSS.',
   },
 };
 

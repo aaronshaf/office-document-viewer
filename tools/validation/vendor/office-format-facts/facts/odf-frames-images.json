@@ -183,6 +183,36 @@
       },
       "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.4.4 draw:image, §19.170, §19.191, §19.915–19.919" }],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.wrapDefaultAndAnchorMapping",
+      "kind": "behavior",
+      "subject": ["style:wrap", "style:run-through", "text:anchor-type"],
+      "value": {
+        "default_wrap": "parallel when style:wrap is omitted on a floating frame",
+        "as_char_inline": "text:anchor-type='as-char' keeps the frame inline in paragraph line flow regardless of style:wrap",
+        "layout_mapping": {
+          "dynamic|parallel|biggest|left|right": "square text wrap around the frame bounding box",
+          "none": "top-and-bottom wrap (no text beside the frame)",
+          "run-through": "through wrap overlapping text, placed behind text when style:run-through='background'"
+        }
+      },
+      "viewer_relevance": "applying the default 'parallel' wrap and mapping ODF wrap modes cleanly prevents floating frames from collapsing onto body text or breaking inline 'as-char' images",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.759 text:anchor-type, §20.351 style:run-through, §20.400 style:wrap" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.draw.headerFooterAnchorFlowHeight",
+      "kind": "behavior",
+      "subject": ["text:anchor-type", "style:header", "style:footer"],
+      "value": "inside headers, footers, and paragraph lines, only draw:frame elements with text:anchor-type='as-char' contribute to line-box and header/footer flow height; frames anchored as 'char', 'paragraph', 'page', or 'frame' float out of line flow without expanding header height into the body margin",
+      "viewer_relevance": "including floating paragraph- or page-anchored header logos in header height calculation pushes body text down and creates extra pagination breaks",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.759 text:anchor-type, §16.10 style:header, §16.11 style:footer" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

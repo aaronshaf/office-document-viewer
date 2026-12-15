@@ -36,6 +36,73 @@ describe('validateViewerSearch', () => {
     expect(validateViewerSearch({ type: 'xlsx', q: '   ' })).toEqual({});
   });
 
+  it('accepts zoom as a percentage in 50..200 or the fit keyword', () => {
+    expect(validateViewerSearch({ zoom: '125' })).toEqual({ zoom: 125 });
+    expect(validateViewerSearch({ zoom: 75 })).toEqual({ zoom: 75 });
+    expect(validateViewerSearch({ zoom: '50' })).toEqual({ zoom: 50 });
+    expect(validateViewerSearch({ zoom: '200' })).toEqual({ zoom: 200 });
+    expect(validateViewerSearch({ zoom: '124.6' })).toEqual({ zoom: 125 });
+    expect(validateViewerSearch({ zoom: 'fit' })).toEqual({ zoom: 'fit' });
+    expect(validateViewerSearch({ zoom: 'FIT' })).toEqual({ zoom: 'fit' });
+  });
+
+  it('rejects out-of-range, non-numeric and non-finite zoom values', () => {
+    expect(validateViewerSearch({ zoom: '49' })).toEqual({});
+    expect(validateViewerSearch({ zoom: 201 })).toEqual({});
+    expect(validateViewerSearch({ zoom: '0' })).toEqual({});
+    expect(validateViewerSearch({ zoom: 'huge' })).toEqual({});
+    expect(validateViewerSearch({ zoom: '   ' })).toEqual({});
+    expect(validateViewerSearch({ zoom: Number.NaN })).toEqual({});
+    expect(validateViewerSearch({ zoom: Number.POSITIVE_INFINITY })).toEqual({});
+    expect(validateViewerSearch({ zoom: '1e400' })).toEqual({});
+  });
+
+  it('accepts only positive integers for page and slide', () => {
+    expect(validateViewerSearch({ page: '1' })).toEqual({ page: 1 });
+    expect(validateViewerSearch({ page: 12 })).toEqual({ page: 12 });
+    expect(validateViewerSearch({ slide: '3' })).toEqual({ slide: 3 });
+    expect(validateViewerSearch({ page: '0' })).toEqual({});
+    expect(validateViewerSearch({ page: '-2' })).toEqual({});
+    expect(validateViewerSearch({ page: '2.5' })).toEqual({});
+    expect(validateViewerSearch({ page: 'two' })).toEqual({});
+    expect(validateViewerSearch({ page: Number.NaN })).toEqual({});
+    expect(validateViewerSearch({ slide: 0 })).toEqual({});
+    expect(validateViewerSearch({ slide: '1.5' })).toEqual({});
+    expect(validateViewerSearch({ slide: Number.POSITIVE_INFINITY })).toEqual({});
+  });
+
+  it('accepts pos in [0, 1] rounded to three decimals', () => {
+    expect(validateViewerSearch({ pos: '0.35' })).toEqual({ pos: 0.35 });
+    expect(validateViewerSearch({ pos: '0' })).toEqual({ pos: 0 });
+    expect(validateViewerSearch({ pos: 1 })).toEqual({ pos: 1 });
+    expect(validateViewerSearch({ pos: '0.123456' })).toEqual({ pos: 0.123 });
+    expect(validateViewerSearch({ pos: 0.9996 })).toEqual({ pos: 1 });
+  });
+
+  it('rejects pos outside [0, 1] or non-finite', () => {
+    expect(validateViewerSearch({ pos: '-0.01' })).toEqual({});
+    expect(validateViewerSearch({ pos: '1.01' })).toEqual({});
+    expect(validateViewerSearch({ pos: Number.NaN })).toEqual({});
+    expect(validateViewerSearch({ pos: Number.NEGATIVE_INFINITY })).toEqual({});
+    expect(validateViewerSearch({ pos: 'middle' })).toEqual({});
+  });
+
+  it('keeps view state alongside document params', () => {
+    expect(
+      validateViewerSearch({
+        file: '/test-documents/hart-natural-law-thesis.docx',
+        mode: 'reflow',
+        zoom: '125',
+        pos: '0.35',
+      }),
+    ).toEqual({
+      file: '/test-documents/hart-natural-law-thesis.docx',
+      mode: 'reflow',
+      zoom: 125,
+      pos: 0.35,
+    });
+  });
+
   it('strips unknown search keys', () => {
     expect(validateViewerSearch({ file: 'x', extra: 'nope' } as Record<string, unknown>)).toEqual({
       file: 'x',

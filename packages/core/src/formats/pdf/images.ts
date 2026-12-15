@@ -6,6 +6,7 @@ import { zlibSync } from 'fflate';
 import { GRAY, RGB, resolveColorSpace, type ColorSpace } from './colors.js';
 import { decodeStream } from './filters.js';
 import { isName, type PdfDict, type PdfObj, type PdfStream } from './lexer.js';
+import { isColorKeyMasked } from './specHelpers.js';
 import type { PdfReader } from './xref.js';
 
 const MAX_PIXELS = 50_000_000;
@@ -197,20 +198,27 @@ export function extractImage(
   const smask = reader.stream(d.m.get('SMask'));
   const maskStream = smask ?? (() => { const m = reader.resolve(d.m.get('Mask') ?? null); return m !== null && typeof m === 'object' && !Array.isArray(m) && m.t === 'stream' ? m : undefined; })();
   const alpha = maskStream !== undefined ? alphaPlane(reader, maskStream, width, height, smask === undefined) : undefined;
+  // ISO 32000-1 §8.9.6.4: colour-key `/Mask [min0 max0 ...]` tests raw integer samples before `/Decode`.
+  const maskRange = smask === undefined && maskStream === undefined ? reader.numbers(d.m.get('Mask')) : [];
+  const hasColorKeyMask = maskRange.length >= n * 2;
 
-  // Fast paths: 8-bit gray / RGB with default decode.
-  if (alpha === undefined && decode === undefined && bpc === 8 && (cs === GRAY || cs === RGB) && dec.bytes.length >= width * height * n) {
+  // Fast paths: 8-bit gray / RGB with default decode and no mask.
+  if (alpha === undefined && !hasColorKeyMask && decode === undefined && bpc === 8 && (cs === GRAY || cs === RGB) && dec.bytes.length >= width * height * n) {
     return { mimeType: 'image/png', bytes: encodePng(width, height, n === 1 ? 1 : 3, dec.bytes.subarray(0, width * height * n)), width, height };
   }
 
-  const channels = alpha !== undefined ? 4 : 3;
+  const channels = alpha !== undefined || hasColorKeyMask ? 4 : 3;
   const px = new Uint8Array(width * height * channels);
   const comps = new Array<number>(n).fill(0);
   const indexed = cs.name === 'Indexed';
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
+      let colorKeyMatch = hasColorKeyMask;
       for (let c = 0; c < n; c += 1) {
         const raw = s.get(x, y, c);
+        if (colorKeyMatch && !isColorKeyMasked(raw, maskRange[c * 2] as number, maskRange[c * 2 + 1] as number)) {
+          colorKeyMatch = false;
+        }
         if (indexed) comps[c] = decode !== undefined ? (decode[0] as number) + (raw * ((decode[1] as number) - (decode[0] as number))) / s.maxVal : raw;
         else {
           let v = raw / s.maxVal;
@@ -224,6 +232,7 @@ export function extractImage(
       px[o + 1] = g;
       px[o + 2] = b;
       if (alpha !== undefined) px[o + 3] = alpha[y * width + x] as number;
+      else if (hasColorKeyMask) px[o + 3] = colorKeyMatch ? 0 : 255;
     }
   }
   return { mimeType: 'image/png', bytes: encodePng(width, height, channels, px), width, height };

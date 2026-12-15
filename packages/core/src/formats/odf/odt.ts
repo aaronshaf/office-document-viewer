@@ -39,11 +39,12 @@ import {
   applyTextLayer,
   buildPageSetup,
   paragraphStyleOf,
+  type GraphicLayer,
   type ListLevelDef,
   type MasterPageDef,
   type StyleScope,
 } from './styles.js';
-import { parseOdfLengthPt } from './units.js';
+import { parseOdfLengthPt, rasterPixelSize } from './units.js';
 import {
   resolveFormDropdown,
   resolveFormTextValue,
@@ -367,12 +368,17 @@ export function parseOdtArchive(archive: Archive, options: ParseOptions = {}): F
   // ---- body ---------------------------------------------------------------
   const blocks: BlockNode[] = [];
   const breakpoints: Array<{ index: number; master: string }> = [];
+  let contextualRunStart = 0;
   for (const el of text.children) {
     if (el.type !== 'element') continue;
+    const isSection = el.ns === ODF_NS.text && el.localName === 'section';
+    if (isSection) applyOdfContextualSpacingRange(blocks, contextualRunStart, blocks.length, ctx);
     const master = masterPageOf(el, ctx);
     if (master !== undefined) breakpoints.push({ index: blocks.length, master });
     parseBlockElement(el, ctx, blocks, undefined);
+    if (isSection) contextualRunStart = blocks.length;
   }
+  applyOdfContextualSpacingRange(blocks, contextualRunStart, blocks.length, ctx);
   flushPendingPageBreak(ctx, blocks);
 
   // ---- sections / headers / footers ---------------------------------------
@@ -516,18 +522,46 @@ function dropLeadingPageBreak(blocks: BlockNode[]): BlockNode[] {
   return [{ ...first, pagination: rest }, ...blocks.slice(1)];
 }
 
+/**
+ * ODF 1.3 §20.251 `style:contextual-spacing`: when two consecutive paragraphs in the same content
+ * area both evaluate the attribute as true and share a resolved common paragraph style
+ * (`style:parent-style-name` / named style), `fo:margin-top` and `fo:margin-bottom` between them
+ * are ignored. Unlike OOXML, ODF otherwise *adds* adjacent margins rather than collapsing them.
+ */
+function applyOdfContextualSpacingRange(blocks: BlockNode[], start: number, end: number, ctx: OdtCtx): void {
+  const lo = Math.max(0, start);
+  const hi = Math.min(blocks.length, end);
+  for (let i = lo + 1; i < hi; i++) {
+    const prev = blocks[i - 1];
+    const curr = blocks[i];
+    if (prev?.kind !== 'paragraph' || curr?.kind !== 'paragraph') continue;
+    if (prev.style.contextualSpacing !== true || curr.style.contextualSpacing !== true) continue;
+    const prevKey = ctx.styles.paragraphCommonStyleName(prev.styleId, ctx.scope);
+    const currKey = ctx.styles.paragraphCommonStyleName(curr.styleId, ctx.scope);
+    if (prevKey === '' || prevKey !== currKey) continue;
+    blocks[i - 1] = { ...prev, style: { ...prev.style, spaceAfterPt: 0 } };
+    blocks[i] = { ...curr, style: { ...curr.style, spaceBeforePt: 0 } };
+  }
+}
+
 /** Natural line box of a proportional serif font as a multiple of its size (about 1.15 for common serif faces). */
 const NATURAL_LINE_FACTOR = 1.15;
 const DEFAULT_TEXT_PT = 12;
 
-/** Estimated height of one paragraph, used only to size header / footer content for dynamic spacing. */
+/**
+ * Estimated height of one paragraph, used only to size header / footer content for dynamic spacing.
+ *
+ * ODF 1.3 §19.6 `text:anchor-type`: only `as-char` frames sit in the line box and so add to the
+ * paragraph height. `char`, `paragraph`, `page` and `frame` anchors float (their `layout` is set by
+ * `imageLayoutFromFrame`) and take no flow height, so they are excluded here.
+ */
 function paragraphHeightPt(p: ParagraphBlock): number {
   let size: number | undefined;
   let imageH = 0;
   for (const c of p.children) {
     if ((c.kind === 'text' || c.kind === 'field') && c.style.fontSizePt !== undefined) {
       size = Math.max(size ?? 0, c.style.fontSizePt);
-    } else if (c.kind === 'image') {
+    } else if (c.kind === 'image' && c.layout === undefined) {
       imageH = Math.max(imageH, c.heightPt ?? 0);
     }
   }
@@ -649,7 +683,6 @@ const SILENT_BLOCKS: ReadonlySet<string> = new Set([
 ]);
 
 const BLOCK_CONTAINERS: ReadonlySet<string> = new Set([
-  'section',
   'index-body',
   'index-title',
   'table-of-content',
@@ -668,9 +701,15 @@ function flushPendingPageBreak(ctx: OdtCtx, out: BlockNode[]): void {
 }
 
 function parseBlocks(parent: XmlElement, ctx: OdtCtx, out: BlockNode[], list: ListFrame | undefined): void {
+  let contextualRunStart = out.length;
   for (const el of parent.children) {
-    if (el.type === 'element') parseBlockElement(el, ctx, out, list);
+    if (el.type !== 'element') continue;
+    const isSection = el.ns === ODF_NS.text && el.localName === 'section';
+    if (isSection) applyOdfContextualSpacingRange(out, contextualRunStart, out.length, ctx);
+    parseBlockElement(el, ctx, out, list);
+    if (isSection) contextualRunStart = out.length;
   }
+  applyOdfContextualSpacingRange(out, contextualRunStart, out.length, ctx);
   flushPendingPageBreak(ctx, out);
 }
 
@@ -696,7 +735,13 @@ export function parseBlockElement(el: XmlElement, ctx: OdtCtx, out: BlockNode[],
           parseNumberedParagraph(el, ctx, out);
           return;
         default:
-          if (el.localName === 'section' && tx(el, 'display') === 'none') return;
+          if (el.localName === 'section') {
+            if (tx(el, 'display') === 'none') return;
+            const inner: BlockNode[] = [];
+            parseBlocks(el, ctx, inner, list);
+            out.push(...inner);
+            return;
+          }
           if (BLOCK_CONTAINERS.has(el.localName)) {
             parseBlocks(el, ctx, out, list);
             return;
@@ -1451,6 +1496,47 @@ function commitImage(candidate: ImageCandidate, ctx: OdtCtx): string {
   return id;
 }
 
+/** Loads a package `xlink:href` or inline `office:binary-data` image into `ctx.assets`. */
+export function registerOdfImageAsset(ctx: OdtCtx, href: string | undefined, binaryBase64?: string): string | undefined {
+  if (href !== undefined && href !== '') {
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(href) || href.startsWith('//')) return undefined;
+    let path = href.replace(/^(\.\/)+/, '');
+    try {
+      path = decodeURIComponent(path);
+    } catch {
+      // keep the raw spelling
+    }
+    try {
+      path = normalizeEntryName(path);
+    } catch {
+      return undefined;
+    }
+    if (!hasPart(ctx.archive, path)) return undefined;
+    const id = `img:${path}`;
+    const existing = ctx.assets[id];
+    if (existing !== undefined) return id;
+    const bytes = getPartBytes(ctx.archive, path);
+    const fileName = path.slice(path.lastIndexOf('/') + 1);
+    ctx.assets[id] = { id, mimeType: detectOdfImageMime(bytes, fileName), bytes, fileName };
+    return id;
+  }
+  if (binaryBase64 === undefined || binaryBase64 === '') return undefined;
+  const bytes = decodeBase64(binaryBase64);
+  if (bytes === undefined || bytes.length === 0) return undefined;
+  const id = `img:inline-${++ctx.counters.inlineImage}`;
+  ctx.assets[id] = { id, mimeType: detectOdfImageMime(bytes, ''), bytes };
+  return id;
+}
+
+/** Raster print size in pt: native JFIF / PNG `pHYs` density, else CSS `px` at 96 dpi (`parseOdfLengthPt('1px')`). */
+export function rasterSizePt(bytes: Uint8Array): { widthPt: number; heightPt: number } | undefined {
+  const px = rasterPixelSize(bytes);
+  if (px === undefined) return undefined;
+  const dpiX = px.dpiX !== undefined && px.dpiX > 0 ? px.dpiX : 96;
+  const dpiY = px.dpiY !== undefined && px.dpiY > 0 ? px.dpiY : 96;
+  return { widthPt: (px.width * 72) / dpiX, heightPt: (px.height * 72) / dpiY };
+}
+
 /** Resolves an embedded-object `xlink:href` (`./Object 1`) to its `…/content.xml` part path inside the package. */
 function objectContentPath(href: string): string | undefined {
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(href) || href.startsWith('//')) return undefined;
@@ -1489,6 +1575,41 @@ function parseEmbeddedObject(
   const math = sanitizeOdfMathMl(root);
   if (math !== undefined) return math;
   return parseOdfChart(xml, frameDims);
+}
+
+/**
+ * ODF 1.3 §20.393 `style:wrap` + §19.6 `text:anchor-type`: `as-char` stays in the line box;
+ * other anchors are floating figures whose wrap mode maps onto IR `ImageNode.layout`.
+ */
+function imageLayoutFromFrame(frame: XmlElement, ctx: OdtCtx): ImageNode['layout'] | undefined {
+  const anchor = getAttr(frame, ODF_NS.text, 'anchor-type');
+  if (anchor === undefined || anchor === 'as-char') return undefined;
+  const styleName = dr(frame, 'style-name');
+  const g: GraphicLayer | undefined = ctx.styles.resolve('graphic', styleName, ctx.scope).graphic;
+  const wrap = g?.wrap ?? 'parallel';
+  if (wrap === 'none') {
+    return { wrap: 'topAndBottom', ...wrapAlign(g?.horizontalPos) };
+  }
+  if (wrap === 'run-through') {
+    return {
+      wrap: 'through',
+      ...wrapAlign(g?.horizontalPos),
+      ...(g?.runThrough === 'background' ? { behindText: true } : {}),
+    };
+  }
+  // left / right / parallel / dynamic / biggest → square wrap (paginator floats square/tight).
+  const align =
+    wrap === 'right' ? ('right' as const) : wrap === 'left' ? ('left' as const) : wrapAlign(g?.horizontalPos).align;
+  return { wrap: 'square', ...(align !== undefined ? { align } : {}) };
+}
+
+function wrapAlign(horizontalPos: string | undefined): { align?: 'left' | 'center' | 'right' } {
+  if (horizontalPos === 'right' || horizontalPos === 'outside') return { align: 'right' };
+  if (horizontalPos === 'center') return { align: 'center' };
+  if (horizontalPos === 'left' || horizontalPos === 'inside' || horizontalPos === 'from-left' || horizontalPos === 'from-inside') {
+    return { align: 'left' };
+  }
+  return {};
 }
 
 export function parseFrame(frame: XmlElement, ctx: OdtCtx): ImageNode | MathNode | ChartNode | undefined {
@@ -1536,6 +1657,7 @@ export function parseFrame(frame: XmlElement, ctx: OdtCtx): ImageNode | MathNode
       const titleText = title === undefined ? '' : textContent(title).trim();
       const widthPt = parseOdfLengthPt(sv(frame, 'width'));
       const heightPt = parseOdfLengthPt(sv(frame, 'height'));
+      const layout = imageLayoutFromFrame(frame, ctx);
       node = {
         kind: 'image',
         assetId,
@@ -1543,8 +1665,9 @@ export function parseFrame(frame: XmlElement, ctx: OdtCtx): ImageNode | MathNode
         ...(titleText !== '' ? { title: titleText } : {}),
         ...(widthPt !== undefined ? { widthPt } : {}),
         ...(heightPt !== undefined ? { heightPt } : {}),
+        ...(layout !== undefined ? { layout } : {}),
       };
-      if (getAttr(frame, ODF_NS.text, 'anchor-type') !== undefined && getAttr(frame, ODF_NS.text, 'anchor-type') !== 'as-char') {
+      if (layout === undefined && getAttr(frame, ODF_NS.text, 'anchor-type') !== undefined && getAttr(frame, ODF_NS.text, 'anchor-type') !== 'as-char') {
         ctx.diag.info('FLOATING_IMAGE_INLINED', ctx.part, 'Floating images are rendered inline', 'draw:frame');
       }
     } else {

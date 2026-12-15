@@ -39,7 +39,7 @@ describe('facts compliance ledger', () => {
     expect(report.errors).toEqual([]);
     expect(report.ok).toBe(true);
     expect(report.totalFactSets).toBe(105);
-    expect(report.totalFacts).toBeGreaterThanOrEqual(1390);
+    expect(report.totalFacts).toBeGreaterThanOrEqual(1413);
     expect(report.mappedFacts).toBe(report.totalFacts);
     expect(report.unmappedFactIds).toEqual([]);
     expect(report.staleFactIds).toEqual([]);
@@ -51,18 +51,23 @@ describe('facts compliance ledger', () => {
     expect(Object.keys(FACT_SET_COVERAGE).sort()).toEqual([...loadVendoredFactSets().keys()]);
   });
 
-  it('gives every Round 30 fact set explicit per-fact coverage backed by an existing Round 30 test', () => {
+  it('gives every Round 30 fact set explicit per-fact coverage backed by an existing Round 30 or Campaign 3 test', () => {
     const sets = loadVendoredFactSets();
     const r30Tests = /facts-r30-.*\.test\.ts$/;
+    const r30OrC3Tests = /(?:facts-r30-|c3-r).*\.test\.ts$/;
     for (const set of R30_FACT_SETS) {
       const ids = sets.get(set) ?? [];
       const overridden = ids.filter((id) => FACT_ID_OVERRIDES[id]);
       expect(overridden.length, `${set} has no #30 overrides`).toBeGreaterThan(0);
+      expect(
+        overridden.some((id) => resolveFactCoverage(set, id)!.verifiedBy.some((p) => r30Tests.test(p))),
+        `${set} has no override pointing at a Round 30 test`,
+      ).toBe(true);
       for (const id of overridden) {
         const entry = resolveFactCoverage(set, id)!;
         expect(
-          entry.verifiedBy.some((p) => r30Tests.test(p)),
-          `${id} should point at a Round 30 test`,
+          entry.verifiedBy.some((p) => r30OrC3Tests.test(p)),
+          `${id} should point at a Round 30 or Campaign 3 test`,
         ).toBe(true);
       }
     }

@@ -258,7 +258,9 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
       : '';
 
   const tableDir = table.bidiVisual === true ? ' dir="rtl"' : '';
-  return `<table class="odv-table"${tableDir}${styleAttr(tableStyle)}>${captionHtml}${colgroup}${thead}${tbody}</table>`;
+  const fixedWidthAttr =
+    table.widthPt !== undefined && table.widthPt > 0 && table.widthPct === undefined ? ' data-fixed-width="true"' : '';
+  return `<table class="odv-table"${tableDir}${fixedWidthAttr}${styleAttr(tableStyle)}>${captionHtml}${colgroup}${thead}${tbody}</table>`;
 }
 
 export { renderTable, cellHideMarkEmptyContent };

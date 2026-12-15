@@ -1,7 +1,7 @@
 /**
  * Content-stream interpreter (ISO 32000 §8–§9). Produces top-down page-point geometry: positioned text spans,
  * SVG-path painting operations and image placements. Form XObjects are interpreted recursively (depth ≤ 16).
- * Clipping, shadings, patterns and Type 3 glyph procedures are not rendered; they are reported as diagnostics.
+ * Clipping, Type 2 axial shadings (`sh`), patterns and Type 3 glyph procedures: only Type 2 axial `sh` and PatternType 1 paints are rendered; others are diagnostics.
  */
 import type { AssetEntry, PdfImagePlacement, PdfPathOp, PdfTextSpan } from '../../ir/types.js';
 import { CMYK, GRAY, PATTERN, RGB, resolveColorSpace, rgbToHex, type ColorSpace } from './colors.js';
@@ -21,6 +21,11 @@ import {
 } from './lexer.js';
 import type { OcgState } from './ocg.js';
 import { classifyTjAdjustment, isDelimitedInlineImageEi, isValidBlendMode, lineCapName, lineJoinName, multiplyMatrix, type Matrix } from './specHelpers.js';
+import {
+  resolveShadingDict,
+  sampleAxialShadingType2,
+  shadingColorSpace,
+} from './shading.js';
 import type { PdfReader } from './xref.js';
 
 export const MAX_FORM_DEPTH = 16;
@@ -51,7 +56,12 @@ export interface InterpretShared {
   readonly reader: PdfReader;
   readonly ocg: OcgState;
   readonly assets: Record<string, AssetEntry>;
-  readonly fonts: Map<string, { family: string; embedded: boolean; metrics: 'mono' | 'serif' | 'sans' }>;
+  readonly fonts: Map<string, {
+    family: string;
+    embedded: boolean;
+    metrics: 'mono' | 'serif' | 'sans';
+    embeddedAssetId?: string;
+  }>;
   readonly fontCache: WeakMap<object, PdfFont>;
   readonly imageIds: Map<number, string | null>;
 }
@@ -90,6 +100,12 @@ function isAxisAlignedRect(xs: readonly number[], ys: readonly number[]): ClipRe
   return { x0, y0, x1, y1 };
 }
 
+interface PatternPaint {
+  readonly stream: PdfStream;
+  readonly uncoloredComps?: readonly number[];
+  readonly uncoloredCs?: ColorSpace;
+}
+
 interface GState {
   ctm: Matrix;
   clipRect?: ClipRect;
@@ -97,6 +113,7 @@ interface GState {
   strokeCs: ColorSpace;
   fill: string;
   stroke: string;
+  fillPattern?: PatternPaint | undefined;
   lineWidth: number;
   cap: number;
   join: number;
@@ -145,6 +162,19 @@ function isTrackedCapitalGap(font: PdfFont, items: readonly PdfObj[], idx: numbe
 
 const det = (m: Matrix): number => Math.abs(m[0] * m[3] - m[1] * m[2]);
 
+function invertMatrix(m: Matrix): Matrix | undefined {
+  const d = m[0] * m[3] - m[1] * m[2];
+  if (!Number.isFinite(d) || Math.abs(d) < 1e-12) return undefined;
+  return [
+    m[3] / d,
+    -m[1] / d,
+    -m[2] / d,
+    m[0] / d,
+    (m[2] * m[5] - m[3] * m[4]) / d,
+    (m[1] * m[4] - m[0] * m[5]) / d,
+  ];
+}
+
 function initialState(base: Matrix): GState {
   return {
     ctm: base,
@@ -191,14 +221,24 @@ export class ContentInterpreter {
   private sy = 0;
   private marked: MarkedEntry[] = [];
   private ops = 0;
+  private paintSeq = 0;
+  private patternBaseCtm: Matrix;
   private readonly activeForms = new Set<number>();
+  private readonly activePatterns = new Set<PdfStream>();
   private readonly warned = new Set<string>();
+  private readonly pageWidthPt: number;
+  private readonly pageHeightPt: number;
+  private readonly resourceStack: PdfDict[] = [];
 
   constructor(
     private readonly shared: InterpretShared,
     base: Matrix,
+    pageSize?: { readonly widthPt: number; readonly heightPt: number },
   ) {
     this.gs = initialState(base);
+    this.patternBaseCtm = base;
+    this.pageWidthPt = pageSize?.widthPt ?? 612;
+    this.pageHeightPt = pageSize?.heightPt ?? 792;
   }
 
   private warnOnce(code: string, message: string, severity: 'info' | 'warn' = 'warn'): void {
@@ -272,8 +312,15 @@ export class ContentInterpreter {
   }
 
   private resource(resources: PdfDict | undefined, category: string, key: string): PdfObj | undefined {
-    const cat = this.shared.reader.dict(resources?.m.get(category));
-    return cat?.m.get(key);
+    const reader = this.shared.reader;
+    const chain: (PdfDict | undefined)[] = [...this.resourceStack];
+    if (resources !== undefined) chain.push(resources);
+    for (let i = chain.length - 1; i >= 0; i -= 1) {
+      const cat = reader.dict(chain[i]?.m.get(category));
+      const hit = cat?.m.get(key);
+      if (hit !== undefined) return hit;
+    }
+    return undefined;
   }
 
   private colorSpaceByName(resources: PdfDict | undefined, nm: string): ColorSpace {
@@ -281,13 +328,28 @@ export class ContentInterpreter {
     return resolveColorSpace(this.shared.reader, raw !== undefined ? raw : { t: 'name', v: nm }, (n) => this.resource(resources, 'ColorSpace', n));
   }
 
-  private setColor(stroke: boolean, comps: number[], pattern: boolean): void {
+  private setColor(stroke: boolean, comps: number[], patternName: string | undefined, resources: PdfDict | undefined): void {
     const cs = stroke ? this.gs.strokeCs : this.gs.fillCs;
     let hex: string;
-    if (pattern || cs === PATTERN) {
+    if (patternName !== undefined || cs === PATTERN) {
+      if (!stroke && patternName !== undefined) {
+        const patObj = this.shared.reader.resolve(this.resource(resources, 'Pattern', patternName) ?? null);
+        if (isStream(patObj) && this.shared.reader.num(patObj.dict.m.get('PatternType')) === 1) {
+          this.gs.fillPattern = {
+            stream: patObj,
+            ...(comps.length > 0 ? { uncoloredComps: comps } : {}),
+          };
+          this.gs.fill = rgbToHex(PATTERN.toRgb([]));
+          return;
+        }
+      }
+      if (!stroke) this.gs.fillPattern = undefined;
       this.warnOnce('PDF_PATTERN_UNSUPPORTED', 'Pattern paint is approximated by a neutral grey', 'info');
       hex = rgbToHex(PATTERN.toRgb([]));
-    } else hex = rgbToHex(cs.toRgb(comps));
+    } else {
+      if (!stroke) this.gs.fillPattern = undefined;
+      hex = rgbToHex(cs.toRgb(comps));
+    }
     if (stroke) this.gs.stroke = hex;
     else this.gs.fill = hex;
   }
@@ -298,6 +360,7 @@ export class ContentInterpreter {
       this.gs.stroke = cs === PATTERN ? rgbToHex(PATTERN.toRgb([])) : rgbToHex(cs.toRgb(cs.initial));
     } else {
       this.gs.fillCs = cs;
+      this.gs.fillPattern = undefined;
       this.gs.fill = cs === PATTERN ? rgbToHex(PATTERN.toRgb([])) : rgbToHex(cs.toRgb(cs.initial));
     }
   }
@@ -370,28 +433,32 @@ export class ContentInterpreter {
       }
 
       // path painting
-      case 'S': this.paint(false, true, false, false); return;
-      case 's': this.closePath(); this.paint(false, true, false, false); return;
-      case 'f': case 'F': this.paint(true, false, false, false); return;
-      case 'f*': this.paint(true, false, true, false); return;
-      case 'B': this.paint(true, true, false, false); return;
-      case 'B*': this.paint(true, true, true, false); return;
-      case 'b': this.closePath(); this.paint(true, true, false, false); return;
-      case 'b*': this.closePath(); this.paint(true, true, true, false); return;
+      case 'S': this.paint(false, true, false, false, resources, depth); return;
+      case 's': this.closePath(); this.paint(false, true, false, false, resources, depth); return;
+      case 'f': case 'F': this.paint(true, false, false, false, resources, depth); return;
+      case 'f*': this.paint(true, false, true, false, resources, depth); return;
+      case 'B': this.paint(true, true, false, false, resources, depth); return;
+      case 'B*': this.paint(true, true, true, false, resources, depth); return;
+      case 'b': this.closePath(); this.paint(true, true, false, false, resources, depth); return;
+      case 'b*': this.closePath(); this.paint(true, true, true, false, resources, depth); return;
       case 'n': {
         this.applyPendingClip(this.pathXs, this.pathYs, this.pathHasCurve);
         this.resetPath();
         return;
       }
-      case 'sh': this.warnOnce('PDF_SHADING_UNSUPPORTED', 'Shading fills (sh) are not rendered', 'info'); return;
+      case 'sh': {
+        const nm = ops[ops.length - 1];
+        if (isName(nm)) this.paintShading(resources, nm.v);
+        return;
+      }
 
       // colour
-      case 'g': this.setCs(false, GRAY); this.setColor(false, [this.num(ops[ops.length - 1])], false); return;
-      case 'G': this.setCs(true, GRAY); this.setColor(true, [this.num(ops[ops.length - 1])], false); return;
-      case 'rg': { const n = this.nums(ops, 3); if (n) { this.setCs(false, RGB); this.setColor(false, n, false); } return; }
-      case 'RG': { const n = this.nums(ops, 3); if (n) { this.setCs(true, RGB); this.setColor(true, n, false); } return; }
-      case 'k': { const n = this.nums(ops, 4); if (n) { this.setCs(false, CMYK); this.setColor(false, n, false); } return; }
-      case 'K': { const n = this.nums(ops, 4); if (n) { this.setCs(true, CMYK); this.setColor(true, n, false); } return; }
+      case 'g': this.setCs(false, GRAY); this.setColor(false, [this.num(ops[ops.length - 1])], undefined, resources); return;
+      case 'G': this.setCs(true, GRAY); this.setColor(true, [this.num(ops[ops.length - 1])], undefined, resources); return;
+      case 'rg': { const n = this.nums(ops, 3); if (n) { this.setCs(false, RGB); this.setColor(false, n, undefined, resources); } return; }
+      case 'RG': { const n = this.nums(ops, 3); if (n) { this.setCs(true, RGB); this.setColor(true, n, undefined, resources); } return; }
+      case 'k': { const n = this.nums(ops, 4); if (n) { this.setCs(false, CMYK); this.setColor(false, n, undefined, resources); } return; }
+      case 'K': { const n = this.nums(ops, 4); if (n) { this.setCs(true, CMYK); this.setColor(true, n, undefined, resources); } return; }
       case 'cs': case 'CS': {
         const nm = ops[ops.length - 1];
         if (isName(nm)) this.setCs(op === 'CS', this.colorSpaceByName(resources, nm.v));
@@ -401,7 +468,7 @@ export class ContentInterpreter {
         const stroke = op === 'SC' || op === 'SCN';
         const last = ops[ops.length - 1];
         const comps = ops.filter((o): o is number => typeof o === 'number');
-        this.setColor(stroke, comps, isName(last));
+        this.setColor(stroke, comps, isName(last) ? last.v : undefined, resources);
         return;
       }
 
@@ -586,7 +653,56 @@ export class ContentInterpreter {
     this.cx = this.sx; this.cy = this.sy;
   }
 
-  private paint(fill: boolean, stroke: boolean, evenOdd: boolean, _clip: boolean): void {
+  private paintShading(resources: PdfDict | undefined, name: string): void {
+    const reader = this.shared.reader;
+    const raw = this.resource(resources, 'Shading', name);
+    const shading = resolveShadingDict(reader, raw);
+    if (shading === undefined) {
+      reader.diag.warn('PDF_SHADING_MISSING', 'pdf', `Shading /${name} is missing from resources`);
+      return;
+    }
+    if (reader.num(shading.m.get('ShadingType')) !== 2) {
+      this.warnOnce('PDF_SHADING_UNSUPPORTED', 'Shading types other than axial (Type 2) are not rendered', 'info');
+      return;
+    }
+    const coords = reader.numbers(shading.m.get('Coords'));
+    if (coords.length < 4) return;
+    const [x0, y0, x1, y1] = coords as [number, number, number, number];
+    const p0 = this.pt(x0, y0);
+    const p1 = this.pt(x1, y1);
+    const cs = shadingColorSpace(reader, shading, (n) => this.resource(resources, 'ColorSpace', n));
+    const sampled = sampleAxialShadingType2(reader, shading, cs, p0[0], p0[1], p1[0], p1[1]);
+    if (sampled === undefined) return;
+    const g = this.gs;
+    const clip = g.clipRect ?? { x0: 0, y0: 0, x1: this.pageWidthPt, y1: this.pageHeightPt };
+    if (clip.x1 <= clip.x0 + 1e-4 || clip.y1 <= clip.y0 + 1e-4) return;
+    const d = `M${f(clip.x0)} ${f(clip.y0)}L${f(clip.x1)} ${f(clip.y0)}L${f(clip.x1)} ${f(clip.y1)}L${f(clip.x0)} ${f(clip.y1)}Z`;
+    const oc = this.currentOc();
+    const op: PdfPathOp & { _z?: number } = {
+      d,
+      fillGradient: sampled.gradient,
+      fillRule: 'nonzero',
+      ...(g.ca < 1 ? { fillOpacity: g.ca } : {}),
+      ...(g.bm !== 'Normal' ? { blendMode: g.bm } : {}),
+      ...(oc.id !== undefined ? { ocgId: oc.id } : {}),
+      clipRect: [r3(clip.x0), r3(clip.y0), r3(clip.x1), r3(clip.y1)],
+      _z: this.paintSeq++,
+    };
+    if (this.out.paths.length >= MAX_PATHS) {
+      this.warnOnce('PDF_PATH_LIMIT', 'Path count limit reached; further paths ignored');
+      return;
+    }
+    this.out.paths.push(op);
+  }
+
+  private paint(
+    fill: boolean,
+    stroke: boolean,
+    evenOdd: boolean,
+    _clip: boolean,
+    resources?: PdfDict,
+    depth = 0,
+  ): void {
     let d = this.path.join('');
     const segs = this.segs;
     const xs = this.pathXs;
@@ -603,6 +719,7 @@ export class ContentInterpreter {
       const g = this.gs;
       const scale = Math.sqrt(det(g.ctm));
       let pathClipRect: readonly [number, number, number, number] | undefined;
+      let effFill = fill;
       if (clip !== undefined && xs.length > 0) {
         if (clip.x1 <= clip.x0 + 1e-4 || clip.y1 <= clip.y0 + 1e-4) {
           return;
@@ -616,7 +733,7 @@ export class ContentInterpreter {
           return;
         }
         let axisAlignedFillClamped = false;
-        if (!hasCurve && fill && !stroke) {
+        if (!hasCurve && fill && !stroke && g.fillPattern === undefined) {
           const rect = isAxisAlignedRect(xs, ys);
           if (rect !== undefined) {
             axisAlignedFillClamped = true;
@@ -637,10 +754,23 @@ export class ContentInterpreter {
           pathClipRect = [r3(clip.x0), r3(clip.y0), r3(clip.x1), r3(clip.y1)];
         }
       }
+      if (fill && g.fillPattern !== undefined && xs.length > 0 && ys.length > 0) {
+        const pathBox: ClipRect = {
+          x0: Math.min(...xs),
+          y0: Math.min(...ys),
+          x1: Math.max(...xs),
+          y1: Math.max(...ys),
+        };
+        const effBox = clip !== undefined ? intersectClipRect(clip, pathBox) : pathBox;
+        if (this.paintPatternTiles(g.fillPattern, effBox, resources, depth)) {
+          if (!stroke) return;
+          effFill = false;
+        }
+      }
       const oc = this.currentOc();
-      const op: PdfPathOp = {
+      const op: PdfPathOp & { _z?: number } = {
         d,
-        ...(fill ? { fill: g.fill, fillRule: evenOdd ? 'evenodd' as const : 'nonzero' as const } : {}),
+        ...(effFill ? { fill: g.fill, fillRule: evenOdd ? 'evenodd' as const : 'nonzero' as const } : {}),
         ...(stroke
           ? {
               stroke: g.stroke,
@@ -651,15 +781,122 @@ export class ContentInterpreter {
               ...(g.dash.length > 0 ? { dashArray: g.dash.map((v) => Math.round(v * scale * 1000) / 1000) } : {}),
             }
           : {}),
-        ...(fill && g.ca < 1 ? { fillOpacity: g.ca } : {}),
+        ...(effFill && g.ca < 1 ? { fillOpacity: g.ca } : {}),
         ...(stroke && g.CA < 1 ? { strokeOpacity: g.CA } : {}),
         ...(g.bm !== 'Normal' ? { blendMode: g.bm } : {}),
         ...(oc.id !== undefined ? { ocgId: oc.id } : {}),
         ...(pathClipRect !== undefined ? { clipRect: pathClipRect } : {}),
+        _z: this.paintSeq++,
       };
       this.out.paths.push(op);
     } finally {
       this.applyPendingClip(xs, ys, hasCurve);
+    }
+  }
+
+  /** Executes a PatternType 1 tiling pattern across the filled path bounding box (ISO 32000-1 §8.7.3). */
+  private paintPatternTiles(
+    pattern: PatternPaint,
+    effBox: ClipRect,
+    parentResources: PdfDict | undefined,
+    depth: number,
+  ): boolean {
+    if (effBox.x1 <= effBox.x0 + 1e-4 || effBox.y1 <= effBox.y0 + 1e-4) return true;
+    if (depth >= MAX_FORM_DEPTH || this.activePatterns.has(pattern.stream)) return false;
+    const reader = this.shared.reader;
+    const bbox = reader.numbers(pattern.stream.dict.m.get('BBox'));
+    if (bbox.length < 4) return false;
+    const [bx0, by0, bx1, by1] = bbox as [number, number, number, number];
+    const patMatArr = reader.numbers(pattern.stream.dict.m.get('Matrix'));
+    const patMat: Matrix = patMatArr.length === 6 ? (patMatArr as unknown as Matrix) : [1, 0, 0, 1, 0, 0];
+    // ISO 32000-1 §8.7.2: pattern matrix maps pattern space to the parent content stream's default user space.
+    const baseCtm = multiplyMatrix(patMat, this.patternBaseCtm);
+    const inv = invertMatrix(baseCtm);
+    if (inv === undefined) return false;
+    const corners = [
+      [effBox.x0, effBox.y0],
+      [effBox.x1, effBox.y0],
+      [effBox.x0, effBox.y1],
+      [effBox.x1, effBox.y1],
+    ] as const;
+    const pxs = corners.map(([x, y]) => inv[0] * x + inv[2] * y + inv[4]);
+    const pys = corners.map(([x, y]) => inv[1] * x + inv[3] * y + inv[5]);
+    const pMinX = Math.min(...pxs);
+    const pMaxX = Math.max(...pxs);
+    const pMinY = Math.min(...pys);
+    const pMaxY = Math.max(...pys);
+    const xStep = Math.abs(reader.num(pattern.stream.dict.m.get('XStep')) ?? 0);
+    const yStep = Math.abs(reader.num(pattern.stream.dict.m.get('YStep')) ?? 0);
+    const ix0 = xStep > 1e-4 ? Math.floor((pMinX - Math.max(bx0, bx1)) / xStep) : 0;
+    const ix1 = xStep > 1e-4 ? Math.floor((pMaxX - Math.min(bx0, bx1)) / xStep) : 0;
+    const iy0 = yStep > 1e-4 ? Math.floor((pMinY - Math.max(by0, by1)) / yStep) : 0;
+    const iy1 = yStep > 1e-4 ? Math.floor((pMaxY - Math.min(by0, by1)) / yStep) : 0;
+    const tileCount = (ix1 - ix0 + 1) * (iy1 - iy0 + 1);
+    if (tileCount <= 0 || tileCount > 256) return false;
+
+    const paintType = reader.num(pattern.stream.dict.m.get('PaintType')) ?? 1;
+    let uncoloredHex: string | undefined;
+    if (paintType === 2 && pattern.uncoloredComps !== undefined) {
+      const c = pattern.uncoloredComps;
+      const cs = c.length === 1 ? GRAY : c.length === 4 ? CMYK : RGB;
+      uncoloredHex = rgbToHex(cs.toRgb(c));
+    }
+    const patRes = reader.dict(pattern.stream.dict.m.get('Resources')) ?? parentResources;
+    const patData = reader.decoded(pattern.stream);
+    const savedGs = clone(this.gs);
+    const savedStack = this.stack;
+    const savedTm = this.tm;
+    const savedTlm = this.tlm;
+    const savedMarked = this.marked.length;
+    const savedBase = this.patternBaseCtm;
+    this.activePatterns.add(pattern.stream);
+    try {
+      for (let iy = iy0; iy <= iy1; iy += 1) {
+        for (let ix = ix0; ix <= ix1; ix += 1) {
+          const tileCtm = multiplyMatrix([1, 0, 0, 1, ix * xStep, iy * yStep], baseCtm);
+          const tc = (
+            [
+              [bx0, by0],
+              [bx1, by0],
+              [bx0, by1],
+              [bx1, by1],
+            ] as const
+          ).map(([x, y]) => [tileCtm[0] * x + tileCtm[2] * y + tileCtm[4], tileCtm[1] * x + tileCtm[3] * y + tileCtm[5]] as const);
+          const txs = tc.map((p) => p[0]);
+          const tys = tc.map((p) => p[1]);
+          const tileBox: ClipRect = {
+            x0: Math.min(...txs),
+            y0: Math.min(...tys),
+            x1: Math.max(...txs),
+            y1: Math.max(...tys),
+          };
+          const clip = intersectClipRect(effBox, tileBox);
+          if (clip.x1 <= clip.x0 + 1e-4 || clip.y1 <= clip.y0 + 1e-4) continue;
+          this.stack = [];
+          this.tm = [1, 0, 0, 1, 0, 0];
+          this.tlm = [1, 0, 0, 1, 0, 0];
+          this.gs = initialState(tileCtm);
+          this.gs.clipRect = clip;
+          this.gs.ca = savedGs.ca;
+          this.gs.CA = savedGs.CA;
+          this.gs.bm = savedGs.bm;
+          if (uncoloredHex !== undefined) {
+            this.gs.fill = uncoloredHex;
+            this.gs.stroke = uncoloredHex;
+          }
+          this.patternBaseCtm = tileCtm;
+          this.run(patData, patRes, depth + 1);
+        }
+      }
+      return true;
+    } finally {
+      this.activePatterns.delete(pattern.stream);
+      this.gs = savedGs;
+      this.stack = savedStack;
+      this.tm = savedTm;
+      this.tlm = savedTlm;
+      this.marked.length = savedMarked;
+      this.patternBaseCtm = savedBase;
     }
   }
 
@@ -676,9 +913,14 @@ export class ContentInterpreter {
     if (key === undefined) return fallbackFont();
     const hit = this.shared.fontCache.get(key);
     if (hit !== undefined) return hit;
-    const font = resolveFont(reader, raw);
+    const font = resolveFont(reader, raw, this.shared.assets);
     this.shared.fontCache.set(key, font);
-    this.shared.fonts.set(font.baseFont, { family: font.family, embedded: font.embedded, metrics: font.metrics });
+    this.shared.fonts.set(font.baseFont, {
+      family: font.family,
+      embedded: font.embedded,
+      metrics: font.metrics,
+      ...(font.embeddedAssetId !== undefined ? { embeddedAssetId: font.embeddedAssetId } : {}),
+    });
     return font;
   }
 
@@ -759,15 +1001,17 @@ export class ContentInterpreter {
     const oc = this.currentOc();
     const mc = this.currentMcid();
     const invisible = g.Tr === 3 || g.Tr === 7;
+    const strokeOnly = g.Tr === 1 || g.Tr === 5;
+    const fillAndStroke = g.Tr === 2 || g.Tr === 6;
     const span: PdfTextSpan = {
       text,
       xPt: Math.round(x * 1000) / 1000,
       yPt: Math.round(y * 1000) / 1000,
       fontSizePt: Math.round(size * 1000) / 1000,
       fontFamily: g.font.family,
-      ...(g.font.bold ? { bold: true } : {}),
+      ...(g.font.bold || fillAndStroke ? { bold: true } : {}),
       ...(g.font.italic ? { italic: true } : {}),
-      color: g.fill,
+      color: strokeOnly ? g.stroke : g.fill,
       widthPt: Math.round(width * 1000) / 1000,
       ...(invisible ? { opacity: 0 } : g.ca < 1 ? { opacity: g.ca } : {}),
       ...(rot !== 0 ? { rotationDeg: Math.round(rot * 100) / 100 } : {}),
@@ -826,9 +1070,11 @@ export class ContentInterpreter {
     const savedTm = this.tm;
     const savedTlm = this.tlm;
     const savedMarked = this.marked.length;
+    const savedBase = this.patternBaseCtm;
     this.stack = [];
     const matrix = reader.numbers(form.dict.m.get('Matrix'));
     if (matrix.length === 6) this.gs.ctm = multiplyMatrix(matrix as unknown as Matrix, this.gs.ctm);
+    this.patternBaseCtm = this.gs.ctm;
     const bbox = reader.numbers(form.dict.m.get('BBox'));
     if (bbox.length === 4) {
       const [bx0, by0, bx1, by1] = bbox as [number, number, number, number];
@@ -842,15 +1088,20 @@ export class ContentInterpreter {
         y1: Math.max(...bys),
       });
     }
-    const res = reader.dict(form.dict.m.get('Resources')) ?? parentResources;
+    const formRes = reader.dict(form.dict.m.get('Resources'));
+    const savedResourceStack = this.resourceStack.length;
+    if (parentResources !== undefined) this.resourceStack.push(parentResources);
+    if (formRes !== undefined) this.resourceStack.push(formRes);
     try {
-      this.run(reader.decoded(form), res, depth + 1);
+      this.run(reader.decoded(form), undefined, depth + 1);
     } finally {
+      this.resourceStack.length = savedResourceStack;
       this.gs = savedGs;
       this.stack = savedStack;
       this.tm = savedTm;
       this.tlm = savedTlm;
       this.marked.length = savedMarked;
+      this.patternBaseCtm = savedBase;
       if (num !== undefined) this.activeForms.delete(num);
     }
   }
@@ -891,16 +1142,39 @@ export class ContentInterpreter {
     const ys = corners.map((c) => c[1]);
     const x = Math.min(...xs);
     const y = Math.min(...ys);
+    const x1 = Math.max(...xs);
+    const y1 = Math.max(...ys);
+    const clip = this.gs.clipRect;
+    if (clip !== undefined) {
+      if (clip.x1 <= clip.x0 + 1e-4 || clip.y1 <= clip.y0 + 1e-4) {
+        return;
+      }
+      if (x1 < clip.x0 - 1e-3 || x > clip.x1 + 1e-3 || y1 < clip.y0 - 1e-3 || y > clip.y1 + 1e-3) {
+        return;
+      }
+    }
+    const g = this.gs;
+    let imageClipRect: readonly [number, number, number, number] | undefined;
+    if (
+      clip !== undefined
+      && (x < clip.x0 - 1e-3 || x1 > clip.x1 + 1e-3 || y < clip.y0 - 1e-3 || y1 > clip.y1 + 1e-3)
+    ) {
+      imageClipRect = [r3(clip.x0), r3(clip.y0), r3(clip.x1), r3(clip.y1)];
+    }
     const oc = this.currentOc();
-    this.out.images.push({
+    const imgPlacement: PdfImagePlacement & { _z?: number } = {
       assetId,
       xPt: Math.round(x * 1000) / 1000,
       yPt: Math.round(y * 1000) / 1000,
-      widthPt: Math.round((Math.max(...xs) - x) * 1000) / 1000,
-      heightPt: Math.round((Math.max(...ys) - y) * 1000) / 1000,
-      ...(this.gs.ca < 1 ? { opacity: this.gs.ca } : {}),
+      widthPt: Math.round((x1 - x) * 1000) / 1000,
+      heightPt: Math.round((y1 - y) * 1000) / 1000,
+      ...(g.ca < 1 ? { opacity: g.ca } : {}),
+      ...(g.bm !== 'Normal' ? { blendMode: g.bm } : {}),
+      ...(imageClipRect !== undefined ? { clipRect: imageClipRect } : {}),
       ...(oc.id !== undefined ? { ocgId: oc.id } : {}),
-    });
+      _z: this.paintSeq++,
+    };
+    this.out.images.push(imgPlacement);
   }
 
   private inlineImage(lx: PdfLexer, resources: PdfDict | undefined): void {

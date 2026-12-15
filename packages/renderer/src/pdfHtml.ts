@@ -4,12 +4,14 @@ import {
   type InlineNode,
   type PdfAnnotation,
   type PdfDocumentIR,
+  type PdfImagePlacement,
   type PdfPage,
+  type PdfLinearGradient,
   type PdfPathOp,
   type PdfTextSpan,
 } from '@office-document-viewer/core';
 
-import { resolveFontStack } from './fonts.js';
+import { buildEmbeddedFontFaceCss, resolveFontStack } from './fonts.js';
 import { renderBlocks } from './html/blocks.js';
 import { createContext, type RenderOptions } from './html/context.js';
 import {
@@ -120,13 +122,37 @@ function finiteNumber(value: number | undefined): number | undefined {
  * Distance from the top of a CSS `line-height: 1` inline box to its typographic baseline
  * as a fraction of `font-size`. With `line-height: 1`, browsers vertically center the font's
  * `(ascent + descent)` box inside `1em`, placing the baseline at `0.5 + (ascent - descent)/2`
- * (~0.845em for Helvetica/Arimo, Times/Tinos, and DejaVu), rather than at `1.0em`.
+ * (~0.845em for Helvetica/Liberation Sans, ~0.825em for Liberation Serif, ~0.865em for Liberation Mono,
+ * ~0.885em for Noto Sans), rather than at `1.0em`.
  */
 const PDF_BASELINE_FROM_TOP_RATIO = 0.845;
 
-function spanTopPt(span: PdfTextSpan): number {
+function baselineFromTopRatio(
+  span: PdfTextSpan,
+  descriptor: PdfDocumentIR['fonts'][number] | undefined,
+): number {
+  const family = span.fontFamily?.trim().toLowerCase();
+  if (family === undefined || family === '') {
+    return PDF_BASELINE_FROM_TOP_RATIO;
+  }
+  if (family === 'trebuchet ms') {
+    return 0.885;
+  }
+  if (family === 'courier new' || descriptor?.genericFamily === 'monospace' || descriptor?.pitch === 'fixed') {
+    return 0.865;
+  }
+  if (family === 'times new roman' || descriptor?.genericFamily === 'serif') {
+    return 0.825;
+  }
+  return PDF_BASELINE_FROM_TOP_RATIO;
+}
+
+function spanTopPt(
+  span: PdfTextSpan,
+  descriptor: PdfDocumentIR['fonts'][number] | undefined,
+): number {
   // PdfTextSpan.yPt is the baseline in top-down page points (ISO 32000 §9.4.4, flipped).
-  return span.yPt - span.fontSizePt * PDF_BASELINE_FROM_TOP_RATIO;
+  return span.yPt - span.fontSizePt * baselineFromTopRatio(span, descriptor);
 }
 
 function spanColor(
@@ -143,7 +169,7 @@ function spanColor(
   return paint;
 }
 
-function renderPath(path: PdfPathOp, clipId?: string): string | undefined {
+function renderPath(path: PdfPathOp, clipId?: string, fillGradientId?: string): string | undefined {
   const d = sanitizeSvgPathD(path.d);
   if (d === undefined) {
     return undefined;
@@ -151,7 +177,9 @@ function renderPath(path: PdfPathOp, clipId?: string): string | undefined {
   const fill = safePaintColor(path.fill);
   const stroke = safePaintColor(path.stroke);
   const attrs: string[] = [`d="${escapeAttr(d)}"`];
-  if (fill !== undefined) {
+  if (fillGradientId !== undefined) {
+    attrs.push(`fill="url(#${escapeAttr(fillGradientId)})"`);
+  } else if (fill !== undefined) {
     attrs.push(`fill="${escapeAttr(fill)}"`);
   } else {
     attrs.push('fill="none"');
@@ -212,19 +240,66 @@ function isValidClipRect(
   return Number.isFinite(x0) && Number.isFinite(y0) && Number.isFinite(x1) && Number.isFinite(y1) && x1 > x0 && y1 > y0;
 }
 
-function renderSvgLayer(page: PdfPage, visibility: ReadonlyMap<string, boolean>): string {
-  const paths = page.paths.filter((p) => isOcgVisible(visibility, p.ocgId));
+/** CSS `clip-path: inset(...)` margins trimming an image to the active PDF clip (ISO 32000-1 §8.5.4), relative to the image box. */
+function imageClipInsetCss(img: PdfImagePlacement): string | undefined {
+  if (!isValidClipRect(img.clipRect)) {
+    return undefined;
+  }
+  const [cx0, cy0, cx1, cy1] = img.clipRect;
+  const ix1 = img.xPt + img.widthPt;
+  const iy1 = img.yPt + img.heightPt;
+  if (
+    img.xPt >= cx0 - 1e-3 &&
+    img.yPt >= cy0 - 1e-3 &&
+    ix1 <= cx1 + 1e-3 &&
+    iy1 <= cy1 + 1e-3
+  ) {
+    return undefined;
+  }
+  const top = Math.max(0, cy0 - img.yPt);
+  const left = Math.max(0, cx0 - img.xPt);
+  const bottom = Math.max(0, iy1 - cy1);
+  const right = Math.max(0, ix1 - cx1);
+  return `clip-path: inset(${pt(top)} ${pt(right)} ${pt(bottom)} ${pt(left)})`;
+}
+
+function paintOrderOf(item: PdfPathOp | PdfImagePlacement): number | undefined {
+  const z = (item as { readonly _z?: number })._z;
+  return typeof z === 'number' && Number.isFinite(z) ? z : undefined;
+}
+
+function renderLinearGradientDef(
+  id: string,
+  grad: PdfLinearGradient,
+): string {
+  const stops = grad.stops
+    .map(
+      (s) =>
+        `<stop offset="${escapeAttr(String(s.offset))}" stop-color="${escapeAttr(s.color)}"/>`,
+    )
+    .join('');
+  return `<linearGradient id="${escapeAttr(id)}" gradientUnits="userSpaceOnUse" x1="${escapeAttr(String(grad.x1))}" y1="${escapeAttr(String(grad.y1))}" x2="${escapeAttr(String(grad.x2))}" y2="${escapeAttr(String(grad.y2))}">${stops}</linearGradient>`;
+}
+
+function renderSvgPaths(
+  paths: readonly PdfPathOp[],
+  page: PdfPage,
+  groupKey: string,
+  zIndex?: number,
+): string {
   if (paths.length === 0) {
     return '';
   }
   const clipIdByKey = new Map<string, string>();
   const defsParts: string[] = [];
   let clipIndex = 0;
+  let gradIndex = 0;
+  const gradientIdByPath = new Map<PdfPathOp, string>();
   for (const p of paths) {
     if (!isValidClipRect(p.clipRect)) continue;
     const key = p.clipRect.join(',');
     if (clipIdByKey.has(key)) continue;
-    const id = `odv-pc-${page.pageNumber}-${clipIndex}`;
+    const id = `odv-pc-${page.pageNumber}-${groupKey}${clipIndex}`;
     clipIndex += 1;
     clipIdByKey.set(key, id);
     const [x0, y0, x1, y1] = p.clipRect;
@@ -232,11 +307,19 @@ function renderSvgLayer(page: PdfPage, visibility: ReadonlyMap<string, boolean>)
       `<clipPath id="${escapeAttr(id)}"><rect x="${escapeAttr(String(x0))}" y="${escapeAttr(String(y0))}" width="${escapeAttr(String(x1 - x0))}" height="${escapeAttr(String(y1 - y0))}"/></clipPath>`,
     );
   }
+  for (const p of paths) {
+    if (p.fillGradient === undefined || gradientIdByPath.has(p)) continue;
+    const gid = `odv-pg-${page.pageNumber}-${groupKey}${gradIndex}`;
+    gradIndex += 1;
+    gradientIdByPath.set(p, gid);
+    defsParts.push(renderLinearGradientDef(gid, p.fillGradient));
+  }
   const inner = paths
     .map((p) => {
       const key = isValidClipRect(p.clipRect) ? p.clipRect.join(',') : undefined;
       const clipId = key !== undefined ? clipIdByKey.get(key) : undefined;
-      return renderPath(p, clipId);
+      const fillGradId = p.fillGradient !== undefined ? gradientIdByPath.get(p) : undefined;
+      return renderPath(p, clipId, fillGradId);
     })
     .filter((fragment): fragment is string => fragment !== undefined)
     .join('');
@@ -244,7 +327,40 @@ function renderSvgLayer(page: PdfPage, visibility: ReadonlyMap<string, boolean>)
     return '';
   }
   const defs = defsParts.length > 0 ? `<defs>${defsParts.join('')}</defs>` : '';
-  return `<svg class="odv-pdf-svg" viewBox="0 0 ${page.widthPt} ${page.heightPt}" width="${pt(page.widthPt)}" height="${pt(page.heightPt)}" aria-hidden="true">${defs}${inner}</svg>`;
+  const zStyle = zIndex !== undefined ? ` style="z-index: ${zIndex}"` : '';
+  return `<svg class="odv-pdf-svg" viewBox="0 0 ${page.widthPt} ${page.heightPt}" width="${pt(page.widthPt)}" height="${pt(page.heightPt)}"${zStyle} aria-hidden="true">${defs}${inner}</svg>`;
+}
+
+function renderSvgLayer(page: PdfPage, visibility: ReadonlyMap<string, boolean>): string {
+  const paths = page.paths.filter((p) => isOcgVisible(visibility, p.ocgId));
+  return renderSvgPaths(paths, page, '');
+}
+
+function renderImageTag(
+  img: PdfImagePlacement,
+  assetUrls: ReadonlyMap<string, string>,
+  zIndex?: number,
+): string | undefined {
+  const src = assetUrls.get(img.assetId);
+  if (src === undefined) {
+    return undefined;
+  }
+  const opacity = finiteNumber(img.opacity);
+  const blend = mixBlendCss(img.blendMode);
+  const clipInset = imageClipInsetCss(img);
+  const style = [
+    `left: ${pt(img.xPt)}`,
+    `top: ${pt(img.yPt)}`,
+    `width: ${pt(img.widthPt)}`,
+    `height: ${pt(img.heightPt)}`,
+    opacity !== undefined && opacity < 1 ? `opacity: ${opacity}` : undefined,
+    blend !== undefined ? `mix-blend-mode: ${blend}` : undefined,
+    clipInset,
+    zIndex !== undefined ? `z-index: ${zIndex}` : undefined,
+  ]
+    .filter((part): part is string => part !== undefined)
+    .join('; ');
+  return `<img class="odv-pdf-image" src="${escapeAttr(src)}" alt="${escapeAttr(img.alt ?? '')}" style="${escapeAttr(style)}" />`;
 }
 
 function renderImagesLayer(
@@ -257,25 +373,72 @@ function renderImagesLayer(
     if (!isOcgVisible(visibility, img.ocgId)) {
       continue;
     }
-    const src = assetUrls.get(img.assetId);
-    if (src === undefined) {
-      continue;
+    const tag = renderImageTag(img, assetUrls);
+    if (tag !== undefined) {
+      parts.push(tag);
     }
-    const opacity = finiteNumber(img.opacity);
-    const style = [
-      `left: ${pt(img.xPt)}`,
-      `top: ${pt(img.yPt)}`,
-      `width: ${pt(img.widthPt)}`,
-      `height: ${pt(img.heightPt)}`,
-      opacity !== undefined && opacity < 1 ? `opacity: ${opacity}` : undefined,
-    ]
-      .filter((part): part is string => part !== undefined)
-      .join('; ');
-    parts.push(
-      `<img class="odv-pdf-image" src="${escapeAttr(src)}" alt="${escapeAttr(img.alt ?? '')}" style="${escapeAttr(style)}" />`,
-    );
   }
   return parts.join('');
+}
+
+/**
+ * Emits SVG paths and raster images in ISO 32000-1 §8.2 painter's order when paths are painted
+ * after images (e.g. Form XObject vector shapes overlaid onto soft-masked drop shadows).
+ */
+function renderGraphicsLayers(
+  page: PdfPage,
+  assetUrls: ReadonlyMap<string, string>,
+  visibility: ReadonlyMap<string, boolean>,
+): string {
+  const paths = page.paths.filter((p) => isOcgVisible(visibility, p.ocgId));
+  const images = page.images.filter((img) => isOcgVisible(visibility, img.ocgId) && assetUrls.has(img.assetId));
+  if (paths.length === 0 || images.length === 0) {
+    return renderSvgLayer(page, visibility) + renderImagesLayer(page, assetUrls, visibility);
+  }
+  let minImgZ = Infinity;
+  let maxPathZ = -Infinity;
+  for (const img of images) {
+    const z = paintOrderOf(img);
+    if (z === undefined) return renderSvgLayer(page, visibility) + renderImagesLayer(page, assetUrls, visibility);
+    if (z < minImgZ) minImgZ = z;
+  }
+  for (const p of paths) {
+    const z = paintOrderOf(p);
+    if (z === undefined) return renderSvgLayer(page, visibility) + renderImagesLayer(page, assetUrls, visibility);
+    if (z > maxPathZ) maxPathZ = z;
+  }
+  if (maxPathZ <= minImgZ) {
+    return renderSvgLayer(page, visibility) + renderImagesLayer(page, assetUrls, visibility);
+  }
+  type PaintItem =
+    | { readonly kind: 'path'; readonly z: number; readonly idx: number; readonly path: PdfPathOp }
+    | { readonly kind: 'image'; readonly z: number; readonly idx: number; readonly img: PdfImagePlacement };
+  const items: PaintItem[] = [
+    ...paths.map((path, idx) => ({ kind: 'path' as const, z: paintOrderOf(path)!, idx, path })),
+    ...images.map((img, idx) => ({ kind: 'image' as const, z: paintOrderOf(img)!, idx, img })),
+  ];
+  items.sort((a, b) => a.z - b.z || a.idx - b.idx);
+  const out: string[] = [];
+  let run: PdfPathOp[] = [];
+  let svgRunIdx = 0;
+  const flushRun = (): void => {
+    if (run.length === 0) return;
+    const html = renderSvgPaths(run, page, `r${svgRunIdx}-`, 1);
+    svgRunIdx += 1;
+    if (html !== '') out.push(html);
+    run = [];
+  };
+  for (const item of items) {
+    if (item.kind === 'path') {
+      run.push(item.path);
+    } else {
+      flushRun();
+      const tag = renderImageTag(item.img, assetUrls, 1);
+      if (tag !== undefined) out.push(tag);
+    }
+  }
+  flushRun();
+  return out.join('');
 }
 
 function round2(value: number): number {
@@ -289,21 +452,25 @@ function renderTextSpan(
   fonts: PdfDocumentIR['fonts'],
 ): string {
   const span = item.span;
-  const topPt = spanTopPt(span);
+  const descriptor =
+    span.fontFamily !== undefined && span.fontFamily.trim() !== ''
+      ? fonts.find((f) => f.name === span.fontFamily)
+      : undefined;
+  const topPt = spanTopPt(span, descriptor);
   const decls: string[] = [
     `left: ${pt(span.xPt)}`,
     `top: ${pt(topPt)}`,
     `font-size: ${pt(span.fontSizePt)}`,
   ];
+  const isOutline = span.fontFamily !== undefined && /\bOutline\b/i.test(span.fontFamily);
   if (span.fontFamily !== undefined && span.fontFamily.trim() !== '') {
-    const descriptor = fonts.find((f) => f.name === span.fontFamily);
     decls.push(`font-family: ${resolvePdfFontStack(span.fontFamily, descriptor)}`);
     if (span.bold === true) {
-      const weight = resolvePdfBoldWeight(descriptor);
+      const weight = resolvePdfBoldWeight(span.fontFamily, descriptor);
       decls.push(`font-weight: ${weight}`);
-      if (isCondensedOnlyFont(descriptor)) {
-        decls.push('font-stretch: condensed');
-      }
+    }
+    if (isCondensedFont(span.fontFamily, descriptor)) {
+      decls.push('font-stretch: condensed');
     }
   } else if (span.bold === true) {
     decls.push('font-weight: 700');
@@ -312,7 +479,11 @@ function renderTextSpan(
     decls.push('font-style: italic');
   }
   const color = spanColor(span.color, options.theme);
-  if (color !== undefined) {
+  if (isOutline) {
+    const strokeW = Math.max(0.45, Math.round(span.fontSizePt * 0.04 * 1000) / 1000);
+    decls.push('color: transparent');
+    decls.push(`-webkit-text-stroke: ${pt(strokeW)} ${color ?? '#000000'}`);
+  } else if (color !== undefined) {
     decls.push(`color: ${color}`);
   }
   const opacity = finiteNumber(span.opacity);
@@ -354,10 +525,30 @@ function resolveFontStackFromName(
   );
 }
 
+/** Inline `@font-face` rules for PDF embedded font assets (SSR / headless visual diff). */
+export function renderEmbeddedFontFaceCss(
+  doc: PdfDocumentIR,
+  assetUrls: ReadonlyMap<string, string>,
+): string {
+  return buildEmbeddedFontFaceCss(doc, assetUrls);
+}
+
 function resolvePdfFontStack(
   name: string,
   descriptor: PdfDocumentIR['fonts'][number] | undefined,
 ): string {
+  if (/^odv-pdf-sym-\d+$/i.test(name.trim())) {
+    return `'${name.replace(/'/g, '')}'`;
+  }
+  if (name.trim().toLowerCase() === 'trebuchet ms') {
+    return "'Trebuchet MS', 'Noto Sans', 'Liberation Sans', sans-serif";
+  }
+  if (/^helvetica\s+(?:condensed|black(?:\s+condensed)?|outline)$/i.test(name.trim())) {
+    return "'Helvetica', 'Arial', 'Liberation Sans', sans-serif";
+  }
+  if (/^arial\s+(?:condensed|black(?:\s+condensed)?|outline)$/i.test(name.trim())) {
+    return "'Arial', 'Liberation Sans', 'Arimo', Helvetica, sans-serif";
+  }
   const base = descriptor !== undefined ? resolveFontStackFromName(name, descriptor) : resolveFontStack(name);
   if (
     (descriptor?.genericFamily === 'monospace' || descriptor?.pitch === 'fixed') &&
@@ -376,13 +567,19 @@ function resolvePdfFontStack(
   return base;
 }
 
-function resolvePdfBoldWeight(descriptor: PdfDocumentIR['fonts'][number] | undefined): number {
+function resolvePdfBoldWeight(
+  name: string,
+  descriptor: PdfDocumentIR['fonts'][number] | undefined,
+): number {
+  if (/\b(?:Black|Heavy)\b/i.test(name)) {
+    return 900;
+  }
   const alts = descriptor?.altNames;
   if (alts === undefined || alts.length === 0) {
     return 700;
   }
   const hasHeavy = alts.some((a) => /(?:heavy|black|[-,]blk(?:cn|cond)?\b)/i.test(a));
-  const hasStdBold = alts.some((a) => /(?:bold|[-,]bd(?:it)?\b)/i.test(a) && !/semibold|demibold|extrabold|ultrabold/i.test(a));
+  const hasStdBold = alts.some((a) => /(?:bold|[-,]bd(?:it|cn|cno|ou)?\b)/i.test(a) && !/semibold|demibold|extrabold|ultrabold/i.test(a));
   const hasDemi = alts.some((a) => /(?:demi(?!.*light)|semibold)/i.test(a));
   if (hasDemi && !hasStdBold && !hasHeavy) {
     return 600;
@@ -398,7 +595,14 @@ function isCondensedOnlyFont(descriptor: PdfDocumentIR['fonts'][number] | undefi
   if (alts === undefined || alts.length === 0) {
     return false;
   }
-  return alts.every((a) => /(?:condensed|[-,]blkcn\b|[-,]cn\b)/i.test(a));
+  return alts.every((a) => /(?:condensed|[-,]blkcn\b|[-,](?:bd)?cn(?:o)?\b|narrow)/i.test(a));
+}
+
+function isCondensedFont(
+  name: string,
+  descriptor: PdfDocumentIR['fonts'][number] | undefined,
+): boolean {
+  return /\b(?:Condensed|Narrow)\b/i.test(name) || isCondensedOnlyFont(descriptor);
 }
 
 function renderTextLayer(
@@ -692,8 +896,7 @@ function renderFixedPage(
 ): string {
   return (
     pageSectionOpen(page, doc.pages.length) +
-    renderSvgLayer(page, visibility) +
-    renderImagesLayer(page, assetUrls, visibility) +
+    renderGraphicsLayers(page, assetUrls, visibility) +
     renderAnnotsLayer(page) +
     renderTextLayer(page, options, doc, visibility) +
     renderFormLayer(page) +
@@ -1018,19 +1221,22 @@ export function renderPdfDocumentToHtml(
 ): string {
   const mode = options.mode ?? 'reflow';
   const visibility = ocgVisibility(doc);
+  const fontFaceCss = renderEmbeddedFontFaceCss(doc, assetUrls);
+  const stylePrefix =
+    fontFaceCss.length > 0 ? `<style data-odv-fonts="true">${fontFaceCss}</style>` : '';
   const wrapperOpen = `<div class="${modeClass(mode)}">`;
   if (doc.pages.length === 0) {
-    return `${wrapperOpen}${emptyState()}</div>`;
+    return `${stylePrefix}${wrapperOpen}${emptyState()}</div>`;
   }
   if (mode === 'reflow') {
     const fontScale = computePdfReflowFontScale(doc);
     const pages = doc.pages
       .map((page) => renderReflowPage(page, doc, options, assetUrls, visibility, fontScale))
       .join('');
-    return `${wrapperOpen}${pages}</div>`;
+    return `${stylePrefix}${wrapperOpen}${pages}</div>`;
   }
   const pages = doc.pages
     .map((page) => renderFixedPage(page, doc, options, assetUrls, visibility))
     .join('');
-  return `${wrapperOpen}${pages}</div>`;
+  return `${stylePrefix}${wrapperOpen}${pages}</div>`;
 }

@@ -748,6 +748,11 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   max-width: 100%;
 }
 
+.odv-mode-paginated .odv-table[data-fixed-width],
+.odv-mode-page-sheet .odv-table[data-fixed-width] {
+  max-width: none;
+}
+
 .odv-list {
   margin: 0.25rem 0;
   padding-left: 1.5rem;
@@ -801,6 +806,13 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   max-width: 100%;
   height: auto;
   vertical-align: middle;
+}
+
+.odv-mode-paginated .odv-image[style*='width:'],
+.odv-mode-page-sheet .odv-image[style*='width:'],
+.odv-mode-paginated .odv-image-crop[style*='width:'],
+.odv-mode-page-sheet .odv-image-crop[style*='width:'] {
+  max-width: none;
 }
 
 .odv-image-crop > .odv-image {
@@ -1022,6 +1034,29 @@ a.odv-fn-backref:not(.odv-fn-marker):focus-visible {
   display: block;
   margin: 0.75rem auto;
   max-width: 100%;
+}
+
+/* ECMA-376 §20.4.2.7 wp:extent: paginated / page-sheet layouts honor inline drawing size (reflow keeps max-width: 100%). */
+.odv-mode-paginated .odv-chart[data-wp-extent],
+.odv-mode-page-sheet .odv-chart[data-wp-extent] {
+  display: inline-block;
+  vertical-align: bottom;
+  margin: 0;
+  max-width: none;
+}
+
+.odv-mode-paginated .odv-chart[data-wp-extent] .odv-chart-svg,
+.odv-mode-page-sheet .odv-chart[data-wp-extent] .odv-chart-svg {
+  display: block;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+}
+
+.odv-chart[data-ooxml-frame='true'] .odv-chart-svg {
+  background: transparent;
+  border: none;
+  border-radius: 0;
 }
 
 .odv-chart-svg {

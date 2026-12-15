@@ -204,6 +204,18 @@
         { "spec": "ISO-32000-2", "ref": "§9.7.4.3 Glyph Metrics in CIDFonts" }
       ],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.text.trStrokeAndSyntheticBold",
+      "kind": "behavior",
+      "subject": ["Tr 1", "Tr 2", "Tr 5", "Tr 6"],
+      "value": "text rendering modes 2 (fill then stroke) and 6 (fill, stroke, and clip) thicken glyph stems using the active stroking colour and line width, commonly used by producers for synthetic bold weight; modes 1 (stroke) and 5 (stroke and clip) paint hollow glyph outlines solely with the stroking colour and omit interior fill",
+      "viewer_relevance": "treating Tr 1/2/5/6 as plain Tr 0 fill loses synthetic-bold headings and turns hollow outlined display text solid",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.3.6 Text Rendering Mode, Table 106" },
+        { "spec": "ISO-32000-2", "ref": "§9.3.6 Text rendering mode" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

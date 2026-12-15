@@ -1,0 +1,595 @@
+{
+  "generatedAt": "2026-12-15T17:36:06.176Z",
+  "dpi": 110,
+  "maxPagesMeasuredPerDoc": 2,
+  "referenceTools": {
+    "soffice": "LibreOffice 24.2.7.2 420(Build:2)",
+    "pdftoppm": true
+  },
+  "summary": {
+    "total": 32,
+    "measured": 32,
+    "pageMatches": 28,
+    "pageMismatches": 4,
+    "meanAbsPageDelta": 0.41,
+    "maxAbsPageDelta": 9,
+    "meanSsim": 0.8262,
+    "minSsim": 0.4248
+  },
+  "facts": {
+    "upstreamCommit": "928db4bda122a9bd1b351bcdd766a78e06e56741",
+    "suitesTotal": 45,
+    "vectorsPassed": 494,
+    "vectorsTotal": 494,
+    "factSetsTotal": 105,
+    "factsMapped": 1416,
+    "factsTotal": 1416,
+    "unmappedFacts": 0
+  },
+  "byFormat": {
+    "PDF": {
+      "count": 10,
+      "pageMatches": 10,
+      "meanSsim": 0.8758,
+      "minSsim": 0.7099
+    },
+    "DOCX": {
+      "count": 9,
+      "pageMatches": 6,
+      "meanSsim": 0.7479,
+      "minSsim": 0.4248
+    },
+    "ODT": {
+      "count": 4,
+      "pageMatches": 3,
+      "meanSsim": 0.7598,
+      "minSsim": 0.4593
+    },
+    "PPTX": {
+      "count": 5,
+      "pageMatches": 5,
+      "meanSsim": 0.888,
+      "minSsim": 0.8093
+    },
+    "ODP": {
+      "count": 4,
+      "pageMatches": 4,
+      "meanSsim": 0.8862,
+      "minSsim": 0.6367
+    }
+  },
+  "documents": [
+    {
+      "file": "ieee-transactions-two-column.docx",
+      "title": "IEEE Transactions Two-Column",
+      "format": "DOCX",
+      "suite": "benchmark",
+      "viewerPath": "/test-documents/ieee-transactions-two-column.docx",
+      "odvPages": 7,
+      "refPages": 7,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.4452,
+      "pageSsim": [
+        0.4657,
+        0.4248
+      ],
+      "words": 5083
+    },
+    {
+      "file": "hart-natural-law-thesis.docx",
+      "title": "Jurisprudence Thesis (77 Footnotes)",
+      "format": "DOCX",
+      "suite": "benchmark",
+      "viewerPath": "/test-documents/hart-natural-law-thesis.docx",
+      "odvPages": 29,
+      "refPages": 30,
+      "pageDelta": -1,
+      "pageMatch": false,
+      "meanSsim": 0.5831,
+      "pageSsim": [
+        0.7135,
+        0.4527
+      ],
+      "words": 14030
+    },
+    {
+      "file": "hart-natural-law-thesis.odt",
+      "title": "Jurisprudence Thesis (ODT)",
+      "format": "ODT",
+      "suite": "benchmark",
+      "viewerPath": "/test-documents/hart-natural-law-thesis.odt",
+      "odvPages": 29,
+      "refPages": 30,
+      "pageDelta": -1,
+      "pageMatch": false,
+      "meanSsim": 0.588,
+      "pageSsim": [
+        0.7167,
+        0.4593
+      ],
+      "words": 14009
+    },
+    {
+      "file": "bme-engineering-thesis.docx",
+      "title": "BME Engineering Thesis",
+      "format": "DOCX",
+      "suite": "benchmark",
+      "viewerPath": "/test-documents/bme-engineering-thesis.docx",
+      "odvPages": 29,
+      "refPages": 29,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.7703,
+      "pageSsim": [
+        0.5952,
+        0.9453
+      ],
+      "words": 5337
+    },
+    {
+      "file": "ucl-thesis-template.docx",
+      "title": "UCL PhD Thesis",
+      "format": "DOCX",
+      "suite": "benchmark",
+      "viewerPath": "/test-documents/ucl-thesis-template.docx",
+      "odvPages": 47,
+      "refPages": 38,
+      "pageDelta": 9,
+      "pageMatch": false,
+      "meanSsim": 0.8537,
+      "pageSsim": [
+        0.9002,
+        0.8073
+      ],
+      "words": 3293
+    },
+    {
+      "file": "libreoffice-thesis.odt",
+      "title": "LibreOffice Thesis (ODT)",
+      "format": "ODT",
+      "suite": "benchmark",
+      "viewerPath": "/test-documents/libreoffice-thesis.odt",
+      "odvPages": 28,
+      "refPages": 28,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9262,
+      "pageSsim": [
+        0.8902,
+        0.9621
+      ],
+      "words": 6263
+    },
+    {
+      "file": "lo-docx-chart.docx",
+      "title": "Embedded Word Chart",
+      "format": "DOCX",
+      "suite": "benchmark",
+      "viewerPath": "/test-documents/lo-docx-chart.docx",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9159,
+      "pageSsim": [
+        0.9159
+      ],
+      "words": 17
+    },
+    {
+      "file": "lo-equation-captions.docx",
+      "title": "STEM Equations & Captions",
+      "format": "DOCX",
+      "suite": "benchmark",
+      "viewerPath": "/test-documents/lo-equation-captions.docx",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9837,
+      "pageSsim": [
+        0.9837
+      ],
+      "words": 4
+    },
+    {
+      "file": "sample-deck.pptx",
+      "title": "Sample Presentation Deck",
+      "format": "PPTX",
+      "suite": "benchmark",
+      "viewerPath": "/test-documents/sample-deck.pptx",
+      "odvPages": 3,
+      "refPages": 3,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9092,
+      "pageSsim": [
+        0.9078,
+        0.9105
+      ],
+      "words": 100
+    },
+    {
+      "file": "poi-themes.pptx",
+      "title": "Multi-Theme Master Deck (10 Slides)",
+      "format": "PPTX",
+      "suite": "benchmark",
+      "viewerPath": "/test-documents/poi-themes.pptx",
+      "odvPages": 10,
+      "refPages": 10,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9146,
+      "pageSsim": [
+        0.9146,
+        0.9147
+      ],
+      "words": 107
+    },
+    {
+      "file": "poi-chart-picture-bg.pptx",
+      "title": "Embedded Chart Slide (Picture Bg)",
+      "format": "PPTX",
+      "suite": "benchmark",
+      "viewerPath": "/test-documents/poi-chart-picture-bg.pptx",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8193,
+      "pageSsim": [
+        0.8193
+      ],
+      "words": 0
+    },
+    {
+      "file": "lo-shapes-test.odp",
+      "title": "Impress Vector Shapes & Tables (8 Slides)",
+      "format": "ODP",
+      "suite": "benchmark",
+      "viewerPath": "/test-documents/lo-shapes-test.odp",
+      "odvPages": 8,
+      "refPages": 8,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9281,
+      "pageSsim": [
+        0.9177,
+        0.9386
+      ],
+      "words": 0
+    },
+    {
+      "file": "lo-slides-cellspan.odp",
+      "title": "OpenDocument Table Cell-Span Slide",
+      "format": "ODP",
+      "suite": "benchmark",
+      "viewerPath": "/test-documents/lo-slides-cellspan.odp",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9636,
+      "pageSsim": [
+        0.9636
+      ],
+      "words": 24
+    },
+    {
+      "file": "rfc9457-problem-details.pdf",
+      "title": "IETF RFC 9457 — Problem Details",
+      "format": "PDF",
+      "suite": "benchmark",
+      "viewerPath": "/test-documents/rfc9457-problem-details.pdf",
+      "odvPages": 16,
+      "refPages": 16,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9675,
+      "pageSsim": [
+        0.9583,
+        0.9768
+      ],
+      "words": 5171
+    },
+    {
+      "file": "arxiv-2411-12035-dns-parsing.pdf",
+      "title": "arXiv CS Paper — DNS Parsing",
+      "format": "PDF",
+      "suite": "benchmark",
+      "viewerPath": "/test-documents/arxiv-2411-12035-dns-parsing.pdf",
+      "odvPages": 17,
+      "refPages": 17,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.7995,
+      "pageSsim": [
+        0.8051,
+        0.794
+      ],
+      "words": 8307
+    },
+    {
+      "file": "irs-form-w9.pdf",
+      "title": "IRS Form W-9 — Tax Form & AcroForm",
+      "format": "PDF",
+      "suite": "benchmark",
+      "viewerPath": "/test-documents/irs-form-w9.pdf",
+      "odvPages": 6,
+      "refPages": 6,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.7378,
+      "pageSsim": [
+        0.7657,
+        0.7099
+      ],
+      "words": 6517
+    },
+    {
+      "file": "irs-form-1040.pdf",
+      "title": "IRS Form 1040 (207 Fillable Fields)",
+      "format": "PDF",
+      "suite": "stress",
+      "viewerPath": "/test-documents/irs-form-1040.pdf",
+      "odvPages": 2,
+      "refPages": 2,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8115,
+      "pageSsim": [
+        0.8052,
+        0.8178
+      ],
+      "words": 1713
+    },
+    {
+      "file": "pdfjs-tracemonkey.pdf",
+      "title": "TraceMonkey PLDI Paper (14pp, Charts)",
+      "format": "PDF",
+      "suite": "stress",
+      "viewerPath": "/test-documents/pdfjs-tracemonkey.pdf",
+      "odvPages": 14,
+      "refPages": 14,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8001,
+      "pageSsim": [
+        0.8107,
+        0.7895
+      ],
+      "words": 13683
+    },
+    {
+      "file": "pdfjs-blendmode.pdf",
+      "title": "PDF Transparency & Blend Modes (32 Imgs)",
+      "format": "PDF",
+      "suite": "stress",
+      "viewerPath": "/test-documents/pdfjs-blendmode.pdf",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9748,
+      "pageSsim": [
+        0.9748
+      ],
+      "words": 19
+    },
+    {
+      "file": "pdfjs-colorkeymask.pdf",
+      "title": "Color-Key Image Masking & Tiling Pattern",
+      "format": "PDF",
+      "suite": "stress",
+      "viewerPath": "/test-documents/pdfjs-colorkeymask.pdf",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9977,
+      "pageSsim": [
+        0.9977
+      ],
+      "words": 0
+    },
+    {
+      "file": "pdfjs-canvas-vectors.pdf",
+      "title": "Vector Canvas Curves, Paths & Clipping",
+      "format": "PDF",
+      "suite": "stress",
+      "viewerPath": "/test-documents/pdfjs-canvas-vectors.pdf",
+      "odvPages": 2,
+      "refPages": 2,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8786,
+      "pageSsim": [
+        0.9025,
+        0.8546
+      ],
+      "words": 600
+    },
+    {
+      "file": "pdfjs-rotation-mixed.pdf",
+      "title": "Mixed Page Rotations (0°/90°/180°/270°)",
+      "format": "PDF",
+      "suite": "stress",
+      "viewerPath": "/test-documents/pdfjs-rotation-mixed.pdf",
+      "odvPages": 2,
+      "refPages": 2,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9987,
+      "pageSsim": [
+        0.9991,
+        0.9984
+      ],
+      "words": 30
+    },
+    {
+      "file": "pdfjs-cmyk-jpeg.pdf",
+      "title": "DeviceCMYK JPEG Color Space Conversion",
+      "format": "PDF",
+      "suite": "stress",
+      "viewerPath": "/test-documents/pdfjs-cmyk-jpeg.pdf",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9288,
+      "pageSsim": [
+        0.9288
+      ],
+      "words": 0
+    },
+    {
+      "file": "poi-keyframes-shapes.pptx",
+      "title": "28-Slide Vector & Shape Deck (1,149 Els)",
+      "format": "PPTX",
+      "suite": "stress",
+      "viewerPath": "/test-documents/poi-keyframes-shapes.pptx",
+      "odvPages": 28,
+      "refPages": 28,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8199,
+      "pageSsim": [
+        0.8093,
+        0.8305
+      ],
+      "words": 853
+    },
+    {
+      "file": "poi-placeholder-colors.pptx",
+      "title": "Master & Layout Placeholder Colors",
+      "format": "PPTX",
+      "suite": "stress",
+      "viewerPath": "/test-documents/poi-placeholder-colors.pptx",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9971,
+      "pageSsim": [
+        0.9971
+      ],
+      "words": 2
+    },
+    {
+      "file": "lo-odp-tile-background.odp",
+      "title": "ODP Tiled Bitmap Background & Shapes",
+      "format": "ODP",
+      "suite": "stress",
+      "viewerPath": "/test-documents/lo-odp-tile-background.odp",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.6367,
+      "pageSsim": [
+        0.6367
+      ],
+      "words": 9
+    },
+    {
+      "file": "lo-slides-table-fill.odp",
+      "title": "ODP Slide Table Cell Fills & Borders",
+      "format": "ODP",
+      "suite": "stress",
+      "viewerPath": "/test-documents/lo-slides-table-fill.odp",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9746,
+      "pageSsim": [
+        0.9746
+      ],
+      "words": 0
+    },
+    {
+      "file": "lo-odt-floating-wrap.odt",
+      "title": "ODT Floating Header Wrap",
+      "format": "ODT",
+      "suite": "stress",
+      "viewerPath": "/test-documents/lo-odt-floating-wrap.odt",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.7062,
+      "pageSsim": [
+        0.7062
+      ],
+      "words": 76
+    },
+    {
+      "file": "lo-odt-contextual-sections.odt",
+      "title": "ODT Contextual Spacing & Sections",
+      "format": "ODT",
+      "suite": "stress",
+      "viewerPath": "/test-documents/lo-odt-contextual-sections.odt",
+      "odvPages": 2,
+      "refPages": 2,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.7922,
+      "pageSsim": [
+        0.718,
+        0.8663
+      ],
+      "words": 113
+    },
+    {
+      "file": "oxpt-complicated-layout.docx",
+      "title": "Complex Multi-Section Layout (TOC/Tables)",
+      "format": "DOCX",
+      "suite": "stress",
+      "viewerPath": "/test-documents/oxpt-complicated-layout.docx",
+      "odvPages": 9,
+      "refPages": 11,
+      "pageDelta": -2,
+      "pageMatch": false,
+      "meanSsim": 0.6732,
+      "pageSsim": [
+        0.8324,
+        0.514
+      ],
+      "words": 2072
+    },
+    {
+      "file": "lo-exotic-rotated-textframe.docx",
+      "title": "Rotated Text Frame & Floating Anchor",
+      "format": "DOCX",
+      "suite": "stress",
+      "viewerPath": "/test-documents/lo-exotic-rotated-textframe.docx",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9856,
+      "pageSsim": [
+        0.9856
+      ],
+      "words": 3
+    },
+    {
+      "file": "poi-chartex-modern.docx",
+      "title": "Modern Extended ChartEx Document",
+      "format": "DOCX",
+      "suite": "stress",
+      "viewerPath": "/test-documents/poi-chartex-modern.docx",
+      "odvPages": 3,
+      "refPages": 3,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.841,
+      "pageSsim": [
+        0.7933,
+        0.8887
+      ],
+      "words": 89
+    }
+  ]
+}

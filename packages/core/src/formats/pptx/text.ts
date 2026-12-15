@@ -8,7 +8,7 @@ import { childElements, getAttr, textContent, type XmlElement } from '../../xml/
 import { parseToggleAttr } from '../ooxml/units.js';
 import { clampAutofitFontScale, clampPresentationOutlineLevel } from '../ooxml/formControls.js';
 import { emuToPt } from '../ooxml/units.js';
-import { parseColorChild, parseSolidFill, type ColorMap } from './shapes.js';
+import { parseColorChild, parseFillColor, type ColorMap } from './shapes.js';
 import type { Theme } from '../ooxml/theme.js';
 
 export interface TextParseContext {
@@ -114,8 +114,16 @@ function parseRunProps(rPr: XmlElement | undefined, ctx: TextParseContext): RunS
     const strike = childElements(rPr, NS.a, 'strike')[0];
     if (strike !== undefined && getAttr(strike, null, 'val') !== 'noStrike') style.strikethrough = 'single';
   }
-  const color = parseSolidFill(rPr, ctx.theme, ctx.colorMap);
+  const color = parseFillColor(rPr, ctx.theme, ctx.colorMap);
   if (color !== undefined) style.color = color;
+  // ECMA-376 CT_TextCharacterProperties: `a:ln` is an outline; `a:effectLst/a:outerShdw` is a shadow.
+  // IR `textEffect` is a single slot: outline wins over shadow (same precedence as OOXML `w:outline` / `w:shadow`).
+  const ln = childElements(rPr, NS.a, 'ln')[0];
+  const hasOutline = ln !== undefined && childElements(ln, NS.a, 'noFill')[0] === undefined;
+  const effectLst = childElements(rPr, NS.a, 'effectLst')[0];
+  const hasShadow = effectLst !== undefined && childElements(effectLst, NS.a, 'outerShdw')[0] !== undefined;
+  if (hasOutline) style.textEffect = 'outline';
+  else if (hasShadow) style.textEffect = 'shadow';
   const latin = childElements(rPr, NS.a, 'latin')[0];
   const face = resolveDmlTypeface(getAttr(latin, null, 'typeface'), ctx.theme);
   if (face !== undefined) {

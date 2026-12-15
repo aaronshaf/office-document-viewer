@@ -8,6 +8,9 @@
     {"id":"perm-bit5-copy-denied","input":{"pMask":4,"bitPos":5},"expected":{"allowed":false}},
     {"id":"cipher-v5-r6-aes256","input":{"v":5,"r":6},"expected":{"cipher":"AES-256"}},
     {"id":"cipher-v2-r3-rc4","input":{"v":2,"r":3},"expected":{"cipher":"RC4"}},
-    {"id":"font-subtype-type0-valid","input":{"fontSubtype":"Type0"},"expected":{"valid":true}}
+    {"id":"font-subtype-type0-valid","input":{"fontSubtype":"Type0"},"expected":{"valid":true}},
+    {"id":"symbolic-truetype-empty-tounicode-uses-cmap","input":{"isSymbolic":true,"hasEncoding":false,"hasNonEmptyToUnicode":false},"expected":{"glyphSource":"embeddedCmap"}},
+    {"id":"sfnt-style-os2-bold-fallback","input":{"macStyle":0,"os2WeightClass":700,"os2FsSelection":0},"expected":{"isBold":true,"isItalic":false}},
+    {"id":"sfnt-style-macstyle-italic-fallback","input":{"macStyle":2,"os2WeightClass":400,"os2FsSelection":0},"expected":{"isBold":false,"isItalic":true}}
   ]
 }

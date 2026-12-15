@@ -168,6 +168,28 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "odf.impress.masterFieldPlaceholders",
+      "kind": "behavior",
+      "subject": ["style:master-page", "draw:frame/@presentation:class"],
+      "value": "master-page frames with presentation:class in {'header', 'footer', 'date-time', 'page-number'} are field placeholders whose literal template text (such as '<number>' or '<date/time>') is never painted verbatim; each slide substitutes its active presentation:use-header-name, presentation:use-footer-name, presentation:use-date-time-name, or slide number (or hides the placeholder when unused)",
+      "viewer_relevance": "painting master placeholder template text verbatim leaks literal '<number>' and '<footer-text>' strings onto slides",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.2.10 style:master-page, §19.389 presentation:class, §19.424–§19.426 presentation:use-*-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.autoStyleMasterInheritanceScope",
+      "kind": "behavior",
+      "subject": ["office:automatic-styles", "office:styles", "style:parent-style-name"],
+      "value": "automatic presentation styles declared in content.xml inherit named master styles from office:styles in styles.xml via style:parent-style-name; lookup must check the document's content.xml automatic styles first and then resolve named parent styles in office:styles rather than prematurely falling back to family default-style values",
+      "viewer_relevance": "resolving content.xml automatic styles solely inside the styles.xml scope shadows them with family defaults and drops slide-level overrides",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §3.15.2 office:styles, §3.15.3 office:automatic-styles, §16.2 style:style" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "odf.impressMastersAnim.viewer",
       "kind": "invariant",
       "subject": "viewer checklist",

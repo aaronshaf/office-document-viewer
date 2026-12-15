@@ -60,6 +60,7 @@ import {
   parseShapeAppearance,
   PML_NS,
   presetGeomToPath,
+  resolveFillRef,
   applyGroupToXfrm,
   composeGroupTransforms,
   readGroupTransformEmu,
@@ -303,9 +304,11 @@ function parseShape(
 
   const appearance = parseShapeAppearance(spPr, ctx.theme, ctx.colorMap);
   const shapeShadowCss = appearance.shadowCss;
-  const fill =
-    appearance.fill ?? (hasExplicitNoFill(spPr) ? undefined : (parents?.layout?.appearance.fill ?? parents?.master?.appearance.fill));
   const styleEl = childElements(sp, PML_NS, 'style')[0];
+  const refFill = hasExplicitNoFill(spPr) ? undefined : resolveFillRef(styleEl, ctx.theme, ctx.colorMap);
+  const fill =
+    appearance.fill ??
+    (hasExplicitNoFill(spPr) ? undefined : (refFill?.fill ?? parents?.layout?.appearance.fill ?? parents?.master?.appearance.fill));
   const refLine = styleEl === undefined ? undefined : resolveEffectiveLine(spPr, styleEl, ctx.theme, ctx.colorMap);
   const stroke =
     refLine?.stroke ??
@@ -313,7 +316,9 @@ function parseShape(
     (hasExplicitNoLine(spPr) ? undefined : (parents?.layout?.appearance.stroke ?? parents?.master?.appearance.stroke));
   const fillGradient =
     appearance.fillGradient ??
-    (appearance.fill === undefined && !hasExplicitNoFill(spPr) ? (parents?.layout?.appearance.fillGradient ?? parents?.master?.appearance.fillGradient) : undefined);
+    (appearance.fill === undefined && !hasExplicitNoFill(spPr)
+      ? (refFill?.fillGradient ?? parents?.layout?.appearance.fillGradient ?? parents?.master?.appearance.fillGradient)
+      : undefined);
   const strokeWidthPt = refLine?.strokeWidthPt ?? appearance.strokeWidthPt ?? parents?.layout?.appearance.strokeWidthPt ?? parents?.master?.appearance.strokeWidthPt;
   const strokeDash = refLine?.strokeDash ?? appearance.strokeDash ?? parents?.layout?.appearance.strokeDash ?? parents?.master?.appearance.strokeDash;
   const strokeDashArray = refLine?.strokeDashArray ?? appearance.strokeDashArray ?? parents?.layout?.appearance.strokeDashArray ?? parents?.master?.appearance.strokeDashArray;
@@ -337,7 +342,11 @@ function parseShape(
         svgPath: path,
         ...(appearance.svgViewBox !== undefined ? { svgViewBox: appearance.svgViewBox } : {}),
         ...(fill !== undefined ? { fill } : {}),
-        ...(appearance.fillOpacity !== undefined ? { fillOpacity: appearance.fillOpacity } : {}),
+        ...(appearance.fillOpacity !== undefined
+          ? { fillOpacity: appearance.fillOpacity }
+          : refFill?.fillOpacity !== undefined
+            ? { fillOpacity: refFill.fillOpacity }
+            : {}),
         ...(stroke !== undefined ? { stroke } : {}),
         ...(stroke !== undefined && strokeWidthPt !== undefined ? { strokeWidthPt } : {}),
         ...(stroke !== undefined && strokeDash !== undefined ? { strokeDash } : {}),

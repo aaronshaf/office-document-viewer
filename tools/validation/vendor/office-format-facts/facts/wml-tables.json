@@ -342,6 +342,18 @@
         }
       ],
       "confidence": "inferred"
+    },
+    {
+      "id": "wml.tbl.absoluteWidthOverflow",
+      "kind": "behavior",
+      "subject": ["w:tblPr/w:tblW"],
+      "value": "in paginated WordprocessingML layout, tables with an explicit absolute w:tblW (w:type='dxa') honor that fixed width — overflowing into the right page margin when wider than the text column — rather than clamping to 100% column width",
+      "viewer_relevance": "applying max-width: 100% to fixed-width tables shrinks wide tables and triggers extra cell line wrapping compared to Microsoft Word and LibreOffice Writer",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.63 w:tblW, §17.4.52 w:tblLayout" },
+        { "spec": "observation", "ref": "Microsoft Word and LibreOffice Writer paginated rendering of wide fixed-width tables" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

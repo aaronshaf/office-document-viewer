@@ -8,6 +8,10 @@
     {"id":"fill-nonzero-2-inside","input":{"evenOdd":false,"crossings":2},"expected":{"inside":true}},
     {"id":"hex-string-5-digits-3-bytes","input":{"hexDigits":5},"expected":{"bytes":3}},
     {"id":"linearized-length-mismatch","input":{"declaredLen":1024,"actualLen":1200},"expected":{"valid":false}},
-    {"id":"miter-exceeds-limit-bevel","input":{"miterRatioScaled1000":12500,"miterLimitScaled1000":10000},"expected":{"bevel":true}}
+    {"id":"miter-exceeds-limit-bevel","input":{"miterRatioScaled1000":12500,"miterLimitScaled1000":10000},"expected":{"bevel":true}},
+    {"id":"clip-compound-re-fstar-retains-clip","input":{"hasActiveClip":true,"subpathCount":2,"isStroked":false},"expected":{"clipped":true}},
+    {"id":"clip-stroked-path-retains-clip","input":{"hasActiveClip":true,"subpathCount":1,"isStroked":true},"expected":{"clipped":true}},
+    {"id":"painters-order-path-over-image","input":{"earlierOpIdx":2,"laterOpIdx":3},"expected":{"onTop":true}},
+    {"id":"image-do-inherits-bm-and-clip","input":{"hasActiveBlendMode":true,"imageHasActiveClip":true},"expected":{"inheritsBlendMode":true,"inheritsClip":true}}
   ]
 }

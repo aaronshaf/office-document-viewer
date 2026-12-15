@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { DocumentLoadCoordinator, type OfficeDocumentIR } from '@office-document-viewer/core';
 import { Landing } from './components/Landing';
-import type { LandingFilterType } from './router';
+import type { LandingFilterType, ViewerSearch } from './router';
 import { PasswordDialog } from './components/PasswordDialog';
-import { Viewer } from './components/Viewer';
+import { Viewer, type ViewerUrlViewState } from './components/Viewer';
 import {
   EncryptedDocumentError,
   FriendlyLoadError,
@@ -128,6 +128,49 @@ function LoadingDocGlyph({ title }: { readonly title: string }) {
   );
 }
 
+type MutableViewerSearch = { -readonly [K in keyof ViewerSearch]: ViewerSearch[K] };
+
+/** Removes the view-state params (`mode`, `zoom`, `page`, `slide`, `pos`) so a document starts from a clean view. */
+function withoutViewState(prev: ViewerSearch): MutableViewerSearch {
+  return withViewState(prev, {});
+}
+
+/** Sets the view-state params from `state`, deleting any that are absent; other params are kept. */
+function withViewState(prev: ViewerSearch, state: ViewerUrlViewState): MutableViewerSearch {
+  const next: MutableViewerSearch = { ...prev };
+  delete next.mode;
+  delete next.zoom;
+  delete next.page;
+  delete next.slide;
+  delete next.pos;
+  if (state.mode !== undefined) {
+    next.mode = state.mode;
+  }
+  if (state.zoom !== undefined) {
+    next.zoom = state.zoom;
+  }
+  if (state.page !== undefined) {
+    next.page = state.page;
+  }
+  if (state.slide !== undefined) {
+    next.slide = state.slide;
+  }
+  if (state.pos !== undefined) {
+    next.pos = state.pos;
+  }
+  return next;
+}
+
+function sameViewState(state: ViewerUrlViewState, search: ViewerSearch): boolean {
+  return (
+    state.mode === search.mode &&
+    state.zoom === search.zoom &&
+    state.page === search.page &&
+    state.slide === search.slide &&
+    state.pos === search.pos
+  );
+}
+
 function createCoordinator(
   onProgressRef: { readonly current: ((event: ParseProgressEvent) => void) | null },
 ): DocumentLoadCoordinator<DocumentSource> {
@@ -152,12 +195,43 @@ export function App() {
   const progressHandlerRef = useRef<((event: ParseProgressEvent) => void) | null>(null);
   const priorFileInSearchRef = useRef<string | undefined>(search.file);
   const openingLocalFileRef = useRef(false);
+  const searchRef = useRef(search);
+  searchRef.current = search;
+
+  // Visual state from the URL, passed to the Viewer so a deep link restores the same view.
+  const { mode, zoom, page, slide, pos } = search;
+  const initialViewState = useMemo<ViewerUrlViewState>(
+    () => ({
+      ...(mode !== undefined ? { mode } : {}),
+      ...(zoom !== undefined ? { zoom } : {}),
+      ...(page !== undefined ? { page } : {}),
+      ...(slide !== undefined ? { slide } : {}),
+      ...(pos !== undefined ? { pos } : {}),
+    }),
+    [mode, zoom, page, slide, pos],
+  );
+
+  // Mirror live visual state back into the URL with replace, so scrolling and paging never add history entries.
+  const onViewStateChange = useCallback(
+    (nextState: ViewerUrlViewState) => {
+      const current = searchRef.current;
+      if (current.file === undefined || sameViewState(nextState, current)) {
+        return;
+      }
+      navigate({
+        to: '/',
+        replace: true,
+        search: (prev) => withViewState(prev, nextState),
+      });
+    },
+    [navigate],
+  );
 
   const clearFileSearch = useCallback(() => {
     navigate({
       to: '/',
       search: (prev) => {
-        const next = { ...prev };
+        const next = withoutViewState(prev);
         delete next.file;
         return next;
       },
@@ -186,7 +260,7 @@ export function App() {
     (raw: string) => {
       navigate({
         to: '/',
-        search: (prev) => ({ ...prev, file: raw }),
+        search: (prev) => ({ ...withoutViewState(prev), file: raw }),
       });
     },
     [navigate],
@@ -381,6 +455,8 @@ export function App() {
         title={phase.title}
         onClose={closeDocument}
         display={display}
+        initialViewState={initialViewState}
+        onViewStateChange={onViewStateChange}
       />
     );
   }

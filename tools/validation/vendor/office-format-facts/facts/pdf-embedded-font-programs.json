@@ -163,6 +163,18 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "pdf.fontprog.sfntStyleMetadataFallback",
+      "kind": "behavior",
+      "subject": ["/FontFile2", "head.macStyle", "OS/2.usWeightClass", "OS/2.fsSelection"],
+      "value": "subsetted TrueType fonts may omit style suffixes in /BaseFont and omit ForceBold, ItalicAngle, and FontWeight in /FontDescriptor while encoding bold and italic style inside the embedded SFNT /FontFile2 program via head.macStyle (bit 0 = bold, bit 1 = italic) and OS/2 (usWeightClass >= 600, fsSelection bit 0 = italic, bit 5 = bold)",
+      "viewer_relevance": "inspecting embedded SFNT head.macStyle and OS/2 style tables recovers bold/italic weight and slant for fallback font substitution when /BaseFont and /FontDescriptor omit style flags",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.2 Type 1 and TrueType Fonts, §9.8.1 Font Descriptors" },
+        { "spec": "observation", "ref": "ISO/IEC 14496-22 SFNT head table (macStyle bits 0–1) and OS/2 table (usWeightClass, fsSelection)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "pdf.fontprog.viewerChecklist",
       "kind": "invariant",
       "subject": "embedded font program viewer checklist",
@@ -176,6 +188,19 @@
         { "spec": "ISO-32000-1", "ref": "§9.6, §9.7, §9.8, §9.9" }
       ],
       "confidence": "inferred"
+    },
+    {
+      "id": "pdf.fontprog.symbolicTrueTypeEmptyToUnicode",
+      "kind": "producer-behavior",
+      "subject": "Symbolic TrueType subsets (/Flags 4) with no /Encoding, empty /ToUnicode, and minimal 11-table /FontFile2",
+      "value": "macOS Quartz and Excel PDF exporters emit /Subtype /TrueType fonts with /Flags 4 (Symbolic), no /Encoding, and an empty /ToUnicode CMap (codespacerange only, zero bfchar/bfrange entries) whose bytes (e.g. 0x21..0x4F) index glyphs strictly via the embedded /FontFile2 (1,0) format-6 or (3,0) cmap subtable while omitting OS/2, post, and (3,1) Unicode cmap tables",
+      "viewer_relevance": "rendering without loading /FontFile2 displays garbled raw ASCII (e.g. '!\"#' instead of '0%'); web viewers embedding /FontFile2 via @font-face must synthesize (3,1) Unicode cmap, OS/2, and post tables to pass OpenType sanitizers (OTS)",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.6.4 Encodings for TrueType Fonts, §9.9 Embedded Font Programs" },
+        { "spec": "observation", "ref": "pdfjs-tracemonkey.pdf Quartz/Excel symbolic TrueType Calibri subset" },
+        { "spec": "corpus", "ref": "d04-fonts-encoding" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }
