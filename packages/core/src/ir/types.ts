@@ -817,6 +817,8 @@ export interface PdfPathOp {
   readonly blendMode?: string;
   readonly dashArray?: readonly number[];
   readonly ocgId?: string;
+  /** Optional active rectangular clip region [x0, y0, x1, y1] in top-down page points (ISO 32000-1 §8.5.4). */
+  readonly clipRect?: readonly [number, number, number, number];
 }
 
 export interface PdfImagePlacement {

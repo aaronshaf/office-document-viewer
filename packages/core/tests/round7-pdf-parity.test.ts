@@ -1,5 +1,9 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parsePdf, type PdfDocumentIR } from '../src/index.js';
+
+const TEST_DOCS = resolve(import.meta.dirname, '../../../apps/viewer/public/test-documents');
 
 function buildMinimalPdf(objects: Record<number, string>, root = 1): Uint8Array {
   const parts: string[] = ['%PDF-1.4\n'];
@@ -112,5 +116,44 @@ describe('Round 7 PDF parity: font style & clipping (ISO 32000-1)', () => {
       .map((c) => (c.kind === 'text' ? c.text : ''))
       .join('');
     expect(blockText).toBe('ORIG');
+  });
+
+  it('attach clipRect to compound header/footer border fills clipped to horizontal strips (rfc9457 page 4)', () => {
+    const path = resolve(TEST_DOCS, 'rfc9457-problem-details.pdf');
+    expect(existsSync(path)).toBe(true);
+    const doc = parsePdf(new Uint8Array(readFileSync(path))) as PdfDocumentIR;
+    const page = doc.pages[3]!;
+    const clippedGray = page.paths.filter(
+      (p) => p.fill === '#cccccc' && p.clipRect !== undefined,
+    );
+    expect(clippedGray).toHaveLength(2);
+    for (const p of clippedGray) {
+      const [, y0, , y1] = p.clipRect!;
+      expect(y1 - y0).toBeLessThanOrEqual(1);
+      expect(p.d.length).toBeGreaterThan(50);
+    }
+  });
+
+  it('attach clipRect to clipped stroked paths and curves that extend outside the clip region', () => {
+    const stream = [
+      'q',
+      '50 50 200 200 re W n',
+      '0 0 300 300 re S',
+      '40 40 60 40 80 80 100 40 c f',
+      'Q',
+    ].join('\n');
+    const bytes = buildMinimalPdf({
+      1: '<< /Type /Catalog /Pages 2 0 R >>',
+      2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>',
+      4: `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    });
+    const doc = parsePdf(bytes) as PdfDocumentIR;
+    const paths = doc.pages[0]!.paths;
+    expect(paths).toHaveLength(2);
+    expect(paths[0]!.clipRect).toEqual([50, 542, 250, 742]);
+    expect(paths[0]!.stroke).toBeDefined();
+    expect(paths[1]!.clipRect).toEqual([50, 542, 250, 742]);
+    expect(paths[1]!.d).toMatch(/^M.*C/);
   });
 });

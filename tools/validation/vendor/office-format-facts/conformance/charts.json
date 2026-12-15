@@ -19,6 +19,7 @@
     {"id":"chart-auto-title-single-series","input":{"autoTitleDeleted":false,"hasExplicitTx":false,"seriesCount":1,"firstSeriesName":"Revenue"},"expected":{"autoTitle":"Revenue"}},
     {"id":"chart-auto-title-multi-series","input":{"autoTitleDeleted":false,"hasExplicitTx":false,"seriesCount":3,"firstSeriesName":"Q1"},"expected":{"autoTitle":"Chart Title"}},
     {"id":"bar-cluster-2s-gap150-neg27","input":{"barSeriesCount":2,"gapWidthPct":150,"overlapPct":-27},"expected":{"totalUnits":377}},
-    {"id":"bar-cluster-1s-gap150","input":{"barSeriesCount":1,"gapWidthPct":150,"overlapPct":0},"expected":{"totalUnits":250}}
+    {"id":"bar-cluster-1s-gap150","input":{"barSeriesCount":1,"gapWidthPct":150,"overlapPct":0},"expected":{"totalUnits":250}},
+    {"id":"chart-rounded-corners-default-false","input":{"roundedCorners":null},"expected":{"enabled":false}}
   ]
 }

@@ -51,6 +51,20 @@ test.describe('PDF showcase', () => {
     await outline.getByRole('button', { name: '3. Interactive Forms' }).click();
     await expect(page.getByText('Page 3 of 3', { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(stage.locator('#odv-pdf-page-3')).toBeInViewport();
+
+    // Jumping via outline must never programmatically scroll the outer viewer shell or lift the footer bar.
+    const layoutCheck = await page.evaluate(() => {
+      const footer = document.querySelector('footer[aria-label="Document status"]');
+      const viewer = footer?.parentElement ?? null;
+      const rect = footer?.getBoundingClientRect();
+      return {
+        viewerScrollTop: viewer?.scrollTop ?? -1,
+        footerBottom: rect ? Math.round(rect.bottom) : -1,
+        viewportHeight: window.innerHeight,
+      };
+    });
+    expect(layoutCheck.viewerScrollTop).toBe(0);
+    expect(Math.abs(layoutCheck.footerBottom - layoutCheck.viewportHeight)).toBeLessThanOrEqual(1);
   });
 
   test('Reflow mode shows the extracted text and can return to Pages', async ({ page }) => {

@@ -321,6 +321,18 @@
         { "spec": "MS-OI29500", "edition": "current", "ref": "§2.1.1489 w:suppressSpBfAfterPgBrk" }
       ],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.softOverflowEmptyAbsorption",
+      "kind": "behavior",
+      "subject": ["empty w:p", "soft page break"],
+      "value": "when trailing empty paragraphs (no visible runs or drawings, zero w:before and w:after, no w:pageBreakBefore) overflow onto the top of the next page after a soft page break, Word and LibreOffice absorb them at the break rather than starting the new page with blank vertical space",
+      "viewer_relevance": "prevents trailing blank spacer paragraphs at the bottom of a page from pushing the opening heading of the next page downward",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.33 w:spacing" },
+        { "spec": "observation", "ref": "Word and LibreOffice Writer trailing empty paragraph absorption across soft page breaks" }
+      ],
+      "confidence": "observed-in-LibreOffice"
     }
   ]
 }

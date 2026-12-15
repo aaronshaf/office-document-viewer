@@ -1020,13 +1020,13 @@ function parsePageLayout(el: XmlElement, name: string): PageLayoutDef {
 /**
  * Distance from the page edge (inside the page margin) to the body origin taken by a header or footer.
  *
- * Static (`dynamic-spacing` false / unknown content): the whole `fo:min-height` box plus the full spacing gap.
+ * Static (`dynamic-spacing` false): `max(fo:min-height, content) + spacing` (ODF 1.4 Part 3 §17.5, §20.264).
  * Dynamic (`style:dynamic-spacing="true"`): header/footer content grows into its own spacing gap before it
- * pushes the body origin inward, so the spacing shrinks by the content height (ODF 1.4 Part 3 §17.5, §20.264).
+ * pushes the body origin inward, so the spacing shrinks by the content height: `max(minH, C) + max(0, gap - C)`.
  */
 export function headerFooterOffsetPt(heightPt: number, gapPt: number, dynamicSpacing: boolean, contentPt: number | undefined): number {
-  if (!dynamicSpacing || contentPt === undefined) return heightPt + gapPt;
-  const box = Math.max(heightPt, contentPt);
+  const box = contentPt === undefined ? heightPt : Math.max(heightPt, contentPt);
+  if (!dynamicSpacing || contentPt === undefined) return box + gapPt;
   return box + Math.max(0, gapPt - contentPt);
 }
 

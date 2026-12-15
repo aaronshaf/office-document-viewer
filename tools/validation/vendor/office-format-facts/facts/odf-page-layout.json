@@ -198,12 +198,13 @@
       "id": "odf.page.headerFooterDynamicSpacing",
       "kind": "behavior",
       "subject": ["style:header-footer-properties/@style:dynamic-spacing", "fo:min-height", "fo:margin-top"],
-      "value": "when style:dynamic-spacing='true' on style:header-footer-properties, header/footer content grows into its own margin-bottom/margin-top spacing gap before pushing the body origin inward; when false, the full spacing gap is always preserved below fo:min-height (or content height) when computing the body frame origin",
+      "value": "when style:dynamic-spacing='true' on style:header-footer-properties, header/footer content height C absorbs its spacing gap before pushing the body origin inward, yielding effective body offset = margin-top + max(min-height, C) + max(0, gap - C); when false, the full spacing gap is always added: margin-top + max(min-height, C) + gap",
       "viewer_relevance": "determines exact top-of-body Y coordinate when headers grow past fo:min-height in ODT pages",
       "provenance": [
-        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.5 style:header-footer-properties, §20.212 fo:min-height, §20.264 style:dynamic-spacing" }
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.5 style:header-footer-properties, §20.212 fo:min-height, §20.264 style:dynamic-spacing" },
+        { "spec": "LibreOffice-ODF-extensions", "ref": "LibreOffice Writer dynamic-spacing body-origin calculation" }
       ],
-      "confidence": "spec-stated"
+      "confidence": "observed-in-LibreOffice"
     }
   ]
 }

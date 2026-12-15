@@ -290,6 +290,18 @@
         }
       ],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.list.labelFontMetricsLine1",
+      "kind": "behavior",
+      "subject": ["text:list-level-style-number/@text:style-name", "text:outline-level-style/@text:style-name", "style:text-properties"],
+      "value": "a list or outline level's label style (resolved via text:style-name or direct style:text-properties on the level style) participates in the paragraph's line-1 box height during pagination and rendering (for example, a 96 pt chapter number label expands line 1 of the heading)",
+      "viewer_relevance": "ignoring oversized outline/list label font metrics under-estimates chapter heading heights and causes page-count drift on ODT theses",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.34 text:list-level-style-number, §16.37 text:outline-level-style" },
+        { "spec": "LibreOffice-ODF-extensions", "ref": "LibreOffice Writer line-1 height inclusion of chapter/list label font metrics" }
+      ],
+      "confidence": "observed-in-LibreOffice"
     }
   ]
 }

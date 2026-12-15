@@ -15,6 +15,9 @@
     {"id":"section-continuous-no-break","input":{"sectionType":"continuous"},"expected":{"forcesBreak":false}},
     {"id":"wml-space-before-suppressed-soft-break","input":{"isPage1":false,"isSoftBreak":true,"isPageBreakBefore":false,"suppressSpBfAfterPgBrk":false},"expected":{"suppressed":true}},
     {"id":"wml-continuous-margin-only-same-sheet","input":{"continuousPgSzChanged":false},"expected":{"newSheet":false}},
-    {"id":"odf-empty-master-page-no-break","input":{"odfMasterPageName":""},"expected":{"forcesBreak":false}}
+    {"id":"odf-empty-master-page-no-break","input":{"odfMasterPageName":""},"expected":{"forcesBreak":false}},
+    {"id":"odf-header-dynamic-spacing-true","input":{"marginTop":1134,"minHeight":284,"contentHeight":400,"gap":284,"dynamicSpacing":true},"expected":{"bodyOffsetTwips":1534}},
+    {"id":"odf-header-dynamic-spacing-false","input":{"marginTop":1134,"minHeight":284,"contentHeight":400,"gap":284,"dynamicSpacing":false},"expected":{"bodyOffsetTwips":1818}},
+    {"id":"wml-soft-overflow-empty-absorbed","input":{"isSoftBreak":true,"isEmpty":true,"hasSpace":false,"hasPageBreakBefore":false},"expected":{"absorbed":true}}
   ]
 }

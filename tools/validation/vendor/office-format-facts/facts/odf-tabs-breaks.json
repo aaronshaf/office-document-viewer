@@ -70,8 +70,12 @@
       "id": "odf.softPageBreak",
       "kind": "element-type",
       "subject": "text:soft-page-break",
-      "value": "cached pagination marker emitted by writers at natural page breaks; reflowing viewers may ignore it",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.6 text:soft-page-break" }],
+      "value": "cached layout hint emitted by writers at natural page breaks for text extraction and accessibility, NOT a hard page-break directive; treating text:soft-page-break as a forced break over-breaks documents whenever reflow or font metrics differ slightly from the authoring environment",
+      "viewer_relevance": "ignore text:soft-page-break during dynamic pagination to avoid spurious short pages",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.6 text:soft-page-break" },
+        { "spec": "observation", "ref": "LibreOffice Writer ODT reflow counter-evidence against forcing breaks on text:soft-page-break" }
+      ],
       "confidence": "spec-stated"
     },
     {

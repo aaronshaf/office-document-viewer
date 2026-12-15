@@ -270,6 +270,21 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "dml.chart.roundedCornersAndExtentAspect",
+      "kind": "behavior",
+      "subject": ["c:roundedCorners", "wp:extent", "a:ext", "c:title/c:txPr/a:defRPr/@sz"],
+      "value": {
+        "roundedCorners": "c:chartSpace/c:roundedCorners defaults to false (0) when omitted or val='0', giving sharp 90-degree chart/bar corners (rx = 0)",
+        "extent_aspect": "when clamping an embedded chart's wp:extent or a:ext viewBox to fit a container, scale cx and cy uniformly to preserve plot and bar aspect ratio rather than clamping width and height independently",
+        "title_band": "a non-overlay c:title reserves vertical band height proportional to c:title/c:txPr/a:defRPr/@sz (in hundredths of a point, sz / 100 pt) above c:plotArea"
+      },
+      "viewer_relevance": "prevents rounded-corner drift, squashed chart viewBoxes, and chart titles colliding with top plotArea gridlines",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.2.2.160 c:roundedCorners, §21.2.2.210 c:title, §20.4.2.7 wp:extent" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "dml.chart.manualLayout",
       "kind": "content-model",
       "subject": ["c:layout", "c:manualLayout", "c:layoutTarget", "c:xMode", "c:yMode", "c:wMode", "c:hMode"],

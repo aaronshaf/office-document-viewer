@@ -318,6 +318,24 @@ function safeIgnore(id: string, ownerFiles: readonly string[], verifiedBy: reado
 }
 
 export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
+  // --- Campaign 2 (office-format-facts c7270fd): explicit overrides for facts with new Lean vectors ---
+  'odf.page.headerFooterDynamicSpacing': {
+    ownerFiles: [`${ODF}/styles.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/page-layout.json`, T_CONFORMANCE],
+    implementationStatus: 'implemented',
+    notes:
+      'headerFooterOffsetPt implements both static max(minH, C) + gap and dynamic max(minH, C) + max(0, gap - C) matching Lean vectors odf-header-dynamic-spacing-{true,false}.',
+  },
+  'wml.pPr.softOverflowEmptyAbsorption': {
+    ownerFiles: ['packages/paginator/src/paginate.ts'],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/page-layout.json`, T_CONFORMANCE],
+    implementationStatus: 'implemented',
+    notes:
+      'Vector wml-soft-overflow-empty-absorbed checks the Lean predicate against an inline mirror of the private ' +
+      'paginator predicate isOverflowAbsorbableEmptyParagraph; it does not call the paginator directly.',
+  },
   // --- DrawingML charts (OOXML chart parser + SVG renderer) ---
   ...r30(
     [

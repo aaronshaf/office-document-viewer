@@ -143,7 +143,7 @@ function spanColor(
   return paint;
 }
 
-function renderPath(path: PdfPathOp): string | undefined {
+function renderPath(path: PdfPathOp, clipId?: string): string | undefined {
   const d = sanitizeSvgPathD(path.d);
   if (d === undefined) {
     return undefined;
@@ -198,7 +198,18 @@ function renderPath(path: PdfPathOp): string | undefined {
   }
   const blend = mixBlendCss(path.blendMode);
   const style = blend !== undefined ? ` style="mix-blend-mode: ${escapeAttr(blend)}"` : '';
+  if (clipId !== undefined) {
+    attrs.push(`clip-path="url(#${escapeAttr(clipId)})"`);
+  }
   return `<path ${attrs.join(' ')}${style}/>`;
+}
+
+function isValidClipRect(
+  cr: readonly [number, number, number, number] | undefined,
+): cr is readonly [number, number, number, number] {
+  if (cr === undefined || cr.length !== 4) return false;
+  const [x0, y0, x1, y1] = cr;
+  return Number.isFinite(x0) && Number.isFinite(y0) && Number.isFinite(x1) && Number.isFinite(y1) && x1 > x0 && y1 > y0;
 }
 
 function renderSvgLayer(page: PdfPage, visibility: ReadonlyMap<string, boolean>): string {
@@ -206,11 +217,34 @@ function renderSvgLayer(page: PdfPage, visibility: ReadonlyMap<string, boolean>)
   if (paths.length === 0) {
     return '';
   }
-  const inner = paths.map(renderPath).filter((p): p is string => p !== undefined).join('');
+  const clipIdByKey = new Map<string, string>();
+  const defsParts: string[] = [];
+  let clipIndex = 0;
+  for (const p of paths) {
+    if (!isValidClipRect(p.clipRect)) continue;
+    const key = p.clipRect.join(',');
+    if (clipIdByKey.has(key)) continue;
+    const id = `odv-pc-${page.pageNumber}-${clipIndex}`;
+    clipIndex += 1;
+    clipIdByKey.set(key, id);
+    const [x0, y0, x1, y1] = p.clipRect;
+    defsParts.push(
+      `<clipPath id="${escapeAttr(id)}"><rect x="${escapeAttr(String(x0))}" y="${escapeAttr(String(y0))}" width="${escapeAttr(String(x1 - x0))}" height="${escapeAttr(String(y1 - y0))}"/></clipPath>`,
+    );
+  }
+  const inner = paths
+    .map((p) => {
+      const key = isValidClipRect(p.clipRect) ? p.clipRect.join(',') : undefined;
+      const clipId = key !== undefined ? clipIdByKey.get(key) : undefined;
+      return renderPath(p, clipId);
+    })
+    .filter((fragment): fragment is string => fragment !== undefined)
+    .join('');
   if (inner === '') {
     return '';
   }
-  return `<svg class="odv-pdf-svg" viewBox="0 0 ${page.widthPt} ${page.heightPt}" width="${pt(page.widthPt)}" height="${pt(page.heightPt)}" aria-hidden="true">${inner}</svg>`;
+  const defs = defsParts.length > 0 ? `<defs>${defsParts.join('')}</defs>` : '';
+  return `<svg class="odv-pdf-svg" viewBox="0 0 ${page.widthPt} ${page.heightPt}" width="${pt(page.widthPt)}" height="${pt(page.heightPt)}" aria-hidden="true">${defs}${inner}</svg>`;
 }
 
 function renderImagesLayer(

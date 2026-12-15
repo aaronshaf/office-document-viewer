@@ -249,9 +249,12 @@ describe('Round 6 ODF header dynamic spacing', () => {
     </office:document-content>`;
   const marginTopPt = 20 * (72 / 25.4);
 
-  it('keeps the full spacing gap below fo:min-height when dynamic-spacing is false (§20.264)', () => {
+  it('keeps the full spacing gap below max(fo:min-height, content) when dynamic-spacing is false (§20.264)', () => {
     const doc = parseOdt(makeOdt(bodyXml, headerStyles(false, '12pt')));
     expect(doc.sections[0]?.pageSetup.marginsPt.top).toBeCloseTo(marginTopPt + 36 + 32.4, 2);
+    // 40pt header text: 40 * 1.15 = 46pt > 36pt min-height, plus the full 32.4pt gap.
+    const tall = parseOdt(makeOdt(bodyXml, headerStyles(false, '40pt')));
+    expect(tall.sections[0]?.pageSetup.marginsPt.top).toBeCloseTo(marginTopPt + 46 + 32.4, 1);
   });
 
   it('lets small header content consume part of the spacing gap when dynamic-spacing is true', () => {

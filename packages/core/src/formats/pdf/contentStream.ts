@@ -122,6 +122,8 @@ interface MarkedEntry {
   readonly mcid?: number;
 }
 
+const r3 = (n: number): number => Math.round(n * 1000) / 1000;
+
 const f = (n: number): string => {
   const r = Math.round(n * 1000) / 1000;
   return Object.is(r, -0) ? '0' : String(r);
@@ -600,7 +602,11 @@ export class ContentInterpreter {
       }
       const g = this.gs;
       const scale = Math.sqrt(det(g.ctm));
+      let pathClipRect: readonly [number, number, number, number] | undefined;
       if (clip !== undefined && xs.length > 0) {
+        if (clip.x1 <= clip.x0 + 1e-4 || clip.y1 <= clip.y0 + 1e-4) {
+          return;
+        }
         const pad = stroke ? (g.lineWidth * scale) / 2 : 0;
         const minX = Math.min(...xs) - pad;
         const maxX = Math.max(...xs) + pad;
@@ -609,9 +615,11 @@ export class ContentInterpreter {
         if (maxX < clip.x0 - 1e-3 || minX > clip.x1 + 1e-3 || maxY < clip.y0 - 1e-3 || minY > clip.y1 + 1e-3) {
           return;
         }
+        let axisAlignedFillClamped = false;
         if (!hasCurve && fill && !stroke) {
           const rect = isAxisAlignedRect(xs, ys);
           if (rect !== undefined) {
+            axisAlignedFillClamped = true;
             const cx0 = Math.max(rect.x0, clip.x0);
             const cy0 = Math.max(rect.y0, clip.y0);
             const cx1 = Math.min(rect.x1, clip.x1);
@@ -621,6 +629,12 @@ export class ContentInterpreter {
               d = `M${f(cx0)} ${f(cy0)}L${f(cx1)} ${f(cy0)}L${f(cx1)} ${f(cy1)}L${f(cx0)} ${f(cy1)}Z`;
             }
           }
+        }
+        if (
+          !axisAlignedFillClamped
+          && (minX < clip.x0 - 1e-3 || maxX > clip.x1 + 1e-3 || minY < clip.y0 - 1e-3 || maxY > clip.y1 + 1e-3)
+        ) {
+          pathClipRect = [r3(clip.x0), r3(clip.y0), r3(clip.x1), r3(clip.y1)];
         }
       }
       const oc = this.currentOc();
@@ -641,6 +655,7 @@ export class ContentInterpreter {
         ...(stroke && g.CA < 1 ? { strokeOpacity: g.CA } : {}),
         ...(g.bm !== 'Normal' ? { blendMode: g.bm } : {}),
         ...(oc.id !== undefined ? { ocgId: oc.id } : {}),
+        ...(pathClipRect !== undefined ? { clipRect: pathClipRect } : {}),
       };
       this.out.paths.push(op);
     } finally {

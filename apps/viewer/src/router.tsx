@@ -10,7 +10,11 @@ import {
   useParams,
 } from '@tanstack/react-router';
 import type { RouterHistory } from '@tanstack/react-router';
-import { ACADEMIC_SAMPLE_DOCUMENTS, SAMPLE_DOCUMENTS } from './components/Landing';
+import {
+  ACADEMIC_SAMPLE_DOCUMENTS,
+  SAMPLE_DOCUMENTS,
+  STRESS_SAMPLE_DOCUMENTS,
+} from './components/Landing';
 import { App } from './App';
 
 const VIEWER_MODES = ['page-sheet', 'paginated', 'reflow'] as const;
@@ -62,7 +66,11 @@ export function validateViewerSearch(raw: Record<string, unknown>): ViewerSearch
 
 function buildSamplePathById(): ReadonlyMap<string, string> {
   const map = new Map<string, string>();
-  for (const sample of [...ACADEMIC_SAMPLE_DOCUMENTS, ...SAMPLE_DOCUMENTS]) {
+  for (const sample of [
+    ...ACADEMIC_SAMPLE_DOCUMENTS,
+    ...STRESS_SAMPLE_DOCUMENTS,
+    ...SAMPLE_DOCUMENTS,
+  ]) {
     const id = sample.path.split('/').pop();
     if (id !== undefined && id !== '') {
       map.set(id, sample.path);

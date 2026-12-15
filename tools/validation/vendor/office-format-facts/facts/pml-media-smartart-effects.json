@@ -8,12 +8,12 @@
       "subject": "a:blipFill / a:srcRect, a:stretch, a:tile, and image effects",
       "value": {
         "srcRect": "l, t, r, b in 1/1000th percent (100000 = 100%); positive values crop inward, negative values pad outward",
-        "stretch_vs_tile": "a:stretch/a:fillRect stretches the cropped image across the shape; a:tile repeats with tx, ty, sx, sy, flip (none|x|y|xy), and algn",
+        "stretch_vs_tile": "a:stretch/a:fillRect stretches the cropped image non-uniformly to fill the exact target box (preserveAspectRatio='none' / 100% 100%, NOT aspect-preserving cover/slice) on both slide backgrounds (p:bgPr/a:blipFill) and chart backgrounds (c:chartSpace/c:spPr/a:blipFill); a:tile repeats with tx, ty, sx, sy, flip (none|x|y|xy), and algn",
         "color_effects": "a:blip children include a:alphaModFix (amt in 1/1000th % opacity), a:grayscl, a:biLevel (thresh), a:duotone, and a:clrChange (clrFrom -> clrTo)"
       },
-      "viewer_relevance": "cropping percentages apply to the source image dimensions before stretching into the shape's a:xfrm/a:ext bounding box",
+      "viewer_relevance": "cropping percentages apply to the source image dimensions before stretching non-uniformly (100% x 100%) into the target box",
       "provenance": [
-        { "spec": "ECMA-376", "ref": "Part 1 §20.1.8.14 blipFill, §20.1.8.55 srcRect, §20.1.8.58 tile" },
+        { "spec": "ECMA-376", "ref": "Part 1 §20.1.8.14 blipFill, §20.1.8.55 srcRect, §20.1.8.56 stretch, §20.1.8.58 tile" },
         { "spec": "corpus", "ref": "p04-theme-colors-gradients" }
       ],
       "confidence": "spec-stated"

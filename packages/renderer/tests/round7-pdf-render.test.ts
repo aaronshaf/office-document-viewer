@@ -1,6 +1,10 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { PdfDocumentIR, PdfTextSpan } from '@office-document-viewer/core';
+import { parsePdf, type PdfDocumentIR, type PdfTextSpan } from '@office-document-viewer/core';
 import { renderPdfDocumentToHtml } from '../src/pdfHtml.js';
+
+const TEST_DOCS = resolve(import.meta.dirname, '../../../apps/viewer/public/test-documents');
 
 function makeDoc(
   spans: readonly PdfTextSpan[],
@@ -79,5 +83,56 @@ describe('Round 7 PDF renderer parity: font weight, stretch, and fallback stacks
     expect(html).toContain('data-pdf-target-w="6.97"');
     expect(html).toContain('data-pdf-target-w="5.56"');
     expect(html).not.toContain('data-pdf-target-w="27.69"');
+  });
+
+  it('emits SVG clipPath defs and clip-path on compound clipped border paths (rfc9457 page 4)', () => {
+    const path = resolve(TEST_DOCS, 'rfc9457-problem-details.pdf');
+    expect(existsSync(path)).toBe(true);
+    const doc = parsePdf(new Uint8Array(readFileSync(path))) as PdfDocumentIR;
+    const html = renderPdfDocumentToHtml(doc, { mode: 'page-sheet', theme: 'light' }, new Map());
+    const pageChunk = html.split('data-page-number="4"')[1]?.split('data-page-number=')[0] ?? '';
+    expect(pageChunk).toContain('<defs><clipPath id="odv-pc-4-0"');
+    expect(pageChunk).toContain('clip-path="url(#odv-pc-4-0)"');
+    expect((pageChunk.match(/clip-path="url\(#odv-pc-4-/g) ?? []).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('emits clipPath for paths carrying clipRect in IR', () => {
+    const box = { x0: 0, y0: 0, x1: 612, y1: 792 };
+    const doc: PdfDocumentIR = {
+      kind: 'pdf',
+      format: 'pdf',
+      pdfVersion: '1.7',
+      metadata: {},
+      fonts: [],
+      detectedScripts: [],
+      assets: {},
+      diagnostics: [],
+      pages: [
+        {
+          pageNumber: 1,
+          widthPt: 612,
+          heightPt: 792,
+          mediaBox: box,
+          cropBox: box,
+          rotateDeg: 0,
+          userUnit: 1,
+          textSpans: [],
+          paths: [
+            {
+              d: 'M0 0L300 0L300 300L0 300Z',
+              stroke: '#000000',
+              strokeWidthPt: 1,
+              clipRect: [50, 50, 250, 250],
+            },
+          ],
+          images: [],
+          annotations: [],
+          blocks: [],
+        },
+      ],
+    };
+    const html = renderPdfDocumentToHtml(doc, { mode: 'page-sheet', theme: 'light' }, new Map());
+    expect(html).toContain('<defs><clipPath id="odv-pc-1-0"');
+    expect(html).toContain('clip-path="url(#odv-pc-1-0)"');
   });
 });

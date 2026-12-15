@@ -845,6 +845,37 @@ function evaluatePageLayout(input: Record<string, unknown>): unknown {
     return { forcesBreak: name !== '' };
   }
 
+  // Lean `odfHeaderBodyOffsetTwips` (formal/lean/OfficeFormatFacts/PageLayout.lean), ODF 1.4 Part 3 §17.5
+  // style:dynamic-spacing. Dynamic: marginTop + max(minH, C) + max(0, gap - C); static: + full gap.
+  // NOTE: packages/core `headerFooterOffsetPt` (not exported from the package index) returns height + gap
+  // for the static case without the content height, so it diverges from this vector when C > minH.
+  if (
+    'marginTop' in input &&
+    'minHeight' in input &&
+    'contentHeight' in input &&
+    'gap' in input &&
+    'dynamicSpacing' in input
+  ) {
+    const marginTop = Number(input.marginTop);
+    const minHeight = Number(input.minHeight);
+    const contentHeight = Number(input.contentHeight);
+    const gap = Number(input.gap);
+    const boxH = Math.max(minHeight, contentHeight);
+    const effGap = input.dynamicSpacing === true ? Math.max(0, gap - contentHeight) : gap;
+    return { bodyOffsetTwips: marginTop + boxH + effGap };
+  }
+
+  // Lean `absorbsTrailingEmptyAtSoftBreak` (PageLayout.lean), WordprocessingML §17.3.1.33. Mirrors the
+  // private paginator predicate `isOverflowAbsorbableEmptyParagraph` (packages/paginator/src/paginate.ts).
+  if ('isSoftBreak' in input && 'isEmpty' in input && 'hasSpace' in input && 'hasPageBreakBefore' in input) {
+    const absorbed =
+      input.isSoftBreak === true &&
+      input.isEmpty === true &&
+      input.hasSpace !== true &&
+      input.hasPageBreakBefore !== true;
+    return { absorbed };
+  }
+
   throw new Error(`Unhandled page-layout input: ${JSON.stringify(input)}`);
 }
 
@@ -2561,6 +2592,12 @@ function evaluateCharts(input: Record<string, unknown>): unknown {
         ? gapWidthPct
         : seriesCount * 100 - (seriesCount - 1) * overlapPct + gapWidthPct;
     return { totalUnits };
+  }
+
+  // Lean `chartRoundedCornersEnabled` (Charts.lean), ECMA-376 §21.2.2.160 c:roundedCorners: omitted,
+  // null, or false means sharp corners.
+  if ('roundedCorners' in input) {
+    return { enabled: input.roundedCorners === true };
   }
 
   throw new Error(`Unhandled charts input: ${JSON.stringify(input)}`);
