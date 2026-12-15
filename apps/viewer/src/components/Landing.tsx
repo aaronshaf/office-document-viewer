@@ -390,9 +390,11 @@ export function Landing({
 }: LandingProps) {
   const [dragging, setDragging] = useState(false);
   const [address, setAddress] = useState('');
+  const [linkFormOpen, setLinkFormOpen] = useState(false);
   const [localQuery, setLocalQuery] = useState('');
   const [localFilterType, setLocalFilterType] = useState<LandingFilterType | undefined>(undefined);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const addressInputRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const busy = loadingLabel !== null;
 
@@ -664,39 +666,68 @@ export function Landing({
 
           <div className={styles.railDivider} role="separator" />
 
-          <section className={styles.railSection} aria-labelledby="sources-heading">
-            <h2 id="sources-heading" className={styles.railSectionHeading}>
-              Open from link
-            </h2>
-            <form className={styles.railForm} onSubmit={handleAddressSubmit}>
-              <label className="visually-hidden" htmlFor="document-address-input">
-                Document address
-              </label>
-              <input
-                id="document-address-input"
-                className={styles.railInput}
-                type="text"
-                inputMode="url"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="/test-documents/english-en.docx"
-                value={address}
-                onChange={(event) => setAddress(event.currentTarget.value)}
-              />
-              <button
-                type="submit"
-                className={styles.railSubmitButton}
-                disabled={busy || address.trim() === ''}
+          <div className={styles.railSection}>
+            <button
+              type="button"
+              className={styles.railNavItem}
+              aria-expanded={linkFormOpen}
+              aria-controls="landing-link-form"
+              onClick={() => {
+                setLinkFormOpen((open) => {
+                  const next = !open;
+                  if (next) {
+                    requestAnimationFrame(() => addressInputRef.current?.focus());
+                  }
+                  return next;
+                });
+              }}
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 18 18"
+                fill="none"
+                aria-hidden="true"
+                focusable="false"
               >
-                Open address
-              </button>
-            </form>
-          </section>
+                <path
+                  d="M7.5 10.5 10.5 7.5M6.25 8.5 4.75 10a2.5 2.5 0 0 0 3.54 3.54l1.5-1.5M11.75 9.5l1.5-1.5a2.5 2.5 0 0 0-3.54-3.54l-1.5 1.5"
+                  stroke="currentColor"
+                  strokeWidth="1.45"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span className={styles.railNavLabel}>Open from link</span>
+            </button>
+            {linkFormOpen && (
+              <form id="landing-link-form" className={styles.railForm} onSubmit={handleAddressSubmit}>
+                <label className="visually-hidden" htmlFor="document-address-input">
+                  Document address
+                </label>
+                <input
+                  ref={addressInputRef}
+                  id="document-address-input"
+                  className={styles.railInput}
+                  type="text"
+                  inputMode="url"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="/test-documents/english-en.docx"
+                  value={address}
+                  onChange={(event) => setAddress(event.currentTarget.value)}
+                />
+                <button
+                  type="submit"
+                  className={styles.railSubmitButton}
+                  disabled={busy || address.trim() === ''}
+                >
+                  Open
+                </button>
+              </form>
+            )}
+          </div>
 
-          <p className={styles.privacyNote}>
-            Drop any .docx, .odt, .pptx, .odp, or .pdf anywhere on this page. 100% client-side — your
-            files never leave your browser.
-          </p>
+          <p className={styles.privacyNote}>Drop a file anywhere · Local only</p>
         </div>
 
         <section className={styles.landingBrowser} aria-labelledby="landing-heading">

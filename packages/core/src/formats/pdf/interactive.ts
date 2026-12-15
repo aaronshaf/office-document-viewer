@@ -4,6 +4,7 @@
  * (JavaScript, Launch, SubmitForm, ImportData, remote GoTo, non-allow-listed URIs) is never surfaced.
  */
 import type { PdfAnnotation, PdfOutlineItem, PdfRect, PdfSignatureInfo } from '../../ir/types.js';
+import { CMYK, GRAY, RGB, rgbToHex } from './colors.js';
 import { sanitizeHref } from '../../security/sanitize.js';
 import {
   decodePdfTextString,
@@ -18,9 +19,13 @@ import {
   annotFlagSet,
   annotIsPrintable,
   fieldIsReadOnly,
+  FIELD_FLAG_MULTILINE,
+  FIELD_FLAG_PASSWORD,
   isActiveContentAction,
+  isCombField,
   isUnsafePdfAction,
   isValidByteRange,
+  resolveFormQuadding,
   type Matrix,
 } from './specHelpers.js';
 import type { PdfReader } from './xref.js';
@@ -245,6 +250,8 @@ export interface FormFields {
   readonly widgets: Array<[number, PdfDict]>;
   /** Terminal signature fields reachable from the form. */
   readonly signatureFields: PdfDict[];
+  /** `/AcroForm /Q` default quadding. */
+  readonly q?: number;
 }
 
 export function readAcroForm(reader: PdfReader, catalog: PdfDict): FormFields {
@@ -253,6 +260,7 @@ export function readAcroForm(reader: PdfReader, catalog: PdfDict): FormFields {
   const signatureFields: PdfDict[] = [];
   const form = reader.dict(catalog.m.get('AcroForm'));
   if (form === undefined) return { declared, widgets, signatureFields };
+  const formQ = reader.num(form.m.get('Q'));
   const seen = new Set<PdfDict>();
   const walk = (o: PdfObj, depth: number): void => {
     if (declared.size >= MAX_NODES || depth > 32) return;
@@ -271,7 +279,7 @@ export function readAcroForm(reader: PdfReader, catalog: PdfDict): FormFields {
     if (fieldAttrs(reader, d).ft === 'Sig' && (kids === undefined || kids.length === 0 || isWidget)) signatureFields.push(d);
   };
   for (const f of reader.array(form.m.get('Fields')) ?? []) walk(f, 0);
-  return { declared, widgets, signatureFields };
+  return { declared, widgets, signatureFields, ...(formQ !== undefined ? { q: formQ } : {}) };
 }
 
 // ---------------------------------------------------------------- annotations
@@ -284,6 +292,32 @@ export function pageRect(base: Matrix, x0: number, y0: number, x1: number, y1: n
   const ys = pts.map((p) => p[1] as number);
   const r = (n: number): number => Math.round(n * 1000) / 1000;
   return { x0: r(Math.min(...xs)), y0: r(Math.min(...ys)), x1: r(Math.max(...xs)), y1: r(Math.max(...ys)) };
+}
+
+/** First numeric value of `key` on the field / widget or its `/Parent` chain (cycle- and depth-bounded). */
+function inheritedNumber(reader: PdfReader, d: PdfDict, key: string): number | undefined {
+  const seen = new Set<PdfDict>();
+  let cur: PdfDict | undefined = d;
+  for (let i = 0; cur !== undefined && !seen.has(cur) && i < 32; i += 1) {
+    seen.add(cur);
+    if (cur.m.has(key)) return reader.num(cur.m.get(key));
+    cur = reader.dict(cur.m.get('Parent'));
+  }
+  return undefined;
+}
+
+/** Converts an `/MK` colour array (1 = gray, 3 = RGB, 4 = CMYK components) to `#rrggbb`; other lengths yield `undefined` (transparent). */
+function mkColor(reader: PdfReader, mk: PdfDict, key: string): string | undefined {
+  const arr = reader.array(mk.m.get(key));
+  if (arr === undefined) return undefined;
+  const c = reader.numbers(arr);
+  if (c.length !== arr.length) return undefined;
+  switch (c.length) {
+    case 1: return rgbToHex(GRAY.toRgb(c));
+    case 3: return rgbToHex(RGB.toRgb(c));
+    case 4: return rgbToHex(CMYK.toRgb(c));
+    default: return undefined;
+  }
 }
 
 const ANNOT_KINDS: Readonly<Record<string, PdfAnnotation['kind']>> = {
@@ -316,16 +350,38 @@ export function readAnnotation(nav: NavContext, base: Matrix, o: PdfObj, form: F
       if (act.targetPage !== undefined) targetPage ??= act.targetPage;
     }
   }
-  let widget: Pick<PdfAnnotation, 'fieldName' | 'fieldType' | 'fieldValue' | 'readOnly'> = {};
+  let widget: Pick<PdfAnnotation, 'fieldName' | 'fieldType' | 'fieldValue' | 'readOnly' | 'textAlign' | 'borderColor' | 'backgroundColor' | 'maxLen' | 'comb' | 'multiline' | 'password'> = {};
   if (kind === 'widget') {
     const a = fieldAttrs(r, d);
     const fieldType = fieldTypeOf(a);
+    // ISO 32000-1 §12.7.4.2 (pdf.formap.apNormalRolloverDownStates): a radio/checkbox widget's
+    // own `/AS` appearance state identifies whether THIS widget is selected (vs parent `/V`).
+    const ownAs = fieldType === 'radio' || fieldType === 'checkbox' ? r.name(d.m.get('AS')) : undefined;
+    const effectiveValue = ownAs ?? a.value;
     widget = {
       ...(a.name !== undefined ? { fieldName: a.name } : {}),
       ...(fieldType !== undefined ? { fieldType } : {}),
-      ...(a.value !== undefined && fieldType !== 'signature' ? { fieldValue: a.value } : {}),
+      ...(effectiveValue !== undefined && fieldType !== 'signature' ? { fieldValue: effectiveValue } : {}),
       ...(fieldIsReadOnly(a.ff) ? { readOnly: true } : {}),
     };
+    // Appearance metadata is best-effort: malformed `/MK`, `/Q` or `/MaxLen` values are skipped, never fatal.
+    const q = inheritedNumber(r, d, 'Q') ?? form.q;
+    if (q !== undefined) widget = { ...widget, textAlign: resolveFormQuadding(Math.trunc(q)) };
+    const mk = r.dict(d.m.get('MK'));
+    if (mk !== undefined) {
+      const borderColor = mkColor(r, mk, 'BC');
+      const backgroundColor = mkColor(r, mk, 'BG');
+      if (borderColor !== undefined) widget = { ...widget, borderColor };
+      if (backgroundColor !== undefined) widget = { ...widget, backgroundColor };
+    }
+    if (fieldType === 'text') {
+      const rawMax = inheritedNumber(r, d, 'MaxLen');
+      const maxLen = rawMax !== undefined && Number.isFinite(rawMax) && rawMax >= 1 ? Math.trunc(rawMax) : undefined;
+      if (maxLen !== undefined) widget = { ...widget, maxLen };
+      if (isCombField(a.ff, maxLen)) widget = { ...widget, comb: true };
+      if (annotFlagSet(a.ff, FIELD_FLAG_MULTILINE)) widget = { ...widget, multiline: true };
+      if (annotFlagSet(a.ff, FIELD_FLAG_PASSWORD)) widget = { ...widget, password: true };
+    }
     if (isRef(o) && !form.declared.has(o.n)) {
       r.diag.warn('PDF_ORPHAN_WIDGET', 'pdf', 'A widget annotation is not part of the AcroForm field tree');
     }

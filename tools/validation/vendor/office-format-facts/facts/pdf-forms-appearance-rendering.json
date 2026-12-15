@@ -1,0 +1,189 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-forms-appearance-rendering",
+  "facts": [
+    {
+      "id": "pdf.formap.needAppearancesDeprecation",
+      "kind": "behavior",
+      "subject": "/AcroForm /NeedAppearances flag and PDF 2.0 deprecation",
+      "value": "in PDF 1.7, /NeedAppearances true instructs viewers to regenerate widget appearance streams (/AP /N) from field values (/V) and default appearances (/DA); PDF 2.0 deprecates /NeedAppearances and requires writers to supply up-to-date /AP /N streams for every visible widget",
+      "viewer_relevance": "when /AP /N is absent or /NeedAppearances is true, viewers must synthesize widget appearances from /V, /DA, /Q, and /MK or filled form values appear blank",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.2 Interactive Form Dictionary, Table 218" },
+        { "spec": "ISO-32000-2", "ref": "§12.7.3 Interactive form dictionary, Table 224" },
+        { "spec": "corpus", "ref": "d26-forms-appearances" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.formap.apNormalRolloverDownStates",
+      "kind": "content-model",
+      "subject": "Widget /AP (/N, /R, /D) and /AS appearance state selection",
+      "value": {
+        "entries": "/N (normal, required for static rendering), /R (rollover on pointer hover), /D (down while pressed)",
+        "subdictionary": "for multi-state widgets (checkboxes, radio buttons), /N is a dictionary mapping state names (e.g. /Yes, /On, /Off) to Form XObject streams; the widget's /AS entry selects the active state key"
+      },
+      "viewer_relevance": "rendering a checkbox requires indexing /AP /N by /AS (falling back to /V or /Off) rather than expecting /AP /N to be a bare stream",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.5 Appearance Streams, Table 168" },
+        { "spec": "corpus", "ref": "d26-forms-appearances" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.formap.daInheritanceAndAutoSize",
+      "kind": "behavior",
+      "subject": "/DA default appearance string inheritance and 0 Tf auto-sizing",
+      "value": {
+        "inheritance": "a variable-text field inherits /DA from its ancestor field dictionary and finally from /AcroForm /DA if omitted",
+        "zero_tf": "a font size of 0 in /DA (e.g. '/Helv 0 Tf 0 g') means auto-size: the viewer chooses the largest font size that fits the text within the widget /Rect (clamped to a practical range such as 4..12 pt for multiline fields)"
+      },
+      "viewer_relevance": "passing font size 0 literally into canvas/CSS renders invisible zero-height text on auto-sized PDF form fields",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.3.3 Variable Text, Table 222" },
+        { "spec": "corpus", "ref": "d26-forms-appearances" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.formap.quaddingAlignment",
+      "kind": "value-space",
+      "subject": "Field /Q quadding (text alignment) values",
+      "value": {
+        "0": "left-justified (default when omitted)",
+        "1": "centered",
+        "2": "right-justified"
+      },
+      "viewer_relevance": "inherited from parent field or /AcroForm /Q; controls horizontal text placement inside synthesized /Tx and /Ch widget appearances",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.3.3 Variable Text, Table 222" },
+        { "spec": "corpus", "ref": "d26-forms-appearances" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.formap.mkAppearanceCharacteristics",
+      "kind": "attributes",
+      "subject": "Widget /MK appearance characteristics dictionary",
+      "value": {
+        "R": "counter-clockwise rotation in multiples of 90 degrees (default 0)",
+        "BC_and_BG": "border colour (/BC) and background colour (/BG) arrays of length 0 (transparent), 1 (DeviceGray), 3 (DeviceRGB), or 4 (DeviceCMYK)",
+        "captions": "/CA (normal caption), /RC (rollover caption), /AC (alternate/down caption)",
+        "icons_and_TP": "/I, /RI, /IX icon Form XObjects with /IF icon fit and /TP text position (0..6: no icon, no caption, below, above, right, left, overlaid)"
+      },
+      "viewer_relevance": "governs button borders, fills, checkbox ZapfDingbats symbols (/CA '4' = checkmark, '8' = cross), and widget rotation relative to the page",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.19 Widget Annotations, Table 189" },
+        { "spec": "corpus", "ref": "d26-forms-appearances" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.formap.txCombMaxLenAndFlags",
+      "kind": "behavior",
+      "subject": "Text field (/Tx) Comb (bit 25), /MaxLen, Multiline (bit 13), and Password (bit 14)",
+      "value": {
+        "comb": "when Comb (bit 25 = 16777216) is set alongside /MaxLen and Multiline/Password/FileSelect are all clear, the widget width divides into /MaxLen equal-width character cells (cellWidth = width / MaxLen)",
+        "multiline": "bit 13 (4096) enables line wrapping and Enter newlines; clear means single-line vertically centered text",
+        "password": "bit 14 (8192) masks displayed characters with bullets/asterisks without altering /V"
+      },
+      "viewer_relevance": "tax and government forms rely on Comb + /MaxLen to align digits into pre-printed boxes",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.4.3 Text Fields, Table 228 & Table 229" },
+        { "spec": "corpus", "ref": "d26-forms-appearances" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.formap.btnRadioFlagsAndOpt",
+      "kind": "behavior",
+      "subject": "Button (/Btn) radio flags (NoToggleToOff, RadiosInUnison) and /Opt export values",
+      "value": {
+        "NoToggleToOff": "bit 15 (16384): once a radio button in the group is selected, clicking it again cannot deselect it to /Off",
+        "RadiosInUnison": "bit 26 (33554432): radio kids sharing the same on-state name toggle together rather than mutually excluding each other",
+        "Opt": "array of text strings supplying export values for checkboxes/radios when distinct widgets share identical visual labels or non-ASCII values"
+      },
+      "viewer_relevance": "prevents radio groups from getting stuck unselectable or unchecking sibling buttons that share an export value",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.4.2 Button Fields, Table 225 & Table 227" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.formap.choiceOptPairsAndTopIndex",
+      "kind": "content-model",
+      "subject": "Choice field (/Ch) /Opt [export display] pairs, /I indices, and /TI top index",
+      "value": {
+        "Opt": "array whose elements are either plain strings (export == display) or 2-element arrays [exportValue, displayText]",
+        "I_and_TI": "/I lists 0-based sorted selected indices for multi-select list boxes; /TI gives the 0-based index of the first visible scrolled item",
+        "flags": "Combo (bit 18 = 131072) selects dropdown vs scrollable list; Edit (bit 19 = 262144) allows custom typed text; MultiSelect (bit 22 = 2097152) permits multiple selections"
+      },
+      "viewer_relevance": "rendering /Ch widgets must display Opt[i][1] (display text) rather than Opt[i][0] (internal export code)",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.4.4 Choice Fields, Table 230 & Table 231" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.formap.richTextRvAndDs",
+      "kind": "content-model",
+      "subject": "Rich text fields (/RV XHTML string and /DS default style string)",
+      "value": "when RichText (bit 26 = 33554432 on /Tx) is set, /RV holds an XHTML subset string (body, p, span, b, i, a, br) styled by CSS2 subset declarations in /DS (font-family, font-size, font-weight, font-style, color, text-align); /V still stores the plain-text fallback",
+      "viewer_relevance": "sanitizing /RV XHTML before DOM insertion prevents XSS while preserving bold/italic/colour formatting inside rich form fields",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.3.4 Rich Text Strings" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.formap.drDefaultResources",
+      "kind": "content-model",
+      "subject": "/AcroForm /DR default resources dictionary",
+      "value": "provides the /Font (and /ColorSpace, /ExtGState) resource dictionary used when parsing /DA appearance strings across the form (commonly mapping /Helv, /ZaDb, /TiRo, /Cour)",
+      "viewer_relevance": "synthesizing widget appearances fails to resolve /Helv or /ZaDb unless /AcroForm /DR /Font is consulted alongside the widget's own /Resources",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.2 Interactive Form Dictionary, Table 218" },
+        { "spec": "corpus", "ref": "d26-forms-appearances" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.formap.xfaDeprecationAndFallback",
+      "kind": "behavior",
+      "subject": "/AcroForm /XFA XML Forms Architecture and PDF 2.0 deprecation",
+      "value": "PDF 1.5..1.7 allowed /AcroForm /XFA (a stream or [name stream ...] array of XDP/XML packets) to define static or dynamic XML forms; ISO 32000-2 (PDF 2.0) deprecates XFA completely. Dynamic XFA files often contain a single placeholder PDF page warning that an XFA-capable viewer is required",
+      "viewer_relevance": "viewers without an XFA layout engine should detect /AcroForm /XFA and either render static AcroForm /AP fallback pages or surface an explicit XFA notice",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.8 XFA Forms" },
+        { "spec": "ISO-32000-2", "ref": "§12.7.3 Interactive form dictionary (XFA deprecated)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.formap.widgetBBoxTransform",
+      "kind": "behavior",
+      "subject": "Mapping widget /AP Form XObject /BBox and /Matrix into annotation /Rect",
+      "value": "a widget's /AP stream is transformed by its /Matrix to obtain transformed /BBox corners, then scaled and translated so the transformed /BBox fits exactly inside the annotation's /Rect (taking /MK /R rotation into account)",
+      "viewer_relevance": "forgetting the /BBox-to-/Rect affine fit misplaces or clips checkboxes and signature stamps drawn in local [0 0 w h] coordinates",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.5 Appearance Streams (Algorithm: Appearance streams)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.formap.viewerChecklist",
+      "kind": "invariant",
+      "subject": "form appearance rendering viewer checklist",
+      "value": [
+        "select /AP /N by /AS for multi-state widgets and fit /BBox via /Matrix into annotation /Rect",
+        "synthesize appearances from /V, /DA, /DR, /Q, and /MK when /AP /N is missing or /NeedAppearances is true",
+        "compute a positive auto-fit font size whenever /DA specifies 0 Tf",
+        "divide Comb /Tx widgets into /MaxLen equal-width cells and render /Ch Opt[i][1] display strings"
+      ],
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.5.5, §12.7.3, §12.7.4" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

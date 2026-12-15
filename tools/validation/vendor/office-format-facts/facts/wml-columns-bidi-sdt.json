@@ -67,8 +67,10 @@
       "subject": "w:pPr/w:outlineLvl",
       "value": {
         "heading_range": "0..8 (0-based outline levels mapping to heading levels 1..9)",
-        "body_value": 9
+        "body_value": 9,
+        "visual_styling": "purely structural; carries no implicit bold weight or enlarged font size"
       },
+      "viewer_relevance": "HTML viewers mapping w:outlineLvl or Heading1..Heading9 to semantic h1..h6 must reset browser UA heading font-size and font-weight so unbolded 10 pt headings are not inflated into large bold titles",
       "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.20 w:outlineLvl" }],
       "confidence": "spec-stated"
     },

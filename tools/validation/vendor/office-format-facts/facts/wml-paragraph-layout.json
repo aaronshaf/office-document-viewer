@@ -290,6 +290,21 @@
       },
       "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.21 w:compat" }],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.framePrDropCap",
+      "kind": "behavior",
+      "subject": ["w:pPr/w:framePr", "w:framePr/@w:dropCap", "w:framePr/@w:lines"],
+      "value": {
+        "encoding": "a drop cap is encoded as a separate preceding w:p carrying w:framePr with w:dropCap='drop'|'margin', w:lines='N', and w:wrap='around' before the body paragraph",
+        "font_size_rule": "the drop-cap paragraph's own w:rPr/w:sz already specifies the enlarged font size (and often exact w:spacing/@w:line) rather than body size"
+      },
+      "viewer_relevance": "HTML viewers must float the drop-cap frame honoring its explicit w:sz and w:lines directly; applying CSS ::first-letter font-size scaling double-scales the glyph",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.11 w:framePr (CT_FramePr), §17.18.21 ST_DropCap" },
+        { "spec": "observation", "ref": "IEEE Transactions two-column DOCX drop-cap rendering vs LibreOffice Writer" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

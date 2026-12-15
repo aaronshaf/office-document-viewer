@@ -44,6 +44,9 @@ const SMIL_NS = 'urn:oasis:names:tc:opendocument:xmlns:smil-compatible:1.0';
 const ANIM_NS = 'urn:oasis:names:tc:opendocument:xmlns:animation:1.0';
 /** `style:graphic-properties` default stroke width (0.75pt) when none is declared. */
 const DEFAULT_STROKE_PT = 0.75;
+/** ODF `svg:stroke-width="0"` means a hairline (one device pixel); a literal 0pt stroke would be invisible. */
+const HAIRLINE_STROKE_PT = 0.25;
+const visibleStrokePt = (w: number): number => (w > 0 ? w : HAIRLINE_STROKE_PT);
 
 const dr = (el: XmlElement | undefined, name: string): string | undefined => getAttr(el, ODF_NS.draw, name);
 const sv = (el: XmlElement | undefined, name: string): string | undefined => getAttr(el, ODF_NS.svg, name);
@@ -659,7 +662,7 @@ function buildShapeContent(
       ...(fill !== undefined ? { fill } : {}),
       ...(fillGradient !== undefined ? { fillGradient } : {}),
       ...(fillOpacity !== undefined ? { fillOpacity } : {}),
-      ...(stroke !== undefined ? { stroke, strokeWidthPt: strokeWidthPt ?? DEFAULT_STROKE_PT } : {}),
+      ...(stroke !== undefined ? { stroke, strokeWidthPt: visibleStrokePt(strokeWidthPt ?? DEFAULT_STROKE_PT) } : {}),
       ...(strokeDash !== undefined ? { strokeDash } : {}),
       ...(strokeDashArray !== undefined ? { strokeDashArray } : {}),
       ...(strokeLineCap !== undefined ? { strokeLineCap } : {}),
@@ -1115,7 +1118,7 @@ function parseConnectorElement(
   const color = suppressed
     ? undefined
     : applyStrokeOpacity(sanitizeCssColor(gs?.color) ?? '#000000', gs?.strokeOpacity);
-  const widthPt = parseOdfLengthPt(gs?.width) ?? DEFAULT_STROKE_PT;
+  const widthPt = visibleStrokePt(parseOdfLengthPt(gs?.width) ?? DEFAULT_STROKE_PT);
   const cap = gs?.linecap;
   const strokeLineCap: StrokeLineCap | undefined = cap === 'butt' || cap === 'round' || cap === 'square' ? cap : undefined;
   const dashName = gs?.stroke === 'dash' ? gs.dash : undefined;

@@ -1,0 +1,165 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-parser-recovery-resilience",
+  "facts": [
+    {
+      "id": "pdf.parse.headerScan1024Bytes",
+      "kind": "behavior",
+      "subject": "%PDF- header scanning within first 1,024 bytes",
+      "value": "while ISO 32000-1 §7.5.2 places '%PDF-m.n' at byte offset 0, real-world PDFs occasionally carry mail/BOM/spooler junk bytes before the header; viewers scan the first 1,024 bytes for '%PDF-' and shift all xref byte offsets relative to the header start",
+      "viewer_relevance": "strictly checking offset 0 rejects valid-in-Acrobat PDFs with a leading UTF-8 BOM or preamble; shifting xref offsets by headerOffset recovers them cleanly",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.5.2 File Header, Annex H Implementation Notes" },
+        { "spec": "observation", "ref": "pdf.js and Poppler 1024-byte %PDF- header scan" },
+        { "spec": "corpus", "ref": "d01-syntax-xref" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.parse.startxrefScanTail1024",
+      "kind": "behavior",
+      "subject": "startxref / %%EOF scanning within last 1,024 bytes",
+      "value": "viewers search backwards from EOF (at least the last 1,024 bytes) for '%%EOF' and 'startxref' rather than requiring '%%EOF' at the literal final byte, tolerating trailing NUL padding, newlines, or transport wrappers",
+      "viewer_relevance": "avoids failing to open PDFs downloaded from servers that append trailing whitespace or MIME boundaries",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.5.5 File Trailer, Annex H Implementation Notes" },
+        { "spec": "observation", "ref": "pdf.js / Poppler tail-1024 startxref search" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.parse.xrefBruteForceRebuild",
+      "kind": "behavior",
+      "subject": "Xref offset drift and brute-force 'N G obj' table reconstruction",
+      "value": "when startxref points to a corrupted offset or an xref table has shifted byte offsets (e.g. after CRLF/LF mangling), resilient viewers scan the file sequentially for '<objNum> <genNum> obj' definitions and 'trailer' dictionaries to rebuild an in-memory xref map",
+      "viewer_relevance": "recovers damaged PDFs that would otherwise fail with an xref parse error while keeping strict validators able to report the defect",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.5.4 Cross-Reference Table" },
+        { "spec": "observation", "ref": "pdf.js core/xref.js indexObjects recovery pass" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.parse.streamLengthVsEndstream",
+      "kind": "behavior",
+      "subject": "Stream /Length mismatch vs endstream boundary scanning",
+      "value": "the 'stream' keyword must be followed by CRLF (0x0D 0x0A) or LF (0x0A) — never a lone CR; if declared /Length is wrong or points past/before 'endstream', resilient parsers scan for the matching 'endstream' keyword (stripping at most one preceding EOL) before decompressing",
+      "viewer_relevance": "prevents FlateDecode truncation errors caused by off-by-1 or off-by-2 /Length values from buggy PDF generators",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.3.8.1 Stream Objects (General)" },
+        { "spec": "observation", "ref": "pdf.js / Poppler endstream fallback recovery" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.parse.duplicateDictKeys",
+      "kind": "behavior",
+      "subject": "Duplicate keys inside a single PDF dictionary",
+      "value": "ISO 32000 declares multiple entries with the same key in a single dictionary invalid (undefined behavior); in practice, pdf.js and PDFium keep the last value (overwrite) while some older parsers kept the first, creating a known security/differential risk in signatures and filters",
+      "viewer_relevance": "parsers should flag duplicate dictionary keys in strict mode and adopt a deterministic policy (typically last-wins) in tolerant viewer mode",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.3.7 Dictionary Objects" },
+        { "spec": "ISO-32000-2", "ref": "§7.3.7 Dictionary objects" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.parse.contentsArrayWhitespaceBoundary",
+      "kind": "behavior",
+      "subject": "Page /Contents array stream concatenation and implicit whitespace",
+      "value": "when a page's /Contents entry is an array of stream references, the streams are logically concatenated in array order as if separated by a single whitespace byte (0x20), so a token ending at the final byte of stream[i] never merges with a token starting at byte 0 of stream[i+1]",
+      "viewer_relevance": "concatenating /Contents streams without inserting a separator byte fuses adjacent numbers or operators (e.g. '10' + 'Tf' -> '10Tf')",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects (/Contents)" },
+        { "spec": "corpus", "ref": "d02-pages-boxes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.parse.qQStackImbalanceAndDepth",
+      "kind": "behavior",
+      "subject": "Graphics state q/Q stack imbalance and PDF 2.0 nesting-limit removal",
+      "value": "ISO 32000-1 Annex C noted a historic 28-level q/Q nesting limit, which ISO 32000-2 removes (requiring dynamic stack growth); an unmatched Q on an empty stack is ignored (clamped at depth 0), and unclosed q states at end-of-stream are unwound automatically when exiting a page or Form XObject",
+      "viewer_relevance": "fixed-size 28-element graphics stacks crash on modern browser/Illustrator PDFs that nest 50+ clipping/transform scopes",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.2 Graphics State Stack, Annex C Architectural Limits" },
+        { "spec": "ISO-32000-2", "ref": "§8.4.2 Graphics state stack (Annex C removed)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.parse.inlineImageEiDisambiguation",
+      "kind": "behavior",
+      "subject": "Inline image BI ... ID <binary> EI terminator disambiguation",
+      "value": "because inline image streams have no /Length key and raw binary image bytes can accidentally contain the 2-byte sequence 'EI' (0x45 0x49), viewers locate the true 'EI' terminator by requiring preceding whitespace, following whitespace/delimiter, and lookahead verifying valid ASCII content-stream tokens (or matching expected uncompressed/decoded byte count)",
+      "viewer_relevance": "naive indexOf('EI') truncates inline images containing 'EI' bytes mid-payload and corrupts the rest of the page stream",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.9.7 Inline Images" },
+        { "spec": "observation", "ref": "pdf.js core/parser.js findInlineImageEnd heuristic" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.parse.unclosedBtEtRecovery",
+      "kind": "behavior",
+      "subject": "Nested or unclosed BT ... ET text object recovery",
+      "value": "ISO 32000 forbids nested BT operators and non-text-state operators inside BT ... ET; tolerant viewers flush pending text state if a second BT arrives before ET and implicitly close an unclosed BT at end-of-stream or before a Q/Do boundary",
+      "viewer_relevance": "prevents a single malformed BT without ET from swallowing all subsequent vector graphics on the page",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.4.1 Text Objects, Figure 9" },
+        { "spec": "observation", "ref": "pdf.js / Poppler unclosed BT recovery" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.parse.resourcesInheritanceUpPagesTree",
+      "kind": "behavior",
+      "subject": "Page /Resources inheritance from ancestor /Pages nodes",
+      "value": "when a /Page dictionary omits /Resources (or omits a subdictionary? no — inheritance is at the whole /Resources dictionary level, not per-entry merge), the viewer walks /Parent up the /Pages tree to find the nearest inheritable /Resources dictionary",
+      "viewer_relevance": "treating missing /Page /Resources as an empty dictionary drops every font and XObject in PDFs that place shared /Resources on the root /Pages node",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.4 Inheritance of Page Attributes, Table 30" },
+        { "spec": "corpus", "ref": "d02-pages-boxes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.parse.circularObjectCycleGuard",
+      "kind": "invariant",
+      "subject": "Circular indirect reference cycle breaking (/Pages, /Form Do, /StructTreeRoot, /Outlines)",
+      "value": "malformed or adversarial PDFs can form cycles in /Pages /Kids, recursive Form XObject Do invocations, /Outlines /Next chains, or /StructTreeRoot /K children; viewers must maintain a visited (objNum, genNum) set during traversal and abort/skip any back-edge",
+      "viewer_relevance": "prevents infinite recursion, stack overflow, and denial-of-service freezes on crafted PDFs",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3 Page Tree, §8.10 Form XObjects" },
+        { "spec": "observation", "ref": "visited-set cycle guards in pdf.js, Poppler, and PDFium" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.parse.indirectLengthAndDanglingNull",
+      "kind": "behavior",
+      "subject": "Indirect /Length resolution and dangling indirect references -> null",
+      "value": "a stream's /Length may itself be an indirect reference (e.g. '/Length 12 0 R') written after the stream; any indirect reference pointing to a free, out-of-range, or non-existent object number evaluates strictly to the PDF null object (not a fatal parse error)",
+      "viewer_relevance": "treating a dangling '999 0 R' as null matches ISO 32000 §7.3.10 and avoids aborting rendering on harmless orphaned references",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.3.10 Indirect Objects, §7.3.8.1 Stream Objects" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.parse.viewerChecklist",
+      "kind": "invariant",
+      "subject": "parser recovery and resilience viewer checklist",
+      "value": [
+        "scan first 1024 bytes for %PDF- (shifting xref offsets) and last 1024 bytes for startxref/%%EOF",
+        "insert implicit whitespace between concatenated /Contents array streams and support dynamic q/Q stack depth",
+        "disambiguate inline image EI with whitespace and token lookahead rather than raw byte search",
+        "resolve dangling indirect references to null and guard all tree/XObject traversals with a visited-object set"
+      ],
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§7.3, §7.5, §7.7.3, §8.4.2, §8.9.7" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -20,7 +20,7 @@ import {
   type PdfStream,
 } from './lexer.js';
 import type { OcgState } from './ocg.js';
-import { classifyTjAdjustment, isValidBlendMode, lineCapName, lineJoinName, multiplyMatrix, type Matrix } from './specHelpers.js';
+import { classifyTjAdjustment, isDelimitedInlineImageEi, isValidBlendMode, lineCapName, lineJoinName, multiplyMatrix, type Matrix } from './specHelpers.js';
 import type { PdfReader } from './xref.js';
 
 export const MAX_FORM_DEPTH = 16;
@@ -790,8 +790,9 @@ export class ContentInterpreter {
       if (at < 0) break;
       const before = bytes[at - 1];
       const after = bytes[at + 2];
-      const wsBefore = at === start || before === 0x20 || before === 0x0a || before === 0x0d || before === 0x09;
-      const wsAfter = after === undefined || after === 0x20 || after === 0x0a || after === 0x0d || after === 0x09 || after === 0x51 || after === 0x71;
+      // `EI` must be preceded by whitespace and followed by whitespace / a delimiter / end of data; an abutting `Q`/`q` is tolerated.
+      const wsBefore = at === start || isDelimitedInlineImageEi(before, 0x20);
+      const wsAfter = isDelimitedInlineImageEi(0x20, after) || after === 0x51 || after === 0x71;
       if (wsBefore && wsAfter) {
         end = at;
         break;

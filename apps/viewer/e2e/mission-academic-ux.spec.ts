@@ -42,7 +42,7 @@ async function openDocument(page: Page, file: string): Promise<Locator> {
 }
 
 async function openInspector(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Inspector', exact: true }).click();
+  await page.getByTestId('inspector-trigger').click();
   await expect(page.getByTestId('integrity-badge')).toBeVisible();
 }
 
@@ -129,7 +129,10 @@ test.describe('Wave C academic UX', () => {
     page,
   }) => {
     const stage = await openDocument(page, 'bme-engineering-thesis.docx');
-    await page.getByRole('button', { name: 'Paginated', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Pages', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await expect(stage.locator('.odv-mode-paginated .odv-page').first()).toBeVisible({
       timeout: 15_000,
     });

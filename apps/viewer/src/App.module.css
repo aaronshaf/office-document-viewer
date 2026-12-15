@@ -285,21 +285,16 @@
 }
 
 .railSection {
-  padding: 2px 8px 4px;
-}
-
-.railSectionHeading {
-  margin: 0 0 8px;
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--color-text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .railForm {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding: 2px 6px 4px 12px;
 }
 
 .railInput {
@@ -380,11 +375,10 @@
 }
 
 .privacyNote {
-  margin: 4px 6px 0;
+  margin: 2px 0 0 14px;
   color: var(--color-text-muted);
   font-size: 0.75rem;
   line-height: 1.4;
-  text-wrap: pretty;
 }
 
 /* Tactile sheet dropzone on a calm surface. */
@@ -933,16 +927,16 @@
 .toolbarPrimary {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 8px 16px 4px 12px;
+  gap: 8px;
+  min-height: 52px;
+  padding: 6px 16px 4px 14px;
   min-width: 0;
 }
 
 .toolbarPrimaryActions {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-left: auto;
   flex: none;
 }
@@ -952,10 +946,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 6px;
-  margin: 4px 16px 6px;
-  padding: 2px 12px;
-  min-height: 40px;
+  gap: 4px 4px;
+  margin: 2px 16px 6px;
+  padding: 2px 10px;
+  min-height: 36px;
   border: 0;
   border-radius: 1.25rem;
   background: var(--color-surface-muted);
@@ -1053,11 +1047,12 @@
   border: 1px solid var(--color-border-strong);
 }
 
-/* Two-line identity: regular-weight title over a compact text menu strip. */
+/* Two-line identity: medium-weight title over a quiet text menu strip. */
 .toolbarTitleStack {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  gap: 1px;
   flex: 0 1 auto;
   min-width: 0;
 }
@@ -1065,7 +1060,7 @@
 .toolbarTitleRow {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -1074,22 +1069,13 @@
   min-width: 96px;
   margin: 0;
   color: var(--color-text);
-  font-size: 1.125rem;
-  font-weight: 400;
+  font-size: 1rem;
+  font-weight: 500;
   line-height: 1.25;
-  letter-spacing: 0;
+  letter-spacing: -0.014em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.toolbarLocalBadge {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  color: var(--color-text-muted);
-  opacity: 0.8;
-  cursor: default;
 }
 
 .toolbarMenuBar {
@@ -1101,22 +1087,23 @@
 
 .toolbarMenuTrigger {
   user-select: none;
-  padding: 2px 7px;
+  padding: 1px 7px;
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--color-text);
+  color: var(--color-text-muted);
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 400;
-  line-height: 1.4;
+  line-height: 1.45;
   cursor: pointer;
-  transition: background-color 100ms ease;
+  transition: background-color 100ms ease, color 100ms ease;
 }
 
 .toolbarMenuTrigger:hover,
 .toolbarMenuTrigger[aria-expanded='true'] {
   background: var(--color-surface-muted);
+  color: var(--color-text);
 }
 
 .toolbarMenuTrigger[aria-expanded='true'] {
@@ -1204,10 +1191,10 @@
 
 .toolbarDivider {
   width: 1px;
-  height: 18px;
-  margin: 0 2px;
+  height: 16px;
+  margin: 0 4px;
   background: var(--color-border-strong);
-  opacity: 0.55;
+  opacity: 0.35;
   flex: none;
 }
 
@@ -1240,6 +1227,15 @@
 .notesTrigger:hover {
   background: var(--color-surface-muted);
   color: var(--color-text);
+}
+
+.notesTrigger[aria-pressed='true'] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-ink);
+}
+
+.notesTrigger[aria-pressed='true']:hover {
+  background: color-mix(in srgb, var(--color-accent-soft) 84%, var(--color-text) 6%);
 }
 
 .notesTriggerDot {
@@ -1282,35 +1278,38 @@
 
 /* Compact flat 100% readout chip. */
 .toolbarZoom .zoomReadout {
-  min-width: 46px;
+  min-width: 44px;
+  min-height: 26px;
   padding: 2px 6px;
-  border: 1px solid color-mix(in srgb, var(--color-border-strong) 65%, transparent);
-  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--color-border-strong) 42%, transparent);
+  border-radius: 5px;
   background: transparent;
 }
 
-/* Calm hairline-outlined Display pill. */
+/* Quiet borderless Display ghost pill matching the row-1 rhythm. */
 .toolbar .displayTrigger {
-  min-height: 38px;
-  padding: 0 18px;
-  border-color: color-mix(in srgb, var(--color-border-strong) 80%, transparent);
+  min-height: 36px;
+  height: 36px;
+  padding: 0 14px;
+  border-color: transparent;
   background: transparent;
   color: var(--color-text);
   font-size: 0.875rem;
+  font-weight: 450;
 }
 
 .toolbar .displayTrigger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
-  border-color: var(--color-accent);
+  background: var(--color-surface-muted);
+  border-color: transparent;
 }
 
 /* Signature soft-blue Inspector pill with a verified/advisory indicator dot. */
 .toolbar .inspectorTrigger,
 .toolbar .inspectorTrigger[aria-pressed='true'] {
-  min-height: 38px;
-  height: 38px;
-  padding: 0 18px;
-  gap: 8px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 16px;
+  gap: 7px;
   border-radius: 9999px;
   border-color: transparent;
   background: var(--color-pill-verified);
@@ -2078,9 +2077,17 @@
   --odv-surface-bg: transparent;
 }
 
+/* Comfortable centered reading column by default in Reader mode instead of spanning the full monitor. */
+.workspace[data-render-mode='reflow'] .stage {
+  width: min(760px, 100%);
+  max-width: 100%;
+  border-radius: 6px;
+}
+
 .stage:global(.odv-mode-reflow),
 .stage :global(.odv-mode-reflow) {
   max-width: 100%;
+  padding: 36px 48px 56px;
   box-sizing: border-box;
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -2267,8 +2274,9 @@
 }
 
 /* Reflow reading width: a ~68ch measure for long-form academic reading. */
+.workspace[data-render-mode='reflow'] .stage[data-reading-width='focused'],
 .stage[data-reading-width='focused'] {
-  width: 68ch;
+  width: min(68ch, 100%);
   max-width: 100%;
 }
 
@@ -4561,6 +4569,7 @@ button[data-integrity-grade='degraded'] .integrityDot {
     min-width: 0;
   }
 
+  .workspace[data-render-mode='reflow'] .stage,
   .stage:global(.odv-mode-reflow),
   .stage:has(:global(.odv-mode-reflow)) {
     width: 100%;
@@ -5297,14 +5306,15 @@ button[data-integrity-grade='degraded'] .integrityDot {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
-  padding: 28px 16px 40px;
+  justify-content: center;
+  gap: 12px;
+  padding: 40px 16px;
 }
 
 .loadingStatus {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   font-size: 0.875rem;
   color: var(--color-text-muted);
 }
@@ -5312,45 +5322,4 @@ button[data-integrity-grade='degraded'] .integrityDot {
 .loadingDetail {
   font-size: 0.8125rem;
   opacity: 0.85;
-}
-
-.loadingSheet {
-  width: min(100%, 720px);
-  min-height: 460px;
-  padding: 40px 48px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.loadingLineWide,
-.loadingLineMed,
-.loadingLineFull,
-.loadingLineShort {
-  height: 12px;
-  border-radius: 4px;
-  background: var(--color-surface-muted);
-}
-
-.loadingLineWide {
-  width: 58%;
-  height: 18px;
-  margin-bottom: 8px;
-}
-
-.loadingLineMed {
-  width: 42%;
-  margin-bottom: 12px;
-}
-
-.loadingLineFull {
-  width: 100%;
-}
-
-.loadingLineShort {
-  width: 72%;
 }

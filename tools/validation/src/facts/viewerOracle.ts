@@ -13,6 +13,7 @@ import {
   clampAutofitFontScale,
   clampBorderEighths,
   clampPresentationOutlineLevel,
+  computeCombCellPt,
   connectorEndpointsValid,
   dmlAngleToDeg,
   dmlFixedPercentToRatio,
@@ -21,11 +22,16 @@ import {
   filterCustomShowSlides,
   halfPointsToPt,
   hasArrowMarker,
+  hasPdfXBoxConflict,
+  isAutoFontSizeDa,
   isCfbfEncryptedContainer,
+  isDelimitedInlineImageEi,
   isHeaderFooterEnabled,
   isMacroEnabledContentType,
+  isPdfA1Permitted,
   isSlideHidden,
   isValidPartName,
+  isValidSubsetPrefix,
   lookupSlideCommentAuthor,
   MCE_NS,
   normalizeEntryName,
@@ -55,6 +61,7 @@ import {
   resolveFmtSchemeFill,
   resolveFormCheckbox,
   resolveFormDropdown,
+  resolveFormQuadding,
   resolveFormTextValue,
   resolveLineWidthEmu,
   resolveOdfCheckboxState,
@@ -121,6 +128,7 @@ export const SUITE_FILES = [
   'opc.json',
   'page-layout.json',
   'paragraph-layout.json',
+  'pdf-archival-and-forms.json',
   'pdf-color-producers.json',
   'pdf-crypto-filters.json',
   'pdf-doc-formatting.json',
@@ -3930,6 +3938,42 @@ function evaluatePdfShadingComposition(input: Record<string, unknown>): unknown 
   throw new Error(`Unhandled pdf-shading-composition input: ${JSON.stringify(input)}`);
 }
 
+function evaluatePdfArchivalAndForms(input: Record<string, unknown>): unknown {
+  if ('hasEncrypt' in input && 'hasTransparency' in input && 'filterName' in input) {
+    return {
+      permitted: isPdfA1Permitted(
+        Boolean(input.hasEncrypt),
+        Boolean(input.hasTransparency),
+        String(input.filterName),
+      ),
+    };
+  }
+  if ('hasTrimBox' in input && 'hasArtBox' in input) {
+    return {
+      conflict: hasPdfXBoxConflict(Boolean(input.hasTrimBox), Boolean(input.hasArtBox)),
+    };
+  }
+  if ('baseFont' in input) {
+    return { valid: isValidSubsetPrefix(String(input.baseFont)) };
+  }
+  if ('q' in input) {
+    return { align: resolveFormQuadding(Number(input.q)) };
+  }
+  if ('rectWidthPts' in input && 'maxLen' in input) {
+    const cellMilli = computeCombCellPt(Number(input.rectWidthPts) * 1000, Number(input.maxLen));
+    return { cellMilliPt: cellMilli === undefined ? 0 : Math.floor(cellMilli) };
+  }
+  if ('tfSizeMilliPt' in input) {
+    return { autoSize: isAutoFontSizeDa(Number(input.tfSizeMilliPt)) };
+  }
+  if ('prevIsWhitespace' in input && 'nextIsWhitespaceOrDelim' in input) {
+    const prevByte = Boolean(input.prevIsWhitespace) ? 0x20 : 0x41;
+    const nextByte = Boolean(input.nextIsWhitespaceOrDelim) ? 0x20 : 0x41;
+    return { valid: isDelimitedInlineImageEi(prevByte, nextByte) };
+  }
+  throw new Error(`Unhandled pdf-archival-and-forms input: ${JSON.stringify(input)}`);
+}
+
 const PPACTION_JUMP_TO_ODF: Readonly<Record<string, string>> = {
   nextslide: 'next-page',
   previousslide: 'previous-page',
@@ -4037,6 +4081,8 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluatePageLayout(input);
       case 'paragraph-layout':
         return evaluateParagraphLayout(input);
+      case 'pdf-archival-and-forms':
+        return evaluatePdfArchivalAndForms(input);
       case 'pdf-color-producers':
         return evaluatePdfColorProducers(input);
       case 'pdf-crypto-filters':

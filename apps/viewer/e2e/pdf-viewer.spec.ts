@@ -29,7 +29,7 @@ test.describe('PDF showcase', () => {
 
   test('opens with verified integrity, three pages and readable text', async ({ page }) => {
     const stage = await openShowcase(page);
-    await expect(page.getByRole('button', { name: 'Inspector', exact: true })).toHaveAttribute(
+    await expect(page.getByTestId('inspector-trigger')).toHaveAttribute(
       'data-integrity-grade',
       'verified',
     );
@@ -37,6 +37,8 @@ test.describe('PDF showcase', () => {
     await expect(stage.locator('#odv-pdf-page-3')).toBeAttached();
     await expect(stage).toContainText('Document Structure');
     await expect(page.getByText('Page 1 of 3', { exact: true })).toBeVisible();
+    // Desktop viewport has room for actual size: default to 100%, never upscale beyond 100%.
+    await expect(page.getByRole('group', { name: 'Zoom' }).getByText('100%', { exact: true })).toBeVisible();
   });
 
   test('Outline lists bookmarks and jumps to the target page', async ({ page }) => {
@@ -62,11 +64,11 @@ test.describe('PDF showcase', () => {
     // Light banner ink (#ffffff / pale blue) is stripped in light Reflow mode so the title stays readable.
     const titleColor = await stage.getByText('ISO 32000 PDF Showcase').first().evaluate((el) => getComputedStyle(el).color);
     expect(titleColor).not.toBe('rgb(255, 255, 255)');
-    // Inspector button remains completely inside the viewport (toolbar never overflows when Reflow is active).
-    const inspectorBox = await page.getByRole('button', { name: 'Inspector', exact: true }).boundingBox();
+    // Display button remains completely inside the viewport (toolbar never overflows when Reflow is active).
+    const displayBox = await page.getByTestId('display-menu-button').boundingBox();
     const vpWidth = page.viewportSize()?.width ?? 1280;
-    expect(inspectorBox).not.toBeNull();
-    expect((inspectorBox!.x + inspectorBox!.width)).toBeLessThanOrEqual(vpWidth);
+    expect(displayBox).not.toBeNull();
+    expect(displayBox!.x + displayBox!.width).toBeLessThanOrEqual(vpWidth);
 
     // PDFs expose a clean two-mode switcher: Pages | Reflow (no redundant Page-Sheet / Paginated).
     await expect(layout.getByRole('button', { name: 'Page-Sheet' })).toHaveCount(0);
@@ -87,7 +89,9 @@ test.describe('PDF showcase', () => {
     page,
   }) => {
     await openShowcase(page);
-    await page.getByRole('button', { name: 'Inspector', exact: true }).click();
+    // Open Inspector via View menu (and confirm it is no longer a prominent top-right header pill).
+    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await page.getByRole('menuitemcheckbox', { name: /Document inspector/ }).click();
     await expect(page.getByTestId('integrity-badge')).toBeVisible();
 
     await expect(page.getByText('PDF 1.7 · fixed-page')).toBeVisible();
@@ -103,7 +107,7 @@ test.describe('PDF showcase', () => {
 
   test('has no critical or serious axe violations', async ({ page }) => {
     await openShowcase(page);
-    await page.getByRole('button', { name: 'Inspector', exact: true }).click();
+    await page.getByTestId('inspector-trigger').click();
     await expect(page.getByTestId('integrity-badge')).toBeVisible();
     await page.evaluate(() =>
       Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
@@ -135,7 +139,7 @@ test.describe('PDF showcase', () => {
       await expect(stage).toHaveAttribute('data-doc-loaded', 'true', { timeout: 45_000 });
       await expect(stage).toContainText(item.text);
       await expect(stage.locator(`#odv-pdf-page-${item.pages}`)).toBeAttached();
-      await expect(page.getByRole('button', { name: 'Inspector', exact: true })).toHaveAttribute(
+      await expect(page.getByTestId('inspector-trigger')).toHaveAttribute(
         'data-integrity-grade',
         item.grade,
       );
@@ -214,10 +218,13 @@ test.describe('PDF showcase', () => {
       await selectSpans(page, 0, 4);
       await page.getByTestId('highlight-amber').click();
       await expect.poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber'))).toBe(true);
-      const sidebar = page.getByRole('complementary', { name: 'Document outline' });
-      await expect(sidebar.getByRole('tab', { name: /^Notes \(1\)$/ })).toBeVisible();
-      await sidebar.getByRole('tab', { name: /^Notes/ }).click();
-      await expect(page.getByTestId('annotations-list').locator('li')).toHaveCount(1);
+      const notesTrigger = page.getByTestId('notes-trigger');
+      await expect(notesTrigger).toBeVisible();
+      await expect(notesTrigger).toHaveAttribute('aria-label', 'Comments and notes (1)');
+      await notesTrigger.click();
+      const commentsPanel = page.getByRole('complementary', { name: 'Comments and notes' });
+      await expect(commentsPanel).toBeVisible();
+      await expect(commentsPanel.getByTestId('annotations-list').locator('li')).toHaveCount(1);
       await page.reload();
       await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
         timeout: 45_000,
@@ -271,7 +278,7 @@ test.describe('PDF showcase', () => {
         const r1 = first.getBoundingClientRect();
         const r2 = shortEnd.getBoundingClientRect();
         return {
-          startX: r1.left + 40,
+          startX: r1.left + 20,
           startY: r1.top + r1.height * 0.5,
           gapY: r1.bottom + 3,
           endX: r2.right + 80,

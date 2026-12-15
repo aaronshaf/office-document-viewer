@@ -297,3 +297,73 @@ export function classifyTjAdjustment(tjAdj: number, spaceWidth: number): PdfTjRe
   if (gap * 2 < spaceWidth * 3) return 'wordSpace';
   return 'tabularJump';
 }
+
+// ---------------------------------------------------------------- archival profiles, subset fonts, form appearance
+
+const PDFA1_FORBIDDEN_FILTERS: ReadonlySet<string> = new Set(['LZWDecode', 'JBIG2Decode', 'JPXDecode']);
+
+/** Archival profile level 1: no encryption, no transparency, and none of the LZW / JBIG2 / JPX stream filters. */
+export function isPdfA1Permitted(hasEncrypt: boolean, hasTransparency: boolean, filterName: string): boolean {
+  return !hasEncrypt && !hasTransparency && !PDFA1_FORBIDDEN_FILTERS.has(filterName);
+}
+
+/** Print-exchange profile: a page must not declare both `/TrimBox` and `/ArtBox`. */
+export function hasPdfXBoxConflict(hasTrimBox: boolean, hasArtBox: boolean): boolean {
+  return hasTrimBox && hasArtBox;
+}
+
+/** §9.6.4 subset tag: exactly six ASCII uppercase letters, `+`, then a non-empty font name. */
+export function isValidSubsetPrefix(baseFont: string): boolean {
+  return /^[A-Z]{6}\+.+$/s.test(baseFont);
+}
+
+export type PdfFormQuadding = 'left' | 'center' | 'right';
+
+/** §12.7.3.3 `/Q`: 1 = centered, 2 = right-justified, anything else (including absent) = left. */
+export function resolveFormQuadding(q: number | undefined): PdfFormQuadding {
+  return q === 1 ? 'center' : q === 2 ? 'right' : 'left';
+}
+
+/** §12.7.4.3 comb cell width in pt: `rectWidth / maxLen`; `undefined` when either input is not positive. */
+export function computeCombCellPt(rectWidthPt: number, maxLen: number): number | undefined {
+  return rectWidthPt > 0 && maxLen > 0 ? rectWidthPt / maxLen : undefined;
+}
+
+/** §12.7.3.3: a `0 Tf` in `/DA` requests automatic font sizing. */
+export function isAutoFontSizeDa(tfSizePt: number): boolean {
+  return tfSizePt === 0;
+}
+
+function isPdfWhitespaceByte(c: number): boolean {
+  return c === 0 || c === 9 || c === 10 || c === 12 || c === 13 || c === 32;
+}
+
+function isPdfDelimiterByte(c: number): boolean {
+  return c === 0x28 || c === 0x29 || c === 0x3c || c === 0x3e || c === 0x5b || c === 0x5d || c === 0x7b || c === 0x7d || c === 0x2f || c === 0x25;
+}
+
+/**
+ * §8.9.7 inline image `EI` terminator: preceded by whitespace and followed by whitespace, a delimiter, or the end of
+ * the data (`nextByte` undefined). A missing `prevByte` (start of data) is never a valid terminator.
+ */
+export function isDelimitedInlineImageEi(prevByte: number | undefined, nextByte: number | undefined): boolean {
+  if (prevByte === undefined || !isPdfWhitespaceByte(prevByte)) return false;
+  return nextByte === undefined || isPdfWhitespaceByte(nextByte) || isPdfDelimiterByte(nextByte);
+}
+
+/** Form field flag bits (`/Ff`, 1-indexed). */
+export const FIELD_FLAG_MULTILINE = 13;
+export const FIELD_FLAG_PASSWORD = 14;
+export const FIELD_FLAG_FILE_SELECT = 21;
+export const FIELD_FLAG_COMB = 25;
+
+/** Comb layout applies only to text fields with Comb set, a positive `/MaxLen`, and Multiline / Password / FileSelect clear. */
+export function isCombField(ff: number, maxLen: number | undefined): boolean {
+  return (
+    maxLen !== undefined && maxLen > 0 &&
+    annotFlagSet(ff, FIELD_FLAG_COMB) &&
+    !annotFlagSet(ff, FIELD_FLAG_MULTILINE) &&
+    !annotFlagSet(ff, FIELD_FLAG_PASSWORD) &&
+    !annotFlagSet(ff, FIELD_FLAG_FILE_SELECT)
+  );
+}

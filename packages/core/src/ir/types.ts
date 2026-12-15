@@ -813,6 +813,20 @@ export interface PdfAnnotation {
   readonly fieldType?: 'text' | 'checkbox' | 'radio' | 'choice' | 'signature' | 'button';
   readonly fieldValue?: string;
   readonly readOnly?: boolean;
+  /** Text alignment from the inherited `/Q` (widget → `/Parent` → `/AcroForm`); only set for widgets. */
+  readonly textAlign?: 'left' | 'center' | 'right';
+  /** `/MK /BC` border colour as `#rrggbb` (gray, RGB or CMYK components). */
+  readonly borderColor?: string;
+  /** `/MK /BG` background colour as `#rrggbb` (gray, RGB or CMYK components). */
+  readonly backgroundColor?: string;
+  /** Inherited `/MaxLen` when a positive integer. */
+  readonly maxLen?: number;
+  /** Comb text field: Comb flag set, `/MaxLen` > 0, and Multiline / Password / FileSelect clear. */
+  readonly comb?: boolean;
+  /** Text field `/Ff` Multiline flag. */
+  readonly multiline?: boolean;
+  /** Text field `/Ff` Password flag. */
+  readonly password?: boolean;
 }
 
 export interface PdfOutlineItem {

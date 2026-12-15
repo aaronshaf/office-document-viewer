@@ -1,0 +1,15 @@
+{
+  "suite": "pdf-archival-and-forms",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"pdfa1-flate-permitted","input":{"hasEncrypt":false,"hasTransparency":false,"filterName":"FlateDecode"},"expected":{"permitted":true}},
+    {"id":"pdfa1-lzw-forbidden","input":{"hasEncrypt":false,"hasTransparency":false,"filterName":"LZWDecode"},"expected":{"permitted":false}},
+    {"id":"pdfx-trim-and-art-conflict","input":{"hasTrimBox":true,"hasArtBox":true},"expected":{"conflict":true}},
+    {"id":"subset-prefix-valid-6-upper","input":{"baseFont":"ABCDEF+Helvetica"},"expected":{"valid":true}},
+    {"id":"subset-prefix-invalid-lowercase","input":{"baseFont":"Abcdef+Helvetica"},"expected":{"valid":false}},
+    {"id":"form-quadding-1-center","input":{"q":1},"expected":{"align":"center"}},
+    {"id":"comb-100pt-5-cells","input":{"rectWidthPts":100,"maxLen":5},"expected":{"cellMilliPt":20000}},
+    {"id":"da-0-tf-auto-size","input":{"tfSizeMilliPt":0},"expected":{"autoSize":true}},
+    {"id":"inline-image-ei-delimited","input":{"prevIsWhitespace":true,"nextIsWhitespaceOrDelim":true},"expected":{"valid":true}}
+  ]
+}

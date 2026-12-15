@@ -169,9 +169,11 @@
       "id": "wml.default.size",
       "kind": "default",
       "subject": "w:docDefaults/w:rPrDefault",
-      "value": "run size falls back to docDefaults, then to an application default",
+      "value": "run size falls back through styles to w:docDefaults/w:rPrDefault/w:rPr/w:sz, and when w:sz is omitted even there, defaults to 20 half-points (10 pt) in both Microsoft Word and LibreOffice Writer",
+      "viewer_relevance": "defaulting omitted w:sz to 11 pt or 12 pt instead of 10 pt (20 half-points) inflates templates such as IEEE Transactions that omit w:sz in docDefaults and Normal",
       "provenance": [
         { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.38 w:sz, §17.7.5.5 w:rPrDefault" },
+        { "spec": "MS-OI29500", "edition": "current", "ref": "§2.1.119 Part 1 §17.3.2.38 sz (Font Size)" },
         { "spec": "corpus", "ref": "t04-sizes" }
       ],
       "confidence": "observed-in-LibreOffice"

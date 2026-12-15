@@ -38,8 +38,8 @@ describe('facts compliance ledger', () => {
   it('verifies cleanly against the vendored snapshot', () => {
     expect(report.errors).toEqual([]);
     expect(report.ok).toBe(true);
-    expect(report.totalFactSets).toBe(97);
-    expect(report.totalFacts).toBeGreaterThanOrEqual(1275);
+    expect(report.totalFactSets).toBe(101);
+    expect(report.totalFacts).toBeGreaterThanOrEqual(1328);
     expect(report.mappedFacts).toBe(report.totalFacts);
     expect(report.unmappedFactIds).toEqual([]);
     expect(report.staleFactIds).toEqual([]);

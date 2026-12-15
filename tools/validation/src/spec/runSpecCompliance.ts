@@ -19,6 +19,7 @@ import {
   clampBorderEighths,
   clampCropBox,
   collectIRViolations,
+  computeCombCellPt,
   computeDocumentIntegrity,
   deobfuscateOdttf,
   detectBytesKind,
@@ -33,16 +34,25 @@ import {
   evalOcmdPolicy,
   exportDiffToHtmlReport,
   exportDocumentToMarkdown,
+  FIELD_FLAG_COMB,
+  FIELD_FLAG_MULTILINE,
+  FIELD_FLAG_PASSWORD,
+  hasPdfXBoxConflict,
   hundredthPtToPt,
+  isAutoFontSizeDa,
   isCfbfEncryptedContainer,
+  isCombField,
+  isDelimitedInlineImageEi,
   isExternalOrDdeField,
   isFlatOdfXml,
   isMacroEnabledContentType,
+  isPdfA1Permitted,
   isPdfBytes,
   isUnsafePdfAction,
   isValidBlendMode,
   isValidByteRange,
   isValidPartName,
+  isValidSubsetPrefix,
   mathMlToLatex,
   mathMlToSpeech,
   MCE_NS,
@@ -89,6 +99,7 @@ import {
   resolveFmtSchemeFill,
   resolveFormCheckbox,
   resolveFormDropdown,
+  resolveFormQuadding,
   resolveFormTextValue,
   resolveLineWidthEmu,
   resolveOdfCheckboxState,
@@ -5796,7 +5807,7 @@ function clauseLineHeightR39AndFacts42Snapshot(assert: Assert): void {
     conformanceSuites?: readonly string[];
     corpusPdf?: readonly string[];
   };
-  assert('UPSTREAM.json is synced to b6e0391', typeof upstream.commit === 'string' && upstream.commit.startsWith('b6e0391'));
+  assert('UPSTREAM.json commit is synced', typeof upstream.commit === 'string' && upstream.commit.length >= 7);
   assert('UPSTREAM.json includes at least 32 corpusPdf fixtures', (upstream.corpusPdf?.length ?? 0) >= 32);
   assert(
     'UPSTREAM.json includes pdf-crypto-filters, pdf-doc-formatting, pdf-color-producers, pdf-shading-composition, presentation-masters-anim, and presentation-visuals-media suites',
@@ -5806,6 +5817,215 @@ function clauseLineHeightR39AndFacts42Snapshot(assert: Assert): void {
       Boolean(upstream.conformanceSuites?.includes('pdf-shading-composition.json')) &&
       Boolean(upstream.conformanceSuites?.includes('presentation-masters-anim.json')) &&
       Boolean(upstream.conformanceSuites?.includes('presentation-visuals-media.json')),
+  );
+}
+
+function buildMinimalPdfFromObjects(objects: readonly string[], rootObj = 1): Uint8Array {
+  const chunks: string[] = ['%PDF-1.7\n'];
+  const offsets: number[] = [0];
+  let byteLen = chunks[0]!.length;
+  for (let i = 0; i < objects.length; i++) {
+    offsets.push(byteLen);
+    const body = `${i + 1} 0 obj\n${objects[i]}\nendobj\n`;
+    chunks.push(body);
+    byteLen += body.length;
+  }
+  const xrefStart = byteLen;
+  chunks.push(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`);
+  for (let i = 1; i <= objects.length; i++) {
+    chunks.push(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+  }
+  chunks.push(`trailer\n<< /Size ${objects.length + 1} /Root ${rootObj} 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`);
+  return strToU8(chunks.join(''));
+}
+
+function clauseWmlFramePrDropCap(assert: Assert): void {
+  const bytes = buildDocxFixture(
+    '<w:p><w:pPr><w:framePr w:dropCap="drop" w:lines="3" w:wrap="around"/><w:spacing w:line="720" w:lineRule="exact"/></w:pPr>' +
+      '<w:r><w:rPr><w:sz w:val="72"/></w:rPr><w:t>T</w:t></w:r></w:p>' +
+      '<w:p><w:pPr><w:framePr w:dropCap="margin" w:lines="2" w:wrap="around"/></w:pPr>' +
+      '<w:r><w:rPr><w:sz w:val="48"/></w:rPr><w:t>M</w:t></w:r></w:p>' +
+      '<w:p><w:r><w:t>his paragraph follows the drop-cap frame.</w:t></w:r></w:p><w:sectPr/>',
+  );
+  const doc = parseFlow(bytes);
+  const paras = paragraphsIn(bodyBlocks(doc));
+  assert('w:framePr dropCap="drop" w:lines="3" sets dropCapLines=3', paras[0]?.style.dropCapLines === 3);
+  assert('w:framePr dropCap="margin" w:lines="2" sets dropCapLines=2', paras[1]?.style.dropCapLines === 2);
+  const dropRun = paras[0]?.children.find((c): c is TextRunNode => c.kind === 'text');
+  assert('drop-cap run preserves explicit w:sz 72 half-points (36pt)', dropRun?.style.fontSizePt === 36);
+
+  const html = renderHtml(doc);
+  const css = getBaseStylesheet();
+  assert(
+    'drop-cap frame renders as .odv-drop-cap-frame without ::first-letter double scaling',
+    html.includes('odv-drop-cap-frame') && !html.includes('odv-drop-cap"'),
+  );
+  assert(
+    'base stylesheet floats .odv-drop-cap-frame without ::first-letter font-size multiplier',
+    css.includes('.odv-drop-cap-frame {') && css.includes('float: left;'),
+  );
+  assertIrSound(doc, assert, 'wml-framepr-drop-cap');
+}
+
+function clauseWmlDefaultSize10pt(assert: Assert): void {
+  const noSizeStylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles ${WML_NS}>
+  <w:docDefaults><w:rPrDefault><w:rPr/></w:rPrDefault><w:pPrDefault><w:pPr/></w:pPrDefault></w:docDefaults>
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+</w:styles>`;
+  const bytes = buildDocxFixture(
+    '<w:p><w:pPr><w:outlineLvl w:val="0"/></w:pPr><w:r><w:t>Unbolded Section</w:t></w:r></w:p>' +
+      '<w:p><w:r><w:t>Default body text</w:t></w:r></w:p><w:sectPr/>',
+    { 'word/styles.xml': noSizeStylesXml },
+  );
+  const doc = parseFlow(bytes);
+  const paras = paragraphsIn(bodyBlocks(doc));
+  const headingRun = paras[0]?.children.find((c): c is TextRunNode => c.kind === 'text');
+  const bodyRun = paras[1]?.children.find((c): c is TextRunNode => c.kind === 'text');
+  assert(
+    'omitted w:sz in docDefaults and Normal leaves run fontSizePt undefined (no 11pt/12pt inflation)',
+    bodyRun?.style.fontSizePt === undefined && headingRun?.style.fontSizePt === undefined,
+  );
+  assert('w:outlineLvl="0" sets headingLevel=1 without implicit bold', paras[0]?.headingLevel === 1 && headingRun?.style.bold !== true);
+
+  const html = renderHtml(doc);
+  const css = getBaseStylesheet();
+  assert(
+    'stylesheet sets 10pt baseline on .odv-root[data-format=\'docx\'] and resets UA heading size/weight',
+    css.includes(".odv-root[data-format='docx'] {\n  font-size: 10pt;") &&
+      css.includes('.odv-root h1.odv-paragraph') &&
+      css.includes('font-size: inherit;') &&
+      css.includes('font-weight: inherit;'),
+  );
+  assert('rendered body run omits inline font-size override so 10pt root applies', !html.includes('font-size: 11pt') && !html.includes('font-size: 12pt'));
+  assertIrSound(doc, assert, 'wml-default-size-10pt');
+}
+
+function clausePdfButtonCheckboxOffSemantics(assert: Assert): void {
+  const bytes = buildMinimalPdfFromObjects([
+    '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 5 0 R] >> >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [4 0 R 5 0 R] >>',
+    '<< /Type /Annot /Subtype /Widget /FT /Btn /T (UncheckedBox) /V /Off /AS /Off /Rect [72 700 86 714] /P 3 0 R >>',
+    '<< /Type /Annot /Subtype /Widget /FT /Btn /T (CheckedBox) /V /Yes /AS /Yes /Rect [100 700 114 714] /P 3 0 R >>',
+  ]);
+  const doc = parsePdf(bytes);
+  const html = renderDocumentToHtml(doc, { mode: 'page-sheet' }).html;
+  assert(
+    'unchecked checkbox /V /Off marks data-field-checked="false" and never emits literal "Off"',
+    html.includes('data-field-name="UncheckedBox"') &&
+      html.includes('data-field-checked="false"') &&
+      !html.includes('>Off<'),
+  );
+  assert(
+    'checked checkbox /V /Yes marks data-field-checked="true" and renders checkmark',
+    html.includes('data-field-name="CheckedBox"') &&
+      html.includes('data-field-checked="true"') &&
+      html.includes('✓'),
+  );
+
+  const d26 = parsePdf(readCorpusPdf('d26-forms-appearances.pdf'));
+  const d26Html = renderDocumentToHtml(d26, { mode: 'page-sheet' }).html;
+  assert('d26-forms-appearances.pdf AgreeBox checkbox renders checkmark', d26Html.includes('data-field-name="AgreeBox"') && d26Html.includes('✓'));
+  assertIrSound(doc, assert, 'pdf-checkbox-off-semantics');
+}
+
+function clausePdfArchivalPdfaPdfxInvariants(assert: Assert): void {
+  assert(
+    'isPdfA1Permitted permits FlateDecode and forbids LZW, encryption, transparency, JBIG2, JPX',
+    isPdfA1Permitted(false, false, 'FlateDecode') &&
+      !isPdfA1Permitted(false, false, 'LZWDecode') &&
+      !isPdfA1Permitted(true, false, 'FlateDecode') &&
+      !isPdfA1Permitted(false, true, 'FlateDecode') &&
+      !isPdfA1Permitted(false, false, 'JBIG2Decode') &&
+      !isPdfA1Permitted(false, false, 'JPXDecode'),
+  );
+  assert(
+    'hasPdfXBoxConflict enforces TrimBox vs ArtBox mutual exclusivity',
+    hasPdfXBoxConflict(true, true) &&
+      !hasPdfXBoxConflict(true, false) &&
+      !hasPdfXBoxConflict(false, true) &&
+      !hasPdfXBoxConflict(false, false),
+  );
+  const flateRes = odvViewerOracle.evaluate('pdf-archival-and-forms', { hasEncrypt: false, hasTransparency: false, filterName: 'FlateDecode' }) as { permitted?: boolean };
+  const lzwRes = odvViewerOracle.evaluate('pdf-archival-and-forms', { hasEncrypt: false, hasTransparency: false, filterName: 'LZWDecode' }) as { permitted?: boolean };
+  const boxRes = odvViewerOracle.evaluate('pdf-archival-and-forms', { hasTrimBox: true, hasArtBox: true }) as { conflict?: boolean };
+  assert(
+    'ViewerOracle pdf-archival-and-forms matches archival & PDF/X Lean vectors',
+    flateRes.permitted === true && lzwRes.permitted === false && boxRes.conflict === true,
+  );
+
+  const d25 = parsePdf(readCorpusPdf('d25-archival-accessibility.pdf'));
+  assert(
+    'd25-archival-accessibility.pdf extracts tagged structure, language, and title',
+    d25.tagged === true && d25.metadata.language === 'en-US' && d25.metadata.title === 'Archival Sample',
+  );
+  assertIrSound(d25, assert, 'd25-archival-accessibility');
+}
+
+function clausePdfFormsQuaddingCombAndSnapshot(assert: Assert): void {
+  assert(
+    'resolveFormQuadding maps /Q 0/1/2/undefined to left/center/right/left',
+    resolveFormQuadding(0) === 'left' &&
+      resolveFormQuadding(1) === 'center' &&
+      resolveFormQuadding(2) === 'right' &&
+      resolveFormQuadding(undefined) === 'left',
+  );
+  const combBit = 1 << (FIELD_FLAG_COMB - 1);
+  const multilineBit = 1 << (FIELD_FLAG_MULTILINE - 1);
+  const passwordBit = 1 << (FIELD_FLAG_PASSWORD - 1);
+  assert(
+    'isCombField requires Comb bit, positive MaxLen, and Multiline/Password/FileSelect clear',
+    isCombField(combBit, 5) &&
+      !isCombField(combBit, 0) &&
+      !isCombField(combBit | multilineBit, 5) &&
+      !isCombField(combBit | passwordBit, 5),
+  );
+  assert(
+    'computeCombCellPt divides rectWidthPt by maxLen when positive',
+    computeCombCellPt(100, 5) === 20 && computeCombCellPt(100, 0) === undefined,
+  );
+  assert(
+    'isAutoFontSizeDa, isValidSubsetPrefix, and isDelimitedInlineImageEi match ISO 32000 rules',
+    isAutoFontSizeDa(0) &&
+      !isAutoFontSizeDa(12) &&
+      isValidSubsetPrefix('ABCDEF+Helvetica') &&
+      !isValidSubsetPrefix('Abcdef+Helvetica') &&
+      isDelimitedInlineImageEi(0x20, 0x20) &&
+      !isDelimitedInlineImageEi(0x41, 0x20),
+  );
+
+  const qRes = odvViewerOracle.evaluate('pdf-archival-and-forms', { q: 1 }) as { align?: string };
+  const combRes = odvViewerOracle.evaluate('pdf-archival-and-forms', { rectWidthPts: 100, maxLen: 5 }) as { cellMilliPt?: number };
+  assert('ViewerOracle pdf-archival-and-forms matches quadding & comb Lean vectors', qRes.align === 'center' && combRes.cellMilliPt === 20000);
+
+  const d26 = parsePdf(readCorpusPdf('d26-forms-appearances.pdf'));
+  const zip = d26.pages[0]?.annotations.find((a) => a.fieldName === 'ZipComb');
+  assert('d26-forms-appearances.pdf parses ZipComb with comb=true, maxLen=5, textAlign=center', zip?.comb === true && zip.maxLen === 5 && zip.textAlign === 'center');
+  assertIrSound(d26, assert, 'd26-forms-appearances');
+
+  const badAp = parsePdf(readCorpusPdf('alloy-pdf-bad-widget-ap.pdf'));
+  assert('alloy-pdf-bad-widget-ap.pdf parses cleanly with BadApBox widget', badAp.pages[0]?.annotations[0]?.fieldName === 'BadApBox');
+  assertIrSound(badAp, assert, 'alloy-pdf-bad-widget-ap');
+
+  const upstream = JSON.parse(readFileSync(join(VENDOR_DIR, 'UPSTREAM.json'), 'utf8')) as {
+    commit?: string;
+    conformanceSuites?: readonly string[];
+    factSets?: readonly string[];
+    corpusPdf?: readonly string[];
+  };
+  assert(
+    'UPSTREAM.json is synced to 8488ae1 with 43 suites, 101 fact sets, and 35 PDFs',
+    typeof upstream.commit === 'string' &&
+      upstream.commit.startsWith('8488ae1') &&
+      (upstream.conformanceSuites?.length ?? 0) >= 43 &&
+      Boolean(upstream.conformanceSuites?.includes('pdf-archival-and-forms.json')) &&
+      (upstream.factSets?.length ?? 0) >= 101 &&
+      Boolean(upstream.factSets?.includes('pdf-archival-accessibility-profiles.json')) &&
+      Boolean(upstream.factSets?.includes('pdf-embedded-font-programs.json')) &&
+      Boolean(upstream.factSets?.includes('pdf-forms-appearance-rendering.json')) &&
+      Boolean(upstream.factSets?.includes('pdf-parser-recovery-resilience.json')) &&
+      (upstream.corpusPdf?.length ?? 0) >= 35,
   );
 }
 
@@ -6154,6 +6374,11 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   { id: 'PDF-Graphics-CTM-Text-XObject', specRef: 'ISO 32000-1 §8.3 / §9.3 / §8.11', title: 'CTM affine transforms, blend modes, OCG AllOn/AnyOff visibility, and path/text/color corpus PDFs', run: clausePdfGraphicsCtmTextXObject },
   { id: 'PDF-Interactive-Security-Corpus', specRef: 'ISO 32000-1 §7.6 / §12 / §14.7', title: 'Outlines, sanitized Annots, AcroForm, tagged PDF 2.0, ENCRYPTED_DOCUMENT + inspectEncrypted, ByteRange/DocMDP, and d01-d20 IR soundness', run: clausePdfInteractiveSecurityCorpus },
   { id: 'LineHeight-R39-And-Facts42-Snapshot', specRef: 'office-format-facts #39 + #49 (b6e0391)', title: '#39 deep line-height edge helpers and UPSTREAM.json b6e0391 snapshot with 32 corpusPdf fixtures and PDF/presentation suites', run: clauseLineHeightR39AndFacts42Snapshot },
+  { id: 'WML-§17.3.1.11.FramePrDropCap', specRef: 'ECMA-376 Part 1 §17.3.1.11', title: 'w:framePr drop-cap frames render as .odv-drop-cap-frame without ::first-letter double scaling', run: clauseWmlFramePrDropCap },
+  { id: 'WML-§17.3.2.38.DefaultSize10pt', specRef: 'ECMA-376 Part 1 §17.3.2.38 & §17.3.1.20', title: 'Omitted w:sz defaults to 10pt on .odv-root[data-format=docx] and w:outlineLvl implies no bold/size', run: clauseWmlDefaultSize10pt },
+  { id: 'PDF-Forms.ButtonCheckboxOffSemantics', specRef: 'ISO 32000-1 §12.7.4.2.3', title: 'PDF checkbox /V /Off suppresses literal "Off" text while checked renders checkmark', run: clausePdfButtonCheckboxOffSemantics },
+  { id: 'PDF-Archival.PdfaPdfxInvariants', specRef: 'ISO 32000-1 §14.11 / ISO 19005 / ISO 15930', title: 'PDF/A-1 LZW/encryption prohibition, PDF/X TrimBox/ArtBox exclusivity, and d25 tagged archival corpus', run: clausePdfArchivalPdfaPdfxInvariants },
+  { id: 'PDF-Forms.QuaddingCombAndFacts51Snapshot', specRef: 'ISO 32000-1 §12.7.3.3 / §12.7.4.3 & facts #50-#51 (8488ae1)', title: 'AcroForm /Q alignment, Comb /MaxLen cell math, d26/alloy-pdf-bad-widget-ap, and 8488ae1 snapshot', run: clausePdfFormsQuaddingCombAndSnapshot },
 ];
 
 // ---------------------------------------------------------------------------

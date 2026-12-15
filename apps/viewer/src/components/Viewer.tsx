@@ -188,7 +188,7 @@ const XREF_PREVIEW_MAX_HEIGHT_PX = 120;
 const XREF_OPEN_DELAY_MS = 150;
 const XREF_SNIPPET_MAX = 220;
 
-type SidebarTab = 'outline' | 'notes' | 'index';
+type SidebarTab = 'outline' | 'index';
 
 interface AcademicIndexItem {
   readonly id: string;
@@ -899,8 +899,12 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const [mobileFindOpen, setMobileFindOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Phones default to single-column Reflow so documents are immediately readable without pinching.
-  const [mode, setMode] = useState<RenderMode>(() => (isMobileViewport() ? 'reflow' : 'page-sheet'));
+  const pagesMode: RenderMode = isPdf ? 'page-sheet' : 'paginated';
+  // Phones default to single-column Reader so documents are immediately readable without pinching;
+  // desktop defaults to real Pages (paginated for flow docs, fixed pages for PDFs).
+  const [mode, setMode] = useState<RenderMode>(() =>
+    isMobileViewport() ? 'reflow' : doc.kind === 'pdf' ? 'page-sheet' : 'paginated',
+  );
   const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
   const [displayMenuPlacement, setDisplayMenuPlacement] = useState<{
     readonly top: number;
@@ -930,6 +934,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   // On phones the outline is a full-width overlay, so start with the document visible instead.
   const [outlineOpen, setOutlineOpen] = useState(() => !isMobileViewport());
   const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const notesTriggerRef = useRef<HTMLButtonElement>(null);
   // Two-line document header: collapsible for extra reading room, with a quiet text menu strip.
   const [headerCollapsed, setHeaderCollapsed] = useState(false);
   const [notesFilter, setNotesFilter] = useState<NotesFilter>('all');
@@ -1047,15 +1053,12 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       : Object.keys(flowDoc.footnotes).length + Object.keys(flowDoc.comments ?? {}).length;
   const totalNotesCount = sidebarNotesCount + readerAnnotations.length;
   const academicIndexCount = academicIndex.length;
-  // Reader annotations make the Notes tab available on every flow document.
-  const showFlowSidebarTabs = flowDoc !== null || isPdf;
+  const supportsNotesPanel = flowDoc !== null || isPdf;
+  // Only show the left-rail tab strip when the document also has an academic index.
+  const showFlowSidebarTabs = supportsNotesPanel && academicIndexCount > 0;
   const availableTabs = useMemo((): SidebarTab[] => {
-    return [
-      'outline',
-      ...(showFlowSidebarTabs ? (['notes'] as const) : []),
-      ...(academicIndexCount > 0 ? (['index'] as const) : []),
-    ];
-  }, [showFlowSidebarTabs, academicIndexCount]);
+    return ['outline', ...(academicIndexCount > 0 ? (['index'] as const) : [])];
+  }, [academicIndexCount]);
   const commentThreads = useMemo(() => groupCommentThreads(flowDoc?.comments), [flowDoc]);
   const hasFootnoteEntries =
     flowDoc !== null &&
@@ -1108,7 +1111,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
 
   useEffect(() => {
     const mobile = isMobileViewport();
-    setMode(mobile ? 'reflow' : 'page-sheet');
+    setMode(mobile ? 'reflow' : doc.kind === 'pdf' ? 'page-sheet' : 'paginated');
     setFitToWidth(doc.kind === 'presentation' || doc.kind === 'pdf');
     setManualZoom(DEFAULT_ZOOM);
     setRevisionMode('final');
@@ -1124,6 +1127,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     setMathPopover(null);
     setMathCopyStatus('');
     setSidebarTab('outline');
+    setCommentsOpen(false);
     pendingCommentJumpRef.current = null;
     academicIndexTargetsRef.current = new Map();
     setAcademicIndex([]);
@@ -1367,7 +1371,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             : DOCUMENT_FIT_RESERVE_PX;
       const slackPx = isMobileFit && doc.kind !== 'presentation' ? MOBILE_DOCUMENT_FIT_EXTRA_PX : 0;
       const raw = Math.floor(((workspaceWidth - reservePx - slackPx) / targetWidthPx) * 100);
-      setFitZoom(Math.max(28, Math.min(150, raw)));
+      // Shrink to fit narrow viewports, but default to 100% when there is room rather than upscaling.
+      setFitZoom(Math.max(28, Math.min(DEFAULT_ZOOM, raw)));
     };
 
     updateFitZoom();
@@ -2394,8 +2399,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     setDraftColor('amber');
     setDraftNote('');
     setEditingAnnotationId(null);
-    setOutlineOpen(true);
-    setSidebarTab('notes');
+    openNotesPanel();
     window.getSelection()?.removeAllRanges();
   }
 
@@ -2403,7 +2407,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     setDraftAnchor(null);
     setDraftNote('');
     requestAnimationFrame(() => {
-      sidebarTabRefs.current.notes?.focus();
+      notesTriggerRef.current?.focus();
     });
   }
 
@@ -3207,7 +3211,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
 
         if (event.key === 'i' || event.key === 'I') {
           event.preventDefault();
-          setInspectorOpen((open) => !open);
+          toggleInspectorPanel();
           return;
         }
 
@@ -3219,15 +3223,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           }
           if (event.key === '1') {
             event.preventDefault();
-            setMode('page-sheet');
+            setMode(doc.kind === 'pdf' ? 'page-sheet' : 'paginated');
             return;
           }
-          if (event.key === '2') {
-            event.preventDefault();
-            setMode('paginated');
-            return;
-          }
-          if (event.key === '3') {
+          if (event.key === '2' || event.key === '3') {
             event.preventDefault();
             setMode('reflow');
             return;
@@ -3316,6 +3315,13 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           // Native <dialog> onCancel closes via React state.
           return;
         }
+        if (document.activeElement !== findInputRef.current && commentsOpen) {
+          setCommentsOpen(false);
+          requestAnimationFrame(() => {
+            notesTriggerRef.current?.focus();
+          });
+          return;
+        }
         if (document.activeElement !== findInputRef.current && inspectorOpen) {
           setInspectorOpen(false);
           requestAnimationFrame(() => {
@@ -3363,6 +3369,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     doc,
     docHasMarkup,
     inspectorOpen,
+    commentsOpen,
     compareOpen,
     shortcutsOpen,
     displayMenuOpen,
@@ -3425,9 +3432,29 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     }
   }
 
-  function openNotesSidebar(): void {
-    setOutlineOpen(true);
-    setSidebarTab('notes');
+  function toggleInspectorPanel(): void {
+    setInspectorOpen((open) => {
+      const next = !open;
+      if (next) {
+        setCommentsOpen(false);
+      }
+      return next;
+    });
+  }
+
+  function openNotesPanel(): void {
+    setInspectorOpen(false);
+    setCommentsOpen(true);
+  }
+
+  function toggleNotesPanel(): void {
+    setCommentsOpen((open) => {
+      const next = !open;
+      if (next) {
+        setInspectorOpen(false);
+      }
+      return next;
+    });
   }
 
   function downloadHtmlExport(): void {
@@ -3485,7 +3512,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         );
       }
     } else if (id === 'view') {
-      if (isPdf) {
+      if (!isPresentation) {
         entries.push(
           {
             kind: 'item',
@@ -3494,7 +3521,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             role: 'menuitemradio',
             checked: mode !== 'reflow',
             hint: '1',
-            onSelect: () => selectRenderMode('page-sheet'),
+            onSelect: () => selectRenderMode(pagesMode),
           },
           {
             kind: 'item',
@@ -3502,38 +3529,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             label: 'Reader',
             role: 'menuitemradio',
             checked: mode === 'reflow',
-            hint: '3',
-            onSelect: () => selectRenderMode('reflow'),
-          },
-          sep('s1'),
-        );
-      } else if (!isPresentation) {
-        entries.push(
-          {
-            kind: 'item',
-            key: 'layout-sheet',
-            label: 'Page-Sheet',
-            role: 'menuitemradio',
-            checked: mode === 'page-sheet',
-            hint: '1',
-            onSelect: () => selectRenderMode('page-sheet'),
-          },
-          {
-            kind: 'item',
-            key: 'layout-paginated',
-            label: 'Paginated',
-            role: 'menuitemradio',
-            checked: mode === 'paginated',
             hint: '2',
-            onSelect: () => selectRenderMode('paginated'),
-          },
-          {
-            kind: 'item',
-            key: 'layout-reflow',
-            label: 'Reader',
-            role: 'menuitemradio',
-            checked: mode === 'reflow',
-            hint: '3',
             onSelect: () => selectRenderMode('reflow'),
           },
           sep('s1'),
@@ -3568,6 +3564,15 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           onSelect: () => setRulerVisible((on) => !on),
         });
       }
+      entries.push({
+        kind: 'item',
+        key: 'view-inspector',
+        label: 'Document inspector',
+        role: 'menuitemcheckbox',
+        checked: inspectorOpen,
+        hint: 'I',
+        onSelect: toggleInspectorPanel,
+      });
       entries.push(
         sep('s2'),
         {
@@ -3605,12 +3610,14 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           onSelect: () => setCompareOpen(true),
         });
       }
-      if (showFlowSidebarTabs) {
+      if (supportsNotesPanel) {
         entries.push({
           kind: 'item',
           key: 'notes',
-          label: 'Notes & annotations',
-          onSelect: openNotesSidebar,
+          label: 'Comments & notes',
+          role: 'menuitemcheckbox',
+          checked: commentsOpen,
+          onSelect: toggleNotesPanel,
         });
       }
       entries.push({
@@ -3620,7 +3627,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         role: 'menuitemcheckbox',
         checked: inspectorOpen,
         hint: 'I',
-        onSelect: () => setInspectorOpen((open) => !open),
+        onSelect: toggleInspectorPanel,
       });
     } else {
       entries.push({
@@ -3782,11 +3789,12 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 ref={inspectorButtonRef}
                 type="button"
                 className={`${styles.button} ${styles.mobileIconButton}`}
+                data-testid="inspector-trigger"
                 aria-label="Inspector"
                 aria-pressed={inspectorOpen}
                 title={`Inspector — ${integrityLabel}`}
                 data-integrity-grade={integrity.grade}
-                onClick={() => setInspectorOpen((open) => !open)}
+                onClick={toggleInspectorPanel}
               >
                 <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                   <circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.65" />
@@ -3912,35 +3920,34 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
                   <path
                     className={styles.docIconPage}
-                    d="M8 3h12l8 8v17a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"
+                    d="M7.5 3h11.25L26 10.25V26.5a2.5 2.5 0 0 1-2.5 2.5h-16A2.5 2.5 0 0 1 5 26.5v-21A2.5 2.5 0 0 1 7.5 3Z"
                   />
-                  <path className={styles.docIconPage} d="M20 3v6a2 2 0 0 0 2 2h6l-8-8Z" />
-                  <path className={styles.docIconFold} d="M20 3v6a2 2 0 0 0 2 2h6l-8-8Z" />
+                  <path className={styles.docIconFold} d="M18.75 3v5.25a2 2 0 0 0 2 2H26L18.75 3Z" />
                   {isPresentation ? (
                     <>
                       <rect
                         className={styles.docIconStroke}
-                        x="10"
-                        y="14.5"
+                        x="9.5"
+                        y="14.25"
                         width="12"
-                        height="8"
+                        height="7.75"
                         rx="1.5"
                         fill="none"
-                        strokeWidth="1.75"
+                        strokeWidth="1.6"
                       />
                       <path
                         className={styles.docIconStroke}
-                        d="M13.5 26h5"
+                        d="M13 25h5"
                         fill="none"
-                        strokeWidth="1.75"
+                        strokeWidth="1.6"
                         strokeLinecap="round"
                       />
                     </>
                   ) : (
                     <>
-                      <rect className={styles.docIconLine} x="10" y="15" width="12" height="1.9" rx="0.95" />
-                      <rect className={styles.docIconLine} x="10" y="19" width="12" height="1.9" rx="0.95" />
-                      <rect className={styles.docIconLine} x="10" y="23" width="8" height="1.9" rx="0.95" />
+                      <rect className={styles.docIconLine} x="9.5" y="15.25" width="12" height="1.6" rx="0.8" />
+                      <rect className={styles.docIconLine} x="9.5" y="19" width="12" height="1.6" rx="0.8" />
+                      <rect className={styles.docIconLine} x="9.5" y="22.75" width="7.75" height="1.6" rx="0.8" />
                     </>
                   )}
                 </svg>
@@ -3951,23 +3958,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                   <h1 className={styles.toolbarTitle} title={title}>
                     {title}
                   </h1>
-                  <span className={styles.toolbarLocalBadge} title="Processed locally in your browser">
-                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                      <path
-                        d="M8 1.75 3 3.6v3.9c0 3 2.05 5.4 5 6.75 2.95-1.35 5-3.75 5-6.75V3.6L8 1.75Z"
-                        stroke="currentColor"
-                        strokeWidth="1.3"
-                        strokeLinejoin="round"
-                      />
-                      <path
-                        d="m5.75 8.1 1.7 1.7 3-3.3"
-                        stroke="currentColor"
-                        strokeWidth="1.3"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </span>
                 </div>
                 <div className={styles.toolbarMenuBar} role="group" aria-label="Document menus">
                   {DOCUMENT_MENUS.map((menu) => (
@@ -4013,13 +4003,24 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                   </button>
                 )}
 
-                {flowDoc !== null && (
+                {supportsNotesPanel && (
                   <button
+                    ref={notesTriggerRef}
                     type="button"
                     className={styles.notesTrigger}
-                    aria-label="Open notes and comments"
-                    title="Notes and comments"
-                    onClick={openNotesSidebar}
+                    data-testid="notes-trigger"
+                    aria-pressed={commentsOpen}
+                    aria-label={
+                      totalNotesCount > 0
+                        ? `Comments and notes (${totalNotesCount})`
+                        : 'Comments and notes'
+                    }
+                    title={
+                      totalNotesCount > 0
+                        ? `Comments and notes (${totalNotesCount})`
+                        : 'Comments and notes'
+                    }
+                    onClick={toggleNotesPanel}
                   >
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                       <path
@@ -4057,29 +4058,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                     <span className={styles.displayDot} aria-hidden="true" />
                   )}
                 </button>
-
-                <button
-                  ref={inspectorButtonRef}
-                  type="button"
-                  className={`${styles.button} ${styles.inspectorTrigger}`}
-                  aria-pressed={inspectorOpen}
-                  title={`Inspector — ${integrityLabel}`}
-                  data-integrity-grade={integrity.grade}
-                  onClick={() => setInspectorOpen((open) => !open)}
-                >
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path
-                      d="M8 1.75 3 3.6v3.9c0 3 2.05 5.4 5 6.75 2.95-1.35 5-3.75 5-6.75V3.6L8 1.75Z"
-                      stroke="currentColor"
-                      strokeWidth="1.35"
-                      strokeLinejoin="round"
-                    />
-                    <circle cx="8" cy="7.4" r="1.15" fill="currentColor" />
-                    <path d="M8 9.2v2" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
-                  </svg>
-                  Inspector
-                  <span className={styles.integrityDot} aria-hidden="true" />
-                </button>
               </div>
             </div>
           </div>
@@ -4088,53 +4066,22 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         <div className={styles.toolbarSecondary}>
           {!isPresentation && (
             <div className={styles.segmentedControl ?? ''} role="group" aria-label="Layout">
-              {isPdf ? (
-                <>
-                  <button
-                    type="button"
-                    className={styles.button}
-                    aria-pressed={mode !== 'reflow'}
-                    onClick={() => selectRenderMode('page-sheet')}
-                  >
-                    Pages
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.button}
-                    aria-pressed={mode === 'reflow'}
-                    onClick={() => selectRenderMode('reflow')}
-                  >
-                    Reader
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className={styles.button}
-                    aria-pressed={mode === 'page-sheet'}
-                    onClick={() => selectRenderMode('page-sheet')}
-                  >
-                    Page-Sheet
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.button}
-                    aria-pressed={mode === 'paginated'}
-                    onClick={() => selectRenderMode('paginated')}
-                  >
-                    Paginated
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.button}
-                    aria-pressed={mode === 'reflow'}
-                    onClick={() => selectRenderMode('reflow')}
-                  >
-                    Reader
-                  </button>
-                </>
-              )}
+              <button
+                type="button"
+                className={styles.button}
+                aria-pressed={mode !== 'reflow'}
+                onClick={() => selectRenderMode(pagesMode)}
+              >
+                Pages
+              </button>
+              <button
+                type="button"
+                className={styles.button}
+                aria-pressed={mode === 'reflow'}
+                onClick={() => selectRenderMode('reflow')}
+              >
+                Reader
+              </button>
             </div>
           )}
 
@@ -4480,44 +4427,17 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                   role="group"
                   aria-label="Layout"
                 >
-                  {isPdf ? (
-                    <button
-                      type="button"
-                      className={styles.button}
-                      aria-pressed={mode !== 'reflow'}
-                      onClick={() => {
-                        selectRenderMode('page-sheet');
-                        setMobileMenuOpen(false);
-                      }}
-                    >
-                      Pages
-                    </button>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        className={styles.button}
-                        aria-pressed={mode === 'page-sheet'}
-                        onClick={() => {
-                          selectRenderMode('page-sheet');
-                          setMobileMenuOpen(false);
-                        }}
-                      >
-                        Page-Sheet
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.button}
-                        aria-pressed={mode === 'paginated'}
-                        onClick={() => {
-                          selectRenderMode('paginated');
-                          setMobileMenuOpen(false);
-                        }}
-                      >
-                        Paginated
-                      </button>
-                    </>
-                  )}
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-pressed={mode !== 'reflow'}
+                    onClick={() => {
+                      selectRenderMode(pagesMode);
+                      setMobileMenuOpen(false);
+                    }}
+                  >
+                    Pages
+                  </button>
                   <button
                     type="button"
                     className={styles.button}
@@ -4755,6 +4675,22 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true" className={styles.mobileSheetActionIcon}><path d="M6 7V3.5h8V7M6 14H4.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H14M6 11.5h8v5H6z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" /></svg>
                 <span className={styles.mobileSheetActionLabel}>Print / Save PDF</span>
               </button>
+
+              {supportsNotesPanel && (
+                <button
+                  type="button"
+                  className={styles.mobileSheetActionRow}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openNotesPanel();
+                  }}
+                >
+                  <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true" className={styles.mobileSheetActionIcon}><path d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9.5L6 16.5v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /><path d="M6.5 7.75h7M6.5 10.25h4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+                  <span className={styles.mobileSheetActionLabel}>
+                    {totalNotesCount > 0 ? `Comments & notes (${totalNotesCount})` : 'Comments & notes'}
+                  </span>
+                </button>
+              )}
 
               {flowDoc !== null && (
                 <button
@@ -4995,21 +4931,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                   </svg>
                   Outline
                 </button>
-                <button
-                  ref={(node) => {
-                    sidebarTabRefs.current.notes = node;
-                  }}
-                  type="button"
-                  className={styles.sidebarTab}
-                  role="tab"
-                  id="sidebar-tab-notes"
-                  aria-selected={sidebarTab === 'notes'}
-                  aria-controls="sidebar-panel-notes"
-                  tabIndex={sidebarTab === 'notes' ? 0 : -1}
-                  onClick={() => setSidebarTab('notes')}
-                >
-                  {totalNotesCount > 0 ? `Notes (${totalNotesCount})` : 'Notes'}
-                </button>
                 {academicIndexCount > 0 && (
                   <button
                     ref={(node) => {
@@ -5087,300 +5008,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 <span className={styles.copyStatus} aria-live="polite">
                   {tableCopyStatus}
                 </span>
-              </div>
-            ) : showFlowSidebarTabs && sidebarTab === 'notes' ? (
-              <div
-                id="sidebar-panel-notes"
-                role="tabpanel"
-                aria-labelledby="sidebar-tab-notes"
-                className={styles.notesPanel}
-              >
-                {availableNotesFilters.length >= 2 && (
-                  <div className={styles.notesFilters} role="group" aria-label="Filter notes">
-                    {(['all', ...availableNotesFilters] as const).map((filter) => (
-                      <button
-                        key={filter}
-                        type="button"
-                        className={styles.notesFilterChip}
-                        data-testid={`notes-filter-${filter}`}
-                        aria-pressed={activeNotesFilter === filter}
-                        onClick={() => setNotesFilter(filter)}
-                      >
-                        {NOTES_FILTER_LABELS[filter]}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {(activeNotesFilter === 'all' ||
-                  activeNotesFilter === 'annotations' ||
-                  draftAnchor !== null) && (
-                <section aria-labelledby="sidebar-annotations-heading">
-                  <div className={styles.annHeader}>
-                    <h3 className={styles.notesGroupTitle} id="sidebar-annotations-heading">
-                      {readerAnnotations.length > 0
-                        ? `Annotations (${readerAnnotations.length})`
-                        : 'Annotations'}
-                    </h3>
-                    <div className={styles.annHeaderActions}>
-                      <button
-                        type="button"
-                        className={styles.annActionButton}
-                        data-testid="export-annotations"
-                        disabled={readerAnnotations.length === 0}
-                        title="Export annotations as JSON"
-                        onClick={exportAnnotations}
-                      >
-                        Export
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.annActionButton}
-                        title="Import annotations from JSON"
-                        onClick={() => importInputRef.current?.click()}
-                      >
-                        Import
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.annActionButton}
-                        data-testid="copy-annotations-md"
-                        disabled={readerAnnotations.length === 0}
-                        title="Copy annotations as Markdown"
-                        onClick={() => void copyAnnotationsMarkdown()}
-                      >
-                        MD
-                      </button>
-                      <input
-                        ref={importInputRef}
-                        type="file"
-                        hidden
-                        accept=".json,application/json"
-                        aria-label="Import annotations JSON file"
-                        data-testid="import-annotations-input"
-                        onChange={(event) => void importAnnotations(event)}
-                      />
-                    </div>
-                  </div>
-                  {annotationStatus !== '' && (
-                    <p className={styles.annStatus} aria-hidden="true">
-                      {annotationStatus}
-                    </p>
-                  )}
-                  {draftAnchor !== null && (
-                    <form
-                      className={styles.annComposer}
-                      data-testid="annotation-composer"
-                      aria-label="New annotation"
-                      onSubmit={(event: FormEvent<HTMLFormElement>) => {
-                        event.preventDefault();
-                        saveDraftAnnotation();
-                      }}
-                    >
-                      <blockquote className={styles.annQuote}>
-                        {`“${truncateNoteLabel(draftAnchor.quote, 160)}”`}
-                      </blockquote>
-                      {renderColorChoice('annotation-draft-color', draftColor, setDraftColor)}
-                      <textarea
-                        ref={composerTextareaRef}
-                        className={styles.annTextarea}
-                        data-testid="annotation-note-input"
-                        aria-label="Annotation note"
-                        placeholder="Add a reading note..."
-                        rows={3}
-                        value={draftNote}
-                        onChange={(event) => setDraftNote(event.target.value)}
-                        onKeyDown={(event) =>
-                          handleNoteKeyDown(event, saveDraftAnnotation, closeComposer)
-                        }
-                      />
-                      <div className={styles.annFormActions}>
-                        <button type="button" className={styles.annActionButton} onClick={closeComposer}>
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
-                          data-testid="save-annotation"
-                        >
-                          Save note
-                        </button>
-                      </div>
-                    </form>
-                  )}
-                  {readerAnnotations.length === 0 && draftAnchor === null && (
-                    <p className={styles.muted}>
-                      Select any text in the document to highlight or add a reading note.
-                    </p>
-                  )}
-                  {readerAnnotations.length > 0 && (
-                    <ul className={styles.annList} data-testid="annotations-list">
-                      {readerAnnotations.map((ann) => (
-                        <li
-                          key={ann.id}
-                          className={styles.annItem}
-                          data-annotation-color={ann.color}
-                          data-testid="annotation-item"
-                        >
-                          <button
-                            type="button"
-                            className={styles.annQuoteButton}
-                            onClick={() => jumpToAnnotation(ann)}
-                          >
-                            {`“${truncateNoteLabel(ann.quote, 96)}”`}
-                          </button>
-                          {editingAnnotationId === ann.id ? (
-                            <form
-                              className={styles.annEditForm}
-                              aria-label="Edit annotation"
-                              onSubmit={(event: FormEvent<HTMLFormElement>) => {
-                                event.preventDefault();
-                                saveEditedAnnotation();
-                              }}
-                            >
-                              {renderColorChoice(`annotation-edit-color-${ann.id}`, editColor, setEditColor)}
-                              <textarea
-                                className={styles.annTextarea}
-                                aria-label="Annotation note"
-                                placeholder="Add a reading note..."
-                                rows={3}
-                                value={editNote}
-                                // eslint-disable-next-line jsx-a11y/no-autofocus
-                                autoFocus
-                                onChange={(event) => setEditNote(event.target.value)}
-                                onKeyDown={(event) =>
-                                  handleNoteKeyDown(event, saveEditedAnnotation, () =>
-                                    setEditingAnnotationId(null),
-                                  )
-                                }
-                              />
-                              <div className={styles.annFormActions}>
-                                <button
-                                  type="button"
-                                  className={styles.annActionButton}
-                                  onClick={() => setEditingAnnotationId(null)}
-                                >
-                                  Cancel
-                                </button>
-                                <button
-                                  type="submit"
-                                  className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
-                                >
-                                  Save
-                                </button>
-                              </div>
-                            </form>
-                          ) : (
-                            <>
-                              {ann.note !== '' && <p className={styles.annNote}>{ann.note}</p>}
-                              <div className={styles.annActions}>
-                                <button
-                                  type="button"
-                                  className={styles.annActionButton}
-                                  aria-label="Edit annotation"
-                                  onClick={() => startEditingAnnotation(ann)}
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  type="button"
-                                  className={styles.annActionButton}
-                                  aria-label="Delete annotation"
-                                  onClick={() => deleteAnnotation(ann.id)}
-                                >
-                                  Delete
-                                </button>
-                              </div>
-                            </>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-                )}
-                {commentThreads.roots.length > 0 &&
-                  (activeNotesFilter === 'all' || activeNotesFilter === 'comments') && (
-                  <section aria-labelledby="sidebar-comments-heading">
-                    <h3 className={styles.notesGroupTitle} id="sidebar-comments-heading">
-                      Comments
-                    </h3>
-                    <ul className={`${styles.notesList} ${styles.commentList}`}>
-                      {commentThreads.roots.map((entry) => renderCommentThread(entry, 0, new Set()))}
-                    </ul>
-                  </section>
-                )}
-                {flowDoc !== null &&
-                  (activeNotesFilter === 'all' || activeNotesFilter === 'footnotes') &&
-                  Object.values(flowDoc.footnotes).some((n) => n.kind === 'footnote') && (
-                  <section aria-labelledby="sidebar-footnotes-heading">
-                    <h3 className={styles.notesGroupTitle} id="sidebar-footnotes-heading">
-                      Footnotes
-                    </h3>
-                    <ul className={styles.notesList}>
-                      {Object.values(flowDoc.footnotes)
-                        .filter((entry) => entry.kind === 'footnote')
-                        .sort(
-                          (a, b) =>
-                            footnoteOrdinal(a, flowDoc.footnotes) -
-                            footnoteOrdinal(b, flowDoc.footnotes),
-                        )
-                        .map((entry) => {
-                          const number = footnoteOrdinal(entry, flowDoc.footnotes);
-                          const excerpt = truncateNoteLabel(plainTextFromBlocks(entry.blocks));
-                          return (
-                            <li key={entry.id}>
-                              <button
-                                type="button"
-                                className={styles.notesItemButton}
-                                onClick={() => jumpToFootnoteRef(entry.id)}
-                              >
-                                <span className={styles.notesItemMeta}>Footnote {number}</span>
-                                <span className={styles.notesItemText}>
-                                  {excerpt || '(empty footnote)'}
-                                </span>
-                              </button>
-                            </li>
-                          );
-                        })}
-                    </ul>
-                  </section>
-                )}
-                {flowDoc !== null &&
-                  (activeNotesFilter === 'all' || activeNotesFilter === 'footnotes') &&
-                  Object.values(flowDoc.footnotes).some((n) => n.kind === 'endnote') && (
-                  <section aria-labelledby="sidebar-endnotes-heading">
-                    <h3 className={styles.notesGroupTitle} id="sidebar-endnotes-heading">
-                      Endnotes
-                    </h3>
-                    <ul className={styles.notesList}>
-                      {Object.values(flowDoc.footnotes)
-                        .filter((entry) => entry.kind === 'endnote')
-                        .sort(
-                          (a, b) =>
-                            footnoteOrdinal(a, flowDoc.footnotes) -
-                            footnoteOrdinal(b, flowDoc.footnotes),
-                        )
-                        .map((entry) => {
-                          const number = footnoteOrdinal(entry, flowDoc.footnotes);
-                          const excerpt = truncateNoteLabel(plainTextFromBlocks(entry.blocks));
-                          return (
-                            <li key={entry.id}>
-                              <button
-                                type="button"
-                                className={styles.notesItemButton}
-                                onClick={() => jumpToFootnoteRef(entry.id)}
-                              >
-                                <span className={styles.notesItemMeta}>Endnote {number}</span>
-                                <span className={styles.notesItemText}>
-                                  {excerpt || '(empty endnote)'}
-                                </span>
-                              </button>
-                            </li>
-                          );
-                        })}
-                    </ul>
-                  </section>
-                )}
               </div>
             ) : outline.length === 0 ? (
               <div
@@ -5624,6 +5251,321 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         </main>
         </div>
 
+        {commentsOpen && supportsNotesPanel && (
+          <aside
+            className={`${styles.inspector} ${styles.commentsPanel ?? ''} no-print`}
+            aria-label="Comments and notes"
+            data-testid="comments-panel"
+          >
+            <div className={styles.panelHeader}>
+              <h2 className={styles.panelTitle}>
+                {totalNotesCount > 0 ? `Comments & notes (${totalNotesCount})` : 'Comments & notes'}
+              </h2>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.iconButton ?? ''}`}
+                aria-label="Hide comments and notes"
+                onClick={() => {
+                  setCommentsOpen(false);
+                  requestAnimationFrame(() => {
+                    notesTriggerRef.current?.focus();
+                  });
+                }}
+              >
+                ×
+              </button>
+            </div>
+            <div className={styles.notesPanel}>
+              {availableNotesFilters.length >= 2 && (
+                <div className={styles.notesFilters} role="group" aria-label="Filter notes">
+                  {(['all', ...availableNotesFilters] as const).map((filter) => (
+                    <button
+                      key={filter}
+                      type="button"
+                      className={styles.notesFilterChip}
+                      data-testid={`notes-filter-${filter}`}
+                      aria-pressed={activeNotesFilter === filter}
+                      onClick={() => setNotesFilter(filter)}
+                    >
+                      {NOTES_FILTER_LABELS[filter]}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {(activeNotesFilter === 'all' ||
+                activeNotesFilter === 'annotations' ||
+                draftAnchor !== null) && (
+                <section aria-labelledby="sidebar-annotations-heading">
+                  <div className={styles.annHeader}>
+                    <h3 className={styles.notesGroupTitle} id="sidebar-annotations-heading">
+                      {readerAnnotations.length > 0
+                        ? `Annotations (${readerAnnotations.length})`
+                        : 'Annotations'}
+                    </h3>
+                    <div className={styles.annHeaderActions}>
+                      <button
+                        type="button"
+                        className={styles.annActionButton}
+                        data-testid="export-annotations"
+                        disabled={readerAnnotations.length === 0}
+                        title="Export annotations as JSON"
+                        onClick={exportAnnotations}
+                      >
+                        Export
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.annActionButton}
+                        title="Import annotations from JSON"
+                        onClick={() => importInputRef.current?.click()}
+                      >
+                        Import
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.annActionButton}
+                        data-testid="copy-annotations-md"
+                        disabled={readerAnnotations.length === 0}
+                        title="Copy annotations as Markdown"
+                        onClick={() => void copyAnnotationsMarkdown()}
+                      >
+                        MD
+                      </button>
+                      <input
+                        ref={importInputRef}
+                        type="file"
+                        hidden
+                        accept=".json,application/json"
+                        aria-label="Import annotations JSON file"
+                        data-testid="import-annotations-input"
+                        onChange={(event) => void importAnnotations(event)}
+                      />
+                    </div>
+                  </div>
+                  {annotationStatus !== '' && (
+                    <p className={styles.annStatus} aria-hidden="true">
+                      {annotationStatus}
+                    </p>
+                  )}
+                  {draftAnchor !== null && (
+                    <form
+                      className={styles.annComposer}
+                      data-testid="annotation-composer"
+                      aria-label="New annotation"
+                      onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                        event.preventDefault();
+                        saveDraftAnnotation();
+                      }}
+                    >
+                      <blockquote className={styles.annQuote}>
+                        {`“${truncateNoteLabel(draftAnchor.quote, 160)}”`}
+                      </blockquote>
+                      {renderColorChoice('annotation-draft-color', draftColor, setDraftColor)}
+                      <textarea
+                        ref={composerTextareaRef}
+                        className={styles.annTextarea}
+                        data-testid="annotation-note-input"
+                        aria-label="Annotation note"
+                        placeholder="Add a reading note..."
+                        rows={3}
+                        value={draftNote}
+                        onChange={(event) => setDraftNote(event.target.value)}
+                        onKeyDown={(event) =>
+                          handleNoteKeyDown(event, saveDraftAnnotation, closeComposer)
+                        }
+                      />
+                      <div className={styles.annFormActions}>
+                        <button type="button" className={styles.annActionButton} onClick={closeComposer}>
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
+                          data-testid="save-annotation"
+                        >
+                          Save note
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                  {readerAnnotations.length === 0 && draftAnchor === null && (
+                    <p className={styles.muted}>
+                      Select any text in the document to highlight or add a reading note.
+                    </p>
+                  )}
+                  {readerAnnotations.length > 0 && (
+                    <ul className={styles.annList} data-testid="annotations-list">
+                      {readerAnnotations.map((ann) => (
+                        <li
+                          key={ann.id}
+                          className={styles.annItem}
+                          data-annotation-color={ann.color}
+                          data-testid="annotation-item"
+                        >
+                          <button
+                            type="button"
+                            className={styles.annQuoteButton}
+                            onClick={() => jumpToAnnotation(ann)}
+                          >
+                            {`“${truncateNoteLabel(ann.quote, 96)}”`}
+                          </button>
+                          {editingAnnotationId === ann.id ? (
+                            <form
+                              className={styles.annEditForm}
+                              aria-label="Edit annotation"
+                              onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                                event.preventDefault();
+                                saveEditedAnnotation();
+                              }}
+                            >
+                              {renderColorChoice(`annotation-edit-color-${ann.id}`, editColor, setEditColor)}
+                              <textarea
+                                className={styles.annTextarea}
+                                aria-label="Annotation note"
+                                placeholder="Add a reading note..."
+                                rows={3}
+                                value={editNote}
+                                // eslint-disable-next-line jsx-a11y/no-autofocus
+                                autoFocus
+                                onChange={(event) => setEditNote(event.target.value)}
+                                onKeyDown={(event) =>
+                                  handleNoteKeyDown(event, saveEditedAnnotation, () =>
+                                    setEditingAnnotationId(null),
+                                  )
+                                }
+                              />
+                              <div className={styles.annFormActions}>
+                                <button
+                                  type="button"
+                                  className={styles.annActionButton}
+                                  onClick={() => setEditingAnnotationId(null)}
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="submit"
+                                  className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
+                                >
+                                  Save
+                                </button>
+                              </div>
+                            </form>
+                          ) : (
+                            <>
+                              {ann.note !== '' && <p className={styles.annNote}>{ann.note}</p>}
+                              <div className={styles.annActions}>
+                                <button
+                                  type="button"
+                                  className={styles.annActionButton}
+                                  aria-label="Edit annotation"
+                                  onClick={() => startEditingAnnotation(ann)}
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  className={styles.annActionButton}
+                                  aria-label="Delete annotation"
+                                  onClick={() => deleteAnnotation(ann.id)}
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              )}
+              {commentThreads.roots.length > 0 &&
+                (activeNotesFilter === 'all' || activeNotesFilter === 'comments') && (
+                <section aria-labelledby="sidebar-comments-heading">
+                  <h3 className={styles.notesGroupTitle} id="sidebar-comments-heading">
+                    Comments
+                  </h3>
+                  <ul className={`${styles.notesList} ${styles.commentList}`}>
+                    {commentThreads.roots.map((entry) => renderCommentThread(entry, 0, new Set()))}
+                  </ul>
+                </section>
+              )}
+              {flowDoc !== null &&
+                (activeNotesFilter === 'all' || activeNotesFilter === 'footnotes') &&
+                Object.values(flowDoc.footnotes).some((n) => n.kind === 'footnote') && (
+                <section aria-labelledby="sidebar-footnotes-heading">
+                  <h3 className={styles.notesGroupTitle} id="sidebar-footnotes-heading">
+                    Footnotes
+                  </h3>
+                  <ul className={styles.notesList}>
+                    {Object.values(flowDoc.footnotes)
+                      .filter((entry) => entry.kind === 'footnote')
+                      .sort(
+                        (a, b) =>
+                          footnoteOrdinal(a, flowDoc.footnotes) -
+                          footnoteOrdinal(b, flowDoc.footnotes),
+                      )
+                      .map((entry) => {
+                        const number = footnoteOrdinal(entry, flowDoc.footnotes);
+                        const excerpt = truncateNoteLabel(plainTextFromBlocks(entry.blocks));
+                        return (
+                          <li key={entry.id}>
+                            <button
+                              type="button"
+                              className={styles.notesItemButton}
+                              onClick={() => jumpToFootnoteRef(entry.id)}
+                            >
+                              <span className={styles.notesItemMeta}>Footnote {number}</span>
+                              <span className={styles.notesItemText}>
+                                {excerpt || '(empty footnote)'}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                </section>
+              )}
+              {flowDoc !== null &&
+                (activeNotesFilter === 'all' || activeNotesFilter === 'footnotes') &&
+                Object.values(flowDoc.footnotes).some((n) => n.kind === 'endnote') && (
+                <section aria-labelledby="sidebar-endnotes-heading">
+                  <h3 className={styles.notesGroupTitle} id="sidebar-endnotes-heading">
+                    Endnotes
+                  </h3>
+                  <ul className={styles.notesList}>
+                    {Object.values(flowDoc.footnotes)
+                      .filter((entry) => entry.kind === 'endnote')
+                      .sort(
+                        (a, b) =>
+                          footnoteOrdinal(a, flowDoc.footnotes) -
+                          footnoteOrdinal(b, flowDoc.footnotes),
+                      )
+                      .map((entry) => {
+                        const number = footnoteOrdinal(entry, flowDoc.footnotes);
+                        const excerpt = truncateNoteLabel(plainTextFromBlocks(entry.blocks));
+                        return (
+                          <li key={entry.id}>
+                            <button
+                              type="button"
+                              className={styles.notesItemButton}
+                              onClick={() => jumpToFootnoteRef(entry.id)}
+                            >
+                              <span className={styles.notesItemMeta}>Endnote {number}</span>
+                              <span className={styles.notesItemText}>
+                                {excerpt || '(empty endnote)'}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                </section>
+              )}
+            </div>
+          </aside>
+        )}
+
         {inspectorOpen && (
           <aside className={`${styles.inspector} no-print`} aria-label="OOXML inspector">
             <div className={styles.panelHeader}>
@@ -5709,7 +5651,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                     : `${activeSlideIndex + 1} / ${doc.slides.length}`
                   : pageTelemetry !== null
                     ? `${pageTelemetry.current} / ${pageTelemetry.total}`
-                    : 'Page-Sheet'}
+                    : 'Pages'}
               </span>
             )}
             <span className={styles.mobilePillDivider} aria-hidden="true" />
@@ -5809,7 +5751,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             </div>
           ) : (
             <span className={styles.statusBarItem}>
-              {mode === 'reflow' ? 'Reader view' : 'Page-Sheet view'}
+              {mode === 'reflow' ? 'Reader view' : 'Pages view'}
             </span>
           )}
           <span className={styles.statusDot} aria-hidden="true">
@@ -5862,11 +5804,15 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             ·
           </span>
           <button
+            ref={inspectorButtonRef}
             type="button"
             className={styles.statusBarAction}
-            aria-label={`Integrity status: ${integrityLabel}`}
+            data-testid="inspector-trigger"
+            aria-label={`Inspector — ${integrityLabel}`}
+            aria-pressed={inspectorOpen}
+            title={`Inspector — ${integrityLabel}`}
             data-integrity-grade={integrity.grade}
-            onClick={() => setInspectorOpen((open) => !open)}
+            onClick={toggleInspectorPanel}
           >
             <span className={styles.statusIntegrityDot} aria-hidden="true" />
             <span>
@@ -6207,7 +6153,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                     <kbd>/</kbd>
                   </dd>
                 </div>
-                {isPdf && (
+                {!isPresentation && (
                   <>
                     <div className={styles.shortcutsRow}>
                       <dt>Pages view</dt>
@@ -6218,29 +6164,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                     <div className={styles.shortcutsRow}>
                       <dt>Reader view</dt>
                       <dd>
-                        <kbd>3</kbd>
-                      </dd>
-                    </div>
-                  </>
-                )}
-                {!isPresentation && !isPdf && (
-                  <>
-                    <div className={styles.shortcutsRow}>
-                      <dt>Page-Sheet view</dt>
-                      <dd>
-                        <kbd>1</kbd>
-                      </dd>
-                    </div>
-                    <div className={styles.shortcutsRow}>
-                      <dt>Paginated view</dt>
-                      <dd>
                         <kbd>2</kbd>
-                      </dd>
-                    </div>
-                    <div className={styles.shortcutsRow}>
-                      <dt>Reader view</dt>
-                      <dd>
-                        <kbd>3</kbd>
                       </dd>
                     </div>
                   </>

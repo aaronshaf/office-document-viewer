@@ -72,7 +72,7 @@ const OOXML = `${CORE}/formats/ooxml`;
 const PDF_OWNERS = [`${CORE}/formats/pdf/specHelpers.ts`, 'tools/validation/src/facts/viewerOracle.ts'] as const;
 
 // ---------------------------------------------------------------------------
-// Per-fact-set defaults (all 97 vendored sets)
+// Per-fact-set defaults (all 101 vendored sets)
 // ---------------------------------------------------------------------------
 
 /** Default coverage: Lean conformance vectors for `suite` (via ODV's ViewerOracle) + owner modules. */
@@ -142,6 +142,12 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
   'pdf-actions-transitions-measure.json': vectors('pdf-interactive-structure', PDF_OWNERS),
   'pdf-annotation-subtypes.json': vectors('pdf-crypto-filters', PDF_OWNERS),
   'pdf-annotations-navigation.json': vectors('pdf-interactive-structure', PDF_OWNERS),
+  'pdf-archival-accessibility-profiles.json': vectors(
+    'pdf-archival-and-forms',
+    [`${CORE}/formats/pdf/interactive.ts`, `${CORE}/formats/pdf/metadata.ts`, ...PDF_OWNERS],
+    'PDF/A-1 forbidden features, PDF/X TrimBox/ArtBox exclusivity, and StructTreeRoot tagging/Lang implemented; full XMP pdfaid/extension schema validation and ICC OutputIntent substitution partial.',
+    'partial',
+  ),
   'pdf-color-management-spaces.json': vectors(
     'pdf-color-producers',
     [`${CORE}/formats/pdf/colors.ts`, ...PDF_OWNERS],
@@ -163,8 +169,20 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
   ),
   'pdf-document-formatting-bridge.json': vectors('pdf-doc-formatting', PDF_OWNERS),
   'pdf-document-metadata-files.json': vectors('pdf-syntax-xref', PDF_OWNERS),
+  'pdf-embedded-font-programs.json': vectors(
+    'pdf-archival-and-forms',
+    [`${CORE}/formats/pdf/fonts.ts`, ...PDF_OWNERS],
+    'Subset 6-uppercase prefix validation, ToUnicode CMap, and symbolic encoding dispatch implemented; Type 1 eexec/seac transcoding and OTS sfnt table synthesis partial.',
+    'partial',
+  ),
   'pdf-encryption-cryptography.json': vectors('pdf-crypto-filters', PDF_OWNERS),
   'pdf-fonts-encoding.json': vectors('pdf-fonts-security', PDF_OWNERS),
+  'pdf-forms-appearance-rendering.json': vectors(
+    'pdf-archival-and-forms',
+    [`${CORE}/formats/pdf/interactive.ts`, `${REND}/pdfHtml.ts`, ...PDF_OWNERS],
+    'AcroForm /Q quadding, /MK colors, Comb /MaxLen, Multiline/Password flags, 0 Tf auto-size helper, checkbox /Off vs checkmark, and orphan widget detection implemented; dynamic /AP stream synthesis and XFA layout unimplemented.',
+    'partial',
+  ),
   'pdf-forms-fdf-calc.json': vectors('pdf-interactive-structure', PDF_OWNERS),
   'pdf-forms-security.json': vectors('pdf-fonts-security', PDF_OWNERS),
   'pdf-graphics-ctm.json': vectors('pdf-graphics-ctm', PDF_OWNERS),
@@ -177,6 +195,12 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     'pdf-shading-composition',
     [`${CORE}/formats/pdf/index.ts`, `${CORE}/formats/pdf/interactive.ts`, ...PDF_OWNERS],
     'Mixed page sizes/boxes and outlines implemented; PageLayout spread UI, ViewerPreferences, PageLabels number tree, and thumbnail streams partial/unimplemented.',
+    'partial',
+  ),
+  'pdf-parser-recovery-resilience.json': vectors(
+    'pdf-archival-and-forms',
+    [`${CORE}/formats/pdf/xref.ts`, `${CORE}/formats/pdf/contentStream.ts`, ...PDF_OWNERS],
+    '1024-byte %PDF- header scan, tail startxref scan, /Contents array whitespace boundary, q/Q stack unwinding, cycle guards, and EI delimiter check implemented; brute-force xref rebuild and unclosed BT recovery partial.',
     'partial',
   ),
   'pdf-paths-extgstate.json': vectors('pdf-paths-extgstate', PDF_OWNERS),
@@ -651,6 +675,84 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [`${CONF}/links-notes.json`, T_CONFORMANCE, T_SPEC],
     implementationStatus: 'implemented',
     notes: 'measurePreMarkerLeadingSpaces / stripPreMarkerInlines / applyPreMarkerAlignment implemented in docx/index.ts.',
+  },
+  // --- Rounds #50–#51 WML dropCap/defaults/outlineLvl & PDF archival/forms ---
+  'wml.pPr.framePrDropCap': {
+    ownerFiles: [`${DOCX}/styles.ts`, `${REND}/html/blocks.ts`, `${REND}/css.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'implemented',
+    notes: 'w:framePr dropCap/lines parsed in docx/styles.ts and rendered as .odv-drop-cap-frame without CSS ::first-letter double scaling.',
+  },
+  'wml.default.size': {
+    ownerFiles: [`${DOCX}/styles.ts`, `${REND}/css.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'implemented',
+    notes: 'Omitted w:sz defaults to 20 half-points (10pt) on .odv-root[data-format="docx"] in renderer css.ts.',
+  },
+  'wml.pPr.outlineLvl': {
+    ownerFiles: [`${DOCX}/styles.ts`, `${REND}/css.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/columns-bidi-sdt.json`, T_CONFORMANCE, T_SPEC],
+    implementationStatus: 'implemented',
+    notes: 'w:outlineLvl maps 0..8 to headings without implicit browser UA font-size or bold weight in css.ts.',
+  },
+  'pdf.forms.buttonTextChoiceSemantics': {
+    ownerFiles: [`${CORE}/formats/pdf/interactive.ts`, `${REND}/pdfHtml.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'implemented',
+    notes: 'Checkbox/radio /V /Off suppresses literal "Off" text and renders checkmark only when checked in pdfHtml.ts.',
+  },
+  'pdf.archival.pdfaForbiddenFeatures': {
+    ownerFiles: PDF_OWNERS,
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/pdf-archival-and-forms.json`, T_CONFORMANCE, T_SPEC],
+    implementationStatus: 'implemented',
+    notes: 'isPdfA1Permitted implemented in specHelpers.ts and verified by Lean pdfa1-* vectors.',
+  },
+  'pdf.archival.pdfxBoxExclusivity': {
+    ownerFiles: PDF_OWNERS,
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/pdf-archival-and-forms.json`, T_CONFORMANCE, T_SPEC],
+    implementationStatus: 'implemented',
+    notes: 'hasPdfXBoxConflict implemented in specHelpers.ts and verified by Lean pdfx-trim-and-art-conflict vector.',
+  },
+  'pdf.fontprog.subsetPrefixNormalization': {
+    ownerFiles: PDF_OWNERS,
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/pdf-archival-and-forms.json`, T_CONFORMANCE],
+    implementationStatus: 'implemented',
+    notes: 'isValidSubsetPrefix implemented in specHelpers.ts and verified by Lean subset-prefix-* vectors.',
+  },
+  'pdf.formap.quaddingAlignment': {
+    ownerFiles: [`${CORE}/formats/pdf/interactive.ts`, ...PDF_OWNERS],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/pdf-archival-and-forms.json`, T_CONFORMANCE, T_SPEC],
+    implementationStatus: 'implemented',
+    notes: 'resolveFormQuadding implemented in specHelpers.ts, wired in interactive.ts, and verified by Lean form-quadding-1-center.',
+  },
+  'pdf.formap.txCombMaxLenAndFlags': {
+    ownerFiles: [`${CORE}/formats/pdf/interactive.ts`, ...PDF_OWNERS],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/pdf-archival-and-forms.json`, T_CONFORMANCE, T_SPEC],
+    implementationStatus: 'implemented',
+    notes: 'isCombField and computeCombCellPt implemented in specHelpers.ts, wired in interactive.ts, and verified by Lean comb-100pt-5-cells.',
+  },
+  'pdf.formap.daInheritanceAndAutoSize': {
+    ownerFiles: PDF_OWNERS,
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/pdf-archival-and-forms.json`, T_CONFORMANCE],
+    implementationStatus: 'implemented',
+    notes: 'isAutoFontSizeDa implemented in specHelpers.ts and verified by Lean da-0-tf-auto-size.',
+  },
+  'pdf.parse.inlineImageEiDisambiguation': {
+    ownerFiles: PDF_OWNERS,
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/pdf-archival-and-forms.json`, T_CONFORMANCE],
+    implementationStatus: 'implemented',
+    notes: 'isDelimitedInlineImageEi implemented in specHelpers.ts and verified by Lean inline-image-ei-delimited.',
   },
 };
 

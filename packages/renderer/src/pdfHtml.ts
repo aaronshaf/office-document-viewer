@@ -371,15 +371,53 @@ function renderAnnotation(annot: PdfAnnotation): string {
     const typeAttr =
       annot.fieldType !== undefined ? ` data-field-type="${escapeAttr(annot.fieldType)}"` : '';
     const rawValue = annot.fieldValue ?? '';
+    const extraStyles: string[] = [box];
+    const borderCol = safePaintColor(annot.borderColor);
+    if (borderCol !== undefined && borderCol !== 'none') {
+      extraStyles.push(`border: 0.75pt solid ${borderCol}`);
+    }
+    const bgCol = safePaintColor(annot.backgroundColor);
+    if (bgCol !== undefined && bgCol !== 'none') {
+      extraStyles.push(`background: ${bgCol}`);
+    }
+    if (annot.textAlign !== undefined) {
+      extraStyles.push(`text-align: ${annot.textAlign}`);
+      const justify =
+        annot.textAlign === 'center'
+          ? 'center'
+          : annot.textAlign === 'right'
+            ? 'flex-end'
+            : 'flex-start';
+      extraStyles.push(`justify-content: ${justify}`);
+    }
+    const widgetStyle = extraStyles.join(' ');
     // ISO 32000-1 §12.7.4.2.3 (pdf.forms.buttonTextChoiceSemantics): checkbox/radio `/V /Off`
     // represents the unchecked state and must never render the literal text "Off".
     if (annot.fieldType === 'checkbox' || annot.fieldType === 'radio') {
       const checked = rawValue !== '' && rawValue.toLowerCase() !== 'off';
       const checkedAttr = ` data-field-checked="${checked ? 'true' : 'false'}"`;
-      return `<span class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-annot-checkbox"${nameAttr}${typeAttr}${checkedAttr} style="${escapeAttr(box)}">${checked ? '✓' : ''}</span>`;
+      const glyph = checked ? (annot.fieldType === 'radio' ? '●' : '✓') : '';
+      return `<span class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-annot-checkbox"${nameAttr}${typeAttr}${checkedAttr} style="${escapeAttr(widgetStyle)}">${glyph}</span>`;
     }
-    const emptyAttr = rawValue.trim() === '' ? ' data-field-empty="true"' : '';
-    return `<span class="odv-pdf-annot odv-pdf-annot-widget"${nameAttr}${typeAttr}${emptyAttr} style="${escapeAttr(box)}">${escapeHtml(rawValue)}</span>`;
+    // ISO 32000-1 §12.7.4.3 (pdf.formap.txCombMaxLenAndFlags): comb fields split /Rect into
+    // /MaxLen equal-width cells with one character centered per cell.
+    if (annot.comb === true && annot.maxLen !== undefined && annot.maxLen > 0) {
+      const chars = Array.from(rawValue).slice(0, annot.maxLen);
+      const cells = Array.from({ length: annot.maxLen }, (_, idx) => {
+        const ch = chars[idx] ?? '';
+        return `<span class="odv-pdf-comb-cell">${escapeHtml(ch)}</span>`;
+      }).join('');
+      const combStyle = `${widgetStyle} grid-template-columns: repeat(${annot.maxLen}, minmax(0, 1fr));`;
+      return `<span class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-annot-comb"${nameAttr}${typeAttr} data-field-comb="true" style="${escapeAttr(combStyle)}">${cells}</span>`;
+    }
+    const displayValue =
+      annot.password === true
+        ? '•'.repeat(Array.from(rawValue).length)
+        : rawValue.replace(/\r\n?/g, '\n');
+    const multilineClass = annot.multiline === true ? ' odv-pdf-annot-multiline' : '';
+    const emptyAttr = displayValue.trim() === '' ? ' data-field-empty="true"' : '';
+    const passwordAttr = annot.password === true ? ' data-field-password="true"' : '';
+    return `<span class="odv-pdf-annot odv-pdf-annot-widget${multilineClass}"${nameAttr}${typeAttr}${emptyAttr}${passwordAttr} style="${escapeAttr(widgetStyle)}">${escapeHtml(displayValue)}</span>`;
   }
   if (annot.kind === 'text' || annot.kind === 'freetext' || annot.kind === 'highlight') {
     const noteClass =

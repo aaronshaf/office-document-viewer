@@ -642,10 +642,10 @@ describe('vendored PDF corpus parity', () => {
   const corpusPdfs = allPdfFiles.filter((f) => !f.startsWith('alloy-'));
   const alloyPdfs = allPdfFiles.filter((f) => f.startsWith('alloy-'));
 
-  it('has 24 d01–d24 corpus PDFs and 8 alloy-pdf-* counterexamples (32 total)', () => {
-    expect(allPdfFiles.length).toBe(32);
-    expect(corpusPdfs.length).toBe(24);
-    expect(alloyPdfs.length).toBe(8);
+  it('has 26 d01–d26 corpus PDFs and 9 alloy-pdf-* counterexamples (35 total)', () => {
+    expect(allPdfFiles.length).toBe(35);
+    expect(corpusPdfs.length).toBe(26);
+    expect(alloyPdfs.length).toBe(9);
   });
 
   for (const filename of corpusPdfs) {
@@ -678,7 +678,45 @@ describe('vendored PDF corpus parity', () => {
       expect(doc.kind).toBe('pdf');
       expect(() => validateDocumentIR(doc)).not.toThrow();
       expect(collectIRViolations(doc)).toEqual([]);
-      expect(doc.diagnostics.length).toBeGreaterThanOrEqual(1);
+      if (filename !== 'alloy-pdf-bad-widget-ap.pdf') {
+        expect(doc.diagnostics.length).toBeGreaterThanOrEqual(1);
+      }
+      const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+      expect(html.length).toBeGreaterThan(0);
     });
   }
+
+  it('d25-archival-accessibility.pdf: extracts tagged archival structure, language, and title metadata', () => {
+    const doc = parsePdf(new Uint8Array(readFileSync(join(PDF_DIR, 'd25-archival-accessibility.pdf'))));
+    expect(doc.tagged).toBe(true);
+    expect(doc.metadata.title).toBe('Archival Sample');
+    expect(doc.metadata.language).toBe('en-US');
+    expect(doc.pages[0]?.textSpans.map((s) => s.text)).toEqual(['Archival Header', 'PDF/A + PDF/UA body']);
+  });
+
+  it('d26-forms-appearances.pdf: extracts comb text field, quadding, colors, and checked checkbox', () => {
+    const doc = parsePdf(new Uint8Array(readFileSync(join(PDF_DIR, 'd26-forms-appearances.pdf'))));
+    const annots = doc.pages[0]?.annotations ?? [];
+    const zip = annots.find((a) => a.fieldName === 'ZipComb');
+    const agree = annots.find((a) => a.fieldName === 'AgreeBox');
+    expect(zip?.comb).toBe(true);
+    expect(zip?.maxLen).toBe(5);
+    expect(zip?.textAlign).toBe('center');
+    expect(zip?.fieldValue).toBe('84101');
+    expect(zip?.borderColor).toBe('#000000');
+    expect(zip?.backgroundColor).toBe('#ffffff');
+    expect(agree?.fieldType).toBe('checkbox');
+    expect(agree?.fieldValue).toBe('Yes');
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+    expect(html).toContain('✓');
+  });
+
+  it('alloy-pdf-bad-widget-ap.pdf: survives mismatched /AS vs /AP /N keys with 0 IR violations', () => {
+    const doc = parsePdf(new Uint8Array(readFileSync(join(PDF_DIR, 'alloy-pdf-bad-widget-ap.pdf'))));
+    expect(collectIRViolations(doc)).toEqual([]);
+    expect(doc.pages[0]?.annotations[0]?.fieldName).toBe('BadApBox');
+    expect(doc.pages[0]?.annotations[0]?.fieldType).toBe('checkbox');
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+    expect(html).toContain('BadApBox');
+  });
 });

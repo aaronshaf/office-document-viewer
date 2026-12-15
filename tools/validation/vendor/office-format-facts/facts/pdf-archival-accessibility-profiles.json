@@ -1,0 +1,178 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-archival-accessibility-profiles",
+  "facts": [
+    {
+      "id": "pdf.archival.pdfaForbiddenFeatures",
+      "kind": "invariant",
+      "subject": "PDF/A-1, PDF/A-2, PDF/A-3, and PDF/A-4 forbidden constructs",
+      "value": {
+        "all_parts": ["encryption (/Encrypt)", "LZWDecode filter", "JavaScript/Launch/Sound/Movie/ResetForm/ImportData/Hide actions", "external stream files (/F, /FFilter, /FDecodeParms)", "audio/video/multimedia annotations"],
+        "pdfa1_extra": ["transparency (/SMask other than /None, /CA or /ca < 1.0, /BM other than /Normal or /Compatible)", "JBIG2Decode and JPXDecode filters", "optional content (/OCProperties)", "embedded files (/EmbeddedFiles)"],
+        "pdfa2_to_4": "permits transparency, JBIG2/JPEG2000, optional content, and (in PDF/A-3/4f) arbitrary embedded files via /AF associated-file arrays"
+      },
+      "viewer_relevance": "archival viewers and preflight checkers enforce strict self-containment so documents render identically decades later without external dependencies",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.6 Encryption, §7.4 Filters, §11 Transparency (ISO 19005-1/-2/-3/-4 PDF/A constraints)" },
+        { "spec": "corpus", "ref": "d25-archival-accessibility" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.archival.pdfaXmpIdentification",
+      "kind": "content-model",
+      "subject": "XMP pdfaid:part, pdfaid:conformance, and pdfaid:rev",
+      "value": {
+        "namespace": "http://www.aiim.org/pdfa/ns/id/",
+        "part": "integer 1, 2, 3, or 4 (PDF/A-4 based on ISO 32000-2 PDF 2.0)",
+        "conformance": "A (accessible), B (basic visual), or U (Unicode mapping) in PDF/A-1..3; PDF/A-4 uses optional E (engineering) or F (embedded files) with pdfaid:rev 2020"
+      },
+      "viewer_relevance": "viewers inspect catalog /Metadata XMP for pdfaid:part to display archival compliance banners and enable strict read-only rendering modes",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.3.2 Metadata Streams (ISO 19005 pdfaid XMP schema)" },
+        { "spec": "corpus", "ref": "d25-archival-accessibility" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.archival.pdfaOutputIntentRequired",
+      "kind": "invariant",
+      "subject": "PDF/A /OutputIntents /GTS_PDFA1 colour-device independence",
+      "value": "whenever a PDF/A file uses uncalibrated /DeviceRGB, /DeviceCMYK, or /DeviceGray colour operators, the catalog must supply an /OutputIntents entry with /S /GTS_PDFA1 and a valid /DestOutputProfile ICC stream matching the device colour space",
+      "viewer_relevance": "viewers substitute the /GTS_PDFA1 ICC profile for device colours rather than assuming sRGB when an archival output intent is present",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.11.5 Output Intents (ISO 19005 GTS_PDFA1 requirement)" },
+        { "spec": "corpus", "ref": "d25-archival-accessibility" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.archival.pdfaFontEmbeddingAndToUnicode",
+      "kind": "invariant",
+      "subject": "PDF/A mandatory font embedding and Unicode mapping",
+      "value": "every font used for visible text (including the Standard 14 faces) must be embedded as a full or subset font program with consistent /Widths matching the embedded glyph widths; PDF/A-1a, -2a, -2u, -3a, -3u, and -4 require valid /ToUnicode or standard encoding mappings for all glyphs",
+      "viewer_relevance": "eliminates font-substitution metric drift and guarantees reliable text extraction on archival documents",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.9 Embedded Font Programs, §9.10.3 ToUnicode CMaps (ISO 19005 font rules)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.archival.pdfaInfoXmpSync",
+      "kind": "invariant",
+      "subject": "PDF/A Info dictionary vs XMP packet synchronization",
+      "value": "in PDF/A-1..3, any legacy trailer /Info entries (Title, Author, Subject, Keywords, Creator, Producer, CreationDate, ModDate) must match their corresponding XMP dc/pdf/xmp properties byte-for-value; PDF/A-4 (ISO 32000-2) forbids /Info keys other than /CreationDate and /ModDate",
+      "viewer_relevance": "explains why PDF/A readers treat catalog /Metadata XMP as the canonical metadata source",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.3.3 Document Information Dictionary, §14.3.2 Metadata Streams" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.archival.pdfuaTagCompleteness",
+      "kind": "invariant",
+      "subject": "PDF/UA-1 and PDF/UA-2 complete tagging and /Artifact rule",
+      "value": "every real content item on a page must be bound to a logical structure element inside /StructTreeRoot, and all decorative rules, backgrounds, running headers, footers, and page numbers must be wrapped in /Artifact marked content so assistive technologies skip them",
+      "viewer_relevance": "reliable reflow and screen-reader output depend on strict separation between semantic structure and /Artifact pagination",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.7 Logical Structure, §14.8.2.2 Real Content and Artifacts (ISO 14289-1/-2 PDF/UA)" },
+        { "spec": "corpus", "ref": "d25-archival-accessibility" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.archival.pdfuaAltTextAndLang",
+      "kind": "invariant",
+      "subject": "PDF/UA /Alt on /Figure, catalog /Lang, and /ViewerPreferences /DisplayDocTitle",
+      "value": {
+        "figure_alt": "every /Figure structure element (and /Formula or non-decorative annotation) must carry /Alt or /ActualText",
+        "lang": "catalog /Lang (BCP 47 tag, e.g. 'en-US') is mandatory, with structure-level /Lang overrides for foreign phrases",
+        "title": "catalog /ViewerPreferences /DisplayDocTitle must be true and XMP dc:title must be non-empty"
+      },
+      "viewer_relevance": "drives HTML lang attributes, image alt text, and accessible document window titles in web PDF viewers",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.9.2 Natural Language Specification, §14.9.3 Alternate Descriptions, §12.2 Viewer Preferences" },
+        { "spec": "corpus", "ref": "d25-archival-accessibility" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.archival.pdfuaTableHeadersAndTabsS",
+      "kind": "invariant",
+      "subject": "PDF/UA table /TH /Scope, /Headers, and page /Tabs /S",
+      "value": {
+        "table_headers": "header cells (/TH) must declare /Scope (/Row, /Column, or /Both) or link data cells (/TD) via /Headers element ID arrays",
+        "tab_order": "every page containing interactive annotations must specify /Tabs /S (structure order) so keyboard focus follows logical reading order"
+      },
+      "viewer_relevance": "enables accessible HTML th scope attributes and predictable keyboard tab navigation across links and form fields",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.5.7 Table Attributes, §7.7.3.3 Page Objects (/Tabs)" },
+        { "spec": "corpus", "ref": "d25-archival-accessibility" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.archival.pdfua2Namespaces",
+      "kind": "content-model",
+      "subject": "PDF/UA-2 (ISO 14289-2) PDF 2.0 structure namespaces and pdfuaid:part 2",
+      "value": "PDF/UA-2 targets ISO 32000-2 (PDF 2.0), declaring XMP pdfuaid:part = 2, requiring explicit /NS structure namespaces (http://iso.org/pdf2/ssn), permitting /Title, /FENote, /Sub, /Em, /Strong, and MathML namespace elements for equations",
+      "viewer_relevance": "PDF 2.0 viewers resolve structure roles by namespace URI rather than assuming PDF 1.7 /RoleMap alone",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.7.4 Namespaces, §14.8.4 Standard Structure Types" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.archival.pdfxBoxExclusivity",
+      "kind": "invariant",
+      "subject": "PDF/X /TrimBox vs /ArtBox mutual exclusivity and /BleedBox nesting",
+      "value": "every PDF/X page must define /MediaBox and either /TrimBox or /ArtBox (NEVER both on the same page); if /BleedBox is present it must enclose /TrimBox and stay within /MediaBox",
+      "viewer_relevance": "print-preview viewers draw trim marks from /TrimBox (or /ArtBox) and bleed guides from /BleedBox without conflicting boundary ambiguity",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.11.2.1 Page Boundaries (ISO 15930 PDF/X page box rules)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.archival.pdfxOutputIntentAndTrapped",
+      "kind": "invariant",
+      "subject": "PDF/X /GTS_PDFX output intent, /Trapped key, and print restrictions",
+      "value": {
+        "output_intent": "requires an /OutputIntents entry with /S /GTS_PDFX and /OutputConditionIdentifier (plus /DestOutputProfile for custom profiles)",
+        "trapped": "trailer /Info /Trapped (or XMP pdf:Trapped in PDF/X-6) must be explicitly /True or /False — never /Unknown or omitted",
+        "restrictions": "forbids encryption, transfer functions other than /Default or /Identity, and (in PDF/X-1a) RGB/Lab/transparency"
+      },
+      "viewer_relevance": "signals CMYK/spot-ink simulation mode and exact press-condition ICC rendering",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.11.5 Output Intents, §14.3.3 Document Information Dictionary (ISO 15930 PDF/X)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.archival.pdfaExtensionSchemas",
+      "kind": "content-model",
+      "subject": "XMP pdfaExtension:schemas custom property declarations",
+      "value": "PDF/A validators reject unknown XMP namespaces unless the packet embeds a pdfaExtension:schemas description declaring every custom namespace URI, prefix, property name, valueType, and category (internal/external)",
+      "viewer_relevance": "explains the verbose pdfaExtension blocks present in LibreOffice and Acrobat archival PDF metadata streams",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.3.2 Metadata Streams (ISO 19005 XMP extension schema rules)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.archival.viewerChecklist",
+      "kind": "invariant",
+      "subject": "archival and accessibility profile viewer checklist",
+      "value": [
+        "apply /OutputIntents /GTS_PDFA1 or /GTS_PDFX ICC profiles to uncalibrated device colour spaces",
+        "honor /Artifact marked content to keep running headers/footers out of reflow and screen-reader output",
+        "bind catalog /Lang, /Figure /Alt, /TH /Scope, and page /Tabs /S to accessible DOM semantics",
+        "treat /TrimBox and /ArtBox as mutually exclusive print-boundary declarations in PDF/X files"
+      ],
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.3, §14.7, §14.8, §14.11" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

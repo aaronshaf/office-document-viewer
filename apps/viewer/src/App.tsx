@@ -355,18 +355,12 @@ export function App() {
           />
         </div>
         <main className={styles.loadingStage} aria-busy="true">
-          <div className={styles.loadingStatus}>
+          <div className={styles.loadingStatus} role="status" aria-live="polite">
+            <span className={styles.spinner} aria-hidden="true" />
             <span>{loadingLabel}</span>
             {loadingDetail !== null && (
               <span className={styles.loadingDetail}>{loadingDetail}</span>
             )}
-          </div>
-          <div className={styles.loadingSheet} aria-hidden="true">
-            <div className={styles.loadingLineWide} />
-            <div className={styles.loadingLineMed} />
-            <div className={styles.loadingLineFull} />
-            <div className={styles.loadingLineFull} />
-            <div className={styles.loadingLineShort} />
           </div>
         </main>
       </div>

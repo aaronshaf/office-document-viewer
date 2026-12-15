@@ -173,6 +173,74 @@ describe('PDF renderer', () => {
     expect(html).toContain('>✓<');
   });
 
+  it('renders AcroForm /Q alignment, /MK border/bg colors, Comb cells, Password mask, and Multiline text', () => {
+    const doc: PdfDocumentIR = {
+      kind: 'pdf',
+      format: 'pdf',
+      pdfVersion: '1.7',
+      metadata: {},
+      fonts: [],
+      pages: [
+        {
+          pageNumber: 1,
+          widthPt: 612,
+          heightPt: 792,
+          rotation: 0,
+          textSpans: [],
+          paths: [],
+          images: [],
+          annotations: [
+            {
+              kind: 'widget',
+              rect: { x0: 10, y0: 10, x1: 110, y1: 30 },
+              fieldName: 'CombCode',
+              fieldType: 'text',
+              fieldValue: 'ABC',
+              maxLen: 5,
+              comb: true,
+              borderColor: '#112233',
+            },
+            {
+              kind: 'widget',
+              rect: { x0: 10, y0: 40, x1: 110, y1: 60 },
+              fieldName: 'Secret',
+              fieldType: 'text',
+              fieldValue: 'pass',
+              password: true,
+              textAlign: 'center',
+              backgroundColor: '#f5f5f5',
+            },
+            {
+              kind: 'widget',
+              rect: { x0: 10, y0: 70, x1: 110, y1: 120 },
+              fieldName: 'Notes',
+              fieldType: 'text',
+              fieldValue: 'Line 1\rLine 2',
+              multiline: true,
+            },
+          ],
+          blocks: [],
+        },
+      ],
+      outlines: [],
+      ocgs: [],
+      assets: new Map(),
+      warnings: [],
+    };
+    const { html } = renderPdf(doc, 'page-sheet');
+    expect(html).toContain('data-field-comb="true"');
+    expect(html).toContain('grid-template-columns: repeat(5, minmax(0, 1fr))');
+    expect(html).toContain('border: 0.75pt solid #112233');
+    expect(html.match(/odv-pdf-comb-cell/g)?.length).toBe(5);
+    expect(html).toContain('data-field-password="true"');
+    expect(html).toContain('••••');
+    expect(html).not.toContain('>pass<');
+    expect(html).toContain('text-align: center');
+    expect(html).toContain('background: #f5f5f5');
+    expect(html).toContain('odv-pdf-annot-multiline');
+    expect(html).toContain('Line 1\nLine 2');
+  });
+
   it('filters optional content that is explicitly hidden', () => {
     const bytes = onePage('/OC /L1 BDC BT /F1 12 Tf 10 700 Td (Hidden) Tj ET 0 0 5 5 re f EMC BT /F1 12 Tf 10 600 Td (Shown) Tj ET', {
       resources: '/Properties << /L1 6 0 R >>',

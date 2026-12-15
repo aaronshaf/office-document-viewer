@@ -222,6 +222,27 @@ const PDF_RULES = `
   line-height: 1;
 }
 
+.odv-pdf-annot-multiline {
+  display: block;
+  padding: 2pt;
+  white-space: pre-wrap;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+
+.odv-pdf-annot-comb {
+  display: grid;
+  padding: 0;
+}
+
+.odv-pdf-comb-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  overflow: hidden;
+}
+
 .odv-pdf-annot-highlight {
   background: color-mix(in srgb, #eab308 28%, transparent);
   pointer-events: none;
@@ -529,6 +550,7 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 }
 
 .odv-page {
+  margin-inline: auto;
   background: var(--odv-page-bg);
   color: var(--odv-text-color);
   box-shadow: var(--odv-shadow);
@@ -542,11 +564,15 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   -webkit-user-select: text;
 }
 
+.odv-mode-page-sheet .odv-page,
 .odv-mode-paginated .odv-page {
   display: flex;
   flex-direction: column;
 }
 
+.odv-mode-page-sheet .odv-header,
+.odv-mode-page-sheet .odv-footer,
+.odv-mode-page-sheet .odv-page-footnotes,
 .odv-mode-paginated .odv-header,
 .odv-mode-paginated .odv-footer,
 .odv-mode-paginated .odv-page-footnotes {
@@ -557,10 +583,12 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   min-width: 0;
 }
 
+.odv-mode-page-sheet .odv-footer,
 .odv-mode-paginated .odv-footer {
   margin-top: auto;
 }
 
+.odv-mode-page-sheet .odv-page-footnotes-bottom + .odv-footer,
 .odv-mode-paginated .odv-page-footnotes-bottom + .odv-footer {
   margin-top: 0.5rem;
 }
@@ -752,16 +780,20 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   overflow-wrap: break-word;
 }
 
-.odv-mode-page-sheet .odv-footnotes,
+.odv-mode-page-sheet .odv-footnotes:not(.odv-page-footnotes),
 .odv-mode-page-sheet .odv-endnotes,
 .odv-mode-page-sheet .odv-comments,
-.odv-mode-paginated .odv-footnotes,
+.odv-mode-paginated .odv-footnotes:not(.odv-page-footnotes),
 .odv-mode-paginated .odv-endnotes,
 .odv-mode-paginated .odv-comments {
   width: 100%;
   max-width: 595pt;
   box-sizing: border-box;
   overflow-wrap: break-word;
+}
+
+.odv-page .odv-endnotes {
+  max-width: none;
 }
 
 .odv-footnotes ol,
@@ -800,6 +832,8 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 .odv-page-footnotes {
   position: relative;
   margin-top: auto;
+  width: 100%;
+  max-width: none;
   padding-top: 6pt;
   border-top: none;
   font-size: 0.85em;
@@ -903,16 +937,7 @@ a.odv-fn-backref:not(.odv-fn-marker):focus-visible {
   text-transform: uppercase;
   color: var(--odv-text-color);
   opacity: 0.72;
-  margin: 0 0 0.9rem;
-}
-
-.odv-notes-heading::after {
-  content: '';
-  display: block;
-  width: 2.5rem;
-  margin-top: 0.4rem;
-  border-top: 1px solid currentColor;
-  opacity: 0.45;
+  margin: 0 0 0.75rem;
 }
 
 .odv-chart {

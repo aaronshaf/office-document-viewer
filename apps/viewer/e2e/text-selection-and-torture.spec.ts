@@ -145,10 +145,10 @@ test.describe('text selection', () => {
   // Tall viewport so drag endpoints in the first page stay on screen without scrolling mid-drag.
   test.use({ viewport: { width: 1280, height: 1100 } });
 
-  test('test1.docx — drag across bold, link, and boxed runs in Page-Sheet', async ({ page }) => {
+  test('test1.docx — drag across bold, link, and boxed runs in Pages', async ({ page }) => {
     const stage = await openDocument(page, '/test-documents/test1.docx');
-    await page.getByRole('button', { name: 'Page-Sheet', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Page-Sheet', exact: true })).toHaveAttribute(
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Pages', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -249,8 +249,8 @@ test.describe('text selection', () => {
     expect(reflowText).toContain('This is bold.');
     expect(reflowText).toContain('This text has a box.');
 
-    await page.getByRole('button', { name: 'Paginated', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Paginated', exact: true })).toHaveAttribute(
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Pages', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -278,7 +278,7 @@ test.describe('multi-format rendering', () => {
       .poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0);
 
-    await page.getByRole('button', { name: 'Inspector', exact: true }).click();
+    await page.getByTestId('inspector-trigger').click();
     await expect(page.locator('dd').filter({ hasText: /ODT/ })).toBeVisible();
 
     await expectNoSeriousAxeViolations(page, 'test1.odt document stage', STAGE);
@@ -345,11 +345,10 @@ test.describe('multi-format rendering', () => {
       .toBeLessThanOrEqual(4);
   });
 
-  test('torture-complex.docx — Paginated renders multiple pages', async ({ page }) => {
+  test('torture-complex.docx — Pages renders multiple pages', async ({ page }) => {
     const stage = await openDocument(page, '/test-documents/torture-complex.docx');
 
-    await page.getByRole('button', { name: 'Paginated', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Paginated', exact: true })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: 'Pages', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -436,7 +435,7 @@ test.describe('multi-format rendering', () => {
 
     expect((await selectedText(page)).trim().length).toBeGreaterThan(0);
 
-    await page.getByRole('button', { name: 'Inspector', exact: true }).click();
+    await page.getByTestId('inspector-trigger').click();
     await expect(page.locator('dd').filter({ hasText: /PPTX/ })).toBeVisible();
 
     await expectNoSeriousAxeViolations(page, 'sample-deck.pptx document stage', STAGE);

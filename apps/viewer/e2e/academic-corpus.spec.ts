@@ -58,7 +58,7 @@ async function openDocument(page: Page, file: string): Promise<Locator> {
 }
 
 async function openInspector(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Inspector', exact: true }).click();
+  await page.getByTestId('inspector-trigger').click();
   await expect(page.getByTestId('integrity-badge')).toBeVisible();
 }
 
@@ -78,7 +78,7 @@ test.describe('academic corpus', () => {
     const badge = page.getByTestId('integrity-badge');
     await expect(badge).toContainText('Verified Integrity');
     await expect(page.getByTestId('academic-telemetry')).toContainText('Words');
-    await expect(page.getByRole('button', { name: 'Inspector', exact: true })).toHaveAttribute(
+    await expect(page.getByTestId('inspector-trigger')).toHaveAttribute(
       'data-integrity-grade',
       'verified',
     );
@@ -152,14 +152,24 @@ test.describe('academic corpus', () => {
   test('bme-engineering-thesis.docx — markup comments, footnote popover, axe', async ({ page }) => {
     const stage = await openDocument(page, 'bme-engineering-thesis.docx');
 
-    const sidebar = page.getByRole('complementary', { name: 'Document outline' });
-    const notesTab = sidebar.getByRole('tab', { name: 'Notes (6)', exact: true });
-    await expect(notesTab).toBeVisible();
-    await notesTab.click();
-    await expect(notesTab).toHaveAttribute('aria-selected', 'true');
-    await expect(sidebar.getByRole('heading', { name: 'Comments', exact: true })).toBeVisible();
-    await expect(sidebar.getByRole('heading', { name: 'Footnotes', exact: true })).toBeVisible();
-    const firstComment = sidebar
+    const notesTrigger = page.getByTestId('notes-trigger');
+    await expect(notesTrigger).toBeVisible();
+    await expect(notesTrigger).toHaveAttribute('aria-label', 'Comments and notes (6)');
+    await notesTrigger.click();
+    await expect(notesTrigger).toHaveAttribute('aria-pressed', 'true');
+
+    const commentsPanel = page.getByRole('complementary', { name: 'Comments and notes' });
+    await expect(commentsPanel).toBeVisible();
+    const [stageBox, commentsBox] = await Promise.all([
+      stage.boundingBox(),
+      commentsPanel.boundingBox(),
+    ]);
+    expect(stageBox).not.toBeNull();
+    expect(commentsBox).not.toBeNull();
+    expect(commentsBox!.x).toBeGreaterThan(stageBox!.x);
+    await expect(commentsPanel.getByRole('heading', { name: 'Comments', exact: true })).toBeVisible();
+    await expect(commentsPanel.getByRole('heading', { name: 'Footnotes', exact: true })).toBeVisible();
+    const firstComment = commentsPanel
       .locator('section[aria-labelledby="sidebar-comments-heading"] button')
       .first();
     await expect(firstComment).toBeVisible();
@@ -338,7 +348,7 @@ test.describe('academic corpus', () => {
     await expect(dialog).toHaveCount(0);
   });
 
-  test('ieee-two-column-paper.docx — two-column academic paper in page-sheet and paginated modes, axe', async ({
+  test('ieee-two-column-paper.docx — two-column academic paper in Pages mode, axe', async ({
     page,
   }) => {
     const stage = await openDocument(page, 'ieee-two-column-paper.docx');
@@ -354,16 +364,16 @@ test.describe('academic corpus', () => {
     await expect(metric('Figures')).toHaveText('1');
     await expect(metric('Footnotes')).toHaveText('1');
 
-    // Page-Sheet mode: one continuous page holding a full-width section and a two-column section.
-    await page.getByRole('button', { name: 'Page-Sheet', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Page-Sheet', exact: true })).toHaveAttribute(
+    // Pages mode (default on desktop): Page 1 keeps the full-width Title/Abstract and the two-column body together.
+    await expect(page.getByRole('button', { name: 'Pages', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
+    await expect(page.getByRole('button', { name: 'Page-Sheet', exact: true })).toHaveCount(0);
 
-    const pages = stage.locator('.odv-page');
-    await expect(pages).toHaveCount(1);
-    const sectionBodies = pages.first().locator('.odv-section-body');
+    const page1 = stage.locator('.odv-page[data-page-number="1"]');
+    await expect(page1).toBeVisible();
+    const sectionBodies = page1.locator('.odv-section-body');
     await expect(sectionBodies).toHaveCount(2);
 
     const twoColumnBody = sectionBodies.nth(1);
@@ -373,16 +383,6 @@ test.describe('academic corpus', () => {
     await expect(stage.locator('math').first()).toBeVisible();
     await expect(stage.locator('.odv-chart svg').first()).toBeVisible();
     await expect(stage.locator('table.odv-table').first()).toBeVisible();
-
-    // Paginated mode: Page 1 keeps the full-width Title/Abstract and the two-column body together.
-    await page.getByRole('button', { name: 'Paginated', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Paginated', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    const page1 = stage.locator('.odv-page[data-page-number="1"]');
-    await expect(page1).toBeVisible();
-    await expect(page1.locator('.odv-section-body')).toHaveCount(2);
 
     await expectNoSeriousAxeViolations(page, 'ieee-two-column-paper.docx');
   });
@@ -407,13 +407,17 @@ test.describe('academic corpus', () => {
     await expect(pill.getByTestId('highlight-amber')).toBeVisible();
     await expect(pill.getByTestId('annotate-selection')).toBeVisible();
 
-    // Note composer: opens the Notes tab, saves a note.
+    // Note composer: opens the right-side Comments & notes panel, saves a note.
     await pill.getByTestId('annotate-selection').click();
-    const sidebar = page.getByRole('complementary', { name: 'Document outline' });
-    await expect(sidebar.getByRole('tab', { name: /^Notes( \(\d+\))?$/ })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    const commentsPanel = page.getByRole('complementary', { name: 'Comments and notes' });
+    await expect(commentsPanel).toBeVisible();
+    const [stageBox, commentsBox] = await Promise.all([
+      stage.boundingBox(),
+      commentsPanel.boundingBox(),
+    ]);
+    expect(stageBox).not.toBeNull();
+    expect(commentsBox).not.toBeNull();
+    expect(commentsBox!.x).toBeGreaterThan(stageBox!.x);
     const noteInput = page.getByTestId('annotation-note-input');
     await expect(noteInput).toBeFocused();
     await noteInput.fill(NOTE);
@@ -422,7 +426,10 @@ test.describe('academic corpus', () => {
     const list = page.getByTestId('annotations-list');
     await expect(list).toContainText(NOTE);
     await expect(list.locator('li')).toHaveCount(1);
-    await expect(sidebar.getByRole('tab', { name: /^Notes \(\d+\)$/ })).toBeVisible();
+    await expect(page.getByTestId('notes-trigger')).toHaveAttribute(
+      'aria-label',
+      /^Comments and notes \(\d+\)$/,
+    );
     await expect
       .poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber')))
       .toBe(true);
@@ -457,10 +464,7 @@ test.describe('academic corpus', () => {
     await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
       timeout: 45_000,
     });
-    await page
-      .getByRole('complementary', { name: 'Document outline' })
-      .getByRole('tab', { name: /^Notes \(\d+\)$/ })
-      .click();
+    await page.getByTestId('notes-trigger').click();
     await expect(page.getByTestId('annotations-list')).toContainText(`${NOTE} (revised)`);
     await expect
       .poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber')))
@@ -530,17 +534,17 @@ test.describe('academic corpus', () => {
     await page.keyboard.press('m');
     await expect(markup).toHaveAttribute('aria-pressed', 'true');
 
-    const inspector = page.getByRole('button', { name: 'Inspector', exact: true });
+    const inspector = page.getByTestId('inspector-trigger');
     await expect(inspector).toHaveAttribute('aria-pressed', 'false');
     await page.keyboard.press('i');
     await expect(inspector).toHaveAttribute('aria-pressed', 'true');
 
     const reflow = page.getByRole('button', { name: 'Reader', exact: true });
-    const pageSheet = page.getByRole('button', { name: 'Page-Sheet', exact: true });
-    await page.keyboard.press('3');
+    const pagesBtn = page.getByRole('button', { name: 'Pages', exact: true });
+    await page.keyboard.press('2');
     await expect(reflow).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('1');
-    await expect(pageSheet).toHaveAttribute('aria-pressed', 'true');
+    await expect(pagesBtn).toHaveAttribute('aria-pressed', 'true');
 
     const findInput = page.getByRole('searchbox', { name: 'Find in document' });
     await page.keyboard.press('/');
@@ -818,8 +822,8 @@ test.describe('archival dark mode', () => {
 
   test('toolbar fits at 1280px with zero horizontal clipping', async ({ page }) => {
     await openDocument(page, 'ieee-two-column-paper.docx');
-    const inspector = page.getByRole('button', { name: 'Inspector', exact: true });
-    const box = await inspector.boundingBox();
+    const displayButton = page.getByTestId('display-menu-button');
+    const box = await displayButton.boundingBox();
     expect(box).not.toBeNull();
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(1280);
     const overflow = await page.evaluate(

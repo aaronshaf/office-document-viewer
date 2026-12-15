@@ -144,9 +144,10 @@ function renderGroupedFlowSections(
   sectionIndex: number,
   mode: RenderMode,
   outerCtx: RenderContext,
+  pageFootnotesHtml = '',
 ): string {
   if (sections.length === 1) {
-    return renderFlowSection(sections[0]!, sectionIndex, mode, outerCtx);
+    return renderFlowSection(sections[0]!, sectionIndex, mode, outerCtx, pageFootnotesHtml);
   }
   const primary = sections[0]!;
   const ctx = withSectionPageNumberFormat(outerCtx, primary.pageSetup);
@@ -184,7 +185,7 @@ function renderGroupedFlowSections(
   if (mode === 'page-sheet' || mode === 'paginated') {
     return `<section class="odv-section" data-section-index="${sectionIndex}" data-section-id="${escapeAttr(primary.id)}"><div class="odv-page" data-section-index="${sectionIndex}"${styleAttr(
       cssDeclToRecord(pageBoxStyle),
-    )}>${header}${bodies}${footer}</div></section>`;
+    )}>${header}${bodies}${pageFootnotesHtml}${footer}</div></section>`;
   }
   return `<section class="odv-section" data-section-index="${sectionIndex}" data-section-id="${escapeAttr(primary.id)}">${header}${bodies}${footer}</section>`;
 }
@@ -194,6 +195,7 @@ function renderFlowSection(
   sectionIndex: number,
   mode: RenderMode,
   outerCtx: RenderContext,
+  pageFootnotesHtml = '',
 ): string {
   const ctx = withSectionPageNumberFormat(outerCtx, section.pageSetup);
   const pageBoxStyle = sectionPageBoxStyle(mode, section.pageSetup, ctx);
@@ -223,7 +225,7 @@ function renderFlowSection(
   if (mode === 'page-sheet' || mode === 'paginated') {
     return `<section class="odv-section" data-section-index="${sectionIndex}" data-section-id="${escapeAttr(section.id)}"><div class="odv-page" data-section-index="${sectionIndex}"${styleAttr(
       cssDeclToRecord(pageBoxStyle),
-    )}>${header}${bodyWrapper}${footer}</div></section>`;
+    )}>${header}${bodyWrapper}${pageFootnotesHtml}${footer}</div></section>`;
   }
 
   return `<section class="odv-section" data-section-index="${sectionIndex}" data-section-id="${escapeAttr(section.id)}">${header}${bodyWrapper}${footer}</section>`;
@@ -636,12 +638,61 @@ function renderFlowDocument(
   const sectionIndexMap = new Map<string, number>();
   doc.sections.forEach((s, idx) => sectionIndexMap.set(s.id, idx));
 
-  const sections =
-    mode === 'page-sheet'
-      ? groupContinuousSections(doc.sections)
-          .map((group) => renderGroupedFlowSections(group, sectionIndexMap.get(group[0]!.id) ?? 0, mode, ctx))
-          .join('')
-      : doc.sections.map((s, idx) => renderFlowSection(s, idx, mode, ctx)).join('');
+  if (mode === 'page-sheet') {
+    const groups = groupContinuousSections(doc.sections);
+    const documentMarkers = collectDocumentNoteMarkers(doc);
+    const allFootnotes = Object.values(doc.footnotes).filter((entry) => entry.kind === 'footnote');
+    const allEndnotes = Object.values(doc.footnotes).filter((entry) => entry.kind === 'endnote');
+    const emittedFootnoteIds = new Set<string>();
+
+    const sections = groups
+      .map((group, groupIndex) => {
+        const primary = group[0]!;
+        const groupMarkers = new Map<string, string>();
+        for (const section of group) {
+          collectNoteMarkersFromBlocks(section.blocks, groupMarkers);
+        }
+        const groupFootnoteIds: string[] = [];
+        for (const noteId of groupMarkers.keys()) {
+          const entry = doc.footnotes[noteId];
+          if (entry !== undefined && entry.kind === 'footnote' && !emittedFootnoteIds.has(noteId)) {
+            emittedFootnoteIds.add(noteId);
+            groupFootnoteIds.push(noteId);
+          }
+        }
+        const isLastGroup = groupIndex === groups.length - 1;
+        if (isLastGroup) {
+          for (const entry of allFootnotes) {
+            if (!emittedFootnoteIds.has(entry.id)) {
+              emittedFootnoteIds.add(entry.id);
+              groupFootnoteIds.push(entry.id);
+            }
+          }
+        }
+        const footnotePosition = primary.pageSetup.footnotePosition ?? 'pageBottom';
+        const sectionFootnotesHtml = renderPageFootnotes(groupFootnoteIds, doc.footnotes, ctx, {
+          position: footnotePosition,
+          documentMarkers,
+          page: { pageNumber: groupIndex + 1 },
+        });
+        const sectionEndnotesHtml =
+          isLastGroup && allEndnotes.length > 0
+            ? `<aside class="odv-endnotes" aria-label="Endnotes"><h2 class="odv-notes-heading">Endnotes</h2><ol>${renderFootnoteListItems(allEndnotes, ctx, documentMarkers)}</ol></aside>`
+            : '';
+        return renderGroupedFlowSections(
+          group,
+          sectionIndexMap.get(primary.id) ?? 0,
+          mode,
+          ctx,
+          `${sectionFootnotesHtml}${sectionEndnotesHtml}`,
+        );
+      })
+      .join('');
+    const comments = renderComments(doc, ctx);
+    return `<div class="${modeClass}"${langAttr(doc.metadata.language)}>${sections}${comments}</div>`;
+  }
+
+  const sections = doc.sections.map((s, idx) => renderFlowSection(s, idx, mode, ctx)).join('');
   const footnotes = renderFootnotes(doc, ctx);
   const comments = renderComments(doc, ctx);
   return `<div class="${modeClass}"${langAttr(doc.metadata.language)}>${sections}${footnotes}${comments}</div>`;

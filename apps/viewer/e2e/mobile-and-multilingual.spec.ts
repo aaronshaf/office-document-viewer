@@ -44,7 +44,7 @@ async function openDocument(page: Page, file: string): Promise<Locator> {
 }
 
 async function expectVerified(page: Page): Promise<void> {
-  await expect(page.getByRole('button', { name: 'Inspector', exact: true })).toHaveAttribute(
+  await expect(page.getByTestId('inspector-trigger')).toHaveAttribute(
     'data-integrity-grade',
     'verified',
   );
@@ -140,7 +140,7 @@ test.describe('academic references ledger', () => {
     page,
   }) => {
     await openDocument(page, 'ieee-transactions-two-column.docx');
-    await page.getByRole('button', { name: 'Inspector', exact: true }).click();
+    await page.getByTestId('inspector-trigger').click();
     await expect(page.getByTestId('integrity-badge')).toBeVisible();
 
     const ledger = page.getByTestId('references-ledger');
@@ -290,7 +290,7 @@ test.describe('mobile viewer chrome', () => {
     test.skip(!isMobile(page), 'mobile-only layout assertions');
     await openDocument(page, 'hart-natural-law-thesis.docx');
     await page.getByTestId('mobile-more-button').click();
-    await page.getByRole('button', { name: 'Paginated', exact: true }).click();
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
     await expect(page.getByTestId('mobile-page-jump')).toBeVisible();
 
     await page.getByTestId('mobile-page-jump').click();
@@ -315,7 +315,7 @@ test.describe('mobile viewer chrome', () => {
     expect(box).not.toBeNull();
     expect(box!.x + box!.width).toBeLessThanOrEqual(392);
 
-    await page.getByRole('button', { name: 'Inspector', exact: true }).click();
+    await page.getByTestId('inspector-trigger').click();
     const inspector = page.getByRole('complementary', { name: /inspector/i }).first();
     await expect(inspector).toBeVisible();
     const panel = await inspector.boundingBox();
@@ -376,29 +376,20 @@ test.describe('mobile viewer chrome', () => {
       ).toBeLessThanOrEqual(dims.clientWidth + 1);
     };
 
-    // libreoffice-thesis.odt: long German headings in Reflow + Page-Sheet + Paginated.
+    // libreoffice-thesis.odt: long German headings in Reader + Pages.
     await openDocument(page, 'libreoffice-thesis.odt');
     await page.getByTestId('mobile-more-button').click();
     await expect(page.getByRole('button', { name: 'Reader', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    await page.getByRole('button', { name: 'Page-Sheet', exact: true }).click();
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Fit', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
     await expectNoHorizontalPageOverflow(page);
-    await expectZeroWorkspaceHorizontalScroll('libreoffice-thesis.odt Page-Sheet');
-
-    await page.getByTestId('mobile-more-button').click();
-    await page.getByRole('button', { name: 'Paginated', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Fit', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expectNoHorizontalPageOverflow(page);
-    await expectZeroWorkspaceHorizontalScroll('libreoffice-thesis.odt Paginated');
+    await expectZeroWorkspaceHorizontalScroll('libreoffice-thesis.odt Pages');
 
     // Compact non-scrolling single-row mobile header stays bounded.
     const headerDims = await page.locator('header').first().evaluate((el) => ({
@@ -425,7 +416,7 @@ test.describe('mobile viewer chrome', () => {
     ]) {
       await openDocument(page, file);
       await expectNoHorizontalPageOverflow(page);
-      for (const modeLabel of ['Reader', 'Page-Sheet', 'Paginated'] as const) {
+      for (const modeLabel of ['Reader', 'Pages'] as const) {
         await page.getByTestId('mobile-more-button').click();
         await page.getByRole('button', { name: modeLabel, exact: true }).click();
         await expectNoHorizontalPageOverflow(page);
@@ -560,8 +551,8 @@ test.describe('text size controls', () => {
     await readout.click();
     await expect(readout).toHaveText('100%');
 
-    // Paginated swaps the section to Zoom with a Fit toggle.
-    await sheet.getByRole('button', { name: 'Paginated', exact: true }).click();
+    // Pages swaps the section to Zoom with a Fit toggle.
+    await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
     await page.getByTestId('mobile-more-button').click();
     await expect(page.getByTestId('mobile-more-sheet').getByRole('button', { name: 'Zoom in' })).toBeVisible();
     await expect(page.getByTestId('mobile-more-sheet').getByRole('button', { name: 'Fit', exact: true })).toBeVisible();

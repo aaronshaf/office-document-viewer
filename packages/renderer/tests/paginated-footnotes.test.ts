@@ -255,4 +255,55 @@ describe('end-of-document footnote list & footnote CSS upgrades', () => {
     const print = css.slice(css.indexOf('@media print'));
     expect(print).toMatch(/\.odv-fn-marker \{[^}]*color: #000000/);
   });
+
+  it('places section footnotes inside each .odv-page in page-sheet mode (never outside the sheet)', () => {
+    const base = makeDoc([], {
+      fn1: { id: 'fn1', kind: 'footnote', blocks: [para('Section one note.')] },
+      fn2: { id: 'fn2', kind: 'footnote', blocks: [para('Section two landscape note.')] },
+    });
+    const doc: FlowDocumentIR = {
+      ...base,
+      sections: [
+        {
+          id: 'sec-portrait',
+          pageSetup: {
+            ...DEFAULT_PAGE_SETUP,
+            widthPt: 612,
+            heightPt: 792,
+            orientation: 'portrait',
+            marginsPt: { top: 72, right: 72, bottom: 72, left: 72 },
+            columns: 1,
+          },
+          blocks: [paraWithFootnote('Portrait body', 'fn1', '1')],
+        },
+        {
+          id: 'sec-landscape',
+          pageSetup: {
+            ...DEFAULT_PAGE_SETUP,
+            widthPt: 792,
+            heightPt: 612,
+            orientation: 'landscape',
+            marginsPt: { top: 54, right: 54, bottom: 54, left: 54 },
+            columns: 1,
+          },
+          blocks: [paraWithFootnote('Landscape body', 'fn2', '2')],
+        },
+      ],
+    };
+
+    const { html, css } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+    // Each section's footnotes render inside that section's .odv-page, before </section>.
+    const sections = html.match(/<section class="odv-section"[\s\S]*?<\/section>/g) ?? [];
+    expect(sections).toHaveLength(2);
+    expect(sections[0]).toContain('id="odv-fn-fn1"');
+    expect(sections[0]).not.toContain('id="odv-fn-fn2"');
+    expect(sections[1]).toContain('id="odv-fn-fn2"');
+    expect(sections[1]).not.toContain('id="odv-fn-fn1"');
+    // Nothing with odv-footnotes sits outside </section>.
+    const trailing = html.slice(html.lastIndexOf('</section>') + '</section>'.length);
+    expect(trailing).not.toContain('odv-footnotes');
+    // Portrait pages center inside wider landscape containers; page footnotes are not capped at 595pt.
+    expect(css).toContain('margin-inline: auto;');
+    expect(css).toContain('max-width: none;');
+  });
 });

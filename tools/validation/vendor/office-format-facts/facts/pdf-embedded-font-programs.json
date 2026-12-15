@@ -1,0 +1,181 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-embedded-font-programs",
+  "facts": [
+    {
+      "id": "pdf.fontprog.type1LengthSegments",
+      "kind": "attributes",
+      "subject": "Type 1 /FontFile /Length1, /Length2, and /Length3 segment lengths",
+      "value": {
+        "Length1": "byte length of the clear-text PostScript header portion (ending after the 'eexec' keyword and whitespace)",
+        "Length2": "byte length of the binary or ASCII-hex eexec-encrypted portion containing Private dictionary and CharStrings",
+        "Length3": "byte length of the fixed-content trailer (512 ASCII zeros + cleartomark); 0 when the fixed trailer is omitted"
+      },
+      "viewer_relevance": "embedded Type 1 streams strip PFB 6-byte segment headers and rely on Length1/Length2/Length3 to split the eexec payload for decoding or CFF transcoding",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.9 Embedded Font Programs, Table 127" },
+        { "spec": "corpus", "ref": "d04-fonts-encoding" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fontprog.type1EexecAndLenIV",
+      "kind": "behavior",
+      "subject": "Type 1 eexec stream cipher (key 55665) and CharStrings lenIV",
+      "value": {
+        "eexec_key": "initial 16-bit cipher state R = 55665 (0xD971) with constants c1 = 52845, c2 = 22719; first 4 decrypted bytes are discarded",
+        "charstring_key": "initial state R = 4330 (0x10EA) per glyph CharString; first lenIV bytes (default 4, 0 disables encryption) are discarded"
+      },
+      "viewer_relevance": "browser PDF viewers that transcode embedded Type 1 /FontFile streams to OpenType/CFF must decrypt both the eexec block and each CharString",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.9 Embedded Font Programs (Adobe Type 1 Font Format)" },
+        { "spec": "observation", "ref": "pdf.js core/type1_parser.js eexec and CharString decryption" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fontprog.type1SeacComposites",
+      "kind": "behavior",
+      "subject": "Type 1 seac (standard encoding accented character) operator",
+      "value": "Type 1 CharStrings may compose accented glyphs via 'asb adx ady bchar achar seac' referencing base and accent glyphs by Adobe StandardEncoding code; seac is deprecated in Type 2 CFF (replaced by endchar 4-argument form) and must be expanded into sub-paths when converting to CFF/OpenType",
+      "viewer_relevance": "dropping seac commands renders accented European characters as blank boxes in legacy LaTeX/PostScript Type 1 subsets",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.9 Embedded Font Programs" },
+        { "spec": "observation", "ref": "pdf.js Type 1 seac expansion during CFF conversion" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.fontprog.fontMatrixDefault",
+      "kind": "default",
+      "subject": "Type 1 / CFF FontMatrix default [0.001 0 0 0.001 0 0]",
+      "value": "Type 1 and CFF font programs default to FontMatrix [0.001 0 0 0.001 0 0] (1000 units per em), whereas TrueType fonts declare unitsPerEm in the 'head' table (commonly 2048 or 1000); non-standard Type 1/CFF FontMatrix scales must be applied when normalizing glyph outlines to 1000-unit PDF text space",
+      "viewer_relevance": "ignoring a non-default FontMatrix (e.g. 0.0005 or oblique skew) renders glyphs at 2x or un-slanted size",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.2.4 Glyph Positioning and Metrics, §9.6.5 Type 3 Fonts" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fontprog.fontFile3Subtypes",
+      "kind": "value-space",
+      "subject": "/FontFile3 stream /Subtype values",
+      "value": {
+        "Type1C": "Compact Font Format (CFF) equivalent of a simple Type 1 font",
+        "CIDFontType0C": "CFF CID-keyed font program for /Subtype /CIDFontType0",
+        "OpenType": "complete OpenType sfnt container (PDF 1.6+) wrapping either TrueType glyf outlines or CFF outlines"
+      },
+      "viewer_relevance": "inspecting /FontFile3 /Subtype selects whether to wrap raw CFF inside a synthetic OpenType sfnt or pass OpenType directly to the font rasterizer",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.9 Embedded Font Programs, Table 126" },
+        { "spec": "ISO-32000-2", "ref": "§9.9 Embedded font programs, Table 124" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fontprog.trueTypeRequiredTables",
+      "kind": "content-model",
+      "subject": "Embedded TrueType (/FontFile2) minimal sfnt table set",
+      "value": {
+        "required_by_pdf": ["head", "hhea", "loca", "maxp", "cvt ", "prep", "glyf", "hmtx", "fpgm"],
+        "often_omitted_in_subsets": ["cmap", "OS/2", "post", "name"],
+        "browser_requirement": "OpenType sanitizers (OTS) in browsers require valid head, hhea, maxp, hmtx, loca, glyf, name, OS/2, post, and cmap tables before accepting a font via @font-face"
+      },
+      "viewer_relevance": "web PDF viewers must synthesize missing name, OS/2, post, and cmap tables and fix checksums before passing /FontFile2 subsets to CSS @font-face",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.9 Embedded Font Programs" },
+        { "spec": "observation", "ref": "pdf.js core/fonts.js OpenType sanitizer (OTS) table synthesis" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fontprog.trueTypeCmapLookupOrder",
+      "kind": "behavior",
+      "subject": "TrueType internal cmap lookup for non-symbolic vs symbolic simple fonts",
+      "value": {
+        "non_symbolic": "map character code to glyph name via /Encoding (WinAnsi/MacRoman + /Differences), convert glyph name to Unicode via Adobe Glyph List, and look up in (3,1) Microsoft Unicode cmap (fallback: MacRoman code in (1,0) cmap)",
+        "symbolic": "ignore /Encoding; look up character code directly in (1,0) Macintosh Roman cmap or (3,0) Microsoft Symbol cmap (adding 0xF000 high byte if entries reside in 0xF000..0xF0FF)"
+      },
+      "viewer_relevance": "using (3,1) Unicode lookup on a symbolic TrueType font (like Wingdings or Symbol) misses the 0xF000-prefixed (3,0) table and renders missing-glyph tofu",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.6.4 Encodings for TrueType Fonts" },
+        { "spec": "ISO-32000-2", "ref": "§9.6.5.4 Encodings for TrueType fonts" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fontprog.cffCharsetAndFdSelect",
+      "kind": "behavior",
+      "subject": "CFF Charset (CID-to-GID) and FDSelect per-glyph Private sub-dictionaries",
+      "value": {
+        "cid_mapping": "in a CID-keyed CFF (/CIDFontType0C), the CFF Charset table maps each GID (1..nGlyphs-1) to its CID (GID 0 is always .notdef)",
+        "fd_select": "FDSelect (format 0 array or format 3 ranges) assigns each GID to a FontDICT index providing its own Private dict, nominalWidthX, defaultWidthX, and local Subrs"
+      },
+      "viewer_relevance": "executing a CID-keyed CFF CharString with the wrong FontDICT's local Subrs crashes or scrambles CJK glyph outlines",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.7.4.2 Glyph Selection in CIDFonts, §9.9 Embedded Font Programs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fontprog.subsetPrefixNormalization",
+      "kind": "value-space",
+      "subject": "Subset font /BaseFont 6-uppercase-letter tag (ABCDEF+FontName)",
+      "value": "a font subset prefix consists of exactly 6 uppercase ASCII letters A..Z followed immediately by '+' (e.g. 'BCDEEE+TimesNewRomanPSMT'); stripping the prefix yields the base family name for substitution heuristics, while caching must still key by indirect object ID",
+      "viewer_relevance": "validating the strict 6-uppercase-letter + '+' pattern avoids corrupting real font names that legitimately contain a '+' character",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.4 Font Subsets" },
+        { "spec": "ISO-32000-2", "ref": "§9.6.3 Font subsets" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fontprog.zeroFontBBoxFallback",
+      "kind": "behavior",
+      "subject": "Degenerate [0 0 0 0] /FontBBox in /FontDescriptor or Type 3",
+      "value": "a /FontBBox of [0 0 0 0] signals that the producer did not compute an explicit bounding box; viewers must not clip glyphs to an empty box and instead derive metrics from the embedded font's head/CFF bbox or /Ascent and /Descent",
+      "viewer_relevance": "clipping text selection or Type 3 glyph bitmaps to [0 0 0 0] makes entire runs invisible",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.5 Type 3 Fonts, §9.8.1 Font Descriptors Table 122" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fontprog.cidToGidMapIdentityVsStream",
+      "kind": "behavior",
+      "subject": "/CIDToGIDMap /Identity vs binary big-endian uint16 stream",
+      "value": "for /CIDFontType2 (TrueType CIDFont), /CIDToGIDMap /Identity maps CID directly to TrueType GID; when a stream is given, byte offset 2*CID holds a big-endian 16-bit GID (out-of-range CIDs map to GID 0 / .notdef); /CIDToGIDMap is ignored for /CIDFontType0",
+      "viewer_relevance": "treating a binary /CIDToGIDMap stream as little-endian scrambles every CJK character on the page",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.7.4.2 Glyph Selection in CIDFonts, Table 117" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fontprog.notdefGlyphZeroRule",
+      "kind": "behavior",
+      "subject": "GID 0 (.notdef) fallback and /MissingWidth advance",
+      "value": "unmapped character codes resolve to GID 0 (.notdef) and advance by /MissingWidth (default 0 in /FontDescriptor, or /DW default 1000 for CIDFonts); some producers intentionally leave .notdef empty (zero contours) for invisible control characters",
+      "viewer_relevance": "drawing a visible replacement box for an intentionally empty .notdef glyph pollutes pages with spurious rectangles",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.7.6.3 Handling Undefined Characters, §9.8.1 Table 122" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fontprog.viewerChecklist",
+      "kind": "invariant",
+      "subject": "embedded font program viewer checklist",
+      "value": [
+        "split Type 1 /FontFile streams via Length1/Length2/Length3 and decrypt eexec (55665) + CharStrings (4330, lenIV)",
+        "synthesize missing OTS tables (name, OS/2, post, cmap) for subsetted /FontFile2 TrueType programs",
+        "dispatch symbolic TrueType fonts to (1,0)/(3,0) (+0xF000) cmaps and non-symbolic fonts to (3,1) via AGL",
+        "read binary /CIDToGIDMap streams as big-endian uint16 and never clip to a [0 0 0 0] /FontBBox"
+      ],
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6, §9.7, §9.8, §9.9" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

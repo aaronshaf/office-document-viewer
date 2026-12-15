@@ -77,13 +77,13 @@ test.describe('docx fidelity and accessibility', () => {
       'aria-pressed',
       'true',
     );
-    await page.getByRole('button', { name: 'Page-Sheet', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Page-Sheet', exact: true })).toHaveAttribute(
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Pages', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
 
-    await page.getByRole('button', { name: 'Inspector', exact: true }).click();
+    await page.getByTestId('inspector-trigger').click();
     await expect(page.getByRole('heading', { name: 'Inspector' })).toBeVisible();
     await expect(page.getByText('Format', { exact: true })).toBeVisible();
     await expect(page.locator('dd').filter({ hasText: /DOCX/i })).toBeVisible();

@@ -701,7 +701,8 @@ function parseGraphicProps(el: XmlElement, themeColors: ReadonlyMap<string, stri
 
   const stroke = dr(el, 'stroke');
   const strokeWidthPt = parseOdfLengthPt(sv(el, 'stroke-width'));
-  const strokeColor = parseColor(sv(el, 'stroke-color'));
+  // `svg:stroke-color` is normative; `draw:stroke-color` is tolerated for hand-written files.
+  const strokeColor = parseColor(sv(el, 'stroke-color') ?? dr(el, 'stroke-color'));
   const capRaw = sv(el, 'stroke-linecap');
   const strokeLineCap: GraphicLayer['strokeLineCap'] =
     capRaw === 'butt' || capRaw === 'round' || capRaw === 'square' ? capRaw : undefined;

@@ -59,10 +59,13 @@ export interface ContentBox {
 
 /** Exact content box of a page: page size minus margins; height clamped to a safety floor. */
 export function computeContentBox(setup: PageSetup): ContentBox {
-  const widthPt = Math.max(1, setup.widthPt - setup.marginsPt.left - setup.marginsPt.right);
+  const widthPt = Math.max(
+    1,
+    sane(setup.widthPt) - sane(setup.marginsPt.left) - sane(setup.marginsPt.right),
+  );
   const heightPt = Math.max(
     MIN_CONTENT_HEIGHT_PT,
-    setup.heightPt - setup.marginsPt.top - setup.marginsPt.bottom,
+    sane(setup.heightPt) - sane(setup.marginsPt.top) - sane(setup.marginsPt.bottom),
   );
   return { widthPt, heightPt };
 }
@@ -75,8 +78,12 @@ export type ParagraphSplitHints = {
   readonly widows?: number | undefined;
 };
 
+/** ECMA-376 / Word practical line-count bounds for numeric `orphans` / `widows`. */
+const MAX_ORPHAN_WIDOW_LINES = 16;
+
 function finiteLineCount(n: number | undefined): number | undefined {
-  return n !== undefined && Number.isFinite(n) ? Math.max(1, Math.floor(n)) : undefined;
+  if (n === undefined || !Number.isFinite(n)) return undefined;
+  return Math.min(MAX_ORPHAN_WIDOW_LINES, Math.max(1, Math.floor(n)));
 }
 
 /** Resolves orphan/widow minima; unconstrained matches `widowControl === false` with no numeric counts. */
