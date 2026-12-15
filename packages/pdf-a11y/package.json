@@ -1,0 +1,21 @@
+{
+  "name": "@office-document-viewer/pdf-a11y",
+  "version": "2.0.0-alpha.0",
+  "description": "Zero-dependency inferential semantic accessibility engine for untagged and partially tagged PDFs.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

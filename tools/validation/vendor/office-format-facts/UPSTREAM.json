@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "CC0-1.0",
-  "commit": "928db4bda122a9bd1b351bcdd766a78e06e56741",
+  "commit": "95424209d77b6d4d66fc576dc94e3c2eff1ad730",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -347,7 +347,7 @@
     "conformance/opc.json": "7bda7eb2ebff4e11174a1837faeab751de5b7917b029ad6ace097b0830d62cbf",
     "conformance/page-layout.json": "428c8aff9c9e53facff01ca1080ced2ae931283c29a56991316fd2a8d27b9a9f",
     "conformance/paragraph-layout.json": "67166c3f2f7e82863932b08aa52be3dadda1e9521824607148118394ce1c0a56",
-    "conformance/pdf-archival-and-forms.json": "13aece2296fc96bfead10321c711e899d3551aaeef481683bca79abb8da2148d",
+    "conformance/pdf-archival-and-forms.json": "8484d54cf2ca002ce14325076cfef0eb595b4aedceebb78686c3699cae466ba3",
     "conformance/pdf-color-producers.json": "06087a9e8599f186f05551922d1ee18929d21fd650cef7b4c5a3db26c71c9f25",
     "conformance/pdf-crypto-filters.json": "3290415a87465ed5a01e0e17dcfb298ca39005511602096fc1b6ecbb07894eca",
     "conformance/pdf-doc-formatting.json": "447aa67ffc618526bfd802c0095e4f6e72ab457ece91a2784163c947a263e523",
@@ -429,7 +429,7 @@
     "facts/pdf-fonts-encoding.json": "3cb47cefb9aa6289b1ff041fbf723986be7e585f6d5f5b8a6a6cc286bbe86df8",
     "facts/pdf-forms-appearance-rendering.json": "a8dc4a3fb68dee850154906dbedf28e74ebffd95ae626cba1e8aaf9269297f07",
     "facts/pdf-forms-fdf-calc.json": "900d24d87b4018c6d4f77040e8372043fd7d9f69f74efd7071752ab22b3bdb18",
-    "facts/pdf-forms-security.json": "b58445bb285e5ecab232dbb54802a88f6336a32c527ed38ec322156cf0dec874",
+    "facts/pdf-forms-security.json": "d28683734cb93a1357517c79ccf51a2fa6b9a306ab264a0de6abc66dcf8634b1",
     "facts/pdf-functions-shadings-ocg-deep.json": "0def8c0a1766e5d07212739c11f1df1944047dda86ab569738cf18bec80d399b",
     "facts/pdf-graphics-ctm.json": "a39e916f5a4f4218f176fe4f1ed5a2097056bdd2bc1a6bfc4f56ed4d981a97ad",
     "facts/pdf-image-masking-matte-decode.json": "427c6293b7da7d1a9b9867ecf0d011ba2b7008bf72eb39e67c19ecd0b54400fc",

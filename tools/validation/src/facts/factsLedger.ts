@@ -744,6 +744,13 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
     implementationStatus: 'implemented',
     notes: 'w:outlineLvl maps 0..8 to headings without implicit browser UA font-size or bold weight in css.ts.',
   },
+  'pdf.forms.tuAccessibleLabel': {
+    ownerFiles: [`${CORE}/formats/pdf/interactive.ts`, ...PDF_OWNERS],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/pdf-archival-and-forms.json`, T_CONFORMANCE],
+    implementationStatus: 'implemented',
+    notes: 'extractWidgetTu in interactive.ts resolves /TU and inherited /Parent /TU with precedence over /Contents and /T; verified by Lean widget-label-* vectors.',
+  },
   'pdf.forms.buttonTextChoiceSemantics': {
     ownerFiles: [`${CORE}/formats/pdf/interactive.ts`, `${REND}/pdfHtml.ts`],
     verificationKind: 'spec-clause',

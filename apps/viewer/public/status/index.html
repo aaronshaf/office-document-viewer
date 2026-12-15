@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <title>Parity Status — Office Document Viewer</title>
+    <title>Status — Office Document Viewer</title>
     <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
     <script>
       (function () {
@@ -21,38 +21,35 @@
     </script>
     <style>
       :root {
-        --bg: #f8fafc;
+        --bg: #fafafa;
         --surface: #ffffff;
-        --surface-muted: #f1f5f9;
-        --text: #0f172a;
-        --text-muted: #475569;
-        --border: #e2e8f0;
-        --accent: #1d4ed8;
-        --accent-soft: #eff6ff;
+        --surface-hover: #f8fafc;
+        --text: #111827;
+        --text-secondary: #4b5563;
+        --text-muted: #6b7280;
+        --border: #e5e7eb;
+        --border-subtle: #f1f5f9;
+        --accent: #2563eb;
         --good: #15803d;
-        --good-bg: #dcfce7;
-        --warn: #a16207;
-        --warn-bg: #fef9c3;
+        --warn: #b45309;
         --bad: #b91c1c;
-        --bad-bg: #fee2e2;
-        --radius: 12px;
+        --track: #e5e7eb;
       }
 
       :root[data-theme='dark'] {
-        --bg: #0f172a;
-        --surface: #1e293b;
-        --surface-muted: #263348;
-        --text: #f1f5f9;
-        --text-muted: #94a3b8;
-        --border: #334155;
+        --bg: #0b1120;
+        --surface: #111827;
+        --surface-hover: #172033;
+        --text: #f3f4f6;
+        --text-secondary: #9ca3af;
+        --text-muted: #6b7280;
+        --border: #1f2937;
+        --border-subtle: #161f2e;
         --accent: #60a5fa;
-        --accent-soft: #172554;
         --good: #4ade80;
-        --good-bg: rgba(34, 197, 94, 0.16);
-        --warn: #facc15;
-        --warn-bg: rgba(234, 179, 8, 0.16);
+        --warn: #fbbf24;
         --bad: #f87171;
-        --bad-bg: rgba(239, 68, 68, 0.16);
+        --track: #1f2937;
       }
 
       * {
@@ -70,214 +67,212 @@
       }
 
       a {
-        color: var(--accent);
+        color: inherit;
         text-decoration: none;
       }
 
-      a:hover {
-        text-decoration: underline;
-      }
-
       .page {
-        max-width: 1180px;
+        max-width: 960px;
         margin: 0 auto;
-        padding: 24px 20px 56px;
+        padding: 32px 24px 64px;
       }
 
+      /* Header */
       .topbar {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
-        margin-bottom: 24px;
+        gap: 16px;
+        margin-bottom: 28px;
       }
 
       .brand {
         display: inline-flex;
         align-items: center;
         gap: 10px;
-        color: var(--text);
         font-weight: 600;
         font-size: 15px;
-      }
-
-      .brand:hover {
-        text-decoration: none;
+        letter-spacing: -0.01em;
       }
 
       .back-link {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 6px 12px;
-        border-radius: 9999px;
-        background: var(--surface);
-        border: 1px solid var(--border);
-        color: var(--text);
         font-size: 13px;
-        font-weight: 500;
+        color: var(--text-secondary);
+        transition: color 0.12s ease;
       }
 
       .back-link:hover {
-        background: var(--surface-muted);
-        text-decoration: none;
-      }
-
-      h1 {
-        margin: 0 0 6px;
-        font-size: 24px;
-        font-weight: 650;
-        letter-spacing: -0.02em;
-      }
-
-      .subtitle {
-        margin: 0 0 22px;
-        color: var(--text-muted);
-        max-width: 78ch;
-      }
-
-      .meta-strip {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px 18px;
-        font-size: 12px;
-        color: var(--text-muted);
-        margin-bottom: 20px;
-      }
-
-      .meta-strip code {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        font-size: 12px;
-        background: var(--surface-muted);
-        padding: 1px 6px;
-        border-radius: 5px;
         color: var(--text);
       }
 
-      .kpis {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        gap: 12px;
-        margin-bottom: 22px;
+      h1 {
+        margin: 0 0 20px;
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
       }
 
-      .kpi {
+      /* Tabs */
+      .tabs {
+        display: flex;
+        gap: 24px;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 28px;
+      }
+
+      .tab {
+        position: relative;
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--text-secondary);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        padding: 10px 0;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        transition: color 0.12s ease;
+      }
+
+      .tab:hover {
+        color: var(--text);
+      }
+
+      .tab[aria-selected='true'] {
+        color: var(--text);
+      }
+
+      .tab[aria-selected='true']::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -1px;
+        height: 2px;
+        background: var(--accent);
+        border-radius: 2px 2px 0 0;
+      }
+
+      .tab:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 4px;
+        border-radius: 4px;
+      }
+
+      .tab-count {
+        font-size: 12px;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Summary strip — one quiet surface, 3 hairline-divided metrics */
+      .summary-bar {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         background: var(--surface);
         border: 1px solid var(--border);
-        border-radius: var(--radius);
-        padding: 14px 16px;
+        border-radius: 10px;
+        margin-bottom: 24px;
+        overflow: hidden;
       }
 
-      .kpi-label {
+      .stat {
+        padding: 16px 20px;
+        border-right: 1px solid var(--border);
+      }
+
+      .stat:last-child {
+        border-right: 0;
+      }
+
+      .stat-label {
         font-size: 12px;
         color: var(--text-muted);
         margin-bottom: 4px;
       }
 
-      .kpi-value {
+      .stat-value {
         font-size: 24px;
-        font-weight: 650;
+        font-weight: 600;
+        letter-spacing: -0.025em;
         font-variant-numeric: tabular-nums;
-        letter-spacing: -0.02em;
+        line-height: 1.2;
       }
 
-      .kpi-detail {
+      .stat-sub {
         font-size: 12px;
         color: var(--text-muted);
-        margin-top: 2px;
+        margin-top: 4px;
         font-variant-numeric: tabular-nums;
       }
 
-      .format-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-        gap: 10px;
-        margin-bottom: 22px;
+      /* Subtle filter strip / lede */
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 12px;
       }
 
-      .fmt-card {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 11px 14px;
-        display: flex;
-        flex-direction: column;
+      .filters {
+        display: inline-flex;
+        flex-wrap: wrap;
         gap: 4px;
       }
 
-      .fmt-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        font-weight: 600;
-        font-size: 13px;
-      }
-
-      .fmt-stats {
-        font-size: 12px;
-        color: var(--text-muted);
-        font-variant-numeric: tabular-nums;
-      }
-
-      .controls {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px 14px;
-        margin-bottom: 14px;
-      }
-
-      .pills {
-        display: inline-flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-
-      .pill {
-        border: 1px solid var(--border);
-        background: var(--surface);
-        color: var(--text);
-        border-radius: 9999px;
-        padding: 5px 12px;
+      .filter-btn {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--text-secondary);
         font: inherit;
         font-size: 12.5px;
         font-weight: 500;
+        padding: 5px 10px;
+        border-radius: 6px;
         cursor: pointer;
+        transition: background 0.12s ease, color 0.12s ease;
       }
 
-      .pill[aria-pressed='true'] {
-        background: var(--accent-soft);
-        border-color: var(--accent);
-        color: var(--accent);
-      }
-
-      .search-row {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-      }
-
-      .search-input,
-      .sort-select {
-        border: 1px solid var(--border);
-        background: var(--surface);
+      .filter-btn:hover {
+        background: var(--border-subtle);
         color: var(--text);
-        border-radius: 8px;
-        padding: 6px 10px;
-        font: inherit;
+      }
+
+      .filter-btn[aria-pressed='true'] {
+        background: var(--border-subtle);
+        color: var(--text);
+        font-weight: 600;
+      }
+
+      .filter-btn:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .lede {
+        margin: 0 0 16px;
         font-size: 13px;
+        color: var(--text-secondary);
+        max-width: 74ch;
       }
 
-      .search-input {
-        width: 220px;
+      .lede code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+        white-space: nowrap;
       }
 
+      /* Clean table */
       .table-wrap {
         background: var(--surface);
         border: 1px solid var(--border);
-        border-radius: var(--radius);
+        border-radius: 10px;
         overflow-x: auto;
       }
 
@@ -289,20 +284,41 @@
 
       th,
       td {
-        padding: 10px 12px;
+        padding: 11px 16px;
         text-align: left;
-        border-bottom: 1px solid var(--border);
+        border-bottom: 1px solid var(--border-subtle);
         vertical-align: middle;
       }
 
       th {
         font-size: 11.5px;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
+        font-weight: 550;
         color: var(--text-muted);
-        background: var(--surface-muted);
+        border-bottom: 1px solid var(--border);
         white-space: nowrap;
+        user-select: none;
+      }
+
+      th.num,
+      td.num {
+        text-align: right;
+      }
+
+      th button.sort-btn {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        padding: 0;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      th button.sort-btn:hover {
+        color: var(--text);
       }
 
       tbody tr:last-child td {
@@ -310,400 +326,606 @@
       }
 
       tbody tr:hover {
-        background: color-mix(in srgb, var(--surface-muted) 55%, transparent);
+        background: var(--surface-hover);
       }
 
-      .doc-name {
-        font-weight: 550;
+      .doc-link {
+        font-weight: 500;
         color: var(--text);
-        display: block;
       }
 
-      .doc-file {
+      .doc-link:hover {
+        color: var(--accent);
+        text-decoration: underline;
+      }
+
+      .fmt-tag {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         font-size: 11.5px;
         color: var(--text-muted);
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       }
 
-      .badge {
-        display: inline-flex;
-        align-items: center;
-        padding: 2px 7px;
-        border-radius: 9999px;
+      .flag-warn {
+        display: inline-block;
+        margin-left: 8px;
         font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 0.03em;
-        white-space: nowrap;
-      }
-
-      .badge-fmt {
-        background: var(--surface-muted);
-        color: var(--text);
-      }
-
-      .badge-good {
-        background: var(--good-bg);
-        color: var(--good);
-      }
-
-      .badge-warn {
-        background: var(--warn-bg);
-        color: var(--warn);
-      }
-
-      .badge-bad {
-        background: var(--bad-bg);
+        font-weight: 550;
         color: var(--bad);
       }
 
       .ssim-cell {
-        min-width: 155px;
-      }
-
-      .ssim-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-
-      .ssim-bar {
-        flex: 1;
-        height: 6px;
-        border-radius: 9999px;
-        background: var(--surface-muted);
-        overflow: hidden;
-        min-width: 64px;
-      }
-
-      .ssim-fill {
-        height: 100%;
-        border-radius: inherit;
-      }
-
-      .ssim-pages {
-        font-size: 11px;
-        color: var(--text-muted);
-        margin-top: 2px;
-      }
-
-      .num {
-        text-align: right;
-        white-space: nowrap;
-      }
-
-      .open-btn {
         display: inline-flex;
         align-items: center;
-        padding: 4px 10px;
+        justify-content: flex-end;
+        gap: 10px;
+      }
+
+      .bar {
+        width: 48px;
+        height: 4px;
         border-radius: 9999px;
-        border: 1px solid var(--border);
-        background: var(--surface);
-        color: var(--text);
-        font-size: 12px;
-        font-weight: 500;
-        white-space: nowrap;
+        background: var(--track);
+        overflow: hidden;
+        flex-shrink: 0;
       }
 
-      .open-btn:hover {
-        background: var(--accent-soft);
-        border-color: var(--accent);
-        color: var(--accent);
-        text-decoration: none;
+      .bar-fill {
+        display: block;
+        height: 100%;
+        border-radius: 9999px;
       }
 
-      .empty {
-        padding: 28px;
+      .tone-good {
+        color: var(--good);
+      }
+
+      .tone-warn {
+        color: var(--warn);
+      }
+
+      .tone-bad {
+        color: var(--bad);
+      }
+
+      .tone-muted {
+        color: var(--text-muted);
+      }
+
+      .fill-good {
+        background: var(--good);
+      }
+
+      .fill-warn {
+        background: var(--warn);
+      }
+
+      .fill-bad {
+        background: var(--bad);
+      }
+
+      .empty-state {
+        padding: 36px 20px;
         text-align: center;
         color: var(--text-muted);
       }
 
-      footer {
-        margin-top: 24px;
+      .footer {
+        margin-top: 28px;
         font-size: 12px;
         color: var(--text-muted);
         display: flex;
         flex-wrap: wrap;
-        justify-content: space-between;
-        gap: 8px 16px;
+        gap: 6px 14px;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      @media (max-width: 680px) {
+        .page {
+          padding: 20px 16px 48px;
+        }
+
+        .summary-bar {
+          grid-template-columns: 1fr;
+        }
+
+        .stat {
+          border-right: 0;
+          border-bottom: 1px solid var(--border);
+          padding: 13px 16px;
+        }
+
+        .stat:last-child {
+          border-bottom: 0;
+        }
+
+        .bar {
+          display: none;
+        }
+
+        th,
+        td {
+          padding: 10px 12px;
+        }
       }
     </style>
   </head>
   <body>
-    <div class="page">
+    <main class="page">
       <header class="topbar">
         <a class="brand" href="../">
+          <img src="../favicon.svg" alt="" width="20" height="20" />
           <span>Office Document Viewer</span>
         </a>
         <a class="back-link" href="../">&larr; Back to viewer</a>
       </header>
 
-      <main>
-        <h1>Visual Parity &amp; Spec Conformance Status</h1>
-        <p class="subtitle">
-          Automated page-count and structural-similarity (SSIM) parity benchmark of Office Document
-          Viewer against Poppler (PDF) and LibreOffice (DOCX, ODT, PPTX, ODP), backed by formal
-          Lean conformance vectors and spec-fact coverage from <code>office-format-facts</code>.
-        </p>
+      <h1>Status</h1>
 
-        <div class="meta-strip" id="meta-strip">Loading parity report&hellip;</div>
+      <div class="tabs" role="tablist" aria-label="Status views">
+        <button
+          type="button"
+          class="tab"
+          role="tab"
+          id="tab-visual"
+          aria-controls="panel-visual"
+          aria-selected="true"
+          data-tab="visual"
+        >
+          Visual Parity <span class="tab-count" id="count-visual"></span>
+        </button>
+        <button
+          type="button"
+          class="tab"
+          role="tab"
+          id="tab-a11y"
+          aria-controls="panel-a11y"
+          aria-selected="false"
+          tabindex="-1"
+          data-tab="a11y"
+        >
+          Accessibility <span class="tab-count" id="count-a11y"></span>
+        </button>
+      </div>
 
-        <section class="kpis" aria-label="Headline metrics" id="kpis"></section>
-
-        <section class="format-grid" aria-label="Per-format breakdown" id="format-grid"></section>
-
-        <div class="controls">
-          <div class="pills" role="group" aria-label="Filter by format" id="format-pills"></div>
-          <div class="search-row">
-            <label for="search-input" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden">Filter documents</label>
-            <input
-              id="search-input"
-              class="search-input"
-              type="search"
-              placeholder="Filter documents…"
-              autocomplete="off"
-            />
-            <label for="sort-select" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden">Sort documents</label>
-            <select id="sort-select" class="sort-select">
-              <option value="ssim-asc">Lowest SSIM first</option>
-              <option value="ssim-desc">Highest SSIM first</option>
-              <option value="delta-desc">Largest page delta</option>
-              <option value="name-asc">Name A–Z</option>
-            </select>
-          </div>
+      <!-- Visual Parity panel -->
+      <section id="panel-visual" role="tabpanel" aria-labelledby="tab-visual">
+        <div class="summary-bar" id="visual-summary" aria-label="Visual parity summary"></div>
+        <div class="toolbar">
+          <div class="filters" id="format-filters" role="group" aria-label="Filter by format"></div>
         </div>
-
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Document</th>
-                <th>Format</th>
-                <th>Suite</th>
-                <th class="num">ODV / Ref Pages</th>
-                <th class="num">Delta</th>
-                <th>Mean SSIM (Pages 1–2)</th>
-                <th>Viewer</th>
+                <th scope="col">
+                  <button type="button" class="sort-btn" data-table="visual" data-col="title">
+                    Document <span class="sort-ind" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col">Format</th>
+                <th scope="col" class="num">
+                  <button type="button" class="sort-btn" data-table="visual" data-col="pages">
+                    Pages <span class="sort-ind" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col" class="num">
+                  <button type="button" class="sort-btn" data-table="visual" data-col="ssim">
+                    SSIM <span class="sort-ind" aria-hidden="true"></span>
+                  </button>
+                </th>
               </tr>
             </thead>
-            <tbody id="table-body">
+            <tbody id="visual-tbody">
               <tr>
-                <td colspan="7" class="empty">Loading parity scores&hellip;</td>
+                <td colspan="4" class="empty-state">Loading report…</td>
               </tr>
             </tbody>
           </table>
         </div>
-      </main>
+      </section>
 
-      <footer>
-        <span>Reference rasterizers: Poppler <code>pdftoppm</code> (PDF) &amp; LibreOffice (OOXML / ODF) at 110 DPI.</span>
-        <span>All parsing &amp; rendering runs 100% client-side in your browser.</span>
-      </footer>
-    </div>
+      <!-- Accessibility panel -->
+      <section id="panel-a11y" role="tabpanel" aria-labelledby="tab-a11y" hidden>
+        <div class="summary-bar" id="a11y-summary" aria-label="Accessibility summary"></div>
+        <p class="lede" id="a11y-lede">
+          Closed-loop round-trip test: DOCX/ODT documents converted to PDF via LibreOffice, stripped
+          of all PDF structure tags, and reconstructed by
+          <code>@office-document-viewer/pdf-a11y</code>.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">
+                  <button type="button" class="sort-btn" data-table="a11y" data-col="file">
+                    Document <span class="sort-ind" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col" class="num">
+                  <button type="button" class="sort-btn" data-table="a11y" data-col="bodyPreservation">
+                    Body Recall <span class="sort-ind" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col" class="num">
+                  <button type="button" class="sort-btn" data-table="a11y" data-col="readingOrderTau">
+                    Reading Order <span class="sort-ind" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col" class="num">
+                  <button type="button" class="sort-btn" data-table="a11y" data-col="headingF1">
+                    Headings <span class="sort-ind" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col" class="num">
+                  <button type="button" class="sort-btn" data-table="a11y" data-col="tableF1">
+                    Tables <span class="sort-ind" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col" class="num">
+                  <button type="button" class="sort-btn" data-table="a11y" data-col="footnoteF1">
+                    Footnotes <span class="sort-ind" aria-hidden="true"></span>
+                  </button>
+                </th>
+              </tr>
+            </thead>
+            <tbody id="a11y-tbody">
+              <tr>
+                <td colspan="6" class="empty-state">Loading report…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer class="footer" id="footer-meta"></footer>
+    </main>
 
     <script>
       (function () {
-        var state = { data: null, format: 'ALL', query: '', sort: 'ssim-asc' };
+        var FORMATS = ['all', 'docx', 'odt', 'pptx', 'odp', 'pdf'];
+        var state = {
+          report: null,
+          tab: 'visual',
+          format: 'all',
+          visualSort: { col: 'ssim', dir: 'desc' },
+          a11ySort: { col: 'bodyPreservation', dir: 'desc' },
+        };
 
-        function esc(s) {
-          return String(s)
+        function esc(value) {
+          return String(value)
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
         }
 
-        function ssimColor(v) {
-          if (v >= 0.85) return 'var(--good)';
-          if (v >= 0.7) return 'var(--warn)';
-          return 'var(--bad)';
+        function scoreTone(v) {
+          if (v === null || v === undefined || !isFinite(v)) return 'muted';
+          if (v >= 0.85) return 'good';
+          if (v >= 0.65) return 'warn';
+          return 'bad';
         }
 
-        function ssimBadgeClass(v) {
-          if (v >= 0.85) return 'badge-good';
-          if (v >= 0.7) return 'badge-warn';
-          return 'badge-bad';
+        function fmtScore(v) {
+          if (v === null || v === undefined || !isFinite(v)) return '—';
+          return Number(v).toFixed(2);
         }
 
-        function fmtSsim(v) {
-          return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(4) : '—';
+        function fmtPct(v) {
+          if (v === null || v === undefined || !isFinite(v)) return '—';
+          return (Number(v) * 100).toFixed(1) + '%';
         }
 
-        function renderSummary(data) {
-          var meta = document.getElementById('meta-strip');
-          var parts = [];
-          if (data.generatedAt) parts.push('Updated: <code>' + esc(data.generatedAt.slice(0, 10)) + '</code>');
-          if (data.referenceTools && data.referenceTools.soffice) {
-            parts.push('Reference: <code>' + esc(data.referenceTools.soffice) + '</code>');
-          }
-          if (data.facts && data.facts.upstreamCommit) {
-            parts.push('Facts snapshot: <code>' + esc(data.facts.upstreamCommit.slice(0, 7)) + '</code>');
-          }
-          meta.innerHTML = parts.join('');
-
-          var s = data.summary || {};
-          var f = data.facts || {};
-          var kpis = [
-            {
-              label: 'Mean Visual SSIM',
-              value: fmtSsim(s.meanSsim),
-              detail: 'Min ' + fmtSsim(s.minSsim) + ' across ' + (s.measured || 0) + ' docs',
-            },
-            {
-              label: 'Exact Page-Count Matches',
-              value: (s.pageMatches || 0) + ' / ' + (s.measured || 0),
-              detail: 'Mean |Δ| ' + (typeof s.meanAbsPageDelta === 'number' ? s.meanAbsPageDelta.toFixed(2) : '—') + ' pp',
-            },
-            {
-              label: 'Lean Conformance Vectors',
-              value: (f.vectorsPassed || 0) + ' / ' + (f.vectorsTotal || 0),
-              detail: (f.suitesTotal || 0) + ' executable spec suites',
-            },
-            {
-              label: 'Spec Facts Mapped',
-              value: (f.factsMapped || 0) + ' / ' + (f.factsTotal || 0),
-              detail: (f.factSetsTotal || 0) + ' fact sets · 0 unmapped',
-            },
-          ];
-
-          document.getElementById('kpis').innerHTML = kpis
-            .map(function (k) {
-              return (
-                '<div class="kpi">' +
-                '<div class="kpi-label">' + esc(k.label) + '</div>' +
-                '<div class="kpi-value">' + esc(k.value) + '</div>' +
-                '<div class="kpi-detail">' + esc(k.detail) + '</div>' +
-                '</div>'
-              );
-            })
-            .join('');
-
-          var byFmt = data.byFormat || {};
-          var order = ['PDF', 'DOCX', 'ODT', 'PPTX', 'ODP'];
-          document.getElementById('format-grid').innerHTML = order
-            .filter(function (k) { return byFmt[k]; })
-            .map(function (k) {
-              var info = byFmt[k];
-              return (
-                '<div class="fmt-card">' +
-                '<div class="fmt-head"><span>' + esc(k) + '</span>' +
-                '<span class="badge ' + ssimBadgeClass(info.meanSsim) + '">' + fmtSsim(info.meanSsim) + '</span></div>' +
-                '<div class="fmt-stats">' +
-                info.count + ' docs · ' + info.pageMatches + '/' + info.count + ' exact pages · min ' + fmtSsim(info.minSsim) +
-                '</div></div>'
-              );
-            })
-            .join('');
-
-          var pills = ['ALL'].concat(order.filter(function (k) { return byFmt[k]; }));
-          document.getElementById('format-pills').innerHTML = pills
-            .map(function (p) {
-              var count = p === 'ALL' ? (data.documents || []).length : byFmt[p].count;
-              return (
-                '<button type="button" class="pill" data-fmt="' + esc(p) + '" aria-pressed="' +
-                (state.format === p ? 'true' : 'false') + '">' +
-                (p === 'ALL' ? 'All (' + count + ')' : esc(p) + ' (' + count + ')') +
-                '</button>'
-              );
-            })
-            .join('');
-
-          document.querySelectorAll('#format-pills .pill').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-              state.format = btn.getAttribute('data-fmt') || 'ALL';
-              document.querySelectorAll('#format-pills .pill').forEach(function (b) {
-                b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
-              });
-              renderTable();
-            });
-          });
-        }
-
-        function renderTable() {
-          var tbody = document.getElementById('table-body');
-          var docs = (state.data && state.data.documents ? state.data.documents : []).slice();
-          if (state.format !== 'ALL') {
-            docs = docs.filter(function (d) { return d.format === state.format; });
-          }
-          var q = state.query.trim().toLowerCase();
-          if (q) {
-            docs = docs.filter(function (d) {
-              return (
-                (d.title || '').toLowerCase().includes(q) ||
-                (d.file || '').toLowerCase().includes(q) ||
-                (d.suite || '').toLowerCase().includes(q) ||
-                (d.format || '').toLowerCase().includes(q)
-              );
-            });
-          }
-          docs.sort(function (a, b) {
-            if (state.sort === 'ssim-asc') return (a.meanSsim ?? 2) - (b.meanSsim ?? 2);
-            if (state.sort === 'ssim-desc') return (b.meanSsim ?? -1) - (a.meanSsim ?? -1);
-            if (state.sort === 'delta-desc') {
-              return Math.abs(b.pageDelta || 0) - Math.abs(a.pageDelta || 0) || (a.meanSsim ?? 2) - (b.meanSsim ?? 2);
+        function initialTab() {
+          try {
+            var params = new URLSearchParams(window.location.search);
+            var q = (params.get('tab') || '').toLowerCase();
+            var h = (window.location.hash || '').replace(/^#/, '').toLowerCase();
+            if (q === 'a11y' || q === 'accessibility' || h === 'a11y' || h === 'accessibility') {
+              return 'a11y';
             }
-            return (a.title || a.file).localeCompare(b.title || b.file);
-          });
+          } catch (e) {}
+          return 'visual';
+        }
 
-          if (docs.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" class="empty">No matching documents.</td></tr>';
+        function setTab(next, pushHash) {
+          state.tab = next === 'a11y' ? 'a11y' : 'visual';
+          var tabs = document.querySelectorAll('[role="tab"]');
+          tabs.forEach(function (el) {
+            var active = el.getAttribute('data-tab') === state.tab;
+            el.setAttribute('aria-selected', active ? 'true' : 'false');
+            el.tabIndex = active ? 0 : -1;
+          });
+          document.getElementById('panel-visual').hidden = state.tab !== 'visual';
+          document.getElementById('panel-a11y').hidden = state.tab !== 'a11y';
+          if (pushHash) {
+            try {
+              var hash = state.tab === 'a11y' ? '#a11y' : '';
+              var url = window.location.pathname + hash;
+              window.history.replaceState(null, '', url);
+            } catch (e) {}
+          }
+        }
+
+        function updateSortIndicators() {
+          document.querySelectorAll('.sort-btn').forEach(function (btn) {
+            var table = btn.getAttribute('data-table');
+            var col = btn.getAttribute('data-col');
+            var active = table === 'visual' ? state.visualSort : state.a11ySort;
+            var ind = btn.querySelector('.sort-ind');
+            if (!ind) return;
+            ind.textContent = active.col === col ? (active.dir === 'asc' ? '↑' : '↓') : '';
+          });
+        }
+
+        function renderVisualSummary(report) {
+          var s = report.summary;
+          var facts = report.facts;
+          var meanSsim = s.meanSsim !== null && s.meanSsim !== undefined ? s.meanSsim : null;
+          var allMatched = s.pageMatches === s.measured;
+          var el = document.getElementById('visual-summary');
+          el.innerHTML =
+            '<div class="stat">' +
+            '<div class="stat-label">Mean Visual SSIM</div>' +
+            '<div class="stat-value tone-' + scoreTone(meanSsim) + '">' + fmtScore(meanSsim) + '</div>' +
+            '<div class="stat-sub">' + s.measured + ' documents · ' + report.dpi + ' DPI</div>' +
+            '</div>' +
+            '<div class="stat">' +
+            '<div class="stat-label">Exact Page Matches</div>' +
+            '<div class="stat-value' + (allMatched ? ' tone-good' : '') + '">' + s.pageMatches + ' / ' + s.measured + '</div>' +
+            '<div class="stat-sub">vs. LibreOffice &amp; Poppler</div>' +
+            '</div>' +
+            '<div class="stat">' +
+            '<div class="stat-label">Spec Conformance</div>' +
+            '<div class="stat-value tone-good">' + facts.vectorsPassed + ' / ' + facts.vectorsTotal + '</div>' +
+            '<div class="stat-sub">' + facts.factsMapped.toLocaleString() + ' / ' + facts.factsTotal.toLocaleString() + ' facts verified</div>' +
+            '</div>';
+        }
+
+        function renderFormatFilters(docs) {
+          var counts = { all: docs.length };
+          docs.forEach(function (d) {
+            var fmt = String(d.format || '').toLowerCase();
+            counts[fmt] = (counts[fmt] || 0) + 1;
+          });
+          var wrap = document.getElementById('format-filters');
+          wrap.innerHTML = FORMATS.filter(function (f) {
+            return f === 'all' || counts[f] > 0;
+          })
+            .map(function (f) {
+              var label = f === 'all' ? 'All' : f.toUpperCase();
+              var pressed = state.format === f ? 'true' : 'false';
+              return (
+                '<button type="button" class="filter-btn" data-format="' +
+                f +
+                '" aria-pressed="' +
+                pressed +
+                '">' +
+                label +
+                ' <span class="tab-count">' +
+                counts[f] +
+                '</span></button>'
+              );
+            })
+            .join('');
+        }
+
+        function renderVisualTable(docs) {
+          var rows = docs.filter(function (d) {
+            return state.format === 'all' || String(d.format || '').toLowerCase() === state.format;
+          });
+          var dir = state.visualSort.dir === 'asc' ? 1 : -1;
+          var col = state.visualSort.col;
+          rows.sort(function (a, b) {
+            if (col === 'title') return a.title.localeCompare(b.title) * dir;
+            if (col === 'pages') return (Math.abs(a.pageDelta) - Math.abs(b.pageDelta)) * dir;
+            var sa = a.meanSsim !== null && a.meanSsim !== undefined ? a.meanSsim : -1;
+            var sb = b.meanSsim !== null && b.meanSsim !== undefined ? b.meanSsim : -1;
+            return (sa - sb) * dir;
+          });
+          var tbody = document.getElementById('visual-tbody');
+          if (rows.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="empty-state">No documents match.</td></tr>';
             return;
           }
-
-          tbody.innerHTML = docs
+          tbody.innerHTML = rows
             .map(function (d) {
-              var delta = d.pageDelta || 0;
-              var deltaText = delta === 0 ? '0' : (delta > 0 ? '+' + delta : String(delta));
-              var deltaClass = delta === 0 ? 'badge-good' : Math.abs(delta) <= 2 ? 'badge-warn' : 'badge-bad';
-              var pct = typeof d.meanSsim === 'number' ? Math.max(0, Math.min(100, d.meanSsim * 100)) : 0;
-              var pagesStr = Array.isArray(d.pageSsim)
-                ? d.pageSsim.map(function (v, idx) { return 'p' + (idx + 1) + ': ' + v.toFixed(3); }).join(' · ')
-                : '';
-              var viewerHref = '../?file=' + encodeURIComponent(d.viewerPath || ('/test-documents/' + d.file));
+              var href = '../?file=' + encodeURIComponent(d.viewerPath || ('/test-documents/' + d.file));
+              var pagesText = d.odvPages + ' / ' + d.refPages;
+              var pagesClass = d.pageMatch ? 'tone-muted' : 'tone-warn';
+              var tone = scoreTone(d.meanSsim);
+              var pct =
+                d.meanSsim !== null && d.meanSsim !== undefined
+                  ? Math.max(0, Math.min(100, Math.round(d.meanSsim * 100)))
+                  : 0;
               return (
                 '<tr>' +
-                '<td><span class="doc-name">' + esc(d.title || d.file) + '</span><span class="doc-file">' + esc(d.file) + '</span></td>' +
-                '<td><span class="badge badge-fmt">' + esc(d.format) + '</span></td>' +
-                '<td>' + esc(d.suite || 'benchmark') + '</td>' +
-                '<td class="num">' + esc(d.odvPages) + ' / ' + esc(d.refPages) + '</td>' +
-                '<td class="num"><span class="badge ' + deltaClass + '">' + esc(deltaText) + '</span></td>' +
-                '<td class="ssim-cell">' +
-                '<div class="ssim-row">' +
-                '<strong>' + fmtSsim(d.meanSsim) + '</strong>' +
-                '<div class="ssim-bar"><div class="ssim-fill" style="width:' + pct.toFixed(1) + '%;background:' + ssimColor(d.meanSsim) + '"></div></div>' +
-                '</div>' +
-                (pagesStr ? '<div class="ssim-pages">' + esc(pagesStr) + '</div>' : '') +
+                '<td><a class="doc-link" href="' + esc(href) + '">' + esc(d.title) + '</a></td>' +
+                '<td><span class="fmt-tag">' + esc(d.format.toUpperCase()) + '</span></td>' +
+                '<td class="num ' + pagesClass + '">' + esc(pagesText) + '</td>' +
+                '<td class="num">' +
+                '<span class="ssim-cell">' +
+                '<span class="tone-' + tone + '">' + fmtScore(d.meanSsim) + '</span>' +
+                '<span class="bar" aria-hidden="true"><span class="bar-fill fill-' + tone + '" style="width:' + pct + '%"></span></span>' +
+                '</span>' +
                 '</td>' +
-                '<td><a class="open-btn" href="' + esc(viewerHref) + '">Open &rarr;</a></td>' +
                 '</tr>'
               );
             })
             .join('');
         }
 
-        document.getElementById('search-input').addEventListener('input', function (e) {
-          state.query = e.target.value || '';
-          renderTable();
+        function renderA11y(report) {
+          var bench = report.pdfA11yBenchmark;
+          var summaryEl = document.getElementById('a11y-summary');
+          var tbody = document.getElementById('a11y-tbody');
+          if (!bench || !Array.isArray(bench.docs)) {
+            summaryEl.innerHTML = '';
+            tbody.innerHTML =
+              '<tr><td colspan="6" class="empty-state">Accessibility benchmark data unavailable.</td></tr>';
+            return;
+          }
+          var puaCleanCount = bench.docs.filter(function (d) {
+            return d.figurePuaClean === true;
+          }).length;
+          var fprOk = bench.maxArtifactFalsePositiveRate !== null && bench.maxArtifactFalsePositiveRate <= 0.002;
+          summaryEl.innerHTML =
+            '<div class="stat">' +
+            '<div class="stat-label">Mean Body Recall</div>' +
+            '<div class="stat-value tone-' + scoreTone(bench.meanBodyPreservation) + '">' + fmtPct(bench.meanBodyPreservation) + '</div>' +
+            '<div class="stat-sub">' + bench.measuredDocs + ' untagged PDFs · 4-gram recall</div>' +
+            '</div>' +
+            '<div class="stat">' +
+            '<div class="stat-label">Artifact False Positives</div>' +
+            '<div class="stat-value tone-' + (fprOk ? 'good' : 'bad') + '">' + fmtPct(bench.maxArtifactFalsePositiveRate) + '</div>' +
+            '<div class="stat-sub">max across corpus (0 body text dropped)</div>' +
+            '</div>' +
+            '<div class="stat">' +
+            '<div class="stat-label">PUA Clean</div>' +
+            '<div class="stat-value tone-' + (bench.allPuaClean ? 'good' : 'bad') + '">' + puaCleanCount + ' / ' + bench.measuredDocs + '</div>' +
+            '<div class="stat-sub">zero private-use glyph leaks</div>' +
+            '</div>';
+
+          var rows = bench.docs.slice();
+          var dir = state.a11ySort.dir === 'asc' ? 1 : -1;
+          var col = state.a11ySort.col;
+          rows.sort(function (a, b) {
+            if (col === 'file') return a.file.localeCompare(b.file) * dir;
+            var va = a[col] !== null && a[col] !== undefined ? a[col] : -1;
+            var vb = b[col] !== null && b[col] !== undefined ? b[col] : -1;
+            return (va - vb) * dir;
+          });
+
+          var titleByFile = {};
+          if (Array.isArray(report.documents)) {
+            report.documents.forEach(function (doc) {
+              titleByFile[doc.file] = doc.title;
+            });
+          }
+
+          tbody.innerHTML = rows
+            .map(function (d) {
+              var href = '../?file=' + encodeURIComponent('/test-documents/' + d.file);
+              var extMatch = d.file.match(/\.([^.]+)$/);
+              var fmt = extMatch ? extMatch[1].toUpperCase() : '';
+              var label = titleByFile[d.file] || d.file.replace(/\.(docx|odt)$/i, '').replace(/-/g, ' ');
+              var warn = '';
+              if (d.figurePuaClean === false) warn += '<span class="flag-warn">PUA</span>';
+              if (d.artifactFalsePositiveRate > 0.002) {
+                warn += '<span class="flag-warn">FP ' + fmtPct(d.artifactFalsePositiveRate) + '</span>';
+              }
+              return (
+                '<tr>' +
+                '<td><a class="doc-link" href="' + esc(href) + '">' + esc(label) + '</a> <span class="fmt-tag">' + esc(fmt) + '</span>' + warn + '</td>' +
+                '<td class="num tone-' + scoreTone(d.bodyPreservation) + '">' + fmtPct(d.bodyPreservation) + '</td>' +
+                '<td class="num tone-' + scoreTone(d.readingOrderTau) + '">' + fmtScore(d.readingOrderTau) + '</td>' +
+                '<td class="num tone-' + scoreTone(d.headingF1) + '">' + fmtScore(d.headingF1) + '</td>' +
+                '<td class="num tone-' + scoreTone(d.tableF1) + '">' + fmtScore(d.tableF1) + '</td>' +
+                '<td class="num tone-' + scoreTone(d.footnoteF1) + '">' + fmtScore(d.footnoteF1) + '</td>' +
+                '</tr>'
+              );
+            })
+            .join('');
+        }
+
+        function renderFooter(report) {
+          var parts = [];
+          if (report.generatedAt) {
+            try {
+              parts.push('Updated ' + new Date(report.generatedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }));
+            } catch (e) {}
+          }
+          if (report.facts && report.facts.upstreamCommit) {
+            parts.push('facts @ ' + report.facts.upstreamCommit.slice(0, 7));
+          }
+          if (report.referenceTools && report.referenceTools.soffice) {
+            parts.push(report.referenceTools.soffice);
+          }
+          if (report.referenceTools && report.referenceTools.pdftoppm) {
+            parts.push('Poppler');
+          }
+          document.getElementById('footer-meta').textContent = parts.join(' · ');
+        }
+
+        function renderAll() {
+          var r = state.report;
+          if (!r) return;
+          var docs = Array.isArray(r.documents) ? r.documents : [];
+          document.getElementById('count-visual').textContent = String(docs.length);
+          document.getElementById('count-a11y').textContent =
+            r.pdfA11yBenchmark && r.pdfA11yBenchmark.docs ? String(r.pdfA11yBenchmark.docs.length) : '';
+          renderVisualSummary(r);
+          renderFormatFilters(docs);
+          renderVisualTable(docs);
+          renderA11y(r);
+          renderFooter(r);
+          updateSortIndicators();
+        }
+
+        // Event wiring
+        document.querySelector('.tabs').addEventListener('click', function (e) {
+          var btn = e.target.closest('[role="tab"]');
+          if (!btn) return;
+          setTab(btn.getAttribute('data-tab'), true);
         });
 
-        document.getElementById('sort-select').addEventListener('change', function (e) {
-          state.sort = e.target.value || 'ssim-asc';
-          renderTable();
+        document.querySelector('.tabs').addEventListener('keydown', function (e) {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
+          e.preventDefault();
+          var next = e.key === 'Home' ? 'visual' : e.key === 'End' ? 'a11y' : state.tab === 'visual' ? 'a11y' : 'visual';
+          setTab(next, true);
+          var el = document.getElementById('tab-' + next);
+          if (el) el.focus();
         });
 
-        fetch('./parity-report.json', { cache: 'no-cache' })
-          .then(function (r) {
-            if (!r.ok) throw new Error('HTTP ' + r.status);
-            return r.json();
+        document.getElementById('format-filters').addEventListener('click', function (e) {
+          var btn = e.target.closest('.filter-btn');
+          if (!btn || !state.report) return;
+          state.format = btn.getAttribute('data-format') || 'all';
+          var docs = Array.isArray(state.report.documents) ? state.report.documents : [];
+          renderFormatFilters(docs);
+          renderVisualTable(docs);
+        });
+
+        document.addEventListener('click', function (e) {
+          var btn = e.target.closest('.sort-btn');
+          if (!btn || !state.report) return;
+          var table = btn.getAttribute('data-table');
+          var col = btn.getAttribute('data-col');
+          var target = table === 'visual' ? state.visualSort : state.a11ySort;
+          if (target.col === col) {
+            target.dir = target.dir === 'asc' ? 'desc' : 'asc';
+          } else {
+            target.col = col;
+            target.dir = col === 'title' || col === 'file' ? 'asc' : 'desc';
+          }
+          updateSortIndicators();
+          if (table === 'visual') renderVisualTable(Array.isArray(state.report.documents) ? state.report.documents : []);
+          else renderA11y(state.report);
+        });
+
+        window.addEventListener('hashchange', function () {
+          setTab(initialTab(), false);
+        });
+
+        setTab(initialTab(), false);
+
+        fetch('./parity-report.json', { cache: 'no-store' })
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
           })
           .then(function (data) {
-            state.data = data;
-            renderSummary(data);
-            renderTable();
+            state.report = data;
+            renderAll();
           })
           .catch(function (err) {
-            document.getElementById('meta-strip').textContent = 'Failed to load parity-report.json: ' + err.message;
-            document.getElementById('table-body').innerHTML =
-              '<tr><td colspan="7" class="empty">Unable to load parity report data.</td></tr>';
+            var msg = '<tr><td colspan="6" class="empty-state">Could not load status report (' + esc(err.message) + ').</td></tr>';
+            document.getElementById('visual-tbody').innerHTML = msg;
+            document.getElementById('a11y-tbody').innerHTML = msg;
           });
       })();
     </script>

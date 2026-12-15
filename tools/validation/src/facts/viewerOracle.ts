@@ -111,6 +111,9 @@ import {
 import { createHeuristicMeasureAdapter, paginateDocument } from '@office-document-viewer/paginator';
 import { renderDocumentToHtml } from '@office-document-viewer/renderer';
 
+import { DiagnosticCollector } from '../../../../packages/core/src/diagnostics.js';
+import { readStructTree } from '../../../../packages/core/src/formats/pdf/interactive.js';
+import { findPdfHeader, openPdf } from '../../../../packages/core/src/formats/pdf/xref.js';
 import { TINY_PNG } from '../synthetic/docxBuilder.js';
 import { VENDOR_DIR } from './syncFacts.js';
 
@@ -4394,6 +4397,13 @@ function evaluatePdfShadingComposition(input: Record<string, unknown>): unknown 
   throw new Error(`Unhandled pdf-shading-composition input: ${JSON.stringify(input)}`);
 }
 
+const VALID_PAGE_TABS = new Set(['R', 'C', 'S', 'A', 'W']);
+const VALID_TABLE_HEADER_SCOPES = new Set(['Row', 'Column', 'Both']);
+
+function pdfStrLiteral(s: string): string {
+  return `(${s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)')})`;
+}
+
 function evaluatePdfArchivalAndForms(input: Record<string, unknown>): unknown {
   if ('hasEncrypt' in input && 'hasTransparency' in input && 'filterName' in input) {
     return {
@@ -4426,6 +4436,85 @@ function evaluatePdfArchivalAndForms(input: Record<string, unknown>): unknown {
     const prevByte = Boolean(input.prevIsWhitespace) ? 0x20 : 0x41;
     const nextByte = Boolean(input.nextIsWhitespaceOrDelim) ? 0x20 : 0x41;
     return { valid: isDelimitedInlineImageEi(prevByte, nextByte) };
+  }
+  if ('tu' in input && 'parentTu' in input && 'contents' in input && 't' in input) {
+    const tu = typeof input.tu === 'string' ? input.tu : null;
+    const parentTu = typeof input.parentTu === 'string' ? input.parentTu : null;
+    const contents = typeof input.contents === 'string' ? input.contents : null;
+    const t = typeof input.t === 'string' ? input.t : null;
+    const hasParent = parentTu !== null;
+    const widgetParts = [
+      '/Type /Annot /Subtype /Widget /Rect [10 10 100 30]',
+      hasParent ? '/Parent 7 0 R' : '/FT /Tx',
+      tu !== null ? `/TU ${pdfStrLiteral(tu)}` : '',
+      contents !== null ? `/Contents ${pdfStrLiteral(contents)}` : '',
+      t !== null ? `/T ${pdfStrLiteral(t)}` : '',
+    ].filter(Boolean);
+    const objs: Record<number, string> = {
+      1: `<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [${hasParent ? '7 0 R' : '6 0 R'}] >> >>`,
+      2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [6 0 R] >>',
+      6: `<< ${widgetParts.join(' ')} >>`,
+    };
+    if (hasParent) {
+      objs[7] = `<< /FT /Tx /TU ${pdfStrLiteral(parentTu)} /Kids [6 0 R] >>`;
+    }
+    const doc = parsePdf(buildMinimalPdfForOracle(objs)) as PdfDocumentIR;
+    const ann = doc.pages[0]?.annotations[0];
+    return { label: ann?.tuLabel ?? ann?.contents ?? ann?.fieldName ?? null };
+  }
+  if ('pageTabs' in input) {
+    const tabs = String(input.pageTabs);
+    const doc = parsePdf(
+      buildMinimalPdfForOracle({
+        1: '<< /Type /Catalog /Pages 2 0 R >>',
+        2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        3: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Tabs /${tabs} >>`,
+      }),
+    ) as PdfDocumentIR;
+    return { valid: VALID_PAGE_TABS.has(tabs) && doc.pages[0]?.tabOrder === tabs };
+  }
+  if ('isArtifact' in input && 'glyphText' in input) {
+    const isArtifact = Boolean(input.isArtifact);
+    const actualText = typeof input.actualText === 'string' ? input.actualText : null;
+    const glyphText = String(input.glyphText);
+    const tag = isArtifact ? 'Artifact' : 'P';
+    const props =
+      actualText !== null ? `<< /MCID 0 /ActualText ${pdfStrLiteral(actualText)} >>` : '<< /MCID 0 >>';
+    const stream = `/${tag} ${props} BDC BT /F1 12 Tf 72 720 Td ${pdfStrLiteral(glyphText)} Tj ET EMC`;
+    const doc = parsePdf(
+      buildMinimalPdfForOracle({
+        1: '<< /Type /Catalog /Pages 2 0 R >>',
+        2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+        4: `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+        5: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+      }),
+    ) as PdfDocumentIR;
+    const blocks = doc.pages[0]?.blocks ?? [];
+    if (isArtifact) {
+      return { text: blocks.length === 0 ? null : extractBlocksText(blocks) };
+    }
+    return { text: extractBlocksText(blocks) };
+  }
+  if ('tableScope' in input) {
+    const scope = String(input.tableScope);
+    const pdf = buildMinimalPdfForOracle({
+      1: '<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 8 0 R /MarkInfo << /Marked true >> >>',
+      2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>',
+      8: '<< /Type /StructTreeRoot /K 9 0 R >>',
+      9: '<< /S /Table /K 10 0 R >>',
+      10: `<< /S /TH /A << /O /Table /Scope /${scope} >> /Pg 3 0 R /K 11 0 R >>`,
+      11: '<< /Type /MCR /MCID 0 /Pg 3 0 R >>',
+    });
+    const header = findPdfHeader(pdf);
+    const diag = new DiagnosticCollector();
+    const reader = openPdf(pdf, header!, diag);
+    const catalog = reader.dict(reader.trailer.m.get('Root'));
+    const struct = catalog !== undefined ? readStructTree(reader, catalog) : undefined;
+    const attrs = struct?.tableAttrs.get(3)?.get(0);
+    return { valid: VALID_TABLE_HEADER_SCOPES.has(scope) && attrs?.scope === scope };
   }
   throw new Error(`Unhandled pdf-archival-and-forms input: ${JSON.stringify(input)}`);
 }

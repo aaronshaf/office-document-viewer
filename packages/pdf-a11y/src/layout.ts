@@ -1,0 +1,905 @@
+/**
+ * Reading-order recovery: span-level recursive XY-cut → visual lines.
+ *
+ * Key property: columns are separated BEFORE spans are welded into lines, so
+ * two-column papers whose baselines align across the gutter (IEEE, LaTeX, Word
+ * grid) and side-by-side form cells never merge into one interleaved line.
+ *
+ * Pure functions, zero dependencies. Geometry is top-down page points.
+ */
+
+import type { PdfA11yBBox, PdfA11yPageInput, PdfA11ySpanInput } from './types.js';
+import {
+  detectDirection,
+  detectVisualRtlOrder,
+  isCjkChar,
+  joinTextSmart,
+  normalizeLigatures,
+  normalizeRtlSpanForPage,
+  sanitizeA11yText,
+} from './scripts.js';
+
+export interface VisualLine {
+  /** Baseline of the dominant (most characters) span. */
+  readonly y: number;
+  readonly x0: number;
+  readonly x1: number;
+  /** Dominant (character-weighted) font size. */
+  readonly size: number;
+  readonly spans: readonly PdfA11ySpanInput[];
+  readonly text: string;
+  /** Author-tagged structure role (`H1`, `LI`, `Code`, `Artifact`, …) when known. */
+  readonly role?: string;
+  readonly dir: 'ltr' | 'rtl';
+  readonly rotated: boolean;
+  readonly isMono: boolean;
+  readonly isArtifact: boolean;
+}
+
+export interface OrderedLines {
+  readonly lines: readonly VisualLine[];
+  readonly multiColumn: boolean;
+  /** Span ids in reading order (hidden / excluded / empty spans are omitted). */
+  readonly spanOrder: readonly string[];
+}
+
+// ---------------------------------------------------------------------------
+// Small helpers (exported for sibling modules)
+// ---------------------------------------------------------------------------
+
+export function roundSize(size: number): number {
+  return Math.round(size * 2) / 2;
+}
+
+const BOLD_FONT_RE = /bold|black|heavy|semibold|demi/i;
+
+export function isBoldSpan(span: PdfA11ySpanInput): boolean {
+  return span.bold === true || (span.fontFamily !== undefined && BOLD_FONT_RE.test(span.fontFamily));
+}
+
+/** True when every non-blank span of the line is bold. */
+export function isLineAllBold(line: VisualLine): boolean {
+  let any = false;
+  for (const s of line.spans) {
+    if (s.text.trim() === '' && (s.actualText ?? '').trim() === '') continue;
+    any = true;
+    if (!isBoldSpan(s)) return false;
+  }
+  return any;
+}
+
+export function lineBBox(line: VisualLine): PdfA11yBBox {
+  return { x0: line.x0, y0: line.y - line.size * 0.8, x1: line.x1, y1: line.y + line.size * 0.25 };
+}
+
+export function unionBBox(boxes: readonly PdfA11yBBox[]): PdfA11yBBox {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const b of boxes) {
+    if (b.x0 < x0) x0 = b.x0;
+    if (b.y0 < y0) y0 = b.y0;
+    if (b.x1 > x1) x1 = b.x1;
+    if (b.y1 > y1) y1 = b.y1;
+  }
+  if (!Number.isFinite(x0)) return { x0: 0, y0: 0, x1: 0, y1: 0 };
+  return { x0, y0, x1, y1 };
+}
+
+const KNOWN_TAGS: ReadonlySet<string> = new Set([
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'Title',
+  'P',
+  'L',
+  'LI',
+  'Lbl',
+  'LBody',
+  'Code',
+  'Artifact',
+  'Caption',
+  'Figure',
+  'Note',
+  'TH',
+  'TD',
+  'Quote',
+]);
+
+function normalizedRotation(deg: number | undefined): number {
+  if (deg === undefined || !Number.isFinite(deg)) return 0;
+  const r = ((deg % 360) + 360) % 360;
+  return r > 180 ? r - 360 : r;
+}
+
+function isRotated(deg: number | undefined): boolean {
+  return Math.abs(normalizedRotation(deg)) > 5;
+}
+
+function estimateWidth(text: string, size: number, trackEm: number): number {
+  let w = 0;
+  let n = 0;
+  for (const ch of text) {
+    w += isCjkChar(ch) ? size : size * 0.5;
+    n++;
+  }
+  return w + n * trackEm * size;
+}
+
+// ---------------------------------------------------------------------------
+// Document body size
+// ---------------------------------------------------------------------------
+
+/**
+ * Character-weighted median font size across the whole document, ignoring
+ * hidden, rotated and author-artifact spans (and monospace spans when any
+ * proportional text exists, so code-heavy documents do not skew the body size).
+ */
+export function computeDocumentBodySize(pages: readonly PdfA11yPageInput[]): number {
+  const weights = new Map<number, number>();
+  const monoWeights = new Map<number, number>();
+  for (const page of pages) {
+    for (const s of page.spans) {
+      if (s.hidden === true || (s.opacity !== undefined && s.opacity <= 0)) continue;
+      if (s.isArtifact === true || s.markedTag === 'Artifact') continue;
+      if (isRotated(s.rotationDeg)) continue;
+      if (!(s.fontSizePt > 0)) continue;
+      const n = sanitizeA11yText(s.actualText ?? s.text).replace(/\s+/g, '').length;
+      if (n === 0) continue;
+      const bucket = roundSize(s.fontSizePt);
+      const target = s.isMono === true ? monoWeights : weights;
+      target.set(bucket, (target.get(bucket) ?? 0) + n);
+    }
+  }
+  const use = weights.size > 0 ? weights : monoWeights;
+  if (use.size === 0) return 10;
+  const entries = [...use.entries()].sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  for (const [, w] of entries) total += w;
+  let acc = 0;
+  for (const [size, w] of entries) {
+    acc += w;
+    if (acc >= total / 2) return size;
+  }
+  return entries[entries.length - 1]?.[0] ?? 10;
+}
+
+// ---------------------------------------------------------------------------
+// Items (internal normalised spans)
+// ---------------------------------------------------------------------------
+
+interface Item {
+  readonly span: PdfA11ySpanInput;
+  /** Spans sharing the same /ActualText replacement — carried along, contribute no text. */
+  readonly extra: PdfA11ySpanInput[];
+  readonly text: string;
+  readonly x0: number;
+  readonly x1: number;
+  readonly y: number;
+  readonly size: number;
+  readonly mono: boolean;
+  readonly artifact: boolean;
+  readonly role: string | undefined;
+  readonly trackEm: number;
+  readonly rotationDeg: number;
+}
+
+function resolveRole(page: PdfA11yPageInput, s: PdfA11ySpanInput): string | undefined {
+  if (s.mcid !== undefined) {
+    const r = page.structRoles?.get(s.mcid);
+    if (r !== undefined && r !== '') return r;
+  }
+  if (s.markedTag !== undefined && KNOWN_TAGS.has(s.markedTag)) return s.markedTag;
+  return undefined;
+}
+
+/** The text a span contributes: `/ActualText` wins over glyph text; PUA stripped, ligatures expanded. */
+export function spanDisplayText(s: PdfA11ySpanInput, pageIsVisualRtl?: boolean): string {
+  if (s.actualText !== undefined) {
+    return normalizeLigatures(sanitizeA11yText(s.actualText)).replace(/[\r\n\t]+/g, ' ');
+  }
+  const clean = normalizeLigatures(sanitizeA11yText(s.text)).replace(/[\r\n\t]+/g, ' ');
+  // Untagged PDFs paint RTL runs in visual order (ISO 32000-1 §14.8.2.3.2): recover logical order.
+  return normalizeRtlSpanForPage(clean, pageIsVisualRtl ?? visualRtlPageBySpan.get(s) ?? false);
+}
+
+/** Page-level visual-RTL verdict per span object, so every caller of `spanDisplayText` agrees with `buildItems`. */
+const visualRtlPageBySpan = new WeakMap<PdfA11ySpanInput, boolean>();
+
+function pageIsVisualRtl(page: PdfA11yPageInput): boolean {
+  const verdict = detectVisualRtlOrder(
+    page.spans.filter((s) => s.actualText === undefined && s.hidden !== true).map((s) => s.text),
+  );
+  for (const s of page.spans) visualRtlPageBySpan.set(s, verdict);
+  return verdict;
+}
+
+function buildItems(page: PdfA11yPageInput, excluded: ReadonlySet<string> | undefined): Item[] {
+  const items: Item[] = [];
+  const seenActual = new Map<string, Item>();
+  const visualRtl = pageIsVisualRtl(page);
+  for (const s of page.spans) {
+    if (excluded?.has(s.id)) continue;
+    if (s.hidden === true) continue;
+    if (s.opacity !== undefined && s.opacity <= 0) continue;
+    const hasActual = s.actualText !== undefined;
+    const text = spanDisplayText(s, visualRtl);
+    const size = s.fontSizePt > 0 ? s.fontSizePt : 10;
+    const role = resolveRole(page, s);
+    // One /ActualText replaces a whole marked-content sequence: keep it once.
+    if (hasActual && s.mcid !== undefined) {
+      const key = `${s.mcid}\u0000${s.actualText}`;
+      const first = seenActual.get(key);
+      if (first !== undefined) {
+        first.extra.push(s);
+        continue;
+      }
+      if (text.trim() === '') continue;
+      const item = makeItem(s, text, size, role);
+      seenActual.set(key, item);
+      items.push(item);
+      continue;
+    }
+    if (text.trim() === '') continue;
+    items.push(makeItem(s, text, size, role));
+  }
+  return items;
+}
+
+function makeItem(s: PdfA11ySpanInput, text: string, size: number, role: string | undefined): Item {
+  const trackEm = s.trackEm ?? 0;
+  const width = s.widthPt !== undefined && s.widthPt >= 0 ? s.widthPt : estimateWidth(text, size, trackEm);
+  return {
+    span: s,
+    extra: [],
+    text,
+    x0: s.xPt,
+    x1: s.xPt + width,
+    y: s.yPt,
+    size,
+    mono: s.isMono === true,
+    artifact: s.isArtifact === true || s.markedTag === 'Artifact' || role === 'Artifact',
+    role,
+    trackEm,
+    rotationDeg: normalizedRotation(s.rotationDeg),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Rows (baseline grouping) and segments (gutter-split line candidates)
+// ---------------------------------------------------------------------------
+
+interface Row {
+  y: number;
+  size: number;
+  readonly items: Item[];
+}
+
+function sameRow(row: Row, it: Item): boolean {
+  const big = Math.max(row.size, it.size);
+  const small = Math.min(row.size, it.size);
+  if (small / big >= 0.85) return Math.abs(it.y - row.y) <= Math.max(1.5, 0.3 * big);
+  // Different sizes: allow a raised (superscript) or slightly lowered (subscript) small span.
+  const bigY = row.size >= it.size ? row.y : it.y;
+  const smallY = row.size >= it.size ? it.y : row.y;
+  const d = smallY - bigY;
+  return d >= -0.5 * big && d <= 0.3 * big;
+}
+
+function groupRows(items: readonly Item[]): Row[] {
+  const sorted = [...items].sort((a, b) => a.y - b.y || a.x0 - b.x0);
+  const rows: Row[] = [];
+  for (const it of sorted) {
+    const last = rows[rows.length - 1];
+    if (last !== undefined && sameRow(last, it)) {
+      last.items.push(it);
+      if (it.size > last.size) {
+        last.size = it.size;
+        last.y = it.y;
+      }
+    } else {
+      rows.push({ y: it.y, size: it.size, items: [it] });
+    }
+  }
+  return rows;
+}
+
+const BARE_MARKER_RE = /^(?:[•●▪◦‣–—\-・]|\d{1,3}[.)]|\([a-z0-9]{1,4}\)|[a-z]\)|（[一二三四五六七八九十\d]+）|[①-⑳])$/;
+
+function gutterThreshold(a: Item, b: Item): number {
+  return Math.max(14, 1.8 * Math.max(a.size, b.size));
+}
+
+/** Splits one baseline row into segments at wide horizontal gutters (never welds across them). */
+function splitRowSegments(row: Row): Item[][] {
+  const sorted = [...row.items].sort((a, b) => a.x0 - b.x0);
+  const segments: Item[][] = [];
+  let current: Item[] = [];
+  let curX1 = -Infinity;
+  for (const it of sorted) {
+    const prev = current[current.length - 1];
+    if (prev === undefined) {
+      current = [it];
+      curX1 = it.x1;
+      continue;
+    }
+    const gap = it.x0 - curX1;
+    let split = gap >= gutterThreshold(prev, it);
+    if (!split && prev.artifact !== it.artifact && gap > 2) split = true;
+    if (split && prev.mono && it.mono) split = false;
+    if (split) {
+      // A lone bullet / number marker belongs to the text that follows it, even across a hanging indent.
+      const segText = current.map((i) => i.text).join('').trim();
+      if (BARE_MARKER_RE.test(segText) && gap < Math.min(72, 6 * it.size)) split = false;
+    }
+    if (split) {
+      segments.push(current);
+      current = [it];
+      curX1 = it.x1;
+    } else {
+      current.push(it);
+      if (it.x1 > curX1) curX1 = it.x1;
+    }
+  }
+  if (current.length > 0) segments.push(current);
+  return segments;
+}
+
+function median(values: number[]): number {
+  if (values.length === 0) return 0;
+  const s = [...values].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 === 1 ? (s[m] ?? 0) : ((s[m - 1] ?? 0) + (s[m] ?? 0)) / 2;
+}
+
+function monoCharWidth(it: Item): number {
+  const n = [...it.text].length;
+  const w = it.x1 - it.x0;
+  if (n > 0 && w > 0 && it.span.widthPt !== undefined) return w / n;
+  return it.size * 0.6;
+}
+
+function weldItems(sortedAsc: readonly Item[], rtl: boolean): string {
+  const ordered = rtl ? [...sortedAsc].reverse() : [...sortedAsc];
+  const first = ordered[0];
+  if (first === undefined) return '';
+  // Letter-spaced text drawn one glyph per span: infer the tracking so word gaps still show.
+  let inferredTrack = 0;
+  if (ordered.length >= 4) {
+    const singles = ordered.filter((i) => [...i.text.trim()].length === 1).length;
+    if (singles >= ordered.length * 0.6) {
+      const gaps: number[] = [];
+      for (let i = 1; i < ordered.length; i++) {
+        const a = ordered[i - 1] as Item;
+        const b = ordered[i] as Item;
+        const gap = rtl ? a.x0 - b.x1 : b.x0 - a.x1;
+        if (gap > 0) gaps.push(gap);
+      }
+      const g = median(gaps);
+      if (g > 0.05 * first.size && g < 0.6 * first.size) inferredTrack = g / first.size;
+    }
+  }
+  let out = first.text;
+  let prev = first;
+  for (let i = 1; i < ordered.length; i++) {
+    const it = ordered[i] as Item;
+    const gap = rtl ? prev.x0 - it.x1 : it.x0 - prev.x1;
+    if (prev.mono && it.mono && !/\s$/.test(out) && !/^\s/.test(it.text)) {
+      const spaces = Math.max(0, Math.round(gap / monoCharWidth(prev)));
+      out += ' '.repeat(spaces) + it.text;
+    } else {
+      const track = it.trackEm !== 0 ? it.trackEm : prev.trackEm !== 0 ? prev.trackEm : inferredTrack;
+      out = joinTextSmart(out, it.text, gap, Math.max(prev.size, it.size), track);
+    }
+    prev = it;
+  }
+  return out;
+}
+
+function tidyLineText(text: string, mono: boolean): string {
+  if (mono) return text.replace(/\s+$/, '');
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+function dominant<T>(entries: readonly T[], weight: (t: T) => number, key: (t: T) => number): T | undefined {
+  let best: T | undefined;
+  let bestW = -1;
+  for (const e of entries) {
+    const w = weight(e);
+    if (w > bestW || (w === bestW && best !== undefined && key(e) > key(best))) {
+      best = e;
+      bestW = w;
+    }
+  }
+  return best;
+}
+
+function makeLine(segment: readonly Item[]): VisualLine | undefined {
+  const asc = [...segment].sort((a, b) => a.x0 - b.x0);
+  const segRtl = detectDirection(asc.map((i) => i.text).join('')) === 'rtl';
+  const text = tidyLineText(weldItems(asc, segRtl), asc.every((i) => i.mono));
+  if (text === '') return undefined;
+  const ordered = segRtl ? [...asc].reverse() : asc;
+  const weightOf = (i: Item): number => i.text.replace(/\s+/g, '').length;
+  const dom = dominant(asc, weightOf, (i) => i.size) as Item;
+  let monoW = 0;
+  let totalW = 0;
+  let artifactAll = true;
+  const roleWeights = new Map<string, number>();
+  for (const i of asc) {
+    const w = weightOf(i);
+    totalW += w;
+    if (i.mono) monoW += w;
+    if (!i.artifact) artifactAll = false;
+    if (i.role !== undefined) roleWeights.set(i.role, (roleWeights.get(i.role) ?? 0) + w);
+  }
+  let role: string | undefined;
+  let roleW = -1;
+  for (const [r, w] of roleWeights) {
+    if (w > roleW) {
+      role = r;
+      roleW = w;
+    }
+  }
+  const spans: PdfA11ySpanInput[] = [];
+  for (const i of ordered) {
+    spans.push(i.span);
+    for (const e of i.extra) spans.push(e);
+  }
+  const base = {
+    y: dom.y,
+    x0: Math.min(...asc.map((i) => i.x0)),
+    x1: Math.max(...asc.map((i) => i.x1)),
+    size: dom.size,
+    spans,
+    text,
+    dir: segRtl ? ('rtl' as const) : ('ltr' as const),
+    rotated: false,
+    isMono: totalW > 0 && monoW * 2 > totalW,
+    isArtifact: artifactAll,
+  };
+  return role !== undefined ? { ...base, role } : base;
+}
+
+// ---------------------------------------------------------------------------
+// Rotated spans (side stamps, landscape table headers)
+// ---------------------------------------------------------------------------
+
+function buildRotatedLines(items: readonly Item[]): VisualLine[] {
+  const lines: VisualLine[] = [];
+  const buckets = new Map<number, Item[]>();
+  for (const it of items) {
+    const b = Math.round(it.rotationDeg / 5) * 5;
+    const list = buckets.get(b);
+    if (list) list.push(it);
+    else buckets.set(b, [it]);
+  }
+  for (const [deg, list] of buckets) {
+    const vertical = Math.abs(Math.abs(deg) - 90) <= 45;
+    // For vertical text the baseline coordinate that separates lines is x; along-line is y.
+    const sorted = [...list].sort((a, b) => (vertical ? a.x0 - b.x0 || a.y - b.y : a.y - b.y || a.x0 - b.x0));
+    const groups: Item[][] = [];
+    for (const it of sorted) {
+      const g = groups[groups.length - 1];
+      const ref = g?.[0];
+      const sepA = vertical ? it.x0 : it.y;
+      const sepB = ref === undefined ? 0 : vertical ? ref.x0 : ref.y;
+      if (g !== undefined && Math.abs(sepA - sepB) <= Math.max(2, 0.6 * it.size)) g.push(it);
+      else groups.push([it]);
+    }
+    for (const g of groups) {
+      // Reading direction along the line.
+      let ordered: Item[];
+      if (vertical) ordered = [...g].sort((a, b) => (deg > 0 ? b.y - a.y : a.y - b.y));
+      else ordered = [...g].sort((a, b) => b.x0 - a.x0);
+      let text = '';
+      for (const it of ordered) text = text === '' ? it.text.trim() : joinTextSmart(text, it.text.trim(), it.size * 0.3, it.size);
+      text = text.replace(/\s+/g, ' ').trim();
+      if (text === '') continue;
+      const dom = dominant(g, (i) => i.text.length, (i) => i.size) as Item;
+      const spans: PdfA11ySpanInput[] = [];
+      for (const it of ordered) {
+        spans.push(it.span);
+        for (const e of it.extra) spans.push(e);
+      }
+      lines.push({
+        y: Math.min(...g.map((i) => i.y)),
+        x0: Math.min(...g.map((i) => i.x0)),
+        x1: Math.max(...g.map((i) => i.x1)),
+        size: dom.size,
+        spans,
+        text,
+        dir: detectDirection(text),
+        rotated: true,
+        isMono: false,
+        isArtifact: g.every((i) => i.artifact),
+      });
+    }
+  }
+  return lines.sort((a, b) => a.y - b.y || a.x0 - b.x0);
+}
+
+// ---------------------------------------------------------------------------
+// Recursive XY-cut
+// ---------------------------------------------------------------------------
+
+const MIN_GUTTER_PT = 10;
+const MAX_DEPTH = 6;
+
+interface Core {
+  readonly a: number;
+  readonly b: number;
+  readonly wall: boolean;
+}
+
+interface CutContext {
+  readonly vWalls: readonly PdfA11yBBox[];
+  readonly hRules: readonly PdfA11yBBox[];
+  multi: boolean;
+}
+
+function collectWalls(page: PdfA11yPageInput): { vWalls: PdfA11yBBox[]; hRules: PdfA11yBBox[] } {
+  const vWalls: PdfA11yBBox[] = [];
+  const hRules: PdfA11yBBox[] = [];
+  for (const g of page.graphics ?? []) {
+    const w = g.bbox.x1 - g.bbox.x0;
+    const h = g.bbox.y1 - g.bbox.y0;
+    if (g.kind === 'v-line' || (g.kind === 'rect' && w <= 2.5 && h >= 30)) vWalls.push(g.bbox);
+    else if (g.kind === 'h-line' || (g.kind === 'rect' && h <= 2.5 && w >= 30)) hRules.push(g.bbox);
+  }
+  return { vWalls, hRules };
+}
+
+function findGutterCores(rows: readonly Row[], items: readonly Item[], ctx: CutContext): Core[] {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const it of items) {
+    if (it.x0 < minX) minX = it.x0;
+    if (it.x1 > maxX) maxX = it.x1;
+    if (it.y < minY) minY = it.y;
+    if (it.y > maxY) maxY = it.y;
+  }
+  const W = maxX - minX;
+  if (!(W >= 120)) return [];
+  const n = Math.ceil(W) + 1;
+  const support = new Int32Array(n);
+  for (const row of rows) {
+    const ivs = row.items.map((i) => [i.x0 - minX, i.x1 - minX] as const).sort((p, q) => p[0] - q[0]);
+    let cursor = 0;
+    const mark = (from: number, to: number): void => {
+      if (to - from < MIN_GUTTER_PT) return;
+      const lo = Math.max(0, Math.ceil(from));
+      const hi = Math.min(n - 1, Math.floor(to));
+      for (let x = lo; x <= hi; x++) support[x] = (support[x] ?? 0) + 1;
+    };
+    for (const [s, e] of ivs) {
+      mark(cursor, s);
+      if (e > cursor) cursor = e;
+    }
+    mark(cursor, W);
+  }
+  const lo = Math.floor(0.25 * W);
+  const hi = Math.ceil(0.75 * W);
+  let peak = 0;
+  for (let x = lo; x <= hi && x < n; x++) peak = Math.max(peak, support[x] ?? 0);
+  const cores: Core[] = [];
+  if (peak >= 3) {
+    const thr = Math.max(3, Math.ceil(peak * 0.8));
+    let start = -1;
+    const runs: Array<{ a: number; b: number; score: number }> = [];
+    for (let x = lo; x <= hi + 1; x++) {
+      const v = x <= hi && x < n ? (support[x] ?? 0) : 0;
+      if (v >= thr) {
+        if (start < 0) start = x;
+      } else if (start >= 0) {
+        const a = start;
+        const b = x - 1;
+        let s = 0;
+        for (let k = a; k <= b; k++) s += support[k] ?? 0;
+        if (b - a >= MIN_GUTTER_PT) runs.push({ a: minX + a, b: minX + b, score: s });
+        start = -1;
+      }
+    }
+    runs.sort((p, q) => q.score - p.score);
+    for (const r of runs.slice(0, 3)) cores.push({ a: r.a, b: r.b, wall: false });
+  }
+  // Vertical ruling walls make narrower gutters legitimate.
+  const bandH = Math.max(1, maxY - minY);
+  for (const w of ctx.vWalls) {
+    const cx = (w.x0 + w.x1) / 2;
+    if (cx < minX + 0.25 * W || cx > minX + 0.75 * W) continue;
+    const overlap = Math.min(w.y1, maxY) - Math.max(w.y0, minY);
+    if (overlap < 0.5 * bandH) continue;
+    if (cores.some((c) => cx >= c.a - 2 && cx <= c.b + 2)) continue;
+    cores.push({ a: cx - 1.5, b: cx + 1.5, wall: true });
+    if (cores.length >= 5) break;
+  }
+  return cores;
+}
+
+type Band =
+  | { readonly kind: 'span'; readonly items: Item[] }
+  | { readonly kind: 'cols'; readonly left: Item[]; readonly right: Item[]; readonly rows: Row[] };
+
+function tryCore(rows: readonly Row[], core: Core, ctx: CutContext, W: number): Band[] | undefined {
+  const mid = (core.a + core.b) / 2;
+  const w = Math.max(core.b - core.a, 3);
+  const margin = Math.max(0.25 * w, 1.5);
+  const isSpanning = (it: Item): boolean => it.x0 < mid - margin && it.x1 > mid + margin;
+  // h-rules straddling the gutter behave like spanning elements (band separators).
+  const seps = ctx.hRules
+    .filter((r) => r.x0 < mid - margin && r.x1 > mid + margin)
+    .map((r) => (r.y0 + r.y1) / 2)
+    .sort((a, b) => a - b);
+  type Ev = { y: number; row?: Row };
+  const events: Ev[] = [...rows.map((row) => ({ y: row.y, row })), ...seps.map((y) => ({ y }))].sort(
+    (a, b) => a.y - b.y,
+  );
+  const bands: Array<{ spanning: boolean; rows: Row[] }> = [];
+  let curCols: Row[] = [];
+  let curSpan: Row[] = [];
+  const flushCols = (): void => {
+    if (curCols.length > 0) bands.push({ spanning: false, rows: curCols });
+    curCols = [];
+  };
+  const flushSpan = (): void => {
+    if (curSpan.length > 0) bands.push({ spanning: true, rows: curSpan });
+    curSpan = [];
+  };
+  for (const ev of events) {
+    if (ev.row === undefined) {
+      flushCols();
+      flushSpan();
+      continue;
+    }
+    if (ev.row.items.some(isSpanning)) {
+      flushCols();
+      curSpan.push(ev.row);
+    } else {
+      flushSpan();
+      curCols.push(ev.row);
+    }
+  }
+  flushCols();
+  flushSpan();
+
+  const out: Band[] = [];
+  let anyCols = false;
+  for (const b of bands) {
+    const all = b.rows.flatMap((r) => r.items);
+    if (b.spanning) {
+      out.push({ kind: 'span', items: all });
+      continue;
+    }
+    const left: Item[] = [];
+    const right: Item[] = [];
+    const leftRows: Row[] = [];
+    const rightRows: Row[] = [];
+    for (const r of b.rows) {
+      let hasL = false;
+      let hasR = false;
+      for (const it of r.items) {
+        if ((it.x0 + it.x1) / 2 < mid) {
+          left.push(it);
+          hasL = true;
+        } else {
+          right.push(it);
+          hasR = true;
+        }
+      }
+      if (hasL) leftRows.push(r);
+      if (hasR) rightRows.push(r);
+    }
+    let ok = leftRows.length >= 3 && rightRows.length >= 3;
+    if (ok) {
+      const lMin = leftRows[0]?.y ?? 0;
+      const lMax = leftRows[leftRows.length - 1]?.y ?? 0;
+      const rMin = rightRows[0]?.y ?? 0;
+      const rMax = rightRows[rightRows.length - 1]?.y ?? 0;
+      const overlap = Math.min(lMax, rMax) - Math.max(lMin, rMin);
+      const shorter = Math.min(lMax - lMin, rMax - rMin);
+      ok = shorter > 0 && overlap >= 0.5 * shorter;
+    }
+    if (ok) {
+      const lw = Math.max(...left.map((i) => i.x1)) - Math.min(...left.map((i) => i.x0));
+      const rw = Math.max(...right.map((i) => i.x1)) - Math.min(...right.map((i) => i.x0));
+      ok = Math.min(lw, rw) >= 0.15 * W;
+    }
+    if (ok && core.wall) {
+      // Wall-backed gutter: both sides must be clear of the wall.
+      ok = left.every((i) => i.x1 <= core.b + 1) && right.every((i) => i.x0 >= core.a - 1);
+    }
+    if (ok) {
+      anyCols = true;
+      out.push({ kind: 'cols', left, right, rows: b.rows });
+    } else {
+      out.push({ kind: 'span', items: all });
+    }
+  }
+  return anyCols ? out : undefined;
+}
+
+function blockIsRtl(items: readonly Item[]): boolean {
+  return detectDirection(items.map((i) => i.text).join(' ')) === 'rtl';
+}
+
+const DROP_CAP_LETTER_RE = /^\p{Lu}$/u;
+
+/** Character-weighted median span size inside one XY-cut column band. */
+function computeColBodySize(items: readonly Item[]): number {
+  const weights = new Map<number, number>();
+  for (const it of items) {
+    const bucket = roundSize(it.size);
+    const n = it.text.replace(/\s+/g, '').length;
+    if (n === 0) continue;
+    weights.set(bucket, (weights.get(bucket) ?? 0) + n);
+  }
+  if (weights.size === 0) return 10;
+  const entries = [...weights.entries()].sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  for (const [, w] of entries) total += w;
+  let acc = 0;
+  for (const [size, w] of entries) {
+    acc += w;
+    if (acc >= total / 2) return size;
+  }
+  return entries[entries.length - 1]?.[0] ?? 10;
+}
+
+function wrappedBesideDropCap(dc: Item, block: readonly Item[], colBodySize: number, rtl: boolean): Item[] {
+  const out: Item[] = [];
+  for (const item of block) {
+    if (item === dc) continue;
+    if (item.size > dc.size * 0.65) continue;
+    const beside = rtl
+      ? item.x1 <= dc.x0 + 4 && item.x1 >= dc.x0 - 18
+      : item.x0 >= dc.x1 - 4 && item.x0 <= dc.x1 + 18;
+    if (!beside) continue;
+    if (item.y < dc.y - dc.size * 1.15 || item.y > dc.y + colBodySize * 0.6) continue;
+    out.push(item);
+  }
+  return out;
+}
+
+function detectDropCap(block: readonly Item[], colBodySize: number, rtl: boolean): Item | undefined {
+  if (block.length < 4) return undefined;
+  let colMinX = Infinity;
+  let colMaxX = -Infinity;
+  for (const it of block) {
+    colMinX = Math.min(colMinX, it.x0);
+    colMaxX = Math.max(colMaxX, it.x1);
+  }
+  for (const dc of block) {
+    const ch = dc.text.trim();
+    if (ch.length !== 1 || !DROP_CAP_LETTER_RE.test(ch)) continue;
+    if (dc.size < colBodySize * 1.8) continue;
+    if (!rtl && dc.x0 > colMinX + 6) continue;
+    if (rtl && dc.x1 < colMaxX - 6) continue;
+    const beside = wrappedBesideDropCap(dc, block, colBodySize, rtl);
+    if (beside.length >= 2) return dc;
+  }
+  return undefined;
+}
+
+function prependDropCapToLine(line: VisualLine, dc: Item): VisualLine {
+  const prefix = dc.text.trim();
+  const spans: PdfA11ySpanInput[] = [dc.span, ...dc.extra, ...line.spans];
+  return {
+    ...line,
+    x0: Math.min(line.x0, dc.x0),
+    text: prefix + line.text,
+    spans,
+  };
+}
+
+function linesFromBlock(block: readonly Item[], blockRtl: boolean, dropCap?: Item): VisualLine[] {
+  const pool = dropCap === undefined ? block : block.filter((i) => i !== dropCap);
+  const rows = groupRows(pool);
+  const out: VisualLine[] = [];
+  for (const row of rows) {
+    const segments = splitRowSegments(row);
+    if (blockRtl) segments.reverse();
+    for (const seg of segments) {
+      const line = makeLine(seg);
+      if (line !== undefined) out.push(line);
+    }
+  }
+  if (dropCap === undefined) return out;
+  const beside = wrappedBesideDropCap(dropCap, block, computeColBodySize(block), blockRtl);
+  let anchor: Item | undefined;
+  for (const it of beside) {
+    if (anchor === undefined || it.y < anchor.y) anchor = it;
+  }
+  if (anchor === undefined) return out;
+  for (let i = 0; i < out.length; i++) {
+    const line = out[i];
+    if (line === undefined) continue;
+    if (line.spans.some((s) => s.id === anchor.span.id)) {
+      out[i] = prependDropCapToLine(line, dropCap);
+      break;
+    }
+  }
+  return out;
+}
+
+function xyCut(items: Item[], ctx: CutContext, depth: number): Item[][] {
+  if (items.length < 6 || depth >= MAX_DEPTH) return [items];
+  const rows = groupRows(items);
+  if (rows.length < 6) return [items];
+  const cores = findGutterCores(rows, items, ctx);
+  let minX = Infinity;
+  let maxX = -Infinity;
+  for (const it of items) {
+    minX = Math.min(minX, it.x0);
+    maxX = Math.max(maxX, it.x1);
+  }
+  const W = maxX - minX;
+  for (const core of cores) {
+    const bands = tryCore(rows, core, ctx, W);
+    if (bands === undefined) continue;
+    ctx.multi = true;
+    const out: Item[][] = [];
+    for (const band of bands) {
+      if (band.kind === 'span') {
+        for (const part of xyCut(band.items, ctx, depth + 1)) out.push(part);
+        continue;
+      }
+      const rtl = blockIsRtl([...band.left, ...band.right]);
+      const sides = rtl ? [band.right, band.left] : [band.left, band.right];
+      for (const side of sides) {
+        for (const part of xyCut(side, ctx, depth + 1)) out.push(part);
+      }
+    }
+    return out;
+  }
+  return [items];
+}
+
+// ---------------------------------------------------------------------------
+// Public entry point
+// ---------------------------------------------------------------------------
+
+/**
+ * Orders a page's spans into visual lines in reading order.
+ *
+ * 1. hidden / zero-opacity / excluded spans are dropped; `/ActualText` replaces
+ *    the extracted glyph text (ISO 32000-1 §14.9.4);
+ * 2. the page is split top-to-bottom into Y-bands at full-width spanning
+ *    elements, and each band into N columns at genuine whitespace gutters
+ *    (≥ 10 pt, 25–75 % of band width, ≥ 3 segments each side, vertical rules
+ *    honoured), recursively — all BEFORE any line welding;
+ * 3. spans are welded into lines inside each column, never across a wide
+ *    horizontal gutter (`≥ max(14 pt, 1.8 × size)`);
+ * 4. RTL bands read right-to-left.
+ */
+export function extractOrderedLines(
+  page: PdfA11yPageInput,
+  excludedSpanIds?: ReadonlySet<string>,
+): OrderedLines {
+  const all = buildItems(page, excludedSpanIds);
+  const upright = all.filter((i) => Math.abs(i.rotationDeg) <= 5);
+  const rotated = all.filter((i) => Math.abs(i.rotationDeg) > 5);
+  const { vWalls, hRules } = collectWalls(page);
+  const ctx: CutContext = { vWalls, hRules, multi: false };
+
+  const blocks = xyCut(upright, ctx, 0);
+  const lines: VisualLine[] = [];
+  for (const block of blocks) {
+    if (block.length === 0) continue;
+    const blockRtl = blockIsRtl(block);
+    const colBody = computeColBodySize(block);
+    const dropCap = detectDropCap(block, colBody, blockRtl);
+    for (const line of linesFromBlock(block, blockRtl, dropCap)) lines.push(line);
+  }
+  for (const line of buildRotatedLines(rotated)) lines.push(line);
+
+  const spanOrder: string[] = [];
+  for (const line of lines) for (const s of line.spans) spanOrder.push(s.id);
+  return { lines, multiColumn: ctx.multi, spanOrder };
+}

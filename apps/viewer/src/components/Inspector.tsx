@@ -5,6 +5,7 @@ import {
   type Diagnostic,
   type DocumentIntegrityReport,
   type OfficeDocumentIR,
+  type PdfA11yInferenceSummary,
   type PdfDocumentIR,
   type RevisionViewMode,
 } from '@office-document-viewer/core';
@@ -234,11 +235,45 @@ function allowedLabel(value: boolean): string {
   return value ? 'Allowed' : 'Restricted';
 }
 
+const PDF_A11Y_SOURCE_LABELS: Record<PdfA11yInferenceSummary['source'], string> = {
+  'struct-tree': 'Author-tagged',
+  hybrid: 'Hybrid (tagged + inferred)',
+  inferred: 'Inferred from layout',
+};
+
+/** Non-zero inferred counts as a concise, comma-separated breakdown for the Inspector readout. */
+function pdfA11yInferenceBreakdown(summary: PdfA11yInferenceSummary): string {
+  const parts: string[] = [];
+  const add = (count: number, label: string): void => {
+    if (count > 0) {
+      parts.push(`${count} ${label}`);
+    }
+  };
+  add(summary.multiColumnPages, 'multi-col page(s)');
+  if ((summary.headingsInferred ?? 0) > 0) {
+    add(summary.headingsInferred ?? 0, 'heading(s)');
+  }
+  if ((summary.tablesInferred ?? 0) > 0) {
+    add(summary.tablesInferred ?? 0, 'table(s)');
+  }
+  if ((summary.footnotesInferred ?? 0) > 0) {
+    add(summary.footnotesInferred ?? 0, 'footnote(s)');
+  }
+  add(summary.artifactsFiltered, 'artifact(s) filtered');
+  add(summary.listsInferred, 'list(s)');
+  add(summary.codeBlocksInferred, 'code block(s)');
+  add(summary.formLabelsInferred, 'form label(s)');
+  add(summary.figuresInferred, 'figure(s)');
+  return parts.join(', ');
+}
+
 /** PDF-only Inspector cards: document properties, permissions, signatures, and optional-content layers. */
 function PdfInspectorCards({ doc }: { readonly doc: PdfDocumentIR }) {
   const permissions = doc.permissions;
   const signatures = doc.signatures ?? [];
   const ocgs = doc.ocgs ?? [];
+  const a11y = doc.a11yInference;
+  const breakdown = a11y !== undefined ? pdfA11yInferenceBreakdown(a11y) : '';
   return (
     <>
       <div className={styles.inspectorSection} data-testid="pdf-properties">
@@ -255,6 +290,15 @@ function PdfInspectorCards({ doc }: { readonly doc: PdfDocumentIR }) {
               <dt>Encryption</dt>
               <dd>
                 {doc.encryption.cipher} (V{doc.encryption.v} R{doc.encryption.r})
+              </dd>
+            </>
+          )}
+          {a11y !== undefined && (
+            <>
+              <dt>Accessibility semantics</dt>
+              <dd data-testid="pdf-a11y-inference">
+                {PDF_A11Y_SOURCE_LABELS[a11y.source]}
+                {breakdown !== '' ? ` · ${breakdown}` : ''}
               </dd>
             </>
           )}

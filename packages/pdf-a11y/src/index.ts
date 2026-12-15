@@ -1,0 +1,303 @@
+/**
+ * Public API for `@office-document-viewer/pdf-a11y`: document-wide inference and HTML rendering.
+ */
+export type * from './types.js';
+export { renderAccessibleHtml } from './renderHtml.js';
+export { fromPdfJsPage } from './adapters/pdfjs.js';
+export type { PdfJsTextContentLike, PdfJsTextItemLike, PdfJsAnnotationLike } from './adapters/pdfjs.js';
+export { svgPathToPrimitives } from './adapters/svgPaths.js';
+
+import { buildDocumentSemanticBlocks } from './headingsAndLists.js';
+import { inferPageFigures, type FigureCaptionInput } from './figures.js';
+import { partitionArtifactsAndFootnotes, type PagePartition } from './footnotesAndArtifacts.js';
+import {
+  computeDocumentBodySize,
+  extractOrderedLines,
+  lineBBox,
+  type VisualLine,
+} from './layout.js';
+import { detectTablesOnPage } from './tables.js';
+import { labelPageWidgets } from './widgets.js';
+import type {
+  PdfA11yBlockNode,
+  PdfA11yDocument,
+  PdfA11yDocumentInput,
+  PdfA11yOptions,
+  PdfA11yPageInput,
+  PdfA11yPageResult,
+  PdfA11ySummary,
+} from './types.js';
+
+const FIGURE_CAPTION_LINE_RE =
+  /^(?:Figure|Fig\.?|Chart|Diagram|図|圖)\s*\d+[.:]?\s*.*/i;
+
+function rowMajorTableSpanIds(
+  table: Extract<PdfA11yBlockNode, { readonly kind: 'table' }>,
+  page: PdfA11yPageInput,
+): string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  const spanInCell = (cell: { readonly bbox: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number } }): void => {
+    for (const s of page.spans) {
+      if (s.hidden === true || s.isArtifact === true) continue;
+      const cx = s.xPt + (s.widthPt ?? s.fontSizePt * 0.5) * 0.5;
+      const cy = s.yPt;
+      if (
+        cx >= cell.bbox.x0 - 1 &&
+        cx <= cell.bbox.x1 + 1 &&
+        cy >= cell.bbox.y0 - 2 &&
+        cy <= cell.bbox.y1 + 2 &&
+        !seen.has(s.id)
+      ) {
+        seen.add(s.id);
+        ids.push(s.id);
+      }
+    }
+  };
+  for (const row of table.rows) {
+    for (const cell of row.cells) spanInCell(cell);
+  }
+  if (ids.length === 0) {
+    for (const id of table.provenance.spanIds) {
+      if (!seen.has(id)) {
+        seen.add(id);
+        ids.push(id);
+      }
+    }
+  }
+  return ids;
+}
+
+function mergeSpanOrderWithTables(
+  baseOrder: readonly string[],
+  tables: readonly Extract<PdfA11yBlockNode, { readonly kind: 'table' }>[],
+  page: PdfA11yPageInput,
+): string[] {
+  const tableIdSet = new Set<string>();
+  const insertions: Array<{ readonly y: number; readonly ids: readonly string[] }> = [];
+  for (const table of tables) {
+    const ids = rowMajorTableSpanIds(table, page);
+    for (const id of ids) tableIdSet.add(id);
+    insertions.push({ y: table.provenance.bbox.y0, ids });
+  }
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const push = (id: string): void => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    out.push(id);
+  };
+  for (const id of baseOrder) {
+    if (!tableIdSet.has(id)) push(id);
+  }
+  for (const ins of [...insertions].sort((a, b) => a.y - b.y)) {
+    let pos = out.findIndex((id) => {
+      const sp = page.spans.find((s) => s.id === id);
+      return sp !== undefined && sp.yPt >= ins.y - 1;
+    });
+    if (pos < 0) pos = out.length;
+    const before = out.slice(0, pos);
+    const after = out.slice(pos);
+    out.length = 0;
+    for (const id of before) push(id);
+    for (const id of ins.ids) push(id);
+    for (const id of after) push(id);
+  }
+  for (const s of page.spans) {
+    if (s.hidden === true || s.isArtifact === true) continue;
+    push(s.id);
+  }
+  return out;
+}
+
+function spanIdSet(block: PdfA11yBlockNode): ReadonlySet<string> {
+  const ids = block.provenance.spanIds;
+  return ids.length > 0 ? new Set(ids) : new Set<string>();
+}
+
+function isSubsetOf(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  if (a.size === 0) return false;
+  for (const x of a) if (!b.has(x)) return false;
+  return true;
+}
+
+function interleavePageBlocks(
+  semantic: readonly PdfA11yBlockNode[],
+  tables: readonly Extract<PdfA11yBlockNode, { readonly kind: 'table' }>[],
+  figures: readonly Extract<PdfA11yBlockNode, { readonly kind: 'figure' }>[],
+  footnotes: readonly Extract<PdfA11yBlockNode, { readonly kind: 'footnote' }>[],
+): readonly PdfA11yBlockNode[] {
+  const figureSpanSets = figures.map((f) => spanIdSet(f));
+  const filtered = semantic.filter((b) => {
+    if (b.kind !== 'paragraph') return true;
+    const ids = spanIdSet(b);
+    return !figureSpanSets.some((fig) => isSubsetOf(ids, fig));
+  });
+
+  type Tagged = { readonly y: number; readonly block: PdfA11yBlockNode };
+  const tagged: Tagged[] = [];
+  const y0 = (b: PdfA11yBlockNode): number => b.provenance.bbox.y0;
+  for (const b of filtered) tagged.push({ y: y0(b), block: b });
+  for (const t of tables) tagged.push({ y: y0(t), block: t });
+  for (const f of figures) tagged.push({ y: y0(f), block: f });
+  tagged.sort((a, b) => a.y - b.y || 0);
+  return [...tagged.map((t) => t.block), ...footnotes];
+}
+
+function countInferredArtifacts(partitions: readonly PagePartition[]): number {
+  let n = 0;
+  for (const p of partitions) {
+    for (const a of p.artifacts) {
+      if (a.provenance.source === 'inferred') n += 1;
+    }
+  }
+  return n;
+}
+
+function countInferredFootnotes(partitions: readonly PagePartition[]): number {
+  let n = 0;
+  for (const p of partitions) {
+    for (const f of p.footnotes) {
+      if (f.provenance.source === 'inferred') n += 1;
+    }
+  }
+  return n;
+}
+
+/** Runs layout, semantic, table, figure, widget and artifact inference across a document. */
+export function inferPdfAccessibility(
+  doc: PdfA11yDocumentInput,
+  options: PdfA11yOptions = {},
+): PdfA11yDocument {
+  const filterRunningArtifacts = options.filterRunningArtifacts ?? true;
+  const detectTables = options.inferTables ?? true;
+  const inferFigures = options.inferFigures ?? true;
+  const inferWidgetLabels = options.inferWidgetLabels ?? true;
+
+  let bodySizePt = computeDocumentBodySize(doc.pages);
+  if (!(bodySizePt > 0)) bodySizePt = 11;
+
+  const pageLines: VisualLine[][] = [];
+  const pageSpanOrders: string[][] = [];
+  const pageTables: Array<readonly Extract<PdfA11yBlockNode, { readonly kind: 'table' }>[]> = [];
+  const pageMultiColumn: boolean[] = [];
+  let tablesInferred = 0;
+  let multiColumnPages = 0;
+
+  for (const page of doc.pages) {
+    let consumed: ReadonlySet<string> = new Set<string>();
+    let tables: readonly Extract<PdfA11yBlockNode, { readonly kind: 'table' }>[] = [];
+    if (detectTables) {
+      const detected = detectTablesOnPage(page, bodySizePt);
+      tables = detected.tables;
+      consumed = detected.consumedSpanIds;
+      tablesInferred += tables.length;
+    }
+    const { lines, multiColumn, spanOrder } = extractOrderedLines(page, consumed);
+    if (multiColumn) multiColumnPages += 1;
+    pageMultiColumn.push(multiColumn);
+    pageLines.push([...lines]);
+    pageSpanOrders.push(mergeSpanOrderWithTables(spanOrder, tables, page));
+    pageTables.push(tables);
+  }
+
+  const partitions = partitionArtifactsAndFootnotes(doc.pages, pageLines, bodySizePt, {
+    filterRunningArtifacts,
+  });
+  const artifactsFiltered = countInferredArtifacts(partitions);
+  const footnotesInferred = countInferredFootnotes(partitions);
+
+  const sem = buildDocumentSemanticBlocks(
+    doc.pages,
+    partitions.map((p) => p.contentLines),
+    bodySizePt,
+    { noteRefs: partitions.map((p) => p.noteRefs) },
+  );
+
+  const pages: PdfA11yPageResult[] = [];
+  let formLabelsInferred = 0;
+  let figuresInferred = 0;
+
+  for (let i = 0; i < doc.pages.length; i++) {
+    const page = doc.pages[i] as PdfA11yPageInput;
+    const partition = partitions[i];
+    const tables = pageTables[i] ?? [];
+
+    let figures: Extract<PdfA11yBlockNode, { readonly kind: 'figure' }>[] = [];
+    if (inferFigures && partition !== undefined) {
+      const captionInputs: FigureCaptionInput[] = [];
+      for (const line of partition.contentLines) {
+        const text = line.text.trim();
+        if (!FIGURE_CAPTION_LINE_RE.test(text)) continue;
+        captionInputs.push({
+          text: line.text,
+          bbox: lineBBox(line),
+          spanIds: line.spans.map((s) => s.id),
+        });
+      }
+      figures = [...inferPageFigures(page, captionInputs)];
+      figuresInferred += figures.length;
+    }
+
+    const widgets = inferWidgetLabels ? labelPageWidgets(page) : [];
+    if (inferWidgetLabels) {
+      formLabelsInferred += widgets.filter((w) => w.source === 'inferred' && w.confidence >= 0.5).length;
+    }
+
+    const blocks = interleavePageBlocks(
+      sem.blocksByPage[i] ?? [],
+      tables,
+      figures,
+      partition?.footnotes ?? [],
+    );
+
+    pages.push({
+      pageNumber: page.pageNumber,
+      widthPt: page.widthPt,
+      heightPt: page.heightPt,
+      multiColumn: pageMultiColumn[i] ?? false,
+      blocks,
+      artifacts: partition?.artifacts ?? [],
+      widgets,
+      figures,
+      footnotes: partition?.footnotes ?? [],
+      spanOrder: pageSpanOrders[i] ?? [],
+    });
+  }
+
+  const totalInferred =
+    multiColumnPages
+    + artifactsFiltered
+    + sem.headingsInferred
+    + sem.listsInferred
+    + tablesInferred
+    + footnotesInferred
+    + sem.codeBlocksInferred
+    + formLabelsInferred
+    + figuresInferred;
+
+  let source: PdfA11ySummary['source'];
+  if (doc.tagged === true && totalInferred === 0) source = 'struct-tree';
+  else if (doc.tagged === true && totalInferred > 0) source = 'hybrid';
+  else source = 'inferred';
+
+  const summary: PdfA11ySummary = {
+    source,
+    multiColumnPages,
+    artifactsFiltered,
+    headingsInferred: sem.headingsInferred,
+    listsInferred: sem.listsInferred,
+    tablesInferred,
+    codeBlocksInferred: sem.codeBlocksInferred,
+    footnotesInferred,
+    formLabelsInferred,
+    figuresInferred,
+  };
+
+  return {
+    ...(doc.title !== undefined ? { title: doc.title } : {}),
+    ...(doc.lang !== undefined ? { lang: doc.lang } : {}),
+    pages,
+    summary,
+  };
+}

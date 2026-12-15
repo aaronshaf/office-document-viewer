@@ -14,6 +14,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@office-document-viewer/pdf-a11y": "workspace:*",
     "@office-document-viewer/wasm-media": "workspace:*",
     "fflate": "^0.8.2"
   }

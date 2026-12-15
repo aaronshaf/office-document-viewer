@@ -1,0 +1,1476 @@
+import type {
+  PdfA11yBBox,
+  PdfA11yBlockNode,
+  PdfA11yInlineNode,
+  PdfA11yPageInput,
+  PdfA11yRuleOrRect,
+  PdfA11ySpanInput,
+  PdfA11yTableCell,
+  PdfA11yTableRow,
+} from './types.js';
+import { detectVisualRtlOrder, normalizeRtlSpanForPage } from './scripts.js';
+
+type TableBlockNode = Extract<PdfA11yBlockNode, { readonly kind: 'table' }>;
+
+export interface DetectTablesResult {
+  readonly tables: readonly TableBlockNode[];
+  readonly consumedSpanIds: ReadonlySet<string>;
+}
+
+interface HSegment {
+  readonly id: number;
+  x0: number;
+  x1: number;
+  y: number;
+  thickness: number;
+  doubleRule?: boolean;
+}
+
+interface VSegment {
+  readonly id: number;
+  x: number;
+  y0: number;
+  y1: number;
+  thickness: number;
+}
+
+interface ShadedRect {
+  readonly bbox: PdfA11yBBox;
+}
+
+interface SpanMetrics {
+  readonly span: PdfA11ySpanInput;
+  readonly text: string;
+  readonly x0: number;
+  readonly x1: number;
+  readonly y0: number;
+  readonly y1: number;
+  readonly cx: number;
+  readonly cy: number;
+}
+
+interface VisualLine {
+  readonly yPt: number;
+  readonly fontSizePt: number;
+  readonly bbox: PdfA11yBBox;
+  readonly spans: readonly SpanMetrics[];
+  readonly text: string;
+}
+
+const PUA_RE = /[\uE000-\uF8FF\uFFF0-\uFFFF]|[\u{F0000}-\u{10FFFF}]/gu;
+const RTL_CHAR_RE = /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g;
+const LTR_CHAR_RE = /[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/g;
+const TABLE_CAPTION_RE = /^(?:Table\s*\d+(?:\.\d+)*|表\s*\d+(?:\.\d+)*)(?:[.:：\s]|$)/i;
+const TOC_DOT_LEADER_RE = /(?:\.\s*){4,}\d*$/;
+
+function stripPua(text: string): string {
+  return text.replace(PUA_RE, '');
+}
+
+function getSpanRawText(span: PdfA11ySpanInput, pageIsVisualRtl = false): string {
+  if (span.actualText !== undefined && span.actualText.length > 0) return stripPua(span.actualText);
+  // No /ActualText: RTL glyphs are in visual order (ISO 32000-1 §14.8.2.3.2) → recover logical order.
+  return normalizeRtlSpanForPage(stripPua(span.text), pageIsVisualRtl);
+}
+
+function estimateSpanWidth(span: PdfA11ySpanInput, text: string): number {
+  if (span.widthPt !== undefined && span.widthPt > 0) {
+    return span.widthPt;
+  }
+  return Math.max(text.length * span.fontSizePt * 0.52, span.fontSizePt * 0.5);
+}
+
+function isUsableSpan(span: PdfA11ySpanInput): boolean {
+  if (span.hidden === true || span.opacity === 0 || span.isArtifact === true) {
+    return false;
+  }
+  return getSpanRawText(span).trim().length > 0;
+}
+
+function toSpanMetrics(span: PdfA11ySpanInput, pageIsVisualRtl = false): SpanMetrics {
+  const text = getSpanRawText(span, pageIsVisualRtl);
+  const width = estimateSpanWidth(span, text);
+  const x0 = span.xPt;
+  const x1 = span.xPt + width;
+  const y0 = span.yPt - span.fontSizePt * 0.85;
+  const y1 = span.yPt + span.fontSizePt * 0.2;
+  return {
+    span,
+    text,
+    x0,
+    x1,
+    y0,
+    y1,
+    cx: (x0 + x1) * 0.5,
+    cy: span.yPt - span.fontSizePt * 0.3,
+  };
+}
+
+function unionBBox(boxes: readonly PdfA11yBBox[]): PdfA11yBBox {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const b of boxes) {
+    if (b.x0 < x0) x0 = b.x0;
+    if (b.y0 < y0) y0 = b.y0;
+    if (b.x1 > x1) x1 = b.x1;
+    if (b.y1 > y1) y1 = b.y1;
+  }
+  return { x0, y0, x1, y1 };
+}
+
+function isPredominantlyRtl(text: string): boolean {
+  const rtlMatches = text.match(RTL_CHAR_RE);
+  const ltrMatches = text.match(LTR_CHAR_RE);
+  const rtlCount = rtlMatches?.length ?? 0;
+  const ltrCount = ltrMatches?.length ?? 0;
+  return rtlCount > 0 && rtlCount > ltrCount;
+}
+
+function buildInlineNodes(orderedSpans: readonly SpanMetrics[]): readonly PdfA11yInlineNode[] {
+  const nodes: PdfA11yInlineNode[] = [];
+  for (let i = 0; i < orderedSpans.length; i++) {
+    const item = orderedSpans[i];
+    if (!item) continue;
+    const raw = item.text.trim();
+    if (raw.length === 0) continue;
+
+    let text = raw;
+    if (nodes.length > 0 && i > 0) {
+      const prev = orderedSpans[i - 1];
+      if (prev) {
+        const sameBaseline =
+          Math.abs(item.span.yPt - prev.span.yPt) <=
+          Math.max(1.5, 0.45 * Math.max(item.span.fontSizePt, prev.span.fontSizePt));
+        const gap = sameBaseline ? item.x0 - prev.x1 : 999;
+        if (!sameBaseline || gap > Math.max(1.0, 0.14 * item.span.fontSizePt)) {
+          text = ` ${raw}`;
+        }
+      }
+    }
+
+    const prevNode = nodes[nodes.length - 1];
+    if (
+      prevNode &&
+      prevNode.kind === 'text' &&
+      prevNode.bold === item.span.bold &&
+      prevNode.italic === item.span.italic &&
+      prevNode.mono === item.span.isMono &&
+      prevNode.fontSizePt === item.span.fontSizePt &&
+      prevNode.fontFamily === item.span.fontFamily &&
+      prevNode.color === item.span.color
+    ) {
+      nodes[nodes.length - 1] = {
+        ...prevNode,
+        text: prevNode.text + text,
+      };
+    } else {
+      nodes.push({
+        kind: 'text',
+        text,
+        ...(item.span.bold !== undefined ? { bold: item.span.bold } : {}),
+        ...(item.span.italic !== undefined ? { italic: item.span.italic } : {}),
+        ...(item.span.isMono !== undefined ? { mono: item.span.isMono } : {}),
+        fontSizePt: item.span.fontSizePt,
+        ...(item.span.fontFamily !== undefined ? { fontFamily: item.span.fontFamily } : {}),
+        ...(item.span.color !== undefined ? { color: item.span.color } : {}),
+      });
+    }
+  }
+  return nodes;
+}
+
+function groupSpansIntoLines(spans: readonly SpanMetrics[]): VisualLine[] {
+  if (spans.length === 0) return [];
+  const sorted = [...spans].sort((a, b) => a.span.yPt - b.span.yPt || a.x0 - b.x0);
+  const groups: SpanMetrics[][] = [];
+  for (const s of sorted) {
+    const lastGroup = groups[groups.length - 1];
+    if (!lastGroup) {
+      groups.push([s]);
+      continue;
+    }
+    const anchor = lastGroup[0];
+    if (!anchor) {
+      groups.push([s]);
+      continue;
+    }
+    const maxFs = Math.max(anchor.span.fontSizePt, s.span.fontSizePt);
+    if (Math.abs(s.span.yPt - anchor.span.yPt) <= Math.max(1.5, 0.45 * maxFs)) {
+      lastGroup.push(s);
+    } else {
+      groups.push([s]);
+    }
+  }
+
+  return groups.map((group) => {
+    const ordered = [...group].sort((a, b) => a.x0 - b.x0);
+    const yPt = ordered.reduce((acc, item) => acc + item.span.yPt, 0) / ordered.length;
+    const fontSizePt = ordered.reduce((acc, item) => Math.max(acc, item.span.fontSizePt), 0);
+    const bbox = unionBBox(ordered.map((m) => ({ x0: m.x0, y0: m.y0, x1: m.x1, y1: m.y1 })));
+    const text = joinLineSpansText(ordered);
+    return { yPt, fontSizePt, bbox, spans: ordered, text };
+  });
+}
+
+function joinLineSpansText(ordered: readonly SpanMetrics[]): string {
+  let out = '';
+  for (let i = 0; i < ordered.length; i++) {
+    const item = ordered[i];
+    if (!item) continue;
+    const chunk = item.text.trim();
+    if (chunk.length === 0) continue;
+    if (out.length === 0) {
+      out = chunk;
+    } else {
+      const prev = ordered[i - 1];
+      const gap = prev ? item.x0 - prev.x1 : 999;
+      if (gap > Math.max(1.0, 0.14 * item.span.fontSizePt)) {
+        out += ` ${chunk}`;
+      } else {
+        out += chunk;
+      }
+    }
+  }
+  return out;
+}
+
+function formatCellSpans(spans: readonly SpanMetrics[], rtl: boolean): { text: string; inlines: readonly PdfA11yInlineNode[] } {
+  if (spans.length === 0) {
+    return { text: '', inlines: [] };
+  }
+  const lines = groupSpansIntoLines(spans);
+  const orderedAll: SpanMetrics[] = [];
+  const lineTexts: string[] = [];
+
+  for (const line of lines) {
+    const lineSpans = rtl ? [...line.spans].sort((a, b) => b.x0 - a.x0) : line.spans;
+    for (const sp of lineSpans) {
+      orderedAll.push(sp);
+    }
+    const lineText = joinLineSpansText(lineSpans);
+    if (lineText.length > 0) {
+      lineTexts.push(lineText);
+    }
+  }
+
+  return {
+    text: lineTexts.join(' ').replace(/\s+/g, ' ').trim(),
+    inlines: buildInlineNodes(orderedAll),
+  };
+}
+
+function normalizeGraphics(
+  graphics: readonly PdfA11yRuleOrRect[],
+  page: PdfA11yPageInput,
+): { hSegments: HSegment[]; vSegments: VSegment[]; shadedRects: ShadedRect[] } {
+  const hSegments: HSegment[] = [];
+  const vSegments: VSegment[] = [];
+  const shadedRects: ShadedRect[] = [];
+  let nextId = 1;
+
+  for (const g of graphics) {
+    const x0 = Math.min(g.bbox.x0, g.bbox.x1);
+    const x1 = Math.max(g.bbox.x0, g.bbox.x1);
+    const y0 = Math.min(g.bbox.y0, g.bbox.y1);
+    const y1 = Math.max(g.bbox.y0, g.bbox.y1);
+    const w = x1 - x0;
+    const h = y1 - y0;
+
+    if (g.kind === 'h-line') {
+      if (w >= 6) {
+        hSegments.push({
+          id: nextId++,
+          x0,
+          x1,
+          y: (y0 + y1) * 0.5,
+          thickness: Math.max(h, g.strokeWidthPt ?? 1),
+        });
+      }
+    } else if (g.kind === 'v-line') {
+      if (h >= 6) {
+        vSegments.push({
+          id: nextId++,
+          x: (x0 + x1) * 0.5,
+          y0,
+          y1,
+          thickness: Math.max(w, g.strokeWidthPt ?? 1),
+        });
+      }
+    } else if (g.kind === 'rect') {
+      if (h <= 3 && w >= 18) {
+        hSegments.push({
+          id: nextId++,
+          x0,
+          x1,
+          y: (y0 + y1) * 0.5,
+          thickness: Math.max(h, g.strokeWidthPt ?? 1),
+        });
+      } else if (w <= 3 && h >= 10) {
+        vSegments.push({
+          id: nextId++,
+          x: (x0 + x1) * 0.5,
+          y0,
+          y1,
+          thickness: Math.max(w, g.strokeWidthPt ?? 1),
+        });
+      } else if (g.shaded || g.filled) {
+        shadedRects.push({ bbox: { x0, y0, x1, y1 } });
+      } else if ((g.strokeWidthPt ?? 0) > 0 && w > 3 && h > 3 && !(w > page.widthPt * 0.92 && h > page.heightPt * 0.92)) {
+        const sw = g.strokeWidthPt ?? 1;
+        hSegments.push({ id: nextId++, x0, x1, y: y0, thickness: sw });
+        hSegments.push({ id: nextId++, x0, x1, y: y1, thickness: sw });
+        vSegments.push({ id: nextId++, x: x0, y0, y1, thickness: sw });
+        vSegments.push({ id: nextId++, x: x1, y0, y1, thickness: sw });
+      }
+    }
+  }
+
+  return { hSegments, vSegments, shadedRects };
+}
+
+function snapAndMergeHSegments(segments: HSegment[]): HSegment[] {
+  if (segments.length === 0) return [];
+  const sorted = [...segments].sort((a, b) => a.y - b.y || a.x0 - b.x0);
+  const clusters: HSegment[][] = [];
+  for (const seg of sorted) {
+    const last = clusters[clusters.length - 1];
+    if (!last) {
+      clusters.push([seg]);
+      continue;
+    }
+    const meanY = last.reduce((sum, s) => sum + s.y, 0) / last.length;
+    if (Math.abs(seg.y - meanY) <= 1.5) {
+      last.push(seg);
+    } else {
+      clusters.push([seg]);
+    }
+  }
+
+  const merged: HSegment[] = [];
+  let id = 1;
+  for (const cluster of clusters) {
+    const snappedY = cluster.reduce((sum, s) => sum + s.y, 0) / cluster.length;
+    const byX = [...cluster].sort((a, b) => a.x0 - b.x0);
+    let curr: HSegment | null = null;
+    for (const s of byX) {
+      if (!curr) {
+        curr = { id: id++, x0: s.x0, x1: s.x1, y: snappedY, thickness: s.thickness };
+      } else if (s.x0 <= curr.x1 + 2.5) {
+        curr.x1 = Math.max(curr.x1, s.x1);
+        curr.thickness = Math.max(curr.thickness, s.thickness);
+      } else {
+        merged.push(curr);
+        curr = { id: id++, x0: s.x0, x1: s.x1, y: snappedY, thickness: s.thickness };
+      }
+    }
+    if (curr) merged.push(curr);
+  }
+  return merged;
+}
+
+function snapAndMergeVSegments(segments: VSegment[]): VSegment[] {
+  if (segments.length === 0) return [];
+  const sorted = [...segments].sort((a, b) => a.x - b.x || a.y0 - b.y0);
+  const clusters: VSegment[][] = [];
+  for (const seg of sorted) {
+    const last = clusters[clusters.length - 1];
+    if (!last) {
+      clusters.push([seg]);
+      continue;
+    }
+    const meanX = last.reduce((sum, s) => sum + s.x, 0) / last.length;
+    if (Math.abs(seg.x - meanX) <= 1.5) {
+      last.push(seg);
+    } else {
+      clusters.push([seg]);
+    }
+  }
+
+  const merged: VSegment[] = [];
+  let id = 1;
+  for (const cluster of clusters) {
+    const snappedX = cluster.reduce((sum, s) => sum + s.x, 0) / cluster.length;
+    const byY = [...cluster].sort((a, b) => a.y0 - b.y0);
+    let curr: VSegment | null = null;
+    for (const s of byY) {
+      if (!curr) {
+        curr = { id: id++, x: snappedX, y0: s.y0, y1: s.y1, thickness: s.thickness };
+      } else if (s.y0 <= curr.y1 + 2.5) {
+        curr.y1 = Math.max(curr.y1, s.y1);
+        curr.thickness = Math.max(curr.thickness, s.thickness);
+      } else {
+        merged.push(curr);
+        curr = { id: id++, x: snappedX, y0: s.y0, y1: s.y1, thickness: s.thickness };
+      }
+    }
+    if (curr) merged.push(curr);
+  }
+  return merged;
+}
+
+function segmentsIntersect(h: HSegment, v: VSegment, tol = 2): boolean {
+  return v.x >= h.x0 - tol && v.x <= h.x1 + tol && h.y >= v.y0 - tol && h.y <= v.y1 + tol;
+}
+
+function clusterAxisCoords(values: readonly number[], tolerance = 1.5): number[] {
+  if (values.length === 0) return [];
+  const sorted = [...values].sort((a, b) => a - b);
+  const groups: number[][] = [];
+  for (const v of sorted) {
+    const last = groups[groups.length - 1];
+    if (!last) {
+      groups.push([v]);
+      continue;
+    }
+    const mean = last.reduce((a, b) => a + b, 0) / last.length;
+    if (Math.abs(v - mean) <= tolerance) {
+      last.push(v);
+    } else {
+      groups.push([v]);
+    }
+  }
+  return groups.map((g) => g.reduce((a, b) => a + b, 0) / g.length);
+}
+
+function collapseDoubleBoundaries(
+  coords: readonly number[],
+  spans: readonly SpanMetrics[],
+  axis: 'y' | 'x',
+): { coords: number[]; doubleBoundaryIndices: Set<number> } {
+  if (coords.length <= 2) {
+    return { coords: [...coords], doubleBoundaryIndices: new Set() };
+  }
+  const result: number[] = [];
+  const doubleBoundaryIndices = new Set<number>();
+
+  let i = 0;
+  while (i < coords.length) {
+    const c0 = coords[i];
+    if (c0 === undefined) break;
+    if (i + 1 < coords.length) {
+      const c1 = coords[i + 1];
+      if (c1 !== undefined && c1 - c0 <= 5.5) {
+        const hasSpanBetween = spans.some((s) =>
+          axis === 'y' ? s.cy > c0 + 0.5 && s.cy < c1 - 0.5 : s.cx > c0 + 0.5 && s.cx < c1 - 0.5,
+        );
+        if (!hasSpanBetween) {
+          doubleBoundaryIndices.add(result.length);
+          result.push((c0 + c1) * 0.5);
+          i += 2;
+          continue;
+        }
+      }
+    }
+    result.push(c0);
+    i += 1;
+  }
+
+  return { coords: result, doubleBoundaryIndices };
+}
+
+function overlapLength(a0: number, a1: number, b0: number, b1: number): number {
+  return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
+}
+
+function isRowShaded(
+  rowBBox: PdfA11yBBox,
+  nextRowBBox: PdfA11yBBox | undefined,
+  shadedRects: readonly ShadedRect[],
+): boolean {
+  const rowW = Math.max(1, rowBBox.x1 - rowBBox.x0);
+  const rowH = Math.max(1, rowBBox.y1 - rowBBox.y0);
+  let coveredWidth = 0;
+  for (const rect of shadedRects) {
+    const oy = overlapLength(rowBBox.y0, rowBBox.y1, rect.bbox.y0, rect.bbox.y1);
+    const ox = overlapLength(rowBBox.x0, rowBBox.x1, rect.bbox.x0, rect.bbox.x1);
+    if (oy >= rowH * 0.5 && ox > 0) {
+      if (nextRowBBox) {
+        const nextH = Math.max(1, nextRowBBox.y1 - nextRowBBox.y0);
+        const nextOy = overlapLength(nextRowBBox.y0, nextRowBBox.y1, rect.bbox.y0, rect.bbox.y1);
+        if (nextOy >= nextH * 0.5) {
+          continue;
+        }
+      }
+      coveredWidth += ox;
+    }
+  }
+  return coveredWidth >= rowW * 0.45;
+}
+
+function pairTableCaption(
+  tableBBox: PdfA11yBBox,
+  allLines: readonly VisualLine[],
+  consumedSpanIds: Set<string>,
+): { caption?: string; captionSpanIds: readonly string[] } {
+  let bestAbove: VisualLine | undefined;
+  let bestAboveDist = Infinity;
+  let bestBelow: VisualLine | undefined;
+  let bestBelowDist = Infinity;
+
+  for (const line of allLines) {
+    if (line.spans.some((s) => consumedSpanIds.has(s.span.id))) continue;
+    const text = line.text.trim();
+    if (!TABLE_CAPTION_RE.test(text)) continue;
+
+    const hOverlap = overlapLength(tableBBox.x0 - 40, tableBBox.x1 + 40, line.bbox.x0, line.bbox.x1);
+    if (hOverlap <= 0) continue;
+
+    if (line.bbox.y1 <= tableBBox.y0 + 3) {
+      const dist = Math.max(0, tableBBox.y0 - line.bbox.y1);
+      if (dist <= 36 && dist < bestAboveDist) {
+        const hasBlocker = allLines.some(
+          (other) =>
+            other !== line &&
+            !other.spans.some((s) => consumedSpanIds.has(s.span.id)) &&
+            other.bbox.y0 >= line.bbox.y1 - 1 &&
+            other.bbox.y1 <= tableBBox.y0 + 1 &&
+            overlapLength(tableBBox.x0, tableBBox.x1, other.bbox.x0, other.bbox.x1) > 0,
+        );
+        if (!hasBlocker) {
+          bestAbove = line;
+          bestAboveDist = dist;
+        }
+      }
+    } else if (line.bbox.y0 >= tableBBox.y1 - 3) {
+      const dist = Math.max(0, line.bbox.y0 - tableBBox.y1);
+      if (dist <= 36 && dist < bestBelowDist) {
+        const hasBlocker = allLines.some(
+          (other) =>
+            other !== line &&
+            !other.spans.some((s) => consumedSpanIds.has(s.span.id)) &&
+            other.bbox.y0 >= tableBBox.y1 - 1 &&
+            other.bbox.y1 <= line.bbox.y0 + 1 &&
+            overlapLength(tableBBox.x0, tableBBox.x1, other.bbox.x0, other.bbox.x1) > 0,
+        );
+        if (!hasBlocker) {
+          bestBelow = line;
+          bestBelowDist = dist;
+        }
+      }
+    }
+  }
+
+  const chosen = bestAbove ?? bestBelow;
+  if (!chosen) return { captionSpanIds: [] };
+  return {
+    caption: chosen.text.trim(),
+    captionSpanIds: chosen.spans.map((s) => s.span.id),
+  };
+}
+
+function finalizeRowsWithHeaderAndRtl(
+  rawRows: { cells: { spans: SpanMetrics[]; bbox: PdfA11yBBox; colSpan?: number; rowSpan?: number }[] }[],
+  rtl: boolean,
+  row0IsHeader: boolean,
+): PdfA11yTableRow[] {
+  return rawRows.map((rawRow, rowIdx) => {
+    const isHeaderRow = rowIdx === 0 && row0IsHeader;
+    const formattedCells: PdfA11yTableCell[] = rawRow.cells.map((rawCell) => {
+      const { text, inlines } = formatCellSpans(rawCell.spans, rtl);
+      return {
+        text,
+        inlines,
+        isHeader: isHeaderRow,
+        ...(isHeaderRow ? { scope: 'col' as const } : {}),
+        ...(rawCell.colSpan !== undefined && rawCell.colSpan > 1 ? { colSpan: rawCell.colSpan } : {}),
+        ...(rawCell.rowSpan !== undefined && rawCell.rowSpan > 1 ? { rowSpan: rawCell.rowSpan } : {}),
+        bbox: rawCell.bbox,
+      };
+    });
+    if (rtl) {
+      formattedCells.reverse();
+    }
+    return {
+      cells: formattedCells,
+      isHeaderRow,
+    };
+  });
+}
+
+function rowAllNonEmptyCellsBold(cells: readonly { spans: readonly SpanMetrics[] }[]): boolean {
+  let nonEmpty = 0;
+  for (const cell of cells) {
+    if (cell.spans.length === 0) continue;
+    nonEmpty++;
+    if (!cell.spans.every((s) => s.span.bold === true)) {
+      return false;
+    }
+  }
+  return nonEmpty > 0;
+}
+
+function detectVectorGridTables(
+  page: PdfA11yPageInput,
+  hSegments: readonly HSegment[],
+  vSegments: readonly VSegment[],
+  shadedRects: readonly ShadedRect[],
+  allSpans: readonly SpanMetrics[],
+  allLines: readonly VisualLine[],
+  consumedSpanIds: Set<string>,
+  consumedHSegmentIds: Set<number>,
+): TableBlockNode[] {
+  const tables: TableBlockNode[] = [];
+  if (hSegments.length < 2 || vSegments.length < 2) return tables;
+
+  // Build connected components between hSegments and vSegments
+  const hAdj: number[][] = hSegments.map(() => []);
+  const vAdj: number[][] = vSegments.map(() => []);
+
+  for (let hi = 0; hi < hSegments.length; hi++) {
+    const h = hSegments[hi];
+    if (!h) continue;
+    for (let vi = 0; vi < vSegments.length; vi++) {
+      const v = vSegments[vi];
+      if (!v) continue;
+      if (segmentsIntersect(h, v, 2)) {
+        hAdj[hi]?.push(vi);
+        vAdj[vi]?.push(hi);
+      }
+    }
+  }
+
+  const visitedH = new Set<number>();
+  const visitedV = new Set<number>();
+
+  for (let startH = 0; startH < hSegments.length; startH++) {
+    if (visitedH.has(startH)) continue;
+    if ((hAdj[startH]?.length ?? 0) === 0) continue;
+
+    const compH: HSegment[] = [];
+    const compV: VSegment[] = [];
+    const queue: Array<{ type: 'h' | 'v'; idx: number }> = [{ type: 'h', idx: startH }];
+    visitedH.add(startH);
+
+    while (queue.length > 0) {
+      const node = queue.shift();
+      if (!node) break;
+      if (node.type === 'h') {
+        const seg = hSegments[node.idx];
+        if (seg) compH.push(seg);
+        for (const vi of hAdj[node.idx] ?? []) {
+          if (!visitedV.has(vi)) {
+            visitedV.add(vi);
+            queue.push({ type: 'v', idx: vi });
+          }
+        }
+      } else {
+        const seg = vSegments[node.idx];
+        if (seg) compV.push(seg);
+        for (const hi of vAdj[node.idx] ?? []) {
+          if (!visitedH.has(hi)) {
+            visitedH.add(hi);
+            queue.push({ type: 'h', idx: hi });
+          }
+        }
+      }
+    }
+
+    if (compH.length < 2 || compV.length < 2) continue;
+
+    const minHx0 = Math.min(...compH.map((s) => s.x0));
+    const maxHx1 = Math.max(...compH.map((s) => s.x1));
+    const minVy0 = Math.min(...compV.map((s) => s.y0));
+    const maxVy1 = Math.max(...compV.map((s) => s.y1));
+
+    const rawYCoords = clusterAxisCoords(compH.map((s) => s.y), 1.5);
+    const rawXCoords = clusterAxisCoords(compV.map((s) => s.x), 1.5);
+
+    if (rawYCoords[0] !== undefined && minVy0 < rawYCoords[0] - 4) {
+      rawYCoords.unshift(minVy0);
+    }
+    const lastRawY = rawYCoords[rawYCoords.length - 1];
+    if (lastRawY !== undefined && maxVy1 > lastRawY + 4) {
+      rawYCoords.push(maxVy1);
+    }
+
+    if (rawXCoords[0] !== undefined && minHx0 < rawXCoords[0] - 4) {
+      rawXCoords.unshift(minHx0);
+    }
+    const lastRawX = rawXCoords[rawXCoords.length - 1];
+    if (lastRawX !== undefined && maxHx1 > lastRawX + 4) {
+      rawXCoords.push(maxHx1);
+    }
+
+    const compBBox: PdfA11yBBox = {
+      x0: rawXCoords[0] ?? minHx0,
+      y0: rawYCoords[0] ?? minVy0,
+      x1: rawXCoords[rawXCoords.length - 1] ?? maxHx1,
+      y1: rawYCoords[rawYCoords.length - 1] ?? maxVy1,
+    };
+
+    const compSpans = allSpans.filter(
+      (s) =>
+        !consumedSpanIds.has(s.span.id) &&
+        s.cx >= compBBox.x0 - 2 &&
+        s.cx <= compBBox.x1 + 2 &&
+        s.cy >= compBBox.y0 - 2 &&
+        s.cy <= compBBox.y1 + 2,
+    );
+
+    if (compSpans.length === 0) continue;
+
+    const { coords: yCoords, doubleBoundaryIndices: doubleYBoundaries } = collapseDoubleBoundaries(
+      rawYCoords,
+      compSpans,
+      'y',
+    );
+    const { coords: xCoords } = collapseDoubleBoundaries(rawXCoords, compSpans, 'x');
+
+    const numRows = yCoords.length - 1;
+    const numCols = xCoords.length - 1;
+    if (numRows < 2 || numCols < 2) continue;
+
+    const hasVEdgeBetween = (r: number, cBoundary: number): boolean => {
+      const x = xCoords[cBoundary];
+      const yTop = yCoords[r];
+      const yBot = yCoords[r + 1];
+      if (x === undefined || yTop === undefined || yBot === undefined) return true;
+      const cellH = Math.max(1, yBot - yTop);
+      return compV.some(
+        (v) => Math.abs(v.x - x) <= 2.5 && overlapLength(yTop, yBot, v.y0, v.y1) >= cellH * 0.55,
+      );
+    };
+
+    const hasHEdgeBetween = (rBoundary: number, c: number): boolean => {
+      const y = yCoords[rBoundary];
+      const xLeft = xCoords[c];
+      const xRight = xCoords[c + 1];
+      if (y === undefined || xLeft === undefined || xRight === undefined) return true;
+      const cellW = Math.max(1, xRight - xLeft);
+      return compH.some(
+        (h) => Math.abs(h.y - y) <= 4.0 && overlapLength(xLeft, xRight, h.x0, h.x1) >= cellW * 0.55,
+      );
+    };
+
+    // Require at least one internal vertical edge across the grid (otherwise it's an outer-box + horizontal-rule table).
+    let hasInternalVEdge = false;
+    for (let r = 0; r < numRows && !hasInternalVEdge; r++) {
+      for (let c = 1; c < numCols; c++) {
+        if (hasVEdgeBetween(r, c)) {
+          hasInternalVEdge = true;
+          break;
+        }
+      }
+    }
+    if (!hasInternalVEdge) continue;
+
+    const covered: boolean[][] = Array.from({ length: numRows }, () =>
+      Array.from({ length: numCols }, () => false),
+    );
+    const rawGridRows: {
+      cells: { spans: SpanMetrics[]; bbox: PdfA11yBBox; colSpan?: number; rowSpan?: number }[];
+    }[] = [];
+
+    for (let r = 0; r < numRows; r++) {
+      const rowCells: { spans: SpanMetrics[]; bbox: PdfA11yBBox; colSpan?: number; rowSpan?: number }[] = [];
+      for (let c = 0; c < numCols; c++) {
+        if (covered[r]?.[c]) continue;
+
+        let colSpan = 1;
+        while (c + colSpan < numCols && !hasVEdgeBetween(r, c + colSpan)) {
+          if (covered[r]?.[c + colSpan]) break;
+          colSpan++;
+        }
+
+        let rowSpan = 1;
+        while (r + rowSpan < numRows) {
+          let canMergeDown = true;
+          for (let k = c; k < c + colSpan; k++) {
+            if (covered[r + rowSpan]?.[k] || hasHEdgeBetween(r + rowSpan, k)) {
+              canMergeDown = false;
+              break;
+            }
+          }
+          for (let k = c + 1; k < c + colSpan; k++) {
+            if (hasVEdgeBetween(r + rowSpan, k)) {
+              canMergeDown = false;
+              break;
+            }
+          }
+          if (!canMergeDown) break;
+          rowSpan++;
+        }
+
+        for (let rr = r; rr < r + rowSpan; rr++) {
+          for (let cc = c; cc < c + colSpan; cc++) {
+            const rowFlags = covered[rr];
+            if (rowFlags) rowFlags[cc] = true;
+          }
+        }
+
+        const cellBBox: PdfA11yBBox = {
+          x0: xCoords[c] ?? 0,
+          y0: yCoords[r] ?? 0,
+          x1: xCoords[c + colSpan] ?? 0,
+          y1: yCoords[r + rowSpan] ?? 0,
+        };
+
+        const cellSpans = compSpans.filter(
+          (s) =>
+            s.cx >= cellBBox.x0 - 1.5 &&
+            s.cx <= cellBBox.x1 + 1.5 &&
+            s.cy >= cellBBox.y0 - 1.5 &&
+            s.cy <= cellBBox.y1 + 1.5,
+        );
+
+        rowCells.push({
+          spans: cellSpans,
+          bbox: cellBBox,
+          ...(colSpan > 1 ? { colSpan } : {}),
+          ...(rowSpan > 1 ? { rowSpan } : {}),
+        });
+      }
+      rawGridRows.push({ cells: rowCells });
+    }
+
+    const nonEmptyCells = rawGridRows.reduce(
+      (sum, row) => sum + row.cells.filter((cell) => cell.spans.length > 0).length,
+      0,
+    );
+    if (nonEmptyCells < 2) continue;
+
+    // Header row criteria
+    const row0 = rawGridRows[0];
+    const row0BBox: PdfA11yBBox = {
+      x0: compBBox.x0,
+      y0: yCoords[0] ?? compBBox.y0,
+      x1: compBBox.x1,
+      y1: yCoords[1] ?? compBBox.y1,
+    };
+    const row1BBox: PdfA11yBBox = {
+      x0: compBBox.x0,
+      y0: yCoords[1] ?? compBBox.y0,
+      x1: compBBox.x1,
+      y1: yCoords[2] ?? compBBox.y1,
+    };
+
+    const row0Bold = row0 !== undefined && rowAllNonEmptyCellsBold(row0.cells);
+    const row0Shaded = isRowShaded(row0BBox, row1BBox, shadedRects);
+    const y1Boundary = yCoords[1] ?? compBBox.y0;
+    const row0DoubleRule = doubleYBoundaries.has(1);
+
+    const otherHThicknesses = compH
+      .filter((h) => Math.abs(h.y - y1Boundary) > 4.0)
+      .map((h) => h.thickness)
+      .sort((a, b) => a - b);
+    const medianOtherThickness =
+      otherHThicknesses.length > 0
+        ? (otherHThicknesses[Math.floor(otherHThicknesses.length / 2)] ?? 1)
+        : 1;
+    const row0BoundarySegs = compH.filter((h) => Math.abs(h.y - y1Boundary) <= 4.0);
+    const maxRow0RuleThickness =
+      row0BoundarySegs.length > 0 ? Math.max(...row0BoundarySegs.map((h) => h.thickness)) : 0;
+    const row0ThickerRule =
+      row0BoundarySegs.length > 0 &&
+      otherHThicknesses.length > 0 &&
+      maxRow0RuleThickness >= Math.max(medianOtherThickness * 1.4, medianOtherThickness + 0.6);
+
+    const row0IsHeader = row0Bold || row0Shaded || row0DoubleRule || row0ThickerRule;
+
+    const combinedText = compSpans.map((s) => s.text).join(' ');
+    const rtl = isPredominantlyRtl(combinedText);
+    const rows = finalizeRowsWithHeaderAndRtl(rawGridRows, rtl, row0IsHeader);
+
+    for (const s of compSpans) {
+      consumedSpanIds.add(s.span.id);
+    }
+    for (const h of compH) {
+      consumedHSegmentIds.add(h.id);
+    }
+
+    const { caption, captionSpanIds } = pairTableCaption(compBBox, allLines, consumedSpanIds);
+    for (const id of captionSpanIds) {
+      consumedSpanIds.add(id);
+    }
+
+    const spanIds = [...compSpans.map((s) => s.span.id), ...captionSpanIds];
+    const confidence = row0IsHeader && hasInternalVEdge ? 0.96 : 0.94;
+
+    tables.push({
+      kind: 'table',
+      rows,
+      ...(caption !== undefined ? { caption } : {}),
+      ...(rtl ? { dir: 'rtl' as const } : {}),
+      provenance: {
+        source: 'inferred',
+        confidence,
+        rule: 'vector-grid-table',
+        pageNumber: page.pageNumber,
+        bbox: compBBox,
+        spanIds,
+      },
+    });
+  }
+
+  return tables;
+}
+
+function findWhitespaceValleys(lines: readonly VisualLine[], x0: number, x1: number): number[] {
+  if (lines.length === 0 || x1 <= x0) return [];
+  const totalW = Math.ceil(x1 - x0);
+  if (totalW <= 10) return [];
+
+  // Bucket occupancy at 1pt resolution across all lines in the candidate table
+  const counts = new Int32Array(totalW);
+  for (const line of lines) {
+    const lineCovered = new Uint8Array(totalW);
+    for (const s of line.spans) {
+      const sx0 = Math.max(0, Math.floor(s.x0 - x0));
+      const sx1 = Math.min(totalW - 1, Math.ceil(s.x1 - x0));
+      for (let px = sx0; px <= sx1; px++) {
+        lineCovered[px] = 1;
+      }
+    }
+    for (let px = 0; px < totalW; px++) {
+      if (lineCovered[px] === 1) {
+        counts[px] = (counts[px] ?? 0) + 1;
+      }
+    }
+  }
+
+  // Trim outer margins so leading/trailing whitespace isn't treated as an internal valley
+  let firstContent = 0;
+  while (firstContent < totalW && (counts[firstContent] ?? 0) === 0) firstContent++;
+  let lastContent = totalW - 1;
+  while (lastContent > firstContent && (counts[lastContent] ?? 0) === 0) lastContent--;
+
+  const valleys: number[] = [];
+  let px = firstContent;
+  while (px <= lastContent) {
+    if ((counts[px] ?? 0) === 0) {
+      const start = px;
+      while (px <= lastContent && (counts[px] ?? 0) === 0) px++;
+      const width = px - start;
+      if (width >= 4) {
+        valleys.push(x0 + start + width * 0.5);
+      }
+    } else {
+      px++;
+    }
+  }
+  return valleys;
+}
+
+function detectBooktabsTables(
+  page: PdfA11yPageInput,
+  hSegments: readonly HSegment[],
+  allSpans: readonly SpanMetrics[],
+  allLines: readonly VisualLine[],
+  consumedSpanIds: Set<string>,
+  consumedHSegmentIds: Set<number>,
+): TableBlockNode[] {
+  const tables: TableBlockNode[] = [];
+  const remainingH = hSegments
+    .filter((h) => !consumedHSegmentIds.has(h.id) && h.x1 - h.x0 >= 60)
+    .sort((a, b) => a.y - b.y);
+  if (remainingH.length < 3) return tables;
+
+  // Group horizontal rules that share horizontal extent (±14pt)
+  const usedRuleIds = new Set<number>();
+
+  for (let i = 0; i < remainingH.length; i++) {
+    const first = remainingH[i];
+    if (!first || usedRuleIds.has(first.id)) continue;
+
+    const alignedRules: HSegment[] = [first];
+    for (let j = i + 1; j < remainingH.length; j++) {
+      const cand = remainingH[j];
+      if (!cand || usedRuleIds.has(cand.id)) continue;
+      if (Math.abs(cand.x0 - first.x0) <= 14 && Math.abs(cand.x1 - first.x1) <= 14) {
+        alignedRules.push(cand);
+      }
+    }
+    if (alignedRules.length < 3) continue;
+
+    // Split into contiguous booktabs table groups if there's an empty gap or prose outside valleys
+    let startIdx = 0;
+    while (startIdx + 2 < alignedRules.length) {
+      // Try largest valid contiguous slice starting at startIdx, or build until a break
+      let endIdx = startIdx;
+      while (endIdx + 1 < alignedRules.length) {
+        const currRule = alignedRules[endIdx];
+        const nextRule = alignedRules[endIdx + 1];
+        if (!currRule || !nextRule) break;
+        const gap = nextRule.y - currRule.y;
+        if (gap > page.heightPt * 0.75) break;
+
+        // Check if the band between currRule and nextRule has any spans at all
+        const bandX0 = Math.min(currRule.x0, nextRule.x0) - 4;
+        const bandX1 = Math.max(currRule.x1, nextRule.x1) + 4;
+        const bandSpans = allSpans.filter(
+          (s) =>
+            !consumedSpanIds.has(s.span.id) &&
+            s.cx >= bandX0 &&
+            s.cx <= bandX1 &&
+            s.cy >= currRule.y - 2 &&
+            s.cy <= nextRule.y + 2,
+        );
+        if (bandSpans.length === 0 && endIdx - startIdx >= 2) {
+          break;
+        }
+        endIdx++;
+      }
+
+      if (endIdx - startIdx + 1 < 3) {
+        startIdx++;
+        continue;
+      }
+
+      const groupRules = alignedRules.slice(startIdx, endIdx + 1);
+      const topRule = groupRules[0];
+      const midRule = groupRules[1];
+      const botRule = groupRules[groupRules.length - 1];
+      if (!topRule || !midRule || !botRule) {
+        startIdx++;
+        continue;
+      }
+
+      const tx0 = Math.min(...groupRules.map((r) => r.x0));
+      const tx1 = Math.max(...groupRules.map((r) => r.x1));
+      const tableBBox: PdfA11yBBox = {
+        x0: tx0,
+        y0: topRule.y,
+        x1: tx1,
+        y1: botRule.y,
+      };
+
+      const tableSpans = allSpans.filter(
+        (s) =>
+          !consumedSpanIds.has(s.span.id) &&
+          s.cx >= tx0 - 4 &&
+          s.cx <= tx1 + 4 &&
+          s.cy >= topRule.y - 2 &&
+          s.cy <= botRule.y + 2,
+      );
+
+      const lines = groupSpansIntoLines(tableSpans);
+      if (lines.length < 2) {
+        startIdx = endIdx + 1;
+        continue;
+      }
+
+      const valleys = findWhitespaceValleys(lines, tx0 - 4, tx1 + 4);
+      if (valleys.length < 1) {
+        startIdx = endIdx + 1;
+        continue;
+      }
+
+      const colBounds = [tx0 - 4, ...valleys, tx1 + 4];
+      const numCols = colBounds.length - 1;
+      if (numCols < 2) {
+        startIdx = endIdx + 1;
+        continue;
+      }
+
+      const rawRows: { cells: { spans: SpanMetrics[]; bbox: PdfA11yBBox }[] }[] = lines.map((line) => {
+        const cells = Array.from({ length: numCols }, (_, c) => {
+          const cx0 = colBounds[c] ?? tx0;
+          const cx1 = colBounds[c + 1] ?? tx1;
+          const cellSpans = line.spans.filter((s) => s.cx >= cx0 && s.cx < cx1);
+          return {
+            spans: cellSpans,
+            bbox: {
+              x0: cx0,
+              y0: line.bbox.y0,
+              x1: cx1,
+              y1: line.bbox.y1,
+            },
+          };
+        });
+        return { cells };
+      });
+
+      const headerLineCount = lines.filter((l) => l.yPt < midRule.y).length;
+      const row0IsHeader = headerLineCount >= 1;
+      const rtl = isPredominantlyRtl(tableSpans.map((s) => s.text).join(' '));
+      const rows = finalizeRowsWithHeaderAndRtl(rawRows, rtl, row0IsHeader);
+
+      for (const r of groupRules) {
+        usedRuleIds.add(r.id);
+        consumedHSegmentIds.add(r.id);
+      }
+      for (const s of tableSpans) {
+        consumedSpanIds.add(s.span.id);
+      }
+
+      const { caption, captionSpanIds } = pairTableCaption(tableBBox, allLines, consumedSpanIds);
+      for (const id of captionSpanIds) {
+        consumedSpanIds.add(id);
+      }
+
+      tables.push({
+        kind: 'table',
+        rows,
+        ...(caption !== undefined ? { caption } : {}),
+        ...(rtl ? { dir: 'rtl' as const } : {}),
+        provenance: {
+          source: 'inferred',
+          confidence: 0.88,
+          rule: 'booktabs-table',
+          pageNumber: page.pageNumber,
+          bbox: tableBBox,
+          spanIds: [...tableSpans.map((s) => s.span.id), ...captionSpanIds],
+        },
+      });
+
+      startIdx = endIdx + 1;
+    }
+  }
+
+  return tables;
+}
+
+interface LineSegment {
+  readonly spans: readonly SpanMetrics[];
+  readonly text: string;
+  readonly x0: number;
+  readonly x1: number;
+  readonly y0: number;
+  readonly y1: number;
+}
+
+function splitLineIntoSegments(line: VisualLine): LineSegment[] {
+  const ordered = line.spans;
+  if (ordered.length === 0) return [];
+  const groups: SpanMetrics[][] = [];
+  for (const s of ordered) {
+    const last = groups[groups.length - 1];
+    if (!last) {
+      groups.push([s]);
+      continue;
+    }
+    const prev = last[last.length - 1];
+    if (!prev) {
+      last.push(s);
+      continue;
+    }
+    const maxFs = Math.max(prev.span.fontSizePt, s.span.fontSizePt);
+    const gap = s.x0 - prev.x1;
+    if (gap >= Math.max(12, 1.8 * maxFs)) {
+      groups.push([s]);
+    } else {
+      last.push(s);
+    }
+  }
+
+  return groups.map((grp) => {
+    const bbox = unionBBox(grp.map((m) => ({ x0: m.x0, y0: m.y0, x1: m.x1, y1: m.y1 })));
+    return {
+      spans: grp,
+      text: joinLineSpansText(grp),
+      x0: bbox.x0,
+      x1: bbox.x1,
+      y0: bbox.y0,
+      y1: bbox.y1,
+    };
+  });
+}
+
+interface ColAnchor {
+  x0Sum: number;
+  x1Sum: number;
+  count: number;
+  x0Mean: number;
+  x1Mean: number;
+}
+
+function isNumericToken(text: string): boolean {
+  return /^[$€£¥+\-−]?\d[\d,.%]*$/.test(text.trim());
+}
+
+function clusterColumnAnchors(linesSegments: readonly LineSegment[][]): number[] {
+  const anchors: ColAnchor[] = [];
+  const allSegs: LineSegment[] = [];
+  for (const segs of linesSegments) {
+    for (const seg of segs) allSegs.push(seg);
+  }
+  allSegs.sort((a, b) => a.x0 - b.x0);
+
+  for (const seg of allSegs) {
+    let matched: ColAnchor | undefined;
+    for (const a of anchors) {
+      if (Math.abs(seg.x0 - a.x0Mean) <= 4) {
+        matched = a;
+        break;
+      }
+      if (isNumericToken(seg.text) && Math.abs(seg.x1 - a.x1Mean) <= 4) {
+        matched = a;
+        break;
+      }
+    }
+    if (matched) {
+      matched.x0Sum += seg.x0;
+      matched.x1Sum += seg.x1;
+      matched.count += 1;
+      matched.x0Mean = matched.x0Sum / matched.count;
+      matched.x1Mean = matched.x1Sum / matched.count;
+    } else {
+      anchors.push({
+        x0Sum: seg.x0,
+        x1Sum: seg.x1,
+        count: 1,
+        x0Mean: seg.x0,
+        x1Mean: seg.x1,
+      });
+    }
+  }
+
+  // Keep anchors backed by >= 2 rows and well separated
+  return anchors
+    .filter((a) => a.count >= 2)
+    .sort((a, b) => a.x0Mean - b.x0Mean)
+    .map((a) => a.x0Mean);
+}
+
+function detectAlignedColumnTables(
+  page: PdfA11yPageInput,
+  bodySizePt: number,
+  allSpans: readonly SpanMetrics[],
+  allLines: readonly VisualLine[],
+  consumedSpanIds: Set<string>,
+): TableBlockNode[] {
+  const tables: TableBlockNode[] = [];
+  const remainingSpans = allSpans.filter((s) => !consumedSpanIds.has(s.span.id));
+  const lines = groupSpansIntoLines(remainingSpans);
+  if (lines.length < 3) return tables;
+
+  const lineEntries = lines.map((line) => ({
+    line,
+    segments: splitLineIntoSegments(line),
+  }));
+
+  let idx = 0;
+  while (idx < lineEntries.length) {
+    const entry = lineEntries[idx];
+    if (!entry || entry.segments.length < 2 || TABLE_CAPTION_RE.test(entry.line.text.trim())) {
+      idx++;
+      continue;
+    }
+
+    // Collect contiguous run of multi-segment lines with consistent vertical spacing
+    const run: typeof lineEntries = [entry];
+    let j = idx + 1;
+    while (j < lineEntries.length) {
+      const prev = lineEntries[j - 1];
+      const curr = lineEntries[j];
+      if (!prev || !curr) break;
+      if (curr.segments.length < 2) break;
+      if (TABLE_CAPTION_RE.test(curr.line.text.trim())) break;
+      const dy = curr.line.yPt - prev.line.yPt;
+      const maxGap = Math.max(32, 3.0 * Math.max(bodySizePt, curr.line.fontSizePt));
+      if (dy > maxGap) break;
+      run.push(curr);
+      j++;
+    }
+
+    if (run.length >= 3) {
+      // Check TOC dot-leader guard
+      const hasDotLeader = run.some(
+        (r) =>
+          TOC_DOT_LEADER_RE.test(r.line.text.trim()) ||
+          r.segments.some((seg) => TOC_DOT_LEADER_RE.test(seg.text.trim())),
+      );
+
+      if (!hasDotLeader) {
+        const anchors = clusterColumnAnchors(run.map((r) => r.segments));
+        if (anchors.length >= 2) {
+          // Verify each row aligns cleanly to anchors and check anti-2-col-prose guard
+          const colCount = anchors.length;
+          const colBoundaries = anchors.map((anchor, cIdx) => {
+            if (cIdx === 0) return -Infinity;
+            const prevAnchor = anchors[cIdx - 1] ?? anchor;
+            return (prevAnchor + anchor) * 0.5;
+          });
+
+          const rawRows = run.map((r) => {
+            const buckets: LineSegment[][] = Array.from({ length: colCount }, () => []);
+            for (const seg of r.segments) {
+              let bestCol = 0;
+              let bestDist = Infinity;
+              for (let c = 0; c < colCount; c++) {
+                const anchor = anchors[c] ?? 0;
+                const d = Math.abs(seg.x0 - anchor);
+                if (d < bestDist) {
+                  bestDist = d;
+                  bestCol = c;
+                }
+              }
+              if (bestDist > 4) {
+                // Fallback to boundary partition if numeric/right-aligned
+                for (let c = colCount - 1; c >= 0; c--) {
+                  const bound = colBoundaries[c] ?? -Infinity;
+                  if (seg.x0 >= bound) {
+                    bestCol = c;
+                    break;
+                  }
+                }
+              }
+              buckets[bestCol]?.push(seg);
+            }
+
+            const cells = buckets.map((segList) => {
+              const cellSpans = segList.flatMap((s) => s.spans);
+              const cellBBox =
+                segList.length > 0
+                  ? unionBBox(segList.map((s) => ({ x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y1 })))
+                  : {
+                      x0: r.line.bbox.x0,
+                      y0: r.line.bbox.y0,
+                      x1: r.line.bbox.x0,
+                      y1: r.line.bbox.y1,
+                    };
+              return { spans: cellSpans, bbox: cellBBox };
+            });
+
+            return { cells };
+          });
+
+          // Ensure at least 3 rows have >= 2 aligned columns populated
+          const populatedMultiColRows = rawRows.filter(
+            (row) => row.cells.filter((cell) => cell.spans.length > 0).length >= 2,
+          ).length;
+
+          // Anti-2-column-prose guard (Tier 2 has no rules, so prose in a 2-column layout
+          // looks like a 2-col table even for 3–4 line chunks).
+          let totalChars = 0;
+          let nonEmptyCells = 0;
+          let wordyCells = 0;
+          for (const row of rawRows) {
+            for (const cell of row.cells) {
+              const txt = cell.spans.map((s) => s.text.trim()).join(' ').trim();
+              if (txt.length > 0) {
+                totalChars += txt.length;
+                nonEmptyCells++;
+                if (txt.split(/\s+/).length >= 4) wordyCells++;
+              }
+            }
+          }
+          const avgCharsPerCell = nonEmptyCells > 0 ? totalChars / nonEmptyCells : 0;
+          let isTwoColProse = false;
+          // 1. Long cells in a 2-column table are prose regardless of row count (3, 4, 5+ rows).
+          if (colCount === 2 && avgCharsPerCell > 26) isTwoColProse = true;
+          // 2. A column gap near the page centre across most of the page width is a 2-column
+          //    PAGE layout (also catches reference lists whose text splits into 3 "columns").
+          if (!isTwoColProse && page.widthPt > 0) {
+            const tableBBoxForGuard = unionBBox(run.map((r) => r.line.bbox));
+            const widthFrac = (tableBBoxForGuard.x1 - tableBBoxForGuard.x0) / page.widthPt;
+            const proseLike = avgCharsPerCell > 18 || (nonEmptyCells > 0 && wordyCells / nonEmptyCells >= 0.4);
+            if (widthFrac >= 0.65 && proseLike) {
+              for (let c = 0; c + 1 < colCount; c++) {
+                let leftRight = -Infinity;
+                let rightLeft = Infinity;
+                for (const row of rawRows) {
+                  const cl = row.cells[c];
+                  const cr = row.cells[c + 1];
+                  if (cl !== undefined && cl.spans.length > 0 && cl.bbox.x1 > leftRight) leftRight = cl.bbox.x1;
+                  if (cr !== undefined && cr.spans.length > 0 && cr.bbox.x0 < rightLeft) rightLeft = cr.bbox.x0;
+                }
+                const gapCenter = (leftRight + rightLeft) * 0.5;
+                if (gapCenter >= 0.38 * page.widthPt && gapCenter <= 0.62 * page.widthPt) {
+                  isTwoColProse = true;
+                  break;
+                }
+              }
+            }
+          }
+
+          if (populatedMultiColRows >= 3 && !isTwoColProse) {
+            const runSpans = run.flatMap((r) => r.line.spans);
+            const tableBBox = unionBBox(run.map((r) => r.line.bbox));
+            const row0 = rawRows[0];
+            const row0Bold = row0 !== undefined && rowAllNonEmptyCellsBold(row0.cells);
+            const rtl = isPredominantlyRtl(runSpans.map((s) => s.text).join(' '));
+            const rows = finalizeRowsWithHeaderAndRtl(rawRows, rtl, row0Bold);
+
+            for (const s of runSpans) {
+              consumedSpanIds.add(s.span.id);
+            }
+
+            const { caption, captionSpanIds } = pairTableCaption(tableBBox, allLines, consumedSpanIds);
+            for (const id of captionSpanIds) {
+              consumedSpanIds.add(id);
+            }
+
+            tables.push({
+              kind: 'table',
+              rows,
+              ...(caption !== undefined ? { caption } : {}),
+              ...(rtl ? { dir: 'rtl' as const } : {}),
+              provenance: {
+                source: 'inferred',
+                confidence: 0.78,
+                rule: 'aligned-columns-table',
+                pageNumber: page.pageNumber,
+                bbox: tableBBox,
+                spanIds: [...runSpans.map((s) => s.span.id), ...captionSpanIds],
+              },
+            });
+          }
+        }
+      }
+    }
+
+    idx = j;
+  }
+
+  return tables;
+}
+
+export function detectTablesOnPage(
+  page: PdfA11yPageInput,
+  bodySizePt: number,
+): DetectTablesResult {
+  const consumedSpanIds = new Set<string>();
+  const visualRtl = detectVisualRtlOrder(
+    page.spans.filter((s) => s.actualText === undefined && s.hidden !== true).map((s) => s.text),
+  );
+  const allSpans = page.spans.filter(isUsableSpan).map((s) => toSpanMetrics(s, visualRtl));
+  if (allSpans.length === 0) {
+    return { tables: [], consumedSpanIds };
+  }
+
+  const allLines = groupSpansIntoLines(allSpans);
+  const { hSegments: rawH, vSegments: rawV, shadedRects } = normalizeGraphics(
+    page.graphics ?? [],
+    page,
+  );
+  const hSegments = snapAndMergeHSegments(rawH);
+  const vSegments = snapAndMergeVSegments(rawV);
+  const consumedHSegmentIds = new Set<number>();
+
+  const tier1ATables = detectVectorGridTables(
+    page,
+    hSegments,
+    vSegments,
+    shadedRects,
+    allSpans,
+    allLines,
+    consumedSpanIds,
+    consumedHSegmentIds,
+  );
+
+  const tier1BTables = detectBooktabsTables(
+    page,
+    hSegments,
+    allSpans,
+    allLines,
+    consumedSpanIds,
+    consumedHSegmentIds,
+  );
+
+  const tier2Tables = detectAlignedColumnTables(
+    page,
+    bodySizePt,
+    allSpans,
+    allLines,
+    consumedSpanIds,
+  );
+
+  const tables = [...tier1ATables, ...tier1BTables, ...tier2Tables].sort(
+    (a, b) => a.provenance.bbox.y0 - b.provenance.bbox.y0 || a.provenance.bbox.x0 - b.provenance.bbox.x0,
+  );
+
+  return { tables, consumedSpanIds };
+}

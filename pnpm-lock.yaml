@@ -90,6 +90,9 @@ importers:
 
   packages/core:
     dependencies:
+      '@office-document-viewer/pdf-a11y':
+        specifier: workspace:*
+        version: link:../pdf-a11y
       '@office-document-viewer/wasm-media':
         specifier: workspace:*
         version: link:../wasm-media
@@ -105,6 +108,8 @@ importers:
       '@office-document-viewer/wasm-shaper':
         specifier: workspace:*
         version: link:../wasm-shaper
+
+  packages/pdf-a11y: {}
 
   packages/renderer:
     dependencies:
@@ -129,6 +134,9 @@ importers:
       '@office-document-viewer/paginator':
         specifier: workspace:*
         version: link:../../packages/paginator
+      '@office-document-viewer/pdf-a11y':
+        specifier: workspace:*
+        version: link:../../packages/pdf-a11y
       '@office-document-viewer/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer

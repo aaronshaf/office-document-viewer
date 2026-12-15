@@ -13,6 +13,10 @@ export default defineConfig({
   resolve: {
     alias: [
       {
+        find: /^@office-document-viewer\/pdf-a11y$/,
+        replacement: fromRoot('./packages/pdf-a11y/src/index.ts'),
+      },
+      {
         find: /^@office-document-viewer\/core$/,
         replacement: fromRoot('./packages/core/src/index.ts'),
       },

@@ -68,6 +68,7 @@ const ROOT_CONFIG_FILES: ReadonlySet<string> = new Set([
 const TOOLING_PREFIXES: readonly string[] = ['.github/', '.githooks/'];
 
 const AREA_PREFIXES: readonly (readonly [string, Area])[] = [
+  ['packages/pdf-a11y/', 'core'],
   ['packages/core/', 'core'],
   ['packages/paginator/', 'paginator'],
   ['packages/renderer/', 'renderer'],

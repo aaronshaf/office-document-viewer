@@ -306,6 +306,24 @@ function inheritedNumber(reader: PdfReader, d: PdfDict, key: string): number | u
   return undefined;
 }
 
+/** First string value of `key` on the field / widget or its `/Parent` chain (cycle- and depth-bounded). */
+function resolveInheritedFieldString(reader: PdfReader, d: PdfDict, key: string): string | undefined {
+  const seen = new Set<PdfDict>();
+  let cur: PdfDict | undefined = d;
+  for (let i = 0; cur !== undefined && !seen.has(cur) && i < 32; i += 1) {
+    seen.add(cur);
+    const raw = reader.str(cur.m.get(key));
+    if (raw !== undefined) return decodePdfTextString(raw);
+    cur = reader.dict(cur.m.get('Parent'));
+  }
+  return undefined;
+}
+
+/** ISO 32000-1 §12.7.3.1 `/TU` (field description / accessible name) from a widget or its `/Parent` chain. */
+export function extractWidgetTu(reader: PdfReader, dict: PdfDict): string | undefined {
+  return resolveInheritedFieldString(reader, dict, 'TU');
+}
+
 /** Converts an `/MK` colour array (1 = gray, 3 = RGB, 4 = CMYK components) to `#rrggbb`; other lengths yield `undefined` (transparent). */
 function mkColor(reader: PdfReader, mk: PdfDict, key: string): string | undefined {
   const arr = reader.array(mk.m.get(key));
@@ -337,7 +355,10 @@ export function readAnnotation(nav: NavContext, base: Matrix, o: PdfObj, form: F
   const kind = ANNOT_KINDS[subtype] ?? 'other';
   const flagsRaw = r.num(d.m.get('F'));
   const flags = flagsRaw !== undefined ? Math.trunc(flagsRaw) : undefined;
-  const contents = r.str(d.m.get('Contents'));
+  const rawContents = r.str(d.m.get('Contents'));
+  const tu = subtype === 'Widget' ? extractWidgetTu(r, d) : undefined;
+  const contents =
+    tu !== undefined ? tu : rawContents !== undefined ? decodePdfTextString(rawContents) : undefined;
   const author = r.str(d.m.get('T'));
 
   let href: string | undefined;
@@ -439,7 +460,8 @@ export function readAnnotation(nav: NavContext, base: Matrix, o: PdfObj, form: F
     rect: pageRect(base, rect[0] as number, rect[1] as number, rect[2] as number, rect[3] as number),
     ...(href !== undefined ? { href } : {}),
     ...(targetPage !== undefined ? { targetPage } : {}),
-    ...(contents !== undefined ? { contents: decodePdfTextString(contents) } : {}),
+    ...(contents !== undefined ? { contents } : {}),
+    ...(tu !== undefined ? { tuLabel: tu } : {}),
     ...(author !== undefined && kind !== 'widget' ? { author: decodePdfTextString(author) } : {}),
     ...(flags !== undefined && annotFlagSet(flags, 2) ? { hidden: true } : {}),
     ...(flags !== undefined ? { printable: annotIsPrintable(flags) } : {}),
@@ -519,11 +541,26 @@ export function pageLabelAt(reader: PdfReader, ranges: ReadonlyArray<[number, Pd
 
 // ---------------------------------------------------------------- structure tree
 
+export interface PdfStructTableAttrs {
+  readonly scope?: 'Row' | 'Column' | 'Both';
+  readonly colSpan?: number;
+  readonly rowSpan?: number;
+}
+
+export interface PdfStructObjRef {
+  readonly pageObjNum: number;
+  readonly objNum: number;
+  readonly role?: string;
+}
+
 export interface StructInfo {
   /** page object number (0 when unknown) → MCID → structure role. */
   readonly roles: Map<number, Map<number, string>>;
+  /** page object number → MCID → ISO 32000-1 §14.8.5.7 table cell attributes. */
+  readonly tableAttrs: Map<number, Map<number, PdfStructTableAttrs>>;
   /** MCID references: `[pageObjNum or 0, mcid]`. */
   readonly mcidRefs: Array<[number, number]>;
+  readonly objRefs: readonly PdfStructObjRef[];
   readonly danglingObjects: number;
 }
 
@@ -532,7 +569,9 @@ export function readStructTree(reader: PdfReader, catalog: PdfDict): StructInfo 
   if (root === undefined) return undefined;
   const roleMap = reader.dict(root.m.get('RoleMap'));
   const roles = new Map<number, Map<number, string>>();
+  const tableAttrs = new Map<number, Map<number, PdfStructTableAttrs>>();
   const mcidRefs: Array<[number, number]> = [];
+  const objRefs: PdfStructObjRef[] = [];
   let dangling = 0;
   let count = 0;
   const seen = new Set<PdfDict>();
@@ -545,17 +584,92 @@ export function readStructTree(reader: PdfReader, catalog: PdfDict): StructInfo 
     }
     return cur;
   };
-  const assign = (page: number, mcid: number, role: string | undefined): void => {
-    mcidRefs.push([page, mcid]);
-    if (role === undefined) return;
-    let m = roles.get(page);
-    if (m === undefined) {
-      m = new Map();
-      roles.set(page, m);
-    }
-    m.set(mcid, role);
+  const mergeTableAttrs = (
+    base: PdfStructTableAttrs | undefined,
+    next: PdfStructTableAttrs | undefined,
+  ): PdfStructTableAttrs | undefined => {
+    if (next === undefined) return base;
+    if (base === undefined) return next;
+    return {
+      ...base,
+      ...next,
+    };
   };
-  const visit = (o: PdfObj, role: string | undefined, page: number, depth: number): void => {
+  const parseTableAttrsFromDict = (ad: PdfDict): PdfStructTableAttrs | undefined => {
+    const scopeName = reader.name(ad.m.get('Scope'));
+    const scope =
+      scopeName === 'Row' || scopeName === 'Column' || scopeName === 'Both' ? scopeName : undefined;
+    const colSpanRaw = reader.num(ad.m.get('ColSpan'));
+    const rowSpanRaw = reader.num(ad.m.get('RowSpan'));
+    const colSpan =
+      colSpanRaw !== undefined && colSpanRaw > 0 && Number.isFinite(colSpanRaw)
+        ? Math.trunc(colSpanRaw)
+        : undefined;
+    const rowSpan =
+      rowSpanRaw !== undefined && rowSpanRaw > 0 && Number.isFinite(rowSpanRaw)
+        ? Math.trunc(rowSpanRaw)
+        : undefined;
+    if (scope === undefined && colSpan === undefined && rowSpan === undefined) return undefined;
+    return {
+      ...(scope !== undefined ? { scope } : {}),
+      ...(colSpan !== undefined ? { colSpan } : {}),
+      ...(rowSpan !== undefined ? { rowSpan } : {}),
+    };
+  };
+  const tableAttrsForElement = (
+    d: PdfDict,
+    elementRole: string | undefined,
+    inherited: PdfStructTableAttrs | undefined,
+  ): PdfStructTableAttrs | undefined => {
+    const a = d.m.get('A');
+    const dicts: PdfDict[] = [];
+    const single = reader.dict(a ?? null);
+    if (single !== undefined) dicts.push(single);
+    else for (const e of reader.array(a) ?? []) {
+      const ad = reader.dict(e);
+      if (ad !== undefined) dicts.push(ad);
+    }
+    let merged = inherited;
+    for (const ad of dicts) {
+      const oName = reader.name(ad.m.get('O'));
+      const applies =
+        oName === 'Table' || (oName === undefined && (elementRole === 'TH' || elementRole === 'TD'));
+      if (!applies) continue;
+      merged = mergeTableAttrs(merged, parseTableAttrsFromDict(ad));
+    }
+    return merged;
+  };
+  const assign = (
+    page: number,
+    mcid: number,
+    role: string | undefined,
+    attrs: PdfStructTableAttrs | undefined,
+  ): void => {
+    mcidRefs.push([page, mcid]);
+    if (role !== undefined) {
+      let m = roles.get(page);
+      if (m === undefined) {
+        m = new Map();
+        roles.set(page, m);
+      }
+      m.set(mcid, role);
+    }
+    if (attrs !== undefined) {
+      let m = tableAttrs.get(page);
+      if (m === undefined) {
+        m = new Map();
+        tableAttrs.set(page, m);
+      }
+      m.set(mcid, attrs);
+    }
+  };
+  const visit = (
+    o: PdfObj,
+    role: string | undefined,
+    page: number,
+    depth: number,
+    inheritedTable: PdfStructTableAttrs | undefined,
+  ): void => {
     if (depth > 64 || count > MAX_NODES) return;
     count += 1;
     let cur: PdfObj = o;
@@ -569,11 +683,11 @@ export function readStructTree(reader: PdfReader, catalog: PdfDict): StructInfo 
       cur = resolved;
     }
     if (typeof cur === 'number') {
-      assign(page, Math.trunc(cur), role);
+      assign(page, Math.trunc(cur), role, inheritedTable);
       return;
     }
     if (Array.isArray(cur)) {
-      for (const e of cur) visit(e, role, page, depth + 1);
+      for (const e of cur) visit(e, role, page, depth + 1, inheritedTable);
       return;
     }
     const d = reader.dict(cur);
@@ -584,17 +698,28 @@ export function readStructTree(reader: PdfReader, catalog: PdfDict): StructInfo 
     const type = reader.name(d.m.get('Type'));
     if (type === 'MCR') {
       const m = reader.num(d.m.get('MCID'));
-      if (m !== undefined) assign(pgNum, Math.trunc(m), role);
+      if (m !== undefined) assign(pgNum, Math.trunc(m), role, inheritedTable);
       return;
     }
-    if (type === 'OBJR') return;
+    if (type === 'OBJR') {
+      const obj = d.m.get('Obj');
+      if (isRef(obj)) {
+        objRefs.push({
+          pageObjNum: pgNum,
+          objNum: obj.n,
+          ...(role !== undefined ? { role } : {}),
+        });
+      }
+      return;
+    }
     const s = reader.name(d.m.get('S'));
     const nextRole = s !== undefined ? mapRole(s) : role;
+    const childTable = tableAttrsForElement(d, nextRole, inheritedTable);
     const k = d.m.get('K');
-    if (k !== undefined) visit(k, nextRole, pgNum, depth + 1);
+    if (k !== undefined) visit(k, nextRole, pgNum, depth + 1, childTable);
   };
   const k = root.m.get('K');
-  if (k !== undefined) visit(k, undefined, 0, 0);
-  return { roles, mcidRefs, danglingObjects: dangling };
+  if (k !== undefined) visit(k, undefined, 0, 0, undefined);
+  return { roles, tableAttrs, mcidRefs, objRefs, danglingObjects: dangling };
 }
 

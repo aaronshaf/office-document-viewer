@@ -1,6 +1,7 @@
 /**
  * Runs the visual parity benchmark across both the core 15-doc academic/office corpus and the
- * 16-doc gnarly stress suite, merges Lean conformance & fact-ledger telemetry, and exports
+ * 16-doc gnarly stress suite, runs the closed-loop PDF accessibility round-trip benchmark
+ * (`runPdfA11yBench.ts`), merges Lean conformance & fact-ledger telemetry, and exports
  * `apps/viewer/public/status/parity-report.json` for the `/status/` dashboard.
  *
  * Usage: bun tools/validation/src/visual/exportStatusReport.ts
@@ -86,8 +87,65 @@ interface VisualJsonPayload {
   readonly docs: readonly VisualJsonDoc[];
 }
 
+interface A11yJsonMetrics {
+  readonly bodyPreservation: number;
+  readonly artifactFalsePositiveRate: number;
+  readonly readingOrderTau: number;
+  readonly headingF1: number;
+  readonly listF1: number;
+  readonly tableF1: number;
+  readonly footnoteF1: number;
+  readonly codeF1: number;
+  readonly figurePuaClean: boolean;
+  readonly compositeScore: number;
+}
+
+interface A11yJsonDoc {
+  readonly label: string;
+  readonly pdfCached: boolean;
+  readonly note?: string;
+  readonly metrics?: A11yJsonMetrics;
+}
+
+interface A11yJsonPayload {
+  readonly inferAvailable: boolean;
+  readonly docs: readonly A11yJsonDoc[];
+}
+
 function round4(n: number): number {
   return Math.round(n * 10000) / 10000;
+}
+
+function meanOrNull(values: readonly number[]): number | null {
+  return values.length > 0 ? round4(values.reduce((a, b) => a + b, 0) / values.length) : null;
+}
+
+function maxOrNull(values: readonly number[]): number | null {
+  return values.length > 0 ? round4(Math.max(...values)) : null;
+}
+
+/**
+ * Runs the PDF accessibility round-trip bench and returns its parsed `ODV_A11Y_JSON=` payload.
+ * The bench exits 1 when any document is unmeasured (e.g. engine or soffice missing), but it still
+ * prints the JSON line, so the non-zero exit is tolerated and the stdout on the error is read.
+ */
+function runPdfA11yBench(): A11yJsonPayload | null {
+  let stdout: string;
+  try {
+    stdout = execFileSync('bun', [resolve(ROOT, 'tools/validation/src/a11y/runPdfA11yBench.ts')], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  } catch (error) {
+    stdout = (error as { stdout?: string }).stdout ?? '';
+  }
+  const jsonLine = stdout.split('\n').find((line) => line.startsWith('ODV_A11Y_JSON='));
+  if (jsonLine === undefined) {
+    console.warn('runPdfA11yBench.ts did not emit ODV_A11Y_JSON=; pdfA11yBenchmark will be omitted');
+    return null;
+  }
+  return JSON.parse(jsonLine.slice('ODV_A11Y_JSON='.length)) as A11yJsonPayload;
 }
 
 const filesArg = CORPUS.map((c) => resolve(TEST_DOCS, c.file)).join(',');
@@ -159,6 +217,45 @@ const upstream = JSON.parse(readFileSync(UPSTREAM_PATH, 'utf8')) as {
 const conf = runFactsConformance();
 const ledger = verifyFactsLedger();
 
+const a11yPayload = runPdfA11yBench();
+const a11yDocs = a11yPayload?.docs ?? [];
+const measuredA11y = a11yDocs.filter(
+  (d): d is A11yJsonDoc & { readonly metrics: A11yJsonMetrics } => d.metrics !== undefined,
+);
+const pdfA11yBenchmark =
+  a11yPayload === null
+    ? null
+    : {
+        methodology:
+          'DOCX/ODT ground truth → LibreOffice PDF → strip /StructTreeRoot & BDC → @office-document-viewer/pdf-a11y',
+        totalDocs: a11yDocs.length,
+        measuredDocs: measuredA11y.length,
+        meanBodyPreservation: meanOrNull(measuredA11y.map((d) => d.metrics.bodyPreservation)),
+        maxArtifactFalsePositiveRate: maxOrNull(measuredA11y.map((d) => d.metrics.artifactFalsePositiveRate)),
+        meanReadingOrderTau: meanOrNull(measuredA11y.map((d) => d.metrics.readingOrderTau)),
+        meanHeadingF1: meanOrNull(measuredA11y.map((d) => d.metrics.headingF1)),
+        meanTableF1: meanOrNull(measuredA11y.map((d) => d.metrics.tableF1)),
+        meanFootnoteF1: meanOrNull(measuredA11y.map((d) => d.metrics.footnoteF1)),
+        allPuaClean: measuredA11y.length > 0 && measuredA11y.every((d) => d.metrics.figurePuaClean),
+        docs: a11yDocs.map((d) => {
+          const m = d.metrics;
+          return {
+            file: d.label,
+            bodyPreservation: m ? round4(m.bodyPreservation) : null,
+            artifactFalsePositiveRate: m ? round4(m.artifactFalsePositiveRate) : null,
+            readingOrderTau: m ? round4(m.readingOrderTau) : null,
+            headingF1: m ? round4(m.headingF1) : null,
+            listF1: m ? round4(m.listF1) : null,
+            tableF1: m ? round4(m.tableF1) : null,
+            footnoteF1: m ? round4(m.footnoteF1) : null,
+            codeF1: m ? round4(m.codeF1) : null,
+            figurePuaClean: m ? m.figurePuaClean : null,
+            compositeScore: m ? round4(m.compositeScore) : null,
+            ...(d.note !== undefined ? { note: d.note } : {}),
+          };
+        }),
+      };
+
 const report = {
   generatedAt: new Date().toISOString(),
   dpi: 110,
@@ -189,12 +286,18 @@ const report = {
   },
   byFormat,
   documents,
+  pdfA11yBenchmark,
 };
 
 writeFileSync(OUT_PATH, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
 console.log(
   `Wrote ${OUT_PATH}: ${documents.length} docs, meanSsim=${report.summary.meanSsim}, pageMatches=${report.summary.pageMatches}/${report.summary.measured}, vectors=${report.facts.vectorsPassed}/${report.facts.vectorsTotal}, facts=${report.facts.factsMapped}/${report.facts.factsTotal}`,
 );
+if (pdfA11yBenchmark !== null) {
+  console.log(
+    `  PDF A11y round-trip: measured=${pdfA11yBenchmark.measuredDocs}/${pdfA11yBenchmark.totalDocs} meanR_body=${pdfA11yBenchmark.meanBodyPreservation} maxFPR_art=${pdfA11yBenchmark.maxArtifactFalsePositiveRate} allPuaClean=${pdfA11yBenchmark.allPuaClean}`,
+  );
+}
 for (const [fmt, stats] of Object.entries(byFormat)) {
   console.log(
     `  ${fmt.padEnd(5)} count=${stats.count} matches=${stats.pageMatches}/${stats.count} meanSsim=${stats.meanSsim} minSsim=${stats.minSsim}`,

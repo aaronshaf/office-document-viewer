@@ -94,6 +94,40 @@ describe('planAffectedChecks: apps/viewer', () => {
   });
 });
 
+describe('planAffectedChecks: packages/pdf-a11y', () => {
+  it('layout.ts routes to core (pdf-a11y) checks in precommit', () => {
+    const plan = planAffectedChecks(['packages/pdf-a11y/src/layout.ts'], 'precommit');
+    expect(ids(plan.checks)).toEqual([
+      'typecheck:core',
+      'unit:core',
+      'spec',
+      'facts',
+      'unit:facts-ledger',
+      'tear:coordinator',
+      'spock:load_coordinator',
+      'coverage',
+    ]);
+    expect(plan.reason).toMatch(/core/);
+  });
+
+  it('layout.ts adds nightly build, oracle and e2e like other core changes', () => {
+    const plan = planAffectedChecks(['packages/pdf-a11y/src/layout.ts'], 'nightly');
+    expect(ids(plan.checks)).toEqual([
+      'typecheck:core',
+      'unit:core',
+      'spec',
+      'facts',
+      'unit:facts-ledger',
+      'tear:coordinator',
+      'spock:load_coordinator',
+      'coverage',
+      'build',
+      'oracle',
+      'e2e',
+    ]);
+  });
+});
+
 describe('planAffectedChecks: packages/core', () => {
   it('styles.ts runs core tests, coordinator tear, load_coordinator spock and coverage (precommit)', () => {
     const plan = planAffectedChecks(['packages/core/src/formats/docx/styles.ts'], 'precommit');

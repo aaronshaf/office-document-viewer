@@ -38,6 +38,18 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "pdf.forms.tuAccessibleLabel",
+      "kind": "behavior",
+      "subject": ["/TU", "/Parent", "/Contents", "/T"],
+      "value": "AcroForm field /TU (user-visible alternate field description) is the authoritative screen-reader accessible label for a widget field, inheritable upward through /Parent when omitted on the terminal widget dictionary, and takes precedence over widget /Contents and partial/qualified field name /T",
+      "viewer_relevance": "accessibility trees that read only /T or /Contents miss human-readable /TU labels and fail PDF/UA form-label requirements",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.3.1 Field Dictionaries, Table 220 (/TU)" },
+        { "spec": "ISO-32000-2", "ref": "§12.7.3.1 Field dictionaries, Table 224 (/TU)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "pdf.forms.fieldTypesAndCommonFlags",
       "kind": "value-space",
       "subject": ["/FT", "/Btn", "/Tx", "/Ch", "/Sig", "/Ff"],

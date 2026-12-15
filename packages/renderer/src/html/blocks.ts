@@ -550,4 +550,27 @@ function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
   return `<li>${pWrap}${children}</li>`;
 }
 
+/**
+ * PDF layout inference marks monospace runs as `styleId: 'Code'` paragraphs (core `a11yInference`).
+ * Only paragraphs that are plain prose lines qualify; headings and list items keep their semantics.
+ */
+export function isInferredCodeParagraph(block: BlockNode): block is ParagraphBlock {
+  return (
+    block.kind === 'paragraph' &&
+    block.styleId === 'Code' &&
+    block.headingLevel === undefined &&
+    block.list === undefined
+  );
+}
+
+/**
+ * Renders a run of consecutive inferred code paragraphs as one `<pre><code>` block so assistive
+ * technology announces code as code. Each paragraph becomes one line; the text inside a paragraph
+ * is emitted as the IR provides it (core joins wrapped lines, so intra-paragraph breaks are not recoverable here).
+ */
+export function renderInferredCodeBlock(paragraphs: readonly ParagraphBlock[]): string {
+  const text = paragraphs.map((p) => extractPlainText(p.children)).join('\n');
+  return `<pre class="odv-code-block" data-a11y-source="inferred"><code>${escapeHtml(text)}</code></pre>`;
+}
+
 export { renderBlocks, renderParagraph, paragraphClassAttr, syncLineNumberingState, withBodyLineNumbers };

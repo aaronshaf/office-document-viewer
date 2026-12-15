@@ -183,6 +183,8 @@
   font-weight: 550;
   box-shadow: var(--shadow-popover);
   pointer-events: none;
+  opacity: 0;
+  animation: loadingFadeIn 220ms ease-out 450ms both;
 }
 
 /* Two-region desktop shell: quiet rail + borderless elevated white file-browser surface. */
@@ -5662,6 +5664,8 @@ button[data-integrity-grade='degraded'] .integrityDot {
   width: 100%;
   background: color-mix(in oklch, var(--color-border) 70%, transparent);
   overflow: hidden;
+  opacity: 0;
+  animation: loadingFadeIn 220ms ease-out 450ms both;
 }
 
 .loadingProgressBar {
@@ -5688,7 +5692,7 @@ button[data-integrity-grade='degraded'] .integrityDot {
   font-size: 0.875rem;
   color: var(--color-text-muted);
   opacity: 0;
-  animation: loadingFadeIn 160ms ease-out 140ms both;
+  animation: loadingFadeIn 220ms ease-out 450ms both;
 }
 
 .loadingStatusInner {
@@ -5730,9 +5734,10 @@ button[data-integrity-grade='degraded'] .integrityDot {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loadingStatus {
-    opacity: 1;
-    animation: none;
+  .loadingProgressTrack,
+  .loadingStatus,
+  .landingLoadingToast {
+    animation: loadingFadeIn 0ms step-end 450ms both;
   }
 
   .loadingProgressBar,

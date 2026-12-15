@@ -1,0 +1,905 @@
+/**
+ * Document-wide semantic block construction from reading-order lines:
+ * headings (font-tier clustering across the WHOLE document), lists, code
+ * blocks and paragraphs.
+ *
+ * - Author `/StructTreeRoot` heading roles always win.
+ * - Heading levels are clamped monotonically (`level <= previous + 1`).
+ * - Every bullet/ordered marker line starts a NEW list item; the literal marker
+ *   is stripped from the item body and stored in `markerText`.
+ * - Code blocks keep newlines + relative indentation and are NEVER dehyphenated.
+ */
+
+import {
+  isBoldSpan,
+  isLineAllBold,
+  lineBBox,
+  roundSize,
+  spanDisplayText,
+  unionBBox,
+  type VisualLine,
+} from './layout.js';
+import type { NoteRefInfo } from './footnotesAndArtifacts.js';
+import { dehyphenateProseJoin, isCjkChar, joinWrappedLines, sanitizeA11yText } from './scripts.js';
+import type {
+  PdfA11yInlineNode,
+  PdfA11yListItem,
+  PdfA11yBlockNode,
+  PdfA11yPageInput,
+  PdfA11yProvenance,
+} from './types.js';
+
+export interface SemanticBlockOptions {
+  /** Per-page `span.id` → footnote link maps (from `partitionArtifactsAndFootnotes`). */
+  readonly noteRefs?: readonly (ReadonlyMap<string, NoteRefInfo> | undefined)[];
+}
+
+export interface DocumentSemanticBlocks {
+  /** `blocksByPage[i]` belongs to `pages[i]`: headings, paragraphs, lists, code blocks in reading order. */
+  readonly blocksByPage: readonly (readonly PdfA11yBlockNode[])[];
+  readonly headingsInferred: number;
+  readonly listsInferred: number;
+  readonly codeBlocksInferred: number;
+  /** Heading tiers discovered document-wide, largest first. */
+  readonly headingTiers: readonly { readonly size: number; readonly bold: boolean; readonly level: number }[];
+}
+
+type Inline = PdfA11yInlineNode;
+type TextInline = Extract<PdfA11yInlineNode, { readonly kind: 'text' }>;
+
+// ---------------------------------------------------------------------------
+// List markers
+// ---------------------------------------------------------------------------
+
+const BULLET_RE = /^(?:[•●▪◦‣–—-]\s+|[・①-⑳]\s*)/;
+const ORDERED_RE = /^(?:(?:\d{1,3}[.)]|\([a-z0-9]{1,4}\)|[a-z]\))\s+|（[一二三四五六七八九十\d]+）\s*)/;
+const LIST_ROLES: ReadonlySet<string> = new Set(['LI', 'Lbl', 'LBody']);
+
+interface ListMarker {
+  readonly ordered: boolean;
+  /** Characters of `line.text` consumed by the marker (marker + trailing whitespace). */
+  readonly prefixLen: number;
+  readonly markerText: string;
+  readonly number?: number;
+  readonly author: boolean;
+}
+
+function detectListMarker(line: VisualLine, bodySize: number): ListMarker | undefined {
+  if (line.rotated || line.isMono || line.role === 'Code') return undefined;
+  // Large numbered lines ("1. Introduction" at heading size) are headings, not list items.
+  const bigHeading = line.size >= bodySize * 1.12 && /^\d{1,3}[.)]\s/.test(line.text);
+  if (bigHeading) return undefined;
+  const text = sanitizeA11yText(line.text);
+  const author = line.role !== undefined && LIST_ROLES.has(line.role);
+  const b = BULLET_RE.exec(text);
+  if (b && text.length > b[0].length) {
+    return { ordered: false, prefixLen: b[0].length, markerText: b[0].trim(), author };
+  }
+  const o = ORDERED_RE.exec(text);
+  if (o && text.length > o[0].length) {
+    const marker = o[0].trim();
+    const digits = /^\(?(\d{1,3})/.exec(marker);
+    const base = { ordered: true, prefixLen: o[0].length, markerText: marker, author };
+    return digits?.[1] !== undefined ? { ...base, number: Number(digits[1]) } : base;
+  }
+  if (author) return { ordered: false, prefixLen: 0, markerText: '', author: true };
+  return undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Inline construction
+// ---------------------------------------------------------------------------
+
+interface Para {
+  text: string;
+  nodes: Inline[];
+}
+
+function styleKey(n: TextInline): string {
+  return `${n.bold === true ? 'b' : ''}${n.italic === true ? 'i' : ''}${n.mono === true ? 'm' : ''}`;
+}
+
+function pushText(nodes: Inline[], text: string, style: Omit<TextInline, 'kind' | 'text'>): void {
+  if (text === '') return;
+  const node: TextInline = { kind: 'text', text, ...style };
+  const last = nodes[nodes.length - 1];
+  if (last !== undefined && last.kind === 'text' && styleKey(last) === styleKey(node)) {
+    nodes[nodes.length - 1] = { ...last, text: last.text + text };
+  } else {
+    nodes.push(node);
+  }
+}
+
+function styleOf(span: { readonly bold?: boolean; readonly italic?: boolean; readonly isMono?: boolean; readonly fontFamily?: string }, fallbackMono: boolean) {
+  const style: { bold?: true; italic?: true; mono?: true } = {};
+  if (isBoldSpan(span as Parameters<typeof isBoldSpan>[0])) style.bold = true;
+  if (span.italic === true) style.italic = true;
+  if (span.isMono === true || fallbackMono) style.mono = true;
+  return style;
+}
+
+function appendToLast(nodes: Inline[], text: string, line: VisualLine): void {
+  if (text === '') return;
+  const last = nodes[nodes.length - 1];
+  if (last !== undefined && last.kind === 'text') nodes[nodes.length - 1] = { ...last, text: last.text + text };
+  else pushText(nodes, text, line.isMono ? { mono: true } : {});
+}
+
+/** Inline nodes for `line.text.slice(from)`, aligned back onto the line's spans (styles + footnote refs). */
+function lineInlines(
+  line: VisualLine,
+  from: number,
+  noteRefs: ReadonlyMap<string, NoteRefInfo> | undefined,
+): Inline[] {
+  const text = line.text;
+  const nodes: Inline[] = [];
+  const segs: Array<{ start: number; end: number; span: VisualLine['spans'][number] }> = [];
+  const seenActual = new Set<string>();
+  let cursor = 0;
+  let aligned = true;
+  for (const s of line.spans) {
+    if (s.actualText !== undefined && s.mcid !== undefined) {
+      const key = `${s.mcid}\u0000${s.actualText}`;
+      if (seenActual.has(key)) continue;
+      seenActual.add(key);
+    }
+    let t = spanDisplayText(s);
+    t = line.isMono ? t.trim() : t.replace(/\s+/g, ' ').trim();
+    if (t === '') continue;
+    const idx = text.indexOf(t, cursor);
+    if (idx < 0) {
+      aligned = false;
+      break;
+    }
+    segs.push({ start: idx, end: idx + t.length, span: s });
+    cursor = idx + t.length;
+  }
+  const fallback = (): Inline[] => {
+    const out: Inline[] = [];
+    pushText(out, text.slice(from), isLineAllBold(line) ? { bold: true } : line.isMono ? { mono: true } : {});
+    return out;
+  };
+  if (!aligned || segs.length === 0) return fallback();
+
+  let prevEnd = from;
+  for (const seg of segs) {
+    if (seg.end <= from) {
+      prevEnd = Math.max(prevEnd, seg.end);
+      continue;
+    }
+    const start = Math.max(seg.start, from);
+    const gap = text.slice(Math.max(prevEnd, from), start);
+    const ref = noteRefs?.get(seg.span.id);
+    if (ref !== undefined) {
+      appendToLast(nodes, gap, line);
+      nodes.push({ kind: 'note-ref', marker: ref.marker, targetFootnoteId: ref.targetFootnoteId });
+    } else {
+      pushText(nodes, gap + text.slice(start, seg.end), styleOf(seg.span, line.isMono));
+    }
+    prevEnd = seg.end;
+  }
+  appendToLast(nodes, text.slice(prevEnd), line);
+  // Trim outer whitespace.
+  const first = nodes[0];
+  if (first !== undefined && first.kind === 'text') nodes[0] = { ...first, text: first.text.replace(/^\s+/, '') };
+  const lastIdx = nodes.length - 1;
+  const last = nodes[lastIdx];
+  if (last !== undefined && last.kind === 'text') nodes[lastIdx] = { ...last, text: last.text.replace(/\s+$/, '') };
+  return nodes.filter((n) => n.kind !== 'text' || n.text !== '');
+}
+
+/** Appends a PROSE line to a paragraph, dehyphenating wrapped words and CJK-joining without spaces. */
+function appendProseLine(para: Para, lineText: string, lineNodes: Inline[], line: VisualLine): void {
+  if (para.nodes.length === 0 && para.text === '') {
+    para.text = lineText;
+    para.nodes = [...lineNodes];
+    return;
+  }
+  const prevTrim = para.text.replace(/\s+$/, '');
+  const nextTrim = lineText.replace(/^\s+/, '');
+  const d = dehyphenateProseJoin(para.text, lineText);
+  const nodes = lineNodes.map((n) =>
+    n.kind === 'text' ? ({ ...n, text: n.text.replace(/^\s+/, '') } as Inline) : n,
+  );
+  if (d !== undefined) {
+    const removedHyphen = d.length === prevTrim.length - 1 + nextTrim.length;
+    if (removedHyphen) {
+      const lastIdx = para.nodes.length - 1;
+      const last = para.nodes[lastIdx];
+      if (last !== undefined && last.kind === 'text') {
+        para.nodes[lastIdx] = { ...last, text: last.text.replace(/\s+$/, '').slice(0, -1) };
+      }
+    }
+    para.text = d;
+  } else {
+    const joined = joinWrappedLines(para.text, lineText);
+    const sep = joined.slice(prevTrim.length, joined.length - nextTrim.length);
+    para.text = joined;
+    const lastIdx = para.nodes.length - 1;
+    const last = para.nodes[lastIdx];
+    if (last !== undefined && last.kind === 'text') {
+      para.nodes[lastIdx] = { ...last, text: last.text.replace(/\s+$/, '') + sep };
+    } else if (sep !== '') {
+      pushText(para.nodes, sep, line.isMono ? { mono: true } : {});
+    }
+  }
+  for (const n of nodes) {
+    if (n.kind === 'text') pushText(para.nodes, n.text, n);
+    else para.nodes.push(n);
+  }
+}
+
+function proseOf(
+  lines: readonly VisualLine[],
+  from: number,
+  noteRefs: ReadonlyMap<string, NoteRefInfo> | undefined,
+): Para {
+  const para: Para = { text: '', nodes: [] };
+  lines.forEach((l, idx) => {
+    const start = idx === 0 ? from : 0;
+    appendProseLine(para, l.text.slice(start).replace(/^\s+/, idx === 0 ? '' : ''), lineInlines(l, start, noteRefs), l);
+  });
+  para.text = para.text.replace(/\s+/g, ' ').trim();
+  return para;
+}
+
+// ---------------------------------------------------------------------------
+// Provenance helpers
+// ---------------------------------------------------------------------------
+
+function provenance(
+  lines: readonly VisualLine[],
+  pageNumber: number,
+  source: PdfA11yProvenance['source'],
+  confidence: number,
+  rule: string,
+): PdfA11yProvenance {
+  return {
+    source,
+    confidence,
+    rule,
+    pageNumber,
+    bbox: unionBBox(lines.map(lineBBox)),
+    spanIds: lines.flatMap((l) => l.spans.map((s) => s.id)),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Classification
+// ---------------------------------------------------------------------------
+
+interface LineInfo {
+  codeGroup?: number;
+  list?: ListMarker;
+  authorLevel?: number;
+  tierKey?: string;
+  boldBodyTier?: boolean;
+}
+
+function authorHeadingLevel(role: string | undefined): number | undefined {
+  if (role === undefined) return undefined;
+  if (role === 'Title') return 1;
+  const m = /^H([1-6])$/.exec(role);
+  return m?.[1] !== undefined ? Number(m[1]) : undefined;
+}
+
+function median(values: readonly number[]): number {
+  if (values.length === 0) return 0;
+  const s = [...values].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 === 1 ? (s[m] ?? 0) : ((s[m - 1] ?? 0) + (s[m] ?? 0)) / 2;
+}
+
+interface CodeGroup {
+  readonly start: number;
+  readonly end: number; // inclusive
+}
+
+function findCodeGroups(lines: readonly VisualLine[]): CodeGroup[] {
+  const groups: CodeGroup[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const l = lines[i] as VisualLine;
+    const isCode = (x: VisualLine): boolean => !x.rotated && (x.isMono || x.role === 'Code');
+    if (!isCode(l)) {
+      i++;
+      continue;
+    }
+    let j = i;
+    const dys: number[] = [];
+    while (j + 1 < lines.length) {
+      const a = lines[j] as VisualLine;
+      const b = lines[j + 1] as VisualLine;
+      if (!isCode(b)) break;
+      const dy = b.y - a.y;
+      if (dy <= 0.2 * a.size) break; // same row / new column
+      const lead = dys.length > 0 ? median(dys) : 1.25 * a.size;
+      if (dy > 6 * Math.max(lead, a.size)) break;
+      if (dy < 2.2 * Math.max(lead, a.size)) dys.push(dy);
+      j++;
+    }
+    const count = j - i + 1;
+    const authorCode = l.role === 'Code';
+    if (count >= 2 || authorCode) groups.push({ start: i, end: j });
+    i = j + 1;
+  }
+  return groups;
+}
+
+function monoCharWidth(lines: readonly VisualLine[]): number {
+  const widths: number[] = [];
+  for (const l of lines) {
+    let w = 0;
+    let n = 0;
+    let all = true;
+    for (const s of l.spans) {
+      const len = [...s.text].length;
+      if (s.widthPt === undefined || len === 0) {
+        all = false;
+        break;
+      }
+      w += s.widthPt;
+      n += len;
+    }
+    widths.push(all && n > 0 && w > 0 ? w / n : l.size * 0.6);
+  }
+  const m = median(widths);
+  return m > 0 ? m : 6;
+}
+
+function buildCodeBlock(
+  lines: readonly VisualLine[],
+  pageNumber: number,
+): Extract<PdfA11yBlockNode, { readonly kind: 'code-block' }> {
+  const cw = monoCharWidth(lines);
+  const glyphX = (l: VisualLine): number => {
+    const lead = /^ */.exec(l.text)?.[0].length ?? 0;
+    return l.x0 + lead * cw;
+  };
+  const minX = Math.min(...lines.map(glyphX));
+  const dys: number[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    const dy = (lines[i] as VisualLine).y - (lines[i - 1] as VisualLine).y;
+    if (dy > 0 && dy < 2.2 * (lines[i - 1] as VisualLine).size) dys.push(dy);
+  }
+  const leading = median(dys) || 1.25 * (lines[0] as VisualLine).size;
+  const out: string[] = [];
+  lines.forEach((l, idx) => {
+    if (idx > 0) {
+      const dy = l.y - (lines[idx - 1] as VisualLine).y;
+      const blanks = Math.min(5, Math.max(0, Math.round(dy / leading) - 1));
+      for (let b = 0; b < blanks; b++) out.push('');
+    }
+    const indent = Math.max(0, Math.round((glyphX(l) - minX) / cw));
+    // Newlines and trailing "-" are preserved verbatim: code is never dehyphenated.
+    out.push(' '.repeat(indent) + l.text.trimStart());
+  });
+  const author = lines.every((l) => l.role === 'Code');
+  return {
+    kind: 'code-block',
+    lines: out,
+    text: out.join('\n'),
+    provenance: provenance(
+      lines,
+      pageNumber,
+      author ? 'author' : 'inferred',
+      author ? 1 : lines.length >= 3 ? 0.9 : 0.8,
+      author ? 'struct-tree:Code' : 'monospace-run',
+    ),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Public builder
+// ---------------------------------------------------------------------------
+
+const ACAD_ROMAN_KEY = 'academic-roman';
+const ACAD_LETTER_KEY = 'academic-letter';
+
+const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec';
+const COVER_META_LABEL_RE =
+  /^(?:Matriculation|Student\s+ID|Date|E-?mail|Tel|Phone|Fax|Supervisor|(?:1st|2nd|3rd|First|Second)\s+(?:Examiner|Reader|Supervisor)|Examiner)\b/i;
+const PURE_DATE_RE = new RegExp(
+  `^(?:(?:\\d{1,2}\\s+)?(?:${MONTHS})\\.?(?:\\s+\\d{1,2},?)?\\s+\\d{4}|\\d{1,4}[./-]\\d{1,2}[./-]\\d{1,4})$`,
+  'i',
+);
+const TRAILING_DATE_RE = new RegExp(`,\\s*(?:\\d{1,2}\\s+)?(?:${MONTHS})\\.?\\s+\\d{4}$`, 'i');
+const CAPTION_LIKE_RE = /^(?:Illustration|Figure|Fig\.|Table|Listing|Algorithm)\s+[A-Z]?\d+(?:[.:]\d+)*[.:]?\s/i;
+const DOT_LEADER_RE = /(?:\.\s*){4,}/;
+
+/**
+ * Cover-page / front-matter lines that must never be promoted to headings: e-mail
+ * addresses, URLs, ID / date / contact labels, pure dates, TOC dot-leader rows, figure
+ * and table captions, and anything longer than a title can plausibly be (140 chars).
+ */
+function isNonHeadingMetadata(text: string): boolean {
+  const t = text.trim();
+  if (t.length > 140) return true;
+  if (t.includes('@') || /https?:\/\//i.test(t) || /\bwww\./i.test(t)) return true;
+  if (COVER_META_LABEL_RE.test(t) && /[:\d]/.test(t)) return true;
+  if (PURE_DATE_RE.test(t) || TRAILING_DATE_RE.test(t)) return true;
+  if (DOT_LEADER_RE.test(t)) return true;
+  if (CAPTION_LIKE_RE.test(t)) return true;
+  return false;
+}
+
+const ROMAN_HEADING_RE = /^[IVX]+\.\s+\S/;
+const LETTER_HEADING_RE = /^[A-Z]\.\s+\S/;
+const AUTHOR_INITIALS_RE = /^[A-Z]\.\s+(?:[A-Z]\.?\s+)+[A-Z][a-z]+/;
+const SECTION_START_RE = /^(?:\d+(?:\.\d+)*\.?\s|[IVX]+\.\s|[A-Z]\.\s|Abstract\b|Chapter\b|Part\b|Appendix\b|Section\b)/i;
+const TITLE_CONTINUATION_RE = /(?:\b(?:and|of|for|in|on|to|with|the|a)|[:\-–])$/i;
+
+/**
+ * Same-size academic section headings (IEEE style): `I. INTRODUCTION` / `A. Abbreviations`.
+ * Standalone short lines with a Roman / single-letter prefix, set off by a vertical gap and
+ * distinguished by all-caps, italic, bold or centring.
+ */
+function academicHeadingKind(
+  l: VisualLine,
+  prev: VisualLine | undefined,
+  body: number,
+  pageWidth: number | undefined,
+): 'roman' | 'letter' | undefined {
+  const text = l.text.trim();
+  if (text.length > 90 || text.length < 4 || /\.$/.test(text)) return undefined;
+  const roman = ROMAN_HEADING_RE.test(text);
+  if (!roman && !LETTER_HEADING_RE.test(text)) return undefined;
+  // Reference / author lines ("V. P Ting, Controlled …", "A. B. Smith") are not section headings.
+  if (AUTHOR_INITIALS_RE.test(text) || (text.match(/,\s/g)?.length ?? 0) >= 2) return undefined;
+  const maxSize = Math.max(...l.spans.map((s) => s.fontSizePt));
+  if (maxSize < body * 0.95 || maxSize >= body * 1.12) return undefined;
+  const letters = text.replace(/[^\p{L}]/gu, '');
+  const caps = letters.length >= 4 && letters === letters.toUpperCase();
+  const visible = l.spans.filter((s) => s.text.trim() !== '');
+  const italic = visible.length > 0 && visible.every((s) => s.italic === true);
+  const bold = isLineAllBold(l);
+  const centered =
+    pageWidth !== undefined && pageWidth > 0 && Math.abs((l.x0 + l.x1) / 2 - pageWidth / 2) <= 0.03 * pageWidth;
+  if (!(caps || italic || bold || centered)) return undefined;
+  // Single-letter prefixes are ambiguous ("A. Author"): they need an emphasis style, not just centring.
+  if (!roman && !(caps || italic || bold)) return undefined;
+  // "I. Using Labels" in italic mixed case is the 9th LETTER heading, not Roman section I.
+  if (roman && italic && !caps) return LETTER_HEADING_RE.test(text) ? 'letter' : undefined;
+  // Vertical gap above (a line in another column / first on the page counts as spaced).
+  if (prev !== undefined && l.y > prev.y && l.y - prev.y < 1.35 * body) return undefined;
+  return roman ? 'roman' : 'letter';
+}
+
+interface HeadingUnit {
+  readonly kind: 'heading';
+  readonly lines: VisualLine[];
+  readonly authorLevel: number | undefined;
+  readonly tierKey: string | undefined;
+  readonly boldBody: boolean;
+  level: number;
+}
+interface CodeUnit {
+  readonly kind: 'code';
+  readonly lines: VisualLine[];
+}
+interface ItemUnit {
+  readonly kind: 'item';
+  readonly lines: VisualLine[];
+  readonly marker: ListMarker;
+}
+interface ParaUnit {
+  readonly kind: 'para';
+  readonly lines: VisualLine[];
+}
+type Unit = HeadingUnit | CodeUnit | ItemUnit | ParaUnit;
+
+function sentenceEnd(text: string): boolean {
+  return /[.!?:;。！？：；”"')\]]$/.test(text.trim());
+}
+
+function isListContinuation(prev: VisualLine, next: VisualLine, start: VisualLine): boolean {
+  const dy = next.y - prev.y;
+  if (dy <= 0 || dy > 1.7 * next.size) return false;
+  if (Math.abs(next.size - prev.size) > 1.2) return false;
+  if (next.x0 > start.x0 + 0.5 * start.size) return true;
+  if (Math.abs(next.x0 - start.x0) <= 0.5 * start.size) {
+    return !sentenceEnd(prev.text) && dy <= 1.35 * next.size;
+  }
+  return false;
+}
+
+export function buildDocumentSemanticBlocks(
+  pages: readonly PdfA11yPageInput[],
+  pageLines: readonly (readonly VisualLine[])[],
+  bodySize: number,
+  options: SemanticBlockOptions = {},
+): DocumentSemanticBlocks {
+  const body = bodySize > 0 ? bodySize : 10;
+
+  // ---- Pass 1: per-line classification -------------------------------------------------
+  const infos: LineInfo[][] = [];
+  let totalTextLines = 0;
+  let boldBodyChars = 0;
+  let bodyChars = 0;
+  for (let p = 0; p < pages.length; p++) {
+    const lines = pageLines[p] ?? [];
+    const info: LineInfo[] = lines.map(() => ({}));
+    infos.push(info);
+    findCodeGroups(lines).forEach((g, gi) => {
+      for (let k = g.start; k <= g.end; k++) (info[k] as LineInfo).codeGroup = gi;
+    });
+    lines.forEach((l, i) => {
+      const inf = info[i] as LineInfo;
+      if (inf.codeGroup !== undefined) return;
+      const al = authorHeadingLevel(l.role);
+      if (al !== undefined) {
+        inf.authorLevel = al;
+        return;
+      }
+      const lm = detectListMarker(l, body);
+      if (lm !== undefined) {
+        inf.list = lm;
+        return;
+      }
+      totalTextLines++;
+      if (!l.rotated && Math.abs(l.size - body) <= 0.75) {
+        const chars = l.text.replace(/\s+/g, '').length;
+        bodyChars += chars;
+        if (isLineAllBold(l)) boldBodyChars += chars;
+      }
+    });
+  }
+  const boldBodyAllowed = bodyChars === 0 || boldBodyChars / bodyChars < 0.25;
+
+  // Heading-tier candidates (document-wide).
+  interface Tier {
+    size: number;
+    bold: boolean;
+    count: number;
+  }
+  const tiers = new Map<string, Tier>();
+  let academicCount = 0;
+  for (let p = 0; p < pages.length; p++) {
+    const lines = pageLines[p] ?? [];
+    lines.forEach((l, i) => {
+      const inf = (infos[p] as LineInfo[])[i] as LineInfo;
+      if (inf.codeGroup !== undefined || inf.list !== undefined || inf.authorLevel !== undefined) return;
+      if (l.rotated || l.isMono) return;
+      if (!/\p{L}/u.test(l.text) || isNonHeadingMetadata(l.text)) return;
+      const bold = isLineAllBold(l);
+      const big = l.size >= body * 1.12;
+      const boldBody =
+        !big &&
+        bold &&
+        boldBodyAllowed &&
+        l.size >= body * 0.98 &&
+        l.text.length <= 80 &&
+        !/[.,;:!?。]$/.test(l.text.trim());
+      if (!big && !boldBody) {
+        const kind = academicHeadingKind(l, lines[i - 1], body, pages[p]?.widthPt);
+        if (kind !== undefined) {
+          inf.tierKey = kind === 'roman' ? ACAD_ROMAN_KEY : ACAD_LETTER_KEY;
+          inf.boldBodyTier = false;
+          academicCount++;
+        }
+        return;
+      }
+      if (big && /[.。]$/.test(l.text.trim()) && l.text.length > 60) return;
+      const key = `${roundSize(l.size)}|${bold ? 1 : 0}`;
+      inf.tierKey = key;
+      inf.boldBodyTier = boldBody;
+      const t = tiers.get(key);
+      if (t) t.count++;
+      else tiers.set(key, { size: roundSize(l.size), bold, count: 1 });
+    });
+  }
+  // Tiers carrying too many lines are body styling, not headings.
+  const maxTierLines = Math.max(15, Math.floor(0.15 * Math.max(1, totalTextLines)));
+  const validTiers = [...tiers.entries()]
+    .filter(([, t]) => t.count <= maxTierLines)
+    .sort((a, b) => b[1].size - a[1].size || Number(b[1].bold) - Number(a[1].bold));
+  const tierLevel = new Map<string, number>();
+  validTiers.forEach(([key], idx) => tierLevel.set(key, Math.min(idx + 1, 4)));
+  // Same-size academic headings sit below a large document title (if any): `I.` one tier above `A.`.
+  if (academicCount > 0 && academicCount <= Math.max(40, Math.floor(0.15 * Math.max(1, totalTextLines)))) {
+    const romanLevel = validTiers.some(([, t]) => t.size >= body * 1.25) ? 2 : 1;
+    tierLevel.set(ACAD_ROMAN_KEY, romanLevel);
+    tierLevel.set(ACAD_LETTER_KEY, romanLevel + 1);
+  }
+  const headingTiers = validTiers.map(([key, t]) => ({
+    size: t.size,
+    bold: t.bold,
+    level: tierLevel.get(key) ?? 4,
+  }));
+
+  // ---- Pass 2: units per page ----------------------------------------------------------
+  const unitsByPage: Unit[][] = [];
+  let headingUnitsSoFar = 0;
+  for (let p = 0; p < pages.length; p++) {
+    const lines = pageLines[p] ?? [];
+    const info = infos[p] as LineInfo[];
+    const units: Unit[] = [];
+    const isHeadingLine = (i: number): boolean => {
+      const inf = info[i] as LineInfo | undefined;
+      if (inf === undefined) return false;
+      if (inf.authorLevel !== undefined) return true;
+      return inf.tierKey !== undefined && tierLevel.has(inf.tierKey);
+    };
+    let i = 0;
+    while (i < lines.length) {
+      const l = lines[i] as VisualLine;
+      const inf = info[i] as LineInfo;
+
+      if (inf.codeGroup !== undefined) {
+        const g = inf.codeGroup;
+        const grp: VisualLine[] = [];
+        while (i < lines.length && (info[i] as LineInfo).codeGroup === g) grp.push(lines[i++] as VisualLine);
+        units.push({ kind: 'code', lines: grp });
+        continue;
+      }
+
+      if (isHeadingLine(i)) {
+        const grp: VisualLine[] = [l];
+        let j = i;
+        while (j + 1 < lines.length && isHeadingLine(j + 1)) {
+          const a = lines[j] as VisualLine;
+          const b = lines[j + 1] as VisualLine;
+          const ai = info[j] as LineInfo;
+          const bi = info[j + 1] as LineInfo;
+          const sameTier =
+            ai.authorLevel !== undefined || bi.authorLevel !== undefined
+              ? ai.authorLevel === bi.authorLevel && a.role === b.role
+              : ai.tierKey === bi.tierKey;
+          const dy = b.y - a.y;
+          // A multi-line document title split across two tiers (e.g. "… TRANSACTIONS and" / "JOURNALS (2022)").
+          const titleMerge =
+            !sameTier &&
+            ai.authorLevel === undefined &&
+            bi.authorLevel === undefined &&
+            ai.tierKey !== undefined &&
+            bi.tierKey !== undefined &&
+            ai.tierKey !== ACAD_ROMAN_KEY &&
+            ai.tierKey !== ACAD_LETTER_KEY &&
+            bi.tierKey !== ACAD_ROMAN_KEY &&
+            bi.tierKey !== ACAD_LETTER_KEY &&
+            tierLevel.get(ai.tierKey) === 1 &&
+            b.size >= 0.6 * a.size &&
+            !SECTION_START_RE.test(b.text.trim()) &&
+            dy > 0 &&
+            dy <= 1.8 * Math.max(a.size, b.size) &&
+            (TITLE_CONTINUATION_RE.test(a.text.trim()) ||
+              // Two big adjacent lines only merge when they open the document (its title block).
+              (headingUnitsSoFar === 0 && a.size >= 1.25 * body && b.size >= 1.25 * body));
+          if (!(sameTier || titleMerge) || !(dy > 0 && dy <= 1.45 * a.size || titleMerge)) break;
+          if (ai.authorLevel !== undefined) {
+            const am = a.spans[a.spans.length - 1]?.mcid;
+            const bm = b.spans[0]?.mcid;
+            if (am !== undefined && bm !== undefined && am !== bm) break;
+          }
+          grp.push(b);
+          j++;
+        }
+        headingUnitsSoFar++;
+        units.push({
+          kind: 'heading',
+          lines: grp,
+          authorLevel: inf.authorLevel,
+          tierKey: inf.tierKey,
+          boldBody: inf.boldBodyTier === true,
+          level: inf.authorLevel ?? (inf.tierKey !== undefined ? (tierLevel.get(inf.tierKey) ?? 1) : 1),
+        });
+        i = j + 1;
+        continue;
+      }
+
+      if (inf.list !== undefined) {
+        const grp: VisualLine[] = [l];
+        let j = i;
+        while (j + 1 < lines.length) {
+          const ni = info[j + 1] as LineInfo;
+          if (ni.codeGroup !== undefined || ni.list !== undefined || isHeadingLine(j + 1)) break;
+          const prev = lines[j] as VisualLine;
+          const next = lines[j + 1] as VisualLine;
+          if (next.rotated || !isListContinuation(prev, next, l)) break;
+          grp.push(next);
+          j++;
+        }
+        units.push({ kind: 'item', lines: grp, marker: inf.list });
+        i = j + 1;
+        continue;
+      }
+
+      // Paragraph.
+      const grp: VisualLine[] = [l];
+      let j = i;
+      let maxX1 = l.x1;
+      while (j + 1 < lines.length) {
+        const ni = info[j + 1] as LineInfo;
+        if (ni.codeGroup !== undefined || ni.list !== undefined || isHeadingLine(j + 1)) break;
+        const prev = lines[j] as VisualLine;
+        const next = lines[j + 1] as VisualLine;
+        if (next.rotated !== prev.rotated) break;
+        const dy = next.y - prev.y;
+        if (dy <= 0.2 * prev.size || dy > 1.6 * Math.max(prev.size, next.size)) break;
+        if (Math.abs(next.size - prev.size) > 1.2) break;
+        if (prev.role !== undefined && next.role !== undefined && prev.role !== next.role) break;
+        // First-line indent starts a new paragraph.
+        if (next.x0 - grp[0]!.x0 > 0.8 * next.size && next.x0 - prev.x0 > 0.8 * next.size) break;
+        // Short, sentence-final previous line ends the paragraph.
+        if (sentenceEnd(prev.text) && prev.x1 < maxX1 - 4 * prev.size) break;
+        grp.push(next);
+        if (next.x1 > maxX1) maxX1 = next.x1;
+        j++;
+      }
+      units.push({ kind: 'para', lines: grp });
+      i = j + 1;
+    }
+    unitsByPage.push(units);
+  }
+
+  // ---- Heading levels: document-wide monotonic clamp -----------------------------------
+  let prevLevel = 0;
+  for (const units of unitsByPage) {
+    for (const u of units) {
+      if (u.kind !== 'heading') continue;
+      if (u.authorLevel !== undefined) {
+        u.level = u.authorLevel;
+      } else {
+        u.level = Math.max(1, Math.min(u.level, prevLevel + 1));
+      }
+      prevLevel = u.level;
+    }
+  }
+
+  // ---- Pass 3: emit blocks -------------------------------------------------------------
+  let headingsInferred = 0;
+  let listsInferred = 0;
+  let codeBlocksInferred = 0;
+  const blocksByPage: PdfA11yBlockNode[][] = [];
+
+  for (let p = 0; p < pages.length; p++) {
+    const page = pages[p] as PdfA11yPageInput;
+    const noteRefs = options.noteRefs?.[p];
+    const units = unitsByPage[p] as Unit[];
+    const blocks: PdfA11yBlockNode[] = [];
+    let pendingItems: ItemUnit[] = [];
+
+    const flushList = (): void => {
+      if (pendingItems.length === 0) return;
+      const items = pendingItems;
+      pendingItems = [];
+      const first = items[0] as ItemUnit;
+      const startsX = items.map((u) => (u.lines[0] as VisualLine).x0).sort((a, b) => a - b);
+      const tol = Math.max(3, 0.4 * (first.lines[0] as VisualLine).size);
+      const clusters: number[] = [];
+      for (const x of startsX) {
+        if (clusters.length === 0 || x - (clusters[clusters.length - 1] as number) > tol) clusters.push(x);
+      }
+      const levelOf = (x: number): number => {
+        let best = 0;
+        let bestD = Infinity;
+        clusters.forEach((c, idx) => {
+          const d = Math.abs(c - x);
+          if (d < bestD) {
+            bestD = d;
+            best = idx;
+          }
+        });
+        return best;
+      };
+      const listItems: PdfA11yListItem[] = items.map((u) => {
+        const l0 = u.lines[0] as VisualLine;
+        const para = proseOf(u.lines, u.marker.prefixLen, noteRefs);
+        const author = u.marker.author;
+        return {
+          level: levelOf(l0.x0),
+          ...(u.marker.markerText !== '' ? { markerText: u.marker.markerText } : {}),
+          inlines: para.nodes,
+          text: para.text,
+          provenance: provenance(
+            u.lines,
+            page.pageNumber,
+            author ? 'author' : 'inferred',
+            author ? 1 : 0.85,
+            author ? 'struct-tree:LI' : 'list-marker',
+          ),
+        };
+      });
+      const allAuthor = items.every((u) => u.marker.author);
+      const firstNumber = first.marker.number;
+      const l0 = first.lines[0] as VisualLine;
+      blocks.push({
+        kind: 'list',
+        ordered: first.marker.ordered,
+        ...(first.marker.ordered && firstNumber !== undefined && firstNumber !== 1 ? { start: firstNumber } : {}),
+        items: listItems,
+        dir: l0.dir,
+        provenance: provenance(
+          items.flatMap((u) => u.lines),
+          page.pageNumber,
+          allAuthor ? 'author' : 'inferred',
+          allAuthor ? 1 : 0.85,
+          allAuthor ? 'struct-tree:L' : 'list-marker-group',
+        ),
+      });
+      listsInferred += allAuthor ? 0 : 1;
+    };
+
+    for (const u of units) {
+      if (u.kind === 'item') {
+        const prev = pendingItems[pendingItems.length - 1];
+        if (prev !== undefined) {
+          const baseX = (pendingItems[0]!.lines[0] as VisualLine).x0;
+          const x = (u.lines[0] as VisualLine).x0;
+          const sameKind = prev.marker.ordered === u.marker.ordered;
+          const nested = x > baseX + 0.5 * (u.lines[0] as VisualLine).size;
+          // Mixed kinds only continue one container when nested deeper (e.g. 1. → • sub-bullets).
+          if (!sameKind && !nested) flushList();
+        }
+        pendingItems.push(u);
+        continue;
+      }
+      flushList();
+      if (u.kind === 'code') {
+        blocks.push(buildCodeBlock(u.lines, page.pageNumber));
+        codeBlocksInferred++;
+      } else if (u.kind === 'heading') {
+        const para = proseOf(u.lines, 0, noteRefs);
+        const author = u.authorLevel !== undefined;
+        const l0 = u.lines[0] as VisualLine;
+        const ratio = l0.size / body;
+        const confidence = author
+          ? 1
+          : u.boldBody
+            ? 0.62
+            : Math.min(0.95, 0.6 + Math.min(0.3, (ratio - 1) * 0.5) + (isLineAllBold(l0) ? 0.05 : 0));
+        blocks.push({
+          kind: 'heading',
+          level: Math.max(1, Math.min(6, u.level)) as 1 | 2 | 3 | 4 | 5 | 6,
+          text: para.text,
+          inlines: para.nodes,
+          dir: l0.dir,
+          provenance: provenance(
+            u.lines,
+            page.pageNumber,
+            author ? 'author' : 'inferred',
+            confidence,
+            author ? `struct-tree:${l0.role}` : u.boldBody ? 'bold-line-tier' : 'font-tier-cluster',
+          ),
+        });
+        if (!author) headingsInferred++;
+      } else {
+        const para = proseOf(u.lines, 0, noteRefs);
+        if (para.text === '') continue;
+        const l0 = u.lines[0] as VisualLine;
+        const author = u.lines.every((l) => l.role === 'P');
+        blocks.push({
+          kind: 'paragraph',
+          text: para.text,
+          inlines: para.nodes,
+          dir: l0.dir,
+          provenance: provenance(
+            u.lines,
+            page.pageNumber,
+            author ? 'author' : 'inferred',
+            author ? 1 : 0.8,
+            author ? 'struct-tree:P' : 'line-grouping',
+          ),
+        });
+      }
+    }
+    flushList();
+    blocksByPage.push(blocks);
+  }
+
+  // ---- Cross-page paragraph continuation -----------------------------------------------
+  for (let p = 1; p < blocksByPage.length; p++) {
+    const blocks = blocksByPage[p] as PdfA11yBlockNode[];
+    const prevBlocks = blocksByPage[p - 1] as PdfA11yBlockNode[];
+    const first = blocks[0];
+    const prevLast = prevBlocks[prevBlocks.length - 1];
+    if (first?.kind !== 'paragraph' || prevLast?.kind !== 'paragraph') continue;
+    const prevText = prevLast.text.trim();
+    const startsLower = /^\p{Ll}/u.test(first.text) || (isCjkChar(first.text.charAt(0)) && !sentenceEnd(prevText));
+    if (startsLower && !sentenceEnd(prevText)) {
+      blocks[0] = { ...first, continuedFromPrevPage: true };
+    }
+  }
+
+  return { blocksByPage, headingsInferred, listsInferred, codeBlocksInferred, headingTiers };
+}

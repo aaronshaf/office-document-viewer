@@ -11,7 +11,6 @@ import { DocumentParseError } from '../../errors.js';
 import { collectIRViolations, IRValidationError } from '../../ir/validate.js';
 import type {
   AssetEntry,
-  BlockNode,
   FontDescriptor,
   PdfAnnotation,
   PdfDocumentIR,
@@ -51,7 +50,7 @@ import {
   selectPdfCipher,
   type Matrix,
 } from './specHelpers.js';
-import { buildBlocks } from './textBlocks.js';
+import { applyPdfA11yInference } from './a11yInference.js';
 import { findPdfHeader, openPdf, type PdfReader } from './xref.js';
 
 export interface PdfParseOptions extends ParseOptions {
@@ -422,6 +421,11 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
       else diag.info('PDF_TRANSITION_UNKNOWN', 'pdf', `Unknown page transition /${style}`);
     }
     const label = pageLabelAt(reader, labels, index);
+    const tabsRaw = reader.name(node.dict.m.get('Tabs'));
+    const tabOrder =
+      tabsRaw === 'R' || tabsRaw === 'C' || tabsRaw === 'S' || tabsRaw === 'A' || tabsRaw === 'W'
+        ? tabsRaw
+        : undefined;
     for (const m of interp.out.mcids) allMcids.add(m);
     built.push({
       spans: interp.out.spans,
@@ -437,6 +441,7 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
         userUnit,
         ...(label !== undefined ? { label } : {}),
         ...(transition !== undefined ? { transition } : {}),
+        ...(tabOrder !== undefined ? { tabOrder } : {}),
         textSpans: interp.out.spans.map((s) => s.span),
         paths: interp.out.paths,
         images: interp.out.images,
@@ -457,12 +462,16 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
   }
 
   const detector = new ScriptDetector();
-  const pages: PdfPage[] = built.map((b) => {
-    const roles = struct === undefined ? undefined : mergeRoles(struct.roles, b.node.num);
-    const blocks: BlockNode[] = buildBlocks(b.spans, roles);
+  const builtForA11y = built.map((b) => ({
+    spans: b.spans,
+    partial: b.partial,
+    roles: struct === undefined ? undefined : mergeRoles(struct.roles, b.node.num),
+  }));
+  for (const b of built) {
     for (const s of b.spans) detector.add(s.span.text);
-    return { ...b.partial, blocks };
-  });
+  }
+  const a11y = applyPdfA11yInference(tagged, builtForA11y);
+  const pages: PdfPage[] = a11y.pages;
 
   // Fonts.
   const byFamily = new Map<string, Set<string>>();
@@ -509,7 +518,7 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
   reportDocumentActions(reader, catalog, nav);
   const outlines = readOutlines(nav, catalog);
 
-  const doc: PdfDocumentIR = {
+  let doc: PdfDocumentIR = {
     kind: 'pdf',
     format: 'pdf',
     pdfVersion,
@@ -525,6 +534,7 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
     ...(ocg.entries.length > 0 ? { ocgs: ocg.entries } : {}),
     ...(signatures.length > 0 ? { signatures } : {}),
   };
+  doc = { ...doc, pages, a11yInference: a11y.a11yInference };
   return finish(options, doc, diag);
 }
 

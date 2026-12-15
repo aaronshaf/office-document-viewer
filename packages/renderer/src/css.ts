@@ -330,6 +330,68 @@ const PDF_RULES = `
   margin: 0 auto 1.5rem;
 }
 
+/* Inferred figure landmark (Pages mode): zero painted ink and no pointer capture, so the
+   rendered page pixels stay identical to the unannotated layout. */
+.odv-pdf-inferred-figure {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Standard screen-reader-only text: laid out for AT, clipped away for sighted readers. */
+.odv-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Inferred figure caption (Reader mode): a calm, bordered note instead of a raw graphic. */
+.odv-pdf-reflow-figure {
+  margin: 1rem 0;
+  padding: 0.5rem 0.75rem;
+  border-inline-start: 3px solid var(--odv-border-color);
+  background: var(--odv-surface-bg);
+  color: var(--odv-text-color);
+  font-size: 0.95em;
+}
+
+.odv-pdf-reflow-figure figcaption {
+  margin: 0;
+  line-height: 1.45;
+}
+
+/* Inferred code block (Reader mode): monospace, whitespace preserved, wraps instead of overflowing. */
+.odv-code-block {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--odv-border-color);
+  border-radius: 6px;
+  background: var(--odv-surface-bg);
+  color: var(--odv-text-color);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.875em;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: auto;
+}
+
+.odv-code-block code {
+  font: inherit;
+  white-space: inherit;
+}
+
 .odv-root[data-theme='dark'] .odv-pdf-page,
 .odv-root[data-theme='high-contrast'] .odv-pdf-page,
 .odv-root[data-theme='high-contrast-dark'] .odv-pdf-page {

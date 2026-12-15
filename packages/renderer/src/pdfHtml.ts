@@ -5,15 +5,21 @@ import {
   type PdfAnnotation,
   type PdfDocumentIR,
   type PdfImagePlacement,
+  type PdfInferredFigure,
   type PdfPage,
   type PdfLinearGradient,
   type PdfPathOp,
+  type ParagraphBlock,
   type PdfTextSpan,
 } from '@office-document-viewer/core';
 
 import { buildEmbeddedFontFaceCss, resolveFontStack } from './fonts.js';
-import { renderBlocks } from './html/blocks.js';
-import { createContext, type RenderOptions } from './html/context.js';
+import {
+  isInferredCodeParagraph,
+  renderBlocks,
+  renderInferredCodeBlock,
+} from './html/blocks.js';
+import { createContext, type RenderContext, type RenderOptions } from './html/context.js';
 import {
   escapeAttr,
   escapeHtml,
@@ -615,7 +621,30 @@ function renderTextLayer(
   if (visibleSpans.length === 0) {
     return '';
   }
-  const ordered = orderPdfSpansForSelection(visibleSpans, page.widthPt);
+  const ordered =
+    page.spanOrder !== undefined &&
+    page.spanOrder.length === page.textSpans.length &&
+    page.spanOrder.every((idx) => Number.isInteger(idx) && idx >= 0 && idx < page.textSpans.length)
+      ? page.spanOrder
+          .map((spanIndex, lineIndex) => {
+            const span = page.textSpans[spanIndex];
+            if (span === undefined || !isOcgVisible(visibility, span.ocgId)) {
+              return undefined;
+            }
+            const rot = span.rotationDeg ?? 0;
+            const estWidthPt =
+              span.widthPt ?? Math.max(1, span.fontSizePt * Math.max(1, span.text.length) * 0.45);
+            return {
+              span,
+              colIndex: 0,
+              paraIndex: 0,
+              lineIndex,
+              isRotated: Math.abs(rot) > 15,
+              estWidthPt,
+            } satisfies OrderedPdfSpan;
+          })
+          .filter((item): item is OrderedPdfSpan => item !== undefined)
+      : orderPdfSpansForSelection(visibleSpans, page.widthPt);
   const horizontal: string[] = [];
   const rotated: string[] = [];
   for (const item of ordered) {
@@ -634,19 +663,42 @@ function renderTextLayer(
   return `<div class="odv-pdf-text-layer">${horizontal.join('')}${endOfContent}${rotatedLayer}</div>`;
 }
 
-function annotBoxStyle(annot: PdfAnnotation): string {
-  const left = annot.rect.x0;
-  const top = annot.rect.y0;
-  const width = Math.max(0, annot.rect.x1 - annot.rect.x0);
-  const height = Math.max(0, annot.rect.y1 - annot.rect.y0);
+function rectBoxStyle(rect: PdfInferredFigure['rect']): string {
+  const left = rect.x0;
+  const top = rect.y0;
+  const width = Math.max(0, rect.x1 - rect.x0);
+  const height = Math.max(0, rect.y1 - rect.y0);
   return `left: ${pt(left)}; top: ${pt(top)}; width: ${pt(width)}; height: ${pt(height)};`;
 }
 
-function fieldAccessibleLabel(annot: PdfAnnotation): string {
+function annotBoxStyle(annot: PdfAnnotation): string {
+  return rectBoxStyle(annot.rect);
+}
+
+/**
+ * Accessible name for a form control, in priority order:
+ * 1. author `/TU` (`contents`) — authoritative, never tagged as inferred;
+ * 2. spatially inferred label (`inferredLabel`) — tagged `data-a11y-source="inferred"`;
+ * 3. cleaned `/T` field name;
+ * 4. generic type label.
+ */
+function resolveFieldLabel(annot: PdfAnnotation): { readonly text: string; readonly inferred: boolean } {
+  const authorTu = annot.tuLabel?.trim();
+  if (authorTu !== undefined && authorTu !== '') {
+    return { text: authorTu, inferred: false };
+  }
   const contents = annot.contents?.trim();
   if (contents !== undefined && contents !== '') {
-    return contents;
+    return { text: contents, inferred: false };
   }
+  const inferred = annot.inferredLabel?.trim();
+  if (inferred !== undefined && inferred !== '') {
+    return { text: inferred, inferred: true };
+  }
+  return { text: fieldNameOrGenericLabel(annot), inferred: false };
+}
+
+function fieldNameOrGenericLabel(annot: PdfAnnotation): string {
   const name = annot.fieldName?.trim();
   if (name !== undefined && name !== '') {
     // Strip verbose XFA/AcroForm dot-path prefixes for cleaner screen-reader announcements.
@@ -704,7 +756,8 @@ function renderEditableWidget(annot: PdfAnnotation): string {
     annot.fieldName !== undefined ? ` data-field-name="${escapeAttr(annot.fieldName)}"` : '';
   const typeAttr =
     annot.fieldType !== undefined ? ` data-field-type="${escapeAttr(annot.fieldType)}"` : '';
-  const label = fieldAccessibleLabel(annot);
+  const { text: label, inferred: labelInferred } = resolveFieldLabel(annot);
+  const a11yAttr = labelInferred ? ' data-a11y-source="inferred"' : '';
   const rawValue = annot.fieldValue ?? '';
   const extraStyles: string[] = [box];
   const borderCol = safePaintColor(annot.borderColor);
@@ -728,7 +781,7 @@ function renderEditableWidget(annot: PdfAnnotation): string {
     const checked = rawValue !== '' && rawValue.toLowerCase() !== 'off';
     const onValue = annot.onValue ?? (annot.fieldType === 'checkbox' ? 'Yes' : 'On');
     const glyph = checked ? (annot.fieldType === 'radio' ? '●' : '✓') : '';
-    return `<button type="button" role="${annot.fieldType}" aria-checked="${checked ? 'true' : 'false'}" aria-label="${escapeAttr(label)}" class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-annot-checkbox odv-pdf-field-control" data-field-editable="true"${keyAttr}${nameAttr}${typeAttr} data-field-on-value="${escapeAttr(onValue)}" data-field-checked="${checked ? 'true' : 'false'}" style="${escapeAttr(widgetStyle)}">${glyph}</button>`;
+    return `<button type="button" role="${annot.fieldType}" aria-checked="${checked ? 'true' : 'false'}" aria-label="${escapeAttr(label)}"${a11yAttr} class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-annot-checkbox odv-pdf-field-control" data-field-editable="true"${keyAttr}${nameAttr}${typeAttr} data-field-on-value="${escapeAttr(onValue)}" data-field-checked="${checked ? 'true' : 'false'}" style="${escapeAttr(widgetStyle)}">${glyph}</button>`;
   }
 
   if (annot.comb === true && annot.maxLen !== undefined && annot.maxLen > 0) {
@@ -738,7 +791,7 @@ function renderEditableWidget(annot: PdfAnnotation): string {
       return `<span class="odv-pdf-comb-cell" aria-hidden="true">${escapeHtml(ch)}</span>`;
     }).join('');
     const combStyle = `${widgetStyle} grid-template-columns: repeat(${annot.maxLen}, minmax(0, 1fr));`;
-    return `<div class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-annot-comb odv-pdf-field-control" data-field-editable="true" data-field-comb="true" data-field-maxlen="${annot.maxLen}"${keyAttr}${nameAttr}${typeAttr} style="${escapeAttr(combStyle)}">${cells}<input type="text" class="odv-pdf-comb-input" value="${escapeAttr(rawValue)}" maxlength="${annot.maxLen}" aria-label="${escapeAttr(label)}" autocomplete="off" spellcheck="false" /></div>`;
+    return `<div class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-annot-comb odv-pdf-field-control" data-field-editable="true" data-field-comb="true" data-field-maxlen="${annot.maxLen}"${a11yAttr}${keyAttr}${nameAttr}${typeAttr} style="${escapeAttr(combStyle)}">${cells}<input type="text" class="odv-pdf-comb-input" value="${escapeAttr(rawValue)}" maxlength="${annot.maxLen}" aria-label="${escapeAttr(label)}" autocomplete="off" spellcheck="false" /></div>`;
   }
 
   if (annot.fieldType === 'choice') {
@@ -753,17 +806,17 @@ function renderEditableWidget(annot: PdfAnnotation): string {
         ? [`<option value="${escapeAttr(rawValue)}" selected>${escapeHtml(rawValue)}</option>`]
         : []),
     ].join('');
-    return `<select class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-field-control odv-pdf-field-select" data-field-editable="true"${keyAttr}${nameAttr}${typeAttr} aria-label="${escapeAttr(label)}" style="${escapeAttr(widgetStyle)}">${optHtml}</select>`;
+    return `<select class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-field-control odv-pdf-field-select" data-field-editable="true"${keyAttr}${nameAttr}${typeAttr} aria-label="${escapeAttr(label)}"${a11yAttr} style="${escapeAttr(widgetStyle)}">${optHtml}</select>`;
   }
 
   const maxLenAttr =
     annot.maxLen !== undefined && annot.maxLen > 0 ? ` maxlength="${annot.maxLen}"` : '';
   if (annot.multiline === true) {
-    return `<textarea class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-annot-multiline odv-pdf-field-control odv-pdf-field-textarea" data-field-editable="true"${keyAttr}${nameAttr}${typeAttr}${maxLenAttr} aria-label="${escapeAttr(label)}" style="${escapeAttr(widgetStyle)}">${escapeHtml(rawValue.replace(/\r\n?/g, '\n'))}</textarea>`;
+    return `<textarea class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-annot-multiline odv-pdf-field-control odv-pdf-field-textarea" data-field-editable="true"${keyAttr}${nameAttr}${typeAttr}${maxLenAttr} aria-label="${escapeAttr(label)}"${a11yAttr} style="${escapeAttr(widgetStyle)}">${escapeHtml(rawValue.replace(/\r\n?/g, '\n'))}</textarea>`;
   }
   const inputType = annot.password === true ? 'password' : 'text';
   const passwordAttr = annot.password === true ? ' data-field-password="true"' : '';
-  return `<input type="${inputType}" class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-field-control odv-pdf-field-input" data-field-editable="true"${keyAttr}${nameAttr}${typeAttr}${passwordAttr}${maxLenAttr} value="${escapeAttr(rawValue)}" aria-label="${escapeAttr(label)}" autocomplete="off" style="${escapeAttr(widgetStyle)}" />`;
+  return `<input type="${inputType}" class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-field-control odv-pdf-field-input" data-field-editable="true"${keyAttr}${nameAttr}${typeAttr}${passwordAttr}${maxLenAttr} value="${escapeAttr(rawValue)}" aria-label="${escapeAttr(label)}"${a11yAttr} autocomplete="off" style="${escapeAttr(widgetStyle)}" />`;
 }
 
 function renderAnnotation(annot: PdfAnnotation): string {
@@ -878,13 +931,38 @@ function pdfPageAriaLabel(page: PdfPage, totalPages: number): string {
   return numeric;
 }
 
-function pageSectionOpen(page: PdfPage, totalPages: number): string {
+/** Document-level provenance (`struct-tree`, `hybrid`, `inferred`) for pages; empty when no inference ran. */
+function a11ySourceAttr(doc: PdfDocumentIR): string {
+  return doc.a11yInference !== undefined
+    ? ` data-a11y-source="${escapeAttr(doc.a11yInference.source)}"`
+    : '';
+}
+
+function pageSectionOpen(page: PdfPage, totalPages: number, extraAttrs: string): string {
   const labelAttr =
     page.label !== undefined && page.label !== ''
       ? ` data-page-label="${escapeAttr(page.label)}"`
       : '';
   const ariaLabel = escapeAttr(pdfPageAriaLabel(page, totalPages));
-  return `<section class="odv-page odv-pdf-page" id="odv-pdf-page-${page.pageNumber}" data-page="${page.pageNumber}" data-page-number="${page.pageNumber}"${labelAttr} aria-label="${ariaLabel}" style="width: ${pt(page.widthPt)}; height: ${pt(page.heightPt)};">`;
+  return `<section class="odv-page odv-pdf-page" id="odv-pdf-page-${page.pageNumber}" data-page="${page.pageNumber}" data-page-number="${page.pageNumber}"${labelAttr}${extraAttrs} aria-label="${ariaLabel}" style="width: ${pt(page.widthPt)}; height: ${pt(page.heightPt)};">`;
+}
+
+function figureCaptionText(fig: PdfInferredFigure): string {
+  const caption = fig.caption?.trim();
+  return caption !== undefined && caption !== '' ? caption : fig.summary;
+}
+
+/**
+ * Pages mode: zero-ink, non-pointer-blocking figure landmarks over the inferred graphic region.
+ * Painted pixels are unchanged (see `.odv-pdf-inferred-figure`); assistive tech gets a named figure.
+ */
+function renderPagesFigureLandmarks(page: PdfPage): string {
+  return (page.inferredFigures ?? [])
+    .map(
+      (fig) =>
+        `<figure class="odv-pdf-inferred-figure" role="figure" aria-label="${escapeAttr(fig.summary)}" data-a11y-source="inferred" data-figure-kind="${escapeAttr(fig.kind)}" style="${escapeAttr(rectBoxStyle(fig.rect))}"><figcaption class="odv-sr-only">${escapeHtml(figureCaptionText(fig))}</figcaption></figure>`,
+    )
+    .join('');
 }
 
 function renderFixedPage(
@@ -895,11 +973,12 @@ function renderFixedPage(
   visibility: ReadonlyMap<string, boolean>,
 ): string {
   return (
-    pageSectionOpen(page, doc.pages.length) +
+    pageSectionOpen(page, doc.pages.length, a11ySourceAttr(doc)) +
     renderGraphicsLayers(page, assetUrls, visibility) +
     renderAnnotsLayer(page) +
     renderTextLayer(page, options, doc, visibility) +
     renderFormLayer(page) +
+    renderPagesFigureLandmarks(page) +
     '</section>'
   );
 }
@@ -1050,6 +1129,63 @@ function normalizeReflowBlocks(
   });
 }
 
+function renderReflowFigure(fig: PdfInferredFigure): string {
+  return `<figure class="odv-pdf-reflow-figure" data-a11y-source="inferred" data-figure-kind="${escapeAttr(fig.kind)}"><figcaption>${escapeHtml(fig.summary)}</figcaption></figure>`;
+}
+
+/** Reader mode: inferred figures with a fixed `blockIndex`, inserted at that slot in the block stream. */
+function renderReflowFiguresAt(page: PdfPage, blockIndex: number): string {
+  return (page.inferredFigures ?? [])
+    .filter((fig) => fig.blockIndex === blockIndex)
+    .map(renderReflowFigure)
+    .join('');
+}
+
+/** Reader mode: figures without `blockIndex` still render after the page body. */
+function renderReflowFiguresTrailing(page: PdfPage): string {
+  return (page.inferredFigures ?? [])
+    .filter((fig) => fig.blockIndex === undefined)
+    .map(renderReflowFigure)
+    .join('');
+}
+
+/** Reader mode: all inferred figures (legacy path when blocks are empty). */
+function renderReflowFigures(page: PdfPage): string {
+  return (page.inferredFigures ?? []).map(renderReflowFigure).join('');
+}
+
+/**
+ * Renders reflow blocks, grouping each run of inferred `Code` paragraphs into one `<pre>` block.
+ * Non-code runs go through the shared `renderBlocks` so lists, headings and tables are unchanged.
+ */
+function renderReflowBlocks(blocks: readonly BlockNode[], ctx: RenderContext): string {
+  const parts: string[] = [];
+  let pending: BlockNode[] = [];
+  let codeRun: ParagraphBlock[] = [];
+  for (const block of blocks) {
+    if (isInferredCodeParagraph(block)) {
+      if (pending.length > 0) {
+        parts.push(renderBlocks(pending, ctx));
+        pending = [];
+      }
+      codeRun.push(block);
+      continue;
+    }
+    if (codeRun.length > 0) {
+      parts.push(renderInferredCodeBlock(codeRun));
+      codeRun = [];
+    }
+    pending.push(block);
+  }
+  if (codeRun.length > 0) {
+    parts.push(renderInferredCodeBlock(codeRun));
+  }
+  if (pending.length > 0) {
+    parts.push(renderBlocks(pending, ctx));
+  }
+  return parts.join('');
+}
+
 function renderReflowPage(
   page: PdfPage,
   doc: PdfDocumentIR,
@@ -1063,12 +1199,21 @@ function renderReflowPage(
   let inner: string;
   if (page.blocks.length > 0) {
     const blocks = normalizeReflowBlocks(page.blocks, fontScale, !isDarkTheme(theme));
-    inner = renderBlocks(blocks, ctx) + renderReflowImages(page, assetUrls, visibility);
+    const interleaved: string[] = [];
+    for (let i = 0; i < blocks.length; i += 1) {
+      interleaved.push(renderReflowFiguresAt(page, i));
+      interleaved.push(renderReflowBlocks([blocks[i]!], ctx));
+    }
+    interleaved.push(renderReflowFiguresAt(page, blocks.length));
+    inner =
+      interleaved.join('') +
+      renderReflowImages(page, assetUrls, visibility) +
+      renderReflowFiguresTrailing(page);
   } else {
-    inner = renderReflowFallback(page, assetUrls, visibility);
+    inner = renderReflowFallback(page, assetUrls, visibility) + renderReflowFigures(page);
   }
   const ariaLabel = escapeAttr(pdfPageAriaLabel(page, doc.pages.length));
-  return `<section class="odv-pdf-reflow-page" id="odv-pdf-page-${page.pageNumber}" data-page="${page.pageNumber}" aria-label="${ariaLabel}">${inner}</section>`;
+  return `<section class="odv-pdf-reflow-page" id="odv-pdf-page-${page.pageNumber}" data-page="${page.pageNumber}"${a11ySourceAttr(doc)} aria-label="${ariaLabel}">${inner}</section>`;
 }
 
 const PT_TO_PX = 96 / 72;

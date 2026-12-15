@@ -899,6 +899,34 @@ export interface PdfAnnotation {
   readonly onValue?: string;
   /** Selectable option labels from `/Opt` for `/FT /Ch` choice fields. */
   readonly options?: readonly string[];
+  /** Author `/TU` tooltip/accessible name (inherited from `/Parent` per ISO 32000-1 §12.7.3.1). */
+  readonly tuLabel?: string;
+  /** Spatially inferred accessible label when author `/TU` (`contents`) is absent. */
+  readonly inferredLabel?: string;
+}
+
+export interface PdfInferredFigure {
+  readonly id: string;
+  readonly kind: 'chart' | 'diagram' | 'figure';
+  readonly rect: PdfRect;
+  readonly caption?: string;
+  /** Explicitly prefixed inferential description for assistive technology (e.g. "Inferred bar chart: ..."). */
+  readonly summary: string;
+  /** Reading-order slot in `PdfPage.blocks` when the figure belongs inline (Reader mode). */
+  readonly blockIndex?: number;
+}
+
+export interface PdfA11yInferenceSummary {
+  readonly source: 'struct-tree' | 'inferred' | 'hybrid';
+  readonly multiColumnPages: number;
+  readonly artifactsFiltered: number;
+  readonly headingsInferred?: number;
+  readonly tablesInferred?: number;
+  readonly footnotesInferred?: number;
+  readonly listsInferred: number;
+  readonly codeBlocksInferred: number;
+  readonly formLabelsInferred: number;
+  readonly figuresInferred: number;
 }
 
 export interface PdfOutlineItem {
@@ -951,12 +979,18 @@ export interface PdfPage {
   readonly userUnit: number;
   readonly label?: string;
   readonly transition?: string;
+  /** ISO 32000-1 §12.5.2 `/Tabs` annotation focus traversal order for this page. */
+  readonly tabOrder?: 'R' | 'C' | 'S' | 'A' | 'W';
   readonly textSpans: readonly PdfTextSpan[];
   readonly paths: readonly PdfPathOp[];
   readonly images: readonly PdfImagePlacement[];
   readonly annotations: readonly PdfAnnotation[];
   /** Reading-order paragraphs reconstructed from `textSpans` (reflow, search, export). */
   readonly blocks: readonly BlockNode[];
+  readonly inferredFigures?: readonly PdfInferredFigure[];
+  readonly inferredArtifactCount?: number;
+  /** Unified reading-order indices into `textSpans` produced by `@office-document-viewer/pdf-a11y`. */
+  readonly spanOrder?: readonly number[];
 }
 
 /** Fixed-layout PDF document (ISO 32000-1 / 32000-2). */
@@ -972,6 +1006,7 @@ export interface PdfDocumentIR extends BaseDocumentIR {
   readonly encryption?: PdfEncryptionInfo;
   readonly ocgs?: readonly PdfOcgEntry[];
   readonly signatures?: readonly PdfSignatureInfo[];
+  readonly a11yInference?: PdfA11yInferenceSummary;
 }
 
 export type OfficeDocumentIR = FlowDocumentIR | PresentationIR | PdfDocumentIR;

@@ -47,7 +47,7 @@ jobs:
         env:
           VITE_BASE_PATH: /office-document-viewer/
         run: |
-          pnpm --filter @office-document-viewer/core --filter @office-document-viewer/paginator --filter @office-document-viewer/renderer --filter @office-document-viewer/wasm-crypto --filter @office-document-viewer/wasm-media --filter @office-document-viewer/wasm-shaper --workspace-concurrency=4 build
+          pnpm --filter @office-document-viewer/pdf-a11y --filter @office-document-viewer/core --filter @office-document-viewer/paginator --filter @office-document-viewer/renderer --filter @office-document-viewer/wasm-crypto --filter @office-document-viewer/wasm-media --filter @office-document-viewer/wasm-shaper --workspace-concurrency=4 build
           pnpm --filter @office-document-viewer/viewer build
           touch apps/viewer/dist/.nojekyll
 

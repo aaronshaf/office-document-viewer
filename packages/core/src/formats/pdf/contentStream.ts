@@ -8,6 +8,7 @@ import { CMYK, GRAY, PATTERN, RGB, resolveColorSpace, rgbToHex, type ColorSpace 
 import { fallbackFont, resolveFont, type PdfFont } from './fonts.js';
 import { extractImage } from './images.js';
 import {
+  decodePdfTextString,
   indexOfBytes,
   isDict,
   isKeyword,
@@ -43,6 +44,12 @@ export interface InternalSpan {
   readonly hidden: boolean;
   /** Letter-spacing (em) detected inside the span's `TJ` (tracked headings); lets line assembly keep tracked fragments together. */
   readonly trackEm?: number;
+  /** ISO 32000-1 §14.8.2.2 `/Artifact` marked content (authoritative decoration). */
+  readonly isArtifact?: boolean;
+  /** ISO 32000-1 §14.9.4 replacement text from `BDC` properties. */
+  readonly actualText?: string;
+  /** ISO 32000-1 §14.9.3 alternate description from `BDC` properties. */
+  readonly altText?: string;
 }
 
 export interface InterpretedPage {
@@ -137,6 +144,9 @@ interface MarkedEntry {
   readonly ocId?: string;
   readonly hidden: boolean;
   readonly mcid?: number;
+  readonly isArtifact?: boolean;
+  readonly actualText?: string;
+  readonly altText?: string;
 }
 
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
@@ -302,13 +312,32 @@ export class ContentInterpreter {
     return id === undefined ? { hidden } : { id, hidden };
   }
 
-  private currentMcid(): { mcid?: number; tag?: string } {
+  private currentMcid(): { mcid?: number; tag?: string; isArtifact?: boolean; actualText?: string; altText?: string } {
+    let mcid: number | undefined;
+    let tag: string | undefined;
+    let isArtifact = false;
+    let actualText: string | undefined;
+    let altText: string | undefined;
     for (let i = this.marked.length - 1; i >= 0; i -= 1) {
       const m = this.marked[i] as MarkedEntry;
-      if (m.mcid !== undefined) return { mcid: m.mcid, tag: m.tag };
+      if (m.isArtifact === true || m.tag === 'Artifact') isArtifact = true;
+      if (actualText === undefined && m.actualText !== undefined) actualText = m.actualText;
+      if (altText === undefined && m.altText !== undefined) altText = m.altText;
+      if (mcid === undefined && m.mcid !== undefined) {
+        mcid = m.mcid;
+        tag = m.tag;
+      }
     }
-    const last = this.marked[this.marked.length - 1];
-    return last === undefined ? {} : { tag: last.tag };
+    if (tag === undefined && this.marked.length > 0) {
+      tag = this.marked[this.marked.length - 1]!.tag;
+    }
+    const out: { mcid?: number; tag?: string; isArtifact?: boolean; actualText?: string; altText?: string } = {};
+    if (mcid !== undefined) out.mcid = mcid;
+    if (tag !== undefined) out.tag = tag;
+    if (isArtifact) out.isArtifact = true;
+    if (actualText !== undefined) out.actualText = actualText;
+    if (altText !== undefined) out.altText = altText;
+    return out;
   }
 
   private resource(resources: PdfDict | undefined, category: string, key: string): PdfObj | undefined {
@@ -524,7 +553,12 @@ export class ContentInterpreter {
       // marked content
       case 'BMC': {
         const tag = ops[ops.length - 1];
-        this.marked.push({ tag: isName(tag) ? tag.v : '', hidden: false });
+        const name = isName(tag) ? tag.v : '';
+        this.marked.push({
+          tag: name,
+          hidden: false,
+          ...(name === 'Artifact' ? { isArtifact: true } : {}),
+        });
         return;
       }
       case 'BDC': {
@@ -545,19 +579,32 @@ export class ContentInterpreter {
     if (isName(props)) raw = this.resource(resources, 'Properties', props.v);
     const dict = reader.dict(raw);
     let mcid: number | undefined;
+    let actualText: string | undefined;
+    let altText: string | undefined;
     if (dict !== undefined) {
       const m = reader.num(dict.m.get('MCID'));
       if (m !== undefined) {
         mcid = Math.trunc(m);
         this.out.mcids.add(mcid);
       }
+      const at = reader.str(dict.m.get('ActualText'));
+      if (at !== undefined) actualText = decodePdfTextString(at);
+      const alt = reader.str(dict.m.get('Alt'));
+      if (alt !== undefined) altText = decodePdfTextString(alt);
     }
     if (tag === 'OC') {
       const r = this.shared.ocg.evaluate(raw);
       this.marked.push({ tag, hidden: !r.visible, ...(r.id !== undefined ? { ocId: r.id } : {}) });
       return;
     }
-    this.marked.push({ tag, hidden: false, ...(mcid !== undefined ? { mcid } : {}) });
+    this.marked.push({
+      tag,
+      hidden: false,
+      ...(mcid !== undefined ? { mcid } : {}),
+      ...(tag === 'Artifact' ? { isArtifact: true } : {}),
+      ...(actualText !== undefined ? { actualText } : {}),
+      ...(altText !== undefined ? { altText } : {}),
+    });
   }
 
   private applyExtGState(d: PdfDict | undefined): void {
@@ -1023,6 +1070,9 @@ export class ContentInterpreter {
       ...(trackEm >= 0.1 ? { trackEm } : {}),
       ...(mc.mcid !== undefined ? { mcid: mc.mcid } : {}),
       ...(mc.tag !== undefined ? { tag: mc.tag } : {}),
+      ...(mc.isArtifact === true ? { isArtifact: true } : {}),
+      ...(mc.actualText !== undefined ? { actualText: mc.actualText } : {}),
+      ...(mc.altText !== undefined ? { altText: mc.altText } : {}),
     });
   }
 
