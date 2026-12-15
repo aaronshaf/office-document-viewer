@@ -12,6 +12,7 @@
     {"id":"tab-bar-skipped","input":{"tabVal":"bar"},"expected":{"skipped":true}},
     {"id":"tab-leader-middleDot-valid","input":{"tabLeader":"middleDot"},"expected":{"valid":true}},
     {"id":"tab-leader-wave-invalid","input":{"tabLeader":"wave"},"expected":{"valid":false}},
-    {"id":"wml-clear-omitted-none","input":{"wmlClear":null},"expected":{"clear":"none"}}
+    {"id":"wml-clear-omitted-none","input":{"wmlClear":null},"expected":{"clear":"none"}},
+    {"id":"tab-hanging-indent-hits-left-stop","input":{"custom":[9072],"defaultStep":720,"leftTwips":1134,"hangingTwips":425,"currentX":709},"expected":{"nextX":1134}}
   ]
 }

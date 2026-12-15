@@ -182,6 +182,54 @@ function columnLayout(setup: PageSetup, contentBox: ContentBox): ColumnLayout {
   };
 }
 
+/**
+ * Usable scaled flow height on a page. In N>1 column sections, footnotes reserve space only in
+ * column 1 (ECMA-376 §17.11.12); columns 2..N still use the full margin-box height, so the
+ * scaled `used` budget gains back (fnUsed * (cols - 1)) / cols of the page height.
+ */
+function multiColumnFlowBudgetPt(contentH: number, fnUsed: number, cols: number): number {
+  if (cols <= 1 || fnUsed <= 0) return contentH;
+  return contentH + (fnUsed * (cols - 1)) / cols;
+}
+
+function measureSliceFlowHeightPt(
+  slice: PaginatedSectionSlice,
+  measure: MeasureAdapter,
+  doc: FlowDocumentIR,
+): number {
+  const contentBox = computeContentBox(slice.pageSetup);
+  const layout = columnLayout(slice.pageSetup, contentBox);
+  const ctx = buildLineHeightCtx(slice.pageSetup, doc, false);
+  let prevPara: ParagraphBlock | null = null;
+  let used = 0;
+  for (const b of slice.blocks) {
+    let bh =
+      b.kind === 'pageBreak'
+        ? 0
+        : sane(
+            measure.measureBlockHeightPt(
+              b,
+              b.kind === 'paragraph' ? layout.colWidth : layout.contentW,
+              ctx,
+            ),
+          );
+    if (b.kind === 'paragraph' && layout.cols > 1) bh *= layout.verticalScale;
+    if (b.kind === 'paragraph') {
+      bh = Math.max(
+        0,
+        bh -
+          adjacentParagraphSpacingReductionPt(prevPara, b) *
+            (layout.cols > 1 ? layout.verticalScale : 1),
+      );
+      prevPara = b;
+    } else {
+      prevPara = null;
+    }
+    used += bh;
+  }
+  return used;
+}
+
 interface ContinuationState {
   readonly pageNumber: number;
   readonly sectionId: string;
@@ -585,6 +633,7 @@ function paginateSection(
   const contentBox = computeContentBox(section.pageSetup);
   const { heightPt: contentH } = contentBox;
   const layout = columnLayout(section.pageSetup, contentBox);
+  const flowBudgetPt = (): number => multiColumnFlowBudgetPt(contentH, fnUsed, layout.cols);
   if (continuation === null && section.pageSetup.pageNumberStart !== undefined) {
     numbering.next = section.pageSetup.pageNumberStart;
   }
@@ -633,7 +682,6 @@ function paginateSection(
 
   let blocks: BlockNode[] = [];
   let used = continuation?.used ?? 0;
-  let precedingSlicesHeightPt = continuation?.used ?? 0;
   let fnUsed = continuation?.fnUsed ?? 0;
   let fnIds: string[] = continuation ? [...continuation.fnIds] : [];
   let fnSlicesMap = new Map<string, readonly BlockNode[]>();
@@ -680,7 +728,7 @@ function paginateSection(
     let emittedContinued = fnContinuedSet;
 
     if (
-      used + fnUsed > contentH &&
+      used + fnUsed > flowBudgetPt() &&
       fnIds.length > 0 &&
       continuationPages < MAX_FOOTNOTE_CONTINUATION_PAGES
     ) {
@@ -773,7 +821,14 @@ function paginateSection(
             fnLineHeightCtx,
           );
         }
-        const remainingColH = Math.max(MIN_CONTENT_HEIGHT_PT, contentH - precedingSlicesHeightPt);
+        let bandTopOffsetPt = 0;
+        for (let si = 0; si < mergedSlices.length - 1; si++) {
+          const prior = mergedSlices[si]!;
+          if (Math.max(1, Math.floor(prior.pageSetup.columns)) === 1) {
+            bandTopOffsetPt += measureSliceFlowHeightPt(prior, measure, doc);
+          }
+        }
+        const remainingColH = Math.max(MIN_CONTENT_HEIGHT_PT, contentH - bandTopOffsetPt);
         const col1Budget = Math.max(0, remainingColH - rawColFnH);
         let col1Used = 0;
         let colPrevPara: ParagraphBlock | null = null;
@@ -786,7 +841,11 @@ function paginateSection(
               ? 0
               : sane(measure.measureBlockHeightPt(b, layout.colWidth, fnLineHeightCtx));
           if (b.kind === 'paragraph') {
-            bh = Math.max(0, bh - adjacentParagraphSpacingReductionPt(colPrevPara, b));
+            let red = adjacentParagraphSpacingReductionPt(colPrevPara, b);
+            if (i === 0 && bandTopOffsetPt > 0) {
+              red += topOfPageSpaceBeforeReductionPt(b, true);
+            }
+            bh = Math.max(0, bh - red);
             colPrevPara = b;
           } else {
             colPrevPara = null;
@@ -816,10 +875,32 @@ function paginateSection(
           }
         }
         if (splitIdx > 0 && splitIdx < lastSlice.blocks.length) {
-          mergedSlices[lastIdx] = {
-            ...lastSlice,
-            columnFootnoteSplitIndex: splitIdx,
-          };
+          let restStart = splitIdx;
+          while (restStart < lastSlice.blocks.length) {
+            const tail = lastSlice.blocks[restStart]!;
+            if (
+              tail.kind === 'paragraph' &&
+              isOverflowAbsorbableEmptyParagraph(tail)
+            ) {
+              restStart++;
+              continue;
+            }
+            break;
+          }
+          const trimmedBlocks =
+            restStart > splitIdx
+              ? [
+                  ...lastSlice.blocks.slice(0, splitIdx),
+                  ...lastSlice.blocks.slice(restStart),
+                ]
+              : lastSlice.blocks;
+          if (splitIdx < trimmedBlocks.length) {
+            mergedSlices[lastIdx] = {
+              ...lastSlice,
+              blocks: trimmedBlocks,
+              columnFootnoteSplitIndex: splitIdx,
+            };
+          }
         }
       }
     }
@@ -858,7 +939,6 @@ function paginateSection(
     mergedSlices = [];
     blocks = [];
     used = 0;
-    precedingSlicesHeightPt = 0;
     fnUsed = 0;
     fnIds = [];
     fnSlicesMap = new Map();
@@ -898,6 +978,12 @@ function paginateSection(
     return { ids, height };
   };
 
+  const atColumnFlowTop = (block: BlockNode): boolean =>
+    layout.cols > 1 &&
+    blocks.length === 0 &&
+    pageBlocks.length > 0 &&
+    block.kind === 'paragraph';
+
   const spacingReduction = (
     block: BlockNode,
     prev: ParagraphBlock | null,
@@ -905,6 +991,9 @@ function paginateSection(
     suppressTop: boolean,
   ): number => {
     if (block.kind !== 'paragraph') return 0;
+    if (atColumnFlowTop(block)) {
+      return topOfPageSpaceBeforeReductionPt(block, true) * layout.verticalScale;
+    }
     const red =
       atTop && out.length === 0 && continuation === null
         ? (block.style.spaceBeforePt ?? 0)
@@ -938,7 +1027,7 @@ function paginateSection(
     if (pending) flush('explicit');
     let h = Math.max(0, rawH - blockReduction(block, prevPara));
     let fresh = freshFootnotes(refs, new Set(fnIds));
-    if (pageHasBlocks() && used + fnUsed + h + fresh.height > contentH) {
+    if (pageHasBlocks() && used + fnUsed + h + fresh.height > flowBudgetPt()) {
       flush('overflow');
       h = Math.max(0, rawH - blockReduction(block, prevPara));
       fresh = freshFootnotes(refs, new Set(fnIds));
@@ -950,7 +1039,7 @@ function paginateSection(
     const refs: string[] = [];
     collectBlockFootnotes(paragraph, refs);
     const fresh = freshFootnotes(refs, new Set(fnIds));
-    return used + fnUsed + h + fresh.height <= contentH;
+    return used + fnUsed + h + fresh.height <= flowBudgetPt();
   };
 
   const commitParagraph = (paragraph: ParagraphBlock, h: number): void => {
@@ -1000,7 +1089,7 @@ function paginateSection(
         buildLineHeightCtx(section.pageSetup, doc, !pageHasBlocks()),
       );
       const spaceBefore = effectiveLeadingPt(work, prevPara);
-      const remainingForLines = contentH - used - fnUsed - spaceBefore;
+      const remainingForLines = flowBudgetPt() - used - fnUsed - spaceBefore;
       const scaledLineHeights = lineHeights.map((lh) => lh * layout.verticalScale);
       const k = planParagraphSplit(scaledLineHeights, remainingForLines, work.pagination);
 
@@ -1090,7 +1179,7 @@ function paginateSection(
         addRefs(rowRefs[headerCount + r]!, dry);
         const sepExtra = footnoteSeparatorOverhead(known.size + sliceIds.length, dry.ids.length);
         const h = sliceH + rowH[headerCount + r]!;
-        if (used + fnUsed + h + sliceFnH + dry.height + sepExtra > contentH) break;
+        if (used + fnUsed + h + sliceFnH + dry.height + sepExtra > flowBudgetPt()) break;
         sliceH = h;
         sliceFnH += dry.height + sepExtra;
         sliceIds.push(...dry.ids);
@@ -1209,7 +1298,12 @@ function paginateSection(
         });
         const onFresh = freshH + freshFootnotes(refs, new Set()).height;
         const here = hereH + freshFootnotes(refs, new Set(fnIds)).height;
-        if (onFresh <= contentH && pageHasBlocks() && !pending && used + fnUsed + here > contentH) {
+        if (
+          onFresh <= flowBudgetPt() &&
+          pageHasBlocks() &&
+          !pending &&
+          used + fnUsed + here > flowBudgetPt()
+        ) {
           flush('overflow');
         }
       }

@@ -87,7 +87,9 @@ function headerFooterHasVisibleContent(blocks: readonly BlockNode[]): boolean {
 function headerFooterParagraphSimple(block: Extract<BlockNode, { kind: 'paragraph' }>): 'empty' | 'simple' | 'complex' {
   let hasContent = false;
   for (const child of block.children) {
-    if (child.kind === 'image' || child.kind === 'chart') {
+    // ODF 1.3 §19.6 / ECMA-376 §20.4.2.3: floating anchored images (layout !== undefined) take
+    // zero flow height inside the header/footer band; only inline images or charts grow it.
+    if ((child.kind === 'image' && child.layout === undefined) || child.kind === 'chart') {
       return 'complex';
     }
     if (child.kind === 'text') {
@@ -99,6 +101,64 @@ function headerFooterParagraphSimple(block: Extract<BlockNode, { kind: 'paragrap
     }
   }
   return hasContent ? 'simple' : 'empty';
+}
+
+function estimateHeaderFooterParagraphHeightPt(
+  block: Extract<BlockNode, { kind: 'paragraph' }>,
+  defaultFontPt: number,
+): number {
+  let maxFont: number | undefined;
+  for (const child of block.children) {
+    if ((child.kind === 'text' || child.kind === 'field') && child.style.fontSizePt !== undefined) {
+      maxFont = maxFont === undefined ? child.style.fontSizePt : Math.max(maxFont, child.style.fontSizePt);
+    }
+  }
+  const fontPt = maxFont ?? block.style.emptyLineFontSizePt ?? defaultFontPt;
+  const lineH =
+    block.style.lineHeightRule === 'exact' && block.style.lineHeightPt !== undefined
+      ? block.style.lineHeightPt
+      : fontPt * 1.15 * (block.style.lineHeight ?? 1);
+  return (block.style.spaceBeforePt ?? 0) + lineH + (block.style.spaceAfterPt ?? 0);
+}
+
+function estimateCompactHeaderFooterHeightPt(
+  blocks: readonly BlockNode[] | undefined,
+  defaultFontPt: number,
+): number {
+  if (blocks === undefined || blocks.length === 0) return 0;
+  // ECMA-376 §17.4.38: a header/footer ending with a table must be followed by a trailing empty
+  // paragraph marker, which contributes no visual overflow push after the table.
+  let end = blocks.length;
+  if (
+    end > 1 &&
+    blocks[end - 2]!.kind === 'table' &&
+    blocks[end - 1]!.kind === 'paragraph' &&
+    headerFooterParagraphSimple(blocks[end - 1]! as Extract<BlockNode, { kind: 'paragraph' }>) === 'empty'
+  ) {
+    end -= 1;
+  }
+  let total = 0;
+  for (let i = 0; i < end; i += 1) {
+    const block = blocks[i]!;
+    if (block.kind === 'paragraph') {
+      total += estimateHeaderFooterParagraphHeightPt(block, defaultFontPt);
+    } else if (block.kind === 'table') {
+      for (const row of block.rows) {
+        let rowH = row.heightPt ?? 0;
+        for (const cell of row.cells) {
+          let cellH = (cell.paddingPt?.top ?? 0) + (cell.paddingPt?.bottom ?? 0);
+          for (const cb of cell.blocks) {
+            if (cb.kind === 'paragraph') {
+              cellH += estimateHeaderFooterParagraphHeightPt(cb, defaultFontPt);
+            }
+          }
+          rowH = Math.max(rowH, cellH);
+        }
+        total += rowH;
+      }
+    }
+  }
+  return total;
 }
 
 /**
@@ -632,7 +692,41 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
           page.pageSetup.marginsPt.bottom - page.pageSetup.footerDistancePt,
         );
 
-      const pageBoxStyle = sectionPageBoxStyle('paginated', page.pageSetup, ctx);
+      // ECMA-376 Part 1 §17.6.11 (`wml-sections-pages.json`): compact DOCX headers/footers live
+      // inside the margin band when they fit, and push the body margin inward when actual header
+      // or footer height exceeds `margin - edgeDistance` (ODF already folds this into marginsPt).
+      let effectivePageSetup = page.pageSetup;
+      if (doc.source.format === 'docx') {
+        const defaultHfFontPt = 10;
+        let nextTop = page.pageSetup.marginsPt.top;
+        let nextBottom = page.pageSetup.marginsPt.bottom;
+        if (hdrBand) {
+          const estHdr = estimateCompactHeaderFooterHeightPt(headerBlocks, defaultHfFontPt);
+          const neededTop = page.pageSetup.headerDistancePt + estHdr;
+          if (neededTop > nextTop) {
+            nextTop = Math.round(neededTop * 100) / 100;
+          }
+        }
+        if (ftrBand) {
+          const estFtr = estimateCompactHeaderFooterHeightPt(footerBlocks, defaultHfFontPt);
+          const neededBottom = page.pageSetup.footerDistancePt + estFtr;
+          if (neededBottom > nextBottom) {
+            nextBottom = Math.round(neededBottom * 100) / 100;
+          }
+        }
+        if (nextTop !== page.pageSetup.marginsPt.top || nextBottom !== page.pageSetup.marginsPt.bottom) {
+          effectivePageSetup = {
+            ...page.pageSetup,
+            marginsPt: {
+              ...page.pageSetup.marginsPt,
+              top: nextTop,
+              bottom: nextBottom,
+            },
+          };
+        }
+      }
+
+      const pageBoxStyle = sectionPageBoxStyle('paginated', effectivePageSetup, ctx);
       const bodyAlignCss =
         page.pageSetup.verticalAlign === 'center'
           ? 'display: flex; flex-direction: column; justify-content: center; flex: 1 0 auto'

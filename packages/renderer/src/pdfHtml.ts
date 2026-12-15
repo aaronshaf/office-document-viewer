@@ -586,8 +586,15 @@ function renderTextSpan(
     decls.push(`opacity: ${opacity}`);
   }
   const rot = finiteNumber(span.rotationDeg);
-  if (rot !== undefined && rot !== 0) {
+  const hs = finiteNumber(span.horizontalScale);
+  const embeddedPdfFont =
+    span.fontFamily !== undefined && /^odv-pdf-(?:emb|sym)-/i.test(span.fontFamily.trim());
+  if (rot !== undefined && rot !== 0 && hs !== undefined && Math.abs(hs - 1) > 0.005) {
+    decls.push(`transform: rotate(${rot}deg) scaleX(${round2(hs)})`);
+  } else if (rot !== undefined && rot !== 0) {
     decls.push(`transform: rotate(${rot}deg)`);
+  } else if (hs !== undefined && Math.abs(hs - 1) > 0.005) {
+    decls.push(`transform: scaleX(${round2(hs)})`);
   }
   const rotatedClass = item.isRotated ? ' odv-pdf-span-rotated' : '';
   const dataAttrs = [
@@ -602,6 +609,8 @@ function renderTextSpan(
     ...(span.widthPt !== undefined && Number.isFinite(span.widthPt) && span.widthPt > 0
       ? [`data-pdf-target-w="${round2(span.widthPt)}"`]
       : []),
+    ...(hs !== undefined && Math.abs(hs - 1) > 0.005 ? [`data-pdf-sx="${round2(hs)}"`] : []),
+    ...(embeddedPdfFont ? ['data-pdf-embedded="1"'] : []),
     ...(rot !== undefined && rot !== 0 ? [`data-pdf-rot="${rot}"`] : []),
   ].join(' ');
   return `<span class="odv-pdf-span${rotatedClass}" ${dataAttrs} style="${escapeAttr(decls.join('; '))}">${escapeHtml(span.text)}</span>`;
@@ -1494,6 +1503,40 @@ function collectPdfPages(root: HTMLElement): HTMLElement[] {
  * Rotated stamps (`data-pdf-rot`) keep their `rotate(...)` transform and are not scaled.
  * Safe in non-DOM / jsdom environments where `getBoundingClientRect` returns 0.
  */
+function pdfStaticScaleTransform(el: HTMLElement): string {
+  const sx = el.dataset.pdfSx;
+  return sx !== undefined && sx !== '' ? `scaleX(${sx})` : '';
+}
+
+function embeddedPdfFontFaceLoaded(el: HTMLElement): boolean {
+  if (el.dataset.pdfEmbedded !== '1') {
+    return true;
+  }
+  if (typeof document === 'undefined' || document.fonts === undefined) {
+    return true;
+  }
+  const raw = el.style.fontFamily ?? '';
+  const first = raw.split(',')[0]?.trim() ?? '';
+  const family = first.replace(/^['"]|['"]$/g, '');
+  if (family === '') {
+    return false;
+  }
+  let sawFace = false;
+  for (const face of document.fonts) {
+    if (face.family !== family && face.family !== `"${family}"`) {
+      continue;
+    }
+    sawFace = true;
+    if (face.status === 'loaded') {
+      return true;
+    }
+    if (face.status === 'loading' || face.status === 'unloaded' || face.status === 'error') {
+      return false;
+    }
+  }
+  return !sawFace;
+}
+
 export function fitPdfTextLayerWidths(root: HTMLElement): void {
   if (root === undefined || root === null) {
     return;
@@ -1511,7 +1554,7 @@ export function fitPdfTextLayerWidths(root: HTMLElement): void {
         continue;
       }
       if (el.dataset.pdfScaled === '1') {
-        el.style.transform = '';
+        el.style.transform = pdfStaticScaleTransform(el);
         delete el.dataset.pdfScaled;
       }
     }
@@ -1519,6 +1562,9 @@ export function fitPdfTextLayerWidths(root: HTMLElement): void {
     const queued: Array<{ el: HTMLElement; transform: string }> = [];
     for (const el of spans) {
       if (el.dataset.pdfRot !== undefined && el.dataset.pdfRot !== '') {
+        continue;
+      }
+      if (!embeddedPdfFontFaceLoaded(el)) {
         continue;
       }
       const targetPt = Number(el.dataset.pdfTargetW);
@@ -1533,7 +1579,13 @@ export function fitPdfTextLayerWidths(root: HTMLElement): void {
       if (typeof el.getBoundingClientRect !== 'function') {
         continue;
       }
-      const naturalPx = el.getBoundingClientRect().width / pageScale;
+      const savedTransform = el.style.transform;
+      el.style.transform = '';
+      const rawNaturalPx = el.getBoundingClientRect().width / pageScale;
+      el.style.transform = savedTransform;
+      const fsPt = Number(el.dataset.pdfFs);
+      const padPx = fsPt > 0 && Number.isFinite(fsPt) ? fsPt * PT_TO_PX * 0.08 : 0;
+      const naturalPx = rawNaturalPx > padPx + 0.5 ? rawNaturalPx - padPx : rawNaturalPx;
       if (!(naturalPx > 0) || !Number.isFinite(naturalPx)) {
         continue;
       }

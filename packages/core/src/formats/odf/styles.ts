@@ -85,6 +85,10 @@ export interface GraphicLayer {
   readonly fillImageHeightRatio?: number;
   /** `draw:fill-image-ref-point` (`top-left` … `bottom-right`). */
   readonly fillImageRefPoint?: string;
+  /** `draw:fill-image-ref-point-x` as a 0..1 ratio of the filled area (ODF 1.3 §20.128). */
+  readonly fillImageRefPointXRatio?: number;
+  /** `draw:fill-image-ref-point-y` as a 0..1 ratio of the filled area (ODF 1.3 §20.129). */
+  readonly fillImageRefPointYRatio?: number;
   readonly fillOpacity?: number;
   readonly opacityName?: string;
   readonly stroke?: string;
@@ -108,6 +112,8 @@ export interface GraphicLayer {
   readonly runThrough?: 'foreground' | 'background';
   /** `style:horizontal-pos` (`left` / `center` / `right` / `from-left` / …). */
   readonly horizontalPos?: string;
+  /** Wrap clearance from `fo:margin-*` on graphic-properties, in pt (`max(left, right)`). */
+  readonly wrapDistancePt?: number;
 }
 
 export interface OdfGradientStop {
@@ -162,6 +168,8 @@ export interface OdfStyleProps {
   readonly listStyleName?: string;
   readonly masterPageName?: string;
   readonly tabStopDistancePt?: number;
+  /** `style:section-properties` / `fo:background-color` (ODF 1.3 §17.11). */
+  readonly sectionBackgroundColor?: string;
 }
 
 export interface OdfStyle extends OdfStyleProps {
@@ -249,7 +257,7 @@ function mergeCell(a: CellLayer, b: CellLayer): CellLayer {
   };
 }
 
-function mergeGraphic(a: GraphicLayer | undefined, b: GraphicLayer | undefined): GraphicLayer | undefined {
+export function mergeGraphic(a: GraphicLayer | undefined, b: GraphicLayer | undefined): GraphicLayer | undefined {
   if (a === undefined) return b;
   if (b === undefined) return a;
   return {
@@ -272,11 +280,13 @@ export function mergeProps(a: OdfStyleProps, b: OdfStyleProps): OdfStyleProps {
     b.masterPageName !== undefined ? (b.masterPageName === '' ? undefined : b.masterPageName) : a.masterPageName;
   const tabStopDistancePt = b.tabStopDistancePt ?? a.tabStopDistancePt;
   const graphic = mergeGraphic(a.graphic, b.graphic);
+  const sectionBackgroundColor = b.sectionBackgroundColor ?? a.sectionBackgroundColor;
   return {
     text: mergeText(a.text, b.text),
     para: mergePara(a.para, b.para),
     cell: mergeCell(a.cell, b.cell),
     ...(graphic !== undefined ? { graphic } : {}),
+    ...(sectionBackgroundColor !== undefined ? { sectionBackgroundColor } : {}),
     ...(columnWidthPt !== undefined ? { columnWidthPt } : {}),
     ...(rowHeightPt !== undefined ? { rowHeightPt } : {}),
     ...(minRowHeightPt !== undefined ? { minRowHeightPt } : {}),
@@ -732,6 +742,8 @@ function parseGraphicProps(el: XmlElement, themeColors: ReadonlyMap<string, stri
   const fillImageWidth = parseFillExtent(dr(el, 'fill-image-width'));
   const fillImageHeight = parseFillExtent(dr(el, 'fill-image-height'));
   const fillImageRefPoint = parseFillImageRefPoint(dr(el, 'fill-image-ref-point'));
+  const fillImageRefPointXRatio = parseOdfPercent(dr(el, 'fill-image-ref-point-x'));
+  const fillImageRefPointYRatio = parseOdfPercent(dr(el, 'fill-image-ref-point-y'));
   const fillOpacityRatio = parseOdfPercent(dr(el, 'opacity'));
   const fillOpacity = fillOpacityRatio !== undefined ? Math.max(0, Math.min(1, fillOpacityRatio)) : undefined;
   const opacityName = dr(el, 'opacity-name');
@@ -803,6 +815,9 @@ function parseGraphicProps(el: XmlElement, themeColors: ReadonlyMap<string, stri
   const runThrough: GraphicLayer['runThrough'] =
     runThroughRaw === 'foreground' || runThroughRaw === 'background' ? runThroughRaw : undefined;
   const horizontalPos = st(el, 'horizontal-pos');
+  const wrapMargin = parseSpacing(el, 'margin');
+  const wrapDist = Math.max(wrapMargin.left ?? 0, wrapMargin.right ?? 0, wrapMargin.top ?? 0, wrapMargin.bottom ?? 0);
+  const wrapDistancePt = wrapDist > 0 ? wrapDist : undefined;
 
   return {
     ...(fill !== undefined ? { fill } : {}),
@@ -817,6 +832,8 @@ function parseGraphicProps(el: XmlElement, themeColors: ReadonlyMap<string, stri
     ...(fillImageWidth.ratio !== undefined ? { fillImageWidthRatio: fillImageWidth.ratio } : {}),
     ...(fillImageHeight.ratio !== undefined ? { fillImageHeightRatio: fillImageHeight.ratio } : {}),
     ...(fillImageRefPoint !== undefined ? { fillImageRefPoint } : {}),
+    ...(fillImageRefPointXRatio !== undefined ? { fillImageRefPointXRatio } : {}),
+    ...(fillImageRefPointYRatio !== undefined ? { fillImageRefPointYRatio } : {}),
     ...(fillOpacity !== undefined ? { fillOpacity } : {}),
     ...(opacityName !== undefined && opacityName !== '' ? { opacityName } : {}),
     ...(stroke !== undefined ? { stroke } : {}),
@@ -837,6 +854,7 @@ function parseGraphicProps(el: XmlElement, themeColors: ReadonlyMap<string, stri
     ...(wrap !== undefined ? { wrap } : {}),
     ...(runThrough !== undefined ? { runThrough } : {}),
     ...(horizontalPos !== undefined && horizontalPos !== '' ? { horizontalPos } : {}),
+    ...(wrapDistancePt !== undefined ? { wrapDistancePt } : {}),
   };
 }
 
@@ -864,8 +882,21 @@ export function parseFillImageRefPoint(raw: string | undefined): string | undefi
   return FILL_IMAGE_REF_POINTS.has(v) ? v : undefined;
 }
 
-/** Maps `draw:fill-image-ref-point` onto a safe CSS `background-position`. */
-export function fillImageRefPointToCss(point: string | undefined): string | undefined {
+/**
+ * Maps `draw:fill-image-ref-point` (ODF 1.3 §20.127) onto a safe CSS `background-position`.
+ *
+ * `draw:fill-image-ref-point-x` / `y` (§20.128 / §20.129) are extra offsets of that named
+ * point inside the filled area. A 0% / omitted offset leaves the named mapping unchanged.
+ * Non-zero CSS `%` background-position couples the image point and the area point, so those
+ * offsets cannot be expressed independently and the named origin is kept.
+ */
+export function fillImageRefPointToCss(
+  point: string | undefined,
+  offsetXRatio?: number,
+  offsetYRatio?: number,
+): string | undefined {
+  void offsetXRatio;
+  void offsetYRatio;
   switch (point) {
     case 'top-left':
       return 'left top';
@@ -913,6 +944,7 @@ function propsFromStyleElement(
   const paraEl = child(el, 'paragraph-properties');
   const cellEl = child(el, 'table-cell-properties');
   const graphicEl = child(el, 'graphic-properties');
+  const sectionEl = child(el, 'section-properties');
   const colEl = child(el, 'table-column-properties');
   const rowEl = child(el, 'table-row-properties');
   const tableEl = child(el, 'table-properties');
@@ -926,6 +958,9 @@ function propsFromStyleElement(
   const tableWidthPt = parseOdfLengthPt(st(tableEl, 'width'));
   const tabStopDistancePt = parseOdfLengthPt(st(paraEl, 'tab-stop-distance'));
   const graphic = graphicEl !== undefined ? parseGraphicProps(graphicEl, themeColors) : undefined;
+  const sectionBgRaw = fo(sectionEl, 'background-color');
+  const sectionBackgroundColor =
+    sectionBgRaw !== undefined && sectionBgRaw !== 'transparent' ? parseColor(sectionBgRaw) : undefined;
 
   const text = textEl !== undefined ? parseTextProps(textEl, fontFamilies, themeColors) : EMPTY_PROPS.text;
 
@@ -934,6 +969,7 @@ function propsFromStyleElement(
     para: paraEl !== undefined ? parseParaProps(paraEl, text.set.fontSizePt) : EMPTY_PROPS.para,
     cell: cellEl !== undefined ? parseCellProps(cellEl) : EMPTY_PROPS.cell,
     ...(graphic !== undefined ? { graphic } : {}),
+    ...(sectionBackgroundColor !== undefined ? { sectionBackgroundColor } : {}),
     ...(columnWidthPt !== undefined ? { columnWidthPt } : {}),
     ...(rowHeightPt !== undefined ? { rowHeightPt } : {}),
     ...(minRowHeightPt !== undefined ? { minRowHeightPt } : {}),

@@ -10,25 +10,28 @@ importers:
     devDependencies:
       '@anomaly/tear':
         specifier: ^0.3.1
-        version: 0.3.1(typescript@5.9.3)(vitest@4.1.12(@types/node@22.20.8)(vite@6.4.6(@types/node@22.20.8)))
+        version: 0.3.1(typescript@5.9.3)(vitest@4.1.12(@types/node@22.20.8)(happy-dom@21.0.4)(vite@6.4.6(@types/node@22.20.8)))
       '@fast-check/vitest':
         specifier: ^0.5.0
-        version: 0.5.0(vitest@4.1.12(@types/node@22.20.8)(vite@6.4.6(@types/node@22.20.8)))
+        version: 0.5.0(vitest@4.1.12(@types/node@22.20.8)(happy-dom@21.0.4)(vite@6.4.6(@types/node@22.20.8)))
       '@tanstack/oracles':
         specifier: ^0.0.7
-        version: 0.0.7(fast-check@4.11.0)(vitest@4.1.12(@types/node@22.20.8)(vite@6.4.6(@types/node@22.20.8)))
+        version: 0.0.7(fast-check@4.11.0)(vitest@4.1.12(@types/node@22.20.8)(happy-dom@21.0.4)(vite@6.4.6(@types/node@22.20.8)))
       '@types/node':
         specifier: ^22.15.0
         version: 22.20.8
       fast-check:
         specifier: ^4.10.2
         version: 4.11.0
+      happy-dom:
+        specifier: ^21.0.4
+        version: 21.0.4
       typescript:
         specifier: ^5.9.2
         version: 5.9.3
       vitest:
         specifier: ^4.1.12
-        version: 4.1.12(@types/node@22.20.8)(vite@6.4.6(@types/node@22.20.8))
+        version: 4.1.12(@types/node@22.20.8)(happy-dom@21.0.4)(vite@6.4.6(@types/node@22.20.8))
 
   apps/viewer:
     dependencies:
@@ -59,6 +62,9 @@ importers:
       '@office-document-viewer/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
+      '@office-document-viewer/wasm-media':
+        specifier: workspace:*
+        version: link:../../packages/wasm-media
       '@tanstack/react-router':
         specifier: ^1.171.0
         version: 1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -715,6 +721,12 @@ packages:
   '@types/react@19.3.3':
     resolution: {integrity: sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog==}
 
+  '@types/whatwg-mimetype@3.0.2':
+    resolution: {integrity: sha512-c2AKvDT8ToxLIOUlN51gTiHXflsfIFisS4pO7pDPoKouJCESkhZnEy623gwP9laCy5lnLDAw1vAzu2vM2YLOrA==}
+
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
+
   '@vitejs/plugin-react@4.7.0':
     resolution: {integrity: sha512-gUu9hwfWvvEDBBmgtAowQCojwZmJ5mcLn3aufeCsitijs3+f2NsrPtlAWIR6OPiqljl96GVCUbLe0HyqIpVaoA==}
     engines: {node: ^14.18.0 || >=16.0.0}
@@ -768,6 +780,10 @@ packages:
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
     hasBin: true
 
+  buffer-image-size@0.6.4:
+    resolution: {integrity: sha512-nEh+kZOPY1w+gcCMobZ6ETUp9WfibndnosbpwB1iJk/8Gt5ZF2bhS6+B6bPYz424KtwsR6Rflc3tCz1/ghX2dQ==}
+    engines: {node: '>=4.0'}
+
   caniuse-lite@1.0.30001833:
     resolution: {integrity: sha512-XJcnnYFV24XmwtjzSWuL0kXxIzVT7o7V3FQevoF/jfMn4AYLhr3FGXAzUwyS82mXyVW6X9i9rb4SgB/jUPPYFA==}
 
@@ -795,6 +811,10 @@ packages:
 
   electron-to-chromium@1.5.506:
     resolution: {integrity: sha512-JhFskueBono6E/zOUXtRaCigBZ/jMcHXk5xhm3yIoQxTTSjmtff89uj8JbI7xUxRYuTJ5FhArUlfqF1MkD+wjw==}
+
+  entities@7.0.1:
+    resolution: {integrity: sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==}
+    engines: {node: '>=0.12'}
 
   es-module-lexer@2.3.2:
     resolution: {integrity: sha512-poHGpORABojJJucnV9KbOavETW8lBVnphkW77ER5/BQ5Fz7oXSoCNek7IH3vR5nRjdsEz926ibFYX8KtLQmdyw==}
@@ -839,6 +859,10 @@ packages:
   gensync@1.0.0-beta.2:
     resolution: {integrity: sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg==}
     engines: {node: '>=6.9.0'}
+
+  happy-dom@21.0.4:
+    resolution: {integrity: sha512-tFm+GaLBgo6o0awHnvHaNoraVo27qJ+2tZEtZ+cIa08hXbeitrxAJajLI05hsUy/2/YTKcUjQYzHe5mCcraLBw==}
+    engines: {node: '>=20.0.0'}
 
   isbot@5.2.5:
     resolution: {integrity: sha512-gspMa/NLiRYqjwiqbvtnUdqNTkeERrELY3L8ZmVmpqiX0k28zyu9mrMYNNQACbhUhIVaD4kVlTmoCIb0/9FUFA==}
@@ -1069,10 +1093,26 @@ packages:
       jsdom:
         optional: true
 
+  whatwg-mimetype@3.0.0:
+    resolution: {integrity: sha512-nt+N2dzIutVRxARx1nghPKGv1xHikU7HKdfafKkLNLindmPU/ch3U31NOCGGA/dmPcmb1VlofO0vnKAcsm0o/Q==}
+    engines: {node: '>=12'}
+
   why-is-node-running@2.3.0:
     resolution: {integrity: sha512-hUrmaWBdVDcxvYqnyh09zunKzROWjbZTiNy8dBEjkS7ehEDQibXJ7XvlmtbwuTclUiIyN+CyXQD4Vmko8fNm8w==}
     engines: {node: '>=8'}
     hasBin: true
+
+  ws@8.23.2:
+    resolution: {integrity: sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
 
   yallist@3.1.1:
     resolution: {integrity: sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g==}
@@ -1097,7 +1137,7 @@ snapshots:
   '@anomaly/tear-cli-win32-x64@0.3.1':
     optional: true
 
-  '@anomaly/tear@0.3.1(typescript@5.9.3)(vitest@4.1.12(@types/node@22.20.8)(vite@6.4.6(@types/node@22.20.8)))':
+  '@anomaly/tear@0.3.1(typescript@5.9.3)(vitest@4.1.12(@types/node@22.20.8)(happy-dom@21.0.4)(vite@6.4.6(@types/node@22.20.8)))':
     optionalDependencies:
       '@anomaly/tear-cli-darwin-arm64': 0.3.1
       '@anomaly/tear-cli-darwin-x64': 0.3.1
@@ -1106,7 +1146,7 @@ snapshots:
       '@anomaly/tear-cli-win32-arm64': 0.3.1
       '@anomaly/tear-cli-win32-x64': 0.3.1
       typescript: 5.9.3
-      vitest: 4.1.12(@types/node@22.20.8)(vite@6.4.6(@types/node@22.20.8))
+      vitest: 4.1.12(@types/node@22.20.8)(happy-dom@21.0.4)(vite@6.4.6(@types/node@22.20.8))
 
   '@axe-core/playwright@4.14.1(playwright-core@1.66.0)':
     dependencies:
@@ -1303,10 +1343,10 @@ snapshots:
   '@esbuild/win32-x64@0.25.12':
     optional: true
 
-  '@fast-check/vitest@0.5.0(vitest@4.1.12(@types/node@22.20.8)(vite@6.4.6(@types/node@22.20.8)))':
+  '@fast-check/vitest@0.5.0(vitest@4.1.12(@types/node@22.20.8)(happy-dom@21.0.4)(vite@6.4.6(@types/node@22.20.8)))':
     dependencies:
       fast-check: 4.11.0
-      vitest: 4.1.12(@types/node@22.20.8)(vite@6.4.6(@types/node@22.20.8))
+      vitest: 4.1.12(@types/node@22.20.8)(happy-dom@21.0.4)(vite@6.4.6(@types/node@22.20.8))
 
   '@fontsource/arimo@5.3.1': {}
 
@@ -1429,10 +1469,10 @@ snapshots:
 
   '@tanstack/history@1.162.5': {}
 
-  '@tanstack/oracles@0.0.7(fast-check@4.11.0)(vitest@4.1.12(@types/node@22.20.8)(vite@6.4.6(@types/node@22.20.8)))':
+  '@tanstack/oracles@0.0.7(fast-check@4.11.0)(vitest@4.1.12(@types/node@22.20.8)(happy-dom@21.0.4)(vite@6.4.6(@types/node@22.20.8)))':
     dependencies:
       fast-check: 4.11.0
-      vitest: 4.1.12(@types/node@22.20.8)(vite@6.4.6(@types/node@22.20.8))
+      vitest: 4.1.12(@types/node@22.20.8)(happy-dom@21.0.4)(vite@6.4.6(@types/node@22.20.8))
 
   '@tanstack/react-router@1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
@@ -1505,6 +1545,12 @@ snapshots:
     dependencies:
       csstype: 3.2.4
 
+  '@types/whatwg-mimetype@3.0.2': {}
+
+  '@types/ws@8.18.2':
+    dependencies:
+      '@types/node': 22.20.8
+
   '@vitejs/plugin-react@4.7.0(vite@6.4.6(@types/node@22.20.8))':
     dependencies:
       '@babel/core': 7.29.19
@@ -1572,6 +1618,10 @@ snapshots:
       node-releases: 2.0.69
       update-browserslist-db: 1.4.0(browserslist@4.29.6)
 
+  buffer-image-size@0.6.4:
+    dependencies:
+      '@types/node': 22.20.8
+
   caniuse-lite@1.0.30001833: {}
 
   chai@6.3.0: {}
@@ -1587,6 +1637,8 @@ snapshots:
       ms: 2.1.3
 
   electron-to-chromium@1.5.506: {}
+
+  entities@7.0.1: {}
 
   es-module-lexer@2.3.2: {}
 
@@ -1641,6 +1693,19 @@ snapshots:
     optional: true
 
   gensync@1.0.0-beta.2: {}
+
+  happy-dom@21.0.4:
+    dependencies:
+      '@types/node': 22.20.8
+      '@types/whatwg-mimetype': 3.0.2
+      '@types/ws': 8.18.2
+      buffer-image-size: 0.6.4
+      entities: 7.0.1
+      whatwg-mimetype: 3.0.0
+      ws: 8.23.2
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
 
   isbot@5.2.5: {}
 
@@ -1782,7 +1847,7 @@ snapshots:
       '@types/node': 22.20.8
       fsevents: 2.3.3
 
-  vitest@4.1.12(@types/node@22.20.8)(vite@6.4.6(@types/node@22.20.8)):
+  vitest@4.1.12(@types/node@22.20.8)(happy-dom@21.0.4)(vite@6.4.6(@types/node@22.20.8)):
     dependencies:
       '@vitest/expect': 4.1.12
       '@vitest/mocker': 4.1.12(vite@6.4.6(@types/node@22.20.8))
@@ -1806,12 +1871,17 @@ snapshots:
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 22.20.8
+      happy-dom: 21.0.4
     transitivePeerDependencies:
       - msw
+
+  whatwg-mimetype@3.0.0: {}
 
   why-is-node-running@2.3.0:
     dependencies:
       siginfo: 2.0.0
       stackback: 0.0.2
+
+  ws@8.23.2: {}
 
   yallist@3.1.1: {}

@@ -205,6 +205,17 @@
         { "spec": "observation", "ref": "IEEE Transactions two-column footnote placement in Word and LibreOffice Writer" }
       ],
       "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "wml.footnotes.interNoteSpacing",
+      "kind": "behavior",
+      "subject": ["w:footnote/w:p/w:pPr/w:spacing"],
+      "value": "vertical spacing between consecutive footnotes comes solely from each footnote paragraph's resolved w:spacing/@w:before and @w:after properties, with no implicit extra inter-footnote gap inserted by layout",
+      "viewer_relevance": "adding arbitrary CSS margin between footnote blocks inflates the bottom footnote zone and shifts body page breaks upward",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.11 Footnotes and Endnotes, §17.3.1.33 w:spacing" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

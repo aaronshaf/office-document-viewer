@@ -18,6 +18,11 @@
     {"id":"wml-rfonts-literal-clears-theme","input":{"childTheme":null,"childLit":"Arial","parentTheme":"minorHAnsi","parentLit":"Calibri"},"expected":{"theme":null,"literal":"Arial"}},
     {"id":"odttf-xor-key-byte-0","input":{"odttfBytePos":0},"expected":{"keyIndex":15}},
     {"id":"odttf-xor-key-byte-32-none","input":{"odttfBytePos":32},"expected":{"keyIndex":null}},
-    {"id":"wml-kern-threshold-met","input":{"fontHalfPts":24,"kernMinHalfPts":24},"expected":{"enabled":true}}
+    {"id":"wml-kern-threshold-met","input":{"fontHalfPts":24,"kernMinHalfPts":24},"expected":{"enabled":true}},
+    {"id":"eot-subset-0x01-raw-sfnt","input":{"eotFlags":1},"expected":{"payloadKind":"rawSfnt"}},
+    {"id":"eot-mtx-0x04-compressed","input":{"eotFlags":4},"expected":{"payloadKind":"mtxCompressed"}},
+    {"id":"eot-xor-0x10000000","input":{"eotFlags":268435456},"expected":{"payloadKind":"xor50"}},
+    {"id":"odf-font-uri-local-accepted","input":{"odfFontUri":"Fonts/Foo.ttf"},"expected":{"safeLocal":true}},
+    {"id":"odf-font-uri-http-rejected","input":{"odfFontUri":"https://example.com/a.ttf"},"expected":{"safeLocal":false}}
   ]
 }

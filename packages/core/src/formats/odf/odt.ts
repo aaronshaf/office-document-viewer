@@ -1643,17 +1643,20 @@ function imageLayoutFromFrame(frame: XmlElement, ctx: OdtCtx): ImageNode['layout
   if (wrap === 'none') {
     return { wrap: 'topAndBottom', ...wrapAlign(g?.horizontalPos) };
   }
+  const dist = g?.wrapDistancePt;
+  const distField = dist !== undefined && dist > 0 ? { wrapDistancePt: dist } : {};
   if (wrap === 'run-through') {
     return {
       wrap: 'through',
       ...wrapAlign(g?.horizontalPos),
       ...(g?.runThrough === 'background' ? { behindText: true } : {}),
+      ...distField,
     };
   }
   // left / right / parallel / dynamic / biggest → square wrap (paginator floats square/tight).
   const align =
     wrap === 'right' ? ('right' as const) : wrap === 'left' ? ('left' as const) : wrapAlign(g?.horizontalPos).align;
-  return { wrap: 'square', ...(align !== undefined ? { align } : {}) };
+  return { wrap: 'square', ...(align !== undefined ? { align } : {}), ...distField };
 }
 
 function wrapAlign(horizontalPos: string | undefined): { align?: 'left' | 'center' | 'right' } {

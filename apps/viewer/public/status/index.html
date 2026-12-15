@@ -590,7 +590,7 @@
           report: null,
           tab: 'visual',
           format: 'all',
-          visualSort: { col: 'ssim', dir: 'desc' },
+          visualSort: { col: 'ssim', dir: 'asc' },
           a11ySort: { col: 'bodyPreservation', dir: 'desc' },
         };
 
@@ -722,9 +722,12 @@
           rows.sort(function (a, b) {
             if (col === 'title') return a.title.localeCompare(b.title) * dir;
             if (col === 'pages') return (Math.abs(a.pageDelta) - Math.abs(b.pageDelta)) * dir;
-            var sa = a.meanSsim !== null && a.meanSsim !== undefined ? a.meanSsim : -1;
-            var sb = b.meanSsim !== null && b.meanSsim !== undefined ? b.meanSsim : -1;
-            return (sa - sb) * dir;
+            var hasA = a.meanSsim !== null && a.meanSsim !== undefined;
+            var hasB = b.meanSsim !== null && b.meanSsim !== undefined;
+            if (!hasA && !hasB) return 0;
+            if (!hasA) return 1;
+            if (!hasB) return -1;
+            return (a.meanSsim - b.meanSsim) * dir;
           });
           var tbody = document.getElementById('visual-tbody');
           if (rows.length === 0) {

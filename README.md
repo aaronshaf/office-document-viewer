@@ -4,7 +4,7 @@
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-0969da)](https://aaronshaf.github.io/office-document-viewer/)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-A client-side browser viewer that parses `.docx`, `.odt`, `.pptx`, `.odp`, and `.pdf` files directly into semantic, accessible HTML, CSS, SVG, and MathML. Everything runs locally in the browser—no server conversion, no upload pipeline, and no document bytes leave your machine.
+Office Document Viewer renders Office (`.docx`, `.odt`, `.pptx`, `.odp`) and `.pdf` documents in the browser with facts-based visual fidelity, native embedded fonts, and inferable semantic accessibility for blind and sighted readers alike. Everything runs locally in the browser into semantic HTML, CSS, SVG, and MathML—no server conversion, no upload pipeline, and no document bytes leave your machine.
 
 **[Try the live viewer →](https://aaronshaf.github.io/office-document-viewer/)** · **[Visual Parity & Accessibility Status →](https://aaronshaf.github.io/office-document-viewer/status/)**
 

@@ -685,6 +685,12 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 .odv-section-body {
   user-select: text;
   -webkit-user-select: text;
+  overflow-wrap: break-word;
+}
+
+.odv-mode-paginated .odv-section-body a,
+.odv-mode-paginated .odv-multicol-fn-grid a {
+  overflow-wrap: break-word;
 }
 
 .odv-page {
@@ -1736,7 +1742,8 @@ ${DYSLEXIA_RULES}
 
 .odv-list-row:has(> .odv-list-marker[style*='min-width']) > .odv-list-marker {
   box-sizing: border-box;
-  padding-inline-end: 0.25em;
+  padding-inline-end: 0.1em;
+  flex-shrink: 0;
 }
 
 /* ECMA-376 Part 1 §17.6.11 w:pgMar: headers and footers live inside the top/bottom margin
@@ -1767,9 +1774,13 @@ ${DYSLEXIA_RULES}
   margin: 0;
 }
 
-/* ECMA-376 Part 1 §17.3.1.33: spaceBefore is suppressed at the top of a page. */
-.odv-mode-paginated .odv-page-body > .odv-section-body:first-child > :first-child,
-.odv-mode-paginated .odv-page-body > .odv-section-body:first-child > .odv-list:first-child > li:first-child {
+/* ECMA-376 Part 1 §17.3.1.33: in DOCX, spaceBefore is suppressed at the top of soft-broken
+ * continuation pages while Page 1 preserves its explicit spaceBefore; in ODF/Writer, top-of-page
+ * margin-top collapses on Page 1 as well. */
+.odv-root[data-format='docx'] .odv-mode-paginated .odv-page:not([data-page-number='1']) .odv-page-body > .odv-section-body:first-child > :first-child,
+.odv-root[data-format='docx'] .odv-mode-paginated .odv-page:not([data-page-number='1']) .odv-page-body > .odv-section-body:first-child > .odv-list:first-child > li:first-child,
+.odv-root:not([data-format='docx']) .odv-mode-paginated .odv-page .odv-page-body > .odv-section-body:first-child > :first-child,
+.odv-root:not([data-format='docx']) .odv-mode-paginated .odv-page .odv-page-body > .odv-section-body:first-child > .odv-list:first-child > li:first-child {
   margin-top: 0 !important;
 }
 
@@ -1806,7 +1817,9 @@ ${DYSLEXIA_RULES}
   min-width: 0;
 }
 
-.odv-multicol-fn-rest > :first-child {
+.odv-multicol-fn-rest > :first-child,
+.odv-mode-paginated .odv-multicol-fn-rest > .odv-paragraph:first-child,
+.odv-mode-paginated .odv-multicol-fn-rest > .odv-paragraph:first-of-type {
   margin-top: 0 !important;
 }
 

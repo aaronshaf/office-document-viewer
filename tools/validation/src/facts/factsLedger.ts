@@ -336,6 +336,40 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
       'Vector wml-soft-overflow-empty-absorbed checks the Lean predicate against an inline mirror of the private ' +
       'paginator predicate isOverflowAbsorbableEmptyParagraph; it does not call the paginator directly.',
   },
+  // --- Campaign 4 (office-format-facts fb498ca, #67): explicit overrides for facts with new Lean vectors ---
+  'pdf.fontprog.type1LenIVThresholdAndFontMatrix': {
+    ownerFiles: ['packages/wasm-media/src/type1.rs', 'packages/wasm-media/src/index.ts'],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/pdf-fonts-security.json`, T_CONFORMANCE, 'packages/wasm-media/tests/type1.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      '/lenIV 0 charstrings are decrypted with no IV bytes skipped and /lenIV < 0 is read in the clear (type1.rs decrypt_charstring). ' +
+      'Pure-scale FontMatrix arrays keep their native em (CFF FontMatrix); shears are baked into 1000-upm outlines (Xform). ' +
+      'Vectors type1-leniv-0-encrypted, type1-leniv-neg1-unencrypted and fontmatrix-sheared-not-pure-scale probe the real wasm-media converter.',
+  },
+  'pdf.layout.trmAnisotropicHorizontalScale': {
+    ownerFiles: [`${CORE}/formats/pdf/contentStream.ts`, `${REND}/pdfHtml.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [
+      `${CONF}/pdf-fonts-security.json`,
+      T_CONFORMANCE,
+      'packages/core/tests/pdf-type1-and-scale.test.ts',
+      'packages/renderer/tests/pdf-type1-and-scale-render.test.ts',
+    ],
+    implementationStatus: 'implemented',
+    notes:
+      'contentStream.ts sets PdfTextSpan.horizontalScale = (sx / sy) * Tz when |ratio - 1| > 0.005, from the text rendering matrix, and pdfHtml.ts applies it to the span. ' +
+      'Vector trm-anisotropic-w9-096-applies parses a 7.68 0 0 8 Tm span through parsePdf.',
+  },
+  'wml.hdrFtr.floatingAndTrailingEmptyParaFlowHeight': {
+    ownerFiles: [`${REND}/html.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/page-layout.json`, T_CONFORMANCE, 'packages/renderer/tests/round34-header-footer-reflow.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'headerFooterParagraphSimple gives floating anchored images (layout set) zero flow height, and estimateCompactHeaderFooterHeightPt drops the trailing empty paragraph after a header table, so neither pushes the body frame. ' +
+      'Vectors hdr-floating-frame-zero-flow and hdr-trailing-empty-after-tbl-zero-flow render synthetic DOCX headers through renderDocumentToHtml and read the page padding.',
+  },
   // --- DrawingML charts (OOXML chart parser + SVG renderer) ---
   ...r30(
     [
@@ -953,6 +987,39 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: ['packages/core/tests/pdf.test.ts'],
     implementationStatus: 'implemented',
     notes: 'fonts.ts family normalisation recognises trailing Ita/Italic suffixes (InDesign MiloSerifOT-TextIta) and classic serif family names without /Flags bit 2 (Book Antiqua, Garamond); covered by the -Ita italic detection test in pdf.test.ts.',
+  },
+  // --- Campaign 4 (office-format-facts af5a9eb, PR #66): EOT flags, ODF local-only font URIs, WML hanging-indent tab stop, footnote spacing ---
+  'odf.font.embeddedUriLocalOnly': {
+    ownerFiles: [`${ODF}/fonts.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/fonts-scripts.json`, T_CONFORMANCE],
+    implementationStatus: 'implemented',
+    notes:
+      'fonts.ts isExternalHref rejects http:/https:/file:/protocol-relative URIs (EXTERNAL_FONT, never fetched) and normalizeFontHref rejects traversal; vectors odf-font-uri-local-accepted and odf-font-uri-http-rejected drive the real extractOdfEmbeddedFonts through parseDocument on a synthetic ODT.',
+  },
+  'pml.embeddedFont.eotHeaderAndFlags': {
+    ownerFiles: [`${PPTX}/index.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/fonts-scripts.json`, T_CONFORMANCE, 'packages/core/tests/embedded-fonts-odf-pptx.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'pptx/index.ts unwrapUncompressedEot reads Flags at offset 12 and the magic at 34; TTEMBED_SUBSET payloads pass through as SFNT, TTEMBED_XORENCRYPTDATA (0x10000000) payloads are XOR-0x50 decoded, and TTEMBED_TTCOMPRESSED (0x04) payloads are refused with a diagnostic (MTX decompression is not implemented, so they are never passed raw). Vectors eot-subset-0x01-raw-sfnt, eot-mtx-0x04-compressed and eot-xor-0x10000000 classify the real parser output on synthetic PPTX parts.',
+  },
+  'wml.tabs.hangingIndentImplicitStop': {
+    ownerFiles: [`${REND}/html/inlines.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/tabs-breaks.json`, T_CONFORMANCE],
+    implementationStatus: 'partial',
+    notes:
+      'inlines.ts resolveTabLeaderHangingLayout emits the implicit hanging slot (row start = w:left - w:hanging, slot width = w:hanging, first tab lands at w:left) only for paragraphs on the leader layout path (a dot/hyphen/underscore leader or a right/center-aligned tab). Plain-tab hanging paragraphs get no slot and fall back to browser default tabs. Vector tab-hanging-indent-hits-left-stop covers the leader-path case only.',
+  },
+  'wml.footnotes.interNoteSpacing': {
+    ownerFiles: [`${REND}/css.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/renderer/tests/toc-and-footnote-layout.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'Paginated footnotes (.odv-page-footnotes li) use margin: 0, so the bottom footnote zone gets no synthetic inter-note gap (asserted by toc-and-footnote-layout.test.ts). Reflow-mode .odv-footnotes li still applies margin: 0 0 0.65rem between notes, which the fact classes as an implicit gap; it does not change paginated page breaks.',
   },
 };
 

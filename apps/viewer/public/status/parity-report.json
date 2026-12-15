@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T19:46:15.081Z",
+  "generatedAt": "2026-12-15T20:41:05.047Z",
   "dpi": 110,
   "maxPagesMeasuredPerDoc": 2,
   "referenceTools": {
@@ -13,37 +13,37 @@
     "pageMismatches": 2,
     "meanAbsPageDelta": 0.34,
     "maxAbsPageDelta": 9,
-    "meanSsim": 0.8317,
-    "minSsim": 0.4172
+    "meanSsim": 0.8462,
+    "minSsim": 0.4527
   },
   "facts": {
-    "upstreamCommit": "92ffa4786fcde90794de3c83d6e35700a9558510",
+    "upstreamCommit": "fb498ca4a7463c4ca95d22d2850bd9f4ce6b429e",
     "suitesTotal": 45,
-    "vectorsPassed": 506,
-    "vectorsTotal": 506,
+    "vectorsPassed": 518,
+    "vectorsTotal": 518,
     "factSetsTotal": 105,
-    "factsMapped": 1420,
-    "factsTotal": 1420,
+    "factsMapped": 1427,
+    "factsTotal": 1427,
     "unmappedFacts": 0
   },
   "byFormat": {
     "PDF": {
       "count": 10,
       "pageMatches": 10,
-      "meanSsim": 0.8786,
-      "minSsim": 0.7218
+      "meanSsim": 0.9008,
+      "minSsim": 0.7799
     },
     "DOCX": {
       "count": 9,
       "pageMatches": 7,
-      "meanSsim": 0.7497,
-      "minSsim": 0.4172
+      "meanSsim": 0.7656,
+      "minSsim": 0.4527
     },
     "ODT": {
       "count": 4,
       "pageMatches": 4,
-      "meanSsim": 0.7899,
-      "minSsim": 0.4957
+      "meanSsim": 0.8124,
+      "minSsim": 0.4989
     },
     "PPTX": {
       "count": 5,
@@ -54,8 +54,8 @@
     "ODP": {
       "count": 4,
       "pageMatches": 4,
-      "meanSsim": 0.8862,
-      "minSsim": 0.6367
+      "meanSsim": 0.8828,
+      "minSsim": 0.6372
     }
   },
   "documents": [
@@ -69,10 +69,10 @@
       "refPages": 7,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.4213,
+      "meanSsim": 0.5342,
       "pageSsim": [
-        0.4254,
-        0.4172
+        0.6158,
+        0.4527
       ],
       "words": 5083
     },
@@ -86,10 +86,10 @@
       "refPages": 30,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.6079,
+      "meanSsim": 0.5893,
       "pageSsim": [
-        0.7371,
-        0.4788
+        0.7002,
+        0.4784
       ],
       "words": 14030
     },
@@ -103,10 +103,10 @@
       "refPages": 30,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.5995,
+      "meanSsim": 0.5893,
       "pageSsim": [
-        0.7032,
-        0.4957
+        0.6796,
+        0.4989
       ],
       "words": 14009
     },
@@ -120,9 +120,9 @@
       "refPages": 29,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.7703,
+      "meanSsim": 0.8043,
       "pageSsim": [
-        0.5952,
+        0.6632,
         0.9453
       ],
       "words": 5337
@@ -137,10 +137,10 @@
       "refPages": 38,
       "pageDelta": 9,
       "pageMatch": false,
-      "meanSsim": 0.859,
+      "meanSsim": 0.8581,
       "pageSsim": [
-        0.9002,
-        0.8178
+        0.9225,
+        0.7938
       ],
       "words": 3293
     },
@@ -154,10 +154,10 @@
       "refPages": 28,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.936,
+      "meanSsim": 0.939,
       "pageSsim": [
-        0.8897,
-        0.9822
+        0.8876,
+        0.9905
       ],
       "words": 6263
     },
@@ -253,10 +253,10 @@
       "refPages": 8,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.9281,
+      "meanSsim": 0.9193,
       "pageSsim": [
-        0.9177,
-        0.9386
+        0.9121,
+        0.9265
       ],
       "words": 0
     },
@@ -286,10 +286,10 @@
       "refPages": 16,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.9681,
+      "meanSsim": 0.97,
       "pageSsim": [
-        0.9584,
-        0.9779
+        0.9596,
+        0.9805
       ],
       "words": 4897
     },
@@ -303,12 +303,12 @@
       "refPages": 17,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.7995,
+      "meanSsim": 0.8059,
       "pageSsim": [
-        0.8051,
-        0.794
+        0.8288,
+        0.7829
       ],
-      "words": 7977
+      "words": 7934
     },
     {
       "file": "irs-form-w9.pdf",
@@ -320,10 +320,10 @@
       "refPages": 6,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.7589,
+      "meanSsim": 0.868,
       "pageSsim": [
-        0.796,
-        0.7218
+        0.88,
+        0.856
       ],
       "words": 6379
     },
@@ -337,10 +337,10 @@
       "refPages": 2,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.8272,
+      "meanSsim": 0.8807,
       "pageSsim": [
-        0.8146,
-        0.8398
+        0.8716,
+        0.8897
       ],
       "words": 1704
     },
@@ -354,12 +354,12 @@
       "refPages": 14,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.799,
+      "meanSsim": 0.8039,
       "pageSsim": [
-        0.8107,
-        0.7872
+        0.828,
+        0.7799
       ],
-      "words": 13418
+      "words": 13402
     },
     {
       "file": "pdfjs-blendmode.pdf",
@@ -371,9 +371,9 @@
       "refPages": 1,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.9748,
+      "meanSsim": 0.9762,
       "pageSsim": [
-        0.9748
+        0.9762
       ],
       "words": 19
     },
@@ -403,10 +403,10 @@
       "refPages": 2,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.8662,
+      "meanSsim": 0.8779,
       "pageSsim": [
-        0.8927,
-        0.8397
+        0.9032,
+        0.8526
       ],
       "words": 569
     },
@@ -420,10 +420,10 @@
       "refPages": 2,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.9987,
+      "meanSsim": 0.999,
       "pageSsim": [
         0.9991,
-        0.9984
+        0.999
       ],
       "words": 30
     },
@@ -486,11 +486,11 @@
       "refPages": 1,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.6367,
+      "meanSsim": 0.6372,
       "pageSsim": [
-        0.6367
+        0.6372
       ],
-      "words": 9
+      "words": 12
     },
     {
       "file": "lo-slides-table-fill.odp",
@@ -518,9 +518,9 @@
       "refPages": 1,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.7085,
+      "meanSsim": 0.7115,
       "pageSsim": [
-        0.7085
+        0.7115
       ],
       "words": 76
     },
@@ -534,10 +534,10 @@
       "refPages": 2,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.8751,
+      "meanSsim": 0.9593,
       "pageSsim": [
-        0.8212,
-        0.929
+        0.9283,
+        0.9904
       ],
       "words": 113
     },
@@ -551,10 +551,10 @@
       "refPages": 11,
       "pageDelta": -2,
       "pageMatch": false,
-      "meanSsim": 0.6793,
+      "meanSsim": 0.6696,
       "pageSsim": [
-        0.8447,
-        0.5139
+        0.8251,
+        0.514
       ],
       "words": 2072
     },
@@ -584,9 +584,9 @@
       "refPages": 3,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.8426,
+      "meanSsim": 0.8437,
       "pageSsim": [
-        0.7965,
+        0.7986,
         0.8887
       ],
       "words": 89
@@ -596,21 +596,21 @@
     "methodology": "DOCX/ODT ground truth → LibreOffice PDF → strip /StructTreeRoot & BDC → @office-document-viewer/pdf-a11y",
     "totalDocs": 12,
     "measuredDocs": 12,
-    "meanBodyPreservation": 0.8994,
+    "meanBodyPreservation": 0.8946,
     "maxArtifactFalsePositiveRate": 0,
-    "meanReadingOrderTau": 0.6823,
-    "meanHeadingF1": 0.446,
+    "meanReadingOrderTau": 0.6749,
+    "meanHeadingF1": 0.414,
     "meanTableF1": 0.6341,
     "meanFootnoteF1": 0.7053,
     "allPuaClean": true,
     "docs": [
       {
         "file": "ieee-transactions-two-column.docx",
-        "bodyPreservation": 0.9538,
+        "bodyPreservation": 0.9017,
         "artifactFalsePositiveRate": 0,
-        "readingOrderTau": 0.7648,
+        "readingOrderTau": 0.7493,
         "headingF1": 0.7778,
-        "listF1": 0.3279,
+        "listF1": 0.3333,
         "tableF1": 1,
         "footnoteF1": 0.4,
         "codeF1": 1,
@@ -690,10 +690,10 @@
       },
       {
         "file": "ucl-thesis-template.docx",
-        "bodyPreservation": 0.7123,
+        "bodyPreservation": 0.7186,
         "artifactFalsePositiveRate": 0,
-        "readingOrderTau": 0.3532,
-        "headingF1": 0.5657,
+        "readingOrderTau": 0.435,
+        "headingF1": 0.1818,
         "listF1": 1,
         "tableF1": 0.3077,
         "footnoteF1": 1,
@@ -746,14 +746,14 @@
       },
       {
         "file": "utokyo-master-thesis-ja.docx",
-        "bodyPreservation": 0.9119,
+        "bodyPreservation": 0.8994,
         "artifactFalsePositiveRate": 0,
-        "readingOrderTau": 0.4893,
+        "readingOrderTau": 0.3333,
         "headingF1": 0,
         "listF1": 0,
         "tableF1": 0.8636,
         "footnoteF1": 0.2857,
-        "codeF1": 1,
+        "codeF1": 0,
         "figurePuaClean": true,
         "compositeScore": 0,
         "note": "LibreOffice PDF from cache"

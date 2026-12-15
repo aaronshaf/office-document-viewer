@@ -18,6 +18,8 @@
     {"id":"odf-empty-master-page-no-break","input":{"odfMasterPageName":""},"expected":{"forcesBreak":false}},
     {"id":"odf-header-dynamic-spacing-true","input":{"marginTop":1134,"minHeight":284,"contentHeight":400,"gap":284,"dynamicSpacing":true},"expected":{"bodyOffsetTwips":1534}},
     {"id":"odf-header-dynamic-spacing-false","input":{"marginTop":1134,"minHeight":284,"contentHeight":400,"gap":284,"dynamicSpacing":false},"expected":{"bodyOffsetTwips":1818}},
-    {"id":"wml-soft-overflow-empty-absorbed","input":{"isSoftBreak":true,"isEmpty":true,"hasSpace":false,"hasPageBreakBefore":false},"expected":{"absorbed":true}}
+    {"id":"wml-soft-overflow-empty-absorbed","input":{"isSoftBreak":true,"isEmpty":true,"hasSpace":false,"hasPageBreakBefore":false},"expected":{"absorbed":true}},
+    {"id":"hdr-floating-frame-zero-flow","input":{"hdrIsFloating":true,"hdrTrailingEmptyAfterTable":false,"hdrContentPts":48},"expected":{"flowPts":0}},
+    {"id":"hdr-trailing-empty-after-tbl-zero-flow","input":{"hdrIsFloating":false,"hdrTrailingEmptyAfterTable":true,"hdrContentPts":12},"expected":{"flowPts":0}}
   ]
 }

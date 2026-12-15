@@ -530,19 +530,47 @@ html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
 .odv-pdf-page{margin:0 !important;box-shadow:none !important;border:0 !important;}
 </style></head><body><div class="odv-root" data-format="pdf">${html}</div><script>
 (function(){
-  var spans = document.querySelectorAll('.odv-pdf-span[data-pdf-target-w]');
-  for (var i = 0; i < spans.length; i++) {
-    var el = spans[i];
-    if (el.hasAttribute('data-pdf-rot')) continue;
-    var targetPt = parseFloat(el.getAttribute('data-pdf-target-w') || '');
-    if (!(targetPt > 0)) continue;
-    var targetPx = targetPt * (96 / 72);
-    var measured = el.getBoundingClientRect().width;
-    if (!(measured > 0)) continue;
-    var sx = targetPx / measured;
-    if (sx < 0.99 || sx > 1.01) {
-      el.style.transform = 'scaleX(' + Math.max(0.5, Math.min(2.0, sx)).toFixed(4) + ')';
+  function fit(embeddedReady){
+    var spans = document.querySelectorAll('.odv-pdf-span[data-pdf-target-w]');
+    for (var i = 0; i < spans.length; i++) {
+      var el = spans[i];
+      if (el.hasAttribute('data-pdf-rot')) continue;
+      var isEmbedded = el.getAttribute('data-pdf-embedded') === '1' ||
+        (el.style.fontFamily && (el.style.fontFamily.indexOf('odv-pdf-emb-') !== -1 || el.style.fontFamily.indexOf('odv-pdf-sym-') !== -1));
+      if (isEmbedded && !embeddedReady) continue;
+      var staticSx = el.getAttribute('data-pdf-sx');
+      el.style.transform = '';
+      var targetPt = parseFloat(el.getAttribute('data-pdf-target-w') || '');
+      if (!(targetPt > 0)) {
+        if (staticSx) el.style.transform = 'scaleX(' + staticSx + ')';
+        continue;
+      }
+      var targetPx = targetPt * (96 / 72);
+      var fsPt = parseFloat(el.getAttribute('data-pdf-fs') || '');
+      var padPx = fsPt > 0 ? fsPt * (96 / 72) * 0.08 : 0;
+      var rawW = el.getBoundingClientRect().width;
+      var measured = rawW > padPx + 0.5 ? rawW - padPx : rawW;
+      if (!(measured > 0)) {
+        if (staticSx) el.style.transform = 'scaleX(' + staticSx + ')';
+        continue;
+      }
+      var sx = targetPx / measured;
+      if (sx < 0.99 || sx > 1.01) {
+        el.style.transform = 'scaleX(' + Math.max(0.5, Math.min(2.0, sx)).toFixed(4) + ')';
+      } else if (staticSx && Math.abs(parseFloat(staticSx) - 1) > 0.005) {
+        el.style.transform = 'scaleX(' + staticSx + ')';
+      }
     }
+  }
+  fit(false);
+  if (document.fonts && document.fonts.ready) {
+    var loaders = [];
+    document.fonts.forEach(function(f){ try { loaders.push(f.load()); } catch(_e){} });
+    Promise.all(loaders).catch(function(){}).then(function(){
+      return document.fonts.ready;
+    }).then(function(){ fit(true); });
+  } else {
+    fit(true);
   }
 })();
 </script></body></html>`;
@@ -589,6 +617,7 @@ function captureHtmlPages(
           '--hide-scrollbars',
           `--force-device-scale-factor=${scale}`,
           '--run-all-compositor-stages-before-draw',
+          ...(item.html.includes('@font-face') ? ['--virtual-time-budget=1200'] : []),
           `--window-size=${w},${h}`,
           `--screenshot=${pngPath}`,
           `file://${htmlPath}`,

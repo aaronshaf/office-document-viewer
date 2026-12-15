@@ -175,6 +175,21 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "pdf.fontprog.type1LenIVThresholdAndFontMatrix",
+      "kind": "behavior",
+      "subject": ["/FontFile", "/lenIV", "FontMatrix"],
+      "value": {
+        "lenIV_encryption_rule": "in Type 1 PFB/PFA charstrings, /lenIV defaults to 4 random prefix bytes; lenIV == 0 is STILL encrypted (0 random prefix bytes), whereas lenIV < 0 (typically -1) disables charstring encryption (matching FreeType)",
+        "fontMatrix_transcoding": "pure-scale FontMatrix arrays (e.g. [0.0005 0 0 0.0005 0 0] = 2000 upm in Lato) can be preserved directly as CFF FontMatrix, while sheared/slanted matrices (e.g. [0.001 0 0 0.000167 0.001 0] in NimbusRomNo9L-Regu-Slant_167) must bake the shear into 1000-upm outlines"
+      },
+      "viewer_relevance": "treating lenIV == 0 as unencrypted corrupts charstrings, and dropping FontMatrix shear turns synthetic-italic Type 1 faces upright",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.9 Embedded Font Programs (Type 1 /FontFile)" },
+        { "spec": "observation", "ref": "Adobe Type 1 Font Format §6–§7 lenIV encryption threshold and CFF FontMatrix transcoding" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "pdf.fontprog.viewerChecklist",
       "kind": "invariant",
       "subject": "embedded font program viewer checklist",

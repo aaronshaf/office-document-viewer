@@ -116,11 +116,25 @@ function withBodyLineNumbers<T>(ctx: RenderContext, run: () => T): T {
   return result;
 }
 
+function renderedHtmlHasVisibleFlow(html: string): boolean {
+  if (/<(?:img|svg|math|br|hr|input|canvas|object|iframe)\b/i.test(html)) {
+    return true;
+  }
+  return html.replace(/<[^>]+>/g, '').trim().length > 0;
+}
+
 function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
   const { paragraphStyle, hangingTabLeaderPt } = resolveTabLeaderHangingLayout(p);
   const styleSource: ParagraphBlock = { ...p, style: paragraphStyle };
   const inner = renderParagraphInlines(p, ctx, hangingTabLeaderPt);
-  const body = inner.length === 0 ? '<br />' : inner;
+  // ECMA-376 §17.3.1 / ODF 1.3: a paragraph containing only whitespace or hidden note anchors
+  // still occupies one line box in Word/Writer, whereas HTML collapses a plain space to 0px.
+  const body =
+    inner.length === 0
+      ? '<br />'
+      : !renderedHtmlHasVisibleFlow(inner)
+        ? `${inner}<br />`
+        : inner;
   const className = paragraphClassAttr(p);
   const { classSuffix: lineClassSuffix, dataAttr: lineDataAttr } = paragraphLineNumberAttrs(p, ctx);
   const fullClassName = `${className}${lineClassSuffix}`;

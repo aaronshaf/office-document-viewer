@@ -811,6 +811,8 @@ export interface PdfTextSpan {
   readonly widthPt?: number;
   readonly opacity?: number;
   readonly rotationDeg?: number;
+  /** ISO 32000-1 §9.4.4 horizontal anisotropy (`Tz` × `Tm`/`CTM`); omitted when ≈ 1. */
+  readonly horizontalScale?: number;
   readonly ocgId?: string;
 }
 

@@ -193,6 +193,22 @@
         { "spec": "observation", "ref": "LibreOffice untagged Hebrew PDF export visual left-to-right glyph order with embedded LTR years" }
       ],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.layout.trmAnisotropicHorizontalScale",
+      "kind": "behavior",
+      "subject": ["T_rm", "Tm", "Tz", "anisotropic horizontal scale"],
+      "value": {
+        "matrix_equation": "T_rm = [T_fs * (T_h / 100), 0, 0; 0, T_fs, 0; 0, T_rise, 1] * T_m * CTM",
+        "scale_decomposition": "vertical scale sy = hypot(T_rm.c, T_rm.d) determines rendered font size while horizontal scale sx = hypot(T_rm.a, T_rm.b) determines horizontal advance; whenever |sx / sy - 1| > 0.005, glyphs must be horizontally scaled by sx / sy (not just Tz)",
+        "example": "IRS Form W-9 uses anisotropic Tm operators such as '7.68 0 0 8 Tm' (sx/sy = 0.96) and '6.79 0 0 7 Tm' (sx/sy = 0.97)"
+      },
+      "viewer_relevance": "applying horizontal stretch only from Tz misses anisotropic Tm/CTM scaling and causes condensed form lines to overflow their boxes",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.4.4 Text Space Details (Text Rendering Matrix T_rm)" },
+        { "spec": "observation", "ref": "IRS Form W-9 anisotropic Tm scaling operators" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

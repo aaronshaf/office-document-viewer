@@ -109,6 +109,40 @@ function collectPdfPages(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>('.odv-pdf-page'));
 }
 
+function pdfStaticScaleTransform(el: HTMLElement): string {
+  const sx = el.dataset.pdfSx;
+  return sx !== undefined && sx !== '' ? `scaleX(${sx})` : '';
+}
+
+function embeddedPdfFontFaceLoaded(el: HTMLElement): boolean {
+  if (el.dataset.pdfEmbedded !== '1') {
+    return true;
+  }
+  if (typeof document === 'undefined' || document.fonts === undefined) {
+    return true;
+  }
+  const raw = el.style.fontFamily ?? '';
+  const first = raw.split(',')[0]?.trim() ?? '';
+  const family = first.replace(/^['"]|['"]$/g, '');
+  if (family === '') {
+    return false;
+  }
+  let sawFace = false;
+  for (const face of document.fonts) {
+    if (face.family !== family && face.family !== `"${family}"`) {
+      continue;
+    }
+    sawFace = true;
+    if (face.status === 'loaded') {
+      return true;
+    }
+    if (face.status === 'loading' || face.status === 'unloaded' || face.status === 'error') {
+      return false;
+    }
+  }
+  return !sawFace;
+}
+
 /**
  * Horizontal `/Widths` locking with a single document-wide read pass then a single write pass,
  * so thousands of PDF text spans do not force a synchronous reflow per node.
@@ -144,6 +178,9 @@ export function fitPdfTextLayerWidths(root: HTMLElement): void {
       if (el.dataset.pdfScaled === '1') {
         toClear.push(el);
       }
+      if (!embeddedPdfFontFaceLoaded(el)) {
+        continue;
+      }
       const targetPt = Number(el.dataset.pdfTargetW);
       if (!(targetPt > 0) || !Number.isFinite(targetPt)) {
         continue;
@@ -161,7 +198,7 @@ export function fitPdfTextLayerWidths(root: HTMLElement): void {
   }
 
   for (const el of toClear) {
-    el.style.transform = '';
+    el.style.transform = pdfStaticScaleTransform(el);
     delete el.dataset.pdfScaled;
   }
 
@@ -186,7 +223,14 @@ export function fitPdfTextLayerWidths(root: HTMLElement): void {
   const queued: Array<{ el: HTMLElement; transform: string }> = [];
   for (const item of work) {
     const pageScale = pageScales[item.pageIndex] ?? 1;
-    const naturalPx = item.el.getBoundingClientRect().width / pageScale;
+    const el = item.el;
+    const savedTransform = el.style.transform;
+    el.style.transform = '';
+    const rawNaturalPx = el.getBoundingClientRect().width / pageScale;
+    el.style.transform = savedTransform;
+    const fsPt = Number(el.dataset.pdfFs);
+    const padPx = fsPt > 0 && Number.isFinite(fsPt) ? fsPt * PT_TO_PX * 0.08 : 0;
+    const naturalPx = rawNaturalPx > padPx + 0.5 ? rawNaturalPx - padPx : rawNaturalPx;
     if (!(naturalPx > 0) || !Number.isFinite(naturalPx)) {
       continue;
     }
@@ -195,7 +239,7 @@ export function fitPdfTextLayerWidths(root: HTMLElement): void {
       continue;
     }
     const clamped = Math.min(WIDTH_FIT_MAX_RATIO, Math.max(WIDTH_FIT_MIN_RATIO, ratio));
-    queued.push({ el: item.el, transform: `scaleX(${clamped.toFixed(4)})` });
+    queued.push({ el, transform: `scaleX(${clamped.toFixed(4)})` });
   }
 
   for (const { el, transform } of queued) {

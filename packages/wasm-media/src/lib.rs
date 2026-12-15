@@ -1,4 +1,4 @@
-//! Size-tuned media island (TIFF to PNG, EMF+ to SVG, embedded-font wrapping)
+//! Size-tuned media island (TIFF to PNG, EMF+ to SVG, embedded-font wrapping, Type 1 to OTF)
 //! over a thin C ABI.
 //!
 //! Return codes: `>= 0` success (output byte length, read via
@@ -9,6 +9,7 @@ pub mod emfplus;
 pub mod font;
 pub mod png;
 pub mod tiff;
+pub mod type1;
 
 use std::cell::RefCell;
 
@@ -169,4 +170,29 @@ pub unsafe extern "C" fn unwrap_eot_to_ttf(in_ptr: *const u8, in_len: usize) -> 
 pub unsafe extern "C" fn cff_glyph_names_json(in_ptr: *const u8, in_len: usize) -> i32 {
     // SAFETY: forwarded caller contract.
     run_code(unsafe { slice(in_ptr, in_len) }, font::cff_glyph_names_json)
+}
+
+/// List the glyph table of a Type 1 font (`/FontFile`, PFA or PFB) as JSON; returns the UTF-8 length (or a negative error).
+///
+/// # Safety
+/// `in_ptr` must be valid for reads of `in_len` bytes.
+#[no_mangle]
+// SAFETY: exported unsafe fn; callers must uphold the `# Safety` contract above.
+pub unsafe extern "C" fn type1_glyph_info_json(in_ptr: *const u8, in_len: usize) -> i32 {
+    // SAFETY: forwarded caller contract.
+    run_code(
+        unsafe { slice(in_ptr, in_len) },
+        type1::type1_glyph_info_json,
+    )
+}
+
+/// Convert a `T12O` envelope (Type 1 font + cmap + widths) into an `OTTO` font; returns its length (or a negative error).
+///
+/// # Safety
+/// `in_ptr` must be valid for reads of `in_len` bytes.
+#[no_mangle]
+// SAFETY: exported unsafe fn; callers must uphold the `# Safety` contract above.
+pub unsafe extern "C" fn wrap_type1_to_otf(in_ptr: *const u8, in_len: usize) -> i32 {
+    // SAFETY: forwarded caller contract.
+    run_code(unsafe { slice(in_ptr, in_len) }, type1::wrap_type1_to_otf)
 }

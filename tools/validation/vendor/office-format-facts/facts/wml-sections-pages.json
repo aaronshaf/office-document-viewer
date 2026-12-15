@@ -221,6 +221,17 @@
         { "spec": "observation", "ref": "Word and LibreOffice Writer header/footer band expansion threshold" }
       ],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.hdrFtr.floatingAndTrailingEmptyParaFlowHeight",
+      "kind": "behavior",
+      "subject": ["w:hdr", "w:ftr", "wp:anchor", "trailing w:p after w:tbl"],
+      "value": "inside WordprocessingML headers (<w:hdr>) and footers (<w:ftr>), floating drawings (wp:anchor) contribute 0pt to header/footer flow height and do not push body text out of the top/bottom margin band; likewise, the schema-mandated trailing empty <w:p/> after a <w:tbl> inside <w:hdr>/<w:ftr> contributes 0pt overflow push",
+      "viewer_relevance": "measuring floating header logos or the mandatory trailing empty paragraph after a header table inflates header height and shifts every body page downward",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.38 w:tbl, §17.10.3 w:ftr, §17.10.4 w:hdr, §20.4.2.3 wp:anchor" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

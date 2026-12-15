@@ -232,6 +232,23 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "pml.embeddedFont.eotHeaderAndFlags",
+      "kind": "behavior",
+      "subject": ["/ppt/fonts/*.fntdata", "EOT header Flags", "TTEMBED_SUBSET", "TTEMBED_TTCOMPRESSED", "TTEMBED_XORENCRYPTDATA"],
+      "value": {
+        "fixed_header_offsets": "Version (uint32 LE) at bytes 8..12, Flags (uint32 LE) at bytes 12..16, MagicNumber 0x504C (uint16 LE) at bytes 34..36",
+        "TTEMBED_SUBSET_0x01": "uncompressed subsetted SFNT payload (NOT compressed — must be accepted by SFNT parsers)",
+        "TTEMBED_TTCOMPRESSED_0x04": "MicroType Express (MTX) compressed FontData — must NOT be passed raw to an SFNT parser without MTX decompression",
+        "TTEMBED_XORENCRYPTDATA_0x10000000": "FontData payload bytes are XOR-obfuscated with 0x50"
+      },
+      "viewer_relevance": "rejecting TTEMBED_SUBSET (0x01) as compressed drops valid embedded PowerPoint fonts, while feeding TTEMBED_TTCOMPRESSED (0x04) raw into @font-face fails OpenType sanitization",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.10 p:embeddedFontLst, §19.2.1.11 p:embeddedFont" },
+        { "spec": "observation", "ref": "W3C Embedded OpenType (EOT) §2 fixed header and TTEMBED_* bit flags on PPTX .fntdata parts" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "dml.pPr.lnSpc",
       "kind": "content-model",
       "subject": ["a:pPr/a:lnSpc", "a:spcPct", "a:spcPts"],

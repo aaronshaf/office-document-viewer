@@ -829,6 +829,158 @@ function tryRegisterType1C(
   return reg !== undefined ? { reg, puaOverrides } : undefined;
 }
 
+function isBmpNonPuaScalar(cp: number): boolean {
+  return cp > 0 && cp < 0x10000 && !(cp >= 0xe000 && cp <= 0xf8ff);
+}
+
+function tryRegisterType1FontFile(
+  reader: PdfReader,
+  desc: PdfDict,
+  streamObj: PdfObj | undefined,
+  type1Bytes: Uint8Array,
+  assets: Record<string, AssetEntry>,
+  encTable: EncodingTable,
+  glyphNamesByCode: readonly (string | undefined)[],
+  toUnicode: CMap | undefined,
+  widths: readonly number[] | undefined,
+  first: number,
+  widthScale: number,
+  missing: number,
+  length1: number | undefined,
+  meta: Omit<EmbeddedFontMeta, 'cssFamily' | 'assetId'>,
+): { readonly reg: EmbeddedFontMeta; readonly puaOverrides: ReadonlyMap<number, string> } | undefined {
+  const wasm = getWasmMedia();
+  if (wasm === undefined || type1Bytes.length === 0 || type1Bytes.length > MAX_EMBEDDED_FONT_BYTES) {
+    return undefined;
+  }
+  let info;
+  try {
+    info = wasm.extractType1Info(type1Bytes);
+  } catch {
+    return undefined;
+  }
+  if (info === null || info.numGlyphs <= 1) return undefined;
+
+  const nameToGid = new Map<string, number>();
+  const unicodeToGid = new Map<string, number>();
+  for (let gid = 1; gid < info.glyphs.length; gid += 1) {
+    const name = info.glyphs[gid]!;
+    if (!nameToGid.has(name)) nameToGid.set(name, gid);
+    const uni = glyphNameToUnicode(name);
+    if (uni !== undefined && !unicodeToGid.has(uni)) unicodeToGid.set(uni, gid);
+  }
+
+  const mappings: [number, number][] = [];
+  const mappedCps = new Set<number>();
+  const mappedGids = new Set<number>();
+  const widths1000 = new Array<number>(info.numGlyphs).fill(0);
+  const hasWidth = new Array<boolean>(info.numGlyphs).fill(false);
+  const puaOverrides = new Map<number, string>();
+
+  for (let c = 0; c < 256; c += 1) {
+    const encName = glyphNamesByCode[c];
+    const builtInName = info.encoding[c];
+    const glyphName = encName ?? builtInName;
+    const tu = toUnicode?.lookup(c, 1);
+    const tuValid = tu !== undefined && tu !== '\uFFFD' ? tu : undefined;
+    let gid = resolveSimpleCffGid(glyphName, nameToGid);
+    if (gid === undefined && tuValid !== undefined) {
+      gid = unicodeToGid.get(tuValid);
+    }
+    if (gid === undefined && encTable[c] !== undefined) {
+      gid = unicodeToGid.get(encTable[c]!);
+    }
+    if (gid === undefined || gid <= 0 || gid >= info.numGlyphs) continue;
+
+    if (widths !== undefined && c >= first && c - first < widths.length) {
+      const w = Math.round((widths[c - first] ?? 0) * widthScale);
+      if (w >= 0 && (!hasWidth[gid] || w > 0)) {
+        widths1000[gid] = w;
+        hasWidth[gid] = true;
+      }
+    }
+
+    const decoded =
+      tuValid ??
+      encTable[c] ??
+      (glyphName !== undefined ? glyphNameToUnicode(glyphName) : undefined);
+    const cp = singleCodepoint(decoded);
+    if (
+      cp !== undefined &&
+      isBmpNonPuaScalar(cp) &&
+      !mappedCps.has(cp) &&
+      !mappedGids.has(gid)
+    ) {
+      mappedCps.add(cp);
+      mappedGids.add(gid);
+      mappings.push([cp, gid]);
+    } else {
+      const pua = 0xe000 + c;
+      if (!mappedCps.has(pua)) {
+        mappedCps.add(pua);
+        mappings.push([pua, gid]);
+        puaOverrides.set(c, String.fromCodePoint(pua));
+      }
+    }
+  }
+
+  for (let gid = 1; gid < info.glyphs.length; gid += 1) {
+    const name = info.glyphs[gid]!;
+    const cp = singleCodepoint(glyphNameToUnicode(name));
+    if (cp !== undefined && isBmpNonPuaScalar(cp) && !mappedCps.has(cp)) {
+      mappedCps.add(cp);
+      mappings.push([cp, gid]);
+    }
+  }
+
+  if (mappings.length === 0) return undefined;
+
+  let widthSum = 0;
+  let widthCount = 0;
+  for (let gid = 1; gid < widths1000.length; gid += 1) {
+    if (hasWidth[gid] && widths1000[gid]! > 0) {
+      widthSum += widths1000[gid]!;
+      widthCount += 1;
+    }
+  }
+  const fallbackW =
+    missing > 0
+      ? Math.round(missing)
+      : widthCount > 0
+        ? Math.round(widthSum / widthCount)
+        : meta.metrics === 'mono'
+          ? 600
+          : 500;
+  for (let gid = 0; gid < widths1000.length; gid += 1) {
+    if (!hasWidth[gid]) widths1000[gid] = fallbackW;
+  }
+
+  const streamPart = isRef(streamObj ?? null)
+    ? `ref:${(streamObj as { n: number }).n}`
+    : `hash:${fnv1a32(type1Bytes)}`;
+  const dedupKey = `t1:${streamPart}:${fnv1a32(type1Bytes)}:${buildMappingSignature(mappings, meta.bold, meta.italic)}`;
+  const existing = getEmbeddedRegistry(assets).byKey.get(dedupKey);
+  if (existing !== undefined) return { reg: existing, puaOverrides };
+
+  const { ascender, descender } = readDescriptorAscentDescent(reader, desc);
+  const wrapMeta = {
+    bold: meta.bold,
+    italic: meta.italic,
+    ...(length1 !== undefined && length1 > 0 ? { length1 } : {}),
+    ...(ascender !== undefined ? { ascender } : {}),
+    ...(descender !== undefined ? { descender } : {}),
+  };
+  let otfBytes: Uint8Array | null;
+  try {
+    otfBytes = wasm.wrapType1ToOtf(type1Bytes, mappings, widths1000, wrapMeta);
+  } catch {
+    return undefined;
+  }
+  if (otfBytes === null) return undefined;
+  const reg = registerEmbeddedAsset(assets, dedupKey, otfBytes, 'font/otf', meta);
+  return reg !== undefined ? { reg, puaOverrides } : undefined;
+}
+
 function tryRegisterCidFontType0C(
   reader: PdfReader,
   desc: PdfDict,
@@ -1283,6 +1435,34 @@ export function resolveFont(
               }
             }
           }
+        }
+      }
+    } else if (desc !== undefined && desc.m.has('FontFile')) {
+      const ffObj = desc.m.get('FontFile');
+      const ff = reader.stream(ffObj);
+      if (ff !== undefined) {
+        const ffBytes = reader.decoded(ff);
+        const length1 = reader.num(ff.dict.m.get('Length1'));
+        const res = tryRegisterType1FontFile(
+          reader,
+          desc,
+          ffObj,
+          ffBytes,
+          assets,
+          encTable,
+          glyphNames,
+          toUnicode,
+          widths,
+          first,
+          widthScale,
+          missing,
+          length1,
+          embMetaBase,
+        );
+        if (res !== undefined) {
+          displayFamily = res.reg.cssFamily;
+          embeddedAssetId = res.reg.assetId;
+          if (res.puaOverrides.size > 0) puaOverrides = res.puaOverrides;
         }
       }
     } else if (subtype === 'TrueType' && desc !== undefined && desc.m.has('FontFile2')) {

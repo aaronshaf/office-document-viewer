@@ -1,6 +1,4 @@
 import {
-  naturalFontLineFactor,
-  snapLineHeightToGridPt,
   type BlockNode,
   type InlineNode,
   type ParagraphBlock,
@@ -9,6 +7,18 @@ import {
   type TableRow,
 } from '@office-document-viewer/core';
 import type { LineHeightContext, MeasureAdapter } from './types.js';
+import {
+  applySuppressTopAutoLeadingToHeights,
+  defaultNaturalLineHeightPt,
+  lineHeightPt,
+  type MeasureLine,
+} from './measure.js';
+
+export {
+  applySuppressTopAutoLeadingToHeights,
+  defaultNaturalLineHeightPt,
+  lineHeightPt,
+} from './measure.js';
 
 const DEFAULT_FONT_PT = 11;
 const MIN_LINE_WIDTH_PT = 12;
@@ -68,63 +78,11 @@ function textWidthPt(text: string, fontPt: number, style: RunStyle): number {
   return em * fontPt;
 }
 
-interface Line {
-  font: number;
-  image: number;
-  fontFamily?: string;
-}
-
-export function defaultNaturalLineHeightPt(
-  fontPt: number,
-  fontFamily?: string,
-  ctx?: LineHeightContext,
-): number {
-  return fontPt * naturalFontLineFactor(fontFamily, ctx?.noLeading);
-}
-
-export function applySuppressTopAutoLeadingToHeights(
-  paragraph: ParagraphBlock,
-  heights: readonly number[],
-  ctx?: LineHeightContext,
-): readonly number[] {
-  if (ctx?.suppressTopAutoLeading !== true || heights.length === 0) return heights;
-  const rule = paragraph.style.lineHeightRule ?? 'auto';
-  const lhMult = paragraph.style.lineHeight;
-  if (rule === 'exact' || lhMult === undefined || !(lhMult > 1)) return heights;
-  const h0 = heights[0]!;
-  const capped = h0 / lhMult;
-  if (!(capped < h0 - 1e-6)) return heights;
-  return [capped, ...heights.slice(1)];
-}
+type Line = MeasureLine;
 
 function paragraphDefaultFont(p: ParagraphBlock): number {
   const scale = p.headingLevel !== undefined ? (HEADING_SCALE[p.headingLevel - 1] ?? 1) : 1;
   return DEFAULT_FONT_PT * scale;
-}
-
-export function lineHeightPt(p: ParagraphBlock, line: Line, ctx?: LineHeightContext): number {
-  const font = line.font > 0 ? line.font : paragraphDefaultFont(p);
-  const naturalFactor = naturalFontLineFactor(line.fontFamily, ctx?.noLeading);
-  const naturalH = font * naturalFactor;
-  const extra =
-    p.style.lineSpacingExtraPt !== undefined && p.style.lineSpacingExtraPt > 0
-      ? p.style.lineSpacingExtraPt
-      : 0;
-  const rule = p.style.lineHeightRule ?? 'auto';
-  const lh =
-    rule === 'exact' || rule === 'atLeast'
-      ? (p.style.lineHeightPt ?? p.style.lineHeight)
-      : p.style.lineHeight;
-  let raw: number;
-  if (rule === 'exact' && lh !== undefined && lh > 0) {
-    raw = lh;
-  } else if (rule === 'atLeast' && lh !== undefined && lh > 0) {
-    raw = Math.max(lh, naturalH + extra, line.image);
-  } else {
-    const text = (lh !== undefined && lh > 0 ? naturalH * lh : naturalH) + extra;
-    raw = Math.max(text, line.image);
-  }
-  return snapLineHeightToGridPt(raw, ctx?.lineGridPitchPt, p.style.snapToGrid);
 }
 
 interface FloatReservation {

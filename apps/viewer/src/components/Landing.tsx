@@ -558,24 +558,9 @@ export function Landing({
       <header className={styles.landingHeader}>
         <span className={styles.brand}>
           <span className={styles.brandMark} aria-hidden="true">
-            <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
-              <defs>
-                <linearGradient id="odv-logo-shell" x1="3" y1="2" x2="29" y2="30" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#1e293b" />
-                  <stop offset="100%" stopColor="#0f172a" />
-                </linearGradient>
-                <linearGradient id="odv-logo-accent" x1="12" y1="5" x2="27" y2="23" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#38bdf8" />
-                  <stop offset="100%" stopColor="#2563eb" />
-                </linearGradient>
-              </defs>
-              <rect x="1" y="1" width="30" height="30" rx="8" fill="url(#odv-logo-shell)" />
-              <rect x="1.5" y="1.5" width="29" height="29" rx="7.5" stroke="#ffffff" strokeOpacity="0.14" />
-              <rect x="11.5" y="5.5" width="13.5" height="17" rx="2.5" fill="url(#odv-logo-accent)" />
-              <rect x="7" y="9" width="14.5" height="17.5" rx="2.5" fill="#ffffff" />
-              <rect x="10" y="13.25" width="5.5" height="2" rx="1" fill="#2563eb" />
-              <rect x="10" y="17.25" width="8.5" height="1.8" rx="0.9" fill="#334155" />
-              <rect x="10" y="21" width="6.2" height="1.8" rx="0.9" fill="#94a3b8" />
+            <svg width="26" height="26" viewBox="0 0 32 32" fill="none">
+              <path d="M5 5.5A3.5 3.5 0 0 1 8.5 2H17v8.5A4.5 4.5 0 0 0 21.5 15H27v11.5a3.5 3.5 0 0 1-3.5 3.5h-15A3.5 3.5 0 0 1 5 26.5v-21Z" fill="#2563eb" />
+              <path d="M20.25 2.75a.75.75 0 0 1 1.28-.53l5.75 5.75a.75.75 0 0 1-.53 1.28H22a1.75 1.75 0 0 1-1.75-1.75V2.75Z" fill="#60a5fa" />
             </svg>
           </span>
           Office Document Viewer

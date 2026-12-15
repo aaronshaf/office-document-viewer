@@ -151,6 +151,20 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "wml.tabs.hangingIndentImplicitStop",
+      "kind": "behavior",
+      "subject": ["w:ind/@w:left", "w:ind/@w:hanging", "w:tabs/w:tab"],
+      "value": {
+        "implicit_stop": "when a paragraph specifies w:ind/@w:left and w:ind/@w:hanging (such as TOC1–TOC4 entries with left=1134, hanging=425), an implicit left tab stop sits at w:left so a first <w:tab/> starting before w:left advances to w:left (width = hanging slot) rather than jumping to the 0.5in default tab grid",
+        "right_leader_tab": "a subsequent right-aligned leader tab stop at w:pos aligns its trailing edge to w:pos measured from the paragraph text margin, independent of the negative hanging first-line indent"
+      },
+      "viewer_relevance": "omitting the implicit hanging-indent left tab stop misaligns TOC entry numbers and shifts right-aligned TOC page numbers",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.12 w:ind, §17.3.1.38 w:tabs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "wml.tabsBreaks.viewer",
       "kind": "invariant",
       "subject": "viewer checklist",

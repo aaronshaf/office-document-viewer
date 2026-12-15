@@ -1,0 +1,59 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { parseDocument, type ParagraphBlock } from '@office-document-viewer/core';
+import { createHeuristicMeasureAdapter, paginateDocument } from '../src/index.js';
+
+const ROOT = resolve(import.meta.dirname, '../../..');
+const PUBLIC_DOCS = resolve(ROOT, 'apps/viewer/public/test-documents');
+
+function paragraphText(p: ParagraphBlock): string {
+  return p.children
+    .filter((c) => c.kind === 'text')
+    .map((c) => c.text)
+    .join('');
+}
+
+function loadPaginated(name: string) {
+  const path = resolve(PUBLIC_DOCS, name);
+  if (!existsSync(path)) return null;
+  const ir = parseDocument(new Uint8Array(readFileSync(path)));
+  if (ir.kind !== 'flow') return null;
+  return paginateDocument(ir, createHeuristicMeasureAdapter());
+}
+
+describe('worst-docs parity guards (page counts + column footnote layout)', () => {
+  it('IEEE two-column: 7 pages, column-1 footnote split below full-width header band', () => {
+    const result = loadPaginated('ieee-transactions-two-column.docx');
+    if (result === null) return;
+    expect(result.pages.length).toBe(7);
+    const page1 = result.pages[0]!;
+    const splitSlice = page1.slices?.find((s) => s.columnFootnoteSplitIndex !== undefined);
+    expect(splitSlice).toBeDefined();
+    const splitAt = splitSlice!.columnFootnoteSplitIndex!;
+    expect(splitAt).toBeGreaterThan(0);
+    const col2Head = splitSlice!.blocks[splitAt];
+    expect(col2Head?.kind).toBe('paragraph');
+    const headText = paragraphText(col2Head as ParagraphBlock).trim();
+    expect(headText.length).toBeGreaterThan(0);
+    expect(headText).not.toMatch(/^Index Terms/);
+    const idx = splitSlice!.blocks.findIndex(
+      (b) => b.kind === 'paragraph' && paragraphText(b as ParagraphBlock).startsWith('I. INTRODUCTION'),
+    );
+    expect(idx).toBeGreaterThanOrEqual(splitAt);
+  });
+
+  it('Hart thesis DOCX/ODT: 30 pages each', () => {
+    for (const name of ['hart-natural-law-thesis.docx', 'hart-natural-law-thesis.odt'] as const) {
+      const result = loadPaginated(name);
+      if (result === null) continue;
+      expect(result.pages.length).toBe(30);
+    }
+  });
+
+  it('BME engineering thesis: 29 pages', () => {
+    const result = loadPaginated('bme-engineering-thesis.docx');
+    if (result === null) return;
+    expect(result.pages.length).toBe(29);
+  });
+});

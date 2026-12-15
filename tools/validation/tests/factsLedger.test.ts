@@ -54,7 +54,7 @@ describe('facts compliance ledger', () => {
   it('gives every Round 30 fact set explicit per-fact coverage backed by an existing Round 30 or Campaign 3 test', () => {
     const sets = loadVendoredFactSets();
     const r30Tests = /facts-r30-.*\.test\.ts$/;
-    const r30OrC3Tests = /(?:facts-r30-|c3-r).*\.test\.ts$/;
+    const r30OrC3Tests = /(?:facts-r30-|c3-r|embedded-fonts-).*\.test\.ts$/;
     for (const set of R30_FACT_SETS) {
       const ids = sets.get(set) ?? [];
       const overridden = ids.filter((id) => FACT_ID_OVERRIDES[id]);

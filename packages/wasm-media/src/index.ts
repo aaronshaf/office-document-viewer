@@ -26,6 +26,8 @@ interface WasmExports {
   readonly wrap_cff_to_otf: (ptr: number, len: number) => number;
   readonly unwrap_eot_to_ttf: (ptr: number, len: number) => number;
   readonly cff_glyph_names_json: (ptr: number, len: number) => number;
+  readonly type1_glyph_info_json: (ptr: number, len: number) => number;
+  readonly wrap_type1_to_otf: (ptr: number, len: number) => number;
 }
 
 /** Glyph names (or `cid:N` strings for CID-keyed CFF) of a raw CFF font, indexed by GID. */
@@ -52,6 +54,32 @@ export interface WrapCffToOtfOptions {
   readonly descender?: number;
 }
 
+/** Glyph table of an Adobe Type 1 font program (`/FontFile`, PFA or PFB), as converted to CFF. */
+export interface Type1Info {
+  /** PostScript `/FontName`, possibly with a subset tag (`ABCDEF+Name`). */
+  readonly fontName: string;
+  readonly numGlyphs: number;
+  /** `glyphs[gid]` is the glyph name; `".notdef"` is always GID 0. */
+  readonly glyphs: readonly string[];
+  /** Built-in encoding: character code → glyph name (only glyphs that exist; `.notdef` omitted). */
+  readonly encoding: Readonly<Record<number, string>>;
+  /** Advance widths in 1/1000 em, indexed by GID. */
+  readonly widths1000: readonly number[];
+}
+
+export interface WrapType1ToOtfMeta {
+  /** PDF `/Length1` (cleartext length): only used when no `eexec` token can be located. */
+  readonly length1?: number;
+  /** PDF `/Length2` (encrypted length); advisory, the encrypted section is delimited structurally. */
+  readonly length2?: number;
+  readonly bold?: boolean;
+  readonly italic?: boolean;
+  /** 1/1000 em; defaults to 800. */
+  readonly ascender?: number;
+  /** 1/1000 em, `<= 0`; defaults to -200. */
+  readonly descender?: number;
+}
+
 export interface WasmMediaModule {
   readonly memory: WebAssembly.Memory;
   /** Decode the first image of a baseline TIFF to PNG bytes. */
@@ -62,6 +90,24 @@ export interface WasmMediaModule {
   extractCffCharset(cffBytes: Uint8Array): CffCharset;
   /** Wrap a raw CFF v1 stream into an OTS-valid OpenType (`OTTO`) font loadable via `FontFace`. */
   wrapCffToOtf(options: WrapCffToOtfOptions): Uint8Array;
+  /**
+   * Parse an Adobe Type 1 font program (raw PDF `/FontFile` stream, PFA or PFB) and list its glyphs.
+   * GIDs match those of the font produced by {@link WasmMediaModule.wrapType1ToOtf}.
+   * Returns `null` if the input is not a usable Type 1 font.
+   */
+  extractType1Info(type1Bytes: Uint8Array): Type1Info | null;
+  /**
+   * Convert a Type 1 font to CFF (Type 2 charstrings) and wrap it into an OTS-valid `OTTO` font
+   * loadable via `FontFace`. `mappings` are `[unicodeCodepoint, gid]` pairs using the GIDs of
+   * {@link WasmMediaModule.extractType1Info}; `widths1000` (1/1000 em, by GID) override the widths
+   * recorded in the font wherever non-zero. Returns `null` if the input is not a usable Type 1 font.
+   */
+  wrapType1ToOtf(
+    type1Bytes: Uint8Array,
+    mappings: readonly (readonly [number, number])[],
+    widths1000?: readonly number[],
+    meta?: WrapType1ToOtfMeta,
+  ): Uint8Array | null;
   /** Unwrap a PPTX `.fntdata` (EOT) font to its SFNT bytes; SFNT input passes through. */
   unwrapEotToTtf(bytes: Uint8Array): Uint8Array;
 }
@@ -134,6 +180,49 @@ function buildCffEnvelope(o: WrapCffToOtfOptions): Uint8Array {
   return out;
 }
 
+/** Serialise `wrapType1ToOtf` arguments into the little-endian `T12O` envelope the WASM engine reads. */
+function buildType1Envelope(
+  type1Bytes: Uint8Array,
+  mappings: readonly (readonly [number, number])[],
+  widths: readonly number[],
+  meta: WrapType1ToOtfMeta,
+): Uint8Array {
+  const out = new Uint8Array(30 + type1Bytes.length + mappings.length * 6 + widths.length * 2);
+  const v = new DataView(out.buffer);
+  out.set([0x54, 0x31, 0x32, 0x4f]); // "T12O"
+  v.setUint16(4, (meta.bold ? 1 : 0) | (meta.italic ? 2 : 0), true);
+  v.setInt16(6, clampInt(meta.ascender, 0, 32767, 0), true);
+  v.setInt16(8, clampInt(meta.descender, -32768, 0, 0), true);
+  v.setUint32(10, clampInt(meta.length1, 0, 0xffffffff, 0), true);
+  v.setUint32(14, clampInt(meta.length2, 0, 0xffffffff, 0), true);
+  v.setUint32(18, type1Bytes.length, true);
+  v.setUint32(22, mappings.length, true);
+  v.setUint32(26, widths.length, true);
+  let p = 30;
+  out.set(type1Bytes, p);
+  p += type1Bytes.length;
+  for (const [cp, gid] of mappings) {
+    v.setUint32(p, cp >>> 0, true);
+    v.setUint16(p + 4, gid & 0xffff, true);
+    p += 6;
+  }
+  for (const w of widths) {
+    v.setUint16(p, clampInt(w, 0, 0xffff, 0), true);
+    p += 2;
+  }
+  return out;
+}
+
+/** Run a Type 1 engine call; corrupt, unsupported or oversized fonts yield `null` instead of throwing. */
+function orNull<T>(fn: () => T): T | null {
+  try {
+    return fn();
+  } catch (e) {
+    if (e instanceof WasmMediaError && e.code !== 'WASM_LOAD_FAILED') return null;
+    throw e;
+  }
+}
+
 function createModule(ex: WasmExports): WasmMediaModule {
   const run = (bytes: Uint8Array, fn: (ptr: number, len: number) => number): Uint8Array => {
     const len = bytes.length;
@@ -164,6 +253,27 @@ function createModule(ex: WasmExports): WasmMediaModule {
       return { isCid: json.cid, numGlyphs: json.numGlyphs, glyphs: json.glyphs };
     },
     wrapCffToOtf: (options) => run(buildCffEnvelope(options), ex.wrap_cff_to_otf),
+    extractType1Info: (type1Bytes) =>
+      orNull(() => {
+        const json = JSON.parse(new TextDecoder().decode(run(type1Bytes, ex.type1_glyph_info_json))) as {
+          fontName: string;
+          numGlyphs: number;
+          glyphs: string[];
+          encoding: Record<string, string>;
+          widths1000: number[];
+        };
+        const encoding: Record<number, string> = {};
+        for (const [code, name] of Object.entries(json.encoding)) encoding[Number(code)] = name;
+        return {
+          fontName: json.fontName,
+          numGlyphs: json.numGlyphs,
+          glyphs: json.glyphs,
+          encoding,
+          widths1000: json.widths1000,
+        };
+      }),
+    wrapType1ToOtf: (type1Bytes, mappings, widths1000 = [], meta = {}) =>
+      orNull(() => run(buildType1Envelope(type1Bytes, mappings, widths1000, meta), ex.wrap_type1_to_otf)),
     unwrapEotToTtf: (bytes) => run(bytes, ex.unwrap_eot_to_ttf),
   };
 }
@@ -192,7 +302,9 @@ function fromInstance(instance: WebAssembly.Instance): WasmMediaModule {
     typeof ex.decode_tiff_to_png !== 'function' ||
     typeof ex.wrap_cff_to_otf !== 'function' ||
     typeof ex.unwrap_eot_to_ttf !== 'function' ||
-    typeof ex.cff_glyph_names_json !== 'function'
+    typeof ex.cff_glyph_names_json !== 'function' ||
+    typeof ex.type1_glyph_info_json !== 'function' ||
+    typeof ex.wrap_type1_to_otf !== 'function'
   ) {
     throw new WasmMediaError('WASM_LOAD_FAILED', 'invalid odv_wasm_media exports');
   }

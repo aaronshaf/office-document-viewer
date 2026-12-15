@@ -38,6 +38,7 @@
     "@tanstack/oracles": "^0.0.7",
     "@types/node": "^22.15.0",
     "fast-check": "^4.10.2",
+    "happy-dom": "^21.0.4",
     "typescript": "^5.9.2",
     "vitest": "^4.1.12"
   },

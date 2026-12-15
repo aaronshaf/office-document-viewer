@@ -105,7 +105,6 @@ function warmWasmMedia(): Promise<void> {
   if (wasmWarmPromise === undefined) {
     wasmWarmPromise = (async () => {
       try {
-        // @ts-ignore -- resolved by Vite/Vitest alias; @office-document-viewer/wasm-media is a workspace dependency of core
         const mod = (await import('@office-document-viewer/wasm-media')) as {
           readonly loadWasmMedia?: () => Promise<unknown>;
         };

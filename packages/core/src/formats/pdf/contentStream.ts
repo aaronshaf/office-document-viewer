@@ -1041,8 +1041,18 @@ export class ContentInterpreter {
     }
     const x = start[2] * g.Ts + start[4];
     const y = start[3] * g.Ts + start[5];
-    const size = g.fontSize * Math.hypot(start[2], start[3]);
-    const width = Math.abs(adv) * Math.hypot(start[0], start[1]);
+    const sy = Math.hypot(start[2], start[3]);
+    const sx = Math.hypot(start[0], start[1]);
+    const size = g.fontSize * sy;
+    const width = Math.abs(adv) * sx;
+    let horizontalScale: number | undefined;
+    if (sy > 0) {
+      const hs = (sx / sy) * g.Th;
+      if (Number.isFinite(hs)) {
+        const clamped = Math.min(4, Math.max(0.25, hs));
+        if (Math.abs(clamped - 1) > 0.005) horizontalScale = Math.round(clamped * 10000) / 10000;
+      }
+    }
     let rot = (Math.atan2(start[1], start[0]) * 180) / Math.PI;
     if (Math.abs(rot) < 0.01) rot = 0;
     const oc = this.currentOc();
@@ -1062,6 +1072,7 @@ export class ContentInterpreter {
       widthPt: Math.round(width * 1000) / 1000,
       ...(invisible ? { opacity: 0 } : g.ca < 1 ? { opacity: g.ca } : {}),
       ...(rot !== 0 ? { rotationDeg: Math.round(rot * 100) / 100 } : {}),
+      ...(horizontalScale !== undefined ? { horizontalScale } : {}),
       ...(oc.id !== undefined ? { ocgId: oc.id } : {}),
     };
     this.out.spans.push({

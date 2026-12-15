@@ -34,10 +34,10 @@ describe.skipIf(!existsSync(arxivPath))('arxiv-2411-12035-dns-parsing.pdf', () =
   const doc = parsePdf(new Uint8Array(readFileSync(arxivPath))) as PdfDocumentIR;
 
   it('infers fixed pitch for pdfTeX Symbolic-only fonts from /Widths uniformity', () => {
-    const tt = doc.fonts.find((f) => f.name === 'SFTT0800');
+    const tt = doc.fonts.find((f) => f.name === 'SFTT0800' || f.altNames?.includes('SFTT0800'));
     expect(tt?.pitch).toBe('fixed');
     expect(tt?.genericFamily).toBe('monospace');
-    const lato = doc.fonts.find((f) => f.name === 'Lato');
+    const lato = doc.fonts.find((f) => f.name === 'Lato' || f.altNames?.includes('Lato'));
     expect(lato?.pitch).toBeUndefined();
     expect(lato?.genericFamily).toBe('sans-serif');
     expect(doc.fonts.find((f) => f.name === 'Times New Roman')?.genericFamily).toBe('serif');
@@ -55,7 +55,12 @@ describe.skipIf(!existsSync(arxivPath))('arxiv-2411-12035-dns-parsing.pdf', () =
 
   it('splits tabular TJ jumps into separately positioned spans', () => {
     // `[(www.example.com.)-1063(3600)-1062(IN)-1062(A)-1062(192)...]` in SFTT0800 (space width 531).
-    const spans = doc.pages.flatMap((p) => p.textSpans).filter((s) => s.fontFamily === 'SFTT0800');
+    const ttNames = new Set(
+      doc.fonts
+        .filter((f) => f.name === 'SFTT0800' || f.altNames?.includes('SFTT0800'))
+        .map((f) => f.name),
+    );
+    const spans = doc.pages.flatMap((p) => p.textSpans).filter((s) => ttNames.has(s.fontFamily));
     expect(spans.some((s) => s.text === 'www.example.com.')).toBe(true);
     const row = spans.filter((s) => s.text === '3600' || s.text === 'IN');
     expect(row.length).toBeGreaterThanOrEqual(2);

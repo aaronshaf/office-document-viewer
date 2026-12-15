@@ -197,6 +197,17 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "odf.font.embeddedUriLocalOnly",
+      "kind": "invariant",
+      "subject": ["svg:font-face-uri/@xlink:href"],
+      "value": "embedded ODF fonts reference relative local archive entries (such as 'Fonts/Foo.ttf' or './Fonts/Foo.ttf'); viewers MUST reject remote or host-filesystem URI schemes ('http:', 'https:', 'file:', protocol-relative '//', or parent-directory '..' traversal) for security and privacy",
+      "viewer_relevance": "blocking remote and file: font URIs prevents network tracking beacons and local file probing when opening untrusted ODF packages",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.23 office:font-face-decls, §16.25 svg:font-face-uri" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "odf.font.scriptClassification",
       "kind": "behavior",
       "subject": "style:script-type",

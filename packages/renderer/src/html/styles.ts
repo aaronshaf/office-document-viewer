@@ -299,7 +299,7 @@ function usesGridOrExtra(
 
 function paragraphLineHeightCss(
   style: ParagraphStyle,
-  ctx: Pick<RenderContext, 'mode' | 'noLeading' | 'lineGridPitchPt' | 'inHeaderFooter' | 'tableCellDepth' | 'theme'> | undefined,
+  ctx: Pick<RenderContext, 'mode' | 'noLeading' | 'lineGridPitchPt' | 'inHeaderFooter' | 'tableCellDepth' | 'theme' | 'fonts'> | undefined,
   metricsSource: { readonly children: readonly InlineNode[]; readonly headingLevel?: ParagraphBlock['headingLevel'] },
 ): { lineHeightCss: string[]; classSuffix: string; dataAttrs: string } {
   const { dominantFontFamily, maxFontSizePt: runMax, minFontSizePt, allRunsSized } =
@@ -352,12 +352,17 @@ function paragraphLineHeightCss(
   }
 
   // CSS 2.2 §10.8.1: a block container's inline-formatting-context strut inherits the root
-  // font-size (~12pt) unless the block itself sets font-size, inflating 8pt–10pt paragraphs
-  // (footnotes, abstracts, dense lists). When every text run in a page-layout paragraph has
-  // an explicit font-size, set <p>'s font-size to the minimum non-super/sub run size so the
-  // strut never inflates small lines while larger runs still expand their own lines naturally.
+  // font-size (~12pt) and sans-serif font-family unless the block itself sets them, inflating
+  // 8pt–10pt paragraphs and serif lines (max(sansAscent, serifAscent) + max(sansDescent, serifDescent)).
+  // Set <p>'s font-size (when every run is explicitly sized) and font-family (from the dominant run)
+  // in page-layout modes so the strut matches the paragraph's own font metrics.
   if (isPageLayout && allRunsSized && minFontSizePt !== undefined && style.emptyLineFontSizePt === undefined) {
     lineHeightCss.push(`font-size: ${pt(minFontSizePt)}`);
+  }
+  if (isPageLayout && dominantFontFamily !== undefined && style.emptyLineFontFamily === undefined) {
+    const desc = findFontDescriptor(ctx?.fonts, dominantFontFamily);
+    const stack = desc !== undefined ? resolveFontStackFromDescriptor(desc) : resolveFontStack(dominantFontFamily);
+    lineHeightCss.push(`font-family: ${stack}`);
   }
 
   const va = mapTextVerticalAlignToCss(style.textVerticalAlign);
@@ -371,7 +376,7 @@ function paragraphLineHeightCss(
 function paragraphStyleCss(
   style: ParagraphStyle,
   pagination: ParagraphPaginationHints | undefined,
-  ctx: Pick<RenderContext, 'mode' | 'noLeading' | 'lineGridPitchPt' | 'inHeaderFooter' | 'tableCellDepth' | 'theme'> | undefined,
+  ctx: Pick<RenderContext, 'mode' | 'noLeading' | 'lineGridPitchPt' | 'inHeaderFooter' | 'tableCellDepth' | 'theme' | 'fonts'> | undefined,
   metricsSource: { readonly children: readonly InlineNode[]; readonly headingLevel?: ParagraphBlock['headingLevel'] },
 ): ParagraphCssBits {
   const parts: string[] = [];

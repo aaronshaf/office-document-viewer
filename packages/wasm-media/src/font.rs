@@ -31,12 +31,12 @@ fn be16(d: &[u8], p: usize) -> Option<u16> {
     Some(u16::from_be_bytes([*b.first()?, *b.get(1)?]))
 }
 
-fn le16(d: &[u8], p: usize) -> Option<u16> {
+pub(crate) fn le16(d: &[u8], p: usize) -> Option<u16> {
     let b = d.get(p..p.checked_add(2)?)?;
     Some(u16::from_le_bytes([*b.first()?, *b.get(1)?]))
 }
 
-fn le32(d: &[u8], p: usize) -> Option<u32> {
+pub(crate) fn le32(d: &[u8], p: usize) -> Option<u32> {
     let b = d.get(p..p.checked_add(4)?)?;
     Some(u32::from_le_bytes([
         *b.first()?,
@@ -46,11 +46,11 @@ fn le32(d: &[u8], p: usize) -> Option<u32> {
     ]))
 }
 
-fn p16(v: &mut Vec<u8>, x: u16) {
+pub(crate) fn p16(v: &mut Vec<u8>, x: u16) {
     v.extend_from_slice(&x.to_be_bytes());
 }
 
-fn p32(v: &mut Vec<u8>, x: u32) {
+pub(crate) fn p32(v: &mut Vec<u8>, x: u32) {
     v.extend_from_slice(&x.to_be_bytes());
 }
 
@@ -423,7 +423,7 @@ fn charset_sids(cff: &Cff<'_>) -> R<Vec<u16>> {
     }
 }
 
-fn push_json_str(out: &mut String, bytes: &[u8]) {
+pub(crate) fn push_json_str(out: &mut String, bytes: &[u8]) {
     out.push('"');
     for &b in bytes {
         match b {
@@ -1054,7 +1054,7 @@ pub fn unwrap_eot_to_ttf(bytes: &[u8]) -> R<Vec<u8>> {
 // CFF standard strings (SID 0..=390)
 // ---------------------------------------------------------------------------
 
-static STD_STRINGS: [&str; 391] = [
+pub(crate) static STD_STRINGS: [&str; 391] = [
     ".notdef",
     "space",
     "exclam",

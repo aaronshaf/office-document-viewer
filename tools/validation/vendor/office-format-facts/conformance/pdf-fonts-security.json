@@ -14,6 +14,10 @@
     {"id":"sfnt-style-macstyle-italic-fallback","input":{"macStyle":2,"os2WeightClass":400,"os2FsSelection":0},"expected":{"isBold":false,"isItalic":true}},
     {"id":"agl-strip-suffix-ligature","input":{"aglGlyphName":"t_h.1"},"expected":{"baseGlyph":"t_h"}},
     {"id":"agl-strip-suffix-stylistic-alt","input":{"aglGlyphName":"i.noconnect"},"expected":{"baseGlyph":"i"}},
-    {"id":"tounicode-fffd-triggers-agl-fallback","input":{"toUnicodeCandidate":"\uFFFD"},"expected":{"fallbackToAgl":true}}
+    {"id":"tounicode-fffd-triggers-agl-fallback","input":{"toUnicodeCandidate":"\uFFFD"},"expected":{"fallbackToAgl":true}},
+    {"id":"type1-leniv-0-encrypted","input":{"type1LenIV":0},"expected":{"encrypted":true}},
+    {"id":"type1-leniv-neg1-unencrypted","input":{"type1LenIV":-1},"expected":{"encrypted":false}},
+    {"id":"fontmatrix-sheared-not-pure-scale","input":{"fmA":1000,"fmB":0,"fmC":167,"fmD":1000},"expected":{"pureScale":false}},
+    {"id":"trm-anisotropic-w9-096-applies","input":{"trmSxMilli":7680,"trmSyMilli":8000},"expected":{"anisotropic":true}}
   ]
 }

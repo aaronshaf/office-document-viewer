@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 /**
  * Real `@office-document-viewer/core` + `@office-document-viewer/renderer` implementation
  * of the `office-format-facts` `ViewerOracle` contract.
@@ -116,6 +117,7 @@ import { glyphNameToUnicode } from '../../../../packages/core/src/formats/pdf/fo
 import { readStructTree } from '../../../../packages/core/src/formats/pdf/interactive.js';
 import { findPdfHeader, openPdf } from '../../../../packages/core/src/formats/pdf/xref.js';
 import { normalizeVisualRtlSpan } from '../../../../packages/pdf-a11y/src/scripts.js';
+import { loadWasmMediaSync, type WasmMediaModule } from '../../../../packages/wasm-media/src/index.js';
 import { TINY_PNG } from '../synthetic/docxBuilder.js';
 import { VENDOR_DIR } from './syncFacts.js';
 
@@ -696,6 +698,226 @@ function evaluateNumbering(input: Record<string, unknown>): unknown {
   throw new Error(`Unhandled numbering input: ${JSON.stringify(input)}`);
 }
 
+// Lean `hdrFlowPush` vectors (facts: wml.hdrFtr.floatingAndTrailingEmptyParaFlowHeight, §17.10.3/§17.10.4).
+// Synthetic DOCX: 54 pt top margin, 36 pt header distance, i.e. an 18 pt margin band. The renderer must keep
+// the body frame at the base top margin whenever the header stays in the band. Returns the overflow push in pt
+// (rendered page top padding minus the base top margin), read from the real renderer output.
+function hdrOverflowFlowPt(isFloating: boolean, hdrPts: number): number {
+  const emu = Math.round(hdrPts * 12700);
+  const extras: Record<string, string | Uint8Array> = {
+    'word/media/img.png': TINY_PNG,
+  };
+  let hdrBody: string;
+  if (isFloating) {
+    // Floating wp:anchor, square-wrapped, left-aligned: zero flow height inside the header band.
+    hdrBody =
+      '<w:p><w:r><w:drawing>' +
+      `<wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="1" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">` +
+      '<wp:simplePos x="0" y="0"/>' +
+      '<wp:positionH relativeFrom="column"><wp:align>left</wp:align></wp:positionH>' +
+      '<wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV>' +
+      `<wp:extent cx="${emu}" cy="${emu}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>` +
+      '<wp:wrapSquare wrapText="bothSides"/><wp:docPr id="1" name="logo"/><wp:cNvGraphicFramePr/>' +
+      `${graphicXml()}</wp:anchor>` +
+      '</w:drawing></w:r></w:p>';
+    extras['word/_rels/header-default.xml.rels'] =
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rIdImg" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/img.png"/>' +
+      '</Relationships>';
+  } else {
+    // Compact 1-row table followed by the mandatory trailing empty paragraph (spacing carries hdrPts).
+    hdrBody =
+      '<w:tbl><w:tblPr><w:tblW w:w="4000" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid>' +
+      '<w:tr><w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>HDR</w:t></w:r></w:p></w:tc></w:tr></w:tbl>' +
+      `<w:p><w:pPr><w:spacing w:before="0" w:after="${Math.round(hdrPts * 20)}"/></w:pPr></w:p>`;
+  }
+  extras['word/header-default.xml'] = `<?xml version="1.0" encoding="UTF-8"?><w:hdr ${W_NS}>${hdrBody}</w:hdr>`;
+  extras['word/_rels/document.xml.rels'] =
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rIdH" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header-default.xml"/>' +
+    '</Relationships>';
+  const sectPr =
+    '<w:sectPr><w:headerReference w:type="default" r:id="rIdH"/>' +
+    '<w:pgSz w:w="12240" w:h="15840"/>' +
+    '<w:pgMar w:top="1080" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>';
+  const doc = parseFlow(makeDocx('<w:p><w:r><w:t>BODY</w:t></w:r></w:p>', extras, sectPr));
+  const baseTopPt = doc.sections[0]!.pageSetup.marginsPt.top;
+  const paginated = paginateDocument(doc, createHeuristicMeasureAdapter());
+  const { html } = renderDocumentToHtml(doc, { mode: 'paginated', paginated });
+  const pageOpen = html.slice(html.indexOf('<div class="odv-page"'), html.indexOf('>', html.indexOf('<div class="odv-page"')));
+  if (!pageOpen.includes('data-hdr-band="true"')) {
+    throw new Error('header left the margin band; the zero-flow rule was not exercised');
+  }
+  const padding = /padding: ([\d.]+)pt /.exec(pageOpen);
+  if (padding === null) throw new Error('rendered page has no padding declaration');
+  const push = Math.round((Number(padding[1]) - baseTopPt) * 100) / 100;
+  return push === 0 ? 0 : push;
+}
+
+// Lean `type1LenIV` / FontMatrix / TRM vectors (facts: pdf.fontprog.type1LenIVThresholdAndFontMatrix,
+// pdf.layout.trmAnisotropicHorizontalScale). All observations come from the
+// real wasm-media Type 1 converter (`loadWasmMediaSync`) or the real PDF parser (`parsePdf`).
+const TYPE1_EEXEC_KEY = 55665;
+const TYPE1_CHARSTRING_KEY = 4330;
+const TYPE1_CHARSTRING_MARK = 0x2a;
+const TYPE1_A_WIDTH = 600;
+const TYPE1_HEADER_BBOX_XMAX = 700;
+const TYPE1_HEADER_BBOX_YMAX = 800;
+
+function type1Number(n: number): number[] {
+  if (n >= -107 && n <= 107) return [n + 139];
+  if (n >= 108 && n <= 1131) return [247 + ((n - 108) >> 8), (n - 108) & 255];
+  if (n <= -108 && n >= -1131) return [251 + ((-n - 108) >> 8), (-n - 108) & 255];
+  return [255, (n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+}
+
+/** Type 1 eexec / charstring cipher (Adobe Type 1 Font Format §7.2): the IV bytes are encrypted too. */
+function type1Cipher(plain: readonly number[], key: number, iv: readonly number[]): number[] {
+  let r = key;
+  return [...iv, ...plain].map((p) => {
+    const c = p ^ (r >> 8);
+    r = ((c + r) * 52845 + 22719) & 0xffff;
+    return c;
+  });
+}
+
+/** Stored charstring bytes for a declared /lenIV: negative means cleartext, otherwise encrypted with that many IV bytes. */
+function type1StoreCharstring(plain: readonly number[], lenIV: number): number[] {
+  if (lenIV < 0) return [...plain];
+  return type1Cipher(plain, TYPE1_CHARSTRING_KEY, new Array<number>(lenIV).fill(TYPE1_CHARSTRING_MARK));
+}
+
+const TYPE1_GLYPH_NOTDEF = [...type1Number(0), ...type1Number(500), 13, 14];
+const TYPE1_GLYPH_A = [
+  ...type1Number(50),
+  ...type1Number(TYPE1_A_WIDTH),
+  13, // hsbw
+  ...type1Number(100),
+  ...type1Number(0),
+  21, // rmoveto
+  ...type1Number(400),
+  6, // hlineto
+  ...type1Number(700),
+  7, // vlineto
+  ...type1Number(-400),
+  6,
+  9, // closepath
+  14, // endchar
+];
+
+/**
+ * Minimal PFA Type 1 font with `.notdef` and `A`. `declaredLenIV` is written into the Private dict;
+ * `storedLenIV` decides how the charstrings are stored, so the two can disagree to probe the parser.
+ */
+function buildOracleType1(declaredLenIV: number, storedLenIV: number, matrix: string): Uint8Array {
+  const latin1 = (s: string): number[] => [...s].map((c) => c.charCodeAt(0));
+  const priv: number[] = latin1(
+    `dup /Private 8 dict dup begin\n/RD {string currentfile exch readstring pop} executeonly def\n/ND {noaccess def} executeonly def\n/NP {noaccess put} executeonly def\n/lenIV ${declaredLenIV} def\n/Subrs 0 array\n`,
+  );
+  priv.push(...latin1('2 index /CharStrings 2 dict dup begin\n'));
+  for (const [name, plain] of [
+    ['.notdef', TYPE1_GLYPH_NOTDEF],
+    ['A', TYPE1_GLYPH_A],
+  ] as const) {
+    const stored = type1StoreCharstring(plain, storedLenIV);
+    priv.push(...latin1(`/${name} ${stored.length} RD `), ...stored, ...latin1(' ND\n'));
+  }
+  priv.push(
+    ...latin1(
+      'end\nend\nreadonly put\nnoaccess put\ndup /FontName get exch definefont pop\nmark currentfile closefile\n',
+    ),
+  );
+  const clear = latin1(
+    `%!PS-AdobeFont-1.0: ODV Oracle 1.0\n12 dict begin\n/FontName /ABCDEF+OracleType1 def\n/FontMatrix ${matrix} readonly def\n/FontBBox {0 0 ${TYPE1_HEADER_BBOX_XMAX} ${TYPE1_HEADER_BBOX_YMAX}} readonly def\n/Encoding StandardEncoding def\ncurrentdict end\ncurrentfile eexec\n`,
+  );
+  const cipher = type1Cipher(priv, TYPE1_EEXEC_KEY, [0, 0, 0, 0]);
+  const trailer = latin1(`${'0'.repeat(64)}\n`.repeat(8) + 'cleartomark\n');
+  return Uint8Array.from([...clear, ...cipher, ...trailer]);
+}
+
+function requireWasmMedia(): WasmMediaModule {
+  const wm = loadWasmMediaSync();
+  if (wm === undefined) throw new Error('wasm-media did not load synchronously under the validation runtime');
+  return wm;
+}
+
+/** Whether the real Type 1 converter recovers glyph `A` (advance 600) from the given font bytes. */
+function type1RecoversGlyphA(wm: WasmMediaModule, font: Uint8Array): boolean {
+  const info = wm.extractType1Info(font);
+  if (info === null) return false;
+  const gid = info.glyphs.indexOf('A');
+  return gid > 0 && info.widths1000[gid] === TYPE1_A_WIDTH;
+}
+
+/**
+ * `encrypted` is true iff the parser decrypts the stored charstrings: the same stored bytes are probed under
+ * `/lenIV -1` (cleartext) and `/lenIV 0` (encrypted). Exactly one interpretation must recover glyph `A`.
+ */
+function type1CharstringsEncrypted(storedLenIV: number): boolean {
+  const wm = requireWasmMedia();
+  const matrix = '[0.001 0 0 0.001 0 0]';
+  const asCleartext = type1RecoversGlyphA(wm, buildOracleType1(-1, storedLenIV, matrix));
+  const asEncrypted = type1RecoversGlyphA(wm, buildOracleType1(0, storedLenIV, matrix));
+  if (asCleartext === asEncrypted) {
+    throw new Error(`/lenIV probe is ambiguous for stored lenIV ${storedLenIV} (cleartext=${asCleartext})`);
+  }
+  return asEncrypted;
+}
+
+function sfntTableView(otf: Uint8Array, tag: string): DataView {
+  const view = new DataView(otf.buffer, otf.byteOffset, otf.byteLength);
+  const count = view.getUint16(4);
+  for (let i = 0; i < count; i++) {
+    const rec = 12 + 16 * i;
+    if (String.fromCharCode(...otf.subarray(rec, rec + 4)) === tag) {
+      return new DataView(otf.buffer, otf.byteOffset + view.getUint32(rec + 8), view.getUint32(rec + 12));
+    }
+  }
+  throw new Error(`SFNT table ${tag} missing from wrapped Type 1 font`);
+}
+
+/**
+ * `pureScale` is true iff the wrapped font keeps the native em of a pure scale matrix (`unitsPerEm = 1/m0`) and
+ * leaves the FontBBox corner untransformed. A shear (`fmC`/`fmB` non-zero) is baked into outlines and bbox, so
+ * the font falls back to 1000 upm and the top-right bbox corner moves (x' = x + fmC*y/fmA).
+ */
+function type1FontMatrixIsPureScale(fmA: number, fmB: number, fmC: number, fmD: number): boolean {
+  const wm = requireWasmMedia();
+  const matrix = `[${fmA / 1e6} ${fmB / 1e6} ${fmC / 1e6} ${fmD / 1e6} 0 0]`;
+  const font = buildOracleType1(4, 4, matrix);
+  const info = wm.extractType1Info(font);
+  const gid = info?.glyphs.indexOf('A') ?? -1;
+  if (info === null || gid <= 0) throw new Error(`Type 1 font with FontMatrix ${matrix} did not parse`);
+  const otf = wm.wrapType1ToOtf(font, [[65, gid]], [], {});
+  if (otf === null) throw new Error(`wrapType1ToOtf rejected FontMatrix ${matrix}`);
+  const head = sfntTableView(otf, 'head');
+  const unitsPerEm = head.getUint16(18);
+  const xMax = head.getInt16(40);
+  const yMax = head.getInt16(42);
+  const nativeUnitsPerEm = Math.round(1e6 / fmA);
+  return (
+    unitsPerEm === nativeUnitsPerEm &&
+    xMax === TYPE1_HEADER_BBOX_XMAX &&
+    yMax === TYPE1_HEADER_BBOX_YMAX
+  );
+}
+
+/** Lean `trmAnisotropicHorizontalScale`: `sx/sy` from a `Tm` with unequal scales must reach `horizontalScale`. */
+function trmAnisotropicApplies(sxMilli: number, syMilli: number): boolean {
+  const stream = `BT /F1 12 Tf ${sxMilli / 1000} 0 0 ${syMilli / 1000} 36 700 Tm (Hi) Tj ET`;
+  const pdf = buildMinimalPdfForOracle({
+    1: '<< /Type /Catalog /Pages 2 0 R >>',
+    2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    4: `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    5: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+  });
+  const doc = parsePdf(pdf) as PdfDocumentIR;
+  const span = doc.pages[0]?.textSpans[0];
+  if (span === undefined) throw new Error('Expected parsed PDF text span for anisotropic Tm');
+  return span.horizontalScale !== undefined;
+}
+
 function evaluatePageLayout(input: Record<string, unknown>): unknown {
   if ('widthTwips' in input) {
     const w = Number(input.widthTwips);
@@ -881,6 +1103,13 @@ function evaluatePageLayout(input: Record<string, unknown>): unknown {
       input.hasSpace !== true &&
       input.hasPageBreakBefore !== true;
     return { absorbed };
+  }
+
+  if ('hdrIsFloating' in input && 'hdrTrailingEmptyAfterTable' in input && 'hdrContentPts' in input) {
+    if (Boolean(input.hdrIsFloating) === Boolean(input.hdrTrailingEmptyAfterTable)) {
+      throw new Error(`Header vector must select exactly one shape: ${JSON.stringify(input)}`);
+    }
+    return { flowPts: hdrOverflowFlowPt(Boolean(input.hdrIsFloating), Number(input.hdrContentPts)) };
   }
 
   throw new Error(`Unhandled page-layout input: ${JSON.stringify(input)}`);
@@ -1684,6 +1913,32 @@ function parsePresentationDoc(bytes: Uint8Array): PresentationIR {
 }
 
 function evaluateTabsBreaks(input: Record<string, unknown>): unknown {
+  if ('leftTwips' in input && 'hangingTwips' in input) {
+    // TOC-style entry: w:ind left/hanging plus an explicit stop; the right-aligned dot-leader ptab
+    // puts the paragraph on the renderer's leader layout path, which emits the hanging tab slot.
+    const leftTwips = Number(input.leftTwips);
+    const hangingTwips = Number(input.hangingTwips);
+    const currentX = Number(input.currentX);
+    const custom = (input.custom as number[]) ?? [];
+    const stopsXml = custom.map((pos) => `<w:tab w:val="left" w:pos="${pos}"/>`).join('');
+    const body =
+      `<w:p><w:pPr><w:ind w:left="${leftTwips}" w:hanging="${hangingTwips}"/>` +
+      `${stopsXml ? `<w:tabs>${stopsXml}</w:tabs>` : ''}</w:pPr>` +
+      '<w:r><w:t>1</w:t><w:tab/><w:t>Entry</w:t><w:ptab w:relativeTo="margin" w:alignment="right" w:leader="dot"/><w:t>3</w:t></w:r></w:p>';
+    const html = renderDocumentToHtml(parseFlow(makeDocx(body))).html;
+    const rowStartM = /<p class="odv-paragraph[^"]*" style="[^"]*padding-left:\s*([\d.]+)pt/.exec(html);
+    const slotM = /class="odv-tab-hanging-prefix" style="min-width:\s*([\d.]+)pt/.exec(html);
+    if (rowStartM === null || slotM === null) {
+      throw new Error('Renderer emitted no hanging-indent tab slot for a paragraph with w:ind left/hanging');
+    }
+    const rowStart = Math.round(Number(rowStartM[1]) * 20);
+    const slot = Math.round(Number(slotM[1]) * 20);
+    if (currentX < rowStart || currentX >= rowStart + slot) {
+      throw new Error(`currentX ${currentX} lies outside the rendered hanging slot [${rowStart}, ${rowStart + slot})`);
+    }
+    return { nextX: rowStart + slot };
+  }
+
   if ('defaultStep' in input && 'currentX' in input) {
     const inherited = (input.inherited as number[]) ?? [];
     const cleared = (input.cleared as number[]) ?? [];
@@ -1760,7 +2015,143 @@ function evaluateTabsBreaks(input: Record<string, unknown>): unknown {
   throw new Error(`Unhandled tabs-breaks input: ${JSON.stringify(input)}`);
 }
 
+/** Plain SFNT payload (TrueType version tag + empty table directory) used by the EOT vectors. */
+const EOT_PLAIN_SFNT = new Uint8Array([0x00, 0x01, 0x00, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+const TTEMBED_TTCOMPRESSED = 0x00000004;
+const TTEMBED_XORENCRYPTDATA = 0x10000000;
+/** Fixed 82-byte EOT header plus four empty name strings (family, style, version, full name), each with 2-byte padding. */
+const EOT_HEADER_BYTES = 96;
+
+function xorBytes50(bytes: Uint8Array): Uint8Array {
+  return bytes.map((b) => b ^ 0x50);
+}
+
+/** Builds a version-0x10000 EOT (W3C EOT §2) with the given Flags word and FontData payload. */
+function buildEotBytes(flags: number, payload: Uint8Array): Uint8Array {
+  const total = EOT_HEADER_BYTES + payload.length;
+  const out = new Uint8Array(total);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, total, true); // EOTSize
+  dv.setUint32(4, payload.length, true); // FontDataSize
+  dv.setUint32(8, 0x00010000, true); // Version
+  dv.setUint32(12, flags, true); // Flags (TTEMBED_*)
+  dv.setUint16(34, 0x504c, true); // MagicNumber
+  out.set(payload, EOT_HEADER_BYTES);
+  return out;
+}
+
+/** Synthetic PPTX whose `p:embeddedFontLst` points at one `.fntdata` EOT part. */
+function makePptxWithEmbeddedFont(fntdata: Uint8Array): Uint8Array {
+  const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  return zipSync({
+    '[Content_Types].xml': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Default Extension="fntdata" ContentType="application/x-fontdata"/>' +
+        '<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>' +
+        '<Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>' +
+        '</Types>',
+    ),
+    '_rels/.rels': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        `<Relationship Id="rId1" Type="${REL}/officeDocument" Target="ppt/presentation.xml"/>` +
+        '</Relationships>',
+    ),
+    'ppt/presentation.xml': strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><p:presentation ${PML_ATTRS}>` +
+        '<p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="9144000" cy="6858000"/>' +
+        '<p:embeddedFontLst><p:embeddedFont><p:font typeface="ODV Test Face"/><p:regular r:id="rIdF1"/></p:embeddedFont></p:embeddedFontLst>' +
+        '</p:presentation>',
+    ),
+    'ppt/_rels/presentation.xml.rels': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        `<Relationship Id="rId1" Type="${REL}/slide" Target="slides/slide1.xml"/>` +
+        `<Relationship Id="rIdF1" Type="${REL}/font" Target="fonts/font1.fntdata"/>` +
+        '</Relationships>',
+    ),
+    'ppt/slides/slide1.xml': strToU8(pptxSlideXml('')),
+    'ppt/fonts/font1.fntdata': fntdata,
+  });
+}
+
+/**
+ * Feeds an EOT with the given Flags through the real PPTX embedded-font parser and classifies
+ * the payload by what the parser produced: a recovered SFNT that equals the plain font (raw or
+ * XOR-0x50 decoded) or the parser's compressed-MTX refusal diagnostic.
+ */
+function classifyEotPayload(flags: number): 'rawSfnt' | 'mtxCompressed' | 'xor50' {
+  const payload = (flags & TTEMBED_XORENCRYPTDATA) !== 0 ? xorBytes50(EOT_PLAIN_SFNT) : EOT_PLAIN_SFNT;
+  const doc = parsePresentationDoc(makePptxWithEmbeddedFont(buildEotBytes(flags, payload)));
+  const assetId = doc.fonts.find((f) => f.name === 'ODV Test Face')?.embedded?.regularAssetId;
+  if (assetId !== undefined) {
+    const recovered = doc.assets[assetId]?.bytes;
+    const matches =
+      recovered !== undefined &&
+      recovered.length === EOT_PLAIN_SFNT.length &&
+      recovered.every((b, i) => b === EOT_PLAIN_SFNT[i]);
+    if (!matches) throw new Error(`EOT flags 0x${flags.toString(16)} recovered bytes that differ from the plain SFNT`);
+    return (flags & TTEMBED_XORENCRYPTDATA) !== 0 ? 'xor50' : 'rawSfnt';
+  }
+  if (doc.diagnostics.some((d) => d.message.includes('Compressed MTX EOT')) && (flags & TTEMBED_TTCOMPRESSED) !== 0) {
+    return 'mtxCompressed';
+  }
+  throw new Error(`EOT flags 0x${flags.toString(16)} yielded neither a recovered SFNT nor an MTX refusal`);
+}
+
+/**
+ * Builds an ODT whose `style:font-face` references `href`, with a valid TrueType part at
+ * `Fonts/Foo.ttf`, and reports whether the real ODF font extractor attached it as an embedded
+ * slot without an EXTERNAL_FONT rejection.
+ */
+function odfFontUriIsSafeLocal(href: string): boolean {
+  const fontPart = new Uint8Array([0x00, 0x01, 0x00, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  const doc = parseFlow(
+    zipSync({
+      mimetype: strToU8('application/vnd.oasis.opendocument.text'),
+      'META-INF/manifest.xml': strToU8(
+        '<?xml version="1.0" encoding="UTF-8"?>' +
+          '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">' +
+          '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>' +
+          '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>' +
+          '</manifest:manifest>',
+      ),
+      'content.xml': strToU8(
+        '<?xml version="1.0" encoding="UTF-8"?>' +
+          '<office:document-content ' +
+          'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
+          'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" ' +
+          'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" ' +
+          'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" ' +
+          'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" ' +
+          'xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.3">' +
+          '<office:font-face-decls>' +
+          '<style:font-face style:name="ODV Test Face" svg:font-family="ODV Test Face">' +
+          `<svg:font-face-src><svg:font-face-uri xlink:href="${xmlEsc(href)}"/></svg:font-face-src>` +
+          '</style:font-face></office:font-face-decls>' +
+          '<office:automatic-styles/><office:body><office:text><text:p>x</text:p></office:text></office:body>' +
+          '</office:document-content>',
+      ),
+      'Fonts/Foo.ttf': fontPart,
+    }),
+  );
+  const assetId = doc.fonts.find((f) => f.name === 'ODV Test Face')?.embedded?.regularAssetId;
+  const external = doc.diagnostics.some((d) => d.code === 'EXTERNAL_FONT');
+  return assetId !== undefined && !external;
+}
+
 function evaluateFontsScripts(input: Record<string, unknown>): unknown {
+  if ('eotFlags' in input) {
+    return { payloadKind: classifyEotPayload(Number(input.eotFlags)) };
+  }
+
+  if ('odfFontUri' in input) {
+    return { safeLocal: odfFontUriIsSafeLocal(String(input.odfFontUri)) };
+  }
+
   if ('codePoint' in input) {
     const cp = Number(input.codePoint);
     const ch = String.fromCodePoint(cp);
@@ -4048,6 +4439,18 @@ function evaluatePdfFontsSecurity(input: Record<string, unknown>): unknown {
     if (decoded === undefined) throw new Error('Expected parsed PDF text span for ToUnicode/AGL fallback');
     return { fallbackToAgl: decoded !== candidate };
   }
+  if ('type1LenIV' in input) {
+    return { encrypted: type1CharstringsEncrypted(Number(input.type1LenIV)) };
+  }
+  if ('fmA' in input && 'fmB' in input && 'fmC' in input && 'fmD' in input) {
+    return {
+      pureScale: type1FontMatrixIsPureScale(Number(input.fmA), Number(input.fmB), Number(input.fmC), Number(input.fmD)),
+    };
+  }
+  if ('trmSxMilli' in input && 'trmSyMilli' in input) {
+    return { anisotropic: trmAnisotropicApplies(Number(input.trmSxMilli), Number(input.trmSyMilli)) };
+  }
+
   throw new Error(`Unhandled pdf-fonts-security input: ${JSON.stringify(input)}`);
 }
 
