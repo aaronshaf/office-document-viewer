@@ -105,6 +105,97 @@ function paginateForMount(doc: FlowDocumentIR, measureMode?: MeasureMode) {
   return paginateDocument(doc, createHeuristicMeasureAdapter());
 }
 
+function attachPdfFormHandlers(container: HTMLElement): () => void {
+  const emitChange = (el: HTMLElement, value: string | boolean): void => {
+    const key = el.dataset.fieldKey ?? el.dataset.fieldName ?? '';
+    if (key === '') {
+      return;
+    }
+    container.dispatchEvent(
+      new CustomEvent('odv-form-change', {
+        bubbles: true,
+        detail: {
+          key,
+          fieldName: el.dataset.fieldName,
+          fieldType: el.dataset.fieldType,
+          value,
+        },
+      }),
+    );
+  };
+
+  const onClick = (event: MouseEvent): void => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) {
+      return;
+    }
+    const control = target.closest<HTMLElement>('.odv-pdf-field-control[role="checkbox"], .odv-pdf-field-control[role="radio"]');
+    if (control === null || !container.contains(control)) {
+      return;
+    }
+    const role = control.getAttribute('role');
+    if (role === 'checkbox') {
+      const next = control.getAttribute('aria-checked') !== 'true';
+      control.setAttribute('aria-checked', next ? 'true' : 'false');
+      control.dataset.fieldChecked = next ? 'true' : 'false';
+      control.textContent = next ? '✓' : '';
+      emitChange(control, next);
+    } else if (role === 'radio') {
+      const name = control.dataset.fieldName;
+      if (name !== undefined && name !== '') {
+        for (const sibling of container.querySelectorAll<HTMLElement>(
+          '.odv-pdf-field-control[role="radio"]',
+        )) {
+          if (sibling.dataset.fieldName === name && sibling !== control) {
+            sibling.setAttribute('aria-checked', 'false');
+            sibling.dataset.fieldChecked = 'false';
+            sibling.textContent = '';
+          }
+        }
+      }
+      control.setAttribute('aria-checked', 'true');
+      control.dataset.fieldChecked = 'true';
+      control.textContent = '●';
+      emitChange(control, control.dataset.fieldOnValue ?? 'On');
+    }
+  };
+
+  const onInput = (event: Event): void => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement && target.classList.contains('odv-pdf-comb-input')) {
+      const host = target.closest<HTMLElement>('.odv-pdf-annot-comb');
+      if (host === null || !container.contains(host)) {
+        return;
+      }
+      const chars = Array.from(target.value);
+      const cells = host.querySelectorAll<HTMLElement>('.odv-pdf-comb-cell');
+      cells.forEach((cell, idx) => {
+        cell.textContent = chars[idx] ?? '';
+      });
+      emitChange(host, target.value);
+      return;
+    }
+    if (
+      (target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement) &&
+      target.classList.contains('odv-pdf-field-control') &&
+      container.contains(target)
+    ) {
+      emitChange(target, target.value);
+    }
+  };
+
+  container.addEventListener('click', onClick);
+  container.addEventListener('input', onInput);
+  container.addEventListener('change', onInput);
+  return () => {
+    container.removeEventListener('click', onClick);
+    container.removeEventListener('input', onInput);
+    container.removeEventListener('change', onInput);
+  };
+}
+
 /**
  * Mounts a document into a DOM container with styles, assets, and embedded fonts.
  */
@@ -151,9 +242,11 @@ export function mountDocument(
 
   const shouldFitPdfWidths = doc.kind === 'pdf' && mode !== 'reflow';
   let detachPdfSelection: (() => void) | undefined;
+  let detachPdfForms: (() => void) | undefined;
   if (shouldFitPdfWidths) {
     fitPdfTextLayerWidths(container);
     detachPdfSelection = attachPdfSelectionStabilizer(container);
+    detachPdfForms = attachPdfFormHandlers(container);
     const fontsReady = typeof document !== 'undefined' ? document.fonts?.ready : undefined;
     if (fontsReady !== undefined && typeof fontsReady.then === 'function') {
       void fontsReady.then(() => {
@@ -186,6 +279,7 @@ export function mountDocument(
     dispose(): void {
       disposed = true;
       detachPdfSelection?.();
+      detachPdfForms?.();
       fontHandle.cleanup();
       registry.releaseDocument(docId);
       container.replaceChildren();

@@ -346,8 +346,132 @@ function annotBoxStyle(annot: PdfAnnotation): string {
   return `left: ${pt(left)}; top: ${pt(top)}; width: ${pt(width)}; height: ${pt(height)};`;
 }
 
+function fieldAccessibleLabel(annot: PdfAnnotation): string {
+  const contents = annot.contents?.trim();
+  if (contents !== undefined && contents !== '') {
+    return contents;
+  }
+  const name = annot.fieldName?.trim();
+  if (name !== undefined && name !== '') {
+    // Strip verbose XFA/AcroForm dot-path prefixes for cleaner screen-reader announcements.
+    const leaf = name.split('.').pop() ?? name;
+    return leaf.replace(/\[\d+\]/g, '').replace(/[_-]+/g, ' ').trim() || name;
+  }
+  switch (annot.fieldType) {
+    case 'checkbox':
+      return 'Checkbox';
+    case 'radio':
+      return 'Radio option';
+    case 'choice':
+      return 'Choice field';
+    default:
+      return 'Text field';
+  }
+}
+
+function isEditableWidget(annot: PdfAnnotation): boolean {
+  return (
+    annot.kind === 'widget' &&
+    annot.readOnly !== true &&
+    annot.hidden !== true &&
+    annot.noView !== true &&
+    (annot.fieldType === 'text' ||
+      annot.fieldType === 'checkbox' ||
+      annot.fieldType === 'radio' ||
+      annot.fieldType === 'choice')
+  );
+}
+
+function widgetKey(annot: PdfAnnotation): string {
+  if (annot.objectNumber !== undefined) {
+    return `obj:${annot.objectNumber}`;
+  }
+  return annot.fieldName ?? '';
+}
+
+function widgetFontSizePt(annot: PdfAnnotation): number {
+  const heightPt = Math.max(0, annot.rect.y1 - annot.rect.y0);
+  if (annot.multiline === true) {
+    return Math.max(7.5, Math.min(10, heightPt * 0.35));
+  }
+  if (heightPt <= 0) {
+    return 9;
+  }
+  return Math.round(Math.max(6.5, Math.min(11, heightPt * 0.62)) * 10) / 10;
+}
+
+function renderEditableWidget(annot: PdfAnnotation): string {
+  const box = annotBoxStyle(annot);
+  const key = widgetKey(annot);
+  const keyAttr = key !== '' ? ` data-field-key="${escapeAttr(key)}"` : '';
+  const nameAttr =
+    annot.fieldName !== undefined ? ` data-field-name="${escapeAttr(annot.fieldName)}"` : '';
+  const typeAttr =
+    annot.fieldType !== undefined ? ` data-field-type="${escapeAttr(annot.fieldType)}"` : '';
+  const label = fieldAccessibleLabel(annot);
+  const rawValue = annot.fieldValue ?? '';
+  const extraStyles: string[] = [box];
+  const borderCol = safePaintColor(annot.borderColor);
+  if (borderCol !== undefined && borderCol !== 'none') {
+    extraStyles.push(`border: 0.75pt solid ${borderCol}`);
+  }
+  const bgCol = safePaintColor(annot.backgroundColor);
+  if (bgCol !== undefined && bgCol !== 'none') {
+    extraStyles.push(`background: ${bgCol}`);
+  }
+  if (annot.textAlign !== undefined) {
+    extraStyles.push(`text-align: ${annot.textAlign}`);
+  }
+  const fontSize = widgetFontSizePt(annot);
+  if (annot.fieldType === 'text' || annot.fieldType === 'choice') {
+    extraStyles.push(`font-size: ${pt(fontSize)}`);
+  }
+  const widgetStyle = `${extraStyles.map((s) => s.replace(/;\s*$/, '')).join('; ')};`;
+
+  if (annot.fieldType === 'checkbox' || annot.fieldType === 'radio') {
+    const checked = rawValue !== '' && rawValue.toLowerCase() !== 'off';
+    const onValue = annot.onValue ?? (annot.fieldType === 'checkbox' ? 'Yes' : 'On');
+    const glyph = checked ? (annot.fieldType === 'radio' ? '●' : '✓') : '';
+    return `<button type="button" role="${annot.fieldType}" aria-checked="${checked ? 'true' : 'false'}" aria-label="${escapeAttr(label)}" class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-annot-checkbox odv-pdf-field-control" data-field-editable="true"${keyAttr}${nameAttr}${typeAttr} data-field-on-value="${escapeAttr(onValue)}" data-field-checked="${checked ? 'true' : 'false'}" style="${escapeAttr(widgetStyle)}">${glyph}</button>`;
+  }
+
+  if (annot.comb === true && annot.maxLen !== undefined && annot.maxLen > 0) {
+    const chars = Array.from(rawValue).slice(0, annot.maxLen);
+    const cells = Array.from({ length: annot.maxLen }, (_, idx) => {
+      const ch = chars[idx] ?? '';
+      return `<span class="odv-pdf-comb-cell" aria-hidden="true">${escapeHtml(ch)}</span>`;
+    }).join('');
+    const combStyle = `${widgetStyle} grid-template-columns: repeat(${annot.maxLen}, minmax(0, 1fr));`;
+    return `<div class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-annot-comb odv-pdf-field-control" data-field-editable="true" data-field-comb="true" data-field-maxlen="${annot.maxLen}"${keyAttr}${nameAttr}${typeAttr} style="${escapeAttr(combStyle)}">${cells}<input type="text" class="odv-pdf-comb-input" value="${escapeAttr(rawValue)}" maxlength="${annot.maxLen}" aria-label="${escapeAttr(label)}" autocomplete="off" spellcheck="false" /></div>`;
+  }
+
+  if (annot.fieldType === 'choice') {
+    const opts = annot.options ?? [];
+    const optHtml = [
+      ...(rawValue === '' ? ['<option value=""></option>'] : []),
+      ...opts.map(
+        (opt) =>
+          `<option value="${escapeAttr(opt)}"${opt === rawValue ? ' selected' : ''}>${escapeHtml(opt)}</option>`,
+      ),
+      ...(rawValue !== '' && !opts.includes(rawValue)
+        ? [`<option value="${escapeAttr(rawValue)}" selected>${escapeHtml(rawValue)}</option>`]
+        : []),
+    ].join('');
+    return `<select class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-field-control odv-pdf-field-select" data-field-editable="true"${keyAttr}${nameAttr}${typeAttr} aria-label="${escapeAttr(label)}" style="${escapeAttr(widgetStyle)}">${optHtml}</select>`;
+  }
+
+  const maxLenAttr =
+    annot.maxLen !== undefined && annot.maxLen > 0 ? ` maxlength="${annot.maxLen}"` : '';
+  if (annot.multiline === true) {
+    return `<textarea class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-annot-multiline odv-pdf-field-control odv-pdf-field-textarea" data-field-editable="true"${keyAttr}${nameAttr}${typeAttr}${maxLenAttr} aria-label="${escapeAttr(label)}" style="${escapeAttr(widgetStyle)}">${escapeHtml(rawValue.replace(/\r\n?/g, '\n'))}</textarea>`;
+  }
+  const inputType = annot.password === true ? 'password' : 'text';
+  const passwordAttr = annot.password === true ? ' data-field-password="true"' : '';
+  return `<input type="${inputType}" class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-field-control odv-pdf-field-input" data-field-editable="true"${keyAttr}${nameAttr}${typeAttr}${passwordAttr}${maxLenAttr} value="${escapeAttr(rawValue)}" aria-label="${escapeAttr(label)}" autocomplete="off" style="${escapeAttr(widgetStyle)}" />`;
+}
+
 function renderAnnotation(annot: PdfAnnotation): string {
-  if (annot.hidden === true || annot.noView === true) {
+  if (annot.hidden === true || annot.noView === true || isEditableWidget(annot)) {
     return '';
   }
   const box = annotBoxStyle(annot);
@@ -390,7 +514,7 @@ function renderAnnotation(annot: PdfAnnotation): string {
             : 'flex-start';
       extraStyles.push(`justify-content: ${justify}`);
     }
-    const widgetStyle = extraStyles.join(' ');
+    const widgetStyle = `${extraStyles.map((s) => s.replace(/;\s*$/, '')).join('; ')};`;
     // ISO 32000-1 §12.7.4.2.3 (pdf.forms.buttonTextChoiceSemantics): checkbox/radio `/V /Off`
     // represents the unchecked state and must never render the literal text "Off".
     if (annot.fieldType === 'checkbox' || annot.fieldType === 'radio') {
@@ -435,6 +559,17 @@ function renderAnnotsLayer(page: PdfPage): string {
   return `<div class="odv-pdf-annots">${inner}</div>`;
 }
 
+function renderFormLayer(page: PdfPage): string {
+  const inner = page.annotations
+    .filter(isEditableWidget)
+    .map(renderEditableWidget)
+    .join('');
+  if (inner === '') {
+    return '';
+  }
+  return `<div class="odv-pdf-form-layer">${inner}</div>`;
+}
+
 function pageSectionOpen(page: PdfPage): string {
   const labelAttr =
     page.label !== undefined && page.label !== ''
@@ -456,6 +591,7 @@ function renderFixedPage(
     renderImagesLayer(page, assetUrls, visibility) +
     renderAnnotsLayer(page) +
     renderTextLayer(page, options, doc, visibility) +
+    renderFormLayer(page) +
     '</section>'
   );
 }

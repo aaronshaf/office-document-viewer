@@ -18,6 +18,7 @@ import {
   computeDocumentIntegrity,
   exportDocumentToMarkdown,
   mathMlToLatex,
+  saveFilledPdf,
   type BlockNode,
   type CommentEntry,
   type FlowDocumentIR,
@@ -64,6 +65,7 @@ import {
 } from '../lib/pdfSelection';
 import { buildPdfOutline, pdfPageDomId, type PdfOutlineEntry } from '../lib/outline';
 import { pdfToMarkdown } from '../lib/pdfExport';
+import { getRawPdfBytes } from '../lib/load';
 import {
   advancePlayback,
   buildStepGroups,
@@ -984,8 +986,33 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const [editingAnnotationId, setEditingAnnotationId] = useState<string | null>(null);
   const [editColor, setEditColor] = useState<AnnotationColor>('amber');
   const [editNote, setEditNote] = useState('');
+  const [pdfFormValues, setPdfFormValues] = useState<ReadonlyMap<string, string | boolean>>(
+    () => new Map(),
+  );
+  const pdfFormValuesRef = useRef<ReadonlyMap<string, string | boolean>>(pdfFormValues);
+  pdfFormValuesRef.current = pdfFormValues;
+  const [formResetTick, setFormResetTick] = useState(0);
 
   const flowDoc = doc.kind === 'flow' ? doc : null;
+  const rawPdfBytes = doc.kind === 'pdf' ? getRawPdfBytes(doc) : undefined;
+  const hasEditablePdfForms = useMemo(() => {
+    if (doc.kind !== 'pdf' || rawPdfBytes === undefined || doc.encryption !== undefined) {
+      return false;
+    }
+    return doc.pages.some((p) =>
+      p.annotations.some(
+        (a) =>
+          a.kind === 'widget' &&
+          a.readOnly !== true &&
+          a.hidden !== true &&
+          a.noView !== true &&
+          (a.fieldType === 'text' ||
+            a.fieldType === 'checkbox' ||
+            a.fieldType === 'radio' ||
+            a.fieldType === 'choice'),
+      ),
+    );
+  }, [doc, rawPdfBytes]);
   const pdfOutline = useMemo(() => (doc.kind === 'pdf' ? buildPdfOutline(doc) : []), [doc]);
   const sidebarNotesCount =
     flowDoc === null
@@ -1073,6 +1100,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     setDraftAnchor(null);
     setDraftNote('');
     setEditingAnnotationId(null);
+    setPdfFormValues(new Map());
   }, [doc]);
 
   // Load the persisted annotations that belong to the current document fingerprint.
@@ -1351,7 +1379,76 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       );
       return undefined;
     }
-  }, [doc, mode, highContrast, renderTheme, dyslexiaMode, revisionMode, showMarkup]);
+  }, [doc, mode, highContrast, renderTheme, dyslexiaMode, revisionMode, showMarkup, formResetTick]);
+
+  // Keep PDF form edits synchronized with Viewer state and restore them across re-mounts (e.g., Reader ↔ Pages).
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || doc.kind !== 'pdf' || mode === 'reflow') {
+      return undefined;
+    }
+    const existing = pdfFormValuesRef.current;
+    if (existing.size > 0) {
+      for (const control of stage.querySelectorAll<HTMLElement>('.odv-pdf-field-control')) {
+        const key = control.dataset.fieldKey ?? control.dataset.fieldName ?? '';
+        if (key === '' || !existing.has(key)) {
+          continue;
+        }
+        const val = existing.get(key)!;
+        const role = control.getAttribute('role');
+        if (role === 'checkbox') {
+          const checked = Boolean(val);
+          control.setAttribute('aria-checked', checked ? 'true' : 'false');
+          control.dataset.fieldChecked = checked ? 'true' : 'false';
+          control.textContent = checked ? '✓' : '';
+        } else if (role === 'radio') {
+          const onValue = control.dataset.fieldOnValue ?? 'On';
+          const selected = val === true || val === onValue;
+          control.setAttribute('aria-checked', selected ? 'true' : 'false');
+          control.dataset.fieldChecked = selected ? 'true' : 'false';
+          control.textContent = selected ? '●' : '';
+        } else if (control.classList.contains('odv-pdf-annot-comb')) {
+          const strVal = String(val);
+          const input = control.querySelector<HTMLInputElement>('.odv-pdf-comb-input');
+          if (input !== null) {
+            input.value = strVal;
+          }
+          const chars = Array.from(strVal);
+          control.querySelectorAll<HTMLElement>('.odv-pdf-comb-cell').forEach((cell, idx) => {
+            cell.textContent = chars[idx] ?? '';
+          });
+        } else if (
+          control instanceof HTMLInputElement ||
+          control instanceof HTMLTextAreaElement ||
+          control instanceof HTMLSelectElement
+        ) {
+          control.value = String(val);
+        }
+      }
+    }
+
+    const onFormChange = (event: Event): void => {
+      const detail = (
+        event as CustomEvent<{
+          readonly key?: string;
+          readonly value?: string | boolean;
+        }>
+      ).detail;
+      if (detail?.key === undefined || detail.key === '' || detail.value === undefined) {
+        return;
+      }
+      setPdfFormValues((prev) => {
+        const next = new Map(prev);
+        next.set(detail.key!, detail.value!);
+        return next;
+      });
+    };
+
+    stage.addEventListener('odv-form-change', onFormChange);
+    return () => {
+      stage.removeEventListener('odv-form-change', onFormChange);
+    };
+  }, [doc, mode, highContrast, renderTheme, dyslexiaMode, formResetTick]);
 
   // Re-anchor reader highlights after every (re)mount: they survive Page-Sheet / Paginated / Reflow.
   useEffect(() => {
@@ -3331,6 +3428,31 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     downloadTextFile(`${exportFileBasename(title)}.md`, markdown, 'text/markdown;charset=utf-8');
   }
 
+  function downloadFilledPdf(): void {
+    if (rawPdfBytes === undefined) {
+      return;
+    }
+    const savedBytes = saveFilledPdf(rawPdfBytes, pdfFormValuesRef.current);
+    const buffer = savedBytes.buffer.slice(
+      savedBytes.byteOffset,
+      savedBytes.byteOffset + savedBytes.byteLength,
+    ) as ArrayBuffer;
+    const blob = new Blob([buffer], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${exportFileBasename(title)}-filled.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function resetPdfForm(): void {
+    setPdfFormValues(new Map());
+    setFormResetTick((tick) => tick + 1);
+  }
+
   function documentMenuEntries(id: DocumentMenuId): readonly DocumentMenuEntry[] {
     const sep = (key: string): DocumentMenuEntry => ({ kind: 'separator', key });
     const entries: DocumentMenuEntry[] = [];
@@ -3346,6 +3468,22 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           onSelect: () => window.print(),
         },
       );
+      if (hasEditablePdfForms) {
+        entries.push({
+          kind: 'item',
+          key: 'save-filled-pdf',
+          label: 'Save filled PDF',
+          onSelect: downloadFilledPdf,
+        });
+        if (pdfFormValues.size > 0) {
+          entries.push({
+            kind: 'item',
+            key: 'reset-pdf-form',
+            label: 'Reset form fields',
+            onSelect: resetPdfForm,
+          });
+        }
+      }
       if (flowDoc !== null || isPdf) {
         entries.push(
           sep('s2'),
@@ -3844,6 +3982,18 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               </div>
 
               <div className={styles.toolbarPrimaryActions}>
+                {hasEditablePdfForms && pdfFormValues.size > 0 && (
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.compareTrigger}`}
+                    data-testid="save-filled-pdf"
+                    title="Download a copy of this PDF with your filled form fields"
+                    onClick={downloadFilledPdf}
+                  >
+                    Save PDF
+                  </button>
+                )}
+
                 {flowDoc !== null && (
                   <button
                     type="button"

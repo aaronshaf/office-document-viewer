@@ -51,8 +51,10 @@ describe('showcase PDF sample', () => {
     expect(links.some((a) => a.href?.startsWith('https://www.iso.org/'))).toBe(true);
     expect(links.some((a) => a.targetPage === 3)).toBe(true);
     const widgets = doc.pages[2]!.annotations.filter((a) => a.kind === 'widget');
-    expect(widgets.map((w) => w.fieldName)).toEqual(['project_name', 'format_version']);
-    expect(widgets.every((w) => w.readOnly === true)).toBe(true);
+    expect(widgets.map((w) => w.fieldName)).toEqual(['project_name', 'format_version', 'approved']);
+    expect(widgets.find((w) => w.fieldName === 'project_name')?.readOnly).toBeUndefined();
+    expect(widgets.find((w) => w.fieldName === 'format_version')?.readOnly).toBe(true);
+    expect(widgets.find((w) => w.fieldName === 'approved')?.fieldType).toBe('checkbox');
   });
 });
 

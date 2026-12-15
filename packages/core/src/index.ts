@@ -208,6 +208,7 @@ export { parseOdfStarWeights } from './formats/odf/units.js';
 
 // PDF (ISO 32000-1 / 32000-2)
 export { parsePdf, type PdfParseOptions } from './formats/pdf/index.js';
+export { saveFilledPdf, type PdfFormFieldValues } from './formats/pdf/formSave.js';
 export * from './formats/pdf/specHelpers.js';
 
 // PPTX (.pptx)

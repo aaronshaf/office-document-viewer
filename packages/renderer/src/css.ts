@@ -128,6 +128,13 @@ const PDF_RULES = `
   z-index: 2;
 }
 
+.odv-pdf-form-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
 .odv-pdf-text-layer {
   position: absolute;
   inset: 0;
@@ -241,6 +248,62 @@ const PDF_RULES = `
   justify-content: center;
   min-width: 0;
   overflow: hidden;
+}
+
+.odv-pdf-field-control {
+  pointer-events: auto;
+  color: #111827;
+  font-family: 'Arimo', 'Liberation Sans', Helvetica, Arial, sans-serif;
+  border-radius: 1pt;
+  outline: none;
+  transition: background-color 100ms ease, box-shadow 100ms ease;
+}
+
+.odv-pdf-field-control:hover {
+  background: rgba(26, 115, 232, 0.08);
+}
+
+.odv-pdf-field-control:focus,
+.odv-pdf-field-control:focus-visible,
+.odv-pdf-field-control:focus-within {
+  background: rgba(26, 115, 232, 0.06);
+  box-shadow: inset 0 0 0 1.25pt rgba(26, 115, 232, 0.85);
+}
+
+.odv-pdf-field-input,
+.odv-pdf-field-textarea,
+.odv-pdf-field-select {
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  line-height: 1.2;
+}
+
+.odv-pdf-field-textarea {
+  resize: none;
+}
+
+.odv-pdf-annot-checkbox.odv-pdf-field-control {
+  cursor: pointer;
+  margin: 0;
+  font-weight: 700;
+}
+
+.odv-pdf-comb-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: #1a73e8;
+  outline: none;
+  font: inherit;
+  opacity: 0;
+  cursor: text;
 }
 
 .odv-pdf-annot-highlight {
@@ -1547,6 +1610,16 @@ ${DYSLEXIA_RULES}
     color: #000000;
     text-decoration: none;
     background: none;
+  }
+
+  .odv-pdf-field-control,
+  .odv-pdf-field-control:hover,
+  .odv-pdf-field-control:focus,
+  .odv-pdf-field-control:focus-within {
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    color: #000000 !important;
   }
 
   .odv-table thead {

@@ -233,9 +233,9 @@ describe('PDF renderer', () => {
     expect(html).toContain('border: 0.75pt solid #112233');
     expect(html.match(/odv-pdf-comb-cell/g)?.length).toBe(5);
     expect(html).toContain('data-field-password="true"');
-    expect(html).toContain('••••');
+    expect(html).toContain('type="password"');
     expect(html).not.toContain('>pass<');
-    expect(html).toContain('text-align: center');
+    expect(html).toContain('text-align: center;');
     expect(html).toContain('background: #f5f5f5');
     expect(html).toContain('odv-pdf-annot-multiline');
     expect(html).toContain('Line 1\nLine 2');

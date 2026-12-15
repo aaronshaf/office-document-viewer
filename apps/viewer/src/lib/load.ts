@@ -20,6 +20,16 @@ export type DocumentSource =
   | { readonly kind: 'file'; readonly file: File }
   | { readonly kind: 'url'; readonly raw: string };
 
+/**
+ * Retains the raw PDF bytes weakly keyed by parsed `OfficeDocumentIR` so filled AcroForm fields can be
+ * saved losslessly via an ISO 32000-1 incremental update without re-fetching or leaking memory on close.
+ */
+const pdfRawBytesByDoc = new WeakMap<OfficeDocumentIR, Uint8Array>();
+
+export function getRawPdfBytes(doc: OfficeDocumentIR): Uint8Array | undefined {
+  return pdfRawBytesByDoc.get(doc);
+}
+
 export interface LoadedDocument {
   readonly doc: OfficeDocumentIR;
   readonly title: string;
@@ -103,8 +113,12 @@ export async function loadDocument(
 ): Promise<LoadedDocument> {
   if (source.kind === 'file') {
     const bytes = new Uint8Array(await source.file.arrayBuffer());
+    const doc = await decode(bytes, source.file.name, signal, onProgress);
+    if (doc.kind === 'pdf' && doc.encryption === undefined) {
+      pdfRawBytesByDoc.set(doc, bytes);
+    }
     return {
-      doc: await decode(bytes, source.file.name, signal, onProgress),
+      doc,
       title: source.file.name,
     };
   }
@@ -112,7 +126,11 @@ export async function loadDocument(
   const url = resolveRemoteUrl(source.raw);
   const bytes = await fetchBytes(url, signal);
   const title = fileNameFromUrl(url);
-  return { doc: await decode(bytes, title, signal, onProgress), title };
+  const doc = await decode(bytes, title, signal, onProgress);
+  if (doc.kind === 'pdf' && doc.encryption === undefined) {
+    pdfRawBytesByDoc.set(doc, bytes);
+  }
+  return { doc, title };
 }
 
 async function fetchBytes(url: URL, signal: AbortSignal): Promise<Uint8Array> {

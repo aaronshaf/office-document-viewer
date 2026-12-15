@@ -350,7 +350,7 @@ export function readAnnotation(nav: NavContext, base: Matrix, o: PdfObj, form: F
       if (act.targetPage !== undefined) targetPage ??= act.targetPage;
     }
   }
-  let widget: Pick<PdfAnnotation, 'fieldName' | 'fieldType' | 'fieldValue' | 'readOnly' | 'textAlign' | 'borderColor' | 'backgroundColor' | 'maxLen' | 'comb' | 'multiline' | 'password'> = {};
+  let widget: Pick<PdfAnnotation, 'fieldName' | 'fieldType' | 'fieldValue' | 'readOnly' | 'textAlign' | 'borderColor' | 'backgroundColor' | 'maxLen' | 'comb' | 'multiline' | 'password' | 'objectNumber' | 'onValue' | 'options'> = {};
   if (kind === 'widget') {
     const a = fieldAttrs(r, d);
     const fieldType = fieldTypeOf(a);
@@ -358,11 +358,59 @@ export function readAnnotation(nav: NavContext, base: Matrix, o: PdfObj, form: F
     // own `/AS` appearance state identifies whether THIS widget is selected (vs parent `/V`).
     const ownAs = fieldType === 'radio' || fieldType === 'checkbox' ? r.name(d.m.get('AS')) : undefined;
     const effectiveValue = ownAs ?? a.value;
+    let onValue: string | undefined;
+    if (fieldType === 'radio' || fieldType === 'checkbox') {
+      const ap = r.dict(d.m.get('AP'));
+      const apN = ap !== undefined ? r.dict(ap.m.get('N')) : undefined;
+      if (apN !== undefined) {
+        for (const k of apN.m.keys()) {
+          if (k !== 'Off') {
+            onValue = k;
+            break;
+          }
+        }
+      }
+      if (onValue === undefined && fieldType === 'checkbox') {
+        onValue = 'Yes';
+      }
+    }
+    let options: string[] | undefined;
+    if (fieldType === 'choice') {
+      const seenOpt = new Set<PdfDict>();
+      let curOpt: PdfDict | undefined = d;
+      let optArr: PdfObj[] | undefined;
+      for (let i = 0; curOpt !== undefined && !seenOpt.has(curOpt) && i < 32; i += 1) {
+        seenOpt.add(curOpt);
+        const rawOpt = r.array(curOpt.m.get('Opt'));
+        if (rawOpt !== undefined) {
+          optArr = rawOpt;
+          break;
+        }
+        curOpt = r.dict(curOpt.m.get('Parent'));
+      }
+      if (optArr !== undefined && optArr.length > 0) {
+        const parsed: string[] = [];
+        for (const entry of optArr.slice(0, 500)) {
+          const pair = r.array(entry);
+          if (pair !== undefined && pair.length >= 1) {
+            const display = r.str(pair[1] ?? pair[0]);
+            if (display !== undefined) parsed.push(decodePdfTextString(display));
+          } else {
+            const s = r.str(entry);
+            if (s !== undefined) parsed.push(decodePdfTextString(s));
+          }
+        }
+        if (parsed.length > 0) options = parsed;
+      }
+    }
     widget = {
       ...(a.name !== undefined ? { fieldName: a.name } : {}),
       ...(fieldType !== undefined ? { fieldType } : {}),
       ...(effectiveValue !== undefined && fieldType !== 'signature' ? { fieldValue: effectiveValue } : {}),
       ...(fieldIsReadOnly(a.ff) ? { readOnly: true } : {}),
+      ...(isRef(o) ? { objectNumber: o.n } : {}),
+      ...(onValue !== undefined ? { onValue } : {}),
+      ...(options !== undefined ? { options } : {}),
     };
     // Appearance metadata is best-effort: malformed `/MK`, `/Q` or `/MaxLen` values are skipped, never fatal.
     const q = inheritedNumber(r, d, 'Q') ?? form.q;

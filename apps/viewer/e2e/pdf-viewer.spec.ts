@@ -305,4 +305,55 @@ test.describe('PDF showcase', () => {
       expect(selected).not.toContain('arXiv:2411.12035');
     });
   });
+
+  test('interactive AcroForm fields can be edited, survive Reader round-trip, and save as a filled PDF', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile === true, 'Desktop form editing and Save PDF download check.');
+    const stage = await openShowcase(page);
+
+    const projectInput = stage.locator('input[data-field-name="project_name"]');
+    await projectInput.scrollIntoViewIfNeeded();
+    await expect(projectInput).toBeVisible();
+    await expect(projectInput).toHaveValue('ISO 32000 PDF Showcase');
+
+    // Read-only field stays a non-editable span.
+    await expect(stage.locator('span[data-field-name="format_version"]')).toBeVisible();
+    await expect(stage.locator('input[data-field-name="format_version"]')).toHaveCount(0);
+
+    // Edit the text field and toggle the checkbox.
+    await projectInput.fill('Quarterly Review 2026');
+    const approveBox = stage.locator('button[data-field-name="approved"]');
+    await expect(approveBox).toHaveAttribute('aria-checked', 'false');
+    await approveBox.click();
+    await expect(approveBox).toHaveAttribute('aria-checked', 'true');
+    await expect(approveBox).toHaveText('✓');
+
+    // Values survive switching to Reader and back to Pages.
+    await page.getByRole('button', { name: 'Reader', exact: true }).click();
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
+    await expect(stage.locator('input[data-field-name="project_name"]')).toHaveValue(
+      'Quarterly Review 2026',
+    );
+    await expect(stage.locator('button[data-field-name="approved"]')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+
+    // Save filled PDF downloads a valid incrementally-updated PDF containing the filled values.
+    const saveBtn = page.getByTestId('save-filled-pdf');
+    await expect(saveBtn).toBeVisible();
+    const downloadPromise = page.waitForEvent('download');
+    await saveBtn.click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe('iso-32000-pdf-showcase-filled.pdf');
+    const savedPath = await download.path();
+    expect(savedPath).not.toBeNull();
+    const fs = await import('node:fs');
+    const savedText = fs.readFileSync(savedPath!).toString('latin1');
+    expect(savedText.startsWith('%PDF-1.7')).toBe(true);
+    expect(savedText).toContain('(Quarterly Review 2026)');
+    expect(savedText).toContain('/AS /Yes');
+  });
 });

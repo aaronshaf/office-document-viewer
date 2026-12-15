@@ -1,7 +1,7 @@
 %PDF-1.7
 %‚„œ”
 1 0 obj
-<< /Type /Catalog /Pages 2 0 R /Outlines 13 0 R /PageMode /UseOutlines /Lang (en-US) /AcroForm << /Fields [20 0 R 21 0 R] /DA (/F1 11 Tf 0 g) /DR << /Font << /F1 6 0 R >> >> >> >>
+<< /Type /Catalog /Pages 2 0 R /Outlines 13 0 R /PageMode /UseOutlines /Lang (en-US) /AcroForm << /Fields [20 0 R 21 0 R 22 0 R] /NeedAppearances true /DA (/F1 11 Tf 0 g) /DR << /Font << /F1 6 0 R >> >> >> >>
 endobj
 2 0 obj
 << /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>
@@ -13,7 +13,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 6 0 R /F2 7 0 R /F3 8 0 R >> >> /Contents 10 0 R >>
 endobj
 5 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 6 0 R /F2 7 0 R /F3 8 0 R >> >> /Contents 11 0 R /Annots [20 0 R 21 0 R] >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 6 0 R /F2 7 0 R /F3 8 0 R >> >> /Contents 11 0 R /Annots [20 0 R 21 0 R 22 0 R] >>
 endobj
 6 0 obj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
@@ -91,21 +91,24 @@ BT /F3 10 Tf 0.4 0.42 0.48 rg 72 60 Td (Original sample content. Page 2 of 3.) T
 endstream
 endobj
 11 0 obj
-<< /Length 1218 >>
+<< /Length 1420 >>
 stream
 BT /F2 22 Tf 0.09 0.22 0.44 rg 72 720 Td (3. Interactive Forms) Tj ET
 q 0.78 0.8 0.85 RG 0.75 w 72 710 m 540 710 l S Q
-BT /F1 11 Tf 0.1 0.1 0.12 rg 72 690 Td (An interactive form is described by the AcroForm dictionary in the catalog. The two) Tj ET
-BT /F1 11 Tf 0.1 0.1 0.12 rg 72 674 Td (fields below are marked read-only, so a viewer shows their values but never edits them.) Tj ET
-BT /F2 11 Tf 0.2 0.25 0.35 rg 72 628 Td (Project name) Tj ET
-q 0.97 0.97 0.99 rg 0.5 0.52 0.6 RG 1 w 72 596 280 24 re B Q
-BT /F2 11 Tf 0.2 0.25 0.35 rg 72 560 Td (Format version) Tj ET
-q 0.97 0.97 0.99 rg 0.5 0.52 0.6 RG 1 w 72 528 280 24 re B Q
-BT /F2 18 Tf 0.09 0.22 0.44 rg 72 470 Td (3.1 Conclusion) Tj ET
-q 0.78 0.8 0.85 RG 0.75 w 72 462 m 540 462 l S Q
-BT /F1 11 Tf 0.1 0.1 0.12 rg 72 442 Td (This file was written by hand to be small, valid and fully original. It combines headings,) Tj ET
-BT /F1 11 Tf 0.1 0.1 0.12 rg 72 426 Td (wrapped paragraphs, vector artwork, hyperlinks, bookmarks and form metadata so a viewer) Tj ET
-BT /F1 11 Tf 0.1 0.1 0.12 rg 72 410 Td (can show how a fixed-layout page is parsed, navigated and inspected.) Tj ET
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 690 Td (An interactive form is described by the AcroForm dictionary in the catalog. Edit the) Tj ET
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 674 Td (project name or check the approval box below to print or save a filled copy; format) Tj ET
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 658 Td (version is marked read-only.) Tj ET
+BT /F2 11 Tf 0.2 0.25 0.35 rg 72 622 Td (Project name) Tj ET
+q 1 1 1 rg 0.5 0.52 0.6 RG 1 w 72 590 280 24 re B Q
+BT /F2 11 Tf 0.2 0.25 0.35 rg 72 558 Td (Format version \(read-only\)) Tj ET
+q 0.96 0.96 0.98 rg 0.65 0.67 0.72 RG 1 w 72 526 280 24 re B Q
+q 1 1 1 rg 0.5 0.52 0.6 RG 1 w 72 486 16 16 re B Q
+BT /F1 11 Tf 0.1 0.1 0.12 rg 96 490 Td (Approved for publication) Tj ET
+BT /F2 18 Tf 0.09 0.22 0.44 rg 72 430 Td (3.1 Conclusion) Tj ET
+q 0.78 0.8 0.85 RG 0.75 w 72 422 m 540 422 l S Q
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 402 Td (This file was written by hand to be small, valid and fully original. It combines headings,) Tj ET
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 386 Td (wrapped paragraphs, vector artwork, hyperlinks, bookmarks and form metadata so a viewer) Tj ET
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 370 Td (can show how a fixed-layout page is parsed, navigated and inspected.) Tj ET
 BT /F3 10 Tf 0.4 0.42 0.48 rg 72 60 Td (Original sample content. Page 3 of 3.) Tj ET
 endstream
 endobj
@@ -134,37 +137,41 @@ endobj
 << /Type /Annot /Subtype /Link /Rect [72 310 205 328] /Border [0 0 0] /Dest [5 0 R /Fit] >>
 endobj
 20 0 obj
-<< /Type /Annot /Subtype /Widget /FT /Tx /T (project_name) /V (ISO 32000 PDF Showcase) /DV (ISO 32000 PDF Showcase) /Ff 1 /F 4 /Rect [72 596 352 620] /P 5 0 R /DA (/F1 11 Tf 0 g) /MK << /BC [0.5 0.52 0.6] >> >>
+<< /Type /Annot /Subtype /Widget /FT /Tx /T (project_name) /V (ISO 32000 PDF Showcase) /DV (ISO 32000 PDF Showcase) /Ff 0 /F 4 /Rect [72 590 352 614] /P 5 0 R /DA (/F1 11 Tf 0 g) /MK << /BC [0.5 0.52 0.6] >> >>
 endobj
 21 0 obj
-<< /Type /Annot /Subtype /Widget /FT /Tx /T (format_version) /V (PDF 1.7) /DV (PDF 1.7) /Ff 1 /F 4 /Rect [72 528 352 552] /P 5 0 R /DA (/F1 11 Tf 0 g) /MK << /BC [0.5 0.52 0.6] >> >>
+<< /Type /Annot /Subtype /Widget /FT /Tx /T (format_version) /V (PDF 1.7) /DV (PDF 1.7) /Ff 1 /F 4 /Rect [72 526 352 550] /P 5 0 R /DA (/F1 11 Tf 0 g) /MK << /BC [0.65 0.67 0.72] >> >>
+endobj
+22 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Btn /T (approved) /V /Off /AS /Off /Ff 0 /F 4 /Rect [72 486 88 502] /P 5 0 R /MK << /BC [0.5 0.52 0.6] >> >>
 endobj
 xref
-0 22
+0 23
 0000000000 65535 f 
 0000000015 00000 n 
-0000000210 00000 n 
-0000000279 00000 n 
-0000000449 00000 n 
-0000000596 00000 n 
-0000000767 00000 n 
-0000000864 00000 n 
-0000000966 00000 n 
-0000001071 00000 n 
-0000003284 00000 n 
-0000005738 00000 n 
-0000007008 00000 n 
-0000007214 00000 n 
-0000007288 00000 n 
-0000007424 00000 n 
-0000007504 00000 n 
-0000007614 00000 n 
-0000007713 00000 n 
-0000007866 00000 n 
-0000007974 00000 n 
-0000008201 00000 n 
+0000000239 00000 n 
+0000000308 00000 n 
+0000000478 00000 n 
+0000000625 00000 n 
+0000000803 00000 n 
+0000000900 00000 n 
+0000001002 00000 n 
+0000001107 00000 n 
+0000003320 00000 n 
+0000005774 00000 n 
+0000007247 00000 n 
+0000007453 00000 n 
+0000007527 00000 n 
+0000007663 00000 n 
+0000007743 00000 n 
+0000007853 00000 n 
+0000007952 00000 n 
+0000008105 00000 n 
+0000008213 00000 n 
+0000008440 00000 n 
+0000008641 00000 n 
 trailer
-<< /Size 22 /Root 1 0 R /Info 12 0 R >>
+<< /Size 23 /Root 1 0 R /Info 12 0 R >>
 startxref
-8400
+8804
 %%EOF

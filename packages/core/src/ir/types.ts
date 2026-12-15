@@ -827,6 +827,12 @@ export interface PdfAnnotation {
   readonly multiline?: boolean;
   /** Text field `/Ff` Password flag. */
   readonly password?: boolean;
+  /** Indirect PDF object number of the widget annotation (used for lossless incremental form saving). */
+  readonly objectNumber?: number;
+  /** Non-`/Off` appearance state name for checkboxes and radio buttons (from `/AP /N`, e.g. `Yes`, `1`). */
+  readonly onValue?: string;
+  /** Selectable option labels from `/Opt` for `/FT /Ch` choice fields. */
+  readonly options?: readonly string[];
 }
 
 export interface PdfOutlineItem {
