@@ -3529,16 +3529,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 >
                   Reflow
                 </button>
-                {(flowDoc !== null || isPdf) && mode === 'reflow' && (
-                  <button
-                    type="button"
-                    className={`${styles.button} ${styles.subtleToggle} ${styles.desktopOnlyToggle}`}
-                    aria-pressed={focusedWidth}
-                    onClick={() => setFocusedWidth((on) => !on)}
-                  >
-                    Focused width
-                  </button>
-                )}
               </div>
             )}
 
@@ -4137,6 +4127,20 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               Dyslexia mode
             </button>
             <p className={styles.displayNote}>OpenDyslexic font · wider spacing · left-aligned</p>
+            {(flowDoc !== null || isPdf) && mode === 'reflow' && (
+              <>
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.displayToggle}`}
+                  data-testid="focused-width-toggle"
+                  aria-pressed={focusedWidth}
+                  onClick={() => setFocusedWidth((on) => !on)}
+                >
+                  Focused width
+                </button>
+                <p className={styles.displayNote}>Narrow ~68ch column in Reflow view</p>
+              </>
+            )}
           </section>
           <section className={styles.displaySection} aria-labelledby="display-shortcuts-heading">
             <h2 id="display-shortcuts-heading" className={styles.displayHeading}>

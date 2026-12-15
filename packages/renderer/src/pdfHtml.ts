@@ -1,4 +1,6 @@
 import type {
+  BlockNode,
+  InlineNode,
   PdfAnnotation,
   PdfDocumentIR,
   PdfPage,
@@ -12,6 +14,7 @@ import { createContext, type RenderOptions } from './html/context.js';
 import {
   escapeAttr,
   escapeHtml,
+  hexRelativeLuminance,
   isDarkTheme,
   isVeryDarkHexColor,
   pt,
@@ -440,6 +443,33 @@ function renderReflowImages(
   return parts.join('');
 }
 
+function stripUnreadableLightInkInline(node: InlineNode): InlineNode {
+  if (node.kind === 'text' && node.style.color !== undefined) {
+    const lum = hexRelativeLuminance(node.style.color);
+    // In Reflow mode, vector background banners/shapes are omitted; drop white/pale ink
+    // on light surfaces so banner titles and subtitles fall back to readable dark theme ink.
+    if (lum !== undefined && lum > 0.55) {
+      const { color: _dropped, ...restStyle } = node.style;
+      void _dropped;
+      return { ...node, style: restStyle };
+    }
+    return node;
+  }
+  if (node.kind === 'hyperlink') {
+    return { ...node, children: node.children.map(stripUnreadableLightInkInline) };
+  }
+  return node;
+}
+
+function stripUnreadableLightInkBlocks(blocks: readonly BlockNode[]): readonly BlockNode[] {
+  return blocks.map((block) => {
+    if (block.kind === 'paragraph') {
+      return { ...block, children: block.children.map(stripUnreadableLightInkInline) };
+    }
+    return block;
+  });
+}
+
 function renderReflowPage(
   page: PdfPage,
   doc: PdfDocumentIR,
@@ -451,7 +481,8 @@ function renderReflowPage(
   const ctx = createContext(doc, { ...options, assetUrls }, theme);
   let inner: string;
   if (page.blocks.length > 0) {
-    inner = renderBlocks(page.blocks, ctx) + renderReflowImages(page, assetUrls, visibility);
+    const blocks = isDarkTheme(theme) ? page.blocks : stripUnreadableLightInkBlocks(page.blocks);
+    inner = renderBlocks(blocks, ctx) + renderReflowImages(page, assetUrls, visibility);
   } else {
     inner = renderReflowFallback(page, assetUrls, visibility);
   }

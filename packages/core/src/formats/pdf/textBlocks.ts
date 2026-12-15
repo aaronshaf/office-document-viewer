@@ -76,6 +76,14 @@ function lineRuns(line: Line): Array<{ span: PdfTextSpan; text: string }> {
   return runs;
 }
 
+const COMPOUND_PREFIXES = /\b(self|non|well|cross|semi|anti|half|ill|all|ex)-$/i;
+
+function dehyphenateLineJoin(prev: string, next: string): string | undefined {
+  if (!/[a-z]-$/.test(prev) || !/^[a-z]/.test(next)) return undefined;
+  if (COMPOUND_PREFIXES.test(prev)) return undefined;
+  return prev.slice(0, -1);
+}
+
 /** Builds paragraph blocks (headings flagged via `headingLevel`) in reading order. */
 export function buildBlocks(all: readonly InternalSpan[], roles: ReadonlyMap<number, string> | undefined): BlockNode[] {
   const spans = all.filter((s) => !s.hidden && (s.span.opacity ?? 1) > 0 && s.span.text.trim() !== '');
@@ -126,13 +134,20 @@ export function buildBlocks(all: readonly InternalSpan[], roles: ReadonlyMap<num
     const heading = headingOf(g[0] as Line);
     const children: InlineNode[] = [];
     g.forEach((line, idx) => {
+      const runs = lineRuns(line);
       if (idx > 0) {
         const tail = children[children.length - 1];
-        if (tail !== undefined && tail.kind === 'text' && !tail.text.endsWith(' ')) {
-          children[children.length - 1] = { ...tail, text: `${tail.text} ` };
+        const firstNext = runs[0]?.text ?? '';
+        if (tail !== undefined && tail.kind === 'text') {
+          const joined = dehyphenateLineJoin(tail.text, firstNext);
+          if (joined !== undefined) {
+            children[children.length - 1] = { ...tail, text: joined };
+          } else if (!tail.text.endsWith(' ')) {
+            children[children.length - 1] = { ...tail, text: `${tail.text} ` };
+          }
         }
       }
-      for (const run of lineRuns(line)) {
+      for (const run of runs) {
         const s = run.span;
         children.push({
           kind: 'text',

@@ -57,6 +57,17 @@ test.describe('PDF showcase', () => {
     await layout.getByRole('button', { name: 'Reflow' }).click();
     await expect(layout.getByRole('button', { name: 'Reflow' })).toHaveAttribute('aria-pressed', 'true');
     await expect(stage).toContainText('Vector Graphics');
+    // De-hyphenated reflow text (no raw "anno- tations" line-break artifact).
+    await expect(stage).toContainText('annotations');
+    // Light banner ink (#ffffff / pale blue) is stripped in light Reflow mode so the title stays readable.
+    const titleColor = await stage.getByText('ISO 32000 PDF Showcase').first().evaluate((el) => getComputedStyle(el).color);
+    expect(titleColor).not.toBe('rgb(255, 255, 255)');
+    // Inspector button remains completely inside the viewport (toolbar never overflows when Reflow is active).
+    const inspectorBox = await page.getByRole('button', { name: 'Inspector', exact: true }).boundingBox();
+    const vpWidth = page.viewportSize()?.width ?? 1280;
+    expect(inspectorBox).not.toBeNull();
+    expect((inspectorBox!.x + inspectorBox!.width)).toBeLessThanOrEqual(vpWidth);
+
     await layout.getByRole('button', { name: 'Page-Sheet' }).click();
     await expect(layout.getByRole('button', { name: 'Page-Sheet' })).toHaveAttribute(
       'aria-pressed',
