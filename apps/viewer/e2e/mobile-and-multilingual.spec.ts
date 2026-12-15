@@ -219,7 +219,7 @@ test.describe('equation click-to-copy popover and deep links', () => {
     await expect(math).toBeFocused();
   });
 
-  test('lo-equation-captions.docx — deep-link hash scrolls to the equation; index click updates the hash', async ({
+  test('lo-equation-captions.docx — deep-link hash scrolls directly to the target equation', async ({
     page,
   }) => {
     await page.goto('/?file=/test-documents/lo-equation-captions.docx#odv-eq-2');
@@ -228,15 +228,6 @@ test.describe('equation click-to-copy popover and deep links', () => {
     const second = stage.locator('#odv-eq-2');
     await expect(second).toBeVisible();
     await expect(second).toBeInViewport();
-
-    // Open the index (a mobile overlay is closed by default, so open it via the toolbar there).
-    if (isMobile(page)) {
-      await page.getByRole('button', { name: /outline/i }).first().click();
-    }
-    const sidebar = page.getByRole('complementary', { name: 'Document outline' });
-    await sidebar.getByRole('tab', { name: /^Index/ }).click();
-    await sidebar.getByRole('button', { name: /^Equation 1:/ }).click();
-    await expect.poll(() => new URL(page.url()).hash).toBe('#odv-eq-1');
   });
 });
 

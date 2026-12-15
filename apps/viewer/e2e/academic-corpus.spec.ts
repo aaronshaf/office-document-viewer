@@ -122,31 +122,15 @@ test.describe('academic corpus', () => {
     await expectNoSeriousAxeViolations(page, 'ucl-thesis-template.docx');
   });
 
-  test('bme-engineering-thesis.docx — academic index tab scrolls to figures and tables', async ({
+  test('bme-engineering-thesis.docx — left sidebar stays a clean Document outline without tabs', async ({
     page,
   }) => {
     await openDocument(page, 'bme-engineering-thesis.docx');
 
     const sidebar = page.getByRole('complementary', { name: 'Document outline' });
-    const indexTab = sidebar.getByRole('tab', { name: /^Index \(\d+\)$/ });
-    await expect(indexTab).toBeVisible();
-    await indexTab.click();
-    await expect(indexTab).toHaveAttribute('aria-selected', 'true');
-
-    const figureItem = sidebar.getByRole('button', { name: /^Figure 1:/ });
-    await expect(figureItem).toBeVisible();
-    const tableItem = sidebar.getByRole('button', { name: /^Table 1:/ });
-    await expect(tableItem).toBeVisible();
-
-    await figureItem.click();
-    await expect(page.locator('[data-testid="document-stage"] .odv-jump-flash')).toHaveCount(1, {
-      timeout: 3000,
-    });
-
-    await tableItem.click();
-    await expect(page.locator('[data-testid="document-stage"] .odv-jump-flash')).toHaveCount(1, {
-      timeout: 3000,
-    });
+    await expect(sidebar).toBeVisible();
+    await expect(sidebar.getByRole('tablist')).toHaveCount(0);
+    await expect(sidebar.locator('li button').first()).toBeVisible();
   });
 
   test('bme-engineering-thesis.docx — markup comments, footnote popover, axe', async ({ page }) => {
@@ -270,13 +254,6 @@ test.describe('academic corpus', () => {
     await expect(stage.locator('math')).toHaveCount(2);
     await expect(stage.locator('math').first()).toBeVisible();
 
-    const sidebar = page.getByRole('complementary', { name: 'Document outline' });
-    const indexTab = sidebar.getByRole('tab', { name: 'Index (2)', exact: true });
-    await expect(indexTab).toBeVisible();
-    await indexTab.click();
-    await expect(sidebar.getByRole('button', { name: /^Equation 1:/ })).toBeVisible();
-    await expect(sidebar.getByRole('button', { name: /^Equation 2:/ })).toBeVisible();
-
     await expectNoSeriousAxeViolations(page, 'lo-equation-captions.docx');
   });
 
@@ -308,12 +285,6 @@ test.describe('academic corpus', () => {
     await openInspector(page);
     await expect(page.getByTestId('integrity-badge')).toContainText('Verified Integrity');
     await expect(page.getByRole('button', { name: 'Export Markdown', exact: true })).toBeVisible();
-
-    const sidebar = page.getByRole('complementary', { name: 'Document outline' });
-    const indexTab = sidebar.getByRole('tab', { name: 'Index (1)', exact: true });
-    await expect(indexTab).toBeVisible();
-    await indexTab.click();
-    await expect(sidebar.getByRole('button', { name: /^Chart 1:/ })).toBeVisible();
 
     await expectNoSeriousAxeViolations(page, 'lo-docx-chart.docx');
   });
@@ -498,16 +469,6 @@ test.describe('academic corpus', () => {
     await expect(findInput).not.toBeFocused();
     await expect(findInput).toHaveValue('');
 
-    const sidebar = page.getByRole('complementary', { name: 'Document outline' });
-    await sidebar.getByRole('tab', { name: /^Index \(\d+\)$/ }).click();
-    const csvButton = page.locator('[data-testid="copy-table-csv"]').first();
-    await expect(csvButton).toHaveAttribute('aria-label', /^Copy Table \d+ as CSV$/);
-    await csvButton.click();
-    await expect(page.getByText(/^Copied Table \d+ CSV$/)).toBeVisible();
-    await expect
-      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-      .toMatch(/\S/);
-
     await openInspector(page);
     await page.getByTestId('copy-bibtex').click();
     await expect(page.getByTestId('integrity-badge').getByText('Copied BibTeX')).toBeVisible();
@@ -515,7 +476,7 @@ test.describe('academic corpus', () => {
       .poll(() => page.evaluate(() => navigator.clipboard.readText()))
       .toMatch(/^@misc\{/);
 
-    await expectNoSeriousAxeViolations(page, 'bme-engineering-thesis.docx with index and inspector');
+    await expectNoSeriousAxeViolations(page, 'bme-engineering-thesis.docx with inspector');
   });
 
   test('torture-complex.docx — keyboard shortcuts dialog and reader hotkeys', async ({ page }) => {

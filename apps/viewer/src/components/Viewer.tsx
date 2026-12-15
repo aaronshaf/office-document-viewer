@@ -64,7 +64,6 @@ import {
 } from '../lib/pdfSelection';
 import { buildPdfOutline, pdfPageDomId, type PdfOutlineEntry } from '../lib/outline';
 import { pdfToMarkdown } from '../lib/pdfExport';
-import { gridToCsv, htmlTableToGrid } from '../lib/exportTable';
 import {
   advancePlayback,
   buildStepGroups,
@@ -188,34 +187,7 @@ const XREF_PREVIEW_MAX_HEIGHT_PX = 120;
 const XREF_OPEN_DELAY_MS = 150;
 const XREF_SNIPPET_MAX = 220;
 
-type SidebarTab = 'outline' | 'index';
-
-interface AcademicIndexItem {
-  readonly id: string;
-  /** Stable DOM id of the target (`odv-eq-N`, `odv-tbl-N`, `odv-fig-N`, `odv-chart-N`), used as the URL fragment. */
-  readonly domId: string;
-  readonly label: string;
-  readonly kind: 'equation' | 'table' | 'chart' | 'figure';
-  /** One-based position among items of the same kind, as shown in the label. */
-  readonly indexNumber: number;
-}
-
-function firstTableCellText(table: HTMLTableElement): string {
-  const header = table.querySelector('th');
-  const headerText = header?.textContent?.replace(/\s+/g, ' ').trim();
-  if (headerText !== undefined && headerText !== '') {
-    return headerText;
-  }
-  const cell = table.querySelector('td');
-  return (cell?.textContent ?? '').replace(/\s+/g, ' ').trim();
-}
-
-function collectAcademicIndex(stage: HTMLElement): {
-  readonly items: readonly AcademicIndexItem[];
-  readonly targets: ReadonlyMap<string, HTMLElement>;
-} {
-  const targets = new Map<string, HTMLElement>();
-  const items: AcademicIndexItem[] = [];
+function assignAcademicAnchors(stage: HTMLElement): void {
   let equationNum = 0;
   let tableNum = 0;
   let figureNum = 0;
@@ -223,58 +195,40 @@ function collectAcademicIndex(stage: HTMLElement): {
   const nodes = stage.querySelectorAll<HTMLElement>(
     '.odv-math, table.odv-table, img.odv-image, .odv-chart',
   );
-  nodes.forEach((element, index) => {
-    const id = `odv-idx-${index}`;
-    element.dataset.odvIndexId = id;
-    let label: string;
-    let kind: AcademicIndexItem['kind'];
+  nodes.forEach((element) => {
+    let isEquation = false;
     let indexNumber: number;
     let domPrefix: string;
     if (element.classList.contains('odv-math')) {
       equationNum += 1;
-      kind = 'equation';
+      isEquation = true;
       domPrefix = 'odv-eq';
       indexNumber = equationNum;
-      const description = element.getAttribute('aria-label')?.trim() || 'Equation';
-      label = `Equation ${equationNum}: ${truncateNoteLabel(description)}`;
     } else if (element instanceof HTMLTableElement) {
       tableNum += 1;
-      kind = 'table';
       domPrefix = 'odv-tbl';
       indexNumber = tableNum;
-      const description = firstTableCellText(element) || 'Table';
-      label = `Table ${tableNum}: ${truncateNoteLabel(description)}`;
     } else if (element.classList.contains('odv-chart')) {
       chartNum += 1;
-      kind = 'chart';
       domPrefix = 'odv-chart';
       indexNumber = chartNum;
-      const description = element.getAttribute('aria-label')?.trim() || 'Embedded chart';
-      label = `Chart ${chartNum}: ${truncateNoteLabel(description)}`;
     } else {
       figureNum += 1;
-      kind = 'figure';
       domPrefix = 'odv-fig';
       indexNumber = figureNum;
-      const img = element as HTMLImageElement;
-      const description = img.alt?.trim() || img.title?.trim() || 'Embedded figure';
-      label = `Figure ${figureNum}: ${truncateNoteLabel(description)}`;
     }
     // Deterministic deep-link ids; an id the renderer or author already set is kept.
     if (element.id === '') {
       element.id = `${domPrefix}-${indexNumber}`;
     }
-    if (kind === 'equation') {
+    if (isEquation) {
       // Equations are click-to-copy targets, so they must be reachable by keyboard too.
       if (!element.hasAttribute('tabindex')) {
         element.setAttribute('tabindex', '0');
       }
       element.dataset.odvEquationIndex = String(indexNumber);
     }
-    targets.set(id, element);
-    items.push({ id, domId: element.id, label, kind, indexNumber });
   });
-  return { items, targets };
 }
 
 /** Gives links whose rendered content is blank (e.g. an underlined space) an accessible name. */
@@ -874,7 +828,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const popoverAnchorRef = useRef<HTMLElement | null>(null);
   const slideViewRef = useRef<SlideView>('scroll');
   const pendingCommentJumpRef = useRef<string | null>(null);
-  const academicIndexTargetsRef = useRef<ReadonlyMap<string, HTMLElement>>(new Map());
   const presentationOverlayRef = useRef<HTMLDivElement>(null);
   const presentationHostRef = useRef<HTMLDivElement>(null);
   const presentationFullscreenRef = useRef(false);
@@ -891,7 +844,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const presentButtonRef = useRef<HTMLButtonElement>(null);
   const mobileFindToggleRef = useRef<HTMLButtonElement>(null);
   const mobileMoreButtonRef = useRef<HTMLButtonElement>(null);
-  const sidebarTabRefs = useRef<Partial<Record<SidebarTab, HTMLButtonElement | null>>>({});
 
   const isPresentation = doc.kind === 'presentation';
   const isPdf = doc.kind === 'pdf';
@@ -986,8 +938,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const [findWholeWord, setFindWholeWord] = useState(false);
   const [matchIndex, setMatchIndex] = useState(-1);
   const [matchCount, setMatchCount] = useState(0);
-  const [sidebarTab, setSidebarTab] = useState<SidebarTab>('outline');
-  const [academicIndex, setAcademicIndex] = useState<readonly AcademicIndexItem[]>([]);
   const [presentationOpen, setPresentationOpen] = useState(false);
   const [presentationNotesOpen, setPresentationNotesOpen] = useState(false);
   const [customShowName, setCustomShowName] = useState<string | null>(null);
@@ -1034,16 +984,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const [editingAnnotationId, setEditingAnnotationId] = useState<string | null>(null);
   const [editColor, setEditColor] = useState<AnnotationColor>('amber');
   const [editNote, setEditNote] = useState('');
-  const [tableCopyStatus, setTableCopyStatus] = useState('');
-  const tableCopyTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (tableCopyTimerRef.current !== null) {
-        window.clearTimeout(tableCopyTimerRef.current);
-      }
-    };
-  }, []);
 
   const flowDoc = doc.kind === 'flow' ? doc : null;
   const pdfOutline = useMemo(() => (doc.kind === 'pdf' ? buildPdfOutline(doc) : []), [doc]);
@@ -1052,13 +992,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       ? 0
       : Object.keys(flowDoc.footnotes).length + Object.keys(flowDoc.comments ?? {}).length;
   const totalNotesCount = sidebarNotesCount + readerAnnotations.length;
-  const academicIndexCount = academicIndex.length;
   const supportsNotesPanel = flowDoc !== null || isPdf;
-  // Only show the left-rail tab strip when the document also has an academic index.
-  const showFlowSidebarTabs = supportsNotesPanel && academicIndexCount > 0;
-  const availableTabs = useMemo((): SidebarTab[] => {
-    return ['outline', ...(academicIndexCount > 0 ? (['index'] as const) : [])];
-  }, [academicIndexCount]);
   const commentThreads = useMemo(() => groupCommentThreads(flowDoc?.comments), [flowDoc]);
   const hasFootnoteEntries =
     flowDoc !== null &&
@@ -1126,11 +1060,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     mathAnchorRef.current = null;
     setMathPopover(null);
     setMathCopyStatus('');
-    setSidebarTab('outline');
     setCommentsOpen(false);
     pendingCommentJumpRef.current = null;
-    academicIndexTargetsRef.current = new Map();
-    setAcademicIndex([]);
     setPresentationOpen(false);
     setPresentationNotesOpen(false);
     setCustomShowName(null);
@@ -1405,14 +1336,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       stage.dataset.docLoaded = 'true';
       setOutline(doc.kind === 'pdf' ? buildPdfOutline(doc) : handle.outline);
       labelNamelessLinks(stage);
-      const index = collectAcademicIndex(stage);
-      academicIndexTargetsRef.current = index.targets;
-      setAcademicIndex(index.items);
+      assignAcademicAnchors(stage);
       scrollToLocationHash(stage, hashScrolledDocRef, doc);
       return () => {
         delete stage.dataset.docLoaded;
-        academicIndexTargetsRef.current = new Map();
-        setAcademicIndex([]);
         handle.dispose();
       };
     } catch (error: unknown) {
@@ -2626,42 +2553,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     target?.scrollIntoView({ block: 'start', behavior: 'auto' });
   }
 
-  function jumpToAcademicIndex(indexId: string): void {
-    closeNotePopover(false);
-    const target =
-      academicIndexTargetsRef.current.get(indexId) ??
-      stageRef.current?.querySelector<HTMLElement>(`[data-odv-index-id="${CSS.escape(indexId)}"]`);
-    if (target === undefined || target === null) {
-      return;
-    }
-    if (isMobileViewport()) {
-      setOutlineOpen(false);
-    }
-    target.scrollIntoView({ block: 'center', behavior: 'auto' });
-    flashJumpTarget(target);
-    if (target.id !== '') {
-      replaceLocationHash(target.id);
-    }
-  }
-
-  function copyAcademicTableCsv(item: AcademicIndexItem): void {
-    const element = academicIndexTargetsRef.current.get(item.id);
-    if (!(element instanceof HTMLTableElement)) {
-      return;
-    }
-    const csv = gridToCsv(htmlTableToGrid(element));
-    void copyTextToClipboard(csv).then((copied) => {
-      setTableCopyStatus(copied ? `Copied Table ${item.indexNumber} CSV` : 'Copy failed');
-      if (tableCopyTimerRef.current !== null) {
-        window.clearTimeout(tableCopyTimerRef.current);
-      }
-      tableCopyTimerRef.current = window.setTimeout(() => {
-        setTableCopyStatus('');
-        tableCopyTimerRef.current = null;
-      }, 2000);
-    });
-  }
-
   function scrollToCommentTarget(commentId: string): void {
     const stage = stageRef.current;
     if (!stage) {
@@ -3038,45 +2929,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       document.removeEventListener('fullscreenchange', onFullscreenChange);
     };
   }, [presentationOpen, restorePresentButtonFocus]);
-
-  const focusSidebarTab = useCallback((tab: SidebarTab) => {
-    setSidebarTab(tab);
-    requestAnimationFrame(() => {
-      sidebarTabRefs.current[tab]?.focus();
-    });
-  }, []);
-
-  const handleSidebarTabListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const tabs = availableTabs;
-    const currentIndex = tabs.indexOf(sidebarTab);
-    if (currentIndex < 0) {
-      return;
-    }
-    let nextTab: SidebarTab | undefined;
-    switch (event.key) {
-      case 'ArrowRight':
-        event.preventDefault();
-        nextTab = tabs[(currentIndex + 1) % tabs.length];
-        break;
-      case 'ArrowLeft':
-        event.preventDefault();
-        nextTab = tabs[(currentIndex - 1 + tabs.length) % tabs.length];
-        break;
-      case 'Home':
-        event.preventDefault();
-        nextTab = tabs[0];
-        break;
-      case 'End':
-        event.preventDefault();
-        nextTab = tabs[tabs.length - 1];
-        break;
-      default:
-        return;
-    }
-    if (nextTab !== undefined) {
-      focusSidebarTab(nextTab);
-    }
-  };
 
   useEffect(() => {
     if (!shortcutsOpen) {
@@ -4894,62 +4746,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 {isPresentation ? `Slides (${doc.slides.length})` : 'Document outline'}
               </h2>
             </div>
-            {showFlowSidebarTabs && (
-              <div
-                className={`${styles.sidebarTabList} no-print`}
-                role="tablist"
-                aria-label="Sidebar sections"
-                onKeyDown={handleSidebarTabListKeyDown}
-              >
-                <button
-                  ref={(node) => {
-                    sidebarTabRefs.current.outline = node;
-                  }}
-                  type="button"
-                  className={styles.sidebarTab}
-                  role="tab"
-                  id="sidebar-tab-outline"
-                  aria-selected={sidebarTab === 'outline'}
-                  aria-controls="sidebar-panel-outline"
-                  tabIndex={sidebarTab === 'outline' ? 0 : -1}
-                  onClick={() => setSidebarTab('outline')}
-                >
-                  <svg
-                    className={styles.sidebarTabIcon}
-                    width="15"
-                    height="15"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M2.5 4h11M2.5 8h11M2.5 12h7"
-                      stroke="currentColor"
-                      strokeWidth="1.4"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  Outline
-                </button>
-                {academicIndexCount > 0 && (
-                  <button
-                    ref={(node) => {
-                      sidebarTabRefs.current.index = node;
-                    }}
-                    type="button"
-                    className={styles.sidebarTab}
-                    role="tab"
-                    id="sidebar-tab-index"
-                    aria-selected={sidebarTab === 'index'}
-                    aria-controls="sidebar-panel-index"
-                    tabIndex={sidebarTab === 'index' ? 0 : -1}
-                    onClick={() => setSidebarTab('index')}
-                  >
-                    Index ({academicIndexCount})
-                  </button>
-                )}
-              </div>
-            )}
             {isPresentation ? (
               doc.slides.length === 0 ? (
                 <p className={styles.muted}>This presentation has no slides.</p>
@@ -4973,77 +4769,29 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                   })}
                 </ul>
               )
-            ) : showFlowSidebarTabs && sidebarTab === 'index' ? (
-              <div
-                id="sidebar-panel-index"
-                role="tabpanel"
-                aria-labelledby="sidebar-tab-index"
-                className={styles.notesPanel}
-              >
-                <ul className={styles.notesList}>
-                  {academicIndex.map((item) => (
-                    <li key={item.id} className={styles.indexItemRow}>
-                      <button
-                        type="button"
-                        className={styles.notesItemButton}
-                        onClick={() => jumpToAcademicIndex(item.id)}
-                      >
-                        <span className={styles.notesItemText}>{item.label}</span>
-                      </button>
-                      {item.kind === 'table' && (
-                        <button
-                          type="button"
-                          className={`${styles.button} ${styles.buttonSecondary} ${styles.indexCsvButton}`}
-                          data-testid="copy-table-csv"
-                          aria-label={`Copy Table ${item.indexNumber} as CSV`}
-                          title="Copy table as CSV"
-                          onClick={() => copyAcademicTableCsv(item)}
-                        >
-                          CSV
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                <span className={styles.copyStatus} aria-live="polite">
-                  {tableCopyStatus}
-                </span>
-              </div>
             ) : outline.length === 0 ? (
-              <div
-                id={showFlowSidebarTabs ? 'sidebar-panel-outline' : undefined}
-                role={showFlowSidebarTabs ? 'tabpanel' : undefined}
-                aria-labelledby={showFlowSidebarTabs ? 'sidebar-tab-outline' : undefined}
-              >
-                <p className={styles.muted}>
-                  {isPdf ? 'This document has no bookmarks or headings.' : 'This document has no headings.'}
-                </p>
-              </div>
+              <p className={styles.muted}>
+                {isPdf ? 'This document has no bookmarks or headings.' : 'This document has no headings.'}
+              </p>
             ) : (
-              <div
-                id={showFlowSidebarTabs ? 'sidebar-panel-outline' : undefined}
-                role={showFlowSidebarTabs ? 'tabpanel' : undefined}
-                aria-labelledby={showFlowSidebarTabs ? 'sidebar-tab-outline' : undefined}
-              >
-                <ul className={styles.outlineList}>
-                  {outline.map((item) => (
-                    <li
-                      key={item.id}
-                      style={{ '--outline-depth': Math.max(0, item.level - 1) } as CSSProperties}
+              <ul className={styles.outlineList}>
+                {outline.map((item) => (
+                  <li
+                    key={item.id}
+                    style={{ '--outline-depth': Math.max(0, item.level - 1) } as CSSProperties}
+                  >
+                    <button
+                      type="button"
+                      className={styles.outlineButton}
+                      aria-current={activeHeadingId === item.id ? 'location' : undefined}
+                      title={item.text}
+                      onClick={() => jumpToOutline(item.id)}
                     >
-                      <button
-                        type="button"
-                        className={styles.outlineButton}
-                        aria-current={activeHeadingId === item.id ? 'location' : undefined}
-                        title={item.text}
-                        onClick={() => jumpToOutline(item.id)}
-                      >
-                        <span className={styles.outlineLabel}>{item.text}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+                      <span className={styles.outlineLabel}>{item.text}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
           </aside>
         )}
