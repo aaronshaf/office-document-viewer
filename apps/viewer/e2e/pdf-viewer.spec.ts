@@ -47,7 +47,7 @@ test.describe('PDF showcase', () => {
     await expect(outline.getByRole('button', { name: '2. Vector Graphics' })).toBeVisible();
 
     await outline.getByRole('button', { name: '3. Interactive Forms' }).click();
-    await expect(page.getByText(/Page 3 of 3/)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('Page 3 of 3', { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(stage.locator('#odv-pdf-page-3')).toBeInViewport();
   });
 

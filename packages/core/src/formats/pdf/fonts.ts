@@ -288,6 +288,7 @@ function mapFamily(baseFont: string, flags: number | undefined): FamilyInfo {
   if (/helvetica|arial|liberationsans|nimbussans/.test(lower)) return { family: /helvetica/.test(lower) ? 'Helvetica' : 'Arial', metrics: 'sans' };
   if (/timesnewroman|times|liberationserif|nimbusroman|tinos/.test(lower)) return { family: 'Times New Roman', metrics: 'serif' };
   const name = cleanName(raw);
+  if (/serif/.test(lower) && !/sans/.test(lower)) return { family: name, metrics: 'serif' };
   if (flags !== undefined) {
     if ((flags & 1) !== 0) return { family: name, metrics: 'mono' };
     if ((flags & 2) !== 0) return { family: name, metrics: 'serif' };

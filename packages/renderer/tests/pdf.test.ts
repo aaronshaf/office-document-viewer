@@ -98,7 +98,7 @@ describe('PDF renderer', () => {
       expect(html).toContain('class="odv-pdf-span"');
       expect(html).toContain('Hello PDF');
       const span = fromParsePdf.pages[0]!.textSpans[0]!;
-      const topPt = span.yPt - span.fontSizePt;
+      const topPt = Math.round((span.yPt - span.fontSizePt * 0.845) * 1000) / 1000;
       expect(html).toContain(`left: ${span.xPt}pt`);
       expect(html).toContain(`top: ${topPt}pt`);
       expect(html).toContain(`font-size: ${span.fontSizePt}pt`);
@@ -152,6 +152,25 @@ describe('PDF renderer', () => {
     expect(html).not.toContain('title="Hi"');
     expect(html).not.toContain('odv-pdf-annot-highlight');
     expect(html).not.toContain('odv-pdf-annot-note');
+  });
+
+  it('renders unchecked /V /Off checkboxes empty instead of literal "Off" and checked ones as checkmarks', () => {
+    const bytes = onePage('', {
+      catalog: '/AcroForm << /Fields [6 0 R 7 0 R] >>',
+      page: '/Annots [6 0 R 7 0 R]',
+      extra: {
+        6: '<< /Type /Annot /Subtype /Widget /FT /Btn /T (BoxA) /V /Off /Rect [10 10 20 20] >>',
+        7: '<< /Type /Annot /Subtype /Widget /FT /Btn /T (BoxB) /V /Yes /Rect [30 10 40 20] >>',
+      },
+    });
+    const doc = parsePdf(bytes);
+    const { html } = renderPdf(doc, 'page-sheet');
+    expect(html).toContain('data-field-name="BoxA"');
+    expect(html).toContain('data-field-checked="false"');
+    expect(html).not.toContain('>Off<');
+    expect(html).toContain('data-field-name="BoxB"');
+    expect(html).toContain('data-field-checked="true"');
+    expect(html).toContain('>✓<');
   });
 
   it('filters optional content that is explicitly hidden', () => {

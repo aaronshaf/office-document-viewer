@@ -65,6 +65,23 @@ describe.skipIf(!existsSync(arxivPath))('arxiv-2411-12035-dns-parsing.pdf', () =
     expect(n).toBeDefined();
     if (t !== undefined && n !== undefined) expect(n.xPt).toBeGreaterThan(t.xPt);
   });
+
+  it('advances span origin on leading negative TJ adjustments before the first glyph (Figure 4 C struct)', () => {
+    // pdfTeX color changes start a black token with a leading negative TJ shift (`[-525 (newline)] TJ`).
+    // That shift must advance `xPt` rather than stretching `widthPt` from the pre-shift x coordinate.
+    const p8 = doc.pages[7];
+    expect(p8).toBeDefined();
+    const typeSpan = p8!.textSpans.find(
+      (s) => s.text === 'uint64_t' && Math.abs(s.yPt - 269.88) < 1,
+    );
+    const fieldSpan = p8!.textSpans.find(
+      (s) => s.text === 'newline' && Math.abs(s.yPt - 269.88) < 1,
+    );
+    expect(typeSpan).toBeDefined();
+    expect(fieldSpan).toBeDefined();
+    // Space gap between end of `uint64_t` and start of `newline` must be ~1 monospace cell (~3.7pt).
+    expect(fieldSpan!.xPt - (typeSpan!.xPt + (typeSpan!.widthPt ?? 0))).toBeGreaterThan(2.5);
+  });
 });
 
 describe.skipIf(!existsSync(deckPath))('sample-deck.pptx', () => {

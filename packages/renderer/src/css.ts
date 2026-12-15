@@ -166,7 +166,7 @@ const PDF_RULES = `
   display: inline-block;
   white-space: pre;
   line-height: 1;
-  transform-origin: 0 100%;
+  transform-origin: 0.04em 1.045em;
   user-select: text;
   -webkit-user-select: text;
   padding: 0.2em 0.04em;
@@ -210,9 +210,16 @@ const PDF_RULES = `
   align-items: center;
   overflow: hidden;
   font-size: 9pt;
-  padding: 1pt 2pt;
-  border: 0.5pt solid var(--odv-border-color);
-  background: color-mix(in srgb, var(--odv-page-bg) 88%, var(--odv-border-color));
+  padding: 0 2pt;
+  border: none;
+  background: transparent;
+}
+
+.odv-pdf-annot-checkbox {
+  justify-content: center;
+  padding: 0;
+  font-size: 8pt;
+  line-height: 1;
 }
 
 .odv-pdf-annot-highlight {

@@ -199,7 +199,7 @@ describe('pdf.docfmt.fontSubstitutionMetricDrift + rotated baseline', () => {
   it('anchors .odv-pdf-span at the ISO 32000 left-baseline origin', () => {
     const css = getBaseStylesheet('light');
     expect(css).toMatch(/\.odv-pdf-span\s*\{[^}]*display:\s*inline-block/);
-    expect(css).toMatch(/\.odv-pdf-span\s*\{[^}]*transform-origin:\s*0 100%/);
+    expect(css).toMatch(/\.odv-pdf-span\s*\{[^}]*transform-origin:\s*0\.04em 1\.045em/);
     expect(css).toMatch(/\.odv-pdf-span\s*\{[^}]*white-space:\s*pre/);
   });
 

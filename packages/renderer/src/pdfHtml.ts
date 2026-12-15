@@ -115,9 +115,17 @@ function finiteNumber(value: number | undefined): number | undefined {
   return value !== undefined && Number.isFinite(value) ? value : undefined;
 }
 
+/**
+ * Distance from the top of a CSS `line-height: 1` inline box to its typographic baseline
+ * as a fraction of `font-size`. With `line-height: 1`, browsers vertically center the font's
+ * `(ascent + descent)` box inside `1em`, placing the baseline at `0.5 + (ascent - descent)/2`
+ * (~0.845em for Helvetica/Arimo, Times/Tinos, and DejaVu), rather than at `1.0em`.
+ */
+const PDF_BASELINE_FROM_TOP_RATIO = 0.845;
+
 function spanTopPt(span: PdfTextSpan): number {
-  // PdfTextSpan.yPt is the baseline in top-down page points (ISO 32000 user space, flipped).
-  return span.yPt - span.fontSizePt;
+  // PdfTextSpan.yPt is the baseline in top-down page points (ISO 32000 §9.4.4, flipped).
+  return span.yPt - span.fontSizePt * PDF_BASELINE_FROM_TOP_RATIO;
 }
 
 function spanColor(
@@ -362,7 +370,16 @@ function renderAnnotation(annot: PdfAnnotation): string {
       annot.fieldName !== undefined ? ` data-field-name="${escapeAttr(annot.fieldName)}"` : '';
     const typeAttr =
       annot.fieldType !== undefined ? ` data-field-type="${escapeAttr(annot.fieldType)}"` : '';
-    return `<span class="odv-pdf-annot odv-pdf-annot-widget"${nameAttr}${typeAttr} style="${escapeAttr(box)}">${escapeHtml(annot.fieldValue ?? '')}</span>`;
+    const rawValue = annot.fieldValue ?? '';
+    // ISO 32000-1 §12.7.4.2.3 (pdf.forms.buttonTextChoiceSemantics): checkbox/radio `/V /Off`
+    // represents the unchecked state and must never render the literal text "Off".
+    if (annot.fieldType === 'checkbox' || annot.fieldType === 'radio') {
+      const checked = rawValue !== '' && rawValue.toLowerCase() !== 'off';
+      const checkedAttr = ` data-field-checked="${checked ? 'true' : 'false'}"`;
+      return `<span class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-annot-checkbox"${nameAttr}${typeAttr}${checkedAttr} style="${escapeAttr(box)}">${checked ? '✓' : ''}</span>`;
+    }
+    const emptyAttr = rawValue.trim() === '' ? ' data-field-empty="true"' : '';
+    return `<span class="odv-pdf-annot odv-pdf-annot-widget"${nameAttr}${typeAttr}${emptyAttr} style="${escapeAttr(box)}">${escapeHtml(rawValue)}</span>`;
   }
   if (annot.kind === 'text' || annot.kind === 'freetext' || annot.kind === 'highlight') {
     const noteClass =

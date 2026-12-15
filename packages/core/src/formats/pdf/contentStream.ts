@@ -582,6 +582,14 @@ export class ContentInterpreter {
       const item = items[idx] as PdfObj;
       if (typeof item === 'number') {
         const shift = (-item / 1000) * g.fontSize * g.Th;
+        // A numeric TJ adjustment before any glyph is emitted shifts the span's starting
+        // origin rather than stretching the span's width from the pre-shift coordinate
+        // (ISO 32000-1 §9.4.3; e.g. pdfTeX colored code tokens `[-525 (newline)] TJ`).
+        if (text === '') {
+          this.tm = multiplyMatrix([1, 0, 0, 1, shift, 0], this.tm);
+          start = multiplyMatrix(this.tm, g.ctm);
+          continue;
+        }
         // Four regimes relative to the font's space width (pdf.layout.tjAdjustmentRegimes): kerning and tracking keep
         // glyphs in one word, word-space inserts a space, and a tabular jump starts a new, separately positioned span.
         let regime = classifyTjAdjustment(item, g.font.spaceWidth);
@@ -590,17 +598,15 @@ export class ContentInterpreter {
         if (regime === 'wordSpace' && isTrackedCapitalGap(g.font, items, idx)) regime = 'tracking';
         if (regime === 'tracking') trackEm = Math.max(trackEm, -item / 1000);
         if (regime === 'tabularJump') {
-          if (text !== '') {
-            this.pushSpan(start, text, adv, trackEm);
-            text = '';
-            adv = 0;
-            trackEm = 0;
-          }
+          this.pushSpan(start, text, adv, trackEm);
+          text = '';
+          adv = 0;
+          trackEm = 0;
           this.tm = multiplyMatrix([1, 0, 0, 1, shift, 0], this.tm);
           start = multiplyMatrix(this.tm, g.ctm);
           continue;
         }
-        if (regime === 'wordSpace' && text !== '' && !text.endsWith(' ')) text += ' ';
+        if (regime === 'wordSpace' && !text.endsWith(' ')) text += ' ';
         adv += shift;
         this.tm = multiplyMatrix([1, 0, 0, 1, shift, 0], this.tm);
         continue;
