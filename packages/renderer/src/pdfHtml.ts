@@ -1,11 +1,12 @@
-import type {
-  BlockNode,
-  InlineNode,
-  PdfAnnotation,
-  PdfDocumentIR,
-  PdfPage,
-  PdfPathOp,
-  PdfTextSpan,
+import {
+  clampHairlineWidthMilliPt,
+  type BlockNode,
+  type InlineNode,
+  type PdfAnnotation,
+  type PdfDocumentIR,
+  type PdfPage,
+  type PdfPathOp,
+  type PdfTextSpan,
 } from '@office-document-viewer/core';
 
 import { resolveFontStack } from './fonts.js';
@@ -160,7 +161,13 @@ function renderPath(path: PdfPathOp): string | undefined {
   }
   const strokeWidth = finiteNumber(path.strokeWidthPt);
   if (strokeWidth !== undefined) {
-    attrs.push(`stroke-width="${escapeAttr(String(strokeWidth))}"`);
+    // ISO 32000-1 §8.4.3.2: hairline `0 w` strokes clamp to the thinnest visible device pixel (0.5pt)
+    // so technical drawings and form rules never vanish in SVG.
+    const effectiveWidth =
+      stroke !== undefined && strokeWidth === 0
+        ? clampHairlineWidthMilliPt(0, 500) / 1000
+        : strokeWidth;
+    attrs.push(`stroke-width="${escapeAttr(String(effectiveWidth))}"`);
   }
   if (path.lineCap !== undefined) {
     attrs.push(`stroke-linecap="${escapeAttr(path.lineCap)}"`);

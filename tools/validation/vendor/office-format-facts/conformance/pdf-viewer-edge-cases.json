@@ -1,0 +1,15 @@
+{
+  "suite": "pdf-viewer-edge-cases",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"predictor-row-10px-rgb-8bpc","input":{"columns":10,"colors":3,"bpc":8},"expected":{"rowBytes":30}},
+    {"id":"predictor-pixel-3c-4bpc","input":{"colors":3,"bpc":4},"expected":{"pixelBytes":2}},
+    {"id":"predictor-12-valid","input":{"predictor":12},"expected":{"valid":true}},
+    {"id":"predictor-5-invalid","input":{"predictor":5},"expected":{"valid":false}},
+    {"id":"smask-luma-1000-500-0","input":{"rMilli":1000,"gMilli":500,"bMilli":0},"expected":{"yMilli":595}},
+    {"id":"encrypt-dict-self-exempt","input":{"objNum":7,"encryptObjNum":7,"isXrefStream":false,"isUnencryptedMeta":false},"expected":{"encrypt":false}},
+    {"id":"filespec-uf-beats-f-and-dos","input":{"hasUf":true,"hasF":true,"hasUnix":false,"hasDos":true,"hasMac":false},"expected":{"key":"UF"}},
+    {"id":"xref-gen-65535-valid","input":{"gen":65535},"expected":{"valid":true}},
+    {"id":"hairline-0w-clamps-to-1px","input":{"lineWidthMilliPt":0,"minDevicePixelMilliPt":500},"expected":{"widthMilliPt":500}}
+  ]
+}

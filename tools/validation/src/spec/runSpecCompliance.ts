@@ -6015,16 +6015,19 @@ function clausePdfFormsQuaddingCombAndSnapshot(assert: Assert): void {
     corpusPdf?: readonly string[];
   };
   assert(
-    'UPSTREAM.json is synced to 8488ae1 with 43 suites, 101 fact sets, and 35 PDFs',
+    'UPSTREAM.json is synced to >= #51/#53 (ca28998) with 44+ suites, 103+ fact sets, and 35+ PDFs',
     typeof upstream.commit === 'string' &&
-      upstream.commit.startsWith('8488ae1') &&
-      (upstream.conformanceSuites?.length ?? 0) >= 43 &&
+      /^[0-9a-f]{40}$/.test(upstream.commit) &&
+      (upstream.conformanceSuites?.length ?? 0) >= 44 &&
       Boolean(upstream.conformanceSuites?.includes('pdf-archival-and-forms.json')) &&
-      (upstream.factSets?.length ?? 0) >= 101 &&
+      Boolean(upstream.conformanceSuites?.includes('pdf-viewer-edge-cases.json')) &&
+      (upstream.factSets?.length ?? 0) >= 103 &&
       Boolean(upstream.factSets?.includes('pdf-archival-accessibility-profiles.json')) &&
       Boolean(upstream.factSets?.includes('pdf-embedded-font-programs.json')) &&
+      Boolean(upstream.factSets?.includes('pdf-filespec-trees-incremental.json')) &&
       Boolean(upstream.factSets?.includes('pdf-forms-appearance-rendering.json')) &&
       Boolean(upstream.factSets?.includes('pdf-parser-recovery-resilience.json')) &&
+      Boolean(upstream.factSets?.includes('pdf-viewer-rendering-edge-cases.json')) &&
       (upstream.corpusPdf?.length ?? 0) >= 35,
   );
 }

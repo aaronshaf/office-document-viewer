@@ -19,8 +19,9 @@
           "w:w": "column width in twips",
           "w:space": "trailing gap after column in twips (default 0)"
         },
-        "children": "optional custom w:col elements specifying explicit w:w and w:space when equalWidth is off"
+        "children": "optional custom w:col elements specifying explicit w:w and w:space when equalWidth is off; when w:equalWidth is false (0/false) and w:col children are present, parent w:cols/@w:space is ignored in favor of w:col/@w:space, and omitted w:num falls back to the w:col child count"
       },
+      "viewer_relevance": "honoring w:col/@w:space instead of parent w:cols/@w:space when w:equalWidth='0' prevents oversized gutters (e.g. 720 twips vs 288 twips in IEEE two-column layouts)",
       "provenance": [
         { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.3 CT_Column, §17.6.4 CT_Columns" },
         { "spec": "corpus", "ref": "t24-columns-bidi-sdt" }

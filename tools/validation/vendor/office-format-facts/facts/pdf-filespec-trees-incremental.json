@@ -1,0 +1,170 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-filespec-trees-incremental",
+  "facts": [
+    {
+      "id": "pdf.tree.fileSpecPlatformPrecedence",
+      "kind": "behavior",
+      "subject": "File Specification dictionary (/UF, /F, /Unix, /DOS, /Mac) filename precedence",
+      "value": {
+        "order": ["/UF (UTF-8/UTF-16BE Unicode filename, PDF 1.7+)", "/F (PDFDocEncoding)", "/Unix", "/DOS", "/Mac"],
+        "path_normalization": "unescape '\\\\' -> '\\', '\\/' -> '/', then convert remaining '\\' to POSIX '/' separators"
+      },
+      "viewer_relevance": "preferring /UF over /F preserves non-ASCII attachment filenames cleanly across operating systems",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.11.3 File Specification Dictionaries, Table 44" },
+        { "spec": "observation", "ref": "pdf.js file_spec.js pickPlatformItem and separator normalization" },
+        { "spec": "corpus", "ref": "d15-multimedia-portfolios-profiles" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tree.fileSpecEmbeddedEfAndRf",
+      "kind": "content-model",
+      "subject": "Embedded file streams (/EF) and related files (/RF)",
+      "value": {
+        "EF": "dictionary keyed by /UF, /F, /DOS, /Mac, or /Unix pointing to /Type /EmbeddedFile streams with optional /Subtype MIME type and /Params (/Size, /CreationDate, /ModDate, /CheckSum 16-byte MD5)",
+        "RF": "parallel dictionary of [name stream ...] arrays associating related embedded files with each /EF entry"
+      },
+      "viewer_relevance": "attachment panels inspect /EF /UF (falling back to /EF /F) for the payload stream and /Params /Size for display",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.11.4 Embedded File Streams, Table 45 & Table 46" },
+        { "spec": "corpus", "ref": "d15-multimedia-portfolios-profiles" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tree.fileSpecUrlFileSystem",
+      "kind": "behavior",
+      "subject": "External URL file specifications (/FS /URL and /V volatile flag)",
+      "value": "a File Specification with /FS /URL treats /F as an RFC 3986 Uniform Resource Locator (and /V true marks the remote resource as volatile/uncachable); secure viewers must never auto-fetch external /FS /URL streams without explicit user action",
+      "viewer_relevance": "prevents SSRF and silent network tracking beacons embedded via external file specifications",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.11.5 URL Specifications" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tree.nameTreeLexicalOrder",
+      "kind": "content-model",
+      "subject": "Name Trees (/Kids, /Names, /Limits) raw byte lexical ordering",
+      "value": "a Name Tree maps string keys to arbitrary PDF objects across /Kids intermediate nodes (carrying /Limits [minKey maxKey]) and leaf /Names [k0 v0 k1 v1 ...] arrays sorted strictly by unsigned raw byte values (not locale collation); the root node omits /Limits",
+      "viewer_relevance": "binary search over /Limits and /Names requires byte-wise comparison rather than JavaScript localeCompare",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.9.6 Name Trees, Table 36" },
+        { "spec": "corpus", "ref": "d15-multimedia-portfolios-profiles" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tree.numberTreeIntegerOrder",
+      "kind": "content-model",
+      "subject": "Number Trees (/Kids, /Nums, /Limits) ascending integer ordering",
+      "value": "a Number Tree maps integer keys to PDF objects across /Kids intermediate nodes (with /Limits [minInt maxInt]) and leaf /Nums [n0 v0 n1 v1 ...] arrays sorted in ascending numeric order; used by catalog /PageLabels and /StructTreeRoot /ParentTree",
+      "viewer_relevance": "drives O(log n) lookup of page-label ranges and structure-tree parent mappings on multi-thousand-page documents",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.9.7 Number Trees, Table 37" },
+        { "spec": "corpus", "ref": "d10-tagged-structure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tree.treeCycleAndUnsortedFallback",
+      "kind": "behavior",
+      "subject": "Name/Number tree cycle detection and unsorted /Limits recovery",
+      "value": "resilient tree readers maintain a visited indirect-ref set across /Kids to reject circular trees, and fall back from binary search to full linear scan if a producer wrote unsorted keys or out-of-range /Limits",
+      "viewer_relevance": "recovers named destinations and embedded files in malformed PDFs without infinite loops",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.9.6 Name Trees, §7.9.7 Number Trees" },
+        { "spec": "observation", "ref": "pdf.js name_number_tree.js RefSet cycle guard and linear fallback" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.tree.incrementalUpdateChain",
+      "kind": "behavior",
+      "subject": "Incremental updates (/Prev chain) and byte-preservation for signatures",
+      "value": "an incremental update appends only modified/new objects, a new xref table or xref stream, and a new trailer carrying /Prev (byte offset of the prior xref) plus startxref/%%EOF, leaving all earlier bytes untouched so prior digital signature /ByteRange hashes remain valid",
+      "viewer_relevance": "viewers walk /Prev from the final trailer backwards, letting later revisions override earlier object numbers without rewriting the base file",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.5.6 Incremental Updates" },
+        { "spec": "corpus", "ref": "d01-syntax-xref" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tree.incrementalIdMutation",
+      "kind": "behavior",
+      "subject": "Trailer /ID [permanentId changingId] mutation on incremental save",
+      "value": "trailer /ID is a two-element array of byte strings: ID[0] is permanent across the document's lifetime (copied verbatim on every save), while ID[1] must be recomputed on every modification or incremental save",
+      "viewer_relevance": "encryption key derivation (V=1..4) uses ID[0] permanently, so mutating ID[0] during an incremental save breaks decryption of all existing streams",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.4 File Identifiers, §7.5.5 File Trailer Table 15" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tree.xrefFreeListLinkedChain",
+      "kind": "content-model",
+      "subject": "Cross-reference table free-object linked list (object 0, generation 65535)",
+      "value": "object 0 is always free with generation 65535 and forms the head of a circular singly-linked list of free entries ('f'); each free entry's 10-digit field holds the next free object number and its 5-digit field holds the generation number to assign if reused (at most 65535)",
+      "viewer_relevance": "incremental writers recycling freed object numbers must increment generation (up to 65535) and keep object 0's free-list pointers valid",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.5.4 Cross-Reference Table" },
+        { "spec": "corpus", "ref": "d01-syntax-xref" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tree.objStmConstraints",
+      "kind": "invariant",
+      "subject": "Object stream (/Type /ObjStm) prohibited objects and /Extends chaining",
+      "value": "an /ObjStm compressed object stream may NOT store stream objects, the /Encrypt dictionary, objects with generation number != 0, or the /Length object of the /ObjStm itself; /Extends references another /ObjStm in the same logical collection",
+      "viewer_relevance": "validators reject streams or non-zero-generation objects packed inside /ObjStm, and readers resolve /ObjStm entries exclusively at generation 0",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.5.7 Object Streams, Table 16" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tree.catalogNamesDictionary",
+      "kind": "content-model",
+      "subject": "Catalog /Names standard Name Tree entries",
+      "value": {
+        "entries": ["/Dests", "/AP", "/JavaScript", "/Pages", "/Templates", "/IDS", "/URLS", "/EmbeddedFiles", "/AlternatePresentations", "/Renditions"],
+        "role": "central registry mapping document-wide string names to destinations, embedded files, appearance streams, scripts, and page templates"
+      },
+      "viewer_relevance": "viewers consult /Names /Dests alongside legacy catalog /Dests when resolving named hyperlink targets",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.4 Name Dictionary, Table 31" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tree.incrementalXrefMechanismMatch",
+      "kind": "behavior",
+      "subject": "Matching xref table vs xref stream on incremental updates and /Size bump",
+      "value": "an incremental update appended to a PDF that uses cross-reference streams must append a cross-reference stream (with /Prev pointing to the prior xref stream) rather than a classic xref table, and must set /Size to 1 greater than the highest object number across all sections",
+      "viewer_relevance": "mixing a classic xref table onto an xref-stream PDF breaks /Prev traversal in strict PDF 1.5+/2.0 readers",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.5.8.2 Cross-Reference Stream Dictionary, §7.5.6 Incremental Updates" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tree.viewerChecklist",
+      "kind": "invariant",
+      "subject": "file specs, trees, and incremental update viewer checklist",
+      "value": [
+        "resolve FileSpec filenames via /UF -> /F -> /Unix -> /DOS -> /Mac and never auto-fetch /FS /URL",
+        "compare Name Tree keys by raw unsigned bytes, guard /Kids with a visited-ref set, and fall back to linear scan on bad /Limits",
+        "preserve /ID[0] verbatim on incremental saves while updating /ID[1] and matching the file's xref-stream vs xref-table format",
+        "enforce generation 0 for /ObjStm members and keep object 0 free at generation 65535"
+      ],
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§7.5, §7.7.4, §7.9.6, §7.9.7, §7.11, §14.4" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

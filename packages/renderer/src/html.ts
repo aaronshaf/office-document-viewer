@@ -84,6 +84,44 @@ function headerFooterHasVisibleContent(blocks: readonly BlockNode[]): boolean {
   return false;
 }
 
+/**
+ * ECMA-376 Part 1 §17.6.11 (`w:pgMar`): headers and footers fit inside the top/bottom margin
+ * band (measured from physical page edges) when their simple text content fits within
+ * `marginPt - edgeDistancePt`. Multi-block / table / image letterheads stay in flow so they
+ * grow the margin downward rather than colliding with body text.
+ */
+function headerFooterFitsMarginBand(blocks: readonly BlockNode[] | undefined, availablePt: number): boolean {
+  if (blocks === undefined || blocks.length === 0 || availablePt < 16) {
+    return false;
+  }
+  let nonEmptyParas = 0;
+  for (const block of blocks) {
+    if (block.kind !== 'paragraph') {
+      return false;
+    }
+    let hasContent = false;
+    for (const child of block.children) {
+      if (child.kind === 'image' || child.kind === 'chart') {
+        return false;
+      }
+      if (child.kind === 'text') {
+        if (child.text.trim() !== '') {
+          hasContent = true;
+        }
+      } else {
+        hasContent = true;
+      }
+    }
+    if (hasContent) {
+      nonEmptyParas += 1;
+      if (nonEmptyParas > 2) {
+        return false;
+      }
+    }
+  }
+  return nonEmptyParas > 0;
+}
+
 function renderHeaderFooter(
   blocks: readonly BlockNode[] | undefined,
   ctx: RenderContext,
@@ -542,26 +580,32 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
       }
 
       const pageCtx: RenderContext = ctx;
-      const header = renderHeaderFooter(
-        selectHeaderFooterBlocks(
-          sourceSection?.header,
-          page.pageSetup,
-          pageIndexInSection,
-          page.pageNumber,
-        ),
-        pageCtx,
-        'odv-header',
+      const headerBlocks = selectHeaderFooterBlocks(
+        sourceSection?.header,
+        page.pageSetup,
+        pageIndexInSection,
+        page.pageNumber,
       );
-      const footer = renderHeaderFooter(
-        selectHeaderFooterBlocks(
-          sourceSection?.footer,
-          page.pageSetup,
-          pageIndexInSection,
-          page.pageNumber,
-        ),
-        pageCtx,
-        'odv-footer',
+      const footerBlocks = selectHeaderFooterBlocks(
+        sourceSection?.footer,
+        page.pageSetup,
+        pageIndexInSection,
+        page.pageNumber,
       );
+      const header = renderHeaderFooter(headerBlocks, pageCtx, 'odv-header');
+      const footer = renderHeaderFooter(footerBlocks, pageCtx, 'odv-footer');
+      const hdrBand =
+        header !== '' &&
+        headerFooterFitsMarginBand(
+          headerBlocks,
+          page.pageSetup.marginsPt.top - page.pageSetup.headerDistancePt,
+        );
+      const ftrBand =
+        footer !== '' &&
+        headerFooterFitsMarginBand(
+          footerBlocks,
+          page.pageSetup.marginsPt.bottom - page.pageSetup.footerDistancePt,
+        );
 
       const pageBoxStyle = sectionPageBoxStyle('paginated', page.pageSetup, ctx);
       const bodyAlignCss =
@@ -601,7 +645,9 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
       });
       const sectionIndex = sectionIndexMap.get(page.sectionId);
       const sectionIndexAttr = sectionIndex !== undefined ? ` data-section-index="${sectionIndex}"` : '';
-      const pageHtml = `<div class="odv-page" role="region" data-page-number="${page.pageNumber}" data-total-pages="${page.totalPages}"${sectionIndexAttr} aria-label="Page ${page.pageNumber} of ${page.totalPages}"${styleAttr(
+      const bandAttrs =
+        (hdrBand ? ' data-hdr-band="true"' : '') + (ftrBand ? ' data-ftr-band="true"' : '');
+      const pageHtml = `<div class="odv-page" role="region" data-page-number="${page.pageNumber}" data-total-pages="${page.totalPages}"${sectionIndexAttr}${bandAttrs} aria-label="Page ${page.pageNumber} of ${page.totalPages}"${styleAttr(
         cssDeclToRecord(pageBoxStyle),
       )}>${header}${bodyWrapper}${footnotesHtml}${footer}</div>`;
       if (savedPageNumber === undefined) {

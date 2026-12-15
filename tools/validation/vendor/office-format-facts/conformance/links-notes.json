@@ -12,6 +12,7 @@
     {"id":"odf-note-restart-chapter","input":{"odfRestart":"chapter"},"expected":{"wmlRestart":"eachSect"}},
     {"id":"note-custom-mark-star","input":{"customMark":"*"},"expected":{"custom":true}},
     {"id":"footnote-pos-beneathText-valid","input":{"footnotePos":"beneathText"},"expected":{"valid":true}},
-    {"id":"footnote-pos-margin-invalid","input":{"footnotePos":"margin"},"expected":{"valid":false}}
+    {"id":"footnote-pos-margin-invalid","input":{"footnotePos":"margin"},"expected":{"valid":false}},
+    {"id":"footnote-superscript-8pt-note-run","input":{"noteRunHps":16},"expected":{"milliPt":5200}}
   ]
 }

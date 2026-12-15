@@ -5,7 +5,12 @@
  */
 import { Unzlib } from 'fflate';
 import { isDict, isName, type PdfDict, type PdfObj, type PdfStream } from './lexer.js';
-import { pngPaethPredictor } from './specHelpers.js';
+import {
+  isValidPdfPredictor,
+  pngPaethPredictor,
+  predictorPixelBytes,
+  predictorRowBytes,
+} from './specHelpers.js';
 
 export const MAX_DECODED_BYTES = 32 * 1024 * 1024;
 
@@ -169,16 +174,19 @@ export function applyPredictor(data: Uint8Array, parm: PdfDict | undefined, reso
     warnings.push('predictor parameters out of range; data left as is');
     return data;
   }
+  if (!isValidPdfPredictor(predictor)) {
+    warnings.push(`unknown predictor ${predictor}`);
+    return data;
+  }
   if (predictor === 2) return tiffPredictor(data, colors, bpc, columns, warnings);
   if (predictor >= 10) return pngPredictor(data, colors, bpc, columns);
-  warnings.push(`unknown predictor ${predictor}`);
   return data;
 }
 
 /** PNG row filters (None, Sub, Up, Average, Paeth) per row, each row led by its filter-type byte. */
 export function pngPredictor(data: Uint8Array, colors: number, bpc: number, columns: number): Uint8Array {
-  const rowBytes = Math.ceil((colors * bpc * columns) / 8);
-  const bpp = Math.max(1, Math.ceil((colors * bpc) / 8));
+  const rowBytes = predictorRowBytes(columns, colors, bpc);
+  const bpp = Math.max(1, predictorPixelBytes(colors, bpc));
   const stride = rowBytes + 1;
   const rows = Math.ceil(data.length / stride);
   if (rows * rowBytes > MAX_DECODED_BYTES) throw new PdfLimitError('predictor output too large');

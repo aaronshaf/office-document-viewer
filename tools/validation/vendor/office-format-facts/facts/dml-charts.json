@@ -213,6 +213,25 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "dml.chart.chartSpaceBgAndAutoTitle",
+      "kind": "behavior",
+      "subject": ["c:chartSpace/c:spPr/a:blipFill", "c:chartSpace/c:spPr/a:ln", "c:autoTitleDeleted", "c:title"],
+      "value": {
+        "picture_fill_rels": "c:chartSpace/c:spPr/a:blipFill/a:blip/@r:embed resolves through the Chart Part's own OPC relationships (e.g. ppt/charts/_rels/chart1.xml.rels or xl/charts/_rels/chart1.xml.rels), NOT the host slide or document .rels",
+        "outer_border": "c:chartSpace/c:spPr/a:ln draws the outer chart area border with @w in EMUs",
+        "auto_title": "when c:autoTitleDeleted is false (0) or omitted and c:title has no c:tx child, viewers synthesize the automatic title: series[0].name for a single-series chart, or 'Chart Title' for multi-series charts; when c:autoTitleDeleted='1', no automatic title is shown"
+      },
+      "viewer_relevance": "resolving chart blipFill @r:embed against the host slide .rels breaks chart picture backgrounds, and omitting auto-title synthesis leaves titled single-series charts blank",
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §21.2.2.7 c:autoTitleDeleted, §21.2.2.29 c:chartSpace, §21.2.2.197 c:spPr, §21.2.2.210 c:title"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "dml.chart.manualLayout",
       "kind": "content-model",
       "subject": ["c:layout", "c:manualLayout", "c:layoutTarget", "c:xMode", "c:yMode", "c:wMode", "c:hMode"],

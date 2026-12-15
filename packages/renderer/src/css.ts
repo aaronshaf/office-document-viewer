@@ -1563,6 +1563,29 @@ ${DYSLEXIA_RULES}
   line-height: 1.15;
 }
 
+/* ECMA-376 Part 1 §17.6.11 w:pgMar: headers and footers live inside the top/bottom margin
+   bands measured from physical page edges when they fit, preventing vertical body drift. */
+.odv-mode-paginated .odv-page[data-hdr-band='true'],
+.odv-mode-paginated .odv-page[data-ftr-band='true'] {
+  position: relative;
+}
+
+.odv-mode-paginated .odv-page[data-hdr-band='true'] > .odv-header {
+  position: absolute;
+  top: var(--odv-hdr-top, 36pt);
+  left: var(--odv-margin-left, 72pt);
+  right: var(--odv-margin-right, 72pt);
+  margin: 0;
+}
+
+.odv-mode-paginated .odv-page[data-ftr-band='true'] > .odv-footer {
+  position: absolute;
+  bottom: var(--odv-ftr-bottom, 36pt);
+  left: var(--odv-margin-left, 72pt);
+  right: var(--odv-margin-right, 72pt);
+  margin: 0;
+}
+
 .odv-bookmark {
   /* anchor target */
 }

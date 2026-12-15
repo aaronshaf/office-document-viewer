@@ -419,6 +419,14 @@ function sectionPageBoxStyle(mode: RenderMode, pageSetup: PageSetup, ctx: Render
       parts.push(`background-color: ${pageSetup.backgroundColor}`);
     }
   }
+  if (mode === 'paginated') {
+    parts.push(
+      `--odv-hdr-top: ${pt(Math.max(0, pageSetup.headerDistancePt))}`,
+      `--odv-ftr-bottom: ${pt(Math.max(0, pageSetup.footerDistancePt))}`,
+      `--odv-margin-left: ${pt(Math.max(0, pageSetup.marginsPt.left))}`,
+      `--odv-margin-right: ${pt(Math.max(0, pageSetup.marginsPt.right))}`,
+    );
+  }
   const tabStopPt = pageSetup.defaultTabStopPt;
   if (tabStopPt !== undefined && Number.isFinite(tabStopPt) && tabStopPt > 0) {
     parts.push(`--odv-tab-size: ${tabStopPt}pt`);

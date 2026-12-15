@@ -243,6 +243,25 @@ function titleText(title: XmlElement | undefined): string | undefined {
   return cached;
 }
 
+/**
+ * ECMA-376 Part 1 §21.2.2.7 `c:autoTitleDeleted` & §21.2.2.210 `c:title`:
+ * when `autoTitleDeleted` is false and `c:title` lacks `c:tx`, synthesize
+ * `firstSeriesName` for a single-series chart or `"Chart Title"` for multi-series charts.
+ */
+export function resolveChartAutoTitle(
+  autoTitleDeleted: boolean,
+  hasExplicitTx: boolean,
+  seriesCount: number,
+  firstSeriesName?: string,
+): string | undefined {
+  if (autoTitleDeleted || hasExplicitTx) return undefined;
+  if (seriesCount === 1) {
+    return firstSeriesName !== undefined && firstSeriesName.trim() !== '' ? firstSeriesName : 'Chart Title';
+  }
+  if (seriesCount > 1) return 'Chart Title';
+  return undefined;
+}
+
 function chartTitle(chart: XmlElement): string | undefined {
   return titleText(cChild(chart, 'title'));
 }
@@ -450,7 +469,18 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
   const first = kinds[0];
   if (first === undefined) return undefined;
 
-  const title = chartTitle(chart) ?? (meta.title !== undefined && meta.title !== '' ? meta.title : undefined);
+  const explicitTitle = chartTitle(chart);
+  const metaTitle = meta.title !== undefined && meta.title !== '' ? meta.title : undefined;
+  const autoDelEl = cChild(chart, 'autoTitleDeleted');
+  const autoTitle =
+    explicitTitle === undefined &&
+    metaTitle === undefined &&
+    cChild(chart, 'title') !== undefined &&
+    autoDelEl !== undefined &&
+    !chartBool(autoDelEl)
+      ? resolveChartAutoTitle(false, false, series.length, series[0]?.name)
+      : undefined;
+  const title = explicitTitle ?? metaTitle ?? autoTitle;
   const chrome = chartSpaceChromeOf(root, theme, meta.resolveImage);
   const alt = meta.alt !== undefined && meta.alt !== '' ? meta.alt : (title ?? 'Chart');
   const legendPosition = legendPositionOf(chart, series.length + secondarySeries.length);

@@ -11,6 +11,27 @@ import { wAttr, wChild } from '../ooxml/wml.js';
 import { withPart, type DocxContext, type NoteNumbering, type NoteProps } from './context.js';
 import { parseBorderEdge } from './styles.js';
 
+/**
+ * ECMA-376 Part 1 §17.6.4: when `w:equalWidth` is false and `w:col` children specify `@w:space`,
+ * parent `w:cols/@w:space` is ignored in favor of `w:col/@w:space`.
+ */
+export function resolveColsGutterTwips(
+  equalWidth: boolean,
+  parentSpaceTwips: number,
+  colSpaceTwips: number | undefined,
+): number {
+  if (!equalWidth) {
+    return colSpaceTwips ?? 0;
+  }
+  return parentSpaceTwips;
+}
+
+/** ECMA-376 Part 1 §17.6.4: omitted `w:cols/@w:num` falls back to `w:col` child count (clamped 1..45). */
+export function resolveColsCount(numAttr: number | undefined, colChildCount: number): number {
+  const raw = numAttr ?? colChildCount;
+  return Math.max(1, Math.min(45, raw));
+}
+
 export interface HeaderFooterRefs {
   default?: string;
   first?: string;

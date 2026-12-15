@@ -11,6 +11,8 @@
     {"id":"odf-writing-mode-sideways-lr","input":{"odfWritingMode":"sideways-lr"},"expected":{"valid":true}},
     {"id":"odf-section-condition-false","input":{"displayMode":"condition","condVal":false},"expected":{"visible":false}},
     {"id":"wml-cols-clamp-max-45","input":{"rawCols":60},"expected":{"cols":45}},
-    {"id":"wml-cols-clamp-min-1","input":{"rawCols":0},"expected":{"cols":1}}
+    {"id":"wml-cols-clamp-min-1","input":{"rawCols":0},"expected":{"cols":1}},
+    {"id":"wml-cols-unequal-uses-col-space","input":{"equalWidth":false,"parentSpaceTwips":720,"colSpaceTwips":288},"expected":{"gutterTwips":288}},
+    {"id":"wml-cols-count-fallback-to-children","input":{"numAttr":null,"colChildCount":2},"expected":{"cols":2}}
   ]
 }

@@ -181,6 +181,18 @@
         { "spec": "observation", "ref": "real-world Word footnote alignment via leading preserved space runs before w:footnoteRef" }
       ],
       "confidence": "inferred"
+    },
+    {
+      "id": "wml.footnotes.superscriptSizing",
+      "kind": "behavior",
+      "subject": ["w:footnoteRef", "w:rPr/w:vertAlign='superscript'", "w:rPr/w:sz"],
+      "value": "a footnote marker run (<w:footnoteRef/> styled with w:vertAlign='superscript') scales its superscript glyph size relative to the footnote run's resolved w:sz (roughly 65%, e.g. 5.2 pt for an 8 pt / w:sz='16' footnote), not relative to the document's default body font size",
+      "viewer_relevance": "scaling footnote superscripts from the document default size (e.g. 11 pt) instead of the note's resolved run size produces oversized floating markers in compact 8 pt footnotes",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.42 w:vertAlign, §17.11.13 w:footnoteRef" },
+        { "spec": "observation", "ref": "real-world Word footnote superscript sizing on 8pt (w:sz=16) note runs" }
+      ],
+      "confidence": "inferred"
     }
   ]
 }

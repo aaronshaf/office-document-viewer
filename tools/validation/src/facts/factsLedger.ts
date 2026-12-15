@@ -176,6 +176,12 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     'partial',
   ),
   'pdf-encryption-cryptography.json': vectors('pdf-crypto-filters', PDF_OWNERS),
+  'pdf-filespec-trees-incremental.json': vectors(
+    'pdf-viewer-edge-cases',
+    [`${CORE}/formats/pdf/xref.ts`, `${CORE}/formats/pdf/formSave.ts`, ...PDF_OWNERS],
+    'File specification key priority (UF > F > Unix > DOS > Mac), xref generation cap (<= 65535), encryption exemption rules, and incremental save trailer handling implemented; EmbeddedFiles tree UI and Name/Number tree traversal partial.',
+    'partial',
+  ),
   'pdf-fonts-encoding.json': vectors('pdf-fonts-security', PDF_OWNERS),
   'pdf-forms-appearance-rendering.json': vectors(
     'pdf-archival-and-forms',
@@ -237,6 +243,12 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     'pdf-color-producers',
     [`${CORE}/formats/pdf/contentStream.ts`, ...PDF_OWNERS],
     'CTM composition, Bezier shorthands, fill/stroke paint order, and dash state implemented; flatness/smoothness tolerance and exact clip intersection partial.',
+    'partial',
+  ),
+  'pdf-viewer-rendering-edge-cases.json': vectors(
+    'pdf-viewer-edge-cases',
+    [`${CORE}/formats/pdf/filters.ts`, `${REND}/pdfHtml.ts`, ...PDF_OWNERS],
+    'Flate/LZW predictor validation & row/pixel sizing, Rec.601 SMask luminosity helper, and hairline 0 w clamping to 1 device pixel in SVG implemented; full knockout/isolated transparency group compositing partial.',
     'partial',
   ),
   'pml-comments-shows.json': vectors('presentation-comments-shows', [`${OOXML}/presentationShows.ts`]),

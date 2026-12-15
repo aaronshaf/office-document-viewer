@@ -12,6 +12,7 @@ import { strToU8, zipSync } from 'fflate';
 import {
   clampAutofitFontScale,
   clampBorderEighths,
+  clampHairlineWidthMilliPt,
   clampPresentationOutlineLevel,
   computeCombCellPt,
   connectorEndpointsValid,
@@ -19,6 +20,7 @@ import {
   dmlFixedPercentToRatio,
   DocumentParseError,
   eighthsOfPointToPt,
+  fileSpecKeyPriority,
   filterCustomShowSlides,
   halfPointsToPt,
   hasArrowMarker,
@@ -31,8 +33,11 @@ import {
   isPdfA1Permitted,
   isSlideHidden,
   isValidPartName,
+  isValidPdfPredictor,
   isValidSubsetPrefix,
+  isValidXrefGen,
   lookupSlideCommentAuthor,
+  luminosityMilli,
   MCE_NS,
   normalizeEntryName,
   odfConnectorToOoxml,
@@ -53,9 +58,14 @@ import {
   parseWmlTblWidth,
   parseXml,
   partNamesEquivalent,
+  predictorPixelBytes,
+  predictorRowBytes,
   preprocessMce,
   readArchive,
   readRelationships,
+  resolveChartAutoTitle,
+  resolveColsCount,
+  resolveColsGutterTwips,
   resolveContentType,
   resolveDmlColor,
   resolveFmtSchemeFill,
@@ -73,6 +83,7 @@ import {
   resolveSlideRange,
   resolveStyleChain,
   scaleAutofitHundredthPt,
+  shouldEncryptPdfObject,
   svgCapToOoxml,
   twipsToPt,
   type BlockNode,
@@ -140,6 +151,7 @@ export const SUITE_FILES = [
   'pdf-patterns-ocg-sig.json',
   'pdf-shading-composition.json',
   'pdf-syntax-xref.json',
+  'pdf-viewer-edge-cases.json',
   'presentation-comments-shows.json',
   'presentation-masters-anim.json',
   'presentation-slides.json',
@@ -1087,6 +1099,29 @@ function evaluateLinksNotes(input: Record<string, unknown>): unknown {
     return { valid };
   }
 
+  if ('noteRunHps' in input) {
+    const hps = Number(input.noteRunHps);
+    const footnotesXml =
+      `<?xml version="1.0" encoding="UTF-8"?><w:footnotes ${W_NS}>` +
+      `<w:footnote w:id="1"><w:p><w:r><w:footnoteRef/></w:r>` +
+      `<w:r><w:rPr><w:sz w:val="${hps}"/></w:rPr><w:t>Note text</w:t></w:r></w:p></w:footnote>` +
+      '</w:footnotes>';
+    const extras = {
+      'word/footnotes.xml': footnotesXml,
+      'word/_rels/document.xml.rels':
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rIdFn" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/>' +
+        '</Relationships>',
+    };
+    const doc = parseFlow(makeDocx('<w:p><w:r><w:footnoteReference w:id="1"/></w:r></w:p>', extras));
+    const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+    const match = /class="odv-fn-marker[^"]*"[^>]*style="font-size:\s*([\d.]+)pt"/.exec(html);
+    if (match === null) {
+      throw new Error(`Expected scaled footnote marker font-size in HTML: ${html.slice(0, 400)}`);
+    }
+    return { milliPt: Math.round(Number(match[1]) * 1000) };
+  }
+
   throw new Error(`Unhandled links-notes input: ${JSON.stringify(input)}`);
 }
 
@@ -1847,8 +1882,36 @@ function evaluateColumnsBidiSdt(input: Record<string, unknown>): unknown {
   }
 
   if ('rawCols' in input) {
-    const raw = Number(input.rawCols);
-    return { cols: raw === 0 ? 1 : Math.min(raw, 45) };
+    return { cols: resolveColsCount(Number(input.rawCols), 0) };
+  }
+
+  if ('equalWidth' in input && 'parentSpaceTwips' in input) {
+    const equalWidth = Boolean(input.equalWidth);
+    const parentSpaceTwips = Number(input.parentSpaceTwips);
+    const colSpaceTwips =
+      input.colSpaceTwips === null || input.colSpaceTwips === undefined ? undefined : Number(input.colSpaceTwips);
+    const gutterTwips = resolveColsGutterTwips(equalWidth, parentSpaceTwips, colSpaceTwips);
+    // Cross-check through full DOCX parsing as well.
+    const colXml =
+      colSpaceTwips !== undefined
+        ? `<w:col w:w="5040" w:space="${colSpaceTwips}"/><w:col w:w="5040" w:space="0"/>`
+        : '';
+    const sectPr =
+      `<w:sectPr><w:pgSz w:w="12240" w:h="15840"/>` +
+      '<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>' +
+      `<w:cols w:num="2" w:space="${parentSpaceTwips}" w:equalWidth="${equalWidth ? '1' : '0'}">${colXml}</w:cols></w:sectPr>`;
+    const doc = parseFlow(makeDocx('<w:p><w:r><w:t>x</w:t></w:r></w:p>', {}, sectPr));
+    const parsedTwips = Math.round((doc.sections[0]!.pageSetup.columnGapPt ?? 0) * 20);
+    if (parsedTwips !== gutterTwips) {
+      throw new Error(`Parsed columnGapPt mismatch: expected ${gutterTwips} twips, got ${parsedTwips}`);
+    }
+    return { gutterTwips };
+  }
+
+  if ('numAttr' in input && 'colChildCount' in input) {
+    const numAttr = input.numAttr === null || input.numAttr === undefined ? undefined : Number(input.numAttr);
+    const colChildCount = Number(input.colChildCount);
+    return { cols: resolveColsCount(numAttr, colChildCount) };
   }
 
   throw new Error(`Unhandled columns-bidi-sdt input: ${JSON.stringify(input)}`);
@@ -2439,6 +2502,18 @@ function evaluateCharts(input: Record<string, unknown>): unknown {
       '</c:plotArea></c:chart></c:chartSpace>';
     const parsed = parseChartPart(chartXml, undefined, { partPath: 'word/charts/chart1.xml' });
     return { valid: parsed?.logBase !== undefined };
+  }
+
+  if ('autoTitleDeleted' in input && 'hasExplicitTx' in input && 'seriesCount' in input) {
+    const firstSeriesName =
+      typeof input.firstSeriesName === 'string' ? input.firstSeriesName : undefined;
+    const autoTitle = resolveChartAutoTitle(
+      Boolean(input.autoTitleDeleted),
+      Boolean(input.hasExplicitTx),
+      Number(input.seriesCount),
+      firstSeriesName,
+    );
+    return { autoTitle: autoTitle ?? null };
   }
 
   throw new Error(`Unhandled charts input: ${JSON.stringify(input)}`);
@@ -3974,6 +4049,54 @@ function evaluatePdfArchivalAndForms(input: Record<string, unknown>): unknown {
   throw new Error(`Unhandled pdf-archival-and-forms input: ${JSON.stringify(input)}`);
 }
 
+function evaluatePdfViewerEdgeCases(input: Record<string, unknown>): unknown {
+  if ('columns' in input && 'colors' in input && 'bpc' in input) {
+    return { rowBytes: predictorRowBytes(Number(input.columns), Number(input.colors), Number(input.bpc)) };
+  }
+  if ('colors' in input && 'bpc' in input) {
+    return { pixelBytes: predictorPixelBytes(Number(input.colors), Number(input.bpc)) };
+  }
+  if ('predictor' in input) {
+    return { valid: isValidPdfPredictor(Number(input.predictor)) };
+  }
+  if ('rMilli' in input && 'gMilli' in input && 'bMilli' in input) {
+    return { yMilli: luminosityMilli(Number(input.rMilli), Number(input.gMilli), Number(input.bMilli)) };
+  }
+  if ('objNum' in input && 'encryptObjNum' in input && 'isXrefStream' in input && 'isUnencryptedMeta' in input) {
+    return {
+      encrypt: shouldEncryptPdfObject(
+        Number(input.objNum),
+        Number(input.encryptObjNum),
+        Boolean(input.isXrefStream),
+        Boolean(input.isUnencryptedMeta),
+      ),
+    };
+  }
+  if ('hasUf' in input && 'hasF' in input && 'hasUnix' in input && 'hasDos' in input && 'hasMac' in input) {
+    return {
+      key: fileSpecKeyPriority(
+        Boolean(input.hasUf),
+        Boolean(input.hasF),
+        Boolean(input.hasUnix),
+        Boolean(input.hasDos),
+        Boolean(input.hasMac),
+      ),
+    };
+  }
+  if ('gen' in input) {
+    return { valid: isValidXrefGen(Number(input.gen)) };
+  }
+  if ('lineWidthMilliPt' in input && 'minDevicePixelMilliPt' in input) {
+    return {
+      widthMilliPt: clampHairlineWidthMilliPt(
+        Number(input.lineWidthMilliPt),
+        Number(input.minDevicePixelMilliPt),
+      ),
+    };
+  }
+  throw new Error(`Unhandled pdf-viewer-edge-cases input: ${JSON.stringify(input)}`);
+}
+
 const PPACTION_JUMP_TO_ODF: Readonly<Record<string, string>> = {
   nextslide: 'next-page',
   previousslide: 'previous-page',
@@ -4083,6 +4206,8 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluateParagraphLayout(input);
       case 'pdf-archival-and-forms':
         return evaluatePdfArchivalAndForms(input);
+      case 'pdf-viewer-edge-cases':
+        return evaluatePdfViewerEdgeCases(input);
       case 'pdf-color-producers':
         return evaluatePdfColorProducers(input);
       case 'pdf-crypto-filters':

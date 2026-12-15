@@ -367,3 +367,63 @@ export function isCombField(ff: number, maxLen: number | undefined): boolean {
     !annotFlagSet(ff, FIELD_FLAG_FILE_SELECT)
   );
 }
+
+// ---------------------------------------------------------------- ISO 32000 viewer edge cases (facts #52)
+
+/** ISO 32000-1 §7.4.4.4 Flate/LZW predictor row byte width: `ceil(columns * colors * bpc / 8)`. */
+export function predictorRowBytes(columns: number, colors: number, bpc: number): number {
+  if (columns <= 0 || colors <= 0 || bpc <= 0) return 0;
+  return Math.floor((columns * colors * bpc + 7) / 8);
+}
+
+/** ISO 32000-1 §7.4.4.4 Flate/LZW predictor pixel byte width: `ceil(colors * bpc / 8)`. */
+export function predictorPixelBytes(colors: number, bpc: number): number {
+  if (colors <= 0 || bpc <= 0) return 0;
+  return Math.floor((colors * bpc + 7) / 8);
+}
+
+/** ISO 32000-1 §7.4.4.4 valid `/Predictor` values: 1 (none), 2 (TIFF), or 10..15 (PNG). */
+export function isValidPdfPredictor(predictor: number): boolean {
+  return Number.isInteger(predictor) && (predictor === 1 || predictor === 2 || (predictor >= 10 && predictor <= 15));
+}
+
+/** ISO 32000-1 §11.6.5.2 `/SMask /Luminosity` Rec.601 luma in milli-units (`0..1000`). */
+export function luminosityMilli(rMilli: number, gMilli: number, bMilli: number): number {
+  return Math.floor((300 * rMilli + 590 * gMilli + 110 * bMilli) / 1000);
+}
+
+/** ISO 32000-1 §7.6.1 objects exempt from encryption: `/Encrypt`, `/XRef` streams, and unencrypted `/Metadata`. */
+export function shouldEncryptPdfObject(
+  objNum: number,
+  encryptObjNum: number,
+  isXrefStream: boolean,
+  isUnencryptedMeta: boolean,
+): boolean {
+  return objNum !== encryptObjNum && !isXrefStream && !isUnencryptedMeta;
+}
+
+/** ISO 32000-1 §7.11.3 File Specification filename key precedence: `UF > F > Unix > DOS > Mac`. */
+export function fileSpecKeyPriority(
+  hasUf: boolean,
+  hasF: boolean,
+  hasUnix: boolean,
+  hasDos: boolean,
+  hasMac: boolean,
+): 'UF' | 'F' | 'Unix' | 'DOS' | 'Mac' | 'none' {
+  if (hasUf) return 'UF';
+  if (hasF) return 'F';
+  if (hasUnix) return 'Unix';
+  if (hasDos) return 'DOS';
+  if (hasMac) return 'Mac';
+  return 'none';
+}
+
+/** ISO 32000-1 §7.5.4 maximum valid cross-reference generation number is 65535. */
+export function isValidXrefGen(gen: number): boolean {
+  return Number.isInteger(gen) && gen >= 0 && gen <= 65535;
+}
+
+/** ISO 32000-1 §8.4.3.2 hairline `0 w` clamps to 1 device pixel (`minDevicePixelMilliPt`). */
+export function clampHairlineWidthMilliPt(lineWidthMilliPt: number, minDevicePixelMilliPt: number): number {
+  return lineWidthMilliPt === 0 ? minDevicePixelMilliPt : lineWidthMilliPt;
+}

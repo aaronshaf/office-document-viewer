@@ -12,6 +12,7 @@ import {
   renderChartToSvg,
   renderDocumentToHtml,
 } from '../src/index.js';
+import { createHeuristicMeasureAdapter, paginateDocument } from '@office-document-viewer/paginator';
 
 const TEST_DOCS = resolve(import.meta.dirname, '../../../apps/viewer/public/test-documents');
 
@@ -38,6 +39,12 @@ describe('ECMA-376 visual parity fixes (cols, drop-cap grouping, chart chrome, D
 
     const exported = exportSelfContainedHtml(doc, { theme: 'light' });
     expect(exported).toContain('data-format="docx"');
+
+    // ECMA-376 §17.6.11 w:pgMar: simple 2-line header fits inside top margin band (50.4pt - 21.6pt).
+    const paginated = paginateDocument(doc, createHeuristicMeasureAdapter());
+    const { html: pagedHtml } = renderDocumentToHtml(doc, { mode: 'paginated', paginated });
+    expect(pagedHtml).toContain('data-hdr-band="true"');
+    expect(pagedHtml).toContain('--odv-hdr-top: 21.6pt');
   });
 
   it('poi-chart-picture-bg.pptx parses c:chartSpace/c:spPr picture fill and border stroke', async () => {
@@ -54,6 +61,7 @@ describe('ECMA-376 visual parity fixes (cols, drop-cap grouping, chart chrome, D
       return;
     }
     const chart = chartEl.content.chart;
+    expect(chart.title).toBe('Chart Title');
     expect(chart.backgroundImageAssetId).toBeDefined();
     expect(doc.assets[chart.backgroundImageAssetId!]).toBeDefined();
     expect(chart.borderColor).toBeDefined();
@@ -65,6 +73,38 @@ describe('ECMA-376 visual parity fixes (cols, drop-cap grouping, chart chrome, D
     expect(svg).toContain('<image class="odv-chart-bg-image"');
     expect(svg).toContain('href="data:image/jpeg;base64,AA=="');
     expect(svg).toContain('<rect class="odv-chart-border"');
+    expect(svg).toContain('Chart Title');
+  });
+
+  it('PDF hairline 0 w strokes clamp to 0.5pt in SVG per ISO 32000-1 §8.4.3.2', () => {
+    const { html } = renderDocumentToHtml(
+      {
+        kind: 'pdf',
+        format: 'pdf',
+        pdfVersion: '1.7',
+        metadata: {},
+        fonts: [],
+        detectedScripts: [],
+        assets: {},
+        diagnostics: [],
+        pages: [
+          {
+            pageNumber: 1,
+            widthPt: 200,
+            heightPt: 200,
+            rotation: 0,
+            textSpans: [],
+            paths: [{ d: 'M0 10 L100 10', stroke: '#000000', strokeWidthPt: 0 }],
+            images: [],
+            annotations: [],
+            blocks: [],
+          },
+        ],
+      },
+      { mode: 'page-sheet' },
+    );
+    expect(html).toContain('stroke-width="0.5"');
+    expect(html).not.toContain('stroke-width="0"');
   });
 
   it('renderChartToSvg renders solid background fill when backgroundColor is set without an image', () => {

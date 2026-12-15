@@ -248,8 +248,15 @@ export {
   type NumberingDefinitions,
 } from './formats/docx/numbering.js';
 export { parseTable } from './formats/docx/table.js';
-export { parseChartPart } from './formats/docx/chart.js';
-export { parseDocumentBackground, parseSectPr, type ParsedSection, type SectPrExtras } from './formats/docx/sections.js';
+export { parseChartPart, resolveChartAutoTitle } from './formats/docx/chart.js';
+export {
+  parseDocumentBackground,
+  parseSectPr,
+  resolveColsCount,
+  resolveColsGutterTwips,
+  type ParsedSection,
+  type SectPrExtras,
+} from './formats/docx/sections.js';
 export { parseFieldInstruction } from './formats/docx/fields.js';
 export { detectImageMime } from './formats/docx/drawing.js';
 export { ScriptDetector, scriptOf } from './text/scripts.js';

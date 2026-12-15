@@ -1,0 +1,174 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-viewer-rendering-edge-cases",
+  "facts": [
+    {
+      "id": "pdf.edge.trickyCjkTrueTypeHints",
+      "kind": "producer-behavior",
+      "subject": "Tricky CJK TrueType fonts (MingLiU, PMingLiU, DFKai-SB, DFGothic-EB) and OTS sanitization",
+      "value": "certain legacy CJK TrueType fonts rely on TrueType hinting bytecode (cvt, fpgm, prep) to position composite glyph components; when embedded as subsets without a name table, browser OpenType sanitizers (OTS) fail to recognize them and rewrite glyph bounding boxes, garbling characters unless detected by family name or cvt/fpgm/prep checksum+length signatures",
+      "viewer_relevance": "synthesizing the recognized family name in the font's name table preserves composite CJK glyph placement on macOS and browser renderers",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.9 Embedded Font Programs" },
+        { "spec": "observation", "ref": "pdf.js tricky_fonts.js and FreeType tricky-font table signatures" },
+        { "spec": "corpus", "ref": "d04-fonts-encoding" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.edge.spacingAccentsRecombination",
+      "kind": "behavior",
+      "subject": "Standalone spacing accent glyphs recombined into Unicode combining marks",
+      "value": "Type 1 and TeX PDFs often paint a standalone spacing accent (e.g. U+00B4 acute, U+00A8 diaeresis, U+02C6 circumflex, U+02DC tilde, U+02C7 caron) overlapping or preceding a base letter; text extractors map spacing accents to their Unicode combining marks (U+0301, U+0308, U+0302, U+0303, U+030C) and NFC-compose them with the base letter",
+      "viewer_relevance": "without spacing-accent recombination, copying or searching accented European words yields disconnected accent characters",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.10.2 Mapping Character Codes to Unicode Values" },
+        { "spec": "observation", "ref": "pdf.js accent_tables.js spacing-accent recombination" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.edge.standard14MetricSubstitutions",
+      "kind": "behavior",
+      "subject": "Metrically compatible fallback stacks for non-embedded Standard 14 fonts",
+      "value": {
+        "Times-Roman": ["Times New Roman", "Liberation Serif", "Nimbus Roman", "Tinos", "TeX Gyre Termes"],
+        "Helvetica": ["Arial", "Liberation Sans", "Nimbus Sans", "Arimo", "TeX Gyre Heros"],
+        "Courier": ["Courier New", "Liberation Mono", "Nimbus Mono", "Cousine", "TeX Gyre Cursor"]
+      },
+      "viewer_relevance": "pairing metrically compatible system substitutes with PDF /Widths horizontal locking minimizes visual distortion when Standard 14 fonts are not embedded",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.2.2 Standard Type 1 Fonts (Standard 14)" },
+        { "spec": "observation", "ref": "pdf.js font_substitutions.js metric-compatible fallback families" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.edge.saslPrepUnicodePasswords",
+      "kind": "behavior",
+      "subject": "RFC 4013 SASLprep normalization for PDF R=5 and R=6 Unicode passwords",
+      "value": "before hashing a UTF-8 user or owner password under Revision 5/6 (AES-256), ISO 32000-2 requires SASLprep: map non-ASCII spaces (U+00A0, U+1680, U+2000..U+200B, U+202F, U+205F, U+3000) to ASCII 0x20, strip commonly-mapped-to-nothing format controls (U+00AD, U+200B..U+200D, U+FE00..U+FE0F, U+FEFF), apply Unicode NFKC, and truncate UTF-8 output to 127 bytes",
+      "viewer_relevance": "skipping SASLprep fails to unlock encrypted PDFs whose passwords contain full-width spaces, compatibility characters, or decomposed accents",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§7.6.4.3.3 Algorithm 2.A (SASLprep UTF-8 password normalization)" },
+        { "spec": "observation", "ref": "pdf.js sasl_prep.js password normalization" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.edge.predictorByteFormula",
+      "kind": "behavior",
+      "subject": "FlateDecode / LZWDecode /DecodeParms /Predictor byte-width and PNG tag rules",
+      "value": {
+        "valid_values": "1 (none), 2 (TIFF horizontal differencing), 10..15 (PNG per-row 1-byte filter tag 0=None, 1=Sub, 2=Up, 3=Average, 4=Paeth)",
+        "png_tag_rule": "all PNG predictor values 10..15 read the leading filter-type byte on every decoded row rather than forcing a fixed filter",
+        "byte_widths": "pixBytes = ceil(Colors * BitsPerComponent / 8); rowBytes = ceil(Columns * Colors * BitsPerComponent / 8)"
+      },
+      "viewer_relevance": "computing rowBytes from ceil(Columns * Colors * BPC / 8) and honoring the per-row PNG filter tag avoids misaligned scanlines on 1/2/4-bit images and xref streams",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.4.4 LZW and Flate Predictor Functions, Table 8" },
+        { "spec": "observation", "ref": "pdf.js predictor_stream.js" },
+        { "spec": "corpus", "ref": "d07-streams-filters-images" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.edge.daSavedStateScopeIgnore",
+      "kind": "behavior",
+      "subject": "Ignoring q ... Q nested operators while parsing AcroForm /DA strings",
+      "value": "when parsing a widget's /DA default appearance string to extract top-level font (Tf) and fill colour (g/rg/k), operators inside nested q ... Q graphics-state save/restore blocks do not persist to the widget's effective default appearance",
+      "viewer_relevance": "prevents auxiliary state changes inside malformed or decorated /DA strings from clobbering the field's font size or text colour",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.3.3 Variable Text (/DA)" },
+        { "spec": "observation", "ref": "pdf.js default_appearance.js savedStatesDepth guard" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.edge.hairlineZeroLineWidth",
+      "kind": "behavior",
+      "subject": "Zero line width (0 w) device-pixel hairline rendering",
+      "value": "a line width of 0 (0 w) specifies the thinnest stroke the output device can render (1 device pixel), never an invisible stroke; canvas viewers clamp 0 w to 1 device pixel (1 / currentScale in user space)",
+      "viewer_relevance": "passing lineWidth = 0 directly to HTML5 Canvas 2D is ignored (retaining the previous width) or drops CAD/table hairlines entirely",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.3.2 Line Width" },
+        { "spec": "corpus", "ref": "d12-paths-extgstate" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.edge.smaskBackdropAndLuminosity",
+      "kind": "behavior",
+      "subject": "Soft mask (/SMask) /S /Luminosity RGB-to-Y weights and /BC backdrop",
+      "value": "when /SMask specifies /S /Luminosity, the transparency group /G is composited against backdrop colour /BC (default opaque black [0 0 0]), converted to scalar luminance Y = 0.30*R + 0.59*G + 0.11*B, and optionally mapped through /TR transfer function; /S /Alpha uses only the group's resulting alpha channel",
+      "viewer_relevance": "evaluating /SMask /Luminosity without the /BC backdrop or Rec.601 luma weights produces inverted or washed-out drop shadows and image masks",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.6.5.2 Soft-Mask Dictionaries, Table 144" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.edge.nameEscapeHashHex",
+      "kind": "behavior",
+      "subject": "PDF Name object #XX two-hex-digit escape decoding",
+      "value": "in PDF 1.2+, any '#XX' sequence inside a /Name token (where XX are two hexadecimal digits, excluding #00 NUL) decodes to the single byte 0xXX (e.g. /A#20B -> 'A B', /#23 -> '#'); tolerant parsers treat a '#' not followed by two valid hex digits as a literal '#'",
+      "viewer_relevance": "required to resolve font names, form field names, and OCG/separation colorant names containing spaces or punctuation (e.g. /PANTONE#20185#20C)",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.3.5 Name Objects, Table 4" },
+        { "spec": "corpus", "ref": "d11-lexical-linearization" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.edge.arabicPresentationFormJoining",
+      "kind": "behavior",
+      "subject": "DOM text layer Arabic base letters vs Presentation Forms joining",
+      "value": "browsers automatically apply cursive joining to base Arabic codepoints (U+0600..U+06FF) inside DOM text layers, whereas Arabic Presentation Forms (U+FB50..U+FEFC) render as pre-shaped isolated/medial/final glyphs without browser re-shaping; search indices normalize Presentation Forms via NFKC",
+      "viewer_relevance": "prevents selection-highlight width drift between canvas-rendered Arabic runs and transparent DOM text-layer overlays",
+      "provenance": [
+        { "spec": "observation", "ref": "pdf.js text_extraction.js SIMPLE_RTL_TEXT and CURSIVE_REGEXP handling" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.edge.incrementalWriteEncryptExempt",
+      "kind": "invariant",
+      "subject": "Objects exempt from encryption during PDF serialization and incremental updates",
+      "value": "when writing or incrementally updating an encrypted PDF, the /Encrypt dictionary itself, cross-reference streams (/Type /XRef), and document /Metadata streams when /EncryptMetadata is false must NEVER be encrypted",
+      "viewer_relevance": "encrypting the /Encrypt dictionary or /XRef stream renders the saved PDF permanently unreadable",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.6.1 Encryption (General), §7.5.8.2 Cross-Reference Stream Dictionary" },
+        { "spec": "observation", "ref": "pdf.js writer.js writeObject encryptRef exemption" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.edge.textLayerZeroWidthMarks",
+      "kind": "behavior",
+      "subject": "Zero-width combining marks in selectable DOM text layers",
+      "value": "combining diacritics (Unicode category Mn) and zero-advance glyphs (w0 = 0) should remain attached to their preceding base glyph span in DOM text layers rather than emitting separate zero-width <span> elements",
+      "viewer_relevance": "prevents fragmented highlight rectangles and broken word selection across accented Latin, Hebrew, Arabic, and Indic text",
+      "provenance": [
+        { "spec": "observation", "ref": "pdf.js text_extraction.js isZeroWidth and advance merging" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.edge.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer rendering edge-cases checklist",
+      "value": [
+        "detect tricky CJK TrueType subsets (MingLiU, DFKai-SB, etc.) before OTS sanitization so composite glyphs stay aligned",
+        "apply RFC 4013 SASLprep + 127-byte UTF-8 truncation for R=5/6 passwords and decode #XX escapes in /Name tokens",
+        "clamp 0 w strokes to 1 device pixel and compute /SMask /Luminosity over /BC with 0.30/0.59/0.11 weights",
+        "compute Flate/LZW predictor rowBytes as ceil(Columns * Colors * BPC / 8) and read per-row PNG filter tags for Predictor 10..15"
+      ],
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§7.3.5, §7.4.4.4, §7.6.4.3.3, §8.4.3.2, §11.6.5.2" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}
