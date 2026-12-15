@@ -22,6 +22,8 @@ export type { ArchivalHtmlOptions } from './exportHtml.js';
 export { exportDocumentToMarkdown } from './exportMarkdown.js';
 export type { MarkdownExportOptions } from './exportMarkdown.js';
 export { renderPdfDocumentToHtml } from './pdfHtml.js';
+export { orderPdfSpansForSelection } from './pdfReadingOrder.js';
+export type { OrderedPdfSpan } from './pdfReadingOrder.js';
 export { getBaseStylesheet } from './css.js';
 export { renderChartToSvg } from './chart.js';
 export { AssetRegistry } from './assets.js';

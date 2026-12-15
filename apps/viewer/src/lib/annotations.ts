@@ -118,8 +118,21 @@ export function computeDocumentKey(doc: OfficeDocumentIR, title?: string): strin
       if (limit.remaining <= 0) break;
     }
   } else if (doc.kind === 'pdf') {
+    // Keys for PDFs with reflow text are unchanged (saved highlights keep resolving). Pages with
+    // no block text (scanned / span-only) fall back to span text and geometry so such PDFs do not
+    // all collapse onto one key.
     for (const page of doc.pages) {
+      const before = limit.remaining;
       collectBlockSample(page.blocks, chunks, limit);
+      if (limit.remaining === before) {
+        chunks.push(`#${page.pageNumber}:${Math.round(page.widthPt)}x${Math.round(page.heightPt)}:`);
+        for (const span of page.textSpans) {
+          if (limit.remaining <= 0) break;
+          const piece = span.text.slice(0, limit.remaining);
+          chunks.push(piece, ' ');
+          limit.remaining -= piece.length;
+        }
+      }
       if (limit.remaining <= 0) break;
     }
   } else {

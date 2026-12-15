@@ -1115,6 +1115,20 @@
 
 /* ---------- Live selection telemetry pill ---------- */
 
+/* PDF links sit under the text layer; show a pointer while the cursor is over one. */
+.stage[data-pdf-link-hover='true'] :global(.odv-pdf-span),
+.stage[data-pdf-link-hover='true'] :global(.odv-pdf-text-layer) {
+  cursor: pointer;
+}
+
+.selectionPageBadge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--color-surface) 55%, transparent);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
 /* Sticky inside the scrolling workspace so the pill floats at its bottom-right corner. */
 .selectionDock {
   position: sticky;
@@ -3396,6 +3410,13 @@ button[data-integrity-grade='degraded'] .integrityDot {
     max-width: calc(100vw - 16px);
     border-radius: var(--radius-md);
     padding: 8px 10px;
+    white-space: normal;
+  }
+
+  /* Lift the dock above the floating bottom reading pill so the two never overlap. */
+  .selectionDock {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    justify-content: center;
   }
 
   /* Mobile-first Landing / Start screen. */
@@ -3765,4 +3786,110 @@ button[data-integrity-grade='degraded'] .integrityDot {
     color: CanvasText;
     background: Canvas;
   }
+}
+
+/* ---------- Direct-link document loading shell (eliminates flash of Landing) ---------- */
+
+.loadingShell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.loadingHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.loadingTitle {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loadingProgressTrack {
+  position: relative;
+  height: 3px;
+  width: 100%;
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.loadingProgressBar {
+  height: 100%;
+  background: var(--color-accent);
+  transition: width 160ms ease-out;
+}
+
+.loadingStage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 28px 16px 40px;
+}
+
+.loadingStatus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.loadingDetail {
+  font-size: 0.8125rem;
+  opacity: 0.85;
+}
+
+.loadingSheet {
+  width: min(100%, 720px);
+  min-height: 460px;
+  padding: 40px 48px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.loadingLineWide,
+.loadingLineMed,
+.loadingLineFull,
+.loadingLineShort {
+  height: 12px;
+  border-radius: 4px;
+  background: var(--color-surface-muted);
+}
+
+.loadingLineWide {
+  width: 58%;
+  height: 18px;
+  margin-bottom: 8px;
+}
+
+.loadingLineMed {
+  width: 42%;
+  margin-bottom: 12px;
+}
+
+.loadingLineFull {
+  width: 100%;
+}
+
+.loadingLineShort {
+  width: 72%;
 }

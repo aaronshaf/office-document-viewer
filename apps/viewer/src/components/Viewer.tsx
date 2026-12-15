@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type ClipboardEvent as ReactClipboardEvent,
   type FormEvent,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -51,6 +52,13 @@ import {
   type SelectionAnchor,
 } from '../lib/annotations';
 import { clearHighlights, findMatches, paintHighlights } from '../lib/find';
+import {
+  expandPdfSelectionToParagraph,
+  expandPdfSelectionToWord,
+  extractIntelligentPdfSelection,
+  formatPdfPageRef,
+  type IntelligentPdfSelection,
+} from '../lib/pdfSelection';
 import { buildPdfOutline, pdfPageDomId, type PdfOutlineEntry } from '../lib/outline';
 import { gridToCsv, htmlTableToGrid } from '../lib/exportTable';
 import {
@@ -647,6 +655,7 @@ interface SelectionStats {
 }
 
 type SelectionCopyState = 'idle' | 'copied' | 'failed';
+type SelectionCopyKind = 'copy' | 'quote' | 'lines';
 
 const SELECTION_COPY_FEEDBACK_MS = 1600;
 
@@ -891,6 +900,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const shortcutsDialogTitleId = useId();
   const [selectionStats, setSelectionStats] = useState<SelectionStats | null>(null);
   const [selectionCopyState, setSelectionCopyState] = useState<SelectionCopyState>('idle');
+  const [selectionCopyKind, setSelectionCopyKind] = useState<SelectionCopyKind>('copy');
+  const [pdfSelection, setPdfSelection] = useState<IntelligentPdfSelection | null>(null);
   const [focusedWidth, setFocusedWidth] = useState(false);
   const selectionCopyTimerRef = useRef<number | null>(null);
   const docKey = useMemo(() => computeDocumentKey(doc, title), [doc, title]);
@@ -1051,18 +1062,31 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     const update = () => {
       const stage = stageRef.current;
       const selection = window.getSelection();
-      const next =
-        stage === null ||
-        selection === null ||
-        selection.isCollapsed ||
-        selection.rangeCount === 0 ||
-        !stage.contains(selection.anchorNode) ||
-        !stage.contains(selection.focusNode)
-          ? null
+      const inStage =
+        stage !== null &&
+        selection !== null &&
+        !selection.isCollapsed &&
+        selection.rangeCount > 0 &&
+        stage.contains(selection.anchorNode) &&
+        stage.contains(selection.focusNode);
+      // PDF page layouts rebuild clean prose from positioned runs (spacing, de-hyphenation).
+      const smart =
+        inStage && isPdf && mode !== 'reflow'
+          ? extractIntelligentPdfSelection(stage, selection, doc.metadata.title ?? title)
+          : null;
+      const next = !inStage
+        ? null
+        : smart !== null
+          ? computeSelectionStats(smart.cleanText)
           : computeSelectionStats(selection.toString());
       // Keep the same object while the text is unchanged so drags do not re-render needlessly.
       setSelectionStats((previous) =>
         previous !== null && next !== null && previous.text === next.text ? previous : next,
+      );
+      setPdfSelection((previous) =>
+        previous !== null && smart !== null && previous.quotedText === smart.quotedText && previous.rawLinesText === smart.rawLinesText
+          ? previous
+          : smart,
       );
     };
     update();
@@ -1070,7 +1094,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     return () => {
       document.removeEventListener('selectionchange', update);
     };
-  }, [doc]);
+  }, [doc, isPdf, mode, title]);
 
   useEffect(() => {
     return () => {
@@ -1094,12 +1118,18 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     }
   }, [doc, mode, focusedWidth]);
 
-  async function handleCopySelection(): Promise<void> {
-    const text = selectionStats?.text ?? '';
+  async function handleCopySelection(kind: SelectionCopyKind = 'copy'): Promise<void> {
+    const text =
+      kind === 'quote'
+        ? (pdfSelection?.quotedText ?? '')
+        : kind === 'lines'
+          ? (pdfSelection?.rawLinesText ?? '')
+          : (selectionStats?.text ?? '');
     if (text.trim() === '') {
       return;
     }
     const copied = await copyTextToClipboard(text);
+    setSelectionCopyKind(kind);
     setSelectionCopyState(copied ? 'copied' : 'failed');
     if (selectionCopyTimerRef.current !== null) {
       window.clearTimeout(selectionCopyTimerRef.current);
@@ -1108,6 +1138,92 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       selectionCopyTimerRef.current = null;
       setSelectionCopyState('idle');
     }, SELECTION_COPY_FEEDBACK_MS);
+  }
+
+  /** Keyboard / context-menu copy on PDF pages yields reflowed, de-hyphenated prose. */
+  function handleStageCopy(event: ReactClipboardEvent<HTMLElement>): void {
+    const stage = stageRef.current;
+    if (!isPdf || mode === 'reflow' || stage === null) {
+      return;
+    }
+    const smart = extractIntelligentPdfSelection(stage, window.getSelection(), doc.metadata.title ?? title);
+    if (smart === null || smart.cleanText.trim() === '') {
+      return;
+    }
+    event.preventDefault();
+    event.clipboardData.setData('text/plain', smart.cleanText);
+  }
+
+  /** Link annotation rect under the pointer, even though the text layer sits above the links. */
+  function pdfLinkAt(clientX: number, clientY: number): HTMLAnchorElement | null {
+    const hit = document
+      .elementsFromPoint(clientX, clientY)
+      .find((el): el is HTMLAnchorElement => el instanceof HTMLAnchorElement && el.classList.contains('odv-pdf-annot-link'));
+    return hit ?? null;
+  }
+
+  function handleStageClick(event: ReactMouseEvent<HTMLElement>): void {
+    handleSlideJump(event);
+    const stage = stageRef.current;
+    if (!isPdf || mode === 'reflow' || stage === null || !(event.target instanceof Element)) {
+      return;
+    }
+    const selection = window.getSelection();
+    if (event.detail === 3 && selection !== null) {
+      expandPdfSelectionToParagraph(stage, event.target, selection);
+      return;
+    }
+    if (event.detail === 2 && selection !== null) {
+      expandPdfSelectionToWord(stage, event.target, selection);
+      return;
+    }
+    if (event.detail !== 1 || event.button !== 0 || selection?.isCollapsed === false) {
+      return;
+    }
+    // A real link click (links on top) is handled natively.
+    if (event.target.closest('a') !== null) {
+      return;
+    }
+    const link = pdfLinkAt(event.clientX, event.clientY);
+    const href = link?.getAttribute('href') ?? '';
+    if (href === '') {
+      return;
+    }
+    const internal = /^#odv-pdf-page-(\d+)$/.exec(href);
+    if (internal !== null) {
+      event.preventDefault();
+      scrollToPdfPage(Number(internal[1]));
+    } else if (/^(https?:|mailto:)/i.test(href)) {
+      event.preventDefault();
+      window.open(href, '_blank', 'noopener,noreferrer');
+    }
+  }
+
+  function handleStageMouseMove(event: ReactMouseEvent<HTMLElement>): void {
+    const stage = stageRef.current;
+    if (!isPdf || mode === 'reflow' || stage === null || event.buttons !== 0) {
+      return;
+    }
+    const over = pdfLinkAt(event.clientX, event.clientY) !== null;
+    if (over) {
+      stage.dataset.pdfLinkHover = 'true';
+    } else if (stage.dataset.pdfLinkHover !== undefined) {
+      delete stage.dataset.pdfLinkHover;
+    }
+  }
+
+  function findSelectedPdfText(): void {
+    const text = pdfSelection?.cleanText.trim() ?? '';
+    if (text === '') {
+      return;
+    }
+    setFindQuery(text);
+    if (isMobile) {
+      setMobileFindOpen(true);
+    }
+    requestAnimationFrame(() => {
+      findInputRef.current?.focus();
+    });
   }
 
   // Compute Fit-to-Width zoom whenever the workspace resizes or the document changes.
@@ -4559,8 +4675,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               ref={stageRef}
               className={styles.stage}
               data-testid="document-stage"
-              onClick={handleSlideJump}
+              onClick={handleStageClick}
               onKeyDown={handleSlideJump}
+              onCopy={handleStageCopy}
+              onMouseMove={handleStageMouseMove}
             />
           </div>
           {selectionStats !== null && (
@@ -4574,6 +4692,11 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 <span>
                   {`${selectionStats.wordCount} ${selectionStats.wordCount === 1 ? 'word' : 'words'} · ${selectionStats.charCount} chars`}
                 </span>
+                {pdfSelection !== null && pdfSelection.pageNumbers.length > 0 && (
+                  <span className={styles.selectionPageBadge} data-testid="pdf-selection-page">
+                    {formatPdfPageRef(pdfSelection.pageNumbers)}
+                  </span>
+                )}
                 {(flowDoc !== null || isPdf) && (
                   <>
                     <div className={styles.selectionSwatches} role="group" aria-label="Highlight color">
@@ -4607,16 +4730,63 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 <button
                   type="button"
                   className={styles.selectionCopyButton}
+                  title={pdfSelection !== null ? 'Copy clean reflowed text' : undefined}
                   // Keep the document selection alive so Copy never clears what it copies.
                   onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => void handleCopySelection()}
+                  onClick={() => void handleCopySelection('copy')}
                 >
-                  {selectionCopyState === 'copied'
+                  {selectionCopyKind === 'copy' && selectionCopyState === 'copied'
                     ? 'Copied'
-                    : selectionCopyState === 'failed'
+                    : selectionCopyKind === 'copy' && selectionCopyState === 'failed'
                       ? 'Copy failed'
                       : 'Copy'}
                 </button>
+                {pdfSelection !== null && (
+                  <>
+                    <button
+                      type="button"
+                      className={styles.selectionCopyButton}
+                      data-testid="copy-pdf-quote"
+                      title="Copy as a citation-ready quote with page reference"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => void handleCopySelection('quote')}
+                    >
+                      {selectionCopyKind === 'quote' && selectionCopyState === 'copied'
+                        ? 'Quoted'
+                        : selectionCopyKind === 'quote' && selectionCopyState === 'failed'
+                          ? 'Copy failed'
+                          : 'Copy Quote'}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.selectionCopyButton}
+                      data-testid="copy-pdf-lines"
+                      title="Copy with the original line breaks and columns"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => void handleCopySelection('lines')}
+                    >
+                      {selectionCopyKind === 'lines' && selectionCopyState === 'copied'
+                        ? 'Lines copied'
+                        : selectionCopyKind === 'lines' && selectionCopyState === 'failed'
+                          ? 'Copy failed'
+                          : 'Copy Lines'}
+                    </button>
+                    {pdfSelection.cleanText.length >= 2 &&
+                      pdfSelection.cleanText.length <= 60 &&
+                      !pdfSelection.cleanText.includes('\n') && (
+                        <button
+                          type="button"
+                          className={styles.selectionCopyButton}
+                          data-testid="find-selection"
+                          title="Find this text in the document"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={findSelectedPdfText}
+                        >
+                          Find
+                        </button>
+                      )}
+                  </>
+                )}
               </div>
             </div>
           )}

@@ -16,6 +16,7 @@ import {
   isVeryDarkHexColor,
   pt,
 } from './html/escape.js';
+import { orderPdfSpansForSelection, type OrderedPdfSpan } from './pdfReadingOrder.js';
 
 export type RenderHtmlOptions = RenderOptions;
 
@@ -225,11 +226,17 @@ function renderImagesLayer(
   return parts.join('');
 }
 
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 function renderTextSpan(
-  span: PdfTextSpan,
+  item: OrderedPdfSpan,
+  pageNumber: number,
   options: RenderHtmlOptions,
   fonts: PdfDocumentIR['fonts'],
 ): string {
+  const span = item.span;
   const topPt = spanTopPt(span);
   const decls: string[] = [
     `left: ${pt(span.xPt)}`,
@@ -263,7 +270,18 @@ function renderTextSpan(
   if (rot !== undefined && rot !== 0) {
     decls.push(`transform: rotate(${rot}deg)`);
   }
-  return `<span class="odv-pdf-span" style="${escapeAttr(decls.join('; '))}">${escapeHtml(span.text)}</span>`;
+  const rotatedClass = item.isRotated ? ' odv-pdf-span-rotated' : '';
+  const dataAttrs = [
+    `data-pdf-page="${pageNumber}"`,
+    `data-pdf-col="${item.colIndex}"`,
+    `data-pdf-para="${item.paraIndex}"`,
+    `data-pdf-line="${item.lineIndex}"`,
+    `data-pdf-x="${round2(span.xPt)}"`,
+    `data-pdf-y="${round2(span.yPt)}"`,
+    `data-pdf-w="${round2(item.estWidthPt)}"`,
+    `data-pdf-fs="${round2(span.fontSizePt)}"`,
+  ].join(' ');
+  return `<span class="odv-pdf-span${rotatedClass}" ${dataAttrs} style="${escapeAttr(decls.join('; '))}">${escapeHtml(span.text)}</span>`;
 }
 
 function resolveFontStackFromName(
@@ -285,12 +303,26 @@ function renderTextLayer(
   doc: PdfDocumentIR,
   visibility: ReadonlyMap<string, boolean>,
 ): string {
-  const spans = page.textSpans.filter((span) => isOcgVisible(visibility, span.ocgId));
-  if (spans.length === 0) {
+  const visibleSpans = page.textSpans.filter((span) => isOcgVisible(visibility, span.ocgId));
+  if (visibleSpans.length === 0) {
     return '';
   }
-  const inner = spans.map((span) => renderTextSpan(span, options, doc.fonts)).join('');
-  return `<div class="odv-pdf-text-layer">${inner}</div>`;
+  const ordered = orderPdfSpansForSelection(visibleSpans, page.widthPt);
+  const horizontal: string[] = [];
+  const rotated: string[] = [];
+  for (const item of ordered) {
+    const html = renderTextSpan(item, page.pageNumber, options, doc.fonts);
+    if (item.isRotated) {
+      rotated.push(html);
+    } else {
+      horizontal.push(html);
+    }
+  }
+  const rotatedLayer =
+    rotated.length === 0
+      ? ''
+      : `<div class="odv-pdf-rotated-layer">${rotated.join('')}</div>`;
+  return `<div class="odv-pdf-text-layer">${horizontal.join('')}${rotatedLayer}</div>`;
 }
 
 function annotBoxStyle(annot: PdfAnnotation): string {
@@ -362,8 +394,8 @@ function renderFixedPage(
     pageSectionOpen(page) +
     renderSvgLayer(page, visibility) +
     renderImagesLayer(page, assetUrls, visibility) +
-    renderTextLayer(page, options, doc, visibility) +
     renderAnnotsLayer(page) +
+    renderTextLayer(page, options, doc, visibility) +
     '</section>'
   );
 }

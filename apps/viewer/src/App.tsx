@@ -24,16 +24,32 @@ import {
 } from './lib/password';
 import { DocumentParseError } from '@office-document-viewer/core';
 import { useDisplayPreferences } from './lib/theme';
+import styles from './App.module.css';
 
 type Phase =
   | { readonly kind: 'landing'; readonly error: string | null }
   | {
       readonly kind: 'loading';
+      readonly title: string;
       readonly label: string;
       readonly progressFraction: number;
       readonly progressDetail: string | null;
     }
   | { readonly kind: 'ready'; readonly doc: OfficeDocumentIR; readonly title: string };
+
+function initialPhaseForSearch(file: string | undefined): Phase {
+  if (file === undefined) {
+    return { kind: 'landing', error: null };
+  }
+  const title = describeSource({ kind: 'url', raw: file });
+  return {
+    kind: 'loading',
+    title,
+    label: `Opening ${title}…`,
+    progressFraction: 0,
+    progressDetail: null,
+  };
+}
 
 function errorMessage(error: unknown): string {
   if (error instanceof FriendlyLoadError) {
@@ -57,7 +73,7 @@ export function App() {
   const display = useDisplayPreferences();
   const search = useSearch({ from: '/' });
   const navigate = useNavigate({ from: '/' });
-  const [phase, setPhase] = useState<Phase>({ kind: 'landing', error: null });
+  const [phase, setPhase] = useState<Phase>(() => initialPhaseForSearch(search.file));
   const coordinatorRef = useRef<DocumentLoadCoordinator<DocumentSource> | null>(null);
   const [passwordPrompt, setPasswordPrompt] = useState<PasswordPromptState>(INITIAL_PASSWORD_PROMPT);
   const passwordPromptRef = useRef(passwordPrompt);
@@ -171,6 +187,7 @@ export function App() {
                   }
                 : {
                     kind: 'loading',
+                    title,
                     label: `Opening ${title}…`,
                     progressFraction: event.fraction,
                     progressDetail: event.detail ?? null,
@@ -179,6 +196,7 @@ export function App() {
           };
           setPhase({
             kind: 'loading',
+            title,
             label: `Opening ${title}…`,
             progressFraction: 0,
             progressDetail: null,
@@ -242,6 +260,66 @@ export function App() {
         onClose={closeDocument}
         display={display}
       />
+    );
+  }
+
+  // Direct document URLs (`/?file=...`) render a viewer-matched loading shell immediately
+  // instead of flashing the Landing page before the document finishes fetching & parsing.
+  const isDirectLoading =
+    search.file !== undefined &&
+    passwordPrompt.pending === null &&
+    (phase.kind === 'loading' || (phase.kind === 'landing' && phase.error === null));
+  if (isDirectLoading) {
+    const loadingTitle =
+      phase.kind === 'loading' ? phase.title : describeSource({ kind: 'url', raw: search.file });
+    const loadingLabel = phase.kind === 'loading' ? phase.label : `Opening ${loadingTitle}…`;
+    const loadingDetail = phase.kind === 'loading' ? phase.progressDetail : null;
+    const pct =
+      phase.kind === 'loading'
+        ? Math.round(Math.max(0, Math.min(1, phase.progressFraction)) * 100)
+        : 0;
+    return (
+      <div className={styles.loadingShell} data-testid="document-loading-shell">
+        <header className={styles.loadingHeader}>
+          <button
+            type="button"
+            className={styles.button}
+            onClick={closeDocument}
+            aria-label="Back to documents"
+          >
+            ← Back
+          </button>
+          <span className={styles.loadingTitle}>{loadingTitle}</span>
+        </header>
+        <div
+          className={styles.loadingProgressTrack}
+          role="progressbar"
+          aria-label="Opening document"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+        >
+          <div
+            className={styles.loadingProgressBar}
+            style={{ width: `${Math.max(8, pct)}%` }}
+          />
+        </div>
+        <main className={styles.loadingStage} aria-busy="true">
+          <div className={styles.loadingStatus}>
+            <span>{loadingLabel}</span>
+            {loadingDetail !== null && (
+              <span className={styles.loadingDetail}>{loadingDetail}</span>
+            )}
+          </div>
+          <div className={styles.loadingSheet} aria-hidden="true">
+            <div className={styles.loadingLineWide} />
+            <div className={styles.loadingLineMed} />
+            <div className={styles.loadingLineFull} />
+            <div className={styles.loadingLineFull} />
+            <div className={styles.loadingLineShort} />
+          </div>
+        </main>
+      </div>
     );
   }
 

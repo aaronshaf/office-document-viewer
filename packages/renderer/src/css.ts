@@ -107,6 +107,8 @@ const PDF_RULES = `
   top: 0;
   display: block;
   pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
   z-index: 0;
 }
 
@@ -115,13 +117,28 @@ const PDF_RULES = `
   display: block;
   z-index: 1;
   max-width: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.odv-pdf-annots {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
 }
 
 .odv-pdf-text-layer {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 3;
   overflow: hidden;
+}
+
+.odv-pdf-rotated-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 .odv-pdf-span {
@@ -131,12 +148,21 @@ const PDF_RULES = `
   transform-origin: 0 100%;
   user-select: text;
   -webkit-user-select: text;
+  padding: 0.12em 0.04em;
+  margin: -0.12em -0.04em;
+  cursor: text;
 }
 
-.odv-pdf-annots {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
+.odv-pdf-span::selection {
+  background: rgba(37, 99, 235, 0.28);
+}
+
+[data-theme='dark'] .odv-pdf-span::selection {
+  background: rgba(96, 165, 250, 0.36);
+}
+
+.odv-pdf-span-rotated {
+  pointer-events: auto;
 }
 
 .odv-pdf-annot {
@@ -147,6 +173,9 @@ const PDF_RULES = `
 .odv-pdf-annot-link {
   display: block;
   background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
 }
 
 .odv-pdf-annot-link:hover,

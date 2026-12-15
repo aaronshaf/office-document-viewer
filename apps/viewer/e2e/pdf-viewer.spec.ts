@@ -14,6 +14,19 @@ async function openShowcase(page: Page) {
 }
 
 test.describe('PDF showcase', () => {
+  test('direct ?file= URL shows viewer loading shell without flashing Landing', async ({ page }) => {
+    // Delay the PDF response briefly so the initial loading state is observable.
+    await page.route('**/samples/iso-32000-pdf-showcase.pdf', async (route) => {
+      await new Promise((r) => setTimeout(r, 200));
+      await route.continue();
+    });
+    await page.goto(`/?file=${encodeURIComponent(SAMPLE)}`);
+    await expect(page.getByTestId('document-loading-shell')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Office Document Viewer' })).toHaveCount(0);
+    const stage = page.getByTestId('document-stage');
+    await expect(stage).toHaveAttribute('data-doc-loaded', 'true', { timeout: 45_000 });
+  });
+
   test('opens with verified integrity, three pages and readable text', async ({ page }) => {
     const stage = await openShowcase(page);
     await expect(page.getByRole('button', { name: 'Inspector', exact: true })).toHaveAttribute(
@@ -109,5 +122,110 @@ test.describe('PDF showcase', () => {
         item.grade,
       );
     }
+  });
+
+  test.describe('intelligent text selection', () => {
+    const RFC = '/test-documents/rfc9457-problem-details.pdf';
+
+    async function openRfc(page: Page) {
+      await page.goto('/');
+      await page.evaluate(() => window.localStorage.clear());
+      await page.goto(`/?file=${RFC}`);
+      const stage = page.getByTestId('document-stage');
+      await expect(stage).toHaveAttribute('data-doc-loaded', 'true', { timeout: 45_000 });
+      await stage.locator('#odv-pdf-page-1 .odv-pdf-span').first().waitFor();
+      return stage;
+    }
+
+    /** Selects from the start of the nth page-1 span to the end of the (n + count - 1)th. */
+    async function selectSpans(page: Page, from: number, count: number) {
+      await page.evaluate(
+        ({ from, count }) => {
+          const spans = Array.from(
+            document.querySelectorAll('#odv-pdf-page-1 .odv-pdf-span'),
+          ).filter((el) => (el.textContent ?? '').trim() !== '');
+          const first = spans[from]!;
+          const last = spans[from + count - 1]!;
+          const range = document.createRange();
+          range.setStart(first.firstChild!, 0);
+          range.setEnd(last.firstChild!, (last.textContent ?? '').length);
+          const selection = window.getSelection()!;
+          selection.removeAllRanges();
+          selection.addRange(range);
+        },
+        { from, count },
+      );
+    }
+
+    test('selecting across spans offers page badge, quote, lines, highlight and note', async ({ page }) => {
+      await openRfc(page);
+      await selectSpans(page, 0, 4);
+      const pill = page.getByTestId('selection-stats');
+      await expect(pill).toBeVisible();
+      await expect(pill.getByTestId('pdf-selection-page')).toHaveText('p. 1');
+      await expect(pill.getByTestId('copy-pdf-quote')).toBeVisible();
+      await expect(pill.getByTestId('copy-pdf-lines')).toBeVisible();
+      await expect(pill.getByTestId('highlight-amber')).toBeVisible();
+      await expect(pill.getByTestId('annotate-selection')).toBeVisible();
+    });
+
+    test('Find populates the find bar and shows matches', async ({ page }) => {
+      await openRfc(page);
+      const word = await page.evaluate(() => {
+        const span = Array.from(document.querySelectorAll('#odv-pdf-page-1 .odv-pdf-span')).find(
+          (el) => /^[A-Za-z]{6,}$/.test((el.textContent ?? '').trim()),
+        );
+        if (!span) {
+          throw new Error('no single-word span');
+        }
+        const range = document.createRange();
+        range.selectNodeContents(span);
+        const selection = window.getSelection()!;
+        selection.removeAllRanges();
+        selection.addRange(range);
+        return (span.textContent ?? '').trim();
+      });
+      await page.getByTestId('find-selection').click();
+      await expect(page.getByRole('searchbox', { name: 'Find in document' })).toHaveValue(word);
+      await expect.poll(() => page.evaluate(() => CSS.highlights.has('odv-find'))).toBe(true);
+      await expect(page.locator('[aria-live="polite"]').filter({ hasText: /\d+\s*(of|\/)\s*\d+|match/i }).first()).toBeVisible();
+    });
+
+    test('highlighting a selected passage persists it in the Notes panel', async ({ page }) => {
+      await openRfc(page);
+      await selectSpans(page, 0, 4);
+      await page.getByTestId('highlight-amber').click();
+      await expect.poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber'))).toBe(true);
+      const sidebar = page.getByRole('complementary', { name: 'Document outline' });
+      await expect(sidebar.getByRole('tab', { name: /^Notes \(1\)$/ })).toBeVisible();
+      await sidebar.getByRole('tab', { name: /^Notes/ }).click();
+      await expect(page.getByTestId('annotations-list').locator('li')).toHaveCount(1);
+      await page.reload();
+      await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
+        timeout: 45_000,
+      });
+      await expect.poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber'))).toBe(true);
+    });
+
+    test('triple-click selects the whole visual paragraph', async ({ page }) => {
+      await openRfc(page);
+      const span = page
+        .locator('#odv-pdf-page-1 .odv-pdf-span[data-pdf-para]')
+        .filter({ hasText: /\w{4,}/ })
+        .nth(3);
+      await span.scrollIntoViewIfNeeded();
+      const para = await span.getAttribute('data-pdf-para');
+      await span.click({ clickCount: 3 });
+      await expect(page.getByTestId('selection-stats')).toBeVisible();
+      const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+      const expected = await page.evaluate(
+        (p) =>
+          Array.from(document.querySelectorAll(`#odv-pdf-page-1 .odv-pdf-span[data-pdf-para="${p}"]`))
+            .map((el) => el.textContent ?? '')
+            .join(''),
+        para,
+      );
+      expect(selected.replace(/\s+/g, '')).toContain(expected.replace(/\s+/g, ''));
+    });
   });
 });
