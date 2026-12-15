@@ -36,4 +36,40 @@ test.describe('document loading', () => {
     await expect(page.getByRole('button', { name: /english-en\.docx/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /test1\.odt/ })).toBeVisible();
   });
+
+  test('landing search and format filters narrow the sample library, with an empty state', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const search = page.getByRole('searchbox', { name: 'Search sample documents' });
+    await search.fill('pdf');
+    await expect(page.getByRole('button', { name: /RFC 9457/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /test1\.docx/ })).toHaveCount(0);
+
+    await search.fill('zzzz-no-such-file');
+    await expect(page.getByText('No matching documents')).toBeVisible();
+    await page.getByRole('button', { name: 'Reset filters' }).click();
+    await expect(search).toHaveValue('');
+    await expect(page.getByRole('button', { name: /test1\.docx/ })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Grid view' }).click();
+    await expect(page.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'ODT', exact: true }).click();
+    await expect(page.getByRole('button', { name: /test1\.odt/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /test1\.docx/ })).toHaveCount(0);
+  });
+
+  test('Show page ruler persists in the Display popover', async ({ page, isMobile }) => {
+    test.skip(isMobile === true, 'The ruler is a desktop page-view feature.');
+    await page.goto('/?file=/test-documents/test1.docx');
+    await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
+      timeout: 45_000,
+    });
+    await page.getByRole('button', { name: /display/i }).first().click();
+    const toggle = page.getByRole('button', { name: 'Show page ruler' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(await page.evaluate(() => window.localStorage.getItem('odv-show-ruler'))).toBe('false');
+  });
 });

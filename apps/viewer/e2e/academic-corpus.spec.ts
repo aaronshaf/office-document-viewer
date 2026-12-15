@@ -400,7 +400,10 @@ test.describe('academic corpus', () => {
     await paragraph.scrollIntoViewIfNeeded();
     await paragraph.click({ clickCount: 3 });
     const pill = page.getByTestId('selection-stats');
-    await expect(pill).toContainText(/\d+ words? · \d+ chars?/);
+    await expect(pill).toBeVisible();
+    await expect(pill.getByTestId('annotate-selection')).toHaveText('Note');
+    await expect(pill.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
+    await expect(pill).not.toContainText(/\bwords?\b|\bchars?\b/);
     await expect(pill.getByTestId('highlight-amber')).toBeVisible();
     await expect(pill.getByTestId('annotate-selection')).toBeVisible();
 
@@ -612,15 +615,10 @@ test.describe('academic corpus', () => {
     await expect(statusLine).not.toContainText('Draft');
   });
 
-  test('ucl-thesis-template.docx — precision find (Match case & Whole word), outline ScrollSpy, reading progress, axe', async ({
+  test('ucl-thesis-template.docx — precision find (Match case & Whole word), outline ScrollSpy, axe', async ({
     page,
   }) => {
     await openDocument(page, 'ucl-thesis-template.docx');
-
-    // Reading progress bar is present and decorative.
-    const progress = page.getByTestId('reading-progress');
-    await expect(progress).toBeAttached();
-    await expect(progress).toHaveAttribute('aria-hidden', 'true');
 
     // Outline ScrollSpy marks the first heading initially and updates on heading jump.
     const outline = page.getByRole('complementary', { name: 'Document outline' });
@@ -634,13 +632,6 @@ test.describe('academic corpus', () => {
       timeout: 5_000,
     });
     await expect(outlineButtons.first()).not.toHaveAttribute('aria-current', 'location');
-
-    // Reading progress advances above 0% after scrolling down.
-    await expect
-      .poll(async () =>
-        progress.locator('> div').evaluate((el) => Number.parseFloat((el as HTMLElement).style.width || '0')),
-      )
-      .toBeGreaterThan(0);
 
     // Precision Academic Find: Match case (Aa) and Whole word (W) narrow match counts.
     const findInput = page.getByRole('searchbox', { name: 'Find in document' });

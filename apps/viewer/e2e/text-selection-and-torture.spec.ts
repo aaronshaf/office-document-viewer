@@ -195,19 +195,15 @@ test.describe('text selection', () => {
 
     const pill = page.locator('[data-testid="selection-stats"]');
     await expect(pill).toBeVisible();
-    await expect(pill).toHaveAttribute('role', 'status');
-    await expect(pill).toHaveAttribute('aria-live', 'polite');
+    await expect(pill).toHaveAttribute('role', 'toolbar');
+    await expect(pill).toHaveAccessibleName('Selection actions');
 
-    const label = normalize(await pill.locator('span').innerText());
-    const match = /^(\d+) words? · (\d+) chars$/.exec(label);
-    expect(match, `unexpected pill label: ${label}`).not.toBeNull();
-    const wordCount = Number(match?.[1] ?? 0);
-    const charCount = Number(match?.[2] ?? 0);
-    expect(wordCount).toBeGreaterThan(0);
-    expect(charCount).toBeGreaterThan(0);
+    // The calm toolbar offers actions only: no word / character telemetry.
+    await expect(pill.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
+    await expect(pill.getByTestId('annotate-selection')).toHaveText('Note');
+    await expect(pill).not.toContainText(/\bwords?\b|\bchars?\b/);
     const selected = (await selectedText(page)).trim();
-    expect(wordCount).toBe(selected.match(/[\p{L}\p{N}]+/gu)?.length ?? 0);
-    expect(charCount).toBe(selected.length);
+    expect(selected.length).toBeGreaterThan(0);
 
     // Copy must not clear the selection it copies, and should confirm with "Copied".
     const copy = pill.getByRole('button', { name: 'Copy', exact: true });

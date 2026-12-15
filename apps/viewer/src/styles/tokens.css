@@ -35,6 +35,16 @@
   --color-format-red-fg: #b3261e;
   --color-format-amber-bg: #fde3c0;
   --color-format-amber-fg: #a85400;
+  /* Filled folded-corner document glyph: saturated page fill, white line work. */
+  --color-doc-blue: #2684fc;
+  --color-doc-red: #d93025;
+  --color-doc-amber: #e39700;
+  --color-doc-teal: #12a08a;
+  --color-doc-ink: #ffffff;
+  --color-doc-fold: rgb(0 0 0 / 0.24);
+  /* Horizontal ruler: faint margin wash and hairline ticks. */
+  --color-ruler-margin: rgba(0, 0, 0, 0.03);
+  --color-ruler-tick: color-mix(in srgb, var(--color-text-muted) 55%, transparent);
   --color-danger: #b12018;
   --color-danger-soft: #fdf2f2;
   --color-success: #0e6f45;
@@ -61,7 +71,7 @@
   --highlight-ink: #000000;
 
   /* Reader annotations: translucent highlighter tints for the page, solid accents for swatches and card stripes. */
-  --ann-amber-tint: rgb(245 190 60 / 0.42);
+  --ann-amber-tint: rgba(255, 213, 79, 0.38);
   --ann-sage-tint: rgb(120 170 110 / 0.40);
   --ann-rose-tint: rgb(235 120 140 / 0.36);
   --ann-sky-tint: rgb(100 170 230 / 0.38);
@@ -71,8 +81,8 @@
   --ann-rose: #c24560;
   --ann-sky: #2f7fc0;
 
-  /* Crisp paper edge on a quiet neutral canvas. */
-  --shadow-page: 0 1px 3px 1px rgba(60, 64, 67, 0.14), 0 1px 2px 0 rgba(60, 64, 67, 0.22);
+  /* Razor-crisp neutral paper edge with calm, restrained depth. */
+  --shadow-page: 0 0 0 1px #c7c7c7, 0 1px 2px rgba(60, 64, 67, 0.08);
   --shadow-floating: 0 4px 16px rgba(60, 64, 67, 0.14), 0 1px 4px rgba(60, 64, 67, 0.1);
   --shadow-sheet: var(--shadow-page);
   --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.04);
@@ -118,6 +128,13 @@
   --color-format-red-fg: #f6aea9;
   --color-format-amber-bg: #4a3315;
   --color-format-amber-fg: #fdc875;
+  --color-doc-blue: #2f8bfd;
+  --color-doc-red: #e0483c;
+  --color-doc-amber: #e39700;
+  --color-doc-teal: #1fae97;
+  --color-doc-ink: #ffffff;
+  --color-doc-fold: rgb(0 0 0 / 0.3);
+  --color-ruler-margin: rgba(255, 255, 255, 0.03);
   --color-danger: #f57c73;
   --color-danger-soft: #351a19;
   --color-success: #5dd39e;
@@ -189,6 +206,14 @@
   --color-format-red-fg: #000000;
   --color-format-amber-bg: #ffffff;
   --color-format-amber-fg: #000000;
+  --color-doc-blue: #000000;
+  --color-doc-red: #000000;
+  --color-doc-amber: #000000;
+  --color-doc-teal: #000000;
+  --color-doc-ink: #ffffff;
+  --color-doc-fold: rgb(255 255 255 / 0.35);
+  --color-ruler-margin: rgba(0, 0, 0, 0.08);
+  --color-ruler-tick: #000000;
   --color-danger: #8b0000;
   --color-danger-soft: #ffffff;
   --color-success: #004d1a;
@@ -255,6 +280,14 @@
   --color-format-red-fg: #ffffff;
   --color-format-amber-bg: #000000;
   --color-format-amber-fg: #ffffff;
+  --color-doc-blue: #ffffff;
+  --color-doc-red: #ffffff;
+  --color-doc-amber: #ffffff;
+  --color-doc-teal: #ffffff;
+  --color-doc-ink: #000000;
+  --color-doc-fold: rgb(0 0 0 / 0.35);
+  --color-ruler-margin: rgba(255, 255, 255, 0.1);
+  --color-ruler-tick: #ffffff;
   --color-danger: #ff7b72;
   --color-danger-soft: #2d0b0e;
   --color-success: #56d364;

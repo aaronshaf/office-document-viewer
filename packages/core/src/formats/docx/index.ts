@@ -20,6 +20,7 @@ import type {
   FootnoteEntry,
   HeaderFooterSet,
   InlineNode,
+  ParagraphBlock,
 } from '../../ir/types.js';
 import { ScriptDetector } from '../../text/scripts.js';
 import { NS } from '../../xml/namespaces.js';
@@ -439,10 +440,11 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
         const type = wAttr(note, 'type');
         if (id === undefined || (type !== undefined && type !== 'normal')) continue;
         const key = `${elementName === 'footnote' ? 'fn' : 'en'}${id}`;
+        const refName = elementName === 'footnote' ? 'footnoteRef' : 'endnoteRef';
         footnotes[key] = {
           id: key,
           kind: elementName,
-          blocks: stripLeadingNoteTabs(parseCellBlocks(note, noteCtx)),
+          blocks: stripLeadingNoteTabs(applyPreMarkerNoteIndent(note, parseCellBlocks(note, noteCtx), refName)),
         };
       }
       return undefined;
@@ -615,6 +617,140 @@ function collectCommentParaIds(comment: XmlElement): string[] {
   };
   visit(comment);
   return out;
+}
+
+const NOTE_RUN_SKIP = new Set(['rPr', 'lastRenderedPageBreak']);
+
+/** First `w:p` in a footnote/endnote that actually contains runs. */
+function firstNonEmptyNoteParagraph(note: XmlElement): XmlElement | undefined {
+  for (const p of childElements(note, NS.w, 'p')) {
+    if (childElements(p, NS.w, 'r').length > 0) return p;
+  }
+  return undefined;
+}
+
+/**
+ * Authors sometimes pad footnote markers with literal spaces/tabs before `<w:footnoteRef/>`
+ * instead of `w:ind`. Count that padding so it can be converted to a first-line indent.
+ * Returns `undefined` when the marker is absent or any pre-marker run has real content.
+ */
+function measurePreMarkerWhitespace(
+  para: XmlElement,
+  refName: 'footnoteRef' | 'endnoteRef',
+): { leadingSpaces: number; leadingTabs: number } | undefined {
+  const runs = childElements(para, NS.w, 'r');
+  const refIdx = runs.findIndex((run) =>
+    run.children.some((c) => c.type === 'element' && c.ns === NS.w && c.localName === refName),
+  );
+  if (refIdx < 0) return undefined;
+  let leadingSpaces = 0;
+  let leadingTabs = 0;
+  for (let i = 0; i < refIdx; i++) {
+    for (const child of runs[i]!.children) {
+      if (child.type !== 'element') continue;
+      if (child.ns !== NS.w || NOTE_RUN_SKIP.has(child.localName)) continue;
+      if (child.localName === 'tab') {
+        leadingTabs++;
+        continue;
+      }
+      if (child.localName === 't' || child.localName === 'delText') {
+        const text = textContent(child);
+        if (text.trim() !== '') return undefined;
+        for (const ch of text) {
+          if (ch === ' ' || ch === '\u00A0') leadingSpaces++;
+        }
+        continue;
+      }
+      return undefined;
+    }
+  }
+  return { leadingSpaces, leadingTabs };
+}
+
+function noteParaFontSizePt(para: ParagraphBlock): number {
+  for (const c of para.children) {
+    if (c.kind === 'text' && c.style.fontSizePt !== undefined) return c.style.fontSizePt;
+  }
+  return 10;
+}
+
+/** Remove the pre-marker spaces/tabs that were converted into `firstLineIndentPt`. */
+function stripPreMarkerInlines(
+  children: readonly InlineNode[],
+  leadingSpaces: number,
+  leadingTabs: number,
+): readonly InlineNode[] {
+  let remainingSpaces = leadingSpaces;
+  let remainingTabs = leadingTabs;
+  const out: InlineNode[] = [];
+  let i = 0;
+  for (; i < children.length && (remainingSpaces > 0 || remainingTabs > 0); i++) {
+    const c = children[i]!;
+    if (c.kind === 'tab' && remainingTabs > 0) {
+      remainingTabs--;
+      continue;
+    }
+    if (c.kind === 'text') {
+      let j = 0;
+      while (j < c.text.length && remainingSpaces > 0) {
+        const ch = c.text[j]!;
+        if (ch === ' ' || ch === '\u00A0') {
+          remainingSpaces--;
+          j++;
+        } else {
+          break;
+        }
+      }
+      if (j < c.text.length) {
+        out.push(j === 0 ? c : { ...c, text: c.text.slice(j) });
+        i++;
+        break;
+      }
+      continue;
+    }
+    out.push(c);
+    i++;
+    break;
+  }
+  for (; i < children.length; i++) out.push(children[i]!);
+  return out;
+}
+
+/**
+ * Convert literal spaces/tabs typed before `<w:footnoteRef/>` / `<w:endnoteRef/>` into a first-line
+ * indent. HTML collapses those spaces, so without this the marker snaps to the left margin.
+ */
+function applyPreMarkerNoteIndent(
+  note: XmlElement,
+  blocks: readonly BlockNode[],
+  refName: 'footnoteRef' | 'endnoteRef',
+): readonly BlockNode[] {
+  const xmlPara = firstNonEmptyNoteParagraph(note);
+  if (xmlPara === undefined) return blocks;
+  const measured = measurePreMarkerWhitespace(xmlPara, refName);
+  if (measured === undefined) return blocks;
+  const { leadingSpaces, leadingTabs } = measured;
+  if (leadingSpaces < 2 && leadingTabs === 0) return blocks;
+
+  const idx = blocks.findIndex((b) => b.kind === 'paragraph' && b.children.length > 0);
+  if (idx < 0) return blocks;
+  const para = blocks[idx]!;
+  if (para.kind !== 'paragraph') return blocks;
+  // Hanging indent is encoded as a negative first-line indent; leave those paragraphs alone.
+  if (para.style.firstLineIndentPt !== undefined && para.style.firstLineIndentPt < 0) return blocks;
+
+  const fontSizePt = noteParaFontSizePt(para);
+  const preMarkerIndentPt = Math.round((leadingSpaces * fontSizePt * 0.22 + leadingTabs * 36) * 10) / 10;
+  const next = [...blocks];
+  next[idx] = {
+    ...para,
+    children: stripPreMarkerInlines(para.children, leadingSpaces, leadingTabs),
+    style: {
+      ...para.style,
+      firstLineIndentPt: (para.style.firstLineIndentPt ?? 0) + preMarkerIndentPt,
+    },
+  };
+  return next;
 }
 
 /** Concatenates `w:t` text beneath `el` (comment paragraphs). */

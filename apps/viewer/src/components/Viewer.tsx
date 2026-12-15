@@ -7,6 +7,7 @@ import {
   useState,
   type ChangeEvent,
   type ClipboardEvent as ReactClipboardEvent,
+  type CSSProperties,
   type FormEvent,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -15,6 +16,7 @@ import {
 } from 'react';
 import {
   computeDocumentIntegrity,
+  exportDocumentToMarkdown,
   mathMlToLatex,
   type BlockNode,
   type CommentEntry,
@@ -25,6 +27,7 @@ import {
   type RevisionViewMode,
 } from '@office-document-viewer/core';
 import {
+  exportSelfContainedHtml,
   mountDocument,
   type OutlineItem,
   type RenderMode,
@@ -60,6 +63,7 @@ import {
   type IntelligentPdfSelection,
 } from '../lib/pdfSelection';
 import { buildPdfOutline, pdfPageDomId, type PdfOutlineEntry } from '../lib/outline';
+import { pdfToMarkdown } from '../lib/pdfExport';
 import { gridToCsv, htmlTableToGrid } from '../lib/exportTable';
 import {
   advancePlayback,
@@ -74,11 +78,30 @@ import type { UseDisplayPreferences } from '../lib/theme';
 import { ThemeSegmented } from './ThemeSegmented';
 import { CompareDialog } from './CompareDialog';
 import { Inspector } from './Inspector';
+import { WorkspaceRuler } from './WorkspaceRuler';
 
 const ZOOM_STEPS = [40, 50, 75, 90, 100, 115, 125, 150, 175, 200] as const;
 const MIN_ZOOM: number = ZOOM_STEPS[0];
 const MAX_ZOOM: number = ZOOM_STEPS[ZOOM_STEPS.length - 1] ?? 200;
 const DEFAULT_ZOOM = 100;
+const RULER_STORAGE_KEY = 'odv-show-ruler';
+
+/** The page ruler defaults to visible; storage can be missing or blocked, so every access is guarded. */
+function readStoredRulerVisible(): boolean {
+  try {
+    return typeof window === 'undefined' || window.localStorage.getItem(RULER_STORAGE_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+function writeStoredRulerVisible(visible: boolean): void {
+  try {
+    window.localStorage.setItem(RULER_STORAGE_KEY, visible ? 'true' : 'false');
+  } catch {
+    // Storage can be unavailable (private mode, sandboxed frames); the choice then lasts for this visit only.
+  }
+}
 
 /**
  * Horizontal space Fit-to-Width must leave free so a slide's full frame lands inside `.workspace`
@@ -370,6 +393,46 @@ function truncateNoteLabel(text: string, max = 72): string {
   return `${text.slice(0, max - 1).trimEnd()}…`;
 }
 
+type NotesFilter = 'all' | 'annotations' | 'comments' | 'footnotes';
+
+const NOTES_FILTER_LABELS: Readonly<Record<NotesFilter, string>> = {
+  all: 'All',
+  annotations: 'Annotations',
+  comments: 'Comments',
+  footnotes: 'Footnotes',
+};
+
+const COMMENT_AVATAR_TONES = 6;
+
+/** Deterministic tone index so one author always keeps the same avatar colour. */
+function commentAvatarTone(author: string): number {
+  let hash = 0;
+  for (const char of author) {
+    hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
+  }
+  return hash % COMMENT_AVATAR_TONES;
+}
+
+/** First letter of the author's name (or their initials for a "Given Family" pair). */
+function commentAvatarInitial(author: string, initials: string | undefined): string {
+  const fromInitials = initials?.trim();
+  const source = fromInitials !== undefined && fromInitials !== '' ? fromInitials : author;
+  const first = Array.from(source.trim())[0];
+  return first === undefined ? '?' : first.toLocaleUpperCase();
+}
+
+/** Short quiet date ("Mar 4, 2024"); an unparseable stamp is dropped rather than shown raw. */
+function formatCommentDate(raw: string | undefined): string | null {
+  if (raw === undefined || raw.trim() === '') {
+    return null;
+  }
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+  return parsed.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
 function footnoteOrdinal(entry: FootnoteEntry, footnotes: FlowDocumentIR['footnotes']): number {
   const siblings = Object.values(footnotes).filter((note) => note.kind === entry.kind);
   const index = siblings.findIndex((note) => note.id === entry.id);
@@ -645,13 +708,8 @@ function placePopover(
   return { top, left, width };
 }
 
-/** Unicode letter/number runs: the academic "word" unit shown in the selection pill. */
-const SELECTION_WORD_PATTERN = /[\p{L}\p{N}]+/gu;
-
 interface SelectionStats {
   readonly text: string;
-  readonly wordCount: number;
-  readonly charCount: number;
 }
 
 type SelectionCopyState = 'idle' | 'copied' | 'failed';
@@ -665,11 +723,7 @@ function computeSelectionStats(text: string): SelectionStats | null {
   if (trimmed === '') {
     return null;
   }
-  return {
-    text,
-    wordCount: trimmed.match(SELECTION_WORD_PATTERN)?.length ?? 0,
-    charCount: trimmed.length,
-  };
+  return { text };
 }
 
 /** Legacy copy path for contexts without the async Clipboard API. Restores the user's selection. */
@@ -762,6 +816,34 @@ function downloadTextFile(filename: string, text: string, type: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function exportFileBasename(title: string): string {
+  const raw = title.trim() === '' ? 'document' : title.trim().replace(/\.[a-z0-9]+$/i, '');
+  const safe = raw.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '');
+  return safe === '' ? 'document' : safe;
+}
+
+type DocumentMenuId = 'file' | 'view' | 'tools' | 'help';
+
+type DocumentMenuEntry =
+  | { readonly kind: 'separator'; readonly key: string }
+  | {
+      readonly kind: 'item';
+      readonly key: string;
+      readonly label: string;
+      readonly hint?: string;
+      readonly role?: 'menuitem' | 'menuitemcheckbox' | 'menuitemradio';
+      readonly checked?: boolean;
+      readonly disabled?: boolean;
+      readonly onSelect: () => void;
+    };
+
+const DOCUMENT_MENUS: readonly { readonly id: DocumentMenuId; readonly label: string }[] = [
+  { id: 'file', label: 'File' },
+  { id: 'view', label: 'View' },
+  { id: 'tools', label: 'Tools' },
+  { id: 'help', label: 'Help' },
+];
+
 export interface ViewerProps {
   readonly doc: OfficeDocumentIR;
   readonly title: string;
@@ -848,10 +930,23 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   // On phones the outline is a full-width overlay, so start with the document visible instead.
   const [outlineOpen, setOutlineOpen] = useState(() => !isMobileViewport());
   const [inspectorOpen, setInspectorOpen] = useState(false);
+  // Two-line document header: collapsible for extra reading room, with a quiet text menu strip.
+  const [headerCollapsed, setHeaderCollapsed] = useState(false);
+  const [notesFilter, setNotesFilter] = useState<NotesFilter>('all');
+  const [rulerVisible, setRulerVisible] = useState(readStoredRulerVisible);
+  useEffect(() => {
+    writeStoredRulerVisible(rulerVisible);
+  }, [rulerVisible]);
+  const [openMenu, setOpenMenu] = useState<{
+    readonly id: DocumentMenuId;
+    readonly top: number;
+    readonly left: number;
+  } | null>(null);
+  const menuTriggerRefs = useRef<Partial<Record<DocumentMenuId, HTMLButtonElement | null>>>({});
+  const menuPopoverRef = useRef<HTMLDivElement>(null);
   const [outline, setOutline] = useState<readonly OutlineItem[]>([]);
   const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
   const pinnedOutlineRef = useRef<{ readonly id: string; readonly until: number } | null>(null);
-  const [readingProgress, setReadingProgress] = useState(0);
   const [workspaceScrolled, setWorkspaceScrolled] = useState(false);
   const [pageTelemetry, setPageTelemetry] = useState<{
     readonly current: number;
@@ -962,6 +1057,19 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     ];
   }, [showFlowSidebarTabs, academicIndexCount]);
   const commentThreads = useMemo(() => groupCommentThreads(flowDoc?.comments), [flowDoc]);
+  const hasFootnoteEntries =
+    flowDoc !== null &&
+    Object.values(flowDoc.footnotes).some((n) => n.kind === 'footnote' || n.kind === 'endnote');
+  const availableNotesFilters: readonly NotesFilter[] = [
+    ...(readerAnnotations.length > 0 ? (['annotations'] as const) : []),
+    ...(commentThreads.roots.length > 0 ? (['comments'] as const) : []),
+    ...(hasFootnoteEntries ? (['footnotes'] as const) : []),
+  ];
+  // Filter chips only appear when at least two kinds of notes exist; a filter whose notes vanish falls back to All.
+  const activeNotesFilter: NotesFilter =
+    availableNotesFilters.length >= 2 && availableNotesFilters.includes(notesFilter)
+      ? notesFilter
+      : 'all';
   const activePresentationSlide =
     doc.kind === 'presentation' ? doc.slides[activeSlideIndex] : undefined;
   const sequence = useMemo(
@@ -1006,7 +1114,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     setRevisionMode('final');
     pinnedOutlineRef.current = null;
     setActiveHeadingId(null);
-    setReadingProgress(0);
     setPageTelemetry(null);
     activeSlideRef.current = 0;
     setActiveSlideIndex(0);
@@ -1323,12 +1430,11 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     annotationRangesRef.current = paintAnnotationHighlights(stage, readerAnnotations);
   }, [doc, mode, revisionMode, renderTheme, dyslexiaMode, readerAnnotations]);
 
-  // Outline ScrollSpy + razor-thin reading progress bar for flow documents.
+  // Outline ScrollSpy and page telemetry for flow and PDF documents.
   useEffect(() => {
     const workspace = workspaceRef.current;
     const stage = stageRef.current;
     if (!workspace || !stage || (doc.kind !== 'flow' && doc.kind !== 'pdf')) {
-      setReadingProgress(0);
       setActiveHeadingId(null);
       setPageTelemetry(null);
       return undefined;
@@ -1339,12 +1445,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     const computeScrollTelemetry = () => {
       rafId = null;
       setWorkspaceScrolled(workspace.scrollTop > 4);
-      const maxScroll = workspace.scrollHeight - workspace.clientHeight;
-      const nextProgress =
-        maxScroll <= 0 ? 0 : Math.max(0, Math.min(100, (workspace.scrollTop / maxScroll) * 100));
-      setReadingProgress((previous) =>
-        Math.abs(previous - nextProgress) < 0.05 ? previous : nextProgress,
-      );
 
       if (mode === 'paginated' || doc.kind === 'pdf') {
         const pages = stage.querySelectorAll<HTMLElement>(
@@ -1519,6 +1619,48 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       document.removeEventListener('pointerdown', onPointerDown, true);
     };
   }, [displayMenuOpen]);
+
+  // Document menu strip: outside click / resize dismiss; focus lands on the first item when opened.
+  const openMenuId = openMenu?.id ?? null;
+  useEffect(() => {
+    if (openMenuId === null) {
+      return undefined;
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) {
+        return;
+      }
+      if (menuPopoverRef.current?.contains(target)) {
+        return;
+      }
+      for (const trigger of Object.values(menuTriggerRefs.current)) {
+        if (trigger?.contains(target)) {
+          return;
+        }
+      }
+      setOpenMenu(null);
+    };
+    const onResize = () => setOpenMenu(null);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('resize', onResize);
+    const frame = requestAnimationFrame(() => {
+      menuPopoverRef.current
+        ?.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')
+        ?.focus();
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [openMenuId]);
+
+  useEffect(() => {
+    if (isMobile || headerCollapsed) {
+      setOpenMenu(null);
+    }
+  }, [isMobile, headerCollapsed]);
 
   // Single-slide focus mode: show only the active slide frame. Re-applies after every re-mount.
   useEffect(() => {
@@ -2413,22 +2555,35 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     seen.add(entry.id);
     const author = entry.author?.trim() || 'Unknown author';
     const excerpt = truncateNoteLabel(entry.text.trim() || '(empty comment)');
+    const dateLabel = formatCommentDate(entry.date);
     const children = (commentThreads.replies.get(entry.id) ?? []).filter((c) => !seen.has(c.id));
     return (
       <li key={entry.id} className={depth > 0 ? styles.commentReply : undefined}>
         <button
           type="button"
-          className={styles.notesItemButton}
+          className={`${styles.notesItemButton} ${styles.commentCard}`}
           onClick={() => jumpToComment(entry.id)}
         >
-          <span className={styles.notesItemMeta}>
-            {depth > 0 ? 'Reply' : 'Comment'} · {author}
-            {entry.resolved === true && <span className={styles.resolvedPill}>Resolved</span>}
+          <span className={styles.commentHead}>
+            <span
+              className={styles.commentAvatar}
+              data-tone={commentAvatarTone(author)}
+              aria-hidden="true"
+            >
+              {commentAvatarInitial(author, entry.initials)}
+            </span>
+            <span className={styles.commentWho}>
+              <span className={styles.notesItemMeta}>
+                {depth > 0 ? 'Reply' : 'Comment'} · {author}
+                {entry.resolved === true && <span className={styles.resolvedPill}>Resolved</span>}
+              </span>
+              {dateLabel !== null && <span className={styles.commentDate}>{dateLabel}</span>}
+            </span>
           </span>
-          <span className={styles.notesItemText}>{excerpt}</span>
+          <span className={styles.commentBody}>{excerpt}</span>
         </button>
         {children.length > 0 && (
-          <ul className={styles.commentReplies}>
+          <ul className={`${styles.commentReplies} ${styles.commentList}`}>
             {children.map((child) => renderCommentThread(child, depth + 1, seen))}
           </ul>
         )}
@@ -3027,7 +3182,14 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         return;
       }
 
-      if (!modifierActive && !isEditable && !compareOpen && !presentationOpen && !shortcutsOpen) {
+      if (
+        !modifierActive &&
+        !isEditable &&
+        !compareOpen &&
+        !presentationOpen &&
+        !shortcutsOpen &&
+        openMenu === null
+      ) {
         if (event.key === '/') {
           event.preventDefault();
           if (isMobile) {
@@ -3119,6 +3281,12 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           mobileFindToggleRef.current?.focus();
           return;
         }
+        if (openMenu !== null) {
+          event.preventDefault();
+          setOpenMenu(null);
+          menuTriggerRefs.current[openMenu.id]?.focus();
+          return;
+        }
         if (displayMenuOpen) {
           event.preventDefault();
           setDisplayMenuOpen(false);
@@ -3198,6 +3366,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     compareOpen,
     shortcutsOpen,
     displayMenuOpen,
+    openMenu,
     isMobile,
     mobileFindOpen,
     mobileMenuOpen,
@@ -3231,6 +3400,303 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       }
     }
   };
+
+  // ----- Document menu strip (File / View / Tools / Help) -----
+  const MENU_WIDTH = 272;
+
+  function showDocumentMenu(id: DocumentMenuId): void {
+    const trigger = menuTriggerRefs.current[id];
+    if (!trigger) {
+      return;
+    }
+    const rect = trigger.getBoundingClientRect();
+    setOpenMenu({
+      id,
+      top: Math.round(rect.bottom + 4),
+      left: Math.max(8, Math.min(Math.round(rect.left - 4), window.innerWidth - MENU_WIDTH - 8)),
+    });
+  }
+
+  function closeDocumentMenu(restoreFocus: boolean): void {
+    const current = openMenu;
+    setOpenMenu(null);
+    if (restoreFocus && current !== null) {
+      menuTriggerRefs.current[current.id]?.focus();
+    }
+  }
+
+  function openNotesSidebar(): void {
+    setOutlineOpen(true);
+    setSidebarTab('notes');
+  }
+
+  function downloadHtmlExport(): void {
+    const html = exportSelfContainedHtml(doc, {
+      title,
+      mode: 'page-sheet',
+      theme: 'light',
+      revisionMode,
+      notes: archivalReaderNotes,
+    });
+    downloadTextFile(`${exportFileBasename(title)}-archival.html`, html, 'text/html;charset=utf-8');
+  }
+
+  function downloadMarkdownExport(): void {
+    const markdown =
+      doc.kind === 'pdf'
+        ? pdfToMarkdown(doc, { includeFrontmatter: true })
+        : exportDocumentToMarkdown(doc, { revisionMode, includeFrontmatter: true });
+    if (markdown === null || markdown === undefined) {
+      return;
+    }
+    downloadTextFile(`${exportFileBasename(title)}.md`, markdown, 'text/markdown;charset=utf-8');
+  }
+
+  function documentMenuEntries(id: DocumentMenuId): readonly DocumentMenuEntry[] {
+    const sep = (key: string): DocumentMenuEntry => ({ kind: 'separator', key });
+    const entries: DocumentMenuEntry[] = [];
+    if (id === 'file') {
+      entries.push(
+        { kind: 'item', key: 'open', label: 'Open another', onSelect: onClose },
+        sep('s1'),
+        {
+          kind: 'item',
+          key: 'print',
+          label: 'Print / Save as PDF',
+          hint: 'Ctrl+P',
+          onSelect: () => window.print(),
+        },
+      );
+      if (flowDoc !== null || isPdf) {
+        entries.push(
+          sep('s2'),
+          {
+            kind: 'item',
+            key: 'export-html',
+            label: 'Export self-contained HTML',
+            onSelect: downloadHtmlExport,
+          },
+          {
+            kind: 'item',
+            key: 'export-md',
+            label: 'Export Markdown',
+            onSelect: downloadMarkdownExport,
+          },
+        );
+      }
+    } else if (id === 'view') {
+      if (isPdf) {
+        entries.push(
+          {
+            kind: 'item',
+            key: 'layout-pages',
+            label: 'Pages',
+            role: 'menuitemradio',
+            checked: mode !== 'reflow',
+            hint: '1',
+            onSelect: () => selectRenderMode('page-sheet'),
+          },
+          {
+            kind: 'item',
+            key: 'layout-reflow',
+            label: 'Reflow',
+            role: 'menuitemradio',
+            checked: mode === 'reflow',
+            hint: '3',
+            onSelect: () => selectRenderMode('reflow'),
+          },
+          sep('s1'),
+        );
+      } else if (!isPresentation) {
+        entries.push(
+          {
+            kind: 'item',
+            key: 'layout-sheet',
+            label: 'Page-Sheet',
+            role: 'menuitemradio',
+            checked: mode === 'page-sheet',
+            hint: '1',
+            onSelect: () => selectRenderMode('page-sheet'),
+          },
+          {
+            kind: 'item',
+            key: 'layout-paginated',
+            label: 'Paginated',
+            role: 'menuitemradio',
+            checked: mode === 'paginated',
+            hint: '2',
+            onSelect: () => selectRenderMode('paginated'),
+          },
+          {
+            kind: 'item',
+            key: 'layout-reflow',
+            label: 'Reflow',
+            role: 'menuitemradio',
+            checked: mode === 'reflow',
+            hint: '3',
+            onSelect: () => selectRenderMode('reflow'),
+          },
+          sep('s1'),
+        );
+      } else {
+        entries.push(
+          {
+            kind: 'item',
+            key: 'present',
+            label: 'Present',
+            disabled: doc.slides.length === 0,
+            onSelect: () => enterPresentation(),
+          },
+          sep('s1'),
+        );
+      }
+      entries.push({
+        kind: 'item',
+        key: 'outline',
+        label: 'Document outline',
+        role: 'menuitemcheckbox',
+        checked: outlineOpen,
+        onSelect: () => setOutlineOpen((open) => !open),
+      });
+      if (!isPresentation && mode !== 'reflow') {
+        entries.push({
+          kind: 'item',
+          key: 'ruler',
+          label: 'Horizontal ruler',
+          role: 'menuitemcheckbox',
+          checked: rulerVisible,
+          onSelect: () => setRulerVisible((on) => !on),
+        });
+      }
+      entries.push(
+        sep('s2'),
+        {
+          kind: 'item',
+          key: 'fit',
+          label: 'Fit to width',
+          role: 'menuitemcheckbox',
+          checked: fitToWidth,
+          onSelect: () => setFitToWidth((on) => !on),
+        },
+        {
+          kind: 'item',
+          key: 'reset-zoom',
+          label: 'Reset zoom (100%)',
+          hint: '0',
+          onSelect: () => {
+            setFitToWidth(false);
+            setManualZoom(DEFAULT_ZOOM);
+          },
+        },
+        sep('s3'),
+        {
+          kind: 'item',
+          key: 'display',
+          label: 'Display settings…',
+          onSelect: () => setDisplayMenuOpen(true),
+        },
+      );
+    } else if (id === 'tools') {
+      if (flowDoc !== null) {
+        entries.push({
+          kind: 'item',
+          key: 'compare',
+          label: 'Compare documents…',
+          onSelect: () => setCompareOpen(true),
+        });
+      }
+      if (showFlowSidebarTabs) {
+        entries.push({
+          kind: 'item',
+          key: 'notes',
+          label: 'Notes & annotations',
+          onSelect: openNotesSidebar,
+        });
+      }
+      entries.push({
+        kind: 'item',
+        key: 'inspector',
+        label: 'Document inspector',
+        role: 'menuitemcheckbox',
+        checked: inspectorOpen,
+        hint: 'I',
+        onSelect: () => setInspectorOpen((open) => !open),
+      });
+    } else {
+      entries.push({
+        kind: 'item',
+        key: 'shortcuts',
+        label: 'Keyboard shortcuts',
+        hint: '?',
+        onSelect: () => setShortcutsOpen(true),
+      });
+    }
+    return entries;
+  }
+
+  function selectMenuEntry(entry: Extract<DocumentMenuEntry, { kind: 'item' }>): void {
+    if (entry.disabled === true) {
+      return;
+    }
+    // Return focus to the trigger first so dialogs opened by the action restore it correctly.
+    closeDocumentMenu(true);
+    entry.onSelect();
+  }
+
+  function handleMenuTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>, id: DocumentMenuId): void {
+    const index = DOCUMENT_MENUS.findIndex((menu) => menu.id === id);
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      showDocumentMenu(id);
+    } else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      event.preventDefault();
+      const step = event.key === 'ArrowRight' ? 1 : -1;
+      const next = DOCUMENT_MENUS[(index + step + DOCUMENT_MENUS.length) % DOCUMENT_MENUS.length];
+      if (next !== undefined) {
+        menuTriggerRefs.current[next.id]?.focus();
+        if (openMenu !== null) {
+          showDocumentMenu(next.id);
+        }
+      }
+    }
+  }
+
+  function handleMenuPopoverKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
+    const root = menuPopoverRef.current;
+    if (root === null || openMenu === null) {
+      return;
+    }
+    const items = Array.from(
+      root.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not([aria-disabled="true"])'),
+    );
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const focusAt = (next: number) => {
+      event.preventDefault();
+      items[(next + items.length) % items.length]?.focus();
+    };
+    if (event.key === 'ArrowDown') {
+      focusAt(current + 1);
+    } else if (event.key === 'ArrowUp') {
+      focusAt(current < 0 ? items.length - 1 : current - 1);
+    } else if (event.key === 'Home') {
+      focusAt(0);
+    } else if (event.key === 'End') {
+      focusAt(items.length - 1);
+    } else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      event.preventDefault();
+      const index = DOCUMENT_MENUS.findIndex((menu) => menu.id === openMenu.id);
+      const step = event.key === 'ArrowRight' ? 1 : -1;
+      const next = DOCUMENT_MENUS[(index + step + DOCUMENT_MENUS.length) % DOCUMENT_MENUS.length];
+      if (next !== undefined) {
+        menuTriggerRefs.current[next.id]?.focus();
+        showDocumentMenu(next.id);
+      }
+    } else if (event.key === 'Tab') {
+      closeDocumentMenu(true);
+    }
+  }
+
+  const showRuler = !isMobile && !isPresentation && mode !== 'reflow' && rulerVisible;
 
   const countLabel =
     findQuery.trim() === ''
@@ -3424,95 +3890,198 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         </header>
       ) : (
       <header className={`${styles.toolbar} ${styles.toolbarDesktop} no-print`}>
-        <div className={styles.toolbarPrimary}>
-          <span
-            className={`${styles.toolbarDocIcon} ${
-              isPresentation
-                ? styles.toolbarDocIconAmber
-                : isPdf
-                  ? styles.toolbarDocIconRed
-                  : styles.toolbarDocIconBlue
-            }`}
-            aria-hidden="true"
-          >
-            {isPresentation ? (
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <rect x="2" y="3" width="12" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.4" />
-                <path d="M5.5 14h5M8 12v2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-              </svg>
-            ) : (
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <path
-                  d="M3.5 2.5h6l3 3v8a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M5.5 8h5M5.5 10.75h3.5"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                />
-              </svg>
-            )}
-          </span>
-
-          <button
-            type="button"
-            className={`${styles.button} ${styles.backButton}`}
-            aria-label="Open another"
-            onClick={onClose}
-          >
-            <span aria-hidden="true">←</span>
-            <span className={styles.backButtonLabel}>Open another</span>
-          </button>
-
-          <h1 className={styles.toolbarTitle} title={title}>
-            {title}
-          </h1>
-
-          <div className={styles.toolbarPrimaryActions}>
-            {flowDoc !== null && (
+        <div
+          className={styles.toolbarPrimaryWrap}
+          data-collapsed={headerCollapsed ? 'true' : undefined}
+        >
+          <div className={styles.toolbarPrimaryClip} inert={headerCollapsed}>
+            <div className={styles.toolbarPrimary}>
               <button
                 type="button"
-                className={`${styles.button} ${styles.compareTrigger}`}
-                aria-pressed={compareOpen}
-                onClick={() => setCompareOpen((open) => !open)}
+                className={`${styles.toolbarDocButton} ${
+                  isPresentation
+                    ? styles.toolbarDocButtonAmber
+                    : isPdf
+                      ? styles.toolbarDocButtonRed
+                      : styles.toolbarDocButtonBlue
+                }`}
+                aria-label="Open another"
+                title="Open another document"
+                onClick={onClose}
               >
-                Compare
+                <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+                  <path
+                    className={styles.docIconPage}
+                    d="M8 3h12l8 8v17a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"
+                  />
+                  <path className={styles.docIconPage} d="M20 3v6a2 2 0 0 0 2 2h6l-8-8Z" />
+                  <path className={styles.docIconFold} d="M20 3v6a2 2 0 0 0 2 2h6l-8-8Z" />
+                  {isPresentation ? (
+                    <>
+                      <rect
+                        className={styles.docIconStroke}
+                        x="10"
+                        y="14.5"
+                        width="12"
+                        height="8"
+                        rx="1.5"
+                        fill="none"
+                        strokeWidth="1.75"
+                      />
+                      <path
+                        className={styles.docIconStroke}
+                        d="M13.5 26h5"
+                        fill="none"
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <rect className={styles.docIconLine} x="10" y="15" width="12" height="1.9" rx="0.95" />
+                      <rect className={styles.docIconLine} x="10" y="19" width="12" height="1.9" rx="0.95" />
+                      <rect className={styles.docIconLine} x="10" y="23" width="8" height="1.9" rx="0.95" />
+                    </>
+                  )}
+                </svg>
               </button>
-            )}
 
-            <button
-              ref={displayMenuButtonRef}
-              type="button"
-              className={`${styles.button} ${styles.displayTrigger}`}
-              data-testid="display-menu-button"
-              aria-expanded={displayMenuOpen}
-              aria-haspopup="dialog"
-              aria-controls={displayMenuOpen ? 'display-popover' : undefined}
-              title="Display, theme, high contrast, and dyslexia settings"
-              onClick={() => setDisplayMenuOpen((open) => !open)}
-            >
-              Display
-              {(highContrast || dyslexiaMode) && (
-                <span className={styles.displayDot} aria-hidden="true" />
-              )}
-            </button>
+              <div className={styles.toolbarTitleStack}>
+                <div className={styles.toolbarTitleRow}>
+                  <h1 className={styles.toolbarTitle} title={title}>
+                    {title}
+                  </h1>
+                  <span className={styles.toolbarLocalBadge} title="Processed locally in your browser">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path
+                        d="M8 1.75 3 3.6v3.9c0 3 2.05 5.4 5 6.75 2.95-1.35 5-3.75 5-6.75V3.6L8 1.75Z"
+                        stroke="currentColor"
+                        strokeWidth="1.3"
+                        strokeLinejoin="round"
+                      />
+                      <path
+                        d="m5.75 8.1 1.7 1.7 3-3.3"
+                        stroke="currentColor"
+                        strokeWidth="1.3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                </div>
+                <div className={styles.toolbarMenuBar} role="group" aria-label="Document menus">
+                  {DOCUMENT_MENUS.map((menu) => (
+                    <button
+                      key={menu.id}
+                      ref={(node) => {
+                        menuTriggerRefs.current[menu.id] = node;
+                      }}
+                      type="button"
+                      className={styles.toolbarMenuTrigger}
+                      aria-haspopup="menu"
+                      aria-expanded={openMenu?.id === menu.id}
+                      aria-controls={openMenu?.id === menu.id ? 'document-menu-popover' : undefined}
+                      onClick={() => {
+                        if (openMenu?.id === menu.id) {
+                          closeDocumentMenu(true);
+                        } else {
+                          showDocumentMenu(menu.id);
+                        }
+                      }}
+                      onPointerEnter={() => {
+                        if (openMenu !== null && openMenu.id !== menu.id) {
+                          showDocumentMenu(menu.id);
+                        }
+                      }}
+                      onKeyDown={(event) => handleMenuTriggerKeyDown(event, menu.id)}
+                    >
+                      {menu.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-            <button
-              ref={inspectorButtonRef}
-              type="button"
-              className={`${styles.button} ${styles.inspectorTrigger}`}
-              aria-pressed={inspectorOpen}
-              title={`Inspector — ${integrityLabel}`}
-              data-integrity-grade={integrity.grade}
-              onClick={() => setInspectorOpen((open) => !open)}
-            >
-              Inspector
-              <span className={styles.integrityDot} aria-hidden="true" />
-            </button>
+              <div className={styles.toolbarPrimaryActions}>
+                {flowDoc !== null && (
+                  <button
+                    type="button"
+                    className={`${styles.button} ${styles.compareTrigger}`}
+                    aria-pressed={compareOpen}
+                    onClick={() => setCompareOpen((open) => !open)}
+                  >
+                    Compare
+                  </button>
+                )}
+
+                {flowDoc !== null && (
+                  <button
+                    type="button"
+                    className={styles.notesTrigger}
+                    aria-label="Open notes and comments"
+                    title="Notes and comments"
+                    onClick={openNotesSidebar}
+                  >
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path
+                        d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9.5L6 16.5v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z"
+                        stroke="currentColor"
+                        strokeWidth="1.45"
+                        strokeLinejoin="round"
+                      />
+                      <path
+                        d="M6.5 7.75h7M6.5 10.25h4.5"
+                        stroke="currentColor"
+                        strokeWidth="1.45"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                    {totalNotesCount > 0 && (
+                      <span className={styles.notesTriggerDot} aria-hidden="true" />
+                    )}
+                  </button>
+                )}
+
+                <button
+                  ref={displayMenuButtonRef}
+                  type="button"
+                  className={`${styles.button} ${styles.displayTrigger}`}
+                  data-testid="display-menu-button"
+                  aria-expanded={displayMenuOpen}
+                  aria-haspopup="dialog"
+                  aria-controls={displayMenuOpen ? 'display-popover' : undefined}
+                  title="Display, theme, high contrast, and dyslexia settings"
+                  onClick={() => setDisplayMenuOpen((open) => !open)}
+                >
+                  Display
+                  {(highContrast || dyslexiaMode) && (
+                    <span className={styles.displayDot} aria-hidden="true" />
+                  )}
+                </button>
+
+                <button
+                  ref={inspectorButtonRef}
+                  type="button"
+                  className={`${styles.button} ${styles.inspectorTrigger}`}
+                  aria-pressed={inspectorOpen}
+                  title={`Inspector — ${integrityLabel}`}
+                  data-integrity-grade={integrity.grade}
+                  onClick={() => setInspectorOpen((open) => !open)}
+                >
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path
+                      d="M8 1.75 3 3.6v3.9c0 3 2.05 5.4 5 6.75 2.95-1.35 5-3.75 5-6.75V3.6L8 1.75Z"
+                      stroke="currentColor"
+                      strokeWidth="1.35"
+                      strokeLinejoin="round"
+                    />
+                    <circle cx="8" cy="7.4" r="1.15" fill="currentColor" />
+                    <path d="M8 9.2v2" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+                  </svg>
+                  Inspector
+                  <span className={styles.integrityDot} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -3722,7 +4291,21 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             </button>
           </div>
 
-          <div className={styles.findGroup ?? ''}>
+          <div
+            className={styles.findGroup ?? ''}
+            data-has-query={findQuery !== '' ? 'true' : undefined}
+          >
+            <svg
+              className={styles.findIcon}
+              width="15"
+              height="15"
+              viewBox="0 0 16 16"
+              fill="none"
+              aria-hidden="true"
+            >
+              <circle cx="7" cy="7" r="4.5" stroke="currentColor" strokeWidth="1.4" />
+              <path d="m10.4 10.4 3.6 3.6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+            </svg>
             <input
               ref={findInputRef}
               type="search"
@@ -3813,8 +4396,64 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               </div>
             </>
           )}
+
+          <button
+            type="button"
+            className={styles.headerToggle}
+            aria-label={headerCollapsed ? 'Show header' : 'Hide header'}
+            title={headerCollapsed ? 'Show header' : 'Collapse header'}
+            aria-expanded={!headerCollapsed}
+            onClick={() => setHeaderCollapsed((collapsed) => !collapsed)}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d={headerCollapsed ? 'm4 6 4 4 4-4' : 'm4 10 4-4 4 4'}
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
         </div>
       </header>
+      )}
+
+      {!isMobile && openMenu !== null && (
+        <div
+          ref={menuPopoverRef}
+          id="document-menu-popover"
+          className={`${styles.documentMenu} no-print`}
+          role="menu"
+          aria-label={DOCUMENT_MENUS.find((menu) => menu.id === openMenu.id)?.label ?? 'Menu'}
+          style={{ top: openMenu.top, left: openMenu.left }}
+          onKeyDown={handleMenuPopoverKeyDown}
+        >
+          {documentMenuEntries(openMenu.id).map((entry) =>
+            entry.kind === 'separator' ? (
+              <div key={entry.key} className={styles.documentMenuSeparator} role="separator" />
+            ) : (
+              <button
+                key={entry.key}
+                type="button"
+                className={styles.documentMenuItem}
+                role={entry.role ?? 'menuitem'}
+                aria-checked={entry.role !== undefined ? entry.checked === true : undefined}
+                aria-disabled={entry.disabled === true ? true : undefined}
+                tabIndex={-1}
+                onClick={() => selectMenuEntry(entry)}
+              >
+                <span className={styles.documentMenuCheck} aria-hidden="true">
+                  {entry.checked === true ? '✓' : ''}
+                </span>
+                <span className={styles.documentMenuLabel}>{entry.label}</span>
+                {entry.hint !== undefined && (
+                  <kbd className={styles.documentMenuHint}>{entry.hint}</kbd>
+                )}
+              </button>
+            ),
+          )}
+        </div>
       )}
 
       {isMobile && mobileMenuOpen && (
@@ -4240,6 +4879,20 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               Dyslexia mode
             </button>
             <p className={styles.displayNote}>OpenDyslexic font · wider spacing · left-aligned</p>
+            {!isPresentation && (
+              <>
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.displayToggle}`}
+                  data-testid="ruler-toggle"
+                  aria-pressed={rulerVisible}
+                  onClick={() => setRulerVisible((on) => !on)}
+                >
+                  Show page ruler
+                </button>
+                <p className={styles.displayNote}>Ruler above page-based documents</p>
+              </>
+            )}
             {(flowDoc !== null || isPdf) && mode === 'reflow' && (
               <>
                 <button
@@ -4278,18 +4931,12 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       <div className={styles.body}>
         {outlineOpen && (
           <aside className={`${styles.sidebar} no-print`} aria-label="Document outline">
-            <div className={styles.panelHeader}>
-              <h2 className={styles.panelTitle}>
-                {isPresentation
-                  ? `Slides (${doc.slides.length})`
-                  : showFlowSidebarTabs
-                    ? 'Navigator'
-                    : 'Outline'}
-              </h2>
+            <div className={`${styles.panelHeader} ${styles.sidebarHeader}`}>
               <button
                 type="button"
-                className={`${styles.button} ${styles.iconButton ?? ''}`}
+                className={`${styles.button} ${styles.iconButton} ${styles.sidebarCollapseBtn}`}
                 aria-label="Hide outline"
+                title="Hide outline"
                 onClick={() => {
                   setOutlineOpen(false);
                   requestAnimationFrame(() => {
@@ -4297,8 +4944,19 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                   });
                 }}
               >
-                ×
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M13 8H3.5M7.5 3.75 3.25 8l4.25 4.25"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
               </button>
+              <h2 className={styles.panelTitle}>
+                {isPresentation ? `Slides (${doc.slides.length})` : 'Document outline'}
+              </h2>
             </div>
             {showFlowSidebarTabs && (
               <div
@@ -4320,6 +4978,21 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                   tabIndex={sidebarTab === 'outline' ? 0 : -1}
                   onClick={() => setSidebarTab('outline')}
                 >
+                  <svg
+                    className={styles.sidebarTabIcon}
+                    width="15"
+                    height="15"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M2.5 4h11M2.5 8h11M2.5 12h7"
+                      stroke="currentColor"
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                    />
+                  </svg>
                   Outline
                 </button>
                 <button
@@ -4372,7 +5045,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                           title={slideLabel}
                           onClick={() => jumpToSlide(slide.index)}
                         >
-                          {slideLabel}
+                          <span className={styles.outlineLabel}>{slideLabel}</span>
                         </button>
                       </li>
                     );
@@ -4422,6 +5095,25 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 aria-labelledby="sidebar-tab-notes"
                 className={styles.notesPanel}
               >
+                {availableNotesFilters.length >= 2 && (
+                  <div className={styles.notesFilters} role="group" aria-label="Filter notes">
+                    {(['all', ...availableNotesFilters] as const).map((filter) => (
+                      <button
+                        key={filter}
+                        type="button"
+                        className={styles.notesFilterChip}
+                        data-testid={`notes-filter-${filter}`}
+                        aria-pressed={activeNotesFilter === filter}
+                        onClick={() => setNotesFilter(filter)}
+                      >
+                        {NOTES_FILTER_LABELS[filter]}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {(activeNotesFilter === 'all' ||
+                  activeNotesFilter === 'annotations' ||
+                  draftAnchor !== null) && (
                 <section aria-labelledby="sidebar-annotations-heading">
                   <div className={styles.annHeader}>
                     <h3 className={styles.notesGroupTitle} id="sidebar-annotations-heading">
@@ -4605,17 +5297,21 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                     </ul>
                   )}
                 </section>
-                {commentThreads.roots.length > 0 && (
+                )}
+                {commentThreads.roots.length > 0 &&
+                  (activeNotesFilter === 'all' || activeNotesFilter === 'comments') && (
                   <section aria-labelledby="sidebar-comments-heading">
                     <h3 className={styles.notesGroupTitle} id="sidebar-comments-heading">
                       Comments
                     </h3>
-                    <ul className={styles.notesList}>
+                    <ul className={`${styles.notesList} ${styles.commentList}`}>
                       {commentThreads.roots.map((entry) => renderCommentThread(entry, 0, new Set()))}
                     </ul>
                   </section>
                 )}
-                {flowDoc !== null && Object.values(flowDoc.footnotes).some((n) => n.kind === 'footnote') && (
+                {flowDoc !== null &&
+                  (activeNotesFilter === 'all' || activeNotesFilter === 'footnotes') &&
+                  Object.values(flowDoc.footnotes).some((n) => n.kind === 'footnote') && (
                   <section aria-labelledby="sidebar-footnotes-heading">
                     <h3 className={styles.notesGroupTitle} id="sidebar-footnotes-heading">
                       Footnotes
@@ -4649,7 +5345,9 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                     </ul>
                   </section>
                 )}
-                {flowDoc !== null && Object.values(flowDoc.footnotes).some((n) => n.kind === 'endnote') && (
+                {flowDoc !== null &&
+                  (activeNotesFilter === 'all' || activeNotesFilter === 'footnotes') &&
+                  Object.values(flowDoc.footnotes).some((n) => n.kind === 'endnote') && (
                   <section aria-labelledby="sidebar-endnotes-heading">
                     <h3 className={styles.notesGroupTitle} id="sidebar-endnotes-heading">
                       Endnotes
@@ -4704,7 +5402,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                   {outline.map((item) => (
                     <li
                       key={item.id}
-                      style={{ paddingLeft: `${Math.max(0, item.level - 1) * 12}px` }}
+                      style={{ '--outline-depth': Math.max(0, item.level - 1) } as CSSProperties}
                     >
                       <button
                         type="button"
@@ -4713,7 +5411,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                         title={item.text}
                         onClick={() => jumpToOutline(item.id)}
                       >
-                        {item.text}
+                        <span className={styles.outlineLabel}>{item.text}</span>
                       </button>
                     </li>
                   ))}
@@ -4724,18 +5422,30 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         )}
 
         <div className={styles.workspaceShell}>
-          {(flowDoc !== null || isPdf) && (
-            <div
-              className={`${styles.readingProgress} no-print`}
-              data-testid="reading-progress"
-              aria-hidden="true"
+          {!outlineOpen && !isMobile && (
+            <button
+              type="button"
+              className={`${styles.outlineReopenButton} no-print`}
+              aria-label="Show outline"
+              title="Show document outline"
+              onClick={() => {
+                setOutlineOpen(true);
+                requestAnimationFrame(() => {
+                  outlineButtonRef.current?.focus();
+                });
+              }}
             >
-              <div
-                className={styles.readingProgressBar}
-                style={{ width: `${readingProgress}%` }}
-              />
-            </div>
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                <path
+                  d="M3 4.5h12M3 9h12M3 13.5h7"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
           )}
+          {showRuler && <WorkspaceRuler scale={zoom / 100} />}
           <main
             ref={workspaceRef}
             className={styles.workspace}
@@ -4802,12 +5512,16 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             <div className={`${styles.selectionDock} no-print`}>
               <div
                 className={styles.selectionStats}
-                role="status"
-                aria-live="polite"
+                role="toolbar"
+                aria-label="Selection actions"
                 data-testid="selection-stats"
               >
-                <span>
-                  {`${selectionStats.wordCount} ${selectionStats.wordCount === 1 ? 'word' : 'words'} · ${selectionStats.charCount} chars`}
+                <span className="visually-hidden" role="status" aria-live="polite">
+                  {selectionCopyState === 'copied'
+                    ? 'Copied to clipboard'
+                    : selectionCopyState === 'failed'
+                      ? 'Copy failed'
+                      : ''}
                 </span>
                 {pdfSelection !== null && pdfSelection.pageNumbers.length > 0 && (
                   <span className={styles.selectionPageBadge} data-testid="pdf-selection-page">
