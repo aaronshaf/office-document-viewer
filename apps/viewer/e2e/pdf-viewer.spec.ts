@@ -179,19 +179,19 @@ test.describe('PDF showcase', () => {
       );
     }
 
-    test('selecting across spans offers page badge, quote, lines, highlight and note', async ({ page }) => {
+    test('selecting across spans stays quiet (no floating popover) and exposes quote, lines, highlight and note in Tools', async ({ page }) => {
       await openRfc(page);
       await selectSpans(page, 0, 4);
-      const pill = page.getByTestId('selection-stats');
-      await expect(pill).toBeVisible();
-      await expect(pill.getByTestId('pdf-selection-page')).toHaveText('p. 1');
-      await expect(pill.getByTestId('copy-pdf-quote')).toBeVisible();
-      await expect(pill.getByTestId('copy-pdf-lines')).toBeVisible();
-      await expect(pill.getByTestId('highlight-amber')).toBeVisible();
-      await expect(pill.getByTestId('annotate-selection')).toBeVisible();
+      await expect(page.getByTestId('selection-stats')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Tools', exact: true }).click();
+      const menu = page.getByRole('menu', { name: 'Tools' });
+      await expect(menu.getByTestId('copy-pdf-quote')).toBeVisible();
+      await expect(menu.getByTestId('copy-pdf-lines')).toBeVisible();
+      await expect(menu.getByTestId('highlight-selection')).toBeVisible();
+      await expect(menu.getByTestId('annotate-selection')).toBeVisible();
     });
 
-    test('Find populates the find bar and shows matches', async ({ page }) => {
+    test('Find selected text in Tools populates the find bar and shows matches', async ({ page }) => {
       await openRfc(page);
       const word = await page.evaluate(() => {
         const span = Array.from(document.querySelectorAll('#odv-pdf-page-1 .odv-pdf-span')).find(
@@ -207,6 +207,7 @@ test.describe('PDF showcase', () => {
         selection.addRange(range);
         return (span.textContent ?? '').trim();
       });
+      await page.getByRole('button', { name: 'Tools', exact: true }).click();
       await page.getByTestId('find-selection').click();
       await expect(page.getByRole('searchbox', { name: 'Find in document' })).toHaveValue(word);
       await expect.poll(() => page.evaluate(() => CSS.highlights.has('odv-find'))).toBe(true);
@@ -216,7 +217,8 @@ test.describe('PDF showcase', () => {
     test('highlighting a selected passage persists it in the Notes panel', async ({ page }) => {
       await openRfc(page);
       await selectSpans(page, 0, 4);
-      await page.getByTestId('highlight-amber').click();
+      await page.getByRole('button', { name: 'Tools', exact: true }).click();
+      await page.getByTestId('highlight-selection').click();
       await expect.poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber'))).toBe(true);
       const notesTrigger = page.getByTestId('notes-trigger');
       await expect(notesTrigger).toBeVisible();
@@ -241,7 +243,7 @@ test.describe('PDF showcase', () => {
       await span.scrollIntoViewIfNeeded();
       const para = await span.getAttribute('data-pdf-para');
       await span.click({ clickCount: 3 });
-      await expect(page.getByTestId('selection-stats')).toBeVisible();
+      await expect(page.getByTestId('selection-stats')).toHaveCount(0);
       const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '');
       const expected = await page.evaluate(
         (p) =>

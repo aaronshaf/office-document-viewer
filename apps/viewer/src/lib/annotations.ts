@@ -12,6 +12,8 @@ export const ANNOTATION_COLORS: readonly {
   { id: 'sky', label: 'Sky' },
 ] as const;
 
+export const QUICK_REACTIONS = ['👍', '❤️', '😄', '🎉', '🤔', '👀'] as const;
+
 const VALID_COLORS = new Set<string>(ANNOTATION_COLORS.map((c) => c.id));
 
 export interface ReaderAnnotation {
@@ -25,6 +27,7 @@ export interface ReaderAnnotation {
   /** Exclusive end offset in the flattened document-stage text stream. */
   readonly endOffset: number;
   readonly note: string;
+  readonly reaction?: string;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -472,6 +475,10 @@ function sanitizeAnnotationRecord(raw: unknown): ReaderAnnotation | null {
     ? Math.floor(r.endOffset)
     : startOffset + quote.length;
   const now = new Date().toISOString();
+  const reaction =
+    typeof r.reaction === 'string' && r.reaction.trim() !== '' && r.reaction.trim().length <= 16
+      ? r.reaction.trim()
+      : undefined;
   return {
     id: typeof r.id === 'string' && r.id.trim() !== '' ? r.id.trim() : createAnnotationId(),
     color,
@@ -481,6 +488,7 @@ function sanitizeAnnotationRecord(raw: unknown): ReaderAnnotation | null {
     startOffset,
     endOffset,
     note: typeof r.note === 'string' ? r.note : '',
+    ...(reaction !== undefined ? { reaction } : {}),
     createdAt: typeof r.createdAt === 'string' && r.createdAt !== '' ? r.createdAt : now,
     updatedAt: typeof r.updatedAt === 'string' && r.updatedAt !== '' ? r.updatedAt : now,
   };
@@ -601,7 +609,8 @@ export function formatAnnotationsMarkdown(
   }
   annotations.forEach((ann, index) => {
     const quoted = ann.quote.replace(/\r?\n/g, '\n> ');
-    lines.push(`## ${index + 1}. Highlight (${ann.color})`);
+    const reactionSuffix = ann.reaction !== undefined ? ` ${ann.reaction}` : '';
+    lines.push(`## ${index + 1}. Highlight (${ann.color})${reactionSuffix}`);
     lines.push('');
     lines.push(`> ${quoted}`);
     if (ann.note.trim() !== '') {

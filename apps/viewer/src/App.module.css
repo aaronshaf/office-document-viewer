@@ -2293,118 +2293,185 @@
   cursor: pointer;
 }
 
-.selectionPageBadge {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-muted);
-  font-size: 0.72rem;
-  font-weight: 650;
-}
-
-/* Sticky inside the scrolling workspace so the toolbar floats at its bottom-right corner. */
-.selectionDock {
-  position: sticky;
-  bottom: 16px;
-  z-index: 5;
-  display: flex;
-  justify-content: flex-end;
-  pointer-events: none;
-  user-select: none;
-}
-
-/* Calm light-elevated pill: surface fill, hairline border, soft floating shadow. */
-.selectionStats {
-  pointer-events: auto;
+/* Quiet 2-icon selection pill tucked in the right margin outside the page. */
+.marginSelectionPill {
+  position: fixed;
+  z-index: 20;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 6px 4px 8px;
+  gap: 2px;
+  height: 38px;
+  padding: 0 5px;
   border: 1px solid var(--color-border);
   border-radius: 9999px;
   background: var(--color-surface);
-  color: var(--color-text);
-  box-shadow: var(--shadow-floating);
-  font-size: 0.8rem;
-  font-weight: 600;
-  white-space: nowrap;
+  color: var(--color-text-muted);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.1), 0 1px 2px rgb(0 0 0 / 0.06);
   user-select: none;
 }
 
-/* Flat tonal action buttons that sit on the pill; hover washes in the muted surface. */
-.selectionCopyButton {
-  min-height: 28px;
-  padding: 4px 12px;
-  border: 0;
-  border-radius: 9999px;
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
-  user-select: none;
-  transition: background-color 100ms ease;
-}
-
-.selectionCopyButton:hover {
-  background: var(--color-surface-muted);
-}
-
-.selectionCopyButton:focus-visible {
-  outline: 3px solid var(--color-accent);
-  outline-offset: 1px;
-}
-
-.selectionSwatches {
+.marginIconButton {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding-right: 4px;
-  user-select: none;
-}
-
-/* 20px colour dot; the hover/focus ring is a crisp surface gap plus a text-colored outline. */
-.selectionSwatch {
-  width: 20px;
-  height: 20px;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--ann-amber);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.marginIconButton:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.marginIconButton:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.marginReactionTray {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 2px;
+}
+
+.marginReactionOption {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 110ms ease, transform 110ms ease;
+}
+
+.marginReactionOption:hover {
+  background: var(--color-surface-muted);
+  transform: scale(1.12);
+}
+
+.marginReactionOption:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* Quiet right-margin reaction chip beside a reacted passage (e.g. "😄 1"). */
+.marginReactionChip {
+  position: fixed;
+  z-index: 15;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 9999px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.08);
+  font-size: 0.85rem;
+  line-height: 1;
   cursor: pointer;
   user-select: none;
-  transition: box-shadow 100ms ease;
+  transition: background-color 110ms ease, box-shadow 110ms ease;
 }
 
-.selectionSwatch[data-annotation-color='amber'] {
-  background: var(--ann-amber);
+.marginReactionChip:hover {
+  background: var(--color-surface-muted);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
 }
 
-.selectionSwatch[data-annotation-color='sage'] {
-  background: var(--ann-sage);
+.marginReactionChip:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
-.selectionSwatch[data-annotation-color='rose'] {
-  background: var(--ann-rose);
+.marginReactionCount {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
 }
 
-.selectionSwatch[data-annotation-color='sky'] {
-  background: var(--ann-sky);
+/* Crisp floating white note card in the right margin beside a highlighted passage. */
+.marginNoteCard {
+  position: fixed;
+  z-index: 15;
+  display: grid;
+  gap: 5px;
+  width: 216px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.04);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  transition: box-shadow 120ms ease, border-color 120ms ease;
 }
 
-.selectionSwatch:hover,
-.selectionSwatch:focus-visible {
-  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-text-muted);
+.marginNoteCard:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
 }
 
-.selectionSwatch:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-accent);
+.marginNoteCard:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
-/* ---------- Reader annotations (Notes tab) ---------- */
+.marginNoteHead {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.marginNoteMeta {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.marginNoteEmoji {
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.marginNoteBody {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--color-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.annReactionBadge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.875rem;
+  line-height: 1;
+}
+
+/* ---------- Reader annotations (Comments & notes panel) ---------- */
 
 .annHeader {
   display: flex;
@@ -2412,7 +2479,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 4px 8px;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .annHeader .notesGroupTitle {
@@ -2424,87 +2491,116 @@
 .annFormActions {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 
 .annFormActions {
   justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
 }
 
+/* Quiet borderless pill action buttons — zero boxy outlined chrome. */
 .annActionButton {
   user-select: none;
-  min-height: 24px;
-  padding: 2px 8px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
+  min-height: 26px;
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 9999px;
   background: transparent;
-  color: var(--color-text);
+  color: var(--color-text-muted);
   font: inherit;
   font-size: 0.75rem;
+  font-weight: 500;
   cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
 }
 
 .annActionButton:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--color-accent) 6%, var(--color-surface));
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.annActionButton:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
 }
 
 .annActionButton:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
+.annCancelButton {
+  color: var(--color-accent);
+  padding: 5px 12px;
+  font-size: 0.8125rem;
+}
+
+.annCancelButton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  color: var(--color-accent);
+}
+
+.annDeleteButton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+  color: var(--color-danger);
+}
+
 .annPrimaryButton {
+  padding: 6px 16px;
   background: var(--color-accent);
-  border-color: var(--color-accent);
   color: var(--color-accent-contrast);
-  font-weight: 600;
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 
 .annPrimaryButton:hover:not(:disabled) {
   background: var(--color-accent-hover);
-  border-color: var(--color-accent-hover);
   color: var(--color-accent-contrast);
 }
 
 .annStatus {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color-success);
 }
 
+/* Crisp pure-white elevated composer card matching modern doc comment cards. */
 .annComposer,
 .annEditForm {
   display: grid;
-  gap: 8px;
-  margin: 0 0 10px;
-  padding: 10px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-muted);
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.04);
 }
 
 .annEditForm {
-  margin: 6px 0 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
 }
 
 .annQuote {
   margin: 0;
   padding-left: 8px;
-  border-left: 3px solid var(--color-border-strong);
+  border-left: 2px solid var(--color-border-strong);
   color: var(--color-text-muted);
-  font-family: var(--font-serif);
-  font-size: 0.8125rem;
-  font-style: italic;
+  font-size: 0.78rem;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
 .annColorChoice {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: 6px 10px;
 }
 
 .annColorOption {
@@ -2513,7 +2609,7 @@
   align-items: center;
   gap: 4px;
   font-size: 0.75rem;
-  color: var(--color-text);
+  color: var(--color-text-muted);
   cursor: pointer;
   user-select: none;
 }
@@ -2527,8 +2623,8 @@
 }
 
 .annColorDot {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   border: 2px solid var(--color-surface);
   box-shadow: 0 0 0 1px var(--color-border-strong);
@@ -2552,32 +2648,33 @@
 }
 
 .annColorInput:focus-visible + .annColorDot {
-  outline: 3px solid var(--color-accent);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
 .annColorLabel {
-  color: var(--color-text);
+  color: var(--color-text-muted);
 }
 
 .annTextarea {
   width: 100%;
-  min-height: 60px;
-  padding: 6px 8px;
+  min-height: 64px;
+  padding: 8px 11px;
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: 0.84rem;
   line-height: 1.45;
   resize: vertical;
+  transition: border-color 110ms ease, box-shadow 110ms ease;
 }
 
 .annTextarea:focus-visible {
   outline: none;
   border-color: var(--color-accent);
-  box-shadow: var(--focus-ring);
+  box-shadow: 0 0 0 1px var(--color-accent);
 }
 
 .annList {
@@ -2585,71 +2682,96 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 
-/* Calm tonal annotation cards with a colored leading stripe that follows the rounded corner. */
+/* Crisp pure-white elevated note card — zero curved stripe artifacts or grey blobs. */
 .annItem {
-  --ann-stripe: var(--ann-amber);
   display: grid;
-  gap: 4px;
-  padding: 12px 14px 12px 16px;
-  border: 1px solid transparent;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
   border-radius: 12px;
-  background: var(--color-surface-subtle);
-  box-shadow: inset 3px 0 0 var(--ann-stripe);
-  transition: box-shadow 120ms ease, background-color 120ms ease;
+  background: var(--color-surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.06);
+  transition: box-shadow 120ms ease, border-color 120ms ease;
 }
 
 .annItem:hover {
-  box-shadow: inset 3px 0 0 var(--ann-stripe), 0 2px 6px rgba(60, 64, 67, 0.1);
+  border-color: var(--color-border-strong);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.1);
 }
 
-:root[data-contrast='high'] .annItem {
-  border: 1px solid var(--color-border);
-  border-left: 4px solid var(--ann-stripe);
-  box-shadow: none;
+.annCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-:root[data-contrast='high'] .annItem:hover {
-  box-shadow: none;
+.annCardMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
-.annItem[data-annotation-color='sage'] {
-  --ann-stripe: var(--ann-sage);
+.annCardDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ann-amber);
 }
 
-.annItem[data-annotation-color='rose'] {
-  --ann-stripe: var(--ann-rose);
+.annCardDot[data-annotation-color='sage'] {
+  background: var(--ann-sage);
 }
 
-.annItem[data-annotation-color='sky'] {
-  --ann-stripe: var(--ann-sky);
+.annCardDot[data-annotation-color='rose'] {
+  background: var(--ann-rose);
+}
+
+.annCardDot[data-annotation-color='sky'] {
+  background: var(--ann-sky);
+}
+
+.annCardLabel {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-text);
 }
 
 .annQuoteButton {
   user-select: none;
-  padding: 0;
+  padding: 0 0 0 8px;
   border: 0;
+  border-left: 2px solid var(--color-border);
   background: transparent;
-  color: var(--color-text);
-  font-family: var(--font-serif);
-  font-size: 0.8125rem;
-  font-style: italic;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  line-height: 1.4;
   text-align: left;
   cursor: pointer;
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: color 110ms ease, border-color 110ms ease;
 }
 
 .annQuoteButton:hover {
-  color: var(--color-accent);
-  text-decoration: underline;
+  color: var(--color-text);
+  border-left-color: var(--color-accent);
 }
 
 .annNote {
   margin: 0;
   color: var(--color-text);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -4829,25 +4951,6 @@ button[data-integrity-grade='degraded'] .integrityDot {
     text-align: center;
   }
 
-  .selectionStats {
-    flex-wrap: wrap;
-    justify-content: center;
-    max-width: calc(100vw - 16px);
-    border-radius: 1.25rem;
-    padding: 6px 8px;
-    white-space: normal;
-  }
-
-  .selectionCopyButton {
-    min-height: 36px;
-  }
-
-  /* Lift the dock above the floating bottom reading pill so the two never overlap. */
-  .selectionDock {
-    bottom: calc(64px + env(safe-area-inset-bottom));
-    justify-content: center;
-  }
-
   /* Mobile-first Landing: single column, rail stacked above the browser surface. */
   .landingHeader {
     display: flex;
@@ -5106,8 +5209,9 @@ button[data-integrity-grade='degraded'] .integrityDot {
   .slideControls,
   .sidebarTabList,
   .presentationOverlay,
-  .selectionDock,
-  .selectionStats {
+  .marginSelectionPill,
+  .marginReactionChip,
+  .marginNoteCard {
     display: none !important;
   }
 

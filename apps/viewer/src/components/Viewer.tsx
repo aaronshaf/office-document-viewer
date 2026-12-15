@@ -37,6 +37,7 @@ import {
 import styles from '../App.module.css';
 import {
   ANNOTATION_COLORS,
+  QUICK_REACTIONS,
   annotationRectsAtPoint,
   captureSelectionAnchor,
   clearAnnotationHighlights,
@@ -60,7 +61,6 @@ import {
   expandPdfSelectionToParagraph,
   expandPdfSelectionToWord,
   extractIntelligentPdfSelection,
-  formatPdfPageRef,
   type IntelligentPdfSelection,
 } from '../lib/pdfSelection';
 import { buildPdfOutline, pdfPageDomId, type PdfOutlineEntry } from '../lib/outline';
@@ -790,6 +790,7 @@ type DocumentMenuEntry =
       readonly role?: 'menuitem' | 'menuitemcheckbox' | 'menuitemradio';
       readonly checked?: boolean;
       readonly disabled?: boolean;
+      readonly testId?: string;
       readonly onSelect: () => void;
     };
 
@@ -953,8 +954,24 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const shortcutsDialogTitleId = useId();
   const [selectionStats, setSelectionStats] = useState<SelectionStats | null>(null);
   const [selectionCopyState, setSelectionCopyState] = useState<SelectionCopyState>('idle');
-  const [selectionCopyKind, setSelectionCopyKind] = useState<SelectionCopyKind>('copy');
   const [pdfSelection, setPdfSelection] = useState<IntelligentPdfSelection | null>(null);
+  const selectionAnchorRef = useRef<SelectionAnchor | null>(null);
+  const [marginSelectionPos, setMarginSelectionPos] = useState<{ top: number; left: number } | null>(null);
+  const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
+  const [marginItems, setMarginItems] = useState<
+    readonly (
+      | { readonly kind: 'reaction'; readonly id: string; readonly reaction: string; readonly top: number; readonly left: number }
+      | {
+          readonly kind: 'note';
+          readonly id: string;
+          readonly color: AnnotationColor;
+          readonly note: string;
+          readonly reaction?: string;
+          readonly top: number;
+          readonly left: number;
+        }
+    )[]
+  >([]);
   const [focusedWidth, setFocusedWidth] = useState(false);
   const selectionCopyTimerRef = useRef<number | null>(null);
   const docKey = useMemo(() => computeDocumentKey(doc, title), [doc, title]);
@@ -1097,6 +1114,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     setCompareOpen(false);
     setFocusedWidth(false);
     setSelectionCopyState('idle');
+    selectionAnchorRef.current = null;
+    setMarginSelectionPos(null);
+    setReactionPickerOpen(false);
+    setMarginItems([]);
     setDraftAnchor(null);
     setDraftNote('');
     setEditingAnnotationId(null);
@@ -1126,8 +1147,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     }
   }, [draftAnchor]);
 
-  // Live selection telemetry. Only selections whose both endpoints sit inside the document stage
-  // count, so selecting toolbar or inspector chrome never shows the pill.
+  // Quiet selection tracking for Tools / Comments actions without showing any floating popover.
   useEffect(() => {
     const update = () => {
       const stage = stageRef.current;
@@ -1139,6 +1159,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         selection.rangeCount > 0 &&
         stage.contains(selection.anchorNode) &&
         stage.contains(selection.focusNode);
+      selectionAnchorRef.current = inStage ? captureSelectionAnchor(stage, selection) : null;
       // PDF page layouts rebuild clean prose from positioned runs (spacing, de-hyphenation).
       const smart =
         inStage && isPdf && mode !== 'reflow'
@@ -1153,6 +1174,9 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       setSelectionStats((previous) =>
         previous !== null && next !== null && previous.text === next.text ? previous : next,
       );
+      if (next === null) {
+        setReactionPickerOpen(false);
+      }
       setPdfSelection((previous) =>
         previous !== null && smart !== null && previous.quotedText === smart.quotedText && previous.rawLinesText === smart.rawLinesText
           ? previous
@@ -1165,6 +1189,152 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       document.removeEventListener('selectionchange', update);
     };
   }, [doc, isPdf, mode, title]);
+
+  // Position the quiet 2-icon right-margin pill beside the active selection on desktop.
+  useEffect(() => {
+    if (isMobile || selectionStats === null || (flowDoc === null && !isPdf)) {
+      setMarginSelectionPos(null);
+      return undefined;
+    }
+    const workspace = workspaceRef.current;
+    const stage = stageRef.current;
+    if (!workspace || !stage) {
+      setMarginSelectionPos(null);
+      return undefined;
+    }
+    const reposition = () => {
+      const selection = window.getSelection();
+      if (
+        selection === null ||
+        selection.isCollapsed ||
+        selection.rangeCount === 0 ||
+        !stage.contains(selection.anchorNode) ||
+        !stage.contains(selection.focusNode)
+      ) {
+        setMarginSelectionPos(null);
+        return;
+      }
+      const range = selection.getRangeAt(0);
+      const selRect = range.getBoundingClientRect();
+      const wsRect = workspace.getBoundingClientRect();
+      if (selRect.height <= 0 || selRect.bottom < wsRect.top || selRect.top > wsRect.bottom) {
+        setMarginSelectionPos(null);
+        return;
+      }
+      const anchorEl =
+        range.commonAncestorContainer instanceof Element
+          ? range.commonAncestorContainer
+          : range.commonAncestorContainer.parentElement;
+      const pageEl =
+        anchorEl?.closest('.odv-page, .odv-pdf-page, .odv-page-sheet') ?? stage;
+      const pageRect = pageEl.getBoundingClientRect();
+      const pillWidth = reactionPickerOpen ? 228 : 84;
+      const pillHeight = 38;
+      const left = Math.max(
+        wsRect.left + 12,
+        Math.min(pageRect.right + 14, wsRect.right - pillWidth - 12),
+      );
+      const top = Math.max(
+        wsRect.top + 8,
+        Math.min(selRect.top + selRect.height / 2 - pillHeight / 2, wsRect.bottom - pillHeight - 8),
+      );
+      setMarginSelectionPos((prev) =>
+        prev !== null && Math.abs(prev.top - top) < 0.5 && Math.abs(prev.left - left) < 0.5
+          ? prev
+          : { top, left },
+      );
+    };
+    reposition();
+    workspace.addEventListener('scroll', reposition, { passive: true });
+    window.addEventListener('resize', reposition, { passive: true });
+    return () => {
+      workspace.removeEventListener('scroll', reposition);
+      window.removeEventListener('resize', reposition);
+    };
+  }, [isMobile, selectionStats, flowDoc, isPdf, reactionPickerOpen, zoom, mode, outlineOpen, commentsOpen, inspectorOpen]);
+
+  // Position quiet right-margin note cards and reaction chips beside their highlighted passages.
+  useEffect(() => {
+    const visible = readerAnnotations.filter(
+      (ann) => ann.note.trim() !== '' || ann.reaction !== undefined,
+    );
+    if (isMobile || commentsOpen || inspectorOpen || visible.length === 0) {
+      setMarginItems([]);
+      return undefined;
+    }
+    const workspace = workspaceRef.current;
+    const stage = stageRef.current;
+    if (!workspace || !stage) {
+      setMarginItems([]);
+      return undefined;
+    }
+    const reposition = () => {
+      const wsRect = workspace.getBoundingClientRect();
+      const next: (
+        | { readonly kind: 'reaction'; readonly id: string; readonly reaction: string; readonly top: number; readonly left: number }
+        | {
+            readonly kind: 'note';
+            readonly id: string;
+            readonly color: AnnotationColor;
+            readonly note: string;
+            readonly reaction?: string;
+            readonly top: number;
+            readonly left: number;
+          }
+      )[] = [];
+      let lastBottom = -Infinity;
+      for (const ann of visible) {
+        const range = annotationRangesRef.current.get(ann.id);
+        if (range === undefined) continue;
+        const rect = range.getBoundingClientRect();
+        if (rect.height <= 0 || rect.bottom < wsRect.top || rect.top > wsRect.bottom) continue;
+        const anchorEl =
+          range.commonAncestorContainer instanceof Element
+            ? range.commonAncestorContainer
+            : range.commonAncestorContainer.parentElement;
+        const pageEl =
+          anchorEl?.closest('.odv-page, .odv-pdf-page, .odv-page-sheet') ?? stage;
+        const pageRect = pageEl.getBoundingClientRect();
+        const rawLeft = pageRect.right + 16;
+        const gutter = wsRect.right - rawLeft;
+        const hasNote = ann.note.trim() !== '';
+        if (hasNote && gutter >= 224) {
+          const top = Math.max(wsRect.top + 8, Math.max(rect.top - 4, lastBottom + 8));
+          if (top > wsRect.bottom - 64) continue;
+          lastBottom = top + 72;
+          next.push({
+            kind: 'note',
+            id: ann.id,
+            color: ann.color,
+            note: ann.note.trim(),
+            ...(ann.reaction !== undefined ? { reaction: ann.reaction } : {}),
+            top,
+            left: rawLeft,
+          });
+        } else if (ann.reaction !== undefined && gutter >= 60) {
+          const top = Math.max(wsRect.top + 8, Math.max(rect.top - 2, lastBottom + 8));
+          if (top > wsRect.bottom - 36) continue;
+          lastBottom = top + 30;
+          next.push({
+            kind: 'reaction',
+            id: ann.id,
+            reaction: ann.reaction,
+            top,
+            left: rawLeft,
+          });
+        }
+      }
+      setMarginItems(next);
+    };
+    const raf = requestAnimationFrame(reposition);
+    workspace.addEventListener('scroll', reposition, { passive: true });
+    window.addEventListener('resize', reposition, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      workspace.removeEventListener('scroll', reposition);
+      window.removeEventListener('resize', reposition);
+    };
+  }, [isMobile, commentsOpen, inspectorOpen, readerAnnotations, zoom, mode, outlineOpen]);
 
   useEffect(() => {
     return () => {
@@ -1199,7 +1369,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       return;
     }
     const copied = await copyTextToClipboard(text);
-    setSelectionCopyKind(kind);
     setSelectionCopyState(copied ? 'copied' : 'failed');
     if (selectionCopyTimerRef.current !== null) {
       window.clearTimeout(selectionCopyTimerRef.current);
@@ -2389,9 +2558,22 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     saveAnnotations(docKey, sorted);
   }
 
-  function buildAnnotation(anchor: SelectionAnchor, color: AnnotationColor, note: string): ReaderAnnotation {
+  function buildAnnotation(
+    anchor: SelectionAnchor,
+    color: AnnotationColor,
+    note: string,
+    reaction?: string,
+  ): ReaderAnnotation {
     const now = new Date().toISOString();
-    return { id: createAnnotationId(), color, ...anchor, note, createdAt: now, updatedAt: now };
+    return {
+      id: createAnnotationId(),
+      color,
+      ...anchor,
+      note,
+      ...(reaction !== undefined ? { reaction } : {}),
+      createdAt: now,
+      updatedAt: now,
+    };
   }
 
   function highlightSelection(color: AnnotationColor): void {
@@ -2399,14 +2581,62 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     if (stage === null) {
       return;
     }
-    const anchor = captureSelectionAnchor(stage, window.getSelection());
+    const anchor = captureSelectionAnchor(stage, window.getSelection()) ?? selectionAnchorRef.current;
     if (anchor === null) {
       announceAnnotation('Could not highlight that selection');
       return;
     }
     commitAnnotations([...readerAnnotationsRef.current, buildAnnotation(anchor, color, '')]);
+    selectionAnchorRef.current = null;
+    setReactionPickerOpen(false);
     window.getSelection()?.removeAllRanges();
     announceAnnotation('Highlighted selection');
+  }
+
+  function reactToSelection(emoji: string): void {
+    const stage = stageRef.current;
+    if (stage === null) {
+      return;
+    }
+    const anchor = captureSelectionAnchor(stage, window.getSelection()) ?? selectionAnchorRef.current;
+    if (anchor === null) {
+      announceAnnotation('Could not react to that selection');
+      return;
+    }
+    commitAnnotations([...readerAnnotationsRef.current, buildAnnotation(anchor, 'amber', '', emoji)]);
+    selectionAnchorRef.current = null;
+    setReactionPickerOpen(false);
+    window.getSelection()?.removeAllRanges();
+    announceAnnotation(`Added ${emoji} reaction`);
+  }
+
+  function openMarginAnnotationCard(id: string, trigger: HTMLElement): void {
+    const annotation = readerAnnotationsRef.current.find((item) => item.id === id);
+    if (annotation === undefined) {
+      return;
+    }
+    if (annPopAnchorRef.current !== null) {
+      closeAnnotationPopover(false);
+    }
+    const triggerRect = trigger.getBoundingClientRect();
+    annPopAnchorRef.current = {
+      id,
+      clientX: triggerRect.left,
+      clientY: triggerRect.top + triggerRect.height / 2,
+    };
+    annPopReturnFocusRef.current = trigger;
+    const bounds =
+      workspaceRef.current?.getBoundingClientRect() ??
+      new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+    const placed = placePopover(
+      { getBoundingClientRect: () => triggerRect },
+      bounds,
+      ANNOTATION_POPOVER_MAX_HEIGHT_PX,
+      ANNOTATION_POPOVER_WIDTH_PX,
+    );
+    setAnnPopNote(annotation.note);
+    setAnnPopCopyState('idle');
+    setAnnPopover({ id, ...placed });
   }
 
   function openAnnotationComposer(): void {
@@ -2414,7 +2644,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     if (stage === null) {
       return;
     }
-    const anchor = captureSelectionAnchor(stage, window.getSelection());
+    const anchor = captureSelectionAnchor(stage, window.getSelection()) ?? selectionAnchorRef.current;
     if (anchor === null) {
       announceAnnotation('Could not annotate that selection');
       return;
@@ -2424,6 +2654,8 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     setDraftNote('');
     setEditingAnnotationId(null);
     openNotesPanel();
+    selectionAnchorRef.current = null;
+    setReactionPickerOpen(false);
     window.getSelection()?.removeAllRanges();
   }
 
@@ -3241,6 +3473,11 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           displayMenuButtonRef.current?.focus();
           return;
         }
+        if (reactionPickerOpen) {
+          event.preventDefault();
+          setReactionPickerOpen(false);
+          return;
+        }
         if (annPopAnchorRef.current !== null) {
           event.preventDefault();
           closeAnnotationPopover(true);
@@ -3322,6 +3559,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     compareOpen,
     shortcutsOpen,
     displayMenuOpen,
+    reactionPickerOpen,
     openMenu,
     isMobile,
     mobileFindOpen,
@@ -3592,6 +3830,60 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         },
       );
     } else if (id === 'tools') {
+      if (selectionStats !== null) {
+        if (flowDoc !== null || isPdf) {
+          entries.push(
+            {
+              kind: 'item',
+              key: 'selection-highlight',
+              label: 'Highlight selection',
+              testId: 'highlight-selection',
+              onSelect: () => highlightSelection('amber'),
+            },
+            {
+              kind: 'item',
+              key: 'selection-note',
+              label: 'Add note to selection',
+              testId: 'annotate-selection',
+              onSelect: openAnnotationComposer,
+            },
+          );
+        }
+        if (pdfSelection !== null) {
+          entries.push(
+            {
+              kind: 'item',
+              key: 'selection-copy-quote',
+              label: 'Copy quote',
+              testId: 'copy-pdf-quote',
+              onSelect: () => void handleCopySelection('quote'),
+            },
+            {
+              kind: 'item',
+              key: 'selection-copy-lines',
+              label: 'Copy lines',
+              testId: 'copy-pdf-lines',
+              onSelect: () => void handleCopySelection('lines'),
+            },
+          );
+          if (
+            pdfSelection.cleanText.length >= 2 &&
+            pdfSelection.cleanText.length <= 60 &&
+            !pdfSelection.cleanText.includes('\n')
+          ) {
+            entries.push({
+              kind: 'item',
+              key: 'selection-find',
+              label: 'Find selected text',
+              testId: 'find-selection',
+              onSelect: findSelectedPdfText,
+            });
+          }
+        }
+        if (entries.length > 0) {
+          entries.push(sep('s-selection'));
+        }
+      }
       if (flowDoc !== null) {
         entries.push({
           kind: 'item',
@@ -3806,6 +4098,11 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 aria-label="More options"
                 aria-expanded={mobileMenuOpen}
                 aria-haspopup="dialog"
+                onMouseDown={(event) => {
+                  if (selectionStats !== null) {
+                    event.preventDefault();
+                  }
+                }}
                 onClick={() => setMobileMenuOpen((open) => !open)}
               >
                 <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -3961,6 +4258,11 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                       aria-haspopup="menu"
                       aria-expanded={openMenu?.id === menu.id}
                       aria-controls={openMenu?.id === menu.id ? 'document-menu-popover' : undefined}
+                      onMouseDown={(event) => {
+                        if (selectionStats !== null) {
+                          event.preventDefault();
+                        }
+                      }}
                       onClick={() => {
                         if (openMenu?.id === menu.id) {
                           closeDocumentMenu(true);
@@ -4022,6 +4324,11 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                         ? `Comments and notes (${totalNotesCount})`
                         : 'Comments and notes'
                     }
+                    onMouseDown={(event) => {
+                      if (selectionStats !== null) {
+                        event.preventDefault();
+                      }
+                    }}
                     onClick={toggleNotesPanel}
                   >
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -4389,7 +4696,13 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 role={entry.role ?? 'menuitem'}
                 aria-checked={entry.role !== undefined ? entry.checked === true : undefined}
                 aria-disabled={entry.disabled === true ? true : undefined}
+                data-testid={entry.testId}
                 tabIndex={-1}
+                onMouseDown={(event) => {
+                  if (selectionStats !== null) {
+                    event.preventDefault();
+                  }
+                }}
                 onClick={() => selectMenuEntry(entry)}
               >
                 <span className={styles.documentMenuCheck} aria-hidden="true">
@@ -4649,6 +4962,35 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             )}
 
             <div className={styles.mobileSheetActions}>
+              {selectionStats !== null && (flowDoc !== null || isPdf) && (
+                <>
+                  <button
+                    type="button"
+                    className={styles.mobileSheetActionRow}
+                    data-testid="highlight-selection"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      highlightSelection('amber');
+                      setMobileMenuOpen(false);
+                    }}
+                  >
+                    <span className={styles.mobileSheetActionLabel}>Highlight selection</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.mobileSheetActionRow}
+                    data-testid="annotate-selection"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      openAnnotationComposer();
+                    }}
+                  >
+                    <span className={styles.mobileSheetActionLabel}>Add note to selection</span>
+                  </button>
+                </>
+              )}
+
               <button
                 type="button"
                 className={styles.mobileSheetActionRow}
@@ -5033,119 +5375,143 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               onMouseMove={handleStageMouseMove}
             />
           </div>
-          {selectionStats !== null && (
-            <div className={`${styles.selectionDock} no-print`}>
-              <div
-                className={styles.selectionStats}
-                role="toolbar"
-                aria-label="Selection actions"
-                data-testid="selection-stats"
-              >
-                <span className="visually-hidden" role="status" aria-live="polite">
-                  {selectionCopyState === 'copied'
-                    ? 'Copied to clipboard'
-                    : selectionCopyState === 'failed'
-                      ? 'Copy failed'
-                      : ''}
-                </span>
-                {pdfSelection !== null && pdfSelection.pageNumbers.length > 0 && (
-                  <span className={styles.selectionPageBadge} data-testid="pdf-selection-page">
-                    {formatPdfPageRef(pdfSelection.pageNumbers)}
-                  </span>
-                )}
-                {(flowDoc !== null || isPdf) && (
-                  <>
-                    <div className={styles.selectionSwatches} role="group" aria-label="Highlight color">
-                      {ANNOTATION_COLORS.map((c) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          className={styles.selectionSwatch}
-                          data-annotation-color={c.id}
-                          data-testid={`highlight-${c.id}`}
-                          aria-label={`Highlight ${c.label}`}
-                          title={`Highlight (${c.label})`}
-                          // Keep the document selection alive so the anchor can still be captured.
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => highlightSelection(c.id)}
-                        />
-                      ))}
-                    </div>
+          <span className="visually-hidden" role="status" aria-live="polite">
+            {selectionCopyState === 'copied'
+              ? 'Copied to clipboard'
+              : selectionCopyState === 'failed'
+                ? 'Copy failed'
+                : ''}
+          </span>
+          {!isMobile && marginSelectionPos !== null && (
+            <div
+              className={`${styles.marginSelectionPill} no-print`}
+              role="toolbar"
+              aria-label="Selection actions"
+              data-testid="margin-selection-pill"
+              style={{ top: marginSelectionPos.top, left: marginSelectionPos.left }}
+            >
+              {reactionPickerOpen ? (
+                <div className={styles.marginReactionTray} role="group" aria-label="Choose a reaction">
+                  {QUICK_REACTIONS.map((emoji) => (
                     <button
+                      key={emoji}
                       type="button"
-                      className={styles.selectionCopyButton}
-                      data-testid="annotate-selection"
-                      aria-label="Add annotation note"
+                      className={styles.marginReactionOption}
+                      aria-label={`React with ${emoji}`}
+                      title={`React with ${emoji}`}
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={openAnnotationComposer}
+                      onClick={() => reactToSelection(emoji)}
                     >
-                      Note
+                      {emoji}
                     </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  className={styles.selectionCopyButton}
-                  title={pdfSelection !== null ? 'Copy clean reflowed text' : undefined}
-                  // Keep the document selection alive so Copy never clears what it copies.
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => void handleCopySelection('copy')}
-                >
-                  {selectionCopyKind === 'copy' && selectionCopyState === 'copied'
-                    ? 'Copied'
-                    : selectionCopyKind === 'copy' && selectionCopyState === 'failed'
-                      ? 'Copy failed'
-                      : 'Copy'}
-                </button>
-                {pdfSelection !== null && (
-                  <>
-                    <button
-                      type="button"
-                      className={styles.selectionCopyButton}
-                      data-testid="copy-pdf-quote"
-                      title="Copy as a citation-ready quote with page reference"
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => void handleCopySelection('quote')}
-                    >
-                      {selectionCopyKind === 'quote' && selectionCopyState === 'copied'
-                        ? 'Quoted'
-                        : selectionCopyKind === 'quote' && selectionCopyState === 'failed'
-                          ? 'Copy failed'
-                          : 'Copy Quote'}
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.selectionCopyButton}
-                      data-testid="copy-pdf-lines"
-                      title="Copy with the original line breaks and columns"
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => void handleCopySelection('lines')}
-                    >
-                      {selectionCopyKind === 'lines' && selectionCopyState === 'copied'
-                        ? 'Lines copied'
-                        : selectionCopyKind === 'lines' && selectionCopyState === 'failed'
-                          ? 'Copy failed'
-                          : 'Copy Lines'}
-                    </button>
-                    {pdfSelection.cleanText.length >= 2 &&
-                      pdfSelection.cleanText.length <= 60 &&
-                      !pdfSelection.cleanText.includes('\n') && (
-                        <button
-                          type="button"
-                          className={styles.selectionCopyButton}
-                          data-testid="find-selection"
-                          title="Find this text in the document"
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={findSelectedPdfText}
-                        >
-                          Find
-                        </button>
-                      )}
-                  </>
-                )}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className={styles.marginIconButton}
+                    data-testid="margin-add-note"
+                    aria-label="Add note"
+                    title="Add note"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={openAnnotationComposer}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path
+                        d="M4.5 4h11A1.5 1.5 0 0 1 17 5.5v8A1.5 1.5 0 0 1 15.5 15H8l-3.5 3v-3A1.5 1.5 0 0 1 3 13.5v-8A1.5 1.5 0 0 1 4.5 4Z"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinejoin="round"
+                      />
+                      <path
+                        d="M10 6.75v5.5M7.25 9.5h5.5"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.marginIconButton}
+                    data-testid="margin-add-reaction"
+                    aria-label="Add emoji reaction"
+                    title="Add emoji reaction"
+                    aria-expanded={reactionPickerOpen}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => setReactionPickerOpen(true)}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path
+                        d="M11.5 3.65A6.5 6.5 0 1 0 16.35 8.5"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                      />
+                      <circle cx="7.75" cy="9" r="0.95" fill="currentColor" />
+                      <circle cx="12.25" cy="9" r="0.95" fill="currentColor" />
+                      <path
+                        d="M7.5 12c.65.95 1.55 1.45 2.5 1.45s1.85-.5 2.5-1.45"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                      />
+                      <path
+                        d="M15.5 2.75v3.5M13.75 4.5h3.5"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </button>
+                </>
+              )}
             </div>
           )}
+          {!isMobile &&
+            marginItems.map((item) =>
+              item.kind === 'reaction' ? (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`${styles.marginReactionChip} no-print`}
+                  data-testid="margin-reaction-chip"
+                  aria-label={`Reaction ${item.reaction} — view note`}
+                  title="View highlight or add note"
+                  style={{ top: item.top, left: item.left }}
+                  onClick={(event) => openMarginAnnotationCard(item.id, event.currentTarget)}
+                >
+                  <span aria-hidden="true">{item.reaction}</span>
+                  <span className={styles.marginReactionCount}>1</span>
+                </button>
+              ) : (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`${styles.marginNoteCard} no-print`}
+                  data-testid="margin-note-card"
+                  aria-label={`Note: ${item.note}`}
+                  style={{ top: item.top, left: item.left }}
+                  onClick={(event) => openMarginAnnotationCard(item.id, event.currentTarget)}
+                >
+                  <span className={styles.marginNoteHead}>
+                    <span
+                      className={styles.annCardDot}
+                      data-annotation-color={item.color}
+                      aria-hidden="true"
+                    />
+                    <span className={styles.marginNoteMeta}>Note</span>
+                    {item.reaction !== undefined && (
+                      <span className={styles.marginNoteEmoji} aria-hidden="true">
+                        {item.reaction}
+                      </span>
+                    )}
+                  </span>
+                  <span className={styles.marginNoteBody}>{item.note}</span>
+                </button>
+              ),
+            )}
         </main>
         </div>
 
@@ -5273,7 +5639,11 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                         }
                       />
                       <div className={styles.annFormActions}>
-                        <button type="button" className={styles.annActionButton} onClick={closeComposer}>
+                        <button
+                          type="button"
+                          className={`${styles.annActionButton} ${styles.annCancelButton}`}
+                          onClick={closeComposer}
+                        >
                           Cancel
                         </button>
                         <button
@@ -5286,7 +5656,27 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                       </div>
                     </form>
                   )}
-                  {readerAnnotations.length === 0 && draftAnchor === null && (
+                  {selectionStats !== null && draftAnchor === null && (
+                    <div className={styles.annActions}>
+                      <button
+                        type="button"
+                        className={styles.annActionButton}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => highlightSelection('amber')}
+                      >
+                        Highlight selection
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.annActionButton}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={openAnnotationComposer}
+                      >
+                        Add note
+                      </button>
+                    </div>
+                  )}
+                  {readerAnnotations.length === 0 && draftAnchor === null && selectionStats === null && (
                     <p className={styles.muted}>
                       Select any text in the document to highlight or add a reading note.
                     </p>
@@ -5300,13 +5690,6 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                           data-annotation-color={ann.color}
                           data-testid="annotation-item"
                         >
-                          <button
-                            type="button"
-                            className={styles.annQuoteButton}
-                            onClick={() => jumpToAnnotation(ann)}
-                          >
-                            {`“${truncateNoteLabel(ann.quote, 96)}”`}
-                          </button>
                           {editingAnnotationId === ann.id ? (
                             <form
                               className={styles.annEditForm}
@@ -5316,6 +5699,9 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                                 saveEditedAnnotation();
                               }}
                             >
+                              <blockquote className={styles.annQuote}>
+                                {`“${truncateNoteLabel(ann.quote, 96)}”`}
+                              </blockquote>
                               {renderColorChoice(`annotation-edit-color-${ann.id}`, editColor, setEditColor)}
                               <textarea
                                 className={styles.annTextarea}
@@ -5335,7 +5721,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                               <div className={styles.annFormActions}>
                                 <button
                                   type="button"
-                                  className={styles.annActionButton}
+                                  className={`${styles.annActionButton} ${styles.annCancelButton}`}
                                   onClick={() => setEditingAnnotationId(null)}
                                 >
                                   Cancel
@@ -5350,25 +5736,52 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                             </form>
                           ) : (
                             <>
-                              {ann.note !== '' && <p className={styles.annNote}>{ann.note}</p>}
-                              <div className={styles.annActions}>
-                                <button
-                                  type="button"
-                                  className={styles.annActionButton}
-                                  aria-label="Edit annotation"
-                                  onClick={() => startEditingAnnotation(ann)}
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  type="button"
-                                  className={styles.annActionButton}
-                                  aria-label="Delete annotation"
-                                  onClick={() => deleteAnnotation(ann.id)}
-                                >
-                                  Delete
-                                </button>
+                              <div className={styles.annCardHeader}>
+                                <span className={styles.annCardMeta}>
+                                  <span
+                                    className={styles.annCardDot}
+                                    data-annotation-color={ann.color}
+                                    aria-hidden="true"
+                                  />
+                                  <span className={styles.annCardLabel}>
+                                    {ann.note !== '' ? 'Note' : 'Highlight'}
+                                  </span>
+                                  {ann.reaction !== undefined && (
+                                    <span
+                                      className={styles.annReactionBadge}
+                                      aria-label={`Reaction ${ann.reaction}`}
+                                    >
+                                      {ann.reaction}
+                                    </span>
+                                  )}
+                                </span>
+                                <div className={styles.annActions}>
+                                  <button
+                                    type="button"
+                                    className={styles.annActionButton}
+                                    aria-label="Edit annotation"
+                                    onClick={() => startEditingAnnotation(ann)}
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={`${styles.annActionButton} ${styles.annDeleteButton}`}
+                                    aria-label="Delete annotation"
+                                    onClick={() => deleteAnnotation(ann.id)}
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
                               </div>
+                              {ann.note !== '' && <p className={styles.annNote}>{ann.note}</p>}
+                              <button
+                                type="button"
+                                className={styles.annQuoteButton}
+                                onClick={() => jumpToAnnotation(ann)}
+                              >
+                                {truncateNoteLabel(ann.quote, 96)}
+                              </button>
                             </>
                           )}
                         </li>
@@ -5865,6 +6278,11 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 aria-hidden="true"
               />
               {activeAnnotation.note !== '' ? 'Note' : 'Highlight'}
+              {activeAnnotation.reaction !== undefined && (
+                <span className={styles.annReactionBadge} aria-label={`Reaction ${activeAnnotation.reaction}`}>
+                  {activeAnnotation.reaction}
+                </span>
+              )}
             </h2>
             <button
               type="button"

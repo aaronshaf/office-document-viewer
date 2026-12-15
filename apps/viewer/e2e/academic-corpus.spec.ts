@@ -366,20 +366,19 @@ test.describe('academic corpus', () => {
     await page.evaluate(() => window.localStorage.clear());
     const stage = await openDocument(page, 'ieee-two-column-paper.docx');
 
-    // Triple-click a long body paragraph: the selection pill offers swatches and a Note composer.
+    // Triple-click a long body paragraph: no floating popover appears; Tools offers Highlight & Note.
     const paragraph = stage.locator('p').filter({ hasText: /.{120,}/ }).first();
     await paragraph.scrollIntoViewIfNeeded();
     await paragraph.click({ clickCount: 3 });
-    const pill = page.getByTestId('selection-stats');
-    await expect(pill).toBeVisible();
-    await expect(pill.getByTestId('annotate-selection')).toHaveText('Note');
-    await expect(pill.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
-    await expect(pill).not.toContainText(/\bwords?\b|\bchars?\b/);
-    await expect(pill.getByTestId('highlight-amber')).toBeVisible();
-    await expect(pill.getByTestId('annotate-selection')).toBeVisible();
+    await expect(page.getByTestId('selection-stats')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Tools', exact: true }).click();
+    const toolsMenu = page.getByRole('menu', { name: 'Tools' });
+    await expect(toolsMenu.getByTestId('highlight-selection')).toBeVisible();
+    await expect(toolsMenu.getByTestId('annotate-selection')).toBeVisible();
 
     // Note composer: opens the right-side Comments & notes panel, saves a note.
-    await pill.getByTestId('annotate-selection').click();
+    await toolsMenu.getByTestId('annotate-selection').click();
     const commentsPanel = page.getByRole('complementary', { name: 'Comments and notes' });
     await expect(commentsPanel).toBeVisible();
     const [stageBox, commentsBox] = await Promise.all([

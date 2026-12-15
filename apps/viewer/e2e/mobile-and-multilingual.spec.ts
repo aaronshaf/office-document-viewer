@@ -446,7 +446,14 @@ test.describe('highlights are tappable in the document', () => {
       const rect = range.getClientRects()[0]!;
       return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     });
-    await page.getByTestId('highlight-amber').click();
+    await expect(page.getByTestId('selection-stats')).toHaveCount(0);
+    if (isMobile(page)) {
+      await page.getByTestId('mobile-more-button').click();
+      await page.getByTestId('highlight-selection').click();
+    } else {
+      await page.getByRole('button', { name: 'Tools', exact: true }).click();
+      await page.getByTestId('highlight-selection').click();
+    }
     await expect.poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber'))).toBe(true);
     await expect(page.getByTestId('selection-stats')).toHaveCount(0);
 

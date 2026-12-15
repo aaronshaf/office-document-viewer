@@ -184,39 +184,47 @@ test.describe('text selection', () => {
     expect(text).not.toMatch(/Page-Sheet|Paginated|Reader|Hide outline|Inspector|Zoom|Find/);
   });
 
-  test('english-en.docx — live selection stats pill tracks a triple-click and collapses on outside click', async ({
+  test('english-en.docx — text selection shows a quiet 2-icon margin pill (note + reaction) and no bottom bar', async ({
     page,
   }) => {
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/');
+    await page.evaluate(() => window.localStorage.clear());
     await openDocument(page, '/test-documents/english-en.docx');
 
     const word = await wordCenter(page, 'pomaceous');
     await page.mouse.click(word.x, word.y, { clickCount: 3 });
 
-    const pill = page.locator('[data-testid="selection-stats"]');
-    await expect(pill).toBeVisible();
-    await expect(pill).toHaveAttribute('role', 'toolbar');
-    await expect(pill).toHaveAccessibleName('Selection actions');
-
-    // The calm toolbar offers actions only: no word / character telemetry.
-    await expect(pill.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
-    await expect(pill.getByTestId('annotate-selection')).toHaveText('Note');
-    await expect(pill).not.toContainText(/\bwords?\b|\bchars?\b/);
     const selected = (await selectedText(page)).trim();
     expect(selected.length).toBeGreaterThan(0);
 
-    // Copy must not clear the selection it copies, and should confirm with "Copied".
-    const copy = pill.getByRole('button', { name: 'Copy', exact: true });
-    await copy.click();
-    await expect(pill.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
-    expect(normalize(await selectedText(page))).toBe(selected);
-
-    await expectNoSeriousAxeViolations(page, 'english-en.docx with selection stats pill');
-
-    // Clicking blank workspace collapses the selection and removes the pill.
-    await page.getByRole('main', { name: 'Document' }).click({ position: { x: 4, y: 4 } });
-    expect(await selectedText(page)).toBe('');
+    // No intrusive bottom floating toolbar pops up upon selecting text.
     await expect(page.locator('[data-testid="selection-stats"]')).toHaveCount(0);
+
+    // Quiet 2-icon capsule sits in the right margin outside the page.
+    const marginPill = page.getByTestId('margin-selection-pill');
+    await expect(marginPill).toBeVisible();
+    await expect(marginPill.getByTestId('margin-add-note')).toBeVisible();
+    await expect(marginPill.getByTestId('margin-add-reaction')).toBeVisible();
+
+    await expectNoSeriousAxeViolations(page, 'english-en.docx with margin selection pill');
+
+    // Reacting with an emoji highlights the text and places a quiet reaction chip in the margin.
+    await marginPill.getByTestId('margin-add-reaction').click();
+    await marginPill.getByRole('button', { name: 'React with 😄' }).click();
+    await expect(marginPill).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber'))).toBe(true);
+    const chip = page.getByTestId('margin-reaction-chip');
+    await expect(chip).toBeVisible();
+    await expect(chip).toContainText('😄');
+    await expect(chip).toContainText('1');
+
+    // Clicking the margin reaction chip opens the highlight card cleanly.
+    await chip.click();
+    const popover = page.getByTestId('annotation-popover');
+    await expect(popover).toBeVisible();
+    await expect(popover).toContainText('😄');
+    await popover.getByRole('button', { name: 'Delete highlight' }).click();
+    await expect(chip).toHaveCount(0);
   });
 
   test('test1.docx — selection stays accurate at 125% zoom', async ({ page }) => {
