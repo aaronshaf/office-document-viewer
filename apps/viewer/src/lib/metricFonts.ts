@@ -161,6 +161,14 @@ export function detectMetricTwinFamilies(doc: OfficeDocumentIR): MetricTwinId[] 
 
   if (doc.kind === 'flow') {
     visitFlowDocument(doc, found);
+  } else if (doc.kind === 'pdf') {
+    for (const page of doc.pages) {
+      for (const span of page.textSpans) {
+        if (span.fontFamily !== undefined) {
+          collectFromFontFamily(span.fontFamily, found);
+        }
+      }
+    }
   } else {
     visitPresentation(doc, found);
   }

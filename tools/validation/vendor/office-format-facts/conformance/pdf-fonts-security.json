@@ -1,0 +1,13 @@
+{
+  "suite": "pdf-fonts-security",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"tounicode-beats-encoding","input":{"toUnicode":"A","encoding":"B"},"expected":{"text":"A"}},
+    {"id":"encoding-fallback","input":{"toUnicode":null,"encoding":"B"},"expected":{"text":"B"}},
+    {"id":"perm-bit3-print-allowed","input":{"pMask":4,"bitPos":3},"expected":{"allowed":true}},
+    {"id":"perm-bit5-copy-denied","input":{"pMask":4,"bitPos":5},"expected":{"allowed":false}},
+    {"id":"cipher-v5-r6-aes256","input":{"v":5,"r":6},"expected":{"cipher":"AES-256"}},
+    {"id":"cipher-v2-r3-rc4","input":{"v":2,"r":3},"expected":{"cipher":"RC4"}},
+    {"id":"font-subtype-type0-valid","input":{"fontSubtype":"Type0"},"expected":{"valid":true}}
+  ]
+}

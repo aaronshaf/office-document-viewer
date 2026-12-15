@@ -82,3 +82,29 @@ export function mapTextVerticalAlignToCss(
       return undefined;
   }
 }
+
+/**
+ * Word `auto` line height (twips) when an inline object is present. `line240` scales the *text* height only; the inline
+ * object keeps its natural height and the extra leading above a single line is added on top of
+ * `max(text, inlineObject)` (`#39`; `240, 480, 600 -> 840`, `240, 360, 100 -> 360`).
+ */
+export function resolveWmlAutoLineHeightWithInlineTwips(textHeightTwips: number, line240: number, inlineObjTwips: number): number {
+  const scaledText = Math.floor((textHeightTwips * line240) / 240);
+  const extraLeading = Math.max(0, scaledText - textHeightTwips);
+  return Math.max(textHeightTwips, inlineObjTwips) + extraLeading;
+}
+
+/** Baseline offset (twips) from the top of an `exact` line box: `max(0, exact - descent)` (`280, 50 -> 230`). */
+export function resolveWmlExactBaselineYTwips(exactTwips: number, descentTwips: number): number {
+  return Math.max(0, exactTwips - descentTwips);
+}
+
+/** Empty-paragraph line box height (twips) from the paragraph-mark font size (half-points) and `line240` (`22, 240 -> 220`). */
+export function resolveWmlEmptyParaHeightTwips(pMarkFontHalfPts: number, line240: number): number {
+  return (pMarkFontHalfPts * 10 * line240) / 240;
+}
+
+/** PDF visual selection line height (pt) from `/Ascent`, `|/Descent|` (1/1000 em) and the font size (`750, 250, 12 -> 12`). */
+export function pdfVisualLineHeightPt(ascentThousandths: number, descentAbsThousandths: number, fontSizePts: number): number {
+  return ((ascentThousandths + descentAbsThousandths) * fontSizePts) / 1000;
+}

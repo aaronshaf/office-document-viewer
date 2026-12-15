@@ -1,0 +1,771 @@
+/**
+ * Content-stream interpreter (ISO 32000 §8–§9). Produces top-down page-point geometry: positioned text spans,
+ * SVG-path painting operations and image placements. Form XObjects are interpreted recursively (depth ≤ 16).
+ * Clipping, shadings, patterns and Type 3 glyph procedures are not rendered; they are reported as diagnostics.
+ */
+import type { AssetEntry, PdfImagePlacement, PdfPathOp, PdfTextSpan } from '../../ir/types.js';
+import { CMYK, GRAY, PATTERN, RGB, resolveColorSpace, rgbToHex, type ColorSpace } from './colors.js';
+import { fallbackFont, resolveFont, type PdfFont } from './fonts.js';
+import { extractImage } from './images.js';
+import {
+  indexOfBytes,
+  isDict,
+  isKeyword,
+  isName,
+  isRef,
+  isStream,
+  PdfLexer,
+  type PdfDict,
+  type PdfObj,
+  type PdfStream,
+} from './lexer.js';
+import type { OcgState } from './ocg.js';
+import { isValidBlendMode, lineCapName, lineJoinName, multiplyMatrix, type Matrix } from './specHelpers.js';
+import type { PdfReader } from './xref.js';
+
+export const MAX_FORM_DEPTH = 16;
+const MAX_OPERATORS = 4_000_000;
+const MAX_SPANS = 250_000;
+const MAX_PATHS = 250_000;
+const MAX_IMAGES = 10_000;
+const MAX_PATH_SEGMENTS = 1_000_000;
+
+/** A text span with extra (non-serialized) hints for block reconstruction. */
+export interface InternalSpan {
+  readonly span: PdfTextSpan;
+  readonly mcid?: number;
+  readonly tag?: string;
+  readonly hidden: boolean;
+}
+
+export interface InterpretedPage {
+  readonly spans: InternalSpan[];
+  readonly paths: PdfPathOp[];
+  readonly images: PdfImagePlacement[];
+  readonly mcids: Set<number>;
+}
+
+export interface InterpretShared {
+  readonly reader: PdfReader;
+  readonly ocg: OcgState;
+  readonly assets: Record<string, AssetEntry>;
+  readonly fonts: Map<string, { family: string; embedded: boolean }>;
+  readonly fontCache: WeakMap<object, PdfFont>;
+  readonly imageIds: Map<number, string | null>;
+}
+
+interface GState {
+  ctm: Matrix;
+  fillCs: ColorSpace;
+  strokeCs: ColorSpace;
+  fill: string;
+  stroke: string;
+  lineWidth: number;
+  cap: number;
+  join: number;
+  miter: number;
+  dash: number[];
+  ca: number;
+  CA: number;
+  bm: string;
+  font: PdfFont;
+  fontSize: number;
+  Tc: number;
+  Tw: number;
+  Th: number;
+  TL: number;
+  Tr: number;
+  Ts: number;
+}
+
+interface MarkedEntry {
+  readonly tag: string;
+  readonly ocId?: string;
+  readonly hidden: boolean;
+  readonly mcid?: number;
+}
+
+const f = (n: number): string => {
+  const r = Math.round(n * 1000) / 1000;
+  return Object.is(r, -0) ? '0' : String(r);
+};
+
+const det = (m: Matrix): number => Math.abs(m[0] * m[3] - m[1] * m[2]);
+
+function initialState(base: Matrix): GState {
+  return {
+    ctm: base,
+    fillCs: GRAY,
+    strokeCs: GRAY,
+    fill: '#000000',
+    stroke: '#000000',
+    lineWidth: 1,
+    cap: 0,
+    join: 0,
+    miter: 10,
+    dash: [],
+    ca: 1,
+    CA: 1,
+    bm: 'Normal',
+    font: fallbackFont(),
+    fontSize: 12,
+    Tc: 0,
+    Tw: 0,
+    Th: 1,
+    TL: 0,
+    Tr: 0,
+    Ts: 0,
+  };
+}
+
+const clone = (g: GState): GState => ({ ...g, dash: [...g.dash] });
+
+export class ContentInterpreter {
+  readonly out: InterpretedPage = { spans: [], paths: [], images: [], mcids: new Set() };
+  private gs: GState;
+  private stack: GState[] = [];
+  private tm: Matrix = [1, 0, 0, 1, 0, 0];
+  private tlm: Matrix = [1, 0, 0, 1, 0, 0];
+  private path: string[] = [];
+  private segs = 0;
+  private cx = 0;
+  private cy = 0;
+  private sx = 0;
+  private sy = 0;
+  private marked: MarkedEntry[] = [];
+  private ops = 0;
+  private readonly activeForms = new Set<number>();
+  private readonly warned = new Set<string>();
+
+  constructor(
+    private readonly shared: InterpretShared,
+    base: Matrix,
+  ) {
+    this.gs = initialState(base);
+  }
+
+  private warnOnce(code: string, message: string, severity: 'info' | 'warn' = 'warn'): void {
+    if (this.warned.has(code)) return;
+    this.warned.add(code);
+    if (severity === 'info') this.shared.reader.diag.info(code, 'pdf', message);
+    else this.shared.reader.diag.warn(code, 'pdf', message);
+  }
+
+  // ------------------------------------------------------------ entry points
+
+  run(data: Uint8Array, resources: PdfDict | undefined, depth = 0): void {
+    const reader = this.shared.reader;
+    const lx = new PdfLexer(data, 0, { refs: false });
+    let operands: PdfObj[] = [];
+    while (this.ops < MAX_OPERATORS) {
+      const o = lx.next();
+      if (o === undefined) break;
+      if (!isKeyword(o)) {
+        operands.push(o);
+        if (operands.length > 512) operands = operands.slice(-64);
+        continue;
+      }
+      this.ops += 1;
+      if (o.v === 'BI') {
+        this.inlineImage(lx, resources);
+        operands = [];
+        continue;
+      }
+      try {
+        this.operator(o.v, operands, resources, depth);
+      } catch (e) {
+        if (e instanceof RangeError) throw e;
+        reader.diag.warn('PDF_CONTENT_OP', 'pdf', `Operator ${o.v} failed: ${e instanceof Error ? e.message : 'error'}`);
+      }
+      operands = [];
+    }
+    if (this.ops >= MAX_OPERATORS) this.warnOnce('PDF_CONTENT_LIMIT', 'Content stream exceeds the operator limit; remaining operators ignored');
+  }
+
+  // ------------------------------------------------------------ helpers
+
+  private num(o: PdfObj | undefined): number {
+    return typeof o === 'number' && Number.isFinite(o) ? o : 0;
+  }
+
+  private nums(ops: PdfObj[], count: number): number[] | undefined {
+    if (ops.length < count) return undefined;
+    const out: number[] = [];
+    for (let i = ops.length - count; i < ops.length; i += 1) out.push(this.num(ops[i]));
+    return out;
+  }
+
+  private currentOc(): { id?: string; hidden: boolean } {
+    let id: string | undefined;
+    let hidden = false;
+    for (const m of this.marked) {
+      if (m.ocId !== undefined) id = m.ocId;
+      if (m.hidden) hidden = true;
+    }
+    return id === undefined ? { hidden } : { id, hidden };
+  }
+
+  private currentMcid(): { mcid?: number; tag?: string } {
+    for (let i = this.marked.length - 1; i >= 0; i -= 1) {
+      const m = this.marked[i] as MarkedEntry;
+      if (m.mcid !== undefined) return { mcid: m.mcid, tag: m.tag };
+    }
+    const last = this.marked[this.marked.length - 1];
+    return last === undefined ? {} : { tag: last.tag };
+  }
+
+  private resource(resources: PdfDict | undefined, category: string, key: string): PdfObj | undefined {
+    const cat = this.shared.reader.dict(resources?.m.get(category));
+    return cat?.m.get(key);
+  }
+
+  private colorSpaceByName(resources: PdfDict | undefined, nm: string): ColorSpace {
+    const raw = this.resource(resources, 'ColorSpace', nm);
+    return resolveColorSpace(this.shared.reader, raw !== undefined ? raw : { t: 'name', v: nm }, (n) => this.resource(resources, 'ColorSpace', n));
+  }
+
+  private setColor(stroke: boolean, comps: number[], pattern: boolean): void {
+    const cs = stroke ? this.gs.strokeCs : this.gs.fillCs;
+    let hex: string;
+    if (pattern || cs === PATTERN) {
+      this.warnOnce('PDF_PATTERN_UNSUPPORTED', 'Pattern paint is approximated by a neutral grey', 'info');
+      hex = rgbToHex(PATTERN.toRgb([]));
+    } else hex = rgbToHex(cs.toRgb(comps));
+    if (stroke) this.gs.stroke = hex;
+    else this.gs.fill = hex;
+  }
+
+  private setCs(stroke: boolean, cs: ColorSpace): void {
+    if (stroke) {
+      this.gs.strokeCs = cs;
+      this.gs.stroke = cs === PATTERN ? rgbToHex(PATTERN.toRgb([])) : rgbToHex(cs.toRgb(cs.initial));
+    } else {
+      this.gs.fillCs = cs;
+      this.gs.fill = cs === PATTERN ? rgbToHex(PATTERN.toRgb([])) : rgbToHex(cs.toRgb(cs.initial));
+    }
+  }
+
+  private pt(x: number, y: number): [number, number] {
+    const m = this.gs.ctm;
+    return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  }
+
+  // ------------------------------------------------------------ operators
+
+  private operator(op: string, ops: PdfObj[], resources: PdfDict | undefined, depth: number): void {
+    const gs = this.gs;
+    switch (op) {
+      // graphics state
+      case 'q':
+        if (this.stack.length < 256) this.stack.push(clone(gs));
+        return;
+      case 'Q': {
+        const prev = this.stack.pop();
+        if (prev !== undefined) this.gs = prev;
+        return;
+      }
+      case 'cm': {
+        const n = this.nums(ops, 6);
+        if (n !== undefined) gs.ctm = multiplyMatrix(n as unknown as Matrix, gs.ctm);
+        return;
+      }
+      case 'w': gs.lineWidth = Math.max(0, this.num(ops[ops.length - 1])); return;
+      case 'J': gs.cap = this.num(ops[ops.length - 1]); return;
+      case 'j': gs.join = this.num(ops[ops.length - 1]); return;
+      case 'M': gs.miter = Math.max(1, this.num(ops[ops.length - 1])); return;
+      case 'd': {
+        const arr = ops[ops.length - 2];
+        gs.dash = Array.isArray(arr) ? arr.map((v) => this.num(v)).filter((v) => v >= 0).slice(0, 16) : [];
+        if (gs.dash.every((v) => v === 0)) gs.dash = [];
+        return;
+      }
+      case 'gs': {
+        const nm = ops[ops.length - 1];
+        if (isName(nm)) this.applyExtGState(this.shared.reader.dict(this.resource(resources, 'ExtGState', nm.v)));
+        return;
+      }
+      case 'ri': case 'i': case 'MP': case 'DP': case 'BX': case 'EX': case 'd0': case 'd1': case 'W': case 'W*':
+        return;
+
+      // path construction
+      case 'm': { const n = this.nums(ops, 2); if (n) this.moveTo(n[0] as number, n[1] as number); return; }
+      case 'l': { const n = this.nums(ops, 2); if (n) this.lineTo(n[0] as number, n[1] as number); return; }
+      case 'c': { const n = this.nums(ops, 6); if (n) this.curveTo(n[0] as number, n[1] as number, n[2] as number, n[3] as number, n[4] as number, n[5] as number); return; }
+      case 'v': { const n = this.nums(ops, 4); if (n) this.curveTo(this.cx, this.cy, n[0] as number, n[1] as number, n[2] as number, n[3] as number); return; }
+      case 'y': { const n = this.nums(ops, 4); if (n) this.curveTo(n[0] as number, n[1] as number, n[2] as number, n[3] as number, n[2] as number, n[3] as number); return; }
+      case 'h': this.closePath(); return;
+      case 're': {
+        const n = this.nums(ops, 4);
+        if (!n) return;
+        const [x, y, w, h] = n as [number, number, number, number];
+        this.moveTo(x, y);
+        this.lineTo(x + w, y);
+        this.lineTo(x + w, y + h);
+        this.lineTo(x, y + h);
+        this.closePath();
+        return;
+      }
+
+      // path painting
+      case 'S': this.paint(false, true, false, false); return;
+      case 's': this.closePath(); this.paint(false, true, false, false); return;
+      case 'f': case 'F': this.paint(true, false, false, false); return;
+      case 'f*': this.paint(true, false, true, false); return;
+      case 'B': this.paint(true, true, false, false); return;
+      case 'B*': this.paint(true, true, true, false); return;
+      case 'b': this.closePath(); this.paint(true, true, false, false); return;
+      case 'b*': this.closePath(); this.paint(true, true, true, false); return;
+      case 'n': this.path = []; this.segs = 0; return;
+      case 'sh': this.warnOnce('PDF_SHADING_UNSUPPORTED', 'Shading fills (sh) are not rendered', 'info'); return;
+
+      // colour
+      case 'g': this.setCs(false, GRAY); this.setColor(false, [this.num(ops[ops.length - 1])], false); return;
+      case 'G': this.setCs(true, GRAY); this.setColor(true, [this.num(ops[ops.length - 1])], false); return;
+      case 'rg': { const n = this.nums(ops, 3); if (n) { this.setCs(false, RGB); this.setColor(false, n, false); } return; }
+      case 'RG': { const n = this.nums(ops, 3); if (n) { this.setCs(true, RGB); this.setColor(true, n, false); } return; }
+      case 'k': { const n = this.nums(ops, 4); if (n) { this.setCs(false, CMYK); this.setColor(false, n, false); } return; }
+      case 'K': { const n = this.nums(ops, 4); if (n) { this.setCs(true, CMYK); this.setColor(true, n, false); } return; }
+      case 'cs': case 'CS': {
+        const nm = ops[ops.length - 1];
+        if (isName(nm)) this.setCs(op === 'CS', this.colorSpaceByName(resources, nm.v));
+        return;
+      }
+      case 'sc': case 'scn': case 'SC': case 'SCN': {
+        const stroke = op === 'SC' || op === 'SCN';
+        const last = ops[ops.length - 1];
+        const comps = ops.filter((o): o is number => typeof o === 'number');
+        this.setColor(stroke, comps, isName(last));
+        return;
+      }
+
+      // text object & state
+      case 'BT':
+        this.tm = [1, 0, 0, 1, 0, 0];
+        this.tlm = [1, 0, 0, 1, 0, 0];
+        return;
+      case 'ET': return;
+      case 'Tc': gs.Tc = this.num(ops[ops.length - 1]); return;
+      case 'Tw': gs.Tw = this.num(ops[ops.length - 1]); return;
+      case 'Tz': gs.Th = this.num(ops[ops.length - 1]) / 100; return;
+      case 'TL': gs.TL = this.num(ops[ops.length - 1]); return;
+      case 'Tr': gs.Tr = this.num(ops[ops.length - 1]); return;
+      case 'Ts': gs.Ts = this.num(ops[ops.length - 1]); return;
+      case 'Tf': {
+        const nm = ops[ops.length - 2];
+        gs.fontSize = this.num(ops[ops.length - 1]);
+        if (isName(nm)) gs.font = this.loadFont(resources, nm.v);
+        return;
+      }
+      case 'Td': { const n = this.nums(ops, 2); if (n) this.td(n[0] as number, n[1] as number); return; }
+      case 'TD': { const n = this.nums(ops, 2); if (n) { gs.TL = -(n[1] as number); this.td(n[0] as number, n[1] as number); } return; }
+      case 'Tm': {
+        const n = this.nums(ops, 6);
+        if (n) {
+          this.tm = n as unknown as Matrix;
+          this.tlm = n as unknown as Matrix;
+        }
+        return;
+      }
+      case 'T*': this.td(0, -gs.TL); return;
+
+      // text showing
+      case 'Tj': this.showText([ops[ops.length - 1] as PdfObj], resources); return;
+      case 'TJ': { const a = ops[ops.length - 1]; if (Array.isArray(a)) this.showText(a, resources); return; }
+      case "'": this.td(0, -gs.TL); this.showText([ops[ops.length - 1] as PdfObj], resources); return;
+      case '"': {
+        gs.Tw = this.num(ops[ops.length - 3]);
+        gs.Tc = this.num(ops[ops.length - 2]);
+        this.td(0, -gs.TL);
+        this.showText([ops[ops.length - 1] as PdfObj], resources);
+        return;
+      }
+
+      // xobjects
+      case 'Do': {
+        const nm = ops[ops.length - 1];
+        if (isName(nm)) this.doXObject(resources, nm.v, depth);
+        return;
+      }
+
+      // marked content
+      case 'BMC': {
+        const tag = ops[ops.length - 1];
+        this.marked.push({ tag: isName(tag) ? tag.v : '', hidden: false });
+        return;
+      }
+      case 'BDC': {
+        const tag = ops[ops.length - 2];
+        const props = ops[ops.length - 1] as PdfObj;
+        this.beginMarked(isName(tag) ? tag.v : '', props, resources);
+        return;
+      }
+      case 'EMC': this.marked.pop(); return;
+      default:
+        return;
+    }
+  }
+
+  private beginMarked(tag: string, props: PdfObj, resources: PdfDict | undefined): void {
+    const reader = this.shared.reader;
+    let raw: PdfObj | undefined = props;
+    if (isName(props)) raw = this.resource(resources, 'Properties', props.v);
+    const dict = reader.dict(raw);
+    let mcid: number | undefined;
+    if (dict !== undefined) {
+      const m = reader.num(dict.m.get('MCID'));
+      if (m !== undefined) {
+        mcid = Math.trunc(m);
+        this.out.mcids.add(mcid);
+      }
+    }
+    if (tag === 'OC') {
+      const r = this.shared.ocg.evaluate(raw);
+      this.marked.push({ tag, hidden: !r.visible, ...(r.id !== undefined ? { ocId: r.id } : {}) });
+      return;
+    }
+    this.marked.push({ tag, hidden: false, ...(mcid !== undefined ? { mcid } : {}) });
+  }
+
+  private applyExtGState(d: PdfDict | undefined): void {
+    if (d === undefined) return;
+    const r = this.shared.reader;
+    const gs = this.gs;
+    const lw = r.num(d.m.get('LW'));
+    if (lw !== undefined) gs.lineWidth = Math.max(0, lw);
+    const lc = r.num(d.m.get('LC'));
+    if (lc !== undefined) gs.cap = lc;
+    const lj = r.num(d.m.get('LJ'));
+    if (lj !== undefined) gs.join = lj;
+    const ml = r.num(d.m.get('ML'));
+    if (ml !== undefined) gs.miter = Math.max(1, ml);
+    const dash = r.array(d.m.get('D'));
+    if (dash !== undefined) {
+      const arr = r.array(dash[0]);
+      gs.dash = arr !== undefined ? arr.map((v) => r.num(v) ?? 0).filter((v) => v >= 0).slice(0, 16) : [];
+      if (gs.dash.every((v) => v === 0)) gs.dash = [];
+    }
+    const ca = r.num(d.m.get('ca'));
+    if (ca !== undefined) gs.ca = Math.min(1, Math.max(0, ca));
+    const CA = r.num(d.m.get('CA'));
+    if (CA !== undefined) gs.CA = Math.min(1, Math.max(0, CA));
+    const bmRaw = r.resolve(d.m.get('BM') ?? null);
+    const bm = isName(bmRaw) ? bmRaw.v : Array.isArray(bmRaw) ? r.name(bmRaw[0]) : undefined;
+    if (bm !== undefined) {
+      if (isValidBlendMode(bm)) gs.bm = bm;
+      else if (bm === 'Compatible') gs.bm = 'Normal';
+      else this.warnOnce('PDF_BLEND_MODE', `Unknown blend mode /${bm}; Normal used`);
+    }
+    const font = r.array(d.m.get('Font'));
+    if (font !== undefined && font.length >= 2) {
+      gs.font = this.cachedFont(font[0]);
+      gs.fontSize = r.num(font[1]) ?? gs.fontSize;
+    }
+    const sm = r.resolve(d.m.get('SMask') ?? null);
+    if (isDict(sm)) this.warnOnce('PDF_SMASK_UNSUPPORTED', 'Soft masks (SMask) are not rendered', 'info');
+  }
+
+  // ------------------------------------------------------------ paths
+
+  private moveTo(x: number, y: number): void {
+    const [dx, dy] = this.pt(x, y);
+    this.path.push(`M${f(dx)} ${f(dy)}`);
+    this.cx = x; this.cy = y; this.sx = x; this.sy = y;
+    this.segs += 1;
+  }
+  private lineTo(x: number, y: number): void {
+    if (this.path.length === 0) { this.moveTo(x, y); return; }
+    const [dx, dy] = this.pt(x, y);
+    this.path.push(`L${f(dx)} ${f(dy)}`);
+    this.cx = x; this.cy = y;
+    this.segs += 1;
+  }
+  private curveTo(x1: number, y1: number, x2: number, y2: number, x3: number, y3: number): void {
+    if (this.path.length === 0) this.moveTo(x1, y1);
+    const [a, b] = this.pt(x1, y1);
+    const [c, d] = this.pt(x2, y2);
+    const [e, g] = this.pt(x3, y3);
+    this.path.push(`C${f(a)} ${f(b)} ${f(c)} ${f(d)} ${f(e)} ${f(g)}`);
+    this.cx = x3; this.cy = y3;
+    this.segs += 1;
+  }
+  private closePath(): void {
+    if (this.path.length === 0) return;
+    this.path.push('Z');
+    this.cx = this.sx; this.cy = this.sy;
+  }
+
+  private paint(fill: boolean, stroke: boolean, evenOdd: boolean, _clip: boolean): void {
+    const d = this.path.join('');
+    const segs = this.segs;
+    this.path = [];
+    this.segs = 0;
+    if (d === '' || segs > MAX_PATH_SEGMENTS) return;
+    if (this.out.paths.length >= MAX_PATHS) {
+      this.warnOnce('PDF_PATH_LIMIT', 'Path count limit reached; further paths ignored');
+      return;
+    }
+    const g = this.gs;
+    const scale = Math.sqrt(det(g.ctm));
+    const oc = this.currentOc();
+    const op: PdfPathOp = {
+      d,
+      ...(fill ? { fill: g.fill, fillRule: evenOdd ? 'evenodd' as const : 'nonzero' as const } : {}),
+      ...(stroke
+        ? {
+            stroke: g.stroke,
+            strokeWidthPt: Math.round(g.lineWidth * scale * 1000) / 1000,
+            lineCap: lineCapName(g.cap),
+            lineJoin: lineJoinName(g.join),
+            miterLimit: g.miter,
+            ...(g.dash.length > 0 ? { dashArray: g.dash.map((v) => Math.round(v * scale * 1000) / 1000) } : {}),
+          }
+        : {}),
+      ...(fill && g.ca < 1 ? { fillOpacity: g.ca } : {}),
+      ...(stroke && g.CA < 1 ? { strokeOpacity: g.CA } : {}),
+      ...(g.bm !== 'Normal' ? { blendMode: g.bm } : {}),
+      ...(oc.id !== undefined ? { ocgId: oc.id } : {}),
+    };
+    this.out.paths.push(op);
+  }
+
+  // ------------------------------------------------------------ text
+
+  private td(tx: number, ty: number): void {
+    this.tlm = multiplyMatrix([1, 0, 0, 1, tx, ty], this.tlm);
+    this.tm = this.tlm;
+  }
+
+  private cachedFont(raw: PdfObj | undefined): PdfFont {
+    const reader = this.shared.reader;
+    const key = reader.dict(raw);
+    if (key === undefined) return fallbackFont();
+    const hit = this.shared.fontCache.get(key);
+    if (hit !== undefined) return hit;
+    const font = resolveFont(reader, raw);
+    this.shared.fontCache.set(key, font);
+    this.shared.fonts.set(font.baseFont, { family: font.family, embedded: font.embedded });
+    return font;
+  }
+
+  private loadFont(resources: PdfDict | undefined, nm: string): PdfFont {
+    const raw = this.resource(resources, 'Font', nm);
+    if (raw === undefined || this.shared.reader.dict(raw) === undefined) {
+      this.shared.reader.diag.warn('PDF_FONT_MISSING', 'pdf', 'Text selects a font that is missing from the resource dictionary; a fallback font is used');
+      return fallbackFont();
+    }
+    return this.cachedFont(raw);
+  }
+
+  private showText(items: readonly PdfObj[], _resources: PdfDict | undefined): void {
+    const g = this.gs;
+    const start = multiplyMatrix(this.tm, g.ctm);
+    let text = '';
+    let adv = 0; // text-space advance accumulated for the span
+    for (const item of items) {
+      if (typeof item === 'number') {
+        const shift = (-item / 1000) * g.fontSize * g.Th;
+        if (item <= -200 && text !== '' && !text.endsWith(' ')) text += ' ';
+        adv += shift;
+        this.tm = multiplyMatrix([1, 0, 0, 1, shift, 0], this.tm);
+        continue;
+      }
+      if (typeof item !== 'object' || item === null || Array.isArray(item) || item.t !== 'str') continue;
+      for (const glyph of g.font.decode(item.b)) {
+        text += glyph.text;
+        const tx = ((glyph.width / 1000) * g.fontSize + g.Tc + (glyph.isSpace ? g.Tw : 0)) * g.Th;
+        adv += tx;
+        this.tm = multiplyMatrix([1, 0, 0, 1, tx, 0], this.tm);
+      }
+    }
+    if (text.trim() === '' || this.out.spans.length >= MAX_SPANS) {
+      if (this.out.spans.length >= MAX_SPANS) this.warnOnce('PDF_SPAN_LIMIT', 'Text span limit reached; further text ignored');
+      return;
+    }
+    const x = start[2] * g.Ts + start[4];
+    const y = start[3] * g.Ts + start[5];
+    const size = g.fontSize * Math.hypot(start[2], start[3]);
+    const width = Math.abs(adv) * Math.hypot(start[0], start[1]);
+    let rot = (Math.atan2(start[1], start[0]) * 180) / Math.PI;
+    if (Math.abs(rot) < 0.01) rot = 0;
+    const oc = this.currentOc();
+    const mc = this.currentMcid();
+    const invisible = g.Tr === 3 || g.Tr === 7;
+    const span: PdfTextSpan = {
+      text,
+      xPt: Math.round(x * 1000) / 1000,
+      yPt: Math.round(y * 1000) / 1000,
+      fontSizePt: Math.round(size * 1000) / 1000,
+      fontFamily: g.font.family,
+      ...(g.font.bold ? { bold: true } : {}),
+      ...(g.font.italic ? { italic: true } : {}),
+      color: g.fill,
+      widthPt: Math.round(width * 1000) / 1000,
+      ...(invisible ? { opacity: 0 } : g.ca < 1 ? { opacity: g.ca } : {}),
+      ...(rot !== 0 ? { rotationDeg: Math.round(rot * 100) / 100 } : {}),
+      ...(oc.id !== undefined ? { ocgId: oc.id } : {}),
+    };
+    this.out.spans.push({
+      span,
+      hidden: oc.hidden,
+      ...(mc.mcid !== undefined ? { mcid: mc.mcid } : {}),
+      ...(mc.tag !== undefined ? { tag: mc.tag } : {}),
+    });
+  }
+
+  // ------------------------------------------------------------ xobjects
+
+  private doXObject(resources: PdfDict | undefined, nm: string, depth: number): void {
+    const reader = this.shared.reader;
+    const raw = this.resource(resources, 'XObject', nm);
+    const obj = reader.resolve(raw ?? null);
+    if (!isStream(obj)) {
+      reader.diag.warn('PDF_XOBJECT_MISSING', 'pdf', 'Do operator names an XObject that is missing from the resource dictionary');
+      return;
+    }
+    const sub = reader.name(obj.dict.m.get('Subtype'));
+    const num = isRef(raw ?? null) ? (raw as { n: number }).n : undefined;
+    let pushedOc = false;
+    if (obj.dict.m.has('OC')) {
+      const r = this.shared.ocg.evaluate(obj.dict.m.get('OC'));
+      this.marked.push({ tag: 'OC', hidden: !r.visible, ...(r.id !== undefined ? { ocId: r.id } : {}) });
+      pushedOc = true;
+    }
+    try {
+      if (sub === 'Image') this.placeImage(obj, num, resources);
+      else if (sub === 'Form') this.runForm(obj, num, resources, depth);
+    } finally {
+      if (pushedOc) this.marked.pop();
+    }
+  }
+
+  private runForm(form: PdfStream, num: number | undefined, parentResources: PdfDict | undefined, depth: number): void {
+    const reader = this.shared.reader;
+    if (depth >= MAX_FORM_DEPTH) {
+      this.warnOnce('PDF_FORM_DEPTH', 'Form XObject nesting exceeds the depth limit of 16; content ignored');
+      return;
+    }
+    if (num !== undefined) {
+      if (this.activeForms.has(num)) {
+        this.warnOnce('PDF_FORM_CYCLE', 'Form XObject recursion detected; content ignored');
+        return;
+      }
+      this.activeForms.add(num);
+    }
+    const savedGs = clone(this.gs);
+    const savedStack = this.stack;
+    const savedTm = this.tm;
+    const savedTlm = this.tlm;
+    const savedMarked = this.marked.length;
+    this.stack = [];
+    const matrix = reader.numbers(form.dict.m.get('Matrix'));
+    if (matrix.length === 6) this.gs.ctm = multiplyMatrix(matrix as unknown as Matrix, this.gs.ctm);
+    const res = reader.dict(form.dict.m.get('Resources')) ?? parentResources;
+    try {
+      this.run(reader.decoded(form), res, depth + 1);
+    } finally {
+      this.gs = savedGs;
+      this.stack = savedStack;
+      this.tm = savedTm;
+      this.tlm = savedTlm;
+      this.marked.length = savedMarked;
+      if (num !== undefined) this.activeForms.delete(num);
+    }
+  }
+
+  private placeImage(img: PdfStream, num: number | undefined, resources: PdfDict | undefined): void {
+    if (this.out.images.length >= MAX_IMAGES) {
+      this.warnOnce('PDF_IMAGE_LIMIT', 'Image count limit reached; further images ignored');
+      return;
+    }
+    const id = this.assetFor(img, num, resources);
+    if (id === undefined) return;
+    this.pushImagePlacement(id);
+  }
+
+  private assetFor(img: PdfStream, num: number | undefined, resources: PdfDict | undefined): string | undefined {
+    const key = num;
+    if (key !== undefined && this.shared.imageIds.has(key)) return this.shared.imageIds.get(key) ?? undefined;
+    const isMask = this.shared.reader.resolve(img.dict.m.get('ImageMask') ?? null) === true;
+    const fillRgb = hexToRgb(this.gs.fill);
+    const asset = extractImage(this.shared.reader, img, {
+      fillRgb,
+      resourceCs: (n) => this.resource(resources, 'ColorSpace', n),
+    });
+    if (asset === undefined) {
+      if (key !== undefined) this.shared.imageIds.set(key, null);
+      return undefined;
+    }
+    const id = key !== undefined && !isMask ? `pdf-img-${key}` : `pdf-img-${key ?? 'inline'}-${Object.keys(this.shared.assets).length}`;
+    const ext = asset.mimeType === 'image/jpeg' ? 'jpg' : 'png';
+    this.shared.assets[id] = { id, mimeType: asset.mimeType, bytes: asset.bytes, fileName: `${id}.${ext}` };
+    if (key !== undefined && !isMask) this.shared.imageIds.set(key, id);
+    return id;
+  }
+
+  private pushImagePlacement(assetId: string): void {
+    const corners = [this.pt(0, 0), this.pt(1, 0), this.pt(0, 1), this.pt(1, 1)];
+    const xs = corners.map((c) => c[0]);
+    const ys = corners.map((c) => c[1]);
+    const x = Math.min(...xs);
+    const y = Math.min(...ys);
+    const oc = this.currentOc();
+    this.out.images.push({
+      assetId,
+      xPt: Math.round(x * 1000) / 1000,
+      yPt: Math.round(y * 1000) / 1000,
+      widthPt: Math.round((Math.max(...xs) - x) * 1000) / 1000,
+      heightPt: Math.round((Math.max(...ys) - y) * 1000) / 1000,
+      ...(this.gs.ca < 1 ? { opacity: this.gs.ca } : {}),
+      ...(oc.id !== undefined ? { ocgId: oc.id } : {}),
+    });
+  }
+
+  private inlineImage(lx: PdfLexer, resources: PdfDict | undefined): void {
+    const dict = new Map<string, PdfObj>();
+    for (let guard = 0; guard < 64; guard += 1) {
+      const k = lx.next();
+      if (k === undefined) return;
+      if (isKeyword(k, 'ID')) break;
+      if (!isName(k)) continue;
+      const v = lx.next();
+      if (v === undefined) return;
+      dict.set(k.v, v);
+    }
+    const bytes = lx.bytes;
+    let start = lx.pos;
+    if (bytes[start] === 0x0d && bytes[start + 1] === 0x0a) start += 2;
+    else start += 1;
+    let end = -1;
+    let search = start;
+    for (;;) {
+      const at = indexOfBytes(bytes, 'EI', search);
+      if (at < 0) break;
+      const before = bytes[at - 1];
+      const after = bytes[at + 2];
+      const wsBefore = at === start || before === 0x20 || before === 0x0a || before === 0x0d || before === 0x09;
+      const wsAfter = after === undefined || after === 0x20 || after === 0x0a || after === 0x0d || after === 0x09 || after === 0x51 || after === 0x71;
+      if (wsBefore && wsAfter) {
+        end = at;
+        break;
+      }
+      search = at + 2;
+    }
+    if (end < 0) {
+      lx.pos = bytes.length;
+      return;
+    }
+    lx.pos = end + 2;
+    const dictObj: PdfDict = { t: 'dict', m: dict };
+    let data = bytes.subarray(start, end);
+    if (data.length > 0 && (data[data.length - 1] === 0x0a || data[data.length - 1] === 0x20)) data = data.subarray(0, data.length - 1);
+    if (this.out.images.length >= MAX_IMAGES) return;
+    const stream: PdfStream = { t: 'stream', dict: dictObj, raw: data };
+    const id = this.assetFor(stream, undefined, resources);
+    if (id !== undefined) this.pushImagePlacement(id);
+  }
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16);
+  return Number.isFinite(n) ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : [0, 0, 0];
+}

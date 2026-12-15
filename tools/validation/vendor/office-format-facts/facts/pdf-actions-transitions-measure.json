@@ -1,0 +1,221 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-actions-transitions-measure",
+  "facts": [
+    {
+      "id": "pdf.action.standardTypes",
+      "kind": "value-space",
+      "subject": "standard PDF action types (/S)",
+      "value": {
+        "navigation": ["GoTo", "GoToR", "GoToE", "GoToDp (PDF 2.0)", "Thread", "Named"],
+        "external_and_script": ["URI", "Launch", "JavaScript", "SubmitForm", "ImportData"],
+        "interactive_and_media": ["Hide", "ResetForm", "SetOCGState", "Rendition", "Trans", "GoTo3DView", "RichMediaExecute (PDF 2.0)", "Sound (deprecated 2.0)", "Movie (deprecated 2.0)"]
+      },
+      "viewer_relevance": "viewers classify action /S values into safe in-document navigation, user-prompted external navigation, and restricted script/process execution",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.6.4 Action Types, Table 198" },
+        { "spec": "ISO-32000-2", "ref": "§12.6.4 Action types" },
+        { "spec": "corpus", "ref": "d14-actions-transitions-measure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.action.nextChaining",
+      "kind": "behavior",
+      "subject": "action dictionary /Next chaining",
+      "value": "an action dictionary's /Next entry may be a single action dictionary or an array of action dictionaries executed sequentially after the parent action; viewers must guard against cycles in /Next graphs",
+      "viewer_relevance": "unbounded /Next recursion can hang a viewer on crafted documents",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.6.2 Action Dictionaries, Table 193" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.action.additionalActionsTriggers",
+      "kind": "attributes",
+      "subject": "additional-actions (/AA) trigger events",
+      "value": {
+        "page_triggers": ["O (page open)", "C (page close)"],
+        "annotation_triggers": ["E (enter)", "X (exit)", "D (mouse down)", "U (mouse up)", "Fo (focus)", "Bl (blur)", "PO (page open)", "PC (page close)", "PV (page visible)", "PI (page invisible)"],
+        "field_triggers": ["K (keystroke)", "F (format)", "V (validate)", "C (calculate)"],
+        "catalog_triggers": ["WC (will close)", "WS (will save)", "DS (did save)", "WP (will print)", "DP (did print)"]
+      },
+      "viewer_relevance": "read-only viewers typically ignore /AA triggers or gate them behind explicit user consent to prevent stealth script execution on page open",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.6.3 Trigger Events, Tables 194–197" },
+        { "spec": "corpus", "ref": "d14-actions-transitions-measure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.action.namedActions",
+      "kind": "value-space",
+      "subject": "standard /Named action names (/N)",
+      "value": ["NextPage", "PrevPage", "FirstPage", "LastPage"],
+      "viewer_relevance": "only these four /N names are standardized across ISO 32000; viewer-specific names (e.g. Print, Find) are non-standard extensions",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.6.4.11 Named Actions, Table 211" },
+        { "spec": "corpus", "ref": "d14-actions-transitions-measure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.action.setOcgStateAndHide",
+      "kind": "attributes",
+      "subject": "SetOCGState and Hide action semantics",
+      "value": {
+        "SetOCGState": "/State array interleaves state keywords (/ON, /OFF, /Toggle) with OCG references; /PreserveRB enforces radio-button group exclusivity",
+        "Hide": "/T names a target annotation or field (or array thereof); /H boolean sets (true, default) or clears (false) the Hidden annotation flag"
+      },
+      "viewer_relevance": "supports interactive diagram layers and collapsible callouts without requiring JavaScript",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.6.4.10 Hide Actions, §12.6.4.12 Set-OCG-State Actions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.action.uriAndBase",
+      "kind": "attributes",
+      "subject": "URI action and /URI catalog base",
+      "value": {
+        "URI": "required ASCII string specifying target URI",
+        "IsMap": "optional boolean; when true, viewer appends '?x,y' click coordinates relative to the annotation rect",
+        "Catalog_URI_Base": "catalog /URI dictionary's /Base entry resolves relative URIs inside the document"
+      },
+      "viewer_relevance": "viewers should validate URI schemes (allowing http/https/mailto and blocking javascript/file) before opening external links",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.6.4.7 URI Actions, Table 206" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.page.transitions",
+      "kind": "attributes",
+      "subject": "page transition dictionary (/Trans) and /Dur",
+      "value": {
+        "styles_S": ["Split", "Blinds", "Box", "Wipe", "Dissolve", "Glitter", "R (replace, default)", "Fly", "Push", "Cover", "Uncover", "Fade"],
+        "keys": {
+          "D": "transition duration in seconds (default 1.0)",
+          "Dm": "dimension (/H horizontal or /V vertical for Split/Blinds)",
+          "M": "motion (/I inward or /O outward for Split/Box/Fly)",
+          "Di": "direction angle in degrees (0, 90, 180, 270, 315) or /None",
+          "SS": "Fly starting/ending scale (default 1.0)",
+          "B": "Fly opaque area boolean"
+        },
+        "page_Dur": "page /Dur specifies auto-advance display duration in seconds in presentation mode"
+      },
+      "viewer_relevance": "used in full-screen presentation mode; standard scrolling views ignore /Trans and /Dur",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.4.4 Presentations, Table 162" },
+        { "spec": "corpus", "ref": "d14-actions-transitions-measure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.nav.articleThreads",
+      "kind": "attributes",
+      "subject": "article threads (/Threads) and beads",
+      "value": {
+        "catalog_Threads": "array of thread dictionaries (/Type /Thread, /F first bead, /I optional info)",
+        "bead_keys": {
+          "T": "parent thread dictionary",
+          "N": "next bead in doubly-linked circular ring",
+          "V": "previous bead in circular ring",
+          "P": "page object containing the bead",
+          "R": "rectangle on page P"
+        }
+      },
+      "viewer_relevance": "allows multi-column magazine or newspaper reading order independent of page sequence; viewers must guard circular /N traversal",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.4.3 Articles, Tables 160–161" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.measure.viewports",
+      "kind": "attributes",
+      "subject": "page viewports (/VP)",
+      "value": {
+        "VP": "page-level array of viewport dictionaries ordered back-to-front (later entries take precedence when overlapping)",
+        "keys": {
+          "Type": "optional /Viewport",
+          "BBox": "required rectangle in default user space",
+          "Name": "optional descriptive text string",
+          "Measure": "measurement dictionary specifying scale and units inside /BBox",
+          "PtData": "PDF 2.0 point data dictionary for extended measurement metadata"
+        }
+      },
+      "viewer_relevance": "CAD drawings and engineering PDFs use /VP to map 1/72 in PDF points to real-world meters, feet, or geographic coordinates",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.9 Measurement Properties, Table 260" },
+        { "spec": "ISO-32000-2", "ref": "§12.9 Measurement properties" },
+        { "spec": "corpus", "ref": "d14-actions-transitions-measure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.measure.rectilinearDict",
+      "kind": "attributes",
+      "subject": "rectilinear measurement dictionary (/Measure /Subtype /RL)",
+      "value": {
+        "R": "required scale ratio text string (e.g. '1 in = 10 ft')",
+        "X": "required array of number format dictionaries for x-axis units",
+        "Y": "optional array of number format dictionaries for y-axis (defaults to X)",
+        "D": "required array of number format dictionaries for distances",
+        "A": "required array of number format dictionaries for areas",
+        "T": "optional angle format array",
+        "S": "optional slope format array",
+        "O": "optional [x, y] origin in user space (default lower-left of BBox)",
+        "CYX": "optional Y-to-X conversion factor"
+      },
+      "viewer_relevance": "number format dictionaries supply /C (conversion factor from PDF user units), /U (unit label), /D (precision denominator), and /F (rounding/fraction mode)",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.9 Measurement Properties, Tables 261–263" },
+        { "spec": "corpus", "ref": "d14-actions-transitions-measure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.measure.geospatial",
+      "kind": "attributes",
+      "subject": "geospatial measurement dictionary (/Subtype /GEO)",
+      "value": {
+        "GCS": "required coordinate system dictionary (/Type /PROJCS or /GEOGCS with /WKT or /EPSG code)",
+        "DCS": "optional display coordinate system",
+        "GPTS": "required array of latitude/longitude pairs (degrees)",
+        "LPTS": "optional array of unit-square [0..1] viewport coordinates matching /GPTS",
+        "Bounds": "optional polygon array in unit-square coordinates (default [0 0 0 1 1 1 1 0])"
+      },
+      "viewer_relevance": "enables GeoPDF maps to report latitude/longitude under the cursor by interpolating between /LPTS and /GPTS",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.10 Geospatial features" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.action.goToDocumentPartPdf20",
+      "kind": "attributes",
+      "subject": "GoToDp action (PDF 2.0)",
+      "value": {
+        "S": "/GoToDp",
+        "D": "required indirect reference to a DPart dictionary in the document's /DPartRoot hierarchy"
+      },
+      "viewer_relevance": "navigates directly to the first page of a document part in variable-data PDF/VT and PDF 2.0 files",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.6.4.6 Go-to document part actions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.action.openActionPrecedence",
+      "kind": "behavior",
+      "subject": "catalog /OpenAction",
+      "value": "catalog /OpenAction may be either an explicit destination array or an action dictionary executed when the document opens; if omitted, the viewer opens to page 1 at default zoom",
+      "viewer_relevance": "safe viewers honor destination /OpenAction values automatically while gating script or external /OpenAction entries behind security policy",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.2 Document Catalog, Table 28" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

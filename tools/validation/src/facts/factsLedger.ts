@@ -67,9 +67,10 @@ const DOCX = `${CORE}/formats/docx`;
 const ODF = `${CORE}/formats/odf`;
 const PPTX = `${CORE}/formats/pptx`;
 const OOXML = `${CORE}/formats/ooxml`;
+const PDF_OWNERS = [`${CORE}/formats/pdf/specHelpers.ts`, 'tools/validation/src/facts/viewerOracle.ts'] as const;
 
 // ---------------------------------------------------------------------------
-// Per-fact-set defaults (all 57 vendored sets)
+// Per-fact-set defaults (all 85 vendored sets)
 // ---------------------------------------------------------------------------
 
 /** Default coverage: Lean conformance vectors for `suite` (via ODV's ViewerOracle) + owner modules. */
@@ -118,6 +119,34 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
   'omml-math.json': vectors('math-equations', [`${DOCX}/math.ts`]),
   'opc-packaging.json': vectors('opc', [`${CORE}/archive/opc.ts`]),
   'opc-security-encryption.json': vectors('security-packaging', [`${OOXML}/security.ts`]),
+  'pdf-actions-transitions-measure.json': vectors('pdf-interactive-structure', PDF_OWNERS),
+  'pdf-annotation-subtypes.json': vectors('pdf-crypto-filters', PDF_OWNERS),
+  'pdf-annotations-navigation.json': vectors('pdf-interactive-structure', PDF_OWNERS),
+  'pdf-colors-transparency.json': vectors('pdf-graphics-ctm', PDF_OWNERS),
+  'pdf-document-formatting-bridge.json': vectors('pdf-doc-formatting', PDF_OWNERS),
+  'pdf-document-metadata-files.json': vectors('pdf-syntax-xref', PDF_OWNERS),
+  'pdf-encryption-cryptography.json': vectors('pdf-crypto-filters', PDF_OWNERS),
+  'pdf-fonts-encoding.json': vectors('pdf-fonts-security', PDF_OWNERS),
+  'pdf-forms-fdf-calc.json': vectors('pdf-interactive-structure', PDF_OWNERS),
+  'pdf-forms-security.json': vectors('pdf-fonts-security', PDF_OWNERS),
+  'pdf-graphics-ctm.json': vectors('pdf-graphics-ctm', PDF_OWNERS),
+  'pdf-images-filters-deep.json': vectors('pdf-crypto-filters', PDF_OWNERS),
+  'pdf-lexical-linearization.json': vectors('pdf-paths-extgstate', PDF_OWNERS),
+  'pdf-multimedia-portfolios-profiles.json': vectors('pdf-interactive-structure', PDF_OWNERS),
+  'pdf-page-geometry-viewport.json': vectors('pdf-doc-formatting', PDF_OWNERS),
+  'pdf-pages-boxes.json': vectors('pdf-pages-boxes', PDF_OWNERS),
+  'pdf-paths-extgstate.json': vectors('pdf-paths-extgstate', PDF_OWNERS),
+  'pdf-patterns-shadings-ocg.json': vectors('pdf-patterns-ocg-sig', PDF_OWNERS),
+  'pdf-prepress-outputintents.json': vectors('pdf-graphics-ctm', PDF_OWNERS),
+  'pdf-signatures-dss.json': vectors('pdf-patterns-ocg-sig', PDF_OWNERS),
+  'pdf-streams-filters-images.json': vectors('pdf-graphics-ctm', PDF_OWNERS),
+  'pdf-syntax-xref.json': vectors('pdf-syntax-xref', PDF_OWNERS),
+  'pdf-tagged-attributes-layout.json': vectors('pdf-interactive-structure', PDF_OWNERS),
+  'pdf-tagged-structure.json': vectors('pdf-interactive-structure', PDF_OWNERS),
+  'pdf-text-layout-bidi.json': vectors('pdf-doc-formatting', PDF_OWNERS),
+  'pdf-text-operators.json': vectors('pdf-fonts-security', PDF_OWNERS),
+  'pdf-type3-encodings-cmaps.json': vectors('pdf-fonts-security', PDF_OWNERS),
+  'pdf-typography-metrics.json': vectors('pdf-doc-formatting', PDF_OWNERS),
   'pml-comments-shows.json': vectors('presentation-comments-shows', [`${OOXML}/presentationShows.ts`]),
   'pml-layout-text-hf.json': vectors('presentation-text-layout', [`${PPTX}/text.ts`, `${PPTX}/masters.ts`]),
   'pml-slides-placeholders.json': vectors('presentation-slides', [`${PPTX}/index.ts`, `${PPTX}/masters.ts`]),

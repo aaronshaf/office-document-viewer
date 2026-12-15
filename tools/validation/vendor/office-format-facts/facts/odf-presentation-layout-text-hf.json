@@ -154,6 +154,14 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "odf.impress.lineHeightAndFitToSize",
+      "kind": "behavior",
+      "subject": ["draw:text-box", "fo:line-height", "draw:fit-to-size"],
+      "value": "Impress text boxes resolve paragraph fo:line-height, style:line-height-at-least, and style:line-spacing; when draw:fit-to-size='shrink-to-fit' is set on style:graphic-properties, both font size and line height scale down proportionally to fit frame height",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.130 draw:fit-to-size, §20.204 fo:line-height" }],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "odf.impressLayoutTextHf.viewer",
       "kind": "invariant",
       "subject": "viewer checklist",

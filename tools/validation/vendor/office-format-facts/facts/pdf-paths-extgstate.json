@@ -1,0 +1,231 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-paths-extgstate",
+  "facts": [
+    {
+      "id": "pdf.path.constructionOps",
+      "kind": "behavior",
+      "subject": "path construction operators",
+      "value": {
+        "m": "x y m — begin a new subpath at (x, y)",
+        "l": "x y l — append straight line segment from current point to (x, y)",
+        "c": "x1 y1 x2 y2 x3 y3 c — cubic Bezier curve with two control points",
+        "v": "x2 y2 x3 y3 v — cubic Bezier with initial control point equal to current point",
+        "y": "x1 y1 x3 y3 y — cubic Bezier with final control point equal to (x3, y3)",
+        "h": "close current subpath with a straight segment back to its starting point",
+        "re": "x y w h re — append complete closed rectangle subpath (equivalent to x y m, x+w y l, x+w y+h l, x y+h l, h)"
+      },
+      "viewer_relevance": "l, c, v, y require an active current point; re always creates a self-contained closed subpath",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.5.2 Path Construction Operators, Table 59" },
+        { "spec": "corpus", "ref": "d12-paths-extgstate" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.path.paintingOps",
+      "kind": "behavior",
+      "subject": "path painting operators",
+      "value": {
+        "S": "stroke path",
+        "s": "close and stroke path (h S)",
+        "f_or_F": "fill path using non-zero winding number rule (F is obsolete synonym)",
+        "f_star": "fill path using even-odd rule",
+        "B": "fill (non-zero) then stroke",
+        "B_star": "fill (even-odd) then stroke",
+        "b": "close, fill (non-zero), then stroke",
+        "b_star": "close, fill (even-odd), then stroke",
+        "n": "end path without filling or stroking (used after W/W* to install clipping path)"
+      },
+      "viewer_relevance": "every path-painting operator clears the current path after applying any pending W/W* clip; omitting n after W leaves the path open",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.5.3.1 Path-Painting Operators, Table 60" },
+        { "spec": "corpus", "ref": "d12-paths-extgstate" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.path.windingRules",
+      "kind": "behavior",
+      "subject": "non-zero winding vs even-odd fill rules",
+      "value": {
+        "non_zero_winding": "a point is inside if a ray to infinity crosses subpaths with a non-zero net signed crossing count (left-to-right +1, right-to-left -1)",
+        "even_odd": "a point is inside if a ray to infinity crosses an odd total number of path segments regardless of direction",
+        "open_subpath_fill": "filling implicitly closes any open subpath with a straight segment from its end to its start"
+      },
+      "viewer_relevance": "nested or self-intersecting glyphs and shapes render inverted holes if f and f* are confused",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.5.3.3 Filling" },
+        { "spec": "corpus", "ref": "d12-paths-extgstate" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.path.clippingOps",
+      "kind": "behavior",
+      "subject": "clipping path operators (W, W*)",
+      "value": {
+        "W": "intersect current clipping path with current path using non-zero winding rule",
+        "W_star": "intersect current clipping path with current path using even-odd rule",
+        "deferral": "W and W* do not paint and do not take effect until the immediately following path-painting operator (S, f, B, n, etc.) completes"
+      },
+      "viewer_relevance": "viewers cannot expand a clipping path directly; restoring an earlier clip requires wrapping in q ... Q",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.5.4 Clipping Path Operators, Table 61" },
+        { "spec": "corpus", "ref": "d12-paths-extgstate" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.path.lineCap",
+      "kind": "value-space",
+      "subject": "line cap style (J / ExtGState /LC)",
+      "value": {
+        "0": "butt cap (default; stroke ends squarely at endpoint)",
+        "1": "round cap (semicircle of diameter line width appended at each endpoint)",
+        "2": "projecting square cap (stroke extends half line width past endpoint)"
+      },
+      "viewer_relevance": "zero-length subpaths with round cap (1) or projecting square cap (2) draw a dot or square; butt cap (0) draws nothing",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.3.3 Line Cap Style, Table 54" },
+        { "spec": "corpus", "ref": "d12-paths-extgstate" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.path.lineJoin",
+      "kind": "value-space",
+      "subject": "line join style (j / ExtGState /LJ)",
+      "value": {
+        "0": "miter join (default; outer edges extend until they meet unless miter limit exceeded)",
+        "1": "round join (circular arc of diameter line width connects outer edges)",
+        "2": "bevel join (segments finished with butt caps and triangular notch filled)"
+      },
+      "viewer_relevance": "applies at vertices between consecutive segments and at closed subpath start/end joins",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.3.4 Line Join Style, Table 55" },
+        { "spec": "corpus", "ref": "d12-paths-extgstate" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.path.miterLimit",
+      "kind": "behavior",
+      "subject": "miter limit (M / ExtGState /ML)",
+      "value": {
+        "default": 10.0,
+        "ratio_formula": "miterLength / lineWidth = 1 / sin(phi / 2) where phi is the interior angle between segments",
+        "fallback": "when miterLength / lineWidth exceeds miterLimit, the join is converted to a bevel join"
+      },
+      "viewer_relevance": "prevents razor-sharp spikes on acute corners; PDF uses the same ratio definition as PostScript and SVG",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.3.5 Miter Limit" },
+        { "spec": "corpus", "ref": "d12-paths-extgstate" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.path.dashPattern",
+      "kind": "behavior",
+      "subject": "line dash pattern (d / ExtGState /D)",
+      "value": {
+        "syntax": "[dashArray] dashPhase d",
+        "solid_default": "[] 0 — unbroken solid line",
+        "odd_array_cycle": "a single-element array [3] repeats as 3 on, 3 off; any odd-length array conceptually doubles to alternate on/off lengths",
+        "zero_entries": "all-zero dash arrays are invalid; a zero-length dash with round cap renders dots"
+      },
+      "viewer_relevance": "dash phase is measured in user-space units along the path and resets at the start of each subpath",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.3.6 Line Dash Pattern, Table 56" },
+        { "spec": "corpus", "ref": "d12-paths-extgstate" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.extgstate.geometryKeys",
+      "kind": "attributes",
+      "subject": "ExtGState stroke and geometry keys",
+      "value": {
+        "Type": "optional /ExtGState",
+        "LW": "line width (w)",
+        "LC": "line cap style (J)",
+        "LJ": "line join style (j)",
+        "ML": "miter limit (M)",
+        "D": "dash pattern array [[dashArray] dashPhase] (d)",
+        "RI": "rendering intent name (ri)",
+        "FL": "flatness tolerance (i, 0..100)",
+        "SM": "smoothness tolerance (0..1)",
+        "SA": "automatic stroke adjustment boolean"
+      },
+      "viewer_relevance": "the gs operator applies all present keys atomically to the current graphics state without resetting unspecified keys",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.5 Graphics State Parameter Dictionaries, Table 58" },
+        { "spec": "corpus", "ref": "d12-paths-extgstate" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.extgstate.transparencyAndColorKeys",
+      "kind": "attributes",
+      "subject": "ExtGState transparency, overprint, and transfer keys",
+      "value": {
+        "BM": "blend mode name (or array of names in PDF 1.7; single name recommended in PDF 2.0)",
+        "SMask": "soft-mask dictionary or /None",
+        "CA": "stroking alpha constant (0.0..1.0, default 1.0)",
+        "ca": "non-stroking alpha constant (0.0..1.0, default 1.0)",
+        "AIS": "alpha source flag (false = opacity, true = shape)",
+        "OP": "stroking overprint boolean",
+        "op": "non-stroking overprint boolean (defaults to OP when omitted)",
+        "OPM": "overprint mode (0 or 1)",
+        "UseBlackPtComp": "PDF 2.0 black point compensation (/ON, /OFF, /Default)"
+      },
+      "viewer_relevance": "separating /CA and /ca allows translucent fills with opaque outlines in a single ExtGState resource",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.5 Table 58" },
+        { "spec": "ISO-32000-2", "ref": "§8.4.5 Table 57" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.extgstate.fontAndTextKnockout",
+      "kind": "attributes",
+      "subject": "ExtGState /Font and /TK keys",
+      "value": {
+        "Font": "two-element array [fontDictRef, fontSize] equivalent to Tf",
+        "TK": "text knockout flag boolean (default true); when true, overlapping glyphs in one BT..ET object knock out each other instead of compositing over each other"
+      },
+      "viewer_relevance": "ignoring /TK causes semi-transparent text with overlapping kerning or ligatures to darken at glyph intersections",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.5 Table 58, §9.3.8 Text Knockout" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.extgstate.transferAndHalftonePdf20",
+      "kind": "behavior",
+      "subject": "ExtGState /TR, /TR2, /BG, /BG2, /UCR, /UCR2, /HT",
+      "value": {
+        "pdf17": "BG2/UCR2/TR2 accept /Default to restore device defaults and supersede BG/UCR/TR",
+        "pdf20_delta": "ISO 32000-2 deprecates /TR, /TR2, /BG, /UCR, and /HTP; /HT remains for halftone screens"
+      },
+      "viewer_relevance": "RGB screen viewers ignore device-dependent transfer/BG/UCR curves except /TR2 when emulating press output",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.5 Table 58" },
+        { "spec": "ISO-32000-2", "ref": "§8.4.5 Table 57" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.path.degenerateSubpaths",
+      "kind": "behavior",
+      "subject": "degenerate and zero-length subpaths",
+      "value": "a subpath consisting only of 'x y m x y l' or 'x y m h' stroked with butt caps (LC=0) paints nothing; with round caps (LC=1) it paints a circle of diameter lineWidth; filling a degenerate zero-area subpath paints nothing",
+      "viewer_relevance": "CAD and vector exporters frequently emit zero-length line segments with round caps to draw plot markers",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.5.3.2 Stroking" },
+        { "spec": "corpus", "ref": "d12-paths-extgstate" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

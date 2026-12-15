@@ -19,6 +19,9 @@ import {
 export type { OdvTheme } from './css.js';
 export { exportSelfContainedHtml } from './exportHtml.js';
 export type { ArchivalHtmlOptions } from './exportHtml.js';
+export { exportDocumentToMarkdown } from './exportMarkdown.js';
+export type { MarkdownExportOptions } from './exportMarkdown.js';
+export { renderPdfDocumentToHtml } from './pdfHtml.js';
 export { getBaseStylesheet } from './css.js';
 export { renderChartToSvg } from './chart.js';
 export { AssetRegistry } from './assets.js';
@@ -114,6 +117,12 @@ export function mountDocument(
   const needsAutoPagination =
     mode === 'paginated' && doc.kind === 'flow' && options.paginated === undefined;
 
+  if (doc.kind === 'pdf') {
+    container.setAttribute('data-format', 'pdf');
+    container.setAttribute('data-mode', mode);
+    container.setAttribute('data-theme', theme);
+  }
+
   const paginated = options.paginated ?? (needsAutoPagination ? paginateForMount(doc, options.measureMode) : undefined);
 
   const renderOpts: RenderOptions = {
@@ -151,6 +160,11 @@ export function mountDocument(
       registry.releaseDocument(docId);
       container.replaceChildren();
       container.classList.remove('odv-root', modeRootClass(mode));
+      if (typeof container.removeAttribute === 'function') {
+        container.removeAttribute('data-format');
+        container.removeAttribute('data-mode');
+        container.removeAttribute('data-theme');
+      }
     },
   };
 }

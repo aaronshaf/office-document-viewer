@@ -1,5 +1,5 @@
 import { sanitizeHref } from '../security/sanitize.js';
-import type { BlockNode, InlineNode, OfficeDocumentIR, TableBlock } from './types.js';
+import type { BlockNode, InlineNode, OfficeDocumentIR, PdfDocumentIR, TableBlock } from './types.js';
 
 export class IRValidationError extends Error {
   readonly violations: readonly string[];
@@ -66,6 +66,37 @@ export function collectIRViolations(doc: OfficeDocumentIR): string[] {
     });
   };
 
+  const pdf = (d: PdfDocumentIR): void => {
+    if (!/^\d+\.\d+$/.test(d.pdfVersion)) out.push(`pdfVersion: ${JSON.stringify(d.pdfVersion)} is not a valid PDF version`);
+    const finite = (v: number): boolean => Number.isFinite(v);
+    d.pages.forEach((pg, i) => {
+      const p = `pages[${i}]`;
+      if (!Number.isInteger(pg.pageNumber) || pg.pageNumber !== i + 1) out.push(`${p}: pageNumber must be ${i + 1}`);
+      if (!finite(pg.widthPt) || pg.widthPt < 0) out.push(`${p}: widthPt must be a non-negative finite number`);
+      if (!finite(pg.heightPt) || pg.heightPt < 0) out.push(`${p}: heightPt must be a non-negative finite number`);
+      if (![0, 90, 180, 270].includes(pg.rotateDeg)) out.push(`${p}: rotateDeg must be 0, 90, 180 or 270`);
+      if (!finite(pg.userUnit) || !(pg.userUnit > 0)) out.push(`${p}: userUnit must be a positive finite number`);
+      pg.images.forEach((img, j) => {
+        if (assets[img.assetId] === undefined) out.push(`${p}.images[${j}]: image references missing asset ${JSON.stringify(img.assetId)}`);
+        if (![img.xPt, img.yPt, img.widthPt, img.heightPt].every(finite)) out.push(`${p}.images[${j}]: placement must be finite`);
+      });
+      pg.annotations.forEach((a, j) => {
+        if (a.href !== undefined && sanitizeHref(a.href) === null) out.push(`${p}.annotations[${j}]: href ${JSON.stringify(a.href)} is not allowed`);
+        if (a.targetPage !== undefined && (!Number.isInteger(a.targetPage) || a.targetPage < 1 || a.targetPage > d.pages.length)) {
+          out.push(`${p}.annotations[${j}]: targetPage ${a.targetPage} out of bounds for ${d.pages.length} pages`);
+        }
+      });
+      blocks(pg.blocks, `${p}.blocks`);
+    });
+    const outline = (items: NonNullable<PdfDocumentIR['outlines']>, path: string): void => {
+      items.forEach((it, k) => {
+        if (it.href !== undefined && sanitizeHref(it.href) === null) out.push(`${path}[${k}]: href ${JSON.stringify(it.href)} is not allowed`);
+        outline(it.children, `${path}[${k}].children`);
+      });
+    };
+    if (d.outlines !== undefined) outline(d.outlines, 'outlines');
+  };
+
   if (doc.kind === 'flow') {
     const ids = new Set<string>();
     doc.sections.forEach((s, i) => {
@@ -82,6 +113,8 @@ export function collectIRViolations(doc: OfficeDocumentIR): string[] {
       }
     });
     for (const [id, note] of Object.entries(doc.footnotes)) blocks(note.blocks, `footnotes[${id}].blocks`);
+  } else if (doc.kind === 'pdf') {
+    pdf(doc);
   } else {
     doc.slides.forEach((slide, i) => {
       slide.elements.forEach((el, j) => {

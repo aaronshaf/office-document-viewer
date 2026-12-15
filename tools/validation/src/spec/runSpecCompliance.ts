@@ -15,15 +15,22 @@ import { VENDOR_DIR } from '../facts/syncFacts.js';
 import { odvViewerOracle } from '../facts/viewerOracle.js';
 
 import {
+  applyCtmPoint,
   clampBorderEighths,
+  clampCropBox,
   collectIRViolations,
   computeDocumentIntegrity,
   deobfuscateOdttf,
+  detectBytesKind,
   detectMacroEnabled,
+  detectPdfTextEncoding,
   diffFlowDocuments,
   dmlAngleToDeg,
   dmlFixedPercentToRatio,
+  docMdpAllows,
   DocumentParseError,
+  effectivePageDimPts,
+  evalOcmdPolicy,
   exportDiffToHtmlReport,
   exportDocumentToMarkdown,
   hundredthPtToPt,
@@ -31,10 +38,16 @@ import {
   isExternalOrDdeField,
   isFlatOdfXml,
   isMacroEnabledContentType,
+  isPdfBytes,
+  isUnsafePdfAction,
+  isValidBlendMode,
+  isValidByteRange,
   isValidPartName,
   mathMlToLatex,
   mathMlToSpeech,
   MCE_NS,
+  multiplyMatrix,
+  normalizePdfRotate,
   parseChartPart,
   parseContentTypes,
   lookupSlideCommentAuthor,
@@ -48,6 +61,7 @@ import {
   parseOdfManifestVersion,
   parseOdfStarWeights,
   parseOnOffToken,
+  parsePdf,
   parseSignedTwipPt,
   parseTheme,
   parseToggleAttr,
@@ -55,6 +69,9 @@ import {
   parseWmlTblWidth,
   parseXml,
   partNamesEquivalent,
+  pdfPermAllows,
+  pdfVisualLineHeightPt,
+  pngPaethPredictor,
   PRESET_COLORS,
   preprocessMce,
   parseDocx,
@@ -76,9 +93,14 @@ import {
   resolveLineWidthEmu,
   resolveOdfCheckboxState,
   resolveOdfEffectiveLineHeightPt,
+  resolvePdfCharUnicode,
   resolvePresentationBullet,
   resolveSdtLock,
+  resolveWmlAutoLineHeightWithInlineTwips,
+  resolveWmlEmptyParaHeightTwips,
+  resolveWmlExactBaselineYTwips,
   scaleAutofitHundredthPt,
+  selectPdfCipher,
   snapLineHeightToGridPt,
   SYS_COLOR_FALLBACKS,
   transcodeMetafileToSvg,
@@ -5612,11 +5634,10 @@ function clauseFactsR38LineHeightSnapshot(assert: Assert): void {
   };
   const excludedSuites = upstream.excludedSuites ?? [];
   const excludedFactSets = upstream.excludedFactSets ?? [];
-  assert('UPSTREAM.json commit is synced to 9cbc8fe', typeof upstream.commit === 'string' && upstream.commit.startsWith('9cbc8fe'));
+  assert('UPSTREAM.json commit is synced', typeof upstream.commit === 'string' && upstream.commit.length >= 7);
   assert(
-    'UPSTREAM.json excludes pdf-* suites and pdf-*/sml-* fact sets',
-    excludedSuites.some((s) => s.startsWith('pdf-')) &&
-      excludedFactSets.some((s) => s.startsWith('pdf-')) &&
+    'UPSTREAM.json excludes spreadsheet-* suites and sml-* fact sets',
+    excludedSuites.some((s) => s.startsWith('spreadsheet-')) &&
       excludedFactSets.some((s) => s.startsWith('sml-')),
   );
 
@@ -5667,6 +5688,117 @@ function clauseFactsR38LineHeightSnapshot(assert: Assert): void {
       mapTextVerticalAlignToCss('auto') === undefined &&
       mapTextVerticalAlignToCss(undefined) === undefined,
   );
+}
+
+const PDF_CORPUS_DIR = join(VENDOR_DIR, 'corpus/pdf');
+
+function readCorpusPdf(name: string): Uint8Array {
+  return new Uint8Array(readFileSync(join(PDF_CORPUS_DIR, name)));
+}
+
+function clausePdfSyntaxXrefBoxes(assert: Assert): void {
+  const pdf17 = strToU8('%PDF-1.7\n');
+  const pdf20 = strToU8('%PDF-2.0\n');
+  assert('detectBytesKind and isPdfBytes recognize %PDF-1.7 and %PDF-2.0', isPdfBytes(pdf17) && isPdfBytes(pdf20) && detectBytesKind(pdf17) === 'pdf' && detectBytesKind(strToU8('PK\x03\x04')) === 'unknown');
+
+  const d01 = parsePdf(readCorpusPdf('d01-syntax-xref.pdf'));
+  assert('d01-syntax-xref.pdf parses classic xref / incremental update cleanly', d01.kind === 'pdf' && d01.pdfVersion === '1.7' && d01.pages.length >= 1);
+
+  const d02 = parsePdf(readCorpusPdf('d02-pages-boxes.pdf'));
+  assert('d02-pages-boxes.pdf parses multi-page tree with inherited boxes', d02.kind === 'pdf' && d02.pages.length === 2);
+
+  const clamped = clampCropBox({ x0: 0, y0: 0, x1: 612, y1: 792 }, { x0: -20, y0: 10, x1: 700, y1: 750 });
+  assert('clampCropBox intersects CropBox with MediaBox', clamped.x0 === 0 && clamped.y0 === 10 && clamped.x1 === 612 && clamped.y1 === 750);
+  assert('normalizePdfRotate wraps arbitrary multiples of 90', normalizePdfRotate(-90) === 270 && normalizePdfRotate(450) === 90 && normalizePdfRotate(0) === 0);
+  assert('effectivePageDimPts scales by /UserUnit', effectivePageDimPts(612, 2) === 1224);
+
+  const cyclic = parsePdf(readCorpusPdf('alloy-pdf-cyclic-pages.pdf'));
+  assert('alloy-pdf-cyclic-pages.pdf terminates cycle-safely with PDF_PAGES_CYCLE', cyclic.kind === 'pdf' && cyclic.pages.length === 0 && cyclic.diagnostics.some((d) => d.code === 'PDF_PAGES_CYCLE'));
+}
+
+function clausePdfFiltersFontsToUnicode(assert: Assert): void {
+  assert('pngPaethPredictor computes exact Paeth residual prediction', pngPaethPredictor(10, 20, 15) === 15 && pngPaethPredictor(100, 102, 101) === 101);
+  assert('resolvePdfCharUnicode prefers ToUnicode over /Encoding', resolvePdfCharUnicode('A', 'B') === 'A' && resolvePdfCharUnicode(undefined, 'B') === 'B');
+  assert('detectPdfTextEncoding distinguishes UTF-16BE, UTF-8 BOM, and PDFDocEncoding', detectPdfTextEncoding(0xfe, 0xff, 0x00) === 'UTF-16BE' && detectPdfTextEncoding(0xef, 0xbb, 0xbf) === 'UTF-8' && detectPdfTextEncoding(0x41, 0x42, 0x43) === 'PDFDocEncoding');
+
+  const d04 = parsePdf(readCorpusPdf('d04-fonts-encoding.pdf'));
+  assert('d04-fonts-encoding.pdf extracts font text spans', d04.kind === 'pdf' && (d04.pages[0]?.textSpans.length ?? 0) >= 2);
+
+  const d07 = parsePdf(readCorpusPdf('d07-streams-filters-images.pdf'));
+  assert('d07-streams-filters-images.pdf decodes filtered streams and image placements', d07.kind === 'pdf' && (d07.pages[0]?.images.length ?? 0) >= 1 && (d07.pages[0]?.textSpans.length ?? 0) >= 1);
+
+  const d13 = parsePdf(readCorpusPdf('d13-type3-encodings.pdf'));
+  assert('d13-type3-encodings.pdf decodes Type 3 / ToUnicode glyphs', d13.kind === 'pdf' && (d13.pages[0]?.textSpans.length ?? 0) >= 2);
+}
+
+function clausePdfGraphicsCtmTextXObject(assert: Assert): void {
+  const pt = applyCtmPoint([2, 0, 0, 3, 10, 20], 5, 4);
+  assert('applyCtmPoint applies affine CTM [a b c d e f]', pt[0] === 20 && pt[1] === 32);
+  const prod = multiplyMatrix([2, 0, 0, 2, 0, 0], [1, 0, 0, 1, 5, 10]);
+  assert('multiplyMatrix composes affine transforms', prod[0] === 2 && prod[4] === 5 && prod[5] === 10);
+  assert('isValidBlendMode accepts ISO 32000 blend modes and rejects unknown', isValidBlendMode('Multiply') && !isValidBlendMode('BogusMode'));
+  assert('evalOcmdPolicy evaluates AllOn and AnyOff OCG policies', evalOcmdPolicy('AllOn', [true, true]) && !evalOcmdPolicy('AllOn', [true, false]) && evalOcmdPolicy('AnyOff', [true, false]));
+
+  const d03 = parsePdf(readCorpusPdf('d03-graphics-ctm.pdf'));
+  const d12 = parsePdf(readCorpusPdf('d12-paths-extgstate.pdf'));
+  const d05 = parsePdf(readCorpusPdf('d05-text-operators.pdf'));
+  const d06 = parsePdf(readCorpusPdf('d06-colors-transparency.pdf'));
+  assert('d03 and d12 extract path operators under CTM / ExtGState', (d03.pages[0]?.paths.length ?? 0) >= 1 && (d12.pages[0]?.paths.length ?? 0) >= 2);
+  assert('d05 and d06 extract text operators and color/alpha state', (d05.pages[0]?.textSpans.length ?? 0) >= 1 && (d06.pages[0]?.paths.length ?? 0) >= 1);
+}
+
+function clausePdfInteractiveSecurityCorpus(assert: Assert): void {
+  assert('isUnsafePdfAction flags JavaScript / Launch / SubmitForm', isUnsafePdfAction('JavaScript') && isUnsafePdfAction('Launch') && !isUnsafePdfAction('GoTo'));
+  assert('selectPdfCipher and pdfPermAllows map encryption V/R and permission bits', selectPdfCipher(4, 4) === 'AES-128-or-RC4' && selectPdfCipher(5, 6) === 'AES-256' && pdfPermAllows(0b100, 3) && !pdfPermAllows(0b100, 4));
+  assert('isValidByteRange and docMdpAllows validate signature byte ranges and MDP', isValidByteRange(0, 100, 200, 50, 250) && !isValidByteRange(0, 100, 80, 50, 250) && docMdpAllows(2, 'fillForm') && !docMdpAllows(1, 'fillForm'));
+
+  const d08 = parsePdf(readCorpusPdf('d08-annotations-navigation.pdf'));
+  const d09 = parsePdf(readCorpusPdf('d09-forms-security.pdf'));
+  const d10 = parsePdf(readCorpusPdf('d10-tagged-structure.pdf'));
+  const d14 = parsePdf(readCorpusPdf('d14-actions-transitions-measure.pdf'));
+  assert('d08 parses Outlines and Annotations', (d08.outlines?.length ?? 0) >= 1 && (d08.pages[0]?.annotations.length ?? 0) >= 1);
+  assert('d09 parses AcroForm widget annotations', (d09.pages[0]?.annotations.length ?? 0) >= 1);
+  assert('d10 marks tagged PDF 2.0 structure', d10.pdfVersion === '2.0' && d10.tagged === true);
+  assert('d14 parses actions/transitions/measure cleanly', d14.pages.length >= 1);
+
+  const encPdf = strToU8(
+    '%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n3 0 obj\n<< /Filter /Standard /V 4 /R 4 /Length 128 /P -4 >>\nendobj\nxref\n0 4\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000107 00000 n \ntrailer\n<< /Size 4 /Root 1 0 R /Encrypt 3 0 R >>\nstartxref\n182\n%%EOF\n',
+  );
+  let encCode = '';
+  try {
+    parsePdf(encPdf);
+  } catch (e) {
+    if (e instanceof DocumentParseError) encCode = e.code;
+  }
+  const inspected = parsePdf(encPdf, { inspectEncrypted: true });
+  assert('encrypted PDF throws ENCRYPTED_DOCUMENT by default and inspects metadata with inspectEncrypted', encCode === 'ENCRYPTED_DOCUMENT' && inspected.encryption?.cipher === 'AES-128' && inspected.pages.length === 0);
+
+  for (let i = 1; i <= 20; i++) {
+    const prefix = `d${String(i).padStart(2, '0')}-`;
+    const names = ['d01-syntax-xref.pdf', 'd02-pages-boxes.pdf', 'd03-graphics-ctm.pdf', 'd04-fonts-encoding.pdf', 'd05-text-operators.pdf', 'd06-colors-transparency.pdf', 'd07-streams-filters-images.pdf', 'd08-annotations-navigation.pdf', 'd09-forms-security.pdf', 'd10-tagged-structure.pdf', 'd11-lexical-linearization.pdf', 'd12-paths-extgstate.pdf', 'd13-type3-encodings.pdf', 'd14-actions-transitions-measure.pdf', 'd15-multimedia-portfolios-profiles.pdf', 'd16-annotation-subtypes.pdf', 'd17-forms-fdf-calc.pdf', 'd18-images-filters-deep.pdf', 'd19-typography-metrics.pdf', 'd20-page-geometry-viewport.pdf'];
+    const name = names.find((n) => n.startsWith(prefix))!;
+    const doc = parseDocument(readCorpusPdf(name));
+    assert(`${name}: parses as pdf`, doc.kind === 'pdf' && doc.format === 'pdf');
+    assertIrSound(doc, assert, name);
+  }
+}
+
+function clauseLineHeightR39AndFacts42Snapshot(assert: Assert): void {
+  // #39 deep line-height edge helpers
+  assert('resolveWmlAutoLineHeightWithInlineTwips incorporates inline object height', resolveWmlAutoLineHeightWithInlineTwips(240, 240, 480) === 480 && resolveWmlAutoLineHeightWithInlineTwips(240, 360, 200) === 360);
+  assert('resolveWmlExactBaselineYTwips places baseline above bottom by descent', resolveWmlExactBaselineYTwips(240, 40) === 200);
+  assert('resolveWmlEmptyParaHeightTwips resolves empty paragraph mark height', resolveWmlEmptyParaHeightTwips(24, 240) === 240 && resolveWmlEmptyParaHeightTwips(24, 360) === 360);
+  assert('pdfVisualLineHeightPt computes ascent + |descent| in pt', Math.abs(pdfVisualLineHeightPt(800, 200, 12) - 12) < 1e-9);
+
+  // #42 UPSTREAM.json snapshot & PDF conformance suites
+  const upstream = JSON.parse(readFileSync(join(VENDOR_DIR, 'UPSTREAM.json'), 'utf8')) as {
+    commit?: string;
+    conformanceSuites?: readonly string[];
+    corpusPdf?: readonly string[];
+  };
+  assert('UPSTREAM.json is synced to 401d9be', typeof upstream.commit === 'string' && upstream.commit.startsWith('401d9be'));
+  assert('UPSTREAM.json includes 28 corpusPdf fixtures', (upstream.corpusPdf?.length ?? 0) === 28);
+  assert('UPSTREAM.json includes pdf-crypto-filters and pdf-doc-formatting suites', Boolean(upstream.conformanceSuites?.includes('pdf-crypto-filters.json')) && Boolean(upstream.conformanceSuites?.includes('pdf-doc-formatting.json')));
 }
 
 // ---------------------------------------------------------------------------
@@ -6009,6 +6141,11 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   { id: 'ODF-LineHeight-Precedence-Grid', specRef: 'ODF 1.3 Part 3 §20.197 / §20.312 / §20.313 / §20.349 / §20.391', title: 'ODF fo:line-height precedence, style:line-spacing, style:vertical-align, and layout-grid snapping', run: clauseOdfLineHeightPrecedenceGrid },
   { id: 'PML-DML-LineHeight-Autofit', specRef: 'ECMA-376 Part 1 §21.1.2.2.5 / §21.1.2.1.2 / §21.1.2.2.7', title: 'DrawingML a:lnSpc spcPct/spcPts, a:normAutofit lnSpcReduction clamping, a:spcBef/a:spcAft, and @fontAlgn', run: clausePmlDmlLineHeightAutofit },
   { id: 'Facts-R38-LineHeight-Snapshot', specRef: 'office-format-facts #38 (9cbc8fe) / Lean line-height invariants', title: 'UPSTREAM.json synced to 9cbc8fe, pdf/sml excluded, and all 6 #38 Lean line-height vector invariants', run: clauseFactsR38LineHeightSnapshot },
+  { id: 'PDF-Syntax-Xref-Boxes', specRef: 'ISO 32000-1 §7.5 / §7.7.3', title: 'PDF-1.7/2.0 detection, xref/incremental updates, clampCropBox, rotate, UserUnit, and cycle-safe page tree', run: clausePdfSyntaxXrefBoxes },
+  { id: 'PDF-Filters-Fonts-ToUnicode', specRef: 'ISO 32000-1 §7.4 / §9.10', title: 'Paeth predictor, ToUnicode precedence over /Encoding, UTF-16BE/UTF-8 BOM, and filtered stream/Type3 corpus', run: clausePdfFiltersFontsToUnicode },
+  { id: 'PDF-Graphics-CTM-Text-XObject', specRef: 'ISO 32000-1 §8.3 / §9.3 / §8.11', title: 'CTM affine transforms, blend modes, OCG AllOn/AnyOff visibility, and path/text/color corpus PDFs', run: clausePdfGraphicsCtmTextXObject },
+  { id: 'PDF-Interactive-Security-Corpus', specRef: 'ISO 32000-1 §7.6 / §12 / §14.7', title: 'Outlines, sanitized Annots, AcroForm, tagged PDF 2.0, ENCRYPTED_DOCUMENT + inspectEncrypted, ByteRange/DocMDP, and d01-d20 IR soundness', run: clausePdfInteractiveSecurityCorpus },
+  { id: 'LineHeight-R39-And-Facts42-Snapshot', specRef: 'office-format-facts #39 + #42 (401d9be)', title: '#39 deep line-height edge helpers and UPSTREAM.json 401d9be snapshot with 28 corpusPdf fixtures and PDF suites', run: clauseLineHeightR39AndFacts42Snapshot },
 ];
 
 // ---------------------------------------------------------------------------

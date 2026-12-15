@@ -1,0 +1,13 @@
+{
+  "suite": "pdf-doc-formatting",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"horiz-advance-tj-neg120-space","input":{"w0":600,"tjAdj":-120,"tfs":12,"tc":0,"tw":2,"isSingleByteSpace":true,"tzPct":100},"expected":{"milliPt":10640}},
+    {"id":"viewport-rot90-swaps-dims","input":{"x0":18,"y0":18,"x1":594,"y1":774,"rotDeg":90},"expected":{"width":756,"height":576}},
+    {"id":"pdf-to-viewport-y-flip","input":{"cropTopY":774,"pdfY":720},"expected":{"screenY":54}},
+    {"id":"tr-mode-5-clips","input":{"trClip":5},"expected":{"clips":true}},
+    {"id":"tr-mode-3-invisible-no-fill","input":{"trFill":3},"expected":{"fills":false}},
+    {"id":"tw-cid-0x0020-ignored","input":{"isMultiByte":true,"charCode":32},"expected":{"applies":false}},
+    {"id":"effective-font-size-tm-12","input":{"tfs":1,"tmScaleY":12},"expected":{"pts":12}}
+  ]
+}

@@ -1,0 +1,237 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-annotations-navigation",
+  "facts": [
+    {
+      "id": "pdf.annot.commonDict",
+      "kind": "attributes",
+      "subject": ["/Annots", "/Type /Annot", "/Subtype", "/Rect", "/F", "/AP", "/AS", "/Border", "/BS", "/C"],
+      "value": {
+        "required_keys": ["/Subtype", "/Rect"],
+        "rect_normalization": "[llx lly urx ury] in default user space normalized as [min(x), min(y), max(x), max(y)]",
+        "defaults": { "F": 0, "Border": "[0 0 1]", "BS_W": 1, "BS_S": "/S (/S|/D|/B|/I|/U)", "BS_D": "[3]" },
+        "colour_C": "0 elements transparent, 1 DeviceGray, 3 DeviceRGB, 4 DeviceCMYK",
+        "pdf_2_0_delta": "standardizes annotation-wide /CA (stroking) and /ca (nonstroking) opacity defaults of 1.0"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects, §12.5.2 Annotation Dictionaries, §12.5.4 Border Styles" },
+        { "spec": "ISO-32000-2", "ref": "§12.5.2 Annotation dictionaries" },
+        { "spec": "corpus", "ref": "d08-annotations-navigation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.flagsBitmask",
+      "kind": "value-space",
+      "subject": ["/F"],
+      "value": {
+        "default": 0,
+        "bits_1_based": {
+          "1": "Invisible (1)",
+          "2": "Hidden (2) suppresses display, print, and interaction",
+          "3": "Print (4) includes annotation when printing",
+          "4": "NoZoom (8) keeps constant screen scale",
+          "5": "NoRotate (16) ignores page rotation",
+          "6": "NoView (32) hides on screen while permitting print if Print bit is set",
+          "7": "ReadOnly (64) ignored on /Widget (which uses field /Ff bit 1)",
+          "8": "Locked (128)",
+          "9": "ToggleNoView (256)",
+          "10": "LockedContents (512)"
+        }
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.3 Annotation Flags" },
+        { "spec": "ISO-32000-2", "ref": "§12.5.3 Annotation flags" },
+        { "spec": "corpus", "ref": "d08-annotations-navigation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.appearanceStreams",
+      "kind": "behavior",
+      "subject": ["/AP", "/N", "/R", "/D", "/AS"],
+      "value": {
+        "entries": "/N normal (required when /AP exists), /R rollover (falls back to /N), /D down (falls back to /N)",
+        "state_selection": "each entry is either a /Subtype /Form XObject or a subdictionary indexed by annotation /AS state name (e.g. /Yes, /Off)",
+        "rect_fit_transform": "transform appearance /BBox by its /Matrix (default identity), then scale and translate into normalized annotation /Rect",
+        "pdf_2_0_delta": "PDF 2.0 requires /AP with /N for every visible annotation except /Popup, /Projection, /Link, and zero-area annotations"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.5 Appearance Streams" },
+        { "spec": "ISO-32000-2", "ref": "§12.5.5 Appearance streams" },
+        { "spec": "corpus", "ref": "d08-annotations-navigation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.subtypesAndPdf20",
+      "kind": "value-space",
+      "subject": ["/Subtype", "/Link", "/Highlight", "/QuadPoints", "/Widget", "/Redact", "/RichMedia", "/Projection"],
+      "value": {
+        "core_subtypes": ["/Text", "/Link", "/FreeText", "/Line", "/Square", "/Circle", "/Polygon", "/PolyLine", "/Highlight", "/Underline", "/Squiggly", "/StrikeOut", "/Stamp", "/Caret", "/Ink", "/Popup", "/FileAttachment", "/Widget", "/Watermark", "/3D", "/Redact"],
+        "quad_points": "text markups use 8*n /QuadPoints coordinates; viewers compute convex quadrilateral bounds across both spec counter-clockwise and common Z-order vertex sequences",
+        "pdf_2_0_delta": "adds /RichMedia and /Projection annotations while deprecating legacy /Sound and /Movie subtypes"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6 Annotation Types" },
+        { "spec": "ISO-32000-2", "ref": "§12.5.6 Annotation types, §13.7 RichMedia" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.explicitDestinations",
+      "kind": "content-model",
+      "subject": ["/Dest", "/XYZ", "/Fit", "/FitH", "/FitV", "/FitR", "/FitB", "/FitBH", "/FitBV"],
+      "value": {
+        "page_target": "element 0 is an indirect /Page reference (or 0-based integer page index solely inside remote /GoToR destinations)",
+        "modes": [
+          "[page /XYZ left top zoom]",
+          "[page /Fit]",
+          "[page /FitH top]",
+          "[page /FitV left]",
+          "[page /FitR left bottom right top]",
+          "[page /FitB]",
+          "[page /FitBH top]",
+          "[page /FitBV left]"
+        ],
+        "null_and_zero_zoom": "null values in /XYZ left/top/zoom—or zoom == 0—preserve current viewer offset or magnification"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.3.2.2 Explicit Destinations" },
+        { "spec": "ISO-32000-2", "ref": "§12.3.2.2 Explicit destinations" },
+        { "spec": "corpus", "ref": "d08-annotations-navigation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.namedDestinations",
+      "kind": "behavior",
+      "subject": ["/Root /Dests", "/Root /Names /Dests", "/Limits", "/Names"],
+      "value": {
+        "name_lookup": "PDF name destinations look up keys inside /Root /Dests dictionary",
+        "string_lookup": "PDF byte-string destinations search /Root /Names /Dests name tree via unsigned bytewise lexicographic /Limits [min max] down to leaf /Names [k0 v0 ...]",
+        "target_unpacking": "resolved value is either an explicit destination array or a dictionary containing /D"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.2 Document Catalog, §7.9.6 Name Trees, §12.3.2.3 Named Destinations" },
+        { "spec": "ISO-32000-2", "ref": "§7.9.6, §12.3.2.3" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.linkAndNavigationActions",
+      "kind": "behavior",
+      "subject": ["/Link", "/A", "/Dest", "/H", "/GoTo", "/GoToR", "/URI", "/Named", "/Next"],
+      "value": {
+        "link_activation": "/A and /Dest are mutually exclusive on /Link (if both exist, /A takes precedence); /H highlight defaults to /I among /N, /I, /O, /P",
+        "safe_actions": {
+          "GoTo": "local /D destination (plus PDF 2.0 /SD structure destination)",
+          "GoToR": "remote /F file spec and /D (with 0-based page index)",
+          "GoToE": "embedded file /T target",
+          "URI": "RFC 3986 ASCII /URI resolved against optional /Root /URI /Base; /IsMap defaults false",
+          "Named": "/N in {/NextPage, /PrevPage, /FirstPage, /LastPage}"
+        },
+        "chaining": "optional /Next holds one follow-up action dictionary or array of actions"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.5 Link Annotations, §12.6.2 Action Dictionaries, §12.6.4 Action Types" },
+        { "spec": "ISO-32000-2", "ref": "§12.5.6.5, §12.6.2, §12.6.4" },
+        { "spec": "corpus", "ref": "d08-annotations-navigation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.unsafeActionsPolicy",
+      "kind": "invariant",
+      "subject": ["/JavaScript", "/Launch", "/SubmitForm", "/ImportData", "/URI"],
+      "value": {
+        "blocked_auto_actions": ["/JavaScript", "/Launch", "/SubmitForm", "/ImportData", "/RichMediaExecute", "/AA trigger chains"],
+        "uri_scheme_policy": "never auto-fetch /URI; permit user-clicked /URI navigation only for allow-listed schemes (https:, http:, mailto:) while blocking javascript:, file:, data:, and vbscript:"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.6.3 Trigger Events, §12.6.4.5 Launch, §12.6.4.17 JavaScript" },
+        { "spec": "ISO-32000-2", "ref": "§12.6.3, §12.6.4.5, §12.6.4.17" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.documentOutlines",
+      "kind": "content-model",
+      "subject": ["/Outlines", "/First", "/Last", "/Parent", "/Prev", "/Next", "/Title", "/Count"],
+      "value": {
+        "linked_structure": "doubly-linked sibling items (/First, /Last, /Prev, /Next, /Parent); each outline item requires /Title and optional mutually exclusive /Dest or /A",
+        "count_sign": "/Count > 0 means expanded showing Count open descendants; /Count < 0 means collapsed hiding |Count| descendants; 0 or omitted on leaf items",
+        "styling": "/C 3-float DeviceRGB colour default [0.0 0.0 0.0]; /F bitmask default 0 (bit 1 italic, bit 2 bold)",
+        "cycle_guard": "viewers track visited object numbers across /First and /Next pointers to prevent infinite traversal loops"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.3.3 Document Outline" },
+        { "spec": "ISO-32000-2", "ref": "§12.3.3 Document outline" },
+        { "spec": "corpus", "ref": "d08-annotations-navigation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.pageLabels",
+      "kind": "behavior",
+      "subject": ["/PageLabels", "/Nums", "/S", "/P", "/St"],
+      "value": {
+        "number_tree": "/Root /PageLabels /Nums [pageIdx0 dict0 ...] uses 0-based page indices (key 0 begins initial range) running until the next range start",
+        "styles_S": "/D Arabic decimal, /R uppercase Roman, /r lowercase Roman, /A uppercase letters (A..Z, AA..ZZ), /a lowercase letters; omitted /S renders prefix /P alone",
+        "defaults": "/P prefix default \"\", /St integer start >= 1 default 1; omitted /PageLabels defaults pages to 1..N"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.9.7 Number Trees, §12.4.2 Page Labels" },
+        { "spec": "ISO-32000-2", "ref": "§7.9.7, §12.4.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.catalogViewModes",
+      "kind": "default",
+      "subject": ["/PageMode", "/PageLayout", "/OpenAction", "/ViewerPreferences"],
+      "value": {
+        "PageMode_default": "/UseNone (alternatives: /UseOutlines, /UseThumbs, /FullScreen, /UseOC, /UseAttachments)",
+        "PageLayout_default": "/SinglePage (alternatives: /OneColumn, /TwoColumnLeft, /TwoColumnRight, /TwoPageLeft, /TwoPageRight)",
+        "OpenAction": "initial destination array or view action executed on open",
+        "ViewerPreferences_defaults": "/DisplayDocTitle false, /Direction /L2R (or /R2L), /NonFullScreenPageMode /UseNone"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.2 Document Catalog, §12.2 Viewer Preferences" },
+        { "spec": "ISO-32000-2", "ref": "§7.7.2, §12.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.tabsAndAssociatedFilesPdf20",
+      "kind": "value-space",
+      "subject": ["/Tabs", "/AF", "/AFRelationship"],
+      "value": {
+        "tabs_1_7": ["/R (row)", "/C (column)", "/S (structure tree)"],
+        "tabs_2_0_additions": ["/A (Annots array order)", "/W (widgets before other annotations)"],
+        "associated_files_2_0": "PDF 2.0 standardizes /AF file-specification arrays across catalog, pages, annotations, XObjects, and structure elements with /AFRelationship in {/Source, /Data, /Alternative, /Supplement, /EncryptedPayload, /FormData, /Schema, /Unspecified}"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.3 Table 30 (/Tabs)" },
+        { "spec": "ISO-32000-2", "ref": "§7.7.3.3 Table 31 (/Tabs), §14.13 Associated files" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "normalize annotation /Rect, enforce /F bit flags (Hidden, NoView vs Print, NoZoom, NoRotate), and map /AP /N transformed /BBox into /Rect using /AS",
+        "resolve /Dest names via /Root /Dests vs byte strings via /Root /Names /Dests and treat /XYZ null operands or zoom=0 as unchanged",
+        "traverse /Outlines with a visited-object cycle guard and display /PageLabels ranges before falling back to 1..N",
+        "block /JavaScript, /Launch, /SubmitForm, /AA triggers, and unsafe URI schemes while honoring /Link /A precedence over /Dest"
+      ],
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.2–12.6" },
+        { "spec": "ISO-32000-2", "ref": "§12.2–12.6, §14.13" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

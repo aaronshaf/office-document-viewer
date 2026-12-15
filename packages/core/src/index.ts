@@ -1,5 +1,5 @@
 import { readArchive, type Archive } from './archive/zip.js';
-import { detectPackageKind, type PackageKind } from './detect.js';
+import { detectPackageKind, isPdfBytes, type PackageKind } from './detect.js';
 import { DocumentParseError } from './errors.js';
 import { parseDocxArchive, type ParseOptions } from './formats/docx/index.js';
 import { decryptOdfArchive, isEncryptedOdfArchive, type WasmCryptoModule } from './formats/odf/decrypt.js';
@@ -7,6 +7,7 @@ import { isFlatOdfXml, parseFlatOdf, parseOdpArchive, parseOdtArchive } from './
 import { decryptOoxmlCfbf } from './formats/ooxml/decrypt.js';
 import { isCfbfEncryptedContainer } from './formats/ooxml/security.js';
 import { parsePptxArchive } from './formats/pptx/index.js';
+import { parsePdf } from './formats/pdf/index.js';
 import type { OfficeDocumentIR } from './ir/types.js';
 import { upgradeLegacyMediaAssets, type WasmMediaModuleLike } from './formats/media/wasmMedia.js';
 
@@ -14,8 +15,12 @@ export * from './ir/types.js';
 export {
   mapTextVerticalAlignToCss,
   naturalFontLineFactor,
+  pdfVisualLineHeightPt,
   resolveDmlEffectiveLinePct,
   resolveOdfEffectiveLineHeightPt,
+  resolveWmlAutoLineHeightWithInlineTwips,
+  resolveWmlEmptyParaHeightTwips,
+  resolveWmlExactBaselineYTwips,
   snapLineHeightToGridPt,
 } from './ir/lineHeight.js';
 export { collectIRViolations, IRValidationError, validateDocumentIR } from './ir/validate.js';
@@ -32,7 +37,7 @@ export const CORE_VERSION = '2.0.0-alpha.0';
 export { DEFAULT_PAGE_SETUP } from './defaults.js';
 export { DiagnosticCollector } from './diagnostics.js';
 export { DocumentParseError, type DocumentParseErrorCode } from './errors.js';
-export { detectMacroEnabled, detectPackageKind, type PackageKind } from './detect.js';
+export { detectBytesKind, detectMacroEnabled, detectPackageKind, isPdfBytes, type PackageKind } from './detect.js';
 
 // Archive / OPC
 export {
@@ -201,6 +206,10 @@ export {
 export { parseOdfChart } from './formats/odf/chart.js';
 export { parseOdfStarWeights } from './formats/odf/units.js';
 
+// PDF (ISO 32000-1 / 32000-2)
+export { parsePdf, type PdfParseOptions } from './formats/pdf/index.js';
+export * from './formats/pdf/specHelpers.js';
+
 // PPTX (.pptx)
 export { parsePptx, parsePptxArchive } from './formats/pptx/index.js';
 export {
@@ -293,6 +302,8 @@ function parseArchiveByKind(archive: Archive, kind: PackageKind, options: ParseO
       return parseOdpArchive(archive, options);
     case 'pptx':
       return parsePptxArchive(archive, options);
+    case 'pdf':
+      throw new DocumentParseError('UNSUPPORTED_FORMAT', 'PDF input is not a package archive');
     case 'xlsx':
       throw new DocumentParseError('UNSUPPORTED_FORMAT', `The ${kind} format is not supported yet`);
     default:
@@ -321,6 +332,7 @@ export async function parseDocumentAsync(
   bytes: Uint8Array,
   options: AsyncParseOptions = {},
 ): Promise<OfficeDocumentIR> {
+  if (isPdfBytes(bytes)) return parsePdf(bytes, options);
   let workingBytes = bytes;
   if (isCfbfEncryptedContainer(workingBytes)) {
     if (options.password === undefined || options.password === '') {
@@ -346,9 +358,10 @@ export async function parseDocumentAsync(
 
 /**
  * Parses any supported Office document, auto-detecting the format from the package structure.
- * Supports `.docx`, `.odt`, `.odp`, and `.pptx`; other recognized formats throw `UNSUPPORTED_FORMAT`.
+ * Supports `.docx`, `.odt`, `.odp`, `.pptx` and `.pdf`; other recognized formats throw `UNSUPPORTED_FORMAT`.
  */
 export function parseDocument(bytes: Uint8Array, options: ParseOptions = {}): OfficeDocumentIR {
+  if (isPdfBytes(bytes)) return parsePdf(bytes, options);
   if (isCfbfEncryptedContainer(bytes)) {
     throw new DocumentParseError('ENCRYPTED_DOCUMENT', 'Document is an encrypted or legacy OLE compound container (CFBF)');
   }
@@ -378,6 +391,14 @@ export function parseDocumentWithProgress(
     }
   };
   report({ phase: 'unzip', fraction: 0, detail: `Reading ${bytes.length} bytes` });
+  if (isPdfBytes(bytes)) {
+    report({ phase: 'detect', fraction: 0.3, detail: 'pdf' });
+    report({ phase: 'parse', fraction: 0.35, detail: 'Parsing pdf' });
+    const document = parsePdf(bytes, options);
+    report({ phase: 'parse', fraction: 0.95, detail: 'Parsed pdf' });
+    report({ phase: 'complete', fraction: 1 });
+    return document;
+  }
   if (isCfbfEncryptedContainer(bytes)) {
     throw new DocumentParseError('ENCRYPTED_DOCUMENT', 'Document is an encrypted or legacy OLE compound container (CFBF)');
   }

@@ -186,3 +186,11 @@ ODV is a **read-only, client-side** OOXML viewer. We do **not** aim to execute o
 - Dangerous hyperlink schemes: **`javascript:`**, **`vbscript:`**, **`data:`** URIs are rejected (`UNSAFE_HREF`) and never emitted in HTML.
 
 Capabilities outside ECMA-376 WordprocessingML (e.g. full SmartArt layout engine, macro replay, slide animations) are explicitly out of scope; clause tests assert **lossless text/structure** or **safe rendering**, not pixel-perfect Microsoft Office parity.
+
+## ISO 32000 PDF & Deep Line-Height Conformance (`401d9be`, Clauses 166–170)
+
+- **Clause 166 (`PDF-Syntax-Xref-Boxes`)**: Verifies `%PDF-1.7` / `%PDF-2.0` detection (`detectBytesKind`, `isPdfBytes`), classic xref + incremental updates, `clampCropBox`, `normalizePdfRotate`, `effectivePageDimPts`, and cycle-safe page tree traversal (`alloy-pdf-cyclic-pages.pdf`).
+- **Clause 167 (`PDF-Filters-Fonts-ToUnicode`)**: Verifies `pngPaethPredictor`, `ToUnicode` CMap precedence over `/Encoding` (`resolvePdfCharUnicode`), UTF-16BE / UTF-8 BOM / `PDFDocEncoding` detection (`detectPdfTextEncoding`), and decoded text/images across `d04`, `d07`, and `d13`.
+- **Clause 168 (`PDF-Graphics-CTM-Text-XObject`)**: Verifies CTM affine composition (`applyCtmPoint`, `multiplyMatrix`), blend mode validation (`isValidBlendMode`), OCG visibility (`evalOcmdPolicy` `AllOn`/`AnyOff`), and path/text/color extraction across `d03`, `d05`, `d06`, and `d12`.
+- **Clause 169 (`PDF-Interactive-Security-Corpus`)**: Verifies unsafe action filtering (`isUnsafePdfAction`), cipher/permission mapping (`selectPdfCipher`, `pdfPermAllows`), signature `ByteRange`/`DocMDP` (`isValidByteRange`, `docMdpAllows`), `/Encrypt` rejection (`ENCRYPTED_DOCUMENT` + `inspectEncrypted: true`), `/Outlines`, `/Annots`, `/AcroForm`, `/StructTreeRoot`, and IR soundness across all 20 `d01`–`d20` PDFs.
+- **Clause 170 (`LineHeight-R39-And-Facts42-Snapshot`)**: Verifies `#39` deep line-height edge helpers (`resolveWmlAutoLineHeightWithInlineTwips`, `resolveWmlExactBaselineYTwips`, `resolveWmlEmptyParaHeightTwips`, `pdfVisualLineHeightPt`) and `UPSTREAM.json` synced to `401d9be` with 28 `corpusPdf` fixtures and `pdf-*` Lean conformance suites.

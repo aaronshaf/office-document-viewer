@@ -1,0 +1,198 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-typography-metrics",
+  "facts": [
+    {
+      "id": "pdf.typo.descriptorVerticalMetrics",
+      "kind": "attributes",
+      "subject": "FontDescriptor vertical metrics (/Ascent, /Descent, /CapHeight, /XHeight, /Leading)",
+      "value": {
+        "units": "1000-unit glyph space (1000 units = 1 em)",
+        "Ascent": "maximum height above baseline (positive number)",
+        "Descent": "maximum depth below baseline (negative number by convention)",
+        "CapHeight": "top of flat capital letters above baseline",
+        "XHeight": "top of flat non-ascending lowercase letters (optional)",
+        "Leading": "optional inter-baseline spacing hint (default 0)",
+        "bbox_fallback": "when /Ascent or /Descent is missing or 0 in malformed PDFs, viewers fall back to /FontBBox [llx lly urx ury] (ury and lly) or embedded font OS/2 / hhea tables"
+      },
+      "viewer_relevance": "accurate text selection highlight boxes and DOM text-layer vertical alignment depend on /Ascent, /Descent, and /FontBBox fallback",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.8.1 Font Descriptors, Table 122" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.typo.widthsAndMissingWidthPrecedence",
+      "kind": "behavior",
+      "subject": "Font /Widths array vs /MissingWidth vs embedded font hmtx",
+      "value": {
+        "lookup": "for simple fonts, character code c in [FirstChar, LastChar] uses /Widths[c - FirstChar]; codes outside that range use /FontDescriptor /MissingWidth (default 0)",
+        "embedded_precedence": "PDF dictionary /Widths (or CIDFont /W and /DW) govern glyph advance in text positioning even when the embedded font program's internal hmtx table differs"
+      },
+      "viewer_relevance": "advancing the cursor by embedded TrueType hmtx widths instead of PDF /Widths causes cumulative horizontal drift on every line",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.2.1 Type 1 Fonts, §9.8.1 Table 122" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.typo.stemItalicAndFallbackMetrics",
+      "kind": "attributes",
+      "subject": "FontDescriptor /ItalicAngle, /StemV, /StemH, /AvgWidth, /MaxWidth",
+      "value": {
+        "ItalicAngle": "required angle in degrees counter-clockwise from vertical (negative for right-leaning italics; 0 for upright)",
+        "StemV": "required dominant vertical stem thickness (approx 80 regular, 140+ bold)",
+        "StemH": "optional dominant horizontal stem thickness",
+        "AvgWidth_MaxWidth": "optional average and maximum glyph widths for substitution synthesis"
+      },
+      "viewer_relevance": "when a non-embedded font is substituted, viewers match weight from /StemV and slant from /ItalicAngle",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.8.1 Font Descriptors, Table 122" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.typo.weightStretchFamily",
+      "kind": "attributes",
+      "subject": "FontDescriptor /FontWeight, /FontStretch, /FontFamily",
+      "value": {
+        "FontWeight": "numeric CSS-aligned weight 100..900 (400 normal, 700 bold)",
+        "FontStretch": "name: /UltraCondensed, /ExtraCondensed, /Condensed, /SemiCondensed, /Normal, /SemiExpanded, /Expanded, /ExtraExpanded, /UltraExpanded",
+        "FontFamily": "byte string naming the preferred font family for substitution"
+      },
+      "viewer_relevance": "allows viewers to pick a metric-compatible system or web font with matching weight and width",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.8.1 Font Descriptors, Table 122" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.typo.fontDescriptorFlagsBits",
+      "kind": "value-space",
+      "subject": "FontDescriptor /Flags 1-indexed typographic bits",
+      "value": {
+        "1": "FixedPitch (monospace)",
+        "2": "Serif",
+        "3": "Symbolic (mutually exclusive with bit 6)",
+        "4": "Script",
+        "6": "Nonsymbolic (Adobe Standard Latin set)",
+        "7": "Italic",
+        "17": "AllCap",
+        "18": "SmallCap",
+        "19": "ForceBold (thickens bold stems at small pixel sizes)"
+      },
+      "viewer_relevance": "bits 1, 2, 4, and 7 drive generic serif/sans/monospace/italic fallback selection when a font is not embedded",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.8.2 Font Descriptor Flags, Table 123" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.typo.syntheticBoldAndOblique",
+      "kind": "behavior",
+      "subject": "Synthetic bold and synthetic oblique in PDF content streams",
+      "value": {
+        "synthetic_bold": "producers without a bold face emit '2 Tr' (fill and stroke) with a small line width (e.g. 0.03 * fontSize) or double-strike the same text offset by ~0.3 pt",
+        "synthetic_oblique": "producers without an italic face shear the text matrix via '1 0 tan(angle) 1 x y Tm' (commonly 0.21..0.33 skew)"
+      },
+      "viewer_relevance": "text extractors must deduplicate double-struck synthetic bold runs so copy/paste does not emit 'HHeelllloo'",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.3.6 Text Rendering Mode, §9.4.2 Text-Positioning Operators" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.typo.charSetAndCidSetPdf20",
+      "kind": "behavior",
+      "subject": "/CharSet and /CIDSet deprecation in PDF 2.0",
+      "value": "ISO 32000-2 deprecates FontDescriptor /CharSet (Type 1 subset glyph list) and /CIDSet (CIDFont subset bitmask stream) because embedded font programs already enumerate their included glyphs",
+      "viewer_relevance": "PDF/A-1 validators checked /CIDSet strictly, whereas PDF/A-2/3/4 and PDF 2.0 do not require it",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.8.1 Table 122, §9.8.3.2 Table 124" },
+        { "spec": "ISO-32000-2", "ref": "§9.8.1 Font descriptors" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.typo.negativeFontSize",
+      "kind": "behavior",
+      "subject": "Negative font size in Tf operator",
+      "value": "a negative T_fs value in 'font size Tf' is legal; it scales glyph space negatively (flipping glyphs vertically and reversing horizontal advance unless counter-flipped by T_m or CTM)",
+      "viewer_relevance": "viewers that take abs(T_fs) unconditionally invert text in PDFs that pair negative T_fs with a flipped Y-down CTM",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.3.1 Text State Parameters and Operators, §9.4.4 Text Space Details" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.typo.horizontalScalingTz",
+      "kind": "behavior",
+      "subject": "Horizontal scaling (Tz)",
+      "value": {
+        "default": 100,
+        "units": "percentage of normal glyph width (e.g. 50 compresses to half width, 150 expands to 1.5x)",
+        "scope": "scales glyph shapes, glyph advances, Tc, Tw, and TJ horizontal adjustments simultaneously"
+      },
+      "viewer_relevance": "text-layer overlays must apply horizontal scaleX matching Tz so selection boxes cover stretched or condensed text",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.3.4 Horizontal Scaling" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.typo.wordSpacingSingleByte0x20Only",
+      "kind": "behavior",
+      "subject": "Word spacing (Tw) single-byte 0x20 restriction",
+      "value": "word spacing Tw (default 0, unscaled text-space units) is added ONLY after a single-byte character code equal to 0x20 (ASCII space); it is NEVER applied to multi-byte CID codes (even 0x0020) or non-breaking space (0xA0)",
+      "viewer_relevance": "applying Tw to CIDFont space glyphs or Unicode U+0020 after ToUnicode decoding breaks justified CJK and Type 0 lines",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.3.3 Word Spacing" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.typo.charSpacingTc",
+      "kind": "behavior",
+      "subject": "Character spacing (Tc)",
+      "value": "character spacing Tc (default 0, unscaled text-space units) is added to every glyph displacement (both single-byte and multi-byte CID fonts), horizontally in WMode 0 and vertically in WMode 1",
+      "viewer_relevance": "used for letter-spaced headings and micro-justification; positive Tc expands tracking, negative Tc tightens it",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.3.2 Character Spacing" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.typo.textRiseTs",
+      "kind": "behavior",
+      "subject": "Text rise (Ts)",
+      "value": "text rise Ts (default 0, unscaled text-space units) shifts painted glyphs up (positive, superscript) or down (negative, subscript) in T_rm without mutating T_m or T_lm line baselines",
+      "viewer_relevance": "subsequent Td or T* line advances still measure from the un-risen T_lm baseline",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.3.7 Text Rise" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.typo.textRenderingMatrixComposition",
+      "kind": "behavior",
+      "subject": "Text rendering matrix (T_rm) composition",
+      "value": {
+        "formula": "T_rm = [T_fs * (T_h / 100), 0, 0; 0, T_fs, 0; 0, T_rise, 1] * T_m * CTM",
+        "effective_size": "rendered glyph height in user space depends on the product of T_fs and the vertical scale of T_m (many producers set '1 Tf' and put the real point size in Tm, e.g. '12 0 0 12 72 720 Tm')"
+      },
+      "viewer_relevance": "checking only T_fs without multiplying by T_m scale misreports 12 pt text as 1 pt text in PDFs exported from Cairo, Skia, and Chrome",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.4.4 Text Space Details" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

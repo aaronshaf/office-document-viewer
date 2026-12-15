@@ -1,0 +1,13 @@
+{
+  "suite": "pdf-syntax-xref",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"xref-later-revision-wins","input":{"revisions":[[[1,100],[2,200]],[[2,450]]],"objNum":2},"expected":{"offset":450}},
+    {"id":"xref-earlier-revision-fallback","input":{"revisions":[[[1,100],[2,200]],[[2,450]]],"objNum":1},"expected":{"offset":100}},
+    {"id":"xref-missing-obj-none","input":{"revisions":[[[1,100]]],"objNum":9},"expected":{"offset":null}},
+    {"id":"pdf-version-1-7-valid","input":{"major":1,"minor":7},"expected":{"valid":true}},
+    {"id":"pdf-version-2-0-valid","input":{"major":2,"minor":0},"expected":{"valid":true}},
+    {"id":"pdf-version-2-1-invalid","input":{"major":2,"minor":1},"expected":{"valid":false}},
+    {"id":"xref-free-entry-f","input":{"status":"f"},"expected":{"free":true}}
+  ]
+}

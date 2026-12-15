@@ -80,6 +80,141 @@ const DYSLEXIA_RULES = `
 :root[data-dyslexia='true']:not([data-theme='dark']):not([data-contrast='high']) .odv-root {
   --odv-page-bg: #faf4e6;
 }
+
+:root[data-dyslexia='true'] .odv-root .odv-pdf-span,
+:root[data-dyslexia='true'] .odv-root .odv-pdf-reflow-page,
+.odv-root[data-dyslexia='true'] .odv-pdf-span,
+.odv-root[data-dyslexia='true'] .odv-pdf-reflow-page {
+  font-family: 'OpenDyslexic', 'Lexend', 'Verdana', sans-serif !important;
+  letter-spacing: 0.05em !important;
+  word-spacing: 0.16em !important;
+}
+`;
+
+const PDF_RULES = `
+.odv-pdf-page {
+  position: relative;
+  overflow: hidden;
+  background: var(--odv-page-bg);
+  color: var(--odv-text-color);
+  box-shadow: var(--odv-shadow);
+  isolation: isolate;
+}
+
+.odv-pdf-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.odv-pdf-image {
+  position: absolute;
+  display: block;
+  z-index: 1;
+  max-width: none;
+}
+
+.odv-pdf-text-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+}
+
+.odv-pdf-span {
+  position: absolute;
+  white-space: pre;
+  line-height: 1;
+  transform-origin: 0 100%;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.odv-pdf-annots {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+
+.odv-pdf-annot {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.odv-pdf-annot-link {
+  display: block;
+  background: transparent;
+}
+
+.odv-pdf-annot-link:hover,
+.odv-pdf-annot-link:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--odv-fn-color, #1a56db) 55%, transparent);
+  background: color-mix(in srgb, var(--odv-fn-color, #1a56db) 8%, transparent);
+}
+
+.odv-pdf-annot-widget {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  font-size: 9pt;
+  padding: 1pt 2pt;
+  border: 0.5pt solid var(--odv-border-color);
+  background: color-mix(in srgb, var(--odv-page-bg) 88%, var(--odv-border-color));
+}
+
+.odv-pdf-annot-highlight {
+  background: color-mix(in srgb, #eab308 28%, transparent);
+  pointer-events: none;
+}
+
+.odv-pdf-annot-note {
+  border: 1pt dashed var(--odv-border-color);
+  background: color-mix(in srgb, var(--odv-fn-color, #1a56db) 10%, transparent);
+  pointer-events: none;
+}
+
+.odv-pdf-empty {
+  margin: 2rem auto;
+  max-width: 32rem;
+  text-align: center;
+  color: var(--odv-text-color);
+  opacity: 0.8;
+}
+
+.odv-pdf-reflow-page {
+  max-width: 48rem;
+  margin: 0 auto 1.5rem;
+}
+
+.odv-root[data-theme='dark'] .odv-pdf-page,
+.odv-root[data-theme='high-contrast'] .odv-pdf-page,
+.odv-root[data-theme='high-contrast-dark'] .odv-pdf-page {
+  background: var(--odv-page-bg);
+  color: var(--odv-text-color);
+}
+
+.odv-root[data-theme='dark'] .odv-pdf-span,
+.odv-root[data-theme='high-contrast'] .odv-pdf-span,
+.odv-root[data-theme='high-contrast-dark'] .odv-pdf-span {
+  color: var(--odv-text-color);
+}
+
+.odv-root[data-theme='high-contrast'] .odv-pdf-annot-link:hover,
+.odv-root[data-theme='high-contrast-dark'] .odv-pdf-annot-link:hover,
+.odv-root[data-theme='high-contrast'] .odv-pdf-annot-link:focus-visible,
+.odv-root[data-theme='high-contrast-dark'] .odv-pdf-annot-link:focus-visible {
+  outline: 2px solid #ffffff;
+  background: transparent;
+}
+
+.odv-root[data-theme='high-contrast-light'] .odv-pdf-annot-link:hover,
+.odv-root[data-theme='high-contrast-light'] .odv-pdf-annot-link:focus-visible {
+  outline: 2px solid #000000;
+  background: transparent;
+}
 `;
 
 /**
@@ -1151,6 +1286,7 @@ a.odv-fn-backref:not(.odv-fn-marker):focus-visible {
   text-decoration: underline;
 }
 ${darkThemeExtras}${highContrastLightExtras}${highContrastDarkExtras}
+${PDF_RULES}
 ${DYSLEXIA_RULES}
 .odv-bookmark {
   /* anchor target */
@@ -1196,6 +1332,7 @@ ${DYSLEXIA_RULES}
   }
 
   .odv-page,
+  .odv-pdf-page,
   .odv-slide {
     background: #ffffff;
     color: #000000;
@@ -1217,6 +1354,7 @@ ${DYSLEXIA_RULES}
   }
 
   .odv-page:last-child,
+  .odv-pdf-page:last-child,
   .odv-slide:last-child {
     break-after: auto;
     page-break-after: auto;

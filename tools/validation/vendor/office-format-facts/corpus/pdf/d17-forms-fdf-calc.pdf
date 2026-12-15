@@ -1,0 +1,45 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 7 0 R] /DA (/Helv 12 Tf 0 g) >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [6 0 R 7 0 R] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 45 >>
+stream
+BT
+/F1 24 Tf
+72 720 Td
+(Forms FDF Calc) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+6 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Tx /T (ZipCode) /V (84101) /Ff 16777216 /MaxLen 5 /Q 1 /Rect [72 640 220 668] /MK << /BC [0 0 0] /BG [1 1 1] >> >>
+endobj
+7 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Ch /T (Status) /Ff 131072 /Opt [[(O) (Open)] [(C) (Closed)]] /V (O) /I [0] /Rect [72 590 220 618] >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000015 00000 n 
+0000000124 00000 n 
+0000000181 00000 n 
+0000000329 00000 n 
+0000000424 00000 n 
+0000000494 00000 n 
+0000000662 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+816
+%%EOF

@@ -19,6 +19,12 @@
     {"id":"odf-line-height-normal-ignores-atLeast","input":{"odfFoKind":"normal","foVal":0,"atLeastVal":400,"extraSpacing":80,"contentTwips":240},"expected":{"heightTwips":240}},
     {"id":"odf-line-height-atLeast-floor","input":{"odfFoKind":"none","foVal":0,"atLeastVal":400,"extraSpacing":80,"contentTwips":240},"expected":{"heightTwips":400}},
     {"id":"dml-lnSpc-autofit-reduction","input":{"spcPct":120000,"lnSpcReduction":20000},"expected":{"effectivePct":100000}},
-    {"id":"wml-textAlignment-center-to-middle","input":{"wmlTextAlign":"center"},"expected":{"odfVerticalAlign":"middle"}}
+    {"id":"wml-textAlignment-center-to-middle","input":{"wmlTextAlign":"center"},"expected":{"odfVerticalAlign":"middle"}},
+    {"id":"wml-auto-inline-obj-not-doubled","input":{"textHeightTwips":240,"line240":480,"inlineObjTwips":600},"expected":{"heightTwips":840}},
+    {"id":"wml-auto-small-inline-uses-text","input":{"textHeightTwips":240,"line240":360,"inlineObjTwips":100},"expected":{"heightTwips":360}},
+    {"id":"wml-exact-baseline-offset","input":{"exactTwips":280,"descentTwips":50},"expected":{"baselineY":230}},
+    {"id":"wml-empty-para-11pt-single","input":{"pMarkFontHalfPts":22,"line240":240},"expected":{"heightTwips":220}},
+    {"id":"wml-empty-para-12pt-oneAndHalf","input":{"pMarkFontHalfPts":24,"line240":360},"expected":{"heightTwips":360}},
+    {"id":"pdf-visual-line-height-12pt","input":{"ascentThousandths":750,"descentAbsThousandths":250,"fontSizePts":12},"expected":{"heightPts":12}}
   ]
 }

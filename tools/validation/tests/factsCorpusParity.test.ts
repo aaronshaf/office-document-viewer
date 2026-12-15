@@ -6,8 +6,10 @@ import {
   computeDocumentIntegrity,
   DocumentParseError,
   parseDocument,
+  parsePdf,
   readArchive,
   readRelationships,
+  validateDocumentIR,
   type BlockNode,
   type FlowDocumentIR,
   type InlineNode,
@@ -24,6 +26,7 @@ const DOCX_DIR = join(VENDOR_DIR, 'corpus/docx');
 const ODT_DIR = join(VENDOR_DIR, 'corpus/odt');
 const PPTX_DIR = join(VENDOR_DIR, 'corpus/pptx');
 const ODP_DIR = join(VENDOR_DIR, 'corpus/odp');
+const PDF_DIR = join(VENDOR_DIR, 'corpus/pdf');
 
 function loadFlow(path: string): FlowDocumentIR {
   const bytes = new Uint8Array(readFileSync(path));
@@ -630,4 +633,52 @@ describe('office-format-facts: Alloy counterexample fixtures', () => {
     const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
     expect(html.length).toBeGreaterThan(0);
   });
+});
+
+describe('vendored PDF corpus parity', () => {
+  const allPdfFiles = readdirSync(PDF_DIR)
+    .filter((f) => f.endsWith('.pdf'))
+    .sort();
+  const corpusPdfs = allPdfFiles.filter((f) => !f.startsWith('alloy-'));
+  const alloyPdfs = allPdfFiles.filter((f) => f.startsWith('alloy-'));
+
+  it('has 20 d01–d20 corpus PDFs and 8 alloy-pdf-* counterexamples (28 total)', () => {
+    expect(allPdfFiles.length).toBe(28);
+    expect(corpusPdfs.length).toBe(20);
+    expect(alloyPdfs.length).toBe(8);
+  });
+
+  for (const filename of corpusPdfs) {
+    it(`${filename}: parses via parseDocument and parsePdf with 0 IR violations`, () => {
+      const bytes = new Uint8Array(readFileSync(join(PDF_DIR, filename)));
+      const doc = parseDocument(bytes);
+      expect(doc.kind).toBe('pdf');
+      expect(doc.format).toBe('pdf');
+      if (doc.kind !== 'pdf') return;
+      expect(() => validateDocumentIR(doc)).not.toThrow();
+      expect(collectIRViolations(doc)).toEqual([]);
+      expect(doc.pages.length).toBeGreaterThanOrEqual(1);
+
+      const direct = parsePdf(bytes);
+      expect(direct.kind).toBe('pdf');
+      expect(direct.pages.length).toBe(doc.pages.length);
+    });
+  }
+
+  for (const filename of alloyPdfs) {
+    it(`${filename}: handled cleanly without hanging or unhandled exceptions`, () => {
+      const bytes = new Uint8Array(readFileSync(join(PDF_DIR, filename)));
+      let doc;
+      try {
+        doc = parseDocument(bytes);
+      } catch (err) {
+        expect(err).toBeInstanceOf(DocumentParseError);
+        return;
+      }
+      expect(doc.kind).toBe('pdf');
+      expect(() => validateDocumentIR(doc)).not.toThrow();
+      expect(collectIRViolations(doc)).toEqual([]);
+      expect(doc.diagnostics.length).toBeGreaterThanOrEqual(1);
+    });
+  }
 });

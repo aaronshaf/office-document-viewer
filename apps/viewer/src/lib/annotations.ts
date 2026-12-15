@@ -117,6 +117,11 @@ export function computeDocumentKey(doc: OfficeDocumentIR, title?: string): strin
       collectBlockSample(section.blocks, chunks, limit);
       if (limit.remaining <= 0) break;
     }
+  } else if (doc.kind === 'pdf') {
+    for (const page of doc.pages) {
+      collectBlockSample(page.blocks, chunks, limit);
+      if (limit.remaining <= 0) break;
+    }
   } else {
     for (const slide of doc.slides) {
       for (const el of slide.elements) {

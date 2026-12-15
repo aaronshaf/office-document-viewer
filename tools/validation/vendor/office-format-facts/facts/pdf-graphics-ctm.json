@@ -1,0 +1,148 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-graphics-ctm",
+  "facts": [
+    {
+      "id": "pdf.graphics.userSpaceUnits",
+      "kind": "unit",
+      "subject": "default user space",
+      "value": {
+        "origin": "lower-left, y increasing upward",
+        "unit": "1/72 inch when UserUnit is 1"
+      },
+      "viewer_relevance": "viewers that assume y-down coordinates draw every page vertically flipped",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§8.3.2 Coordinate Spaces" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.graphics.matrixForm",
+      "kind": "value-space",
+      "subject": ["cm", "Tm", "Matrix"],
+      "value": {
+        "form": "six numbers [a b c d e f]",
+        "point_mapping": "a point (x, y) maps to (a*x + c*y + e, b*x + d*y + f)",
+        "identity": "[1 0 0 1 0 0]"
+      },
+      "viewer_relevance": "the same six-number layout serves the CTM, the text matrix and form matrices, so one routine can handle all three",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§8.3.4 Transformation Matrices" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.graphics.cmPreMultiply",
+      "kind": "behavior",
+      "subject": "cm operator",
+      "value": "cm with operand M replaces the CTM with M multiplied by the previous CTM, so the new transform is applied to points before the older transforms; successive cm operators compose from the innermost to the outermost",
+      "viewer_relevance": "reversing the multiplication order is the most common transform bug in hand-written content stream interpreters",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.3.4 Transformation Matrices" },
+        { "spec": "corpus", "ref": "d03-graphics-ctm" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.graphics.qQStack",
+      "kind": "behavior",
+      "subject": ["q", "Q"],
+      "value": "q pushes the graphics state, which includes the CTM, the clipping path, colour, line parameters and text state parameters; Q pops it; the text matrix and text line matrix are not part of the saved state",
+      "viewer_relevance": "a Q that restores the CTM but not the clip is a common cause of content leaking outside its clip region",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§8.4.2 Graphics State Stack" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.graphics.lineDefaults",
+      "kind": "default",
+      "subject": ["w", "J", "j", "M", "d"],
+      "value": {
+        "line_width": 1,
+        "cap": 0,
+        "join": 0,
+        "miter_limit": 10,
+        "dash": "[] 0 (solid)"
+      },
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§8.4.3 Graphics State Parameters" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.graphics.zeroWidthLine",
+      "kind": "behavior",
+      "subject": "w operator with 0",
+      "value": "a line width of 0 is not invisible; it requests the thinnest line the device can draw, normally one device pixel",
+      "viewer_relevance": "viewers scale line width through the CTM, so a width of 0 must bypass the scale and fall back to one pixel",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§8.4.3 Graphics State Parameters" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.graphics.colourDefaults",
+      "kind": "default",
+      "subject": ["fill colour", "stroke colour"],
+      "value": "both default to DeviceGray with value 0 (black) at the start of each page",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§8.4.3 Graphics State Parameters" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.graphics.clipAfterPaint",
+      "kind": "behavior",
+      "subject": ["W", "W*", "n"],
+      "value": "W and W* mark the current path as a pending clip; the clip takes effect after the next path-painting operator, which may be n for no paint; each new clip intersects with the existing clip",
+      "viewer_relevance": "a clip set before a painting operator does not limit that paint, which breaks naive implementations that clip immediately",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§8.5.4 Clipping Path Operators" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.graphics.imageUnitSquare",
+      "kind": "behavior",
+      "subject": ["Do", "image XObject"],
+      "value": "an image occupies the unit square of user space and is mapped through the CTM; a CTM with a negative d component draws the image flipped vertically",
+      "viewer_relevance": "image placement is entirely a CTM operation, so a scaled cm sets the image size and a flipped cm mirrors it",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§8.9 Images" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.graphics.formMatrixBBox",
+      "kind": "behavior",
+      "subject": ["Form XObject", "Matrix", "BBox", "Do"],
+      "value": "the form Matrix, default identity, maps form space into the current user space; Do multiplies that matrix onto the CTM before running the form content; BBox clips the form in form space",
+      "viewer_relevance": "a form with a non-identity Matrix placed under a rotated CTM needs both products applied in order, or the BBox clip lands in the wrong place",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§8.10.1 Form XObjects" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.graphics.initialCTM",
+      "kind": "behavior",
+      "subject": ["initial CTM", "UserUnit", "Rotate"],
+      "value": "the starting CTM is set by the viewer from the page box, UserUnit and Rotate so that the default user space fits the device; the exact box used for the initial mapping is a viewer choice",
+      "viewer_relevance": "the initial CTM is where page rotation and display scaling enter, so two viewers can disagree on placement without either violating the content",
+      "needs": "measure which box each target viewer maps to the device origin",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.3.2 Coordinate Spaces" },
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.graphics.dashPhase",
+      "kind": "behavior",
+      "subject": "d operator",
+      "value": "d takes a dash array and a phase; the array repeats along the path, the phase offsets the start into the pattern, and an empty array means a solid line",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§8.4.3.6 Line Dash Pattern" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.graphics.renderingIntentDefault",
+      "kind": "default",
+      "subject": "ri operator and rendering intent",
+      "value": "the rendering intent defaults to RelativeColorimetric; ri names one of the four intents and only affects colour conversion, not geometry",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§8.6 Colour Spaces" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.graphics.ctmSemanticsDelta20",
+      "kind": "invariant",
+      "subject": ["cm", "Do", "CTM"],
+      "value": "the CTM composition order, the form Matrix rule and the unit-square image mapping carry from PDF 1.7 into PDF 2.0 unchanged, so one interpreter serves both",
+      "needs": "compare the 2.0 graphics-state and coordinate clauses against the 1.7 text, since the clause numbers moved",
+      "provenance": [{ "spec": "ISO-32000-2", "ref": "§8.3.4 Transformation Matrices" }],
+      "confidence": "inferred"
+    }
+  ]
+}

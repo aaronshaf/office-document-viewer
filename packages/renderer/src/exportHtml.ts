@@ -149,7 +149,7 @@ export function exportSelfContainedHtml(doc: OfficeDocumentIR, options: Archival
   });
 
   const title = options.title ?? doc.metadata.title ?? 'Document';
-  const lang = doc.kind === 'flow' && doc.metadata.language !== undefined ? doc.metadata.language : 'en';
+  const lang = doc.metadata.language !== undefined ? doc.metadata.language : 'en';
   const notes = options.notes !== undefined ? renderNotes(options.notes) : '';
   const rootStyle = `--odv-archival-bg: ${themeBackground(theme)};`;
 

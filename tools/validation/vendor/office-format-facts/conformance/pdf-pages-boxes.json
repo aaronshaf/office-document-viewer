@@ -1,0 +1,13 @@
+{
+  "suite": "pdf-pages-boxes",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"cropbox-clamped-to-mediabox","input":{"mX0":0,"mY0":0,"mX1":612,"mY1":792,"cX0":-10,"cY0":20,"cX1":700,"cY1":750},"expected":{"x0":0,"y0":20,"x1":612,"y1":750}},
+    {"id":"rotate-90","input":{"deg":90},"expected":{"rotate":90}},
+    {"id":"rotate-neg-90-to-270","input":{"deg":-90},"expected":{"rotate":270}},
+    {"id":"rotate-450-to-90","input":{"deg":450},"expected":{"rotate":90}},
+    {"id":"userunit-identity-100","input":{"rawPts":612,"userUnitScaled100":100},"expected":{"pts":612}},
+    {"id":"userunit-double-200","input":{"rawPts":612,"userUnitScaled100":200},"expected":{"pts":1224}},
+    {"id":"page-attr-inherits-parent","input":{"pageVal":null,"parentVal":"[0 0 612 792]"},"expected":{"resolved":"[0 0 612 792]"}}
+  ]
+}

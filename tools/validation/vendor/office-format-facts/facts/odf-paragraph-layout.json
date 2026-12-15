@@ -200,6 +200,36 @@
       },
       "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.304, §20.309, §20.312, §20.361 style:snap-to-layout-grid" }],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.lineHeight.emptyParagraph",
+      "kind": "behavior",
+      "subject": "empty text:p",
+      "value": "an empty text:p without text or span children still reserves one full line box computed from its resolved style:text-properties/@fo:font-size and paragraph line-height properties, never collapsing to zero height",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.1.3 text:p, §20.204 fo:line-height" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "odf.p.lineHeight.registerTrue",
+      "kind": "behavior",
+      "subject": ["style:register-true", "style:register-truth-ref-style-name"],
+      "value": {
+        "default": false,
+        "rule": "when style:register-true='true' on style:paragraph-properties, line baselines lock to the vertical grid defined by the page layout's style:register-truth-ref-style-name style, overriding raw fo:line-height"
+      },
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.336 style:register-true, §20.337 style:register-truth-ref-style-name" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.p.lineHeight.loProportionalVsFixed",
+      "kind": "producer-behavior",
+      "subject": ["fo:line-height", "style:line-spacing"],
+      "value": "LibreOffice Writer places proportional fo:line-height (>100%) and style:line-spacing extra leading below the line (matching Word rather than CSS half-leading), while fixed-length fo:line-height clips taller glyphs and as-char frames vertically",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.204 fo:line-height, §20.318 style:line-spacing" },
+        { "spec": "LibreOffice-ODF-extensions", "ref": "Writer line-height leading distribution and fixed-height clipping" }
+      ],
+      "confidence": "observed-in-LibreOffice"
     }
   ]
 }

@@ -1,0 +1,209 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-text-operators",
+  "facts": [
+    {
+      "id": "pdf.text.objectBoundary",
+      "kind": "behavior",
+      "subject": ["BT", "ET"],
+      "value": "BT sets the text matrix and text line matrix to identity; ET ends the text object; text state parameters set before or inside the object persist after ET",
+      "viewer_relevance": "a viewer that resets the text state at ET drops font and spacing settings that later text objects depend on",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.4.1 General" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.text.stateDefaults",
+      "kind": "default",
+      "subject": ["Tc", "Tw", "Tz", "TL", "Tr", "Ts", "Tf"],
+      "value": {
+        "Tc": 0,
+        "Tw": 0,
+        "Tz": 100,
+        "TL": 0,
+        "Tr": 0,
+        "Ts": 0,
+        "Tf": "unset until a Tf operator runs"
+      },
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.3.1 General" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.text.setFont",
+      "kind": "behavior",
+      "subject": "Tf",
+      "value": "Tf takes a font resource name and a size; the size is in text space units and scales every glyph advance and rendered outline that follows",
+      "viewer_relevance": "a text run drawn before any Tf has no font, so the viewer must choose an error policy rather than guess",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.3.1 General" },
+        { "spec": "corpus", "ref": "d05-text-operators" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.text.positioningOps",
+      "kind": "behavior",
+      "subject": ["Td", "TD", "Tm", "T*"],
+      "value": "Td tx ty moves the line matrix by (tx, ty) relative to the start of the current line; TD does the same and sets TL to -ty; Tm replaces both the text matrix and the line matrix; T* moves down by TL",
+      "viewer_relevance": "Td is relative to the line start, not the last glyph, so a viewer that accumulates from the glyph position misplaces every line after the first",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.4.2 Text-Positioning Operators" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.text.showOps",
+      "kind": "behavior",
+      "subject": ["Tj", "TJ", "'", "\""],
+      "value": "Tj shows one string; TJ shows an array of strings and numeric adjustments; ' is T* followed by Tj; \" sets Tw and Tc from its first two operands, then acts as '",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.4.3 Text-Showing Operators" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.text.tjAdjustment",
+      "kind": "value-space",
+      "subject": "TJ numeric element",
+      "value": "a number n inside TJ shifts the next glyph by -n/1000 times the font size, scaled by Tz; a positive n moves horizontal text to the left",
+      "viewer_relevance": "the sign is inverted from intuition, so kerning written as positive numbers tightens text rather than loosening it",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.4.3 Text-Showing Operators" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.text.glyphDisplacement",
+      "kind": "behavior",
+      "subject": ["Tc", "Tw", "Tz", "glyph advance"],
+      "value": "the horizontal advance for a glyph is ((w0 - Tj/1000) * Tfs + Tc + Tw) * Th, where Th is Tz divided by 100; Tw applies only to the single-byte code 32",
+      "viewer_relevance": "applying Tw to a two-byte space code in a composite font is a common cause of wrong word spacing in CJK text",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.4.4 Text Space Details" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.text.renderingMatrix",
+      "kind": "behavior",
+      "subject": ["text rendering matrix", "Trise", "Tfs"],
+      "value": "the matrix that places a glyph outline is [Tfs*Th 0 0 Tfs 0 Trise] multiplied by the text matrix Tm and then by the CTM",
+      "viewer_relevance": "this single product is where font size, horizontal scale, rise and page transform all combine, so a missing term misplaces every glyph",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.4.4 Text Space Details" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.text.renderingModes",
+      "kind": "value-space",
+      "subject": "Tr",
+      "value": {
+        "0": "fill",
+        "1": "stroke",
+        "2": "fill then stroke",
+        "3": "invisible",
+        "4": "fill and add to clip",
+        "5": "stroke and add to clip",
+        "6": "fill, stroke and add to clip",
+        "7": "add to clip only"
+      },
+      "viewer_relevance": "modes 3 and 7 draw nothing, yet the text still counts for search and clipping, so skipping the glyphs entirely changes output",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.3.6 Text Rendering Mode" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.text.clipAccumulate",
+      "kind": "behavior",
+      "subject": ["Tr 4-7", "ET"],
+      "value": "glyph outlines for clip-adding modes accumulate into one clip path during the text object, and that path is intersected with the current clip when ET runs",
+      "viewer_relevance": "applying each glyph clip on its own gives an empty clip after the second glyph in many viewers",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.3.6 Text Rendering Mode" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.text.leadingRise",
+      "kind": "default",
+      "subject": ["TL", "Ts"],
+      "value": "TL is the line leading used by T*, ' and \" and defaults to 0; Ts raises the baseline by a text space amount without changing the font size, defaulting to 0",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.3.5 Leading" },
+        { "spec": "ISO-32000-1", "ref": "§9.3.7 Text Rise" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.text.toUnicodeExtraction",
+      "kind": "mapping",
+      "subject": "text extraction",
+      "value": "for text search and copy, a viewer maps each code to Unicode through the font's ToUnicode CMap when present, and otherwise through the encoding and glyph names",
+      "viewer_relevance": "extraction follows ToUnicode and not the glyphs drawn, so a wrong ToUnicode produces copy-paste errors on correctly rendered pages",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.10.2 Mapping Character Codes to Unicode Values" },
+        { "spec": "corpus", "ref": "d05-text-operators" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.text.undefinedFontOp",
+      "kind": "behavior",
+      "subject": ["Tj", "TJ", "Tf"],
+      "value": "a text-showing operator used while no font is set, or with a font that failed to load, is an error in the content; viewers either skip the glyphs and keep advancing the position, or draw with a default face",
+      "needs": "confirm whether each target viewer still advances the text position when it skips the glyphs",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.4.3 Text-Showing Operators" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.text.delta20Operators",
+      "kind": "invariant",
+      "subject": ["BT", "Tf", "Tj", "TJ", "Td", "Tm"],
+      "value": "PDF 2.0 keeps the text object, text state and text-showing operator set from PDF 1.7; the deltas for this area sit in the font and text-string clauses rather than in the operators",
+      "needs": "diff the 2.0 text-object clause against the 1.7 text against section numbers before stating the unchanged claim as final",
+      "provenance": [{ "spec": "ISO-32000-2", "ref": "§9.4 Text Objects" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.text.lineAdvanceOperators",
+      "kind": "behavior",
+      "subject": ["TL", "T*", "TD", "'", "\""],
+      "value": {
+        "TL": "sets text leading T_l in unscaled text-space units (default 0)",
+        "T*": "equivalent to 0 (-T_l) Td, stepping down by T_l along the text line matrix",
+        "TD": "tx ty TD sets T_l = -ty as a side effect and then executes tx ty Td",
+        "quote_ops": "str ' executes T* then str Tj; aw ac str \" sets T_w = aw and T_c = ac then executes str '",
+        "no_auto_linebox": "PDF content streams have no automatic line-box height; vertical line spacing is determined exclusively by text matrices and T_l"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.3.5 Leading, §9.4.2 Text-Positioning Operators, §9.4.3 Text-Showing Operators" },
+        { "spec": "ISO-32000-2", "ref": "§9.3.5 Leading, §9.4.2 Text-Positioning Operators, §9.4.3 Text-Showing Operators" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.lineHeightAttr",
+      "kind": "attribute",
+      "subject": "/O /Layout /LineHeight",
+      "value": {
+        "values": ["/Normal", "/Auto", "positive number in default user-space units"],
+        "default": "/Normal",
+        "scope": "Tagged PDF standard layout attribute guiding reflow and accessible line-box height (not used by fixed-layout content-stream painting)"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.5.4.3 Block-Level Structure Attributes (LineHeight)" },
+        { "spec": "ISO-32000-2", "ref": "§14.8.5.4.3 Standard Layout Attributes (LineHeight)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.text.fontBBoxAndAscentDescent",
+      "kind": "behavior",
+      "subject": ["/Ascent", "/Descent", "/FontBBox", "text selection box"],
+      "value": "for text selection highlights, carets, and visual line grouping, PDF viewers derive visual line height from the font descriptor's /Ascent and |/Descent| (or /FontBBox y-span) scaled by T_fs / 1000 and the active T_m vertical scale",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.8.1 Font Descriptors (Ascent, Descent, FontBBox)" },
+        { "spec": "ISO-32000-2", "ref": "§9.8.1 Font Descriptors" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.text.verticalWritingLineAdvance",
+      "kind": "behavior",
+      "subject": ["/WMode 1", "/DW2", "/W2", "TL"],
+      "value": "in vertical CJK writing mode (/WMode 1 on Type 0 CMaps), glyphs advance vertically along -y using /DW2 and /W2 (vy, w1y), while line-step operators advance across columns horizontally",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.7.4.3 Glyph Metrics in CIDFonts, §9.7.6.3 CMap Dictionaries" },
+        { "spec": "ISO-32000-2", "ref": "§9.7.4.3 Glyph Metrics in CIDFonts" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

@@ -1,0 +1,172 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-pages-boxes",
+  "facts": [
+    {
+      "id": "pdf.pages.catalogPagesRoot",
+      "kind": "content-model",
+      "subject": ["Catalog", "Pages"],
+      "value": {
+        "Catalog": "/Type /Catalog with a required /Pages reference to the root of the page tree",
+        "Pages": "/Type /Pages node with /Kids (array of references), /Count (leaf page total under the node) and /Parent (absent on the root)"
+      },
+      "viewer_relevance": "viewers descend from the catalog's Pages entry to build the page list; Count gives the total without a full walk",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.2 Document Catalog Dictionary" },
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.2 Page Tree Nodes" },
+        { "spec": "corpus", "ref": "d02-pages-boxes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pages.leafRequirements",
+      "kind": "content-model",
+      "subject": "/Type /Page",
+      "value": "a leaf must carry /Type /Page and a /Parent reference; /Contents, /Resources, /MediaBox and the other page attributes are optional on the leaf itself and may be inherited",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pages.inheritable",
+      "kind": "behavior",
+      "subject": ["Resources", "MediaBox", "CropBox", "Rotate"],
+      "value": "these four attributes are inheritable: when a leaf omits one, the viewer uses the value from the nearest ancestor Pages node that defines it",
+      "viewer_relevance": "a viewer that reads only the leaf dictionary will mis-size or mis-rotate pages written with shared attributes higher in the tree",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§7.7.3.4 Inheritance of Page Attributes" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pages.mediaBoxRequired",
+      "kind": "default",
+      "subject": "MediaBox",
+      "value": {
+        "required": true,
+        "inheritable": true,
+        "value_form": "[llx lly urx ury] rectangle in default user space units"
+      },
+      "note": "the spec does not give a default MediaBox; viewers fall back to a viewer-chosen size, commonly US Letter 612 x 792 points",
+      "viewer_relevance": "a page with no MediaBox anywhere in its ancestry has no physical size, and viewers pick a fallback that may not match the producer",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects" },
+        { "spec": "corpus", "ref": "d02-pages-boxes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pages.cropBoxDefault",
+      "kind": "default",
+      "subject": "CropBox",
+      "value": "defaults to MediaBox when absent; it is the region the viewer displays and prints by default",
+      "viewer_relevance": "the visible page area is CropBox, not MediaBox, so a viewer that ignores CropBox shows the wrong region",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pages.bleedTrimArtDefaults",
+      "kind": "default",
+      "subject": ["BleedBox", "TrimBox", "ArtBox"],
+      "value": "each of BleedBox, TrimBox and ArtBox defaults to CropBox when absent; they are only used by print-production tools and are not clipped by the viewer",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects" },
+        { "spec": "corpus", "ref": "d02-pages-boxes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pages.rectNormalize",
+      "kind": "value-space",
+      "subject": ["MediaBox", "CropBox", "BleedBox", "TrimBox", "ArtBox"],
+      "value": "rectangles are written as [llx lly urx ury]; a producer may list corners in any order, and readers normalise to lower-left then upper-right before use",
+      "viewer_relevance": "a reversed rectangle that a viewer does not normalise yields an empty or negative-size page",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§7.9.5 Rectangles" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pages.rotate",
+      "kind": "value-space",
+      "subject": "Rotate",
+      "value": {
+        "allowed": "integer multiple of 90",
+        "default": 0,
+        "direction": "clockwise when displayed",
+        "inheritable": true
+      },
+      "viewer_relevance": "rotation changes what the user sees, not the content stream coordinates; a non-multiple of 90 is invalid and should be treated as 0",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pages.userUnit",
+      "kind": "unit",
+      "subject": "UserUnit",
+      "value": {
+        "default": 1,
+        "meaning": "one default user space unit equals 1/72 inch multiplied by UserUnit"
+      },
+      "viewer_relevance": "a viewer that ignores UserUnit lays out large-format pages at the wrong physical size",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pages.contentsArray",
+      "kind": "behavior",
+      "subject": "Contents",
+      "value": "Contents is either one content stream or an array of them; an array is read in order as if the streams were concatenated with whitespace between them, and a missing Contents gives an empty page",
+      "viewer_relevance": "a stream split at an operator boundary still renders correctly only if the viewer inserts the separator; without it, adjacent tokens can merge",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects" },
+        { "spec": "ISO-32000-1", "ref": "§7.8.2 Content Streams" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pages.cycleGuard",
+      "kind": "invariant",
+      "subject": "Pages /Kids",
+      "value": "a Kids reference that leads back to an ancestor is a malformed tree; a viewer should record visited nodes, ignore a revisit, and bound traversal depth",
+      "viewer_relevance": "without a guard, a cyclic Kids array makes the page walk loop forever or exhaust memory",
+      "needs": "check whether the tree-structure rule in §7.7.3.2 is stated as a requirement or as a consequence",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.2 Page Tree Nodes" },
+        { "spec": "corpus", "ref": "alloy-pdf-cyclic-pages" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.pages.countMismatch",
+      "kind": "behavior",
+      "subject": "Pages /Count",
+      "value": "Count is a cached total; when it disagrees with the number of leaves actually reached by traversal, viewers generally trust the traversal and show the leaves they found",
+      "viewer_relevance": "a stale Count shows up as a wrong page total in the UI, while the page list itself stays correct",
+      "needs": "confirm which total a common viewer displays when Count and traversal differ",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.2 Page Tree Nodes" },
+        { "spec": "corpus", "ref": "d02-pages-boxes" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.pages.pageLabels",
+      "kind": "mapping",
+      "subject": ["PageLabels", "/S", "/P", "/St"],
+      "value": {
+        "location": "catalog /PageLabels number tree keyed by zero-based page index",
+        "/S": "D decimal, R upper roman, r lower roman, A upper letters, a lower letters; absent means no numeric part",
+        "/P": "text prefix",
+        "/St": "start value, default 1"
+      },
+      "viewer_relevance": "viewers show labels such as 'iv' or 'A-3' in the page navigator while the page index stays zero-based",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§12.4.2 Page Labels" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pages.catalogVersionDelta20",
+      "kind": "invariant",
+      "subject": ["Catalog /Version", "header version"],
+      "value": "the catalog /Version name overrides the header version when it is newer, a rule present from PDF 1.4 and kept in PDF 2.0; the page tree and page box rules above are unchanged for 2.0 files",
+      "needs": "verify that no page-box or page-tree default was revised in ISO-32000-2 before relying on the unchanged claim",
+      "provenance": [{ "spec": "ISO-32000-2", "ref": "§7.7.2 Document Catalog Dictionary" }],
+      "confidence": "inferred"
+    }
+  ]
+}

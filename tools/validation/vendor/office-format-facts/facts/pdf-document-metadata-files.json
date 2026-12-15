@@ -1,0 +1,229 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-document-metadata-files",
+  "facts": [
+    {
+      "id": "pdf.doc.nameTreeStructure",
+      "kind": "content-model",
+      "subject": ["name tree", "/Names", "/Kids", "/Limits"],
+      "value": {
+        "leaf": "a node with a /Names array of alternating key (text string) and value entries",
+        "intermediate": "a node with a /Kids array of child node references",
+        "Limits": "two-element array of least and greatest key under a non-root node",
+        "root": "the root node carries no /Limits"
+      },
+      "viewer_relevance": "a viewer finds a named destination or embedded file by descending from the root, comparing the search key against each child's Limits instead of scanning every entry",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.9.6 Name Trees" },
+        { "spec": "corpus", "ref": "d08-annotations-navigation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.doc.nameTreeCatalogCategories",
+      "kind": "attributes",
+      "subject": "/Names dictionary in the document catalog",
+      "value": {
+        "Dests": "name tree mapping names to destinations; replaces the older /Dests dictionary form",
+        "AP": "name tree of appearance streams referenced by name",
+        "JavaScript": "name tree of JavaScript action dictionaries",
+        "EmbeddedFiles": "name tree of file specification dictionaries for embedded files",
+        "Pages": "name tree of named page objects, used together with template pages",
+        "Templates": "name tree of template page objects",
+        "AlternatePresentations": "name tree of alternate presentation objects"
+      },
+      "viewer_relevance": "each category is a separate tree under one dictionary, so a viewer that loads the catalog must check which category a name belongs to before it searches",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.4 Name Dictionary" },
+        { "spec": "corpus", "ref": "d08-annotations-navigation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.doc.numberTreeStructure",
+      "kind": "content-model",
+      "subject": ["number tree", "/Nums", "/Kids", "/Limits"],
+      "value": {
+        "leaf": "a node with a /Nums array of alternating integer key and value entries",
+        "intermediate": "a node with a /Kids array of child node references",
+        "Limits": "two-element array of least and greatest integer key under a non-root node",
+        "users": "page labels (/PageLabels) and structure parent trees use the same node shape"
+      },
+      "viewer_relevance": "the same binary descent serves page-label lookup and the structure parent map, so one lookup routine covers both",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.9.7 Number Trees" },
+        { "spec": "corpus", "ref": "d01-syntax-xref" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.doc.treeKeyOrdering",
+      "kind": "behavior",
+      "subject": ["Limits", "sorted keys"],
+      "value": "keys inside a name or number tree are sorted in ascending order across the whole tree; each child's Limits bounds the keys in its own subtree, and a lookup for a key outside a child's bounds skips that child",
+      "viewer_relevance": "a viewer that ignores ordering can still read small trees, but it misses entries in large trees built by writers that split the tree across several nodes",
+      "needs": "check whether ISO 32000-2 relaxes the sort rule for name tree keys written in UTF-8",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.9.6 Name Trees" },
+        { "spec": "corpus", "ref": "d08-annotations-navigation" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.doc.pdfDateSyntax",
+      "kind": "value-space",
+      "subject": "date string",
+      "value": {
+        "pattern": "D:YYYYMMDDHHmmSSOHH'mm'",
+        "required": "only the four-digit year YYYY is required; later fields may be omitted from the right",
+        "defaults": "month and day default to 01, hour, minute and second default to 00",
+        "offset": "O is one of +, -, or Z; HH and mm give the offset from UTC and the apostrophes are part of the syntax",
+        "prefix": "the leading D: is a literal marker"
+      },
+      "viewer_relevance": "a date missing its offset apostrophes or with a lowercase Z is common in hand-written files, so a viewer should parse the leading fields even when the trailing offset is malformed",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.9.4 Dates" },
+        { "spec": "corpus", "ref": "d01-syntax-xref" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.doc.textStringDecodeOrder",
+      "kind": "behavior",
+      "subject": ["text string", "byte-order mark", "PDFDocEncoding"],
+      "value": "a viewer checks for a leading FE FF (UTF-16BE) mark first, then for EF BB BF (UTF-8, PDF 2.0 only), and otherwise decodes the bytes as PDFDocEncoding; a 1.7 reader treats an EF BB BF prefix as ordinary PDFDocEncoding bytes",
+      "viewer_relevance": "the decode order decides whether a title or annotation contents string shows as text or as mojibake, and getting it wrong in only one direction corrupts only non-Latin content",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.9.2 Text String Type" },
+        { "spec": "ISO-32000-2", "ref": "§7.9.2 Text String Type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.doc.fileSpecKeys",
+      "kind": "attributes",
+      "subject": "file specification dictionary",
+      "value": {
+        "F": "file name as a byte string; the legacy, non-Unicode name",
+        "UF": "file name as a text string; the Unicode name, preferred when present",
+        "EF": "dictionary of embedded file streams keyed by F, UF, DOS, Mac and Unix",
+        "Desc": "text string describing the file",
+        "AFRelationship": "PDF 2.0 relationship name, described separately",
+        "Type": "optional, set to Filespec when present"
+      },
+      "viewer_relevance": "a viewer should show UF before F and fall back to F only when UF is absent, because F may be encoded in a locale-specific byte form",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.11.3 File Specification Dictionaries" },
+        { "spec": "corpus", "ref": "d08-annotations-navigation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.doc.afRelationshipAssociated",
+      "kind": "value-space",
+      "subject": ["/AFRelationship", "/AF"],
+      "value": {
+        "names": ["Source", "Data", "Alternative", "Supplement", "EncryptedPayload", "FormData", "Schema", "Unspecified"],
+        "AF_array": "PDF 2.0 catalog, page, annotation and structure element entries may hold an /AF array of file specifications associated with that object",
+        "default": "Unspecified"
+      },
+      "viewer_relevance": "a reader that gathers associated files for an invoice or an accessible alternative uses the relationship name to decide what each attachment is for, and Unspecified is the safe fallback",
+      "needs": "confirm the default when /AFRelationship is absent in the associated files clause of ISO 32000-2",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.13 Associated Files" },
+        { "spec": "corpus", "ref": "d08-annotations-navigation" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.doc.embeddedFileStream",
+      "kind": "content-model",
+      "subject": ["/Type /EmbeddedFile", "/Params"],
+      "value": {
+        "Type": "EmbeddedFile on the stream dictionary",
+        "Subtype": "optional MIME media type name",
+        "Params": "dictionary with Size (uncompressed byte count), CreationDate, ModDate, Mac and CheckSum",
+        "CheckSum": "MD5 digest of the uncompressed file data as a byte string"
+      },
+      "viewer_relevance": "Size and CheckSum let a viewer confirm an extracted attachment matches what the file declares before it trusts the data",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.11.4 Embedded File Streams" },
+        { "spec": "corpus", "ref": "d08-annotations-navigation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.doc.infoDictionaryKeys",
+      "kind": "attributes",
+      "subject": "document information dictionary",
+      "value": {
+        "text_keys": ["Title", "Author", "Subject", "Keywords", "Creator", "Producer"],
+        "date_keys": ["CreationDate", "ModDate"],
+        "Trapped": "name: True, False or Unknown; a 1.3 addition",
+        "pdf_2_0": "all text keys and Trapped are deprecated; only the two date keys remain without deprecation, and descriptive metadata moves to the XMP stream"
+      },
+      "viewer_relevance": "a viewer that still reads Title from Info should prefer the XMP value when the two disagree, because 2.0 writers are told to keep descriptive data in XMP",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.3.3 Document Information Dictionary" },
+        { "spec": "ISO-32000-2", "ref": "§14.3.3 Document Information Dictionary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.doc.xmpMetadataStream",
+      "kind": "packaging",
+      "subject": ["/Metadata", "/Type /Metadata", "/Subtype /XML"],
+      "value": {
+        "location": "catalog /Metadata entry referencing a stream",
+        "stream": "/Type /Metadata and /Subtype /XML; the stream is XML and is usually stored uncompressed so tools can rewrite it in place",
+        "precedence": "when the XMP packet and the Info dictionary disagree, the XMP packet is the value a 2.0-aware reader should show"
+      },
+      "viewer_relevance": "a file edited by a tool that updates only Info leaves XMP stale; readers that prefer XMP then show the old title",
+      "needs": "confirm the precedence rule for Info against XMP in the metadata clause of ISO 32000-2 before stating it as required",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.3.2 Metadata Streams" },
+        { "spec": "ISO-32000-2", "ref": "§14.3.2 Metadata Streams" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.doc.viewerPreferencesKeys",
+      "kind": "attributes",
+      "subject": "/ViewerPreferences in the document catalog",
+      "value": {
+        "HideToolbar": "boolean; hides the tool bar while the document is open",
+        "HideMenubar": "boolean; hides the menu bar",
+        "HideWindowUI": "boolean; hides scroll bars and navigation controls",
+        "FitWindow": "boolean; resizes the window to the first page",
+        "CenterWindow": "boolean; centres the window on screen",
+        "DisplayDocTitle": "boolean (PDF 1.4); shows the Title from metadata in the title bar",
+        "Direction": "L2R (default) or R2L; sets reading order for the viewer",
+        "PrintScaling": "None or AppDefault (PDF 1.6)",
+        "Duplex": "Simplex, DuplexFlipShortEdge or DuplexFlipLongEdge (PDF 1.7)",
+        "NumCopies": "integer number of copies to print by default (PDF 1.7)"
+      },
+      "viewer_relevance": "a viewer may honour these as hints; a user's own settings take priority, and Direction changes page navigation for right-to-left documents",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.2 Viewer Preferences" },
+        { "spec": "corpus", "ref": "d01-syntax-xref" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.doc.pageLayoutAndMode",
+      "kind": "value-space",
+      "subject": ["/PageLayout", "/PageMode"],
+      "value": {
+        "PageLayout": ["SinglePage (default)", "OneColumn", "TwoColumnLeft", "TwoColumnRight", "TwoPageLeft", "TwoPageRight"],
+        "PageMode": ["UseNone (default)", "UseOutlines", "UseThumbs", "FullScreen", "UseOC", "UseAttachments"],
+        "location": "both are names in the document catalog"
+      },
+      "viewer_relevance": "PageMode decides which side panel opens first, and FullScreen starts presentation mode without any user action",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.2 Document Catalog Dictionary" },
+        { "spec": "corpus", "ref": "d08-annotations-navigation" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

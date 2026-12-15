@@ -1,0 +1,172 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-syntax-xref",
+  "facts": [
+    {
+      "id": "pdf.syntax.header",
+      "kind": "packaging",
+      "subject": "file header",
+      "value": {
+        "first_line": "%PDF-<major>.<minor>",
+        "binary_marker": "second line is a comment with at least four bytes above 0x7F",
+        "version_source": "header version, raised by the catalog /Version name when that is newer (PDF 1.4 and later)"
+      },
+      "viewer_relevance": "viewers read the version to gate feature support; the binary-marker line tells transfer tools that the file is not plain text",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.5.2 File Header" },
+        { "spec": "corpus", "ref": "d01-syntax-xref" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.syntax.xrefEntryLayout",
+      "kind": "packaging",
+      "subject": "cross-reference table entry",
+      "value": {
+        "width_bytes": 20,
+        "layout": "10-digit byte offset, space, 5-digit generation, space, keyword n or f, then a two-byte end-of-line (space+LF or CR+LF)",
+        "n": "in-use entry; offset points at the object header",
+        "f": "free entry; offset field holds the next free object number"
+      },
+      "viewer_relevance": "fixed width lets viewers seek straight to entry N; a single byte of drift in an entry shifts every later lookup",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.5.4 Cross-Reference Table" },
+        { "spec": "corpus", "ref": "alloy-pdf-bad-xref" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.syntax.startxref",
+      "kind": "behavior",
+      "subject": ["startxref", "%%EOF"],
+      "value": "the last startxref keyword before the final %%EOF gives the byte offset of the newest cross-reference section, either an xref keyword or an indirect cross-reference stream object",
+      "viewer_relevance": "viewers read the tail of the file first; an offset that lands on the wrong token pushes the reader into recovery",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.5.5 File Trailer" },
+        { "spec": "corpus", "ref": "alloy-pdf-bad-xref" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.syntax.trailerKeys",
+      "kind": "attributes",
+      "subject": "trailer dictionary",
+      "value": {
+        "Size": "required; one more than the highest object number in the file",
+        "Root": "required; reference to the document catalog",
+        "Info": "optional; reference to the document information dictionary",
+        "ID": "optional in PDF 1.7; two-element array of byte strings identifying the file",
+        "Prev": "byte offset of the previous cross-reference section; present only in incremental updates",
+        "Encrypt": "reference to the encryption dictionary when the file is encrypted"
+      },
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§7.5.5 File Trailer" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.syntax.freeListHead",
+      "kind": "behavior",
+      "subject": "object 0 free entry",
+      "value": "object 0 is always a free entry with generation 65535; the free entries form a chain through their offset fields and the chain ends at object 0",
+      "viewer_relevance": "a viewer that follows the free chain can detect reused object numbers and reject a dangling reference cleanly",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§7.5.4 Cross-Reference Table" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.syntax.incrementalPrev",
+      "kind": "behavior",
+      "subject": ["Prev", "generation number"],
+      "value": "each incremental update appends changed objects followed by a new cross-reference section whose trailer Prev points at the previous section; for any object number the newest definition wins, and a re-used object number carries a higher generation number",
+      "viewer_relevance": "viewers walk the Prev chain from the newest section backwards and keep the first entry they see for each object number",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§7.5.6 Incremental Updates" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.syntax.xrefStream",
+      "kind": "packaging",
+      "subject": "/Type /XRef stream",
+      "value": {
+        "W": "array of three field widths; field 1 is the type (0 free, 1 direct offset, 2 compressed in an object stream), field 2 is the offset or object stream number, field 3 is the generation or index",
+        "Index": "pairs of first object number and count; default [0 Size]",
+        "Filter": "commonly FlateDecode with a PNG predictor"
+      },
+      "viewer_relevance": "a viewer must decode the stream before it can seek any object, so a bad W array makes the whole file unreadable",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.5.8 Cross-Reference Streams" },
+        { "spec": "corpus", "ref": "d01-syntax-xref" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.syntax.hybridXRefStm",
+      "kind": "packaging",
+      "subject": ["XRefStm", "classic trailer"],
+      "value": "a classic trailer may carry XRefStm, the byte offset of a cross-reference stream that lists objects stored inside object streams; the classic table covers the remaining objects",
+      "viewer_relevance": "readers that only parse classic tables miss compressed objects; readers that only parse streams miss the classic entries",
+      "needs": "confirm merge precedence between the classic table and XRefStm in the compatibility subclause of §7.5.8",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§7.5.8 Cross-Reference Streams" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.syntax.objectStreamEntries",
+      "kind": "content-model",
+      "subject": "/Type /ObjStm",
+      "value": {
+        "N": "number of objects packed in the stream",
+        "First": "byte offset of the first object body inside the decoded stream",
+        "header": "N pairs of object number and offset relative to First",
+        "generation": "packed objects always have generation 0 and cannot themselves be streams"
+      },
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§7.5.7 Object Streams" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.syntax.streamLengthRecovery",
+      "kind": "behavior",
+      "subject": ["/Length", "endstream"],
+      "value": "/Length gives the byte count of stream data and may be a direct integer or an indirect reference; when the declared length disagrees with the position of the endstream keyword, viewers commonly accept the data up to endstream",
+      "viewer_relevance": "stream length errors are common in files written by hand-edited tools, and a viewer must decide which of the two boundaries to trust",
+      "needs": "pin which boundary each major viewer prefers when they disagree",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.3.8.2 Stream Length" },
+        { "spec": "corpus", "ref": "d01-syntax-xref" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.syntax.repairScan",
+      "kind": "behavior",
+      "subject": ["N G obj", "trailer", "startxref"],
+      "value": "when the cross-reference data is unusable, a viewer can scan the body for N G obj headers and trailer dictionaries; the last definition of each object number wins, and Root comes from the last trailer that carries one",
+      "viewer_relevance": "this is the usual recovery path for files with a stale startxref; the exact rules differ by implementation",
+      "needs": "compare rebuild rules across at least two viewers before recommending one behavior",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.5.4 Cross-Reference Table" },
+        { "spec": "corpus", "ref": "alloy-pdf-bad-xref" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.syntax.utf8TextStrings20",
+      "kind": "value-space",
+      "subject": "text string",
+      "value": {
+        "1.7": "PDFDocEncoding, or UTF-16BE with a leading FE FF byte-order mark",
+        "2.0": "adds UTF-8 with a leading EF BB BF byte-order mark"
+      },
+      "viewer_relevance": "a 2.0-aware viewer must sniff the byte-order mark before it decodes a title, author or annotation string",
+      "needs": "verify the section number for the text string type in ISO-32000-2",
+      "provenance": [{ "spec": "ISO-32000-2", "ref": "§7.9.2 Text String Type" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.syntax.headerVersionDelta20",
+      "kind": "invariant",
+      "subject": ["%PDF-2.0", "trailer ID"],
+      "value": "PDF 2.0 files declare header version 2.0; relative to 1.7, the trailer ID is expected in new files rather than optional",
+      "viewer_relevance": "a viewer that keys behavior off the header alone can still open a 1.7 file that omits ID, but should not assume ID is present",
+      "needs": "confirm the ID wording in ISO-32000-2 trailer clause before treating it as required",
+      "provenance": [{ "spec": "ISO-32000-2", "ref": "§7.5.5 File Trailer" }],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,215 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-annotation-subtypes",
+  "facts": [
+    {
+      "id": "pdf.annot.textMarkupQuadPoints",
+      "kind": "attributes",
+      "subject": "text markup annotations (Highlight, Underline, Squiggly, StrikeOut)",
+      "value": {
+        "subtypes": ["/Highlight", "/Underline", "/Squiggly", "/StrikeOut"],
+        "QuadPoints": "required array of 8 * N numbers specifying N quadrilaterals covering the marked text",
+        "vertex_order_clarification": "real viewers and PDF 2.0 order the four corners of each quad in Z-scan order (upper-left, upper-right, lower-left, lower-right) rather than counter-clockwise",
+        "color_key": "/C sets the highlight/line colour; /CA sets constant opacity"
+      },
+      "viewer_relevance": "interpreting QuadPoints in counter-clockwise order instead of Z-order twists highlight quads into bowties on real-world PDFs",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.10 Text Markup Annotations, Table 179" },
+        { "spec": "ISO-32000-2", "ref": "§12.5.6.10 Text markup annotations" },
+        { "spec": "corpus", "ref": "d16-annotation-subtypes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.freeText",
+      "kind": "attributes",
+      "subject": "FreeText annotation (/Subtype /FreeText)",
+      "value": {
+        "DA": "required default appearance string (font, size, colour) used when synthesizing appearance",
+        "Q": "quadding: 0 left-justified (default), 1 centered, 2 right-justified",
+        "RC_DS": "optional rich text XHTML string (/RC) and default style string (/DS)",
+        "CL": "optional callout line array of 4 or 6 numbers [x1 y1 x2 y2 (x3 y3)]",
+        "IT": "intent name: /FreeText, /FreeTextCallout, or /FreeTextTypeWriter",
+        "RD": "optional rectangle differences [left bottom right top] insetting text box inside /Rect",
+        "LE": "optional line ending style for callout knee"
+      },
+      "viewer_relevance": "when /AP is absent, viewers lay out /Contents (or /RC) inside /Rect inset by /RD using /DA and /Q",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.6 Free Text Annotations, Table 174" },
+        { "spec": "corpus", "ref": "d16-annotation-subtypes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.lineAndEndings",
+      "kind": "attributes",
+      "subject": "Line annotation (/Subtype /Line)",
+      "value": {
+        "L": "required 4-number array [x1 y1 x2 y2] in default user space",
+        "LE": "two-element array of line ending names: /Square, /Circle, /Diamond, /OpenArrow, /ClosedArrow, /None (default), /Butt, /ROpenArrow, /RClosedArrow, /Slash",
+        "IC": "optional interior colour for closed endings",
+        "leader_lines": "/LL (leader line length), /LLE (leader extension), /LLO (leader offset)",
+        "caption": "/Cap boolean (show /Contents as caption), /CP (/Inline or /Top), /CO [dx dy] caption offset"
+      },
+      "viewer_relevance": "engineering dimension lines rely on /LL, /LLE, and /Cap to render measurement callouts accurately",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.7 Line Annotations, Tables 175–176" },
+        { "spec": "corpus", "ref": "d16-annotation-subtypes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.squareAndCircle",
+      "kind": "attributes",
+      "subject": "Square and Circle annotations",
+      "value": {
+        "subtypes": ["/Square", "/Circle"],
+        "BS": "border style dictionary (/W width, /S style: /S solid, /D dashed, /B beveled, /I inset, /U underline, /D dash array)",
+        "BE": "border effect dictionary (/S /C cloudy with /I intensity 0..2, or /S /S none)",
+        "IC": "interior fill colour array (0 transparent, 1 gray, 3 RGB, 4 CMYK)",
+        "RD": "inset rectangle differences between outer /Rect (which includes cloudy border) and inner shape"
+      },
+      "viewer_relevance": "when /BE /S is /C, /Rect is expanded to encompass the cloud arcs while /RD marks the logical rectangle",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.8 Square and Circle Annotations, Table 177" },
+        { "spec": "corpus", "ref": "d16-annotation-subtypes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.polygonAndPolyLine",
+      "kind": "attributes",
+      "subject": "Polygon and PolyLine annotations",
+      "value": {
+        "Vertices": "required flat array [x1 y1 x2 y2 ...] of vertex coordinates in user space",
+        "Polygon_specific": "implicitly closes last vertex to first; supports /IC interior fill and /BE cloudy border",
+        "PolyLine_specific": "open path; supports /LE [startEnd, finishEnd] line endings",
+        "IT": "intent: /PolygonCloud, /PolyLineDimension, or /PolygonDimension"
+      },
+      "viewer_relevance": "viewers should prefer the pre-rendered /AP /N stream when present and fall back to stroking /Vertices",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.9 Polygon and Polyline Annotations, Table 178" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.ink",
+      "kind": "attributes",
+      "subject": "Ink annotation (/Subtype /Ink)",
+      "value": {
+        "InkList": "required array of stroke arrays, each containing alternating x, y coordinates [x1 y1 x2 y2 ...]",
+        "BS": "optional border style dictionary controlling stroke width and dash pattern"
+      },
+      "viewer_relevance": "freehand stylus notes and handwritten signatures store multiple disconnected strokes in /InkList",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.13 Ink Annotations, Table 182" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.stamp",
+      "kind": "attributes",
+      "subject": "Stamp annotation (/Subtype /Stamp)",
+      "value": {
+        "Name": "standard stamp name (default /Draft): /Approved, /Experimental, /NotApproved, /AsIs, /Expired, /NotForPublicRelease, /Confidential, /Final, /Sold, /Departmental, /ForComment, /TopSecret, /Draft, /ForPublicRelease",
+        "AP_priority": "custom rubber stamps always embed their artwork in /AP /N; /Name is only a fallback label"
+      },
+      "viewer_relevance": "stamps without /AP render a synthesized badge for standard /Name values",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.12 Rubber Stamp Annotations, Table 181" },
+        { "spec": "corpus", "ref": "d16-annotation-subtypes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.popupAndReplies",
+      "kind": "attributes",
+      "subject": "Popup annotations and /IRT reply threads",
+      "value": {
+        "Popup_keys": "/Parent indirect reference to owning markup annotation, /Open boolean (initially open or closed)",
+        "reply_keys": "/IRT (in reply to) indirect reference to parent markup annotation; /RT (/R reply default, or /Group grouped annotations)",
+        "State_StateModel": "review status annotations set /StateModel (/Marked or /Review) and /State (/Accepted, /Rejected, /Cancelled, /Completed, /None)"
+      },
+      "viewer_relevance": "comment panels reconstruct threaded discussions by grouping annotations sharing /IRT links and associating each markup annotation with its /Popup",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.2 Markup Annotations, §12.5.6.14 Pop-up Annotations, Tables 170 & 183" },
+        { "spec": "corpus", "ref": "alloy-pdf-dangling-popup" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.caret",
+      "kind": "attributes",
+      "subject": "Caret annotation (/Subtype /Caret)",
+      "value": {
+        "RD": "optional rectangle differences describing inset caret bounds",
+        "Sy": "symbol name: /P (paragraph insertion symbol) or /None (default plain caret)"
+      },
+      "viewer_relevance": "marks editorial text insertion points in copy-edited PDFs",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.11 Caret Annotations, Table 180" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.fileAttachment",
+      "kind": "attributes",
+      "subject": "FileAttachment annotation (/Subtype /FileAttachment)",
+      "value": {
+        "FS": "required file specification dictionary pointing to an embedded file stream (/EF /F or /UF)",
+        "Name": "icon name: /Graph, /PushPin (default), /Paperclip, or /Tag"
+      },
+      "viewer_relevance": "viewers should sanitize embedded filenames and prompt before opening executable attachments",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.15 File Attachment Annotations, Table 184" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.redactPdf20",
+      "kind": "attributes",
+      "subject": "Redact annotation (/Subtype /Redact, PDF 2.0)",
+      "value": {
+        "QuadPoints": "optional array of 8 * N coordinates specifying regions queued for redaction (falls back to /Rect)",
+        "IC": "interior fill colour applied after redaction is finalized (default black)",
+        "OverlayText_Repeat": "/OverlayText string drawn over redacted area; /Repeat boolean repeats text to fill region; /DA and /Q style overlay text",
+        "RO": "optional Form XObject stream used as redaction overlay appearance"
+      },
+      "viewer_relevance": "a /Redact annotation only marks an area pending redaction — underlying page content is still present until a redaction tool physically removes it",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.5.6.23 Redaction annotations, Table 195" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.borderVsBsAndAs",
+      "kind": "behavior",
+      "subject": "/Border vs /BS and /AP /AS selection",
+      "value": {
+        "BS_overrides_Border": "when both legacy /Border [hRad vRad width (dash)] and /BS dictionary exist, /BS takes precedence",
+        "AP_state_lookup": "if /AP /N is a subdictionary rather than a direct stream, the viewer looks up the key matching the annotation's /AS (appearance state) name"
+      },
+      "viewer_relevance": "checkboxes, radio buttons, and multi-state stamps store separate Form XObjects under /AP /N keyed by /AS",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.2 Annotation Dictionaries, §12.5.5 Appearance Streams" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.annot.watermarkAndLinkHighlight",
+      "kind": "attributes",
+      "subject": "Watermark /FixedPrint and Link /H highlight mode",
+      "value": {
+        "Watermark_FixedPrint": "/FixedPrint dictionary (/Type /FixedPrint, /Matrix, /H horiz translation 0..1, /V vert translation 0..1) locks watermark size and position independent of page scaling",
+        "Link_H": "/H highlight mode on /Link annotations: /N (none), /I (invert, default), /O (outline), /P (push)",
+        "Link_QuadPoints": "optional /QuadPoints array enables non-rectangular or multi-line link hit regions"
+      },
+      "viewer_relevance": "supporting /Link /QuadPoints prevents wrapped multi-line hyperlinks from creating oversized rectangular hit targets",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.5 Link Annotations, §12.5.6.22 Watermark Annotations" },
+        { "spec": "corpus", "ref": "d16-annotation-subtypes" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

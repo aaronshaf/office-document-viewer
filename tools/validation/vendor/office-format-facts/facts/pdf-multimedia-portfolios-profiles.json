@@ -1,0 +1,212 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-multimedia-portfolios-profiles",
+  "facts": [
+    {
+      "id": "pdf.media.richMediaPdf20",
+      "kind": "attributes",
+      "subject": "RichMedia annotation (PDF 2.0)",
+      "value": {
+        "Subtype": "/RichMedia",
+        "RichMediaContent": "required dictionary with /Assets name tree and /Configurations array of /RichMediaConfiguration entries",
+        "RichMediaSettings": "optional dictionary with /Activation (/Condition /PO|/PV|/XA, /Presentation) and /Deactivation",
+        "fallback_AP": "normal appearance stream /AP /N renders static poster frame in viewers without multimedia playback"
+      },
+      "viewer_relevance": "viewers that do not run active media render /AP /N cleanly as a static poster image",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§13.7 RichMedia annotations" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.media.screenAndRenditions",
+      "kind": "attributes",
+      "subject": "Screen annotation and Rendition objects",
+      "value": {
+        "Subtype": "/Screen",
+        "Rendition_S": ["/MR (media rendition)", "/SR (selector rendition choosing among child renditions by /C media criteria)"],
+        "MediaClip_S": ["/MCD (media clip data referencing file spec or URL + MIME /CT)", "/MCS (media clip section with /B begin and /E end times)"],
+        "MediaPlayParams": "/MH (must honor) vs /BE (best effort) subdictionaries control volume, repeat, and player controls"
+      },
+      "viewer_relevance": "if a /MH requirement cannot be met, the rendition is deemed non-viable and the viewer falls back to the next candidate or static /AP",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§13.2 Multimedia, Tables 268–279" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.media.soundMovieDeprecation",
+      "kind": "behavior",
+      "subject": "Sound and Movie annotations deprecation in PDF 2.0",
+      "value": "ISO 32000-2 deprecates /Sound and /Movie annotations and Sound/Movie actions in favor of /RichMedia and /Screen renditions; legacy readers still encounter them in PDF 1.7 files",
+      "viewer_relevance": "static viewers render the annotation /AP stream and ignore deprecated legacy audio/video codecs",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§13.3 Sounds, §13.4 Movies" },
+        { "spec": "ISO-32000-2", "ref": "§13.3 Sounds, §13.4 Movies" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.media.3dAnnotations",
+      "kind": "attributes",
+      "subject": "3D annotations (/Subtype /3D)",
+      "value": {
+        "3DD": "required 3D stream (/Subtype /U3D or /PRC in PDF 2.0) or 3D reference dictionary",
+        "3DV": "default initial 3D view dictionary (/C2W camera-to-world matrix, /P projection, /LS lighting, /RM render mode)",
+        "3DA": "activation dictionary (/A /PO|/PV|/XA, /D deactivation, /AIS /I|/L)",
+        "AP_poster": "normal appearance stream /AP /N provides the 2D raster/vector fallback when 3D is inactive or unsupported"
+      },
+      "viewer_relevance": "even without a 3D engine, rendering /AP /N preserves the document's intended visual layout",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§13.6 3D Artwork, Tables 298–304" },
+        { "spec": "ISO-32000-2", "ref": "§13.6 3D Artwork" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.portfolio.collectionDict",
+      "kind": "attributes",
+      "subject": "PDF portfolio /Collection dictionary",
+      "value": {
+        "catalog_Collection": "dictionary on catalog configuring presentation of /Names /EmbeddedFiles",
+        "keys": {
+          "Schema": "dictionary of /CollectionField definitions (/Subtype /S string, /D date, /N number, /F filename, /Desc, /ModDate, /CreationDate, /Size)",
+          "D": "key in /EmbeddedFiles name tree naming the initial document to display",
+          "View": "/D (details, default), /T (tile), /H (initially hidden), /C (custom navigator)",
+          "Sort": "/S field name(s) and /A ascending boolean(s)"
+        }
+      },
+      "viewer_relevance": "when /Collection is present, the cover page is often a stub notice while the actual payload documents live in /Names /EmbeddedFiles",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.3.5 Collections, Tables 155–158" },
+        { "spec": "corpus", "ref": "d15-multimedia-portfolios-profiles" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.interchange.webCaptureAndPagePiece",
+      "kind": "attributes",
+      "subject": "Web Capture (/SpiderInfo) and Page-Piece (/PieceInfo)",
+      "value": {
+        "SpiderInfo": "catalog dictionary recording web-captured content sets (/V version, /C content set array); deprecated in PDF 2.0",
+        "PieceInfo": "catalog, page, or Form XObject dictionary mapping private application names to /LastModified + /Private data",
+        "ProcSet": "resource /ProcSet array (/PDF, /Text, /ImageB, /ImageC, /ImageI) is obsolete since PDF 1.4 and ignored by modern viewers"
+      },
+      "viewer_relevance": "viewers must ignore /PieceInfo private payloads and obsolete /ProcSet entries during rendering",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.2 Procedure Sets, §14.5 Page-Piece Dictionaries, §14.10 Web Capture" },
+        { "spec": "ISO-32000-2", "ref": "§14.2 Procedure sets, §14.5 Page-piece dictionaries" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.interchange.fileIdentifiers",
+      "kind": "packaging",
+      "subject": "trailer /ID file identifiers",
+      "value": {
+        "structure": "two-element array [permanent_id, changing_id] of byte strings",
+        "permanent_id": "first element stays fixed across incremental updates of the same document",
+        "changing_id": "second element changes whenever the file is modified",
+        "required_when": "required when /Encrypt is present in PDF 1.7 and required for all PDF 2.0 files"
+      },
+      "viewer_relevance": "encryption key derivation (V=1..4) hashes /ID[0] directly; missing or mismatched /ID breaks password validation",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.4 File Identifiers" },
+        { "spec": "ISO-32000-2", "ref": "§14.4 File identifiers" },
+        { "spec": "corpus", "ref": "d15-multimedia-portfolios-profiles" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.profile.pdfaCoreInvariants",
+      "kind": "invariant",
+      "subject": "PDF/A archival subset constraints (ISO 19005)",
+      "value": {
+        "fonts": "all fonts used for rendering (except invisible mode 3 in some levels) must be embedded",
+        "color": "device colour spaces require a matching /OutputIntents (/S /GTS_PDFA1) ICC profile or device-independent spaces",
+        "security": "encryption (/Encrypt) is forbidden",
+        "active_content": "JavaScript, Launch, Sound, and Movie actions are forbidden",
+        "metadata": "XMP /Metadata stream must declare pdfaid:part (1..4) and pdfaid:conformance (A, B, U, or E/F in PDF/A-4)"
+      },
+      "viewer_relevance": "PDF/A files are self-contained and deterministic, making them the gold standard for consistent cross-platform rendering",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.3.2 Metadata Streams, §14.11.5 Output Intents" },
+        { "spec": "corpus", "ref": "d15-multimedia-portfolios-profiles" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.profile.pdfuaCoreInvariants",
+      "kind": "invariant",
+      "subject": "PDF/UA accessibility subset constraints (ISO 14289)",
+      "value": {
+        "tagged": "catalog must set /MarkInfo << /Marked true >> and carry a complete /StructTreeRoot",
+        "lang_and_title": "catalog /Lang must be set and /ViewerPreferences /DisplayDocTitle must be true with a non-empty dc:title in XMP",
+        "artifacts": "all non-structural pagination/decoration content must be marked as /Artifact",
+        "alt_text": "every /Figure and non-text formula/link requires /Alt or /ActualText, and all glyphs must map to Unicode"
+      },
+      "viewer_relevance": "screen readers and accessible viewers rely on /StructTreeRoot reading order, /Lang, and /Alt rather than visual coordinate sorting",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8 Tagged PDF, §14.9 Accessibility Support" },
+        { "spec": "ISO-32000-2", "ref": "§14.8 Tagged PDF, §14.9 Accessibility support" },
+        { "spec": "corpus", "ref": "d15-multimedia-portfolios-profiles" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.profile.pdfxCoreInvariants",
+      "kind": "invariant",
+      "subject": "PDF/X print-exchange subset constraints (ISO 15930)",
+      "value": {
+        "output_intent": "required /OutputIntents entry with /S /GTS_PDFX and /OutputConditionIdentifier (plus /DestOutputProfile for custom profiles)",
+        "boxes": "every page must define /MediaBox and either /TrimBox or /ArtBox (not both)",
+        "fonts_and_encryption": "all fonts embedded; encryption forbidden; /Trapped key set in /Info (or XMP in PDF/X-6)",
+        "transparency": "forbidden in PDF/X-1a and PDF/X-3; permitted in PDF/X-4 and PDF/X-6"
+      },
+      "viewer_relevance": "print-accurate viewers crop to /TrimBox and simulate CMYK output via the /GTS_PDFX ICC profile",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.11.2 Page Boundaries, §14.11.5 Output Intents" },
+        { "spec": "corpus", "ref": "d15-multimedia-portfolios-profiles" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.interchange.requirementsDict",
+      "kind": "attributes",
+      "subject": "catalog /Requirements dictionary",
+      "value": {
+        "S": "requirement type name (e.g. /EnableJavaScripts, /OCInteract, /Multimedia, /RichMedia, /3DMarkup)",
+        "RH": "optional array of requirement handler dictionaries specifying viewer capabilities"
+      },
+      "viewer_relevance": "allows viewers to warn users up front when a PDF depends on unsupported features such as 3D or JavaScript",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.10 Document Requirements, Tables 264–265" },
+        { "spec": "ISO-32000-2", "ref": "§12.11 Document requirements" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.interchange.legalAttestationAndPermissions",
+      "kind": "attributes",
+      "subject": "catalog /Legal dictionary",
+      "value": "optional dictionary enumerating potentially dynamic content counts (/JavaScriptActions, /LaunchActions, /URIActions, /MovieActions, /SoundActions, /HideAnnotationActions, /GoToRemoteActions, /AlternateImages, /ExternalStreams, /TrueTypeFonts, /ExternalRefXobjects, /ExternalOPIdicts, /NonEmbeddedFonts, /DevDepGS_OP, /DevDepGS_HT, /DevDepGS_TR, /DevDepGS_UCR, /DevDepGS_BG, /DevDepGS_FL, /Annotations, /OptionalContent) plus /Attestation string",
+      "viewer_relevance": "used in legal/signature review workflows to disclose dynamic elements that could alter appearance across viewers",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.8.5 Legal Content Attestations, Table 259" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.profile.pdf20CatalogMetadataDelta",
+      "kind": "behavior",
+      "subject": "PDF 2.0 /Info deprecation and XMP primacy",
+      "value": "ISO 32000-2 deprecates almost all trailer /Info dictionary entries (keeping only /CreationDate and /ModDate for legacy compatibility) in favor of the catalog /Metadata XMP stream",
+      "viewer_relevance": "when both /Info and XMP /Metadata exist, PDF 2.0 viewers treat XMP as authoritative for Title, Author, Subject, and Keywords",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.3.3 Document information dictionary" },
+        { "spec": "corpus", "ref": "d15-multimedia-portfolios-profiles" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

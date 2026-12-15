@@ -1,0 +1,228 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-streams-filters-images",
+  "facts": [
+    {
+      "id": "pdf.stream.syntaxAndLength",
+      "kind": "packaging",
+      "subject": ["stream", "endstream", "/Length", "/F", "/DL"],
+      "value": {
+        "indirect_only": "streams must be indirect objects; stream dictionaries are direct",
+        "eol_after_stream": "single LF (0x0A) or CR+LF (0x0D 0x0A) is mandatory immediately after the stream keyword; a standalone CR is prohibited",
+        "length_rule": "exact /Length encoded byte count (direct or indirect integer) precedes optional EOL and endstream",
+        "pdf_2_0_dl_and_external": "PDF 2.0 adds optional non-binding /DL decoded byte length hint; external file references (/F, /FFilter, /FDecodeParms) must be blocked from arbitrary filesystem or network reads by default"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.3.8.1 General, §7.3.8.2 Stream Extent" },
+        { "spec": "ISO-32000-2", "ref": "§7.3.8.1–7.3.8.2 Stream objects" },
+        { "spec": "corpus", "ref": "d07-streams-filters-images" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.stream.filterPipeline",
+      "kind": "behavior",
+      "subject": ["/Filter", "/DecodeParms"],
+      "value": {
+        "pipeline_order": "/Filter accepts one name or an ordered array [f0 .. fn-1] applied left-to-right during decoding (f0 consumes raw bytes first)",
+        "decode_parms_pairing": "/DecodeParms accepts a dictionary, null, or a parallel array matching /Filter length",
+        "standard_filters": ["/ASCIIHexDecode", "/ASCII85Decode", "/LZWDecode", "/FlateDecode", "/RunLengthDecode", "/CCITTFaxDecode", "/JBIG2Decode", "/DCTDecode", "/JPXDecode", "/Crypt"]
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.3.8.2 Table 5, §7.4.1 General" },
+        { "spec": "ISO-32000-2", "ref": "§7.3.8.2, §7.4.1 Filters" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.stream.asciiAndRunLength",
+      "kind": "behavior",
+      "subject": ["/ASCIIHexDecode", "/ASCII85Decode", "/RunLengthDecode"],
+      "value": {
+        "ASCIIHexDecode": "skips whitespace, decodes hex pairs up to '>' EOD, pads a final odd hex digit with trailing 0",
+        "ASCII85Decode": "decodes 5 base-85 digits ('!'..'u', ASCII 33..117) into 4 big-endian bytes; 'z' emits four 0x00 bytes; '~>' terminates; trailing k in 2..4 digits pad with 'u' and emit k - 1 bytes",
+        "RunLengthDecode": "byte b in 0..127 copies b + 1 literal bytes; b in 129..255 repeats next byte (257 - b) times; b == 128 signals EOD"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.2 ASCIIHexDecode, §7.4.3 ASCII85Decode, §7.4.5 RunLengthDecode" },
+        { "spec": "ISO-32000-2", "ref": "§7.4.2, §7.4.3, §7.4.5" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.stream.flateAndLzw",
+      "kind": "default",
+      "subject": ["/FlateDecode", "/LZWDecode", "/EarlyChange"],
+      "value": {
+        "FlateDecode": "RFC 1951 DEFLATE wrapped in RFC 1950 zlib stream with Adler-32 checksum",
+        "LZWDecode": "MSB-first variable codes (9..12 bits, clear 256, EOD 257); /EarlyChange default 1 widens code size one entry early, 0 defers",
+        "shared_parms_defaults": { "Predictor": 1, "Colors": 1, "BitsPerComponent": 8, "Columns": 1 },
+        "safety_bounds": "viewers enforce decoded output byte limits and expansion-ratio caps against decompression bombs"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.4.1–7.4.4.3 LZWDecode and FlateDecode Filters" },
+        { "spec": "ISO-32000-2", "ref": "§7.4.4.1–7.4.4.3" },
+        { "spec": "corpus", "ref": "d07-streams-filters-images" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.stream.predictors",
+      "kind": "behavior",
+      "subject": ["/Predictor", "TIFF Predictor 2", "PNG Predictors 10..15"],
+      "value": {
+        "codes": {
+          "1": "identity (default, no post-prediction)",
+          "2": "TIFF Predictor 2 horizontal component-wise modulo subtraction per scanline (no row tag byte)",
+          "10_to_15": "PNG predictors: 10=None, 11=Sub, 12=Up, 13=Average, 14=Paeth, 15=Optimum (all decode identically)"
+        },
+        "png_decoder_rule": "any /Predictor >= 10 consumes (1 + ceil(Columns * Colors * BitsPerComponent / 8)) bytes per row, dispatching on the leading per-row tag byte (0=None, 1=Sub, 2=Up, 3=Average floor((left+up)/2), 4=Paeth) using bpp = ceil(Colors * BitsPerComponent / 8) and a zeroed prior row above row 0"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.4.4 LZW and Flate Predictor Functions" },
+        { "spec": "ISO-32000-2", "ref": "§7.4.4.4 LZW and Flate predictor functions" },
+        { "spec": "corpus", "ref": "d07-streams-filters-images" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.stream.bilevelFilters",
+      "kind": "default",
+      "subject": ["/CCITTFaxDecode", "/JBIG2Decode", "/JBIG2Globals"],
+      "value": {
+        "CCITTFaxDecode_defaults": {
+          "K": 0,
+          "EndOfLine": false,
+          "EncodedByteAlign": false,
+          "Columns": 1728,
+          "Rows": 0,
+          "EndOfBlock": true,
+          "BlackIs1": false,
+          "DamagedRowsBeforeError": 0
+        },
+        "K_modes": "K == 0 Group 3 1D; K < 0 pure Group 4 2D; K > 0 mixed Group 3 1D/2D",
+        "BlackIs1_rule": "false treats 0 as black and 1 as white prior to image /Decode mapping",
+        "JBIG2Decode": "decodes embedded 1-bpp JBIG2 segments without file headers or page-association bytes, prepending /DecodeParms /JBIG2Globals shared symbol dictionaries when present"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.6 CCITTFaxDecode Filter, §7.4.7 JBIG2Decode Filter" },
+        { "spec": "ISO-32000-2", "ref": "§7.4.6–7.4.7" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.stream.dctAndJpxFilters",
+      "kind": "behavior",
+      "subject": ["/DCTDecode", "/ColorTransform", "/JPXDecode", "/SMaskInData"],
+      "value": {
+        "DCTDecode_ColorTransform": "default 1 applies YUV->RGB for 3-channel JPEG and 0 leaves 4-channel CMYK untransformed unless overridden by Adobe APP14 marker (inverted YCCK->CMYK)",
+        "JPXDecode_metadata": "image /BitsPerComponent and /ColorSpace may be omitted when supplied inside JPEG 2000 codestream; explicit PDF /ColorSpace overrides JPX colour metadata; /Decode is ignored",
+        "SMaskInData": "0 (default) ignores embedded JPX alpha; 1 uses unpremultiplied JPX alpha; 2 uses premultiplied JPX alpha with /Matte; nonzero values forbid a separate /SMask dictionary"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.8 DCTDecode Filter, §7.4.9 JPXDecode Filter, §8.9.5.1 Image Dictionaries" },
+        { "spec": "ISO-32000-2", "ref": "§7.4.8, §7.4.9, §8.9.5.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.stream.imageXObjectDict",
+      "kind": "attributes",
+      "subject": ["/Subtype /Image", "/Width", "/Height", "/BitsPerComponent", "/Interpolate", "Do"],
+      "value": {
+        "unit_square_mapping": "Do maps an Image XObject onto [0, 1] x [0, 1] in user space (transformed by CTM) with sample (0, 0) at top-left (0, 1)",
+        "required_keys": ["/Width", "/Height", "/ColorSpace (unless /ImageMask true or /JPXDecode)", "/BitsPerComponent (unless /JPXDecode)"],
+        "valid_bpc": [1, 2, 4, 8, 16],
+        "Interpolate_default": false,
+        "row_packing": "samples pack MSB-first within bytes and each scanline pads out to a byte boundary; /Pattern is disallowed as /ColorSpace"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.9.3 Sample Representation, §8.9.4 Image Coordinate System, §8.9.5.1 Image Dictionaries" },
+        { "spec": "ISO-32000-2", "ref": "§8.9.3–8.9.5.1" },
+        { "spec": "corpus", "ref": "d07-streams-filters-images" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.stream.imageDecodeArray",
+      "kind": "default",
+      "subject": ["/Decode"],
+      "value": {
+        "linear_formula": "Dmin + s * (Dmax - Dmin) / (2^b - 1) over integer sample s in [0, 2^b - 1]",
+        "defaults_by_space": {
+          "Device_Cal_ICCBased_Sep_DeviceN": "[0.0 1.0] per channel",
+          "Indexed": "[0 (2^b - 1)]",
+          "Lab": "[0 100 amin amax bmin bmax]",
+          "ImageMask": "[0 1] where 0 paints active nonstroking colour and 1 leaves backdrop untouched ([1 0] inverts)"
+        }
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.9.5.1 Table 89, §8.9.5.2 Decode Arrays" },
+        { "spec": "ISO-32000-2", "ref": "§8.9.5.1–8.9.5.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.stream.imageMasking",
+      "kind": "behavior",
+      "subject": ["/ImageMask", "/Mask", "/SMask", "/Matte"],
+      "value": {
+        "stencil_ImageMask": "/ImageMask true requires /BitsPerComponent 1, forbids /ColorSpace, and paints with active nonstroking colour",
+        "hard_Mask": "either a subsidiary /ImageMask true stream or a 2*n integer colour-key range [min0 max0 ...] matched against raw pre-/Decode samples",
+        "soft_SMask": "subsidiary /DeviceGray Image XObject supplying continuous alpha with optional /Matte pre-multiplied backdrop colour in parent space; /SMask or nonzero /SMaskInData overrides /Mask"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.9.6 Masked Images, §11.6.5.3 Soft-Mask Images" },
+        { "spec": "ISO-32000-2", "ref": "§8.9.6, §11.6.5.3" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.stream.inlineImagesAndPdf20",
+      "kind": "behavior",
+      "subject": ["BI", "ID", "EI", "/L", "/Length"],
+      "value": {
+        "syntax": "BI <key-value pairs> ID <one whitespace byte> <encoded image bytes> EI",
+        "abbreviations": "keys /BPC, /CS, /D, /DP, /F, /H, /IM, /I, /W; spaces /G, /RGB, /CMYK, /I; filters /AHx, /A85, /LZW, /Fl, /RL, /CCF, /DCT; named /CS resolves via /Resources /ColorSpace",
+        "pdf_2_0_delta": "PDF 1.7 lacked an explicit byte count (assuming ~4 KB max and heuristic EI scanning), while PDF 2.0 adds /L (and /Length) for deterministic inline byte framing past embedded EI sequences"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.9.7 Inline Images" },
+        { "spec": "ISO-32000-2", "ref": "§8.9.7 Inline images" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.stream.formXObjects",
+      "kind": "attributes",
+      "subject": ["/Subtype /Form", "/FormType", "/BBox", "/Matrix", "/Resources"],
+      "value": {
+        "FormType_default": 1,
+        "required_BBox": "clip rectangle in form space applied before painting form contents",
+        "Matrix_default": "[1 0 0 1 0 0] composed with current CTM on Do within implicit q/Q state save/restore",
+        "pdf_2_0_delta": "PDF 2.0 requires explicit /Resources on every Form XObject (deprecating implicit parent page resource inheritance) and bans cyclic Do nesting"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.10.1–8.10.2 Form XObjects" },
+        { "spec": "ISO-32000-2", "ref": "§8.10.1–8.10.2 Form XObjects" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.stream.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "advance past stream + single LF or CR+LF, read exact /Length bytes, and block external /F stream fetches by default",
+        "execute /Filter arrays left-to-right under decompression quotas and decode leading per-row PNG tags whenever /Predictor >= 10",
+        "map /Subtype /Image over [0, 1]^2 top-down with byte-padded MSB-first rows, giving /SMask precedence over /Mask",
+        "honor PDF 2.0 /L (/Length) on inline BI..ID..EI images and guard Form XObject Do execution against cycles"
+      ],
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.3.8, §7.4, §8.9, §8.10" },
+        { "spec": "ISO-32000-2", "ref": "§7.3.8, §7.4, §8.9, §8.10" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

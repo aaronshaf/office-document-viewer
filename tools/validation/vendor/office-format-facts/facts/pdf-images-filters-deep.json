@@ -1,0 +1,227 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-images-filters-deep",
+  "facts": [
+    {
+      "id": "pdf.filter.ccittDecodeParms",
+      "kind": "attributes",
+      "subject": "CCITTFaxDecode /DecodeParms",
+      "value": {
+        "K": "<0 pure 2-D Group 4, 0 pure 1-D Group 3 (default), >0 mixed 1-D/2-D Group 3",
+        "Columns": "pixels per row (default 1728)",
+        "Rows": "scanlines (default 0 = read until RTC/end of stream)",
+        "EndOfLine": "expect EOL bit pattern before each row (default false)",
+        "EncodedByteAlign": "rows padded to byte boundary (default false)",
+        "EndOfBlock": "expect RTC/EOFB end-of-block code (default true)",
+        "BlackIs1": "true means 1-bits are black (default false: 1-bits are white, 0-bits are black)",
+        "DamagedRowsBeforeError": "tolerated damaged scanlines (default 0)"
+      },
+      "viewer_relevance": "scanned monochrome documents invert black and white if /BlackIs1 (default false) is misapplied",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.6 CCITTFaxDecode Filter, Table 11" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.filter.jbig2DecodeParms",
+      "kind": "attributes",
+      "subject": "JBIG2Decode /DecodeParms",
+      "value": {
+        "JBIG2Globals": "optional indirect stream holding shared JBIG2 symbol dictionary segments referenced by one or more page image streams",
+        "embedding_format": "PDF strips JBIG2 file headers and end-of-file segments (raw segment organization without file header)"
+      },
+      "viewer_relevance": "decoders must feed /JBIG2Globals segments into the decoder state before the image stream's page segments",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.7 JBIG2Decode Filter, Table 12" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.filter.dctColorTransform",
+      "kind": "behavior",
+      "subject": "DCTDecode /ColorTransform and Adobe APP14 marker",
+      "value": {
+        "default": "1 (YCbCr->RGB or YCCK->CMYK transform) for 3-component images; 0 (no transform) for 1- or 4-component images",
+        "app14_precedence": "an Adobe APP14 marker inside the JPEG bitstream overrides /DecodeParms /ColorTransform",
+        "cmyk_inversion": "Adobe-generated 4-component CMYK/YCCK JPEGs commonly store inverted samples requiring /Decode [1 0 1 0 1 0 1 0]"
+      },
+      "viewer_relevance": "ignoring APP14 or /Decode inversion turns CMYK JPEG photos into photographic negatives",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.8 DCTDecode Filter, Table 13" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.filter.jpxColorSpaceAndSMaskInData",
+      "kind": "behavior",
+      "subject": "JPXDecode colour space and /SMaskInData",
+      "value": {
+        "optional_ColorSpace": "if /ColorSpace is omitted on a JPXDecode image XObject, the colour space is taken from the JPEG 2000 colr box (Enumerated or Restricted ICC)",
+        "SMaskInData": "0 ignore JPX opacity channels (default), 1 use opacity channel as soft mask, 2 use pre-blended opacity channel (requiring un-matting)"
+      },
+      "viewer_relevance": "JPXDecode is the only PDF image filter where /ColorSpace may be omitted on non-mask Image XObjects",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.9 JPXDecode Filter, §8.9.5.1 Table 89" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.filter.lzwEarlyChange",
+      "kind": "attributes",
+      "subject": "LZWDecode /EarlyChange parameter",
+      "value": {
+        "EarlyChange": "1 (default) increases code bit width one code early (PostScript/PDF convention); 0 increases code width on table overflow (GIF/TIFF convention)",
+        "predictor_params": "shares /Predictor, /Colors, /BitsPerComponent, and /Columns with FlateDecode"
+      },
+      "viewer_relevance": "using GIF-style EarlyChange=0 on standard PDF LZW streams corrupts output after code 511",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.4.2 Details of LZW Encoding, Table 8" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.filter.flatePredictors",
+      "kind": "value-space",
+      "subject": "FlateDecode / LZWDecode /Predictor values",
+      "value": {
+        "1": "no prediction (default)",
+        "2": "TIFF Predictor 2 horizontal differencing",
+        "10": "PNG None (1-byte filter tag per row)",
+        "11": "PNG Sub",
+        "12": "PNG Up",
+        "13": "PNG Average",
+        "14": "PNG Paeth",
+        "15": "PNG Optimum (each row carries its own 0..4 filter byte; values 10..15 all decode per-row filter tags identically)"
+      },
+      "viewer_relevance": "cross-reference streams (/Type /XRef) routinely use /Predictor 12 (PNG Up) with /Columns equal to sum(/W)",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.4.4 LZW and Flate Predictor Functions, Table 10" },
+        { "spec": "corpus", "ref": "d18-images-filters-deep" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.filter.ascii85AndHexRules",
+      "kind": "behavior",
+      "subject": "ASCII85Decode and ASCIIHexDecode edge cases",
+      "value": {
+        "ASCII85": "base-85 encoding of 4 bytes into 5 ASCII chars ('!'.. 'u'); 'z' expands to 4 zero bytes (invalid mid-group); EOD is '~>'; final group of n (2..4) chars is padded with 'u' and emits n-1 bytes",
+        "ASCIIHex": "whitespace ignored; EOD is '>'; odd trailing hex digit is right-padded with 0"
+      },
+      "viewer_relevance": "ASCII85 streams in PostScript-derived PDFs frequently use 'z' shorthand and whitespace line breaks",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.2 ASCIIHexDecode Filter, §7.4.3 ASCII85Decode Filter" },
+        { "spec": "corpus", "ref": "d18-images-filters-deep" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.image.defaultDecodeArrays",
+      "kind": "default",
+      "subject": "Image XObject default /Decode arrays by colour space",
+      "value": {
+        "DeviceGray_CalGray_Separation": "[0 1]",
+        "DeviceRGB_CalRGB": "[0 1 0 1 0 1]",
+        "DeviceCMYK": "[0 1 0 1 0 1 0 1]",
+        "Indexed": "[0 (2^BitsPerComponent - 1)]",
+        "Lab": "[0 100 a_min a_max b_min b_max]",
+        "ImageMask": "[0 1] (0 paints current fill colour, 1 is transparent; [1 0] inverts)"
+      },
+      "viewer_relevance": "sample values are linearly interpolated from [0, 2^bpc - 1] onto [D_min, D_max] before colour-space conversion",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.9.5.2 Decode Arrays, Table 90" },
+        { "spec": "corpus", "ref": "d18-images-filters-deep" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.image.maskingModes",
+      "kind": "behavior",
+      "subject": "PDF image masking modes",
+      "value": {
+        "ImageMask_stencil": "/ImageMask true with /BitsPerComponent 1 and no /ColorSpace; paints current non-stroking colour through unmasked pixels",
+        "Mask_colorKey": "/Mask [c0_min c0_max ... cn_min cn_max] masks out pixels whose raw component values fall inside all ranges",
+        "Mask_explicitStream": "/Mask <1-bit ImageMask stream> masks the parent image at potentially higher resolution",
+        "SMask_softMask": "/SMask <DeviceGray image stream> provides continuous per-pixel alpha transparency"
+      },
+      "viewer_relevance": "stencil masks inherit the active fill colour (including patterns), whereas /SMask composites smooth edges over arbitrary backdrops",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.9.6 Masked Images, §11.6.5.3 Soft-Mask Images" },
+        { "spec": "corpus", "ref": "d18-images-filters-deep" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.image.softMaskMatteFormula",
+      "kind": "behavior",
+      "subject": "Soft-mask /Matte un-matting formula",
+      "value": {
+        "formula": "c' = m + (c - m) / alpha (clamped to valid component range) when alpha > 0",
+        "purpose": "recovers original un-premultiplied source colour c' from an image already pre-blended against matte colour m"
+      },
+      "viewer_relevance": "ignoring /Matte on soft-masked images leaves visible white or dark halos around anti-aliased edges",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.6.5.3 Soft-Mask Images, Table 145" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.image.alternatesAndInterpolate",
+      "kind": "attributes",
+      "subject": "Image /Alternates and /Interpolate",
+      "value": {
+        "Alternates": "array of dictionaries ({ /Image ref, /DefaultForPrinting bool, /OC optional OCG }) offering alternate resolutions for screen vs print",
+        "Interpolate": "optional boolean (default false) requesting smooth resampling when scaled up"
+      },
+      "viewer_relevance": "print pipelines select the alternate with /DefaultForPrinting true while screen viewers render the base image",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.9.5.4 Alternate Images, Table 91" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.image.inlineAbbreviations",
+      "kind": "value-space",
+      "subject": "Inline image abbreviated keys and filter names (BI ... ID ... EI)",
+      "value": {
+        "keys": {
+          "BPC": "BitsPerComponent",
+          "CS": "ColorSpace (/G DeviceGray, /RGB DeviceRGB, /CMYK DeviceCMYK, /I Indexed)",
+          "D": "Decode",
+          "DP": "DecodeParms",
+          "F": "Filter",
+          "H": "Height",
+          "IM": "ImageMask",
+          "I": "Interpolate",
+          "W": "Width",
+          "L": "Length (PDF 2.0 optional byte length enabling exact EI scanning)"
+        },
+        "filters": { "AHx": "ASCIIHexDecode", "A85": "ASCII85Decode", "LZW": "LZWDecode", "Fl": "FlateDecode", "RL": "RunLengthDecode", "CCF": "CCITTFaxDecode", "DCT": "DCTDecode" }
+      },
+      "viewer_relevance": "finding EI inside compressed inline image bytes requires checking whitespace before/after EI or honoring PDF 2.0 /L",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.9.7 Inline Images, Tables 93–94" },
+        { "spec": "ISO-32000-2", "ref": "§8.9.7 Inline images" },
+        { "spec": "corpus", "ref": "d18-images-filters-deep" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.xobject.formRefAndOpi",
+      "kind": "attributes",
+      "subject": "Form XObject /Ref, /Group, /StructParents, and /OPI",
+      "value": {
+        "Ref": "reference XObject dictionary (/F external PDF file spec, /Page page index/label, /ID) with local stream as proxy fallback",
+        "Group": "transparency group dictionary (/S /Transparency, /CS, /I isolated, /K knockout)",
+        "StructParents": "integer key into /StructTreeRoot /ParentTree for tagged Form XObjects",
+        "OPI": "Open Prepress Interface proxy dictionary (deprecated in PDF 2.0)"
+      },
+      "viewer_relevance": "sandboxed viewers render the Form XObject's local proxy stream instead of fetching external /Ref files",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.10.2 Form Dictionaries, §8.10.4 Reference XObjects, Table 95" },
+        { "spec": "ISO-32000-2", "ref": "§8.10.2 Form dictionaries" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

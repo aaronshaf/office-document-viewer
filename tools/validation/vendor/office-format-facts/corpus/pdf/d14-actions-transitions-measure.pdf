@@ -1,0 +1,37 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /OpenAction << /Type /Action /S /Named /N /FirstPage >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Trans << /Type /Trans /S /Dissolve /D 1.5 >> /Dur 5 /VP [<< /Type /Viewport /BBox [0 0 612 792] /Name (Plan) /Measure << /Type /Measure /Subtype /RL /R (1 in = 10 ft) /X [<< /Type /NumberFormat /U (ft) /C 0.138889 /D 100 >>] /D [<< /Type /NumberFormat /U (ft) /C 0.138889 /D 100 >>] /A [<< /Type /NumberFormat /U (sq ft) /C 0.019290 /D 100 >>] >> >>] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 58 >>
+stream
+BT
+/F1 24 Tf
+72 720 Td
+(Actions Transitions Measure) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000120 00000 n 
+0000000177 00000 n 
+0000000655 00000 n 
+0000000763 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+833
+%%EOF

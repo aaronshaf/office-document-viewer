@@ -289,7 +289,7 @@ async function decode(
     }
     if (error instanceof DocumentParseError) {
       throw new FriendlyLoadError(
-        `"${name}" could not be opened. It is not a valid or supported Office document (${error.message}).`,
+        `"${name}" could not be opened. It is not a valid or supported document (${error.message}).`,
       );
     }
     throw new FriendlyLoadError(`"${name}" could not be opened. The file may be corrupt.`);

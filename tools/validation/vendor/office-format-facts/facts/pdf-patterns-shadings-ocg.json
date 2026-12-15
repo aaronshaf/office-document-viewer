@@ -1,0 +1,229 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-patterns-shadings-ocg",
+  "facts": [
+    {
+      "id": "pdf.pattern.tilingTypeAndPaint",
+      "kind": "attributes",
+      "subject": ["/PatternType 1", "/PaintType", "/TilingType"],
+      "value": {
+        "PatternType": "1 for a tiling pattern",
+        "PaintType": {"1": "colored; the cell content sets its own colours", "2": "uncolored; the cell content sets shapes only and a colour is supplied at use time"},
+        "TilingType": {"1": "constant spacing, cells may be drawn slightly distorted to keep spacing even", "2": "no distortion, cells drawn at their exact size", "3": "constant spacing with faster tiling, distortion allowed"}
+      },
+      "viewer_relevance": "uncolored patterns recolour with the surrounding fill or stroke, so a viewer that ignores PaintType draws the wrong colour; TilingType trades seam quality against speed",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.3 Tiling Patterns" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pattern.tilingCellGeometry",
+      "kind": "content-model",
+      "subject": ["/BBox", "/XStep", "/YStep", "/Matrix", "/Resources"],
+      "value": {
+        "BBox": "rectangle that clips one pattern cell in pattern space",
+        "XStep": "horizontal distance between cell origins; may be negative",
+        "YStep": "vertical distance between cell origins; may be negative",
+        "Matrix": "maps pattern space to the default coordinate space of the page; identity when absent",
+        "Resources": "resource dictionary for the cell content stream",
+        "content": "the stream is a content stream painted once per cell"
+      },
+      "viewer_relevance": "a step smaller than the bounding box makes neighbouring cells overlap, which viewers must composite in tile order; a missing Resources entry breaks any font or image the cell uses",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.3.1 General Properties of Tiling Patterns" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pattern.uncoloredColourSupply",
+      "kind": "behavior",
+      "subject": ["PaintType 2", "Pattern colour space", "base colour space"],
+      "value": "an uncolored tiling pattern's content stream must not set a colour; the colour components come from the Pattern colour space's underlying base colour space at the moment the pattern is selected",
+      "viewer_relevance": "a viewer that lets the cell stream set its own colour silently disagrees with the spec and paints the cell in the wrong colour when the same pattern is reused",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.3.3 Uncolored Tiling Patterns" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pattern.shadingPatternType2",
+      "kind": "content-model",
+      "subject": ["/PatternType 2", "/Shading", "/Matrix", "/ExtGState"],
+      "value": {
+        "PatternType": "2 for a shading pattern",
+        "Shading": "shading dictionary or stream, one of the seven types",
+        "Matrix": "maps pattern space to default page space",
+        "ExtGState": "optional graphics state parameter dictionary applied while the pattern paints"
+      },
+      "viewer_relevance": "the shading itself carries no painting bounds; the paint area comes from whatever path or clip the page draws with the pattern",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.4.3 Shading Patterns" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pattern.shadingTypes",
+      "kind": "value-space",
+      "subject": "/ShadingType",
+      "value": {
+        "1": "function-based; a two-dimensional function over a domain",
+        "2": "axial; colour varies along a line between two points",
+        "3": "radial; colour varies between two circles",
+        "4": "free-form Gouraud-shaded triangle mesh; vertices carry flags",
+        "5": "lattice-form Gouraud-shaded triangle mesh; vertices in rows",
+        "6": "Coons patch mesh; each patch has twelve boundary control points",
+        "7": "tensor-product patch mesh; each patch has sixteen control points"
+      },
+      "viewer_relevance": "types 4 to 7 are mesh shadings whose cost grows with vertex count, so a viewer may need a budget before it rasterises a dense mesh",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.4.5 Shading Types" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pattern.shadingCommonKeys",
+      "kind": "attributes",
+      "subject": "shading dictionary",
+      "value": {
+        "ShadingType": "integer 1 to 7",
+        "ColorSpace": "required; the colour space in which the shading is evaluated",
+        "Background": "optional colour used outside the shaded area when the shading is applied to a fill",
+        "BBox": "optional rectangle in shading space that clips the shading",
+        "AntiAlias": "boolean hint for anti-aliasing of thin shapes",
+        "Function": "required for types 1, 2 and 3; optional for mesh types where per-vertex colour components are absent"
+      },
+      "viewer_relevance": "a shading that omits ColorSpace has no defined colour, and a Function whose output count disagrees with ColorSpace components is a common cause of blank or wrong fills",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.4.3 Shading Dictionaries" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pattern.functionTypes",
+      "kind": "value-space",
+      "subject": "/FunctionType",
+      "value": {
+        "0": "sampled; a stream of samples with Size, BitsPerSample, Encode and Decode",
+        "2": "exponential interpolation; C0, C1 and N",
+        "3": "stitching; an array of sub-functions with Bounds and Encode",
+        "4": "PostScript calculator; a stream of operators in a restricted subset",
+        "common": "Domain is required for all types; Range is required for types 0 and 4 and optional for the others, and output values are clipped to Range when it is present"
+      },
+      "viewer_relevance": "a sampled function with too few samples for its Size reads past the end of its stream, and a calculator function outside the allowed operator set must be rejected rather than run",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.10 Functions" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pattern.formXObject",
+      "kind": "content-model",
+      "subject": ["/Subtype /Form", "/BBox", "/Matrix", "/Group", "/Ref"],
+      "value": {
+        "Subtype": "Form on a stream whose content is painted by the invoking Do operator",
+        "BBox": "required rectangle that clips the form in form space",
+        "Matrix": "optional, identity when absent",
+        "Resources": "resource dictionary for the form content",
+        "Group": "optional transparency group dictionary with S set to Transparency, optional CS, I (isolated) and K (knockout)",
+        "Ref": "optional reference dictionary that ties a form to an external page, used by reference XObjects"
+      },
+      "viewer_relevance": "a form with a transparency group is composited as one unit, so isolated and knockout flags change how its children blend with the page",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.10 Form XObjects" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.ocg.ocPropertiesStructure",
+      "kind": "content-model",
+      "subject": ["/OCProperties", "/OCGs", "/D", "/Configs"],
+      "value": {
+        "OCGs": "array of every optional content group in the document",
+        "D": "default configuration dictionary used when no other configuration is selected",
+        "Configs": "optional array of alternative configuration dictionaries"
+      },
+      "viewer_relevance": "a viewer builds its layer panel from OCGs and applies D; any group missing from OCGs is never toggled by the user even when referenced",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.11.4 Optional Content Properties" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.ocg.defaultConfigBaseState",
+      "kind": "attributes",
+      "subject": ["/D", "/BaseState", "/ON", "/OFF", "/Order", "/RBGroups", "/AS"],
+      "value": {
+        "BaseState": "ON (default), OFF or Unchanged; the state of every group not listed in ON or OFF",
+        "ON": "array of groups forced on",
+        "OFF": "array of groups forced off",
+        "Order": "array that gives the display order of groups in the layer panel",
+        "RBGroups": "array of radio-button groups where at most one member is on",
+        "AS": "auto-state array that changes group state for a given usage event, such as print or view"
+      },
+      "viewer_relevance": "BaseState Unchanged keeps whatever state the group already has, which lets a viewer leave a user's earlier toggles in place across reopen",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.11.4.3 Optional Content Configuration Dictionaries" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.ocg.usageCategories",
+      "kind": "attributes",
+      "subject": ["/Usage", "/Print", "/View", "/Export"],
+      "value": {
+        "Usage": "dictionary on each OCG; holds the purpose-specific sub-dictionaries",
+        "Print": "sub-dictionary with Subtype and PrintState; used when the document is printed",
+        "View": "sub-dictionary with ViewState; used when the page is displayed",
+        "Export": "sub-dictionary with ExportState; used when content is exported to another format",
+        "Zoom": "sub-dictionary with min and max magnification where the group is visible"
+      },
+      "viewer_relevance": "AS entries that map an event to a usage category decide what the viewer shows for screen and print, so a viewer that ignores Usage prints hidden layers",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.11.4.4 Usage Dictionaries" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.ocg.membershipPolicies",
+      "kind": "behavior",
+      "subject": ["/OCMD", "/OCGs", "/P", "/VE"],
+      "value": {
+        "P": {"AllOn": "default; visible when every member is on", "AnyOn": "visible when at least one member is on", "AnyOff": "visible when at least one member is off", "AllOff": "visible when every member is off"},
+        "VE": "expression array using And, Or and Not over group references; when present it overrides P",
+        "OCGs": "one group or an array of groups"
+      },
+      "viewer_relevance": "a membership dictionary with an empty OCGs array has no defined state, and a viewer that evaluates VE with a missing group must treat the group as absent rather than guess",
+      "needs": "pin the behaviour of an OCMD whose VE and P disagree in the ISO 32000-2 clause before writing a conformance vector",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.11.2.2 Optional Content Membership Dictionaries" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.ocg.bdcMarkedContent",
+      "kind": "behavior",
+      "subject": ["BDC", "/OC", "Properties resource"],
+      "value": "a BDC operator with tag OC names an optional content group or membership dictionary either inline or through the /Properties resource; content inside the marked sequence is painted only when the referenced group is visible in the current configuration",
+      "viewer_relevance": "hidden content must not paint; whether it still advances text position is the risk point, so a viewer that skips the whole marked block may desync later text",
+      "needs": "confirm whether text inside a hidden optional content block still advances the text position in the marked content clause before recording it as required",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.6 Marked Content" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

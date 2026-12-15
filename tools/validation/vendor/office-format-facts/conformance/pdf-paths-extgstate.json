@@ -1,0 +1,13 @@
+{
+  "suite": "pdf-paths-extgstate",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"linecap-2-valid","input":{"lc":2},"expected":{"valid":true}},
+    {"id":"linejoin-3-invalid","input":{"lj":3},"expected":{"valid":false}},
+    {"id":"fill-evenodd-2-outside","input":{"evenOdd":true,"crossings":2},"expected":{"inside":false}},
+    {"id":"fill-nonzero-2-inside","input":{"evenOdd":false,"crossings":2},"expected":{"inside":true}},
+    {"id":"hex-string-5-digits-3-bytes","input":{"hexDigits":5},"expected":{"bytes":3}},
+    {"id":"linearized-length-mismatch","input":{"declaredLen":1024,"actualLen":1200},"expected":{"valid":false}},
+    {"id":"miter-exceeds-limit-bevel","input":{"miterRatioScaled1000":12500,"miterLimitScaled1000":10000},"expected":{"bevel":true}}
+  ]
+}

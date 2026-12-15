@@ -1,0 +1,49 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+2 0 obj
+<< /Length 48 >>
+stream
+BT
+/F1 24 Tf
+72 720 Td
+(Annotations Links) Tj
+ET
+endstream
+endobj
+3 0 obj
+<< /Type /Annot /Subtype /Link /Rect [72 680 200 710] /Border [0 0 0] /A << /S /URI /URI (https://example.com/pdf) >> >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 5 0 R /Resources << /Font << /F1 1 0 R >> >> /MediaBox [0 0 612 792] /Contents 2 0 R /Annots [3 0 R] >>
+endobj
+5 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+6 0 obj
+<< /Type /Outlines /First 7 0 R /Last 7 0 R /Count 1 >>
+endobj
+7 0 obj
+<< /Title (Bookmark) /Parent 6 0 R /Dest [4 0 R /XYZ 0 792 0] /Prev null /Next null >>
+endobj
+8 0 obj
+<< /Type /Catalog /Pages 5 0 R /Outlines 6 0 R >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000112 00000 n 
+0000000210 00000 n 
+0000000346 00000 n 
+0000000488 00000 n 
+0000000545 00000 n 
+0000000616 00000 n 
+0000000718 00000 n 
+trailer
+<< /Size 9 /Root 8 0 R >>
+startxref
+783
+%%EOF

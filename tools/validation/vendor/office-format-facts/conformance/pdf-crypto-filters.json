@@ -1,0 +1,13 @@
+{
+  "suite": "pdf-crypto-filters",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"encrypt-v5-key-32-bytes","input":{"v":5,"lengthBits":128},"expected":{"bytes":32}},
+    {"id":"encrypt-v5-no-per-object-key","input":{"v":5},"expected":{"needsObjKey":false}},
+    {"id":"encrypt-v4-needs-per-object-key","input":{"v":4},"expected":{"needsObjKey":true}},
+    {"id":"ccitt-k-neg1-group4","input":{"k":-1},"expected":{"mode":"Group4"}},
+    {"id":"dct-3comp-default-transform-1","input":{"components":3},"expected":{"colorTransform":1}},
+    {"id":"ascii85-8-chars-6-bytes","input":{"chars":8},"expected":{"bytes":6}},
+    {"id":"quadpoints-16-nums-2-quads","input":{"coordsLen":16},"expected":{"quads":2}}
+  ]
+}

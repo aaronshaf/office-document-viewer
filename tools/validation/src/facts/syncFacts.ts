@@ -46,23 +46,23 @@ export interface UpstreamManifest {
   readonly corpusOdt: readonly string[];
   readonly corpusPptx?: readonly string[];
   readonly corpusOdp?: readonly string[];
+  readonly corpusPdf?: readonly string[];
   readonly sha256: Readonly<Record<string, string>>;
 }
 
-/** Suites out of scope for ODV (document & presentation viewer; spreadsheets and PDFs are intentionally excluded). */
+/** Suites out of scope for ODV (spreadsheets are intentionally excluded). */
 function isExcludedSuite(file: string): boolean {
-  return file.startsWith('spreadsheet-') || file === 'formula-semantics.json' || file.startsWith('pdf-');
+  return file.startsWith('spreadsheet-') || file === 'formula-semantics.json';
 }
 
-/** Structured fact sets out of scope for ODV (schema file, spreadsheets, and PDFs). */
+/** Structured fact sets out of scope for ODV (schema file and spreadsheets). */
 function isExcludedFactSet(file: string): boolean {
   return (
     file === 'facts.schema.json' ||
     file.startsWith('sml-') ||
     file.startsWith('odf-spreadsheet-') ||
     file === 'odf-datapilot.json' ||
-    file.startsWith('odf-openformula') ||
-    file.startsWith('pdf-')
+    file.startsWith('odf-openformula')
   );
 }
 
@@ -156,6 +156,7 @@ export function syncFromCheckout(
     const odtFiles = listTree('corpus/odt', '.odt');
     const pptxFiles = listTree('corpus/pptx', '.pptx');
     const odpFiles = listTree('corpus/odp', '.odp');
+    const pdfFiles = listTree('corpus/pdf', '.pdf');
     if (suites.length === 0 || docxFiles.length === 0) {
       throw new Error(`Invalid office-format-facts tree at ${sourceDir}@${ref}`);
     }
@@ -167,6 +168,7 @@ export function syncFromCheckout(
     mkdirSync(join(vendorDir, 'corpus/odt'), { recursive: true });
     if (pptxFiles.length > 0) mkdirSync(join(vendorDir, 'corpus/pptx'), { recursive: true });
     if (odpFiles.length > 0) mkdirSync(join(vendorDir, 'corpus/odp'), { recursive: true });
+    if (pdfFiles.length > 0) mkdirSync(join(vendorDir, 'corpus/pdf'), { recursive: true });
 
     const sha256: Record<string, string> = {};
     const writeFromGit = (rel: string): void => {
@@ -185,6 +187,7 @@ export function syncFromCheckout(
     for (const file of odtFiles) writeFromGit(`corpus/odt/${file}`);
     for (const file of pptxFiles) writeFromGit(`corpus/pptx/${file}`);
     for (const file of odpFiles) writeFromGit(`corpus/odp/${file}`);
+    for (const file of pdfFiles) writeFromGit(`corpus/pdf/${file}`);
 
     const manifest: UpstreamManifest = {
       repository: 'https://github.com/aaronshaf/office-format-facts',
@@ -198,6 +201,7 @@ export function syncFromCheckout(
       corpusOdt: odtFiles,
       ...(pptxFiles.length > 0 ? { corpusPptx: pptxFiles } : {}),
       ...(odpFiles.length > 0 ? { corpusOdp: odpFiles } : {}),
+      ...(pdfFiles.length > 0 ? { corpusPdf: pdfFiles } : {}),
       sha256,
     };
     writeFileSync(join(vendorDir, 'UPSTREAM.json'), `${JSON.stringify(manifest, null, 2)}\n`);
@@ -210,6 +214,7 @@ export function syncFromCheckout(
   const odtSrc = join(sourceDir, 'corpus/odt');
   const pptxSrc = join(sourceDir, 'corpus/pptx');
   const odpSrc = join(sourceDir, 'corpus/odp');
+  const pdfSrc = join(sourceDir, 'corpus/pdf');
   const licenseSrc = join(sourceDir, 'LICENSE');
 
   if (!existsSync(conformanceSrc) || !existsSync(docxSrc) || !existsSync(odtSrc)) {
@@ -226,6 +231,7 @@ export function syncFromCheckout(
   const odtFiles = sortedFiles(odtSrc, '.odt');
   const pptxFiles = sortedFiles(pptxSrc, '.pptx');
   const odpFiles = sortedFiles(odpSrc, '.odp');
+  const pdfFiles = sortedFiles(pdfSrc, '.pdf');
 
   rmSync(vendorDir, { recursive: true, force: true });
   mkdirSync(join(vendorDir, 'conformance'), { recursive: true });
@@ -234,6 +240,7 @@ export function syncFromCheckout(
   mkdirSync(join(vendorDir, 'corpus/odt'), { recursive: true });
   if (pptxFiles.length > 0) mkdirSync(join(vendorDir, 'corpus/pptx'), { recursive: true });
   if (odpFiles.length > 0) mkdirSync(join(vendorDir, 'corpus/odp'), { recursive: true });
+  if (pdfFiles.length > 0) mkdirSync(join(vendorDir, 'corpus/pdf'), { recursive: true });
 
   const sha256: Record<string, string> = {};
 
@@ -273,6 +280,11 @@ export function syncFromCheckout(
     copyFileSync(join(odpSrc, file), dst);
     sha256[`corpus/odp/${file}`] = sha256Of(dst);
   }
+  for (const file of pdfFiles) {
+    const dst = join(vendorDir, 'corpus/pdf', file);
+    copyFileSync(join(pdfSrc, file), dst);
+    sha256[`corpus/pdf/${file}`] = sha256Of(dst);
+  }
 
   const manifest: UpstreamManifest = {
     repository: 'https://github.com/aaronshaf/office-format-facts',
@@ -286,6 +298,7 @@ export function syncFromCheckout(
     corpusOdt: odtFiles,
     ...(pptxFiles.length > 0 ? { corpusPptx: pptxFiles } : {}),
     ...(odpFiles.length > 0 ? { corpusOdp: odpFiles } : {}),
+    ...(pdfFiles.length > 0 ? { corpusPdf: pdfFiles } : {}),
     sha256,
   };
 
@@ -324,7 +337,7 @@ function main(argv: readonly string[]): number {
     worktree: values.worktree === true,
   });
   console.log(
-    `Synced office-format-facts @ ${manifest.commit.slice(0, 12)}: ${manifest.conformanceSuites.length} conformance suites, ${manifest.factSets?.length ?? 0} fact sets, ${manifest.corpusDocx.length} DOCX + ${manifest.corpusOdt.length} ODT + ${manifest.corpusPptx?.length ?? 0} PPTX + ${manifest.corpusOdp?.length ?? 0} ODP fixtures`,
+    `Synced office-format-facts @ ${manifest.commit.slice(0, 12)}: ${manifest.conformanceSuites.length} conformance suites, ${manifest.factSets?.length ?? 0} fact sets, ${manifest.corpusDocx.length} DOCX + ${manifest.corpusOdt.length} ODT + ${manifest.corpusPptx?.length ?? 0} PPTX + ${manifest.corpusOdp?.length ?? 0} ODP + ${manifest.corpusPdf?.length ?? 0} PDF fixtures`,
   );
   return 0;
 }

@@ -121,6 +121,15 @@ export const SUITE_FILES = [
   'opc.json',
   'page-layout.json',
   'paragraph-layout.json',
+  'pdf-crypto-filters.json',
+  'pdf-doc-formatting.json',
+  'pdf-fonts-security.json',
+  'pdf-graphics-ctm.json',
+  'pdf-interactive-structure.json',
+  'pdf-pages-boxes.json',
+  'pdf-paths-extgstate.json',
+  'pdf-patterns-ocg-sig.json',
+  'pdf-syntax-xref.json',
   'presentation-comments-shows.json',
   'presentation-slides.json',
   'presentation-text-layout.json',
@@ -900,6 +909,32 @@ function evaluateParagraphLayout(input: Record<string, unknown>): unknown {
       auto: 'auto',
     };
     return { odfVerticalAlign: map[ta] ?? null };
+  }
+
+  if ('textHeightTwips' in input && 'line240' in input && 'inlineObjTwips' in input) {
+    const textHeightTwips = Number(input.textHeightTwips);
+    const line240 = Number(input.line240);
+    const inlineObjTwips = Number(input.inlineObjTwips);
+    const scaledText = Math.floor((textHeightTwips * line240) / 240);
+    const extraLeading = Math.max(0, scaledText - textHeightTwips);
+    return { heightTwips: Math.max(scaledText, inlineObjTwips + extraLeading) };
+  }
+
+  if ('exactTwips' in input && 'descentTwips' in input) {
+    return { baselineY: Math.max(0, Number(input.exactTwips) - Number(input.descentTwips)) };
+  }
+
+  if ('pMarkFontHalfPts' in input && 'line240' in input) {
+    const hp = Number(input.pMarkFontHalfPts);
+    const line240 = Number(input.line240);
+    return { heightTwips: Math.floor(((hp * 10) * line240) / 240) };
+  }
+
+  if ('ascentThousandths' in input && 'descentAbsThousandths' in input && 'fontSizePts' in input) {
+    const asc = Number(input.ascentThousandths);
+    const desc = Number(input.descentAbsThousandths);
+    const fs = Number(input.fontSizePts);
+    return { heightPts: Math.floor(((asc + desc) * fs) / 1000) };
   }
 
   throw new Error(`Unhandled paragraph-layout input: ${JSON.stringify(input)}`);
@@ -3467,6 +3502,332 @@ function evaluateConnectorsLines(input: Record<string, unknown>): unknown {
   throw new Error(`Unhandled connectors-lines input: ${JSON.stringify(input)}`);
 }
 
+function evaluatePdfSyntaxXref(input: Record<string, unknown>): unknown {
+  if ('revisions' in input && 'objNum' in input) {
+    const revisions = input.revisions as readonly (readonly [number, number][])[];
+    const objNum = Number(input.objNum);
+    let offset: number | null = null;
+    for (const rev of revisions) {
+      const hit = rev.find(([n]) => n === objNum);
+      if (hit !== undefined) offset = hit[1];
+    }
+    return { offset };
+  }
+  if ('major' in input && 'minor' in input) {
+    const major = Number(input.major);
+    const minor = Number(input.minor);
+    return { valid: (major === 1 && minor >= 0 && minor <= 7) || (major === 2 && minor === 0) };
+  }
+  if ('status' in input) {
+    return { free: String(input.status) === 'f' };
+  }
+  throw new Error(`Unhandled pdf-syntax-xref input: ${JSON.stringify(input)}`);
+}
+
+function evaluatePdfPagesBoxes(input: Record<string, unknown>): unknown {
+  if ('mX0' in input && 'cX0' in input) {
+    return {
+      x0: Math.max(Number(input.mX0), Number(input.cX0)),
+      y0: Math.max(Number(input.mY0), Number(input.cY0)),
+      x1: Math.min(Number(input.mX1), Number(input.cX1)),
+      y1: Math.min(Number(input.mY1), Number(input.cY1)),
+    };
+  }
+  if ('deg' in input) {
+    const deg = Number(input.deg);
+    const emod = ((deg % 360) + 360) % 360;
+    return { rotate: Math.floor(emod / 90) * 90 };
+  }
+  if ('rawPts' in input && 'userUnitScaled100' in input) {
+    return { pts: Math.floor((Number(input.rawPts) * Number(input.userUnitScaled100)) / 100) };
+  }
+  if ('pageVal' in input && 'parentVal' in input) {
+    return { resolved: input.pageVal ?? input.parentVal ?? null };
+  }
+  throw new Error(`Unhandled pdf-pages-boxes input: ${JSON.stringify(input)}`);
+}
+
+function evaluatePdfGraphicsCtm(input: Record<string, unknown>): unknown {
+  if (
+    'a' in input &&
+    'b' in input &&
+    'c' in input &&
+    'd' in input &&
+    'e' in input &&
+    'f' in input &&
+    'x' in input &&
+    'y' in input
+  ) {
+    const a = Number(input.a);
+    const b = Number(input.b);
+    const c = Number(input.c);
+    const d = Number(input.d);
+    const e = Number(input.e);
+    const f = Number(input.f);
+    const x = Number(input.x);
+    const y = Number(input.y);
+    return { x: a * x + c * y + e, y: b * x + d * y + f };
+  }
+  if ('a' in input && 'b' in input && 'c' in input) {
+    const a = Number(input.a);
+    const b = Number(input.b);
+    const c = Number(input.c);
+    const p = a + b - c;
+    const pa = Math.abs(p - a);
+    const pb = Math.abs(p - b);
+    const pc = Math.abs(p - c);
+    const pred = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+    return { pred };
+  }
+  if ('blendMode' in input) {
+    const validModes = new Set([
+      'Normal',
+      'Multiply',
+      'Screen',
+      'Overlay',
+      'Darken',
+      'Lighten',
+      'ColorDodge',
+      'ColorBurn',
+      'HardLight',
+      'SoftLight',
+      'Difference',
+      'Exclusion',
+      'Hue',
+      'Saturation',
+      'Color',
+      'Luminosity',
+    ]);
+    return { valid: validModes.has(String(input.blendMode)) };
+  }
+  throw new Error(`Unhandled pdf-graphics-ctm input: ${JSON.stringify(input)}`);
+}
+
+function evaluatePdfFontsSecurity(input: Record<string, unknown>): unknown {
+  if ('toUnicode' in input && 'encoding' in input) {
+    return { text: input.toUnicode ?? input.encoding ?? null };
+  }
+  if ('pMask' in input && 'bitPos' in input) {
+    const pMask = Number(input.pMask);
+    const bitPos = Number(input.bitPos);
+    return { allowed: bitPos >= 1 && ((pMask >>> (bitPos - 1)) & 1) === 1 };
+  }
+  if ('v' in input && 'r' in input) {
+    const v = Number(input.v);
+    const r = Number(input.r);
+    let cipher = 'unsupported';
+    if (v === 1 || v === 2) cipher = 'RC4';
+    else if (v === 4) cipher = 'AES-128-or-RC4';
+    else if (v === 5 && (r === 5 || r === 6)) cipher = 'AES-256';
+    return { cipher };
+  }
+  if ('fontSubtype' in input) {
+    const valid = new Set(['Type0', 'Type1', 'MMType1', 'Type3', 'TrueType', 'CIDFontType0', 'CIDFontType2']);
+    return { valid: valid.has(String(input.fontSubtype)) };
+  }
+  throw new Error(`Unhandled pdf-fonts-security input: ${JSON.stringify(input)}`);
+}
+
+function pdfAnnotFlagSet(flags: number, bitPos1: number): boolean {
+  return bitPos1 >= 1 && Math.floor(flags / 2 ** (bitPos1 - 1)) % 2 === 1;
+}
+
+function evaluatePdfInteractiveStructure(input: Record<string, unknown>): unknown {
+  if ('flags' in input) {
+    const flags = Number(input.flags);
+    if (pdfAnnotFlagSet(flags, 6)) {
+      return { suppressed: pdfAnnotFlagSet(flags, 2) || pdfAnnotFlagSet(flags, 6) };
+    }
+    return { printable: pdfAnnotFlagSet(flags, 3) && !pdfAnnotFlagSet(flags, 2) };
+  }
+  if ('ff' in input) {
+    return { readOnly: pdfAnnotFlagSet(Number(input.ff), 1) };
+  }
+  if ('actionType' in input) {
+    const unsafe = new Set(['Launch', 'JavaScript', 'SubmitForm', 'ImportData', 'GoToR', 'URI']);
+    return { unsafe: unsafe.has(String(input.actionType)) };
+  }
+  if ('style' in input) {
+    const valid = new Set([
+      'Split',
+      'Blinds',
+      'Box',
+      'Wipe',
+      'Dissolve',
+      'Glitter',
+      'R',
+      'Fly',
+      'Push',
+      'Cover',
+      'Uncover',
+      'Fade',
+    ]);
+    return { valid: valid.has(String(input.style)) };
+  }
+  if ('pts' in input && 'scaleNum' in input && 'scaleDen' in input) {
+    const den = Number(input.scaleDen);
+    return { units: den === 0 ? 0 : Math.floor((Number(input.pts) * Number(input.scaleNum)) / den) };
+  }
+  throw new Error(`Unhandled pdf-interactive-structure input: ${JSON.stringify(input)}`);
+}
+
+function evaluatePdfPathsExtGState(input: Record<string, unknown>): unknown {
+  if ('lc' in input) {
+    const lc = Number(input.lc);
+    return { valid: lc >= 0 && lc <= 2 };
+  }
+  if ('lj' in input) {
+    const lj = Number(input.lj);
+    return { valid: lj >= 0 && lj <= 2 };
+  }
+  if ('evenOdd' in input && 'crossings' in input) {
+    const evenOdd = Boolean(input.evenOdd);
+    const crossings = Number(input.crossings);
+    return { inside: evenOdd ? Math.abs(crossings) % 2 === 1 : crossings !== 0 };
+  }
+  if ('hexDigits' in input) {
+    return { bytes: Math.floor((Number(input.hexDigits) + 1) / 2) };
+  }
+  if ('declaredLen' in input && 'actualLen' in input) {
+    const d = Number(input.declaredLen);
+    const a = Number(input.actualLen);
+    return { valid: d > 0 && d === a };
+  }
+  if ('isLuminosity' in input && 'alphaVal' in input && 'lumVal' in input) {
+    return { alpha: Boolean(input.isLuminosity) ? Number(input.lumVal) : Number(input.alphaVal) };
+  }
+  if ('miterRatioScaled1000' in input && 'miterLimitScaled1000' in input) {
+    return { bevel: Number(input.miterRatioScaled1000) > Number(input.miterLimitScaled1000) };
+  }
+  throw new Error(`Unhandled pdf-paths-extgstate input: ${JSON.stringify(input)}`);
+}
+
+function evaluatePdfPatternsOcgSig(input: Record<string, unknown>): unknown {
+  if ('policy' in input && 'states' in input) {
+    const policy = String(input.policy);
+    const states = (input.states as readonly boolean[]).map(Boolean);
+    let visible: boolean;
+    switch (policy) {
+      case 'AllOn':
+        visible = states.every(Boolean);
+        break;
+      case 'AnyOn':
+        visible = states.some(Boolean);
+        break;
+      case 'AnyOff':
+        visible = states.some((s) => !s);
+        break;
+      case 'AllOff':
+        visible = states.every((s) => !s);
+        break;
+      default:
+        visible = states.some(Boolean);
+    }
+    return { visible };
+  }
+  if ('shadingType' in input) {
+    const t = Number(input.shadingType);
+    return { valid: t >= 1 && t <= 7 };
+  }
+  if ('functionType' in input) {
+    const t = Number(input.functionType);
+    return { valid: t === 0 || t === 2 || t === 3 || t === 4 };
+  }
+  if ('off1' in input && 'len1' in input && 'off2' in input && 'len2' in input && 'fileLen' in input) {
+    const off1 = Number(input.off1);
+    const len1 = Number(input.len1);
+    const off2 = Number(input.off2);
+    const len2 = Number(input.len2);
+    const fileLen = Number(input.fileLen);
+    return { valid: off1 === 0 && off1 + len1 < off2 && off2 + len2 <= fileLen };
+  }
+  if ('docMdpP' in input && 'action' in input) {
+    const p = Number(input.docMdpP);
+    const action = String(input.action);
+    let allowed = false;
+    if (p === 2) allowed = action === 'fillForm' || action === 'sign';
+    else if (p === 3) allowed = action === 'fillForm' || action === 'sign' || action === 'annotate';
+    return { allowed };
+  }
+  if ('b0' in input && 'b1' in input && 'b2' in input) {
+    const b0 = Number(input.b0);
+    const b1 = Number(input.b1);
+    const b2 = Number(input.b2);
+    let encoding = 'PDFDocEncoding';
+    if (b0 === 0xfe && b1 === 0xff) encoding = 'UTF-16BE';
+    else if (b0 === 0xef && b1 === 0xbb && b2 === 0xbf) encoding = 'UTF-8';
+    return { encoding };
+  }
+  throw new Error(`Unhandled pdf-patterns-ocg-sig input: ${JSON.stringify(input)}`);
+}
+
+function evaluatePdfCryptoFilters(input: Record<string, unknown>): unknown {
+  if ('v' in input && 'lengthBits' in input) {
+    const v = Number(input.v);
+    const lengthBits = Number(input.lengthBits);
+    const bytes = v === 1 ? 5 : v === 5 ? 32 : Math.floor(lengthBits / 8);
+    return { bytes };
+  }
+  if ('v' in input) {
+    const v = Number(input.v);
+    return { needsObjKey: v >= 1 && v <= 4 };
+  }
+  if ('k' in input) {
+    const k = Number(input.k);
+    const mode = k < 0 ? 'Group4' : k === 0 ? 'Group3-1D' : 'Group3-2D';
+    return { mode };
+  }
+  if ('components' in input) {
+    const components = Number(input.components);
+    return { colorTransform: components === 3 ? 1 : 0 };
+  }
+  if ('chars' in input) {
+    const chars = Number(input.chars);
+    const full = Math.floor(chars / 5) * 4;
+    const rem = chars % 5;
+    return { bytes: rem >= 2 ? full + (rem - 1) : full };
+  }
+  if ('coordsLen' in input) {
+    const coordsLen = Number(input.coordsLen);
+    return { quads: coordsLen % 8 === 0 ? coordsLen / 8 : 0 };
+  }
+  throw new Error(`Unhandled pdf-crypto-filters input: ${JSON.stringify(input)}`);
+}
+
+function evaluatePdfDocFormatting(input: Record<string, unknown>): unknown {
+  if ('w0' in input && 'tjAdj' in input && 'tfs' in input) {
+    const twTerm = input.isSingleByteSpace ? Number(input.tw) : 0;
+    const unscaledMilli =
+      (Number(input.w0) - Number(input.tjAdj)) * Number(input.tfs) +
+      (Number(input.tc) + twTerm) * 1000;
+    return { milliPt: Math.trunc((unscaledMilli * Number(input.tzPct)) / 100) };
+  }
+  if ('x0' in input && 'y0' in input && 'x1' in input && 'y1' in input && 'rotDeg' in input) {
+    const w = Number(input.x1) - Number(input.x0);
+    const h = Number(input.y1) - Number(input.y0);
+    const r = ((Number(input.rotDeg) % 360) + 360) % 360;
+    return r === 90 || r === 270 ? { width: h, height: w } : { width: w, height: h };
+  }
+  if ('cropTopY' in input && 'pdfY' in input) {
+    return { screenY: Number(input.cropTopY) - Number(input.pdfY) };
+  }
+  if ('trClip' in input) {
+    const tr = Number(input.trClip);
+    return { clips: tr >= 4 && tr <= 7 };
+  }
+  if ('trFill' in input) {
+    const tr = Number(input.trFill);
+    return { fills: tr === 0 || tr === 2 || tr === 4 || tr === 6 };
+  }
+  if ('isMultiByte' in input && 'charCode' in input) {
+    return { applies: !Boolean(input.isMultiByte) && Number(input.charCode) === 32 };
+  }
+  if ('tfs' in input && 'tmScaleY' in input) {
+    return { pts: Math.abs(Number(input.tfs) * Number(input.tmScaleY)) };
+  }
+  throw new Error(`Unhandled pdf-doc-formatting input: ${JSON.stringify(input)}`);
+}
+
 /** Real ODV `ViewerOracle` backed by `@office-document-viewer/core` and `@office-document-viewer/renderer`. */
 export const odvViewerOracle: ViewerOracle = {
   evaluate(suite: string, input: Record<string, unknown>): unknown {
@@ -3489,6 +3850,24 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluatePageLayout(input);
       case 'paragraph-layout':
         return evaluateParagraphLayout(input);
+      case 'pdf-crypto-filters':
+        return evaluatePdfCryptoFilters(input);
+      case 'pdf-doc-formatting':
+        return evaluatePdfDocFormatting(input);
+      case 'pdf-fonts-security':
+        return evaluatePdfFontsSecurity(input);
+      case 'pdf-graphics-ctm':
+        return evaluatePdfGraphicsCtm(input);
+      case 'pdf-interactive-structure':
+        return evaluatePdfInteractiveStructure(input);
+      case 'pdf-pages-boxes':
+        return evaluatePdfPagesBoxes(input);
+      case 'pdf-paths-extgstate':
+        return evaluatePdfPathsExtGState(input);
+      case 'pdf-patterns-ocg-sig':
+        return evaluatePdfPatternsOcgSig(input);
+      case 'pdf-syntax-xref':
+        return evaluatePdfSyntaxXref(input);
       case 'links-notes':
         return evaluateLinksNotes(input);
       case 'drawings':

@@ -1,0 +1,13 @@
+{
+  "suite": "pdf-interactive-structure",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"annot-print-bit3-only","input":{"flags":4},"expected":{"printable":true}},
+    {"id":"annot-hidden-overrides-print","input":{"flags":6},"expected":{"printable":false}},
+    {"id":"annot-noview-bit6-suppressed","input":{"flags":32},"expected":{"suppressed":true}},
+    {"id":"field-readonly-bit1","input":{"ff":1},"expected":{"readOnly":true}},
+    {"id":"action-javascript-unsafe","input":{"actionType":"JavaScript"},"expected":{"unsafe":true}},
+    {"id":"transition-dissolve-valid","input":{"style":"Dissolve"},"expected":{"valid":true}},
+    {"id":"measure-72pt-at-10-per-inch","input":{"pts":72,"scaleNum":10,"scaleDen":72},"expected":{"units":10}}
+  ]
+}

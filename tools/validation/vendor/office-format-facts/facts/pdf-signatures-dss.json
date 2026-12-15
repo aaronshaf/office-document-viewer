@@ -1,0 +1,216 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-signatures-dss",
+  "facts": [
+    {
+      "id": "pdf.sig.sigDictionaryKeys",
+      "kind": "content-model",
+      "subject": ["/Type /Sig", "/Filter", "/SubFilter", "/Contents", "/ByteRange"],
+      "value": {
+        "Type": "Sig for a signature; DocTimeStamp for a document time stamp (PDF 2.0)",
+        "Filter": "name of the signature handler, commonly Adobe.PPKLite",
+        "SubFilter": "encoding of the signature value, see the SubFilter fact",
+        "Contents": "hex string holding the signature value",
+        "ByteRange": "array of four integers giving the signed byte ranges",
+        "optional": "M (signing time), Name, Reason, Location, ContactInfo and Reference"
+      },
+      "viewer_relevance": "a viewer checks the SubFilter first; the signature value and ByteRange are both needed before any digest can be recomputed",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.8.1 Digital Signatures General" },
+        { "spec": "corpus", "ref": "d09-forms-security" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sig.subFilterValues",
+      "kind": "value-space",
+      "subject": "/SubFilter",
+      "value": {
+        "adbe.pkcs7.detached": "detached CMS/PKCS#7 signature over the ByteRange digest",
+        "adbe.pkcs7.sha1": "older PKCS#7 form with a SHA-1 digest; deprecated",
+        "adbe.x509.rsa_sha1": "older X.509 form with an RSA over SHA-1; deprecated",
+        "ETSI.CAdES.detached": "CAdES detached signature profile from the ETSI PAdES family",
+        "ETSI.RFC3161": "RFC 3161 time-stamp token, used for document time stamps"
+      },
+      "viewer_relevance": "a viewer that does not recognise the SubFilter must report the signature as unverifiable rather than valid",
+      "needs": "confirm which SubFilter names ISO 32000-2 lists as normative versus registered by ETSI",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.8.3.3 Signature Dictionary" },
+        { "spec": "corpus", "ref": "d09-forms-security" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.sig.byteRangeCoverage",
+      "kind": "invariant",
+      "subject": ["/ByteRange", "/Contents"],
+      "value": {
+        "form": "[offset1 length1 offset2 length2]; the first range starts at byte 0, the second ends at end of file",
+        "gap": "the bytes of the hex-encoded Contents string, including its angle brackets, lie between the two ranges and are excluded from the digest",
+        "invariant": "offset2 equals offset1 plus length1 plus the excluded Contents span"
+      },
+      "viewer_relevance": "a digest computed over any other span fails for every correctly formed signature, so a viewer that hashes the whole file reports every signed document as tampered",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.8.1 Digital Signatures General" },
+        { "spec": "corpus", "ref": "d09-forms-security" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sig.contentsPlaceholder",
+      "kind": "packaging",
+      "subject": "/Contents hex string",
+      "value": {
+        "reservation": "writers reserve a fixed-length zero-padded hex string before hashing",
+        "fit": "the DER-encoded CMS value must fit in the reserved bytes; padding after the value is zeros",
+        "hex": "uppercase or lowercase hex digits are both accepted"
+      },
+      "viewer_relevance": "a signature that overflows its reservation cannot be written in place, so writers that reserve too little must rewrite the file rather than patch it",
+      "needs": "measure the reserved size used in d09-forms-security before stating a minimum",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.8.1 Digital Signatures General" },
+        { "spec": "corpus", "ref": "d09-forms-security" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.sig.referenceTransform",
+      "kind": "content-model",
+      "subject": ["/Reference", "/TransformMethod", "/TransformParams", "/DigestMethod"],
+      "value": {
+        "Type": "SigRef on each entry of the Reference array",
+        "TransformMethod": ["DocMDP", "FieldMDP", "UR3"],
+        "TransformParams": "dictionary whose keys depend on the method",
+        "Data": "optional indirect reference to the object the transform applies to",
+        "DigestMethod": "digest name such as SHA256 or SHA512 when the reference is not the default"
+      },
+      "viewer_relevance": "a viewer applies every transform in the Reference array in order; a signature with an unknown TransformMethod cannot be checked for allowed changes",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.8.2.2 Signature Reference Dictionary" },
+        { "spec": "corpus", "ref": "d09-forms-security" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sig.docMDPPermissionLevels",
+      "kind": "value-space",
+      "subject": "DocMDP TransformParams /P",
+      "value": {
+        "1": "no changes permitted; any later update breaks the signature",
+        "2": "form filling, and signing when signature fields exist, are permitted; this is the default",
+        "3": "form filling, signing, and creating or modifying annotations are permitted"
+      },
+      "viewer_relevance": "a level 2 signature tolerates field values being filled in later, while a level 1 signature is broken by any incremental update",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.8.2.2 Signature Reference Dictionary" },
+        { "spec": "corpus", "ref": "d09-forms-security" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sig.permsCatalogEntry",
+      "kind": "attributes",
+      "subject": "/Perms in the document catalog",
+      "value": {
+        "DocMDP": "reference to the certifying signature dictionary that sets the permission level",
+        "UR3": "reference to a usage-rights signature dictionary that enables reader extensions"
+      },
+      "viewer_relevance": "the certifying signature is found through /Perms, so a viewer that skips Perms may not know which signature governs the document's allowed changes",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.8.4 Document Permissions" },
+        { "spec": "corpus", "ref": "d09-forms-security" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sig.fieldMDPAction",
+      "kind": "behavior",
+      "subject": ["FieldMDP", "/Action", "/Fields"],
+      "value": "a FieldMDP transform names an action of All, Include or Exclude and a list of field names; All locks every field, Include locks only the listed fields, and Exclude locks every field except the listed ones",
+      "viewer_relevance": "a field locked by FieldMDP refuses edits after signing even when the document otherwise permits form filling",
+      "needs": "confirm the Action default when the key is absent before a conformance test relies on it",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.8.2.2 Signature Reference Dictionary" },
+        { "spec": "corpus", "ref": "d09-forms-security" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.sig.signatureFieldAndFlags",
+      "kind": "attributes",
+      "subject": ["/FT /Sig", "/V", "/AcroForm /SigFlags", "/Lock"],
+      "value": {
+        "FT": "Sig on a signature form field",
+        "V": "reference to the signature dictionary that holds the signed value",
+        "SigFlags": "bit 1 means signatures exist; bit 2 means the document is append-only",
+        "Lock": "optional field lock dictionary applied when the signature validates"
+      },
+      "viewer_relevance": "SigFlags is the cheap signal that tells a viewer whether to run the full verification path at all",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.4.5 Signature Fields" },
+        { "spec": "corpus", "ref": "d09-forms-security" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sig.dssDictionary",
+      "kind": "content-model",
+      "subject": ["/DSS", "/Certs", "/OCSPs", "/CRLs", "/VRI"],
+      "value": {
+        "Certs": "array of stream references holding DER certificates",
+        "OCSPs": "array of stream references holding OCSP responses",
+        "CRLs": "array of stream references holding certificate revocation lists",
+        "VRI": "dictionary keyed by the validation-related-information key of each signature, holding its own Cert, OCSP and CRL arrays and optional timestamp"
+      },
+      "viewer_relevance": "the DSS carries the revocation evidence a validator needs to check a signature later, after the signer's OCSP or CRL service may be gone",
+      "needs": "confirm the DSS and VRI clause numbers in ISO 32000-2 and whether DSS is normative there or defined by the PAdES profile",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.8.4.3 Document Security Store" },
+        { "spec": "corpus", "ref": "d09-forms-security" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.sig.vriKeyDerivation",
+      "kind": "invariant",
+      "subject": ["/VRI", "signature value"],
+      "value": "each VRI key is the uppercase hexadecimal SHA-1 digest of the signature's Contents value bytes, and the matching VRI entry holds only the validation material for that one signature",
+      "viewer_relevance": "a viewer that keys by a different hash or by the signature object number cannot find the validation data, so it must recompute the SHA-1 over the same bytes the signer wrote",
+      "needs": "verify the digest input and the key case in the DSS clause before writing a conformance vector",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.8.4.3 Document Security Store" },
+        { "spec": "corpus", "ref": "d09-forms-security" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.sig.docTimeStampType",
+      "kind": "content-model",
+      "subject": ["/Type /DocTimeStamp", "ETSI.RFC3161"],
+      "value": {
+        "Type": "DocTimeStamp on a signature dictionary that carries a time-stamp token over the document",
+        "SubFilter": "ETSI.RFC3161",
+        "use": "renews the protection of earlier signatures when their certificates approach expiry, by covering the earlier revisions in its own ByteRange"
+      },
+      "viewer_relevance": "a document time stamp is an ordinary signature dictionary to the byte-range rules, but it is not a signer identity, so a viewer shows it as a time record rather than a signer",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.8.5 Document Time Stamp" },
+        { "spec": "corpus", "ref": "d09-forms-security" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.sig.incrementalPreservation",
+      "kind": "behavior",
+      "subject": ["incremental update", "multiple signatures", "ByteRange"],
+      "value": "a later signature covers the bytes of the earlier revision; the earlier signatures stay valid only if every change after their ByteRange is an appended update permitted by their DocMDP level, and a viewer checks each signature against its own range rather than against the whole file",
+      "viewer_relevance": "a multi-signed file where a later update rewrites an earlier object invalidates the first signature even though the file still opens, so the viewer has to report each signature separately",
+      "needs": "build a multi-signed test file in d09-forms-security or a new corpus file before recording the exact rule for overlapping ranges",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.5.6 Incremental Updates" },
+        { "spec": "corpus", "ref": "d09-forms-security" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

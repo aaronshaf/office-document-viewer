@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { DocumentLoadCoordinator, type OfficeDocumentIR } from '@office-document-viewer/core';
 import { Landing } from './components/Landing';
 import { PasswordDialog } from './components/PasswordDialog';
@@ -34,26 +35,6 @@ type Phase =
     }
   | { readonly kind: 'ready'; readonly doc: OfficeDocumentIR; readonly title: string };
 
-const FILE_PARAM = 'file';
-
-function readFileParam(): string | null {
-  const value = new URLSearchParams(window.location.search).get(FILE_PARAM);
-  return value !== null && value.trim() !== '' ? value : null;
-}
-
-/** Writes (or clears) `?file=` without reloading, so the viewer state is shareable and reload-safe. */
-function writeFileParam(value: string | null): void {
-  const url = new URL(window.location.href);
-  if (value === null) {
-    url.searchParams.delete(FILE_PARAM);
-  } else {
-    url.searchParams.set(FILE_PARAM, value);
-  }
-  if (url.href !== window.location.href) {
-    window.history.pushState(null, '', url);
-  }
-}
-
 function errorMessage(error: unknown): string {
   if (error instanceof FriendlyLoadError) {
     return error.message;
@@ -74,6 +55,8 @@ function createCoordinator(
 
 export function App() {
   const display = useDisplayPreferences();
+  const search = useSearch({ from: '/' });
+  const navigate = useNavigate({ from: '/' });
   const [phase, setPhase] = useState<Phase>({ kind: 'landing', error: null });
   const coordinatorRef = useRef<DocumentLoadCoordinator<DocumentSource> | null>(null);
   const [passwordPrompt, setPasswordPrompt] = useState<PasswordPromptState>(INITIAL_PASSWORD_PROMPT);
@@ -81,6 +64,19 @@ export function App() {
   passwordPromptRef.current = passwordPrompt;
   const titlesRef = useRef(new Map<number, string>());
   const progressHandlerRef = useRef<((event: ParseProgressEvent) => void) | null>(null);
+  const priorFileInSearchRef = useRef<string | undefined>(search.file);
+  const openingLocalFileRef = useRef(false);
+
+  const clearFileSearch = useCallback(() => {
+    navigate({
+      to: '/',
+      search: (prev) => {
+        const next = { ...prev };
+        delete next.file;
+        return next;
+      },
+    });
+  }, [navigate]);
 
   const getCoordinator = useCallback(() => {
     if (coordinatorRef.current === null) {
@@ -102,50 +98,56 @@ export function App() {
 
   const openRemote = useCallback(
     (raw: string) => {
-      writeFileParam(raw);
-      open({ kind: 'url', raw });
+      navigate({
+        to: '/',
+        search: (prev) => ({ ...prev, file: raw }),
+      });
     },
-    [open],
+    [navigate],
   );
 
   const openFile = useCallback(
     (file: File) => {
-      writeFileParam(null);
+      openingLocalFileRef.current = true;
+      clearFileSearch();
       open({ kind: 'file', file });
     },
-    [open],
+    [clearFileSearch, open],
   );
 
   const cancelPassword = useCallback(() => {
     setPasswordPrompt(clearPrompt());
   }, []);
 
-  const submitPassword = useCallback((password: string) => {
-    const pending = passwordPromptRef.current.pending;
-    if (pending === null) {
-      return;
-    }
-    setPasswordPrompt((current) => beginUnlock(current));
-    unlockDocument(pending.bytes, password).then(
-      (doc) => {
-        // Drop the pending bytes (and with them the password) as soon as the document opens.
-        setPasswordPrompt(clearPrompt());
-        writeFileParam(null);
-        setPhase({ kind: 'ready', doc, title: pending.name });
-      },
-      (error: unknown) => {
-        const code = error instanceof DocumentParseError ? error.code : null;
-        setPasswordPrompt((current) => unlockFailed(current, unlockErrorMessage(code, pending.name)));
-      },
-    );
-  }, []);
+  const submitPassword = useCallback(
+    (password: string) => {
+      const pending = passwordPromptRef.current.pending;
+      if (pending === null) {
+        return;
+      }
+      setPasswordPrompt((current) => beginUnlock(current));
+      unlockDocument(pending.bytes, password).then(
+        (doc) => {
+          setPasswordPrompt(clearPrompt());
+          clearFileSearch();
+          setPhase({ kind: 'ready', doc, title: pending.name });
+        },
+        (error: unknown) => {
+          const code = error instanceof DocumentParseError ? error.code : null;
+          setPasswordPrompt((current) =>
+            unlockFailed(current, unlockErrorMessage(code, pending.name)),
+          );
+        },
+      );
+    },
+    [clearFileSearch],
+  );
 
   const closeDocument = useCallback(() => {
-    writeFileParam(null);
+    clearFileSearch();
     cancelPending();
-  }, [cancelPending]);
+  }, [clearFileSearch, cancelPending]);
 
-  // Subscribe to the load coordinator, load `?file=` on start, and sync with browser back/forward.
   useEffect(() => {
     const coordinator = getCoordinator();
     const titles = titlesRef.current;
@@ -205,23 +207,7 @@ export function App() {
       }
     });
 
-    const initial = readFileParam();
-    if (initial !== null) {
-      void coordinator.load({ kind: 'url', raw: initial });
-    }
-
-    const onPopState = () => {
-      const raw = readFileParam();
-      if (raw !== null) {
-        void coordinator.load({ kind: 'url', raw });
-      } else {
-        coordinator.cancel();
-      }
-    };
-
-    window.addEventListener('popstate', onPopState);
     return () => {
-      window.removeEventListener('popstate', onPopState);
       unsubscribe();
       coordinator.dispose();
       if (coordinatorRef.current === coordinator) {
@@ -230,6 +216,23 @@ export function App() {
       titles.clear();
     };
   }, [getCoordinator]);
+
+  useEffect(() => {
+    const coordinator = getCoordinator();
+    const raw = search.file ?? null;
+    const prior = priorFileInSearchRef.current;
+    priorFileInSearchRef.current = search.file;
+
+    if (raw !== null) {
+      void coordinator.load({ kind: 'url', raw });
+    } else if (prior !== undefined) {
+      if (openingLocalFileRef.current) {
+        openingLocalFileRef.current = false;
+      } else {
+        coordinator.cancel();
+      }
+    }
+  }, [getCoordinator, search.file]);
 
   if (phase.kind === 'ready') {
     return (
@@ -244,24 +247,24 @@ export function App() {
 
   return (
     <>
-    <Landing
-      error={phase.kind === 'landing' ? phase.error : null}
-      loadingLabel={phase.kind === 'loading' ? phase.label : null}
-      loadingProgress={phase.kind === 'loading' ? phase.progressFraction : null}
-      loadingProgressDetail={phase.kind === 'loading' ? phase.progressDetail : null}
-      onOpenFile={openFile}
-      onOpenRemote={openRemote}
-      display={display}
-    />
-    {passwordPrompt.pending !== null && (
-      <PasswordDialog
-        fileName={passwordPrompt.pending.name}
-        error={passwordPrompt.error}
-        busy={passwordPrompt.busy}
-        onSubmit={submitPassword}
-        onCancel={cancelPassword}
+      <Landing
+        error={phase.kind === 'landing' ? phase.error : null}
+        loadingLabel={phase.kind === 'loading' ? phase.label : null}
+        loadingProgress={phase.kind === 'loading' ? phase.progressFraction : null}
+        loadingProgressDetail={phase.kind === 'loading' ? phase.progressDetail : null}
+        onOpenFile={openFile}
+        onOpenRemote={openRemote}
+        display={display}
       />
-    )}
+      {passwordPrompt.pending !== null && (
+        <PasswordDialog
+          fileName={passwordPrompt.pending.name}
+          error={passwordPrompt.error}
+          busy={passwordPrompt.busy}
+          onSubmit={submitPassword}
+          onCancel={cancelPassword}
+        />
+      )}
     </>
   );
 }

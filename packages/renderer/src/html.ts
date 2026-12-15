@@ -11,6 +11,7 @@ import type { PaginatedDocumentIR } from '@office-document-viewer/paginator';
 
 import { getBaseStylesheet } from './css.js';
 import { buildEmbeddedFontFaceCss } from './fonts.js';
+import { renderPdfDocumentToHtml } from './pdfHtml.js';
 
 export type {
   OutlineItem,
@@ -693,6 +694,15 @@ export function buildPrintPageCss(doc: OfficeDocumentIR): string {
     const h = formatPrintPt(doc.slideHeightPt);
     return `@media print {\n  @page { size: ${w} ${h}; margin: 0; }\n}`;
   }
+  if (doc.kind === 'pdf') {
+    const first = doc.pages[0];
+    if (first === undefined) {
+      return '';
+    }
+    const w = formatPrintPt(first.widthPt);
+    const h = formatPrintPt(first.heightPt);
+    return `@media print {\n  @page { size: ${w} ${h}; margin: 0; }\n}`;
+  }
   if (doc.sections.length === 0) {
     return '';
   }
@@ -735,10 +745,17 @@ export function renderDocumentToHtml(
     ctx.seenNoteRefCounts = new Map();
   }
 
-  let html =
-    doc.kind === 'flow'
-      ? renderFlowDocument(doc, options, ctx)
-      : renderPresentation(doc, ctx);
+  const dyslexia = false;
+  const mode = options.mode ?? 'reflow';
+  let html: string;
+  if (doc.kind === 'flow') {
+    html = renderFlowDocument(doc, options, ctx);
+  } else if (doc.kind === 'pdf') {
+    const inner = renderPdfDocumentToHtml(doc, options, ctx.assetUrls);
+    html = `<div class="odv-root" data-mode="${escapeAttr(mode)}" data-theme="${escapeAttr(theme)}" data-dyslexia="${dyslexia ? 'true' : 'false'}" data-format="pdf">${inner}</div>`;
+  } else {
+    html = renderPresentation(doc, ctx);
+  }
 
   if (shouldEmbedFontFaceCss(doc, options)) {
     const assetUrls = options.assetUrls ?? new Map<string, string>();

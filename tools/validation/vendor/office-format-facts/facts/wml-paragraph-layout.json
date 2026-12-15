@@ -243,6 +243,53 @@
       },
       "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.21 w:compat" }],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.lineHeight.emptyParagraphMark",
+      "kind": "behavior",
+      "subject": ["w:pPr/w:rPr", "empty w:p"],
+      "value": {
+        "empty_paragraph": "an empty w:p without w:r children still occupies one full line box sized from w:pPr/w:rPr/w:sz (falling back through paragraph style and docDefaults) and w:spacing/@w:line rather than collapsing to zero height",
+        "trailing_mark": "on non-empty paragraphs, w:pPr/w:rPr also participates in the final line's maximum font metrics unless hidden via w:vanish"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.29 w:rPr (Run Properties for the Paragraph Mark)" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.lineHeight.leadingDistribution",
+      "kind": "behavior",
+      "subject": ["w:spacing/@w:lineRule='auto'", "w:spacing/@w:lineRule='exact'"],
+      "value": {
+        "auto_below": "unlike CSS half-leading (50% top / 50% bottom), Word places extra auto-multiplier spacing (w:line > 240) below the line's descent so line 1 stays flush with the top margin",
+        "exact_baseline": "under w:lineRule='exact' or 'atLeast', extra height above the font's descent shifts the baseline downward to (lineBoxHeight - descent)"
+      },
+      "needs": "confirm exact baseline offset vs font descent across Word 2016+ and Word for the Web",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.33 CT_Spacing, §17.18.48 ST_LineSpacingRule" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "wml.pPr.lineHeight.inlineAndVertAlign",
+      "kind": "behavior",
+      "subject": ["wp:inline", "w:vertAlign", "w:position", "w:spacing/@w:lineRule"],
+      "value": {
+        "inline_expansion": "under auto or atLeast, an inline wp:inline drawing expands line ascent above the baseline to max(textAscent, extentY); auto multipliers scale text line height rather than multiplying the inline image height",
+        "exact_clip": "under w:lineRule='exact', neither inline drawings nor raised w:position runs expand the line box and instead clip vertically"
+      },
+      "needs": "confirm inline image extra-leading addition under w:lineRule='auto' (>240) in Microsoft Word",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.33, §17.3.2.24 w:position, §17.3.2.42 w:vertAlign, §20.4.2.8 wp:inline" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "wml.pPr.lineHeight.printerAndRounding",
+      "kind": "behavior",
+      "subject": ["w:compat/w:usePrinterMetrics", "w:compat/w:spacingInWholePoints", "w:compat/w:suppressBottomSpacing"],
+      "value": {
+        "w:usePrinterMetrics": "uses target printer font metrics instead of screen metrics when computing line heights and wraps",
+        "w:spacingInWholePoints": "rounds w:before and w:after paragraph spacing to whole points",
+        "w:suppressBottomSpacing": "suppresses extra line-spacing below the final line at page bottom when testing page fit"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.21 w:compat" }],
+      "confidence": "spec-stated"
     }
   ]
 }

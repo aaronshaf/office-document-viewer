@@ -240,6 +240,10 @@ export function extractDocumentReferences(doc: OfficeDocumentIR): ExtractedRefer
     for (const note of Object.values(doc.footnotes)) {
       collector.visitBlocks(note.blocks, 'footnote');
     }
+  } else if (doc.kind === 'pdf') {
+    for (const page of doc.pages) {
+      collector.visitBlocks(page.blocks, 'body');
+    }
   } else {
     for (const slide of doc.slides) {
       for (const element of slide.elements) {

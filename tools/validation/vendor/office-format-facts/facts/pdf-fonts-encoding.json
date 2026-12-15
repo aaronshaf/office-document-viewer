@@ -1,0 +1,175 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-fonts-encoding",
+  "facts": [
+    {
+      "id": "pdf.fonts.simpleDictKeys",
+      "kind": "content-model",
+      "subject": "simple font dictionary",
+      "value": {
+        "required": ["Type /Font", "Subtype (Type1, MMType1, TrueType, Type3)", "BaseFont"],
+        "conditional": ["FirstChar, LastChar, Widths (required unless base-14)", "FontDescriptor (required unless base-14 or Type3)"],
+        "optional": ["Encoding", "ToUnicode"]
+      },
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.6 Simple Fonts" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fonts.base14",
+      "kind": "behavior",
+      "subject": "standard 14 font names",
+      "value": "Times, Helvetica, Courier, Symbol and ZapfDingbats (with their bold and italic variants) may be named without embedding; a viewer supplies its own glyphs and metrics for them",
+      "viewer_relevance": "base-14 names resolve without a font program, but the substituted face differs between viewers, so layout can drift",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.2.2 Standard Type 1 Fonts (Base 14)" },
+        { "spec": "corpus", "ref": "d04-fonts-encoding" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fonts.widthsRequired",
+      "kind": "behavior",
+      "subject": ["FirstChar", "LastChar", "Widths", "MissingWidth"],
+      "value": "Widths[i] gives the advance for code FirstChar + i in glyph space units; codes outside the range take the FontDescriptor MissingWidth, which defaults to 0",
+      "viewer_relevance": "advances drive the text layout even when the glyph shape is substituted, so a missing Widths array shifts every following glyph",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.6.2.1 General" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fonts.differences",
+      "kind": "mapping",
+      "subject": ["Encoding", "BaseEncoding", "Differences"],
+      "value": {
+        "shape": "Encoding dictionary with optional BaseEncoding and a Differences array",
+        "differences": "array of an integer code followed by glyph names; each name binds to the current code and the code then increments by one",
+        "precedence": "Differences overrides BaseEncoding for the codes it lists",
+        "BaseEncoding_names": ["StandardEncoding", "WinAnsiEncoding", "MacRomanEncoding", "MacExpertEncoding"],
+        "symbolic_default": "for a symbolic non-base-14 font with no Encoding entry, the font program's built-in encoding is used"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.6.1 Encodings for Type 1 Fonts" },
+        { "spec": "ISO-32000-1", "ref": "§9.6.6 Character Encoding" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fonts.fontDescriptorFlags",
+      "kind": "value-space",
+      "subject": "FontDescriptor /Flags",
+      "value": {
+        "FixedPitch": 1,
+        "Serif": 2,
+        "Symbolic": 4,
+        "Script": 8,
+        "Nonsymbolic": 32,
+        "Italic": 64,
+        "AllCap": 65536,
+        "SmallCap": 131072,
+        "ForceBold": 262144
+      },
+      "viewer_relevance": "Symbolic and Nonsymbolic together decide whether the viewer trusts the built-in encoding or applies the Encoding entry",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.8 Font Descriptors" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fonts.fontFileKeys",
+      "kind": "packaging",
+      "subject": ["FontFile", "FontFile2", "FontFile3"],
+      "value": {
+        "FontFile": "embedded Type 1 program",
+        "FontFile2": "embedded TrueType program",
+        "FontFile3": "embedded CFF or OpenType program; /Subtype names the variant"
+      },
+      "viewer_relevance": "the key a descriptor uses tells the viewer which parser to run before it reads any glyph",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.9 Embedded Font Programs" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fonts.symbolicCmap",
+      "kind": "behavior",
+      "subject": ["TrueType", "cmap (3,0)", "Symbolic"],
+      "value": "a symbolic TrueType font with no Encoding entry is looked up in the (3,0) symbol cmap, trying the raw code and then the code offset into the 0xF000 private-use range",
+      "viewer_relevance": "without this fallback, symbolic subset fonts render as blank or wrong glyphs even though the codes are correct",
+      "needs": "compare how common viewers order the raw-code and 0xF000 lookups",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.6.6.4 Encodings for TrueType Fonts" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.fonts.type0Identity",
+      "kind": "content-model",
+      "subject": "Type0 composite font",
+      "value": {
+        "Subtype": "Type0",
+        "Encoding": "predefined CMap name or embedded CMap stream; Identity-H gives two-byte codes that are CIDs",
+        "DescendantFonts": "one-element array holding a CIDFont dictionary",
+        "CIDToGIDMap": "default Identity for CIDFontType2"
+      },
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.7 Composite Fonts" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fonts.cidWidths",
+      "kind": "default",
+      "subject": ["DW", "W"],
+      "value": {
+        "DW": "default advance for CIDs with no W entry, default 1000",
+        "W": "array of forms c [w1 w2 ...] or cfirst clast w"
+      },
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.7.4.3 Glyph Metrics in CIDFonts" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fonts.cmapCodespace",
+      "kind": "behavior",
+      "subject": ["begincodespacerange", "CMap"],
+      "value": "the codespace ranges in a CMap set how many bytes each code occupies, so the viewer reads a code by testing the shortest matching range first",
+      "viewer_relevance": "a CMap with mixed one- and two-byte codespaces is only decoded correctly when the viewer tests each range in order",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.7.5 CMaps" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fonts.toUnicode",
+      "kind": "mapping",
+      "subject": ["ToUnicode", "bfchar", "bfrange"],
+      "value": "the ToUnicode CMap maps character codes to UTF-16BE strings using bfchar pairs and bfrange entries",
+      "viewer_relevance": "text search and copy use ToUnicode, so a wrong or absent map gives correct glyphs with unusable text",
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.10.3 ToUnicode CMaps" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.fonts.missingFontFallback",
+      "kind": "behavior",
+      "subject": ["FontFile", "FontDescriptor", "Widths"],
+      "value": "when no embedded program is present for a non-base-14 font, the viewer substitutes a face and keeps the Widths array for layout, so advances still match the producer",
+      "viewer_relevance": "keeping the producer's widths keeps line breaks stable even when the glyph shapes change",
+      "needs": "measure line-break drift in one substituted render before stating the widths rule as a viewer guarantee",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.2.1 General" },
+        { "spec": "corpus", "ref": "alloy-pdf-dangling-resource" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.fonts.danglingResourceName",
+      "kind": "behavior",
+      "subject": ["Tf", "Resources /Font"],
+      "value": "a Tf operand that names a font missing from the Resources dictionary is an error in the content; a viewer can skip the text run or use a default font and keep executing the stream",
+      "viewer_relevance": "stopping at the first dangling name hides all later text on the page, so tolerant execution is the common choice",
+      "needs": "record which fallback each target viewer applies for a missing Tf font",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.8.3 Resource Dictionaries" },
+        { "spec": "corpus", "ref": "alloy-pdf-dangling-resource" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.fonts.delta20Model",
+      "kind": "invariant",
+      "subject": ["simple font", "composite font", "FontDescriptor"],
+      "value": "PDF 2.0 keeps the simple and composite font dictionary model and the descriptor keys described above; the deltas to check are deprecated font types and encoding entries listed in the 2.0 deprecation clauses",
+      "needs": "pull the 2.0 deprecation list and mark each font-related item before writing any 2.0 viewer rule",
+      "provenance": [{ "spec": "ISO-32000-2", "ref": "§9.6 Simple Fonts" }],
+      "confidence": "inferred"
+    }
+  ]
+}

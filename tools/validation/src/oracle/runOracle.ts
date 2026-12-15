@@ -234,7 +234,7 @@ export function extractCanonicalDocumentText(doc: OfficeDocumentIR): string {
       }
     }
     for (const note of Object.values(doc.footnotes)) collectBlockText(note.blocks, out);
-  } else {
+  } else if (doc.kind === 'presentation') {
     for (const slide of doc.slides) {
       if (slide.title !== undefined) out.push(slide.title);
       for (const el of slide.elements) {
@@ -242,6 +242,10 @@ export function extractCanonicalDocumentText(doc: OfficeDocumentIR): string {
         if (c.type === 'text') collectBlockText(c.blocks, out);
         else if (c.type === 'table') collectBlockText([c.table], out);
       }
+    }
+  } else {
+    for (const page of doc.pages) {
+      collectBlockText(page.blocks, out);
     }
   }
   return out.join(' ');

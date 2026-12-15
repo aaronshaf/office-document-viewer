@@ -1,0 +1,158 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-document-formatting-bridge",
+  "facts": [
+    {
+      "id": "pdf.docfmt.paragraphSpacingBaked",
+      "kind": "behavior",
+      "subject": "Paragraph spacing and inter-paragraph gaps in PDF",
+      "value": "PDF content streams have no paragraph object or margin-collapsing rule; producers bake Word/ODF space-before and space-after into explicit Td/Tm baseline jumps, while Tagged PDF records logical /SpaceBefore and /SpaceAfter on /P /StructElem",
+      "viewer_relevance": "reflowable viewers read /SpaceBefore and /SpaceAfter from /StructTreeRoot when available and infer paragraph breaks from larger baseline jumps in untagged PDFs",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.4.2 Text-Positioning Operators, §14.8.5.4.2 Block-Level Structure Elements" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.docfmt.listsAndHangingIndents",
+      "kind": "behavior",
+      "subject": "Lists, bullets, numbering, and hanging indents in PDF",
+      "value": "visual list markers are ordinary positioned glyphs (often in Symbol/Wingdings or embedded fonts) followed by a Td jump to the body indent; logical list hierarchy is preserved only via Tagged PDF /L -> /LI -> (/Lbl, /LBody) with /ListNumbering",
+      "viewer_relevance": "without Tagged PDF /Lbl separation, copy/paste merges bullet characters directly into body text",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.4.2 Grouping Elements, §14.8.5.5 List Attributes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.docfmt.tablesPathsPlusText",
+      "kind": "behavior",
+      "subject": "Tables rendered as decoupled paths and positioned text",
+      "value": "in PDF content streams, a table is simply stroked grid rules (m/l/re S), filled cell shading rectangles (re f), and positioned BT..ET text runs; logical rows, columns, and /RowSpan//ColSpan exist only in Tagged PDF /Table -> /TR -> (/TH, /TD)",
+      "viewer_relevance": "table extraction from untagged PDFs must intersect horizontal/vertical ruling paths with text bounding boxes",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.5 Path Construction and Painting, §14.8.4.2 Table Elements" },
+        { "spec": "corpus", "ref": "d20-page-geometry-viewport" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.docfmt.underlinesAndStrikethrough",
+      "kind": "behavior",
+      "subject": "Underlines, double-underlines, and strikethrough in PDF",
+      "value": "PDF has no text-decoration operator; producers draw underlines, double-underlines, wavy lines, and strikethrough as independent stroked paths (m l S) or thin filled rectangles (re f) positioned relative to baseline using font UnderlinePosition/UnderlineThickness",
+      "viewer_relevance": "viewers paint these paths directly; Tagged PDF /TextDecorationType records the logical decoration for reflow/accessibility",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.5 Path Construction and Painting, §14.8.5.4.3 Table 344" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.docfmt.textHighlightAndShading",
+      "kind": "behavior",
+      "subject": "Text highlight and background shading painter's order",
+      "value": "inline background shading is painted as filled rectangles (re f) BEFORE the text object in painter's order, whereas interactive /Highlight annotations are painted AFTER page content using /BM /Multiply (or translucent /CA) so dark text remains legible",
+      "viewer_relevance": "painting an opaque /Highlight annotation without Multiply blend mode obscures the underlying text",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.3.5 Blend Mode, §12.5.6.10 Text Markup Annotations" },
+        { "spec": "corpus", "ref": "d16-annotation-subtypes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.docfmt.headersFootersArtifacts",
+      "kind": "behavior",
+      "subject": "Headers, footers, page numbers, and watermarks as /Artifact",
+      "value": "running headers, footers, page numbers, and background watermarks are painted into each page's content stream (often via shared Form XObjects) and wrapped in '/Artifact << /Type /Pagination /Subtype /Header|/Footer|/Watermark >> BDC ... EMC' in Tagged PDF",
+      "viewer_relevance": "accessibility and reflow readers skip /Artifact /Pagination runs so headers/footers do not interrupt body paragraphs mid-sentence",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.2.2 Real Content and Artifacts, Table 330" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.docfmt.footnotesAndEndnotes",
+      "kind": "behavior",
+      "subject": "Footnotes and endnotes representation in PDF",
+      "value": "visually encoded as a short horizontal separator rule, superscript reference glyphs (via Ts or reduced Tf + elevated Tm), and smaller bottom-of-page text; logically linked via Tagged PDF /Note (or PDF 2.0 /FENote with /NoteType /Footnote|/Endnote)",
+      "viewer_relevance": "tagged readers can present footnotes inline or on demand without breaking main-column flow",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.4.4 Inline-Level Structure Elements" },
+        { "spec": "ISO-32000-2", "ref": "§14.8.4.8.3 Footnotes and endnotes (FENote)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.docfmt.multiColumnReadingOrder",
+      "kind": "behavior",
+      "subject": "Multi-column text layout and reading order recovery",
+      "value": "PDF content streams need not paint columns in logical reading order (e.g. a stream may paint all bold headings first, then body text across columns); viewers determine reading order from /StructTreeRoot first, /Threads second, and geometric column segmentation last",
+      "viewer_relevance": "sorting text purely by Y coordinate interleaves left and right columns on every line",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.4.3 Articles, §14.8.2.5 Page Content Order" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.docfmt.hyperlinksDecoupledFromText",
+      "kind": "behavior",
+      "subject": "Hyperlinks decoupled from visual text runs",
+      "value": "blue underlined text in a PDF content stream has no inherent link semantics; clickability comes exclusively from a separate /Subtype /Link annotation in page /Annots whose /Rect (or /QuadPoints) overlaps the text and carries /A or /Dest",
+      "viewer_relevance": "viewers must render an interactive annotation layer over the canvas/text layer to make links clickable",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.5 Link Annotations" },
+        { "spec": "corpus", "ref": "d08-annotations-navigation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.docfmt.framesBordersTextBoxes",
+      "kind": "behavior",
+      "subject": "Text boxes, callout frames, and clipped drop caps",
+      "value": "boxed paragraphs and text frames compile to stroked/filled path rectangles (re B/S/f) paired with W n clipping rectangles (or Form XObject /BBox clips) that constrain overflowing inner text",
+      "viewer_relevance": "text clipped by W n remains in the content stream; strict text layers check clipping bounds when deciding whether hidden text should be selectable",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.5.4 Clipping Path Operators, §8.10.2 Form Dictionaries" },
+        { "spec": "corpus", "ref": "d20-page-geometry-viewport" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.docfmt.tabsAndLeadersBaked",
+      "kind": "behavior",
+      "subject": "Tab stops and dot leaders compiled into explicit positioning",
+      "value": "PDF has no tab-stop or leader operator; producers expand tabs into horizontal Td/Tm jumps and emit repeated period/dash glyphs or stroked dashed rules for table-of-contents dot leaders",
+      "viewer_relevance": "table-of-contents extractors collapse repeated leader dots (or /Artifact-tagged leaders) when generating clean outlines",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.4.2 Text-Positioning Operators, §14.8.2.2.3 Incidental Artifacts" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.docfmt.marginsAndPageBoxes",
+      "kind": "behavior",
+      "subject": "Page margins vs PDF /MediaBox, /CropBox, /TrimBox, /ArtBox",
+      "value": "PDF /MediaBox holds the physical sheet size (e.g. Letter [0 0 612 792] or A4 [0 0 595.28 841.89]); Word/ODF page margins are baked directly into content coordinates while /ArtBox optionally marks the meaningful content bounding box",
+      "viewer_relevance": "viewers always size the page canvas to /CropBox (clamped to /MediaBox), never shrinking to /ArtBox unless explicitly cropping margins",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.11.2.1 Page Boundaries" },
+        { "spec": "corpus", "ref": "d02-pages-boxes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.docfmt.fontSubstitutionMetricDrift",
+      "kind": "behavior",
+      "subject": "Non-embedded font substitution and per-glyph width locking",
+      "value": "when a non-embedded font is substituted by a local system font whose native glyph widths differ, conforming viewers still place each glyph at the advance specified by the PDF /Widths array (or stretch/compress the run horizontally) to prevent line overflow and column collisions",
+      "viewer_relevance": "locking glyph x-positions to PDF /Widths preserves document layout fidelity even when the exact font is unavailable",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.2.2 Standard Type 1 Fonts, §9.8.1 Font Descriptors" },
+        { "spec": "observation", "ref": "pdf.js canvas.js / text_layer.js width scaling" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

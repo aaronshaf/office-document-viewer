@@ -1,0 +1,204 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-prepress-outputintents",
+  "facts": [
+    {
+      "id": "pdf.prepress.outputIntentDictionary",
+      "kind": "content-model",
+      "subject": ["/OutputIntents", "/Type /OutputIntent", "/S", "/OutputConditionIdentifier"],
+      "value": {
+        "location": "array in the document catalog; each entry is an output intent dictionary",
+        "S": ["GTS_PDFX", "GTS_PDFA1", "ISO_PDFE1"],
+        "OutputConditionIdentifier": "text string naming the printing condition, such as a registry entry",
+        "OutputCondition": "optional human-readable description of the condition",
+        "RegistryName": "optional URL naming the registry that holds the condition",
+        "Info": "optional text describing the intended output device"
+      },
+      "viewer_relevance": "a viewer or preflight tool reads the identifier to decide what colour behaviour the file was prepared for; a missing identifier leaves the intent undefined",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.11.5 Output Intents" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.prepress.destOutputProfile",
+      "kind": "packaging",
+      "subject": ["/DestOutputProfile", "ICC profile stream", "/N"],
+      "value": {
+        "form": "an ICC profile stream referenced from an output intent",
+        "N": "component count that must match the colour model of the condition; four for CMYK conditions",
+        "use": "the profile is the device model used when the intent's colours are converted for the target condition"
+      },
+      "viewer_relevance": "a profile whose component count disagrees with the page's colour space gives wrong conversions with no error, so a checker must compare N with the output condition before trusting the intent",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.11.5 Output Intents" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.prepress.overprintFlags",
+      "kind": "attributes",
+      "subject": ["ExtGState", "/OP", "/op", "/OPM"],
+      "value": {
+        "OP": "boolean; stroking overprint",
+        "op": "boolean; non-stroking overprint; when absent it defaults to the value of OP",
+        "OPM": "overprint mode, 0 or 1; default 0"
+      },
+      "viewer_relevance": "an overprint flag set to true with a default mode is a common source of unexpected colour in CMYK output, because the flag changes how the paint composes with what is already on the page",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.7 Overprint Control" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.prepress.overprintModeZeroComponent",
+      "kind": "behavior",
+      "subject": ["/OPM 1", "CMYK", "zero component"],
+      "value": "with OPM 1 and a DeviceCMYK paint, a component whose value is zero leaves the existing colour in that channel unchanged; with OPM 0 the zero value paints over the channel, and the rule applies only where overprint is on",
+      "viewer_relevance": "a viewer that ignores OPM 1 paints white over knocked-out plates and loses the registration of black text placed on top of a colour",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.7 Overprint Control" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.prepress.blackGenerationUndercolour",
+      "kind": "behavior",
+      "subject": ["/BG", "/BG2", "/UCR", "/UCR2", "/TR", "/TR2"],
+      "value": {
+        "BG": "black generation function from CMYK to K",
+        "UCR": "undercolour removal function that reduces CMY when K is added",
+        "TR": "transfer function applied to each colour component before output",
+        "BG2_UCR2_TR2": "PDF 1.3 forms that allow the default to be selected with the Default name instead of a function",
+        "default": "when TR2 is absent the default transfer is the identity"
+      },
+      "viewer_relevance": "a viewer that ignores BG and UCR prints different black on the same page, and a TR that inverts a channel inverts the output without any warning",
+      "needs": "confirm the default names accepted by BG2, UCR2 and TR2 in ISO 32000-2 before recording them as values",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§10.3 Black Generation, Undercolour Removal, and Transfer" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.prepress.halftoneDictionary",
+      "kind": "attributes",
+      "subject": ["/HT", "/HalftoneType"],
+      "value": {
+        "HalftoneType": {"1": "single frequency and angle with a spot function", "5": "per-colorant halftones selected by colorant name", "6": "threshold array", "10": "stream halftone with a threshold array", "16": "stream halftone with a precomputed spot function"},
+        "location": "/HT entry of an ExtGState dictionary"
+      },
+      "viewer_relevance": "a halftone is device-specific; a viewer that cannot honour a type should fall back to its default screen rather than substitute a different frequency silently",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§10.5 Halftones" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.prepress.blackPointCompensation",
+      "kind": "attributes",
+      "subject": ["ExtGState", "/UseBlackPtComp"],
+      "value": {
+        "UseBlackPtComp": "PDF 2.0 setting with values ON, OFF or Default that controls black point compensation during colour conversion",
+        "absent": "treated as Default"
+      },
+      "viewer_relevance": "a 1.7 viewer ignores the key, so the same page can show different shadow detail in a 2.0 viewer and a 1.7 viewer",
+      "needs": "confirm the Default meaning and whether the key applies only to images or to all colour conversions in ISO 32000-2",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§11.7 Black Point Compensation" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.prepress.smoothnessFlatnessStrokeAdjust",
+      "kind": "value-space",
+      "subject": ["/SM", "/FL", "/SA"],
+      "value": {
+        "SM": "smoothness tolerance as a number in device space; a larger value renders curves faster with less precision",
+        "FL": "flatness tolerance in device pixels; a curve is replaced by line segments within this distance",
+        "SA": "boolean stroke adjustment; default false",
+        "location": "ExtGState parameters, except FL which is set through the graphics state"
+      },
+      "viewer_relevance": "a large FL turns smooth curves into visible polygons on fine print, and SA changes whether thin strokes land on pixel edges, so both affect printed sharpness",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§10.6 Smoothness and Flatness" },
+        { "spec": "corpus", "ref": "d10-tagged-structure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.prepress.separationInfo",
+      "kind": "content-model",
+      "subject": ["/SeparationInfo", "page dictionary"],
+      "value": {
+        "location": "entry of a page dictionary used by prepress tooling to describe the separations on the page",
+        "keys": "member keys of the separation dictionary to be confirmed"
+      },
+      "viewer_relevance": "a viewer does not draw from this entry; preflight tools use it to list the separations a page expects",
+      "needs": "pin the exact keys of the separation information dictionary from the page-level clause before writing any conformance vector",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.11.4 Separation Information" },
+        { "spec": "corpus", "ref": "d10-tagged-structure" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.prepress.printerMarkAndTrapNetAnnotations",
+      "kind": "content-model",
+      "subject": ["/Subtype /PrinterMark", "/Subtype /TrapNet"],
+      "value": {
+        "PrinterMark": "annotation drawn as a printer's mark, such as crop or registration marks; MarkStyle names the style",
+        "TrapNet": "annotation that holds the trap network for the page; it is not drawn in normal viewing",
+        "use": "both annotation subtypes are placed on the page so that a printing workflow can find them without re-deriving the marks"
+      },
+      "viewer_relevance": "a viewer that shows a TrapNet annotation as a visible shape draws the trap network over the page, so viewers should hide TrapNet annotations in normal display",
+      "needs": "confirm whether TrapNet is hidden by the NoView flag or by annotation type alone before writing a viewer rule",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6 Annotation Types" },
+        { "spec": "corpus", "ref": "d10-tagged-structure" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.prepress.dPartRoot",
+      "kind": "content-model",
+      "subject": ["/DPartRoot", "document parts"],
+      "value": {
+        "location": "entry in the document catalog pointing at the root of a tree of document parts",
+        "nodes": "each node groups page ranges and carries its own metadata; the tree can nest",
+        "use": "lets a file that bundles several printable parts address each part without splitting the file"
+      },
+      "viewer_relevance": "a viewer that ignores DPartRoot still opens the file, but a print tool that splits by part reads the wrong page ranges",
+      "needs": "pull the node keys and the page-range encoding from the document parts clause of ISO 32000-2 before stating them",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.13 Document Parts" },
+        { "spec": "corpus", "ref": "d10-tagged-structure" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.prepress.trimBleedArtBoxDefaults",
+      "kind": "default",
+      "subject": ["/TrimBox", "/BleedBox", "/ArtBox", "/CropBox", "/MediaBox"],
+      "value": {
+        "MediaBox": "required on each page; the full physical sheet",
+        "CropBox": "defaults to the MediaBox",
+        "BleedBox": "defaults to the CropBox",
+        "TrimBox": "defaults to the CropBox",
+        "ArtBox": "defaults to the CropBox"
+      },
+      "viewer_relevance": "a print tool that reads TrimBox without a value gets the crop region, which is wrong when the crop box carries a bleed margin",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.11.2 Page Boundaries" },
+        { "spec": "corpus", "ref": "d10-tagged-structure" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

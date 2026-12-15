@@ -9,7 +9,7 @@
  * Raw XML DOM nodes NEVER cross the core boundary.
  */
 
-export type DocumentFormat = 'docx' | 'odt' | 'pptx' | 'odp';
+export type DocumentFormat = 'docx' | 'odt' | 'pptx' | 'odp' | 'pdf';
 
 export type DiagnosticSeverity = 'info' | 'warning' | 'error';
 
@@ -739,4 +739,146 @@ export interface PresentationIR extends BaseDocumentIR {
   readonly showSettings?: PresentationShowSettings;
 }
 
-export type OfficeDocumentIR = FlowDocumentIR | PresentationIR;
+/** Axis-aligned rectangle in default user space points (`x0,y0` lower-left, `x1,y1` upper-right unless noted). */
+export interface PdfRect {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
+/** A positioned run of text in top-down page points (origin: top-left of the visible CropBox). */
+export interface PdfTextSpan {
+  readonly text: string;
+  readonly xPt: number;
+  /** Baseline Y in top-down page points. */
+  readonly yPt: number;
+  readonly fontSizePt: number;
+  readonly fontFamily?: string;
+  readonly bold?: boolean;
+  readonly italic?: boolean;
+  readonly color?: string;
+  readonly widthPt?: number;
+  readonly opacity?: number;
+  readonly rotationDeg?: number;
+  readonly ocgId?: string;
+}
+
+/** A painted path as an SVG `d` string in top-down page points. */
+export interface PdfPathOp {
+  readonly d: string;
+  readonly fill?: string;
+  readonly stroke?: string;
+  readonly strokeWidthPt?: number;
+  readonly lineCap?: 'butt' | 'round' | 'square';
+  readonly lineJoin?: 'miter' | 'round' | 'bevel';
+  readonly miterLimit?: number;
+  readonly fillRule?: 'nonzero' | 'evenodd';
+  readonly fillOpacity?: number;
+  readonly strokeOpacity?: number;
+  readonly blendMode?: string;
+  readonly dashArray?: readonly number[];
+  readonly ocgId?: string;
+}
+
+export interface PdfImagePlacement {
+  readonly assetId: string;
+  readonly xPt: number;
+  readonly yPt: number;
+  readonly widthPt: number;
+  readonly heightPt: number;
+  readonly opacity?: number;
+  readonly alt?: string;
+  readonly ocgId?: string;
+}
+
+export interface PdfAnnotation {
+  readonly kind: 'link' | 'text' | 'highlight' | 'underline' | 'freetext' | 'widget' | 'other';
+  readonly rect: PdfRect;
+  readonly href?: string;
+  readonly targetPage?: number;
+  readonly contents?: string;
+  readonly author?: string;
+  readonly hidden?: boolean;
+  readonly printable?: boolean;
+  readonly noView?: boolean;
+  readonly fieldName?: string;
+  readonly fieldType?: 'text' | 'checkbox' | 'radio' | 'choice' | 'signature' | 'button';
+  readonly fieldValue?: string;
+  readonly readOnly?: boolean;
+}
+
+export interface PdfOutlineItem {
+  readonly title: string;
+  readonly targetPage?: number;
+  readonly href?: string;
+  readonly children: readonly PdfOutlineItem[];
+}
+
+export interface PdfOcgEntry {
+  readonly id: string;
+  readonly name: string;
+  readonly visible: boolean;
+}
+
+export interface PdfSignatureInfo {
+  readonly name?: string;
+  readonly reason?: string;
+  readonly location?: string;
+  readonly byteRangeValid: boolean;
+  readonly docMdpP?: 1 | 2 | 3;
+}
+
+export interface PdfPermissions {
+  readonly print: boolean;
+  readonly modify: boolean;
+  readonly copy: boolean;
+  readonly annotate: boolean;
+  readonly fillForms: boolean;
+  readonly accessibility: boolean;
+  readonly assemble: boolean;
+  readonly highQualityPrint: boolean;
+}
+
+export interface PdfEncryptionInfo {
+  readonly v: number;
+  readonly r: number;
+  readonly cipher: 'RC4' | 'AES-128' | 'AES-256' | 'None';
+  readonly encryptMetadata: boolean;
+}
+
+export interface PdfPage {
+  readonly pageNumber: number;
+  /** Visible width in pt after CropBox clamping, `/Rotate` and `/UserUnit`. */
+  readonly widthPt: number;
+  readonly heightPt: number;
+  readonly mediaBox: PdfRect;
+  readonly cropBox: PdfRect;
+  readonly rotateDeg: 0 | 90 | 180 | 270;
+  readonly userUnit: number;
+  readonly label?: string;
+  readonly transition?: string;
+  readonly textSpans: readonly PdfTextSpan[];
+  readonly paths: readonly PdfPathOp[];
+  readonly images: readonly PdfImagePlacement[];
+  readonly annotations: readonly PdfAnnotation[];
+  /** Reading-order paragraphs reconstructed from `textSpans` (reflow, search, export). */
+  readonly blocks: readonly BlockNode[];
+}
+
+/** Fixed-layout PDF document (ISO 32000-1 / 32000-2). */
+export interface PdfDocumentIR extends BaseDocumentIR {
+  readonly kind: 'pdf';
+  readonly format: 'pdf';
+  readonly pdfVersion: string;
+  readonly linearized?: boolean;
+  readonly tagged?: boolean;
+  readonly pages: readonly PdfPage[];
+  readonly outlines?: readonly PdfOutlineItem[];
+  readonly permissions?: PdfPermissions;
+  readonly encryption?: PdfEncryptionInfo;
+  readonly ocgs?: readonly PdfOcgEntry[];
+  readonly signatures?: readonly PdfSignatureInfo[];
+}
+
+export type OfficeDocumentIR = FlowDocumentIR | PresentationIR | PdfDocumentIR;

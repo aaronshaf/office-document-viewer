@@ -1,0 +1,13 @@
+{
+  "suite": "pdf-patterns-ocg-sig",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"ocmd-allOn-true","input":{"policy":"AllOn","states":[true,true]},"expected":{"visible":true}},
+    {"id":"ocmd-anyOff-true","input":{"policy":"AnyOff","states":[true,false]},"expected":{"visible":true}},
+    {"id":"shading-type-2-valid","input":{"shadingType":2},"expected":{"valid":true}},
+    {"id":"function-type-1-invalid","input":{"functionType":1},"expected":{"valid":false}},
+    {"id":"byterange-valid","input":{"off1":0,"len1":100,"off2":150,"len2":50,"fileLen":200},"expected":{"valid":true}},
+    {"id":"docmdp-p2-allows-fillForm","input":{"docMdpP":2,"action":"fillForm"},"expected":{"allowed":true}},
+    {"id":"text-bom-utf8","input":{"b0":239,"b1":187,"b2":191},"expected":{"encoding":"UTF-8"}}
+  ]
+}

@@ -1,0 +1,224 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-forms-security",
+  "facts": [
+    {
+      "id": "pdf.forms.acroFormRootAndNeedAppearances",
+      "kind": "attributes",
+      "subject": ["/AcroForm", "/Fields", "/NeedAppearances", "/SigFlags", "/DR", "/DA", "/Q", "/XFA"],
+      "value": {
+        "required_Fields": "array of root field dictionaries under /Root /AcroForm",
+        "defaults": { "NeedAppearances": false, "SigFlags": 0, "Q": 0 },
+        "SigFlags_bits": "bit 1 (1) SignaturesExist; bit 2 (2) AppendOnly",
+        "NeedAppearances_1_7": "when true in PDF 1.7, requests viewer to synthesize /Widget /AP streams from /V and /DA",
+        "pdf_2_0_delta": "PDF 2.0 deprecates /NeedAppearances (requiring every visible /Widget to carry /AP /N) and deprecates /XFA forms"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.2 Interactive Form Dictionary, §12.7.8 XFA Forms" },
+        { "spec": "ISO-32000-2", "ref": "§12.7.2 Interactive form dictionary, §12.7.9 XFA forms" },
+        { "spec": "corpus", "ref": "d09-forms-security" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.forms.fieldHierarchyAndInheritance",
+      "kind": "behavior",
+      "subject": ["/Parent", "/Kids", "/T", "/V", "/DV", "/FT", "/Ff"],
+      "value": {
+        "tree_linkage": "ancestor /Kids and child /Parent pointers form the AcroForm tree; single-widget fields commonly merge field and /Subtype /Widget keys into one dictionary",
+        "qualified_name": "concatenate non-empty /T partial names from root to leaf separated by '.' (0x2E, forbidden inside /T)",
+        "inheritable_keys": ["/FT", "/Ff", "/V", "/DV", "/DA", "/Q", "/Opt", "/MaxLen"],
+        "inheritance_fallback": "resolve missing keys upward through /Parent ancestors; /DA and /Q further inherit from /AcroForm"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.3.1–12.7.3.2 Field Dictionaries and Field Names" },
+        { "spec": "ISO-32000-2", "ref": "§12.7.3.1–12.7.3.2" },
+        { "spec": "corpus", "ref": "d09-forms-security" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.forms.fieldTypesAndCommonFlags",
+      "kind": "value-space",
+      "subject": ["/FT", "/Btn", "/Tx", "/Ch", "/Sig", "/Ff"],
+      "value": {
+        "field_types": ["/Btn (button)", "/Tx (text)", "/Ch (choice)", "/Sig (signature)"],
+        "common_Ff_bits_1_based": {
+          "default": 0,
+          "bit_1": "ReadOnly (1) freezes field value and blocks interaction",
+          "bit_2": "Required (2)",
+          "bit_3": "NoExport (4)"
+        }
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.3.1 Table 220 & Table 221" },
+        { "spec": "ISO-32000-2", "ref": "§12.7.3.1 Table 224 & Table 226" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.forms.buttonTextChoiceSemantics",
+      "kind": "behavior",
+      "subject": ["/Btn", "/Tx", "/Ch", "/MaxLen", "/Opt", "/I"],
+      "value": {
+        "Btn_flags": "bit 17 (65536) Pushbutton (no persistent /V); bit 16 (32768) Radio (bit 15 NoToggleToOff, bit 26 RadiosInUnison); neither = checkbox matching /V and /AS against /AP /N keys or /Off",
+        "Tx_flags": "bit 13 (4096) Multiline; bit 14 (8192) Password; bit 21 FileSelect; bit 24 DoNotScroll; bit 25 (16777216) Comb (splits /Rect into /MaxLen equal character cells when Multiline/Password/FileSelect are off); bit 26 RichText (/RV + /DS, deprecated in PDF 2.0)",
+        "Ch_flags": "bit 18 (131072) Combo vs list box; bit 19 (262144) Edit; bit 22 (2097152) MultiSelect (/I holds sorted 0-based selected indices); /Opt lists string items or [export display] pairs"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.4.2 Button Fields, §12.7.4.3 Text Fields, §12.7.4.4 Choice Fields" },
+        { "spec": "ISO-32000-2", "ref": "§12.7.4.2–12.7.4.4" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.forms.defaultAppearanceSynthesis",
+      "kind": "behavior",
+      "subject": ["/DA", "/MK", "Tf"],
+      "value": {
+        "DA_tokens": "content-stream commands emitted inside /Tx BMC ... EMC carrying /FontName size Tf (looked up in /DR -> /AcroForm /DR) and a colour operator (g, rg, k)",
+        "auto_font_size": "size == 0 in /DA instructs the viewer to auto-fit glyph height within the inner padded widget box",
+        "MK_appearance": "widget /MK defines /R rotation (0, 90, 180, 270; default 0), /BC border colour, /BG fill colour, and /CA caption"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.19 Widget Annotations, §12.7.3.3 Variable Text" },
+        { "spec": "ISO-32000-2", "ref": "§12.5.6.19, §12.7.3.3" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.forms.digitalSignatures",
+      "kind": "packaging",
+      "subject": ["/FT /Sig", "/Type /Sig", "/Type /DocTimeStamp", "/ByteRange", "/Contents", "/SubFilter", "/DSS"],
+      "value": {
+        "sig_dict": "required /Filter, /SubFilter (/adbe.pkcs7.detached, /ETSI.CAdES.detached, /ETSI.RFC3161; SHA-1 /adbe.x509.rsa_sha1 and /adbe.pkcs7.sha1 deprecated in PDF 2.0), unencrypted hex /Contents, and /ByteRange [0 len1 off2 len2]",
+        "byterange_exclusion": "digest spans exact revision bytes outside the <...> hex /Contents token; incremental %%EOF updates preserve prior signed byte ranges",
+        "pdf_2_0_dss_docmdp": "PDF 2.0 standardizes /Type /DocTimeStamp, /Root /DSS (/Certs, /OCSPs, /CRLs, /VRI) validation store, and /Perms /DocMDP (/P in 1..3, default 2)"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.4.5 Signature Fields, §12.8.1 General, §12.8.2.2 DocMDP, §12.8.3 Signature Interoperability" },
+        { "spec": "ISO-32000-2", "ref": "§12.8.1–12.8.4, §12.8.4.3 Document Security Store (DSS)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.security.encryptTrailerAndScope",
+      "kind": "invariant",
+      "subject": ["/Encrypt", "/ID", "XRef stream"],
+      "value": {
+        "exempt_objects": "trailer /Encrypt dictionary values, trailer /ID byte strings, signature /Contents hex strings, /Type /XRef streams, and /Crypt /Identity streams remain unencrypted",
+        "structural_validation": "valid /Encrypt dictionaries require supported /Filter (/Standard or /Adobe.PubSec), consistent (/V, /R, /Length), trailer /ID (for V <= 4), and exact key-blob byte lengths (32-byte /O and /U in R <= 4; 48-byte /O and /U, 32-byte /OE and /UE, 16-byte /Perms in R = 6); invalid tuples must fail deterministically"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.5.8.2 Cross-Reference Stream Dictionary, §7.6.1 General" },
+        { "spec": "ISO-32000-2", "ref": "§7.5.8.2, §7.6.1–7.6.2" },
+        { "spec": "corpus", "ref": "d09-forms-security" },
+        { "spec": "corpus", "ref": "alloy-pdf-invalid-encrypt" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.security.standardHandlerVersions",
+      "kind": "value-space",
+      "subject": ["/Filter /Standard", "/V", "/R", "/Length", "/EncryptMetadata"],
+      "value": {
+        "revisions": {
+          "V1_R2": "40-bit RC4 (/Length default 40)",
+          "V2_R3": "40..128-bit RC4 in 8-bit increments",
+          "V4_R4": "128-bit RC4 (/V2) or AES-CBC (/AESV2, 16-byte IV + PKCS#7 padding) via /CF, plus /EncryptMetadata default true",
+          "V5_R5": "transitional ExtensionLevel 3 AES-256 (deprecated)",
+          "V5_R6": "256-bit AES-CBC (/AESV3, /Length 256)"
+        },
+        "pdf_2_0_delta": "PDF 2.0 standardizes V=5, R=6 (AES-256) and deprecates V=1..4, R=2..5, and all RC4 and 128-bit algorithms"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.6.1 Table 20, §7.6.3.1–7.6.3.2 Standard Security Handler" },
+        { "spec": "ISO-32000-2", "ref": "§7.6.2 Table 20, §7.6.4.1–7.6.4.2 Standard security handler" },
+        { "spec": "corpus", "ref": "alloy-pdf-invalid-encrypt" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.security.r6Aes256KeyDerivation",
+      "kind": "behavior",
+      "subject": ["/V 5", "/R 6", "/O", "/U", "/OE", "/UE", "/AESV3"],
+      "value": {
+        "password_encoding": "SASLprep UTF-8 truncated to 127 bytes (replacing R <= 4 32-byte PDFDocEncoding padding)",
+        "key_slots": "/O and /U store 48 bytes (32-byte validation hash || 8-byte validation salt || 8-byte key salt); /OE and /UE store 32-byte AES-256-CBC (zero IV, no padding) wrapped FEK",
+        "alg_2_b_kdf": "initial SHA-256 followed by >= 64 rounds of AES-128-CBC over 64x repeated (password || K || udata) keyed by K[0..15] / IV K[16..31], then SHA-256/384/512 chosen by (sum(E[0..15]) mod 3), stopping when round >= 64 and E[last] <= round - 32",
+        "object_cipher": "unlike V <= 4 per-object MD5(FEK || obj3LE || gen2LE [|| 'sAlT']), V=5 encrypts all streams and strings directly under the 32-byte FEK with a fresh 16-byte IV"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§7.6.3.1, §7.6.4.3–7.6.4.4 Encryption key and password algorithms (Algorithm 2.B)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.security.permissionsAndPermsBlock",
+      "kind": "attributes",
+      "subject": ["/P", "/Perms"],
+      "value": {
+        "P_bits_1_based": {
+          "3": "Print (4)",
+          "4": "Modify contents (8)",
+          "5": "Copy/extract text and graphics (16)",
+          "6": "Add/modify annotations and form fields (32)",
+          "9": "Fill existing form fields (256)",
+          "10": "Extract for accessibility (512; deprecated/always permitted in PDF 2.0)",
+          "11": "Assemble document (1024)",
+          "12": "High-quality print (2048)"
+        },
+        "r6_Perms_block": "16-byte AES-256-ECB ciphertext under FEK: bytes 0..3 LE /P, bytes 4..7 0xFFFFFFFF, byte 8 'T'/'F' for /EncryptMetadata, bytes 9..11 'adb' tag, bytes 12..15 random; viewers validate 'adb' to reject /P tampering"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.6.3.2 Table 22 User Access Permissions" },
+        { "spec": "ISO-32000-2", "ref": "§7.6.4.2 Table 22, §7.6.4.3.3–7.6.4.4.9 Perms verification" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.security.emptyUserPasswordOpen",
+      "kind": "behavior",
+      "subject": ["empty user password", "/U", "/UE"],
+      "value": {
+        "silent_auth": "permission-restricted PDFs with an owner password and empty user password (\"\") must be decrypted automatically on open by testing \"\" against /U and unwrapping the FEK without prompting the user"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.6.3.4 Password Algorithms" },
+        { "spec": "ISO-32000-2", "ref": "§7.6.4.4 Password algorithms" },
+        { "spec": "corpus", "ref": "d09-forms-security" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.security.cryptFilters",
+      "kind": "attributes",
+      "subject": ["/CF", "/StmF", "/StrF", "/EFF", "/StdCF", "/Identity"],
+      "value": {
+        "defaults": "/StmF and /StrF both default to /Identity; named crypt filter entries (e.g. /StdCF) specify /CFM (/None, /V2, /AESV2, /AESV3) and /AuthEvent (/DocOpen default or /EFOpen)",
+        "metadata_bypass": "streams such as unencrypted XMP /Metadata when /EncryptMetadata is false specify /Filter /Crypt with /DecodeParms << /Name /Identity >>"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.10 Crypt Filter, §7.6.5 Crypt Filters" },
+        { "spec": "ISO-32000-2", "ref": "§7.4.10, §7.6.6 Crypt filters" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.security.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "reject malformed /Encrypt tuples cleanly and attempt silent authentication with empty user password \"\" before prompting",
+        "exempt /Encrypt values, trailer /ID, signature /Contents, /Type /XRef streams, and /Crypt /Identity streams from decryption",
+        "use per-object MD5 key diversification only for V <= 4 and direct 32-byte FEK + Algorithm 2.B + 'adb' /Perms check for V=5, R=6",
+        "prefer /Widget /AP /N streams (required in PDF 2.0) while synthesizing legacy /NeedAppearances true appearances from inherited /FT, /V, /DA, /DR, and /Q"
+      ],
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.6, §12.7, §12.8" },
+        { "spec": "ISO-32000-2", "ref": "§7.6, §12.7, §12.8" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,170 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Outlines 13 0 R /PageMode /UseOutlines /Lang (en-US) /AcroForm << /Fields [20 0 R 21 0 R] /DA (/F1 11 Tf 0 g) /DR << /Font << /F1 6 0 R >> >> >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 6 0 R /F2 7 0 R /F3 8 0 R >> >> /Contents 9 0 R /Annots [18 0 R 19 0 R] >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 6 0 R /F2 7 0 R /F3 8 0 R >> >> /Contents 10 0 R >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 6 0 R /F2 7 0 R /F3 8 0 R >> >> /Contents 11 0 R /Annots [20 0 R 21 0 R] >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+8 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>
+endobj
+9 0 obj
+<< /Length 2162 >>
+stream
+q 0.09 0.22 0.44 rg 1 w 0 700 612 92 re f Q
+BT /F2 30 Tf 1 1 1 rg 72 746 Td (ISO 32000 PDF Showcase) Tj ET
+BT /F1 12 Tf 0.85 0.9 1 rg 72 718 Td (A small, original document that exercises the Portable Document Format.) Tj ET
+BT /F2 18 Tf 0.09 0.22 0.44 rg 72 660 Td (1. Document Structure) Tj ET
+q 0.78 0.8 0.85 RG 0.75 w 72 652 m 540 652 l S Q
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 632 Td (A PDF file is a sequence of indirect objects joined by a cross-reference table. Pages,) Tj ET
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 616 Td (fonts, outlines and annotations are all objects, and the trailer names the catalog that) Tj ET
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 600 Td (leads to every other part of the file. This sample is a hand-assembled PDF 1.7 file that) Tj ET
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 584 Td (uses only the standard fonts, so it renders the same everywhere.) Tj ET
+BT /F2 14 Tf 0.2 0.25 0.35 rg 72 548 Td (1.1 Pages and content streams) Tj ET
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 528 Td (Each page owns a content stream of drawing operators. Text is positioned with a text) Tj ET
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 512 Td (matrix, graphics are built from path construction and painting operators, and colors) Tj ET
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 496 Td (are chosen through device color spaces. Coordinates start at the lower-left corner.) Tj ET
+BT /F2 18 Tf 0.09 0.22 0.44 rg 72 440 Td (1.2 Navigation) Tj ET
+q 0.78 0.8 0.85 RG 0.75 w 72 432 m 540 432 l S Q
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 412 Td (Bookmarks live in the outline tree and link annotations carry actions. The two links on) Tj ET
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 396 Td (this page are real annotations: one opens the public ISO catalogue entry, the other) Tj ET
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 380 Td (jumps to the interactive form on page 3.) Tj ET
+BT /F1 11 Tf 0.05 0.3 0.75 rg 72 340 Td (Read the specification overview \(opens in a new tab\)) Tj ET
+q 0.05 0.3 0.75 RG 0.75 w 72 337 m 335 337 l S Q
+BT /F1 11 Tf 0.05 0.3 0.75 rg 72 316 Td (Jump to the form on page 3) Tj ET
+q 0.05 0.3 0.75 RG 0.75 w 72 313 m 205 313 l S Q
+BT /F3 10 Tf 0.4 0.42 0.48 rg 72 60 Td (Original sample content. Page 1 of 3.) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Length 2402 >>
+stream
+BT /F2 22 Tf 0.09 0.22 0.44 rg 72 720 Td (2. Vector Graphics) Tj ET
+q 0.78 0.8 0.85 RG 0.75 w 72 710 m 540 710 l S Q
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 690 Td (Vector paths scale without losing sharpness. The diagram below mixes filled and stroked) Tj ET
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 674 Td (rectangles, Bezier circles and straight connectors, and a small bar chart follows it.) Tj ET
+q 0.87 0.93 1 rg 0.09 0.22 0.44 RG 1.5 w 72 520 140 70 re B Q
+BT /F2 12 Tf 0.09 0.22 0.44 rg 98 552 Td (Catalog) Tj ET
+q 0.88 0.97 0.9 rg 0.1 0.5 0.25 RG 1.5 w 236 520 140 70 re B Q
+BT /F2 12 Tf 0.1 0.4 0.2 rg 266 552 Td (Pages tree) Tj ET
+q 1 0.93 0.82 rg 0.8 0.4 0.05 RG 1.5 w 400 520 140 70 re B Q
+BT /F2 12 Tf 0.7 0.35 0.05 rg 440 552 Td (Page) Tj ET
+q 0.3 0.3 0.35 RG 2 w 212 555 m 236 555 l S Q
+q 0.3 0.3 0.35 RG 2 w 376 555 m 400 555 l S Q
+q 0.96 0.78 0.78 rg 0.7 0.15 0.15 RG 1.5 w 164 460 m 164 472.1506 154.1506 482 142 482 c 129.8494 482 120 472.1506 120 460 c 120 447.8494 129.8494 438 142 438 c 154.1506 438 164 447.8494 164 460 c B Q
+q 0.78 0.9 0.96 rg 0.1 0.4 0.65 RG 1.5 w 328 460 m 328 472.1506 318.1506 482 306 482 c 293.8494 482 284 472.1506 284 460 c 284 447.8494 293.8494 438 306 438 c 318.1506 438 328 447.8494 328 460 c B Q
+q 0.9 0.85 0.96 rg 0.4 0.2 0.65 RG 1.5 w 492 460 m 492 472.1506 482.1506 482 470 482 c 457.8494 482 448 472.1506 448 460 c 448 447.8494 457.8494 438 470 438 c 482.1506 438 492 447.8494 492 460 c B Q
+q 0.3 0.3 0.35 RG 1.5 w 142 520 m 142 482 l S Q
+q 0.3 0.3 0.35 RG 1.5 w 306 520 m 306 482 l S Q
+q 0.3 0.3 0.35 RG 1.5 w 470 520 m 470 482 l S Q
+BT /F1 9 Tf 0.3 0.3 0.35 rg 112 428 Td (Fonts) Tj ET
+BT /F1 9 Tf 0.3 0.3 0.35 rg 272 428 Td (Resources) Tj ET
+BT /F1 9 Tf 0.3 0.3 0.35 rg 438 428 Td (Contents) Tj ET
+BT /F2 14 Tf 0.2 0.25 0.35 rg 72 380 Td (Object types in this file \(illustrative\)) Tj ET
+q 0.3 0.3 0.35 RG 1 w 90 200 m 90 360 l S Q
+q 0.3 0.3 0.35 RG 1 w 90 200 m 530 200 l S Q
+q 0.09 0.22 0.44 rg 1 w 120 200 60 60 re f Q
+BT /F1 10 Tf 0.3 0.3 0.35 rg 126 184 Td (Pages) Tj ET
+q 0.1 0.5 0.25 rg 1 w 220 200 60 90 re f Q
+BT /F1 10 Tf 0.3 0.3 0.35 rg 226 184 Td (Fonts) Tj ET
+q 0.8 0.4 0.05 rg 1 w 320 200 60 140 re f Q
+BT /F1 10 Tf 0.3 0.3 0.35 rg 326 184 Td (Streams) Tj ET
+q 0.55 0.2 0.65 rg 1 w 420 200 60 110 re f Q
+BT /F1 10 Tf 0.3 0.3 0.35 rg 426 184 Td (Annots) Tj ET
+BT /F3 10 Tf 0.4 0.42 0.48 rg 72 60 Td (Original sample content. Page 2 of 3.) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Length 1218 >>
+stream
+BT /F2 22 Tf 0.09 0.22 0.44 rg 72 720 Td (3. Interactive Forms) Tj ET
+q 0.78 0.8 0.85 RG 0.75 w 72 710 m 540 710 l S Q
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 690 Td (An interactive form is described by the AcroForm dictionary in the catalog. The two) Tj ET
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 674 Td (fields below are marked read-only, so a viewer shows their values but never edits them.) Tj ET
+BT /F2 11 Tf 0.2 0.25 0.35 rg 72 628 Td (Project name) Tj ET
+q 0.97 0.97 0.99 rg 0.5 0.52 0.6 RG 1 w 72 596 280 24 re B Q
+BT /F2 11 Tf 0.2 0.25 0.35 rg 72 560 Td (Format version) Tj ET
+q 0.97 0.97 0.99 rg 0.5 0.52 0.6 RG 1 w 72 528 280 24 re B Q
+BT /F2 18 Tf 0.09 0.22 0.44 rg 72 470 Td (3.1 Conclusion) Tj ET
+q 0.78 0.8 0.85 RG 0.75 w 72 462 m 540 462 l S Q
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 442 Td (This file was written by hand to be small, valid and fully original. It combines headings,) Tj ET
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 426 Td (wrapped paragraphs, vector artwork, hyperlinks, bookmarks and form metadata so a viewer) Tj ET
+BT /F1 11 Tf 0.1 0.1 0.12 rg 72 410 Td (can show how a fixed-layout page is parsed, navigated and inspected.) Tj ET
+BT /F3 10 Tf 0.4 0.42 0.48 rg 72 60 Td (Original sample content. Page 3 of 3.) Tj ET
+endstream
+endobj
+12 0 obj
+<< /Title (ISO 32000 PDF Showcase) /Author (Office Document Viewer Contributors) /Subject (Original sample for the PDF viewer) /Creator (hand-assembled) /CreationDate (D:20250101000000Z) >>
+endobj
+13 0 obj
+<< /Type /Outlines /First 14 0 R /Last 17 0 R /Count 4 >>
+endobj
+14 0 obj
+<< /Title (1. Document Structure) /Parent 13 0 R /Next 16 0 R /First 15 0 R /Last 15 0 R /Count 1 /Dest [3 0 R /Fit] >>
+endobj
+15 0 obj
+<< /Title (1.2 Navigation) /Parent 14 0 R /Dest [3 0 R /Fit] >>
+endobj
+16 0 obj
+<< /Title (2. Vector Graphics) /Parent 13 0 R /Prev 14 0 R /Next 17 0 R /Dest [4 0 R /Fit] >>
+endobj
+17 0 obj
+<< /Title (3. Interactive Forms) /Parent 13 0 R /Prev 16 0 R /Dest [5 0 R /Fit] >>
+endobj
+18 0 obj
+<< /Type /Annot /Subtype /Link /Rect [72 334 335 352] /Border [0 0 0] /A << /S /URI /URI (https://www.iso.org/standard/75839.html) >> >>
+endobj
+19 0 obj
+<< /Type /Annot /Subtype /Link /Rect [72 310 205 328] /Border [0 0 0] /Dest [5 0 R /Fit] >>
+endobj
+20 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Tx /T (project_name) /V (ISO 32000 PDF Showcase) /DV (ISO 32000 PDF Showcase) /Ff 1 /F 4 /Rect [72 596 352 620] /P 5 0 R /DA (/F1 11 Tf 0 g) /MK << /BC [0.5 0.52 0.6] >> >>
+endobj
+21 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Tx /T (format_version) /V (PDF 1.7) /DV (PDF 1.7) /Ff 1 /F 4 /Rect [72 528 352 552] /P 5 0 R /DA (/F1 11 Tf 0 g) /MK << /BC [0.5 0.52 0.6] >> >>
+endobj
+xref
+0 22
+0000000000 65535 f 
+0000000015 00000 n 
+0000000210 00000 n 
+0000000279 00000 n 
+0000000449 00000 n 
+0000000596 00000 n 
+0000000767 00000 n 
+0000000864 00000 n 
+0000000966 00000 n 
+0000001071 00000 n 
+0000003284 00000 n 
+0000005738 00000 n 
+0000007008 00000 n 
+0000007214 00000 n 
+0000007288 00000 n 
+0000007424 00000 n 
+0000007504 00000 n 
+0000007614 00000 n 
+0000007713 00000 n 
+0000007866 00000 n 
+0000007974 00000 n 
+0000008201 00000 n 
+trailer
+<< /Size 22 /Root 1 0 R /Info 12 0 R >>
+startxref
+8400
+%%EOF

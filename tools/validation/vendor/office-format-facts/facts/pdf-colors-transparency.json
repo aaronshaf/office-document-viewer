@@ -1,0 +1,259 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-colors-transparency",
+  "facts": [
+    {
+      "id": "pdf.color.operatorsAndDefaults",
+      "kind": "default",
+      "subject": ["CS", "cs", "SC", "SCN", "sc", "scn", "G", "g", "RG", "rg", "K", "k"],
+      "value": {
+        "initial_space": "/DeviceGray",
+        "initial_colour": 0.0,
+        "stroking_vs_nonstroking": "independent stroking (CS/SC/SCN/G/RG/K) and nonstroking (cs/sc/scn/g/rg/k) colour state",
+        "cs_reset_rule": "CS and cs assign the active space and reset the corresponding colour components to initial zero/black",
+        "scn_capability": "SCN and scn accept /Pattern, /Separation, /DeviceN, and /ICCBased operands beyond plain numeric SC/sc",
+        "shorthand_ops": "G/g select /DeviceGray, RG/rg select /DeviceRGB, and K/k select /DeviceCMYK while setting components"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.1 Graphics State, §8.6.8 Colour Operators" },
+        { "spec": "ISO-32000-2", "ref": "§8.6.8 Colour operators" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.color.deviceAndDefaultSpaces",
+      "kind": "behavior",
+      "subject": ["/DeviceGray", "/DeviceRGB", "/DeviceCMYK", "/DefaultGray", "/DefaultRGB", "/DefaultCMYK"],
+      "value": {
+        "channels": { "DeviceGray": 1, "DeviceRGB": 3, "DeviceCMYK": 4 },
+        "component_bounds": "[0.0, 1.0] clamped per channel (DeviceGray 0.0=black..1.0=white; CMYK 0.0=no ink..1.0=full ink)",
+        "default_space_remapping": "when present in current /Resources /ColorSpace, /DefaultGray, /DefaultRGB, and /DefaultCMYK redirect device colour operators and uncalibrated images/shadings to CIE spaces with identical component counts"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.4 Device Colour Spaces, §8.6.5.6 Default Colour Spaces" },
+        { "spec": "ISO-32000-2", "ref": "§8.6.5.6 Default colour spaces" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.color.cieSpaces",
+      "kind": "attributes",
+      "subject": ["/CalGray", "/CalRGB", "/Lab"],
+      "value": {
+        "CalGray": {
+          "WhitePoint": "required [Xw 1.0 Zw] with Xw > 0, Zw > 0",
+          "BlackPoint": "optional [Xb Yb Zb], default [0.0 0.0 0.0]",
+          "Gamma": "optional > 0, default 1.0"
+        },
+        "CalRGB": {
+          "WhitePoint": "required [Xw 1.0 Zw]",
+          "BlackPoint": "default [0.0 0.0 0.0]",
+          "Gamma": "default [1.0 1.0 1.0]",
+          "Matrix": "9-number XYZ column matrix, default [1 0 0 0 1 0 0 0 1]"
+        },
+        "Lab": {
+          "L_range": "clamped to [0, 100]",
+          "Range": "optional [amin amax bmin bmax] clamping a* and b*, default [-100 100 -100 100]"
+        }
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.5.2 CalGray, §8.6.5.3 CalRGB, §8.6.5.4 Lab Colour Spaces" },
+        { "spec": "ISO-32000-2", "ref": "§8.6.5.2–8.6.5.4 CIE-based colour spaces" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.color.iccBasedAndPdf20",
+      "kind": "attributes",
+      "subject": ["/ICCBased", "/N", "/Alternate", "/Range", "/UseBlackPtComp"],
+      "value": {
+        "N": "required channel count in {1, 3, 4}",
+        "Alternate": "optional fallback colour space with N channels; defaults to DeviceGray/DeviceRGB/DeviceCMYK when absent or unsupported",
+        "Range": "optional 2*N component bounds, default [0.0 1.0 ...]",
+        "pdf_1_7_icc_max": "ICC profile versions up to 4.2.0.0",
+        "pdf_2_0_delta": "adds ICC v4.3.0 (ICC.1:2010) profiles and /ExtGState /UseBlackPtComp (/ON, /OFF, /Default) enabling ISO 18619 black point compensation"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.5.5 ICCBased Colour Spaces" },
+        { "spec": "ISO-32000-2", "ref": "§8.4.5 Graphics state parameter dictionaries, §8.6.5.5 ICCBased colour spaces, §8.6.5.9 Use of black point compensation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.color.indexedSpace",
+      "kind": "content-model",
+      "subject": ["/Indexed"],
+      "value": {
+        "array_syntax": "[/Indexed base hival lookup]",
+        "hival_range": "integer in [0, 255]; sample indices clamp into [0, hival]",
+        "lookup_bytes": "string or decoded stream holding m * (hival + 1) bytes for m channels of base, linearly scaled onto base's component bounds",
+        "disallowed_base": "/Pattern and nested /Indexed are forbidden as base"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.6.3 Indexed Colour Spaces" },
+        { "spec": "ISO-32000-2", "ref": "§8.6.6.3 Indexed colour spaces" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.color.separationAndDeviceN",
+      "kind": "behavior",
+      "subject": ["/Separation", "/DeviceN", "/All", "/None"],
+      "value": {
+        "syntax": "[/Separation name alternateSpace tintTransform] and [/DeviceN names alternateSpace tintTransform attributes]",
+        "tint_domain": "[0.0, 1.0] where 0.0 means zero colorant and 1.0 means full colorant",
+        "special_names": "/None emits no marks on any plate; /All applies tint uniformly across every active output plate",
+        "composite_viewer_fallback": "evaluate tintTransform into alternateSpace when named spot inks are unavailable; DeviceN attributes /Subtype may be /DeviceN or /NChannel"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.6.4 Separation Colour Spaces, §8.6.6.5 DeviceN Colour Spaces" },
+        { "spec": "ISO-32000-2", "ref": "§8.6.6.4–8.6.6.5 Separation and DeviceN colour spaces" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.color.tilingPatterns",
+      "kind": "content-model",
+      "subject": ["/Pattern", "/PatternType 1", "/PaintType", "/TilingType"],
+      "value": {
+        "PaintType": "1 = coloured pattern supplying own colours; 2 = uncoloured stencil pattern tinted by operand colour supplied to SCN/scn",
+        "TilingType": "1 = constant spacing, 2 = no distortion, 3 = constant spacing and faster tiling",
+        "geometry_keys": "required /BBox clip box, nonzero /XStep and /YStep cell steps, required /Resources",
+        "matrix_anchor": "/Matrix (default [1 0 0 1 0 0]) maps pattern space to enclosing page or Form XObject default space, independent of later CTM changes"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.2 General Properties of Patterns, §8.7.3 Tiling Patterns" },
+        { "spec": "ISO-32000-2", "ref": "§8.7.3 Tiling patterns" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.color.shadings",
+      "kind": "content-model",
+      "subject": ["/PatternType 2", "/Shading", "/ShadingType", "sh"],
+      "value": {
+        "shading_types": {
+          "1": "Function-based",
+          "2": "Axial linear gradient along /Coords [x0 y0 x1 y1]",
+          "3": "Radial gradient between circles /Coords [x0 y0 r0 x1 y1 r1]",
+          "4": "Free-form Gouraud-shaded triangle mesh",
+          "5": "Lattice-form Gouraud-shaded triangle mesh",
+          "6": "Coons patch mesh",
+          "7": "Tensor-product patch mesh"
+        },
+        "defaults": "/Domain [0.0 1.0], /Extend [false false], /AntiAlias false",
+        "background_rule": "/Background fills unreached bounds inside /PatternType 2 pattern fills, but sh operator ignores /Background"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.4 Shading Patterns" },
+        { "spec": "ISO-32000-2", "ref": "§8.7.4 Shading patterns" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.color.renderingIntents",
+      "kind": "value-space",
+      "subject": ["ri", "/RI"],
+      "value": {
+        "intents": ["/RelativeColorimetric", "/AbsoluteColorimetric", "/Saturation", "/Perceptual"],
+        "default": "/RelativeColorimetric",
+        "unknown_fallback": "unrecognized rendering intent names revert to /RelativeColorimetric"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.5.8 Rendering Intents" },
+        { "spec": "ISO-32000-2", "ref": "§8.6.5.8 Rendering intents" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.color.blendModes",
+      "kind": "value-space",
+      "subject": ["/ExtGState", "/BM"],
+      "value": {
+        "default": "/Normal",
+        "separable": ["/Normal", "/Multiply", "/Screen", "/Overlay", "/Darken", "/Lighten", "/ColorDodge", "/ColorBurn", "/HardLight", "/SoftLight", "/Difference", "/Exclusion"],
+        "non_separable_hsl": ["/Hue", "/Saturation", "/Color", "/Luminosity"],
+        "pdf_2_0_delta": "legacy /Compatible (aliased to /Normal) and array values for /BM (selecting first recognized name in 1.7) are deprecated in PDF 2.0"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.3.5 Blend Mode, §11.6.3 Specifying Blending Colour Space and Blend Mode" },
+        { "spec": "ISO-32000-2", "ref": "§11.3.5 Blend mode, §11.6.3 Specifying blending colour space and blend mode" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.color.opacityAndAlphaShape",
+      "kind": "default",
+      "subject": ["/ExtGState", "/CA", "/ca", "/AIS", "gs"],
+      "value": {
+        "CA_default": 1.0,
+        "ca_default": 1.0,
+        "AIS_default": false,
+        "channel_independence": "/CA governs stroking alpha and /ca governs nonstroking alpha independently inside [0.0, 1.0]; setting /CA leaves /ca intact",
+        "alpha_is_shape": "when /AIS is true, constant alpha and /SMask modify object shape coverage rather than opacity"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.5 Graphics State Parameter Dictionaries, §11.3.7.2 Source Shape and Opacity, §11.6.4.4 Constant Shape and Opacity" },
+        { "spec": "ISO-32000-2", "ref": "§8.4.5, §11.6.4.4" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.color.softMaskDict",
+      "kind": "attributes",
+      "subject": ["/ExtGState", "/SMask", "/Type /Mask"],
+      "value": {
+        "default": "/None",
+        "required_keys": ["/S", "/G"],
+        "subtypes": {
+          "Alpha": "derives soft mask directly from /G group alpha (ignoring /BC)",
+          "Luminosity": "composites /G over /BC (defaulting to black/zero in /G blending space) and computes grayscale luminance"
+        },
+        "transfer_function": "optional /TR function or /Identity; PDF 2.0 deprecates non-/Identity /TR functions"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.5 Soft Masks, §11.6.5.1–11.6.5.2 Soft-Mask Dictionaries" },
+        { "spec": "ISO-32000-2", "ref": "§11.6.5.2 Soft-mask dictionaries" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.color.transparencyGroups",
+      "kind": "attributes",
+      "subject": ["/Group", "/S /Transparency", "/CS", "/I", "/K"],
+      "value": {
+        "dict_marker": "/Type /Group /S /Transparency on Page or Form XObject",
+        "CS_blending_space": "device or CIE Gray, RGB, or CMYK (/Pattern, /Indexed, /Separation, /DeviceN forbidden)",
+        "I_isolated_default": false,
+        "K_knockout_default": false,
+        "isolation_rule": "when /I is true, group initializes a transparent zero-alpha backdrop instead of inheriting parent backdrop",
+        "knockout_rule": "when /K is true, direct children composite against the group's initial backdrop rather than earlier siblings",
+        "pdf_2_0_delta": "defines deterministic page blending space fallback via /OutputIntents destination ICC profile before device RGB/output default, and deprecates /TR, /TR2, and /HTP"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.4 Transparency Groups, §11.6.6 Transparency Group XObjects" },
+        { "spec": "ISO-32000-2", "ref": "§11.4.7 Page group, §11.6.6 Transparency group XObjects" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.color.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "remap /DeviceGray, /DeviceRGB, and /DeviceCMYK through active /DefaultGray, /DefaultRGB, or /DefaultCMYK resources when defined",
+        "track stroking /CA and nonstroking /ca independently clamped to [0.0, 1.0] and reset active colour on CS/cs",
+        "anchor pattern and shading /Matrix transforms to the enclosing page or Form XObject space rather than current CTM",
+        "composite /I isolated and /K knockout transparency groups inside /Group /CS (or PDF 2.0 /OutputIntents fallback) with /BM blend modes"
+      ],
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6, §8.7, §11.3–11.6" },
+        { "spec": "ISO-32000-2", "ref": "§8.6, §8.7, §11.3–11.6" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,208 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-tagged-structure",
+  "facts": [
+    {
+      "id": "pdf.tagged.markInfoAndCatalogSetup",
+      "kind": "default",
+      "subject": ["/MarkInfo", "/Marked", "/UserProperties", "/Suspects", "/StructTreeRoot", "/Lang"],
+      "value": {
+        "catalog_keys": ["/StructTreeRoot (/Type /StructTreeRoot)", "/MarkInfo", "/Lang (BCP 47 tag inherited downward unless overridden)"],
+        "MarkInfo_defaults": { "Marked": false, "UserProperties": false, "Suspects": false },
+        "pdf_2_0_delta": "/MarkInfo /Suspects (flagging uncertain tag ordering) is deprecated in PDF 2.0"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.2 Document Catalog, §14.7.1 General, §14.8.1 Tagged PDF, §14.9.2 Natural Language Specification" },
+        { "spec": "ISO-32000-2", "ref": "§14.7.1 Table 355 (/MarkInfo), §14.8.1, §14.9.2" },
+        { "spec": "corpus", "ref": "d10-tagged-structure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.markedContentOperators",
+      "kind": "content-model",
+      "subject": ["MP", "DP", "BMC", "BDC", "EMC", "/Properties"],
+      "value": {
+        "point_ops": "tag MP and tag props DP mark a single point without children",
+        "sequence_ops": "tag BMC ... EMC and tag props BDC ... EMC enclose nested content sequences",
+        "props_resolution": "props is either an inline dictionary (such as << /MCID 0 >>) or a resource name resolved in /Resources /Properties",
+        "nesting_invariants": "marked-content brackets must stay balanced inside one content stream and do not push or pop graphics state"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.6.1–14.6.2 Marked-Content Operators and Property Lists" },
+        { "spec": "ISO-32000-2", "ref": "§14.6.1–14.6.2" },
+        { "spec": "corpus", "ref": "d10-tagged-structure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.structTreeRootAndElem",
+      "kind": "attributes",
+      "subject": ["/StructTreeRoot", "/StructElem", "/S", "/P", "/K", "/Pg", "/IDTree", "/ClassMap"],
+      "value": {
+        "StructTreeRoot_keys": ["/K", "/ParentTree", "/ParentTreeNextKey", "/IDTree", "/RoleMap", "/ClassMap", "/Namespaces (PDF 2.0)"],
+        "StructElem_required": ["/S (structure type name)", "/P (indirect parent reference)"],
+        "StructElem_optional": ["/K", "/Pg (default page for integer MCID children)", "/ID", "/A", "/C", "/R (default 0)", "/T", "/Lang", "/Alt", "/E", "/ActualText", "/NS (PDF 2.0)", "/Ref (PDF 2.0)", "/AF (PDF 2.0)", "/Phoneme (PDF 2.0)", "/PhoneticAlphabet (PDF 2.0)"]
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.7.2 Structure Hierarchy" },
+        { "spec": "ISO-32000-2", "ref": "§14.7.2 Structure hierarchy" },
+        { "spec": "corpus", "ref": "d10-tagged-structure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.mcidAndParentTree",
+      "kind": "behavior",
+      "subject": ["/MCID", "/Type /MCR", "/Type /OBJR", "/ParentTree", "/StructParents", "/StructParent"],
+      "value": {
+        "top_down_K_items": "nested /StructElem dictionaries, non-negative integer mcid (resolved on /Pg), /Type /MCR (/Pg, optional /Stm stream ref, /MCID), or /Type /OBJR (/Obj annotation/XObject ref, /Pg)",
+        "bottom_up_ParentTree": "number tree mapping plural /StructParents k (on pages or content streams) to an array indexed by MCID of owning /StructElem refs, and singular /StructParent k (on annotations or XObjects) directly to one owning /StructElem"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.7.4.2–14.7.4.4 Finding Structure Elements from Content Items" },
+        { "spec": "ISO-32000-2", "ref": "§14.7.5.2–14.7.5.4" },
+        { "spec": "corpus", "ref": "d10-tagged-structure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.artifacts",
+      "kind": "behavior",
+      "subject": ["/Artifact", "/Pagination", "/Layout", "/Page", "/Background"],
+      "value": {
+        "purpose": "non-semantic page furniture (headers, footers, page numbers, watermarks, rules, backgrounds, soft hyphens) wraps inside /Artifact BMC/BDC ... EMC outside /StructTreeRoot",
+        "properties": "optional /Type (/Pagination, /Layout, /Page, /Background), /Subtype (/Header, /Footer, /Watermark, /PageNum, /Bates, /Redaction), /Attached, /BBox",
+        "viewer_rule": "screen readers, accessibility trees, and logical text reflow skip /Artifact runs"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.2.2 Real Content and Artifacts" },
+        { "spec": "ISO-32000-2", "ref": "§14.8.2.2 Real content and artifacts" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.standardTypesPdf17",
+      "kind": "value-space",
+      "subject": ["/Document", "/Sect", "/P", "/H1", "/L", "/Table", "/Span", "/Figure", "/Link"],
+      "value": {
+        "grouping": ["/Document", "/Part", "/Art", "/Sect", "/Div", "/BlockQuote", "/Caption", "/TOC", "/TOCI", "/Index", "/NonStruct", "/Private"],
+        "block": ["/P", "/H", "/H1", "/H2", "/H3", "/H4", "/H5", "/H6", "/L", "/LI", "/Lbl", "/LBody", "/Table", "/THead", "/TBody", "/TFoot", "/TR", "/TH", "/TD"],
+        "inline": ["/Span", "/Quote", "/Note", "/Reference", "/BibEntry", "/Code", "/Link", "/Annot", "/Ruby (/RB, /RT, /RP)", "/Warichu (/WT, /WP)"],
+        "illustration": ["/Figure", "/Formula", "/Form"]
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.4 Standard Structure Types" },
+        { "spec": "ISO-32000-2", "ref": "§14.8.4, Annex L" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.roleMapCycleSafety",
+      "kind": "behavior",
+      "subject": ["/RoleMap"],
+      "value": {
+        "resolution": "/StructTreeRoot /RoleMap translates custom /S names transitively toward standard structure types",
+        "cycle_guard": "viewers track visited type names (bounding lookup depth) so cyclic /RoleMap loops terminate cleanly as generic unmapped elements instead of overflowing the stack"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.7.3 Structure Types, §14.8.4.1 General" },
+        { "spec": "ISO-32000-2", "ref": "§14.7.3, §14.8.4.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.pdf20Namespaces",
+      "kind": "namespace",
+      "subject": ["/Namespaces", "/Type /Namespace", "/NS", "/RoleMapNS"],
+      "value": {
+        "namespace_dict": "/StructTreeRoot /Namespaces holds /Type /Namespace objects with required /NS URI byte string, optional /Schema file spec, and optional /RoleMapNS mapping custom names to a PDF 1.7 standard name or [targetType targetNamespaceRef]",
+        "default_ns": "omitted /StructElem /NS selects PDF 1.7 default namespace http://iso.org/pdf/ssn",
+        "standard_uris": [
+          "http://iso.org/pdf/ssn (PDF 1.7 standard namespace)",
+          "http://iso.org/pdf2/ssn (PDF 2.0 standard namespace)",
+          "http://www.w3.org/1998/Math/MathML (MathML 3.0 namespace)"
+        ]
+      },
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.7.4 Namespaces, §14.8.6 Standard structure namespaces" },
+        { "spec": "corpus", "ref": "d10-tagged-structure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.pdf20StructureTypesDelta",
+      "kind": "value-space",
+      "subject": ["http://iso.org/pdf2/ssn", "/DocumentFragment", "/Aside", "/Title", "/FENote", "/Sub", "/Em", "/Strong", "/Hn"],
+      "value": {
+        "added_types": ["/DocumentFragment", "/Aside", "/Title", "/FENote", "/Sub", "/Em", "/Strong", "/Hn (unbounded heading level n >= 1 beyond /H6)"],
+        "root_requirement": "PDF 2.0 requires a single /Document (or /DocumentFragment) root element under /StructTreeRoot /K",
+        "omitted_from_pdf2_ns": ["/Art", "/BlockQuote", "/TOC", "/TOCI", "/Index", "/Note (replaced by /FENote)"]
+      },
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.8.4 Standard structure types in PDF 2.0, §14.8.6.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.textExtractionAndAltPrecedence",
+      "kind": "behavior",
+      "subject": ["/ActualText", "/Alt", "/E"],
+      "value": {
+        "reading_order": "pre-order walk of /StructTreeRoot /K ignoring /Artifact spans determines logical reading sequence",
+        "ActualText_vs_Alt": "/ActualText overrides painted glyphs for text extraction, search, and copy/paste; /Alt gives assistive-technology descriptions (such as /Figure captions) without altering extracted glyph text when /ActualText is omitted; /E supplies abbreviation expansions",
+        "word_breaks": "tagged content includes explicit word-space characters and strips soft hyphens (U+00AD) across line wraps"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.2.2.2–14.8.2.3 Page Content Order and Word Breaks, §14.9.3–14.9.5 Alt, ActualText, E" },
+        { "spec": "ISO-32000-2", "ref": "§14.8.2.3–14.8.2.5, §14.9.3–14.9.5" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.tableAndListAttributes",
+      "kind": "attributes",
+      "subject": ["/A", "/O /Table", "/O /List", "/O /Layout", "/RowSpan", "/ColSpan", "/Headers", "/Scope", "/ListNumbering"],
+      "value": {
+        "owner_tags": "/A direct dicts or /C -> /ClassMap lookups identify attribute owner via /O (or PDF 2.0 /NSO)",
+        "Table_owner": "/RowSpan (default 1), /ColSpan (default 1), /Headers (array of /TH /ID byte strings), /Scope (/Row, /Column, /Both), /Summary",
+        "List_owner": "/ListNumbering (/None default, /Disc, /Circle, /Square, /Decimal, /UpperRoman, /LowerRoman, /UpperAlpha, /LowerAlpha, plus PDF 2.0 /Ordered, /Unordered, /ContinuedList, /ContinuedFrom)",
+        "Layout_owner": "/Placement (/Block, /Inline, /Before, /Start, /End), /WritingMode (/LrTb default, /RlTb, /TbRl, plus PDF 2.0 /TbLr), /BBox"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.7.5 Structure Attributes, §14.8.5 Standard Structure Attributes" },
+        { "spec": "ISO-32000-2", "ref": "§14.7.6, §14.8.5 Standard structure attributes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.refAndPronunciationPdf20",
+      "kind": "attributes",
+      "subject": ["/Ref", "/Phoneme", "/PhoneticAlphabet"],
+      "value": {
+        "Ref": "PDF 2.0 array of indirect /StructElem references linking /FENote, /Caption, /TH, or /Aside to target structure nodes",
+        "pronunciation": "/Phoneme string paired with /PhoneticAlphabet (/ipa default, /x-sampa, /zh-Latn-pinyin, /zh-Latn-wadegile) on /StructElem or marked-content properties"
+      },
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.7.2 Table 356 (/Ref), §14.9.6 Pronunciation hints" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "walk /StructTreeRoot /K in pre-order for reading order and accessibility trees while skipping /Artifact BMC/BDC sequences",
+        "resolve integer MCIDs, /MCR, and /OBJR items top-down and reverse-lookup via /ParentTree (/StructParents array vs /StructParent object)",
+        "resolve /RoleMap and PDF 2.0 /NS + /RoleMapNS across http://iso.org/pdf/ssn, http://iso.org/pdf2/ssn, and MathML 3.0 with cycle guards",
+        "honor /ActualText for text extraction vs /Alt for assistive descriptions, and apply /O /Table /RowSpan, /ColSpan, /Headers, and /Scope"
+      ],
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.6–14.9" },
+        { "spec": "ISO-32000-2", "ref": "§14.6–14.9" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

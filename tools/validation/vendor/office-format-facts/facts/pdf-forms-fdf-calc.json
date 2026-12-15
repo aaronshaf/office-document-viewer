@@ -1,0 +1,204 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-forms-fdf-calc",
+  "facts": [
+    {
+      "id": "pdf.forms.fieldFlagsBitmask",
+      "kind": "value-space",
+      "subject": "AcroForm field flags (/Ff) 1-indexed bit positions",
+      "value": {
+        "common": { "1": "ReadOnly", "2": "Required", "3": "NoExport" },
+        "button": { "15": "NoToggleToOff", "16": "Radio", "17": "Pushbutton", "26": "RadiosInUnison" },
+        "text": { "13": "Multiline", "14": "Password", "21": "FileSelect", "23": "DoNotSpellCheck", "24": "DoNotScroll", "25": "Comb", "26": "RichText" },
+        "choice": { "18": "Combo", "19": "Edit", "20": "Sort", "22": "MultiSelect", "23": "DoNotSpellCheck", "27": "CommitOnSelChange" }
+      },
+      "viewer_relevance": "determining whether a /Btn field is a checkbox, radio button, or pushbutton depends exclusively on bits 16 and 17 of /Ff",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.3.1 Table 221, §12.7.4.2 Table 226, §12.7.4.3 Table 228, §12.7.4.4 Table 230" },
+        { "spec": "corpus", "ref": "d17-forms-fdf-calc" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.forms.choiceOptAndIndices",
+      "kind": "attributes",
+      "subject": "Choice field /Opt, /TI, and /I",
+      "value": {
+        "Opt": "array of either plain text strings or 2-element [exportValue, displayText] arrays",
+        "TI": "top index integer for scrolled list boxes (default 0)",
+        "I": "sorted array of 0-based selected option indices (required when MultiSelect is set or two options share an export value)"
+      },
+      "viewer_relevance": "when /Opt contains [export, display] pairs, viewers display the second string while storing the first in /V",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.4.4 Choice Fields, Table 231" },
+        { "spec": "corpus", "ref": "d17-forms-fdf-calc" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.forms.combAndMaxLen",
+      "kind": "behavior",
+      "subject": "Text field /MaxLen and /Comb layout",
+      "value": "when /Ff bit 25 (Comb) is set and Multiline, Password, and FileSelect are clear and /MaxLen is present, the field rect is divided into /MaxLen equal-width cells placing one character centered in each cell",
+      "viewer_relevance": "tax and government forms rely on /Comb + /MaxLen to align digits inside pre-printed boxes",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.4.3 Text Fields, Table 228 & Table 229" },
+        { "spec": "corpus", "ref": "d17-forms-fdf-calc" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.forms.quaddingAndRichText",
+      "kind": "attributes",
+      "subject": "Text field /Q, /RV, and /DS",
+      "value": {
+        "Q": "inheritable quadding: 0 left (default), 1 centered, 2 right",
+        "RV": "rich text XHTML string (when /Ff bit 26 RichText is set); plain-text fallback lives in /V",
+        "DS": "default CSS-like style string (font, color, text-align) applied to /RV"
+      },
+      "viewer_relevance": "read-only viewers without a full XHTML rich-text engine can safely display /V or the widget's pre-generated /AP stream",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.3.3 Variable Text, §12.7.3.4 Rich Text Strings" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.forms.mkAppearanceCharacteristics",
+      "kind": "attributes",
+      "subject": "Widget /MK appearance characteristics dictionary",
+      "value": {
+        "R": "rotation angle in degrees (multiple of 90, default 0)",
+        "BC_BG": "/BC border colour and /BG background colour arrays (0 transparent, 1 gray, 3 RGB, 4 CMYK)",
+        "CA_RC_AC": "normal (/CA), rollover (/RC), and alternate/down (/AC) caption strings",
+        "I_RI_IX": "normal, rollover, and alternate icon Form XObjects",
+        "TP": "text position relative to icon: 0 no icon, 1 no caption, 2 caption below, 3 caption above, 4 caption right, 5 caption left, 6 caption overlaid"
+      },
+      "viewer_relevance": "guides fallback rendering of pushbuttons, checkboxes (ZapfDingbats glyph in /CA), and widget borders when /AP is missing",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.19 Widget Annotations, Table 189" },
+        { "spec": "corpus", "ref": "d17-forms-fdf-calc" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.forms.radioGroupAndOffState",
+      "kind": "behavior",
+      "subject": "Radio button /V, /AS, and /Off state",
+      "value": {
+        "off_name": "/Off is the standardized name for an unchecked checkbox or unselected radio button",
+        "group_value": "parent radio field /V holds the selected child widget's on-state name (or /Off); each child widget sets /AS to its on-state or /Off",
+        "RadiosInUnison": "when /Ff bit 26 is set, sibling radio widgets sharing the same on-state name toggle together"
+      },
+      "viewer_relevance": "rendering radio buttons solely from parent /V without checking each child's /AP /N state keys produces blank or all-checked groups",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.4.2.3 Check Boxes, §12.7.4.2.4 Radio Buttons" },
+        { "spec": "corpus", "ref": "d17-forms-fdf-calc" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.forms.calculationOrder",
+      "kind": "attributes",
+      "subject": "AcroForm /CO calculation order array",
+      "value": "optional array of indirect references to fields with /AA /C calculation actions, specifying the exact order in which dependent field values are recalculated after any field changes",
+      "viewer_relevance": "prevents stale totals on invoice and tax forms when multiple fields depend on each other",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.2 Interactive Form Dictionary, Table 218" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.forms.sigFlags",
+      "kind": "value-space",
+      "subject": "AcroForm /SigFlags bitmask",
+      "value": {
+        "bit_1_SignaturesExist": "document contains at least one signature field (may be unsigned)",
+        "bit_2_AppendOnly": "document contains signed fields that would be invalidated by a full rewrite; writers must save via incremental updates only"
+      },
+      "viewer_relevance": "viewers inspect /SigFlags to enable signature-panel UI and warn before non-incremental saves",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.2 Table 219 Signature Flags" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.forms.submitFormFlags",
+      "kind": "value-space",
+      "subject": "SubmitForm action /Flags bitmask",
+      "value": {
+        "1": "Include/Exclude (/Fields list inverted when set)",
+        "2": "IncludeNoValueFields",
+        "3": "ExportFormat (HTML form encoding instead of FDF)",
+        "4": "GetMethod (HTTP GET instead of POST)",
+        "5": "SubmitCoordinates",
+        "6": "XFDF (XML Forms Data Format)",
+        "7": "IncludeAppendSaves",
+        "8": "IncludeAnnotations",
+        "9": "SubmitPDF (send entire PDF)",
+        "10": "CanonicalFormat (canonical date/number format)",
+        "11": "ExclNonUserAnnots",
+        "12": "ExclFKey",
+        "14": "EmbedForm"
+      },
+      "viewer_relevance": "network-sending SubmitForm actions must be gated behind user confirmation to prevent silent form-data exfiltration",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.5.2 Submit-Form Action, Table 237" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.forms.resetAndImportActions",
+      "kind": "attributes",
+      "subject": "ResetForm and ImportData actions",
+      "value": {
+        "ResetForm": "/Fields array + /Flags bit 1 (0 reset listed fields, 1 reset all except listed fields) restoring each field's /V to /DV",
+        "ImportData": "/F file specification pointing to an FDF file whose field values are imported into matching AcroForm fields"
+      },
+      "viewer_relevance": "ImportData reads local filesystem paths if unguarded, so sandboxed viewers block or prompt on /ImportData",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.5.3 Reset-Form Action, §12.7.5.4 Import-Data Action" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.forms.fdfStructure",
+      "kind": "packaging",
+      "subject": "Forms Data Format (FDF) file structure",
+      "value": {
+        "header": "%FDF-1.2 (or %FDF-1.4)",
+        "catalog": "/Root points to dictionary containing /FDF dictionary (/F target PDF, /ID, /Fields tree, /Annots, /Status, /Pages templates)",
+        "xref_optional": "FDF files do not require a cross-reference table"
+      },
+      "viewer_relevance": "FDF shares PDF object syntax and carries detached form values and markup annotations for merge/review workflows",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.7 Forms Data Format, Tables 243–246" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.forms.xfaDeprecationPdf20",
+      "kind": "behavior",
+      "subject": "XFA (/XFA) forms deprecation in PDF 2.0",
+      "value": "ISO 32000-2 deprecates XFA (XML Forms Architecture) /XFA streams in /AcroForm; dynamic XFA files often contain only a 1-page placeholder stub in the standard PDF page tree",
+      "viewer_relevance": "viewers that do not implement XFA should detect /AcroForm /XFA and inform the user when only a placeholder page is present",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.8 XFA Forms" },
+        { "spec": "ISO-32000-2", "ref": "§12.7.9 XFA forms" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.forms.needAppearancesPdf20",
+      "kind": "behavior",
+      "subject": "/NeedAppearances deprecation in PDF 2.0",
+      "value": "ISO 32000-2 deprecates /AcroForm /NeedAppearances and requires conforming PDF 2.0 writers to generate explicit /AP /N appearance streams for every widget annotation",
+      "viewer_relevance": "viewers still synthesize appearances for legacy PDF 1.7 files with /NeedAppearances true, while trusting /AP /N in PDF 2.0 files",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.2 Table 218" },
+        { "spec": "ISO-32000-2", "ref": "§12.7.2 Interactive form dictionary" },
+        { "spec": "corpus", "ref": "d17-forms-fdf-calc" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

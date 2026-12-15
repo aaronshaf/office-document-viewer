@@ -18,6 +18,11 @@ const OFFICE_FONT_STACKS: Readonly<Record<string, string>> = {
   georgia: "'Georgia', 'Gelasio', 'Liberation Serif', serif",
   'segoe ui': "'Aptos', 'Segoe UI', 'Inter', 'Liberation Sans', system-ui, sans-serif",
   aptos: "'Aptos', 'Segoe UI', 'Inter', 'Liberation Sans', system-ui, sans-serif",
+  helvetica: "'Helvetica', 'Arial', 'Liberation Sans', sans-serif",
+  times: "'Times', 'Times New Roman', 'Liberation Serif', serif",
+  'times-roman': "'Times', 'Times New Roman', 'Liberation Serif', serif",
+  courier: "'Courier', 'Courier New', 'Liberation Mono', monospace",
+  symbol: "'Symbol', sans-serif",
 };
 
 function parsePanoseBytes(panose1: string): number[] | undefined {

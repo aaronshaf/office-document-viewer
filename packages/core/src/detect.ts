@@ -3,7 +3,7 @@ import { getPartText, hasPart, type Archive } from './archive/zip.js';
 import { DocumentParseError } from './errors.js';
 import { isMacroEnabledContentType } from './formats/ooxml/security.js';
 
-export type PackageKind = 'docx' | 'pptx' | 'xlsx' | 'odf' | 'odp' | 'unknown';
+export type PackageKind = 'docx' | 'pptx' | 'xlsx' | 'odf' | 'odp' | 'pdf' | 'unknown';
 
 /** Identifies the package family from `[Content_Types].xml` / root relationships, falling back to well-known part names. */
 export function detectPackageKind(archive: Archive): PackageKind {
@@ -56,4 +56,21 @@ function isOdfPresentation(archive: Archive): boolean {
   if (mime.startsWith('application/vnd.oasis.opendocument.text')) return false;
   if (!hasPart(archive, 'content.xml')) return false;
   return /<office:presentation[\s>/]/.test(getPartText(archive, 'content.xml'));
+}
+
+/**
+ * `true` when `bytes` carries the `%PDF-` header within the first 1024 bytes (ISO 32000-1 §7.5.2; leading BOM,
+ * whitespace or junk before the header is tolerated).
+ */
+export function isPdfBytes(bytes: Uint8Array): boolean {
+  const end = Math.min(bytes.length, 1024 + 5) - 5;
+  for (let i = 0; i <= end; i += 1) {
+    if (bytes[i] === 0x25 && bytes[i + 1] === 0x50 && bytes[i + 2] === 0x44 && bytes[i + 3] === 0x46 && bytes[i + 4] === 0x2d) return true;
+  }
+  return false;
+}
+
+/** Identifies the document family of raw bytes: `'pdf'` by magic header, otherwise `'unknown'` (archives need `detectPackageKind`). */
+export function detectBytesKind(bytes: Uint8Array): 'pdf' | 'unknown' {
+  return isPdfBytes(bytes) ? 'pdf' : 'unknown';
 }

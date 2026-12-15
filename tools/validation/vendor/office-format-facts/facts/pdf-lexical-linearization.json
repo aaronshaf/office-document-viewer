@@ -1,0 +1,229 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-lexical-linearization",
+  "facts": [
+    {
+      "id": "pdf.lex.charClasses",
+      "kind": "value-space",
+      "subject": "PDF lexical character classes",
+      "value": {
+        "whitespace_bytes": ["0x00 NUL", "0x09 HT", "0x0A LF", "0x0C FF", "0x0D CR", "0x20 SP"],
+        "delimiter_chars": ["(", ")", "<", ">", "[", "]", "{", "}", "/", "%"],
+        "regular_chars": "all other bytes; consecutive whitespace bytes act as a single delimiter except inside strings and streams"
+      },
+      "viewer_relevance": "tokenizers must treat NUL (0x00) and FF (0x0C) as whitespace and split tokens immediately at any of the 10 delimiter characters",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.2.2 Character Set" },
+        { "spec": "ISO-32000-2", "ref": "§7.2.3 Character set" },
+        { "spec": "corpus", "ref": "d11-lexical-linearization" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.lex.comments",
+      "kind": "behavior",
+      "subject": "PDF comments (%)",
+      "value": "outside strings and streams, % begins a comment that runs to the next CR, LF, or CRLF and is treated as a single whitespace separator",
+      "viewer_relevance": "stripping comments without leaving a token boundary merges adjacent tokens such as numbers or keywords",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.2.3 Comments" },
+        { "spec": "corpus", "ref": "d11-lexical-linearization" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.lex.literalStrings",
+      "kind": "value-space",
+      "subject": "literal string objects (...)",
+      "value": {
+        "balanced_parens": "unescaped nested parentheses are allowed without escaping when balanced",
+        "escapes": ["\\n", "\\r", "\\t", "\\b", "\\f", "\\(", "\\)", "\\\\"],
+        "octal_escape": "\\ddd (1 to 3 octal digits, modulo 256); high-order overflow ignored",
+        "line_continuation": "backslash immediately before CR, LF, or CRLF discards both backslash and EOL",
+        "unescaped_eol": "any bare CR or CRLF inside a literal string normalizes to a single LF (0x0A)",
+        "unknown_escape": "backslash before any other character is ignored, keeping the character"
+      },
+      "viewer_relevance": "wrong octal parsing or skipping CR/CRLF-to-LF normalization corrupts text strings and password/key byte arrays",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.3.4.2 Literal Strings" },
+        { "spec": "corpus", "ref": "d11-lexical-linearization" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.lex.hexStrings",
+      "kind": "value-space",
+      "subject": "hexadecimal string objects <...>",
+      "value": {
+        "digits": "0-9, A-F, a-f; embedded whitespace bytes are ignored",
+        "odd_digit_count": "a trailing odd hex digit is padded on the right with 0 (e.g. <901FA> decodes as <901FA0>)"
+      },
+      "viewer_relevance": "odd-length hex strings occur in real files and CMap ranges; failing to right-pad with 0 shifts byte lengths and fails decryption or glyph lookup",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.3.4.3 Hexadecimal Strings" },
+        { "spec": "corpus", "ref": "d11-lexical-linearization" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.lex.nameEscaping",
+      "kind": "value-space",
+      "subject": "name objects (/Name)",
+      "value": {
+        "escape_syntax": "#XX where XX are two hexadecimal digits representing a non-zero byte (0x01..0xFF)",
+        "forbidden_byte": "null byte (#00) is invalid in a name",
+        "encoding": "UTF-8 byte sequence in PDF 1.7 and PDF 2.0",
+        "equivalence": "/Lime#20Green and /A#42 equal 'Lime Green' and 'AB' after unescaping"
+      },
+      "viewer_relevance": "dictionary key lookup and font/resource matching must compare unescaped byte sequences so /F#31 matches /F1",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.3.5 Name Objects" },
+        { "spec": "ISO-32000-2", "ref": "§7.3.5 Name objects" },
+        { "spec": "corpus", "ref": "d11-lexical-linearization" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.lex.numbersAndBooleans",
+      "kind": "value-space",
+      "subject": "boolean and numeric objects",
+      "value": {
+        "booleans": ["true", "false"],
+        "integers": "optional leading + or - followed by decimal digits",
+        "reals": "optional sign, digits with decimal point (.5, 5., -0.002); scientific notation (1e5) is not valid PDF syntax",
+        "null_object": "keyword null"
+      },
+      "viewer_relevance": "strict lexers reject exponential notation, while tolerant viewers sometimes accept it during recovery",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.3.2 Boolean Objects, §7.3.3 Numeric Objects, §7.3.9 Null Object" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.lex.dictNullAndDuplicates",
+      "kind": "behavior",
+      "subject": "dictionary objects (<< ... >>)",
+      "value": {
+        "null_equivalence": "a dictionary entry whose value is null (direct or indirect resolving to null) is semantically identical to an omitted key",
+        "duplicate_keys": "duplicate keys in a single dictionary are invalid; conforming writers must not emit them",
+        "indirect_missing": "an indirect reference to a non-existent object number resolves to null"
+      },
+      "viewer_relevance": "viewers must resolve indirect references before checking key presence and treat unresolved references as absent rather than fatal errors",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.3.7 Dictionary Objects, §7.3.10 Indirect Objects" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.lex.indirectObjects",
+      "kind": "packaging",
+      "subject": "indirect object definition and reference",
+      "value": {
+        "definition": "<obj_num> <gen_num> obj ... endobj where obj_num >= 1 and gen_num >= 0",
+        "reference": "<obj_num> <gen_num> R",
+        "stream_requirement": "stream objects must always be indirect objects; direct stream objects are forbidden"
+      },
+      "viewer_relevance": "object number 0 is reserved for the free-list head; parsers must disallow direct streams inside arrays or dictionaries",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.3.8 Stream Objects, §7.3.10 Indirect Objects" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.lex.implementationLimits",
+      "kind": "value-space",
+      "subject": "architectural and legacy implementation limits",
+      "value": {
+        "pdf17_annex_c_examples": {
+          "integer_range": "signed 32-bit (-2147483648 to 2147483647) in legacy 32-bit readers",
+          "name_max_bytes": 127,
+          "string_max_bytes": 32767,
+          "indirect_objects_max": 8388607,
+          "q_Q_nesting_max": 28,
+          "page_dim_min_max_pts": [3, 14400]
+        },
+        "pdf20_delta": "ISO 32000-2 removes fixed architectural limits from Annex C and notes that modern 64-bit processors impose only resource-driven bounds"
+      },
+      "viewer_relevance": "viewers should enforce safe memory/depth guards without artificially rejecting valid PDF 2.0 files that exceed legacy Acrobat 32-bit caps",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "Annex C Implementation Limits" },
+        { "spec": "ISO-32000-2", "ref": "Annex C Advice on maximising portability" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.linear.dictKeys",
+      "kind": "attributes",
+      "subject": "linearization parameter dictionary",
+      "value": {
+        "placement": "must be the first indirect object in the file, wholly within the first 1024 bytes, and never compressed in an object stream",
+        "keys": {
+          "Linearized": "required real (1.0)",
+          "L": "required integer; exact total file length in bytes (must match actual file size for linearization to remain valid)",
+          "H": "required array [offset, length] (or 4 integers with overflow hint stream)",
+          "O": "required integer; object number of first page object",
+          "E": "required integer; byte offset of end of first page",
+          "N": "required integer; total number of pages",
+          "T": "required integer; byte offset of whitespace before first entry in main xref table (or main xref stream)",
+          "P": "optional integer; zero-based index of first page (default 0)"
+        }
+      },
+      "viewer_relevance": "if actual file byte length differs from /L (e.g. after an incremental update), the viewer must ignore linearization hints and read from the tail startxref",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "Annex F.2 Linearized PDF Document Structure, Table F.1" },
+        { "spec": "ISO-32000-2", "ref": "Annex F Linearized PDF" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.linear.hintStreams",
+      "kind": "packaging",
+      "subject": "linearization hint streams",
+      "value": {
+        "primary_tables": "page offset hint table (/S shared object hint table, /T thumbnail, /O outline, /A thread, /E named dest, /V interactive form, /I info, /C logical structure, /L page label, /R rendition)",
+        "progressive_fetch": "HTTP viewers issue range requests using the first-page xref and hint tables to render page /P before downloading the rest of the file"
+      },
+      "viewer_relevance": "corrupt hint streams must fall back gracefully to standard full-file xref parsing",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "Annex F.3 Hint Tables" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.func.postscriptCalculator",
+      "kind": "behavior",
+      "subject": "Type 4 PostScript calculator function",
+      "value": {
+        "syntax": "stream containing a single { ... } procedure using a restricted subset of PostScript operators",
+        "operator_groups": {
+          "arithmetic": ["abs", "add", "atan", "ceiling", "cos", "cvi", "cvr", "div", "exp", "floor", "idiv", "ln", "log", "mod", "mul", "neg", "round", "sin", "sqrt", "sub", "truncate"],
+          "relational_bitwise": ["and", "bitshift", "eq", "false", "ge", "gt", "le", "lt", "ne", "not", "or", "true", "xor"],
+          "conditional": ["if", "ifelse"],
+          "stack": ["copy", "dup", "exch", "index", "pop", "roll"]
+        },
+        "clamping": "inputs are clamped to /Domain before execution and outputs are clamped to /Range after execution"
+      },
+      "viewer_relevance": "used in Separation/DeviceN tint transforms and shading colour interpolation; no loops, dictionaries, or strings are permitted so evaluation always terminates",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.10.5 Type 4 (PostScript Calculator) Functions" },
+        { "spec": "ISO-32000-2", "ref": "§7.10.5 Type 4 (PostScript calculator) functions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.lex.whitespaceAndEolMarkers",
+      "kind": "behavior",
+      "subject": "end-of-line markers",
+      "value": {
+        "eol_sequences": ["CR (0x0D)", "LF (0x0A)", "CRLF (0x0D 0x0A)"],
+        "stream_keyword_rule": "the keyword stream must be followed by either CRLF or LF alone — never CR alone — before the first stream byte"
+      },
+      "viewer_relevance": "a lone CR after 'stream' would be ambiguous with a stream whose first payload byte is LF, so strict parsers require LF or CRLF after 'stream'",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.2.2 Character Set, §7.3.8.1 Stream Objects" },
+        { "spec": "corpus", "ref": "d11-lexical-linearization" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

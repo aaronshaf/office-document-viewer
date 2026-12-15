@@ -1,0 +1,205 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-tagged-attributes-layout",
+  "facts": [
+    {
+      "id": "pdf.tagged.layoutPlacementWritingMode",
+      "kind": "attributes",
+      "subject": "Tagged PDF /O /Layout Placement and WritingMode",
+      "value": {
+        "Placement": ["Block", "Inline (default)", "Before", "Start", "End"],
+        "WritingMode": ["LrTb (default)", "RlTb", "TbRl", "TbLr (PDF 2.0)"]
+      },
+      "viewer_relevance": "reflowable and accessible viewers use /Placement and /WritingMode to decide block vs inline flow and RTL/vertical reading direction",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.5.4 Layout Attributes, Table 341" },
+        { "spec": "ISO-32000-2", "ref": "§14.8.5.4 Layout attributes" },
+        { "spec": "corpus", "ref": "d10-tagged-structure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.layoutBoxModel",
+      "kind": "attributes",
+      "subject": "Tagged PDF block and box-model Layout attributes",
+      "value": {
+        "box_keys": ["/BackgroundColor", "/BorderColor", "/BorderStyle", "/BorderThickness", "/Padding"],
+        "spacing_and_indent": ["/SpaceBefore", "/SpaceAfter", "/StartIndent", "/EndIndent", "/TextIndent"],
+        "TextAlign": ["Start (default)", "Center", "End", "Justify"]
+      },
+      "viewer_relevance": "four-element arrays on border/padding attributes follow [before, after, start, end] logical order relative to /WritingMode",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.5.4 Layout Attributes, Tables 341–342" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.layoutInlineDecoration",
+      "kind": "attributes",
+      "subject": "Tagged PDF inline Layout attributes",
+      "value": {
+        "BaselineShift": "vertical shift in default user-space units (default 0)",
+        "LineHeight": "/Normal (default), /Auto, or positive number",
+        "TextDecorationType": ["/None (default)", "/Underline", "/Overline", "/LineThrough"],
+        "TextDecorationColor_Thickness": "optional RGB colour array and stroke thickness",
+        "GlyphOrientationVertical": "/Auto or angle (-90, 0, 90, 180, 270, 360)"
+      },
+      "viewer_relevance": "enables reflowing PDF viewers to preserve superscripts, underlines, strikethrough, and vertical CJK glyph rotation",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.5.4.3 Inline-Level Structure Elements, Table 344" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.layoutColumnsAndBBox",
+      "kind": "attributes",
+      "subject": "Tagged PDF illustration, table-cell, and column Layout attributes",
+      "value": {
+        "sizing": ["/BBox", "/Width (/Auto or number)", "/Height (/Auto or number)"],
+        "alignment": ["/BlockAlign (/Before, /Middle, /After, /Justify)", "/InlineAlign (/Start, /Center, /End)"],
+        "table_cell_overrides": ["/TBorderStyle", "/TPadding"],
+        "columns": ["/ColumnCount (default 1)", "/ColumnGap", "/ColumnWidths"]
+      },
+      "viewer_relevance": "multi-column article reflow and illustration export use /BBox and /ColumnCount to reconstruct page geometry",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.5.4.4 Column Attributes, Table 345" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.rubyAndWarichu",
+      "kind": "content-model",
+      "subject": "Tagged PDF Ruby and Warichu structure types",
+      "value": {
+        "Ruby_elements": ["/Ruby (container)", "/RB (base text)", "/RT (annotation text)", "/RP (punctuation fallback)"],
+        "Ruby_attrs": { "RubyAlign": ["Start", "Center", "End", "Justify", "Distribute (default)"], "RubyPosition": ["Before (default)", "After", "Warichu", "Inline"] },
+        "Warichu_elements": ["/Warichu (container)", "/WT (split text)", "/WP (enclosing punctuation)"]
+      },
+      "viewer_relevance": "preserves Japanese furigana and East-Asian inline annotations in screen readers and reflow mode",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.4.4 Inline-Level Structure Elements, §14.8.5.4.3 Table 344" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.tableAttributes",
+      "kind": "attributes",
+      "subject": "Tagged PDF /O /Table attributes",
+      "value": {
+        "RowSpan": "positive integer (default 1)",
+        "ColSpan": "positive integer (default 1)",
+        "Headers": "array of /ID byte strings identifying /TH cells that apply to a /TD cell",
+        "Scope": "/Row, /Column, or /Both on /TH cells",
+        "Summary": "optional table summary text string on /Table",
+        "Short": "PDF 2.0 concise header label string on /TH cells"
+      },
+      "viewer_relevance": "screen readers announce row/column headers for complex merged tables using /Headers and /Scope",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.5.7 Table Attributes, Table 349" },
+        { "spec": "ISO-32000-2", "ref": "§14.8.5.7 Table attributes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.listNumberingValues",
+      "kind": "value-space",
+      "subject": "Tagged PDF /O /List /ListNumbering values",
+      "value": {
+        "pdf17": ["None (default)", "Disc", "Circle", "Square", "Decimal", "UpperRoman", "LowerRoman", "UpperAlpha", "LowerAlpha"],
+        "pdf20_additions": ["Ordered", "Unordered", "Description"]
+      },
+      "viewer_relevance": "distinguishes bulleted, numbered, and definition lists during HTML/EPUB export and assistive technology announcement",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.5.5 List Attributes, Table 347" },
+        { "spec": "ISO-32000-2", "ref": "§14.8.5.5 List attributes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.printFieldAttributes",
+      "kind": "attributes",
+      "subject": "Tagged PDF /O /PrintField attributes",
+      "value": {
+        "Role": "/rb (radio button), /cb (check box), /pb (push button), /tv (text-value field)",
+        "checked": "/on, /off (default), or /neutral (tri-state)",
+        "Desc": "alternate description string for non-interactive printed form fields"
+      },
+      "viewer_relevance": "allows flattened print forms without AcroForm widgets to remain accessible to assistive technology",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.5.6 PrintField Attributes, Table 348" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.classMapAndRevision",
+      "kind": "attributes",
+      "subject": "/ClassMap, /C, and attribute revision /R",
+      "value": {
+        "ClassMap": "dictionary on /StructTreeRoot mapping class names to shared attribute objects (or arrays thereof)",
+        "C_on_StructElem": "class name or array of class names (optionally interleaved with integer revision numbers) applied before direct /A attributes",
+        "R_revision": "integer revision counter on /StructElem (default 0); attribute objects whose revision number differs from /R are treated as stale and ignored"
+      },
+      "viewer_relevance": "direct /A attributes override /C class attributes; stale revision entries must be skipped",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.7.5 Structure Attributes, §14.7.5.2 Attribute Classes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.idAndIdTree",
+      "kind": "attributes",
+      "subject": "Structure element /ID and /StructTreeRoot /IDTree",
+      "value": "each /StructElem may carry a unique byte-string /ID indexed in /StructTreeRoot /IDTree (a name tree mapping /ID strings to /StructElem indirect references), used by /Table /Headers and PDF 2.0 /Ref",
+      "viewer_relevance": "enables O(log N) lookup of header cells and cross-referenced structure elements without walking the entire tree",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.7.2 Structure Hierarchy, Table 322 & Table 323" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.kChildVariants",
+      "kind": "content-model",
+      "subject": "StructElem /K child entry variants",
+      "value": {
+        "integer_MCID": "marked-content identifier on the /StructElem's /Pg page",
+        "MCR": "marked-content reference dictionary (/Type /MCR, /Pg, /MCID, optional /Stm and /StmOwn for Form XObjects/annotations)",
+        "OBJR": "object reference dictionary (/Type /OBJR, /Obj indirect ref to annotation or XObject, optional /Pg)",
+        "StructElem": "nested child structure element dictionary",
+        "array": "ordered array mixing any of the four child types"
+      },
+      "viewer_relevance": "annotations and link widgets are linked into reading order via /OBJR children rather than MCIDs",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.7.4.2 Finding Structure Elements from Content Items, Tables 323–325" },
+        { "spec": "corpus", "ref": "alloy-pdf-dangling-struct" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.altActualTextExpansionLang",
+      "kind": "behavior",
+      "subject": "/ActualText, /Alt, /E, and /Lang semantics",
+      "value": {
+        "ActualText": "exact replacement characters for text extraction and search (e.g. drop caps or custom ligatures)",
+        "Alt": "human-readable alternate description for non-text items (e.g. /Figure) read by screen readers",
+        "E": "expanded form of an abbreviation (e.g. 'Dr.' -> 'Doctor')",
+        "Lang": "BCP 47 language tag inherited down the structure tree and from catalog /Lang"
+      },
+      "viewer_relevance": "text copy/paste uses /ActualText (not /Alt), whereas screen readers announce /Alt for figures and switch TTS voices on /Lang",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.9.2 Natural Language Specification, §14.9.3–§14.9.5" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.tagged.afMathMlPdf20",
+      "kind": "attributes",
+      "subject": "PDF 2.0 /AF associated files on /StructElem (e.g. MathML)",
+      "value": "ISO 32000-2 allows /AF arrays on any /StructElem (commonly /Formula with /AFRelationship /Supplement or /Alternative pointing to an embedded MathML XML stream) to supply machine-readable semantics alongside rendered glyphs",
+      "viewer_relevance": "accessible STEM viewers extract attached MathML XML from /Formula /AF instead of guessing equations from positioned glyphs",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.7.2 Structure hierarchy, §14.13 Associated files" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

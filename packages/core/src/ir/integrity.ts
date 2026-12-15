@@ -28,6 +28,8 @@ export interface DocumentCounts {
   readonly trackedDeletions: number;
   readonly hyperlinks: number;
   readonly slides: number;
+  /** PDF page count; only present for `kind: 'pdf'` documents. */
+  readonly pages?: number;
 }
 
 export interface FontIntegritySummary {
@@ -180,6 +182,7 @@ export function computeDocumentIntegrity(doc: OfficeDocumentIR): DocumentIntegri
   let endnotes = 0;
   let comments = 0;
   let slides = 0;
+  let pages = 0;
 
   if (doc.kind === 'flow') {
     sections = doc.sections.length;
@@ -198,6 +201,17 @@ export function computeDocumentIntegrity(doc: OfficeDocumentIR): DocumentIntegri
       walker.blocks(note.blocks);
     }
     comments = doc.comments === undefined ? 0 : Object.keys(doc.comments).length;
+  } else if (doc.kind === 'pdf') {
+    pages = doc.pages.length;
+    for (const page of doc.pages) {
+      if (page.blocks.length > 0) walker.blocks(page.blocks);
+      else {
+        const text = page.textSpans.filter((s) => (s.opacity ?? 1) > 0).map((s) => s.text).join(' ');
+        walker.blocks([{ kind: 'paragraph', style: {}, pagination: {}, children: [{ kind: 'text', text, style: {} }] }]);
+      }
+      walker.tally.figures += page.images.length;
+      walker.tally.hyperlinks += page.annotations.filter((a) => a.href !== undefined).length;
+    }
   } else {
     slides = doc.slides.length;
     for (const slide of doc.slides) {
@@ -243,6 +257,7 @@ export function computeDocumentIntegrity(doc: OfficeDocumentIR): DocumentIntegri
       trackedDeletions: t.trackedDeletions,
       hyperlinks: t.hyperlinks,
       slides,
+      ...(doc.kind === 'pdf' ? { pages } : {}),
     },
     warningCount,
     errorCount,

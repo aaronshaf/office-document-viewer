@@ -51,6 +51,7 @@ import {
   type SelectionAnchor,
 } from '../lib/annotations';
 import { clearHighlights, findMatches, paintHighlights } from '../lib/find';
+import { buildPdfOutline, pdfPageDomId, type PdfOutlineEntry } from '../lib/outline';
 import { gridToCsv, htmlTableToGrid } from '../lib/exportTable';
 import {
   advancePlayback,
@@ -802,6 +803,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const sidebarTabRefs = useRef<Partial<Record<SidebarTab, HTMLButtonElement | null>>>({});
 
   const isPresentation = doc.kind === 'presentation';
+  const isPdf = doc.kind === 'pdf';
   const [isMobile, setIsMobile] = useState<boolean>(() => isMobileViewport());
   const [mobileFindOpen, setMobileFindOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -831,7 +833,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       : integrity.grade === 'advisory'
         ? 'Advisory'
         : 'Degraded';
-  const [fitToWidth, setFitToWidth] = useState(isPresentation);
+  const [fitToWidth, setFitToWidth] = useState(isPresentation || isPdf);
   const [manualZoom, setManualZoom] = useState(DEFAULT_ZOOM);
   const [fitZoom, setFitZoom] = useState(DEFAULT_ZOOM);
   // On phones the outline is a full-width overlay, so start with the document visible instead.
@@ -932,6 +934,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   }, []);
 
   const flowDoc = doc.kind === 'flow' ? doc : null;
+  const pdfOutline = useMemo(() => (doc.kind === 'pdf' ? buildPdfOutline(doc) : []), [doc]);
   const sidebarNotesCount =
     flowDoc === null
       ? 0
@@ -939,7 +942,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const totalNotesCount = sidebarNotesCount + readerAnnotations.length;
   const academicIndexCount = academicIndex.length;
   // Reader annotations make the Notes tab available on every flow document.
-  const showFlowSidebarTabs = flowDoc !== null;
+  const showFlowSidebarTabs = flowDoc !== null || isPdf;
   const availableTabs = useMemo((): SidebarTab[] => {
     return [
       'outline',
@@ -987,7 +990,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   useEffect(() => {
     const mobile = isMobileViewport();
     setMode(mobile ? 'reflow' : 'page-sheet');
-    setFitToWidth(doc.kind === 'presentation');
+    setFitToWidth(doc.kind === 'presentation' || doc.kind === 'pdf');
     setManualZoom(DEFAULT_ZOOM);
     setRevisionMode('final');
     pinnedOutlineRef.current = null;
@@ -1084,7 +1087,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     if (!stage) {
       return;
     }
-    if (doc.kind === 'flow' && mode === 'reflow' && focusedWidth) {
+    if ((doc.kind === 'flow' || doc.kind === 'pdf') && mode === 'reflow' && focusedWidth) {
       stage.dataset.readingWidth = 'focused';
     } else {
       delete stage.dataset.readingWidth;
@@ -1117,10 +1120,12 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     const widthPt =
       doc.kind === 'presentation'
         ? doc.slideWidthPt
-        : Math.max(
-            612,
-            ...doc.sections.map((section) => section.pageSetup.widthPt),
-          );
+        : doc.kind === 'pdf'
+          ? Math.max(1, ...doc.pages.map((page) => page.widthPt))
+          : Math.max(
+              612,
+              ...doc.sections.map((section) => section.pageSetup.widthPt),
+            );
     const targetWidthPx = Math.max(1, widthPt * (96 / 72));
 
     const updateFitZoom = () => {
@@ -1170,7 +1175,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         theme: renderTheme,
       });
       stage.dataset.docLoaded = 'true';
-      setOutline(handle.outline);
+      setOutline(doc.kind === 'pdf' ? buildPdfOutline(doc) : handle.outline);
       labelNamelessLinks(stage);
       const index = collectAcademicIndex(stage);
       academicIndexTargetsRef.current = index.targets;
@@ -1206,7 +1211,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   useEffect(() => {
     const workspace = workspaceRef.current;
     const stage = stageRef.current;
-    if (!workspace || !stage || doc.kind !== 'flow') {
+    if (!workspace || !stage || (doc.kind !== 'flow' && doc.kind !== 'pdf')) {
       setReadingProgress(0);
       setActiveHeadingId(null);
       setPageTelemetry(null);
@@ -1225,8 +1230,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         Math.abs(previous - nextProgress) < 0.05 ? previous : nextProgress,
       );
 
-      if (mode === 'paginated') {
-        const pages = stage.querySelectorAll<HTMLElement>('.odv-page');
+      if (mode === 'paginated' || doc.kind === 'pdf') {
+        const pages = stage.querySelectorAll<HTMLElement>(
+          doc.kind === 'pdf' ? '.odv-pdf-page, .odv-page' : '.odv-page',
+        );
         const total = pages.length;
         if (total > 0) {
           const midY = workspace.getBoundingClientRect().top + workspace.clientHeight * 0.35;
@@ -1264,7 +1271,14 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       const threshold = workspace.getBoundingClientRect().top + 48;
       let currentId: string | null = outline[0]?.id ?? null;
       for (const item of outline) {
-        const heading = stage.querySelector<HTMLElement>(`#${CSS.escape(item.id)}`);
+        const targetPage = (item as PdfOutlineEntry).targetPage;
+        const heading = stage.querySelector<HTMLElement>(
+          doc.kind === 'pdf'
+            ? targetPage === undefined
+              ? '#odv-pdf-no-target'
+              : `#${CSS.escape(pdfPageDomId(targetPage))}`
+            : `#${CSS.escape(item.id)}`,
+        );
         if (heading === null) {
           continue;
         }
@@ -1867,7 +1881,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   // Tapping or clicking a painted highlight (no DOM element of its own) opens its card.
   useEffect(() => {
     const stage = stageRef.current;
-    if (!stage || doc.kind !== 'flow') {
+    if (!stage || doc.kind !== 'flow' && doc.kind !== 'pdf') {
       return undefined;
     }
     const onClick = (event: globalThis.MouseEvent) => {
@@ -2312,7 +2326,28 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     if (isMobileViewport()) {
       setOutlineOpen(false);
     }
+    if (doc.kind === 'pdf') {
+      const entry = pdfOutline.find((candidate) => candidate.id === id);
+      if (entry?.targetPage !== undefined) {
+        scrollToPdfPage(entry.targetPage);
+      } else if (entry?.href !== undefined && /^https?:\/\//i.test(entry.href)) {
+        window.open(entry.href, '_blank', 'noopener,noreferrer');
+      }
+      return;
+    }
     const target = stageRef.current?.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
+    target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+
+  function scrollToPdfPage(pageNumber: number): void {
+    const stage = stageRef.current;
+    if (!stage) {
+      return;
+    }
+    const target =
+      stage.querySelector<HTMLElement>(`#${CSS.escape(pdfPageDomId(pageNumber))}`) ??
+      stage.querySelector<HTMLElement>(`.odv-pdf-page[data-page-number="${pageNumber}"]`) ??
+      stage.querySelectorAll<HTMLElement>('.odv-pdf-page, .odv-page')[pageNumber - 1];
     target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
@@ -2425,8 +2460,11 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         return;
       }
       const pageEl =
-        stage.querySelector<HTMLElement>(`.odv-page[data-page-number="${target}"]`) ??
-        stage.querySelectorAll<HTMLElement>('.odv-page')[target - 1];
+        stage.querySelector<HTMLElement>(`#${CSS.escape(pdfPageDomId(target))}`) ??
+        stage.querySelector<HTMLElement>(
+          `.odv-pdf-page[data-page-number="${target}"], .odv-page[data-page-number="${target}"]`,
+        ) ??
+        stage.querySelectorAll<HTMLElement>('.odv-pdf-page, .odv-page')[target - 1];
       pageEl?.scrollIntoView({ block: 'start', behavior: 'smooth' });
       setPageTelemetry((prev) =>
         prev && prev.total === total ? { current: target, total } : { current: target, total },
@@ -2895,7 +2933,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           return;
         }
 
-        if (doc.kind === 'flow') {
+        if (doc.kind === 'flow' || doc.kind === 'pdf') {
           if ((event.key === 'm' || event.key === 'M') && docHasMarkup) {
             event.preventDefault();
             setRevisionMode((current) => (current === 'all-markup' ? 'final' : 'all-markup'));
@@ -3375,7 +3413,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 >
                   Reflow
                 </button>
-                {flowDoc !== null && mode === 'reflow' && (
+                {(flowDoc !== null || isPdf) && mode === 'reflow' && (
                   <button
                     type="button"
                     className={`${styles.button} ${styles.subtleToggle} ${styles.desktopOnlyToggle}`}
@@ -4144,7 +4182,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                   {tableCopyStatus}
                 </span>
               </div>
-            ) : showFlowSidebarTabs && sidebarTab === 'notes' && flowDoc !== null ? (
+            ) : showFlowSidebarTabs && sidebarTab === 'notes' ? (
               <div
                 id="sidebar-panel-notes"
                 role="tabpanel"
@@ -4344,7 +4382,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                     </ul>
                   </section>
                 )}
-                {Object.values(flowDoc.footnotes).some((n) => n.kind === 'footnote') && (
+                {flowDoc !== null && Object.values(flowDoc.footnotes).some((n) => n.kind === 'footnote') && (
                   <section aria-labelledby="sidebar-footnotes-heading">
                     <h3 className={styles.notesGroupTitle} id="sidebar-footnotes-heading">
                       Footnotes
@@ -4378,7 +4416,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                     </ul>
                   </section>
                 )}
-                {Object.values(flowDoc.footnotes).some((n) => n.kind === 'endnote') && (
+                {flowDoc !== null && Object.values(flowDoc.footnotes).some((n) => n.kind === 'endnote') && (
                   <section aria-labelledby="sidebar-endnotes-heading">
                     <h3 className={styles.notesGroupTitle} id="sidebar-endnotes-heading">
                       Endnotes
@@ -4419,7 +4457,9 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 role={showFlowSidebarTabs ? 'tabpanel' : undefined}
                 aria-labelledby={showFlowSidebarTabs ? 'sidebar-tab-outline' : undefined}
               >
-                <p className={styles.muted}>This document has no headings.</p>
+                <p className={styles.muted}>
+                  {isPdf ? 'This document has no bookmarks or headings.' : 'This document has no headings.'}
+                </p>
               </div>
             ) : (
               <div
@@ -4451,7 +4491,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         )}
 
         <div className={styles.workspaceShell}>
-          {flowDoc !== null && (
+          {(flowDoc !== null || isPdf) && (
             <div
               className={`${styles.readingProgress} no-print`}
               data-testid="reading-progress"
@@ -4534,7 +4574,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 <span>
                   {`${selectionStats.wordCount} ${selectionStats.wordCount === 1 ? 'word' : 'words'} · ${selectionStats.charCount} chars`}
                 </span>
-                {flowDoc !== null && (
+                {(flowDoc !== null || isPdf) && (
                   <>
                     <div className={styles.selectionSwatches} role="group" aria-label="Highlight color">
                       {ANNOTATION_COLORS.map((c) => (

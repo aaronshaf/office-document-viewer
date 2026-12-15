@@ -5,6 +5,7 @@ import {
   type Diagnostic,
   type DocumentIntegrityReport,
   type OfficeDocumentIR,
+  type PdfDocumentIR,
   type RevisionViewMode,
 } from '@office-document-viewer/core';
 import { buildFontPlan, exportSelfContainedHtml } from '@office-document-viewer/renderer';
@@ -16,6 +17,7 @@ import {
   referencesToCslJson,
   referencesToRIS,
 } from '../lib/references';
+import { pdfToMarkdown } from '../lib/pdfExport';
 
 /** Writes text to the clipboard, falling back to a hidden textarea when the async API is unavailable. */
 async function writeClipboard(text: string): Promise<void> {
@@ -78,7 +80,9 @@ function academicIntegrityParagraph(
       ? 'negligible reading time'
       : `approximately ${integrity.readingTimeMinutes} minute${integrity.readingTimeMinutes === 1 ? '' : 's'} reading time`;
   const structure =
-    doc.kind === 'presentation'
+    doc.kind === 'pdf'
+      ? `${doc.pages.length} pages, ${counts.tables} tables, ${counts.figures} figures`
+      : doc.kind === 'presentation'
       ? `${counts.slides} slides, ${counts.tables} tables, ${counts.figures} figures`
       : `${counts.headings} headings, ${counts.tables} tables, ${counts.figures} figures, ${counts.equations} equations, ${counts.footnotes} footnotes, ${counts.endnotes} endnotes, ${counts.comments} comments`;
   const diagnostics = `${integrity.errorCount} errors, ${integrity.warningCount} warnings, ${integrity.irViolationCount} invariant violation${integrity.irViolationCount === 1 ? '' : 's'}`;
@@ -137,6 +141,19 @@ function telemetryMetrics(doc: OfficeDocumentIR, integrity: DocumentIntegrityRep
     { label: 'Words', value: integrity.wordCount.toLocaleString() },
     { label: 'Reading time', value: readingTime },
   ];
+  if (doc.kind === 'pdf') {
+    const pages = doc.pages;
+    const sum = (pick: (page: PdfDocumentIR['pages'][number]) => number): number =>
+      pages.reduce((total, page) => total + pick(page), 0);
+    return [
+      { label: 'Pages', value: pages.length.toLocaleString() },
+      { label: 'Words', value: integrity.wordCount.toLocaleString() },
+      { label: 'Images', value: sum((page) => page.images.length).toLocaleString() },
+      { label: 'Vector Paths', value: sum((page) => page.paths.length).toLocaleString() },
+      { label: 'Annotations', value: sum((page) => page.annotations.length).toLocaleString() },
+      { label: 'Fonts', value: integrity.fonts.total.toLocaleString() },
+    ];
+  }
   if (doc.kind === 'presentation') {
     const slideComments = doc.slides.reduce(
       (sum, slide) => sum + (slide.comments?.length ?? 0),
@@ -209,6 +226,95 @@ function severityClass(severity: Diagnostic['severity']): string {
   }
 }
 
+function yesNo(value: boolean | undefined): string {
+  return value === true ? 'Yes' : 'No';
+}
+
+function allowedLabel(value: boolean): string {
+  return value ? 'Allowed' : 'Restricted';
+}
+
+/** PDF-only Inspector cards: document properties, permissions, signatures, and optional-content layers. */
+function PdfInspectorCards({ doc }: { readonly doc: PdfDocumentIR }) {
+  const permissions = doc.permissions;
+  const signatures = doc.signatures ?? [];
+  const ocgs = doc.ocgs ?? [];
+  return (
+    <>
+      <div className={styles.inspectorSection} data-testid="pdf-properties">
+        <h2 className={styles.sectionTitle}>PDF properties</h2>
+        <dl className={styles.dl}>
+          <dt>PDF Version</dt>
+          <dd>{doc.pdfVersion}</dd>
+          <dt>Tagged PDF</dt>
+          <dd>{yesNo(doc.tagged)}</dd>
+          <dt>Linearized</dt>
+          <dd>{yesNo(doc.linearized)}</dd>
+          {doc.encryption !== undefined && (
+            <>
+              <dt>Encryption</dt>
+              <dd>
+                {doc.encryption.cipher} (V{doc.encryption.v} R{doc.encryption.r})
+              </dd>
+            </>
+          )}
+        </dl>
+      </div>
+
+      {permissions !== undefined && (
+        <div className={styles.inspectorSection} data-testid="pdf-permissions">
+          <h2 className={styles.sectionTitle}>Permissions</h2>
+          <dl className={styles.dl}>
+            <dt>Print</dt>
+            <dd>{allowedLabel(permissions.print)}</dd>
+            <dt>Copy</dt>
+            <dd>{allowedLabel(permissions.copy)}</dd>
+            <dt>Modify</dt>
+            <dd>{allowedLabel(permissions.modify)}</dd>
+            <dt>Fill Forms</dt>
+            <dd>{allowedLabel(permissions.fillForms)}</dd>
+          </dl>
+        </div>
+      )}
+
+      {signatures.length > 0 && (
+        <div className={styles.inspectorSection} data-testid="pdf-signatures">
+          <h2 className={styles.sectionTitle}>Digital Signatures ({signatures.length})</h2>
+          <ul className={styles.chipList}>
+            {signatures.map((signature, index) => (
+              <li
+                key={`${signature.name ?? 'signature'}-${index}`}
+                className={styles.chip}
+                title={[signature.reason, signature.location].filter(Boolean).join(' · ')}
+              >
+                {signature.name ?? `Signature ${index + 1}`}
+                {' · '}
+                {signature.byteRangeValid ? 'ByteRange Valid' : 'ByteRange Invalid'}
+                {signature.docMdpP !== undefined ? ` · DocMDP P${signature.docMdpP}` : ''}
+                {signature.reason !== undefined ? ` · ${signature.reason}` : ''}
+                {signature.location !== undefined ? ` · ${signature.location}` : ''}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {ocgs.length > 0 && (
+        <div className={styles.inspectorSection} data-testid="pdf-layers">
+          <h2 className={styles.sectionTitle}>Layers ({ocgs.length})</h2>
+          <ul className={styles.chipList}>
+            {ocgs.map((layer) => (
+              <li key={layer.id} className={styles.chip}>
+                {layer.name} · {layer.visible ? 'Visible' : 'Hidden'}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function Inspector({
   doc,
   documentTitle,
@@ -235,10 +341,12 @@ export function Inspector({
 
   const markdownForExport = useMemo(
     () =>
-      exportDocumentToMarkdown(doc, {
-        revisionMode: effectiveRevisionMode,
-        includeFrontmatter: true,
-      }),
+      doc.kind === 'pdf'
+        ? pdfToMarkdown(doc, { includeFrontmatter: true })
+        : exportDocumentToMarkdown(doc, {
+            revisionMode: effectiveRevisionMode,
+            includeFrontmatter: true,
+          }),
     [doc, effectiveRevisionMode],
   );
 
@@ -538,7 +646,9 @@ export function Inspector({
         <dl className={styles.dl}>
           <dt>Format</dt>
           <dd>
-            {doc.format.toUpperCase()} · {doc.kind === 'flow' ? 'flowing' : 'presentation'}
+            {doc.kind === 'pdf'
+              ? `PDF ${doc.pdfVersion} · fixed-page`
+              : `${doc.format.toUpperCase()} · ${doc.kind === 'flow' ? 'flowing' : 'presentation'}`}
           </dd>
           <dt>Title</dt>
           <dd>{doc.metadata.title ?? '—'}</dd>
@@ -569,6 +679,8 @@ export function Inspector({
             )}
         </dl>
       </div>
+
+      {doc.kind === 'pdf' && <PdfInspectorCards doc={doc} />}
 
       <div className={styles.inspectorSection}>
         <h2 className={styles.sectionTitle}>Fonts ({fontPlan.length})</h2>

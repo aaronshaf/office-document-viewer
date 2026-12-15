@@ -1,0 +1,212 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-type3-encodings-cmaps",
+  "facts": [
+    {
+      "id": "pdf.type3.dictKeys",
+      "kind": "attributes",
+      "subject": "Type 3 font dictionary",
+      "value": {
+        "Subtype": "/Type3",
+        "FontBBox": "required rectangle in glyph space; [0 0 0 0] allows unbounded glyph descriptions",
+        "FontMatrix": "required 6-element array mapping glyph space to text space (commonly [0.001 0 0 0.001 0 0])",
+        "CharProcs": "required dictionary mapping glyph names to content streams that paint each glyph",
+        "Encoding": "required encoding name or dictionary mapping byte codes to glyph names in /CharProcs",
+        "FirstChar_LastChar_Widths": "required in PDF 1.7/2.0; widths in glyph-space units transformed by /FontMatrix",
+        "Resources": "optional resource dictionary scoped to /CharProcs streams (falls back to page resources if omitted)"
+      },
+      "viewer_relevance": "Type 3 glyphs are arbitrary PDF content streams (vectors, images, shading) painted via the viewer's own graphics interpreter",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.5 Type 3 Fonts, Table 112" },
+        { "spec": "ISO-32000-2", "ref": "§9.6.4 Type 3 fonts" },
+        { "spec": "corpus", "ref": "d13-type3-encodings" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.type3.d0AndD1Operators",
+      "kind": "behavior",
+      "subject": "Type 3 glyph operators (d0, d1)",
+      "value": {
+        "d0": "wx wy d0 — sets horizontal/vertical glyph width and declares the glyph may use colour operators (cannot be cached as a monochrome alpha mask)",
+        "d1": "wx wy llx lly urx ury d1 — sets glyph width and bounding box and declares a monochrome shape glyph; colour operators inside the CharProc are ignored",
+        "placement": "must be the first operator in every Type 3 CharProc stream"
+      },
+      "viewer_relevance": "d1 glyphs inherit the current text fill/stroke colour and can be bitmap-cached; d0 glyphs paint their own colours",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.5 Type 3 Fonts, Table 113" },
+        { "spec": "corpus", "ref": "d13-type3-encodings" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.encoding.predefinedNames",
+      "kind": "value-space",
+      "subject": "predefined single-byte encodings",
+      "value": {
+        "font_encodings": ["WinAnsiEncoding", "MacRomanEncoding", "MacExpertEncoding"],
+        "implicit_and_special": ["StandardEncoding (default for non-symbolic Type 1)", "PDFDocEncoding (PDF text strings, not valid for font /Encoding)", "Symbol (built-in)", "ZapfDingbats (built-in)"]
+      },
+      "viewer_relevance": "PDFDocEncoding is used for bookmarks, metadata, and form values, whereas WinAnsiEncoding/MacRomanEncoding are used in font /Encoding",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.6 Character Encoding, Annex D Character Sets and Encodings" },
+        { "spec": "corpus", "ref": "d13-type3-encodings" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.encoding.winAnsiVsLatin1",
+      "kind": "behavior",
+      "subject": "WinAnsiEncoding vs ISO-8859-1 differences",
+      "value": {
+        "cp1252_range_0x80_0x9F": "WinAnsiEncoding follows Windows-1252 (including Euro at 0x80, curly quotes 0x91..0x94, bullet 0x95, en/em dashes 0x96..0x97) rather than ISO-8859-1 C1 controls",
+        "bullet_fallback": "undefined codes in 0x80..0x9F map to bullet in legacy WinAnsi implementations"
+      },
+      "viewer_relevance": "decoding WinAnsiEncoding bytes as raw ISO-8859-1 drops Euro signs, smart quotes, and dashes",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "Annex D.2 Latin Character Set and Encodings" },
+        { "spec": "corpus", "ref": "d13-type3-encodings" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.encoding.trueTypeNonSymbolicVsSymbolic",
+      "kind": "behavior",
+      "subject": "TrueType font cmap selection",
+      "value": {
+        "non_symbolic": "use TrueType platform 3 encoding 1 (Windows Unicode) via Adobe Glyph List from /Encoding + /Differences, or platform 1 encoding 0 (Mac Roman) if no (3,1) subtable exists",
+        "symbolic": "ignore /Encoding; use platform 3 encoding 0 (Windows Symbol) with 0xF000 high-byte offset or platform 1 encoding 0 directly on raw character codes"
+      },
+      "viewer_relevance": "misapplying /Encoding to a symbolic TrueType font causes every glyph to render as .notdef",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.6.4 Encodings for TrueType Fonts" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cmap.predefinedCollections",
+      "kind": "value-space",
+      "subject": "predefined CMap character collections",
+      "value": {
+        "identity": ["Identity-H", "Identity-V"],
+        "cjk_registries": [
+          "Adobe-GB1 (Simplified Chinese)",
+          "Adobe-CNS1 (Traditional Chinese)",
+          "Adobe-Japan1 (Japanese)",
+          "Adobe-Korea1 (Korean)"
+        ],
+        "pdf20_delta": "ISO 32000-2 adds newer CJK CMap supplements and clarifies UTF-16BE / UCS2 CMap mappings"
+      },
+      "viewer_relevance": "viewers need built-in or bundled CJK CMap tables when non-embedded CIDFonts reference predefined CMaps like UniJIS-UTF16-H or 90ms-RKSJ-H",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.7.5.2 Predefined CMaps, Table 118" },
+        { "spec": "ISO-32000-2", "ref": "§9.7.5.2 Predefined CMaps" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cmap.cidSystemInfo",
+      "kind": "attributes",
+      "subject": "CIDSystemInfo dictionary",
+      "value": {
+        "Registry": "required ASCII string naming the issuer (e.g. 'Adobe')",
+        "Ordering": "required ASCII string naming the character collection (e.g. 'Japan1', 'Identity')",
+        "Supplement": "required integer supplement version; CMap and descendant CIDFont must match Registry and Ordering (except Identity-H/V)"
+      },
+      "viewer_relevance": "Registry+Ordering identifies which CJK fallback font and Unicode mapping table to use when the font is not embedded",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.7.3 CIDSystemInfo Dictionaries, Table 116" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cmap.streamDirectives",
+      "kind": "behavior",
+      "subject": "embedded CMap stream sections",
+      "value": {
+        "codespace": "begincodespacerange ... endcodespacerange defines valid 1- to 4-byte input code lengths",
+        "cid_mappings": "begincidchar / begincidrange map codes to CIDs; beginnotdefchar / beginnotdefrange map fallback glyphs",
+        "unicode_mappings": "beginbfchar / beginbfrange (in ToUnicode CMaps) map codes to UTF-16BE hex strings or arrays",
+        "usecmap": "usecmap inherits mappings from another CMap; /UseCMap in the stream dictionary specifies the base"
+      },
+      "viewer_relevance": "codespace ranges govern multi-byte tokenization; parsing a Type 0 string without codespace ranges splits 2-byte codes incorrectly",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.7.5.3 Embedded CMap Files, §9.10.3 ToUnicode CMaps" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cid.verticalMetrics",
+      "kind": "attributes",
+      "subject": "CIDFont vertical writing metrics (/DW2, /W2)",
+      "value": {
+        "DW2": "default two-element array [880, -1000] = [origin_y_from_horiz_baseline, vertical_displacement_vy] in 1000-unit glyph space",
+        "W2": "per-CID overrides as [cid [w1y vx vy ...]] or [cidStart cidEnd w1y vx vy]",
+        "activation": "used only when the Type 0 CMap sets /WMode 1 (vertical writing)"
+      },
+      "viewer_relevance": "vertical CJK text overlaps or drifts horizontally if /DW2 and /W2 are ignored",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.7.4.3 Glyph Metrics in CIDFonts" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cid.cidToGidMap",
+      "kind": "attributes",
+      "subject": "CIDFontType2 /CIDToGIDMap",
+      "value": {
+        "Identity": "name /Identity maps each CID directly to the same TrueType glyph index (default when omitted)",
+        "stream": "binary stream of big-endian 2-byte unsigned integers indexed by CID; out-of-range CIDs map to GID 0 (.notdef)"
+      },
+      "viewer_relevance": "subsetted TrueType CIDFonts frequently rely on a /CIDToGIDMap stream to remap CIDs to compacted glyph indices",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.7.4.2 Glyph Selection in CIDFonts, Table 117" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.font.embeddedStreamSubtypes",
+      "kind": "value-space",
+      "subject": "embedded font program stream keys",
+      "value": {
+        "FontFile": "Type 1 font program with /Length1 (ASCII cleartext), /Length2 (eexec encrypted), /Length3 (fixed-content)",
+        "FontFile2": "TrueType font program (or TrueType-outline OpenType) with /Length1 (uncompressed byte length)",
+        "FontFile3": "stream with /Subtype one of /Type1C (CFF), /CIDFontType0C (CID CFF), or /OpenType (CFF or TrueType OpenType, PDF 1.6+)"
+      },
+      "viewer_relevance": "FontFile3 /Subtype determines whether to pass bytes to a CFF parser or a full OpenType/sfnt parser",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.9 Embedded Font Programs, Table 126" },
+        { "spec": "ISO-32000-2", "ref": "§9.9 Embedded font programs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.font.subsetPrefix",
+      "kind": "behavior",
+      "subject": "subsetted font name tag",
+      "value": "embedded font subsets prefix /BaseFont and /FontName with six uppercase ASCII letters plus a '+' sign (e.g. /ABCDEF+Helvetica); viewers strip the 7-character tag when matching family names",
+      "viewer_relevance": "identifying subset tags avoids treating two subsets of the same font as unrelated font families during text extraction",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.4 Font Subsets" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.font.aglAndActualText",
+      "kind": "behavior",
+      "subject": "Unicode text extraction fallback order",
+      "value": [
+        "1. Enclosing /ActualText marked-content property (highest priority)",
+        "2. Font /ToUnicode CMap",
+        "3. Standard/WinAnsi/MacRoman/MacExpert /Encoding + /Differences mapped through Adobe Glyph List (uniXXXX / uXXXXX / ligature underscore splitting)",
+        "4. Predefined CIDSystemInfo UCS2 CMap for known CJK collections"
+      ],
+      "viewer_relevance": "following the ISO 32000 §9.10.2 precedence keeps copy/paste and search accurate for ligatures, soft hyphens, and CJK text",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.10.2 Mapping Character Codes to Unicode Values" },
+        { "spec": "ISO-32000-2", "ref": "§9.10.2 Mapping character codes to Unicode values" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

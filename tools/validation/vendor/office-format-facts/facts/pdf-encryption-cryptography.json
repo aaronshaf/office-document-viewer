@@ -1,0 +1,211 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-encryption-cryptography",
+  "facts": [
+    {
+      "id": "pdf.crypto.versionRevisionMatrix",
+      "kind": "value-space",
+      "subject": "Standard security handler /V and /R combinations",
+      "value": {
+        "V1_R2": "RC4 with 40-bit key (legacy, deprecated in PDF 2.0)",
+        "V2_R3": "RC4 with 40..128-bit key (/Length multiple of 8, deprecated in PDF 2.0)",
+        "V4_R4": "Crypt Filters supporting RC4-128 (/V2) or AES-128 (/AESV2) (deprecated in PDF 2.0)",
+        "V5_R5": "Adobe ExtensionLevel 3 AES-256 (superseded by R=6)",
+        "V5_R6": "ISO 32000-2 AES-256 with Algorithm 2.A hardened key derivation (/CFM /AESV3, 256-bit key)"
+      },
+      "viewer_relevance": "PDF 2.0 deprecates all RC4 and AES-128 algorithms (V < 5); viewers still need V=1..4 to open legacy encrypted PDFs",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.6.1 General, §7.6.3 Standard Security Handler, Tables 20 & 21" },
+        { "spec": "ISO-32000-2", "ref": "§7.6.1 General, §7.6.4 Standard security handler" },
+        { "spec": "corpus", "ref": "alloy-pdf-invalid-encrypt" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.crypto.oUOeUeLengths",
+      "kind": "attributes",
+      "subject": "/O, /U, /OE, /UE entry byte lengths",
+      "value": {
+        "R2_to_R4": "/O and /U are 32-byte strings; /OE and /UE are absent",
+        "R5_and_R6": "/O and /U are 48-byte strings (32-byte hash + 8-byte validation salt + 8-byte key salt); /OE and /UE are 32-byte AES-256-CBC (zero IV, no padding) wrapped copies of the 32-byte file encryption key"
+      },
+      "viewer_relevance": "truncated or overlong /U or /O strings cause password verification to fail; R=5/6 readers must slice bytes [0..32), [32..40), and [40..48)",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§7.6.4.2 Standard encryption dictionary, Table 21" },
+        { "spec": "corpus", "ref": "alloy-pdf-invalid-encrypt" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.crypto.permissionBitPositions",
+      "kind": "value-space",
+      "subject": "Standard security handler /P 32-bit signed flags",
+      "value": {
+        "1_indexed_bits": {
+          "3": "print (low-res if bit 12 clear)",
+          "4": "modify document contents",
+          "5": "copy or extract text and graphics",
+          "6": "add/modify annotations and fill interactive form fields",
+          "9": "fill existing form fields and sign (R>=3)",
+          "10": "extract text/graphics for accessibility (R>=3; deprecated in PDF 2.0 where accessibility extraction is always permitted)",
+          "11": "assemble document (insert/rotate/delete pages, R>=3)",
+          "12": "print at high-resolution faithful representation (R>=3)"
+        },
+        "reserved_bits": "bits 1–2 must be 0; bits 7–8 and 13–32 must be 1 for R>=3 (hence /P is negative as a signed 32-bit integer)"
+      },
+      "viewer_relevance": "masking /P with the wrong bit indexing (0-based vs 1-based) inverts print and copy permissions",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.6.3.2 Standard Encryption Dictionary, Table 22" },
+        { "spec": "ISO-32000-2", "ref": "§7.6.4.2 Table 22" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.crypto.permsBlockLayout",
+      "kind": "packaging",
+      "subject": "/Perms 16-byte authenticated permission block (R=5/6)",
+      "value": {
+        "cipher": "single 16-byte AES-256-ECB block encrypted with the 32-byte file encryption key",
+        "plaintext_bytes": {
+          "0..3": "little-endian 32-bit /P permissions value",
+          "4..7": "0xFF 0xFF 0xFF 0xFF",
+          "8": "ASCII 'T' if /EncryptMetadata is true (or omitted), 'F' if false",
+          "9..11": "ASCII 'a' 'd' 'b'",
+          "12..15": "four arbitrary bytes ignored on verification"
+        }
+      },
+      "viewer_relevance": "prevents tampering with plaintext /P or /EncryptMetadata in the trailer without knowing the file encryption key",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§7.6.4.4.9 Algorithm 10: Computing the encryption dictionary's Perms value" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.crypto.perObjectKeyDerivation",
+      "kind": "behavior",
+      "subject": "per-object encryption key derivation (V=1..4 vs V=5)",
+      "value": {
+        "V1_to_V4": "MD5(fileKey || objNum_3byte_LE || genNum_2byte_LE [|| 'sAlT' for AES-128]), truncated to min(fileKeyLen + 5, 16) bytes",
+        "V5_R5_R6": "NO per-object key derivation; every string and stream is encrypted directly with the 32-byte file encryption key using a fresh 16-byte random IV"
+      },
+      "viewer_relevance": "applying MD5 per-object derivation to a V=5 AES-256 file produces garbage on every decrypted stream",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.6.2 General Encryption Algorithm, Algorithm 1" },
+        { "spec": "ISO-32000-2", "ref": "§7.6.3 General encryption algorithm" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.crypto.aesCbcIvAndPadding",
+      "kind": "behavior",
+      "subject": "AES-CBC IV and PKCS#7 padding in PDF strings and streams",
+      "value": {
+        "iv": "first 16 bytes of each encrypted string or stream are the random CBC initialization vector",
+        "padding": "PKCS#7 padding of 1..16 bytes (each padding byte equals pad length) appended before encryption; stripped after decryption",
+        "empty_payload": "an empty string/stream may be stored as 0 bytes (unencrypted) or 32 bytes (16-byte IV + 16-byte full-block padding)"
+      },
+      "viewer_relevance": "failing to skip the 16-byte IV prefix or mishandling 0-byte empty strings crashes AES stream decoders",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.6.2 General Encryption Algorithm" },
+        { "spec": "ISO-32000-2", "ref": "§7.6.3 General encryption algorithm" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.crypto.encryptMetadataFlag",
+      "kind": "behavior",
+      "subject": "/EncryptMetadata boolean",
+      "value": {
+        "default": true,
+        "when_false": "document-level /Metadata XMP stream is stored unencrypted (using /Identity crypt filter), and V=4 R=4 MD5 file-key derivation appends 4 bytes 0xFFFFFFFF after /ID[0]"
+      },
+      "viewer_relevance": "forgetting the 0xFFFFFFFF suffix when /EncryptMetadata is false causes R=4 password validation to fail even with the correct password",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.6.3.3 Algorithm 2: Computing an encryption key" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.crypto.cryptFiltersAndEff",
+      "kind": "attributes",
+      "subject": "Crypt Filter dictionary (/CF, /StmF, /StrF, /EFF)",
+      "value": {
+        "CFM": "/None (unencrypted), /V2 (RC4), /AESV2 (AES-128), /AESV3 (AES-256)",
+        "StmF_StrF": "default crypt filter names for streams and strings (default /Identity)",
+        "EFF": "optional crypt filter name applied only to embedded file streams (allowing unencrypted pages with encrypted attachments)",
+        "Identity": "predefined pass-through crypt filter that performs no encryption"
+      },
+      "viewer_relevance": "an individual stream's /Filter [/Crypt] with /DecodeParms << /Name /Identity >> overrides /StmF for that stream",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.6.5 Crypt Filters, Tables 25–26" },
+        { "spec": "ISO-32000-2", "ref": "§7.6.6 Crypt filters" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.crypto.publicKeyHandler",
+      "kind": "attributes",
+      "subject": "Public-Key Security Handler (/Filter /Adobe.PubSec)",
+      "value": {
+        "SubFilter": ["/adbe.pkcs7.s3 (RC4-40)", "/adbe.pkcs7.s4 (RC4-128)", "/adbe.pkcs7.s5 (Crypt Filters / AES-128 or AES-256)"],
+        "Recipients": "array of DER-encoded CMS EnvelopedData objects containing 20-byte random seed + 4-byte permissions encrypted for each recipient certificate"
+      },
+      "viewer_relevance": "certificate-encrypted PDFs derive the file encryption key by hashing the decrypted 20-byte seed plus all /Recipients bytes with SHA-1 (or SHA-256 for AES-256)",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.6.4 Public-Key Security Handlers, Tables 23–24" },
+        { "spec": "ISO-32000-2", "ref": "§7.6.5 Public-key security handlers" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.crypto.unencryptedWrapperPdf20",
+      "kind": "packaging",
+      "subject": "Unencrypted wrapper documents (PDF 2.0)",
+      "value": "ISO 32000-2 defines an unencrypted outer wrapper PDF whose catalog /Collection points to an encrypted payload PDF inside /Names /EmbeddedFiles with /AFRelationship /EncryptedPayload",
+      "viewer_relevance": "allows legacy or unsupported viewers to display a readable cover notice instead of a cryptic decryption error",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§7.6.7 Unencrypted wrapper document" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.crypto.exemptObjects",
+      "kind": "behavior",
+      "subject": "strings and streams exempt from PDF encryption",
+      "value": [
+        "all strings inside the /Encrypt dictionary itself",
+        "the trailer /ID byte strings",
+        "cross-reference streams (/Type /XRef)",
+        "object stream container framing (strings inside compressed ObjStm objects are NOT individually encrypted; the ObjStm stream as a whole is encrypted once)",
+        "document /Metadata stream when /EncryptMetadata is false"
+      ],
+      "viewer_relevance": "double-decrypting strings extracted from an already-decrypted ObjStm corrupts all compressed metadata and font names",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.6.1 General, §7.5.7 Object Streams" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.crypto.r6UnicodeSaslprep",
+      "kind": "behavior",
+      "subject": "R=6 password Unicode preparation (SASLprep)",
+      "value": "before running Algorithm 2.A, user and owner passwords are normalized with SASLprep (RFC 4013, NFKC + prohibited-char checks), encoded as UTF-8, and truncated to at most 127 bytes",
+      "viewer_relevance": "non-ASCII passwords fail R=6 verification if UTF-8 NFKC normalization is skipped",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§7.6.4.3.3 Algorithm 2.A" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.crypto.r6Algorithm2A",
+      "kind": "behavior",
+      "subject": "R=6 hardened hash loop (Algorithm 2.A)",
+      "value": "starts with K = SHA-256(password || salt [|| U_48]), then iterates at least 64 rounds of repeating (password || K [|| U_48]) 64 times, AES-128-CBC encrypting with K[0..16]/K[16..32], selecting SHA-256/384/512 from (bigEndian(E[0..16]) mod 3), and stopping only when round >= 64 and last byte of E <= round - 32",
+      "viewer_relevance": "the data-dependent stopping condition (last byte of E <= round - 32) is mandatory; fixing the loop to 64 iterations breaks R=6 decryption",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§7.6.4.3.3 Algorithm 2.A" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

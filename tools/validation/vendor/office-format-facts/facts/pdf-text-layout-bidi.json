@@ -1,0 +1,166 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-text-layout-bidi",
+  "facts": [
+    {
+      "id": "pdf.layout.glyphAdvanceFormula",
+      "kind": "behavior",
+      "subject": "Exact glyph displacement equations (horizontal vs vertical)",
+      "value": {
+        "horizontal_WMode_0": "tx = ((w0 - Tj / 1000) * T_fs + T_c + T_w_if_0x20) * (T_h / 100); ty = 0",
+        "vertical_WMode_1": "tx = 0; ty = (w1 - Tj / 1000) * T_fs + T_c + T_w_if_0x20",
+        "w0_w1_units": "w0 and w1 are expressed in 1000-unit glyph space (divided by 1000 when applied to T_fs)"
+      },
+      "viewer_relevance": "exact glyph placement for both canvas painting and selectable text-layer span width depends on this formula",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.4.4 Text Space Details" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.layout.tjAdjustmentSign",
+      "kind": "behavior",
+      "subject": "TJ array numeric adjustment sign convention",
+      "value": "in '[ (A) 120 (V) ] TJ', numbers are in thousandths of an em and are SUBTRACTED from the current glyph position: positive numbers tighten/move left in horizontal mode (and down in vertical mode); negative numbers widen gaps/move right",
+      "viewer_relevance": "reversing the TJ sign turns kerning adjustments into giant word breaks and collapses intentional word spaces",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.4.3 Text-Showing Operators, Table 109" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.layout.lineAdvanceEquivalences",
+      "kind": "behavior",
+      "subject": "Text-positioning operator equivalences (Td, TD, T*, ', \")",
+      "value": {
+        "tx_ty_Td": "T_m = T_lm = [1 0 0 1 tx ty] * T_lm",
+        "tx_ty_TD": "equivalent to '(-ty) TL  tx ty Td'",
+        "T_star": "equivalent to '0 (-T_l) Td'",
+        "single_quote": "equivalent to 'T*  string Tj'",
+        "double_quote": "aw ac string \" is equivalent to 'aw Tw  ac Tc  string '''"
+      },
+      "viewer_relevance": "TD negates ty when storing T_l, so moving down by -14 pt sets positive leading T_l = 14",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.4.2 Text-Positioning Operators, §9.4.3 Table 108–109" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.layout.btEtStatePersistence",
+      "kind": "behavior",
+      "subject": "Text state persistence across BT ... ET boundaries",
+      "value": "BT initializes T_m and T_lm to the identity matrix [1 0 0 1 0 0] and ET discards them, whereas text state parameters (Tc, Tw, Tz, Tl, Tf, Tr, Ts) belong to the graphics state and PERSIST across BT ... ET until changed or restored by Q",
+      "viewer_relevance": "resetting Tf or Tl at BT breaks PDFs that set font and leading once at the top of a page before multiple BT ... ET blocks",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.3.1 Text State Parameters and Operators, §9.4.1 Text Objects" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.layout.justificationEncoding",
+      "kind": "behavior",
+      "subject": "How justified paragraphs appear in PDF content streams",
+      "value": "PDF has no native paragraph alignment or justification operator; producers bake full justification into per-line Tw adjustments, negative TJ numeric gaps between words, or explicit Td/Tm x-coordinates per word",
+      "viewer_relevance": "text extractors must synthesize space characters when a negative TJ gap or Td jump exceeds ~0.2–0.3 em even when no 0x20 glyph was emitted",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.4.3 Text-Showing Operators" },
+        { "spec": "observation", "ref": "pdf.js evaluator text-content space inference" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.layout.bidiVisualVsLogicalOrder",
+      "kind": "behavior",
+      "subject": "Bidirectional (RTL Arabic/Hebrew) visual vs logical order",
+      "value": "PDF content streams frequently store RTL glyphs in visual left-to-right order (with Arabic presentation forms pre-shaped); viewers run Unicode Bidirectional Algorithm (UBA) heuristics or honor /ReversedChars to recover logical reading/copy order",
+      "viewer_relevance": "copying raw stream order from an RTL PDF reverses Hebrew and Arabic words unless logical reordering is applied",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.2.3.3 Reverse-Order Show Strings" },
+        { "spec": "observation", "ref": "pdf.js core/bidi.js visual-to-logical reordering" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.layout.reversedCharsMarkedContent",
+      "kind": "behavior",
+      "subject": "/ReversedChars marked-content tag",
+      "value": "a '/ReversedChars BMC ... EMC' sequence explicitly signals that the enclosed show-string characters are stored in reverse (visual) order and must be reversed back to logical order during text extraction and reflow",
+      "viewer_relevance": "provides an unambiguous spec signal for RTL reversal without relying solely on heuristic UBA detection",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.2.3.3 Reverse-Order Show Strings" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.layout.softHyphenReflow",
+      "kind": "behavior",
+      "subject": "Soft hyphen (U+00AD) vs hard hyphen (U+002D) at line breaks",
+      "value": "ISO 32000 distinguishes soft hyphens (U+00AD, indicating an optional line-break hyphen that is removed when lines are joined during copy/search/reflow) from hard hyphens (U+002D, always preserved)",
+      "viewer_relevance": "stripping trailing U+00AD at line ends lets users search for hyphenated words across line breaks",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.2.2.3 Incidental Artifacts, §14.8.2.3.2 Hyphenation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.layout.textClipAccumulation",
+      "kind": "behavior",
+      "subject": "Text rendering modes 4..7 clipping path accumulation",
+      "value": "when Tr is 4 (fill+clip), 5 (stroke+clip), 6 (fill+stroke+clip), or 7 (clip only), every glyph painted within the same BT ... ET object is unioned into a single text clipping path that intersects the current clipping path only at ET",
+      "viewer_relevance": "intersecting the clip after each individual Tj instead of unioning across BT..ET clips out the second and subsequent words",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.3.6 Text Rendering Mode, Table 106" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.layout.invisibleOcrTextMode3",
+      "kind": "behavior",
+      "subject": "Invisible text rendering mode (3 Tr) for OCR layers",
+      "value": "rendering mode 3 ('3 Tr') advances T_m identically to visible text without painting or clipping; OCR tools place invisible 3 Tr text directly over scanned page images to make them searchable and selectable",
+      "viewer_relevance": "viewers must include Tr 3 runs in the text layer and search index while skipping pixel rasterization",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.3.6 Text Rendering Mode, Table 106" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.layout.eolAndSpaceInference",
+      "kind": "behavior",
+      "subject": "Line-break (hasEOL) and word-space reconstruction in untagged PDFs",
+      "value": "when reconstructing lines from untagged content streams, viewers emit an end-of-line break when the baseline shifts perpendicular to the text direction beyond a fraction of effective font size (or when matrix angle changes), and emit a space when horizontal advance gap exceeds a fraction of space width",
+      "viewer_relevance": "controls paragraph grouping, selection flow, and word boundaries in DOM text layers",
+      "provenance": [
+        { "spec": "observation", "ref": "pdf.js evaluator.js getTextContent hasEOL and space heuristics" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.layout.ligatureAndMultiCodepointUnicode",
+      "kind": "behavior",
+      "subject": "Ligatures and 1-to-many /ToUnicode expansions",
+      "value": "a single glyph ID (e.g. fi, fl, ffi) may map in /ToUnicode beginbfchar/beginbfrange to a multi-code-unit UTF-16BE string (e.g. <00660069>), or decompose via Adobe Glyph List underscore splitting (f_i -> f + i)",
+      "viewer_relevance": "text search for 'office' fails if the 'ffi' ligature is not expanded to three characters",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.10.2 Mapping Character Codes to Unicode Values, §9.10.3 ToUnicode CMaps" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.layout.formXObjectTextIsolation",
+      "kind": "behavior",
+      "subject": "Text object isolation across Form XObject (Do) boundaries",
+      "value": "a BT ... ET text object must not span across a Form XObject invocation (Do is not valid inside BT ... ET); Form XObject execution wraps graphics/text state in an implicit q ... Q save/restore",
+      "viewer_relevance": "prevents a Form XObject (such as a header/footer or stamp) from leaking font or leading changes into the surrounding page stream",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.10.1 Form XObjects, §9.4.1 Text Objects" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

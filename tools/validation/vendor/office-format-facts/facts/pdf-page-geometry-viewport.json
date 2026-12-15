@@ -1,0 +1,169 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-page-geometry-viewport",
+  "facts": [
+    {
+      "id": "pdf.viewport.yAxisFlipMatrix",
+      "kind": "behavior",
+      "subject": "PDF bottom-left Y-up to screen top-left Y-down viewport transform",
+      "value": {
+        "pdf_space": "origin at bottom-left, +X right, +Y up (1 unit = UserUnit / 72 inch)",
+        "viewport_matrix_rot0": "[scale, 0, 0, -scale, -x0 * scale, y1 * scale] for normalized CropBox [x0, y0, x1, y1]",
+        "pixel_y": "y_screen = (y1 - y_pdf) * scale"
+      },
+      "viewer_relevance": "every HTML5 canvas, SVG, and DOM text-layer coordinate maps through this initial viewport transform before applying content-stream CTM",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.3.2 Coordinate Spaces" },
+        { "spec": "observation", "ref": "pdf.js display_utils.js PageViewport transform" },
+        { "spec": "corpus", "ref": "d20-page-geometry-viewport" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.viewport.nonZeroOriginCropBox",
+      "kind": "behavior",
+      "subject": "Non-zero /MediaBox and /CropBox origin ([llx, lly, urx, ury])",
+      "value": "page boxes need not start at (0, 0); negative or positive llx/lly offsets (common in LaTeX, Illustrator, and cropped scans) must be subtracted in the viewport transform so (llx, ury) maps to screen top-left (0, 0)",
+      "viewer_relevance": "assuming MediaBox starts at (0, 0) shifts or clips the entire page off-canvas on cropped PDFs",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects, §14.11.2.1 Page Boundaries" },
+        { "spec": "corpus", "ref": "d20-page-geometry-viewport" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.viewport.rotateDimensionSwap",
+      "kind": "behavior",
+      "subject": "Page /Rotate (0, 90, 180, 270 clockwise) viewport swap",
+      "value": {
+        "0_or_180": "viewport width = (x1 - x0) * scale, height = (y1 - y0) * scale",
+        "90_or_270": "viewport width = (y1 - y0) * scale, height = (x1 - x0) * scale",
+        "direction": "positive /Rotate rotates the displayed page CLOCKWISE (unlike mathematical counter-clockwise angle)"
+      },
+      "viewer_relevance": "landscape pages encoded as portrait MediaBox + /Rotate 90 render sideways or clipped if width/height are not swapped",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects, Table 30" },
+        { "spec": "corpus", "ref": "d02-pages-boxes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.viewport.userUnitScaling",
+      "kind": "behavior",
+      "subject": "Page /UserUnit scaling (PDF 1.6+)",
+      "value": {
+        "default": 1.0,
+        "physical_size": "1 user-space unit = /UserUnit * (1 / 72) inch; physical dimensions scale linearly with /UserUnit",
+        "large_format_use": "architectural blueprints and maps use /UserUnit > 1 (e.g. 10 or 72) to exceed the legacy 200-inch (14400 pt) coordinate bound"
+      },
+      "viewer_relevance": "viewers multiply page dimensions and measurement scales by /UserUnit so physical zoom (100%) and print sizing stay accurate",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects, Table 30" },
+        { "spec": "corpus", "ref": "d20-page-geometry-viewport" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.viewport.annotNoRotateNoZoom",
+      "kind": "behavior",
+      "subject": "Annotation /NoZoom (bit 4) and /NoRotate (bit 5) anchoring",
+      "value": "when /F bit 4 (NoZoom) or bit 5 (NoRotate) is set on an annotation, its appearance is anchored at the upper-left corner of /Rect (in rotated page space) and counter-scaled or counter-rotated against viewport zoom and page /Rotate",
+      "viewer_relevance": "sticky-note (/Text) icons stay upright and constant screen size when the user zooms or rotates a page",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.3 Annotation Flags, Table 165" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.viewport.formXObjectBBoxClipOrder",
+      "kind": "behavior",
+      "subject": "Form XObject /BBox clipping before /Matrix transform",
+      "value": "when painting a Form XObject via Do, the viewer saves state (q), concatenates /Matrix onto CTM, clips to /BBox (in Form coordinate space, which transforms via /Matrix into user space), executes the Form stream, and restores state (Q)",
+      "viewer_relevance": "applying /BBox in parent page coordinates instead of Form coordinates clips out valid embedded figures and headers",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.10.1 Form XObjects, §8.10.2 Table 95" },
+        { "spec": "corpus", "ref": "d20-page-geometry-viewport" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.viewport.hairlineZeroStrokeWidth",
+      "kind": "behavior",
+      "subject": "Zero line width (0 w) device-pixel hairline rule",
+      "value": "a line width of 0 ('0 w') paints the thinnest line renderable on the output device (1 device pixel on screen); it is device-dependent and discouraged for print but ubiquitous in table borders and CAD drawings",
+      "viewer_relevance": "canvas viewers clamp 0 w to 1 / devicePixelScale (rather than skipping the stroke) so hairline table borders remain visible",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.3.2 Line Width" },
+        { "spec": "corpus", "ref": "d20-page-geometry-viewport" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.viewport.nonUniformCtmStrokeScaling",
+      "kind": "behavior",
+      "subject": "Stroke width scaling under non-uniform CTM",
+      "value": "stroke width is defined in user space and transformed by the CTM at stroke-painting time (S/B/s/b), not when w is called; anisotropic scaling [sx 0 0 sy 0 0] cm produces unequal horizontal and vertical stroke thicknesses",
+      "viewer_relevance": "paths constructed under one CTM and stroked after Q or cm use the CTM active at S, matching PostScript and Canvas2D",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.3.2 Line Width, §8.5.3.2 Stroking" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.viewport.automaticStrokeAdjustment",
+      "kind": "behavior",
+      "subject": "Automatic stroke adjustment (/SA true)",
+      "value": "when ExtGState /SA is true (default false), the rasterizer snaps thin vertical/horizontal strokes to uniform device-pixel widths so table gridlines and box borders do not flicker between 1 px and 2 px",
+      "viewer_relevance": "prevents distracting uneven table borders at 100% screen zoom",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§10.6.5 Automatic Stroke Adjustment" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.viewport.contentsArrayConcatenation",
+      "kind": "behavior",
+      "subject": "Page /Contents array stream concatenation",
+      "value": "when a page's /Contents is an array of streams, the streams are logically concatenated in order with an implicit whitespace separator between streams; graphics state and path state persist across stream boundaries",
+      "viewer_relevance": "PDF editors and stamping tools routinely wrap existing page /Contents with a leading 'q' stream and trailing 'Q <watermark>' stream",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects, Table 30" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.viewport.unbalancedQStackRecovery",
+      "kind": "behavior",
+      "subject": "Unbalanced q / Q graphics-state stack recovery",
+      "value": "conforming streams balance every q with Q, but real-world PDFs frequently contain extra Q operators or unclosed q blocks; viewers ignore underflowing Q operators and unwind any remaining q frames at end of page or Form XObject",
+      "viewer_relevance": "prevents a malformed Form XObject or stamped content stream from corrupting CTM or clip state for the rest of the page",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.2 Graphics State Stack" },
+        { "spec": "observation", "ref": "pdf.js canvas.js save/restore stack balancing" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.viewport.transparencyGroupBoxClipping",
+      "kind": "behavior",
+      "subject": "Transparency group Form XObject (/Group /I /K) backdrop compositing",
+      "value": "an isolated group (/I true) composites against a fully transparent initial backdrop (preventing blend modes inside from interacting with the page behind); a knockout group (/K true) composites each child against the group's initial backdrop rather than earlier siblings",
+      "viewer_relevance": "PDF drop shadows, translucent callout boxes, and highlighted table headers depend on /I and /K to avoid darkening overlaps",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.4 Transparency Groups, §11.6.6 Transparency Group XObjects" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.viewport.boxColorInfoGuidelines",
+      "kind": "attributes",
+      "subject": "Page /BoxColorInfo display guidelines",
+      "value": "optional page dictionary mapping /CropBox, /BleedBox, /TrimBox, and /ArtBox to guideline style dicts (/C RGB colour, /W line width, /S /S solid or /D dashed, /D dash array) for prepress preview overlays",
+      "viewer_relevance": "print-preview viewers can draw crop/trim/bleed boxes in the author-specified colours",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.11.2.2 Display of Page Boundaries, Table 364" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

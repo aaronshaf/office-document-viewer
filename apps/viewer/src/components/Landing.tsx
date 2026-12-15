@@ -59,6 +59,7 @@ export const SAMPLE_DOCUMENTS = [
   { name: 'test1.odt', path: '/test-documents/test1.odt' },
   { name: 'torture-complex.docx', path: '/test-documents/torture-complex.docx' },
   { name: 'sample-deck.pptx', path: '/test-documents/sample-deck.pptx' },
+  { name: 'iso-32000-pdf-showcase.pdf', path: '/samples/iso-32000-pdf-showcase.pdf' },
 ] as const;
 
 export interface LandingProps {
@@ -71,9 +72,12 @@ export interface LandingProps {
   readonly display: UseDisplayPreferences;
 }
 
-type SampleKind = 'docx' | 'odt' | 'slide';
+type SampleKind = 'docx' | 'odt' | 'slide' | 'pdf';
 
 function sampleKind(path: string): SampleKind {
+  if (/\.pdf$/i.test(path)) {
+    return 'pdf';
+  }
   if (/\.(pptx|odp)$/i.test(path)) {
     return 'slide';
   }
@@ -98,7 +102,13 @@ function SampleGlyph({ kind }: { readonly kind: SampleKind }) {
         strokeLinejoin="round"
       />
       <path
-        d={kind === 'odt' ? 'M6 8h4M6 10.5h2.5' : 'M6 7.5h4M6 10h4M6 12h2'}
+        d={
+          kind === 'odt'
+            ? 'M6 8h4M6 10.5h2.5'
+            : kind === 'pdf'
+              ? 'M6 8.5h4M6 11h4'
+              : 'M6 7.5h4M6 10h4M6 12h2'
+        }
         stroke="currentColor"
         strokeWidth="1.5"
         strokeLinecap="round"
@@ -117,7 +127,11 @@ interface SampleButtonProps {
 function SampleButton({ sample, busy, onOpen }: SampleButtonProps) {
   const kind = sampleKind(sample.path);
   const badgeClass = `${styles.sampleBadge} ${
-    kind === 'slide' ? styles.sampleBadgeSlide : kind === 'odt' ? styles.sampleBadgeOdt : ''
+    kind === 'slide'
+      ? styles.sampleBadgeSlide
+      : kind === 'odt' || kind === 'pdf'
+        ? styles.sampleBadgeOdt
+        : ''
   }`;
   return (
     <button
@@ -247,8 +261,8 @@ export function Landing({
         <section className={styles.hero} aria-labelledby="landing-heading">
           <h1 id="landing-heading">Open an Office document</h1>
           <p className={styles.lede}>
-            Read Word (.docx), OpenDocument (.odt), PowerPoint (.pptx), and Impress (.odp) files
-            with faithful layout, then inspect the structure behind them.
+            Read Word (.docx), OpenDocument (.odt), PowerPoint (.pptx), Impress (.odp), and PDF
+            (.pdf) files with faithful layout, then inspect the structure behind them.
           </p>
           <p className={styles.privacy}>100% client-side — your files never leave your browser.</p>
         </section>
@@ -289,7 +303,7 @@ export function Landing({
             <section className={styles.card} aria-labelledby="dropzone-heading">
               <h2 id="dropzone-heading">Choose a file</h2>
               <p className={styles.cardHint}>
-                Drag a .docx, .odt, .pptx, or .odp file onto the area below, or pick it from your
+                Drag a .docx, .odt, .pptx, .odp, or .pdf file onto the area below, or pick it from your
                 computer.
               </p>
 
@@ -310,16 +324,16 @@ export function Landing({
                     />
                   </svg>
                 </span>
-                <p className={styles.dropzoneTitle}>Drop your Office document here</p>
+                <p className={styles.dropzoneTitle}>Drop your document here</p>
                 <p className={styles.dropzoneNote}>or</p>
                 <label className="visually-hidden" htmlFor="document-file-input">
-                  Choose an Office document (.docx, .odt, .pptx, .odp)
+                  Choose a document (.docx, .odt, .pptx, .odp, .pdf)
                 </label>
                 <input
                   id="document-file-input"
                   className={styles.fileInput}
                   type="file"
-                  accept=".docx,.odt,.pptx,.odp"
+                  accept=".docx,.odt,.pptx,.odp,.pdf"
                   disabled={busy}
                   onChange={handleFileInput}
                 />
