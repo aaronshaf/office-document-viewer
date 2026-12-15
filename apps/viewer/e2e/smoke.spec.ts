@@ -52,11 +52,24 @@ test.describe('document loading', () => {
     await expect(search).toHaveValue('');
     await expect(page.getByRole('button', { name: /test1\.docx/ })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Grid view' }).click();
-    await expect(page.getByRole('button', { name: 'Grid view' })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'ODT', exact: true }).click();
+    await expect(page).toHaveURL(/[?&]type=odt\b/);
     await expect(page.getByRole('button', { name: /test1\.odt/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /test1\.docx/ })).toHaveCount(0);
+
+    // Reload preserves the format filter from the URL query parameter.
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'ODT', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByRole('button', { name: /test1\.odt/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /test1\.docx/ })).toHaveCount(0);
+
+    // Switching back to All removes ?type= from the route.
+    await page.getByRole('button', { name: 'All', exact: true }).click();
+    await expect(page).not.toHaveURL(/[?&]type=/);
+    await expect(page.getByRole('button', { name: /test1\.docx/ })).toBeVisible();
   });
 
   test('Show page ruler persists in the Display popover', async ({ page, isMobile }) => {

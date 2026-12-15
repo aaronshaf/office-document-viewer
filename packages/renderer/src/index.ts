@@ -8,6 +8,8 @@ import {
 import { AssetRegistry } from './assets.js';
 import { getBaseStylesheet } from './css.js';
 import { loadEmbeddedFonts, loadEmbeddedFontsWithReady } from './fonts.js';
+import { fitPdfTextLayerWidths } from './pdfHtml.js';
+import { attachPdfSelectionStabilizer } from './pdfSelectionStability.js';
 import {
   type OutlineItem,
   type RenderHtmlResult,
@@ -21,9 +23,13 @@ export { exportSelfContainedHtml } from './exportHtml.js';
 export type { ArchivalHtmlOptions } from './exportHtml.js';
 export { exportDocumentToMarkdown } from './exportMarkdown.js';
 export type { MarkdownExportOptions } from './exportMarkdown.js';
-export { renderPdfDocumentToHtml } from './pdfHtml.js';
+export { fitPdfTextLayerWidths, renderPdfDocumentToHtml } from './pdfHtml.js';
 export { orderPdfSpansForSelection } from './pdfReadingOrder.js';
 export type { OrderedPdfSpan } from './pdfReadingOrder.js';
+export {
+  attachPdfSelectionStabilizer,
+  resolveSentinelPlacement,
+} from './pdfSelectionStability.js';
 export { getBaseStylesheet } from './css.js';
 export { renderChartToSvg } from './chart.js';
 export { AssetRegistry } from './assets.js';
@@ -143,6 +149,27 @@ export function mountDocument(
   let disposed = false;
   const fontHandle = loadEmbeddedFontsWithReady(doc);
 
+  const shouldFitPdfWidths = doc.kind === 'pdf' && mode !== 'reflow';
+  let detachPdfSelection: (() => void) | undefined;
+  if (shouldFitPdfWidths) {
+    fitPdfTextLayerWidths(container);
+    detachPdfSelection = attachPdfSelectionStabilizer(container);
+    const fontsReady = typeof document !== 'undefined' ? document.fonts?.ready : undefined;
+    if (fontsReady !== undefined && typeof fontsReady.then === 'function') {
+      void fontsReady.then(() => {
+        if (disposed) {
+          return;
+        }
+        for (const node of container.querySelectorAll('.odv-pdf-span[data-pdf-scaled]')) {
+          const el = node as HTMLElement;
+          el.style.transform = '';
+          delete el.dataset.pdfScaled;
+        }
+        fitPdfTextLayerWidths(container);
+      });
+    }
+  }
+
   if (needsAutoPagination) {
     void fontHandle.ready.then((loadedAny) => {
       if (!loadedAny || disposed) {
@@ -158,6 +185,7 @@ export function mountDocument(
     outline,
     dispose(): void {
       disposed = true;
+      detachPdfSelection?.();
       fontHandle.cleanup();
       registry.releaseDocument(docId);
       container.replaceChildren();

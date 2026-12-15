@@ -1,0 +1,164 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-producer-formatting-quirks",
+  "facts": [
+    {
+      "id": "pdf.producer.chromeSkiaPatterns",
+      "kind": "producer-behavior",
+      "subject": "Chrome / Skia HTML-to-PDF formatting idioms",
+      "value": "Chrome/Skia PDFs commonly set '1 Tf' with font size inside Tm, emit Identity-H subsetted TrueType CIDFonts, paint CSS borders as filled trapezoid polygons (m l l l f) rather than stroked rects, and rasterize CSS box-shadows as soft-masked Image XObjects",
+      "viewer_relevance": "viewers must compute effective font size from T_rm (not Tf alone) and support per-glyph TJ positioning across Type 0 fonts",
+      "provenance": [
+        { "spec": "observation", "ref": "Chrome/Skia PDF output structure and pdf.js evaluator handling" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.producer.wordExportIdioms",
+      "kind": "producer-behavior",
+      "subject": "Microsoft Word PDF export formatting idioms",
+      "value": "Word PDF exports emit Tagged PDF /StructTreeRoot with /Artifact /Pagination headers and footers, draw underlines and table borders as thin filled rectangles (re f) rather than stroked lines, and overlay /Link annotations on visually styled blue text",
+      "viewer_relevance": "table-border extractors must recognize thin filled rectangles (height or width < ~2 pt) as ruling lines alongside stroked m/l paths",
+      "provenance": [
+        { "spec": "observation", "ref": "Word PDF export structure" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.producer.libreOfficeExportIdioms",
+      "kind": "producer-behavior",
+      "subject": "LibreOffice Writer PDF export idioms",
+      "value": "LibreOffice exports PDF/A and PDF/UA tags cleanly, supports Hybrid PDFs that embed the original ODF file in /Names /EmbeddedFiles, and emits /ActualText marked content around soft hyphens and bullet symbols",
+      "viewer_relevance": "honoring /ActualText preserves clean word search and copy/paste on LibreOffice-generated PDFs",
+      "provenance": [
+        { "spec": "observation", "ref": "LibreOffice Writer PDF export structure" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.producer.latexTeXIdioms",
+      "kind": "producer-behavior",
+      "subject": "LaTeX / pdfTeX / XeTeX / LuaTeX formatting idioms",
+      "value": "TeX PDFs use fine-grained TJ kerning on nearly every letter pair, microtype Tz horizontal expansion (+/-2%), hyperref /Link annotations with visible /Border [0 0 1] coloured boxes, and Type 1 or CFF math symbol fonts with custom encodings",
+      "viewer_relevance": "viewers must render /Link /Border frames when /Border width > 0 and expand ligatures (fi, fl, ffi) via /ToUnicode",
+      "provenance": [
+        { "spec": "observation", "ref": "pdfTeX/LuaTeX PDF output idioms" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.producer.inDesignIllustratorIdioms",
+      "kind": "producer-behavior",
+      "subject": "Adobe InDesign and Illustrator PDF idioms",
+      "value": "InDesign/Illustrator PDFs rely heavily on /TrimBox//BleedBox, /OutputIntents, /OCProperties print/guide layers, /Group knockout transparency groups, /SMask /Luminosity drop shadows, and /Separation Pantone spot inks",
+      "viewer_relevance": "supporting /OCProperties default visibility and /SMask /Luminosity is essential for magazine and brochure PDFs",
+      "provenance": [
+        { "spec": "observation", "ref": "InDesign/Illustrator PDF export idioms" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.producer.scannedOcrLayerIdioms",
+      "kind": "producer-behavior",
+      "subject": "Scanned OCR PDF formatting idioms",
+      "value": "OCR pipelines paint a full-page CCITT/JBIG2/JPEG raster image first and overlay invisible '3 Tr' text (often Helvetica with per-word Tz horizontal stretching) aligned to the scanned word bounding boxes",
+      "viewer_relevance": "text layers must apply Tz horizontal scaling on Tr 3 spans so selection highlights align with the scanned image pixels",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.3.6 Text Rendering Mode" },
+        { "spec": "observation", "ref": "OCR PDF invisible text layer structure" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.producer.outlinedVectorText",
+      "kind": "producer-behavior",
+      "subject": "Outlined (vectorized) text in PDFs",
+      "value": "some print and CAD exporters convert glyphs into filled vector paths (m/l/c/f) with no BT..ET text operators; such text renders crisply at any zoom but is unsearchable unless accompanied by /ActualText or an invisible 3 Tr layer",
+      "viewer_relevance": "viewers should not assume every visually readable page has extractable text operators",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.5 Path Construction and Painting, §14.9.4 Replacement Text" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.producer.doubleStrikeFakeBold",
+      "kind": "producer-behavior",
+      "subject": "Double-struck offset fake-bold text deduplication",
+      "value": "older PDF generators fake bold text by painting the exact same string twice offset by ~0.2..0.5 pt horizontally or vertically; canvas renders both passes while text extractors deduplicate overlapping identical glyphs",
+      "viewer_relevance": "without deduplication, search and copy/paste produce doubled characters ('TThhee')",
+      "provenance": [
+        { "spec": "observation", "ref": "pdf.js text extraction duplicate-glyph suppression" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.producer.landscapeViaRotateVsCtm",
+      "kind": "producer-behavior",
+      "subject": "Landscape pages via /Rotate 90 vs content-stream CTM rotation",
+      "value": "producers create landscape pages in three ways: wide MediaBox [0 0 792 612] with /Rotate 0, portrait MediaBox [0 0 612 792] with /Rotate 90, or portrait MediaBox with /Rotate 0 and rotated content via '0 1 -1 0 612 0 cm'",
+      "viewer_relevance": "text-layer selection angles must combine page /Rotate with each text run's T_rm rotation angle",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects, §8.3.3 Common Transformations" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.producer.contentOutsideCropBox",
+      "kind": "producer-behavior",
+      "subject": "Content painted outside /CropBox",
+      "value": "imposition tools and cropped exports frequently leave artwork, bleed, and hidden text outside /CropBox within /MediaBox; viewers must clip both rendering and text selection to /CropBox",
+      "viewer_relevance": "unclipped text outside /CropBox leaks hidden margin notes or crop-mark labels into copy/paste and search",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.11.2.1 Page Boundaries" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.producer.sharedHeaderFooterXObject",
+      "kind": "producer-behavior",
+      "subject": "Shared Form XObjects for headers, footers, and letterheads",
+      "value": "multi-page reports commonly define a letterhead, watermark, or header/footer once as a Form XObject and invoke it via Do on every page",
+      "viewer_relevance": "caching Form XObject operator lists or bitmaps speeds up multi-page document scrolling",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.10.1 Form XObjects" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.producer.cumulativeTdDrift",
+      "kind": "producer-behavior",
+      "subject": "Floating-point precision in cumulative Td chains",
+      "value": "long sequences of relative Td/TJ advances accumulate rounding error if computed in 32-bit float; viewers track T_m and CTM in 64-bit IEEE-754 double precision",
+      "viewer_relevance": "prevents visible character misalignment near the right margin of dense financial tables",
+      "provenance": [
+        { "spec": "observation", "ref": "pdf.js double-precision text matrix accumulation" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.producer.subsetFontNameCollisions",
+      "kind": "behavior",
+      "subject": "Subset font /BaseFont name collisions across merged PDFs",
+      "value": "when two PDFs are merged, different pages may reference distinct font objects that accidentally share the same subset /BaseFont name (e.g. /ABCDEF+Arial) with incompatible /Widths or glyph subsets; viewers MUST key font caches by indirect object ID (objNum, genNum), never by /BaseFont name alone",
+      "viewer_relevance": "keying font caches by /BaseFont string scrambles text on page 2+ of concatenated PDFs",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.4 Font Subsets" },
+        { "spec": "observation", "ref": "merged-PDF subset tag collision pitfall" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.producer.pdfTeXSymbolicFlagsOnly",
+      "kind": "producer-behavior",
+      "subject": "pdfTeX /FontDescriptor /Flags 4 (Symbolic-only) omission on subsetted Type 1 fonts",
+      "value": "pdfTeX emits /Flags 4 (Symbolic bit only) on every subsetted Type 1 font — including monospace typewriter, italic, and bold/heavy faces — omitting FixedPitch (bit 0 = 1), Serif (bit 1 = 2), Italic (bit 6 = 64), and ForceBold (bit 18 = 262144); viewers recover fixed-pitch classification by checking uniformity of non-zero entries in /Widths and recover slant/weight from /ItalicAngle, /FontWeight, and /StemV",
+      "viewer_relevance": "relying solely on /Flags bit 0 misclassifies LaTeX typewriter fonts as proportional and misses italic/bold fallback styling without font-name heuristics",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.8.2 Font Descriptor Flags, Table 123" },
+        { "spec": "observation", "ref": "pdfTeX-1.40.25 subsetted Type 1 font descriptors in academic PDFs" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -26,6 +26,16 @@ describe('validateViewerSearch', () => {
     expect(validateViewerSearch({ mode: 'fullscreen' })).toEqual({});
   });
 
+  it('accepts known landing type and query params and drops invalid ones', () => {
+    expect(validateViewerSearch({ type: 'pdf' })).toEqual({ type: 'pdf' });
+    expect(validateViewerSearch({ type: 'SLIDES', q: 'themes' })).toEqual({
+      type: 'slides',
+      q: 'themes',
+    });
+    expect(validateViewerSearch({ type: 'documents' })).toEqual({ type: 'documents' });
+    expect(validateViewerSearch({ type: 'xlsx', q: '   ' })).toEqual({});
+  });
+
   it('strips unknown search keys', () => {
     expect(validateViewerSearch({ file: 'x', extra: 'nope' } as Record<string, unknown>)).toEqual({
       file: 'x',

@@ -161,6 +161,23 @@
         { "spec": "ISO-32000-1", "ref": "§8.10.1 Form XObjects, §9.4.1 Text Objects" }
       ],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.layout.tjAdjustmentRegimes",
+      "kind": "behavior",
+      "subject": "TJ negative numeric adjustment regimes: kerning, letter-spaced tracking, word space, and tabular jump",
+      "value": {
+        "kerning": "gap = -Tj < 100 thousandths of em (or Tj >= 0 tightening): intra-word pair kerning, emit no space",
+        "tracking": "100 <= -Tj < 0.5 * spaceWidth (e.g. uniform -130..-200 between letters in tracked small-caps or headings): letter-spaced tracking, do NOT inject word spaces",
+        "wordSpace": "0.5 * spaceWidth <= -Tj < 1.5 * spaceWidth (typically ~200..250+ thousandths of em): true word boundary within the same run",
+        "tabularJump": "-Tj >= 1.5 * spaceWidth: large horizontal or column jump that must split into a new positioned text run rather than collapsing to a single space"
+      },
+      "viewer_relevance": "classifying negative TJ adjustments relative to the font's space glyph width prevents gluing words together, splitting tracked headings into single letters, or collapsing tabular columns",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.4.3 Text-Showing Operators" },
+        { "spec": "observation", "ref": "pdfTeX-1.40.25 negative TJ kerning, tracking, word-space, and tabular-jump regimes" }
+      ],
+      "confidence": "inferred"
     }
   ]
 }

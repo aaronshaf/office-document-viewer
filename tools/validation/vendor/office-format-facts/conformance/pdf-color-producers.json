@@ -1,0 +1,13 @@
+{
+  "suite": "pdf-color-producers",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"cmyk-to-rgb-milli","input":{"c":200,"m":400,"y":0,"k":100},"expected":{"r":700,"g":500,"b":900}},
+    {"id":"singular-matrix-2-4-1-2","input":{"a":2,"b":4,"c":1,"d":2},"expected":{"singular":true}},
+    {"id":"rect-neg-width-cw-winding","input":{"w":-100,"h":50},"expected":{"winding":-1}},
+    {"id":"indexed-hival-256-invalid","input":{"hival":256},"expected":{"valid":false}},
+    {"id":"font-cache-keys-distinct-objnums","input":{"obj1":12,"gen1":0,"obj2":47,"gen2":0},"expected":{"distinct":true}},
+    {"id":"rendering-intent-perceptual-valid","input":{"intent":"Perceptual"},"expected":{"valid":true}},
+    {"id":"pdf20-heading-h7-valid","input":{"headingLevel":7},"expected":{"valid":true}}
+  ]
+}

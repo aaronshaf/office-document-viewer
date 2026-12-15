@@ -8,6 +8,10 @@
     {"id":"tr-mode-5-clips","input":{"trClip":5},"expected":{"clips":true}},
     {"id":"tr-mode-3-invisible-no-fill","input":{"trFill":3},"expected":{"fills":false}},
     {"id":"tw-cid-0x0020-ignored","input":{"isMultiByte":true,"charCode":32},"expected":{"applies":false}},
-    {"id":"effective-font-size-tm-12","input":{"tfs":1,"tmScaleY":12},"expected":{"pts":12}}
+    {"id":"effective-font-size-tm-12","input":{"tfs":1,"tmScaleY":12},"expected":{"pts":12}},
+    {"id":"tj-regime-kerning","input":{"tjAdj":-40,"spaceWidth":333},"expected":{"regime":"kerning"}},
+    {"id":"tj-regime-tracking","input":{"tjAdj":-150,"spaceWidth":333},"expected":{"regime":"tracking"}},
+    {"id":"tj-regime-word-space","input":{"tjAdj":-330,"spaceWidth":333},"expected":{"regime":"wordSpace"}},
+    {"id":"tj-regime-tabular-jump","input":{"tjAdj":-700,"spaceWidth":333},"expected":{"regime":"tabularJump"}}
   ]
 }

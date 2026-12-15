@@ -139,10 +139,10 @@
       "id": "pdf.graphics.ctmSemanticsDelta20",
       "kind": "invariant",
       "subject": ["cm", "Do", "CTM"],
-      "value": "the CTM composition order, the form Matrix rule and the unit-square image mapping carry from PDF 1.7 into PDF 2.0 unchanged, so one interpreter serves both",
-      "needs": "compare the 2.0 graphics-state and coordinate clauses against the 1.7 text, since the clause numbers moved",
-      "provenance": [{ "spec": "ISO-32000-2", "ref": "§8.3.4 Transformation Matrices" }],
-      "confidence": "inferred"
+      "value": "CTM pre-multiplication (M_cm * CTM), Form XObject /Matrix + /BBox order, and unit-square image mapping carry unchanged from ISO 32000-1 into ISO 32000-2",
+      "viewer_relevance": "a single coordinate-transform engine serves both PDF 1.7 and PDF 2.0 content streams",
+      "provenance": [{ "spec": "ISO-32000-2", "ref": "§8.3.4 Transformation matrices, §8.9.4 Image coordinate system, §8.10.2 Form dictionaries" }],
+      "confidence": "spec-stated"
     }
   ]
 }

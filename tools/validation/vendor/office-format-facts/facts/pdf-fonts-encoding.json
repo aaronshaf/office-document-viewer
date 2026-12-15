@@ -88,11 +88,10 @@
       "id": "pdf.fonts.symbolicCmap",
       "kind": "behavior",
       "subject": ["TrueType", "cmap (3,0)", "Symbolic"],
-      "value": "a symbolic TrueType font with no Encoding entry is looked up in the (3,0) symbol cmap, trying the raw code and then the code offset into the 0xF000 private-use range",
+      "value": "a symbolic TrueType font ignores /Encoding and uses the (3,0) Windows Symbol cmap (adding 0xF000 high byte when codes are in 0x00..0xFF, or direct lookup) or falls back to the (1,0) Mac Roman cmap",
       "viewer_relevance": "without this fallback, symbolic subset fonts render as blank or wrong glyphs even though the codes are correct",
-      "needs": "compare how common viewers order the raw-code and 0xF000 lookups",
       "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.6.6.4 Encodings for TrueType Fonts" }],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.fonts.type0Identity",
@@ -166,10 +165,10 @@
       "id": "pdf.fonts.delta20Model",
       "kind": "invariant",
       "subject": ["simple font", "composite font", "FontDescriptor"],
-      "value": "PDF 2.0 keeps the simple and composite font dictionary model and the descriptor keys described above; the deltas to check are deprecated font types and encoding entries listed in the 2.0 deprecation clauses",
-      "needs": "pull the 2.0 deprecation list and mark each font-related item before writing any 2.0 viewer rule",
-      "provenance": [{ "spec": "ISO-32000-2", "ref": "§9.6 Simple Fonts" }],
-      "confidence": "inferred"
+      "value": "ISO 32000-2 keeps the simple and composite font dictionary model while deprecating /CharSet and /CIDSet on FontDescriptor and requiring all referenced fonts (including Standard 14) to be embedded in conforming PDF 2.0 files",
+      "viewer_relevance": "PDF 2.0 viewers still support unembedded Standard 14 fonts for legacy 1.7 files while expecting embedded font programs in 2.0 files",
+      "provenance": [{ "spec": "ISO-32000-2", "ref": "§9.6.2.2 Standard Type 1 fonts, §9.8.1 Font descriptors" }],
+      "confidence": "spec-stated"
     }
   ]
 }

@@ -5790,15 +5790,23 @@ function clauseLineHeightR39AndFacts42Snapshot(assert: Assert): void {
   assert('resolveWmlEmptyParaHeightTwips resolves empty paragraph mark height', resolveWmlEmptyParaHeightTwips(24, 240) === 240 && resolveWmlEmptyParaHeightTwips(24, 360) === 360);
   assert('pdfVisualLineHeightPt computes ascent + |descent| in pt', Math.abs(pdfVisualLineHeightPt(800, 200, 12) - 12) < 1e-9);
 
-  // #42 UPSTREAM.json snapshot & PDF conformance suites
+  // #49 UPSTREAM.json snapshot & PDF conformance suites
   const upstream = JSON.parse(readFileSync(join(VENDOR_DIR, 'UPSTREAM.json'), 'utf8')) as {
     commit?: string;
     conformanceSuites?: readonly string[];
     corpusPdf?: readonly string[];
   };
-  assert('UPSTREAM.json is synced to 401d9be', typeof upstream.commit === 'string' && upstream.commit.startsWith('401d9be'));
-  assert('UPSTREAM.json includes 28 corpusPdf fixtures', (upstream.corpusPdf?.length ?? 0) === 28);
-  assert('UPSTREAM.json includes pdf-crypto-filters and pdf-doc-formatting suites', Boolean(upstream.conformanceSuites?.includes('pdf-crypto-filters.json')) && Boolean(upstream.conformanceSuites?.includes('pdf-doc-formatting.json')));
+  assert('UPSTREAM.json is synced to b6e0391', typeof upstream.commit === 'string' && upstream.commit.startsWith('b6e0391'));
+  assert('UPSTREAM.json includes at least 32 corpusPdf fixtures', (upstream.corpusPdf?.length ?? 0) >= 32);
+  assert(
+    'UPSTREAM.json includes pdf-crypto-filters, pdf-doc-formatting, pdf-color-producers, pdf-shading-composition, presentation-masters-anim, and presentation-visuals-media suites',
+    Boolean(upstream.conformanceSuites?.includes('pdf-crypto-filters.json')) &&
+      Boolean(upstream.conformanceSuites?.includes('pdf-doc-formatting.json')) &&
+      Boolean(upstream.conformanceSuites?.includes('pdf-color-producers.json')) &&
+      Boolean(upstream.conformanceSuites?.includes('pdf-shading-composition.json')) &&
+      Boolean(upstream.conformanceSuites?.includes('presentation-masters-anim.json')) &&
+      Boolean(upstream.conformanceSuites?.includes('presentation-visuals-media.json')),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -6145,7 +6153,7 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   { id: 'PDF-Filters-Fonts-ToUnicode', specRef: 'ISO 32000-1 §7.4 / §9.10', title: 'Paeth predictor, ToUnicode precedence over /Encoding, UTF-16BE/UTF-8 BOM, and filtered stream/Type3 corpus', run: clausePdfFiltersFontsToUnicode },
   { id: 'PDF-Graphics-CTM-Text-XObject', specRef: 'ISO 32000-1 §8.3 / §9.3 / §8.11', title: 'CTM affine transforms, blend modes, OCG AllOn/AnyOff visibility, and path/text/color corpus PDFs', run: clausePdfGraphicsCtmTextXObject },
   { id: 'PDF-Interactive-Security-Corpus', specRef: 'ISO 32000-1 §7.6 / §12 / §14.7', title: 'Outlines, sanitized Annots, AcroForm, tagged PDF 2.0, ENCRYPTED_DOCUMENT + inspectEncrypted, ByteRange/DocMDP, and d01-d20 IR soundness', run: clausePdfInteractiveSecurityCorpus },
-  { id: 'LineHeight-R39-And-Facts42-Snapshot', specRef: 'office-format-facts #39 + #42 (401d9be)', title: '#39 deep line-height edge helpers and UPSTREAM.json 401d9be snapshot with 28 corpusPdf fixtures and PDF suites', run: clauseLineHeightR39AndFacts42Snapshot },
+  { id: 'LineHeight-R39-And-Facts42-Snapshot', specRef: 'office-format-facts #39 + #49 (b6e0391)', title: '#39 deep line-height edge helpers and UPSTREAM.json b6e0391 snapshot with 32 corpusPdf fixtures and PDF/presentation suites', run: clauseLineHeightR39AndFacts42Snapshot },
 ];
 
 // ---------------------------------------------------------------------------

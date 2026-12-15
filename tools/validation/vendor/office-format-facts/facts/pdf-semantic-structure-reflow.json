@@ -1,0 +1,178 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-semantic-structure-reflow",
+  "facts": [
+    {
+      "id": "pdf.sem.pdf20GroupingElements",
+      "kind": "content-model",
+      "subject": "PDF 2.0 document and grouping structure elements",
+      "value": {
+        "new_in_pdf20": ["/DocumentFragment", "/Aside", "/Title", "/Sub"],
+        "retained": ["/Document", "/Part", "/Sect", "/Div"],
+        "deprecated_in_pdf20": ["/Art", "/BlockQuote (replaced by /Sect or /Div + /Quote)", "/TOC", "/TOCI", "/Index", "/Private"]
+      },
+      "viewer_relevance": "PDF 2.0 /Title and /Aside map directly to document titles and callout sidebars in reflowable HTML/EPUB views",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.8.4.2 Grouping elements, §14.8.4.3 Block-level structure elements" },
+        { "spec": "corpus", "ref": "d24-semantic-structure-reflow" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sem.pdf20UnlimitedHeadings",
+      "kind": "content-model",
+      "subject": "PDF 2.0 /Hn unlimited heading levels vs /H and /Title",
+      "value": "ISO 32000-2 extends numbered headings beyond H1..H6 to arbitrary positive integers /Hn (H7, H8, ...) while retaining /H for section-scoped headings and introducing /Title for the document's primary title",
+      "viewer_relevance": "outline generators and screen readers can distinguish the document /Title from /H1 chapter headings",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.8.4.5 Headings" },
+        { "spec": "corpus", "ref": "d24-semantic-structure-reflow" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sem.pdf20InlineEmphasis",
+      "kind": "content-model",
+      "subject": "PDF 2.0 inline semantic elements (/Em, /Strong, /Code, /Quote, /Span)",
+      "value": "ISO 32000-2 adds /Em (emphasis) and /Strong (strong importance) alongside /Code, /Quote, and /Span so bold/italic semantics survive reflow without guessing from font names",
+      "viewer_relevance": "assistive technologies can announce emphasized terms accurately and HTML exporters map /Em -> <em> and /Strong -> <strong>",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.8.4.7.2 General inline-level structure elements" },
+        { "spec": "corpus", "ref": "d24-semantic-structure-reflow" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sem.feNoteFootnotesEndnotes",
+      "kind": "attributes",
+      "subject": "PDF 2.0 /FENote and /NoteType",
+      "value": {
+        "element": "/FENote (replaces ambiguous PDF 1.7 /Note)",
+        "NoteType": "/Footnote, /Endnote, or /None (default)",
+        "linking": "body reference uses /Ref pointing to the /FENote /StructElem (or vice versa)"
+      },
+      "viewer_relevance": "allows reflow viewers to render footnotes as popovers or end-of-section notes cleanly",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.8.4.7.3 Footnotes and endnotes (FENote)" },
+        { "spec": "corpus", "ref": "d24-semantic-structure-reflow" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sem.standardNamespacesPdf20",
+      "kind": "namespace",
+      "subject": "PDF 2.0 standard structure namespace URIs (/NS)",
+      "value": {
+        "pdf17_ssn": "http://iso.org/pdf/ssn",
+        "pdf20_ssn": "http://iso.org/pdf2/ssn",
+        "mathml": "http://www.w3.org/1998/Math/MathML",
+        "html": "http://www.w3.org/1999/xhtml"
+      },
+      "viewer_relevance": "namespaces let a single PDF mix PDF 2.0 structure types, MathML equations, and custom producer vocabularies without tag collisions",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.8.6 Standard structure namespaces, Table 353" },
+        { "spec": "corpus", "ref": "d24-semantic-structure-reflow" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sem.roleMapNsPerNamespace",
+      "kind": "behavior",
+      "subject": "Namespace-scoped /RoleMapNS",
+      "value": "each /Namespace dictionary may carry its own /RoleMapNS mapping custom element names in that namespace to [targetName, targetNamespaceRef] (or targetName in default PDF 1.7 namespace); viewers resolve /RoleMapNS with cycle detection before falling back to /StructTreeRoot /RoleMap",
+      "viewer_relevance": "prevents custom Word or InDesign style names from colliding across merged documents",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.7.4 Namespaces, Table 327" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sem.phonemePronunciationPdf20",
+      "kind": "attributes",
+      "subject": "PDF 2.0 /Phoneme and /PhoneticAlphabet",
+      "value": {
+        "Phoneme": "Unicode text string giving phonetic pronunciation for TTS screen readers",
+        "PhoneticAlphabet": "/ipa (default), /x-sampa, /zh-Latn-pinyin, or /zh-Latn-wadegile"
+      },
+      "viewer_relevance": "enables screen readers to pronounce proper nouns, chemical names, and heteronyms accurately",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.9.6 Pronunciation hints" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sem.refCrossLinksPdf20",
+      "kind": "attributes",
+      "subject": "PDF 2.0 /Ref array on /StructElem",
+      "value": "optional array of indirect references to other /StructElem objects semantically related to this element (e.g. linking a /Figure to its /Caption or a body /Reference to its /FENote)",
+      "viewer_relevance": "allows viewers to navigate directly between figure captions, citations, and footnotes",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.7.2 Structure hierarchy, Table 323" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sem.captionPlacementRules",
+      "kind": "content-model",
+      "subject": "/Caption placement inside /Table, /Figure, /Formula, and /Sect",
+      "value": "in PDF 2.0, /Caption is allowed as the first or last child of /Table, /Figure, /Formula, or /Sect (relaxing PDF 1.7 ambiguity) and describes the parent element",
+      "viewer_relevance": "accessible readers associate /Caption automatically with its owning table or figure",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.8.4.4 Grouping and block elements (Caption)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sem.artifactTypesAndAttached",
+      "kind": "attributes",
+      "subject": "/Artifact /Type, /Subtype, and /Attached properties",
+      "value": {
+        "Type": ["/Pagination", "/Layout", "/Page", "/Background"],
+        "Subtype": ["/Header", "/Footer", "/Watermark", "/PageNum (PDF 2.0)", "/Bates (PDF 2.0)", "/LineNum (PDF 2.0)"],
+        "Attached": "array of page edges [/Top /Bottom /Left /Right] where the artifact is anchored"
+      },
+      "viewer_relevance": "lets legal and academic viewers filter Bates numbers, line numbers, and headers separately from body content",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.2.2.2 Specification of Artifacts, Table 330" },
+        { "spec": "ISO-32000-2", "ref": "§14.8.2.2.2 Specification of artifacts" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sem.tableRowGroupsTheadTbodyTfoot",
+      "kind": "content-model",
+      "subject": "Table row-group elements (/THead, /TBody, /TFoot)",
+      "value": "/Table may group its /TR rows into /THead (header rows), /TBody (body rows), and /TFoot (footer rows), matching HTML5 table semantics",
+      "viewer_relevance": "reflowable viewers can repeat /THead rows cleanly when a long table splits across screens or pages",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.4.3 Block-Level Structure Elements (Table)" },
+        { "spec": "ISO-32000-2", "ref": "§14.8.4.8.4 Tables" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sem.tocAndIndexStructure",
+      "kind": "content-model",
+      "subject": "/TOC, /TOCI, and /Index structure elements",
+      "value": "PDF 1.7 defines /TOC (table of contents) containing /TOCI items (each holding /Lbl, /Reference, /NonStruct leader dots, and page number) and /Index; PDF 2.0 deprecates /TOC//TOCI//Index in favor of /L + /LI + /Link",
+      "viewer_relevance": "viewers encountering PDF 1.7 /TOCI strip /NonStruct leader dots during accessible reading",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.4.2 Grouping Elements, Table 333" },
+        { "spec": "ISO-32000-2", "ref": "§14.8.4.2 Grouping elements" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.sem.readingOrderVsPaintOrder",
+      "kind": "invariant",
+      "subject": "Normative reading order in /StructTreeRoot vs content-stream paint order",
+      "value": "in a Tagged PDF, depth-first pre-order traversal of /StructTreeRoot defines the normative logical reading order regardless of the order in which content-stream operators paint glyphs on the page",
+      "viewer_relevance": "accessibility trees and reflow engines must walk /StructTreeRoot rather than relying on content-stream order",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.8.2.5 Page Content Order" },
+        { "spec": "corpus", "ref": "d24-semantic-structure-reflow" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

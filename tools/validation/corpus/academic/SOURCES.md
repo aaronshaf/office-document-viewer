@@ -92,6 +92,8 @@ Real Microsoft Word exports: Hebrew RTL, complicated layout, symbols, charts, ta
 | `poi-unicode-header-footer.docx` | Unicode in headers and footers |
 | `poi-table-footnotes.docx` | Footnotes in tables |
 | `poi-three-col-head-foot.docx` | Three-column headers/footers |
+| `poi-themes.pptx` | Multi-theme 10-slide PowerPoint master/layout/scheme deck (`apps/viewer/public/test-documents/`) |
+| `poi-chart-picture-bg.pptx` | Embedded DrawingML chart slide with picture background (`apps/viewer/public/test-documents/`) |
 
 ## `apache/tika` (Apache-2.0)
 
@@ -189,6 +191,7 @@ Writer OOXML export fixtures (`sw/qa/extras/ooxmlexport/data/`) unless noted. Im
 | `lo-slides-table-fill.odp` | Table cell fills |
 | `lo-slides-cellspan.odp` | Merged table cells |
 | `lo-slides-svg-image.odp` | Embedded SVG |
+| `lo-shapes-test.odp` | Multi-slide Impress vector shapes, fills, strokes & tables (`apps/viewer/public/test-documents/`) |
 
 ## `jgm/pandoc` (GPL-2.0-or-later)
 

@@ -1,0 +1,13 @@
+{
+  "suite": "presentation-masters-anim",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"bg-cascade-layout-over-master","input":{"sldBg":null,"layoutBg":"layoutGrad","masterBg":"masterSolid"},"expected":{"bg":"layoutGrad"}},
+    {"id":"bg-cascade-default-white","input":{"sldBg":null,"layoutBg":null,"masterBg":null},"expected":{"bg":"white"}},
+    {"id":"ppaction-endshow-to-stop","input":{"jump":"endshow"},"expected":{"odf":"stop"}},
+    {"id":"ppaction-program-unsafe","input":{"actionUri":"ppaction://program"},"expected":{"safe":false}},
+    {"id":"show-master-sp-false-hides","input":{"layoutShow":true,"slideShow":false},"expected":{"visible":false}},
+    {"id":"motion-half-slide-width-emu","input":{"normMilli":500,"sldDimEmu":9144000},"expected":{"emu":4572000}},
+    {"id":"anim-rot-360-deg","input":{"sixtyThousandths":21600000},"expected":{"deg":360}}
+  ]
+}

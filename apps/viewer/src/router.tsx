@@ -14,12 +14,16 @@ import { ACADEMIC_SAMPLE_DOCUMENTS, SAMPLE_DOCUMENTS } from './components/Landin
 import { App } from './App';
 
 const VIEWER_MODES = ['page-sheet', 'paginated', 'reflow'] as const;
+const LANDING_FILTER_TYPES = ['docx', 'odt', 'pdf', 'slides', 'documents'] as const;
 
 export type ViewerSearchMode = (typeof VIEWER_MODES)[number];
+export type LandingFilterType = (typeof LANDING_FILTER_TYPES)[number];
 
 export interface ViewerSearch {
   readonly file?: string;
   readonly mode?: ViewerSearchMode;
+  readonly type?: LandingFilterType;
+  readonly q?: string;
 }
 
 export function normalizeViewerBasepath(baseUrl: string): string {
@@ -39,9 +43,20 @@ export function validateViewerSearch(raw: Record<string, unknown>): ViewerSearch
     (VIEWER_MODES as readonly string[]).includes(raw.mode)
       ? (raw.mode as ViewerSearchMode)
       : undefined;
+  const rawType = typeof raw.type === 'string' ? raw.type.trim().toLowerCase() : undefined;
+  const type =
+    rawType !== undefined && (LANDING_FILTER_TYPES as readonly string[]).includes(rawType)
+      ? (rawType as LandingFilterType)
+      : undefined;
+  const q =
+    typeof raw.q === 'string' && raw.q.trim() !== ''
+      ? raw.q
+      : undefined;
   return {
     ...(file !== undefined ? { file } : {}),
     ...(mode !== undefined ? { mode } : {}),
+    ...(type !== undefined ? { type } : {}),
+    ...(q !== undefined ? { q } : {}),
   };
 }
 

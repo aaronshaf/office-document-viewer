@@ -286,3 +286,14 @@ export function detectPdfTextEncoding(b0: number, b1: number, b2: number): PdfTe
   if (b0 === 0xef && b1 === 0xbb && b2 === 0xbf) return 'UTF-8';
   return 'PDFDocEncoding';
 }
+
+export type PdfTjRegime = 'kerning' | 'tracking' | 'wordSpace' | 'tabularJump';
+
+/** Classifies a PDF `TJ` numeric adjustment (thousandths of em, negative = widen) relative to font space width (ISO 32000-1 §9.4.3 / `PdfDocFormatting.lean`). */
+export function classifyTjAdjustment(tjAdj: number, spaceWidth: number): PdfTjRegime {
+  const gap = -tjAdj;
+  if (gap < 100) return 'kerning';
+  if (gap * 2 < spaceWidth) return 'tracking';
+  if (gap * 2 < spaceWidth * 3) return 'wordSpace';
+  return 'tabularJump';
+}

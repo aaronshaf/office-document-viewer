@@ -5776,6 +5776,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       ) : (
       <footer className={`${styles.statusBar} no-print`} aria-label="Document status">
         <div className={styles.statusBarLeft}>
+          <span className={styles.statusFormatBadge}>{doc.format.toUpperCase()}</span>
           {isPresentation ? (
             <span className={styles.statusBarItem}>
               {doc.slides.length === 0
@@ -5783,15 +5784,37 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 : `Slide ${activeSlideIndex + 1} / ${doc.slides.length}`}
             </span>
           ) : pageTelemetry !== null ? (
-            <span className={styles.statusBarItem}>
-              Page {pageTelemetry.current} of {pageTelemetry.total}
-            </span>
+            <div className={styles.statusPageNav} role="group" aria-label="Page navigation">
+              <button
+                type="button"
+                className={styles.statusNavButton}
+                aria-label="Previous page"
+                disabled={pageTelemetry.current <= 1}
+                onClick={() => jumpToDocumentPage(pageTelemetry.current - 1)}
+              >
+                ‹
+              </button>
+              <span className={styles.statusBarItem}>
+                Page {pageTelemetry.current} of {pageTelemetry.total}
+              </span>
+              <button
+                type="button"
+                className={styles.statusNavButton}
+                aria-label="Next page"
+                disabled={pageTelemetry.current >= pageTelemetry.total}
+                onClick={() => jumpToDocumentPage(pageTelemetry.current + 1)}
+              >
+                ›
+              </button>
+            </div>
           ) : (
             <span className={styles.statusBarItem}>
               {mode === 'reflow' ? 'Reader view' : 'Page-Sheet view'}
             </span>
           )}
-          <span className={styles.statusBarSep} aria-hidden="true" />
+          <span className={styles.statusDot} aria-hidden="true">
+            ·
+          </span>
           <span className={styles.statusBarItem}>
             {integrity.wordCount.toLocaleString()}{' '}
             {integrity.wordCount === 1 ? 'word' : 'words'}
@@ -5799,21 +5822,73 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           {integrity.readingTimeMinutes > 0 && (
             <>
               <span
-                className={`${styles.statusBarSep} ${styles.statusBarMetaSecondary}`}
+                className={`${styles.statusDot} ${styles.statusBarMetaSecondary}`}
                 aria-hidden="true"
-              />
+              >
+                ·
+              </span>
               <span className={`${styles.statusBarItem} ${styles.statusBarMetaSecondary}`}>
                 {integrity.readingTimeMinutes} min read
               </span>
             </>
           )}
+        </div>
+        <div className={styles.statusBarRight}>
           <span
-            className={`${styles.statusBarSep} ${styles.statusBarMetaSecondary}`}
-            aria-hidden="true"
-          />
-          <span className={`${styles.statusBarItem} ${styles.statusBarMetaSecondary}`}>
-            {doc.format.toUpperCase()}
+            className={`${styles.statusLocalBadge} ${styles.statusBarMetaSecondary}`}
+            title="100% client-side — your document never leaves your browser"
+          >
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M8 2 3 4.2v3.6c0 3.1 2.1 5.6 5 6.4 2.9-.8 5-3.3 5-6.4V4.2L8 2Z"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinejoin="round"
+              />
+              <path
+                d="m5.8 8.1 1.5 1.5 3-3.1"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            Local only
           </span>
+          <span
+            className={`${styles.statusDot} ${styles.statusBarMetaSecondary}`}
+            aria-hidden="true"
+          >
+            ·
+          </span>
+          <button
+            type="button"
+            className={styles.statusBarAction}
+            aria-label={`Integrity status: ${integrityLabel}`}
+            data-integrity-grade={integrity.grade}
+            onClick={() => setInspectorOpen((open) => !open)}
+          >
+            <span className={styles.statusIntegrityDot} aria-hidden="true" />
+            <span>
+              {integrity.grade === 'verified'
+                ? 'Verified'
+                : integrity.grade === 'advisory'
+                  ? 'Advisory'
+                  : 'Degraded'}
+            </span>
+          </button>
+          <span className={styles.statusDot} aria-hidden="true">
+            ·
+          </span>
+          <button
+            type="button"
+            className={styles.statusBarAction}
+            aria-label="Open keyboard shortcuts"
+            onClick={() => setShortcutsOpen(true)}
+          >
+            <span>Shortcuts</span>
+            <kbd className={styles.statusKbd}>?</kbd>
+          </button>
         </div>
       </footer>
       )}
@@ -6104,72 +6179,148 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             </h2>
             <button
               type="button"
-              className={styles.button}
+              className={`${styles.button} ${styles.shortcutsCloseIcon}`}
               aria-label="Close keyboard shortcuts"
               onClick={() => setShortcutsOpen(false)}
             >
               ×
             </button>
           </header>
-          <dl className={styles.shortcutsLedger}>
-            <div className={styles.shortcutsRow}>
-              <dt>Find in document</dt>
-              <dd>
-                <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>F</kbd> or <kbd>/</kbd>
-              </dd>
-            </div>
-            {!isPresentation && (
-              <div className={styles.shortcutsRow}>
-                <dt>Layout (documents)</dt>
-                <dd>
-                  <kbd>1</kbd> Page-Sheet · <kbd>2</kbd> Paginated · <kbd>3</kbd> Reader
-                </dd>
-              </div>
-            )}
-            {docHasMarkup && (
-              <div className={styles.shortcutsRow}>
-                <dt>Tracked changes &amp; comments</dt>
-                <dd>
-                  <kbd>M</kbd>
-                </dd>
-              </div>
-            )}
-            <div className={styles.shortcutsRow}>
-              <dt>Document inspector</dt>
-              <dd>
-                <kbd>I</kbd>
-              </dd>
-            </div>
-            <div className={styles.shortcutsRow}>
-              <dt>Zoom</dt>
-              <dd>
-                <kbd>+</kbd>/<kbd>−</kbd> in · out · <kbd>0</kbd> reset to 100%
-              </dd>
-            </div>
-            {isPresentation && (
-              <div className={styles.shortcutsRow}>
-                <dt>Slides</dt>
-                <dd>
-                  <kbd>←</kbd>/<kbd>→</kbd> or <kbd>PageUp</kbd>/<kbd>PageDown</kbd>
-                </dd>
-              </div>
-            )}
-            <div className={styles.shortcutsRow}>
-              <dt>This cheat sheet</dt>
-              <dd>
-                <kbd>?</kbd>
-              </dd>
-            </div>
-            <div className={styles.shortcutsRow}>
-              <dt>Close panel or dialog</dt>
-              <dd>
-                <kbd>Esc</kbd>
-              </dd>
-            </div>
-          </dl>
+
+          <div className={styles.shortcutsBody}>
+            <section className={styles.shortcutsGroup} aria-labelledby="shortcuts-group-view">
+              <h3 id="shortcuts-group-view" className={styles.shortcutsGroupHeading}>
+                Navigation &amp; view
+              </h3>
+              <dl className={styles.shortcutsLedger}>
+                <div className={styles.shortcutsRow}>
+                  <dt>Find in document</dt>
+                  <dd>
+                    <span className={styles.shortcutsCombo}>
+                      <kbd>Ctrl</kbd>
+                      <span className={styles.shortcutsSep}>/</span>
+                      <kbd>Cmd</kbd>
+                      <span className={styles.shortcutsSep}>+</span>
+                      <kbd>F</kbd>
+                    </span>
+                    <span className={styles.shortcutsOr}>or</span>
+                    <kbd>/</kbd>
+                  </dd>
+                </div>
+                {isPdf && (
+                  <>
+                    <div className={styles.shortcutsRow}>
+                      <dt>Pages view</dt>
+                      <dd>
+                        <kbd>1</kbd>
+                      </dd>
+                    </div>
+                    <div className={styles.shortcutsRow}>
+                      <dt>Reader view</dt>
+                      <dd>
+                        <kbd>3</kbd>
+                      </dd>
+                    </div>
+                  </>
+                )}
+                {!isPresentation && !isPdf && (
+                  <>
+                    <div className={styles.shortcutsRow}>
+                      <dt>Page-Sheet view</dt>
+                      <dd>
+                        <kbd>1</kbd>
+                      </dd>
+                    </div>
+                    <div className={styles.shortcutsRow}>
+                      <dt>Paginated view</dt>
+                      <dd>
+                        <kbd>2</kbd>
+                      </dd>
+                    </div>
+                    <div className={styles.shortcutsRow}>
+                      <dt>Reader view</dt>
+                      <dd>
+                        <kbd>3</kbd>
+                      </dd>
+                    </div>
+                  </>
+                )}
+                {isPresentation && (
+                  <div className={styles.shortcutsRow}>
+                    <dt>Previous / next slide</dt>
+                    <dd>
+                      <span className={styles.shortcutsCombo}>
+                        <kbd>←</kbd>
+                        <kbd>→</kbd>
+                      </span>
+                      <span className={styles.shortcutsOr}>or</span>
+                      <span className={styles.shortcutsCombo}>
+                        <kbd>PgUp</kbd>
+                        <kbd>PgDn</kbd>
+                      </span>
+                    </dd>
+                  </div>
+                )}
+                <div className={styles.shortcutsRow}>
+                  <dt>Zoom in / out</dt>
+                  <dd>
+                    <span className={styles.shortcutsCombo}>
+                      <kbd>+</kbd>
+                      <kbd>−</kbd>
+                    </span>
+                  </dd>
+                </div>
+                <div className={styles.shortcutsRow}>
+                  <dt>Reset zoom to 100%</dt>
+                  <dd>
+                    <kbd>0</kbd>
+                  </dd>
+                </div>
+              </dl>
+            </section>
+
+            <section className={styles.shortcutsGroup} aria-labelledby="shortcuts-group-workspace">
+              <h3 id="shortcuts-group-workspace" className={styles.shortcutsGroupHeading}>
+                Workspace
+              </h3>
+              <dl className={styles.shortcutsLedger}>
+                {docHasMarkup && (
+                  <div className={styles.shortcutsRow}>
+                    <dt>Tracked changes &amp; comments</dt>
+                    <dd>
+                      <kbd>M</kbd>
+                    </dd>
+                  </div>
+                )}
+                <div className={styles.shortcutsRow}>
+                  <dt>Document inspector</dt>
+                  <dd>
+                    <kbd>I</kbd>
+                  </dd>
+                </div>
+                <div className={styles.shortcutsRow}>
+                  <dt>Keyboard shortcuts</dt>
+                  <dd>
+                    <kbd>?</kbd>
+                  </dd>
+                </div>
+                <div className={styles.shortcutsRow}>
+                  <dt>Close panel or dialog</dt>
+                  <dd>
+                    <kbd>Esc</kbd>
+                  </dd>
+                </div>
+              </dl>
+            </section>
+          </div>
+
           <footer className={styles.shortcutsDialogFooter}>
-            <button type="button" className={styles.button} onClick={() => setShortcutsOpen(false)}>
-              Close
+            <button
+              type="button"
+              className={`${styles.button} ${styles.shortcutsDoneButton}`}
+              onClick={() => setShortcutsOpen(false)}
+            >
+              Done
             </button>
           </footer>
         </div>

@@ -121,6 +121,7 @@ export const SUITE_FILES = [
   'opc.json',
   'page-layout.json',
   'paragraph-layout.json',
+  'pdf-color-producers.json',
   'pdf-crypto-filters.json',
   'pdf-doc-formatting.json',
   'pdf-fonts-security.json',
@@ -129,11 +130,14 @@ export const SUITE_FILES = [
   'pdf-pages-boxes.json',
   'pdf-paths-extgstate.json',
   'pdf-patterns-ocg-sig.json',
+  'pdf-shading-composition.json',
   'pdf-syntax-xref.json',
   'presentation-comments-shows.json',
+  'presentation-masters-anim.json',
   'presentation-slides.json',
   'presentation-text-layout.json',
   'presentation-transitions.json',
+  'presentation-visuals-media.json',
   'revisions-comments.json',
   'security-packaging.json',
   'settings-metadata.json',
@@ -1921,18 +1925,18 @@ function evaluatePresentationSlides(input: Record<string, unknown>): unknown {
     const layoutShow = Boolean(input.layoutShowMaster) ? '1' : '0';
     const slideShow = Boolean(input.slideShowMaster) ? '1' : '0';
     const masterXml =
-      `<?xml version="1.0" encoding="UTF-8"?><p:sldMaster ${PML}><p:cSld><p:spTree>` +
+      `<?xml version="1.0" encoding="UTF-8"?><p:sldMaster ${PML_ATTRS}><p:cSld><p:spTree>` +
       '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
       '<p:sp><p:nvSpPr><p:cNvPr id="2" name="MasterDecor"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
       '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="500000" cy="500000"/></a:xfrm></p:spPr>' +
       '<p:txBody><a:bodyPr/><a:p><a:r><a:t>MasterDecor</a:t></a:r></a:p></p:txBody></p:sp>' +
       '</p:spTree></p:cSld></p:sldMaster>';
     const layoutXml =
-      `<?xml version="1.0" encoding="UTF-8"?><p:sldLayout ${PML} showMasterSp="${layoutShow}"><p:cSld><p:spTree>` +
+      `<?xml version="1.0" encoding="UTF-8"?><p:sldLayout ${PML_ATTRS} showMasterSp="${layoutShow}"><p:cSld><p:spTree>` +
       '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
       '</p:spTree></p:cSld></p:sldLayout>';
     const slideXml =
-      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML} showMasterSp="${slideShow}"><p:cSld><p:spTree>` +
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML_ATTRS} showMasterSp="${slideShow}"><p:cSld><p:spTree>` +
       '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
       '</p:spTree></p:cSld></p:sld>';
     const doc = parsePresentationDoc(makePptx(slideXml, layoutXml, masterXml));
@@ -3825,7 +3829,190 @@ function evaluatePdfDocFormatting(input: Record<string, unknown>): unknown {
   if ('tfs' in input && 'tmScaleY' in input) {
     return { pts: Math.abs(Number(input.tfs) * Number(input.tmScaleY)) };
   }
+  if ('tjAdj' in input && 'spaceWidth' in input) {
+    const gap = -Number(input.tjAdj);
+    const spaceWidth = Number(input.spaceWidth);
+    let regime: string;
+    if (gap < 100) regime = 'kerning';
+    else if (gap * 2 < spaceWidth) regime = 'tracking';
+    else if (gap * 2 < spaceWidth * 3) regime = 'wordSpace';
+    else regime = 'tabularJump';
+    return { regime };
+  }
   throw new Error(`Unhandled pdf-doc-formatting input: ${JSON.stringify(input)}`);
+}
+
+const VALID_RENDERING_INTENTS = new Set([
+  'AbsoluteColorimetric',
+  'RelativeColorimetric',
+  'Saturation',
+  'Perceptual',
+]);
+
+function evaluatePdfColorProducers(input: Record<string, unknown>): unknown {
+  if ('c' in input && 'm' in input && 'y' in input && 'k' in input) {
+    const c = Number(input.c);
+    const m = Number(input.m);
+    const y = Number(input.y);
+    const k = Number(input.k);
+    return {
+      r: 1000 - Math.min(1000, c + k),
+      g: 1000 - Math.min(1000, m + k),
+      b: 1000 - Math.min(1000, y + k),
+    };
+  }
+  if ('a' in input && 'b' in input && 'c' in input && 'd' in input) {
+    const det = Number(input.a) * Number(input.d) - Number(input.b) * Number(input.c);
+    return { singular: det === 0 };
+  }
+  if ('w' in input && 'h' in input) {
+    const area = Number(input.w) * Number(input.h);
+    return { winding: area > 0 ? 1 : area < 0 ? -1 : 0 };
+  }
+  if ('hival' in input) {
+    const hival = Number(input.hival);
+    return { valid: Number.isInteger(hival) && hival >= 0 && hival <= 255 };
+  }
+  if ('obj1' in input && 'gen1' in input && 'obj2' in input && 'gen2' in input) {
+    return {
+      distinct: Number(input.obj1) !== Number(input.obj2) || Number(input.gen1) !== Number(input.gen2),
+    };
+  }
+  if ('intent' in input) {
+    return { valid: VALID_RENDERING_INTENTS.has(String(input.intent)) };
+  }
+  if ('headingLevel' in input) {
+    const level = Number(input.headingLevel);
+    return { valid: Number.isInteger(level) && level >= 1 };
+  }
+  throw new Error(`Unhandled pdf-color-producers input: ${JSON.stringify(input)}`);
+}
+
+function evaluatePdfShadingComposition(input: Record<string, unknown>): unknown {
+  if ('ab' in input && 'as' in input) {
+    const ab = Number(input.ab);
+    const as_ = Number(input.as);
+    return { alphaMilli: ab + as_ - Math.floor((ab * as_) / 1000) };
+  }
+  if ('op' in input && 'cb' in input && 'cs' in input) {
+    const op = String(input.op);
+    const cb = Number(input.cb);
+    const cs = Number(input.cs);
+    let milli: number;
+    switch (op) {
+      case 'Multiply':
+        milli = Math.floor((cb * cs) / 1000);
+        break;
+      case 'Screen':
+        milli = cb + cs - Math.floor((cb * cs) / 1000);
+        break;
+      case 'Difference':
+        milli = Math.abs(cb - cs);
+        break;
+      default:
+        throw new Error(`Unsupported blend op: ${op}`);
+    }
+    return { milli };
+  }
+  if ('r' in input && 'g' in input && 'b' in input) {
+    const r = Number(input.r);
+    const g = Number(input.g);
+    const b = Number(input.b);
+    return { lumMilli: Math.floor((300 * r + 590 * g + 110 * b) / 1000) };
+  }
+  if ('outlineCount' in input) {
+    return { collapsed: Number(input.outlineCount) < 0 };
+  }
+  if ('pageLayout' in input) {
+    const layout = String(input.pageLayout);
+    return { soloCover: layout === 'TwoPageRight' || layout === 'TwoColumnRight' };
+  }
+  throw new Error(`Unhandled pdf-shading-composition input: ${JSON.stringify(input)}`);
+}
+
+const PPACTION_JUMP_TO_ODF: Readonly<Record<string, string>> = {
+  nextslide: 'next-page',
+  previousslide: 'previous-page',
+  firstslide: 'first-page',
+  lastslide: 'last-page',
+  endshow: 'stop',
+};
+
+function evaluatePresentationMastersAnim(input: Record<string, unknown>): unknown {
+  if ('sldBg' in input && 'layoutBg' in input && 'masterBg' in input) {
+    return { bg: input.sldBg ?? input.layoutBg ?? input.masterBg ?? 'white' };
+  }
+  if ('jump' in input) {
+    return { odf: PPACTION_JUMP_TO_ODF[String(input.jump)] ?? null };
+  }
+  if ('actionUri' in input) {
+    const uri = String(input.actionUri);
+    return { safe: !uri.startsWith('ppaction://program') && !uri.startsWith('ppaction://hlinkfile') };
+  }
+  if ('layoutShow' in input && 'slideShow' in input) {
+    const layoutShow = Boolean(input.layoutShow) ? '1' : '0';
+    const slideShow = Boolean(input.slideShow) ? '1' : '0';
+    const masterXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sldMaster ${PML_ATTRS}><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      '<p:sp><p:nvSpPr><p:cNvPr id="2" name="MasterDecor"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
+      '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="500000" cy="500000"/></a:xfrm></p:spPr>' +
+      '<p:txBody><a:bodyPr/><a:p><a:r><a:t>MasterDecor</a:t></a:r></a:p></p:txBody></p:sp>' +
+      '</p:spTree></p:cSld></p:sldMaster>';
+    const layoutXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sldLayout ${PML_ATTRS} showMasterSp="${layoutShow}"><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      '</p:spTree></p:cSld></p:sldLayout>';
+    const slideXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML_ATTRS} showMasterSp="${slideShow}"><p:cSld><p:spTree>` +
+      '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+      '</p:spTree></p:cSld></p:sld>';
+    const doc = parsePresentationDoc(makePptx(slideXml, layoutXml, masterXml));
+    return { visible: (doc.slides[0]?.elements.length ?? 0) > 0 };
+  }
+  if ('normMilli' in input && 'sldDimEmu' in input) {
+    return { emu: Math.trunc((Number(input.normMilli) * Number(input.sldDimEmu)) / 1000) };
+  }
+  if ('sixtyThousandths' in input) {
+    return { deg: Math.trunc(dmlAngleToDeg(Number(input.sixtyThousandths))) };
+  }
+  throw new Error(`Unhandled presentation-masters-anim input: ${JSON.stringify(input)}`);
+}
+
+const PML_ANCHOR_TO_ODF: Readonly<Record<string, string>> = {
+  t: 'top',
+  ctr: 'middle',
+  b: 'bottom',
+  just: 'justify',
+};
+
+function evaluatePresentationVisualsMedia(input: Record<string, unknown>): unknown {
+  if ('origEmu' in input && 'startPer100k' in input && 'endPer100k' in input) {
+    const kept = 100000 - Number(input.startPer100k) - Number(input.endPer100k);
+    return { emu: kept <= 0 ? 0 : Math.trunc((Number(input.origEmu) * kept) / 100000) };
+  }
+  if ('styleIdx' in input) {
+    const idx = Number(input.styleIdx);
+    const list = idx === 0 ? 'none' : idx <= 999 ? 'fmtScheme' : idx >= 1001 ? 'bgFillStyleLst' : 'invalid';
+    return { list };
+  }
+  if ('explicit' in input && 'isHorizontal' in input) {
+    const explicit = input.explicit as number | null;
+    return { emu: explicit !== null ? Number(explicit) : Boolean(input.isHorizontal) ? 91440 : 45720 };
+  }
+  if ('anchor' in input) {
+    return { odf: PML_ANCHOR_TO_ODF[String(input.anchor)] ?? null };
+  }
+  if ('shapeName' in input) {
+    return { explicitPair: String(input.shapeName).startsWith('!!') };
+  }
+  if ('marL' in input && 'indent' in input) {
+    return { firstLineEmu: Math.max(0, Number(input.marL) + Number(input.indent)) };
+  }
+  if ('glueIdx' in input) {
+    return { custom: Number(input.glueIdx) >= 4 };
+  }
+  throw new Error(`Unhandled presentation-visuals-media input: ${JSON.stringify(input)}`);
 }
 
 /** Real ODV `ViewerOracle` backed by `@office-document-viewer/core` and `@office-document-viewer/renderer`. */
@@ -3850,6 +4037,8 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluatePageLayout(input);
       case 'paragraph-layout':
         return evaluateParagraphLayout(input);
+      case 'pdf-color-producers':
+        return evaluatePdfColorProducers(input);
       case 'pdf-crypto-filters':
         return evaluatePdfCryptoFilters(input);
       case 'pdf-doc-formatting':
@@ -3866,6 +4055,8 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluatePdfPathsExtGState(input);
       case 'pdf-patterns-ocg-sig':
         return evaluatePdfPatternsOcgSig(input);
+      case 'pdf-shading-composition':
+        return evaluatePdfShadingComposition(input);
       case 'pdf-syntax-xref':
         return evaluatePdfSyntaxXref(input);
       case 'links-notes':
@@ -3888,10 +4079,14 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluateColumnsBidiSdt(input);
       case 'presentation-slides':
         return evaluatePresentationSlides(input);
+      case 'presentation-masters-anim':
+        return evaluatePresentationMastersAnim(input);
       case 'presentation-text-layout':
         return evaluatePresentationTextLayout(input);
       case 'presentation-transitions':
         return evaluatePresentationTransitions(input);
+      case 'presentation-visuals-media':
+        return evaluatePresentationVisualsMedia(input);
       case 'presentation-comments-shows':
         return evaluatePresentationCommentsShows(input);
       case 'connectors-lines':

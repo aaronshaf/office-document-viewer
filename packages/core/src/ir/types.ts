@@ -625,7 +625,14 @@ export interface SlideElement {
   /** Safe CSS drop-shadow / effect filter (`a:effectLst` or ODF `draw:shadow`). */
   readonly shadowCss?: string;
   readonly content:
-    | { readonly type: 'text'; readonly blocks: readonly BlockNode[] }
+    | {
+        readonly type: 'text';
+        readonly blocks: readonly BlockNode[];
+        /** Vertical text anchoring (`a:bodyPr/@anchor`: `t` → `top`, `ctr` → `middle`, `b` → `bottom`). */
+        readonly verticalAlign?: 'top' | 'middle' | 'bottom';
+        /** Text-box internal insets (`a:bodyPr/@lIns,@rIns,@tIns,@bIns`, ECMA-376 defaults: 7.2pt L/R, 3.6pt T/B). */
+        readonly insetsPt?: BoxSpacingPt;
+      }
     | { readonly type: 'image'; readonly image: ImageNode }
     | { readonly type: 'table'; readonly table: TableBlock }
     | { readonly type: 'chart'; readonly chart: ChartNode }

@@ -1,0 +1,176 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-compositing-blending-math",
+  "facts": [
+    {
+      "id": "pdf.comp.sourceOverBasicEquation",
+      "kind": "behavior",
+      "subject": "ISO 32000 basic Source-Over compositing equation",
+      "value": {
+        "union_alpha": "alpha_r = alpha_b + alpha_s - alpha_b * alpha_s",
+        "result_color": "C_r = (1 - alpha_s / alpha_r) * C_b + (alpha_s / alpha_r) * ((1 - alpha_b) * C_s + alpha_b * B(C_b, C_s))",
+        "range": "all colour and alpha values normalized to [0.0, 1.0]"
+      },
+      "viewer_relevance": "governs every translucent fill, stroke, image, and highlight annotation painted over existing page content",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.3.3 Basic Compositing Formula" },
+        { "spec": "corpus", "ref": "d06-colors-transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.comp.separableBlendFormulas",
+      "kind": "behavior",
+      "subject": "Standard separable blend mode formulas B(cb, cs)",
+      "value": {
+        "Normal": "cs",
+        "Multiply": "cb * cs",
+        "Screen": "cb + cs - cb * cs",
+        "Darken": "min(cb, cs)",
+        "Lighten": "max(cb, cs)",
+        "Difference": "abs(cb - cs)",
+        "Exclusion": "cb + cs - 2 * cb * cs"
+      },
+      "viewer_relevance": "evaluated independently per colour channel in the active blending colour space",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.3.5.2 Standard Separable Blend Modes, Table 136" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.comp.contrastBlendFormulas",
+      "kind": "behavior",
+      "subject": "Contrast separable blend modes (Overlay, HardLight, ColorDodge, ColorBurn, SoftLight)",
+      "value": {
+        "HardLight": "if cs <= 0.5 then Multiply(cb, 2*cs) else Screen(cb, 2*cs - 1)",
+        "Overlay": "HardLight(cs, cb) (swaps backdrop and source)",
+        "ColorDodge": "if cb == 0 then 0 else if cs == 1 then 1 else min(1, cb / (1 - cs))",
+        "ColorBurn": "if cb == 1 then 1 else if cs == 0 then 0 else 1 - min(1, (1 - cb) / cs)",
+        "SoftLight": "uses piecewise D(cb) = ((16*cb - 12)*cb + 4)*cb for cb <= 0.25 else sqrt(cb) (PDF 1.5+ / W3C Compositing formula)"
+      },
+      "viewer_relevance": "ColorDodge/ColorBurn edge cases (cb=0, cs=1) prevent divide-by-zero NaN artifacts on white/black backgrounds",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.3.5.2 Standard Separable Blend Modes, Table 136" },
+        { "spec": "ISO-32000-2", "ref": "§11.3.5.2 Standard separable blend modes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.comp.nonSeparableHslLuminosity",
+      "kind": "behavior",
+      "subject": "Non-separable HSL blend modes (Hue, Saturation, Color, Luminosity)",
+      "value": {
+        "Lum_formula": "Lum(C) = 0.30 * R + 0.59 * G + 0.11 * B (exact PDF weights, distinct from Rec. 709)",
+        "Sat_formula": "Sat(C) = max(R, G, B) - min(R, G, B)",
+        "modes": "Hue = SetLum(SetSat(Cs, Sat(Cb)), Lum(Cb)); Saturation = SetLum(SetSat(Cb, Sat(Cs)), Lum(Cb)); Color = SetLum(Cs, Lum(Cb)); Luminosity = SetLum(Cb, Lum(Cs))"
+      },
+      "viewer_relevance": "using Rec. 709 weights instead of 0.30/0.59/0.11 shifts Luminosity and Color blend modes subtly on RGB artwork",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.3.5.3 Standard Non-Separable Blend Modes, Table 137" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.comp.blendingColorSpaceCmykVsRgb",
+      "kind": "behavior",
+      "subject": "Blending colour space (/Group /CS) additive vs subtractive polarity",
+      "value": "separable blend modes are defined in additive space (0 = black, 1 = white); when blending in subtractive DeviceCMYK, ISO 32000 complements each channel (1 - c) before applying B and complements the result back so Multiply still darkens",
+      "viewer_relevance": "forgetting subtractive complementation in CMYK blending spaces turns Multiply into Screen",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.3.4 Blending Colour Space, §11.3.5.2 Table 136" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.comp.shapeVsOpacityAis",
+      "kind": "behavior",
+      "subject": "Alpha-is-shape (/AIS) flag interaction with /CA, /ca, and /SMask",
+      "value": {
+        "AIS_false_default": "/CA, /ca, and /SMask supply OPACITY values (shape f_s = 1.0 inside painted region)",
+        "AIS_true": "/CA, /ca, and /SMask supply SHAPE values (opacity q_s = 1.0); in knockout groups, shape controls how strongly the new object replaces the earlier sibling"
+      },
+      "viewer_relevance": "ignoring /AIS produces wrong alpha blending inside knockout transparency groups",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.3.7.2 Source Shape and Opacity" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.comp.softMaskLuminosityConversion",
+      "kind": "behavior",
+      "subject": "Soft-mask /S /Luminosity channel derivation",
+      "value": "renders the soft-mask Form XObject group /G over initial backdrop /BC (default black [0 ...]), converts the resulting colour to luminance Y (0.30*R + 0.59*G + 0.11*B for DeviceRGB), and applies optional transfer function /TR to obtain the scalar mask alpha",
+      "viewer_relevance": "used by Illustrator and InDesign opacity masks and feathered vector drop shadows",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.5.2 Deriving a Soft Mask from Group Luminosity, §11.6.5.2 Table 144" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.comp.softMaskAlphaExtraction",
+      "kind": "behavior",
+      "subject": "Soft-mask /S /Alpha channel derivation",
+      "value": "renders the soft-mask Form XObject group /G as an isolated group (ignoring /BC backdrop colour), extracts the group's accumulated alpha alpha_g directly, and applies optional /TR",
+      "viewer_relevance": "unlike /Luminosity, /Alpha ignores the RGB brightness of shapes inside /G and uses only their alpha coverage",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.5.1 Deriving a Soft Mask from Group Alpha" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.comp.nonIsolatedBackdropRemoval",
+      "kind": "behavior",
+      "subject": "Non-isolated group (/I false) backdrop removal equation",
+      "value": "a non-isolated group composites its children starting from the enclosing backdrop C_0, then removes C_0's contribution before blending the group result back onto C_0 via C = C_n + (C_n - C_0) * (alpha_0 / alpha_g - alpha_0) so C_0 is not double-counted",
+      "viewer_relevance": "skipping backdrop removal darkens non-isolated transparency groups whenever group alpha is less than 1.0",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.4.3 Basic Composition Computations" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.comp.knockoutGroupSemantics",
+      "kind": "behavior",
+      "subject": "Knockout transparency group (/K true)",
+      "value": "inside a /K true group, each child object composites directly against the group's INITIAL backdrop C_0 (ignoring earlier siblings in the same group), replacing earlier sibling coverage proportional to the new child's shape",
+      "viewer_relevance": "used for translucent overlapping vector strokes, text knockout (/TK true), and map/diagram symbols",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.4.5 Knockout Groups" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.comp.overprintAndTransparency",
+      "kind": "behavior",
+      "subject": "CompatibleOverprint interaction with transparency",
+      "value": "when /OP or /op is true in a transparent document with /BM /Normal on DeviceCMYK, Separation, or DeviceN colourants, ISO 32000 applies CompatibleOverprint so zero-valued colourants (when /OPM = 1) leave backdrop inks untouched instead of knocking them out",
+      "viewer_relevance": "print-accurate viewers enable overprint preview on CMYK/spot-ink PDFs so black text over coloured banners does not halo",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.7.4 Overprinting and Transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.comp.pageTransparencyGroup",
+      "kind": "attributes",
+      "subject": "Page-level transparency group (/Page /Group)",
+      "value": "a page containing transparency may declare /Group << /Type /Group /S /Transparency /CS ... /I ... /K ... >>; when omitted, the page behaves as a non-isolated, non-knockout transparency group over an opaque white page backdrop",
+      "viewer_relevance": "setting /Page /Group /CS /DeviceRGB ensures consistent RGB blending across screen viewers regardless of OutputIntent",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.4.7 Page Group, §11.6.6 Table 147" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.comp.zeroAlphaGuard",
+      "kind": "invariant",
+      "subject": "Zero-alpha division guard in compositing",
+      "value": "whenever alpha_r == 0 (or alpha_g == 0 during backdrop removal), the resulting pixel is fully transparent and C_r must be clamped/zeroed without dividing by zero",
+      "viewer_relevance": "prevents NaN pixels that turn transparent soft-mask regions solid black on GPU/canvas backends",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.3.3 Basic Compositing Formula, §11.4.3 Basic Composition Computations" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

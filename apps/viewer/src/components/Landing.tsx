@@ -7,6 +7,7 @@ import {
 } from 'react';
 import styles from '../App.module.css';
 import type { UseDisplayPreferences } from '../lib/theme';
+import type { LandingFilterType } from '../router';
 import { ThemeSegmented } from './ThemeSegmented';
 
 export const ACADEMIC_SAMPLE_DOCUMENTS = [
@@ -58,6 +59,18 @@ export const ACADEMIC_SAMPLE_DOCUMENTS = [
     path: '/test-documents/lo-slides-cellspan.odp',
   },
   {
+    name: 'PowerPoint Multi-Theme Master Deck — 10 Slides (.pptx)',
+    path: '/test-documents/poi-themes.pptx',
+  },
+  {
+    name: 'PowerPoint Embedded Chart Slide (.pptx)',
+    path: '/test-documents/poi-chart-picture-bg.pptx',
+  },
+  {
+    name: 'LibreOffice Impress Vector Shapes & Tables — 8 Slides (.odp)',
+    path: '/test-documents/lo-shapes-test.odp',
+  },
+  {
     name: 'IETF RFC 9457 — Problem Details for HTTP APIs (.pdf)',
     path: '/test-documents/rfc9457-problem-details.pdf',
   },
@@ -90,6 +103,11 @@ export interface LandingProps {
   readonly loadingLabel: string | null;
   readonly loadingProgress: number | null;
   readonly loadingProgressDetail: string | null;
+  readonly filterType?: LandingFilterType | undefined;
+  readonly searchQuery?: string | undefined;
+  readonly onFilterTypeChange?: ((type: LandingFilterType | undefined) => void) | undefined;
+  readonly onSearchQueryChange?: ((q: string) => void) | undefined;
+  readonly onResetFilters?: (() => void) | undefined;
   readonly onOpenFile: (file: File) => void;
   readonly onOpenRemote: (raw: string) => void;
   readonly display: UseDisplayPreferences;
@@ -97,9 +115,7 @@ export interface LandingProps {
 
 type SampleKind = 'docx' | 'odt' | 'slide' | 'pdf';
 type CollectionId = 'academic' | 'fixtures';
-type FormatFilter = 'all' | SampleKind;
 type CategoryFilter = 'all' | 'documents' | 'pdfs' | 'presentations';
-type LayoutMode = 'list' | 'grid';
 
 interface LibraryEntry {
   readonly name: string;
@@ -115,26 +131,45 @@ const COLLECTIONS: readonly { readonly id: CollectionId; readonly heading: strin
   { id: 'fixtures', heading: 'Quick test fixtures' },
 ];
 
-const FORMAT_CHIPS: readonly { readonly id: FormatFilter; readonly label: string }[] = [
+const FORMAT_CHIPS: readonly {
+  readonly id: LandingFilterType | 'all';
+  readonly label: string;
+}[] = [
   { id: 'all', label: 'All' },
   { id: 'docx', label: 'DOCX' },
   { id: 'odt', label: 'ODT' },
   { id: 'pdf', label: 'PDF' },
-  { id: 'slide', label: 'Slides' },
+  { id: 'slides', label: 'Slides' },
 ];
 
 const CATEGORIES: readonly {
   readonly id: CategoryFilter;
+  readonly filterType: LandingFilterType | undefined;
   readonly label: string;
   readonly kinds: readonly SampleKind[];
 }[] = [
-  { id: 'all', label: 'All files', kinds: ['docx', 'odt', 'pdf', 'slide'] },
-  { id: 'documents', label: 'Documents', kinds: ['docx', 'odt'] },
-  { id: 'pdfs', label: 'PDFs', kinds: ['pdf'] },
-  { id: 'presentations', label: 'Presentations', kinds: ['slide'] },
+  { id: 'all', filterType: undefined, label: 'All files', kinds: ['docx', 'odt', 'pdf', 'slide'] },
+  { id: 'documents', filterType: 'documents', label: 'Documents', kinds: ['docx', 'odt'] },
+  { id: 'pdfs', filterType: 'pdf', label: 'PDFs', kinds: ['pdf'] },
+  { id: 'presentations', filterType: 'slides', label: 'Presentations', kinds: ['slide'] },
 ];
 
-const LAYOUT_STORAGE_KEY = 'odv-landing-layout';
+function kindsForFilterType(filterType: LandingFilterType | undefined): readonly SampleKind[] {
+  switch (filterType) {
+    case 'docx':
+      return ['docx'];
+    case 'odt':
+      return ['odt'];
+    case 'pdf':
+      return ['pdf'];
+    case 'slides':
+      return ['slide'];
+    case 'documents':
+      return ['docx', 'odt'];
+    case undefined:
+      return ['docx', 'odt', 'pdf', 'slide'];
+  }
+}
 
 function sampleKind(path: string): SampleKind {
   if (/\.pdf$/i.test(path)) {
@@ -172,14 +207,6 @@ function matchesQuery(entry: LibraryEntry, query: string): boolean {
   const haystack =
     `${entry.name} ${entry.path} ${entry.ext} ${COLLECTION_LABEL[entry.collection]}`.toLowerCase();
   return tokens.every((token) => haystack.includes(token));
-}
-
-function readStoredLayout(): LayoutMode {
-  try {
-    return window.localStorage.getItem(LAYOUT_STORAGE_KEY) === 'grid' ? 'grid' : 'list';
-  } catch {
-    return 'list';
-  }
 }
 
 function hasFiles(event: DragEvent<HTMLElement>): boolean {
@@ -283,36 +310,6 @@ function SampleRow({ entry, busy, onOpen }: SampleItemProps) {
   );
 }
 
-/** One grid card: a quiet page-sheet thumbnail above the title and format pill. */
-function SampleCard({ entry, busy, onOpen }: SampleItemProps) {
-  return (
-    <button
-      type="button"
-      className={styles.sampleCard}
-      disabled={busy}
-      title={entry.path}
-      onClick={() => onOpen(entry.path)}
-    >
-      <span
-        className={`${styles.sampleThumb} ${entry.kind === 'slide' ? styles.sampleThumbSlide : ''}`}
-        aria-hidden="true"
-      >
-        <span className={styles.sampleSheet}>
-          <span className={styles.sampleSheetLine} />
-          <span className={styles.sampleSheetLine} />
-          <span className={styles.sampleSheetLine} />
-          <span className={`${styles.sampleSheetLine} ${styles.sampleSheetLineShort}`} />
-        </span>
-      </span>
-      <span className={styles.sampleCardFooter}>
-        <FormatIcon kind={entry.kind} size={20} />
-        <span className={styles.sampleCardTitle}>{entry.name}</span>
-        <FormatPill entry={entry} />
-      </span>
-    </button>
-  );
-}
-
 function CategoryIcon({ id }: { readonly id: CategoryFilter }) {
   const common = {
     width: 18,
@@ -365,41 +362,54 @@ export function Landing({
   loadingLabel,
   loadingProgress,
   loadingProgressDetail,
+  filterType,
+  searchQuery,
+  onFilterTypeChange,
+  onSearchQueryChange,
+  onResetFilters,
   onOpenFile,
   onOpenRemote,
   display,
 }: LandingProps) {
   const [dragging, setDragging] = useState(false);
   const [address, setAddress] = useState('');
-  const [query, setQuery] = useState('');
-  const [format, setFormat] = useState<FormatFilter>('all');
-  const [category, setCategory] = useState<CategoryFilter>('all');
-  const [layout, setLayout] = useState<LayoutMode>(readStoredLayout);
+  const [localQuery, setLocalQuery] = useState('');
+  const [localFilterType, setLocalFilterType] = useState<LandingFilterType | undefined>(undefined);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const busy = loadingLabel !== null;
 
-  const categoryKinds = CATEGORIES.find((item) => item.id === category)?.kinds ?? [];
-  const visible = LIBRARY.filter(
-    (entry) =>
-      (format === 'all' || entry.kind === format) &&
-      categoryKinds.includes(entry.kind) &&
-      matchesQuery(entry, query),
-  );
-  const filtersActive = query.trim() !== '' || format !== 'all' || category !== 'all';
+  const activeFilterType = onFilterTypeChange !== undefined ? filterType : localFilterType;
+  const query = onSearchQueryChange !== undefined ? (searchQuery ?? '') : localQuery;
 
-  const resetFilters = () => {
-    setQuery('');
-    setFormat('all');
-    setCategory('all');
+  const setActiveFilterType = (next: LandingFilterType | undefined) => {
+    if (onFilterTypeChange !== undefined) {
+      onFilterTypeChange(next);
+    } else {
+      setLocalFilterType(next);
+    }
   };
 
-  const chooseLayout = (next: LayoutMode) => {
-    setLayout(next);
-    try {
-      window.localStorage.setItem(LAYOUT_STORAGE_KEY, next);
-    } catch {
-      // Storage can be unavailable (private mode); the choice then lasts for this visit only.
+  const setQuery = (next: string) => {
+    if (onSearchQueryChange !== undefined) {
+      onSearchQueryChange(next);
+    } else {
+      setLocalQuery(next);
+    }
+  };
+
+  const allowedKinds = kindsForFilterType(activeFilterType);
+  const visible = LIBRARY.filter(
+    (entry) => allowedKinds.includes(entry.kind) && matchesQuery(entry, query),
+  );
+  const filtersActive = query.trim() !== '' || activeFilterType !== undefined;
+
+  const resetFilters = () => {
+    if (onResetFilters !== undefined) {
+      onResetFilters();
+    } else {
+      setLocalQuery('');
+      setLocalFilterType(undefined);
     }
   };
 
@@ -612,11 +622,8 @@ export function Landing({
                 key={item.id}
                 type="button"
                 className={styles.railNavItem}
-                aria-pressed={category === item.id}
-                onClick={() => {
-                  setCategory(item.id);
-                  setFormat('all');
-                }}
+                aria-pressed={activeFilterType === item.filterType}
+                onClick={() => setActiveFilterType(item.filterType)}
               >
                 <CategoryIcon id={item.id} />
                 <span className={styles.railNavLabel}>{item.label}</span>
@@ -703,58 +710,26 @@ export function Landing({
                 then inspect the structure behind them.
               </p>
             </div>
-            <div className={styles.layoutToggle} role="group" aria-label="Library layout">
-              <button
-                type="button"
-                className={styles.layoutToggleButton}
-                aria-label="List view"
-                aria-pressed={layout === 'list'}
-                onClick={() => chooseLayout('list')}
-              >
-                <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true" focusable="false">
-                  <path
-                    d="M6.5 5h8M6.5 9h8M6.5 13h8M3.5 5h.01M3.5 9h.01M3.5 13h.01"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </button>
-              <button
-                type="button"
-                className={styles.layoutToggleButton}
-                aria-label="Grid view"
-                aria-pressed={layout === 'grid'}
-                onClick={() => chooseLayout('grid')}
-              >
-                <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true" focusable="false">
-                  <rect x="3" y="3" width="4.75" height="4.75" rx="1" stroke="currentColor" strokeWidth="1.6" />
-                  <rect x="10.25" y="3" width="4.75" height="4.75" rx="1" stroke="currentColor" strokeWidth="1.6" />
-                  <rect x="3" y="10.25" width="4.75" height="4.75" rx="1" stroke="currentColor" strokeWidth="1.6" />
-                  <rect x="10.25" y="10.25" width="4.75" height="4.75" rx="1" stroke="currentColor" strokeWidth="1.6" />
-                </svg>
-              </button>
-            </div>
           </div>
 
           <section className={styles.library} aria-labelledby="library-heading">
             <div className={styles.libraryHeading}>
               <h2 id="library-heading">Sample library</h2>
               <div className={styles.formatChips} role="group" aria-label="Filter by format">
-                {FORMAT_CHIPS.map((chip) => (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    className={styles.formatChip}
-                    aria-pressed={format === chip.id && (chip.id !== 'all' || category === 'all')}
-                    onClick={() => {
-                      setFormat(chip.id);
-                      setCategory('all');
-                    }}
-                  >
-                    {chip.label}
-                  </button>
-                ))}
+                {FORMAT_CHIPS.map((chip) => {
+                  const targetType = chip.id === 'all' ? undefined : chip.id;
+                  return (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      className={styles.formatChip}
+                      aria-pressed={activeFilterType === targetType}
+                      onClick={() => setActiveFilterType(targetType)}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
             <p className={`${styles.cardHint} ${styles.libraryHint}`}>
@@ -774,13 +749,11 @@ export function Landing({
               </div>
             ) : (
               <>
-                {layout === 'list' && (
-                  <div className={styles.libraryColumns} aria-hidden="true">
-                    <span>Name</span>
-                    <span>Type</span>
-                    <span className={styles.libraryColumnCollection}>Collection</span>
-                  </div>
-                )}
+                <div className={styles.libraryColumns} aria-hidden="true">
+                  <span>Name</span>
+                  <span>Type</span>
+                  <span className={styles.libraryColumnCollection}>Collection</span>
+                </div>
                 {COLLECTIONS.map((collection) => {
                   const entries = visible.filter((entry) => entry.collection === collection.id);
                   if (entries.length === 0) {
@@ -789,17 +762,10 @@ export function Landing({
                   return (
                     <div key={collection.id} className={styles.libraryGroup}>
                       <h3 className={styles.libraryGroupHeading}>{collection.heading}</h3>
-                      <ul
-                        className={layout === 'grid' ? styles.sampleGrid : styles.sampleList}
-                        aria-label={collection.heading}
-                      >
+                      <ul className={styles.sampleList} aria-label={collection.heading}>
                         {entries.map((entry) => (
                           <li key={entry.path}>
-                            {layout === 'grid' ? (
-                              <SampleCard entry={entry} busy={busy} onOpen={onOpenRemote} />
-                            ) : (
-                              <SampleRow entry={entry} busy={busy} onOpen={onOpenRemote} />
-                            )}
+                            <SampleRow entry={entry} busy={busy} onOpen={onOpenRemote} />
                           </li>
                         ))}
                       </ul>
@@ -809,6 +775,19 @@ export function Landing({
               </>
             )}
           </section>
+
+          <footer className={styles.landingFooter} aria-label="Application information">
+            <span className={styles.landingFooterMeta}>
+              <span>Office Document Viewer</span>
+              <span aria-hidden="true">·</span>
+              <span>Apache-2.0</span>
+            </span>
+            <span className={styles.landingFooterMeta}>
+              <span>DOCX · ODT · PPTX · ODP · PDF</span>
+              <span aria-hidden="true">·</span>
+              <span>100% client-side, zero uploads</span>
+            </span>
+          </footer>
         </section>
       </main>
     </div>

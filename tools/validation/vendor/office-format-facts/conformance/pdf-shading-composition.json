@@ -1,0 +1,13 @@
+{
+  "suite": "pdf-shading-composition",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"union-alpha-500-500-is-750","input":{"ab":500,"as":500},"expected":{"alphaMilli":750}},
+    {"id":"blend-multiply-500-800","input":{"op":"Multiply","cb":500,"cs":800},"expected":{"milli":400}},
+    {"id":"blend-screen-500-800","input":{"op":"Screen","cb":500,"cs":800},"expected":{"milli":900}},
+    {"id":"blend-diff-300-750","input":{"op":"Difference","cb":300,"cs":750},"expected":{"milli":450}},
+    {"id":"pdf-luminosity-1000-500-0","input":{"r":1000,"g":500,"b":0},"expected":{"lumMilli":595}},
+    {"id":"outline-neg3-collapsed","input":{"outlineCount":-3},"expected":{"collapsed":true}},
+    {"id":"page-layout-twopageright-solo-cover","input":{"pageLayout":"TwoPageRight"},"expected":{"soloCover":true}}
+  ]
+}

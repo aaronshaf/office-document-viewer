@@ -1,0 +1,184 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-patterns-gradients-fills",
+  "facts": [
+    {
+      "id": "pdf.grad.axialShadingType2",
+      "kind": "attributes",
+      "subject": "Axial shading (/ShadingType 2)",
+      "value": {
+        "Coords": "required 4-number array [x0 y0 x1 y1] defining the gradient axis endpoints in target coordinate space",
+        "Domain": "optional 2-number array [t0 t1] (default [0.0 1.0])",
+        "Function": "required 1-in, n-out function (or array of n 1-in 1-out functions) mapping t to colour components",
+        "Extend": "optional [extendStart extendEnd] booleans (default [false false]); when true, boundary colours extend infinitely past the endpoints"
+      },
+      "viewer_relevance": "linear gradients on document banners, table headers, and callout boxes compile to ShadingType 2",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.4.5.4 Type 2 (Axial) Shadings, Table 80" },
+        { "spec": "corpus", "ref": "d21-patterns-gradients-fills" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.grad.radialShadingType3",
+      "kind": "attributes",
+      "subject": "Radial shading (/ShadingType 3)",
+      "value": {
+        "Coords": "required 6-number array [x0 y0 r0 x1 y1 r1] defining start and end circles (r0 >= 0, r1 >= 0)",
+        "Domain_Extend": "/Domain [t0 t1] (default [0 1]) and /Extend [extendStart extendEnd] (default [false false])",
+        "overlap_rule": "when circles overlap, larger t values paint over smaller t values along the blended cone"
+      },
+      "viewer_relevance": "radial glows and circular button/badge fills rely on ShadingType 3 circle interpolation",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.4.5.5 Type 3 (Radial) Shadings, Table 81" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.grad.meshShadingTypes4To7",
+      "kind": "attributes",
+      "subject": "Gouraud, Coons, and Tensor-Product mesh shadings (/ShadingType 4..7)",
+      "value": {
+        "types": "4 free-form Gouraud triangle mesh, 5 lattice-form Gouraud mesh, 6 Coons patch mesh, 7 tensor-product patch mesh",
+        "stream_keys": "/BitsPerCoordinate (1..32), /BitsPerComponent (1..16), /BitsPerFlag (2, 4, or 8 for types 4/6/7), /VerticesPerRow (type 5), /Decode [xmin xmax ymin ymax c1min c1max ...]"
+      },
+      "viewer_relevance": "illustrator and vector-art exports use mesh shadings for smooth multi-point colour transitions",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.4.5.6–§8.7.4.5.9 Mesh Shadings, Tables 82–85" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.grad.shOperatorVsPatternType2",
+      "kind": "behavior",
+      "subject": "sh operator vs /PatternType 2 shading pattern",
+      "value": {
+        "sh_operator": "paints the shading directly over the entire current clipping region without modifying the current path; ignores shading /Background",
+        "PatternType_2": "installed via '/Pattern cs /P1 scn' (or CS/SCN for strokes) so any path fill, stroke, or text glyph paints with the shading; honors shading /Background"
+      },
+      "viewer_relevance": "Word/InDesign gradient text and gradient strokes require /PatternType 2, whereas clipped rectangle fills typically use W n + sh",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.4.2 Shading Operator, §8.7.4.3 Shading Patterns" },
+        { "spec": "corpus", "ref": "d21-patterns-gradients-fills" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pattern.tilingTypeAndSteps",
+      "kind": "attributes",
+      "subject": "Tiling pattern /TilingType, /XStep, /YStep, and /BBox",
+      "value": {
+        "TilingType": "1 constant spacing (cell distorted slightly to keep uniform grid), 2 no distortion (spacing adjusted slightly), 3 constant spacing and faster tiling",
+        "XStep_YStep": "required non-zero horizontal and vertical tile spacing; may be smaller than /BBox (overlapping tiles) or larger than /BBox (gaps between tiles)"
+      },
+      "viewer_relevance": "assuming tile spacing equals /BBox width/height breaks sparse dot/hatch backgrounds where /XStep > BBox width",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.3.1 Tiling Patterns, Table 75" },
+        { "spec": "corpus", "ref": "d21-patterns-gradients-fills" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pattern.uncoloredPaintType2",
+      "kind": "behavior",
+      "subject": "Uncolored tiling pattern (/PaintType 2) colour supply",
+      "value": "a /PaintType 2 tiling pattern stream must not execute colour-setting operators; instead the caller selects '[/Pattern /BaseSpace] cs' and passes base colour components plus the pattern name to scn (e.g. '0 0 1 /Hatch scn')",
+      "viewer_relevance": "allows a single hatch/stripe pattern resource to fill multiple chart bars or table cells in different colours",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.3.3 Uncolored Tiling Patterns" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pattern.initialPageCoordinateSpace",
+      "kind": "behavior",
+      "subject": "Pattern /Matrix anchored to initial page coordinate space",
+      "value": "a pattern's /Matrix maps pattern space to the DEFAULT user space of the page (or enclosing Form XObject) when the content stream began — NOT the active CTM at the moment f, S, or Tj is executed",
+      "viewer_relevance": "multiplying pattern /Matrix by the current CTM shifts or stretches patterns inside translated or scaled shapes",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.2 General Properties of Patterns" },
+        { "spec": "corpus", "ref": "d21-patterns-gradients-fills" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.grad.backgroundKeyIgnoredBySh",
+      "kind": "behavior",
+      "subject": "Shading /Background colour key",
+      "value": "optional colour array in the shading's /ColorSpace painted behind the shading geometry ONLY when invoked through a /PatternType 2 pattern; the sh operator MUST ignore /Background",
+      "viewer_relevance": "painting /Background during sh fills outside the gradient domain with an unintended solid colour",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.4.5.1 Shading Dictionaries, Table 78" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.grad.bboxAndAntiAlias",
+      "kind": "attributes",
+      "subject": "Shading /BBox and /AntiAlias",
+      "value": {
+        "BBox": "optional rectangle in target coordinate space clipping the shading output (does not clip /Background)",
+        "AntiAlias": "optional boolean (default false) requesting anti-aliased shading boundaries"
+      },
+      "viewer_relevance": "clipping /Background to /BBox is wrong — /BBox clips only the shading itself",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.4.5.1 Shading Dictionaries, Table 78" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.grad.stitchingFunctionMultiStop",
+      "kind": "attributes",
+      "subject": "Multi-stop gradients via Type 3 Stitching functions",
+      "value": {
+        "FunctionType": 3,
+        "Functions": "array of k sub-functions (typically Type 2 linear segments between adjacent stops)",
+        "Bounds": "array of k - 1 strictly increasing interior stop positions inside /Domain",
+        "Encode": "array of 2 * k numbers mapping each sub-interval linearly into its sub-function's domain"
+      },
+      "viewer_relevance": "CSS/Word/ODF multi-stop gradients compile directly to a single Type 3 stitching function over k Type 2 functions",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.10.4 Type 3 (Stitching) Functions, Table 41" },
+        { "spec": "corpus", "ref": "d21-patterns-gradients-fills" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.grad.exponentialAndSampledFunctions",
+      "kind": "attributes",
+      "subject": "Type 2 Exponential and Type 0 Sampled shading functions",
+      "value": {
+        "Type2_Exponential": "/C0 (default [0.0]), /C1 (default [1.0]), /N exponent: y_j = C0_j + x^N * (C1_j - C0_j)",
+        "Type0_Sampled": "/Size (sample count per input dimension), /BitsPerSample (1, 2, 4, 8, 12, 16, 24, 32), /Order (1 linear default, 3 cubic spline), /Encode, /Decode"
+      },
+      "viewer_relevance": "Type 2 with N=1.0 is the standard linear colour ramp; Type 0 sampled LUTs carry ICC-converted or non-linear colour gradients",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.10.2 Type 0 (Sampled) Functions, §7.10.3 Type 2 (Exponential Interpolation) Functions" },
+        { "spec": "corpus", "ref": "d21-patterns-gradients-fills" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.grad.colorSpaceRestrictions",
+      "kind": "invariant",
+      "subject": "Shading /ColorSpace restrictions",
+      "value": "a shading's /ColorSpace may be any device, CIE-based, Separation, or DeviceN space, but MUST NOT be /Pattern or /Indexed; the /Function output arity must match the number of colour components",
+      "viewer_relevance": "rejecting /Indexed in shadings avoids invalid palette index interpolation",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.4.5.1 Shading Dictionaries, Table 78" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.grad.gradientTextRendering",
+      "kind": "behavior",
+      "subject": "Gradient and pattern-filled text glyphs",
+      "value": "selecting '/Pattern cs /P1 scn' before 'BT ... Tj ET' fills glyphs with a shading or tiling pattern (under Tr 0, 2, 4, 6); alternatively producers set '7 Tr' to clip to glyph outlines and then paint with 'sh'",
+      "viewer_relevance": "WordArt and slide title gradients rely on either /PatternType 2 text fills or 7 Tr text clipping + sh",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.7.4.3 Shading Patterns, §9.3.6 Text Rendering Mode" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

@@ -642,9 +642,9 @@ describe('vendored PDF corpus parity', () => {
   const corpusPdfs = allPdfFiles.filter((f) => !f.startsWith('alloy-'));
   const alloyPdfs = allPdfFiles.filter((f) => f.startsWith('alloy-'));
 
-  it('has 20 d01–d20 corpus PDFs and 8 alloy-pdf-* counterexamples (28 total)', () => {
-    expect(allPdfFiles.length).toBe(28);
-    expect(corpusPdfs.length).toBe(20);
+  it('has 24 d01–d24 corpus PDFs and 8 alloy-pdf-* counterexamples (32 total)', () => {
+    expect(allPdfFiles.length).toBe(32);
+    expect(corpusPdfs.length).toBe(24);
     expect(alloyPdfs.length).toBe(8);
   });
 

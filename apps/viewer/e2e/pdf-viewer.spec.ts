@@ -245,5 +245,57 @@ test.describe('PDF showcase', () => {
       );
       expect(selected.replace(/\s+/g, '')).toContain(expected.replace(/\s+/g, ''));
     });
+
+    test('dragging across lines and past a short line stays smooth without snapping to page end', async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile === true, 'Mouse drag selection test runs on desktop.');
+      await page.goto('/?file=/test-documents/arxiv-2411-12035-dns-parsing.pdf');
+      const stage = page.getByTestId('document-stage');
+      await expect(stage).toHaveAttribute('data-doc-loaded', 'true', { timeout: 45_000 });
+      await stage.locator('#odv-pdf-page-1 .odv-pdf-span').first().waitFor();
+
+      const boxes = await page.evaluate(() => {
+        const spans = Array.from(document.querySelectorAll('#odv-pdf-page-1 .odv-pdf-span'));
+        const first = spans.find((s) =>
+          (s.textContent ?? '').startsWith('The Domain Name System (DNS) plays'),
+        );
+        const shortEnd = spans.find((s) =>
+          (s.textContent ?? '').includes('processing a zone'),
+        );
+        if (!first || !shortEnd) {
+          return null;
+        }
+        first.scrollIntoView({ block: 'center' });
+        const r1 = first.getBoundingClientRect();
+        const r2 = shortEnd.getBoundingClientRect();
+        return {
+          startX: r1.left + 40,
+          startY: r1.top + r1.height * 0.5,
+          gapY: r1.bottom + 3,
+          endX: r2.right + 80,
+          endY: r2.top + r2.height * 0.5,
+        };
+      });
+      expect(boxes).not.toBeNull();
+
+      await page.mouse.move(boxes!.startX, boxes!.startY);
+      await page.mouse.down();
+      // Pass through the inter-line gap first: selection must not jump to the bottom of the page.
+      await page.mouse.move(boxes!.startX + 40, boxes!.gapY);
+      const midLen = await page.evaluate(() => (window.getSelection()?.toString() ?? '').length);
+      expect(midLen).toBeLessThan(200);
+
+      // Drag into empty whitespace to the right of the short final line of paragraph 1.
+      await page.mouse.move(boxes!.endX, boxes!.endY, { steps: 6 });
+      await page.mouse.up();
+
+      const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+      expect(selected).toContain('Domain Name System');
+      expect(selected).toContain('take minutes.');
+      expect(selected).not.toContain('We propose a novel approach');
+      expect(selected).not.toContain('arXiv:2411.12035');
+    });
   });
 });

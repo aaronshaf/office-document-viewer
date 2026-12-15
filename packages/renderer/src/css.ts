@@ -133,6 +133,26 @@ const PDF_RULES = `
   inset: 0;
   z-index: 3;
   overflow: hidden;
+  cursor: text;
+}
+
+.odv-pdf-end-of-content {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: -1;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.odv-pdf-text-layer.odv-pdf-selecting .odv-pdf-end-of-content {
+  top: 0;
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .odv-pdf-rotated-layer {
@@ -143,13 +163,14 @@ const PDF_RULES = `
 
 .odv-pdf-span {
   position: absolute;
+  display: inline-block;
   white-space: pre;
   line-height: 1;
   transform-origin: 0 100%;
   user-select: text;
   -webkit-user-select: text;
-  padding: 0.12em 0.04em;
-  margin: -0.12em -0.04em;
+  padding: 0.2em 0.04em;
+  margin: -0.2em -0.04em;
   cursor: text;
 }
 
@@ -442,6 +463,11 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   ${vars}
 }
 
+/* ECMA-376 Part 1 §17.3.2.38: omitted w:sz across docDefaults/styles defaults to 20 half-points (10pt). */
+.odv-root[data-format='docx'] {
+  font-size: 10pt;
+}
+
 .odv-root *,
 .odv-root *::before,
 .odv-root *::after {
@@ -552,6 +578,17 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   -webkit-user-select: text;
 }
 
+/* ECMA-376 Part 1 §17.3.1.20: w:outlineLvl is structural outline metadata and implies no UA heading size/weight. */
+.odv-root h1.odv-paragraph,
+.odv-root h2.odv-paragraph,
+.odv-root h3.odv-paragraph,
+.odv-root h4.odv-paragraph,
+.odv-root h5.odv-paragraph,
+.odv-root h6.odv-paragraph {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
 .odv-root [data-text-valign='top'] > span { vertical-align: top; }
 .odv-root [data-text-valign='middle'] > span { vertical-align: middle; }
 .odv-root [data-text-valign='bottom'] > span { vertical-align: bottom; }
@@ -620,12 +657,28 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   display: flex;
   align-items: baseline;
   gap: 0.35em;
+  column-gap: 0.35em;
 }
 
 .odv-list-marker {
   flex: 0 0 auto;
+  flex-shrink: 0;
   user-select: none;
   -webkit-user-select: none;
+  color: var(--odv-marker-color, inherit);
+  font-family: var(--odv-marker-font, inherit);
+  font-size: var(--odv-marker-size, inherit);
+  font-weight: var(--odv-marker-weight, inherit);
+  font-style: var(--odv-marker-style, inherit);
+  padding-inline-end: 0.1em;
+}
+
+.odv-list:not(.odv-list-custom) > li::marker {
+  color: var(--odv-marker-color, currentColor);
+  font-family: var(--odv-marker-font, inherit);
+  font-size: var(--odv-marker-size, inherit);
+  font-weight: var(--odv-marker-weight, inherit);
+  font-style: var(--odv-marker-style, inherit);
 }
 
 .odv-list-content {
@@ -948,6 +1001,27 @@ a.odv-fn-backref:not(.odv-fn-marker):focus-visible {
   -webkit-user-select: text;
 }
 
+.odv-slide-el {
+  min-height: 0;
+}
+
+.odv-slide-element > .odv-paragraph,
+.odv-slide-element > ul,
+.odv-slide-element > ol,
+.odv-slide-el > .odv-paragraph,
+.odv-slide-el > ul,
+.odv-slide-el > ol {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.odv-slide-element table.odv-table,
+.odv-slide-el table.odv-table {
+  margin: 0;
+  height: 100%;
+  width: 100%;
+}
+
 .odv-slide-shape {
   pointer-events: none;
   user-select: none;
@@ -1000,12 +1074,28 @@ a.odv-fn-backref:not(.odv-fn-marker):focus-visible {
   margin-bottom: 0;
 }
 
+.odv-drop-cap-frame {
+  float: left;
+  margin: 0 3.5pt 0 0 !important;
+  padding: 0;
+  line-height: 0.78 !important;
+}
+
+.odv-drop-cap-frame > span {
+  position: static !important;
+  vertical-align: top !important;
+}
+
 .odv-drop-cap::first-letter {
   float: left;
   font-size: 3.1em;
   line-height: 0.85;
   padding-right: 0.14em;
   font-weight: 600;
+}
+
+.odv-link {
+  overflow-wrap: anywhere;
 }
 
 .odv-math {

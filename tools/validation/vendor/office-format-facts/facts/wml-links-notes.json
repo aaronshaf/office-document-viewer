@@ -170,6 +170,17 @@
       "value": "viewer resolves external relationship URIs and internal bookmark anchors on hyperlinks, excludes separator notes from numbering, and lays out footnote/endnote bodies outside main body paragraphs",
       "provenance": [{ "spec": "observation", "ref": "viewer-read-path:wml-links-notes" }],
       "confidence": "inferred"
+    },
+    {
+      "id": "wml.footnotes.leadingSpaceAlignment",
+      "kind": "producer-behavior",
+      "subject": ["w:footnote", "w:t/@xml:space", "w:footnoteRef"],
+      "value": "real Word footnotes sometimes indent or align footnote markers using preserved leading space runs (<w:t xml:space=\"preserve\">...</w:t>) strictly before <w:footnoteRef/> rather than <w:ind>; HTML whitespace collapsing snaps those leading spaces to 0pt unless preserved or measured before marker injection",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.31 w:t, §17.11.13 w:footnoteRef" },
+        { "spec": "observation", "ref": "real-world Word footnote alignment via leading preserved space runs before w:footnoteRef" }
+      ],
+      "confidence": "inferred"
     }
   ]
 }

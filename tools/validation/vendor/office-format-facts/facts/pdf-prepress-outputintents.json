@@ -70,19 +70,19 @@
       "kind": "behavior",
       "subject": ["/BG", "/BG2", "/UCR", "/UCR2", "/TR", "/TR2"],
       "value": {
-        "BG": "black generation function from CMYK to K",
-        "UCR": "undercolour removal function that reduces CMY when K is added",
-        "TR": "transfer function applied to each colour component before output",
-        "BG2_UCR2_TR2": "PDF 1.3 forms that allow the default to be selected with the Default name instead of a function",
-        "default": "when TR2 is absent the default transfer is the identity"
+        "BG": "black generation function from RGB->CMYK conversion",
+        "UCR": "undercolour removal function reducing CMY when K is added",
+        "TR": "transfer function applied per colour component before output",
+        "BG2_UCR2_TR2": "accept /Default to restore device defaults and supersede BG/UCR/TR (ISO 32000-2 deprecates /BG, /UCR, /TR, and /TR2)",
+        "default": "when omitted, device defaults (identity for transfer) apply"
       },
       "viewer_relevance": "a viewer that ignores BG and UCR prints different black on the same page, and a TR that inverts a channel inverts the output without any warning",
-      "needs": "confirm the default names accepted by BG2, UCR2 and TR2 in ISO 32000-2 before recording them as values",
       "provenance": [
-        { "spec": "ISO-32000-1", "ref": "§10.3 Black Generation, Undercolour Removal, and Transfer" },
+        { "spec": "ISO-32000-1", "ref": "§10.3.4 Black-Generation and Undercolor-Removal Functions, §10.4 Transfer Functions" },
+        { "spec": "ISO-32000-2", "ref": "§8.4.5 Table 57" },
         { "spec": "corpus", "ref": "d06-colors-transparency" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.prepress.halftoneDictionary",
@@ -104,30 +104,28 @@
       "kind": "attributes",
       "subject": ["ExtGState", "/UseBlackPtComp"],
       "value": {
-        "UseBlackPtComp": "PDF 2.0 setting with values ON, OFF or Default that controls black point compensation during colour conversion",
-        "absent": "treated as Default"
+        "UseBlackPtComp": "PDF 2.0 ExtGState and Image XObject key (/ON, /OFF, or /Default) controlling black point compensation across CIE/ICC colour conversions",
+        "absent": "treated as /Default (processor-chosen default)"
       },
       "viewer_relevance": "a 1.7 viewer ignores the key, so the same page can show different shadow detail in a 2.0 viewer and a 1.7 viewer",
-      "needs": "confirm the Default meaning and whether the key applies only to images or to all colour conversions in ISO 32000-2",
       "provenance": [
-        { "spec": "ISO-32000-2", "ref": "§11.7 Black Point Compensation" },
+        { "spec": "ISO-32000-2", "ref": "§8.6.5.9 Black point compensation" },
         { "spec": "corpus", "ref": "d06-colors-transparency" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.prepress.smoothnessFlatnessStrokeAdjust",
       "kind": "value-space",
       "subject": ["/SM", "/FL", "/SA"],
       "value": {
-        "SM": "smoothness tolerance as a number in device space; a larger value renders curves faster with less precision",
-        "FL": "flatness tolerance in device pixels; a curve is replaced by line segments within this distance",
-        "SA": "boolean stroke adjustment; default false",
-        "location": "ExtGState parameters, except FL which is set through the graphics state"
+        "SM": "smoothness tolerance in [0.0..1.0] controlling shading colour-interpolation error",
+        "FL": "flatness tolerance in [0..100] device pixels (set via i operator or ExtGState /FL) controlling cubic curve chord error",
+        "SA": "boolean automatic stroke adjustment (ExtGState /SA, default false)"
       },
       "viewer_relevance": "a large FL turns smooth curves into visible polygons on fine print, and SA changes whether thin strokes land on pixel edges, so both affect printed sharpness",
       "provenance": [
-        { "spec": "ISO-32000-1", "ref": "§10.6 Smoothness and Flatness" },
+        { "spec": "ISO-32000-1", "ref": "§10.6.2 Flatness Tolerance, §10.6.3 Smoothness Tolerance, §10.6.5 Automatic Stroke Adjustment" },
         { "spec": "corpus", "ref": "d10-tagged-structure" }
       ],
       "confidence": "spec-stated"
@@ -137,50 +135,50 @@
       "kind": "content-model",
       "subject": ["/SeparationInfo", "page dictionary"],
       "value": {
-        "location": "entry of a page dictionary used by prepress tooling to describe the separations on the page",
-        "keys": "member keys of the separation dictionary to be confirmed"
+        "location": "optional entry on a /Page dictionary describing pre-separated colour plates",
+        "keys": {
+          "Pages": "required array of page indirect references belonging to the same separated page set",
+          "DeviceColorant": "required name or string identifying the colourant plate",
+          "ColorSpace": "optional Separation or DeviceN colour space dictionary"
+        }
       },
       "viewer_relevance": "a viewer does not draw from this entry; preflight tools use it to list the separations a page expects",
-      "needs": "pin the exact keys of the separation information dictionary from the page-level clause before writing any conformance vector",
       "provenance": [
-        { "spec": "ISO-32000-1", "ref": "§14.11.4 Separation Information" },
+        { "spec": "ISO-32000-1", "ref": "§14.11.4 Separation Information, Table 367" },
         { "spec": "corpus", "ref": "d10-tagged-structure" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.prepress.printerMarkAndTrapNetAnnotations",
       "kind": "content-model",
       "subject": ["/Subtype /PrinterMark", "/Subtype /TrapNet"],
       "value": {
-        "PrinterMark": "annotation drawn as a printer's mark, such as crop or registration marks; MarkStyle names the style",
-        "TrapNet": "annotation that holds the trap network for the page; it is not drawn in normal viewing",
-        "use": "both annotation subtypes are placed on the page so that a printing workflow can find them without re-deriving the marks"
+        "PrinterMark": "prepress crop/registration mark annotation (/MN mark name, /AP /N) placed outside /TrimBox",
+        "TrapNet": "trapping network annotation (at most one per page, last in /Annots); ISO 32000-1 specifies /TrapNet is used for press trapping and hidden in normal viewing"
       },
-      "viewer_relevance": "a viewer that shows a TrapNet annotation as a visible shape draws the trap network over the page, so viewers should hide TrapNet annotations in normal display",
-      "needs": "confirm whether TrapNet is hidden by the NoView flag or by annotation type alone before writing a viewer rule",
+      "viewer_relevance": "interactive screen viewers omit TrapNet annotations and clip PrinterMark annotations outside /TrimBox when previewing trimmed pages",
       "provenance": [
-        { "spec": "ISO-32000-1", "ref": "§12.5.6 Annotation Types" },
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.20 Printer's Mark Annotations, §12.5.6.21 Trap Network Annotations" },
         { "spec": "corpus", "ref": "d10-tagged-structure" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.prepress.dPartRoot",
       "kind": "content-model",
       "subject": ["/DPartRoot", "document parts"],
       "value": {
-        "location": "entry in the document catalog pointing at the root of a tree of document parts",
-        "nodes": "each node groups page ranges and carries its own metadata; the tree can nest",
-        "use": "lets a file that bundles several printable parts address each part without splitting the file"
+        "location": "PDF 2.0 catalog /DPartRoot dictionary (/Type /DPartRoot, /DPartRootNode, optional /NodeNameList)",
+        "nodes": "each /DPart node carries /Parent, either /DParts (child nodes) or /Start + /End page object references, and optional /DPM metadata dictionary",
+        "use": "lets variable-data print jobs (PDF/VT, PDF 2.0) address logical records/recipients without splitting the file"
       },
-      "viewer_relevance": "a viewer that ignores DPartRoot still opens the file, but a print tool that splits by part reads the wrong page ranges",
-      "needs": "pull the node keys and the page-range encoding from the document parts clause of ISO 32000-2 before stating them",
+      "viewer_relevance": "a viewer that ignores DPartRoot still opens the file, while print/VDP tools use /Start and /End to split records",
       "provenance": [
-        { "spec": "ISO-32000-2", "ref": "§14.13 Document Parts" },
+        { "spec": "ISO-32000-2", "ref": "§14.12 Document parts, Tables 390–392" },
         { "spec": "corpus", "ref": "d10-tagged-structure" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.prepress.trimBleedArtBoxDefaults",

@@ -37,18 +37,25 @@ function parseTcBorders(tcPr: XmlElement | undefined, theme: Theme | undefined, 
   };
 }
 
-function parseMargins(tcPr: XmlElement | undefined): BoxSpacingPt | undefined {
-  if (tcPr === undefined) return undefined;
-  const pick = (name: string): number | undefined => {
-    const v = parseIntAttr(tcPr, name, NS.a);
-    return v !== undefined ? emuToPt(v) : undefined;
+/** ECMA-376 §21.1.3.17 default cell margins: 91440 EMU (7.2pt) left/right, 45720 EMU (3.6pt) top/bottom. */
+const DEFAULT_CELL_MARGINS_PT: BoxSpacingPt = { left: 7.2, right: 7.2, top: 3.6, bottom: 3.6 };
+
+function parseMargins(tcPr: XmlElement | undefined): BoxSpacingPt {
+  const pick = (name: string, fallback: number): number => {
+    const v = parseIntAttr(tcPr, name, null) ?? parseIntAttr(tcPr, name, NS.a);
+    return v !== undefined ? emuToPt(v) : fallback;
   };
-  const top = pick('marT');
-  const right = pick('marR');
-  const bottom = pick('marB');
-  const left = pick('marL');
-  if (top === undefined && right === undefined && bottom === undefined && left === undefined) return undefined;
-  return { top: top ?? 0, right: right ?? 0, bottom: bottom ?? 0, left: left ?? 0 };
+  return {
+    top: pick('marT', DEFAULT_CELL_MARGINS_PT.top),
+    right: pick('marR', DEFAULT_CELL_MARGINS_PT.right),
+    bottom: pick('marB', DEFAULT_CELL_MARGINS_PT.bottom),
+    left: pick('marL', DEFAULT_CELL_MARGINS_PT.left),
+  };
+}
+
+function parseCellAnchor(tcPr: XmlElement | undefined): TableCell['verticalAlign'] {
+  const v = getAttr(tcPr, null, 'anchor') ?? getAttr(tcPr, NS.a, 'anchor');
+  return v === 't' ? 'top' : v === 'ctr' ? 'middle' : v === 'b' ? 'bottom' : undefined;
 }
 
 function isAttrTrue(el: XmlElement | undefined, name: string): boolean {
@@ -90,11 +97,17 @@ export function parseDrawingTable(tbl: XmlElement, theme: Theme | undefined, tex
     }
   }
 
-  const rowBuilders: Array<{ isHeader: boolean; cells: CellBuilder[] }> = [];
+  const rowBuilders: Array<{ isHeader: boolean; heightPt?: number; cells: CellBuilder[] }> = [];
   let maxCols = gridWidths.length;
 
   for (const tr of childElements(tbl, NS.a, 'tr')) {
-    const row: { isHeader: boolean; cells: CellBuilder[] } = { isHeader: false, cells: [] };
+    // `a:tr/@h` (EMU): the minimum row height; content may grow the row.
+    const h = parseIntAttr(tr, 'h', null) ?? parseIntAttr(tr, 'h', NS.a);
+    const row: { isHeader: boolean; heightPt?: number; cells: CellBuilder[] } = {
+      isHeader: false,
+      ...(h !== undefined && h > 0 ? { heightPt: emuToPt(h) } : {}),
+      cells: [],
+    };
     rowBuilders.push(row);
     let col = 0;
 
@@ -111,13 +124,15 @@ export function parseDrawingTable(tbl: XmlElement, theme: Theme | undefined, tex
       const fill = parseSolidFill(tcPr, theme, textCtx.colorMap);
       const borders = parseTcBorders(tcPr, theme, textCtx.colorMap);
       const margins = parseMargins(tcPr);
+      const verticalAlign = parseCellAnchor(tcPr);
       const cell: MutableCell = {
         colSpan: gridSpan,
         rowSpan: rowSpanAttr,
         blocks,
         ...(fill !== undefined ? { backgroundColor: fill } : {}),
         ...(borders !== undefined ? { borders } : {}),
-        ...(margins !== undefined ? { paddingPt: margins } : {}),
+        paddingPt: margins,
+        ...(verticalAlign !== undefined ? { verticalAlign } : {}),
       };
       const builder: CellBuilder = { cell, gridStart: col };
       row.cells.push(builder);
@@ -129,6 +144,7 @@ export function parseDrawingTable(tbl: XmlElement, theme: Theme | undefined, tex
   const rows: TableRow[] = rowBuilders.map((rb) => ({
     isHeader: rb.isHeader,
     cantSplit: false,
+    ...(rb.heightPt !== undefined ? { heightPt: rb.heightPt, heightRule: 'atLeast' as const } : {}),
     cells: rb.cells.map((b) => ({ ...b.cell })),
   }));
 

@@ -60,14 +60,14 @@
       "id": "pdf.doc.treeKeyOrdering",
       "kind": "behavior",
       "subject": ["Limits", "sorted keys"],
-      "value": "keys inside a name or number tree are sorted in ascending order across the whole tree; each child's Limits bounds the keys in its own subtree, and a lookup for a key outside a child's bounds skips that child",
-      "viewer_relevance": "a viewer that ignores ordering can still read small trees, but it misses entries in large trees built by writers that split the tree across several nodes",
-      "needs": "check whether ISO 32000-2 relaxes the sort rule for name tree keys written in UTF-8",
+      "value": "keys inside a name tree are sorted strictly by raw unsigned byte value (never locale collation, even in PDF 2.0), and number tree keys by numeric integer order; each node's Limits [min max] bounds its subtree",
+      "viewer_relevance": "a viewer that ignores raw-byte ordering misses entries in multi-node name trees split across intermediate nodes",
       "provenance": [
-        { "spec": "ISO-32000-1", "ref": "§7.9.6 Name Trees" },
+        { "spec": "ISO-32000-1", "ref": "§7.9.6 Name Trees, §7.9.7 Number Trees" },
+        { "spec": "ISO-32000-2", "ref": "§7.9.6 Name trees" },
         { "spec": "corpus", "ref": "d08-annotations-navigation" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.doc.pdfDateSyntax",
@@ -124,16 +124,15 @@
       "subject": ["/AFRelationship", "/AF"],
       "value": {
         "names": ["Source", "Data", "Alternative", "Supplement", "EncryptedPayload", "FormData", "Schema", "Unspecified"],
-        "AF_array": "PDF 2.0 catalog, page, annotation and structure element entries may hold an /AF array of file specifications associated with that object",
-        "default": "Unspecified"
+        "AF_array": "PDF 2.0 catalog, page, annotation, graphics object, and structure element entries may hold an /AF array of file specifications associated with that object",
+        "default": "Unspecified (when /AFRelationship is omitted)"
       },
-      "viewer_relevance": "a reader that gathers associated files for an invoice or an accessible alternative uses the relationship name to decide what each attachment is for, and Unspecified is the safe fallback",
-      "needs": "confirm the default when /AFRelationship is absent in the associated files clause of ISO 32000-2",
+      "viewer_relevance": "a reader that gathers associated files for an invoice or an accessible alternative uses the relationship name to decide what each attachment is for, and Unspecified is the normative fallback",
       "provenance": [
-        { "spec": "ISO-32000-2", "ref": "§14.13 Associated Files" },
+        { "spec": "ISO-32000-2", "ref": "§14.13 Associated files, Table 44" },
         { "spec": "corpus", "ref": "d08-annotations-navigation" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.doc.embeddedFileStream",
@@ -176,15 +175,14 @@
       "value": {
         "location": "catalog /Metadata entry referencing a stream",
         "stream": "/Type /Metadata and /Subtype /XML; the stream is XML and is usually stored uncompressed so tools can rewrite it in place",
-        "precedence": "when the XMP packet and the Info dictionary disagree, the XMP packet is the value a 2.0-aware reader should show"
+        "precedence": "ISO 32000-2 deprecates trailer /Info (except /CreationDate and /ModDate) and makes the catalog XMP /Metadata stream authoritative when both exist"
       },
-      "viewer_relevance": "a file edited by a tool that updates only Info leaves XMP stale; readers that prefer XMP then show the old title",
-      "needs": "confirm the precedence rule for Info against XMP in the metadata clause of ISO 32000-2 before stating it as required",
+      "viewer_relevance": "a file edited by a tool that updates only Info leaves XMP stale; PDF 2.0 readers prefer XMP",
       "provenance": [
         { "spec": "ISO-32000-1", "ref": "§14.3.2 Metadata Streams" },
-        { "spec": "ISO-32000-2", "ref": "§14.3.2 Metadata Streams" }
+        { "spec": "ISO-32000-2", "ref": "§14.3.2 Metadata streams, §14.3.3 Document information dictionary" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.doc.viewerPreferencesKeys",

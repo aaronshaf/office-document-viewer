@@ -1,0 +1,152 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-complex-scripts-cjk",
+  "facts": [
+    {
+      "id": "pdf.script.preshapedGlyphModel",
+      "kind": "behavior",
+      "subject": "Pre-shaped glyph model (no runtime OpenType GSUB/GPOS)",
+      "value": "PDF viewers do NOT execute OpenType GSUB/GPOS shaping tables at render time; producers shape Arabic, Devanagari, Thai, and Latin ligatures before writing the PDF, emitting final glyph IDs via CIDFont /CIDToGIDMap and supplying logical Unicode via /ToUnicode or /ActualText",
+      "viewer_relevance": "running a runtime text shaper on already-shaped PDF glyphs double-shapes ligatures and breaks layout",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.7.4 CIDFonts, §9.10.2 Mapping Character Codes to Unicode Values" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.script.combiningMarksZeroWidth",
+      "kind": "behavior",
+      "subject": "Combining diacritics and zero-width marks",
+      "value": "combining accents, vowel marks, and Hebrew niqqud are positioned either as zero-advance glyphs (w0 = 0) with pre-offset bearings or via negative TJ kerning shifts following the base glyph",
+      "viewer_relevance": "text extractors must preserve combining mark codepoints immediately after their base character without inserting spurious spaces",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.4.3 Text-Showing Operators, §9.4.4 Text Space Details" },
+        { "spec": "corpus", "ref": "d19-typography-metrics" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.script.arabicKashidaAndForms",
+      "kind": "behavior",
+      "subject": "Arabic Kashida justification and presentation forms",
+      "value": "Arabic PDFs frequently encode contextual glyph forms (Unicode Presentation Forms-A/B U+FB50..U+FEFF) and stretch words with Tatweel/Kashida (U+0640); search engines normalize presentation forms via NFKC and optionally strip Kashida for matching",
+      "viewer_relevance": "searching for standard Arabic words fails unless presentation forms are normalized to base Arabic (U+0600..U+06FF)",
+      "provenance": [
+        { "spec": "observation", "ref": "pdf.js text extraction and Unicode NFKC normalization for Arabic PDFs" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.script.verticalCjkOriginShift",
+      "kind": "behavior",
+      "subject": "Vertical CJK (WMode 1) glyph origin shift (/DW2, /W2)",
+      "value": "when a Type 0 CMap specifies /WMode 1, each glyph's horizontal origin is shifted to its vertical origin (vx = w0 / 2, vy = 880 by default from /DW2 [880 -1000] or per-CID /W2) and the text matrix advances vertically by w1y (default -1000 em units)",
+      "viewer_relevance": "omitting the (vx, vy) origin translation shifts vertical Japanese/Chinese columns half an em to the right",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.7.4.3 Glyph Metrics in CIDFonts" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.script.tateChuYokoAndVerticalPunct",
+      "kind": "behavior",
+      "subject": "Tate-chu-yoko and vertical punctuation in CJK PDFs",
+      "value": "vertical Japanese documents render upright punctuation via pre-selected vertical CIDs (vert feature baked in) and horizontal-in-vertical 2-digit numbers (tate-chu-yoko) by switching to a horizontal WMode 0 font or rotating Tm inside the vertical column",
+      "viewer_relevance": "text-layer selection must handle mixed WMode 0 horizontal runs embedded inside WMode 1 vertical columns",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.7.5.2 Predefined CMaps, §9.4.2 Text-Positioning Operators" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.script.cjkFullWidthVsHalfWidth",
+      "kind": "behavior",
+      "subject": "CJK full-width (1000 em) vs half-width (500 em) metrics",
+      "value": "CIDFont /DW defaults to 1000 (full-width square CJK ideographs), while /W overrides half-width kana, digits, and Latin characters (typically 500 or proportional widths)",
+      "viewer_relevance": "failing to apply /DW 1000 when /DW is omitted collapses unmentioned ideographs to zero width",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.7.4.3 Glyph Metrics in CIDFonts, Table 117" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.script.trueTypeAndCffSubsetQuirks",
+      "kind": "behavior",
+      "subject": "Embedded TrueType and CFF (/CIDFontType0C) subset quirks",
+      "value": "subsetted TrueType fonts may omit cmap tables entirely (relying strictly on /CIDToGIDMap) and remap glyphs to compact sequential GIDs starting at 1 while keeping .notdef at GID 0; CFF CIDFonts may use FDSelect sub-dictionaries for per-glyph hinting",
+      "viewer_relevance": "browsers require a synthetic cmap table when loading cmap-less TrueType subsets via @font-face",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.7.4.2 Glyph Selection in CIDFonts, §9.9 Embedded Font Programs" },
+        { "spec": "observation", "ref": "pdf.js core/fonts.js synthetic cmap synthesis for subset TrueType" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.script.toUnicodeSurrogatePairs",
+      "kind": "value-space",
+      "subject": "/ToUnicode UTF-16BE surrogate pairs for non-BMP characters",
+      "value": "characters above U+FFFF (emoji, mathematical alphanumeric symbols, CJK Extension B/C/D) are encoded in /ToUnicode CMaps as 4-byte (8-hex-digit) UTF-16BE surrogate pairs (high 0xD800..0xDBFF + low 0xDC00..0xDFFF)",
+      "viewer_relevance": "truncating /ToUnicode hex strings to 2 bytes corrupts supplementary-plane math symbols and CJK ideographs",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.10.3 ToUnicode CMaps" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.script.bfrangeLastByteCarryRule",
+      "kind": "behavior",
+      "subject": "beginbfrange last-byte increment rule",
+      "value": "in 'srcCodeLo srcCodeHi dstString' within beginbfrange, incrementing across the range increments ONLY the final byte (or final UTF-16BE code unit) without carrying into higher bytes, so a single range cannot span across a 0xXXFF -> 0x(XX+1)00 boundary",
+      "viewer_relevance": "carrying into the high byte mis-maps entries in malformed or boundary-spanning ToUnicode ranges",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.10.3 ToUnicode CMaps" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.script.actualTextForIndicReordering",
+      "kind": "behavior",
+      "subject": "/ActualText for Indic vowel reordering and complex ligatures",
+      "value": "when visual glyph order diverges from logical Unicode order (such as Devanagari left-side 'i' matra or conjunct ligatures), producers wrap the run in '/Span << /ActualText (logical) >> BDC ... EMC' so copy/paste and search yield exact logical Unicode",
+      "viewer_relevance": "without /ActualText, extracting raw glyph Unicode order scrambles Indic vowel signs",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.9.4 Replacement Text" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.script.variableAndMultipleMasterFonts",
+      "kind": "behavior",
+      "subject": "Multiple-Master (/MMType1) and OpenType Variable Fonts",
+      "value": "ISO 32000-1/2 defines /MMType1 (rare legacy PostScript Multiple Master) and does not mandate runtime OpenType fvar/gvar variable-axis interpolation; modern producers instantiate static font subsets for each weight/width used in the document",
+      "viewer_relevance": "viewers treat variable-font PDFs as standard static TrueType/CFF subsets unless a non-embedded system variable font is matched via /FontWeight and /FontStretch",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.2.3 Multiple Master Fonts" },
+        { "spec": "ISO-32000-2", "ref": "§9.6.2.3 Multiple master fonts" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.script.colorEmojiCompilation",
+      "kind": "behavior",
+      "subject": "Color emoji representation in PDF documents",
+      "value": "because ISO 32000-2 does not mandate OpenType COLR/CPAL/CBDT/SVG colour-font tables, producers compile color emoji into /Type3 colour fonts (d0 CharProcs containing vector paths or embedded PNG/JPEG XObjects) or inline images paired with /ActualText",
+      "viewer_relevance": "supporting Type 3 d0 CharProcs with nested XObjects and /ActualText enables both visual emoji rendering and emoji copy/paste",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.5 Type 3 Fonts, §14.9.4 Replacement Text" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.script.cjkFallbackSelection",
+      "kind": "behavior",
+      "subject": "Non-embedded CJK CIDFont fallback via /CIDSystemInfo and /Flags",
+      "value": "when a CJK CIDFont is not embedded, viewers pick a substitute font family from /CIDSystemInfo /Ordering (GB1 Simplified Chinese, CNS1 Traditional Chinese, Japan1 Japanese, Korea1 Korean) combined with /FontDescriptor /Flags bit 2 (Serif -> Song/Mincho/Batang vs sans -> Hei/Gothic/Dotum)",
+      "viewer_relevance": "renders legacy Asian government and financial PDFs that omit multi-megabyte CJK font embeds",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.7.3 CIDSystemInfo Dictionaries, §9.8.2 Font Descriptor Flags" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

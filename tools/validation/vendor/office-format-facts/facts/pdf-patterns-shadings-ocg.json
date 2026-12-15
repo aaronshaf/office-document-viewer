@@ -200,30 +200,30 @@
       "kind": "behavior",
       "subject": ["/OCMD", "/OCGs", "/P", "/VE"],
       "value": {
-        "P": {"AllOn": "default; visible when every member is on", "AnyOn": "visible when at least one member is on", "AnyOff": "visible when at least one member is off", "AllOff": "visible when every member is off"},
-        "VE": "expression array using And, Or and Not over group references; when present it overrides P",
-        "OCGs": "one group or an array of groups"
+        "P": {"AnyOn": "default; visible when at least one member is on", "AllOn": "visible when every member is on", "AnyOff": "visible when at least one member is off", "AllOff": "visible when every member is off"},
+        "VE": "visibility expression array using /And, /Or, and /Not over OCG references; when present, /VE normatively overrides /OCGs and /P",
+        "OCGs": "a single OCG dictionary or an array of OCG dictionaries"
       },
-      "viewer_relevance": "a membership dictionary with an empty OCGs array has no defined state, and a viewer that evaluates VE with a missing group must treat the group as absent rather than guess",
-      "needs": "pin the behaviour of an OCMD whose VE and P disagree in the ISO 32000-2 clause before writing a conformance vector",
+      "viewer_relevance": "when /VE is present it takes precedence over /P and /OCGs; an /OCMD whose /OCGs is empty or contains only missing/null references has no effect on visibility",
       "provenance": [
-        { "spec": "ISO-32000-1", "ref": "§8.11.2.2 Optional Content Membership Dictionaries" },
+        { "spec": "ISO-32000-1", "ref": "§8.11.2.2 Optional Content Membership Dictionaries, Table 97" },
+        { "spec": "ISO-32000-2", "ref": "§8.11.2.2 Optional content membership dictionaries, Table 98" },
         { "spec": "corpus", "ref": "d06-colors-transparency" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.ocg.bdcMarkedContent",
       "kind": "behavior",
       "subject": ["BDC", "/OC", "Properties resource"],
-      "value": "a BDC operator with tag OC names an optional content group or membership dictionary either inline or through the /Properties resource; content inside the marked sequence is painted only when the referenced group is visible in the current configuration",
-      "viewer_relevance": "hidden content must not paint; whether it still advances text position is the risk point, so a viewer that skips the whole marked block may desync later text",
-      "needs": "confirm whether text inside a hidden optional content block still advances the text position in the marked content clause before recording it as required",
+      "value": "a BDC operator with tag /OC names an OCG or OCMD through the /Properties resource (or inline); when the referenced optional content is OFF, painting operations inside the marked sequence are suppressed, while graphics state and text state operators (including CTM, font, and text-matrix updates) still execute normally",
+      "viewer_relevance": "skipping the entire marked block instead of suppressing only painting desynchronizes subsequent CTM, graphics state, and text positioning outside the block",
       "provenance": [
-        { "spec": "ISO-32000-1", "ref": "§14.6 Marked Content" },
+        { "spec": "ISO-32000-1", "ref": "§8.11.3.2 Optional Content in Content Streams, §14.6 Marked Content" },
+        { "spec": "ISO-32000-2", "ref": "§8.11.3.2 Optional content in content streams" },
         { "spec": "corpus", "ref": "d06-colors-transparency" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     }
   ]
 }

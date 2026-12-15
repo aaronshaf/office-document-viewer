@@ -15,12 +15,14 @@ import { join } from 'node:path';
 import { REPO_ROOT, UPSTREAM_MANIFEST_PATH, VENDOR_DIR, type UpstreamManifest } from './syncFacts.js';
 
 export type FactVerificationKind = 'conformance-vector' | 'spec-clause' | 'unit-test' | 'safe-ignore';
+export type FactImplementationStatus = 'implemented' | 'partial' | 'unimplemented';
 
 export interface FactCoverageEntry {
   readonly factSet: string; // e.g. 'dml-charts.json'
   readonly ownerFiles: readonly string[]; // repo-relative paths that MUST exist on disk
   readonly verificationKind: FactVerificationKind;
   readonly verifiedBy: readonly string[]; // repo-relative test/spec/conformance paths that MUST exist on disk
+  readonly implementationStatus?: FactImplementationStatus;
   readonly notes?: string;
 }
 
@@ -70,15 +72,21 @@ const OOXML = `${CORE}/formats/ooxml`;
 const PDF_OWNERS = [`${CORE}/formats/pdf/specHelpers.ts`, 'tools/validation/src/facts/viewerOracle.ts'] as const;
 
 // ---------------------------------------------------------------------------
-// Per-fact-set defaults (all 85 vendored sets)
+// Per-fact-set defaults (all 97 vendored sets)
 // ---------------------------------------------------------------------------
 
 /** Default coverage: Lean conformance vectors for `suite` (via ODV's ViewerOracle) + owner modules. */
-function vectors(suite: string, owners: readonly string[], notes?: string): FactCoverageSpec {
+function vectors(
+  suite: string,
+  owners: readonly string[],
+  notes?: string,
+  implementationStatus?: FactImplementationStatus,
+): FactCoverageSpec {
   return {
     ownerFiles: owners,
     verificationKind: 'conformance-vector',
     verifiedBy: [`${CONF}/${suite}.json`, T_CONFORMANCE],
+    ...(implementationStatus ? { implementationStatus } : {}),
     ...(notes ? { notes } : {}),
   };
 }
@@ -107,6 +115,18 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
   'odf-paragraph-layout.json': vectors('paragraph-layout', [`${ODF}/styles.ts`]),
   'odf-presentation-comments-shows.json': vectors('presentation-comments-shows', [`${ODF}/odp.ts`]),
   'odf-presentation-layout-text-hf.json': vectors('presentation-text-layout', [`${ODF}/odp.ts`]),
+  'odf-presentation-masters-anim-views.json': vectors(
+    'presentation-masters-anim',
+    [`${ODF}/odp.ts`, `${ODF}/styles.ts`, 'tools/validation/src/facts/viewerOracle.ts'],
+    'Master bg/visibility flags & static cascade supported; SMIL motion/anim/sound/view-guides are skipped in the static read-only viewer.',
+    'partial',
+  ),
+  'odf-presentation-media-tables-effects.json': vectors(
+    'presentation-visuals-media',
+    [`${ODF}/odp.ts`, `${ODF}/styles.ts`, 'tools/validation/src/facts/viewerOracle.ts'],
+    'Basic shapes, fills, tables, and text layout supported; 3D scenes, Fontwork text-path, glue points, and media playback are partial/unimplemented.',
+    'partial',
+  ),
   'odf-presentation-slides.json': vectors('presentation-slides', [`${ODF}/odp.ts`]),
   'odf-presentation-transitions.json': vectors('presentation-transitions', [`${ODF}/odp.ts`]),
   'odf-revisions-comments.json': vectors('revisions-comments', [`${ODF}/odt.ts`]),
@@ -122,7 +142,25 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
   'pdf-actions-transitions-measure.json': vectors('pdf-interactive-structure', PDF_OWNERS),
   'pdf-annotation-subtypes.json': vectors('pdf-crypto-filters', PDF_OWNERS),
   'pdf-annotations-navigation.json': vectors('pdf-interactive-structure', PDF_OWNERS),
+  'pdf-color-management-spaces.json': vectors(
+    'pdf-color-producers',
+    [`${CORE}/formats/pdf/colors.ts`, ...PDF_OWNERS],
+    'Device*/Cal*/Indexed/Separation/DeviceN/ICCBased component approximations implemented in colors.ts; true ICC LUTs, CIE Lab transform, and PDF 2.0 BPC unimplemented.',
+    'partial',
+  ),
   'pdf-colors-transparency.json': vectors('pdf-graphics-ctm', PDF_OWNERS),
+  'pdf-complex-scripts-cjk.json': vectors(
+    'pdf-fonts-security',
+    [`${CORE}/formats/pdf/fonts.ts`, `${CORE}/formats/pdf/textBlocks.ts`, ...PDF_OWNERS],
+    'ToUnicode CMap & pre-shaped glyph extraction implemented; vertical CJK writing mode, tate-chu-yoko, bfrange carry edge cases, and COLR/CPAL emoji partial/unimplemented.',
+    'partial',
+  ),
+  'pdf-compositing-blending-math.json': vectors(
+    'pdf-shading-composition',
+    [`${CORE}/formats/pdf/contentStream.ts`, ...PDF_OWNERS],
+    'Blend mode validation & SMask helpers implemented in specHelpers.ts; full backdrop compositing, SMask rendering, knockout groups, and overprint simulation unimplemented.',
+    'partial',
+  ),
   'pdf-document-formatting-bridge.json': vectors('pdf-doc-formatting', PDF_OWNERS),
   'pdf-document-metadata-files.json': vectors('pdf-syntax-xref', PDF_OWNERS),
   'pdf-encryption-cryptography.json': vectors('pdf-crypto-filters', PDF_OWNERS),
@@ -135,9 +173,33 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
   'pdf-multimedia-portfolios-profiles.json': vectors('pdf-interactive-structure', PDF_OWNERS),
   'pdf-page-geometry-viewport.json': vectors('pdf-doc-formatting', PDF_OWNERS),
   'pdf-pages-boxes.json': vectors('pdf-pages-boxes', PDF_OWNERS),
+  'pdf-pagination-imposition.json': vectors(
+    'pdf-shading-composition',
+    [`${CORE}/formats/pdf/index.ts`, `${CORE}/formats/pdf/interactive.ts`, ...PDF_OWNERS],
+    'Mixed page sizes/boxes and outlines implemented; PageLayout spread UI, ViewerPreferences, PageLabels number tree, and thumbnail streams partial/unimplemented.',
+    'partial',
+  ),
   'pdf-paths-extgstate.json': vectors('pdf-paths-extgstate', PDF_OWNERS),
+  'pdf-patterns-gradients-fills.json': vectors(
+    'pdf-shading-composition',
+    [`${CORE}/formats/pdf/contentStream.ts`, ...PDF_OWNERS],
+    'Shading/function spec validation and graceful PDF_PATTERN_UNSUPPORTED / PDF_SHADING_UNSUPPORTED diagnostics implemented; gradient & tiling rendering unimplemented.',
+    'partial',
+  ),
   'pdf-patterns-shadings-ocg.json': vectors('pdf-patterns-ocg-sig', PDF_OWNERS),
   'pdf-prepress-outputintents.json': vectors('pdf-graphics-ctm', PDF_OWNERS),
+  'pdf-producer-formatting-quirks.json': vectors(
+    'pdf-color-producers',
+    [`${CORE}/formats/pdf/contentStream.ts`, `${CORE}/formats/pdf/textBlocks.ts`, ...PDF_OWNERS],
+    'TJ regime classification, Rotate/CTM orientation, and Symbolic font flags handled; double-strike fake bold dedup and header/footer XObject suppression partial.',
+    'partial',
+  ),
+  'pdf-semantic-structure-reflow.json': vectors(
+    'pdf-color-producers',
+    [`${CORE}/formats/pdf/interactive.ts`, `${CORE}/formats/pdf/textBlocks.ts`, ...PDF_OWNERS],
+    'StructTreeRoot heading detection implemented; PDF 2.0 RoleMapNS, FENote, Artifact types, and semantic table row groups partial/unimplemented.',
+    'partial',
+  ),
   'pdf-signatures-dss.json': vectors('pdf-patterns-ocg-sig', PDF_OWNERS),
   'pdf-streams-filters-images.json': vectors('pdf-graphics-ctm', PDF_OWNERS),
   'pdf-syntax-xref.json': vectors('pdf-syntax-xref', PDF_OWNERS),
@@ -147,8 +209,26 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
   'pdf-text-operators.json': vectors('pdf-fonts-security', PDF_OWNERS),
   'pdf-type3-encodings-cmaps.json': vectors('pdf-fonts-security', PDF_OWNERS),
   'pdf-typography-metrics.json': vectors('pdf-doc-formatting', PDF_OWNERS),
+  'pdf-vector-precision-layout.json': vectors(
+    'pdf-color-producers',
+    [`${CORE}/formats/pdf/contentStream.ts`, ...PDF_OWNERS],
+    'CTM composition, Bezier shorthands, fill/stroke paint order, and dash state implemented; flatness/smoothness tolerance and exact clip intersection partial.',
+    'partial',
+  ),
   'pml-comments-shows.json': vectors('presentation-comments-shows', [`${OOXML}/presentationShows.ts`]),
   'pml-layout-text-hf.json': vectors('presentation-text-layout', [`${PPTX}/text.ts`, `${PPTX}/masters.ts`]),
+  'pml-masters-view-ink.json': vectors(
+    'presentation-masters-anim',
+    [`${PPTX}/index.ts`, `${PPTX}/masters.ts`, 'tools/validation/src/facts/viewerOracle.ts'],
+    'Master/layout bg & showMasterSp cascade, notes, and safe action filtering implemented; InkML, viewProps guides, and runtime timeline animations unimplemented.',
+    'partial',
+  ),
+  'pml-media-smartart-effects.json': vectors(
+    'presentation-visuals-media',
+    [`${PPTX}/shapes.ts`, `${PPTX}/table.ts`, `${PPTX}/text.ts`, `${PPTX}/index.ts`, 'tools/validation/src/facts/viewerOracle.ts'],
+    'Crop, shape style refs, bodyPr insets/anchor, tables, and hanging bullets implemented; 3D scenes, WordArt warp, Morph transitions, and media playback partial/unimplemented.',
+    'partial',
+  ),
   'pml-slides-placeholders.json': vectors('presentation-slides', [`${PPTX}/index.ts`, `${PPTX}/masters.ts`]),
   'pml-transitions-timing.json': vectors('presentation-transitions', [`${PPTX}/index.ts`]),
   'style-resolution.json': vectors('style-resolution', [`${DOCX}/styles.ts`, `${ODF}/styles.ts`]),
@@ -557,6 +637,21 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
     [`${OOXML}/fonts.ts`, `${DOCX}/run.ts`, `${DOCX}/styles.ts`],
     [T_CONFORMANCE, T_SPEC, T_R31_OOXML],
   ),
+  // --- Rounds #43–#49 empirical viewer findings ---
+  'pdf.layout.tjAdjustmentRegimes': {
+    ownerFiles: [`${CORE}/formats/pdf/specHelpers.ts`, `${CORE}/formats/pdf/contentStream.ts`, 'tools/validation/src/facts/viewerOracle.ts'],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/pdf-doc-formatting.json`, T_CONFORMANCE],
+    implementationStatus: 'implemented',
+    notes: 'classifyTjAdjustment implemented in specHelpers.ts, used in contentStream.ts, and verified by 4 Lean tj-regime-* vectors.',
+  },
+  'wml.footnotes.leadingSpaceAlignment': {
+    ownerFiles: [`${DOCX}/index.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/links-notes.json`, T_CONFORMANCE, T_SPEC],
+    implementationStatus: 'implemented',
+    notes: 'measurePreMarkerLeadingSpaces / stripPreMarkerInlines / applyPreMarkerAlignment implemented in docx/index.ts.',
+  },
 };
 
 // ---------------------------------------------------------------------------

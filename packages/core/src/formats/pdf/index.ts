@@ -470,7 +470,12 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
   }
   const fonts: FontDescriptor[] = [...byFamily].map(([name, alts]) => {
     const altNames = [...alts].filter((a) => a !== name);
-    return { name, ...(altNames.length > 0 ? { altNames } : {}), ...(/courier|mono/i.test(name) ? { pitch: 'fixed' as const } : {}) };
+    const metrics = [...alts].map((a) => shared.fonts.get(a)?.metrics).find((m) => m === 'mono') ?? shared.fonts.get([...alts][0] as string)?.metrics;
+    const generic: Pick<FontDescriptor, 'pitch' | 'genericFamily'> =
+      metrics === 'mono' ? { pitch: 'fixed', genericFamily: 'monospace' }
+      : metrics === 'serif' ? { genericFamily: 'serif' }
+      : { genericFamily: 'sans-serif' };
+    return { name, ...(altNames.length > 0 ? { altNames } : {}), ...generic };
   });
 
   // Signatures.

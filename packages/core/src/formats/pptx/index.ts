@@ -27,6 +27,7 @@ import type {
 import { ScriptDetector } from '../../text/scripts.js';
 import { NS } from '../../xml/namespaces.js';
 import { childElements, findDescendant, firstChild, getAttr, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
+import { parseChartPartDetailed } from '../docx/chart.js';
 import { detectImageMime } from '../docx/drawing.js';
 import type { ParseOptions } from '../docx/index.js';
 import { isHeaderFooterEnabled, isSlideHidden } from '../ooxml/formControls.js';
@@ -82,6 +83,7 @@ import {
   parseLevelStyles,
   parseTextBody,
   textBodyHasContent,
+  textBoxLayout,
   type LevelStyles,
   type TextParseContext,
 } from './text.js';
@@ -362,7 +364,7 @@ function parseShape(
       ...xfrm,
       zIndex: zIndex + 1,
       ...(slideJumpIndex !== undefined ? { slideJumpIndex } : {}),
-      content: { type: 'text', blocks },
+      content: { type: 'text', blocks, ...textBoxLayout(txBody) },
     });
   }
 
@@ -539,15 +541,38 @@ function parseGraphicFrame(
   };
   const xfrm = applyGroupToXfrm(rawXfrm, group);
   const tbl = findDescendant(frame, NS.a, 'tbl');
-  if (tbl === undefined) return undefined;
-  const textCtx = textCtxOf(ctx);
-  const table = parseDrawingTable(tbl, ctx.theme, textCtx);
-  return {
-    id: shapeId(frame, ctx),
-    ...xfrm,
-    zIndex,
-    content: { type: 'table', table },
-  };
+  if (tbl !== undefined) {
+    const textCtx = textCtxOf(ctx);
+    const table = parseDrawingTable(tbl, ctx.theme, textCtx);
+    return {
+      id: shapeId(frame, ctx),
+      ...xfrm,
+      zIndex,
+      content: { type: 'table', table },
+    };
+  }
+  const chartRef = findDescendant(frame, NS.c, 'chart');
+  if (chartRef !== undefined) {
+    const rid = getAttr(chartRef, NS.r, 'id');
+    const rel = rid === undefined ? undefined : ctx.rels.byId.get(rid);
+    if (rel?.partPath !== undefined && rel.targetMode !== 'External' && hasPart(ctx.archive, rel.partPath)) {
+      const xml = getPartText(ctx.archive, rel.partPath);
+      const parsed = parseChartPartDetailed(xml, ctx.theme, {
+        partPath: rel.partPath,
+        ...(xfrm.widthPt > 0 ? { widthPt: xfrm.widthPt } : {}),
+        ...(xfrm.heightPt > 0 ? { heightPt: xfrm.heightPt } : {}),
+      });
+      if (parsed !== undefined) {
+        return {
+          id: shapeId(frame, ctx),
+          ...xfrm,
+          zIndex,
+          content: { type: 'chart', chart: parsed.node },
+        };
+      }
+    }
+  }
+  return undefined;
 }
 
 function walkSpTree(

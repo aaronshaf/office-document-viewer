@@ -1,0 +1,185 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-color-management-spaces",
+  "facts": [
+    {
+      "id": "pdf.cspace.calGrayAndCalRgb",
+      "kind": "attributes",
+      "subject": "/CalGray and /CalRGB CIE-based colour spaces",
+      "value": {
+        "CalGray": "/WhitePoint [Xw 1.0 Zw] (required), /BlackPoint [Xb Yb Zb] (default [0 0 0]), /Gamma (default 1.0)",
+        "CalRGB": "/WhitePoint (required), /BlackPoint (default [0 0 0]), /Gamma [gR gG gB] (default [1 1 1]), /Matrix 9-number CIE XYZ transform (default identity)"
+      },
+      "viewer_relevance": "calibrated document colours convert through CIE XYZ to the display profile (typically sRGB) for consistent cross-device appearance",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.5.2 CalGray Colour Spaces, §8.6.5.3 CalRGB Colour Spaces, Tables 63–64" },
+        { "spec": "corpus", "ref": "d23-color-management-spaces" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cspace.labSpace",
+      "kind": "attributes",
+      "subject": "/Lab CIE L*a*b* colour space",
+      "value": {
+        "WhitePoint": "required [Xw 1.0 Zw]",
+        "BlackPoint": "optional [Xb Yb Zb] (default [0 0 0])",
+        "Range": "optional [amin amax bmin bmax] (default [-100 100 -100 100]); L* is always [0 100]"
+      },
+      "viewer_relevance": "device-independent Lab colours are common in spot-colour alternates and print-profiled vector graphics",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.5.4 Lab Colour Spaces, Table 65" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cspace.iccBasedAndAlternate",
+      "kind": "attributes",
+      "subject": "/ICCBased colour space and /Alternate fallback",
+      "value": {
+        "N": "required component count: 1 (gray), 3 (RGB/Lab), or 4 (CMYK)",
+        "Alternate": "optional fallback colour space used if the ICC profile version is unsupported; defaults to DeviceGray/DeviceRGB/DeviceCMYK for N=1/3/4",
+        "Range": "optional 2*N range array (default [0.0 1.0 ...])",
+        "pdf20_icc": "ISO 32000-2 supports ICC v4.3 (ISO 15076-1)"
+      },
+      "viewer_relevance": "corrupt or unsupported ICC streams must fall back cleanly to /Alternate (or Device* by /N) rather than aborting page render",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.5.5 ICCBased Colour Spaces, Table 66" },
+        { "spec": "ISO-32000-2", "ref": "§8.6.5.5 ICCBased colour spaces" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cspace.defaultColorSpaceRemapping",
+      "kind": "behavior",
+      "subject": "Resource /DefaultGray, /DefaultRGB, /DefaultCMYK remapping",
+      "value": "when a page or Form XObject /Resources /ColorSpace dictionary defines /DefaultGray, /DefaultRGB, or /DefaultCMYK, any device operator (g/G, rg/RG, k/K) or direct /Device* image space is transparently remapped to that calibrated colour space",
+      "viewer_relevance": "allows PDF/A and colour-managed documents to calibrate plain rg/k operators without rewriting the content stream",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.5.6 Default Colour Spaces" },
+        { "spec": "corpus", "ref": "d23-color-management-spaces" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cspace.separationAllAndNone",
+      "kind": "behavior",
+      "subject": "/Separation spot colour and special names /All and /None",
+      "value": {
+        "syntax": "[/Separation name alternateSpace tintTransform]",
+        "All": "/All applies the tint value to every available output colourant (used for prepress registration marks)",
+        "None": "/None produces no visible output on any channel (used for die-cut/non-printing annotations)",
+        "tint_range": "0.0 = lightest (no ink), 1.0 = darkest (full ink)"
+      },
+      "viewer_relevance": "screen viewers evaluate tintTransform into alternateSpace for spot inks, paint black for /All, and skip painting for /None",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.6.4 Separation Colour Spaces" },
+        { "spec": "corpus", "ref": "d23-color-management-spaces" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cspace.deviceNAndNChannel",
+      "kind": "attributes",
+      "subject": "/DeviceN multi-ink and /NChannel colour spaces",
+      "value": {
+        "syntax": "[/DeviceN [names...] alternateSpace tintTransform (attributesDict)]",
+        "attributes": "/Subtype (/DeviceN or /NChannel), /Colorants dictionary mapping spot names to /Separation spaces, /Process dictionary (/ColorSpace + /Components)"
+      },
+      "viewer_relevance": "duotone photographs and Pantone-over-CMYK brochures rely on /DeviceN tintTransform for accurate RGB preview",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.6.5 DeviceN Colour Spaces, Tables 71–72" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cspace.indexedPaletteLookup",
+      "kind": "attributes",
+      "subject": "/Indexed palette colour space",
+      "value": {
+        "syntax": "[/Indexed base hival lookup]",
+        "hival": "integer in [0..255] giving maximum palette index",
+        "lookup": "byte string or stream of (hival + 1) * baseComponents bytes (out-of-range indices clamp to [0..hival])",
+        "restriction": "base space MUST NOT be /Indexed or /Pattern"
+      },
+      "viewer_relevance": "palette PNGs and diagrams embed compact 8-bit /Indexed images whose lookup bytes map into DeviceRGB or ICCBased",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.6.3 Indexed Colour Spaces" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cspace.operatorFamiliesAndReset",
+      "kind": "behavior",
+      "subject": "Colour operators (G/g, RG/rg, K/k, CS/cs, SC/sc, SCN/scn)",
+      "value": {
+        "case_convention": "uppercase operators (G, RG, K, CS, SC, SCN) set STROKING colour; lowercase (g, rg, k, cs, sc, scn) set NON-STROKING (fill/text) colour",
+        "reset_rule": "CS/cs resets the current colour to the colour space's initial default (0.0 for Device/Cal/Indexed, 1.0 for Separation/DeviceN)"
+      },
+      "viewer_relevance": "failing to reset the active colour when cs switches spaces leaks stale RGB components into a newly selected Gray or Separation space",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.8 Colour Operators, Table 74" },
+        { "spec": "corpus", "ref": "d23-color-management-spaces" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cspace.initialPageColorDefaults",
+      "kind": "default",
+      "subject": "Initial page colour space and colour value",
+      "value": "at the start of every page content stream, both stroking and non-stroking colour spaces default to /DeviceGray and both colour values default to 0.0 (black)",
+      "viewer_relevance": "documents that emit text without an explicit g/rg operator expect solid black text",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.1 Graphics State Details, Table 52" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cspace.renderingIntents",
+      "kind": "value-space",
+      "subject": "Colour rendering intents (ri / ExtGState /RI / Image /Intent)",
+      "value": ["AbsoluteColorimetric", "RelativeColorimetric (default)", "Saturation", "Perceptual"],
+      "viewer_relevance": "controls out-of-gamut colour mapping when converting ICCBased or Lab document artwork to display RGB",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.5.8 Rendering Intents, Table 70" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cspace.blackPointCompensationPdf20",
+      "kind": "attributes",
+      "subject": "Black Point Compensation (/UseBlackPtComp, PDF 2.0)",
+      "value": "ExtGState and Image dictionary key /UseBlackPtComp accepts /ON, /OFF, or /Default (default); when /ON, CIE/ICC conversions map the source black point to the destination black point to preserve shadow detail",
+      "viewer_relevance": "prevents dark photographs and shaded callout boxes from crushing to flat black on mismatched profiles",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§8.6.5.9 Black point compensation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cspace.cmykToRgbFallbackFormula",
+      "kind": "behavior",
+      "subject": "DeviceCMYK to DeviceRGB naive conversion vs ICC profile",
+      "value": {
+        "spec_fallback": "R = 1 - min(1, C + K), G = 1 - min(1, M + K), B = 1 - min(1, Y + K)",
+        "icc_preferred": "real viewers prefer an ICC CMYK profile (from /OutputIntents or a default SWOP/FOGRA profile) because the naive formula produces overly saturated neon cyan/magenta/yellow"
+      },
+      "viewer_relevance": "using an ICC CMYK-to-sRGB transform makes print brochures look accurate on screen instead of garish",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§10.3.5 Conversion from DeviceCMYK to DeviceRGB" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cspace.outputIntentBlendingFallbackPdf20",
+      "kind": "behavior",
+      "subject": "PDF 2.0 /OutputIntents blending-space fallback",
+      "value": "in ISO 32000-2, when a page containing transparency omits /Page /Group /CS, the viewer uses the /DestOutputProfile of the document (or page) /OutputIntents entry as the page blending colour space",
+      "viewer_relevance": "aligns transparent print PDFs (PDF/X-4, PDF/X-6) between screen preview and press RIP output",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§11.4.7 Page group, §14.11.5 Output intents" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

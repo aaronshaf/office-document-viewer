@@ -122,6 +122,25 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
           switch (el.content.type) {
             case 'text':
               inner = renderBlocks(el.content.blocks, ctx);
+              Object.assign(pos, {
+                display: 'flex',
+                'flex-direction': 'column',
+                'box-sizing': 'border-box',
+              });
+              if (el.content.verticalAlign === 'middle') {
+                Object.assign(pos, { 'justify-content': 'center' });
+              } else if (el.content.verticalAlign === 'bottom') {
+                Object.assign(pos, { 'justify-content': 'flex-end' });
+              } else {
+                Object.assign(pos, { 'justify-content': 'flex-start' });
+              }
+              if (el.content.insetsPt !== undefined) {
+                const ins = el.content.insetsPt;
+                Object.assign(pos, {
+                  padding: `${pt(ins.top)} ${pt(ins.right)} ${pt(ins.bottom)} ${pt(ins.left)}`,
+                });
+              }
+              extraClass = ' odv-slide-el';
               break;
             case 'image':
               inner = renderInlineNode(el.content.image, ctx);

@@ -1,14 +1,14 @@
 import type { RelationshipSet } from '../../archive/opc.js';
 import type { DiagnosticCollector } from '../../diagnostics.js';
 import { resolveDmlEffectiveLinePct } from '../../ir/lineHeight.js';
-import type { BlockNode, InlineNode, ParagraphBlock, ParagraphStyle, RunStyle, TextAlignment } from '../../ir/types.js';
+import type { BlockNode, BoxSpacingPt, InlineNode, ParagraphBlock, ParagraphStyle, RunStyle, TextAlignment } from '../../ir/types.js';
 import { sanitizeHref } from '../../security/sanitize.js';
 import { NS } from '../../xml/namespaces.js';
 import { childElements, getAttr, textContent, type XmlElement } from '../../xml/parser.js';
 import { parseToggleAttr } from '../ooxml/units.js';
 import { clampAutofitFontScale, clampPresentationOutlineLevel } from '../ooxml/formControls.js';
 import { emuToPt } from '../ooxml/units.js';
-import { parseSolidFill, type ColorMap } from './shapes.js';
+import { parseColorChild, parseSolidFill, type ColorMap } from './shapes.js';
 import type { Theme } from '../ooxml/theme.js';
 
 export interface TextParseContext {
@@ -25,10 +25,18 @@ export interface TextParseContext {
   readonly slidePartToNumber?: ReadonlyMap<string, number> | undefined;
 }
 
+/** Bullet appearance overrides: `a:buClr`, `a:buFont/@typeface`, `a:buSzPct/@val` (thousandths of a percent), `a:buSzPts/@val` (hundredths of a pt). */
+export interface BulletMarker {
+  readonly color?: string;
+  readonly fontFamily?: string;
+  readonly sizePctThousandths?: number;
+  readonly sizePts?: number;
+}
+
 export type BulletSpec =
   | { readonly kind: 'none' }
-  | { readonly kind: 'char'; readonly char: string }
-  | { readonly kind: 'auto'; readonly autoType?: string; readonly startAt?: number };
+  | { readonly kind: 'char'; readonly char: string; readonly marker?: BulletMarker }
+  | { readonly kind: 'auto'; readonly autoType?: string; readonly startAt?: number; readonly marker?: BulletMarker };
 
 /** Text defaults for one list level (`a:lvlNpPr`): run defaults (`a:defRPr`), alignment and bullet. */
 export interface LevelStyle {
@@ -44,6 +52,10 @@ export interface LevelStyle {
   readonly spcAfter?: DmlSpacing;
   /** `a:pPr/@fontAlgn`. */
   readonly fontAlgn?: NonNullable<ParagraphStyle['textVerticalAlign']>;
+  /** `a:pPr/@marL` (EMU → pt): left margin of the paragraph text. */
+  readonly marLPt?: number;
+  /** `a:pPr/@indent` (EMU → pt): first-line indent, negative for a hanging bullet. */
+  readonly indentPt?: number;
 }
 
 export type DmlSpacing = { readonly pts: number } | { readonly pctThousandths: number };
@@ -160,17 +172,32 @@ export function formatAutoNum(type: string, n: number): string {
   }
 }
 
-function bulletOf(pPr: XmlElement | undefined): BulletSpec | undefined {
+function bulletMarkerOf(pPr: XmlElement, ctx: TextParseContext): BulletMarker | undefined {
+  const out: { -readonly [K in keyof BulletMarker]: BulletMarker[K] } = {};
+  const color = parseColorChild(childElements(pPr, NS.a, 'buClr')[0], ctx.theme, ctx.colorMap);
+  if (color !== undefined) out.color = color;
+  const face = getAttr(childElements(pPr, NS.a, 'buFont')[0], null, 'typeface');
+  if (face !== undefined && face !== '') out.fontFamily = face;
+  const pct = Number(getAttr(childElements(pPr, NS.a, 'buSzPct')[0], null, 'val'));
+  if (Number.isFinite(pct) && pct > 0) out.sizePctThousandths = pct;
+  const pts = Number(getAttr(childElements(pPr, NS.a, 'buSzPts')[0], null, 'val'));
+  if (Number.isFinite(pts) && pts > 0) out.sizePts = pts / 100;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function bulletOf(pPr: XmlElement | undefined, ctx: TextParseContext): BulletSpec | undefined {
   if (pPr === undefined) return undefined;
   if (childElements(pPr, NS.a, 'buNone')[0] !== undefined) return { kind: 'none' };
+  const marker = bulletMarkerOf(pPr, ctx);
+  const withMarker = marker !== undefined ? { marker } : {};
   const buChar = childElements(pPr, NS.a, 'buChar')[0];
-  if (buChar !== undefined) return { kind: 'char', char: getAttr(buChar, null, 'char') ?? '•' };
+  if (buChar !== undefined) return { kind: 'char', char: getAttr(buChar, null, 'char') ?? '•', ...withMarker };
   const buAuto = childElements(pPr, NS.a, 'buAutoNum')[0];
   if (buAuto !== undefined) {
     const autoType = getAttr(buAuto, null, 'type') ?? 'arabicPeriod';
     const startRaw = Number(getAttr(buAuto, null, 'startAt'));
     const startAt = Number.isFinite(startRaw) ? Math.max(1, Math.trunc(startRaw)) : 1;
-    return { kind: 'auto', autoType, startAt };
+    return { kind: 'auto', autoType, startAt, ...withMarker };
   }
   return undefined;
 }
@@ -226,13 +253,17 @@ function layoutOf(pPr: XmlElement | undefined): ParaLayout {
   if (after !== undefined) out.spcAfter = after;
   const fontAlgn = fontAlgnOf(getAttr(pPr, null, 'fontAlgn'));
   if (fontAlgn !== undefined) out.fontAlgn = fontAlgn;
+  const marL = Number(getAttr(pPr, null, 'marL'));
+  if (getAttr(pPr, null, 'marL') !== undefined && Number.isFinite(marL)) out.marLPt = emuToPt(marL);
+  const indent = Number(getAttr(pPr, null, 'indent'));
+  if (getAttr(pPr, null, 'indent') !== undefined && Number.isFinite(indent)) out.indentPt = emuToPt(indent);
   return out;
 }
 
 function levelStyleOf(pPr: XmlElement, ctx: TextParseContext): LevelStyle {
   const defRPr = childElements(pPr, NS.a, 'defRPr')[0];
   const alignment = alignmentOf(getAttr(pPr, null, 'algn'));
-  const bullet = bulletOf(pPr);
+  const bullet = bulletOf(pPr, ctx);
   return {
     run: parseRunProps(defRPr, ctx),
     ...(alignment !== undefined ? { alignment } : {}),
@@ -254,6 +285,8 @@ function mergeLevel(a: LevelStyle | undefined, b: LevelStyle | undefined): Level
   const spcBefore = b.spcBefore ?? a.spcBefore;
   const spcAfter = b.spcAfter ?? a.spcAfter;
   const fontAlgn = b.fontAlgn ?? a.fontAlgn;
+  const marLPt = b.marLPt ?? a.marLPt;
+  const indentPt = b.indentPt ?? a.indentPt;
   return {
     run: { ...a.run, ...b.run },
     ...(alignment !== undefined ? { alignment } : {}),
@@ -263,6 +296,8 @@ function mergeLevel(a: LevelStyle | undefined, b: LevelStyle | undefined): Level
     ...(spcBefore !== undefined ? { spcBefore } : {}),
     ...(spcAfter !== undefined ? { spcAfter } : {}),
     ...(fontAlgn !== undefined ? { fontAlgn } : {}),
+    ...(marLPt !== undefined ? { marLPt } : {}),
+    ...(indentPt !== undefined ? { indentPt } : {}),
   };
 }
 
@@ -422,6 +457,25 @@ export function parseBodyPr(bodyPr: XmlElement | undefined): BodyPrInfo {
 
 const DEFAULT_PPT_FONT_PT = 18;
 
+/** Vertical anchor and internal insets of a text box (`a:bodyPr`) as IR fields; insets default per ECMA-376 §21.1.2.1.1 (7.2pt L/R, 3.6pt T/B). */
+export function textBoxLayout(txBody: XmlElement | undefined): {
+  readonly verticalAlign?: 'top' | 'middle' | 'bottom';
+  readonly insetsPt: BoxSpacingPt;
+} {
+  const info = parseBodyPr(txBody === undefined ? undefined : childElements(txBody, NS.a, 'bodyPr')[0]);
+  const verticalAlign = info.anchor === 't' ? 'top' : info.anchor === 'ctr' ? 'middle' : info.anchor === 'b' ? 'bottom' : undefined;
+  return {
+    ...(verticalAlign !== undefined ? { verticalAlign } : {}),
+    insetsPt: { left: info.insetLeftPt, right: info.insetRightPt, top: info.insetTopPt, bottom: info.insetBottomPt },
+  };
+}
+
+/** The first explicit run font size (or level default), `undefined` when none is declared. */
+function hasExplicitFontPt(children: readonly InlineNode[], fallback: number | undefined): number | undefined {
+  for (const c of children) if (c.kind === 'text' && c.style.fontSizePt !== undefined) return c.style.fontSizePt;
+  return fallback;
+}
+
 function dominantFontPt(children: readonly InlineNode[], fallback: number | undefined): number {
   for (const c of children) if (c.kind === 'text' && c.style.fontSizePt !== undefined) return c.style.fontSizePt;
   return fallback ?? DEFAULT_PPT_FONT_PT;
@@ -455,7 +509,23 @@ function dmlParagraphStyle(
   if (after !== undefined) style.spaceAfterPt = toPt(after);
   const algn = pLayout.fontAlgn ?? ls?.fontAlgn;
   if (algn !== undefined) style.textVerticalAlign = algn;
+  const marL = pLayout.marLPt ?? ls?.marLPt;
+  if (marL !== undefined && marL !== 0) style.indentLeftPt = marL;
+  const indent = pLayout.indentPt ?? ls?.indentPt;
+  if (indent !== undefined && indent !== 0) style.firstLineIndentPt = indent;
   return style;
+}
+
+function markerStyleOf(marker: BulletMarker | undefined, runFontPt: number | undefined): RunStyle | undefined {
+  if (marker === undefined) return undefined;
+  const style: { -readonly [K in keyof RunStyle]: RunStyle[K] } = {};
+  if (marker.color !== undefined) style.color = marker.color;
+  if (marker.fontFamily !== undefined) style.fontFamily = marker.fontFamily;
+  if (marker.sizePts !== undefined) style.fontSizePt = marker.sizePts;
+  else if (marker.sizePctThousandths !== undefined && runFontPt !== undefined) {
+    style.fontSizePt = Math.round((runFontPt * marker.sizePctThousandths) / 1000) / 100;
+  }
+  return Object.keys(style).length > 0 ? style : undefined;
 }
 
 function listMeta(
@@ -463,17 +533,23 @@ function listMeta(
   level: number,
   inherited: BulletSpec | undefined,
   counters: Map<number, { type: string; n: number }>,
+  ctx: TextParseContext,
+  runFontPt: number | undefined,
 ): ParagraphBlock['list'] | undefined {
-  const bullet = bulletOf(pPr) ?? inherited;
+  const own = bulletOf(pPr, ctx);
+  const bullet = own ?? inherited;
   if (bullet === undefined || bullet.kind === 'none') return undefined;
-  if (bullet.kind === 'char') return { listId: 'ppt-bullets', level, ordered: false, markerText: bullet.char };
+  // Marker overrides (`a:buClr`/`a:buFont`/`a:buSz*`) cascade independently of the bullet character.
+  const markerStyle = markerStyleOf(own !== undefined && own.kind !== 'none' && own.marker !== undefined ? own.marker : bullet.marker, runFontPt);
+  const styled = markerStyle !== undefined ? { markerStyle } : {};
+  if (bullet.kind === 'char') return { listId: 'ppt-bullets', level, ordered: false, markerText: bullet.char, ...styled };
   const type = bullet.autoType ?? 'arabicPeriod';
   const startAt = bullet.startAt ?? 1;
   const state = counters.get(level) ?? { type, n: startAt - 1 };
   if (state.type !== type) state.type = type;
   state.n += 1;
   counters.set(level, state);
-  return { listId: 'ppt-bullets', level, ordered: true, markerText: formatAutoNum(type, state.n) };
+  return { listId: 'ppt-bullets', level, ordered: true, markerText: formatAutoNum(type, state.n), ...styled };
 }
 
 /**
@@ -498,7 +574,7 @@ export function parseTextBody(
     const children = parseRunsInParagraph(p, ctx, ls?.run, bodyPrInfo.fontScaleFactor);
     if (children.length === 0 && textContent(p).trim() === '') continue;
     const alignment = alignmentOf(getAttr(pPr, null, 'algn')) ?? ls?.alignment;
-    const list = listMeta(pPr, level, ls?.bullet, autoCounters);
+    const list = listMeta(pPr, level, ls?.bullet, autoCounters, ctx, hasExplicitFontPt(children, ls?.run.fontSizePt));
     const para: ParagraphBlock = {
       kind: 'paragraph',
       style: dmlParagraphStyle(ls, layoutOf(pPr), alignment, bodyPrInfo, children),

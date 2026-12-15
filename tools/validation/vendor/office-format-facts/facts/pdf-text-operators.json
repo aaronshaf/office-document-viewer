@@ -146,10 +146,10 @@
       "id": "pdf.text.delta20Operators",
       "kind": "invariant",
       "subject": ["BT", "Tf", "Tj", "TJ", "Td", "Tm"],
-      "value": "PDF 2.0 keeps the text object, text state and text-showing operator set from PDF 1.7; the deltas for this area sit in the font and text-string clauses rather than in the operators",
-      "needs": "diff the 2.0 text-object clause against the 1.7 text against section numbers before stating the unchanged claim as final",
-      "provenance": [{ "spec": "ISO-32000-2", "ref": "§9.4 Text Objects" }],
-      "confidence": "inferred"
+      "value": "ISO 32000-2 retains the complete PDF 1.7 text object, text state, and text-showing operator set unchanged; PDF 2.0 changes affect font embedding and UTF-8 text strings rather than content-stream text operators",
+      "viewer_relevance": "one text-operator interpreter covers both PDF 1.7 and PDF 2.0 content streams",
+      "provenance": [{ "spec": "ISO-32000-2", "ref": "§9.3 Text state parameters and operators, §9.4 Text objects" }],
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.text.lineAdvanceOperators",

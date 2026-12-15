@@ -57,12 +57,17 @@ const styleKey = (s: PdfTextSpan): string => `${s.fontFamily ?? ''}|${s.fontSize
 function lineRuns(line: Line): Array<{ span: PdfTextSpan; text: string }> {
   const runs: Array<{ span: PdfTextSpan; text: string }> = [];
   let prevEnd: number | undefined;
-  for (const { span } of line.spans) {
+  let prevTrack = 0;
+  for (const { span, trackEm } of line.spans) {
     let text = span.text;
     const gap = prevEnd === undefined ? 0 : span.xPt - prevEnd;
     const last = runs[runs.length - 1];
+    // Fragments of a letter-spaced heading are separated by about one tracking step, which is not a word space.
+    const track = Math.max(prevTrack, trackEm ?? 0);
+    const tracked = track > 0 && gap <= span.fontSizePt * track * 1.25;
+    prevTrack = trackEm ?? 0;
     if (last !== undefined) {
-      const needsSpace = gap > span.fontSizePt * 0.15 && !last.text.endsWith(' ') && !text.startsWith(' ');
+      const needsSpace = !tracked && gap > span.fontSizePt * 0.15 && !last.text.endsWith(' ') && !text.startsWith(' ');
       if (styleKey(last.span) === styleKey(span)) {
         last.text += (needsSpace ? ' ' : '') + text;
         prevEnd = span.xPt + (span.widthPt ?? 0);

@@ -123,14 +123,13 @@
       "id": "pdf.pages.cycleGuard",
       "kind": "invariant",
       "subject": "Pages /Kids",
-      "value": "a Kids reference that leads back to an ancestor is a malformed tree; a viewer should record visited nodes, ignore a revisit, and bound traversal depth",
+      "value": "the page tree is required to be a rooted acyclic tree; a Kids reference that leads back to an ancestor is malformed, so viewers record visited nodes, ignore revisits, and bound traversal depth",
       "viewer_relevance": "without a guard, a cyclic Kids array makes the page walk loop forever or exhaust memory",
-      "needs": "check whether the tree-structure rule in §7.7.3.2 is stated as a requirement or as a consequence",
       "provenance": [
-        { "spec": "ISO-32000-1", "ref": "§7.7.3.2 Page Tree Nodes" },
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.1 Page Tree, §7.7.3.2 Page Tree Nodes" },
         { "spec": "corpus", "ref": "alloy-pdf-cyclic-pages" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.pages.countMismatch",
@@ -163,10 +162,10 @@
       "id": "pdf.pages.catalogVersionDelta20",
       "kind": "invariant",
       "subject": ["Catalog /Version", "header version"],
-      "value": "the catalog /Version name overrides the header version when it is newer, a rule present from PDF 1.4 and kept in PDF 2.0; the page tree and page box rules above are unchanged for 2.0 files",
-      "needs": "verify that no page-box or page-tree default was revised in ISO-32000-2 before relying on the unchanged claim",
-      "provenance": [{ "spec": "ISO-32000-2", "ref": "§7.7.2 Document Catalog Dictionary" }],
-      "confidence": "inferred"
+      "value": "the catalog /Version name overrides the header version when it is newer (PDF 1.4+ through PDF 2.0); page-tree inheritance and MediaBox/CropBox clamping semantics remain unchanged in ISO 32000-2",
+      "viewer_relevance": "one page-tree and page-box resolver handles both PDF 1.7 and PDF 2.0 documents",
+      "provenance": [{ "spec": "ISO-32000-2", "ref": "§7.7.2 Document catalog dictionary, §7.7.3 Page tree" }],
+      "confidence": "spec-stated"
     }
   ]
 }

@@ -266,9 +266,6 @@ function renderTextSpan(
   if (opacity !== undefined && opacity < 1) {
     decls.push(`opacity: ${opacity}`);
   }
-  if (span.widthPt !== undefined && Number.isFinite(span.widthPt) && span.widthPt > 0) {
-    decls.push(`width: ${pt(span.widthPt)}`);
-  }
   const rot = finiteNumber(span.rotationDeg);
   if (rot !== undefined && rot !== 0) {
     decls.push(`transform: rotate(${rot}deg)`);
@@ -283,6 +280,10 @@ function renderTextSpan(
     `data-pdf-y="${round2(span.yPt)}"`,
     `data-pdf-w="${round2(item.estWidthPt)}"`,
     `data-pdf-fs="${round2(span.fontSizePt)}"`,
+    ...(span.widthPt !== undefined && Number.isFinite(span.widthPt) && span.widthPt > 0
+      ? [`data-pdf-target-w="${round2(span.widthPt)}"`]
+      : []),
+    ...(rot !== undefined && rot !== 0 ? [`data-pdf-rot="${rot}"`] : []),
   ].join(' ');
   return `<span class="odv-pdf-span${rotatedClass}" ${dataAttrs} style="${escapeAttr(decls.join('; '))}">${escapeHtml(span.text)}</span>`;
 }
@@ -325,7 +326,8 @@ function renderTextLayer(
     rotated.length === 0
       ? ''
       : `<div class="odv-pdf-rotated-layer">${rotated.join('')}</div>`;
-  return `<div class="odv-pdf-text-layer">${horizontal.join('')}${rotatedLayer}</div>`;
+  const endOfContent = '<div class="odv-pdf-end-of-content" aria-hidden="true"></div>';
+  return `<div class="odv-pdf-text-layer">${horizontal.join('')}${endOfContent}${rotatedLayer}</div>`;
 }
 
 function annotBoxStyle(annot: PdfAnnotation): string {
@@ -487,6 +489,131 @@ function renderReflowPage(
     inner = renderReflowFallback(page, assetUrls, visibility);
   }
   return `<div class="odv-pdf-reflow-page" id="odv-pdf-page-${page.pageNumber}" data-page="${page.pageNumber}">${inner}</div>`;
+}
+
+const PT_TO_PX = 96 / 72;
+const WIDTH_FIT_EPSILON = 0.015;
+const WIDTH_FIT_MIN_RATIO = 0.55;
+const WIDTH_FIT_MAX_RATIO = 1.45;
+const WIDTH_FIT_SKIP_TINY_PX = 8;
+
+function parseCssPt(value: string | undefined | null): number | undefined {
+  if (value === undefined || value === null || value === '') {
+    return undefined;
+  }
+  const match = /(-?[\d.]+)\s*pt/i.exec(value);
+  if (match === null) {
+    return undefined;
+  }
+  const n = Number(match[1]);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function pageWidthPtFromStyle(page: HTMLElement): number | undefined {
+  const fromStyle = parseCssPt(page.style?.width);
+  if (fromStyle !== undefined) {
+    return fromStyle;
+  }
+  const attr = typeof page.getAttribute === 'function' ? page.getAttribute('style') : null;
+  if (attr === null || attr === '') {
+    return undefined;
+  }
+  const match = /(?:^|;)\s*width:\s*(-?[\d.]+)\s*pt/i.exec(attr);
+  if (match === null) {
+    return undefined;
+  }
+  const n = Number(match[1]);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function pageScaleFactor(page: HTMLElement): number {
+  const widthPt = pageWidthPtFromStyle(page);
+  if (widthPt === undefined || !(widthPt > 0) || typeof page.getBoundingClientRect !== 'function') {
+    return 1;
+  }
+  const rect = page.getBoundingClientRect();
+  const nominalPx = widthPt * PT_TO_PX;
+  if (!(rect.width > 0) || !(nominalPx > 0)) {
+    return 1;
+  }
+  const scale = rect.width / nominalPx;
+  return Number.isFinite(scale) && scale > 0 ? scale : 1;
+}
+
+function collectPdfPages(root: HTMLElement): HTMLElement[] {
+  if (typeof root.matches === 'function' && root.matches('.odv-pdf-page')) {
+    return [root];
+  }
+  if (typeof root.querySelectorAll !== 'function') {
+    return [];
+  }
+  return Array.from(root.querySelectorAll<HTMLElement>('.odv-pdf-page'));
+}
+
+/**
+ * Per-run horizontal `/Widths` locking (`pdf.docfmt.fontSubstitutionMetricDrift`).
+ *
+ * Measures laid-out `.odv-pdf-span[data-pdf-target-w]` widths and applies a clamped
+ * `scaleX(...)` so substituted fonts occupy the same advance as the PDF `/Widths` run.
+ * Rotated stamps (`data-pdf-rot`) keep their `rotate(...)` transform and are not scaled.
+ * Safe in non-DOM / jsdom environments where `getBoundingClientRect` returns 0.
+ */
+export function fitPdfTextLayerWidths(root: HTMLElement): void {
+  if (root === undefined || root === null) {
+    return;
+  }
+  const pages = collectPdfPages(root);
+  for (const page of pages) {
+    const pageScale = pageScaleFactor(page);
+    if (typeof page.querySelectorAll !== 'function') {
+      continue;
+    }
+    const spans = Array.from(page.querySelectorAll<HTMLElement>('.odv-pdf-span[data-pdf-target-w]'));
+
+    for (const el of spans) {
+      if (el.dataset.pdfRot !== undefined && el.dataset.pdfRot !== '') {
+        continue;
+      }
+      if (el.dataset.pdfScaled === '1') {
+        el.style.transform = '';
+        delete el.dataset.pdfScaled;
+      }
+    }
+
+    const queued: Array<{ el: HTMLElement; transform: string }> = [];
+    for (const el of spans) {
+      if (el.dataset.pdfRot !== undefined && el.dataset.pdfRot !== '') {
+        continue;
+      }
+      const targetPt = Number(el.dataset.pdfTargetW);
+      if (!(targetPt > 0) || !Number.isFinite(targetPt)) {
+        continue;
+      }
+      const targetPx = targetPt * PT_TO_PX;
+      const text = el.textContent ?? '';
+      if (text.length <= 1 && targetPx < WIDTH_FIT_SKIP_TINY_PX) {
+        continue;
+      }
+      if (typeof el.getBoundingClientRect !== 'function') {
+        continue;
+      }
+      const naturalPx = el.getBoundingClientRect().width / pageScale;
+      if (!(naturalPx > 0) || !Number.isFinite(naturalPx)) {
+        continue;
+      }
+      const ratio = targetPx / naturalPx;
+      if (!Number.isFinite(ratio) || Math.abs(ratio - 1) <= WIDTH_FIT_EPSILON) {
+        continue;
+      }
+      const clamped = Math.min(WIDTH_FIT_MAX_RATIO, Math.max(WIDTH_FIT_MIN_RATIO, ratio));
+      queued.push({ el, transform: `scaleX(${clamped.toFixed(4)})` });
+    }
+
+    for (const { el, transform } of queued) {
+      el.style.transform = transform;
+      el.dataset.pdfScaled = '1';
+    }
+  }
 }
 
 function emptyState(): string {

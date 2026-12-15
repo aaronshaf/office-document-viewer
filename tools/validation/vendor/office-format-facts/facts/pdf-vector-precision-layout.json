@@ -1,0 +1,156 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-vector-precision-layout",
+  "facts": [
+    {
+      "id": "pdf.vec.bezierCircleKappa",
+      "kind": "behavior",
+      "subject": "Cubic Bezier approximation of circles and rounded corners",
+      "value": "PDF has no native circle or arc operator; rounded callout boxes, pie charts, and circles compile to 4 cubic Bezier 'c' segments using handle length kappa = 4 * (sqrt(2) - 1) / 3 (~0.55228475) times radius",
+      "viewer_relevance": "exact cubic Bezier tessellation preserves smooth rounded document boxes and chart arcs at any zoom",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.5.2.2 Cubic Bezier Curves" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.vec.flatnessTolerance",
+      "kind": "attributes",
+      "subject": "Flatness tolerance (i operator / ExtGState /FL)",
+      "value": {
+        "range": "0..100 device pixels (default 1.0)",
+        "meaning": "maximum permitted chord error between a curved path segment and its polygonal approximation; 0 selects the output device's default flatness"
+      },
+      "viewer_relevance": "clamping flatness to a small positive value prevents blocky curves on high-DPI displays",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§10.6.2 Flatness Tolerance, §8.4.4 Table 57" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.vec.smoothnessTolerance",
+      "kind": "attributes",
+      "subject": "Smoothness tolerance (ExtGState /SM)",
+      "value": "number in [0.0..1.0] specifying the maximum permitted colour-component error when subdividing shading meshes into flat-shaded polygons (0 selects device default)",
+      "viewer_relevance": "prevents visible colour banding on document gradient banners and radial callouts",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§10.6.3 Smoothness Tolerance, §8.4.5 Table 58" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.vec.bezierShorthandVAndY",
+      "kind": "behavior",
+      "subject": "Cubic Bezier shorthand operators v and y",
+      "value": {
+        "v": "x2 y2 x3 y3 v — cubic Bezier whose first control point P1 equals the current point P0",
+        "y": "x1 y1 x3 y3 y — cubic Bezier whose second control point P2 equals the final endpoint P3"
+      },
+      "viewer_relevance": "both operators require an active current point and are equivalent to full 'c' curves with replicated control points",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.5.2.1 Path Construction Operators, Table 59" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.vec.rectOrientationWinding",
+      "kind": "behavior",
+      "subject": "Rectangle (re) winding direction with negative width or height",
+      "value": "x y w h re constructs (x,y) -> (x+w,y) -> (x+w,y+h) -> (x,y+h) -> close; when w*h > 0 the subpath winds counter-clockwise (+1), and when w*h < 0 it winds clockwise (-1), allowing nested rectangles to punch holes under non-zero winding (f)",
+      "viewer_relevance": "normalizing negative w/h before building the subpath reverses winding and fills in donut holes under non-zero fill (f)",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.5.2.1 Table 59, §8.5.3.3.2 Nonzero Winding Number Rule" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.vec.nestedClipIntersectionEmpty",
+      "kind": "behavior",
+      "subject": "Nested clipping path intersection and empty clip",
+      "value": "each W or W* operator strictly intersects the new path with the existing clipping path; intersecting two disjoint regions yields an empty clipping path that suppresses all subsequent painting until an enclosing Q restores a wider clip",
+      "viewer_relevance": "viewers must track empty clips explicitly rather than treating an empty clip rectangle as unclipped",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.5.4 Clipping Path Operators" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.vec.fillThenStrokePaintOrder",
+      "kind": "behavior",
+      "subject": "Combined fill-and-stroke (B, B*, b, b*) paint order",
+      "value": "B, B*, b, and b* ALWAYS paint the fill first and the stroke second on top of the fill (using non-stroking colour/alpha for fill and stroking colour/alpha for stroke)",
+      "viewer_relevance": "when /ca < 1 and /CA < 1, the stroke composites over the fill along the inner half of the border",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.5.3.1 Path-Painting Operators, Table 60" },
+        { "spec": "corpus", "ref": "d12-paths-extgstate" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.vec.centeredStrokeAlignment",
+      "kind": "behavior",
+      "subject": "Centered stroke alignment vs CSS/Word inset borders",
+      "value": "PDF strokes are always centered symmetrically on the path (half lineWidth inside, half outside); inset or outset document borders must either shift path coordinates by +/- lineWidth/2 or clip before stroking",
+      "viewer_relevance": "explains why adjacent table cells sharing a grid coordinate overlap their borders cleanly without double-width seams",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.5.3.2 Stroking" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.vec.dashPhaseWrap",
+      "kind": "behavior",
+      "subject": "Dash phase wrap-around and per-subpath reset",
+      "value": "the dash phase in '[array] phase d' starts at offset (phase mod sum(array)) into the repeating dash cycle and resets at the beginning of each new subpath",
+      "viewer_relevance": "ensures dashed table borders and leader rules align predictably on every segment",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.3.6 Line Dash Pattern" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.vec.closedSubpathJoinVsCap",
+      "kind": "behavior",
+      "subject": "Closed subpath join (h S / s) vs coinciding open endpoints (m ... l S)",
+      "value": "closing a subpath with h (or s) connects the last segment back to the first with a LINE JOIN (miter/round/bevel), whereas drawing an open path whose final l happens to land on the starting point paints two LINE CAPS instead of a join",
+      "viewer_relevance": "mitered corners on document callout boxes appear notched if h is omitted",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.5.2.1 Table 59, §8.5.3.2 Stroking" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.vec.singularMatrixGuard",
+      "kind": "invariant",
+      "subject": "Singular (non-invertible) CTM or Form /Matrix (ad - bc = 0)",
+      "value": "a transformation matrix [a b c d e f] with determinant a*d - b*c == 0 collapses 2-D space onto a line or point; viewers must guard against singular matrix inversion and suppress degenerate painted output cleanly without crashing",
+      "viewer_relevance": "crafted or zero-scaled XObjects/text runs with 0-determinant matrices crash naive canvas/SVG matrix inverters",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.3.3 Common Transformations, §8.3.4 Transformation Matrices" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.vec.cmPreMultiplicationOrder",
+      "kind": "behavior",
+      "subject": "cm matrix concatenation order (M_cm * CTM)",
+      "value": "the operator 'a b c d e f cm' updates CTM := M_cm * CTM (row-vector convention), so operators emitted later transform coordinates first by M_cm and then by the outer CTM",
+      "viewer_relevance": "post-multiplying instead of pre-multiplying reverses translate-then-scale operations on every nested diagram and image",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.3.4 Transformation Matrices" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.vec.float64CoordinatePrecision",
+      "kind": "behavior",
+      "subject": "Double-precision coordinate evaluation for large-coordinate PDFs",
+      "value": "engineering drawings and GIS PDFs frequently carry coordinate translations on the order of 10^5..10^7 units; evaluating CTM and path vertices in 64-bit IEEE-754 float prevents sub-pixel jitter that occurs in 32-bit float",
+      "viewer_relevance": "eliminates dancing thin borders and misaligned glyphs in large-coordinate CAD/map PDFs",
+      "provenance": [
+        { "spec": "observation", "ref": "pdf.js float64 matrix arithmetic for large-coordinate PDFs" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

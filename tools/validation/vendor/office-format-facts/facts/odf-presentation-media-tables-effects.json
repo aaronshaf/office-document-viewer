@@ -1,0 +1,195 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-presentation-media-tables-effects",
+  "facts": [
+    {
+      "id": "odf.impress.imageClipAndColorMode",
+      "kind": "attributes",
+      "subject": "draw:image cropping (fo:clip) and graphic color adjustments",
+      "value": {
+        "fo_clip": "CSS-style 'rect(top right bottom left)' length offsets cropping inward from the image edges",
+        "color_mode": "draw:color-mode ('standard', 'greyscale', 'mono', 'watermark')",
+        "adjustments": "draw:luminance, draw:contrast, draw:gamma, draw:red/green/blue, and draw:image-opacity (percentage)"
+      },
+      "viewer_relevance": "fo:clip uses physical lengths (cm/in/pt) rather than OOXML's 1/1000th % fractions, requiring conversion using the image's intrinsic size",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.184 fo:clip, §20.115 draw:color-mode, §20.145 draw:image-opacity" },
+        { "spec": "corpus", "ref": "p04-theme-colors-gradients" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.pluginObjectFallbackFrame",
+      "kind": "content-model",
+      "subject": "draw:frame multi-child fallback for draw:plugin, draw:object, and draw:object-ole",
+      "value": "a single draw:frame may list a draw:plugin (audio/video), draw:object (embedded ODF chart/math), or draw:object-ole first followed by a replacement draw:image; viewers render the first child type they support and fall back to draw:image",
+      "viewer_relevance": "allows read-only Impress viewers to display static poster images for embedded videos, equations, and OLE objects cleanly",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.4.2 draw:frame, §10.4.6 draw:object, §10.4.7 draw:object-ole, §10.4.8 draw:plugin" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.drawFillAndOpacityGradients",
+      "kind": "attributes",
+      "subject": "draw:fill variants (solid, gradient, hatch, bitmap) and draw:opacity",
+      "value": {
+        "draw_fill": ["none", "solid", "gradient", "hatch", "bitmap"],
+        "gradient_styles": ["linear", "axial", "radial", "ellipsoid", "square", "rectangular"],
+        "opacity_gradient": "draw:opacity-name references a draw:opacity gradient defining smooth alpha fade across a shape independently of colour",
+        "bitmap_fill": "style:repeat ('no-repeat', 'repeat', 'stretch') plus draw:fill-image-width/height and ref-point"
+      },
+      "viewer_relevance": "ODF separates colour gradients (draw:gradient) from transparency gradients (draw:opacity), whereas OOXML embeds alpha stops directly inside a:gs",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.40.1 draw:gradient, §16.40.7 draw:opacity, §20.120 draw:fill" },
+        { "spec": "corpus", "ref": "p04-theme-colors-gradients" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.shadowsAndDr3dScenes",
+      "kind": "attributes",
+      "subject": "draw:shadow and dr3d:scene 3D shapes",
+      "value": {
+        "shadow": "draw:shadow ('visible'|'hidden'), draw:shadow-offset-x, draw:shadow-offset-y, draw:shadow-color, draw:shadow-opacity, plus loext:shadow-blur",
+        "dr3d": "dr3d:scene (dr3d:vrp, dr3d:vpn, dr3d:vup, dr3d:projection, dr3d:light) containing dr3d:extrude, dr3d:rotate, dr3d:cube, or dr3d:sphere"
+      },
+      "viewer_relevance": "2-D viewers render draw:shadow offsets cleanly and fall back gracefully on dr3d:scene extrusions",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.5 3D Shapes, §20.156 draw:shadow" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.customShapeAndFontworkTextPath",
+      "kind": "attributes",
+      "subject": "draw:custom-shape, draw:enhanced-geometry, and Fontwork draw:text-path",
+      "value": {
+        "enhanced_geometry": "draw:type (preset name), draw:modifiers (space-separated adjust values), draw:enhanced-path (SVG-like commands M, L, C, Z, N, F, S, A, W, T, U, Q), and draw:equation/draw:handle children",
+        "fontwork": "draw:text-path='true' with draw:text-path-mode ('normal'|'path'|'shape') and draw:text-path-scale ('path'|'shape') curves text along the geometry (ODF counterpart to WordArt)"
+      },
+      "viewer_relevance": "evaluates draw:equation formulas before expanding draw:enhanced-path commands to reproduce OOXML preset shapes and Fontwork",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.6.1 draw:custom-shape, §10.6.2 draw:enhanced-geometry, §19.218 draw:text-path" },
+        { "spec": "corpus", "ref": "p09-fmtscheme-sysclr-geom" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.tableTemplateFlags",
+      "kind": "attributes",
+      "subject": "Impress table:table inside draw:frame and table:template-name flags",
+      "value": {
+        "template_name": "table:template-name references a table:table-template in office:styles",
+        "boolean_flags": [
+          "table:use-first-row-styles",
+          "table:use-last-row-styles",
+          "table:use-first-column-styles",
+          "table:use-last-column-styles",
+          "table:use-banding-rows-styles",
+          "table:use-banding-columns-styles"
+        ]
+      },
+      "viewer_relevance": "maps 1-to-1 with OOXML a:tblPr firstRow/lastRow/firstCol/lastCol/bandRow/bandCol flags",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.1.2 table:table, §16.18 table:table-template" },
+        { "spec": "corpus", "ref": "p03-shapes-group-table" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.textareaAlignAndPadding",
+      "kind": "attributes",
+      "subject": "draw:textarea-vertical-align, draw:textarea-horizontal-align, and fo:padding",
+      "value": {
+        "vertical_align": ["top", "middle", "bottom", "justify"],
+        "horizontal_align": ["left", "center", "right", "justify"],
+        "padding": "fo:padding, fo:padding-left/right/top/bottom on style:graphic-properties define text-box inner margins (counterpart to a:bodyPr lIns/rIns/tIns/bIns)"
+      },
+      "viewer_relevance": "controls vertical centering of slide titles and text padding inside shape boxes",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.167 draw:textarea-horizontal-align, §20.168 draw:textarea-vertical-align, §20.218 fo:padding" },
+        { "spec": "corpus", "ref": "p01-title-body-slide" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.writingModeVerticalText",
+      "kind": "value-space",
+      "subject": "style:writing-mode on Impress graphic/paragraph styles",
+      "value": ["lr-tb", "rl-tb", "tb-rl", "tb-lr", "page"],
+      "viewer_relevance": "drives vertical CJK and right-to-left text flow inside Impress shapes and placeholders",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.404 style:writing-mode" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.tabStopsAndHangingBullets",
+      "kind": "attributes",
+      "subject": "style:tab-stops and fo:margin-left / fo:text-indent hanging indents",
+      "value": {
+        "tab_stops": "style:tab-stops/style:tab-stop[@style:position, @style:type 'left'|'center'|'right'|'char', @style:char, @style:leader-style]",
+        "hanging_indent": "negative fo:text-indent paired with positive fo:margin-left positions bullet markers to the left of wrapped body lines"
+      },
+      "viewer_relevance": "direct counterpart to OOXML a:tabLst and negative a:pPr/@indent",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.8 style:tab-stops, §20.206 fo:margin-left, §20.227 fo:text-indent" },
+        { "spec": "corpus", "ref": "p06-hidden-hf-bullets" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.captionAndMeasureShapes",
+      "kind": "content-model",
+      "subject": "draw:caption callouts and draw:measure dimension shapes",
+      "value": {
+        "caption": "draw:caption carries draw:caption-point-x and draw:caption-point-y plus style:graphic-properties draw:caption-type ('straight-line'|'angled-line'|'angled-connector-line')",
+        "measure": "draw:measure draws a dimension line between (svg:x1,y1) and (svg:x2,y2) with optional unit label"
+      },
+      "viewer_relevance": "distinct ODF shape elements used in annotated technical slides",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.3.11 draw:caption, §10.3.12 draw:measure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.gluePoints",
+      "kind": "attributes",
+      "subject": "draw:glue-point custom connector anchor sites",
+      "value": "each shape may define draw:glue-point children with @draw:id, @svg:x, @svg:y, and @draw:escape-direction; connectors attach via @draw:start-glue-point and @draw:end-glue-point (0=top, 1=right, 2=bottom, 3=left for built-in sites, 4+ for custom)",
+      "viewer_relevance": "keeps flow-chart connectors attached accurately when shapes move or resize",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.3.16 draw:glue-point" },
+        { "spec": "corpus", "ref": "p08-connectors-lines-arrows" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.layerSetAndMasterObjects",
+      "kind": "behavior",
+      "subject": "draw:layer-set visibility and standard Impress layers",
+      "value": "Impress documents declare standard layers (layout, background, backgroundobjects, controls, measurelines) under draw:layer-set; draw:display ('always'|'screen'|'printer'|'none') and draw:protected govern layer rendering and editing",
+      "viewer_relevance": "hiding backgroundobjects suppresses master-slide logos/footers per slide without deleting the master page",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.2.2 draw:layer-set, §10.2.3 draw:layer" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impressMediaVisuals.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "select the first supported child inside multi-child draw:frame (falling back to draw:image for plugins and OLE objects)",
+        "combine draw:gradient with draw:opacity-name when rendering translucent ODF fills",
+        "map table:use-first-row-styles and banding flags onto table:table-template definitions",
+        "respect fo:clip length crops, draw:textarea-vertical-align, and draw:layer display flags"
+      ],
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.3–§10.6, §16.40" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

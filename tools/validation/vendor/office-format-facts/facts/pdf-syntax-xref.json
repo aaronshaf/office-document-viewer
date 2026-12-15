@@ -100,11 +100,10 @@
       "id": "pdf.syntax.hybridXRefStm",
       "kind": "packaging",
       "subject": ["XRefStm", "classic trailer"],
-      "value": "a classic trailer may carry XRefStm, the byte offset of a cross-reference stream that lists objects stored inside object streams; the classic table covers the remaining objects",
+      "value": "a classic trailer may carry XRefStm pointing to a cross-reference stream for compressed objects; PDF 1.5+ readers process the main xref table first and then XRefStm (with the main section taking precedence over XRefStm for any duplicate object number) before following Prev",
       "viewer_relevance": "readers that only parse classic tables miss compressed objects; readers that only parse streams miss the classic entries",
-      "needs": "confirm merge precedence between the classic table and XRefStm in the compatibility subclause of §7.5.8",
-      "provenance": [{ "spec": "ISO-32000-1", "ref": "§7.5.8 Cross-Reference Streams" }],
-      "confidence": "inferred"
+      "provenance": [{ "spec": "ISO-32000-1", "ref": "§7.5.8.4 Compatibility with Applications That Do Not Support Compressed Reference Streams" }],
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.syntax.objectStreamEntries",
@@ -154,19 +153,20 @@
         "2.0": "adds UTF-8 with a leading EF BB BF byte-order mark"
       },
       "viewer_relevance": "a 2.0-aware viewer must sniff the byte-order mark before it decodes a title, author or annotation string",
-      "needs": "verify the section number for the text string type in ISO-32000-2",
-      "provenance": [{ "spec": "ISO-32000-2", "ref": "§7.9.2 Text String Type" }],
-      "confidence": "inferred"
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.9.2.2 Text String Type" },
+        { "spec": "ISO-32000-2", "ref": "§7.9.2.2.1 General, §7.9.2.2.4 UTF-8 encoded strings" }
+      ],
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.syntax.headerVersionDelta20",
       "kind": "invariant",
       "subject": ["%PDF-2.0", "trailer ID"],
-      "value": "PDF 2.0 files declare header version 2.0; relative to 1.7, the trailer ID is expected in new files rather than optional",
-      "viewer_relevance": "a viewer that keys behavior off the header alone can still open a 1.7 file that omits ID, but should not assume ID is present",
-      "needs": "confirm the ID wording in ISO-32000-2 trailer clause before treating it as required",
-      "provenance": [{ "spec": "ISO-32000-2", "ref": "§7.5.5 File Trailer" }],
-      "confidence": "inferred"
+      "value": "PDF 2.0 files declare header version 2.0 (or catalog /Version /2.0) and ISO 32000-2 requires the two-element trailer /ID array on all conforming PDF 2.0 files",
+      "viewer_relevance": "viewers still accept PDF 1.7 files without /ID, while PDF 2.0 validators require /ID",
+      "provenance": [{ "spec": "ISO-32000-2", "ref": "§7.5.5 File trailer, Table 15, §14.4 File identifiers" }],
+      "confidence": "spec-stated"
     }
   ]
 }

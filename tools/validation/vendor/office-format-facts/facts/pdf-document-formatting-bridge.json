@@ -145,12 +145,12 @@
     {
       "id": "pdf.docfmt.fontSubstitutionMetricDrift",
       "kind": "behavior",
-      "subject": "Non-embedded font substitution and per-glyph width locking",
-      "value": "when a non-embedded font is substituted by a local system font whose native glyph widths differ, conforming viewers still place each glyph at the advance specified by the PDF /Widths array (or stretch/compress the run horizontally) to prevent line overflow and column collisions",
-      "viewer_relevance": "locking glyph x-positions to PDF /Widths preserves document layout fidelity even when the exact font is unavailable",
+      "subject": "Font substitution (non-embedded, Type 1 /FontFile PFB, Type 3) and per-glyph width locking",
+      "value": "when a non-embedded font — or an embedded PostScript Type 1 (/FontFile PFB) or Type 3 (/CharProcs) font that browser/DOM CSS @font-face cannot load natively — is substituted by a fallback face whose native glyph widths differ, conforming viewers must still lock each glyph or run advance to the PDF /Widths array (via per-glyph x-placement or horizontal scaleX) to prevent line overflow and inter-span collisions",
+      "viewer_relevance": "locking glyph x-positions or run advances to PDF /Widths is mandatory for both missing fonts and browser-substituted Type 1 PFB fonts",
       "provenance": [
-        { "spec": "ISO-32000-1", "ref": "§9.6.2.2 Standard Type 1 Fonts, §9.8.1 Font Descriptors" },
-        { "spec": "observation", "ref": "pdf.js canvas.js / text_layer.js width scaling" }
+        { "spec": "ISO-32000-1", "ref": "§9.6.2.2 Standard Type 1 Fonts, §9.8.1 Font Descriptors, §9.9 Embedded Font Programs" },
+        { "spec": "observation", "ref": "pdf.js canvas.js / text_layer.js width scaling and browser Type 1 PFB substitution" }
       ],
       "confidence": "spec-stated"
     }

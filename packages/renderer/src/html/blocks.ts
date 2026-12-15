@@ -34,7 +34,8 @@ function paragraphClassAttr(paragraph: ParagraphBlock): string {
     classes.push('odv-has-tab-leader');
   }
   if (paragraph.style.dropCapLines !== undefined && paragraph.style.dropCapLines > 0) {
-    classes.push('odv-drop-cap');
+    const plain = extractPlainText(paragraph.children).trim();
+    classes.push(plain.length > 0 && plain.length <= 3 ? 'odv-drop-cap-frame' : 'odv-drop-cap');
   }
   return classes.join(' ');
 }
@@ -395,6 +396,33 @@ function customListRowLayout(
   };
 }
 
+function markerCustomPropertyCss(style: NonNullable<ParagraphBlock['list']>['markerStyle']): string {
+  if (style === undefined) {
+    return '';
+  }
+  const props: string[] = [];
+  if (style.color !== undefined) {
+    props.push(`--odv-marker-color: ${style.color}`);
+  }
+  if (style.fontFamily !== undefined) {
+    props.push(`--odv-marker-font: ${style.fontFamily}`);
+  }
+  if (style.fontSizePt !== undefined) {
+    props.push(`--odv-marker-size: ${pt(style.fontSizePt)}`);
+  }
+  if (style.bold === true) {
+    props.push('--odv-marker-weight: bold');
+  } else if (style.bold === false) {
+    props.push('--odv-marker-weight: normal');
+  }
+  if (style.italic === true) {
+    props.push('--odv-marker-style: italic');
+  } else if (style.italic === false) {
+    props.push('--odv-marker-style: normal');
+  }
+  return props.join('; ');
+}
+
 function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
   const liBody = renderParagraphInlines(node.paragraph, ctx);
   const markerText = node.paragraph.list?.markerText;
@@ -414,6 +442,7 @@ function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
         ? runStyleCss(markerStyle, ctx.fonts, ctx)
         : '';
     const markerCss = [
+      markerCustomPropertyCss(markerStyle),
       markerRunCss,
       markerMinWidthPt !== undefined ? `min-width: ${pt(markerMinWidthPt)}` : '',
     ]
@@ -428,6 +457,7 @@ function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
     const { rowCss, markerMinWidthPt, contentStyle } = customListRowLayout(node.paragraph);
     const layout = paragraphStyleCss(contentStyle, node.paragraph.pagination, ctx, node.paragraph);
     const markerCss = [
+      markerCustomPropertyCss(markerStyle),
       runStyleCss(markerStyle, ctx.fonts, ctx),
       markerMinWidthPt !== undefined ? `min-width: ${pt(markerMinWidthPt)}` : '',
     ]
@@ -438,7 +468,7 @@ function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
       layout.css || layout.dataAttrs || layout.classSuffix
         ? `<p class="${className}${layout.classSuffix}"${layout.dataAttrs}${dirAttr(node.paragraph.style.direction)}${styleAttr(cssDeclToRecord(layout.css))}>${liBody || '<br />'}</p>`
         : `<span class="odv-list-body">${liBody || '<br />'}</span>`;
-    return `<li class="odv-list-item-custom"><div class="odv-list-row"${dirAttr(node.paragraph.style.direction)}${cssDeclAttr(rowCss)}>${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
+    return `<li class="odv-list-item-custom"${cssDeclAttr(markerCustomPropertyCss(markerStyle))}><div class="odv-list-row"${dirAttr(node.paragraph.style.direction)}${cssDeclAttr(rowCss)}>${markerHtml}<div class="odv-list-content">${bodyHtml}</div></div>${children}</li>`;
   }
 
   const layout = paragraphStyleCss(node.paragraph.style, node.paragraph.pagination, ctx, node.paragraph);

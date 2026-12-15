@@ -1,0 +1,13 @@
+{
+  "suite": "presentation-visuals-media",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"srcrect-crop-10pct-20pct","input":{"origEmu":1000000,"startPer100k":10000,"endPer100k":20000},"expected":{"emu":700000}},
+    {"id":"style-ref-idx-1002-bgfill","input":{"styleIdx":1002},"expected":{"list":"bgFillStyleLst"}},
+    {"id":"bodypr-default-lr-inset","input":{"explicit":null,"isHorizontal":true},"expected":{"emu":91440}},
+    {"id":"bodypr-default-tb-inset","input":{"explicit":null,"isHorizontal":false},"expected":{"emu":45720}},
+    {"id":"pml-anchor-ctr-to-middle","input":{"anchor":"ctr"},"expected":{"odf":"middle"}},
+    {"id":"morph-double-bang-match","input":{"shapeName":"!!HeroCard"},"expected":{"explicitPair":true}},
+    {"id":"hanging-bullet-marl-plus-neg-indent","input":{"marL":342900,"indent":-342900},"expected":{"firstLineEmu":0}}
+  ]
+}

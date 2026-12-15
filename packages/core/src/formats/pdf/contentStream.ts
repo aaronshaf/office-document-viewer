@@ -20,7 +20,7 @@ import {
   type PdfStream,
 } from './lexer.js';
 import type { OcgState } from './ocg.js';
-import { isValidBlendMode, lineCapName, lineJoinName, multiplyMatrix, type Matrix } from './specHelpers.js';
+import { classifyTjAdjustment, isValidBlendMode, lineCapName, lineJoinName, multiplyMatrix, type Matrix } from './specHelpers.js';
 import type { PdfReader } from './xref.js';
 
 export const MAX_FORM_DEPTH = 16;
@@ -36,6 +36,8 @@ export interface InternalSpan {
   readonly mcid?: number;
   readonly tag?: string;
   readonly hidden: boolean;
+  /** Letter-spacing (em) detected inside the span's `TJ` (tracked headings); lets line assembly keep tracked fragments together. */
+  readonly trackEm?: number;
 }
 
 export interface InterpretedPage {
@@ -49,7 +51,7 @@ export interface InterpretShared {
   readonly reader: PdfReader;
   readonly ocg: OcgState;
   readonly assets: Record<string, AssetEntry>;
-  readonly fonts: Map<string, { family: string; embedded: boolean }>;
+  readonly fonts: Map<string, { family: string; embedded: boolean; metrics: 'mono' | 'serif' | 'sans' }>;
   readonly fontCache: WeakMap<object, PdfFont>;
   readonly imageIds: Map<number, string | null>;
 }
@@ -89,6 +91,20 @@ const f = (n: number): string => {
   const r = Math.round(n * 1000) / 1000;
   return Object.is(r, -0) ? '0' : String(r);
 };
+
+/**
+ * `true` when the numeric adjustment at `idx` separates two single uppercase glyphs (`[(O)-200(R)-200(I)-200(G)]`): letter-spaced
+ * (tracked) capitals, not word spacing, even though the magnitude falls in the word-space band.
+ */
+function isTrackedCapitalGap(font: PdfFont, items: readonly PdfObj[], idx: number): boolean {
+  const cap = (o: PdfObj | undefined): boolean => {
+    if (typeof o !== 'object' || o === null || Array.isArray(o) || o.t !== 'str' || o.b.length !== 1) return false;
+    return /^[A-Z]$/.test(font.decode(o.b)[0]?.text ?? '');
+  };
+  // The capitals must stand alone: a following/preceding kerning adjustment (`(P)21(erfect)`) means the glyph is part of a word.
+  const open = (o: PdfObj | undefined): boolean => o === undefined || (typeof o === 'number' && -o >= 100);
+  return cap(items[idx - 1]) && cap(items[idx + 1]) && open(items[idx - 2]) && open(items[idx + 2]);
+}
 
 const det = (m: Matrix): number => Math.abs(m[0] * m[3] - m[1] * m[2]);
 
@@ -543,7 +559,7 @@ export class ContentInterpreter {
     if (hit !== undefined) return hit;
     const font = resolveFont(reader, raw);
     this.shared.fontCache.set(key, font);
-    this.shared.fonts.set(font.baseFont, { family: font.family, embedded: font.embedded });
+    this.shared.fonts.set(font.baseFont, { family: font.family, embedded: font.embedded, metrics: font.metrics });
     return font;
   }
 
@@ -558,15 +574,33 @@ export class ContentInterpreter {
 
   private showText(items: readonly PdfObj[], _resources: PdfDict | undefined): void {
     const g = this.gs;
-    const start = multiplyMatrix(this.tm, g.ctm);
+    let start = multiplyMatrix(this.tm, g.ctm);
     let text = '';
     let adv = 0; // text-space advance accumulated for the span
-    for (const item of items) {
+    let trackEm = 0;
+    for (let idx = 0; idx < items.length; idx += 1) {
+      const item = items[idx] as PdfObj;
       if (typeof item === 'number') {
         const shift = (-item / 1000) * g.fontSize * g.Th;
-        // Tight justified lines in LaTeX/typesetting PDFs use TJ adjustments down to ~-120 for word spaces;
-        // true glyph kerning adjustments are smaller in magnitude (typically within +/-80).
-        if (item <= -120 && text !== '' && !text.endsWith(' ')) text += ' ';
+        // Four regimes relative to the font's space width (pdf.layout.tjAdjustmentRegimes): kerning and tracking keep
+        // glyphs in one word, word-space inserts a space, and a tabular jump starts a new, separately positioned span.
+        let regime = classifyTjAdjustment(item, g.font.spaceWidth);
+        // Letter-spaced (tracked) headings such as `[(O)-200(R)-200(I)-200(G)]` repeat one adjustment between single glyphs;
+        // that is tracking, not word spacing, even though the magnitude falls in the word-space band.
+        if (regime === 'wordSpace' && isTrackedCapitalGap(g.font, items, idx)) regime = 'tracking';
+        if (regime === 'tracking') trackEm = Math.max(trackEm, -item / 1000);
+        if (regime === 'tabularJump') {
+          if (text !== '') {
+            this.pushSpan(start, text, adv, trackEm);
+            text = '';
+            adv = 0;
+            trackEm = 0;
+          }
+          this.tm = multiplyMatrix([1, 0, 0, 1, shift, 0], this.tm);
+          start = multiplyMatrix(this.tm, g.ctm);
+          continue;
+        }
+        if (regime === 'wordSpace' && text !== '' && !text.endsWith(' ')) text += ' ';
         adv += shift;
         this.tm = multiplyMatrix([1, 0, 0, 1, shift, 0], this.tm);
         continue;
@@ -579,6 +613,11 @@ export class ContentInterpreter {
         this.tm = multiplyMatrix([1, 0, 0, 1, tx, 0], this.tm);
       }
     }
+    this.pushSpan(start, text, adv, trackEm);
+  }
+
+  private pushSpan(start: Matrix, text: string, adv: number, trackEm: number): void {
+    const g = this.gs;
     if (text.trim() === '' || this.out.spans.length >= MAX_SPANS) {
       if (this.out.spans.length >= MAX_SPANS) this.warnOnce('PDF_SPAN_LIMIT', 'Text span limit reached; further text ignored');
       return;
@@ -609,6 +648,7 @@ export class ContentInterpreter {
     this.out.spans.push({
       span,
       hidden: oc.hidden,
+      ...(trackEm >= 0.1 ? { trackEm } : {}),
       ...(mc.mcid !== undefined ? { mcid: mc.mcid } : {}),
       ...(mc.tag !== undefined ? { tag: mc.tag } : {}),
     });

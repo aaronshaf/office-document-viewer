@@ -1,0 +1,186 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-presentation-masters-anim-views",
+  "facts": [
+    {
+      "id": "odf.impress.masterBgVisibilityFlags",
+      "kind": "attributes",
+      "subject": "presentation:background-visible and presentation:background-objects-visible",
+      "value": {
+        "background_visible": "boolean on style:drawing-page-properties (default true); hides the master page's background fill when false",
+        "background_objects_visible": "boolean (default true); hides non-placeholder master shapes on that slide (counterpart to OOXML showMasterSp)"
+      },
+      "viewer_relevance": "allows cover and full-bleed slides to hide master logos without creating a separate master page",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.230 presentation:background-objects-visible, §20.231 presentation:background-visible" },
+        { "spec": "corpus", "ref": "p01-title-body-slide" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.notesAndHandoutThumbnails",
+      "kind": "content-model",
+      "subject": "presentation:notes, style:handout-master, and draw:page-thumbnail",
+      "value": "each draw:page may embed a presentation:notes element containing a draw:page-thumbnail (mirroring the slide at draw:page-number) plus a presentation:class='notes' text frame; style:handout-master holds handout layout and header/footer declarations",
+      "viewer_relevance": "notes-view renderers paint the slide into the draw:page-thumbnail rect above the speaker notes frame",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.2.15 presentation:notes, §10.2.16 style:handout-master, §10.3.14 draw:page-thumbnail" },
+        { "spec": "corpus", "ref": "p02-notes-zorder" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.settingsViewAndGrid",
+      "kind": "attributes",
+      "subject": "settings.xml Impress view and grid configuration",
+      "value": "config:config-item-set[@config:name='ooo:view-settings'] records VisibleAreaTop/Left/Width/Height, PageKind (0 slide, 1 notes, 2 handout), GridCoarseWidth/Height, IsShowGrid, IsSnapToGrid, and SnapLinesDrawing",
+      "viewer_relevance": "optional editor state; read-only viewers ignore settings.xml unless restoring the author's initial slide-vs-notes view",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §3.10 settings.xml" },
+        { "spec": "LibreOffice-ODF-extensions", "ref": "ooo:view-settings Impress PageKind and snap lines" }
+      ],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "odf.impress.shapeAccessibilityAndNavOrder",
+      "kind": "attributes",
+      "subject": "svg:title, svg:desc, and draw:nav-order",
+      "value": {
+        "svg_title_desc": "child elements on any draw:* shape providing accessible short title (svg:title) and long alt text (svg:desc)",
+        "nav_order": "draw:page/@draw:nav-order lists space-separated xml:id / draw:id values defining explicit keyboard Tab traversal order independent of paint z-order"
+      },
+      "viewer_relevance": "accessible slide viewers traverse shapes in draw:nav-order when present instead of raw XML document order",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.3.17 svg:title, §10.3.18 svg:desc, §19.198 draw:nav-order" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.eventListenerActions",
+      "kind": "value-space",
+      "subject": "presentation:event-listener @presentation:action verbs",
+      "value": [
+        "none",
+        "previous-page",
+        "next-page",
+        "first-page",
+        "last-page",
+        "hide",
+        "stop",
+        "execute",
+        "show",
+        "verb",
+        "fade-out",
+        "sound"
+      ],
+      "viewer_relevance": "direct ODF counterpart to OOXML ppaction:// verbs; viewers handle page-jump/stop/sound safely while restricting execute/verb",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.9.3 presentation:event-listener, §19.383 presentation:action" },
+        { "spec": "corpus", "ref": "p05-transitions-size-links" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.animMotionPath",
+      "kind": "attributes",
+      "subject": "anim:animateMotion SMIL motion paths",
+      "value": {
+        "svg_path": "normalized [0..1] slide-fraction path string (M, L, C, Z)",
+        "attrs": "smil:origin ('parent'|'default'), smil:calcMode ('paced'|'linear'|'discrete'|'spline'), smil:targetElement"
+      },
+      "viewer_relevance": "maps 1-to-1 with OOXML p:animMotion normalized slide coordinates",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §15.3.4 anim:animateMotion" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.animColorAndTransform",
+      "kind": "attributes",
+      "subject": "anim:animateColor and anim:animateTransform",
+      "value": {
+        "animateColor": "anim:color-interpolation ('rgb'|'hsl') and anim:color-interpolation-direction ('clockwise'|'counter-clockwise') with smil:from/to/by",
+        "animateTransform": "svg:type ('translate'|'scale'|'rotate'|'skewX'|'skewY') animating geometric transforms"
+      },
+      "viewer_relevance": "maps cleanly to OOXML p:animClr, p:animScale, and p:animRot",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §15.3.5 anim:animateColor, §15.3.6 anim:animateTransform" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.animIterateParagraphs",
+      "kind": "attributes",
+      "subject": "anim:iterate text sub-element build iteration",
+      "value": {
+        "iterate_type": ["by-paragraph", "by-word", "by-letter"],
+        "iterate_interval": "SMIL duration between consecutive paragraphs/words/letters (e.g. '0.5s')"
+      },
+      "viewer_relevance": "ODF counterpart to OOXML p:bldP paragraph-level animation builds",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §15.2.4 anim:iterate, §19.7 anim:iterate-type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.pageBackgroundCascade",
+      "kind": "behavior",
+      "subject": "draw:page background fill cascade",
+      "value": "a slide's background fill resolves from draw:page/@draw:style-name (style:drawing-page-properties draw:fill), falling back to the referenced style:master-page/@draw:style-name when omitted (unless presentation:background-visible='false'), and finally to solid white",
+      "viewer_relevance": "direct counterpart to OOXML p:sld -> p:sldLayout -> p:sldMaster background resolution",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.2.4 draw:page, §17.25 style:drawing-page-properties" },
+        { "spec": "corpus", "ref": "p04-theme-colors-gradients" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.presentationSound",
+      "kind": "attributes",
+      "subject": "presentation:sound on transitions and events",
+      "value": "carries xlink:href pointing to an embedded or linked audio clip and presentation:play-full boolean (continue playing across slide transitions until another sound starts)",
+      "viewer_relevance": "static viewers ignore presentation:sound cleanly without failing slide render",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.9.2 presentation:sound" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.presentationDim",
+      "kind": "attributes",
+      "subject": "presentation:dim post-animation dimming",
+      "value": "dims a shape to @presentation:color (or hides it) after its animation step finishes, matching PowerPoint's 'After animation: Dim' setting",
+      "viewer_relevance": "only active during interactive slide-show playback; static viewers display shapes in their normal colour",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.8.7 presentation:dim" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impress.showHideAndGroupId",
+      "kind": "attributes",
+      "subject": "presentation:show-shape, presentation:hide-shape, and presentation:group-id",
+      "value": "legacy ODF 1.0 presentation:animations effects target shapes by draw:shape-id and group simultaneous effects via presentation:group-id; modern ODF 1.2–1.4 writers emit SMIL anim:par/anim:seq trees instead",
+      "viewer_relevance": "modern viewers prioritize SMIL anim:par trees and ignore legacy presentation:animations when both appear",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.8 Presentation Animations, §15 SMIL Animations" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.impressMastersAnim.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "honor presentation:background-visible and presentation:background-objects-visible on every draw:page style",
+        "traverse shapes in draw:nav-order when present and expose svg:title and svg:desc to screen readers",
+        "support safe presentation:event-listener page jumps while blocking execute/verb actions",
+        "scale anim:animateMotion svg:path coordinates by the page width and height"
+      ],
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.2, §10.8–§10.9, §15" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

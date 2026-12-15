@@ -56,13 +56,17 @@ export function orderPdfSpansForSelection(
   const rotated = works.filter((item) => item.isRotated);
 
   const orderedLines = orderHorizontalLines(horizontal, pageWidthPt);
+  const typicalLeadingByCol = computeTypicalLeadingByColumn(orderedLines);
   const result: OrderedPdfSpan[] = [];
   let paraIndex = 0;
   let lineIndex = 0;
   let prevLine: TaggedLine | undefined;
 
   for (const line of orderedLines) {
-    if (prevLine !== undefined && isNewParagraph(prevLine, line)) {
+    if (
+      prevLine !== undefined &&
+      isNewParagraph(prevLine, line, typicalLeadingByCol.get(line.colIndex) ?? 0)
+    ) {
       paraIndex += 1;
       lineIndex = 0;
     } else if (prevLine !== undefined) {
@@ -105,8 +109,24 @@ function spanRight(item: SpanWork): number {
 }
 
 function sameLine(a: SpanWork, b: SpanWork): boolean {
-  const threshold = LINE_Y_FACTOR * Math.min(a.span.fontSizePt, b.span.fontSizePt);
-  return Math.abs(a.span.yPt - b.span.yPt) <= threshold;
+  const minFs = Math.min(a.span.fontSizePt, b.span.fontSizePt);
+  const maxFs = Math.max(a.span.fontSizePt, b.span.fontSizePt);
+  const dy = Math.abs(a.span.yPt - b.span.yPt);
+  if (dy <= LINE_Y_FACTOR * minFs) {
+    return true;
+  }
+  // Superscript / subscript runs (smaller font shifted vertically via Ts or Td) stay on the
+  // same visual line as their base text when their vertical boxes still overlap.
+  if (minFs <= 0.85 * maxFs && dy <= 0.65 * maxFs) {
+    const aTop = a.span.yPt - a.span.fontSizePt;
+    const aBot = a.span.yPt + a.span.fontSizePt * 0.2;
+    const bTop = b.span.yPt - b.span.fontSizePt;
+    const bBot = b.span.yPt + b.span.fontSizePt * 0.2;
+    if (aTop <= bBot && bTop <= aBot) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function avgY(line: readonly SpanWork[]): number {
@@ -391,7 +411,41 @@ function isNearColumnLeft(line: TaggedLine, prev: TaggedLine): boolean {
   return minX(prev.items) <= colLeft + 0.5 * fs;
 }
 
-function isNewParagraph(prev: TaggedLine, next: TaggedLine): boolean {
+function computeTypicalLeadingByColumn(lines: readonly TaggedLine[]): Map<number, number> {
+  const gapsByCol = new Map<number, number[]>();
+  for (let i = 1; i < lines.length; i += 1) {
+    const prev = lines[i - 1]!;
+    const curr = lines[i]!;
+    if (prev.colIndex !== curr.colIndex) {
+      continue;
+    }
+    const prevFs = avgFontSize(prev.items);
+    const currFs = avgFontSize(curr.items);
+    if (Math.abs(currFs - prevFs) > PARA_FS_DELTA_PT) {
+      continue;
+    }
+    const dy = avgY(curr.items) - avgY(prev.items);
+    const maxFs = Math.max(prevFs, currFs);
+    // Only include plausible body leading (0.9x..2.6x font size) so section gaps do not skew it.
+    if (dy >= 0.9 * maxFs && dy <= 2.6 * maxFs) {
+      let bucket = gapsByCol.get(curr.colIndex);
+      if (bucket === undefined) {
+        bucket = [];
+        gapsByCol.set(curr.colIndex, bucket);
+      }
+      bucket.push(dy);
+    }
+  }
+  const result = new Map<number, number>();
+  for (const [col, gaps] of gapsByCol) {
+    if (gaps.length >= 2) {
+      result.set(col, median(gaps));
+    }
+  }
+  return result;
+}
+
+function isNewParagraph(prev: TaggedLine, next: TaggedLine, typicalLeading: number): boolean {
   if (prev.colIndex !== next.colIndex) {
     return true;
   }
@@ -399,7 +453,11 @@ function isNewParagraph(prev: TaggedLine, next: TaggedLine): boolean {
   const nextY = avgY(next.items);
   const prevFs = avgFontSize(prev.items);
   const nextFs = avgFontSize(next.items);
-  if (nextY - prevY > PARA_Y_GAP_FACTOR * Math.max(prevFs, nextFs)) {
+  const paraGapThreshold = Math.max(
+    PARA_Y_GAP_FACTOR * Math.max(prevFs, nextFs),
+    typicalLeading > 0 ? typicalLeading * 1.25 : 0,
+  );
+  if (nextY - prevY > paraGapThreshold) {
     return true;
   }
   if (Math.abs(nextFs - prevFs) > PARA_FS_DELTA_PT) {

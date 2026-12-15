@@ -1,0 +1,198 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-masters-view-ink",
+  "facts": [
+    {
+      "id": "pml.master.showMasterSpAndPhAnim",
+      "kind": "attributes",
+      "subject": "p:sld / p:sldLayout @showMasterSp and @showMasterPhAnim",
+      "value": {
+        "showMasterSp": "boolean (default true); when false on a slide or layout, non-placeholder decorative shapes from the parent layout/master are hidden",
+        "showMasterPhAnim": "boolean (default true); when false, master-level placeholder animations are suppressed on that slide"
+      },
+      "viewer_relevance": "title and full-bleed photo slides set showMasterSp='0' to suppress master logos and decorative bars without detaching the slide layout",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §19.3.1.38 sld, §19.3.1.39 sldLayout" },
+        { "spec": "corpus", "ref": "p01-title-body-slide" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.master.notesSzAndHandoutMaster",
+      "kind": "attributes",
+      "subject": "p:notesSz, p:notesMaster, and p:handoutMaster",
+      "value": {
+        "notesSz": "presentation.xml p:notesSz[@cx, @cy] in EMU (default 6858000 x 9144000 EMU = 7.5 x 10 in portrait)",
+        "notesMaster": "defines slide-image placeholder (sldImg) + notes body placeholder (body) + header/footer/date/slideNum for speaker-notes printing",
+        "handoutMaster": "defines multi-slide handout header/footer chrome independent of slide masters"
+      },
+      "viewer_relevance": "notes-page export and print views size the page to p:notesSz rather than p:sldSz",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §19.2.1.22 notesSz, §19.3.1.24 handoutMaster, §19.3.1.27 notesMaster" },
+        { "spec": "corpus", "ref": "p02-notes-zorder" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.props.presPropsPrint",
+      "kind": "attributes",
+      "subject": "ppt/presProps.xml p:prnPr print settings",
+      "value": {
+        "prnWhat": ["slides (default)", "handouts1", "handouts2", "handouts3", "handouts4", "handouts6", "handouts9", "notes", "outline"],
+        "clrMode": ["clr (default)", "gray", "pureBw"],
+        "flags": "frameSlides (boolean border around slides), scaleToFitPaper (boolean)"
+      },
+      "viewer_relevance": "drives print-dialog defaults and grayscale/pure-black-and-white slide rendering previews",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §19.2.1.28 prnPr, §19.7.10 ST_PrintWhat, §19.7.9 ST_PrintColorMode" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.props.viewPropsAndGuides",
+      "kind": "attributes",
+      "subject": "ppt/viewProps.xml and slide guides (p14:sldGuideLst)",
+      "value": {
+        "viewProps": {
+          "lastView_modes": ["sldView", "sldMasterView", "notesView", "handoutView", "notesMasterView", "outlineView", "sldSorterView", "sldThumbnailView"],
+          "other_keys": "showComments boolean, p:gridSpacing[@cx, @cy], and p:normalViewPr pane split ratios"
+        },
+        "guides": "p:guideLst/p:guide[@orient 'horz'|'vert', @pos in 1/8th pt] and p14:sldGuideLst with custom RGB guide colour"
+      },
+      "viewer_relevance": "editor and review viewers restore zoom, grid spacing, and alignment guides from viewProps.xml",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §19.2.2.18 viewPr, §19.2.2.5 guideLst" },
+        { "spec": "MS-PPTX", "ref": "p14:sldGuideLst extension" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.ink.contentPartInkMl",
+      "kind": "content-model",
+      "subject": "Slide ink annotations (p:contentPart / InkML)",
+      "value": "freehand pen and highlighter strokes drawn during slide authoring or live presentation are stored in ppt/ink/ink*.xml (W3C InkML inkml:ink traces) referenced by p:spTree/p:contentPart[@r:id] or inside mc:AlternateContent with fallback drawing shapes",
+      "viewer_relevance": "viewers without an InkML renderer display the mc:Fallback vector paths when present",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §19.3.1.14 contentPart" },
+        { "spec": "MS-PPTX", "ref": "p14:contentPart InkML integration" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.a11y.cNvPrAltHiddenDecorative",
+      "kind": "attributes",
+      "subject": "p:cNvPr @descr, @title, @hidden, and decorative flag",
+      "value": {
+        "descr": "alternative text description read by screen readers",
+        "title": "short accessible title",
+        "hidden": "boolean (default false); hides the shape from rendering and hit-testing while keeping it in spTree",
+        "decorative": "adec:decorative[@val='1'] extension marks purely visual shapes to be ignored by assistive tech"
+      },
+      "viewer_relevance": "viewers MUST skip rendering shapes with p:cNvPr/@hidden='1' (commonly used for template/toggle shapes)",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §19.3.1.12 cNvPr, §20.1.2.2.8 cNvPr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.meta.custDataLstTags",
+      "kind": "packaging",
+      "subject": "p:custDataLst / p:tags metadata parts (ppt/tags/tag*.xml)",
+      "value": "presentations, slides, and individual shapes may attach p:custDataLst/p:tags[@r:id] pointing to ppt/tags/tagN.xml containing p:tagLst/p:tag[@name, @val] key-value string pairs",
+      "viewer_relevance": "add-ins and automated deck generators store semantic metadata in ppt/tags/* without altering visual rendering",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §19.3.1.18 custDataLst, §19.3.1.48 tags, §19.3.2.5 tagLst" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.bg.cascadeAndBgRef",
+      "kind": "behavior",
+      "subject": "Slide background cascade (p:bgPr vs p:bgRef)",
+      "value": "background resolves first from p:sld/p:cSld/p:bg, then p:sldLayout/p:cSld/p:bg, then p:sldMaster/p:cSld/p:bg, and finally solid white; inside p:bg, either explicit p:bgPr (fill+effect) or p:bgRef[@idx 1001+ into bgFillStyleLst + phClr] applies",
+      "viewer_relevance": "slide backgrounds paint beneath all master, layout, and slide shapes",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §19.3.1.2 bg, §19.3.1.4 bgPr, §19.3.1.5 bgRef" },
+        { "spec": "corpus", "ref": "p04-theme-colors-gradients" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.anim.bldLstAndParagraphBuilds",
+      "kind": "attributes",
+      "subject": "p:timing / p:bldLst paragraph and chart build list",
+      "value": {
+        "bldP": "p:bldP[@spid, @grpId, @build 'allAtOnce'|'p', @bldLvl 1..5, @animBg bool, @rev bool] splits bulleted paragraphs into sequential click steps",
+        "bldGraphic": "p:bldGraphic/p:bldSub animates charts by series/category or SmartArt shapes one-by-one"
+      },
+      "viewer_relevance": "presentation players step through bullet levels in bldLst order while static viewers render all text visible",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §19.5.14 bldGraphic, §19.5.15 bldLst, §19.5.16 bldP" },
+        { "spec": "corpus", "ref": "p05-transitions-size-links" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.anim.motionPathNormalized",
+      "kind": "attributes",
+      "subject": "p:animMotion normalized slide-fraction motion path",
+      "value": {
+        "path": "SVG-like command string (M, L, C, Z, E) where coordinates are fractions of slide width/height (0.0..1.0, relative to shape center when origin='layout')",
+        "attrs": "origin ('parent'|'layout'), pathEditMode ('relative'|'fixed'), rAng (rotation angle in 1/60000th deg)"
+      },
+      "viewer_relevance": "multiplying normalized path coordinates by p:sldSz cx/cy keeps motion paths resolution-independent",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §19.5.4 animMotion" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.anim.colorScaleRotPrimitives",
+      "kind": "attributes",
+      "subject": "p:animClr, p:animScale, and p:animRot behavior units",
+      "value": {
+        "animClr": "clrSpc ('rgb'|'hsl'), dir ('cw'|'ccw'), with p:from/p:to/p:by colour children",
+        "animScale": "p:by/p:from/p:to x and y in 1/1000th % (100000 = 100%)",
+        "animRot": "@by, @from, @to in 1/60000th degree (21600000 = 360 deg)"
+      },
+      "viewer_relevance": "unifies animation units with DrawingML's 1/1000th % and 1/60000th deg conventions",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §19.5.2 animClr, §19.5.5 animRot, §19.5.6 animScale" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.action.ppactionVerbs",
+      "kind": "value-space",
+      "subject": "p:hlinkClick / p:hlinkHover @action ppaction:// verbs",
+      "value": [
+        "ppaction://hlinkshowjump?jump=nextslide|previousslide|firstslide|lastslide|endshow|lastslideviewed",
+        "ppaction://hlinksldjump (target slide via @r:id)",
+        "ppaction://customshow?id=N&return=true|false",
+        "ppaction://hlinkfile (external file)",
+        "ppaction://program (restricted in sandboxed viewers)"
+      ],
+      "viewer_relevance": "viewers handle showjump/sldjump/customshow internally while blocking ppaction://program for security",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §20.1.2.2.23 hlinkClick, §20.1.2.2.24 hlinkHover" },
+        { "spec": "corpus", "ref": "p05-transitions-size-links" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.mastersAnimInk.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "hide master decorative shapes when p:sld/@showMasterSp='0' and skip any shape with p:cNvPr/@hidden='1'",
+        "resolve slide background via sld -> sldLayout -> sldMaster -> white, handling both p:bgPr and p:bgRef (idx 1001+)",
+        "allow ppaction://hlinkshowjump and hlinksldjump navigation while blocking ppaction://program",
+        "scale p:animMotion coordinates by p:sldSz cx/cy and size notes pages to p:notesSz"
+      ],
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §19.2–§19.5" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

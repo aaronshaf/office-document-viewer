@@ -163,8 +163,9 @@ describe('PDF selection reading order', () => {
     expect(html).toContain('data-pdf-fs="12"');
 
     const css = getBaseStylesheet('light');
-    expect(css).toContain('padding: 0.12em 0.04em');
-    expect(css).toContain('margin: -0.12em -0.04em');
+    expect(css).toContain('padding: 0.2em 0.04em');
+    expect(css).toContain('margin: -0.2em -0.04em');
+    expect(css).toContain('.odv-pdf-end-of-content');
     expect(css).toContain('.odv-pdf-span::selection');
     expect(css).toContain("[data-theme='dark'] .odv-pdf-span::selection");
     expect(css).toContain('.odv-pdf-text-layer');

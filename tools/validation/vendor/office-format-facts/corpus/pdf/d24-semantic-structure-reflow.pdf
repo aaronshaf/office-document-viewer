@@ -1,0 +1,54 @@
+%PDF-2.0
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Lang (en-US) /MarkInfo << /Marked true >> /StructTreeRoot 6 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Tabs /S /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 165 >>
+stream
+/Title << /MCID 0 >> BDC
+BT /F1 20 Tf 72 720 Td (Semantic Structure Reflow) Tj ET
+EMC
+/FENote << /MCID 1 >> BDC
+BT /F1 10 Tf 72 100 Td (Footnote body text) Tj ET
+EMC
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+6 0 obj
+<< /Type /StructTreeRoot /Namespaces [7 0 R] /K [8 0 R 9 0 R] /ParentTree << /Nums [0 [8 0 R 9 0 R]] >> >>
+endobj
+7 0 obj
+<< /Type /Namespace /NS (http://iso.org/pdf2/ssn) >>
+endobj
+8 0 obj
+<< /Type /StructElem /S /Title /NS 7 0 R /P 6 0 R /Pg 3 0 R /K [0] >>
+endobj
+9 0 obj
+<< /Type /StructElem /S /FENote /NS 7 0 R /P 6 0 R /Pg 3 0 R /A << /O /FENote /NoteType /Footnote >> /K [1] >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000015 00000 n 
+0000000129 00000 n 
+0000000186 00000 n 
+0000000321 00000 n 
+0000000537 00000 n 
+0000000607 00000 n 
+0000000729 00000 n 
+0000000797 00000 n 
+0000000882 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+1008
+%%EOF

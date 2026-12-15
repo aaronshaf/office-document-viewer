@@ -23,6 +23,10 @@ export interface PdfFont {
   readonly italic: boolean;
   readonly embedded: boolean;
   readonly vertical: boolean;
+  /** Glyph-metric class used for fallback widths and generic-family hints (fixed-pitch inferred from `/Flags` or `/Widths` uniformity). */
+  readonly metrics: 'mono' | 'serif' | 'sans';
+  /** Advance of the space glyph in thousandths of an em (drives `TJ` regime classification). */
+  readonly spaceWidth: number;
   /** Decodes a show-string operand. */
   decode(bytes: Uint8Array): DecodedGlyph[];
 }
@@ -391,6 +395,28 @@ export function resolveFont(reader: PdfReader, fontObj: PdfObj | undefined): Pdf
     widthScale = ((fm[0] ?? 0.001) * 1000) / 1;
   }
 
+  // pdfTeX emits /Flags 4 (Symbolic only) for subsetted Type 1 fonts, omitting FixedPitch (bit 0). A uniform /Widths
+  // table (e.g. 525 across printable ASCII in Computer Modern Typewriter) identifies fixed-pitch faces.
+  let metrics: Metrics = fam.metrics;
+  let uniformWidth = 0;
+  if (widths !== undefined) {
+    const positive = widths.filter((w) => w > 0);
+    if (positive.length >= 10) {
+      const lo = Math.min(...positive);
+      const hi = Math.max(...positive);
+      if (hi - lo <= 2) {
+        uniformWidth = positive.reduce((a, b) => a + b, 0) / positive.length;
+        if (metrics !== 'mono') metrics = 'mono';
+      }
+    }
+  }
+  let spaceWidth: number;
+  if (widths !== undefined && first <= 32 && 32 - first < widths.length && (widths[32 - first] as number) > 0) {
+    spaceWidth = Math.round((widths[32 - first] as number) * widthScale);
+  } else if (metrics === 'mono') {
+    spaceWidth = uniformWidth > 0 ? Math.round(uniformWidth) : 600;
+  } else spaceWidth = metrics === 'serif' ? 250 : 278;
+
   const encTable = table;
   return {
     subtype,
@@ -400,13 +426,15 @@ export function resolveFont(reader: PdfReader, fontObj: PdfObj | undefined): Pdf
     italic: style.italic,
     embedded,
     vertical: false,
+    metrics,
+    spaceWidth,
     decode(bytes) {
       const out: DecodedGlyph[] = [];
       for (const code of bytes) {
         const mapped = toUnicode?.lookup(code, 1) ?? encTable[code] ?? (code >= 0x20 ? String.fromCharCode(code) : '');
         let w: number | undefined;
         if (widths !== undefined && code >= first && code - first < widths.length) w = (widths[code - first] as number) * widthScale;
-        if (w === undefined || (w === 0 && missing > 0)) w = missing > 0 ? missing : builtinWidth(fam.metrics, mapped);
+        if (w === undefined || (w === 0 && missing > 0)) w = missing > 0 ? missing : builtinWidth(metrics, mapped);
         out.push({ text: mapped, width: w, isSpace: code === 32 });
       }
       return out;
@@ -451,6 +479,11 @@ function buildType0(reader: PdfReader, dict: PdfDict, baseFont: string, toUnicod
     italic: style.italic,
     embedded,
     vertical,
+    metrics: fam.metrics,
+    spaceWidth: ((): number => {
+      const sp = wmap.get(32);
+      return sp !== undefined && sp > 0 ? Math.round(sp) : fam.metrics === 'mono' ? 600 : fam.metrics === 'serif' ? 250 : 278;
+    })(),
     decode(bytes) {
       const out: DecodedGlyph[] = [];
       const ranges = toUnicode?.spaceRanges ?? [];
@@ -489,6 +522,8 @@ export function fallbackFont(): PdfFont {
     italic: false,
     embedded: false,
     vertical: false,
+    metrics: 'sans',
+    spaceWidth: 278,
     decode(bytes) {
       return Array.from(bytes, (c) => (c === 32 ? FALLBACK_SPACE : { text: c >= 0x20 ? String.fromCharCode(c) : '', width: builtinWidth('sans', String.fromCharCode(c)), isSpace: false }));
     },

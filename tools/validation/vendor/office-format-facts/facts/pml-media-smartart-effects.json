@@ -1,0 +1,225 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-media-smartart-effects",
+  "facts": [
+    {
+      "id": "pml.media.blipFillCropAndTile",
+      "kind": "attributes",
+      "subject": "a:blipFill / a:srcRect, a:stretch, a:tile, and image effects",
+      "value": {
+        "srcRect": "l, t, r, b in 1/1000th percent (100000 = 100%); positive values crop inward, negative values pad outward",
+        "stretch_vs_tile": "a:stretch/a:fillRect stretches the cropped image across the shape; a:tile repeats with tx, ty, sx, sy, flip (none|x|y|xy), and algn",
+        "color_effects": "a:blip children include a:alphaModFix (amt in 1/1000th % opacity), a:grayscl, a:biLevel (thresh), a:duotone, and a:clrChange (clrFrom -> clrTo)"
+      },
+      "viewer_relevance": "cropping percentages apply to the source image dimensions before stretching into the shape's a:xfrm/a:ext bounding box",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §20.1.8.14 blipFill, §20.1.8.55 srcRect, §20.1.8.58 tile" },
+        { "spec": "corpus", "ref": "p04-theme-colors-gradients" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.media.audioVideoPosterFrame",
+      "kind": "content-model",
+      "subject": "p:pic / p:nvPicPr / p:nvPr embedded audio and video",
+      "value": {
+        "media_refs": "a:audioFile, a:videoFile, a:wavAudioFile, or p14:media extension referencing ppt/media/* via r:link or r:embed",
+        "poster_frame": "the enclosing p:pic carries a standard a:blipFill poster image so static viewers render the video thumbnail cleanly without media playback",
+        "timing_hooks": "p:timing/p:tnLst uses p:audio and p:video nodes targeting the p:pic spid for playback triggers"
+      },
+      "viewer_relevance": "read-only slide viewers paint p:pic/p:blipFill as the poster frame and optionally show a play-badge overlay",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §19.3.1.33 nvPr, §19.5.12 audio, §19.5.93 video, §20.1.3.2 audioFile" },
+        { "spec": "MS-PPTX", "ref": "p14:media extension" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.smartart.relIdsAndFallbackDrawing",
+      "kind": "packaging",
+      "subject": "SmartArt dgm:relIds and dsp:drawing pre-computed fallback",
+      "value": {
+        "parts": "p:graphicFrame/a:graphic/a:graphicData/dgm:relIds references ppt/diagrams/data*.xml (r:dm), layout*.xml (r:lo), quickStyle*.xml (r:qs), and colors*.xml (r:cs)",
+        "fallback_drawing": "PowerPoint writes ppt/diagrams/drawing*.xml (dsp:drawing containing a standard DrawingML spTree) so viewers without a SmartArt layout engine can render exact shapes and text"
+      },
+      "viewer_relevance": "rendering dsp:drawing avoids implementing the entire SmartArt constraint solver while preserving visual fidelity",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §21.4 DrawingML - Diagrams (dgm:relIds)" },
+        { "spec": "MS-ODRAWXML", "ref": "dsp:drawing pre-computed diagram fallback" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.effects.scene3dAndSp3d",
+      "kind": "attributes",
+      "subject": "DrawingML 3D formatting (a:scene3d and a:sp3d)",
+      "value": {
+        "scene3d": "a:camera (prst e.g. orthographicFront, perspectiveFront, isometricTopUp + optional a:rot), a:lightRig (rig + dir), optional a:backdrop",
+        "sp3d": "extrusionH (EMU), contourW (EMU), prstMaterial (matte, plastic, metal, warmMatte, dkEdge, softEdge, flat, softmetal, clear, powder, translucentPowder), a:bevelT, a:bevelB"
+      },
+      "viewer_relevance": "2-D slide viewers degrade a:sp3d gracefully to flat 2-D shapes + a:effectLst shadows when a 3-D shader is unavailable",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §20.1.5.8 scene3d, §20.1.5.12 sp3d" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.text.wordArtWarpAndTextEffects",
+      "kind": "attributes",
+      "subject": "WordArt a:prstTxWarp, outlined text, and gradient text",
+      "value": {
+        "prstTxWarp": "a:bodyPr/a:prstTxWarp[@prst] (e.g. textArchUp, textWave1, textDeflate, textPlain) with optional a:avLst adjustment guides",
+        "run_styling": "a:rPr accepts a:gradFill (gradient text), a:blipFill (picture-filled text), a:ln (stroked text outline), and a:effectLst (text shadow/glow/reflection)"
+      },
+      "viewer_relevance": "applying a:rPr/a:gradFill and a:rPr/a:ln renders stylized slide titles accurately without needing full 3-D mesh warping",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §21.1.2.1.28 prstTxWarp, §21.1.2.3.9 rPr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.sections.p14SectionLst",
+      "kind": "content-model",
+      "subject": "Slide sections (p14:sectionLst / p14:section)",
+      "value": "stored in presentation.xml p:extLst using extension URI for p14:sectionLst; each p14:section carries @name, @id GUID, and p14:sldIdLst/p14:sldId[@id] grouping slide IDs into named collapsible deck sections",
+      "viewer_relevance": "enables slide-sorter section headers and section-based deck navigation",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.1.5 CT_SectionList, p14:sectionLst" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.transitions.morphAndExclamationNaming",
+      "kind": "behavior",
+      "subject": "Morph transition (p159:morph) and !! shape matching",
+      "value": "PowerPoint's Morph transition (p159:morph with @option 'byObject'|'byWord'|'byChar') interpolates position, scale, rotation, and colour of matching shapes across consecutive slides; shapes whose p:cNvPr/@name starts with '!!' force explicit cross-slide object pairing",
+      "viewer_relevance": "static viewers render each slide's final geometry directly, while animated presenters interpolate matching '!!' shapes",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "p159:morph transition extension" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.table.styleFlagsAndTableStylesXml",
+      "kind": "attributes",
+      "subject": "DrawingML table style flags (a:tblPr) and tableStyles.xml",
+      "value": {
+        "tblPr_flags": ["firstRow", "lastRow", "firstCol", "lastCol", "bandRow", "bandCol", "rtl"],
+        "tableStyleId": "GUID child matching a:tblStyle/@styleId in ppt/tableStyles.xml (defining wholeTbl, band1H/2H, band1V/2V, firstRow, lastRow, firstCol, lastCol, and corner cells)"
+      },
+      "viewer_relevance": "cell fill and border resolution cascades from tableStyles.xml (by active a:tblPr flags) down to explicit a:tcPr overrides",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §21.1.3.15 tblPr, §20.1.4.2.26 tblStyle" },
+        { "spec": "corpus", "ref": "p03-shapes-group-table" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.table.rowHeightAndCellMargins",
+      "kind": "attributes",
+      "subject": "DrawingML table row height (a:tr/@h) and cell margins/anchor (a:tcPr)",
+      "value": {
+        "tr_h": "required minimum row height in EMU (e.g. 558800 EMU = 44 pt); rows grow taller if wrapped cell content exceeds @h",
+        "tcPr_default_margins_emu": { "marL": 91440, "marR": 91440, "marT": 45720, "marB": 45720 },
+        "tcPr_anchor": ["t (top, default)", "ctr (middle)", "b (bottom)"]
+      },
+      "viewer_relevance": "omitted a:tcPr/@marL and @marR default to 91440 EMU (0.10 in = 7.2 pt) and @marT/@marB default to 45720 EMU (0.05 in = 3.6 pt); @anchor vertically aligns cell text within the resolved row height",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §21.1.3.16 tr, §21.1.3.17 tcPr" },
+        { "spec": "corpus", "ref": "p03-shapes-group-table" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.table.cellBordersAndUnstyledFallback",
+      "kind": "behavior",
+      "subject": "DrawingML table cell borders (a:tcPr/a:ln*) and unstyled table fallback",
+      "value": {
+        "border_elements": ["a:lnL", "a:lnR", "a:lnT", "a:lnB", "a:lnTlToBr", "a:lnBlToTr"],
+        "unstyled_fallback": "when a:tblPr omits a:tableStyleId and a:tcPr omits explicit a:ln* borders, PowerPoint renders no borders (or applies ppt/tableStyles.xml/@def if present), whereas LibreOffice Impress draws thin cell grid lines"
+      },
+      "viewer_relevance": "explicit a:tcPr border lines override tableStyles.xml; viewers targeting PowerPoint parity should resolve tableStyles.xml/@def rather than inventing unconditional grid lines",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §21.1.3.17 tcPr, §20.1.4.2.27 tblStyleLst" },
+        { "spec": "observation", "ref": "PowerPoint vs LibreOffice Impress unstyled DrawingML table border rendering" },
+        { "spec": "corpus", "ref": "p03-shapes-group-table" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.style.shapeStyleRefsAndPhClr",
+      "kind": "behavior",
+      "subject": "p:style (a:lnRef, a:fillRef, a:effectRef, a:fontRef) and phClr",
+      "value": {
+        "idx_ranges": "idx=0 means no style; 1..999 indexes theme fmtScheme (lnStyleLst, fillStyleLst, effectStyleLst); 1001+ indexes bgFillStyleLst (1001 = first bgFill)",
+        "phClr_substitution": "the colour child inside a:lnRef/a:fillRef/a:effectRef replaces any a:schemeClr[@val='phClr'] placeholder inside the referenced fmtScheme entry",
+        "override_rule": "explicit fill/line/effect inside p:spPr overrides the corresponding p:style reference"
+      },
+      "viewer_relevance": "ignoring p:style renders theme-styled shapes invisible or unstyled when p:spPr omits explicit solidFill/ln",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §19.3.1.46 style, §20.1.4.2.10 fillRef, §20.1.4.2.19 lnRef" },
+        { "spec": "corpus", "ref": "p09-fmtscheme-sysclr-geom" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.bodyPr.verticalTextAnchorAndInsets",
+      "kind": "attributes",
+      "subject": "a:bodyPr @vert, @anchor, @anchorCtr, and default text-box insets",
+      "value": {
+        "vert": ["horz (default)", "vert (90 deg CW)", "vert270 (270 deg CW)", "wordArtVert", "eaVert", "mongolianVert", "wordArtVertRtl"],
+        "anchor": ["t (top, default)", "ctr (middle)", "b (bottom)", "just", "dist"],
+        "anchorCtr": "boolean horizontally centering the text block as a whole inside the shape",
+        "default_insets_emu": { "lIns": 91440, "rIns": 91440, "tIns": 45720, "bIns": 45720 }
+      },
+      "viewer_relevance": "default 0.10 in left/right (91440 EMU) and 0.05 in top/bottom (45720 EMU) padding applies whenever lIns/rIns/tIns/bIns are omitted",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §21.1.2.1.1 bodyPr, §20.1.10.83 ST_TextVerticalType" },
+        { "spec": "corpus", "ref": "p01-title-body-slide" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pPr.tabsHangingIndentsAndRtl",
+      "kind": "attributes",
+      "subject": "DrawingML a:pPr tab stops, hanging indents, and RTL",
+      "value": {
+        "tabLst": "a:tabLst/a:tab[@pos EMU, @algn 'l'|'ctr'|'r'|'dec']; omitted @defTabSz defaults to 914400 EMU (1 inch)",
+        "hanging_indent": "negative @indent (e.g. -342900 EMU) combined with positive @marL (e.g. 342900 EMU) places bullets at marL + indent and wrapped text at marL",
+        "rtl": "a:pPr/@rtl boolean switches paragraph base direction to right-to-left"
+      },
+      "viewer_relevance": "wrong sign handling on negative a:pPr/@indent pushes bullet markers off the left edge of slide text boxes",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §21.1.2.2.7 pPr, §21.1.2.2.13 tab, §21.1.2.2.14 tabLst" },
+        { "spec": "corpus", "ref": "p06-hidden-hf-bullets" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.ole.embeddedObjectsAndFallbackPic",
+      "kind": "content-model",
+      "subject": "p:oleObj embedded OLE objects and mc:AlternateContent fallback",
+      "value": "embedded Excel ranges, Visio drawings, or MathType equations live inside p:graphicFrame/a:graphic/a:graphicData/mc:AlternateContent/mc:Choice/p:oleObj (referencing ppt/embeddings/*.bin) paired with an embedded p:pic static EMF/PNG fallback image for cross-platform rendering",
+      "viewer_relevance": "non-Windows viewers render the p:pic fallback image directly without invoking COM/OLE servers",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §19.3.2.4 oleObj, Part 3 §10.2.1 AlternateContent" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.mediaVisuals.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "apply a:srcRect cropping (1/1000th %) before stretching or tiling a:blipFill",
+        "render dsp:drawing for SmartArt and p:pic fallback frames for audio, video, and OLE objects",
+        "resolve p:style lnRef/fillRef/effectRef with phClr substitution when p:spPr omits explicit styling",
+        "apply default a:bodyPr insets (91440 EMU L/R, 45720 EMU T/B) and negative a:pPr/@indent for hanging bullets"
+      ],
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §19.3, §20.1, §21.1" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

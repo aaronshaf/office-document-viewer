@@ -126,14 +126,13 @@
       "id": "pdf.sig.fieldMDPAction",
       "kind": "behavior",
       "subject": ["FieldMDP", "/Action", "/Fields"],
-      "value": "a FieldMDP transform names an action of All, Include or Exclude and a list of field names; All locks every field, Include locks only the listed fields, and Exclude locks every field except the listed ones",
+      "value": "a FieldMDP transform parameters dictionary requires /Action (/All, /Include, or /Exclude, with no default when omitted) and /Fields (required for /Include and /Exclude); /All locks every field, /Include locks only listed fields, and /Exclude locks all except listed fields",
       "viewer_relevance": "a field locked by FieldMDP refuses edits after signing even when the document otherwise permits form filling",
-      "needs": "confirm the Action default when the key is absent before a conformance test relies on it",
       "provenance": [
-        { "spec": "ISO-32000-1", "ref": "§12.8.2.2 Signature Reference Dictionary" },
+        { "spec": "ISO-32000-1", "ref": "§12.8.2.4 FieldMDP, Table 256" },
         { "spec": "corpus", "ref": "d09-forms-security" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.sig.signatureFieldAndFlags",
@@ -160,44 +159,42 @@
         "Certs": "array of stream references holding DER certificates",
         "OCSPs": "array of stream references holding OCSP responses",
         "CRLs": "array of stream references holding certificate revocation lists",
-        "VRI": "dictionary keyed by the validation-related-information key of each signature, holding its own Cert, OCSP and CRL arrays and optional timestamp"
+        "VRI": "dictionary keyed by each signature's uppercase hex SHA-1 VRI key, holding its own Cert, OCSP, and CRL arrays plus optional /TU or /TS timestamp"
       },
-      "viewer_relevance": "the DSS carries the revocation evidence a validator needs to check a signature later, after the signer's OCSP or CRL service may be gone",
-      "needs": "confirm the DSS and VRI clause numbers in ISO 32000-2 and whether DSS is normative there or defined by the PAdES profile",
+      "viewer_relevance": "normative in ISO 32000-2 §12.8.4.3; carries long-term revocation evidence for offline PAdES-LTV validation",
       "provenance": [
-        { "spec": "ISO-32000-2", "ref": "§12.8.4.3 Document Security Store" },
+        { "spec": "ISO-32000-2", "ref": "§12.8.4.3 Document Security Store (DSS)" },
         { "spec": "corpus", "ref": "d09-forms-security" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.sig.vriKeyDerivation",
       "kind": "invariant",
       "subject": ["/VRI", "signature value"],
-      "value": "each VRI key is the uppercase hexadecimal SHA-1 digest of the signature's Contents value bytes, and the matching VRI entry holds only the validation material for that one signature",
-      "viewer_relevance": "a viewer that keys by a different hash or by the signature object number cannot find the validation data, so it must recompute the SHA-1 over the same bytes the signer wrote",
-      "needs": "verify the digest input and the key case in the DSS clause before writing a conformance vector",
+      "value": "each /VRI dictionary key is the uppercase hexadecimal SHA-1 digest of the DER-encoded signature value bytes from /Contents (excluding hex angle brackets and trailing zero-padding)",
+      "viewer_relevance": "a viewer that keys by a different hash or lowercase hex misses the signature's long-term validation material",
       "provenance": [
-        { "spec": "ISO-32000-2", "ref": "§12.8.4.3 Document Security Store" },
+        { "spec": "ISO-32000-2", "ref": "§12.8.4.3 Document Security Store (DSS)" },
         { "spec": "corpus", "ref": "d09-forms-security" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.sig.docTimeStampType",
       "kind": "content-model",
       "subject": ["/Type /DocTimeStamp", "ETSI.RFC3161"],
       "value": {
-        "Type": "DocTimeStamp on a signature dictionary that carries a time-stamp token over the document",
+        "Type": "DocTimeStamp on a signature dictionary that carries an RFC 3161 time-stamp token over the document",
         "SubFilter": "ETSI.RFC3161",
-        "use": "renews the protection of earlier signatures when their certificates approach expiry, by covering the earlier revisions in its own ByteRange"
+        "use": "renews protection of earlier signatures when certificates approach expiry by covering earlier revisions in its ByteRange"
       },
-      "viewer_relevance": "a document time stamp is an ordinary signature dictionary to the byte-range rules, but it is not a signer identity, so a viewer shows it as a time record rather than a signer",
+      "viewer_relevance": "a document time stamp follows standard ByteRange rules but represents a trusted timestamp record rather than a signer identity",
       "provenance": [
-        { "spec": "ISO-32000-2", "ref": "§12.8.5 Document Time Stamp" },
+        { "spec": "ISO-32000-2", "ref": "§12.8.5 Document time-stamp (DTS) dictionary" },
         { "spec": "corpus", "ref": "d09-forms-security" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.sig.incrementalPreservation",

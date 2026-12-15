@@ -1,0 +1,202 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-pagination-imposition",
+  "facts": [
+    {
+      "id": "pdf.page.layoutSpreadModes",
+      "kind": "value-space",
+      "subject": "Catalog /PageLayout display modes",
+      "value": {
+        "SinglePage": "one page at a time (default)",
+        "OneColumn": "continuous single-column scroll",
+        "TwoColumnLeft": "two-column continuous scroll with odd-numbered pages on the left",
+        "TwoColumnRight": "two-column continuous scroll with odd-numbered pages on the right (solo cover page)",
+        "TwoPageLeft": "two-page spread without continuous scroll, odd pages on left",
+        "TwoPageRight": "two-page spread without continuous scroll, odd pages on right (book cover layout)"
+      },
+      "viewer_relevance": "TwoPageRight / TwoColumnRight keeps page 1 as a standalone cover so facing spreads (2–3, 4–5) align like a printed book",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.2 Document Catalog, Table 28" },
+        { "spec": "corpus", "ref": "d22-pagination-imposition" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.page.viewerPrefsBindingDirection",
+      "kind": "attributes",
+      "subject": "ViewerPreferences /Direction reading and binding order",
+      "value": {
+        "L2R": "left-to-right reading order and left-edge binding (default)",
+        "R2L": "right-to-left reading order and right-edge binding (Arabic, Hebrew, and vertical Japanese books/manga)"
+      },
+      "viewer_relevance": "in TwoPageRight + /Direction /R2L, facing spreads place page 2 on the right and page 3 on the left",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.2 Viewer Preferences, Table 150" },
+        { "spec": "corpus", "ref": "d22-pagination-imposition" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.page.viewerPrefsPrintDuplex",
+      "kind": "attributes",
+      "subject": "ViewerPreferences print scaling and duplex hints",
+      "value": {
+        "PrintScaling": "/AppDefault (default) or /None (print at exact 100% scale, critical for labels/barcodes/patterns)",
+        "Duplex": "/Simplex, /DuplexFlipShortEdge, or /DuplexFlipLongEdge",
+        "PickTrayByPDFSize": "boolean requesting paper tray selection from page /MediaBox size",
+        "PrintPageRange": "array of 1-based [first last ...] page-range pairs pre-populated in print dialog",
+        "NumCopies": "suggested default copy count (default 1)"
+      },
+      "viewer_relevance": "shipping labels and architectural drawings set /PrintScaling /None so print dialogs do not shrink-to-fit",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.2 Viewer Preferences, Table 150" },
+        { "spec": "corpus", "ref": "d22-pagination-imposition" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.page.viewerPrefsBoxSelection",
+      "kind": "attributes",
+      "subject": "ViewerPreferences /ViewArea, /ViewClip, /PrintArea, /PrintClip",
+      "value": {
+        "keys": ["/ViewArea", "/ViewClip", "/PrintArea", "/PrintClip"],
+        "allowed_values": ["/MediaBox", "/CropBox (default)", "/BleedBox", "/TrimBox", "/ArtBox"]
+      },
+      "viewer_relevance": "lets a prepress PDF display /TrimBox on screen while printing /BleedBox with crop marks",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.2 Viewer Preferences, Table 150" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.page.pageLabelsNumberTree",
+      "kind": "attributes",
+      "subject": "Catalog /PageLabels number tree",
+      "value": {
+        "keys_on_label_dict": {
+          "S": "/D decimal, /R uppercase Roman, /r lowercase Roman, /A uppercase alpha (A..Z, AA..ZZ), /a lowercase alpha; omitted = prefix-only",
+          "P": "optional label prefix text string (e.g. 'A-')",
+          "St": "optional starting integer >= 1 (default 1)"
+        },
+        "tree_key": "0-based physical page index starting each range; index 0 must exist when /PageLabels is present"
+      },
+      "viewer_relevance": "enables book frontmatter (i, ii, iii) followed by main body (1, 2, 3) and appendix labels (A-1) in viewer page pickers",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.4.2 Page Labels, Table 159" },
+        { "spec": "corpus", "ref": "d22-pagination-imposition" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.page.mixedSizesAndOrientations",
+      "kind": "behavior",
+      "subject": "Heterogeneous page sizes and orientations in one document",
+      "value": "each /Page leaf in the page tree may specify its own /MediaBox, /CropBox, /Rotate, and /UserUnit independently of sibling pages (e.g. an 11x17 landscape fold-out table inside a Letter portrait report)",
+      "viewer_relevance": "scroll containers and thumbnail grids must compute layout geometry per page rather than caching page 1's dimensions globally",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects, Table 30" },
+        { "spec": "corpus", "ref": "d02-pages-boxes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.page.boxNestingHierarchy",
+      "kind": "behavior",
+      "subject": "Page boundary box clamping and prepress nesting",
+      "value": "/CropBox, /BleedBox, /TrimBox, and /ArtBox are each clamped to /MediaBox; when omitted, /CropBox defaults to /MediaBox and /BleedBox, /TrimBox, and /ArtBox default to /CropBox (print bleed typically extends 9 pt / 3 mm outside /TrimBox)",
+      "viewer_relevance": "clamping prevents invalid boxes outside /MediaBox from expanding the rendered page canvas",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.11.2.1 Page Boundaries" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.page.printerMarkAnnotations",
+      "kind": "attributes",
+      "subject": "PrinterMark annotations (/Subtype /PrinterMark)",
+      "value": "non-interactive prepress annotation placed outside /TrimBox within /MediaBox for crop marks, registration targets, and colour bars; typically sets /F Print + ReadOnly + Locked and carries /MN mark name plus /AP /N",
+      "viewer_relevance": "screen viewers clipping to /TrimBox automatically hide /PrinterMark annotations while print pipelines retain them",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.5.6.20 Printer's Mark Annotations, Table 190" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.page.explicitDestZoomModes",
+      "kind": "value-space",
+      "subject": "Explicit destination fit and zoom modes",
+      "value": {
+        "XYZ": "[page /XYZ left top zoom] — null for any coordinate or zoom (or zoom=0) leaves current viewer value unchanged",
+        "Fit": "[page /Fit] — fit entire page in window",
+        "FitH_FitV": "[page /FitH top] (fit width at y=top) and [page /FitV left] (fit height at x=left)",
+        "FitR": "[page /FitR left bottom right top] — fit specified rectangle",
+        "FitB_FitBH_FitBV": "same as Fit/FitH/FitV but fitting the page's content bounding box"
+      },
+      "viewer_relevance": "preserving current zoom when /XYZ zoom is null or 0 prevents jarring zoom resets when clicking TOC bookmarks",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.3.2.2 Explicit Destinations, Table 151" },
+        { "spec": "corpus", "ref": "d22-pagination-imposition" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.page.pageModeAndNonFullScreen",
+      "kind": "value-space",
+      "subject": "Catalog /PageMode and ViewerPreferences /NonFullScreenPageMode",
+      "value": {
+        "PageMode": ["/UseNone (default)", "/UseOutlines", "/UseThumbs", "/FullScreen", "/UseOC", "/UseAttachments"],
+        "NonFullScreenPageMode": "mode restored when exiting /FullScreen (/UseNone, /UseOutlines, /UseThumbs, /UseOC)"
+      },
+      "viewer_relevance": "signals whether the document author wants the bookmark sidebar, attachments pane, or full-screen presentation mode opened on load",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.2 Table 28, §12.2 Table 150" },
+        { "spec": "corpus", "ref": "d22-pagination-imposition" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.page.outlineItemStylingAndCount",
+      "kind": "attributes",
+      "subject": "Outline (bookmark) item /C, /F, and /Count sign",
+      "value": {
+        "C": "optional 3-number DeviceRGB colour array [r g b] for bookmark text (default [0 0 0])",
+        "F": "optional 1-indexed bitmask: bit 1 italic, bit 2 bold",
+        "Count_sign": "positive /Count = number of visible descendant items (initially expanded); negative /Count = initially collapsed (abs value = descendants if opened); 0 or omitted = no children"
+      },
+      "viewer_relevance": "negative /Count keeps deep multi-hundred-section TOC trees collapsed on initial open",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.3.3 Document Outline, Table 153" },
+        { "spec": "corpus", "ref": "d22-pagination-imposition" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.page.thumbnailStream",
+      "kind": "attributes",
+      "subject": "Page /Thumb thumbnail Image XObject",
+      "value": "optional indirect Image XObject stream on a /Page dictionary storing a pre-rendered low-resolution preview (DeviceGray, DeviceRGB, or Indexed; typically ~106x106 px max); viewers may ignore it and render live thumbnails",
+      "viewer_relevance": "modern viewers usually render crisp live thumbnails on demand rather than displaying stale /Thumb bitmaps",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.3.4 Thumbnail Images, §7.7.3.3 Table 30" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.page.tabsFocusOrder",
+      "kind": "value-space",
+      "subject": "Page /Tabs annotation focus traversal order",
+      "value": {
+        "R": "row order (visual top-to-bottom, left-to-right)",
+        "C": "column order (visual left-to-right, top-to-bottom)",
+        "S": "structure order (following /StructTreeRoot /OBJR order; required for PDF/UA accessibility)",
+        "A_and_W_pdf20": "PDF 2.0 adds /A (annotations array order) and /W (widget annotation order)"
+      },
+      "viewer_relevance": "controls keyboard Tab navigation order across links and interactive form fields",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects, Table 30" },
+        { "spec": "ISO-32000-2", "ref": "§7.7.3.3 Page objects" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
