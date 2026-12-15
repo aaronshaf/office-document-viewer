@@ -578,7 +578,14 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   max-width: 100%;
   padding: 1rem;
   background: var(--odv-surface-bg);
+  font-size: 11.5pt;
+  line-height: 1.62;
   overflow-wrap: anywhere;
+}
+
+.odv-pdf-reflow-page p {
+  line-height: 1.6;
+  margin-bottom: 0.7em;
 }
 
 /* ECMA-376 §17.3.2.44 w:webHidden: hidden in web/reflow view, visible in page-sheet and paginated print layout */

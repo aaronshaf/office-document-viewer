@@ -649,28 +649,107 @@ function renderReflowImages(
   return parts.join('');
 }
 
-function stripUnreadableLightInkInline(node: InlineNode): InlineNode {
-  if (node.kind === 'text' && node.style.color !== undefined) {
-    const lum = hexRelativeLuminance(node.style.color);
-    // In Reflow mode, vector background banners/shapes are omitted; drop white/pale ink
-    // on light surfaces so banner titles and subtitles fall back to readable dark theme ink.
-    if (lum !== undefined && lum > 0.55) {
-      const { color: _dropped, ...restStyle } = node.style;
-      void _dropped;
-      return { ...node, style: restStyle };
+const PDF_REFLOW_TARGET_BODY_PT = 11.5;
+const PDF_REFLOW_MIN_BODY_PT = 10.5;
+const PDF_REFLOW_MAX_HEADING_PT = 26;
+const PDF_REFLOW_MAX_SCALE = 1.65;
+
+function collectInlineFontSamples(nodes: readonly InlineNode[], out: Array<{ pt: number; weight: number }>): void {
+  for (const node of nodes) {
+    if (node.kind === 'text') {
+      const fs = node.style.fontSizePt;
+      const len = node.text.trim().length;
+      if (fs !== undefined && Number.isFinite(fs) && fs > 0 && len > 0) {
+        out.push({ pt: fs, weight: len });
+      }
+    } else if (node.kind === 'hyperlink') {
+      collectInlineFontSamples(node.children, out);
     }
-    return node;
+  }
+}
+
+function computePdfReflowFontScale(doc: PdfDocumentIR): number {
+  const samples: Array<{ pt: number; weight: number }> = [];
+  for (const page of doc.pages) {
+    for (const block of page.blocks) {
+      if (block.kind === 'paragraph') {
+        collectInlineFontSamples(block.children, samples);
+      }
+    }
+  }
+  if (samples.length === 0) {
+    return 1;
+  }
+  samples.sort((a, b) => a.pt - b.pt);
+  const totalWeight = samples.reduce((sum, s) => sum + s.weight, 0);
+  const half = totalWeight / 2;
+  let seen = 0;
+  let medianPt = samples[0]!.pt;
+  for (const sample of samples) {
+    seen += sample.weight;
+    if (seen >= half) {
+      medianPt = sample.pt;
+      break;
+    }
+  }
+  if (!(medianPt > 0) || medianPt >= PDF_REFLOW_TARGET_BODY_PT) {
+    return 1;
+  }
+  return Math.min(PDF_REFLOW_MAX_SCALE, PDF_REFLOW_TARGET_BODY_PT / medianPt);
+}
+
+function normalizeReflowInline(node: InlineNode, scale: number, stripLightInk: boolean): InlineNode {
+  if (node.kind === 'text') {
+    let style = node.style;
+    let changed = false;
+    if (stripLightInk && style.color !== undefined) {
+      const lum = hexRelativeLuminance(style.color);
+      // In Reflow mode, vector background banners/shapes are omitted; drop white/pale ink
+      // on light surfaces so banner titles and subtitles fall back to readable dark theme ink.
+      if (lum !== undefined && lum > 0.55) {
+        const { color: _dropped, ...restStyle } = style;
+        void _dropped;
+        style = restStyle;
+        changed = true;
+      }
+    }
+    if (style.fontSizePt !== undefined && Number.isFinite(style.fontSizePt) && style.fontSizePt > 0) {
+      const isScript =
+        style.verticalAlign === 'superscript' || style.verticalAlign === 'subscript';
+      const minPt = isScript ? 8.5 : PDF_REFLOW_MIN_BODY_PT;
+      const maxPt = isScript ? 14 : PDF_REFLOW_MAX_HEADING_PT;
+      const nextPt = Math.round(Math.min(maxPt, Math.max(minPt, style.fontSizePt * scale)) * 10) / 10;
+      if (nextPt !== style.fontSizePt) {
+        style = { ...style, fontSizePt: nextPt };
+        changed = true;
+      }
+    }
+    return changed ? { ...node, style } : node;
   }
   if (node.kind === 'hyperlink') {
-    return { ...node, children: node.children.map(stripUnreadableLightInkInline) };
+    return {
+      ...node,
+      children: node.children.map((child) => normalizeReflowInline(child, scale, stripLightInk)),
+    };
   }
   return node;
 }
 
-function stripUnreadableLightInkBlocks(blocks: readonly BlockNode[]): readonly BlockNode[] {
+function normalizeReflowBlocks(
+  blocks: readonly BlockNode[],
+  scale: number,
+  stripLightInk: boolean,
+): readonly BlockNode[] {
   return blocks.map((block) => {
     if (block.kind === 'paragraph') {
-      return { ...block, children: block.children.map(stripUnreadableLightInkInline) };
+      const { lineHeight: _lh, lineHeightRule: _lhr, ...restParaStyle } = block.style;
+      void _lh;
+      void _lhr;
+      return {
+        ...block,
+        style: restParaStyle,
+        children: block.children.map((child) => normalizeReflowInline(child, scale, stripLightInk)),
+      };
     }
     return block;
   });
@@ -682,12 +761,13 @@ function renderReflowPage(
   options: RenderHtmlOptions,
   assetUrls: ReadonlyMap<string, string>,
   visibility: ReadonlyMap<string, boolean>,
+  fontScale: number,
 ): string {
   const theme = options.theme ?? (options.highContrast ? 'high-contrast' : 'light');
   const ctx = createContext(doc, { ...options, assetUrls }, theme);
   let inner: string;
   if (page.blocks.length > 0) {
-    const blocks = isDarkTheme(theme) ? page.blocks : stripUnreadableLightInkBlocks(page.blocks);
+    const blocks = normalizeReflowBlocks(page.blocks, fontScale, !isDarkTheme(theme));
     inner = renderBlocks(blocks, ctx) + renderReflowImages(page, assetUrls, visibility);
   } else {
     inner = renderReflowFallback(page, assetUrls, visibility);
@@ -851,8 +931,9 @@ export function renderPdfDocumentToHtml(
     return `${wrapperOpen}${emptyState()}</div>`;
   }
   if (mode === 'reflow') {
+    const fontScale = computePdfReflowFontScale(doc);
     const pages = doc.pages
-      .map((page) => renderReflowPage(page, doc, options, assetUrls, visibility))
+      .map((page) => renderReflowPage(page, doc, options, assetUrls, visibility, fontScale))
       .join('');
     return `${wrapperOpen}${pages}</div>`;
   }

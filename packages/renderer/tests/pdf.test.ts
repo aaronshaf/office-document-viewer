@@ -332,4 +332,18 @@ describe('PDF renderer', () => {
     expect(html).toContain('odv-pdf-page');
     expect(html).toContain('data-format="pdf"');
   });
+
+  it('scales dense small-print PDF prose to a comfortable reading size in Reader (reflow) mode', () => {
+    const denseForm = onePage(
+      'BT /F1 18 Tf 72 740 Td (Form Header) Tj ET ' +
+        'BT /F1 7 Tf 72 710 Td (Fine print instructions for completing this dense government form line by line.) Tj ET',
+    );
+    const doc = parsePdf(denseForm);
+    const { html } = renderPdf(doc, 'reflow');
+    expect(html).toContain('Form Header');
+    expect(html).toContain('Fine print instructions');
+    // 7pt body text scales up to comfortable >= 11pt reading size; never left at 7pt.
+    expect(html).not.toContain('font-size: 7pt');
+    expect(html).toMatch(/font-size:\s*11\.\d+pt/);
+  });
 });

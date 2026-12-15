@@ -589,7 +589,7 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
                       )
                     }
                   >
-                    Prev
+                    Previous
                   </button>
                   <span className={styles.diffChangeCounter} aria-live="polite">
                     {activeChangeIndex + 1} / {changeCount} changes
