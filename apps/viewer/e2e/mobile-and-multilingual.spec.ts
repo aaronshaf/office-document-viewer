@@ -76,13 +76,12 @@ test.describe('landing sample library', () => {
     await expectNoSeriousAxeViolations(page, 'landing page');
 
     if (isMobile(page)) {
-      // Single-column stack: the sample library sits below the dropzone card.
-      const dropzone = await page.getByRole('heading', { name: 'Choose a file' }).boundingBox();
-      const samples = await page.getByRole('heading', { name: 'Sample library' }).boundingBox();
-      expect(dropzone).not.toBeNull();
+      // Single-column stack: the document library sits below the file rail controls.
+      const openBtn = await page.getByRole('button', { name: 'Open file' }).boundingBox();
+      const samples = await page.getByRole('heading', { name: 'Open an Office document' }).boundingBox();
+      expect(openBtn).not.toBeNull();
       expect(samples).not.toBeNull();
-      expect(samples!.y).toBeGreaterThan(dropzone!.y);
-      expect(Math.abs(samples!.x - dropzone!.x)).toBeLessThan(4);
+      expect(samples!.y).toBeGreaterThan(openBtn!.y);
     }
   });
 

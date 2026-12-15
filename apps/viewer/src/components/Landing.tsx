@@ -220,51 +220,40 @@ const FORMAT_ICON_CLASS: Readonly<Record<SampleKind, string>> = {
   slide: styles.formatIconSlide ?? '',
 };
 
-const FORMAT_PILL_CLASS: Readonly<Record<SampleKind, string>> = {
-  docx: styles.formatPillDocx ?? '',
-  odt: styles.formatPillOdt ?? '',
-  pdf: styles.formatPillPdf ?? '',
-  slide: styles.formatPillSlide ?? '',
-};
-
-/** Filled dog-ear page glyph; the fill colour comes from the format class (`--doc-fill`). */
-function FormatIcon({ kind, size = 22 }: { readonly kind: SampleKind; readonly size?: number }) {
+/** Compact rounded-square file-type glyph colored via `--doc-fill`. */
+function FormatIcon({ kind, size = 18 }: { readonly kind: SampleKind; readonly size?: number }) {
   return (
     <svg
       className={`${styles.formatIcon} ${FORMAT_ICON_CLASS[kind]}`}
       width={size}
       height={size}
-      viewBox="0 0 20 20"
+      viewBox="0 0 18 18"
       fill="none"
       aria-hidden="true"
       focusable="false"
     >
-      <path
-        d="M4 1.5h7.5L16 6v11.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1Z"
-        fill="var(--doc-fill)"
-      />
-      <path d="M11.5 1.5V5a1 1 0 0 0 1 1H16l-4.5-4.5Z" fill="var(--color-doc-fold)" />
+      <rect x="1.5" y="1.5" width="15" height="15" rx="3" fill="var(--doc-fill)" />
       {kind === 'slide' ? (
         <rect
-          x="5.5"
-          y="9"
-          width="8"
-          height="5.5"
+          x="4.5"
+          y="5.5"
+          width="9"
+          height="7"
           rx="1"
           stroke="var(--color-doc-ink)"
-          strokeWidth="1.3"
+          strokeWidth="1.4"
         />
       ) : (
         <path
           d={
             kind === 'odt'
-              ? 'M6 10h8M6 12.5h5'
+              ? 'M5 6.5h8M5 9.25h8M5 12h4.5'
               : kind === 'pdf'
-                ? 'M6 10h8M6 12.5h8M6 15h4'
-                : 'M6 9.5h8M6 12h8M6 14.5h5'
+                ? 'M5.5 6.25h7M5.5 9h7M5.5 11.75h4.5'
+                : 'M5 6.25h8M5 9h8M5 11.75h5'
           }
           stroke="var(--color-doc-ink)"
-          strokeWidth="1.3"
+          strokeWidth="1.4"
           strokeLinecap="round"
         />
       )}
@@ -272,12 +261,39 @@ function FormatIcon({ kind, size = 22 }: { readonly kind: SampleKind; readonly s
   );
 }
 
-function FormatPill({ entry }: { readonly entry: LibraryEntry }) {
+function CollectionIcon() {
   return (
-    <span className={`${styles.formatPill} ${FORMAT_PILL_CLASS[entry.kind]}`} aria-hidden="true">
-      {entry.ext}
-    </span>
+    <svg
+      className={styles.sampleCollectionIcon}
+      width="15"
+      height="15"
+      viewBox="0 0 18 18"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M2.5 5.25A1.25 1.25 0 0 1 3.75 4h3.1l1.4 1.5h6a1.25 1.25 0 0 1 1.25 1.25v6A1.25 1.25 0 0 1 14.25 14H3.75a1.25 1.25 0 0 1-1.25-1.25v-7.5Z"
+        stroke="currentColor"
+        strokeWidth="1.35"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
+}
+
+const FORMAT_TYPE_LABEL: Readonly<Record<SampleKind, string>> = {
+  docx: 'Word',
+  odt: 'OpenDocument',
+  pdf: 'PDF',
+  slide: 'Slides',
+};
+
+function formatColumnLabel(entry: LibraryEntry): string {
+  if (entry.kind === 'slide') {
+    return entry.ext === 'ODP' ? 'Impress' : 'PowerPoint';
+  }
+  return FORMAT_TYPE_LABEL[entry.kind];
 }
 
 interface SampleItemProps {
@@ -286,7 +302,7 @@ interface SampleItemProps {
   readonly onOpen: (path: string) => void;
 }
 
-/** One list row; the pill and collection are decorative so the button's accessible name stays the title. */
+/** One list row; the type and collection are decorative so the button's accessible name stays the title. */
 function SampleRow({ entry, busy, onOpen }: SampleItemProps) {
   return (
     <button
@@ -300,11 +316,12 @@ function SampleRow({ entry, busy, onOpen }: SampleItemProps) {
         <FormatIcon kind={entry.kind} />
         <span className={styles.sampleName}>{entry.name}</span>
       </span>
-      <span className={styles.sampleRowType}>
-        <FormatPill entry={entry} />
+      <span className={styles.sampleRowType} aria-hidden="true">
+        {formatColumnLabel(entry)}
       </span>
       <span className={styles.sampleRowCollection} aria-hidden="true">
-        {COLLECTION_LABEL[entry.collection]}
+        <CollectionIcon />
+        <span>{COLLECTION_LABEL[entry.collection]}</span>
       </span>
     </button>
   );
@@ -632,54 +649,32 @@ export function Landing({
             ))}
           </nav>
 
-          <section className={styles.card} aria-labelledby="dropzone-heading">
-            <h2 id="dropzone-heading">Choose a file</h2>
-            <p className={styles.cardHint}>
-              Drag a .docx, .odt, .pptx, .odp, or .pdf file anywhere on this page, or pick it from
-              your computer.
-            </p>
+          <label className="visually-hidden" htmlFor="document-file-input">
+            Choose a document (.docx, .odt, .pptx, .odp, .pdf)
+          </label>
+          <input
+            ref={fileInputRef}
+            id="document-file-input"
+            className="visually-hidden"
+            type="file"
+            accept=".docx,.odt,.pptx,.odp,.pdf"
+            disabled={busy}
+            onChange={handleFileInput}
+          />
 
-            <div className={`${styles.dropzone} ${dragging ? styles.dropzoneActive : ''}`}>
-              <span className={styles.dropzoneIcon} aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
-                  <path
-                    d="M8 10.5V3m0 0L5 6m3-3 3 3M3 11.5v1a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </span>
-              <p className={styles.dropzoneTitle}>Drop your document here</p>
-              <p className={styles.dropzoneNote}>or</p>
-              <label className="visually-hidden" htmlFor="document-file-input">
-                Choose a document (.docx, .odt, .pptx, .odp, .pdf)
-              </label>
-              <input
-                ref={fileInputRef}
-                id="document-file-input"
-                className={styles.fileInput}
-                type="file"
-                accept=".docx,.odt,.pptx,.odp,.pdf"
-                disabled={busy}
-                onChange={handleFileInput}
-              />
-            </div>
-          </section>
+          <div className={styles.railDivider} role="separator" />
 
-          <section className={styles.card} aria-labelledby="sources-heading">
-            <h2 id="sources-heading">Open from a link</h2>
-            <p className={styles.cardHint}>
-              Enter a path on this site, or an https:// address that allows cross-origin requests.
-            </p>
-            <form className={styles.form} onSubmit={handleAddressSubmit}>
-              <label className={styles.label} htmlFor="document-address-input">
+          <section className={styles.railSection} aria-labelledby="sources-heading">
+            <h2 id="sources-heading" className={styles.railSectionHeading}>
+              Open from link
+            </h2>
+            <form className={styles.railForm} onSubmit={handleAddressSubmit}>
+              <label className="visually-hidden" htmlFor="document-address-input">
                 Document address
               </label>
               <input
                 id="document-address-input"
-                className={styles.textInput}
+                className={styles.railInput}
                 type="text"
                 inputMode="url"
                 autoComplete="off"
@@ -690,7 +685,7 @@ export function Landing({
               />
               <button
                 type="submit"
-                className={styles.button}
+                className={styles.railSubmitButton}
                 disabled={busy || address.trim() === ''}
               >
                 Open address
@@ -698,7 +693,10 @@ export function Landing({
             </form>
           </section>
 
-          <p className={styles.privacyNote}>100% client-side — your files never leave your browser</p>
+          <p className={styles.privacyNote}>
+            Drop any .docx, .odt, .pptx, .odp, or .pdf anywhere on this page. 100% client-side — your
+            files never leave your browser.
+          </p>
         </div>
 
         <section className={styles.landingBrowser} aria-labelledby="landing-heading">
@@ -706,35 +704,28 @@ export function Landing({
             <div className={styles.browserHeadingText}>
               <h1 id="landing-heading">Open an Office document</h1>
               <p className={styles.lede}>
-                Read Word, OpenDocument, PowerPoint, Impress, and PDF files with faithful layout,
-                then inspect the structure behind them.
+                Word, OpenDocument, PowerPoint, Impress, and PDF — rendered locally.
               </p>
+            </div>
+            <div className={styles.formatChips} role="group" aria-label="Filter by format">
+              {FORMAT_CHIPS.map((chip) => {
+                const targetType = chip.id === 'all' ? undefined : chip.id;
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    className={styles.formatChip}
+                    aria-pressed={activeFilterType === targetType}
+                    onClick={() => setActiveFilterType(targetType)}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <section className={styles.library} aria-labelledby="library-heading">
-            <div className={styles.libraryHeading}>
-              <h2 id="library-heading">Sample library</h2>
-              <div className={styles.formatChips} role="group" aria-label="Filter by format">
-                {FORMAT_CHIPS.map((chip) => {
-                  const targetType = chip.id === 'all' ? undefined : chip.id;
-                  return (
-                    <button
-                      key={chip.id}
-                      type="button"
-                      className={styles.formatChip}
-                      aria-pressed={activeFilterType === targetType}
-                      onClick={() => setActiveFilterType(targetType)}
-                    >
-                      {chip.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <p className={`${styles.cardHint} ${styles.libraryHint}`}>
-              Bundled documents for trying the viewer without uploading anything.
-            </p>
+          <section className={styles.library} aria-label="Sample library">
             <p className="visually-hidden" role="status" aria-live="polite">
               {filtersActive ? `${visible.length} of ${LIBRARY.length} documents shown` : ''}
             </p>
@@ -752,7 +743,7 @@ export function Landing({
                 <div className={styles.libraryColumns} aria-hidden="true">
                   <span>Name</span>
                   <span>Type</span>
-                  <span className={styles.libraryColumnCollection}>Collection</span>
+                  <span className={styles.libraryColumnCollection}>Location</span>
                 </div>
                 {COLLECTIONS.map((collection) => {
                   const entries = visible.filter((entry) => entry.collection === collection.id);
@@ -761,7 +752,7 @@ export function Landing({
                   }
                   return (
                     <div key={collection.id} className={styles.libraryGroup}>
-                      <h3 className={styles.libraryGroupHeading}>{collection.heading}</h3>
+                      <h2 className={styles.libraryGroupHeading}>{collection.heading}</h2>
                       <ul className={styles.sampleList} aria-label={collection.heading}>
                         {entries.map((entry) => (
                           <li key={entry.path}>
