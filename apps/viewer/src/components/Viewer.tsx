@@ -2592,7 +2592,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   }
 
   function jumpToOutline(id: string): void {
-    pinnedOutlineRef.current = { id, until: Date.now() + 900 };
+    pinnedOutlineRef.current = { id, until: Date.now() + 150 };
     setActiveHeadingId(id);
     if (isMobileViewport()) {
       setOutlineOpen(false);
@@ -2607,7 +2607,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       return;
     }
     const target = stageRef.current?.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
-    target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    target?.scrollIntoView({ block: 'start', behavior: 'auto' });
   }
 
   function scrollToPdfPage(pageNumber: number): void {
@@ -2619,7 +2619,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       stage.querySelector<HTMLElement>(`#${CSS.escape(pdfPageDomId(pageNumber))}`) ??
       stage.querySelector<HTMLElement>(`.odv-pdf-page[data-page-number="${pageNumber}"]`) ??
       stage.querySelectorAll<HTMLElement>('.odv-pdf-page, .odv-page')[pageNumber - 1];
-    target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    target?.scrollIntoView({ block: 'start', behavior: 'auto' });
   }
 
   function jumpToAcademicIndex(indexId: string): void {
@@ -2633,7 +2633,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     if (isMobileViewport()) {
       setOutlineOpen(false);
     }
-    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    target.scrollIntoView({ block: 'center', behavior: 'auto' });
     flashJumpTarget(target);
     if (target.id !== '') {
       replaceLocationHash(target.id);
@@ -2714,7 +2714,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       const target = stageRef.current?.querySelector<HTMLElement>(
         `section.odv-slide[data-slide-index="${clamped}"]`,
       );
-      target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      target?.scrollIntoView({ block: 'start', behavior: 'auto' });
     },
     [doc],
   );
