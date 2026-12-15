@@ -24,22 +24,31 @@ async function waitForStatusTable(page: Page): Promise<void> {
 }
 
 test.describe('Status dashboard — URL state and parity table', () => {
-  test('loads 32 documents sorted by SSIM ascending with 3-decimal scores', async ({ page }) => {
+  test('loads 32 documents sorted by SSIM ascending with 3-decimal scores and glossary tooltips', async ({ page }) => {
     await page.goto('/status');
     await waitForStatusTable(page);
 
     const rows = page.locator('#panel-visual tbody tr');
     await expect(rows).toHaveCount(32);
 
-    const firstScore = rows.first().locator('td').nth(3);
-    await expect(firstScore).toContainText('0.534');
-    await expect(firstScore).not.toContainText('0.5342');
+    const scoreTexts = await rows.evaluateAll((trs) =>
+      trs.map((tr) => tr.querySelectorAll('td')[3]?.textContent?.trim() ?? ''),
+    );
+    const parsedScores: number[] = [];
+    for (const raw of scoreTexts) {
+      if (raw === '—' || raw === '') continue;
+      expect(raw, `SSIM score "${raw}" must use 3 decimal places`).toMatch(/^\d\.\d{3}$/);
+      parsedScores.push(Number.parseFloat(raw));
+    }
+    expect(parsedScores.length).toBeGreaterThanOrEqual(30);
+    for (let i = 1; i < parsedScores.length; i += 1) {
+      expect(parsedScores[i]!).toBeGreaterThanOrEqual(parsedScores[i - 1]!);
+    }
 
-    const secondScore = rows.nth(1).locator('td').nth(3);
-    await expect(secondScore).toHaveText(/\d\.\d{3}/);
-    const firstVal = Number.parseFloat((await firstScore.innerText()).trim());
-    const secondVal = Number.parseFloat((await secondScore.innerText()).trim());
-    expect(secondVal).toBeGreaterThan(firstVal);
+    // Glossary tooltips explain SSIM, LibreOffice, and Poppler on hover.
+    await expect(page.locator('abbr[title*="Structural Similarity"]').first()).toBeVisible();
+    await expect(page.locator('abbr[title*="LibreOffice"]').first()).toBeVisible();
+    await expect(page.locator('abbr[title*="Poppler"]').first()).toBeVisible();
   });
 
   test('DOCX filter updates URL, filters rows, and survives reload', async ({ page }) => {

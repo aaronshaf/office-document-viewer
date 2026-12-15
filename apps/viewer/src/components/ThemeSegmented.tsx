@@ -1,10 +1,11 @@
+import { useTranslation } from 'react-i18next';
 import styles from '../App.module.css';
 import type { ThemePreference } from '../lib/theme';
 
-const OPTIONS: readonly { readonly value: ThemePreference; readonly label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
+const OPTIONS: readonly { readonly value: ThemePreference; readonly labelKey: 'theme.system' | 'theme.light' | 'theme.dark' }[] = [
+  { value: 'system', labelKey: 'theme.system' },
+  { value: 'light', labelKey: 'theme.light' },
+  { value: 'dark', labelKey: 'theme.dark' },
 ];
 
 export interface ThemeSegmentedProps {
@@ -14,8 +15,9 @@ export interface ThemeSegmentedProps {
 
 /** System | Light | Dark segmented control shared by the Landing header and the Viewer Display popover. */
 export function ThemeSegmented({ themePreference, onChange }: ThemeSegmentedProps) {
+  const { t } = useTranslation();
   return (
-    <div className={styles.segmentedControl} role="group" aria-label="Theme">
+    <div className={styles.segmentedControl} role="group" aria-label={t('theme.label')}>
       {OPTIONS.map((option) => (
         <button
           key={option.value}
@@ -25,7 +27,7 @@ export function ThemeSegmented({ themePreference, onChange }: ThemeSegmentedProp
           aria-pressed={themePreference === option.value}
           onClick={() => onChange(option.value)}
         >
-          {option.label}
+          {t(option.labelKey)}
         </button>
       ))}
     </div>

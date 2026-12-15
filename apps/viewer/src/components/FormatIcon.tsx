@@ -1,0 +1,179 @@
+/**
+ * Minimalist format-specific document icons (Apache-2.0 original geometry).
+ * Distinct silhouettes & monograms for MS Office (DOCX `W`, PPTX `P`),
+ * OpenDocument (ODT, ODP), and PDF — no filled Google-Docs lookalike squares.
+ */
+export type DocumentFormatIconKind = 'docx' | 'odt' | 'pptx' | 'odp' | 'pdf';
+
+export function normalizeFormatIconKind(raw: string): DocumentFormatIconKind {
+  const lower = raw.trim().toLowerCase();
+  if (lower === 'odt') return 'odt';
+  if (lower === 'pptx') return 'pptx';
+  if (lower === 'odp') return 'odp';
+  if (lower === 'pdf') return 'pdf';
+  return 'docx';
+}
+
+export function FormatIcon({
+  format,
+  size = 18,
+  className,
+}: {
+  readonly format: string;
+  readonly size?: number;
+  readonly className?: string | undefined;
+}) {
+  const kind = normalizeFormatIconKind(format);
+  if (kind === 'docx') {
+    return (
+      <svg
+        className={className}
+        width={size}
+        height={size}
+        viewBox="0 0 20 20"
+        fill="none"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path
+          d="M4.5 2.5h7.25L16 6.75v10.75a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z"
+          stroke="#185abd"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+        <path d="M11.5 2.5V7H16" stroke="#185abd" strokeWidth="1.3" strokeLinejoin="round" />
+        <path
+          d="M6.4 10.2 7.6 15l1.65-3.6L10.9 15l1.2-4.8"
+          stroke="#185abd"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  if (kind === 'pptx') {
+    return (
+      <svg
+        className={className}
+        width={size}
+        height={size}
+        viewBox="0 0 20 20"
+        fill="none"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <rect
+          x="2.25"
+          y="3.5"
+          width="15.5"
+          height="11.5"
+          rx="1.75"
+          stroke="#c43e1c"
+          strokeWidth="1.4"
+        />
+        <path
+          d="M7 17.25h6M10 15v2.25"
+          stroke="#c43e1c"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+        />
+        <path
+          d="M8.1 12.2V6.6h2.25a1.85 1.85 0 0 1 0 3.7H8.1"
+          stroke="#c43e1c"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  if (kind === 'odt') {
+    return (
+      <svg
+        className={className}
+        width={size}
+        height={size}
+        viewBox="0 0 20 20"
+        fill="none"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path
+          d="M4.5 2.5h6.75L16 7.25v10.25a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z"
+          stroke="#0d7490"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+        <path d="M12.25 2.5H16v3.75L12.25 2.5Z" fill="#0d7490" />
+        <path
+          d="M6.75 10.25h6.5M6.75 13h6.5M6.75 15.5h4"
+          stroke="#0d7490"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  if (kind === 'odp') {
+    return (
+      <svg
+        className={className}
+        width={size}
+        height={size}
+        viewBox="0 0 20 20"
+        fill="none"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <rect
+          x="2.25"
+          y="3.5"
+          width="15.5"
+          height="11.5"
+          rx="1.75"
+          stroke="#b45309"
+          strokeWidth="1.4"
+        />
+        <path
+          d="M7 17.25h6M10 15v2.25"
+          stroke="#b45309"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+        />
+        <path
+          d="M6.25 11.75V9.5M9.5 11.75V7.5M12.75 11.75V8.75"
+          stroke="#b45309"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M4.5 2.5h7.25L16 6.75v10.75a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z"
+        stroke="#b91c1c"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <path d="M11.5 2.5V7H16" stroke="#b91c1c" strokeWidth="1.3" strokeLinejoin="round" />
+      <path
+        d="M6.75 14.25c1.6-3.1 2.5-5.6 2.85-6.6.35 2.1 1.6 4.2 3.65 5.05-2.3.1-4.65.65-6.5 1.55Z"
+        stroke="#b91c1c"
+        strokeWidth="1.35"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

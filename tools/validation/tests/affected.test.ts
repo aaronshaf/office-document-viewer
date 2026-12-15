@@ -94,6 +94,31 @@ describe('planAffectedChecks: apps/viewer', () => {
   });
 });
 
+describe('planAffectedChecks: packages/wasm-*', () => {
+  it('wasm-media edits run wasm unit tests, size budget, core tests, spec and facts (precommit)', () => {
+    const plan = planAffectedChecks(['packages/wasm-media/src/font.rs'], 'precommit');
+    expect(ids(plan.checks)).toEqual([
+      'typecheck:core',
+      'unit:wasm-media',
+      'unit:wasm-crypto',
+      'unit:wasm-shaper',
+      'unit:wasm-size',
+      'unit:core',
+      'spec',
+      'facts',
+      'unit:facts-ledger',
+    ]);
+    expect(plan.reason).toMatch(/wasm/);
+  });
+
+  it('wasm-crypto and wasm-shaper route to wasm with build + e2e on main', () => {
+    const plan = planAffectedChecks(['packages/wasm-crypto/src/lib.rs', 'packages/wasm-shaper/src/lib.rs'], 'main');
+    expect(ids(plan.checks)).toEqual(
+      expect.arrayContaining(['unit:wasm-media', 'unit:wasm-crypto', 'unit:wasm-shaper', 'unit:wasm-size', 'build', 'e2e']),
+    );
+  });
+});
+
 describe('planAffectedChecks: packages/pdf-a11y', () => {
   it('layout.ts routes to core (pdf-a11y) checks in precommit', () => {
     const plan = planAffectedChecks(['packages/pdf-a11y/src/layout.ts'], 'precommit');

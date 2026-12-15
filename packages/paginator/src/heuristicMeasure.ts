@@ -390,7 +390,10 @@ export function adjacentParagraphSpacingReductionPt(
   return Math.min(after, before);
 }
 
-/** `spaceBefore` is dropped at the top of a page after a soft page break (§17.3.1.33). */
+/**
+ * `spaceBefore` is dropped only at the top of a *soft* wrap-continuation page
+ * (ECMA-376 Part 1 §17.3.1.33). Section-start pages and `w:pageBreakBefore` keep it.
+ */
 export function topOfPageSpaceBeforeReductionPt(
   paragraph: ParagraphBlock,
   suppressTopSpaceBefore: boolean,

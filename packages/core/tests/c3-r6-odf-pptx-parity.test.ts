@@ -348,6 +348,22 @@ describe('C3 R6 PPTX fillRef + stripedRightArrow (ECMA-376 §19.3.1.46 / ST_Shap
     expect(run.style.textEffect).toBe('outline');
   });
 
+  it('poi-chart-picture-bg.pptx parses major gridlines and category axis strokes', async () => {
+    const path = resolve(FIXTURES, 'poi-chart-picture-bg.pptx');
+    expect(existsSync(path)).toBe(true);
+    const { parseDocument } = await import('../src/index.js');
+    const doc = (await parseDocument(new Uint8Array(readFileSync(path)), {
+      fileName: 'poi-chart-picture-bg.pptx',
+    })) as PresentationIR;
+    const chart = doc.slides[0]?.elements.find((e) => e.content.type === 'chart');
+    expect(chart?.content.type).toBe('chart');
+    if (chart?.content.type !== 'chart') return;
+    const node = chart.content.chart;
+    expect(node.valueGridColor).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(node.valueGridWidthPt).toBeCloseTo(0.75, 2);
+    expect(node.categoryAxisLineColor).toMatch(/^#[0-9a-f]{6}$/i);
+  });
+
   it('parses poi-keyframes-shapes.pptx slide 1 stripedRightArrow with a theme fill', () => {
     const path = resolve(FIXTURES, 'poi-keyframes-shapes.pptx');
     expect(existsSync(path)).toBe(true);

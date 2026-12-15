@@ -133,6 +133,14 @@ export interface RunStyle {
    * When several are on, `emboss` wins over `imprint`, then `outline`, then `shadow`.
    */
   readonly textEffect?: 'shadow' | 'outline' | 'emboss' | 'imprint';
+  /** DrawingML `a:rPr/a:ln` outline width for presentation text (pt). */
+  readonly textOutlineWidthPt?: number;
+  /** DrawingML `a:rPr/a:ln` outline color (`#rrggbb`). */
+  readonly textOutlineColor?: string;
+  /** Safe CSS gradient for `a:rPr/a:gradFill` text fill. */
+  readonly textFillGradient?: string;
+  /** Safe CSS `drop-shadow(...)` from `a:rPr/a:effectLst/a:outerShdw`. */
+  readonly textShadowCss?: string;
   /** `w:webHidden` (§17.3.2.44): hidden in web-layout (reflow) view, visible in print/page-sheet layout (e.g. TOC page numbers). */
   readonly webHidden?: boolean;
   /** `w:em/@w:val` (§17.3.2.9): emphasis mark drawn over/under each character (`dot` / `comma` / `circle` / `underDot`). */
@@ -201,9 +209,15 @@ export interface ImageNode {
     readonly bottomPct: number;
     readonly leftPct: number;
   };
+  /**
+   * Out-of-flow placement of a decorative shape or watermark (`wp:anchor` with `wp:wrapNone`, VML `position:absolute`).
+   * The node then has `widthPt` / `heightPt` of 0 so line measurement ignores it; the real box lives here and the
+   * renderer paints it at the page-relative position instead of in the text flow.
+   */
+  readonly anchor?: AnchoredPlacement;
   /** Floating-figure layout from `wp:anchor` (absent for `wp:inline` images). */
   readonly layout?: {
-    readonly wrap: 'inline' | 'square' | 'tight' | 'through' | 'topAndBottom';
+    readonly wrap: 'inline' | 'none' | 'square' | 'tight' | 'through' | 'topAndBottom';
     readonly align?: 'left' | 'center' | 'right';
     /** `wp:wrapPolygon` vertices normalized to 0..1 of the image box. */
     readonly wrapPolygon?: ReadonlyArray<readonly [number, number]>;
@@ -212,6 +226,28 @@ export interface ImageNode {
     /** `behindDoc="1"`: the figure sits behind the text layer. */
     readonly behindText?: boolean;
   };
+}
+
+/** One axis of an {@link AnchoredPlacement} (`wp:positionH` / `wp:positionV`, VML `mso-position-*`). */
+export interface AnchorAxis {
+  /** Reference box: the whole page edge, or the page margin box (ECMA-376 §20.4.2.1 / §20.4.2.2 `relativeFrom`). */
+  readonly relativeFrom: 'page' | 'margin';
+  /** `wp:align`: `start` = left / top, `end` = right / bottom. Mutually exclusive with `offsetPt` / `offsetFraction`. */
+  readonly align?: 'start' | 'center' | 'end';
+  /** `wp:posOffset` (EMU → pt) from the reference box's start edge. */
+  readonly offsetPt?: number;
+  /** `wp14:pctPosHOffset` / `wp14:pctPosVOffset` as a fraction (0..1) of the reference box's extent. */
+  readonly offsetFraction?: number;
+}
+
+/** Page-relative box of an out-of-flow decorative shape or watermark (see `ImageNode.anchor`). */
+export interface AnchoredPlacement {
+  readonly widthPt: number;
+  readonly heightPt: number;
+  readonly horizontal: AnchorAxis;
+  readonly vertical: AnchorAxis;
+  /** `behindDoc="1"` / negative VML `z-index`: painted beneath the body text. */
+  readonly behindText: boolean;
 }
 
 export interface FormControlState {
@@ -355,6 +391,13 @@ export interface ChartNode {
   readonly valueAxisLabelStyle?: ChartTextStyle;
   /** Legend `c:legend/c:txPr` styling. */
   readonly legendLabelStyle?: ChartTextStyle;
+  /** Value-axis major gridline stroke (`c:valAx/c:majorGridlines/c:spPr/a:ln`). */
+  readonly valueGridColor?: string;
+  readonly valueGridWidthPt?: number;
+  /** Category-axis baseline stroke (`c:catAx/c:spPr/a:ln`). */
+  readonly categoryAxisLineColor?: string;
+  /** Category-axis label offset (`c:catAx/c:lblOffset`, percent of font height, default 100). */
+  readonly categoryLabelOffsetPct?: number;
 }
 
 export type InlineNode =

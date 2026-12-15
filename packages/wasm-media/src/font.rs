@@ -155,6 +155,15 @@ struct TopDict {
     charset: usize,
     is_cid: bool,
     matrix_a: Option<f64>,
+    fd_array: Option<usize>,
+    fd_select: Option<usize>,
+}
+
+struct DictEntry<'a> {
+    raw_ops: Vec<&'a [u8]>,
+    nums: Vec<f64>,
+    op: u32,
+    op_bytes: &'a [u8],
 }
 
 fn parse_real(d: &[u8], p: &mut usize) -> R<f64> {
@@ -201,11 +210,13 @@ fn dict_offset(v: f64) -> Option<usize> {
     (0.0..1e9).contains(&v).then_some(v as usize)
 }
 
-fn parse_dict(d: &[u8]) -> R<TopDict> {
-    let mut top = TopDict::default();
-    let mut ops: Vec<f64> = Vec::new();
+fn scan_dict(d: &[u8]) -> R<Vec<DictEntry<'_>>> {
+    let mut entries = Vec::new();
+    let mut raw_ops: Vec<&[u8]> = Vec::new();
+    let mut nums: Vec<f64> = Vec::new();
     let mut p = 0usize;
     while let Some(&b0) = d.get(p) {
+        let start = p;
         p += 1;
         match b0 {
             0..=21 => {
@@ -216,27 +227,19 @@ fn parse_dict(d: &[u8]) -> R<TopDict> {
                 } else {
                     u32::from(b0)
                 };
-                match op {
-                    5 if ops.len() >= 4 => {
-                        top.bbox = Some([
-                            ops.first().copied().unwrap_or(0.0),
-                            ops.get(1).copied().unwrap_or(0.0),
-                            ops.get(2).copied().unwrap_or(0.0),
-                            ops.get(3).copied().unwrap_or(0.0),
-                        ]);
-                    }
-                    15 => top.charset = ops.last().and_then(|&v| dict_offset(v)).unwrap_or(0),
-                    17 => top.charstrings = ops.last().and_then(|&v| dict_offset(v)),
-                    1207 if ops.len() >= 6 => top.matrix_a = ops.first().copied(),
-                    1230 => top.is_cid = true,
-                    _ => {}
-                }
-                ops.clear();
+                let op_bytes = d.get(start..p).ok_or(ERR_CORRUPT)?;
+                entries.push(DictEntry {
+                    raw_ops: core::mem::take(&mut raw_ops),
+                    nums: core::mem::take(&mut nums),
+                    op,
+                    op_bytes,
+                });
             }
             28 => {
                 let v = be16(d, p).ok_or(ERR_CORRUPT)?;
                 p += 2;
-                ops.push(f64::from(v as i16));
+                raw_ops.push(d.get(start..p).ok_or(ERR_CORRUPT)?);
+                nums.push(f64::from(v as i16));
             }
             29 => {
                 let b: [u8; 4] = d
@@ -244,24 +247,58 @@ fn parse_dict(d: &[u8]) -> R<TopDict> {
                     .and_then(|s| s.try_into().ok())
                     .ok_or(ERR_CORRUPT)?;
                 p += 4;
-                ops.push(f64::from(i32::from_be_bytes(b)));
+                raw_ops.push(d.get(start..p).ok_or(ERR_CORRUPT)?);
+                nums.push(f64::from(i32::from_be_bytes(b)));
             }
-            30 => ops.push(parse_real(d, &mut p)?),
-            32..=246 => ops.push(f64::from(i32::from(b0) - 139)),
+            30 => {
+                nums.push(parse_real(d, &mut p)?);
+                raw_ops.push(d.get(start..p).ok_or(ERR_CORRUPT)?);
+            }
+            32..=246 => {
+                raw_ops.push(d.get(start..p).ok_or(ERR_CORRUPT)?);
+                nums.push(f64::from(i32::from(b0) - 139));
+            }
             247..=250 => {
                 let b1 = i32::from(*d.get(p).ok_or(ERR_CORRUPT)?);
                 p += 1;
-                ops.push(f64::from((i32::from(b0) - 247) * 256 + b1 + 108));
+                raw_ops.push(d.get(start..p).ok_or(ERR_CORRUPT)?);
+                nums.push(f64::from((i32::from(b0) - 247) * 256 + b1 + 108));
             }
             251..=254 => {
                 let b1 = i32::from(*d.get(p).ok_or(ERR_CORRUPT)?);
                 p += 1;
-                ops.push(f64::from(-(i32::from(b0) - 251) * 256 - b1 - 108));
+                raw_ops.push(d.get(start..p).ok_or(ERR_CORRUPT)?);
+                nums.push(f64::from(-(i32::from(b0) - 251) * 256 - b1 - 108));
             }
             _ => return Err(ERR_CORRUPT),
         }
-        if ops.len() > 48 {
+        if nums.len() > 48 {
             return Err(ERR_CORRUPT);
+        }
+    }
+    Ok(entries)
+}
+
+fn parse_dict(d: &[u8]) -> R<TopDict> {
+    let mut top = TopDict::default();
+    for e in scan_dict(d)? {
+        let ops = &e.nums;
+        match e.op {
+            5 if ops.len() >= 4 => {
+                top.bbox = Some([
+                    ops.first().copied().unwrap_or(0.0),
+                    ops.get(1).copied().unwrap_or(0.0),
+                    ops.get(2).copied().unwrap_or(0.0),
+                    ops.get(3).copied().unwrap_or(0.0),
+                ]);
+            }
+            15 => top.charset = ops.last().and_then(|&v| dict_offset(v)).unwrap_or(0),
+            17 => top.charstrings = ops.last().and_then(|&v| dict_offset(v)),
+            1207 if ops.len() >= 6 => top.matrix_a = ops.first().copied(),
+            1230 => top.is_cid = true,
+            1236 => top.fd_array = ops.last().and_then(|&v| dict_offset(v)),
+            1237 => top.fd_select = ops.last().and_then(|&v| dict_offset(v)),
+            _ => {}
         }
     }
     Ok(top)
@@ -824,11 +861,307 @@ fn assemble(tables: &[([u8; 4], Vec<u8>)]) -> Vec<u8> {
     out
 }
 
+fn push_int5(out: &mut Vec<u8>, v: i32) {
+    out.push(29);
+    out.extend_from_slice(&v.to_be_bytes());
+}
+
+fn index_off_size(total: usize) -> R<usize> {
+    if total <= 0xFF {
+        Ok(1)
+    } else if total <= 0xFFFF {
+        Ok(2)
+    } else if total <= 0xFF_FFFF {
+        Ok(3)
+    } else if total <= u32::MAX as usize {
+        Ok(4)
+    } else {
+        Err(ERR_LIMIT)
+    }
+}
+
+fn encode_index(items: &[&[u8]]) -> R<Vec<u8>> {
+    let count = u16::try_from(items.len()).map_err(|_| ERR_LIMIT)?;
+    let mut out = Vec::new();
+    p16(&mut out, count);
+    if items.is_empty() {
+        return Ok(out);
+    }
+    let total = items
+        .iter()
+        .try_fold(1usize, |acc, s| acc.checked_add(s.len()))
+        .ok_or(ERR_LIMIT)?;
+    let off_size = index_off_size(total)?;
+    out.push(u8::try_from(off_size).map_err(|_| ERR_LIMIT)?);
+    let push_off = |buf: &mut Vec<u8>, off: usize| -> R<()> {
+        let b = u32::try_from(off).map_err(|_| ERR_LIMIT)?.to_be_bytes();
+        buf.extend_from_slice(&b[4 - off_size..]);
+        Ok(())
+    };
+    let mut off = 1usize;
+    push_off(&mut out, off)?;
+    for it in items {
+        off += it.len();
+        push_off(&mut out, off)?;
+    }
+    for it in items {
+        out.extend_from_slice(it);
+    }
+    Ok(out)
+}
+
+fn shift_offset(orig: usize, min_off: usize, delta: isize) -> R<i32> {
+    if orig < min_off {
+        return Err(ERR_CORRUPT);
+    }
+    let shifted = isize::try_from(orig)
+        .ok()
+        .and_then(|o| o.checked_add(delta))
+        .ok_or(ERR_CORRUPT)?;
+    i32::try_from(shifted).map_err(|_| ERR_CORRUPT)
+}
+
+fn copy_dict_entry(out: &mut Vec<u8>, e: &DictEntry<'_>, tops_end: usize, delta: isize) -> R<()> {
+    if e.op == 18 && e.raw_ops.len() >= 2 {
+        if let Some(off) = e.nums.get(1).and_then(|&v| dict_offset(v)) {
+            for op in &e.raw_ops[..e.raw_ops.len() - 1] {
+                out.extend_from_slice(op);
+            }
+            let new_off = if off == 0 {
+                0
+            } else {
+                shift_offset(off, tops_end, delta)?
+            };
+            push_int5(out, new_off);
+            out.extend_from_slice(e.op_bytes);
+            return Ok(());
+        }
+    }
+    for op in &e.raw_ops {
+        out.extend_from_slice(op);
+    }
+    out.extend_from_slice(e.op_bytes);
+    Ok(())
+}
+
+fn build_top_dict_bytes(
+    entries: &[DictEntry<'_>],
+    tops_end: usize,
+    delta: isize,
+    cs_off: i32,
+    charset_off: i32,
+    cid_extras: Option<(i32, i32, u32)>,
+) -> R<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut orig_cid_count = 8720u32;
+    for e in entries {
+        match e.op {
+            15 | 17 | 1236 | 1237 => {}
+            1234 if cid_extras.is_some() => {
+                if let Some(&v) = e.nums.last() {
+                    if v >= 0.0 && v <= f64::from(u32::MAX) {
+                        orig_cid_count = v.round() as u32;
+                    }
+                }
+            }
+            16 => {
+                if let Some(off) = e.nums.last().and_then(|&v| dict_offset(v)) {
+                    if off > 1 {
+                        push_int5(&mut out, shift_offset(off, tops_end, delta)?);
+                        out.extend_from_slice(e.op_bytes);
+                        continue;
+                    }
+                }
+                copy_dict_entry(&mut out, e, tops_end, delta)?;
+            }
+            _ => copy_dict_entry(&mut out, e, tops_end, delta)?,
+        }
+    }
+    push_int5(&mut out, charset_off);
+    out.push(15);
+    push_int5(&mut out, cs_off);
+    out.push(17);
+    if let Some((fda_off, fds_off, min_cid_count)) = cid_extras {
+        let count = orig_cid_count.max(min_cid_count);
+        push_int5(&mut out, i32::try_from(count).map_err(|_| ERR_LIMIT)?);
+        out.extend_from_slice(&[12, 34]);
+        push_int5(&mut out, fda_off);
+        out.extend_from_slice(&[12, 36]);
+        push_int5(&mut out, fds_off);
+        out.extend_from_slice(&[12, 37]);
+    }
+    Ok(out)
+}
+
+fn parse_fdselect(d: &[u8], off: usize, num_glyphs: usize) -> R<Vec<u8>> {
+    let format = *d.get(off).ok_or(ERR_CORRUPT)?;
+    match format {
+        0 => Ok(d
+            .get(off + 1..off + 1 + num_glyphs)
+            .ok_or(ERR_CORRUPT)?
+            .to_vec()),
+        3 => {
+            let n_ranges = usize::from(be16(d, off + 1).ok_or(ERR_CORRUPT)?);
+            if n_ranges == 0 {
+                return Err(ERR_CORRUPT);
+            }
+            let mut p = off + 3;
+            let mut out = vec![0u8; num_glyphs];
+            let mut prev_first = 0usize;
+            let mut prev_fd = 0u8;
+            for i in 0..n_ranges {
+                let first = usize::from(be16(d, p).ok_or(ERR_CORRUPT)?);
+                let fd = *d.get(p + 2).ok_or(ERR_CORRUPT)?;
+                p += 3;
+                if (i == 0 && first != 0) || first > num_glyphs || (i > 0 && first <= prev_first) {
+                    return Err(ERR_CORRUPT);
+                }
+                if i > 0 {
+                    out[prev_first..first].fill(prev_fd);
+                }
+                prev_first = first;
+                prev_fd = fd;
+            }
+            let sentinel = usize::from(be16(d, p).ok_or(ERR_CORRUPT)?);
+            if sentinel != num_glyphs || prev_first >= sentinel {
+                return Err(ERR_CORRUPT);
+            }
+            out[prev_first..sentinel].fill(prev_fd);
+            Ok(out)
+        }
+        _ => Err(ERR_CORRUPT),
+    }
+}
+
+/// Append a blank `/space` glyph (Type 2 `endchar` `[14]`) at GID `cff.num_glyphs`
+/// and return `(updated_cff, space_gid)`.
+fn append_space_glyph(cff: &Cff<'_>) -> R<(Vec<u8>, u16)> {
+    let space_gid = u16::try_from(cff.num_glyphs).map_err(|_| ERR_LIMIT)?;
+    let tops = Index::parse(cff.data, cff.names.end)?;
+    if tops.count != 1 {
+        return Err(ERR_CORRUPT);
+    }
+    let top_entries = scan_dict(tops.get(0).ok_or(ERR_CORRUPT)?)?;
+
+    let cs_off = cff.top.charstrings.ok_or(ERR_CORRUPT)?;
+    let cs_idx = Index::parse(cff.data, cs_off)?;
+    let mut cs_items: Vec<&[u8]> = Vec::with_capacity(cff.num_glyphs + 1);
+    for g in 0..cs_idx.count {
+        cs_items.push(cs_idx.get(g).ok_or(ERR_CORRUPT)?);
+    }
+    cs_items.push(&[0x0E]); // Type 2 `endchar`: blank glyph, zero contours.
+    let new_cs = encode_index(&cs_items)?;
+
+    let sids = charset_sids(cff)?;
+    let mut new_charset = Vec::with_capacity(1 + cff.num_glyphs * 2);
+    new_charset.push(0); // Format 0 charset.
+    for &sid in sids.get(1..).unwrap_or(&[]) {
+        p16(&mut new_charset, sid);
+    }
+    let cid_min_count = if cff.top.is_cid {
+        let max_cid = sids.iter().copied().max().unwrap_or(0);
+        let space_cid = if max_cid < u16::MAX {
+            max_cid + 1
+        } else {
+            (1..u16::MAX).find(|c| !sids.contains(c)).ok_or(ERR_LIMIT)?
+        };
+        p16(&mut new_charset, space_cid);
+        Some(u32::from(space_cid) + 1)
+    } else {
+        p16(&mut new_charset, 1); // SID 1 = "space"
+        None
+    };
+
+    let placeholder_cid = cid_min_count.map(|m| (0, 0, m));
+    let placeholder_top = build_top_dict_bytes(&top_entries, tops.end, 0, 0, 0, placeholder_cid)?;
+    let new_tops_len = encode_index(&[&placeholder_top])?.len();
+    let orig_tops_len = tops.end - cff.names.end;
+    let delta = isize::try_from(new_tops_len)
+        .ok()
+        .and_then(|n| isize::try_from(orig_tops_len).ok().map(|o| n - o))
+        .ok_or(ERR_LIMIT)?;
+
+    let (new_fdselect, new_fdarray) = if cff.top.is_cid {
+        let fda_off = cff.top.fd_array.ok_or(ERR_CORRUPT)?;
+        let fds_off = cff.top.fd_select.ok_or(ERR_CORRUPT)?;
+        let mut fds = parse_fdselect(cff.data, fds_off, cff.num_glyphs)?;
+        fds.push(0);
+        let mut fdselect_buf = Vec::with_capacity(1 + fds.len());
+        fdselect_buf.push(0); // Format 0 FDSelect.
+        fdselect_buf.extend_from_slice(&fds);
+
+        let fda_idx = Index::parse(cff.data, fda_off)?;
+        if fda_idx.count == 0 {
+            return Err(ERR_CORRUPT);
+        }
+        let mut fd_bufs = Vec::with_capacity(fda_idx.count);
+        for i in 0..fda_idx.count {
+            let fd_entries = scan_dict(fda_idx.get(i).ok_or(ERR_CORRUPT)?)?;
+            let mut fd_out = Vec::new();
+            for e in &fd_entries {
+                copy_dict_entry(&mut fd_out, e, tops.end, delta)?;
+            }
+            fd_bufs.push(fd_out);
+        }
+        let fd_refs: Vec<&[u8]> = fd_bufs.iter().map(Vec::as_slice).collect();
+        (fdselect_buf, encode_index(&fd_refs)?)
+    } else {
+        (Vec::new(), Vec::new())
+    };
+
+    let tail = cff.data.get(tops.end..).ok_or(ERR_CORRUPT)?;
+    let new_cs_off = cff.names.end + new_tops_len + tail.len();
+    let new_charset_off = new_cs_off + new_cs.len();
+    let cid_actual = if let Some(min_count) = cid_min_count {
+        let new_fds_off = new_charset_off + new_charset.len();
+        let new_fda_off = new_fds_off + new_fdselect.len();
+        Some((
+            i32::try_from(new_fda_off).map_err(|_| ERR_LIMIT)?,
+            i32::try_from(new_fds_off).map_err(|_| ERR_LIMIT)?,
+            min_count,
+        ))
+    } else {
+        None
+    };
+
+    let new_top = build_top_dict_bytes(
+        &top_entries,
+        tops.end,
+        delta,
+        i32::try_from(new_cs_off).map_err(|_| ERR_LIMIT)?,
+        i32::try_from(new_charset_off).map_err(|_| ERR_LIMIT)?,
+        cid_actual,
+    )?;
+    let new_tops = encode_index(&[&new_top])?;
+    if new_tops.len() != new_tops_len {
+        return Err(ERR_CORRUPT);
+    }
+
+    let mut out = Vec::with_capacity(
+        cff.names.end
+            + new_tops.len()
+            + tail.len()
+            + new_cs.len()
+            + new_charset.len()
+            + new_fdselect.len()
+            + new_fdarray.len(),
+    );
+    out.extend_from_slice(cff.data.get(..cff.names.end).ok_or(ERR_CORRUPT)?);
+    out.extend_from_slice(&new_tops);
+    out.extend_from_slice(tail);
+    out.extend_from_slice(&new_cs);
+    out.extend_from_slice(&new_charset);
+    out.extend_from_slice(&new_fdselect);
+    out.extend_from_slice(&new_fdarray);
+    Ok((out, space_gid))
+}
+
 /// Wrap a raw CFF v1 stream (PDF `/FontFile3`) into an OTS-valid `OTTO` SFNT.
 ///
 /// `payload` layout (little-endian): `"CF2O"`, `flags:u16` (bit0 bold, bit1
-/// italic), `ascender:i16` (0 → 800), `descender:i16` (0 → -200, must be ≤ 0),
-/// `cff_len:u32`, `mapping_count:u32`, `width_count:u32`, then the CFF bytes,
+/// italic, bits 2..15 optional `spaceWidth1000` in 1/1000 em), `ascender:i16`
+/// (0 → 800), `descender:i16` (0 → -200, must be ≤ 0), `cff_len:u32`,
+/// `mapping_count:u32`, `width_count:u32`, then the CFF bytes,
 /// `mapping_count × (codepoint:u32, gid:u16)`, `width_count × width_1000:u16`.
 pub fn wrap_cff_to_otf(payload: &[u8]) -> R<Vec<u8>> {
     if payload.get(..4) != Some(b"CF2O".as_slice()) {
@@ -867,13 +1200,29 @@ pub fn wrap_cff_to_otf(payload: &[u8]) -> R<Vec<u8>> {
     let width_bytes = payload.get(map_end..).ok_or(ERR_ARGS)?;
 
     let cff = parse_cff(cff_bytes)?;
-    let num_glyphs = cff.num_glyphs;
-    let maps: Vec<(u32, u16)> = map_bytes
+    let orig_num_glyphs = cff.num_glyphs;
+    let mut maps: Vec<(u32, u16)> = map_bytes
         .as_chunks::<6>()
         .0
         .iter()
         .filter_map(|c| Some((le32(c, 0)?, le16(c, 4)?)))
         .collect();
+    let space_w1000 = flags >> 2;
+    let has_space_map = maps
+        .iter()
+        .any(|&(cp, g)| cp == 0x20 && g != 0 && usize::from(g) < orig_num_glyphs);
+    let (cff_table, num_glyphs, space_width_opt) =
+        if space_w1000 > 0 && !has_space_map && orig_num_glyphs < MAX_GLYPHS {
+            match append_space_glyph(&cff) {
+                Ok((new_cff, space_gid)) => {
+                    maps.push((0x20, space_gid));
+                    (new_cff, orig_num_glyphs + 1, Some(u64::from(space_w1000)))
+                }
+                Err(_) => (cff_bytes.to_vec(), orig_num_glyphs, None),
+            }
+        } else {
+            (cff_bytes.to_vec(), orig_num_glyphs, None)
+        };
     let pr = Params {
         bold: flags & 1 != 0,
         italic: flags & 2 != 0,
@@ -914,9 +1263,12 @@ pub fn wrap_cff_to_otf(payload: &[u8]) -> R<Vec<u8>> {
         nonzero.iter().sum::<u64>() / nonzero.len() as u64
     };
     let to_units = |w1000: u64| clamp_u16(i64::try_from(w1000 * units as u64 / 1000).unwrap_or(0));
-    let widths: Vec<u16> = (0..num_glyphs)
+    let mut widths: Vec<u16> = (0..orig_num_glyphs)
         .map(|g| to_units(given.get(g).map_or(avg1000, |&w| u64::from(w))))
         .collect();
+    if let Some(sw) = space_width_opt {
+        widths.push(to_units(sw));
+    }
     let metrics = Metrics {
         units,
         bbox,
@@ -948,7 +1300,7 @@ pub fn wrap_cff_to_otf(payload: &[u8]) -> R<Vec<u8>> {
     p16(&mut maxp, clamp_u16(i64::try_from(num_glyphs).unwrap_or(0)));
 
     let tables: [([u8; 4], Vec<u8>); 9] = [
-        (*b"CFF ", cff_bytes.to_vec()),
+        (*b"CFF ", cff_table),
         (*b"OS/2", build_os2(&metrics, &pr, first, last)),
         (*b"cmap", cmap),
         (*b"head", build_head(&metrics, &pr)),
@@ -1766,5 +2118,57 @@ mod tests {
         c[12..16].copy_from_slice(&4u32.to_le_bytes());
         assert_eq!(unwrap_eot_to_ttf(&c), Err(-2));
         assert_eq!(unwrap_eot_to_ttf(&[1, 2, 3]), Err(-2));
+    }
+
+    #[test]
+    fn synthesises_space_glyph_when_requested_and_unmapped() {
+        let cff = tiny_cff(false, true); // FontMatrix 0.0005 -> unitsPerEm = 2000
+        let flags = 1u16 | (525u16 << 2);
+        let out = wrap_cff_to_otf(&envelope(&cff, flags, &[(0x41, 1)], &[500, 600])).unwrap();
+        assert_eq!(checksum(&out), 0xB1B0_AFBA);
+        let table = |tag: &[u8; 4]| -> &[u8] {
+            let n = usize::from(be16(&out, 4).unwrap());
+            let i = (0..n)
+                .find(|&k| &out[12 + 16 * k..16 + 16 * k] == tag)
+                .unwrap();
+            let r = 12 + 16 * i;
+            let off = u32::from_be_bytes(out[r + 8..r + 12].try_into().unwrap()) as usize;
+            let len = u32::from_be_bytes(out[r + 12..r + 16].try_into().unwrap()) as usize;
+            &out[off..off + len]
+        };
+        // Orig had 4 glyphs; synthetic /space is GID 4.
+        assert_eq!(be16(table(b"maxp"), 4), Some(5));
+        assert_eq!(be16(table(b"hhea"), 34), Some(5));
+        let hmtx = table(b"hmtx");
+        assert_eq!(hmtx.len(), 20);
+        // 525/1000 em at 2000 unitsPerEm -> 1050 font units.
+        assert_eq!(be16(hmtx, 4 * 4), Some(1050));
+        // OS/2 firstCharIndex is now 0x20 (32).
+        assert_eq!(be16(table(b"OS/2"), 64), Some(0x20));
+        // CFF parses cleanly and ends with "space" charstring [14].
+        let new_cff = table(b"CFF ");
+        let json = String::from_utf8(cff_glyph_names_json(new_cff).unwrap()).unwrap();
+        assert!(json.contains(r#""numGlyphs":5"#));
+        assert!(json.ends_with(r#","space"]}"#));
+        let parsed = parse_cff(new_cff).unwrap();
+        let cs = Index::parse(new_cff, parsed.top.charstrings.unwrap()).unwrap();
+        assert_eq!(cs.get(4), Some(&[0x0E][..]));
+    }
+
+    #[test]
+    fn skips_space_synthesis_when_already_mapped() {
+        let cff = tiny_cff(false, false);
+        let flags = 525u16 << 2;
+        let out = wrap_cff_to_otf(&envelope(&cff, flags, &[(0x20, 1), (0x41, 1)], &[])).unwrap();
+        let n = usize::from(be16(&out, 4).unwrap());
+        let maxp_i = (0..n)
+            .find(|&k| &out[12 + 16 * k..16 + 16 * k] == b"maxp")
+            .unwrap();
+        let off = u32::from_be_bytes(
+            out[12 + 16 * maxp_i + 8..12 + 16 * maxp_i + 12]
+                .try_into()
+                .unwrap(),
+        ) as usize;
+        assert_eq!(be16(&out, off + 4), Some(4));
     }
 }

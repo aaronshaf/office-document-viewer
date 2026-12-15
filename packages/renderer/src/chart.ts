@@ -26,6 +26,45 @@ const CHART_TEXT = 'var(--odv-text-color, #1e293b)';
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 const CHAR_W = 6.2;
 
+/** Legacy SVG user units per point for charts without an exact extent (96 dpi ÷ 72 × the 0.94 zoom of {@link pickSize}). */
+const LEGACY_UNITS_PER_PT = 1.25;
+
+/**
+ * Stroke user units per point inside the chart's own coordinate space. With an exact host extent (`wp:extent`
+ * §20.4.2.7 / `p:xfrm`) the content is laid out in *points* (see {@link renderChartToSvg}), so `a:ln/@w`
+ * (§20.1.2.2.24) maps 1:1; without one the legacy px-ish scale applies. Renders are synchronous, so module state is safe.
+ */
+let strokeUnitsPerPt = LEGACY_UNITS_PER_PT;
+
+/** SVG `viewBox` units per chart layout unit (1 without an extent; `viewBoxWidth / extentWidthPt` with one). */
+let viewUnitsPerLayoutUnit = 1;
+
+/** Converts a legacy viewBox-pixel constant into the current layout unit (identity without an extent). */
+function lu(viewBoxPx: number): number {
+  return viewBoxPx / viewUnitsPerLayoutUnit;
+}
+
+/** True while laying out an extent-sized chart, whose layout unit is the point. */
+let pointSpace = false;
+
+/** Office's default size of un-styled chart labels (axis tick labels, legend entries) when `c:txPr` has no `sz`. */
+const POINT_SPACE_LABEL_PT = 10;
+
+/** Tick / legend label size: authored `sz`, else the 10 pt point-space default (or the legacy pixel default). */
+function labelFontUnits(style: ChartTextStyle | undefined, legacyDefault: number): number {
+  return fontUnits(style, pointSpace ? POINT_SPACE_LABEL_PT : legacyDefault);
+}
+
+/**
+ * Effective font size: authored `c:txPr/a:defRPr/@sz` (§21.2.2.216 / §21.1.2.3.2) in points when present, else the
+ * renderer default. Chart content is laid out in the same unit as these sizes (points for extent-sized charts).
+ */
+function fontUnits(style: ChartTextStyle | undefined, fallback: number): number {
+  return typeof style?.fontSizePt === 'number' && Number.isFinite(style.fontSizePt) && style.fontSizePt > 0
+    ? style.fontSizePt
+    : fallback;
+}
+
 import { escapeHtml, pt } from './html/escape.js';
 
 function esc(text: string): string {
@@ -217,6 +256,15 @@ function rangeOf(values: readonly number[], includeZero: boolean): [number, numb
   return [lo, hi];
 }
 
+/**
+ * Automatic value-axis minimum when `c:scaling/c:min` is absent (automatic scaling is application-defined,
+ * Part 1 §21.2 `c:scaling`). Office and
+ * LibreOffice anchor an all-positive axis at zero unless the data spans less than one sixth of its maximum.
+ */
+function autoZeroBaseline(lo: number, hi: number): number {
+  return lo > 0 && hi > 0 && (hi - lo) / hi > 1 / 6 ? 0 : lo;
+}
+
 function percentStackedScale(): Scale {
   return { min: 0, max: 100, ticks: [0, 25, 50, 75, 100] };
 }
@@ -302,7 +350,7 @@ function styledTextOpts(
   const weight = textStyleWeight(style, defaults.weight);
   return {
     ...(defaults.anchor !== undefined ? { anchor: defaults.anchor } : {}),
-    size: style?.fontSizePt ?? defaults.size,
+    size: n(fontUnits(style, defaults.size)),
     ...(weight !== undefined ? { weight } : {}),
     fill: textStyleFill(style, defaults.fill),
     ...(defaults.opacity !== undefined ? { opacity: defaults.opacity } : {}),
@@ -311,6 +359,33 @@ function styledTextOpts(
 
 function textStyleFill(style: ChartTextStyle | undefined, fallback: string): string {
   return style?.color !== undefined ? safeColor(style.color, fallback) : fallback;
+}
+
+function chartGridStroke(node: ChartNode): string {
+  const raw = node.valueGridColor?.trim();
+  if (raw !== undefined && raw.length > 0) {
+    return safeColor(raw, GRID);
+  }
+  if (node.backgroundImageAssetId !== undefined) {
+    return '#E8E8E8';
+  }
+  return GRID;
+}
+
+function chartGridStrokeWidth(node: ChartNode): number {
+  const ptW =
+    typeof node.valueGridWidthPt === 'number' && Number.isFinite(node.valueGridWidthPt) && node.valueGridWidthPt > 0
+      ? node.valueGridWidthPt
+      : 0.75;
+  return clamp(ptW * strokeUnitsPerPt, 0.5, 6);
+}
+
+function chartCategoryAxisStroke(node: ChartNode): string {
+  const raw = node.categoryAxisLineColor?.trim();
+  if (raw !== undefined && raw.length > 0) {
+    return safeColor(raw, AXIS);
+  }
+  return chartGridStroke(node);
 }
 
 function text(
@@ -332,13 +407,18 @@ function text(
   return `<text x="${n(x)}" y="${n(y)}" text-anchor="${opts.anchor ?? 'start'}" font-size="${size}" font-family="${esc(FONT)}"${weight} fill="${fill}"${opacity}>${esc(content)}</text>`;
 }
 
-function layoutLegend(items: readonly LegendItem[], width: number): LegendItem[][] {
+/** Legend label size in SVG units (`c:legend/c:txPr`, §21.2.2.94 / §21.2.2.216), default 11. */
+function legendFontUnits(style: ChartTextStyle | undefined): number {
+  return labelFontUnits(style, 11);
+}
+
+function layoutLegend(items: readonly LegendItem[], width: number, f: number): LegendItem[][] {
   const rows: LegendItem[][] = [];
   let row: LegendItem[] = [];
   let used = 0;
   const avail = width - 24;
   for (const item of items) {
-    const w = legendItemWidth(item);
+    const w = legendItemWidth(item, f);
     if (row.length > 0 && used + w > avail) {
       rows.push(row);
       row = [];
@@ -353,12 +433,17 @@ function layoutLegend(items: readonly LegendItem[], width: number): LegendItem[]
   return rows;
 }
 
-function legendItemWidth(item: LegendItem): number {
-  return 20 + Math.min(item.name.length, 32) * CHAR_W + 16;
+/** Key swatch, key→label gap, estimated label advance and trailing spacing, all proportional to the label size. */
+function legendItemWidth(item: LegendItem, f: number): number {
+  return f * (0.95 + 0.46 * Math.min(item.name.length, 32) + 0.65);
 }
 
-function legendHeight(items: readonly LegendItem[], width: number): number {
-  return items.length === 0 ? 0 : layoutLegend(items, width).length * 18 + 8;
+function legendRowHeight(f: number): number {
+  return f * (18 / 11);
+}
+
+function legendHeight(items: readonly LegendItem[], width: number, f = 11): number {
+  return items.length === 0 ? 0 : layoutLegend(items, width, f).length * legendRowHeight(f) + 8;
 }
 
 function renderLegendHorizontal(
@@ -367,37 +452,48 @@ function renderLegendHorizontal(
   topY: number,
   labelStyle?: ChartTextStyle,
 ): string {
-  const rows = layoutLegend(items, width);
+  const f = legendFontUnits(labelStyle);
+  const rows = layoutLegend(items, width, f);
+  const rowH = legendRowHeight(f);
+  const key = f * 0.65;
   let out = '<g class="odv-chart-legend">';
   rows.forEach((row, r) => {
-    const total = row.reduce((sum, item) => sum + legendItemWidth(item), 0) - 16;
+    const total = row.reduce((sum, item) => sum + legendItemWidth(item, f), 0) - f * 0.65;
     let x = Math.max(12, (width - total) / 2);
-    const cy = topY + r * 18 + 9;
+    const cy = topY + r * rowH + rowH / 2;
     for (const item of row) {
-      out += `<rect x="${n(x)}" y="${n(cy - 5)}" width="10" height="10" rx="2" fill="${item.color}"/>`;
-      out += text(x + 15, cy + 4, truncate(item.name, 32), styledTextOpts(labelStyle, { size: 11, fill: CHART_TEXT }));
-      x += legendItemWidth(item);
+      out += `<rect x="${n(x)}" y="${n(cy - key / 2)}" width="${n(key)}" height="${n(key)}" rx="${n(key * 0.2)}" fill="${item.color}"/>`;
+      out += text(x + f * 0.95, cy + f * 0.35, truncate(item.name, 32), styledTextOpts(labelStyle, { size: f, fill: CHART_TEXT }));
+      x += legendItemWidth(item, f);
     }
   });
   return `${out}</g>`;
 }
 
-function legendSideWidth(items: readonly LegendItem[]): number {
-  let max = 72;
+/** Width of a left/right legend block (§21.2.2.94): key swatch, gap and the longest label, hugging the plot edge. */
+function legendSideWidth(items: readonly LegendItem[], f = 11): number {
+  let max = 0;
   for (const item of items) {
-    max = Math.max(max, legendItemWidth(item));
+    max = Math.max(max, f * (0.95 + 0.46 * Math.min(item.name.length, 28)));
   }
   return max;
 }
 
+/** Gap between a left/right legend block and the plot area. */
+function legendSideGap(f: number): number {
+  return f * 1.3;
+}
+
 function renderLegendVertical(items: readonly LegendItem[], x: number, plot: Box, labelStyle?: ChartTextStyle): string {
-  const rowH = 18;
+  const f = legendFontUnits(labelStyle);
+  const rowH = legendRowHeight(f);
+  const key = f * 0.65;
   const blockH = items.length * rowH;
   let y = plot.y + Math.max(0, (plot.h - blockH) / 2);
   let out = '<g class="odv-chart-legend">';
   for (const item of items) {
-    out += `<rect x="${n(x)}" y="${n(y + 4)}" width="10" height="10" rx="2" fill="${item.color}"/>`;
-    out += text(x + 16, y + 13, truncate(item.name, 28), styledTextOpts(labelStyle, { size: 10.5, fill: CHART_TEXT }));
+    out += `<rect x="${n(x)}" y="${n(y + rowH / 2 - key / 2)}" width="${n(key)}" height="${n(key)}" rx="${n(key * 0.2)}" fill="${item.color}"/>`;
+    out += text(x + f * 0.95, y + rowH / 2 + f * 0.35, truncate(item.name, 28), styledTextOpts(labelStyle, { size: legendFontUnits(labelStyle), fill: CHART_TEXT }));
     y += rowH;
   }
   return `${out}</g>`;
@@ -484,24 +580,39 @@ function errorBarHorizontal(cy: number, v: number, err: number, valueToCoord: (v
   );
 }
 
-/** Vertical space reserved for `c:title` (§21.2.2.210) before the plot band. */
-function titleBandHeight(style: ChartTextStyle | undefined): number {
-  const size = style?.fontSizePt ?? 14;
-  return Math.round(size * 1.35) + 16;
+/**
+ * Automatic-layout inset between the chart-space edge and its content (§21.2.2.27 `c:chart` with no
+ * `c:layout/c:manualLayout`, §21.2.2.88): 2% of the relevant chart-space dimension.
+ */
+function chartInset(extent: number): number {
+  return extent * 0.02;
 }
 
-function renderTitle(title: string | undefined, width: number, style?: ChartTextStyle): string {
+/**
+ * Vertical space from the chart-space top to the plot-area top when a `c:title` (§21.2.2.210) is present and not
+ * overlaid: inset + title line box (1.22 em) + half the title box + a 1.22 em gap to the plot.
+ */
+function titleBandHeight(style: ChartTextStyle | undefined, height: number): number {
+  return chartInset(height) + 3.1 * fontUnits(style, 14);
+}
+
+function renderTitle(title: string | undefined, width: number, height: number, style?: ChartTextStyle): string {
   if (title === undefined || title.trim().length === 0) {
     return '';
   }
-  const size = style?.fontSizePt ?? 14;
+  const size = fontUnits(style, 14);
   const maxChars = Math.floor((width - 24) / Math.max(size * 0.55, 7));
-  const band = titleBandHeight(style);
+  const weight = textStyleWeight(style, undefined);
   return text(
     width / 2,
-    band - 6,
+    chartInset(height) + 1.57 * size,
     truncate(title.trim(), maxChars),
-    styledTextOpts(style, { anchor: 'middle', size, weight: '600', fill: CHART_TEXT }),
+    styledTextOpts(style, {
+      anchor: 'middle',
+      size,
+      ...(weight !== undefined ? { weight } : {}),
+      fill: textStyleFill(style, CHART_TEXT),
+    }),
   );
 }
 
@@ -528,32 +639,35 @@ function makeFrame(
   legendItems: readonly LegendItem[],
   leftMargin: number,
   bottomAxis: number,
-  rightMargin = 20,
+  rightMargin = lu(20),
 ): Frame {
   const legendPos = node.legendPosition ?? 'bottom';
   const showLegend = legendItems.length > 0 && legendPos !== 'none';
+  const legendF = legendFontUnits(node.legendLabelStyle);
+  // Untitled charts keep a 16 layout-unit top inset (LibreOffice measures 16.4 pt on its own untitled export).
   let top =
-    node.title !== undefined && node.title.trim().length > 0 ? titleBandHeight(node.titleStyle) + 18 : 16;
-  let bottom = bottomAxis + 6;
+    node.title !== undefined && node.title.trim().length > 0 ? titleBandHeight(node.titleStyle, height) : 16;
+  let bottom = lu(bottomAxis + 6);
   let left = leftMargin;
   let right = rightMargin;
 
   if (node.yAxisTitle !== undefined && node.yAxisTitle.trim().length > 0) {
-    left += 20;
+    left += lu(20);
   }
   if (node.xAxisTitle !== undefined && node.xAxisTitle.trim().length > 0) {
-    bottom += 18;
+    bottom += lu(18);
   }
 
   if (showLegend) {
     if (legendPos === 'top') {
-      top += legendHeight(legendItems, width) + 6;
+      top += legendHeight(legendItems, width, legendF) + lu(6);
     } else if (legendPos === 'bottom') {
-      bottom += legendHeight(legendItems, width) + 12;
+      const titleExtra = bottom - lu(bottomAxis + 6);
+      bottom = Math.max(bottom, legendBottomReserve(node, legendItems, width, legendF) + titleExtra);
     } else if (legendPos === 'left') {
-      left += legendSideWidth(legendItems) + 10;
+      left += legendSideWidth(legendItems, legendF) + legendSideGap(legendF);
     } else if (legendPos === 'right') {
-      right += legendSideWidth(legendItems) + 10;
+      right += legendSideWidth(legendItems, legendF) + legendSideGap(legendF);
     }
   }
 
@@ -564,6 +678,29 @@ function makeFrame(
     h: Math.max(40, height - top - bottom),
   };
   return { width, height, plot, legendItems };
+}
+
+/** Legend keys sit this far (in points) above the chart-space bottom edge, plus half the label height. */
+const LEGEND_BOTTOM_PT = 4.5;
+
+/** Vertical centre of the last row of a bottom legend (§21.2.2.94 `c:legendPos val="b"`), hugging the bottom edge. */
+function bottomLegendLastRowCenter(height: number, legendF: number): number {
+  return height - LEGEND_BOTTOM_PT - legendF * 0.5;
+}
+
+/**
+ * Bottom reserve below the plot area for a bottom legend: the category-label band, a fixed 16 pt gap and the legend
+ * rows, which hug the chart-space bottom edge (see {@link bottomLegendLastRowCenter}).
+ */
+function legendBottomReserve(
+  node: ChartNode,
+  items: readonly LegendItem[],
+  width: number,
+  legendF: number,
+): number {
+  const catF = labelFontUnits(node.categoryAxisLabelStyle, 10.5);
+  const rows = layoutLegend(items, width, legendF).length;
+  return 17 + 1.585 * (catF + legendF) + (rows - 1) * legendRowHeight(legendF);
 }
 
 function categoryCount(node: ChartNode): number {
@@ -578,12 +715,12 @@ function categoryLabel(node: ChartNode, i: number): string {
   return node.categories[i] ?? String(i + 1);
 }
 
-function tickLabelWidth(scale: Scale, node: ChartNode): number {
+function tickLabelWidth(scale: Scale, node: ChartNode, fontSize = 11): number {
   let max = 1;
   for (const t of scale.ticks) {
     max = Math.max(max, formatAxisTick(t, node).length);
   }
-  return max * CHAR_W;
+  return max * fontSize * 0.56;
 }
 
 function valuesForScale(node: ChartNode): number[] {
@@ -790,8 +927,8 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
     const [sLo, sHi] = stackedValueRange(node, count);
     scale = valueScale(node, sLo, sHi, sHi);
   } else {
-    const [lo, hi] = rangeOf(values, filled);
-    scale = valueScale(node, lo, hi, hi);
+    const [dataLo, hi] = rangeOf(values, filled);
+    scale = valueScale(node, autoZeroBaseline(dataLo, hi), hi, hi);
   }
 
   let longestCat = 1;
@@ -801,15 +938,25 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
 
   const valueTickStyle = node.valueAxisLabelStyle;
   const categoryTickStyle = node.categoryAxisLabelStyle;
-  const valueTickSize = valueTickStyle?.fontSizePt ?? 10;
-  const categoryTickSize = categoryTickStyle?.fontSizePt ?? 10.5;
+  const valueTickSize = n(labelFontUnits(valueTickStyle, 10));
+  const categoryTickSize = n(labelFontUnits(categoryTickStyle, 10.5));
   const valueTickFill = textStyleFill(valueTickStyle, CHART_TEXT);
   const categoryTickFill = textStyleFill(categoryTickStyle, CHART_TEXT);
 
   const frame = horizontal
-    ? makeFrame(node, width, height, legend, clamp(longestCat, 3, 18) * CHAR_W + 18, 22)
-    : makeFrame(node, width, height, legend, Math.max(36, tickLabelWidth(scale, node) + 18), 24);
+    ? makeFrame(node, width, height, legend, clamp(longestCat, 3, 18) * categoryTickSize * 0.59 + lu(18), lu(22))
+    : makeFrame(
+        node,
+        width,
+        height,
+        legend,
+        chartInset(width) + tickLabelWidth(scale, node, valueTickSize) + 0.3 * valueTickSize,
+        lu(24),
+        chartInset(width),
+      );
   const { plot } = frame;
+  const gridStroke = chartGridStroke(node);
+  const gridW = n(chartGridStrokeWidth(node));
 
   let body = '';
   const valueToCoord = makeValueToCoord(plot, scale, horizontal, node.reverseAxis === true, node);
@@ -817,20 +964,30 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
   for (const t of scale.ticks) {
     const c = valueToCoord(t);
     if (horizontal) {
-      body += `<line x1="${n(c)}" y1="${n(plot.y)}" x2="${n(c)}" y2="${n(plot.y + plot.h)}" stroke="${GRID}" stroke-width="1"/>`;
+      body += `<line x1="${n(c)}" y1="${n(plot.y)}" x2="${n(c)}" y2="${n(plot.y + plot.h)}" stroke="${gridStroke}" stroke-width="${gridW}"/>`;
       body += text(
         c,
         plot.y + plot.h + 14,
         formatAxisTick(t, node),
-        styledTextOpts(valueTickStyle, { anchor: 'middle', size: valueTickSize, fill: valueTickFill, opacity: 0.8 }),
+        styledTextOpts(valueTickStyle, {
+          anchor: 'middle',
+          size: valueTickSize,
+          fill: valueTickFill,
+          ...(valueTickStyle?.color === undefined ? { opacity: 0.8 } : {}),
+        }),
       );
     } else {
-      body += `<line x1="${n(plot.x)}" y1="${n(c)}" x2="${n(plot.x + plot.w)}" y2="${n(c)}" stroke="${GRID}" stroke-width="1"/>`;
+      body += `<line x1="${n(plot.x)}" y1="${n(c)}" x2="${n(plot.x + plot.w)}" y2="${n(c)}" stroke="${gridStroke}" stroke-width="${gridW}"/>`;
       body += text(
-        plot.x - 6,
-        c + 3.5,
+        plot.x - 0.3 * valueTickSize,
+        c + 0.35 * valueTickSize,
         formatAxisTick(t, node),
-        styledTextOpts(valueTickStyle, { anchor: 'end', size: valueTickSize, fill: valueTickFill, opacity: 0.8 }),
+        styledTextOpts(valueTickStyle, {
+          anchor: 'end',
+          size: valueTickSize,
+          fill: valueTickFill,
+          ...(valueTickStyle?.color === undefined ? { opacity: 0.8 } : {}),
+        }),
       );
     }
   }
@@ -845,7 +1002,7 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
 
   body += horizontal
     ? `<line x1="${n(zero)}" y1="${n(plot.y)}" x2="${n(zero)}" y2="${n(plot.y + plot.h)}" stroke="${AXIS}" stroke-width="1"/>`
-    : `<line x1="${n(plot.x)}" y1="${n(zero)}" x2="${n(plot.x + plot.w)}" y2="${n(zero)}" stroke="${AXIS}" stroke-width="1"/>`;
+    : `<line x1="${n(plot.x)}" y1="${n(zero)}" x2="${n(plot.x + plot.w)}" y2="${n(zero)}" stroke="${chartCategoryAxisStroke(node)}" stroke-width="${gridW}"/>`;
 
   const labelStep = horizontal ? Math.max(1, Math.ceil(14 / Math.max(bandSize, 1))) : Math.max(1, Math.ceil(Math.min(longestCat, 12) * CHAR_W / Math.max(bandSize, 1)));
   const maxChars = horizontal ? 18 : Math.max(3, (bandSize * labelStep) / 6.5);
@@ -860,9 +1017,11 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
         styledTextOpts(categoryTickStyle, { anchor: 'end', size: categoryTickSize, fill: categoryTickFill }),
       );
     } else {
+      const lblOffset = (node.categoryLabelOffsetPct ?? 100) / 100;
+      const catY = plot.y + plot.h + categoryTickSize * (0.35 + lblOffset);
       body += text(
         mid,
-        plot.y + plot.h + 16,
+        catY,
         label,
         styledTextOpts(categoryTickStyle, { anchor: 'middle', size: categoryTickSize, fill: categoryTickFill }),
       );
@@ -894,14 +1053,14 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
             const x1 = valueToCoord(cumPos + v);
             const x = Math.min(x0, x1);
             const barW = Math.max(Math.abs(x1 - x0), 0.5);
-            body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(barW)}" height="${n(Math.max(stackBarSize - 1, 1))}" fill="${color}">${tip}</rect>`;
+            body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(barW)}" height="${n(Math.max(stackBarSize - lu(1), lu(1)))}" fill="${color}">${tip}</rect>`;
             cumPos += v;
           } else {
             const x0 = valueToCoord(cumNeg);
             const x1 = valueToCoord(cumNeg + v);
             const x = Math.min(x0, x1);
             const barW = Math.max(Math.abs(x1 - x0), 0.5);
-            body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(barW)}" height="${n(Math.max(stackBarSize - 1, 1))}" fill="${color}">${tip}</rect>`;
+            body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(barW)}" height="${n(Math.max(stackBarSize - lu(1), lu(1)))}" fill="${color}">${tip}</rect>`;
             cumNeg += v;
           }
           body += errorBarHorizontal(bandMid, raw, s.errorBars?.[i] ?? NaN, valueToCoord);
@@ -911,14 +1070,14 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
             const y1 = valueToCoord(cumPos + v);
             const y = Math.min(y0, y1);
             const barH = Math.max(Math.abs(y1 - y0), 0.5);
-            body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(stackBarSize - 1, 1))}" height="${n(barH)}" fill="${color}">${tip}</rect>`;
+            body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(stackBarSize - lu(1), lu(1)))}" height="${n(barH)}" fill="${color}">${tip}</rect>`;
             cumPos += v;
           } else {
             const y0 = valueToCoord(cumNeg);
             const y1 = valueToCoord(cumNeg + v);
             const y = Math.min(y0, y1);
             const barH = Math.max(Math.abs(y1 - y0), 0.5);
-            body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(stackBarSize - 1, 1))}" height="${n(barH)}" fill="${color}">${tip}</rect>`;
+            body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(stackBarSize - lu(1), lu(1)))}" height="${n(barH)}" fill="${color}">${tip}</rect>`;
             cumNeg += v;
           }
           body += errorBarVertical(bandMid, raw, s.errorBars?.[i] ?? NaN, valueToCoord);
@@ -942,7 +1101,7 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
         if (horizontal) {
           const x = Math.min(zero, end);
           const barW = Math.max(Math.abs(end - zero), 0.5);
-          body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(barW)}" height="${n(Math.max(barSize - 1, 1))}" fill="${color}">${tip}</rect>`;
+          body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(barW)}" height="${n(Math.max(barSize - lu(1), lu(1)))}" fill="${color}">${tip}</rect>`;
           body += errorBarHorizontal(barCenter, v, s.errorBars?.[i] ?? NaN, valueToCoord);
           if (shouldShowPointLabel(node, s, i)) {
             body += dataLabel(x + barW + 4, offset + barSize / 2 + 3, formatDataLabelValue(v), {
@@ -952,7 +1111,7 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
         } else {
           const y = Math.min(zero, end);
           const barH = Math.max(Math.abs(end - zero), 0.5);
-          body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(barSize - 1, 1))}" height="${n(barH)}" fill="${color}">${tip}</rect>`;
+          body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(barSize - lu(1), lu(1)))}" height="${n(barH)}" fill="${color}">${tip}</rect>`;
           body += errorBarVertical(barCenter, v, s.errorBars?.[i] ?? NaN, valueToCoord);
           if (shouldShowPointLabel(node, s, i)) {
             body += dataLabel(offset + barSize / 2, y - 4, formatDataLabelValue(v));
@@ -1054,7 +1213,7 @@ function renderScatter(node: ChartNode, width: number, height: number): string {
   );
   const yScale = valueScale(node, ylo, yhi);
   const xScale = niceScale(xlo, xhi);
-  const frame = makeFrame(node, width, height, legend, Math.max(36, tickLabelWidth(yScale, node) + 18), 24);
+  const frame = makeFrame(node, width, height, legend, Math.max(lu(36), tickLabelWidth(yScale, node) + lu(18)), lu(24));
   const { plot } = frame;
   const px = (v: number) => plot.x + ((v - xScale.min) / (xScale.max - xScale.min || 1)) * plot.w;
   const py = makeValueToCoord(plot, yScale, false, node.reverseAxis === true, node);
@@ -1113,7 +1272,7 @@ function renderBubble(node: ChartNode, width: number, height: number): string {
   );
   const yScale = valueScale(node, ylo, yhi);
   const xScale = niceScale(xlo, xhi);
-  const frame = makeFrame(node, width, height, legend, Math.max(36, tickLabelWidth(yScale, node) + 18), 24);
+  const frame = makeFrame(node, width, height, legend, Math.max(lu(36), tickLabelWidth(yScale, node) + lu(18)), lu(24));
   const { plot } = frame;
   const px = (v: number) => plot.x + ((v - xScale.min) / (xScale.max - xScale.min || 1)) * plot.w;
   const py = makeValueToCoord(plot, yScale, false, node.reverseAxis === true, node);
@@ -1153,7 +1312,7 @@ function renderRadar(node: ChartNode, width: number, height: number): string {
   const values = valuesForScale(node);
   const [lo, hi] = rangeOf(values, true);
   const scale = valueScale(node, lo, hi);
-  const frame = makeFrame(node, width, height, legend, 28, 24);
+  const frame = makeFrame(node, width, height, legend, lu(28), lu(24));
   const { plot } = frame;
   const cx = plot.x + plot.w / 2;
   const cy = plot.y + plot.h / 2;
@@ -1173,7 +1332,7 @@ function renderRadar(node: ChartNode, width: number, height: number): string {
   let body = '<g class="odv-chart-radar">';
   const rings = scale.ticks.length > 0 ? scale.ticks : [scale.min, scale.max];
   const valueTickStyle = node.valueAxisLabelStyle;
-  const valueTickSize = valueTickStyle?.fontSizePt ?? 9;
+  const valueTickSize = n(labelFontUnits(valueTickStyle, 9));
   const valueTickFill = textStyleFill(valueTickStyle, CHART_TEXT);
   for (const t of rings) {
     const pts = Array.from({ length: count }, (_, i) => {
@@ -1256,13 +1415,13 @@ function renderPie(node: ChartNode, width: number, height: number): string {
   const sum = slices.reduce((acc, s) => acc + s.value, 0);
   const hasTitle = node.title !== undefined && node.title.trim().length > 0;
   const top = hasTitle ? 38 : 16;
-  const sideLegend = width >= 440;
+  const sideLegend = width * viewUnitsPerLayoutUnit >= 440;
   const legendItems: LegendItem[] = slices.map((s) => ({
     name: `${s.name} (${pctLabel(s.value, sum)})`,
     color: s.color,
   }));
 
-  const bottomLegendH = sideLegend ? 0 : legendHeight(legendItems, width);
+  const bottomLegendH = sideLegend ? 0 : legendHeight(legendItems, width, legendFontUnits(node.legendLabelStyle));
   const areaW = sideLegend ? width * 0.5 : width;
   const areaH = height - top - bottomLegendH - 12;
   const cx = sideLegend ? areaW / 2 + 8 : width / 2;
@@ -1342,7 +1501,6 @@ function wrap(
   legend: readonly LegendItem[],
   plot: Box,
 ): string {
-  void height;
   const pos = node.legendPosition ?? 'bottom';
   const legendStyle = node.legendLabelStyle;
   let out = body;
@@ -1350,18 +1508,29 @@ function wrap(
   if (legend.length === 0 || pos === 'none') {
     return out;
   }
+  const legendF = legendFontUnits(legendStyle);
   if (pos === 'top') {
-    const blockH = legendHeight(legend, width);
+    const blockH = legendHeight(legend, width, legendF);
     out = `${renderLegendHorizontal(legend, width, plot.y - blockH - 4, legendStyle)}${out}`;
   } else if (pos === 'bottom') {
-    const hasXTitle = node.xAxisTitle !== undefined && node.xAxisTitle.trim().length > 0;
     const isRadial = node.chartKind === 'pie' || node.chartKind === 'doughnut';
-    const bottomGap = isRadial ? 10 : hasXTitle ? 44 : 26;
-    out += renderLegendHorizontal(legend, width, plot.y + plot.h + bottomGap, legendStyle);
+    if (isRadial) {
+      out += renderLegendHorizontal(legend, width, plot.y + plot.h + 10, legendStyle);
+    } else {
+      const rowH = legendRowHeight(legendF);
+      const rows = layoutLegend(legend, width, legendF).length;
+      const topY = bottomLegendLastRowCenter(height, legendF) - (rows - 1) * rowH - rowH / 2;
+      out += renderLegendHorizontal(legend, width, topY, legendStyle);
+    }
   } else if (pos === 'left') {
-    out += renderLegendVertical(legend, plot.x - legendSideWidth(legend) - 6, plot, legendStyle);
+    out += renderLegendVertical(
+      legend,
+      plot.x - legendSideWidth(legend, legendF) - legendSideGap(legendF),
+      plot,
+      legendStyle,
+    );
   } else if (pos === 'right') {
-    out += renderLegendVertical(legend, plot.x + plot.w + 8, plot, legendStyle);
+    out += renderLegendVertical(legend, plot.x + plot.w + legendSideGap(legendF), plot, legendStyle);
   }
   return out;
 }
@@ -1425,32 +1594,65 @@ export interface RenderChartOptions {
   readonly resolveAssetUrl?: (assetId: string) => string | undefined;
 }
 
-/** Render a {@link ChartNode} as an inline-safe, accessible SVG wrapped in a `<span class="odv-chart">`. */
+/**
+ * Render a {@link ChartNode} as an inline-safe, accessible SVG wrapped in a `<span class="odv-chart">`.
+ *
+ * With an exact host extent (`wp:extent` §20.4.2.7 / `p:xfrm` `a:ext`) the chart body is laid out in **points** inside a
+ * `<g transform="scale(k)">` (k = viewBox width ÷ extent width), so every DrawingML size (`a:defRPr/@sz`,
+ * `a:ln/@w`) is a true point value at any chart size. The outer `viewBox` keeps {@link pickSize}'s pixel-ish extent.
+ */
 export function renderChartToSvg(node: ChartNode, options?: RenderChartOptions): string {
   const { width, height } = pickSize(node);
+  const previousStroke = strokeUnitsPerPt;
+  const previousView = viewUnitsPerLayoutUnit;
+  const previousPointSpace = pointSpace;
+  const extent = hasWpExtent(node);
+  const k = extent ? Math.min(width / (node.widthPt as number), height / (node.heightPt as number)) : 1;
+  strokeUnitsPerPt = extent ? 1 : LEGACY_UNITS_PER_PT;
+  viewUnitsPerLayoutUnit = k;
+  pointSpace = extent;
+  try {
+    return renderChartToSvgSized(node, options, width, height, k);
+  } finally {
+    strokeUnitsPerPt = previousStroke;
+    viewUnitsPerLayoutUnit = previousView;
+    pointSpace = previousPointSpace;
+  }
+}
+
+function renderChartToSvgSized(
+  node: ChartNode,
+  options: RenderChartOptions | undefined,
+  width: number,
+  height: number,
+  k: number,
+): string {
   const label = chartLabel(node);
+  const extent = hasWpExtent(node);
+  const layoutW = width / k;
+  const layoutH = height / k;
 
   let inner: string;
   switch (node.chartKind) {
     case 'pie':
     case 'doughnut':
-      inner = renderPie(node, width, height);
+      inner = renderPie(node, layoutW, layoutH);
       break;
     case 'scatter':
-      inner = renderScatter(node, width, height);
+      inner = renderScatter(node, layoutW, layoutH);
       break;
     case 'bubble':
-      inner = renderBubble(node, width, height);
+      inner = renderBubble(node, layoutW, layoutH);
       break;
     case 'radar':
-      inner = renderRadar(node, width, height);
+      inner = renderRadar(node, layoutW, layoutH);
       break;
     case 'column':
     case 'bar':
     case 'line':
     case 'area':
     default:
-      inner = renderCartesianCategory(node, width, height);
+      inner = renderCartesianCategory(node, layoutW, layoutH);
       break;
   }
 
@@ -1469,7 +1671,7 @@ export function renderChartToSvg(node: ChartNode, options?: RenderChartOptions):
   if (node.borderColor !== undefined && node.borderColor.trim() !== '') {
     const sw =
       typeof node.borderWidthPt === 'number' && Number.isFinite(node.borderWidthPt) && node.borderWidthPt > 0
-        ? clamp(node.borderWidthPt * 1.25, 0.75, 8)
+        ? clamp(node.borderWidthPt * (extent ? k : LEGACY_UNITS_PER_PT), 0.75, 8)
         : 1;
     borderLayer = `<rect class="odv-chart-border" x="${n(sw / 2)}" y="${n(sw / 2)}" width="${n(width - sw)}" height="${n(height - sw)}" fill="none" stroke="${esc(node.borderColor)}" stroke-width="${n(sw)}"/>`;
   }
@@ -1482,7 +1684,6 @@ export function renderChartToSvg(node: ChartNode, options?: RenderChartOptions):
     (node.dispBlanksAs !== undefined ? ` data-disp-blanks="${esc(node.dispBlanksAs)}"` : '') +
     (logBaseOf(node) !== undefined ? ` data-log-base="${n(logBaseOf(node) as number)}"` : '');
 
-  const extent = hasWpExtent(node);
   const frameAttr = chartHasOoxmlFrame(node) ? ' data-ooxml-frame="true"' : '';
   const extentAttrs = extent
     ? ` data-wp-extent="true" style="width:${pt(node.widthPt as number)};height:${pt(node.heightPt as number)}"`
@@ -1494,8 +1695,10 @@ export function renderChartToSvg(node: ChartNode, options?: RenderChartOptions):
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" ${svgSizeAttrs} class="odv-chart-svg"${extraAttrs}>` +
     `<title>${esc(label)}</title>` +
     bgLayer +
-    renderTitle(node.title, width, node.titleStyle) +
+    (extent ? `<g class="odv-chart-content" transform="scale(${+k.toFixed(6)})">` : '') +
+    renderTitle(node.title, layoutW, layoutH, node.titleStyle) +
     inner +
+    (extent ? '</g>' : '') +
     borderLayer +
     `</svg></span>`
   );

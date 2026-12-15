@@ -85,10 +85,11 @@
   transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
 
+/* The input draws no outline of its own, so the pill carries a solid, >= 3:1 focus indicator. */
 .landingSearch:focus-within {
   background: var(--color-surface);
   border-color: var(--color-accent);
-  box-shadow: var(--focus-ring), var(--shadow-panel);
+  box-shadow: 0 0 0 2px var(--color-accent), var(--shadow-panel);
 }
 
 .landingSearchIcon {
@@ -278,7 +279,6 @@
 .railNavItem[aria-pressed='true'] {
   background: var(--color-accent-soft);
   color: var(--color-accent-ink);
-  font-weight: 500;
 }
 
 .railNavItem[aria-pressed='true'] svg {
@@ -530,7 +530,7 @@
 
 /* Borderless elevated white browser sheet on the tonal canvas. */
 .landingBrowser {
-  --sample-cols: minmax(0, 1fr) 168px 180px;
+  --sample-cols: minmax(0, 1fr) 168px;
   flex: 1;
   align-self: stretch;
   min-width: 0;
@@ -719,23 +719,6 @@
   white-space: nowrap;
   color: var(--color-text-muted);
   font-size: 0.8125rem;
-}
-
-.sampleRowCollection {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--color-text-muted);
-  font-size: 0.8125rem;
-}
-
-.sampleCollectionIcon {
-  flex: none;
-  opacity: 0.78;
 }
 
 .formatIcon {
@@ -1360,7 +1343,6 @@
 }
 
 .toolbar .inspectorTrigger[aria-pressed='true'] {
-  font-weight: 600;
   box-shadow: inset 0 0 0 2px var(--color-pill-verified-ink);
 }
 
@@ -1444,7 +1426,6 @@
 .button[aria-pressed='true'] {
   background: var(--color-accent-soft);
   color: var(--color-accent-ink);
-  font-weight: 500;
 }
 
 .button[aria-pressed='true']:hover:not(:disabled) {
@@ -1515,7 +1496,6 @@
   background: var(--color-surface);
   border-color: color-mix(in oklch, var(--color-border) 60%, transparent);
   color: var(--color-text);
-  font-weight: 600;
   box-shadow: 0 1px 2px color-mix(in oklch, var(--color-text) 14%, transparent);
 }
 
@@ -1872,7 +1852,6 @@
 
 .sidebarTab[aria-selected='true'] {
   color: var(--color-accent);
-  font-weight: 600;
 }
 
 .sidebarTab[aria-selected='true']::after {
@@ -1886,9 +1865,45 @@
   background: var(--color-accent);
 }
 
+.commentsPanel {
+  display: flex;
+  flex-direction: column;
+}
+
+.commentsPanel .panelHeader {
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
+}
+
+.commentsPanel .panelHeader .panelTitle {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.commentsPanel .panelCloseButton {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 1.05rem;
+}
+
+.commentsPanel .panelCloseButton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-text) 7%, transparent);
+  color: var(--color-text);
+}
+
 .notesPanel {
-  display: grid;
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1 0 auto;
 }
 
 .notesGroupTitle {
@@ -2494,7 +2509,6 @@
 
 .marginReactionOption:hover {
   background: var(--color-surface-muted);
-  transform: scale(1.12);
 }
 
 .marginReactionOption:focus-visible {
@@ -2642,7 +2656,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   margin-top: 2px;
 }
@@ -2653,17 +2667,17 @@
   margin-left: auto;
 }
 
-/* Quiet borderless pill action buttons — muted at rest, crisp on hover/focus. */
+/* Quiet borderless action buttons — muted at rest, crisp on hover/focus. */
 .annActionButton {
   user-select: none;
   min-height: 28px;
   padding: 4px 10px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: 6px;
   background: transparent;
   color: var(--color-text-muted);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 0.78rem;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
@@ -2685,15 +2699,15 @@
 }
 
 .annCancelButton {
-  color: var(--color-accent);
-  padding: 6px 14px;
-  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  padding: 4px 9px;
+  font-size: 0.78rem;
   font-weight: 500;
 }
 
 .annCancelButton:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-accent) 9%, transparent);
-  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  color: var(--color-text);
 }
 
 .annDeleteButton:hover:not(:disabled) {
@@ -2702,18 +2716,18 @@
 }
 
 .annPrimaryButton {
-  min-height: 32px;
-  padding: 6px 18px;
-  background: var(--color-accent);
-  color: var(--color-accent-contrast);
-  font-size: 0.8125rem;
+  min-height: 28px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: var(--color-text);
+  color: var(--color-surface);
+  font-size: 0.78rem;
   font-weight: 500;
 }
 
 .annPrimaryButton:hover:not(:disabled) {
-  background: var(--color-accent-hover);
-  color: var(--color-accent-contrast);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.16);
+  background: color-mix(in srgb, var(--color-text) 85%, transparent);
+  color: var(--color-surface);
 }
 
 .annStatus {
@@ -2723,45 +2737,62 @@
   color: var(--color-success);
 }
 
-/* Elevated pure-white margin comment composer card. */
+/* Flat minimalist inline comment composer — no nested card chrome or shadow. */
 .annComposer,
 .annEditForm {
+  --ann-compose-accent: var(--ann-amber);
   display: grid;
   gap: 10px;
-  margin: 0 0 14px;
-  padding: 14px 16px;
-  border: 1px solid color-mix(in srgb, var(--color-border-strong) 55%, transparent);
-  border-radius: 16px;
-  background: var(--color-surface);
-  box-shadow: 0 4px 16px rgb(15 23 42 / 0.1), 0 1px 3px rgb(15 23 42 / 0.06);
-}
-
-.annEditForm {
   margin: 0;
-  padding: 0;
+  padding: 0 0 14px;
   border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent);
   border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
 
+.annComposer[data-annotation-color='sage'],
+.annEditForm[data-annotation-color='sage'] {
+  --ann-compose-accent: var(--ann-sage);
+}
+
+.annComposer[data-annotation-color='rose'],
+.annEditForm[data-annotation-color='rose'] {
+  --ann-compose-accent: var(--ann-rose);
+}
+
+.annComposer[data-annotation-color='sky'],
+.annEditForm[data-annotation-color='sky'] {
+  --ann-compose-accent: var(--ann-sky);
+}
+
+.annEditForm {
+  padding: 0;
+  border-bottom: 0;
+}
+
 .annQuote {
   margin: 0;
-  padding: 4px 10px;
-  border-left: 3px solid var(--ann-amber);
-  border-radius: 0 6px 6px 0;
-  background: color-mix(in srgb, var(--color-surface-muted) 65%, transparent);
+  padding: 1px 0 1px 9px;
+  border-left: 2px solid var(--ann-compose-accent);
+  border-radius: 0;
+  background: transparent;
   color: var(--color-text-muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   line-height: 1.45;
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .annColorChoice {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-wrap: nowrap;
+  gap: 2px;
 }
 
 .annColorOption {
@@ -2769,8 +2800,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   cursor: pointer;
   user-select: none;
@@ -2778,7 +2809,7 @@
 }
 
 .annColorOption:hover {
-  transform: scale(1.1);
+  opacity: 0.85;
 }
 
 .annColorInput {
@@ -2790,11 +2821,11 @@
 }
 
 .annColorDot {
-  width: 18px;
-  height: 18px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  border: 2px solid var(--color-surface);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-text) 20%, transparent);
+  border: 0;
+  box-shadow: none;
   background: var(--ann-amber);
   transition: box-shadow 120ms ease;
 }
@@ -2812,12 +2843,12 @@
 }
 
 .annColorInput:checked + .annColorDot {
-  box-shadow: 0 0 0 2px var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 3.25px var(--color-text);
 }
 
 .annColorInput:focus-visible + .annColorDot {
   outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 /* Keep swatch names accessible to screen readers while presenting a clean dot palette visually. */
@@ -2835,17 +2866,17 @@
 
 .annTextarea {
   width: 100%;
-  min-height: 70px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 12px;
-  background: var(--color-surface);
+  min-height: 68px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--color-border-strong) 75%, transparent);
+  border-radius: 8px;
+  background: transparent;
   color: var(--color-text);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.84rem;
   line-height: 1.45;
-  resize: vertical;
-  transition: border-color 120ms ease, box-shadow 120ms ease;
+  resize: none;
+  transition: border-color 120ms ease;
 }
 
 .annTextarea::placeholder {
@@ -2854,8 +2885,8 @@
 
 .annTextarea:focus-visible {
   outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 1.5px var(--color-accent);
+  border-color: var(--color-text);
+  box-shadow: none;
 }
 
 .annList {
@@ -3058,15 +3089,15 @@
   outline-offset: 1px;
 }
 
-/* Quiet footer strip at the very bottom of the Comments panel. */
+/* Quiet footer strip pinned to the bottom of the Comments panel. */
 .commentsFooter {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 12px;
-  margin-top: 16px;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-border);
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 75%, transparent);
   font-size: 0.75rem;
 }
 
@@ -4338,7 +4369,7 @@ button[data-integrity-grade='degraded'] .integrityDot {
 }
 
 .annSwatch:hover {
-  transform: scale(1.1);
+  opacity: 0.88;
 }
 
 .annSwatch[data-annotation-color='sage'] {
@@ -5076,18 +5107,6 @@ button[data-integrity-grade='degraded'] .integrityDot {
     overflow-x: auto;
   }
 
-  .workspace {
-    background: #f1f3f4;
-  }
-
-  :global(:root[data-theme='dark']) .workspace {
-    background: #121316;
-  }
-
-  :global(:root[data-contrast='high']) .workspace {
-    background: var(--color-bg);
-  }
-
   .stage:global(.odv-mode-page-sheet),
   .stage:global(.odv-mode-paginated),
   .stage :global(.odv-mode-page-sheet),
@@ -5392,11 +5411,6 @@ button[data-integrity-grade='degraded'] .integrityDot {
 
   .dropzoneTitle {
     font-size: 0.9375rem;
-  }
-
-  .sampleRowCollection,
-  .libraryColumnCollection {
-    display: none;
   }
 
   .sampleGrid {
@@ -5845,4 +5859,34 @@ button[data-integrity-grade='degraded'] .integrityDot {
   .parseProgressFill {
     transition: none;
   }
+}
+
+/* Language switcher: a native select sized like .button so opening it never shifts the toolbar. */
+.languageSelect {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  max-width: 9.5rem;
+}
+
+.languageSelect:hover:not(:disabled) {
+  background-color: var(--color-surface-muted);
+}
+
+/*
+ * Rendered documents keep their own reading direction: when the chrome flips to RTL for Arabic,
+ * an English/LTR document stays LTR. Runs inside a document still carry their own dir attributes.
+ */
+:global(.odv-root),
+:global(.odv-page),
+:global(.odv-pdf-page),
+:global(.odv-slide) {
+  direction: ltr;
 }

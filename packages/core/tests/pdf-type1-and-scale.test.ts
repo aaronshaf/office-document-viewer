@@ -95,6 +95,55 @@ describe('PDF Type 1 /FontFile → OTF and horizontalScale (T_rm)', () => {
     expect(tmOtf).toBeGreaterThanOrEqual(1);
   });
 
+  it('synthesises U+0020 (/space) in embedded Type1/Type1C OTFs with resolved PDF space widths', () => {
+    const readSpaceAdvance = (otf: Uint8Array): { spaceGid: number; advance1000: number } => {
+      const dv = new DataView(otf.buffer, otf.byteOffset, otf.byteLength);
+      const n = dv.getUint16(4);
+      let upem = 1000;
+      let cmapOff = 0;
+      let hmtxOff = 0;
+      for (let i = 0; i < n; i += 1) {
+        const r = 12 + i * 16;
+        const tag = String.fromCharCode(...otf.subarray(r, r + 4));
+        const off = dv.getUint32(r + 8);
+        if (tag === 'head') upem = dv.getUint16(off + 18);
+        else if (tag === 'cmap') cmapOff = off;
+        else if (tag === 'hmtx') hmtxOff = off;
+      }
+      const subOff = cmapOff + dv.getUint32(cmapOff + 8);
+      const segCount = dv.getUint16(subOff + 6) / 2;
+      let spaceGid = 0;
+      for (let s = 0; s < segCount; s += 1) {
+        const end = dv.getUint16(subOff + 14 + s * 2);
+        const start = dv.getUint16(subOff + 14 + segCount * 2 + 2 + s * 2);
+        if (0x20 >= start && 0x20 <= end) {
+          const delta = dv.getInt16(subOff + 14 + segCount * 4 + 2 + s * 2);
+          spaceGid = (0x20 + delta) & 0xffff;
+          break;
+        }
+      }
+      const adv = spaceGid > 0 ? dv.getUint16(hmtxOff + spaceGid * 4) : 0;
+      return { spaceGid, advance1000: Math.round((adv * 1000) / upem) };
+    };
+
+    for (const fileName of ['arxiv-2411-12035-dns-parsing.pdf', 'pdfjs-tracemonkey.pdf', 'irs-form-w9.pdf']) {
+      const doc = parsePdf(new Uint8Array(readFileSync(resolve(TEST_DOCS, fileName)))) as PdfDocumentIR;
+      const otfs = Object.values(doc.assets).filter((a) => a.mimeType === 'font/otf');
+      expect(otfs.length).toBeGreaterThan(0);
+      for (const otf of otfs) {
+        const { spaceGid, advance1000 } = readSpaceAdvance(otf.bytes);
+        expect(spaceGid, `${fileName}:${otf.fileName}`).toBeGreaterThan(0);
+        expect(advance1000, `${fileName}:${otf.fileName}`).toBeGreaterThan(0);
+      }
+    }
+
+    // Verify CMTT9 in pdfjs-tracemonkey.pdf has its exact uniform monospace width (525/1000 em).
+    const tm = parsePdf(new Uint8Array(readFileSync(resolve(TEST_DOCS, 'pdfjs-tracemonkey.pdf')))) as PdfDocumentIR;
+    const monoOtf = Object.values(tm.assets).find((a) => a.mimeType === 'font/otf' && a.fileName.includes('-mono.otf'));
+    expect(monoOtf).toBeDefined();
+    expect(readSpaceAdvance(monoOtf!.bytes).advance1000).toBe(525);
+  });
+
   it('irs-form-w9.pdf exposes horizontalScale ≈ 0.96 on anisotropic text spans', () => {
     const w9Path = resolve(TEST_DOCS, 'irs-form-w9.pdf');
     expect(existsSync(w9Path)).toBe(true);

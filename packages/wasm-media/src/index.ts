@@ -52,6 +52,8 @@ export interface WrapCffToOtfOptions {
   readonly ascender?: number;
   /** 1/1000 em, `<= 0`; defaults to -200. */
   readonly descender?: number;
+  /** Advance width in 1/1000 em for a synthetic blank `U+0020` (`/space`) glyph if unmapped. */
+  readonly spaceWidth?: number;
 }
 
 /** Glyph table of an Adobe Type 1 font program (`/FontFile`, PFA or PFB), as converted to CFF. */
@@ -78,6 +80,8 @@ export interface WrapType1ToOtfMeta {
   readonly ascender?: number;
   /** 1/1000 em, `<= 0`; defaults to -200. */
   readonly descender?: number;
+  /** Advance width in 1/1000 em for a synthetic blank `U+0020` (`/space`) glyph if unmapped. */
+  readonly spaceWidth?: number;
 }
 
 export interface WasmMediaModule {
@@ -152,6 +156,14 @@ function errorFromCode(code: number): WasmMediaError {
 const clampInt = (v: number | undefined, lo: number, hi: number, dflt: number): number =>
   v === undefined || !Number.isFinite(v) ? dflt : Math.min(hi, Math.max(lo, Math.round(v)));
 
+const packFlags = (bold?: boolean, italic?: boolean, spaceWidth?: number): number => {
+  const spaceW =
+    spaceWidth !== undefined && Number.isFinite(spaceWidth) && spaceWidth > 0
+      ? clampInt(spaceWidth, 1, 16383, 0)
+      : 0;
+  return (bold ? 1 : 0) | (italic ? 2 : 0) | (spaceW << 2);
+};
+
 /** Serialise `wrapCffToOtf` options into the little-endian `CF2O` envelope the WASM engine reads. */
 function buildCffEnvelope(o: WrapCffToOtfOptions): Uint8Array {
   const { cffBytes, mappings } = o;
@@ -159,7 +171,7 @@ function buildCffEnvelope(o: WrapCffToOtfOptions): Uint8Array {
   const out = new Uint8Array(22 + cffBytes.length + mappings.length * 6 + widths.length * 2);
   const v = new DataView(out.buffer);
   out.set([0x43, 0x46, 0x32, 0x4f]); // "CF2O"
-  v.setUint16(4, (o.bold ? 1 : 0) | (o.italic ? 2 : 0), true);
+  v.setUint16(4, packFlags(o.bold, o.italic, o.spaceWidth), true);
   v.setInt16(6, clampInt(o.ascender, 0, 32767, 0), true);
   v.setInt16(8, clampInt(o.descender, -32768, 0, 0), true);
   v.setUint32(10, cffBytes.length, true);
@@ -190,7 +202,7 @@ function buildType1Envelope(
   const out = new Uint8Array(30 + type1Bytes.length + mappings.length * 6 + widths.length * 2);
   const v = new DataView(out.buffer);
   out.set([0x54, 0x31, 0x32, 0x4f]); // "T12O"
-  v.setUint16(4, (meta.bold ? 1 : 0) | (meta.italic ? 2 : 0), true);
+  v.setUint16(4, packFlags(meta.bold, meta.italic, meta.spaceWidth), true);
   v.setInt16(6, clampInt(meta.ascender, 0, 32767, 0), true);
   v.setInt16(8, clampInt(meta.descender, -32768, 0, 0), true);
   v.setUint32(10, clampInt(meta.length1, 0, 0xffffffff, 0), true);

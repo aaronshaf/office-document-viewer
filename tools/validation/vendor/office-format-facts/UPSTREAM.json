@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
-  "license": "CC0-1.0",
-  "commit": "fb498ca4a7463c4ca95d22d2850bd9f4ce6b429e",
+  "license": "Apache-2.0",
+  "commit": "1ee0bbc11832fa34ee30f4e2a3064537e075af65",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -330,7 +330,7 @@
     "d26-forms-appearances.pdf"
   ],
   "sha256": {
-    "LICENSE": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+    "LICENSE": "c95bae1d1ce0235ecccd3560b772ec1efb97f348a79f0fbe0a634f0c2ccefe2c",
     "conformance/charts.json": "6079916bced5d23504cde535731abd257a361ee578839d6fec0c6adb05e340fc",
     "conformance/columns-bidi-sdt.json": "cf7efdeec807d1f7ea1f9cb47621711cd12d238928607392785c143f32cb17cb",
     "conformance/connectors-lines.json": "873550c9f21f42eaff48af5f32f7f86982157e1daad06732793245ad48d282df",

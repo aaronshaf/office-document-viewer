@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import {
+  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -7,9 +8,13 @@ import {
   type DragEvent,
   type FormEvent,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 import styles from '../App.module.css';
 import type { UseDisplayPreferences } from '../lib/theme';
+import { registerLandingWebMcpTools } from '../lib/webMcp';
 import type { LandingFilterType } from '../router';
+import { FormatIcon } from './FormatIcon';
+import { LanguageSelector } from './LanguageSelector';
 import { ThemeSegmented } from './ThemeSegmented';
 
 export const ACADEMIC_SAMPLE_DOCUMENTS = [
@@ -158,33 +163,35 @@ interface LibraryEntry {
   readonly ext: string;
 }
 
-const COLLECTIONS: readonly { readonly id: CollectionId; readonly heading: string }[] = [
-  { id: 'academic', heading: 'Academic sample corpus' },
-  { id: 'stress', heading: 'Complex & multi-feature showcase' },
-  { id: 'fixtures', heading: 'Quick test fixtures' },
+const COLLECTIONS: readonly { readonly id: CollectionId; readonly headingKey: string }[] = [
+  { id: 'academic', headingKey: 'landing.collectionAcademic' },
+  { id: 'stress', headingKey: 'landing.collectionStress' },
+  { id: 'fixtures', headingKey: 'landing.collectionFixtures' },
 ];
 
 const FORMAT_CHIPS: readonly {
   readonly id: LandingFilterType | 'all';
+  /** A translation key for chips that are words, or the literal format name (DOCX, ODT, PDF). */
   readonly label: string;
+  readonly labelKey?: string;
 }[] = [
-  { id: 'all', label: 'All' },
+  { id: 'all', label: 'All', labelKey: 'landing.chipAll' },
   { id: 'docx', label: 'DOCX' },
   { id: 'odt', label: 'ODT' },
   { id: 'pdf', label: 'PDF' },
-  { id: 'slides', label: 'Slides' },
+  { id: 'slides', label: 'Slides', labelKey: 'landing.chipSlides' },
 ];
 
 const CATEGORIES: readonly {
   readonly id: CategoryFilter;
   readonly filterType: LandingFilterType | undefined;
-  readonly label: string;
+  readonly labelKey: string;
   readonly kinds: readonly SampleKind[];
 }[] = [
-  { id: 'all', filterType: undefined, label: 'All files', kinds: ['docx', 'odt', 'pdf', 'slide'] },
-  { id: 'documents', filterType: 'documents', label: 'Documents', kinds: ['docx', 'odt'] },
-  { id: 'pdfs', filterType: 'pdf', label: 'PDFs', kinds: ['pdf'] },
-  { id: 'presentations', filterType: 'slides', label: 'Presentations', kinds: ['slide'] },
+  { id: 'all', filterType: undefined, labelKey: 'landing.categoryAll', kinds: ['docx', 'odt', 'pdf', 'slide'] },
+  { id: 'documents', filterType: 'documents', labelKey: 'landing.categoryDocuments', kinds: ['docx', 'odt'] },
+  { id: 'pdfs', filterType: 'pdf', labelKey: 'landing.categoryPdfs', kinds: ['pdf'] },
+  { id: 'presentations', filterType: 'slides', labelKey: 'landing.categoryPresentations', kinds: ['slide'] },
 ];
 
 function kindsForFilterType(filterType: LandingFilterType | undefined): readonly SampleKind[] {
@@ -228,93 +235,24 @@ const LIBRARY: readonly LibraryEntry[] = [
   ...SAMPLE_DOCUMENTS.map((sample) => toEntry(sample, 'fixtures')),
 ];
 
-const COLLECTION_LABEL: Readonly<Record<CollectionId, string>> = {
-  academic: 'Academic corpus',
-  stress: 'Showcase',
-  fixtures: 'Quick fixture',
+const COLLECTION_SHORT_LABEL_KEY: Readonly<Record<CollectionId, string>> = {
+  academic: 'landing.collectionShortAcademic',
+  stress: 'landing.collectionShortStress',
+  fixtures: 'landing.collectionShortFixtures',
 };
 
-function matchesQuery(entry: LibraryEntry, query: string): boolean {
+function matchesQuery(entry: LibraryEntry, query: string, collectionLabel: string): boolean {
   const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (tokens.length === 0) {
     return true;
   }
   const haystack =
-    `${entry.name} ${entry.path} ${entry.ext} ${COLLECTION_LABEL[entry.collection]}`.toLowerCase();
+    `${entry.name} ${entry.path} ${entry.ext} ${collectionLabel}`.toLowerCase();
   return tokens.every((token) => haystack.includes(token));
 }
 
 function hasFiles(event: DragEvent<HTMLElement>): boolean {
   return Array.from(event.dataTransfer?.types ?? []).includes('Files');
-}
-
-const FORMAT_ICON_CLASS: Readonly<Record<SampleKind, string>> = {
-  docx: styles.formatIconDocx ?? '',
-  odt: styles.formatIconOdt ?? '',
-  pdf: styles.formatIconPdf ?? '',
-  slide: styles.formatIconSlide ?? '',
-};
-
-/** Compact rounded-square file-type glyph colored via `--doc-fill`. */
-function FormatIcon({ kind, size = 18 }: { readonly kind: SampleKind; readonly size?: number }) {
-  return (
-    <svg
-      className={`${styles.formatIcon} ${FORMAT_ICON_CLASS[kind]}`}
-      width={size}
-      height={size}
-      viewBox="0 0 18 18"
-      fill="none"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <rect x="1.5" y="1.5" width="15" height="15" rx="3" fill="var(--doc-fill)" />
-      {kind === 'slide' ? (
-        <rect
-          x="4.5"
-          y="5.5"
-          width="9"
-          height="7"
-          rx="1"
-          stroke="var(--color-doc-ink)"
-          strokeWidth="1.4"
-        />
-      ) : (
-        <path
-          d={
-            kind === 'odt'
-              ? 'M5 6.5h8M5 9.25h8M5 12h4.5'
-              : kind === 'pdf'
-                ? 'M5.5 6.25h7M5.5 9h7M5.5 11.75h4.5'
-                : 'M5 6.25h8M5 9h8M5 11.75h5'
-          }
-          stroke="var(--color-doc-ink)"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-        />
-      )}
-    </svg>
-  );
-}
-
-function CollectionIcon() {
-  return (
-    <svg
-      className={styles.sampleCollectionIcon}
-      width="15"
-      height="15"
-      viewBox="0 0 18 18"
-      fill="none"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path
-        d="M2.5 5.25A1.25 1.25 0 0 1 3.75 4h3.1l1.4 1.5h6a1.25 1.25 0 0 1 1.25 1.25v6A1.25 1.25 0 0 1 14.25 14H3.75a1.25 1.25 0 0 1-1.25-1.25v-7.5Z"
-        stroke="currentColor"
-        strokeWidth="1.35"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
 }
 
 const FORMAT_TYPE_LABEL: Readonly<Record<SampleKind, string>> = {
@@ -337,7 +275,7 @@ interface SampleItemProps {
   readonly onOpen: (path: string) => void;
 }
 
-/** One list row; the type and collection are decorative so the button's accessible name stays the title. */
+/** One list row; the type is decorative so the button's accessible name stays the title. */
 function SampleRow({ entry, busy, onOpen }: SampleItemProps) {
   return (
     <button
@@ -348,15 +286,11 @@ function SampleRow({ entry, busy, onOpen }: SampleItemProps) {
       onClick={() => onOpen(entry.path)}
     >
       <span className={styles.sampleRowName}>
-        <FormatIcon kind={entry.kind} />
+        <FormatIcon format={entry.ext} size={18} className={styles.formatIcon} />
         <span className={styles.sampleName}>{entry.name}</span>
       </span>
       <span className={styles.sampleRowType} aria-hidden="true">
         {formatColumnLabel(entry)}
-      </span>
-      <span className={styles.sampleRowCollection} aria-hidden="true">
-        <CollectionIcon />
-        <span>{COLLECTION_LABEL[entry.collection]}</span>
       </span>
     </button>
   );
@@ -450,6 +384,7 @@ export function Landing({
   onOpenRemote,
   display,
 }: LandingProps) {
+  const { t } = useTranslation();
   const [dragging, setDragging] = useState(false);
   const [address, setAddress] = useState('');
   const [linkFormOpen, setLinkFormOpen] = useState(false);
@@ -458,6 +393,7 @@ export function Landing({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const addressInputRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const linkToggleRef = useRef<HTMLButtonElement>(null);
   const busy = loadingLabel !== null;
 
   const activeFilterType = onFilterTypeChange !== undefined ? filterType : localFilterType;
@@ -481,9 +417,22 @@ export function Landing({
 
   const allowedKinds = kindsForFilterType(activeFilterType);
   const visible = LIBRARY.filter(
-    (entry) => allowedKinds.includes(entry.kind) && matchesQuery(entry, query),
+    (entry) =>
+      allowedKinds.includes(entry.kind) &&
+      matchesQuery(entry, query, t(COLLECTION_SHORT_LABEL_KEY[entry.collection] ?? '')),
   );
   const filtersActive = query.trim() !== '' || activeFilterType !== undefined;
+
+  useEffect(() => {
+    return registerLandingWebMcpTools({
+      items: LIBRARY.map((entry) => ({
+        name: entry.name,
+        path: entry.path,
+        format: entry.ext,
+      })),
+      onOpenSample: onOpenRemote,
+    });
+  }, [onOpenRemote]);
 
   const resetFilters = () => {
     if (onResetFilters !== undefined) {
@@ -554,7 +503,7 @@ export function Landing({
       onDrop={handleDrop}
     >
       <a href="#odv-landing-browser" className="skip-link">
-        Skip to documents
+        {t('landing.skipToDocuments')}
       </a>
       <header className={styles.landingHeader}>
         <span className={styles.brand}>
@@ -584,8 +533,8 @@ export function Landing({
             ref={searchInputRef}
             className={styles.landingSearchInput}
             type="search"
-            aria-label="Search sample documents"
-            placeholder="Search sample documents…"
+            aria-label={t('landing.searchLabel')}
+            placeholder={t('landing.searchPlaceholder')}
             autoComplete="off"
             spellCheck={false}
             value={query}
@@ -595,7 +544,7 @@ export function Landing({
             <button
               type="button"
               className={styles.landingSearchClear}
-              aria-label="Clear search"
+              aria-label={t('landing.clearSearch')}
               onClick={() => {
                 setQuery('');
                 searchInputRef.current?.focus();
@@ -606,7 +555,7 @@ export function Landing({
           )}
         </div>
 
-        <div className={styles.displayControls} role="group" aria-label="Display">
+        <div className={styles.displayControls} role="group" aria-label={t('landing.displayGroup')}>
           <ThemeSegmented
             themePreference={display.themePreference}
             onChange={display.setThemePreference}
@@ -616,21 +565,22 @@ export function Landing({
             className={styles.button}
             data-testid="high-contrast-toggle"
             aria-pressed={display.highContrast}
-            title="High contrast (works in Light and Dark)"
+            title={t('landing.highContrastTitle')}
             onClick={display.toggleHighContrast}
           >
-            High Contrast
+            {t('landing.highContrast')}
           </button>
           <button
             type="button"
             className={styles.button}
             data-testid="dyslexia-toggle"
             aria-pressed={display.dyslexiaMode}
-            title="Dyslexia-friendly font and spacing"
+            title={t('landing.dyslexiaTitle')}
             onClick={display.toggleDyslexiaMode}
           >
-            Dyslexia
+            {t('landing.dyslexia')}
           </button>
+          <LanguageSelector />
         </div>
       </header>
 
@@ -654,7 +604,7 @@ export function Landing({
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={Math.round(loadingProgress * 100)}
-                aria-label="Opening document"
+                aria-label={t('app.openingDocument')}
                 title={loadingProgressDetail ?? undefined}
               >
                 <div
@@ -689,10 +639,10 @@ export function Landing({
             >
               <path d="M9 3.5v11M3.5 9h11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
             </svg>
-            Open file
+            {t('landing.openFile')}
           </button>
 
-          <nav className={styles.landingNav} aria-label="File categories">
+          <nav className={styles.landingNav} aria-label={t('landing.categoriesNav')}>
             {CATEGORIES.map((item) => (
               <button
                 key={item.id}
@@ -702,19 +652,18 @@ export function Landing({
                 onClick={() => setActiveFilterType(item.filterType)}
               >
                 <CategoryIcon id={item.id} />
-                <span className={styles.railNavLabel}>{item.label}</span>
+                <span className={styles.railNavLabel}>{t(item.labelKey)}</span>
                 <span className={styles.railNavCount}>{countFor(item.kinds)}</span>
               </button>
             ))}
           </nav>
 
-          <label className="visually-hidden" htmlFor="document-file-input">
-            Choose a document (.docx, .odt, .pptx, .odp, .pdf)
-          </label>
+          {/* Driven by the "Open file" button; hidden so it never takes a Tab stop. */}
           <input
             ref={fileInputRef}
             id="document-file-input"
-            className="visually-hidden"
+            hidden
+            tabIndex={-1}
             type="file"
             accept=".docx,.odt,.pptx,.odp,.pdf"
             disabled={busy}
@@ -723,8 +672,19 @@ export function Landing({
 
           <div className={styles.railDivider} role="separator" />
 
-          <div className={styles.railSection}>
+          <div
+            className={styles.railSection}
+            onKeyDown={(event) => {
+              // Escape closes the address form from either the disclosure or its field, and returns focus.
+              if (event.key === 'Escape' && linkFormOpen) {
+                event.preventDefault();
+                setLinkFormOpen(false);
+                requestAnimationFrame(() => linkToggleRef.current?.focus());
+              }
+            }}
+          >
             <button
+              ref={linkToggleRef}
               type="button"
               className={styles.railNavItem}
               aria-expanded={linkFormOpen}
@@ -754,12 +714,12 @@ export function Landing({
                   strokeLinecap="round"
                 />
               </svg>
-              <span className={styles.railNavLabel}>Open from link</span>
+              <span className={styles.railNavLabel}>{t('landing.openFromLink')}</span>
             </button>
             {linkFormOpen && (
               <form id="landing-link-form" className={styles.railForm} onSubmit={handleAddressSubmit}>
                 <label className="visually-hidden" htmlFor="document-address-input">
-                  Document address
+                  {t('landing.documentAddress')}
                 </label>
                 <input
                   ref={addressInputRef}
@@ -778,13 +738,13 @@ export function Landing({
                   className={styles.railSubmitButton}
                   disabled={busy || address.trim() === ''}
                 >
-                  Open
+                  {t('landing.open')}
                 </button>
               </form>
             )}
           </div>
 
-          <p className={styles.privacyNote}>Drop a file anywhere · Local only</p>
+          <p className={styles.privacyNote}>{t('landing.dropHint')}</p>
         </div>
 
         <section
@@ -795,12 +755,10 @@ export function Landing({
         >
           <div className={styles.browserHeading}>
             <div className={styles.browserHeadingText}>
-              <h1 id="landing-heading">Open an Office document</h1>
-              <p className={styles.lede}>
-                Word, OpenDocument, PowerPoint, Impress, and PDF — rendered locally.
-              </p>
+              <h1 id="landing-heading">{t('landing.heading')}</h1>
+              <p className={styles.lede}>{t('landing.lede')}</p>
             </div>
-            <div className={styles.formatChips} role="group" aria-label="Filter by format">
+            <div className={styles.formatChips} role="group" aria-label={t('landing.filterByFormat')}>
               {FORMAT_CHIPS.map((chip) => {
                 const targetType = chip.id === 'all' ? undefined : chip.id;
                 return (
@@ -811,32 +769,33 @@ export function Landing({
                     aria-pressed={activeFilterType === targetType}
                     onClick={() => setActiveFilterType(targetType)}
                   >
-                    {chip.label}
+                    {chip.labelKey ? t(chip.labelKey) : chip.label}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <section className={styles.library} aria-label="Sample library">
+          <section className={styles.library} aria-label={t('landing.library')}>
             <p className="visually-hidden" role="status" aria-live="polite">
-              {filtersActive ? `${visible.length} of ${LIBRARY.length} documents shown` : ''}
+              {filtersActive
+                ? t('landing.shownCount', { shown: visible.length, total: LIBRARY.length })
+                : ''}
             </p>
 
             {visible.length === 0 ? (
               <div className={styles.emptyState}>
-                <p className={styles.emptyTitle}>No matching documents</p>
-                <p className={styles.emptyHint}>Try a different name, format, or clear the filters.</p>
+                <p className={styles.emptyTitle}>{t('landing.emptyTitle')}</p>
+                <p className={styles.emptyHint}>{t('landing.emptyHint')}</p>
                 <button type="button" className={styles.emptyReset} onClick={resetFilters}>
-                  Reset filters
+                  {t('landing.resetFilters')}
                 </button>
               </div>
             ) : (
               <>
                 <div className={styles.libraryColumns} aria-hidden="true">
-                  <span>Name</span>
-                  <span>Type</span>
-                  <span className={styles.libraryColumnCollection}>Location</span>
+                  <span>{t('landing.columnName')}</span>
+                  <span>{t('landing.columnType')}</span>
                 </div>
                 {COLLECTIONS.map((collection) => {
                   const entries = visible.filter((entry) => entry.collection === collection.id);
@@ -845,8 +804,8 @@ export function Landing({
                   }
                   return (
                     <div key={collection.id} className={styles.libraryGroup}>
-                      <h2 className={styles.libraryGroupHeading}>{collection.heading}</h2>
-                      <ul className={styles.sampleList} aria-label={collection.heading}>
+                      <h2 className={styles.libraryGroupHeading}>{t(collection.headingKey)}</h2>
+                      <ul className={styles.sampleList} aria-label={t(collection.headingKey)}>
                         {entries.map((entry) => (
                           <li key={entry.path}>
                             <SampleRow entry={entry} busy={busy} onOpen={onOpenRemote} />
@@ -860,7 +819,7 @@ export function Landing({
             )}
           </section>
 
-          <footer className={styles.landingFooter} aria-label="Application information">
+          <footer className={styles.landingFooter}>
             <span className={styles.landingFooterMeta}>
               <span>Office Document Viewer</span>
               <span aria-hidden="true">·</span>
@@ -869,9 +828,9 @@ export function Landing({
             <span className={styles.landingFooterMeta}>
               <span>DOCX · ODT · PPTX · ODP · PDF</span>
               <span aria-hidden="true">·</span>
-              <span>100% client-side, zero uploads</span>
+              <span>{t('landing.privacyFooter')}</span>
               <span aria-hidden="true">·</span>
-              <Link to="/status">Parity status</Link>
+              <Link to="/status">{t('landing.parityStatus')}</Link>
             </span>
           </footer>
         </section>

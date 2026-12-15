@@ -50,10 +50,10 @@ export interface AffectedPlan {
   readonly reason: string;
 }
 
-type Area = 'core' | 'paginator' | 'renderer' | 'viewer' | 'specs' | 'validation';
+type Area = 'wasm' | 'core' | 'paginator' | 'renderer' | 'viewer' | 'specs' | 'validation';
 
 /** Process order of areas; keeps the plan deterministic regardless of file order. */
-const AREA_ORDER: readonly Area[] = ['core', 'paginator', 'renderer', 'viewer', 'specs', 'validation'];
+const AREA_ORDER: readonly Area[] = ['wasm', 'core', 'paginator', 'renderer', 'viewer', 'specs', 'validation'];
 
 /** Root-level files whose change can alter every check: run the full suite. */
 const ROOT_CONFIG_FILES: ReadonlySet<string> = new Set([
@@ -68,6 +68,9 @@ const ROOT_CONFIG_FILES: ReadonlySet<string> = new Set([
 const TOOLING_PREFIXES: readonly string[] = ['.github/', '.githooks/'];
 
 const AREA_PREFIXES: readonly (readonly [string, Area])[] = [
+  ['packages/wasm-media/', 'wasm'],
+  ['packages/wasm-crypto/', 'wasm'],
+  ['packages/wasm-shaper/', 'wasm'],
   ['packages/pdf-a11y/', 'core'],
   ['packages/core/', 'core'],
   ['packages/paginator/', 'paginator'],
@@ -163,6 +166,20 @@ function areaChecks(area: Area, mode: Mode): CheckStep[] {
   const postMerge = mode === 'main';
   const ciFast = mode === 'pr';
   switch (area) {
+    case 'wasm':
+      return [
+        unit('wasm-media', 'packages/wasm-media/tests'),
+        unit('wasm-crypto', 'packages/wasm-crypto/tests'),
+        unit('wasm-shaper', 'packages/wasm-shaper/tests'),
+        unit('wasm-size', 'tools/validation/tests/wasmSizeBudget.test.ts'),
+        typecheck('core'),
+        unit('core', 'packages/core/tests'),
+        SPEC,
+        FACTS,
+        FACTS_LEDGER,
+        ...(postMerge ? [BUILD, E2E] : []),
+        ...(nightly ? [BUILD, ORACLE, E2E] : []),
+      ];
     case 'core':
       return [
         typecheck('core'),

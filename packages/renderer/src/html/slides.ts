@@ -1,4 +1,4 @@
-import type { ArrowMarkerKind, PresentationIR } from '@office-document-viewer/core';
+import type { ArrowMarkerKind, BlockNode, PresentationIR } from '@office-document-viewer/core';
 
 import { renderChartToSvg } from '../chart.js';
 import type { RenderContext } from './context.js';
@@ -73,14 +73,62 @@ function safeBackgroundPosition(raw: string | undefined): string | undefined {
     return undefined;
   }
   const t = raw.trim().toLowerCase();
-  if (
-    /^(?:(?:left|center|right|top|bottom)(?:\s+(?:left|center|right|top|bottom))?|(?:-?\d+(?:\.\d+)?%)(?:\s+(?:-?\d+(?:\.\d+)?%))?)$/.test(
-      t,
-    )
-  ) {
+  const token = String.raw`(?:left|center|right|top|bottom|-?\d+(?:\.\d+)?(?:%|pt|px))`;
+  if (new RegExp(`^${token}(?:\\s+${token})?$`).test(t)) {
     return t;
   }
   return undefined;
+}
+
+/**
+ * Space before the first paragraph of a presentation text frame is not applied (LibreOffice Impress and
+ * PowerPoint start the first line at the frame's top inset; `fo:margin-top` / `a:spcBef` separate a
+ * paragraph from the one before it), so the first line of a frame sits at the frame's top edge.
+ */
+function dropLeadingSpaceBefore(blocks: readonly BlockNode[]): readonly BlockNode[] {
+  const first = blocks[0];
+  if (first === undefined || first.kind !== 'paragraph' || !((first.style.spaceBeforePt ?? 0) > 0)) {
+    return blocks;
+  }
+  return [{ ...first, style: { ...first.style, spaceBeforePt: 0 } }, ...blocks.slice(1)];
+}
+
+/**
+ * Resolves a tiled-background origin to explicit `pt` lengths from the slide box and tile size.
+ *
+ * ODF 1.3 §20.127 / OOXML `a:tile algn`: the named point of one tile is aligned with the same named
+ * point of the slide, i.e. `origin = fraction * (slide - tile)`. Emitting that arithmetic explicitly
+ * (instead of CSS keywords / `%`) keeps browsers from snapping a centred, fractionally-sized tile up
+ * to a CSS pixel away from the exact origin, which shifts every tile edge of a dense bitmap.
+ * Lengths and unrecognised values are returned unchanged.
+ */
+function resolveTileOrigin(
+  position: string,
+  slideWidthPt: number,
+  slideHeightPt: number,
+  tile: { readonly widthPt: number; readonly heightPt: number },
+): string {
+  const parts = position.split(/\s+/);
+  if (parts.length > 2) return position;
+  const axis = (token: string | undefined, startKey: string, endKey: string, area: number, size: number): number | undefined => {
+    if (token === undefined || token === 'center') return (area - size) / 2;
+    if (token === startKey) return 0;
+    if (token === endKey) return area - size;
+    const pct = /^(-?\d+(?:\.\d+)?)%$/.exec(token);
+    return pct !== null ? (Number(pct[1]) / 100) * (area - size) : undefined;
+  };
+  let [a, b] = parts as [string, string | undefined];
+  // A lone vertical keyword (`top`, `bottom`) leaves the horizontal axis centred, as in CSS.
+  if (b === undefined && (a === 'top' || a === 'bottom')) {
+    b = a;
+    a = 'center';
+  } else if ((a === 'top' || a === 'bottom') && (b === 'left' || b === 'right')) {
+    [a, b] = [b, a];
+  }
+  const x = axis(a, 'left', 'right', slideWidthPt, tile.widthPt);
+  const y = axis(b, 'top', 'bottom', slideHeightPt, tile.heightPt);
+  if (x === undefined || y === undefined) return position;
+  return `${pt(Number(x.toFixed(3)))} ${pt(Number(y.toFixed(3)))}`;
 }
 
 function viewBoxSize(raw: string | undefined, widthPt: number, heightPt: number): { w: number; h: number } {
@@ -178,12 +226,17 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
           let extraClass = '';
           switch (el.content.type) {
             case 'text':
-              inner = renderBlocks(el.content.blocks, ctx);
+              inner = renderBlocks(dropLeadingSpaceBefore(el.content.blocks), ctx);
               Object.assign(pos, {
                 display: 'flex',
                 'flex-direction': 'column',
                 'box-sizing': 'border-box',
               });
+              // ODF 1.3 §20.204 `fo:line-height`: an omitted line spacing is `normal` (the font's natural
+              // line height), not the viewer root's 1.5× reading lead.
+              if (doc.format === 'odp') {
+                Object.assign(pos, { 'line-height': 'normal' });
+              }
               if (el.content.verticalAlign === 'middle') {
                 Object.assign(pos, { 'justify-content': 'center' });
               } else if (el.content.verticalAlign === 'bottom') {
@@ -321,10 +374,14 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
             : slide.backgroundImageSizePt !== undefined
               ? `${pt(slide.backgroundImageSizePt.widthPt)} ${pt(slide.backgroundImageSizePt.heightPt)}`
               : 'auto';
-      const bgPos =
+      const bgPosRaw =
         bgImgUrl === undefined
           ? undefined
           : safeBackgroundPosition(slide.backgroundImagePosition) ?? (repeatMode === 'stretch' || repeatMode === undefined ? 'left top' : 'center');
+      const bgPos =
+        bgPosRaw !== undefined && repeatMode !== 'stretch' && repeatMode !== undefined && slide.backgroundImageSizePt !== undefined
+          ? resolveTileOrigin(bgPosRaw, doc.slideWidthPt, doc.slideHeightPt, slide.backgroundImageSizePt)
+          : bgPosRaw;
       const slideCanvas = `<section class="odv-slide" id="odv-slide-${slide.index + 1}" data-slide-index="${slide.index}"${styleAttr({
         width: pt(doc.slideWidthPt),
         height: pt(doc.slideHeightPt),

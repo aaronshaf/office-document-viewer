@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   computeDocumentIntegrity,
-  parseDocument,
+  parseDocumentAsync,
   type FlowDocumentIR,
   type PdfDocumentIR,
   type PresentationIR,
@@ -709,11 +709,11 @@ function firstPagePreview(pdfPath: string): string | undefined {
 // ---------------------------------------------------------------------------
 
 /** Measures one document (DOCX, ODT, PDF, PPTX, or ODP). Never throws for a missing tool. */
-function measureDocument(label: string, tools: VisualTools, ssimDpi: number, maxPages: number): VisualRow {
+async function measureDocument(label: string, tools: VisualTools, ssimDpi: number, maxPages: number): Promise<VisualRow> {
   const filePath = isAbsolute(label) ? label : join(corpusDir, label);
   const bytes = readFileSync(filePath);
   const ext = label.slice(label.lastIndexOf('.')).toLowerCase();
-  const doc = parseDocument(bytes);
+  const doc = await parseDocumentAsync(bytes);
 
   let paginated: PaginatedDocumentIR | undefined;
   let odvPages: number;
@@ -827,15 +827,18 @@ function aggregateRunSsim(rows: readonly VisualRow[]): { meanSsim?: number; minS
   return summary === undefined ? {} : summary;
 }
 
-export function runVisualParity(
+export async function runVisualParity(
   labels: readonly string[] = VISUAL_DOCUMENTS,
   options: VisualParityOptions = {},
-): VisualDiffResult {
+): Promise<VisualDiffResult> {
   const tools = probeTools();
   const ssimDpi = options.ssimDpi ?? VISUAL_SSIM_DPI;
   const maxPages = options.maxPages ?? VISUAL_SSIM_MAX_PAGES;
   const targets = options.files ?? labels;
-  const rows = targets.map((label) => measureDocument(label, tools, ssimDpi, maxPages));
+  const rows: VisualRow[] = [];
+  for (const label of targets) {
+    rows.push(await measureDocument(label, tools, ssimDpi, maxPages));
+  }
   const summary = summarizeVisual(rows);
   mkdirSync(cacheDir, { recursive: true });
   writeFileSync(reportPath, renderVisualReportHtml(rows, tools, summary));
@@ -869,9 +872,9 @@ export function ssimFloorFailures(result: VisualDiffResult, floor: number): stri
   return failures;
 }
 
-export function main(argv: readonly string[] = process.argv.slice(2)): number {
+export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
   const options = parseVisualParityArgv(argv);
-  const result = runVisualParity(VISUAL_DOCUMENTS, options);
+  const result = await runVisualParity(VISUAL_DOCUMENTS, options);
   for (const r of result.rows) {
     console.log(
       `VISUAL\t${r.label}\todvPages=${r.odvPages}\todvContentPages=${r.odvContentPages}\tloPages=${r.loPages ?? 'null'}\t` +
@@ -911,5 +914,11 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
 export type { SsimResult };
 
 if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('runVisualDiff.ts')) {
-  process.exit(main());
+  main().then(
+    (code) => process.exit(code),
+    (err) => {
+      console.error(err);
+      process.exit(1);
+    },
+  );
 }

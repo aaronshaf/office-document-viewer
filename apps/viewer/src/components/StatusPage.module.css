@@ -4,7 +4,8 @@
   --surface-hover: #f8fafc;
   --text: #111827;
   --text-secondary: #4b5563;
-  --text-muted: #6b7280;
+  /* WCAG 1.4.3: >= 4.5:1 on --bg, --surface and the hovered row (#5f6673 is ~5.5:1). */
+  --text-muted: #5f6673;
   --border: #e5e7eb;
   --border-subtle: #f1f5f9;
   --accent: #2563eb;
@@ -38,7 +39,8 @@
   --surface-hover: #172033;
   --text: #f3f4f6;
   --text-secondary: #9ca3af;
-  --text-muted: #6b7280;
+  /* #6b7280 measured 3.67:1 on --surface; #8b95a5 is >= 5.3:1 on every dark surface here. */
+  --text-muted: #8b95a5;
   --border: #1f2937;
   --border-subtle: #161f2e;
   --accent: #60a5fa;
@@ -46,6 +48,40 @@
   --warn: #fbbf24;
   --bad: #f87171;
   --track: #1f2937;
+}
+
+/* High contrast (data-contrast="high", light): pure ground, black ink and borders. */
+:global(:root[data-contrast='high']) .page {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-hover: #f2f2f2;
+  --text: #000000;
+  --text-secondary: #000000;
+  --text-muted: #111111;
+  --border: #000000;
+  --border-subtle: #000000;
+  --accent: #0000b3;
+  --good: #004d1a;
+  --warn: #5c3500;
+  --bad: #8b0000;
+  --track: #000000;
+}
+
+/* High contrast (data-contrast="high", dark): true black ground, white ink and borders. */
+:global(:root[data-theme='dark'][data-contrast='high']) .page {
+  --bg: #000000;
+  --surface: #000000;
+  --surface-hover: #141414;
+  --text: #ffffff;
+  --text-secondary: #ffffff;
+  --text-muted: #f0f0f0;
+  --border: #ffffff;
+  --border-subtle: #ffffff;
+  --accent: #7cc4ff;
+  --good: #56d364;
+  --warn: #ffdf5d;
+  --bad: #ff7b72;
+  --track: #ffffff;
 }
 
 .topbar {
@@ -217,7 +253,12 @@
 .filterBtn[aria-pressed='true'] {
   background: var(--border-subtle);
   color: var(--text);
-  font-weight: 600;
+}
+
+.term {
+  text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 2px;
+  cursor: help;
 }
 
 .filterBtn:focus-visible {
@@ -287,6 +328,16 @@
 
 .sortBtn:hover {
   color: var(--text);
+}
+
+/* Visible keyboard focus on every link and sort control (WCAG 2.4.7). */
+.sortBtn:focus-visible,
+.docLink:focus-visible,
+.backLink:focus-visible,
+.brand:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
 .table tbody tr:last-child td {
@@ -387,8 +438,14 @@
   gap: 6px 14px;
 }
 
-.panelHidden {
-  display: none !important;
+/* Tab panels use the native `hidden` attribute; only the transitions need motion handling here. */
+@media (prefers-reduced-motion: reduce) {
+  .tab,
+  .backLink,
+  .sortBtn,
+  .filterBtn {
+    transition: none;
+  }
 }
 
 @media (max-width: 680px) {
@@ -418,4 +475,12 @@
   .table td {
     padding: 10px 12px;
   }
+}
+/* Header controls: language switcher and Back link share one row on every width. */
+.headerActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }

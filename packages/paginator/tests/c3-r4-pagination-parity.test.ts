@@ -59,9 +59,9 @@ describe('Campaign 3 Round 4 pagination parity guards', () => {
     expect(result.pages.length).toBe(3);
   });
 
-  it('flagship guards: IEEE 7, Hart 29..31, BME 29 pages', () => {
+  it('flagship guards: IEEE 6, Hart 29..31, BME 29 pages', () => {
     const ieee = loadPaginated('ieee-transactions-two-column.docx');
-    if (ieee !== null) expect(ieee.pages.length).toBe(7);
+    if (ieee !== null) expect(ieee.pages.length).toBe(6);
     const hart = loadPaginated('hart-natural-law-thesis.docx');
     if (hart !== null) {
       expect(hart.pages.length).toBeGreaterThanOrEqual(29);

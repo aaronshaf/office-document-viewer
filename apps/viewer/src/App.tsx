@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import i18n from './i18n';
 import { DocumentLoadCoordinator, type OfficeDocumentIR } from '@office-document-viewer/core';
 import { Landing } from './components/Landing';
 import type { LandingFilterType, ViewerSearch } from './router';
@@ -32,7 +34,6 @@ type Phase =
   | {
       readonly kind: 'loading';
       readonly title: string;
-      readonly label: string;
       readonly progressFraction: number;
       readonly progressDetail: string | null;
     }
@@ -46,7 +47,6 @@ function initialPhaseForSearch(file: string | undefined): Phase {
   return {
     kind: 'loading',
     title,
-    label: `Opening ${title}…`,
     progressFraction: 0,
     progressDetail: null,
   };
@@ -56,7 +56,7 @@ function errorMessage(error: unknown): string {
   if (error instanceof FriendlyLoadError) {
     return error.message;
   }
-  return 'Something went wrong while opening this document. Try another file.';
+  return i18n.t('app.genericError');
 }
 
 /** Keeps the loading progress bar from retreating during a single open request. */
@@ -183,6 +183,7 @@ function createCoordinator(
 }
 
 export function App() {
+  const { t } = useTranslation();
   const display = useDisplayPreferences();
   const search = useSearch({ from: '/' });
   const navigate = useNavigate({ from: '/' });
@@ -384,7 +385,6 @@ export function App() {
                 : {
                     kind: 'loading',
                     title,
-                    label: `Opening ${title}…`,
                     progressFraction: mergeMonotonicProgressFraction(0, event.fraction),
                     progressDetail: event.detail ?? null,
                   },
@@ -393,14 +393,13 @@ export function App() {
           setPhase({
             kind: 'loading',
             title,
-            label: `Opening ${title}…`,
             progressFraction: 0,
             progressDetail: null,
           });
           break;
         }
         case 'ready': {
-          const title = titles.get(state.requestId) ?? 'Document';
+          const title = titles.get(state.requestId) ?? i18n.t('app.documentFallback');
           titles.delete(state.requestId);
           progressHandlerRef.current = null;
           setPhase({ kind: 'ready', doc: state.document, title });
@@ -470,7 +469,7 @@ export function App() {
   if (isDirectLoading) {
     const loadingTitle =
       phase.kind === 'loading' ? phase.title : describeSource({ kind: 'url', raw: search.file });
-    const loadingLabel = phase.kind === 'loading' ? phase.label : `Opening ${loadingTitle}…`;
+    const loadingLabel = t('app.opening', { title: loadingTitle });
     const loadingDetail = phase.kind === 'loading' ? phase.progressDetail : null;
     const fraction =
       phase.kind === 'loading' ? Math.max(0, Math.min(1, phase.progressFraction)) : 0;
@@ -486,9 +485,9 @@ export function App() {
                   type="button"
                   className={styles.button}
                   onClick={closeDocument}
-                  aria-label="Back to documents"
+                  aria-label={t('app.backToDocuments')}
                 >
-                  ← Back
+                  {t('app.back')}
                 </button>
                 <span
                   className={`${styles.toolbarDocButton} ${loadingDocButtonClass(loadingTitle)}`}
@@ -511,7 +510,7 @@ export function App() {
         <div
           className={styles.loadingProgressTrack}
           role="progressbar"
-          aria-label="Opening document"
+          aria-label={t('app.openingDocument')}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={pct}
@@ -542,7 +541,7 @@ export function App() {
     <>
       <Landing
         error={phase.kind === 'landing' ? phase.error : null}
-        loadingLabel={phase.kind === 'loading' ? phase.label : null}
+        loadingLabel={phase.kind === 'loading' ? t('app.opening', { title: phase.title }) : null}
         loadingProgress={phase.kind === 'loading' ? phase.progressFraction : null}
         loadingProgressDetail={phase.kind === 'loading' ? phase.progressDetail : null}
         filterType={search.type}

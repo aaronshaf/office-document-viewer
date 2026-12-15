@@ -148,6 +148,13 @@ interface DraftPage {
   readonly footnotePosition?: 'pageBottom' | 'beneathText';
   readonly footnoteMarkers?: Readonly<Record<string, string>>;
   readonly slices?: readonly PaginatedSectionSlice[];
+  /**
+   * How this page began. Soft wrap-continuation pages drop `w:spacing/@w:before`;
+   * section-start and explicit page-break pages keep it (ECMA-376 Part 1 §17.3.1.33).
+   */
+  readonly pageStart?: 'soft' | 'hard';
+  /** First content page of this section (`w:sectPr`), excluding odd/even blank verso sheets. */
+  readonly sectionStart?: boolean;
 }
 
 const PAGE_GEOMETRY_EPS_PT = 0.5;
@@ -315,6 +322,7 @@ function buildLineHeightCtx(
   return {
     suppressTopAutoLeading: atPageTop && suppressCompat,
     documentFormat: doc.format,
+    columns: Math.max(1, Math.floor(pageSetup.columns)),
     ...(pageSetup.lineGridPitchPt !== undefined
       ? { lineGridPitchPt: pageSetup.lineGridPitchPt }
       : {}),
@@ -616,6 +624,7 @@ function applySectionBreakParity(
       pageSetup: section.pageSetup,
       blocks: [],
       footnoteIds: [],
+      pageStart: 'hard',
     });
     onDraftPushed?.();
   }
@@ -697,6 +706,7 @@ function paginateSection(
   let primaryPageSetup = continuation?.pageSetup ?? section.pageSetup;
   let prevPara: ParagraphBlock | null = null;
   let suppressTopSpaceBefore = false;
+  let emittedSectionContent = pageBlocks.length > 0;
   if (pageBlocks.length > 0) {
     const tailBlock = pageBlocks[pageBlocks.length - 1];
     if (tailBlock?.kind === 'paragraph') prevPara = tailBlock;
@@ -921,12 +931,17 @@ function paginateSection(
       emittedSlices.size > 0 ? Object.fromEntries(emittedSlices) : undefined;
     const footnoteContinuedIdsOut =
       emittedContinued.size > 0 ? [...emittedContinued] : undefined;
+    const pageStart: 'soft' | 'hard' = suppressTopSpaceBefore ? 'soft' : 'hard';
+    const isSectionStart = pageBlocks.length > 0 && !emittedSectionContent;
+    if (pageBlocks.length > 0) emittedSectionContent = true;
     out.push({
       pageNumber,
       sectionId: primarySectionId,
       pageSetup: primaryPageSetup,
       blocks: pageBlocks,
       footnoteIds: emittedFnIds,
+      pageStart,
+      sectionStart: isSectionStart,
       ...(fnPos !== undefined ? { footnotePosition: fnPos } : {}),
       ...(fnMarkers !== undefined ? { footnoteMarkers: fnMarkers } : {}),
       ...(footnoteSlicesOut !== undefined ? { footnoteSlices: footnoteSlicesOut } : {}),
@@ -995,6 +1010,8 @@ function paginateSection(
     if (atColumnFlowTop(block)) {
       return topOfPageSpaceBeforeReductionPt(block, true) * layout.verticalScale;
     }
+    // Document page 1 drops spaceBefore (`wml.pPr.spacingBeforeTopOfPage`); later
+    // section-start / explicit-break pages keep it (`suppressTop` is false there).
     const red =
       atTop && out.length === 0 && continuation === null
         ? (block.style.spaceBeforePt ?? 0)

@@ -702,6 +702,8 @@ function tryRegisterType1C(
   widthScale: number,
   missing: number,
   meta: Omit<EmbeddedFontMeta, 'cssFamily' | 'assetId'>,
+  implicitBuiltInEncoding = false,
+  spaceWidth?: number,
 ): { readonly reg: EmbeddedFontMeta; readonly puaOverrides: ReadonlyMap<number, string> } | undefined {
   const wasm = getWasmMedia();
   if (wasm === undefined || cffBytes.length === 0 || cffBytes.length > MAX_EMBEDDED_FONT_BYTES) {
@@ -738,14 +740,14 @@ function tryRegisterType1C(
     if (gid === undefined && tuValid !== undefined) {
       gid = unicodeToGid.get(tuValid);
     }
-    if (gid === undefined && encTable[c] !== undefined) {
+    if (gid === undefined && !implicitBuiltInEncoding && encTable[c] !== undefined) {
       gid = unicodeToGid.get(encTable[c]!);
     }
     if (gid === undefined || gid <= 0 || gid >= charset.numGlyphs) continue;
 
     if (widths !== undefined && c >= first && c - first < widths.length) {
       const w = Math.round((widths[c - first] ?? 0) * widthScale);
-      if (w >= 0 && (!hasWidth[gid] || w > 0)) {
+      if (w >= 0 && (!hasWidth[gid] || (widths1000[gid] === 0 && w > 0))) {
         widths1000[gid] = w;
         hasWidth[gid] = true;
       }
@@ -806,7 +808,7 @@ function tryRegisterType1C(
   const streamPart = isRef(streamObj ?? null)
     ? `ref:${(streamObj as { n: number }).n}`
     : `hash:${fnv1a32(cffBytes)}`;
-  const dedupKey = `t1c:${streamPart}:${fnv1a32(cffBytes)}:${buildMappingSignature(mappings, meta.bold, meta.italic)}`;
+  const dedupKey = `t1c:${streamPart}:${fnv1a32(cffBytes)}:${buildMappingSignature(mappings, meta.bold, meta.italic)}:${spaceWidth ?? 0}`;
   const existing = getEmbeddedRegistry(assets).byKey.get(dedupKey);
   if (existing !== undefined) return { reg: existing, puaOverrides };
 
@@ -821,6 +823,7 @@ function tryRegisterType1C(
       italic: meta.italic,
       ...(ascender !== undefined ? { ascender } : {}),
       ...(descender !== undefined ? { descender } : {}),
+      ...(spaceWidth !== undefined && spaceWidth > 0 ? { spaceWidth } : {}),
     });
   } catch {
     return undefined;
@@ -848,6 +851,8 @@ function tryRegisterType1FontFile(
   missing: number,
   length1: number | undefined,
   meta: Omit<EmbeddedFontMeta, 'cssFamily' | 'assetId'>,
+  implicitBuiltInEncoding = false,
+  spaceWidth?: number,
 ): { readonly reg: EmbeddedFontMeta; readonly puaOverrides: ReadonlyMap<number, string> } | undefined {
   const wasm = getWasmMedia();
   if (wasm === undefined || type1Bytes.length === 0 || type1Bytes.length > MAX_EMBEDDED_FONT_BYTES) {
@@ -887,14 +892,14 @@ function tryRegisterType1FontFile(
     if (gid === undefined && tuValid !== undefined) {
       gid = unicodeToGid.get(tuValid);
     }
-    if (gid === undefined && encTable[c] !== undefined) {
+    if (gid === undefined && !implicitBuiltInEncoding && encTable[c] !== undefined) {
       gid = unicodeToGid.get(encTable[c]!);
     }
     if (gid === undefined || gid <= 0 || gid >= info.numGlyphs) continue;
 
     if (widths !== undefined && c >= first && c - first < widths.length) {
       const w = Math.round((widths[c - first] ?? 0) * widthScale);
-      if (w >= 0 && (!hasWidth[gid] || w > 0)) {
+      if (w >= 0 && (!hasWidth[gid] || (widths1000[gid] === 0 && w > 0))) {
         widths1000[gid] = w;
         hasWidth[gid] = true;
       }
@@ -958,7 +963,7 @@ function tryRegisterType1FontFile(
   const streamPart = isRef(streamObj ?? null)
     ? `ref:${(streamObj as { n: number }).n}`
     : `hash:${fnv1a32(type1Bytes)}`;
-  const dedupKey = `t1:${streamPart}:${fnv1a32(type1Bytes)}:${buildMappingSignature(mappings, meta.bold, meta.italic)}`;
+  const dedupKey = `t1:${streamPart}:${fnv1a32(type1Bytes)}:${buildMappingSignature(mappings, meta.bold, meta.italic)}:${spaceWidth ?? 0}`;
   const existing = getEmbeddedRegistry(assets).byKey.get(dedupKey);
   if (existing !== undefined) return { reg: existing, puaOverrides };
 
@@ -969,6 +974,7 @@ function tryRegisterType1FontFile(
     ...(length1 !== undefined && length1 > 0 ? { length1 } : {}),
     ...(ascender !== undefined ? { ascender } : {}),
     ...(descender !== undefined ? { descender } : {}),
+    ...(spaceWidth !== undefined && spaceWidth > 0 ? { spaceWidth } : {}),
   };
   let otfBytes: Uint8Array | null;
   try {
@@ -992,6 +998,7 @@ function tryRegisterCidFontType0C(
   wmap: ReadonlyMap<number, number>,
   dw: number,
   meta: Omit<EmbeddedFontMeta, 'cssFamily' | 'assetId'>,
+  spaceWidth?: number,
 ): EmbeddedFontMeta | undefined {
   if (toUnicode === undefined || toUnicode.size === 0) return undefined;
   if (encName !== undefined && encName !== 'Identity-H' && encName !== 'Identity-V') return undefined;
@@ -1047,7 +1054,7 @@ function tryRegisterCidFontType0C(
   const streamPart = isRef(streamObj ?? null)
     ? `ref:${(streamObj as { n: number }).n}`
     : `hash:${fnv1a32(cffBytes)}`;
-  const dedupKey = `cid0c:${streamPart}:${fnv1a32(cffBytes)}:${buildMappingSignature(mappings, meta.bold, meta.italic)}`;
+  const dedupKey = `cid0c:${streamPart}:${fnv1a32(cffBytes)}:${buildMappingSignature(mappings, meta.bold, meta.italic)}:${spaceWidth ?? 0}`;
   const existing = getEmbeddedRegistry(assets).byKey.get(dedupKey);
   if (existing !== undefined) return existing;
 
@@ -1062,6 +1069,7 @@ function tryRegisterCidFontType0C(
       italic: meta.italic,
       ...(ascender !== undefined ? { ascender } : {}),
       ...(descender !== undefined ? { descender } : {}),
+      ...(spaceWidth !== undefined && spaceWidth > 0 ? { spaceWidth } : {}),
     });
   } catch {
     return undefined;
@@ -1273,6 +1281,7 @@ export function resolveFont(
   const symbolic = flags !== undefined && (flags & 4) !== 0;
   let table: EncodingTable | undefined;
   let glyphNames: (string | undefined)[] | undefined;
+  let explicitGlyphNames: (string | undefined)[] | undefined;
   const enc = reader.resolve(dict.m.get('Encoding') ?? null);
   let baseName: string | undefined;
   let diffs: PdfObj[] | undefined;
@@ -1281,9 +1290,13 @@ export function resolveFont(
     baseName = reader.name(enc.m.get('BaseEncoding'));
     diffs = reader.array(enc.m.get('Differences'));
   }
+  // ISO 32000-1 §9.6.6.1 Table 114: when /BaseEncoding is absent, an embedded or symbolic font's
+  // implicit base encoding is the font program's built-in encoding, not WinAnsiEncoding.
+  const implicitBuiltInEncoding = baseName === undefined && (embedded || symbolic);
   if (baseName !== undefined) {
     table = baseEncoding(baseName);
     glyphNames = baseEncodingGlyphNames(baseName);
+    explicitGlyphNames = glyphNames !== undefined ? [...glyphNames] : undefined;
   }
   if (table === undefined) {
     const stripped = stripSubsetPrefix(baseFont);
@@ -1297,15 +1310,20 @@ export function resolveFont(
       for (const [k, v] of Object.entries(map)) z[Number(k)] = v;
       table = z;
       glyphNames = new Array<string | undefined>(256).fill(undefined);
+      explicitGlyphNames = new Array<string | undefined>(256).fill(undefined);
     } else {
       const fixed = /^Symbol/i.test(stripped);
       const fallbackName = subtype === 'TrueType' || symbolic || fixed ? 'WinAnsiEncoding' : 'StandardEncoding';
       table = [...(baseEncoding(fallbackName) as EncodingTable)];
       glyphNames = baseEncodingGlyphNames(fallbackName) ?? asciiGlyphBase();
+      explicitGlyphNames = implicitBuiltInEncoding
+        ? new Array<string | undefined>(256).fill(undefined)
+        : [...glyphNames];
     }
   } else {
     table = [...table];
     glyphNames = [...(glyphNames ?? asciiGlyphBase())];
+    explicitGlyphNames = [...(explicitGlyphNames ?? glyphNames)];
   }
   if (diffs !== undefined) {
     let code = 0;
@@ -1316,6 +1334,7 @@ export function resolveFont(
         if (code >= 0 && code < 256) {
           table[code] = glyphNameToUnicode(r.v);
           glyphNames[code] = r.v;
+          explicitGlyphNames[code] = r.v;
         }
         code += 1;
       }
@@ -1339,7 +1358,7 @@ export function resolveFont(
   let uniformWidth = 0;
   if (widths !== undefined) {
     const positive = widths.filter((w) => w > 0);
-    if (positive.length >= 10) {
+    if (positive.length >= (metrics === 'mono' ? 2 : 10)) {
       const lo = Math.min(...positive);
       const hi = Math.max(...positive);
       if (hi - lo <= 2) {
@@ -1384,6 +1403,7 @@ export function resolveFont(
         const ff3Sub = reader.name(ff3.dict.m.get('Subtype'));
         const ff3Bytes = reader.decoded(ff3);
         if (ff3Sub === 'Type1C') {
+          const useExplicit = diffs !== undefined || !implicitBuiltInEncoding;
           const res = tryRegisterType1C(
             reader,
             desc,
@@ -1391,13 +1411,15 @@ export function resolveFont(
             ff3Bytes,
             assets,
             encTable,
-            glyphNames,
+            useExplicit ? explicitGlyphNames : glyphNames,
             toUnicode,
             widths,
             first,
             widthScale,
             missing,
             embMetaBase,
+            useExplicit && implicitBuiltInEncoding,
+            spaceWidth,
           );
           if (res !== undefined) {
             displayFamily = res.reg.cssFamily;
@@ -1420,13 +1442,15 @@ export function resolveFont(
                 cff,
                 assets,
                 encTable,
-                glyphNames,
+                diffs !== undefined || !implicitBuiltInEncoding ? explicitGlyphNames : glyphNames,
                 toUnicode,
                 widths,
                 first,
                 widthScale,
                 missing,
                 embMetaBase,
+                (diffs !== undefined || !implicitBuiltInEncoding) && implicitBuiltInEncoding,
+                spaceWidth,
               );
               if (cffRes !== undefined) {
                 displayFamily = cffRes.reg.cssFamily;
@@ -1450,7 +1474,7 @@ export function resolveFont(
           ffBytes,
           assets,
           encTable,
-          glyphNames,
+          explicitGlyphNames,
           toUnicode,
           widths,
           first,
@@ -1458,6 +1482,8 @@ export function resolveFont(
           missing,
           length1,
           embMetaBase,
+          implicitBuiltInEncoding,
+          spaceWidth,
         );
         if (res !== undefined) {
           displayFamily = res.reg.cssFamily;
@@ -1560,6 +1586,11 @@ function buildType0(
   const encName = reader.name(dict.m.get('Encoding'));
   const vertical = encName !== undefined && /-V$/.test(encName);
 
+  const spaceWidth = ((): number => {
+    const sp = wmap.get(32);
+    return sp !== undefined && sp > 0 ? Math.round(sp) : fam.metrics === 'mono' ? 600 : fam.metrics === 'serif' ? 250 : 278;
+  })();
+
   let displayFamily = fam.family;
   let embeddedAssetId: string | undefined;
   if (assets !== undefined && desc !== undefined) {
@@ -1588,6 +1619,7 @@ function buildType0(
             wmap,
             dw,
             embMetaBase,
+            spaceWidth,
           );
           if (res !== undefined) {
             displayFamily = res.cssFamily;
@@ -1613,6 +1645,7 @@ function buildType0(
                 wmap,
                 dw,
                 embMetaBase,
+                spaceWidth,
               );
               if (cffRes !== undefined) {
                 displayFamily = cffRes.cssFamily;
@@ -1654,10 +1687,7 @@ function buildType0(
     embedded: embedded || embeddedAssetId !== undefined,
     vertical,
     metrics: fam.metrics,
-    spaceWidth: ((): number => {
-      const sp = wmap.get(32);
-      return sp !== undefined && sp > 0 ? Math.round(sp) : fam.metrics === 'mono' ? 600 : fam.metrics === 'serif' ? 250 : 278;
-    })(),
+    spaceWidth,
     ...(embeddedAssetId !== undefined ? { embeddedAssetId } : {}),
     decode(bytes) {
       const out: DecodedGlyph[] = [];

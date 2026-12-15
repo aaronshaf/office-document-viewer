@@ -28,6 +28,7 @@ import {
   type RevisionViewMode,
 } from '@office-document-viewer/core';
 import {
+  buildFontPlan,
   exportSelfContainedHtml,
   mountDocument,
   type OutlineItem,
@@ -59,6 +60,9 @@ import {
 } from '../lib/annotations';
 import { clearHighlights, findMatches, paintHighlights } from '../lib/find';
 import { extractCleanDocumentCopy } from '../lib/documentCopy';
+import { documentToMarkdown, semanticHtmlToMarkdown } from '../lib/documentMarkdown';
+import { registerViewerWebMcpTools } from '../lib/webMcp';
+import { FormatIcon } from './FormatIcon';
 import {
   expandPdfSelectionToParagraph,
   expandPdfSelectionToWord,
@@ -77,8 +81,11 @@ import {
   type PlaybackContext,
 } from '../lib/playback';
 import { ensureMetricFontsForDocument } from '../lib/metricFonts';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import type { UseDisplayPreferences } from '../lib/theme';
 import { ThemeSegmented } from './ThemeSegmented';
+import { LanguageSelector } from './LanguageSelector';
 import { CompareDialog } from './CompareDialog';
 import { Inspector } from './Inspector';
 import { WorkspaceRuler } from './WorkspaceRuler';
@@ -438,27 +445,27 @@ function textFromContainer(element: Element | null): string {
   return truncateSnippet((element as HTMLElement).innerText ?? element.textContent ?? '');
 }
 
-function xrefTargetLabel(target: HTMLElement): string {
+function xrefTargetLabel(target: HTMLElement, t: Translate): string {
   const tag = target.tagName;
   if (/^H[1-6]$/.test(tag)) {
-    return 'Section';
+    return t('viewer.xref.section');
   }
   if (target.classList.contains('odv-math') || target.querySelector('math') !== null) {
-    return 'Equation';
+    return t('viewer.xref.equation');
   }
   if (target instanceof HTMLTableElement || target.classList.contains('odv-table')) {
-    return 'Table';
+    return t('viewer.xref.table');
   }
   if (target.classList.contains('odv-chart')) {
-    return 'Figure';
+    return t('viewer.xref.figure');
   }
   if (target instanceof HTMLImageElement || target.classList.contains('odv-image')) {
-    return 'Figure';
+    return t('viewer.xref.figure');
   }
   if (target.classList.contains('odv-bookmark')) {
-    return 'Bookmark';
+    return t('viewer.xref.bookmark');
   }
-  return 'Bookmark';
+  return t('viewer.xref.bookmark');
 }
 
 function snippetForXrefTarget(target: HTMLElement): string {
@@ -479,7 +486,7 @@ function snippetForXrefTarget(target: HTMLElement): string {
   return textFromContainer(target);
 }
 
-function resolveXrefTarget(stage: HTMLElement, hashId: string): { label: string; snippet: string } | null {
+function resolveXrefTarget(stage: HTMLElement, hashId: string, t: Translate): { label: string; snippet: string } | null {
   const target = stage.querySelector<HTMLElement>(`#${CSS.escape(hashId)}`);
   if (!target) {
     return null;
@@ -488,7 +495,7 @@ function resolveXrefTarget(stage: HTMLElement, hashId: string): { label: string;
   if (snippet === '') {
     return null;
   }
-  return { label: xrefTargetLabel(target), snippet };
+  return { label: xrefTargetLabel(target, t), snippet };
 }
 
 function isInternalXrefLink(link: HTMLAnchorElement): boolean {
@@ -587,12 +594,16 @@ function collectRenderedNoteIds(
   return ids;
 }
 
-function notePopoverTitleFor(kind: NoteKind, index: number, total: number): string {
-  const noun = kind === 'endnote' ? 'Endnote' : 'Footnote';
+function notePopoverTitleFor(kind: NoteKind, index: number, total: number, t: Translate): string {
+  const noun = noteNoun(kind, t);
   if (total <= 1) {
-    return `${noun} 1`;
+    return t('viewer.notes.numbered', { noun, n: 1 });
   }
-  return `${noun} ${index + 1} of ${total}`;
+  return t('viewer.notes.ofTotal', { noun, n: index + 1, total });
+}
+
+function noteNoun(kind: NoteKind, t: Translate): string {
+  return kind === 'endnote' ? t('viewer.notes.endnote') : t('viewer.notes.footnote');
 }
 
 function buildNotePopoverFields(
@@ -601,6 +612,7 @@ function buildNotePopoverFields(
   kind: NoteKind,
   footnotes: FlowDocumentIR['footnotes'],
   content: RenderedNoteContent,
+  t: Translate,
 ): Pick<NotePopover, 'noteId' | 'title' | 'text' | 'html' | 'prevNoteId' | 'nextNoteId'> {
   const ordered = collectRenderedNoteIds(stage, kind, footnotes);
   if (ordered.length === 0) {
@@ -608,12 +620,12 @@ function buildNotePopoverFields(
     const siblings = Object.values(footnotes).filter((note) => note.kind === kind);
     const ordinal =
       entry === undefined ? 0 : siblings.findIndex((note) => note.id === entry.id) + 1;
-    const noun = kind === 'endnote' ? 'Endnote' : 'Footnote';
+    const noun = noteNoun(kind, t);
     const title =
       siblings.length > 1 && ordinal > 0
-        ? `${noun} ${ordinal} of ${siblings.length}`
+        ? t('viewer.notes.ofTotal', { noun, n: ordinal, total: siblings.length })
         : ordinal > 0
-          ? `${noun} ${ordinal}`
+          ? t('viewer.notes.numbered', { noun, n: ordinal })
           : noun;
     return {
       noteId,
@@ -628,8 +640,8 @@ function buildNotePopoverFields(
   const resolvedIndex = index >= 0 ? index : 0;
   const title =
     index >= 0
-      ? notePopoverTitleFor(kind, index, ordered.length)
-      : notePopoverTitleFor(kind, resolvedIndex, ordered.length);
+      ? notePopoverTitleFor(kind, index, ordered.length, t)
+      : notePopoverTitleFor(kind, resolvedIndex, ordered.length, t);
   const prevNoteId = index > 0 ? ordered[index - 1]! : null;
   const nextNoteId = index >= 0 && index < ordered.length - 1 ? ordered[index + 1]! : null;
   return {
@@ -821,11 +833,20 @@ type DocumentMenuEntry =
       readonly onSelect: () => void;
     };
 
-const DOCUMENT_MENUS: readonly { readonly id: DocumentMenuId; readonly label: string }[] = [
-  { id: 'file', label: 'File' },
-  { id: 'view', label: 'View' },
-  { id: 'tools', label: 'Tools' },
-  { id: 'help', label: 'Help' },
+type Translate = TFunction;
+
+const ANNOTATION_COLOR_KEYS: Record<AnnotationColor, string> = {
+  amber: 'viewer.colors.amber',
+  sage: 'viewer.colors.sage',
+  rose: 'viewer.colors.rose',
+  sky: 'viewer.colors.sky',
+};
+
+const DOCUMENT_MENUS: readonly { readonly id: DocumentMenuId; readonly labelKey: string }[] = [
+  { id: 'file', labelKey: 'viewer.menu.file' },
+  { id: 'view', labelKey: 'viewer.menu.view' },
+  { id: 'tools', labelKey: 'viewer.menu.tools' },
+  { id: 'help', labelKey: 'viewer.menu.help' },
 ];
 
 /** Visual state mirrored into the URL (`mode`, `zoom`, `page`, `slide`, `pos`) so links restore the same view. */
@@ -945,6 +966,7 @@ export function Viewer({
     toggleHighContrast,
     toggleDyslexiaMode,
   } = display;
+  const { t } = useTranslation();
   const stageRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLElement>(null);
   const findInputRef = useRef<HTMLInputElement>(null);
@@ -1020,12 +1042,17 @@ export function Viewer({
   const showMarkup = revisionMode === 'all-markup';
   const docHasMarkup = useMemo(() => hasMarkup(doc), [doc]);
   const integrity = useMemo(() => computeDocumentIntegrity(doc), [doc]);
+  const fontSubstitutions = useMemo(() => {
+    return buildFontPlan(doc)
+      .filter((entry) => entry.source !== 'embedded-odttf' && entry.twinName !== undefined)
+      .sort((a, b) => a.requestedName.localeCompare(b.requestedName));
+  }, [doc]);
   const integrityLabel =
     integrity.grade === 'verified'
-      ? 'Verified Integrity'
+      ? t('viewer.integrity.verified')
       : integrity.grade === 'advisory'
-        ? 'Advisory'
-        : 'Degraded';
+        ? t('viewer.integrity.advisory')
+        : t('viewer.integrity.degraded');
   const [fitToWidth, setFitToWidth] = useState(() => initialFitToWidth(initialViewState));
   const [manualZoom, setManualZoom] = useState(() => initialManualZoom(initialViewState));
   const [fitZoom, setFitZoom] = useState(DEFAULT_ZOOM);
@@ -1107,6 +1134,7 @@ export function Viewer({
   const selectionAnchorRef = useRef<SelectionAnchor | null>(null);
   const [marginSelectionPos, setMarginSelectionPos] = useState<{ top: number; left: number } | null>(null);
   const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
+  const addReactionButtonRef = useRef<HTMLButtonElement>(null);
   const [marginItems, setMarginItems] = useState<readonly MarginNoteItem[]>([]);
   const [reactionPills, setReactionPills] = useState<readonly MarginReactionPill[]>([]);
   const [focusedWidth, setFocusedWidth] = useState(false);
@@ -1201,8 +1229,8 @@ export function Viewer({
     if (isMobileViewport()) {
       setFitToWidth(nextMode !== 'reflow');
     }
-    announceViewer(nextMode === 'reflow' ? 'Reader view' : 'Pages view');
-  }, [announceViewer]);
+    announceViewer(nextMode === 'reflow' ? t('viewer.announce.readerView') : t('viewer.announce.pagesView'));
+  }, [announceViewer, t]);
 
   // Reader mode always reflows fluidly to the available width, so Fit-to-Width zoom scaling
   // only applies to fixed-page / slide modes (never shrink Reader text as the browser narrows).
@@ -1528,7 +1556,12 @@ export function Viewer({
           ids: group.anns.map((ann) => ann.id),
           noteIds,
           hasNote,
-          label: `Reaction ${group.emoji} (${count}) on “${quote}” — ${hasNote ? 'open comment' : 'click to remove'}`,
+          label: t('viewer.reactions.pill', {
+            emoji: group.emoji,
+            n: count,
+            quote,
+            action: hasNote ? t('viewer.reactions.openComment') : t('viewer.reactions.clickToRemove'),
+          }),
           top,
           left: group.left,
         });
@@ -1546,7 +1579,7 @@ export function Viewer({
       observer?.disconnect();
       window.removeEventListener('resize', reposition);
     };
-  }, [isMobile, showAnnotations, readerAnnotations, zoom, mode, doc, commentsOpen, inspectorOpen, outlineOpen]);
+  }, [isMobile, showAnnotations, readerAnnotations, zoom, mode, doc, commentsOpen, inspectorOpen, outlineOpen, t]);
 
   useEffect(() => {
     return () => {
@@ -1877,12 +1910,12 @@ export function Viewer({
       setOutline([]);
       setRenderError(
         error instanceof Error
-          ? `This document could not be rendered: ${error.message}`
-          : 'This document could not be rendered.',
+          ? t('viewer.render.failedWithReason', { message: error.message })
+          : t('viewer.render.failed'),
       );
       return undefined;
     }
-  }, [doc, mode, highContrast, renderTheme, dyslexiaMode, revisionMode, showMarkup, formResetTick]);
+  }, [doc, mode, highContrast, renderTheme, dyslexiaMode, revisionMode, showMarkup, formResetTick, t]);
 
   // Keep PDF form edits synchronized with Viewer state and restore them across re-mounts (e.g., Reader ↔ Pages).
   useEffect(() => {
@@ -2129,6 +2162,33 @@ export function Viewer({
     return () => cancelAnimationFrame(id);
   }, [mobileMenuOpen]);
 
+  const computeDisplayMenuPlacement = useCallback(() => {
+    const button = displayMenuButtonRef.current;
+    if (button === null) {
+      return;
+    }
+    const rect = button.getBoundingClientRect();
+    const maxRight = Math.max(8, window.innerWidth - 296 - 8);
+    setDisplayMenuPlacement({
+      top: Math.round(rect.bottom + 6),
+      right: Math.min(maxRight, Math.max(8, Math.round(window.innerWidth - rect.right))),
+    });
+  }, []);
+
+  const openDisplayMenu = useCallback(() => {
+    computeDisplayMenuPlacement();
+    setDisplayMenuOpen(true);
+  }, [computeDisplayMenuPlacement]);
+
+  const toggleDisplayMenu = useCallback(() => {
+    setDisplayMenuOpen((open) => {
+      if (!open) {
+        computeDisplayMenuPlacement();
+      }
+      return !open;
+    });
+  }, [computeDisplayMenuPlacement]);
+
   // Display settings popover: anchored under the Display button, dismissed by outside click or Escape.
   useEffect(() => {
     if (!displayMenuOpen) {
@@ -2137,18 +2197,6 @@ export function Viewer({
     const focusId = requestAnimationFrame(() => {
       focusFirstFocusable(displayPopoverRef.current);
     });
-    const place = () => {
-      const button = displayMenuButtonRef.current;
-      if (button === null) {
-        return;
-      }
-      const rect = button.getBoundingClientRect();
-      const maxRight = Math.max(8, window.innerWidth - 296 - 8);
-      setDisplayMenuPlacement({
-        top: Math.round(rect.bottom + 6),
-        right: Math.min(maxRight, Math.max(8, Math.round(window.innerWidth - rect.right))),
-      });
-    };
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Node)) {
@@ -2162,15 +2210,15 @@ export function Viewer({
       }
       setDisplayMenuOpen(false);
     };
-    place();
-    window.addEventListener('resize', place);
+    computeDisplayMenuPlacement();
+    window.addEventListener('resize', computeDisplayMenuPlacement);
     document.addEventListener('pointerdown', onPointerDown, true);
     return () => {
       cancelAnimationFrame(focusId);
-      window.removeEventListener('resize', place);
+      window.removeEventListener('resize', computeDisplayMenuPlacement);
       document.removeEventListener('pointerdown', onPointerDown, true);
     };
-  }, [displayMenuOpen]);
+  }, [computeDisplayMenuPlacement, displayMenuOpen]);
 
   // Document menu strip: outside click / resize dismiss; focus lands on the first item when opened.
   const openMenuId = openMenu?.id ?? null;
@@ -2199,7 +2247,7 @@ export function Viewer({
     const frame = requestAnimationFrame(() => {
       menuPopoverRef.current
         ?.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')
-        ?.focus();
+        ?.focus({ preventScroll: true });
     });
     return () => {
       cancelAnimationFrame(frame);
@@ -2279,7 +2327,7 @@ export function Viewer({
       popoverAnchorRef.current = link;
       setNoteCopyState('idle');
       setNotePopover({
-        ...buildNotePopoverFields(stage, noteId, kind, doc.footnotes, content),
+        ...buildNotePopoverFields(stage, noteId, kind, doc.footnotes, content, t),
         ...placePopover(link, bounds),
       });
     };
@@ -2287,7 +2335,7 @@ export function Viewer({
     return () => {
       stage.removeEventListener('click', onClick);
     };
-  }, [doc]);
+  }, [doc, t]);
 
   const closeXrefPreview = useCallback(() => {
     if (xrefOpenTimerRef.current !== null) {
@@ -2316,7 +2364,7 @@ export function Viewer({
       } catch {
         hashId = hash;
       }
-      const resolved = resolveXrefTarget(stage, hashId);
+      const resolved = resolveXrefTarget(stage, hashId, t);
       if (resolved === null) {
         return;
       }
@@ -2408,7 +2456,7 @@ export function Viewer({
       workspaceRef.current?.removeEventListener('scroll', onScroll);
       closeXrefPreview();
     };
-  }, [doc, closeXrefPreview]);
+  }, [doc, closeXrefPreview, t]);
 
   const closeNotePopover = useCallback((restoreFocus: boolean) => {
     const anchor = popoverAnchorRef.current;
@@ -2488,7 +2536,7 @@ export function Viewer({
         ? current
         : {
             ...current,
-            ...buildNotePopoverFields(stage, targetId, kind, doc.footnotes, content),
+            ...buildNotePopoverFields(stage, targetId, kind, doc.footnotes, content, t),
           },
     );
   }
@@ -2533,7 +2581,9 @@ export function Viewer({
       setMathCopyStatus('');
       setMathPopover({
         id: math.id,
-        title: `Equation ${math.dataset.odvEquationIndex ?? ''}`.trim(),
+        title: math.dataset.odvEquationIndex
+          ? t('viewer.math.equationTitle', { n: math.dataset.odvEquationIndex })
+          : t('viewer.xref.equation'),
         ...placePopover(math, bounds, MATH_POPOVER_HEIGHT_PX, MATH_POPOVER_WIDTH_PX),
       });
     };
@@ -2574,7 +2624,7 @@ export function Viewer({
       stage.removeEventListener('click', onClick);
       stage.removeEventListener('keydown', onKeyDown);
     };
-  }, [doc]);
+  }, [doc, t]);
 
   const mathPopoverOpen = mathPopover !== null;
   useEffect(() => {
@@ -2628,23 +2678,23 @@ export function Viewer({
     if (kind === 'mathml') {
       const mathElement = anchor.querySelector('math');
       payload = (mathElement?.outerHTML ?? anchor.innerHTML).trim();
-      label = 'Copied MathML';
+      label = t('viewer.math.copiedMathML');
     } else if (kind === 'latex') {
       const mathElement = anchor.querySelector('math');
       payload = mathMlToLatex((mathElement?.outerHTML ?? anchor.innerHTML).trim());
-      label = 'Copied LaTeX';
+      label = t('viewer.math.copiedLatex');
     } else if (kind === 'text') {
       payload = (anchor.getAttribute('aria-label') ?? anchor.textContent ?? '').trim();
-      label = 'Copied plain text';
+      label = t('viewer.math.copiedText');
     } else {
       const url = new URL(window.location.href);
       url.hash = mathPopover.id;
       payload = url.toString();
-      label = 'Copied link';
+      label = t('viewer.math.copiedLink');
       replaceLocationHash(mathPopover.id);
     }
     void copyTextToClipboard(payload).then((copied) => {
-      setMathCopyStatus(copied ? label : 'Copy failed');
+      setMathCopyStatus(copied ? label : t('viewer.copy.failed'));
     });
   }
 
@@ -2813,7 +2863,7 @@ export function Viewer({
         item.id === activeAnnotation.id ? { ...item, color, updatedAt: now } : item,
       ),
     );
-    announceAnnotation(`Highlight color changed to ${color}`);
+    announceAnnotation(t('viewer.announce.highlightColor', { color: t(ANNOTATION_COLOR_KEYS[color]) }));
   }
 
   function saveActiveAnnotationNote(): void {
@@ -2830,7 +2880,7 @@ export function Viewer({
         item.id === activeAnnotation.id ? { ...item, note: draft, updatedAt: now } : item,
       ),
     );
-    announceAnnotation('Saved note');
+    announceAnnotation(t('viewer.announce.savedNote'));
   }
 
   function deleteActiveAnnotation(): void {
@@ -2937,7 +2987,7 @@ export function Viewer({
     }
     const anchor = captureSelectionAnchor(stage, window.getSelection()) ?? selectionAnchorRef.current;
     if (anchor === null) {
-      announceAnnotation('Could not highlight that selection');
+      announceAnnotation(t('viewer.announce.couldNotHighlight'));
       return;
     }
     setShowAnnotations(true);
@@ -2945,7 +2995,7 @@ export function Viewer({
     selectionAnchorRef.current = null;
     setReactionPickerOpen(false);
     window.getSelection()?.removeAllRanges();
-    announceAnnotation('Highlighted selection');
+    announceAnnotation(t('viewer.announce.highlighted'));
   }
 
   function reactToSelection(emoji: string): void {
@@ -2955,7 +3005,7 @@ export function Viewer({
     }
     const anchor = captureSelectionAnchor(stage, window.getSelection()) ?? selectionAnchorRef.current;
     if (anchor === null) {
-      announceAnnotation('Could not react to that selection');
+      announceAnnotation(t('viewer.announce.couldNotReact'));
       return;
     }
     setShowAnnotations(true);
@@ -2963,7 +3013,7 @@ export function Viewer({
     selectionAnchorRef.current = null;
     setReactionPickerOpen(false);
     window.getSelection()?.removeAllRanges();
-    announceAnnotation(`Added ${emoji} reaction`);
+    announceAnnotation(t('viewer.announce.addedReaction', { emoji }));
   }
 
   function openMarginAnnotationCard(id: string, trigger: HTMLElement): void {
@@ -3002,7 +3052,7 @@ export function Viewer({
     }
     const anchor = captureSelectionAnchor(stage, window.getSelection()) ?? selectionAnchorRef.current;
     if (anchor === null) {
-      announceAnnotation('Could not annotate that selection');
+      announceAnnotation(t('viewer.announce.couldNotAnnotate'));
       return;
     }
     setShowAnnotations(true);
@@ -3032,7 +3082,7 @@ export function Viewer({
       ...readerAnnotationsRef.current,
       buildAnnotation(draftAnchor, draftColor, draftNote.trim()),
     ]);
-    announceAnnotation('Saved annotation');
+    announceAnnotation(t('viewer.announce.savedAnnotation'));
     closeComposer();
   }
 
@@ -3055,7 +3105,7 @@ export function Viewer({
       ),
     );
     setEditingAnnotationId(null);
-    announceAnnotation('Updated annotation');
+    announceAnnotation(t('viewer.announce.updatedAnnotation'));
   }
 
   function deleteAnnotation(id: string): void {
@@ -3063,7 +3113,7 @@ export function Viewer({
     if (editingAnnotationId === id) {
       setEditingAnnotationId(null);
     }
-    announceAnnotation('Deleted annotation');
+    announceAnnotation(t('viewer.announce.deletedAnnotation'));
   }
 
   /** A pill with a written comment opens that comment; a reaction-only pill removes its newest reaction. */
@@ -3085,7 +3135,7 @@ export function Viewer({
       return;
     }
     commitAnnotations(readerAnnotationsRef.current.filter((item) => item.id !== removeId));
-    announceAnnotation(`Removed ${pill.emoji} reaction`);
+    announceAnnotation(t('viewer.announce.removedReaction', { emoji: pill.emoji }));
   }
 
   function jumpToAnnotation(annotation: ReaderAnnotation): void {
@@ -3097,7 +3147,7 @@ export function Viewer({
       annotationRangesRef.current.get(annotation.id) ?? resolveAnnotationRange(stage, annotation);
     const target = range?.startContainer.parentElement ?? null;
     if (target === null) {
-      announceAnnotation('Could not find this passage in the document');
+      announceAnnotation(t('viewer.announce.passageNotFound'));
       return;
     }
     if (isMobileViewport()) {
@@ -3116,7 +3166,7 @@ export function Viewer({
       serializeAnnotationsJson(title, docKey, readerAnnotations),
       'application/json',
     );
-    announceAnnotation('Exported annotations');
+    announceAnnotation(t('viewer.announce.exportedAnnotations'));
   }
 
   async function importAnnotations(event: ChangeEvent<HTMLInputElement>): Promise<void> {
@@ -3132,10 +3182,10 @@ export function Viewer({
       } else {
         commitAnnotations(mergeAnnotations(readerAnnotationsRef.current, parsed.annotations));
         const count = parsed.annotations.length;
-        announceAnnotation(`Imported ${count} ${count === 1 ? 'annotation' : 'annotations'}`);
+        announceAnnotation(t('viewer.announce.imported', { count }));
       }
     } catch {
-      announceAnnotation('Could not read that file');
+      announceAnnotation(t('viewer.announce.couldNotRead'));
     } finally {
       input.value = '';
     }
@@ -3146,7 +3196,7 @@ export function Viewer({
       return;
     }
     const copied = await copyTextToClipboard(formatAnnotationsMarkdown(title, readerAnnotations));
-    announceAnnotation(copied ? 'Copied notes' : 'Copy failed');
+    announceAnnotation(copied ? t('viewer.announce.copiedNotes') : t('viewer.copy.failed'));
   }
 
   function renderColorChoice(
@@ -3155,7 +3205,7 @@ export function Viewer({
     onChange: (color: AnnotationColor) => void,
   ) {
     return (
-      <div className={styles.annColorChoice} role="radiogroup" aria-label="Highlight color">
+      <div className={styles.annColorChoice} role="radiogroup" aria-label={t('viewer.annotations.highlightColor')}>
         {ANNOTATION_COLORS.map((c) => (
           <label key={c.id} className={styles.annColorOption}>
             <input
@@ -3167,7 +3217,7 @@ export function Viewer({
               className={styles.annColorInput}
             />
             <span className={styles.annColorDot} data-annotation-color={c.id} aria-hidden="true" />
-            <span className={styles.annColorLabel}>{c.label}</span>
+            <span className={styles.annColorLabel}>{t(ANNOTATION_COLOR_KEYS[c.id])}</span>
           </label>
         ))}
       </div>
@@ -3192,8 +3242,8 @@ export function Viewer({
 
   function renderCommentThread(entry: CommentEntry, depth: number, seen: Set<string>) {
     seen.add(entry.id);
-    const author = entry.author?.trim() || 'Unknown author';
-    const excerpt = truncateNoteLabel(entry.text.trim() || '(empty comment)');
+    const author = entry.author?.trim() || t('viewer.comments.unknownAuthor');
+    const excerpt = truncateNoteLabel(entry.text.trim() || t('viewer.comments.emptyText'));
     const dateLabel = formatCommentDate(entry.date);
     const children = (commentThreads.replies.get(entry.id) ?? []).filter((c) => !seen.has(c.id));
     return (
@@ -3213,8 +3263,8 @@ export function Viewer({
             </span>
             <span className={styles.commentWho}>
               <span className={styles.notesItemMeta}>
-                {depth > 0 ? 'Reply' : 'Comment'} · {author}
-                {entry.resolved === true && <span className={styles.resolvedPill}>Resolved</span>}
+                {depth > 0 ? t('viewer.comments.reply') : t('viewer.comments.comment')} · {author}
+                {entry.resolved === true && <span className={styles.resolvedPill}>{t('viewer.comments.resolved')}</span>}
               </span>
               {dateLabel !== null && <span className={styles.commentDate}>{dateLabel}</span>}
             </span>
@@ -3972,6 +4022,10 @@ export function Viewer({
         if (reactionPickerOpen) {
           event.preventDefault();
           setReactionPickerOpen(false);
+          // The tray replaced the trigger, so return focus to it once it re-mounts.
+          requestAnimationFrame(() => {
+            addReactionButtonRef.current?.focus();
+          });
           return;
         }
         if (annPopAnchorRef.current !== null) {
@@ -4162,6 +4216,110 @@ export function Viewer({
     downloadTextFile(`${exportFileBasename(title)}.md`, markdown, 'text/markdown;charset=utf-8');
   }
 
+  async function copyDocumentAsMarkdown(): Promise<void> {
+    const markdown = documentToMarkdown(doc);
+    if (markdown.trim() === '') {
+      return;
+    }
+    const copied = await copyTextToClipboard(markdown);
+    announceAnnotation(copied ? t('viewer.announce.copiedMarkdown') : t('viewer.copy.markdownFailed'));
+  }
+
+  async function copySelectionAsMarkdown(): Promise<void> {
+    const stage = stageRef.current;
+    if (stage === null) {
+      return;
+    }
+    let markdown = '';
+    if (isPdf && mode !== 'reflow') {
+      const smart = extractIntelligentPdfSelection(
+        stage,
+        window.getSelection(),
+        doc.metadata.title ?? title,
+      );
+      if (smart !== null) {
+        markdown = semanticHtmlToMarkdown(smart.cleanHtml) || smart.cleanText;
+      }
+    } else {
+      const clean = extractCleanDocumentCopy(stage, window.getSelection());
+      if (clean !== null) {
+        markdown = semanticHtmlToMarkdown(clean.html) || clean.text;
+      }
+    }
+    if (markdown.trim() === '') {
+      markdown = selectionStats?.text ?? '';
+    }
+    if (markdown.trim() === '') {
+      return;
+    }
+    const copied = await copyTextToClipboard(markdown);
+    announceAnnotation(copied ? t('viewer.announce.copiedSelectionMarkdown') : t('viewer.copy.markdownFailed'));
+  }
+
+  useEffect(() => {
+    const totalUnits = isPresentation
+      ? doc.slides.length
+      : isPdf
+        ? doc.pages.length
+        : pageTelemetry?.total ?? doc.sections.length;
+    const currentUnit = isPresentation
+      ? activeSlideIndex + 1
+      : pageTelemetry?.current ?? 1;
+    return registerViewerWebMcpTools({
+      fileName: title,
+      doc,
+      pageCount: Math.max(1, totalUnits),
+      currentPage: currentUnit,
+      mode: mode === 'reflow' ? 'reader' : 'pages',
+      outline: outline.map((item) => ({ id: item.id, text: item.text, level: item.level })),
+      annotations: readerAnnotations.map((a) => ({
+        id: a.id,
+        quote: a.quote,
+        note: a.note,
+        color: a.color,
+        ...(a.reaction !== undefined ? { reaction: a.reaction } : {}),
+      })),
+      onNavigatePage: (pageNum) => {
+        if (isPresentation) {
+          jumpToSlide(pageNum - 1);
+        } else {
+          jumpToDocumentPage(pageNum);
+        }
+      },
+      onSetMode: (nextMode) => {
+        selectRenderMode(nextMode === 'reader' ? 'reflow' : pagesMode);
+      },
+      onJumpToHeading: (id) => {
+        jumpToOutline(id);
+      },
+    });
+  }, [
+    activeSlideIndex,
+    doc,
+    isPdf,
+    isPresentation,
+    jumpToDocumentPage,
+    jumpToSlide,
+    mode,
+    outline,
+    pageTelemetry,
+    pagesMode,
+    readerAnnotations,
+    selectRenderMode,
+    title,
+  ]);
+
+  function openFontsInInspector(): void {
+    setInspectorOpen(true);
+    setCommentsOpen(false);
+    requestAnimationFrame(() => {
+      document.getElementById('odv-inspector-fonts')?.scrollIntoView({
+        behavior: preferredScrollBehavior(),
+        block: 'start',
+      });
+    });
+  }
+
   function downloadFilledPdf(): void {
     if (rawPdfBytes === undefined) {
       return;
@@ -4180,13 +4338,13 @@ export function Viewer({
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-    announceViewer('Saved filled PDF');
+    announceViewer(t('viewer.announce.savedFilledPdf'));
   }
 
   function resetPdfForm(): void {
     setPdfFormValues(new Map());
     setFormResetTick((tick) => tick + 1);
-    announceViewer('Form fields reset');
+    announceViewer(t('viewer.announce.formReset'));
   }
 
   function documentMenuEntries(id: DocumentMenuId): readonly DocumentMenuEntry[] {
@@ -4194,12 +4352,12 @@ export function Viewer({
     const entries: DocumentMenuEntry[] = [];
     if (id === 'file') {
       entries.push(
-        { kind: 'item', key: 'open', label: 'Open another', onSelect: onClose },
+        { kind: 'item', key: 'open', label: t('viewer.menuItems.openAnother'), onSelect: onClose },
         sep('s1'),
         {
           kind: 'item',
           key: 'print',
-          label: 'Print / Save as PDF',
+          label: t('viewer.menuItems.printSave'),
           hint: 'Ctrl+P',
           onSelect: () => window.print(),
         },
@@ -4208,14 +4366,14 @@ export function Viewer({
         entries.push({
           kind: 'item',
           key: 'save-filled-pdf',
-          label: 'Save filled PDF',
+          label: t('viewer.menuItems.saveFilledPdf'),
           onSelect: downloadFilledPdf,
         });
         if (pdfFormValues.size > 0) {
           entries.push({
             kind: 'item',
             key: 'reset-pdf-form',
-            label: 'Reset form fields',
+            label: t('viewer.menuItems.resetForm'),
             onSelect: resetPdfForm,
           });
         }
@@ -4225,15 +4383,33 @@ export function Viewer({
           sep('s2'),
           {
             kind: 'item',
+            key: 'copy-doc-md',
+            label: t('viewer.menuItems.copyMarkdown'),
+            testId: 'copy-document-markdown',
+            onSelect: () => void copyDocumentAsMarkdown(),
+          },
+          {
+            kind: 'item',
             key: 'export-html',
-            label: 'Export self-contained HTML',
+            label: t('viewer.menuItems.exportHtml'),
             onSelect: downloadHtmlExport,
           },
           {
             kind: 'item',
             key: 'export-md',
-            label: 'Export Markdown',
+            label: t('viewer.menuItems.exportMarkdown'),
             onSelect: downloadMarkdownExport,
+          },
+        );
+      } else {
+        entries.push(
+          sep('s2'),
+          {
+            kind: 'item',
+            key: 'copy-doc-md',
+            label: t('viewer.menuItems.copyMarkdown'),
+            testId: 'copy-document-markdown',
+            onSelect: () => void copyDocumentAsMarkdown(),
           },
         );
       }
@@ -4243,7 +4419,7 @@ export function Viewer({
           {
             kind: 'item',
             key: 'layout-pages',
-            label: 'Pages',
+            label: t('viewer.menuItems.pages'),
             role: 'menuitemradio',
             checked: mode !== 'reflow',
             hint: '1',
@@ -4252,7 +4428,7 @@ export function Viewer({
           {
             kind: 'item',
             key: 'layout-reflow',
-            label: 'Reader',
+            label: t('viewer.menuItems.reader'),
             role: 'menuitemradio',
             checked: mode === 'reflow',
             hint: '2',
@@ -4265,7 +4441,7 @@ export function Viewer({
           {
             kind: 'item',
             key: 'present',
-            label: 'Present',
+            label: t('viewer.menuItems.present'),
             disabled: doc.slides.length === 0,
             onSelect: () => enterPresentation(),
           },
@@ -4275,7 +4451,7 @@ export function Viewer({
       entries.push({
         kind: 'item',
         key: 'outline',
-        label: 'Document outline',
+        label: t('viewer.menuItems.outline'),
         role: 'menuitemcheckbox',
         checked: outlineOpen,
         onSelect: () => {
@@ -4287,7 +4463,7 @@ export function Viewer({
         entries.push({
           kind: 'item',
           key: 'ruler',
-          label: 'Horizontal ruler',
+          label: t('viewer.menuItems.ruler'),
           role: 'menuitemcheckbox',
           checked: rulerVisible,
           onSelect: () => setRulerVisible((on) => !on),
@@ -4297,7 +4473,7 @@ export function Viewer({
         entries.push({
           kind: 'item',
           key: 'show-annotations',
-          label: 'Show comments & highlights',
+          label: t('viewer.menuItems.showComments'),
           role: 'menuitemcheckbox',
           checked: showAnnotations,
           onSelect: () => {
@@ -4315,7 +4491,7 @@ export function Viewer({
       entries.push({
         kind: 'item',
         key: 'view-inspector',
-        label: 'Document inspector',
+        label: t('viewer.menuItems.inspector'),
         role: 'menuitemcheckbox',
         checked: inspectorOpen,
         hint: 'I',
@@ -4328,7 +4504,7 @@ export function Viewer({
               {
                 kind: 'item' as const,
                 key: 'fit',
-                label: 'Fit to width',
+                label: t('viewer.menuItems.fitWidth'),
                 role: 'menuitemcheckbox' as const,
                 checked: fitToWidth,
                 onSelect: () => setFitToWidth((on) => !on),
@@ -4338,7 +4514,7 @@ export function Viewer({
         {
           kind: 'item',
           key: 'reset-zoom',
-          label: mode === 'reflow' ? 'Reset text size (100%)' : 'Reset zoom (100%)',
+          label: mode === 'reflow' ? t('viewer.menuItems.resetTextSize') : t('viewer.menuItems.resetZoom'),
           hint: '0',
           onSelect: () => {
             setFitToWidth(false);
@@ -4349,8 +4525,8 @@ export function Viewer({
         {
           kind: 'item',
           key: 'display',
-          label: 'Display settings…',
-          onSelect: () => setDisplayMenuOpen(true),
+          label: t('viewer.menuItems.displaySettings'),
+          onSelect: openDisplayMenu,
         },
       );
     } else if (id === 'tools') {
@@ -4360,16 +4536,23 @@ export function Viewer({
             {
               kind: 'item',
               key: 'selection-highlight',
-              label: 'Highlight selection',
+              label: t('viewer.menuItems.highlightSelection'),
               testId: 'highlight-selection',
               onSelect: () => highlightSelection('amber'),
             },
             {
               kind: 'item',
               key: 'selection-note',
-              label: 'Add note to selection',
+              label: t('viewer.menuItems.addNote'),
               testId: 'annotate-selection',
               onSelect: openAnnotationComposer,
+            },
+            {
+              kind: 'item',
+              key: 'selection-copy-md',
+              label: t('viewer.menuItems.copySelectionMarkdown'),
+              testId: 'copy-selection-markdown',
+              onSelect: () => void copySelectionAsMarkdown(),
             },
           );
         }
@@ -4378,14 +4561,14 @@ export function Viewer({
             {
               kind: 'item',
               key: 'selection-copy-quote',
-              label: 'Copy quote',
+              label: t('viewer.menuItems.copyQuote'),
               testId: 'copy-pdf-quote',
               onSelect: () => void handleCopySelection('quote'),
             },
             {
               kind: 'item',
               key: 'selection-copy-lines',
-              label: 'Copy lines',
+              label: t('viewer.menuItems.copyLines'),
               testId: 'copy-pdf-lines',
               onSelect: () => void handleCopySelection('lines'),
             },
@@ -4398,7 +4581,7 @@ export function Viewer({
             entries.push({
               kind: 'item',
               key: 'selection-find',
-              label: 'Find selected text',
+              label: t('viewer.menuItems.findSelected'),
               testId: 'find-selection',
               onSelect: findSelectedPdfText,
             });
@@ -4412,7 +4595,7 @@ export function Viewer({
         entries.push({
           kind: 'item',
           key: 'compare',
-          label: 'Compare documents…',
+          label: t('viewer.menuItems.compare'),
           onSelect: () => setCompareOpen(true),
         });
       }
@@ -4420,7 +4603,7 @@ export function Viewer({
         entries.push({
           kind: 'item',
           key: 'notes',
-          label: 'Comments & notes',
+          label: t('viewer.menuItems.comments'),
           role: 'menuitemcheckbox',
           checked: commentsOpen,
           onSelect: toggleNotesPanel,
@@ -4429,7 +4612,7 @@ export function Viewer({
       entries.push({
         kind: 'item',
         key: 'inspector',
-        label: 'Document inspector',
+        label: t('viewer.menuItems.inspector'),
         role: 'menuitemcheckbox',
         checked: inspectorOpen,
         hint: 'I',
@@ -4439,7 +4622,7 @@ export function Viewer({
       entries.push({
         kind: 'item',
         key: 'shortcuts',
-        label: 'Keyboard shortcuts',
+        label: t('viewer.menuItems.shortcuts'),
         hint: '?',
         onSelect: () => setShortcutsOpen(true),
       });
@@ -4515,10 +4698,10 @@ export function Viewer({
     findQuery.trim() === ''
       ? ''
       : matchCount === 0
-        ? 'No matches'
+        ? t('viewer.find.noMatches')
         : matchIndex < 0
-          ? `${matchCount} ${matchCount === 1 ? 'match' : 'matches'}`
-          : `${matchIndex + 1} of ${matchCount}`;
+          ? t('viewer.find.matches', { count: matchCount })
+          : t('viewer.find.ofTotal', { n: matchIndex + 1, total: matchCount });
 
   return (
     <div className={styles.viewer}>
@@ -4540,7 +4723,7 @@ export function Viewer({
             <button
               type="button"
               className={`${styles.button} ${styles.mobileIconButton}`}
-              aria-label="Open another"
+              aria-label={t('viewer.menuItems.openAnother')}
               onClick={onClose}
             >
               <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -4564,7 +4747,7 @@ export function Viewer({
                 type="button"
                 className={`${styles.button} ${styles.mobileIconButton}`}
                 data-testid="mobile-find-toggle"
-                aria-label="Find in document"
+                aria-label={t('viewer.find.label')}
                 aria-expanded={mobileFindOpen}
                 onClick={() => setMobileFindOpen((open) => !open)}
               >
@@ -4583,7 +4766,7 @@ export function Viewer({
                 ref={outlineButtonRef}
                 type="button"
                 className={`${styles.button} ${styles.mobileIconButton}`}
-                aria-label="Outline"
+                aria-label={t('viewer.toolbar.outline')}
                 aria-pressed={outlineOpen}
                 onClick={() => setOutlineOpen((open) => !open)}
               >
@@ -4602,9 +4785,9 @@ export function Viewer({
                 type="button"
                 className={`${styles.button} ${styles.mobileIconButton}`}
                 data-testid="inspector-trigger"
-                aria-label="Inspector"
+                aria-label={t('viewer.toolbar.inspector')}
                 aria-pressed={inspectorOpen}
-                title={`Inspector — ${integrityLabel}`}
+                title={t('viewer.toolbar.inspectorTitle', { status: integrityLabel })}
                 data-integrity-grade={integrity.grade}
                 onClick={toggleInspectorPanel}
               >
@@ -4625,7 +4808,7 @@ export function Viewer({
                 type="button"
                 className={`${styles.button} ${styles.mobileIconButton}`}
                 data-testid="mobile-more-button"
-                aria-label="More options"
+                aria-label={t('viewer.toolbar.moreOptions')}
                 aria-expanded={mobileMenuOpen}
                 aria-haspopup="dialog"
                 onMouseDown={(event) => {
@@ -4645,13 +4828,13 @@ export function Viewer({
           </div>
 
           {mobileFindOpen && (
-            <div className={styles.mobileFindOverlay} role="search" aria-label="Find in document">
+            <div className={styles.mobileFindOverlay} role="search" aria-label={t('viewer.find.label')}>
               <input
                 ref={findInputRef}
                 type="search"
                 className={styles.mobileFindInput}
-                placeholder="Find…"
-                aria-label="Find in document"
+                placeholder={t('viewer.find.placeholder')}
+                aria-label={t('viewer.find.label')}
                 value={findQuery}
                 onChange={(event) => setFindQuery(event.currentTarget.value)}
                 onKeyDown={handleFindKeyDown}
@@ -4662,8 +4845,8 @@ export function Viewer({
               <button
                 type="button"
                 className={`${styles.button} ${styles.findOptionButton ?? ''}`}
-                aria-label="Match case"
-                title="Match case"
+                aria-label={t('viewer.find.matchCase')}
+                title={t('viewer.find.matchCase')}
                 aria-pressed={findMatchCase}
                 onClick={() => setFindMatchCase((on) => !on)}
               >
@@ -4672,8 +4855,8 @@ export function Viewer({
               <button
                 type="button"
                 className={`${styles.button} ${styles.findOptionButton ?? ''}`}
-                aria-label="Whole word"
-                title="Whole word"
+                aria-label={t('viewer.find.wholeWord')}
+                title={t('viewer.find.wholeWord')}
                 aria-pressed={findWholeWord}
                 onClick={() => setFindWholeWord((on) => !on)}
               >
@@ -4682,7 +4865,7 @@ export function Viewer({
               <button
                 type="button"
                 className={`${styles.button} ${styles.mobileFindNavButton}`}
-                aria-label="Previous match"
+                aria-label={t('viewer.find.previous')}
                 disabled={matchCount === 0}
                 onClick={() => jumpToMatch(-1)}
               >
@@ -4691,7 +4874,7 @@ export function Viewer({
               <button
                 type="button"
                 className={`${styles.button} ${styles.mobileFindNavButton}`}
-                aria-label="Next match"
+                aria-label={t('viewer.find.next')}
                 disabled={matchCount === 0}
                 onClick={() => jumpToMatch(1)}
               >
@@ -4700,7 +4883,7 @@ export function Viewer({
               <button
                 type="button"
                 className={`${styles.button} ${styles.mobileFindNavButton}`}
-                aria-label="Close find"
+                aria-label={t('viewer.find.close')}
                 onClick={() => {
                   setMobileFindOpen(false);
                   requestAnimationFrame(() => {
@@ -4723,51 +4906,12 @@ export function Viewer({
             <div className={styles.toolbarPrimary}>
               <button
                 type="button"
-                className={`${styles.toolbarDocButton} ${
-                  isPresentation
-                    ? styles.toolbarDocButtonAmber
-                    : isPdf
-                      ? styles.toolbarDocButtonRed
-                      : styles.toolbarDocButtonBlue
-                }`}
-                aria-label="Open another"
-                title="Open another document"
+                className={styles.toolbarDocButton}
+                aria-label={t('viewer.menuItems.openAnother')}
+                title={t('viewer.menuItems.openAnotherTitle')}
                 onClick={onClose}
               >
-                <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-                  <path
-                    className={styles.docIconPage}
-                    d="M7.5 3h11.25L26 10.25V26.5a2.5 2.5 0 0 1-2.5 2.5h-16A2.5 2.5 0 0 1 5 26.5v-21A2.5 2.5 0 0 1 7.5 3Z"
-                  />
-                  <path className={styles.docIconFold} d="M18.75 3v5.25a2 2 0 0 0 2 2H26L18.75 3Z" />
-                  {isPresentation ? (
-                    <>
-                      <rect
-                        className={styles.docIconStroke}
-                        x="9.5"
-                        y="14.25"
-                        width="12"
-                        height="7.75"
-                        rx="1.5"
-                        fill="none"
-                        strokeWidth="1.6"
-                      />
-                      <path
-                        className={styles.docIconStroke}
-                        d="M13 25h5"
-                        fill="none"
-                        strokeWidth="1.6"
-                        strokeLinecap="round"
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <rect className={styles.docIconLine} x="9.5" y="15.25" width="12" height="1.6" rx="0.8" />
-                      <rect className={styles.docIconLine} x="9.5" y="19" width="12" height="1.6" rx="0.8" />
-                      <rect className={styles.docIconLine} x="9.5" y="22.75" width="7.75" height="1.6" rx="0.8" />
-                    </>
-                  )}
-                </svg>
+                <FormatIcon format={doc.format} size={28} />
               </button>
 
               <div className={styles.toolbarTitleStack}>
@@ -4776,7 +4920,7 @@ export function Viewer({
                     {title}
                   </h1>
                 </div>
-                <div className={styles.toolbarMenuBar} role="group" aria-label="Document menus">
+                <div className={styles.toolbarMenuBar} role="group" aria-label={t('viewer.menu.menus')}>
                   {DOCUMENT_MENUS.map((menu) => (
                     <button
                       key={menu.id}
@@ -4807,7 +4951,7 @@ export function Viewer({
                       }}
                       onKeyDown={(event) => handleMenuTriggerKeyDown(event, menu.id)}
                     >
-                      {menu.label}
+                      {t(menu.labelKey)}
                     </button>
                   ))}
                 </div>
@@ -4819,10 +4963,10 @@ export function Viewer({
                     type="button"
                     className={`${styles.button} ${styles.compareTrigger}`}
                     data-testid="save-filled-pdf"
-                    title="Download a copy of this PDF with your filled form fields"
+                    title={t('viewer.toolbar.savePdfTitle')}
                     onClick={downloadFilledPdf}
                   >
-                    Save PDF
+                    {t('viewer.toolbar.savePdf')}
                   </button>
                 )}
 
@@ -4833,7 +4977,7 @@ export function Viewer({
                     aria-pressed={compareOpen}
                     onClick={() => setCompareOpen((open) => !open)}
                   >
-                    Compare
+                    {t('viewer.toolbar.compare')}
                   </button>
                 )}
 
@@ -4844,8 +4988,8 @@ export function Viewer({
                     className={styles.notesTrigger}
                     data-testid="notes-trigger"
                     aria-pressed={commentsOpen}
-                    aria-label={totalNotesCount > 0 ? `Comments (${totalNotesCount})` : 'Comments'}
-                    title={totalNotesCount > 0 ? `Comments (${totalNotesCount})` : 'Comments'}
+                    aria-label={totalNotesCount > 0 ? t('viewer.comments.withCount', { n: totalNotesCount }) : t('viewer.toolbar.comments')}
+                    title={totalNotesCount > 0 ? t('viewer.comments.withCount', { n: totalNotesCount }) : t('viewer.toolbar.comments')}
                     onMouseDown={(event) => {
                       if (selectionStats !== null) {
                         event.preventDefault();
@@ -4881,10 +5025,10 @@ export function Viewer({
                   aria-expanded={displayMenuOpen}
                   aria-haspopup="dialog"
                   aria-controls={displayMenuOpen ? 'display-popover' : undefined}
-                  title="Display, theme, high contrast, and dyslexia settings"
-                  onClick={() => setDisplayMenuOpen((open) => !open)}
+                  title={t('viewer.display.triggerTitle')}
+                  onClick={toggleDisplayMenu}
                 >
-                  Display
+                  {t('viewer.toolbar.display')}
                   {(highContrast || dyslexiaMode) && (
                     <span className={styles.displayDot} aria-hidden="true" />
                   )}
@@ -4896,14 +5040,14 @@ export function Viewer({
 
         <div className={styles.toolbarSecondary}>
           {!isPresentation && (
-            <div className={styles.segmentedControl ?? ''} role="group" aria-label="Layout">
+            <div className={styles.segmentedControl ?? ''} role="group" aria-label={t('viewer.toolbar.layout')}>
               <button
                 type="button"
                 className={styles.button}
                 aria-pressed={mode !== 'reflow'}
                 onClick={() => selectRenderMode(pagesMode)}
               >
-                Pages
+                {t('viewer.toolbar.pages')}
               </button>
               <button
                 type="button"
@@ -4911,20 +5055,20 @@ export function Viewer({
                 aria-pressed={mode === 'reflow'}
                 onClick={() => selectRenderMode('reflow')}
               >
-                Reader
+                {t('viewer.toolbar.reader')}
               </button>
             </div>
           )}
 
           {isPresentation && (
-            <div className={styles.segmentedControl ?? ''} role="group" aria-label="Slide view">
+            <div className={styles.segmentedControl ?? ''} role="group" aria-label={t('viewer.toolbar.slideView')}>
               <button
                 type="button"
                 className={styles.button}
                 aria-pressed={slideView === 'scroll'}
                 onClick={() => setSlideView('scroll')}
               >
-                Scroll
+                {t('viewer.toolbar.scroll')}
               </button>
               <button
                 type="button"
@@ -4935,7 +5079,7 @@ export function Viewer({
                   workspaceRef.current?.scrollTo({ top: 0, behavior: 'auto' });
                 }}
               >
-                Single Slide
+                {t('viewer.toolbar.singleSlide')}
               </button>
               <button
                 ref={presentButtonRef}
@@ -4945,13 +5089,13 @@ export function Viewer({
                 disabled={doc.slides.length === 0}
                 onClick={() => enterPresentation()}
               >
-                Present
+                {t('viewer.toolbar.present')}
               </button>
               {doc.customShows !== undefined && doc.customShows.length > 0 && (
                 <select
                   className={styles.showSelect}
                   data-testid="custom-show-select"
-                  aria-label="Slide show"
+                  aria-label={t('viewer.toolbar.slideShow')}
                   value={customShowName ?? ''}
                   onChange={(event) => {
                     const name = event.target.value === '' ? null : event.target.value;
@@ -4962,7 +5106,7 @@ export function Viewer({
                     }
                   }}
                 >
-                  <option value="">All slides</option>
+                  <option value="">{t('viewer.toolbar.allSlides')}</option>
                   {doc.customShows.map((show) => (
                     <option key={show.name} value={show.name}>
                       {show.name}
@@ -4979,7 +5123,7 @@ export function Viewer({
             type="button"
             className={`${styles.button} ${styles.printTrigger}`}
             data-testid="print-button"
-            title="Print or save as PDF (Ctrl+P)"
+            title={t('viewer.toolbar.printTitle')}
             onClick={() => window.print()}
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -5001,7 +5145,7 @@ export function Viewer({
                 strokeLinejoin="round"
               />
             </svg>
-            Print
+            {t('viewer.toolbar.print')}
           </button>
 
           <button
@@ -5027,16 +5171,16 @@ export function Viewer({
               <path d="M6 2.75v10.5" stroke="currentColor" strokeWidth="1.3" />
               <path d="M3.4 5.5h1.2M3.4 8h1.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
             </svg>
-            Outline
+            {t('viewer.toolbar.outline')}
           </button>
 
           <span className={styles.toolbarDivider ?? ''} aria-hidden="true" />
 
-          <div className={styles.toolbarZoom} role="group" aria-label={mode === 'reflow' ? 'Text size' : 'Zoom'}>
+          <div className={styles.toolbarZoom} role="group" aria-label={mode === 'reflow' ? t('viewer.display.textSize') : t('viewer.toolbar.zoom')}>
             <button
               type="button"
               className={`${styles.button} ${styles.iconButton ?? ''}`}
-              aria-label={mode === 'reflow' ? 'Decrease text size' : 'Zoom out'}
+              aria-label={mode === 'reflow' ? t('viewer.display.decreaseText') : t('viewer.toolbar.zoomOut')}
               disabled={!effectiveFitToWidth && manualZoom <= MIN_ZOOM}
               onClick={() => stepZoom(-1)}
             >
@@ -5047,8 +5191,8 @@ export function Viewer({
               className={`${styles.button} ${styles.zoomReadout}`}
               aria-label={
                 mode === 'reflow'
-                  ? `Reset text size to 100%, currently ${zoom}%`
-                  : `Reset zoom to 100%, currently ${zoom}%`
+                  ? t('viewer.zoom.resetText', { zoom })
+                  : t('viewer.zoom.resetZoom', { zoom })
               }
               onClick={() => {
                 setFitToWidth(false);
@@ -5060,7 +5204,7 @@ export function Viewer({
             <button
               type="button"
               className={`${styles.button} ${styles.iconButton ?? ''}`}
-              aria-label={mode === 'reflow' ? 'Increase text size' : 'Zoom in'}
+              aria-label={mode === 'reflow' ? t('viewer.display.increaseText') : t('viewer.toolbar.zoomIn')}
               disabled={!effectiveFitToWidth && manualZoom >= MAX_ZOOM}
               onClick={() => stepZoom(1)}
             >
@@ -5073,7 +5217,7 @@ export function Viewer({
                 aria-pressed={fitToWidth}
                 onClick={() => setFitToWidth((on) => !on)}
               >
-                Fit
+                {t('viewer.toolbar.fit')}
               </button>
             )}
           </div>
@@ -5097,8 +5241,8 @@ export function Viewer({
               ref={findInputRef}
               type="search"
               className={styles.findInput}
-              placeholder="Find…"
-              aria-label="Find in document"
+              placeholder={t('viewer.find.placeholder')}
+              aria-label={t('viewer.find.label')}
               value={findQuery}
               onChange={(event) => setFindQuery(event.currentTarget.value)}
               onKeyDown={handleFindKeyDown}
@@ -5109,8 +5253,8 @@ export function Viewer({
             <button
               type="button"
               className={`${styles.button} ${styles.findOptionButton ?? ''}`}
-              aria-label="Match case"
-              title="Match case"
+              aria-label={t('viewer.find.matchCase')}
+              title={t('viewer.find.matchCase')}
               aria-pressed={findMatchCase}
               onClick={() => setFindMatchCase((on) => !on)}
             >
@@ -5119,8 +5263,8 @@ export function Viewer({
             <button
               type="button"
               className={`${styles.button} ${styles.findOptionButton ?? ''}`}
-              aria-label="Whole word"
-              title="Whole word"
+              aria-label={t('viewer.find.wholeWord')}
+              title={t('viewer.find.wholeWord')}
               aria-pressed={findWholeWord}
               onClick={() => setFindWholeWord((on) => !on)}
             >
@@ -5129,7 +5273,7 @@ export function Viewer({
             <button
               type="button"
               className={`${styles.button} ${styles.iconButton ?? ''}`}
-              aria-label="Previous match"
+              aria-label={t('viewer.find.previous')}
               disabled={matchCount === 0}
               onClick={() => jumpToMatch(-1)}
             >
@@ -5138,7 +5282,7 @@ export function Viewer({
             <button
               type="button"
               className={`${styles.button} ${styles.iconButton ?? ''}`}
-              aria-label="Next match"
+              aria-label={t('viewer.find.next')}
               disabled={matchCount === 0}
               onClick={() => jumpToMatch(1)}
             >
@@ -5152,7 +5296,7 @@ export function Viewer({
               <div
                 className={`${styles.segmentedControl ?? ''} ${styles.revisionGroup}`}
                 role="group"
-                aria-label="Revision view"
+                aria-label={t('viewer.revision.group')}
               >
                 <button
                   type="button"
@@ -5160,7 +5304,7 @@ export function Viewer({
                   aria-pressed={revisionMode === 'final'}
                   onClick={() => setRevisionMode('final')}
                 >
-                  Final
+                  {t('viewer.revision.final')}
                 </button>
                 <button
                   type="button"
@@ -5170,7 +5314,7 @@ export function Viewer({
                     setRevisionMode((current) => (current === 'all-markup' ? 'final' : 'all-markup'))
                   }
                 >
-                  Markup
+                  {t('viewer.revision.markup')}
                 </button>
                 <button
                   type="button"
@@ -5178,7 +5322,7 @@ export function Viewer({
                   aria-pressed={revisionMode === 'original'}
                   onClick={() => setRevisionMode('original')}
                 >
-                  Original
+                  {t('viewer.revision.original')}
                 </button>
               </div>
             </>
@@ -5187,8 +5331,8 @@ export function Viewer({
           <button
             type="button"
             className={styles.headerToggle}
-            aria-label={headerCollapsed ? 'Show header' : 'Hide header'}
-            title={headerCollapsed ? 'Show header' : 'Collapse header'}
+            aria-label={headerCollapsed ? t('viewer.toolbar.showHeader') : t('viewer.toolbar.hideHeader')}
+            title={headerCollapsed ? t('viewer.toolbar.showHeader') : t('viewer.toolbar.collapseHeader')}
             aria-expanded={!headerCollapsed}
             onClick={() => setHeaderCollapsed((collapsed) => !collapsed)}
           >
@@ -5212,7 +5356,7 @@ export function Viewer({
           id="document-menu-popover"
           className={`${styles.documentMenu} no-print`}
           role="menu"
-          aria-label={DOCUMENT_MENUS.find((menu) => menu.id === openMenu.id)?.label ?? 'Menu'}
+          aria-label={t(DOCUMENT_MENUS.find((menu) => menu.id === openMenu.id)?.labelKey ?? 'viewer.menu.label')}
           style={{ top: openMenu.top, left: openMenu.left }}
           onKeyDown={handleMenuPopoverKeyDown}
         >
@@ -5266,7 +5410,7 @@ export function Viewer({
             className={`${styles.mobileSheet} no-print`}
             role="dialog"
             aria-modal="true"
-            aria-label="Document options"
+            aria-label={t('viewer.mobile.options')}
             data-testid="mobile-more-sheet"
             tabIndex={-1}
             onKeyDown={(event) => trapFocusKeyDown(mobileSheetRef.current, event)}
@@ -5275,11 +5419,11 @@ export function Viewer({
 
             {!isPresentation && (
               <section className={styles.mobileSheetSection}>
-                <span className={styles.mobileSheetLabel}>Layout</span>
+                <span className={styles.mobileSheetLabel}>{t('viewer.toolbar.layout')}</span>
                 <div
                   className={`${styles.segmentedControl ?? ''} ${styles.mobileSheetSegmented}`}
                   role="group"
-                  aria-label="Layout"
+                  aria-label={t('viewer.toolbar.layout')}
                 >
                   <button
                     type="button"
@@ -5290,7 +5434,7 @@ export function Viewer({
                       setMobileMenuOpen(false);
                     }}
                   >
-                    Pages
+                    {t('viewer.toolbar.pages')}
                   </button>
                   <button
                     type="button"
@@ -5301,7 +5445,7 @@ export function Viewer({
                       setMobileMenuOpen(false);
                     }}
                   >
-                    Reader
+                    {t('viewer.toolbar.reader')}
                   </button>
                 </div>
               </section>
@@ -5310,17 +5454,17 @@ export function Viewer({
             {!isPresentation && (
               <section className={styles.mobileSheetSection} data-testid="mobile-text-size">
                 <span className={styles.mobileSheetLabel}>
-                  {mode === 'reflow' ? 'Text size' : 'Zoom'}
+                  {mode === 'reflow' ? t('viewer.display.textSize') : t('viewer.toolbar.zoom')}
                 </span>
                 <div
                   className={styles.mobileSheetStepper}
                   role="group"
-                  aria-label={mode === 'reflow' ? 'Text size' : 'Zoom'}
+                  aria-label={mode === 'reflow' ? t('viewer.display.textSize') : t('viewer.toolbar.zoom')}
                 >
                   <button
                     type="button"
                     className={styles.button}
-                    aria-label={mode === 'reflow' ? 'Decrease text size' : 'Zoom out'}
+                    aria-label={mode === 'reflow' ? t('viewer.display.decreaseText') : t('viewer.toolbar.zoomOut')}
                     disabled={!fitToWidth && manualZoom <= MIN_ZOOM}
                     onClick={() => stepZoom(-1)}
                   >
@@ -5338,8 +5482,8 @@ export function Viewer({
                     data-testid="mobile-zoom-readout"
                     aria-label={
                       mode === 'reflow'
-                        ? `Reset text size to 100%, currently ${zoom}%`
-                        : `Toggle fit to width, currently ${zoom}%`
+                        ? t('viewer.zoom.resetText', { zoom })
+                        : t('viewer.zoom.toggleFit', { zoom })
                     }
                     onClick={() => {
                       if (mode === 'reflow') {
@@ -5355,7 +5499,7 @@ export function Viewer({
                   <button
                     type="button"
                     className={styles.button}
-                    aria-label={mode === 'reflow' ? 'Increase text size' : 'Zoom in'}
+                    aria-label={mode === 'reflow' ? t('viewer.display.increaseText') : t('viewer.toolbar.zoomIn')}
                     disabled={!fitToWidth && manualZoom >= MAX_ZOOM}
                     onClick={() => stepZoom(1)}
                   >
@@ -5374,7 +5518,7 @@ export function Viewer({
                       aria-pressed={fitToWidth}
                       onClick={() => setFitToWidth((on) => !on)}
                     >
-                      Fit
+                      {t('viewer.toolbar.fit')}
                     </button>
                   )}
                 </div>
@@ -5383,11 +5527,11 @@ export function Viewer({
 
             {isPresentation && (
               <section className={styles.mobileSheetSection}>
-                <span className={styles.mobileSheetLabel}>Slide view</span>
+                <span className={styles.mobileSheetLabel}>{t('viewer.toolbar.slideView')}</span>
                 <div
                   className={`${styles.segmentedControl ?? ''} ${styles.mobileSheetSegmented}`}
                   role="group"
-                  aria-label="Slide view"
+                  aria-label={t('viewer.toolbar.slideView')}
                 >
                   <button
                     type="button"
@@ -5398,7 +5542,7 @@ export function Viewer({
                       setMobileMenuOpen(false);
                     }}
                   >
-                    Scroll
+                    {t('viewer.toolbar.scroll')}
                   </button>
                   <button
                     type="button"
@@ -5410,7 +5554,7 @@ export function Viewer({
                       setMobileMenuOpen(false);
                     }}
                   >
-                    Single Slide
+                    {t('viewer.toolbar.singleSlide')}
                   </button>
                   <button
                     ref={presentButtonRef}
@@ -5423,14 +5567,14 @@ export function Viewer({
                       enterPresentation();
                     }}
                   >
-                    Present
+                    {t('viewer.toolbar.present')}
                   </button>
                 </div>
                 {doc.customShows !== undefined && doc.customShows.length > 0 && (
                   <select
                     className={styles.showSelect}
                     data-testid="custom-show-select"
-                    aria-label="Slide show"
+                    aria-label={t('viewer.toolbar.slideShow')}
                     value={customShowName ?? ''}
                     onChange={(event) => {
                       const name = event.target.value === '' ? null : event.target.value;
@@ -5442,7 +5586,7 @@ export function Viewer({
                       setMobileMenuOpen(false);
                     }}
                   >
-                    <option value="">All slides</option>
+                    <option value="">{t('viewer.toolbar.allSlides')}</option>
                     {doc.customShows.map((show) => (
                       <option key={show.name} value={show.name}>
                         {show.name}
@@ -5455,11 +5599,11 @@ export function Viewer({
 
             {flowDoc !== null && docHasMarkup && (
               <section className={styles.mobileSheetSection}>
-                <span className={styles.mobileSheetLabel}>Revision view</span>
+                <span className={styles.mobileSheetLabel}>{t('viewer.revision.group')}</span>
                 <div
                   className={`${styles.segmentedControl ?? ''} ${styles.mobileSheetSegmented}`}
                   role="group"
-                  aria-label="Revision view"
+                  aria-label={t('viewer.revision.group')}
                 >
                   <button
                     type="button"
@@ -5470,7 +5614,7 @@ export function Viewer({
                       setMobileMenuOpen(false);
                     }}
                   >
-                    Final
+                    {t('viewer.revision.final')}
                   </button>
                   <button
                     type="button"
@@ -5483,7 +5627,7 @@ export function Viewer({
                       setMobileMenuOpen(false);
                     }}
                   >
-                    Markup
+                    {t('viewer.revision.markup')}
                   </button>
                   <button
                     type="button"
@@ -5494,7 +5638,7 @@ export function Viewer({
                       setMobileMenuOpen(false);
                     }}
                   >
-                    Original
+                    {t('viewer.revision.original')}
                   </button>
                 </div>
               </section>
@@ -5513,7 +5657,7 @@ export function Viewer({
                       setMobileMenuOpen(false);
                     }}
                   >
-                    <span className={styles.mobileSheetActionLabel}>Highlight selection</span>
+                    <span className={styles.mobileSheetActionLabel}>{t('viewer.menuItems.highlightSelection')}</span>
                   </button>
                   <button
                     type="button"
@@ -5525,7 +5669,7 @@ export function Viewer({
                       openAnnotationComposer();
                     }}
                   >
-                    <span className={styles.mobileSheetActionLabel}>Add note to selection</span>
+                    <span className={styles.mobileSheetActionLabel}>{t('viewer.menuItems.addNote')}</span>
                   </button>
                 </>
               )}
@@ -5540,7 +5684,7 @@ export function Viewer({
                 }}
               >
                 <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true" className={styles.mobileSheetActionIcon}><circle cx="10" cy="10" r="6.5" stroke="currentColor" strokeWidth="1.6" /><path d="M10 3.5v13a6.5 6.5 0 0 1 0-13Z" fill="currentColor" /></svg>
-                <span className={styles.mobileSheetActionLabel}>Display &amp; Theme</span>
+                <span className={styles.mobileSheetActionLabel}>{t('viewer.mobile.displayTheme')}</span>
                 {(highContrast || dyslexiaMode) && (
                   <span className={styles.displayDot} aria-hidden="true" />
                 )}
@@ -5556,7 +5700,7 @@ export function Viewer({
                 }}
               >
                 <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true" className={styles.mobileSheetActionIcon}><path d="M6 7V3.5h8V7M6 14H4.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H14M6 11.5h8v5H6z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" /></svg>
-                <span className={styles.mobileSheetActionLabel}>Print / Save PDF</span>
+                <span className={styles.mobileSheetActionLabel}>{t('viewer.mobile.printSavePdf')}</span>
               </button>
 
               {supportsNotesPanel && (
@@ -5570,7 +5714,7 @@ export function Viewer({
                 >
                   <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true" className={styles.mobileSheetActionIcon}><path d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9.5L6 16.5v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /><path d="M6.5 7.75h7M6.5 10.25h4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
                   <span className={styles.mobileSheetActionLabel}>
-                    {totalNotesCount > 0 ? `Comments (${totalNotesCount})` : 'Comments'}
+                    {totalNotesCount > 0 ? t('viewer.comments.withCount', { n: totalNotesCount }) : t('viewer.toolbar.comments')}
                   </span>
                 </button>
               )}
@@ -5585,7 +5729,7 @@ export function Viewer({
                   }}
                 >
                   <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true" className={styles.mobileSheetActionIcon}><path d="M7.5 3.5h-3v13h3M12.5 3.5h3v13h-3M10 2.5v15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                  <span className={styles.mobileSheetActionLabel}>Compare versions</span>
+                  <span className={styles.mobileSheetActionLabel}>{t('viewer.mobile.compareVersions')}</span>
                 </button>
               )}
             </div>
@@ -5600,32 +5744,38 @@ export function Viewer({
           className={`${styles.displayPopover} no-print`}
           data-testid="display-popover"
           role="dialog"
-          aria-label="Display settings"
+          aria-label={t('viewer.display.dialog')}
           tabIndex={-1}
           onKeyDown={(event) => trapFocusKeyDown(displayPopoverRef.current, event)}
           style={isMobile ? undefined : { top: displayMenuPlacement.top, right: displayMenuPlacement.right }}
         >
           <section className={styles.displaySection} aria-labelledby="display-theme-heading">
             <h2 id="display-theme-heading" className={styles.displayHeading}>
-              Theme
+              {t('viewer.display.theme')}
             </h2>
             <ThemeSegmented themePreference={themePreference} onChange={setThemePreference} />
             {themePreference === 'system' && (
               <p className={styles.displayNote}>
-                Following OS ({systemDark ? 'Dark' : 'Light'})
+                {t('viewer.display.followingOs', { mode: systemDark ? t('viewer.display.dark') : t('viewer.display.light') })}
               </p>
             )}
           </section>
+          <section className={styles.displaySection} aria-labelledby="display-language-heading">
+            <h2 id="display-language-heading" className={styles.displayHeading}>
+              {t('viewer.display.language')}
+            </h2>
+            <LanguageSelector />
+          </section>
           <section className={styles.displaySection} aria-labelledby="display-textsize-heading">
             <h2 id="display-textsize-heading" className={styles.displayHeading}>
-              Text size
+              {t('viewer.display.textSize')}
             </h2>
-            <div className={styles.displayStepper} role="group" aria-label="Text size">
+            <div className={styles.displayStepper} role="group" aria-label={t('viewer.display.textSize')}>
               <button
                 type="button"
                 className={styles.button}
                 data-testid="display-text-decrease"
-                aria-label="Decrease text size"
+                aria-label={t('viewer.display.decreaseText')}
                 disabled={!effectiveFitToWidth && manualZoom <= MIN_ZOOM}
                 onClick={() => stepZoom(-1)}
               >
@@ -5635,7 +5785,7 @@ export function Viewer({
                 type="button"
                 className={`${styles.button} ${styles.displayStepperReadout}`}
                 data-testid="display-text-readout"
-                aria-label={`Reset text size to 100%, currently ${zoom}%`}
+                aria-label={t('viewer.zoom.resetText', { zoom })}
                 onClick={() => {
                   setFitToWidth(false);
                   setManualZoom(DEFAULT_ZOOM);
@@ -5647,7 +5797,7 @@ export function Viewer({
                 type="button"
                 className={styles.button}
                 data-testid="display-text-increase"
-                aria-label="Increase text size"
+                aria-label={t('viewer.display.increaseText')}
                 disabled={!effectiveFitToWidth && manualZoom >= MAX_ZOOM}
                 onClick={() => stepZoom(1)}
               >
@@ -5657,7 +5807,7 @@ export function Viewer({
           </section>
           <section className={styles.displaySection} aria-labelledby="display-contrast-heading">
             <h2 id="display-contrast-heading" className={styles.displayHeading}>
-              Contrast
+              {t('viewer.display.contrast')}
             </h2>
             <button
               type="button"
@@ -5666,12 +5816,12 @@ export function Viewer({
               aria-pressed={highContrast}
               onClick={toggleHighContrast}
             >
-              High Contrast
+              {t('viewer.display.highContrast')}
             </button>
             <p className={styles.displayNote}>
               {contrastPreference === 'system' && systemHighContrast
-                ? 'Following OS high contrast'
-                : 'Works in both Light and Dark modes'}
+                ? t('viewer.display.highContrastFollowing')
+                : t('viewer.display.worksInBoth')}
               {contrastPreference !== 'system' && (
                 <>
                   {' · '}
@@ -5680,7 +5830,7 @@ export function Viewer({
                     className={styles.displayLink}
                     onClick={() => setContrastPreference('system')}
                   >
-                    Reset to OS
+                    {t('viewer.display.resetToOs')}
                   </button>
                 </>
               )}
@@ -5688,7 +5838,7 @@ export function Viewer({
           </section>
           <section className={styles.displaySection} aria-labelledby="display-reading-heading">
             <h2 id="display-reading-heading" className={styles.displayHeading}>
-              Reading
+              {t('viewer.display.reading')}
             </h2>
             <button
               type="button"
@@ -5697,9 +5847,9 @@ export function Viewer({
               aria-pressed={dyslexiaMode}
               onClick={toggleDyslexiaMode}
             >
-              Dyslexia mode
+              {t('viewer.display.dyslexia')}
             </button>
-            <p className={styles.displayNote}>OpenDyslexic font · wider spacing · left-aligned</p>
+            <p className={styles.displayNote}>{t('viewer.display.dyslexiaNote')}</p>
             {!isPresentation && (
               <>
                 <button
@@ -5709,9 +5859,9 @@ export function Viewer({
                   aria-pressed={rulerVisible}
                   onClick={() => setRulerVisible((on) => !on)}
                 >
-                  Show page ruler
+                  {t('viewer.display.showRuler')}
                 </button>
-                <p className={styles.displayNote}>Ruler above page-based documents</p>
+                <p className={styles.displayNote}>{t('viewer.display.rulerNote')}</p>
               </>
             )}
             {(flowDoc !== null || isPdf) && mode === 'reflow' && (
@@ -5723,15 +5873,15 @@ export function Viewer({
                   aria-pressed={focusedWidth}
                   onClick={() => setFocusedWidth((on) => !on)}
                 >
-                  Focused width
+                  {t('viewer.display.focusedWidth')}
                 </button>
-                <p className={styles.displayNote}>Narrow ~68ch column in Reader view</p>
+                <p className={styles.displayNote}>{t('viewer.display.readerNote')}</p>
               </>
             )}
           </section>
           <section className={styles.displaySection} aria-labelledby="display-shortcuts-heading">
             <h2 id="display-shortcuts-heading" className={styles.displayHeading}>
-              Help
+              {t('viewer.menu.help')}
             </h2>
             <button
               type="button"
@@ -5742,7 +5892,7 @@ export function Viewer({
                 setShortcutsOpen(true);
               }}
             >
-              <span>Keyboard shortcuts</span>
+              <span>{t('viewer.menuItems.shortcuts')}</span>
               <kbd className={styles.shortcutsKeyBadge}>?</kbd>
             </button>
           </section>
@@ -5751,13 +5901,13 @@ export function Viewer({
 
       <div className={styles.body}>
         {outlineOpen && (
-          <aside className={`${styles.sidebar} no-print`} aria-label="Document outline">
+          <aside className={`${styles.sidebar} no-print`} aria-label={t('viewer.menuItems.outline')}>
             <div className={`${styles.panelHeader} ${styles.sidebarHeader}`}>
               <button
                 type="button"
                 className={`${styles.button} ${styles.iconButton} ${styles.sidebarCollapseBtn}`}
-                aria-label="Hide outline"
-                title="Hide outline"
+                aria-label={t('viewer.outline.hide')}
+                title={t('viewer.outline.hide')}
                 onClick={() => {
                   autoCollapsedOutlineRef.current = false;
                   setOutlineOpen(false);
@@ -5777,16 +5927,16 @@ export function Viewer({
                 </svg>
               </button>
               <h2 className={styles.panelTitle}>
-                {isPresentation ? `Slides (${doc.slides.length})` : 'Document outline'}
+                {isPresentation ? t('viewer.outline.slidesCount', { n: doc.slides.length }) : t('viewer.menuItems.outline')}
               </h2>
             </div>
             {isPresentation ? (
               doc.slides.length === 0 ? (
-                <p className={styles.muted}>This presentation has no slides.</p>
+                <p className={styles.muted}>{t('viewer.outline.noSlides')}</p>
               ) : (
                 <ul className={styles.outlineList}>
                   {doc.slides.map((slide) => {
-                    const slideLabel = `${slide.index + 1}. ${slide.title?.trim() || `Slide ${slide.index + 1}`}`;
+                    const slideLabel = t('viewer.outline.slideLine', { n: slide.index + 1, title: slide.title?.trim() || t('viewer.outline.slideNumber', { n: slide.index + 1 }) });
                     return (
                       <li key={slide.index}>
                         <button
@@ -5805,7 +5955,7 @@ export function Viewer({
               )
             ) : outline.length === 0 ? (
               <p className={styles.muted}>
-                {isPdf ? 'This document has no bookmarks or headings.' : 'This document has no headings.'}
+                {isPdf ? t('viewer.outline.noBookmarks') : t('viewer.outline.noHeadings')}
               </p>
             ) : (
               <ul className={styles.outlineList}>
@@ -5835,8 +5985,8 @@ export function Viewer({
             <button
               type="button"
               className={`${styles.outlineReopenButton} no-print`}
-              aria-label="Show outline"
-              title="Show document outline"
+              aria-label={t('viewer.outline.show')}
+              title={t('viewer.outline.showTitle')}
               onClick={() => {
                 autoCollapsedOutlineRef.current = false;
                 setOutlineOpen(true);
@@ -5860,7 +6010,7 @@ export function Viewer({
             id="odv-document-workspace"
             ref={workspaceRef}
             className={styles.workspace}
-            aria-label="Document"
+            aria-label={t('viewer.document.label')}
             tabIndex={0}
             data-fit-width={effectiveFitToWidth ? 'true' : undefined}
             data-render-mode={mode}
@@ -5881,7 +6031,7 @@ export function Viewer({
             <div
               className={`${styles.slideControls} no-print`}
               role="group"
-              aria-label="Slide navigation"
+              aria-label={t('viewer.toolbar.slideNavigation')}
             >
               <button
                 type="button"
@@ -5892,7 +6042,7 @@ export function Viewer({
                 <span aria-hidden="true">← </span>Previous
               </button>
               <span className={styles.slideCounter} aria-live="polite">
-                Slide {sequencePos + 1} of {sequence.length}
+                {t('viewer.present.slideOf', { current: sequencePos + 1, total: sequence.length })}
               </span>
               <button
                 type="button"
@@ -5922,28 +6072,30 @@ export function Viewer({
           </div>
           <span className="visually-hidden" role="status" aria-live="polite">
             {selectionCopyState === 'copied'
-              ? 'Copied to clipboard'
+              ? t('viewer.common.copiedToClipboard')
               : selectionCopyState === 'failed'
-                ? 'Copy failed'
+                ? t('viewer.copy.failed')
                 : ''}
           </span>
           {!isMobile && marginSelectionPos !== null && (
             <div
               className={`${styles.marginSelectionPill} no-print`}
               role="toolbar"
-              aria-label="Selection actions"
+              aria-label={t('viewer.selection.actions')}
               data-testid="margin-selection-pill"
               style={{ top: marginSelectionPos.top, left: marginSelectionPos.left }}
             >
               {reactionPickerOpen ? (
-                <div className={styles.marginReactionTray} role="group" aria-label="Choose a reaction">
-                  {QUICK_REACTIONS.map((emoji) => (
+                <div className={styles.marginReactionTray} role="group" aria-label={t('viewer.comments.chooseReaction')}>
+                  {QUICK_REACTIONS.map((emoji, index) => (
                     <button
                       key={emoji}
                       type="button"
                       className={styles.marginReactionOption}
-                      aria-label={`React with ${emoji}`}
-                      title={`React with ${emoji}`}
+                      aria-label={t('viewer.comments.reactWith', { emoji })}
+                      title={t('viewer.comments.reactWith', { emoji })}
+                      /* Opening the tray removes the trigger, so keyboard focus moves to the first reaction. */
+                      autoFocus={index === 0}
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => reactToSelection(emoji)}
                     >
@@ -5957,8 +6109,8 @@ export function Viewer({
                     type="button"
                     className={styles.marginIconButton}
                     data-testid="margin-add-note"
-                    aria-label="Add note"
-                    title="Add note"
+                    aria-label={t('viewer.comments.addNote')}
+                    title={t('viewer.comments.addNote')}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={openAnnotationComposer}
                   >
@@ -5978,12 +6130,12 @@ export function Viewer({
                     </svg>
                   </button>
                   <button
+                    ref={addReactionButtonRef}
                     type="button"
                     className={styles.marginIconButton}
                     data-testid="margin-add-reaction"
-                    aria-label="Add emoji reaction"
-                    title="Add emoji reaction"
-                    aria-expanded={reactionPickerOpen}
+                    aria-label={t('viewer.comments.addReaction')}
+                    title={t('viewer.comments.addReaction')}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => setReactionPickerOpen(true)}
                   >
@@ -6023,7 +6175,7 @@ export function Viewer({
                 data-testid="margin-reaction-pill"
                 data-reaction={pill.emoji}
                 aria-label={pill.label}
-                title={pill.hasNote ? 'Open comment' : 'Click to remove reaction'}
+                title={pill.hasNote ? t('viewer.comments.openCommentTitle') : t('viewer.comments.clickRemoveReaction')}
                 style={{ top: pill.top, left: pill.left }}
                 onClick={() => activateReactionPill(pill)}
               >
@@ -6042,7 +6194,7 @@ export function Viewer({
                 type="button"
                 className={`${styles.marginNoteCard} no-print`}
                 data-testid="margin-note-card"
-                aria-label={`Note: ${item.note}`}
+                aria-label={t('viewer.comments.noteLabel', { note: item.note })}
                 style={{ top: item.top, left: item.left }}
                 onClick={(event) => openMarginAnnotationCard(item.id, event.currentTarget)}
               >
@@ -6052,7 +6204,7 @@ export function Viewer({
                     data-annotation-color={item.color}
                     aria-hidden="true"
                   />
-                  <span className={styles.marginNoteMeta}>Note</span>
+                  <span className={styles.marginNoteMeta}>{t('viewer.comments.note')}</span>
                 </span>
                 <span className={styles.marginNoteBody}>{item.note}</span>
               </button>
@@ -6063,12 +6215,12 @@ export function Viewer({
         {commentsOpen && supportsNotesPanel && (
           <aside
             className={`${styles.inspector} ${styles.commentsPanel ?? ''} no-print`}
-            aria-label="Comments"
+            aria-label={t('viewer.toolbar.comments')}
             data-testid="comments-panel"
           >
             <div className={styles.panelHeader}>
               <h2 className={styles.panelTitle}>
-                Comments
+                {t('viewer.toolbar.comments')}
                 {totalNotesCount > 0 && <span className={styles.panelCount}> ({totalNotesCount})</span>}
               </h2>
               <div className={styles.panelActions}>
@@ -6078,10 +6230,10 @@ export function Viewer({
                   data-testid="toggle-annotations-visibility"
                   title={
                     showAnnotations
-                      ? 'Hide highlights and reactions in the document'
-                      : 'Show highlights and reactions in the document'
+                      ? t('viewer.comments.hideHighlightsTitle')
+                      : t('viewer.comments.showHighlightsTitle')
                   }
-                  aria-label={showAnnotations ? 'Hide highlights in document' : 'Show highlights in document'}
+                  aria-label={showAnnotations ? t('viewer.comments.hideHighlights') : t('viewer.comments.showHighlights')}
                   onClick={() => {
                     setShowAnnotations((on) => {
                       const next = !on;
@@ -6092,12 +6244,12 @@ export function Viewer({
                     });
                   }}
                 >
-                  {showAnnotations ? 'Hide' : 'Show'}
+                  {showAnnotations ? t('viewer.comments.hide') : t('viewer.comments.show')}
                 </button>
                 <button
                   type="button"
                   className={`${styles.button} ${styles.iconButton ?? ''} ${styles.panelCloseButton ?? ''}`}
-                  aria-label="Close comments"
+                  aria-label={t('viewer.comments.close')}
                   onClick={() => {
                     setCommentsOpen(false);
                     requestAnimationFrame(() => {
@@ -6113,8 +6265,9 @@ export function Viewer({
               {draftAnchor !== null && (
                 <form
                   className={styles.annComposer}
+                  data-annotation-color={draftColor}
                   data-testid="annotation-composer"
-                  aria-label="New annotation"
+                  aria-label={t('viewer.comments.newAnnotation')}
                   onSubmit={(event: FormEvent<HTMLFormElement>) => {
                     event.preventDefault();
                     saveDraftAnnotation();
@@ -6127,9 +6280,9 @@ export function Viewer({
                     ref={composerTextareaRef}
                     className={styles.annTextarea}
                     data-testid="annotation-note-input"
-                    aria-label="Annotation note"
-                    placeholder="Write a comment…"
-                    rows={2}
+                    aria-label={t('viewer.comments.annotationNote')}
+                    placeholder={t('viewer.comments.placeholder')}
+                    rows={3}
                     value={draftNote}
                     onChange={(event) => setDraftNote(event.target.value)}
                     onKeyDown={(event) => handleNoteKeyDown(event, saveDraftAnnotation, closeComposer)}
@@ -6142,14 +6295,14 @@ export function Viewer({
                         className={`${styles.annActionButton} ${styles.annCancelButton}`}
                         onClick={closeComposer}
                       >
-                        Cancel
+                        {t('viewer.common.cancel')}
                       </button>
                       <button
                         type="submit"
                         className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
                         data-testid="save-annotation"
                       >
-                        Save note
+                        {t('viewer.common.save')}
                       </button>
                     </div>
                   </div>
@@ -6163,7 +6316,7 @@ export function Viewer({
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => highlightSelection('amber')}
                   >
-                    Highlight selection
+                    {t('viewer.menuItems.highlightSelection')}
                   </button>
                   <button
                     type="button"
@@ -6171,17 +6324,17 @@ export function Viewer({
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={openAnnotationComposer}
                   >
-                    Add note
+                    {t('viewer.comments.addNote')}
                   </button>
                 </div>
               )}
               {totalNotesCount === 0 && draftAnchor === null && (
                 <p className={styles.muted} data-testid="comments-empty">
-                  No comments yet. Select text to add a comment.
+                  {t('viewer.comments.empty')}
                 </p>
               )}
               {visibleCommentAnnotations.length > 0 && (
-                <ul className={styles.annList} data-testid="annotations-list" aria-label="Highlights and comments">
+                <ul className={styles.annList} data-testid="annotations-list" aria-label={t('viewer.comments.listLabel')}>
                   {visibleCommentAnnotations.map((ann) => (
                     <li
                       key={ann.id}
@@ -6194,7 +6347,8 @@ export function Viewer({
                       {editingAnnotationId === ann.id ? (
                         <form
                           className={styles.annEditForm}
-                          aria-label="Edit annotation"
+                          data-annotation-color={editColor}
+                          aria-label={t('viewer.comments.editAnnotation')}
                           onSubmit={(event: FormEvent<HTMLFormElement>) => {
                             event.preventDefault();
                             saveEditedAnnotation();
@@ -6205,8 +6359,8 @@ export function Viewer({
                           </blockquote>
                           <textarea
                             className={styles.annTextarea}
-                            aria-label="Annotation note"
-                            placeholder="Write a comment…"
+                            aria-label={t('viewer.comments.annotationNote')}
+                            placeholder={t('viewer.comments.placeholder')}
                             rows={2}
                             value={editNote}
                             // eslint-disable-next-line jsx-a11y/no-autofocus
@@ -6226,13 +6380,13 @@ export function Viewer({
                                 className={`${styles.annActionButton} ${styles.annCancelButton}`}
                                 onClick={() => setEditingAnnotationId(null)}
                               >
-                                Cancel
+                                {t('viewer.common.cancel')}
                               </button>
                               <button
                                 type="submit"
                                 className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
                               >
-                                Save
+                                {t('viewer.common.save')}
                               </button>
                             </div>
                           </div>
@@ -6242,7 +6396,7 @@ export function Viewer({
                           <button
                             type="button"
                             className={styles.annQuoteButton}
-                            title="Jump to passage"
+                            title={t('viewer.comments.jumpToPassage')}
                             onClick={() => jumpToAnnotation(ann)}
                           >
                             {truncateNoteLabel(ann.quote, 96)}
@@ -6250,7 +6404,7 @@ export function Viewer({
                           {ann.note !== '' ? (
                             <p className={styles.annNote}>{ann.note}</p>
                           ) : (
-                            <p className={styles.annKind}>Highlight</p>
+                            <p className={styles.annKind}>{t('viewer.comments.highlight')}</p>
                           )}
                           <div className={styles.annCardFooter}>
                             {ann.reaction !== undefined && (
@@ -6262,10 +6416,10 @@ export function Viewer({
                               <button
                                 type="button"
                                 className={styles.annLinkButton}
-                                aria-label="Edit annotation"
+                                aria-label={t('viewer.comments.editAnnotation')}
                                 onClick={() => startEditingAnnotation(ann)}
                               >
-                                Edit
+                                {t('viewer.common.edit')}
                               </button>
                               <span className={styles.annLinkSep} aria-hidden="true">
                                 ·
@@ -6273,10 +6427,10 @@ export function Viewer({
                               <button
                                 type="button"
                                 className={`${styles.annLinkButton} ${styles.annDeleteButton}`}
-                                aria-label="Delete annotation"
+                                aria-label={t('viewer.comments.deleteAnnotation')}
                                 onClick={() => deleteAnnotation(ann.id)}
                               >
-                                Delete
+                                {t('viewer.common.delete')}
                               </button>
                             </div>
                           </div>
@@ -6289,7 +6443,7 @@ export function Viewer({
               {documentComments.length > 0 && (
                 <section aria-labelledby="sidebar-comments-heading">
                   <h3 className={styles.notesGroupTitle} id="sidebar-comments-heading">
-                    Document comments
+                    {t('viewer.comments.documentComments')}
                   </h3>
                   <ul className={`${styles.notesList} ${styles.commentList}`}>
                     {documentComments.map((entry) => renderCommentThread(entry, 0, new Set()))}
@@ -6304,16 +6458,16 @@ export function Viewer({
                     type="button"
                     className={styles.footerLink}
                     data-testid="export-annotations"
-                    title="Export highlights and comments as JSON"
+                    title={t('viewer.comments.exportJsonTitle')}
                     onClick={exportAnnotations}
                   >
-                    Export
+                    {t('viewer.comments.export')}
                   </button>
                   <button
                     type="button"
                     className={styles.footerLink}
                     data-testid="copy-annotations-md"
-                    title="Copy highlights and comments as Markdown"
+                    title={t('viewer.comments.exportMarkdownTitle')}
                     onClick={() => void copyAnnotationsMarkdown()}
                   >
                     Markdown
@@ -6323,17 +6477,17 @@ export function Viewer({
               <button
                 type="button"
                 className={styles.footerLink}
-                title="Import highlights and comments from JSON"
+                title={t('viewer.comments.importTitle')}
                 onClick={() => importInputRef.current?.click()}
               >
-                Import
+                {t('viewer.comments.import')}
               </button>
               <input
                 ref={importInputRef}
                 type="file"
                 hidden
                 accept=".json,application/json"
-                aria-label="Import annotations JSON file"
+                aria-label={t('viewer.comments.importLabel')}
                 data-testid="import-annotations-input"
                 onChange={(event) => void importAnnotations(event)}
               />
@@ -6347,13 +6501,13 @@ export function Viewer({
         )}
 
         {inspectorOpen && (
-          <aside className={`${styles.inspector} no-print`} aria-label="Document inspector">
+          <aside className={`${styles.inspector} no-print`} aria-label={t('viewer.toolbar.inspectorPanel')}>
             <div className={styles.panelHeader}>
-              <h2 className={styles.panelTitle}>Inspector</h2>
+              <h2 className={styles.panelTitle}>{t('viewer.toolbar.inspector')}</h2>
               <button
                 type="button"
                 className={`${styles.button} ${styles.iconButton ?? ''}`}
-                aria-label="Hide inspector"
+                aria-label={t('viewer.inspector.hide')}
                 onClick={() => {
                   setInspectorOpen(false);
                   requestAnimationFrame(() => {
@@ -6382,7 +6536,7 @@ export function Viewer({
               <button
                 type="button"
                 className={styles.mobilePageJumpBackdrop}
-                aria-label="Dismiss page picker"
+                aria-label={t('viewer.pagePicker.dismiss')}
                 onClick={closeMobilePageJump}
               />
             )}
@@ -6390,7 +6544,7 @@ export function Viewer({
               <div
                 className={styles.mobilePageJumpPopover}
                 role="dialog"
-                aria-label="Go to page"
+                aria-label={t('viewer.pagePicker.goTo')}
                 data-testid="mobile-page-jump-popover"
               >
                 <form className={styles.mobilePageJumpForm} onSubmit={submitMobilePageJump}>
@@ -6401,23 +6555,23 @@ export function Viewer({
                     min={1}
                     max={mobilePageJumpMax}
                     inputMode="numeric"
-                    aria-label="Page number"
+                    aria-label={t('viewer.pagePicker.number')}
                     value={mobilePageJumpDraft}
                     onChange={(event) => setMobilePageJumpDraft(event.currentTarget.value)}
                   />
                   <button type="submit" className={styles.button}>
-                    Go
+                    {t('viewer.pagePicker.go')}
                   </button>
                 </form>
               </div>
             )}
-            <footer className={`${styles.mobileStatusPill} no-print`} aria-label="Document status">
+            <footer className={`${styles.mobileStatusPill} no-print`} aria-label={t('viewer.status.label')}>
             {mobilePageJumpEnabled ? (
               <button
                 type="button"
                 className={styles.mobilePillPageJump}
                 data-testid="mobile-page-jump"
-                aria-label="Go to page"
+                aria-label={t('viewer.pagePicker.goTo')}
                 aria-expanded={mobilePageJumpOpen}
                 onClick={openMobilePageJump}
               >
@@ -6427,19 +6581,19 @@ export function Viewer({
               <span className={styles.mobilePillPage}>
                 {isPresentation
                   ? doc.slides.length === 0
-                    ? '0 slides'
+                    ? t('viewer.status.noSlides')
                     : `${activeSlideIndex + 1} / ${doc.slides.length}`
                   : pageTelemetry !== null
                     ? `${pageTelemetry.current} / ${pageTelemetry.total}`
-                    : 'Pages'}
+                    : t('viewer.toolbar.pages')}
               </span>
             )}
             <span className={styles.mobilePillDivider} aria-hidden="true" />
-            <div className={styles.mobilePillZoom} role="group" aria-label="Zoom">
+            <div className={styles.mobilePillZoom} role="group" aria-label={t('viewer.toolbar.zoom')}>
               <button
                 type="button"
                 className={`${styles.button} ${styles.iconButton ?? ''}`}
-                aria-label="Zoom out"
+                aria-label={t('viewer.toolbar.zoomOut')}
                 disabled={!fitToWidth && manualZoom <= MIN_ZOOM}
                 onClick={() => {
                   const next =
@@ -6455,7 +6609,7 @@ export function Viewer({
               <button
                 type="button"
                 className={`${styles.button} ${styles.mobilePillZoomReadout}`}
-                aria-label={`Reset zoom to 100%, currently ${zoom}%`}
+                aria-label={t('viewer.zoom.resetZoom', { zoom })}
                 onClick={() => {
                   setFitToWidth(false);
                   setManualZoom(DEFAULT_ZOOM);
@@ -6466,7 +6620,7 @@ export function Viewer({
               <button
                 type="button"
                 className={`${styles.button} ${styles.iconButton ?? ''}`}
-                aria-label="Zoom in"
+                aria-label={t('viewer.toolbar.zoomIn')}
                 disabled={!fitToWidth && manualZoom >= MAX_ZOOM}
                 onClick={() => {
                   const next = ZOOM_STEPS.find((step) => step > zoom) ?? MAX_ZOOM;
@@ -6489,28 +6643,28 @@ export function Viewer({
                 aria-pressed={fitToWidth}
                 onClick={() => setFitToWidth((on) => !on)}
               >
-                Fit
+                {t('viewer.toolbar.fit')}
               </button>
             </div>
           </footer>
           </div>
         )
       ) : (
-      <footer className={`${styles.statusBar} no-print`} aria-label="Document status">
+      <footer className={`${styles.statusBar} no-print`} aria-label={t('viewer.status.label')}>
         <div className={styles.statusBarLeft}>
           <span className={styles.statusFormatBadge}>{doc.format.toUpperCase()}</span>
           {isPresentation ? (
             <span className={styles.statusBarItem}>
               {doc.slides.length === 0
                 ? '0 slides'
-                : `Slide ${activeSlideIndex + 1} / ${doc.slides.length}`}
+                : t('viewer.status.slideCount', { current: activeSlideIndex + 1, total: doc.slides.length })}
             </span>
           ) : pageTelemetry !== null ? (
-            <div className={styles.statusPageNav} role="group" aria-label="Page navigation">
+            <div className={styles.statusPageNav} role="group" aria-label={t('viewer.toolbar.pageNavigation')}>
               <button
                 type="button"
                 className={styles.statusNavButton}
-                aria-label="Previous page"
+                aria-label={t('viewer.toolbar.previousPage')}
                 disabled={pageTelemetry.current <= 1}
                 onClick={() => jumpToDocumentPage(pageTelemetry.current - 1)}
               >
@@ -6522,7 +6676,7 @@ export function Viewer({
               <button
                 type="button"
                 className={styles.statusNavButton}
-                aria-label="Next page"
+                aria-label={t('viewer.toolbar.nextPage')}
                 disabled={pageTelemetry.current >= pageTelemetry.total}
                 onClick={() => jumpToDocumentPage(pageTelemetry.current + 1)}
               >
@@ -6531,7 +6685,7 @@ export function Viewer({
             </div>
           ) : (
             <span className={styles.statusBarItem}>
-              {mode === 'reflow' ? 'Reader view' : 'Pages view'}
+              {mode === 'reflow' ? t('viewer.announce.readerView') : t('viewer.announce.pagesView')}
             </span>
           )}
           <span className={styles.statusDot} aria-hidden="true">
@@ -6556,9 +6710,30 @@ export function Viewer({
           )}
         </div>
         <div className={styles.statusBarRight}>
+          {fontSubstitutions.length > 0 && (
+            <>
+              <button
+                type="button"
+                className={`${styles.statusBarAction} ${styles.statusBarMetaSecondary}`}
+                data-testid="font-substitutions-notice"
+                title={t('viewer.status.fontSubstitutions', { list: fontSubstitutions.map((f) => `${f.requestedName} → ${f.twinName}`).join(' · ') })}
+                onClick={openFontsInInspector}
+              >
+                {fontSubstitutions.length === 1
+                  ? t('viewer.status.fontsSubstituted', { count: 1 })
+                  : t('viewer.status.fontsSubstituted', { count: fontSubstitutions.length })}
+              </button>
+              <span
+                className={`${styles.statusDot} ${styles.statusBarMetaSecondary}`}
+                aria-hidden="true"
+              >
+                ·
+              </span>
+            </>
+          )}
           <span
             className={`${styles.statusLocalBadge} ${styles.statusBarMetaSecondary}`}
-            title="100% client-side — your document never leaves your browser"
+            title={t('viewer.status.localTitle')}
           >
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path
@@ -6575,7 +6750,7 @@ export function Viewer({
                 strokeLinejoin="round"
               />
             </svg>
-            Local only
+            {t('viewer.status.localOnly')}
           </span>
           <span
             className={`${styles.statusDot} ${styles.statusBarMetaSecondary}`}
@@ -6588,19 +6763,19 @@ export function Viewer({
             type="button"
             className={styles.statusBarAction}
             data-testid="inspector-trigger"
-            aria-label={`Inspector — ${integrityLabel}`}
+            aria-label={t('viewer.toolbar.inspectorTitle', { status: integrityLabel })}
             aria-pressed={inspectorOpen}
-            title={`Inspector — ${integrityLabel}`}
+            title={t('viewer.toolbar.inspectorTitle', { status: integrityLabel })}
             data-integrity-grade={integrity.grade}
             onClick={toggleInspectorPanel}
           >
             <span className={styles.statusIntegrityDot} aria-hidden="true" />
             <span>
               {integrity.grade === 'verified'
-                ? 'Verified'
+                ? t('viewer.status.verified')
                 : integrity.grade === 'advisory'
-                  ? 'Advisory'
-                  : 'Degraded'}
+                  ? t('viewer.integrity.advisory')
+                  : t('viewer.integrity.degraded')}
             </span>
           </button>
           <span className={styles.statusDot} aria-hidden="true">
@@ -6609,10 +6784,10 @@ export function Viewer({
           <button
             type="button"
             className={styles.statusBarAction}
-            aria-label="Open keyboard shortcuts"
+            aria-label={t('viewer.shortcuts.open')}
             onClick={() => setShortcutsOpen(true)}
           >
-            <span>Shortcuts</span>
+            <span>{t('viewer.status.shortcuts')}</span>
             <kbd className={styles.statusKbd}>?</kbd>
           </button>
         </div>
@@ -6642,7 +6817,7 @@ export function Viewer({
           ref={popoverRef}
           className={`${styles.notePopover} no-print`}
           role="dialog"
-          aria-label="Note preview"
+          aria-label={t('viewer.xref.preview')}
           data-testid="footnote-popover"
           tabIndex={-1}
           onKeyDown={(event) => trapFocusKeyDown(popoverRef.current, event)}
@@ -6658,7 +6833,7 @@ export function Viewer({
             <button
               type="button"
               className={`${styles.button} ${styles.iconButton ?? ''}`}
-              aria-label="Close footnote"
+              aria-label={t('viewer.notes.close')}
               onClick={() => closeNotePopover(true)}
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -6687,7 +6862,7 @@ export function Viewer({
                 <button
                   type="button"
                   className={`${styles.button} ${styles.buttonSecondary} ${styles.notePopoverNavButton}`}
-                  aria-label="Previous footnote"
+                  aria-label={t('viewer.notes.previous')}
                   disabled={notePopover.prevNoteId === null}
                   onClick={() => stepNotePopover('prev')}
                 >
@@ -6696,7 +6871,7 @@ export function Viewer({
                 <button
                   type="button"
                   className={`${styles.button} ${styles.buttonSecondary} ${styles.notePopoverNavButton}`}
-                  aria-label="Next footnote"
+                  aria-label={t('viewer.notes.next')}
                   disabled={notePopover.nextNoteId === null}
                   onClick={() => stepNotePopover('next')}
                 >
@@ -6708,17 +6883,17 @@ export function Viewer({
               <button
                 type="button"
                 className={`${styles.button} ${styles.buttonSecondary}`}
-                aria-label="Copy footnote"
+                aria-label={t('viewer.notes.copy')}
                 onClick={() => copyNotePopoverText()}
               >
-                {noteCopyState === 'copied' ? 'Copied' : 'Copy'}
+                {noteCopyState === 'copied' ? t('viewer.common.copied') : t('viewer.common.copy')}
               </button>
               <button
                 type="button"
                 className={styles.button}
                 onClick={() => jumpToNote(notePopover.noteId)}
               >
-                Jump to note
+                {t('viewer.notes.jumpToNote')}
               </button>
             </div>
           </div>
@@ -6730,7 +6905,7 @@ export function Viewer({
           ref={annPopoverRef}
           className={`${styles.notePopover} ${styles.annPopover} no-print`}
           role="dialog"
-          aria-label={activeAnnotation.note !== '' ? 'Note' : 'Highlight'}
+          aria-label={activeAnnotation.note !== '' ? t('viewer.comments.note') : t('viewer.comments.highlight')}
           data-testid="annotation-popover"
           tabIndex={-1}
           onKeyDown={(event) => trapFocusKeyDown(annPopoverRef.current, event)}
@@ -6748,7 +6923,7 @@ export function Viewer({
                 data-annotation-color={activeAnnotation.color}
                 aria-hidden="true"
               />
-              {activeAnnotation.note !== '' ? 'Note' : 'Highlight'}
+              {activeAnnotation.note !== '' ? t('viewer.comments.note') : t('viewer.comments.highlight')}
               {activeAnnotation.reaction !== undefined && (
                 <span className={styles.annReactionBadge} aria-label={`Reaction ${activeAnnotation.reaction}`}>
                   {activeAnnotation.reaction}
@@ -6758,7 +6933,7 @@ export function Viewer({
             <button
               type="button"
               className={`${styles.button} ${styles.iconButton ?? ''}`}
-              aria-label="Close highlight"
+              aria-label={t('viewer.comments.closeHighlight')}
               onClick={() => closeAnnotationPopover(true)}
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -6772,8 +6947,8 @@ export function Viewer({
             </blockquote>
             <textarea
               className={styles.annPopoverTextarea}
-              aria-label="Highlight note"
-              placeholder="Comment or note…"
+              aria-label={t('viewer.comments.highlightNote')}
+              placeholder={t('viewer.comments.commentOrNote')}
               rows={2}
               value={annPopNote}
               onChange={(event) => setAnnPopNote(event.target.value)}
@@ -6786,14 +6961,14 @@ export function Viewer({
             />
           </div>
           <div className={styles.annPopoverFooter}>
-            <div className={styles.annSwatches} role="group" aria-label="Highlight color">
+            <div className={styles.annSwatches} role="group" aria-label={t('viewer.annotations.highlightColor')}>
               {ANNOTATION_COLORS.map((c) => (
                 <button
                   key={c.id}
                   type="button"
                   className={styles.annSwatch}
                   data-annotation-color={c.id}
-                  aria-label={c.label}
+                  aria-label={t(ANNOTATION_COLOR_KEYS[c.id])}
                   aria-pressed={activeAnnotation.color === c.id}
                   onClick={() => recolorActiveAnnotation(c.id)}
                 />
@@ -6803,27 +6978,27 @@ export function Viewer({
               <button
                 type="button"
                 className={styles.annActionButton}
-                aria-label="Copy highlighted text"
+                aria-label={t('viewer.comments.copyHighlighted')}
                 onClick={copyActiveAnnotationQuote}
               >
-                {annPopCopyState === 'copied' ? 'Copied' : 'Copy'}
+                {annPopCopyState === 'copied' ? t('viewer.common.copied') : t('viewer.common.copy')}
               </button>
               <button
                 type="button"
                 className={`${styles.annActionButton} ${styles.annDeleteButton}`}
-                aria-label="Delete highlight"
+                aria-label={t('viewer.comments.deleteHighlight')}
                 onClick={deleteActiveAnnotation}
               >
-                Delete
+                {t('viewer.common.delete')}
               </button>
               {annPopNote.trim() !== activeAnnotation.note ? (
                 <button
                   type="button"
                   className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
-                  aria-label="Save note"
+                  aria-label={t('viewer.comments.saveNote')}
                   onClick={saveActiveAnnotationNote}
                 >
-                  Save
+                  {t('viewer.common.save')}
                 </button>
               ) : (
                 <button
@@ -6831,7 +7006,7 @@ export function Viewer({
                   className={`${styles.annActionButton} ${styles.annCancelButton}`}
                   onClick={() => closeAnnotationPopover(true)}
                 >
-                  Done
+                  {t('viewer.common.done')}
                 </button>
               )}
             </div>
@@ -6844,7 +7019,7 @@ export function Viewer({
           ref={mathPopoverRef}
           className={`${styles.notePopover} no-print`}
           role="dialog"
-          aria-label="Equation actions"
+          aria-label={t('viewer.math.actions')}
           data-testid="math-copy-popover"
           tabIndex={-1}
           onKeyDown={(event) => trapFocusKeyDown(mathPopoverRef.current, event)}
@@ -6859,7 +7034,7 @@ export function Viewer({
             <button
               type="button"
               className={`${styles.button} ${styles.iconButton ?? ''}`}
-              aria-label="Close"
+              aria-label={t('viewer.common.close')}
               onClick={() => closeMathPopover(true)}
             >
               ×
@@ -6867,7 +7042,7 @@ export function Viewer({
           </div>
           <div className={styles.mathPopoverActions}>
             <button type="button" className={styles.button} onClick={() => copyMathAction('mathml')}>
-              Copy MathML
+              {t('viewer.math.copyMathML')}
             </button>
             <button
               type="button"
@@ -6875,13 +7050,13 @@ export function Viewer({
               data-testid="equation-copy-latex"
               onClick={() => copyMathAction('latex')}
             >
-              Copy LaTeX
+              {t('viewer.math.copyLatex')}
             </button>
             <button type="button" className={styles.button} onClick={() => copyMathAction('text')}>
-              Copy Plain Text
+              {t('viewer.math.copyPlainText')}
             </button>
             <button type="button" className={styles.button} onClick={() => copyMathAction('link')}>
-              Copy Link
+              {t('viewer.math.copyLink')}
             </button>
           </div>
           <span className={styles.mathPopoverStatus} aria-live="polite">
@@ -6910,12 +7085,12 @@ export function Viewer({
         <div className={styles.shortcutsDialogInner}>
           <header className={styles.shortcutsDialogHeader}>
             <h2 id={shortcutsDialogTitleId} className={styles.shortcutsDialogTitle}>
-              Keyboard shortcuts
+              {t('viewer.menuItems.shortcuts')}
             </h2>
             <button
               type="button"
               className={`${styles.button} ${styles.shortcutsCloseIcon}`}
-              aria-label="Close keyboard shortcuts"
+              aria-label={t('viewer.shortcuts.close')}
               onClick={() => setShortcutsOpen(false)}
             >
               ×
@@ -6925,11 +7100,11 @@ export function Viewer({
           <div className={styles.shortcutsBody}>
             <section className={styles.shortcutsGroup} aria-labelledby="shortcuts-group-view">
               <h3 id="shortcuts-group-view" className={styles.shortcutsGroupHeading}>
-                Navigation &amp; view
+                {t('viewer.shortcuts.navigation')}
               </h3>
               <dl className={styles.shortcutsLedger}>
                 <div className={styles.shortcutsRow}>
-                  <dt>Find in document</dt>
+                  <dt>{t('viewer.find.label')}</dt>
                   <dd>
                     <span className={styles.shortcutsCombo}>
                       <kbd>Ctrl</kbd>
@@ -6938,20 +7113,20 @@ export function Viewer({
                       <span className={styles.shortcutsSep}>+</span>
                       <kbd>F</kbd>
                     </span>
-                    <span className={styles.shortcutsOr}>or</span>
+                    <span className={styles.shortcutsOr}>{t('viewer.shortcuts.or')}</span>
                     <kbd>/</kbd>
                   </dd>
                 </div>
                 {!isPresentation && (
                   <>
                     <div className={styles.shortcutsRow}>
-                      <dt>Pages view</dt>
+                      <dt>{t('viewer.announce.pagesView')}</dt>
                       <dd>
                         <kbd>1</kbd>
                       </dd>
                     </div>
                     <div className={styles.shortcutsRow}>
-                      <dt>Reader view</dt>
+                      <dt>{t('viewer.announce.readerView')}</dt>
                       <dd>
                         <kbd>2</kbd>
                       </dd>
@@ -6960,13 +7135,13 @@ export function Viewer({
                 )}
                 {isPresentation && (
                   <div className={styles.shortcutsRow}>
-                    <dt>Previous / next slide</dt>
+                    <dt>{t('viewer.shortcuts.previousNextSlide')}</dt>
                     <dd>
                       <span className={styles.shortcutsCombo}>
                         <kbd>←</kbd>
                         <kbd>→</kbd>
                       </span>
-                      <span className={styles.shortcutsOr}>or</span>
+                      <span className={styles.shortcutsOr}>{t('viewer.shortcuts.or')}</span>
                       <span className={styles.shortcutsCombo}>
                         <kbd>PgUp</kbd>
                         <kbd>PgDn</kbd>
@@ -6975,7 +7150,7 @@ export function Viewer({
                   </div>
                 )}
                 <div className={styles.shortcutsRow}>
-                  <dt>Zoom in / out</dt>
+                  <dt>{t('viewer.shortcuts.zoomInOut')}</dt>
                   <dd>
                     <span className={styles.shortcutsCombo}>
                       <kbd>+</kbd>
@@ -6984,7 +7159,7 @@ export function Viewer({
                   </dd>
                 </div>
                 <div className={styles.shortcutsRow}>
-                  <dt>Reset zoom to 100%</dt>
+                  <dt>{t('viewer.shortcuts.resetZoom')}</dt>
                   <dd>
                     <kbd>0</kbd>
                   </dd>
@@ -6994,31 +7169,31 @@ export function Viewer({
 
             <section className={styles.shortcutsGroup} aria-labelledby="shortcuts-group-workspace">
               <h3 id="shortcuts-group-workspace" className={styles.shortcutsGroupHeading}>
-                Workspace
+                {t('viewer.shortcuts.workspace')}
               </h3>
               <dl className={styles.shortcutsLedger}>
                 {docHasMarkup && (
                   <div className={styles.shortcutsRow}>
-                    <dt>Tracked changes &amp; comments</dt>
+                    <dt>{t('viewer.shortcuts.trackedChanges')}</dt>
                     <dd>
                       <kbd>M</kbd>
                     </dd>
                   </div>
                 )}
                 <div className={styles.shortcutsRow}>
-                  <dt>Document inspector</dt>
+                  <dt>{t('viewer.toolbar.inspectorPanel')}</dt>
                   <dd>
                     <kbd>I</kbd>
                   </dd>
                 </div>
                 <div className={styles.shortcutsRow}>
-                  <dt>Keyboard shortcuts</dt>
+                  <dt>{t('viewer.menuItems.shortcuts')}</dt>
                   <dd>
                     <kbd>?</kbd>
                   </dd>
                 </div>
                 <div className={styles.shortcutsRow}>
-                  <dt>Close panel or dialog</dt>
+                  <dt>{t('viewer.shortcuts.closePanel')}</dt>
                   <dd>
                     <kbd>Esc</kbd>
                   </dd>
@@ -7033,7 +7208,7 @@ export function Viewer({
               className={`${styles.button} ${styles.shortcutsDoneButton}`}
               onClick={() => setShortcutsOpen(false)}
             >
-              Done
+              {t('viewer.common.done')}
             </button>
           </footer>
         </div>
@@ -7045,7 +7220,7 @@ export function Viewer({
           className={`${styles.presentationOverlay} no-print`}
           role="dialog"
           aria-modal="true"
-          aria-label="Presentation mode"
+          aria-label={t('viewer.present.mode')}
           data-testid="presentation-overlay"
           tabIndex={-1}
           onKeyDown={(event) => trapFocusKeyDown(presentationOverlayRef.current, event)}
@@ -7063,34 +7238,34 @@ export function Viewer({
           {presentationNotesOpen && (
             <aside
               className={styles.presentationNotesDrawer}
-              aria-label="Speaker notes"
+              aria-label={t('viewer.present.speakerNotes')}
               data-testid="presenter-notes-panel"
             >
-              <h2 className={styles.presentationNotesTitle}>Speaker notes</h2>
-              <p>{activeSlideHasSpeakerNotes ? activeSlideSpeakerNotesText : 'No speaker notes for this slide.'}</p>
+              <h2 className={styles.presentationNotesTitle}>{t('viewer.present.speakerNotes')}</h2>
+              <p>{activeSlideHasSpeakerNotes ? activeSlideSpeakerNotesText : t('viewer.present.noNotes')}</p>
               <p className={styles.presentationNextPreview} data-testid="presenter-next-slide">
-                <span>Next: </span>
+                <span>{t('viewer.present.nextLabel')}</span>
                 {nextSlideInSequence === undefined
-                  ? 'End of show'
-                  : nextSlideInSequence.title ?? `Slide ${(sequence[sequencePos + 1] ?? 0) + 1}`}
+                  ? t('viewer.present.endOfShow')
+                  : nextSlideInSequence.title ?? t('viewer.outline.slideNumber', { n: (sequence[sequencePos + 1] ?? 0) + 1 })}
               </p>
             </aside>
           )}
-          <div className={styles.presentationBar} role="toolbar" aria-label="Presentation controls">
+          <div className={styles.presentationBar} role="toolbar" aria-label={t('viewer.present.controls')}>
             <button
               type="button"
               className={styles.button}
               disabled={!(doc.showSettings?.loop === true && sequence.length > 1) && sequencePos <= 0 && buildStep <= 0}
               onClick={() => stepPlayback(-1, true)}
             >
-              Previous
+              {t('viewer.present.previous')}
             </button>
             <span className={styles.slideCounter} aria-live="polite">
-              Slide {sequencePos + 1} of {sequence.length}
+              {t('viewer.present.slideOf', { current: sequencePos + 1, total: sequence.length })}
             </span>
             {activeBuildGroups.length > 0 && (
               <span className={styles.stepBadge} data-testid="build-step-badge">
-                Step {buildStep}/{activeBuildGroups.length}
+                {t('viewer.present.step', { current: buildStep, total: activeBuildGroups.length })}
               </span>
             )}
             <button
@@ -7103,7 +7278,7 @@ export function Viewer({
               }
               onClick={() => stepPlayback(1, true)}
             >
-              Next
+              {t('viewer.present.next')}
             </button>
             <button
               type="button"
@@ -7112,10 +7287,10 @@ export function Viewer({
               aria-pressed={presentationNotesOpen}
               onClick={() => setPresentationNotesOpen((open) => !open)}
             >
-              Notes
+              {t('viewer.present.notes')}
             </button>
             <button type="button" className={styles.button} onClick={() => exitPresentation()}>
-              Exit Presentation
+              {t('viewer.present.exit')}
             </button>
           </div>
         </div>

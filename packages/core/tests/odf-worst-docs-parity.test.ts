@@ -81,6 +81,10 @@ function slideTexts(slide: PresentationIR['slides'][number]): string[] {
   return texts;
 }
 
+function lengthsPt(position: string | undefined): number[] {
+  return (position ?? '').split(/\s+/).map((t) => Number.parseFloat(t));
+}
+
 describe('ODF 1.3 tiled bitmap fill + master-page graphics (ODP)', () => {
   it('converts enhanced-path U ellipses and applies the graphic-family default fill-color', () => {
     const styles = `<?xml version="1.0"?><office:document-styles ${NS}>
@@ -218,6 +222,115 @@ describe('ODF 1.3 tiled bitmap fill + master-page graphics (ODP)', () => {
     );
     expect(footer?.xPt).toBeCloseTo(9.576 * CM, 1);
     expect(slideTexts(slide).some((t) => t.includes('<number>'))).toBe(false);
+  });
+
+  itTile('formats lo-odp-tile-background.odp master fields, title, and outline from the ODF style chain', () => {
+    const slide = (parseOdp(tileBytes!) as PresentationIR).slides[0]!;
+    const textEl = (needle: string) =>
+      slide.elements.find(
+        (el) =>
+          el.content.type === 'text' &&
+          el.content.blocks.some((b) => b.kind === 'paragraph' && b.children.some((c) => c.kind === 'text' && c.text === needle)),
+      );
+    const para = (el: ReturnType<typeof textEl>): ParagraphBlock => {
+      if (el?.content.type !== 'text') throw new Error('expected a text element');
+      return el.content.blocks.find((b): b is ParagraphBlock => b.kind === 'paragraph')!;
+    };
+    const run = (p: ParagraphBlock) => p.children.find((c) => c.kind === 'text');
+
+    // Master-page automatic styles (MP5 / MP3 / MT1 in styles.xml) resolve in the styles scope.
+    const footer = para(textEl('footer sample'));
+    expect(footer.style.alignment).toBe('center');
+    const pageNo = para(textEl('1'));
+    expect(pageNo.style.alignment).toBe('end');
+    // No font in the chain: the graphic-family default-style (Liberation Serif) formats the field text; MT1 sets 14pt.
+    const footerRun = run(footer);
+    expect(footerRun?.kind === 'text' ? footerRun.style.fontFamily : undefined).toBe('Liberation Serif');
+    expect(footerRun?.kind === 'text' ? footerRun.style.fontSizePt : undefined).toBe(14);
+
+    // Title: presentation style parent `draw:textarea-vertical-align="middle"` reaches the frame.
+    const title = textEl('Slide 1');
+    expect(title?.content.type === 'text' ? title.content.verticalAlign : undefined).toBe('middle');
+
+    // Outline: legacy list level `text:space-before` 0.3cm + `text:min-label-width` 0.9cm, bullet at 45% of 24pt.
+    const item = para(textEl('Item 1'));
+    expect(item.style.indentLeftPt).toBeCloseTo(1.2 * CM, 2);
+    expect(item.style.firstLineIndentPt).toBeCloseTo(-0.9 * CM, 2);
+    expect(item.list?.markerStyle?.fontSizePt).toBeCloseTo(10.8, 2);
+  });
+
+  it('offsets the tile grid by draw:fill-image-ref-point-x/-y as a percentage of the tile size', () => {
+    const styles = `<?xml version="1.0"?><office:document-styles ${NS}>
+      <office:styles>
+        <draw:fill-image draw:name="T" xlink:href="Pictures/t.png" xlink:type="simple"/>
+      </office:styles>
+      <office:automatic-styles>
+        <style:page-layout style:name="PM1">
+          <style:page-layout-properties fo:page-width="28cm" fo:page-height="15.75cm"/>
+        </style:page-layout>
+      </office:automatic-styles>
+      <office:master-styles><style:master-page style:name="Default" style:page-layout-name="PM1"/></office:master-styles>
+    </office:document-styles>`;
+    const slideWith = (extra: string) => `<?xml version="1.0"?><office:document-content ${NS}>
+      <office:automatic-styles>
+        <style:style style:name="dp1" style:family="drawing-page">
+          <style:drawing-page-properties draw:fill="bitmap" draw:fill-image-name="T" style:repeat="repeat"
+            draw:fill-image-width="4cm" draw:fill-image-height="2cm" ${extra}/>
+        </style:style>
+      </office:automatic-styles>
+      <office:body><office:presentation>
+        <draw:page draw:name="S1" draw:style-name="dp1" draw:master-page-name="Default"/>
+      </office:presentation></office:body>
+    </office:document-content>`;
+    const parse = (extra: string) =>
+      parseOdp(makeOdp(slideWith(extra), styles, { 'Pictures/t.png': PNG_1X1 })).slides[0]!;
+
+    // Zero offsets keep the named point: bottom-right aligns tile and slide bottom-right corners.
+    expect(parse('draw:fill-image-ref-point="bottom-right"').backgroundImagePosition).toBe('right bottom');
+    // top-left + (25%, 50%) of the 4cm x 2cm tile = (1cm, 1cm).
+    const shifted = parse('draw:fill-image-ref-point="top-left" draw:fill-image-ref-point-x="25%" draw:fill-image-ref-point-y="50%"');
+    const [sx, sy] = lengthsPt(shifted.backgroundImagePosition);
+    expect(sx).toBeCloseTo(CM, 1);
+    expect(sy).toBeCloseTo(CM, 1);
+    // center + (-10%, 0%): centre tile origin (slide - tile) / 2 minus 10% of the tile width.
+    const centred = parse('draw:fill-image-ref-point="center" draw:fill-image-ref-point-x="-10%" draw:fill-image-ref-point-y="0%"');
+    const slideW = 28 * CM;
+    const slideH = 15.75 * CM;
+    const x = (slideW - 4 * CM) / 2 - 0.1 * 4 * CM;
+    const y = (slideH - 2 * CM) / 2;
+    const [cx, cy] = lengthsPt(centred.backgroundImagePosition);
+    expect(cx).toBeCloseTo(x, 1);
+    expect(cy).toBeCloseTo(y, 1);
+  });
+
+  it('never draws master-page title / outline layout objects, even without presentation:placeholder', () => {
+    const styles = `<?xml version="1.0"?><office:document-styles ${NS}>
+      <office:automatic-styles>
+        <style:page-layout style:name="PM1">
+          <style:page-layout-properties fo:page-width="28cm" fo:page-height="15.75cm"/>
+        </style:page-layout>
+      </office:automatic-styles>
+      <office:master-styles>
+        <style:master-page style:name="Default" style:page-layout-name="PM1">
+          <draw:frame svg:width="10cm" svg:height="2cm" svg:x="1cm" svg:y="1cm" presentation:class="title">
+            <draw:text-box><text:p>Click to edit Master title style</text:p></draw:text-box>
+          </draw:frame>
+          <draw:frame svg:width="10cm" svg:height="5cm" svg:x="1cm" svg:y="4cm" presentation:class="outline">
+            <draw:text-box><text:list><text:list-item><text:p>Click to edit Master text styles</text:p></text:list-item></text:list></draw:text-box>
+          </draw:frame>
+          <draw:frame svg:width="10cm" svg:height="2cm" svg:x="1cm" svg:y="12cm">
+            <draw:text-box><text:p>Static master text</text:p></draw:text-box>
+          </draw:frame>
+        </style:master-page>
+      </office:master-styles>
+    </office:document-styles>`;
+    const content = `<?xml version="1.0"?><office:document-content ${NS}>
+      <office:body><office:presentation>
+        <draw:page draw:name="S1" draw:master-page-name="Default"/>
+      </office:presentation></office:body>
+    </office:document-content>`;
+    const texts = slideTexts(parseOdp(makeOdp(content, styles)).slides[0]!);
+    expect(texts).toEqual(['Static master text']);
   });
 });
 

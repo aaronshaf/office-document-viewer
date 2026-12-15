@@ -1,10 +1,11 @@
 import { readRelationships } from '../../archive/opc.js';
 import { getPartBytes, hasPart, tryGetPartText } from '../../archive/zip.js';
-import type { ChartNode, ImageNode } from '../../ir/types.js';
+import type { AnchorAxis, AnchoredPlacement, ChartNode, ImageNode } from '../../ir/types.js';
 import { NS } from '../../xml/namespaces.js';
 import { childElements, findDescendant, firstChild, getAttr, getAttrLocal, textContent, type XmlElement } from '../../xml/parser.js';
 import { transcodeMetafileToSvg } from '../ooxml/metafileToSvg.js';
 import { emuToPt } from '../ooxml/units.js';
+import { parseColorChild, parseSolidFill, presetGeomToPath, resolveEffectiveLine, resolveFillRef } from '../pptx/shapes.js';
 import type { DocxContext } from './context.js';
 import { parseChartPartDetailed } from './chart.js';
 import { extractSmartArtParagraphs } from './smartart.js';
@@ -245,6 +246,9 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
     return undefined;
   }
 
+  const anchoredShape = parseAnchoredWpsShape(drawing, ctx);
+  if (anchoredShape !== undefined) return anchoredShape;
+
   const hoistedTextbox = hoistWpsShapesFromDrawing(drawing, ctx);
   if (graphicData !== undefined && findDescendant(graphicData, NS.wpg, 'wgp') !== undefined) {
     // Group shapes are fully handled by the shape walker (textboxes, pictures, nested groups).
@@ -301,6 +305,365 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
   };
 }
 
+
+// ---------------------------------------------------------------------------
+// Out-of-flow decorative shapes (wp:anchor + wp:wrapNone) and VML text watermarks
+// ---------------------------------------------------------------------------
+
+/** `wp14` (Word 2010 drawing extensions): `wp14:pctPosHOffset` / `wp14:pctPosVOffset` percentage positions. */
+const NS_WP14 = 'http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing';
+
+/** Longest decorative text (watermark) string turned into an SVG label. */
+const MAX_WATERMARK_CHARS = 200;
+
+const svgNum = (n: number): string => String(Math.round(n * 100) / 100);
+
+/** FNV-1a hash of `text` as 8 hex digits: a deterministic asset id suffix. */
+function shortHash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+/** Registers generated SVG markup as a deduplicated asset and returns its id. */
+function addGeneratedSvgAsset(ctx: DocxContext, svg: string): string {
+  const id = `shape:${shortHash(svg)}`;
+  if (ctx.assets[id] === undefined) {
+    ctx.assets[id] = { id, mimeType: 'image/svg+xml', bytes: new TextEncoder().encode(svg), fileName: `${id.slice(6)}.svg` };
+  }
+  return id;
+}
+
+/** One `wp:positionH` / `wp:positionV` (or `wp14:pctPos*Offset`) → {@link AnchorAxis}; `undefined` for unsupported references. */
+function parseAnchorAxis(anchor: XmlElement, axis: 'H' | 'V'): AnchorAxis | undefined {
+  // The percentage form sits in an `mc:AlternateContent/mc:Choice Requires="wp14"` beside the EMU fallback; read either.
+  const holders = [...findDescendants(anchor, NS.wp, axis === 'H' ? 'positionH' : 'positionV')];
+  for (const holder of holders) {
+    const from = getAttr(holder, null, 'relativeFrom');
+    if (from !== 'page' && from !== 'margin') continue;
+    const alignEl = firstChild(holder, NS.wp, 'align');
+    if (alignEl !== undefined) {
+      const v = textContent(alignEl).trim();
+      const align = axis === 'H' ? ({ left: 'start', center: 'center', right: 'end' } as const)[v as 'left'] : ({ top: 'start', center: 'center', bottom: 'end' } as const)[v as 'top'];
+      if (align !== undefined) return { relativeFrom: from, align };
+      continue;
+    }
+    const pctEl = holder.children.find(
+      (c): c is XmlElement => c.type === 'element' && c.ns === NS_WP14 && c.localName === (axis === 'H' ? 'pctPosHOffset' : 'pctPosVOffset'),
+    );
+    if (pctEl !== undefined) {
+      const pct = Number(textContent(pctEl).trim());
+      if (Number.isFinite(pct)) return { relativeFrom: from, offsetFraction: pct / 100_000 };
+    }
+    const offEl = firstChild(holder, NS.wp, 'posOffset');
+    if (offEl !== undefined) {
+      const emu = Number(textContent(offEl).trim());
+      if (Number.isFinite(emu)) return { relativeFrom: from, offsetPt: emuToPt(emu) };
+    }
+  }
+  return undefined;
+}
+
+/** All descendants (document order) of `root` with the given namespace and local name. */
+function findDescendants(root: XmlElement, ns: string, localName: string): XmlElement[] {
+  const out: XmlElement[] = [];
+  const walk = (el: XmlElement): void => {
+    for (const c of el.children) {
+      if (c.type !== 'element') continue;
+      if (c.ns === ns && c.localName === localName) out.push(c);
+      walk(c);
+    }
+  };
+  walk(root);
+  return out;
+}
+
+type SvgPaint = { readonly defs: string; readonly fill: string; readonly fillOpacity?: number };
+
+/** SVG paint for a `wps:spPr` / `wps:style` fill: solid, linear/radial gradient, or `undefined` (no fill / unsupported). */
+function resolveShapeFill(spPr: XmlElement | undefined, style: XmlElement | undefined, ctx: DocxContext, wPt: number, hPt: number): SvgPaint | 'none' | undefined {
+  const explicit = spPr === undefined ? [] : ['noFill', 'solidFill', 'gradFill', 'blipFill', 'pattFill', 'grpFill'].filter((n) => childElements(spPr, NS.a, n).length > 0);
+  if (explicit.includes('noFill')) return 'none';
+  if (spPr !== undefined && explicit.includes('gradFill')) {
+    const grad = childElements(spPr, NS.a, 'gradFill')[0]!;
+    const stops: { pos: number; color: string }[] = [];
+    for (const gs of childElements(firstChild(grad, NS.a, 'gsLst') ?? grad, NS.a, 'gs')) {
+      const color = parseColorChild(gs, ctx.theme);
+      const pos = Number(getAttr(gs, null, 'pos'));
+      if (color !== undefined && Number.isFinite(pos)) stops.push({ pos: Math.max(0, Math.min(100_000, pos)) / 1000, color });
+    }
+    if (stops.length < 2) return undefined;
+    stops.sort((a, b) => a.pos - b.pos);
+    const stopXml = stops.map((st) => `<stop offset="${svgNum(st.pos)}%" stop-color="${st.color}"/>`).join('');
+    if (childElements(grad, NS.a, 'path').length > 0) {
+      return { defs: `<radialGradient id="g" gradientUnits="userSpaceOnUse" cx="${svgNum(wPt / 2)}" cy="${svgNum(hPt / 2)}" r="${svgNum(Math.hypot(wPt, hPt) / 2)}">${stopXml}</radialGradient>`, fill: 'url(#g)' };
+    }
+    // `a:lin@ang` is clockwise from the +x axis (§20.1.8.41); Word shapes without `a:lin` shade top-to-bottom (90°).
+    const ang = Number(getAttr(childElements(grad, NS.a, 'lin')[0], null, 'ang'));
+    const rad = ((Number.isFinite(ang) ? ang / 60_000 : 90) * Math.PI) / 180;
+    const dx = Math.cos(rad);
+    const dy = Math.sin(rad);
+    const half = (Math.abs(wPt * dx) + Math.abs(hPt * dy)) / 2;
+    const [cx, cy] = [wPt / 2, hPt / 2];
+    return {
+      defs: `<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="${svgNum(cx - dx * half)}" y1="${svgNum(cy - dy * half)}" x2="${svgNum(cx + dx * half)}" y2="${svgNum(cy + dy * half)}">${stopXml}</linearGradient>`,
+      fill: 'url(#g)',
+    };
+  }
+  if (spPr !== undefined && explicit.includes('solidFill')) {
+    const color = parseSolidFill(spPr, ctx.theme);
+    return color === undefined ? undefined : { defs: '', fill: color };
+  }
+  if (explicit.length > 0) return undefined; // blip / pattern / group fills are not drawn here
+  const ref = resolveFillRef(style, ctx.theme);
+  if (ref?.fill !== undefined && ref.fill !== 'none') return { defs: '', fill: ref.fill, ...(ref.fillOpacity !== undefined ? { fillOpacity: ref.fillOpacity } : {}) };
+  return ref === undefined ? 'none' : undefined;
+}
+
+/** SVG markup of one filled / outlined path in a `widthPt` x `heightPt` box (the stroke is drawn inside the box edge). */
+function shapeSvg(
+  widthPt: number,
+  heightPt: number,
+  path: string,
+  fill: SvgPaint | 'none',
+  stroke?: { readonly color: string; readonly widthPt: number; readonly dashArray?: string },
+): string {
+  const pad = stroke === undefined ? 0 : stroke.widthPt / 2;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${svgNum(widthPt)}pt" height="${svgNum(heightPt)}pt" viewBox="${svgNum(-pad)} ${svgNum(-pad)} ${svgNum(widthPt + 2 * pad)} ${svgNum(heightPt + 2 * pad)}" preserveAspectRatio="none">` +
+    (fill !== 'none' && fill.defs !== '' ? `<defs>${fill.defs}</defs>` : '') +
+    `<path d="${path}" fill="${fill === 'none' ? 'none' : fill.fill}"${fill !== 'none' && fill.fillOpacity !== undefined ? ` fill-opacity="${svgNum(fill.fillOpacity)}"` : ''}` +
+    (stroke !== undefined ? ` stroke="${stroke.color}" stroke-width="${svgNum(stroke.widthPt)}"${stroke.dashArray !== undefined ? ` stroke-dasharray="${stroke.dashArray}"` : ''}` : '') +
+    `/></svg>`
+  );
+}
+
+function textBoxHasContent(wsp: XmlElement): boolean {
+  const content = firstChild(firstChild(wsp, NS.wps, 'txbx'), NS.w, 'txbxContent');
+  if (content === undefined) return false;
+  if (textContent(content).trim() !== '') return true;
+  return findDescendant(content, NS.w, 'drawing') !== undefined || findDescendant(content, NS.w, 'pict') !== undefined || findDescendant(content, NS.w, 'tbl') !== undefined;
+}
+
+/**
+ * A `wp:anchor` + `wp:wrapNone` `wps:wsp` that paints only fill/outline (no text, picture or table) and is positioned
+ * from the page or margin box becomes an out-of-flow SVG `ImageNode` (ECMA-376 §20.4.2.3 `wp:anchor`, §20.4.2.15
+ * `wp:wrapNone`, §20.4.2.10 `wp:positionH`). Anything else returns `undefined` and keeps the existing handling.
+ */
+function parseAnchoredWpsShape(drawing: XmlElement, ctx: DocxContext): ImageNode | undefined {
+  const anchor = findDescendant(drawing, NS.wp, 'anchor');
+  if (anchor === undefined || findDescendant(anchor, NS.wp, 'wrapNone') === undefined) return undefined;
+  const graphicData = findDescendant(anchor, NS.a, 'graphicData');
+  const wsp = graphicData === undefined ? undefined : firstChild(graphicData, NS.wps, 'wsp');
+  if (wsp === undefined || textBoxHasContent(wsp)) return undefined;
+  const spPr = firstChild(wsp, NS.wps, 'spPr');
+  const style = firstChild(wsp, NS.wps, 'style');
+  const prstGeom = spPr === undefined ? undefined : firstChild(spPr, NS.a, 'prstGeom');
+  const prst = getAttr(prstGeom, null, 'prst');
+  const { widthPt, heightPt } = readDrawingMeta(anchor);
+  if (prst === undefined || widthPt === undefined || heightPt === undefined) return undefined;
+  const path = presetGeomToPath(prst, widthPt, heightPt, prstGeom);
+  if (path === undefined) return undefined;
+
+  const horizontal = parseAnchorAxis(anchor, 'H');
+  const vertical = parseAnchorAxis(anchor, 'V');
+  if (horizontal === undefined || vertical === undefined) return undefined;
+
+  const fill = resolveShapeFill(spPr, style, ctx, widthPt, heightPt);
+  if (fill === undefined) return undefined;
+  const line = resolveEffectiveLine(spPr, style, ctx.theme);
+  const stroke = line.stroke;
+  if (fill === 'none' && stroke === undefined) return undefined; // nothing visible to paint
+
+  const svg = shapeSvg(widthPt, heightPt, path, fill, stroke === undefined ? undefined : { color: stroke, widthPt: line.strokeWidthPt ?? 0.75, ...(line.strokeDashArray !== undefined ? { dashArray: line.strokeDashArray } : {}) });
+  const behind = getAttr(anchor, null, 'behindDoc');
+  return anchoredSvgNode(ctx, svg, { widthPt, heightPt, horizontal, vertical, behindText: behind === '1' || behind === 'true' }, getAttr(findDescendant(anchor, NS.a, 'xfrm'), null, 'rot'));
+}
+
+/** Zero-flow `ImageNode` for an SVG asset painted at `placement` (see `ImageNode.anchor`). */
+function anchoredSvgNode(ctx: DocxContext, svg: string, placement: AnchoredPlacement, rot?: string): ImageNode {
+  const rotDeg = rot === undefined ? 0 : Number(rot) / 60_000;
+  return {
+    kind: 'image',
+    assetId: addGeneratedSvgAsset(ctx, svg),
+    alt: '',
+    widthPt: 0,
+    heightPt: 0,
+    ...(Number.isFinite(rotDeg) && rotDeg !== 0 ? { rotationDeg: rotDeg } : {}),
+    layout: { wrap: 'none', ...(placement.behindText ? { behindText: true } : {}) },
+    anchor: placement,
+  };
+}
+
+
+/** `key:value;…` VML `style` attribute → lower-cased key map (later duplicates win, as in `mso-*` percent pairs). */
+function parseVmlStyle(style: string | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const decl of (style ?? '').split(';')) {
+    const i = decl.indexOf(':');
+    if (i > 0) out.set(decl.slice(0, i).trim().toLowerCase(), decl.slice(i + 1).trim());
+  }
+  return out;
+}
+
+/** VML length (`527.85pt`, `1in`, `2cm`, `10px`) → points; a bare number is points. */
+function vmlLengthToPt(raw: string | undefined): number | undefined {
+  const m = raw === undefined ? null : /^(-?\d*\.?\d+)\s*(pt|px|in|mm|cm|pc)?$/i.exec(raw.trim());
+  if (m === null) return undefined;
+  const f = { pt: 1, px: 0.75, in: 72, mm: 72 / 25.4, cm: 72 / 2.54, pc: 12 }[(m[2] ?? 'pt').toLowerCase() as 'pt'] ?? 1;
+  return Number(m[1]) * f;
+}
+
+const VML_COLORS: Readonly<Record<string, string>> = {
+  silver: '#c0c0c0', gray: '#808080', grey: '#808080', black: '#000000', white: '#ffffff', red: '#ff0000', blue: '#0000ff',
+  green: '#008000', yellow: '#ffff00', lightgray: '#d3d3d3', lightgrey: '#d3d3d3', darkgray: '#a9a9a9', darkgrey: '#a9a9a9',
+};
+
+/** `v:fill/@opacity` (`.5`, `50%`, or 16.16 fixed point such as `32768f`) → 0..1. */
+function vmlOpacity(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const t = raw.trim();
+  const n = t.endsWith('f') ? Number(t.slice(0, -1)) / 65536 : t.endsWith('%') ? Number(t.slice(0, -1)) / 100 : Number(t);
+  return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : undefined;
+}
+
+/** VML `mso-position-*` reference box name → {@link AnchorAxis.relativeFrom}. */
+function vmlAnchorAxis(style: Map<string, string>, axis: 'horizontal' | 'vertical'): AnchorAxis | undefined {
+  const from = style.get(`mso-position-${axis}-relative`);
+  if (from !== 'page' && from !== 'margin') return undefined;
+  const pos = style.get(`mso-position-${axis}`);
+  const align = axis === 'horizontal' ? ({ left: 'start', center: 'center', right: 'end' } as const)[pos as 'left'] : ({ top: 'start', center: 'center', bottom: 'end' } as const)[pos as 'top'];
+  if (align !== undefined) return { relativeFrom: from, align };
+  if (pos === undefined || pos === 'absolute') {
+    // `mso-left-percent` / `mso-top-percent` are tenths of a percent of the reference box (e.g. 455 = 45.5%).
+    const pct = Number(style.get(axis === 'horizontal' ? 'mso-left-percent' : 'mso-top-percent'));
+    if (Number.isFinite(pct) && pct !== 0) return { relativeFrom: from, offsetFraction: pct / 1000 };
+    const offset = vmlLengthToPt(style.get(axis === 'horizontal' ? 'margin-left' : 'margin-top'));
+    return { relativeFrom: from, offsetPt: offset ?? 0 };
+  }
+  return undefined;
+}
+
+/**
+ * A VML WordArt `v:shape` with `v:textpath` (Word's "CONFIDENTIAL" / "DRAFT" watermark, a `Watermarks` doc-part in a
+ * header) becomes an out-of-flow SVG label, stretched to the shape box (`fitshape`), rotated by `rotation`, filled with
+ * `fillcolor` at `v:fill/@opacity`, and placed from the `mso-position-*` page/margin references. It sits behind the
+ * text (negative `z-index`). Other VML keeps its existing handling.
+ */
+function parseVmlTextWatermark(pict: XmlElement, ctx: DocxContext): ImageNode | undefined {
+  for (const shape of findDescendants(pict, NS.v, 'shape')) {
+    const textpath = firstChild(shape, NS.v, 'textpath');
+    const label = getAttr(textpath, null, 'string');
+    if (textpath === undefined || label === undefined || label.trim() === '' || label.length > MAX_WATERMARK_CHARS) continue;
+    const style = parseVmlStyle(getAttr(shape, null, 'style'));
+    if (style.get('position') !== 'absolute') continue;
+    const widthPt = vmlLengthToPt(style.get('width'));
+    const heightPt = vmlLengthToPt(style.get('height'));
+    const horizontal = vmlAnchorAxis(style, 'horizontal');
+    const vertical = vmlAnchorAxis(style, 'vertical');
+    if (widthPt === undefined || heightPt === undefined || widthPt <= 0 || heightPt <= 0 || horizontal === undefined || vertical === undefined) continue;
+    const rotation = Number(style.get('rotation'));
+    const rawColor = (getAttr(shape, null, 'fillcolor') ?? 'silver').trim().split(/\s+/)[0]!.toLowerCase();
+    const fill = /^#[0-9a-f]{6}$/.test(rawColor) ? rawColor : /^#[0-9a-f]{3}$/.test(rawColor) ? `#${[...rawColor.slice(1)].map((c) => c + c).join('')}` : (VML_COLORS[rawColor] ?? '#c0c0c0');
+    const opacity = vmlOpacity(getAttr(firstChild(shape, NS.v, 'fill'), null, 'opacity'));
+    const tp = parseVmlStyle(getAttr(textpath, null, 'style'));
+    const family = (tp.get('font-family') ?? 'Calibri').replace(/["&;<>']/g, '').trim() || 'Calibri';
+    const weight = tp.get('font-weight') === 'bold' ? ' font-weight="bold"' : '';
+    const italic = tp.get('font-style') === 'italic' ? ' font-style="italic"' : '';
+    const escaped = label.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    // `fitshape="t"` (v:textpath, VML): the text path is fitted to the shape box. The em equals the box height (the baseline
+    // sits ~0.86 em down) and `textLength` squeezes the run to the box width, which reproduces LibreOffice's WordArt box.
+    const fontSize = heightPt;
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${svgNum(widthPt)}pt" height="${svgNum(heightPt)}pt" viewBox="0 0 ${svgNum(widthPt)} ${svgNum(heightPt)}" preserveAspectRatio="none">` +
+      `<text x="0" y="${svgNum(heightPt * 0.86)}" font-family="'${family}', Carlito, 'Noto Sans', 'Liberation Sans', Arial, sans-serif" font-size="${svgNum(fontSize)}"${weight}${italic}` +
+      ` fill="${fill}"${opacity !== undefined ? ` fill-opacity="${svgNum(opacity)}"` : ''} textLength="${svgNum(widthPt)}" lengthAdjust="spacingAndGlyphs">${escaped}</text></svg>`;
+    const zIndex = Number(style.get('z-index'));
+    return anchoredSvgNode(
+      ctx,
+      svg,
+      { widthPt, heightPt, horizontal, vertical, behindText: !(Number.isFinite(zIndex) && zIndex > 0) },
+      Number.isFinite(rotation) && rotation !== 0 ? String(rotation * 60_000) : undefined,
+    );
+  }
+  return undefined;
+}
+
+
+/** `#rrggbb` (or a VML named color) from a VML color such as `#5b9bd5 [3204]`; `undefined` when unrecognized. */
+function vmlColorToHex(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  const head = raw.trim().split(/\s+/)[0]!.toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(head)) return head;
+  if (/^#[0-9a-f]{3}$/.test(head)) return `#${[...head.slice(1)].map((c) => c + c).join('')}`;
+  return VML_COLORS[head];
+}
+
+const vmlFlagOff = (v: string | undefined): boolean => v !== undefined && ['f', 'false', '0'].includes(v.trim().toLowerCase());
+
+/**
+ * A text-free VML `v:rect` / `v:roundrect` / `v:oval` positioned from the page or margin box (Word's VML fallback for a
+ * vector-only DrawingML shape, and legacy decorative bars/backdrops) becomes an out-of-flow SVG `ImageNode`. `fillcolor`
+ * (plus `v:fill type="gradient"` with `color2`, top to bottom) and `stroked` / `strokecolor` / `strokeweight` are honoured;
+ * `mso-left-percent` / `mso-top-percent` are tenths of a percent of the page.
+ */
+function parseVmlGeometryShape(pict: XmlElement, ctx: DocxContext): ImageNode | undefined {
+  for (const shape of pict.children) {
+    if (shape.type !== 'element' || shape.ns !== NS.v || !['rect', 'roundrect', 'oval'].includes(shape.localName)) continue;
+    const textbox = firstChild(shape, NS.v, 'textbox');
+    const content = textbox === undefined ? undefined : firstChild(textbox, NS.w, 'txbxContent');
+    if (content !== undefined && (textContent(content).trim() !== '' || findDescendant(content, NS.w, 'drawing') !== undefined || findDescendant(content, NS.w, 'pict') !== undefined || findDescendant(content, NS.w, 'tbl') !== undefined)) continue;
+    const style = parseVmlStyle(getAttr(shape, null, 'style'));
+    if (style.get('position') !== 'absolute') continue;
+    const widthPt = vmlLengthToPt(style.get('width'));
+    const heightPt = vmlLengthToPt(style.get('height'));
+    const horizontal = vmlAnchorAxis(style, 'horizontal');
+    const vertical = vmlAnchorAxis(style, 'vertical');
+    if (widthPt === undefined || heightPt === undefined || widthPt <= 0 || heightPt <= 0 || horizontal === undefined || vertical === undefined) continue;
+
+    const fillEl = firstChild(shape, NS.v, 'fill');
+    const fillOn = !vmlFlagOff(getAttr(shape, null, 'filled')) && !vmlFlagOff(getAttr(fillEl, null, 'on'));
+    const color = vmlColorToHex(getAttr(fillEl, null, 'color') ?? getAttr(shape, null, 'fillcolor')) ?? (fillOn ? '#ffffff' : undefined);
+    let fill: SvgPaint | 'none' = 'none';
+    if (fillOn && color !== undefined) {
+      const color2 = vmlColorToHex(getAttr(fillEl, null, 'color2'));
+      const angle = Number(getAttr(fillEl, null, 'angle') ?? 0);
+      const opacity = vmlOpacity(getAttr(fillEl, null, 'opacity'));
+      if (getAttr(fillEl, null, 'type') === 'gradient' && color2 !== undefined && (angle === 0 || !Number.isFinite(angle))) {
+        fill = {
+          defs: `<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${svgNum(heightPt)}"><stop offset="0%" stop-color="${color}"/><stop offset="100%" stop-color="${color2}"/></linearGradient>`,
+          fill: 'url(#g)',
+          ...(opacity !== undefined ? { fillOpacity: opacity } : {}),
+        };
+      } else if (getAttr(fillEl, null, 'type') === 'gradient' || getAttr(fillEl, null, 'type') === 'tile' || getAttr(fillEl, null, 'type') === 'frame') {
+        continue; // angled gradients, textures and picture fills are not painted here
+      } else {
+        fill = { defs: '', fill: color, ...(opacity !== undefined ? { fillOpacity: opacity } : {}) };
+      }
+    }
+    // VML outlines default to on (`stroked` omitted = true): black, 0.75pt.
+    const stroked = !vmlFlagOff(getAttr(shape, null, 'stroked'));
+    const stroke = stroked ? { color: vmlColorToHex(getAttr(shape, null, 'strokecolor')) ?? '#000000', widthPt: vmlLengthToPt(getAttr(shape, null, 'strokeweight')) ?? 0.75 } : undefined;
+    if (fill === 'none' && stroke === undefined) continue;
+
+    const path =
+      shape.localName === 'oval' ? presetGeomToPath('ellipse', widthPt, heightPt, undefined) : presetGeomToPath(shape.localName === 'roundrect' ? 'roundRect' : 'rect', widthPt, heightPt, undefined);
+    if (path === undefined) continue;
+    const zIndex = Number(style.get('z-index'));
+    const rotation = Number(style.get('rotation'));
+    return anchoredSvgNode(
+      ctx,
+      shapeSvg(widthPt, heightPt, path, fill, stroke),
+      { widthPt, heightPt, horizontal, vertical, behindText: Number.isFinite(zIndex) && zIndex < 0 },
+      Number.isFinite(rotation) && rotation !== 0 ? String(rotation * 60_000) : undefined,
+    );
+  }
+  return undefined;
+}
+
 /** VML drawing primitives that paint geometry only (no text, no picture). */
 const VML_DECORATIVE = new Set(['rect', 'line', 'oval', 'roundrect', 'shapetype', 'shape', 'group', 'polyline', 'curve', 'arc']);
 /** VML child elements that only style a primitive (stroke, fill, …). */
@@ -333,6 +696,8 @@ function isDecorativeVmlPict(pict: XmlElement): boolean {
 
 /** Legacy VML picture (`w:pict` / `v:imagedata` / `v:textbox`). */
 export function parseVmlPicture(pict: XmlElement, ctx: DocxContext): ImageNode | undefined {
+  const watermark = parseVmlTextWatermark(pict, ctx) ?? parseVmlGeometryShape(pict, ctx);
+  if (watermark !== undefined) return watermark;
   const hoistedTextbox = hoistVmlTextboxFromPict(pict, ctx);
 
   const imageData = findDescendant(pict, NS.v, 'imagedata');

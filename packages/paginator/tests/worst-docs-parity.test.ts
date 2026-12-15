@@ -48,10 +48,33 @@ describe('worst-docs parity guards (page counts + column footnote layout)', () =
     }
   });
 
-  it('IEEE two-column: 7 pages, column-1 footnote split below full-width header band', () => {
+  it('IEEE page 1 keeps the pre-figure sentence and page 2 opens on Fig. 1', () => {
     const result = loadPaginated('ieee-transactions-two-column.docx');
     if (result === null) return;
-    expect(result.pages.length).toBe(7);
+    const page1 = result.pages[0];
+    const page2 = result.pages[1];
+    expect(page1).toBeDefined();
+    expect(page2).toBeDefined();
+    const page1Text = (page1?.blocks ?? [])
+      .filter((b): b is ParagraphBlock => b.kind === 'paragraph')
+      .map(paragraphText)
+      .join('\n');
+    expect(page1Text).toMatch(/When you open the template, select/);
+    expect(page1Text).toMatch(/Microsoft Word/);
+    const page2Head = page2?.blocks.find((b) => b.kind === 'paragraph' && paragraphText(b).includes('Fig. 1.'));
+    expect(page2Head?.kind).toBe('paragraph');
+    const alternate = page2?.blocks.find(
+      (b) => b.kind === 'paragraph' && paragraphText(b).includes('alternate ways to access'),
+    );
+    expect(alternate).toBeDefined();
+  });
+
+  it('IEEE two-column: column-1 footnote split below full-width header band', () => {
+    const result = loadPaginated('ieee-transactions-two-column.docx');
+    if (result === null) return;
+    // Omitted w:sz is 10pt (§17.3.2.38). Measuring the 2-column body at 11pt
+    // ended column 2 early; at 10pt the template is 6 pages (LibreOffice is 7).
+    expect(result.pages.length).toBe(6);
     const page1 = result.pages[0]!;
     const splitSlice = page1.slices?.find((s) => s.columnFootnoteSplitIndex !== undefined);
     expect(splitSlice).toBeDefined();

@@ -905,6 +905,24 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   max-width: none;
 }
 
+/* ECMA-376 §17.3.1.24 w:pBdr: Word and LibreOffice draw paragraph borders outside the text column (w:space + line width). */
+.odv-root[data-format='docx'] [style*='--odv-bdr-out-l'] {
+  margin-left: calc(-1 * var(--odv-bdr-out-l, 0pt));
+}
+
+.odv-root[data-format='docx'] [style*='--odv-bdr-out-r'] {
+  margin-right: calc(-1 * var(--odv-bdr-out-r, 0pt));
+}
+
+/* ECMA-376 §20.4.2.3 wp:anchor + §20.4.2.15 wp:wrapNone: decorative shapes and watermarks are painted against the
+   page box and never take part in line layout, selection or hit-testing. */
+.odv-anchored {
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .odv-image-placeholder {
   display: inline-block;
   background: var(--odv-surface-bg);
@@ -1013,13 +1031,14 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   line-height: inherit;
 }
 
+/* ECMA-376 Part 1 §17.11.6 w:separator: short solid black rule (~2in), not a faded gray hairline. */
 .odv-page-footnotes::before {
   content: '';
   display: block;
   width: min(144pt, 36%);
   height: 0;
-  border-top: 0.75pt solid currentColor;
-  opacity: 0.4;
+  border-top: 0.5pt solid currentColor;
+  opacity: 1;
   margin-bottom: 3pt;
   margin-inline-end: auto;
 }
@@ -1813,11 +1832,14 @@ ${DYSLEXIA_RULES}
   margin: 0;
 }
 
-/* ECMA-376 Part 1 §17.3.1.33: in DOCX, spaceBefore is suppressed at the top of soft-broken
- * continuation pages while Page 1 preserves its explicit spaceBefore; in ODF/Writer, top-of-page
- * margin-top collapses on Page 1 as well. */
-.odv-root[data-format='docx'] .odv-mode-paginated .odv-page:not([data-page-number='1']) .odv-page-body > .odv-section-body:first-child > :first-child,
-.odv-root[data-format='docx'] .odv-mode-paginated .odv-page:not([data-page-number='1']) .odv-page-body > .odv-section-body:first-child > .odv-list:first-child > li:first-child,
+/* ECMA-376 Part 1 §17.3.1.33 / LibreOffice Writer: DOCX w:spacing/@w:before is
+ * kept at the first content page of a section (w:sectPr next/odd/even). Soft
+ * wrap-continuations and in-section w:pageBreakBefore pages collapse margin-top
+ * (Writer drops spaceBefore after a mid-section page break; restarted
+ * w:pgNumType/@w:start="1" is not document Page 1). ODF/Writer collapses
+ * top-of-page margin-top on every page including Page 1. */
+.odv-root[data-format='docx'] .odv-mode-paginated .odv-page:not([data-section-start='true']) .odv-page-body > .odv-section-body:first-child > :first-child,
+.odv-root[data-format='docx'] .odv-mode-paginated .odv-page:not([data-section-start='true']) .odv-page-body > .odv-section-body:first-child > .odv-list:first-child > li:first-child,
 .odv-root:not([data-format='docx']) .odv-mode-paginated .odv-page .odv-page-body > .odv-section-body:first-child > :first-child,
 .odv-root:not([data-format='docx']) .odv-mode-paginated .odv-page .odv-page-body > .odv-section-body:first-child > .odv-list:first-child > li:first-child {
   margin-top: 0 !important;

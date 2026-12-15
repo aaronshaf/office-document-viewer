@@ -121,6 +121,79 @@ function floatWrapShape(node: object): { shapeOutside: string; shapeMargin?: str
   };
 }
 
+
+// ---------------------------------------------------------------------------
+// Out-of-flow anchored shapes / watermarks (`ImageNode.anchor`)
+// ---------------------------------------------------------------------------
+
+/**
+ * Anchored layers of the page being rendered. A watermark or full-page backdrop is positioned against the page box
+ * (ECMA-376 §20.4.2.1 `wp:positionH/@relativeFrom="page"`), so its markup is collected here and emitted by the page
+ * assembly as a direct child of `.odv-page` (a header/footer band is itself positioned and would be the wrong
+ * containing block). Outside of page collection (reflow mode) anchored shapes are not painted.
+ */
+let anchoredLayerSink: string[] | undefined;
+
+/**
+ * Starts collecting anchored layers; call the returned function once the page's header, body and footer are rendered
+ * to stop collecting and get the layer markup (append it to the `.odv-page` element).
+ */
+export function startAnchoredLayerCollection(): () => string {
+  const previous = anchoredLayerSink;
+  const sink: string[] = [];
+  anchoredLayerSink = sink;
+  return () => {
+    anchoredLayerSink = previous;
+    return sink.join('');
+  };
+}
+
+const ANCHOR_MARGIN_VAR = { h: ['--odv-pgmar-left', '--odv-pgmar-right'], v: ['--odv-pgmar-top', '--odv-pgmar-bottom'] } as const;
+/** Physical page size (`w:pgSz`) custom properties: the page box, unlike `100%`, does not grow when content overflows. */
+const ANCHOR_PAGE_SIZE_VAR = { h: '--odv-pgw', v: '--odv-pgh' } as const;
+
+/** CSS `left` / `top` for one {@link AnchoredPlacement} axis (all lengths relative to the `.odv-page` padding box). */
+function anchorAxisCss(
+  axis: { readonly relativeFrom: 'page' | 'margin'; readonly align?: 'start' | 'center' | 'end'; readonly offsetPt?: number; readonly offsetFraction?: number },
+  sizePt: number,
+  dim: 'h' | 'v',
+): string {
+  const [startVar, endVar] = ANCHOR_MARGIN_VAR[dim];
+  const start = axis.relativeFrom === 'margin' ? `var(${startVar}, 72pt)` : '0pt';
+  const pageExtent = `var(${ANCHOR_PAGE_SIZE_VAR[dim]}, 100%)`;
+  const extent = axis.relativeFrom === 'margin' ? `(${pageExtent} - var(${startVar}, 72pt) - var(${endVar}, 72pt))` : pageExtent;
+  const size = pt(sizePt);
+  if (axis.align === 'center') return `calc(${start} + (${extent} - ${size}) / 2)`;
+  if (axis.align === 'end') return `calc(${start} + ${extent} - ${size})`;
+  if (axis.offsetFraction !== undefined) return `calc(${start} + ${extent} * ${roundPt(axis.offsetFraction)})`;
+  return `calc(${start} + ${pt(axis.offsetPt ?? 0)})`;
+}
+
+function renderAnchoredImage(
+  node: Extract<InlineNode, { kind: 'image' }>,
+  src: string | undefined,
+  ctx: RenderContext,
+): string {
+  const anchor = node.anchor;
+  if (anchor === undefined || src === undefined || anchoredLayerSink === undefined) return '';
+  const behind = anchor.behindText;
+  // Header/footer layers sit beneath body layers (Word paints header/footer objects under the main-document layer).
+  const zIndex = behind ? (ctx.inHeaderFooter ? '-2' : '-1') : ctx.inHeaderFooter ? '0' : '1';
+  anchoredLayerSink.push(
+    `<img class="odv-anchored" src="${escapeAttr(src)}" alt="" aria-hidden="true"${styleAttr({
+      position: 'absolute',
+      left: anchorAxisCss(anchor.horizontal, anchor.widthPt, 'h'),
+      top: anchorAxisCss(anchor.vertical, anchor.heightPt, 'v'),
+      width: pt(anchor.widthPt),
+      height: pt(anchor.heightPt),
+      'z-index': zIndex,
+      transform:
+        node.rotationDeg !== undefined && node.rotationDeg !== 0 ? `rotate(${roundPt(node.rotationDeg)}deg)` : undefined,
+    })} />`,
+  );
+  return '';
+}
+
 function isBrowserDecodableMime(mime: string | undefined): boolean {
   if (mime === undefined) return true;
   return BROWSER_DECODABLE_IMAGE_MIMES.has(mime.trim().toLowerCase());
@@ -652,6 +725,7 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
     case 'image': {
       const assetMime = ctx.assets[node.assetId]?.mimeType;
       const src = isBrowserDecodableMime(assetMime) ? ctx.assetUrls.get(node.assetId) : undefined;
+      if (node.anchor !== undefined) return renderAnchoredImage(node, src, ctx);
       const w = node.widthPt !== undefined ? pt(node.widthPt) : undefined;
       const h = node.heightPt !== undefined ? pt(node.heightPt) : undefined;
       const transformParts: string[] = [];

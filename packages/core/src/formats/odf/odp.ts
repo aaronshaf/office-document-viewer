@@ -10,6 +10,7 @@ import type {
   PresentationCustomShow,
   PresentationIR,
   PresentationShowSettings,
+  RunStyle,
   SlideAnimationStep,
   SlideComment,
   SlideElement,
@@ -59,6 +60,12 @@ const DEFAULT_SLIDE_WIDTH_PT = 720;
 const DEFAULT_SLIDE_HEIGHT_PT = 405;
 /** Master-page `presentation:class` values that are field placeholders rather than drawable content. */
 const MASTER_FIELD_PLACEHOLDER_CLASSES: ReadonlySet<string> = new Set(['header', 'footer', 'date-time', 'page-number']);
+/**
+ * Master-page `presentation:class` values that only define the layout/style of the corresponding slide
+ * objects (ODF 1.3 `presentation:class`); they are never drawn on a slide, even without
+ * `presentation:placeholder="true"`.
+ */
+const MASTER_LAYOUT_ONLY_CLASSES: ReadonlySet<string> = new Set(['title', 'outline', 'subtitle', 'notes', 'page', 'handout']);
 const MAX_SLIDES = 5000;
 const MAX_ELEMENTS_PER_SLIDE = 5000;
 /** SMIL-compatible namespace carrying `smil:type` on drawing-page properties (slide transitions). */
@@ -171,6 +178,9 @@ export function parseOdpArchive(archive: Archive, options: ParseOptions = {}): P
   const masters = stylesRoot === undefined ? new Map<string, MasterInfo>() : collectMasters(stylesRoot);
 
   const ctx = createOdfContext(archive, sheet, diag);
+  const legacyListLevels = new Map<string, Map<number, LegacyListLevel>>();
+  for (const root of [stylesRoot, contentRoot]) if (root !== undefined) collectLegacyListLevels(root, legacyListLevels);
+  LEGACY_LIST_LEVELS.set(ctx, legacyListLevels);
   const embeddedFonts =
     options.extractEmbeddedFonts === false
       ? []
@@ -582,6 +592,112 @@ function resolveBitmapTileSizePt(
   return { widthPt: Number(w.toFixed(2)), heightPt: Number(h.toFixed(2)) };
 }
 
+/**
+ * List-level geometry of the `label-width-and-position` mode (ODF 1.3 `text:list-level-position-and-space-mode`,
+ * the default when no `style:list-label-alignment` is present): the label starts `text:space-before` after the
+ * paragraph's left margin and the text starts at least `text:min-label-width` after the label start.
+ * `markerScale` is a relative label size (`fo:font-size="45%"` on the level's `style:text-properties`).
+ */
+interface LegacyListLevel {
+  readonly spaceBeforePt: number;
+  readonly minLabelWidthPt: number;
+  readonly markerScale?: number;
+}
+
+const LEGACY_LIST_LEVELS = new WeakMap<OdtCtx, ReadonlyMap<string, ReadonlyMap<number, LegacyListLevel>>>();
+
+function collectLegacyListLevels(root: XmlElement, out: Map<string, Map<number, LegacyListLevel>>): void {
+  const visit = (el: XmlElement, depth: number): void => {
+    if (depth > 64) return;
+    if (el.ns === ODF_NS.text && el.localName === 'list-style') {
+      const name = st(el, 'name');
+      if (name !== undefined && !out.has(name)) {
+        const levels = new Map<number, LegacyListLevel>();
+        for (const lvl of el.children) {
+          if (lvl.type !== 'element' || lvl.ns !== ODF_NS.text || !lvl.localName.startsWith('list-level-style-')) continue;
+          const props = childElements(lvl, ODF_NS.style, 'list-level-properties')[0];
+          if (props === undefined || childElements(props, ODF_NS.style, 'list-label-alignment').length > 0) continue;
+          const mode = getAttr(props, ODF_NS.text, 'list-level-position-and-space-mode');
+          if (mode === 'label-alignment') continue;
+          const n = Number.parseInt(getAttr(lvl, ODF_NS.text, 'level') ?? '1', 10);
+          if (!Number.isFinite(n) || n < 1) continue;
+          const spaceBeforePt = parseOdfLengthPt(getAttr(props, ODF_NS.text, 'space-before')) ?? 0;
+          const minLabelWidthPt = parseOdfLengthPt(getAttr(props, ODF_NS.text, 'min-label-width')) ?? 0;
+          const tp = childElements(lvl, ODF_NS.style, 'text-properties')[0];
+          const markerScale = parseOdfPercent(getAttr(tp, ODF_NS.fo, 'font-size'));
+          if (spaceBeforePt === 0 && minLabelWidthPt === 0 && markerScale === undefined) continue;
+          levels.set(n - 1, {
+            spaceBeforePt,
+            minLabelWidthPt,
+            ...(markerScale !== undefined && markerScale > 0 ? { markerScale } : {}),
+          });
+        }
+        if (levels.size > 0) out.set(name, levels);
+      }
+    }
+    for (const c of el.children) if (c.type === 'element') visit(c, depth + 1);
+  };
+  visit(root, 0);
+}
+
+/**
+ * `text:style-name` of the enclosing `text:list` for every paragraph under `container`, in document order
+ * (nested lists inherit the outer list's style, ODF 1.3 §5.3.1), so list paragraphs can be matched to levels.
+ */
+function listStyleNamesInOrder(container: XmlElement): (string | undefined)[] {
+  const names: (string | undefined)[] = [];
+  const walk = (el: XmlElement, listStyle: string | undefined, inList: boolean, depth: number): void => {
+    if (depth > 64) return;
+    for (const c of el.children) {
+      if (c.type !== 'element' || c.ns !== ODF_NS.text) continue;
+      if (c.localName === 'list') walk(c, getAttr(c, ODF_NS.text, 'style-name') ?? listStyle, true, depth + 1);
+      else if (c.localName === 'list-item' || c.localName === 'list-header') walk(c, listStyle, inList, depth + 1);
+      else if ((c.localName === 'p' || c.localName === 'h') && inList) names.push(listStyle);
+    }
+  };
+  walk(container, undefined, false, 0);
+  return names;
+}
+
+/** Anchor fractions (0 = start edge, 0.5 = middle, 1 = end edge) for each `draw:fill-image-ref-point` keyword. */
+const REF_POINT_FRACTIONS: Readonly<Record<string, readonly [number, number]>> = {
+  'top-left': [0, 0],
+  top: [0.5, 0],
+  'top-right': [1, 0],
+  left: [0, 0.5],
+  center: [0.5, 0.5],
+  right: [1, 0.5],
+  'bottom-left': [0, 1],
+  bottom: [0.5, 1],
+  'bottom-right': [1, 1],
+};
+
+/**
+ * Slide-background tile origin from `draw:fill-image-ref-point` + `draw:fill-image-ref-point-x` / `-y`
+ * (ODF 1.3 §20.127–20.129): the named point of one tile is aligned with the same named point of the
+ * filled area, then the tile grid is shifted by the x / y offsets, which are percentages of the tile
+ * width / height. With zero offsets the CSS keyword mapping is kept; non-zero offsets (which a CSS
+ * keyword cannot express) become an explicit `<x>pt <y>pt` tile origin measured from the area's top-left.
+ */
+function tiledBackgroundPosition(
+  point: string | undefined,
+  offsetXRatio: number | undefined,
+  offsetYRatio: number | undefined,
+  tile: { widthPt: number; heightPt: number } | undefined,
+  areaWidthPt: number,
+  areaHeightPt: number,
+): string | undefined {
+  const keyword = fillImageRefPointToCss(point, offsetXRatio, offsetYRatio);
+  const ox = offsetXRatio ?? 0;
+  const oy = offsetYRatio ?? 0;
+  if (tile === undefined || (ox === 0 && oy === 0)) return keyword;
+  const [fx, fy] = REF_POINT_FRACTIONS[point ?? 'center'] ?? REF_POINT_FRACTIONS['center']!;
+  const x = fx * (areaWidthPt - tile.widthPt) + ox * tile.widthPt;
+  const y = fy * (areaHeightPt - tile.heightPt) + oy * tile.heightPt;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return keyword;
+  return `${Number(x.toFixed(3))}pt ${Number(y.toFixed(3))}pt`;
+}
+
 function collectMasters(stylesRoot: XmlElement): Map<string, MasterInfo> {
   const out = new Map<string, MasterInfo>();
   for (const container of childElements(stylesRoot, ODF_NS.office, 'master-styles')) {
@@ -948,9 +1064,9 @@ function graphicLayerForShape(
   presStyleName: string | undefined,
   ctx: OdtCtx,
 ): GraphicLayer | undefined {
-  const graphic = ctx.styles.resolve('graphic', styleName, 'content').graphic;
+  const graphic = ctx.styles.resolve('graphic', styleName, ctx.scope).graphic;
   const presentation =
-    presStyleName !== undefined ? ctx.styles.resolve('presentation', presStyleName, 'content').graphic : undefined;
+    presStyleName !== undefined ? ctx.styles.resolve('presentation', presStyleName, ctx.scope).graphic : undefined;
   return mergeGraphic(graphic, presentation);
 }
 
@@ -1153,6 +1269,7 @@ function parseSlide(
       // field placeholders: keep the frame geometry and substitute the slide's `presentation:use-*-name`
       // values (or the current date / page number). Literal placeholder text such as `<number>` is not drawn.
       let masterFieldText: string | undefined;
+      if (visitingMaster && cls !== undefined && MASTER_LAYOUT_ONLY_CLASSES.has(cls)) continue;
       if (visitingMaster && cls !== undefined && MASTER_FIELD_PLACEHOLDER_CLASSES.has(cls)) {
         masterFieldText = placeholderTextFor(cls);
         if (masterFieldText === undefined || masterFieldText === '') continue;
@@ -1222,7 +1339,7 @@ function parseSlide(
       let content = parseFrameContent(el, ctx, presStyleName, masterName, cls === 'outline');
       if (masterFieldText !== undefined) {
         const baseBlocks = content?.type === 'text' ? content.blocks : [];
-        const blocks = applyPlaceholderText(baseBlocks, masterFieldText);
+        const blocks = applyPlaceholderText(baseBlocks, masterFieldText, fieldRunStyle(el, ctx, presStyleName));
         content = { type: 'text', blocks, ...textLayoutFromGraphic(gProps) };
       }
       if (content === undefined) continue;
@@ -1255,9 +1372,17 @@ function parseSlide(
   const masterPageStyle = masterStyle === undefined ? undefined : pageProps.get(masterStyle);
   const bgObjectsVisible = pageStyle?.backgroundObjectsVisible ?? masterPageStyle?.backgroundObjectsVisible ?? true;
   if (bgObjectsVisible && masterInfo !== undefined) {
+    // Master-page automatic styles (`MP1`, `Mpr4`, ...) live in styles.xml `office:automatic-styles`
+    // (ODF 1.3 §3.15.2), so the master's frames resolve in the styles scope, not the content scope.
+    const prevScope = ctx.scope;
+    const prevPart = ctx.part;
+    ctx.scope = 'styles';
+    ctx.part = 'styles.xml';
     visitingMaster = true;
     visitChildren(masterInfo.element, 0);
     visitingMaster = false;
+    ctx.scope = prevScope;
+    ctx.part = prevPart;
   }
   visitChildren(page, 0);
 
@@ -1287,10 +1412,13 @@ function parseSlide(
       : undefined;
   const backgroundImagePosition =
     bitmapLoaded !== undefined
-      ? fillImageRefPointToCss(
+      ? tiledBackgroundPosition(
           bitmapStyle?.backgroundImageRefPoint,
           bitmapStyle?.backgroundImageRefPointXRatio,
           bitmapStyle?.backgroundImageRefPointYRatio,
+          backgroundImageSizePt,
+          env.slideWidthPt,
+          env.slideHeightPt,
         )
       : undefined;
   const hidden = pageStyle?.hidden ?? masterPageStyle?.hidden;
@@ -1604,13 +1732,34 @@ function formatOdfDateStyle(style: OdfDateStyle | undefined, date: Date): string
 }
 
 /** Replaces a master field-placeholder's inlines with the slide's resolved header/footer/date/page-number text. */
-function applyPlaceholderText(blocks: readonly BlockNode[], text: string): BlockNode[] {
+function applyPlaceholderText(blocks: readonly BlockNode[], text: string, inherited: RunStyle): BlockNode[] {
   const firstPara = blocks.find((b): b is ParagraphBlock => b.kind === 'paragraph');
   const sample = firstPara?.children.find((c) => c.kind === 'text' || c.kind === 'field');
-  const runStyle =
-    sample?.kind === 'text' ? sample.style : sample?.kind === 'field' ? sample.style : { fontSizePt: 12 };
+  const ownStyle = sample?.kind === 'text' ? sample.style : sample?.kind === 'field' ? sample.style : undefined;
+  const runStyle: RunStyle = { ...inherited, ...ownStyle };
   const paraStyle = firstPara?.style ?? {};
   return [{ kind: 'paragraph', style: paraStyle, pagination: {}, children: [{ kind: 'text', text, style: runStyle }] }];
+}
+
+/**
+ * Run formatting of a master-page header / footer / date-time field (`presentation:footer` etc.). The field
+ * has no text node of its own, so it is formatted by the style chain that would format its text: the
+ * `default-style` of the graphic family (ODF 1.3 §16.2), the frame's presentation style, the frame's
+ * `draw:text-style-name`, the paragraph style, then the enclosing `text:span` style.
+ */
+function fieldRunStyle(frame: XmlElement, ctx: OdtCtx, presStyleName: string | undefined): RunStyle {
+  const textOf = (family: string, name: string | undefined): RunStyle =>
+    name === undefined ? {} : { ...ctx.styles.resolve(family, name, ctx.scope).text.set };
+  const textBox = childElements(frame, ODF_NS.draw, 'text-box')[0];
+  const para = textBox === undefined ? undefined : childElements(textBox, ODF_NS.text, 'p')[0];
+  const span = para === undefined ? undefined : childElements(para, ODF_NS.text, 'span')[0];
+  return {
+    ...ctx.styles.resolve('graphic', undefined, ctx.scope).text.set,
+    ...textOf('presentation', presStyleName),
+    ...textOf('paragraph', dr(frame, 'text-style-name')),
+    ...textOf('paragraph', getAttr(para, ODF_NS.text, 'style-name')),
+    ...textOf('text', getAttr(span, ODF_NS.text, 'style-name')),
+  };
 }
 
 /** Converts one `draw:frame` / `draw:custom-shape` into a slide element's content. */
@@ -1632,11 +1781,9 @@ function parseFrameContent(
   const textBox = childElements(frame, ODF_NS.draw, 'text-box')[0];
   if (textBox !== undefined) {
     const rawBlocks = parseTextBlocks(textBox, ctx);
-    const blocks = applyPresentationDefaults(rawBlocks, ctx, presStyleName, masterName, isOutline);
+    const blocks = applyPresentationDefaults(rawBlocks, ctx, presStyleName, masterName, isOutline, listStyleNamesInOrder(textBox));
     if (blocks.length === 0) return undefined;
-    const g =
-      ctx.styles.resolve('graphic', dr(frame, 'style-name'), 'content').graphic ??
-      (presStyleName !== undefined ? ctx.styles.resolve('presentation', presStyleName, 'content').graphic : undefined);
+    const g = graphicLayerForShape(dr(frame, 'style-name'), presStyleName, ctx);
     return { type: 'text', blocks, ...textLayoutFromGraphic(g) };
   }
 
@@ -1644,9 +1791,7 @@ function parseFrameContent(
     const rawBlocks = parseTextBlocks(frame, ctx);
     const blocks = applyPresentationDefaults(rawBlocks, ctx, presStyleName, masterName, isOutline);
     if (blocks.length === 0) return undefined;
-    const g =
-      ctx.styles.resolve('graphic', dr(frame, 'style-name'), 'content').graphic ??
-      (presStyleName !== undefined ? ctx.styles.resolve('presentation', presStyleName, 'content').graphic : undefined);
+    const g = graphicLayerForShape(dr(frame, 'style-name'), presStyleName, ctx);
     return { type: 'text', blocks, ...textLayoutFromGraphic(g) };
   }
 
@@ -1664,15 +1809,19 @@ function applyPresentationDefaults(
   presStyleName: string | undefined,
   masterName: string | undefined,
   isOutline: boolean | undefined,
+  listStyleNames: readonly (string | undefined)[] = [],
 ): BlockNode[] {
   if (presStyleName === undefined && !isOutline) return blocks;
+  const legacyLevels = LEGACY_LIST_LEVELS.get(ctx);
+  let listParagraphIndex = 0;
   const resolvePres = (name: string | undefined) =>
     name !== undefined ? ctx.styles.resolve('presentation', name, 'styles') : undefined;
   // A frame's `presentation:style-name` is an automatic style in content.xml (its parent chain reaches the
-  // named master style in styles.xml). Resolve it in the content scope: `resolve` never yields undefined, so
-  // a styles-scope lookup would shadow the content automatic style with the family defaults.
+  // named master style in styles.xml); frames on a master page use styles.xml automatic styles instead.
+  // Resolve in the scope of the frame being parsed: `resolve` never yields undefined, so a styles-scope
+  // lookup of a content automatic style would shadow it with the family defaults.
   const baseProps =
-    presStyleName !== undefined ? ctx.styles.resolve('presentation', presStyleName, 'content') : undefined;
+    presStyleName !== undefined ? ctx.styles.resolve('presentation', presStyleName, ctx.scope) : undefined;
 
   return blocks.map((b) => {
     if (b.kind !== 'paragraph') return b;
@@ -1686,11 +1835,29 @@ function applyPresentationDefaults(
     if (props === undefined) return b;
     const baseRun = props.text.set;
     const basePara = props.para.set;
-    const style = { ...basePara, ...b.style };
+    let style = { ...basePara, ...b.style };
     const children = b.children.map((chNode) =>
       chNode.kind === 'text' ? { ...chNode, style: { ...baseRun, ...chNode.style } } : chNode,
     );
-    return { ...b, style, children };
+    let list = b.list;
+    if (list !== undefined) {
+      const named = listStyleNames[listParagraphIndex++];
+      const levelDef =
+        legacyLevels?.get(named ?? '')?.get(list.level) ??
+        (masterName !== undefined ? legacyLevels?.get(`${masterName}-outline1`)?.get(list.level) : undefined);
+      if (levelDef !== undefined) {
+        style = {
+          ...style,
+          indentLeftPt: (style.indentLeftPt ?? 0) + levelDef.spaceBeforePt + levelDef.minLabelWidthPt,
+          firstLineIndentPt: (style.firstLineIndentPt ?? 0) - levelDef.minLabelWidthPt,
+        };
+        const runSize = children.find((c) => c.kind === 'text')?.style.fontSizePt ?? baseRun.fontSizePt;
+        if (levelDef.markerScale !== undefined && runSize !== undefined) {
+          list = { ...list, markerStyle: { ...list.markerStyle, fontSizePt: Number((runSize * levelDef.markerScale).toFixed(2)) } };
+        }
+      }
+    }
+    return { ...b, style, children, ...(list !== undefined ? { list } : {}) };
   });
 }
 

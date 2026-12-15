@@ -1,5 +1,6 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import type {
   StatusFormatFilter,
   StatusSearch,
@@ -8,6 +9,7 @@ import type {
   StatusTab,
 } from '../router';
 import styles from './StatusPage.module.css';
+import { LanguageSelector } from './LanguageSelector';
 
 const FORMATS = ['all', 'docx', 'odt', 'pptx', 'odp', 'pdf'] as const;
 type FormatKey = (typeof FORMATS)[number];
@@ -206,7 +208,25 @@ function ariaSortFor(
   return dir === 'asc' ? 'ascending' : 'descending';
 }
 
+/** Translation keys for the glossary tooltips; resolved with `term()` inside the component. */
+const TERM_KEYS = {
+  ssim: 'status.term.ssim',
+  pages: 'status.term.pages',
+  libreoffice: 'status.term.libreoffice',
+  poppler: 'status.term.poppler',
+  specFacts: 'status.term.specFacts',
+  bodyRecall: 'status.term.bodyRecall',
+  artifactFpr: 'status.term.artifactFpr',
+  pua: 'status.term.pua',
+  readingOrder: 'status.term.readingOrder',
+  headings: 'status.term.headings',
+  tables: 'status.term.tables',
+  footnotes: 'status.term.footnotes',
+} as const;
+
 export function StatusPage() {
+  const { t, i18n } = useTranslation();
+  const term = (name: keyof typeof TERM_KEYS): string => t(TERM_KEYS[name]);
   const search = useSearch({ from: '/status' });
   const navigate = useNavigate({ from: '/status' });
   const [report, setReport] = useState<ParityReport | null>(null);
@@ -393,29 +413,31 @@ export function StatusPage() {
     if (report.generatedAt) {
       try {
         parts.push(
-          `Updated ${new Date(report.generatedAt).toLocaleDateString(undefined, {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-          })}`,
+          t('status.updated', {
+            date: new Date(report.generatedAt).toLocaleDateString(i18n.language, {
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+            }),
+          }),
         );
       } catch {
         /* ignore */
       }
     }
     if (report.facts?.upstreamCommit) {
-      parts.push(`facts @ ${report.facts.upstreamCommit.slice(0, 7)}`);
+      parts.push(t('status.factsAt', { sha: report.facts.upstreamCommit.slice(0, 7) }));
     }
     if (report.referenceTools?.soffice) parts.push(report.referenceTools.soffice);
     if (report.referenceTools?.pdftoppm) parts.push('Poppler');
     return parts;
-  }, [report]);
+  }, [report, t, i18n.language]);
 
   const emptyMsg =
     loadError !== null
-      ? `Could not load status report (${loadError}).`
+      ? t('status.loadError', { error: loadError })
       : report === null
-        ? 'Loading report…'
+        ? t('status.loading')
         : null;
 
   function renderVisualSummary() {
@@ -427,28 +449,51 @@ export function StatusPage() {
     return (
       <>
         <div className={styles.stat}>
-          <div className={styles.statLabel}>Mean Visual SSIM</div>
+          <div className={styles.statLabel}>
+            {t('status.meanVisual')}{' '}
+            <abbr className={styles.term} title={term('ssim')}>
+              SSIM
+            </abbr>
+          </div>
           <div className={`${styles.statValue} ${toneClass(scoreTone(meanSsim))}`}>
             {fmtScore(meanSsim)}
           </div>
           <div className={styles.statSub}>
-            {s.measured} documents · {report.dpi} DPI
+            {t('status.documentsDpi', { n: s.measured, dpi: report.dpi })}
           </div>
         </div>
         <div className={styles.stat}>
-          <div className={styles.statLabel}>Exact Page Matches</div>
+          <div className={styles.statLabel} title={term('pages')}>
+            {t('status.exactPageMatches')}
+          </div>
           <div className={`${styles.statValue}${allMatched ? ` ${styles.toneGood}` : ''}`}>
             {s.pageMatches} / {s.measured}
           </div>
-          <div className={styles.statSub}>vs. LibreOffice &amp; Poppler</div>
+          <div className={styles.statSub}>
+            {t('status.vsReferences')}{' '}
+            <abbr className={styles.term} title={term('libreoffice')}>
+              LibreOffice
+            </abbr>{' '}
+            &amp;{' '}
+            <abbr className={styles.term} title={term('poppler')}>
+              Poppler
+            </abbr>
+          </div>
         </div>
         <div className={styles.stat}>
-          <div className={styles.statLabel}>Spec Conformance</div>
+          <div className={styles.statLabel}>
+            <abbr className={styles.term} title={term('specFacts')}>
+              {t('status.specConformance')}
+            </abbr>
+          </div>
           <div className={`${styles.statValue} ${styles.toneGood}`}>
             {facts.vectorsPassed} / {facts.vectorsTotal}
           </div>
           <div className={styles.statSub}>
-            {facts.factsMapped.toLocaleString()} / {facts.factsTotal.toLocaleString()} facts verified
+            {t('status.factsVerified', {
+              mapped: facts.factsMapped.toLocaleString(i18n.language),
+              total: facts.factsTotal.toLocaleString(i18n.language),
+            })}
           </div>
         </div>
       </>
@@ -465,27 +510,39 @@ export function StatusPage() {
     return (
       <>
         <div className={styles.stat}>
-          <div className={styles.statLabel}>Mean Body Recall</div>
+          <div className={styles.statLabel}>
+            <abbr className={styles.term} title={term('bodyRecall')}>
+              {t('status.meanBodyRecall')}
+            </abbr>
+          </div>
           <div className={`${styles.statValue} ${toneClass(scoreTone(bench.meanBodyPreservation))}`}>
             {fmtPct(bench.meanBodyPreservation)}
           </div>
-          <div className={styles.statSub}>{bench.measuredDocs} untagged PDFs · 4-gram recall</div>
+          <div className={styles.statSub}>{t('status.untaggedRecall', { n: bench.measuredDocs })}</div>
         </div>
         <div className={styles.stat}>
-          <div className={styles.statLabel}>Artifact False Positives</div>
+          <div className={styles.statLabel}>
+            <abbr className={styles.term} title={term('artifactFpr')}>
+              {t('status.artifactFalsePositives')}
+            </abbr>
+          </div>
           <div className={`${styles.statValue} ${fprOk ? styles.toneGood : styles.toneBad}`}>
             {fmtPct(bench.maxArtifactFalsePositiveRate)}
           </div>
-          <div className={styles.statSub}>max across corpus (0 body text dropped)</div>
+          <div className={styles.statSub}>{t('status.maxAcrossCorpus')}</div>
         </div>
         <div className={styles.stat}>
-          <div className={styles.statLabel}>PUA Clean</div>
+          <div className={styles.statLabel}>
+            <abbr className={styles.term} title={term('pua')}>
+              {t('status.puaClean')}
+            </abbr>
+          </div>
           <div
             className={`${styles.statValue} ${bench.allPuaClean ? styles.toneGood : styles.toneBad}`}
           >
             {puaCleanCount} / {bench.measuredDocs}
           </div>
-          <div className={styles.statSub}>zero private-use glyph leaks</div>
+          <div className={styles.statSub}>{t('status.zeroPuaLeaks')}</div>
         </div>
       </>
     );
@@ -497,325 +554,394 @@ export function StatusPage() {
   }
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <header className={styles.topbar}>
         <Link className={styles.brand} to="/">
           <img src={favicon} alt="" width={20} height={20} />
           <span>Office Document Viewer</span>
         </Link>
-        <Link className={styles.backLink} to="/">
-          &larr; Open Viewer
-        </Link>
+        <div className={styles.headerActions}>
+          <LanguageSelector />
+          <Link className={styles.backLink} to="/">
+            {t('status.backToViewer')}
+          </Link>
+        </div>
       </header>
 
-      <h1 className={styles.title}>Status</h1>
+      <main>
+        <h1 className={styles.title}>{t('status.title')}</h1>
 
-      <div
-        className={styles.tabs}
-        role="tablist"
-        aria-label="Status views"
-        ref={tabsRef}
-        onKeyDown={onTabsKeyDown}
-      >
-        <button
-          type="button"
-          className={styles.tab}
-          role="tab"
-          id="tab-visual"
-          aria-controls="panel-visual"
-          aria-selected={tab === 'visual'}
-          tabIndex={tab === 'visual' ? 0 : -1}
-          onClick={() => setTab('visual')}
+        <div
+          className={styles.tabs}
+          role="tablist"
+          aria-label={t('status.viewsLabel')}
+          ref={tabsRef}
+          onKeyDown={onTabsKeyDown}
         >
-          Visual Parity{' '}
-          <span className={styles.tabCount}>{visualCount > 0 ? visualCount : ''}</span>
-        </button>
-        <button
-          type="button"
-          className={styles.tab}
-          role="tab"
-          id="tab-a11y"
-          aria-controls="panel-a11y"
-          aria-selected={tab === 'a11y'}
-          tabIndex={tab === 'a11y' ? 0 : -1}
-          onClick={() => setTab('a11y')}
-        >
-          PDF Accessibility{' '}
-          <span className={styles.tabCount}>{a11yCount > 0 ? a11yCount : ''}</span>
-        </button>
-      </div>
-
-      <section
-        id="panel-visual"
-        role="tabpanel"
-        aria-labelledby="tab-visual"
-        className={tab !== 'visual' ? styles.panelHidden : undefined}
-      >
-        <div className={styles.summaryBar} aria-label="Visual parity summary">
-          {renderVisualSummary()}
+          <button
+            type="button"
+            className={styles.tab}
+            role="tab"
+            id="tab-visual"
+            aria-controls="panel-visual"
+            aria-selected={tab === 'visual'}
+            tabIndex={tab === 'visual' ? 0 : -1}
+            onClick={() => setTab('visual')}
+          >
+            {t('status.tabVisual')}{' '}
+            <span className={styles.tabCount}>{visualCount > 0 ? visualCount : ''}</span>
+          </button>
+          <button
+            type="button"
+            className={styles.tab}
+            role="tab"
+            id="tab-a11y"
+            aria-controls="panel-a11y"
+            aria-selected={tab === 'a11y'}
+            tabIndex={tab === 'a11y' ? 0 : -1}
+            onClick={() => setTab('a11y')}
+          >
+            {t('status.tabA11y')}{' '}
+            <span className={styles.tabCount}>{a11yCount > 0 ? a11yCount : ''}</span>
+          </button>
         </div>
-        <div className={styles.toolbar}>
-          <div className={styles.filters} role="group" aria-label="Filter by format">
-            {FORMATS.filter((f) => f === 'all' || (formatCounts[f] ?? 0) > 0).map((f) => {
-              const label = f === 'all' ? 'All' : f.toUpperCase();
-              const pressed = format === f;
-              return (
-                <button
-                  key={f}
-                  type="button"
-                  className={styles.filterBtn}
-                  aria-pressed={pressed}
-                  onClick={() => onFormatClick(f)}
-                >
-                  {label} <span className={styles.tabCount}>{formatCounts[f] ?? 0}</span>
-                </button>
-              );
-            })}
+
+        <section
+          id="panel-visual"
+          role="tabpanel"
+          aria-labelledby="tab-visual"
+          hidden={tab !== 'visual'}
+        >
+          <div className={styles.summaryBar} role="group" aria-label={t('status.visualSummaryLabel')}>
+            {renderVisualSummary()}
           </div>
-        </div>
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th scope="col" aria-sort={ariaSortFor(visualSort.col, 'title', visualSort.dir)}>
-                  <button type="button" className={styles.sortBtn} onClick={() => onSortClick('visual', 'title')}>
-                    Document{' '}
-                    <span aria-hidden="true">{sortIndicator(visualSort.col, 'title', visualSort.dir)}</span>
+          <div className={styles.toolbar}>
+            <div className={styles.filters} role="group" aria-label={t('status.filterFormat')}>
+              {FORMATS.filter((f) => f === 'all' || (formatCounts[f] ?? 0) > 0).map((f) => {
+                const label = f === 'all' ? t('status.all') : f.toUpperCase();
+                const pressed = format === f;
+                return (
+                  <button
+                    key={f}
+                    type="button"
+                    className={styles.filterBtn}
+                    aria-pressed={pressed}
+                    onClick={() => onFormatClick(f)}
+                  >
+                    {label} <span className={styles.tabCount}>{formatCounts[f] ?? 0}</span>
                   </button>
-                </th>
-                <th scope="col">Format</th>
-                <th
-                  scope="col"
-                  className={styles.num}
-                  aria-sort={ariaSortFor(visualSort.col, 'pages', visualSort.dir)}
-                >
-                  <button type="button" className={styles.sortBtn} onClick={() => onSortClick('visual', 'pages')}>
-                    Pages{' '}
-                    <span aria-hidden="true">{sortIndicator(visualSort.col, 'pages', visualSort.dir)}</span>
-                  </button>
-                </th>
-                <th
-                  scope="col"
-                  className={styles.num}
-                  aria-sort={ariaSortFor(visualSort.col, 'ssim', visualSort.dir)}
-                >
-                  <button type="button" className={styles.sortBtn} onClick={() => onSortClick('visual', 'ssim')}>
-                    SSIM{' '}
-                    <span aria-hidden="true">{sortIndicator(visualSort.col, 'ssim', visualSort.dir)}</span>
-                  </button>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {emptyMsg !== null ? (
+                );
+              })}
+            </div>
+          </div>
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <caption className="visually-hidden">{t('status.captionVisual')}</caption>
+              <thead>
                 <tr>
-                  <td colSpan={4} className={styles.emptyState}>
-                    {emptyMsg}
-                  </td>
+                  <th scope="col" aria-sort={ariaSortFor(visualSort.col, 'title', visualSort.dir)}>
+                    <button type="button" className={styles.sortBtn} onClick={() => onSortClick('visual', 'title')}>
+                      {t('status.colDocument')}{' '}
+                      <span aria-hidden="true">{sortIndicator(visualSort.col, 'title', visualSort.dir)}</span>
+                    </button>
+                  </th>
+                  <th scope="col">{t('status.colFormat')}</th>
+                  <th
+                    scope="col"
+                    className={styles.num}
+                    aria-sort={ariaSortFor(visualSort.col, 'pages', visualSort.dir)}
+                  >
+                    <button
+                      type="button"
+                      className={styles.sortBtn}
+                      title={term('pages')}
+                      onClick={() => onSortClick('visual', 'pages')}
+                    >
+                      {t('status.colPages')}{' '}
+                      <span aria-hidden="true">{sortIndicator(visualSort.col, 'pages', visualSort.dir)}</span>
+                    </button>
+                  </th>
+                  <th
+                    scope="col"
+                    className={styles.num}
+                    aria-sort={ariaSortFor(visualSort.col, 'ssim', visualSort.dir)}
+                  >
+                    <button
+                      type="button"
+                      className={styles.sortBtn}
+                      title={term('ssim')}
+                      onClick={() => onSortClick('visual', 'ssim')}
+                    >
+                      {t('status.colSsim')}{' '}
+                      <span aria-hidden="true">{sortIndicator(visualSort.col, 'ssim', visualSort.dir)}</span>
+                    </button>
+                  </th>
                 </tr>
-              ) : visualRows.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className={styles.emptyState}>
-                    No documents match.
-                  </td>
-                </tr>
-              ) : (
-                visualRows.map((d) => {
-                  const file = d.viewerPath || `/test-documents/${d.file}`;
-                  const pagesText = `${d.odvPages} / ${d.refPages}`;
-                  const pagesClass = d.pageMatch ? styles.toneMuted : styles.toneWarn;
-                  const tone = scoreTone(d.meanSsim);
-                  const pct =
-                    d.meanSsim !== null && d.meanSsim !== undefined
-                      ? Math.max(0, Math.min(100, Math.round(d.meanSsim * 100)))
-                      : 0;
-                  return (
-                    <tr key={d.file}>
-                      <td>
-                        <Link className={styles.docLink} to="/" search={{ file }}>
-                          {d.title}
-                        </Link>
-                      </td>
-                      <td>
-                        <span className={styles.fmtTag}>{d.format.toUpperCase()}</span>
-                      </td>
-                      <td className={`${styles.num} ${pagesClass}`}>{pagesText}</td>
-                      <td className={styles.num}>
-                        <span className={styles.ssimCell}>
-                          <span className={toneClass(tone)}>{fmtScore(d.meanSsim)}</span>
-                          <span className={styles.bar} aria-hidden="true">
-                            <span
-                              className={`${styles.barFill} ${fillClass(tone)}`}
-                              style={{ width: `${pct}%` }}
-                            />
+              </thead>
+              <tbody>
+                {emptyMsg !== null ? (
+                  <tr>
+                    <td colSpan={4} className={styles.emptyState}>
+                      <span role="status">{emptyMsg}</span>
+                    </td>
+                  </tr>
+                ) : visualRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className={styles.emptyState}>
+                      {t('status.noMatch')}
+                    </td>
+                  </tr>
+                ) : (
+                  visualRows.map((d) => {
+                    const file = d.viewerPath || `/test-documents/${d.file}`;
+                    const refTool = d.format.toUpperCase() === 'PDF' ? 'Poppler' : 'LibreOffice';
+                    const isSlide = d.format.toUpperCase() === 'PPTX' || d.format.toUpperCase() === 'ODP';
+                    const unit = t(isSlide ? 'status.unitSlide' : 'status.unitPage', { count: d.odvPages });
+                    const pagesText = d.pageMatch
+                      ? `${d.odvPages}`
+                      : t('status.versus', { n: d.odvPages, m: d.refPages });
+                    const deltaSign = d.pageDelta > 0 ? `+${d.pageDelta}` : `${d.pageDelta}`;
+                    const pagesTitle = d.pageMatch
+                      ? t('status.pagesMatch', { n: d.odvPages, unit, tool: refTool })
+                      : t('status.pagesMismatch', {
+                          n: d.odvPages,
+                          unit,
+                          ref: d.refPages,
+                          tool: refTool,
+                          delta: deltaSign,
+                        });
+                    const pagesClass = d.pageMatch ? styles.toneMuted : styles.toneWarn;
+                    const tone = scoreTone(d.meanSsim);
+                    const pct =
+                      d.meanSsim !== null && d.meanSsim !== undefined
+                        ? Math.max(0, Math.min(100, Math.round(d.meanSsim * 100)))
+                        : 0;
+                    return (
+                      <tr key={d.file}>
+                        <td>
+                          <Link className={styles.docLink} to="/" search={{ file }}>
+                            {d.title}
+                          </Link>
+                        </td>
+                        <td>
+                          <span className={styles.fmtTag}>{d.format.toUpperCase()}</span>
+                        </td>
+                        <td className={`${styles.num} ${pagesClass}`} title={pagesTitle}>
+                          {pagesText}
+                        </td>
+                        <td className={styles.num}>
+                          <span className={styles.ssimCell}>
+                            <span className={toneClass(tone)}>{fmtScore(d.meanSsim)}</span>
+                            <span className={styles.bar} aria-hidden="true">
+                              <span
+                                className={`${styles.barFill} ${fillClass(tone)}`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </span>
                           </span>
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
-      <section
-        id="panel-a11y"
-        role="tabpanel"
-        aria-labelledby="tab-a11y"
-        className={tab !== 'a11y' ? styles.panelHidden : undefined}
-      >
-        <div className={styles.summaryBar} aria-label="Accessibility summary">
-          {renderA11ySummary()}
-        </div>
-        <p className={styles.lede}>
-          Closed-loop round-trip test: DOCX/ODT documents converted to PDF via LibreOffice, stripped
-          of all PDF structure tags, and reconstructed by{' '}
-          <code>@office-document-viewer/pdf-a11y</code>.
-        </p>
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th scope="col" aria-sort={ariaSortFor(a11ySort.col, 'file', a11ySort.dir)}>
-                  <button type="button" className={styles.sortBtn} onClick={() => onSortClick('a11y', 'file')}>
-                    Document{' '}
-                    <span aria-hidden="true">{sortIndicator(a11ySort.col, 'file', a11ySort.dir)}</span>
-                  </button>
-                </th>
-                <th
-                  scope="col"
-                  className={styles.num}
-                  aria-sort={ariaSortFor(a11ySort.col, 'bodyPreservation', a11ySort.dir)}
-                >
-                  <button
-                    type="button"
-                    className={styles.sortBtn}
-                    onClick={() => onSortClick('a11y', 'bodyPreservation')}
-                  >
-                    Body Recall{' '}
-                    <span aria-hidden="true">
-                      {sortIndicator(a11ySort.col, 'bodyPreservation', a11ySort.dir)}
-                    </span>
-                  </button>
-                </th>
-                <th
-                  scope="col"
-                  className={styles.num}
-                  aria-sort={ariaSortFor(a11ySort.col, 'readingOrderTau', a11ySort.dir)}
-                >
-                  <button
-                    type="button"
-                    className={styles.sortBtn}
-                    onClick={() => onSortClick('a11y', 'readingOrderTau')}
-                  >
-                    Reading Order{' '}
-                    <span aria-hidden="true">
-                      {sortIndicator(a11ySort.col, 'readingOrderTau', a11ySort.dir)}
-                    </span>
-                  </button>
-                </th>
-                <th
-                  scope="col"
-                  className={styles.num}
-                  aria-sort={ariaSortFor(a11ySort.col, 'headingF1', a11ySort.dir)}
-                >
-                  <button type="button" className={styles.sortBtn} onClick={() => onSortClick('a11y', 'headingF1')}>
-                    Headings{' '}
-                    <span aria-hidden="true">{sortIndicator(a11ySort.col, 'headingF1', a11ySort.dir)}</span>
-                  </button>
-                </th>
-                <th
-                  scope="col"
-                  className={styles.num}
-                  aria-sort={ariaSortFor(a11ySort.col, 'tableF1', a11ySort.dir)}
-                >
-                  <button type="button" className={styles.sortBtn} onClick={() => onSortClick('a11y', 'tableF1')}>
-                    Tables{' '}
-                    <span aria-hidden="true">{sortIndicator(a11ySort.col, 'tableF1', a11ySort.dir)}</span>
-                  </button>
-                </th>
-                <th
-                  scope="col"
-                  className={styles.num}
-                  aria-sort={ariaSortFor(a11ySort.col, 'footnoteF1', a11ySort.dir)}
-                >
-                  <button
-                    type="button"
-                    className={styles.sortBtn}
-                    onClick={() => onSortClick('a11y', 'footnoteF1')}
-                  >
-                    Footnotes{' '}
-                    <span aria-hidden="true">{sortIndicator(a11ySort.col, 'footnoteF1', a11ySort.dir)}</span>
-                  </button>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {emptyMsg !== null ? (
+        <section
+          id="panel-a11y"
+          role="tabpanel"
+          aria-labelledby="tab-a11y"
+          hidden={tab !== 'a11y'}
+        >
+          <div className={styles.summaryBar} role="group" aria-label={t('status.a11ySummaryLabel')}>
+            {renderA11ySummary()}
+          </div>
+          <p className={styles.lede}>
+            <Trans
+              i18nKey="status.a11yLede"
+              components={{
+                lo: <abbr className={styles.term} title={term('libreoffice')} />,
+                code: <code />,
+              }}
+            />
+          </p>
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <caption className="visually-hidden">{t('status.captionA11y')}</caption>
+              <thead>
                 <tr>
-                  <td colSpan={6} className={styles.emptyState}>
-                    {emptyMsg}
-                  </td>
+                  <th scope="col" aria-sort={ariaSortFor(a11ySort.col, 'file', a11ySort.dir)}>
+                    <button type="button" className={styles.sortBtn} onClick={() => onSortClick('a11y', 'file')}>
+                      {t('status.colDocument')}{' '}
+                      <span aria-hidden="true">{sortIndicator(a11ySort.col, 'file', a11ySort.dir)}</span>
+                    </button>
+                  </th>
+                  <th
+                    scope="col"
+                    className={styles.num}
+                    aria-sort={ariaSortFor(a11ySort.col, 'bodyPreservation', a11ySort.dir)}
+                  >
+                    <button
+                      type="button"
+                      className={styles.sortBtn}
+                      title={term('bodyRecall')}
+                      onClick={() => onSortClick('a11y', 'bodyPreservation')}
+                    >
+                      {t('status.colBodyRecall')}{' '}
+                      <span aria-hidden="true">
+                        {sortIndicator(a11ySort.col, 'bodyPreservation', a11ySort.dir)}
+                      </span>
+                    </button>
+                  </th>
+                  <th
+                    scope="col"
+                    className={styles.num}
+                    aria-sort={ariaSortFor(a11ySort.col, 'readingOrderTau', a11ySort.dir)}
+                  >
+                    <button
+                      type="button"
+                      className={styles.sortBtn}
+                      title={term('readingOrder')}
+                      onClick={() => onSortClick('a11y', 'readingOrderTau')}
+                    >
+                      {t('status.colReadingOrder')}{' '}
+                      <span aria-hidden="true">
+                        {sortIndicator(a11ySort.col, 'readingOrderTau', a11ySort.dir)}
+                      </span>
+                    </button>
+                  </th>
+                  <th
+                    scope="col"
+                    className={styles.num}
+                    aria-sort={ariaSortFor(a11ySort.col, 'headingF1', a11ySort.dir)}
+                  >
+                    <button
+                      type="button"
+                      className={styles.sortBtn}
+                      title={term('headings')}
+                      onClick={() => onSortClick('a11y', 'headingF1')}
+                    >
+                      {t('status.colHeadings')}{' '}
+                      <span aria-hidden="true">{sortIndicator(a11ySort.col, 'headingF1', a11ySort.dir)}</span>
+                    </button>
+                  </th>
+                  <th
+                    scope="col"
+                    className={styles.num}
+                    aria-sort={ariaSortFor(a11ySort.col, 'tableF1', a11ySort.dir)}
+                  >
+                    <button
+                      type="button"
+                      className={styles.sortBtn}
+                      title={term('tables')}
+                      onClick={() => onSortClick('a11y', 'tableF1')}
+                    >
+                      {t('status.colTables')}{' '}
+                      <span aria-hidden="true">{sortIndicator(a11ySort.col, 'tableF1', a11ySort.dir)}</span>
+                    </button>
+                  </th>
+                  <th
+                    scope="col"
+                    className={styles.num}
+                    aria-sort={ariaSortFor(a11ySort.col, 'footnoteF1', a11ySort.dir)}
+                  >
+                    <button
+                      type="button"
+                      className={styles.sortBtn}
+                      title={term('footnotes')}
+                      onClick={() => onSortClick('a11y', 'footnoteF1')}
+                    >
+                      {t('status.colFootnotes')}{' '}
+                      <span aria-hidden="true">{sortIndicator(a11ySort.col, 'footnoteF1', a11ySort.dir)}</span>
+                    </button>
+                  </th>
                 </tr>
-              ) : !report?.pdfA11yBenchmark?.docs ? (
-                <tr>
-                  <td colSpan={6} className={styles.emptyState}>
-                    Accessibility benchmark data unavailable.
-                  </td>
-                </tr>
-              ) : (
-                a11yRows.map((d) => {
-                  const file = `/test-documents/${d.file}`;
-                  const extMatch = d.file.match(/\.([^.]+)$/);
-                  const fmt = extMatch ? extMatch[1].toUpperCase() : '';
-                  const label =
-                    titleByFile.get(d.file) ||
-                    d.file.replace(/\.(docx|odt)$/i, '').replace(/-/g, ' ');
-                  const warn: string[] = [];
-                  if (d.figurePuaClean === false) warn.push('PUA');
-                  if ((d.artifactFalsePositiveRate ?? 0) > 0.002) {
-                    warn.push(`FP ${fmtPct(d.artifactFalsePositiveRate)}`);
-                  }
-                  return (
-                    <tr key={d.file}>
-                      <td>
-                        <Link className={styles.docLink} to="/" search={{ file }}>
-                          {label}
-                        </Link>{' '}
-                        <span className={styles.fmtTag}>{fmt}</span>
-                        {warn.map((w) => (
-                          <span key={w} className={styles.flagWarn}>
-                            {w}
-                          </span>
-                        ))}
-                      </td>
-                      <td className={`${styles.num} ${toneClass(scoreTone(d.bodyPreservation))}`}>
-                        {fmtPct(d.bodyPreservation)}
-                      </td>
-                      <td className={`${styles.num} ${toneClass(scoreTone(d.readingOrderTau))}`}>
-                        {fmtScore(d.readingOrderTau)}
-                      </td>
-                      <td className={`${styles.num} ${toneClass(scoreTone(d.headingF1))}`}>
-                        {fmtScore(d.headingF1)}
-                      </td>
-                      <td className={`${styles.num} ${toneClass(scoreTone(d.tableF1))}`}>
-                        {fmtScore(d.tableF1)}
-                      </td>
-                      <td className={`${styles.num} ${toneClass(scoreTone(d.footnoteF1))}`}>
-                        {fmtScore(d.footnoteF1)}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              </thead>
+              <tbody>
+                {emptyMsg !== null ? (
+                  <tr>
+                    <td colSpan={6} className={styles.emptyState}>
+                      <span role="status">{emptyMsg}</span>
+                    </td>
+                  </tr>
+                ) : !report?.pdfA11yBenchmark?.docs ? (
+                  <tr>
+                    <td colSpan={6} className={styles.emptyState}>
+                      {t('status.a11yUnavailable')}
+                    </td>
+                  </tr>
+                ) : (
+                  a11yRows.map((d) => {
+                    const file = `/test-documents/${d.file}`;
+                    const extMatch = d.file.match(/\.([^.]+)$/);
+                    const fmt = extMatch ? extMatch[1].toUpperCase() : '';
+                    const label =
+                      titleByFile.get(d.file) ||
+                      d.file.replace(/\.(docx|odt)$/i, '').replace(/-/g, ' ');
+                    const warn: string[] = [];
+                    if (d.figurePuaClean === false) warn.push(t('status.flagPua'));
+                    if ((d.artifactFalsePositiveRate ?? 0) > 0.002) {
+                      warn.push(t('status.flagFalsePositive', { value: fmtPct(d.artifactFalsePositiveRate) }));
+                    }
+                    return (
+                      <tr key={d.file}>
+                        <td>
+                          <Link className={styles.docLink} to="/" search={{ file }}>
+                            {label}
+                          </Link>{' '}
+                          <span className={styles.fmtTag}>{fmt}</span>
+                          {warn.map((w) => (
+                            <span key={w} className={styles.flagWarn}>
+                              {w}
+                            </span>
+                          ))}
+                        </td>
+                        <td className={`${styles.num} ${toneClass(scoreTone(d.bodyPreservation))}`}>
+                          {fmtPct(d.bodyPreservation)}
+                        </td>
+                        <td className={`${styles.num} ${toneClass(scoreTone(d.readingOrderTau))}`}>
+                          {fmtScore(d.readingOrderTau)}
+                        </td>
+                        <td className={`${styles.num} ${toneClass(scoreTone(d.headingF1))}`}>
+                          {fmtScore(d.headingF1)}
+                        </td>
+                        <td className={`${styles.num} ${toneClass(scoreTone(d.tableF1))}`}>
+                          {fmtScore(d.tableF1)}
+                        </td>
+                        <td className={`${styles.num} ${toneClass(scoreTone(d.footnoteF1))}`}>
+                          {fmtScore(d.footnoteF1)}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
-      <footer className={styles.footer}>{footerParts.join(' · ')}</footer>
-    </main>
+      </main>
+
+      <footer className={styles.footer}>
+        {footerParts.map((part, idx) => (
+          <span key={part}>
+            {idx > 0 && ' · '}
+            {part === 'Poppler' ? (
+              <abbr className={styles.term} title={term('poppler')}>
+                {part}
+              </abbr>
+            ) : part.startsWith('LibreOffice') ? (
+              <abbr className={styles.term} title={term('libreoffice')}>
+                {part}
+              </abbr>
+            ) : (
+              part
+            )}
+          </span>
+        ))}
+      </footer>
+    </div>
   );
 }

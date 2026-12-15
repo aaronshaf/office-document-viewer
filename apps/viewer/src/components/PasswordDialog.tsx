@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type SyntheticEvent } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import styles from '../App.module.css';
 
 export interface PasswordDialogProps {
@@ -11,6 +12,7 @@ export interface PasswordDialogProps {
 
 /** Modal prompt for a password-protected document. The password lives only in this component's state. */
 export function PasswordDialog({ fileName, error, busy, onSubmit, onCancel }: PasswordDialogProps) {
+  const { t } = useTranslation();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [password, setPassword] = useState('');
@@ -76,14 +78,17 @@ export function PasswordDialog({ fileName, error, busy, onSubmit, onCancel }: Pa
     >
       <form className={styles.passwordDialogInner} onSubmit={submit}>
         <h2 id={titleId} className={styles.passwordDialogTitle}>
-          Password required
+          {t('password.title')}
         </h2>
         <p id={descriptionId} className={styles.passwordDialogText}>
-          <strong>{fileName}</strong> is password-protected. It is decrypted entirely on this device. The file and
-          password are never uploaded.
+          <Trans
+            i18nKey="password.description"
+            values={{ fileName }}
+            components={{ strong: <strong /> }}
+          />
         </p>
         <label className={styles.passwordLabel}>
-          <span>Password</span>
+          <span>{t('password.label')}</span>
           <input
             ref={inputRef}
             className={styles.passwordInput}
@@ -105,7 +110,7 @@ export function PasswordDialog({ fileName, error, busy, onSubmit, onCancel }: Pa
         )}
         <div className={styles.passwordActions}>
           <button type="button" className={styles.button} data-testid="password-cancel" onClick={onCancel}>
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             type="submit"
@@ -113,7 +118,7 @@ export function PasswordDialog({ fileName, error, busy, onSubmit, onCancel }: Pa
             data-testid="password-submit"
             disabled={busy || password === ''}
           >
-            {busy ? 'Unlocking…' : 'Unlock'}
+            {busy ? t('password.unlocking') : t('password.unlock')}
           </button>
         </div>
       </form>

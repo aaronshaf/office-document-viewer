@@ -123,6 +123,30 @@ function renderedHtmlHasVisibleFlow(html: string): boolean {
   return html.replace(/<[^>]+>/g, '').trim().length > 0;
 }
 
+/**
+ * ECMA-376 §17.3.1.24 `w:pBdr`: a paragraph border is drawn outside the text column by `w:space` plus the line width, so
+ * the text keeps its indent and the border (and any `w:shd` fill, which runs to the outer border edge) extends past the
+ * margins. The distances are exposed as custom properties that the DOCX stylesheet turns into negative inline margins.
+ */
+function paragraphBorderOutsetCss(p: ParagraphBlock): string {
+  if (p.textboxFrame !== undefined) return '';
+  const borders = p.style.borders;
+  if (borders === undefined) return '';
+  const outset = (edge: { readonly style: string; readonly widthPt: number; readonly spacePt?: number } | undefined): number =>
+    edge === undefined || edge.style === 'none' ? 0 : Math.round(((edge.spacePt ?? 0) + edge.widthPt) * 100) / 100;
+  const left = outset(borders.left);
+  const right = outset(borders.right);
+  const parts: string[] = [];
+  if (left > 0) parts.push(`--odv-bdr-out-l: ${pt(left)}`);
+  if (right > 0) parts.push(`--odv-bdr-out-r: ${pt(right)}`);
+  return parts.join('; ');
+}
+
+function withParagraphBorderOutset(css: string, p: ParagraphBlock): string {
+  const outset = paragraphBorderOutsetCss(p);
+  return outset === '' ? css : css === '' ? outset : `${css}; ${outset}`;
+}
+
 function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
   const { paragraphStyle, hangingTabLeaderPt } = resolveTabLeaderHangingLayout(p);
   const styleSource: ParagraphBlock = { ...p, style: paragraphStyle };
@@ -161,11 +185,11 @@ function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
       marker !== undefined && marker.length > 0
         ? `<span class="odv-heading-marker" aria-hidden="true"${cssDeclAttr(headingMarkerCss)}>${escapeHtml(marker)} </span>`
         : '';
-    return `<h${level} id="${escapeAttr(id)}" class="${fullClassName}${layout.classSuffix}"${lineDataAttr}${layout.dataAttrs}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(layout.css))}>${markerHtml}${body}</h${level}>`;
+    return `<h${level} id="${escapeAttr(id)}" class="${fullClassName}${layout.classSuffix}"${lineDataAttr}${layout.dataAttrs}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(withParagraphBorderOutset(layout.css, p)))}>${markerHtml}${body}</h${level}>`;
   }
 
   const layout = paragraphStyleCss(paragraphStyle, p.pagination, ctx, styleSource);
-  return `<p class="${fullClassName}${layout.classSuffix}"${lineDataAttr}${layout.dataAttrs}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(layout.css))}>${body}</p>`;
+  return `<p class="${fullClassName}${layout.classSuffix}"${lineDataAttr}${layout.dataAttrs}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(withParagraphBorderOutset(layout.css, p)))}>${body}</p>`;
 }
 function renderBlock(block: BlockNode, ctx: RenderContext): string {
   switch (block.kind) {

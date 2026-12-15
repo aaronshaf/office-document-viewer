@@ -7,7 +7,7 @@ import type {
   OfficeDocumentIR,
   PageSetup,
 } from '@office-document-viewer/core';
-import type { PaginatedDocumentIR } from '@office-document-viewer/paginator';
+import type { PaginatedDocumentIR, PaginatedPage } from '@office-document-viewer/paginator';
 
 import { getBaseStylesheet } from './css.js';
 import { buildEmbeddedFontFaceCss } from './fonts.js';
@@ -36,6 +36,7 @@ import {
 } from './html/context.js';
 import { escapeAttr, escapeHtml, isDarkTheme, isVeryDarkHexColor, langAttr, styleAttr, cssDeclToRecord } from './html/escape.js';
 import { renderBlocks, syncLineNumberingState, withBodyLineNumbers } from './html/blocks.js';
+import { startAnchoredLayerCollection } from './html/inlines.js';
 import { renderPresentation } from './html/slides.js';
 import { sectionColumnsStyle, sectionPageBoxStyle } from './html/styles.js';
 
@@ -242,6 +243,20 @@ function pageSetupsMatchForContinuous(prev: PageSetup, next: PageSetup): boolean
   );
 }
 
+/**
+ * `w:pgMar` / `w:pgSz` of the physical page as CSS custom properties: page- and margin-relative anchored shapes and
+ * watermarks (`wp:positionH/@relativeFrom`, ECMA-376 §20.4.2.1) resolve against them.
+ */
+function pageMarginVars(pageSetup: PageSetup): string {
+  const m = pageSetup.marginsPt;
+  const v = (n: number): string => `${Number(Math.max(0, n).toFixed(2))}pt`;
+  return `--odv-pgmar-top: ${v(m.top)}; --odv-pgmar-right: ${v(m.right)}; --odv-pgmar-bottom: ${v(m.bottom)}; --odv-pgmar-left: ${v(m.left)}; --odv-pgw: ${v(pageSetup.widthPt)}; --odv-pgh: ${v(pageSetup.heightPt)}`;
+}
+
+function withPageMarginVars(pageBoxStyle: string, pageSetup: PageSetup): string {
+  return pageBoxStyle === '' ? pageBoxStyle : `${pageBoxStyle}; ${pageMarginVars(pageSetup)}`;
+}
+
 function groupContinuousSections(sections: readonly DocumentSection[]): DocumentSection[][] {
   const groups: DocumentSection[][] = [];
   let index = 0;
@@ -274,7 +289,8 @@ function renderGroupedFlowSections(
   }
   const primary = sections[0]!;
   const ctx = withSectionPageNumberFormat(outerCtx, primary.pageSetup);
-  const pageBoxStyle = sectionPageBoxStyle(mode, primary.pageSetup, ctx);
+  const pageBoxStyle = withPageMarginVars(sectionPageBoxStyle(mode, primary.pageSetup, ctx), primary.pageSetup);
+  const finishAnchoredLayers = startAnchoredLayerCollection();
   const firstPageNumber = primary.pageSetup.pageNumberStart ?? 1;
   const header =
     mode === 'page-sheet'
@@ -305,10 +321,11 @@ function renderGroupedFlowSections(
       return `<div class="odv-section-body"${styleAttr(cssDeclToRecord(columnsStyle))}>${body}</div>`;
     })
     .join('');
+  const anchoredLayers = finishAnchoredLayers();
   if (mode === 'page-sheet' || mode === 'paginated') {
     return `<section class="odv-section" data-section-index="${sectionIndex}" data-section-id="${escapeAttr(primary.id)}"><div class="odv-page" data-section-index="${sectionIndex}"${styleAttr(
       cssDeclToRecord(pageBoxStyle),
-    )}>${header}${bodies}${pageFootnotesHtml}${footer}</div></section>`;
+    )}>${header}${bodies}${pageFootnotesHtml}${footer}${anchoredLayers}</div></section>`;
   }
   return `<section class="odv-section" data-section-index="${sectionIndex}" data-section-id="${escapeAttr(primary.id)}">${header}${bodies}${footer}</section>`;
 }
@@ -321,7 +338,8 @@ function renderFlowSection(
   pageFootnotesHtml = '',
 ): string {
   const ctx = withSectionPageNumberFormat(outerCtx, section.pageSetup);
-  const pageBoxStyle = sectionPageBoxStyle(mode, section.pageSetup, ctx);
+  const pageBoxStyle = withPageMarginVars(sectionPageBoxStyle(mode, section.pageSetup, ctx), section.pageSetup);
+  const finishAnchoredLayers = startAnchoredLayerCollection();
   const columnsStyle = sectionColumnsStyle(section.pageSetup);
   const firstPageNumber = section.pageSetup.pageNumberStart ?? 1;
   const header =
@@ -344,11 +362,12 @@ function renderFlowSection(
   syncLineNumberingState(ctx, section.pageSetup, 'section');
   const body = withBodyLineNumbers(ctx, () => renderBlocks(section.blocks, ctx));
   const bodyWrapper = `<div class="odv-section-body"${styleAttr(cssDeclToRecord(columnsStyle))}>${body}</div>`;
+  const anchoredLayers = finishAnchoredLayers();
 
   if (mode === 'page-sheet' || mode === 'paginated') {
     return `<section class="odv-section" data-section-index="${sectionIndex}" data-section-id="${escapeAttr(section.id)}"><div class="odv-page" data-section-index="${sectionIndex}"${styleAttr(
       cssDeclToRecord(pageBoxStyle),
-    )}>${header}${bodyWrapper}${pageFootnotesHtml}${footer}</div></section>`;
+    )}>${header}${bodyWrapper}${pageFootnotesHtml}${footer}${anchoredLayers}</div></section>`;
   }
 
   return `<section class="odv-section" data-section-index="${sectionIndex}" data-section-id="${escapeAttr(section.id)}">${header}${bodyWrapper}${footer}</section>`;
@@ -625,6 +644,55 @@ function renderPageFootnotes(
   return `<aside class="odv-footnotes odv-page-footnotes ${posClass}${continuedClass}" data-footnote-position="${options.position}" aria-label="Footnotes"><h3 class="odv-visually-hidden">Footnotes</h3><ol>${items}</ol></aside>`;
 }
 
+type PageStartKind = 'soft' | 'hard';
+
+function readPageStart(page: PaginatedPage): PageStartKind | undefined {
+  if (!('pageStart' in page)) return undefined;
+  const value = (page as PaginatedPage & { readonly pageStart?: unknown }).pageStart;
+  return value === 'soft' || value === 'hard' ? value : undefined;
+}
+
+function firstBodyBlock(page: PaginatedPage): BlockNode | undefined {
+  if (page.slices !== undefined) {
+    for (const slice of page.slices) {
+      const block = slice.blocks[0];
+      if (block !== undefined) return block;
+    }
+  }
+  return page.blocks[0];
+}
+
+function blockHasPageBreakBefore(block: BlockNode | undefined): boolean {
+  return block?.kind === 'paragraph' && block.pagination.pageBreakBefore === true;
+}
+
+function readSectionStart(page: PaginatedPage): boolean | undefined {
+  if (!('sectionStart' in page)) return undefined;
+  const value = (page as PaginatedPage & { readonly sectionStart?: unknown }).sectionStart;
+  return typeof value === 'boolean' ? value : undefined;
+}
+
+/** ECMA-376 §17.3.1.33: suppress spaceBefore only on soft wrap-continuation pages. */
+function pageStartDataAttrs(page: PaginatedPage, isFirstContentOfSection: boolean): string {
+  const recorded = readPageStart(page);
+  const recordedSection = readSectionStart(page);
+  const isSectionStart =
+    recordedSection === true ||
+    (recordedSection === undefined && recorded === undefined && isFirstContentOfSection);
+  const hardFromBlock = blockHasPageBreakBefore(firstBodyBlock(page));
+  const isSoft =
+    recorded === 'soft' ||
+    (recorded === undefined && !isSectionStart && !hardFromBlock && page.pageNumber !== 1);
+  const isHard = !isSoft;
+  return (
+    (isSectionStart ? ' data-section-start="true"' : '') +
+    (isHard && (isSectionStart || hardFromBlock || recorded === 'hard')
+      ? ' data-hard-page-start="true"'
+      : '') +
+    (isSoft ? ' data-soft-continuation="true"' : '')
+  );
+}
+
 function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
   const footnotes = doc.source.footnotes;
   const documentMarkers = collectDocumentNoteMarkers(doc.source);
@@ -635,11 +703,14 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
     sectionIndexMap.set(section.id, idx);
   });
   const sectionPageCounts = new Map<string, number>();
+  const sectionHasContent = new Set<string>();
 
   const pages = doc.pages
     .map((page) => {
       const pageIndexInSection = sectionPageCounts.get(page.sectionId) ?? 0;
       sectionPageCounts.set(page.sectionId, pageIndexInSection + 1);
+      const isFirstContentOfSection = page.blocks.length > 0 && !sectionHasContent.has(page.sectionId);
+      if (page.blocks.length > 0) sectionHasContent.add(page.sectionId);
 
       const sourceSection = sectionMap.get(page.sectionId);
       if (pageIndexInSection === 0) {
@@ -665,6 +736,7 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
       }
 
       const pageCtx: RenderContext = ctx;
+      const finishAnchoredLayers = startAnchoredLayerCollection();
       const headerBlocks = selectHeaderFooterBlocks(
         sourceSection?.header,
         page.pageSetup,
@@ -726,7 +798,7 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
         }
       }
 
-      const pageBoxStyle = sectionPageBoxStyle('paginated', effectivePageSetup, ctx);
+      const pageBoxStyle = withPageMarginVars(sectionPageBoxStyle('paginated', effectivePageSetup, ctx), page.pageSetup);
       const bodyAlignCss =
         page.pageSetup.verticalAlign === 'center'
           ? 'display: flex; flex-direction: column; justify-content: center; flex: 1 0 auto'
@@ -789,11 +861,13 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
       const pageFootnotesHtml = colFnSliceIdx >= 0 ? '' : footnotesHtml;
       const sectionIndex = sectionIndexMap.get(page.sectionId);
       const sectionIndexAttr = sectionIndex !== undefined ? ` data-section-index="${sectionIndex}"` : '';
+      const startAttrs = pageStartDataAttrs(page, isFirstContentOfSection);
       const bandAttrs =
         (hdrBand ? ' data-hdr-band="true"' : '') + (ftrBand ? ' data-ftr-band="true"' : '');
-      const pageHtml = `<div class="odv-page" role="region" data-page-number="${page.pageNumber}" data-total-pages="${page.totalPages}"${sectionIndexAttr}${bandAttrs} aria-label="Page ${page.pageNumber} of ${page.totalPages}"${styleAttr(
+      const anchoredLayers = finishAnchoredLayers();
+      const pageHtml = `<div class="odv-page" role="region" data-page-number="${page.pageNumber}" data-total-pages="${page.totalPages}"${sectionIndexAttr}${bandAttrs}${startAttrs} aria-label="Page ${page.pageNumber} of ${page.totalPages}"${styleAttr(
         cssDeclToRecord(pageBoxStyle),
-      )}>${header}${bodyWrapper}${pageFootnotesHtml}${footer}</div>`;
+      )}>${header}${bodyWrapper}${pageFootnotesHtml}${footer}${anchoredLayers}</div>`;
       if (savedPageNumber === undefined) {
         delete ctx.pageNumber;
       } else {

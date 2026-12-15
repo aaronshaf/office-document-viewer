@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { unzlibSync, zlibSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
+import { loadWasmMediaSync } from '@office-document-viewer/wasm-media';
 import {
   computeDocumentIntegrity,
   detectBytesKind,
@@ -1250,5 +1251,81 @@ describe.skipIf(!corpusPresent)('office-format-facts PDF corpus', () => {
     if (has('alloy-pdf-invalid-encrypt.pdf')) expect(diag('alloy-pdf-invalid-encrypt.pdf')).toContain('PDF_ENCRYPT_INVALID');
     if (has('alloy-pdf-dangling-popup.pdf')) expect(diag('alloy-pdf-dangling-popup.pdf')).toContain('PDF_POPUP_DANGLING');
     if (has('alloy-pdf-bad-xref.pdf')) expect(diag('alloy-pdf-bad-xref.pdf')).toContain('PDF_METADATA_DANGLING');
+  });
+});
+
+describe('ISO 32000-1 TJ trailing adjustments, word-spacing floor, and Type 1 implicit base encoding', () => {
+  it('excludes trailing numeric TJ adjustments from span widthPt while still advancing Tm (§9.4.3)', () => {
+    const plain = parsePdf(onePage('BT /F1 10 Tf 72 700 Td (Hello) Tj ET')) as PdfDocumentIR;
+    const withTrailing = parsePdf(onePage('BT /F1 10 Tf 72 700 Td [(Hello) 500] TJ (World) Tj ET')) as PdfDocumentIR;
+    const helloPlain = plain.pages[0]!.textSpans[0]!;
+    const [hello, world] = withTrailing.pages[0]!.textSpans;
+    expect(hello!.widthPt).toBeCloseTo(helloPlain.widthPt!, 3);
+    // Trailing 500 shifts Tm left by 5pt for the subsequent (World) Tj operator.
+    expect(world!.xPt).toBeCloseTo(hello!.xPt + hello!.widthPt! - 5, 2);
+  });
+
+  it('clamps negative wordSpacingPt so intra-word TJ kerns do not collapse short-line spaces', () => {
+    const doc = parsePdf(onePage('BT /F1 10 Tf 72 700 Td [(A)100(V)100(A)100(V)-278(B)] TJ ET')) as PdfDocumentIR;
+    const span = doc.pages[0]!.textSpans[0]!;
+    expect(span.text).toBe('AVAV B');
+    expect(span.wordSpacingPt).toBeGreaterThanOrEqual(-1.4);
+  });
+
+  it('preserves canvas-vectors span widths and arxiv Type 1 glyph widths in corpus PDFs', () => {
+    const docsDir = join(import.meta.dirname, '../../../apps/viewer/public/test-documents');
+    const cvPath = join(docsDir, 'pdfjs-canvas-vectors.pdf');
+    if (existsSync(cvPath)) {
+      const cv = parsePdf(new Uint8Array(readFileSync(cvPath))) as PdfDocumentIR;
+      const p2 = cv.pages[1]!;
+      const attrs = p2.textSpans.find((s) => s.text === 'Attributes');
+      const nameSpan = p2.textSpans.find((s) => s.text === 'Name');
+      expect(attrs?.widthPt).toBeGreaterThan(46.5);
+      expect(nameSpan?.widthPt).toBeGreaterThan(20.5);
+    }
+
+    const arxivPath = join(docsDir, 'arxiv-2411-12035-dns-parsing.pdf');
+    if (existsSync(arxivPath)) {
+      expect(loadWasmMediaSync()).toBeDefined();
+      const arxiv = parsePdf(new Uint8Array(readFileSync(arxivPath))) as PdfDocumentIR;
+      const rdataSpan = arxiv.pages[0]!.textSpans.find((s) => s.text === '(RDATA) itself.');
+      expect(rdataSpan?.wordSpacingPt).toBeGreaterThanOrEqual(-1.12);
+
+      // Verify Lato-Regular (odv-pdf-emb-3) keeps PDF /Widths for hyphen (372) and quoteleft (214) in hmtx.
+      const lato = arxiv.fonts.find((f) => f.name === 'odv-pdf-emb-3');
+      const assetId = lato?.embedded?.regularAssetId;
+      expect(assetId).toBeDefined();
+      const otf = arxiv.assets[assetId!]!.bytes;
+      const dv = new DataView(otf.buffer, otf.byteOffset, otf.byteLength);
+      const n = dv.getUint16(4);
+      let upem = 1000, numH = 0, cmapOff = -1, hmtxOff = -1;
+      for (let i = 0; i < n; i += 1) {
+        const r = 12 + i * 16;
+        const tag = String.fromCharCode(otf[r]!, otf[r + 1]!, otf[r + 2]!, otf[r + 3]!);
+        const off = dv.getUint32(r + 8);
+        if (tag === 'head') upem = dv.getUint16(off + 18);
+        if (tag === 'hhea') numH = dv.getUint16(off + 34);
+        if (tag === 'cmap') cmapOff = off;
+        if (tag === 'hmtx') hmtxOff = off;
+      }
+      const subOff = cmapOff + dv.getUint32(cmapOff + 8);
+      const segCount = dv.getUint16(subOff + 6) / 2;
+      const lookupWidth = (targetCp: number): number | undefined => {
+        for (let s = 0; s < segCount; s += 1) {
+          const end = dv.getUint16(subOff + 14 + s * 2);
+          const start = dv.getUint16(subOff + 16 + segCount * 2 + s * 2);
+          if (targetCp < start || targetCp > end) continue;
+          const delta = dv.getInt16(subOff + 16 + segCount * 4 + s * 2);
+          const rangeOff = dv.getUint16(subOff + 16 + segCount * 6 + s * 2);
+          const gid = rangeOff === 0
+            ? (targetCp + delta) & 0xffff
+            : (dv.getUint16(subOff + 16 + segCount * 6 + s * 2 + rangeOff + (targetCp - start) * 2) + delta) & 0xffff;
+          return (dv.getUint16(hmtxOff + Math.min(gid, numH - 1) * 4) * 1000) / upem;
+        }
+        return undefined;
+      };
+      expect(lookupWidth(0x002d)).toBeCloseTo(372, 0);
+      expect(lookupWidth(0x2018)).toBeCloseTo(214, 0);
+    }
   });
 });

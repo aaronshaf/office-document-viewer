@@ -78,6 +78,8 @@ const HEADING_SCALE: readonly number[] = [1.9, 1.5, 1.3, 1.15, 1.05, 1];
 export interface DocumentTypographyContext extends LineHeightContext {
   readonly documentFormat?: string;
   readonly defaultFontSizePt?: number;
+  /** Section column count. Multi-column DOCX body runs without `w:sz` use 10pt. */
+  readonly columns?: number;
 }
 
 export function resolveBaseFontSizePt(ctx?: LineHeightContext): number {
@@ -91,13 +93,17 @@ export function resolveBaseFontSizePt(ctx?: LineHeightContext): number {
 
 /**
  * Default run font when `fontSizePt` is omitted.
- * DOCX headings use inherited 10pt (§17.3.1.20). Multi-column DOCX sections use §17.3.2.38 10pt
- * on body runs without `fontSizePt`; single-column sections keep 11pt line boxes for LO parity.
+ * DOCX: ECMA-376 §17.3.2.38 / `wml.default.size` — omitted `w:sz` is 20 half-points (10pt).
+ * Headings follow that default. Body runs in a multi-column section do too: the docx
+ * renderer root is 10pt, and measuring those runs at 11pt ends the IEEE column early.
+ * Single-column body runs stay at 11pt so thesis pagination that was tuned to that
+ * fallback (and already carries an explicit `w:sz` when the document sets one) is unchanged.
  */
 export function resolveParagraphDefaultFontPt(p: ParagraphBlock, ctx?: LineHeightContext): number {
   const ext = ctx as DocumentTypographyContext | undefined;
   if (ext?.documentFormat === 'docx') {
     if (p.headingLevel !== undefined) return DOCX_DEFAULT_FONT_PT;
+    if ((ext.columns ?? 1) > 1) return DOCX_DEFAULT_FONT_PT;
     return LEGACY_DEFAULT_FONT_PT;
   }
   const base = resolveBaseFontSizePt(ctx);

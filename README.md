@@ -67,4 +67,4 @@ const archivalHtml = exportSelfContainedHtml(doc, { theme: 'light' });
 
 ## License
 
-Licensed under the [Apache License, Version 2.0](LICENSE). Third-party validation fixtures under `tools/validation/corpus/` retain their respective upstream licenses (see [SOURCES.md](tools/validation/corpus/academic/SOURCES.md)); vendored specification vectors under `tools/validation/vendor/office-format-facts/` are CC0-1.0.
+Licensed under the [Apache License, Version 2.0](LICENSE). Third-party validation fixtures under `tools/validation/corpus/` retain their respective upstream licenses (see [SOURCES.md](tools/validation/corpus/academic/SOURCES.md)); vendored specification vectors under `tools/validation/vendor/office-format-facts/` are Apache-2.0.

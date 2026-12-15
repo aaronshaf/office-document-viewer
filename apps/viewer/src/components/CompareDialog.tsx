@@ -21,6 +21,7 @@ import {
   type DiffToken,
   type FlowDocumentIR,
 } from '@office-document-viewer/core';
+import { Trans, useTranslation } from 'react-i18next';
 import styles from '../App.module.css';
 import { preferredScrollBehavior } from '../lib/a11y';
 
@@ -296,6 +297,8 @@ function SplitBlockRow({
 }
 
 export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDialogProps) {
+  const { t, i18n } = useTranslation();
+  const formatCount = (value: number) => value.toLocaleString(i18n.language);
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const diffBodyRef = useRef<HTMLDivElement>(null);
@@ -462,24 +465,22 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
         const bytes = new Uint8Array(await file.arrayBuffer());
         const parsed = parseDocument(bytes);
         if (parsed.kind !== 'flow') {
-          setCompareError(
-            'Only flowing manuscripts (.docx / .odt) can be compared. Presentations are not supported.',
-          );
+          setCompareError(t('compare.errorNotFlow'));
           return;
         }
         setDiff(diffFlowDocuments(baseDoc, parsed));
       } catch {
-        setCompareError('Could not read that file. Choose a valid .docx or .odt manuscript.');
+        setCompareError(t('compare.errorRead'));
       }
     },
-    [baseDoc],
+    [baseDoc, t],
   );
 
   const exportRedlineHtml = useCallback(() => {
     if (diff === null) {
       return;
     }
-    const revisionTitle = revisionName ?? 'Revision';
+    const revisionTitle = revisionName ?? t('compare.revisionDefault');
     const html = exportDiffToHtmlReport(diff, {
       baseTitle: baseDocName,
       revisionTitle,
@@ -491,7 +492,7 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
     anchor.download = `${safeExportBasename(baseDocName)}-vs-${safeExportBasename(revisionTitle)}-redline.html`;
     anchor.click();
     URL.revokeObjectURL(url);
-  }, [baseDocName, diff, revisionName]);
+  }, [baseDocName, diff, revisionName, t]);
 
   const stats = diff?.stats;
   const changeCount = changeBlockIndices.length;
@@ -509,26 +510,30 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
       <div className={styles.compareDialogInner ?? ''}>
         <header className={styles.compareDialogHeader}>
           <h2 id={titleId} className={styles.compareDialogTitle}>
-            Compare manuscripts
+            {t('compare.title')}
           </h2>
-          <button type="button" className={styles.button} aria-label="Close" onClick={onClose}>
+          <button type="button" className={styles.button} aria-label={t('common.close')} onClick={onClose}>
             ×
           </button>
         </header>
 
         <p className={styles.compareAgainst}>
-          Comparing against: <strong>{baseDocName}</strong>
+          <Trans
+            i18nKey="compare.against"
+            values={{ name: baseDocName }}
+            components={{ strong: <strong /> }}
+          />
         </p>
 
         <label className={styles.compareFileLabel} htmlFor="compare-revision-input">
-          Revision file
+          {t('compare.revisionFile')}
         </label>
         <input
           ref={fileInputRef}
           id="compare-revision-input"
           type="file"
           accept=".docx,.odt"
-          aria-label="Choose revision file to compare"
+          aria-label={t('compare.chooseRevisionAria')}
           className={styles.compareFileInput}
           onChange={(event) => {
             void handleFileChange(event);
@@ -544,12 +549,12 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
         {stats !== undefined && diff !== null && (
           <>
             <div className={styles.diffTelemetry} data-testid="diff-telemetry">
-              <span>+{stats.addedWords.toLocaleString()} words</span>
-              <span>−{stats.removedWords.toLocaleString()} words</span>
-              <span>{stats.modifiedParagraphs.toLocaleString()} modified</span>
-              <span>{stats.addedParagraphs.toLocaleString()} added</span>
-              <span>{stats.removedParagraphs.toLocaleString()} removed</span>
-              <div className={styles.segmentedControl} role="group" aria-label="Compare view">
+              <span>{t('compare.addedWords', { n: formatCount(stats.addedWords) })}</span>
+              <span>{t('compare.removedWords', { n: formatCount(stats.removedWords) })}</span>
+              <span>{t('compare.modified', { n: formatCount(stats.modifiedParagraphs) })}</span>
+              <span>{t('compare.added', { n: formatCount(stats.addedParagraphs) })}</span>
+              <span>{t('compare.removed', { n: formatCount(stats.removedParagraphs) })}</span>
+              <div className={styles.segmentedControl} role="group" aria-label={t('compare.viewGroup')}>
                 <button
                   type="button"
                   className={styles.button}
@@ -557,7 +562,7 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
                   aria-pressed={viewMode === 'unified'}
                   onClick={() => setViewMode('unified')}
                 >
-                  Unified
+                  {t('compare.unified')}
                 </button>
                 <button
                   type="button"
@@ -566,7 +571,7 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
                   aria-pressed={viewMode === 'split'}
                   onClick={() => setViewMode('split')}
                 >
-                  Split
+                  {t('compare.split')}
                 </button>
               </div>
               <button
@@ -575,33 +580,33 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
                 aria-pressed={changesOnly}
                 onClick={() => setChangesOnly((on) => !on)}
               >
-                Changes only
+                {t('compare.changesOnly')}
               </button>
               {changeCount > 0 && (
                 <div className={styles.diffChangeNav} data-testid="compare-change-nav">
                   <button
                     type="button"
                     className={styles.button}
-                    aria-label="Previous change"
+                    aria-label={t('compare.previousChangeAria')}
                     onClick={() =>
                       setActiveChangeIndex(
                         (current) => (current - 1 + changeCount) % changeCount,
                       )
                     }
                   >
-                    Previous
+                    {t('compare.previous')}
                   </button>
                   <span className={styles.diffChangeCounter} aria-live="polite">
-                    {activeChangeIndex + 1} / {changeCount} changes
+                    {t('compare.changeCounter', { current: activeChangeIndex + 1, total: changeCount })}
                   </span>
                   <button
                     type="button"
                     className={styles.button}
-                    aria-label="Next change"
+                    aria-label={t('compare.nextChangeAria')}
                     data-testid="compare-next-change"
                     onClick={() => setActiveChangeIndex((current) => (current + 1) % changeCount)}
                   >
-                    Next
+                    {t('compare.next')}
                   </button>
                 </div>
               )}
@@ -611,7 +616,7 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
                 data-testid="compare-export-html"
                 onClick={exportRedlineHtml}
               >
-                Export Redline HTML
+                {t('compare.exportRedline')}
               </button>
             </div>
 
@@ -629,8 +634,8 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
               ) : (
                 <div className={styles.diffSplitPane} data-testid="compare-split-pane">
                   <div className={styles.diffSplitHeaders}>
-                    <span>Base</span>
-                    <span>Revision</span>
+                    <span>{t('compare.base')}</span>
+                    <span>{t('compare.revision')}</span>
                   </div>
                   {diff.blocks.map((block, index) => (
                     <SplitBlockRow
@@ -649,7 +654,7 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
 
         <footer className={styles.compareDialogFooter}>
           <button type="button" className={styles.button} onClick={onClose}>
-            Close
+            {t('common.close')}
           </button>
         </footer>
       </div>

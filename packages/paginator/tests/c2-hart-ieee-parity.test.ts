@@ -41,10 +41,10 @@ describe('Campaign 2 Hart / IEEE pagination parity', () => {
     expect(result.pages.length).toBeLessThanOrEqual(31);
   });
 
-  it('keeps IEEE two-column paper at 7 pages', () => {
+  it('keeps IEEE two-column paper at 6 pages once omitted w:sz is 10pt', () => {
     const result = loadPaginated('ieee-transactions-two-column.docx');
     if (result === null) return;
-    expect(result.pages.length).toBe(7);
+    expect(result.pages.length).toBe(6);
   });
 
   it('keeps BME engineering thesis at 29 pages', () => {

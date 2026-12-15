@@ -362,6 +362,20 @@ interface ChartSpaceChrome {
 }
 
 /** Parses ECMA-376 §21.2.2.29 `c:chartSpace/c:spPr` fill (picture/solid) and outer border stroke. */
+function chartLineStroke(
+  spPr: XmlElement | undefined,
+  theme: Theme | undefined,
+): { readonly color?: string; readonly widthPt?: number } {
+  if (spPr === undefined) return {};
+  const ln = childElements(spPr, NS.a, 'ln')[0];
+  if (ln === undefined || childElements(ln, NS.a, 'noFill')[0] !== undefined) return {};
+  const color = parseSolidFill(ln, theme);
+  if (color === undefined) return {};
+  const wRaw = Number(getAttr(ln, null, 'w'));
+  const widthPt = Number.isFinite(wRaw) && wRaw > 0 ? Math.round((wRaw / 12700) * 100) / 100 : 0.75;
+  return { color, widthPt };
+}
+
 function chartSpaceChromeOf(
   root: XmlElement,
   theme: Theme | undefined,
@@ -598,6 +612,10 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
   const categoryAxisLabelStyle = chartTextStyleOf(cChild(axes.x, 'txPr'), theme);
   const valueAxisLabelStyle = chartTextStyleOf(cChild(axes.y, 'txPr'), theme);
   const legendLabelStyle = chartTextStyleOf(cChild(legend, 'txPr'), theme);
+  const valueGrid = chartLineStroke(cChild(cChild(axes.y, 'majorGridlines'), 'spPr'), theme);
+  const categoryAxisLine = chartLineStroke(cChild(axes.x, 'spPr'), theme);
+  const lblOffsetRaw = Number(getAttr(cChild(axes.x, 'lblOffset'), null, 'val'));
+  const categoryLabelOffsetPct = Number.isFinite(lblOffsetRaw) ? lblOffsetRaw : undefined;
   const yScaling = cChild(axes.y, 'scaling');
   const reverseAxis = getAttr(cChild(yScaling, 'orientation'), null, 'val') === 'maxMin';
   const logBaseRaw = Number(getAttr(cChild(yScaling, 'logBase'), null, 'val'));
@@ -638,6 +656,10 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
       ...(categoryAxisLabelStyle !== undefined ? { categoryAxisLabelStyle } : {}),
       ...(valueAxisLabelStyle !== undefined ? { valueAxisLabelStyle } : {}),
       ...(legendLabelStyle !== undefined ? { legendLabelStyle } : {}),
+      ...(valueGrid.color !== undefined ? { valueGridColor: valueGrid.color } : {}),
+      ...(valueGrid.widthPt !== undefined ? { valueGridWidthPt: valueGrid.widthPt } : {}),
+      ...(categoryAxisLine.color !== undefined ? { categoryAxisLineColor: categoryAxisLine.color } : {}),
+      ...(categoryLabelOffsetPct !== undefined ? { categoryLabelOffsetPct } : {}),
       ...chrome,
       ...(meta.widthPt !== undefined ? { widthPt: meta.widthPt } : {}),
       ...(meta.heightPt !== undefined ? { heightPt: meta.heightPt } : {}),

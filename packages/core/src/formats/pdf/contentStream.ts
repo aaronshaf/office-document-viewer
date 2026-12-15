@@ -1013,16 +1013,23 @@ export class ContentInterpreter {
     // ISO 32000-1 §9.3.3 (`Tw`) / §9.4.3 (`TJ`) justified-line word spacing: ASCII spaces in `text`, and the summed
     // text-space advance they occupy beyond the font's nominal space width (so `pushSpan` can emit one CSS word-spacing).
     const spaces: SpaceStats = { count: 0, delta: 0, glyphAdv: 0, tjSpaceAdv: 0 };
+    let lastGlyphItemIdx = -1;
+    for (let idx = items.length - 1; idx >= 0; idx -= 1) {
+      const item = items[idx] as PdfObj;
+      if (typeof item === 'object' && item !== null && !Array.isArray(item) && item.t === 'str' && item.b.length > 0) {
+        lastGlyphItemIdx = idx;
+        break;
+      }
+    }
     for (let idx = 0; idx < items.length; idx += 1) {
       const item = items[idx] as PdfObj;
       if (typeof item === 'number') {
         const shift = (-item / 1000) * g.fontSize * g.Th;
-        // A numeric TJ adjustment before any glyph is emitted shifts the span's starting
-        // origin rather than stretching the span's width from the pre-shift coordinate
-        // (ISO 32000-1 §9.4.3; e.g. pdfTeX colored code tokens `[-525 (newline)] TJ`).
-        if (text === '') {
+        // ISO 32000-1 §9.4.3: numeric TJ adjustments before the first glyph or after the last glyph
+        // only advance the text matrix (`Tm`) without altering the span's visual `widthPt` or `wordSpacingPt`.
+        if (text === '' || idx > lastGlyphItemIdx) {
           this.tm = multiplyMatrix([1, 0, 0, 1, shift, 0], this.tm);
-          start = multiplyMatrix(this.tm, g.ctm);
+          if (text === '') start = multiplyMatrix(this.tm, g.ctm);
           continue;
         }
         // Four regimes relative to the font's space width (pdf.layout.tjAdjustmentRegimes): kerning and tracking keep
@@ -1110,7 +1117,8 @@ export class ContentInterpreter {
     let wordSpacingPt: number | undefined;
     if (spaces.count > 0) {
       const extra = adv - spaces.glyphAdv - spaces.tjSpaceAdv;
-      const ws = Math.min(size * 1.5, Math.max(-size * 0.4, (extra / spaces.count) * sx));
+      // Never compress a space beyond 0.14em so intra-word kerns on short lines cannot collapse inter-word gaps.
+      const ws = Math.min(size * 1.5, Math.max(-size * 0.14, (extra / spaces.count) * sx));
       if (Number.isFinite(ws) && Math.abs(ws) >= 0.05) wordSpacingPt = Math.round(ws * 1000) / 1000;
     }
     let rot = (Math.atan2(start[1], start[0]) * 180) / Math.PI;

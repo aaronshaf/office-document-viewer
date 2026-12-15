@@ -324,6 +324,41 @@ describe('wasm-media fonts', () => {
         expect.objectContaining({ code: 'LIMIT_EXCEEDED' }),
       );
     });
+
+    it('synthesises a blank /space glyph when spaceWidth is given and U+0020 is unmapped', () => {
+      const cff = tinyCff({ fontMatrix: true }); // FontMatrix 0.0005 -> unitsPerEm 2000
+      const otf = wasm.wrapCffToOtf({
+        cffBytes: cff,
+        mappings: [[0x41, 1]],
+        widths: [500, 600],
+        spaceWidth: 525,
+      });
+      expect(checksum(otf)).toBe(0xb1b0afba);
+      const f = readSfnt(otf);
+      // Orig had 4 glyphs; synthetic /space is appended at GID 4.
+      expect(f.table('maxp').getUint16(4)).toBe(5);
+      expect(f.table('hhea').getUint16(34)).toBe(5);
+      expect(f.table('hmtx').getUint16(4 * 4)).toBe(1050); // 525/1000 em at 2000 upem
+      expect(cmapLookup(f.table('cmap'), 1, 0x20)).toBe(4);
+      expect(f.table('OS/2').getUint16(64)).toBe(0x20);
+      const cffTable = f.table('CFF ');
+      const cs = wasm.extractCffCharset(new Uint8Array(cffTable.buffer, cffTable.byteOffset, cffTable.byteLength));
+      expect(cs.glyphs).toEqual(['.notdef', 'A', 'foo', 'B', 'space']);
+
+      // Skips synthesis when U+0020 is already mapped.
+      const alreadyMapped = readSfnt(
+        wasm.wrapCffToOtf({
+          cffBytes: cff,
+          mappings: [
+            [0x20, 1],
+            [0x41, 1],
+          ],
+          spaceWidth: 525,
+        }),
+      );
+      expect(alreadyMapped.table('maxp').getUint16(4)).toBe(4);
+      expect(cmapLookup(alreadyMapped.table('cmap'), 1, 0x20)).toBe(1);
+    });
   });
 
   describe('unwrapEotToTtf', () => {

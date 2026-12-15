@@ -13,6 +13,11 @@ const FAMILY_FACTORS: ReadonlyArray<readonly [readonly string[], number]> = [
   [['courier new', 'courier', 'cousine', 'liberation mono'], 1.13],
   [['garamond', 'eb garamond', 'palatino'], 1.15],
   [['aptos', 'inter', 'segoe ui'], 1.2],
+  // Fontconfig/LibreOffice substitute missing Aptos → Noto Sans; the live face's OS/2
+  // `(usWinAscent + usWinDescent) / unitsPerEm` is 1.362 (NotoSans-Regular 1069+293 / 1000).
+  // `aptos` stays 1.2 (OpenType of the named family / facts-r38). Pagination of substituted
+  // glyphs uses this factor when the IR font-family is already `Noto Sans`.
+  [['noto sans'], 1.362],
   [
     [
       'yu mincho', 'yu gothic', 'ms mincho', 'ms gothic', 'meiryo', 'simsun', 'simhei', 'noto serif jp', 'noto sans jp',

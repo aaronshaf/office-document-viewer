@@ -1,4 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import {
   computeDocumentIntegrity,
   exportDocumentToMarkdown,
@@ -96,11 +98,12 @@ function academicIntegrityParagraph(
   );
 }
 
-function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
-  return `${count.toLocaleString()} ${count === 1 ? singular : pluralForm}`;
-}
+type Translate = TFunction;
 
-function integritySummary(integrity: DocumentIntegrityReport): {
+function integritySummary(
+  integrity: DocumentIntegrityReport,
+  t: Translate,
+): {
   readonly label: string;
   readonly detail: string;
   readonly className: string;
@@ -108,21 +111,30 @@ function integritySummary(integrity: DocumentIntegrityReport): {
   switch (integrity.grade) {
     case 'verified':
       return {
-        label: '✓ Verified Integrity',
-        detail: '0 errors · 0 dropped-content warnings · all invariants passed',
+        label: t('inspector.integrityVerifiedLabel'),
+        detail: t('inspector.integrityVerifiedDetail'),
         className: styles.integrityVerified ?? '',
       };
     case 'advisory':
       return {
-        label: '⚠ Advisory',
-        detail: `${plural(integrity.warningCount, 'warning')} · 0 errors · all invariants passed`,
+        label: t('inspector.integrityAdvisoryLabel'),
+        detail: t('inspector.integrityAdvisoryDetail', {
+          warnings: t('inspector.countWarning', { count: integrity.warningCount }),
+        }),
         className: styles.integrityAdvisory ?? '',
       };
     case 'degraded':
       return {
-        label: '✕ Degraded',
-        detail: `${plural(integrity.errorCount, 'error')} · ${plural(integrity.irViolationCount, 'invariant violation')}${
-          integrity.warningCount > 0 ? ` · ${plural(integrity.warningCount, 'warning')}` : ''
+        label: t('inspector.integrityDegradedLabel'),
+        detail: `${t('inspector.integrityDegradedDetail', {
+          errors: t('inspector.countError', { count: integrity.errorCount }),
+          violations: t('inspector.countViolation', { count: integrity.irViolationCount }),
+        })}${
+          integrity.warningCount > 0
+            ? t('inspector.integrityDegradedWarnings', {
+                warnings: t('inspector.countWarning', { count: integrity.warningCount }),
+              })
+            : ''
         }`,
         className: styles.integrityDegraded ?? '',
       };
@@ -130,29 +142,35 @@ function integritySummary(integrity: DocumentIntegrityReport): {
 }
 
 interface Metric {
-  readonly label: string;
+  readonly labelKey: string;
   readonly value: string;
 }
 
-function telemetryMetrics(doc: OfficeDocumentIR, integrity: DocumentIntegrityReport): Metric[] {
+function telemetryMetrics(
+  doc: OfficeDocumentIR,
+  integrity: DocumentIntegrityReport,
+  t: Translate,
+): Metric[] {
   const { counts } = integrity;
   const readingTime =
-    integrity.readingTimeMinutes === 0 ? '—' : `~${integrity.readingTimeMinutes} min`;
+    integrity.readingTimeMinutes === 0
+      ? '—'
+      : t('inspector.readingMinutes', { n: integrity.readingTimeMinutes });
   const common: Metric[] = [
-    { label: 'Words', value: integrity.wordCount.toLocaleString() },
-    { label: 'Reading time', value: readingTime },
+    { labelKey: 'inspector.metric.words', value: integrity.wordCount.toLocaleString() },
+    { labelKey: 'inspector.metric.readingTime', value: readingTime },
   ];
   if (doc.kind === 'pdf') {
     const pages = doc.pages;
     const sum = (pick: (page: PdfDocumentIR['pages'][number]) => number): number =>
       pages.reduce((total, page) => total + pick(page), 0);
     return [
-      { label: 'Pages', value: pages.length.toLocaleString() },
-      { label: 'Words', value: integrity.wordCount.toLocaleString() },
-      { label: 'Images', value: sum((page) => page.images.length).toLocaleString() },
-      { label: 'Vector Paths', value: sum((page) => page.paths.length).toLocaleString() },
-      { label: 'Annotations', value: sum((page) => page.annotations.length).toLocaleString() },
-      { label: 'Fonts', value: integrity.fonts.total.toLocaleString() },
+      { labelKey: 'inspector.metric.pages', value: pages.length.toLocaleString() },
+      { labelKey: 'inspector.metric.words', value: integrity.wordCount.toLocaleString() },
+      { labelKey: 'inspector.metric.images', value: sum((page) => page.images.length).toLocaleString() },
+      { labelKey: 'inspector.metric.vectorPaths', value: sum((page) => page.paths.length).toLocaleString() },
+      { labelKey: 'inspector.metric.annotations', value: sum((page) => page.annotations.length).toLocaleString() },
+      { labelKey: 'inspector.metric.fonts', value: integrity.fonts.total.toLocaleString() },
     ];
   }
   if (doc.kind === 'presentation') {
@@ -161,24 +179,24 @@ function telemetryMetrics(doc: OfficeDocumentIR, integrity: DocumentIntegrityRep
       0,
     );
     return [
-      { label: 'Slides', value: counts.slides.toLocaleString() },
+      { labelKey: 'inspector.metric.slides', value: counts.slides.toLocaleString() },
       ...common,
-      { label: 'Tables', value: counts.tables.toLocaleString() },
-      { label: 'Figures', value: counts.figures.toLocaleString() },
-      { label: 'Comments', value: slideComments.toLocaleString() },
+      { labelKey: 'inspector.metric.tables', value: counts.tables.toLocaleString() },
+      { labelKey: 'inspector.metric.figures', value: counts.figures.toLocaleString() },
+      { labelKey: 'inspector.metric.comments', value: slideComments.toLocaleString() },
     ];
   }
   return [
     ...common,
-    { label: 'Headings', value: counts.headings.toLocaleString() },
-    { label: 'Tables', value: counts.tables.toLocaleString() },
-    { label: 'Figures', value: counts.figures.toLocaleString() },
-    { label: 'Equations', value: counts.equations.toLocaleString() },
-    { label: 'Footnotes', value: counts.footnotes.toLocaleString() },
-    { label: 'Endnotes', value: counts.endnotes.toLocaleString() },
-    { label: 'Comments', value: counts.comments.toLocaleString() },
+    { labelKey: 'inspector.metric.headings', value: counts.headings.toLocaleString() },
+    { labelKey: 'inspector.metric.tables', value: counts.tables.toLocaleString() },
+    { labelKey: 'inspector.metric.figures', value: counts.figures.toLocaleString() },
+    { labelKey: 'inspector.metric.equations', value: counts.equations.toLocaleString() },
+    { labelKey: 'inspector.metric.footnotes', value: counts.footnotes.toLocaleString() },
+    { labelKey: 'inspector.metric.endnotes', value: counts.endnotes.toLocaleString() },
+    { labelKey: 'inspector.metric.comments', value: counts.comments.toLocaleString() },
     {
-      label: 'Revisions',
+      labelKey: 'inspector.metric.revisions',
       value: (counts.trackedInsertions + counts.trackedDeletions).toLocaleString(),
     },
   ];
@@ -227,67 +245,67 @@ function severityClass(severity: Diagnostic['severity']): string {
   }
 }
 
-function yesNo(value: boolean | undefined): string {
-  return value === true ? 'Yes' : 'No';
+function yesNo(value: boolean | undefined, t: Translate): string {
+  return value === true ? t('common.yes') : t('common.no');
 }
 
-function allowedLabel(value: boolean): string {
-  return value ? 'Allowed' : 'Restricted';
+function allowedLabel(value: boolean, t: Translate): string {
+  return value ? t('inspector.allowed') : t('inspector.restricted');
 }
 
-const PDF_A11Y_SOURCE_LABELS: Record<PdfA11yInferenceSummary['source'], string> = {
-  'struct-tree': 'Author-tagged',
-  hybrid: 'Hybrid (tagged + inferred)',
-  inferred: 'Inferred from layout',
-};
+function pdfA11ySourceLabel(source: PdfA11yInferenceSummary['source'], t: Translate): string {
+  switch (source) {
+    case 'struct-tree':
+      return t('inspector.a11ySource.authorTagged');
+    case 'hybrid':
+      return t('inspector.a11ySource.hybrid');
+    case 'inferred':
+      return t('inspector.a11ySource.inferred');
+  }
+}
 
 /** Non-zero inferred counts as a concise, comma-separated breakdown for the Inspector readout. */
-function pdfA11yInferenceBreakdown(summary: PdfA11yInferenceSummary): string {
+function pdfA11yInferenceBreakdown(summary: PdfA11yInferenceSummary, t: Translate): string {
   const parts: string[] = [];
-  const add = (count: number, label: string): void => {
+  const add = (count: number, key: string): void => {
     if (count > 0) {
-      parts.push(`${count} ${label}`);
+      parts.push(t(key, { count }));
     }
   };
-  add(summary.multiColumnPages, 'multi-col page(s)');
-  if ((summary.headingsInferred ?? 0) > 0) {
-    add(summary.headingsInferred ?? 0, 'heading(s)');
-  }
-  if ((summary.tablesInferred ?? 0) > 0) {
-    add(summary.tablesInferred ?? 0, 'table(s)');
-  }
-  if ((summary.footnotesInferred ?? 0) > 0) {
-    add(summary.footnotesInferred ?? 0, 'footnote(s)');
-  }
-  add(summary.artifactsFiltered, 'artifact(s) filtered');
-  add(summary.listsInferred, 'list(s)');
-  add(summary.codeBlocksInferred, 'code block(s)');
-  add(summary.formLabelsInferred, 'form label(s)');
-  add(summary.figuresInferred, 'figure(s)');
+  add(summary.multiColumnPages, 'inspector.breakdown.multiColumn');
+  add(summary.headingsInferred ?? 0, 'inspector.breakdown.headings');
+  add(summary.tablesInferred ?? 0, 'inspector.breakdown.tables');
+  add(summary.footnotesInferred ?? 0, 'inspector.breakdown.footnotes');
+  add(summary.artifactsFiltered, 'inspector.breakdown.artifacts');
+  add(summary.listsInferred, 'inspector.breakdown.lists');
+  add(summary.codeBlocksInferred, 'inspector.breakdown.codeBlocks');
+  add(summary.formLabelsInferred, 'inspector.breakdown.formLabels');
+  add(summary.figuresInferred, 'inspector.breakdown.figures');
   return parts.join(', ');
 }
 
 /** PDF-only Inspector cards: document properties, permissions, signatures, and optional-content layers. */
 function PdfInspectorCards({ doc }: { readonly doc: PdfDocumentIR }) {
+  const { t } = useTranslation();
   const permissions = doc.permissions;
   const signatures = doc.signatures ?? [];
   const ocgs = doc.ocgs ?? [];
   const a11y = doc.a11yInference;
-  const breakdown = a11y !== undefined ? pdfA11yInferenceBreakdown(a11y) : '';
+  const breakdown = a11y !== undefined ? pdfA11yInferenceBreakdown(a11y, t) : '';
   return (
     <>
       <div className={styles.inspectorSection} data-testid="pdf-properties">
-        <h2 className={styles.sectionTitle}>PDF properties</h2>
+        <h2 className={styles.sectionTitle}>{t('inspector.pdfProperties')}</h2>
         <dl className={styles.dl}>
-          <dt>PDF Version</dt>
+          <dt>{t('inspector.pdfVersion')}</dt>
           <dd>{doc.pdfVersion}</dd>
-          <dt>Tagged PDF</dt>
-          <dd>{yesNo(doc.tagged)}</dd>
-          <dt>Linearized</dt>
-          <dd>{yesNo(doc.linearized)}</dd>
+          <dt>{t('inspector.taggedPdf')}</dt>
+          <dd>{yesNo(doc.tagged, t)}</dd>
+          <dt>{t('inspector.linearized')}</dt>
+          <dd>{yesNo(doc.linearized, t)}</dd>
           {doc.encryption !== undefined && (
             <>
-              <dt>Encryption</dt>
+              <dt>{t('inspector.encryption')}</dt>
               <dd>
                 {doc.encryption.cipher} (V{doc.encryption.v} R{doc.encryption.r})
               </dd>
@@ -295,9 +313,9 @@ function PdfInspectorCards({ doc }: { readonly doc: PdfDocumentIR }) {
           )}
           {a11y !== undefined && (
             <>
-              <dt>Accessibility semantics</dt>
+              <dt>{t('inspector.a11ySemantics')}</dt>
               <dd data-testid="pdf-a11y-inference">
-                {PDF_A11Y_SOURCE_LABELS[a11y.source]}
+                {pdfA11ySourceLabel(a11y.source, t)}
                 {breakdown !== '' ? ` · ${breakdown}` : ''}
               </dd>
             </>
@@ -307,23 +325,25 @@ function PdfInspectorCards({ doc }: { readonly doc: PdfDocumentIR }) {
 
       {permissions !== undefined && (
         <div className={styles.inspectorSection} data-testid="pdf-permissions">
-          <h2 className={styles.sectionTitle}>Permissions</h2>
+          <h2 className={styles.sectionTitle}>{t('inspector.permissions')}</h2>
           <dl className={styles.dl}>
-            <dt>Print</dt>
-            <dd>{allowedLabel(permissions.print)}</dd>
-            <dt>Copy</dt>
-            <dd>{allowedLabel(permissions.copy)}</dd>
-            <dt>Modify</dt>
-            <dd>{allowedLabel(permissions.modify)}</dd>
-            <dt>Fill Forms</dt>
-            <dd>{allowedLabel(permissions.fillForms)}</dd>
+            <dt>{t('inspector.permPrint')}</dt>
+            <dd>{allowedLabel(permissions.print, t)}</dd>
+            <dt>{t('inspector.permCopy')}</dt>
+            <dd>{allowedLabel(permissions.copy, t)}</dd>
+            <dt>{t('inspector.permModify')}</dt>
+            <dd>{allowedLabel(permissions.modify, t)}</dd>
+            <dt>{t('inspector.permFillForms')}</dt>
+            <dd>{allowedLabel(permissions.fillForms, t)}</dd>
           </dl>
         </div>
       )}
 
       {signatures.length > 0 && (
         <div className={styles.inspectorSection} data-testid="pdf-signatures">
-          <h2 className={styles.sectionTitle}>Digital Signatures ({signatures.length})</h2>
+          <h2 className={styles.sectionTitle}>
+            {t('inspector.signaturesHeading', { count: signatures.length })}
+          </h2>
           <ul className={styles.chipList}>
             {signatures.map((signature, index) => (
               <li
@@ -331,10 +351,12 @@ function PdfInspectorCards({ doc }: { readonly doc: PdfDocumentIR }) {
                 className={styles.chip}
                 title={[signature.reason, signature.location].filter(Boolean).join(' · ')}
               >
-                {signature.name ?? `Signature ${index + 1}`}
+                {signature.name ?? t('inspector.signatureFallback', { n: index + 1 })}
                 {' · '}
-                {signature.byteRangeValid ? 'ByteRange Valid' : 'ByteRange Invalid'}
-                {signature.docMdpP !== undefined ? ` · DocMDP P${signature.docMdpP}` : ''}
+                {signature.byteRangeValid ? t('inspector.byteRangeValid') : t('inspector.byteRangeInvalid')}
+                {signature.docMdpP !== undefined
+                  ? ` · ${t('inspector.docMdp', { p: signature.docMdpP })}`
+                  : ''}
                 {signature.reason !== undefined ? ` · ${signature.reason}` : ''}
                 {signature.location !== undefined ? ` · ${signature.location}` : ''}
               </li>
@@ -345,11 +367,11 @@ function PdfInspectorCards({ doc }: { readonly doc: PdfDocumentIR }) {
 
       {ocgs.length > 0 && (
         <div className={styles.inspectorSection} data-testid="pdf-layers">
-          <h2 className={styles.sectionTitle}>Layers ({ocgs.length})</h2>
+          <h2 className={styles.sectionTitle}>{t('inspector.layersHeading', { count: ocgs.length })}</h2>
           <ul className={styles.chipList}>
             {ocgs.map((layer) => (
               <li key={layer.id} className={styles.chip}>
-                {layer.name} · {layer.visible ? 'Visible' : 'Hidden'}
+                {layer.name} · {layer.visible ? t('inspector.visible') : t('inspector.hidden')}
               </li>
             ))}
           </ul>
@@ -367,6 +389,7 @@ export function Inspector({
   showMarkup = false,
   readerNotes,
 }: InspectorProps) {
+  const { t } = useTranslation();
   const effectiveRevisionMode: RevisionViewMode =
     revisionMode ?? (showMarkup ? 'all-markup' : 'final');
   const fontPlan = [...buildFontPlan(doc)].sort((a, b) =>
@@ -379,8 +402,8 @@ export function Inspector({
     [doc, providedIntegrity],
   );
   const integrity = providedIntegrity ?? computedIntegrity;
-  const summary = integrity === undefined ? undefined : integritySummary(integrity);
-  const metrics = integrity === undefined ? [] : telemetryMetrics(doc, integrity);
+  const summary = integrity === undefined ? undefined : integritySummary(integrity, t);
+  const metrics = integrity === undefined ? [] : telemetryMetrics(doc, integrity, t);
   const [copyAnnounced, setCopyAnnounced] = useState('');
 
   const markdownForExport = useMemo(
@@ -434,11 +457,11 @@ export function Inspector({
       document.execCommand('copy');
       document.body.removeChild(textarea);
     }
-    setCopyAnnounced('Copied');
+    setCopyAnnounced(t('inspector.copied'));
     window.setTimeout(() => {
       setCopyAnnounced('');
     }, 2000);
-  }, [doc, integrity]);
+  }, [doc, integrity, t]);
 
   const copyCitation = useCallback(async (text: string, announcement: string) => {
     await writeClipboard(text);
@@ -510,11 +533,11 @@ export function Inspector({
       document.execCommand('copy');
       document.body.removeChild(textarea);
     }
-    setCopyAnnounced('Copied Markdown');
+    setCopyAnnounced(t('inspector.copiedMarkdown'));
     window.setTimeout(() => {
       setCopyAnnounced('');
     }, 2000);
-  }, [markdownForExport]);
+  }, [markdownForExport, t]);
 
   return (
     <>
@@ -524,7 +547,7 @@ export function Inspector({
             className={`${styles.integrityBanner} ${summary.className}`}
             data-testid="integrity-badge"
             data-grade={integrity.grade}
-            aria-label="Document integrity"
+            aria-label={t('inspector.integrityRegion')}
           >
             <span className={styles.integrityPill}>{summary.label}</span>
             <p className={styles.integrityDetail}>{summary.detail}</p>
@@ -535,7 +558,7 @@ export function Inspector({
                 data-testid="download-integrity-json"
                 onClick={downloadIntegrityJson}
               >
-                Download Integrity JSON
+                {t('inspector.downloadIntegrityJson')}
               </button>
               <button
                 type="button"
@@ -544,27 +567,27 @@ export function Inspector({
                   void copyIntegritySummary();
                 }}
               >
-                Copy Summary
+                {t('inspector.copySummary')}
               </button>
               <button
                 type="button"
                 className={`${styles.button} ${styles.buttonSecondary}`}
                 data-testid="copy-bibtex"
                 onClick={() => {
-                  void copyCitation(formatBibTeX(doc, documentTitle), 'Copied BibTeX');
+                  void copyCitation(formatBibTeX(doc, documentTitle), t('inspector.copiedBibtex'));
                 }}
               >
-                Copy BibTeX
+                {t('inspector.copyBibtex')}
               </button>
               <button
                 type="button"
                 className={`${styles.button} ${styles.buttonSecondary}`}
                 data-testid="copy-apa"
                 onClick={() => {
-                  void copyCitation(formatApaCitation(doc, documentTitle), 'Copied APA');
+                  void copyCitation(formatApaCitation(doc, documentTitle), t('inspector.copiedApa'));
                 }}
               >
-                Copy APA
+                {t('inspector.copyApa')}
               </button>
               {markdownForExport !== null && (
                 <>
@@ -573,7 +596,7 @@ export function Inspector({
                     className={`${styles.button} ${styles.buttonSecondary}`}
                     onClick={downloadMarkdown}
                   >
-                    Export Markdown
+                    {t('inspector.exportMarkdown')}
                   </button>
                   <button
                     type="button"
@@ -581,7 +604,7 @@ export function Inspector({
                     data-testid="export-archival-html"
                     onClick={downloadArchivalHtml}
                   >
-                    Export Archival HTML
+                    {t('inspector.exportArchivalHtml')}
                   </button>
                   <button
                     type="button"
@@ -590,7 +613,7 @@ export function Inspector({
                       void copyMarkdown();
                     }}
                   >
-                    Copy Markdown
+                    {t('inspector.copyMarkdown')}
                   </button>
                 </>
               )}
@@ -601,11 +624,11 @@ export function Inspector({
           </section>
 
           <div className={styles.inspectorSection}>
-            <h2 className={styles.sectionTitle}>Telemetry</h2>
+            <h2 className={styles.sectionTitle}>{t('inspector.telemetry')}</h2>
             <dl className={styles.metricGrid} data-testid="academic-telemetry">
               {metrics.map((metric) => (
-                <div key={metric.label} className={styles.metricCard}>
-                  <dt>{metric.label}</dt>
+                <div key={metric.labelKey} className={styles.metricCard}>
+                  <dt>{t(metric.labelKey)}</dt>
                   <dd>{metric.value}</dd>
                 </div>
               ))}
@@ -616,8 +639,10 @@ export function Inspector({
 
       {references.length > 0 && (
         <div className={styles.inspectorSection} data-testid="references-ledger">
-          <h2 className={styles.sectionTitle}>References ({references.length})</h2>
-          <ul className={styles.referenceList} aria-label="Extracted references">
+          <h2 className={styles.sectionTitle}>
+            {t('inspector.referencesHeading', { count: references.length })}
+          </h2>
+          <ul className={styles.referenceList} aria-label={t('inspector.extractedReferences')}>
             {references.map((ref) => (
               <li key={ref.id} className={styles.referenceItem}>
                 <span className={styles.referenceTitle}>{ref.title}</span>
@@ -638,10 +663,10 @@ export function Inspector({
               className={`${styles.button} ${styles.buttonSecondary}`}
               data-testid="copy-references-bibtex"
               onClick={() => {
-                void copyCitation(referencesToBibTeX(references), 'Copied BibTeX references');
+                void copyCitation(referencesToBibTeX(references), t('inspector.copiedBibtexReferences'));
               }}
             >
-              Copy BibTeX
+              {t('inspector.copyBibtex')}
             </button>
             <button
               type="button"
@@ -686,26 +711,32 @@ export function Inspector({
       )}
 
       <div className={styles.inspectorSection}>
-        <h2 className={styles.sectionTitle}>Document</h2>
+        <h2 className={styles.sectionTitle}>{t('inspector.documentHeading')}</h2>
         <dl className={styles.dl}>
-          <dt>Format</dt>
+          <dt>{t('inspector.format')}</dt>
           <dd>
             {doc.kind === 'pdf'
-              ? `PDF ${doc.pdfVersion} · fixed-page`
-              : `${doc.format.toUpperCase()} · ${doc.kind === 'flow' ? 'flowing' : 'presentation'}`}
+              ? t('inspector.formatPdf', { version: doc.pdfVersion, layout: t('inspector.fixedPage') })
+              : t('inspector.formatOther', {
+                  format: doc.format.toUpperCase(),
+                  kind:
+                    doc.kind === 'flow'
+                      ? t('inspector.flowing')
+                      : t('inspector.presentationKind'),
+                })}
           </dd>
-          <dt>Title</dt>
+          <dt>{t('inspector.title')}</dt>
           <dd>{doc.metadata.title ?? '—'}</dd>
-          <dt>Author</dt>
+          <dt>{t('inspector.author')}</dt>
           <dd>{doc.metadata.author ?? '—'}</dd>
-          <dt>Assets</dt>
+          <dt>{t('inspector.assets')}</dt>
           <dd>{assetCount}</dd>
           {doc.kind === 'presentation' && doc.showSettings !== undefined && (
             <>
-              <dt>Show mode</dt>
+              <dt>{t('inspector.showMode')}</dt>
               <dd>
                 {doc.showSettings.mode}
-                {doc.showSettings.loop ? ' (Loop)' : ''}
+                {doc.showSettings.loop ? t('inspector.loopSuffix') : ''}
               </dd>
             </>
           )}
@@ -713,7 +744,7 @@ export function Inspector({
             doc.customShows !== undefined &&
             doc.customShows.length > 0 && (
               <>
-                <dt>Custom shows</dt>
+                <dt>{t('inspector.customShows')}</dt>
                 <dd>
                   {doc.customShows
                     .map((show) => `${show.name} (${show.slideIndices.length})`)
@@ -726,10 +757,10 @@ export function Inspector({
 
       {doc.kind === 'pdf' && <PdfInspectorCards doc={doc} />}
 
-      <div className={styles.inspectorSection}>
-        <h2 className={styles.sectionTitle}>Fonts ({fontPlan.length})</h2>
+      <div className={styles.inspectorSection} id="odv-inspector-fonts">
+        <h2 className={styles.sectionTitle}>{t('inspector.fontsHeading', { count: fontPlan.length })}</h2>
         {fontPlan.length === 0 ? (
-          <p className={styles.muted}>No fonts declared.</p>
+          <p className={styles.muted}>{t('inspector.noFonts')}</p>
         ) : (
           <ul className={styles.chipList}>
             {fontPlan.map((entry) => (
@@ -746,9 +777,9 @@ export function Inspector({
       </div>
 
       <div className={styles.inspectorSection}>
-        <h2 className={styles.sectionTitle}>Detected scripts</h2>
+        <h2 className={styles.sectionTitle}>{t('inspector.detectedScripts')}</h2>
         {doc.detectedScripts.length === 0 ? (
-          <p className={styles.muted}>None detected.</p>
+          <p className={styles.muted}>{t('inspector.noneDetected')}</p>
         ) : (
           <ul className={styles.chipList}>
             {doc.detectedScripts.map((script) => (
@@ -761,28 +792,28 @@ export function Inspector({
       </div>
 
       <div className={styles.inspectorSection}>
-        <h2 className={styles.sectionTitle}>Diagnostics</h2>
+        <h2 className={styles.sectionTitle}>{t('inspector.diagnostics')}</h2>
         {groups.length === 0 ? (
-          <p className={styles.muted}>No unhandled OOXML elements were reported.</p>
+          <p className={styles.muted}>{t('inspector.noDiagnostics')}</p>
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <table className={styles.table}>
-              <caption className="visually-hidden">
-                Unhandled OOXML elements grouped by occurrence
-              </caption>
+              <caption className="visually-hidden">{t('inspector.diagnosticsCaption')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Count</th>
-                  <th scope="col">Severity</th>
-                  <th scope="col">Element</th>
-                  <th scope="col">Part</th>
+                  <th scope="col">{t('inspector.colCount')}</th>
+                  <th scope="col">{t('inspector.colSeverity')}</th>
+                  <th scope="col">{t('inspector.colElement')}</th>
+                  <th scope="col">{t('inspector.colPart')}</th>
                 </tr>
               </thead>
               <tbody>
                 {groups.map((group) => (
                   <tr key={`${group.severity}|${group.code}|${group.part}|${group.qname}`}>
                     <td>{group.count}</td>
-                    <td className={severityClass(group.severity)}>{group.severity}</td>
+                    <td className={severityClass(group.severity)}>
+                      {t(`inspector.severity.${group.severity}`)}
+                    </td>
                     <td>
                       {group.qname || group.code}
                       <br />

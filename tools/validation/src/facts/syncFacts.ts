@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Syncs the vendored CC0 snapshot of `aaronshaf/office-format-facts` into
+ * Syncs the vendored Apache-2.0 snapshot of `aaronshaf/office-format-facts` into
  * `tools/validation/vendor/office-format-facts/`.
  *
  * Usage:
@@ -191,7 +191,7 @@ export function syncFromCheckout(
 
     const manifest: UpstreamManifest = {
       repository: 'https://github.com/aaronshaf/office-format-facts',
-      license: 'CC0-1.0',
+      license: 'Apache-2.0',
       commit,
       excludedSuites,
       conformanceSuites: suites,
@@ -288,7 +288,7 @@ export function syncFromCheckout(
 
   const manifest: UpstreamManifest = {
     repository: 'https://github.com/aaronshaf/office-format-facts',
-    license: 'CC0-1.0',
+    license: 'Apache-2.0',
     commit: gitText(sourceDir, ['rev-parse', 'HEAD']) ?? 'unknown',
     excludedSuites,
     conformanceSuites: suites,
