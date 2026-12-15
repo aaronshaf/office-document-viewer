@@ -13,6 +13,7 @@ import {
 
 import { resolveFontStack, resolveFontStackFromDescriptor } from '../fonts.js';
 import type { RenderContext, RenderMode } from './context.js';
+import { deriveDarkHighlightColor, ensureDarkHighlightForeground } from './color.js';
 import {
   bordersToCss,
   borderSpacePt,
@@ -145,30 +146,47 @@ function runStyleCss(
   }
   const effectiveHighlight =
     style.highlight !== undefined && style.highlight !== 'none' ? style.highlight : undefined;
-  if (style.color !== undefined) {
-    const omitDarkInk =
-      isDarkTheme(ctx?.theme) &&
-      isVeryDarkHexColor(style.color) &&
-      style.backgroundColor === undefined &&
-      effectiveHighlight === undefined &&
-      ctx?.inlineContainerHasLightBg !== true;
-    const luminance = hexRelativeLuminance(style.color);
-    const omitLightInk =
-      ctx?.theme === 'high-contrast-light' &&
-      isLightHexColor(style.color) &&
-      luminance !== undefined &&
-      luminance > 0.7 &&
-      style.backgroundColor === undefined &&
-      effectiveHighlight === undefined &&
-      ctx?.inlineContainerHasLightBg !== true;
-    if (!omitDarkInk && !omitLightInk) {
-      parts.push(`color: ${style.color}`);
-    }
-  }
   // ECMA-376 §17.3.2.15: non-none w:highlight takes precedence over w:shd background.
   const bg = effectiveHighlight ?? style.backgroundColor;
+  const darkHighlight =
+    bg !== undefined &&
+    isDarkTheme(ctx?.theme) &&
+    ctx?.inlineContainerHasLightBg !== true
+      ? deriveDarkHighlightColor(bg, ctx?.theme)
+      : undefined;
+
+  if (style.color !== undefined) {
+    if (darkHighlight !== undefined) {
+      const adaptedFg = ensureDarkHighlightForeground(style.color, darkHighlight.rgb, ctx?.theme);
+      if (adaptedFg !== undefined) {
+        parts.push(`color: ${adaptedFg}`);
+      }
+    } else {
+      const omitDarkInk =
+        isDarkTheme(ctx?.theme) &&
+        isVeryDarkHexColor(style.color) &&
+        bg === undefined &&
+        ctx?.inlineContainerHasLightBg !== true;
+      const luminance = hexRelativeLuminance(style.color);
+      const omitLightInk =
+        ctx?.theme === 'high-contrast-light' &&
+        isLightHexColor(style.color) &&
+        luminance !== undefined &&
+        luminance > 0.7 &&
+        bg === undefined &&
+        ctx?.inlineContainerHasLightBg !== true;
+      if (!omitDarkInk && !omitLightInk) {
+        parts.push(`color: ${style.color}`);
+      }
+    }
+  }
   if (bg !== undefined) {
-    parts.push(`background-color: ${bg}`);
+    if (darkHighlight !== undefined) {
+      parts.push(`--odv-hl-print: ${bg}`);
+      parts.push(`background-color: ${darkHighlight.backgroundColor}`);
+    } else {
+      parts.push(`background-color: ${bg}`);
+    }
   }
   if (style.direction !== undefined) {
     parts.push(`direction: ${style.direction}`);
@@ -258,7 +276,7 @@ function usesGridOrExtra(
 
 function paragraphLineHeightCss(
   style: ParagraphStyle,
-  ctx: Pick<RenderContext, 'noLeading' | 'lineGridPitchPt' | 'inHeaderFooter' | 'tableCellDepth'> | undefined,
+  ctx: Pick<RenderContext, 'noLeading' | 'lineGridPitchPt' | 'inHeaderFooter' | 'tableCellDepth' | 'theme'> | undefined,
   metricsSource: { readonly children: readonly InlineNode[]; readonly headingLevel?: ParagraphBlock['headingLevel'] },
 ): { lineHeightCss: string[]; classSuffix: string; dataAttrs: string } {
   const { dominantFontFamily, maxFontSizePt: runMax } = collectParagraphRunMetrics(metricsSource.children);
@@ -314,7 +332,7 @@ function paragraphLineHeightCss(
 function paragraphStyleCss(
   style: ParagraphStyle,
   pagination: ParagraphPaginationHints | undefined,
-  ctx: Pick<RenderContext, 'noLeading' | 'lineGridPitchPt' | 'inHeaderFooter' | 'tableCellDepth'> | undefined,
+  ctx: Pick<RenderContext, 'noLeading' | 'lineGridPitchPt' | 'inHeaderFooter' | 'tableCellDepth' | 'theme'> | undefined,
   metricsSource: { readonly children: readonly InlineNode[]; readonly headingLevel?: ParagraphBlock['headingLevel'] },
 ): ParagraphCssBits {
   const parts: string[] = [];
@@ -357,6 +375,9 @@ function paragraphStyleCss(
   }
   if (style.backgroundColor !== undefined) {
     parts.push(`background-color: ${style.backgroundColor}`);
+    if (isDarkTheme(ctx?.theme) && isLightHexColor(style.backgroundColor)) {
+      parts.push('color: #111827');
+    }
   }
   const borderCss = bordersToCss(borders);
   if (borderCss) {

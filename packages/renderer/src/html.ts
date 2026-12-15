@@ -321,12 +321,36 @@ function injectInlineFootnoteMarker(content: string, markerHtml: string): string
   return `<span class="odv-fn-lead">${markerHtml}</span><div class="odv-fn-body">${content}</div>`;
 }
 
-function footnoteMarkerAnchorHtml(safeId: string, marker: string): string {
+function firstNoteTextFontSizePt(blocks: readonly BlockNode[]): number | undefined {
+  for (const block of blocks) {
+    if (block.kind !== 'paragraph') {
+      continue;
+    }
+    for (const child of block.children) {
+      if (child.kind === 'text' && child.text.trim() !== '' && child.style.fontSizePt !== undefined) {
+        return child.style.fontSizePt;
+      }
+    }
+  }
+  return undefined;
+}
+
+function footnoteMarkerAnchorHtml(
+  safeId: string,
+  marker: string,
+  baseFontSizePt?: number,
+): string {
   if (marker === '') {
     return '';
   }
   const safeMarkerAttr = escapeAttr(marker);
-  return `<a class="odv-fn-marker odv-fn-backref" href="#odv-fnref-${safeId}" role="doc-backlink" aria-label="Back to reference ${safeMarkerAttr}">${escapeHtml(marker)}</a>`;
+  // ECMA-376 §17.3.2.42 w:vertAlign="superscript": scale marker to 65% of the note's run size so
+  // small-print footnotes (e.g. 8pt) don't inherit an oversized 11pt paragraph-strut superscript.
+  const styleAttr =
+    baseFontSizePt !== undefined && Number.isFinite(baseFontSizePt) && baseFontSizePt > 0
+      ? ` style="font-size: ${Math.round(baseFontSizePt * 0.65 * 100) / 100}pt"`
+      : '';
+  return `<a class="odv-fn-marker odv-fn-backref" href="#odv-fnref-${safeId}" role="doc-backlink" aria-label="Back to reference ${safeMarkerAttr}"${styleAttr}>${escapeHtml(marker)}</a>`;
 }
 
 function resolvedNoteMarker(
@@ -357,7 +381,7 @@ function renderFootnoteListItems(
       const content = renderBlocks(entry.blocks, ctx);
       const safeId = escapeAttr(entry.id);
       const safeMarkerAttr = escapeAttr(marker);
-      const markerHtml = footnoteMarkerAnchorHtml(safeId, marker);
+      const markerHtml = footnoteMarkerAnchorHtml(safeId, marker, firstNoteTextFontSizePt(entry.blocks));
       return `<li id="odv-fn-${safeId}" data-footnote-marker="${safeMarkerAttr}">${injectInlineFootnoteMarker(content, markerHtml)}</li>`;
     })
     .join('');
@@ -455,7 +479,9 @@ function renderPageFootnotes(
       const content = renderBlocks(blocksToRender, ctx);
       const safeId = escapeAttr(entry.id);
       const safeMarkerAttr = escapeAttr(marker);
-      const markerHtml = isContinued ? '' : footnoteMarkerAnchorHtml(safeId, marker);
+      const markerHtml = isContinued
+        ? ''
+        : footnoteMarkerAnchorHtml(safeId, marker, firstNoteTextFontSizePt(blocksToRender));
       const body = injectInlineFootnoteMarker(content, markerHtml);
       const liId = isContinued
         ? `odv-fn-${safeId}-cont-${options.page.pageNumber}`

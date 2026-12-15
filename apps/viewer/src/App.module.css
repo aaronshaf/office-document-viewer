@@ -2016,6 +2016,13 @@
   touch-action: pan-y;
 }
 
+/* Container-query context for Reader mode so resizing the browser or toggling sidebars smoothly adapts document flow. */
+.workspace[data-render-mode='reflow'] {
+  container-type: inline-size;
+  container-name: reader-workspace;
+  padding: clamp(8px, 2vw, 24px) clamp(0px, 2.2vw, 24px) clamp(32px, 5vw, 56px);
+}
+
 .zoomFrame {
   width: max-content;
   min-width: 100%;
@@ -2029,7 +2036,7 @@
 
 /* Reflow text scaling grows the glyphs and re-wraps; it must never widen the frame. */
 .zoomFrame:has(:global(.odv-mode-reflow)) {
-  width: auto;
+  width: 100%;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
@@ -2082,15 +2089,73 @@
   width: min(760px, 100%);
   max-width: 100%;
   border-radius: 6px;
+  box-sizing: border-box;
 }
 
 .stage:global(.odv-mode-reflow),
 .stage :global(.odv-mode-reflow) {
   max-width: 100%;
-  padding: 36px 48px 56px;
+  padding: clamp(16px, 4cqi, 36px) clamp(16px, 5.5cqi, 48px) clamp(32px, 6cqi, 56px);
   box-sizing: border-box;
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+.workspace[data-render-mode='reflow'] .stage :global(img),
+.workspace[data-render-mode='reflow'] .stage :global(svg) {
+  max-width: 100%;
+  height: auto;
+}
+
+.workspace[data-render-mode='reflow'] .stage :global(.odv-math-display),
+.workspace[data-render-mode='reflow'] .stage :global(math[display='block']) {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.workspace[data-render-mode='reflow'] .stage :global(.odv-frame) {
+  max-width: 100% !important;
+  box-sizing: border-box;
+}
+
+/* Collapse multi-column print layouts to a single fluid reading column whenever the Reader workspace narrows. */
+@container reader-workspace (max-width: 780px) {
+  .stage :global(.odv-mode-reflow .odv-section-body),
+  .stage:global(.odv-mode-reflow) :global(.odv-section-body) {
+    column-count: 1 !important;
+    columns: auto !important;
+  }
+}
+
+/* Seamless edge-to-edge flow, unfloated callouts, and scrollable tables when the reading pane is narrow. */
+@container reader-workspace (max-width: 580px) {
+  .workspace[data-render-mode='reflow'] .stage,
+  .stage:global(.odv-mode-reflow),
+  .stage:has(:global(.odv-mode-reflow)) {
+    width: 100%;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .workspace[data-render-mode='reflow'] .stage :global(.odv-frame) {
+    float: none !important;
+    width: auto !important;
+    margin-inline: 0 !important;
+  }
+
+  .workspace[data-render-mode='reflow'] .stage :global(table) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Prevent deep fixed print indents from squeezing prose on very narrow split-screen panes. */
+@container reader-workspace (max-width: 460px) {
+  .workspace[data-render-mode='reflow'] .stage :global(.odv-list) {
+    padding-left: 1.25em !important;
+  }
 }
 
 /* ---------- Minimalist bottom status bar ---------- */

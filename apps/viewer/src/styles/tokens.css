@@ -155,20 +155,20 @@
   --color-integrity-advisory: #925408;
   --color-integrity-degraded: #b82920;
 
-  --highlight-match: #665200;
-  --highlight-active: #b45309;
+  --highlight-match: oklch(0.42 0.095 88);
+  --highlight-active: oklch(0.48 0.135 55);
   --highlight-ink: #ffffff;
 
-  /* Calm dark highlighter tints: tinted yet >= 7:1 with the light ink below. */
-  --ann-amber-tint: rgba(202, 138, 4, 0.36);
-  --ann-sage-tint: rgba(60, 148, 96, 0.36);
-  --ann-rose-tint: rgba(205, 74, 108, 0.36);
-  --ann-sky-tint: rgba(56, 130, 210, 0.36);
+  /* Perceptually balanced OKLCH dark highlighter tints: equal lightness across hues, >= 7:1 with light ink. */
+  --ann-amber: oklch(0.76 0.135 82);
+  --ann-sage: oklch(0.74 0.115 148);
+  --ann-rose: oklch(0.72 0.125 6);
+  --ann-sky: oklch(0.74 0.115 242);
+  --ann-amber-tint: color-mix(in oklch, var(--ann-amber) 34%, var(--color-paper));
+  --ann-sage-tint: color-mix(in oklch, var(--ann-sage) 34%, var(--color-paper));
+  --ann-rose-tint: color-mix(in oklch, var(--ann-rose) 36%, var(--color-paper));
+  --ann-sky-tint: color-mix(in oklch, var(--ann-sky) 36%, var(--color-paper));
   --ann-ink: #f8fafc;
-  --ann-amber: #e0a526;
-  --ann-sage: #7dbb78;
-  --ann-rose: #e07a92;
-  --ann-sky: #6aaee6;
 
   --shadow-page: 0 0 0 1px rgb(255 255 255 / 0.08), 0 4px 14px rgb(0 0 0 / 0.45),
     0 12px 28px rgb(0 0 0 / 0.5);
@@ -309,15 +309,16 @@
   --highlight-active: #00e5ff;
   --highlight-ink: #000000;
 
-  --ann-amber-tint: #6e4d00;
-  --ann-sage-tint: #1f5f2f;
-  --ann-rose-tint: #7d1d3a;
-  --ann-sky-tint: #1b4f85;
+  /* High-contrast dark OKLCH tints: equal perceptual lightness, >= 8:1 contrast against pure white ink. */
+  --ann-amber: oklch(0.84 0.145 84);
+  --ann-sage: oklch(0.84 0.14 148);
+  --ann-rose: oklch(0.80 0.135 6);
+  --ann-sky: oklch(0.82 0.125 242);
+  --ann-amber-tint: oklch(0.35 0.085 84);
+  --ann-sage-tint: oklch(0.35 0.085 148);
+  --ann-rose-tint: oklch(0.35 0.095 6);
+  --ann-sky-tint: oklch(0.35 0.09 242);
   --ann-ink: #ffffff;
-  --ann-amber: #ffd166;
-  --ann-sage: #7ee787;
-  --ann-rose: #ff9db4;
-  --ann-sky: #7cc4ff;
 
   --shadow-page: 0 0 0 2px #ffffff;
   --shadow-floating: 0 0 0 2px #ffffff;

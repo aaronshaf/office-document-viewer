@@ -5,6 +5,7 @@ import {
   bordersToCss,
   cellDiagonalBackground,
   escapeHtml,
+  isDarkTheme,
   isLightHexColor,
   pt,
   splitStylePair,
@@ -165,6 +166,9 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
         const cellStyle: Record<string, string | undefined> = {};
         if (cell.backgroundColor !== undefined) {
           cellStyle['background-color'] = cell.backgroundColor;
+          if (isDarkTheme(ctx.theme) && isLightHexColor(cell.backgroundColor)) {
+            cellStyle['color'] = '#111827';
+          }
         }
         if (cell.verticalAlign !== undefined) {
           cellStyle['vertical-align'] = cell.verticalAlign;

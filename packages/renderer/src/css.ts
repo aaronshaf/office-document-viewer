@@ -337,6 +337,12 @@ const PDF_RULES = `
   color: var(--odv-text-color);
 }
 
+.odv-root[data-theme='dark'] .odv-pdf-annot-highlight,
+.odv-root[data-theme='high-contrast'] .odv-pdf-annot-highlight,
+.odv-root[data-theme='high-contrast-dark'] .odv-pdf-annot-highlight {
+  background: oklch(0.45 0.095 85 / 0.44);
+}
+
 .odv-root[data-theme='dark'] .odv-pdf-span,
 .odv-root[data-theme='high-contrast'] .odv-pdf-span,
 .odv-root[data-theme='high-contrast-dark'] .odv-pdf-span {
@@ -947,8 +953,10 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 
 .odv-fn-marker {
   display: inline;
-  font-size: 0.72em;
-  vertical-align: super;
+  font-size: 0.65em;
+  position: relative;
+  top: -0.35em;
+  vertical-align: baseline;
   line-height: 0;
   margin-inline-end: 0.25em;
   color: var(--odv-fn-color, #1a56db);
@@ -1509,6 +1517,27 @@ a.odv-fn-backref:not(.odv-fn-marker):focus-visible {
 ${darkThemeExtras}${highContrastLightExtras}${highContrastDarkExtras}
 ${PDF_RULES}
 ${DYSLEXIA_RULES}
+.odv-mode-reflow img,
+.odv-mode-reflow svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.odv-mode-reflow .odv-table {
+  max-width: 100%;
+}
+
+.odv-mode-reflow .odv-frame {
+  max-width: 100% !important;
+  box-sizing: border-box;
+}
+
+.odv-mode-reflow .odv-math-display,
+.odv-mode-reflow math[display='block'] {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 .odv-bookmark {
   /* anchor target */
 }
@@ -1618,6 +1647,11 @@ ${DYSLEXIA_RULES}
     color: #000000;
     text-decoration: none;
     background: none;
+  }
+
+  .odv-root [style*='--odv-hl-print'] {
+    background-color: var(--odv-hl-print) !important;
+    color: #000000 !important;
   }
 
   .odv-pdf-field-control,

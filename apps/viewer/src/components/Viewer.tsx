@@ -902,6 +902,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   const [fitZoom, setFitZoom] = useState(DEFAULT_ZOOM);
   // On phones the outline is a full-width overlay, so start with the document visible instead.
   const [outlineOpen, setOutlineOpen] = useState(() => !isMobileViewport());
+  const autoCollapsedOutlineRef = useRef(false);
+  const reflowAnchorRef = useRef<{ readonly element: Element; readonly progress: number } | null>(null);
+  const lastReflowWidthRef = useRef(0);
+  const restoringReflowScrollRef = useRef(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const notesTriggerRef = useRef<HTMLButtonElement>(null);
@@ -1091,7 +1095,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
     announceViewer(nextMode === 'reflow' ? 'Reader view' : 'Pages view');
   }, [announceViewer]);
 
-  const zoom = fitToWidth ? fitZoom : manualZoom;
+  // Reader mode always reflows fluidly to the available width, so Fit-to-Width zoom scaling
+  // only applies to fixed-page / slide modes (never shrink Reader text as the browser narrows).
+  const effectiveFitToWidth = mode !== 'reflow' && fitToWidth;
+  const zoom = effectiveFitToWidth ? fitZoom : manualZoom;
 
   function stepZoom(direction: -1 | 1): void {
     const next =
@@ -1528,6 +1535,117 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       observer.disconnect();
     };
   }, [doc]);
+
+  // Reader mode: auto-reclaim horizontal space by tucking the Outline rail on narrow desktop
+  // windows (< 960px), and restore it automatically when widened (>= 1040px) unless manually toggled.
+  useEffect(() => {
+    if (isMobile || mode !== 'reflow') {
+      return undefined;
+    }
+    const syncOutlineForWidth = () => {
+      const w = window.innerWidth;
+      if (w < 960) {
+        setOutlineOpen((open) => {
+          if (open) {
+            autoCollapsedOutlineRef.current = true;
+          }
+          return false;
+        });
+      } else if (w >= 1040 && autoCollapsedOutlineRef.current) {
+        autoCollapsedOutlineRef.current = false;
+        setOutlineOpen(true);
+      }
+    };
+    syncOutlineForWidth();
+    window.addEventListener('resize', syncOutlineForWidth);
+    return () => {
+      window.removeEventListener('resize', syncOutlineForWidth);
+    };
+  }, [isMobile, mode]);
+
+  // Reader mode: keep the paragraph the user is reading anchored at the top of the viewport as
+  // browser resizing or sidebar toggles re-wrap lines and change total document height.
+  useEffect(() => {
+    if (mode !== 'reflow') {
+      reflowAnchorRef.current = null;
+      lastReflowWidthRef.current = 0;
+      return undefined;
+    }
+    const workspace = workspaceRef.current;
+    const stage = stageRef.current;
+    if (!workspace || !stage) {
+      return undefined;
+    }
+
+    const BLOCK_SELECTOR =
+      '.odv-paragraph, .odv-heading, .odv-list-item, .odv-table, .odv-pdf-reflow-page p, h1, h2, h3, h4, p';
+
+    const captureAnchor = () => {
+      if (restoringReflowScrollRef.current) {
+        return;
+      }
+      if (workspace.scrollTop < 4) {
+        reflowAnchorRef.current = null;
+        return;
+      }
+      const wsTop = workspace.getBoundingClientRect().top;
+      const blocks = stage.querySelectorAll(BLOCK_SELECTOR);
+      for (const el of blocks) {
+        const rect = el.getBoundingClientRect();
+        if (rect.height <= 0 || rect.bottom <= wsTop + 8) {
+          continue;
+        }
+        const progress = Math.max(0, Math.min(1, (wsTop - rect.top) / rect.height));
+        reflowAnchorRef.current = { element: el, progress };
+        return;
+      }
+    };
+
+    lastReflowWidthRef.current = workspace.clientWidth;
+    captureAnchor();
+
+    let restoreFrame = 0;
+    const onScroll = () => {
+      captureAnchor();
+    };
+    workspace.addEventListener('scroll', onScroll, { passive: true });
+
+    const observer = new ResizeObserver(() => {
+      const nextWidth = workspace.clientWidth;
+      const prevWidth = lastReflowWidthRef.current;
+      if (nextWidth <= 0) {
+        return;
+      }
+      lastReflowWidthRef.current = nextWidth;
+      if (prevWidth <= 0 || Math.abs(nextWidth - prevWidth) < 2) {
+        return;
+      }
+      const anchor = reflowAnchorRef.current;
+      if (anchor === null || !anchor.element.isConnected) {
+        return;
+      }
+      const wsTop = workspace.getBoundingClientRect().top;
+      const rect = anchor.element.getBoundingClientRect();
+      if (rect.height <= 0) {
+        return;
+      }
+      const targetTop = workspace.scrollTop + (rect.top - wsTop) + anchor.progress * rect.height;
+      restoringReflowScrollRef.current = true;
+      workspace.scrollTop = Math.max(0, Math.round(targetTop));
+      cancelAnimationFrame(restoreFrame);
+      restoreFrame = requestAnimationFrame(() => {
+        restoringReflowScrollRef.current = false;
+      });
+    });
+    observer.observe(workspace);
+
+    return () => {
+      cancelAnimationFrame(restoreFrame);
+      restoringReflowScrollRef.current = false;
+      workspace.removeEventListener('scroll', onScroll);
+      observer.disconnect();
+    };
+  }, [doc, mode]);
 
   useEffect(() => {
     void ensureMetricFontsForDocument(doc);
@@ -3816,7 +3934,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
         label: 'Document outline',
         role: 'menuitemcheckbox',
         checked: outlineOpen,
-        onSelect: () => setOutlineOpen((open) => !open),
+        onSelect: () => {
+          autoCollapsedOutlineRef.current = false;
+          setOutlineOpen((open) => !open);
+        },
       });
       if (!isPresentation && mode !== 'reflow') {
         entries.push({
@@ -3839,18 +3960,22 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       });
       entries.push(
         sep('s2'),
-        {
-          kind: 'item',
-          key: 'fit',
-          label: 'Fit to width',
-          role: 'menuitemcheckbox',
-          checked: fitToWidth,
-          onSelect: () => setFitToWidth((on) => !on),
-        },
+        ...(mode !== 'reflow'
+          ? [
+              {
+                kind: 'item' as const,
+                key: 'fit',
+                label: 'Fit to width',
+                role: 'menuitemcheckbox' as const,
+                checked: fitToWidth,
+                onSelect: () => setFitToWidth((on) => !on),
+              },
+            ]
+          : []),
         {
           kind: 'item',
           key: 'reset-zoom',
-          label: 'Reset zoom (100%)',
+          label: mode === 'reflow' ? 'Reset text size (100%)' : 'Reset zoom (100%)',
           hint: '0',
           onSelect: () => {
             setFitToWidth(false);
@@ -4529,7 +4654,10 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             type="button"
             className={`${styles.button} ${styles.outlineTrigger}`}
             aria-pressed={outlineOpen}
-            onClick={() => setOutlineOpen((open) => !open)}
+            onClick={() => {
+              autoCollapsedOutlineRef.current = false;
+              setOutlineOpen((open) => !open);
+            }}
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <rect
@@ -4549,12 +4677,12 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
 
           <span className={styles.toolbarDivider ?? ''} aria-hidden="true" />
 
-          <div className={styles.toolbarZoom} role="group" aria-label="Zoom">
+          <div className={styles.toolbarZoom} role="group" aria-label={mode === 'reflow' ? 'Text size' : 'Zoom'}>
             <button
               type="button"
               className={`${styles.button} ${styles.iconButton ?? ''}`}
-              aria-label="Zoom out"
-              disabled={!fitToWidth && manualZoom <= MIN_ZOOM}
+              aria-label={mode === 'reflow' ? 'Decrease text size' : 'Zoom out'}
+              disabled={!effectiveFitToWidth && manualZoom <= MIN_ZOOM}
               onClick={() => stepZoom(-1)}
             >
               −
@@ -4562,7 +4690,11 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             <button
               type="button"
               className={`${styles.button} ${styles.zoomReadout}`}
-              aria-label={`Reset zoom to 100%, currently ${zoom}%`}
+              aria-label={
+                mode === 'reflow'
+                  ? `Reset text size to 100%, currently ${zoom}%`
+                  : `Reset zoom to 100%, currently ${zoom}%`
+              }
               onClick={() => {
                 setFitToWidth(false);
                 setManualZoom(DEFAULT_ZOOM);
@@ -4573,20 +4705,22 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             <button
               type="button"
               className={`${styles.button} ${styles.iconButton ?? ''}`}
-              aria-label="Zoom in"
-              disabled={!fitToWidth && manualZoom >= MAX_ZOOM}
+              aria-label={mode === 'reflow' ? 'Increase text size' : 'Zoom in'}
+              disabled={!effectiveFitToWidth && manualZoom >= MAX_ZOOM}
               onClick={() => stepZoom(1)}
             >
               +
             </button>
-            <button
-              type="button"
-              className={styles.button}
-              aria-pressed={fitToWidth}
-              onClick={() => setFitToWidth((on) => !on)}
-            >
-              Fit
-            </button>
+            {mode !== 'reflow' && (
+              <button
+                type="button"
+                className={styles.button}
+                aria-pressed={fitToWidth}
+                onClick={() => setFitToWidth((on) => !on)}
+              >
+                Fit
+              </button>
+            )}
           </div>
 
           <div
@@ -5137,7 +5271,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 className={styles.button}
                 data-testid="display-text-decrease"
                 aria-label="Decrease text size"
-                disabled={!fitToWidth && manualZoom <= MIN_ZOOM}
+                disabled={!effectiveFitToWidth && manualZoom <= MIN_ZOOM}
                 onClick={() => stepZoom(-1)}
               >
                 <TextSizeGlyph sign="minus" />
@@ -5159,7 +5293,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 className={styles.button}
                 data-testid="display-text-increase"
                 aria-label="Increase text size"
-                disabled={!fitToWidth && manualZoom >= MAX_ZOOM}
+                disabled={!effectiveFitToWidth && manualZoom >= MAX_ZOOM}
                 onClick={() => stepZoom(1)}
               >
                 <TextSizeGlyph sign="plus" />
@@ -5270,6 +5404,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 aria-label="Hide outline"
                 title="Hide outline"
                 onClick={() => {
+                  autoCollapsedOutlineRef.current = false;
                   setOutlineOpen(false);
                   requestAnimationFrame(() => {
                     outlineButtonRef.current?.focus();
@@ -5348,6 +5483,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               aria-label="Show outline"
               title="Show document outline"
               onClick={() => {
+                autoCollapsedOutlineRef.current = false;
                 setOutlineOpen(true);
                 requestAnimationFrame(() => {
                   outlineButtonRef.current?.focus();
@@ -5371,7 +5507,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             className={styles.workspace}
             aria-label="Document"
             tabIndex={0}
-            data-fit-width={fitToWidth ? 'true' : undefined}
+            data-fit-width={effectiveFitToWidth ? 'true' : undefined}
             data-render-mode={mode}
             data-zoom-over={zoom > 100 ? 'true' : undefined}
             onTouchStart={singleSlideSwipeActive ? handlePresentationTouchStart : undefined}
@@ -5415,7 +5551,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           )}
           <div
             className={styles.zoomFrame}
-            data-fit-width={fitToWidth ? 'true' : undefined}
+            data-fit-width={effectiveFitToWidth ? 'true' : undefined}
             style={{ zoom: zoom / 100 }}
           >
             <div

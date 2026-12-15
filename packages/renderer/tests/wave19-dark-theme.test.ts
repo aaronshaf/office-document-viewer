@@ -110,8 +110,13 @@ describe('Archival dark theme (wave 19)', () => {
     doc.sections[0]!.blocks.push(tableBlock);
 
     const { html } = renderDocumentToHtml(doc, { theme: 'dark' });
+    // Cell text inside a light-shaded (#f3f4f6) table cell keeps black ink,
+    // while yellow highlight derives a calm dark-mode highlight paired with light ink
+    // and preserves the original highlight in `--odv-hl-print` for printing.
     const plainBlackCount = (html.match(/color: #000000/g) ?? []).length;
-    expect(plainBlackCount).toBe(2);
+    expect(plainBlackCount).toBe(1);
+    expect(html).toContain('--odv-hl-print: #ffff00');
+    expect(html).not.toContain('background-color: #ffff00');
     expect(html).toContain('On yellow highlight');
     expect(html).toContain('Cell text');
     expect(html).not.toMatch(/Default black<\/span>/);
@@ -156,8 +161,10 @@ describe('Archival dark theme (wave 19)', () => {
     expect(html).not.toMatch(/Default black<\/span> style="[^"]*color: #000000/);
     expect(html).toContain('Default black');
     expect(html).toContain('On yellow highlight');
+    expect(html).toContain('--odv-hl-print: #ffff00');
+    expect(html).not.toContain('background-color: #ffff00');
     const plainBlackCount = (html.match(/color: #000000/g) ?? []).length;
-    expect(plainBlackCount).toBe(1);
+    expect(plainBlackCount).toBe(0);
   });
 
   it('renderChartToSvg uses theme CSS variables and valid XML', () => {

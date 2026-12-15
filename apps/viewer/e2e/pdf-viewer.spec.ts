@@ -374,4 +374,80 @@ test.describe('PDF showcase', () => {
       outlineStyle: 'none',
     });
   });
+
+  test('Reader mode reflows fluidly on browser resize without shrinking text or losing reading position', async ({
+    page,
+  }) => {
+    test.skip(
+      (page.viewportSize()?.width ?? 1280) < 768,
+      'Desktop responsive browser-resize Reader flow test.',
+    );
+
+    await page.goto('/?file=%2Ftest-documents%2Firs-form-w9.pdf');
+    const stage = page.getByTestId('document-stage');
+    await expect(stage).toHaveAttribute('data-doc-loaded', 'true', { timeout: 15000 });
+
+    await page.getByRole('button', { name: 'Reader', exact: true }).click();
+    await expect(stage.locator('.odv-mode-reflow')).toBeVisible();
+
+    // Fit button is hidden in Reader mode and zoom stays at 100% even when narrowing.
+    await expect(page.getByRole('button', { name: 'Fit', exact: true })).toHaveCount(0);
+    const zoomReadout = page.getByRole('button', { name: /Reset text size to 100%/ });
+    await expect(zoomReadout).toHaveText('100%');
+
+    // Scroll mid-document and record the paragraph currently near the top of the workspace.
+    const workspace = page.locator('#odv-document-workspace');
+    await workspace.evaluate((el) => {
+      el.scrollTop = 900;
+    });
+    await page.waitForTimeout(100);
+    const anchorTextBefore = await workspace.evaluate((ws) => {
+      const wsTop = ws.getBoundingClientRect().top;
+      for (const p of ws.querySelectorAll('.odv-pdf-reflow-page p, p')) {
+        const r = p.getBoundingClientRect();
+        if (r.height > 0 && r.bottom > wsTop + 12) {
+          return (p.textContent ?? '').trim().slice(0, 60);
+        }
+      }
+      return '';
+    });
+    expect(anchorTextBefore.length).toBeGreaterThan(10);
+
+    // Narrow to 900px: Outline auto-collapses to reclaim room, zoom stays 100%, zero horizontal scroll.
+    await page.setViewportSize({ width: 900, height: 900 });
+    await page.waitForTimeout(200);
+    await expect(page.getByRole('complementary', { name: 'Document outline' })).toHaveCount(0);
+    await expect(zoomReadout).toHaveText('100%');
+    const dims900 = await workspace.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(dims900.scrollWidth).toBeLessThanOrEqual(dims900.clientWidth + 1);
+
+    // Narrow further to 520px: still zero horizontal overflow.
+    await page.setViewportSize({ width: 520, height: 900 });
+    await page.waitForTimeout(200);
+    const dims520 = await workspace.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(dims520.scrollWidth).toBeLessThanOrEqual(dims520.clientWidth + 1);
+
+    // Widen back to 1280px: auto-collapsed Outline restores and anchored paragraph remains in view.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.waitForTimeout(200);
+    await expect(page.getByRole('complementary', { name: 'Document outline' })).toBeVisible();
+    await expect(zoomReadout).toHaveText('100%');
+    const anchorVisibleAfter = await workspace.evaluate((wsEl, prefix) => {
+      const wsRect = wsEl.getBoundingClientRect();
+      for (const p of wsEl.querySelectorAll('.odv-pdf-reflow-page p, p')) {
+        if ((p.textContent ?? '').trim().startsWith(prefix)) {
+          const r = p.getBoundingClientRect();
+          return r.bottom > wsRect.top - 40 && r.top < wsRect.bottom + 40;
+        }
+      }
+      return false;
+    }, anchorTextBefore);
+    expect(anchorVisibleAfter).toBe(true);
+  });
 });
