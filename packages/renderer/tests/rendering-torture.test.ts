@@ -425,15 +425,15 @@ describe('rendering torture suite', () => {
     };
 
     const { html } = renderDocumentToHtml(source, { mode: 'paginated', paginated });
-    expect(html).toContain('<header class="odv-header"><p class="odv-paragraph">First Header</p></header>');
-    expect(html).toContain('<footer class="odv-footer"><p class="odv-paragraph">First Footer <span>1</span>/<span>3</span></p></footer>');
-    expect(html).toContain('<header class="odv-header"><p class="odv-paragraph">Even Header</p></header>');
-    expect(html).toContain('<footer class="odv-footer"><p class="odv-paragraph">Even Footer <span>2</span></p></footer>');
-    expect(html).toContain('<header class="odv-header"><p class="odv-paragraph">Default Header</p></header>');
-    expect(html).toContain('<footer class="odv-footer"><p class="odv-paragraph">Default Footer <span>3</span></p></footer>');
+    expect(html).toMatch(/<header class="odv-header"><p class="odv-paragraph"[^>]*>First Header<\/p><\/header>/);
+    expect(html).toMatch(/<footer class="odv-footer"><p class="odv-paragraph"[^>]*>First Footer <span>1<\/span>\/<span>3<\/span><\/p><\/footer>/);
+    expect(html).toMatch(/<header class="odv-header"><p class="odv-paragraph"[^>]*>Even Header<\/p><\/header>/);
+    expect(html).toMatch(/<footer class="odv-footer"><p class="odv-paragraph"[^>]*>Even Footer <span>2<\/span><\/p><\/footer>/);
+    expect(html).toMatch(/<header class="odv-header"><p class="odv-paragraph"[^>]*>Default Header<\/p><\/header>/);
+    expect(html).toMatch(/<footer class="odv-footer"><p class="odv-paragraph"[^>]*>Default Footer <span>3<\/span><\/p><\/footer>/);
 
     const sheet = renderDocumentToHtml(source, { mode: 'page-sheet' });
-    expect(sheet.html).toContain('<header class="odv-header"><p class="odv-paragraph">First Header</p></header>');
+    expect(sheet.html).toMatch(/<header class="odv-header"><p class="odv-paragraph"[^>]*>First Header<\/p><\/header>/);
     expect(sheet.html).not.toContain('Default Header');
   });
 

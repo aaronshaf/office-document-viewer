@@ -58,6 +58,7 @@ import {
   type SelectionAnchor,
 } from '../lib/annotations';
 import { clearHighlights, findMatches, paintHighlights } from '../lib/find';
+import { extractCleanDocumentCopy } from '../lib/documentCopy';
 import {
   expandPdfSelectionToParagraph,
   expandPdfSelectionToWord,
@@ -350,14 +351,39 @@ function truncateNoteLabel(text: string, max = 72): string {
   return `${text.slice(0, max - 1).trimEnd()}…`;
 }
 
-type NotesFilter = 'all' | 'annotations' | 'comments' | 'footnotes';
+/** A user reaction with no written comment: it lives as a margin pill, not as a Comments card. */
+function isReactionOnlyAnnotation(annotation: ReaderAnnotation): boolean {
+  return (
+    annotation.reaction !== undefined && annotation.reaction !== '' && annotation.note.trim() === ''
+  );
+}
 
-const NOTES_FILTER_LABELS: Readonly<Record<NotesFilter, string>> = {
-  all: 'All',
-  annotations: 'Annotations',
-  comments: 'Comments',
-  footnotes: 'Footnotes',
-};
+/** Margin pill for one emoji reaction, grouping identical emoji that sit close together. */
+interface MarginReactionPill {
+  readonly key: string;
+  readonly emoji: string;
+  readonly count: number;
+  readonly ids: readonly string[];
+  readonly noteIds: readonly string[];
+  readonly hasNote: boolean;
+  readonly label: string;
+  readonly top: number;
+  readonly left: number;
+}
+
+interface MarginNoteItem {
+  readonly id: string;
+  readonly color: AnnotationColor;
+  readonly note: string;
+  readonly top: number;
+  readonly left: number;
+}
+
+const MARGIN_PILL_HEIGHT_PX = 26;
+const MARGIN_PILL_GAP_PX = 6;
+const MARGIN_PILL_GROUP_PX = 14;
+const MARGIN_PILL_MIN_GUTTER_PX = 56;
+const PAGE_SURFACE_SELECTOR = '.odv-page, .odv-pdf-page, .odv-page-sheet, .odv-slide, .odv-mode-reflow';
 
 const COMMENT_AVATAR_TONES = 6;
 
@@ -1015,7 +1041,6 @@ export function Viewer({
   const notesTriggerRef = useRef<HTMLButtonElement>(null);
   // Two-line document header: collapsible for extra reading room, with a quiet text menu strip.
   const [headerCollapsed, setHeaderCollapsed] = useState(false);
-  const [notesFilter, setNotesFilter] = useState<NotesFilter>('all');
   const [rulerVisible, setRulerVisible] = useState(readStoredRulerVisible);
   useEffect(() => {
     writeStoredRulerVisible(rulerVisible);
@@ -1082,20 +1107,8 @@ export function Viewer({
   const selectionAnchorRef = useRef<SelectionAnchor | null>(null);
   const [marginSelectionPos, setMarginSelectionPos] = useState<{ top: number; left: number } | null>(null);
   const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
-  const [marginItems, setMarginItems] = useState<
-    readonly (
-      | { readonly kind: 'reaction'; readonly id: string; readonly reaction: string; readonly top: number; readonly left: number }
-      | {
-          readonly kind: 'note';
-          readonly id: string;
-          readonly color: AnnotationColor;
-          readonly note: string;
-          readonly reaction?: string;
-          readonly top: number;
-          readonly left: number;
-        }
-    )[]
-  >([]);
+  const [marginItems, setMarginItems] = useState<readonly MarginNoteItem[]>([]);
+  const [reactionPills, setReactionPills] = useState<readonly MarginReactionPill[]>([]);
   const [focusedWidth, setFocusedWidth] = useState(false);
   const selectionCopyTimerRef = useRef<number | null>(null);
   const docKey = useMemo(() => computeDocumentKey(doc, title), [doc, title]);
@@ -1155,26 +1168,16 @@ export function Viewer({
     );
   }, [doc, rawPdfBytes]);
   const pdfOutline = useMemo(() => (doc.kind === 'pdf' ? buildPdfOutline(doc) : []), [doc]);
-  const sidebarNotesCount =
-    flowDoc === null
-      ? 0
-      : Object.keys(flowDoc.footnotes).length + Object.keys(flowDoc.comments ?? {}).length;
-  const totalNotesCount = sidebarNotesCount + readerAnnotations.length;
   const supportsNotesPanel = flowDoc !== null || isPdf;
   const commentThreads = useMemo(() => groupCommentThreads(flowDoc?.comments), [flowDoc]);
-  const hasFootnoteEntries =
-    flowDoc !== null &&
-    Object.values(flowDoc.footnotes).some((n) => n.kind === 'footnote' || n.kind === 'endnote');
-  const availableNotesFilters: readonly NotesFilter[] = [
-    ...(readerAnnotations.length > 0 ? (['annotations'] as const) : []),
-    ...(commentThreads.roots.length > 0 ? (['comments'] as const) : []),
-    ...(hasFootnoteEntries ? (['footnotes'] as const) : []),
-  ];
-  // Filter chips only appear when at least two kinds of notes exist; a filter whose notes vanish falls back to All.
-  const activeNotesFilter: NotesFilter =
-    availableNotesFilters.length >= 2 && availableNotesFilters.includes(notesFilter)
-      ? notesFilter
-      : 'all';
+  // The Comments panel holds author comments and highlights/notes only. Footnotes and endnotes stay in the
+  // page itself, and pure emoji reactions live as margin pills.
+  const documentComments = commentThreads.roots;
+  const visibleCommentAnnotations = useMemo(
+    () => readerAnnotations.filter((annotation) => !isReactionOnlyAnnotation(annotation)),
+    [readerAnnotations],
+  );
+  const totalNotesCount = documentComments.length + visibleCommentAnnotations.length;
   const activePresentationSlide =
     doc.kind === 'presentation' ? doc.slides[activeSlideIndex] : undefined;
   const sequence = useMemo(
@@ -1390,11 +1393,10 @@ export function Viewer({
     };
   }, [isMobile, selectionStats, flowDoc, isPdf, reactionPickerOpen, zoom, mode, outlineOpen, commentsOpen, inspectorOpen]);
 
-  // Position quiet right-margin note cards and reaction chips beside their highlighted passages.
+  // Position quiet right-margin note cards in workspace scroll coordinates (position: absolute
+  // inside .workspace) so they scroll at native compositor frame rate with zero lag.
   useEffect(() => {
-    const visible = readerAnnotations.filter(
-      (ann) => ann.note.trim() !== '' || ann.reaction !== undefined,
-    );
+    const visible = readerAnnotations.filter((ann) => ann.note.trim() !== '');
     if (isMobile || !showAnnotations || commentsOpen || inspectorOpen || visible.length === 0) {
       setMarginItems([]);
       return undefined;
@@ -1407,24 +1409,16 @@ export function Viewer({
     }
     const reposition = () => {
       const wsRect = workspace.getBoundingClientRect();
-      const next: (
-        | { readonly kind: 'reaction'; readonly id: string; readonly reaction: string; readonly top: number; readonly left: number }
-        | {
-            readonly kind: 'note';
-            readonly id: string;
-            readonly color: AnnotationColor;
-            readonly note: string;
-            readonly reaction?: string;
-            readonly top: number;
-            readonly left: number;
-          }
-      )[] = [];
+      const scrollTop = workspace.scrollTop;
+      const scrollLeft = workspace.scrollLeft;
+      const contentRight = Math.max(workspace.clientWidth, workspace.scrollWidth);
+      const next: MarginNoteItem[] = [];
       let lastBottom = -Infinity;
       for (const ann of visible) {
         const range = annotationRangesRef.current.get(ann.id);
         if (range === undefined) continue;
         const rect = range.getBoundingClientRect();
-        if (rect.height <= 0 || rect.bottom < wsRect.top || rect.top > wsRect.bottom) continue;
+        if (rect.height <= 0) continue;
         const anchorEl =
           range.commonAncestorContainer instanceof Element
             ? range.commonAncestorContainer
@@ -1432,30 +1426,17 @@ export function Viewer({
         const pageEl =
           anchorEl?.closest('.odv-page, .odv-pdf-page, .odv-page-sheet') ?? stage;
         const pageRect = pageEl.getBoundingClientRect();
-        const rawLeft = pageRect.right + 16;
-        const gutter = wsRect.right - rawLeft;
+        const rawLeft = pageRect.right - wsRect.left + scrollLeft + 16;
+        const gutter = contentRight - rawLeft;
         const hasNote = ann.note.trim() !== '';
         if (hasNote && gutter >= 224) {
-          const top = Math.max(wsRect.top + 8, Math.max(rect.top - 4, lastBottom + 8));
-          if (top > wsRect.bottom - 64) continue;
+          const docTop = rect.top - wsRect.top + scrollTop;
+          const top = Math.max(8, Math.max(docTop - 4, lastBottom + 8));
           lastBottom = top + 72;
           next.push({
-            kind: 'note',
             id: ann.id,
             color: ann.color,
             note: ann.note.trim(),
-            ...(ann.reaction !== undefined ? { reaction: ann.reaction } : {}),
-            top,
-            left: rawLeft,
-          });
-        } else if (ann.reaction !== undefined && gutter >= 60) {
-          const top = Math.max(wsRect.top + 8, Math.max(rect.top - 2, lastBottom + 8));
-          if (top > wsRect.bottom - 36) continue;
-          lastBottom = top + 30;
-          next.push({
-            kind: 'reaction',
-            id: ann.id,
-            reaction: ann.reaction,
             top,
             left: rawLeft,
           });
@@ -1464,14 +1445,108 @@ export function Viewer({
       setMarginItems(next);
     };
     const raf = requestAnimationFrame(reposition);
-    workspace.addEventListener('scroll', reposition, { passive: true });
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => reposition());
+    observer?.observe(workspace);
+    if (stage !== workspace) observer?.observe(stage);
     window.addEventListener('resize', reposition, { passive: true });
     return () => {
       cancelAnimationFrame(raf);
-      workspace.removeEventListener('scroll', reposition);
+      observer?.disconnect();
       window.removeEventListener('resize', reposition);
     };
   }, [isMobile, showAnnotations, commentsOpen, inspectorOpen, readerAnnotations, zoom, mode, outlineOpen]);
+
+  // Right-margin emoji pills (e.g. "😄 1") sit in workspace scroll coordinates (position: absolute
+  // inside .workspace) so scrolling stays 100% locked to the reacted line with zero lag.
+  // Identical emoji close together merge into one pill; pills never overlap.
+  useEffect(() => {
+    const reacted = readerAnnotations.filter(
+      (ann) => ann.reaction !== undefined && ann.reaction !== '',
+    );
+    if (isMobile || !showAnnotations || reacted.length === 0) {
+      setReactionPills([]);
+      return undefined;
+    }
+    const workspace = workspaceRef.current;
+    const stage = stageRef.current;
+    if (!workspace || !stage) {
+      setReactionPills([]);
+      return undefined;
+    }
+    const reposition = () => {
+      const wsRect = workspace.getBoundingClientRect();
+      const scrollTop = workspace.scrollTop;
+      const scrollLeft = workspace.scrollLeft;
+      const contentWidth = Math.max(workspace.clientWidth, workspace.scrollWidth);
+      const points: { readonly ann: ReaderAnnotation; readonly top: number; readonly left: number }[] = [];
+      for (const ann of reacted) {
+        const range = annotationRangesRef.current.get(ann.id) ?? resolveAnnotationRange(stage, ann);
+        if (range === null) continue;
+        const rect = range.getBoundingClientRect();
+        if (rect.height <= 0) continue;
+        const anchorEl =
+          range.commonAncestorContainer instanceof Element
+            ? range.commonAncestorContainer
+            : range.commonAncestorContainer.parentElement;
+        const pageRect = (anchorEl?.closest(PAGE_SURFACE_SELECTOR) ?? stage).getBoundingClientRect();
+        const pageRight = pageRect.right - wsRect.left + scrollLeft;
+        // Sit just outside the page; tuck inside its right edge when the margin is too narrow.
+        let left = pageRight + 12;
+        if (contentWidth - left < MARGIN_PILL_MIN_GUTTER_PX) {
+          left = pageRight - MARGIN_PILL_MIN_GUTTER_PX;
+        }
+        left = Math.max(4, Math.min(left, contentWidth - MARGIN_PILL_MIN_GUTTER_PX));
+        points.push({ ann, top: rect.top - wsRect.top + scrollTop, left });
+      }
+      points.sort((a, b) => a.top - b.top);
+      const groups: { emoji: string; anns: ReaderAnnotation[]; top: number; left: number }[] = [];
+      for (const point of points) {
+        const emoji = point.ann.reaction ?? '';
+        const group = groups.find(
+          (g) => g.emoji === emoji && Math.abs(g.top - point.top) <= MARGIN_PILL_GROUP_PX,
+        );
+        if (group !== undefined) {
+          group.anns.push(point.ann);
+        } else {
+          groups.push({ emoji, anns: [point.ann], top: point.top, left: point.left });
+        }
+      }
+      const next: MarginReactionPill[] = [];
+      let prevBottom = -Infinity;
+      for (const group of groups) {
+        const top = Math.max(group.top, prevBottom + MARGIN_PILL_GAP_PX);
+        prevBottom = top + MARGIN_PILL_HEIGHT_PX;
+        const noteIds = group.anns.filter((ann) => ann.note.trim() !== '').map((ann) => ann.id);
+        const hasNote = noteIds.length > 0;
+        const quote = truncateNoteLabel(group.anns[0]?.quote ?? '', 48);
+        const count = group.anns.length;
+        next.push({
+          key: group.anns.map((ann) => ann.id).join(','),
+          emoji: group.emoji,
+          count,
+          ids: group.anns.map((ann) => ann.id),
+          noteIds,
+          hasNote,
+          label: `Reaction ${group.emoji} (${count}) on “${quote}” — ${hasNote ? 'open comment' : 'click to remove'}`,
+          top,
+          left: group.left,
+        });
+      }
+      setReactionPills(next);
+    };
+    const raf = requestAnimationFrame(reposition);
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => reposition());
+    observer?.observe(workspace);
+    if (stage !== workspace) observer?.observe(stage);
+    window.addEventListener('resize', reposition, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      observer?.disconnect();
+      window.removeEventListener('resize', reposition);
+    };
+  }, [isMobile, showAnnotations, readerAnnotations, zoom, mode, doc, commentsOpen, inspectorOpen, outlineOpen]);
 
   useEffect(() => {
     return () => {
@@ -1516,18 +1591,29 @@ export function Viewer({
     }, SELECTION_COPY_FEEDBACK_MS);
   }
 
-  /** Keyboard / context-menu copy on PDF pages yields reflowed, de-hyphenated prose. */
+  /** Keyboard / context-menu copy yields clean plain text and theme-neutral HTML. */
   function handleStageCopy(event: ReactClipboardEvent<HTMLElement>): void {
     const stage = stageRef.current;
-    if (!isPdf || mode === 'reflow' || stage === null) {
+    if (stage === null) {
       return;
     }
-    const smart = extractIntelligentPdfSelection(stage, window.getSelection(), doc.metadata.title ?? title);
-    if (smart === null || smart.cleanText.trim() === '') {
+    if (isPdf && mode !== 'reflow') {
+      const smart = extractIntelligentPdfSelection(stage, window.getSelection(), doc.metadata.title ?? title);
+      if (smart === null || smart.cleanText.trim() === '') {
+        return;
+      }
+      event.preventDefault();
+      event.clipboardData.setData('text/plain', smart.cleanText);
+      event.clipboardData.setData('text/html', smart.cleanHtml);
+      return;
+    }
+    const docCopy = extractCleanDocumentCopy(stage, window.getSelection());
+    if (docCopy === null || docCopy.text === '') {
       return;
     }
     event.preventDefault();
-    event.clipboardData.setData('text/plain', smart.cleanText);
+    event.clipboardData.setData('text/plain', docCopy.text);
+    event.clipboardData.setData('text/html', docCopy.html);
   }
 
   /** Link annotation rect under the pointer, even though the text layer sits above the links. */
@@ -2980,6 +3066,28 @@ export function Viewer({
     announceAnnotation('Deleted annotation');
   }
 
+  /** A pill with a written comment opens that comment; a reaction-only pill removes its newest reaction. */
+  function activateReactionPill(pill: MarginReactionPill): void {
+    const commentId = pill.noteIds[0];
+    if (commentId !== undefined) {
+      openNotesPanel();
+      requestAnimationFrame(() => {
+        const card = document.querySelector<HTMLElement>(
+          `[data-annotation-id="${CSS.escape(commentId)}"]`,
+        );
+        card?.scrollIntoView({ block: 'nearest', behavior: preferredScrollBehavior() });
+        card?.focus({ preventScroll: true });
+      });
+      return;
+    }
+    const removeId = pill.ids[pill.ids.length - 1];
+    if (removeId === undefined) {
+      return;
+    }
+    commitAnnotations(readerAnnotationsRef.current.filter((item) => item.id !== removeId));
+    announceAnnotation(`Removed ${pill.emoji} reaction`);
+  }
+
   function jumpToAnnotation(annotation: ReaderAnnotation): void {
     const stage = stageRef.current;
     if (stage === null) {
@@ -3175,22 +3283,6 @@ export function Viewer({
       return;
     }
     scrollToCommentTarget(commentId);
-  }
-
-  function jumpToFootnoteRef(noteId: string): void {
-    closeNotePopover(false);
-    if (isMobileViewport()) {
-      setOutlineOpen(false);
-    }
-    const stage = stageRef.current;
-    if (!stage) {
-      return;
-    }
-    const target =
-      stage.querySelector<HTMLElement>(`#odv-fnref-${CSS.escape(noteId)}`) ??
-      stage.querySelector<HTMLElement>(`#odv-fn-${CSS.escape(noteId)}`) ??
-      stage.querySelector<HTMLElement>(`a[href="#odv-fn-${CSS.escape(noteId)}"]`);
-    target?.scrollIntoView({ block: 'center', behavior: preferredScrollBehavior() });
   }
 
   const jumpToSlide = useCallback(
@@ -3729,6 +3821,34 @@ export function Viewer({
           } else {
             findInputRef.current?.focus();
             findInputRef.current?.select();
+          }
+        }
+        return;
+      }
+
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === 'a'
+      ) {
+        const dialogTarget = event.target instanceof Element ? event.target : null;
+        const inDialog =
+          compareOpen ||
+          presentationOpen ||
+          shortcutsOpen ||
+          dialogTarget?.closest('dialog') != null ||
+          dialogTarget?.closest('[role="dialog"]') != null;
+        if (!isEditable && !inDialog) {
+          const stage = stageRef.current;
+          const root = stage?.querySelector('.odv-root') ?? stage;
+          const selection = window.getSelection();
+          if (root !== null && root !== undefined && selection !== null) {
+            const range = document.createRange();
+            range.selectNodeContents(root);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            event.preventDefault();
           }
         }
         return;
@@ -4724,16 +4844,8 @@ export function Viewer({
                     className={styles.notesTrigger}
                     data-testid="notes-trigger"
                     aria-pressed={commentsOpen}
-                    aria-label={
-                      totalNotesCount > 0
-                        ? `Comments and notes (${totalNotesCount})`
-                        : 'Comments and notes'
-                    }
-                    title={
-                      totalNotesCount > 0
-                        ? `Comments and notes (${totalNotesCount})`
-                        : 'Comments and notes'
-                    }
+                    aria-label={totalNotesCount > 0 ? `Comments (${totalNotesCount})` : 'Comments'}
+                    title={totalNotesCount > 0 ? `Comments (${totalNotesCount})` : 'Comments'}
                     onMouseDown={(event) => {
                       if (selectionStats !== null) {
                         event.preventDefault();
@@ -5458,7 +5570,7 @@ export function Viewer({
                 >
                   <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true" className={styles.mobileSheetActionIcon}><path d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9.5L6 16.5v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /><path d="M6.5 7.75h7M6.5 10.25h4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
                   <span className={styles.mobileSheetActionLabel}>
-                    {totalNotesCount > 0 ? `Comments & notes (${totalNotesCount})` : 'Comments & notes'}
+                    {totalNotesCount > 0 ? `Comments (${totalNotesCount})` : 'Comments'}
                   </span>
                 </button>
               )}
@@ -5903,68 +6015,73 @@ export function Viewer({
             </div>
           )}
           {!isMobile &&
-            marginItems.map((item) =>
-              item.kind === 'reaction' ? (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`${styles.marginReactionChip} no-print`}
-                  data-testid="margin-reaction-chip"
-                  aria-label={`Reaction ${item.reaction} — view note`}
-                  title="View highlight or add note"
-                  style={{ top: item.top, left: item.left }}
-                  onClick={(event) => openMarginAnnotationCard(item.id, event.currentTarget)}
-                >
-                  <span aria-hidden="true">{item.reaction}</span>
-                  <span className={styles.marginReactionCount}>1</span>
-                </button>
-              ) : (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`${styles.marginNoteCard} no-print`}
-                  data-testid="margin-note-card"
-                  aria-label={`Note: ${item.note}`}
-                  style={{ top: item.top, left: item.left }}
-                  onClick={(event) => openMarginAnnotationCard(item.id, event.currentTarget)}
-                >
-                  <span className={styles.marginNoteHead}>
-                    <span
-                      className={styles.annCardDot}
-                      data-annotation-color={item.color}
-                      aria-hidden="true"
-                    />
-                    <span className={styles.marginNoteMeta}>Note</span>
-                    {item.reaction !== undefined && (
-                      <span className={styles.marginNoteEmoji} aria-hidden="true">
-                        {item.reaction}
-                      </span>
-                    )}
-                  </span>
-                  <span className={styles.marginNoteBody}>{item.note}</span>
-                </button>
-              ),
-            )}
+            reactionPills.map((pill) => (
+              <button
+                key={pill.key}
+                type="button"
+                className={`${styles.marginReactionPill} no-print`}
+                data-testid="margin-reaction-pill"
+                data-reaction={pill.emoji}
+                aria-label={pill.label}
+                title={pill.hasNote ? 'Open comment' : 'Click to remove reaction'}
+                style={{ top: pill.top, left: pill.left }}
+                onClick={() => activateReactionPill(pill)}
+              >
+                <span aria-hidden="true" className={styles.marginReactionEmoji}>
+                  {pill.emoji}
+                </span>
+                <span aria-hidden="true" className={styles.marginReactionPillCount}>
+                  {pill.count}
+                </span>
+              </button>
+            ))}
+          {!isMobile &&
+            marginItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`${styles.marginNoteCard} no-print`}
+                data-testid="margin-note-card"
+                aria-label={`Note: ${item.note}`}
+                style={{ top: item.top, left: item.left }}
+                onClick={(event) => openMarginAnnotationCard(item.id, event.currentTarget)}
+              >
+                <span className={styles.marginNoteHead}>
+                  <span
+                    className={styles.annCardDot}
+                    data-annotation-color={item.color}
+                    aria-hidden="true"
+                  />
+                  <span className={styles.marginNoteMeta}>Note</span>
+                </span>
+                <span className={styles.marginNoteBody}>{item.note}</span>
+              </button>
+            ))}
         </main>
         </div>
 
         {commentsOpen && supportsNotesPanel && (
           <aside
             className={`${styles.inspector} ${styles.commentsPanel ?? ''} no-print`}
-            aria-label="Comments and notes"
+            aria-label="Comments"
             data-testid="comments-panel"
           >
             <div className={styles.panelHeader}>
               <h2 className={styles.panelTitle}>
-                {totalNotesCount > 0 ? `Comments & notes (${totalNotesCount})` : 'Comments & notes'}
+                Comments
+                {totalNotesCount > 0 && <span className={styles.panelCount}> ({totalNotesCount})</span>}
               </h2>
-              <div className={styles.annActions}>
+              <div className={styles.panelActions}>
                 <button
                   type="button"
-                  className={styles.annActionButton}
+                  className={styles.panelTextButton}
                   data-testid="toggle-annotations-visibility"
-                  aria-pressed={showAnnotations}
-                  title={showAnnotations ? 'Hide highlights and comments in document' : 'Show highlights and comments in document'}
+                  title={
+                    showAnnotations
+                      ? 'Hide highlights and reactions in the document'
+                      : 'Show highlights and reactions in the document'
+                  }
+                  aria-label={showAnnotations ? 'Hide highlights in document' : 'Show highlights in document'}
                   onClick={() => {
                     setShowAnnotations((on) => {
                       const next = !on;
@@ -5975,12 +6092,12 @@ export function Viewer({
                     });
                   }}
                 >
-                  {showAnnotations ? 'Hide in doc' : 'Show in doc'}
+                  {showAnnotations ? 'Hide' : 'Show'}
                 </button>
                 <button
                   type="button"
-                  className={`${styles.button} ${styles.iconButton ?? ''}`}
-                  aria-label="Hide comments and notes"
+                  className={`${styles.button} ${styles.iconButton ?? ''} ${styles.panelCloseButton ?? ''}`}
+                  aria-label="Close comments"
                   onClick={() => {
                     setCommentsOpen(false);
                     requestAnimationFrame(() => {
@@ -5993,346 +6110,239 @@ export function Viewer({
               </div>
             </div>
             <div className={styles.notesPanel}>
-              {availableNotesFilters.length >= 2 && (
-                <div className={styles.notesFilters} role="group" aria-label="Filter notes">
-                  {(['all', ...availableNotesFilters] as const).map((filter) => (
-                    <button
-                      key={filter}
-                      type="button"
-                      className={styles.notesFilterChip}
-                      data-testid={`notes-filter-${filter}`}
-                      aria-pressed={activeNotesFilter === filter}
-                      onClick={() => setNotesFilter(filter)}
-                    >
-                      {NOTES_FILTER_LABELS[filter]}
-                    </button>
-                  ))}
+              {draftAnchor !== null && (
+                <form
+                  className={styles.annComposer}
+                  data-testid="annotation-composer"
+                  aria-label="New annotation"
+                  onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                    event.preventDefault();
+                    saveDraftAnnotation();
+                  }}
+                >
+                  <blockquote className={styles.annQuote}>
+                    {`“${truncateNoteLabel(draftAnchor.quote, 140)}”`}
+                  </blockquote>
+                  <textarea
+                    ref={composerTextareaRef}
+                    className={styles.annTextarea}
+                    data-testid="annotation-note-input"
+                    aria-label="Annotation note"
+                    placeholder="Write a comment…"
+                    rows={2}
+                    value={draftNote}
+                    onChange={(event) => setDraftNote(event.target.value)}
+                    onKeyDown={(event) => handleNoteKeyDown(event, saveDraftAnnotation, closeComposer)}
+                  />
+                  <div className={styles.annFormFooter}>
+                    {renderColorChoice('annotation-draft-color', draftColor, setDraftColor)}
+                    <div className={styles.annFormActions}>
+                      <button
+                        type="button"
+                        className={`${styles.annActionButton} ${styles.annCancelButton}`}
+                        onClick={closeComposer}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
+                        data-testid="save-annotation"
+                      >
+                        Save note
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              )}
+              {selectionStats !== null && draftAnchor === null && (
+                <div className={styles.annActions}>
+                  <button
+                    type="button"
+                    className={styles.annActionButton}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => highlightSelection('amber')}
+                  >
+                    Highlight selection
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.annActionButton}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={openAnnotationComposer}
+                  >
+                    Add note
+                  </button>
                 </div>
               )}
-              {(activeNotesFilter === 'all' ||
-                activeNotesFilter === 'annotations' ||
-                draftAnchor !== null) && (
-                <section aria-labelledby="sidebar-annotations-heading">
-                  <div className={styles.annHeader}>
-                    <h3 className={styles.notesGroupTitle} id="sidebar-annotations-heading">
-                      {readerAnnotations.length > 0
-                        ? `Annotations (${readerAnnotations.length})`
-                        : 'Annotations'}
-                    </h3>
-                    <div className={styles.annHeaderActions}>
-                      {readerAnnotations.length > 0 && (
+              {totalNotesCount === 0 && draftAnchor === null && (
+                <p className={styles.muted} data-testid="comments-empty">
+                  No comments yet. Select text to add a comment.
+                </p>
+              )}
+              {visibleCommentAnnotations.length > 0 && (
+                <ul className={styles.annList} data-testid="annotations-list" aria-label="Highlights and comments">
+                  {visibleCommentAnnotations.map((ann) => (
+                    <li
+                      key={ann.id}
+                      className={styles.annItem}
+                      data-annotation-color={ann.color}
+                      data-annotation-id={ann.id}
+                      data-testid="annotation-item"
+                      tabIndex={-1}
+                    >
+                      {editingAnnotationId === ann.id ? (
+                        <form
+                          className={styles.annEditForm}
+                          aria-label="Edit annotation"
+                          onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                            event.preventDefault();
+                            saveEditedAnnotation();
+                          }}
+                        >
+                          <blockquote className={styles.annQuote}>
+                            {`“${truncateNoteLabel(ann.quote, 96)}”`}
+                          </blockquote>
+                          <textarea
+                            className={styles.annTextarea}
+                            aria-label="Annotation note"
+                            placeholder="Write a comment…"
+                            rows={2}
+                            value={editNote}
+                            // eslint-disable-next-line jsx-a11y/no-autofocus
+                            autoFocus
+                            onChange={(event) => setEditNote(event.target.value)}
+                            onKeyDown={(event) =>
+                              handleNoteKeyDown(event, saveEditedAnnotation, () =>
+                                setEditingAnnotationId(null),
+                              )
+                            }
+                          />
+                          <div className={styles.annFormFooter}>
+                            {renderColorChoice(`annotation-edit-color-${ann.id}`, editColor, setEditColor)}
+                            <div className={styles.annFormActions}>
+                              <button
+                                type="button"
+                                className={`${styles.annActionButton} ${styles.annCancelButton}`}
+                                onClick={() => setEditingAnnotationId(null)}
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="submit"
+                                className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
+                              >
+                                Save
+                              </button>
+                            </div>
+                          </div>
+                        </form>
+                      ) : (
                         <>
                           <button
                             type="button"
-                            className={styles.annActionButton}
-                            data-testid="export-annotations"
-                            title="Export annotations as JSON"
-                            onClick={exportAnnotations}
+                            className={styles.annQuoteButton}
+                            title="Jump to passage"
+                            onClick={() => jumpToAnnotation(ann)}
                           >
-                            Export
+                            {truncateNoteLabel(ann.quote, 96)}
                           </button>
-                          <button
-                            type="button"
-                            className={styles.annActionButton}
-                            data-testid="copy-annotations-md"
-                            title="Copy annotations as Markdown"
-                            onClick={() => void copyAnnotationsMarkdown()}
-                          >
-                            MD
-                          </button>
-                        </>
-                      )}
-                      <button
-                        type="button"
-                        className={styles.annActionButton}
-                        title="Import annotations from JSON"
-                        onClick={() => importInputRef.current?.click()}
-                      >
-                        Import
-                      </button>
-                      <input
-                        ref={importInputRef}
-                        type="file"
-                        hidden
-                        accept=".json,application/json"
-                        aria-label="Import annotations JSON file"
-                        data-testid="import-annotations-input"
-                        onChange={(event) => void importAnnotations(event)}
-                      />
-                    </div>
-                  </div>
-                  {annotationStatus !== '' && (
-                    <p className={styles.annStatus} aria-hidden="true">
-                      {annotationStatus}
-                    </p>
-                  )}
-                  {draftAnchor !== null && (
-                    <form
-                      className={styles.annComposer}
-                      data-testid="annotation-composer"
-                      aria-label="New annotation"
-                      onSubmit={(event: FormEvent<HTMLFormElement>) => {
-                        event.preventDefault();
-                        saveDraftAnnotation();
-                      }}
-                    >
-                      <blockquote className={styles.annQuote}>
-                        {`“${truncateNoteLabel(draftAnchor.quote, 140)}”`}
-                      </blockquote>
-                      <textarea
-                        ref={composerTextareaRef}
-                        className={styles.annTextarea}
-                        data-testid="annotation-note-input"
-                        aria-label="Annotation note"
-                        placeholder="Comment or note…"
-                        rows={2}
-                        value={draftNote}
-                        onChange={(event) => setDraftNote(event.target.value)}
-                        onKeyDown={(event) =>
-                          handleNoteKeyDown(event, saveDraftAnnotation, closeComposer)
-                        }
-                      />
-                      <div className={styles.annFormFooter}>
-                        {renderColorChoice('annotation-draft-color', draftColor, setDraftColor)}
-                        <div className={styles.annFormActions}>
-                          <button
-                            type="button"
-                            className={`${styles.annActionButton} ${styles.annCancelButton}`}
-                            onClick={closeComposer}
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="submit"
-                            className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
-                            data-testid="save-annotation"
-                          >
-                            Save note
-                          </button>
-                        </div>
-                      </div>
-                    </form>
-                  )}
-                  {selectionStats !== null && draftAnchor === null && (
-                    <div className={styles.annActions}>
-                      <button
-                        type="button"
-                        className={styles.annActionButton}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => highlightSelection('amber')}
-                      >
-                        Highlight selection
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.annActionButton}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={openAnnotationComposer}
-                      >
-                        Add note
-                      </button>
-                    </div>
-                  )}
-                  {readerAnnotations.length === 0 && draftAnchor === null && selectionStats === null && (
-                    <p className={styles.muted}>
-                      Select any text in the document to highlight or add a reading note.
-                    </p>
-                  )}
-                  {readerAnnotations.length > 0 && (
-                    <ul className={styles.annList} data-testid="annotations-list">
-                      {readerAnnotations.map((ann) => (
-                        <li
-                          key={ann.id}
-                          className={styles.annItem}
-                          data-annotation-color={ann.color}
-                          data-testid="annotation-item"
-                        >
-                          {editingAnnotationId === ann.id ? (
-                            <form
-                              className={styles.annEditForm}
-                              aria-label="Edit annotation"
-                              onSubmit={(event: FormEvent<HTMLFormElement>) => {
-                                event.preventDefault();
-                                saveEditedAnnotation();
-                              }}
-                            >
-                              <blockquote className={styles.annQuote}>
-                                {`“${truncateNoteLabel(ann.quote, 96)}”`}
-                              </blockquote>
-                              <textarea
-                                className={styles.annTextarea}
-                                aria-label="Annotation note"
-                                placeholder="Comment or note…"
-                                rows={2}
-                                value={editNote}
-                                // eslint-disable-next-line jsx-a11y/no-autofocus
-                                autoFocus
-                                onChange={(event) => setEditNote(event.target.value)}
-                                onKeyDown={(event) =>
-                                  handleNoteKeyDown(event, saveEditedAnnotation, () =>
-                                    setEditingAnnotationId(null),
-                                  )
-                                }
-                              />
-                              <div className={styles.annFormFooter}>
-                                {renderColorChoice(`annotation-edit-color-${ann.id}`, editColor, setEditColor)}
-                                <div className={styles.annFormActions}>
-                                  <button
-                                    type="button"
-                                    className={`${styles.annActionButton} ${styles.annCancelButton}`}
-                                    onClick={() => setEditingAnnotationId(null)}
-                                  >
-                                    Cancel
-                                  </button>
-                                  <button
-                                    type="submit"
-                                    className={`${styles.annActionButton} ${styles.annPrimaryButton}`}
-                                  >
-                                    Save
-                                  </button>
-                                </div>
-                              </div>
-                            </form>
+                          {ann.note !== '' ? (
+                            <p className={styles.annNote}>{ann.note}</p>
                           ) : (
-                            <>
-                              <div className={styles.annCardHeader}>
-                                <span className={styles.annCardMeta}>
-                                  <span
-                                    className={styles.annCardDot}
-                                    data-annotation-color={ann.color}
-                                    aria-hidden="true"
-                                  />
-                                  <span className={styles.annCardLabel}>
-                                    {ann.note !== '' ? 'Note' : 'Highlight'}
-                                  </span>
-                                  {ann.reaction !== undefined && (
-                                    <span
-                                      className={styles.annReactionBadge}
-                                      aria-label={`Reaction ${ann.reaction}`}
-                                    >
-                                      {ann.reaction}
-                                    </span>
-                                  )}
-                                </span>
-                                <div className={styles.annActions}>
-                                  <button
-                                    type="button"
-                                    className={styles.annActionButton}
-                                    aria-label="Edit annotation"
-                                    onClick={() => startEditingAnnotation(ann)}
-                                  >
-                                    Edit
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className={`${styles.annActionButton} ${styles.annDeleteButton}`}
-                                    aria-label="Delete annotation"
-                                    onClick={() => deleteAnnotation(ann.id)}
-                                  >
-                                    Delete
-                                  </button>
-                                </div>
-                              </div>
-                              {ann.note !== '' && <p className={styles.annNote}>{ann.note}</p>}
+                            <p className={styles.annKind}>Highlight</p>
+                          )}
+                          <div className={styles.annCardFooter}>
+                            {ann.reaction !== undefined && (
+                              <span className={styles.annReactionBadge} aria-label={`Reaction ${ann.reaction}`}>
+                                {ann.reaction}
+                              </span>
+                            )}
+                            <div className={styles.annCardActions}>
                               <button
                                 type="button"
-                                className={styles.annQuoteButton}
-                                onClick={() => jumpToAnnotation(ann)}
+                                className={styles.annLinkButton}
+                                aria-label="Edit annotation"
+                                onClick={() => startEditingAnnotation(ann)}
                               >
-                                {truncateNoteLabel(ann.quote, 96)}
+                                Edit
                               </button>
-                            </>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
+                              <span className={styles.annLinkSep} aria-hidden="true">
+                                ·
+                              </span>
+                              <button
+                                type="button"
+                                className={`${styles.annLinkButton} ${styles.annDeleteButton}`}
+                                aria-label="Delete annotation"
+                                onClick={() => deleteAnnotation(ann.id)}
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               )}
-              {commentThreads.roots.length > 0 &&
-                (activeNotesFilter === 'all' || activeNotesFilter === 'comments') && (
+              {documentComments.length > 0 && (
                 <section aria-labelledby="sidebar-comments-heading">
                   <h3 className={styles.notesGroupTitle} id="sidebar-comments-heading">
-                    Comments
+                    Document comments
                   </h3>
                   <ul className={`${styles.notesList} ${styles.commentList}`}>
-                    {commentThreads.roots.map((entry) => renderCommentThread(entry, 0, new Set()))}
-                  </ul>
-                </section>
-              )}
-              {flowDoc !== null &&
-                (activeNotesFilter === 'all' || activeNotesFilter === 'footnotes') &&
-                Object.values(flowDoc.footnotes).some((n) => n.kind === 'footnote') && (
-                <section aria-labelledby="sidebar-footnotes-heading">
-                  <h3 className={styles.notesGroupTitle} id="sidebar-footnotes-heading">
-                    Footnotes
-                  </h3>
-                  <ul className={styles.notesList}>
-                    {Object.values(flowDoc.footnotes)
-                      .filter((entry) => entry.kind === 'footnote')
-                      .sort(
-                        (a, b) =>
-                          footnoteOrdinal(a, flowDoc.footnotes) -
-                          footnoteOrdinal(b, flowDoc.footnotes),
-                      )
-                      .map((entry) => {
-                        const number = footnoteOrdinal(entry, flowDoc.footnotes);
-                        const excerpt = truncateNoteLabel(plainTextFromBlocks(entry.blocks));
-                        return (
-                          <li key={entry.id}>
-                            <button
-                              type="button"
-                              className={styles.notesItemButton}
-                              onClick={() => jumpToFootnoteRef(entry.id)}
-                            >
-                              <span className={styles.notesItemMeta}>Footnote {number}</span>
-                              <span className={styles.notesItemText}>
-                                {excerpt || '(empty footnote)'}
-                              </span>
-                            </button>
-                          </li>
-                        );
-                      })}
-                  </ul>
-                </section>
-              )}
-              {flowDoc !== null &&
-                (activeNotesFilter === 'all' || activeNotesFilter === 'footnotes') &&
-                Object.values(flowDoc.footnotes).some((n) => n.kind === 'endnote') && (
-                <section aria-labelledby="sidebar-endnotes-heading">
-                  <h3 className={styles.notesGroupTitle} id="sidebar-endnotes-heading">
-                    Endnotes
-                  </h3>
-                  <ul className={styles.notesList}>
-                    {Object.values(flowDoc.footnotes)
-                      .filter((entry) => entry.kind === 'endnote')
-                      .sort(
-                        (a, b) =>
-                          footnoteOrdinal(a, flowDoc.footnotes) -
-                          footnoteOrdinal(b, flowDoc.footnotes),
-                      )
-                      .map((entry) => {
-                        const number = footnoteOrdinal(entry, flowDoc.footnotes);
-                        const excerpt = truncateNoteLabel(plainTextFromBlocks(entry.blocks));
-                        return (
-                          <li key={entry.id}>
-                            <button
-                              type="button"
-                              className={styles.notesItemButton}
-                              onClick={() => jumpToFootnoteRef(entry.id)}
-                            >
-                              <span className={styles.notesItemMeta}>Endnote {number}</span>
-                              <span className={styles.notesItemText}>
-                                {excerpt || '(empty endnote)'}
-                              </span>
-                            </button>
-                          </li>
-                        );
-                      })}
+                    {documentComments.map((entry) => renderCommentThread(entry, 0, new Set()))}
                   </ul>
                 </section>
               )}
             </div>
+            <footer className={styles.commentsFooter} data-testid="comments-footer">
+              {readerAnnotations.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    className={styles.footerLink}
+                    data-testid="export-annotations"
+                    title="Export highlights and comments as JSON"
+                    onClick={exportAnnotations}
+                  >
+                    Export
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.footerLink}
+                    data-testid="copy-annotations-md"
+                    title="Copy highlights and comments as Markdown"
+                    onClick={() => void copyAnnotationsMarkdown()}
+                  >
+                    Markdown
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                className={styles.footerLink}
+                title="Import highlights and comments from JSON"
+                onClick={() => importInputRef.current?.click()}
+              >
+                Import
+              </button>
+              <input
+                ref={importInputRef}
+                type="file"
+                hidden
+                accept=".json,application/json"
+                aria-label="Import annotations JSON file"
+                data-testid="import-annotations-input"
+                onChange={(event) => void importAnnotations(event)}
+              />
+              {annotationStatus !== '' && (
+                <span className={styles.footerStatus} aria-hidden="true">
+                  {annotationStatus}
+                </span>
+              )}
+            </footer>
           </aside>
         )}
 

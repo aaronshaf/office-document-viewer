@@ -112,8 +112,10 @@ import { createHeuristicMeasureAdapter, paginateDocument } from '@office-documen
 import { renderDocumentToHtml } from '@office-document-viewer/renderer';
 
 import { DiagnosticCollector } from '../../../../packages/core/src/diagnostics.js';
+import { glyphNameToUnicode } from '../../../../packages/core/src/formats/pdf/fonts.js';
 import { readStructTree } from '../../../../packages/core/src/formats/pdf/interactive.js';
 import { findPdfHeader, openPdf } from '../../../../packages/core/src/formats/pdf/xref.js';
+import { normalizeVisualRtlSpan } from '../../../../packages/pdf-a11y/src/scripts.js';
 import { TINY_PNG } from '../synthetic/docxBuilder.js';
 import { VENDOR_DIR } from './syncFacts.js';
 
@@ -4011,6 +4013,41 @@ function evaluatePdfFontsSecurity(input: Record<string, unknown>): unknown {
     if (span === undefined) throw new Error('Expected parsed PDF text span for SFNT style check');
     return { isBold: Boolean(span.bold), isItalic: Boolean(span.italic) };
   }
+  if ('aglGlyphName' in input) {
+    // Adobe Glyph List §2: the `.suffix` (e.g. `.1`, `.noconnect`) is not part of the glyph's identity.
+    // ODV's AGL resolver (`glyphNameToUnicode`) must resolve the full name exactly as its base name.
+    const name = String(input.aglGlyphName);
+    const baseGlyph = name.split('.')[0] ?? name;
+    const full = glyphNameToUnicode(name);
+    if (full === undefined || full !== glyphNameToUnicode(baseGlyph)) {
+      throw new Error(`AGL suffix not stripped for ${JSON.stringify(name)}: ${JSON.stringify(full)}`);
+    }
+    return { baseGlyph };
+  }
+  if ('toUnicodeCandidate' in input) {
+    // InDesign emits /ToUnicode <FFFD> for stylistic alternates; ODV must fall back to the
+    // /Differences glyph name (AGL) instead of surfacing the replacement character.
+    const candidate = String(input.toUnicodeCandidate);
+    const hex = Array.from(candidate, (c) => c.charCodeAt(0).toString(16).padStart(4, '0').toUpperCase()).join('');
+    const cmap =
+      '/CIDInit /ProcSet findresource begin 12 dict begin begincmap 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfchar <19> <' +
+      hex +
+      '> endbfchar endcmap CMapName currentdict /CMap defineresource pop end end';
+    const stream = 'BT /F1 12 Tf 72 700 Td <19> Tj ET';
+    const doc = parsePdf(
+      buildMinimalPdfForOracle({
+        1: '<< /Type /Catalog /Pages 2 0 R >>',
+        2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+        4: `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+        5: '<< /Type /Font /Subtype /Type1 /BaseFont /DearSarah-Regular /Encoding << /BaseEncoding /WinAnsiEncoding /Differences [25 /t_h.1] >> /ToUnicode 7 0 R >>',
+        7: `<< /Length ${cmap.length} >>\nstream\n${cmap}\nendstream`,
+      }),
+    ) as PdfDocumentIR;
+    const decoded = doc.pages[0]?.textSpans[0]?.text;
+    if (decoded === undefined) throw new Error('Expected parsed PDF text span for ToUnicode/AGL fallback');
+    return { fallbackToAgl: decoded !== candidate };
+  }
   throw new Error(`Unhandled pdf-fonts-security input: ${JSON.stringify(input)}`);
 }
 
@@ -4516,7 +4553,48 @@ function evaluatePdfArchivalAndForms(input: Record<string, unknown>): unknown {
     const attrs = struct?.tableAttrs.get(3)?.get(0);
     return { valid: VALID_TABLE_HEADER_SCOPES.has(scope) && attrs?.scope === scope };
   }
+  if ('hasActualText' in input && 'isVisualRtlRun' in input) {
+    return evaluatePdfRtlExtraction(input);
+  }
+  if ('rtlBracket' in input) {
+    // Visual "א(" is "(" painted after the letter; logical order mirrors it to ")" leading the span.
+    const out = normalizeVisualRtlSpan(`א${String(input.rtlBracket)}`);
+    return { mirrored: out.charAt(0) };
+  }
   throw new Error(`Unhandled pdf-archival-and-forms input: ${JSON.stringify(input)}`);
+}
+
+/** Logical-order Hebrew word used as /ActualText payload (U+05E9 U+05DC U+05D5 U+05DD). */
+const RTL_ACTUALTEXT_WORD = 'שלום';
+
+function evaluatePdfRtlExtraction(input: Record<string, unknown>): { mode: string } {
+  if (Boolean(input.hasActualText)) {
+    // ISO 32000-1 §14.9.4: /ActualText replaces the glyph run verbatim, so it wins over any reordering.
+    const actualTextHex = Array.from(RTL_ACTUALTEXT_WORD, (c) => c.charCodeAt(0).toString(16).padStart(4, '0').toUpperCase()).join('');
+    const stream = `/P << /MCID 0 /ActualText <FEFF${actualTextHex}> >> BDC BT /F1 12 Tf 72 720 Td <58595A> Tj ET EMC`;
+    const doc = parsePdf(
+      buildMinimalPdfForOracle({
+        1: '<< /Type /Catalog /Pages 2 0 R >>',
+        2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+        4: `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+        5: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+      }),
+    ) as PdfDocumentIR;
+    const text = extractBlocksText(doc.pages[0]?.blocks);
+    if (text !== RTL_ACTUALTEXT_WORD) throw new Error(`ActualText precedence failed: ${JSON.stringify(text)}`);
+    return { mode: 'actualText' };
+  }
+  if (Boolean(input.isVisualRtlRun)) {
+    // Visual-order RTL runs reverse to logical order, keep embedded LTR numbers in order, and mirror brackets.
+    if (normalizeVisualRtlSpan('2014 לירפא') !== 'אפריל 2014' || normalizeVisualRtlSpan('(בא)') !== '(אב)') {
+      throw new Error('Visual RTL reversal did not preserve LTR runs / mirror brackets');
+    }
+    return { mode: 'reverseRtlPreserveLtrAndMirrorBrackets' };
+  }
+  // NOTE: /ReversedChars marked content (§14.8.2.3.3) is not parsed by ODV core; without
+  // ActualText or a visual-RTL verdict the glyph order is kept as extracted.
+  return { mode: 'rawGlyphOrder' };
 }
 
 function evaluatePdfImageAndFunctions(input: Record<string, unknown>): unknown {

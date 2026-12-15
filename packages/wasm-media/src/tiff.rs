@@ -16,12 +16,20 @@ struct Rd<'a> {
 impl Rd<'_> {
     fn u16(&self, o: usize) -> Option<u16> {
         let b = <[u8; 2]>::try_from(self.d.get(o..o.checked_add(2)?)?).ok()?;
-        Some(if self.le { u16::from_le_bytes(b) } else { u16::from_be_bytes(b) })
+        Some(if self.le {
+            u16::from_le_bytes(b)
+        } else {
+            u16::from_be_bytes(b)
+        })
     }
 
     fn u32(&self, o: usize) -> Option<u32> {
         let b = <[u8; 4]>::try_from(self.d.get(o..o.checked_add(4)?)?).ok()?;
-        Some(if self.le { u32::from_le_bytes(b) } else { u32::from_be_bytes(b) })
+        Some(if self.le {
+            u32::from_le_bytes(b)
+        } else {
+            u32::from_be_bytes(b)
+        })
     }
 
     /// Read the value array of the IFD entry at `e` as `u32`s.
@@ -38,7 +46,11 @@ impl Rd<'_> {
             return None;
         }
         let total = size.checked_mul(count as usize)?;
-        let base = if total <= 4 { e + 8 } else { self.u32(e + 8)? as usize };
+        let base = if total <= 4 {
+            e + 8
+        } else {
+            self.u32(e + 8)? as usize
+        };
         let mut v = Vec::with_capacity(count as usize);
         for i in 0..count as usize {
             let o = base.checked_add(i * size)?;
@@ -255,7 +267,9 @@ pub fn decode_to_png(data: &[u8]) -> Result<Vec<u8>, MediaError> {
     for (i, (&o, &c)) in offs.iter().zip(&cnts).enumerate() {
         let rows = rps.min(hu - i * rps);
         let exp = rows * row_bytes;
-        let end = (o as usize).checked_add(c as usize).ok_or(MediaError::Invalid)?;
+        let end = (o as usize)
+            .checked_add(c as usize)
+            .ok_or(MediaError::Invalid)?;
         let src = data.get(o as usize..end).ok_or(MediaError::Invalid)?;
         let strip = match comp {
             1 => src.to_vec(),
@@ -315,7 +329,15 @@ pub fn decode_to_png(data: &[u8]) -> Result<Vec<u8>, MediaError> {
 mod tests {
     use super::*;
 
-    fn tiff(le: bool, (w, h): (u32, u32), comp: u16, photo: u16, bps: u16, spp: u16, strip: &[u8]) -> Vec<u8> {
+    fn tiff(
+        le: bool,
+        (w, h): (u32, u32),
+        comp: u16,
+        photo: u16,
+        bps: u16,
+        spp: u16,
+        strip: &[u8],
+    ) -> Vec<u8> {
         let p16 = |v: u16| if le { v.to_le_bytes() } else { v.to_be_bytes() };
         let p32 = |v: u32| if le { v.to_le_bytes() } else { v.to_be_bytes() };
         let mut d = Vec::new();
@@ -337,7 +359,15 @@ mod tests {
             d.extend_from_slice(&p16(tag));
             d.extend_from_slice(&p16(typ));
             d.extend_from_slice(&p32(1));
-            d.extend_from_slice(&if typ == 3 { let b = p32(0); let v = (val >> if le { 0 } else { 16 }) as u16; let mut o = b; o[..2].copy_from_slice(&p16(v)); o } else { p32(val) });
+            d.extend_from_slice(&if typ == 3 {
+                let b = p32(0);
+                let v = (val >> if le { 0 } else { 16 }) as u16;
+                let mut o = b;
+                o[..2].copy_from_slice(&p16(v));
+                o
+            } else {
+                p32(val)
+            });
         }
         d.extend_from_slice(&p32(0));
         d.extend_from_slice(strip);

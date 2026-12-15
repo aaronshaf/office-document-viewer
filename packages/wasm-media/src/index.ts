@@ -23,6 +23,33 @@ interface WasmExports {
   readonly free_last_output: () => void;
   readonly decode_tiff_to_png: (ptr: number, len: number) => number;
   readonly decode_emfplus_to_svg: (ptr: number, len: number) => number;
+  readonly wrap_cff_to_otf: (ptr: number, len: number) => number;
+  readonly unwrap_eot_to_ttf: (ptr: number, len: number) => number;
+  readonly cff_glyph_names_json: (ptr: number, len: number) => number;
+}
+
+/** Glyph names (or `cid:N` strings for CID-keyed CFF) of a raw CFF font, indexed by GID. */
+export interface CffCharset {
+  /** `true` for CID-keyed CFF (`CIDFontType0C`): `glyphs[gid]` is `"cid:<n>"`. */
+  readonly isCid: boolean;
+  readonly numGlyphs: number;
+  /** `glyphs[gid]` is the glyph name (`".notdef"` at 0) or `"cid:<n>"`. */
+  readonly glyphs: readonly string[];
+}
+
+export interface WrapCffToOtfOptions {
+  /** Raw CFF v1 bytes (PDF `/FontFile3` `Type1C` or `CIDFontType0C`). */
+  readonly cffBytes: Uint8Array;
+  /** `[unicodeCodepoint, gid]` pairs for the synthesized `cmap`. */
+  readonly mappings: readonly (readonly [number, number])[];
+  /** Advance widths in 1/1000 em, indexed by GID. */
+  readonly widths?: readonly number[];
+  readonly bold?: boolean;
+  readonly italic?: boolean;
+  /** 1/1000 em; defaults to 800. */
+  readonly ascender?: number;
+  /** 1/1000 em, `<= 0`; defaults to -200. */
+  readonly descender?: number;
 }
 
 export interface WasmMediaModule {
@@ -31,6 +58,12 @@ export interface WasmMediaModule {
   decodeTiffToPng(bytes: Uint8Array): Uint8Array;
   /** Convert the EMF+ records embedded in an EMF file to a safe SVG string. */
   decodeEmfPlusToSvg(bytes: Uint8Array): string;
+  /** Decode the glyph names (or CIDs) of every GID in a raw CFF v1 font. */
+  extractCffCharset(cffBytes: Uint8Array): CffCharset;
+  /** Wrap a raw CFF v1 stream into an OTS-valid OpenType (`OTTO`) font loadable via `FontFace`. */
+  wrapCffToOtf(options: WrapCffToOtfOptions): Uint8Array;
+  /** Unwrap a PPTX `.fntdata` (EOT) font to its SFNT bytes; SFNT input passes through. */
+  unwrapEotToTtf(bytes: Uint8Array): Uint8Array;
 }
 
 /** Cheap pure-JS check for a TIFF header (`II*\0` or `MM\0*`). */
@@ -70,6 +103,37 @@ function errorFromCode(code: number): WasmMediaError {
   }
 }
 
+const clampInt = (v: number | undefined, lo: number, hi: number, dflt: number): number =>
+  v === undefined || !Number.isFinite(v) ? dflt : Math.min(hi, Math.max(lo, Math.round(v)));
+
+/** Serialise `wrapCffToOtf` options into the little-endian `CF2O` envelope the WASM engine reads. */
+function buildCffEnvelope(o: WrapCffToOtfOptions): Uint8Array {
+  const { cffBytes, mappings } = o;
+  const widths = o.widths ?? [];
+  const out = new Uint8Array(22 + cffBytes.length + mappings.length * 6 + widths.length * 2);
+  const v = new DataView(out.buffer);
+  out.set([0x43, 0x46, 0x32, 0x4f]); // "CF2O"
+  v.setUint16(4, (o.bold ? 1 : 0) | (o.italic ? 2 : 0), true);
+  v.setInt16(6, clampInt(o.ascender, 0, 32767, 0), true);
+  v.setInt16(8, clampInt(o.descender, -32768, 0, 0), true);
+  v.setUint32(10, cffBytes.length, true);
+  v.setUint32(14, mappings.length, true);
+  v.setUint32(18, widths.length, true);
+  let p = 22;
+  out.set(cffBytes, p);
+  p += cffBytes.length;
+  for (const [cp, gid] of mappings) {
+    v.setUint32(p, cp >>> 0, true);
+    v.setUint16(p + 4, gid & 0xffff, true);
+    p += 6;
+  }
+  for (const w of widths) {
+    v.setUint16(p, clampInt(w, 0, 0xffff, 0), true);
+    p += 2;
+  }
+  return out;
+}
+
 function createModule(ex: WasmExports): WasmMediaModule {
   const run = (bytes: Uint8Array, fn: (ptr: number, len: number) => number): Uint8Array => {
     const len = bytes.length;
@@ -91,6 +155,16 @@ function createModule(ex: WasmExports): WasmMediaModule {
     memory: ex.memory,
     decodeTiffToPng: (bytes) => run(bytes, ex.decode_tiff_to_png),
     decodeEmfPlusToSvg: (bytes) => new TextDecoder().decode(run(bytes, ex.decode_emfplus_to_svg)),
+    extractCffCharset: (cffBytes) => {
+      const json = JSON.parse(new TextDecoder().decode(run(cffBytes, ex.cff_glyph_names_json))) as {
+        cid: boolean;
+        numGlyphs: number;
+        glyphs: string[];
+      };
+      return { isCid: json.cid, numGlyphs: json.numGlyphs, glyphs: json.glyphs };
+    },
+    wrapCffToOtf: (options) => run(buildCffEnvelope(options), ex.wrap_cff_to_otf),
+    unwrapEotToTtf: (bytes) => run(bytes, ex.unwrap_eot_to_ttf),
   };
 }
 
@@ -108,12 +182,23 @@ function wasmInstance(
   return outcome as WebAssembly.Instance;
 }
 
+let cachedModule: WasmMediaModule | undefined;
+
 function fromInstance(instance: WebAssembly.Instance): WasmMediaModule {
   const ex = instance.exports as unknown as WasmExports;
-  if (!ex.memory || typeof ex.alloc !== 'function' || typeof ex.decode_tiff_to_png !== 'function') {
+  if (
+    !ex.memory ||
+    typeof ex.alloc !== 'function' ||
+    typeof ex.decode_tiff_to_png !== 'function' ||
+    typeof ex.wrap_cff_to_otf !== 'function' ||
+    typeof ex.unwrap_eot_to_ttf !== 'function' ||
+    typeof ex.cff_glyph_names_json !== 'function'
+  ) {
     throw new WasmMediaError('WASM_LOAD_FAILED', 'invalid odv_wasm_media exports');
   }
-  return createModule(ex);
+  const mod = createModule(ex);
+  cachedModule = mod;
+  return mod;
 }
 
 async function instantiateDefault(): Promise<WasmMediaModule> {
@@ -135,6 +220,49 @@ async function instantiateDefault(): Promise<WasmMediaModule> {
 }
 
 let cachedLoad: Promise<WasmMediaModule> | undefined;
+
+/**
+ * The already-instantiated module, or `undefined` if neither `loadWasmMedia()`
+ * nor `loadWasmMediaSync()` has completed. Zero async overhead.
+ */
+export function getLoadedWasmMedia(): WasmMediaModule | undefined {
+  return cachedModule;
+}
+
+interface NodeFs {
+  readFileSync(path: URL): Uint8Array<ArrayBuffer>;
+}
+
+function nodeBuiltin<T>(id: string): T | undefined {
+  const proc = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process;
+  try {
+    return proc?.getBuiltinModule?.(id) as T | undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Synchronously instantiates the singleton module under Node / Bun (reads
+ * `../wasm/odv_wasm_media.wasm` next to this file). Returns the cached module
+ * when one is already loaded, and `undefined` in browsers or on any failure,
+ * so callers can fall back to a pure-JS path.
+ */
+export function loadWasmMediaSync(): WasmMediaModule | undefined {
+  if (cachedModule) return cachedModule;
+  if (!isNodeLike()) return undefined;
+  try {
+    const fs = nodeBuiltin<NodeFs>('node:fs');
+    if (!fs) return undefined;
+    const bytes = fs.readFileSync(new URL('../wasm/odv_wasm_media.wasm', import.meta.url));
+    const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes), { env: {} });
+    const mod = fromInstance(instance);
+    cachedLoad ??= Promise.resolve(mod);
+    return mod;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Lazily instantiates a singleton WASM media module. Importing this package

@@ -345,6 +345,40 @@ describe('fonts', () => {
     expect(glyphNameToUnicode('uni20AC')).toBe('€');
     expect(glyphNameToUnicode('fi')).toBe('ﬁ');
     expect(glyphNameToUnicode('A')).toBe('A');
+    // AGL §2 suffix stripping and underscore ligature decomposition
+    expect(glyphNameToUnicode('t_h.1')).toBe('th');
+    expect(glyphNameToUnicode('f_i.alt')).toBe('fi');
+    expect(glyphNameToUnicode('f_f_l')).toBe('ffl');
+    expect(glyphNameToUnicode('i.noconnect')).toBe('i');
+    expect(glyphNameToUnicode('t.up')).toBe('t');
+    expect(glyphNameToUnicode('s.alt')).toBe('s');
+    expect(glyphNameToUnicode('h.noconnect')).toBe('h');
+    expect(glyphNameToUnicode('n.up')).toBe('n');
+    expect(glyphNameToUnicode('uni2007.tosf')).toBe('\u2007');
+    expect(glyphNameToUnicode('.notdef')).toBeUndefined();
+    expect(glyphNameToUnicode('unknown_x')).toBeUndefined();
+    // Standard Adobe/TeX math glyph names
+    expect(glyphNameToUnicode('summationdisplay')).toBe('∑');
+    expect(glyphNameToUnicode('summationtext')).toBe('∑');
+    expect(glyphNameToUnicode('integraldisplay')).toBe('∫');
+    expect(glyphNameToUnicode('integraltext')).toBe('∫');
+    expect(glyphNameToUnicode('productdisplay')).toBe('∏');
+    expect(glyphNameToUnicode('circleminus')).toBe('⊖');
+    expect(glyphNameToUnicode('nabla')).toBe('∇');
+    expect(glyphNameToUnicode('parenleftbig')).toBe('(');
+    expect(glyphNameToUnicode('parenleftBig')).toBe('(');
+    expect(glyphNameToUnicode('parenleftbigg')).toBe('(');
+    expect(glyphNameToUnicode('parenlefttp')).toBe('(');
+    expect(glyphNameToUnicode('parenleftbt')).toBe('(');
+    expect(glyphNameToUnicode('parenrightbig')).toBe(')');
+    expect(glyphNameToUnicode('parenrightBig')).toBe(')');
+    expect(glyphNameToUnicode('parenrightbigg')).toBe(')');
+    expect(glyphNameToUnicode('parenrighttp')).toBe(')');
+    expect(glyphNameToUnicode('parenrightbt')).toBe(')');
+    expect(glyphNameToUnicode('spade')).toBe('♠');
+    expect(glyphNameToUnicode('club')).toBe('♣');
+    expect(glyphNameToUnicode('heart')).toBe('♥');
+    expect(glyphNameToUnicode('diamond')).toBe('♦');
   });
 
   it('ToUnicode CMap: bfchar, bfrange (incrementing + array), codespace', () => {
@@ -586,6 +620,50 @@ describe('content streams', () => {
     expect(b).toMatchObject({ fontFamily: 'Arial' });
     expect(c).toMatchObject({ fontFamily: 'Courier New', italic: true });
     expect(doc.fonts.map((f) => f.name).sort()).toEqual(['Arial', 'Courier New', 'Times New Roman']);
+  });
+
+  it('U+FFFD /ToUnicode falls back to /Encoding /Differences with AGL suffix & ligature names', () => {
+    const doc = parsePdf(
+      onePage('BT /F2 12 Tf 0 0 Td (\\031\\032\\033) Tj ET', {
+        fonts: '/F2 6 0 R',
+        extra: {
+          6: '<< /Type /Font /Subtype /Type1 /BaseFont /DearSarah-Regular /Encoding << /BaseEncoding /WinAnsiEncoding /Differences [25 /t_h.1 /i.noconnect /t.up] >> /ToUnicode 7 0 R >>',
+          7: { dict: '', data: '1 begincodespacerange <0000> <FFFF> endcodespacerange 3 beginbfchar <19> <00740068> <1A> <FFFD> <1B> <FFFD> endbfchar' },
+        },
+      }),
+    );
+    expect(doc.pages[0]!.textSpans[0]!.text).toBe('thit');
+  });
+
+  it('-Ita italic detection, cleanName, and classic serif family recognition without /Flags bit 2', () => {
+    const doc = parsePdf(
+      onePage('BT /F2 12 Tf 0 0 Td (a) Tj /F3 12 Tf (b) Tj /F4 12 Tf (c) Tj /F5 12 Tf (d) Tj /F6 12 Tf (e) Tj /F7 12 Tf (f) Tj ET', {
+        fonts: '/F2 6 0 R /F3 7 0 R /F4 8 0 R /F5 9 0 R /F6 10 0 R /F7 11 0 R',
+        extra: {
+          6: '<< /Type /Font /Subtype /Type1 /BaseFont /TWWVGJ+MiloSerifOT-TextIta >>',
+          7: '<< /Type /Font /Subtype /Type1 /BaseFont /TWWVGJ+MiloSerifOT-BoldIta >>',
+          8: '<< /Type /Font /Subtype /Type1 /BaseFont /Custom-MedIta >>',
+          9: '<< /Type /Font /Subtype /Type1 /BaseFont /Veritas-Regular >>',
+          10: '<< /Type /Font /Subtype /TrueType /BaseFont /BCDEEE+BookAntiqua /FontDescriptor 12 0 R >>',
+          11: '<< /Type /Font /Subtype /Type1 /BaseFont /Garamond-RegIta >>',
+          12: '<< /Type /FontDescriptor /FontName /BookAntiqua /Flags 32 >>',
+        },
+      }),
+    );
+    const spans = doc.pages[0]!.textSpans;
+    expect(spans[0]).toMatchObject({ fontFamily: 'Milo Serif OT', italic: true });
+    expect(spans[0]!.bold).toBeUndefined();
+    expect(spans[1]).toMatchObject({ fontFamily: 'Milo Serif OT', bold: true, italic: true });
+    expect(spans[2]).toMatchObject({ fontFamily: 'Custom', italic: true });
+    expect(spans[3]!.fontFamily).toBe('Veritas');
+    expect(spans[3]!.italic).toBeUndefined();
+    expect(spans[4]).toMatchObject({ fontFamily: 'Book Antiqua' });
+    expect(spans[5]).toMatchObject({ fontFamily: 'Garamond', italic: true });
+    const byName = new Map(doc.fonts.map((f) => [f.name, f.genericFamily]));
+    expect(byName.get('Milo Serif OT')).toBe('serif');
+    expect(byName.get('Book Antiqua')).toBe('serif');
+    expect(byName.get('Garamond')).toBe('serif');
+    expect(byName.get('Veritas')).toBe('sans-serif');
   });
 
   it('inline images', () => {

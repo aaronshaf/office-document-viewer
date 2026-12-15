@@ -23,7 +23,7 @@ import type {
 import { ScriptDetector } from '../../text/scripts.js';
 import type { ParseOptions } from '../docx/index.js';
 import { ContentInterpreter, type InternalSpan, type InterpretShared } from './contentStream.js';
-import type { PdfFont } from './fonts.js';
+import { getEmbeddedFontRegistryMeta, type PdfFont } from './fonts.js';
 import {
   buildNamedDests,
   pageLabelAt,
@@ -474,18 +474,32 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
   const pages: PdfPage[] = a11y.pages;
 
   // Fonts.
+  const embRegistry = getEmbeddedFontRegistryMeta(assets);
   const byFamily = new Map<string, Set<string>>();
   for (const [baseFont, f] of shared.fonts) {
     const set = byFamily.get(f.family) ?? new Set<string>();
     set.add(baseFont);
     byFamily.set(f.family, set);
   }
+  for (const [cssFamily, meta] of embRegistry) {
+    const set = byFamily.get(cssFamily) ?? new Set<string>();
+    set.add(meta.baseFont);
+    byFamily.set(cssFamily, set);
+  }
   const fonts: FontDescriptor[] = [...byFamily].map(([name, alts]) => {
-    const altNames = [...alts].filter((a) => a !== name);
-    const metrics = [...alts].map((a) => shared.fonts.get(a)?.metrics).find((m) => m === 'mono') ?? shared.fonts.get([...alts][0] as string)?.metrics;
-    const embeddedAssetId = [...alts]
-      .map((a) => shared.fonts.get(a)?.embeddedAssetId)
-      .find((id) => id !== undefined);
+    const embMeta = embRegistry.get(name);
+    const rawAlts = [...alts].filter((a) => a !== name);
+    const altNames =
+      embMeta !== undefined && embMeta.logicalFamily !== name
+        ? [embMeta.logicalFamily, ...rawAlts.filter((a) => a !== embMeta.logicalFamily)]
+        : rawAlts;
+    const metrics =
+      embMeta?.metrics ??
+      [...alts].map((a) => shared.fonts.get(a)?.metrics).find((m) => m === 'mono') ??
+      shared.fonts.get([...alts][0] as string)?.metrics;
+    const embeddedAssetId =
+      embMeta?.assetId ??
+      [...alts].map((a) => shared.fonts.get(a)?.embeddedAssetId).find((id) => id !== undefined);
     const generic: Pick<FontDescriptor, 'pitch' | 'genericFamily'> =
       metrics === 'mono' ? { pitch: 'fixed', genericFamily: 'monospace' }
       : metrics === 'serif' ? { genericFamily: 'serif' }

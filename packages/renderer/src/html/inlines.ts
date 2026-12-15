@@ -235,9 +235,243 @@ function beginParagraphInlineContext(paragraph: ParagraphBlock, ctx: RenderConte
     ctx.containerHasLightBg || (paraBg !== undefined && isLightHexColor(paraBg));
 }
 
-function renderParagraphInlines(paragraph: ParagraphBlock, ctx: RenderContext): string {
+function resolveTabLeaderKind(
+  tab: Extract<InlineNode, { kind: 'tab' }>,
+  stop: TabStop | undefined,
+): TabLeaderKind | undefined {
+  const nodeLeader = tab.leader;
+  if (nodeLeader === 'dot' || nodeLeader === 'hyphen' || nodeLeader === 'underscore') {
+    return nodeLeader;
+  }
+  if (nodeLeader === 'none') {
+    return undefined;
+  }
+  return isTabLeaderKind(stop?.leader) ? stop.leader : undefined;
+}
+
+function firstTabIsHangingStop(
+  tab: Extract<InlineNode, { kind: 'tab' }>,
+  stop: TabStop | undefined,
+  indentLeftPt: number,
+  hangingPt: number,
+): boolean {
+  const effectiveAlign = tab.alignment ?? stop?.alignment;
+  const leader = resolveTabLeaderKind(tab, stop);
+  if (
+    effectiveAlign === 'left' &&
+    stop !== undefined &&
+    Math.abs(stop.positionPt - indentLeftPt) <= 2
+  ) {
+    return true;
+  }
+  if (
+    indentLeftPt >= hangingPt &&
+    !isTabLeaderKind(leader) &&
+    effectiveAlign !== 'right' &&
+    effectiveAlign !== 'center'
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function findLeaderTabIndex(
+  tabs: readonly Extract<InlineNode, { kind: 'tab' }>[],
+  stops: readonly TabStop[] | undefined,
+): number {
+  for (let i = 0; i < tabs.length; i += 1) {
+    const tab = tabs[i]!;
+    const stop = stops?.[i];
+    if (tabNodeNeedsFlexLayout(tab)) {
+      return i;
+    }
+    if (
+      isTabLeaderKind(stop?.leader) ||
+      stop?.alignment === 'right' ||
+      stop?.alignment === 'center'
+    ) {
+      return i;
+    }
+  }
+  return Math.max(0, tabs.length - 1);
+}
+
+function resolveTabLeaderHangingLayout(paragraph: ParagraphBlock): {
+  readonly paragraphStyle: ParagraphBlock['style'];
+  readonly hangingTabLeaderPt?: number;
+} {
+  if (!paragraphHasTabLeader(paragraph)) {
+    return { paragraphStyle: paragraph.style };
+  }
+  const firstPt = paragraph.style.firstLineIndentPt;
+  const hangingPt = firstPt !== undefined && firstPt < 0 ? -firstPt : 0;
+  const tabs = collectTabsInNodes(paragraph.children);
+  const stops = paragraph.style.tabStops;
+  if (hangingPt <= 0 || tabs.length < 2) {
+    return { paragraphStyle: paragraph.style };
+  }
+  const indentLeftPt = paragraph.style.indentLeftPt ?? 0;
+  if (!firstTabIsHangingStop(tabs[0]!, stops?.[0], indentLeftPt, hangingPt)) {
+    return { paragraphStyle: paragraph.style };
+  }
+  const leaderIdx = findLeaderTabIndex(tabs, stops);
+  if (leaderIdx <= 0) {
+    return { paragraphStyle: paragraph.style };
+  }
+
+  const rowStartPt = Math.max(0, indentLeftPt - hangingPt);
+  const {
+    indentLeftPt: _dropLeft,
+    firstLineIndentPt: _dropFirst,
+    ...restStyle
+  } = paragraph.style;
+  const paragraphStyle: ParagraphBlock['style'] = {
+    ...restStyle,
+    ...(rowStartPt > 0 || paragraph.style.indentLeftPt !== undefined
+      ? { indentLeftPt: roundPt(rowStartPt) }
+      : {}),
+  };
+  return { paragraphStyle, hangingTabLeaderPt: hangingPt };
+}
+
+function skipHangingTabNode(ctx: RenderContext): void {
+  ctx.paragraphTabIndex += 1;
+}
+
+function assembleHangingTabLeaderBody(
+  nodes: readonly InlineNode[],
+  ctx: RenderContext,
+  hangingPt: number,
+): string {
+  const tabs = collectTabsInNodes(nodes);
+  const stops = ctx.paragraphTabStops;
+  const leaderIdx = findLeaderTabIndex(tabs, stops);
+  let prefix = '';
+  let text = '';
+  let leaderHtml = '';
+  let tail = '';
+  let tabOrdinal = 0;
+  let phase: 'prefix' | 'text' | 'tail' = 'prefix';
+
+  const appendHtml = (html: string): void => {
+    if (phase === 'prefix') {
+      prefix += html;
+    } else if (phase === 'text') {
+      text += html;
+    } else {
+      tail += html;
+    }
+  };
+
+  const walk = (children: readonly InlineNode[]): void => {
+    for (const node of children) {
+      if (node.kind === 'tab') {
+        const thisIdx = tabOrdinal;
+        tabOrdinal += 1;
+        if (thisIdx === 0) {
+          skipHangingTabNode(ctx);
+          phase = 'text';
+          continue;
+        }
+        if (thisIdx === leaderIdx) {
+          leaderHtml = renderInlineNode(node, ctx);
+          phase = 'tail';
+          continue;
+        }
+        skipHangingTabNode(ctx);
+        continue;
+      }
+      if (node.kind === 'hyperlink') {
+        walk(node.children);
+        continue;
+      }
+      appendHtml(renderInlineNode(node, ctx));
+    }
+  };
+
+  walk(nodes);
+
+  const prefixWrapped = `<span class="odv-tab-hanging-prefix"${styleAttr({
+    'min-width': pt(hangingPt),
+  })}>${prefix.length > 0 ? prefix : ''}</span>`;
+  const textWrapped = `<span class="odv-tab-leader-text">${text}</span>`;
+  const tailWrapped = tail.length > 0 ? `<span class="odv-tab-leader-tail">${tail}</span>` : '';
+  return `${prefixWrapped}${textWrapped}${leaderHtml}${tailWrapped}`;
+}
+
+function renderHangingTabLeaderInlines(
+  nodes: readonly InlineNode[],
+  ctx: RenderContext,
+  hangingPt: number,
+): string {
+  if (
+    nodes.length === 1 &&
+    nodes[0]!.kind === 'hyperlink' &&
+    hyperlinkHasTabLeader(nodes[0]!.children, ctx)
+  ) {
+    const link = nodes[0]!;
+    const href = link.external
+      ? link.href
+      : link.href.startsWith('#')
+        ? link.href
+        : `#${link.href}`;
+    const visibleText = extractPlainText(link.children).trim();
+    const hasImageChild = link.children.some((c) => c.kind === 'image');
+    const ariaFallback =
+      visibleText === '' && !hasImageChild ? link.tooltip?.trim() || href : undefined;
+    const attrs = [
+      'class="odv-link-tab-leader"',
+      `href="${escapeAttr(href)}"`,
+      link.external ? 'target="_blank" rel="noopener noreferrer"' : '',
+      link.tooltip !== undefined && link.tooltip.trim() !== ''
+        ? `title="${escapeAttr(link.tooltip)}"`
+        : '',
+      ariaFallback !== undefined ? `aria-label="${escapeAttr(ariaFallback)}"` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return `<a ${attrs}>${assembleHangingTabLeaderBody(link.children, ctx, hangingPt)}</a>`;
+  }
+  return assembleHangingTabLeaderBody(nodes, ctx, hangingPt);
+}
+
+function renderParagraphInlines(
+  paragraph: ParagraphBlock,
+  ctx: RenderContext,
+  hangingTabLeaderPt?: number,
+): string {
   beginParagraphInlineContext(paragraph, ctx);
-  return renderInlineNodes(paragraph.children, ctx);
+  if (hangingTabLeaderPt !== undefined && hangingTabLeaderPt > 0) {
+    return renderHangingTabLeaderInlines(paragraph.children, ctx, hangingTabLeaderPt);
+  }
+  const nodes = paragraph.children;
+  // Classic Writer/Word header/footer pattern: `Left<tab/><tab/>Right` where the middle
+  // center-tab slot is empty. Collapse consecutive spacer tabs and keep a short leading
+  // label flush-left on one line instead of starving it into two right-aligned lines.
+  const firstTabIdx = nodes.findIndex((n) => n.kind === 'tab');
+  if (firstTabIdx > 0 && paragraphHasTabLeader(paragraph)) {
+    let tabRunEnd = firstTabIdx;
+    while (tabRunEnd < nodes.length && nodes[tabRunEnd]!.kind === 'tab') {
+      tabRunEnd += 1;
+    }
+    const tabRunLen = tabRunEnd - firstTabIdx;
+    if (tabRunLen >= 2 && tabRunEnd < nodes.length) {
+      const leadNodes = nodes.slice(0, firstTabIdx);
+      const leadText = extractPlainText(leadNodes).trim();
+      const tailNodes = nodes.slice(tabRunEnd);
+      if (leadText.length > 0 && leadText.length <= 32) {
+        const leadHtml = renderInlineNodes(leadNodes, ctx);
+        // Advance tab stops across the skipped empty center tabs so the final tab uses the right stop.
+        for (let k = 0; k < tabRunLen - 1; k += 1) {
+          ctx.paragraphTabIndex += 1;
+        }
+        const spacerHtml = renderInlineNode(nodes[tabRunEnd - 1]!, ctx);
+        const tailHtml = renderInlineNodes(tailNodes, ctx);
+        return `<span class="odv-tab-spacer-lead">${leadHtml}</span>${spacerHtml}<span class="odv-tab-leader-text">${tailHtml}</span>`;
+      }
+    }
+  }
+  return renderInlineNodes(nodes, ctx);
 }
 
 function renderInlineNodes(nodes: readonly InlineNode[], ctx: RenderContext): string {
@@ -283,7 +517,7 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
         for (const cid of node.commentIds) {
           if (!ctx.seenCommentRefs.has(cid)) {
             ctx.seenCommentRefs.add(cid);
-            badges += `<sup class="odv-comment-ref-wrap"><a class="odv-comment-ref" id="odv-comment-ref-${escapeAttr(cid)}" href="#odv-comment-${escapeAttr(cid)}" aria-label="Jump to comment ${escapeAttr(cid)}">C${escapeHtml(cid)}</a></sup>`;
+            badges += `<sup class="odv-comment-ref-wrap"><a class="odv-comment-ref" id="odv-comment-ref-${escapeAttr(cid)}" href="#odv-comment-${escapeAttr(cid)}" aria-label="C${escapeAttr(cid)} — jump to comment">C${escapeHtml(cid)}</a></sup>`;
           }
         }
         output = `<mark class="odv-comment-anchor" data-comment-ids="${escapeAttr(node.commentIds.join(','))}">${output}${badges}</mark>`;
@@ -510,6 +744,7 @@ export {
   extractPlainText,
   paragraphHasTabLeader,
   resolveFieldText,
+  resolveTabLeaderHangingLayout,
   renderInlineNode,
   renderInlineNodes,
   renderParagraphInlines,

@@ -477,7 +477,7 @@ export function libreOfficePdfPagePngs(
   const work = mkdtempSync(join(tmpdir(), 'odv-lo-png-'));
   const prefix = join(work, 'page');
   try {
-    const args = ['-png', '-r', String(dpi)];
+    const args = ['-png', '-cropbox', '-r', String(dpi)];
     if (maxPages !== undefined && maxPages >= 1) {
       args.push('-f', '1', '-l', String(maxPages));
     }
@@ -665,7 +665,7 @@ function firstPagePreview(pdfPath: string): string | undefined {
   const key = createHash('sha256').update(pdfPath).digest('hex').slice(0, 24);
   const prefix = join(visualCacheDir, `${key}-p1`);
   try {
-    execFileSync('pdftoppm', ['-png', '-r', '40', '-f', '1', '-l', '1', '-singlefile', pdfPath, prefix], {
+    execFileSync('pdftoppm', ['-png', '-cropbox', '-r', '40', '-f', '1', '-l', '1', '-singlefile', pdfPath, prefix], {
       stdio: 'pipe',
       timeout: 60000,
     });

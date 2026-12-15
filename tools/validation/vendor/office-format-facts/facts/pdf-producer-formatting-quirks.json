@@ -159,6 +159,18 @@
         { "spec": "observation", "ref": "pdfTeX-1.40.25 subsetted Type 1 font descriptors in academic PDFs" }
       ],
       "confidence": "inferred"
+    },
+    {
+      "id": "pdf.producer.itaSuffixAndOmittedSerifFlag",
+      "kind": "producer-behavior",
+      "subject": ["/BaseFont Ita suffix", "/FontDescriptor /Flags bit 2 (Serif)"],
+      "value": "commercial OpenType/CFF fonts embedded by InDesign frequently use abbreviated 'Ita' italic suffixes (e.g. MiloSerifOT-TextIta, MiloSerifOT-BoldIta), while Word 365 and dvipsk sometimes omit /Flags bit 2 (Serif) on serif families such as BookAntiqua and LucidaBright; viewers should recognize trailing 'Ita' suffixes and known serif family names when resolving fallback fonts",
+      "viewer_relevance": "matching abbreviated 'Ita' suffixes and serif family fallbacks prevents italic book text from rendering upright and serif dissertations from falling back to sans-serif",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.8.1 Font Descriptors Table 122, §9.8.2 Font Descriptor Flags Table 123" },
+        { "spec": "observation", "ref": "InDesign, Word 365, and dvipsk commercial OpenType/CFF font descriptors" }
+      ],
+      "confidence": "inferred"
     }
   ]
 }

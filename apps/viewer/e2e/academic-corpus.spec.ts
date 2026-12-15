@@ -140,11 +140,11 @@ test.describe('academic corpus', () => {
 
     const notesTrigger = page.getByTestId('notes-trigger');
     await expect(notesTrigger).toBeVisible();
-    await expect(notesTrigger).toHaveAttribute('aria-label', 'Comments and notes (6)');
+    await expect(notesTrigger).toHaveAttribute('aria-label', /^Comments \(\d+\)$/);
     await notesTrigger.click();
     await expect(notesTrigger).toHaveAttribute('aria-pressed', 'true');
 
-    const commentsPanel = page.getByRole('complementary', { name: 'Comments and notes' });
+    const commentsPanel = page.getByRole('complementary', { name: 'Comments' });
     await expect(commentsPanel).toBeVisible();
     const [stageBox, commentsBox] = await Promise.all([
       stage.boundingBox(),
@@ -153,8 +153,8 @@ test.describe('academic corpus', () => {
     expect(stageBox).not.toBeNull();
     expect(commentsBox).not.toBeNull();
     expect(commentsBox!.x).toBeGreaterThan(stageBox!.x);
-    await expect(commentsPanel.getByRole('heading', { name: 'Comments', exact: true })).toBeVisible();
-    await expect(commentsPanel.getByRole('heading', { name: 'Footnotes', exact: true })).toBeVisible();
+    await expect(commentsPanel.getByRole('heading', { name: /Comments/ })).toBeVisible();
+    await expect(commentsPanel.getByRole('heading', { name: 'Footnotes', exact: true })).toHaveCount(0);
     const firstComment = commentsPanel
       .locator('section[aria-labelledby="sidebar-comments-heading"] button')
       .first();
@@ -351,8 +351,10 @@ test.describe('academic corpus', () => {
     await expect(sectionBodies).toHaveCount(2);
 
     const twoColumnBody = sectionBodies.nth(1);
-    await expect(twoColumnBody).toHaveAttribute('style', /column-count:\s*2/);
-    await expect(twoColumnBody).toHaveAttribute('style', /column-rule/);
+    await expect(twoColumnBody).toHaveAttribute(
+      'style',
+      /(?:column-count:\s*2|grid-template-columns:\s*repeat\(2,)/,
+    );
 
     await expect(stage.locator('math').first()).toBeVisible();
     await expect(stage.locator('.odv-chart svg').first()).toBeVisible();
@@ -380,9 +382,9 @@ test.describe('academic corpus', () => {
     await expect(toolsMenu.getByTestId('highlight-selection')).toBeVisible();
     await expect(toolsMenu.getByTestId('annotate-selection')).toBeVisible();
 
-    // Note composer: opens the right-side Comments & notes panel, saves a note.
+    // Note composer: opens the right-side Comments panel, saves a note.
     await toolsMenu.getByTestId('annotate-selection').click();
-    const commentsPanel = page.getByRole('complementary', { name: 'Comments and notes' });
+    const commentsPanel = page.getByRole('complementary', { name: 'Comments' });
     await expect(commentsPanel).toBeVisible();
     const [stageBox, commentsBox] = await Promise.all([
       stage.boundingBox(),
@@ -401,7 +403,7 @@ test.describe('academic corpus', () => {
     await expect(list.locator('li')).toHaveCount(1);
     await expect(page.getByTestId('notes-trigger')).toHaveAttribute(
       'aria-label',
-      /^Comments and notes \(\d+\)$/,
+      /^Comments \(\d+\)$/,
     );
     await expect
       .poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber')))
@@ -448,7 +450,7 @@ test.describe('academic corpus', () => {
     // Delete removes the annotation and its highlight.
     await page.getByRole('button', { name: 'Delete annotation' }).click();
     await expect(page.getByTestId('annotations-list')).toHaveCount(0);
-    await expect(page.getByText('Select any text in the document to highlight')).toBeVisible();
+    await expect(page.getByText('No comments yet. Select text to add a comment.')).toBeVisible();
     await expect
       .poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber')))
       .toBe(false);

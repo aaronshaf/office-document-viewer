@@ -24,6 +24,7 @@ interface ActiveLayerCache {
   readonly layer: HTMLElement;
   readonly sentinel: HTMLElement;
   readonly boxes: readonly CachedSpanBox[];
+  readonly colByEl: ReadonlyMap<HTMLElement, number>;
   /** Reference node before the rotated layer so restoring on pointerup preserves original order. */
   readonly rotatedLayer: Element | null;
 }
@@ -38,13 +39,58 @@ function parseCol(el: HTMLElement): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+/**
+ * When every span reports the same `data-pdf-col` (e.g. `0` from reading-order-only
+ * `spanOrder`), infers distinct columns directly from upward Y-jumps + horizontal separation
+ * in reading order so multi-column drag-selection stays locked to the active column.
+ */
+export function inferSpanColumns(
+  rawBoxes: readonly CachedSpanBox[],
+): readonly CachedSpanBox[] {
+  if (rawBoxes.length <= 1) {
+    return rawBoxes;
+  }
+  const distinctCols = new Set(rawBoxes.map((b) => b.col));
+  if (distinctCols.size > 1) {
+    return rawBoxes;
+  }
+  const out: CachedSpanBox[] = [];
+  let currentCol = 0;
+  let prevTop = rawBoxes[0]!.top;
+  const recentWindow: CachedSpanBox[] = [];
+  for (const box of rawBoxes) {
+    if (recentWindow.length > 0 && box.top < prevTop - 24) {
+      let recentMaxRight = -Infinity;
+      let recentMinLeft = Infinity;
+      for (const prev of recentWindow) {
+        if (prev.right > recentMaxRight) recentMaxRight = prev.right;
+        if (prev.left < recentMinLeft) recentMinLeft = prev.left;
+      }
+      const jumpedRight = box.left >= recentMaxRight - 16;
+      const jumpedLeft = box.right <= recentMinLeft + 16;
+      if (jumpedRight || jumpedLeft) {
+        currentCol += 1;
+        recentWindow.length = 0;
+      }
+    }
+    const nextBox = box.col === currentCol ? box : { ...box, col: currentCol };
+    out.push(nextBox);
+    recentWindow.push(nextBox);
+    if (recentWindow.length > 8) {
+      recentWindow.shift();
+    }
+    prevTop = box.top;
+  }
+  return out;
+}
+
 function buildLayerCache(layer: HTMLElement): ActiveLayerCache | null {
   const sentinel = layer.querySelector<HTMLElement>(SENTINEL_SELECTOR);
   if (sentinel === null) {
     return null;
   }
   const spans = Array.from(layer.querySelectorAll<HTMLElement>(HORIZONTAL_SPAN_SELECTOR));
-  const boxes: CachedSpanBox[] = [];
+  const rawBoxes: CachedSpanBox[] = [];
   for (const el of spans) {
     if (typeof el.getBoundingClientRect !== 'function') {
       continue;
@@ -53,7 +99,7 @@ function buildLayerCache(layer: HTMLElement): ActiveLayerCache | null {
     if (rect.width <= 0 && rect.height <= 0) {
       continue;
     }
-    boxes.push({
+    rawBoxes.push({
       el,
       col: parseCol(el),
       left: rect.left,
@@ -62,10 +108,16 @@ function buildLayerCache(layer: HTMLElement): ActiveLayerCache | null {
       bottom: rect.bottom,
     });
   }
+  const boxes = inferSpanColumns(rawBoxes);
+  const colByEl = new Map<HTMLElement, number>();
+  for (const box of boxes) {
+    colByEl.set(box.el, box.col);
+  }
   return {
     layer,
     sentinel,
     boxes,
+    colByEl,
     rotatedLayer: layer.querySelector('.odv-pdf-rotated-layer'),
   };
 }
@@ -125,26 +177,21 @@ export function resolveSentinelPlacement(
   if (activeCol !== null) {
     const activeColBoxes = boxes.filter((box) => box.col === activeCol);
     if (activeColBoxes.length > 0) {
-      // Only leave activeCol if another column has a span directly in the pointer's vertical
-      // band whose horizontal footprint contains clientX (e.g. moving across a gutter into
-      // the neighbor column, or down into a full-width paragraph below a 2-column region).
+      // Only leave activeCol if the pointer explicitly enters another column's horizontal
+      // footprint in this vertical neighborhood. Never jump across a gutter or paragraph
+      // gap into a neighboring column while the pointer stays horizontally over activeCol.
       const localBand = boxes.filter((box) => clientY >= box.top - 24 && clientY <= box.bottom + 24);
-      const activeInBand = localBand.some((box) => box.col === activeCol);
       const otherDirectHit = localBand.find(
         (box) => box.col !== activeCol && clientX >= box.left - 4 && clientX <= box.right + 4,
       );
-      if (otherDirectHit !== undefined && !activeInBand) {
-        candidates = boxes.filter((box) => box.col === otherDirectHit.col);
-      } else if (otherDirectHit !== undefined) {
-        // Both columns exist at this Y, and the pointer explicitly entered the other column's
-        // horizontal span (e.g., dragged from right column far left into left column text).
+      if (otherDirectHit !== undefined) {
         const activeCoversX = localBand.some(
           (box) => box.col === activeCol && clientX >= box.left - 4 && clientX <= box.right + 4,
         );
         candidates = activeCoversX
           ? activeColBoxes
           : boxes.filter((box) => box.col === otherDirectHit.col);
-      } else if (activeInBand) {
+      } else {
         candidates = activeColBoxes;
       }
     }
@@ -311,7 +358,7 @@ export function attachPdfSelectionStabilizer(container: HTMLElement): () => void
     const span = target?.closest<HTMLElement>(HORIZONTAL_SPAN_SELECTOR) ?? null;
     if (span !== null && layer.contains(span)) {
       anchorSpan = span;
-      activeCol = parseCol(span);
+      activeCol = cache.colByEl.get(span) ?? parseCol(span);
       moveSentinel(cache.sentinel, span, 'after');
     } else {
       const placement = resolveSentinelPlacement(
@@ -323,7 +370,7 @@ export function attachPdfSelectionStabilizer(container: HTMLElement): () => void
       );
       if (placement !== null) {
         anchorSpan = placement.target;
-        activeCol = parseCol(placement.target);
+        activeCol = cache.colByEl.get(placement.target) ?? parseCol(placement.target);
         moveSentinel(cache.sentinel, placement.target, placement.position);
       }
     }
@@ -349,7 +396,7 @@ export function attachPdfSelectionStabilizer(container: HTMLElement): () => void
     const span = target?.closest<HTMLElement>(HORIZONTAL_SPAN_SELECTOR) ?? null;
     if (span !== null && layer.contains(span)) {
       const forward = isForwardRelativeToAnchor(span, event.clientY);
-      activeCol = parseCol(span);
+      activeCol = cache.colByEl.get(span) ?? parseCol(span);
       moveSentinel(cache.sentinel, span, forward ? 'after' : 'before');
       return;
     }

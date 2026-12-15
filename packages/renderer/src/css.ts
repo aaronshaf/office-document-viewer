@@ -826,6 +826,15 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   margin: 0.125rem 0;
 }
 
+/* ECMA-376 §17.9 / ODF 1.3 §5.3: list item vertical spacing comes strictly from paragraph
+ * space-before/space-after (not synthetic HTML ul/ol/li margins) in fixed page layouts. */
+.odv-mode-paginated .odv-list,
+.odv-mode-page-sheet .odv-list,
+.odv-mode-paginated .odv-list li,
+.odv-mode-page-sheet .odv-list li {
+  margin: 0;
+}
+
 .odv-list-custom {
   list-style: none;
   padding-left: 0;
@@ -1017,12 +1026,8 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 
 .odv-page-footnotes li {
   display: block;
-  margin: 0 0 4pt;
+  margin: 0;
   padding: 0;
-}
-
-.odv-page-footnotes li:last-child {
-  margin-bottom: 0;
 }
 
 .odv-fn-marker {
@@ -1462,28 +1467,78 @@ a.odv-fn-backref:not(.odv-fn-marker):focus-visible {
 
 .odv-paragraph.odv-has-tab-leader {
   display: flex;
-  align-items: baseline;
+  align-items: flex-end;
+  text-indent: 0;
 }
 
 .odv-root a.odv-link-tab-leader {
   display: flex;
   flex: 1 1 auto;
   width: 100%;
-  align-items: baseline;
+  align-items: flex-end;
   text-decoration: none;
+  text-indent: 0;
+}
+
+@supports (align-items: last baseline) {
+  .odv-paragraph.odv-has-tab-leader,
+  .odv-root a.odv-link-tab-leader {
+    align-items: last baseline;
+  }
+}
+
+.odv-paragraph.odv-has-tab-leader > *,
+.odv-root a.odv-link-tab-leader > * {
+  text-indent: 0;
+}
+
+.odv-tab-hanging-prefix {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  padding-right: 4pt;
+  white-space: nowrap;
+  align-self: flex-start;
+}
+
+.odv-tab-spacer-lead {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  text-align: left;
+  align-self: flex-start;
+  padding-right: 8pt;
+}
+
+.odv-tab-leader-text {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.odv-tab-leader-tail {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .odv-inline-tab.odv-tab-leader-dot,
 .odv-inline-tab.odv-tab-leader-hyphen,
 .odv-inline-tab.odv-tab-leader-underscore {
   display: inline-block;
-  flex: 1 1 auto;
+  flex: 1 0 1.25em;
   min-width: 1.5em;
   margin: 0 0.25em;
-  align-self: baseline;
+  align-self: flex-end;
   width: auto;
   height: 0;
   vertical-align: baseline;
+}
+
+.odv-has-tab-leader .odv-tab-hanging-prefix + .odv-tab-leader-text + .odv-inline-tab.odv-tab-leader-dot,
+.odv-has-tab-leader .odv-tab-hanging-prefix + .odv-tab-leader-text + .odv-inline-tab.odv-tab-leader-hyphen,
+.odv-has-tab-leader .odv-tab-hanging-prefix + .odv-tab-leader-text + .odv-inline-tab.odv-tab-leader-underscore,
+.odv-link-tab-leader .odv-tab-hanging-prefix + .odv-tab-leader-text + .odv-inline-tab.odv-tab-leader-dot,
+.odv-link-tab-leader .odv-tab-hanging-prefix + .odv-tab-leader-text + .odv-inline-tab.odv-tab-leader-hyphen,
+.odv-link-tab-leader .odv-tab-hanging-prefix + .odv-tab-leader-text + .odv-inline-tab.odv-tab-leader-underscore {
+  flex: 1 0 1.25em;
+  align-self: flex-end;
 }
 
 .odv-inline-tab.odv-tab-leader-dot {

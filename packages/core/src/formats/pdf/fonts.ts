@@ -1,14 +1,27 @@
 /**
  * PDF font resolution (ISO 32000 §9): font subtypes, base-14 family mapping, simple-font encodings
- * (`WinAnsiEncoding`, `MacRomanEncoding`, `StandardEncoding`, `PDFDocEncoding`, `/Differences`), `/ToUnicode` CMaps and
- * glyph widths. `/ToUnicode` always takes precedence over `/Encoding` (§9.10.2).
+ * (`WinAnsiEncoding`, `MacRomanEncoding`, `StandardEncoding`, `PDFDocEncoding`, `/Differences`), `/ToUnicode` CMaps,
+ * glyph widths, and OTS-valid embedded font extraction (`/FontFile2`, `/FontFile3` `Type1C` / `CIDFontType0C` / `OpenType`).
+ * `/ToUnicode` always takes precedence over `/Encoding` (§9.10.2).
  */
-import { isDict, isName, PdfLexer, pdfDocByteToChar, isString, isKeyword, type PdfDict, type PdfObj } from './lexer.js';
+import { getLoadedWasmMedia, loadWasmMediaSync, type WasmMediaModule } from '@office-document-viewer/wasm-media';
+import { isDict, isName, isRef, PdfLexer, pdfDocByteToChar, isString, isKeyword, type PdfDict, type PdfObj } from './lexer.js';
 import type { PdfReader } from './xref.js';
 import {
   decodeSymbolicByte,
+  extractMacintoshOrSymbolCmap,
+  extractTtfPostGlyphNames,
+  extractUnicodeCmap,
   isSymbolicEmbeddedTrueType,
+  isValidOpenTypeOrTrueTypeSfnt,
+  MAX_EMBEDDED_FONT_BYTES,
+  MAX_TOTAL_EMBEDDED_FONT_BYTES,
+  parseSfntTables,
+  readTtfNumGlyphs,
   registerSymbolicEmbeddedTrueType,
+  repairNonSymbolicTtfSubset,
+  TAG,
+  type TtfCodepointMapping,
 } from './embeddedTtf.js';
 import { isValidPdfFontSubtype } from './specHelpers.js';
 import type { AssetEntry } from '../../ir/types.js';
@@ -62,9 +75,92 @@ const STANDARD_HIGH: Readonly<Record<number, string>> = {
 export type EncodingTable = (string | undefined)[];
 
 function asciiBase(): EncodingTable {
-  const t: EncodingTable = new Array<string | undefined>(256).fill(undefined);
+  const t: (string | undefined)[] = new Array(256).fill(undefined);
   for (let c = 0x20; c < 0x7f; c += 1) t[c] = String.fromCharCode(c);
   return t;
+}
+
+const ASCII_GLYPH_NAMES: readonly string[] = [
+  'space', 'exclam', 'quotedbl', 'numbersign', 'dollar', 'percent', 'ampersand', 'quotesingle',
+  'parenleft', 'parenright', 'asterisk', 'plus', 'comma', 'hyphen', 'period', 'slash',
+  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+  'colon', 'semicolon', 'less', 'equal', 'greater', 'question', 'at',
+  'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
+  'bracketleft', 'backslash', 'bracketright', 'asciicircum', 'underscore', 'grave',
+  'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z',
+  'braceleft', 'bar', 'braceright', 'asciitilde',
+];
+
+const WIN_ANSI_HIGH_NAMES: readonly (string | undefined)[] = [
+  'Euro', undefined, 'quotesinglbase', 'florin', 'quotedblbase', 'ellipsis', 'dagger', 'daggerdbl',
+  'circumflex', 'perthousand', 'Scaron', 'guilsinglleft', 'OE', undefined, 'Zcaron', undefined,
+  undefined, 'quoteleft', 'quoteright', 'quotedblleft', 'quotedblright', 'bullet', 'endash', 'emdash',
+  'tilde', 'trademark', 'scaron', 'guilsinglright', 'oe', undefined, 'zcaron', 'Ydieresis',
+  'nbspace', 'exclamdown', 'cent', 'sterling', 'currency', 'yen', 'brokenbar', 'section',
+  'dieresis', 'copyright', 'ordfeminine', 'guillemotleft', 'logicalnot', 'sfthyphen', 'registered', 'macron',
+  'degree', 'plusminus', 'twosuperior', 'threesuperior', 'acute', 'mu', 'paragraph', 'periodcentered',
+  'cedilla', 'onesuperior', 'ordmasculine', 'guillemotright', 'onequarter', 'onehalf', 'threequarters', 'questiondown',
+  'Agrave', 'Aacute', 'Acircumflex', 'Atilde', 'Adieresis', 'Aring', 'AE', 'Ccedilla',
+  'Egrave', 'Eacute', 'Ecircumflex', 'Edieresis', 'Igrave', 'Iacute', 'Icircumflex', 'Idieresis',
+  'Eth', 'Ntilde', 'Ograve', 'Oacute', 'Ocircumflex', 'Otilde', 'Odieresis', 'multiply',
+  'Oslash', 'Ugrave', 'Uacute', 'Ucircumflex', 'Udieresis', 'Yacute', 'Thorn', 'germandbls',
+  'agrave', 'aacute', 'acircumflex', 'atilde', 'adieresis', 'aring', 'ae', 'ccedilla',
+  'egrave', 'eacute', 'ecircumflex', 'edieresis', 'igrave', 'iacute', 'icircumflex', 'idieresis',
+  'eth', 'ntilde', 'ograve', 'oacute', 'ocircumflex', 'otilde', 'odieresis', 'divide',
+  'oslash', 'ugrave', 'uacute', 'ucircumflex', 'udieresis', 'yacute', 'thorn', 'ydieresis',
+];
+
+const MAC_ROMAN_HIGH_NAMES: readonly string[] = (
+  'Adieresis Aring Ccedilla Eacute Ntilde Odieresis Udieresis aacute agrave acircumflex adieresis atilde aring ccedilla eacute egrave ' +
+  'ecircumflex edieresis iacute igrave icircumflex idieresis ntilde oacute ograve ocircumflex odieresis otilde uacute ugrave ucircumflex udieresis ' +
+  'dagger degree cent sterling section bullet paragraph germandbls registered copyright trademark acute dieresis notequal AE Oslash ' +
+  'infinity plusminus lessequal greaterequal yen mu partialdiff summation product pi integral ordfeminine ordmasculine Omega ae oslash ' +
+  'questiondown exclamdown logicalnot radical florin approxequal Delta guillemotleft guillemotright ellipsis nbspace Agrave Atilde Otilde OE oe ' +
+  'endash emdash quotedblleft quotedblright quoteleft quoteright divide lozenge ydieresis Ydieresis fraction Euro guilsinglleft guilsinglright fi fl ' +
+  'daggerdbl periodcentered quotesinglbase quotedblbase perthousand Acircumflex Ecircumflex Aacute Edieresis Egrave Iacute Icircumflex Idieresis Igrave Oacute Ocircumflex ' +
+  'apple Ograve Uacute Ucircumflex Ugrave dotlessi circumflex tilde macron breve dotaccent ring cedilla hungarumlaut ogonek caron'
+).split(' ');
+
+const STANDARD_HIGH_NAMES: Readonly<Record<number, string>> = {
+  0x27: 'quoteright', 0x60: 'quoteleft',
+  0xa1: 'exclamdown', 0xa2: 'cent', 0xa3: 'sterling', 0xa4: 'fraction', 0xa5: 'yen', 0xa6: 'florin', 0xa7: 'section', 0xa8: 'currency',
+  0xa9: 'quotesingle', 0xaa: 'quotedblleft', 0xab: 'guillemotleft', 0xac: 'guilsinglleft', 0xad: 'guilsinglright', 0xae: 'fi', 0xaf: 'fl',
+  0xb1: 'endash', 0xb2: 'dagger', 0xb3: 'daggerdbl', 0xb4: 'periodcentered', 0xb6: 'paragraph', 0xb7: 'bullet', 0xb8: 'quotesinglbase',
+  0xb9: 'quotedblbase', 0xba: 'quotedblright', 0xbb: 'guillemotright', 0xbc: 'ellipsis', 0xbd: 'perthousand', 0xbf: 'questiondown',
+  0xc1: 'grave', 0xc2: 'acute', 0xc3: 'circumflex', 0xc4: 'tilde', 0xc5: 'macron', 0xc6: 'breve', 0xc7: 'dotaccent', 0xc8: 'dieresis',
+  0xca: 'ring', 0xcb: 'cedilla', 0xcd: 'hungarumlaut', 0xce: 'ogonek', 0xcf: 'caron', 0xd0: 'emdash', 0xe1: 'AE', 0xe3: 'ordfeminine',
+  0xe8: 'Lslash', 0xe9: 'Oslash', 0xea: 'OE', 0xeb: 'ordmasculine', 0xf1: 'ae', 0xf5: 'dotlessi', 0xf8: 'lslash', 0xf9: 'oslash', 0xfa: 'oe', 0xfb: 'germandbls',
+};
+
+function asciiGlyphBase(): (string | undefined)[] {
+  const t: (string | undefined)[] = new Array(256).fill(undefined);
+  for (let c = 0x20; c <= 0x7e; c += 1) t[c] = ASCII_GLYPH_NAMES[c - 0x20];
+  return t;
+}
+
+function baseEncodingGlyphNames(name: string): (string | undefined)[] | undefined {
+  switch (name) {
+    case 'WinAnsiEncoding': {
+      const t = asciiGlyphBase();
+      for (let i = 0; i < 128; i += 1) t[0x80 + i] = WIN_ANSI_HIGH_NAMES[i];
+      t[0x7f] = 'bullet';
+      return t;
+    }
+    case 'MacRomanEncoding': {
+      const t = asciiGlyphBase();
+      for (let i = 0; i < 128; i += 1) t[0x80 + i] = MAC_ROMAN_HIGH_NAMES[i];
+      return t;
+    }
+    case 'StandardEncoding': {
+      const t = asciiGlyphBase();
+      for (const [k, v] of Object.entries(STANDARD_HIGH_NAMES)) t[Number(k)] = v;
+      return t;
+    }
+    case 'PDFDocEncoding':
+      return asciiGlyphBase();
+    default:
+      return undefined;
+  }
 }
 
 export function baseEncoding(name: string): EncodingTable | undefined {
@@ -120,22 +216,39 @@ const GLYPH_NAMES: Readonly<Record<string, string>> = {
   alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', iota: 'ι', kappa: 'κ', lambda: 'λ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
   Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Upsilon: 'Υ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
   theta1: 'ϑ', phi1: 'ϕ', omega1: 'ϖ', sigma1: 'ς',
-  summation: '∑', product: '∏', integral: '∫', radical: '√', infinity: '∞', notequal: '≠', lessequal: '≤', greaterequal: '≥',
-  approxequal: '≈', equivalence: '≡', similar: '∼', similarequal: '≃', congruent: '≅', proportional: '∝', partialdiff: '∂',
+  summation: '∑', summationdisplay: '∑', summationtext: '∑', product: '∏', productdisplay: '∏',
+  integral: '∫', integraldisplay: '∫', integraltext: '∫', radical: '√', infinity: '∞', notequal: '≠', lessequal: '≤', greaterequal: '≥',
+  approxequal: '≈', equivalence: '≡', similar: '∼', similarequal: '≃', congruent: '≅', proportional: '∝', partialdiff: '∂', nabla: '∇',
   arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓', arrowboth: '↔', arrowdblleft: '⇐', arrowdblright: '⇒', arrowdblboth: '⇔',
-  checkmark: '✓', asteriskmath: '*', circlecopyrt: '◯', circlemultiply: '⊗', circleplus: '⊕',
+  checkmark: '✓', asteriskmath: '*', circlecopyrt: '◯', circleminus: '⊖', circlemultiply: '⊗', circleplus: '⊕',
   element: '∈', notelement: '∉', propersubset: '⊂', reflexsubset: '⊆', propersuperset: '⊃', reflexsuperset: '⊇',
   union: '∪', intersection: '∩', universal: '∀', existential: '∃', perpendicular: '⊥', emptyset: '∅', aleph: 'ℵ',
   logicaland: '∧', logicalor: '∨', angbracketleft: '⟨', angbracketright: '⟩', bardbl: '‖',
-  prime: '′', minute: '′', second: '″', dotmath: '⋅', minusplus: '∓', star: '⋆', diamond: '⋄', openbullet: '◦', filledbox: '■',
+  parenleftbig: '(', parenleftBig: '(', parenleftbigg: '(', parenlefttp: '(', parenleftbt: '(',
+  parenrightbig: ')', parenrightBig: ')', parenrightbigg: ')', parenrighttp: ')', parenrightbt: ')',
+  spade: '♠', club: '♣', heart: '♥', diamond: '♦',
+  prime: '′', minute: '′', second: '″', dotmath: '⋅', minusplus: '∓', star: '⋆', openbullet: '◦', filledbox: '■',
   Rfraktur: 'ℜ', Ifraktur: 'ℑ',
+  lozenge: '◊', sfthyphen: '-', softhyphen: '-', breve: '˘', dotaccent: '˙', ring: '˚', hungarumlaut: '˝', ogonek: '˛', caron: 'ˇ',
 };
 
-/** Maps an Adobe glyph name to Unicode text (`uniXXXX`, `uXXXX`, accented Latin, common punctuation, single letters). */
+/** Maps an Adobe glyph name to Unicode text (`uniXXXX`, `uXXXX`, accented Latin, ligatures, common punctuation, single letters). */
 export function glyphNameToUnicode(glyph: string): string | undefined {
   const base = glyph.split('.')[0] ?? glyph;
+  if (base === '') return undefined;
   const known = GLYPH_NAMES[base];
   if (known !== undefined) return known;
+  if (base.includes('_')) {
+    const parts = base.split('_');
+    let out = '';
+    for (const part of parts) {
+      if (part === '') return undefined;
+      const resolved = glyphNameToUnicode(part);
+      if (resolved === undefined) return undefined;
+      out += resolved;
+    }
+    return out;
+  }
   if (/^[A-Za-z]$/.test(base)) return base;
   let m = /^uni((?:[0-9A-Fa-f]{4})+)$/.exec(base);
   if (m !== null) {
@@ -163,6 +276,7 @@ export interface CMap {
   readonly codeLengths: readonly number[];
   readonly spaceRanges: ReadonlyArray<readonly [number, number, number]>;
   lookup(code: number, length: number): string | undefined;
+  entries(): Iterable<readonly [number, number, string]>;
   readonly size: number;
 }
 
@@ -251,6 +365,13 @@ export function parseToUnicodeCMap(data: Uint8Array): CMap {
     spaceRanges: spaces,
     size,
     lookup: (code, length) => maps.get(length)?.get(code),
+    *entries(): Iterable<readonly [number, number, string]> {
+      for (const [len, m] of maps) {
+        for (const [code, text] of m) {
+          yield [len, code, text] as const;
+        }
+      }
+    },
   };
 }
 
@@ -327,12 +448,15 @@ function mapFamily(baseFont: string, flags: number | undefined): FamilyInfo {
     if ((flags & 1) !== 0) return { family: name, metrics: 'mono' };
     if ((flags & 2) !== 0) return { family: name, metrics: 'serif' };
   }
+  if (/(?:bookantiqua|palatino|garamond|agaramond|georgia|cambria|minion|sabon|caslon|baskerville|bembo|charter|bookman|century|didot|bodoni|lucidabright|milaserif|miloserif|ebgaramond|libertine|crimson|merriweather|lora|constantia|utopia|charis|gentium|hoefler)/.test(lower)) {
+    return { family: name, metrics: 'serif' };
+  }
   return { family: name, metrics: 'sans' };
 }
 
 /** `Calibri-BoldItalic` → `Calibri`; `ArialMT` → `Arial`; `TimesNewRomanPS-BoldMT` → `Times New Roman`. */
 function cleanName(raw: string): string {
-  let n = raw.replace(/[-,](Bold|Italic|Oblique|BoldItalic|BoldOblique|Regular|Roman|Medium|Light|Semibold|Demi|Black|Heavy)(MT|PS)?.*$/i, '');
+  let n = raw.replace(/[-,](Bold|Italic|Oblique|BoldItalic|BoldOblique|Ita(?:l|lic)?|Text(?:Ita(?:l|lic)?)?|MedIta(?:l|lic)?|RegIta(?:l|lic)?|BookIta(?:l|lic)?|Regular|Roman|Medium|Light|Semibold|Demi|Black|Heavy)(MT|PS)?.*$/i, '');
   n = n.replace(/(MT|PSMT|PS)$/, '');
   n = n.replace(/([a-z])([A-Z])/g, '$1 $2');
   n = n.replace(/[-_]/g, ' ').trim();
@@ -383,7 +507,7 @@ function detectStyle(baseFont: string, desc: PdfDict | undefined, reader: PdfRea
   if (weight !== undefined && weight >= 600) bold = true;
   else if (weight === undefined && /[-,]medi(?:ital)?\b/i.test(n)) bold = true;
 
-  let italic = /(?:italic|obli(?:que)?\b|ital\b|[-,](?:bd)?it\b|[-,]obl\b|[-,](?:bd)?(?:cn)?o\b|slant)/i.test(n)
+  let italic = /(?:italic|obli(?:que)?\b|ital\b|[-,](?:bd)?it\b|(?:[-,]|text|bold|med(?:ium)?|reg(?:ular)?|demi|semi(?:bold)?|light|book|heavy|black|bd)ita\b|[-,]obl\b|[-,](?:bd)?(?:cn)?o\b|slant)/i.test(n)
     || /^(?:cmti|cmsl|cmbxti|cmbxsl|cmssi|sfti|sfsl|sfsi|sfso)/i.test(lower);
   if (desc !== undefined) {
     const flags = reader.num(desc.m.get('Flags'));
@@ -405,6 +529,568 @@ function detectStyle(baseFont: string, desc: PdfDict | undefined, reader: PdfRea
   return { bold, italic };
 }
 
+// ---------------------------------------------------------------- embedded font registry
+
+export interface EmbeddedFontMeta {
+  readonly cssFamily: string;
+  readonly assetId: string;
+  readonly baseFont: string;
+  readonly logicalFamily: string;
+  readonly metrics: Metrics;
+  readonly bold: boolean;
+  readonly italic: boolean;
+}
+
+interface EmbeddedFontRegistry {
+  nextId: number;
+  totalBytes: number;
+  readonly byKey: Map<string, EmbeddedFontMeta>;
+  readonly byCssFamily: Map<string, EmbeddedFontMeta>;
+}
+
+const embeddedRegistries = new WeakMap<Record<string, AssetEntry>, EmbeddedFontRegistry>();
+
+function getEmbeddedRegistry(assets: Record<string, AssetEntry>): EmbeddedFontRegistry {
+  let reg = embeddedRegistries.get(assets);
+  if (reg === undefined) {
+    reg = { nextId: 0, totalBytes: 0, byKey: new Map(), byCssFamily: new Map() };
+    embeddedRegistries.set(assets, reg);
+  }
+  return reg;
+}
+
+/** Metadata for every embedded OTF/TTF font registered into `assets` during PDF parsing. */
+export function getEmbeddedFontRegistryMeta(
+  assets: Record<string, AssetEntry>,
+): ReadonlyMap<string, EmbeddedFontMeta> {
+  return embeddedRegistries.get(assets)?.byCssFamily ?? new Map();
+}
+
+function getWasmMedia(): WasmMediaModule | undefined {
+  return getLoadedWasmMedia() ?? loadWasmMediaSync();
+}
+
+function fnv1a32(bytes: Uint8Array): string {
+  let h = 0x811c9dc5;
+  const step = bytes.length > 4096 ? Math.floor(bytes.length / 1024) : 1;
+  for (let i = 0; i < bytes.length; i += step) {
+    h ^= bytes[i]!;
+    h = Math.imul(h, 0x01000193);
+  }
+  return `${bytes.length}:${(h >>> 0).toString(16)}`;
+}
+
+function singleCodepoint(s: string | undefined): number | undefined {
+  if (s === undefined || s.length === 0) return undefined;
+  const cp = s.codePointAt(0)!;
+  if (cp === 0 || cp === 0xfffd) return undefined;
+  const expectedLen = cp > 0xffff ? 2 : 1;
+  return s.length === expectedLen ? cp : undefined;
+}
+
+function readDescriptorAscentDescent(
+  reader: PdfReader,
+  desc: PdfDict | undefined,
+): { readonly ascender?: number; readonly descender?: number } {
+  if (desc === undefined) return {};
+  const ascRaw = reader.num(desc.m.get('Ascent'));
+  const descRaw = reader.num(desc.m.get('Descent'));
+  const ascender =
+    ascRaw !== undefined && Number.isFinite(ascRaw) && ascRaw > 0
+      ? Math.min(32767, Math.round(ascRaw))
+      : undefined;
+  const descender =
+    descRaw !== undefined && Number.isFinite(descRaw) && descRaw !== 0
+      ? Math.max(-32768, -Math.abs(Math.round(descRaw)))
+      : undefined;
+  return {
+    ...(ascender !== undefined ? { ascender } : {}),
+    ...(descender !== undefined ? { descender } : {}),
+  };
+}
+
+function registerEmbeddedAsset(
+  assets: Record<string, AssetEntry>,
+  dedupKey: string,
+  bytes: Uint8Array,
+  mimeType: 'font/otf' | 'font/ttf',
+  meta: Omit<EmbeddedFontMeta, 'cssFamily' | 'assetId'>,
+): EmbeddedFontMeta | undefined {
+  if (bytes.length === 0 || bytes.length > MAX_EMBEDDED_FONT_BYTES) return undefined;
+  const reg = getEmbeddedRegistry(assets);
+  const existing = reg.byKey.get(dedupKey);
+  if (existing !== undefined) return existing;
+  if (reg.totalBytes + bytes.length > MAX_TOTAL_EMBEDDED_FONT_BYTES) return undefined;
+
+  reg.nextId += 1;
+  const id = reg.nextId;
+  const cssFamily = meta.metrics === 'mono' ? `odv-pdf-emb-${id}-mono` : `odv-pdf-emb-${id}`;
+  const assetId = `pdf-emb-font-${id}`;
+  const ext = mimeType === 'font/otf' ? 'otf' : 'ttf';
+  assets[assetId] = {
+    id: assetId,
+    mimeType,
+    bytes,
+    fileName: `${cssFamily}.${ext}`,
+  };
+  reg.totalBytes += bytes.length;
+  const entry: EmbeddedFontMeta = { cssFamily, assetId, ...meta };
+  reg.byKey.set(dedupKey, entry);
+  reg.byCssFamily.set(cssFamily, entry);
+  return entry;
+}
+
+function buildMappingSignature(
+  mappings: readonly (readonly [number, number])[],
+  bold: boolean,
+  italic: boolean,
+): string {
+  let h = (bold ? 1 : 0) | (italic ? 2 : 0);
+  for (const [cp, gid] of mappings) {
+    h = Math.imul(h ^ cp, 0x01000193);
+    h = Math.imul(h ^ gid, 0x01000193);
+  }
+  return `${mappings.length}:${(h >>> 0).toString(16)}`;
+}
+
+function resolveSimpleCffGid(
+  glyphName: string | undefined,
+  nameToGid: ReadonlyMap<string, number>,
+): number | undefined {
+  if (glyphName === undefined || glyphName === '' || glyphName === '.notdef') return undefined;
+  let gid = nameToGid.get(glyphName);
+  if (gid === undefined && (glyphName === 'nbspace' || glyphName === 'nonbreakingspace')) {
+    gid = nameToGid.get('space');
+  } else if (gid === undefined && glyphName === 'sfthyphen') {
+    gid = nameToGid.get('hyphen');
+  }
+  return gid !== undefined && gid > 0 ? gid : undefined;
+}
+
+function tryRegisterOpenTypeStream(
+  reader: PdfReader,
+  streamObj: PdfObj | undefined,
+  rawBytes: Uint8Array,
+  assets: Record<string, AssetEntry>,
+  meta: Omit<EmbeddedFontMeta, 'cssFamily' | 'assetId'>,
+): EmbeddedFontMeta | undefined {
+  if (rawBytes.length < 12 || rawBytes.length > MAX_EMBEDDED_FONT_BYTES) return undefined;
+  const parsed = parseSfntTables(rawBytes);
+  if (parsed === undefined) return undefined;
+  const streamKey = `ot:${isRef(streamObj ?? null) ? (streamObj as { n: number }).n : 'inline'}:${fnv1a32(rawBytes)}`;
+  const existing = getEmbeddedRegistry(assets).byKey.get(streamKey);
+  if (existing !== undefined) return existing;
+
+  if (isValidOpenTypeOrTrueTypeSfnt(rawBytes)) {
+    const mimeType = parsed.sfntVersion === 0x4f54544f ? 'font/otf' : 'font/ttf';
+    return registerEmbeddedAsset(assets, streamKey, rawBytes, mimeType, meta);
+  }
+  return undefined;
+}
+
+function tryRegisterType1C(
+  reader: PdfReader,
+  desc: PdfDict,
+  streamObj: PdfObj | undefined,
+  cffBytes: Uint8Array,
+  assets: Record<string, AssetEntry>,
+  encTable: EncodingTable,
+  glyphNamesByCode: readonly (string | undefined)[],
+  toUnicode: CMap | undefined,
+  widths: readonly number[] | undefined,
+  first: number,
+  widthScale: number,
+  missing: number,
+  meta: Omit<EmbeddedFontMeta, 'cssFamily' | 'assetId'>,
+): { readonly reg: EmbeddedFontMeta; readonly puaOverrides: ReadonlyMap<number, string> } | undefined {
+  const wasm = getWasmMedia();
+  if (wasm === undefined || cffBytes.length === 0 || cffBytes.length > MAX_EMBEDDED_FONT_BYTES) {
+    return undefined;
+  }
+  let charset;
+  try {
+    charset = wasm.extractCffCharset(cffBytes);
+  } catch {
+    return undefined;
+  }
+  if (charset.isCid || charset.numGlyphs <= 1) return undefined;
+
+  const nameToGid = new Map<string, number>();
+  const unicodeToGid = new Map<string, number>();
+  for (let gid = 1; gid < charset.glyphs.length; gid += 1) {
+    const name = charset.glyphs[gid]!;
+    if (!nameToGid.has(name)) nameToGid.set(name, gid);
+    const uni = glyphNameToUnicode(name);
+    if (uni !== undefined && !unicodeToGid.has(uni)) unicodeToGid.set(uni, gid);
+  }
+
+  const mappings: [number, number][] = [];
+  const mappedCps = new Set<number>();
+  const widths1000 = new Array<number>(charset.numGlyphs).fill(0);
+  const hasWidth = new Array<boolean>(charset.numGlyphs).fill(false);
+  const puaOverrides = new Map<number, string>();
+
+  for (let c = 0; c < 256; c += 1) {
+    const glyphName = glyphNamesByCode[c];
+    const tu = toUnicode?.lookup(c, 1);
+    const tuValid = tu !== undefined && tu !== '\uFFFD' ? tu : undefined;
+    let gid = resolveSimpleCffGid(glyphName, nameToGid);
+    if (gid === undefined && tuValid !== undefined) {
+      gid = unicodeToGid.get(tuValid);
+    }
+    if (gid === undefined && encTable[c] !== undefined) {
+      gid = unicodeToGid.get(encTable[c]!);
+    }
+    if (gid === undefined || gid <= 0 || gid >= charset.numGlyphs) continue;
+
+    if (widths !== undefined && c >= first && c - first < widths.length) {
+      const w = Math.round((widths[c - first] ?? 0) * widthScale);
+      if (w >= 0 && (!hasWidth[gid] || w > 0)) {
+        widths1000[gid] = w;
+        hasWidth[gid] = true;
+      }
+    }
+
+    const decoded =
+      tuValid ??
+      encTable[c] ??
+      (glyphName !== undefined ? glyphNameToUnicode(glyphName) : undefined);
+    const cp = singleCodepoint(decoded);
+    if (cp !== undefined) {
+      if (!mappedCps.has(cp)) {
+        mappedCps.add(cp);
+        mappings.push([cp, gid]);
+      }
+    } else if (decoded === undefined || decoded === '' || decoded === '\uFFFD') {
+      const pua = 0xe000 + c;
+      if (!mappedCps.has(pua)) {
+        mappedCps.add(pua);
+        mappings.push([pua, gid]);
+        puaOverrides.set(c, String.fromCodePoint(pua));
+      }
+    }
+  }
+
+  // Map any remaining CFF glyphs whose Adobe glyph name resolves to a single codepoint.
+  for (let gid = 1; gid < charset.glyphs.length; gid += 1) {
+    const name = charset.glyphs[gid]!;
+    const cp = singleCodepoint(glyphNameToUnicode(name));
+    if (cp !== undefined && !mappedCps.has(cp)) {
+      mappedCps.add(cp);
+      mappings.push([cp, gid]);
+    }
+  }
+
+  if (mappings.length === 0) return undefined;
+
+  let widthSum = 0;
+  let widthCount = 0;
+  for (let gid = 1; gid < widths1000.length; gid += 1) {
+    if (hasWidth[gid] && widths1000[gid]! > 0) {
+      widthSum += widths1000[gid]!;
+      widthCount += 1;
+    }
+  }
+  const fallbackW =
+    missing > 0
+      ? Math.round(missing)
+      : widthCount > 0
+        ? Math.round(widthSum / widthCount)
+        : meta.metrics === 'mono'
+          ? 600
+          : 500;
+  for (let gid = 0; gid < widths1000.length; gid += 1) {
+    if (!hasWidth[gid]) widths1000[gid] = fallbackW;
+  }
+
+  const streamPart = isRef(streamObj ?? null)
+    ? `ref:${(streamObj as { n: number }).n}`
+    : `hash:${fnv1a32(cffBytes)}`;
+  const dedupKey = `t1c:${streamPart}:${fnv1a32(cffBytes)}:${buildMappingSignature(mappings, meta.bold, meta.italic)}`;
+  const existing = getEmbeddedRegistry(assets).byKey.get(dedupKey);
+  if (existing !== undefined) return { reg: existing, puaOverrides };
+
+  const { ascender, descender } = readDescriptorAscentDescent(reader, desc);
+  let otfBytes: Uint8Array;
+  try {
+    otfBytes = wasm.wrapCffToOtf({
+      cffBytes,
+      mappings,
+      widths: widths1000,
+      bold: meta.bold,
+      italic: meta.italic,
+      ...(ascender !== undefined ? { ascender } : {}),
+      ...(descender !== undefined ? { descender } : {}),
+    });
+  } catch {
+    return undefined;
+  }
+  const reg = registerEmbeddedAsset(assets, dedupKey, otfBytes, 'font/otf', meta);
+  return reg !== undefined ? { reg, puaOverrides } : undefined;
+}
+
+function tryRegisterCidFontType0C(
+  reader: PdfReader,
+  desc: PdfDict,
+  streamObj: PdfObj | undefined,
+  cffBytes: Uint8Array,
+  assets: Record<string, AssetEntry>,
+  encName: string | undefined,
+  toUnicode: CMap | undefined,
+  wmap: ReadonlyMap<number, number>,
+  dw: number,
+  meta: Omit<EmbeddedFontMeta, 'cssFamily' | 'assetId'>,
+): EmbeddedFontMeta | undefined {
+  if (toUnicode === undefined || toUnicode.size === 0) return undefined;
+  if (encName !== undefined && encName !== 'Identity-H' && encName !== 'Identity-V') return undefined;
+  const wasm = getWasmMedia();
+  if (wasm === undefined || cffBytes.length === 0 || cffBytes.length > MAX_EMBEDDED_FONT_BYTES) {
+    return undefined;
+  }
+  let charset;
+  try {
+    charset = wasm.extractCffCharset(cffBytes);
+  } catch {
+    return undefined;
+  }
+  if (charset.numGlyphs <= 1) return undefined;
+
+  const cidToGid = new Map<number, number>();
+  for (let gid = 1; gid < charset.glyphs.length; gid += 1) {
+    const g = charset.glyphs[gid]!;
+    if (g.startsWith('cid:')) {
+      const cidNum = Number(g.slice(4));
+      if (Number.isInteger(cidNum) && cidNum >= 0) cidToGid.set(cidNum, gid);
+    } else if (!charset.isCid) {
+      cidToGid.set(gid, gid);
+    }
+  }
+
+  const mappings: [number, number][] = [];
+  const mappedCps = new Set<number>();
+  const widths1000 = new Array<number>(charset.numGlyphs).fill(0);
+  const hasWidth = new Array<boolean>(charset.numGlyphs).fill(false);
+
+  for (const [, code, text] of toUnicode.entries()) {
+    const gid = cidToGid.get(code);
+    if (gid === undefined || gid <= 0 || gid >= charset.numGlyphs) continue;
+    const w = wmap.get(code) ?? dw;
+    if (!hasWidth[gid] || w > 0) {
+      widths1000[gid] = Math.max(0, Math.round(w));
+      hasWidth[gid] = true;
+    }
+    const cp = singleCodepoint(text);
+    if (cp !== undefined && !mappedCps.has(cp)) {
+      mappedCps.add(cp);
+      mappings.push([cp, gid]);
+    }
+  }
+  if (mappings.length === 0) return undefined;
+
+  const fallbackW = Math.max(0, Math.round(dw));
+  for (let gid = 0; gid < widths1000.length; gid += 1) {
+    if (!hasWidth[gid]) widths1000[gid] = fallbackW;
+  }
+
+  const streamPart = isRef(streamObj ?? null)
+    ? `ref:${(streamObj as { n: number }).n}`
+    : `hash:${fnv1a32(cffBytes)}`;
+  const dedupKey = `cid0c:${streamPart}:${fnv1a32(cffBytes)}:${buildMappingSignature(mappings, meta.bold, meta.italic)}`;
+  const existing = getEmbeddedRegistry(assets).byKey.get(dedupKey);
+  if (existing !== undefined) return existing;
+
+  const { ascender, descender } = readDescriptorAscentDescent(reader, desc);
+  let otfBytes: Uint8Array;
+  try {
+    otfBytes = wasm.wrapCffToOtf({
+      cffBytes,
+      mappings,
+      widths: widths1000,
+      bold: meta.bold,
+      italic: meta.italic,
+      ...(ascender !== undefined ? { ascender } : {}),
+      ...(descender !== undefined ? { descender } : {}),
+    });
+  } catch {
+    return undefined;
+  }
+  return registerEmbeddedAsset(assets, dedupKey, otfBytes, 'font/otf', meta);
+}
+
+function tryRegisterNonSymbolicSimpleTtf(
+  reader: PdfReader,
+  desc: PdfDict,
+  streamObj: PdfObj | undefined,
+  ttfBytes: Uint8Array,
+  assets: Record<string, AssetEntry>,
+  baseName: string | undefined,
+  symbolic: boolean,
+  encTable: EncodingTable,
+  glyphNamesByCode: readonly (string | undefined)[],
+  toUnicode: CMap | undefined,
+  widths: readonly number[] | undefined,
+  first: number,
+  meta: Omit<EmbeddedFontMeta, 'cssFamily' | 'assetId'>,
+): EmbeddedFontMeta | undefined {
+  if (ttfBytes.length < 12 || ttfBytes.length > MAX_EMBEDDED_FONT_BYTES) return undefined;
+  const numGlyphs = readTtfNumGlyphs(ttfBytes);
+  if (numGlyphs === undefined || numGlyphs < 1) return undefined;
+
+  const cmapUni = extractUnicodeCmap(ttfBytes);
+  const cmapMacSym = extractMacintoshOrSymbolCmap(ttfBytes);
+  const postNames = extractTtfPostGlyphNames(ttfBytes);
+  if (cmapUni === undefined && cmapMacSym === undefined && postNames === undefined) return undefined;
+
+  const mappings: TtfCodepointMapping[] = [];
+  const mappedCps = new Set<number>();
+  let activeCount = 0;
+  let resolvedCount = 0;
+
+  const hasWidthsTable = widths !== undefined && widths.length > 0;
+  for (let c = 0; c < 256; c += 1) {
+    const tu = toUnicode?.lookup(c, 1);
+    const tuValid = tu !== undefined && tu !== '\uFFFD' ? tu : undefined;
+    const glyphName = glyphNamesByCode[c];
+    const decoded =
+      tuValid ??
+      encTable[c] ??
+      (glyphName !== undefined ? glyphNameToUnicode(glyphName) : undefined);
+    const cp = singleCodepoint(decoded);
+    const hasWidthEntry =
+      hasWidthsTable && c >= first && c - first < widths.length && (widths[c - first] ?? 0) > 0;
+    const isActive =
+      cp !== undefined &&
+      (tuValid !== undefined ||
+        hasWidthEntry ||
+        (!hasWidthsTable && c >= 0x20 && encTable[c] !== undefined));
+    if (!isActive || cp === undefined) continue;
+
+    activeCount += 1;
+    let gid: number | undefined;
+    if (baseName === 'MacRomanEncoding' && cmapMacSym !== undefined) {
+      gid =
+        (glyphName !== undefined ? postNames?.get(glyphName) : undefined) ??
+        cmapMacSym.get(c) ??
+        cmapUni?.get(cp);
+    } else if (!symbolic) {
+      gid =
+        (glyphName !== undefined ? postNames?.get(glyphName) : undefined) ??
+        cmapUni?.get(cp) ??
+        cmapMacSym?.get(c) ??
+        cmapMacSym?.get(0xf000 + c);
+    } else {
+      gid =
+        cmapMacSym?.get(c) ??
+        cmapMacSym?.get(0xf000 + c) ??
+        (glyphName !== undefined ? postNames?.get(glyphName) : undefined) ??
+        cmapUni?.get(cp);
+    }
+    if (gid !== undefined && gid > 0 && gid < numGlyphs) {
+      resolvedCount += 1;
+      if (!mappedCps.has(cp)) {
+        mappedCps.add(cp);
+        mappings.push({ codepoint: cp, gid });
+      }
+    }
+  }
+
+  if (resolvedCount === 0 || (activeCount > 0 && resolvedCount / activeCount < 0.8)) {
+    return undefined;
+  }
+
+  const pairs = mappings.map((m) => [m.codepoint, m.gid] as const);
+  const streamPart = isRef(streamObj ?? null)
+    ? `ref:${(streamObj as { n: number }).n}`
+    : `hash:${fnv1a32(ttfBytes)}`;
+  const dedupKey = `ttf:${streamPart}:${fnv1a32(ttfBytes)}:${buildMappingSignature(pairs, meta.bold, meta.italic)}`;
+  const existing = getEmbeddedRegistry(assets).byKey.get(dedupKey);
+  if (existing !== undefined) return existing;
+
+  const { ascender, descender } = readDescriptorAscentDescent(reader, desc);
+  const repaired = repairNonSymbolicTtfSubset(ttfBytes, mappings, {
+    bold: meta.bold,
+    italic: meta.italic,
+    familyName: meta.logicalFamily,
+    ...(ascender !== undefined ? { ascender } : {}),
+    ...(descender !== undefined ? { descender } : {}),
+  });
+  if (repaired === undefined) return undefined;
+  return registerEmbeddedAsset(assets, dedupKey, repaired, 'font/ttf', meta);
+}
+
+function tryRegisterNonSymbolicCidTtf(
+  reader: PdfReader,
+  cidDict: PdfDict,
+  desc: PdfDict,
+  streamObj: PdfObj | undefined,
+  ttfBytes: Uint8Array,
+  assets: Record<string, AssetEntry>,
+  encName: string | undefined,
+  toUnicode: CMap | undefined,
+  meta: Omit<EmbeddedFontMeta, 'cssFamily' | 'assetId'>,
+): EmbeddedFontMeta | undefined {
+  if (toUnicode === undefined || toUnicode.size === 0) return undefined;
+  if (encName !== undefined && encName !== 'Identity-H' && encName !== 'Identity-V') return undefined;
+  if (ttfBytes.length < 12 || ttfBytes.length > MAX_EMBEDDED_FONT_BYTES) return undefined;
+  const numGlyphs = readTtfNumGlyphs(ttfBytes);
+  if (numGlyphs === undefined || numGlyphs < 1) return undefined;
+
+  const c2gObj = cidDict.m.get('CIDToGIDMap');
+  const c2gName = reader.name(c2gObj);
+  const c2gStream = c2gName === undefined ? reader.stream(c2gObj) : undefined;
+  const c2gBytes = c2gStream !== undefined ? reader.decoded(c2gStream) : undefined;
+  if (c2gName !== undefined && c2gName !== 'Identity') return undefined;
+
+  const gidOfCid = (cid: number): number => {
+    if (c2gBytes === undefined) return cid;
+    const off = cid * 2;
+    if (off + 1 >= c2gBytes.length) return 0;
+    return ((c2gBytes[off]! << 8) | c2gBytes[off + 1]!) >>> 0;
+  };
+
+  const mappings: TtfCodepointMapping[] = [];
+  const mappedCps = new Set<number>();
+  let totalSingleCp = 0;
+  let resolvedCount = 0;
+
+  for (const [, code, text] of toUnicode.entries()) {
+    const cp = singleCodepoint(text);
+    if (cp === undefined) continue;
+    totalSingleCp += 1;
+    const gid = gidOfCid(code);
+    if (gid > 0 && gid < numGlyphs) {
+      resolvedCount += 1;
+      if (!mappedCps.has(cp)) {
+        mappedCps.add(cp);
+        mappings.push({ codepoint: cp, gid });
+      }
+    }
+  }
+
+  if (resolvedCount === 0 || (totalSingleCp > 0 && resolvedCount / totalSingleCp < 0.8)) {
+    return undefined;
+  }
+
+  const pairs = mappings.map((m) => [m.codepoint, m.gid] as const);
+  const streamPart = isRef(streamObj ?? null)
+    ? `ref:${(streamObj as { n: number }).n}`
+    : `hash:${fnv1a32(ttfBytes)}`;
+  const dedupKey = `cidttf:${streamPart}:${fnv1a32(ttfBytes)}:${buildMappingSignature(pairs, meta.bold, meta.italic)}`;
+  const existing = getEmbeddedRegistry(assets).byKey.get(dedupKey);
+  if (existing !== undefined) return existing;
+
+  const { ascender, descender } = readDescriptorAscentDescent(reader, desc);
+  const repaired = repairNonSymbolicTtfSubset(ttfBytes, mappings, {
+    bold: meta.bold,
+    italic: meta.italic,
+    familyName: meta.logicalFamily,
+    ...(ascender !== undefined ? { ascender } : {}),
+    ...(descender !== undefined ? { descender } : {}),
+  });
+  if (repaired === undefined) return undefined;
+  return registerEmbeddedAsset(assets, dedupKey, repaired, 'font/ttf', meta);
+}
+
 // ---------------------------------------------------------------- font construction
 
 const FALLBACK_SPACE: DecodedGlyph = { text: ' ', width: 278, isSpace: true };
@@ -423,7 +1109,7 @@ export function resolveFont(
   const toUnicodeStream = reader.stream(dict.m.get('ToUnicode'));
   const toUnicode = toUnicodeStream !== undefined ? parseToUnicodeCMap(reader.decoded(toUnicodeStream)) : undefined;
 
-  if (subtype === 'Type0') return buildType0(reader, dict, baseFont, toUnicode);
+  if (subtype === 'Type0') return buildType0(reader, dict, baseFont, toUnicode, assets);
 
   const desc = reader.dict(dict.m.get('FontDescriptor'));
   const flags = desc !== undefined ? reader.num(desc.m.get('Flags')) : undefined;
@@ -434,6 +1120,7 @@ export function resolveFont(
   // Simple-font encoding.
   const symbolic = flags !== undefined && (flags & 4) !== 0;
   let table: EncodingTable | undefined;
+  let glyphNames: (string | undefined)[] | undefined;
   const enc = reader.resolve(dict.m.get('Encoding') ?? null);
   let baseName: string | undefined;
   let diffs: PdfObj[] | undefined;
@@ -442,7 +1129,10 @@ export function resolveFont(
     baseName = reader.name(enc.m.get('BaseEncoding'));
     diffs = reader.array(enc.m.get('Differences'));
   }
-  if (baseName !== undefined) table = baseEncoding(baseName);
+  if (baseName !== undefined) {
+    table = baseEncoding(baseName);
+    glyphNames = baseEncodingGlyphNames(baseName);
+  }
   if (table === undefined) {
     const stripped = stripSubsetPrefix(baseFont);
     if (/^ZapfDingbats/i.test(stripped)) {
@@ -454,18 +1144,27 @@ export function resolveFont(
       };
       for (const [k, v] of Object.entries(map)) z[Number(k)] = v;
       table = z;
+      glyphNames = new Array<string | undefined>(256).fill(undefined);
     } else {
       const fixed = /^Symbol/i.test(stripped);
-      table = [...(baseEncoding(subtype === 'TrueType' || symbolic || fixed ? 'WinAnsiEncoding' : 'StandardEncoding') as EncodingTable)];
+      const fallbackName = subtype === 'TrueType' || symbolic || fixed ? 'WinAnsiEncoding' : 'StandardEncoding';
+      table = [...(baseEncoding(fallbackName) as EncodingTable)];
+      glyphNames = baseEncodingGlyphNames(fallbackName) ?? asciiGlyphBase();
     }
-  } else table = [...table];
+  } else {
+    table = [...table];
+    glyphNames = [...(glyphNames ?? asciiGlyphBase())];
+  }
   if (diffs !== undefined) {
     let code = 0;
     for (const d of diffs) {
       const r = reader.resolve(d);
       if (typeof r === 'number') code = Math.trunc(r);
       else if (isName(r)) {
-        if (code >= 0 && code < 256) table[code] = glyphNameToUnicode(r.v);
+        if (code >= 0 && code < 256) {
+          table[code] = glyphNameToUnicode(r.v);
+          glyphNames[code] = r.v;
+        }
         code += 1;
       }
     }
@@ -509,12 +1208,107 @@ export function resolveFont(
   let displayFamily = fam.family;
   let embeddedAssetId: string | undefined;
   let symbolicDecode = false;
-  if (assets !== undefined && isSymbolicEmbeddedTrueType(reader, dict, subtype, toUnicode)) {
-    const reg = registerSymbolicEmbeddedTrueType(reader, dict, assets, style.bold);
-    if (reg !== undefined) {
-      displayFamily = reg.cssFamily;
-      embeddedAssetId = reg.assetId;
-      symbolicDecode = true;
+  let puaOverrides: ReadonlyMap<number, string> | undefined;
+
+  if (assets !== undefined) {
+    const embMetaBase = {
+      baseFont,
+      logicalFamily: fam.family,
+      metrics,
+      bold: style.bold,
+      italic: style.italic,
+    };
+    if (isSymbolicEmbeddedTrueType(reader, dict, subtype, toUnicode)) {
+      const reg = registerSymbolicEmbeddedTrueType(reader, dict, assets, style.bold);
+      if (reg !== undefined) {
+        displayFamily = reg.cssFamily;
+        embeddedAssetId = reg.assetId;
+        symbolicDecode = true;
+      }
+    } else if (desc !== undefined && desc.m.has('FontFile3')) {
+      const ff3Obj = desc.m.get('FontFile3');
+      const ff3 = reader.stream(ff3Obj);
+      if (ff3 !== undefined) {
+        const ff3Sub = reader.name(ff3.dict.m.get('Subtype'));
+        const ff3Bytes = reader.decoded(ff3);
+        if (ff3Sub === 'Type1C') {
+          const res = tryRegisterType1C(
+            reader,
+            desc,
+            ff3Obj,
+            ff3Bytes,
+            assets,
+            encTable,
+            glyphNames,
+            toUnicode,
+            widths,
+            first,
+            widthScale,
+            missing,
+            embMetaBase,
+          );
+          if (res !== undefined) {
+            displayFamily = res.reg.cssFamily;
+            embeddedAssetId = res.reg.assetId;
+            if (res.puaOverrides.size > 0) puaOverrides = res.puaOverrides;
+          }
+        } else if (ff3Sub === 'OpenType') {
+          const res = tryRegisterOpenTypeStream(reader, ff3Obj, ff3Bytes, assets, embMetaBase);
+          if (res !== undefined) {
+            displayFamily = res.cssFamily;
+            embeddedAssetId = res.assetId;
+          } else {
+            const parsed = parseSfntTables(ff3Bytes);
+            const cff = parsed?.tables.find((t) => t.tag === TAG('CFF '))?.data;
+            if (cff !== undefined) {
+              const cffRes = tryRegisterType1C(
+                reader,
+                desc,
+                ff3Obj,
+                cff,
+                assets,
+                encTable,
+                glyphNames,
+                toUnicode,
+                widths,
+                first,
+                widthScale,
+                missing,
+                embMetaBase,
+              );
+              if (cffRes !== undefined) {
+                displayFamily = cffRes.reg.cssFamily;
+                embeddedAssetId = cffRes.reg.assetId;
+                if (cffRes.puaOverrides.size > 0) puaOverrides = cffRes.puaOverrides;
+              }
+            }
+          }
+        }
+      }
+    } else if (subtype === 'TrueType' && desc !== undefined && desc.m.has('FontFile2')) {
+      const ff2Obj = desc.m.get('FontFile2');
+      const ff2 = reader.stream(ff2Obj);
+      if (ff2 !== undefined) {
+        const res = tryRegisterNonSymbolicSimpleTtf(
+          reader,
+          desc,
+          ff2Obj,
+          reader.decoded(ff2),
+          assets,
+          baseName,
+          symbolic,
+          encTable,
+          glyphNames,
+          toUnicode,
+          widths,
+          first,
+          embMetaBase,
+        );
+        if (res !== undefined) {
+          displayFamily = res.cssFamily;
+          embeddedAssetId = res.assetId;
+        }
+      }
     }
   }
 
@@ -532,9 +1326,13 @@ export function resolveFont(
     decode(bytes) {
       const out: DecodedGlyph[] = [];
       for (const code of bytes) {
+        const tu = toUnicode?.lookup(code, 1);
         const mapped = symbolicDecode
           ? decodeSymbolicByte(code)
-          : toUnicode?.lookup(code, 1) ?? encTable[code] ?? (code >= 0x20 ? String.fromCharCode(code) : '');
+          : puaOverrides?.get(code) ??
+            ((tu !== undefined && tu !== '\uFFFD' ? tu : undefined) ??
+              encTable[code] ??
+              (code >= 0x20 ? String.fromCharCode(code) : ''));
         let w: number | undefined;
         if (widths !== undefined && code >= first && code - first < widths.length) w = (widths[code - first] as number) * widthScale;
         if (w === undefined || (w === 0 && missing > 0)) w = missing > 0 ? missing : builtinWidth(metrics, mapped);
@@ -545,9 +1343,16 @@ export function resolveFont(
   };
 }
 
-function buildType0(reader: PdfReader, dict: PdfDict, baseFont: string, toUnicode: CMap | undefined): PdfFont {
+function buildType0(
+  reader: PdfReader,
+  dict: PdfDict,
+  baseFont: string,
+  toUnicode: CMap | undefined,
+  assets?: Record<string, AssetEntry>,
+): PdfFont {
   const descendants = reader.array(dict.m.get('DescendantFonts'));
   const cid = reader.dict(descendants?.[0]);
+  const cidSubtype = cid !== undefined ? reader.name(cid.m.get('Subtype')) : undefined;
   const desc = reader.dict(cid?.m.get('FontDescriptor'));
   const flags = desc !== undefined ? reader.num(desc.m.get('Flags')) : undefined;
   const fam = mapFamily(baseFont, flags);
@@ -574,19 +1379,106 @@ function buildType0(reader: PdfReader, dict: PdfDict, baseFont: string, toUnicod
   }
   const encName = reader.name(dict.m.get('Encoding'));
   const vertical = encName !== undefined && /-V$/.test(encName);
+
+  let displayFamily = fam.family;
+  let embeddedAssetId: string | undefined;
+  if (assets !== undefined && desc !== undefined) {
+    const embMetaBase = {
+      baseFont,
+      logicalFamily: fam.family,
+      metrics: fam.metrics,
+      bold: style.bold,
+      italic: style.italic,
+    };
+    if (desc.m.has('FontFile3')) {
+      const ff3Obj = desc.m.get('FontFile3');
+      const ff3 = reader.stream(ff3Obj);
+      if (ff3 !== undefined) {
+        const ff3Sub = reader.name(ff3.dict.m.get('Subtype'));
+        const ff3Bytes = reader.decoded(ff3);
+        if (ff3Sub === 'CIDFontType0C' || (ff3Sub === 'Type1C' && cidSubtype === 'CIDFontType0')) {
+          const res = tryRegisterCidFontType0C(
+            reader,
+            desc,
+            ff3Obj,
+            ff3Bytes,
+            assets,
+            encName,
+            toUnicode,
+            wmap,
+            dw,
+            embMetaBase,
+          );
+          if (res !== undefined) {
+            displayFamily = res.cssFamily;
+            embeddedAssetId = res.assetId;
+          }
+        } else if (ff3Sub === 'OpenType') {
+          const res = tryRegisterOpenTypeStream(reader, ff3Obj, ff3Bytes, assets, embMetaBase);
+          if (res !== undefined) {
+            displayFamily = res.cssFamily;
+            embeddedAssetId = res.assetId;
+          } else {
+            const parsed = parseSfntTables(ff3Bytes);
+            const cff = parsed?.tables.find((t) => t.tag === TAG('CFF '))?.data;
+            if (cff !== undefined) {
+              const cffRes = tryRegisterCidFontType0C(
+                reader,
+                desc,
+                ff3Obj,
+                cff,
+                assets,
+                encName,
+                toUnicode,
+                wmap,
+                dw,
+                embMetaBase,
+              );
+              if (cffRes !== undefined) {
+                displayFamily = cffRes.cssFamily;
+                embeddedAssetId = cffRes.assetId;
+              }
+            }
+          }
+        }
+      }
+    } else if (cid !== undefined && cidSubtype === 'CIDFontType2' && desc.m.has('FontFile2')) {
+      const ff2Obj = desc.m.get('FontFile2');
+      const ff2 = reader.stream(ff2Obj);
+      if (ff2 !== undefined) {
+        const res = tryRegisterNonSymbolicCidTtf(
+          reader,
+          cid,
+          desc,
+          ff2Obj,
+          reader.decoded(ff2),
+          assets,
+          encName,
+          toUnicode,
+          embMetaBase,
+        );
+        if (res !== undefined) {
+          displayFamily = res.cssFamily;
+          embeddedAssetId = res.assetId;
+        }
+      }
+    }
+  }
+
   return {
     subtype: 'Type0',
     baseFont,
-    family: fam.family,
+    family: displayFamily,
     bold: style.bold,
     italic: style.italic,
-    embedded,
+    embedded: embedded || embeddedAssetId !== undefined,
     vertical,
     metrics: fam.metrics,
     spaceWidth: ((): number => {
       const sp = wmap.get(32);
       return sp !== undefined && sp > 0 ? Math.round(sp) : fam.metrics === 'mono' ? 600 : fam.metrics === 'serif' ? 250 : 278;
     })(),
+    ...(embeddedAssetId !== undefined ? { embeddedAssetId } : {}),
     decode(bytes) {
       const out: DecodedGlyph[] = [];
       const ranges = toUnicode?.spaceRanges ?? [];

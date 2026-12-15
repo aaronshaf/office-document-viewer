@@ -13,10 +13,14 @@ const MAX_TEXT: usize = 4096;
 const LIM: f32 = 1.0e7;
 
 fn u16at(d: &[u8], o: usize) -> Option<u16> {
-    Some(u16::from_le_bytes(<[u8; 2]>::try_from(d.get(o..o.checked_add(2)?)?).ok()?))
+    Some(u16::from_le_bytes(
+        <[u8; 2]>::try_from(d.get(o..o.checked_add(2)?)?).ok()?,
+    ))
 }
 fn u32at(d: &[u8], o: usize) -> Option<u32> {
-    Some(u32::from_le_bytes(<[u8; 4]>::try_from(d.get(o..o.checked_add(4)?)?).ok()?))
+    Some(u32::from_le_bytes(
+        <[u8; 4]>::try_from(d.get(o..o.checked_add(4)?)?).ok()?,
+    ))
 }
 fn f32at(d: &[u8], o: usize) -> Option<f32> {
     u32at(d, o).map(f32::from_bits)
@@ -72,8 +76,14 @@ fn mul(a: &Xf, b: &Xf) -> Xf {
 
 enum Obj {
     Brush(u32),
-    Pen { width: f32, color: u32 },
-    Path { pts: Vec<(f32, f32)>, types: Vec<u8> },
+    Pen {
+        width: f32,
+        color: u32,
+    },
+    Path {
+        pts: Vec<(f32, f32)>,
+        types: Vec<u8>,
+    },
     Font(f32),
 }
 
@@ -249,7 +259,16 @@ impl St {
         let flags = u32at(d, 8)?;
         let width = fin(f32at(d, 16)?);
         let mut o = 20usize;
-        for (bit, size) in [(0x1, 24), (0x2, 4), (0x4, 4), (0x8, 4), (0x10, 4), (0x20, 4), (0x40, 4), (0x80, 4)] {
+        for (bit, size) in [
+            (0x1, 24),
+            (0x2, 4),
+            (0x4, 4),
+            (0x8, 4),
+            (0x10, 4),
+            (0x20, 4),
+            (0x40, 4),
+            (0x80, 4),
+        ] {
             if flags & bit != 0 {
                 o += size;
             }
@@ -263,7 +282,11 @@ impl St {
         if flags & 0x400 != 0 {
             o += 4 + 4 * u32at(d, o)?.min(1024) as usize;
         }
-        let color = if flags & 0x1800 == 0 { Self::brush(d.get(o..)?)? } else { 0xFF00_0000 };
+        let color = if flags & 0x1800 == 0 {
+            Self::brush(d.get(o..)?)?
+        } else {
+            0xFF00_0000
+        };
         Some(Obj::Pen { width, color })
     }
 
@@ -302,7 +325,11 @@ impl St {
             0x402B => self.xf = IDENT,
             0x402C => {
                 let m = Self::mat(d)?;
-                let r = if flags & 0x2000 != 0 { mul(&self.xf, &m) } else { mul(&m, &self.xf) };
+                let r = if flags & 0x2000 != 0 {
+                    mul(&self.xf, &m)
+                } else {
+                    mul(&m, &self.xf)
+                };
                 self.set_xf(r);
             }
             0x400A => {
@@ -325,12 +352,20 @@ impl St {
             0x400E | 0x400F => {
                 let fill = typ == 0x400E;
                 let (r, c) = if fill {
-                    (rect(d, 4, comp)?, Some(self.brush_color(flags, u32at(d, 0)?)?))
+                    (
+                        rect(d, 4, comp)?,
+                        Some(self.brush_color(flags, u32at(d, 0)?)?),
+                    )
                 } else {
                     (rect(d, 0, comp)?, None)
                 };
                 self.tag("ellipse");
-                for (k, v) in [("cx", r[0] + r[2] / 2.0), ("cy", r[1] + r[3] / 2.0), ("rx", r[2].abs() / 2.0), ("ry", r[3].abs() / 2.0)] {
+                for (k, v) in [
+                    ("cx", r[0] + r[2] / 2.0),
+                    ("cy", r[1] + r[3] / 2.0),
+                    ("rx", r[2].abs() / 2.0),
+                    ("ry", r[3].abs() / 2.0),
+                ] {
                     let _ = write!(self.out, " {k}=\"");
                     num(&mut self.out, v);
                     self.out.push('"');
@@ -344,7 +379,11 @@ impl St {
             0x400C | 0x400D => {
                 let fill = typ == 0x400C;
                 let (c, n, o) = if fill {
-                    (Some(self.brush_color(flags, u32at(d, 0)?)?), u32at(d, 4)?, 8)
+                    (
+                        Some(self.brush_color(flags, u32at(d, 0)?)?),
+                        u32at(d, 4)?,
+                        8,
+                    )
                 } else {
                     (None, u32at(d, 0)?, 4)
                 };
@@ -396,7 +435,12 @@ impl St {
 
     fn rect_el(&mut self, r: [f32; 4], style: impl FnOnce(&mut Self)) {
         self.tag("rect");
-        for (k, v) in [("x", r[0]), ("y", r[1]), ("width", r[2].abs()), ("height", r[3].abs())] {
+        for (k, v) in [
+            ("x", r[0]),
+            ("y", r[1]),
+            ("width", r[2].abs()),
+            ("height", r[3].abs()),
+        ] {
             let _ = write!(self.out, " {k}=\"");
             num(&mut self.out, v);
             self.out.push('"');
@@ -449,8 +493,16 @@ pub fn decode_to_svg(d: &[u8]) -> Result<Vec<u8>, MediaError> {
         return Err(MediaError::Invalid);
     }
     let i32at = |o: usize| u32at(d, o).map(|v| v as i32 as f32);
-    let (mut vx, mut vy, mut vw, mut vh) = (i32at(8).ok_or(MediaError::Invalid)?, i32at(12).ok_or(MediaError::Invalid)?, 0.0, 0.0);
-    let (r, b) = (i32at(16).ok_or(MediaError::Invalid)?, i32at(20).ok_or(MediaError::Invalid)?);
+    let (mut vx, mut vy, mut vw, mut vh) = (
+        i32at(8).ok_or(MediaError::Invalid)?,
+        i32at(12).ok_or(MediaError::Invalid)?,
+        0.0,
+        0.0,
+    );
+    let (r, b) = (
+        i32at(16).ok_or(MediaError::Invalid)?,
+        i32at(20).ok_or(MediaError::Invalid)?,
+    );
     vw += r - vx;
     vh += b - vy;
     if vw <= 0.0 || vh <= 0.0 {
@@ -460,7 +512,12 @@ pub fn decode_to_svg(d: &[u8]) -> Result<Vec<u8>, MediaError> {
     if vw <= 0.0 || vh <= 0.0 || vw > LIM || vh > LIM {
         (vx, vy, vw, vh) = (0.0, 0.0, 100.0, 100.0);
     }
-    let mut st = St { objs: (0..256).map(|_| None).collect(), xf: IDENT, out: String::new(), seen: false };
+    let mut st = St {
+        objs: (0..256).map(|_| None).collect(),
+        xf: IDENT,
+        out: String::new(),
+        seen: false,
+    };
     let mut count = 0usize;
     let mut p = 0usize;
     while let (Some(rt), Some(rs)) = (u32at(d, p), u32at(d, p + 4)) {
@@ -473,7 +530,14 @@ pub fn decode_to_svg(d: &[u8]) -> Result<Vec<u8>, MediaError> {
             let end = (p + 12 + dsz).min(p + rs);
             let mut q = p + 16;
             while q + 12 <= end {
-                let (Some(ty), Some(fl), Some(sz), Some(ds)) = (u16at(d, q), u16at(d, q + 2), u32at(d, q + 4), u32at(d, q + 8)) else { break };
+                let (Some(ty), Some(fl), Some(sz), Some(ds)) = (
+                    u16at(d, q),
+                    u16at(d, q + 2),
+                    u32at(d, q + 4),
+                    u32at(d, q + 8),
+                ) else {
+                    break;
+                };
                 let sz = sz as usize;
                 if sz < 12 || q + sz > end {
                     break;

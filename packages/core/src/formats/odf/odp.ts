@@ -31,6 +31,7 @@ import {
   type ShowMode,
 } from '../ooxml/presentationShows.js';
 import { ODF_NS } from './ns.js';
+import { extractOdfEmbeddedFonts, mergeFontDescriptors } from './fonts.js';
 import {
   collectText,
   createOdfContext,
@@ -155,6 +156,10 @@ export function parseOdpArchive(archive: Archive, options: ParseOptions = {}): P
   const masters = stylesRoot === undefined ? new Map<string, MasterInfo>() : collectMasters(stylesRoot);
 
   const ctx = createOdfContext(archive, sheet, diag);
+  const embeddedFonts =
+    options.extractEmbeddedFonts === false
+      ? []
+      : extractOdfEmbeddedFonts(archive, [stylesRoot, contentRoot], ctx.assets, diag);
 
   // ---- slide size -----------------------------------------------------------
   const pages = childElements(presentation, ODF_NS.draw, 'page');
@@ -213,7 +218,7 @@ export function parseOdpArchive(archive: Archive, options: ParseOptions = {}): P
     kind: 'presentation',
     format: 'odp',
     metadata,
-    fonts: sheet.fonts,
+    fonts: mergeFontDescriptors(sheet.fonts, embeddedFonts),
     detectedScripts: detector.result(),
     assets: ctx.assets,
     diagnostics: [],

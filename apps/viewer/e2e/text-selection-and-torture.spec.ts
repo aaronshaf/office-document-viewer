@@ -208,23 +208,19 @@ test.describe('text selection', () => {
 
     await expectNoSeriousAxeViolations(page, 'english-en.docx with margin selection pill');
 
-    // Reacting with an emoji highlights the text and places a quiet reaction chip in the margin.
+    // Reacting with an emoji highlights the text and places a right-margin reaction pill immediately.
     await marginPill.getByTestId('margin-add-reaction').click();
     await marginPill.getByRole('button', { name: 'React with 😄' }).click();
     await expect(marginPill).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber'))).toBe(true);
-    const chip = page.getByTestId('margin-reaction-chip');
-    await expect(chip).toBeVisible();
-    await expect(chip).toContainText('😄');
-    await expect(chip).toContainText('1');
+    const pill = page.getByTestId('margin-reaction-pill');
+    await expect(pill).toBeVisible();
+    await expect(pill).toContainText('😄');
+    await expect(pill).toContainText('1');
 
-    // Clicking the margin reaction chip opens the highlight card cleanly.
-    await chip.click();
-    const popover = page.getByTestId('annotation-popover');
-    await expect(popover).toBeVisible();
-    await expect(popover).toContainText('😄');
-    await popover.getByRole('button', { name: 'Delete highlight' }).click();
-    await expect(chip).toHaveCount(0);
+    // Clicking a reaction-only margin pill toggles/removes the reaction cleanly.
+    await pill.click();
+    await expect(pill).toHaveCount(0);
   });
 
   test('test1.docx — selection stays accurate at 125% zoom', async ({ page }) => {

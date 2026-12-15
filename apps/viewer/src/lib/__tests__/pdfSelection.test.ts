@@ -91,6 +91,45 @@ describe('assembleIntelligentPdfText', () => {
     expect(out.rawLinesText).toBe('Name\tValue\nwrapped in-\ndeed\n\nOther');
   });
 
+  it('builds cleanHtml with escaped emphasis and strong runs', () => {
+    const out = assembleIntelligentPdfText([
+      frag('The ', { line: 0, italic: true }),
+      frag('Title', { line: 0, italic: true }),
+      frag(' in ', { line: 0 }),
+      frag('Bold', { line: 0, bold: true }),
+    ]);
+    expect(out.cleanHtml).toContain('<em>The Title</em>');
+    expect(out.cleanHtml).toContain('<strong>Bold</strong>');
+    expect(out.cleanHtml).not.toContain('class=');
+    expect(out.cleanHtml).not.toContain('&lt;script');
+  });
+
+  it('normalizes ligatures and joins CJK wrapped lines without a space', () => {
+    const lig = assembleIntelligentPdfText([frag('ﬁlename', { line: 0 })]);
+    expect(lig.cleanText).toBe('filename');
+    const cjk = assembleIntelligentPdfText([
+      frag('中文', { line: 0, para: 0 }),
+      frag('继续', { line: 1, para: 0 }),
+    ]);
+    expect(cjk.cleanText).toBe('中文继续');
+  });
+
+  it('continues paragraphs across page breaks when the next line continues mid-sentence', () => {
+    const out = assembleIntelligentPdfText([
+      frag('This sentence continues to the next page without ending', { line: 0, para: 0, page: 1 }),
+      frag('lower starts here.', { line: 0, para: 0, page: 2 }),
+    ]);
+    expect(out.cleanText).toBe(
+      'This sentence continues to the next page without ending lower starts here.',
+    );
+    expect(out.paragraphCount).toBe(1);
+    const broke = assembleIntelligentPdfText([
+      frag('End of page one.', { line: 0, para: 0, page: 1 }),
+      frag('Fresh paragraph.', { line: 0, para: 1, page: 2 }),
+    ]);
+    expect(broke.paragraphCount).toBe(2);
+  });
+
   it('formats quotes with single page, contiguous range and gaps; strips .pdf', () => {
     const q1 = assembleIntelligentPdfText([frag('Quoted words', { page: 3 })], 'RFC 9457.pdf');
     expect(q1.quotedText).toBe('“Quoted words” (RFC 9457, p. 3)');

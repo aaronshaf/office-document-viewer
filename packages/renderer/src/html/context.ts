@@ -32,6 +32,7 @@ export interface RenderHtmlResult {
 }
 
 export interface RenderContext {
+  readonly mode: RenderMode;
   readonly assetUrls: ReadonlyMap<string, string>;
   readonly assets: Readonly<Record<string, AssetEntry>>;
   readonly fonts: readonly FontDescriptor[];
@@ -77,6 +78,7 @@ export function createContext(
 ): RenderContext {
   const revisionMode: RevisionViewMode = options.revisionMode ?? (options.showMarkup ? 'all-markup' : 'final');
   return {
+    mode: options.mode ?? 'reflow',
     assetUrls: options.assetUrls ?? new Map(),
     assets: doc.assets,
     fonts: options.fonts ?? doc.fonts,

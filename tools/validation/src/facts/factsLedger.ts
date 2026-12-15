@@ -932,6 +932,28 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
     implementationStatus: 'implemented',
     notes: 'Fixed-width w:tblW tables emit data-fixed-width="true" in tables.ts with max-width: none in paginated/page-sheet CSS.',
   },
+  // --- office-format-facts #64–#65: PDF RTL extraction precedence, AGL .suffix fallback & Ita/Serif quirks ---
+  'pdf.layout.rtlExtractionPrecedenceAndMirroring': {
+    ownerFiles: ['packages/pdf-a11y/src/scripts.ts', `${CORE}/formats/pdf/contentStream.ts`, ...PDF_OWNERS],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/pdf-archival-and-forms.json`, T_CONFORMANCE, 'packages/pdf-a11y/tests/layout-structure.test.ts'],
+    implementationStatus: 'partial',
+    notes: 'ActualText precedence (contentStream.ts) and visual-order RTL reversal with LTR-run preservation and bracket mirroring (pdf-a11y normalizeVisualRtlSpan) verified by 3 Lean rtl-* vectors; /ReversedChars marked-content reversal (§14.8.2.3.3) is not parsed by ODV core.',
+  },
+  'pdf.font.aglSuffixFallbackOnUfffd': {
+    ownerFiles: [`${CORE}/formats/pdf/fonts.ts`, ...PDF_OWNERS],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/pdf-fonts-security.json`, T_CONFORMANCE, 'packages/core/tests/pdf.test.ts'],
+    implementationStatus: 'implemented',
+    notes: 'fonts.ts glyphNameToUnicode strips the .suffix before AGL resolution and decode() falls back from a U+FFFD /ToUnicode entry to /Differences; verified by 3 Lean agl-*/tounicode-fffd vectors and the pdf.test.ts InDesign <FFFD> case.',
+  },
+  'pdf.producer.itaSuffixAndOmittedSerifFlag': {
+    ownerFiles: [`${CORE}/formats/pdf/fonts.ts`, ...PDF_OWNERS],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/pdf.test.ts'],
+    implementationStatus: 'implemented',
+    notes: 'fonts.ts family normalisation recognises trailing Ita/Italic suffixes (InDesign MiloSerifOT-TextIta) and classic serif family names without /Flags bit 2 (Book Antiqua, Garamond); covered by the -Ita italic detection test in pdf.test.ts.',
+  },
 };
 
 // ---------------------------------------------------------------------------

@@ -5,6 +5,7 @@ import {
   renderPdfDocumentToHtml,
   resolveSentinelPlacement,
 } from '../src/index.js';
+import { inferSpanColumns } from '../src/pdfSelectionStability.js';
 
 function span(
   text: string,
@@ -138,6 +139,43 @@ describe('PDF reading order & multi-line selection stability', () => {
     expect(resolveSentinelPlacement(boxes, 305, 155, 1, true)).toEqual({
       target: right2,
       position: 'before',
+    });
+  });
+
+  it('infers columns from reading-order jumps when data-pdf-col is 0 and never yanks into column 2 on upward whitespace drag', () => {
+    const makeEl = (id: string) => ({ id }) as unknown as HTMLElement;
+    const speedups = makeEl('speedups');
+    const follows = makeEl('follows');
+    const col1Bottom = makeEl('col1Bottom');
+    const col2Top = makeEl('col2Top');
+    const col2AtGap = makeEl('col2AtGap');
+
+    // Simulates TraceMonkey page 2 where page.spanOrder emitted data-pdf-col="0" on all spans:
+    // Column 1 (x=54..285), then upward Y-jump to Column 2 (x=315..540).
+    const rawBoxes = [
+      { el: speedups, col: 0, left: 67, right: 185, top: 615, bottom: 625 },
+      { el: follows, col: 0, left: 66, right: 285, top: 634, bottom: 644 },
+      { el: col1Bottom, col: 0, left: 54, right: 285, top: 710, bottom: 720 },
+      { el: col2Top, col: 0, left: 315, right: 540, top: 550, bottom: 560 },
+      // Column 2 line sits right at the vertical paragraph gap above "follows" (y=626..636)
+      { el: col2AtGap, col: 0, left: 315, right: 540, top: 626, bottom: 636 },
+    ];
+
+    const boxes = inferSpanColumns(rawBoxes);
+    expect(boxes.map((b) => b.col)).toEqual([0, 0, 0, 1, 1]);
+
+    // Dragging upward from col 0 into empty whitespace right above "follows" (x=240, y=629):
+    // must stay anchored to col 0 (before "follows"), NEVER yanking into col2AtGap!
+    expect(resolveSentinelPlacement(boxes, 240, 629, 0, false)).toEqual({
+      target: follows,
+      position: 'before',
+    });
+
+    // Moving slightly higher to the empty whitespace right of short line "speedups" (x=240, y=620):
+    // must stay after "speedups" in col 0, NEVER grabbing col 2!
+    expect(resolveSentinelPlacement(boxes, 240, 620, 0, false)).toEqual({
+      target: speedups,
+      position: 'after',
     });
   });
 });

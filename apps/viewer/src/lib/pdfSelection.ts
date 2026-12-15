@@ -18,11 +18,18 @@ export interface PdfSpanFragment {
   readonly y: number;
   readonly w: number;
   readonly fs: number;
+  readonly bold?: boolean;
+  readonly italic?: boolean;
+  readonly superscript?: boolean;
+  readonly pageH?: number;
+  readonly artifact?: boolean;
 }
 
 export interface IntelligentPdfSelection {
   /** Reflowed prose: wrapped lines joined, hyphenated words repaired, paragraphs separated by a blank line. */
   readonly cleanText: string;
+  /** Theme-neutral semantic HTML (`<p>`, `<em>`, `<strong>`) for clipboard HTML. */
+  readonly cleanHtml: string;
   /** Visual lines preserved (`\n`), wide same-line gaps as tabs, blocks separated by a blank line. */
   readonly rawLinesText: string;
   /** `“clean text” (Title, p. 3)` */
@@ -33,9 +40,23 @@ export interface IntelligentPdfSelection {
 }
 
 const SPAN_SELECTOR = '.odv-pdf-span';
-const LOWER_THEN_HYPHEN_END = /[a-z][-\u00AD\u2010]$/;
-const STARTS_LOWER = /^[a-z]/;
+const LOWER_THEN_HYPHEN_END = /[a-z][-\u00AD\u2010]$/i;
+const STARTS_LOWER = /^\p{Ll}/u;
 const ENDS_PUNCT = /[.,;:!?)\]]$/;
+const ENDS_SENTENCE = /[.!?:"""')\]]\s*$/u;
+const ENDS_CJK =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]\s*$/u;
+const STARTS_CJK = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const LONE_PAGE_NUM = /^\d{1,4}$/;
+const LONE_ROMAN_PAGE = /^[ivxlcdm]{1,6}$/i;
+
+const LIGATURE_MAP: Readonly<Record<string, string>> = {
+  ﬁ: 'fi',
+  ﬂ: 'fl',
+  ﬀ: 'ff',
+  ﬃ: 'ffi',
+  ﬄ: 'ffl',
+};
 const STARTS_ALNUM = /^[\p{L}\p{N}]/u;
 const WORD_END = /[A-Za-z0-9]$/;
 const WORD_START = /^[A-Za-z0-9]/;
@@ -72,25 +93,114 @@ function separatorBetween(prev: PdfSpanFragment, next: PdfSpanFragment, raw: boo
   return '';
 }
 
+interface PdfTextRun {
+  readonly text: string;
+  readonly bold?: boolean;
+  readonly italic?: boolean;
+}
+
 interface AssembledLine {
   readonly page: number;
   readonly col: number;
   readonly para: number;
   readonly clean: string;
   readonly raw: string;
+  readonly runs: readonly PdfTextRun[];
+  readonly y: number;
+  readonly pageH: number;
+  readonly artifact: boolean;
+}
+
+function normalizePdfPlainText(text: string): string {
+  let out = text;
+  for (const [lig, repl] of Object.entries(LIGATURE_MAP)) {
+    out = out.split(lig).join(repl);
+  }
+  return out.replace(/\u00AD/g, '').replace(/\u200B/g, '').replace(/\uFEFF/g, '').replace(/\u00A0/g, ' ');
+}
+
+function escapePdfHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderPdfRun(run: PdfTextRun): string {
+  let html = escapePdfHtml(run.text);
+  if (run.italic === true) {
+    html = `<em>${html}</em>`;
+  }
+  if (run.bold === true) {
+    html = `<strong>${html}</strong>`;
+  }
+  return html;
+}
+
+function isMarginalLine(line: AssembledLine, multiPage: boolean): boolean {
+  if (!multiPage) {
+    return false;
+  }
+  if (line.artifact) {
+    return true;
+  }
+  const trimmed = line.clean.trim();
+  if (LONE_PAGE_NUM.test(trimmed) || LONE_ROMAN_PAGE.test(trimmed)) {
+    return true;
+  }
+  if (line.pageH > 0 && (line.y < 0.09 * line.pageH || line.y > 0.91 * line.pageH)) {
+    return true;
+  }
+  return false;
+}
+
+function runFromFragment(fragment: PdfSpanFragment, text: string): PdfTextRun {
+  return {
+    text,
+    ...(fragment.bold === true ? { bold: true as const } : {}),
+    ...(fragment.italic === true ? { italic: true as const } : {}),
+  };
+}
+
+function mergeRuns(runs: PdfTextRun[], fragment: PdfSpanFragment, gap: string): PdfTextRun[] {
+  const next = runFromFragment(fragment, fragment.text);
+  if (runs.length === 0) {
+    return [{ ...next, text: gap + next.text }];
+  }
+  const last = runs[runs.length - 1];
+  if (
+    last !== undefined &&
+    last.bold === next.bold &&
+    last.italic === next.italic &&
+    gap === ''
+  ) {
+    return [...runs.slice(0, -1), { ...last, text: last.text + next.text }];
+  }
+  return [...runs, { ...next, text: gap + next.text }];
 }
 
 function assembleLines(fragments: readonly PdfSpanFragment[]): AssembledLine[] {
   const lines: AssembledLine[] = [];
-  let current: { head: PdfSpanFragment; last: PdfSpanFragment; clean: string; raw: string } | null = null;
+  let current: {
+    head: PdfSpanFragment;
+    last: PdfSpanFragment;
+    clean: string;
+    raw: string;
+    runs: PdfTextRun[];
+  } | null = null;
   const flush = () => {
     if (current !== null) {
       lines.push({
         page: current.head.page,
         col: current.head.col,
         para: current.head.para,
-        clean: current.clean.replace(/[ \t]+/g, ' ').trim(),
+        clean: normalizePdfPlainText(current.clean.replace(/[ \t]+/g, ' ').trim()),
         raw: current.raw.replace(/[ ]+$/g, '').replace(/^[ ]+/, ''),
+        runs: current.runs.map((run) => ({ ...run, text: normalizePdfPlainText(run.text) })),
+        y: current.head.y,
+        pageH: current.head.pageH ?? 0,
+        artifact: current.head.artifact === true,
       });
     }
     current = null;
@@ -105,12 +215,21 @@ function assembleLines(fragments: readonly PdfSpanFragment[]): AssembledLine[] {
       current.last.col === fragment.col &&
       current.last.line === fragment.line
     ) {
-      current.clean += separatorBetween(current.last, fragment, false) + fragment.text;
-      current.raw += separatorBetween(current.last, fragment, true) + fragment.text;
+      const gapClean = separatorBetween(current.last, fragment, false);
+      const gapRaw = separatorBetween(current.last, fragment, true);
+      current.clean += gapClean + fragment.text;
+      current.raw += gapRaw + fragment.text;
+      current.runs = mergeRuns(current.runs, fragment, gapClean);
       current.last = fragment;
     } else {
       flush();
-      current = { head: fragment, last: fragment, clean: fragment.text, raw: fragment.text };
+      current = {
+        head: fragment,
+        last: fragment,
+        clean: fragment.text,
+        raw: fragment.text,
+        runs: [runFromFragment(fragment, fragment.text)],
+      };
     }
   }
   flush();
@@ -119,6 +238,78 @@ function assembleLines(fragments: readonly PdfSpanFragment[]): AssembledLine[] {
 
 function sameParagraph(a: AssembledLine, b: AssembledLine): boolean {
   return a.page === b.page && a.col === b.col && a.para === b.para;
+}
+
+function crossPageContinuation(previous: AssembledLine, line: AssembledLine): boolean {
+  return (
+    previous.page + 1 === line.page &&
+    !ENDS_SENTENCE.test(previous.clean) &&
+    (STARTS_LOWER.test(line.clean) || STARTS_CJK.test(line.clean))
+  );
+}
+
+function joinCleanLines(tail: string, head: string): { readonly text: string; readonly dehyphenated: boolean } {
+  if (LOWER_THEN_HYPHEN_END.test(tail) && STARTS_LOWER.test(head) && !endsWithCompoundPrefix(tail)) {
+    return { text: tail.slice(0, -1) + head, dehyphenated: true };
+  }
+  if (tail.endsWith('\u00AD')) {
+    return {
+      text: `${tail.slice(0, -1)}${STARTS_LOWER.test(head) ? '' : ' '}${head}`,
+      dehyphenated: false,
+    };
+  }
+  if (/[A-Za-z0-9]-$/.test(tail) && /^[A-Za-z0-9]/.test(head)) {
+    return { text: tail + head, dehyphenated: false };
+  }
+  if (ENDS_CJK.test(tail) && STARTS_CJK.test(head)) {
+    return { text: tail + head, dehyphenated: false };
+  }
+  return { text: `${tail} ${head}`, dehyphenated: false };
+}
+
+function joinLineRuns(
+  prevRuns: readonly PdfTextRun[],
+  nextRuns: readonly PdfTextRun[],
+  joinText: { readonly text: string; readonly dehyphenated: boolean },
+  tail: string,
+  head: string,
+): PdfTextRun[] {
+  if (joinText.dehyphenated && prevRuns.length > 0 && nextRuns.length > 0) {
+    const pr = [...prevRuns];
+    const last = pr[pr.length - 1];
+    const nr = [...nextRuns];
+    const first = nr[0];
+    if (last !== undefined && first !== undefined) {
+      pr[pr.length - 1] = { ...last, text: last.text.replace(/[-\u00AD\u2010]$/u, '') + first.text };
+      nr.shift();
+      return [...pr, ...nr];
+    }
+  }
+  const spacer =
+    joinText.text.length === tail.length + head.length && joinText.text.startsWith(tail)
+      ? joinText.text.slice(tail.length, joinText.text.length - head.length)
+      : ' ';
+  if (spacer === '' && prevRuns.length > 0 && nextRuns.length > 0) {
+    const pr = [...prevRuns];
+    const last = pr[pr.length - 1];
+    const nr = [...nextRuns];
+    const first = nr[0];
+    if (
+      last !== undefined &&
+      first !== undefined &&
+      last.bold === first.bold &&
+      last.italic === first.italic
+    ) {
+      pr[pr.length - 1] = { ...last, text: last.text + first.text };
+      nr.shift();
+      return [...pr, ...nr];
+    }
+  }
+  return [...prevRuns, { text: spacer }, ...nextRuns];
+}
+
+function runsToHtml(runs: readonly PdfTextRun[]): string {
+  return runs.map(renderPdfRun).join('');
 }
 
 /** Whether a trailing hyphen is a compound-word hyphen (`self-`) rather than a wrap artefact. */
@@ -160,47 +351,69 @@ export function assembleIntelligentPdfText(
   fragments: readonly PdfSpanFragment[],
   docTitle?: string,
 ): IntelligentPdfSelection {
-  const lines = assembleLines(fragments);
+  let lines = assembleLines(fragments);
+  const pageNumbers = [...new Set(lines.map((line) => line.page))].sort((a, b) => a - b);
+  const multiPage = pageNumbers.length >= 2;
+  lines = lines.filter((line) => !isMarginalLine(line, multiPage));
+
   let clean = '';
   let raw = '';
   let dehyphenated = 0;
   let paragraphs = 0;
   let previous: AssembledLine | null = null;
+  let paragraphRuns: PdfTextRun[] = [];
+  const htmlParagraphs: string[] = [];
+
+  const flushHtmlParagraph = () => {
+    if (paragraphRuns.length > 0) {
+      htmlParagraphs.push(`<p>${runsToHtml(paragraphRuns)}</p>`);
+      paragraphRuns = [];
+    }
+  };
+
   for (const line of lines) {
     if (previous === null) {
       clean = line.clean;
       raw = line.raw;
+      paragraphRuns = [...line.runs];
       paragraphs = 1;
-    } else if (!sameParagraph(previous, line)) {
-      clean += `\n\n${line.clean}`;
-      raw += `\n\n${line.raw}`;
-      paragraphs += 1;
-    } else {
+    } else if (sameParagraph(previous, line)) {
       raw += `\n${line.raw}`;
       const tail = clean;
-      if (LOWER_THEN_HYPHEN_END.test(tail) && STARTS_LOWER.test(line.clean) && !endsWithCompoundPrefix(tail)) {
-        // Wrap artefact (`in-` + `structions`): drop the hyphen and rejoin the word.
-        clean = tail.slice(0, -1) + line.clean;
+      const joined = joinCleanLines(tail, line.clean);
+      if (joined.dehyphenated) {
         dehyphenated += 1;
-      } else if (tail.endsWith('\u00AD')) {
-        // A discretionary hyphen never belongs in the text.
-        clean = `${tail.slice(0, -1)}${STARTS_LOWER.test(line.clean) ? '' : ' '}${line.clean}`;
-      } else if (/[A-Za-z0-9]-$/.test(tail) && /^[A-Za-z0-9]/.test(line.clean)) {
-        // Intentional compound (`UTF-` + `8`, `TCP-` + `IP`, `self-` + `contained`): keep the hyphen.
-        clean = tail + line.clean;
-      } else {
-        clean = `${tail} ${line.clean}`;
       }
+      clean = joined.text;
+      paragraphRuns = joinLineRuns(paragraphRuns, line.runs, joined, tail, line.clean);
+    } else if (crossPageContinuation(previous, line)) {
+      raw += `\n${line.raw}`;
+      const tail = clean;
+      const joined = joinCleanLines(tail, line.clean);
+      if (joined.dehyphenated) {
+        dehyphenated += 1;
+      }
+      clean = joined.text;
+      paragraphRuns = joinLineRuns(paragraphRuns, line.runs, joined, tail, line.clean);
+    } else {
+      flushHtmlParagraph();
+      clean += `\n\n${line.clean}`;
+      raw += `\n\n${line.raw}`;
+      paragraphRuns = [...line.runs];
+      paragraphs += 1;
     }
     previous = line;
   }
-  const pageNumbers = [...new Set(lines.map((line) => line.page))].sort((a, b) => a - b);
+  flushHtmlParagraph();
+
   const title = (docTitle ?? '').replace(/\.pdf$/i, '').trim();
   const pageRef = formatPdfPageRef(pageNumbers);
   const attribution = [title, pageRef].filter((part) => part !== '').join(', ');
   const quotedText = `“${clean}”${attribution === '' ? '' : ` (${attribution})`}`;
+  const cleanHtml = htmlParagraphs.join('\n');
   return {
     cleanText: clean,
+    cleanHtml,
     rawLinesText: raw,
     quotedText,
     pageNumbers,
@@ -232,6 +445,73 @@ function pageOf(span: Element): number {
   return fromPage ?? 1;
 }
 
+function pageHeightOf(span: Element): number {
+  const pageEl = span.closest('[data-page-number], .odv-pdf-page, .odv-page');
+  if (pageEl === null) {
+    return 0;
+  }
+  const dataH = numberAttr(pageEl, 'data-page-height');
+  if (dataH !== null) {
+    return dataH;
+  }
+  const style = pageEl.getAttribute('style') ?? '';
+  const match = /height:\s*([\d.]+)pt/i.exec(style);
+  if (match !== null) {
+    const value = Number(match[1]);
+    return Number.isFinite(value) ? value : 0;
+  }
+  return 0;
+}
+
+function readStyleFlags(span: Element): Pick<PdfSpanFragment, 'bold' | 'italic' | 'superscript'> {
+  const styleAttr = span.getAttribute('style') ?? '';
+  const decls = new Map<string, string>();
+  for (const part of styleAttr.split(';')) {
+    const idx = part.indexOf(':');
+    if (idx < 0) {
+      continue;
+    }
+    decls.set(part.slice(0, idx).trim().toLowerCase(), part.slice(idx + 1).trim().toLowerCase());
+  }
+  let bold = false;
+  let italic = false;
+  let superscript = false;
+  const weight = decls.get('font-weight');
+  if (weight !== undefined) {
+    bold = weight === 'bold' || weight === 'bolder' || (Number(weight) >= 600 && Number.isFinite(Number(weight)));
+  }
+  const fstyle = decls.get('font-style');
+  if (fstyle === 'italic' || fstyle === 'oblique') {
+    italic = true;
+  }
+  const valign = decls.get('vertical-align');
+  if (valign === 'super') {
+    superscript = true;
+  }
+  if (typeof window !== 'undefined' && span instanceof HTMLElement) {
+    try {
+      const computed = window.getComputedStyle(span);
+      if (!bold) {
+        const w = computed.fontWeight;
+        bold = w === 'bold' || (Number(w) >= 600 && Number.isFinite(Number(w)));
+      }
+      if (!italic) {
+        italic = computed.fontStyle === 'italic' || computed.fontStyle === 'oblique';
+      }
+      if (!superscript) {
+        superscript = computed.verticalAlign === 'super';
+      }
+    } catch {
+      // Non-DOM test environments ignore computed styles.
+    }
+  }
+  return {
+    ...(bold ? { bold: true as const } : {}),
+    ...(italic ? { italic: true as const } : {}),
+    ...(superscript ? { superscript: true as const } : {}),
+  };
+}
+
 /** Geometry fallback state for spans lacking `data-pdf-*`: derives lines and paragraphs from rects. */
 interface FallbackState {
   line: number;
@@ -250,8 +530,11 @@ function readFragment(span: Element, text: string, fallback: FallbackState): Pdf
   const y = numberAttr(span, 'data-pdf-y');
   const w = numberAttr(span, 'data-pdf-w');
   const fs = numberAttr(span, 'data-pdf-fs');
+  const styleFlags = readStyleFlags(span);
+  const pageH = pageHeightOf(span);
+  const artifact = span.getAttribute('data-pdf-artifact') === 'true';
   if (col !== null && para !== null && line !== null && x !== null && y !== null && w !== null && fs !== null) {
-    return { text, page, col, para, line, x, y, w, fs };
+    return { text, page, col, para, line, x, y, w, fs, pageH, artifact, ...styleFlags };
   }
   const rect = span.getBoundingClientRect();
   const rx = x ?? rect.left;
@@ -278,7 +561,20 @@ function readFragment(span: Element, text: string, fallback: FallbackState): Pdf
     resolvedLine = line ?? fallback.line;
     resolvedPara = para ?? fallback.para;
   }
-  return { text, page, col: col ?? 0, para: resolvedPara, line: resolvedLine, x: rx, y: ry, w: rw, fs: rfs };
+  return {
+    text,
+    page,
+    col: col ?? 0,
+    para: resolvedPara,
+    line: resolvedLine,
+    x: rx,
+    y: ry,
+    w: rw,
+    fs: rfs,
+    pageH,
+    artifact,
+    ...styleFlags,
+  };
 }
 
 function newFallbackState(): FallbackState {

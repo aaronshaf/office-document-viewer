@@ -1,10 +1,12 @@
-//! Size-tuned media island (TIFF to PNG, EMF+ to SVG) over a thin C ABI.
+//! Size-tuned media island (TIFF to PNG, EMF+ to SVG, embedded-font wrapping)
+//! over a thin C ABI.
 //!
 //! Return codes: `>= 0` success (output byte length, read via
 //! [`last_output_ptr`] / [`last_output_len`]), `-1` invalid args, `-2`
 //! unsupported or corrupt input, `-3` dimension / memory cap exceeded.
 
 pub mod emfplus;
+pub mod font;
 pub mod png;
 pub mod tiff;
 
@@ -40,9 +42,23 @@ unsafe fn slice<'a>(ptr: *const u8, len: usize) -> Option<&'a [u8]> {
 
 type Decoder = fn(&[u8]) -> Result<Vec<u8>, MediaError>;
 
+type CodeDecoder = fn(&[u8]) -> Result<Vec<u8>, i32>;
+
 fn run(input: Option<&[u8]>, f: Decoder) -> i32 {
     let Some(input) = input else { return -1 };
-    let result = f(input);
+    finish(f(input).map_err(|e| match e {
+        MediaError::Invalid => -2,
+        MediaError::Limit => -3,
+    }))
+}
+
+/// Like [`run`] for engines that already speak the negative-code ABI.
+fn run_code(input: Option<&[u8]>, f: CodeDecoder) -> i32 {
+    let Some(input) = input else { return -1 };
+    finish(f(input))
+}
+
+fn finish(result: Result<Vec<u8>, i32>) -> i32 {
     OUT.with(|o| {
         let mut o = o.borrow_mut();
         *o = Vec::new();
@@ -54,8 +70,7 @@ fn run(input: Option<&[u8]>, f: Decoder) -> i32 {
                 }
                 Err(_) => -3,
             },
-            Err(MediaError::Invalid) => -2,
-            Err(MediaError::Limit) => -3,
+            Err(code) => code,
         }
     })
 }
@@ -121,4 +136,37 @@ pub unsafe extern "C" fn decode_tiff_to_png(in_ptr: *const u8, in_len: usize) ->
 pub unsafe extern "C" fn decode_emfplus_to_svg(in_ptr: *const u8, in_len: usize) -> i32 {
     // SAFETY: forwarded caller contract.
     run(unsafe { slice(in_ptr, in_len) }, emfplus::decode_to_svg)
+}
+
+/// Wrap a `CF2O` envelope (raw CFF + cmap + widths) into an `OTTO` font; returns its length (or a negative error).
+///
+/// # Safety
+/// `in_ptr` must be valid for reads of `in_len` bytes.
+#[no_mangle]
+// SAFETY: exported unsafe fn; callers must uphold the `# Safety` contract above.
+pub unsafe extern "C" fn wrap_cff_to_otf(in_ptr: *const u8, in_len: usize) -> i32 {
+    // SAFETY: forwarded caller contract.
+    run_code(unsafe { slice(in_ptr, in_len) }, font::wrap_cff_to_otf)
+}
+
+/// Unwrap an EOT (`.fntdata`) font to its SFNT payload; returns its length (or a negative error).
+///
+/// # Safety
+/// `in_ptr` must be valid for reads of `in_len` bytes.
+#[no_mangle]
+// SAFETY: exported unsafe fn; callers must uphold the `# Safety` contract above.
+pub unsafe extern "C" fn unwrap_eot_to_ttf(in_ptr: *const u8, in_len: usize) -> i32 {
+    // SAFETY: forwarded caller contract.
+    run_code(unsafe { slice(in_ptr, in_len) }, font::unwrap_eot_to_ttf)
+}
+
+/// List the glyph names / CIDs of a raw CFF as JSON; returns the UTF-8 length (or a negative error).
+///
+/// # Safety
+/// `in_ptr` must be valid for reads of `in_len` bytes.
+#[no_mangle]
+// SAFETY: exported unsafe fn; callers must uphold the `# Safety` contract above.
+pub unsafe extern "C" fn cff_glyph_names_json(in_ptr: *const u8, in_len: usize) -> i32 {
+    // SAFETY: forwarded caller contract.
+    run_code(unsafe { slice(in_ptr, in_len) }, font::cff_glyph_names_json)
 }

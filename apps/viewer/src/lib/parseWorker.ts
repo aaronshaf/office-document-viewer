@@ -99,8 +99,30 @@ function post(message: OutboundMessage, transfer?: ArrayBuffer[]): void {
   workerScope.postMessage(message);
 }
 
-function onParseWorkerMessage(event: MessageEvent<ParseWorkerRequest>): void {
+let wasmWarmPromise: Promise<void> | undefined;
+
+function warmWasmMedia(): Promise<void> {
+  if (wasmWarmPromise === undefined) {
+    wasmWarmPromise = (async () => {
+      try {
+        // @ts-ignore -- resolved by Vite/Vitest alias; @office-document-viewer/wasm-media is a workspace dependency of core
+        const mod = (await import('@office-document-viewer/wasm-media')) as {
+          readonly loadWasmMedia?: () => Promise<unknown>;
+        };
+        if (typeof mod.loadWasmMedia === 'function') {
+          await mod.loadWasmMedia();
+        }
+      } catch {
+        // Non-fatal: PDF parsing falls back gracefully if WASM cannot load.
+      }
+    })();
+  }
+  return wasmWarmPromise;
+}
+
+async function onParseWorkerMessage(event: MessageEvent<ParseWorkerRequest>): Promise<void> {
   const { id, bytes } = event.data;
+  await warmWasmMedia();
   let lastPhase: string | undefined;
   let lastTs = Number.NEGATIVE_INFINITY;
   try {
@@ -142,6 +164,7 @@ function onParseWorkerMessage(event: MessageEvent<ParseWorkerRequest>): void {
 
 try {
   workerScope.addEventListener('message', onParseWorkerMessage);
+  void warmWasmMedia();
 } catch {
   // Loaded outside a worker (unit tests) — helpers remain usable.
 }

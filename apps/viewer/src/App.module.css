@@ -26,7 +26,7 @@
   grid-template-columns: 240px minmax(280px, 680px) minmax(0, 1fr);
   align-items: center;
   gap: 8px 16px;
-  min-height: 64px;
+  min-height: 60px;
   padding: 8px 16px;
   border: 0;
   background: var(--color-bg);
@@ -51,7 +51,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding-left: 4px;
+  padding-left: 0;
   font-family: var(--font-sans);
   font-size: 1.0625rem;
   font-weight: 500;
@@ -62,11 +62,8 @@
 }
 
 .brandMark {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--color-doc-blue);
-  color: var(--color-doc-ink);
+  width: 28px;
+  height: 28px;
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -203,7 +200,7 @@
   width: 240px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -211,21 +208,21 @@
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  min-height: 54px;
-  padding: 0 22px 0 16px;
-  margin: 2px 0 6px;
-  border: 0;
-  border-radius: 16px;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 18px 0 12px;
+  margin: 0 0 10px;
+  border: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent);
+  border-radius: 12px;
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: 0.9rem;
   font-weight: 500;
-  box-shadow: var(--shadow-floating);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 2px 6px rgb(0 0 0 / 0.03);
   cursor: pointer;
   touch-action: manipulation;
-  transition: background-color 120ms ease, box-shadow 120ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
 
 .openFileButton svg {
@@ -235,6 +232,8 @@
 
 .openFileButton:hover:not(:disabled) {
   background: var(--color-surface-muted);
+  border-color: var(--color-border-strong);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.07);
 }
 
 .openFileButton:disabled {
@@ -251,11 +250,11 @@
 .railNavItem {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 36px;
-  padding: 0 14px;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: 10px;
   background: transparent;
   color: var(--color-text);
   font: inherit;
@@ -264,12 +263,12 @@
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background-color 100ms ease;
+  transition: background-color 100ms ease, color 100ms ease;
 }
 
 .railNavItem svg {
   flex: none;
-  opacity: 0.82;
+  opacity: 0.72;
 }
 
 .railNavItem:hover {
@@ -277,8 +276,8 @@
 }
 
 .railNavItem[aria-pressed='true'] {
-  background: var(--color-pill-verified);
-  color: var(--color-pill-verified-ink);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-ink);
   font-weight: 500;
 }
 
@@ -299,13 +298,13 @@
 
 .railNavItem[aria-pressed='true'] .railNavCount {
   color: inherit;
-  opacity: 0.85;
+  opacity: 0.8;
 }
 
 .railDivider {
   height: 1px;
-  margin: 6px 10px 4px;
-  background: color-mix(in srgb, var(--color-border) 75%, transparent);
+  margin: 8px 12px;
+  background: color-mix(in srgb, var(--color-border) 70%, transparent);
 }
 
 .railSection {
@@ -399,10 +398,12 @@
 }
 
 .privacyNote {
-  margin: 2px 0 0 14px;
+  margin: 10px 0 0;
+  padding: 0 12px;
   color: var(--color-text-muted);
-  font-size: 0.75rem;
+  font-size: 0.725rem;
   line-height: 1.4;
+  opacity: 0.82;
 }
 
 /* Tactile sheet dropzone on a calm surface. */
@@ -595,8 +596,7 @@
   gap: 6px;
 }
 
-.formatChip,
-.notesFilterChip {
+.formatChip {
   min-height: 32px;
   padding: 0 14px;
   border: 1px solid var(--color-border-strong);
@@ -611,19 +611,11 @@
   transition: background-color 100ms ease, border-color 100ms ease;
 }
 
-.formatChip:hover,
-.notesFilterChip:hover {
+.formatChip:hover {
   background: var(--color-surface-muted);
 }
 
-.notesFilterChip {
-  min-height: 28px;
-  padding: 0 12px;
-  font-size: 0.75rem;
-}
-
-.formatChip[aria-pressed='true'],
-.notesFilterChip[aria-pressed='true'] {
+.formatChip[aria-pressed='true'] {
   border-color: var(--color-accent-soft);
   background: var(--color-accent-soft);
   color: var(--color-accent-ink);
@@ -976,14 +968,22 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 4px;
-  margin: 2px 16px 6px;
-  padding: 2px 10px;
-  min-height: 36px;
+  gap: 4px 6px;
+  margin: 4px 16px 8px;
+  padding: 4px 10px;
+  min-height: 40px;
   border: 0;
   border-radius: 1.25rem;
   background: var(--color-surface-muted);
   min-width: 0;
+}
+
+.toolbarSecondary:has(> .segmentedControl:first-child) {
+  padding-left: 4px;
+}
+
+.toolbarPrimaryWrap[data-collapsed='true'] + .toolbarSecondary {
+  margin-top: 8px;
 }
 
 @media (min-width: 1180px) {
@@ -2044,6 +2044,7 @@
 }
 
 .workspace {
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -2501,47 +2502,62 @@
   outline-offset: 1px;
 }
 
-/* Quiet right-margin reaction chip beside a reacted passage (e.g. "😄 1"). */
-.marginReactionChip {
-  position: fixed;
+/* Right-margin emoji reaction pill beside a reacted passage (e.g. "😄 1"); grouped per emoji. */
+.marginReactionPill {
+  position: absolute;
   z-index: 15;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 28px;
-  padding: 0 10px 0 8px;
-  border: 1px solid var(--color-border);
+  height: 26px;
+  padding: 4px 10px;
+  border: 0;
   border-radius: 9999px;
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.08);
-  font-size: 0.85rem;
+  background: #eef4ff;
+  color: var(--color-text);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+  font: inherit;
   line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
   user-select: none;
   transition: background-color 110ms ease, box-shadow 110ms ease;
 }
 
-.marginReactionChip:hover {
-  background: var(--color-surface-muted);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+:root[data-theme='dark'] .marginReactionPill {
+  background: rgba(96, 165, 250, 0.16);
 }
 
-.marginReactionChip:focus-visible {
+.marginReactionPill:hover {
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.14);
+}
+
+.marginReactionPill:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
-.marginReactionCount {
-  font-size: 0.75rem;
-  font-weight: 600;
+.marginReactionEmoji {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.marginReactionPillCount {
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--color-accent);
   font-variant-numeric: tabular-nums;
 }
 
+@media print {
+  .marginReactionPill {
+    display: none !important;
+  }
+}
+
 /* Crisp floating white note card in the right margin beside a highlighted passage. */
 .marginNoteCard {
-  position: fixed;
+  position: absolute;
   z-index: 15;
   display: grid;
   gap: 5px;
@@ -2579,11 +2595,6 @@
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--color-text-muted);
-}
-
-.marginNoteEmoji {
-  font-size: 0.85rem;
-  line-height: 1;
 }
 
 .marginNoteBody {
@@ -2855,21 +2866,22 @@
   gap: 10px;
 }
 
-/* Margin comment card: soft tonal surface at rest, lifts into a crisp elevated white card on hover/focus. */
+/* Comment card: calm white surface, hairline border, gentle lift on hover. */
 .annItem {
   --ann-card-accent: var(--ann-amber);
   display: grid;
   gap: 8px;
-  padding: 13px 15px;
-  border: 1px solid transparent;
-  border-radius: 16px;
-  background: var(--color-surface-subtle);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
   transition:
-    background-color 140ms ease,
     border-color 140ms ease,
-    box-shadow 140ms ease,
-    transform 140ms ease;
+    box-shadow 140ms ease;
+}
+
+.annItem:focus {
+  outline: none;
 }
 
 .annItem[data-annotation-color='sage'] {
@@ -2884,41 +2896,66 @@
   --ann-card-accent: var(--ann-sky);
 }
 
-.annItem:hover,
-.annItem:focus-within {
-  background: var(--color-surface);
-  border-color: color-mix(in srgb, var(--color-border-strong) 55%, transparent);
-  box-shadow: 0 4px 14px rgb(15 23 42 / 0.1), 0 1px 3px rgb(15 23 42 / 0.05);
+.annItem:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: 0 2px 8px rgb(15 23 42 / 0.07);
 }
 
-.annCardHeader {
+.annItem:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.annKind {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+  font-style: italic;
+}
+
+.annCardFooter {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 20px;
 }
 
-.annItem .annActions {
-  opacity: 0.55;
-  transition: opacity 130ms ease;
-}
-
-@media (hover: hover) {
-  .annItem .annActions {
-    opacity: 0;
-  }
-}
-
-.annItem:hover .annActions,
-.annItem:focus-within .annActions {
-  opacity: 1;
-}
-
-.annCardMeta {
+.annCardActions {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* Muted inline text actions (Edit · Delete) with no button boxes. */
+.annLinkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.annLinkButton:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.annLinkButton:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.annLinkSep {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  opacity: 0.6;
 }
 
 /* Soft circular highlight-hue indicator styled like a compact comment avatar badge. */
@@ -2946,20 +2983,14 @@
   border-color: var(--ann-sky);
 }
 
-.annCardLabel {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--color-text);
-  letter-spacing: -0.005em;
-}
-
+/* Quoted passage: thin accent bar in the highlight colour, two lines at most. */
 .annQuoteButton {
   user-select: none;
-  padding: 4px 10px;
+  padding: 2px 0 2px 10px;
   border: 0;
-  border-left: 3px solid var(--ann-card-accent);
-  border-radius: 0 6px 6px 0;
-  background: color-mix(in srgb, var(--ann-card-accent) 10%, transparent);
+  border-left: 2.5px solid var(--ann-card-accent);
+  border-radius: 0;
+  background: none;
   color: var(--color-text-muted);
   font: inherit;
   font-size: 0.775rem;
@@ -2976,16 +3007,94 @@
 
 .annQuoteButton:hover {
   color: var(--color-text);
-  background: color-mix(in srgb, var(--ann-card-accent) 18%, transparent);
 }
 
 .annNote {
-  margin: 2px 0 0;
+  margin: 0;
   color: var(--color-text);
   font-size: 0.875rem;
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Panel header: single-line title with a muted count, compact Hide/Show and close controls. */
+.panelTitle {
+  white-space: nowrap;
+}
+
+.panelCount {
+  color: var(--color-text-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.panelActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.panelTextButton {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.panelTextButton:hover {
+  background: color-mix(in srgb, var(--color-text) 7%, transparent);
+  color: var(--color-text);
+}
+
+.panelTextButton:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* Quiet footer strip at the very bottom of the Comments panel. */
+.commentsFooter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.75rem;
+}
+
+.footerLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.footerLink:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.footerLink:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.footerStatus {
+  color: var(--color-success);
+  font-weight: 500;
 }
 
 /* ---------- Threaded & resolved Word comments ---------- */
@@ -3102,13 +3211,6 @@
 
 :root[data-contrast='high'] .commentCard:hover {
   box-shadow: none;
-}
-
-/* Notes filter chips share the format-chip look at a more compact size. */
-.notesFilters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 .resolvedPill {
@@ -4407,7 +4509,6 @@ button[data-integrity-grade='degraded'] .integrityDot {
 
 :root[data-contrast='high'] .railNavItem[aria-pressed='true'],
 :root[data-contrast='high'] .formatChip[aria-pressed='true'],
-:root[data-contrast='high'] .notesFilterChip[aria-pressed='true'],
 :root[data-contrast='high'] .layoutToggleButton[aria-pressed='true'] {
   background: var(--color-accent);
   border-color: var(--color-accent);

@@ -26,10 +26,11 @@ import type {
 } from '../../ir/types.js';
 import { ScriptDetector } from '../../text/scripts.js';
 import { NS } from '../../xml/namespaces.js';
-import { childElements, findDescendant, firstChild, getAttr, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
+import { childElements, findDescendant, firstChild, getAttr, getAttrLocal, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
 import { parseChartPartDetailed } from '../docx/chart.js';
 import { detectImageMime } from '../docx/drawing.js';
 import type { ParseOptions } from '../docx/index.js';
+import { deobfuscateOdttf } from '../ooxml/fonts.js';
 import { isHeaderFooterEnabled, isSlideHidden } from '../ooxml/formControls.js';
 import {
   connectorEndpointsValid,
@@ -1032,6 +1033,259 @@ function buildFonts(names: Set<string>, theme: Theme | undefined): FontDescripto
   return list;
 }
 
+const MAX_PPTX_FONT_BYTES = 10 * 1024 * 1024;
+const EOT_MAGIC = 0x504c;
+const TTEMBED_TTCOMPRESSED = 0x00000004;
+const TTEMBED_XORENCRYPTDATA = 0x10000000;
+const EOT_XOR_KEY = 0x50;
+const EOT_V2_1 = 0x00020001;
+const EOT_V2_2 = 0x00020002;
+const GUID_IN_NAME = /\{?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}?/;
+
+const PPTX_FONT_SLOTS = [
+  ['regular', 'regularAssetId'],
+  ['bold', 'boldAssetId'],
+  ['italic', 'italicAssetId'],
+  ['boldItalic', 'boldItalicAssetId'],
+] as const;
+
+type PptxFontSlot = (typeof PPTX_FONT_SLOTS)[number][1];
+type PptxSlotMap = { -readonly [K in PptxFontSlot]?: string };
+
+function u16le(bytes: Uint8Array, offset: number): number | undefined {
+  if (offset + 2 > bytes.length) return undefined;
+  return (bytes[offset] as number) | ((bytes[offset + 1] as number) << 8);
+}
+
+function u32le(bytes: Uint8Array, offset: number): number | undefined {
+  if (offset + 4 > bytes.length) return undefined;
+  return (
+    ((bytes[offset] as number) |
+      ((bytes[offset + 1] as number) << 8) |
+      ((bytes[offset + 2] as number) << 16) |
+      ((bytes[offset + 3] as number) << 24)) >>>
+    0
+  );
+}
+
+function pptxFontMime(bytes: Uint8Array): string | undefined {
+  if (bytes.length < 4) return undefined;
+  const a = bytes[0] as number;
+  const b = bytes[1] as number;
+  const c = bytes[2] as number;
+  const d = bytes[3] as number;
+  if (a === 0x00 && b === 0x01 && c === 0x00 && d === 0x00) return 'font/ttf';
+  if (a === 0x74 && b === 0x72 && c === 0x75 && d === 0x65) return 'font/ttf';
+  if (a === 0x4f && b === 0x54 && c === 0x54 && d === 0x4f) return 'font/otf';
+  if (a === 0x77 && b === 0x4f && c === 0x46 && d === 0x46) return 'font/woff';
+  if (a === 0x77 && b === 0x4f && c === 0x46 && d === 0x32) return 'font/woff2';
+  if (a === 0x74 && b === 0x74 && c === 0x63 && d === 0x66) return 'font/ttf';
+  return undefined;
+}
+
+function skipEotString(bytes: Uint8Array, offset: number): number | undefined {
+  const size = u16le(bytes, offset);
+  if (size === undefined) return undefined;
+  const next = offset + 2 + size;
+  return next > bytes.length ? undefined : next;
+}
+
+function skipEotPaddingAndString(bytes: Uint8Array, offset: number): number | undefined {
+  if (offset + 2 > bytes.length) return undefined;
+  return skipEotString(bytes, offset + 2);
+}
+
+/**
+ * Walks an uncompressed EOT header (magic 0x504C at offset 34) and returns the
+ * trailing SFNT bytes. Per W3C EOT, Flags live at offset 12 (`TTEMBED_SUBSET` =
+ * 0x00000001, `TTEMBED_TTCOMPRESSED` = 0x00000004, `TTEMBED_XORENCRYPTDATA` =
+ * 0x10000000 with XOR key 0x50); compressed MTX payloads are refused rather than
+ * emitted as broken bytes.
+ */
+function unwrapUncompressedEot(bytes: Uint8Array): { sfnt: Uint8Array } | { compressed: true } | undefined {
+  if (bytes.length < 82) return undefined;
+  if (u16le(bytes, 34) !== EOT_MAGIC) return undefined;
+  const flags = u32le(bytes, 12);
+  if (flags === undefined) return undefined;
+  if ((flags & TTEMBED_TTCOMPRESSED) !== 0) return { compressed: true };
+  const version = u32le(bytes, 8);
+  const fontDataSize = u32le(bytes, 4);
+  if (version === undefined || fontDataSize === undefined) return undefined;
+  let o: number | undefined = 82;
+  o = skipEotString(bytes, o);
+  o = o === undefined ? undefined : skipEotPaddingAndString(bytes, o);
+  o = o === undefined ? undefined : skipEotPaddingAndString(bytes, o);
+  o = o === undefined ? undefined : skipEotPaddingAndString(bytes, o);
+  if (o === undefined) return undefined;
+  if (version === EOT_V2_1 || version === EOT_V2_2) {
+    o = skipEotPaddingAndString(bytes, o);
+    if (o === undefined) return undefined;
+  }
+  if (version === EOT_V2_2) {
+    if (o + 8 > bytes.length) return undefined;
+    o += 8;
+    o = skipEotPaddingAndString(bytes, o);
+    if (o === undefined || o + 8 > bytes.length) return undefined;
+    o += 8;
+  }
+  const remaining = bytes.length - o;
+  const n = fontDataSize > 0 && fontDataSize <= remaining ? fontDataSize : remaining;
+  if (n < 4) return undefined;
+  const rawSfnt = bytes.subarray(o, o + n);
+  if ((flags & TTEMBED_XORENCRYPTDATA) !== 0) {
+    const decoded = new Uint8Array(rawSfnt.length);
+    for (let i = 0; i < rawSfnt.length; i += 1) {
+      decoded[i] = (rawSfnt[i] as number) ^ EOT_XOR_KEY;
+    }
+    return { sfnt: decoded };
+  }
+  return { sfnt: rawSfnt };
+}
+
+function guidFromFontRef(path: string, fontKey: string | undefined): string | undefined {
+  if (fontKey !== undefined) {
+    const hex = fontKey.replace(/[^0-9a-fA-F]/g, '');
+    if (hex.length === 32) return fontKey;
+  }
+  const base = path.slice(path.lastIndexOf('/') + 1);
+  const m = GUID_IN_NAME.exec(base);
+  return m?.[0];
+}
+
+function compactPptxEmbedded(slots: PptxSlotMap): FontDescriptor['embedded'] | undefined {
+  const out: PptxSlotMap = {};
+  for (const [, field] of PPTX_FONT_SLOTS) {
+    const v = slots[field];
+    if (v !== undefined) out[field] = v;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function mergePptxEmbeddedFonts(base: readonly FontDescriptor[], extra: readonly FontDescriptor[]): FontDescriptor[] {
+  if (extra.length === 0) return [...base];
+  const out: FontDescriptor[] = base.map((f) => ({ ...f }));
+  for (const e of extra) {
+    const i = out.findIndex((f) => f.name === e.name);
+    if (i === -1) {
+      out.push(e);
+      continue;
+    }
+    const cur = out[i] as FontDescriptor;
+    const embedded = compactPptxEmbedded({ ...e.embedded, ...cur.embedded });
+    out[i] = {
+      ...cur,
+      ...(cur.panose1 === undefined && e.panose1 !== undefined ? { panose1: e.panose1 } : {}),
+      ...(embedded !== undefined ? { embedded } : {}),
+    };
+  }
+  return out;
+}
+
+/** Reads `p:embeddedFontLst` (ECMA-376 §19.2.1.11) and extracts font parts via presentation rels. */
+function extractPptxEmbeddedFonts(
+  root: XmlElement,
+  archive: Archive,
+  rels: RelationshipSet,
+  assets: Record<string, AssetEntry>,
+  diagnostics: DiagnosticCollector,
+  part: string,
+): FontDescriptor[] {
+  const lst = childElements(root, PML_NS, 'embeddedFontLst')[0];
+  if (lst === undefined) return [];
+
+  const pathToAssetId = new Map<string, string>();
+  let nextIndex = 0;
+  const out: FontDescriptor[] = [];
+
+  const decodeFontPart = (path: string, raw: Uint8Array, fontKey: string | undefined): Uint8Array | undefined => {
+    let bytes = raw;
+    const guid = guidFromFontRef(path, fontKey);
+    if (guid !== undefined) {
+      try {
+        bytes = deobfuscateOdttf(bytes, guid);
+      } catch (error) {
+        diagnostics.warn(
+          'EMBEDDED_FONT',
+          path,
+          `Embedded font GUID deobfuscation failed: ${error instanceof Error ? error.message : String(error)}`,
+          'p:embeddedFont',
+        );
+        return undefined;
+      }
+    }
+    if (pptxFontMime(bytes) !== undefined) return bytes;
+    const eot = unwrapUncompressedEot(bytes);
+    if (eot === undefined) {
+      diagnostics.warn('EMBEDDED_FONT', path, 'Embedded font has unrecognized or corrupt magic', 'p:embeddedFont');
+      return undefined;
+    }
+    if ('compressed' in eot) {
+      diagnostics.warn('EMBEDDED_FONT', path, 'Compressed MTX EOT is not supported', 'p:embeddedFont');
+      return undefined;
+    }
+    if (pptxFontMime(eot.sfnt) === undefined) {
+      diagnostics.warn('EMBEDDED_FONT', path, 'Unwrapped EOT does not contain a valid SFNT font', 'p:embeddedFont');
+      return undefined;
+    }
+    return eot.sfnt;
+  };
+
+  for (const embed of childElements(lst, PML_NS, 'embeddedFont')) {
+    const fontEl = childElements(embed, PML_NS, 'font')[0];
+    const typeface = getAttr(fontEl, null, 'typeface') ?? getAttrLocal(fontEl, 'typeface');
+    if (typeface === undefined || typeface === '') continue;
+    const panose = getAttr(fontEl, null, 'panose') ?? getAttrLocal(fontEl, 'panose');
+    const slots: PptxSlotMap = {};
+
+    for (const [elName, field] of PPTX_FONT_SLOTS) {
+      const slotEl = childElements(embed, PML_NS, elName)[0];
+      if (slotEl === undefined) continue;
+      const rid = getAttr(slotEl, NS.r, 'id') ?? getAttrLocal(slotEl, 'id');
+      if (rid === undefined || rid === '') continue;
+      const rel = rels.byId.get(rid);
+      if (rel === undefined || rel.targetMode === 'External' || rel.partPath === undefined) {
+        diagnostics.warn('EMBEDDED_FONT', part, `Embedded font relationship ${rid} could not be resolved`, 'p:embeddedFont');
+        continue;
+      }
+      const path = rel.partPath;
+      const existing = pathToAssetId.get(path);
+      if (existing !== undefined) {
+        slots[field] = existing;
+        continue;
+      }
+      if (!hasPart(archive, path)) {
+        diagnostics.warn('MISSING_PART', path, `Embedded font part ${path} is missing`, 'p:embeddedFont');
+        continue;
+      }
+      const raw = getPartBytes(archive, path);
+      if (raw.length > MAX_PPTX_FONT_BYTES) {
+        diagnostics.warn('EMBEDDED_FONT', path, `Embedded font exceeds ${MAX_PPTX_FONT_BYTES} bytes`, 'p:embeddedFont');
+        continue;
+      }
+      const fontKey = getAttrLocal(slotEl, 'fontKey') ?? getAttr(slotEl, null, 'fontKey');
+      const bytes = decodeFontPart(path, raw, fontKey);
+      if (bytes === undefined) continue;
+      const mime = pptxFontMime(bytes);
+      if (mime === undefined) continue;
+      const id = `pptx-font-${nextIndex}`;
+      nextIndex += 1;
+      const fileName = path.slice(path.lastIndexOf('/') + 1);
+      assets[id] = { id, mimeType: mime, bytes, fileName };
+      pathToAssetId.set(path, id);
+      slots[field] = id;
+    }
+
+    const embedded = compactPptxEmbedded(slots);
+    if (embedded === undefined) continue;
+    out.push({
+      name: typeface,
+      ...(panose !== undefined && panose.trim() !== '' ? { panose1: panose.trim() } : {}),
+      embedded,
+    });
+  }
+  return out;
+}
+
 function collectText(blocks: readonly BlockNode[] | undefined, detector: ScriptDetector): void {
   if (blocks === undefined) return;
   for (const b of blocks) {
@@ -1224,7 +1478,12 @@ export function parsePptxArchive(archive: Archive, options: ParseOptions = {}): 
   }
 
   const metadata = readMetadata(archive, rootRels, diagnostics);
-  const fonts = buildFonts(fontNames, theme);
+  const fonts = mergePptxEmbeddedFonts(
+    buildFonts(fontNames, theme),
+    options.extractEmbeddedFonts === false
+      ? []
+      : extractPptxEmbeddedFonts(root, archive, presRels, assets, diagnostics, mainPath),
+  );
 
   const detector = new ScriptDetector();
   for (const slide of slides) {

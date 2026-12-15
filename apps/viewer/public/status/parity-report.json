@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T18:37:20.701Z",
+  "generatedAt": "2026-12-15T19:46:15.081Z",
   "dpi": 110,
   "maxPagesMeasuredPerDoc": 2,
   "referenceTools": {
@@ -9,41 +9,41 @@
   "summary": {
     "total": 32,
     "measured": 32,
-    "pageMatches": 28,
-    "pageMismatches": 4,
-    "meanAbsPageDelta": 0.41,
+    "pageMatches": 30,
+    "pageMismatches": 2,
+    "meanAbsPageDelta": 0.34,
     "maxAbsPageDelta": 9,
-    "meanSsim": 0.8262,
-    "minSsim": 0.4248
+    "meanSsim": 0.8317,
+    "minSsim": 0.4172
   },
   "facts": {
-    "upstreamCommit": "95424209d77b6d4d66fc576dc94e3c2eff1ad730",
+    "upstreamCommit": "92ffa4786fcde90794de3c83d6e35700a9558510",
     "suitesTotal": 45,
-    "vectorsPassed": 500,
-    "vectorsTotal": 500,
+    "vectorsPassed": 506,
+    "vectorsTotal": 506,
     "factSetsTotal": 105,
-    "factsMapped": 1417,
-    "factsTotal": 1417,
+    "factsMapped": 1420,
+    "factsTotal": 1420,
     "unmappedFacts": 0
   },
   "byFormat": {
     "PDF": {
       "count": 10,
       "pageMatches": 10,
-      "meanSsim": 0.8758,
-      "minSsim": 0.7099
+      "meanSsim": 0.8786,
+      "minSsim": 0.7218
     },
     "DOCX": {
       "count": 9,
-      "pageMatches": 6,
-      "meanSsim": 0.7479,
-      "minSsim": 0.4248
+      "pageMatches": 7,
+      "meanSsim": 0.7497,
+      "minSsim": 0.4172
     },
     "ODT": {
       "count": 4,
-      "pageMatches": 3,
-      "meanSsim": 0.7598,
-      "minSsim": 0.4593
+      "pageMatches": 4,
+      "meanSsim": 0.7899,
+      "minSsim": 0.4957
     },
     "PPTX": {
       "count": 5,
@@ -69,10 +69,10 @@
       "refPages": 7,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.4452,
+      "meanSsim": 0.4213,
       "pageSsim": [
-        0.4657,
-        0.4248
+        0.4254,
+        0.4172
       ],
       "words": 5083
     },
@@ -82,14 +82,14 @@
       "format": "DOCX",
       "suite": "benchmark",
       "viewerPath": "/test-documents/hart-natural-law-thesis.docx",
-      "odvPages": 29,
+      "odvPages": 30,
       "refPages": 30,
-      "pageDelta": -1,
-      "pageMatch": false,
-      "meanSsim": 0.5831,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.6079,
       "pageSsim": [
-        0.7135,
-        0.4527
+        0.7371,
+        0.4788
       ],
       "words": 14030
     },
@@ -99,14 +99,14 @@
       "format": "ODT",
       "suite": "benchmark",
       "viewerPath": "/test-documents/hart-natural-law-thesis.odt",
-      "odvPages": 29,
+      "odvPages": 30,
       "refPages": 30,
-      "pageDelta": -1,
-      "pageMatch": false,
-      "meanSsim": 0.588,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.5995,
       "pageSsim": [
-        0.7167,
-        0.4593
+        0.7032,
+        0.4957
       ],
       "words": 14009
     },
@@ -137,10 +137,10 @@
       "refPages": 38,
       "pageDelta": 9,
       "pageMatch": false,
-      "meanSsim": 0.8537,
+      "meanSsim": 0.859,
       "pageSsim": [
         0.9002,
-        0.8073
+        0.8178
       ],
       "words": 3293
     },
@@ -154,10 +154,10 @@
       "refPages": 28,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.9262,
+      "meanSsim": 0.936,
       "pageSsim": [
-        0.8902,
-        0.9621
+        0.8897,
+        0.9822
       ],
       "words": 6263
     },
@@ -187,9 +187,9 @@
       "refPages": 1,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.9837,
+      "meanSsim": 0.9836,
       "pageSsim": [
-        0.9837
+        0.9836
       ],
       "words": 4
     },
@@ -286,10 +286,10 @@
       "refPages": 16,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.9675,
+      "meanSsim": 0.9681,
       "pageSsim": [
-        0.9583,
-        0.9768
+        0.9584,
+        0.9779
       ],
       "words": 4897
     },
@@ -320,10 +320,10 @@
       "refPages": 6,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.7378,
+      "meanSsim": 0.7589,
       "pageSsim": [
-        0.7657,
-        0.7099
+        0.796,
+        0.7218
       ],
       "words": 6379
     },
@@ -337,10 +337,10 @@
       "refPages": 2,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.8115,
+      "meanSsim": 0.8272,
       "pageSsim": [
-        0.8052,
-        0.8178
+        0.8146,
+        0.8398
       ],
       "words": 1704
     },
@@ -354,10 +354,10 @@
       "refPages": 14,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.8001,
+      "meanSsim": 0.799,
       "pageSsim": [
         0.8107,
-        0.7895
+        0.7872
       ],
       "words": 13418
     },
@@ -403,10 +403,10 @@
       "refPages": 2,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.8786,
+      "meanSsim": 0.8662,
       "pageSsim": [
-        0.9025,
-        0.8546
+        0.8927,
+        0.8397
       ],
       "words": 569
     },
@@ -518,9 +518,9 @@
       "refPages": 1,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.7062,
+      "meanSsim": 0.7085,
       "pageSsim": [
-        0.7062
+        0.7085
       ],
       "words": 76
     },
@@ -534,10 +534,10 @@
       "refPages": 2,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.7922,
+      "meanSsim": 0.8751,
       "pageSsim": [
-        0.718,
-        0.8663
+        0.8212,
+        0.929
       ],
       "words": 113
     },
@@ -551,10 +551,10 @@
       "refPages": 11,
       "pageDelta": -2,
       "pageMatch": false,
-      "meanSsim": 0.6732,
+      "meanSsim": 0.6793,
       "pageSsim": [
-        0.8324,
-        0.514
+        0.8447,
+        0.5139
       ],
       "words": 2072
     },
@@ -584,9 +584,9 @@
       "refPages": 3,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.841,
+      "meanSsim": 0.8426,
       "pageSsim": [
-        0.7933,
+        0.7965,
         0.8887
       ],
       "words": 89

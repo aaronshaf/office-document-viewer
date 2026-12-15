@@ -24,6 +24,7 @@ import {
   extractPlainText,
   paragraphHasTabLeader,
   renderParagraphInlines,
+  resolveTabLeaderHangingLayout,
 } from './inlines.js';
 import { paragraphStyleCss, runStyleCss, sectionColumnsStyle, sectionPageBoxStyle } from './styles.js';
 import { renderTable } from './tables.js';
@@ -116,7 +117,9 @@ function withBodyLineNumbers<T>(ctx: RenderContext, run: () => T): T {
 }
 
 function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
-  const inner = renderParagraphInlines(p, ctx);
+  const { paragraphStyle, hangingTabLeaderPt } = resolveTabLeaderHangingLayout(p);
+  const styleSource: ParagraphBlock = { ...p, style: paragraphStyle };
+  const inner = renderParagraphInlines(p, ctx, hangingTabLeaderPt);
   const body = inner.length === 0 ? '<br />' : inner;
   const className = paragraphClassAttr(p);
   const { classSuffix: lineClassSuffix, dataAttr: lineDataAttr } = paragraphLineNumberAttrs(p, ctx);
@@ -134,7 +137,7 @@ function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
       ctx.outline.push({ id, level: p.headingLevel, text: outlineText });
     }
     const level = p.headingLevel;
-    const layout = paragraphStyleCss(p.style, p.pagination, ctx, p);
+    const layout = paragraphStyleCss(paragraphStyle, p.pagination, ctx, styleSource);
     const headingMarkerStyle = p.list?.markerStyle;
     const headingMarkerCss =
       headingMarkerStyle !== undefined && Object.keys(headingMarkerStyle).length > 0
@@ -147,7 +150,7 @@ function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
     return `<h${level} id="${escapeAttr(id)}" class="${fullClassName}${layout.classSuffix}"${lineDataAttr}${layout.dataAttrs}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(layout.css))}>${markerHtml}${body}</h${level}>`;
   }
 
-  const layout = paragraphStyleCss(p.style, p.pagination, ctx, p);
+  const layout = paragraphStyleCss(paragraphStyle, p.pagination, ctx, styleSource);
   return `<p class="${fullClassName}${layout.classSuffix}"${lineDataAttr}${layout.dataAttrs}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(layout.css))}>${body}</p>`;
 }
 function renderBlock(block: BlockNode, ctx: RenderContext): string {

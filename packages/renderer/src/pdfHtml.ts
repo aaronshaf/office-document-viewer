@@ -133,10 +133,97 @@ function finiteNumber(value: number | undefined): number | undefined {
  */
 const PDF_BASELINE_FROM_TOP_RATIO = 0.845;
 
+const embeddedBaselineCache = new WeakMap<
+  PdfDocumentIR['assets'],
+  Map<string, number | null>
+>();
+
+/**
+ * Computes the CSS `line-height: 1` baseline-from-top fraction directly from an embedded SFNT's
+ * `head.unitsPerEm`, `OS/2` (`USE_TYPO_METRICS`), and `hhea` tables.
+ */
+function readSfntBaselineRatio(bytes: Uint8Array): number | null {
+  if (bytes.length < 12) return null;
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const sfnt = dv.getUint32(0);
+  if (sfnt !== 0x0001_0000 && sfnt !== 0x74727565 && sfnt !== 0x4f54544f) return null;
+  const numTables = Math.min(64, dv.getUint16(4));
+  let headOff = -1;
+  let headLen = 0;
+  let hheaOff = -1;
+  let hheaLen = 0;
+  let os2Off = -1;
+  let os2Len = 0;
+  for (let i = 0; i < numTables; i += 1) {
+    const rec = 12 + i * 16;
+    if (rec + 16 > bytes.length) break;
+    const tag = dv.getUint32(rec);
+    const off = dv.getUint32(rec + 8);
+    const len = dv.getUint32(rec + 12);
+    if (off + len > bytes.length) continue;
+    if (tag === 0x68656164) {
+      headOff = off;
+      headLen = len;
+    } else if (tag === 0x68686561) {
+      hheaOff = off;
+      hheaLen = len;
+    } else if (tag === 0x4f532f32) {
+      os2Off = off;
+      os2Len = len;
+    }
+  }
+  if (headOff < 0 || headLen < 20) return null;
+  const upem = dv.getUint16(headOff + 18);
+  if (!(upem > 0)) return null;
+  let asc = 0;
+  let desc = 0;
+  let have = false;
+  if (os2Off >= 0 && os2Len >= 72) {
+    const fsSel = dv.getUint16(os2Off + 62);
+    if ((fsSel & 0x0080) !== 0) {
+      asc = dv.getInt16(os2Off + 68);
+      desc = dv.getInt16(os2Off + 70);
+      have = asc > 0;
+    }
+  }
+  if (!have && hheaOff >= 0 && hheaLen >= 8) {
+    asc = dv.getInt16(hheaOff + 4);
+    desc = dv.getInt16(hheaOff + 6);
+    have = asc > 0;
+  }
+  if (!have) return null;
+  const ratio = 0.5 + (asc + desc) / (2 * upem);
+  return Number.isFinite(ratio) ? Math.min(1.0, Math.max(0.6, ratio)) : null;
+}
+
+function embeddedBaselineFromTopRatio(
+  descriptor: PdfDocumentIR['fonts'][number] | undefined,
+  assets: PdfDocumentIR['assets'] | undefined,
+): number | undefined {
+  const assetId = descriptor?.embedded?.regularAssetId;
+  if (assetId === undefined || assets === undefined) return undefined;
+  let cache = embeddedBaselineCache.get(assets);
+  if (cache === undefined) {
+    cache = new Map();
+    embeddedBaselineCache.set(assets, cache);
+  }
+  const hit = cache.get(assetId);
+  if (hit !== undefined) return hit ?? undefined;
+  const bytes = assets[assetId]?.bytes;
+  const computed = bytes !== undefined ? readSfntBaselineRatio(bytes) : null;
+  cache.set(assetId, computed);
+  return computed ?? undefined;
+}
+
 function baselineFromTopRatio(
   span: PdfTextSpan,
   descriptor: PdfDocumentIR['fonts'][number] | undefined,
+  assets?: PdfDocumentIR['assets'],
 ): number {
+  const embeddedRatio = embeddedBaselineFromTopRatio(descriptor, assets);
+  if (embeddedRatio !== undefined) {
+    return embeddedRatio;
+  }
   const family = span.fontFamily?.trim().toLowerCase();
   if (family === undefined || family === '') {
     return PDF_BASELINE_FROM_TOP_RATIO;
@@ -156,9 +243,10 @@ function baselineFromTopRatio(
 function spanTopPt(
   span: PdfTextSpan,
   descriptor: PdfDocumentIR['fonts'][number] | undefined,
+  assets?: PdfDocumentIR['assets'],
 ): number {
   // PdfTextSpan.yPt is the baseline in top-down page points (ISO 32000 §9.4.4, flipped).
-  return span.yPt - span.fontSizePt * baselineFromTopRatio(span, descriptor);
+  return span.yPt - span.fontSizePt * baselineFromTopRatio(span, descriptor, assets);
 }
 
 function spanColor(
@@ -456,13 +544,14 @@ function renderTextSpan(
   pageNumber: number,
   options: RenderHtmlOptions,
   fonts: PdfDocumentIR['fonts'],
+  assets: PdfDocumentIR['assets'],
 ): string {
   const span = item.span;
   const descriptor =
     span.fontFamily !== undefined && span.fontFamily.trim() !== ''
       ? fonts.find((f) => f.name === span.fontFamily)
       : undefined;
-  const topPt = spanTopPt(span, descriptor);
+  const topPt = spanTopPt(span, descriptor, assets);
   const decls: string[] = [
     `left: ${pt(span.xPt)}`,
     `top: ${pt(topPt)}`,
@@ -531,20 +620,114 @@ function resolveFontStackFromName(
   );
 }
 
+function sanitizePdfCssFontUrl(rawUrl: string): string | undefined {
+  const trimmed = rawUrl.trim();
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('javascript:') || lower.startsWith('vbscript:')) {
+    return undefined;
+  }
+  const escaped = trimmed.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  return `url("${escaped}")`;
+}
+
+function pdfEmbeddedFontFormat(
+  mimeType: string | undefined,
+  assetUrl: string,
+): 'opentype' | 'truetype' | undefined {
+  const mime = mimeType?.toLowerCase();
+  if (mime === 'font/otf' || mime === 'application/font-sfnt') {
+    return 'opentype';
+  }
+  if (mime === 'font/ttf') {
+    return 'truetype';
+  }
+  const lowerUrl = assetUrl.trim().toLowerCase();
+  if (lowerUrl.startsWith('data:font/otf') || /\.otf(?:$|[?#])/i.test(lowerUrl)) {
+    return 'opentype';
+  }
+  if (lowerUrl.startsWith('data:font/ttf') || /\.ttf(?:$|[?#])/i.test(lowerUrl)) {
+    return 'truetype';
+  }
+  return undefined;
+}
+
 /** Inline `@font-face` rules for PDF embedded font assets (SSR / headless visual diff). */
 export function renderEmbeddedFontFaceCss(
   doc: PdfDocumentIR,
   assetUrls: ReadonlyMap<string, string>,
 ): string {
-  return buildEmbeddedFontFaceCss(doc, assetUrls);
+  const rules: string[] = [];
+  const passthroughFonts: PdfDocumentIR['fonts'][number][] = [];
+
+  for (const font of doc.fonts) {
+    const embedded = font.embedded;
+    if (embedded === undefined) {
+      continue;
+    }
+    if (!/^odv-pdf-(?:sym|emb)-/i.test(font.name.trim())) {
+      passthroughFonts.push(font);
+      continue;
+    }
+    const family = `'${font.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+    const assetIds = [
+      embedded.regularAssetId,
+      embedded.boldAssetId,
+      embedded.italicAssetId,
+      embedded.boldItalicAssetId,
+    ].filter((id): id is string => id !== undefined);
+    for (const assetId of assetIds) {
+      const assetUrl = assetUrls.get(assetId);
+      if (assetUrl === undefined) {
+        continue;
+      }
+      const srcUrl = sanitizePdfCssFontUrl(assetUrl);
+      if (srcUrl === undefined) {
+        continue;
+      }
+      const fmt = pdfEmbeddedFontFormat(doc.assets[assetId]?.mimeType, assetUrl);
+      const src = fmt !== undefined ? `${srcUrl} format('${fmt}')` : srcUrl;
+      // Cover the full weight/style/stretch range so browsers never apply synthetic bold/italic/condense
+      // on top of an embedded PDF subset that already bakes weight/slant/width into its outlines.
+      rules.push(
+        `@font-face{font-family: ${family};src: ${src};font-display: swap;font-weight: 100 900;font-style: oblique -90deg 90deg;font-stretch: 50% 200%}`,
+      );
+    }
+  }
+
+  const baseCss =
+    passthroughFonts.length > 0
+      ? buildEmbeddedFontFaceCss({ ...doc, fonts: passthroughFonts }, assetUrls)
+      : '';
+  return baseCss + rules.join('');
 }
 
 function resolvePdfFontStack(
   name: string,
   descriptor: PdfDocumentIR['fonts'][number] | undefined,
 ): string {
-  if (/^odv-pdf-sym-\d+$/i.test(name.trim())) {
-    return `'${name.replace(/'/g, '')}'`;
+  const trimmed = name.trim();
+  if (/^odv-pdf-sym-\d+$/i.test(trimmed)) {
+    return `'${trimmed.replace(/'/g, '')}'`;
+  }
+  if (/^odv-pdf-emb-/i.test(trimmed)) {
+    const embQuoted = `'${trimmed.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+    const alts = descriptor?.altNames ?? [];
+    const fallbackFamily =
+      alts.find((a) => a !== name && !/^[A-Z]{6}\+/.test(a) && !/^odv-pdf-/i.test(a)) ??
+      alts.find((a) => a !== name && !/^odv-pdf-/i.test(a));
+    if (fallbackFamily !== undefined && descriptor !== undefined) {
+      const cleanFallback = fallbackFamily.replace(/^[A-Z]{6}\+/, '');
+      const restAlts = alts.filter((a) => a !== name && a !== fallbackFamily && a !== cleanFallback);
+      const fallbackStack = resolvePdfFontStack(cleanFallback, {
+        ...descriptor,
+        name: cleanFallback,
+        ...(restAlts.length > 0 ? { altNames: restAlts } : { altNames: [] }),
+      });
+      return `${embQuoted}, ${fallbackStack}`;
+    }
+    const generic =
+      descriptor?.genericFamily ?? (descriptor?.pitch === 'fixed' ? 'monospace' : 'sans-serif');
+    return `${embQuoted}, ${generic}`;
   }
   if (name.trim().toLowerCase() === 'trebuchet ms') {
     return "'Trebuchet MS', 'Noto Sans', 'Liberation Sans', sans-serif";
@@ -621,34 +804,62 @@ function renderTextLayer(
   if (visibleSpans.length === 0) {
     return '';
   }
-  const ordered =
+  let ordered: readonly OrderedPdfSpan[];
+  if (
     page.spanOrder !== undefined &&
     page.spanOrder.length === page.textSpans.length &&
     page.spanOrder.every((idx) => Number.isInteger(idx) && idx >= 0 && idx < page.textSpans.length)
-      ? page.spanOrder
-          .map((spanIndex, lineIndex) => {
-            const span = page.textSpans[spanIndex];
-            if (span === undefined || !isOcgVisible(visibility, span.ocgId)) {
-              return undefined;
-            }
-            const rot = span.rotationDeg ?? 0;
-            const estWidthPt =
-              span.widthPt ?? Math.max(1, span.fontSizePt * Math.max(1, span.text.length) * 0.45);
-            return {
-              span,
-              colIndex: 0,
-              paraIndex: 0,
-              lineIndex,
-              isRotated: Math.abs(rot) > 15,
-              estWidthPt,
-            } satisfies OrderedPdfSpan;
-          })
-          .filter((item): item is OrderedPdfSpan => item !== undefined)
-      : orderPdfSpansForSelection(visibleSpans, page.widthPt);
+  ) {
+    const built: OrderedPdfSpan[] = [];
+    let currentCol = 0;
+    let prevY = -Infinity;
+    const recentWindow: { left: number; right: number }[] = [];
+    for (let lineIndex = 0; lineIndex < page.spanOrder.length; lineIndex += 1) {
+      const spanIndex = page.spanOrder[lineIndex]!;
+      const span = page.textSpans[spanIndex];
+      if (span === undefined || !isOcgVisible(visibility, span.ocgId)) {
+        continue;
+      }
+      const rot = span.rotationDeg ?? 0;
+      const isRotated = Math.abs(rot) > 15;
+      const estWidthPt =
+        span.widthPt ?? Math.max(1, span.fontSizePt * Math.max(1, span.text.length) * 0.45);
+      if (!isRotated) {
+        const left = span.xPt;
+        const right = span.xPt + estWidthPt;
+        if (recentWindow.length > 0 && span.yPt < prevY - 24) {
+          let maxR = -Infinity;
+          let minL = Infinity;
+          for (const prev of recentWindow) {
+            if (prev.right > maxR) maxR = prev.right;
+            if (prev.left < minL) minL = prev.left;
+          }
+          if (left >= maxR - 16 || right <= minL + 16) {
+            currentCol += 1;
+            recentWindow.length = 0;
+          }
+        }
+        recentWindow.push({ left, right });
+        if (recentWindow.length > 8) recentWindow.shift();
+        prevY = span.yPt;
+      }
+      built.push({
+        span,
+        colIndex: currentCol,
+        paraIndex: 0,
+        lineIndex,
+        isRotated,
+        estWidthPt,
+      });
+    }
+    ordered = built;
+  } else {
+    ordered = orderPdfSpansForSelection(visibleSpans, page.widthPt);
+  }
   const horizontal: string[] = [];
   const rotated: string[] = [];
   for (const item of ordered) {
-    const html = renderTextSpan(item, page.pageNumber, options, doc.fonts);
+    const html = renderTextSpan(item, page.pageNumber, options, doc.fonts, doc.assets);
     if (item.isRotated) {
       rotated.push(html);
     } else {

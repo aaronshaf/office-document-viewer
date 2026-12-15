@@ -30,6 +30,11 @@ export const MIN_CONTENT_HEIGHT_PT = 72;
 /** Vertical space reserved for the footnote separator rule + gap above the first footnote on a page. */
 export const FOOTNOTE_SEPARATOR_HEIGHT_PT = 12;
 
+/**
+ * Per-footnote reserve so heuristic pagination stays at or below Chromium line-wrap height (§17.11).
+ */
+export const FOOTNOTE_MEASURE_SAFETY_PT = 10;
+
 function footnoteSeparatorOverhead(existingCount: number, addedCount: number): number {
   return existingCount === 0 && addedCount > 0 ? FOOTNOTE_SEPARATOR_HEIGHT_PT : 0;
 }
@@ -275,12 +280,17 @@ function measureFootnoteBlocksHeight(
   lineHeightCtx: LineHeightContext,
 ): number {
   let total = 0;
+  let blockCount = 0;
   for (const b of blocks) {
     if (b.kind !== 'pageBreak') {
       total += sane(measure.measureBlockHeightPt(b, widthPt, lineHeightCtx));
+      blockCount += 1;
     }
   }
-  return total;
+  if (blockCount === 0) {
+    return total;
+  }
+  return total + FOOTNOTE_MEASURE_SAFETY_PT;
 }
 
 function splitFootnoteBlocks(
@@ -453,13 +463,11 @@ function measureUsedOnPage(
       h =
         entry === undefined
           ? 0
-          : entry.blocks.reduce(
-              (acc, b) =>
-                acc +
-                (b.kind === 'pageBreak'
-                  ? 0
-                  : sane(measure.measureBlockHeightPt(b, fnWidth, fnLineHeightCtx))),
-              0,
+          : measureFootnoteBlocksHeight(
+              entry.blocks,
+              measure,
+              fnWidth,
+              fnLineHeightCtx,
             ) * fnScale;
       fnCache.set(id, h);
     }
@@ -612,13 +620,11 @@ function paginateSection(
       h =
         entry === undefined
           ? 0
-          : entry.blocks.reduce(
-              (acc, b) =>
-                acc +
-                (b.kind === 'pageBreak'
-                  ? 0
-                  : sane(measure.measureBlockHeightPt(b, fnWidth, fnLineHeightCtx))),
-              0,
+          : measureFootnoteBlocksHeight(
+              entry.blocks,
+              measure,
+              fnWidth,
+              fnLineHeightCtx,
             ) * fnScale;
       fnCache.set(id, h);
     }

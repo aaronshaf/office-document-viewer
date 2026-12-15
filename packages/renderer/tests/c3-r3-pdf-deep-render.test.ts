@@ -88,7 +88,9 @@ describe('Campaign 3 R3 PDF deep renderer parity', () => {
       const html = renderPdfDocumentToHtml(irs, { mode: 'page-sheet', theme: 'light' }, new Map());
       expect(html).toContain('font-weight: 900');
       expect(html).toContain('font-stretch: condensed');
-      expect(html).toContain('-webkit-text-stroke:');
+      // With WASM CFF->OTF embedded fonts active, the hollow "1040" uses its real embedded outline glyphs
+      // (odv-pdf-emb-*); when embedded fonts are unavailable, it falls back to -webkit-text-stroke.
+      expect(html.includes('odv-pdf-emb-') || html.includes('-webkit-text-stroke:')).toBe(true);
     }
     const cvPath = resolve(TEST_DOCS, 'pdfjs-canvas-vectors.pdf');
     if (existsSync(cvPath)) {

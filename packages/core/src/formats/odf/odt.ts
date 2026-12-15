@@ -32,6 +32,7 @@ import { childElements, getAttr, getAttrLocal, parseXml, textContent, type XmlEl
 import type { ParseOptions } from '../docx/index.js';
 import { detectImageMime } from '../docx/drawing.js';
 import { parseOdfChart } from './chart.js';
+import { extractOdfEmbeddedFonts, mergeFontDescriptors } from './fonts.js';
 import { sanitizeOdfMathMl } from './mathml.js';
 import { ODF_NS } from './ns.js';
 import {
@@ -360,6 +361,11 @@ export function parseOdtArchive(archive: Archive, options: ParseOptions = {}): F
     pendingPageBreak: false,
   };
 
+  const embeddedFonts =
+    options.extractEmbeddedFonts === false
+      ? []
+      : extractOdfEmbeddedFonts(archive, [stylesRoot, contentRoot], ctx.assets, diag);
+
   // ---- tracked changes ----------------------------------------------------
   for (const tc of childElements(text, ODF_NS.text, 'tracked-changes')) {
     parseTrackedChanges(tc, ctx);
@@ -410,7 +416,7 @@ export function parseOdtArchive(archive: Archive, options: ParseOptions = {}): F
     kind: 'flow',
     format: 'odt',
     metadata,
-    fonts: sheet.fonts,
+    fonts: mergeFontDescriptors(sheet.fonts, embeddedFonts),
     detectedScripts: detector.result(),
     assets: ctx.assets,
     diagnostics: [],
@@ -555,44 +561,89 @@ const DEFAULT_TEXT_PT = 12;
  * paragraph height. `char`, `paragraph`, `page` and `frame` anchors float (their `layout` is set by
  * `imageLayoutFromFrame`) and take no flow height, so they are excluded here.
  */
-function paragraphHeightPt(p: ParagraphBlock): number {
-  let size: number | undefined;
-  let imageH = 0;
-  for (const c of p.children) {
-    if ((c.kind === 'text' || c.kind === 'field') && c.style.fontSizePt !== undefined) {
-      size = Math.max(size ?? 0, c.style.fontSizePt);
+function inlineTextStats(nodes: readonly InlineNode[]): { chars: number; lineBreaks: number; tabGroups: number; maxFontPt: number | undefined; maxImageH: number } {
+  let chars = 0;
+  let lineBreaks = 0;
+  let tabGroups = 0;
+  let inTab = false;
+  let maxFontPt: number | undefined;
+  let maxImageH = 0;
+  for (const c of nodes) {
+    if (c.kind === 'tab') {
+      if (!inTab) {
+        tabGroups += 1;
+        inTab = true;
+      }
+      continue;
+    }
+    inTab = false;
+    if (c.kind === 'text') {
+      chars += c.text.length;
+      if (c.style.fontSizePt !== undefined) maxFontPt = Math.max(maxFontPt ?? 0, c.style.fontSizePt);
+    } else if (c.kind === 'field') {
+      chars += c.fallbackText.length || 2;
+      if (c.style.fontSizePt !== undefined) maxFontPt = Math.max(maxFontPt ?? 0, c.style.fontSizePt);
+    } else if (c.kind === 'hyperlink') {
+      const sub = inlineTextStats(c.children);
+      chars += sub.chars;
+      lineBreaks += sub.lineBreaks;
+      tabGroups += sub.tabGroups;
+      if (sub.maxFontPt !== undefined) maxFontPt = Math.max(maxFontPt ?? 0, sub.maxFontPt);
+      maxImageH = Math.max(maxImageH, sub.maxImageH);
+    } else if (c.kind === 'break' && c.breakType === 'line') {
+      lineBreaks += 1;
     } else if (c.kind === 'image' && c.layout === undefined) {
-      imageH = Math.max(imageH, c.heightPt ?? 0);
+      maxImageH = Math.max(maxImageH, c.heightPt ?? 0);
     }
   }
-  const fontPt = size ?? p.style.emptyLineFontSizePt ?? DEFAULT_TEXT_PT;
+  return { chars, lineBreaks, tabGroups, maxFontPt, maxImageH };
+}
+
+function paragraphHeightPt(p: ParagraphBlock, contentWidthPt?: number): number {
+  const stats = inlineTextStats(p.children);
+  const fontPt = stats.maxFontPt ?? p.style.emptyLineFontSizePt ?? DEFAULT_TEXT_PT;
   const natural = fontPt * NATURAL_LINE_FACTOR;
   const rule = p.style.lineHeightRule ?? 'auto';
   let line: number;
   if (rule === 'exact' && p.style.lineHeightPt !== undefined) line = p.style.lineHeightPt;
   else if (rule === 'atLeast' && p.style.lineHeightPt !== undefined) line = Math.max(p.style.lineHeightPt, natural);
   else line = natural * (p.style.lineHeight ?? 1);
-  return (p.style.spaceBeforePt ?? 0) + Math.max(line, imageH) + (p.style.spaceAfterPt ?? 0);
+
+  let lines = 1 + stats.lineBreaks;
+  if (contentWidthPt !== undefined && contentWidthPt > 0 && stats.chars > 0) {
+    const effectiveWidth = Math.max(
+      36,
+      contentWidthPt - (p.style.indentLeftPt ?? 0) - (p.style.indentRightPt ?? 0),
+    );
+    const estWidthPt = stats.chars * fontPt * 0.52 + stats.tabGroups * 18;
+    lines = Math.max(lines, Math.ceil(estWidthPt / effectiveWidth) + stats.lineBreaks);
+  }
+  const borderPad =
+    (p.style.borders?.top !== undefined ? (p.style.borders.top.widthPt ?? 0.5) + 2 : 0) +
+    (p.style.borders?.bottom !== undefined ? (p.style.borders.bottom.widthPt ?? 0.5) + 2 : 0);
+  const textH = lines === 1 ? Math.max(line, stats.maxImageH) : line * lines;
+  return (p.style.spaceBeforePt ?? 0) + textH + borderPad + (p.style.spaceAfterPt ?? 0);
 }
 
-function tableHeightPt(t: TableBlock): number {
+function tableHeightPt(t: TableBlock, contentWidthPt?: number): number {
   let total = 0;
   for (const row of t.rows) {
     let rowH = 0;
+    const cellW = contentWidthPt !== undefined && row.cells.length > 0 ? contentWidthPt / row.cells.length : undefined;
     for (const cell of row.cells) {
       const pad = (cell.paddingPt?.top ?? 0) + (cell.paddingPt?.bottom ?? 0);
-      rowH = Math.max(rowH, blocksHeightPt(cell.blocks) + pad);
+      rowH = Math.max(rowH, blocksHeightPt(cell.blocks, cellW) + pad);
     }
     total += row.heightRule === 'exact' && row.heightPt !== undefined ? row.heightPt : Math.max(rowH, row.heightPt ?? 0);
   }
   return total;
 }
 
-function blocksHeightPt(blocks: readonly BlockNode[]): number {
+function blocksHeightPt(blocks: readonly BlockNode[], contentWidthPt?: number): number {
   let total = 0;
   for (const b of blocks) {
-    if (b.kind === 'paragraph') total += paragraphHeightPt(b);
-    else if (b.kind === 'table') total += tableHeightPt(b);
+    if (b.kind === 'paragraph') total += paragraphHeightPt(b, contentWidthPt);
+    else if (b.kind === 'table') total += tableHeightPt(b, contentWidthPt);
   }
   return total;
 }
@@ -644,9 +695,11 @@ function buildSections(blocks: BlockNode[], breakpoints: Array<{ index: number; 
   return slices.map((slice, i) => {
     const layout = slice.master?.layoutName === undefined ? undefined : sheet.pageLayouts.get(slice.master.layoutName);
     const hf = slice.master === undefined ? {} : loadHf(slice.master);
+    const contentWidthPt =
+      (layout?.widthPt ?? 595.28) - (layout?.margins.left ?? 56.7) - (layout?.margins.right ?? 56.7);
     const contentPt = {
-      ...(hf.header?.defaultBlocks !== undefined ? { header: blocksHeightPt(hf.header.defaultBlocks) } : {}),
-      ...(hf.footer?.defaultBlocks !== undefined ? { footer: blocksHeightPt(hf.footer.defaultBlocks) } : {}),
+      ...(hf.header?.defaultBlocks !== undefined ? { header: blocksHeightPt(hf.header.defaultBlocks, contentWidthPt) } : {}),
+      ...(hf.footer?.defaultBlocks !== undefined ? { footer: blocksHeightPt(hf.footer.defaultBlocks, contentWidthPt) } : {}),
     };
     return {
       id: `section-${i + 1}`,

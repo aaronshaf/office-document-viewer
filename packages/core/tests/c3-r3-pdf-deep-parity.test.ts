@@ -205,7 +205,7 @@ describe('Campaign 3 R3 PDF deep parity (ISO 32000-1)', () => {
     const irsPath = resolve(TEST_DOCS, 'irs-form-1040.pdf');
     if (existsSync(irsPath)) {
       const irs = parsePdf(new Uint8Array(readFileSync(irsPath))) as PdfDocumentIR;
-      const names = irs.fonts.map((f) => f.name);
+      const names = irs.fonts.flatMap((f) => [f.name, ...(f.altNames ?? [])]);
       expect(names).toContain('Helvetica Condensed');
       expect(names).toContain('Helvetica Black Condensed');
       expect(names).toContain('Helvetica Outline');

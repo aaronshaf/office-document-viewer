@@ -16,6 +16,9 @@
     {"id":"page-tabs-structure-order-valid","input":{"pageTabs":"S"},"expected":{"valid":true}},
     {"id":"marked-content-artifact-excluded","input":{"isArtifact":true,"actualText":"Page 1","glyphText":"1"},"expected":{"text":null}},
     {"id":"marked-content-actualtext-replaces-glyphs","input":{"isArtifact":false,"actualText":"fi","glyphText":"?"},"expected":{"text":"fi"}},
-    {"id":"table-th-scope-column-valid","input":{"tableScope":"Column"},"expected":{"valid":true}}
+    {"id":"table-th-scope-column-valid","input":{"tableScope":"Column"},"expected":{"valid":true}},
+    {"id":"rtl-extraction-actualtext-precedence","input":{"hasActualText":true,"hasReversedChars":true,"isVisualRtlRun":true},"expected":{"mode":"actualText"}},
+    {"id":"rtl-extraction-visual-rtl-reverses","input":{"hasActualText":false,"hasReversedChars":false,"isVisualRtlRun":true},"expected":{"mode":"reverseRtlPreserveLtrAndMirrorBrackets"}},
+    {"id":"rtl-bracket-mirror-open-paren","input":{"rtlBracket":"("},"expected":{"mirrored":")"}}
   ]
 }

@@ -207,6 +207,18 @@
         { "spec": "ISO-32000-2", "ref": "§9.10.2 Mapping character codes to Unicode values" }
       ],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.font.aglSuffixFallbackOnUfffd",
+      "kind": "behavior",
+      "subject": ["/ToUnicode <FFFD>", "/Encoding /Differences", "AGL .suffix & _ ligature"],
+      "value": "when /ToUnicode is absent or maps a character code to the Unicode replacement character U+FFFD (as InDesign does for OpenType stylistic alternates such as /t_h.1, /i.noconnect, /t.up, /s.alt, /n.up), viewers fall back to the /Encoding /Differences glyph name per Adobe Glyph List §2: strip everything from the first '.' onward, split ligature names on '_', and map each component through the Adobe Glyph List",
+      "viewer_relevance": "recovering readable Unicode from /Differences glyph names avoids U+FFFD replacement boxes across InDesign books and stylistic-alternate runs",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.10.2 Mapping Character Codes to Unicode Values" },
+        { "spec": "observation", "ref": "InDesign PDF exports emitting <FFFD> in /ToUnicode alongside stylistic-alternate /Differences glyph names" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

@@ -241,9 +241,14 @@ function defaultParagraphFontSizePt(headingLevel: ParagraphBlock['headingLevel']
 function collectParagraphRunMetrics(nodes: readonly InlineNode[]): {
   dominantFontFamily: string | undefined;
   maxFontSizePt: number | undefined;
+  minFontSizePt: number | undefined;
+  allRunsSized: boolean;
 } {
   let dominantFontFamily: string | undefined;
   let maxFontSizePt: number | undefined;
+  let minFontSizePt: number | undefined;
+  let sawTextRun = false;
+  let allRunsSized = true;
   const walk = (list: readonly InlineNode[]): void => {
     for (const node of list) {
       if (node.kind === 'text' || node.kind === 'field') {
@@ -251,9 +256,22 @@ function collectParagraphRunMetrics(nodes: readonly InlineNode[]): {
         if (dominantFontFamily === undefined && family !== undefined && family.length > 0) {
           dominantFontFamily = family;
         }
-        if (node.style.fontSizePt !== undefined) {
+        const isSuperOrSub =
+          node.style.verticalAlign === 'superscript' || node.style.verticalAlign === 'subscript';
+        const hasVisibleText = node.kind === 'field' || node.text.length > 0;
+        if (hasVisibleText) {
+          sawTextRun = true;
+          if (node.style.fontSizePt === undefined) {
+            allRunsSized = false;
+          }
+        }
+        if (node.style.fontSizePt !== undefined && node.style.fontSizePt > 0) {
           maxFontSizePt =
             maxFontSizePt === undefined ? node.style.fontSizePt : Math.max(maxFontSizePt, node.style.fontSizePt);
+          if (!isSuperOrSub) {
+            minFontSizePt =
+              minFontSizePt === undefined ? node.style.fontSizePt : Math.min(minFontSizePt, node.style.fontSizePt);
+          }
         }
       } else if (node.kind === 'hyperlink') {
         walk(node.children);
@@ -263,7 +281,12 @@ function collectParagraphRunMetrics(nodes: readonly InlineNode[]): {
     }
   };
   walk(nodes);
-  return { dominantFontFamily, maxFontSizePt };
+  return {
+    dominantFontFamily,
+    maxFontSizePt,
+    minFontSizePt,
+    allRunsSized: sawTextRun && allRunsSized && minFontSizePt !== undefined,
+  };
 }
 
 function usesGridOrExtra(
@@ -276,10 +299,11 @@ function usesGridOrExtra(
 
 function paragraphLineHeightCss(
   style: ParagraphStyle,
-  ctx: Pick<RenderContext, 'noLeading' | 'lineGridPitchPt' | 'inHeaderFooter' | 'tableCellDepth' | 'theme'> | undefined,
+  ctx: Pick<RenderContext, 'mode' | 'noLeading' | 'lineGridPitchPt' | 'inHeaderFooter' | 'tableCellDepth' | 'theme'> | undefined,
   metricsSource: { readonly children: readonly InlineNode[]; readonly headingLevel?: ParagraphBlock['headingLevel'] },
 ): { lineHeightCss: string[]; classSuffix: string; dataAttrs: string } {
-  const { dominantFontFamily, maxFontSizePt: runMax } = collectParagraphRunMetrics(metricsSource.children);
+  const { dominantFontFamily, maxFontSizePt: runMax, minFontSizePt, allRunsSized } =
+    collectParagraphRunMetrics(metricsSource.children);
   const maxFontSizePt = runMax ?? defaultParagraphFontSizePt(metricsSource.headingLevel);
   const naturalFactor = naturalFontLineFactor(dominantFontFamily, ctx?.noLeading);
   const gridPitchPt =
@@ -290,6 +314,7 @@ function paragraphLineHeightCss(
   const lineHeightCss: string[] = [];
   let classSuffix = '';
   const dataParts: string[] = [];
+  const isPageLayout = ctx !== undefined && ctx.mode !== 'reflow';
 
   if (style.lineHeightRule === 'exact' && style.lineHeightPt !== undefined) {
     const exactPt = roundPt(snapLineHeightToGridPt(style.lineHeightPt, gridPitchPt, snap));
@@ -319,6 +344,20 @@ function paragraphLineHeightCss(
       snapLineHeightToGridPt(maxFontSizePt * naturalFactor + extraPt, gridPitchPt, snap),
     );
     lineHeightCss.push(`line-height: ${pt(resolvedPt)}`);
+  } else if (isPageLayout && style.lineHeightPt === undefined) {
+    // ECMA-376 §17.3.1.33 / ODF 1.3 §20.204: omitted w:spacing/@w:line defaults to single
+    // spacing (1.0 × natural font line factor), not the viewer's reflow 1.5× reading lead.
+    const defaultSingle = Math.round(naturalFactor * 1000) / 1000;
+    lineHeightCss.push(`line-height: ${defaultSingle}`);
+  }
+
+  // CSS 2.2 §10.8.1: a block container's inline-formatting-context strut inherits the root
+  // font-size (~12pt) unless the block itself sets font-size, inflating 8pt–10pt paragraphs
+  // (footnotes, abstracts, dense lists). When every text run in a page-layout paragraph has
+  // an explicit font-size, set <p>'s font-size to the minimum non-super/sub run size so the
+  // strut never inflates small lines while larger runs still expand their own lines naturally.
+  if (isPageLayout && allRunsSized && minFontSizePt !== undefined && style.emptyLineFontSizePt === undefined) {
+    lineHeightCss.push(`font-size: ${pt(minFontSizePt)}`);
   }
 
   const va = mapTextVerticalAlignToCss(style.textVerticalAlign);
@@ -332,7 +371,7 @@ function paragraphLineHeightCss(
 function paragraphStyleCss(
   style: ParagraphStyle,
   pagination: ParagraphPaginationHints | undefined,
-  ctx: Pick<RenderContext, 'noLeading' | 'lineGridPitchPt' | 'inHeaderFooter' | 'tableCellDepth' | 'theme'> | undefined,
+  ctx: Pick<RenderContext, 'mode' | 'noLeading' | 'lineGridPitchPt' | 'inHeaderFooter' | 'tableCellDepth' | 'theme'> | undefined,
   metricsSource: { readonly children: readonly InlineNode[]; readonly headingLevel?: ParagraphBlock['headingLevel'] },
 ): ParagraphCssBits {
   const parts: string[] = [];

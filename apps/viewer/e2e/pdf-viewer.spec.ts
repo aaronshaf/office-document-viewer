@@ -230,7 +230,7 @@ test.describe('PDF showcase', () => {
       await expect(page.locator('[aria-live="polite"]').filter({ hasText: /\d+\s*(of|\/)\s*\d+|match/i }).first()).toBeVisible();
     });
 
-    test('highlighting a selected passage persists it in the Notes panel', async ({ page }) => {
+    test('highlighting a selected passage persists it in the Comments panel', async ({ page }) => {
       await openRfc(page);
       await selectSpans(page, 0, 4);
       await page.getByRole('button', { name: 'Tools', exact: true }).click();
@@ -238,9 +238,9 @@ test.describe('PDF showcase', () => {
       await expect.poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber'))).toBe(true);
       const notesTrigger = page.getByTestId('notes-trigger');
       await expect(notesTrigger).toBeVisible();
-      await expect(notesTrigger).toHaveAttribute('aria-label', 'Comments and notes (1)');
+      await expect(notesTrigger).toHaveAttribute('aria-label', 'Comments (1)');
       await notesTrigger.click();
-      const commentsPanel = page.getByRole('complementary', { name: 'Comments and notes' });
+      const commentsPanel = page.getByRole('complementary', { name: 'Comments', exact: true });
       await expect(commentsPanel).toBeVisible();
       await expect(commentsPanel.getByTestId('annotations-list').locator('li')).toHaveCount(1);
       await page.reload();
@@ -248,6 +248,60 @@ test.describe('PDF showcase', () => {
         timeout: 45_000,
       });
       await expect.poll(() => page.evaluate(() => CSS.highlights.has('odv-ann-amber'))).toBe(true);
+    });
+
+    test('Comments panel lists comments only: a footnote-heavy DOCX shows zero footnotes', async ({ page }) => {
+      await page.goto('/');
+      await page.evaluate(() => window.localStorage.clear());
+      await page.goto('/?file=/test-documents/hart-natural-law-thesis.docx');
+      const stage = page.getByTestId('document-stage');
+      await expect(stage).toHaveAttribute('data-doc-loaded', 'true', { timeout: 45_000 });
+      // The footnotes are rendered on the pages themselves...
+      await expect(stage.locator('.odv-fnref, [id^="odv-fnref-"]').first()).toBeAttached();
+      // ...so the Comments panel has no footnote or endnote sections and no filter bar.
+      await page.getByTestId('notes-trigger').click();
+      const commentsPanel = page.getByRole('complementary', { name: 'Comments', exact: true });
+      await expect(commentsPanel).toBeVisible();
+      await expect(commentsPanel.getByRole('heading', { name: 'Footnotes', exact: true })).toHaveCount(0);
+      await expect(commentsPanel.getByRole('heading', { name: 'Endnotes', exact: true })).toHaveCount(0);
+      await expect(commentsPanel.getByText(/^Footnote \d+$/)).toHaveCount(0);
+      await expect(commentsPanel.getByRole('group', { name: 'Filter notes' })).toHaveCount(0);
+      await expect(commentsPanel.getByTestId('comments-empty')).toHaveText(
+        'No comments yet. Select text to add a comment.',
+      );
+      await expect(page.getByTestId('notes-trigger')).toHaveAttribute('aria-label', 'Comments');
+    });
+
+    test('an emoji reaction shows a margin pill beside the page while Comments is closed; clicking removes it', async ({ page }) => {
+      await openRfc(page);
+      await expect(page.getByTestId('comments-panel')).toHaveCount(0);
+
+      // First reaction: a pill appears in the right margin immediately, with the panel still closed.
+      await selectSpans(page, 0, 4);
+      await page.getByTestId('margin-selection-pill').getByTestId('margin-add-reaction').click();
+      await page.getByTestId('margin-selection-pill').getByRole('button', { name: 'React with 😄' }).click();
+      await expect(page.getByTestId('comments-panel')).toHaveCount(0);
+      const pill = page.getByTestId('margin-reaction-pill');
+      await expect(pill).toHaveCount(1);
+      await expect(pill).toContainText('😄');
+      await expect(pill).toContainText('1');
+      await expect(pill).toHaveAttribute('aria-label', /^Reaction 😄 \(1\) on .+ — click to remove$/);
+      // Reaction-only pills are not Comments-panel cards.
+      await expect(page.getByTestId('notes-trigger')).toHaveAttribute('aria-label', 'Comments');
+
+      // Same emoji on the same passage merges into one pill with a count.
+      await selectSpans(page, 0, 4);
+      await page.getByTestId('margin-selection-pill').getByTestId('margin-add-reaction').click();
+      await page.getByTestId('margin-selection-pill').getByRole('button', { name: 'React with 😄' }).click();
+      await expect(pill).toHaveCount(1);
+      await expect(pill).toContainText('2');
+
+      // Clicking the pill removes one reaction at a time, then the pill is gone.
+      await pill.click();
+      await expect(pill).toContainText('1');
+      await pill.click();
+      await expect(pill).toHaveCount(0);
+      await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true');
     });
 
     test('triple-click selects the whole visual paragraph', async ({ page }) => {
