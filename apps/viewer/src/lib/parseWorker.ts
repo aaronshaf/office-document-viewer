@@ -35,15 +35,82 @@ interface WorkerGlobalScopeLike {
     type: 'message',
     listener: (event: MessageEvent<ParseWorkerRequest>) => void,
   ): void;
-  postMessage(message: OutboundMessage): void;
+  postMessage(message: OutboundMessage, transfer?: Transferable[]): void;
 }
 
-const workerScope = self as unknown as WorkerGlobalScopeLike;
+const workerScope = (
+  typeof globalThis !== 'undefined' ? globalThis : ({} as object)
+) as unknown as WorkerGlobalScopeLike;
 
-workerScope.addEventListener('message', (event: MessageEvent<ParseWorkerRequest>) => {
+const PROGRESS_THROTTLE_MS = 16;
+
+export function shouldEmitProgress(
+  phase: string,
+  fraction: number,
+  lastPhase: string | undefined,
+  elapsedMs: number,
+  intervalMs: number = PROGRESS_THROTTLE_MS,
+): boolean {
+  if (fraction === 1) return true;
+  if (phase !== lastPhase) return true;
+  return elapsedMs >= intervalMs;
+}
+
+function arrayBufferOf(bytes: Uint8Array | undefined): ArrayBuffer | undefined {
+  if (bytes === undefined) return undefined;
+  const buf = bytes.buffer;
+  return buf instanceof ArrayBuffer ? buf : undefined;
+}
+
+/**
+ * Unique transferable `ArrayBuffer`s backing IR binary payloads. Shared or sliced views of the
+ * same buffer are listed once so `postMessage(..., transfer)` cannot detach a buffer twice.
+ */
+export function collectDocumentTransferables(doc: OfficeDocumentIR): ArrayBuffer[] {
+  const seen = new Set<ArrayBuffer>();
+  const out: ArrayBuffer[] = [];
+
+  const add = (bytes: Uint8Array | undefined): void => {
+    const buf = arrayBufferOf(bytes);
+    if (buf === undefined || seen.has(buf)) return;
+    seen.add(buf);
+    out.push(buf);
+  };
+
+  for (const asset of Object.values(doc.assets)) {
+    add(asset.bytes);
+  }
+  for (const font of doc.fonts) {
+    const extra = font as { readonly embeddedBytes?: Uint8Array };
+    add(extra.embeddedBytes);
+  }
+  return out;
+}
+
+function post(message: OutboundMessage, transfer?: ArrayBuffer[]): void {
+  if (transfer !== undefined && transfer.length > 0) {
+    try {
+      workerScope.postMessage(message, transfer);
+      return;
+    } catch {
+      // Structured clone without transfer still delivers a usable document.
+    }
+  }
+  workerScope.postMessage(message);
+}
+
+function onParseWorkerMessage(event: MessageEvent<ParseWorkerRequest>): void {
   const { id, bytes } = event.data;
+  let lastPhase: string | undefined;
+  let lastTs = Number.NEGATIVE_INFINITY;
   try {
     const doc = parseDocumentWithProgress(new Uint8Array(bytes), {}, (ev) => {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (!shouldEmitProgress(ev.phase, ev.fraction, lastPhase, now - lastTs)) {
+        return;
+      }
+      lastPhase = ev.phase;
+      lastTs = now;
       const message: ParseWorkerProgressMessage = {
         type: 'progress',
         id,
@@ -51,19 +118,19 @@ workerScope.addEventListener('message', (event: MessageEvent<ParseWorkerRequest>
         fraction: ev.fraction,
         ...(ev.detail !== undefined ? { detail: ev.detail } : {}),
       };
-      workerScope.postMessage(message);
+      post(message);
     });
-    workerScope.postMessage({ id, ok: true, doc });
+    post({ id, ok: true, doc }, collectDocumentTransferables(doc));
   } catch (error: unknown) {
     if (error instanceof DocumentParseError) {
-      workerScope.postMessage({
+      post({
         id,
         ok: false,
         code: error.code,
         message: error.message,
       });
     } else {
-      workerScope.postMessage({
+      post({
         id,
         ok: false,
         code: null,
@@ -71,4 +138,10 @@ workerScope.addEventListener('message', (event: MessageEvent<ParseWorkerRequest>
       });
     }
   }
-});
+}
+
+try {
+  workerScope.addEventListener('message', onParseWorkerMessage);
+} catch {
+  // Loaded outside a worker (unit tests) — helpers remain usable.
+}

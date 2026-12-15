@@ -62,4 +62,22 @@ describe('Round 7 PDF renderer parity: font weight, stretch, and fallback stacks
     const html = renderPdfDocumentToHtml(doc, { mode: 'page-sheet', theme: 'light' }, new Map());
     expect(html).toContain('&#39;SFTT0800&#39;, &#39;Liberation Mono&#39;, &#39;DejaVu Sans Mono&#39;, monospace');
   });
+
+  it('positions per-glyph tracked spans at exact left coordinates without combined tracking target width', () => {
+    const doc = makeDoc(
+      [
+        { text: 'O', xPt: 40.535, yPt: 82.865, fontSizePt: 8.966, fontFamily: 'Lato', bold: true, widthPt: 6.97 },
+        { text: 'R', xPt: 49.3, yPt: 82.865, fontSizePt: 8.966, fontFamily: 'Lato', bold: true, widthPt: 5.56 },
+        { text: 'I', xPt: 56.65, yPt: 82.865, fontSizePt: 8.966, fontFamily: 'Lato', bold: true, widthPt: 2.72 },
+        { text: 'G', xPt: 61.16, yPt: 82.865, fontSizePt: 8.966, fontFamily: 'Lato', bold: true, widthPt: 6.45 },
+      ],
+      [{ name: 'Lato', genericFamily: 'sans-serif' }],
+    );
+    const html = renderPdfDocumentToHtml(doc, { mode: 'page-sheet', theme: 'light' }, new Map());
+    expect(html).toContain('left: 40.535pt');
+    expect(html).toContain('left: 49.3pt');
+    expect(html).toContain('data-pdf-target-w="6.97"');
+    expect(html).toContain('data-pdf-target-w="5.56"');
+    expect(html).not.toContain('data-pdf-target-w="27.69"');
+  });
 });

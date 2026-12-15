@@ -817,6 +817,34 @@ function evaluatePageLayout(input: Record<string, unknown>): unknown {
     return { forcesBreak: String(input.sectionType) !== 'continuous' };
   }
 
+  if (
+    'isPage1' in input &&
+    'isSoftBreak' in input &&
+    'isPageBreakBefore' in input &&
+    'suppressSpBfAfterPgBrk' in input
+  ) {
+    const isPage1 = Boolean(input.isPage1);
+    const isSoftBreak = Boolean(input.isSoftBreak);
+    const isPageBreakBefore = Boolean(input.isPageBreakBefore);
+    const suppressSpBfAfterPgBrk = Boolean(input.suppressSpBfAfterPgBrk);
+    const suppressed =
+      isPage1 || isSoftBreak
+        ? true
+        : isPageBreakBefore
+          ? suppressSpBfAfterPgBrk
+          : false;
+    return { suppressed };
+  }
+
+  if ('continuousPgSzChanged' in input) {
+    return { newSheet: Boolean(input.continuousPgSzChanged) };
+  }
+
+  if ('odfMasterPageName' in input) {
+    const name = String(input.odfMasterPageName);
+    return { forcesBreak: name !== '' };
+  }
+
   throw new Error(`Unhandled page-layout input: ${JSON.stringify(input)}`);
 }
 
@@ -2524,6 +2552,17 @@ function evaluateCharts(input: Record<string, unknown>): unknown {
     return { autoTitle: autoTitle ?? null };
   }
 
+  if ('barSeriesCount' in input && 'gapWidthPct' in input && 'overlapPct' in input) {
+    const seriesCount = Number(input.barSeriesCount);
+    const gapWidthPct = Number(input.gapWidthPct);
+    const overlapPct = Number(input.overlapPct);
+    const totalUnits =
+      seriesCount === 0
+        ? gapWidthPct
+        : seriesCount * 100 - (seriesCount - 1) * overlapPct + gapWidthPct;
+    return { totalUnits };
+  }
+
   throw new Error(`Unhandled charts input: ${JSON.stringify(input)}`);
 }
 
@@ -3929,6 +3968,14 @@ function evaluatePdfDocFormatting(input: Record<string, unknown>): unknown {
     else if (gap * 2 < spaceWidth * 3) regime = 'wordSpace';
     else regime = 'tabularJump';
     return { regime };
+  }
+  if ('baseFontSuffix' in input) {
+    const suffix = String(input.baseFontSuffix);
+    let weight = 400;
+    if (suffix === '-Blk' || suffix === '-BlkCn' || suffix === '-Black') weight = 900;
+    else if (suffix === '-Bd' || suffix === '-BdIt' || suffix === '-Bold') weight = 700;
+    else if (suffix === '-Dm' || suffix === '-SemiBd' || suffix === '-Demi') weight = 600;
+    return { weight };
   }
   throw new Error(`Unhandled pdf-doc-formatting input: ${JSON.stringify(input)}`);
 }

@@ -1,6 +1,7 @@
 import {
   useRef,
   useState,
+  type CSSProperties,
   type ChangeEvent,
   type DragEvent,
   type FormEvent,
@@ -582,38 +583,40 @@ export function Landing({
         </div>
       </header>
 
-      {(error !== null || loadingLabel !== null) && (
+      {error !== null && (
         <div className={styles.landingNotices}>
-          {error !== null && (
-            <div role="alert" className={styles.alert}>
-              {error}
-            </div>
-          )}
+          <div role="alert" className={styles.alert}>
+            {error}
+          </div>
+        </div>
+      )}
 
-          {loadingLabel !== null && (
-            <div role="status" aria-live="polite" className={styles.status}>
-              <span className={styles.spinner} aria-hidden="true" />
-              <div className={styles.loadingStatusBody}>
-                <span>{loadingLabel}</span>
-                {loadingProgress !== null && (
-                  <div
-                    className={styles.parseProgress}
-                    role="progressbar"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(loadingProgress * 100)}
-                    aria-label="Opening document"
-                    title={loadingProgressDetail ?? undefined}
-                  >
-                    <div
-                      className={styles.parseProgressFill}
-                      style={{ width: `${Math.round(loadingProgress * 100)}%` }}
-                    />
-                  </div>
-                )}
+      {loadingLabel !== null && (
+        <div role="status" aria-live="polite" className={styles.landingLoadingToast}>
+          <span className={styles.spinner} aria-hidden="true" />
+          <div className={styles.loadingStatusBody}>
+            <span>{loadingLabel}</span>
+            {loadingProgress !== null && (
+              <div
+                className={styles.parseProgress}
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(loadingProgress * 100)}
+                aria-label="Opening document"
+                title={loadingProgressDetail ?? undefined}
+              >
+                <div
+                  className={styles.parseProgressFill}
+                  style={
+                    {
+                      '--progress-scale': String(Math.max(0, Math.min(1, loadingProgress))),
+                    } as CSSProperties
+                  }
+                />
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
 

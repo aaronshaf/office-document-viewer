@@ -513,7 +513,7 @@ function wrapPaginatedPrintHtml(doc: FlowDocumentIR, paginated: PaginatedDocumen
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><style>
 ${css}
 html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
-.odv-root,.odv-mode-paginated,.odv-mode-page-sheet{margin:0 !important;padding:0 !important;gap:0 !important;background:#fff !important;}
+.odv-root,.odv-mode-paginated,.odv-mode-page-sheet{margin:0 !important;padding:0 !important;gap:0 !important;background:#fff !important;align-items:flex-start !important;}
 .odv-page{margin:0 !important;box-shadow:none !important;border:0 !important;}
 </style></head><body><div class="odv-root" data-format="${doc.format}">${html}</div></body></html>`;
 }
@@ -526,7 +526,7 @@ function wrapPdfSinglePageHtml(doc: PdfDocumentIR, pageIndex: number): string {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><style>
 ${css}
 html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
-.odv-root,.odv-mode-paginated,.odv-mode-page-sheet{margin:0 !important;padding:0 !important;gap:0 !important;background:#fff !important;}
+.odv-root,.odv-mode-paginated,.odv-mode-page-sheet{margin:0 !important;padding:0 !important;gap:0 !important;background:#fff !important;align-items:flex-start !important;}
 .odv-pdf-page{margin:0 !important;box-shadow:none !important;border:0 !important;}
 </style></head><body><div class="odv-root" data-format="pdf">${html}</div><script>
 (function(){

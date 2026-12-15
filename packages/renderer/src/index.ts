@@ -8,7 +8,6 @@ import {
 import { AssetRegistry } from './assets.js';
 import { getBaseStylesheet } from './css.js';
 import { loadEmbeddedFonts, loadEmbeddedFontsWithReady } from './fonts.js';
-import { fitPdfTextLayerWidths } from './pdfHtml.js';
 import { attachPdfSelectionStabilizer } from './pdfSelectionStability.js';
 import {
   type OutlineItem,
@@ -23,7 +22,7 @@ export { exportSelfContainedHtml } from './exportHtml.js';
 export type { ArchivalHtmlOptions } from './exportHtml.js';
 export { exportDocumentToMarkdown } from './exportMarkdown.js';
 export type { MarkdownExportOptions } from './exportMarkdown.js';
-export { fitPdfTextLayerWidths, renderPdfDocumentToHtml } from './pdfHtml.js';
+export { renderPdfDocumentToHtml } from './pdfHtml.js';
 export { orderPdfSpansForSelection } from './pdfReadingOrder.js';
 export type { OrderedPdfSpan } from './pdfReadingOrder.js';
 export {
@@ -60,6 +59,149 @@ export {
 export interface RenderHandle {
   readonly outline: readonly OutlineItem[];
   dispose(): void;
+}
+
+/** Pages beyond this count are shelled immediately and hydrated in idle/rAF chunks. */
+export const DEFERRED_PAGE_THRESHOLD = 24;
+
+const PT_TO_PX = 96 / 72;
+const WIDTH_FIT_EPSILON = 0.015;
+const WIDTH_FIT_MIN_RATIO = 0.55;
+const WIDTH_FIT_MAX_RATIO = 1.45;
+const WIDTH_FIT_SKIP_TINY_PX = 8;
+
+function parseCssPt(value: string | undefined | null): number | undefined {
+  if (value === undefined || value === null || value === '') {
+    return undefined;
+  }
+  const match = /(-?[\d.]+)\s*pt/i.exec(value);
+  if (match === null) {
+    return undefined;
+  }
+  const n = Number(match[1]);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function pageWidthPtFromStyle(page: HTMLElement): number | undefined {
+  const fromStyle = parseCssPt(page.style?.width);
+  if (fromStyle !== undefined) {
+    return fromStyle;
+  }
+  const attr = typeof page.getAttribute === 'function' ? page.getAttribute('style') : null;
+  if (attr === null || attr === '') {
+    return undefined;
+  }
+  const match = /(?:^|;)\s*width:\s*(-?[\d.]+)\s*pt/i.exec(attr);
+  if (match === null) {
+    return undefined;
+  }
+  const n = Number(match[1]);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function collectPdfPages(root: HTMLElement): HTMLElement[] {
+  if (typeof root.matches === 'function' && root.matches('.odv-pdf-page')) {
+    return [root];
+  }
+  if (typeof root.querySelectorAll !== 'function') {
+    return [];
+  }
+  return Array.from(root.querySelectorAll<HTMLElement>('.odv-pdf-page'));
+}
+
+/**
+ * Horizontal `/Widths` locking with a single document-wide read pass then a single write pass,
+ * so thousands of PDF text spans do not force a synchronous reflow per node.
+ */
+export function fitPdfTextLayerWidths(root: HTMLElement): void {
+  if (root === undefined || root === null) {
+    return;
+  }
+  const pages = collectPdfPages(root);
+  if (pages.length === 0) {
+    return;
+  }
+
+  type SpanWork = {
+    readonly el: HTMLElement;
+    readonly targetPx: number;
+    readonly pageIndex: number;
+  };
+
+  const work: SpanWork[] = [];
+  const toClear: HTMLElement[] = [];
+
+  for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+    const page = pages[pageIndex]!;
+    if (typeof page.querySelectorAll !== 'function') {
+      continue;
+    }
+    const spans = Array.from(page.querySelectorAll<HTMLElement>('.odv-pdf-span[data-pdf-target-w]'));
+    for (const el of spans) {
+      if (el.dataset.pdfRot !== undefined && el.dataset.pdfRot !== '') {
+        continue;
+      }
+      if (el.dataset.pdfScaled === '1') {
+        toClear.push(el);
+      }
+      const targetPt = Number(el.dataset.pdfTargetW);
+      if (!(targetPt > 0) || !Number.isFinite(targetPt)) {
+        continue;
+      }
+      const targetPx = targetPt * PT_TO_PX;
+      const text = el.textContent ?? '';
+      if (text.length <= 1 && targetPx < WIDTH_FIT_SKIP_TINY_PX) {
+        continue;
+      }
+      if (typeof el.getBoundingClientRect !== 'function') {
+        continue;
+      }
+      work.push({ el, targetPx, pageIndex });
+    }
+  }
+
+  for (const el of toClear) {
+    el.style.transform = '';
+    delete el.dataset.pdfScaled;
+  }
+
+  const pageScales = new Array<number>(pages.length);
+  for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+    const page = pages[pageIndex]!;
+    const widthPt = pageWidthPtFromStyle(page);
+    if (widthPt === undefined || !(widthPt > 0) || typeof page.getBoundingClientRect !== 'function') {
+      pageScales[pageIndex] = 1;
+      continue;
+    }
+    const rect = page.getBoundingClientRect();
+    const nominalPx = widthPt * PT_TO_PX;
+    if (!(rect.width > 0) || !(nominalPx > 0)) {
+      pageScales[pageIndex] = 1;
+      continue;
+    }
+    const scale = rect.width / nominalPx;
+    pageScales[pageIndex] = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  }
+
+  const queued: Array<{ el: HTMLElement; transform: string }> = [];
+  for (const item of work) {
+    const pageScale = pageScales[item.pageIndex] ?? 1;
+    const naturalPx = item.el.getBoundingClientRect().width / pageScale;
+    if (!(naturalPx > 0) || !Number.isFinite(naturalPx)) {
+      continue;
+    }
+    const ratio = item.targetPx / naturalPx;
+    if (!Number.isFinite(ratio) || Math.abs(ratio - 1) <= WIDTH_FIT_EPSILON) {
+      continue;
+    }
+    const clamped = Math.min(WIDTH_FIT_MAX_RATIO, Math.max(WIDTH_FIT_MIN_RATIO, ratio));
+    queued.push({ el: item.el, transform: `scaleX(${clamped.toFixed(4)})` });
+  }
+
+  for (const { el, transform } of queued) {
+    el.style.transform = transform;
+    el.dataset.pdfScaled = '1';
+  }
 }
 
 const STYLE_MARKER = 'data-odv-styles';
@@ -239,8 +381,203 @@ function attachPdfFormHandlers(container: HTMLElement): () => void {
   };
 }
 
+type DeferredPage = {
+  readonly page: HTMLElement;
+  readonly content: DocumentFragment;
+  hydrated: boolean;
+};
+
+function canDeferMount(container: HTMLElement): boolean {
+  return (
+    typeof document !== 'undefined' &&
+    typeof document.createElement === 'function' &&
+    typeof document.createDocumentFragment === 'function' &&
+    typeof container.querySelectorAll === 'function' &&
+    typeof container.appendChild === 'function'
+  );
+}
+
+function collectMountedPages(root: HTMLElement): HTMLElement[] {
+  if (typeof root.querySelectorAll !== 'function') {
+    return [];
+  }
+  return Array.from(root.querySelectorAll<HTMLElement>('.odv-page'));
+}
+
+function applyHtml(container: HTMLElement, html: string, deferLarge: boolean): DeferredPage[] {
+  if (!deferLarge || !canDeferMount(container)) {
+    container.innerHTML = html;
+    return [];
+  }
+
+  const staging = document.createElement('div');
+  staging.innerHTML = html;
+  const pages = collectMountedPages(staging);
+  const deferred: DeferredPage[] = [];
+  if (pages.length > DEFERRED_PAGE_THRESHOLD) {
+    for (let i = DEFERRED_PAGE_THRESHOLD; i < pages.length; i++) {
+      const page = pages[i]!;
+      const content = document.createDocumentFragment();
+      while (page.firstChild) {
+        content.appendChild(page.firstChild);
+      }
+      deferred.push({ page, content, hydrated: false });
+    }
+  }
+  container.replaceChildren();
+  while (staging.firstChild) {
+    container.appendChild(staging.firstChild);
+  }
+  return deferred;
+}
+
+function hydrateDeferredPage(entry: DeferredPage): void {
+  if (entry.hydrated) {
+    return;
+  }
+  entry.page.appendChild(entry.content);
+  entry.hydrated = true;
+}
+
+function scheduleDeferredHydration(
+  deferred: DeferredPage[],
+  shouldFitPdf: boolean,
+  isDisposed: () => boolean,
+): () => void {
+  if (deferred.length === 0) {
+    return () => undefined;
+  }
+
+  let rafId = 0;
+  let idleId = 0;
+  let cursor = 0;
+  let io: IntersectionObserver | undefined;
+
+  const fitIfNeeded = (page: HTMLElement): void => {
+    if (shouldFitPdf) {
+      fitPdfTextLayerWidths(page);
+    }
+  };
+
+  const hydrateOne = (entry: DeferredPage): void => {
+    if (entry.hydrated) {
+      return;
+    }
+    hydrateDeferredPage(entry);
+    fitIfNeeded(entry.page);
+  };
+
+  const flushAll = (): void => {
+    for (const entry of deferred) {
+      hydrateOne(entry);
+    }
+    cursor = deferred.length;
+  };
+
+  const pump = (): void => {
+    if (isDisposed()) {
+      return;
+    }
+    const started = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    while (cursor < deferred.length) {
+      const entry = deferred[cursor]!;
+      cursor++;
+      hydrateOne(entry);
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (now - started >= 8) {
+        break;
+      }
+    }
+    while (cursor < deferred.length && deferred[cursor]!.hydrated) {
+      cursor++;
+    }
+    if (cursor < deferred.length && !isDisposed()) {
+      rafId = requestAnimationFrame(pump);
+    }
+  };
+
+  const onBeforePrint = (): void => {
+    flushAll();
+  };
+
+  const onFindKey = (event: KeyboardEvent): void => {
+    if ((event.ctrlKey || event.metaKey) && (event.key === 'f' || event.key === 'F' || event.key === 'g' || event.key === 'G')) {
+      flushAll();
+    }
+  };
+
+  if (typeof IntersectionObserver === 'function') {
+    io = new IntersectionObserver(
+      (entries) => {
+        if (isDisposed()) {
+          return;
+        }
+        for (const observed of entries) {
+          if (!observed.isIntersecting) {
+            continue;
+          }
+          const match = deferred.find((d) => d.page === observed.target);
+          if (match !== undefined) {
+            hydrateOne(match);
+            io?.unobserve(match.page);
+          }
+        }
+      },
+      { root: null, rootMargin: '800px 0px', threshold: 0 },
+    );
+    for (const entry of deferred) {
+      io.observe(entry.page);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('beforeprint', onBeforePrint);
+    window.addEventListener('keydown', onFindKey);
+  }
+
+  if (typeof requestAnimationFrame === 'function') {
+    rafId = requestAnimationFrame(pump);
+  } else {
+    flushAll();
+  }
+
+  const ric = (
+    typeof requestIdleCallback === 'function'
+      ? requestIdleCallback
+      : undefined
+  );
+  if (ric !== undefined) {
+    const idlePump = (): void => {
+      if (isDisposed() || cursor >= deferred.length) {
+        return;
+      }
+      pump();
+      if (cursor < deferred.length) {
+        idleId = ric(idlePump) as unknown as number;
+      }
+    };
+    idleId = ric(idlePump) as unknown as number;
+  }
+
+  return () => {
+    if (rafId !== 0 && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafId);
+    }
+    if (idleId !== 0 && typeof cancelIdleCallback === 'function') {
+      cancelIdleCallback(idleId);
+    }
+    io?.disconnect();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('beforeprint', onBeforePrint);
+      window.removeEventListener('keydown', onFindKey);
+    }
+  };
+}
+
 /**
  * Mounts a document into a DOM container with styles, assets, and embedded fonts.
+ * Large paginated Flow documents and PDFs mount page shells immediately and hydrate
+ * remaining page interiors in idle/rAF chunks.
  */
 export function mountDocument(
   container: HTMLElement,
@@ -278,9 +615,18 @@ export function mountDocument(
   const { html, outline } = renderDocumentToHtml(doc, renderOpts);
 
   container.classList.add('odv-root', modeRootClass(mode));
-  container.innerHTML = html;
+
+  const deferLarge =
+    (doc.kind === 'pdf' && mode !== 'reflow') ||
+    (doc.kind === 'flow' && mode === 'paginated');
+  const deferred = applyHtml(container, html, deferLarge);
 
   let disposed = false;
+  let cancelHydration = scheduleDeferredHydration(
+    deferred,
+    doc.kind === 'pdf' && mode !== 'reflow',
+    () => disposed,
+  );
   const fontHandle = loadEmbeddedFontsWithReady(doc);
 
   const shouldFitPdfWidths = doc.kind === 'pdf' && mode !== 'reflow';
@@ -296,11 +642,6 @@ export function mountDocument(
         if (disposed) {
           return;
         }
-        for (const node of container.querySelectorAll('.odv-pdf-span[data-pdf-scaled]')) {
-          const el = node as HTMLElement;
-          el.style.transform = '';
-          delete el.dataset.pdfScaled;
-        }
         fitPdfTextLayerWidths(container);
       });
     }
@@ -313,7 +654,13 @@ export function mountDocument(
       }
       const repaginated = paginateForMount(doc, options.measureMode);
       const updated = renderDocumentToHtml(doc, { ...renderOpts, paginated: repaginated });
-      container.innerHTML = updated.html;
+      cancelHydration();
+      const nextDeferred = applyHtml(container, updated.html, true);
+      cancelHydration = scheduleDeferredHydration(
+        nextDeferred,
+        false,
+        () => disposed,
+      );
     });
   }
 
@@ -321,6 +668,7 @@ export function mountDocument(
     outline,
     dispose(): void {
       disposed = true;
+      cancelHydration();
       detachPdfSelection?.();
       detachPdfForms?.();
       fontHandle.cleanup();

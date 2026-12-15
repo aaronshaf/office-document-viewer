@@ -45,6 +45,21 @@ describe('round 5 chart renderer (gap/overlap, txPr, axis headroom)', () => {
     expect(tight).not.toMatch(/>\s*5\s*<\/text>[\s\S]*y="[\d.]+"[^>]*>5</);
   });
 
+  it('stretches chart-area blipFill (ECMA-376 §20.1.8.56) and draws sharp column corners', () => {
+    const svg = renderChartToSvg(
+      columnChart({
+        backgroundImageAssetId: 'bg:test',
+        gapWidth: 219,
+        overlap: -27,
+      }),
+      { resolveAssetUrl: (id) => (id === 'bg:test' ? 'data:image/jpeg;base64,x' : undefined) },
+    );
+    expect(svg).toContain('preserveAspectRatio="none"');
+    expect(svg).not.toContain('preserveAspectRatio="xMidYMid slice"');
+    const bar = svg.match(/<rect[^>]+fill="#2563eb"[^>]*>/)?.[0] ?? '';
+    expect(bar).not.toContain('rx="');
+  });
+
   it('honors gapWidth and overlap in clustered bar geometry (wider gap → narrower bars)', () => {
     const dense = renderChartToSvg(columnChart({ gapWidth: 50, overlap: 0 }));
     const wideGap = renderChartToSvg(columnChart({ gapWidth: 219, overlap: -27 }));

@@ -12,6 +12,9 @@
     {"id":"odf-page-usage-mirrored","input":{"pageUsage":"mirrored","isRightPage":false},"expected":{"allowed":true}},
     {"id":"odf-page-usage-left-blocks-right","input":{"pageUsage":"left","isRightPage":true},"expected":{"allowed":false}},
     {"id":"mirror-margins-even-swaps","input":{"mirrorMargins":true,"isEvenPage":true,"marginLeft":1440,"marginRight":1080},"expected":{"effectiveLeftTwips":1080}},
-    {"id":"section-continuous-no-break","input":{"sectionType":"continuous"},"expected":{"forcesBreak":false}}
+    {"id":"section-continuous-no-break","input":{"sectionType":"continuous"},"expected":{"forcesBreak":false}},
+    {"id":"wml-space-before-suppressed-soft-break","input":{"isPage1":false,"isSoftBreak":true,"isPageBreakBefore":false,"suppressSpBfAfterPgBrk":false},"expected":{"suppressed":true}},
+    {"id":"wml-continuous-margin-only-same-sheet","input":{"continuousPgSzChanged":false},"expected":{"newSheet":false}},
+    {"id":"odf-empty-master-page-no-break","input":{"odfMasterPageName":""},"expected":{"forcesBreak":false}}
   ]
 }

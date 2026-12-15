@@ -239,8 +239,9 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
         'aspect-ratio': `${doc.slideWidthPt} / ${doc.slideHeightPt}`,
         'background-color': bg,
         'background-image': bgImage,
-        'background-size': bgImgUrl !== undefined ? 'cover' : undefined,
-        'background-position': bgImgUrl !== undefined ? 'center' : undefined,
+        // ECMA-376 §20.1.8.56: default slide `a:blipFill` with `a:stretch/a:fillRect` fills the slide box.
+        'background-size': bgImgUrl !== undefined ? '100% 100%' : undefined,
+        'background-position': bgImgUrl !== undefined ? 'left top' : undefined,
       })} aria-label="${escapeAttr(slide.title ?? `Slide ${slide.index + 1}`)}">${elements}</section>`;
       const slideNumber = `<span class="odv-slide-number" aria-hidden="true">${slide.index + 1}</span>`;
       const speakerNotes =

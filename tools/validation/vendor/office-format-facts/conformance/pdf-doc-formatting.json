@@ -12,6 +12,7 @@
     {"id":"tj-regime-kerning","input":{"tjAdj":-40,"spaceWidth":333},"expected":{"regime":"kerning"}},
     {"id":"tj-regime-tracking","input":{"tjAdj":-150,"spaceWidth":333},"expected":{"regime":"tracking"}},
     {"id":"tj-regime-word-space","input":{"tjAdj":-330,"spaceWidth":333},"expected":{"regime":"wordSpace"}},
-    {"id":"tj-regime-tabular-jump","input":{"tjAdj":-700,"spaceWidth":333},"expected":{"regime":"tabularJump"}}
+    {"id":"tj-regime-tabular-jump","input":{"tjAdj":-700,"spaceWidth":333},"expected":{"regime":"tabularJump"}},
+    {"id":"basefont-suffix-blkcn-900","input":{"baseFontSuffix":"-BlkCn"},"expected":{"weight":900}}
   ]
 }

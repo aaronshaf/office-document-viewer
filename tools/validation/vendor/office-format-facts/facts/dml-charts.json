@@ -232,6 +232,44 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "dml.chart.barGapWidthAndOverlap",
+      "kind": "behavior",
+      "subject": ["c:gapWidth", "c:overlap"],
+      "value": {
+        "gapWidth": "percentage of a single bar width (0..500, default 150) inserted as space between adjacent category clusters",
+        "overlap": "signed percentage (-100..100, default 0 for clustered, 100 for stacked) controlling adjacent series overlap; negative values (e.g. -27) insert intra-cluster gaps between bars",
+        "slot_formula": "for S series in a category slot of width W, total units U = S * 100 - (S - 1) * overlap + gapWidth, barWidth = W * 100 / U, and series pitch = barWidth * (100 - overlap) / 100"
+      },
+      "viewer_relevance": "computing bar width and intra-cluster spacing from (seriesCount, gapWidth, overlap) matches Excel and Impress clustered/stacked column geometry exactly",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.2.2.75 c:gapWidth, §21.2.2.131 c:overlap, §21.2.3.16 ST_GapAmount, §21.2.3.31 ST_Overlap" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart.valAxAutoScaling",
+      "kind": "behavior",
+      "subject": ["c:valAx/c:scaling", "c:majorUnit"],
+      "value": "when c:min, c:max, and c:majorUnit are omitted on c:valAx, chart engines compute nice rounded major steps (1/2/5 * 10^k) and add positive headroom above the data maximum (e.g. data max 5.0 scaling to 0..6 with majorUnit 1, anchoring baseline at 0 for bar/column charts when all values are non-negative)",
+      "viewer_relevance": "prevents top bars and data labels from colliding with the upper plotArea edge when axis bounds are automatic",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.2.2.226 c:valAx, §21.2.2.104 c:majorUnit, §21.2.2.159 c:scaling" },
+        { "spec": "observation", "ref": "Excel and Impress automatic value-axis headroom and nice-step rounding" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "dml.chart.txPrInheritanceOrder",
+      "kind": "behavior",
+      "subject": ["c:txPr", "c:chartSpace/c:txPr", "a:defRPr", "a:rPr"],
+      "value": "chart text run formatting resolves from explicit a:r/a:rPr -> paragraph a:pPr/a:defRPr inside the element's own c:txPr (e.g. c:title/c:txPr) -> c:chartSpace/c:txPr defaults -> theme fontScheme and clrScheme (applying colour transforms such as a:lumMod and a:lumOff)",
+      "viewer_relevance": "ensures chart titles, axis tick labels, and legends inherit chart-wide typography and theme luminance tints consistently",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.2.2.216 c:txPr, §21.1.2.3.9 a:rPr, §20.1.2.3.18 a:lumMod" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "dml.chart.manualLayout",
       "kind": "content-model",
       "subject": ["c:layout", "c:manualLayout", "c:layoutTarget", "c:xMode", "c:yMode", "c:wMode", "c:hMode"],

@@ -90,4 +90,27 @@ describe('Round 7 PDF parity: font style & clipping (ISO 32000-1)', () => {
     expect(paths).toHaveLength(1);
     expect(paths[0]!.d).toContain('M50 742');
   });
+
+  it('splits tracked TJ runs into per-glyph spans without inflating widthPt while keeping the word joined in blocks', () => {
+    const stream = 'BT /F1 10 Tf 72 700 Td [(O)-200(R)-200(I)-200(G)] TJ ET';
+    const bytes = buildMinimalPdf({
+      1: '<< /Type /Catalog /Pages 2 0 R >>',
+      2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+      4: `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+      5: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    });
+    const doc = parsePdf(bytes) as PdfDocumentIR;
+    const spans = doc.pages[0]!.textSpans;
+    expect(spans.map((s) => s.text)).toEqual(['O', 'R', 'I', 'G']);
+    // Each glyph is positioned at its exact xPt (strictly increasing) with single-glyph widthPt (no -200 tracking baked in).
+    for (let i = 1; i < spans.length; i += 1) {
+      expect(spans[i]!.xPt).toBeGreaterThan(spans[i - 1]!.xPt + (spans[i - 1]!.widthPt ?? 0));
+    }
+    const blockText = doc.pages[0]!.blocks
+      .flatMap((b) => (b.kind === 'paragraph' ? b.children : []))
+      .map((c) => (c.kind === 'text' ? c.text : ''))
+      .join('');
+    expect(blockText).toBe('ORIG');
+  });
 });

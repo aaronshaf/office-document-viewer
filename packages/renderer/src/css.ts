@@ -910,10 +910,10 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   margin-top: auto;
   width: 100%;
   max-width: none;
-  padding-top: 6pt;
+  padding-top: 0;
   border-top: none;
-  font-size: 0.85em;
-  line-height: 1.35;
+  font-size: inherit;
+  line-height: inherit;
 }
 
 .odv-page-footnotes::before {
@@ -923,7 +923,7 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   height: 0;
   border-top: 0.75pt solid currentColor;
   opacity: 0.4;
-  margin-bottom: 6pt;
+  margin-bottom: 3pt;
   margin-inline-end: auto;
 }
 
@@ -1553,9 +1553,16 @@ ${DYSLEXIA_RULES}
 }
 
 .odv-mode-reflow .odv-math-display,
-.odv-mode-reflow math[display='block'] {
+.odv-mode-reflow .odv-math-block {
   max-width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.2em;
+}
+
+.odv-mode-reflow math[display='block'] {
+  max-width: 100%;
+  overflow: visible;
 }
 
 /* ECMA-376 Part 1 §17.3.1.33: omitted w:spacing/@w:line in WordprocessingML defaults to single-line auto spacing. */
@@ -1640,7 +1647,7 @@ ${DYSLEXIA_RULES}
 
 .odv-multicol-fn-col1 > .odv-footnotes-col {
   margin-top: auto;
-  padding-top: 8pt;
+  padding-top: 2pt;
 }
 
 .odv-multicol-fn-rest {

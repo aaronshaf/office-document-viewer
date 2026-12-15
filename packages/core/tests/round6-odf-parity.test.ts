@@ -185,3 +185,85 @@ describe('Round 6 ODP text-frame layout from graphic properties', () => {
     expect(text.content.insetsPt).toEqual({ top: 7.2, right: 7.2, bottom: 7.2, left: 7.2 });
   });
 });
+
+describe('Round 6 ODF list label run formatting', () => {
+  it('maps the level text style onto ListItemMeta.markerStyle (ODF 1.3 §19.891 list-level-style-number)', () => {
+    const content = `<?xml version="1.0"?><office:document-content ${NS}>
+      <office:automatic-styles>
+        <style:style style:name="ChapterNumber" style:family="text">
+          <style:text-properties fo:color="#b2b2b2" fo:font-size="96pt"/>
+        </style:style>
+        <text:list-style style:name="L1">
+          <text:list-level-style-number text:level="1" text:style-name="ChapterNumber" style:num-format="1" style:num-suffix=". "/>
+        </text:list-style>
+        <text:list-style style:name="L2">
+          <text:list-level-style-number text:level="1" style:num-format="1" style:num-suffix=". "/>
+        </text:list-style>
+        <text:list-style style:name="L3">
+          <text:list-level-style-number text:level="1" style:num-format="1" style:num-suffix=". ">
+            <style:text-properties fo:font-size="20pt"/>
+          </text:list-level-style-number>
+        </text:list-style>
+      </office:automatic-styles>
+      <office:body><office:text>
+        <text:list text:style-name="L1"><text:list-item><text:p>Big label</text:p></text:list-item></text:list>
+        <text:list text:style-name="L2"><text:list-item><text:p>Plain label</text:p></text:list-item></text:list>
+        <text:list text:style-name="L3"><text:list-item><text:p>Direct label</text:p></text:list-item></text:list>
+      </office:text></office:body>
+    </office:document-content>`;
+    const doc = parseOdt(makeOdt(content));
+    validateDocumentIR(doc);
+    const [big, plain, direct] = paragraphs(doc);
+    expect(big?.list?.markerText).toBe('1. ');
+    expect(big?.list?.markerStyle).toEqual({ color: '#b2b2b2', fontSizePt: 96 });
+    expect(plain?.list?.markerText).toBe('1. ');
+    expect(plain?.list?.markerStyle).toBeUndefined();
+    expect(direct?.list?.markerStyle).toEqual({ fontSizePt: 20 });
+  });
+});
+
+describe('Round 6 ODF header dynamic spacing', () => {
+  const headerStyles = (dynamic: boolean, headerParaStyle: string): string => `<?xml version="1.0"?><office:document-styles ${NS}>
+      <office:styles>
+        <style:style style:name="HeaderBody" style:family="paragraph">
+          <style:text-properties fo:font-size="${headerParaStyle}"/>
+        </style:style>
+      </office:styles>
+      <office:automatic-styles>
+        <style:page-layout style:name="PLh">
+          <style:page-layout-properties fo:page-width="210mm" fo:page-height="297mm" fo:margin-top="20mm" fo:margin-bottom="20mm" fo:margin-left="20mm" fo:margin-right="20mm"/>
+          <style:header-style>
+            <style:header-footer-properties fo:min-height="36pt" fo:margin-bottom="32.4pt"${dynamic ? ' style:dynamic-spacing="true"' : ''}/>
+          </style:header-style>
+          <style:footer-style/>
+        </style:page-layout>
+      </office:automatic-styles>
+      <office:master-styles>
+        <style:master-page style:name="Standard" style:page-layout-name="PLh">
+          <style:header><text:p text:style-name="HeaderBody"/></style:header>
+        </style:master-page>
+      </office:master-styles>
+    </office:document-styles>`;
+  const bodyXml = `<?xml version="1.0"?><office:document-content ${NS}>
+      <office:body><office:text><text:p>Body</text:p></office:text></office:body>
+    </office:document-content>`;
+  const marginTopPt = 20 * (72 / 25.4);
+
+  it('keeps the full spacing gap below fo:min-height when dynamic-spacing is false (§20.264)', () => {
+    const doc = parseOdt(makeOdt(bodyXml, headerStyles(false, '12pt')));
+    expect(doc.sections[0]?.pageSetup.marginsPt.top).toBeCloseTo(marginTopPt + 36 + 32.4, 2);
+  });
+
+  it('lets small header content consume part of the spacing gap when dynamic-spacing is true', () => {
+    // 12pt empty header paragraph: 12 * 1.15 = 13.8pt of content, so the gap shrinks to 32.4 - 13.8.
+    const doc = parseOdt(makeOdt(bodyXml, headerStyles(true, '12pt')));
+    expect(doc.sections[0]?.pageSetup.marginsPt.top).toBeCloseTo(marginTopPt + 36 + (32.4 - 13.8), 1);
+    expect(doc.sections[0]?.pageSetup.headerDistancePt).toBeCloseTo(marginTopPt, 2);
+  });
+
+  it('pushes the body origin inward by content taller than the spacing gap when dynamic-spacing is true', () => {
+    // 40pt header text: 40 * 1.15 = 46pt, which exceeds both fo:min-height and the 32.4pt gap.
+    const doc = parseOdt(makeOdt(bodyXml, headerStyles(true, '40pt')));
+    expect(doc.sections[0]?.pageSetup.marginsPt.top).toBeCloseTo(marginTopPt + 46, 1);
+  });
+});

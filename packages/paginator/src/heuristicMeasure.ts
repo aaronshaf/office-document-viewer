@@ -296,6 +296,15 @@ function layoutParagraph(
   walk(p.children);
   lines.push(cur);
   let heights = lines.map((l) => lineHeightPt(p, l, ctx));
+  // ODF 1.4 §16.34 / ECMA-376 §17.9.10: a list/outline marker sits on the paragraph's first line,
+  // so its resolved font size participates in line 1's box height (e.g. 96pt chapter labels).
+  const markerPt = p.list?.markerStyle?.fontSizePt;
+  if (markerPt !== undefined && markerPt > 0 && lines.length > 0 && lines[0]!.font < markerPt) {
+    heights[0] = Math.max(
+      heights[0]!,
+      lineHeightPt(p, { ...lines[0]!, font: markerPt }, ctx),
+    );
+  }
   heights = [...applySuppressTopAutoLeadingToHeights(p, heights, ctx)];
   if (floats.heightPt > 0) {
     const totalTextH = heights.reduce((a, b) => a + b, 0);

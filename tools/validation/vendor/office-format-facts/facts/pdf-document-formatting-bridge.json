@@ -153,6 +153,18 @@
         { "spec": "observation", "ref": "pdf.js canvas.js / text_layer.js width scaling and browser Type 1 PFB substitution" }
       ],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.docfmt.trackedTjLetterSpacingVsScaleX",
+      "kind": "behavior",
+      "subject": "Tracked TJ runs (letter-spacing) vs horizontal scaleX glyph distortion",
+      "value": "when a TJ array inserts uniform negative tracking adjustments between consecutive letters (e.g. [(O)-200(R)-200(I)-200(G)]), DOM/HTML viewers should position characters via CSS letter-spacing (or per-glyph offsets) rather than stretching the entire span with horizontal scaleX, which distorts glyph stroke proportions",
+      "viewer_relevance": "keeps letter-spaced small-caps headings and figure labels crisp instead of horizontally bloated",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.4.3 Text-Showing Operators (TJ)" },
+        { "spec": "observation", "ref": "tracked TJ heading rendering in DOM PDF viewers" }
+      ],
+      "confidence": "inferred"
     }
   ]
 }

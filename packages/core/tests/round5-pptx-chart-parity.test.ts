@@ -36,6 +36,10 @@ describe('round 5 PPTX chart parity (gapWidth, overlap, txPr)', () => {
     expect(node.valueAxisLabelStyle?.fontSizePt).toBeCloseTo(11.97, 1);
     expect(node.categoryAxisLabelStyle?.fontSizePt).toBeCloseTo(11.97, 1);
     expect(node.legendLabelStyle?.fontSizePt).toBeCloseTo(11.97, 1);
+    expect(node.backgroundImageAssetId).toBeDefined();
+    expect(node.borderColor).toMatch(/^#[0-9a-f]{6}$/);
+    expect(node.widthPt).toBeGreaterThan(600);
+    expect(node.heightPt).toBeGreaterThan(400);
   });
 
   it('parseChartPart reads gapWidth/overlap defaults range and txPr bold/color', () => {

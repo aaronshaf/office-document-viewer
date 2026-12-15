@@ -279,9 +279,9 @@ describe('academic corpus pagination calibration', () => {
 
     if (counts['ucl-thesis-template.docx'] !== undefined) {
       const ucl = counts['ucl-thesis-template.docx']!;
-      // naturalFontLineFactor (1.15 default) tightens line boxes vs legacy 1.2 (~4%).
-      expect(ucl.pages).toBe(49);
-      expect(ucl.content).toBe(34);
+      // Overflow-absorbed trailing empty paragraphs tighten UCL closer to LibreOffice (38 exported pages).
+      expect(ucl.pages).toBe(47);
+      expect(ucl.content).toBe(33);
     }
     if (counts['ieee-transactions-two-column.docx'] !== undefined) {
       expect(counts['ieee-transactions-two-column.docx']!.pages).toBeLessThanOrEqual(10);

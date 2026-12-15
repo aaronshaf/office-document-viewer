@@ -3165,8 +3165,8 @@ function clausePaginatorCalibStream(assert: Assert): void {
   const adapter = paginatorSource.createHeuristicMeasureAdapter();
   const batch = paginatorSource.paginateDocument(docDirect, adapter);
   assert(
-    'ucl-thesis-template.docx reports calibrated contentPageCount (34) vs 49 physical pages (with odd-page parity pads)',
-    batch.pages.length === 49 && batch.contentPageCount === 34,
+    'ucl-thesis-template.docx reports calibrated contentPageCount (33) vs 47 physical pages (with odd-page parity pads)',
+    batch.pages.length === 47 && batch.contentPageCount === 33,
     `pages=${batch.pages.length}, contentPageCount=${batch.contentPageCount}`,
   );
 
@@ -5128,6 +5128,24 @@ function clauseMirrorMarginsAndPageUsage(assert: Assert): void {
     (odvViewerOracle.evaluate('page-layout', { pageUsage: 'mirrored', isRightPage: false }) as { allowed: boolean }).allowed &&
     (odvViewerOracle.evaluate('page-layout', { pageUsage: 'mirrored', isRightPage: true }) as { allowed: boolean }).allowed;
   assert('ODF page-usage="mirrored" allows both left and right pages', mirroredAllowsBoth);
+
+  const softBreakSuppress = odvViewerOracle.evaluate('page-layout', {
+    isPage1: false,
+    isSoftBreak: true,
+    isPageBreakBefore: false,
+    suppressSpBfAfterPgBrk: false,
+  }) as { suppressed: boolean };
+  assert('w:spacing/@w:before suppressed after soft page break', softBreakSuppress.suppressed === true);
+
+  const continuousMargins = odvViewerOracle.evaluate('page-layout', {
+    continuousPgSzChanged: false,
+  }) as { newSheet: boolean };
+  assert('continuous section margin-only change stays on same sheet', continuousMargins.newSheet === false);
+
+  const emptyMaster = odvViewerOracle.evaluate('page-layout', {
+    odfMasterPageName: '',
+  }) as { forcesBreak: boolean };
+  assert('ODF style:master-page-name="" does not force page break', emptyMaster.forcesBreak === false);
 }
 
 function clauseTabsBarAndLeaders(assert: Assert): void {
@@ -5801,6 +5819,18 @@ function clauseLineHeightR39AndFacts42Snapshot(assert: Assert): void {
   assert('resolveWmlEmptyParaHeightTwips resolves empty paragraph mark height', resolveWmlEmptyParaHeightTwips(24, 240) === 240 && resolveWmlEmptyParaHeightTwips(24, 360) === 360);
   assert('pdfVisualLineHeightPt computes ascent + |descent| in pt', Math.abs(pdfVisualLineHeightPt(800, 200, 12) - 12) < 1e-9);
 
+  const barCluster = odvViewerOracle.evaluate('charts', {
+    barSeriesCount: 2,
+    gapWidthPct: 150,
+    overlapPct: -27,
+  }) as { totalUnits: number };
+  assert('bar-cluster total width units (2 series, gap 150, overlap -27)', barCluster.totalUnits === 377);
+
+  const baseFontWeight = odvViewerOracle.evaluate('pdf-doc-formatting', {
+    baseFontSuffix: '-BlkCn',
+  }) as { weight: number };
+  assert('abbreviated BaseFont suffix -BlkCn maps to weight 900', baseFontWeight.weight === 900);
+
   // #49 UPSTREAM.json snapshot & PDF conformance suites
   const upstream = JSON.parse(readFileSync(join(VENDOR_DIR, 'UPSTREAM.json'), 'utf8')) as {
     commit?: string;
@@ -6277,7 +6307,7 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   {
     id: 'Paginator-Calib-Stream',
     specRef: 'ODV paginator calibration, incremental streaming & parse progress',
-    title: 'ucl-thesis-template contentPageCount (34/49), paginateDocumentIncremental equivalence & monotonic parseDocumentWithProgress',
+    title: 'ucl-thesis-template contentPageCount (33/47), paginateDocumentIncremental equivalence & monotonic parseDocumentWithProgress',
     run: clausePaginatorCalibStream,
   },
   {

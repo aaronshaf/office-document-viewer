@@ -700,12 +700,15 @@ export class ContentInterpreter {
         // Letter-spaced (tracked) headings such as `[(O)-200(R)-200(I)-200(G)]` repeat one adjustment between single glyphs;
         // that is tracking, not word spacing, even though the magnitude falls in the word-space band.
         if (regime === 'wordSpace' && isTrackedCapitalGap(g.font, items, idx)) regime = 'tracking';
-        if (regime === 'tracking') trackEm = Math.max(trackEm, -item / 1000);
-        if (regime === 'tabularJump') {
+        if (regime === 'tracking' || regime === 'tabularJump') {
+          if (regime === 'tracking') trackEm = Math.max(trackEm, -item / 1000);
+          // Split tracked runs (pdf.docfmt.trackedTjLetterSpacingVsScaleX) so each glyph is placed at its exact
+          // PDF xPt without inflating widthPt (which would otherwise trigger horizontal scaleX distortion), while
+          // keeping trackEm on the split spans so textBlocks.ts still joins them into one word.
           this.pushSpan(start, text, adv, trackEm);
           text = '';
           adv = 0;
-          trackEm = 0;
+          if (regime === 'tabularJump') trackEm = 0;
           this.tm = multiplyMatrix([1, 0, 0, 1, shift, 0], this.tm);
           start = multiplyMatrix(this.tm, g.ctm);
           continue;

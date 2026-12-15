@@ -306,6 +306,21 @@
         { "spec": "observation", "ref": "IEEE Transactions two-column DOCX drop-cap rendering vs LibreOffice Writer" }
       ],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.pPr.spacingBeforeTopOfPage",
+      "kind": "behavior",
+      "subject": ["w:spacing/@w:before", "w:pageBreakBefore", "w:compat/w:suppressSpBfAfterPgBrk"],
+      "value": {
+        "soft_break_and_page1": "w:spacing/@w:before is suppressed (dropped to 0) on the first paragraph of page 1 and on the first paragraph following an automatic (soft) page break",
+        "explicit_page_break": "after w:pageBreakBefore (or an explicit page break), w:spacing/@w:before is preserved unless w:compat/w:suppressSpBfAfterPgBrk is enabled"
+      },
+      "viewer_relevance": "retaining w:spacing/@w:before at the top of soft-broken pages shifts every subsequent page downward relative to Word and LibreOffice Writer",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.33 w:spacing, §17.3.1.23 w:pageBreakBefore, §17.15.1.21 w:compat" },
+        { "spec": "MS-OI29500", "edition": "current", "ref": "§2.1.1489 w:suppressSpBfAfterPgBrk" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

@@ -173,6 +173,54 @@
       "viewer_relevance": "clamp content dimensions against margins and ignore zero-area negative boxes",
       "provenance": [{ "spec": "observation", "ref": "viewer-read-path:wml-sections" }],
       "confidence": "inferred"
+    },
+    {
+      "id": "wml.sectPr.emptyCarrierParagraph",
+      "kind": "behavior",
+      "subject": "empty w:p carrying w:pPr/w:sectPr",
+      "value": "an empty w:p containing no runs and carrying w:pPr/w:sectPr (e.g. immediately before a continuous section break) acts as a zero-height section boundary marker rather than rendering an extra blank line or w:spacing/@w:after gap",
+      "viewer_relevance": "rendering an empty section-break carrier paragraph as a full line box introduces spurious vertical drift before multi-column or continuous sections",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.17 w:sectPr (Paragraph-level Section Properties)" },
+        { "spec": "observation", "ref": "IEEE Transactions two-column DOCX continuous section break carrier paragraph" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sectPr.continuousPgSzVsMargins",
+      "kind": "behavior",
+      "subject": ["w:sectPr/w:type/@w:val='continuous'", "w:pgSz", "w:pgMar"],
+      "value": "under w:type='continuous', changes to w:cols or horizontal/vertical margins stay on the same physical page, whereas any change to physical sheet geometry in w:pgSz (width, height, or orientation) forces a new physical page",
+      "viewer_relevance": "avoids inserting unwanted page breaks on margin-only continuous sections while still starting a new sheet when paper size or orientation changes",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.13 w:pgSz, §17.6.22 w:type" },
+        { "spec": "observation", "ref": "LibreOffice Writer and Word continuous section break behavior on thesis covers" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sectPr.oddEvenParityWithRestart",
+      "kind": "behavior",
+      "subject": ["w:type/@w:val='oddPage'|'evenPage'", "w:pgNumType/@w:start"],
+      "value": "oddPage and evenPage section breaks check parity against the displayed (possibly restarted via w:pgNumType/@w:start) page number; when parity requires an automatic blank verso/recto sheet, that blank page still increments the page counter even when PDF export omits blank pages",
+      "viewer_relevance": "keeps chapter opening page numbers and left/right mirrored headers aligned in academic theses with front-matter restarts",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.12 w:pgNumType, §17.6.22 w:type" },
+        { "spec": "observation", "ref": "UCL thesis duplex oddPage parity and blank-page numbering" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.sectPr.headerFooterMarginExpansion",
+      "kind": "behavior",
+      "subject": ["w:pgMar/@w:top", "w:pgMar/@w:header", "w:pgMar/@w:bottom", "w:pgMar/@w:footer"],
+      "value": "compact header and footer content (including 1-2 row layout tables) sits inside the w:top - w:header (or w:bottom - w:footer) margin band without moving the body frame; only when actual header/footer height exceeds margin - distance (and margin is positive) does it push the main body frame inward",
+      "viewer_relevance": "prevents compact header tables from unnecessarily shrinking body height on every page",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.11 w:pgMar" },
+        { "spec": "observation", "ref": "Word and LibreOffice Writer header/footer band expansion threshold" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

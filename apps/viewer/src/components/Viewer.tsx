@@ -897,7 +897,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
       : integrity.grade === 'advisory'
         ? 'Advisory'
         : 'Degraded';
-  const [fitToWidth, setFitToWidth] = useState(isPresentation || isPdf);
+  const [fitToWidth, setFitToWidth] = useState(true);
   const [manualZoom, setManualZoom] = useState(DEFAULT_ZOOM);
   const [fitZoom, setFitZoom] = useState(DEFAULT_ZOOM);
   // On phones the outline is a full-width overlay, so start with the document visible instead.
@@ -1112,7 +1112,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
   useEffect(() => {
     const mobile = isMobileViewport();
     setMode(mobile ? 'reflow' : doc.kind === 'pdf' ? 'page-sheet' : 'paginated');
-    setFitToWidth(doc.kind === 'presentation' || doc.kind === 'pdf');
+    setFitToWidth(true);
     setManualZoom(DEFAULT_ZOOM);
     setRevisionMode('final');
     pinnedOutlineRef.current = null;

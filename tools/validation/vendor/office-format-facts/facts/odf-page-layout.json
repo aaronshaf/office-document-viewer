@@ -165,6 +165,45 @@
       },
       "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.2, §17.4 style:footnote-sep, §19.465, §19.497, §20.296" }],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.page.masterPageNameEmptyAndNextStyle",
+      "kind": "behavior",
+      "subject": ["style:master-page-name", "style:next-style-name"],
+      "value": {
+        "empty_string": "style:master-page-name='' (empty string) cancels an inherited master-page-name from a parent style WITHOUT forcing a page break",
+        "non_empty_break": "any non-empty style:master-page-name on a resolved paragraph or table style forces a page break even when it names the currently active master page",
+        "next_style_chain": "style:master-page/@style:next-style-name chains follow-on pages automatically (e.g. chapter-opening master -> left/right mirrored master loop)"
+      },
+      "viewer_relevance": "treating empty style:master-page-name='' as a break or skipping breaks when the named master matches the active master breaks chapter pagination in ODT theses",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.501 style:master-page-name, §19.505 style:next-style-name" },
+        { "spec": "observation", "ref": "LibreOffice Writer master-page transition chains on thesis ODTs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.page.adjacentBreakCollapse",
+      "kind": "behavior",
+      "subject": ["fo:break-after='page'", "fo:break-before='page'"],
+      "value": "a paragraph with fo:break-after='page' followed immediately by a paragraph with fo:break-before='page' collapses into a single page break rather than inserting an extra blank page",
+      "viewer_relevance": "emitting two sequential page breaks creates spurious blank sheets between chapters or title pages",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.184 fo:break-after, §20.185 fo:break-before" },
+        { "spec": "observation", "ref": "LibreOffice Writer adjacent page-break collapsing" }
+      ],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "odf.page.headerFooterDynamicSpacing",
+      "kind": "behavior",
+      "subject": ["style:header-footer-properties/@style:dynamic-spacing", "fo:min-height", "fo:margin-top"],
+      "value": "when style:dynamic-spacing='true' on style:header-footer-properties, header/footer content grows into its own margin-bottom/margin-top spacing gap before pushing the body origin inward; when false, the full spacing gap is always preserved below fo:min-height (or content height) when computing the body frame origin",
+      "viewer_relevance": "determines exact top-of-body Y coordinate when headers grow past fo:min-height in ODT pages",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.5 style:header-footer-properties, §20.212 fo:min-height, §20.264 style:dynamic-spacing" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

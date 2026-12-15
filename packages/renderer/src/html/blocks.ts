@@ -135,9 +135,14 @@ function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
     }
     const level = p.headingLevel;
     const layout = paragraphStyleCss(p.style, p.pagination, ctx, p);
+    const headingMarkerStyle = p.list?.markerStyle;
+    const headingMarkerCss =
+      headingMarkerStyle !== undefined && Object.keys(headingMarkerStyle).length > 0
+        ? runStyleCss(headingMarkerStyle, ctx.fonts, ctx)
+        : '';
     const markerHtml =
       marker !== undefined && marker.length > 0
-        ? `<span class="odv-heading-marker" aria-hidden="true">${escapeHtml(marker)} </span>`
+        ? `<span class="odv-heading-marker" aria-hidden="true"${cssDeclAttr(headingMarkerCss)}>${escapeHtml(marker)} </span>`
         : '';
     return `<h${level} id="${escapeAttr(id)}" class="${fullClassName}${layout.classSuffix}"${lineDataAttr}${layout.dataAttrs}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(layout.css))}>${markerHtml}${body}</h${level}>`;
   }

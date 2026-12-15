@@ -59,6 +59,75 @@ function errorMessage(error: unknown): string {
   return 'Something went wrong while opening this document. Try another file.';
 }
 
+/** Keeps the loading progress bar from retreating during a single open request. */
+export function mergeMonotonicProgressFraction(current: number, incoming: number): number {
+  const clamped = Math.max(0, Math.min(1, incoming));
+  return Math.max(current, clamped);
+}
+
+/** GPU scaleX value for the direct-link loading track (small minimum so the bar is visible at 0%). */
+export function loadingProgressBarScale(fraction: number): number {
+  return Math.max(0.08, Math.max(0, Math.min(1, fraction)));
+}
+
+function presentationTitle(title: string): boolean {
+  return /\.(pptx|odp)(\?|#|$)/i.test(title);
+}
+
+function pdfTitle(title: string): boolean {
+  return /\.pdf(\?|#|$)/i.test(title);
+}
+
+function loadingDocButtonClass(title: string): string {
+  if (presentationTitle(title)) {
+    return styles.toolbarDocButtonAmber ?? '';
+  }
+  if (pdfTitle(title)) {
+    return styles.toolbarDocButtonRed ?? '';
+  }
+  return styles.toolbarDocButtonBlue ?? '';
+}
+
+function LoadingDocGlyph({ title }: { readonly title: string }) {
+  const presentation = presentationTitle(title);
+  return (
+    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+      <path
+        className={styles.docIconPage}
+        d="M7.5 3h11.25L26 10.25V26.5a2.5 2.5 0 0 1-2.5 2.5h-16A2.5 2.5 0 0 1 5 26.5v-21A2.5 2.5 0 0 1 7.5 3Z"
+      />
+      <path className={styles.docIconFold} d="M18.75 3v5.25a2 2 0 0 0 2 2H26L18.75 3Z" />
+      {presentation ? (
+        <>
+          <rect
+            className={styles.docIconStroke}
+            x="9.5"
+            y="14.25"
+            width="12"
+            height="7.75"
+            rx="1.5"
+            fill="none"
+            strokeWidth="1.6"
+          />
+          <path
+            className={styles.docIconStroke}
+            d="M13 25h5"
+            fill="none"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+        </>
+      ) : (
+        <>
+          <rect className={styles.docIconLine} x="9.5" y="15.25" width="12" height="1.6" rx="0.8" />
+          <rect className={styles.docIconLine} x="9.5" y="19" width="12" height="1.6" rx="0.8" />
+          <rect className={styles.docIconLine} x="9.5" y="22.75" width="7.75" height="1.6" rx="0.8" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 function createCoordinator(
   onProgressRef: { readonly current: ((event: ParseProgressEvent) => void) | null },
 ): DocumentLoadCoordinator<DocumentSource> {
@@ -232,14 +301,17 @@ export function App() {
               current.kind === 'loading'
                 ? {
                     ...current,
-                    progressFraction: event.fraction,
+                    progressFraction: mergeMonotonicProgressFraction(
+                      current.progressFraction,
+                      event.fraction,
+                    ),
                     progressDetail: event.detail ?? null,
                   }
                 : {
                     kind: 'loading',
                     title,
                     label: `Opening ${title}…`,
-                    progressFraction: event.fraction,
+                    progressFraction: mergeMonotonicProgressFraction(0, event.fraction),
                     progressDetail: event.detail ?? null,
                   },
             );
@@ -324,22 +396,41 @@ export function App() {
       phase.kind === 'loading' ? phase.title : describeSource({ kind: 'url', raw: search.file });
     const loadingLabel = phase.kind === 'loading' ? phase.label : `Opening ${loadingTitle}…`;
     const loadingDetail = phase.kind === 'loading' ? phase.progressDetail : null;
-    const pct =
-      phase.kind === 'loading'
-        ? Math.round(Math.max(0, Math.min(1, phase.progressFraction)) * 100)
-        : 0;
+    const fraction =
+      phase.kind === 'loading' ? Math.max(0, Math.min(1, phase.progressFraction)) : 0;
+    const pct = Math.round(fraction * 100);
+    const progressScale = loadingProgressBarScale(fraction);
     return (
       <div className={styles.loadingShell} data-testid="document-loading-shell">
-        <header className={styles.loadingHeader}>
-          <button
-            type="button"
-            className={styles.button}
-            onClick={closeDocument}
-            aria-label="Back to documents"
-          >
-            ← Back
-          </button>
-          <h1 className={styles.loadingTitle}>{loadingTitle}</h1>
+        <header className={`${styles.toolbar} ${styles.loadingChrome}`}>
+          <div className={styles.toolbarPrimaryWrap}>
+            <div className={styles.toolbarPrimaryClip}>
+              <div className={styles.loadingToolbarPrimary}>
+                <button
+                  type="button"
+                  className={styles.button}
+                  onClick={closeDocument}
+                  aria-label="Back to documents"
+                >
+                  ← Back
+                </button>
+                <span
+                  className={`${styles.toolbarDocButton} ${loadingDocButtonClass(loadingTitle)}`}
+                  aria-hidden="true"
+                >
+                  <LoadingDocGlyph title={loadingTitle} />
+                </span>
+                <div className={styles.toolbarTitleStack}>
+                  <div className={styles.toolbarTitleRow}>
+                    <h1 className={styles.toolbarTitle} title={loadingTitle}>
+                      {loadingTitle}
+                    </h1>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className={styles.loadingToolbarSecondary} aria-hidden="true" />
         </header>
         <div
           className={styles.loadingProgressTrack}
@@ -351,16 +442,20 @@ export function App() {
         >
           <div
             className={styles.loadingProgressBar}
-            style={{ width: `${Math.max(8, pct)}%` }}
+            style={{ transform: `scaleX(${progressScale})` }}
           />
         </div>
         <main className={styles.loadingStage} aria-busy="true">
           <div className={styles.loadingStatus} role="status" aria-live="polite">
-            <span className={styles.spinner} aria-hidden="true" />
-            <span>{loadingLabel}</span>
-            {loadingDetail !== null && (
-              <span className={styles.loadingDetail}>{loadingDetail}</span>
-            )}
+            <div className={styles.loadingStatusInner}>
+              <span className={styles.spinner} aria-hidden="true" />
+              <div className={styles.loadingStatusColumn}>
+                <span className={styles.loadingPrimaryLabel}>{loadingLabel}</span>
+                <span className={styles.loadingDetail}>
+                  {loadingDetail ?? '\u00a0'}
+                </span>
+              </div>
+            </div>
           </div>
         </main>
       </div>

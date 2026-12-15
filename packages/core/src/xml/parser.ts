@@ -76,22 +76,94 @@ const NAMED_ENTITIES: Readonly<Record<string, string>> = {
   apos: "'",
 };
 
-const ENTITY_RE = /&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z][a-zA-Z0-9]*);/g;
+function codePointReplacement(code: number): string {
+  if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+    return '\uFFFD';
+  }
+  return String.fromCodePoint(code);
+}
 
+function isNameStart(c: number): boolean {
+  return (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+}
+
+function isNameChar(c: number): boolean {
+  return isNameStart(c) || (c >= 48 && c <= 57);
+}
+
+function isHexDigit(c: number): boolean {
+  return (c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102);
+}
+
+/**
+ * Expands the five predefined entities and well-formed numeric character references.
+ * Custom entities are never resolved, which makes entity-expansion attacks impossible.
+ * Fast-path: strings without `&` are returned unchanged (no allocation).
+ */
 export function decodeXmlEntities(value: string): string {
-  if (value.indexOf('&') === -1) return value;
-  return value.replace(ENTITY_RE, (match: string, body: string) => {
-    if (body.charCodeAt(0) === 35 /* # */) {
-      const code = body.charCodeAt(1) === 120 /* x */ ? Number.parseInt(body.slice(2), 16) : Number.parseInt(body.slice(1), 10);
-      if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
-        return '\uFFFD';
+  const amp = value.indexOf('&');
+  if (amp === -1) return value;
+
+  const len = value.length;
+  let out = '';
+  let last = 0;
+  let i = amp;
+  while (i !== -1) {
+    const semi = value.indexOf(';', i + 1);
+    if (semi === -1) break;
+
+    const bodyStart = i + 1;
+    const bodyLen = semi - bodyStart;
+    let replacement: string | undefined;
+
+    if (bodyLen > 0) {
+      const c0 = value.charCodeAt(bodyStart);
+      if (c0 === 35 /* # */) {
+        if (bodyLen >= 3 && value.charCodeAt(bodyStart + 1) === 120 /* x */) {
+          let ok = true;
+          for (let p = bodyStart + 2; p < semi; p++) {
+            if (!isHexDigit(value.charCodeAt(p))) {
+              ok = false;
+              break;
+            }
+          }
+          if (ok) replacement = codePointReplacement(Number.parseInt(value.slice(bodyStart + 2, semi), 16));
+        } else if (bodyLen >= 2) {
+          let ok = true;
+          for (let p = bodyStart + 1; p < semi; p++) {
+            const c = value.charCodeAt(p);
+            if (c < 48 || c > 57) {
+              ok = false;
+              break;
+            }
+          }
+          if (ok) replacement = codePointReplacement(Number.parseInt(value.slice(bodyStart + 1, semi), 10));
+        }
+      } else if (isNameStart(c0)) {
+        let ok = true;
+        for (let p = bodyStart + 1; p < semi; p++) {
+          if (!isNameChar(value.charCodeAt(p))) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) {
+          const body = value.slice(bodyStart, semi);
+          const named = NAMED_ENTITIES[body];
+          if (named !== undefined) replacement = named;
+        }
       }
-      return String.fromCodePoint(code);
     }
-    // Only the five predefined entities are expanded: custom entities are never resolved,
-    // which makes entity-expansion ("billion laughs") attacks impossible.
-    return NAMED_ENTITIES[body] ?? match;
-  });
+
+    if (replacement === undefined) {
+      i = value.indexOf('&', i + 1);
+      continue;
+    }
+    out += value.slice(last, i) + replacement;
+    last = semi + 1;
+    i = last < len ? value.indexOf('&', last) : -1;
+  }
+  return last === 0 ? value : out + value.slice(last);
 }
 
 function canonicalNs(uri: string | undefined): string | null {
@@ -100,6 +172,43 @@ function canonicalNs(uri: string | undefined): string | null {
 
 function isWs(code: number): boolean {
   return code === 32 || code === 9 || code === 10 || code === 13;
+}
+
+function isBlank(raw: string): boolean {
+  for (let i = 0; i < raw.length; i++) {
+    if (!isWs(raw.charCodeAt(i))) return false;
+  }
+  return true;
+}
+
+function normalizeNewlines(raw: string): string {
+  const r = raw.indexOf('\r');
+  if (r === -1) return raw;
+  let out = raw.slice(0, r);
+  let i = r;
+  while (i < raw.length) {
+    if (raw.charCodeAt(i) === 13) {
+      out += '\n';
+      i += raw.charCodeAt(i + 1) === 10 ? 2 : 1;
+    } else {
+      const next = raw.indexOf('\r', i);
+      if (next === -1) {
+        out += raw.slice(i);
+        break;
+      }
+      out += raw.slice(i, next);
+      i = next;
+    }
+  }
+  return out;
+}
+
+function sliceTrim(s: string, start: number, end: number): string {
+  let a = start;
+  let b = end;
+  while (a < b && isWs(s.charCodeAt(a))) a++;
+  while (b > a && isWs(s.charCodeAt(b - 1))) b--;
+  return s.slice(a, b);
 }
 
 function splitQName(qname: string): [prefix: string, local: string] {
@@ -129,12 +238,12 @@ export function parseXml(input: string, part?: string): XmlElement {
 
   const addText = (raw: string, decode: boolean): void => {
     const top = stack[stack.length - 1];
-    if (top === undefined) {
-      if (raw.trim() !== '') fail('Text content outside the root element');
+      if (top === undefined) {
+      if (!isBlank(raw)) fail('Text content outside the root element');
       return;
     }
     if (raw === '') return;
-    let text = raw.indexOf('\r') === -1 ? raw : raw.replace(/\r\n?/g, '\n');
+    let text = normalizeNewlines(raw);
     if (decode) text = decodeXmlEntities(text);
     const children = top.element.children;
     const last = children[children.length - 1];
@@ -200,7 +309,7 @@ export function parseXml(input: string, part?: string): XmlElement {
     if (next === 47 /* / */) {
       const end = s.indexOf('>', pos + 2);
       if (end === -1) fail('Unterminated closing tag');
-      const name = s.slice(pos + 2, end).trim();
+      const name = sliceTrim(s, pos + 2, end);
       const top = stack.pop();
       if (top === undefined) fail(`Unexpected closing tag </${name}>`);
       else if (top.element.qname !== name) {
@@ -266,7 +375,7 @@ export function parseXml(input: string, part?: string): XmlElement {
       if (name === 'xmlns') {
         if (scope === parentScope) scope = Object.create(parentScope) as Scope;
         scope[''] = value;
-      } else if (name.startsWith('xmlns:')) {
+      } else if (name.length > 6 && name.charCodeAt(5) === 58 /* : */ && name.startsWith('xmlns')) {
         if (scope === parentScope) scope = Object.create(parentScope) as Scope;
         scope[name.slice(6)] = value;
       }

@@ -193,6 +193,18 @@
         { "spec": "observation", "ref": "real-world Word footnote superscript sizing on 8pt (w:sz=16) note runs" }
       ],
       "confidence": "inferred"
+    },
+    {
+      "id": "wml.footnotes.multiColumnLayout",
+      "kind": "behavior",
+      "subject": ["w:footnotePr", "w:cols/@w:num", "w:compat/w:footnoteLayoutLikeWW8"],
+      "value": "when a footnote is referenced inside a multi-column section (w:cols/@w:num > 1) and w:compat/w:footnoteLayoutLikeWW8 is absent, Word and LibreOffice lay out the footnote at single-column width at the bottom of Column 1 while Columns 2..N flow full height to the bottom margin",
+      "viewer_relevance": "spanning footnotes full page-width across a two-column academic template (like IEEE Transactions) clips Column 2 prematurely and breaks column balancing",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.11.12 w:footnotePr, §17.6.4 w:cols, §17.15.1.21 w:compat" },
+        { "spec": "observation", "ref": "IEEE Transactions two-column footnote placement in Word and LibreOffice Writer" }
+      ],
+      "confidence": "observed-in-LibreOffice"
     }
   ]
 }

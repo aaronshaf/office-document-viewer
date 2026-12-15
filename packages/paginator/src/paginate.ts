@@ -276,7 +276,9 @@ function measureFootnoteBlocksHeight(
 ): number {
   let total = 0;
   for (const b of blocks) {
-    if (b.kind !== 'pageBreak') total += sane(measure.measureBlockHeightPt(b, widthPt, lineHeightCtx));
+    if (b.kind !== 'pageBreak') {
+      total += sane(measure.measureBlockHeightPt(b, widthPt, lineHeightCtx));
+    }
   }
   return total;
 }
@@ -361,6 +363,18 @@ function collectRowFootnotes(row: TableRow, out: string[]): void {
 
 function hasPageBreak(p: ParagraphBlock): boolean {
   return p.children.some((c) => c.kind === 'break' && c.breakType === 'page');
+}
+
+/** Paragraph with no visible text (Word/LibreOffice drop these after soft overflow at page tops). */
+function isOverflowAbsorbableEmptyParagraph(p: ParagraphBlock): boolean {
+  if (p.pagination.pageBreakBefore === true) return false;
+  if ((p.style.spaceBeforePt ?? 0) > 0 || (p.style.spaceAfterPt ?? 0) > 0) return false;
+  if (p.children.length === 0) return true;
+  return p.children.every((c) => {
+    if (c.kind === 'text') return c.text.length === 0;
+    if (c.kind === 'bookmark') return true;
+    return false;
+  });
 }
 
 /** Splits a paragraph at its inline page breaks into pieces separated by `break` items. */
@@ -688,7 +702,12 @@ function paginateSection(
           });
           continue;
         }
-        const fullH = measureFootnoteBlocksHeight(noteBlocks, measure, fnWidth, fnLineHeightCtx);
+        const fullH = measureFootnoteBlocksHeight(
+          noteBlocks,
+          measure,
+          fnWidth,
+          fnLineHeightCtx,
+        );
         if (fullH <= remainingBudget) {
           keptIds.push(id);
           remainingBudget -= fullH;
@@ -741,7 +760,12 @@ function paginateSection(
         let rawColFnH = FOOTNOTE_SEPARATOR_HEIGHT_PT;
         for (const id of emittedFnIds) {
           const noteBlocks = emittedSlices.get(id) ?? doc.footnotes[id]?.blocks ?? [];
-          rawColFnH += measureFootnoteBlocksHeight(noteBlocks, measure, layout.colWidth, fnLineHeightCtx);
+          rawColFnH += measureFootnoteBlocksHeight(
+            noteBlocks,
+            measure,
+            layout.colWidth,
+            fnLineHeightCtx,
+          );
         }
         const remainingColH = Math.max(MIN_CONTENT_HEIGHT_PT, contentH - precedingSlicesHeightPt);
         const col1Budget = Math.max(0, remainingColH - rawColFnH);
@@ -839,7 +863,12 @@ function paginateSection(
         fnSlicesMap.set(item.id, item.blocks);
         if (item.isContinuation) fnContinuedSet.add(item.id);
         fnUsed +=
-          measureFootnoteBlocksHeight(item.blocks, measure, fnWidth, fnLineHeightCtx) * fnScale;
+          measureFootnoteBlocksHeight(
+            item.blocks,
+            measure,
+            fnWidth,
+            fnLineHeightCtx,
+          ) * fnScale;
       }
       if (fnIds.length > 0) fnUsed += FOOTNOTE_SEPARATOR_HEIGHT_PT * fnScale;
       pendingContinuedFootnotes = [];
@@ -932,6 +961,13 @@ function paginateSection(
 
     while (true) {
       if (pending) flush('explicit');
+      if (
+        isOverflowAbsorbableEmptyParagraph(work) &&
+        !pageHasBlocks() &&
+        suppressTopSpaceBefore
+      ) {
+        return;
+      }
       const rawH = blockH(work);
       const h = Math.max(0, rawH - blockReduction(work, prevPara));
       if (paragraphFits(work, h)) {
@@ -940,6 +976,9 @@ function paginateSection(
       }
 
       const wasEmpty = !pageHasBlocks();
+      if (wasEmpty && isOverflowAbsorbableEmptyParagraph(work)) {
+        return;
+      }
       if (work.pagination.keepLines === true) {
         if (wasEmpty) {
           placeAtomic(work, rawH);

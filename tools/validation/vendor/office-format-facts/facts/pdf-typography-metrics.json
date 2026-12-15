@@ -193,6 +193,18 @@
         { "spec": "corpus", "ref": "d19-typography-metrics" }
       ],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.typo.abbreviatedBaseFontSuffixes",
+      "kind": "producer-behavior",
+      "subject": "Abbreviated PostScript BaseFont weight/stretch/slant suffixes (-Bd, -BdIt, -It, -BlkCn, -Obl, -Dm)",
+      "value": "commercial form and PostScript generators often omit /FontWeight and /FontStretch while encoding abbreviated suffixes on /BaseFont (e.g. -Bd = 700 Bold, -BdIt = 700 Bold Italic, -It / -Obl = Italic/Oblique, -Dm / -SemiBd = 600 Demi/SemiBold, -Blk / -BlkCn = 900 Black + condensed stretch); viewers should resolve per-variant numeric weights and font-stretch rather than collapsing all bold variants to 700",
+      "viewer_relevance": "prevents heavy condensed form headings (e.g. IRS W-9 HelveticaNeueLTStd-BlkCn) from substituting as normal-width 700 bold and overflowing form boxes",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.2 Type 1 Fonts (/BaseFont), §9.8.1 Font Descriptors (/FontWeight, /FontStretch)" },
+        { "spec": "observation", "ref": "commercial PDF form BaseFont suffix parsing (e.g. IRS Form W-9)" }
+      ],
+      "confidence": "inferred"
     }
   ]
 }

@@ -516,6 +516,53 @@ function dropLeadingPageBreak(blocks: BlockNode[]): BlockNode[] {
   return [{ ...first, pagination: rest }, ...blocks.slice(1)];
 }
 
+/** Natural line box of a proportional serif font as a multiple of its size (about 1.15 for common serif faces). */
+const NATURAL_LINE_FACTOR = 1.15;
+const DEFAULT_TEXT_PT = 12;
+
+/** Estimated height of one paragraph, used only to size header / footer content for dynamic spacing. */
+function paragraphHeightPt(p: ParagraphBlock): number {
+  let size: number | undefined;
+  let imageH = 0;
+  for (const c of p.children) {
+    if ((c.kind === 'text' || c.kind === 'field') && c.style.fontSizePt !== undefined) {
+      size = Math.max(size ?? 0, c.style.fontSizePt);
+    } else if (c.kind === 'image') {
+      imageH = Math.max(imageH, c.heightPt ?? 0);
+    }
+  }
+  const fontPt = size ?? p.style.emptyLineFontSizePt ?? DEFAULT_TEXT_PT;
+  const natural = fontPt * NATURAL_LINE_FACTOR;
+  const rule = p.style.lineHeightRule ?? 'auto';
+  let line: number;
+  if (rule === 'exact' && p.style.lineHeightPt !== undefined) line = p.style.lineHeightPt;
+  else if (rule === 'atLeast' && p.style.lineHeightPt !== undefined) line = Math.max(p.style.lineHeightPt, natural);
+  else line = natural * (p.style.lineHeight ?? 1);
+  return (p.style.spaceBeforePt ?? 0) + Math.max(line, imageH) + (p.style.spaceAfterPt ?? 0);
+}
+
+function tableHeightPt(t: TableBlock): number {
+  let total = 0;
+  for (const row of t.rows) {
+    let rowH = 0;
+    for (const cell of row.cells) {
+      const pad = (cell.paddingPt?.top ?? 0) + (cell.paddingPt?.bottom ?? 0);
+      rowH = Math.max(rowH, blocksHeightPt(cell.blocks) + pad);
+    }
+    total += row.heightRule === 'exact' && row.heightPt !== undefined ? row.heightPt : Math.max(rowH, row.heightPt ?? 0);
+  }
+  return total;
+}
+
+function blocksHeightPt(blocks: readonly BlockNode[]): number {
+  let total = 0;
+  for (const b of blocks) {
+    if (b.kind === 'paragraph') total += paragraphHeightPt(b);
+    else if (b.kind === 'table') total += tableHeightPt(b);
+  }
+  return total;
+}
+
 function buildSections(blocks: BlockNode[], breakpoints: Array<{ index: number; master: string }>, ctx: OdtCtx): DocumentSection[] {
   const sheet = ctx.styles;
   const slices: Array<{ master: MasterPageDef | undefined; blocks: BlockNode[] }> = [];
@@ -563,9 +610,13 @@ function buildSections(blocks: BlockNode[], breakpoints: Array<{ index: number; 
   return slices.map((slice, i) => {
     const layout = slice.master?.layoutName === undefined ? undefined : sheet.pageLayouts.get(slice.master.layoutName);
     const hf = slice.master === undefined ? {} : loadHf(slice.master);
+    const contentPt = {
+      ...(hf.header?.defaultBlocks !== undefined ? { header: blocksHeightPt(hf.header.defaultBlocks) } : {}),
+      ...(hf.footer?.defaultBlocks !== undefined ? { footer: blocksHeightPt(hf.footer.defaultBlocks) } : {}),
+    };
     return {
       id: `section-${i + 1}`,
-      pageSetup: buildPageSetup(layout, slice.master, sheet.defaultTabStopPt),
+      pageSetup: buildPageSetup(layout, slice.master, sheet.defaultTabStopPt, contentPt),
       blocks: dropLeadingPageBreak(slice.blocks),
       ...hf,
     };
@@ -740,7 +791,6 @@ function buildParagraph(el: XmlElement, ctx: OdtCtx, opts: ParagraphOptions): Bl
   if (resolved.masterPageName !== undefined && resolved.masterPageName !== '') {
     pagination.pageBreakBefore = true;
   }
-
   const paragraph: ParagraphBlock = {
     kind: 'paragraph',
     ...(styleName !== undefined ? { styleId: styleName } : {}),
@@ -1570,11 +1620,34 @@ function levelDefOf(ctx: OdtCtx, styleName: string | undefined, level: number): 
   return undefined;
 }
 
+/**
+ * Run formatting of a list level's label (ODF 1.4 Part 3 §16.34 text:list-level-style-number): the named
+ * text style from `text:style-name`, then the level's own `style:text-properties`. The label's font size
+ * sets the height of the first line of the item, so a large chapter number (for example 96pt) is part of
+ * the line box even though the heading text is small.
+ */
+function listLevelMarkerStyle(ctx: OdtCtx, def: ListLevelDef | undefined): RunStyle | undefined {
+  if (def === undefined) return undefined;
+  let style: RunStyle = {};
+  if (def.textStyleName !== undefined) {
+    style = applyTextLayer(style, ctx.styles.resolve('text', def.textStyleName, ctx.scope).text);
+  }
+  if (def.textLayer !== undefined) style = applyTextLayer(style, def.textLayer);
+  return Object.keys(style).length > 0 ? style : undefined;
+}
+
 function listMetaFor(ctx: OdtCtx, frame: ListFrame, counters: number[], styleName: string | undefined): { meta: ListItemMeta; level: ListLevelDef | undefined } {
   const def = levelDefOf(ctx, styleName, frame.level);
+  const markerStyle = listLevelMarkerStyle(ctx, def);
   if (def === undefined || def.kind !== 'number') {
     return {
-      meta: { listId: frame.listId, level: frame.level, ordered: false, markerText: def?.kind === 'bullet' ? def.bulletChar : '•' },
+      meta: {
+        listId: frame.listId,
+        level: frame.level,
+        ordered: false,
+        markerText: def?.kind === 'bullet' ? def.bulletChar : '•',
+        ...(markerStyle !== undefined ? { markerStyle } : {}),
+      },
       level: def,
     };
   }
@@ -1586,7 +1659,16 @@ function listMetaFor(ctx: OdtCtx, frame: ListFrame, counters: number[], styleNam
   }
   const ordered = def.numFormat !== '';
   const marker = ordered ? `${def.prefix}${parts.join('.')}${def.suffix}` : `${def.prefix}${def.suffix}`;
-  return { meta: { listId: frame.listId, level: frame.level, ordered, markerText: marker }, level: def };
+  return {
+    meta: {
+      listId: frame.listId,
+      level: frame.level,
+      ordered,
+      markerText: marker,
+      ...(markerStyle !== undefined ? { markerStyle } : {}),
+    },
+    level: def,
+  };
 }
 
 function headingOutlineMeta(el: XmlElement, ctx: OdtCtx): ParagraphOptions['list'] {
@@ -1617,8 +1699,16 @@ function headingOutlineMeta(el: XmlElement, ctx: OdtCtx): ParagraphOptions['list
     parts.push(formatNumber(counters[l] ?? d.startValue, l === level ? def.numFormat : d.numFormat));
   }
   const markerText = `${def.prefix}${parts.join('.')}${def.suffix}`;
+  const markerStyle = listLevelMarkerStyle(ctx, def);
   return {
-    meta: { listId: '__outline__', level, ordered: true, markerText, start: value },
+    meta: {
+      listId: '__outline__',
+      level,
+      ordered: true,
+      markerText,
+      start: value,
+      ...(markerStyle !== undefined ? { markerStyle } : {}),
+    },
     level: def,
   };
 }

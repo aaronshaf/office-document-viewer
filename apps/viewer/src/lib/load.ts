@@ -124,7 +124,7 @@ export async function loadDocument(
   }
 
   const url = resolveRemoteUrl(source.raw);
-  const bytes = await fetchBytes(url, signal);
+  const bytes = await fetchBytes(url, signal, onProgress);
   const title = fileNameFromUrl(url);
   const doc = await decode(bytes, title, signal, onProgress);
   if (doc.kind === 'pdf' && doc.encryption === undefined) {
@@ -133,7 +133,11 @@ export async function loadDocument(
   return { doc, title };
 }
 
-async function fetchBytes(url: URL, signal: AbortSignal): Promise<Uint8Array> {
+async function fetchBytes(
+  url: URL,
+  signal: AbortSignal,
+  onProgress?: (event: ParseProgressEvent) => void,
+): Promise<Uint8Array> {
   const sameOrigin = url.origin === window.location.origin;
 
   let response: Response;
@@ -169,18 +173,113 @@ async function fetchBytes(url: URL, signal: AbortSignal): Promise<Uint8Array> {
     );
   }
 
+  return readResponseBytes(response, onProgress);
+}
+
+/**
+ * Streams the body when `Content-Length` is known so download progress can be reported without
+ * buffering an extra copy of a single-chunk body.
+ */
+export async function readResponseBytes(
+  response: Response,
+  onProgress?: (event: ParseProgressEvent) => void,
+): Promise<Uint8Array> {
+  const lengthHeader = response.headers.get('content-length');
+  const total = lengthHeader !== null ? Number(lengthHeader) : Number.NaN;
+  const body = response.body;
+  if (
+    onProgress !== undefined &&
+    body !== null &&
+    typeof body.getReader === 'function' &&
+    Number.isFinite(total) &&
+    total > 0
+  ) {
+    const reader = body.getReader();
+    const chunks: Uint8Array[] = [];
+    let received = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value === undefined || value.byteLength === 0) continue;
+      chunks.push(value);
+      received += value.byteLength;
+      onProgress({
+        phase: 'unzip',
+        fraction: Math.min(0.2, (received / total) * 0.2),
+        detail: 'Downloading',
+      });
+    }
+    if (chunks.length === 1) {
+      const only = chunks[0]!;
+      return only.byteOffset === 0 && only.byteLength === only.buffer.byteLength
+        ? only
+        : new Uint8Array(only);
+    }
+    const out = new Uint8Array(received);
+    let offset = 0;
+    for (const chunk of chunks) {
+      out.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return out;
+  }
+
   return new Uint8Array(await response.arrayBuffer());
 }
 
 let nextWorkerRequestId = 1;
+let warmWorker: Worker | null = null;
 
 function createAbortError(): DOMException {
   return new DOMException('The operation was aborted.', 'AbortError');
 }
 
+function parseOnMainThread(
+  bytes: Uint8Array,
+  onProgress?: (event: ParseProgressEvent) => void,
+): OfficeDocumentIR {
+  return onProgress === undefined
+    ? parseDocument(bytes)
+    : parseDocumentWithProgress(bytes, {}, onProgress);
+}
+
+function retireWarmWorker(worker: Worker | null): void {
+  if (worker === null) return;
+  if (warmWorker === worker) {
+    warmWorker = null;
+  }
+  try {
+    worker.terminate();
+  } catch {
+    // Ignore terminate races after a crash.
+  }
+}
+
+/** Releases the reused parse Worker. Abort/error paths call this automatically. */
+export function disposeWarmParseWorker(): void {
+  retireWarmWorker(warmWorker);
+}
+
+function acquireParseWorker(): Worker | null {
+  if (typeof Worker === 'undefined') {
+    return null;
+  }
+  if (warmWorker !== null) {
+    return warmWorker;
+  }
+  try {
+    warmWorker = new Worker(new URL('./parseWorker.ts', import.meta.url), { type: 'module' });
+    return warmWorker;
+  } catch {
+    warmWorker = null;
+    return null;
+  }
+}
+
 /**
  * Parses a document off the main thread in a Web Worker, automatically falling back to
  * main-thread `parseDocument` if Workers are unavailable or fail during startup.
+ * The Worker instance is kept warm across successful loads and only terminated on abort or error.
  */
 export function parseDocumentInWorker(
   bytes: Uint8Array,
@@ -191,23 +290,9 @@ export function parseDocumentInWorker(
     return Promise.reject(createAbortError());
   }
 
-  if (typeof Worker === 'undefined') {
-    return Promise.resolve().then(() =>
-      onProgress === undefined
-        ? parseDocument(bytes)
-        : parseDocumentWithProgress(bytes, {}, onProgress),
-    );
-  }
-
-  let worker: Worker;
-  try {
-    worker = new Worker(new URL('./parseWorker.ts', import.meta.url), { type: 'module' });
-  } catch {
-    return Promise.resolve().then(() =>
-      onProgress === undefined
-        ? parseDocument(bytes)
-        : parseDocumentWithProgress(bytes, {}, onProgress),
-    );
+  const worker = acquireParseWorker();
+  if (worker === null) {
+    return Promise.resolve().then(() => parseOnMainThread(bytes, onProgress));
   }
 
   const id = nextWorkerRequestId++;
@@ -217,17 +302,17 @@ export function parseDocumentInWorker(
   return new Promise<OfficeDocumentIR>((resolve, reject) => {
     let settled = false;
 
-    const cleanup = () => {
+    const detach = () => {
       signal.removeEventListener('abort', onAbort);
       worker.removeEventListener('message', onMessage);
       worker.removeEventListener('error', onError);
-      worker.terminate();
     };
 
     const onAbort = () => {
       if (settled) return;
       settled = true;
-      cleanup();
+      detach();
+      retireWarmWorker(worker);
       reject(createAbortError());
     };
 
@@ -245,7 +330,7 @@ export function parseDocumentInWorker(
         return;
       }
       settled = true;
-      cleanup();
+      detach();
       const data = event.data as ParseWorkerResponse;
       if (data.ok) {
         resolve(data.doc);
@@ -259,17 +344,14 @@ export function parseDocumentInWorker(
     const onError = () => {
       if (settled) return;
       settled = true;
-      cleanup();
+      detach();
+      retireWarmWorker(worker);
       if (signal.aborted) {
         reject(createAbortError());
         return;
       }
       try {
-        resolve(
-          onProgress === undefined
-            ? parseDocument(bytes)
-            : parseDocumentWithProgress(bytes, {}, onProgress),
-        );
+        resolve(parseOnMainThread(bytes, onProgress));
       } catch (error: unknown) {
         reject(error);
       }

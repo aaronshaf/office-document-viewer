@@ -484,15 +484,22 @@ function errorBarHorizontal(cy: number, v: number, err: number, valueToCoord: (v
   );
 }
 
+/** Vertical space reserved for `c:title` (§21.2.2.210) before the plot band. */
+function titleBandHeight(style: ChartTextStyle | undefined): number {
+  const size = style?.fontSizePt ?? 14;
+  return Math.round(size * 1.35) + 16;
+}
+
 function renderTitle(title: string | undefined, width: number, style?: ChartTextStyle): string {
   if (title === undefined || title.trim().length === 0) {
     return '';
   }
   const size = style?.fontSizePt ?? 14;
   const maxChars = Math.floor((width - 24) / Math.max(size * 0.55, 7));
+  const band = titleBandHeight(style);
   return text(
     width / 2,
-    22,
+    band - 6,
     truncate(title.trim(), maxChars),
     styledTextOpts(style, { anchor: 'middle', size, weight: '600', fill: CHART_TEXT }),
   );
@@ -525,7 +532,8 @@ function makeFrame(
 ): Frame {
   const legendPos = node.legendPosition ?? 'bottom';
   const showLegend = legendItems.length > 0 && legendPos !== 'none';
-  let top = node.title !== undefined && node.title.trim().length > 0 ? 38 : 16;
+  let top =
+    node.title !== undefined && node.title.trim().length > 0 ? titleBandHeight(node.titleStyle) + 18 : 16;
   let bottom = bottomAxis + 6;
   let left = leftMargin;
   let right = rightMargin;
@@ -886,14 +894,14 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
             const x1 = valueToCoord(cumPos + v);
             const x = Math.min(x0, x1);
             const barW = Math.max(Math.abs(x1 - x0), 0.5);
-            body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(barW)}" height="${n(Math.max(stackBarSize - 1, 1))}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+            body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(barW)}" height="${n(Math.max(stackBarSize - 1, 1))}" fill="${color}">${tip}</rect>`;
             cumPos += v;
           } else {
             const x0 = valueToCoord(cumNeg);
             const x1 = valueToCoord(cumNeg + v);
             const x = Math.min(x0, x1);
             const barW = Math.max(Math.abs(x1 - x0), 0.5);
-            body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(barW)}" height="${n(Math.max(stackBarSize - 1, 1))}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+            body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(barW)}" height="${n(Math.max(stackBarSize - 1, 1))}" fill="${color}">${tip}</rect>`;
             cumNeg += v;
           }
           body += errorBarHorizontal(bandMid, raw, s.errorBars?.[i] ?? NaN, valueToCoord);
@@ -903,14 +911,14 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
             const y1 = valueToCoord(cumPos + v);
             const y = Math.min(y0, y1);
             const barH = Math.max(Math.abs(y1 - y0), 0.5);
-            body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(stackBarSize - 1, 1))}" height="${n(barH)}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+            body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(stackBarSize - 1, 1))}" height="${n(barH)}" fill="${color}">${tip}</rect>`;
             cumPos += v;
           } else {
             const y0 = valueToCoord(cumNeg);
             const y1 = valueToCoord(cumNeg + v);
             const y = Math.min(y0, y1);
             const barH = Math.max(Math.abs(y1 - y0), 0.5);
-            body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(stackBarSize - 1, 1))}" height="${n(barH)}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+            body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(stackBarSize - 1, 1))}" height="${n(barH)}" fill="${color}">${tip}</rect>`;
             cumNeg += v;
           }
           body += errorBarVertical(bandMid, raw, s.errorBars?.[i] ?? NaN, valueToCoord);
@@ -934,7 +942,7 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
         if (horizontal) {
           const x = Math.min(zero, end);
           const barW = Math.max(Math.abs(end - zero), 0.5);
-          body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(barW)}" height="${n(Math.max(barSize - 1, 1))}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+          body += `<rect x="${n(x)}" y="${n(offset)}" width="${n(barW)}" height="${n(Math.max(barSize - 1, 1))}" fill="${color}">${tip}</rect>`;
           body += errorBarHorizontal(barCenter, v, s.errorBars?.[i] ?? NaN, valueToCoord);
           if (shouldShowPointLabel(node, s, i)) {
             body += dataLabel(x + barW + 4, offset + barSize / 2 + 3, formatDataLabelValue(v), {
@@ -944,7 +952,7 @@ function renderCartesianCategory(node: ChartNode, width: number, height: number)
         } else {
           const y = Math.min(zero, end);
           const barH = Math.max(Math.abs(end - zero), 0.5);
-          body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(barSize - 1, 1))}" height="${n(barH)}" rx="2" ry="2" fill="${color}">${tip}</rect>`;
+          body += `<rect x="${n(offset)}" y="${n(y)}" width="${n(Math.max(barSize - 1, 1))}" height="${n(barH)}" fill="${color}">${tip}</rect>`;
           body += errorBarVertical(barCenter, v, s.errorBars?.[i] ?? NaN, valueToCoord);
           if (shouldShowPointLabel(node, s, i)) {
             body += dataLabel(offset + barSize / 2, y - 4, formatDataLabelValue(v));
@@ -1352,15 +1360,26 @@ function chartLabel(node: ChartNode): string {
 }
 
 function pickSize(node: ChartNode): { width: number; height: number } {
-  const w =
-    typeof node.widthPt === 'number' && Number.isFinite(node.widthPt) && node.widthPt > 0
-      ? clamp(Math.round(node.widthPt * 1.25), 320, 680)
-      : 520;
-  const h =
-    typeof node.heightPt === 'number' && Number.isFinite(node.heightPt) && node.heightPt > 0
-      ? clamp(Math.round(node.heightPt * 1.25), 220, 440)
-      : 300;
-  return { width: w, height: h };
+  const PX_PER_PT = 1.25;
+  const minW = 320;
+  const minH = 220;
+  const maxW = 680;
+  const maxH = 440;
+  const ptW =
+    typeof node.widthPt === 'number' && Number.isFinite(node.widthPt) && node.widthPt > 0 ? node.widthPt : undefined;
+  const ptH =
+    typeof node.heightPt === 'number' && Number.isFinite(node.heightPt) && node.heightPt > 0 ? node.heightPt : undefined;
+  if (ptW === undefined && ptH === undefined) {
+    return { width: 520, height: 300 };
+  }
+  let w = Math.round((ptW ?? 416) * PX_PER_PT);
+  let h = Math.round((ptH ?? 240) * PX_PER_PT);
+  if (ptW !== undefined && ptH !== undefined && w > maxW && h > maxH) {
+    const scaleDown = Math.min(maxW / w, maxH / h, 1);
+    w = Math.round(w * scaleDown);
+    h = Math.round(h * scaleDown);
+  }
+  return { width: clamp(w, minW, maxW), height: clamp(h, minH, maxH) };
 }
 
 export interface RenderChartOptions {

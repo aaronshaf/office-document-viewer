@@ -865,6 +865,10 @@ export interface ListLevelDef {
   readonly displayLevels: number;
   readonly indentLeftPt?: number;
   readonly firstLineIndentPt?: number;
+  /** `text:style-name` of the level: the text style that formats the label (ODF 1.4 Part 3 §16.34). */
+  readonly textStyleName?: string;
+  /** Direct `style:text-properties` child of the level, which also formats the label (ODF 1.4 Part 3 §16.34). */
+  readonly textLayer?: TextLayer;
 }
 
 export interface ListStyleDef {
@@ -872,7 +876,12 @@ export interface ListStyleDef {
   readonly levels: ReadonlyMap<number, ListLevelDef>;
 }
 
-function parseListStyle(el: XmlElement, name: string): ListStyleDef {
+function parseListStyle(
+  el: XmlElement,
+  name: string,
+  fontFamilies: ReadonlyMap<string, string>,
+  themeColors: ReadonlyMap<string, string>,
+): ListStyleDef {
   const levels = new Map<number, ListLevelDef>();
   for (const lvl of childElements(el, ODF_NS.text)) {
     let kind: ListLevelDef['kind'];
@@ -893,6 +902,9 @@ function parseListStyle(el: XmlElement, name: string): ListStyleDef {
     const start = Number.parseInt(tx(lvl, 'start-value') ?? '1', 10);
     const display = Number.parseInt(tx(lvl, 'display-levels') ?? '1', 10);
     const bullet = tx(lvl, 'bullet-char');
+    const textStyleName = tx(lvl, 'style-name');
+    const directText = child(lvl, 'text-properties');
+    const textLayer = directText !== undefined ? parseTextProps(directText, fontFamilies, themeColors) : undefined;
     levels.set(level, {
       level,
       kind,
@@ -904,6 +916,8 @@ function parseListStyle(el: XmlElement, name: string): ListStyleDef {
       displayLevels: Number.isFinite(display) && display >= 1 ? Math.min(display, 10) : 1,
       ...(indentLeftPt !== undefined ? { indentLeftPt } : {}),
       ...(firstLineIndentPt !== undefined ? { firstLineIndentPt } : {}),
+      ...(textStyleName !== undefined && textStyleName !== '' ? { textStyleName } : {}),
+      ...(textLayer !== undefined ? { textLayer } : {}),
     });
   }
   return { name, levels };
@@ -926,6 +940,9 @@ export interface PageLayoutDef {
   readonly headerGapPt: number;
   readonly footerHeightPt: number;
   readonly footerGapPt: number;
+  /** `style:dynamic-spacing="true"` on the header / footer properties (ODF 1.4 Part 3 §17.5, §20.264). */
+  readonly headerDynamicSpacing?: boolean;
+  readonly footerDynamicSpacing?: boolean;
   readonly pageNumberStart?: number;
   readonly lineGridPitchPt?: number;
   readonly lineGridMode?: 'lines' | 'linesAndChars';
@@ -969,13 +986,13 @@ function parsePageLayout(el: XmlElement, name: string): PageLayoutDef {
   const gridRubyPt = parseOdfLengthPt(st(props, 'layout-grid-ruby-height'));
   const lineGridPitchPt = gridBasePt !== undefined && gridBasePt > 0 ? gridBasePt + (gridRubyPt !== undefined && gridRubyPt > 0 ? gridRubyPt : 0) : undefined;
 
-  const hf = (container: 'header-style' | 'footer-style'): { height: number; gap: number } => {
+  const hf = (container: 'header-style' | 'footer-style'): { height: number; gap: number; dynamic: boolean } => {
     const wrap = child(el, container);
     const p = wrap === undefined ? undefined : child(wrap, 'header-footer-properties');
-    if (p === undefined) return { height: 0, gap: 0 };
+    if (p === undefined) return { height: 0, gap: 0, dynamic: false };
     const height = parseOdfLengthPt(fo(p, 'min-height')) ?? parseOdfLengthPt(sv(p, 'height')) ?? parseOdfLengthPt(fo(p, 'height')) ?? 0;
     const gap = parseOdfLengthPt(fo(p, container === 'header-style' ? 'margin-bottom' : 'margin-top')) ?? 0;
-    return { height: Math.max(0, height), gap: Math.max(0, gap) };
+    return { height: Math.max(0, height), gap: Math.max(0, gap), dynamic: st(p, 'dynamic-spacing') === 'true' };
   };
   const header = hf('header-style');
   const footer = hf('footer-style');
@@ -993,16 +1010,42 @@ function parsePageLayout(el: XmlElement, name: string): PageLayoutDef {
     headerGapPt: header.gap,
     footerHeightPt: footer.height,
     footerGapPt: footer.gap,
+    ...(header.dynamic ? { headerDynamicSpacing: true } : {}),
+    ...(footer.dynamic ? { footerDynamicSpacing: true } : {}),
     ...(Number.isFinite(first) && first > 0 ? { pageNumberStart: first } : {}),
     ...(lineGridMode !== undefined && lineGridPitchPt !== undefined ? { lineGridMode, lineGridPitchPt } : {}),
   };
 }
 
 /**
- * Converts an ODF page layout into `PageSetup`. ODF headers/footers live INSIDE the page margin,
- * so the IR body margin is `margin + header height + gap` and the header distance is the raw margin.
+ * Distance from the page edge (inside the page margin) to the body origin taken by a header or footer.
+ *
+ * Static (`dynamic-spacing` false / unknown content): the whole `fo:min-height` box plus the full spacing gap.
+ * Dynamic (`style:dynamic-spacing="true"`): header/footer content grows into its own spacing gap before it
+ * pushes the body origin inward, so the spacing shrinks by the content height (ODF 1.4 Part 3 §17.5, §20.264).
  */
-export function buildPageSetup(layout: PageLayoutDef | undefined, master: MasterPageDef | undefined, defaultTabStopPt?: number): PageSetup {
+export function headerFooterOffsetPt(heightPt: number, gapPt: number, dynamicSpacing: boolean, contentPt: number | undefined): number {
+  if (!dynamicSpacing || contentPt === undefined) return heightPt + gapPt;
+  const box = Math.max(heightPt, contentPt);
+  return box + Math.max(0, gapPt - contentPt);
+}
+
+/** Measured heights of the default header / footer content, used by dynamic spacing. */
+export interface HeaderFooterContentPt {
+  readonly header?: number;
+  readonly footer?: number;
+}
+
+/**
+ * Converts an ODF page layout into `PageSetup`. ODF headers/footers live INSIDE the page margin,
+ * so the IR body margin is `margin + header offset` and the header distance is the raw margin.
+ */
+export function buildPageSetup(
+  layout: PageLayoutDef | undefined,
+  master: MasterPageDef | undefined,
+  defaultTabStopPt?: number,
+  contentPt?: HeaderFooterContentPt,
+): PageSetup {
   const d = DEFAULT_PAGE_SETUP;
   if (layout === undefined) {
     return {
@@ -1023,9 +1066,13 @@ export function buildPageSetup(layout: PageLayoutDef | undefined, master: Master
     heightPt,
     orientation,
     marginsPt: {
-      top: hasHeader ? top + layout.headerHeightPt + layout.headerGapPt : top,
+      top: hasHeader
+        ? top + headerFooterOffsetPt(layout.headerHeightPt, layout.headerGapPt, layout.headerDynamicSpacing === true, contentPt?.header)
+        : top,
       right: layout.margins.right ?? d.marginsPt.right,
-      bottom: hasFooter ? bottom + layout.footerHeightPt + layout.footerGapPt : bottom,
+      bottom: hasFooter
+        ? bottom + headerFooterOffsetPt(layout.footerHeightPt, layout.footerGapPt, layout.footerDynamicSpacing === true, contentPt?.footer)
+        : bottom,
       left: layout.margins.left ?? d.marginsPt.left,
     },
     headerDistancePt: hasHeader ? top : d.headerDistancePt,
@@ -1320,10 +1367,10 @@ export class OdfStyleSheet {
         if (family !== undefined) this.defaults.set(family, propsFromStyleElement(el, this.fontFamilies, this.themeColors));
       } else if (el.ns === ODF_NS.text && el.localName === 'list-style') {
         const name = st(el, 'name');
-        if (name !== undefined) lists.set(name, parseListStyle(el, name));
+        if (name !== undefined) lists.set(name, parseListStyle(el, name, this.fontFamilies, this.themeColors));
       } else if (el.ns === ODF_NS.text && el.localName === 'outline-style') {
         const name = st(el, 'name') ?? '__outline__';
-        this.outlineStyle = parseListStyle(el, name);
+        this.outlineStyle = parseListStyle(el, name, this.fontFamilies, this.themeColors);
       } else if (el.ns === ODF_NS.style && el.localName === 'page-layout') {
         const name = st(el, 'name');
         if (name !== undefined) this.pageLayouts.set(name, parsePageLayout(el, name));
