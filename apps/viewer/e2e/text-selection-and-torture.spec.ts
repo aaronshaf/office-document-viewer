@@ -159,7 +159,7 @@ test.describe('text selection', () => {
     const text = (await selectedText(page)).trim();
     expect(text).toContain('This is bold.');
     expect(text).toContain('This text has a box.');
-    expect(text).not.toMatch(/Page-Sheet|Paginated|Reflow|Inspector|Zoom/);
+    expect(text).not.toMatch(/Page-Sheet|Paginated|Reader|Inspector|Zoom/);
   });
 
   test('english-en.docx — double-click selects exactly one word', async ({ page }) => {
@@ -181,7 +181,7 @@ test.describe('text selection', () => {
 
     const text = normalize(await selectedText(page));
     expect(text).toBe(normalize(word.block));
-    expect(text).not.toMatch(/Page-Sheet|Paginated|Reflow|Hide outline|Inspector|Zoom|Find/);
+    expect(text).not.toMatch(/Page-Sheet|Paginated|Reader|Hide outline|Inspector|Zoom|Find/);
   });
 
   test('english-en.docx — live selection stats pill tracks a triple-click and collapses on outside click', async ({
@@ -231,14 +231,14 @@ test.describe('text selection', () => {
     const text = (await selectedText(page)).trim();
     expect(text).toContain('This is bold.');
     expect(text).toContain('This text has a box.');
-    expect(text).not.toMatch(/Page-Sheet|Paginated|Reflow|Inspector|Zoom/);
+    expect(text).not.toMatch(/Page-Sheet|Paginated|Reader|Inspector|Zoom/);
   });
 
   test('test1.docx — selection works in Reflow and Paginated modes', async ({ page }) => {
     const stage = await openDocument(page, '/test-documents/test1.docx');
 
-    await page.getByRole('button', { name: 'Reflow', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Reflow', exact: true })).toHaveAttribute(
+    await page.getByRole('button', { name: 'Reader', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Reader', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -261,7 +261,7 @@ test.describe('text selection', () => {
     const paginatedText = (await selectedText(page)).trim();
     expect(paginatedText).toContain('This is italicized.');
     expect(paginatedText).toContain('This is underlined.');
-    expect(paginatedText).not.toMatch(/Page-Sheet|Paginated|Reflow|Inspector|Zoom/);
+    expect(paginatedText).not.toMatch(/Page-Sheet|Paginated|Reader|Inspector|Zoom/);
   });
 });
 
@@ -334,8 +334,8 @@ test.describe('multi-format rendering', () => {
   }) => {
     const stage = await openDocument(page, '/test-documents/torture-complex.docx');
 
-    await page.getByRole('button', { name: 'Reflow', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Reflow', exact: true })).toHaveAttribute(
+    await page.getByRole('button', { name: 'Reader', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Reader', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );

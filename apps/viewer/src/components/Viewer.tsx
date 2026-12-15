@@ -3499,7 +3499,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           {
             kind: 'item',
             key: 'layout-reflow',
-            label: 'Reflow',
+            label: 'Reader',
             role: 'menuitemradio',
             checked: mode === 'reflow',
             hint: '3',
@@ -3530,7 +3530,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
           {
             kind: 'item',
             key: 'layout-reflow',
-            label: 'Reflow',
+            label: 'Reader',
             role: 'menuitemradio',
             checked: mode === 'reflow',
             hint: '3',
@@ -4104,7 +4104,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                     aria-pressed={mode === 'reflow'}
                     onClick={() => selectRenderMode('reflow')}
                   >
-                    Reflow
+                    Reader
                   </button>
                 </>
               ) : (
@@ -4131,7 +4131,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                     aria-pressed={mode === 'reflow'}
                     onClick={() => selectRenderMode('reflow')}
                   >
-                    Reflow
+                    Reader
                   </button>
                 </>
               )}
@@ -4527,7 +4527,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                       setMobileMenuOpen(false);
                     }}
                   >
-                    Reflow
+                    Reader
                   </button>
                 </div>
               </section>
@@ -4904,7 +4904,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
                 >
                   Focused width
                 </button>
-                <p className={styles.displayNote}>Narrow ~68ch column in Reflow view</p>
+                <p className={styles.displayNote}>Narrow ~68ch column in Reader view</p>
               </>
             )}
           </section>
@@ -5788,7 +5788,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
             </span>
           ) : (
             <span className={styles.statusBarItem}>
-              {mode === 'reflow' ? 'Reflow view' : 'Page-Sheet view'}
+              {mode === 'reflow' ? 'Reader view' : 'Page-Sheet view'}
             </span>
           )}
           <span className={styles.statusBarSep} aria-hidden="true" />
@@ -6122,7 +6122,7 @@ export function Viewer({ doc, title, onClose, display }: ViewerProps) {
               <div className={styles.shortcutsRow}>
                 <dt>Layout (documents)</dt>
                 <dd>
-                  <kbd>1</kbd> Page-Sheet · <kbd>2</kbd> Paginated · <kbd>3</kbd> Reflow
+                  <kbd>1</kbd> Page-Sheet · <kbd>2</kbd> Paginated · <kbd>3</kbd> Reader
                 </dd>
               </div>
             )}

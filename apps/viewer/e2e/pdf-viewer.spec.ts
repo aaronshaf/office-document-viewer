@@ -54,8 +54,8 @@ test.describe('PDF showcase', () => {
   test('Reflow mode shows the extracted text and can return to Pages', async ({ page }) => {
     const stage = await openShowcase(page);
     const layout = page.getByRole('group', { name: 'Layout' });
-    await layout.getByRole('button', { name: 'Reflow' }).click();
-    await expect(layout.getByRole('button', { name: 'Reflow' })).toHaveAttribute('aria-pressed', 'true');
+    await layout.getByRole('button', { name: 'Reader' }).click();
+    await expect(layout.getByRole('button', { name: 'Reader' })).toHaveAttribute('aria-pressed', 'true');
     await expect(stage).toContainText('Vector Graphics');
     // De-hyphenated reflow text (no raw "anno- tations" line-break artifact).
     await expect(stage).toContainText('annotations');
@@ -76,7 +76,7 @@ test.describe('PDF showcase', () => {
       'aria-pressed',
       'true',
     );
-    await expect(layout.getByRole('button', { name: 'Reflow' })).toHaveAttribute(
+    await expect(layout.getByRole('button', { name: 'Reader' })).toHaveAttribute(
       'aria-pressed',
       'false',
     );

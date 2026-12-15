@@ -380,7 +380,7 @@ test.describe('mobile viewer chrome', () => {
     // libreoffice-thesis.odt: long German headings in Reflow + Page-Sheet + Paginated.
     await openDocument(page, 'libreoffice-thesis.odt');
     await page.getByTestId('mobile-more-button').click();
-    await expect(page.getByRole('button', { name: 'Reflow', exact: true })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: 'Reader', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -426,7 +426,7 @@ test.describe('mobile viewer chrome', () => {
     ]) {
       await openDocument(page, file);
       await expectNoHorizontalPageOverflow(page);
-      for (const modeLabel of ['Reflow', 'Page-Sheet', 'Paginated'] as const) {
+      for (const modeLabel of ['Reader', 'Page-Sheet', 'Paginated'] as const) {
         await page.getByTestId('mobile-more-button').click();
         await page.getByRole('button', { name: modeLabel, exact: true }).click();
         await expectNoHorizontalPageOverflow(page);

@@ -428,8 +428,8 @@ test.describe('academic corpus', () => {
       .toBe(true);
 
     // The annotation survives a layout-mode switch.
-    await page.getByRole('button', { name: 'Reflow', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Reflow', exact: true })).toHaveAttribute(
+    await page.getByRole('button', { name: 'Reader', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Reader', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -535,7 +535,7 @@ test.describe('academic corpus', () => {
     await page.keyboard.press('i');
     await expect(inspector).toHaveAttribute('aria-pressed', 'true');
 
-    const reflow = page.getByRole('button', { name: 'Reflow', exact: true });
+    const reflow = page.getByRole('button', { name: 'Reader', exact: true });
     const pageSheet = page.getByRole('button', { name: 'Page-Sheet', exact: true });
     await page.keyboard.press('3');
     await expect(reflow).toHaveAttribute('aria-pressed', 'true');

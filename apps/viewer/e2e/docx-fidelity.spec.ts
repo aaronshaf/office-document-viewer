@@ -72,8 +72,8 @@ test.describe('docx fidelity and accessibility', () => {
     await expect(outlineItem).toBeVisible();
     await outlineItem.click();
 
-    await page.getByRole('button', { name: 'Reflow', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Reflow', exact: true })).toHaveAttribute(
+    await page.getByRole('button', { name: 'Reader', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Reader', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
