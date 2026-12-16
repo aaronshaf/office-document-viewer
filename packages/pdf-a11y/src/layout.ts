@@ -12,6 +12,7 @@ import type { PdfA11yBBox, PdfA11yPageInput, PdfA11ySpanInput } from './types.js
 import {
   detectDirection,
   detectVisualRtlOrder,
+  expandFusedRtlDate,
   isCjkChar,
   joinTextSmart,
   normalizeLigatures,
@@ -205,7 +206,9 @@ export function spanDisplayText(s: PdfA11ySpanInput, pageIsVisualRtl?: boolean):
   }
   const clean = normalizeLigatures(sanitizeA11yText(s.text)).replace(/[\r\n\t]+/g, ' ');
   // Untagged PDFs paint RTL runs in visual order (ISO 32000-1 §14.8.2.3.2): recover logical order.
-  return normalizeRtlSpanForPage(clean, pageIsVisualRtl ?? visualRtlPageBySpan.get(s) ?? false);
+  const visual = pageIsVisualRtl ?? visualRtlPageBySpan.get(s) ?? false;
+  const logical = normalizeRtlSpanForPage(clean, visual);
+  return visual ? expandFusedRtlDate(logical) : logical;
 }
 
 /** Page-level visual-RTL verdict per span object, so every caller of `spanDisplayText` agrees with `buildItems`. */
@@ -219,6 +222,47 @@ function pageIsVisualRtl(page: PdfA11yPageInput): boolean {
   return verdict;
 }
 
+function spanWidthPt(s: PdfA11ySpanInput): number {
+  if (s.widthPt !== undefined && s.widthPt > 0) return s.widthPt;
+  const n = Math.max(1, [...s.text].length);
+  return Math.max(s.fontSizePt * 0.5, n * s.fontSizePt * 0.5);
+}
+
+/**
+ * Type3 / color-emoji glyphs are stored twice: the ink is painted as paths or
+ * images, and the Unicode text is marked invisible (`Tr` 3, `opacity: 0`) so a
+ * renderer does not draw it twice. That text is the only copy of the characters
+ * when no visible span covers the same ink. A true duplicate (an invisible
+ * text layer sitting on top of visible text) still overlaps and stays dropped.
+ */
+/**
+ * Color-emoji fonts often paint the glyph as an image and store the Unicode
+ * digits in an invisible text span (`opacity: 0`). Only those numeric backing
+ * spans are recovered; ordinary invisible text (`GHOST`) stays dropped.
+ */
+function isEmojiDigitBacking(span: PdfA11ySpanInput): boolean {
+  if (span.opacity === undefined || span.opacity > 0) return false;
+  const family = span.fontFamily ?? '';
+  if (!/emoji|symbol|wingding|webding|dingbat/i.test(family)) return false;
+  return /^[\d.,:+\-/]+$/.test(span.text.trim());
+}
+
+function invisibleTextDuplicatesVisible(span: PdfA11ySpanInput, page: PdfA11yPageInput): boolean {
+  const width = spanWidthPt(span);
+  const x0 = span.xPt;
+  const x1 = span.xPt + width;
+  for (const other of page.spans) {
+    if (other === span || other.hidden === true) continue;
+    if (other.opacity !== undefined && other.opacity <= 0) continue;
+    const dy = Math.abs(other.yPt - span.yPt);
+    if (dy > Math.max(1.6, 0.4 * Math.max(span.fontSizePt, other.fontSizePt))) continue;
+    const ow = spanWidthPt(other);
+    const overlap = Math.min(x1, other.xPt + ow) - Math.max(x0, other.xPt);
+    if (overlap > 0.5 * width) return true;
+  }
+  return false;
+}
+
 function buildItems(page: PdfA11yPageInput, excluded: ReadonlySet<string> | undefined): Item[] {
   const items: Item[] = [];
   const seenActual = new Map<string, Item>();
@@ -226,7 +270,7 @@ function buildItems(page: PdfA11yPageInput, excluded: ReadonlySet<string> | unde
   for (const s of page.spans) {
     if (excluded?.has(s.id)) continue;
     if (s.hidden === true) continue;
-    if (s.opacity !== undefined && s.opacity <= 0) continue;
+    if (s.opacity !== undefined && s.opacity <= 0 && (!isEmojiDigitBacking(s) || invisibleTextDuplicatesVisible(s, page))) continue;
     const hasActual = s.actualText !== undefined;
     const text = spanDisplayText(s, visualRtl);
     const size = s.fontSizePt > 0 ? s.fontSizePt : 10;

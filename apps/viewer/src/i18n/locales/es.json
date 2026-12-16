@@ -144,7 +144,15 @@
       "copiedMarkdown": "Documento copiado como Markdown",
       "copiedSelectionMarkdown": "Selección copiada como Markdown",
       "savedFilledPdf": "PDF rellenado guardado",
-      "formReset": "Campos del formulario restablecidos"
+      "formReset": "Campos del formulario restablecidos",
+      "accessibleHtmlExported": "HTML accesible exportado",
+      "epubExported": "EPUB 3 exportado",
+      "exportedAnnotationsW3c": "Anotaciones exportadas como JSON de W3C Web Annotation",
+      "exportedAnnotationsMarkdown": "Anotaciones exportadas como Markdown",
+      "exportedFormData": "Datos del formulario exportados como JSON",
+      "importInvalid": "Ese archivo no es una exportación de anotaciones válida",
+      "importTooLarge": "Ese archivo de anotaciones es demasiado grande para importarlo",
+      "structureView": "Vista de estructura"
     },
     "copy": {
       "failed": "Error al copiar",
@@ -214,7 +222,8 @@
       "show": "Mostrar",
       "commentOrNote": "Comentario o nota…",
       "hideHighlights": "Ocultar resaltados en el documento",
-      "showHighlights": "Mostrar resaltados en el documento"
+      "showHighlights": "Mostrar resaltados en el documento",
+      "exportW3cTitle": "Exportar resaltados y comentarios como JSON de W3C Web Annotation"
     },
     "menuItems": {
       "copyMarkdown": "Copiar como Markdown",
@@ -244,7 +253,15 @@
       "printSave": "Imprimir / Guardar como PDF",
       "saveFilledPdf": "Guardar PDF rellenado",
       "resetForm": "Restablecer campos del formulario",
-      "openAnotherTitle": "Abrir otro documento"
+      "openAnotherTitle": "Abrir otro documento",
+      "exportAccessibleHtml": "Exportar HTML accesible",
+      "exportEpub": "Exportar EPUB 3",
+      "exportAnnotationsW3c": "Exportar anotaciones (JSON W3C)",
+      "exportAnnotationsMarkdown": "Exportar anotaciones (Markdown)",
+      "importAnnotations": "Importar anotaciones (JSON)…",
+      "exportFormData": "Exportar datos del formulario (JSON)",
+      "structure": "Estructura",
+      "slides": "Diapositivas"
     },
     "reactions": {
       "pill": "Reacción {{emoji}} ({{n}}) sobre “{{quote}}” — {{action}}",
@@ -300,7 +317,9 @@
       "pageNavigation": "Navegación de páginas",
       "previousPage": "Página anterior",
       "nextPage": "Página siguiente",
-      "inspectorPanel": "Inspector del documento"
+      "inspectorPanel": "Inspector del documento",
+      "structure": "Estructura",
+      "slides": "Diapositivas"
     },
     "display": {
       "triggerTitle": "Pantalla, tema, alto contraste y modo dislexia",
@@ -391,7 +410,15 @@
       "resetZoom": "Restablecer zoom a 100 %",
       "trackedChanges": "Cambios controlados y comentarios",
       "closePanel": "Cerrar panel o diálogo",
-      "or": "o"
+      "or": "o",
+      "readerNavigation": "Navegación del lector",
+      "readerNavHeading": "Encabezado siguiente / anterior",
+      "readerNavTable": "Tabla siguiente / anterior",
+      "readerNavFootnote": "Nota al pie siguiente / anterior",
+      "readerNavFigure": "Figura siguiente / anterior",
+      "readerNavMath": "Ecuación siguiente / anterior",
+      "readerNavHint": "Solo en la vista Lector. Mantén Mayús para retroceder.",
+      "mKeyNote": "M salta a la siguiente ecuación en el modo Lector y activa o desactiva el marcado de cambios en el modo Páginas."
     },
     "common": {
       "cancel": "Cancelar",
@@ -417,6 +444,56 @@
       "next": "Siguiente",
       "notes": "Notas",
       "exit": "Salir de la presentación"
+    },
+    "readerNav": {
+      "heading": {
+        "found": "Encabezado {{index}} de {{total}}",
+        "foundText": "Encabezado {{index}} de {{total}}: {{text}}",
+        "none": "No hay encabezados en este documento",
+        "noNext": "No hay más encabezados",
+        "noPrev": "No hay encabezado anterior"
+      },
+      "table": {
+        "found": "Tabla {{index}} de {{total}}",
+        "foundText": "Tabla {{index}} de {{total}}: {{text}}",
+        "none": "No hay tablas en este documento",
+        "noNext": "No hay más tablas",
+        "noPrev": "No hay tabla anterior"
+      },
+      "footnote": {
+        "found": "Nota {{index}} de {{total}}",
+        "foundText": "Nota {{index}} de {{total}}: {{text}}",
+        "none": "No hay notas al pie en este documento",
+        "noNext": "No hay más notas al pie",
+        "noPrev": "No hay nota al pie anterior"
+      },
+      "figure": {
+        "found": "Figura {{index}} de {{total}}",
+        "foundText": "Figura {{index}} de {{total}}: {{text}}",
+        "none": "No hay figuras en este documento",
+        "noNext": "No hay más figuras",
+        "noPrev": "No hay figura anterior"
+      },
+      "math": {
+        "found": "Ecuación {{index}} de {{total}}",
+        "foundText": "Ecuación {{index}} de {{total}}: {{text}}",
+        "none": "No hay ecuaciones en este documento",
+        "noNext": "No hay más ecuaciones",
+        "noPrev": "No hay ecuación anterior"
+      }
+    },
+    "accessibleExport": {
+      "skipToMain": "Saltar al contenido principal",
+      "tableOfContents": "Tabla de contenido",
+      "notes": "Notas",
+      "backToReference": "Volver a la referencia",
+      "page": "Página",
+      "slide": "Diapositiva",
+      "speakerNotes": "Notas del orador",
+      "untitled": "Documento sin título",
+      "category": "Categoría",
+      "pageList": "Páginas",
+      "hiddenSlide": "oculta"
     }
   },
   "inspector": {
@@ -533,6 +610,18 @@
       "error": "error",
       "warning": "aviso",
       "info": "info"
+    },
+    "signatureSigner": "Firmante",
+    "signatureSignerUnknown": "Firmante desconocido",
+    "signatureDigest": "Resumen",
+    "signatureDigestUnknown": "Resumen desconocido",
+    "signatureCryptoStatus": "Comprobación criptográfica",
+    "cryptoStatus": {
+      "intact": "Íntegra",
+      "modified": "Modificada tras la firma",
+      "unverified": "No verificada",
+      "unsupported": "No compatible",
+      "notChecked": "Sin comprobar"
     }
   },
   "status": {
@@ -597,6 +686,34 @@
       "headings": "F1 de encabezados: media armónica de precisión y exhaustividad de los encabezados inferidos frente a los encabezados DOCX/ODT originales.",
       "tables": "F1 GriTS de tablas: similitud de la topología de cuadrícula de las tablas reconstruidas frente a las tablas originales.",
       "footnotes": "F1 de notas al pie: media armónica de precisión y exhaustividad de las notas al pie inferidas frente a las originales."
+    },
+    "pdfjsParity": {
+      "title": "Paridad visual con PDF.js (32 fixtures Apache-2.0)",
+      "lede": "SSIM medio frente a la referencia Poppler · {{license}} · commit {{sha}}",
+      "caption": "Paridad visual de PDF.js por categoría de fixture upstream (corpus Apache-2.0)",
+      "colCategory": "Categoría",
+      "colDocs": "Docs",
+      "colMin": "SSIM mínimo"
+    },
+    "deepPages": {
+      "title": "Paridad de libros en páginas profundas (primera · media · última)",
+      "lede": "SSIM en la página 1, la doble página central y la última página de tesis y artículos largos.",
+      "caption": "Muestras SSIM de páginas profundas para documentos de varias páginas",
+      "colFirst": "Primera",
+      "colMid": "Media",
+      "colLast": "Última"
+    },
+    "wasm": {
+      "title": "Presupuestos de islas WASM sin servidor",
+      "lede": "Módulos Rust WASM del cliente cargados bajo demanda; las barras muestran el tamaño Brotli frente al límite de CI.",
+      "caption": "Tamaños binarios de las islas WASM frente a los presupuestos de CI",
+      "colIsland": "Isla",
+      "colRaw": "KiB sin comprimir",
+      "colBrotli": "KiB Brotli",
+      "colBudget": "Presupuesto Brotli",
+      "skipped": "No compilada (isla opcional)",
+      "brotliTip": "Tamaño de transferencia comprimido con Brotli (calidad 11) comparado con el presupuesto Brotli de CI.",
+      "rawTip": "Tamaño del binario WebAssembly sin comprimir comparado con el presupuesto sin comprimir de CI."
     }
   },
   "compare": {
@@ -624,5 +741,40 @@
     "base": "Base",
     "revision": "Revisión",
     "revisionDefault": "Revisión"
+  },
+  "structure": {
+    "sourceNative": "Estructura semántica nativa",
+    "sourceTaggedPdf": "PDF etiquetado",
+    "sourceInferredPdf": "Inferida mediante pdf-a11y",
+    "spokenPage": " — página {{n}}",
+    "spokenHeading": "Nivel de encabezado",
+    "spokenTable": "Tabla",
+    "spokenFigure": "Figura",
+    "spokenMath": "Ecuación",
+    "spokenLink": "Enlace",
+    "spokenForm": "Campo de formulario",
+    "spokenFootnote": "Nota al pie",
+    "title": "Estructura del documento",
+    "issuesPresent": "Se detectaron problemas de estructura",
+    "filters": "Filtros de estructura",
+    "searchPlaceholder": "Filtrar estructura…",
+    "noMatches": "Ninguna estructura coincide con este filtro.",
+    "treeLabel": "Árbol de estructura de accesibilidad",
+    "spokenPreview": "Vista previa hablada",
+    "openPages": "Abrir en Páginas",
+    "openReader": "Abrir en Lector",
+    "countHeadings": "Encabezados",
+    "countTables": "Tablas",
+    "countFiguresAlt": "Figuras (alt)",
+    "countMath": "Ecuaciones",
+    "countFootnotes": "Notas al pie",
+    "filterAll": "Todo",
+    "filterHeadings": "Encabezados",
+    "filterTables": "Tablas",
+    "filterFigures": "Figuras",
+    "filterFootnotes": "Notas al pie",
+    "filterMath": "Matemáticas",
+    "filterLinks": "Enlaces",
+    "filterForms": "Formularios"
   }
 }

@@ -10,9 +10,80 @@ export interface WasmMediaModuleLike {
   decodeWmfToSvg?(bytes: Uint8Array): string;
   /** Decode a JBIG2 stream (plus optional PDF `JBIG2Globals`) into an 8-bit grayscale PNG. */
   decodeJbig2ToPng?(bytes: Uint8Array, globals?: Uint8Array): Uint8Array;
+  /** Decode a CCITT T.4/T.6 fax stream (`CCITTFaxDecode`) into an 8-bit grayscale PNG. */
+  decodeCcittToPng?(
+    bytes: Uint8Array,
+    params?: {
+      readonly columns?: number;
+      readonly rows?: number;
+      readonly k?: number;
+      readonly blackIs1?: boolean;
+      readonly encodedByteAlign?: boolean;
+      readonly endOfLine?: boolean;
+      readonly endOfBlock?: boolean;
+    },
+  ): Uint8Array;
 }
 
 const JBIG2_PDF_ASSET_MAGIC = Uint8Array.of(0x4a, 0x42, 0x32, 0x47); // "JB2G"
+const CCITT_PDF_ASSET_MAGIC = Uint8Array.of(0x43, 0x43, 0x49, 0x54); // "CCIT"
+
+export interface PackedCcittParams {
+  readonly columns: number;
+  readonly rows: number;
+  readonly k: number;
+  readonly blackIs1: boolean;
+  readonly encodedByteAlign: boolean;
+  readonly endOfLine: boolean;
+  readonly endOfBlock: boolean;
+}
+
+/** Bundles a PDF `CCITTFaxDecode` stream with its `/DecodeParms` for deferred browser upgrade. */
+export function packCcittPdfAsset(stream: Uint8Array, params: PackedCcittParams): Uint8Array {
+  const out = new Uint8Array(20 + stream.length);
+  const v = new DataView(out.buffer);
+  out.set(CCITT_PDF_ASSET_MAGIC, 0);
+  v.setUint32(4, params.columns >>> 0, true);
+  v.setUint32(8, params.rows >>> 0, true);
+  v.setInt32(12, params.k | 0, true);
+  const flags =
+    (params.blackIs1 ? 1 : 0) |
+    (params.encodedByteAlign ? 2 : 0) |
+    (params.endOfLine ? 4 : 0) |
+    (params.endOfBlock ? 0 : 8);
+  v.setUint32(16, flags, true);
+  out.set(stream, 20);
+  return out;
+}
+
+export function unpackCcittPdfAsset(bytes: Uint8Array): { readonly stream: Uint8Array; readonly params: PackedCcittParams } {
+  if (
+    bytes.length >= 20 &&
+    bytes[0] === CCITT_PDF_ASSET_MAGIC[0] &&
+    bytes[1] === CCITT_PDF_ASSET_MAGIC[1] &&
+    bytes[2] === CCITT_PDF_ASSET_MAGIC[2] &&
+    bytes[3] === CCITT_PDF_ASSET_MAGIC[3]
+  ) {
+    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const flags = v.getUint32(16, true);
+    return {
+      stream: bytes.subarray(20),
+      params: {
+        columns: v.getUint32(4, true),
+        rows: v.getUint32(8, true),
+        k: v.getInt32(12, true),
+        blackIs1: (flags & 1) !== 0,
+        encodedByteAlign: (flags & 2) !== 0,
+        endOfLine: (flags & 4) !== 0,
+        endOfBlock: (flags & 8) === 0,
+      },
+    };
+  }
+  return {
+    stream: bytes,
+    params: { columns: 1728, rows: 0, k: 0, blackIs1: false, encodedByteAlign: false, endOfLine: false, endOfBlock: true },
+  };
+}
 
 /** Bundles a PDF `JBIG2Decode` stream with optional `/JBIG2Globals` for deferred browser upgrade. */
 export function packJbig2PdfAsset(stream: Uint8Array, globals?: Uint8Array): Uint8Array {
@@ -90,7 +161,7 @@ async function defaultJpxLoader(): Promise<WasmJpxModuleLike> {
   return mod.loadWasmJpx();
 }
 
-type Candidate = { readonly kind: 'tiff' | 'emf' | 'wmf' | 'jbig2' | 'jpx'; readonly asset: AssetEntry };
+type Candidate = { readonly kind: 'tiff' | 'emf' | 'wmf' | 'jbig2' | 'ccitt' | 'jpx'; readonly asset: AssetEntry };
 
 /**
  * Upgrades legacy raster/vector assets that browsers cannot paint (TIFF, EMF+, WMF, JBIG2, JPX) using lazy WASM islands.
@@ -108,6 +179,7 @@ export async function upgradeLegacyMediaAssets(
     else if (mime === 'image/x-emf' || mime === 'image/emf') mediaCandidates.push({ kind: 'emf', asset });
     else if (mime === 'image/x-wmf' || mime === 'image/wmf') mediaCandidates.push({ kind: 'wmf', asset });
     else if (mime === 'image/x-jbig2') mediaCandidates.push({ kind: 'jbig2', asset });
+    else if (mime === 'image/x-ccitt') mediaCandidates.push({ kind: 'ccitt', asset });
     else if (mime === 'image/jp2' || mime === 'image/jpx') jpxCandidates.push({ kind: 'jpx', asset });
   }
   if (mediaCandidates.length === 0 && jpxCandidates.length === 0) return doc;
@@ -147,12 +219,16 @@ export async function upgradeLegacyMediaAssets(
             if (media.decodeJbig2ToPng === undefined) continue;
             const { stream, globals } = unpackJbig2PdfAsset(asset.bytes);
             assets[asset.id] = { ...asset, mimeType: 'image/png', bytes: media.decodeJbig2ToPng(stream, globals) };
+          } else if (kind === 'ccitt') {
+            if (media.decodeCcittToPng === undefined) continue;
+            const { stream, params } = unpackCcittPdfAsset(asset.bytes);
+            assets[asset.id] = { ...asset, mimeType: 'image/png', bytes: media.decodeCcittToPng(stream, params) };
           } else {
             if (!hasEmfPlusSignature(asset.bytes)) continue;
             assets[asset.id] = { ...asset, mimeType: 'image/svg+xml', bytes: encoder.encode(media.decodeEmfPlusToSvg(asset.bytes)) };
           }
         } catch (e) {
-          const label = kind === 'tiff' ? 'TIFF' : kind === 'wmf' ? 'WMF' : kind === 'jbig2' ? 'JBIG2' : 'EMF+';
+          const label = kind === 'tiff' ? 'TIFF' : kind === 'wmf' ? 'WMF' : kind === 'jbig2' ? 'JBIG2' : kind === 'ccitt' ? 'CCITT' : 'EMF+';
           fail(asset, `Could not decode ${label} image: ${e instanceof Error ? e.message : String(e)}`);
         }
       }

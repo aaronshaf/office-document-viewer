@@ -3,6 +3,7 @@
  */
 export type * from './types.js';
 export { renderAccessibleHtml } from './renderHtml.js';
+export { inferMathExpression } from './math.js';
 export { fromPdfJsPage } from './adapters/pdfjs.js';
 export type { PdfJsTextContentLike, PdfJsTextItemLike, PdfJsAnnotationLike } from './adapters/pdfjs.js';
 export { svgPathToPrimitives } from './adapters/svgPaths.js';
@@ -10,6 +11,7 @@ export { svgPathToPrimitives } from './adapters/svgPaths.js';
 import { buildDocumentSemanticBlocks } from './headingsAndLists.js';
 import { inferPageFigures, type FigureCaptionInput } from './figures.js';
 import { partitionArtifactsAndFootnotes, type PagePartition } from './footnotesAndArtifacts.js';
+import { inferMathExpression } from './math.js';
 import {
   computeDocumentBodySize,
   extractOrderedLines,
@@ -251,6 +253,7 @@ export function inferPdfAccessibility(
       partition?.footnotes ?? [],
     );
 
+    const math = inferMathExpression(page.spans, page.graphics ?? []);
     pages.push({
       pageNumber: page.pageNumber,
       widthPt: page.widthPt,
@@ -262,6 +265,7 @@ export function inferPdfAccessibility(
       figures,
       footnotes: partition?.footnotes ?? [],
       spanOrder: pageSpanOrders[i] ?? [],
+      ...(math.length > 0 ? { math } : {}),
     });
   }
 

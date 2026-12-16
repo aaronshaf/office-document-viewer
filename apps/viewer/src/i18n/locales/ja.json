@@ -144,7 +144,15 @@
       "copiedMarkdown": "ドキュメントを Markdown としてコピーしました",
       "copiedSelectionMarkdown": "選択範囲を Markdown としてコピーしました",
       "savedFilledPdf": "入力済み PDF を保存しました",
-      "formReset": "フォーム項目をリセットしました"
+      "formReset": "フォーム項目をリセットしました",
+      "accessibleHtmlExported": "アクセシブルHTMLを書き出しました",
+      "epubExported": "EPUB 3を書き出しました",
+      "exportedAnnotationsW3c": "注釈を W3C Web Annotation JSON としてエクスポートしました",
+      "exportedAnnotationsMarkdown": "注釈を Markdown としてエクスポートしました",
+      "exportedFormData": "フォームデータを JSON としてエクスポートしました",
+      "importInvalid": "このファイルは有効な注釈のエクスポートではありません",
+      "importTooLarge": "この注釈ファイルは大きすぎてインポートできません",
+      "structureView": "構造表示"
     },
     "copy": {
       "failed": "コピーに失敗しました",
@@ -214,7 +222,8 @@
       "show": "表示",
       "commentOrNote": "コメントまたはメモ…",
       "hideHighlights": "ドキュメント内のハイライトを非表示",
-      "showHighlights": "ドキュメント内のハイライトを表示"
+      "showHighlights": "ドキュメント内のハイライトを表示",
+      "exportW3cTitle": "ハイライトとコメントを W3C Web Annotation JSON としてエクスポート"
     },
     "menuItems": {
       "copyMarkdown": "Markdown としてコピー",
@@ -244,7 +253,15 @@
       "printSave": "印刷 / PDF として保存",
       "saveFilledPdf": "入力済み PDF を保存",
       "resetForm": "フォーム項目をリセット",
-      "openAnotherTitle": "別のドキュメントを開く"
+      "openAnotherTitle": "別のドキュメントを開く",
+      "exportAccessibleHtml": "アクセシブルHTMLを書き出す",
+      "exportEpub": "EPUB 3を書き出す",
+      "exportAnnotationsW3c": "注釈をエクスポート（W3C JSON）",
+      "exportAnnotationsMarkdown": "注釈をエクスポート（Markdown）",
+      "importAnnotations": "注釈をインポート（JSON）…",
+      "exportFormData": "フォームデータをエクスポート（JSON）",
+      "structure": "構造",
+      "slides": "スライド"
     },
     "reactions": {
       "pill": "リアクション {{emoji}} ({{n}}) 「{{quote}}」 — {{action}}",
@@ -300,7 +317,9 @@
       "pageNavigation": "ページナビゲーション",
       "previousPage": "前のページ",
       "nextPage": "次のページ",
-      "inspectorPanel": "ドキュメントインスペクター"
+      "inspectorPanel": "ドキュメントインスペクター",
+      "structure": "構造",
+      "slides": "スライド"
     },
     "display": {
       "triggerTitle": "表示、テーマ、ハイコントラスト、ディスレクシアモードの設定",
@@ -391,7 +410,15 @@
       "resetZoom": "ズームを 100% にリセット",
       "trackedChanges": "変更履歴とコメント",
       "closePanel": "パネルまたはダイアログを閉じる",
-      "or": "または"
+      "or": "または",
+      "readerNavigation": "リーダーナビゲーション",
+      "readerNavHeading": "次 / 前の見出し",
+      "readerNavTable": "次 / 前の表",
+      "readerNavFootnote": "次 / 前の脚注",
+      "readerNavFigure": "次 / 前の図",
+      "readerNavMath": "次 / 前の数式",
+      "readerNavHint": "リーダー表示のみ。Shiftキーを押すと前へ移動します。",
+      "mKeyNote": "M キーは、リーダーモードでは次の数式へ移動し、ページモードでは変更履歴のマークアップを切り替えます。"
     },
     "common": {
       "cancel": "キャンセル",
@@ -417,6 +444,56 @@
       "next": "次へ",
       "notes": "ノート",
       "exit": "プレゼンテーションを終了"
+    },
+    "readerNav": {
+      "heading": {
+        "found": "見出し {{index}} / {{total}}",
+        "foundText": "見出し {{index}} / {{total}}：{{text}}",
+        "none": "このドキュメントに見出しはありません",
+        "noNext": "次の見出しはありません",
+        "noPrev": "前の見出しはありません"
+      },
+      "table": {
+        "found": "表 {{index}} / {{total}}",
+        "foundText": "表 {{index}} / {{total}}：{{text}}",
+        "none": "このドキュメントに表はありません",
+        "noNext": "次の表はありません",
+        "noPrev": "前の表はありません"
+      },
+      "footnote": {
+        "found": "注 {{index}} / {{total}}",
+        "foundText": "注 {{index}} / {{total}}：{{text}}",
+        "none": "このドキュメントに脚注はありません",
+        "noNext": "次の脚注はありません",
+        "noPrev": "前の脚注はありません"
+      },
+      "figure": {
+        "found": "図 {{index}} / {{total}}",
+        "foundText": "図 {{index}} / {{total}}：{{text}}",
+        "none": "このドキュメントに図はありません",
+        "noNext": "次の図はありません",
+        "noPrev": "前の図はありません"
+      },
+      "math": {
+        "found": "数式 {{index}} / {{total}}",
+        "foundText": "数式 {{index}} / {{total}}：{{text}}",
+        "none": "このドキュメントに数式はありません",
+        "noNext": "次の数式はありません",
+        "noPrev": "前の数式はありません"
+      }
+    },
+    "accessibleExport": {
+      "skipToMain": "メインコンテンツへスキップ",
+      "tableOfContents": "目次",
+      "notes": "注",
+      "backToReference": "参照箇所に戻る",
+      "page": "ページ",
+      "slide": "スライド",
+      "speakerNotes": "発表者ノート",
+      "untitled": "無題のドキュメント",
+      "category": "カテゴリ",
+      "pageList": "ページ",
+      "hiddenSlide": "非表示"
     }
   },
   "inspector": {
@@ -533,6 +610,18 @@
       "error": "エラー",
       "warning": "警告",
       "info": "情報"
+    },
+    "signatureSigner": "署名者",
+    "signatureSignerUnknown": "署名者不明",
+    "signatureDigest": "ダイジェスト",
+    "signatureDigestUnknown": "ダイジェスト不明",
+    "signatureCryptoStatus": "暗号検証",
+    "cryptoStatus": {
+      "intact": "改ざんなし",
+      "modified": "署名後に変更あり",
+      "unverified": "未検証",
+      "unsupported": "未対応",
+      "notChecked": "未確認"
     }
   },
   "status": {
@@ -597,6 +686,34 @@
       "headings": "見出し F1：推定された見出しと元の DOCX/ODT の見出しとの、適合率と再現率の調和平均。",
       "tables": "表 GriTS F1：再構築された表と元の表とのグリッド構造の類似度。",
       "footnotes": "脚注 F1：推定された脚注と元の脚注との、適合率と再現率の調和平均。"
+    },
+    "pdfjsParity": {
+      "title": "PDF.js 視覚的パリティ（Apache-2.0 フィクスチャ 32 件）",
+      "lede": "Poppler 基準に対する平均 SSIM · {{license}} · コミット {{sha}}",
+      "caption": "上流フィクスチャのカテゴリ別 PDF.js 視覚的パリティ（Apache-2.0 コーパス）",
+      "colCategory": "カテゴリ",
+      "colDocs": "文書数",
+      "colMin": "最小 SSIM"
+    },
+    "deepPages": {
+      "title": "深いページの書籍パリティ（先頭・中間・末尾）",
+      "lede": "長い論文や論文集の 1 ページ目、中央の見開き、最終ページでの SSIM。",
+      "caption": "複数ページ文書の深いページにおける SSIM サンプル",
+      "colFirst": "先頭",
+      "colMid": "中間",
+      "colLast": "末尾"
+    },
+    "wasm": {
+      "title": "サーバーレス WASM アイランド予算",
+      "lede": "クライアント側の Rust WASM モジュールをオンデマンドで読み込みます。バーは CI 上限に対する Brotli サイズを示します。",
+      "caption": "WASM アイランドのバイナリサイズと CI 予算の比較",
+      "colIsland": "アイランド",
+      "colRaw": "無圧縮 KiB",
+      "colBrotli": "Brotli KiB",
+      "colBudget": "Brotli 予算",
+      "skipped": "未ビルド（任意のアイランド）",
+      "brotliTip": "CI の Brotli 予算と比較した Brotli 圧縮（品質 11）の転送サイズ。",
+      "rawTip": "CI の無圧縮予算と比較した、無圧縮 WebAssembly バイナリのサイズ。"
     }
   },
   "compare": {
@@ -624,5 +741,40 @@
     "base": "基準",
     "revision": "改訂版",
     "revisionDefault": "改訂版"
+  },
+  "structure": {
+    "sourceNative": "ネイティブの意味構造",
+    "sourceTaggedPdf": "タグ付き PDF",
+    "sourceInferredPdf": "pdf-a11y による推定",
+    "spokenPage": " — {{n}} ページ",
+    "spokenHeading": "見出しレベル",
+    "spokenTable": "表",
+    "spokenFigure": "図",
+    "spokenMath": "数式",
+    "spokenLink": "リンク",
+    "spokenForm": "フォーム項目",
+    "spokenFootnote": "脚注",
+    "title": "文書構造",
+    "issuesPresent": "構造の問題を検出しました",
+    "filters": "構造フィルター",
+    "searchPlaceholder": "構造を絞り込む…",
+    "noMatches": "このフィルターに一致する構造はありません。",
+    "treeLabel": "アクセシビリティ構造ツリー",
+    "spokenPreview": "読み上げプレビュー",
+    "openPages": "ページで開く",
+    "openReader": "リーダーで開く",
+    "countHeadings": "見出し",
+    "countTables": "表",
+    "countFiguresAlt": "図（代替テキスト）",
+    "countMath": "数式",
+    "countFootnotes": "脚注",
+    "filterAll": "すべて",
+    "filterHeadings": "見出し",
+    "filterTables": "表",
+    "filterFigures": "図",
+    "filterFootnotes": "脚注",
+    "filterMath": "数式",
+    "filterLinks": "リンク",
+    "filterForms": "フォーム"
   }
 }

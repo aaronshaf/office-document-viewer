@@ -418,13 +418,17 @@ describe('DOCX SmartArt', () => {
   const smartArt = `<w:p><w:r><w:drawing><wp:inline><wp:extent cx="5486400" cy="3200400"/><wp:docPr id="9" name="Diagram 9"/>
     <a:graphic><a:graphicData uri="${DGM}"><dgm:relIds r:dm="rId30" r:lo="rId31" r:qs="rId32" r:cs="rId33"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
 
-  it('hoists SmartArt node text as clean paragraphs with an info diagnostic only', () => {
+  it('renders SmartArt as an SVG diagram with accessible altList and zero warnings', () => {
     const doc = parseFlow(makeDocx(smartArt, { 'word/diagrams/data1.xml': strToU8(dataXml) }, `<Relationship Id="rId30" Type="${RT}/diagramData" Target="diagrams/data1.xml"/>`));
     expect(warnings(doc)).toEqual([]);
-    expect(texts(doc)).toEqual(['Collect', 'Analyse data', 'Second line', 'Publish']);
-    expect(doc.diagnostics.some((d) => d.severity === 'info' && d.code === 'SMARTART_TEXT_ONLY')).toBe(true);
+    const p = doc.sections[0]?.blocks[0];
+    const img = p?.kind === 'paragraph' ? p.children.find((c) => c.kind === 'image') : undefined;
+    expect(img?.kind).toBe('image');
+    if (img?.kind === 'image') {
+      expect(doc.assets[img.assetId]?.mimeType).toBe('image/svg+xml');
+      expect(img.altList).toEqual(['Collect', 'Analyse data Second line', 'Publish']);
+    }
     expect(computeDocumentIntegrity(doc).grade).toBe('verified');
-    expect(computeDocumentIntegrity(doc).wordCount).toBe(6);
   });
 
   it('warns when the SmartArt data part is missing', () => {

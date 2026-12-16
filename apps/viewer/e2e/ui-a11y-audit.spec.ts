@@ -253,7 +253,7 @@ test.describe('Status dashboard', () => {
   }) => {
     await page.goto('/status');
     await waitForStatusTable(page);
-    const visual = page.locator('#panel-visual');
+    const visual = page.locator('#panel-visual table').first();
 
     // Default visual sort is SSIM ascending.
     const ssimHeader = visual.getByRole('columnheader', { name: /^SSIM/ });

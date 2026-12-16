@@ -1,0 +1,18 @@
+{
+  "suite": "dml-guides-effects",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"guide-muldiv","input":{"guideOp":"*/","x":1000,"y":25000,"z":100000},"expected":{"value":250}},
+    {"id":"guide-addsub","input":{"guideOp":"+-","x":500,"y":200,"z":100},"expected":{"value":600}},
+    {"id":"guide-adddiv","input":{"guideOp":"+/","x":300,"y":500,"z":2},"expected":{"value":400}},
+    {"id":"guide-ifelse-pos","input":{"guideOp":"?:","x":1,"y":42,"z":99},"expected":{"value":42}},
+    {"id":"guide-pin-clamp-high","input":{"guideOp":"pin","x":0,"y":75000,"z":50000},"expected":{"value":50000}},
+    {"id":"guide-abs-neg","input":{"guideOp":"abs","x":-360,"y":0,"z":0},"expected":{"value":360}},
+    {"id":"builtin-ss","input":{"builtInName":"ss","w":800,"h":500},"expected":{"value":500}},
+    {"id":"builtin-cd4","input":{"builtInName":"cd4","w":800,"h":500},"expected":{"value":5400000}},
+    {"id":"alpha-mod-fix-clamp","input":{"alphaModFix":125000},"expected":{"clamped":100000}},
+    {"id":"smartart-prefers-dsp","input":{"hasDspDrawing":true,"hasDataModel":true},"expected":{"source":"dspDrawing"}},
+    {"id":"smartart-node-semantic","input":{"smartArtPtType":"node"},"expected":{"semantic":true}},
+    {"id":"smartart-pres-not-semantic","input":{"smartArtPtType":"pres"},"expected":{"semantic":false}}
+  ]
+}

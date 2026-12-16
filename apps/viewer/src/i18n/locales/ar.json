@@ -144,7 +144,15 @@
       "copiedMarkdown": "تم نسخ المستند بصيغة Markdown",
       "copiedSelectionMarkdown": "تم نسخ التحديد بصيغة Markdown",
       "savedFilledPdf": "تم حفظ ملف PDF المعبأ",
-      "formReset": "تمت إعادة تعيين حقول النموذج"
+      "formReset": "تمت إعادة تعيين حقول النموذج",
+      "accessibleHtmlExported": "تم تصدير HTML متاح",
+      "epubExported": "تم تصدير EPUB 3",
+      "exportedAnnotationsW3c": "تم تصدير التعليقات التوضيحية بصيغة W3C Web Annotation JSON",
+      "exportedAnnotationsMarkdown": "تم تصدير التعليقات التوضيحية بصيغة Markdown",
+      "exportedFormData": "تم تصدير بيانات النموذج بصيغة JSON",
+      "importInvalid": "هذا الملف ليس تصديرًا صالحًا للتعليقات التوضيحية",
+      "importTooLarge": "ملف التعليقات التوضيحية هذا كبير جدًا للاستيراد",
+      "structureView": "عرض البنية"
     },
     "copy": {
       "failed": "تعذّر النسخ",
@@ -214,7 +222,8 @@
       "show": "عرض",
       "commentOrNote": "تعليق أو ملاحظة…",
       "hideHighlights": "إخفاء التمييزات في المستند",
-      "showHighlights": "عرض التمييزات في المستند"
+      "showHighlights": "عرض التمييزات في المستند",
+      "exportW3cTitle": "تصدير التظليلات والتعليقات بصيغة W3C Web Annotation JSON"
     },
     "menuItems": {
       "copyMarkdown": "نسخ بصيغة Markdown",
@@ -244,7 +253,15 @@
       "printSave": "طباعة / حفظ كملف PDF",
       "saveFilledPdf": "حفظ ملف PDF المعبأ",
       "resetForm": "إعادة تعيين حقول النموذج",
-      "openAnotherTitle": "فتح مستند آخر"
+      "openAnotherTitle": "فتح مستند آخر",
+      "exportAccessibleHtml": "تصدير HTML متاح",
+      "exportEpub": "تصدير EPUB 3",
+      "exportAnnotationsW3c": "تصدير التعليقات التوضيحية (W3C JSON)",
+      "exportAnnotationsMarkdown": "تصدير التعليقات التوضيحية (Markdown)",
+      "importAnnotations": "استيراد التعليقات التوضيحية (JSON)…",
+      "exportFormData": "تصدير بيانات النموذج (JSON)",
+      "structure": "البنية",
+      "slides": "الشرائح"
     },
     "reactions": {
       "pill": "تفاعل {{emoji}} ({{n}}) على “{{quote}}” — {{action}}",
@@ -300,7 +317,9 @@
       "pageNavigation": "التنقل بين الصفحات",
       "previousPage": "الصفحة السابقة",
       "nextPage": "الصفحة التالية",
-      "inspectorPanel": "مفتش المستند"
+      "inspectorPanel": "مفتش المستند",
+      "structure": "البنية",
+      "slides": "الشرائح"
     },
     "display": {
       "triggerTitle": "إعدادات العرض والسمة والتباين العالي وعسر القراءة",
@@ -391,7 +410,15 @@
       "resetZoom": "إعادة التكبير إلى 100%",
       "trackedChanges": "التعديلات المتعقّبة والتعليقات",
       "closePanel": "إغلاق اللوحة أو مربع الحوار",
-      "or": "أو"
+      "or": "أو",
+      "readerNavigation": "التنقل في وضع القراءة",
+      "readerNavHeading": "العنوان التالي / السابق",
+      "readerNavTable": "الجدول التالي / السابق",
+      "readerNavFootnote": "الحاشية التالية / السابقة",
+      "readerNavFigure": "الشكل التالي / السابق",
+      "readerNavMath": "المعادلة التالية / السابقة",
+      "readerNavHint": "في عرض القارئ فقط. اضغط Shift مع المفتاح للانتقال للخلف.",
+      "mKeyNote": "يقفز المفتاح M إلى المعادلة التالية في وضع القارئ، ويبدّل علامات التغييرات المتتبعة في وضع الصفحات."
     },
     "common": {
       "cancel": "إلغاء",
@@ -417,6 +444,56 @@
       "next": "التالي",
       "notes": "الملاحظات",
       "exit": "إنهاء العرض التقديمي"
+    },
+    "readerNav": {
+      "heading": {
+        "found": "العنوان {{index}} من {{total}}",
+        "foundText": "العنوان {{index}} من {{total}}: {{text}}",
+        "none": "لا توجد عناوين في هذا المستند",
+        "noNext": "لا يوجد عنوان تالٍ",
+        "noPrev": "لا يوجد عنوان سابق"
+      },
+      "table": {
+        "found": "الجدول {{index}} من {{total}}",
+        "foundText": "الجدول {{index}} من {{total}}: {{text}}",
+        "none": "لا توجد جداول في هذا المستند",
+        "noNext": "لا يوجد جدول تالٍ",
+        "noPrev": "لا يوجد جدول سابق"
+      },
+      "footnote": {
+        "found": "الحاشية {{index}} من {{total}}",
+        "foundText": "الحاشية {{index}} من {{total}}: {{text}}",
+        "none": "لا توجد حواشٍ في هذا المستند",
+        "noNext": "لا توجد حاشية تالية",
+        "noPrev": "لا توجد حاشية سابقة"
+      },
+      "figure": {
+        "found": "الشكل {{index}} من {{total}}",
+        "foundText": "الشكل {{index}} من {{total}}: {{text}}",
+        "none": "لا توجد أشكال في هذا المستند",
+        "noNext": "لا يوجد شكل تالٍ",
+        "noPrev": "لا يوجد شكل سابق"
+      },
+      "math": {
+        "found": "المعادلة {{index}} من {{total}}",
+        "foundText": "المعادلة {{index}} من {{total}}: {{text}}",
+        "none": "لا توجد معادلات في هذا المستند",
+        "noNext": "لا توجد معادلة تالية",
+        "noPrev": "لا توجد معادلة سابقة"
+      }
+    },
+    "accessibleExport": {
+      "skipToMain": "انتقل إلى المحتوى الرئيسي",
+      "tableOfContents": "جدول المحتويات",
+      "notes": "الحواشي",
+      "backToReference": "العودة إلى الإحالة",
+      "page": "صفحة",
+      "slide": "شريحة",
+      "speakerNotes": "ملاحظات المتحدث",
+      "untitled": "مستند بلا عنوان",
+      "category": "الفئة",
+      "pageList": "الصفحات",
+      "hiddenSlide": "مخفية"
     }
   },
   "inspector": {
@@ -533,6 +610,18 @@
       "error": "خطأ",
       "warning": "تحذير",
       "info": "معلومة"
+    },
+    "signatureSigner": "الموقِّع",
+    "signatureSignerUnknown": "موقِّع غير معروف",
+    "signatureDigest": "الملخص",
+    "signatureDigestUnknown": "ملخص غير معروف",
+    "signatureCryptoStatus": "التحقق التشفيري",
+    "cryptoStatus": {
+      "intact": "سليم",
+      "modified": "مُعدَّل بعد التوقيع",
+      "unverified": "غير مُتحقَّق منه",
+      "unsupported": "غير مدعوم",
+      "notChecked": "لم يُفحص"
     }
   },
   "status": {
@@ -597,6 +686,34 @@
       "headings": "F1 للعناوين: المتوسط التوافقي للدقة والاسترجاع للعناوين المستنتجة مقارنةً بعناوين DOCX/ODT الأصلية.",
       "tables": "F1 GriTS للجداول: تشابه بنية الشبكة للجداول المعاد بناؤها مقارنةً بالجداول الأصلية.",
       "footnotes": "F1 للحواشي السفلية: المتوسط التوافقي للدقة والاسترجاع للحواشي المستنتجة مقارنةً بالحواشي الأصلية."
+    },
+    "pdfjsParity": {
+      "title": "التكافؤ البصري مع PDF.js (32 عينة بترخيص Apache-2.0)",
+      "lede": "متوسط SSIM مقارنةً بمرجع Poppler · {{license}} · الإيداع {{sha}}",
+      "caption": "التكافؤ البصري لـ PDF.js حسب فئة العينة في المصدر (مجموعة Apache-2.0)",
+      "colCategory": "الفئة",
+      "colDocs": "المستندات",
+      "colMin": "أدنى SSIM"
+    },
+    "deepPages": {
+      "title": "تكافؤ الكتب في الصفحات العميقة (الأولى · الوسطى · الأخيرة)",
+      "lede": "قيمة SSIM للصفحة الأولى والصفحة المزدوجة الوسطى والصفحة الأخيرة للرسائل والأوراق الطويلة.",
+      "caption": "عينات SSIM للصفحات العميقة في المستندات متعددة الصفحات",
+      "colFirst": "الأولى",
+      "colMid": "الوسطى",
+      "colLast": "الأخيرة"
+    },
+    "wasm": {
+      "title": "ميزانيات جزر WASM بدون خادم",
+      "lede": "وحدات Rust WASM تُحمَّل عند الطلب من جانب العميل؛ تُظهر الأشرطة حجم Brotli مقارنةً بالحد الأقصى في CI.",
+      "caption": "أحجام ملفات جزر WASM الثنائية مقارنةً بميزانيات CI",
+      "colIsland": "الجزيرة",
+      "colRaw": "KiB خام",
+      "colBrotli": "KiB بصيغة Brotli",
+      "colBudget": "ميزانية Brotli",
+      "skipped": "غير مبنية (جزيرة اختيارية)",
+      "brotliTip": "حجم النقل المضغوط بـ Brotli (الجودة 11) مقارنةً بميزانية Brotli في CI.",
+      "rawTip": "حجم ملف WebAssembly الثنائي غير المضغوط مقارنةً بالميزانية الخام في CI."
     }
   },
   "compare": {
@@ -624,5 +741,40 @@
     "base": "الأساس",
     "revision": "المراجعة",
     "revisionDefault": "المراجعة"
+  },
+  "structure": {
+    "sourceNative": "البنية الدلالية الأصلية",
+    "sourceTaggedPdf": "PDF موسوم",
+    "sourceInferredPdf": "مستنتَجة عبر pdf-a11y",
+    "spokenPage": " — صفحة {{n}}",
+    "spokenHeading": "مستوى العنوان",
+    "spokenTable": "جدول",
+    "spokenFigure": "شكل",
+    "spokenMath": "معادلة",
+    "spokenLink": "رابط",
+    "spokenForm": "حقل نموذج",
+    "spokenFootnote": "حاشية",
+    "title": "بنية المستند",
+    "issuesPresent": "تم رصد مشكلات في البنية",
+    "filters": "مرشحات البنية",
+    "searchPlaceholder": "تصفية البنية…",
+    "noMatches": "لا توجد عناصر بنية تطابق هذا المرشح.",
+    "treeLabel": "شجرة بنية إمكانية الوصول",
+    "spokenPreview": "معاينة القراءة الصوتية",
+    "openPages": "فتح في الصفحات",
+    "openReader": "فتح في القارئ",
+    "countHeadings": "العناوين",
+    "countTables": "الجداول",
+    "countFiguresAlt": "الأشكال (نص بديل)",
+    "countMath": "المعادلات",
+    "countFootnotes": "الحواشي",
+    "filterAll": "الكل",
+    "filterHeadings": "العناوين",
+    "filterTables": "الجداول",
+    "filterFigures": "الأشكال",
+    "filterFootnotes": "الحواشي",
+    "filterMath": "الرياضيات",
+    "filterLinks": "الروابط",
+    "filterForms": "النماذج"
   }
 }

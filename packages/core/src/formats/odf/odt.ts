@@ -639,9 +639,30 @@ function tableHeightPt(t: TableBlock, contentWidthPt?: number): number {
   return total;
 }
 
+function isCarrierEmptyParagraph(block: BlockNode): boolean {
+  if (block.kind !== 'paragraph') return false;
+  if ((block.style.spaceBeforePt ?? 0) > 0 || (block.style.spaceAfterPt ?? 0) > 0) return false;
+  if (block.children.length === 0) return true;
+  return block.children.every((c) => c.kind === 'text' && c.text.length === 0);
+}
+
+/**
+ * ODF master-page headers/footers always end with an empty `text:p` after a `table:table`
+ * (the same schema carrier as ECMA-376 §17.4.38 / §17.10.4). That paragraph is 0pt of
+ * header flow height and must not inflate `style:dynamic-spacing` or paint into the body.
+ */
+function stripTrailingEmptyAfterTable(blocks: readonly BlockNode[]): BlockNode[] {
+  if (blocks.length < 2) return [...blocks];
+  const last = blocks[blocks.length - 1]!;
+  const prev = blocks[blocks.length - 2]!;
+  if (prev.kind === 'table' && isCarrierEmptyParagraph(last)) return blocks.slice(0, -1);
+  return [...blocks];
+}
+
 function blocksHeightPt(blocks: readonly BlockNode[], contentWidthPt?: number): number {
+  const measured = stripTrailingEmptyAfterTable(blocks);
   let total = 0;
-  for (const b of blocks) {
+  for (const b of measured) {
     if (b.kind === 'paragraph') total += paragraphHeightPt(b, contentWidthPt);
     else if (b.kind === 'table') total += tableHeightPt(b, contentWidthPt);
   }
@@ -675,7 +696,8 @@ function buildSections(blocks: BlockNode[], breakpoints: Array<{ index: number; 
         if (el === undefined) continue;
         const list: BlockNode[] = [];
         parseBlocks(el, ctx, list, undefined);
-        if (list.length > 0) out[k] = list;
+        const cleaned = stripTrailingEmptyAfterTable(list);
+        if (cleaned.length > 0) out[k] = cleaned;
       }
       return Object.keys(out).length > 0 ? out : undefined;
     };

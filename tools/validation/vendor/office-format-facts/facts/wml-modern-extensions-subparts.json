@@ -1,0 +1,267 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-modern-extensions-subparts",
+  "facts": [
+    {
+      "id": "wml.modern.commentsExtendedThreading",
+      "kind": "packaging",
+      "subject": ["/word/commentsExtended.xml", "w15:commentsEx", "w15:commentEx"],
+      "value": {
+        "namespace_host": "http://schemas.microsoft.com",
+        "namespace_path": "office/word/2012/wordml",
+        "root": "w15:commentsEx",
+        "entry": "w15:commentEx",
+        "link_to_comment": "@w15:paraId equals @w14:paraId on the last w:p inside the matching w:comment in /word/comments.xml",
+        "threading": "optional @w15:paraIdParent holds the parent's @w14:paraId for reply chains",
+        "resolved": "@w15:done: '1' marks resolved; '0' or absent means open (default unresolved)"
+      },
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.1.2 commentsExtended, §2.5.1.5 commentsEx, §2.5.3.1 CT_CommentEx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.modern.commentsIdsAndExtensible",
+      "kind": "packaging",
+      "subject": ["/word/commentsIds.xml", "/word/commentsExtensible.xml", "w16cid:commentId", "w16cex:commentExtensible"],
+      "value": {
+        "commentsIds": {
+          "namespace_host": "http://schemas.microsoft.com",
+          "namespace_path": "office/word/2016/wordml/cid",
+          "root": "w16cid:commentsIds",
+          "mapping": "w16cid:commentId pairs @w16cid:paraId with durable 8-hex @w16cid:durableId (0 < id < 0x7FFFFFFF)"
+        },
+        "commentsExtensible": {
+          "namespace_host": "http://schemas.microsoft.com",
+          "namespace_path": "office/word/2018/wordml/cex",
+          "root": "w16cex:commentsExtensible",
+          "entry": "w16cex:commentExtensible",
+          "attrs": ["@w16cex:durableId", "@w16cex:dateUtc", "@w16cex:intelligentPlaceholder"]
+        }
+      },
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.1.4–§2.1.5, §2.8.1.1, §2.8.3.1, §2.10.1.1, §2.10.3.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.modern.peoplePartAndAuthors",
+      "kind": "packaging",
+      "subject": ["/word/people.xml", "w15:people", "w15:person", "w15:presenceInfo"],
+      "value": {
+        "namespace_host": "http://schemas.microsoft.com",
+        "namespace_path": "office/word/2012/wordml",
+        "root": "w15:people",
+        "entry": "w15:person",
+        "identity": "@w15:author display name on w15:person",
+        "presence": "child w15:presenceInfo carries @w15:providerId and @w15:userId tying revisions and comments to co-author accounts"
+      },
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.1.3 people, §2.5.1.6 people, §2.5.3.2 CT_Person" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.modern.customXmlPartsAndItemProps",
+      "kind": "packaging",
+      "subject": ["/customXml/itemN.xml", "/customXml/itemPropsN.xml", "ds:datastoreItem"],
+      "value": {
+        "payload_part": "/customXml/itemN.xml holds arbitrary XML instance data outside the main story",
+        "props_part": "/customXml/itemPropsN.xml ds:datastoreItem/@ds:itemID GUID identifies the payload; optional ds:schemaRefs list XSD targets",
+        "decoupling": "custom XML travels as its own package parts rather than being inlined in word/document.xml"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.3 Custom XML Data Storage, Part 1 §22.4 customXml" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.modern.dataBindingXpathAndGuid",
+      "kind": "behavior",
+      "subject": "w:sdtPr/w:dataBinding",
+      "value": {
+        "attrs": ["@w:storeItemID", "@w:xpath", "@w:prefixMappings"],
+        "guid_match": "@w:storeItemID (with or without braces) matches ds:datastoreItem/@ds:itemID case-insensitively against the paired customXml itemProps",
+        "binding": "@w:xpath selects a node inside the bound customXml payload; @w:prefixMappings supplies namespace declarations for the XPath evaluation"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.5.2.7 w:dataBinding, §17.16.8 structured document tags" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.modern.glossaryDocumentPart",
+      "kind": "packaging",
+      "subject": ["/word/glossary/document.xml", "w:glossaryDocument", "w:docParts", "w:docPart"],
+      "value": {
+        "root": "w:glossaryDocument/w:docParts/w:docPart",
+        "structure": "w:docPartPr metadata plus w:docPartBody story fragment for each building block",
+        "uses": "AutoText entries, cover pages, reusable headers/footers, and equation building blocks",
+        "sibling_parts": "glossary subtree includes its own styles.xml, fontTable.xml, and numbering.xml related from the glossary document root"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §11.3.9 Glossary Document Part, §17.12 w:glossaryDocument" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.modern.mailMergeSettingsAndFields",
+      "kind": "behavior",
+      "subject": ["w:mailMerge", "MERGEFIELD", "NEXT", "NEXTIF", "SKIPIF", "ADDRESSBLOCK", "GREETINGLINE"],
+      "value": {
+        "settings_host": "word/settings.xml w:mailMerge",
+        "settings_children": ["w:mainDocumentType", "w:dataType", "w:dataSource", "w:query", "w:odso"],
+        "field_instructions": {
+          "MERGEFIELD": "insert merge data column",
+          "NEXT": "advance to next data record",
+          "NEXTIF": "conditional record advance",
+          "SKIPIF": "skip current record when expression is true",
+          "ADDRESSBLOCK": "formatted address block from mapped columns",
+          "GREETINGLINE": "salutation line from name columns"
+        },
+        "odso": "w:odso maps named data-source columns to Word merge field names"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.17 w:mailMerge, §17.16.5 mail-merge field instructions, §17.14.5 w:odso" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.modern.trackedFormattingPrecedence",
+      "kind": "behavior",
+      "subject": ["w:rPrChange", "w:pPrChange", "w:sectPrChange"],
+      "value": {
+        "elements": ["w:rPrChange", "w:pPrChange", "w:sectPrChange"],
+        "accepted_state": "outer w:rPr, w:pPr, or w:sectPr on the element holds current accepted (final) formatting",
+        "prior_snapshot": "nested *Change child stores the previous formatting before the tracked revision",
+        "view_modes": "final view reads the outer container; original or markup diff views compare against the nested snapshot"
+      },
+      "viewer_relevance": "do not treat *Change children as active run/paragraph properties unless rendering revision markup",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.5 tracked formatting revisions, §17.13.5.29–§17.13.5.31" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.modern.trackedTableRevisions",
+      "kind": "content-model",
+      "subject": ["w:tblPrChange", "w:tblGridChange", "w:trPrChange", "w:tcPrChange", "w:trPr/w:ins", "w:trPr/w:del", "w:cellIns", "w:cellDel", "w:cellMerge"],
+      "value": {
+        "property_changes": ["w:tblPrChange", "w:tblGridChange", "w:trPrChange", "w:tcPrChange"],
+        "row_insert_delete": "w:trPr/w:ins and w:trPr/w:del mark inserted or deleted table rows",
+        "cell_markers": ["w:tcPr/w:cellIns", "w:tcPr/w:cellDel"],
+        "cell_merge": "w:tcPr/w:cellMerge records vertical merge/split revisions via @w:vMerge and @w:vMergeOrig"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.5 table-tracked revisions, §17.13.5.1–§17.13.5.3, §17.13.5.32–§17.13.5.37" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.modern.w14TextEffects",
+      "kind": "content-model",
+      "subject": ["w14:textFill", "w14:textOutline", "w14:shadow", "w14:reflection", "w14:glow", "w14:scene3d", "w14:props3d"],
+      "value": {
+        "prefix": "w14 (Word 2010 WordprocessingML extension)",
+        "host": "children of w:rPr/run properties",
+        "effects": {
+          "w14:textFill": "DrawingML solid or gradient fill on glyph outlines",
+          "w14:textOutline": "DrawingML line properties outlining glyphs",
+          "w14:shadow": "drop shadow preset",
+          "w14:reflection": "mirrored reflection preset",
+          "w14:glow": "outer glow preset",
+          "w14:scene3d": "3-D scene camera and light rig",
+          "w14:props3d": "per-run extrusion and bevel"
+        }
+      },
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.2.1 w14 namespace run effects, §2.6.1.1–§2.6.1.8 text effect elements" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.modern.w14OpenTypeFeatures",
+      "kind": "content-model",
+      "subject": ["w14:ligatures", "w14:numForm", "w14:numSpacing", "w14:stylisticSets", "w14:cntxtAlts"],
+      "value": {
+        "prefix": "w14 (Word 2010 WordprocessingML extension)",
+        "host": "w:rPr OpenType typographic controls shaping GSUB/GPOS",
+        "w14:ligatures": "ligature subset selection (none, standard, contextual, historical, discretional, combinations)",
+        "w14:numForm": "figure height: default, lining, or oldStyle",
+        "w14:numSpacing": "figure width: default, proportional, or tabular",
+        "w14:stylisticSets": "w14:styleSet/@w14:id (1..20) toggles ss01..ss20 stylistic sets",
+        "w14:cntxtAlts": "on-off enabling contextual alternates (calt)"
+      },
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.2.1 w14 OpenType, §2.6.1.9–§2.6.1.13 ligatures/numForm/numSpacing/stylisticSets/cntxtAlts" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.modern.w15CollapsedHeadings",
+      "kind": "behavior",
+      "subject": "w:pPr/w15:collapsed",
+      "value": {
+        "namespace_host": "http://schemas.microsoft.com",
+        "namespace_path": "office/word/2012/wordml",
+        "element": "w15:collapsed",
+        "default": "@w15:val defaults to true when element is present",
+        "interactive": "when set, outline-level heading sections collapse in on-screen navigation views",
+        "print_export": "collapsed body text remains in the document stream and prints unless separately filtered"
+      },
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.2.2 w15 collapsed headings, §2.6.2.1 w15:collapsed" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.modern.w14ParaIdAndTextId",
+      "kind": "attribute",
+      "subject": ["w14:paraId", "w14:textId"],
+      "value": {
+        "hosts": ["w:p", "w:tr", "w:tc", "w:tbl"],
+        "w14:paraId": "8-hex unique paragraph/table-structure id; valid range 00000001..7FFFFFFF; must not be 00000000 or >= 80000000",
+        "w14:textId": "companion hash id on the same elements for co-authoring bookkeeping",
+        "consumers": "commentsExtended.xml threading and real-time co-authoring anchors reference @w14:paraId"
+      },
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.2.1 w14 paraId/textId, §2.6.1.14–§2.6.1.15 ST_LongHexNumber usage" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.modern.mcAlternateContentInWord",
+      "kind": "behavior",
+      "subject": ["mc:AlternateContent", "mc:Choice", "mc:Fallback", "mc:Ignorable"],
+      "value": {
+        "structure": "mc:AlternateContent wraps mc:Choice (preferred extension markup) and optional mc:Fallback (legacy substitute)",
+        "word_examples": "wps DrawingML text boxes with VML v:shape fallbacks; w14/w15 run or paragraph extensions beside baseline w:rPr/w:pPr",
+        "ignorable": "w:document @mc:Ignorable lists prefix tokens parsers may skip when unsupported",
+        "selection": "viewers render the first Choice whose Requires capabilities they implement, otherwise Fallback"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §9 Markup Compatibility and Extensibility" },
+        { "spec": "MS-DOCX", "ref": "§2.2 MCE usage in WordprocessingML" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.modern.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "in final/accept-all view read active formatting from outer w:rPr/w:pPr/w:sectPr and ignore nested *PrChange snapshots unless showing markup",
+        "build comment reply trees from commentsExtended.xml @w15:paraIdParent chains keyed by @w14:paraId",
+        "honor @w15:done='1' as resolved when listing comment threads",
+        "resolve w:sdt plain-text via w:dataBinding @w:xpath against the customXml part whose ds:itemID matches @w:storeItemID",
+        "evaluate mc:AlternateContent once per block and never merge Choice and Fallback markup",
+        "ignore w15:collapsed for print and PDF layout; only affect interactive outline collapse UI"
+      ],
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.1–§2.6 modern Word parts and w14/w15 extensions" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.13.5, §17.5.2, Part 3 §9 MCE" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

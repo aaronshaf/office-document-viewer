@@ -144,7 +144,15 @@
       "copiedMarkdown": "Copied document as Markdown",
       "copiedSelectionMarkdown": "Copied selection as Markdown",
       "savedFilledPdf": "Saved filled PDF",
-      "formReset": "Form fields reset"
+      "formReset": "Form fields reset",
+      "accessibleHtmlExported": "Exported accessible HTML",
+      "epubExported": "Exported EPUB 3",
+      "exportedAnnotationsW3c": "Exported annotations as W3C Web Annotation JSON",
+      "exportedAnnotationsMarkdown": "Exported annotations as Markdown",
+      "exportedFormData": "Exported form data as JSON",
+      "importInvalid": "That file is not a valid annotations export",
+      "importTooLarge": "That annotations file is too large to import",
+      "structureView": "Structure view"
     },
     "copy": {
       "failed": "Copy failed",
@@ -214,7 +222,8 @@
       "show": "Show",
       "commentOrNote": "Comment or note…",
       "hideHighlights": "Hide highlights in document",
-      "showHighlights": "Show highlights in document"
+      "showHighlights": "Show highlights in document",
+      "exportW3cTitle": "Export highlights and comments as W3C Web Annotation JSON"
     },
     "menuItems": {
       "copyMarkdown": "Copy as Markdown",
@@ -244,7 +253,15 @@
       "printSave": "Print / Save as PDF",
       "saveFilledPdf": "Save filled PDF",
       "resetForm": "Reset form fields",
-      "openAnotherTitle": "Open another document"
+      "openAnotherTitle": "Open another document",
+      "exportAccessibleHtml": "Export accessible HTML",
+      "exportEpub": "Export EPUB 3",
+      "exportAnnotationsW3c": "Export annotations (W3C JSON)",
+      "exportAnnotationsMarkdown": "Export annotations (Markdown)",
+      "importAnnotations": "Import annotations (JSON)…",
+      "exportFormData": "Export form data (JSON)",
+      "structure": "Structure",
+      "slides": "Slides"
     },
     "reactions": {
       "pill": "Reaction {{emoji}} ({{n}}) on “{{quote}}” — {{action}}",
@@ -300,7 +317,9 @@
       "pageNavigation": "Page navigation",
       "previousPage": "Previous page",
       "nextPage": "Next page",
-      "inspectorPanel": "Document inspector"
+      "inspectorPanel": "Document inspector",
+      "structure": "Structure",
+      "slides": "Slides"
     },
     "display": {
       "triggerTitle": "Display, theme, high contrast, and dyslexia settings",
@@ -391,7 +410,15 @@
       "resetZoom": "Reset zoom to 100%",
       "trackedChanges": "Tracked changes & comments",
       "closePanel": "Close panel or dialog",
-      "or": "or"
+      "or": "or",
+      "readerNavigation": "Reader navigation",
+      "readerNavHeading": "Next / previous heading",
+      "readerNavTable": "Next / previous table",
+      "readerNavFootnote": "Next / previous footnote",
+      "readerNavFigure": "Next / previous figure",
+      "readerNavMath": "Next / previous equation",
+      "readerNavHint": "Reader view only. Hold Shift to jump backward.",
+      "mKeyNote": "M jumps to the next equation in Reader mode and toggles tracked-changes markup in Pages mode."
     },
     "common": {
       "cancel": "Cancel",
@@ -417,6 +444,56 @@
       "next": "Next",
       "notes": "Notes",
       "exit": "Exit Presentation"
+    },
+    "readerNav": {
+      "heading": {
+        "found": "Heading {{index}} of {{total}}",
+        "foundText": "Heading {{index}} of {{total}}: {{text}}",
+        "none": "No headings in this document",
+        "noNext": "No next heading",
+        "noPrev": "No previous heading"
+      },
+      "table": {
+        "found": "Table {{index}} of {{total}}",
+        "foundText": "Table {{index}} of {{total}}: {{text}}",
+        "none": "No tables in this document",
+        "noNext": "No next table",
+        "noPrev": "No previous table"
+      },
+      "footnote": {
+        "found": "Note {{index}} of {{total}}",
+        "foundText": "Note {{index}} of {{total}}: {{text}}",
+        "none": "No footnotes in this document",
+        "noNext": "No next footnote",
+        "noPrev": "No previous footnote"
+      },
+      "figure": {
+        "found": "Figure {{index}} of {{total}}",
+        "foundText": "Figure {{index}} of {{total}}: {{text}}",
+        "none": "No figures in this document",
+        "noNext": "No next figure",
+        "noPrev": "No previous figure"
+      },
+      "math": {
+        "found": "Equation {{index}} of {{total}}",
+        "foundText": "Equation {{index}} of {{total}}: {{text}}",
+        "none": "No equations in this document",
+        "noNext": "No next equation",
+        "noPrev": "No previous equation"
+      }
+    },
+    "accessibleExport": {
+      "skipToMain": "Skip to main content",
+      "tableOfContents": "Table of contents",
+      "notes": "Notes",
+      "backToReference": "Back to reference",
+      "page": "Page",
+      "slide": "Slide",
+      "speakerNotes": "Speaker notes",
+      "untitled": "Untitled document",
+      "category": "Category",
+      "pageList": "Pages",
+      "hiddenSlide": "hidden"
     }
   },
   "inspector": {
@@ -533,6 +610,18 @@
       "error": "error",
       "warning": "warning",
       "info": "info"
+    },
+    "signatureSigner": "Signer",
+    "signatureSignerUnknown": "Unknown signer",
+    "signatureDigest": "Digest",
+    "signatureDigestUnknown": "Unknown digest",
+    "signatureCryptoStatus": "Cryptographic check",
+    "cryptoStatus": {
+      "intact": "Intact",
+      "modified": "Modified after signing",
+      "unverified": "Unverified",
+      "unsupported": "Unsupported",
+      "notChecked": "Not checked"
     }
   },
   "status": {
@@ -597,6 +686,34 @@
       "headings": "Headings F1: precision/recall harmonic mean of inferred headings compared to source DOCX/ODT headings.",
       "tables": "Tables GriTS F1: grid-topology similarity of reconstructed tables compared to source tables.",
       "footnotes": "Footnotes F1: precision/recall harmonic mean of inferred footnotes compared to source footnotes."
+    },
+    "pdfjsParity": {
+      "title": "PDF.js Visual Parity (32 Apache-2.0 Fixtures)",
+      "lede": "Mean SSIM vs Poppler reference · {{license}} · commit {{sha}}",
+      "caption": "PDF.js visual parity by upstream fixture category (Apache-2.0 corpus)",
+      "colCategory": "Category",
+      "colDocs": "Docs",
+      "colMin": "Min SSIM"
+    },
+    "deepPages": {
+      "title": "Deep-Page Book Parity (first · mid · last)",
+      "lede": "SSIM on page 1, the middle spread, and the final page of long thesis and paper fixtures.",
+      "caption": "Deep-page SSIM samples for multi-page documents",
+      "colFirst": "First",
+      "colMid": "Mid",
+      "colLast": "Last"
+    },
+    "wasm": {
+      "title": "Zero-Server WASM Island Budgets",
+      "lede": "Client-side Rust WASM modules loaded on demand; bars show Brotli size vs CI ceiling.",
+      "caption": "WASM island binary sizes versus CI budgets",
+      "colIsland": "Island",
+      "colRaw": "Raw KiB",
+      "colBrotli": "Brotli KiB",
+      "colBudget": "Brotli budget",
+      "skipped": "Not built (optional island)",
+      "brotliTip": "Brotli-compressed transfer size (quality 11) compared to the CI brotli budget.",
+      "rawTip": "Uncompressed WebAssembly binary size compared to the CI raw budget."
     }
   },
   "compare": {
@@ -624,5 +741,40 @@
     "base": "Base",
     "revision": "Revision",
     "revisionDefault": "Revision"
+  },
+  "structure": {
+    "sourceNative": "Native semantic structure",
+    "sourceTaggedPdf": "Tagged PDF",
+    "sourceInferredPdf": "Inferred via pdf-a11y",
+    "spokenPage": " — page {{n}}",
+    "spokenHeading": "Heading level",
+    "spokenTable": "Table",
+    "spokenFigure": "Figure",
+    "spokenMath": "Equation",
+    "spokenLink": "Link",
+    "spokenForm": "Form field",
+    "spokenFootnote": "Footnote",
+    "title": "Document structure",
+    "issuesPresent": "Structure issues detected",
+    "filters": "Structure filters",
+    "searchPlaceholder": "Filter structure…",
+    "noMatches": "No structure matches this filter.",
+    "treeLabel": "Accessibility structure tree",
+    "spokenPreview": "Spoken preview",
+    "openPages": "Open in Pages",
+    "openReader": "Open in Reader",
+    "countHeadings": "Headings",
+    "countTables": "Tables",
+    "countFiguresAlt": "Figures (alt)",
+    "countMath": "Equations",
+    "countFootnotes": "Footnotes",
+    "filterAll": "All",
+    "filterHeadings": "Headings",
+    "filterTables": "Tables",
+    "filterFigures": "Figures",
+    "filterFootnotes": "Footnotes",
+    "filterMath": "Math",
+    "filterLinks": "Links",
+    "filterForms": "Forms"
   }
 }

@@ -144,7 +144,15 @@
       "copiedMarkdown": "已将文档复制为 Markdown",
       "copiedSelectionMarkdown": "已将所选内容复制为 Markdown",
       "savedFilledPdf": "已保存填写后的 PDF",
-      "formReset": "已重置表单字段"
+      "formReset": "已重置表单字段",
+      "accessibleHtmlExported": "已导出无障碍 HTML",
+      "epubExported": "已导出 EPUB 3",
+      "exportedAnnotationsW3c": "已将注释导出为 W3C Web Annotation JSON",
+      "exportedAnnotationsMarkdown": "已将注释导出为 Markdown",
+      "exportedFormData": "已将表单数据导出为 JSON",
+      "importInvalid": "该文件不是有效的注释导出文件",
+      "importTooLarge": "该注释文件过大，无法导入",
+      "structureView": "结构视图"
     },
     "copy": {
       "failed": "复制失败",
@@ -214,7 +222,8 @@
       "show": "显示",
       "commentOrNote": "评论或备注…",
       "hideHighlights": "隐藏文档中的高亮",
-      "showHighlights": "显示文档中的高亮"
+      "showHighlights": "显示文档中的高亮",
+      "exportW3cTitle": "将高亮和评论导出为 W3C Web Annotation JSON"
     },
     "menuItems": {
       "copyMarkdown": "复制为 Markdown",
@@ -244,7 +253,15 @@
       "printSave": "打印 / 另存为 PDF",
       "saveFilledPdf": "保存填写后的 PDF",
       "resetForm": "重置表单字段",
-      "openAnotherTitle": "打开其他文档"
+      "openAnotherTitle": "打开其他文档",
+      "exportAccessibleHtml": "导出无障碍 HTML",
+      "exportEpub": "导出 EPUB 3",
+      "exportAnnotationsW3c": "导出注释（W3C JSON）",
+      "exportAnnotationsMarkdown": "导出注释（Markdown）",
+      "importAnnotations": "导入注释（JSON）…",
+      "exportFormData": "导出表单数据（JSON）",
+      "structure": "结构",
+      "slides": "幻灯片"
     },
     "reactions": {
       "pill": "反应 {{emoji}} ({{n}}) 位于“{{quote}}” — {{action}}",
@@ -300,7 +317,9 @@
       "pageNavigation": "页面导航",
       "previousPage": "上一页",
       "nextPage": "下一页",
-      "inspectorPanel": "文档检查器"
+      "inspectorPanel": "文档检查器",
+      "structure": "结构",
+      "slides": "幻灯片"
     },
     "display": {
       "triggerTitle": "显示、主题、高对比度和阅读障碍设置",
@@ -391,7 +410,15 @@
       "resetZoom": "将缩放重置为 100%",
       "trackedChanges": "修订和评论",
       "closePanel": "关闭面板或对话框",
-      "or": "或"
+      "or": "或",
+      "readerNavigation": "阅读器导航",
+      "readerNavHeading": "下一个 / 上一个标题",
+      "readerNavTable": "下一个 / 上一个表格",
+      "readerNavFootnote": "下一个 / 上一个脚注",
+      "readerNavFigure": "下一个 / 上一个图",
+      "readerNavMath": "下一个 / 上一个公式",
+      "readerNavHint": "仅限阅读器视图。按住 Shift 可向后跳转。",
+      "mKeyNote": "在阅读模式下，M 键跳转到下一个公式；在页面模式下，M 键切换修订标记。"
     },
     "common": {
       "cancel": "取消",
@@ -417,6 +444,56 @@
       "next": "下一张",
       "notes": "备注",
       "exit": "退出演示"
+    },
+    "readerNav": {
+      "heading": {
+        "found": "标题 {{index}}/{{total}}",
+        "foundText": "标题 {{index}}/{{total}}：{{text}}",
+        "none": "此文档中没有标题",
+        "noNext": "没有下一个标题",
+        "noPrev": "没有上一个标题"
+      },
+      "table": {
+        "found": "表格 {{index}}/{{total}}",
+        "foundText": "表格 {{index}}/{{total}}：{{text}}",
+        "none": "此文档中没有表格",
+        "noNext": "没有下一个表格",
+        "noPrev": "没有上一个表格"
+      },
+      "footnote": {
+        "found": "注释 {{index}}/{{total}}",
+        "foundText": "注释 {{index}}/{{total}}：{{text}}",
+        "none": "此文档中没有脚注",
+        "noNext": "没有下一个脚注",
+        "noPrev": "没有上一个脚注"
+      },
+      "figure": {
+        "found": "图 {{index}}/{{total}}",
+        "foundText": "图 {{index}}/{{total}}：{{text}}",
+        "none": "此文档中没有图",
+        "noNext": "没有下一个图",
+        "noPrev": "没有上一个图"
+      },
+      "math": {
+        "found": "公式 {{index}}/{{total}}",
+        "foundText": "公式 {{index}}/{{total}}：{{text}}",
+        "none": "此文档中没有公式",
+        "noNext": "没有下一个公式",
+        "noPrev": "没有上一个公式"
+      }
+    },
+    "accessibleExport": {
+      "skipToMain": "跳到主要内容",
+      "tableOfContents": "目录",
+      "notes": "注释",
+      "backToReference": "返回引用处",
+      "page": "页",
+      "slide": "幻灯片",
+      "speakerNotes": "演讲者备注",
+      "untitled": "无标题文档",
+      "category": "类别",
+      "pageList": "页面",
+      "hiddenSlide": "已隐藏"
     }
   },
   "inspector": {
@@ -533,6 +610,18 @@
       "error": "错误",
       "warning": "警告",
       "info": "信息"
+    },
+    "signatureSigner": "签名者",
+    "signatureSignerUnknown": "未知签名者",
+    "signatureDigest": "摘要算法",
+    "signatureDigestUnknown": "未知摘要算法",
+    "signatureCryptoStatus": "密码学校验",
+    "cryptoStatus": {
+      "intact": "完整",
+      "modified": "签名后已修改",
+      "unverified": "未验证",
+      "unsupported": "不支持",
+      "notChecked": "未检查"
     }
   },
   "status": {
@@ -597,6 +686,34 @@
       "headings": "标题 F1：推断标题与源 DOCX/ODT 标题相比的精确率与召回率调和平均值。",
       "tables": "表格 GriTS F1：重建表格与源表格的网格拓扑相似度。",
       "footnotes": "脚注 F1：推断脚注与源脚注相比的精确率与召回率调和平均值。"
+    },
+    "pdfjsParity": {
+      "title": "PDF.js 视觉一致性（32 个 Apache-2.0 样本）",
+      "lede": "相对 Poppler 参考的平均 SSIM · {{license}} · 提交 {{sha}}",
+      "caption": "按上游样本类别统计的 PDF.js 视觉一致性（Apache-2.0 语料）",
+      "colCategory": "类别",
+      "colDocs": "文档数",
+      "colMin": "最低 SSIM"
+    },
+    "deepPages": {
+      "title": "深页书籍一致性（首页 · 中页 · 末页）",
+      "lede": "长篇论文与文集样本第 1 页、中间跨页和最后一页的 SSIM。",
+      "caption": "多页文档深页的 SSIM 采样",
+      "colFirst": "首页",
+      "colMid": "中页",
+      "colLast": "末页"
+    },
+    "wasm": {
+      "title": "无服务器 WASM 模块预算",
+      "lede": "客户端 Rust WASM 模块按需加载；条形图显示 Brotli 大小相对于 CI 上限的占比。",
+      "caption": "WASM 模块二进制大小与 CI 预算对比",
+      "colIsland": "模块",
+      "colRaw": "原始 KiB",
+      "colBrotli": "Brotli KiB",
+      "colBudget": "Brotli 预算",
+      "skipped": "未构建（可选模块）",
+      "brotliTip": "Brotli 压缩（质量 11）传输大小与 CI Brotli 预算的对比。",
+      "rawTip": "未压缩 WebAssembly 二进制大小与 CI 原始预算的对比。"
     }
   },
   "compare": {
@@ -624,5 +741,40 @@
     "base": "原文",
     "revision": "修订",
     "revisionDefault": "修订"
+  },
+  "structure": {
+    "sourceNative": "原生语义结构",
+    "sourceTaggedPdf": "标记 PDF",
+    "sourceInferredPdf": "由 pdf-a11y 推断",
+    "spokenPage": " — 第 {{n}} 页",
+    "spokenHeading": "标题级别",
+    "spokenTable": "表格",
+    "spokenFigure": "图",
+    "spokenMath": "公式",
+    "spokenLink": "链接",
+    "spokenForm": "表单字段",
+    "spokenFootnote": "脚注",
+    "title": "文档结构",
+    "issuesPresent": "检测到结构问题",
+    "filters": "结构筛选",
+    "searchPlaceholder": "筛选结构…",
+    "noMatches": "没有符合此筛选条件的结构。",
+    "treeLabel": "无障碍结构树",
+    "spokenPreview": "朗读预览",
+    "openPages": "在页面视图中打开",
+    "openReader": "在阅读视图中打开",
+    "countHeadings": "标题",
+    "countTables": "表格",
+    "countFiguresAlt": "图（有替代文本）",
+    "countMath": "公式",
+    "countFootnotes": "脚注",
+    "filterAll": "全部",
+    "filterHeadings": "标题",
+    "filterTables": "表格",
+    "filterFigures": "图",
+    "filterFootnotes": "脚注",
+    "filterMath": "公式",
+    "filterLinks": "链接",
+    "filterForms": "表单"
   }
 }

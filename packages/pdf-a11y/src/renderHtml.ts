@@ -197,8 +197,9 @@ function renderSemanticPage(page: PdfA11yPageResult, minConfidence: number, incl
     .filter((b) => b.kind !== 'footnote')
     .map((b) => renderBlock(b, minConfidence, includeProv))
     .join('');
+  const mathHtml = (page.math ?? []).map((m) => m.mathml).join('');
   const footnotesHtml = page.footnotes.map((f) => renderBlock(f, minConfidence, includeProv)).join('');
-  return `<section class="pdf-a11y-page" data-page="${label}" aria-label="Page ${label}">${blocksHtml}${footnotesHtml}</section>`;
+  return `<section class="pdf-a11y-page" data-page="${label}" aria-label="Page ${label}">${blocksHtml}${mathHtml}${footnotesHtml}</section>`;
 }
 
 function renderOverlayWidget(w: PdfA11yLabeledWidget, includeProv: boolean): string {
@@ -226,6 +227,12 @@ function renderSpatialPage(page: PdfA11yPageResult, minConfidence: number, inclu
       const summary = block.caption ?? block.rows.flatMap((r) => r.cells.map((c) => c.text)).join(', ');
       pieces.push(`<table aria-label="${escapeAttr(summary)}"${attrs} style="${escapeAttr(style)}"></table>`);
     }
+  }
+  for (const expr of page.math ?? []) {
+    const style = `${bboxStyle(expr.bbox)}clip:rect(0,0,0,0);`;
+    pieces.push(
+      `<div role="math" aria-label="${escapeAttr(expr.ariaLabel)}" style="${escapeAttr(style)}">${expr.mathml}</div>`,
+    );
   }
   for (const w of page.widgets) {
     pieces.push(renderOverlayWidget(w, includeProv));

@@ -9,7 +9,11 @@ import { parseColorChild, parseSolidFill, presetGeomToPath, resolveEffectiveLine
 import type { DocxContext } from './context.js';
 import { parseChartPartDetailed } from './chart.js';
 import { CHARTEX_NS, isChartExXml, parseChartExPartDetailed } from './chartEx.js';
-import { extractSmartArtParagraphs } from './smartart.js';
+import {
+  loadSmartArtPartsFromGraphicData,
+  parseSmartArtDiagram,
+  registerSmartArtSvgAsset,
+} from '../ooxml/smartArt.js';
 import { hoistVmlTextboxFromPict, hoistWpsShapesFromDrawing } from './textbox.js';
 
 const EXT_MIME: Readonly<Record<string, string>> = {
@@ -244,14 +248,32 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
   }
 
   if (graphicData !== undefined && findDescendant(graphicData, NS.dgm, 'relIds') !== undefined) {
-    const paragraphs = extractSmartArtParagraphs(graphicData, ctx);
-    if (paragraphs === undefined) {
+    const container = findDescendant(drawing, NS.wp, 'inline') ?? findDescendant(drawing, NS.wp, 'anchor');
+    const meta = readDrawingMeta(container ?? drawing);
+    const parts = loadSmartArtPartsFromGraphicData(graphicData, ctx);
+    const parsed = parseSmartArtDiagram({
+      ...parts,
+      widthPt: meta.widthPt ?? 400,
+      heightPt: meta.heightPt ?? 300,
+    });
+    if (parsed === undefined) {
       ctx.diagnostics.warn('UNSUPPORTED_DRAWING', ctx.partPath, 'SmartArt data part could not be read', 'w:drawing');
-    } else {
-      if (ctx.hoist !== undefined) ctx.hoist.push(...paragraphs);
-      ctx.diagnostics.info('SMARTART_TEXT_ONLY', ctx.partPath, 'SmartArt diagram is shown as its text content', 'dgm:relIds');
+      return undefined;
     }
-    return undefined;
+    const assetId = registerSmartArtSvgAsset(ctx.assets, parsed.svg);
+    const alt = meta.alt !== '' ? meta.alt : parsed.altList.join('; ');
+    const anchorLayout = container?.localName === 'anchor' ? parseAnchorLayout(container) : undefined;
+    const node: ImageNode = {
+      kind: 'image',
+      assetId,
+      alt,
+      altList: parsed.altList,
+      ...(meta.title !== undefined && meta.title !== '' && meta.title !== alt ? { title: meta.title } : {}),
+      ...(meta.widthPt !== undefined ? { widthPt: meta.widthPt } : {}),
+      ...(meta.heightPt !== undefined ? { heightPt: meta.heightPt } : {}),
+      ...(anchorLayout !== undefined ? { layout: anchorLayout } : {}),
+    };
+    return node;
   }
 
   const anchoredShape = parseAnchoredWpsShape(drawing, ctx);
@@ -431,31 +453,140 @@ function resolveShapeFill(spPr: XmlElement | undefined, style: XmlElement | unde
   return ref === undefined ? 'none' : undefined;
 }
 
+export type VmlProjectedPath = { readonly d: string; readonly fill: boolean; readonly stroke: boolean };
+
+/** `w10:wrap` on a VML shape → {@link ImageNode.layout}. */
+export function parseVmlW10Wrap(shape: XmlElement): ImageNode['layout'] | undefined {
+  for (const child of shape.children) {
+    if (child.type !== 'element' || child.ns !== NS.w10 || child.localName !== 'wrap') continue;
+    const type = getAttr(child, null, 'type')?.trim();
+    if (type === 'square') return { wrap: 'square' };
+    if (type === 'tight') return { wrap: 'tight' };
+    if (type === 'through') return { wrap: 'through' };
+    if (type === 'topAndBottom') return { wrap: 'topAndBottom' };
+    if (type === 'none') return { wrap: 'none' };
+  }
+  return undefined;
+}
+
+interface VmlDropShadow {
+  readonly color: string;
+  readonly dxPt: number;
+  readonly dyPt: number;
+  readonly opacity: number;
+}
+
+const vmlFlagOn = (v: string | undefined): boolean => v !== undefined && ['t', 'true', '1'].includes(v.trim().toLowerCase());
+
+function parseVmlShadow(shape: XmlElement): VmlDropShadow | undefined {
+  const shadow = firstChild(shape, NS.v, 'shadow');
+  if (shadow === undefined || !vmlFlagOn(getAttr(shadow, null, 'on'))) return undefined;
+  const color = vmlColorToHex(getAttr(shadow, null, 'color')) ?? '#808080';
+  const off = (getAttr(shadow, null, 'offset') ?? '2pt,2pt').split(/[\s,]+/);
+  const dxPt = vmlLengthToPt(off[0]) ?? 1.5;
+  const dyPt = vmlLengthToPt(off[1] ?? off[0]) ?? 1.5;
+  const opacity = vmlOpacity(getAttr(shadow, null, 'opacity')) ?? 0.45;
+  return { color, dxPt, dyPt, opacity };
+}
+
+function parseVmlAdjustList(raw: string | undefined): number[] {
+  if (raw === undefined || raw.trim() === '') return [];
+  return raw.split(',').map((s) => Number(s.trim())).map((n) => (Number.isFinite(n) ? n : 0));
+}
+
+function vmlFormulaRef(token: string, adjust: readonly number[], prior: readonly number[]): number {
+  if (token.startsWith('#')) return adjust[Number(token.slice(1))] ?? 0;
+  if (token.startsWith('@')) return prior[Number(token.slice(1))] ?? 0;
+  const n = Number(token);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Evaluate one `v:f/@eqn` (`val`, `sum`, `prod`, `mid`, `abs`, `min`, `max`, `if`). */
+export function evaluateVmlFormula(eqn: string, adjust: readonly number[], prior: readonly number[]): number {
+  const parts = eqn.trim().split(/\s+/).filter((p) => p !== '');
+  if (parts.length === 0) return 0;
+  const op = parts[0]!.toLowerCase();
+  const arg = (i: number): number => vmlFormulaRef(parts[i] ?? '0', adjust, prior);
+  switch (op) {
+    case 'val':
+      return arg(1);
+    case 'sum':
+      return arg(1) + arg(2);
+    case 'prod':
+      return arg(1) * arg(2);
+    case 'mid':
+      return (arg(1) + arg(2)) / 2;
+    case 'abs':
+      return Math.abs(arg(1));
+    case 'min':
+      return Math.min(arg(1), arg(2));
+    case 'max':
+      return Math.max(arg(1), arg(2));
+    case 'if':
+      return arg(1) > 0 ? arg(2) : arg(3);
+    default:
+      return 0;
+  }
+}
+
+/** Resolve `adj` and `v:formulas` into a concrete `v:path` / `path` attribute string. */
+export function resolveVmlShapePathAttribute(shape: XmlElement): string | undefined {
+  let raw = getAttr(shape, null, 'path') ?? getAttr(firstChild(shape, NS.v, 'path'), null, 'v');
+  if (raw === undefined) return undefined;
+  const adjust = parseVmlAdjustList(getAttr(shape, null, 'adj'));
+  const formulasEl = firstChild(shape, NS.v, 'formulas');
+  const vals: number[] = [];
+  if (formulasEl !== undefined) {
+    for (const f of childElements(formulasEl, NS.v, 'f')) {
+      vals.push(evaluateVmlFormula(getAttr(f, null, 'eqn') ?? '', adjust, vals));
+    }
+  }
+  raw = raw.replace(/@(\d+)/g, (_, d) => String(vals[Number(d)] ?? 0));
+  raw = raw.replace(/#(\d+)/g, (_, d) => String(adjust[Number(d)] ?? 0));
+  return raw;
+}
+
 /** SVG markup of one filled / outlined path in a `widthPt` x `heightPt` box (the stroke is drawn inside the box edge). */
 function shapeSvg(
   widthPt: number,
   heightPt: number,
-  path: string,
+  path: string | readonly VmlProjectedPath[],
   fill: SvgPaint | 'none',
   stroke?: { readonly color: string; readonly widthPt: number; readonly dashArray?: string },
   flip?: { readonly flipX: boolean; readonly flipY: boolean },
+  shadow?: VmlDropShadow,
 ): string {
   const pad = stroke === undefined ? 0 : stroke.widthPt / 2;
-  const pathEl =
-    `<path d="${path}" fill="${fill === 'none' ? 'none' : fill.fill}"${fill !== 'none' && fill.fillOpacity !== undefined ? ` fill-opacity="${svgNum(fill.fillOpacity)}"` : ''}` +
-    (stroke !== undefined ? ` stroke="${stroke.color}" stroke-width="${svgNum(stroke.widthPt)}"${stroke.dashArray !== undefined ? ` stroke-dasharray="${stroke.dashArray}"` : ''}` : '') +
-    '/>';
-  let body = pathEl;
+  const segments: readonly VmlProjectedPath[] = typeof path === 'string' ? [{ d: path, fill: true, stroke: true }] : path;
+  const pathEls = segments
+    .map((seg) => {
+      const paint = seg.fill && fill !== 'none' ? fill : 'none';
+      const strokeOn = seg.stroke && stroke !== undefined;
+      return (
+        `<path d="${seg.d}" fill="${paint === 'none' ? 'none' : paint.fill}"${paint !== 'none' && paint.fillOpacity !== undefined ? ` fill-opacity="${svgNum(paint.fillOpacity)}"` : ''}` +
+        (strokeOn ? ` stroke="${stroke!.color}" stroke-width="${svgNum(stroke!.widthPt)}"${stroke!.dashArray !== undefined ? ` stroke-dasharray="${stroke!.dashArray}"` : ''}` : ' stroke="none"') +
+        '/>'
+      );
+    })
+    .join('');
+  let body = pathEls;
+  let shadowDefs = '';
+  if (shadow !== undefined) {
+    shadowDefs = `<filter id="vsh" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="${svgNum(shadow.dxPt)}" dy="${svgNum(shadow.dyPt)}" flood-color="${shadow.color}" flood-opacity="${svgNum(shadow.opacity)}" stdDeviation="0.5"/></filter>`;
+    body = `<g filter="url(#vsh)">${pathEls}</g>`;
+  }
   if (flip !== undefined && (flip.flipX || flip.flipY)) {
     const tx = flip.flipX ? widthPt : 0;
     const ty = flip.flipY ? heightPt : 0;
     const sx = flip.flipX ? -1 : 1;
     const sy = flip.flipY ? -1 : 1;
-    body = `<g transform="translate(${svgNum(tx)} ${svgNum(ty)}) scale(${sx} ${sy})">${pathEl}</g>`;
+    body = `<g transform="translate(${svgNum(tx)} ${svgNum(ty)}) scale(${sx} ${sy})">${body}</g>`;
   }
+  const fillDefs = fill !== 'none' && fill.defs !== '' ? fill.defs : '';
+  const defs = fillDefs !== '' || shadowDefs !== '' ? `<defs>${fillDefs}${shadowDefs}</defs>` : '';
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${svgNum(widthPt)}pt" height="${svgNum(heightPt)}pt" viewBox="${svgNum(-pad)} ${svgNum(-pad)} ${svgNum(widthPt + 2 * pad)} ${svgNum(heightPt + 2 * pad)}" preserveAspectRatio="none">` +
-    (fill !== 'none' && fill.defs !== '' ? `<defs>${fill.defs}</defs>` : '') +
+    defs +
     body +
     '</svg>'
   );
@@ -504,8 +635,15 @@ function parseAnchoredWpsShape(drawing: XmlElement, ctx: DocxContext): ImageNode
 }
 
 /** Zero-flow `ImageNode` for an SVG asset painted at `placement` (see `ImageNode.anchor`). */
-function anchoredSvgNode(ctx: DocxContext, svg: string, placement: AnchoredPlacement, rot?: string): ImageNode {
+function anchoredSvgNode(
+  ctx: DocxContext,
+  svg: string,
+  placement: AnchoredPlacement,
+  rot?: string,
+  layout?: ImageNode['layout'],
+): ImageNode {
   const rotDeg = rot === undefined ? 0 : Number(rot) / 60_000;
+  const baseLayout = layout ?? { wrap: 'none' as const, ...(placement.behindText ? { behindText: true } : {}) };
   return {
     kind: 'image',
     assetId: addGeneratedSvgAsset(ctx, svg),
@@ -513,7 +651,7 @@ function anchoredSvgNode(ctx: DocxContext, svg: string, placement: AnchoredPlace
     widthPt: 0,
     heightPt: 0,
     ...(Number.isFinite(rotDeg) && rotDeg !== 0 ? { rotationDeg: rotDeg } : {}),
-    layout: { wrap: 'none', ...(placement.behindText ? { behindText: true } : {}) },
+    layout: placement.behindText && baseLayout.behindText !== true ? { ...baseLayout, behindText: true } : baseLayout,
     anchor: placement,
   };
 }
@@ -652,49 +790,179 @@ function parseVmlFlip(raw: string | undefined): { readonly flipX: boolean; reado
   return flipX || flipY ? { flipX, flipY } : undefined;
 }
 
-/** Project a VML path (`m`, `l`, `x`, `e`) from `coordorigin`/`coordsize` into SVG box `(widthPt, heightPt)`. */
-function projectVmlPathToSvg(
+function vmlPathTokens(vmlPath: string): Array<{ readonly cmd: string; readonly nums: number[] }> | undefined {
+  const tokens = vmlPath.match(/[a-zA-Z][a-zA-Z0-9]*|-?\d+(?:\.\d+)?/g);
+  if (tokens === null || tokens.length === 0) return undefined;
+  const out: Array<{ cmd: string; nums: number[] }> = [];
+  let i = 0;
+  while (i < tokens.length) {
+    const tok = tokens[i]!;
+    if (!/^[a-zA-Z]/.test(tok)) return undefined;
+    const cmd = tok.toLowerCase();
+    i += 1;
+    const nums: number[] = [];
+    while (i < tokens.length && !/^[a-zA-Z]/.test(tokens[i]!)) {
+      const n = Number(tokens[i]!);
+      if (!Number.isFinite(n)) return undefined;
+      nums.push(n);
+      i += 1;
+    }
+    out.push({ cmd, nums });
+  }
+  return out;
+}
+
+/** Project VML `v:path/@v` commands into SVG path data in box `(widthPt, heightPt)`. */
+export function projectVmlPathToSvg(
   vmlPath: string,
   coordOrigin: readonly [number, number],
   coordSize: readonly [number, number],
   widthPt: number,
   heightPt: number,
-): string | undefined {
+): VmlProjectedPath[] | undefined {
   const [ox, oy] = coordOrigin;
   const [sx, sy] = coordSize;
   if (Math.abs(sx) < 1e-6 || Math.abs(sy) < 1e-6) return undefined;
-  const px = (x: number): string => svgNum(((x - ox) * widthPt) / sx);
-  const py = (y: number): string => svgNum(((y - oy) * heightPt) / sy);
-  const tokens = vmlPath.match(/[a-zA-Z]+|-?\d+(?:\.\d+)?/g);
-  if (tokens === null || tokens.length === 0) return undefined;
-  const out: string[] = [];
-  let i = 0;
-  while (i < tokens.length) {
-    const cmd = tokens[i]!.toLowerCase();
-    i += 1;
-    if (cmd === 'm' || cmd === 'l') {
-      while (i + 1 < tokens.length && !/^[a-zA-Z]/.test(tokens[i]!)) {
-        const x = Number(tokens[i]!);
-        const y = Number(tokens[i + 1]!);
-        i += 2;
-        if (!Number.isFinite(x) || !Number.isFinite(y)) return undefined;
-        out.push(`${cmd === 'm' ? 'M' : 'L'}${px(x)} ${py(y)}`);
-      }
-    } else if (cmd === 'x') {
-      out.push('Z');
-    } else if (cmd === 'e') {
-      break;
-    } else {
-      return undefined;
+  const cmds = vmlPathTokens(vmlPath);
+  if (cmds === undefined) return undefined;
+  const px = (x: number): number => ((x - ox) * widthPt) / sx;
+  const py = (y: number): number => ((y - oy) * heightPt) / sy;
+  const pxs = (x: number): string => svgNum(px(x));
+  const pys = (y: number): string => svgNum(py(y));
+  let cx = 0;
+  let cy = 0;
+  let fillSeg = true;
+  let strokeSeg = true;
+  let d = '';
+  const flush = (): void => {
+    if (d.trim() !== '') {
+      out.push({ d: d.trim(), fill: fillSeg, stroke: strokeSeg });
+      d = '';
     }
+  };
+  const out: VmlProjectedPath[] = [];
+  for (const { cmd, nums } of cmds) {
+    if (cmd === 'e') break;
+    if (cmd === 'nf') {
+      if (d !== '') {
+        flush();
+        strokeSeg = true;
+      }
+      fillSeg = false;
+      continue;
+    }
+    if (cmd === 'ns') {
+      strokeSeg = false;
+      continue;
+    }
+    if (cmd === 'x') {
+      d += ' Z';
+      continue;
+    }
+    let q = 0;
+    if (cmd === 'm' || cmd === 'l' || cmd === 'r' || cmd === 't') {
+      while (q + 1 < nums.length) {
+        let x = nums[q]!;
+        let y = nums[q + 1]!;
+        q += 2;
+        if (cmd === 'r') {
+          x += cx;
+          y += cy;
+        } else if (cmd === 't') {
+          x += cx;
+          y += cy;
+          flush();
+          fillSeg = true;
+          strokeSeg = true;
+        } else if (cmd === 'm' && d !== '') {
+          flush();
+        }
+        cx = x;
+        cy = y;
+        const letter = cmd === 'm' || cmd === 't' ? 'M' : 'L';
+        d += `${d === '' ? '' : ' '}${letter}${pxs(x)} ${pys(y)}`;
+      }
+      continue;
+    }
+    if (cmd === 'c' || cmd === 'v') {
+      while (q + 5 < nums.length) {
+        let x1 = nums[q]!;
+        let y1 = nums[q + 1]!;
+        let x2 = nums[q + 2]!;
+        let y2 = nums[q + 3]!;
+        let x3 = nums[q + 4]!;
+        let y3 = nums[q + 5]!;
+        q += 6;
+        if (cmd === 'v') {
+          x1 += cx;
+          y1 += cy;
+          x2 += cx;
+          y2 += cy;
+          x3 += cx;
+          y3 += cy;
+        }
+        if (d === '') d = `M${pxs(cx)} ${pys(cy)}`;
+        cx = x3;
+        cy = y3;
+        d += ` C${pxs(x1)} ${pys(y1)} ${pxs(x2)} ${pys(y2)} ${pxs(x3)} ${pys(y3)}`;
+      }
+      continue;
+    }
+    if (cmd === 'qb') {
+      while (q + 3 < nums.length) {
+        const x1 = nums[q]!;
+        const y1 = nums[q + 1]!;
+        const x2 = nums[q + 2]!;
+        const y2 = nums[q + 3]!;
+        q += 4;
+        cx = x2;
+        cy = y2;
+        d += `${d === '' ? '' : ' '}Q${pxs(x1)} ${pys(y1)} ${pxs(x2)} ${pys(y2)}`;
+      }
+      continue;
+    }
+    if (cmd === 'qx' || cmd === 'qy') {
+      while (q + 1 < nums.length) {
+        const x2 = nums[q]!;
+        const y2 = nums[q + 1]!;
+        q += 2;
+        const x1 = cmd === 'qx' ? x2 : cx;
+        const y1 = cmd === 'qy' ? y2 : cy;
+        cx = x2;
+        cy = y2;
+        d += `${d === '' ? '' : ' '}Q${pxs(x1)} ${pys(y1)} ${pxs(x2)} ${pys(y2)}`;
+      }
+      continue;
+    }
+    if (cmd === 'at' || cmd === 'al' || cmd === 'ae' || cmd === 'ar' || cmd === 'wa' || cmd === 'wr') {
+      while (q + 5 < nums.length) {
+        const wl = nums[q]!;
+        const wt = nums[q + 1]!;
+        const wr = nums[q + 2]!;
+        const wb = nums[q + 3]!;
+        const x2 = nums[q + 4]!;
+        const y2 = nums[q + 5]!;
+        q += 6;
+        const rx = Math.abs(px(wr) - px(wl)) / 2;
+        const ry = Math.abs(py(wb) - py(wt)) / 2;
+        const sweep = cmd === 'wa' || cmd === 'wr' ? 1 : 0;
+        if (d === '') d = `M${pxs(cx)} ${pys(cy)}`;
+        cx = x2;
+        cy = y2;
+        d += ` A${svgNum(rx)} ${svgNum(ry)} 0 0 ${sweep} ${pxs(x2)} ${pys(y2)}`;
+      }
+      continue;
+    }
+    return undefined;
   }
-  return out.length > 0 ? out.join(' ') : undefined;
+  flush();
+  return out.length > 0 ? out : undefined;
 }
 
 function parseVmlGeometryShape(pict: XmlElement, ctx: DocxContext): ImageNode | undefined {
   for (const shape of pict.children) {
     if (shape.type !== 'element' || shape.ns !== NS.v || !['rect', 'roundrect', 'oval', 'shape'].includes(shape.localName)) continue;
-    const vmlPathAttr = shape.localName === 'shape' ? (getAttr(shape, null, 'path') ?? getAttr(firstChild(shape, NS.v, 'path'), null, 'v')) : undefined;
+    const vmlPathAttr = shape.localName === 'shape' ? resolveVmlShapePathAttribute(shape) : undefined;
     if (shape.localName === 'shape' && vmlPathAttr === undefined) continue;
     const textbox = firstChild(shape, NS.v, 'textbox');
     const content = textbox === undefined ? undefined : firstChild(textbox, NS.w, 'txbxContent');
@@ -742,17 +1010,20 @@ function parseVmlGeometryShape(pict: XmlElement, ctx: DocxContext): ImageNode | 
             heightPt,
           )
         : shape.localName === 'oval'
-          ? presetGeomToPath('ellipse', widthPt, heightPt, undefined)
-          : presetGeomToPath(shape.localName === 'roundrect' ? 'roundRect' : 'rect', widthPt, heightPt, undefined);
-    if (path === undefined) continue;
+          ? [{ d: presetGeomToPath('ellipse', widthPt, heightPt, undefined) ?? '', fill: true, stroke: true }]
+          : [{ d: presetGeomToPath(shape.localName === 'roundrect' ? 'roundRect' : 'rect', widthPt, heightPt, undefined) ?? '', fill: true, stroke: true }];
+    if (path === undefined || path.length === 0 || path[0]!.d === '') continue;
     const zIndex = Number(style.get('z-index'));
     const rotation = Number(style.get('rotation'));
     const flip = parseVmlFlip(style.get('flip'));
+    const shadow = parseVmlShadow(shape);
+    const wrapLayout = parseVmlW10Wrap(shape);
     return anchoredSvgNode(
       ctx,
-      shapeSvg(widthPt, heightPt, path, fill, stroke, flip),
+      shapeSvg(widthPt, heightPt, path, fill, stroke, flip, shadow),
       { widthPt, heightPt, horizontal, vertical, behindText: Number.isFinite(zIndex) && zIndex < 0 },
       Number.isFinite(rotation) && rotation !== 0 ? String(rotation * 60_000) : undefined,
+      wrapLayout,
     );
   }
   return undefined;

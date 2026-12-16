@@ -611,6 +611,22 @@ function rowAllNonEmptyCellsBold(cells: readonly { spans: readonly SpanMetrics[]
   return nonEmpty > 0;
 }
 
+function gridIsProseFrame(
+  rows: readonly { cells: readonly { spans: readonly { text: string }[] }[] }[],
+): boolean {
+  const lengths: number[] = [];
+  for (const row of rows) {
+    for (const cell of row.cells) {
+      let n = 0;
+      for (const s of cell.spans) n += s.text.trim().length;
+      if (n > 0) lengths.push(n);
+    }
+  }
+  if (lengths.length < 3) return false;
+  const long = lengths.filter((n) => n >= 40).length;
+  return long / lengths.length >= 0.5;
+}
+
 function detectVectorGridTables(
   page: PdfA11yPageInput,
   hSegments: readonly HSegment[],
@@ -879,6 +895,10 @@ function detectVectorGridTables(
       maxRow0RuleThickness >= Math.max(medianOtherThickness * 1.4, medianOtherThickness + 0.6);
 
     const row0IsHeader = row0Bold || row0Shaded || row0DoubleRule || row0ThickerRule;
+
+    // A bordered text frame (a callout or two-column prose box) has sentence-length
+    // cells and no header. Real grids have short cells or a header row.
+    if (!row0IsHeader && gridIsProseFrame(rawGridRows)) continue;
 
     const combinedText = compSpans.map((s) => s.text).join(' ');
     const rtl = isPredominantlyRtl(combinedText);

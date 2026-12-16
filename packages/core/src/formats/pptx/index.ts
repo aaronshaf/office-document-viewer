@@ -59,6 +59,7 @@ import {
   parseLineStyle,
   resolveEffectiveLine,
   parseShapeAppearance,
+  parseSmartArtGraphicFrame,
   PML_NS,
   presetGeomToPath,
   resolveFillRef,
@@ -585,6 +586,21 @@ function parseGraphicFrame(
       }
     }
   }
+  const smartArt = parseSmartArtGraphicFrame(
+    frame,
+    {
+      archive: ctx.archive,
+      rels: ctx.rels,
+      partPath: ctx.partPath,
+      assets: ctx.assets,
+    },
+    {
+      id: shapeId(frame, ctx),
+      ...xfrm,
+      zIndex,
+    },
+  );
+  if (smartArt !== undefined) return smartArt;
   return undefined;
 }
 

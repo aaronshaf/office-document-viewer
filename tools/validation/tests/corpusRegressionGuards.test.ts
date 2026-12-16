@@ -95,11 +95,12 @@ describe('Regression guards: status dashboard & vendored Apache-2.0 facts', () =
     };
     expect(report.documents.length).toBeGreaterThanOrEqual(32);
     expect(report.summary.total).toBe(report.documents.length);
-    expect(report.summary.meanSsim).toBeGreaterThanOrEqual(0.85);
+    expect(report.summary.meanSsim).toBeGreaterThanOrEqual(0.86);
     expect(report.facts.unmappedFacts).toBe(0);
     expect(report.facts.vectorsPassed).toBe(report.facts.vectorsTotal);
+    expect(report.facts.vectorsTotal).toBeGreaterThanOrEqual(559);
     expect(report.pdfA11yBenchmark.allPuaClean).toBe(true);
-    expect(report.pdfA11yBenchmark.meanBodyPreservation).toBeGreaterThanOrEqual(0.93);
+    expect(report.pdfA11yBenchmark.meanBodyPreservation).toBeGreaterThanOrEqual(0.945);
 
     const byFormat = new Map<string, number[]>();
     for (const d of report.documents) {
@@ -118,9 +119,9 @@ describe('Regression guards: status dashboard & vendored Apache-2.0 facts', () =
     const avg = (arr: number[]): number => arr.reduce((a, b) => a + b, 0) / arr.length;
     expect(avg(byFormat.get('pdf') ?? [])).toBeGreaterThanOrEqual(0.91);
     expect(avg(byFormat.get('pptx') ?? [])).toBeGreaterThanOrEqual(0.895);
-    expect(avg(byFormat.get('odp') ?? [])).toBeGreaterThanOrEqual(0.90);
-    expect(avg(byFormat.get('odt') ?? [])).toBeGreaterThanOrEqual(0.81);
-    expect(avg(byFormat.get('docx') ?? [])).toBeGreaterThanOrEqual(0.76);
+    expect(avg(byFormat.get('odp') ?? [])).toBeGreaterThanOrEqual(0.92);
+    expect(avg(byFormat.get('odt') ?? [])).toBeGreaterThanOrEqual(0.83);
+    expect(avg(byFormat.get('docx') ?? [])).toBeGreaterThanOrEqual(0.78);
   });
 
   it('vendored office-format-facts carries Apache-2.0 license metadata and LICENSE text', () => {

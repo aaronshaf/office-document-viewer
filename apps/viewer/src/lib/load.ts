@@ -8,7 +8,14 @@ import {
   type ParseProgressEvent,
 } from '@office-document-viewer/core';
 import i18n from '../i18n';
-import type { ParseWorkerProgressMessage, ParseWorkerRequest, ParseWorkerResponse } from './parseWorker';
+import {
+  needsEagerWasmMediaWarm,
+  type ParseWorkerProgressMessage,
+  type ParseWorkerRequest,
+  type ParseWorkerResponse,
+} from './parseWorker';
+
+export { needsEagerWasmMediaWarm } from './parseWorker';
 
 export type { ParseProgressEvent };
 
@@ -242,6 +249,21 @@ function parseOnMainThread(
     : parseDocumentWithProgress(bytes, {}, onProgress);
 }
 
+/** Mirrors worker-side PDF wasm pre-warm when parsing falls back to the main thread. */
+async function warmWasmMediaForPdf(bytes: Uint8Array): Promise<void> {
+  if (!needsEagerWasmMediaWarm(bytes)) return;
+  try {
+    const mod = (await import('@office-document-viewer/wasm-media')) as {
+      readonly loadWasmMedia?: () => Promise<unknown>;
+    };
+    if (typeof mod.loadWasmMedia === 'function') {
+      await mod.loadWasmMedia();
+    }
+  } catch {
+    // Non-fatal; PDF parsing degrades gracefully when WASM cannot load.
+  }
+}
+
 function retireWarmWorker(worker: Worker | null): void {
   if (worker === null) return;
   if (warmWorker === worker) {
@@ -291,7 +313,7 @@ export function parseDocumentInWorker(
 
   const worker = acquireParseWorker();
   if (worker === null) {
-    return Promise.resolve().then(() => parseOnMainThread(bytes, onProgress));
+    return warmWasmMediaForPdf(bytes).then(() => parseOnMainThread(bytes, onProgress));
   }
 
   const id = nextWorkerRequestId++;
@@ -349,11 +371,9 @@ export function parseDocumentInWorker(
         reject(createAbortError());
         return;
       }
-      try {
-        resolve(parseOnMainThread(bytes, onProgress));
-      } catch (error: unknown) {
-        reject(error);
-      }
+      void warmWasmMediaForPdf(bytes)
+        .then(() => parseOnMainThread(bytes, onProgress))
+        .then(resolve, reject);
     };
 
     signal.addEventListener('abort', onAbort, { once: true });

@@ -20,6 +20,15 @@ import {
 export type { OdvTheme } from './css.js';
 export { exportSelfContainedHtml } from './exportHtml.js';
 export type { ArchivalHtmlOptions } from './exportHtml.js';
+export {
+  exportAccessibleEpub,
+  renderAccessibleHtmlDocument,
+} from './accessibleExport.js';
+export type {
+  AccessibleEpubOptions,
+  AccessibleExportLabels,
+  AccessibleHtmlOptions,
+} from './accessibleExport.js';
 export { exportDocumentToMarkdown } from './exportMarkdown.js';
 export type { MarkdownExportOptions } from './exportMarkdown.js';
 export { renderPdfDocumentToHtml } from './pdfHtml.js';

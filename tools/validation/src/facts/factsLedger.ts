@@ -89,6 +89,19 @@ const METAFILE_OWNERS = [
 ] as const;
 const VML_OWNERS = [`${DOCX}/drawing.ts`, `${DOCX}/textbox.ts`] as const;
 
+// Upstream b5fccff (Wave 2 DrawingML preset guides/effects & SmartArt, Wave 4 Modern Word extensions).
+const CONF_DML_GUIDES = `${CONF}/dml-guides-effects.json`;
+const CONF_WML_MODERN = `${CONF}/wml-modern.json`;
+const T_SMARTART = 'packages/core/tests/unit/docx-charts-groups-smartart.test.ts';
+const T_SMARTART_GUIDES = 'packages/core/tests/smartart-and-guides.test.ts';
+const T_WAVE10B = 'packages/core/tests/wave10b-emf-vml-facts.test.ts';
+const T_WML_MODERN = 'packages/core/tests/wml-modern.test.ts';
+const T_COMMENTS_EXTENDED = 'packages/core/tests/unit/docx-comments-extended.test.ts';
+const DML_PRESET_OWNERS = [`${PPTX}/shapes.ts`, `${OOXML}/dmlGuides.ts`] as const;
+const DML_GUIDE_VERIFIERS = [CONF_DML_GUIDES, T_CONFORMANCE, T_SMARTART_GUIDES] as const;
+const SMARTART_OWNERS = [`${DOCX}/smartart.ts`, `${DOCX}/drawing.ts`, `${OOXML}/smartArt.ts`] as const;
+const WML_MODERN_VERIFIERS = [CONF_WML_MODERN, T_CONFORMANCE, T_WML_MODERN] as const;
+
 // ---------------------------------------------------------------------------
 // Per-fact-set defaults (all 101 vendored sets)
 // ---------------------------------------------------------------------------
@@ -118,10 +131,10 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
   'metafile-wmf-emf.json': {
     ownerFiles: METAFILE_OWNERS,
     verificationKind: 'unit-test',
-    verifiedBy: [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_MEDIA, T_WASM_WMF],
+    verifiedBy: [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_MEDIA, T_WASM_WMF, T_WAVE10B, 'packages/wasm-media/src/emfplus.rs'],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up. Per-fact rows in FACT_ID_OVERRIDES: WMF placeable and DIB replay and EMF header, stock handles and EMF+ comment framing are implemented; world transforms, the DC stack and clipping, EMF+ dual-mode and continuation reassembly are not.',
+      'Set-level roll-up. Per-fact rows in FACT_ID_OVERRIDES: WMF placeable, DIB replay, EMF header, EMF world transforms (SETWORLDTRANSFORM and MODIFYWORLDTRANSFORM), the EMF DC stack and clipping, stock handles, EMF+ comment and dual-mode framing, and the EMF+ clip, save/restore and page-transform records are implemented. EMF+ continuation reassembly, DrawImage and DrawImagePoints, and the EMF raster records (BITBLT, ALPHABLEND) are not.',
   },
   'odf-charts.json': vectors('charts', [`${ODF}/chart.ts`]),
   'odf-colors-gradients.json': vectors('theme-colors', [`${ODF}/styles.ts`]),
@@ -230,7 +243,11 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     'Colour-key /Mask range test, /Matte un-preblending, and JPX /SMaskInData mode helpers implemented; full image-mask compositing and Decode-array rendering partial.',
     'partial',
   ),
-  'pdf-images-filters-deep.json': vectors('pdf-crypto-filters', PDF_OWNERS),
+  'pdf-images-filters-deep.json': vectors(
+    'pdf-crypto-filters',
+    [...PDF_OWNERS, `${CORE}/formats/pdf/images.ts`, 'packages/wasm-media/src/ccitt.rs'],
+    'CCITTFaxDecode streams are routed from pdf/images.ts through the wasmMedia.ts bridge to packages/wasm-media/src/ccitt.rs, which decodes G3 1D, G3 2D and G4 (7 in-source ccitt tests pass under cargo test). The individual /DecodeParms keys are not audited against the vectors here.',
+  ),
   'pdf-lexical-linearization.json': vectors('pdf-paths-extgstate', PDF_OWNERS),
   'pdf-multimedia-portfolios-profiles.json': vectors('pdf-interactive-structure', PDF_OWNERS),
   'pdf-page-geometry-viewport.json': vectors('pdf-doc-formatting', PDF_OWNERS),
@@ -268,7 +285,11 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     'StructTreeRoot heading detection implemented; PDF 2.0 RoleMapNS, FENote, Artifact types, and semantic table row groups partial/unimplemented.',
     'partial',
   ),
-  'pdf-signatures-dss.json': vectors('pdf-patterns-ocg-sig', PDF_OWNERS),
+  'pdf-signatures-dss.json': vectors(
+    'pdf-patterns-ocg-sig',
+    [...PDF_OWNERS, `${CORE}/formats/pdf/signatures.ts`, 'packages/wasm-crypto/src/cms.rs'],
+    'CMS signature checks: signatures.ts collectPdfSignatures reads AcroForm signature fields, signature annotations and Perms/DocMDP, and verifies each through verifySignatureDict and the wasm-crypto CMS verifier (cms.rs verify_pdf_cms_signature, statuses intact, modified, unverified, unsupported; 5 in-source cms tests pass under cargo test). There is no DSS or VRI reading in signatures.ts.',
+  ),
   'pdf-streams-filters-images.json': vectors('pdf-graphics-ctm', PDF_OWNERS),
   'pdf-syntax-xref.json': vectors('pdf-syntax-xref', PDF_OWNERS),
   'pdf-tagged-attributes-layout.json': vectors('pdf-interactive-structure', PDF_OWNERS),
@@ -331,6 +352,33 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
   'wml-tables-advanced.json': vectors('tables-advanced', [`${DOCX}/table.ts`]),
   'wml-tables.json': vectors('tables', [`${DOCX}/table.ts`]),
   'wml-tabs-breaks.json': vectors('tabs-breaks', [`${DOCX}/run.ts`]),
+  // --- Upstream b5fccff (Wave 2 / Wave 4). Set defaults; every fact also has an explicit row in UPSTREAM_B5FCCFF_FACT_OVERRIDES. ---
+  'dml-preset-guides-effects.json': {
+    ownerFiles: DML_PRESET_OWNERS,
+    verificationKind: 'conformance-vector',
+    verifiedBy: DML_GUIDE_VERIFIERS,
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. The guide operator evaluator (evalDmlGuide), the built-in guide table (dmlBuiltinGuides) and the alphaModFix clamp exist as tested helpers in dmlGuides.ts, but no renderer calls them yet. ' +
+      'arcTo, outer/inner shadow, glow and softEdge are approximated (shapes.ts); effectDag, reflection, path fill modes and blip a:lum and duotone effects are unimplemented.',
+  },
+  'dml-smartart-diagrams.json': {
+    ownerFiles: SMARTART_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [T_SMARTART, T_SMARTART_GUIDES],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. docx/drawing.ts and pptx/shapes.ts render SmartArt through parseSmartArtDiagram in smartArt.ts, which prefers the cached dsp drawing and otherwise lays out semantic dgm:pt text. ' +
+      'layoutDef, colorsDef and styleDef, cxn ordering and algorithm execution are unimplemented (Wave 9B).',
+  },
+  'wml-modern-extensions-subparts.json': {
+    ownerFiles: [`${DOCX}/index.ts`, `${DOCX}/paragraph.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: WML_MODERN_VERIFIERS,
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. commentsExtended threading and done state and mc:AlternateContent selection are implemented. The modern.ts helpers for the w14 paraId range, storeItemID GUID matching and tracked original-view precedence are tested but not yet called by the parser. customXml and dataBinding parts, people, glossary, mail merge, tracked table revisions and w14 text and OpenType effects are unimplemented (Waves 9-10).',
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -351,7 +399,333 @@ function safeIgnore(id: string, ownerFiles: readonly string[], verifiedBy: reado
   return { [id]: { ownerFiles, verificationKind: 'safe-ignore', verifiedBy, notes } as FactCoverageSpec };
 }
 
+function upstreamFact(
+  status: FactImplementationStatus,
+  ownerFiles: readonly string[],
+  verificationKind: FactVerificationKind,
+  verifiedBy: readonly string[],
+  notes: string,
+): FactCoverageSpec {
+  return { ownerFiles, verificationKind, verifiedBy, implementationStatus: status, notes };
+}
+
+/** Explicit rows for every fact added in upstream b5fccff (59 facts across 4 sets). */
+const UPSTREAM_B5FCCFF_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
+  // --- dml-preset-guides-effects.json (Wave 2) ---
+  'dml.guide.arithmeticOperators': upstreamFact(
+    'partial',
+    DML_PRESET_OWNERS,
+    'conformance-vector',
+    DML_GUIDE_VERIFIERS,
+    'evalDmlGuide (dmlGuides.ts) evaluates */, +-, +/, ?:, pin, abs, min, max and val. guide-muldiv, guide-addsub, guide-adddiv, guide-ifelse-pos, guide-pin-clamp-high and guide-abs-neg pass. No renderer calls evalDmlGuide yet, so preset geometry still applies only literal val overrides.',
+  ),
+  'dml.guide.trigAndVectorOperators': upstreamFact(
+    'unimplemented',
+    DML_PRESET_OWNERS,
+    'conformance-vector',
+    DML_GUIDE_VERIFIERS,
+    'evalDmlGuide has sin, cos, at2, cat2, sat2, mod and sqrt branches but no tan branch. No vector or test covers those branches and no renderer calls them.',
+  ),
+  'dml.guide.builtInBoxVars': upstreamFact(
+    'partial',
+    DML_PRESET_OWNERS,
+    'conformance-vector',
+    DML_GUIDE_VERIFIERS,
+    'dmlBuiltinGuides (dmlGuides.ts) resolves l, t, r, b, w, h, hc, vc, wd2, hd2, ss and ls; builtin-ss passes. The fractional shorthands wd3 to wd32, hd3 to hd10 and ssd2 to ssd32 are not resolved, and no renderer calls dmlBuiltinGuides.',
+  ),
+  'dml.guide.builtInAngleVars': upstreamFact(
+    'partial',
+    DML_PRESET_OWNERS,
+    'conformance-vector',
+    DML_GUIDE_VERIFIERS,
+    'dmlBuiltinGuides resolves cd2, cd4, cd8, 3cd4, 3cd8, 5cd8 and 7cd8 at 60000 units per degree; builtin-cd4 passes. No renderer calls dmlBuiltinGuides.',
+  ),
+  'dml.guide.avLstOverrideAndPinning': upstreamFact(
+    'partial',
+    DML_PRESET_OWNERS,
+    'conformance-vector',
+    DML_GUIDE_VERIFIERS,
+    'adjustValue (shapes.ts) applies literal `val N` a:avLst overrides only; the pin(lo, adj, hi) clamp and guide-list replacement are missing. No vector covers it.',
+  ),
+  'dml.guide.inscribedTextRect': upstreamFact(
+    'unimplemented',
+    DML_PRESET_OWNERS,
+    'conformance-vector',
+    DML_GUIDE_VERIFIERS,
+    'a:rect guide-name references are not resolved; bodyPr insets apply to the full shape box. No vector covers it.',
+  ),
+  'dml.guide.arcToParameterization': upstreamFact(
+    'partial',
+    DML_PRESET_OWNERS,
+    'conformance-vector',
+    DML_GUIDE_VERIFIERS,
+    'presetGeomToPath arcTo converts wR/hR/stAng/swAng from the pen position to an SVG arc; guide-name radii (e.g. wd2) are not resolved. No vector covers it.',
+  ),
+  'dml.guide.pathFillLuminanceModes': upstreamFact(
+    'unimplemented',
+    DML_PRESET_OWNERS,
+    'conformance-vector',
+    DML_GUIDE_VERIFIERS,
+    'a:path/@fill none/lighten/lightenLess/darken/darkenLess modes are not read by presetGeomToPath. No vector covers it.',
+  ),
+  'dml.effect.outerInnerShadow': upstreamFact(
+    'partial',
+    DML_PRESET_OWNERS,
+    'unit-test',
+    [T_R30_DML, ...DML_GUIDE_VERIFIERS],
+    'parseEffectLst maps outerShdw/innerShdw to CSS drop-shadow() using dist, dir, blurRad and colour; sx/sy, kx/ky, algn and rotWithShape are ignored and inner shadows are approximated with inset.',
+  ),
+  'dml.effect.glowAndSoftEdge': upstreamFact(
+    'partial',
+    DML_PRESET_OWNERS,
+    'unit-test',
+    [T_R30_DML, ...DML_GUIDE_VERIFIERS],
+    'glow is approximated as a colour drop-shadow halo and softEdge as a blur drop-shadow, not a true glow fill or alpha feather.',
+  ),
+  'dml.effect.reflection': upstreamFact(
+    'unimplemented',
+    DML_PRESET_OWNERS,
+    'conformance-vector',
+    DML_GUIDE_VERIFIERS,
+    'a:reflection is not parsed; no reflected copy is rendered.',
+  ),
+  'dml.effect.blipAlphaAndLum': upstreamFact(
+    'unimplemented',
+    [`${DOCX}/drawing.ts`, ...DML_PRESET_OWNERS],
+    'conformance-vector',
+    DML_GUIDE_VERIFIERS,
+    'clampAlphaModFixAmt (dmlGuides.ts) clamps a:alphaModFix/@amt to 0..100000 (alpha-mod-fix-clamp passes). No blip parser reads a:alphaModFix, a:lum or a:grayscl and no renderer applies them.',
+  ),
+  'dml.effect.blipDuotoneBiLevelClrChange': upstreamFact(
+    'unimplemented',
+    [`${DOCX}/drawing.ts`, ...DML_PRESET_OWNERS],
+    'conformance-vector',
+    DML_GUIDE_VERIFIERS,
+    'a:duotone, a:biLevel and a:clrChange blip recolouring are not implemented.',
+  ),
+  'dml.effect.effectDagVsEffectLst': upstreamFact(
+    'partial',
+    DML_PRESET_OWNERS,
+    'unit-test',
+    [T_R30_DML, ...DML_GUIDE_VERIFIERS],
+    'The flat a:effectLst is read (outerShdw, innerShdw, glow, softEdge); a:effectDag with a:cont/a:blend graphs is not read.',
+  ),
+  'dml.guidesEffects.viewer': upstreamFact(
+    'partial',
+    DML_PRESET_OWNERS,
+    'conformance-vector',
+    DML_GUIDE_VERIFIERS,
+    'Checklist roll-up: arcTo and effectLst are partial. Guide evaluation and the built-in table exist as tested helpers in dmlGuides.ts but no renderer calls them. a:rect text rects, path fill modes, blip effects and effectDag are unimplemented (Waves 9-10).',
+  ),
+  // --- dml-smartart-diagrams.json (Wave 2; SmartArt layout is Wave 9B) ---
+  'dgm.packaging.fourPartsAndRelIds': upstreamFact(
+    'partial',
+    SMARTART_OWNERS,
+    'unit-test',
+    [T_SMARTART, T_SMARTART_GUIDES],
+    'The dgm:relIds/@r:dm data part and its dsp drawing part are loaded (loadSmartArtPartsFromGraphicData in smartArt.ts). layoutDef, styleDef and colorsDef are not read.',
+  ),
+  'dgm.packaging.dspDrawingFallback': upstreamFact(
+    'implemented',
+    SMARTART_OWNERS,
+    'unit-test',
+    [T_SMARTART, T_SMARTART_GUIDES],
+    'loadSmartArtPartsFromGraphicData follows the data model dsp:dataModelExt relId to the diagrams drawing part, and parseSmartArtDiagram prefers a non-empty dsp:drawing over laying out the data model. docx/drawing.ts and pptx/shapes.ts both call it. smartart-prefers-dsp passes and smartart-and-guides.test.ts covers the dsp preference.',
+  ),
+  'dgm.dataModel.ptTypes': upstreamFact(
+    'implemented',
+    SMARTART_OWNERS,
+    'unit-test',
+    [T_SMARTART, T_SMARTART_GUIDES],
+    'isSemanticSmartArtPtType (smartArt.ts) classifies pt/@type with node as the default: doc, node and asst are semantic, while pres, parTrans and sibTrans are not, and only semantic points contribute text. smartart-node-semantic and smartart-pres-not-semantic pass. modelId linkage is not used.',
+  ),
+  'dgm.dataModel.cxnTypesAndOrder': upstreamFact(
+    'unimplemented',
+    SMARTART_OWNERS,
+    'unit-test',
+    [T_SMARTART],
+    'dgm:cxnLst is not read; text order follows ptLst rather than parOf srcOrd/destOrd. Wave 9B.',
+  ),
+  'dgm.dataModel.textAndPrSet': upstreamFact(
+    'partial',
+    SMARTART_OWNERS,
+    'unit-test',
+    [T_SMARTART],
+    'dgm:t paragraph text, runs, fields and line breaks are extracted; bodyPr, lstStyle and prSet are ignored.',
+  ),
+  'dgm.dataModel.bgAndWhole': upstreamFact(
+    'unimplemented',
+    SMARTART_OWNERS,
+    'unit-test',
+    [T_SMARTART],
+    'dgm:bg and dgm:whole formatting are not applied. Wave 9B.',
+  ),
+  'dgm.layout.nodesAndAlgorithms': upstreamFact(
+    'unimplemented',
+    SMARTART_OWNERS,
+    'unit-test',
+    [T_SMARTART],
+    'layoutDef is not read and no layout algorithm runs. Wave 9B.',
+  ),
+  'dgm.layout.forEachAndChoose': upstreamFact(
+    'unimplemented',
+    SMARTART_OWNERS,
+    'unit-test',
+    [T_SMARTART],
+    'dgm:forEach, dgm:choose, dgm:if and dgm:else are not evaluated. Wave 9B.',
+  ),
+  'dgm.layout.constraintsAndRules': upstreamFact(
+    'unimplemented',
+    SMARTART_OWNERS,
+    'unit-test',
+    [T_SMARTART],
+    'dgm:constrLst and dgm:ruleLst are not solved. Wave 9B.',
+  ),
+  'dgm.colors.styleLblAndCycle': upstreamFact(
+    'unimplemented',
+    SMARTART_OWNERS,
+    'unit-test',
+    [T_SMARTART],
+    'colorsDef (styleLbl, clrData cycling) is not read. Wave 9B.',
+  ),
+  'dgm.quickStyle.styleLbl': upstreamFact(
+    'unimplemented',
+    SMARTART_OWNERS,
+    'unit-test',
+    [T_SMARTART],
+    'styleDef (quick style labels, scene3d, sp3d) is not read. Wave 9B.',
+  ),
+  'dgm.dsp.modelIdLinkage': upstreamFact(
+    'unimplemented',
+    SMARTART_OWNERS,
+    'unit-test',
+    [T_SMARTART],
+    'dsp:sp modelId linkage to dgm:pt is not used because the drawing part is not read. Wave 9B.',
+  ),
+  'dgm.viewer.fallbackHierarchy': upstreamFact(
+    'partial',
+    SMARTART_OWNERS,
+    'unit-test',
+    [T_SMARTART, T_SMARTART_GUIDES],
+    'SmartArt renders the dsp drawing when present and otherwise lays out semantic dgm:pt text. The doc and parOf hierarchy is not used to order nodes.',
+  ),
+  'dgm.viewer.checklist': upstreamFact(
+    'partial',
+    SMARTART_OWNERS,
+    'unit-test',
+    [T_SMARTART, T_SMARTART_GUIDES],
+    'Checklist roll-up: the dsp drawing fallback and the semantic point filter are implemented. layoutDef, colorsDef, styleDef, cxn ordering and modelId linkage are unimplemented (Wave 9B).',
+  ),
+  // --- wml-modern-extensions-subparts.json (Wave 4) ---
+  'wml.modern.commentsExtendedThreading': upstreamFact(
+    'implemented',
+    [`${DOCX}/index.ts`],
+    'conformance-vector',
+    [...WML_MODERN_VERIFIERS, T_COMMENTS_EXTENDED],
+    'docx/index.ts links w15:commentEx to comments by w14:paraId, applies paraIdParent threading with a cycle guard, and reads w15:done. Covered by the comment-done vectors and docx-comments-extended.test.ts.',
+  ),
+  'wml.modern.commentsIdsAndExtensible': upstreamFact(
+    'unimplemented',
+    [`${DOCX}/index.ts`],
+    'conformance-vector',
+    WML_MODERN_VERIFIERS,
+    'word/commentsIds.xml (w16cid) and word/commentsExtensible.xml (w16cex) are not loaded.',
+  ),
+  'wml.modern.peoplePartAndAuthors': upstreamFact(
+    'unimplemented',
+    [`${DOCX}/index.ts`],
+    'conformance-vector',
+    WML_MODERN_VERIFIERS,
+    'word/people.xml (w15:person, presenceInfo) is not loaded.',
+  ),
+  'wml.modern.customXmlPartsAndItemProps': upstreamFact(
+    'unimplemented',
+    [`${DOCX}/index.ts`],
+    'conformance-vector',
+    WML_MODERN_VERIFIERS,
+    'customXml/itemN.xml and itemPropsN.xml parts are not loaded; w:customXml is only unwrapped as an inline section wrapper (SECTION_WRAPPERS).',
+  ),
+  'wml.modern.dataBindingXpathAndGuid': upstreamFact(
+    'partial',
+    [`${DOCX}/paragraph.ts`, `${DOCX}/modern.ts`],
+    'conformance-vector',
+    WML_MODERN_VERIFIERS,
+    'storeItemGuidsMatch (modern.ts) implements the brace-insensitive, case-insensitive storeItemID match (storeitem-guid-brace-case-match passes). customXml itemProps parts are not read, w:xpath is not resolved, and the paragraph parser does not call the matcher.',
+  ),
+  'wml.modern.glossaryDocumentPart': upstreamFact(
+    'unimplemented',
+    [`${DOCX}/index.ts`],
+    'conformance-vector',
+    WML_MODERN_VERIFIERS,
+    'word/glossary/document.xml (docParts, AutoText building blocks) is not parsed.',
+  ),
+  'wml.modern.mailMergeSettingsAndFields': upstreamFact(
+    'unimplemented',
+    [`${DOCX}/fields.ts`],
+    'conformance-vector',
+    WML_MODERN_VERIFIERS,
+    'settings.xml w:mailMerge is not read and MERGEFIELD/NEXT/SKIPIF semantics are not applied; field results are shown as cached.',
+  ),
+  'wml.modern.trackedFormattingPrecedence': upstreamFact(
+    'partial',
+    [`${DOCX}/run.ts`, `${DOCX}/paragraph.ts`, `${DOCX}/modern.ts`],
+    'conformance-vector',
+    WML_MODERN_VERIFIERS,
+    'Final view reads the accepted outer w:rPr (tracked-format-final-parent passes). resolveTrackedFormatValue (modern.ts) selects the nested change snapshot for the original view (tracked-format-original-change passes), but the run and paragraph readers do not keep the snapshot, so no document render produces the original view.',
+  ),
+  'wml.modern.trackedTableRevisions': upstreamFact(
+    'unimplemented',
+    [`${DOCX}/table.ts`],
+    'conformance-vector',
+    WML_MODERN_VERIFIERS,
+    'tblPrChange, tblGridChange, trPrChange, tcPrChange, trPr ins/del and cellIns/cellDel/cellMerge revisions are not read.',
+  ),
+  'wml.modern.w14TextEffects': upstreamFact(
+    'unimplemented',
+    [`${DOCX}/run.ts`],
+    'conformance-vector',
+    WML_MODERN_VERIFIERS,
+    'w14:textFill, textOutline, shadow, reflection, glow, scene3d and props3d on runs are not read.',
+  ),
+  'wml.modern.w14OpenTypeFeatures': upstreamFact(
+    'unimplemented',
+    [`${DOCX}/run.ts`],
+    'conformance-vector',
+    WML_MODERN_VERIFIERS,
+    'w14:ligatures, numForm, numSpacing, stylisticSets and cntxtAlts on runs are not read.',
+  ),
+  'wml.modern.w15CollapsedHeadings': upstreamFact(
+    'unimplemented',
+    [`${DOCX}/paragraph.ts`],
+    'conformance-vector',
+    WML_MODERN_VERIFIERS,
+    'w15:collapsed on paragraphs is not read; headings do not collapse.',
+  ),
+  'wml.modern.w14ParaIdAndTextId': upstreamFact(
+    'partial',
+    [`${DOCX}/paragraph.ts`, `${DOCX}/modern.ts`],
+    'conformance-vector',
+    [...WML_MODERN_VERIFIERS, T_COMMENTS_EXTENDED],
+    'w14:paraId is read verbatim for comment threading. isValidW14ParaId (modern.ts) enforces the 00000001..7FFFFFFF range, covered by the w14-paraid vectors and wml-modern.test.ts, but the paragraph parser does not call it. w14:textId is not read.',
+  ),
+  'wml.modern.mcAlternateContentInWord': upstreamFact(
+    'implemented',
+    [`${CORE}/formats/ooxml/mce.ts`],
+    'unit-test',
+    [T_R30_SECURITY, `${CONF}/markup-compat.json`, T_CONFORMANCE],
+    'mce.ts selects the first mc:Choice whose Requires is understood, otherwise mc:Fallback, and honours mc:Ignorable.',
+  ),
+  'wml.modern.viewerChecklist': upstreamFact(
+    'partial',
+    [`${DOCX}/index.ts`, `${DOCX}/paragraph.ts`],
+    'conformance-vector',
+    WML_MODERN_VERIFIERS,
+    'Checklist roll-up: final-view formatting, comment threading and resolution, and AlternateContent are implemented. The modern.ts helpers for paraId validity, storeItemID GUID matching and tracked original-view precedence are tested but not wired into parsing. customXml binding and original tracked views are not rendered.',
+  ),
+};
+
 export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
+  ...UPSTREAM_B5FCCFF_FACT_OVERRIDES,
   // --- Campaign 2 (office-format-facts c7270fd): explicit overrides for facts with new Lean vectors ---
   'odf.page.headerFooterDynamicSpacing': {
     ownerFiles: [`${ODF}/styles.ts`],
@@ -1203,18 +1577,18 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
   'metafile.emf.worldTransformModes': {
     ownerFiles: [`${CORE}/formats/ooxml/metafileToSvg.ts`],
     verificationKind: 'unit-test',
-    verifiedBy: [T_METAFILE_TS],
-    implementationStatus: 'unimplemented',
+    verifiedBy: [T_METAFILE_TS, T_WAVE10B],
+    implementationStatus: 'implemented',
     notes:
-      'handleEmfRecord has no EMR_SETWORLDTRANSFORM (35), EMR_MODIFYWORLDTRANSFORM (36) or EMR_SETMAPMODE (17). Only window origin and extent (9, 10) are applied, so transformed EMF content paints untransformed. metafile-to-svg.test.ts covers window extents only.',
+      'handleEmfRecord applies EMR_SETWORLDTRANSFORM (35) and EMR_MODIFYWORLDTRANSFORM (36) with MWT_IDENTITY, MWT_LEFTMULTIPLY and MWT_RIGHTMULTIPLY through mulAffine in metafileToSvg.ts. wave10b-emf-vml-facts.test.ts asserts SET and MODIFY (right multiply) on painted rects and MM_ISOTROPIC uniform scale; the identity and left-multiply branches have no direct assertion.',
   },
   'metafile.emf.dcStackAndClipping': {
     ownerFiles: [`${CORE}/formats/ooxml/metafileToSvg.ts`],
     verificationKind: 'unit-test',
-    verifiedBy: [T_METAFILE_TS],
-    implementationStatus: 'unimplemented',
+    verifiedBy: [T_METAFILE_TS, T_WAVE10B],
+    implementationStatus: 'implemented',
     notes:
-      'EMR_SAVEDC, RESTOREDC, BEGINPATH, ENDPATH, SELECTCLIPPATH, INTERSECTCLIPRECT and EXCLUDECLIPRECT are not handled, so the saved DC stack and clip regions are ignored and clipped content paints unclipped.',
+      'metafileToSvg.ts handles EMR_SAVEDC (33), EMR_RESTOREDC (34, negative relative index), EMR_INTERSECTCLIPRECT (30), EMR_EXCLUDECLIPRECT (29), EMR_BEGINPATH (59), EMR_ENDPATH (60) and EMR_SELECTCLIPPATH (67), emitting SVG clipPath markup. wave10b-emf-vml-facts.test.ts asserts save/restore with an intersect clip and the path-clip route; the EXCLUDECLIPRECT branch has no direct assertion.',
   },
   'metafile.emf.stockObjectsAndHandles': {
     ownerFiles: [`${CORE}/formats/ooxml/metafileToSvg.ts`],
@@ -1259,18 +1633,18 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
   'metafile.emfplus.drawingAndUnits': {
     ownerFiles: ['packages/wasm-media/src/emfplus.rs'],
     verificationKind: 'unit-test',
-    verifiedBy: [T_WASM_MEDIA],
+    verifiedBy: [T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'],
     implementationStatus: 'partial',
     notes:
-      'Transform records (0x402A-0x402C), FillRects, DrawRects, fill and draw ellipse and polygon, path and DrawString are replayed. No clip, page-transform or page-unit records are handled, so the document unit scale is not applied.',
+      'emfplus.rs replays transform records (0x402A-0x402C), SetPageTransform (0x4030) with its unit types, SetClipRect (0x4032), clip paths, Save (0x4025) and Restore (0x4026), FillRects, DrawRects, fill and draw ellipse and polygon, path and DrawString. The five in-source emfplus tests pass under cargo test. DrawImage and DrawImagePoints are not handled, so the page unit scale does not reach image draws.',
   },
   'metafile.viewer.checklist': {
     ownerFiles: METAFILE_OWNERS,
     verificationKind: 'unit-test',
-    verifiedBy: [T_METAFILE_TS, T_WASM_MEDIA, T_WASM_WMF],
+    verifiedBy: [T_METAFILE_TS, T_WASM_MEDIA, T_WASM_WMF, T_WAVE10B, 'packages/wasm-media/src/emfplus.rs'],
     implementationStatus: 'partial',
     notes:
-      'Roll-up of the rows above. Format detection, the WMF placeable and record walk, GDI object and stock handles, and EMF+ comment and object tables are implemented. World transforms, the DC stack and clipping, the EMF+ dual bit and continuation reassembly are not.',
+      'Roll-up of the rows above. Format detection, the WMF placeable and record walk, GDI and EMF object and stock handles, EMF and EMF+ comment and object tables, EMF world transforms, the EMF DC stack and clipping, the EMF+ dual bit, and the EMF+ clip, save/restore and page-transform records are implemented. EMF+ continuation reassembly, DrawImage and DrawImagePoints, and the BITBLT and ALPHABLEND raster records are not.',
   },
   'vml.root.namespacesAndHosts': {
     ownerFiles: [`${CORE}/xml/namespaces.ts`, ...VML_OWNERS],
@@ -1307,18 +1681,18 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
   'vml.path.commands': {
     ownerFiles: VML_OWNERS,
     verificationKind: 'unit-test',
-    verifiedBy: [T_VML_SHAPES],
-    implementationStatus: 'unimplemented',
+    verifiedBy: [T_VML_SHAPES, T_WAVE10B],
+    implementationStatus: 'implemented',
     notes:
-      'v:path is listed in VML_STYLING and ignored, so custom v:path, v:polyline and v:curve geometry is not painted. No vector or test asserts path geometry; the cited test covers only shape frame parsing.',
+      'drawing.ts parses v:path/@v into SVG path data for the absolute m, l, c, ae, al, at, ar, wa, wr, qx, qy and qb commands, the relative t, r and v commands, and the x close and e end flags. wave10b-emf-vml-facts.test.ts projects cubic, relative, quadratic and arc commands.',
   },
   'vml.formulas.adjustHandles': {
     ownerFiles: VML_OWNERS,
     verificationKind: 'unit-test',
-    verifiedBy: [T_VML_SHAPES],
-    implementationStatus: 'unimplemented',
+    verifiedBy: [T_VML_SHAPES, T_WAVE10B],
+    implementationStatus: 'partial',
     notes:
-      'v:formulas and v:handles are listed in VML_STYLING and ignored, so no formula is evaluated and no adjust value is applied. No vector or test covers them.',
+      'drawing.ts evaluates v:formulas/v:f eqn expressions and substitutes the results into path attributes (wave10b-emf-vml-facts.test.ts, v:f eqn case). v:handles grips are not read, so the adjust-handle mapping is not applied.',
   },
   'vml.fill.typesAndOpacity': {
     ownerFiles: VML_OWNERS,
@@ -1339,10 +1713,10 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
   'vml.shadow.andExtrusion': {
     ownerFiles: VML_OWNERS,
     verificationKind: 'unit-test',
-    verifiedBy: [T_VML_SHAPES],
-    implementationStatus: 'unimplemented',
+    verifiedBy: [T_VML_SHAPES, T_WAVE10B],
+    implementationStatus: 'partial',
     notes:
-      'v:shadow and v:extrusion are listed in VML_STYLING and ignored, so shape shadows and 3-D extrusion are not painted. The cited test covers shape frame parsing only; no test asserts shadow output.',
+      'v:shadow is painted as an SVG drop-shadow filter (wave10b-emf-vml-facts.test.ts, w10:wrap and shadow case). o:extrusion is skipped as a VML styling child, so 3-D extrusion is not painted.',
   },
   'vml.imagedata.relAndCrop': {
     ownerFiles: VML_OWNERS,

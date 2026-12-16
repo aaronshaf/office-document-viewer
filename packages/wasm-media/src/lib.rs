@@ -5,6 +5,7 @@
 //! [`last_output_ptr`] / [`last_output_len`]), `-1` invalid args, `-2`
 //! unsupported or corrupt input, `-3` dimension / memory cap exceeded.
 
+pub mod ccitt;
 pub mod emfplus;
 pub mod font;
 pub mod jbig2;
@@ -236,4 +237,18 @@ pub unsafe extern "C" fn probe_jpx_header_json(in_ptr: *const u8, in_len: usize)
 pub unsafe extern "C" fn wrap_type1_to_otf(in_ptr: *const u8, in_len: usize) -> i32 {
     // SAFETY: forwarded caller contract.
     run_code(unsafe { slice(in_ptr, in_len) }, type1::wrap_type1_to_otf)
+}
+
+/// Decode a CCITT T.4 / T.6 fax stream (`CCIT` envelope) at `in_ptr` to PNG; returns PNG length (or a negative error).
+///
+/// # Safety
+/// `in_ptr` must be valid for reads of `in_len` bytes.
+#[no_mangle]
+// SAFETY: exported unsafe fn; callers must uphold the `# Safety` contract above.
+pub unsafe extern "C" fn decode_ccitt_to_png(in_ptr: *const u8, in_len: usize) -> i32 {
+    // SAFETY: forwarded caller contract.
+    run(
+        unsafe { slice(in_ptr, in_len) },
+        ccitt::decode_envelope_to_png,
+    )
 }

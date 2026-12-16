@@ -24,6 +24,73 @@ function githubPagesSpaFallbacks(): Plugin {
 const fromHere = (relativePath: string): string =>
   fileURLToPath(new URL(relativePath, import.meta.url));
 
+/** Force format- and vendor-level code-splitting so the app shell stays small on first paint. */
+function manualChunkForId(id: string): string | undefined {
+  const idNorm = id.replace(/\\/g, '/');
+
+  if (idNorm.includes('/node_modules/')) {
+    if (
+      /\/node_modules\/(react\/|react-dom\/|scheduler\/)/.test(idNorm) ||
+      idNorm.includes('/node_modules/@tanstack/react-router')
+    ) {
+      return 'vendor-react';
+    }
+    if (/\/node_modules\/(i18next\/|react-i18next\/)/.test(idNorm)) {
+      return 'vendor-i18n';
+    }
+    if (idNorm.includes('/node_modules/@fontsource/')) {
+      return 'vendor-fonts';
+    }
+    return undefined;
+  }
+
+  if (idNorm.includes('/packages/wasm-crypto/')) return 'wasm-crypto';
+  if (idNorm.includes('/packages/wasm-media/')) return 'wasm-media';
+  if (idNorm.includes('/packages/wasm-jpx/')) return 'wasm-jpx';
+  if (idNorm.includes('/packages/wasm-shaper/')) return 'wasm-shaper';
+
+  if (idNorm.includes('/packages/pdf-a11y/')) return 'odv-pdf';
+  if (idNorm.includes('/packages/core/dist/formats/pdf/')) return 'odv-pdf';
+  if (idNorm.includes('/packages/core/src/formats/pdf/')) return 'odv-pdf';
+  if (idNorm.includes('/packages/renderer/dist/pdfHtml')) return 'odv-pdf';
+  if (idNorm.includes('/packages/renderer/src/pdfHtml')) return 'odv-pdf';
+
+  if (
+    idNorm.includes('/packages/core/dist/formats/docx/') ||
+    idNorm.includes('/packages/core/dist/formats/pptx/') ||
+    idNorm.includes('/packages/core/dist/formats/ooxml/') ||
+    idNorm.includes('/packages/core/src/formats/docx/') ||
+    idNorm.includes('/packages/core/src/formats/pptx/') ||
+    idNorm.includes('/packages/core/src/formats/ooxml/')
+  ) {
+    return 'odv-ooxml';
+  }
+
+  if (
+    idNorm.includes('/packages/core/dist/formats/odf/') ||
+    idNorm.includes('/packages/core/src/formats/odf/')
+  ) {
+    return 'odv-odf';
+  }
+
+  if (idNorm.includes('/packages/paginator/')) return 'odv-paginator';
+  if (idNorm.includes('/packages/renderer/')) return 'odv-renderer';
+
+  if (idNorm.includes('/apps/viewer/src/components/Viewer.')) return 'app-viewer';
+  if (
+    idNorm.includes('/apps/viewer/src/lib/structureTree') ||
+    idNorm.includes('/apps/viewer/src/lib/pdfSelection') ||
+    idNorm.includes('/apps/viewer/src/lib/documentCopy')
+  ) {
+    return 'app-viewer';
+  }
+  if (idNorm.includes('/apps/viewer/src/components/StatusPage.')) return 'app-status';
+
+  return undefined;
+}
+
+const rollupManualChunks = { manualChunks: manualChunkForId };
+
 export default defineConfig(({ command }) => ({
   base: process.env.VITE_BASE_PATH ?? '/',
   plugins: [react(), githubPagesSpaFallbacks()],
@@ -69,10 +136,19 @@ export default defineConfig(({ command }) => ({
     port: 4173,
     strictPort: true,
   },
+  worker: {
+    format: 'es',
+    rollupOptions: {
+      output: rollupManualChunks,
+    },
+  },
   build: {
     target: 'es2022',
     outDir: 'dist',
     sourcemap: true,
     chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      output: rollupManualChunks,
+    },
   },
 }));

@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -7,6 +9,7 @@ import {
   resolveFactCoverage,
   verifyFactsLedger,
 } from '../src/facts/factsLedger.js';
+import { REPO_ROOT, VENDOR_DIR } from '../src/facts/syncFacts.js';
 
 /** The 19 fact sets upgraded in Round 30 (#30); each has explicit per-fact overrides. */
 const R30_FACT_SETS = [
@@ -32,19 +35,93 @@ const R30_FACT_SETS = [
   'style-resolution.json',
 ] as const;
 
+/** Fact sets added in upstream b5fccff that are in ODV scope and carry explicit per-fact rows. */
+const B5FCCFF_FACT_SETS = [
+  'dml-preset-guides-effects.json',
+  'dml-smartart-diagrams.json',
+  'wml-modern-extensions-subparts.json',
+] as const;
+
 describe('facts compliance ledger', () => {
   const report = verifyFactsLedger();
 
   it('verifies cleanly against the vendored snapshot', () => {
     expect(report.errors).toEqual([]);
     expect(report.ok).toBe(true);
-    expect(report.totalFactSets).toBe(107);
-    expect(report.totalFacts).toBeGreaterThanOrEqual(1467);
+    expect(report.totalFactSets).toBe(110);
+    expect(report.totalFacts).toBe(1511);
+    expect(report.errors).toHaveLength(0);
+    expect(report.unmappedFactIds).toHaveLength(0);
+    expect(report.staleFactIds).toHaveLength(0);
+    expect(report.missingFiles).toHaveLength(0);
     expect(report.mappedFacts).toBe(report.totalFacts);
     expect(report.unmappedFactIds).toEqual([]);
     expect(report.staleFactIds).toEqual([]);
     expect(report.missingFiles).toEqual([]);
     expect(Object.values(report.byKind).reduce((a, b) => a + b, 0)).toBe(report.totalFacts);
+  });
+
+  it('maps every fact added in upstream b5fccff with an explicit per-fact row (no set-default-only reliance)', () => {
+    const sets = loadVendoredFactSets();
+    for (const set of B5FCCFF_FACT_SETS) {
+      const ids = sets.get(set) ?? [];
+      expect(ids.length, `${set} is missing from the vendored snapshot`).toBeGreaterThan(0);
+      for (const id of ids) {
+        expect(FACT_ID_OVERRIDES[id], `${id} (${set}) has no explicit ledger row`).toBeDefined();
+      }
+    }
+  });
+
+  it('excludes the spreadsheet-domain formula-evaluator-semantics set from the vendored snapshot and the ledger', () => {
+    expect(loadVendoredFactSets().has('formula-evaluator-semantics.json')).toBe(false);
+    expect(FACT_SET_COVERAGE['formula-evaluator-semantics.json']).toBeUndefined();
+    const manifest = JSON.parse(readFileSync(join(VENDOR_DIR, 'UPSTREAM.json'), 'utf8')) as {
+      excludedFactSets?: readonly string[];
+    };
+    expect(manifest.excludedFactSets).toContain('formula-evaluator-semantics.json');
+  });
+
+  it('promotes the Wave 8-11 facts that now have real code and tests to their verified status', () => {
+    const expected: Readonly<Record<string, 'implemented' | 'partial' | 'unimplemented'>> = {
+      'metafile.emf.worldTransformModes': 'implemented',
+      'metafile.emf.dcStackAndClipping': 'implemented',
+      'vml.path.commands': 'implemented',
+      'vml.formulas.adjustHandles': 'partial',
+      'vml.shadow.andExtrusion': 'partial',
+      'metafile.emfplus.drawingAndUnits': 'partial',
+      'dgm.packaging.dspDrawingFallback': 'implemented',
+      'dgm.dataModel.ptTypes': 'implemented',
+      'dml.guide.arithmeticOperators': 'partial',
+      'dml.guide.builtInBoxVars': 'partial',
+      'dml.guide.builtInAngleVars': 'partial',
+      'dml.effect.blipAlphaAndLum': 'unimplemented',
+      'wml.modern.w14ParaIdAndTextId': 'partial',
+      'wml.modern.trackedFormattingPrecedence': 'partial',
+      'wml.modern.dataBindingXpathAndGuid': 'partial',
+    };
+    for (const [id, status] of Object.entries(expected)) {
+      expect(FACT_ID_OVERRIDES[id]?.implementationStatus, id).toBe(status);
+    }
+  });
+
+  it('cites only test and owner files that exist on disk for the promoted facts', () => {
+    for (const id of ['metafile.emf.worldTransformModes', 'vml.path.commands', 'dgm.dataModel.ptTypes', 'wml.modern.trackedFormattingPrecedence']) {
+      const spec = FACT_ID_OVERRIDES[id]!;
+      for (const p of [...spec.ownerFiles, ...spec.verifiedBy]) {
+        expect(existsSync(join(REPO_ROOT, p)), `${id} cites ${p}`).toBe(true);
+      }
+    }
+  });
+
+  it('gives every b5fccff fact an explicit implementationStatus', () => {
+    const sets = loadVendoredFactSets();
+    for (const set of B5FCCFF_FACT_SETS) {
+      for (const id of sets.get(set) ?? []) {
+        expect(FACT_ID_OVERRIDES[id]?.implementationStatus, `${id} needs implemented | partial | unimplemented`).toMatch(
+          /^(implemented|partial|unimplemented)$/,
+        );
+      }
+    }
   });
 
   it('has a default entry for every vendored fact set and no extras', () => {

@@ -31,13 +31,13 @@ import {
   readAnnotation,
   readNumberTree,
   readOutlines,
-  readSignature,
   readStructTree,
   type NavContext,
 } from './interactive.js';
 import { isDict, isName, isRef, isStream, type PdfDict, type PdfObj } from './lexer.js';
 import { readMetadata } from './metadata.js';
 import { OcgState } from './ocg.js';
+import { collectPdfSignatures } from './signatures.js';
 import {
   clampCropBox,
   effectivePageDimPts,
@@ -59,6 +59,8 @@ export interface PdfParseOptions extends ParseOptions {
    * instead of throwing `ENCRYPTED_DOCUMENT`. Encrypted content is never decrypted or interpreted.
    */
   readonly inspectEncrypted?: boolean;
+  /** Optional pre-loaded `@office-document-viewer/wasm-crypto` instance for CMS signature verification. */
+  readonly crypto?: object | undefined;
 }
 
 const MAX_PAGES = 100_000;
@@ -340,6 +342,7 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
   interface Built { readonly spans: InternalSpan[]; readonly mcids: Set<number>; readonly node: PageNode; readonly partial: Omit<PdfPage, 'blocks'> }
   const built: Built[] = [];
   const allMcids = new Set<number>();
+  const annotSigDicts: PdfDict[] = [];
   nodes.forEach((node, index) => {
     const pageNumber = index + 1;
     let media = rectOf(reader, node.mediaBox);
@@ -408,6 +411,12 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
       if (isRef(a)) {
         if (seenAnnot.has(a.n)) continue;
         seenAnnot.add(a.n);
+      }
+      if (pd !== undefined && reader.name(pd.m.get('Subtype')) === 'Widget') {
+        const sigVal = reader.dict(pd.m.get('V'));
+        if (sigVal !== undefined && (reader.name(sigVal.m.get('Type')) === 'Sig' || reader.name(pd.m.get('FT')) === 'Sig')) {
+          annotSigDicts.push(sigVal);
+        }
       }
       const ann = readAnnotation(nav, base, a, form);
       if (ann !== undefined) annots.push(ann);
@@ -513,21 +522,14 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
   });
 
   // Signatures.
-  const signatures: PdfSignatureInfo[] = [];
-  const seenSig = new Set<PdfDict>();
-  for (const f of form.signatureFields) {
-    const v = reader.dict(f.m.get('V'));
-    if (v === undefined || seenSig.has(v)) continue;
-    seenSig.add(v);
-    const s = readSignature(reader, v, bytes.length);
-    if (s !== undefined) signatures.push(s);
-  }
-  const perms = reader.dict(catalog.m.get('Perms'));
-  const docMdp = reader.dict(perms?.m.get('DocMDP'));
-  if (docMdp !== undefined && !seenSig.has(docMdp)) {
-    const s = readSignature(reader, docMdp, bytes.length);
-    if (s !== undefined) signatures.push(s);
-  }
+  const signatures: PdfSignatureInfo[] = collectPdfSignatures(
+    reader,
+    catalog,
+    form,
+    annotSigDicts,
+    bytes,
+    options.crypto,
+  );
 
   reportDocumentActions(reader, catalog, nav);
   const outlines = readOutlines(nav, catalog);

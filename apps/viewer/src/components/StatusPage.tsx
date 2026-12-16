@@ -47,6 +47,34 @@ interface A11yDoc {
   readonly artifactFalsePositiveRate?: number;
 }
 
+interface PdfjsCategoryRow {
+  readonly category: string;
+  readonly documents: number;
+  readonly pagesCompared: number;
+  readonly meanSsim: number | null;
+  readonly minSsim: number | null;
+}
+
+interface WasmIslandRow {
+  readonly id: string;
+  readonly rawBytes: number;
+  readonly gzipBytes: number;
+  readonly brotliBytes: number;
+  readonly rawBudgetBytes: number;
+  readonly brotliBudgetBytes: number;
+  readonly ok: boolean;
+  readonly skipped: boolean;
+}
+
+interface DeepPageRow {
+  readonly file: string;
+  readonly format: string;
+  readonly totalPages: number;
+  readonly sampledPages: readonly number[];
+  readonly pageSsim: readonly number[];
+  readonly meanSsim: number;
+}
+
 interface ParityReport {
   readonly generatedAt?: string;
   readonly dpi?: number;
@@ -71,6 +99,17 @@ interface ParityReport {
     readonly allPuaClean?: boolean;
     readonly docs: readonly A11yDoc[];
   };
+  readonly pdfjsParity?: {
+    readonly meanSsim: number | null;
+    readonly minSsim: number | null;
+    readonly total: number;
+    readonly pageMatches: number;
+    readonly upstreamCommit: string;
+    readonly upstreamLicense: string;
+    readonly byCategory: readonly PdfjsCategoryRow[];
+  };
+  readonly wasmIslands?: readonly WasmIslandRow[];
+  readonly deepPageSamples?: readonly DeepPageRow[];
 }
 
 function scoreTone(v: number | null | undefined): 'good' | 'warn' | 'bad' | 'muted' {
@@ -89,6 +128,21 @@ function fmtPct(v: number | null | undefined): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return '—';
   return `${(Number(v) * 100).toFixed(1)}%`;
 }
+
+function fmtKiB(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return '—';
+  return `${(bytes / 1024).toFixed(1)}`;
+}
+
+const PDFJS_CATEGORY_TOOLTIPS: Record<string, string> = {
+  Shadings: 'Axial, radial, and function-based gradient and shading patterns.',
+  Patterns: 'Colored and uncolored tiling patterns and paint order.',
+  'SMask/Blend': 'Soft masks, knockout groups, and PDF blend modes.',
+  'Codecs/Masks': 'JBIG2, JPX, and image mask / color-key fixtures.',
+  'Fonts/CJK': 'Embedded fonts, CJK glyph coverage, and Type 3 outlines.',
+  'Forms/Annotations': 'AcroForm fields, widgets, and annotation appearances.',
+  Geometry: 'Paths, clipping, transforms, and xref edge cases.',
+};
 
 function toneClass(tone: ReturnType<typeof scoreTone>): string {
   switch (tone) {
@@ -206,6 +260,15 @@ function ariaSortFor(
 ): 'ascending' | 'descending' | 'none' {
   if (activeCol !== col) return 'none';
   return dir === 'asc' ? 'ascending' : 'descending';
+}
+
+/** Dotted underline + native tooltip; keyboard-focusable for WCAG 2.1 AA. */
+function GlossaryTerm({ label, definition }: { readonly label: string; readonly definition: string }) {
+  return (
+    <abbr className={styles.term} title={definition} tabIndex={0}>
+      {label}
+    </abbr>
+  );
 }
 
 /** Translation keys for the glossary tooltips; resolved with `term()` inside the component. */
@@ -553,6 +616,233 @@ export function StatusPage() {
     return dir === 'asc' ? '↑' : '↓';
   }
 
+  function renderPdfjsParitySection() {
+    const pdfjs = report?.pdfjsParity;
+    if (!pdfjs || !Array.isArray(pdfjs.byCategory) || pdfjs.byCategory.length === 0) return null;
+    const caption = t(
+      'status.pdfjsParity.caption',
+      'PDF.js visual parity by upstream fixture category (Apache-2.0 corpus)',
+    );
+    return (
+      <section className={styles.telemetrySection} aria-labelledby="pdfjs-parity-heading">
+        <h2 className={styles.sectionHeading} id="pdfjs-parity-heading">
+          {t('status.pdfjsParity.title', 'PDF.js Visual Parity (32 Apache-2.0 Fixtures)')}
+        </h2>
+        <p className={styles.sectionSub}>
+          {t('status.pdfjsParity.lede', {
+            defaultValue: 'Mean SSIM vs Poppler reference · {{license}} · commit {{sha}}',
+            license: pdfjs.upstreamLicense,
+            sha: pdfjs.upstreamCommit.slice(0, 7),
+          })}
+        </p>
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <caption className="visually-hidden">{caption}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('status.pdfjsParity.colCategory', 'Category')}</th>
+                <th scope="col" className={styles.num}>
+                  {t('status.pdfjsParity.colDocs', 'Docs')}
+                </th>
+                <th scope="col" className={styles.num}>
+                  <GlossaryTerm label="SSIM" definition={term('ssim')} />
+                </th>
+                <th scope="col" className={styles.num}>
+                  {t('status.pdfjsParity.colMin', 'Min SSIM')}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {pdfjs.byCategory.map((row) => {
+                const tip = PDFJS_CATEGORY_TOOLTIPS[row.category] ?? row.category;
+                const tone = scoreTone(row.meanSsim);
+                return (
+                  <tr key={row.category}>
+                    <td>
+                      <GlossaryTerm label={row.category} definition={tip} />
+                    </td>
+                    <td className={`${styles.num} ${styles.toneMuted}`}>{row.documents}</td>
+                    <td className={`${styles.num} ${toneClass(tone)}`}>{fmtScore(row.meanSsim)}</td>
+                    <td className={`${styles.num} ${toneClass(scoreTone(row.minSsim))}`}>
+                      {fmtScore(row.minSsim)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    );
+  }
+
+  function renderDeepPageSection() {
+    const rows = report?.deepPageSamples;
+    if (!rows || rows.length === 0) return null;
+    const ssimDef = term('ssim');
+    return (
+      <section className={styles.telemetrySection} aria-labelledby="deep-page-heading">
+        <h2 className={styles.sectionHeading} id="deep-page-heading">
+          {t('status.deepPages.title', 'Deep-Page Book Parity (first · mid · last)')}
+        </h2>
+        <p className={styles.sectionSub}>
+          {t(
+            'status.deepPages.lede',
+            'SSIM on page 1, the middle spread, and the final page of long thesis and paper fixtures.',
+          )}
+        </p>
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <caption className="visually-hidden">
+              {t('status.deepPages.caption', 'Deep-page SSIM samples for multi-page documents')}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('status.colDocument')}</th>
+                <th scope="col" className={styles.num}>
+                  {t('status.colPages')}
+                </th>
+                <th scope="col" className={styles.num}>
+                  {t('status.deepPages.colFirst', 'First')}
+                </th>
+                <th scope="col" className={styles.num}>
+                  {t('status.deepPages.colMid', 'Mid')}
+                </th>
+                <th scope="col" className={styles.num}>
+                  {t('status.deepPages.colLast', 'Last')}
+                </th>
+                <th scope="col" className={styles.num}>
+                  <GlossaryTerm label={t('status.colSsim')} definition={ssimDef} />
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const label = titleByFile.get(row.file) || row.file.replace(/\.[^.]+$/, '').replace(/-/g, ' ');
+                const scores = row.pageSsim;
+                const filePath = `/test-documents/${row.file}`;
+                return (
+                  <tr key={row.file}>
+                    <td>
+                      <Link className={styles.docLink} to="/" search={{ file: filePath }}>
+                        {label}
+                      </Link>{' '}
+                      <span className={styles.fmtTag}>{row.format}</span>
+                    </td>
+                    <td className={`${styles.num} ${styles.toneMuted}`}>{row.totalPages}</td>
+                    <td className={`${styles.num} ${toneClass(scoreTone(scores[0]))}`}>{fmtScore(scores[0])}</td>
+                    <td className={`${styles.num} ${toneClass(scoreTone(scores[1]))}`}>{fmtScore(scores[1])}</td>
+                    <td className={`${styles.num} ${toneClass(scoreTone(scores[2]))}`}>{fmtScore(scores[2])}</td>
+                    <td className={`${styles.num} ${toneClass(scoreTone(row.meanSsim))}`}>
+                      {fmtScore(row.meanSsim)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    );
+  }
+
+  function renderWasmIslandsSection() {
+    const islands = report?.wasmIslands;
+    if (!islands || islands.length === 0) return null;
+    const brotliTip = t(
+      'status.wasm.brotliTip',
+      'Brotli-compressed transfer size (quality 11) compared to the CI brotli budget.',
+    );
+    const rawTip = t(
+      'status.wasm.rawTip',
+      'Uncompressed WebAssembly binary size compared to the CI raw budget.',
+    );
+    return (
+      <section className={styles.telemetrySection} aria-labelledby="wasm-islands-heading">
+        <h2 className={styles.sectionHeading} id="wasm-islands-heading">
+          {t('status.wasm.title', 'Zero-Server WASM Island Budgets')}
+        </h2>
+        <p className={styles.sectionSub}>
+          {t(
+            'status.wasm.lede',
+            'Client-side Rust WASM modules loaded on demand; bars show Brotli size vs CI ceiling.',
+          )}
+        </p>
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <caption className="visually-hidden">
+              {t('status.wasm.caption', 'WASM island binary sizes versus CI budgets')}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('status.wasm.colIsland', 'Island')}</th>
+                <th scope="col" className={styles.num}>
+                  <GlossaryTerm label={t('status.wasm.colRaw', 'Raw KiB')} definition={rawTip} />
+                </th>
+                <th scope="col" className={styles.num}>
+                  <GlossaryTerm label={t('status.wasm.colBrotli', 'Brotli KiB')} definition={brotliTip} />
+                </th>
+                <th scope="col">{t('status.wasm.colBudget', 'Brotli budget')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {islands.map((island) => {
+                if (island.skipped) {
+                  return (
+                    <tr key={island.id}>
+                      <td>
+                        <code className={styles.islandId}>{island.id}</code>
+                      </td>
+                      <td colSpan={3} className={styles.emptyState}>
+                        {t('status.wasm.skipped', 'Not built (optional island)')}
+                      </td>
+                    </tr>
+                  );
+                }
+                const brotliPct = Math.min(
+                  100,
+                  Math.round((island.brotliBytes / Math.max(1, island.brotliBudgetBytes)) * 100),
+                );
+                const brotliTone: ReturnType<typeof scoreTone> =
+                  island.brotliBytes > island.brotliBudgetBytes
+                    ? 'bad'
+                    : brotliPct >= 85
+                      ? 'warn'
+                      : 'good';
+                const rawTone: ReturnType<typeof scoreTone> =
+                  island.rawBytes > island.rawBudgetBytes ? 'bad' : island.ok ? 'good' : 'warn';
+                return (
+                  <tr key={island.id}>
+                    <td>
+                      <code className={styles.islandId}>{island.id}</code>
+                    </td>
+                    <td className={`${styles.num} ${toneClass(rawTone)}`}>
+                      {fmtKiB(island.rawBytes)} / {fmtKiB(island.rawBudgetBytes)}
+                    </td>
+                    <td className={`${styles.num} ${toneClass(brotliTone)}`}>
+                      {fmtKiB(island.brotliBytes)} / {fmtKiB(island.brotliBudgetBytes)}
+                    </td>
+                    <td>
+                      <span className={styles.budgetCell}>
+                        <span className={styles.bar} aria-hidden="true">
+                          <span
+                            className={`${styles.barFill} ${fillClass(brotliTone)}`}
+                            style={{ width: `${brotliPct}%` }}
+                          />
+                        </span>
+                        <span className={styles.budgetPct}>{brotliPct}%</span>
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <div className={styles.page}>
       <header className={styles.topbar}>
@@ -747,6 +1037,9 @@ export function StatusPage() {
               </tbody>
             </table>
           </div>
+          {renderPdfjsParitySection()}
+          {renderDeepPageSection()}
+          {renderWasmIslandsSection()}
         </section>
 
         <section

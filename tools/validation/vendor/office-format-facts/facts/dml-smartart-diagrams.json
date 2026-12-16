@@ -1,0 +1,239 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-smartart-diagrams",
+  "facts": [
+    {
+      "id": "dgm.packaging.fourPartsAndRelIds",
+      "kind": "packaging",
+      "subject": ["a:graphicData", "dgm:relIds", "dgm:dataModel", "dgm:layoutDef", "dgm:styleDef", "dgm:colorsDef"],
+      "value": {
+        "host_wrapper": "a:graphic/a:graphicData scoped to the DrawingML 2006 diagram namespace contains one dgm:relIds element",
+        "r:dm": "diagrams/dataN.xml (root dgm:dataModel) holding points, graph edges, and text bodies",
+        "r:lo": "diagrams/layoutN.xml (root dgm:layoutDef) holding layout nodes, algorithms, and constraints",
+        "r:qs": "diagrams/quickStyleN.xml (root dgm:styleDef) holding theme matrix references and 3D presets per style label",
+        "r:cs": "diagrams/colorsN.xml (root dgm:colorsDef) holding color-application palettes per style label",
+        "rel_scope": "all four relationship IDs resolve through the host slide, worksheet drawing, or Word document .rels part"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §14.2.3..14.2.6 Diagram Parts, §21.4.2.22 dgm:relIds" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dgm.packaging.dspDrawingFallback",
+      "kind": "packaging",
+      "subject": ["diagrams/drawingN.xml", "dsp:drawing", "dsp:spTree", "dgm:dataModel/dgm:extLst", "dsp:dataModelExt/@relId"],
+      "value": {
+        "extension_link": "dgm:dataModel/dgm:extLst/a:ext wraps dsp:dataModelExt whose @relId targets diagrams/drawingN.xml",
+        "part_structure": "root dsp:drawing owns a dsp:spTree of positioned dsp:sp and dsp:grpSp shapes carrying resolved transforms, geometry, fills, strokes, and text",
+        "role": "caches Office-computed SmartArt shapes so viewers paint exact diagram geometry without running the dgm:layoutDef constraint engine"
+      },
+      "viewer_relevance": "resolve dsp:dataModelExt/@relId in the host part .rels (with dataN.xml.rels as fallback) to render cached Office SmartArt shapes directly",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.3 Diagram Drawing (dsp:drawing, dsp:spTree, dsp:dataModelExt)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dgm.dataModel.ptTypes",
+      "kind": "value-space",
+      "subject": ["dgm:ptLst/dgm:pt", "dgm:pt/@type", "dgm:pt/@modelId", "ST_PtType"],
+      "value": {
+        "default": "node",
+        "doc": "single root point anchoring the diagram data graph",
+        "node": "semantic content item holding user hierarchy text",
+        "asst": "assistant branch node attached under a parent in organization charts",
+        "parTrans": "parent-to-child transition element associated with a hierarchy edge",
+        "sibTrans": "sibling-to-sibling transition element between adjacent peer nodes",
+        "pres": "presentation layout node mapped onto visual diagram shapes"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.4.3 (dgm:ptLst, dgm:pt), §21.4.7 (ST_PtType)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dgm.dataModel.cxnTypesAndOrder",
+      "kind": "attributes",
+      "subject": [
+        "dgm:cxnLst/dgm:cxn",
+        "dgm:cxn/@type",
+        "dgm:cxn/@srcId",
+        "dgm:cxn/@destId",
+        "dgm:cxn/@srcOrd",
+        "dgm:cxn/@destOrd",
+        "ST_CxnType"
+      ],
+      "value": {
+        "default_type": "parOf",
+        "parOf": "semantic parent-to-child hierarchy edge between data points",
+        "presOf": "binds a semantic data point (@srcId) to a generated pres point (@destId)",
+        "presParOf": "parent-to-child containment edge inside the presentation layout tree",
+        "unknownRelationship": "fallback token when relationship semantics are unspecified",
+        "endpoints_and_order": "@srcId and @destId match dgm:pt/@modelId keys; @srcOrd and @destOrd supply 0-based sibling indices at the source and destination endpoints"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.4.3 (dgm:cxnLst, dgm:cxn), §21.4.7 (ST_CxnType)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dgm.dataModel.textAndPrSet",
+      "kind": "content-model",
+      "subject": ["dgm:pt/dgm:t", "dgm:pt/dgm:prSet", "a:bodyPr", "a:lstStyle", "a:p"],
+      "value": {
+        "dgm:t": "embeds a standard DrawingML text body consisting of a:bodyPr, optional a:lstStyle, and a:p paragraph runs",
+        "phldr": "boolean flag on dgm:prSet marking unedited placeholder prompt text",
+        "presLayoutVars": "per-node layout variable overrides (such as org-chart branch style, direction, or bullet enablement) attached to dgm:prSet",
+        "presStyleLbl": "style label name on dgm:prSet linking the point to matching dgm:styleLbl definitions in quickStyleN.xml and colorsN.xml",
+        "presStyleIdx_presStyleCnt": "0-based palette index (@presStyleIdx) and peer count (@presStyleCnt) driving color-list interpolation or cycling"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.4.3 (dgm:pt, dgm:t, dgm:prSet)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dgm.dataModel.bgAndWhole",
+      "kind": "content-model",
+      "subject": ["dgm:dataModel/dgm:bg", "dgm:dataModel/dgm:whole"],
+      "value": {
+        "dgm:bg": "carries DrawingML fill properties (solid, gradient, picture, or pattern) and optional effect lists painted across the diagram background canvas",
+        "dgm:whole": "carries an a:ln outline stroke and DrawingML effect lists applied to the outer frame of the entire diagram"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.4.3 (dgm:dataModel, dgm:bg, dgm:whole)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dgm.layout.nodesAndAlgorithms",
+      "kind": "value-space",
+      "subject": ["dgm:layoutDef/dgm:layoutNode", "dgm:alg/@type", "ST_AlgorithmType"],
+      "value": {
+        "composite": "places child layout nodes via explicit position and proportion constraints",
+        "conn": "routes connector lines or arrows between referenced layout nodes",
+        "cycle": "distributes items radially around a circle or ellipse",
+        "hierChild": "arranges subordinate child branches within a hierarchy or org chart",
+        "hierRoot": "positions a hierarchy parent relative to its child subtree block",
+        "lin": "stacks child nodes sequentially along a horizontal or vertical line",
+        "pyra": "slices horizontal bands proportionally inside a pyramid profile",
+        "snake": "wraps linear flow items across multiple rows or columns",
+        "sp": "inserts empty spacing intervals between adjacent layout nodes",
+        "tx": "lays out and aligns DrawingML text runs inside a shape box"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.4.2 (dgm:layoutDef, dgm:layoutNode, dgm:alg), §21.4.7 (ST_AlgorithmType)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dgm.layout.forEachAndChoose",
+      "kind": "behavior",
+      "subject": ["dgm:forEach", "dgm:choose", "dgm:if", "dgm:else", "ST_AxisType"],
+      "value": {
+        "vertical_axes": "root selects the doc node; self keeps the current point; par and ancst walk upward; ch and des walk direct children or full descendant subtrees",
+        "ordered_axes": "precedSib and followSib walk peer siblings; preced and follow step backward or forward in document tree order",
+        "filtering_and_slicing": "@ptType filters candidate point kinds while 1-based @st, max count @cnt, and stride @step slice the matched sequence",
+        "conditional_branching": "dgm:choose tests child dgm:if predicates (evaluating node counts, positions, depths, or layout variables) in order and falls back to dgm:else"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.4.2 (dgm:forEach, dgm:choose, dgm:if, dgm:else), §21.4.7 (ST_AxisType)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dgm.layout.constraintsAndRules",
+      "kind": "content-model",
+      "subject": ["dgm:constrLst/dgm:constr", "dgm:ruleLst/dgm:rule", "ST_ConstraintType"],
+      "value": {
+        "constraints": "dgm:constrLst/dgm:constr binds dimensions such as width w, height h, primary font size primFontSz, spacing sp, and margins begMarg/endMarg via literal @val or @fact ratios against a referenced node's @refType",
+        "rules": "dgm:ruleLst/dgm:rule defines lower @val bounds, @fact step factors, and @max ceilings so the layout solver iteratively shrinks primFontSz or spacing when text overflows its box"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.4.2 (dgm:constrLst, dgm:constr, dgm:ruleLst, dgm:rule), §21.4.7 (ST_ConstraintType)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dgm.colors.styleLblAndCycle",
+      "kind": "value-space",
+      "subject": [
+        "dgm:colorsDef/dgm:styleLbl",
+        "dgm:clrData",
+        "dgm:fillClrLst",
+        "dgm:linClrLst",
+        "dgm:effectClrLst",
+        "dgm:txFillClrLst",
+        "ST_ClrAppMethod",
+        "ST_HueDir"
+      ],
+      "value": {
+        "color_slots": "each dgm:colorsDef/dgm:styleLbl binds dgm:clrData color-list models for shape fill (dgm:fillClrLst), stroke (dgm:linClrLst), effect (dgm:effectClrLst), and text fill/line/effect lists",
+        "meth_span": "linearly interpolates color stops across peer items using @presStyleIdx and @presStyleCnt (default @meth)",
+        "meth_repeat": "indexes palette entries cyclically modulo the color list length (with cycle available for back-and-forth reflection)",
+        "hueDir": "@hueDir selects clockwise (cw, default) or counter-clockwise (ccw) hue wheel traversal when interpolating spans"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.4.4 (dgm:colorsDef, dgm:styleLbl), §21.4.7 (ST_ClrAppMethod, ST_HueDir)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dgm.quickStyle.styleLbl",
+      "kind": "content-model",
+      "subject": ["dgm:styleDef/dgm:styleLbl", "dgm:style", "dgm:scene3d", "dgm:sp3d", "dgm:txPr", "dgm:prSet/@presStyleLbl"],
+      "value": {
+        "binding": "matches presentation nodes whose dgm:prSet/@presStyleLbl equals dgm:styleDef/dgm:styleLbl/@name",
+        "dgm:style": "bundles theme format-scheme references a:lnRef, a:fillRef, a:effectRef, and a:fontRef whose placeholder colors combine with colorsN.xml palettes",
+        "3d_and_text": "attaches optional dgm:scene3d camera/lighting rigs, dgm:sp3d bevel/extrusion properties, and dgm:txPr text-level formatting"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.4.5 (dgm:styleDef, dgm:styleLbl, dgm:style, dgm:scene3d, dgm:sp3d, dgm:txPr)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dgm.dsp.modelIdLinkage",
+      "kind": "attribute",
+      "subject": ["dsp:sp/@modelId", "dgm:pt/@modelId", "dsp:sp/dsp:txBody", "dsp:sp/dsp:txXfrm"],
+      "value": "dsp:sp/@modelId maps each pre-rendered shape in diagrams/drawingN.xml back to its originating dgm:pt/@modelId in diagrams/dataN.xml, aligning cached shape geometry (and optional dsp:txXfrm text-box transforms) with semantic node text and accessibility metadata",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.3.2.4 dsp:sp (@modelId, dsp:spPr, dsp:txBody, dsp:txXfrm)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dgm.viewer.fallbackHierarchy",
+      "kind": "behavior",
+      "subject": ["dsp:drawing/dsp:spTree", "dgm:dataModel", "dgm:pt[@type='doc']", "dgm:cxn[@type='parOf']"],
+      "value": {
+        "priority_1_dsp_cache": "when diagrams/drawingN.xml is present via dsp:dataModelExt/@relId, render dsp:drawing/dsp:spTree directly over dgm:bg and inside dgm:whole",
+        "priority_2_semantic_outline": "when dsp:drawing is absent and no full layout solver runs, start at dgm:pt[@type='doc'], traverse outgoing dgm:cxn[@type='parOf'] (the default @type) sorted ascending by numeric @srcOrd, emit nested dgm:t text from node and asst points, and skip pres, parTrans, and sibTrans points"
+      },
+      "viewer_relevance": "delivers pixel-accurate Office SmartArt whenever cached shapes exist while guaranteeing clean hierarchical text extraction on stripped ECMA-376 packages",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.4.3 (dgm:dataModel, dgm:ptLst, dgm:cxnLst)" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.3 (dsp:drawing, dsp:spTree)" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "dgm.viewer.checklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "resolve dgm:relIds (@r:dm, @r:lo, @r:qs, @r:cs) against the host slide, worksheet drawing, or document .rels",
+        "check dgm:dataModel/dgm:extLst for dsp:dataModelExt/@relId and render dsp:drawing/dsp:spTree first when available, painting dgm:bg behind and dgm:whole around the canvas",
+        "correlate dsp:sp/@modelId back to dgm:pt/@modelId for accessibility/text alignment and apply dsp:txXfrm when text rotation or bounds differ from shape xfrm",
+        "when evaluating dgm:layoutDef directly, execute dgm:forEach axes/slices, dgm:choose branches, dgm:alg layouts, dgm:constrLst/dgm:ruleLst shrink rules, and @presStyleLbl lookups across quickStyleN.xml and colorsN.xml (@meth span/repeat)",
+        "when dsp:drawing is absent without a layout engine, walk parOf connections from the doc root ordered by @srcOrd and extract node/asst dgm:t text while skipping pres, parTrans, and sibTrans points"
+      ],
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.4 DrawingML Diagrams" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.3 Diagram Drawing" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

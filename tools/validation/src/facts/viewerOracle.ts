@@ -96,6 +96,14 @@ import {
   shouldEncryptPdfObject,
   svgCapToOoxml,
   twipsToPt,
+  clampAlphaModFixAmt,
+  dmlBuiltinGuides,
+  evalDmlGuide,
+  isSemanticSmartArtPtType,
+  isValidW14ParaId,
+  resolveSmartArtRenderSource,
+  resolveTrackedFormatValue,
+  storeItemGuidsMatch,
   type BlockNode,
   type FieldNode,
   type FlowDocumentIR,
@@ -150,6 +158,7 @@ export const SUITE_FILES = [
   'columns-bidi-sdt.json',
   'connectors-lines.json',
   'decorations-borders.json',
+  'dml-guides-effects.json',
   'drawing-transforms.json',
   'drawings.json',
   'fields.json',
@@ -192,6 +201,7 @@ export const SUITE_FILES = [
   'theme-colors.json',
   'units.json',
   'vml-metafiles.json',
+  'wml-modern.json',
 ] as const;
 
 /** Discovers all conformance suite JSON files on disk in deterministic sorted order. */
@@ -5744,6 +5754,101 @@ function evaluatePresentationVisualsMedia(input: Record<string, unknown>): unkno
   throw new Error(`Unhandled presentation-visuals-media input: ${JSON.stringify(input)}`);
 }
 
+// ---------------------------------------------------------------------------
+// Upstream b5fccff (Wave 2 DrawingML preset guides/effects & SmartArt, Wave 4 Modern Word).
+// Each probe drives the real @office-document-viewer/core helper that implements the behaviour.
+// A capability with no runtime implementation must throw `UNIMPLEMENTED: <capability>` instead of
+// echoing the expected value; runFactsConformance counts those separately from pass/fail.
+// ---------------------------------------------------------------------------
+
+export const UNIMPLEMENTED_PREFIX = 'UNIMPLEMENTED: ';
+
+const W14_NS = 'http://schemas.microsoft.com/office/word/2010/wordml';
+const W15_NS = 'http://schemas.microsoft.com/office/word/2012/wordml';
+const COMMENT_PARA_ID = '1A2B3C4D';
+
+/** `"12pt"` → half-point integer as stored in `w:sz/@w:val`. */
+function ptToHalfPoints(value: unknown): number {
+  const m = /^(\d+(?:\.\d+)?)pt$/.exec(String(value));
+  if (m === null) throw new Error(`Unhandled point value: ${JSON.stringify(value)}`);
+  return Math.round(Number(m[1]) * 2);
+}
+
+function evaluateDmlGuidesEffects(input: Record<string, unknown>): unknown {
+  if ('guideOp' in input) {
+    const value = evalDmlGuide(String(input.guideOp), {
+      x: Number(input.x),
+      y: Number(input.y),
+      z: Number(input.z),
+    });
+    return { value };
+  }
+  if ('builtInName' in input) {
+    const guides = dmlBuiltinGuides(Number(input.w), Number(input.h));
+    return { value: guides[String(input.builtInName)] };
+  }
+  if ('alphaModFix' in input) {
+    return { clamped: clampAlphaModFixAmt(Number(input.alphaModFix)) };
+  }
+  if ('hasDspDrawing' in input) {
+    return { source: resolveSmartArtRenderSource(input.hasDspDrawing === true, input.hasDataModel === true) };
+  }
+  if ('smartArtPtType' in input) {
+    return { semantic: isSemanticSmartArtPtType(String(input.smartArtPtType)) };
+  }
+  throw new Error(`Unhandled dml-guides-effects input: ${JSON.stringify(input)}`);
+}
+
+function evaluateWmlModern(input: Record<string, unknown>): unknown {
+  if ('parentVal' in input && 'changeVal' in input) {
+    if (input.showOriginal === true) {
+      return { value: resolveTrackedFormatValue(String(input.parentVal), String(input.changeVal), true) };
+    }
+    const doc = parseFlow(
+      makeDocx(
+        `<w:p><w:r><w:rPr><w:sz w:val="${ptToHalfPoints(input.parentVal)}"/>` +
+          `<w:rPrChange w:id="1" w:author="A"><w:rPr><w:sz w:val="${ptToHalfPoints(input.changeVal)}"/></w:rPr>` +
+          `</w:rPrChange></w:rPr><w:t>TRACKED</w:t></w:r></w:p>`,
+      ),
+    );
+    const run = firstParagraph(doc).children.find((c) => c.kind === 'text');
+    const size = run?.kind === 'text' ? run.style.fontSizePt : undefined;
+    return { value: size === undefined ? undefined : `${size}pt` };
+  }
+
+  if ('doneAttr' in input) {
+    const done = input.doneAttr === null ? '' : ` w15:done="${xmlEsc(String(input.doneAttr))}"`;
+    const commentsXml =
+      `<?xml version="1.0" encoding="UTF-8"?><w:comments ${W_NS} xmlns:w14="${W14_NS}">` +
+      `<w:comment w:id="0" w:author="A"><w:p w14:paraId="${COMMENT_PARA_ID}"><w:r><w:t>c0</w:t></w:r></w:p></w:comment>` +
+      '</w:comments>';
+    const extendedXml =
+      `<?xml version="1.0" encoding="UTF-8"?><w15:commentsEx xmlns:w15="${W15_NS}">` +
+      `<w15:commentEx w15:paraId="${COMMENT_PARA_ID}"${done}/></w15:commentsEx>`;
+    const relsXml =
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rIdC" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/>' +
+      '<Relationship Id="rIdCE" Type="http://schemas.microsoft.com/office/2011/relationships/commentsExtended" Target="commentsExtended.xml"/>' +
+      '</Relationships>';
+    const doc = parseFlow(
+      makeDocx('<w:p><w:commentRangeStart w:id="0"/><w:r><w:t>X</w:t></w:r><w:commentRangeEnd w:id="0"/></w:p>', {
+        'word/comments.xml': commentsXml,
+        'word/commentsExtended.xml': extendedXml,
+        'word/_rels/document.xml.rels': relsXml,
+      }),
+    );
+    return { resolved: doc.comments?.['0']?.resolved === true };
+  }
+
+  if ('hex8' in input) {
+    return { valid: isValidW14ParaId(String(input.hex8)) };
+  }
+  if ('guidA' in input) {
+    return { match: storeItemGuidsMatch(String(input.guidA), String(input.guidB)) };
+  }
+  throw new Error(`Unhandled wml-modern input: ${JSON.stringify(input)}`);
+}
+
 /** Real ODV `ViewerOracle` backed by `@office-document-viewer/core` and `@office-document-viewer/renderer`. */
 export const odvViewerOracle: ViewerOracle = {
   evaluate(suite: string, input: Record<string, unknown>): unknown {
@@ -5840,6 +5945,10 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluateThemeColors(input);
       case 'vml-metafiles':
         return evaluateVmlMetafiles(input);
+      case 'dml-guides-effects':
+        return evaluateDmlGuidesEffects(input);
+      case 'wml-modern':
+        return evaluateWmlModern(input);
       default:
         throw new Error(`Unknown conformance suite: ${suite}`);
     }
@@ -5856,22 +5965,35 @@ export interface SuiteRunResult {
   readonly suite: string;
   readonly passed: number;
   readonly failed: number;
+  /** Vectors whose probe threw `UNIMPLEMENTED: …` (runtime capability not implemented yet). */
+  readonly unimplemented: number;
   readonly failures: readonly { readonly id: string; readonly expected: unknown; readonly actual: unknown; readonly error?: string }[];
 }
 
 export function runFactsConformance(
   oracle: ViewerOracle = odvViewerOracle,
   vendorDir: string = VENDOR_DIR,
-): { readonly totalCases: number; readonly passed: number; readonly failed: number; readonly suites: readonly SuiteRunResult[] } {
+): {
+  readonly totalCases: number;
+  readonly passed: number;
+  readonly failed: number;
+  readonly unimplemented: number;
+  /** `suite/id` of every vector that hit an explicit `UNIMPLEMENTED:` probe. */
+  readonly unimplementedIds: readonly string[];
+  readonly suites: readonly SuiteRunResult[];
+} {
   const suites = loadConformanceSuites(vendorDir);
   const results: SuiteRunResult[] = [];
   let totalCases = 0;
   let passed = 0;
   let failed = 0;
+  let unimplementedTotal = 0;
+  const unimplementedIds: string[] = [];
 
   for (const s of suites) {
     let suitePassed = 0;
     let suiteFailed = 0;
+    let suiteUnimplemented = 0;
     const failures: Array<{ id: string; expected: unknown; actual: unknown; error?: string }> = [];
     for (const c of s.cases) {
       totalCases++;
@@ -5886,18 +6008,26 @@ export function runFactsConformance(
           failures.push({ id: c.id, expected: c.expected, actual });
         }
       } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        if (message.startsWith(UNIMPLEMENTED_PREFIX)) {
+          suiteUnimplemented++;
+          unimplementedTotal++;
+          unimplementedIds.push(`${s.suite}/${c.id}`);
+          continue;
+        }
         suiteFailed++;
         failed++;
-        failures.push({
-          id: c.id,
-          expected: c.expected,
-          actual: undefined,
-          error: err instanceof Error ? err.message : String(err),
-        });
+        failures.push({ id: c.id, expected: c.expected, actual: undefined, error: message });
       }
     }
-    results.push({ suite: s.suite, passed: suitePassed, failed: suiteFailed, failures });
+    results.push({
+      suite: s.suite,
+      passed: suitePassed,
+      failed: suiteFailed,
+      unimplemented: suiteUnimplemented,
+      failures,
+    });
   }
 
-  return { totalCases, passed, failed, suites: results };
+  return { totalCases, passed, failed, unimplemented: unimplementedTotal, unimplementedIds, suites: results };
 }

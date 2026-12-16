@@ -743,6 +743,15 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   color: var(--odv-text-color);
 }
 
+/* Paginated/print layout uses the document run sizes (Word / Writer), not the reflow chrome scale. */
+.odv-mode-paginated .odv-header,
+.odv-mode-page-sheet .odv-header,
+.odv-mode-paginated .odv-footer,
+.odv-mode-page-sheet .odv-footer {
+  font-size: inherit;
+  color: inherit;
+}
+
 .odv-header {
   margin-bottom: 0.4rem;
   overflow: visible;
@@ -792,8 +801,15 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   border-collapse: collapse;
   margin: 0.5rem 0;
   overflow-wrap: break-word;
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
   user-select: text;
   -webkit-user-select: text;
+}
+
+.odv-mode-paginated .odv-columns .odv-table[data-fixed-width],
+.odv-mode-page-sheet .odv-columns .odv-table[data-fixed-width] {
+  max-width: 100%;
 }
 
 .odv-table th,
@@ -1046,6 +1062,7 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   height: 0;
   border-top: 0.5pt solid currentColor;
   opacity: 1;
+  margin-top: 6pt;
   margin-bottom: 3pt;
   margin-inline-end: auto;
 }
@@ -1114,6 +1131,14 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   text-decoration: underline;
 }
 
+/* Paginated/print layout matches Word and LibreOffice: note markers are body colour, not link blue. */
+.odv-mode-paginated .odv-fnref,
+.odv-mode-page-sheet .odv-fnref,
+.odv-mode-paginated .odv-fn-marker,
+.odv-mode-page-sheet .odv-fn-marker {
+  color: inherit;
+}
+
 .odv-page-footnotes .odv-fn-body {
   display: block;
   width: 100%;
@@ -1126,6 +1151,11 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 
 .odv-fn-body > .odv-paragraph + .odv-paragraph {
   margin-top: 3pt;
+}
+
+/* §17.11: paginated inter-note gap comes from each note's w:spacing / fo:margin, not a synthetic list gap. */
+.odv-page-footnotes .odv-fn-body > .odv-paragraph + .odv-paragraph {
+  margin-top: 0;
 }
 
 .odv-fn-body .odv-table {
@@ -1799,6 +1829,12 @@ ${DYSLEXIA_RULES}
   line-height: 1.15;
 }
 
+/* ODF 1.3 §20.204 fo:line-height=normal / Writer default 115%: page layout uses the font's
+   single-spacing factor, not the viewer's reflow 1.5 reading lead. */
+.odv-root[data-format='odt'] .odv-page {
+  line-height: 1.15;
+}
+
 /* OOXML/ODF list items are paragraphs whose vertical spacing comes strictly from w:spacing / w:contextualSpacing. */
 .odv-page .odv-list,
 .odv-page .odv-list li {
@@ -1844,6 +1880,19 @@ ${DYSLEXIA_RULES}
 .odv-header > .odv-table,
 .odv-footer > .odv-table {
   margin: 0;
+}
+
+/* ECMA-376 §17.4.38 / §17.10.4 and ODF master-page content: the schema-mandated trailing empty
+   paragraph after a header/footer table is 0pt of flow height and must not paint into the body. */
+.odv-header > .odv-table + .odv-paragraph:last-child,
+.odv-footer > .odv-table + .odv-paragraph:last-child {
+  height: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  line-height: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 
 /* ECMA-376 Part 1 §17.3.1.33 / LibreOffice Writer: DOCX w:spacing/@w:before is

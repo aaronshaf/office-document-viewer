@@ -253,6 +253,24 @@ function allowedLabel(value: boolean, t: Translate): string {
   return value ? t('inspector.allowed') : t('inspector.restricted');
 }
 
+type PdfSignature = NonNullable<PdfDocumentIR['signatures']>[number];
+
+/** Translated label for the local CMS digest check; an unchecked signature (no verdict) is named as such. */
+function cryptoStatusLabel(status: PdfSignature['cryptoStatus'], t: Translate): string {
+  switch (status) {
+    case 'intact':
+      return t('inspector.cryptoStatus.intact');
+    case 'modified':
+      return t('inspector.cryptoStatus.modified');
+    case 'unverified':
+      return t('inspector.cryptoStatus.unverified');
+    case 'unsupported':
+      return t('inspector.cryptoStatus.unsupported');
+    default:
+      return t('inspector.cryptoStatus.notChecked');
+  }
+}
+
 function pdfA11ySourceLabel(source: PdfA11yInferenceSummary['source'], t: Translate): string {
   switch (source) {
     case 'struct-tree':
@@ -362,6 +380,25 @@ function PdfInspectorCards({ doc }: { readonly doc: PdfDocumentIR }) {
               </li>
             ))}
           </ul>
+          {signatures.map((signature, index) => (
+            <dl
+              key={`crypto-${signature.name ?? 'signature'}-${index}`}
+              data-testid="pdf-signature-crypto"
+              data-crypto-status={signature.cryptoStatus ?? 'unchecked'}
+              style={{ margin: '0.25rem 0 0.75rem', fontSize: '0.85em', display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '0.15rem 0.75rem' }}
+            >
+              <dt>{t('inspector.signatureSigner')}</dt>
+              <dd style={{ margin: 0 }}>
+                {signature.signerSubject ?? t('inspector.signatureSignerUnknown')}
+              </dd>
+              <dt>{t('inspector.signatureDigest')}</dt>
+              <dd style={{ margin: 0 }}>
+                {signature.digestAlgorithm ?? t('inspector.signatureDigestUnknown')}
+              </dd>
+              <dt>{t('inspector.signatureCryptoStatus')}</dt>
+              <dd style={{ margin: 0 }}>{cryptoStatusLabel(signature.cryptoStatus, t)}</dd>
+            </dl>
+          ))}
         </div>
       )}
 

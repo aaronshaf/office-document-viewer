@@ -18,7 +18,8 @@ import {
 import { App } from './App';
 import { StatusPage } from './components/StatusPage';
 
-const VIEWER_MODES = ['page-sheet', 'paginated', 'reflow'] as const;
+/** `page-sheet` (PDF Pages) and `paginated` (flow Pages) both mean Pages; `structure` is the accessibility tree view. */
+const VIEWER_MODES = ['page-sheet', 'paginated', 'reflow', 'structure'] as const;
 const LANDING_FILTER_TYPES = ['docx', 'odt', 'pdf', 'slides', 'documents'] as const;
 
 export type ViewerSearchMode = (typeof VIEWER_MODES)[number];

@@ -351,6 +351,45 @@ function isValidClipRect(
 }
 
 /** CSS `clip-path: inset(...)` margins trimming an image to the active PDF clip (ISO 32000-1 §8.5.4), relative to the image box. */
+function isHeavilyUpscaled(img: PdfImagePlacement): boolean {
+  const pw = img.pixelWidth;
+  const ph = img.pixelHeight;
+  return (
+    pw !== undefined &&
+    ph !== undefined &&
+    pw > 0 &&
+    ph > 0 &&
+    (img.widthPt / pw >= 2 || img.heightPt / ph >= 2)
+  );
+}
+
+function imageNeedsSvgRaster(img: PdfImagePlacement): boolean {
+  return img.clipText !== undefined;
+}
+
+function clipTextDefMarkup(
+  clipText: NonNullable<PdfPathOp['clipText']>,
+  fonts?: PdfDocumentIR['fonts'],
+): string {
+  const descriptor =
+    clipText.fontFamily.trim() !== ''
+      ? fonts?.find((f) => f.name === clipText.fontFamily)
+      : undefined;
+  const attrs = [
+    `x="${escapeAttr(String(clipText.xPt))}"`,
+    `y="${escapeAttr(String(clipText.yPt))}"`,
+    `font-size="${escapeAttr(pt(clipText.fontSizePt))}"`,
+    `font-family="${escapeAttr(resolvePdfFontStack(clipText.fontFamily, descriptor))}"`,
+  ];
+  if (clipText.bold === true) attrs.push('font-weight="700"');
+  if (clipText.italic === true) attrs.push('font-style="italic"');
+  const hs = finiteNumber(clipText.horizontalScale);
+  if (hs !== undefined && Math.abs(hs - 1) > 0.005) {
+    attrs.push(`transform="scale(${escapeAttr(String(round2(hs)))}, 1)"`);
+  }
+  return `<text ${attrs.join(' ')}>${escapeHtml(clipText.text)}</text>`;
+}
+
 function imageClipInsetCss(img: PdfImagePlacement): string | undefined {
   if (!isValidClipRect(img.clipRect)) {
     return undefined;
@@ -416,6 +455,7 @@ function renderSvgPaths(
   page: PdfPage,
   groupKey: string,
   zIndex?: number,
+  fonts?: PdfDocumentIR['fonts'],
 ): string {
   if (paths.length === 0) {
     return '';
@@ -430,6 +470,17 @@ function renderSvgPaths(
   const radialIdByPath = new Map<PdfPathOp, string>();
   const patternIdByPath = new Map<PdfPathOp, string>();
   for (const p of paths) {
+    if (p.clipText !== undefined) {
+      const ct = p.clipText;
+      const key = `text:${ct.text}|${ct.xPt}|${ct.yPt}|${ct.fontSizePt}|${ct.fontFamily}|${ct.bold ?? ''}|${ct.italic ?? ''}|${ct.horizontalScale ?? ''}`;
+      if (clipIdByKey.has(key)) continue;
+      const id = `odv-pct-${page.pageNumber}-${groupKey}${clipIndex}`;
+      clipIndex += 1;
+      clipIdByKey.set(key, id);
+      defsParts.push(
+        `<clipPath id="${escapeAttr(id)}" clipPathUnits="userSpaceOnUse">${clipTextDefMarkup(ct, fonts)}</clipPath>`,
+      );
+    }
     if (p.clipPathD !== undefined) {
       const d = sanitizeSvgPathD(p.clipPathD);
       if (d === undefined) continue;
@@ -478,14 +529,20 @@ function renderSvgPaths(
   const inner = paths
     .map((p) => {
       let clipId: string | undefined;
+      if (p.clipText !== undefined) {
+        const ct = p.clipText;
+        clipId = clipIdByKey.get(
+          `text:${ct.text}|${ct.xPt}|${ct.yPt}|${ct.fontSizePt}|${ct.fontFamily}|${ct.bold ?? ''}|${ct.italic ?? ''}|${ct.horizontalScale ?? ''}`,
+        );
+      }
       if (p.clipPathD !== undefined) {
         const d = sanitizeSvgPathD(p.clipPathD);
         const rule = p.clipRule ?? 'nonzero';
         if (d !== undefined) {
-          clipId = clipIdByKey.get(`path:${d}|${rule}`);
+          clipId = clipId ?? clipIdByKey.get(`path:${d}|${rule}`);
         }
       }
-      if (clipId === undefined && isValidClipRect(p.clipRect)) {
+      if (clipId === undefined && p.clipText === undefined && isValidClipRect(p.clipRect)) {
         clipId = clipIdByKey.get(`rect:${p.clipRect.join(',')}`);
       }
       const fillGradId = p.fillGradient !== undefined ? gradientIdByPath.get(p) : undefined;
@@ -503,19 +560,66 @@ function renderSvgPaths(
   return `<svg class="odv-pdf-svg" viewBox="0 0 ${page.widthPt} ${page.heightPt}" width="${pt(page.widthPt)}" height="${pt(page.heightPt)}"${zStyle} aria-hidden="true">${defs}${inner}</svg>`;
 }
 
-function renderSvgLayer(page: PdfPage, visibility: ReadonlyMap<string, boolean>): string {
+function renderSvgLayer(
+  page: PdfPage,
+  visibility: ReadonlyMap<string, boolean>,
+  fonts?: PdfDocumentIR['fonts'],
+): string {
   const paths = page.paths.filter((p) => isOcgVisible(visibility, p.ocgId));
-  return renderSvgPaths(paths, page, '');
+  return renderSvgPaths(paths, page, '', undefined, fonts);
 }
 
 function renderImageTag(
   img: PdfImagePlacement,
   assetUrls: ReadonlyMap<string, string>,
   zIndex?: number,
+  page?: PdfPage,
 ): string | undefined {
   const src = assetUrls.get(img.assetId);
   if (src === undefined) {
     return undefined;
+  }
+  const pixelated = img.interpolate !== true && isHeavilyUpscaled(img);
+  if (imageNeedsSvgRaster(img) && page !== undefined) {
+    const opacity = finiteNumber(img.opacity);
+    const blend = mixBlendCss(img.blendMode);
+    const imgAttrs = [
+      `href="${escapeAttr(src)}"`,
+      'x="0"',
+      'y="0"',
+      `width="${escapeAttr(String(img.widthPt))}"`,
+      `height="${escapeAttr(String(img.heightPt))}"`,
+      pixelated ? 'image-rendering="pixelated"' : undefined,
+      opacity !== undefined && opacity < 1 ? `opacity="${escapeAttr(String(opacity))}"` : undefined,
+    ]
+      .filter((part): part is string => part !== undefined)
+      .join(' ');
+    let defs = '';
+    let clipAttr = '';
+    if (img.clipText !== undefined) {
+      const clipId = `odv-ict-${page.pageNumber}-${img.assetId}`;
+      const ct = img.clipText;
+      const localText = {
+        ...ct,
+        xPt: ct.xPt - img.xPt,
+        yPt: ct.yPt - img.yPt,
+      };
+      defs = `<defs><clipPath id="${escapeAttr(clipId)}">${clipTextDefMarkup(localText)}</clipPath></defs>`;
+      clipAttr = ` clip-path="url(#${escapeAttr(clipId)})"`;
+    }
+    const posStyle = [
+      `left: ${pt(img.xPt)}`,
+      `top: ${pt(img.yPt)}`,
+      `width: ${pt(img.widthPt)}`,
+      `height: ${pt(img.heightPt)}`,
+      zIndex !== undefined ? `z-index: ${zIndex}` : undefined,
+      blend !== undefined ? `mix-blend-mode: ${blend}` : undefined,
+      pixelated ? 'image-rendering: pixelated' : undefined,
+    ]
+      .filter((part): part is string => part !== undefined)
+      .join('; ');
+    const irStyle = pixelated ? `<style>image{image-rendering:pixelated;image-rendering:crisp-edges;}</style>` : '';
+    return `<svg class="odv-pdf-svg odv-pdf-image" style="${escapeAttr(posStyle)}" viewBox="0 0 ${escapeAttr(String(img.widthPt))} ${escapeAttr(String(img.heightPt))}" width="${pt(img.widthPt)}" height="${pt(img.heightPt)}" aria-hidden="true">${irStyle}${defs}<image ${imgAttrs}${clipAttr}/></svg>`;
   }
   const opacity = finiteNumber(img.opacity);
   const blend = mixBlendCss(img.blendMode);
@@ -528,11 +632,12 @@ function renderImageTag(
     opacity !== undefined && opacity < 1 ? `opacity: ${opacity}` : undefined,
     blend !== undefined ? `mix-blend-mode: ${blend}` : undefined,
     clipInset,
+    pixelated ? 'image-rendering: pixelated' : undefined,
     zIndex !== undefined ? `z-index: ${zIndex}` : undefined,
   ]
     .filter((part): part is string => part !== undefined)
     .join('; ');
-  return `<img class="odv-pdf-image" src="${escapeAttr(src)}" alt="${escapeAttr(img.alt ?? '')}" style="${escapeAttr(style)}" />`;
+  return `<img class="odv-pdf-image" src="${escapeAttr(src)}" alt="${escapeAttr(img.alt ?? '')}" style="${escapeAttr(style)}"${pixelated ? ' image-rendering="pixelated"' : ''} />`;
 }
 
 function renderImagesLayer(
@@ -545,7 +650,7 @@ function renderImagesLayer(
     if (!isOcgVisible(visibility, img.ocgId)) {
       continue;
     }
-    const tag = renderImageTag(img, assetUrls);
+    const tag = renderImageTag(img, assetUrls, undefined, page);
     if (tag !== undefined) {
       parts.push(tag);
     }
@@ -561,26 +666,27 @@ function renderGraphicsLayers(
   page: PdfPage,
   assetUrls: ReadonlyMap<string, string>,
   visibility: ReadonlyMap<string, boolean>,
+  fonts?: PdfDocumentIR['fonts'],
 ): string {
   const paths = page.paths.filter((p) => isOcgVisible(visibility, p.ocgId));
   const images = page.images.filter((img) => isOcgVisible(visibility, img.ocgId) && assetUrls.has(img.assetId));
   if (paths.length === 0 || images.length === 0) {
-    return renderSvgLayer(page, visibility) + renderImagesLayer(page, assetUrls, visibility);
+    return renderSvgLayer(page, visibility, fonts) + renderImagesLayer(page, assetUrls, visibility);
   }
   let minImgZ = Infinity;
   let maxPathZ = -Infinity;
   for (const img of images) {
     const z = paintOrderOf(img);
-    if (z === undefined) return renderSvgLayer(page, visibility) + renderImagesLayer(page, assetUrls, visibility);
+    if (z === undefined) return renderSvgLayer(page, visibility, fonts) + renderImagesLayer(page, assetUrls, visibility);
     if (z < minImgZ) minImgZ = z;
   }
   for (const p of paths) {
     const z = paintOrderOf(p);
-    if (z === undefined) return renderSvgLayer(page, visibility) + renderImagesLayer(page, assetUrls, visibility);
+    if (z === undefined) return renderSvgLayer(page, visibility, fonts) + renderImagesLayer(page, assetUrls, visibility);
     if (z > maxPathZ) maxPathZ = z;
   }
   if (maxPathZ <= minImgZ) {
-    return renderSvgLayer(page, visibility) + renderImagesLayer(page, assetUrls, visibility);
+    return renderSvgLayer(page, visibility, fonts) + renderImagesLayer(page, assetUrls, visibility);
   }
   type PaintItem =
     | { readonly kind: 'path'; readonly z: number; readonly idx: number; readonly path: PdfPathOp }
@@ -595,7 +701,7 @@ function renderGraphicsLayers(
   let svgRunIdx = 0;
   const flushRun = (): void => {
     if (run.length === 0) return;
-    const html = renderSvgPaths(run, page, `r${svgRunIdx}-`, 1);
+    const html = renderSvgPaths(run, page, `r${svgRunIdx}-`, 1, fonts);
     svgRunIdx += 1;
     if (html !== '') out.push(html);
     run = [];
@@ -605,7 +711,7 @@ function renderGraphicsLayers(
       run.push(item.path);
     } else {
       flushRun();
-      const tag = renderImageTag(item.img, assetUrls, 1);
+      const tag = renderImageTag(item.img, assetUrls, 1, page);
       if (tag !== undefined) out.push(tag);
     }
   }
@@ -1374,7 +1480,7 @@ function renderFixedPage(
 ): string {
   return (
     pageSectionOpen(page, doc.pages.length, a11ySourceAttr(doc)) +
-    renderGraphicsLayers(page, assetUrls, visibility) +
+    renderGraphicsLayers(page, assetUrls, visibility, doc.fonts) +
     renderAnnotsLayer(page, doc.assets, assetUrls) +
     renderTextLayer(page, options, doc, visibility) +
     renderFormLayer(page) +

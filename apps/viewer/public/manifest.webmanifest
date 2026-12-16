@@ -1,0 +1,39 @@
+{
+  "name": "Office Document Viewer",
+  "short_name": "ODV",
+  "description": "Open and inspect Office documents in your browser. Files never leave your device.",
+  "id": "./",
+  "lang": "en",
+  "dir": "ltr",
+  "display": "standalone",
+  "start_url": "./",
+  "scope": "./",
+  "theme_color": "#ffffff",
+  "background_color": "#f9fbfd",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+        "application/vnd.oasis.opendocument.text": [".odt"],
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation": [".pptx"],
+        "application/vnd.oasis.opendocument.presentation": [".odp"],
+        "application/pdf": [".pdf"]
+      }
+    }
+  ]
+}

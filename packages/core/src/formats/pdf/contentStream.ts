@@ -6,7 +6,7 @@
 import type { AssetEntry, PdfImagePlacement, PdfPathOp, PdfTextSpan } from '../../ir/types.js';
 import { CMYK, GRAY, PATTERN, RGB, resolveColorSpace, rgbToHex, type ColorSpace } from './colors.js';
 import { fallbackFont, resolveFont, type PdfFont } from './fonts.js';
-import { extractImage } from './images.js';
+import { extractImage, readImageInterpolate } from './images.js';
 import {
   decodePdfTextString,
   indexOfBytes,
@@ -33,6 +33,7 @@ import {
 } from './specHelpers.js';
 import {
   resolveShadingDict,
+  rasterizeFunctionShadingType1,
   sampleAxialShadingType2,
   sampleRadialShadingType3,
   shadingColorSpace,
@@ -149,11 +150,14 @@ interface PatternPaint {
   readonly uncoloredCs?: ColorSpace;
 }
 
+type ClipTextState = NonNullable<PdfPathOp['clipText']>;
+
 interface GState {
   ctm: Matrix;
   clipRect?: ClipRect;
   clipPathD?: string;
   clipRule?: 'nonzero' | 'evenodd';
+  clipText?: ClipTextState;
   fillCs: ColorSpace;
   strokeCs: ColorSpace;
   fill: string;
@@ -161,6 +165,7 @@ interface GState {
   fillPattern?: PatternPaint | undefined;
   fillGradient?: PdfLinearGradient | undefined;
   fillRadialGradient?: PdfRadialGradient | undefined;
+  patternShadingType1?: { readonly shading: PdfDict; readonly paintMatrix: Matrix };
   lineWidth: number;
   cap: number;
   join: number;
@@ -277,6 +282,7 @@ export class ContentInterpreter {
   private readonly activePatterns = new Set<PdfStream>();
   /** Depth of `paintPatternTiles` recursion; tile paths must not inherit transient `clipRect`. */
   private patternTileDepth = 0;
+  private textClipBlock: ClipTextState | undefined;
   private readonly warned = new Set<string>();
   private readonly pageWidthPt: number;
   private readonly pageHeightPt: number;
@@ -400,7 +406,8 @@ export class ContentInterpreter {
   }
 
   private shadingPaintMatrix(patMat: Matrix): Matrix {
-    return multiplyMatrix(this.gs.ctm, patMat);
+    // ISO 32000-1 §8.7.4.2: Pattern `/Matrix` maps into the pattern parent's base user space.
+    return multiplyMatrix(patMat, this.patternBaseCtm);
   }
 
   private resolvePatternType2Shading(
@@ -413,7 +420,9 @@ export class ContentInterpreter {
     if (shading === undefined) return undefined;
     const patMatArr = reader.numbers(patDict.m.get('Matrix'));
     const patMat: Matrix = patMatArr.length === 6 ? (patMatArr as unknown as Matrix) : [1, 0, 0, 1, 0, 0];
-    const m = this.shadingPaintMatrix(patMat);
+    const shMatArr = reader.numbers(shading.m.get('Matrix'));
+    const shMat: Matrix = shMatArr.length === 6 ? (shMatArr as unknown as Matrix) : [1, 0, 0, 1, 0, 0];
+    const m = multiplyMatrix(this.shadingPaintMatrix(patMat), shMat);
     const mapPoint = (x: number, y: number): readonly [number, number] => [
       m[0] * x + m[2] * y + m[4],
       m[1] * x + m[3] * y + m[5],
@@ -435,6 +444,10 @@ export class ContentInterpreter {
       const radial = sampleRadialShadingType3(reader, shading, cs, mapPoint, mapRadius, useBackground);
       if (radial === undefined) return undefined;
       return { radial: radial.gradient };
+    }
+    if (st === 1) {
+      this.gs.patternShadingType1 = { shading, paintMatrix: m };
+      return {};
     }
     return undefined;
   }
@@ -465,7 +478,7 @@ export class ContentInterpreter {
             else delete this.gs.fillGradient;
             if (painted?.radial !== undefined) this.gs.fillRadialGradient = painted.radial;
             else delete this.gs.fillRadialGradient;
-            if (painted?.linear !== undefined || painted?.radial !== undefined) {
+            if (this.gs.patternShadingType1 !== undefined || painted?.linear !== undefined || painted?.radial !== undefined) {
               this.gs.fill = rgbToHex(PATTERN.toRgb([]));
               return;
             }
@@ -476,6 +489,7 @@ export class ContentInterpreter {
         delete this.gs.fillPattern;
         delete this.gs.fillGradient;
         delete this.gs.fillRadialGradient;
+        delete this.gs.patternShadingType1;
       }
       this.warnOnce('PDF_PATTERN_UNSUPPORTED', 'Pattern paint is approximated by a neutral grey', 'info');
       hex = rgbToHex(PATTERN.toRgb([]));
@@ -484,6 +498,7 @@ export class ContentInterpreter {
         delete this.gs.fillPattern;
         delete this.gs.fillGradient;
         delete this.gs.fillRadialGradient;
+        delete this.gs.patternShadingType1;
       }
       hex = rgbToHex(cs.toRgb(comps));
     }
@@ -508,11 +523,13 @@ export class ContentInterpreter {
     clipRect?: readonly [number, number, number, number];
     clipPathD?: string;
     clipRule?: 'nonzero' | 'evenodd';
+    clipText?: ClipTextState;
   } {
     const out: {
       clipRect?: readonly [number, number, number, number];
       clipPathD?: string;
       clipRule?: 'nonzero' | 'evenodd';
+      clipText?: ClipTextState;
     } = {};
     if (g.clipRect !== undefined && g.clipRect.x1 > g.clipRect.x0 + 1e-4 && g.clipRect.y1 > g.clipRect.y0 + 1e-4) {
       out.clipRect = [r3(g.clipRect.x0), r3(g.clipRect.y0), r3(g.clipRect.x1), r3(g.clipRect.y1)];
@@ -520,6 +537,10 @@ export class ContentInterpreter {
     if (g.clipPathD !== undefined && g.clipPathD !== '') {
       out.clipPathD = g.clipPathD;
       out.clipRule = g.clipRule ?? 'nonzero';
+    }
+    if (g.clipText !== undefined) {
+      out.clipText = g.clipText;
+      return out;
     }
     return out;
   }
@@ -635,8 +656,15 @@ export class ContentInterpreter {
       case 'BT':
         this.tm = [1, 0, 0, 1, 0, 0];
         this.tlm = [1, 0, 0, 1, 0, 0];
+        this.textClipBlock = undefined;
         return;
-      case 'ET': return;
+      case 'ET': {
+        if (this.textClipBlock !== undefined) {
+          this.gs.clipText = this.textClipBlock;
+          this.textClipBlock = undefined;
+        }
+        return;
+      }
       case 'Tc': gs.Tc = this.num(ops[ops.length - 1]); return;
       case 'Tw': gs.Tw = this.num(ops[ops.length - 1]); return;
       case 'Tz': gs.Th = this.num(ops[ops.length - 1]) / 100; return;
@@ -864,6 +892,14 @@ export class ContentInterpreter {
       const sampled = sampleRadialShadingType3(reader, shading, cs, mapPoint, mapRadius, useBg);
       if (sampled === undefined) return;
       fillRadialGradient = sampled.gradient;
+    } else if (st === 1) {
+      const shMatArr = reader.numbers(shading.m.get('Matrix'));
+      const shMat: Matrix = shMatArr.length === 6 ? (shMatArr as unknown as Matrix) : [1, 0, 0, 1, 0, 0];
+      const paintMatrix = multiplyMatrix(g.ctm, shMat);
+      const box: ClipRect = g.clipRect ?? { x0: 0, y0: 0, x1: this.pageWidthPt, y1: this.pageHeightPt };
+      if (box.x1 <= box.x0 + 1e-4 || box.y1 <= box.y0 + 1e-4) return;
+      this.pushFunctionShadingImage(shading, paintMatrix, [box.x0, box.y0, box.x1, box.y1], resources, g.clipPathD, g.clipRule);
+      return;
     } else {
       this.warnOnce('PDF_SHADING_UNSUPPORTED', 'Shading types other than axial (Type 2) and radial (Type 3) are not rendered', 'info');
       return;
@@ -959,6 +995,20 @@ export class ContentInterpreter {
       if (g.clipPathD !== undefined && inheritedClip.clipPathD !== undefined) {
         pathClipRect = undefined;
       }
+      if (fill && g.patternShadingType1 !== undefined && xs.length > 0 && ys.length > 0) {
+        const pathBox: ClipRect = {
+          x0: Math.min(...xs),
+          y0: Math.min(...ys),
+          x1: Math.max(...xs),
+          y1: Math.max(...ys),
+        };
+        const effBox = clip !== undefined ? intersectClipRect(clip, pathBox) : pathBox;
+        const mesh = g.patternShadingType1;
+        delete g.patternShadingType1;
+        this.pushFunctionShadingImage(mesh.shading, mesh.paintMatrix, [effBox.x0, effBox.y0, effBox.x1, effBox.y1], resources, g.clipPathD, g.clipRule, d, evenOdd ? 'evenodd' : 'nonzero');
+        if (!stroke) return;
+        effFill = false;
+      }
       if (fill && g.fillPattern !== undefined && xs.length > 0 && ys.length > 0) {
         const pathBox: ClipRect = {
           x0: Math.min(...xs),
@@ -999,6 +1049,7 @@ export class ContentInterpreter {
         ...(oc.id !== undefined ? { ocgId: oc.id } : {}),
         ...(pathClipRect !== undefined ? { clipRect: pathClipRect } : (this.patternTileDepth === 0 && inheritedClip.clipRect !== undefined ? { clipRect: inheritedClip.clipRect } : {})),
         ...(this.patternTileDepth === 0 && inheritedClip.clipPathD !== undefined ? { clipPathD: inheritedClip.clipPathD, clipRule: inheritedClip.clipRule } : {}),
+        ...(this.patternTileDepth === 0 && inheritedClip.clipText !== undefined ? { clipText: inheritedClip.clipText } : {}),
         _z: this.paintSeq++,
       };
       this.out.paths.push(op);
@@ -1323,7 +1374,37 @@ export class ContentInterpreter {
   private pushSpan(start: Matrix, text: string, adv: number, trackEm: number, spaces: SpaceStats, forceInvisible = false): void {
     const g = this.gs;
     if (g.Tr === 7) {
-      if (text.trim() !== '') this.addTextClipBounds(start, adv);
+      if (text.trim() === '') return;
+      const x = start[2] * g.Ts + start[4];
+      const y = start[3] * g.Ts + start[5];
+      const sy = Math.hypot(start[2], start[3]);
+      const sx = Math.hypot(start[0], start[1]);
+      const size = g.fontSize * sy;
+      let horizontalScale: number | undefined;
+      if (sy > 0) {
+        const hs = (sx / sy) * g.Th;
+        if (Number.isFinite(hs)) {
+          const clamped = Math.min(4, Math.max(0.25, hs));
+          if (Math.abs(clamped - 1) > 0.005) horizontalScale = Math.round(clamped * 10000) / 10000;
+        }
+      }
+      const clipEntry: ClipTextState = {
+        text,
+        xPt: Math.round(x * 1000) / 1000,
+        yPt: Math.round(y * 1000) / 1000,
+        fontSizePt: Math.round(size * 1000) / 1000,
+        fontFamily: g.font.family,
+        ...(g.font.bold ? { bold: true } : {}),
+        ...(g.font.italic ? { italic: true } : {}),
+        ...(horizontalScale !== undefined ? { horizontalScale } : {}),
+      };
+      if (this.textClipBlock === undefined) this.textClipBlock = clipEntry;
+      else {
+        this.textClipBlock = {
+          ...this.textClipBlock,
+          text: `${this.textClipBlock.text}${text}`,
+        };
+      }
       return;
     }
     if (text.trim() === '' || this.out.spans.length >= MAX_SPANS) {
@@ -1466,6 +1547,54 @@ export class ContentInterpreter {
     }
   }
 
+  private pushFunctionShadingImage(
+    shading: PdfDict,
+    paintMatrix: Matrix,
+    bbox: readonly [number, number, number, number],
+    resources: PdfDict | undefined,
+    clipPathD?: string,
+    clipRule?: 'nonzero' | 'evenodd',
+    pathD?: string,
+    pathRule: 'nonzero' | 'evenodd' = 'nonzero',
+  ): void {
+    if (this.out.images.length >= MAX_IMAGES) return;
+    const reader = this.shared.reader;
+    const cs = shadingColorSpace(reader, shading, (n) => this.resource(resources, 'ColorSpace', n));
+    const raster = rasterizeFunctionShadingType1(reader, shading, cs, paintMatrix, bbox);
+    if (raster === undefined) return;
+    const id = `pdf-shade-${Object.keys(this.shared.assets).length}`;
+    this.shared.assets[id] = {
+      id,
+      mimeType: 'image/png',
+      bytes: raster.pngBytes,
+      fileName: `${id}.png`,
+    };
+    const [bx0, by0, bx1, by1] = bbox;
+    const g = this.gs;
+    const oc = this.currentOc();
+    const inherited = this.clipAttrs(g);
+    const imgPlacement: PdfImagePlacement & { _z?: number } = {
+      assetId: id,
+      xPt: Math.round(bx0 * 1000) / 1000,
+      yPt: Math.round(by0 * 1000) / 1000,
+      widthPt: Math.round((bx1 - bx0) * 1000) / 1000,
+      heightPt: Math.round((by1 - by0) * 1000) / 1000,
+      pixelWidth: raster.width,
+      pixelHeight: raster.height,
+      interpolate: true,
+      ...(g.ca < 1 ? { opacity: g.ca } : {}),
+      ...(g.bm !== 'Normal' ? { blendMode: g.bm } : {}),
+      ...(pathD !== undefined && pathD !== '' ? { clipPathD: pathD, clipRule: pathRule } : {}),
+      ...(inherited.clipRect !== undefined ? { clipRect: inherited.clipRect } : {}),
+      ...(inherited.clipPathD !== undefined && pathD === undefined ? { clipPathD: inherited.clipPathD, clipRule: inherited.clipRule } : {}),
+      ...(inherited.clipText !== undefined ? { clipText: inherited.clipText } : {}),
+      ...(clipPathD !== undefined && pathD === undefined ? { clipPathD, clipRule: clipRule ?? 'nonzero' } : {}),
+      ...(oc.id !== undefined ? { ocgId: oc.id } : {}),
+      _z: this.paintSeq++,
+    };
+    this.out.images.push(imgPlacement);
+  }
+
   private placeImage(img: PdfStream, num: number | undefined, resources: PdfDict | undefined): void {
     if (this.out.images.length >= MAX_IMAGES) {
       this.warnOnce('PDF_IMAGE_LIMIT', 'Image count limit reached; further images ignored');
@@ -1473,7 +1602,11 @@ export class ContentInterpreter {
     }
     const id = this.assetFor(img, num, resources);
     if (id === undefined) return;
-    this.pushImagePlacement(id);
+    const reader = this.shared.reader;
+    const pxW = Math.trunc(reader.num(img.dict.m.get('Width') ?? img.dict.m.get('W')) ?? 0);
+    const pxH = Math.trunc(reader.num(img.dict.m.get('Height') ?? img.dict.m.get('H')) ?? 0);
+    const interpolate = readImageInterpolate(reader, img.dict);
+    this.pushImagePlacement(id, { pixelWidth: pxW, pixelHeight: pxH, interpolate });
   }
 
   private assetFor(img: PdfStream, num: number | undefined, resources: PdfDict | undefined): string | undefined {
@@ -1496,7 +1629,14 @@ export class ContentInterpreter {
     return id;
   }
 
-  private pushImagePlacement(assetId: string): void {
+  private pushImagePlacement(
+    assetId: string,
+    meta: { readonly pixelWidth: number; readonly pixelHeight: number; readonly interpolate: boolean } = {
+      pixelWidth: 0,
+      pixelHeight: 0,
+      interpolate: false,
+    },
+  ): void {
     const corners = [this.pt(0, 0), this.pt(1, 0), this.pt(0, 1), this.pt(1, 1)];
     const xs = corners.map((c) => c[0]);
     const ys = corners.map((c) => c[1]);
@@ -1522,15 +1662,21 @@ export class ContentInterpreter {
       imageClipRect = [r3(clip.x0), r3(clip.y0), r3(clip.x1), r3(clip.y1)];
     }
     const oc = this.currentOc();
+    const inherited = this.clipAttrs(g);
     const imgPlacement: PdfImagePlacement & { _z?: number } = {
       assetId,
       xPt: Math.round(x * 1000) / 1000,
       yPt: Math.round(y * 1000) / 1000,
       widthPt: Math.round((x1 - x) * 1000) / 1000,
       heightPt: Math.round((y1 - y) * 1000) / 1000,
+      ...(meta.pixelWidth > 0 ? { pixelWidth: meta.pixelWidth } : {}),
+      ...(meta.pixelHeight > 0 ? { pixelHeight: meta.pixelHeight } : {}),
+      ...(meta.interpolate ? { interpolate: true } : {}),
       ...(g.ca < 1 ? { opacity: g.ca } : {}),
       ...(g.bm !== 'Normal' ? { blendMode: g.bm } : {}),
       ...(imageClipRect !== undefined ? { clipRect: imageClipRect } : {}),
+      ...(inherited.clipPathD !== undefined ? { clipPathD: inherited.clipPathD, clipRule: inherited.clipRule } : {}),
+      ...(inherited.clipText !== undefined ? { clipText: inherited.clipText } : {}),
       ...(oc.id !== undefined ? { ocgId: oc.id } : {}),
       _z: this.paintSeq++,
     };
@@ -1579,7 +1725,12 @@ export class ContentInterpreter {
     if (this.out.images.length >= MAX_IMAGES) return;
     const stream: PdfStream = { t: 'stream', dict: dictObj, raw: data };
     const id = this.assetFor(stream, undefined, resources);
-    if (id !== undefined) this.pushImagePlacement(id);
+    if (id === undefined) return;
+    const reader = this.shared.reader;
+    const pxW = Math.trunc(reader.num(dictObj.m.get('Width') ?? dictObj.m.get('W')) ?? 0);
+    const pxH = Math.trunc(reader.num(dictObj.m.get('Height') ?? dictObj.m.get('H')) ?? 0);
+    const interpolate = readImageInterpolate(reader, dictObj);
+    this.pushImagePlacement(id, { pixelWidth: pxW, pixelHeight: pxH, interpolate });
   }
 }
 

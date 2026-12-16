@@ -2,6 +2,8 @@ import type {
   BlockNode,
   DocumentSection,
   FlowDocumentIR,
+  ImageNode,
+  InlineNode,
   PageSetup,
   ParagraphBlock,
   TextboxFrameStyle,
@@ -29,6 +31,156 @@ import {
 } from './inlines.js';
 import { paragraphStyleCss, runStyleCss, sectionColumnsStyle, sectionPageBoxStyle } from './styles.js';
 import { renderTable } from './tables.js';
+
+/** Keep a caption with its table/figure across CSS multi-column and page breaks. */
+const KEEP_TOGETHER_CSS =
+  'break-inside: avoid; -webkit-column-break-inside: avoid; page-break-inside: avoid; break-after: avoid; -webkit-column-break-after: avoid';
+
+function isCaptionLabelParagraph(p: ParagraphBlock): boolean {
+  const t = extractPlainText(p.children).replace(/\s+/g, ' ').trim();
+  return /^(TABLE|Table|FIG\.|Fig\.|FIGURE|Figure)(?:\s|[.:]|$)/.test(t);
+}
+
+function paragraphHasFigureImage(p: ParagraphBlock): boolean {
+  return p.children.some((c) => {
+    if (c.kind === 'image') return true;
+    if (c.kind === 'hyperlink') return c.children.some((child) => child.kind === 'image');
+    return false;
+  });
+}
+
+function isCaptionClusterSpacer(p: ParagraphBlock): boolean {
+  if (p.headingLevel !== undefined || p.list !== undefined) return false;
+  if (p.pagination.pageBreakBefore === true) return false;
+  if (paragraphHasFigureImage(p)) return false;
+  const t = extractPlainText(p.children).replace(/\s+/g, ' ').trim();
+  if (t.length === 0) return true;
+  return p.style.alignment === 'center' && t.length <= 160;
+}
+
+function paragraphHasLargeFigure(p: ParagraphBlock): boolean {
+  const visit = (nodes: readonly InlineNode[]): boolean => {
+    for (const n of nodes) {
+      if (n.kind === 'image' && ((n.heightPt ?? 0) >= 36 || (n.widthPt ?? 0) >= 72)) return true;
+      if (n.kind === 'hyperlink' && visit(n.children)) return true;
+    }
+    return false;
+  };
+  return visit(p.children);
+}
+
+/**
+ * Inclusive end index of a caption→table/figure cluster or keepNext→table pair, else `undefined`.
+ */
+function keepTogetherClusterEnd(blocks: readonly BlockNode[], start: number): number | undefined {
+  const first = blocks[start];
+  if (first === undefined || first.kind !== 'paragraph') return undefined;
+
+  if (first.pagination.keepNext === true) {
+    let j = start + 1;
+    while (j < blocks.length) {
+      const n = blocks[j];
+      if (n === undefined) break;
+      if (n.kind === 'paragraph' && isCaptionClusterSpacer(n) && extractPlainText(n.children).trim() === '') {
+        j += 1;
+        continue;
+      }
+      if (n.kind === 'table') return j;
+      break;
+    }
+    return undefined;
+  }
+
+  if (!isCaptionLabelParagraph(first)) return undefined;
+  let j = start + 1;
+  while (j < blocks.length && j - start <= 8) {
+    const n = blocks[j];
+    if (n === undefined) break;
+    if (n.kind === 'table' || (n.kind === 'paragraph' && paragraphHasFigureImage(n))) return j;
+    if (n.kind === 'paragraph' && isCaptionClusterSpacer(n)) {
+      j += 1;
+      continue;
+    }
+    break;
+  }
+  return undefined;
+}
+
+function wrapPolygonPoints(raw: unknown): Array<{ readonly x: number; readonly y: number }> | undefined {
+  if (!Array.isArray(raw) || raw.length < 3) return undefined;
+  const points: Array<{ readonly x: number; readonly y: number }> = [];
+  for (const p of raw) {
+    if (Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])) {
+      points.push({ x: p[0] as number, y: p[1] as number });
+      continue;
+    }
+    if (p !== null && typeof p === 'object' && Number.isFinite((p as { x?: unknown }).x) && Number.isFinite((p as { y?: unknown }).y)) {
+      points.push({ x: (p as { x: number }).x, y: (p as { y: number }).y });
+      continue;
+    }
+    return undefined;
+  }
+  return points;
+}
+
+/** CSS `shape-outside: polygon(...)` from IR `wp:wrapPolygon` (tuples 0..1 or `{x,y}`). */
+function floatWrapPolygonCss(layout: ImageNode['layout']): { shapeOutside: string; shapeMargin?: string } | undefined {
+  if (layout === undefined || (layout.wrap !== 'tight' && layout.wrap !== 'through')) return undefined;
+  const points = wrapPolygonPoints(layout.wrapPolygon);
+  if (points === undefined) return undefined;
+  const scale = points.every((pt0) => pt0.x <= 1 && pt0.y <= 1) ? 100 : 1;
+  const poly = points
+    .map((pt0) => `${Math.round(pt0.x * scale * 100) / 100}% ${Math.round(pt0.y * scale * 100) / 100}%`)
+    .join(', ');
+  const dist = layout.wrapDistancePt;
+  return {
+    shapeOutside: `polygon(${poly})`,
+    ...(typeof dist === 'number' && dist > 0 ? { shapeMargin: pt(dist) } : {}),
+  };
+}
+
+function collectWrapPolygonLayouts(nodes: readonly InlineNode[]): Array<{ shapeOutside: string; shapeMargin?: string }> {
+  const out: Array<{ shapeOutside: string; shapeMargin?: string }> = [];
+  const walk = (list: readonly InlineNode[]): void => {
+    for (const n of list) {
+      if (n.kind === 'image') {
+        const css = floatWrapPolygonCss(n.layout);
+        if (css !== undefined) out.push(css);
+      } else if (n.kind === 'hyperlink') {
+        walk(n.children);
+      }
+    }
+  };
+  walk(nodes);
+  return out;
+}
+
+function injectShapeOutside(html: string, shapeOutside: string, shapeMargin?: string): string {
+  if (html.includes('shape-outside: polygon')) return html;
+  const extra = `shape-outside: ${shapeOutside}${shapeMargin !== undefined ? `; shape-margin: ${shapeMargin}` : ''}`;
+  return html.replace(
+    /(<(?:img|span)\b[^>]*\bclass="[^"]*odv-image[^"]*"[^>]*?)(\/?>)/,
+    (full, start: string, end: string) => {
+      const styleMatch = /style="([^"]*)"/.exec(start);
+      if (styleMatch !== null) {
+        const current = styleMatch[1] ?? '';
+        const sep = current.length === 0 || /;\s*$/.test(current) ? (current.length === 0 ? '' : ' ') : '; ';
+        return `${start.replace(/style="([^"]*)"/, `style="${current}${sep}${extra}"`)}${end}`;
+      }
+      return `${start} style="${extra}"${end}`;
+    },
+  );
+}
+
+function applyWrapPolygonCss(html: string, paragraph: ParagraphBlock): string {
+  const polygons = collectWrapPolygonLayouts(paragraph.children);
+  if (polygons.length === 0) return html;
+  let out = html;
+  for (const poly of polygons) {
+    out = injectShapeOutside(out, poly.shapeOutside, poly.shapeMargin);
+  }
+  return out;
+}
 
 function isDropCapFrameParagraph(block: BlockNode): block is ParagraphBlock {
   if (block.kind !== 'paragraph') {
@@ -186,11 +338,17 @@ function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
       marker !== undefined && marker.length > 0
         ? `<span class="odv-heading-marker" aria-hidden="true"${cssDeclAttr(headingMarkerCss)}>${escapeHtml(marker)} </span>`
         : '';
-    return `<h${level} id="${escapeAttr(id)}" class="${fullClassName}${layout.classSuffix}"${lineDataAttr}${layout.dataAttrs}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(withParagraphBorderOutset(layout.css, p)))}>${markerHtml}${body}</h${level}>`;
+    return applyWrapPolygonCss(
+      `<h${level} id="${escapeAttr(id)}" class="${fullClassName}${layout.classSuffix}"${lineDataAttr}${layout.dataAttrs}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(withParagraphBorderOutset(layout.css, p)))}>${markerHtml}${body}</h${level}>`,
+      p,
+    );
   }
 
   const layout = paragraphStyleCss(paragraphStyle, p.pagination, ctx, styleSource);
-  return `<p class="${fullClassName}${layout.classSuffix}"${lineDataAttr}${layout.dataAttrs}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(withParagraphBorderOutset(layout.css, p)))}>${body}</p>`;
+  return applyWrapPolygonCss(
+    `<p class="${fullClassName}${layout.classSuffix}"${lineDataAttr}${layout.dataAttrs}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(withParagraphBorderOutset(layout.css, p)))}>${body}</p>`,
+    p,
+  );
 }
 function renderBlock(block: BlockNode, ctx: RenderContext): string {
   switch (block.kind) {
@@ -325,6 +483,24 @@ function renderBlocks(blocks: readonly BlockNode[], ctx: RenderContext): string 
         i += 2;
         continue;
       }
+    }
+    // §17.3.1.14 keepNext / caption labels: glue TABLE I (and similar) to the following
+    // table or figure so CSS columns cannot strand the caption at the bottom of column 1.
+    const clusterEnd = keepTogetherClusterEnd(blocks, i);
+    if (clusterEnd !== undefined && clusterEnd > i) {
+      const inner: string[] = [];
+      for (let k = i; k <= clusterEnd; k++) {
+        const piece = blocks[k];
+        if (piece !== undefined) inner.push(renderBlock(piece, ctx));
+      }
+      parts.push(`<div class="odv-caption-group"${cssDeclAttr(KEEP_TOGETHER_CSS)}>${inner.join('')}</div>`);
+      i = clusterEnd + 1;
+      continue;
+    }
+    if (block.kind === 'paragraph' && paragraphHasLargeFigure(block)) {
+      parts.push(`<div class="odv-figure-group"${cssDeclAttr(KEEP_TOGETHER_CSS)}>${renderParagraph(block, ctx)}</div>`);
+      i += 1;
+      continue;
     }
     parts.push(renderBlock(block, ctx));
     i += 1;
@@ -539,7 +715,7 @@ function isChartOnlyListParagraph(p: ParagraphBlock): boolean {
 const CHART_ONLY_ROW_CSS = 'flex-wrap: wrap; align-items: flex-start';
 
 function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
-  const liBody = renderParagraphInlines(node.paragraph, ctx);
+  const liBody = applyWrapPolygonCss(renderParagraphInlines(node.paragraph, ctx), node.paragraph);
   const markerText = node.paragraph.list?.markerText;
   const children = renderListContainer(node.children, ctx);
   const className = paragraphClassAttr(node.paragraph);

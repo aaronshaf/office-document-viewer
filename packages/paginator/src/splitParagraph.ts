@@ -195,6 +195,15 @@ export function paragraphPlainText(paragraph: ParagraphBlock): string {
   return plainTextOf(paragraph.children);
 }
 
+/**
+ * Table / figure labels (`TABLE I`, `Fig. 1.`) that Word keeps with the following
+ * table or figure even when `w:keepNext` is absent from the caption paragraph.
+ */
+export function isCaptionLabelParagraph(paragraph: ParagraphBlock): boolean {
+  const t = plainTextOf(paragraph.children).replace(/\s+/g, ' ').trim();
+  return /^(TABLE|Table|FIG\.|Fig\.|FIGURE|Figure)(?:\s|[.:]|$)/.test(t);
+}
+
 function fragmentPair(
   paragraph: ParagraphBlock,
   leftChildren: readonly InlineNode[],

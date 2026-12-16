@@ -320,6 +320,80 @@ const TA_CENTER = 6;
 const TA_BOTTOM = 8;
 const TA_BASELINE = 24;
 
+const MAX_DC_STACK = 64;
+const MWT_IDENTITY = 1;
+const MWT_LEFTMULTIPLY = 2;
+const MWT_RIGHTMULTIPLY = 3;
+const MM_ISOTROPIC = 7;
+const MM_ANISOTROPIC = 8;
+
+interface SavedDc {
+  readonly pen: Pen;
+  readonly brush: Brush;
+  readonly font: Font;
+  readonly textColor: string;
+  readonly bkColor: string;
+  readonly bkOpaque: boolean;
+  readonly textAlign: number;
+  readonly fillRule: 'nonzero' | 'evenodd';
+  readonly worldM11: number;
+  readonly worldM12: number;
+  readonly worldM21: number;
+  readonly worldM22: number;
+  readonly worldDx: number;
+  readonly worldDy: number;
+  readonly mapMode: number;
+  readonly windowOrgX: number;
+  readonly windowOrgY: number;
+  readonly windowExtX: number;
+  readonly windowExtY: number;
+  readonly windowOrgSet: boolean;
+  readonly windowExtSet: boolean;
+  readonly viewportOrgX: number;
+  readonly viewportOrgY: number;
+  readonly viewportExtX: number;
+  readonly viewportExtY: number;
+  readonly viewportOrgSet: boolean;
+  readonly viewportExtSet: boolean;
+  readonly clipInner: string | undefined;
+  readonly clipEvenOdd: boolean;
+}
+
+function mulAffine(
+  m11: number,
+  m12: number,
+  m21: number,
+  m22: number,
+  dx: number,
+  dy: number,
+  n11: number,
+  n12: number,
+  n21: number,
+  n22: number,
+  ndx: number,
+  ndy: number,
+  left: boolean,
+): readonly [number, number, number, number, number, number] {
+  if (left) {
+    return [
+      n11 * m11 + n12 * m21,
+      n11 * m12 + n12 * m22,
+      n21 * m11 + n22 * m21,
+      n21 * m12 + n22 * m22,
+      n11 * dx + n12 * dy + ndx,
+      n21 * dx + n22 * dy + ndy,
+    ];
+  }
+  return [
+    m11 * n11 + m21 * n12,
+    m11 * n21 + m21 * n22,
+    m12 * n11 + m22 * n12,
+    m12 * n21 + m22 * n22,
+    m11 * ndx + m21 * ndy + dx,
+    m12 * ndx + m22 * ndy + dy,
+  ];
+}
+
 class Canvas {
   readonly parts: string[] = [];
   private bytes = 0;
@@ -349,11 +423,215 @@ class Canvas {
   windowOrgSet = false;
   windowExtSet = false;
 
+  viewportOrgX = 0;
+  viewportOrgY = 0;
+  viewportExtX = 0;
+  viewportExtY = 0;
+  viewportOrgSet = false;
+  viewportExtSet = false;
+
+  mapMode = 1;
+
+  worldM11 = 1;
+  worldM12 = 0;
+  worldM21 = 0;
+  worldM22 = 1;
+  worldDx = 0;
+  worldDy = 0;
+
+  private dcStack: SavedDc[] = [];
+
+  readonly clipDefs: string[] = [];
+  private clipSeq = 0;
+  private clipInner: string | undefined;
+  private clipEvenOdd = false;
+  activeClipUrl = '';
+
+  inClipPathBracket = false;
+  private clipBracketD = '';
+
   // Coalesced MoveTo/LineTo path.
   private pathD = '';
   private pathEndX = NaN;
   private pathEndY = NaN;
   private pathPen: Pen = DEFAULT_PEN;
+
+  logicalToDevice(x: number, y: number): [number, number] {
+    let px = this.worldM11 * x + this.worldM21 * y + this.worldDx;
+    let py = this.worldM12 * x + this.worldM22 * y + this.worldDy;
+    if ((this.mapMode === MM_ISOTROPIC || this.mapMode === MM_ANISOTROPIC) && this.windowExtSet && this.viewportExtSet) {
+      const wex = this.windowExtX === 0 ? 1 : this.windowExtX;
+      const wey = this.windowExtY === 0 ? 1 : this.windowExtY;
+      let sx = this.viewportExtX / wex;
+      let sy = this.viewportExtY / wey;
+      if (this.mapMode === MM_ISOTROPIC) {
+        const s = Math.min(Math.abs(sx), Math.abs(sy));
+        sx = (sx < 0 ? -1 : 1) * s;
+        sy = (sy < 0 ? -1 : 1) * s;
+      }
+      const wox = this.windowOrgSet ? this.windowOrgX : 0;
+      const woy = this.windowOrgSet ? this.windowOrgY : 0;
+      const vox = this.viewportOrgSet ? this.viewportOrgX : 0;
+      const voy = this.viewportOrgSet ? this.viewportOrgY : 0;
+      px = (px - wox) * sx + vox;
+      py = (py - woy) * sy + voy;
+    }
+    return [px, py];
+  }
+
+  private rebindClip(): void {
+    if (this.clipInner === undefined || this.clipInner === '') {
+      this.activeClipUrl = '';
+      return;
+    }
+    this.clipSeq++;
+    const id = `ec${this.clipSeq}`;
+    const rule = this.clipEvenOdd ? ' clip-rule="evenodd"' : '';
+    this.clipDefs.push(`<clipPath id="${id}"><path d="${this.clipInner}"${rule}/></clipPath>`);
+    this.activeClipUrl = ` clip-path="url(#${id})"`;
+  }
+
+  snapshotDc(): SavedDc {
+    return {
+      pen: this.pen,
+      brush: this.brush,
+      font: this.font,
+      textColor: this.textColor,
+      bkColor: this.bkColor,
+      bkOpaque: this.bkOpaque,
+      textAlign: this.textAlign,
+      fillRule: this.fillRule,
+      worldM11: this.worldM11,
+      worldM12: this.worldM12,
+      worldM21: this.worldM21,
+      worldM22: this.worldM22,
+      worldDx: this.worldDx,
+      worldDy: this.worldDy,
+      mapMode: this.mapMode,
+      windowOrgX: this.windowOrgX,
+      windowOrgY: this.windowOrgY,
+      windowExtX: this.windowExtX,
+      windowExtY: this.windowExtY,
+      windowOrgSet: this.windowOrgSet,
+      windowExtSet: this.windowExtSet,
+      viewportOrgX: this.viewportOrgX,
+      viewportOrgY: this.viewportOrgY,
+      viewportExtX: this.viewportExtX,
+      viewportExtY: this.viewportExtY,
+      viewportOrgSet: this.viewportOrgSet,
+      viewportExtSet: this.viewportExtSet,
+      clipInner: this.clipInner,
+      clipEvenOdd: this.clipEvenOdd,
+    };
+  }
+
+  restoreDc(s: SavedDc): void {
+    this.flushPath();
+    this.pen = s.pen;
+    this.brush = s.brush;
+    this.font = s.font;
+    this.textColor = s.textColor;
+    this.bkColor = s.bkColor;
+    this.bkOpaque = s.bkOpaque;
+    this.textAlign = s.textAlign;
+    this.fillRule = s.fillRule;
+    this.worldM11 = s.worldM11;
+    this.worldM12 = s.worldM12;
+    this.worldM21 = s.worldM21;
+    this.worldM22 = s.worldM22;
+    this.worldDx = s.worldDx;
+    this.worldDy = s.worldDy;
+    this.mapMode = s.mapMode;
+    this.windowOrgX = s.windowOrgX;
+    this.windowOrgY = s.windowOrgY;
+    this.windowExtX = s.windowExtX;
+    this.windowExtY = s.windowExtY;
+    this.windowOrgSet = s.windowOrgSet;
+    this.windowExtSet = s.windowExtSet;
+    this.viewportOrgX = s.viewportOrgX;
+    this.viewportOrgY = s.viewportOrgY;
+    this.viewportExtX = s.viewportExtX;
+    this.viewportExtY = s.viewportExtY;
+    this.viewportOrgSet = s.viewportOrgSet;
+    this.viewportExtSet = s.viewportExtSet;
+    this.clipInner = s.clipInner;
+    this.clipEvenOdd = s.clipEvenOdd;
+    this.rebindClip();
+  }
+
+  saveDc(): void {
+    if (this.dcStack.length >= MAX_DC_STACK) return;
+    this.dcStack.push(this.snapshotDc());
+  }
+
+  restoreDcRelative(iRelative: number): void {
+    if (this.dcStack.length === 0 || iRelative === 0) return;
+    const idx = iRelative < 0 ? this.dcStack.length + iRelative : iRelative - 1;
+    if (idx < 0 || idx >= this.dcStack.length) return;
+    const s = this.dcStack[idx]!;
+    this.dcStack.length = idx;
+    this.restoreDc(s);
+  }
+
+  intersectClipRect(l: number, t: number, r: number, b: number): void {
+    const [x1, y1] = this.logicalToDevice(l, t);
+    const [x2, y2] = this.logicalToDevice(r, b);
+    const box = normBox(x1, y1, x2, y2);
+    const rect = `M${n(box.x)} ${n(box.y)}h${n(box.w)}v${n(box.h)}h${n(-box.w)}Z`;
+    if (this.clipInner === undefined) this.clipInner = rect;
+    else {
+      this.clipInner = `${this.clipInner} ${rect}`;
+      this.clipEvenOdd = true;
+    }
+    this.rebindClip();
+  }
+
+  excludeClipRect(l: number, t: number, r: number, b: number): void {
+    const [x1, y1] = this.logicalToDevice(l, t);
+    const [x2, y2] = this.logicalToDevice(r, b);
+    const box = normBox(x1, y1, x2, y2);
+    const mega = 1e7;
+    const hole = `M${n(box.x)} ${n(box.y)}h${n(box.w)}v${n(box.h)}h${n(-box.w)}Z`;
+    const frame = `M${n(-mega)} ${n(-mega)}h${n(2 * mega)}v${n(2 * mega)}h${n(-2 * mega)}Z`;
+    this.clipInner = this.clipInner === undefined ? `${frame} ${hole}` : `${this.clipInner} ${hole}`;
+    this.clipEvenOdd = true;
+    this.rebindClip();
+  }
+
+  appendClipPolygon(points: ReadonlyArray<readonly [number, number]>): void {
+    if (points.length < 2) return;
+    const mapped = points.map(([x, y]) => this.logicalToDevice(x, y));
+    const seg = `M${mapped.map(([x, y]) => `${n(x)} ${n(y)}`).join(' L')} Z`;
+    this.clipBracketD = this.clipBracketD === '' ? seg : `${this.clipBracketD} ${seg}`;
+  }
+
+  beginClipPathBracket(): void {
+    this.flushPath();
+    this.inClipPathBracket = true;
+    this.clipBracketD = '';
+  }
+
+  endClipPathBracket(): void {
+    this.inClipPathBracket = false;
+  }
+
+  selectClipPathFromBracket(): void {
+    const d = this.clipBracketD.trim();
+    this.clipBracketD = '';
+    if (d === '') return;
+    if (this.clipInner === undefined) this.clipInner = d;
+    else {
+      this.clipInner = `${this.clipInner} ${d}`;
+      this.clipEvenOdd = true;
+    }
+    this.rebindClip();
+  }
+
+  resetClipRegion(): void {
+    this.clipInner = undefined;
+    this.clipEvenOdd = false;
+    this.activeClipUrl = '';
+  }
 
   track(x: number, y: number): void {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
@@ -380,17 +658,26 @@ class Canvas {
   }
 
   lineTo(x: number, y: number): void {
+    const [dx1, dy1] = this.logicalToDevice(this.curX, this.curY);
+    const [dx2, dy2] = this.logicalToDevice(x, y);
+    if (this.inClipPathBracket) {
+      if (this.clipBracketD === '') this.clipBracketD = `M${n(dx1)} ${n(dy1)}`;
+      this.clipBracketD += ` L${n(dx2)} ${n(dy2)}`;
+      this.curX = x;
+      this.curY = y;
+      return;
+    }
     const pen = this.pen;
     if (this.pathD !== '' && pen !== this.pathPen) this.flushPath();
     if (this.pathD === '' || this.pathEndX !== this.curX || this.pathEndY !== this.curY) {
-      this.pathD += `${this.pathD === '' ? '' : ' '}M${n(this.curX)} ${n(this.curY)}`;
+      this.pathD += `${this.pathD === '' ? '' : ' '}M${n(dx1)} ${n(dy1)}`;
     }
-    this.pathD += ` L${n(x)} ${n(y)}`;
+    this.pathD += ` L${n(dx2)} ${n(dy2)}`;
     this.pathPen = pen;
     this.pathEndX = x;
     this.pathEndY = y;
-    this.track(this.curX, this.curY);
-    this.track(x, y);
+    this.track(dx1, dy1);
+    this.track(dx2, dy2);
     this.curX = x;
     this.curY = y;
   }
@@ -403,7 +690,7 @@ class Canvas {
     this.pathEndX = NaN;
     this.pathEndY = NaN;
     if (pen.style === 5) return;
-    this.pushRaw(`<path d="${d}" fill="none"${strokeAttrs(pen)}/>`);
+    this.pushRaw(`<path d="${d}" fill="none"${strokeAttrs(pen)}${this.activeClipUrl}/>`);
   }
 
   fillAttrs(fillable: boolean): string {
@@ -447,66 +734,77 @@ function strokeAttrs(pen: Pen): string {
 function pointsAttr(points: ReadonlyArray<readonly [number, number]>, canvas: Canvas): string {
   const out: string[] = [];
   for (const [x, y] of points) {
-    out.push(`${n(x)},${n(y)}`);
-    canvas.track(x, y);
+    const [dx, dy] = canvas.logicalToDevice(x, y);
+    out.push(`${n(dx)},${n(dy)}`);
+    canvas.track(dx, dy);
   }
   return out.join(' ');
 }
 
 function emitPolyline(canvas: Canvas, points: ReadonlyArray<readonly [number, number]>): void {
   if (points.length < 2 || canvas.pen.style === 5) return;
-  canvas.push(`<polyline points="${pointsAttr(points, canvas)}"${canvas.shapeAttrs(false)}/>`);
+  canvas.push(`<polyline points="${pointsAttr(points, canvas)}"${canvas.shapeAttrs(false)}${canvas.activeClipUrl}/>`);
 }
 
 function emitPolygon(canvas: Canvas, points: ReadonlyArray<readonly [number, number]>): void {
   if (points.length < 2) return;
-  canvas.push(`<polygon points="${pointsAttr(points, canvas)}" fill-rule="${canvas.fillRule}"${canvas.shapeAttrs(true)}/>`);
+  canvas.push(`<polygon points="${pointsAttr(points, canvas)}" fill-rule="${canvas.fillRule}"${canvas.shapeAttrs(true)}${canvas.activeClipUrl}/>`);
 }
 
 function emitPolyPolygon(canvas: Canvas, polygons: ReadonlyArray<ReadonlyArray<readonly [number, number]>>): void {
   const subpaths: string[] = [];
   for (const poly of polygons) {
     if (poly.length < 2) continue;
-    subpaths.push(`M${poly.map(([x, y]) => `${n(x)} ${n(y)}`).join(' L')} Z`);
-    for (const [x, y] of poly) canvas.track(x, y);
+    subpaths.push(`M${poly.map(([x, y]) => { const [dx, dy] = canvas.logicalToDevice(x, y); return `${n(dx)} ${n(dy)}`; }).join(' L')} Z`);
+    for (const [x, y] of poly) {
+      const [dx, dy] = canvas.logicalToDevice(x, y);
+      canvas.track(dx, dy);
+    }
   }
   if (subpaths.length === 0) return;
-  canvas.push(`<path d="${subpaths.join(' ')}" fill-rule="${canvas.fillRule}"${canvas.shapeAttrs(true)}/>`);
+  canvas.push(`<path d="${subpaths.join(' ')}" fill-rule="${canvas.fillRule}"${canvas.shapeAttrs(true)}${canvas.activeClipUrl}/>`);
 }
 
 function emitBezier(canvas: Canvas, points: ReadonlyArray<readonly [number, number]>): void {
   if (points.length < 4 || canvas.pen.style === 5) return;
-  let d = `M${n(points[0]![0])} ${n(points[0]![1])}`;
-  canvas.track(points[0]![0], points[0]![1]);
+  const [x0, y0] = canvas.logicalToDevice(points[0]![0], points[0]![1]);
+  let d = `M${n(x0)} ${n(y0)}`;
+  canvas.track(x0, y0);
   for (let i = 1; i + 2 < points.length; i += 3) {
-    const [a, b, c] = [points[i]!, points[i + 1]!, points[i + 2]!];
-    d += ` C${n(a[0])} ${n(a[1])} ${n(b[0])} ${n(b[1])} ${n(c[0])} ${n(c[1])}`;
-    canvas.track(a[0], a[1]);
-    canvas.track(b[0], b[1]);
-    canvas.track(c[0], c[1]);
+    const [ax, ay] = canvas.logicalToDevice(points[i]![0], points[i]![1]);
+    const [bx, by] = canvas.logicalToDevice(points[i + 1]![0], points[i + 1]![1]);
+    const [cx, cy] = canvas.logicalToDevice(points[i + 2]![0], points[i + 2]![1]);
+    d += ` C${n(ax)} ${n(ay)} ${n(bx)} ${n(by)} ${n(cx)} ${n(cy)}`;
+    canvas.track(ax, ay);
+    canvas.track(bx, by);
+    canvas.track(cx, cy);
   }
-  canvas.push(`<path d="${d}"${canvas.shapeAttrs(false)}/>`);
+  canvas.push(`<path d="${d}"${canvas.shapeAttrs(false)}${canvas.activeClipUrl}/>`);
 }
 
 function emitRect(canvas: Canvas, l: number, t: number, r: number, b: number, rx = 0, ry = 0): void {
-  const x = Math.min(l, r);
-  const y = Math.min(t, b);
-  const w = Math.abs(r - l);
-  const h = Math.abs(b - t);
+  const [x1, y1] = canvas.logicalToDevice(l, t);
+  const [x2, y2] = canvas.logicalToDevice(r, b);
+  const x = Math.min(x1, x2);
+  const y = Math.min(y1, y2);
+  const w = Math.abs(x2 - x1);
+  const h = Math.abs(y2 - y1);
   canvas.track(x, y);
   canvas.track(x + w, y + h);
   const round = rx > 0 && ry > 0 ? ` rx="${n(Math.min(rx, w / 2))}" ry="${n(Math.min(ry, h / 2))}"` : '';
-  canvas.push(`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}"${round}${canvas.shapeAttrs(true)}/>`);
+  canvas.push(`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}"${round}${canvas.shapeAttrs(true)}${canvas.activeClipUrl}/>`);
 }
 
 function emitEllipse(canvas: Canvas, l: number, t: number, r: number, b: number): void {
-  const cx = (l + r) / 2;
-  const cy = (t + b) / 2;
-  const rx = Math.abs(r - l) / 2;
-  const ry = Math.abs(b - t) / 2;
+  const [x1, y1] = canvas.logicalToDevice(l, t);
+  const [x2, y2] = canvas.logicalToDevice(r, b);
+  const cx = (x1 + x2) / 2;
+  const cy = (y1 + y2) / 2;
+  const rx = Math.abs(x2 - x1) / 2;
+  const ry = Math.abs(y2 - y1) / 2;
   canvas.track(cx - rx, cy - ry);
   canvas.track(cx + rx, cy + ry);
-  canvas.push(`<ellipse cx="${n(cx)}" cy="${n(cy)}" rx="${n(rx)}" ry="${n(ry)}"${canvas.shapeAttrs(true)}/>`);
+  canvas.push(`<ellipse cx="${n(cx)}" cy="${n(cy)}" rx="${n(rx)}" ry="${n(ry)}"${canvas.shapeAttrs(true)}${canvas.activeClipUrl}/>`);
 }
 
 function emitText(canvas: Canvas, rawText: string, x: number, y: number): void {
@@ -516,20 +814,21 @@ function emitText(canvas: Canvas, rawText: string, x: number, y: number): void {
   if (cleaned.trim() === '') return;
   const rawSize = Math.abs(font.height);
   const size = rawSize === 0 ? 12 : font.height < 0 ? rawSize : rawSize * 0.87;
+  const [tx, ty] = canvas.logicalToDevice(x, y);
   const align = canvas.textAlign;
   const anchor = (align & TA_CENTER) === TA_CENTER ? 'middle' : (align & TA_RIGHT) === TA_RIGHT ? 'end' : 'start';
   const vertical = align & TA_BASELINE;
-  const baselineY = vertical === TA_BASELINE ? y : vertical === TA_BOTTOM ? y - size * 0.2 : y + size * 0.8;
-  canvas.track(x, baselineY - size);
-  canvas.track(x + size * cleaned.length * 0.5, baselineY + size * 0.25);
-  let attrs = `x="${n(x)}" y="${n(baselineY)}" font-family="${safeFontFamily(font.symbol ? 'Times New Roman' : font.face)}" font-size="${n(size)}"`;
+  const baselineY = vertical === TA_BASELINE ? ty : vertical === TA_BOTTOM ? ty - size * 0.2 : ty + size * 0.8;
+  canvas.track(tx, baselineY - size);
+  canvas.track(tx + size * cleaned.length * 0.5, baselineY + size * 0.25);
+  let attrs = `x="${n(tx)}" y="${n(baselineY)}" font-family="${safeFontFamily(font.symbol ? 'Times New Roman' : font.face)}" font-size="${n(size)}"`;
   if (font.weight >= 600) attrs += ' font-weight="bold"';
   if (font.italic) attrs += ' font-style="italic"';
   if (font.underline || font.strike) attrs += ` text-decoration="${font.underline && font.strike ? 'underline line-through' : font.underline ? 'underline' : 'line-through'}"`;
   if (anchor !== 'start') attrs += ` text-anchor="${anchor}"`;
   attrs += ` fill="${canvas.textColor}"`;
-  if (font.escapement !== 0) attrs += ` transform="rotate(${n(-font.escapement / 10)} ${n(x)} ${n(baselineY)})"`;
-  canvas.push(`<text ${attrs} xml:space="preserve">${cleaned}</text>`);
+  if (font.escapement !== 0) attrs += ` transform="rotate(${n(-font.escapement / 10)} ${n(tx)} ${n(baselineY)})"`;
+  canvas.push(`<text ${attrs} xml:space="preserve"${canvas.activeClipUrl}>${cleaned}</text>`);
 }
 
 interface Box {
@@ -546,17 +845,21 @@ function normBox(x1: number, y1: number, x2: number, y2: number): Box {
 /** Paints `bmp` into `dest`; `src` (bitmap pixel rect, top-down) crops when it is not the whole bitmap. */
 function emitBitmap(canvas: Canvas, bmp: BitmapUri, dest: Box, src: Box | undefined): void {
   if (dest.w <= 0 || dest.h <= 0) return;
-  canvas.track(dest.x, dest.y);
-  canvas.track(dest.x + dest.w, dest.y + dest.h);
+  const [dx0, dy0] = canvas.logicalToDevice(dest.x, dest.y);
+  const [dx1, dy1] = canvas.logicalToDevice(dest.x + dest.w, dest.y + dest.h);
+  const dev = normBox(dx0, dy0, dx1, dy1);
+  canvas.track(dev.x, dev.y);
+  canvas.track(dev.x + dev.w, dev.y + dev.h);
+  const clip = canvas.activeClipUrl;
   const cropped = src !== undefined && src.w > 0 && src.h > 0 && (src.x !== 0 || src.y !== 0 || src.w !== bmp.width || src.h !== bmp.height);
   const image = `<image width="${bmp.width}" height="${bmp.height}" preserveAspectRatio="none" href="${bmp.uri}"/>`;
   if (cropped && src !== undefined) {
     canvas.push(
-      `<svg x="${n(dest.x)}" y="${n(dest.y)}" width="${n(dest.w)}" height="${n(dest.h)}" viewBox="${n(src.x)} ${n(src.y)} ${n(src.w)} ${n(src.h)}" preserveAspectRatio="none">${image}</svg>`,
+      `<svg x="${n(dev.x)}" y="${n(dev.y)}" width="${n(dev.w)}" height="${n(dev.h)}" viewBox="${n(src.x)} ${n(src.y)} ${n(src.w)} ${n(src.h)}" preserveAspectRatio="none"${clip}>${image}</svg>`,
     );
   } else {
     canvas.push(
-      `<image x="${n(dest.x)}" y="${n(dest.y)}" width="${n(dest.w)}" height="${n(dest.h)}" preserveAspectRatio="none" href="${bmp.uri}"/>`,
+      `<image x="${n(dev.x)}" y="${n(dev.y)}" width="${n(dev.w)}" height="${n(dev.h)}" preserveAspectRatio="none" href="${bmp.uri}"${clip}/>`,
     );
   }
 }
@@ -983,18 +1286,42 @@ function handleEmfRecord(r: Reader, canvas: Canvas, objects: Map<number, GdiObje
     case 2: // EMR_POLYBEZIER
       emitBezier(canvas, emfPoints32(r, o));
       return;
-    case 3: // EMR_POLYGON
-      emitPolygon(canvas, emfPoints32(r, o));
+    case 3: {
+      const pts = emfPoints32(r, o);
+      if (canvas.inClipPathBracket) {
+        canvas.appendClipPolygon(pts);
+        return;
+      }
+      emitPolygon(canvas, pts);
       return;
-    case 4: // EMR_POLYLINE
-      emitPolyline(canvas, emfPoints32(r, o));
+    }
+    case 4: {
+      const pts = emfPoints32(r, o);
+      if (canvas.inClipPathBracket) {
+        if (pts.length >= 2) canvas.appendClipPolygon(pts);
+        return;
+      }
+      emitPolyline(canvas, pts);
       return;
-    case 86: // EMR_POLYGON16
-      emitPolygon(canvas, emfPoints16(r, o));
+    }
+    case 86: {
+      const pts = emfPoints16(r, o);
+      if (canvas.inClipPathBracket) {
+        canvas.appendClipPolygon(pts);
+        return;
+      }
+      emitPolygon(canvas, pts);
       return;
-    case 87: // EMR_POLYLINE16
-      emitPolyline(canvas, emfPoints16(r, o));
+    }
+    case 87: {
+      const pts = emfPoints16(r, o);
+      if (canvas.inClipPathBracket) {
+        if (pts.length >= 2) canvas.appendClipPolygon(pts);
+        return;
+      }
+      emitPolyline(canvas, pts);
       return;
+    }
     case 91: {
       // EMR_POLYPOLYGON16
       const polys = r.u32(o + 24);
@@ -1027,6 +1354,95 @@ function handleEmfRecord(r: Reader, canvas: Canvas, objects: Map<number, GdiObje
       canvas.windowOrgX = r.i32(o + 8);
       canvas.windowOrgY = r.i32(o + 12);
       canvas.windowOrgSet = true;
+      return;
+    case 11: // EMR_SETVIEWPORTORGEX
+      canvas.viewportOrgX = r.i32(o + 8);
+      canvas.viewportOrgY = r.i32(o + 12);
+      canvas.viewportOrgSet = true;
+      return;
+    case 12: // EMR_SETVIEWPORTEXTEX
+      canvas.viewportExtX = r.i32(o + 8);
+      canvas.viewportExtY = r.i32(o + 12);
+      canvas.viewportExtSet = true;
+      return;
+    case 17: // EMR_SETMAPMODE
+      canvas.mapMode = r.u32(o + 8);
+      return;
+    case 33: // EMR_SAVEDC
+      canvas.saveDc();
+      return;
+    case 34: // EMR_RESTOREDC
+      canvas.restoreDcRelative(r.i32(o + 8));
+      return;
+    case 29: // EMR_EXCLUDECLIPRECT
+      canvas.excludeClipRect(r.i32(o + 8), r.i32(o + 12), r.i32(o + 16), r.i32(o + 20));
+      return;
+    case 30: // EMR_INTERSECTCLIPRECT
+      canvas.intersectClipRect(r.i32(o + 8), r.i32(o + 12), r.i32(o + 16), r.i32(o + 20));
+      return;
+    case 35: {
+      // EMR_SETWORLDTRANSFORM
+      canvas.worldM11 = r.f32(o + 8);
+      canvas.worldM12 = r.f32(o + 12);
+      canvas.worldM21 = r.f32(o + 16);
+      canvas.worldM22 = r.f32(o + 20);
+      canvas.worldDx = r.f32(o + 24);
+      canvas.worldDy = r.f32(o + 28);
+      return;
+    }
+    case 36: {
+      // EMR_MODIFYWORLDTRANSFORM
+      const m11 = r.f32(o + 8);
+      const m12 = r.f32(o + 12);
+      const m21 = r.f32(o + 16);
+      const m22 = r.f32(o + 20);
+      const dx = r.f32(o + 24);
+      const dy = r.f32(o + 28);
+      const mode = r.u32(o + 32);
+      if (mode === MWT_IDENTITY) {
+        canvas.worldM11 = 1;
+        canvas.worldM12 = 0;
+        canvas.worldM21 = 0;
+        canvas.worldM22 = 1;
+        canvas.worldDx = 0;
+        canvas.worldDy = 0;
+        return;
+      }
+      const left = mode === MWT_LEFTMULTIPLY;
+      const [nm11, nm12, nm21, nm22, ndx, ndy] = mulAffine(
+        canvas.worldM11,
+        canvas.worldM12,
+        canvas.worldM21,
+        canvas.worldM22,
+        canvas.worldDx,
+        canvas.worldDy,
+        m11,
+        m12,
+        m21,
+        m22,
+        dx,
+        dy,
+        left,
+      );
+      canvas.worldM11 = nm11;
+      canvas.worldM12 = nm12;
+      canvas.worldM21 = nm21;
+      canvas.worldM22 = nm22;
+      canvas.worldDx = ndx;
+      canvas.worldDy = ndy;
+      return;
+    }
+    case 59: // EMR_BEGINPATH
+      canvas.beginClipPathBracket();
+      return;
+    case 60: // EMR_ENDPATH
+      canvas.endClipPathBracket();
+      return;
+    case 67: // EMR_SELECTCLIPPATH
+      canvas.selectClipPathFromBracket();
+      return;
+    case 65: // EMR_SELECTCLIPRGN — ihRgn 0 resets the clip region
+      if (r.u32(o + 8) === 0) canvas.resetClipRegion();
       return;
     case 18: // EMR_SETBKMODE
       canvas.bkOpaque = r.u32(o + 8) === 2;
@@ -1197,7 +1613,8 @@ export function transcodeMetafileToSvg(bytes: Uint8Array, mimeType?: string): Ui
     const pxW = sizeAttr(decoded.sizePx?.w);
     const pxH = sizeAttr(decoded.sizePx?.h);
     const size = pxW !== undefined && pxH !== undefined ? ` width="${n(pxW)}" height="${n(pxH)}"` : '';
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(view.x)} ${n(view.y)} ${n(view.w)} ${n(view.h)}"${size}>${canvas.parts.join('')}</svg>`;
+    const clipDefs = canvas.clipDefs.length > 0 ? `<defs>${canvas.clipDefs.join('')}</defs>` : '';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(view.x)} ${n(view.y)} ${n(view.w)} ${n(view.h)}"${size}>${clipDefs}${canvas.parts.join('')}</svg>`;
     if (!isSafeSvg(svg)) return undefined;
     return ENCODER.encode(svg);
   } catch {
@@ -1212,6 +1629,7 @@ function isSafeSvg(svg: string): boolean {
   if (/<script|<foreignObject|<iframe|<style|javascript:/i.test(markup)) return false;
   if (/\son[a-z]+\s*=/i.test(markup)) return false;
   // Every href must be the BMP data URI this module generates.
-  const stripped = markup.replace(/href="data:image\/bmp;base64,[A-Za-z0-9+/=]*"/g, '');
+  let stripped = markup.replace(/href="data:image\/bmp;base64,[A-Za-z0-9+/=]*"/g, '');
+  stripped = stripped.replace(/clip-path="url\(#ec\d+\)"/g, '');
   return !/href\s*=/i.test(stripped) && !/url\s*\(/i.test(stripped);
 }

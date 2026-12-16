@@ -244,6 +244,7 @@ const GLYPH_NAMES: Readonly<Record<string, string>> = {
   prime: '′', minute: '′', second: '″', dotmath: '⋅', minusplus: '∓', star: '⋆', openbullet: '◦', filledbox: '■',
   Rfraktur: 'ℜ', Ifraktur: 'ℑ',
   lozenge: '◊', sfthyphen: '-', softhyphen: '-', breve: '˘', dotaccent: '˙', ring: '˚', hungarumlaut: '˝', ogonek: '˛', caron: 'ˇ',
+  longst: 'ﬅ', st: 'ﬆ',
 };
 
 /** Maps an Adobe glyph name to Unicode text (`uniXXXX`, `uXXXX`, accented Latin, ligatures, common punctuation, single letters). */
@@ -594,6 +595,24 @@ function fnv1a32(bytes: Uint8Array): string {
   return `${bytes.length}:${(h >>> 0).toString(16)}`;
 }
 
+const LIGATURE_PRESENTATION_CP: Readonly<Record<string, number>> = {
+  ff: 0xfb00,
+  fi: 0xfb01,
+  fl: 0xfb02,
+  ffi: 0xfb03,
+  ffl: 0xfb04,
+  st: 0xfb06,
+};
+
+function validToUnicode(cmap: CMap | undefined, code: number, length = 1): string | undefined {
+  const tu = cmap?.lookup(code, length);
+  return tu !== undefined && tu !== '\uFFFD' && tu !== '\u0000' ? tu : undefined;
+}
+
+function ligaturePresentationCp(s: string | undefined): number | undefined {
+  return s !== undefined ? LIGATURE_PRESENTATION_CP[s] : undefined;
+}
+
 function singleCodepoint(s: string | undefined): number | undefined {
   if (s === undefined || s.length === 0) return undefined;
   const cp = s.codePointAt(0)!;
@@ -748,8 +767,7 @@ function tryRegisterType1C(
 
   for (let c = 0; c < 256; c += 1) {
     const glyphName = glyphNamesByCode[c];
-    const tu = toUnicode?.lookup(c, 1);
-    const tuValid = tu !== undefined && tu !== '\uFFFD' ? tu : undefined;
+    const tuValid = validToUnicode(toUnicode, c);
     let gid = resolveSimpleCffGid(glyphName, nameToGid);
     if (gid === undefined && tuValid !== undefined) {
       gid = unicodeToGid.get(tuValid);
@@ -771,7 +789,7 @@ function tryRegisterType1C(
       tuValid ??
       encTable[c] ??
       (glyphName !== undefined ? glyphNameToUnicode(glyphName) : undefined);
-    const cp = singleCodepoint(decoded);
+    const cp = singleCodepoint(decoded) ?? ligaturePresentationCp(decoded);
     if (cp !== undefined) {
       if (!mappedCps.has(cp)) {
         mappedCps.add(cp);
@@ -891,7 +909,6 @@ function tryRegisterType1FontFile(
 
   const mappings: [number, number][] = [];
   const mappedCps = new Set<number>();
-  const mappedGids = new Set<number>();
   const widths1000 = new Array<number>(info.numGlyphs).fill(0);
   const hasWidth = new Array<boolean>(info.numGlyphs).fill(false);
   const puaOverrides = new Map<number, string>();
@@ -900,8 +917,7 @@ function tryRegisterType1FontFile(
     const encName = glyphNamesByCode[c];
     const builtInName = info.encoding[c];
     const glyphName = encName ?? builtInName;
-    const tu = toUnicode?.lookup(c, 1);
-    const tuValid = tu !== undefined && tu !== '\uFFFD' ? tu : undefined;
+    const tuValid = validToUnicode(toUnicode, c);
     let gid = resolveSimpleCffGid(glyphName, nameToGid);
     if (gid === undefined && tuValid !== undefined) {
       gid = unicodeToGid.get(tuValid);
@@ -923,17 +939,13 @@ function tryRegisterType1FontFile(
       tuValid ??
       encTable[c] ??
       (glyphName !== undefined ? glyphNameToUnicode(glyphName) : undefined);
-    const cp = singleCodepoint(decoded);
-    if (
-      cp !== undefined &&
-      isBmpNonPuaScalar(cp) &&
-      !mappedCps.has(cp) &&
-      !mappedGids.has(gid)
-    ) {
-      mappedCps.add(cp);
-      mappedGids.add(gid);
-      mappings.push([cp, gid]);
-    } else {
+    const cp = singleCodepoint(decoded) ?? ligaturePresentationCp(decoded);
+    if (cp !== undefined && isBmpNonPuaScalar(cp)) {
+      if (!mappedCps.has(cp)) {
+        mappedCps.add(cp);
+        mappings.push([cp, gid]);
+      }
+    } else if (decoded === undefined || decoded === '' || decoded === '\uFFFD') {
       const pua = 0xe000 + c;
       if (!mappedCps.has(pua)) {
         mappedCps.add(pua);
@@ -1052,7 +1064,7 @@ function tryRegisterCidFontType0C(
       widths1000[gid] = Math.max(0, Math.round(w));
       hasWidth[gid] = true;
     }
-    const cp = singleCodepoint(text);
+    const cp = singleCodepoint(text) ?? ligaturePresentationCp(text);
     if (cp !== undefined && !mappedCps.has(cp)) {
       mappedCps.add(cp);
       mappings.push([cp, gid]);
@@ -1122,14 +1134,13 @@ function tryRegisterNonSymbolicSimpleTtf(
 
   const hasWidthsTable = widths !== undefined && widths.length > 0;
   for (let c = 0; c < 256; c += 1) {
-    const tu = toUnicode?.lookup(c, 1);
-    const tuValid = tu !== undefined && tu !== '\uFFFD' ? tu : undefined;
+    const tuValid = validToUnicode(toUnicode, c);
     const glyphName = glyphNamesByCode[c];
     const decoded =
       tuValid ??
       encTable[c] ??
       (glyphName !== undefined ? glyphNameToUnicode(glyphName) : undefined);
-    const cp = singleCodepoint(decoded);
+    const cp = singleCodepoint(decoded) ?? ligaturePresentationCp(decoded);
     const hasWidthEntry =
       hasWidthsTable && c >= first && c - first < widths.length && (widths[c - first] ?? 0) > 0;
     const isActive =
@@ -1228,7 +1239,7 @@ function tryRegisterNonSymbolicCidTtf(
   let resolvedCount = 0;
 
   for (const [, code, text] of toUnicode.entries()) {
-    const cp = singleCodepoint(text);
+    const cp = singleCodepoint(text) ?? ligaturePresentationCp(text);
     if (cp === undefined) continue;
     totalSingleCp += 1;
     const gid = gidOfCid(code);
@@ -1573,11 +1584,11 @@ export function resolveFont(
     decode(bytes) {
       const out: DecodedGlyph[] = [];
       for (const code of bytes) {
-        const tu = toUnicode?.lookup(code, 1);
+        const tuValid = validToUnicode(toUnicode, code);
         const mapped = symbolicDecode
           ? decodeSymbolicByte(code)
           : puaOverrides?.get(code) ??
-            ((tu !== undefined && tu !== '\uFFFD' ? tu : undefined) ??
+            (tuValid ??
               encTable[code] ??
               (code >= 0x20 ? String.fromCharCode(code) : ''));
         let w: number | undefined;

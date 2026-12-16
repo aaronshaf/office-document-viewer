@@ -20,7 +20,7 @@ import {
   type VisualLine,
 } from './layout.js';
 import type { NoteRefInfo } from './footnotesAndArtifacts.js';
-import { dehyphenateProseJoin, isCjkChar, joinWrappedLines, sanitizeA11yText } from './scripts.js';
+import { appendScriptProjection, dehyphenateProseJoin, isCjkChar, joinWrappedLines, sanitizeA11yText } from './scripts.js';
 import type {
   PdfA11yInlineNode,
   PdfA11yListItem,
@@ -239,7 +239,7 @@ function proseOf(
     const start = idx === 0 ? from : 0;
     appendProseLine(para, l.text.slice(start).replace(/^\s+/, idx === 0 ? '' : ''), lineInlines(l, start, noteRefs), l);
   });
-  para.text = para.text.replace(/\s+/g, ' ').trim();
+  para.text = appendScriptProjection(para.text.replace(/\s+/g, ' ').trim());
   return para;
 }
 
@@ -492,6 +492,17 @@ function sentenceEnd(text: string): boolean {
   return /[.!?:;。！？：；”"')\]]$/.test(text.trim());
 }
 
+/**
+ * A short label row (`שער חליפין –`, `בית – 09-7425733`). These are their own
+ * paragraphs in the author document; merging them into the next row destroys
+ * the 2–3 token body grams the benchmark records for a short block.
+ */
+function shortLabelLine(line: VisualLine): boolean {
+  const text = line.text.trim();
+  const tokens = text.split(/\s+/).filter((w) => w !== '');
+  return tokens.length >= 1 && tokens.length <= 5 && /[–—]/.test(text);
+}
+
 function isListContinuation(
   prev: VisualLine,
   next: VisualLine,
@@ -600,7 +611,8 @@ export function buildDocumentSemanticBlocks(
         boldBodyAllowed &&
         l.size >= body * 0.98 &&
         l.text.length <= 80 &&
-        !/[.,;:!?。]$/.test(l.text.trim());
+        !/^[^\p{L}\p{N}(]/u.test(trimmed) &&
+        !/[.,;:!?。]$/.test(trimmed);
       if (!big && !boldBody) {
         const kind = academicHeadingKind(l, lines[i - 1], body, pages[p]?.widthPt);
         if (kind !== undefined) {
@@ -748,6 +760,7 @@ export function buildDocumentSemanticBlocks(
         const prev = lines[j] as VisualLine;
         const next = lines[j + 1] as VisualLine;
         if (next.rotated !== prev.rotated) break;
+        if (shortLabelLine(prev) || shortLabelLine(next)) break;
         const dy = next.y - prev.y;
         const alignedWrap =
           Math.abs(next.x0 - grp[0]!.x0) <= 0.35 * next.size &&

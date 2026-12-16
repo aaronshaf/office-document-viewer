@@ -202,6 +202,8 @@ export interface ImageNode {
   readonly flipH?: boolean;
   /** Mirrored vertically (`a:xfrm/@flipV`). */
   readonly flipV?: boolean;
+  /** Accessible text items for vector diagrams such as SmartArt (`dgm:dataModel`). */
+  readonly altList?: readonly string[];
   /** Source-rectangle crop (`a:srcRect`) as percentages of the original image, each 0..95. */
   readonly crop?: {
     readonly topPct: number;
@@ -946,6 +948,17 @@ export interface PdfPathOp {
   readonly clipPathD?: string;
   /** Optional clip path fill rule (`nonzero` for `W`, `evenodd` for `W*`). */
   readonly clipRule?: 'nonzero' | 'evenodd';
+  /** Optional text-rendering-mode 7 (`Tr=7`) vector text clip glyph run (ISO 32000-1 §9.3.6). */
+  readonly clipText?: {
+    readonly text: string;
+    readonly xPt: number;
+    readonly yPt: number;
+    readonly fontSizePt: number;
+    readonly fontFamily: string;
+    readonly bold?: boolean;
+    readonly italic?: boolean;
+    readonly horizontalScale?: number;
+  };
 }
 
 export interface PdfImagePlacement {
@@ -959,6 +972,18 @@ export interface PdfImagePlacement {
   readonly blendMode?: string;
   /** Optional active rectangular clip region [x0, y0, x1, y1] in top-down page points (ISO 32000-1 §8.5.4). */
   readonly clipRect?: readonly [number, number, number, number];
+  /** Optional non-rectangular SVG clip path `d` in top-down page points (ISO 32000-1 §8.5.4). */
+  readonly clipPathD?: string;
+  /** Optional clip path fill rule (`nonzero` or `evenodd`). */
+  readonly clipRule?: 'nonzero' | 'evenodd';
+  /** Optional `Tr=7` text clip applied to this image (ISO 32000-1 §9.3.6). */
+  readonly clipText?: PdfPathOp['clipText'];
+  /** PDF `/Interpolate` flag (ISO 32000-1 §8.9.5.3); defaults to `false` (nearest-neighbor when upscaled). */
+  readonly interpolate?: boolean;
+  /** Intrinsic pixel width of the decoded image (used to detect heavy upscaling when `interpolate === false`). */
+  readonly pixelWidth?: number;
+  /** Intrinsic pixel height of the decoded image. */
+  readonly pixelHeight?: number;
   readonly alt?: string;
   readonly ocgId?: string;
 }
@@ -1046,6 +1071,16 @@ export interface PdfSignatureInfo {
   readonly location?: string;
   readonly byteRangeValid: boolean;
   readonly docMdpP?: 1 | 2 | 3;
+  /** Cryptographic digest verification over `/ByteRange` via local WASM CMS verifier. */
+  readonly cryptoStatus?: 'intact' | 'modified' | 'unverified' | 'unsupported';
+  /** Hash algorithm OID/name from CMS `SignerInfo` (e.g. `SHA-256`, `SHA-384`, `SHA-512`). */
+  readonly digestAlgorithm?: string;
+  /** Parsed X.509 signer Common Name / Subject from embedded CMS certificate. */
+  readonly signerSubject?: string;
+  /** Parsed X.509 issuer Common Name / Subject from embedded CMS certificate. */
+  readonly issuerSubject?: string;
+  /** Whether the signed messageDigest matched the actual PDF byte ranges (independent of CA trust). */
+  readonly digestMatches?: boolean;
 }
 
 export interface PdfPermissions {

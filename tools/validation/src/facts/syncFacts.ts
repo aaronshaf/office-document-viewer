@@ -59,6 +59,7 @@ function isExcludedSuite(file: string): boolean {
 function isExcludedFactSet(file: string): boolean {
   return (
     file === 'facts.schema.json' ||
+    file === 'formula-evaluator-semantics.json' ||
     file.startsWith('sml-') ||
     file.startsWith('odf-spreadsheet-') ||
     file === 'odf-datapilot.json' ||

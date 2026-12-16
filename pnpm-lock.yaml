@@ -130,6 +130,18 @@ importers:
         specifier: ^0.8.2
         version: 0.8.4
 
+  packages/element:
+    dependencies:
+      '@office-document-viewer/core':
+        specifier: workspace:*
+        version: link:../core
+      '@office-document-viewer/paginator':
+        specifier: workspace:*
+        version: link:../paginator
+      '@office-document-viewer/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+
   packages/paginator:
     dependencies:
       '@office-document-viewer/core':

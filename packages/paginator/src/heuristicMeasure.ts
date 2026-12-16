@@ -78,7 +78,17 @@ function textWidthPt(text: string, fontPt: number, style: RunStyle): number {
   const fontClass = classifyFont(style.fontFamily);
   let em = 0;
   for (const ch of text) em += charEm(ch, bold, fontClass);
-  return em * fontPt;
+  // ECMA-376 Part 1 §17.3.2.40 `w:caps` / `w:smallCaps`: when the IR still stores lowercase
+  // source characters, the displayed glyphs are wider than `charEm` for those letters.
+  // Already-uppercase source is measured with the capital advances above — do not restack.
+  if (/[a-z]/.test(text)) {
+    if (style.textTransform === 'uppercase') em *= 1.22;
+    else if (style.textTransform === 'small-caps') em *= 1.08;
+  }
+  const spacing = style.letterSpacingPt ?? 0;
+  const scale = style.textScalePct !== undefined && style.textScalePct > 0 ? style.textScalePct / 100 : 1;
+  // §17.3.2.35 `w:spacing`: n characters contribute n * spacing to the run advance.
+  return (em * fontPt + spacing * text.length) * scale;
 }
 
 type Line = MeasureLine;
@@ -123,10 +133,21 @@ function layoutParagraph(
   ctx?: LineHeightContext,
 ): number[] {
   const style = p.style;
-  const base = Math.max(
-    MIN_LINE_WIDTH_PT,
-    availableWidthPt - (style.indentLeftPt ?? 0) - (style.indentRightPt ?? 0),
-  );
+  const indentLeft = style.indentLeftPt ?? 0;
+  const indentRight = style.indentRightPt ?? 0;
+  // ECMA-376 Part 1 §17.3.1.38: a right-aligned tab (TOC / table-of-figures page column)
+  // reserves the remainder of the line, so title text wraps before that stop — not at the
+  // content-box edge.
+  const rightTabPt = style.tabStops
+    ?.filter((t) => t.alignment === 'right')
+    .reduce((max, t) => Math.max(max, t.positionPt), 0);
+  // Only inset the wrap edge when the right tab is clearly inside the content box. A stop
+  // at the right margin (typical Writer TOC) is a page-number column, not a wrap limit.
+  const wrapRight =
+    rightTabPt !== undefined && rightTabPt > 0 && availableWidthPt - indentRight - rightTabPt > 12
+      ? rightTabPt
+      : availableWidthPt - indentRight;
+  const base = Math.max(MIN_LINE_WIDTH_PT, wrapRight - indentLeft);
   const firstIndent = style.firstLineIndentPt ?? 0;
   const floats = noWrap
     ? { nodes: new Set<InlineNode>(), widthPt: 0, heightPt: 0 }
@@ -198,9 +219,22 @@ function layoutParagraph(
         case 'hyperlink':
           walk(n.children);
           break;
-        case 'tab':
+        case 'tab': {
+          const stops = style.tabStops;
+          if (stops !== undefined && stops.length > 0) {
+            const lineLeft = indentLeft + (lines.length === 0 ? firstIndent : 0);
+            const pos = lineLeft + used;
+            const stop = stops.find(
+              (s) => s.positionPt > pos + 0.5 && s.alignment !== 'right' && s.alignment !== 'decimal',
+            );
+            if (stop !== undefined) {
+              used = Math.max(used, stop.positionPt - lineLeft);
+              break;
+            }
+          }
           used += TAB_PT;
           break;
+        }
         case 'break':
           if (n.breakType === 'line') newline();
           break;

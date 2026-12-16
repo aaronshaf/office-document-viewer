@@ -24,7 +24,11 @@ export {
   type ShaperMeasureSession,
   type WasmShaperOptions,
 } from './shaperMeasure.js';
-export { paragraphPlainText, splitParagraphAtLines } from './splitParagraph.js';
+export {
+  isCaptionLabelParagraph,
+  paragraphPlainText,
+  splitParagraphAtLines,
+} from './splitParagraph.js';
 export {
   createDomMeasureAdapter,
   pxToPt,

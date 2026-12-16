@@ -140,6 +140,12 @@ export {
   parseWmlProtection,
   type WmlProtection,
 } from './formats/ooxml/security.js';
+export {
+  isValidW14ParaId,
+  normalizeStoreItemGuid,
+  resolveTrackedFormatValue,
+  storeItemGuidsMatch,
+} from './formats/docx/modern.js';
 export { hasEmfPlusSignature, upgradeLegacyMediaAssets, type WasmMediaModuleLike } from './formats/media/wasmMedia.js';
 export { decryptOoxmlCfbf, readCfbfStreams } from './formats/ooxml/decrypt.js';
 export { decryptOdfArchive, isEncryptedOdfArchive, type WasmCryptoModule } from './formats/odf/decrypt.js';
@@ -187,6 +193,20 @@ export {
   resolveLineWidthEmu,
   svgCapToOoxml,
 } from './formats/ooxml/connectorsLines.js';
+export {
+  applyAlphaModFix,
+  clampAlphaModFixAmt,
+  dmlBuiltinGuides,
+  evalDmlGuide,
+} from './formats/ooxml/dmlGuides.js';
+export {
+  isSemanticSmartArtPtType,
+  loadSmartArtPartsFromGraphicData,
+  parseSmartArtDiagram,
+  registerSmartArtSvgAsset,
+  resolveSmartArtRenderSource,
+  type SmartArtDiagramResult,
+} from './formats/ooxml/smartArt.js';
 
 // DOCX
 export { parseDocx, parseDocxArchive, type ParseOptions } from './formats/docx/index.js';

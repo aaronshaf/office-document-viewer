@@ -251,6 +251,17 @@ export interface PdfA11yLabeledWidget {
   readonly groupLabel?: string;
 }
 
+/** A geometry-inferred math cluster, with MathML and a spoken fallback. */
+export interface PdfA11yMathExpression {
+  readonly mathml: string;
+  /** Spoken form, e.g. "x squared plus y squared equals z squared". */
+  readonly ariaLabel: string;
+  readonly display: 'inline' | 'block';
+  readonly bbox: PdfA11yBBox;
+  readonly spanIds: readonly string[];
+  readonly confidence: number;
+}
+
 export interface PdfA11yPageResult {
   readonly pageNumber: number;
   readonly widthPt: number;
@@ -263,6 +274,8 @@ export interface PdfA11yPageResult {
   readonly footnotes: readonly Extract<PdfA11yBlockNode, { readonly kind: 'footnote' }>[];
   /** Unified reading-order sequence of input `span.id`s (shared between fixed-page & reflow views). */
   readonly spanOrder: readonly string[];
+  /** Display and inline math clusters. Omitted when the page has none. */
+  readonly math?: readonly PdfA11yMathExpression[];
 }
 
 export interface PdfA11ySummary {

@@ -25,7 +25,7 @@ describe('office-format-facts: vendored snapshot integrity', () => {
     const onDisk = discoverSuiteFiles();
     expect(onDisk).toEqual([...SUITE_FILES].sort());
     const suites = loadConformanceSuites();
-    expect(suites.length).toBeGreaterThanOrEqual(46);
+    expect(suites.length).toBeGreaterThanOrEqual(48);
   });
 });
 
@@ -43,10 +43,13 @@ describe('office-format-facts: Lean conformance suites via ODV ViewerOracle', ()
     });
   }
 
-  it('passes all 539+ Lean conformance vectors in aggregate with zero failures', () => {
+  it('passes all 559 Lean conformance vectors through real code with zero gaps and zero failures', () => {
     const report = runFactsConformance(odvViewerOracle);
-    expect(report.totalCases).toBeGreaterThanOrEqual(539);
+    expect(report.totalCases).toBeGreaterThanOrEqual(559);
+    expect(report.suites.length).toBeGreaterThanOrEqual(48);
     expect(report.failed).toBe(0);
+    expect(report.unimplemented).toBe(0);
+    expect(report.unimplementedIds).toEqual([]);
     expect(report.passed).toBe(report.totalCases);
   });
 });

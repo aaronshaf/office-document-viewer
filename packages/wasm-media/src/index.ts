@@ -31,6 +31,7 @@ interface WasmExports {
   readonly cff_glyph_names_json: (ptr: number, len: number) => number;
   readonly type1_glyph_info_json: (ptr: number, len: number) => number;
   readonly wrap_type1_to_otf: (ptr: number, len: number) => number;
+  readonly decode_ccitt_to_png: (ptr: number, len: number) => number;
 }
 
 /** Glyph names (or `cid:N` strings for CID-keyed CFF) of a raw CFF font, indexed by GID. */
@@ -100,6 +101,24 @@ export interface JpxHeader {
   readonly isJp2Container: boolean;
 }
 
+/** Decode parameters for ITU-T T.4 / T.6 (`CCITTFaxDecode`) streams. */
+export interface CcittDecodeParams {
+  /** Pixel width of each scanline (`Columns`; defaults to `1728`). */
+  readonly columns?: number;
+  /** Number of scanlines (`Rows`; `0` or omitted infers rows up to RTC/EOFB or EOF). */
+  readonly rows?: number;
+  /** Coding mode (`K`: `< 0` Group 4 MMR, `0` Group 3 1D MH, `> 0` Group 3 2D MR; defaults to `0`). */
+  readonly k?: number;
+  /** Flip output polarity (`BlackIs1`; defaults to `false`). */
+  readonly blackIs1?: boolean;
+  /** Byte-align each encoded scanline (`EncodedByteAlign`; defaults to `false`). */
+  readonly encodedByteAlign?: boolean;
+  /** Require EOL markers before scanlines (`EndOfLine`; defaults to `false`). */
+  readonly endOfLine?: boolean;
+  /** Stop at RTC/EOFB (`EndOfBlock`; defaults to `true`). */
+  readonly endOfBlock?: boolean;
+}
+
 export interface WasmMediaModule {
   readonly memory: WebAssembly.Memory;
   /** Decode the first image of a baseline TIFF to PNG bytes. */
@@ -110,6 +129,8 @@ export interface WasmMediaModule {
   decodeWmfToSvg(bytes: Uint8Array): string;
   /** Decode a JBIG2 stream (plus optional PDF `JBIG2Globals`) into an 8-bit grayscale PNG. */
   decodeJbig2ToPng(bytes: Uint8Array, globals?: Uint8Array): Uint8Array;
+  /** Decode an ITU-T T.4 / T.6 CCITT fax stream into an 8-bit grayscale PNG. */
+  decodeCcittToPng(bytes: Uint8Array, params?: CcittDecodeParams): Uint8Array;
   /** Probe JP2 / J2K codestream header metadata without decoding wavelets. */
   probeJpxHeader(bytes: Uint8Array): JpxHeader;
   /** Decode the glyph names (or CIDs) of every GID in a raw CFF v1 font. */
@@ -293,6 +314,29 @@ function buildJbig2Envelope(bytes: Uint8Array, globals?: Uint8Array): Uint8Array
   return out;
 }
 
+/** Serialise CCITT stream + decode parameters into the little-endian `CCIT` envelope. */
+function buildCcittEnvelope(bytes: Uint8Array, params: CcittDecodeParams): Uint8Array {
+  if (bytes.length === 0) throw new WasmMediaError('INVALID_ARGS', 'empty input');
+  const columns = clampInt(params.columns, 0, 0x7fffffff, 1728);
+  const rows = clampInt(params.rows, 0, 0x7fffffff, 0);
+  const k = clampInt(params.k, -0x80000000, 0x7fffffff, 0);
+  // Bit 3 disables EndOfBlock so flags=0 matches PDF defaults (EndOfBlock=true).
+  const flags =
+    (params.blackIs1 ? 1 : 0) |
+    (params.encodedByteAlign ? 2 : 0) |
+    (params.endOfLine ? 4 : 0) |
+    (params.endOfBlock === false ? 8 : 0);
+  const out = new Uint8Array(20 + bytes.length);
+  const v = new DataView(out.buffer);
+  out.set([0x43, 0x43, 0x49, 0x54]); // "CCIT"
+  v.setUint32(4, columns, true);
+  v.setUint32(8, rows, true);
+  v.setInt32(12, k, true);
+  v.setUint32(16, flags, true);
+  out.set(bytes, 20);
+  return out;
+}
+
 /** Run a Type 1 engine call; corrupt, unsupported or oversized fonts yield `null` instead of throwing. */
 function orNull<T>(fn: () => T): T | null {
   try {
@@ -326,6 +370,7 @@ function createModule(ex: WasmExports): WasmMediaModule {
     decodeEmfPlusToSvg: (bytes) => new TextDecoder().decode(run(bytes, ex.decode_emfplus_to_svg)),
     decodeWmfToSvg: (bytes) => new TextDecoder().decode(run(bytes, ex.decode_wmf_to_svg)),
     decodeJbig2ToPng: (bytes, globals) => run(buildJbig2Envelope(bytes, globals), ex.decode_jbig2_to_png),
+    decodeCcittToPng: (bytes, params = {}) => run(buildCcittEnvelope(bytes, params), ex.decode_ccitt_to_png),
     probeJpxHeader: (bytes) => JSON.parse(new TextDecoder().decode(run(bytes, ex.probe_jpx_header_json))) as JpxHeader,
     extractCffCharset: (cffBytes) => {
       const json = JSON.parse(new TextDecoder().decode(run(cffBytes, ex.cff_glyph_names_json))) as {
@@ -390,7 +435,8 @@ function fromInstance(instance: WebAssembly.Instance): WasmMediaModule {
     typeof ex.unwrap_eot_to_ttf !== 'function' ||
     typeof ex.cff_glyph_names_json !== 'function' ||
     typeof ex.type1_glyph_info_json !== 'function' ||
-    typeof ex.wrap_type1_to_otf !== 'function'
+    typeof ex.wrap_type1_to_otf !== 'function' ||
+    typeof ex.decode_ccitt_to_png !== 'function'
   ) {
     throw new WasmMediaError('WASM_LOAD_FAILED', 'invalid odv_wasm_media exports');
   }
@@ -478,6 +524,11 @@ export function decodeWmfToSvg(bytes: Uint8Array): string {
 /** Decode a JBIG2 stream (plus optional PDF `JBIG2Globals`) into an 8-bit grayscale PNG. */
 export function decodeJbig2ToPng(bytes: Uint8Array, globals?: Uint8Array): Uint8Array {
   return requireLoadedOrSync().decodeJbig2ToPng(bytes, globals);
+}
+
+/** Decode an ITU-T T.4 / T.6 CCITT fax stream into an 8-bit grayscale PNG. */
+export function decodeCcittToPng(bytes: Uint8Array, params: CcittDecodeParams = {}): Uint8Array {
+  return requireLoadedOrSync().decodeCcittToPng(bytes, params);
 }
 
 /** Probe JP2 / J2K codestream header metadata without decoding wavelets. */

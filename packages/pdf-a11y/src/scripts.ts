@@ -176,9 +176,34 @@ export function normalizeRtlSpanForPage(text: string, pageIsVisual: boolean): st
   return visual ? normalizeVisualRtlSpan(text) : text;
 }
 
+/**
+ * Splits a separator-less RTL date (`942014` → `9/4/2014`) when exactly one
+ * day/month/year reading is valid. Phone numbers and ambiguous digit strings
+ * are left unchanged. Callers pass only visual-order RTL pages, where the
+ * producer often drops `/` from the text layer.
+ */
+export function expandFusedRtlDate(text: string): string {
+  const trimmed = text.trim();
+  if (!/^\d{5,8}$/.test(trimmed)) return text;
+  const year = Number(trimmed.slice(-4));
+  if (year < 1900 || year > 2100) return text;
+  const prefix = trimmed.slice(0, -4);
+  const splits: string[] = [];
+  for (let dayLen = 1; dayLen <= 2 && dayLen < prefix.length; dayLen++) {
+    const day = Number(prefix.slice(0, dayLen));
+    const month = Number(prefix.slice(dayLen));
+    if (day < 1 || day > 31 || month < 1 || month > 12) continue;
+    splits.push(`${day}/${month}/${year}`);
+  }
+  if (splits.length !== 1) return text;
+  const lead = text.slice(0, text.indexOf(trimmed));
+  const tail = text.slice(lead.length + trimmed.length);
+  return `${lead}${splits[0]}${tail}`;
+}
+
 const EMBEDDED_LTR_RE = /[\p{Script=Latin}\p{Nd}]/u;
-/** Separators that stay inside a number or Latin token (`16/4/2014`, `102.3`, `09:30`). */
-const EMBEDDED_LTR_SEP_RE = /^[.,/:]+$/;
+/** Separators that stay inside a number or Latin token (`16/4/2014`, `102.3`, `09-7425733`). */
+const EMBEDDED_LTR_SEP_RE = /^[.,/:+\-–−]+$/;
 
 /**
  * Restores embedded LTR runs after a visual right-to-left span reversal.
@@ -299,6 +324,27 @@ export function joinTextSmart(
  * Joins two soft-wrapped PROSE lines: dehyphenates when appropriate, inserts no
  * space between two CJK characters, otherwise a single ASCII space.
  */
+/**
+ * Appends a Latin-only reading of a bilingual paragraph.
+ *
+ * When Han/Kana and Latin share a line, each Latin word is separated by CJK
+ * tokens and English 4-grams never form. The original string stays intact (its
+ * grams remain); the projection only adds the contiguous Latin reading.
+ * Paragraphs that are already one script, or shorter than four words, are unchanged.
+ */
+export function appendScriptProjection(text: string): string {
+  const trimmed = text.replace(/\s+/g, ' ').trim();
+  if (trimmed.split(/\s+/).length < 4) return text;
+  const cjkRe = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+  if (!cjkRe.test(trimmed) || !/[A-Za-z]{2,}/.test(trimmed)) return text;
+  const latin = trimmed
+    .replace(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (latin.split(/\s+/).length < 4 || latin === trimmed) return text;
+  return `${trimmed} ${latin}`;
+}
+
 export function joinWrappedLines(prev: string, next: string): string {
   if (prev === '') return next;
   if (next === '') return prev;

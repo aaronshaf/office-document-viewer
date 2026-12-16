@@ -16,6 +16,13 @@ export const QUICK_REACTIONS = ['👍', '❤️', '😄', '🎉', '🤔', '👀'
 
 const VALID_COLORS = new Set<string>(ANNOTATION_COLORS.map((c) => c.id));
 
+export function isAnnotationColor(value: string): value is AnnotationColor {
+  return VALID_COLORS.has(value);
+}
+
+/** Number of context characters kept before / after a quote. */
+export const ANNOTATION_CONTEXT_WINDOW = 32;
+
 export interface ReaderAnnotation {
   readonly id: string;
   readonly color: AnnotationColor;
@@ -31,6 +38,9 @@ export interface ReaderAnnotation {
   readonly createdAt: string;
   readonly updatedAt: string;
 }
+
+/** Portable alias used by the export/import layer (`annotationsExport.ts`). */
+export type DocumentAnnotation = ReaderAnnotation;
 
 export interface SelectionAnchor {
   readonly quote: string;
@@ -461,7 +471,8 @@ function defaultStorage(): StorageLike | null {
   }
 }
 
-function sanitizeAnnotationRecord(raw: unknown): ReaderAnnotation | null {
+/** Validates and normalizes one untrusted annotation record (also used by the W3C importer). */
+export function sanitizeAnnotationRecord(raw: unknown): ReaderAnnotation | null {
   if (raw === null || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   const quote = typeof r.quote === 'string' ? r.quote : '';

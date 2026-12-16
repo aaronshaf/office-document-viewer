@@ -25,6 +25,16 @@ const PBKDF2_HASH_ID: Record<Pbkdf2Hash, number> = {
 
 export type OdfCipherAlgorithm = 'blowfish-cfb' | 'aes256-cbc' | 'aes256-gcm';
 
+export type PdfCmsCryptoStatus = 'intact' | 'modified' | 'unverified' | 'unsupported';
+
+export interface PdfCmsVerificationResult {
+  readonly cryptoStatus: PdfCmsCryptoStatus;
+  readonly digestAlgorithm?: string;
+  readonly digestMatches?: boolean;
+  readonly signerSubject?: string;
+  readonly issuerSubject?: string;
+}
+
 export type OdfStartKeyHash = 'sha1' | 'sha256';
 
 export type OdfKeyDerivation =
@@ -113,6 +123,21 @@ interface WasmExports {
   ) => number;
   readonly sha1_hash: (inPtr: number, inLen: number, outPtr: number, outLen: number) => number;
   readonly sha256_hash: (inPtr: number, inLen: number, outPtr: number, outLen: number) => number;
+  readonly last_output_ptr: () => number;
+  readonly last_output_len: () => number;
+  readonly free_last_output: () => void;
+  readonly verify_pdf_cms_signature_json: (
+    cmsPtr: number,
+    cmsLen: number,
+    part1Ptr: number,
+    part1Len: number,
+    part2Ptr: number,
+    part2Len: number,
+    byteRangeValid: number,
+  ) => number;
+  readonly cms_stream_begin: (cmsPtr: number, cmsLen: number, byteRangeValid: number) => number;
+  readonly cms_stream_update: (chunkPtr: number, chunkLen: number) => number;
+  readonly cms_stream_finish_json: () => number;
 }
 
 export interface WasmCryptoModule {
@@ -152,6 +177,11 @@ export interface WasmCryptoModule {
   sha1(data: Uint8Array): Uint8Array;
   sha256(data: Uint8Array): Uint8Array;
   decryptOdfStream(params: DecryptOdfStreamParams): Uint8Array;
+  verifyPdfCmsSignature(
+    pdfBytes: Uint8Array,
+    byteRange: readonly [number, number, number, number],
+    cmsBytes: Uint8Array,
+  ): PdfCmsVerificationResult;
 }
 
 function wasmErrorFromCode(code: number): WasmCryptoError {
@@ -486,6 +516,58 @@ function createModule(exports: WasmExports): WasmCryptoModule {
 
       return plain;
     },
+
+    verifyPdfCmsSignature(pdfBytes, byteRange, cmsBytes) {
+      if (cmsBytes.length > 16 * 1024 * 1024) {
+        return { cryptoStatus: 'unsupported' };
+      }
+      const [off0, len0, off1, len1] = byteRange;
+      const byteRangeValid =
+        Number.isInteger(off0) &&
+        Number.isInteger(len0) &&
+        Number.isInteger(off1) &&
+        Number.isInteger(len1) &&
+        off0 === 0 &&
+        len0 >= 0 &&
+        off1 >= 0 &&
+        len1 >= 0 &&
+        off0 + len0 < off1 &&
+        off1 + len1 <= pdfBytes.length;
+
+      return withWasmBuffer(cmsBytes, (cmsPtr, cmsLen) => {
+        const needsChunks = ensureOk(exports.cms_stream_begin(cmsPtr, cmsLen, byteRangeValid ? 1 : 0));
+        if (needsChunks === 1 && byteRangeValid) {
+          const maxSliceLen = Math.max(len0, len1);
+          const scratchLen = Math.min(1024 * 1024, maxSliceLen);
+          if (scratchLen > 0) {
+            withWasmScratch(scratchLen, (chunkPtr) => {
+              const feedRange = (start: number, length: number): void => {
+                let offset = 0;
+                while (offset < length) {
+                  const take = Math.min(scratchLen, length - offset);
+                  const slice = pdfBytes.subarray(start + offset, start + offset + take);
+                  new Uint8Array(memory.buffer, chunkPtr, take).set(slice);
+                  ensureOk(exports.cms_stream_update(chunkPtr, take));
+                  offset += take;
+                }
+              };
+              feedRange(off0, len0);
+              feedRange(off1, len1);
+            });
+          }
+        }
+        try {
+          ensureOk(exports.cms_stream_finish_json());
+          const outPtr = exports.last_output_ptr();
+          const outLen = exports.last_output_len();
+          const jsonBytes = new Uint8Array(memory.buffer, outPtr, outLen);
+          const jsonText = new TextDecoder().decode(jsonBytes);
+          return JSON.parse(jsonText) as PdfCmsVerificationResult;
+        } finally {
+          exports.free_last_output();
+        }
+      });
+    },
   };
 
   return module;
@@ -520,13 +602,25 @@ function wasmInstance(
   return outcome as WebAssembly.Instance;
 }
 
-async function instantiateFromBytes(bytes: Uint8Array): Promise<WasmCryptoModule> {
-  const outcome = await WebAssembly.instantiate(bytes, { env: {} });
-  const ex = wasmInstance(outcome).exports as unknown as WasmExports;
+const LOADED_CRYPTO_GLOBAL_KEY = Symbol.for('@office-document-viewer/wasm-crypto/loaded');
+
+let cachedModule: WasmCryptoModule | undefined;
+let cachedLoad: Promise<WasmCryptoModule> | undefined;
+
+function fromInstance(instance: WebAssembly.Instance): WasmCryptoModule {
+  const ex = instance.exports as unknown as WasmExports;
   if (!ex.memory || typeof ex.alloc !== 'function') {
     throw new WasmCryptoError('WASM_LOAD_FAILED', 'invalid odv_wasm_crypto exports');
   }
-  return createModule(ex);
+  const mod = createModule(ex);
+  cachedModule = mod;
+  (globalThis as Record<symbol, unknown>)[LOADED_CRYPTO_GLOBAL_KEY] = mod;
+  return mod;
+}
+
+async function instantiateFromBytes(bytes: Uint8Array): Promise<WasmCryptoModule> {
+  const outcome = await WebAssembly.instantiate(bytes, { env: {} });
+  return fromInstance(wasmInstance(outcome));
 }
 
 async function instantiateDefault(): Promise<WasmCryptoModule> {
@@ -534,10 +628,7 @@ async function instantiateDefault(): Promise<WasmCryptoModule> {
   if (!isNodeLike() && typeof WebAssembly.instantiateStreaming === 'function') {
     try {
       const compiled = await WebAssembly.instantiateStreaming(fetch(url), { env: {} });
-      const ex = compiled.instance.exports as unknown as WasmExports;
-      if (ex.memory && typeof ex.alloc === 'function') {
-        return createModule(ex);
-      }
+      return fromInstance(compiled.instance);
     } catch {
       /* fall back to arrayBuffer path */
     }
@@ -545,7 +636,47 @@ async function instantiateDefault(): Promise<WasmCryptoModule> {
   return instantiateFromBytes(await loadDefaultWasmBytes());
 }
 
-let cachedLoad: Promise<WasmCryptoModule> | undefined;
+interface NodeFs {
+  readFileSync(path: URL): Uint8Array<ArrayBuffer>;
+}
+
+function nodeBuiltin<T>(id: string): T | undefined {
+  const proc = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process;
+  try {
+    return proc?.getBuiltinModule?.(id) as T | undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The already-instantiated module, or `undefined` if neither `loadWasmCrypto()`
+ * nor `loadWasmCryptoSync()` has completed. Zero async overhead.
+ */
+export function getLoadedWasmCrypto(): WasmCryptoModule | undefined {
+  return cachedModule;
+}
+
+/**
+ * Synchronously instantiates the singleton module under Node / Bun (reads
+ * `../wasm/odv_wasm_crypto.wasm` next to this file). Returns the cached module
+ * when one is already loaded, and `undefined` in browsers or on any failure.
+ */
+export function loadWasmCryptoSync(): WasmCryptoModule | undefined {
+  if (cachedModule) return cachedModule;
+  if (!isNodeLike()) return undefined;
+  try {
+    const fs = nodeBuiltin<NodeFs>('node:fs');
+    if (!fs) return undefined;
+    const bytes = fs.readFileSync(new URL('../wasm/odv_wasm_crypto.wasm', import.meta.url));
+    const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes), { env: {} });
+    const mod = fromInstance(instance);
+    cachedLoad ??= Promise.resolve(mod);
+    return mod;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Lazily instantiates a singleton WASM crypto module. Importing this package does
@@ -567,6 +698,22 @@ export async function loadWasmCrypto(wasmBytes?: Uint8Array): Promise<WasmCrypto
     })();
   }
   return cachedLoad;
+}
+
+/**
+ * Verify a PDF PKCS#7 / CMS `SignedData` signature over `/ByteRange` slices using
+ * the loaded (or Node-sync-loaded) `@office-document-viewer/wasm-crypto` island.
+ */
+export function verifyPdfCmsSignature(
+  pdfBytes: Uint8Array,
+  byteRange: readonly [number, number, number, number],
+  cmsBytes: Uint8Array,
+): PdfCmsVerificationResult {
+  const mod = getLoadedWasmCrypto() ?? loadWasmCryptoSync();
+  if (!mod) {
+    throw new WasmCryptoError('WASM_LOAD_FAILED', 'wasm crypto module not loaded; call loadWasmCrypto() first');
+  }
+  return mod.verifyPdfCmsSignature(pdfBytes, byteRange, cmsBytes);
 }
 
 /** Delegates to `module.withWasmBuffer` (alloc → fn → zero? → dealloc). */

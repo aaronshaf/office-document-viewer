@@ -29,14 +29,23 @@ import {
 } from '@office-document-viewer/core';
 import {
   buildFontPlan,
+  exportAccessibleEpub,
   exportSelfContainedHtml,
   mountDocument,
+  renderAccessibleHtmlDocument,
+  type AccessibleExportLabels,
   type OutlineItem,
   type RenderMode,
   type RenderOptions,
 } from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
 import { focusFirstFocusable, preferredScrollBehavior, trapFocusKeyDown } from '../lib/a11y';
+import {
+  findNextStructuralTarget,
+  resolveReaderNavKey,
+  type ReaderNavKind,
+  type ReaderNavMessages,
+} from '../lib/readerNav';
 import {
   ANNOTATION_COLORS,
   QUICK_REACTIONS,
@@ -58,6 +67,21 @@ import {
   type ReaderAnnotation,
   type SelectionAnchor,
 } from '../lib/annotations';
+import {
+  exportAnnotationsAsMarkdown,
+  exportAnnotationsAsW3cJson,
+  looksLikeW3cAnnotations,
+  parseW3cAnnotations,
+} from '../lib/annotationsExport';
+import {
+  attachInteractivePdfForms,
+  clearPdfFormValues,
+  exportPdfFormValuesJson,
+  hasFillablePdfFields,
+  loadPdfFormValues,
+  savePdfFormValues,
+  type PdfFormValues,
+} from '../lib/pdfForms';
 import { clearHighlights, findMatches, paintHighlights } from '../lib/find';
 import { extractCleanDocumentCopy } from '../lib/documentCopy';
 import { documentToMarkdown, semanticHtmlToMarkdown } from '../lib/documentMarkdown';
@@ -70,6 +94,8 @@ import {
   type IntelligentPdfSelection,
 } from '../lib/pdfSelection';
 import { buildPdfOutline, pdfPageDomId, type PdfOutlineEntry } from '../lib/outline';
+import type { StructureNode } from '../lib/structureTree';
+import { StructureView } from './StructureView';
 import { pdfToMarkdown } from '../lib/pdfExport';
 import { getRawPdfBytes } from '../lib/load';
 import {
@@ -769,6 +795,7 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 }
 
 const EMPTY_ANNOTATIONS: readonly ReaderAnnotation[] = [];
+const EMPTY_PDF_FORM_VALUES: PdfFormValues = Object.freeze({}) as PdfFormValues;
 const ANNOTATION_STATUS_MS = 2600;
 
 /** Groups threaded Word comments: replies nest under an existing parent; orphans stay top-level. */
@@ -800,8 +827,8 @@ function annotationFileBase(title: string): string {
   return base === '' ? 'document' : base;
 }
 
-function downloadTextFile(filename: string, text: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+function downloadBlobFile(filename: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
@@ -809,6 +836,27 @@ function downloadTextFile(filename: string, text: string, type: string): void {
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadTextFile(filename: string, text: string, type: string): void {
+  downloadBlobFile(filename, new Blob([text], { type }));
+}
+
+const READER_NAV_KINDS: readonly ReaderNavKind[] = ['heading', 'table', 'footnote', 'figure', 'math'];
+
+/** Builds the Reader-navigation announcement templates from the active locale. */
+function readerNavMessages(t: (key: string) => string): ReaderNavMessages {
+  const entries = READER_NAV_KINDS.map((kind) => [
+    kind,
+    {
+      found: t(`viewer.readerNav.${kind}.found`),
+      foundText: t(`viewer.readerNav.${kind}.foundText`),
+      none: t(`viewer.readerNav.${kind}.none`),
+      noNext: t(`viewer.readerNav.${kind}.noNext`),
+      noPrev: t(`viewer.readerNav.${kind}.noPrev`),
+    },
+  ]);
+  return Object.fromEntries(entries) as ReaderNavMessages;
 }
 
 function exportFileBasename(title: string): string {
@@ -851,7 +899,7 @@ const DOCUMENT_MENUS: readonly { readonly id: DocumentMenuId; readonly labelKey:
 
 /** Visual state mirrored into the URL (`mode`, `zoom`, `page`, `slide`, `pos`) so links restore the same view. */
 export interface ViewerUrlViewState {
-  readonly mode?: 'page-sheet' | 'paginated' | 'reflow';
+  readonly mode?: 'page-sheet' | 'paginated' | 'reflow' | 'structure';
   readonly zoom?: number | 'fit';
   readonly page?: number;
   readonly slide?: number;
@@ -861,6 +909,7 @@ export interface ViewerUrlViewState {
 /** Latest visual state, read by the debounced URL sync without re-running effects on every scroll frame. */
 interface ViewStateSnapshot {
   readonly isPresentation: boolean;
+  readonly structureOpen: boolean;
   readonly mode: RenderMode;
   readonly fitToWidth: boolean;
   readonly manualZoom: number;
@@ -918,6 +967,12 @@ function viewUrlStateFor(
   workspace: HTMLElement | null,
 ): ViewerUrlViewState {
   const zoom: number | 'fit' = snapshot.fitToWidth ? 'fit' : snapshot.manualZoom;
+  if (snapshot.structureOpen) {
+    // Structure has no zoom or scroll of its own; keep the slide so returning to Slides restores it.
+    return snapshot.isPresentation
+      ? { mode: 'structure', slide: snapshot.activeSlideIndex + 1 }
+      : { mode: 'structure' };
+  }
   if (snapshot.isPresentation) {
     return { zoom, slide: snapshot.activeSlideIndex + 1 };
   }
@@ -930,6 +985,36 @@ function viewUrlStateFor(
     ...(ratio > 0.005 ? { pos: Math.round(ratio * 1000) / 1000 } : {}),
   };
 }
+
+/**
+ * Finds the rendered element a Structure node points at: its own DOM id (paragraph, table, slide, PDF page),
+ * falling back to the 1-based PDF page number. Returns null when the stage has no such element.
+ */
+function structureTargetElement(stage: HTMLElement, node: StructureNode): HTMLElement | null {
+  if (node.targetId !== undefined && node.targetId !== '') {
+    const byId = stage.querySelector<HTMLElement>(`#${CSS.escape(node.targetId)}`);
+    if (byId !== null) {
+      return byId;
+    }
+  }
+  if (node.pageNumber !== undefined) {
+    return (
+      stage.querySelector<HTMLElement>(`#${CSS.escape(pdfPageDomId(node.pageNumber))}`) ??
+      stage.querySelectorAll<HTMLElement>('.odv-pdf-page, .odv-page')[node.pageNumber - 1] ??
+      null
+    );
+  }
+  return null;
+}
+
+/** Frames to wait for a Structure jump target to mount (the document remounts when the render mode changes). */
+const STRUCTURE_JUMP_MAX_FRAMES = 60;
+
+/**
+ * Shared width for the Pages · Reader · Structure segments, so selecting a different segment (which changes
+ * the label weight) never reflows the toolbar.
+ */
+const SEGMENT_BUTTON_STYLE = { minWidth: '6.5rem' } as const;
 
 export interface ViewerProps {
   readonly doc: OfficeDocumentIR;
@@ -966,7 +1051,7 @@ export function Viewer({
     toggleHighContrast,
     toggleDyslexiaMode,
   } = display;
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const stageRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLElement>(null);
   const findInputRef = useRef<HTMLInputElement>(null);
@@ -1092,6 +1177,12 @@ export function Viewer({
   );
   const [slideView, setSlideView] = useState<SlideView>('scroll');
   slideViewRef.current = slideView;
+  // Structure is a third view over the same document: the stage stays mounted but hidden, so Pages and
+  // Slides keep their scroll position and the document is not re-parsed when switching back.
+  const [structureOpen, setStructureOpen] = useState<boolean>(
+    () => initialViewState?.mode === 'structure',
+  );
+  const pendingStructureJumpRef = useRef<StructureNode | null>(null);
   const [notePopover, setNotePopover] = useState<NotePopover | null>(null);
   const [noteCopyState, setNoteCopyState] = useState<'idle' | 'copied'>('idle');
   const [mathPopover, setMathPopover] = useState<MathPopover | null>(null);
@@ -1168,11 +1259,20 @@ export function Viewer({
   const [editingAnnotationId, setEditingAnnotationId] = useState<string | null>(null);
   const [editColor, setEditColor] = useState<AnnotationColor>('amber');
   const [editNote, setEditNote] = useState('');
-  const [pdfFormValues, setPdfFormValues] = useState<ReadonlyMap<string, string | boolean>>(
-    () => new Map(),
+  const [pdfFormState, setPdfFormState] = useState<{ readonly key: string; readonly values: PdfFormValues }>(
+    () => ({ key: docKey, values: doc.kind === 'pdf' ? loadPdfFormValues(docKey) : {} }),
   );
-  const pdfFormValuesRef = useRef<ReadonlyMap<string, string | boolean>>(pdfFormValues);
+  // Values always belong to the current document fingerprint; a stale state from the previous document is ignored.
+  const pdfFormValues: PdfFormValues = pdfFormState.key === docKey ? pdfFormState.values : EMPTY_PDF_FORM_VALUES;
+  const pdfFormValuesRef = useRef<PdfFormValues>(pdfFormValues);
   pdfFormValuesRef.current = pdfFormValues;
+  const setPdfFormValues = useCallback(
+    (next: PdfFormValues): void => {
+      setPdfFormState({ key: docKey, values: next });
+      savePdfFormValues(docKey, next);
+    },
+    [docKey],
+  );
   const [formResetTick, setFormResetTick] = useState(0);
 
   const flowDoc = doc.kind === 'flow' ? doc : null;
@@ -1195,6 +1295,7 @@ export function Viewer({
       ),
     );
   }, [doc, rawPdfBytes]);
+  const hasFillablePdf = useMemo(() => doc.kind === 'pdf' && hasFillablePdfFields(doc), [doc]);
   const pdfOutline = useMemo(() => (doc.kind === 'pdf' ? buildPdfOutline(doc) : []), [doc]);
   const supportsNotesPanel = flowDoc !== null || isPdf;
   const commentThreads = useMemo(() => groupCommentThreads(flowDoc?.comments), [flowDoc]);
@@ -1225,12 +1326,35 @@ export function Viewer({
       : truncateNoteLabel(plainTextFromBlocks(activePresentationSlide.speakerNotes), 2000);
 
   const selectRenderMode = useCallback((nextMode: RenderMode) => {
+    setStructureOpen(false);
     setMode(nextMode);
     if (isMobileViewport()) {
       setFitToWidth(nextMode !== 'reflow');
     }
     announceViewer(nextMode === 'reflow' ? t('viewer.announce.readerView') : t('viewer.announce.pagesView'));
   }, [announceViewer, t]);
+
+  const selectStructureView = useCallback(() => {
+    setStructureOpen(true);
+    announceViewer(t('viewer.announce.structureView'));
+  }, [announceViewer, t]);
+
+  /**
+   * Structure → document. Pages is the target for flow and fixed-page documents (both have page or anchor
+   * targets); presentations return to Slides. The actual scroll runs after the stage is visible (see the
+   * pending-jump effect), because the stage is hidden while Structure is open.
+   */
+  const jumpToStructureNode = useCallback(
+    (node: StructureNode) => {
+      pendingStructureJumpRef.current = node;
+      if (isPresentation) {
+        setStructureOpen(false);
+      } else {
+        selectRenderMode(pagesMode);
+      }
+    },
+    [isPresentation, pagesMode, selectRenderMode],
+  );
 
   // Reader mode always reflows fluidly to the available width, so Fit-to-Width zoom scaling
   // only applies to fixed-page / slide modes (never shrink Reader text as the browser narrows).
@@ -1286,8 +1410,17 @@ export function Viewer({
     setDraftAnchor(null);
     setDraftNote('');
     setEditingAnnotationId(null);
-    setPdfFormValues(new Map());
   }, [doc]);
+
+  // Restore the session-persisted form values that belong to the current PDF fingerprint.
+  useEffect(() => {
+    setPdfFormState((previous) =>
+      previous.key === docKey
+        ? previous
+        : { key: docKey, values: doc.kind === 'pdf' ? loadPdfFormValues(docKey) : {} },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docKey]);
 
   // Load the persisted annotations that belong to the current document fingerprint.
   useEffect(() => {
@@ -1917,74 +2050,15 @@ export function Viewer({
     }
   }, [doc, mode, highContrast, renderTheme, dyslexiaMode, revisionMode, showMarkup, formResetTick, t]);
 
-  // Keep PDF form edits synchronized with Viewer state and restore them across re-mounts (e.g., Reader ↔ Pages).
+  // Keep PDF form edits synchronized with Viewer state and restore them across re-mounts (Reader ↔ Pages,
+  // theme / display changes) and lazily hydrated pages. Radio groups stay exclusive in the stored values.
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage || doc.kind !== 'pdf' || mode === 'reflow') {
       return undefined;
     }
-    const existing = pdfFormValuesRef.current;
-    if (existing.size > 0) {
-      for (const control of stage.querySelectorAll<HTMLElement>('.odv-pdf-field-control')) {
-        const key = control.dataset.fieldKey ?? control.dataset.fieldName ?? '';
-        if (key === '' || !existing.has(key)) {
-          continue;
-        }
-        const val = existing.get(key)!;
-        const role = control.getAttribute('role');
-        if (role === 'checkbox') {
-          const checked = Boolean(val);
-          control.setAttribute('aria-checked', checked ? 'true' : 'false');
-          control.dataset.fieldChecked = checked ? 'true' : 'false';
-          control.textContent = checked ? '✓' : '';
-        } else if (role === 'radio') {
-          const onValue = control.dataset.fieldOnValue ?? 'On';
-          const selected = val === true || val === onValue;
-          control.setAttribute('aria-checked', selected ? 'true' : 'false');
-          control.dataset.fieldChecked = selected ? 'true' : 'false';
-          control.textContent = selected ? '●' : '';
-        } else if (control.classList.contains('odv-pdf-annot-comb')) {
-          const strVal = String(val);
-          const input = control.querySelector<HTMLInputElement>('.odv-pdf-comb-input');
-          if (input !== null) {
-            input.value = strVal;
-          }
-          const chars = Array.from(strVal);
-          control.querySelectorAll<HTMLElement>('.odv-pdf-comb-cell').forEach((cell, idx) => {
-            cell.textContent = chars[idx] ?? '';
-          });
-        } else if (
-          control instanceof HTMLInputElement ||
-          control instanceof HTMLTextAreaElement ||
-          control instanceof HTMLSelectElement
-        ) {
-          control.value = String(val);
-        }
-      }
-    }
-
-    const onFormChange = (event: Event): void => {
-      const detail = (
-        event as CustomEvent<{
-          readonly key?: string;
-          readonly value?: string | boolean;
-        }>
-      ).detail;
-      if (detail?.key === undefined || detail.key === '' || detail.value === undefined) {
-        return;
-      }
-      setPdfFormValues((prev) => {
-        const next = new Map(prev);
-        next.set(detail.key!, detail.value!);
-        return next;
-      });
-    };
-
-    stage.addEventListener('odv-form-change', onFormChange);
-    return () => {
-      stage.removeEventListener('odv-form-change', onFormChange);
-    };
-  }, [doc, mode, highContrast, renderTheme, dyslexiaMode, formResetTick]);
+    return attachInteractivePdfForms(stage, doc, pdfFormValuesRef.current, setPdfFormValues);
+  }, [doc, mode, highContrast, renderTheme, dyslexiaMode, formResetTick, setPdfFormValues]);
 
   // Re-anchor reader highlights after every (re)mount: they survive Page-Sheet / Paginated / Reflow.
   useEffect(() => {
@@ -3176,7 +3250,22 @@ export function Viewer({
       return;
     }
     try {
-      const parsed = parseAnnotationsJson(await file.text());
+      const text = await file.text();
+      if (looksLikeW3cAnnotations(text)) {
+        const w3c = parseW3cAnnotations(text, docKey);
+        if (!w3c.ok) {
+          announceAnnotation(
+            w3c.error === 'too-large' || w3c.error === 'too-many-items'
+              ? t('viewer.announce.importTooLarge')
+              : t('viewer.announce.importInvalid'),
+          );
+        } else {
+          commitAnnotations(mergeAnnotations(readerAnnotationsRef.current, w3c.annotations));
+          announceAnnotation(t('viewer.announce.imported', { count: w3c.annotations.length }));
+        }
+        return;
+      }
+      const parsed = parseAnnotationsJson(text);
       if (!parsed.ok) {
         announceAnnotation(parsed.error);
       } else {
@@ -3189,6 +3278,65 @@ export function Viewer({
     } finally {
       input.value = '';
     }
+  }
+
+  /** 1-based page number per annotation (PDF pages / paginated sheets); empty in Reader mode. */
+  function annotationPageMap(): ReadonlyMap<string, number> {
+    const pages = new Map<string, number>();
+    const stage = stageRef.current;
+    if (stage === null || mode === 'reflow') {
+      return pages;
+    }
+    const pageEls = Array.from(stage.querySelectorAll<HTMLElement>('.odv-pdf-page, .odv-page'));
+    if (pageEls.length === 0) {
+      return pages;
+    }
+    for (const ann of readerAnnotationsRef.current) {
+      const range = resolveAnnotationRange(stage, ann);
+      const node = range?.startContainer;
+      const element = node instanceof Element ? node : (node?.parentElement ?? null);
+      const index = pageEls.indexOf(element?.closest<HTMLElement>('.odv-pdf-page, .odv-page') ?? stage);
+      if (index >= 0) {
+        pages.set(ann.id, index + 1);
+      }
+    }
+    return pages;
+  }
+
+  function exportAnnotationsW3c(): void {
+    if (readerAnnotations.length === 0) {
+      return;
+    }
+    downloadTextFile(
+      `${annotationFileBase(title)}-annotations.w3c.json`,
+      exportAnnotationsAsW3cJson(readerAnnotations, { fileName: title, title, pages: annotationPageMap() }),
+      'application/ld+json;charset=utf-8',
+    );
+    announceAnnotation(t('viewer.announce.exportedAnnotationsW3c'));
+  }
+
+  function exportAnnotationsMarkdownFile(): void {
+    if (readerAnnotations.length === 0) {
+      return;
+    }
+    downloadTextFile(
+      `${annotationFileBase(title)}-annotations.md`,
+      exportAnnotationsAsMarkdown(readerAnnotations, title, { pages: annotationPageMap() }),
+      'text/markdown;charset=utf-8',
+    );
+    announceAnnotation(t('viewer.announce.exportedAnnotationsMarkdown'));
+  }
+
+  function exportPdfFormData(): void {
+    if (doc.kind !== 'pdf') {
+      return;
+    }
+    downloadTextFile(
+      `${annotationFileBase(title)}-form-data.json`,
+      exportPdfFormValuesJson(doc, pdfFormValuesRef.current),
+      'application/json',
+    );
+    announceViewer(t('viewer.announce.exportedFormData'));
   }
 
   async function copyAnnotationsMarkdown(): Promise<void> {
@@ -3453,12 +3601,55 @@ export function Viewer({
   // debounced timers always read the latest committed values.
   viewSnapshotRef.current = {
     isPresentation,
+    structureOpen,
     mode,
     fitToWidth,
     manualZoom,
     activeSlideIndex,
     pageCurrent: pageTelemetry?.current ?? null,
   };
+
+  // Applies a Structure jump once the stage shows the document again. Retries for a few frames because a
+  // render-mode change remounts the document, and gives up quietly when the node has no rendered target.
+  useEffect(() => {
+    if (structureOpen) {
+      return undefined;
+    }
+    let frame = 0;
+    let frames = 0;
+    const attempt = () => {
+      const node = pendingStructureJumpRef.current;
+      if (node === null) {
+        return;
+      }
+      const stage = stageRef.current;
+      if (stage !== null && stage.dataset.docLoaded === 'true') {
+        if (isPresentation) {
+          const slideMatch = /^slide-(\d+)$/.exec(node.targetId ?? '');
+          if (slideMatch !== null) {
+            pendingStructureJumpRef.current = null;
+            jumpToSlide(Number(slideMatch[1]) - 1);
+            return;
+          }
+        } else {
+          const target = structureTargetElement(stage, node);
+          if (target !== null) {
+            pendingStructureJumpRef.current = null;
+            target.scrollIntoView({ block: 'start', behavior: preferredScrollBehavior() });
+            return;
+          }
+        }
+      }
+      frames += 1;
+      if (frames < STRUCTURE_JUMP_MAX_FRAMES) {
+        frame = window.requestAnimationFrame(attempt);
+      } else {
+        pendingStructureJumpRef.current = null;
+      }
+    };
+    frame = window.requestAnimationFrame(attempt);
+    return () => window.cancelAnimationFrame(frame);
+  }, [structureOpen, mode, doc, isPresentation, jumpToSlide]);
 
   // Restore scroll position / page / slide from the URL exactly once, after the document has mounted into the stage.
   useEffect(() => {
@@ -3525,7 +3716,7 @@ export function Viewer({
     if (viewRestoredRef.current) {
       scheduleViewSync(VIEW_SYNC_CHANGE_DEBOUNCE_MS);
     }
-  }, [mode, fitToWidth, manualZoom, activeSlideIndex, pageTelemetry?.current, scheduleViewSync]);
+  }, [mode, structureOpen, fitToWidth, manualZoom, activeSlideIndex, pageTelemetry?.current, scheduleViewSync]);
 
   // Scrolling syncs the position after a longer debounce, so the URL is written once the reader settles.
   useEffect(() => {
@@ -3936,6 +4127,39 @@ export function Viewer({
           return;
         }
 
+        // Reader-mode structural navigation (h / t / f / g / m, Shift = backward). Only in Reader view, never
+        // with Ctrl/Meta/Alt, and never while typing (all guarded above). Takes precedence over the `M`
+        // tracked-changes toggle in Reader view; that toggle stays available from the View menu.
+        if (mode === 'reflow' && doc.kind !== 'presentation') {
+          const nav = resolveReaderNavKey(event);
+          const surface = stageRef.current;
+          if (nav !== null && surface !== null) {
+            event.preventDefault();
+            const root = surface.querySelector<HTMLElement>('.odv-root') ?? surface;
+            // Anchor: the focused element inside the document (the previous jump target keeps focus), else the
+            // caret / selection, else the viewport.
+            const active = document.activeElement;
+            let anchor: Element | null = null;
+            if (active !== null && active !== document.body && active !== root && root.contains(active)) {
+              anchor = active;
+            } else {
+              const sel = window.getSelection();
+              const node = sel !== null && sel.rangeCount > 0 ? sel.anchorNode : null;
+              const el = node instanceof Element ? node : (node?.parentElement ?? null);
+              anchor = el !== null && root.contains(el) ? el : null;
+            }
+            const message = findNextStructuralTarget(
+              root,
+              nav.kind,
+              nav.direction,
+              anchor,
+              readerNavMessages(t),
+            );
+            announceViewer(message);
+            return;
+          }
+        }
+
         if (event.key === 'i' || event.key === 'I') {
           event.preventDefault();
           toggleInspectorPanel();
@@ -3950,12 +4174,19 @@ export function Viewer({
           }
           if (event.key === '1') {
             event.preventDefault();
+            setStructureOpen(false);
             setMode(doc.kind === 'pdf' ? 'page-sheet' : 'paginated');
             return;
           }
-          if (event.key === '2' || event.key === '3') {
+          if (event.key === '2') {
             event.preventDefault();
+            setStructureOpen(false);
             setMode('reflow');
+            return;
+          }
+          if (event.key === '3') {
+            event.preventDefault();
+            setStructureOpen(true);
             return;
           }
         }
@@ -4123,6 +4354,9 @@ export function Viewer({
     presentationOpen,
     exitPresentation,
     zoom,
+    mode,
+    t,
+    announceViewer,
   ]);
 
   const handleFindKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -4203,6 +4437,54 @@ export function Viewer({
       notes: archivalReaderNotes,
     });
     downloadTextFile(`${exportFileBasename(title)}-archival.html`, html, 'text/html;charset=utf-8');
+  }
+
+  /** UI-language labels are embedded only when the UI language matches the document language (the export carries one `lang`). */
+  function accessibleExportLabels(): Partial<AccessibleExportLabels> | undefined {
+    const primary = (tag: string): string => tag.toLowerCase().split(/[-_]/)[0] ?? '';
+    const docLang = doc.metadata.language ?? 'en';
+    if (primary(docLang) !== primary(i18n.resolvedLanguage ?? i18n.language ?? 'en')) {
+      return undefined;
+    }
+    return {
+      skipToMain: t('viewer.accessibleExport.skipToMain'),
+      tableOfContents: t('viewer.accessibleExport.tableOfContents'),
+      notes: t('viewer.accessibleExport.notes'),
+      backToReference: t('viewer.accessibleExport.backToReference'),
+      page: t('viewer.accessibleExport.page'),
+      slide: t('viewer.accessibleExport.slide'),
+      speakerNotes: t('viewer.accessibleExport.speakerNotes'),
+      untitled: t('viewer.accessibleExport.untitled'),
+      category: t('viewer.accessibleExport.category'),
+      pageList: t('viewer.accessibleExport.pageList'),
+      hiddenSlide: t('viewer.accessibleExport.hiddenSlide'),
+    };
+  }
+
+  function downloadAccessibleHtmlExport(): void {
+    const labels = accessibleExportLabels();
+    const html = renderAccessibleHtmlDocument(doc, {
+      title,
+      ...(labels !== undefined ? { labels } : {}),
+    });
+    downloadBlobFile(
+      `${exportFileBasename(title)}-accessible.html`,
+      new Blob([html], { type: 'text/html;charset=utf-8' }),
+    );
+    announceViewer(t('viewer.announce.accessibleHtmlExported'));
+  }
+
+  function downloadEpubExport(): void {
+    const labels = accessibleExportLabels();
+    const bytes = exportAccessibleEpub(doc, {
+      title,
+      ...(labels !== undefined ? { labels } : {}),
+    });
+    downloadBlobFile(
+      `${exportFileBasename(title)}.epub`,
+      new Blob([bytes as BlobPart], { type: 'application/epub+zip' }),
+    );
+    announceViewer(t('viewer.announce.epubExported'));
   }
 
   function downloadMarkdownExport(): void {
@@ -4324,7 +4606,7 @@ export function Viewer({
     if (rawPdfBytes === undefined) {
       return;
     }
-    const savedBytes = saveFilledPdf(rawPdfBytes, pdfFormValuesRef.current);
+    const savedBytes = saveFilledPdf(rawPdfBytes, new Map(Object.entries(pdfFormValuesRef.current)));
     const buffer = savedBytes.buffer.slice(
       savedBytes.byteOffset,
       savedBytes.byteOffset + savedBytes.byteLength,
@@ -4342,7 +4624,8 @@ export function Viewer({
   }
 
   function resetPdfForm(): void {
-    setPdfFormValues(new Map());
+    setPdfFormValues({});
+    clearPdfFormValues(docKey);
     setFormResetTick((tick) => tick + 1);
     announceViewer(t('viewer.announce.formReset'));
   }
@@ -4369,7 +4652,7 @@ export function Viewer({
           label: t('viewer.menuItems.saveFilledPdf'),
           onSelect: downloadFilledPdf,
         });
-        if (pdfFormValues.size > 0) {
+        if (Object.keys(pdfFormValues).length > 0) {
           entries.push({
             kind: 'item',
             key: 'reset-pdf-form',
@@ -4377,6 +4660,43 @@ export function Viewer({
             onSelect: resetPdfForm,
           });
         }
+      }
+      if (hasFillablePdf) {
+        entries.push({
+          kind: 'item',
+          key: 'export-form-data',
+          label: t('viewer.menuItems.exportFormData'),
+          testId: 'export-form-data',
+          onSelect: exportPdfFormData,
+        });
+      }
+      if (supportsNotesPanel) {
+        entries.push(sep('s-annotations'));
+        if (readerAnnotations.length > 0) {
+          entries.push(
+            {
+              kind: 'item',
+              key: 'export-annotations-w3c',
+              label: t('viewer.menuItems.exportAnnotationsW3c'),
+              testId: 'export-annotations-w3c',
+              onSelect: exportAnnotationsW3c,
+            },
+            {
+              kind: 'item',
+              key: 'export-annotations-md',
+              label: t('viewer.menuItems.exportAnnotationsMarkdown'),
+              testId: 'export-annotations-markdown',
+              onSelect: exportAnnotationsMarkdownFile,
+            },
+          );
+        }
+        entries.push({
+          kind: 'item',
+          key: 'import-annotations',
+          label: t('viewer.menuItems.importAnnotations'),
+          testId: 'import-annotations-menu',
+          onSelect: () => importInputRef.current?.click(),
+        });
       }
       if (flowDoc !== null || isPdf) {
         entries.push(
@@ -4400,6 +4720,20 @@ export function Viewer({
             label: t('viewer.menuItems.exportMarkdown'),
             onSelect: downloadMarkdownExport,
           },
+          {
+            kind: 'item',
+            key: 'export-accessible-html',
+            label: t('viewer.menuItems.exportAccessibleHtml'),
+            testId: 'export-accessible-html',
+            onSelect: downloadAccessibleHtmlExport,
+          },
+          {
+            kind: 'item',
+            key: 'export-epub',
+            label: t('viewer.menuItems.exportEpub'),
+            testId: 'export-epub',
+            onSelect: downloadEpubExport,
+          },
         );
       } else {
         entries.push(
@@ -4411,6 +4745,20 @@ export function Viewer({
             testId: 'copy-document-markdown',
             onSelect: () => void copyDocumentAsMarkdown(),
           },
+          {
+            kind: 'item',
+            key: 'export-accessible-html',
+            label: t('viewer.menuItems.exportAccessibleHtml'),
+            testId: 'export-accessible-html',
+            onSelect: downloadAccessibleHtmlExport,
+          },
+          {
+            kind: 'item',
+            key: 'export-epub',
+            label: t('viewer.menuItems.exportEpub'),
+            testId: 'export-epub',
+            onSelect: downloadEpubExport,
+          },
         );
       }
     } else if (id === 'view') {
@@ -4421,7 +4769,7 @@ export function Viewer({
             key: 'layout-pages',
             label: t('viewer.menuItems.pages'),
             role: 'menuitemradio',
-            checked: mode !== 'reflow',
+            checked: !structureOpen && mode !== 'reflow',
             hint: '1',
             onSelect: () => selectRenderMode(pagesMode),
           },
@@ -4430,9 +4778,18 @@ export function Viewer({
             key: 'layout-reflow',
             label: t('viewer.menuItems.reader'),
             role: 'menuitemradio',
-            checked: mode === 'reflow',
+            checked: !structureOpen && mode === 'reflow',
             hint: '2',
             onSelect: () => selectRenderMode('reflow'),
+          },
+          {
+            kind: 'item',
+            key: 'layout-structure',
+            label: t('viewer.menuItems.structure'),
+            role: 'menuitemradio',
+            checked: structureOpen,
+            hint: '3',
+            onSelect: () => selectStructureView(),
           },
           sep('s1'),
         );
@@ -4444,6 +4801,22 @@ export function Viewer({
             label: t('viewer.menuItems.present'),
             disabled: doc.slides.length === 0,
             onSelect: () => enterPresentation(),
+          },
+          {
+            kind: 'item',
+            key: 'layout-slides',
+            label: t('viewer.menuItems.slides'),
+            role: 'menuitemradio',
+            checked: !structureOpen,
+            onSelect: () => setStructureOpen(false),
+          },
+          {
+            kind: 'item',
+            key: 'layout-structure',
+            label: t('viewer.menuItems.structure'),
+            role: 'menuitemradio',
+            checked: structureOpen,
+            onSelect: () => selectStructureView(),
           },
           sep('s1'),
         );
@@ -4692,7 +5065,7 @@ export function Viewer({
     }
   }
 
-  const showRuler = !isMobile && !isPresentation && mode !== 'reflow' && rulerVisible;
+  const showRuler = !isMobile && !isPresentation && !structureOpen && mode !== 'reflow' && rulerVisible;
 
   const countLabel =
     findQuery.trim() === ''
@@ -4958,7 +5331,7 @@ export function Viewer({
               </div>
 
               <div className={styles.toolbarPrimaryActions}>
-                {hasEditablePdfForms && pdfFormValues.size > 0 && (
+                {hasEditablePdfForms && Object.keys(pdfFormValues).length > 0 && (
                   <button
                     type="button"
                     className={`${styles.button} ${styles.compareTrigger}`}
@@ -5044,7 +5417,8 @@ export function Viewer({
               <button
                 type="button"
                 className={styles.button}
-                aria-pressed={mode !== 'reflow'}
+                style={SEGMENT_BUTTON_STYLE}
+                aria-pressed={!structureOpen && mode !== 'reflow'}
                 onClick={() => selectRenderMode(pagesMode)}
               >
                 {t('viewer.toolbar.pages')}
@@ -5052,10 +5426,20 @@ export function Viewer({
               <button
                 type="button"
                 className={styles.button}
-                aria-pressed={mode === 'reflow'}
+                style={SEGMENT_BUTTON_STYLE}
+                aria-pressed={!structureOpen && mode === 'reflow'}
                 onClick={() => selectRenderMode('reflow')}
               >
                 {t('viewer.toolbar.reader')}
+              </button>
+              <button
+                type="button"
+                className={styles.button}
+                style={SEGMENT_BUTTON_STYLE}
+                aria-pressed={structureOpen}
+                onClick={() => selectStructureView()}
+              >
+                {t('viewer.toolbar.structure')}
               </button>
             </div>
           )}
@@ -5065,21 +5449,33 @@ export function Viewer({
               <button
                 type="button"
                 className={styles.button}
-                aria-pressed={slideView === 'scroll'}
-                onClick={() => setSlideView('scroll')}
+                aria-pressed={!structureOpen && slideView === 'scroll'}
+                onClick={() => {
+                  setStructureOpen(false);
+                  setSlideView('scroll');
+                }}
               >
                 {t('viewer.toolbar.scroll')}
               </button>
               <button
                 type="button"
                 className={styles.button}
-                aria-pressed={slideView === 'single'}
+                aria-pressed={!structureOpen && slideView === 'single'}
                 onClick={() => {
+                  setStructureOpen(false);
                   setSlideView('single');
                   workspaceRef.current?.scrollTo({ top: 0, behavior: 'auto' });
                 }}
               >
                 {t('viewer.toolbar.singleSlide')}
+              </button>
+              <button
+                type="button"
+                className={styles.button}
+                aria-pressed={structureOpen}
+                onClick={() => selectStructureView()}
+              >
+                {t('viewer.toolbar.structure')}
               </button>
               <button
                 ref={presentButtonRef}
@@ -5176,6 +5572,7 @@ export function Viewer({
 
           <span className={styles.toolbarDivider ?? ''} aria-hidden="true" />
 
+          {!structureOpen && (
           <div className={styles.toolbarZoom} role="group" aria-label={mode === 'reflow' ? t('viewer.display.textSize') : t('viewer.toolbar.zoom')}>
             <button
               type="button"
@@ -5221,6 +5618,7 @@ export function Viewer({
               </button>
             )}
           </div>
+          )}
 
           <div
             className={styles.findGroup ?? ''}
@@ -5428,7 +5826,8 @@ export function Viewer({
                   <button
                     type="button"
                     className={styles.button}
-                    aria-pressed={mode !== 'reflow'}
+                    style={SEGMENT_BUTTON_STYLE}
+                    aria-pressed={!structureOpen && mode !== 'reflow'}
                     onClick={() => {
                       selectRenderMode(pagesMode);
                       setMobileMenuOpen(false);
@@ -5439,13 +5838,59 @@ export function Viewer({
                   <button
                     type="button"
                     className={styles.button}
-                    aria-pressed={mode === 'reflow'}
+                    style={SEGMENT_BUTTON_STYLE}
+                    aria-pressed={!structureOpen && mode === 'reflow'}
                     onClick={() => {
                       selectRenderMode('reflow');
                       setMobileMenuOpen(false);
                     }}
                   >
                     {t('viewer.toolbar.reader')}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    style={SEGMENT_BUTTON_STYLE}
+                    aria-pressed={structureOpen}
+                    onClick={() => {
+                      selectStructureView();
+                      setMobileMenuOpen(false);
+                    }}
+                  >
+                    {t('viewer.toolbar.structure')}
+                  </button>
+                </div>
+              </section>
+            )}
+            {isPresentation && (
+              <section className={styles.mobileSheetSection}>
+                <span className={styles.mobileSheetLabel}>{t('viewer.toolbar.layout')}</span>
+                <div
+                  className={`${styles.segmentedControl ?? ''} ${styles.mobileSheetSegmented}`}
+                  role="group"
+                  aria-label={t('viewer.toolbar.layout')}
+                >
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-pressed={!structureOpen}
+                    onClick={() => {
+                      setStructureOpen(false);
+                      setMobileMenuOpen(false);
+                    }}
+                  >
+                    {t('viewer.toolbar.slides')}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    aria-pressed={structureOpen}
+                    onClick={() => {
+                      selectStructureView();
+                      setMobileMenuOpen(false);
+                    }}
+                  >
+                    {t('viewer.toolbar.structure')}
                   </button>
                 </div>
               </section>
@@ -6027,7 +6472,10 @@ export function Viewer({
               {renderError}
             </div>
           )}
-          {isPresentation && slideView === 'single' && !presentationOpen && doc.slides.length > 0 && (
+          {structureOpen && (
+            <StructureView doc={doc} title={title} onJumpToTarget={jumpToStructureNode} />
+          )}
+          {isPresentation && !structureOpen && slideView === 'single' && !presentationOpen && doc.slides.length > 0 && (
             <div
               className={`${styles.slideControls} no-print`}
               role="group"
@@ -6057,7 +6505,7 @@ export function Viewer({
           <div
             className={styles.zoomFrame}
             data-fit-width={effectiveFitToWidth ? 'true' : undefined}
-            style={{ zoom: zoom / 100 }}
+            style={structureOpen ? { display: 'none' } : { zoom: zoom / 100 }}
           >
             <div
               ref={stageRef}
@@ -6466,6 +6914,15 @@ export function Viewer({
                   <button
                     type="button"
                     className={styles.footerLink}
+                    data-testid="export-annotations-w3c-button"
+                    title={t('viewer.comments.exportW3cTitle')}
+                    onClick={exportAnnotationsW3c}
+                  >
+                    W3C
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.footerLink}
                     data-testid="copy-annotations-md"
                     title={t('viewer.comments.exportMarkdownTitle')}
                     onClick={() => void copyAnnotationsMarkdown()}
@@ -6530,7 +6987,7 @@ export function Viewer({
       </div>
 
       {isMobile ? (
-        (isPresentation || mode !== 'reflow') && (
+        (isPresentation || mode !== 'reflow') && !structureOpen && (
           <div className={styles.mobileStatusPillAnchor}>
             {mobilePageJumpOpen && (
               <button
@@ -7167,6 +7624,39 @@ export function Viewer({
               </dl>
             </section>
 
+            {!isPresentation && (
+              <section className={styles.shortcutsGroup} aria-labelledby="shortcuts-group-reader">
+                <h3 id="shortcuts-group-reader" className={styles.shortcutsGroupHeading}>
+                  {t('viewer.shortcuts.readerNavigation')}
+                </h3>
+                <dl className={styles.shortcutsLedger}>
+                  {(
+                    [
+                      ['H', 'viewer.shortcuts.readerNavHeading'],
+                      ['T', 'viewer.shortcuts.readerNavTable'],
+                      ['F', 'viewer.shortcuts.readerNavFootnote'],
+                      ['G', 'viewer.shortcuts.readerNavFigure'],
+                      ['M', 'viewer.shortcuts.readerNavMath'],
+                    ] as const
+                  ).map(([key, labelKey]) => (
+                    <div className={styles.shortcutsRow} key={key} data-testid={`shortcut-reader-nav-${key.toLowerCase()}`}>
+                      <dt>{t(labelKey)}</dt>
+                      <dd>
+                        <kbd>{key}</kbd>
+                        <span className={styles.shortcutsSep}>/</span>
+                        <span className={styles.shortcutsCombo}>
+                          <kbd>Shift</kbd>
+                          <span className={styles.shortcutsSep}>+</span>
+                          <kbd>{key}</kbd>
+                        </span>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <p style={{ margin: '0.5rem 0 0', fontSize: '0.8125rem' }}>{t('viewer.shortcuts.readerNavHint')}</p>
+              </section>
+            )}
+
             <section className={styles.shortcutsGroup} aria-labelledby="shortcuts-group-workspace">
               <h3 id="shortcuts-group-workspace" className={styles.shortcutsGroupHeading}>
                 {t('viewer.shortcuts.workspace')}
@@ -7199,6 +7689,14 @@ export function Viewer({
                   </dd>
                 </div>
               </dl>
+              {(flowDoc !== null || isPdf) && (
+                <p
+                  style={{ margin: '0.5rem 0 0', fontSize: '0.8125rem' }}
+                  data-testid="shortcuts-m-key-note"
+                >
+                  {t('viewer.shortcuts.mKeyNote')}
+                </p>
+              )}
             </section>
           </div>
 

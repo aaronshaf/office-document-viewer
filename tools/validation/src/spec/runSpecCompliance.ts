@@ -862,9 +862,15 @@ function clauseSmartArt(assert: Assert): void {
     `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/diagram"><dgm:relIds xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" r:dm="rIdDm1" r:lo="rIdLo1" r:qs="rIdQs1" r:cs="rIdCs1"/>` +
     `</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
   const doc = parseFlow(buildDocxFixture(body, { 'word/diagrams/data1.xml': data }, [['rIdDm1', DIAGRAM_DATA_TYPE, 'diagrams/data1.xml']]));
-  const text = bodyText(doc);
-  assert('SmartArt node text "Alpha step" preserved', text.includes('Alpha step'));
-  assert('SmartArt node text "Beta step" preserved', text.includes('Beta step'));
+  const smartArtImg = allInlines(doc).find((n) => n.kind === 'image');
+  const accessibleText = [
+    bodyText(doc),
+    smartArtImg?.kind === 'image' ? smartArtImg.alt : '',
+    smartArtImg?.kind === 'image' ? (smartArtImg.altList ?? []).join(' ') : '',
+  ].join(' ');
+  assert('SmartArt renders SVG diagram with accessible altList', smartArtImg?.kind === 'image' && doc.assets[smartArtImg.assetId]?.mimeType === 'image/svg+xml');
+  assert('SmartArt node text "Alpha step" preserved', accessibleText.includes('Alpha step'));
+  assert('SmartArt node text "Beta step" preserved', accessibleText.includes('Beta step'));
   assertIrSound(doc, assert, 'smartart');
 }
 

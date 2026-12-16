@@ -5,7 +5,7 @@
 import { getLoadedWasmJpx, loadWasmJpxSync } from '@office-document-viewer/wasm-jpx';
 import { getLoadedWasmMedia, loadWasmMediaSync } from '@office-document-viewer/wasm-media';
 import { zlibSync } from 'fflate';
-import { packJbig2PdfAsset } from '../media/wasmMedia.js';
+import { packCcittPdfAsset, packJbig2PdfAsset, type PackedCcittParams } from '../media/wasmMedia.js';
 import { GRAY, RGB, resolveColorSpace, type ColorSpace } from './colors.js';
 import { decodeStream, type DecodedStream } from './filters.js';
 import { isName, type PdfDict, type PdfObj, type PdfStream } from './lexer.js';
@@ -70,7 +70,7 @@ export function encodePng(width: number, height: number, channels: 1 | 2 | 3 | 4
 // ---------------------------------------------------------------- decoding
 
 export interface ImageAsset {
-  readonly mimeType: 'image/png' | 'image/jpeg' | 'image/x-jbig2' | 'image/jp2';
+  readonly mimeType: 'image/png' | 'image/jpeg' | 'image/x-jbig2' | 'image/x-ccitt' | 'image/jp2';
   readonly bytes: Uint8Array;
   readonly width: number;
   readonly height: number;
@@ -186,12 +186,65 @@ function decodeJpxAsset(
   };
 }
 
+function readCcittParams(reader: PdfReader, parms: PdfDict | undefined, width: number, height: number): PackedCcittParams {
+  const num = (key: string): number | undefined => (parms !== undefined ? reader.num(parms.m.get(key)) : undefined);
+  const bool = (key: string, def: boolean): boolean => {
+    if (parms === undefined) return def;
+    const v = reader.resolve(parms.m.get(key) ?? null);
+    return typeof v === 'boolean' ? v : def;
+  };
+  return {
+    columns: Math.trunc(num('Columns') ?? width),
+    rows: Math.trunc(num('Rows') ?? height),
+    k: Math.trunc(num('K') ?? 0),
+    blackIs1: bool('BlackIs1', false),
+    encodedByteAlign: bool('EncodedByteAlign', false),
+    endOfLine: bool('EndOfLine', false),
+    endOfBlock: bool('EndOfBlock', true),
+  };
+}
+
+function decodeCcittAsset(
+  reader: PdfReader,
+  dec: DecodedStream,
+  width: number,
+  height: number,
+): ImageAsset | undefined {
+  const params = readCcittParams(reader, dec.codecParms, width, height);
+  const wasm = getLoadedWasmMedia() ?? loadWasmMediaSync();
+  const decodeFn = wasm?.decodeCcittToPng;
+  if (decodeFn !== undefined) {
+    try {
+      const png = decodeFn(dec.bytes, params);
+      return { mimeType: 'image/png', bytes: png, width, height };
+    } catch (e) {
+      reader.diag.warn(
+        'PDF_IMAGE_CODEC',
+        'pdf',
+        `CCITTFaxDecode failed: ${e instanceof Error ? e.message : String(e)}`,
+      );
+      return undefined;
+    }
+  }
+  return {
+    mimeType: 'image/x-ccitt',
+    bytes: packCcittPdfAsset(dec.bytes, params),
+    width,
+    height,
+  };
+}
+
 function get(dict: PdfDict, ...keys: string[]): PdfObj | undefined {
   for (const k of keys) {
     const v = dict.m.get(k);
     if (v !== undefined) return v;
   }
   return undefined;
+}
+
+/** ISO 32000-1 §8.9.5.3 `/Interpolate` flag on image XObjects (default `false`). */
+export function readImageInterpolate(reader: PdfReader, dict: PdfDict): boolean {
+  return reader.resolve(get(dict, 'Interpolate', 'I') ?? null) === true;
 }
 
 /** Grey 8-bit alpha plane from a soft-mask / stencil-mask image stream, nearest-resampled to `w × h`. */
@@ -240,6 +293,7 @@ export function extractImage(
   if (dec.imageCodec === 'DCTDecode') return { mimeType: 'image/jpeg', bytes: dec.bytes, width, height };
   if (dec.imageCodec === 'JBIG2Decode') return decodeJbig2Asset(reader, dec, width, height);
   if (dec.imageCodec === 'JPXDecode') return decodeJpxAsset(reader, dec, width, height);
+  if (dec.imageCodec === 'CCITTFaxDecode') return decodeCcittAsset(reader, dec, width, height);
   if (dec.imageCodec !== undefined) {
     reader.diag.info('PDF_IMAGE_CODEC', 'pdf', `Image codec ${dec.imageCodec} is not displayable; placeholder omitted`);
     return undefined;

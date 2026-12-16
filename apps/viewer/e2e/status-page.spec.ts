@@ -28,7 +28,7 @@ test.describe('Status dashboard — URL state and parity table', () => {
     await page.goto('/status');
     await waitForStatusTable(page);
 
-    const rows = page.locator('#panel-visual tbody tr');
+    const rows = page.locator('#panel-visual table').first().locator('tbody tr');
     await expect(rows).toHaveCount(32);
 
     const scoreTexts = await rows.evaluateAll((trs) =>
@@ -49,6 +49,9 @@ test.describe('Status dashboard — URL state and parity table', () => {
     await expect(page.locator('abbr[title*="Structural Similarity"]').first()).toBeVisible();
     await expect(page.locator('abbr[title*="LibreOffice"]').first()).toBeVisible();
     await expect(page.locator('abbr[title*="Poppler"]').first()).toBeVisible();
+
+    // Expanded telemetry tables (PDF.js categories, deep-page samples, WASM budgets) are rendered.
+    await expect(page.locator('#panel-visual table')).toHaveCount(4);
   });
 
   test('DOCX filter updates URL, filters rows, and survives reload', async ({ page }) => {
@@ -58,14 +61,14 @@ test.describe('Status dashboard — URL state and parity table', () => {
     await page.getByRole('button', { name: /^DOCX/ }).click();
     await expect.poll(async () => (await urlParams(page)).get('format')).toBe('docx');
 
-    const rows = page.locator('#panel-visual tbody tr');
+    const rows = page.locator('#panel-visual table').first().locator('tbody tr');
     await expect(rows).toHaveCount(9);
     await expect(rows.first()).toContainText('DOCX');
 
     await page.reload();
     await waitForStatusTable(page);
     expect((await urlParams(page)).get('format')).toBe('docx');
-    await expect(page.locator('#panel-visual tbody tr')).toHaveCount(9);
+    await expect(page.locator('#panel-visual table').first().locator('tbody tr')).toHaveCount(9);
   });
 
   test('SSIM column toggles dir and Document sets sort=title', async ({ page }) => {

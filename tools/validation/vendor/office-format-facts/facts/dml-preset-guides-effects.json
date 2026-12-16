@@ -1,0 +1,228 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-preset-guides-effects",
+  "facts": [
+    {
+      "id": "dml.guide.arithmeticOperators",
+      "kind": "value-space",
+      "subject": ["a:gd/@fmla", "ST_GeomGuideFormula"],
+      "value": {
+        "*/": "(x * y) / z",
+        "+-": "x + y - z",
+        "+/": "(x + y) / z",
+        "?:": "if x > 0 then y else z",
+        "abs": "absolute value of x",
+        "max": "greater of x and y",
+        "min": "smaller of x and y",
+        "pin": "clamp y into [x, z]",
+        "val": "literal constant x"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.9.11 a:gd, §20.1.10.41 ST_GeomGuideFormula" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.guide.trigAndVectorOperators",
+      "kind": "value-space",
+      "subject": ["a:gd/@fmla", "ST_GeomGuideFormula"],
+      "value": {
+        "at2": "atan2(y, x) in 1/60000 deg",
+        "cat2": "x * cos(atan2(z, y))",
+        "sat2": "x * sin(atan2(z, y))",
+        "cos": "x * cos(y) with y in 1/60000 deg",
+        "sin": "x * sin(y) with y in 1/60000 deg",
+        "tan": "x * tan(y) with y in 1/60000 deg",
+        "mod": "sqrt(x^2 + y^2 + z^2)",
+        "sqrt": "sqrt(x)"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.9.11 a:gd, §20.1.10.41 ST_GeomGuideFormula" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.guide.builtInBoxVars",
+      "kind": "default",
+      "subject": ["a:gdLst", "a:path", "preset geometry guides"],
+      "value": {
+        "edges": { "l": 0, "t": 0, "r": "w", "b": "h" },
+        "size": { "w": "shape width", "h": "shape height" },
+        "centers": { "hc": "w/2", "vc": "h/2" },
+        "extrema": { "ss": "min(w, h)", "ls": "max(w, h)" },
+        "fractional_width": "wd2..wd32 shorthand for w/2 through w/32",
+        "fractional_height": "hd2..hd10 shorthand for h/2 through h/10",
+        "fractional_short_side": "ssd2..ssd32 shorthand for ss/2 through ss/32"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.9.11 a:gd, §20.1.9.18 a:prstGeom" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.guide.builtInAngleVars",
+      "kind": "unit",
+      "subject": ["a:gdLst", "preset geometry angular guides"],
+      "value": {
+        "units_per_degree": 60000,
+        "cd2": { "raw": 10800000, "degrees": 180 },
+        "cd4": { "raw": 5400000, "degrees": 90 },
+        "cd8": { "raw": 2700000, "degrees": 45 },
+        "3cd4": { "raw": 16200000, "degrees": 270 },
+        "3cd8": { "raw": 8100000, "degrees": 135 },
+        "5cd8": { "raw": 13500000, "degrees": 225 },
+        "7cd8": { "raw": 18900000, "degrees": 315 }
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.9.11 a:gd, §20.1.10.3 ST_Angle" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.guide.avLstOverrideAndPinning",
+      "kind": "behavior",
+      "subject": ["a:prstGeom/a:avLst/a:gd", "a:gdLst"],
+      "value": "a:avLst/a:gd entries that share a name with a preset default adjust guide replace that guide's value before a:gdLst evaluates top-to-bottom; preset definitions clamp user-supplied adjust values with pin(lo, adj, hi) so handle positions stay inside valid geometry bounds",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.9.2 a:avLst, §20.1.9.11 a:gd, §20.1.9.18 a:prstGeom" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.guide.inscribedTextRect",
+      "kind": "content-model",
+      "subject": ["a:rect", "a:custGeom", "a:prstGeom"],
+      "value": "a:rect @l, @t, @r, @b hold guide name references (not raw EMUs) delimiting the shape's inscribed text box; a:bodyPr inset margins apply after this rectangle is resolved in path coordinates",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.9.16 a:rect, §21.1.2.1.1 a:bodyPr" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.guide.arcToParameterization",
+      "kind": "behavior",
+      "subject": "a:arcTo",
+      "value": {
+        "wR_hR": "ellipse semi-axis radii along x and y in path coordinate units",
+        "stAng_swAng": "start angle and sweep in 1/60000 deg clockwise from +x",
+        "anchor": "current point fixes the arc start on the ellipse perimeter; the ellipse center shifts so the segment connects from the pen position through the requested sweep"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.9.4 a:arcTo" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.guide.pathFillLuminanceModes",
+      "kind": "value-space",
+      "subject": "a:path/@fill",
+      "value": {
+        "norm": "base path fill color unchanged",
+        "none": "subpath renders without fill",
+        "lighten": "tint fill color +40% toward white",
+        "lightenLess": "tint +20% toward white",
+        "darken": "shade -40% toward black",
+        "darkenLess": "shade -20% toward black"
+      },
+      "note": "preset 3D solids such as cube and can use contrasting lighten/darken faces for bevel illusion",
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.9.15 a:path, §20.1.10.55 ST_PathFillMode" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.effect.outerInnerShadow",
+      "kind": "attributes",
+      "subject": ["a:outerShdw", "a:innerShdw"],
+      "value": {
+        "blurRad": "Gaussian blur radius in EMU",
+        "dist": "offset distance in EMU",
+        "dir": "offset direction in 1/60000 deg clockwise from +x",
+        "sx_sy": "horizontal and vertical scale in 1/100000",
+        "kx_ky": "skew factors",
+        "algn": "nine-point anchor for shadow alignment relative to shape bounds",
+        "rotWithShape": "boolean: shadow rotates when shape @rot changes",
+        "inner_vs_outer": "inner shadow clips inside shape boundary; outer shadow renders outside"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.40 a:innerShdw, §20.1.8.45 a:outerShdw" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.effect.glowAndSoftEdge",
+      "kind": "attributes",
+      "subject": ["a:glow", "a:softEdge"],
+      "value": {
+        "a:glow": "@rad EMU radius of outward color halo using child fill color and alpha",
+        "a:softEdge": "@rad EMU inward alpha feather from shape edge toward interior"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.32 a:glow, §20.1.8.53 a:softEdge" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.effect.reflection",
+      "kind": "attributes",
+      "subject": "a:reflection",
+      "value": {
+        "blurRad": "Gaussian blur in EMU",
+        "stA_endA": "start and end alpha in 1/100000",
+        "stPos_endPos": "fade ramp positions along reflection axis in 1/100000",
+        "dist_dir": "offset distance (EMU) and direction (1/60000 deg CW from +x)",
+        "fadeDir": "axis along which alpha ramp progresses",
+        "sy": "vertical scale in 1/100000; typically -100000 for flip",
+        "algn": "nine-point anchor for reflection placement"
+      },
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.50 a:reflection" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.effect.blipAlphaAndLum",
+      "kind": "content-model",
+      "subject": ["a:alphaModFix", "a:lum", "a:grayscl"],
+      "value": {
+        "a:alphaModFix/@amt": "multiplicative alpha factor in 1/100000 applied to blip pixels",
+        "a:lum": "@bright and @contrast signed adjustments in 1/100000",
+        "a:grayscl": "desaturate blip to luminance grayscale"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §20.1.8.1 a:alphaModFix, §20.1.8.39 a:lum, §20.1.8.34 a:grayscl"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.effect.blipDuotoneBiLevelClrChange",
+      "kind": "content-model",
+      "subject": ["a:duotone", "a:biLevel", "a:clrChange"],
+      "value": {
+        "a:duotone": "two child colors map blip luminance ramp from black toward first color and white toward second",
+        "a:biLevel/@thresh": "hard monochrome threshold in 1/100000",
+        "a:clrChange": "replace pixels matching a:clrFrom with a:clrTo for chroma keying and recolor"
+      },
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §20.1.8.19 a:biLevel, §20.1.8.16 a:clrChange, §20.1.8.22 a:duotone"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.effect.effectDagVsEffectLst",
+      "kind": "behavior",
+      "subject": ["a:effectLst", "a:effectDag", "a:cont", "a:blend"],
+      "value": "a:effectLst applies its child effects in a fixed document order as a flat stack; a:effectDag composes the same primitives through a directed acyclic graph of a:cont containers grouping subtrees and a:blend nodes merging sibling branches",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.26 a:effectLst, §20.1.8.27 a:effectDag, §20.1.8.14 a:blend, §20.1.8.15 a:cont" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.guidesEffects.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "evaluate a:avLst overrides then walk a:gdLst sequentially with built-in l/t/r/b/w/h and pin/max/min trig operators",
+        "resolve a:rect guide names before applying a:bodyPr insets for text layout",
+        "position a:arcTo from current point using @wR/@hR and 1/60000 deg @stAng/@swAng",
+        "honor a:path/@fill luminance modes on multi-subpath presets",
+        "render a:effectLst in order or traverse a:effectDag blend/cont graph; apply blip alpha/lum and duotone/biLevel/clrChange on picture fills"
+      ],
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.9, §20.1.8" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

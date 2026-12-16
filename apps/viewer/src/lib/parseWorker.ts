@@ -44,6 +44,17 @@ const workerScope = (
 
 const PROGRESS_THROTTLE_MS = 16;
 
+/** PDF files begin with `%PDF-`; only those benefit from pre-warming wasm-media in the worker. */
+const PDF_HEADER = Uint8Array.of(0x25, 0x50, 0x44, 0x46, 0x2d);
+
+export function needsEagerWasmMediaWarm(bytes: Uint8Array): boolean {
+  if (bytes.length < PDF_HEADER.length) return false;
+  for (let i = 0; i < PDF_HEADER.length; i++) {
+    if (bytes[i] !== PDF_HEADER[i]) return false;
+  }
+  return true;
+}
+
 export function shouldEmitProgress(
   phase: string,
   fraction: number,
@@ -121,11 +132,14 @@ function warmWasmMedia(): Promise<void> {
 
 async function onParseWorkerMessage(event: MessageEvent<ParseWorkerRequest>): Promise<void> {
   const { id, bytes } = event.data;
-  await warmWasmMedia();
+  const view = new Uint8Array(bytes);
+  if (needsEagerWasmMediaWarm(view)) {
+    await warmWasmMedia();
+  }
   let lastPhase: string | undefined;
   let lastTs = Number.NEGATIVE_INFINITY;
   try {
-    const doc = parseDocumentWithProgress(new Uint8Array(bytes), {}, (ev) => {
+    const doc = parseDocumentWithProgress(view, {}, (ev) => {
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       if (!shouldEmitProgress(ev.phase, ev.fraction, lastPhase, now - lastTs)) {
         return;
@@ -163,7 +177,6 @@ async function onParseWorkerMessage(event: MessageEvent<ParseWorkerRequest>): Pr
 
 try {
   workerScope.addEventListener('message', onParseWorkerMessage);
-  void warmWasmMedia();
 } catch {
   // Loaded outside a worker (unit tests) — helpers remain usable.
 }

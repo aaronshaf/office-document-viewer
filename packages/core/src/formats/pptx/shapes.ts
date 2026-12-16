@@ -1,5 +1,13 @@
+import type { AssetEntry, ImageNode, SlideElement } from '../../ir/types.js';
+import type { RelationshipSet } from '../../archive/opc.js';
+import type { Archive } from '../../archive/zip.js';
 import { NS } from '../../xml/namespaces.js';
 import { childElements, findDescendant, getAttr, type XmlElement } from '../../xml/parser.js';
+import {
+  loadSmartArtPartsFromGraphicData,
+  parseSmartArtDiagram,
+  registerSmartArtSvgAsset,
+} from '../ooxml/smartArt.js';
 import { prstDashToArray, resolveLineWidthEmu } from '../ooxml/connectorsLines.js';
 import { emuToPt } from '../ooxml/units.js';
 import {
@@ -771,5 +779,65 @@ export function resolveEffectiveLine(
     ...(strokeWidthPt !== undefined ? { strokeWidthPt } : {}),
     ...(strokeDash !== undefined ? { strokeDash } : {}),
     ...(strokeDashArray !== undefined ? { strokeDashArray } : {}),
+  };
+}
+
+/** Renders a `p:graphicFrame` whose `a:graphicData` contains `dgm:relIds` SmartArt diagram parts. */
+export function parseSmartArtGraphicFrame(
+  frame: XmlElement,
+  ctx: {
+    readonly archive: Archive;
+    readonly rels: RelationshipSet;
+    readonly partPath: string;
+    readonly assets: Record<string, AssetEntry>;
+  },
+  placement: {
+    readonly id: string;
+    readonly xPt: number;
+    readonly yPt: number;
+    readonly widthPt: number;
+    readonly heightPt: number;
+    readonly zIndex: number;
+  },
+): SlideElement | undefined {
+  const graphicData = findDescendant(frame, NS.a, 'graphicData');
+  if (graphicData === undefined || findDescendant(graphicData, NS.dgm, 'relIds') === undefined) return undefined;
+  const cNvPr = findDescendant(frame, PML_NS, 'cNvPr');
+  const descr = getAttr(cNvPr, null, 'descr');
+  const title = getAttr(cNvPr, null, 'title');
+  const name = getAttr(cNvPr, null, 'name');
+  const parts = loadSmartArtPartsFromGraphicData(graphicData, ctx);
+  const parsed = parseSmartArtDiagram({
+    ...parts,
+    widthPt: placement.widthPt > 0 ? placement.widthPt : 400,
+    heightPt: placement.heightPt > 0 ? placement.heightPt : 300,
+  });
+  if (parsed === undefined) return undefined;
+  const assetId = registerSmartArtSvgAsset(ctx.assets, parsed.svg);
+  const altFallback = parsed.altList.join('; ');
+  const alt =
+    descr !== undefined && descr !== ''
+      ? descr
+      : title !== undefined && title !== ''
+        ? title
+        : name !== undefined && name !== ''
+          ? name
+          : altFallback;
+  const image: ImageNode = {
+    kind: 'image',
+    assetId,
+    alt,
+    altList: parsed.altList,
+    ...(placement.widthPt > 0 ? { widthPt: placement.widthPt } : {}),
+    ...(placement.heightPt > 0 ? { heightPt: placement.heightPt } : {}),
+  };
+  return {
+    id: placement.id,
+    xPt: placement.xPt,
+    yPt: placement.yPt,
+    widthPt: placement.widthPt,
+    heightPt: placement.heightPt,
+    zIndex: placement.zIndex,
+    content: { type: 'image', image },
   };
 }

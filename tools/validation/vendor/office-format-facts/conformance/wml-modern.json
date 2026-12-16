@@ -1,0 +1,14 @@
+{
+  "suite": "wml-modern",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"tracked-format-final-parent","input":{"parentVal":"12pt","changeVal":"10pt","showOriginal":false},"expected":{"value":"12pt"}},
+    {"id":"tracked-format-original-change","input":{"parentVal":"12pt","changeVal":"10pt","showOriginal":true},"expected":{"value":"10pt"}},
+    {"id":"comment-done-one-resolved","input":{"doneAttr":"1"},"expected":{"resolved":true}},
+    {"id":"comment-done-absent-open","input":{"doneAttr":null},"expected":{"resolved":false}},
+    {"id":"w14-paraid-valid","input":{"hex8":"1A2B3C4D"},"expected":{"valid":true}},
+    {"id":"w14-paraid-zero-invalid","input":{"hex8":"00000000"},"expected":{"valid":false}},
+    {"id":"w14-paraid-high-bit-invalid","input":{"hex8":"80000000"},"expected":{"valid":false}},
+    {"id":"storeitem-guid-brace-case-match","input":{"guidA":"{abcdef01-0000-4000-8000-00000000000a}","guidB":"ABCDEF01-0000-4000-8000-00000000000A"},"expected":{"match":true}}
+  ]
+}

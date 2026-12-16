@@ -1,0 +1,21 @@
+{
+  "name": "@office-document-viewer/element",
+  "version": "2.0.0-alpha.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@office-document-viewer/core": "workspace:*",
+    "@office-document-viewer/paginator": "workspace:*",
+    "@office-document-viewer/renderer": "workspace:*"
+  }
+}

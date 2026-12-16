@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadingProgressBarScale, mergeMonotonicProgressFraction } from '../../App';
+import { needsEagerWasmMediaWarm, shouldEmitProgress } from '../parseWorker';
 
 describe('loading UX helpers', () => {
   it('mergeMonotonicProgressFraction never decreases during a load', () => {
@@ -18,5 +19,19 @@ describe('loading UX helpers', () => {
     expect(loadingProgressBarScale(0.02)).toBe(0.08);
     expect(loadingProgressBarScale(0.5)).toBe(0.5);
     expect(loadingProgressBarScale(2)).toBe(1);
+  });
+
+  it('needsEagerWasmMediaWarm matches PDF magic and skips Office packages', () => {
+    expect(needsEagerWasmMediaWarm(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]))).toBe(true);
+    expect(needsEagerWasmMediaWarm(new Uint8Array([0x50, 0x4b, 0x03, 0x04]))).toBe(false);
+    expect(needsEagerWasmMediaWarm(new Uint8Array([0x25, 0x50, 0x44]))).toBe(false);
+  });
+
+  it('shouldEmitProgress throttles same-phase updates but always passes completion', () => {
+    expect(shouldEmitProgress('parse', 0.2, undefined, 0)).toBe(true);
+    expect(shouldEmitProgress('parse', 0.3, 'parse', 8)).toBe(false);
+    expect(shouldEmitProgress('parse', 0.3, 'parse', 16)).toBe(true);
+    expect(shouldEmitProgress('render', 0.5, 'parse', 0)).toBe(true);
+    expect(shouldEmitProgress('parse', 1, 'parse', 0)).toBe(true);
   });
 });

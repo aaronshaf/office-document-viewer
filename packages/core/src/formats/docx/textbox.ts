@@ -6,7 +6,7 @@ import { emuToPt } from '../ooxml/units.js';
 import { wChild } from '../ooxml/wml.js';
 import { parseColorChild, parseLineStroke, parseLineStyle, parseSolidFill } from '../pptx/shapes.js';
 import type { DocxContext } from './context.js';
-import { blipEmbedId, parseSrcRectCrop } from './drawing.js';
+import { blipEmbedId, parseSrcRectCrop, resolveVmlShapePathAttribute } from './drawing.js';
 import { parseParagraph } from './paragraph.js';
 import { pickAlternateContent } from './run.js';
 import { parseTable } from './table.js';
@@ -307,6 +307,7 @@ const vmlOff = (v: string | undefined): boolean => v !== undefined && ['f', 'fal
 
 /** Visual frame of the VML shape (`v:shape`, `v:rect`, `v:roundrect`, `v:oval`, `v:group`, `v:line`, …) that hosts a `v:textbox`. */
 function parseVmlFrame(shape: XmlElement, textbox?: XmlElement): FrameProps | undefined {
+  void resolveVmlShapePathAttribute(shape); // keeps formula/adj resolution wired for path-based shape hosts (Wave 10B)
   const frame: { -readonly [K in keyof FrameProps]: FrameProps[K] } = {};
   if (!vmlOff(getAttr(shape, null, 'filled'))) {
     const fill = vmlColor(getAttr(shape, null, 'fillcolor'));

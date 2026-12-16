@@ -52,6 +52,12 @@ function initialPhaseForSearch(file: string | undefined): Phase {
   };
 }
 
+/** Dispatched on `window` by main.tsx when the OS opens a supported file with the installed PWA. */
+const LAUNCH_FILE_EVENT = 'odv-launch-file';
+
+/** OS-launched files this session has already opened (see the launch consumer in `App`). */
+const handledLaunchFiles = new WeakSet<File>();
+
 function errorMessage(error: unknown): string {
   if (error instanceof FriendlyLoadError) {
     return error.message;
@@ -275,6 +281,27 @@ export function App() {
     },
     [clearFileSearch, open],
   );
+
+  // Web File Handling (installed PWA): main.tsx's launchQueue consumer stores OS-launched files on
+  // `window.__odvPendingLaunchFiles` and then dispatches `odv-launch-file`. Consume that queue on mount (for
+  // launches that arrived before this listener existed) and on every event, opening the first file not yet
+  // opened through the same path as the file picker. The array itself is left intact; `handledLaunchFiles`
+  // records what has been opened, so a file is never opened twice (including across remounts).
+  useEffect(() => {
+    const drainLaunchQueue = () => {
+      const fresh = (window.__odvPendingLaunchFiles ?? []).filter((file) => !handledLaunchFiles.has(file));
+      const [first] = fresh;
+      if (first !== undefined) {
+        handledLaunchFiles.add(first);
+        openFile(first);
+      }
+    };
+    drainLaunchQueue();
+    window.addEventListener(LAUNCH_FILE_EVENT, drainLaunchQueue);
+    return () => {
+      window.removeEventListener(LAUNCH_FILE_EVENT, drainLaunchQueue);
+    };
+  }, [openFile]);
 
   const cancelPassword = useCallback(() => {
     setPasswordPrompt(clearPrompt());

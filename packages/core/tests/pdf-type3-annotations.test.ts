@@ -16,7 +16,7 @@ describe('PDF Type3 glyphs & annotations (Wave 3B/3C)', () => {
   it('applies text rendering mode 7 as a clip on the next fill (CFF CID text clip)', () => {
     const doc = parsePdf(new Uint8Array(readFileSync(resolve(PDFJS, 'text_clip_cff_cid.pdf')))) as PdfDocumentIR;
     const fill = doc.pages[0]!.paths[0];
-    expect(fill?.clipRect).toBeDefined();
+    expect(fill?.clipText ?? fill?.clipRect).toBeDefined();
     expect(doc.pages[0]!.textSpans.length).toBe(0);
   });
 

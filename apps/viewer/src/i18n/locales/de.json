@@ -144,7 +144,15 @@
       "copiedMarkdown": "Dokument als Markdown kopiert",
       "copiedSelectionMarkdown": "Auswahl als Markdown kopiert",
       "savedFilledPdf": "Ausgefülltes PDF gespeichert",
-      "formReset": "Formularfelder zurückgesetzt"
+      "formReset": "Formularfelder zurückgesetzt",
+      "accessibleHtmlExported": "Barrierefreies HTML exportiert",
+      "epubExported": "EPUB 3 exportiert",
+      "exportedAnnotationsW3c": "Anmerkungen als W3C-Web-Annotation-JSON exportiert",
+      "exportedAnnotationsMarkdown": "Anmerkungen als Markdown exportiert",
+      "exportedFormData": "Formulardaten als JSON exportiert",
+      "importInvalid": "Diese Datei ist kein gültiger Anmerkungsexport",
+      "importTooLarge": "Diese Anmerkungsdatei ist zu groß zum Importieren",
+      "structureView": "Strukturansicht"
     },
     "copy": {
       "failed": "Kopieren fehlgeschlagen",
@@ -214,7 +222,8 @@
       "show": "Anzeigen",
       "commentOrNote": "Kommentar oder Notiz…",
       "hideHighlights": "Markierungen im Dokument ausblenden",
-      "showHighlights": "Markierungen im Dokument anzeigen"
+      "showHighlights": "Markierungen im Dokument anzeigen",
+      "exportW3cTitle": "Markierungen und Kommentare als W3C-Web-Annotation-JSON exportieren"
     },
     "menuItems": {
       "copyMarkdown": "Als Markdown kopieren",
@@ -244,7 +253,15 @@
       "printSave": "Drucken / Als PDF speichern",
       "saveFilledPdf": "Ausgefülltes PDF speichern",
       "resetForm": "Formularfelder zurücksetzen",
-      "openAnotherTitle": "Anderes Dokument öffnen"
+      "openAnotherTitle": "Anderes Dokument öffnen",
+      "exportAccessibleHtml": "Barrierefreies HTML exportieren",
+      "exportEpub": "EPUB 3 exportieren",
+      "exportAnnotationsW3c": "Anmerkungen exportieren (W3C-JSON)",
+      "exportAnnotationsMarkdown": "Anmerkungen exportieren (Markdown)",
+      "importAnnotations": "Anmerkungen importieren (JSON) …",
+      "exportFormData": "Formulardaten exportieren (JSON)",
+      "structure": "Struktur",
+      "slides": "Folien"
     },
     "reactions": {
       "pill": "Reaktion {{emoji}} ({{n}}) zu “{{quote}}” — {{action}}",
@@ -300,7 +317,9 @@
       "pageNavigation": "Seitennavigation",
       "previousPage": "Vorherige Seite",
       "nextPage": "Nächste Seite",
-      "inspectorPanel": "Dokumentinspektor"
+      "inspectorPanel": "Dokumentinspektor",
+      "structure": "Struktur",
+      "slides": "Folien"
     },
     "display": {
       "triggerTitle": "Anzeige, Design, hoher Kontrast und Legasthenie-Modus",
@@ -391,7 +410,15 @@
       "resetZoom": "Zoom auf 100 % zurücksetzen",
       "trackedChanges": "Änderungsverfolgung und Kommentare",
       "closePanel": "Panel oder Dialog schließen",
-      "or": "oder"
+      "or": "oder",
+      "readerNavigation": "Lesenavigation",
+      "readerNavHeading": "Nächste / vorherige Überschrift",
+      "readerNavTable": "Nächste / vorherige Tabelle",
+      "readerNavFootnote": "Nächste / vorherige Fußnote",
+      "readerNavFigure": "Nächste / vorherige Abbildung",
+      "readerNavMath": "Nächste / vorherige Formel",
+      "readerNavHint": "Nur in der Leseansicht. Mit gedrückter Umschalttaste rückwärts springen.",
+      "mKeyNote": "M springt im Lesemodus zur nächsten Formel und schaltet im Seitenmodus die Änderungsmarkierung um."
     },
     "common": {
       "cancel": "Abbrechen",
@@ -417,6 +444,56 @@
       "next": "Weiter",
       "notes": "Notizen",
       "exit": "Präsentation beenden"
+    },
+    "readerNav": {
+      "heading": {
+        "found": "Überschrift {{index}} von {{total}}",
+        "foundText": "Überschrift {{index}} von {{total}}: {{text}}",
+        "none": "Keine Überschriften in diesem Dokument",
+        "noNext": "Keine weitere Überschrift",
+        "noPrev": "Keine vorherige Überschrift"
+      },
+      "table": {
+        "found": "Tabelle {{index}} von {{total}}",
+        "foundText": "Tabelle {{index}} von {{total}}: {{text}}",
+        "none": "Keine Tabellen in diesem Dokument",
+        "noNext": "Keine weitere Tabelle",
+        "noPrev": "Keine vorherige Tabelle"
+      },
+      "footnote": {
+        "found": "Notiz {{index}} von {{total}}",
+        "foundText": "Notiz {{index}} von {{total}}: {{text}}",
+        "none": "Keine Fußnoten in diesem Dokument",
+        "noNext": "Keine weitere Fußnote",
+        "noPrev": "Keine vorherige Fußnote"
+      },
+      "figure": {
+        "found": "Abbildung {{index}} von {{total}}",
+        "foundText": "Abbildung {{index}} von {{total}}: {{text}}",
+        "none": "Keine Abbildungen in diesem Dokument",
+        "noNext": "Keine weitere Abbildung",
+        "noPrev": "Keine vorherige Abbildung"
+      },
+      "math": {
+        "found": "Formel {{index}} von {{total}}",
+        "foundText": "Formel {{index}} von {{total}}: {{text}}",
+        "none": "Keine Formeln in diesem Dokument",
+        "noNext": "Keine weitere Formel",
+        "noPrev": "Keine vorherige Formel"
+      }
+    },
+    "accessibleExport": {
+      "skipToMain": "Zum Hauptinhalt springen",
+      "tableOfContents": "Inhaltsverzeichnis",
+      "notes": "Anmerkungen",
+      "backToReference": "Zurück zum Verweis",
+      "page": "Seite",
+      "slide": "Folie",
+      "speakerNotes": "Sprechernotizen",
+      "untitled": "Unbenanntes Dokument",
+      "category": "Kategorie",
+      "pageList": "Seiten",
+      "hiddenSlide": "ausgeblendet"
     }
   },
   "inspector": {
@@ -533,6 +610,18 @@
       "error": "Fehler",
       "warning": "Warnung",
       "info": "Info"
+    },
+    "signatureSigner": "Unterzeichner",
+    "signatureSignerUnknown": "Unbekannter Unterzeichner",
+    "signatureDigest": "Hash",
+    "signatureDigestUnknown": "Unbekannter Hash",
+    "signatureCryptoStatus": "Kryptografische Prüfung",
+    "cryptoStatus": {
+      "intact": "Intakt",
+      "modified": "Nach Signatur verändert",
+      "unverified": "Nicht verifiziert",
+      "unsupported": "Nicht unterstützt",
+      "notChecked": "Nicht geprüft"
     }
   },
   "status": {
@@ -597,6 +686,34 @@
       "headings": "Überschriften-F1: harmonisches Mittel aus Präzision und Trefferquote der abgeleiteten Überschriften im Vergleich zu den DOCX/ODT-Überschriften.",
       "tables": "Tabellen-GriTS-F1: Ähnlichkeit der Rasterstruktur rekonstruierter Tabellen im Vergleich zu den Quelltabellen.",
       "footnotes": "Fußnoten-F1: harmonisches Mittel aus Präzision und Trefferquote der abgeleiteten Fußnoten im Vergleich zu den Quellfußnoten."
+    },
+    "pdfjsParity": {
+      "title": "PDF.js-Visuelle Parität (32 Apache-2.0-Testdateien)",
+      "lede": "Mittlerer SSIM gegenüber Poppler-Referenz · {{license}} · Commit {{sha}}",
+      "caption": "PDF.js-Visuelle Parität nach Upstream-Testkategorie (Apache-2.0-Korpus)",
+      "colCategory": "Kategorie",
+      "colDocs": "Dok.",
+      "colMin": "Min. SSIM"
+    },
+    "deepPages": {
+      "title": "Tiefseiten-Buchparität (erste · mittlere · letzte)",
+      "lede": "SSIM auf Seite 1, der mittleren Doppelseite und der letzten Seite langer Abschlussarbeiten und Papers.",
+      "caption": "SSIM-Stichproben für tiefe Seiten mehrseitiger Dokumente",
+      "colFirst": "Erste",
+      "colMid": "Mitte",
+      "colLast": "Letzte"
+    },
+    "wasm": {
+      "title": "Zero-Server-WASM-Insel-Budgets",
+      "lede": "Client-seitige Rust-WASM-Module, bei Bedarf geladen; die Balken zeigen die Brotli-Größe im Verhältnis zur CI-Obergrenze.",
+      "caption": "WASM-Insel-Binärgrößen im Vergleich zu den CI-Budgets",
+      "colIsland": "Insel",
+      "colRaw": "Roh KiB",
+      "colBrotli": "Brotli KiB",
+      "colBudget": "Brotli-Budget",
+      "skipped": "Nicht gebaut (optionale Insel)",
+      "brotliTip": "Mit Brotli (Qualität 11) komprimierte Übertragungsgröße im Vergleich zum CI-Brotli-Budget.",
+      "rawTip": "Unkomprimierte WebAssembly-Binärgröße im Vergleich zum CI-Rohbudget."
     }
   },
   "compare": {
@@ -624,5 +741,40 @@
     "base": "Basis",
     "revision": "Überarbeitung",
     "revisionDefault": "Überarbeitung"
+  },
+  "structure": {
+    "sourceNative": "Native semantische Struktur",
+    "sourceTaggedPdf": "Getaggtes PDF",
+    "sourceInferredPdf": "Abgeleitet über pdf-a11y",
+    "spokenPage": " — Seite {{n}}",
+    "spokenHeading": "Überschriftenebene",
+    "spokenTable": "Tabelle",
+    "spokenFigure": "Abbildung",
+    "spokenMath": "Gleichung",
+    "spokenLink": "Link",
+    "spokenForm": "Formularfeld",
+    "spokenFootnote": "Fußnote",
+    "title": "Dokumentstruktur",
+    "issuesPresent": "Strukturprobleme erkannt",
+    "filters": "Strukturfilter",
+    "searchPlaceholder": "Struktur filtern…",
+    "noMatches": "Keine Struktur passt zu diesem Filter.",
+    "treeLabel": "Barrierefreiheits-Strukturbaum",
+    "spokenPreview": "Sprachvorschau",
+    "openPages": "In Seiten öffnen",
+    "openReader": "Im Lesemodus öffnen",
+    "countHeadings": "Überschriften",
+    "countTables": "Tabellen",
+    "countFiguresAlt": "Abbildungen (Alt)",
+    "countMath": "Gleichungen",
+    "countFootnotes": "Fußnoten",
+    "filterAll": "Alle",
+    "filterHeadings": "Überschriften",
+    "filterTables": "Tabellen",
+    "filterFigures": "Abbildungen",
+    "filterFootnotes": "Fußnoten",
+    "filterMath": "Mathe",
+    "filterLinks": "Links",
+    "filterForms": "Formulare"
   }
 }

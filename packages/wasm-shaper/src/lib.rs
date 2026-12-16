@@ -35,6 +35,7 @@ impl Registry {
 
 thread_local! {
     static REGISTRY: RefCell<Registry> = RefCell::new(Registry::new());
+    static LAST_SHAPED: RefCell<Vec<i32>> = const { RefCell::new(Vec::new()) };
 }
 
 fn with_registry_mut<T>(f: impl FnOnce(&mut Registry) -> T) -> Option<T> {
@@ -103,6 +104,7 @@ fn scale_design(units: i64, font_size_pt_x100: u32, units_per_em: i32) -> Option
 fn shape_buffer<'a>(face: &Face<'a>, dir: Direction, text: &str) -> rustybuzz::GlyphBuffer {
     let mut buffer = UnicodeBuffer::new();
     buffer.push_str(text);
+    buffer.guess_segment_properties();
     buffer.set_direction(dir);
     rustybuzz::shape(face, &[], buffer)
 }
@@ -324,6 +326,130 @@ pub unsafe extern "C" fn shape_glyph_count(
     count.unwrap_or(-1)
 }
 
+const SHAPED_STRIDE: usize = 6;
+const MAX_RETAINED_SHAPED_LEN: usize = 4096 * SHAPED_STRIDE;
+
+/// Shape UTF-8 text and store `[glyph_id, cluster, x_advance_x100, y_advance_x100, x_offset_x100, y_offset_x100]`
+/// tuples in the module output buffer.
+///
+/// `direction` is `0` for LTR and `1` for RTL. Returns the glyph count (`>= 0`), or a negative error code.
+///
+/// # Safety
+/// `text_ptr` must be valid for reads of `text_len` bytes when `text_len > 0`.
+#[no_mangle]
+// SAFETY: exported unsafe fn; callers must uphold the `# Safety` contract above.
+pub unsafe extern "C" fn shape_text(
+    font_id: u32,
+    font_size_pt_x100: u32,
+    direction: u32,
+    text_ptr: *const u8,
+    text_len: usize,
+) -> i32 {
+    let Some(dir) = text_direction(direction) else {
+        return -1;
+    };
+    if text_len > MAX_TEXT_BYTES {
+        return -1;
+    }
+    // SAFETY: forwarded caller contract; length is capped.
+    let Some(bytes) = (unsafe { slice(text_ptr, text_len) }) else {
+        return -1;
+    };
+    let Ok(text) = core::str::from_utf8(bytes) else {
+        return -1;
+    };
+    if text.is_empty() {
+        if with_face(font_id, |_| ()).is_none() {
+            return -1;
+        }
+        LAST_SHAPED.with(|cell| {
+            if let Ok(mut buf) = cell.try_borrow_mut() {
+                buf.clear();
+            }
+        });
+        return 0;
+    }
+    let Some(result) = with_face(font_id, |face| {
+        let upem = face.units_per_em();
+        let glyphs = shape_buffer(face, dir, text);
+        let infos = glyphs.glyph_infos();
+        let positions = glyphs.glyph_positions();
+        let count = i32::try_from(infos.len()).ok();
+        let mut out = Vec::with_capacity(infos.len().saturating_mul(SHAPED_STRIDE));
+        for (info, pos) in infos.iter().zip(positions.iter()) {
+            let Some(gid) = i32::try_from(info.glyph_id).ok() else {
+                return Err(-3);
+            };
+            let Some(cluster) = i32::try_from(info.cluster).ok() else {
+                return Err(-3);
+            };
+            let Some(xa) = scale_design(i64::from(pos.x_advance), font_size_pt_x100, upem) else {
+                return Err(-3);
+            };
+            let Some(ya) = scale_design(i64::from(pos.y_advance), font_size_pt_x100, upem) else {
+                return Err(-3);
+            };
+            let Some(xo) = scale_design(i64::from(pos.x_offset), font_size_pt_x100, upem) else {
+                return Err(-3);
+            };
+            let Some(yo) = scale_design(i64::from(pos.y_offset), font_size_pt_x100, upem) else {
+                return Err(-3);
+            };
+            out.push(gid);
+            out.push(cluster);
+            out.push(xa);
+            out.push(ya);
+            out.push(xo);
+            out.push(yo);
+        }
+        Ok((count.unwrap_or(-3), out))
+    }) else {
+        return -1;
+    };
+    match result {
+        Ok((count, out)) => {
+            LAST_SHAPED.with(|cell| {
+                if let Ok(mut buf) = cell.try_borrow_mut() {
+                    *buf = out;
+                }
+            });
+            count
+        }
+        Err(code) => code,
+    }
+}
+
+/// Pointer to the `i32` output buffer populated by [`shape_text`].
+#[no_mangle]
+pub extern "C" fn shaped_output_ptr() -> *const i32 {
+    LAST_SHAPED.with(|cell| match cell.try_borrow() {
+        Ok(buf) if !buf.is_empty() => buf.as_ptr(),
+        _ => core::ptr::null(),
+    })
+}
+
+/// Number of `i32` elements in the output buffer populated by [`shape_text`].
+#[no_mangle]
+pub extern "C" fn shaped_output_len() -> usize {
+    LAST_SHAPED.with(|cell| match cell.try_borrow() {
+        Ok(buf) => buf.len(),
+        Err(_) => 0,
+    })
+}
+
+/// Releases memory held in the [`shape_text`] output buffer when oversized.
+#[no_mangle]
+pub extern "C" fn free_shaped_output() {
+    LAST_SHAPED.with(|cell| {
+        if let Ok(mut buf) = cell.try_borrow_mut() {
+            buf.clear();
+            if buf.capacity() > MAX_RETAINED_SHAPED_LEN {
+                buf.shrink_to_fit();
+            }
+        }
+    });
+}
+
 #[cfg(test)]
 mod fixture;
 
@@ -391,12 +517,24 @@ mod tests {
         assert_eq!(advance("i", 0), 600);
         assert_eq!(advance("fi", 0), 800, "fi ligature advance");
         assert!(advance("fi", 0) < advance("f", 0) + advance("i", 0));
+        assert_eq!(advance("fl", 0), 820, "fl ligature advance");
+        assert_eq!(advance("ffi", 0), 1100, "ffi ligature advance");
+        assert_eq!(advance("ffl", 0), 1120, "ffl ligature advance");
+        assert_eq!(advance("AV", 0), 1100, "AV kerning advance");
+        assert!(advance("AV", 0) < advance("A", 0) + advance("V", 0));
+        assert_eq!(advance("中文", 0), 2000, "CJK square advances");
         assert_eq!(glyphs("fi", 0), 1);
+        assert_eq!(glyphs("fl", 0), 1);
         assert_eq!(glyphs("if", 0), 2);
-        assert_eq!(glyphs("ffi", 0), 2);
+        assert_eq!(glyphs("ffi", 0), 1);
+        assert_eq!(glyphs("ffl", 0), 1);
         assert_eq!(glyphs("ABC", 0), 3);
         assert_eq!(glyphs("ABC", 1), 3);
         assert_eq!(advance("ABC", 1), advance("ABC", 0));
+        assert_eq!(glyphs("שלום", 1), 4);
+        assert_eq!(advance("שלום", 1), 2200);
+        assert_eq!(glyphs("بلا", 1), 2);
+        assert_eq!(advance("بلا", 1), 1150);
         assert_eq!(advance("", 0), 0);
         assert_eq!(glyphs("", 0), 0);
         assert_eq!(advance("A", 2), -1);
@@ -429,6 +567,65 @@ mod tests {
                 .collect::<Vec<_>>()
         });
         assert_eq!(liga, Some(vec![u32::from(crate::fixture::FI_GLYPH)]));
+    }
+
+    #[test]
+    fn shape_text_outputs_ligatures_kerns_rtl_and_cjk() {
+        reset();
+        let id = register_fixture();
+        assert!(id >= 0);
+        let font_id = id as u32;
+
+        let shape = |dir: u32, text: &str| -> Vec<[i32; 6]> {
+            // SAFETY: `text` is live UTF-8; `shape_text` only reads `text.len()` bytes.
+            let count = unsafe { shape_text(font_id, 1_000, dir, text.as_ptr(), text.len()) };
+            assert!(count >= 0);
+            let len = shaped_output_len();
+            assert_eq!(len, count as usize * SHAPED_STRIDE);
+            let ptr = shaped_output_ptr();
+            let mut out = Vec::new();
+            if len > 0 {
+                assert!(!ptr.is_null());
+                // SAFETY: `ptr` points to `len` initialized `i32`s inside `LAST_SHAPED`.
+                let slice = unsafe { core::slice::from_raw_parts(ptr, len) };
+                for chunk in slice.as_chunks::<SHAPED_STRIDE>().0 {
+                    out.push(*chunk);
+                }
+            }
+            free_shaped_output();
+            assert_eq!(shaped_output_len(), 0);
+            out
+        };
+
+        let ffi = shape(0, "ffi");
+        assert_eq!(
+            ffi,
+            vec![[i32::from(crate::fixture::FFI_GLYPH), 0, 1100, 0, 0, 0]]
+        );
+
+        let kern = shape(0, "AV");
+        assert_eq!(kern.len(), 2);
+        assert_eq!(kern[0][2], 500);
+        assert_eq!(kern[1][2], 600);
+
+        let heb = shape(1, "שלום");
+        assert_eq!(heb.len(), 4);
+        assert_eq!(heb[0][0], i32::from(crate::fixture::HEB_FINAL_MEM_GLYPH));
+        assert_eq!(heb[3][0], i32::from(crate::fixture::HEB_SHIN_GLYPH));
+
+        let arab = shape(1, "بلا");
+        assert_eq!(arab.len(), 2);
+        assert_eq!(arab[0][0], i32::from(crate::fixture::ARAB_LAM_ALEF_GLYPH));
+        assert_eq!(arab[1][0], i32::from(crate::fixture::ARAB_BEH_GLYPH));
+
+        let cjk = shape(0, "中文");
+        assert_eq!(
+            cjk,
+            vec![
+                [i32::from(crate::fixture::CJK_ZHONG_GLYPH), 0, 1000, 0, 0, 0],
+                [i32::from(crate::fixture::CJK_WEN_GLYPH), 3, 1000, 0, 0, 0],
+            ]
+        );
     }
 
     #[test]

@@ -4,11 +4,19 @@
 //! error, `-3` bad PKCS#7 padding, `-4` AEAD authentication failure.
 
 mod ciphers;
+mod cms;
 mod kdf;
+
+use core::cell::RefCell;
 
 use ciphers::CipherError;
 
 const MAX_ALLOC: usize = 64 * 1024 * 1024;
+
+thread_local! {
+    static OUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    static STREAM: RefCell<Option<cms::CmsStreamVerifier>> = const { RefCell::new(None) };
+}
 
 /// Borrow `len` bytes at `ptr`; `None` if null (non-empty) or oversized.
 ///
@@ -312,6 +320,127 @@ pub unsafe extern "C" fn sha256_hash(
     }
     out[..d.len()].copy_from_slice(&d);
     d.len() as i32
+}
+
+/// Pointer to the last JSON output (valid until the next call or [`free_last_output`]).
+#[no_mangle]
+pub extern "C" fn last_output_ptr() -> *const u8 {
+    OUT.with(|o| o.borrow().as_ptr())
+}
+
+/// Byte length of the last JSON output.
+#[no_mangle]
+pub extern "C" fn last_output_len() -> usize {
+    OUT.with(|o| o.borrow().len())
+}
+
+/// Release the last JSON output buffer.
+#[no_mangle]
+pub extern "C" fn free_last_output() {
+    OUT.with(|o| *o.borrow_mut() = Vec::new());
+}
+
+fn store_out(bytes: Vec<u8>) -> i32 {
+    OUT.with(|o| {
+        let mut o = o.borrow_mut();
+        *o = Vec::new();
+        match i32::try_from(bytes.len()) {
+            Ok(n) => {
+                *o = bytes;
+                n
+            }
+            Err(_) => -1,
+        }
+    })
+}
+
+/// Verify a PDF CMS `SignedData` signature over two `/ByteRange` slices and write compact JSON
+/// to [`last_output_ptr`] / [`last_output_len`]. Returns JSON byte length or `-1` on invalid args.
+///
+/// # Safety
+/// All non-empty pointer/length pairs must be valid for reads of their lengths.
+#[no_mangle]
+// SAFETY: exported unsafe fn; callers must uphold the `# Safety` contract above.
+pub unsafe extern "C" fn verify_pdf_cms_signature_json(
+    cms_ptr: *const u8,
+    cms_len: usize,
+    part1_ptr: *const u8,
+    part1_len: usize,
+    part2_ptr: *const u8,
+    part2_len: usize,
+    byte_range_valid: u32,
+) -> i32 {
+    // SAFETY: forwarded caller contract.
+    let (Some(cms_bytes), Some(part1), Some(part2)) = (
+        // SAFETY: pointer/length pairs come from the caller contract or live locals.
+        unsafe { slice(cms_ptr, cms_len) },
+        // SAFETY: pointer/length pairs come from the caller contract or live locals.
+        unsafe { slice(part1_ptr, part1_len) },
+        // SAFETY: pointer/length pairs come from the caller contract or live locals.
+        unsafe { slice(part2_ptr, part2_len) },
+    ) else {
+        return -1;
+    };
+    let result = cms::verify_pdf_cms_signature(cms_bytes, part1, part2, byte_range_valid != 0);
+    store_out(result.to_json_bytes())
+}
+
+/// Begin streaming CMS verification. Returns `1` if `/ByteRange` chunks are needed via
+/// [`cms_stream_update`], `0` if verification result is already determined, or `-1` on invalid args.
+///
+/// # Safety
+/// `cms_ptr` must be valid for reads of `cms_len` bytes when `cms_len > 0`.
+#[no_mangle]
+// SAFETY: exported unsafe fn; callers must uphold the `# Safety` contract above.
+pub unsafe extern "C" fn cms_stream_begin(
+    cms_ptr: *const u8,
+    cms_len: usize,
+    byte_range_valid: u32,
+) -> i32 {
+    // SAFETY: forwarded caller contract.
+    let Some(cms_bytes) = (unsafe { slice(cms_ptr, cms_len) }) else {
+        return -1;
+    };
+    let verifier = cms::CmsStreamVerifier::begin(cms_bytes, byte_range_valid != 0);
+    let needs_chunks = i32::from(verifier.needs_chunks());
+    STREAM.with(|s| {
+        *s.borrow_mut() = Some(verifier);
+    });
+    needs_chunks
+}
+
+/// Feed a `/ByteRange` chunk into the active streaming CMS verifier. Returns `0` or `-1`.
+///
+/// # Safety
+/// `chunk_ptr` must be valid for reads of `chunk_len` bytes when `chunk_len > 0`.
+#[no_mangle]
+// SAFETY: exported unsafe fn; callers must uphold the `# Safety` contract above.
+pub unsafe extern "C" fn cms_stream_update(chunk_ptr: *const u8, chunk_len: usize) -> i32 {
+    // SAFETY: forwarded caller contract.
+    let Some(chunk) = (unsafe { slice(chunk_ptr, chunk_len) }) else {
+        return -1;
+    };
+    STREAM.with(|s| {
+        let mut s = s.borrow_mut();
+        match s.as_mut() {
+            Some(v) => {
+                v.update(chunk);
+                0
+            }
+            None => -1,
+        }
+    })
+}
+
+/// Finalize the active streaming CMS verification and write compact JSON to
+/// [`last_output_ptr`] / [`last_output_len`]. Returns JSON byte length or `-1`.
+#[no_mangle]
+pub extern "C" fn cms_stream_finish_json() -> i32 {
+    let verifier = STREAM.with(|s| s.borrow_mut().take());
+    let Some(v) = verifier else {
+        return -1;
+    };
+    store_out(v.finish().to_json_bytes())
 }
 
 #[cfg(test)]
@@ -642,5 +771,48 @@ mod tests {
         unsafe { dealloc(p, 64) };
         // SAFETY: pointer/length pairs come from the caller contract or live locals.
         unsafe { dealloc(core::ptr::null_mut(), 5) };
+    }
+
+    #[test]
+    fn cms_abi_empty_and_streaming() {
+        let r = unsafe {
+            verify_pdf_cms_signature_json(
+                core::ptr::null(),
+                0,
+                b"ab".as_ptr(),
+                2,
+                b"cd".as_ptr(),
+                2,
+                1,
+            )
+        };
+        assert!(r > 0);
+        assert_eq!(last_output_len(), r as usize);
+        let ptr = last_output_ptr();
+        let json =
+            core::str::from_utf8(unsafe { core::slice::from_raw_parts(ptr, last_output_len()) })
+                .unwrap();
+        assert_eq!(json, "{\"cryptoStatus\":\"unsupported\"}");
+        free_last_output();
+        assert_eq!(last_output_len(), 0);
+
+        // null non-zero cms_ptr -> -1
+        assert_eq!(
+            unsafe {
+                verify_pdf_cms_signature_json(
+                    core::ptr::null(),
+                    4,
+                    core::ptr::null(),
+                    0,
+                    core::ptr::null(),
+                    0,
+                    1,
+                )
+            },
+            -1
+        );
+
+        // cms_stream_finish_json without begin -> -1
+        assert_eq!(cms_stream_finish_json(), -1);
     }
 }
