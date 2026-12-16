@@ -276,10 +276,13 @@ test.describe('Structure view mode', () => {
     await openDocument(page, DOCX_THESIS);
     await expect(pagesPill(page)).toHaveAttribute('aria-pressed', 'true');
 
-    const splitToggle = page.getByTestId('split-view-toggle');
-    await expect(splitToggle).toBeVisible();
-    await splitToggle.click();
-    await expect(splitToggle).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'View', exact: true }).click();
+    const splitMenuItem = page.getByTestId('view-menu-split');
+    await expect(splitMenuItem).toBeVisible();
+    await splitMenuItem.click();
+    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await expect(page.getByTestId('view-menu-split')).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
 
     const splitPane = page.getByTestId('split-pane');
     await expect(splitPane).toBeVisible();

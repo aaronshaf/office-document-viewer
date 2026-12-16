@@ -499,10 +499,46 @@ export function ViewerDesktopToolbar({
           kind: 'item',
           key: 'split-view',
           label: t('viewer.menuItems.splitView'),
+          testId: 'view-menu-split',
           role: 'menuitemcheckbox',
           checked: splitActive,
           onSelect: toggleSplitView,
         });
+      }
+      if (flowDoc !== null && docHasMarkup) {
+        entries.push(
+          sep('s-revision'),
+          {
+            kind: 'item',
+            key: 'revision-final',
+            label: t('viewer.revision.final'),
+            testId: 'view-menu-revision-final',
+            role: 'menuitemradio',
+            checked: revisionMode === 'final',
+            onSelect: () => setRevisionMode('final'),
+          },
+          {
+            kind: 'item',
+            key: 'revision-markup',
+            label: t('viewer.revision.markup'),
+            testId: 'view-menu-revision-markup',
+            role: 'menuitemradio',
+            checked: revisionMode === 'all-markup',
+            hint: 'M',
+            onSelect: () =>
+              setRevisionMode((current) => (current === 'all-markup' ? 'final' : 'all-markup')),
+          },
+          {
+            kind: 'item',
+            key: 'revision-original',
+            label: t('viewer.revision.original'),
+            testId: 'view-menu-revision-original',
+            role: 'menuitemradio',
+            checked: revisionMode === 'original',
+            onSelect: () => setRevisionMode('original'),
+          },
+          sep('s-revision-end'),
+        );
       }
       entries.push({
         kind: 'item',
@@ -568,6 +604,15 @@ export function ViewerDesktopToolbar({
           },
         },
         sep('s3'),
+        {
+          kind: 'item',
+          key: 'hide-header',
+          label: t('viewer.toolbar.hideHeader'),
+          testId: 'view-menu-hide-header',
+          role: 'menuitemcheckbox',
+          checked: headerCollapsed,
+          onSelect: () => setHeaderCollapsed((collapsed) => !collapsed),
+        },
         {
           kind: 'item',
           key: 'display',
@@ -642,6 +687,7 @@ export function ViewerDesktopToolbar({
           kind: 'item',
           key: 'compare',
           label: t('viewer.menuItems.compare'),
+          testId: 'tools-menu-compare',
           onSelect: () => setCompareOpen(true),
         });
       }
@@ -813,17 +859,6 @@ export function ViewerDesktopToolbar({
                   </button>
                 )}
 
-                {flowDoc !== null && (
-                  <button
-                    type="button"
-                    className={`${styles.button} ${styles.compareTrigger}`}
-                    aria-pressed={compareOpen}
-                    onClick={() => setCompareOpen((open) => !open)}
-                  >
-                    {t('viewer.toolbar.compare')}
-                  </button>
-                )}
-
                 {supportsNotesPanel && (
                   <button
                     ref={notesTriggerRef}
@@ -903,18 +938,6 @@ export function ViewerDesktopToolbar({
                 {t('viewer.toolbar.reader')}
               </button>
             </div>
-          )}
-          {canSplit && (
-            <button
-              type="button"
-              className={styles.button}
-              data-testid="split-view-toggle"
-              aria-pressed={splitActive}
-              title={t('viewer.toolbar.splitViewTitle')}
-              onClick={toggleSplitView}
-            >
-              {t('viewer.toolbar.splitView')}
-            </button>
           )}
 
           {isPresentation && doc.kind === 'presentation' && (
@@ -1150,62 +1173,26 @@ export function ViewerDesktopToolbar({
             </button>
           </div>
 
-          {flowDoc !== null && docHasMarkup && (
-            <>
-              <span className={styles.toolbarDivider ?? ''} aria-hidden="true" />
-              <div
-                className={`${styles.segmentedControl ?? ''} ${styles.revisionGroup}`}
-                role="group"
-                aria-label={t('viewer.revision.group')}
-              >
-                <button
-                  type="button"
-                  className={styles.button}
-                  aria-pressed={revisionMode === 'final'}
-                  onClick={() => setRevisionMode('final')}
-                >
-                  {t('viewer.revision.final')}
-                </button>
-                <button
-                  type="button"
-                  className={styles.button}
-                  aria-pressed={revisionMode === 'all-markup'}
-                  onClick={() =>
-                    setRevisionMode((current) => (current === 'all-markup' ? 'final' : 'all-markup'))
-                  }
-                >
-                  {t('viewer.revision.markup')}
-                </button>
-                <button
-                  type="button"
-                  className={styles.button}
-                  aria-pressed={revisionMode === 'original'}
-                  onClick={() => setRevisionMode('original')}
-                >
-                  {t('viewer.revision.original')}
-                </button>
-              </div>
-            </>
+          {headerCollapsed && (
+            <button
+              type="button"
+              className={styles.headerToggle}
+              aria-label={t('viewer.toolbar.showHeader')}
+              title={t('viewer.toolbar.showHeader')}
+              aria-expanded={false}
+              onClick={() => setHeaderCollapsed(false)}
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="m4 6 4 4 4-4"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
           )}
-
-          <button
-            type="button"
-            className={styles.headerToggle}
-            aria-label={headerCollapsed ? t('viewer.toolbar.showHeader') : t('viewer.toolbar.hideHeader')}
-            title={headerCollapsed ? t('viewer.toolbar.showHeader') : t('viewer.toolbar.collapseHeader')}
-            aria-expanded={!headerCollapsed}
-            onClick={() => setHeaderCollapsed((collapsed) => !collapsed)}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path
-                d={headerCollapsed ? 'm4 6 4 4 4-4' : 'm4 10 4-4 4 4'}
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
         </div>
       </header>
 

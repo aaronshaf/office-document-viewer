@@ -325,20 +325,22 @@ test.describe('mobile viewer chrome', () => {
     await openDocument(page, 'torture-complex.docx');
     if (isMobile(page)) {
       await page.getByTestId('mobile-more-button').click();
-    }
-    const revisionGroup = page.getByRole('group', { name: 'Revision view' });
-    await expect(revisionGroup).toBeVisible();
-    await revisionGroup.getByRole('button', { name: 'Original', exact: true }).click();
-    if (isMobile(page)) {
+      const revisionGroup = page.getByRole('group', { name: 'Revision view' });
+      await expect(revisionGroup).toBeVisible();
+      await revisionGroup.getByRole('button', { name: 'Original', exact: true }).click();
       await page.getByTestId('mobile-more-button').click();
-    }
-    await expect(revisionGroup.getByRole('button', { name: 'Original', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    if (isMobile(page)) {
+      await expect(revisionGroup.getByRole('button', { name: 'Original', exact: true })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
       await page.keyboard.press('Escape');
       await page.getByTestId('mobile-find-toggle').click();
+    } else {
+      await page.getByRole('button', { name: 'View', exact: true }).click();
+      await page.getByTestId('view-menu-revision-original').click();
+      await page.getByRole('button', { name: 'View', exact: true }).click();
+      await expect(page.getByTestId('view-menu-revision-original')).toHaveAttribute('aria-checked', 'true');
+      await page.keyboard.press('Escape');
     }
 
     const matchCaseBtn = page.getByRole('button', { name: 'Match case', exact: true });

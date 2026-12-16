@@ -74,7 +74,8 @@ test.describe('Wave C academic UX', () => {
     page,
   }) => {
     await openDocument(page, 'english-en.docx');
-    await page.getByRole('button', { name: 'Compare', exact: true }).click();
+    await page.getByRole('button', { name: 'Tools', exact: true }).click();
+    await page.getByTestId('tools-menu-compare').click();
     const dialog = page.getByTestId('compare-dialog');
     await expect(dialog).toBeVisible();
     await dialog.locator('input[type="file"]').setInputFiles(TEST1_DOCX);

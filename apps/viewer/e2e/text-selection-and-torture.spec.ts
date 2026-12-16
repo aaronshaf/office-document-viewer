@@ -387,17 +387,20 @@ test.describe('multi-format rendering', () => {
     const stage = await openDocument(page, '/test-documents/torture-complex.docx');
     const statusLine = stage.locator('p', { hasText: 'Status:' }).first();
 
-    const markup = page.getByRole('button', { name: 'Markup', exact: true });
-    await expect(markup).toBeVisible();
-    await expect(markup).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await expect(page.getByTestId('view-menu-revision-markup')).toHaveAttribute('aria-checked', 'false');
+    await page.keyboard.press('Escape');
 
     // Final mode: the accepted text only.
     await expect(statusLine).toContainText('Approved');
     await expect(statusLine).not.toContainText('Draft');
     await expect(statusLine.locator('del')).toHaveCount(0);
 
-    await markup.click();
-    await expect(markup).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await page.getByTestId('view-menu-revision-markup').click();
+    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await expect(page.getByTestId('view-menu-revision-markup')).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
 
     // Markup mode: deletion and insertion are both visible as tracked changes.
     await expect(statusLine.locator('del', { hasText: 'Draft' })).toBeVisible();

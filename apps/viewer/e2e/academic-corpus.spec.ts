@@ -160,12 +160,14 @@ test.describe('academic corpus', () => {
       .first();
     await expect(firstComment).toBeVisible();
 
-    const markup = page.getByRole('button', { name: 'Markup', exact: true });
-    await expect(markup).toBeVisible();
-    await expect(markup).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await expect(page.getByTestId('view-menu-revision-markup')).toHaveAttribute('aria-checked', 'false');
+    await page.keyboard.press('Escape');
     await expect(stage.locator('.odv-comments')).toHaveCount(0);
     await firstComment.click();
-    await expect(markup).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await expect(page.getByTestId('view-menu-revision-markup')).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
 
     const comments = stage.locator('.odv-comments');
     await expect(comments).toBeVisible();
@@ -297,7 +299,8 @@ test.describe('academic corpus', () => {
   }) => {
     await openDocument(page, 'english-en.docx');
 
-    await page.getByRole('button', { name: 'Compare', exact: true }).click();
+    await page.getByRole('button', { name: 'Tools', exact: true }).click();
+    await page.getByTestId('tools-menu-compare').click();
     const dialog = page.getByTestId('compare-dialog');
     await expect(dialog).toBeVisible();
 
@@ -494,10 +497,13 @@ test.describe('academic corpus', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
 
-    const markup = page.getByRole('button', { name: 'Markup', exact: true });
-    await expect(markup).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await expect(page.getByTestId('view-menu-revision-markup')).toHaveAttribute('aria-checked', 'false');
+    await page.keyboard.press('Escape');
     await page.keyboard.press('m');
-    await expect(markup).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await expect(page.getByTestId('view-menu-revision-markup')).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
 
     const inspector = page.getByTestId('inspector-trigger');
     await expect(inspector).toHaveAttribute('aria-pressed', 'false');
@@ -517,8 +523,10 @@ test.describe('academic corpus', () => {
 
     await findInput.fill('m?i');
     await expect(dialog).not.toBeVisible();
-    await expect(markup).toHaveAttribute('aria-pressed', 'true');
     await expect(inspector).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await expect(page.getByTestId('view-menu-revision-markup')).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
   });
 
   test('torture-complex.docx — 3-mode review switcher (Final | Markup | Original), markdown export, axe', async ({
@@ -528,40 +536,39 @@ test.describe('academic corpus', () => {
     const stage = await openDocument(page, 'torture-complex.docx');
     const statusLine = stage.locator('p', { hasText: 'Status:' }).first();
 
-    const revisionGroup = page.getByRole('group', { name: 'Revision view' });
-    await expect(revisionGroup).toBeVisible();
-    const finalBtn = revisionGroup.getByRole('button', { name: 'Final', exact: true });
-    const markupBtn = revisionGroup.getByRole('button', { name: 'Markup', exact: true });
-    const originalBtn = revisionGroup.getByRole('button', { name: 'Original', exact: true });
+    const checkRevisionMenu = async (active: 'final' | 'markup' | 'original') => {
+      await page.getByRole('button', { name: 'View', exact: true }).click();
+      await expect(page.getByTestId('view-menu-revision-final')).toHaveAttribute('aria-checked', String(active === 'final'));
+      await expect(page.getByTestId('view-menu-revision-markup')).toHaveAttribute('aria-checked', String(active === 'markup'));
+      await expect(page.getByTestId('view-menu-revision-original')).toHaveAttribute('aria-checked', String(active === 'original'));
+      await page.keyboard.press('Escape');
+    };
+    const pickRevision = async (mode: 'final' | 'markup' | 'original') => {
+      await page.getByRole('button', { name: 'View', exact: true }).click();
+      await page.getByTestId(`view-menu-revision-${mode}`).click();
+    };
 
     // Default: Final mode (accepted text only).
-    await expect(finalBtn).toHaveAttribute('aria-pressed', 'true');
-    await expect(markupBtn).toHaveAttribute('aria-pressed', 'false');
-    await expect(originalBtn).toHaveAttribute('aria-pressed', 'false');
+    await checkRevisionMenu('final');
     await expect(statusLine).toContainText('Approved');
     await expect(statusLine).not.toContainText('Draft');
     await expect(statusLine.locator('del')).toHaveCount(0);
 
     // Switch to Markup: both deletion and insertion appear.
-    await markupBtn.click();
-    await expect(finalBtn).toHaveAttribute('aria-pressed', 'false');
-    await expect(markupBtn).toHaveAttribute('aria-pressed', 'true');
-    await expect(originalBtn).toHaveAttribute('aria-pressed', 'false');
+    await pickRevision('markup');
+    await checkRevisionMenu('markup');
     await expect(statusLine.locator('del', { hasText: 'Draft' })).toBeVisible();
     await expect(statusLine.locator('ins', { hasText: 'Approved' })).toBeVisible();
 
     // Clicking Markup again toggles back to Final.
-    await markupBtn.click();
-    await expect(finalBtn).toHaveAttribute('aria-pressed', 'true');
-    await expect(markupBtn).toHaveAttribute('aria-pressed', 'false');
+    await pickRevision('markup');
+    await checkRevisionMenu('final');
     await expect(statusLine).toContainText('Approved');
     await expect(statusLine).not.toContainText('Draft');
 
     // Switch to Original: deleted text is restored and insertion is omitted.
-    await originalBtn.click();
-    await expect(finalBtn).toHaveAttribute('aria-pressed', 'false');
-    await expect(markupBtn).toHaveAttribute('aria-pressed', 'false');
-    await expect(originalBtn).toHaveAttribute('aria-pressed', 'true');
+    await pickRevision('original');
+    await checkRevisionMenu('original');
     await expect(statusLine).toContainText('Draft');
     await expect(statusLine).not.toContainText('Approved');
     await expect(statusLine.locator('del')).toHaveCount(0);
@@ -577,9 +584,9 @@ test.describe('academic corpus', () => {
 
     await expectNoSeriousAxeViolations(page, 'torture-complex.docx original revision mode');
 
-    // Return to Final via the Final button.
-    await finalBtn.click();
-    await expect(finalBtn).toHaveAttribute('aria-pressed', 'true');
+    // Return to Final via View menu.
+    await pickRevision('final');
+    await checkRevisionMenu('final');
     await expect(statusLine).toContainText('Approved');
     await expect(statusLine).not.toContainText('Draft');
   });
