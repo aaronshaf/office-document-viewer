@@ -802,6 +802,18 @@
       "colSuite": "Suite",
       "colPassed": "Superados",
       "colTotal": "Total"
+    },
+    "externalCorpus": {
+      "summaryLabel": "Tesis externas",
+      "summarySub": "0 infracciones de IR · SSIM medio {{ssim}}",
+      "title": "Corpus externo de tesis ({{total}} tesis de acceso abierto)",
+      "lede": "{{parsedOk}}/{{total}} analizados · {{irClean}}/{{total}} sin infracciones de IR · SSIM medio {{meanSsim}} · Cero binarios en Git (Zenodo {{licenses}})",
+      "caption": "Desglose por formato de la paridad del corpus externo de tesis de acceso abierto",
+      "colFormat": "Formato",
+      "colDocs": "Docs",
+      "colClean": "IR limpio",
+      "colPages": "Páginas exactas",
+      "colMin": "SSIM mín."
     }
   },
   "compare": {

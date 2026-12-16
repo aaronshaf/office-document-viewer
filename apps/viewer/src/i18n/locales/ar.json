@@ -802,6 +802,18 @@
       "colSuite": "المجموعة",
       "colPassed": "ناجح",
       "colTotal": "الإجمالي"
+    },
+    "externalCorpus": {
+      "summaryLabel": "رسائل أكاديمية خارجية",
+      "summarySub": "0 مخالفات IR · متوسط SSIM {{ssim}}",
+      "title": "مجموعة الرسائل الأكاديمية الخارجية ({{total}} رسالة مفتوحة المصدر)",
+      "lede": "تم تحليل {{parsedOk}}/{{total}} · {{irClean}}/{{total}} دون مخالفات IR · متوسط SSIM {{meanSsim}} · صفر ملفات ثنائية في Git (Zenodo {{licenses}})",
+      "caption": "تفصيل التكافؤ البصري لمجموعة الرسائل الأكاديمية الخارجية حسب التنسيق",
+      "colFormat": "التنسيق",
+      "colDocs": "المستندات",
+      "colClean": "سلامة IR",
+      "colPages": "تطابق الصفحات",
+      "colMin": "أدنى SSIM"
     }
   },
   "compare": {

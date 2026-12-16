@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T15:42:37.055Z",
+  "generatedAt": "2026-12-16T17:34:54.991Z",
   "dpi": 110,
   "maxPagesMeasuredPerDoc": 2,
   "referenceTools": {
@@ -17,16 +17,16 @@
     "minSsim": 0.4702
   },
   "facts": {
-    "upstreamCommit": "b7adcfd9021670f9d5bccac2132d99c1a4e8d41b",
+    "upstreamCommit": "5203f65394b345305d210f5efd03b9164122f402",
     "suitesTotal": 50,
     "vectorsPassed": 579,
     "vectorsTotal": 579,
-    "factSetsTotal": 151,
-    "factsMapped": 2130,
-    "factsTotal": 2130,
+    "factSetsTotal": 154,
+    "factsMapped": 2183,
+    "factsTotal": 2183,
     "unmappedFacts": 0,
     "byStatus": {
-      "implemented": 1443,
+      "implemented": 1496,
       "partial": 650,
       "unimplemented": 37
     },
@@ -1028,6 +1028,73 @@
         "figurePuaClean": true,
         "compositeScore": 0,
         "note": "LibreOffice PDF from cache"
+      }
+    ]
+  },
+  "externalDissertations": {
+    "generatedAt": "2026-12-16T17:33:35.239Z",
+    "total": 100,
+    "parsedOk": 100,
+    "irClean": 100,
+    "ssimMeasured": 100,
+    "exactPageMatches": 62,
+    "meanSsim": 0.7685,
+    "minSsim": 0.0046,
+    "licenses": [
+      "CC-BY-4.0",
+      "CC-BY-SA-4.0",
+      "CC0-1.0"
+    ],
+    "byFormat": [
+      {
+        "format": "docx",
+        "total": 40,
+        "parseOk": 40,
+        "irClean": 40,
+        "ssimMeasured": 40,
+        "exactPageMatches": 10,
+        "meanSsim": 0.7388,
+        "minSsim": 0.4278
+      },
+      {
+        "format": "odt",
+        "total": 12,
+        "parseOk": 12,
+        "irClean": 12,
+        "ssimMeasured": 12,
+        "exactPageMatches": 4,
+        "meanSsim": 0.5971,
+        "minSsim": 0.4709
+      },
+      {
+        "format": "pdf",
+        "total": 33,
+        "parseOk": 33,
+        "irClean": 33,
+        "ssimMeasured": 33,
+        "exactPageMatches": 33,
+        "meanSsim": 0.8701,
+        "minSsim": 0.0046
+      },
+      {
+        "format": "pptx",
+        "total": 10,
+        "parseOk": 10,
+        "irClean": 10,
+        "ssimMeasured": 10,
+        "exactPageMatches": 10,
+        "meanSsim": 0.7448,
+        "minSsim": 0.2938
+      },
+      {
+        "format": "odp",
+        "total": 5,
+        "parseOk": 5,
+        "irClean": 5,
+        "ssimMeasured": 5,
+        "exactPageMatches": 5,
+        "meanSsim": 0.795,
+        "minSsim": 0.5327
       }
     ]
   },

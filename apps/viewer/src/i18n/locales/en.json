@@ -802,6 +802,18 @@
       "colSuite": "Suite",
       "colPassed": "Passed",
       "colTotal": "Total"
+    },
+    "externalCorpus": {
+      "summaryLabel": "External Theses",
+      "summarySub": "0 IR violations · Mean SSIM {{ssim}}",
+      "title": "External Dissertation Corpus ({{total}} Open-Access Theses)",
+      "lede": "{{parsedOk}}/{{total}} parsed · {{irClean}}/{{total}} zero IR violations · Mean SSIM {{meanSsim}} · Zero binaries in Git (Zenodo {{licenses}})",
+      "caption": "External open-access thesis and dissertation parity breakdown by format",
+      "colFormat": "Format",
+      "colDocs": "Docs",
+      "colClean": "IR Clean",
+      "colPages": "Exact Pages",
+      "colMin": "Min SSIM"
     }
   },
   "compare": {

@@ -802,6 +802,18 @@
       "colSuite": "Suite",
       "colPassed": "Réussis",
       "colTotal": "Total"
+    },
+    "externalCorpus": {
+      "summaryLabel": "Thèses externes",
+      "summarySub": "0 violation IR · SSIM moyen {{ssim}}",
+      "title": "Corpus externe de thèses ({{total}} thèses en libre accès)",
+      "lede": "{{parsedOk}}/{{total}} analysés · {{irClean}}/{{total}} sans violation IR · SSIM moyen {{meanSsim}} · Zéro binaire dans Git (Zenodo {{licenses}})",
+      "caption": "Répartition par format de la parité du corpus externe de thèses en libre accès",
+      "colFormat": "Format",
+      "colDocs": "Docs",
+      "colClean": "IR conforme",
+      "colPages": "Pages exactes",
+      "colMin": "SSIM min."
     }
   },
   "compare": {

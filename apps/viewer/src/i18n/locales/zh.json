@@ -802,6 +802,18 @@
       "colSuite": "套件",
       "colPassed": "通过",
       "colTotal": "总计"
+    },
+    "externalCorpus": {
+      "summaryLabel": "外部学位论文",
+      "summarySub": "0 项 IR 违规 · 平均 SSIM {{ssim}}",
+      "title": "外部学位论文语料库（{{total}} 篇开放获取论文）",
+      "lede": "已解析 {{parsedOk}}/{{total}} · {{irClean}}/{{total}} 零 IR 违规 · 平均 SSIM {{meanSsim}} · Git 零二进制（Zenodo {{licenses}}）",
+      "caption": "按格式统计的外部开放获取学位论文视觉一致性明细",
+      "colFormat": "格式",
+      "colDocs": "文档数",
+      "colClean": "IR 正常",
+      "colPages": "页数一致",
+      "colMin": "最低 SSIM"
     }
   },
   "compare": {

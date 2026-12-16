@@ -77,8 +77,10 @@ test.describe('Status dashboard — URL state and parity table', () => {
     await page.keyboard.press('Escape');
     await expect(tooltip).toHaveCount(0);
 
-    // Expanded telemetry tables (Documents, PDF.js categories, deep-page samples, WASM budgets, Spec Facts suites) are rendered.
-    await expect(page.locator('#panel-visual table')).toHaveCount(5);
+    // Expanded telemetry tables (Documents, External 100-thesis corpus, PDF.js categories, deep-page samples, WASM budgets, Spec Facts suites) are rendered.
+    await expect(page.locator('#panel-visual table')).toHaveCount(6);
+    await expect(page.getByTestId('external-dissertations-section')).toBeVisible();
+    await expect(page.getByTestId('external-corpus-stat')).toContainText('100 / 100');
   });
 
   test('DOCX filter updates URL, filters rows, and survives reload', async ({ page }) => {

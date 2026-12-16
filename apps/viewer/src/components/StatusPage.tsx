@@ -7,6 +7,7 @@ import { LanguageSelector } from './LanguageSelector';
 import { GlossaryTerm } from './StatusTooltip';
 import { A11yBenchmarkTable } from './status/A11yBenchmarkTable';
 import { DeepPageSection } from './status/DeepPageSection';
+import { ExternalDissertationsSection } from './status/ExternalDissertationsSection';
 import { PdfjsParitySection } from './status/PdfjsParitySection';
 import { SpecFactsSection } from './status/SpecFactsSection';
 import { A11ySummaryBar, VisualSummaryBar } from './status/StatusSummaryBar';
@@ -314,6 +315,7 @@ export function StatusPage() {
             onFormatClick={onFormatClick}
             onSortClick={(col) => onSortClick('visual', col)}
           />
+          <ExternalDissertationsSection external={report?.externalDissertations} term={term} />
           <PdfjsParitySection pdfjs={report?.pdfjsParity} term={term} />
           <DeepPageSection
             rows={report?.deepPageSamples}

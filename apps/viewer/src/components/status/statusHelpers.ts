@@ -71,6 +71,30 @@ export interface DeepPageRow {
   readonly meanSsim: number;
 }
 
+export interface ExternalDissertationFormatRow {
+  readonly format: string;
+  readonly total: number;
+  readonly parseOk: number;
+  readonly irClean: number;
+  readonly ssimMeasured: number;
+  readonly exactPageMatches: number;
+  readonly meanSsim: number | null;
+  readonly minSsim: number | null;
+}
+
+export interface ExternalDissertationsSummary {
+  readonly generatedAt: string;
+  readonly total: number;
+  readonly parsedOk: number;
+  readonly irClean: number;
+  readonly ssimMeasured: number;
+  readonly exactPageMatches: number;
+  readonly meanSsim: number | null;
+  readonly minSsim: number | null;
+  readonly licenses: readonly string[];
+  readonly byFormat: readonly ExternalDissertationFormatRow[];
+}
+
 export interface ParityReport {
   readonly generatedAt?: string;
   readonly dpi?: number;
@@ -103,6 +127,7 @@ export interface ParityReport {
     readonly allPuaClean?: boolean;
     readonly docs: readonly A11yDoc[];
   };
+  readonly externalDissertations?: ExternalDissertationsSummary;
   readonly pdfjsParity?: {
     readonly meanSsim: number | null;
     readonly minSsim: number | null;

@@ -802,6 +802,18 @@
       "colSuite": "スイート",
       "colPassed": "合格",
       "colTotal": "合計"
+    },
+    "externalCorpus": {
+      "summaryLabel": "外部学位論文",
+      "summarySub": "IR違反 0件 · 平均 SSIM {{ssim}}",
+      "title": "外部学位論文コーパス（オープンアクセス論文 {{total}}件）",
+      "lede": "{{parsedOk}}/{{total}} 解析成功 · {{irClean}}/{{total}} IR違反なし · 平均 SSIM {{meanSsim}} · Gitにバイナリなし（Zenodo {{licenses}}）",
+      "caption": "外部オープンアクセス学位論文コーパスの形式別パリティ内訳",
+      "colFormat": "形式",
+      "colDocs": "文書数",
+      "colClean": "IR正常",
+      "colPages": "ページ一致",
+      "colMin": "最小 SSIM"
     }
   },
   "compare": {

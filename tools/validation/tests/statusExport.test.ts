@@ -8,6 +8,7 @@ import { runFactsConformance } from '../src/facts/viewerOracle.js';
 import { verifyFactsLedger } from '../src/facts/factsLedger.js';
 import {
   buildDeepPageSamplesFromVisual,
+  loadExternalDissertationsFromCache,
   loadPdfjsParityFromCache,
   mapFactsByStatusForStatus,
   mapFactsSuitesForStatus,
@@ -137,5 +138,59 @@ describe('exportStatusReport enrichment helpers', () => {
       { suite: 'units', passed: 3, failed: 1, unimplemented: 2 },
     ]);
     expect(mapped).toEqual([{ name: 'units', passed: 3, total: 6 }]);
+  });
+
+  it('loadExternalDissertationsFromCache returns null when cache file is missing', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'odv-ext-'));
+    try {
+      expect(loadExternalDissertationsFromCache(join(dir, 'missing.json'), join(dir, 'manifest.json'))).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('loadExternalDissertationsFromCache aggregates per-format IR and SSIM telemetry', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'odv-ext-'));
+    const parityPath = join(dir, 'parity-summary.json');
+    const manifestPath = join(dir, 'manifest.json');
+    try {
+      writeFileSync(
+        manifestPath,
+        JSON.stringify({
+          entries: [{ license: 'CC-BY-4.0' }, { license: 'CC0-1.0' }, { license: 'CC-BY-4.0' }],
+        }),
+        'utf8',
+      );
+      writeFileSync(
+        parityPath,
+        JSON.stringify({
+          generatedAt: '2026-12-16T17:30:00Z',
+          total: 3,
+          parsedOk: 3,
+          irClean: 3,
+          rows: [
+            { format: 'pdf', parseOk: true, irViolations: 0, meanSsim: 0.92, pageDelta: 0 },
+            { format: 'docx', parseOk: true, irViolations: 0, meanSsim: 0.84, pageDelta: -1 },
+            { format: 'docx', parseOk: true, irViolations: 0, meanSsim: 0.88, pageDelta: 0 },
+          ],
+        }),
+        'utf8',
+      );
+      const ext = loadExternalDissertationsFromCache(parityPath, manifestPath);
+      expect(ext).not.toBeNull();
+      expect(ext!.total).toBe(3);
+      expect(ext!.parsedOk).toBe(3);
+      expect(ext!.irClean).toBe(3);
+      expect(ext!.ssimMeasured).toBe(3);
+      expect(ext!.exactPageMatches).toBe(2);
+      expect(ext!.licenses).toEqual(['CC-BY-4.0', 'CC0-1.0']);
+      expect(ext!.byFormat.map((r) => r.format)).toEqual(['docx', 'pdf']);
+      expect(ext!.byFormat[0]!.total).toBe(2);
+      expect(ext!.byFormat[0]!.meanSsim).toBeCloseTo(0.86, 4);
+      expect(ext!.byFormat[0]!.minSsim).toBeCloseTo(0.84, 4);
+      expect(ext!.byFormat[1]!.exactPageMatches).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

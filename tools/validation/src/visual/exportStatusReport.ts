@@ -20,6 +20,8 @@ const TEST_DOCS = resolve(ROOT, 'apps/viewer/public/test-documents');
 const UPSTREAM_PATH = resolve(ROOT, 'tools/validation/vendor/office-format-facts/UPSTREAM.json');
 const OUT_PATH = resolve(ROOT, 'apps/viewer/public/status/parity-report.json');
 const PDFJS_BASELINE_PATH = resolve(ROOT, 'tools/validation/.cache/pdfjs-baseline.json');
+const EXTERNAL_PARITY_PATH = resolve(ROOT, 'tools/validation/.cache/external-corpus/parity-summary.json');
+const EXTERNAL_MANIFEST_PATH = resolve(ROOT, 'tools/validation/corpus/external-dissertations.json');
 
 /** Flagship long documents sampled at first, mid, and last pages for whole-book stability. */
 export const DEEP_PAGE_FLAGSHIP_FILES: readonly string[] = [
@@ -48,6 +50,30 @@ export interface StatusPdfjsParity {
   readonly upstreamCommit: string;
   readonly upstreamLicense: string;
   readonly byCategory: readonly StatusPdfjsCategoryRow[];
+}
+
+export interface StatusExternalFormatRow {
+  readonly format: string;
+  readonly total: number;
+  readonly parseOk: number;
+  readonly irClean: number;
+  readonly ssimMeasured: number;
+  readonly exactPageMatches: number;
+  readonly meanSsim: number | null;
+  readonly minSsim: number | null;
+}
+
+export interface StatusExternalDissertations {
+  readonly generatedAt: string;
+  readonly total: number;
+  readonly parsedOk: number;
+  readonly irClean: number;
+  readonly ssimMeasured: number;
+  readonly exactPageMatches: number;
+  readonly meanSsim: number | null;
+  readonly minSsim: number | null;
+  readonly licenses: readonly string[];
+  readonly byFormat: readonly StatusExternalFormatRow[];
 }
 
 export interface StatusWasmIsland {
@@ -210,6 +236,102 @@ export function parseExportStatusArgv(argv: readonly string[]): { withDeepPages:
     else if (arg === '--with-deep-pages') withDeepPages = true;
   }
   return { withDeepPages };
+}
+
+interface ExternalParityCacheRow {
+  readonly format?: string;
+  readonly parseOk?: boolean;
+  readonly irViolations?: number;
+  readonly meanSsim?: number | null;
+  readonly pageDelta?: number | null;
+  readonly visual?: {
+    readonly meanSsim?: number | null;
+    readonly pageMatch?: boolean;
+  };
+}
+
+interface ExternalParityCacheJson {
+  readonly generatedAt?: string;
+  readonly total?: number;
+  readonly parsedOk?: number;
+  readonly irClean?: number;
+  readonly rows?: readonly ExternalParityCacheRow[];
+}
+
+/**
+ * Loads cached 100-dissertation external parity telemetry when `parity-summary.json` exists;
+ * returns `null` (fail-soft) if the external parity summary has not been generated yet.
+ */
+export function loadExternalDissertationsFromCache(
+  parityPath = EXTERNAL_PARITY_PATH,
+  manifestPath = EXTERNAL_MANIFEST_PATH,
+): StatusExternalDissertations | null {
+  if (!existsSync(parityPath)) return null;
+  try {
+    const raw = JSON.parse(readFileSync(parityPath, 'utf8')) as ExternalParityCacheJson;
+    const rows = Array.isArray(raw.rows) ? raw.rows : [];
+    if (rows.length === 0) return null;
+
+    const licenses = new Set<string>();
+    if (existsSync(manifestPath)) {
+      const m = JSON.parse(readFileSync(manifestPath, 'utf8')) as { readonly entries?: readonly { readonly license?: string }[] };
+      for (const entry of m.entries ?? []) {
+        if (entry.license) licenses.add(entry.license);
+      }
+    }
+
+    const order = ['docx', 'odt', 'pdf', 'pptx', 'odp'];
+    const grouped = new Map<string, ExternalParityCacheRow[]>();
+    for (const row of rows) {
+      const fmt = String(row.format ?? 'unknown').toLowerCase();
+      const list = grouped.get(fmt) ?? [];
+      list.push(row);
+      grouped.set(fmt, list);
+    }
+
+    const allSsims: number[] = [];
+    let totalExactPageMatches = 0;
+    const byFormat: StatusExternalFormatRow[] = [];
+    const keys = [...order.filter((k) => grouped.has(k)), ...[...grouped.keys()].filter((k) => !order.includes(k)).sort()];
+    for (const fmt of keys) {
+      const list = grouped.get(fmt)!;
+      const parseOk = list.filter((r) => r.parseOk === true).length;
+      const irClean = list.filter((r) => r.parseOk === true && (r.irViolations ?? 0) === 0).length;
+      const ssims = list
+        .map((r) => r.meanSsim ?? r.visual?.meanSsim)
+        .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+      const exactPageMatches = list.filter(
+        (r) => r.pageDelta === 0 || r.visual?.pageMatch === true,
+      ).length;
+      totalExactPageMatches += exactPageMatches;
+      allSsims.push(...ssims);
+      byFormat.push({
+        format: fmt,
+        total: list.length,
+        parseOk,
+        irClean,
+        ssimMeasured: ssims.length,
+        exactPageMatches,
+        meanSsim: ssims.length > 0 ? round4(ssims.reduce((a, b) => a + b, 0) / ssims.length) : null,
+        minSsim: ssims.length > 0 ? round4(Math.min(...ssims)) : null,
+      });
+    }
+
+    return {
+      generatedAt: raw.generatedAt ?? new Date().toISOString(),
+      total: raw.total ?? rows.length,
+      parsedOk: raw.parsedOk ?? rows.filter((r) => r.parseOk === true).length,
+      irClean: raw.irClean ?? rows.filter((r) => r.parseOk === true && (r.irViolations ?? 0) === 0).length,
+      ssimMeasured: allSsims.length,
+      exactPageMatches: totalExactPageMatches,
+      meanSsim: allSsims.length > 0 ? round4(allSsims.reduce((a, b) => a + b, 0) / allSsims.length) : null,
+      minSsim: allSsims.length > 0 ? round4(Math.min(...allSsims)) : null,
+      licenses: [...licenses].sort(),
+      byFormat,
+    };
+  } catch {
+    return null;
+  }
 }
 
 interface PdfjsBaselineCacheJson {
@@ -456,6 +578,7 @@ function buildReportFromVisual(visual: VisualJsonPayload, withDeepPages: boolean
         };
 
   const pdfjsParity = loadPdfjsParityFromCache(ROOT, PDFJS_BASELINE_PATH);
+  const externalDissertations = loadExternalDissertationsFromCache(EXTERNAL_PARITY_PATH, EXTERNAL_MANIFEST_PATH);
   const wasmIslands = mapWasmIslandsForStatus(ROOT);
   const deepPageSamples = collectDeepPageSamples(withDeepPages);
 
@@ -492,6 +615,7 @@ function buildReportFromVisual(visual: VisualJsonPayload, withDeepPages: boolean
     byFormat,
     documents,
     pdfA11yBenchmark,
+    ...(externalDissertations !== null ? { externalDissertations } : {}),
     ...(pdfjsParity !== null ? { pdfjsParity } : {}),
     wasmIslands,
     ...(deepPageSamples !== undefined ? { deepPageSamples } : {}),

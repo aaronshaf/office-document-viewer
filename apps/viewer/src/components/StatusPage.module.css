@@ -178,7 +178,7 @@
 
 .summaryBar {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;

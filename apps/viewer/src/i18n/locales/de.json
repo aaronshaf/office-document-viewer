@@ -802,6 +802,18 @@
       "colSuite": "Suite",
       "colPassed": "Bestanden",
       "colTotal": "Gesamt"
+    },
+    "externalCorpus": {
+      "summaryLabel": "Externe Abschlussarbeiten",
+      "summarySub": "0 IR-Verstöße · Ø SSIM {{ssim}}",
+      "title": "Externer Dissertations-Korpus ({{total}} Open-Access-Arbeiten)",
+      "lede": "{{parsedOk}}/{{total}} geparst · {{irClean}}/{{total}} ohne IR-Verstöße · Ø SSIM {{meanSsim}} · Keine Binärdateien in Git (Zenodo {{licenses}})",
+      "caption": "Paritätsübersicht des externen Open-Access-Dissertations-Korpus nach Format",
+      "colFormat": "Format",
+      "colDocs": "Dokumente",
+      "colClean": "IR-fehlerfrei",
+      "colPages": "Exakte Seiten",
+      "colMin": "Min. SSIM"
     }
   },
   "compare": {
