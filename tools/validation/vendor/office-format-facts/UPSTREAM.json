@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "b7adcfd9021670f9d5bccac2132d99c1a4e8d41b",
+  "commit": "c225771a02e8c8a09e95ecdfcebff0244b17c37b",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -93,6 +93,7 @@
     "sml-workbook-cells.json"
   ],
   "factSets": [
+    "dml-2010-2022-drawing-theme-extensions.json",
     "dml-chart-2012-extensions.json",
     "dml-chart-2014-2017-extensions.json",
     "dml-chart-drawings.json",
@@ -104,6 +105,7 @@
     "dml-model3d-svg-sketchy-extensions.json",
     "dml-preset-guides-effects.json",
     "dml-shapes-transforms.json",
+    "dml-smartart-diagram-extensions.json",
     "dml-smartart-diagrams.json",
     "dml-theme-colors.json",
     "mce-compat.json",
@@ -457,6 +459,7 @@
     "conformance/units.json": "a1df588c0df6cce8f08c51d1b292c4a348130309e23cbcde4941b35a9cf970f2",
     "conformance/vml-metafiles.json": "3a8e69b8b897e7d622173df476bdd81e356455f162c268d74e7d965b6260ba42",
     "conformance/wml-modern.json": "71970f474271ed8e842998abd9538d8d097973be885aaab7530e47a2a2ec9193",
+    "facts/dml-2010-2022-drawing-theme-extensions.json": "b2484ffd7a264865fa55dc0b7f8e5b2aea14f3158cbaccd63793362f4bcbfe0d",
     "facts/dml-chart-2012-extensions.json": "daf9bd313db71af42beb046fb5f70f60b31f228be90e98f0905488941cf6a8a8",
     "facts/dml-chart-2014-2017-extensions.json": "8654c9f14a4ac32cc33b0518110741d6ea2d0fb7bf1f62e82df8a0cba3bd4ecc",
     "facts/dml-chart-drawings.json": "c7fdd7ecc6998e294f1e6b47490ee43f655bb13c23da4c2e023ce869e7061a96",
@@ -468,6 +471,7 @@
     "facts/dml-model3d-svg-sketchy-extensions.json": "62486a522f6a6f7e13e228f73ea65dc22e80f3ee8fa2a7e6cd64c004b2e80f1a",
     "facts/dml-preset-guides-effects.json": "abd9c6d2cea53b8a8e9d4bcd995939cf6efded09c6a889fd88480277fa4dbafc",
     "facts/dml-shapes-transforms.json": "da6f111bc530038d5aa67a7da3dd81847cc9390555ea3d650530fa1b7f60a502",
+    "facts/dml-smartart-diagram-extensions.json": "6b76864a2f2412489943ec3314dbcd83c8967c8da1ddcf93722817c9d9d4d139",
     "facts/dml-smartart-diagrams.json": "f6f165547b88282ff8db7d9dbe5943e51151b64d7ce4203cde102d857ecc0470",
     "facts/dml-theme-colors.json": "9351dc430ef66cd452f73ee2c29fa52b8e777d6bfb43f5b4d6485cf90676d4d3",
     "facts/mce-compat.json": "c3691294840f66e106b718309846f5f32420095f593dbafb476c9035d05bcdde",

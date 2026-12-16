@@ -32,6 +32,44 @@ export const NS = {
   c: 'http://schemas.openxmlformats.org/drawingml/2006/chart',
   /** DrawingML diagram / SmartArt (dgm:relIds, dgm:pt, …) */
   dgm: 'http://schemas.openxmlformats.org/drawingml/2006/diagram',
+  /** SmartArt 2008 cached layout drawing part (dsp:drawing, dsp:dataModelExt) */
+  dsp: 'http://schemas.microsoft.com/office/drawing/2008/diagram',
+  /** SmartArt 2010 data-model extensions (dgm14:cNvPr, dgm14:recolorImg) */
+  dgm14: 'http://schemas.microsoft.com/office/drawing/2010/diagram',
+  /** SmartArt 2016/11 auto-numbering extensions (dgm1611:autoBuNodeInfoLst) */
+  dgm1611: 'http://schemas.microsoft.com/office/drawing/2016/11/diagram',
+  /** SmartArt 2016/12 text list style & shape overlay extensions (dgm1612:lstStyle, spPr) */
+  dgm1612: 'http://schemas.microsoft.com/office/drawing/2016/12/diagram',
+  /** ThemeML 2012 theme family metadata (thm15:themeFamily) */
+  thm15: 'http://schemas.microsoft.com/office/thememl/2012/main',
+  /** DrawingML 2010 chart drawing contentPart (cdr14:contentPart) */
+  cdr14: 'http://schemas.microsoft.com/office/drawing/2010/chartDrawing',
+  /** DrawingML 2007/8/2 legacy chart extensions (c14:style, pivotOptions, invertSolidFillFmt) */
+  c14: 'http://schemas.microsoft.com/office/drawing/2007/8/2/chart',
+  /** DrawingML 2012 main extensions (a15:backgroundPr, signatureLine, objectPr) */
+  a15: 'http://schemas.microsoft.com/office/drawing/2012/main',
+  /** DrawingML 2010 picture extensions (pic14:style, extLst) */
+  pic14: 'http://schemas.microsoft.com/office/drawing/2010/picture',
+  /** SpreadsheetML 2010 drawing contentPart (xdr14:contentPart) */
+  xdr14: 'http://schemas.microsoft.com/office/excel/2010/spreadsheetDrawing',
+  /** DrawingML 2014 stable drawing ids (a16:creationId, colId, rowId, predDERef, cxnDERefs) */
+  a16: 'http://schemas.microsoft.com/office/drawing/2014/main',
+  /** DrawingML 2016/11 picture attribution source URL (a1611:picAttrSrcUrl) */
+  a1611: 'http://schemas.microsoft.com/office/drawing/2016/11/main',
+  /** DrawingML 2017 decorative accessibility flag (adec:decorative) */
+  adec: 'http://schemas.microsoft.com/office/drawing/2017/decorative',
+  /** DrawingML 2018 hyperlink color mode (ahyp:hlinkClr) */
+  ahyp: 'http://schemas.microsoft.com/office/drawing/2018/hyperlinkcolor',
+  /** DrawingML 2020 classification overlay shapes (aclsh:classification) */
+  aclsh: 'http://schemas.microsoft.com/office/drawing/2020/classificationShape',
+  /** Word 2020 oEmbed online content (aoe:oembed) */
+  aoe: 'http://schemas.microsoft.com/office/word/2020/oembed',
+  /** DrawingML 2021 Office Script link (asl:scriptLink) */
+  asl: 'http://schemas.microsoft.com/office/drawing/2021/scriptlink',
+  /** DrawingML 2021 live camera feed placeholder (alf:liveFeedProps) */
+  alf: 'http://schemas.microsoft.com/office/drawing/2021/livefeed',
+  /** DrawingML 2022 formula-driven picture (aif:imageFormula) */
+  aif: 'http://schemas.microsoft.com/office/drawing/2022/imageformula',
   /** WordprocessingDrawingML group shape (wpg:wgp) */
   wpg: 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup',
   /** WordprocessingDrawingML drawing canvas (wpc:wpc) */

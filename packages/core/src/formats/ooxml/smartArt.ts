@@ -14,9 +14,28 @@ import {
 } from '../../xml/parser.js';
 import { emuToPt } from './units.js';
 
-const DSP_NS = 'http://schemas.microsoft.com/office/drawing/2010/diagram';
-const DSP_DATA_MODEL_EXT =
-  'http://schemas.microsoft.com/office/drawing/2010/diagram#dataModelExt';
+const DSP_NS = NS.dsp;
+const DSP_LEGACY_NS = NS.dgm14;
+const DSP_DATA_MODEL_EXT = `${NS.dsp}#dataModelExt`;
+const DSP_DATA_MODEL_EXT_LEGACY = `${NS.dgm14}#dataModelExt`;
+
+function isDspNs(ns: string | null): boolean {
+  return ns === DSP_NS || ns === DSP_LEGACY_NS;
+}
+
+function findDspDescendant(root: XmlElement, localName: string): XmlElement | undefined {
+  return findDescendant(root, DSP_NS, localName) ?? findDescendant(root, DSP_LEGACY_NS, localName);
+}
+
+function dspChildElements(parent: XmlElement, localName: string): XmlElement[] {
+  const out: XmlElement[] = [];
+  for (const child of parent.children) {
+    if (child.type === 'element' && isDspNs(child.ns) && child.localName === localName) {
+      out.push(child);
+    }
+  }
+  return out;
+}
 
 export type SmartArtRenderSource = 'dsp' | 'dataModel' | 'none';
 
@@ -65,10 +84,10 @@ function textFromPt(pt: XmlElement): string {
 }
 
 function dspHasContent(root: XmlElement): boolean {
-  const spTree = findDescendant(root, DSP_NS, 'spTree');
+  const spTree = findDspDescendant(root, 'spTree');
   if (spTree === undefined) return false;
   for (const child of spTree.children) {
-    if (child.type === 'element' && child.ns === DSP_NS && (child.localName === 'sp' || child.localName === 'grpSp')) {
+    if (child.type === 'element' && isDspNs(child.ns) && (child.localName === 'sp' || child.localName === 'grpSp')) {
       return true;
     }
   }
@@ -321,7 +340,7 @@ function layoutFromDsp(
   boxes: LayoutBox[];
   altList: string[];
 } {
-  const spTree = findDescendant(root, DSP_NS, 'spTree');
+  const spTree = findDspDescendant(root, 'spTree');
   const altList: string[] = [];
   const boxes: LayoutBox[] = [];
   if (spTree === undefined) return { boxes, altList };
@@ -339,9 +358,9 @@ function layoutFromDsp(
     }
   }
 
-  for (const sp of childElements(spTree, DSP_NS, 'sp')) {
+  for (const sp of dspChildElements(spTree, 'sp')) {
     const modelId = getAttr(sp, null, 'modelId');
-    const spPr = childElements(sp, DSP_NS, 'spPr')[0];
+    const spPr = dspChildElements(sp, 'spPr')[0];
     const xfrm = spPr === undefined ? undefined : firstChild(spPr, NS.a, 'xfrm');
     const off = xfrm === undefined ? undefined : firstChild(xfrm, NS.a, 'off');
     const ext = xfrm === undefined ? undefined : firstChild(xfrm, NS.a, 'ext');
@@ -350,7 +369,7 @@ function layoutFromDsp(
     const cx = Number(getAttr(ext, null, 'cx'));
     const cy = Number(getAttr(ext, null, 'cy'));
     let label = '';
-    const txBody = childElements(sp, DSP_NS, 'txBody')[0];
+    const txBody = dspChildElements(sp, 'txBody')[0];
     if (txBody !== undefined) {
       for (const p of childElements(txBody, NS.a, 'p')) {
         label = dmlParagraphText(p);
@@ -460,9 +479,23 @@ function drawingRelFromDataModel(dataRoot: XmlElement, hostRels: RelationshipSet
   if (extLst === undefined) return undefined;
   for (const ext of childElements(extLst, NS.a, 'ext')) {
     const uri = getAttr(ext, null, 'uri');
-    if (uri !== undefined && uri !== DSP_DATA_MODEL_EXT) continue;
-    const dmExt = firstChild(ext, DSP_NS, 'dataModelExt') ?? findDescendant(ext, DSP_NS, 'dataModelExt');
-    const rid = getAttr(dmExt, DSP_NS, 'relId') ?? getAttr(dmExt, null, 'relId');
+    if (
+      uri !== undefined &&
+      uri !== DSP_NS &&
+      uri !== DSP_LEGACY_NS &&
+      uri !== DSP_DATA_MODEL_EXT &&
+      uri !== DSP_DATA_MODEL_EXT_LEGACY
+    ) {
+      continue;
+    }
+    const dmExt =
+      firstChild(ext, DSP_NS, 'dataModelExt') ??
+      firstChild(ext, DSP_LEGACY_NS, 'dataModelExt') ??
+      findDspDescendant(ext, 'dataModelExt');
+    const rid =
+      getAttr(dmExt, DSP_NS, 'relId') ??
+      getAttr(dmExt, DSP_LEGACY_NS, 'relId') ??
+      getAttr(dmExt, null, 'relId');
     if (rid !== undefined) {
       const rel = hostRels.byId.get(rid);
       if (rel?.partPath !== undefined) return rel.partPath;

@@ -1,0 +1,295 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-smartart-diagram-extensions",
+  "facts": [
+    {
+      "id": "dml.dgmExt.namespaces",
+      "kind": "namespace",
+      "subject": ["diagram/2010", "diagram/2008", "diagram/2016/11", "diagram/2016/12"],
+      "value": {
+        "namespace_host": "schemas.microsoft.com",
+        "namespaces": {
+          "dgm14": {
+            "namespace_path": "office/drawing/2010/diagram",
+            "schema_prefix": "dgm14 (2010 diagram data-model extensions)"
+          },
+          "dsp": {
+            "namespace_path": "office/drawing/2008/diagram",
+            "schema_prefix": "dsp (2008 diagram layout drawing)"
+          },
+          "dgm1611": {
+            "namespace_path": "office/drawing/2016/11/diagram",
+            "schema_prefix": "dgm1611 (2016 diagram auto-numbering)"
+          },
+          "dgm1612": {
+            "namespace_path": "office/drawing/2016/12/diagram",
+            "schema_prefix": "dgm1612 (2016 diagram text list style)"
+          }
+        }
+      },
+      "viewer_relevance": "Register all four diagram extension namespaces so SmartArt data-model extLst children, diagram layout parts, auto-bullet metadata, and per-node list styles are parsed instead of dropped.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.9, §2.10, §2.28, §2.32" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.dgmExt.dgm14DataModelPointNv",
+      "kind": "element-type",
+      "subject": ["dgm14:cNvPr", "CT_NonVisualDrawingProps", "data model point"],
+      "value": {
+        "element": "cNvPr",
+        "namespace_prefix": "dgm14",
+        "type": "core DrawingML CT_NonVisualDrawingProps",
+        "role": "stores non-visual drawing properties for one point in the diagram data model without changing how the point draws"
+      },
+      "viewer_relevance": "Decode dgm14:cNvPr with the standard non-visual drawing reader; treat it as metadata on a data-model node, not as layout geometry.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.9.1.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.dgmExt.dgm14RecolorImg",
+      "kind": "behavior",
+      "subject": ["recolorImg", "CT_Boolean", "diagram images"],
+      "value": {
+        "when_true": "bitmap images inside the diagram render as a two-tone treatment using the diagram color transform fill color list",
+        "when_false_or_absent": "images keep their original colors",
+        "element": "recolorImg (local CT_Boolean in the 2010 diagram namespace)"
+      },
+      "viewer_relevance": "Apply duotone recoloring to diagram-embedded pictures only when recolorImg is true; otherwise leave image fills untouched.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.9.1.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.dgmExt.dgm14BooleanDefault",
+      "kind": "default",
+      "subject": ["CT_Boolean", "dgm14 recolorImg", "val"],
+      "value": {
+        "attribute": "val (optional xsd:boolean on local CT_Boolean)",
+        "default_when_absent": false,
+        "meaning": "binary flag carried by recolorImg"
+      },
+      "viewer_relevance": "Read val when present and treat a missing val as false; presence of the element alone does not force the option on.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.9.3.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.dgmExt.dspDataModelExt",
+      "kind": "packaging",
+      "subject": ["dataModelExt", "CT_DataModelExtBlock", "relId", "minVer"],
+      "value": {
+        "placement": "extension list child of the core diagram dataModel",
+        "extension_uri": "office/drawing/2008/diagram namespace URI",
+        "attributes": {
+          "relId": "string id of the package part that holds the diagram layout drawing",
+          "minVer": "anyURI naming the minimum host version required to lay out this diagram"
+        }
+      },
+      "viewer_relevance": "Follow relId to the diagram drawing part when rendering cached layout; honor minVer when deciding whether to relayout or trust stored geometry.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.10.1.1, §2.10.3.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.dgmExt.dspDrawingRoot",
+      "kind": "content-model",
+      "subject": ["drawing", "CT_Drawing", "spTree", "diagram layout part"],
+      "value": {
+        "root_element": "drawing (CT_Drawing)",
+        "part_role": "root of the diagram layout part storing the last successful layout output",
+        "required_child": "spTree (CT_GroupShape) as the single top-level group"
+      },
+      "viewer_relevance": "Open the diagram layout part at dsp:drawing and descend through spTree to reach laid-out shapes.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.10.1.2, §2.10.3.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.dgmExt.dspGroupShapeTree",
+      "kind": "content-model",
+      "subject": ["CT_GroupShape", "nvGrpSpPr", "grpSpPr", "sp", "grpSp"],
+      "value": {
+        "ordered_children": [
+          "nvGrpSpPr (CT_GroupShapeNonVisual, required)",
+          "grpSpPr (core CT_GroupShapeProperties, required)",
+          "zero or more sp (CT_Shape) or nested grpSp (CT_GroupShape) in any order",
+          "extLst (core extension list, optional)"
+        ],
+        "semantics": "group acts as one transformable unit built from child shape geometries"
+      },
+      "viewer_relevance": "Walk dsp group nodes like DrawingML group shapes: apply group transform first, then each child sp or nested grpSp.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.10.3.3, §2.10.3.4" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.dgmExt.dspShapeBody",
+      "kind": "content-model",
+      "subject": ["CT_Shape", "nvSpPr", "spPr", "style", "txBody", "txXfrm", "modelId"],
+      "value": {
+        "ordered_children": [
+          "nvSpPr (CT_ShapeNonVisual, required)",
+          "spPr (core CT_ShapeProperties, required)",
+          "style (core CT_ShapeStyle, optional)",
+          "txBody (core CT_TextBody, optional)",
+          "txXfrm (core CT_Transform2D, optional text-only transform)",
+          "extLst (optional)"
+        ],
+        "required_attribute": "modelId (ST_ModelId) ties the shape back to a data-model node"
+      },
+      "viewer_relevance": "Resolve layout text and fills on dsp:sp through core DrawingML readers; match each shape to its data point using modelId before overlaying text.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.10.3.5, §2.10.3.6" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.dgmExt.dspModelIdBinding",
+      "kind": "invariant",
+      "subject": ["modelId", "data model", "diagram layout shape"],
+      "value": {
+        "rule": "every dsp:sp carries a required modelId equal to the identifier of the data-model element it visualizes",
+        "consequence": "layout edits must keep modelId stable to preserve text and property binding across relayout"
+      },
+      "viewer_relevance": "Index layout shapes by modelId when merging data-model labels into cached geometry or when diffing layouts.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.10.3.5" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.dgmExt.dgm1611AutoBulletList",
+      "kind": "content-model",
+      "subject": ["autoBuNodeInfoLst", "CT_NumberDiagramInfoList", "autoBuNodeInfo"],
+      "value": {
+        "element": "autoBuNodeInfoLst (CT_NumberDiagramInfoList)",
+        "children": "zero or more autoBuNodeInfo (CT_NumberDiagramInfo), each describing auto-number rules for one transition level"
+      },
+      "viewer_relevance": "Read the list as the diagram-wide table of automatic numbering styles per hierarchy level before rendering SmartArt transition nodes.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.28.1.1, §2.28.3.3" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.dgmExt.dgm1611NumberDiagramInfo",
+      "kind": "attributes",
+      "subject": ["CT_NumberDiagramInfo", "lvl", "ptType", "buPr"],
+      "value": {
+        "required_children": ["buPr (CT_DiagramAutoBullet)"],
+        "lvl": "unsignedInt level of the transition element",
+        "ptType": "ST_STorageType naming whether numbering is stored on a sibling transition (sibTrans) or parent transition (parTrans)"
+      },
+      "viewer_relevance": "Pick the buPr entry whose lvl matches the node depth and write bullets into the transition element identified by ptType.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.28.3.2, §2.28.4.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.dgmExt.dgm1611DiagramAutoBullet",
+      "kind": "content-model",
+      "subject": ["CT_DiagramAutoBullet", "buNone", "buAutoNum", "buChar", "buBlip", "prefix", "leadZeros"],
+      "value": {
+        "bullet_choice": "exactly one core text bullet group child (buNone, buAutoNum, buChar, or buBlip)",
+        "optional_attributes": {
+          "prefix": "string prepended to generated numbers",
+          "leadZeros": "boolean controlling leading zeros for Arabic digits below ten"
+        }
+      },
+      "viewer_relevance": "Render list markers with the same bullet readers used in DrawingML text; apply prefix and leadZeros only for autonumber bullets.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.28.3.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.dgmExt.dgm1612LstStyle",
+      "kind": "element-type",
+      "subject": ["dgm1612:lstStyle", "CT_TextListStyle", "diagram shape"],
+      "value": {
+        "element": "lstStyle",
+        "namespace_prefix": "dgm1612",
+        "type": "core CT_TextListStyle",
+        "placement": "extension on diagram shapes in the core diagram namespace",
+        "level_map": "up to nine level styles (levels 0–8) aligned with diagram node depth"
+      },
+      "viewer_relevance": "Decode lstStyle with the core text list style reader; map lstStyle level n to paragraph properties for diagram nodes at depth n.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.32.1.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.dgmExt.dgm1612LstStylePrecedence",
+      "kind": "behavior",
+      "subject": ["lstStyle", "lvlpPr", "defpPr", "diagram text"],
+      "value": {
+        "rule": "when paragraph properties conflict, prefer properties defined closer to the actual text body",
+        "within_lstStyle": "level paragraph properties override default paragraph properties on the same lstStyle"
+      },
+      "viewer_relevance": "Merge diagram text properties level-by-level; do not let defpPr on lstStyle stomp a defined lvlpPr for the same depth.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.32.1.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.dgmExt.dgm1612ShapePropertiesExt",
+      "kind": "element-type",
+      "subject": ["dgm1612:spPr", "CT_ShapeProperties", "diagram element"],
+      "value": {
+        "element": "spPr",
+        "namespace_prefix": "dgm1612",
+        "type": "core CT_ShapeProperties",
+        "placement": "extension on diagram elements in the core diagram namespace",
+        "meaning": "optional format overlay for the parent diagram node"
+      },
+      "viewer_relevance": "Apply dgm1612:spPr as an extension-specific shape format layer on top of any core spPr already on the node.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.32.1.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.dgmExt.layoutPartLinkage",
+      "kind": "mapping",
+      "subject": ["dataModel", "dataModelExt", "drawing part", "spTree"],
+      "value": {
+        "data_model_side": "dataModelExt block on the SmartArt data model points at the layout part via relId",
+        "layout_side": "drawing root spTree mirrors the last laid-out hierarchy with per-shape modelId keys"
+      },
+      "viewer_relevance": "Always pair data-model parsing with the linked layout part so text from the model renders on the correct dsp:sp instances.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.10.1.1, §2.10.1.2, §2.10.3.1, §2.10.3.5" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.dgmExt.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "register dgm14, dsp, dgm1611, and dgm1612 under schemas.microsoft.com and dispatch by namespace",
+        "follow dataModelExt relId to the diagram layout part and read dsp:drawing/spTree",
+        "bind each dsp:sp to its data-model node through modelId before applying txBody or txXfrm",
+        "honor dgm14 recolorImg for duotone diagram images and default missing val to false",
+        "apply dgm1611 autoBuNodeInfo entries using lvl and ptType to place bullets on the correct transition elements",
+        "resolve dgm1612 lstStyle levels 0–8 for diagram text, with nearer-to-text properties winning conflicts"
+      ],
+      "confidence": "inferred",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.9, §2.10, §2.28, §2.32" }
+      ]
+    }
+  ]
+}

@@ -36,6 +36,8 @@ export {
 export const CORE_VERSION = '2.0.0-alpha.0';
 
 export { DEFAULT_PAGE_SETUP } from './defaults.js';
+export * from './formats/ooxml/smartArtExtensions.js';
+export * from './formats/ooxml/drawingExtensions.js';
 export { DiagnosticCollector } from './diagnostics.js';
 export { DocumentParseError, type DocumentParseErrorCode } from './errors.js';
 export { detectBytesKind, detectMacroEnabled, detectPackageKind, isPdfBytes, type PackageKind } from './detect.js';

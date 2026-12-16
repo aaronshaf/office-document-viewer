@@ -779,6 +779,23 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'Wave 26B implements MS-ODRAWXML §2.22 c16 categoryFilterExceptions/uniqueId/datalist/pivotOptions16, §2.23 c16ac multiLvlStrLit fallback labels, §2.44 c16r2 formatCode2, and §2.33 c16r3 dataDisplayOptions16/dispNaAsBlank.',
   },
+  // --- Wave 19 (office-format-facts PR #102 @ c225771) ---
+  'dml-smartart-diagram-extensions.json': {
+    ownerFiles: [`${OOXML}/smartArtExtensions.ts`, `${OOXML}/smartArt.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave19-dml-smartart-core-ext.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'Wave 19 implements MS-ODRAWXML §2.9 dgm14 cNvPr/recolorImg (CT_Boolean absent=false), §2.10 dsp (2008/diagram) dataModelExt/drawing/spTree/sp/grpSp/modelId/txXfrm, §2.28 dgm1611 autoBuNodeInfoLst, and §2.32 dgm1612 lstStyle (levels 0-8 precedence) & spPr.',
+  },
+  'dml-2010-2022-drawing-theme-extensions.json': {
+    ownerFiles: [`${OOXML}/drawingExtensions.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave19-dml-smartart-core-ext.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'Wave 19 implements MS-ODRAWXML §2.4 thm15 themeFamily, §2.5 cdr14 & §2.20 xdr14 contentPart, §2.7 c14 pivotOptions/pivotSource/invertSolidFillFmt/style (+100 offset), §2.12 a15 backgroundPr/signatureLine/objectPr/nonVisualGroupProps, §2.14 pic14, §2.25 a16 stable IDs, §2.27 a1611 picAttrSrcUrl, §2.34 adec decorative, §2.35 ahyp hlinkClr, §2.39 aclsh classification, and §2.40-§2.43 aoe/asl/alf/aif embeds.',
+  },
 };
 
 // ---------------------------------------------------------------------------

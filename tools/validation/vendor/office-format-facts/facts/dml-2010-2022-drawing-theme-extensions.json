@@ -1,0 +1,428 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-2010-2022-drawing-theme-extensions",
+  "facts": [
+    {
+      "id": "dml.coreExt.namespaces",
+      "kind": "namespace",
+      "subject": [
+        "thememl/2012",
+        "chartDrawing/2010",
+        "chart/2007/8/2",
+        "drawing/2012/main",
+        "picture/2010",
+        "spreadsheetDrawing/2010",
+        "drawing/2014/main",
+        "drawing/2016/11/main",
+        "decorative/2017",
+        "hyperlinkcolor/2018",
+        "classificationShape/2020",
+        "word/oembed/2020",
+        "scriptlink/2021",
+        "livefeed/2021",
+        "imageformula/2022"
+      ],
+      "value": {
+        "namespace_host": "schemas.microsoft.com",
+        "namespaces": {
+          "thm15": {
+            "namespace_path": "office/thememl/2012/main",
+            "schema_prefix": "thm15 (2012 theme metadata)"
+          },
+          "cdr14": {
+            "namespace_path": "office/drawing/2010/chartDrawing",
+            "schema_prefix": "cdr14 (2010 chart drawing)"
+          },
+          "c14": {
+            "namespace_path": "office/drawing/2007/8/2/chart",
+            "schema_prefix": "c14 (legacy chart extLst bridge)"
+          },
+          "a15": {
+            "namespace_path": "office/drawing/2012/main",
+            "schema_prefix": "a15 (2012 drawing main extensions)"
+          },
+          "pic14": {
+            "namespace_path": "office/drawing/2010/picture",
+            "schema_prefix": "pic14 (2010 picture extensions)"
+          },
+          "xdr14": {
+            "namespace_path": "office/excel/2010/spreadsheetDrawing",
+            "schema_prefix": "xdr14 (2010 sheet drawing)"
+          },
+          "a16": {
+            "namespace_path": "office/drawing/2014/main",
+            "schema_prefix": "a16 (2014 stable drawing ids)"
+          },
+          "a1611": {
+            "namespace_path": "office/drawing/2016/11/main",
+            "schema_prefix": "a1611 (2016 picture attribution)"
+          },
+          "adec": {
+            "namespace_path": "office/drawing/2017/decorative",
+            "schema_prefix": "adec (decorative object flag)"
+          },
+          "ahyp": {
+            "namespace_path": "office/drawing/2018/hyperlinkcolor",
+            "schema_prefix": "ahyp (hyperlink color mode)"
+          },
+          "aclsh": {
+            "namespace_path": "office/drawing/2020/classificationShape",
+            "schema_prefix": "aclsh (classification overlays)"
+          },
+          "aoe": {
+            "namespace_path": "office/word/2020/oembed",
+            "schema_prefix": "aoe (embedded online content)"
+          },
+          "asl": {
+            "namespace_path": "office/drawing/2021/scriptlink",
+            "schema_prefix": "asl (Office Script link)"
+          },
+          "alf": {
+            "namespace_path": "office/drawing/2021/livefeed",
+            "schema_prefix": "alf (live camera feed placeholder)"
+          },
+          "aif": {
+            "namespace_path": "office/drawing/2022/imageformula",
+            "schema_prefix": "aif (formula-driven picture)"
+          }
+        }
+      },
+      "viewer_relevance": "Register these fifteen extension namespaces when scanning DrawingML, Theme, chart, sheet, and Word canvas extLst payloads from 2010 through 2022.",
+      "provenance": [
+        {
+          "spec": "MS-ODRAWXML",
+          "ref": "§2.4, §2.5, §2.7, §2.12, §2.14, §2.20, §2.25, §2.27, §2.34, §2.35, §2.39, §2.40, §2.41, §2.42, §2.43"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.thm15ThemeFamily",
+      "kind": "attributes",
+      "subject": ["themeFamily", "CT_ThemeFamily", "name", "id", "vid"],
+      "value": {
+        "element": "themeFamily (CT_ThemeFamily)",
+        "optional_child": "extLst (core extension list)",
+        "attributes": {
+          "name": "required string naming the applied theme",
+          "id": "required ST_Guid identifying the applied theme",
+          "vid": "required ST_Guid identifying the applied color variant within that theme"
+        }
+      },
+      "viewer_relevance": "Read themeFamily to learn which theme and variant are active; use vid when resolving variant-aware color tables.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.4.1.1, §2.4.3.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.cdr14ContentPart",
+      "kind": "content-model",
+      "subject": ["cdr14:contentPart", "CT_ContentPart", "nvContentPartPr", "xfrm", "r:id"],
+      "value": {
+        "role": "embeds arbitrary XML content parts inside chart group shapes",
+        "ordered_children": [
+          "nvContentPartPr (CT_ContentPartNonVisual, optional)",
+          "nvPr (CT_ApplicationNonVisualDrawingProps with macro and fPublished, optional)",
+          "xfrm (core CT_Transform2D, optional)",
+          "extLst (optional)"
+        ],
+        "required_attribute": "r:id relationship to the content part",
+        "optional_attribute": "bwMode (ST_BlackWhiteMode, default auto)"
+      },
+      "viewer_relevance": "Resolve r:id to the foreign content, position with xfrm when present, and treat nvPr macro strings as opaque host hints.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.5.1.1, §2.5.3.2, §2.5.3.3" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.c14PivotOptions",
+      "kind": "content-model",
+      "subject": [
+        "pivotOptions",
+        "CT_PivotOptions",
+        "dropZoneFilter",
+        "dropZoneCategories",
+        "dropZoneData",
+        "dropZoneSeries",
+        "dropZonesVisible"
+      ],
+      "value": {
+        "placement": "chartSpace extLst extension in the 2007/8/2 chart namespace",
+        "children": "optional CT_BooleanFalse toggles for each pivot field drop zone plus dropZonesVisible master switch",
+        "constraint": "drop-zone children may appear only when chartSpace also has a core pivotSource child"
+      },
+      "viewer_relevance": "Show pivot field drop-zone UI on PivotCharts only when dropZonesVisible is true and the matching per-axis dropZone* flag is true.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.7.1.2, §2.7.3.4" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.c14PivotSourceExtension",
+      "kind": "packaging",
+      "subject": ["pivotSource", "chartSpace extLst", "Non-Worksheet PivotTable"],
+      "value": {
+        "element": "pivotSource (core CT_PivotSource type, 2007/8/2 chart namespace)",
+        "placement": "ext child on chartSpace with the documented extension URI for non-worksheet pivot charts",
+        "meaning": "names the external pivot table that feeds a pivot chart when the table is not on a worksheet"
+      },
+      "viewer_relevance": "When this extension is present, bind chart refresh and field buttons to the non-worksheet pivot source instead of sheet cells.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.1 narrative, §2.7 schema, §5.10" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.c14InvertSolidFillFmt",
+      "kind": "invariant",
+      "subject": ["invertSolidFillFmt", "CT_InvertSolidFillFmt", "negative data points"],
+      "value": {
+        "child": "required spPr with a solid color fill describing negative point color",
+        "forbidden_when": [
+          "parent bar or bubble series already defines invertIfNegative",
+          "series spPr lacks a solid fill child",
+          "chart is not bar, bar3D, or bubble type"
+        ]
+      },
+      "viewer_relevance": "Apply invertSolidFillFmt only on eligible bar and bubble series; skip it when invertIfNegative or non-solid fills already govern negatives.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.7.1.1, §2.7.3.3" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.c14ExtendedChartStyle",
+      "kind": "behavior",
+      "subject": ["c14:style", "CT_Style", "ST_Style", "AlternateContent"],
+      "value": {
+        "relationship_to_core_style": "when the c14 style sibling exists in AlternateContent, the core chartSpace style val SHOULD equal c14 val minus 100",
+        "style_range": "ST_Style in this namespace allows unsigned byte values 101 through 148",
+        "differences": "palette and gridline tints follow the 2007/8/2 chart style table offsets, including separate default title font sizing"
+      },
+      "viewer_relevance": "Prefer the c14 AlternateContent style branch when present and map style numbers using the +100 offset relative to core ST_Style tables.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.1 table, §2.7.1.3, §2.7.3.5, §2.7.4.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.a15ExtensionHosts",
+      "kind": "mapping",
+      "subject": [
+        "backgroundPr",
+        "nonVisualGroupProps",
+        "objectPr",
+        "signatureLine",
+        "cNvPr",
+        "cNvGrpSpPr",
+        "cNvPicPr"
+      ],
+      "value": {
+        "backgroundPr": "extends core cNvPr on shapes with document background rendering hints",
+        "nonVisualGroupProps": "extends cNvGrpSpPr with extra group metadata",
+        "objectPr": "extends cNvPicPr with OLE or ActiveX linkage fields",
+        "signatureLine": "standalone signature-line block carried as a15 content"
+      },
+      "viewer_relevance": "Route a15 children based on which core non-visual parent they extend; do not treat them as visual shape geometry.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.12.1.1, §2.12.1.2, §2.12.1.3, §2.12.1.4" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.a15BackgroundPr",
+      "kind": "attributes",
+      "subject": ["CT_BackgroundPr", "bwMode", "bwPure", "bwNormal", "targetScreenSize"],
+      "value": {
+        "bwMode": "ST_BlackWhiteMode controlling overall background color rendering",
+        "bwPure": "black-and-white mode used when bwMode is auto for pure BW output",
+        "bwNormal": "black-and-white mode used when bwMode is auto for normal BW output",
+        "targetScreenSize": "ST_TargetScreenSz hint for gradient or picture backgrounds"
+      },
+      "viewer_relevance": "Pick background rasterization using bwMode first, then bwNormal or bwPure when mode is auto; scale gradients using targetScreenSize.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.12.3.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.a15SignatureLine",
+      "kind": "attributes",
+      "subject": ["CT_SignatureLine", "isSignatureLine", "id", "provId", "allowComments", "showSignDate"],
+      "value": {
+        "isSignatureLine": "flags the picture as a signature line surface",
+        "id": "ST_Guid for the signature line object",
+        "provId": "ST_Guid for the provider that created the line",
+        "allowComments": "whether signers may attach comments",
+        "showSignDate": "whether the rendered signature includes the signing date",
+        "additional_string_attrs": "suggestedSigner, suggestedSigner2, suggestedSignerEmail, signingInstructions, addlXml, sigProvUrl"
+      },
+      "viewer_relevance": "Treat pictures carrying signatureLine as interactive signing targets; surface suggested signer strings in the UI and gate comment and date features per the booleans.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.12.3.4" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.pic14PictureExtensions",
+      "kind": "element-type",
+      "subject": ["pic14:style", "pic14:extLst", "CT_ShapeStyle"],
+      "value": {
+        "style": "core CT_ShapeStyle attached as an extension attribute on the picture type; supplies theme style info for pictures",
+        "extLst": "core CT_OfficeArtExtensionList on the picture type for forward-compatible picture metadata",
+        "ignorable": "host must declare the pic14 prefix in Markup Compatibility Ignorable"
+      },
+      "viewer_relevance": "Apply pic14:style through the standard shape style resolver when rendering pictures; continue parsing pic14:extLst for unknown future children.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.14.1.1, §2.14.1.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.xdr14ContentPart",
+      "kind": "content-model",
+      "subject": ["xdr14:contentPart", "CT_ContentPart", "sheet group shape"],
+      "value": {
+        "role": "same semantic as SpreadsheetML drawing contentPart but allowed under group shapes",
+        "children": "optional nvContentPartPr, nvPr (macro and fPublished), xfrm, extLst",
+        "required_attribute": "r:id to the embedded foreign XML part",
+        "optional_attribute": "bwMode with default auto"
+      },
+      "viewer_relevance": "Decode nested sheet content parts with the xdr14 namespace inside grpSp trees; resolve r:id before applying xfrm.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.20.1.1, §2.20.3.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.a16StableDrawingIds",
+      "kind": "content-model",
+      "subject": ["creationId", "colId", "rowId", "predDERef", "cxnDERefs", "CT_CreationId"],
+      "value": {
+        "creationId": "optional ST_Guid id on CT_CreationId identifying a drawing element across edits",
+        "colId_rowId": "CT_Identifier wrappers with required unsignedInt val attributes for table column and row keys",
+        "predDERef": "CT_PredecessorDrawingElementReference with optional pred GUID naming the prior sibling element",
+        "cxnDERefs": "CT_ConnectableReferences with optional st and end GUIDs naming connector endpoints by creationId"
+      },
+      "viewer_relevance": "Persist creationId values when round-tripping shapes; rebuild z-order and connector attachments using predDERef and cxnDERefs when numeric ids shift.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.25.1.1, §2.25.1.2, §2.25.1.3, §2.25.1.4, §2.25.1.5, §2.25.3.1, §2.25.3.2, §2.25.3.3, §2.25.3.4" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.a1611PicAttrSrcUrl",
+      "kind": "attribute",
+      "subject": ["picAttrSrcUrl", "CT_PictureAttributionSourceURL", "r:id"],
+      "value": {
+        "element": "picAttrSrcUrl (CT_PictureAttributionSourceURL)",
+        "required_attribute": "r:id relationship to a content part that stores the source page address for picture attribution"
+      },
+      "viewer_relevance": "Follow r:id to read attribution URL text for stock or licensed images; show it in accessibility or credits UI when present.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.27.1.1, §2.27.3.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.adecDecorative",
+      "kind": "behavior",
+      "subject": ["decorative", "CT_Decorative", "accessibility"],
+      "value": {
+        "element": "decorative (CT_Decorative)",
+        "val": "optional boolean marking the object as purely decorative for accessibility",
+        "meaning": "decorative objects do not convey essential document meaning"
+      },
+      "viewer_relevance": "Hide decorative shapes from screen-reader structure when val is true; still render them visually unless other flags suppress drawing.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.34.1.1, §2.34.3.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.ahypHyperlinkColor",
+      "kind": "value-space",
+      "subject": ["hlinkClr", "CT_HyperlinkColor", "ST_HyperlinkColor"],
+      "value": {
+        "element": "hlinkClr with required val attribute",
+        "enumerations": {
+          "hlink": "use the theme hyperlink text color",
+          "tx": "use the ordinary body text color"
+        }
+      },
+      "viewer_relevance": "Paint DrawingML hyperlink runs with theme hlink color only when val is hlink; use the surrounding text color when val is tx.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.35.1.1, §2.35.3.1, §2.35.4.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.aclshClassification",
+      "kind": "value-space",
+      "subject": ["classification", "CT_ClassificationOutcome", "ST_ClassificationOutcomeType"],
+      "value": {
+        "element": "classification (CT_ClassificationOutcome)",
+        "classificationOutcomeType_values": ["none", "hdr", "ftr", "watermark"],
+        "meaning": "marks shapes added during automated document classification (headers, footers, watermarks, or none)"
+      },
+      "viewer_relevance": "Style classification overlay shapes differently in review UI; treat hdr, ftr, and watermark outcomes as non-author body content.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.39.1.1, §2.39.3.1, §2.39.4.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.modernCanvasEmbeds",
+      "kind": "mapping",
+      "subject": ["oembed", "scriptLink", "liveFeedProps", "imageFormula"],
+      "value": {
+        "aoe_oembed": {
+          "type": "CT_OEmbed",
+          "required_attrs": ["oEmbedUrl string", "mediaType string"],
+          "optional_attrs": ["picLocksAutoForOEmbed boolean default false"]
+        },
+        "asl_scriptLink": {
+          "type": "CT_ScriptLink",
+          "optional_child": "extLst",
+          "val_attr": "string URI of an Office Script bound to the parent object"
+        },
+        "alf_liveFeedProps": {
+          "type": "CT_LiveFeedProperties",
+          "optional_child": "backgroundProps choosing Normal, Removed, Blur, or Custom background presets"
+        },
+        "aif_imageFormula": {
+          "type": "CT_ImageFormula",
+          "formula_attr": "worksheet formula string whose evaluated image populates the parent picture"
+        }
+      },
+      "viewer_relevance": "Dispatch modern embed extensions by namespace: fetch remote oEmbed payloads, execute linked scripts on interaction, show live camera feeds at playback time, and refresh formula-driven images when the workbook recalculates.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.40.1.1, §2.40.3.1, §2.41.1.1, §2.41.3.1, §2.42.1.1, §2.42.3.6, §2.43.1.1, §2.43.3.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.coreExt.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "register thm15, cdr14, c14, a15, pic14, xdr14, a16, a1611, adec, ahyp, aclsh, aoe, asl, alf, and aif under schemas.microsoft.com",
+        "read themeFamily name, id, and vid together when resolving theme colors",
+        "surface pivot drop zones only when chartSpace has pivotSource and c14 pivotOptions flags allow them",
+        "map c14 chart styles with the +100 offset rule against core chartSpace style",
+        "treat a15 signatureLine pictures as signing UI, adec decorative objects as accessibility-only ornaments, and ahyp hlinkClr as a theme-versus-text color switch",
+        "keep a16 creationId, predDERef, and cxnDERefs when editing connectors or tables; resolve a1611 picAttrSrcUrl via r:id",
+        "handle aoe, asl, alf, and aif only in hosts that implement networked embeds, scripts, camera capture, or worksheet formula imaging"
+      ],
+      "confidence": "inferred",
+      "provenance": [
+        {
+          "spec": "MS-ODRAWXML",
+          "ref": "§2.4, §2.5, §2.7, §2.12, §2.14, §2.20, §2.25, §2.27, §2.34, §2.35, §2.39, §2.40, §2.41, §2.42, §2.43"
+        }
+      ]
+    }
+  ]
+}
