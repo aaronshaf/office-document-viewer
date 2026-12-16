@@ -37,32 +37,75 @@
     "parityStatus": "互換性ステータス",
     "tagline": "サーバー不要、ブラウザ内で完結し、アクセシビリティを最優先。文書がこの端末の外に出ることはありません。",
     "openUrl": "URL を開く",
-    "showcaseHeading": "ショーケース文書",
     "localFooter": "100% ローカル",
-    "showcase": {
-      "docx": {
-        "title": "ショーケース論文集",
-        "desc": "2段組み研究論文 · 脚注、数式、グラフ、アクセシビリティ構造"
+    "samplesHeading": "サンプル文書",
+    "groups": {
+      "docx": "Word 文書",
+      "odt": "OpenDocument テキスト",
+      "pdf": "PDF 文書",
+      "pptx": "PowerPoint プレゼン",
+      "odp": "OpenDocument スライド"
+    },
+    "samples": {
+      "ucl": {
+        "title": "UCL 博士論文",
+        "desc": "47 ページの学術論文 · 目次、ローマ数字のフッター、章構成"
       },
-      "odt": {
-        "title": "OpenDocument 版",
-        "desc": "OpenDocument テキスト · 同じ研究論文をネイティブ ODF で"
+      "bme": {
+        "title": "BME 工学論文",
+        "desc": "29 ページの論文 · コメント、脚注、数式"
       },
-      "pdf": {
-        "title": "タグ付き PDF 版",
-        "desc": "タグ付き PDF · 同じ研究論文を読み上げ順序、見出し、代替テキスト付きで"
+      "utokyo": {
+        "title": "東京大学 修士論文（日本語）",
+        "desc": "日本語（CJK）の学術論文 · 縦書きメトリクス、表"
       },
-      "oxps": {
-        "title": "OpenXPS 版",
-        "desc": "OpenXPS 研究論文 · ECMA-388 固定レイアウト、読み取り構造、アウトライン"
+      "lothesis": {
+        "title": "LibreOffice Writer 論文",
+        "desc": "28 ページの OpenDocument 論文 · 複数セクションのレイアウト、アウトライン"
       },
-      "pptx": {
-        "title": "プレゼンテーション",
-        "desc": "12枚のスライド · グラフ、図、表、スピーカーノート"
+      "hart": {
+        "title": "法理学論文（脚注 77 件）",
+        "desc": "30 ページの法学モノグラフ · 多数の脚注、引用"
       },
-      "odp": {
-        "title": "OpenDocument プレゼン",
-        "desc": "12枚の OpenDocument スライド · 同じプレゼンをネイティブ ODP で"
+      "losections": {
+        "title": "複数セクションの学術レイアウト",
+        "desc": "コンテキストセクション、段組み、OpenDocument スタイル"
+      },
+      "rfc9457": {
+        "title": "IETF RFC 9457 — Problem Details",
+        "desc": "16 ページの技術標準 · 鮮明なタイポグラフィ、見出し"
+      },
+      "tracemonkey": {
+        "title": "TraceMonkey PLDI 論文",
+        "desc": "14 ページの 2 段組みコンピュータサイエンス論文 · 図 90 点、数式"
+      },
+      "irs1040": {
+        "title": "米国 IRS フォーム 1040",
+        "desc": "入力可能なインタラクティブ AcroForm · 207 フィールド、ベクトル罫線"
+      },
+      "poithemes": {
+        "title": "テーマとスライドマスター",
+        "desc": "10 枚のスライド · テーマの継承、ベクトル図形"
+      },
+      "pandoc": {
+        "title": "発表者ノート付き講義スライド",
+        "desc": "学術スライド · 発表者ノート、すっきりしたレイアウト"
+      },
+      "poichart": {
+        "title": "グラフと画像背景",
+        "desc": "埋め込み OOXML グラフ · 画像塗りつぶし、スライドレイアウト"
+      },
+      "loshapes": {
+        "title": "図形・コネクタ・表",
+        "desc": "8 枚の OpenDocument スライド · カスタム図形、表"
+      },
+      "locellspan": {
+        "title": "スタイル付きの表とセル結合",
+        "desc": "OpenDocument プレゼンテーション · セル結合、塗りつぶし"
+      },
+      "lotile": {
+        "title": "タイル状のグラフィック背景",
+        "desc": "OpenDocument スライド · タイル状ビットマップ塗り、ベクトルレイアウト"
       }
     }
   },

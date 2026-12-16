@@ -666,6 +666,31 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   hyphens: auto;
   text-align-last: start;
   overflow-wrap: break-word;
+  white-space: break-spaces;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Reader mode: never balance multi-column section markup across the full document height. */
+.odv-mode-reflow .odv-section-body,
+.odv-mode-reflow .odv-columns,
+.odv-mode-reflow [style*='column-count'] {
+  column-count: 1 !important;
+  columns: auto !important;
+}
+
+.odv-mode-reflow {
+  overflow-x: clip;
+}
+
+.odv-mode-reflow .odv-section-body {
+  max-width: 100%;
+}
+
+.odv-mode-reflow .odv-table {
+  max-width: 100% !important;
+  width: 100%;
+  table-layout: auto;
 }
 
 .odv-mode-paginated {
@@ -742,6 +767,11 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   color: var(--odv-text-color);
 }
 
+.odv-header .odv-paragraph,
+.odv-footer .odv-paragraph {
+  white-space: break-spaces;
+}
+
 /* Paginated/print layout uses the document run sizes (Word / Writer), not the reflow chrome scale. */
 .odv-mode-paginated .odv-header,
 .odv-mode-page-sheet .odv-header,
@@ -796,6 +826,15 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 
 .odv-root .odv-lh-exact img {
   max-height: var(--odv-exact-lh);
+}
+
+.odv-root .odv-lh-exact .odv-paragraph span[style] {
+  line-height: inherit;
+  vertical-align: baseline;
+  margin-top: 0;
+  margin-bottom: 0;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 .odv-table {
@@ -960,9 +999,15 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   font-weight: 500;
   text-decoration: none;
   color: var(--odv-fn-color, #1a56db);
-  padding: 0 0.08em;
+  padding: 0;
+  padding-inline-start: 0.08em;
   border-radius: 3px;
   transition: background-color 120ms ease;
+}
+
+.odv-fnref.odv-endnote-ref {
+  padding: 0;
+  margin: 0;
 }
 
 .odv-fnref:hover,
@@ -1014,13 +1059,18 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   padding: 0;
 }
 
-.odv-footnotes li,
+.odv-footnotes:not(.odv-page-footnotes) li,
 .odv-endnotes li {
   display: block;
   margin: 0 0 0.65rem;
   padding: 0.15rem 0.25rem;
   border-radius: 4px;
   transition: background-color 200ms ease;
+}
+
+.odv-endnotes li {
+  margin: 0;
+  padding: 0;
 }
 
 /* §17.11: inter-note gap comes from each note paragraph's w:spacing, not synthetic list margins (reflow mode). */
@@ -1439,7 +1489,26 @@ a.odv-fn-backref:not(.odv-fn-marker):focus-visible {
 
 .odv-link {
   overflow-wrap: anywhere;
+  white-space: break-spaces;
 }
+
+.odv-root a.odv-link,
+.odv-root a.odv-link-tab-leader {
+  color: var(--odv-fn-color, #1a56db);
+  text-decoration: underline;
+  white-space: break-spaces;
+}
+
+.odv-root a.odv-link.odv-link-custom-ink,
+.odv-root a.odv-link-tab-leader.odv-link-custom-ink {
+  color: inherit;
+}
+
+.odv-root a.odv-link.odv-link-no-underline,
+.odv-root a.odv-link-tab-leader.odv-link-no-underline {
+  text-decoration: none;
+}
+
 
 .odv-math {
   display: inline-block;
@@ -1806,9 +1875,6 @@ ${DYSLEXIA_RULES}
   height: auto;
 }
 
-.odv-mode-reflow .odv-table {
-  max-width: 100%;
-}
 
 .odv-mode-reflow .odv-frame {
   max-width: 100% !important;

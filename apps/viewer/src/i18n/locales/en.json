@@ -37,32 +37,75 @@
     "parityStatus": "Parity status",
     "tagline": "Zero-server, client-side and accessibility-first. Your documents never leave this device.",
     "openUrl": "Open URL",
-    "showcaseHeading": "Showcase documents",
     "localFooter": "100% local",
-    "showcase": {
-      "docx": {
-        "title": "Showcase monograph",
-        "desc": "Two-column research paper · footnotes, equations, charts, accessibility structure"
+    "samplesHeading": "Sample documents",
+    "groups": {
+      "docx": "Word documents",
+      "odt": "OpenDocument text",
+      "pdf": "PDF documents",
+      "pptx": "PowerPoint decks",
+      "odp": "OpenDocument slides"
+    },
+    "samples": {
+      "ucl": {
+        "title": "UCL PhD Thesis",
+        "desc": "47-page academic thesis · TOC, Roman footers, chapters"
       },
-      "odt": {
-        "title": "OpenDocument edition",
-        "desc": "OpenDocument text · the same research paper as native ODF"
+      "bme": {
+        "title": "BME Engineering Thesis",
+        "desc": "29-page thesis · comments, footnotes, formulas"
       },
-      "pdf": {
-        "title": "Tagged PDF edition",
-        "desc": "Tagged PDF · the same research paper with reading order, headings, alt text"
+      "utokyo": {
+        "title": "Univ. of Tokyo Master's Thesis (JA)",
+        "desc": "Japanese CJK scholarly thesis · vertical metrics, tables"
       },
-      "oxps": {
-        "title": "OpenXPS edition",
-        "desc": "OpenXPS research paper · ECMA-388 fixed layout, reading structure, outline"
+      "lothesis": {
+        "title": "LibreOffice Writer Thesis",
+        "desc": "28-page OpenDocument thesis · multi-section layout, outline"
       },
-      "pptx": {
-        "title": "Presentation deck",
-        "desc": "12-slide deck · charts, diagrams, tables, speaker notes"
+      "hart": {
+        "title": "Jurisprudence Thesis (77 Footnotes)",
+        "desc": "30-page legal monograph · dense footnotes, citations"
       },
-      "odp": {
-        "title": "OpenDocument deck",
-        "desc": "12-slide OpenDocument deck · the same presentation as native ODP"
+      "losections": {
+        "title": "Multi-Section Academic Layout",
+        "desc": "Contextual sections, columns, OpenDocument styling"
+      },
+      "rfc9457": {
+        "title": "IETF RFC 9457 — Problem Details",
+        "desc": "16-page technical standard · crisp typography, headings"
+      },
+      "tracemonkey": {
+        "title": "TraceMonkey PLDI Paper",
+        "desc": "14-page two-column CS paper · 90 figures, math"
+      },
+      "irs1040": {
+        "title": "IRS Form 1040",
+        "desc": "Interactive fillable AcroForm · 207 fields, vector rules"
+      },
+      "poithemes": {
+        "title": "Theme & Slide Masters Deck",
+        "desc": "10-slide deck · theme inheritance, vector shapes"
+      },
+      "pandoc": {
+        "title": "Lecture Deck with Speaker Notes",
+        "desc": "Academic slides · presenter speaker notes, clean layout"
+      },
+      "poichart": {
+        "title": "Charts & Picture Backgrounds",
+        "desc": "Embedded OOXML charts · image fills, slide layouts"
+      },
+      "loshapes": {
+        "title": "Shapes, Connectors & Tables",
+        "desc": "8-slide OpenDocument deck · custom shapes, tables"
+      },
+      "locellspan": {
+        "title": "Styled Tables & Cell Spans",
+        "desc": "OpenDocument presentation · merged table cells, fills"
+      },
+      "lotile": {
+        "title": "Tiled Graphic Background",
+        "desc": "OpenDocument slide deck · tiled bitmap fill, vector layout"
       }
     }
   },

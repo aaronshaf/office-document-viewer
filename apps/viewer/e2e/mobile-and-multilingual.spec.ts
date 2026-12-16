@@ -65,29 +65,31 @@ function isMobile(page: Page): boolean {
 }
 
 test.describe('landing sample library', () => {
-  test('lists the six format showcase documents and does not overflow horizontally', async ({ page }) => {
+  test('lists 15 real documents in five format groups and does not overflow horizontally', async ({ page }) => {
     await page.goto('/');
-    const showcase = page.locator('#odv-landing-browser');
-    await expect(showcase.locator('ul > li button')).toHaveCount(6);
-    for (const fmt of ['DOCX', 'ODT', 'PDF', 'OXPS', 'PPTX', 'ODP']) {
-      await expect(showcase.getByRole('button', { name: new RegExp(`\\b${fmt}\\b`) })).toBeVisible();
+    const samples = page.locator('#odv-landing-browser');
+    await expect(samples.locator('ul > li button')).toHaveCount(15);
+    await expect(samples.getByRole('heading', { level: 3 })).toHaveCount(5);
+    await expect(page.getByRole('searchbox')).toHaveCount(0);
+    for (const fmt of ['DOCX', 'ODT', 'PDF', 'PPTX', 'ODP']) {
+      await expect(samples.getByRole('button', { name: new RegExp(`\\b${fmt}\\b`) })).toHaveCount(3);
     }
     await expectNoHorizontalPageOverflow(page);
     await expectNoSeriousAxeViolations(page, 'landing page');
 
     if (isMobile(page)) {
-      // Single-column stack: the showcase section sits below the primary Open file control.
+      // Single-column stack: the sample list sits below the primary Open file control.
       const openBtn = await page.getByRole('button', { name: 'Open file' }).boundingBox();
-      const showcaseHeading = await showcase.getByRole('heading', { level: 2 }).boundingBox();
+      const samplesHeading = await samples.getByRole('heading', { level: 2 }).boundingBox();
       expect(openBtn).not.toBeNull();
-      expect(showcaseHeading).not.toBeNull();
-      expect(showcaseHeading!.y).toBeGreaterThan(openBtn!.y);
+      expect(samplesHeading).not.toBeNull();
+      expect(samplesHeading!.y).toBeGreaterThan(openBtn!.y);
     }
   });
 
-  test('opening a showcase sample from the library loads it', async ({ page }) => {
+  test('opening a sample document from the landing list loads it', async ({ page }) => {
     await page.goto('/');
-    await page.locator('#odv-landing-browser').getByRole('button', { name: /\bDOCX\b/ }).click();
+    await page.locator('#odv-landing-browser').getByRole('button', { name: /BME Engineering Thesis/ }).click();
     await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
       timeout: 45_000,
     });
@@ -582,10 +584,10 @@ test.describe('phone 390×844 landing, status and viewer', () => {
       await expect(page.locator('html')).toHaveAttribute('lang', code);
       await expect(page.locator('html')).toHaveAttribute('dir', code === 'ar' ? 'rtl' : 'ltr');
       await expect(page.getByTestId('language-selector')).toHaveValue(code);
-      // Format pills (DOCX, ODT, PDF, OXPS, PPTX, ODP) are language-invariant across all UI locales.
-      const showcase = page.locator('#odv-landing-browser');
-      await expect(showcase.locator('ul > li button')).toHaveCount(6);
-      await expect(showcase.getByRole('button', { name: /\bDOCX\b/ })).toBeVisible();
+      // Format pills (DOCX, ODT, PDF, PPTX, ODP) are language-invariant across all UI locales.
+      const samples = page.locator('#odv-landing-browser');
+      await expect(samples.locator('ul > li button')).toHaveCount(15);
+      await expect(samples.getByRole('button', { name: /\bDOCX\b/ })).toHaveCount(3);
       await expectNoHorizontalPageOverflow(page);
       await expectNoSeriousAxeViolations(page, `landing (${code}) at 390x844`);
     }

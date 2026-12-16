@@ -37,32 +37,75 @@
     "parityStatus": "兼容性状态",
     "tagline": "无需服务器，完全在浏览器中运行，以无障碍为先。您的文档绝不会离开此设备。",
     "openUrl": "打开网址",
-    "showcaseHeading": "示例文档",
     "localFooter": "100% 本地",
-    "showcase": {
-      "docx": {
-        "title": "示例专著",
-        "desc": "双栏研究论文 · 脚注、公式、图表、无障碍结构"
+    "samplesHeading": "示例文档",
+    "groups": {
+      "docx": "Word 文档",
+      "odt": "OpenDocument 文本",
+      "pdf": "PDF 文档",
+      "pptx": "PowerPoint 演示文稿",
+      "odp": "OpenDocument 幻灯片"
+    },
+    "samples": {
+      "ucl": {
+        "title": "UCL 博士论文",
+        "desc": "47 页学术论文 · 目录、罗马数字页脚、章节"
       },
-      "odt": {
-        "title": "OpenDocument 版本",
-        "desc": "OpenDocument 文本 · 同一研究论文的原生 ODF 版本"
+      "bme": {
+        "title": "BME 工程论文",
+        "desc": "29 页论文 · 批注、脚注、公式"
       },
-      "pdf": {
-        "title": "带标签的 PDF 版本",
-        "desc": "带标签 PDF · 同一研究论文，含阅读顺序、标题、替代文本"
+      "utokyo": {
+        "title": "东京大学硕士论文（日语）",
+        "desc": "日语（CJK）学术论文 · 竖排度量、表格"
       },
-      "oxps": {
-        "title": "OpenXPS 版本",
-        "desc": "OpenXPS 研究论文 · ECMA-388 固定版式、阅读结构、大纲"
+      "lothesis": {
+        "title": "LibreOffice Writer 论文",
+        "desc": "28 页 OpenDocument 论文 · 多节版式、大纲"
       },
-      "pptx": {
-        "title": "演示文稿",
-        "desc": "12 张幻灯片 · 图表、示意图、表格、演讲者备注"
+      "hart": {
+        "title": "法理学论文（77 条脚注）",
+        "desc": "30 页法学专著 · 密集脚注、引文"
       },
-      "odp": {
-        "title": "OpenDocument 演示文稿",
-        "desc": "12 张 OpenDocument 幻灯片 · 同一演示文稿的原生 ODP 版本"
+      "losections": {
+        "title": "多节学术版式",
+        "desc": "上下文分节、分栏、OpenDocument 样式"
+      },
+      "rfc9457": {
+        "title": "IETF RFC 9457 — 问题详情",
+        "desc": "16 页技术标准 · 清晰排版、标题"
+      },
+      "tracemonkey": {
+        "title": "TraceMonkey PLDI 论文",
+        "desc": "14 页双栏计算机科学论文 · 90 幅图、数学公式"
+      },
+      "irs1040": {
+        "title": "美国 IRS 1040 表格",
+        "desc": "可填写的交互式 AcroForm · 207 个字段、矢量线条"
+      },
+      "poithemes": {
+        "title": "主题与幻灯片母版",
+        "desc": "10 张幻灯片 · 主题继承、矢量形状"
+      },
+      "pandoc": {
+        "title": "带演讲者备注的讲座",
+        "desc": "学术幻灯片 · 演讲者备注、简洁版式"
+      },
+      "poichart": {
+        "title": "图表与图片背景",
+        "desc": "嵌入式 OOXML 图表 · 图片填充、幻灯片版式"
+      },
+      "loshapes": {
+        "title": "形状、连接符与表格",
+        "desc": "8 张 OpenDocument 幻灯片 · 自定义形状、表格"
+      },
+      "locellspan": {
+        "title": "带样式的表格与合并单元格",
+        "desc": "OpenDocument 演示文稿 · 合并单元格、填充"
+      },
+      "lotile": {
+        "title": "平铺图形背景",
+        "desc": "OpenDocument 幻灯片 · 平铺位图填充、矢量版式"
       }
     }
   },

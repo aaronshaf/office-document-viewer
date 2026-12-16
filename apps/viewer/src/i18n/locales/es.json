@@ -37,32 +37,75 @@
     "parityStatus": "Estado de paridad",
     "tagline": "Sin servidor, en tu navegador y con la accesibilidad primero. Tus documentos nunca salen de este dispositivo.",
     "openUrl": "Abrir URL",
-    "showcaseHeading": "Documentos de muestra",
     "localFooter": "100 % local",
-    "showcase": {
-      "docx": {
-        "title": "Monografía de muestra",
-        "desc": "Artículo de investigación a dos columnas · notas al pie, ecuaciones, gráficos, estructura de accesibilidad"
+    "samplesHeading": "Documentos de ejemplo",
+    "groups": {
+      "docx": "Documentos de Word",
+      "odt": "Texto OpenDocument",
+      "pdf": "Documentos PDF",
+      "pptx": "Presentaciones de PowerPoint",
+      "odp": "Diapositivas OpenDocument"
+    },
+    "samples": {
+      "ucl": {
+        "title": "Tesis doctoral de UCL",
+        "desc": "Tesis académica de 47 páginas · índice, pies en números romanos, capítulos"
       },
-      "odt": {
-        "title": "Edición OpenDocument",
-        "desc": "Texto OpenDocument · el mismo artículo de investigación en ODF nativo"
+      "bme": {
+        "title": "Tesis de ingeniería de BME",
+        "desc": "Tesis de 29 páginas · comentarios, notas al pie, fórmulas"
       },
-      "pdf": {
-        "title": "Edición en PDF etiquetado",
-        "desc": "PDF etiquetado · el mismo artículo con orden de lectura, encabezados y texto alternativo"
+      "utokyo": {
+        "title": "Tesis de máster de la Univ. de Tokio (JA)",
+        "desc": "Tesis académica en japonés (CJK) · métricas verticales, tablas"
       },
-      "oxps": {
-        "title": "Edición OpenXPS",
-        "desc": "Artículo OpenXPS · diseño fijo ECMA-388, estructura de lectura, esquema"
+      "lothesis": {
+        "title": "Tesis en LibreOffice Writer",
+        "desc": "Tesis OpenDocument de 28 páginas · diseño multisección, esquema"
       },
-      "pptx": {
-        "title": "Presentación",
-        "desc": "Presentación de 12 diapositivas · gráficos, diagramas, tablas, notas del orador"
+      "hart": {
+        "title": "Tesis de jurisprudencia (77 notas al pie)",
+        "desc": "Monografía jurídica de 30 páginas · notas al pie densas, citas"
       },
-      "odp": {
-        "title": "Presentación OpenDocument",
-        "desc": "Presentación OpenDocument de 12 diapositivas · la misma presentación en ODP nativo"
+      "losections": {
+        "title": "Diseño académico multisección",
+        "desc": "Secciones contextuales, columnas, estilos OpenDocument"
+      },
+      "rfc9457": {
+        "title": "IETF RFC 9457 — Detalles del problema",
+        "desc": "Estándar técnico de 16 páginas · tipografía nítida, encabezados"
+      },
+      "tracemonkey": {
+        "title": "Artículo PLDI de TraceMonkey",
+        "desc": "Artículo de informática de 14 páginas a dos columnas · 90 figuras, matemáticas"
+      },
+      "irs1040": {
+        "title": "Formulario 1040 del IRS",
+        "desc": "AcroForm interactivo rellenable · 207 campos, líneas vectoriales"
+      },
+      "poithemes": {
+        "title": "Presentación de temas y patrones",
+        "desc": "Presentación de 10 diapositivas · herencia de temas, formas vectoriales"
+      },
+      "pandoc": {
+        "title": "Clase con notas del orador",
+        "desc": "Diapositivas académicas · notas del orador, diseño limpio"
+      },
+      "poichart": {
+        "title": "Gráficos y fondos de imagen",
+        "desc": "Gráficos OOXML incrustados · rellenos de imagen, diseños de diapositiva"
+      },
+      "loshapes": {
+        "title": "Formas, conectores y tablas",
+        "desc": "Presentación OpenDocument de 8 diapositivas · formas personalizadas, tablas"
+      },
+      "locellspan": {
+        "title": "Tablas con estilo y celdas combinadas",
+        "desc": "Presentación OpenDocument · celdas combinadas, rellenos"
+      },
+      "lotile": {
+        "title": "Fondo gráfico en mosaico",
+        "desc": "Presentación OpenDocument · relleno de mapa de bits en mosaico, diseño vectorial"
       }
     }
   },

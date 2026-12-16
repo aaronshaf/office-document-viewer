@@ -624,6 +624,49 @@ function chartInset(extent: number): number {
  * Vertical space from the chart-space top to the plot-area top when a `c:title` (§21.2.2.210) is present and not
  * overlaid: inset + title line box (1.22 em) + half the title box + a 1.22 em gap to the plot.
  */
+function chartTitleFontSize(width: number, style: ChartTextStyle | undefined): number {
+  if (typeof style?.fontSizePt === 'number' && Number.isFinite(style.fontSizePt) && style.fontSizePt > 0) {
+    return clamp(style.fontSizePt, 10.5, 18);
+  }
+  return clamp(width * 0.028, 10.5, 13.5);
+}
+
+function wrapChartTitleLines(title: string, maxCharsPerLine: number, maxLines = 2): string[] {
+  const words = title.trim().split(/\s+/).filter((w) => w.length > 0);
+  if (words.length === 0) {
+    return [];
+  }
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    const candidate = line.length === 0 ? word : `${line} ${word}`;
+    if (candidate.length <= maxCharsPerLine) {
+      line = candidate;
+      continue;
+    }
+    if (line.length > 0) {
+      lines.push(line);
+      line = word;
+    } else {
+      lines.push(truncate(word, maxCharsPerLine));
+      line = '';
+    }
+    if (lines.length >= maxLines) {
+      break;
+    }
+  }
+  if (line.length > 0 && lines.length < maxLines) {
+    lines.push(line);
+  } else if (lines.length === 0) {
+    lines.push(truncate(title.trim(), maxCharsPerLine));
+  }
+  if (lines.length >= maxLines && words.join(' ').length > lines.join(' ').length) {
+    const last = lines[lines.length - 1] ?? '';
+    lines[lines.length - 1] = truncate(last, maxCharsPerLine);
+  }
+  return lines;
+}
+
 function titleBandHeight(style: ChartTextStyle | undefined, height: number): number {
   return chartInset(height) + 3.1 * fontUnits(style, 14);
 }
@@ -632,20 +675,31 @@ function renderTitle(title: string | undefined, width: number, height: number, s
   if (title === undefined || title.trim().length === 0) {
     return '';
   }
-  const size = fontUnits(style, 14);
-  const maxChars = Math.floor((width - 24) / Math.max(size * 0.55, 7));
+  const size = chartTitleFontSize(width, style);
+  const pad = 12;
+  const maxChars = Math.max(8, Math.floor((width - 2 * pad) / Math.max(size * 0.52, 5.5)));
+  const lines = wrapChartTitleLines(title, maxChars, 2);
+  if (lines.length === 0) {
+    return '';
+  }
   const weight = textStyleWeight(style, undefined);
-  return text(
-    width / 2,
-    chartInset(height) + 1.57 * size,
-    truncate(title.trim(), maxChars),
-    styledTextOpts(style, {
-      anchor: 'middle',
-      size,
-      ...(weight !== undefined ? { weight } : {}),
-      fill: textStyleFill(style, CHART_TEXT),
-    }),
-  );
+  const linePitch = 1.22 * size;
+  const y0 = chartInset(height) + 1.57 * size;
+  return lines
+    .map((line, i) =>
+      text(
+        width / 2,
+        y0 + i * linePitch,
+        line,
+        styledTextOpts(style, {
+          anchor: 'middle',
+          size,
+          ...(weight !== undefined ? { weight } : {}),
+          fill: textStyleFill(style, CHART_TEXT),
+        }),
+      ),
+    )
+    .join('');
 }
 
 function emptyState(width: number, height: number, plot: Box): string {

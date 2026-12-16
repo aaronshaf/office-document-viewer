@@ -954,9 +954,10 @@ function paginateSection(
         let col1Used = 0;
         let colPrevPara: ParagraphBlock | null = null;
         let splitIdx = 0;
+        const colBlocks: BlockNode[] = [...lastSlice.blocks];
         const blockColHeights: number[] = [];
-        for (let i = 0; i < lastSlice.blocks.length; i++) {
-          const b = lastSlice.blocks[i]!;
+        for (let i = 0; i < colBlocks.length; i++) {
+          const b = colBlocks[i]!;
           let bh =
             b.kind === 'pageBreak'
               ? 0
@@ -973,26 +974,62 @@ function paginateSection(
           }
           blockColHeights.push(bh);
         }
-        for (let i = 0; i < lastSlice.blocks.length; i++) {
-          const b = lastSlice.blocks[i]!;
+        colPrevPara = null;
+        for (let i = 0; i < colBlocks.length; i++) {
+          const b = colBlocks[i]!;
           // Honor keepNext and caption→table/figure clusters at the Column 1 / Column 2 boundary.
           let chainH = blockColHeights[i]!;
+          let chainEndExcl = i + 1;
           if (b.kind === 'paragraph') {
-            const chainEndExcl = keepWithNextExclusiveEnd(lastSlice.blocks, i);
+            chainEndExcl = keepWithNextExclusiveEnd(colBlocks, i);
             chainH = 0;
             for (let c = i; c < chainEndExcl; c++) chainH += blockColHeights[c]!;
           }
           if (col1Used + chainH <= col1Budget + 0.5) {
             col1Used += blockColHeights[i]!;
             splitIdx = i + 1;
+            colPrevPara = b.kind === 'paragraph' ? b : null;
           } else {
+            // Non-keepLines paragraphs may split at a line boundary so column 1
+            // fills down to the footnote band instead of shoving a multi-line
+            // paragraph wholly into column 2 (leaving a large void above the notes).
+            if (
+              b.kind === 'paragraph' &&
+              b.pagination.keepLines !== true &&
+              chainEndExcl === i + 1
+            ) {
+              const lineHeights = measure
+                .measureParagraphLineHeightsPt(b, layout.colWidth, fnLineHeightCtx)
+                .map(sane);
+              let before = b.style.spaceBeforePt ?? 0;
+              before -= adjacentParagraphSpacingReductionPt(colPrevPara, b, doc.format);
+              if (i === 0 && bandTopOffsetPt > 0) {
+                before -= topOfPageSpaceBeforeReductionPt(b, true);
+              }
+              before = Math.max(0, before);
+              const k = planParagraphSplit(lineHeights, col1Budget - col1Used - before, b.pagination);
+              if (k > 0 && k < lineHeights.length) {
+                const pieces = splitParagraphForPage(
+                  b,
+                  k,
+                  lineHeights.length,
+                  measure,
+                  layout.colWidth,
+                  fnLineHeightCtx,
+                );
+                if (pieces !== null) {
+                  colBlocks.splice(i, 1, pieces[0], pieces[1]);
+                  splitIdx = i + 1;
+                }
+              }
+            }
             break;
           }
         }
-        if (splitIdx > 0 && splitIdx < lastSlice.blocks.length) {
+        if (splitIdx > 0 && splitIdx < colBlocks.length) {
           let restStart = splitIdx;
-          while (restStart < lastSlice.blocks.length) {
-            const tail = lastSlice.blocks[restStart]!;
+          while (restStart < colBlocks.length) {
+            const tail = colBlocks[restStart]!;
             if (
               tail.kind === 'paragraph' &&
               isOverflowAbsorbableEmptyParagraph(tail)
@@ -1004,11 +1041,8 @@ function paginateSection(
           }
           const trimmedBlocks =
             restStart > splitIdx
-              ? [
-                  ...lastSlice.blocks.slice(0, splitIdx),
-                  ...lastSlice.blocks.slice(restStart),
-                ]
-              : lastSlice.blocks;
+              ? [...colBlocks.slice(0, splitIdx), ...colBlocks.slice(restStart)]
+              : colBlocks;
           if (splitIdx < trimmedBlocks.length) {
             mergedSlices[lastIdx] = {
               ...lastSlice,

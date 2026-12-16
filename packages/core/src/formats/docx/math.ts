@@ -129,6 +129,9 @@ const ACCENT_MAP: Readonly<Record<string, string>> = {
 
 const INTEGRALS = new Set(['∫', '∬', '∭', '∮', '∯', '∰']);
 
+/** Infix binary operators that must be a standalone `<mo>` (MathML operator dictionary spacing). */
+const INFIX_OPS = new Set(['+', '-', '−', '=', '×', '·', '*', '÷', '±', '∓']);
+
 /** Tokenizes the text of a math run into `mi` / `mn` / `mo` elements. */
 function tokenizeRun(text: string, plain: boolean): string {
   let out = '';
@@ -136,7 +139,12 @@ function tokenizeRun(text: string, plain: boolean): string {
   let i = 0;
   while (i < chars.length) {
     const ch = chars[i] as string;
-    if (/\s/u.test(ch)) {
+    if (ch === '\u2003') {
+      // OMML `m:t` em-space (e.g. before an equation number) is real width; dropping it
+      // collides `(3)` with the fraction bar. Kept as a character in `mtext` (allowed MathML).
+      out += tag('mtext', '\u2003');
+      i++;
+    } else if (/\s/u.test(ch)) {
       i++;
     } else if (/\p{Nd}/u.test(ch)) {
       let num = ch;
@@ -160,6 +168,10 @@ function tokenizeRun(text: string, plain: boolean): string {
         out += tag('mi', escapeXml(ch));
         i++;
       }
+    } else if (INFIX_OPS.has(ch)) {
+      // Always a lone infix operator, never glued into an identifier (`+c` → `<mo>+</mo><mi>c</mi>`).
+      out += mo(ch);
+      i++;
     } else {
       out += mo(ch);
       i++;

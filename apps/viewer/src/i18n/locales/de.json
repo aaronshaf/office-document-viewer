@@ -37,32 +37,75 @@
     "parityStatus": "Paritätsstatus",
     "tagline": "Ohne Server, direkt im Browser und mit Barrierefreiheit an erster Stelle. Ihre Dokumente verlassen dieses Gerät nie.",
     "openUrl": "URL öffnen",
-    "showcaseHeading": "Beispieldokumente",
     "localFooter": "100 % lokal",
-    "showcase": {
-      "docx": {
-        "title": "Beispiel-Monografie",
-        "desc": "Zweispaltiger Forschungsbericht · Fußnoten, Gleichungen, Diagramme, Barrierefreiheitsstruktur"
+    "samplesHeading": "Beispieldokumente",
+    "groups": {
+      "docx": "Word-Dokumente",
+      "odt": "OpenDocument-Text",
+      "pdf": "PDF-Dokumente",
+      "pptx": "PowerPoint-Präsentationen",
+      "odp": "OpenDocument-Folien"
+    },
+    "samples": {
+      "ucl": {
+        "title": "UCL-Dissertation",
+        "desc": "47-seitige wissenschaftliche Arbeit · Inhaltsverzeichnis, römische Fußzeilen, Kapitel"
       },
-      "odt": {
-        "title": "OpenDocument-Ausgabe",
-        "desc": "OpenDocument-Text · derselbe Forschungsbericht als natives ODF"
+      "bme": {
+        "title": "BME-Ingenieurarbeit",
+        "desc": "29-seitige Arbeit · Kommentare, Fußnoten, Formeln"
       },
-      "pdf": {
-        "title": "Getaggte PDF-Ausgabe",
-        "desc": "Getaggtes PDF · derselbe Forschungsbericht mit Lesereihenfolge, Überschriften, Alternativtext"
+      "utokyo": {
+        "title": "Masterarbeit Univ. Tokio (JA)",
+        "desc": "Japanische CJK-Abschlussarbeit · vertikale Metriken, Tabellen"
       },
-      "oxps": {
-        "title": "OpenXPS-Ausgabe",
-        "desc": "OpenXPS-Forschungsbericht · festes Layout nach ECMA-388, Lesestruktur, Gliederung"
+      "lothesis": {
+        "title": "LibreOffice-Writer-Abschlussarbeit",
+        "desc": "28-seitige OpenDocument-Arbeit · Mehrabschnitts-Layout, Gliederung"
       },
-      "pptx": {
-        "title": "Präsentation",
-        "desc": "12 Folien · Diagramme, Schaubilder, Tabellen, Vortragsnotizen"
+      "hart": {
+        "title": "Rechtswissenschaftliche Arbeit (77 Fußnoten)",
+        "desc": "30-seitige juristische Monografie · dichte Fußnoten, Zitate"
       },
-      "odp": {
-        "title": "OpenDocument-Präsentation",
-        "desc": "12 Folien OpenDocument · dieselbe Präsentation als natives ODP"
+      "losections": {
+        "title": "Akademisches Mehrabschnitts-Layout",
+        "desc": "Kontextabschnitte, Spalten, OpenDocument-Formatierung"
+      },
+      "rfc9457": {
+        "title": "IETF RFC 9457 — Problem Details",
+        "desc": "16-seitiger technischer Standard · klare Typografie, Überschriften"
+      },
+      "tracemonkey": {
+        "title": "TraceMonkey-PLDI-Aufsatz",
+        "desc": "14-seitiger zweispaltiger Informatik-Aufsatz · 90 Abbildungen, Mathematik"
+      },
+      "irs1040": {
+        "title": "IRS-Formular 1040",
+        "desc": "Interaktives ausfüllbares AcroForm · 207 Felder, Vektorlinien"
+      },
+      "poithemes": {
+        "title": "Themen- und Folienmaster-Präsentation",
+        "desc": "10 Folien · Themenvererbung, Vektorformen"
+      },
+      "pandoc": {
+        "title": "Vorlesung mit Sprechernotizen",
+        "desc": "Akademische Folien · Sprechernotizen, aufgeräumtes Layout"
+      },
+      "poichart": {
+        "title": "Diagramme und Bildhintergründe",
+        "desc": "Eingebettete OOXML-Diagramme · Bildfüllungen, Folienlayouts"
+      },
+      "loshapes": {
+        "title": "Formen, Verbinder und Tabellen",
+        "desc": "8 OpenDocument-Folien · benutzerdefinierte Formen, Tabellen"
+      },
+      "locellspan": {
+        "title": "Gestaltete Tabellen und Zellverbund",
+        "desc": "OpenDocument-Präsentation · verbundene Zellen, Füllungen"
+      },
+      "lotile": {
+        "title": "Gekachelter Grafikhintergrund",
+        "desc": "OpenDocument-Präsentation · gekachelte Bitmap-Füllung, Vektorlayout"
       }
     }
   },

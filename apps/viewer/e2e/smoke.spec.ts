@@ -27,26 +27,28 @@ test.describe('document loading', () => {
     await expect(page.getByTestId('document-stage')).toHaveCount(0);
   });
 
-  test('landing page offers drop-zone file input and six format showcase documents', async ({
+  test('landing page offers drop-zone file input and 15 real documents in 5 format groups', async ({
     page,
   }) => {
     await page.goto('/');
 
     await expect(page.getByRole('heading', { name: 'Open an Office document' })).toBeVisible();
     await expect(page.locator('input[type="file"][accept*=".docx"]')).toHaveCount(1);
+    await expect(page.locator('input[type="file"]')).toHaveAttribute('accept', /\.oxps,\.xps/);
     await expect(page.getByRole('searchbox')).toHaveCount(0);
 
-    const showcaseSection = page.locator('#odv-landing-browser');
-    const showcaseButtons = showcaseSection.locator('ul > li button');
-    await expect(showcaseButtons).toHaveCount(6);
-    for (const fmt of ['DOCX', 'ODT', 'PDF', 'OXPS', 'PPTX', 'ODP']) {
-      await expect(showcaseSection.getByRole('button', { name: new RegExp(`\\b${fmt}\\b`) })).toBeVisible();
+    const samples = page.locator('#odv-landing-browser');
+    await expect(samples.locator('ul > li button')).toHaveCount(15);
+    await expect(samples.getByRole('heading', { level: 3 })).toHaveCount(5);
+    for (const fmt of ['DOCX', 'ODT', 'PDF', 'PPTX', 'ODP']) {
+      await expect(samples.getByRole('button', { name: new RegExp(`\\b${fmt}\\b`) })).toHaveCount(3);
     }
+    await expect(samples.getByRole('button', { name: /IRS Form 1040/ })).toBeVisible();
   });
 
-  test('clicking a showcase document on the landing page opens it', async ({ page }) => {
+  test('clicking a sample document on the landing page opens it', async ({ page }) => {
     await page.goto('/');
-    await page.locator('#odv-landing-browser').getByRole('button', { name: /\bPPTX\b/ }).click();
+    await page.locator('#odv-landing-browser').getByRole('button', { name: /Theme & Slide Masters/ }).click();
     await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
       timeout: 45_000,
     });

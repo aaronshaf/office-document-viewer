@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T12:32:53.417Z",
+  "generatedAt": "2026-12-16T13:11:20.961Z",
   "dpi": 110,
   "maxPagesMeasuredPerDoc": 2,
   "referenceTools": {
@@ -13,7 +13,7 @@
     "pageMismatches": 3,
     "meanAbsPageDelta": 0.34,
     "maxAbsPageDelta": 9,
-    "meanSsim": 0.87,
+    "meanSsim": 0.8702,
     "minSsim": 0.4702
   },
   "facts": {
@@ -293,19 +293,19 @@
     "DOCX": {
       "count": 9,
       "pageMatches": 6,
-      "meanSsim": 0.7853,
+      "meanSsim": 0.7858,
       "minSsim": 0.4702
     },
     "ODT": {
       "count": 4,
       "pageMatches": 4,
-      "meanSsim": 0.839,
-      "minSsim": 0.549
+      "meanSsim": 0.8389,
+      "minSsim": 0.5491
     },
     "PPTX": {
       "count": 5,
       "pageMatches": 5,
-      "meanSsim": 0.9022,
+      "meanSsim": 0.9021,
       "minSsim": 0.826
     },
     "ODP": {
@@ -326,10 +326,10 @@
       "refPages": 7,
       "pageDelta": -1,
       "pageMatch": false,
-      "meanSsim": 0.612,
+      "meanSsim": 0.616,
       "pageSsim": [
         0.6367,
-        0.5873
+        0.5954
       ],
       "words": 5083
     },
@@ -343,7 +343,7 @@
       "refPages": 30,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.5853,
+      "meanSsim": 0.5852,
       "pageSsim": [
         0.7003,
         0.4702
@@ -363,7 +363,7 @@
       "meanSsim": 0.6288,
       "pageSsim": [
         0.7085,
-        0.549
+        0.5491
       ],
       "words": 14009
     },
@@ -494,9 +494,9 @@
       "refPages": 1,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.8959,
+      "meanSsim": 0.895,
       "pageSsim": [
-        0.8959
+        0.895
       ],
       "words": 0
     },
@@ -775,9 +775,9 @@
       "refPages": 1,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.8186,
+      "meanSsim": 0.8181,
       "pageSsim": [
-        0.8186
+        0.8181
       ],
       "words": 76
     },
@@ -1208,10 +1208,10 @@
       ],
       "pageSsim": [
         0.9545,
-        0.8924,
+        0.8929,
         0.964
       ],
-      "meanSsim": 0.937
+      "meanSsim": 0.9371
     },
     {
       "file": "arxiv-2411-12035-dns-parsing.pdf",

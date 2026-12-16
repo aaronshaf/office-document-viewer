@@ -94,8 +94,9 @@ export const ACADEMIC_SAMPLE_DOCUMENTS = [
   },
 ] as const;
 
-/** Larger multi-feature documents. Not listed on the Landing page (which shows only the six showcase
- *  files) but still resolvable by file name through `?file=` / `resolveSamplePath` and used by `/status/`. */
+/** Larger multi-feature documents. Not listed on the Landing page (which shows only the curated
+ *  representative samples) but still resolvable by file name through `?file=` / `resolveSamplePath`
+ *  and used by `/status/`. */
 export const STRESS_SAMPLE_DOCUMENTS = [
   {
     name: 'TraceMonkey PLDI Paper — 14 Pages, 90 Figures (.pdf)',
@@ -123,39 +124,55 @@ export const STRESS_SAMPLE_DOCUMENTS = [
   },
 ] as const;
 
-/** The six publication-grade showcase documents: one per format, the only files listed on the Landing page. */
-const SHOWCASE_FORMATS = ['docx', 'odt', 'pdf', 'oxps', 'pptx', 'odp'] as const;
-type ShowcaseFormat = (typeof SHOWCASE_FORMATS)[number];
+/** The curated real representative documents listed on the Landing page: three per format. */
+const LANDING_FORMATS = ['docx', 'odt', 'pdf', 'pptx', 'odp'] as const;
+type LandingFormat = (typeof LANDING_FORMATS)[number];
 
-interface ShowcaseEntry {
-  readonly format: ShowcaseFormat;
+interface LandingEntry {
+  /** i18n id under `landing.samples.<id>.{title,desc}`. */
+  readonly id: string;
+  readonly format: LandingFormat;
   /** Upper-case format badge, e.g. `DOCX`. */
   readonly ext: string;
   readonly path: string;
   readonly pillClass: string;
 }
 
-const SHOWCASE_PILL_CLASS: Readonly<Record<ShowcaseFormat, string>> = {
+const LANDING_PILL_CLASS: Readonly<Record<LandingFormat, string>> = {
   docx: styles.formatPill ?? '',
   odt: `${styles.formatPill ?? ''} ${styles.formatPillOdt ?? ''}`,
   pdf: `${styles.formatPill ?? ''} ${styles.formatPillPdf ?? ''}`,
-  oxps: `${styles.formatPill ?? ''} ${styles.formatPillOxps ?? ''}`,
   pptx: `${styles.formatPill ?? ''} ${styles.formatPillSlide ?? ''}`,
   odp: `${styles.formatPill ?? ''} ${styles.formatPillSlide ?? ''}`,
 };
 
-const SHOWCASE_DOCUMENTS: readonly ShowcaseEntry[] = SHOWCASE_FORMATS.map((format) => ({
+const LANDING_SOURCES: readonly (readonly [LandingFormat, string, string])[] = [
+  ['docx', 'ucl', 'ucl-thesis-template.docx'],
+  ['docx', 'bme', 'bme-engineering-thesis.docx'],
+  ['docx', 'utokyo', 'utokyo-master-thesis-ja.docx'],
+  ['odt', 'lothesis', 'libreoffice-thesis.odt'],
+  ['odt', 'hart', 'hart-natural-law-thesis.odt'],
+  ['odt', 'losections', 'lo-odt-contextual-sections.odt'],
+  ['pdf', 'rfc9457', 'rfc9457-problem-details.pdf'],
+  ['pdf', 'tracemonkey', 'pdfjs-tracemonkey.pdf'],
+  ['pdf', 'irs1040', 'irs-form-1040.pdf'],
+  ['pptx', 'poithemes', 'poi-themes.pptx'],
+  ['pptx', 'pandoc', 'pandoc-lecture-speaker-notes.pptx'],
+  ['pptx', 'poichart', 'poi-chart-picture-bg.pptx'],
+  ['odp', 'loshapes', 'lo-shapes-test.odp'],
+  ['odp', 'locellspan', 'lo-slides-cellspan.odp'],
+  ['odp', 'lotile', 'lo-odp-tile-background.odp'],
+];
+
+const LANDING_DOCUMENTS: readonly LandingEntry[] = LANDING_SOURCES.map(([format, id, file]) => ({
+  id,
   format,
   ext: format.toUpperCase(),
-  path: `/test-documents/office-document-viewer-showcase.${format}`,
-  pillClass: SHOWCASE_PILL_CLASS[format],
+  path: `/test-documents/${file}`,
+  pillClass: LANDING_PILL_CLASS[format],
 }));
 
 export const SAMPLE_DOCUMENTS = [
-  ...SHOWCASE_DOCUMENTS.map((entry) => ({
-    name: `office-document-viewer-showcase.${entry.format}`,
-    path: entry.path,
-  })),
   { name: 'test1.docx', path: '/test-documents/test1.docx' },
   { name: 'english-en.docx', path: '/test-documents/english-en.docx' },
   { name: 'test1.odt', path: '/test-documents/test1.odt' },
@@ -178,14 +195,14 @@ function hasFiles(event: DragEvent<HTMLElement>): boolean {
   return Array.from(event.dataTransfer?.types ?? []).includes('Files');
 }
 
-interface ShowcaseRowProps {
-  readonly entry: ShowcaseEntry;
+interface LandingRowProps {
+  readonly entry: LandingEntry;
   readonly busy: boolean;
   readonly onOpen: (path: string) => void;
 }
 
-/** One showcase row: icon, title, one-line description, format badge and a hover arrow. */
-function ShowcaseRow({ entry, busy, onOpen }: ShowcaseRowProps) {
+/** One sample row: icon, title, one-line description, format badge and a hover arrow. */
+function LandingRow({ entry, busy, onOpen }: LandingRowProps) {
   const { t } = useTranslation();
   return (
     <button
@@ -193,16 +210,16 @@ function ShowcaseRow({ entry, busy, onOpen }: ShowcaseRowProps) {
       className={styles.lpRow}
       disabled={busy}
       title={entry.path}
-      data-testid={`showcase-${entry.format}`}
+      data-testid={`sample-${entry.id}`}
       onClick={() => onOpen(entry.path)}
     >
       <FormatIcon format={entry.ext} size={20} className={styles.formatIcon} />
       <span className={styles.lpRowText}>
         <span className={styles.lpRowTitle}>
-          {t(`landing.showcase.${entry.format}.title`)}
+          {t(`landing.samples.${entry.id}.title`)}
         </span>
         <span className={styles.lpRowDesc}>
-          {t(`landing.showcase.${entry.format}.desc`)}
+          {t(`landing.samples.${entry.id}.desc`)}
         </span>
       </span>
       <span className={entry.pillClass}>
@@ -243,8 +260,8 @@ export function Landing({
 
   useEffect(() => {
     return registerLandingWebMcpTools({
-      items: SHOWCASE_DOCUMENTS.map((entry) => ({
-        name: `Office Document Viewer showcase (${entry.ext})`,
+      items: LANDING_DOCUMENTS.map((entry) => ({
+        name: `${entry.ext} sample: ${entry.path.split('/').pop() ?? entry.path}`,
         path: entry.path,
         format: entry.ext,
       })),
@@ -498,18 +515,25 @@ export function Landing({
           id="odv-landing-browser"
           tabIndex={-1}
           className={styles.lpShowcase}
-          aria-labelledby="landing-showcase-heading"
+          aria-labelledby="landing-samples-heading"
         >
-          <h2 id="landing-showcase-heading" className={styles.lpSectionLabel}>
-            {t('landing.showcaseHeading')}
+          <h2 id="landing-samples-heading" className={styles.lpSectionLabel}>
+            {t('landing.samplesHeading')}
           </h2>
-          <ul className={styles.lpList}>
-            {SHOWCASE_DOCUMENTS.map((entry) => (
-              <li key={entry.format}>
-                <ShowcaseRow entry={entry} busy={busy} onOpen={onOpenRemote} />
-              </li>
-            ))}
-          </ul>
+          {LANDING_FORMATS.map((format) => (
+            <div key={format} className={styles.lpGroup}>
+              <h3 id={`landing-group-${format}`} className={styles.lpGroupLabel}>
+                {t(`landing.groups.${format}`)}
+              </h3>
+              <ul className={styles.lpList} aria-labelledby={`landing-group-${format}`}>
+                {LANDING_DOCUMENTS.filter((entry) => entry.format === format).map((entry) => (
+                  <li key={entry.id}>
+                    <LandingRow entry={entry} busy={busy} onOpen={onOpenRemote} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </section>
       </main>
 

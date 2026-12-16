@@ -507,9 +507,9 @@ function sectionPageBoxStyle(mode: RenderMode, pageSetup: PageSetup, ctx: Render
   return parts.join('; ');
 }
 
-function sectionColumnsStyle(pageSetup: PageSetup): string {
+function sectionColumnsStyle(pageSetup: PageSetup, mode: RenderMode = 'reflow'): string {
   const parts: string[] = [];
-  if (pageSetup.columns > 1) {
+  if (mode !== 'reflow' && pageSetup.columns > 1) {
     parts.push(
       `column-count: ${pageSetup.columns}`,
       `column-gap: ${pt(pageSetup.columnGapPt ?? 36)}`,

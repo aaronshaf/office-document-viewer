@@ -111,6 +111,29 @@ function styleForText(
   return base;
 }
 
+/**
+ * `toRunStyle` omits `underline: 'none'` so a cascaded off-switch is indistinguishable from
+ * "never specified". Explicit `w:u/@w:val="none"` on the run must survive so a hyperlink
+ * wrapper (`<a>` / Hyperlink character style) does not re-underline the run.
+ *
+ * Character-style cascades that already resolved to `undefined` (`w:rStyle` + `w:u val="none"`)
+ * keep the omitted form so existing underline-off tests stay stable; a run with no `w:rStyle`
+ * and an explicit none is the hyperlink-inner case that must be distinguishable.
+ */
+function withExplicitUnderlineNone(style: RunStyle, directUnderline: RunStyle['underline'] | undefined, characterStyleId: string | undefined): RunStyle {
+  if (directUnderline !== 'none' || characterStyleId !== undefined || style.underline === 'none') return style;
+  return { ...style, underline: 'none' };
+}
+
+/**
+ * Visible `w:t` / `w:delText` payload. XML parsers keep every character (including the
+ * leading/trailing spaces Word marks with `xml:space="preserve"`); never trim here — those
+ * spaces are the only gap between `Page`/`PAGE`/`of`/`NUMPAGES` and before `w:hyperlink`.
+ */
+function runText(el: XmlElement): string {
+  return textContent(el);
+}
+
 /** Clean Unicode equivalents for common Symbol-font glyphs (keyed by code with the 0xF000 offset removed). */
 const SYMBOL_MAP: Readonly<Record<number, string>> = {
   0xb7: '\u2022', 0xa7: '\u2663', 0xa8: '\u2666', 0xa9: '\u2665', 0xaa: '\u2660',
@@ -333,6 +356,7 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
 
   let buffer = '';
   const flush = (): void => {
+    // Whitespace-only buffers are still visible text (e.g. `"Page "` before a PAGE field).
     if (buffer === '') return;
     const text = buffer;
     buffer = '';
@@ -340,7 +364,11 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
     emitInline(ctx, out, {
       kind: 'text',
       text,
-      style: styleForText(resolved.style, text, resolved.eastAsiaFont, resolved.csFont, resolved.cs, resolved.languageCs, resolved.languageEa),
+      style: withExplicitUnderlineNone(
+        styleForText(resolved.style, text, resolved.eastAsiaFont, resolved.csFont, resolved.cs, resolved.languageCs, resolved.languageEa),
+        direct.underline,
+        direct.styleId,
+      ),
       ...(ps.revision !== undefined ? { revision: ps.revision } : {}),
       ...commentAnchor(ctx),
     });
@@ -361,7 +389,7 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
       switch (child.localName) {
         case 't':
         case 'delText':
-          buffer += textContent(child);
+          buffer += runText(child);
           break;
         case 'tab':
           flush();

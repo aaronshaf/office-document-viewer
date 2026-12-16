@@ -316,7 +316,7 @@ function renderGroupedFlowSections(
       } else {
         delete ctx.lineGridPitchPt;
       }
-      const columnsStyle = sectionColumnsStyle(section.pageSetup);
+      const columnsStyle = sectionColumnsStyle(section.pageSetup, mode);
       const body = withBodyLineNumbers(ctx, () => renderBlocks(section.blocks, ctx));
       return `<div class="odv-section-body"${styleAttr(cssDeclToRecord(columnsStyle))}>${body}</div>`;
     })
@@ -340,7 +340,7 @@ function renderFlowSection(
   const ctx = withSectionPageNumberFormat(outerCtx, section.pageSetup);
   const pageBoxStyle = withPageMarginVars(sectionPageBoxStyle(mode, section.pageSetup, ctx), section.pageSetup);
   const finishAnchoredLayers = startAnchoredLayerCollection();
-  const columnsStyle = sectionColumnsStyle(section.pageSetup);
+  const columnsStyle = sectionColumnsStyle(section.pageSetup, mode);
   const firstPageNumber = section.pageSetup.pageNumberStart ?? 1;
   const header =
     mode === 'page-sheet'
@@ -856,13 +856,13 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
                   );
                   return `<div class="odv-section-body odv-multicol-fn-grid"${styleAttr(cssDeclToRecord(gridStyle))}><div class="odv-multicol-fn-col1"><div class="odv-multicol-fn-col1-body">${col1Body}</div>${colFootnotes}</div><div class="odv-multicol-fn-rest"${restStyle}>${restBody}</div></div>`;
                 }
-                const sliceColumns = sectionColumnsStyle(slice.pageSetup);
+                const sliceColumns = sectionColumnsStyle(slice.pageSetup, 'paginated');
                 const sliceBody = renderBlocks(slice.blocks, pageCtx);
                 return `<div class="odv-section-body"${styleAttr(cssDeclToRecord(sliceColumns))}>${sliceBody}</div>`;
               })
               .join('')
           : (() => {
-              const columnsStyle = sectionColumnsStyle(page.pageSetup);
+              const columnsStyle = sectionColumnsStyle(page.pageSetup, 'paginated');
               const bodyContent = renderBlocks(page.blocks, pageCtx);
               return `<div class="odv-section-body"${styleAttr(cssDeclToRecord(columnsStyle))}>${bodyContent}</div>`;
             })(),

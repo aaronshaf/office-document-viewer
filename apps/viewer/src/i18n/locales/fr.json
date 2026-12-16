@@ -37,32 +37,75 @@
     "parityStatus": "État de parité",
     "tagline": "Sans serveur, dans votre navigateur et pensé d’abord pour l’accessibilité. Vos documents ne quittent jamais cet appareil.",
     "openUrl": "Ouvrir une URL",
-    "showcaseHeading": "Documents de démonstration",
     "localFooter": "100 % local",
-    "showcase": {
-      "docx": {
-        "title": "Monographie de démonstration",
-        "desc": "Article de recherche sur deux colonnes · notes de bas de page, équations, graphiques, structure d’accessibilité"
+    "samplesHeading": "Documents d’exemple",
+    "groups": {
+      "docx": "Documents Word",
+      "odt": "Texte OpenDocument",
+      "pdf": "Documents PDF",
+      "pptx": "Présentations PowerPoint",
+      "odp": "Diapositives OpenDocument"
+    },
+    "samples": {
+      "ucl": {
+        "title": "Thèse de doctorat UCL",
+        "desc": "Thèse de 47 pages · table des matières, pieds de page en chiffres romains, chapitres"
       },
-      "odt": {
-        "title": "Édition OpenDocument",
-        "desc": "Texte OpenDocument · le même article de recherche en ODF natif"
+      "bme": {
+        "title": "Thèse d’ingénierie BME",
+        "desc": "Thèse de 29 pages · commentaires, notes de bas de page, formules"
       },
-      "pdf": {
-        "title": "Édition PDF balisé",
-        "desc": "PDF balisé · le même article avec ordre de lecture, titres et texte alternatif"
+      "utokyo": {
+        "title": "Mémoire de master, Univ. de Tokyo (JA)",
+        "desc": "Thèse savante en japonais (CJK) · métriques verticales, tableaux"
       },
-      "oxps": {
-        "title": "Édition OpenXPS",
-        "desc": "Article OpenXPS · mise en page fixe ECMA-388, structure de lecture, plan"
+      "lothesis": {
+        "title": "Thèse LibreOffice Writer",
+        "desc": "Thèse OpenDocument de 28 pages · mise en page multisection, plan"
       },
-      "pptx": {
-        "title": "Présentation",
-        "desc": "Présentation de 12 diapositives · graphiques, diagrammes, tableaux, notes du présentateur"
+      "hart": {
+        "title": "Thèse de jurisprudence (77 notes)",
+        "desc": "Monographie juridique de 30 pages · notes denses, citations"
       },
-      "odp": {
-        "title": "Présentation OpenDocument",
-        "desc": "Présentation OpenDocument de 12 diapositives · la même présentation en ODP natif"
+      "losections": {
+        "title": "Mise en page académique multisection",
+        "desc": "Sections contextuelles, colonnes, styles OpenDocument"
+      },
+      "rfc9457": {
+        "title": "IETF RFC 9457 — Détails du problème",
+        "desc": "Norme technique de 16 pages · typographie nette, titres"
+      },
+      "tracemonkey": {
+        "title": "Article PLDI TraceMonkey",
+        "desc": "Article d’informatique de 14 pages sur deux colonnes · 90 figures, maths"
+      },
+      "irs1040": {
+        "title": "Formulaire 1040 de l’IRS",
+        "desc": "AcroForm interactif à remplir · 207 champs, filets vectoriels"
+      },
+      "poithemes": {
+        "title": "Présentation de thèmes et masques",
+        "desc": "Présentation de 10 diapositives · héritage de thèmes, formes vectorielles"
+      },
+      "pandoc": {
+        "title": "Cours avec notes du présentateur",
+        "desc": "Diapositives académiques · notes du présentateur, mise en page épurée"
+      },
+      "poichart": {
+        "title": "Graphiques et arrière-plans image",
+        "desc": "Graphiques OOXML intégrés · remplissages d’image, mises en page"
+      },
+      "loshapes": {
+        "title": "Formes, connecteurs et tableaux",
+        "desc": "Présentation OpenDocument de 8 diapositives · formes personnalisées, tableaux"
+      },
+      "locellspan": {
+        "title": "Tableaux stylés et cellules fusionnées",
+        "desc": "Présentation OpenDocument · cellules fusionnées, remplissages"
+      },
+      "lotile": {
+        "title": "Arrière-plan graphique en mosaïque",
+        "desc": "Présentation OpenDocument · remplissage bitmap en mosaïque, mise en page vectorielle"
       }
     }
   },

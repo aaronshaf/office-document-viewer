@@ -566,8 +566,9 @@ function renderHangingTabLeaderInlines(
     const hasImageChild = link.children.some((c) => c.kind === 'image');
     const ariaFallback =
       visibleText === '' && !hasImageChild ? link.tooltip?.trim() || href : undefined;
+    const linkPresentation = hyperlinkPresentation(link.children, true);
     const attrs = [
-      'class="odv-link-tab-leader"',
+      linkPresentation.classAttr,
       `href="${escapeAttr(href)}"`,
       link.external ? 'target="_blank" rel="noopener noreferrer"' : '',
       link.tooltip !== undefined && link.tooltip.trim() !== ''
@@ -619,6 +620,47 @@ function renderParagraphInlines(
     }
   }
   return renderInlineNodes(nodes, ctx);
+}
+
+function collectHyperlinkTextRuns(
+  nodes: readonly InlineNode[],
+  out: Array<Extract<InlineNode, { kind: 'text' }>> = [],
+): Array<Extract<InlineNode, { kind: 'text' }>> {
+  for (const node of nodes) {
+    if (node.kind === 'text') {
+      out.push(node);
+    } else if (node.kind === 'hyperlink') {
+      collectHyperlinkTextRuns(node.children, out);
+    }
+  }
+  return out;
+}
+
+function textRunUnderlineOff(style: { readonly underline?: string | boolean }): boolean {
+  return style.underline === false || style.underline === 'none';
+}
+
+function hyperlinkPresentation(
+  children: readonly InlineNode[],
+  isTabFlexLink: boolean,
+): { classAttr: string } {
+  if (isTabFlexLink) {
+    return { classAttr: 'class="odv-link-tab-leader"' };
+  }
+  const textRuns = collectHyperlinkTextRuns(children);
+  const allUnderlineOff =
+    textRuns.length > 0 && textRuns.every((run) => textRunUnderlineOff(run.style));
+  const customInk = textRuns.some((run) => run.style.color !== undefined);
+  const classes = ['odv-link'];
+  if (allUnderlineOff) {
+    classes.push('odv-link-no-underline');
+  }
+  if (customInk) {
+    classes.push('odv-link-custom-ink');
+  }
+  return {
+    classAttr: `class="${classes.join(' ')}"`,
+  };
 }
 
 function renderInlineNodes(nodes: readonly InlineNode[], ctx: RenderContext): string {
@@ -728,8 +770,9 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
           ? node.tooltip?.trim() || href
           : undefined;
       const isTabFlexLink = hyperlinkHasTabLeader(node.children, ctx);
+      const linkPresentation = hyperlinkPresentation(node.children, isTabFlexLink);
       const attrs = [
-        isTabFlexLink ? 'class="odv-link-tab-leader"' : '',
+        linkPresentation.classAttr,
         `href="${escapeAttr(href)}"`,
         node.external ? 'target="_blank" rel="noopener noreferrer"' : '',
         node.tooltip !== undefined && node.tooltip.trim() !== '' ? `title="${escapeAttr(node.tooltip)}"` : '',
@@ -854,9 +897,9 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
       })} role="img" aria-label="${escapeAttr(node.alt || placeholderText)}">${escapeHtml(placeholderText)}</span>`;
     }
     case 'field': {
-      const css = runStyleCss(node.style, ctx.fonts, ctx);
       const dir = dirAttr(node.style.direction);
       const text = resolveFieldText(node, ctx);
+      const css = runStyleCss(node.style, ctx.fonts, ctx);
       return `<span${dir}${cssDeclAttr(css)}>${escapeHtml(text)}</span>`;
     }
     case 'footnoteRef': {
@@ -876,7 +919,8 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
         return `<span class="odv-fnref odv-fnref-empty" id="${refIdAttr}" data-note-id="${safeId}" data-note-kind="${safeKind}" aria-hidden="true"></span>`;
       }
       const refLabel = `${node.noteKind === 'endnote' ? 'Endnote' : 'Footnote'} ${marker}`;
-      return `<a class="odv-fnref" href="#odv-fn-${safeId}" role="doc-noteref" aria-label="${escapeAttr(refLabel)}" id="${refIdAttr}" data-note-id="${safeId}" data-note-kind="${safeKind}">${escapeHtml(marker)}</a>`;
+      const endnoteCls = node.noteKind === 'endnote' ? ' odv-endnote-ref' : '';
+      return `<a class="odv-fnref${endnoteCls}" href="#odv-fn-${safeId}" role="doc-noteref" aria-label="${escapeAttr(refLabel)}" id="${refIdAttr}" data-note-id="${safeId}" data-note-kind="${safeKind}">${escapeHtml(marker)}</a>`;
     }
     case 'bookmark':
       return `<span class="odv-bookmark" id="${escapeAttr(node.name)}"></span>`;

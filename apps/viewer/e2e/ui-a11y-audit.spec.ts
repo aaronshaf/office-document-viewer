@@ -104,40 +104,52 @@ test.describe('Landing page', () => {
     }
   });
 
-  test('lists exactly six showcase documents, one per format, with badges', async ({ page }) => {
+  test('lists 15 real documents, three per format, grouped with badges and no search clutter', async ({ page }) => {
     await setDisplay(page, 'light');
     await page.goto('/');
-    const list = page.getByRole('region', { name: 'Showcase documents' }).getByRole('list');
-    const items = list.getByRole('listitem');
-    await expect(items).toHaveCount(6);
-    const rows = list.getByRole('button');
-    await expect(rows).toHaveCount(6);
+    const region = page.getByRole('region', { name: 'Sample documents' });
+    await expect(page.getByRole('searchbox')).toHaveCount(0);
+    await expect(region.getByRole('heading', { level: 3 })).toHaveText([
+      'Word documents',
+      'OpenDocument text',
+      'PDF documents',
+      'PowerPoint decks',
+      'OpenDocument slides',
+    ]);
+    const lists = region.getByRole('list');
+    await expect(lists).toHaveCount(5);
+    await expect(region.getByRole('listitem')).toHaveCount(15);
+    await expect(region.getByRole('button')).toHaveCount(15);
 
-    const formats = ['DOCX', 'ODT', 'PDF', 'OXPS', 'PPTX', 'ODP'];
-    for (const [index, format] of formats.entries()) {
-      const row = rows.nth(index);
-      await expect(row).toContainText(format);
-      await expect(row).toHaveAttribute(
-        'title',
-        `/test-documents/office-document-viewer-showcase.${format.toLowerCase()}`,
-      );
-      await expect(row.locator('svg').first()).toBeVisible();
+    const expected: Record<string, string[]> = {
+      DOCX: ['ucl-thesis-template.docx', 'bme-engineering-thesis.docx', 'utokyo-master-thesis-ja.docx'],
+      ODT: ['libreoffice-thesis.odt', 'hart-natural-law-thesis.odt', 'lo-odt-contextual-sections.odt'],
+      PDF: ['rfc9457-problem-details.pdf', 'pdfjs-tracemonkey.pdf', 'irs-form-1040.pdf'],
+      PPTX: ['poi-themes.pptx', 'pandoc-lecture-speaker-notes.pptx', 'poi-chart-picture-bg.pptx'],
+      ODP: ['lo-shapes-test.odp', 'lo-slides-cellspan.odp', 'lo-odp-tile-background.odp'],
+    };
+    const formats = Object.keys(expected);
+    for (const [groupIndex, format] of formats.entries()) {
+      const rows = lists.nth(groupIndex).getByRole('button');
+      await expect(rows).toHaveCount(3);
+      for (const [rowIndex, file] of (expected[format] ?? []).entries()) {
+        const row = rows.nth(rowIndex);
+        await expect(row).toContainText(format);
+        await expect(row).toHaveAttribute('title', `/test-documents/${file}`);
+        await expect(row.locator('svg').first()).toBeVisible();
+        // Every sample ships with the app.
+        const response = await page.request.get(`/test-documents/${file}`);
+        expect(response.ok(), `${file} sample file`).toBe(true);
+      }
     }
-    await expect(rows.nth(0)).toContainText('Two-column research paper');
-    await expect(rows.nth(3)).toContainText('ECMA-388 fixed layout');
-    await expect(rows.nth(4)).toContainText('12-slide deck · charts, diagrams, tables, speaker notes');
-
-    // Every showcase file ships with the app.
-    for (const format of formats) {
-      const response = await page.request.get(`/test-documents/office-document-viewer-showcase.${format.toLowerCase()}`);
-      expect(response.ok(), `${format} showcase file`).toBe(true);
-    }
+    await expect(page.getByTestId('sample-ucl')).toContainText('47-page academic thesis');
+    await expect(page.getByTestId('sample-irs1040')).toContainText('207 fields');
   });
 
-  test('opening a showcase row loads the document', async ({ page }) => {
+  test('opening a sample row loads the document', async ({ page }) => {
     await setDisplay(page, 'light');
     await page.goto('/');
-    await page.getByTestId('showcase-pptx').click();
+    await page.getByTestId('sample-poithemes').click();
     await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
       timeout: 60_000,
     });
@@ -186,7 +198,7 @@ test.describe('Landing page', () => {
     await expectZeroAxeViolations(page, 'landing (390px)');
   });
 
-  test('skip link is the first Tab stop and moves focus into the showcase list', async ({ page }) => {
+  test('skip link is the first Tab stop and moves focus into the sample list', async ({ page }) => {
     await setDisplay(page, 'light');
     await page.goto('/');
     const skip = page.getByRole('link', { name: 'Skip to documents' });
@@ -250,10 +262,10 @@ test.describe('Landing page', () => {
     await expect(page).toHaveURL(/\/status/);
   });
 
-  test('showcase rows show a visible focus ring and the hover arrow reveals on focus', async ({ page }) => {
+  test('sample rows show a visible focus ring and the hover arrow reveals on focus', async ({ page }) => {
     await setDisplay(page, 'light');
     await page.goto('/');
-    const row = page.getByTestId('showcase-docx');
+    const row = page.getByTestId('sample-ucl');
     await row.focus();
     await expect(row).toBeFocused();
     const outline = await row.evaluate((el) => getComputedStyle(el).outlineStyle);
