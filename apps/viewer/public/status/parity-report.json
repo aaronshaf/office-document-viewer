@@ -17,7 +17,7 @@
     "minSsim": 0.4702
   },
   "facts": {
-    "upstreamCommit": "5203f65394b345305d210f5efd03b9164122f402",
+    "upstreamCommit": "64607ae323c543d3b902d98b7c3345237f6b4557",
     "suitesTotal": 50,
     "vectorsPassed": 579,
     "vectorsTotal": 579,
