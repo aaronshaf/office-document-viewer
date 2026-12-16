@@ -397,7 +397,7 @@ function paragraphStyleCss(
   const { lineHeightCss, classSuffix, dataAttrs } = paragraphLineHeightCss(style, ctx, metricsSource);
   parts.push(...lineHeightCss);
   if (style.suppressHyphens === true) {
-    parts.push('hyphens: none');
+    parts.push('-webkit-hyphens: none', 'hyphens: none');
   }
   // §17.3.1.2 `w:space`: the gap between text and its border. Left/right gaps are added onto the
   // indent so the paragraph's indentation is not overwritten by the border padding.
@@ -519,7 +519,7 @@ function sectionColumnsStyle(pageSetup: PageSetup): string {
     }
   }
   if (pageSetup.autoHyphenation === true) {
-    parts.push('hyphens: auto');
+    parts.push('-webkit-hyphens: auto', 'hyphens: auto');
   }
   return parts.join('; ');
 }

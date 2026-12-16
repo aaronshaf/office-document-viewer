@@ -42,19 +42,19 @@
     "showcase": {
       "docx": {
         "title": "Monographie de démonstration",
-        "desc": "Article de recherche de 20 pages sur deux colonnes · notes de bas de page, équations, graphiques, structure d'accessibilité"
+        "desc": "Article de recherche sur deux colonnes · notes de bas de page, équations, graphiques, structure d’accessibilité"
       },
       "odt": {
         "title": "Édition OpenDocument",
-        "desc": "Texte OpenDocument de 20 pages · le même article de recherche en ODF natif"
+        "desc": "Texte OpenDocument · le même article de recherche en ODF natif"
       },
       "pdf": {
         "title": "Édition PDF balisé",
-        "desc": "PDF balisé de 20 pages · le même article avec ordre de lecture, titres et texte alternatif"
+        "desc": "PDF balisé · le même article avec ordre de lecture, titres et texte alternatif"
       },
       "oxps": {
         "title": "Édition OpenXPS",
-        "desc": "Article de recherche de 20 pages · mise en page fixe ECMA-388, structure de lecture, plan"
+        "desc": "Article OpenXPS · mise en page fixe ECMA-388, structure de lecture, plan"
       },
       "pptx": {
         "title": "Présentation",

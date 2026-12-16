@@ -662,6 +662,7 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
 }
 
 .odv-mode-reflow .odv-paragraph {
+  -webkit-hyphens: auto;
   hyphens: auto;
   text-align-last: start;
   overflow-wrap: break-word;

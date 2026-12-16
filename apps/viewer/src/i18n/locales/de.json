@@ -42,19 +42,19 @@
     "showcase": {
       "docx": {
         "title": "Beispiel-Monografie",
-        "desc": "Zweispaltiger Forschungsbericht mit 20 Seiten · Fußnoten, Gleichungen, Diagramme, Barrierefreiheitsstruktur"
+        "desc": "Zweispaltiger Forschungsbericht · Fußnoten, Gleichungen, Diagramme, Barrierefreiheitsstruktur"
       },
       "odt": {
         "title": "OpenDocument-Ausgabe",
-        "desc": "20 Seiten OpenDocument-Text · derselbe Forschungsbericht als natives ODF"
+        "desc": "OpenDocument-Text · derselbe Forschungsbericht als natives ODF"
       },
       "pdf": {
         "title": "Getaggte PDF-Ausgabe",
-        "desc": "20 Seiten getaggtes PDF · derselbe Forschungsbericht mit Lesereihenfolge, Überschriften, Alternativtext"
+        "desc": "Getaggtes PDF · derselbe Forschungsbericht mit Lesereihenfolge, Überschriften, Alternativtext"
       },
       "oxps": {
         "title": "OpenXPS-Ausgabe",
-        "desc": "Forschungsbericht mit 20 Seiten · festes Layout nach ECMA-388, Lesestruktur, Gliederung"
+        "desc": "OpenXPS-Forschungsbericht · festes Layout nach ECMA-388, Lesestruktur, Gliederung"
       },
       "pptx": {
         "title": "Präsentation",

@@ -123,7 +123,7 @@ test.describe('Landing page', () => {
       );
       await expect(row.locator('svg').first()).toBeVisible();
     }
-    await expect(rows.nth(0)).toContainText('20-page two-column research paper');
+    await expect(rows.nth(0)).toContainText('Two-column research paper');
     await expect(rows.nth(3)).toContainText('ECMA-388 fixed layout');
     await expect(rows.nth(4)).toContainText('12-slide deck · charts, diagrams, tables, speaker notes');
 
