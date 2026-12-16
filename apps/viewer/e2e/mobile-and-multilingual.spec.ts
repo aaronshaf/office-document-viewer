@@ -580,10 +580,15 @@ test.describe('phone 390×844 landing, status and viewer', () => {
 
     for (const code of ['es', 'ar'] as const) {
       await page.goto('/');
+      // Mobile landing header is a single compact row; display & language live in its popover.
+      const headerBox = await page.getByRole('banner').boundingBox();
+      expect(headerBox?.height ?? 999).toBeLessThanOrEqual(64);
+      await page.getByTestId('landing-display-toggle').click();
       await page.getByTestId('language-selector').selectOption(code);
       await expect(page.locator('html')).toHaveAttribute('lang', code);
       await expect(page.locator('html')).toHaveAttribute('dir', code === 'ar' ? 'rtl' : 'ltr');
       await expect(page.getByTestId('language-selector')).toHaveValue(code);
+      await page.keyboard.press('Escape');
       // Format pills (DOCX, ODT, PDF, PPTX, ODP) are language-invariant across all UI locales.
       const samples = page.locator('#odv-landing-browser');
       await expect(samples.locator('ul > li button')).toHaveCount(15);

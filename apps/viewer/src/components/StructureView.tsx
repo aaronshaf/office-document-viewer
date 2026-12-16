@@ -371,7 +371,9 @@ export function StructureView({
     () => filterStructureTree(summary.root, category, query),
     [summary.root, category, query],
   );
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(
+    () => new Set(collectExpandableIds(filteredRoot).slice(0, 3)),
+  );
   const [selectedId, setSelectedId] = useState<string | null>(summary.root.id);
   const treeRef = useRef<HTMLUListElement>(null);
 
@@ -531,7 +533,7 @@ export function StructureView({
   const figureAltLabel = `${summary.figuresWithAlt}/${summary.figuresWithAlt + summary.figuresMissingAlt}`;
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} data-variant={variant}>
       <header className={styles.header}>
         <div className={styles.headerTop}>
           <h2 className={styles.title}>{t('structure.title', 'Document structure')}</h2>
@@ -539,7 +541,7 @@ export function StructureView({
             {onToggleSplit ? (
               <button
                 type="button"
-                className={styles.actionBtn}
+                className={styles.ghostBtn}
                 data-testid="structure-split-toggle"
                 aria-pressed={isSplit}
                 disabled={!splitAvailable && !isSplit}
@@ -550,9 +552,14 @@ export function StructureView({
                 }
                 onClick={onToggleSplit}
               >
-                {t('structure.splitView', 'Split view')}
+                <svg className={styles.btnIcon} width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <rect x="1.75" y="2.5" width="12.5" height="11" rx="2" stroke="currentColor" strokeWidth="1.4" />
+                  <path d="M9.5 2.5v11" stroke="currentColor" strokeWidth="1.4" />
+                </svg>
+                <span>{t('structure.splitView', 'Split view')}</span>
               </button>
             ) : null}
+            {onToggleSplit ? <span className={styles.headerDivider} aria-hidden="true" /> : null}
             <div
               className={styles.actionGroup}
               role="group"
@@ -563,7 +570,7 @@ export function StructureView({
               </span>
               <button
                 type="button"
-                className={styles.actionBtn}
+                className={styles.ghostBtn}
                 data-testid="structure-audit-json"
                 aria-label={t('structure.auditJsonLabel', 'Download accessibility audit as JSON')}
                 onClick={() => exportAudit('json')}
@@ -572,7 +579,7 @@ export function StructureView({
               </button>
               <button
                 type="button"
-                className={styles.actionBtn}
+                className={styles.ghostBtn}
                 data-testid="structure-audit-markdown"
                 aria-label={t('structure.auditMarkdownLabel', 'Download accessibility audit as Markdown')}
                 onClick={() => exportAudit('markdown')}
@@ -581,7 +588,7 @@ export function StructureView({
               </button>
               <button
                 type="button"
-                className={styles.actionBtn}
+                className={styles.ghostBtn}
                 data-testid="structure-audit-copy"
                 aria-label={t('structure.auditCopyLabel', 'Copy accessibility audit as Markdown')}
                 onClick={() => exportAudit('copy')}
@@ -596,11 +603,17 @@ export function StructureView({
           <StructureStats summary={summary} figureAltLabel={figureAltLabel} t={t} />
           {hasIssues ? (
             <span className={styles.issueFlag} role="status">
+              <span className={styles.issueDot} aria-hidden="true" />
               {t('structure.issuesPresent', 'Structure issues detected')}
             </span>
           ) : null}
         </div>
-        <p className={styles.statusLine} role="status" aria-live="polite" data-testid="structure-audit-status">
+        <p
+          className={auditStatus ? styles.statusLine : styles.statusLineEmpty}
+          role="status"
+          aria-live="polite"
+          data-testid="structure-audit-status"
+        >
           {auditStatus}
         </p>
       </header>
@@ -621,14 +634,20 @@ export function StructureView({
             </button>
           ))}
         </div>
-        <input
-          type="search"
-          className={styles.search}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t('structure.searchPlaceholder', 'Filter structure…')}
-          aria-label={t('structure.searchPlaceholder', 'Filter structure…')}
-        />
+        <div className={styles.searchWrap}>
+          <svg className={styles.searchIcon} width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="7.25" cy="7.25" r="4.75" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M10.75 10.75L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+          <input
+            type="search"
+            className={styles.search}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('structure.searchPlaceholder', 'Filter structure…')}
+            aria-label={t('structure.searchPlaceholder', 'Filter structure…')}
+          />
+        </div>
       </div>
 
       <div className={styles.treePanel}>
@@ -650,7 +669,7 @@ export function StructureView({
                   key={node.id}
                   className={styles.treeItem}
                   role="none"
-                  style={{ paddingLeft: `${(depth - 1) * 14}px` }}
+                  style={{ paddingInlineStart: `${(depth - 1) * 16}px` }}
                 >
                   <div
                     role="treeitem"
@@ -659,6 +678,7 @@ export function StructureView({
                     aria-selected={selected}
                     tabIndex={selected ? 0 : -1}
                     data-tree-id={node.id}
+                    data-category={node.category}
                     data-read-aloud={spokenNodeId === node.id ? 'true' : undefined}
                     aria-current={spokenNodeId === node.id ? 'true' : undefined}
                     className={styles.row}
@@ -674,18 +694,28 @@ export function StructureView({
                     }}
                   >
                     <span
-                      className={`${styles.chevron} ${hasChildren ? '' : styles.chevronHidden}`}
-                      aria-hidden
+                      className={`${styles.chevron} ${hasChildren ? '' : styles.chevronHidden} ${isOpen ? styles.chevronOpen : ''}`}
+                      aria-hidden="true"
                     >
-                      {hasChildren ? (isOpen ? '▼' : '▶') : ''}
+                      {hasChildren ? (
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path
+                            d="M4.25 2.5L7.75 6l-3.5 3.5"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      ) : null}
                     </span>
                     <span className={styles.labelLine}>
                       <span className={styles.nodeBadge}>{node.badge}</span>
                       <span className={styles.nodeName}>{node.name}</span>
-                      {node.meta?.[0] ? <span className={styles.nodeMeta}>{node.meta[0]}</span> : null}
                       {node.issues && node.issues.length > 0 ? (
                         <span className={styles.issueDot} title={node.issues.join(', ')} />
                       ) : null}
+                      {node.meta?.[0] ? <span className={styles.nodeMeta}>{node.meta[0]}</span> : null}
                     </span>
                   </div>
                 </li>
@@ -696,14 +726,16 @@ export function StructureView({
       </div>
 
       <footer className={styles.footer}>
-        <p className={styles.footerLabel}>{t('structure.spokenPreview', 'Spoken preview')}</p>
-        <p className={styles.spoken}>{spokenLabel(selectedNode, t)}</p>
+        <div className={styles.spokenBlock}>
+          <p className={styles.footerLabel}>{t('structure.spokenPreview', 'Spoken preview')}</p>
+          <p className={styles.spoken}>{spokenLabel(selectedNode, t)}</p>
+        </div>
         {onJumpToTarget ? (
           <div className={styles.jumpRow}>
             {isSplit ? (
               <button
                 type="button"
-                className={styles.jumpBtn}
+                className={styles.jumpBtnPrimary}
                 disabled={!isJumpable(selectedNode)}
                 onClick={() => jump(selectedNode, { focus: true })}
               >
@@ -712,7 +744,7 @@ export function StructureView({
             ) : isPresentation ? (
               <button
                 type="button"
-                className={styles.jumpBtn}
+                className={styles.jumpBtnPrimary}
                 disabled={!isJumpable(selectedNode)}
                 onClick={() => jump(selectedNode, { focus: true })}
               >
@@ -722,7 +754,7 @@ export function StructureView({
               <>
                 <button
                   type="button"
-                  className={styles.jumpBtn}
+                  className={styles.jumpBtnPrimary}
                   disabled={!isJumpable(selectedNode)}
                   onClick={() => jump(selectedNode, { target: 'pages', focus: true })}
                 >
@@ -786,40 +818,67 @@ export function ReadAloudStrip({
         <>
           <button
             type="button"
-            className={styles.actionBtn}
+            className={`${styles.ghostBtn} ${playing ? styles.ghostBtnActive : ''}`}
             data-testid="read-aloud-play"
             onClick={() => api.toggle(active ? undefined : selectedNodeId)}
           >
-            {playing ? t('structure.readAloud.pause', 'Pause') : active ? t('structure.readAloud.resume', 'Resume') : t('structure.readAloud.play', 'Play')}
+            {playing ? (
+              <svg className={styles.btnIcon} width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <rect x="2.5" y="2" width="2.4" height="8" rx="0.6" fill="currentColor" />
+                <rect x="7.1" y="2" width="2.4" height="8" rx="0.6" fill="currentColor" />
+              </svg>
+            ) : (
+              <svg className={styles.btnIcon} width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <path d="M3 2.25L9.75 6 3 9.75V2.25Z" fill="currentColor" />
+              </svg>
+            )}
+            <span>
+              {playing
+                ? t('structure.readAloud.pause', 'Pause')
+                : active
+                  ? t('structure.readAloud.resume', 'Resume')
+                  : t('structure.readAloud.play', 'Play')}
+            </span>
           </button>
           <button
             type="button"
-            className={styles.actionBtn}
+            className={styles.ghostBtn}
             data-testid="read-aloud-stop"
             disabled={!active}
             onClick={() => api.stop()}
           >
-            {t('structure.readAloud.stop', 'Stop')}
+            <svg className={styles.btnIcon} width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+              <rect x="2.5" y="2.5" width="7" height="7" rx="1" fill="currentColor" />
+            </svg>
+            <span>{t('structure.readAloud.stop', 'Stop')}</span>
           </button>
           <button
             type="button"
-            className={styles.actionBtn}
+            className={styles.iconGhostBtn}
             data-testid="read-aloud-prev-heading"
             aria-label={t('structure.readAloud.prevHeading', 'Previous heading')}
+            title={t('structure.readAloud.prevHeading', 'Previous heading')}
             onClick={() => api.prevHeading()}
           >
-            <span aria-hidden="true">⏮</span>
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <path d="M3.25 3v8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              <path d="M10.75 3.5L5.75 7l5 3.5V3.5Z" fill="currentColor" />
+            </svg>
           </button>
           <button
             type="button"
-            className={styles.actionBtn}
+            className={styles.iconGhostBtn}
             data-testid="read-aloud-next-heading"
             aria-label={t('structure.readAloud.nextHeading', 'Next heading')}
+            title={t('structure.readAloud.nextHeading', 'Next heading')}
             onClick={() => api.nextHeading()}
           >
-            <span aria-hidden="true">⏭</span>
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <path d="M10.75 3v8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              <path d="M3.25 3.5L8.25 7l-5 3.5V3.5Z" fill="currentColor" />
+            </svg>
           </button>
-          <label className={styles.actionLabel}>
+          <label className={styles.rateLabel}>
             <span className="visually-hidden">{t('structure.readAloud.rate', 'Reading speed')}</span>
             <select
               className={styles.rateSelect}
@@ -837,10 +896,19 @@ export function ReadAloudStrip({
           </label>
         </>
       ) : null}
-      <span className={styles.readAloudNow} data-testid="read-aloud-now">
-        {nowReading}
-      </span>
-      <span className={styles.readAloudNow} role="status" aria-live="polite" data-testid="read-aloud-status">
+      {nowReading !== '' ? (
+        <span className={styles.readAloudNow} data-testid="read-aloud-now">
+          {nowReading}
+        </span>
+      ) : (
+        <span className={styles.readAloudNowEmpty} data-testid="read-aloud-now" />
+      )}
+      <span
+        className={message !== '' ? styles.readAloudNow : styles.readAloudNowEmpty}
+        role="status"
+        aria-live="polite"
+        data-testid="read-aloud-status"
+      >
         {message}
       </span>
     </div>
@@ -857,23 +925,29 @@ function StructureStats({
   readonly t: TFunction;
 }): ReactElement {
   const { counts } = summary;
+  const items: { key: string; value: string; label: string }[] = [
+    { key: 'h', value: String(counts.heading), label: t('structure.countHeadings', 'Headings') },
+  ];
+  if (counts.table > 0) {
+    items.push({ key: 't', value: String(counts.table), label: t('structure.countTables', 'Tables') });
+  }
+  if (summary.figuresWithAlt + summary.figuresMissingAlt > 0) {
+    items.push({ key: 'f', value: figureAltLabel, label: t('structure.countFiguresAlt', 'Figures (alt)') });
+  }
+  if (counts.math > 0) {
+    items.push({ key: 'm', value: String(counts.math), label: t('structure.countMath', 'Equations') });
+  }
+  if (counts.footnote > 0) {
+    items.push({ key: 'fn', value: String(counts.footnote), label: t('structure.countFootnotes', 'Footnotes') });
+  }
   return (
     <div className={styles.stats}>
-      <span className={styles.stat}>
-        <strong>{counts.heading}</strong> {t('structure.countHeadings', 'Headings')}
-      </span>
-      <span className={styles.stat}>
-        <strong>{counts.table}</strong> {t('structure.countTables', 'Tables')}
-      </span>
-      <span className={styles.stat}>
-        <strong>{figureAltLabel}</strong> {t('structure.countFiguresAlt', 'Figures (alt)')}
-      </span>
-      <span className={styles.stat}>
-        <strong>{counts.math}</strong> {t('structure.countMath', 'Equations')}
-      </span>
-      <span className={styles.stat}>
-        <strong>{counts.footnote}</strong> {t('structure.countFootnotes', 'Footnotes')}
-      </span>
+      {items.map((item, idx) => (
+        <span key={item.key} className={styles.stat}>
+          {idx > 0 ? <span className={styles.metaDot} aria-hidden="true">·</span> : null}
+          <strong>{item.value}</strong> {item.label}
+        </span>
+      ))}
     </div>
   );
 }

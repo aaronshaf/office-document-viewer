@@ -181,21 +181,31 @@ test.describe('Landing page', () => {
     expect((brandBox?.x ?? 0) + (brandBox?.width ?? 0)).toBeLessThan(langBox?.x ?? 0);
   });
 
-  test('phone width (390px): no horizontal overflow, controls wrap, zero axe violations', async ({ page }) => {
+  test('phone width (390px): single-row compact header, display popover, no horizontal overflow, zero axe violations', async ({ page }) => {
     await setDisplay(page, 'light');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Open an Office document' })).toBeVisible();
+    const headerBox = await page.getByRole('banner').boundingBox();
+    expect(headerBox?.height ?? 999, 'mobile landing header stays a compact single row').toBeLessThanOrEqual(64);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
+    await expectZeroAxeViolations(page, 'landing (390px)');
+    await page.getByTestId('landing-display-toggle').click();
+    await expect(page.getByTestId('language-selector')).toBeVisible();
+    const overflowWithPopover = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflowWithPopover).toBeLessThanOrEqual(0);
+    await expectZeroAxeViolations(page, 'landing display popover (390px)');
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Open URL', exact: true }).click();
     const overflowWithForm = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflowWithForm).toBeLessThanOrEqual(0);
-    await expectZeroAxeViolations(page, 'landing (390px)');
   });
 
   test('skip link is the first Tab stop and moves focus into the sample list', async ({ page }) => {

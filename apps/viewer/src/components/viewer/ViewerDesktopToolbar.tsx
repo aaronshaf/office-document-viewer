@@ -449,6 +449,7 @@ export function ViewerDesktopToolbar({
             kind: 'item',
             key: 'layout-structure',
             label: t('viewer.menuItems.structure'),
+            testId: 'view-menu-structure',
             role: 'menuitemradio',
             checked: structureOpen,
             hint: '3',
@@ -477,6 +478,7 @@ export function ViewerDesktopToolbar({
             kind: 'item',
             key: 'layout-structure',
             label: t('viewer.menuItems.structure'),
+            testId: 'view-menu-structure',
             role: 'menuitemradio',
             checked: structureOpen,
             onSelect: () => selectStructureView(),
@@ -900,15 +902,6 @@ export function ViewerDesktopToolbar({
               >
                 {t('viewer.toolbar.reader')}
               </button>
-              <button
-                type="button"
-                className={styles.button}
-                style={SEGMENT_BUTTON_STYLE}
-                aria-pressed={structureOpen}
-                onClick={() => selectStructureView()}
-              >
-                {t('viewer.toolbar.structure')}
-              </button>
             </div>
           )}
           {canSplit && (
@@ -948,14 +941,6 @@ export function ViewerDesktopToolbar({
                 }}
               >
                 {t('viewer.toolbar.singleSlide')}
-              </button>
-              <button
-                type="button"
-                className={styles.button}
-                aria-pressed={structureOpen}
-                onClick={() => selectStructureView()}
-              >
-                {t('viewer.toolbar.structure')}
               </button>
               <button
                 ref={presentButtonRef}

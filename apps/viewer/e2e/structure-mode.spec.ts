@@ -63,17 +63,28 @@ async function setDisplayPreferences(page: Page, themeCase: ThemeCase): Promise<
   );
 }
 
-/** The desktop Layout segmented control that holds Pages, Reader and Structure. */
+/** The desktop Layout segmented control that holds Pages and Reader (Structure lives in View). */
 function layoutGroup(page: Page) {
   return page.getByRole('group', { name: 'Layout', exact: true });
 }
 
-function structurePill(page: Page) {
-  return layoutGroup(page).getByRole('button', { name: 'Structure', exact: true });
-}
-
 function pagesPill(page: Page) {
   return layoutGroup(page).getByRole('button', { name: 'Pages', exact: true });
+}
+
+function readerPill(page: Page) {
+  return layoutGroup(page).getByRole('button', { name: 'Reader', exact: true });
+}
+
+async function selectStructureFromViewMenu(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByTestId('view-menu-structure').click();
+}
+
+async function expectStructureCheckedInViewMenu(page: Page, checked: boolean): Promise<void> {
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await expect(page.getByTestId('view-menu-structure')).toHaveAttribute('aria-checked', String(checked));
+  await page.keyboard.press('Escape');
 }
 
 function structureTree(page: Page) {
@@ -120,8 +131,10 @@ test.describe('Structure view mode', () => {
   }) => {
     await openDocument(page, PDF_UNTAGGED, '&mode=structure');
 
-    await expect(structurePill(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(layoutGroup(page).getByRole('button')).toHaveCount(2);
     await expect(pagesPill(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(readerPill(page)).toHaveAttribute('aria-pressed', 'false');
+    await expectStructureCheckedInViewMenu(page, true);
 
     const tree = structureTree(page);
     await expect(tree).toBeVisible();
@@ -155,21 +168,23 @@ test.describe('Structure view mode', () => {
     await page.getByRole('button', { name: 'Open in Pages', exact: true }).click();
 
     await expect(pagesPill(page)).toHaveAttribute('aria-pressed', 'true');
-    await expect(structurePill(page)).toHaveAttribute('aria-pressed', 'false');
+    await expectStructureCheckedInViewMenu(page, false);
     await expect(page.getByTestId('document-stage')).toBeVisible();
     await expect(page.locator(`#odv-pdf-page-${targetPage}`)).toBeInViewport();
     await expect.poll(() => new URL(page.url()).searchParams.get('mode')).toBe('paginated');
   });
 
-  test('DOCX switches Pages → Structure from the toolbar, syncs ?mode=structure, and is axe-clean', async ({
+  test('DOCX switches Pages → Structure from the View menu, syncs ?mode=structure, and is axe-clean', async ({
     page,
   }) => {
     await openDocument(page, DOCX_THESIS);
+    await expect(layoutGroup(page).getByRole('button')).toHaveCount(2);
     await expect(pagesPill(page)).toHaveAttribute('aria-pressed', 'true');
 
-    await structurePill(page).click();
+    await selectStructureFromViewMenu(page);
 
-    await expect(structurePill(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(pagesPill(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(readerPill(page)).toHaveAttribute('aria-pressed', 'false');
     await expect.poll(() => new URL(page.url()).searchParams.get('mode')).toBe('structure');
 
     const tree = structureTree(page);
@@ -214,7 +229,7 @@ test.describe('Structure view mode', () => {
     expect(dblTarget?.text.length ?? 0, 'heading target carries text').toBeGreaterThan(0);
 
     // Enter on a focused row jumps and moves focus into the document.
-    await structurePill(page).click();
+    await selectStructureFromViewMenu(page);
     await expect(structureTree(page)).toBeVisible();
     await structureFilter(page, 'Headings').click();
     const headingRowsAgain = structureTree(page)
@@ -282,8 +297,8 @@ test.describe('Structure view mode', () => {
 
     await expect(splitPane).toBeVisible();
     await expect(splitPane.getByRole('tree', { name: 'Accessibility structure tree', exact: true })).toBeVisible();
-    await expect(structurePill(page)).toHaveAttribute('aria-pressed', 'false');
     await expect(pagesPill(page)).toHaveAttribute('aria-pressed', 'true');
+    await expectStructureCheckedInViewMenu(page, false);
 
     expect(problems.pageErrors).toEqual([]);
     expect(problems.consoleErrors).toEqual([]);

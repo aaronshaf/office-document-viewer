@@ -28,6 +28,7 @@
 }
 
 .lpHeaderInner {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -37,6 +38,43 @@
   max-width: 960px;
   margin: 0 auto;
   min-height: 44px;
+}
+
+.brandName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lpMobileDisplayToggle {
+  display: none;
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 9999px;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+}
+
+.lpMobileDisplayToggle[aria-expanded='true'] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  border-color: color-mix(in srgb, var(--color-accent) 32%, var(--color-border));
+}
+
+.lpMobileDisplayDot {
+  position: absolute;
+  top: 7px;
+  inset-inline-end: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-accent);
 }
 
 .lpMain {
@@ -329,36 +367,131 @@
   border-color: var(--color-border);
 }
 
-@media (max-width: 560px) {
+@media (max-width: 768px) {
   .lpHeader {
-    padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 8px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px;
   }
 
+  .lpHeaderInner {
+    flex-wrap: nowrap;
+    min-height: 40px;
+    gap: 10px;
+  }
+
+  .lpHeaderInner .brand {
+    min-width: 0;
+    flex: 1 1 auto;
+    font-size: 0.96875rem;
+    gap: 8px;
+  }
+
+  .lpMobileDisplayToggle {
+    display: inline-flex;
+  }
+
+  .lpHeaderInner .displayControls[data-mobile-open='false'] {
+    display: none;
+  }
+
+  .lpHeaderInner .displayControls[data-mobile-open='true'] {
+    position: absolute;
+    top: calc(100% + 8px);
+    inset-inline-end: 0;
+    width: min(296px, calc(100vw - 32px));
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-left: 0;
+    padding: 14px;
+    border-radius: 16px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-floating);
+    z-index: 40;
+  }
+
+  .lpHeaderInner .displayControls[data-mobile-open='true'] .headerDivider {
+    display: block;
+    width: 100%;
+    height: 1px;
+  }
+
+  .lpHeaderInner .displayControls[data-mobile-open='true'] .headerToggles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .lpHeaderInner .displayControls[data-mobile-open='true'] .headerPillButton {
+    height: 36px;
+    min-height: 36px;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .lpHeaderInner .displayControls[data-mobile-open='true'] .segmentedControl {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: 100%;
+  }
+
+  .lpHeaderInner .displayControls[data-mobile-open='true'] .segmentedControl .button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .lpHeaderInner .displayControls[data-mobile-open='true'] .languageSelect {
+    width: 100%;
+    max-width: none;
+    height: 38px;
+    min-height: 38px;
+  }
+}
+
+@media (max-width: 560px) {
   .lpMain {
-    padding: 24px 16px 32px;
+    padding: 14px 16px 32px;
+    gap: 26px;
+  }
+
+  .lpHeading {
+    font-size: 1.5rem;
+  }
+
+  .lpTagline {
+    margin-top: 8px;
+    font-size: 0.9375rem;
   }
 
   .lpFooter {
-    padding-left: 16px;
-    padding-right: 16px;
+    padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
   }
 
   .lpDrop {
-    padding: 22px 14px 16px;
+    margin-top: 20px;
+    padding: 18px 14px 14px;
+    gap: 10px;
+    border-radius: 16px;
   }
 
   .lpDropActions {
     width: 100%;
+    flex-wrap: nowrap;
+    gap: 8px;
   }
 
   .lpDropActions > * {
-    flex: 1 1 140px;
+    flex: 1 1 0;
+    padding: 0 12px;
+    font-size: 0.875rem;
   }
 
   .lpRow {
     grid-template-columns: 20px minmax(0, 1fr) auto;
     column-gap: 12px;
-    padding: 12px 8px;
+    padding: 11px 8px;
   }
 
   .lpRowArrow {
@@ -367,19 +500,6 @@
 
   .lpLinkInput {
     font-size: 16px;
-  }
-
-  /* Display controls wrap under the brand instead of overflowing the viewport. */
-  .lpHeaderInner .displayControls {
-    width: 100%;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 6px;
-    margin-left: 0;
-  }
-
-  .lpHeaderInner .headerDivider {
-    display: none;
   }
 }
 
@@ -2027,6 +2147,17 @@
   container-type: inline-size;
   container-name: reader-workspace;
   padding: clamp(8px, 2vw, 24px) clamp(0px, 2.2vw, 24px) clamp(32px, 5vw, 56px);
+}
+
+.workspace[data-structure-open='true'] {
+  padding: 20px 24px 24px;
+  overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  .workspace[data-structure-open='true'] {
+    padding: 0;
+  }
 }
 
 .zoomFrame {

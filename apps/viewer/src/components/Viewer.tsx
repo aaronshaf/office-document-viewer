@@ -1181,6 +1181,7 @@ export function Viewer({
             tabIndex={0}
             data-fit-width={navigation.effectiveFitToWidth ? 'true' : undefined}
             data-render-mode={mode}
+            data-structure-open={structureOpen ? 'true' : undefined}
             data-zoom-over={navigation.zoom > 100 ? 'true' : undefined}
             onTouchStart={singleSlideSwipeActive ? presentation.handlePresentationTouchStart : undefined}
             onTouchEnd={

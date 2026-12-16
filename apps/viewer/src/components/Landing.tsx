@@ -253,10 +253,38 @@ export function Landing({
   const [dragging, setDragging] = useState(false);
   const [address, setAddress] = useState('');
   const [linkFormOpen, setLinkFormOpen] = useState(false);
+  const [mobileDisplayOpen, setMobileDisplayOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const addressInputRef = useRef<HTMLInputElement>(null);
   const linkToggleRef = useRef<HTMLButtonElement>(null);
+  const mobileDisplayRef = useRef<HTMLDivElement>(null);
+  const mobileDisplayToggleRef = useRef<HTMLButtonElement>(null);
   const busy = loadingLabel !== null;
+
+  useEffect(() => {
+    if (!mobileDisplayOpen) {
+      return undefined;
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (target !== null && !mobileDisplayRef.current?.contains(target)) {
+        setMobileDisplayOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMobileDisplayOpen(false);
+        requestAnimationFrame(() => mobileDisplayToggleRef.current?.focus());
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileDisplayOpen]);
 
   useEffect(() => {
     return registerLandingWebMcpTools({
@@ -329,18 +357,50 @@ export function Landing({
         {t('landing.skipToDocuments')}
       </a>
       <header className={styles.lpHeader}>
-        <div className={styles.lpHeaderInner}>
+        <div className={styles.lpHeaderInner} ref={mobileDisplayRef}>
           <span className={styles.brand}>
             <span className={styles.brandMark} aria-hidden="true">
-              <svg width="26" height="26" viewBox="0 0 32 32" fill="none">
+              <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
                 <path d="M5 5.5A3.5 3.5 0 0 1 8.5 2H17v8.5A4.5 4.5 0 0 0 21.5 15H27v11.5a3.5 3.5 0 0 1-3.5 3.5h-15A3.5 3.5 0 0 1 5 26.5v-21Z" fill="#2563eb" />
                 <path d="M20.25 2.75a.75.75 0 0 1 1.28-.53l5.75 5.75a.75.75 0 0 1-.53 1.28H22a1.75 1.75 0 0 1-1.75-1.75V2.75Z" fill="#60a5fa" />
               </svg>
             </span>
-            Office Document Viewer
+            <span className={styles.brandName}>Office Document Viewer</span>
           </span>
 
-          <div className={styles.displayControls} role="group" aria-label={t('landing.displayGroup')}>
+          <button
+            ref={mobileDisplayToggleRef}
+            type="button"
+            className={`${styles.button} ${styles.lpMobileDisplayToggle}`}
+            data-testid="landing-display-toggle"
+            aria-label={t('landing.displayGroup')}
+            aria-expanded={mobileDisplayOpen}
+            aria-controls="landing-display-controls"
+            onClick={() => setMobileDisplayOpen((open) => !open)}
+          >
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path
+                d="M4 6h12M4 10h12M4 14h12"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              <circle cx="7.5" cy="6" r="1.6" fill="var(--color-bg)" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="13" cy="10" r="1.6" fill="var(--color-bg)" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="9" cy="14" r="1.6" fill="var(--color-bg)" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+            {(display.highContrast || display.dyslexiaMode) && (
+              <span className={styles.lpMobileDisplayDot} aria-hidden="true" />
+            )}
+          </button>
+
+          <div
+            id="landing-display-controls"
+            className={styles.displayControls}
+            data-mobile-open={mobileDisplayOpen ? 'true' : 'false'}
+            role="group"
+            aria-label={t('landing.displayGroup')}
+          >
             <ThemeSegmented
               themePreference={display.themePreference}
               onChange={display.setThemePreference}

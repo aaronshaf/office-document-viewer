@@ -169,51 +169,6 @@ export function MobileMoreSheet({
               >
                 {t('viewer.toolbar.reader')}
               </button>
-              <button
-                type="button"
-                className={styles.button}
-                style={SEGMENT_BUTTON_STYLE}
-                aria-pressed={structureOpen}
-                onClick={() => {
-                  selectStructureView();
-                  setMobileMenuOpen(false);
-                }}
-              >
-                {t('viewer.toolbar.structure')}
-              </button>
-            </div>
-          </section>
-        )}
-        {isPresentation && (
-          <section className={styles.mobileSheetSection}>
-            <span className={styles.mobileSheetLabel}>{t('viewer.toolbar.layout')}</span>
-            <div
-              className={`${styles.segmentedControl ?? ''} ${styles.mobileSheetSegmented}`}
-              role="group"
-              aria-label={t('viewer.toolbar.layout')}
-            >
-              <button
-                type="button"
-                className={styles.button}
-                aria-pressed={!structureOpen}
-                onClick={() => {
-                  setStructureOpen(false);
-                  setMobileMenuOpen(false);
-                }}
-              >
-                {t('viewer.toolbar.slides')}
-              </button>
-              <button
-                type="button"
-                className={styles.button}
-                aria-pressed={structureOpen}
-                onClick={() => {
-                  selectStructureView();
-                  setMobileMenuOpen(false);
-                }}
-              >
-                {t('viewer.toolbar.structure')}
-              </button>
             </div>
           </section>
         )}
@@ -440,6 +395,33 @@ export function MobileMoreSheet({
               </button>
             </>
           )}
+
+          <button
+            type="button"
+            className={styles.mobileSheetActionRow}
+            data-testid="mobile-structure-button"
+            aria-pressed={structureOpen}
+            onClick={() => {
+              if (structureOpen) {
+                setStructureOpen(false);
+              } else {
+                selectStructureView();
+              }
+              setMobileMenuOpen(false);
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true" className={styles.mobileSheetActionIcon}>
+              <path
+                d="M4 5h12M7.5 10h8.5M7.5 15h8.5M4 5v10"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span className={styles.mobileSheetActionLabel}>{t('viewer.menuItems.structure')}</span>
+            {structureOpen && <span className={styles.displayDot} aria-hidden="true" />}
+          </button>
 
           <button
             type="button"
