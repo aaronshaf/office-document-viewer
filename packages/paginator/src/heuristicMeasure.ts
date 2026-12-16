@@ -713,12 +713,9 @@ function rowHeight(
     if (!isHideMarkEmptyCell(cell)) {
       let prevPara: ParagraphBlock | null = null;
       for (const b of cell.blocks) {
-        let bh =
-          b.kind === 'paragraph' && cell.noWrap === true
-            ? (b.style.spaceBeforePt ?? 0) +
-              layoutParagraph(b, inner, true, ctx, advance).reduce((a, x) => a + x, 0) +
-              (b.style.spaceAfterPt ?? 0)
-            : blockHeight(b, inner, ctx, advance);
+        // ECMA-376 §17.4.29: w:noWrap only hints autofit column sizing and is ignored in fixed
+        // tables; once column widths are resolved (`inner`), overflowing cell text still wraps.
+        let bh = blockHeight(b, inner, ctx, advance);
         if (b.kind === 'paragraph') {
           bh -= adjacentParagraphSpacingReductionPt(prevPara, b, formatOf(ctx));
           prevPara = b;

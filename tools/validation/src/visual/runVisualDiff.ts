@@ -558,74 +558,23 @@ export function parseVisualParityArgv(argv: readonly string[]): VisualParityOpti
 
 const METRIC_FONT_PACKAGES: readonly {
   readonly pkg: string;
-  readonly family: string;
-  readonly weights: readonly (readonly [suffix: string, weight: number, style: 'normal' | 'italic'])[];
+  readonly cssFiles: readonly string[];
 }[] = [
-  {
-    pkg: 'carlito',
-    family: 'Carlito',
-    weights: [
-      ['latin-400-normal', 400, 'normal'],
-      ['latin-400-italic', 400, 'italic'],
-      ['latin-700-normal', 700, 'normal'],
-      ['latin-700-italic', 700, 'italic'],
-    ],
-  },
-  {
-    pkg: 'caladea',
-    family: 'Caladea',
-    weights: [
-      ['latin-400-normal', 400, 'normal'],
-      ['latin-400-italic', 400, 'italic'],
-      ['latin-700-normal', 700, 'normal'],
-      ['latin-700-italic', 700, 'italic'],
-    ],
-  },
-  {
-    pkg: 'tinos',
-    family: 'Tinos',
-    weights: [
-      ['latin-400-normal', 400, 'normal'],
-      ['latin-400-italic', 400, 'italic'],
-      ['latin-700-normal', 700, 'normal'],
-      ['latin-700-italic', 700, 'italic'],
-    ],
-  },
-  {
-    pkg: 'inter',
-    family: 'Inter',
-    weights: [
-      ['latin-400-normal', 400, 'normal'],
-      ['latin-400-italic', 400, 'italic'],
-      ['latin-700-normal', 700, 'normal'],
-      ['latin-700-italic', 700, 'italic'],
-    ],
-  },
-  {
-    pkg: 'eb-garamond',
-    family: 'EB Garamond',
-    weights: [
-      ['latin-400-normal', 400, 'normal'],
-      ['latin-400-italic', 400, 'italic'],
-      ['latin-700-normal', 700, 'normal'],
-      ['latin-700-italic', 700, 'italic'],
-    ],
-  },
-  {
-    pkg: 'stix-two-text',
-    family: 'STIX Two Text',
-    weights: [
-      ['latin-400-normal', 400, 'normal'],
-      ['latin-400-italic', 400, 'italic'],
-      ['latin-700-normal', 700, 'normal'],
-      ['latin-700-italic', 700, 'italic'],
-    ],
-  },
-  {
-    pkg: 'stix-two-math',
-    family: 'STIX Two Math',
-    weights: [['latin-400-normal', 400, 'normal']],
-  },
+  { pkg: 'carlito', cssFiles: ['400.css', '400-italic.css', '700.css', '700-italic.css'] },
+  { pkg: 'caladea', cssFiles: ['400.css', '400-italic.css', '700.css', '700-italic.css'] },
+  { pkg: 'tinos', cssFiles: ['400.css', '400-italic.css', '700.css', '700-italic.css'] },
+  { pkg: 'arimo', cssFiles: ['400.css', '400-italic.css', '700.css', '700-italic.css'] },
+  { pkg: 'cousine', cssFiles: ['400.css', '400-italic.css', '700.css', '700-italic.css'] },
+  { pkg: 'gelasio', cssFiles: ['400.css', '400-italic.css', '700.css', '700-italic.css'] },
+  { pkg: 'inter', cssFiles: ['400.css', '400-italic.css', '700.css', '700-italic.css'] },
+  { pkg: 'eb-garamond', cssFiles: ['400.css', '400-italic.css', '700.css', '700-italic.css'] },
+  { pkg: 'stix-two-text', cssFiles: ['400.css', '400-italic.css', '700.css', '700-italic.css'] },
+  { pkg: 'stix-two-math', cssFiles: ['400.css'] },
+  { pkg: 'crimson-pro', cssFiles: ['400.css', '400-italic.css', '700.css', '700-italic.css'] },
+  { pkg: 'inconsolata', cssFiles: ['400.css', '700.css'] },
+  { pkg: 'fira-sans', cssFiles: ['400.css', '400-italic.css', '700.css', '700-italic.css'] },
+  { pkg: 'libre-baskerville', cssFiles: ['400.css', '400-italic.css', '700.css', '700-italic.css'] },
+  { pkg: 'open-sans', cssFiles: ['400.css', '400-italic.css', '700.css', '700-italic.css'] },
 ];
 
 function viewerFontsourceRoot(): string {
@@ -633,19 +582,22 @@ function viewerFontsourceRoot(): string {
 }
 
 /**
- * Builds `file://` `@font-face` rules for installed viewer `@fontsource` metric twins (fail-soft per file).
+ * Builds `file://` `@font-face` rules (with full `unicode-range` subsets) for installed
+ * viewer `@fontsource` metric twins (fail-soft per file).
  */
 export function buildMetricFontFaceCss(root: string = viewerFontsourceRoot()): string {
   const rules: string[] = [];
-  for (const { pkg, family, weights } of METRIC_FONT_PACKAGES) {
-    for (const [fileStem, weight, style] of weights) {
-      const woff2 = join(root, pkg, 'files', `${pkg}-${fileStem}.woff2`);
-      if (!existsSync(woff2)) continue;
-      const url = pathToFileURL(woff2).href;
-      const escapedFamily = family.replace(/'/g, "\\'");
-      rules.push(
-        `@font-face{font-family:'${escapedFamily}';font-style:${style};font-weight:${weight};font-display:swap;src:url('${url}') format('woff2');}`,
-      );
+  for (const { pkg, cssFiles } of METRIC_FONT_PACKAGES) {
+    const pkgDir = join(root, pkg);
+    for (const cssFile of cssFiles) {
+      const cssPath = join(pkgDir, cssFile);
+      if (!existsSync(cssPath)) continue;
+      const css = readFileSync(cssPath, 'utf8');
+      const rewritten = css.replace(/url\(\.\/(files\/[^)'"]+)\)/g, (_m, rel: string) => {
+        const abs = join(pkgDir, rel);
+        return existsSync(abs) ? `url('${pathToFileURL(abs).href}')` : `url(./${rel})`;
+      });
+      rules.push(rewritten);
     }
   }
   return rules.join('\n');

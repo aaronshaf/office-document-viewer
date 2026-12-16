@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T14:45:45.183Z",
+  "generatedAt": "2026-12-16T15:42:37.055Z",
   "dpi": 110,
   "maxPagesMeasuredPerDoc": 2,
   "referenceTools": {
@@ -17,16 +17,16 @@
     "minSsim": 0.4702
   },
   "facts": {
-    "upstreamCommit": "6bc4cb8287510e4cb7bea27138880c9feb792328",
+    "upstreamCommit": "b7adcfd9021670f9d5bccac2132d99c1a4e8d41b",
     "suitesTotal": 50,
     "vectorsPassed": 579,
     "vectorsTotal": 579,
-    "factSetsTotal": 149,
-    "factsMapped": 2096,
-    "factsTotal": 2096,
+    "factSetsTotal": 151,
+    "factsMapped": 2130,
+    "factsTotal": 2130,
     "unmappedFacts": 0,
     "byStatus": {
-      "implemented": 1409,
+      "implemented": 1443,
       "partial": 650,
       "unimplemented": 37
     },
@@ -808,9 +808,9 @@
       "refPages": 11,
       "pageDelta": -1,
       "pageMatch": false,
-      "meanSsim": 0.6773,
+      "meanSsim": 0.6772,
       "pageSsim": [
-        0.8298,
+        0.8296,
         0.5249
       ],
       "words": 2072

@@ -53,7 +53,7 @@ describe('detectMetricTwinFamilies', () => {
 
   it('returns empty for unknown custom fonts only', () => {
     const doc = flowDoc({
-      fonts: [{ name: 'Fira Sans' }],
+      fonts: [{ name: 'Papyrus' }],
       blocks: [para(text('x', 'Comic Neue'))],
     });
     expect(detectMetricTwinFamilies(doc)).toEqual([]);
@@ -85,10 +85,85 @@ describe('detectMetricTwinFamilies', () => {
   });
 });
 
+describe('detectMetricTwinFamilies — Office + dissertation aliases', () => {
+  const twinFor = (name: string) => detectMetricTwinFamilies(flowDoc({ fonts: [{ name }] }));
+
+  it.each<[string, MetricTwinId]>([
+    ['Calibri Light', 'carlito'],
+    ['Times-Roman', 'tinos'],
+    ['Liberation Serif', 'tinos'],
+    ['Deja Vu Serif', 'tinos'],
+    ['Liberation Sans', 'arimo'],
+    ['Arial Narrow', 'arimo'],
+    ['Deja Vu Sans', 'arimo'],
+    ['Liberation Mono', 'cousine'],
+    ['Consolas', 'inconsolata'],
+    ['Inconsolata', 'inconsolata'],
+    ['Palatino', 'crimson-pro'],
+    ['Palatino Linotype', 'crimson-pro'],
+    ['Book Antiqua', 'crimson-pro'],
+    ['Trebuchet MS', 'fira-sans'],
+    ['Fira Sans', 'fira-sans'],
+    ['Baskerville', 'libre-baskerville'],
+    ['Libre Baskerville', 'libre-baskerville'],
+    ['Computer Modern', 'stix-two-text'],
+    ['CMU Serif', 'stix-two-text'],
+    ['Latin Modern Roman', 'stix-two-text'],
+    ['Century Schoolbook', 'stix-two-text'],
+  ])('maps %s to %s', (name, twin) => {
+    expect(twinFor(name)).toEqual([twin]);
+  });
+
+  it('normalizes quoted CSS stacks from PDF spans', () => {
+    const doc = {
+      kind: 'pdf',
+      format: 'pdf',
+      metadata: {},
+      fonts: [],
+      pages: [
+        { textSpans: [{ fontFamily: "'Deja Vu Serif', serif" }, { fontFamily: '"Consolas", monospace' }] },
+      ],
+    } as unknown as OfficeDocumentIR;
+    expect(detectMetricTwinFamilies(doc)).toEqual(['inconsolata', 'tinos']);
+  });
+
+  it('does not load anything for system-only fonts such as Verdana or Comic Sans MS', () => {
+    expect(twinFor('Verdana')).toEqual([]);
+    expect(twinFor('Comic Sans MS')).toEqual([]);
+  });
+
+  it('loads each new twin lazily, exactly once', async () => {
+    resetMetricFontLoadCacheForTests();
+    const loader = vi.fn(async (_id: MetricTwinId) => undefined);
+    const doc = flowDoc({
+      fonts: [{ name: 'Palatino' }, { name: 'Book Antiqua' }, { name: 'Consolas' }, { name: 'Trebuchet MS' }, { name: 'Baskerville' }],
+    });
+    const loaded = await ensureMetricFontsForDocument(doc, loader);
+    expect(loaded).toEqual(['crimson-pro', 'fira-sans', 'inconsolata', 'libre-baskerville']);
+    expect(loader).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('default metric font loader', () => {
+  it('has a CSS loader for every twin id (full unicode-range css, no latin-only subsets)', async () => {
+    resetMetricFontLoadCacheForTests();
+    const ids: MetricTwinId[] = [
+      'arimo', 'caladea', 'carlito', 'cousine', 'crimson-pro', 'eb-garamond', 'fira-sans', 'gelasio',
+      'inconsolata', 'inter', 'libre-baskerville', 'stix-two-math', 'stix-two-text', 'tinos',
+    ];
+    const fonts = [
+      'Arial', 'Cambria', 'Calibri', 'Courier New', 'Crimson Pro', 'Garamond', 'Fira Sans', 'Georgia',
+      'Consolas', 'Aptos', 'Libre Baskerville', 'Cambria Math', 'STIX Two Text', 'Times New Roman',
+    ].map((name) => ({ name }));
+    const loaded = await ensureMetricFontsForDocument(flowDoc({ fonts }));
+    expect(loaded).toEqual(ids);
+  });
+});
+
 describe('ensureMetricFontsForDocument', () => {
   it('does not call the loader when no mapped fonts are referenced', async () => {
     const loader = vi.fn(async (_id: MetricTwinId) => undefined);
-    const doc = flowDoc({ fonts: [{ name: 'Fira Sans' }] });
+    const doc = flowDoc({ fonts: [{ name: 'Papyrus' }] });
     await ensureMetricFontsForDocument(doc, loader);
     expect(loader).not.toHaveBeenCalled();
   });

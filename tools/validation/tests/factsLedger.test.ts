@@ -66,14 +66,20 @@ const WAVE25_FACT_SETS = [
   'dml-ink-extensions-and-actions.json',
 ] as const;
 
+/** Fact sets added in upstream b7adcfd (PR #101) that are in ODV scope: 34 facts across 2 sets. */
+const WAVE26_FACT_SETS = [
+  'wml-drawing-shapes-groups-canvas.json',
+  'dml-chart-2014-2017-extensions.json',
+] as const;
+
 describe('facts compliance ledger', () => {
   const report = verifyFactsLedger();
 
   it('verifies cleanly against the vendored snapshot', () => {
     expect(report.errors).toEqual([]);
     expect(report.ok).toBe(true);
-    expect(report.totalFactSets).toBe(149);
-    expect(report.totalFacts).toBe(2096);
+    expect(report.totalFactSets).toBe(151);
+    expect(report.totalFacts).toBe(2130);
     expect(report.errors).toHaveLength(0);
     expect(report.unmappedFactIds).toHaveLength(0);
     expect(report.staleFactIds).toHaveLength(0);
@@ -204,6 +210,22 @@ describe('facts compliance ledger', () => {
     expect(count).toBe(70);
   });
 
+  it('maps every fact added in upstream b7adcfd (Wave 26B) with valid implementationStatus and zero unimplemented', () => {
+    const sets = loadVendoredFactSets();
+    let count = 0;
+    for (const set of WAVE26_FACT_SETS) {
+      const ids = sets.get(set) ?? [];
+      expect(ids.length, `${set} is missing from the vendored snapshot`).toBeGreaterThan(0);
+      for (const id of ids) {
+        count++;
+        const entry = resolveFactCoverage(set, id);
+        expect(entry, `${id} (${set}) has no ledger coverage`).toBeDefined();
+        expect(entry?.implementationStatus, `${id} must be implemented or partial`).toMatch(/^(implemented|partial)$/);
+      }
+    }
+    expect(count).toBe(34);
+  });
+
   it('has a default entry for every vendored fact set and no extras', () => {
     expect(Object.keys(FACT_SET_COVERAGE).sort()).toEqual([...loadVendoredFactSets().keys()]);
   });
@@ -256,9 +278,9 @@ describe('facts compliance ledger', () => {
     /** Post-Wave-19B count of facts whose resolved status is `unimplemented`. */
     const CURRENT_UNIMPLEMENTED_CEILING = 37;
 
-    it('computes byStatus across all 2,096 facts using FACT_ID_OVERRIDES with FACT_SET_COVERAGE defaults', () => {
+    it('computes byStatus across all 2,130 facts using FACT_ID_OVERRIDES with FACT_SET_COVERAGE defaults', () => {
       const report = verifyFactsLedger();
-      expect(report.totalFacts).toBe(2096);
+      expect(report.totalFacts).toBe(2130);
       const counts: Record<FactImplementationStatus, number> = { implemented: 0, partial: 0, unimplemented: 0 };
       for (const [set, ids] of loadVendoredFactSets()) {
         for (const id of ids) {
@@ -267,7 +289,7 @@ describe('facts compliance ledger', () => {
         }
       }
       expect(report.byStatus).toEqual(counts);
-      expect(report.byStatus.implemented + report.byStatus.partial + report.byStatus.unimplemented).toBe(2096);
+      expect(report.byStatus.implemented + report.byStatus.partial + report.byStatus.unimplemented).toBe(2130);
     });
 
     it('ratchets unimplemented facts to the post-Wave-19B ceiling', () => {

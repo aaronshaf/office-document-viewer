@@ -1,0 +1,355 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-drawing-shapes-groups-canvas",
+  "facts": [
+    {
+      "id": "wml.drawExt.namespaces",
+      "kind": "namespace",
+      "subject": ["wordprocessingShape", "wordprocessingGroup", "wordprocessingCanvas", "wordprocessingDrawing"],
+      "value": {
+        "namespace_host": "schemas.microsoft.com",
+        "namespaces": {
+          "wps": {
+            "namespace_path": "office/word/2010/wordprocessingShape",
+            "schema_prefix": "wps (WordprocessingShape: wsp)"
+          },
+          "wpg": {
+            "namespace_path": "office/word/2010/wordprocessingGroup",
+            "schema_prefix": "wpg (WordprocessingGroup: wgp)"
+          },
+          "wpc": {
+            "namespace_path": "office/word/2010/wordprocessingCanvas",
+            "schema_prefix": "wpc (WordprocessingCanvas: wpc)"
+          },
+          "wp14": {
+            "namespace_path": "office/word/2010/wordprocessingDrawing",
+            "schema_prefix": "wp14 (WordprocessingDrawing: position offsets, relative sizes, edit identifiers)"
+          }
+        }
+      },
+      "viewer_relevance": "Register these four 2010-vintage Word drawing namespaces under schemas.microsoft.com so that shape, group, canvas, and anchor extensions inside w:drawing payloads dispatch to the right parser.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.13, §2.16, §2.17, §2.18" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawExt.wspElement",
+      "kind": "element-type",
+      "subject": ["wps:wsp", "CT_WordprocessingShape"],
+      "value": {
+        "element": "wsp",
+        "type": "CT_WordprocessingShape",
+        "namespace_prefix": "wps",
+        "allowed_parents": ["wpg:wgp group (CT_WordprocessingGroup, as a child of its choice)", "wpc:wpc canvas (CT_WordprocessingCanvas, as a child of its choice)"],
+        "standalone_use": "may also appear as the direct payload of a graphicData element"
+      },
+      "viewer_relevance": "A wsp is a self-contained drawing shape with its own geometry, fill, and text; render it directly when it is the graphic payload, or as a member of a group or canvas.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.13.1.1, §2.16.3.2, §2.17.3.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawExt.wspContentModel",
+      "kind": "content-model",
+      "subject": ["CT_WordprocessingShape", "cNvPr", "cNvSpPr", "cNvCnPr", "spPr", "style", "txbx", "linkedTxbx", "bodyPr"],
+      "value": {
+        "ordered_children": [
+          "cNvPr (optional, a:CT_NonVisualDrawingProps)",
+          "exactly one of cNvSpPr (a:CT_NonVisualDrawingShapeProps) or cNvCnPr (a:CT_NonVisualConnectorProperties)",
+          "spPr (required, a:CT_ShapeProperties)",
+          "style (optional, a:CT_ShapeStyle)",
+          "extLst (optional, a:CT_OfficeArtExtensionList)",
+          "at most one of txbx (CT_TextboxInfo) or linkedTxbx (CT_LinkedTextboxInformation)",
+          "bodyPr (required, a:CT_TextBodyProperties)"
+        ],
+        "connector_form": "cNvCnPr marks the shape as a connector rather than a plain shape",
+        "cNvPr_presence": "must be omitted when the shape sits directly inside graphicData; must be present otherwise"
+      },
+      "viewer_relevance": "Parse the child sequence in this exact order; a shape missing spPr or bodyPr is malformed, cNvSpPr versus cNvCnPr decides whether the shape is treated as a connector line, and the cNvPr rule tells you whether a missing name block is an error.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.13.3.3" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawExt.wspNormalEastAsianFlow",
+      "kind": "behavior",
+      "subject": ["normalEastAsianFlow", "bodyPr/@vert", "tbV"],
+      "value": {
+        "attribute": "normalEastAsianFlow",
+        "type": "boolean",
+        "default": false,
+        "when_true": "ignore the vert attribute on this shape's bodyPr and lay out text using the top-to-bottom, right-to-left vertical flow value (tbV)"
+      },
+      "viewer_relevance": "When the flag is on, override any vertical text direction declared in bodyPr so East Asian text flows as the flag dictates.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.13.3.3" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawExt.txbxInfo",
+      "kind": "content-model",
+      "subject": ["txbx", "CT_TextboxInfo", "w12:txbxContent", "wne:txbxContent"],
+      "value": {
+        "attribute": "id (unsignedShort, optional, default 0)",
+        "children": [
+          "w12:txbxContent (optional, transitional text container)",
+          "wne:txbxContent (optional, used instead of w12 under strict conformance)",
+          "extLst (optional)"
+        ],
+        "id_scope": "must be unique across the whole document for each txbx instance"
+      },
+      "viewer_relevance": "Carry the text story payload here: read paragraphs from w12 or wne txbxContent, whichever is present, and index the story by its document-wide id.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.13.3.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawExt.linkedTxbxInfo",
+      "kind": "content-model",
+      "subject": ["linkedTxbx", "CT_LinkedTextboxInformation"],
+      "value": {
+        "attributes": {
+          "id": "unsignedShort, required; names the text box story this shape belongs to",
+          "seq": "unsignedShort, required; position of this shape within the story, greater than zero and unique among shapes sharing the same id"
+        },
+        "children": ["extLst (optional)"],
+        "text_source": "carries no text of its own; the story text comes from the first shape's txbx"
+      },
+      "viewer_relevance": "Chain linked shapes in ascending seq order within one story so that overflow text continues from one frame into the next.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.13.3.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawExt.textboxStoryOrdering",
+      "kind": "invariant",
+      "subject": ["txbx", "linkedTxbx", "text box story"],
+      "value": {
+        "first_shape_in_story": "carries txbx and must not carry linkedTxbx",
+        "later_shapes_in_story": "must carry linkedTxbx and must not carry txbx",
+        "exclusivity": "txbx and linkedTxbx are alternatives in one choice; at most one of them appears per shape"
+      },
+      "viewer_relevance": "Locate the story head by the shape that holds txbx, then resolve every linkedTxbx shape to that story; a linked shape with no matching head should be treated as an empty frame instead of a failure.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.13.3.1, §2.13.3.2, §2.13.3.3" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawExt.wgpContentModel",
+      "kind": "content-model",
+      "subject": ["CT_WordprocessingGroup", "wgp", "grpSp", "cNvGrpSpPr", "grpSpPr"],
+      "value": {
+        "ordered_children": [
+          "cNvPr (optional; required outside graphicData, forbidden directly inside it)",
+          "cNvGrpSpPr (required, a:CT_NonVisualGroupDrawingShapeProps)",
+          "grpSpPr (required, a:CT_GroupShapeProperties)",
+          "zero or more of: wps:wsp, grpSp (nested CT_WordprocessingGroup), graphicFrame (CT_GraphicFrame), pic:pic, w14:contentPart",
+          "extLst (optional)"
+        ]
+      },
+      "viewer_relevance": "Compose the group transform from grpSpPr, then render each child in document order; nested grpSp children recurse with the same rules.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.16.1.1, §2.16.3.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawExt.wgpPropertyPrecedence",
+      "kind": "behavior",
+      "subject": ["grpSpPr", "child shape properties"],
+      "value": {
+        "rule": "grpSpPr holds properties shared by every member of the group; when a member sets a property that conflicts with the group value, the member's own property takes precedence"
+      },
+      "viewer_relevance": "Resolve each child's fill, line, and effect values from the child first and fall back to grpSpPr only for unset properties.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.16.3.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawExt.graphicFrameInGroup",
+      "kind": "content-model",
+      "subject": ["graphicFrame", "CT_GraphicFrame", "wpg:CT_GraphicFrame"],
+      "value": {
+        "ordered_children": [
+          "cNvPr (required, a:CT_NonVisualDrawingProps)",
+          "cNvFrPr (required, a:CT_NonVisualGraphicFrameProperties)",
+          "xfrm (required, a:CT_Transform2D)",
+          "a:graphic (required, a:CT_GraphicalObject)",
+          "extLst (optional)"
+        ]
+      },
+      "viewer_relevance": "Treat the frame as a placement wrapper for an embedded graphical object such as a chart or table; its xfrm positions the object inside the parent group or canvas.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.16.3.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawExt.wpcContentModel",
+      "kind": "content-model",
+      "subject": ["CT_WordprocessingCanvas", "wpc", "bg", "whole"],
+      "value": {
+        "ordered_children": [
+          "bg (optional, a:CT_BackgroundFormatting)",
+          "whole (optional, a:CT_WholeE2oFormatting: outline and reflection applied to the entire canvas)",
+          "zero or more of: wps:wsp, pic:pic, w14:contentPart, wpg:wgp, graphicFrame (wpg:CT_GraphicFrame)",
+          "extLst (optional)"
+        ]
+      },
+      "viewer_relevance": "Paint the canvas background first, apply whole-canvas outline and reflection to the composed content, then draw children in document order inside the canvas bounds.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.17.1.1, §2.17.3.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawExt.containmentMatrix",
+      "kind": "invariant",
+      "subject": ["wsp", "wgp", "grpSp", "graphicFrame", "pic:pic", "w14:contentPart"],
+      "value": {
+        "wpc:wpc canvas accepts": ["wps:wsp", "pic:pic", "w14:contentPart", "wpg:wgp", "graphicFrame"],
+        "wpg:wgp group accepts": ["wps:wsp", "grpSp (nested group)", "graphicFrame", "pic:pic", "w14:contentPart"],
+        "wps:wsp shape accepts": "no drawing children; it is a leaf that may hold text through txbx or linkedTxbx",
+        "canvas nesting": "a canvas itself is not listed as a child of a group or shape"
+      },
+      "viewer_relevance": "Build a tree with canvases at the top, groups below them (possibly nested), and leaf shapes, pictures, frames, and content parts at the bottom; reject any other nesting as unsupported instead of guessing.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.16.3.2, §2.17.3.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawExt.wp14PctOffsets",
+      "kind": "element-type",
+      "subject": ["pctPosHOffset", "pctPosVOffset", "positionH", "positionV", "ST_Percentage"],
+      "value": {
+        "pctPosHOffset": {
+          "parent": "positionH",
+          "type": "ST_Percentage",
+          "meaning": "horizontal offset expressed as a percentage"
+        },
+        "pctPosVOffset": {
+          "parent": "positionV",
+          "type": "ST_Percentage",
+          "meaning": "vertical offset expressed as a percentage"
+        }
+      },
+      "viewer_relevance": "When positionH or positionV holds a percentage child, resolve the offset against the relative-to reference frame rather than reading an absolute distance.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.18.1.1, §2.18.1.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawExt.wp14SizeRelContainers",
+      "kind": "content-model",
+      "subject": ["sizeRelH", "sizeRelV", "CT_SizeRelH", "CT_SizeRelV", "anchor", "pctWidth", "pctHeight"],
+      "value": {
+        "placement": "optional children of an anchor; absence of both means the object keeps an absolute size",
+        "CT_SizeRelH": {
+          "child": "pctWidth (required, ST_PositivePercentage)",
+          "attribute": "relativeFrom (required, ST_SizeRelFromH)"
+        },
+        "CT_SizeRelV": {
+          "child": "pctHeight (required, ST_PositivePercentage)",
+          "attribute": "relativeFrom (required, ST_SizeRelFromV)"
+        }
+      },
+      "viewer_relevance": "Compute the frame width from pctWidth of the reference region named by relativeFrom, and the height from pctHeight likewise; fall back to the absolute extent when neither element is present.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.18.1.3, §2.18.1.4, §2.18.3.1, §2.18.3.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawExt.wp14SizeRelFromEnums",
+      "kind": "value-space",
+      "subject": ["ST_SizeRelFromH", "ST_SizeRelFromV"],
+      "value": {
+        "ST_SizeRelFromH": [
+          "margin (current page margins)",
+          "page (page edges)",
+          "leftMargin",
+          "rightMargin",
+          "insideMargin",
+          "outsideMargin"
+        ],
+        "ST_SizeRelFromV": [
+          "margin (current page margins)",
+          "page (page edges)",
+          "topMargin",
+          "bottomMargin",
+          "insideMargin",
+          "outsideMargin"
+        ]
+      },
+      "viewer_relevance": "Map each token to the matching page region; the two enums differ only in their horizontal and vertical margin names, so use the correct one per axis.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.18.4.2, §2.18.4.3" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawExt.wp14EditIdType",
+      "kind": "value-space",
+      "subject": ["ST_EditId", "anchorId", "editId"],
+      "value": {
+        "base": "hexBinary",
+        "length_octets": 4,
+        "lexical_form": "eight hexadecimal digits",
+        "numeric_range": "greater than 0 and less than 0x80000000",
+        "carriers": {
+          "anchorId": "optional attribute identifying the element it is applied to",
+          "editId": "optional attribute on anchor or inline elements"
+        }
+      },
+      "viewer_relevance": "Parse ST_EditId as a 32-bit unsigned value and reject zero or values with the top bit set when deciding whether an identifier is valid; keep anchorId intact when re-serializing.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.18.2.1, §2.18.2.2, §2.18.4.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawExt.wp14EditIdRule",
+      "kind": "behavior",
+      "subject": ["editId", "anchor", "inline", "txbxContent"],
+      "value": {
+        "placement": "optional attribute on anchor or inline elements",
+        "meaning": "marks whether the object was changed relative to another copy of the same document",
+        "exception": "editing only the text inside nested txbxContent does not require a change",
+        "required_action": "when the object is edited in any other way, the application must either change the editId value or remove the attribute"
+      },
+      "viewer_relevance": "Treat editId as a revision marker for merge and comparison logic; an application that edits geometry or placement should rewrite or drop it.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.18.2.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.drawExt.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "dispatch wps, wpg, wpc, and wp14 payloads by the four schemas.microsoft.com namespaces listed in wml.drawExt.namespaces",
+        "for wsp: enforce the cNvPr presence rule and the cNvSpPr/cNvCnPr choice, then the spPr, style, txbx-or-linkedTxbx, bodyPr order",
+        "chain text boxes by story id: head shape holds txbx, subsequent shapes hold linkedTxbx with increasing seq; apply normalEastAsianFlow only as the override described for wsp",
+        "compose wgp children with grpSpPr as the shared base and let each child property override it; recurse into nested grpSp",
+        "in a canvas, paint bg first, apply whole outline and reflection, then draw wsp, pic, contentPart, wgp, and graphicFrame children in order",
+        "resolve anchor sizeRelH/sizeRelV and positionH/positionV percentage offsets against the relativeFrom region; fall back to absolute geometry when absent",
+        "validate editId and anchorId as ST_EditId values in the open interval (0, 0x80000000) and preserve them unless the object was edited"
+      ],
+      "confidence": "inferred",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.13, §2.16, §2.17, §2.18" }
+      ]
+    }
+  ]
+}

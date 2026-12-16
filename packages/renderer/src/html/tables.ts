@@ -199,8 +199,23 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
         if (diagonalBg !== undefined) {
           cellStyle['background-image'] = diagonalBg;
         }
-        if (cell.noWrap === true) {
-          cellStyle['white-space'] = 'nowrap';
+        // ECMA-376 §17.4.29: w:noWrap is ignored in fixed-layout tables and only keeps short
+        // autofit labels on one line without forcing text wider than its column to overflow.
+        if (cell.noWrap === true && table.layout !== 'fixed') {
+          const maxCellLineLen = cell.blocks.reduce((maxLen, blk) => {
+            if (blk.kind !== 'paragraph') return maxLen;
+            let len = 0;
+            for (const ch of blk.children) {
+              if (ch.kind === 'text') len += ch.text.length;
+              else if (ch.kind === 'field') len += ch.fallbackText.length;
+            }
+            return Math.max(maxLen, len);
+          }, 0);
+          const colW = cell.widthPt ?? (table.columnWidthsPt[cellIdx] ?? 0);
+          const fitsColumn = colW <= 0 || maxCellLineLen * 5.2 <= colW * 1.15;
+          if (fitsColumn) {
+            cellStyle['white-space'] = 'nowrap';
+          }
         }
         const cellClasses: string[] = [];
         if (cell.textDirection === 'btLr') {

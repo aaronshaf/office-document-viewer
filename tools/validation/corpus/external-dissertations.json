@@ -1,0 +1,1861 @@
+{
+  "version": 1,
+  "description": "External open-licensed academic dissertations, master's theses, and defense decks for zero-bloat local visual parity & facts-driven development. Files are fetched on demand into gitignored tools/validation/.cache/external-corpus/ and never committed to Git.",
+  "allowedLicenses": [
+    "Apache-2.0",
+    "CC-BY-3.0",
+    "CC-BY-4.0",
+    "CC-BY-SA-3.0",
+    "CC-BY-SA-4.0",
+    "CC0-1.0",
+    "MIT"
+  ],
+  "count": 100,
+  "byFormat": {
+    "docx": 40,
+    "odt": 12,
+    "pdf": 33,
+    "pptx": 10,
+    "odp": 5
+  },
+  "entries": [
+    {
+      "id": "zenodo-21827592-how-to-write-a-dissertation-long-document",
+      "title": "How to write a dissertation: long document management for biomedical and forensic science students",
+      "authors": [
+        "Guinn, Barbara",
+        "Fletcher, Daniel"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/21827592",
+      "downloadUrl": "https://zenodo.org/api/records/21827592/files/How%20to%20write%20a%20dissertation%20a%20guide%20for%20Biomedical%20and%20Forensic%20science%20students%20v5%20060826.docx/content",
+      "fileName": "How to write a dissertation a guide for Biomedical and Forensic science students v5 060826.docx",
+      "bytes": 204180,
+      "md5": "af4c5a147f6e4a6c357b7d65132148e4",
+      "publicationDate": "2026-08-06",
+      "language": "eng",
+      "resourceType": "technicalnote"
+    },
+    {
+      "id": "zenodo-21878359-medical-malpractice-as-a-multifactorial-ph",
+      "title": "Medical Malpractice as a Multifactorial Phenomenon: Bioethics, Professional Responsibility, and Access to Justice",
+      "authors": [
+        "Valverde Farias, Jeannegda Catherine"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/21878359",
+      "downloadUrl": "https://zenodo.org/api/records/21878359/files/Medical%20Malpractice%20as%20a%20Multifactorial%20Phenomenon%20Bioethics,%20Professional%20Responsibility,%20and%20Access%20to%20Justice.docx/content",
+      "fileName": "Medical Malpractice as a Multifactorial Phenomenon Bioethics, Professional Responsibility, and Access to Justice.docx",
+      "bytes": 338070,
+      "md5": "cfea76e2e8580ab9819548ab7bbee7d5",
+      "publicationDate": "2023-08-10",
+      "language": "",
+      "resourceType": "dissertation"
+    },
+    {
+      "id": "zenodo-7715087-selective-availability-problems-in-accessi",
+      "title": "Selective availability: Problems in accessing older dissertation and thesis research",
+      "authors": [
+        "Smith, Andrew J. M"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/7715087",
+      "downloadUrl": "https://zenodo.org/api/records/7715087/files/Selective_Availability_Andrew_Smith_EN.docx/content",
+      "fileName": "Selective_Availability_Andrew_Smith_EN.docx",
+      "bytes": 45573,
+      "md5": "60ea8f3d36cf5ac7ce50eaabc8b1958b",
+      "publicationDate": "2023-01-23",
+      "language": "",
+      "resourceType": "conferencepaper"
+    },
+    {
+      "id": "zenodo-21299013-code-for-modification-of-cpg-content-in-mr",
+      "title": "Code for modification of CpG content in mRNA and structure prediction",
+      "authors": [
+        "Dudek, Svenja"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/21299013",
+      "downloadUrl": "https://zenodo.org/api/records/21299013/files/Supplemtary%20Material%206.3%20Sequences.docx/content",
+      "fileName": "Supplemtary Material 6.3 Sequences.docx",
+      "bytes": 60581,
+      "md5": "4ab47c1ef071e030400d376e49c2ea31",
+      "publicationDate": "2026-07-10",
+      "language": "eng",
+      "resourceType": "software"
+    },
+    {
+      "id": "zenodo-8158615-final-phd-thesis-report",
+      "title": "Final PhD Thesis Report",
+      "authors": [
+        "Noah Brosseau"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8158615",
+      "downloadUrl": "https://zenodo.org/api/records/8158615/files/Template%20PhD%20Final%20Thesis%20Report%20_V2_template.docx/content",
+      "fileName": "Template PhD Final Thesis Report _V2_template.docx",
+      "bytes": 162871,
+      "md5": "c6a3857142e87f8cfb0296e766620b13",
+      "publicationDate": "2023-07-18",
+      "language": "",
+      "resourceType": "other"
+    },
+    {
+      "id": "zenodo-17538602-objects-chapter-2-david-moreira-phd-disser",
+      "title": "Objects Chapter 2 David Moreira PhD Dissertation",
+      "authors": [
+        "Moreira, David"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17538602",
+      "downloadUrl": "https://zenodo.org/api/records/17538602/files/Objects%20Chapter%202%20David%20Moreira%20PhD%20Dissertation.docx/content",
+      "fileName": "Objects Chapter 2 David Moreira PhD Dissertation.docx",
+      "bytes": 95694,
+      "md5": "4078a99da4f0637bca8f6dd9364330b3",
+      "publicationDate": "2025-11-05",
+      "language": "",
+      "resourceType": "other"
+    },
+    {
+      "id": "zenodo-8131114-mace-thesis-final-report",
+      "title": "MACE - Thesis Final report",
+      "authors": [
+        "Mahbod Entezami",
+        "Joaquin M. Prada",
+        "Giovanni Lo Iacono"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8131114",
+      "downloadUrl": "https://zenodo.org/api/records/8131114/files/OHEJP_PhD_Final_report.docx/content",
+      "fileName": "OHEJP_PhD_Final_report.docx",
+      "bytes": 159652,
+      "md5": "4680f9107695c0e70e11409d721651a6",
+      "publicationDate": "2023-07-10",
+      "language": "",
+      "resourceType": "report"
+    },
+    {
+      "id": "zenodo-4781757-dataset-from-my-phd-thesis",
+      "title": "Dataset from my PhD thesis",
+      "authors": [
+        "Bozzi Matteo"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/4781757",
+      "downloadUrl": "https://zenodo.org/api/records/4781757/files/Script%2001%20chapter%203%20An%20Inf%20PL%202017-2018%20Pubblico.docx/content",
+      "fileName": "Script 01 chapter 3 An Inf PL 2017-2018 Pubblico.docx",
+      "bytes": 124960,
+      "md5": "a255151ab9d0cab81b1e9a2c5875e49e",
+      "publicationDate": "2021-05-22",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-14265682-examining-the-claims-about-the-relationshi",
+      "title": "Examining the Claims about the Relationship Between the Holocaust, and the Armenian",
+      "authors": [
+        "KOYLÜ, MURAT"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14265682",
+      "downloadUrl": "https://zenodo.org/api/records/14265682/files/Examining%20the%20Claims%20about%20the%20Relationship%20Between%20the%20Holocaust,%20and%20the%20Armenian%20-%20Son.docx/content",
+      "fileName": "Examining the Claims about the Relationship Between the Holocaust, and the Armenian - Son.docx",
+      "bytes": 266924,
+      "md5": "0a46530d92867115f80f254df42ca2b8",
+      "publicationDate": "2024-12-03",
+      "language": "eng",
+      "resourceType": "article"
+    },
+    {
+      "id": "zenodo-10928559-vdj-pcr",
+      "title": "VDJ-PCR",
+      "authors": [
+        "Zhang, Jingwei"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/10928559",
+      "downloadUrl": "https://zenodo.org/api/records/10928559/files/IgBlast-productive122.docx/content",
+      "fileName": "IgBlast-productive122.docx",
+      "bytes": 794692,
+      "md5": "a398b759ebff9e5e80611cad5f35ddfb",
+      "publicationDate": "2024-04-04",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-18905167-annexes-to-the-phd-thesis-modelling-digita",
+      "title": "Annexes to the PhD thesis \"Modelling Digital Agriculture: a Method and AI-infused Tool for Living Labs\"",
+      "authors": [
+        "Mannari, Chiara"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18905167",
+      "downloadUrl": "https://zenodo.org/api/records/18905167/files/Annex%201%20-%20Understanding%20the%20application%20of%20an%20irrigation%20system_report-by-UNIPI.docx/content",
+      "fileName": "Annex 1 - Understanding the application of an irrigation system_report-by-UNIPI.docx",
+      "bytes": 618591,
+      "md5": "c10d972d3840aec29f7827dd1b29401c",
+      "publicationDate": "2026-03-31",
+      "language": "",
+      "resourceType": "other"
+    },
+    {
+      "id": "zenodo-5975896-of-autodetection-paper-r-code",
+      "title": "OF autodetection paper - R.code",
+      "authors": [
+        "Gemeno, Cesar"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/5975896",
+      "downloadUrl": "https://zenodo.org/api/records/5975896/files/OFM%20R.code.docx/content",
+      "fileName": "OFM R.code.docx",
+      "bytes": 644801,
+      "md5": "c2dc5d27a30708122b400701ec6c3cfb",
+      "publicationDate": "2022-02-04",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-23704181-corpus-for-thesis-political-ideologies-and",
+      "title": "Corpus for Thesis- Political Ideologies and Surveillance Culture in Biosecuritisation During COVID-19",
+      "authors": [
+        "Lyu, Shuohong"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/23704181",
+      "downloadUrl": "https://zenodo.org/api/records/23704181/files/Corpus%20for%20Thesis-%20Political%20Ideologies%20and%20Surveillance%20Culture%20in%20Biosecuritisation%20During%20COVID-19.docx/content",
+      "fileName": "Corpus for Thesis- Political Ideologies and Surveillance Culture in Biosecuritisation During COVID-19.docx",
+      "bytes": 98567,
+      "md5": "d5e8d28be00dbac7dc97ec49c3041632",
+      "publicationDate": "2026-10-27",
+      "language": "eng",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-14105393-data-related-to-catalytic-methodologies-fo",
+      "title": "Data related to Catalytic methodologies for the valorization of C2 hydrocarbons and mechanistic studies",
+      "authors": [
+        "Álvarez-Constantino, Andrés M.",
+        "Fañanás-Mastral, Martín"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14105393",
+      "downloadUrl": "https://zenodo.org/api/records/14105393/files/3.1.1_cartesian_coordinates.docx/content",
+      "fileName": "3.1.1_cartesian_coordinates.docx",
+      "bytes": 238590,
+      "md5": "03b3dda66a962999ec3931bde5f8d84e",
+      "publicationDate": "2024-11-12",
+      "language": "eng",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-7988649-said-mohamud-abdi",
+      "title": "SAID MOHAMUD ABDI",
+      "authors": [
+        "SAID MOHAMUD ABDI"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/7988649",
+      "downloadUrl": "https://zenodo.org/api/records/7988649/files/Said%20Mohamud%20Abdi%20Thesis%20Complete.docx/content",
+      "fileName": "Said Mohamud Abdi Thesis Complete.docx",
+      "bytes": 246131,
+      "md5": "4c4611dca33e856d2cd8d7b854cbc2b2",
+      "publicationDate": "2023-05-31",
+      "language": "eng",
+      "resourceType": "article"
+    },
+    {
+      "id": "zenodo-17349381-polish-literature-on-fencing-1857-2024-dat",
+      "title": "Polish literature on fencing (1857-2024) [Dataset]",
+      "authors": [
+        "Malinowski, Leonard",
+        "Szajna, Gabriel",
+        "Swider, Pawel"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17349381",
+      "downloadUrl": "https://zenodo.org/api/records/17349381/files/03_Polish%20literature%20on%20fencing.docx/content",
+      "fileName": "03_Polish literature on fencing.docx",
+      "bytes": 168128,
+      "md5": "ecad9e2f3849840c2012ccef48203a74",
+      "publicationDate": "2025-10-13",
+      "language": "eng",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-19470662-supplementary-materials-for-species-rich-a",
+      "title": "Supplementary Materials for Species-Rich and Minimally Processed: Towards Healthier and More Sustainable Diets",
+      "authors": [
+        "Berden, Jeroen"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/19470662",
+      "downloadUrl": "https://zenodo.org/api/records/19470662/files/SM_C5.docx/content",
+      "fileName": "SM_C5.docx",
+      "bytes": 1436986,
+      "md5": "f9a68e4a1f203dcc66bcf731284d677d",
+      "publicationDate": "2026-04-08",
+      "language": "eng",
+      "resourceType": "dissertation"
+    },
+    {
+      "id": "zenodo-24586155-a-dissertation-ditheorhetical-trifecta-ant",
+      "title": "A Dissertation Ditheorhetical Trifecta Anthemophotologicum Development Timeline Presentation Of A Researcher Profile Sync Through Fielding Studies Enaction",
+      "authors": [
+        "Warrick, Carolyn"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/24586155",
+      "downloadUrl": "https://zenodo.org/api/records/24586155/files/Combine%2520September%252019,%25202025%20(1).docx/content",
+      "fileName": "Combine%20September%2019,%202025 (1).docx",
+      "bytes": 762865,
+      "md5": "19ab646f9d9857ce65343cc6dd33750d",
+      "publicationDate": "2026-11-27",
+      "language": "eng",
+      "resourceType": "book"
+    },
+    {
+      "id": "zenodo-24444304-post-dissertation-a-clinical-field-study",
+      "title": "Post Dissertation: A Clinical Field Study",
+      "authors": [
+        "Warrick, Carolyn"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/24444304",
+      "downloadUrl": "https://zenodo.org/api/records/24444304/files/POST_DISSERTATION_A_CLINICAL_FIELD_STUDY%C2%A0(1).docx/content",
+      "fileName": "POST_DISSERTATION_A_CLINICAL_FIELD_STUDY (1).docx",
+      "bytes": 74910,
+      "md5": "9f869a893d54aea3782e9b7d06f783f7",
+      "publicationDate": "2026-11-22",
+      "language": "eng",
+      "resourceType": "book"
+    },
+    {
+      "id": "zenodo-5748327-functional-changes-in-fortified-places-str",
+      "title": "Functional changes in fortified places: Strategy and defensive architecture in the Medieval and Early Modern Era",
+      "authors": [
+        "Kirk, Scott",
+        "Sternberg, Evan"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/5748327",
+      "downloadUrl": "https://zenodo.org/api/records/5748327/files/Kirk_ArchAnalysisBib2.0.docx/content",
+      "fileName": "Kirk_ArchAnalysisBib2.0.docx",
+      "bytes": 97708,
+      "md5": "08eb5d3ece1e12dc7b069915f4789c56",
+      "publicationDate": "2021-12-14",
+      "language": "",
+      "resourceType": "other"
+    },
+    {
+      "id": "zenodo-6806109-master-thesis",
+      "title": "Master thesis :",
+      "authors": [
+        "Spinelli Nora"
+      ],
+      "degree": "masters",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/6806109",
+      "downloadUrl": "https://zenodo.org/api/records/6806109/files/Instructions%20ExportWeb.docx/content",
+      "fileName": "Instructions ExportWeb.docx",
+      "bytes": 299831,
+      "md5": "fd27c6ec505736a1093590725319cc4f",
+      "publicationDate": "2022-06-07",
+      "language": "fra",
+      "resourceType": "workflow"
+    },
+    {
+      "id": "zenodo-14881825-internal-controls-and-organizational-perfo",
+      "title": "INTERNAL CONTROLS AND ORGANIZATIONAL PERFORMANCE IN SELECTED NON GOVERMENTAL ORGANIZATIONS IN MOGADISHU, BANADIR SOMALIA",
+      "authors": [
+        "Abdishakur, Iman Jim'ale"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14881825",
+      "downloadUrl": "https://zenodo.org/api/records/14881825/files/Abdishakur%20Iman%20Jimale.docx/content",
+      "fileName": "Abdishakur Iman Jimale.docx",
+      "bytes": 222689,
+      "md5": "1fb3b4c8886ba4cca57d8c95c9d39f0e",
+      "publicationDate": "2025-02-17",
+      "language": "eng",
+      "resourceType": "dissertation"
+    },
+    {
+      "id": "zenodo-14900592-implementation-of-e-procurement-on-organiz",
+      "title": "Implementation of e-procurement on organizational performance in Mogadishu-Somalia",
+      "authors": [
+        "Nimco, Mohamed Hussein"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14900592",
+      "downloadUrl": "https://zenodo.org/api/records/14900592/files/Nimco%20Mohamed%20Hussein.docx/content",
+      "fileName": "Nimco Mohamed Hussein.docx",
+      "bytes": 699828,
+      "md5": "17ea2dbb78d31d907d33e3428d8d5743",
+      "publicationDate": "2025-02-20",
+      "language": "eng",
+      "resourceType": "dissertation"
+    },
+    {
+      "id": "zenodo-13766313-the-proof-of-truth",
+      "title": "The Proof Of Truth",
+      "authors": [
+        "McCormack"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/13766313",
+      "downloadUrl": "https://zenodo.org/api/records/13766313/files/The%20Proof%20Of%20Truth%20(1).docx/content",
+      "fileName": "The Proof Of Truth (1).docx",
+      "bytes": 427203,
+      "md5": "be8ad6274df54668c6c781ae2fa82f39",
+      "publicationDate": "2024-09-16",
+      "language": "",
+      "resourceType": "dissertation"
+    },
+    {
+      "id": "zenodo-17694843-producto-integrador-construcci-n-de-una-fu",
+      "title": "Producto integrador construcción de una fuente secundaria de información",
+      "authors": [
+        "Rubio Tolentino, Marco Antonio"
+      ],
+      "degree": "thesis",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17694843",
+      "downloadUrl": "https://zenodo.org/api/records/17694843/files/Producto%20Integrador%20Construcci%C3%B3n%20de%20una%20fuente%20secundaria%20de%20informaci%C3%B3n.docx/content",
+      "fileName": "Producto Integrador Construcción de una fuente secundaria de información.docx",
+      "bytes": 3256222,
+      "md5": "95e6fd3ce55e895a1760cc326f22c449",
+      "publicationDate": "2025-11-24",
+      "language": "spa",
+      "resourceType": "datapaper"
+    },
+    {
+      "id": "zenodo-20655572-language-and-lock-in-a-critical-discourse",
+      "title": "Language and Lock-in: A Critical Discourse Analysis of CCUS Policy Persistence",
+      "authors": [
+        "Perazich, Milan"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/20655572",
+      "downloadUrl": "https://zenodo.org/api/records/20655572/files/Final%20Project%20Report%20002%20CCUS%20Dissertation.docx/content",
+      "fileName": "Final Project Report 002 CCUS Dissertation.docx",
+      "bytes": 2180084,
+      "md5": "e295effecc0e0cd5e5a62411b8c2c97e",
+      "publicationDate": "2026-06-12",
+      "language": "eng",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-14186392-digitaler-anhang-dissertation-tobias-bier",
+      "title": "Digitaler Anhang Dissertation Tobias Bier",
+      "authors": [
+        "Bier, Tobias"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14186392",
+      "downloadUrl": "https://zenodo.org/api/records/14186392/files/Anhang%2017%20Kodierleitfaden%20zu%20Studie%20I.docx/content",
+      "fileName": "Anhang 17 Kodierleitfaden zu Studie I.docx",
+      "bytes": 101812,
+      "md5": "a091fd794792e546c17640131158de6d",
+      "publicationDate": "2024-11-20",
+      "language": "deu",
+      "resourceType": "other"
+    },
+    {
+      "id": "zenodo-12699034-anhang-und-daten-notstandsspruchpraxis-als",
+      "title": "Anhang und Daten: Notstandsspruchpraxis als Menschenrechtssystemschutz (Mohr Siebeck)",
+      "authors": [
+        "Milas, Max"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/12699034",
+      "downloadUrl": "https://zenodo.org/api/records/12699034/files/Annex%202,%20Daten.docx/content",
+      "fileName": "Annex 2, Daten.docx",
+      "bytes": 3347990,
+      "md5": "168d9a781ab377d4202a7e53ce0fc12e",
+      "publicationDate": "2025-06-10",
+      "language": "deu",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-8026121-this-dissertation-is-submitted-as-partial",
+      "title": "This Dissertation Is Submitted As Partial Fulfillment Of The Requirements For The Award Of The",
+      "authors": [
+        "Abdullahi Mohamed Mursal"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8026121",
+      "downloadUrl": "https://zenodo.org/api/records/8026121/files/Abdullahi%20Mohamed%20Mursal%20THIS%20DISSERTATION%20IS%20SUBMITTED%20AS%20PARTIAL%20FULFILLMENT%20OF%20THE%20REQUIREMENTS%20FOR%20THE%20AWARD%20OF%20THE.docx/content",
+      "fileName": "Abdullahi Mohamed Mursal THIS DISSERTATION IS SUBMITTED AS PARTIAL FULFILLMENT OF THE REQUIREMENTS FOR THE AWARD OF THE.docx",
+      "bytes": 235832,
+      "md5": "718a44eb26d4ee7da5f40889ae52abfd",
+      "publicationDate": "2023-06-12",
+      "language": "eng",
+      "resourceType": "article"
+    },
+    {
+      "id": "zenodo-20614809-dissertation-corpus-configurations-of-tumb",
+      "title": "Dissertation corpus \"Configurations of Tumblr humor\"",
+      "authors": [
+        "Danțuș, Alexandra"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC0-1.0",
+      "sourceUrl": "https://zenodo.org/records/20614809",
+      "downloadUrl": "https://zenodo.org/api/records/20614809/files/CORPUS%20(raw%20data).docx/content",
+      "fileName": "CORPUS (raw data).docx",
+      "bytes": 1187047,
+      "md5": "bf8ea14b7648fd667a4298bd56a91b1c",
+      "publicationDate": "2026-06-09",
+      "language": "",
+      "resourceType": "other"
+    },
+    {
+      "id": "zenodo-17309820-supplemental-figures-for-dissertation-chap",
+      "title": "Supplemental Figures for dissertation chapter 3",
+      "authors": [
+        "Azmi, Iffat"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17309820",
+      "downloadUrl": "https://zenodo.org/api/records/17309820/files/Cacheuta%20SI.docx/content",
+      "fileName": "Cacheuta SI.docx",
+      "bytes": 3261500,
+      "md5": "30b458723a4129e973c0d7ab6503b26c",
+      "publicationDate": "2025-10-10",
+      "language": "",
+      "resourceType": "diagram"
+    },
+    {
+      "id": "zenodo-16789240-walters-dissertation-data-management-and-p",
+      "title": "Walters dissertation data management and protocol",
+      "authors": [
+        "Walters, Magdalene"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/16789240",
+      "downloadUrl": "https://zenodo.org/api/records/16789240/files/Data%20management%20plan.docx/content",
+      "fileName": "Data management plan.docx",
+      "bytes": 82399,
+      "md5": "ccca66fa213b5a502798bf5018c2fb9f",
+      "publicationDate": "2025-08-10",
+      "language": "",
+      "resourceType": "workflow"
+    },
+    {
+      "id": "zenodo-11114039-political-dynamics-that-poland-and-turkey",
+      "title": "Political Dynamics that POLAND and TURKEY Share and Diverge in the context of European Union (EU) Integration",
+      "authors": [
+        "Yılmaz, Cüneyt"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/11114039",
+      "downloadUrl": "https://zenodo.org/api/records/11114039/files/PHD%20THESIS.docx/content",
+      "fileName": "PHD THESIS.docx",
+      "bytes": 372570,
+      "md5": "e496f11423c370b6bc6abf11cfd0a937",
+      "publicationDate": "2024-05-04",
+      "language": "eng",
+      "resourceType": "dissertation"
+    },
+    {
+      "id": "zenodo-8201267-the-new-old-afghanistan-the-legitimacy-of",
+      "title": "The new old Afghanistan: The legitimacy of the Taliban regime and the consequences of den",
+      "authors": [
+        "Kapp"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8201267",
+      "downloadUrl": "https://zenodo.org/api/records/8201267/files/MND%20802%20Dissertation%20edited.docx/content",
+      "fileName": "MND 802 Dissertation edited.docx",
+      "bytes": 324953,
+      "md5": "098ea0258f085ec4c141674ff2ab3487",
+      "publicationDate": "2022-10-31",
+      "language": "eng",
+      "resourceType": "article"
+    },
+    {
+      "id": "zenodo-10183862-lived-experiences-of-educational-administr",
+      "title": "Lived Experiences of Educational Administrators in the Marshall Islands  on Americanization: A Phenomenological Study",
+      "authors": [
+        "Humbert, James"
+      ],
+      "degree": "thesis",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/10183862",
+      "downloadUrl": "https://zenodo.org/api/records/10183862/files/Dissertation%20Humbert.docx/content",
+      "fileName": "Dissertation Humbert.docx",
+      "bytes": 869559,
+      "md5": "1509a8819af93580e6909c08ccb9d54a",
+      "publicationDate": "2023-11-14",
+      "language": "eng",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-8004381-a-critical-analysis-of-the-impact-of-corru",
+      "title": "A Critical Analysis of the Impact of Corruption on the Rule of Law in Somalia",
+      "authors": [
+        "Abdirahman Sharif Adam"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8004381",
+      "downloadUrl": "https://zenodo.org/api/records/8004381/files/Abdirahman%20Sharif%20Adam%20Thesis%20Complete.docx/content",
+      "fileName": "Abdirahman Sharif Adam Thesis Complete.docx",
+      "bytes": 68835,
+      "md5": "b7c7bdb09e61bbc2315b590a9527e1f5",
+      "publicationDate": "2023-06-05",
+      "language": "eng",
+      "resourceType": "article"
+    },
+    {
+      "id": "zenodo-8227467-the-impact-of-principal-leadership-style-o",
+      "title": "THE IMPACT OF PRINCIPAL LEADERSHIP STYLE ON TEACHER\"S JOB PERFORMANCE AT SOME SELECTED PRIVATE SCHOOLS IN GARBAHAARAY- GEDO- SOMALIA.",
+      "authors": [
+        "Mohamed Abdi Abdullahi"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8227467",
+      "downloadUrl": "https://zenodo.org/api/records/8227467/files/Mohamed%20Abdi%20Abdullahi.docx/content",
+      "fileName": "Mohamed Abdi Abdullahi.docx",
+      "bytes": 132963,
+      "md5": "d59e9b850fd3f3fa2a0b45a59b26b517",
+      "publicationDate": "2023-08-09",
+      "language": "eng",
+      "resourceType": "article"
+    },
+    {
+      "id": "zenodo-15020393-prbm-design-and-optimization-of-large-defl",
+      "title": "PRBM Design and optimization of large deflection multiple flexure compliant joint",
+      "authors": [
+        "Pisaneschi, Gregorio"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15020393",
+      "downloadUrl": "https://zenodo.org/api/records/15020393/files/thesis_modeling.docx/content",
+      "fileName": "thesis_modeling.docx",
+      "bytes": 2062907,
+      "md5": "e24d7bab98b3e8f32da0577f8fa3262b",
+      "publicationDate": "2025-03-13",
+      "language": "",
+      "resourceType": "computationalnotebook"
+    },
+    {
+      "id": "zenodo-10572676-tensile-testing-data-for-project-cleaning",
+      "title": "Tensile testing data for project \"Cleaning of church textiles\", RAÄ-2022-0924",
+      "authors": [
+        "Hindborg, Karin",
+        "Hacke, Marei",
+        "Canosa, Elyse"
+      ],
+      "degree": "masters",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/10572676",
+      "downloadUrl": "https://zenodo.org/api/records/10572676/files/Instrumentrapport%20tensile%20testing.docx/content",
+      "fileName": "Instrumentrapport tensile testing.docx",
+      "bytes": 74039,
+      "md5": "6978bd47e4b004a0fe4c2f8d4b37dbba",
+      "publicationDate": "2024-01-26",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-15785404-supplementary-data-for-the-phd-thesis-adva",
+      "title": "Supplementary Data for the PhD thesis \"Advancing Computational Reproducibility: Towards a Standardised Cross-Disciplinary Metadata Framework\"",
+      "authors": [
+        "Aloqalaa, Meznah"
+      ],
+      "degree": "doctoral",
+      "format": "docx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15785404",
+      "downloadUrl": "https://zenodo.org/api/records/15785404/files/6L_Recruitment_Email.docx/content",
+      "fileName": "6L_Recruitment_Email.docx",
+      "bytes": 2270250,
+      "md5": "e30b33eb59143729f4b3fedb3fcbf115",
+      "publicationDate": "2026-08-01",
+      "language": "eng",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-7850012-healing-communities-what-if-we-collectivel",
+      "title": "Healing Communities. What if we collectively had the capacity to overcome any crisis in a matter of days? [thesis abstract preprint]",
+      "authors": [
+        "Balli, Fabio"
+      ],
+      "degree": "thesis",
+      "format": "odt",
+      "license": "CC-BY-SA-4.0",
+      "sourceUrl": "https://zenodo.org/records/7850012",
+      "downloadUrl": "https://zenodo.org/api/records/7850012/files/edit_balli_healing-communities_preprint.odt/content",
+      "fileName": "edit_balli_healing-communities_preprint.odt",
+      "bytes": 22124,
+      "md5": "84bb45bf55a72a6dc6058785b313d891",
+      "publicationDate": "2023-04-18",
+      "language": "eng",
+      "resourceType": "preprint"
+    },
+    {
+      "id": "zenodo-17360550-depricated-c-to-l-a-thesis-that-may-induce",
+      "title": "!Depricated! \"ΔC → to → ΔL\"  A thesis that may induce a paradigm-change",
+      "authors": [
+        "Nima, Molukzadeh"
+      ],
+      "degree": "thesis",
+      "format": "odt",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17360550",
+      "downloadUrl": "https://zenodo.org/api/records/17360550/files/Chaos-Paradigm-Eng.odt/content",
+      "fileName": "Chaos-Paradigm-Eng.odt",
+      "bytes": 36493,
+      "md5": "6f04be353354cc4f5f29ba7a30db8ed5",
+      "publicationDate": "2025-10-15",
+      "language": "",
+      "resourceType": "other"
+    },
+    {
+      "id": "zenodo-14197227-ship-wakes-observed-by-synthetic-aperture",
+      "title": "Ship wakes observed by Synthetic Aperture Radar augmented by manually retraced wake components",
+      "authors": [
+        "Tings, Björn",
+        "Velotto, Domenico"
+      ],
+      "degree": "thesis",
+      "format": "odt",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14197227",
+      "downloadUrl": "https://zenodo.org/api/records/14197227/files/Data_description.odt/content",
+      "fileName": "Data_description.odt",
+      "bytes": 49829,
+      "md5": "ac4e9a19dba138bec24730bceed37ed3",
+      "publicationDate": "2024-11-21",
+      "language": "eng",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-22045086-distributed-ai-a-european-path-to-the-fron",
+      "title": "Distributed AI: A European Path to the Frontier. A Manifesto for a European Network for the Distributed Development of Foundation Models",
+      "authors": [
+        "Lorré, Jean-Pierre"
+      ],
+      "degree": "thesis",
+      "format": "odt",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/22045086",
+      "downloadUrl": "https://zenodo.org/api/records/22045086/files/DistributedAIManifesto_v1.5_EN.odt/content",
+      "fileName": "DistributedAIManifesto_v1.5_EN.odt",
+      "bytes": 70518,
+      "md5": "00d28fc394a264a065ba4b501b6aaff3",
+      "publicationDate": "2026-08-20",
+      "language": "eng",
+      "resourceType": "preprint"
+    },
+    {
+      "id": "zenodo-24071341-convergenze-semantiche-morfologiche-e-simb",
+      "title": "Convergenze Semantiche, Morfologiche e Simboliche nella Cultura Materiale: Dal Motivo Solare Nuragico e Villanoviano-Etrusco alle Fibule a Staffa Sassoni e Longobarde",
+      "authors": [
+        "Usai, Luigi"
+      ],
+      "degree": "thesis",
+      "format": "odt",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/24071341",
+      "downloadUrl": "https://zenodo.org/api/records/24071341/files/Facies%20sarda%20di%20Usai%20in%20Asia.odt/content",
+      "fileName": "Facies sarda di Usai in Asia.odt",
+      "bytes": 158625,
+      "md5": "08e987ac7233bfe192acf4192aac716b",
+      "publicationDate": "2026-11-09",
+      "language": "",
+      "resourceType": "preprint"
+    },
+    {
+      "id": "zenodo-5204470-scholastic-theology-io-islamic-1258-anthol",
+      "title": "Scholastic Theology [IO Islamic 1258] Anthology of Shīʿa theological works",
+      "authors": [
+        "auctores varii"
+      ],
+      "degree": "thesis",
+      "format": "odt",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/5204470",
+      "downloadUrl": "https://zenodo.org/api/records/5204470/files/471%201258.odt/content",
+      "fileName": "471 1258.odt",
+      "bytes": 42653,
+      "md5": "1d826faaa78c00762482974573d07a5f",
+      "publicationDate": "2021-08-15",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-14051058-finland-based-officers-in-russian-imperial",
+      "title": "Finland-based officers in Russian imperial military service 1717-1917 - a catalogue",
+      "authors": [
+        "Harjula, Mirko"
+      ],
+      "degree": "doctoral",
+      "format": "odt",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14051058",
+      "downloadUrl": "https://zenodo.org/api/records/14051058/files/Upseerimatrikkeli.odt/content",
+      "fileName": "Upseerimatrikkeli.odt",
+      "bytes": 1587941,
+      "md5": "de549c77a2df366abf63ddd8dcb9ee37",
+      "publicationDate": "2024-11-07",
+      "language": "",
+      "resourceType": "other"
+    },
+    {
+      "id": "zenodo-20596507-improving-the-research-software-review-pro",
+      "title": "Improving the Research Software Review Process of License Scanner Output - Artifacts",
+      "authors": [
+        "Haß, Lukas"
+      ],
+      "degree": "masters",
+      "format": "odt",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/20596507",
+      "downloadUrl": "https://zenodo.org/api/records/20596507/files/evaluation-tasks-and-questionnaire.odt/content",
+      "fileName": "evaluation-tasks-and-questionnaire.odt",
+      "bytes": 45306,
+      "md5": "74c1e2d597bf8ab261435ba8d6ff32a9",
+      "publicationDate": "2026-07-08",
+      "language": "eng",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-21982070-the-celestial-hourglass-the-governing-circ",
+      "title": "THE CELESTIAL HOURGLASS & THE GOVERNING CIRCLE",
+      "authors": [
+        "Winkle, Graham"
+      ],
+      "degree": "thesis",
+      "format": "odt",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/21982070",
+      "downloadUrl": "https://zenodo.org/api/records/21982070/files/Ness%20of%20Brodgar%20Theory%20%20&%20Philosophy%20Graham%20Winkle%20full%20COSMO.odt/content",
+      "fileName": "Ness of Brodgar Theory  & Philosophy Graham Winkle full COSMO.odt",
+      "bytes": 56581,
+      "md5": "d279b491674832015fdd73a235d717ed",
+      "publicationDate": "2026-08-17",
+      "language": "",
+      "resourceType": "workingpaper"
+    },
+    {
+      "id": "zenodo-19193412-the-vzv-fonction-in-ms-diagnosis",
+      "title": "The VZV Fonction in MS Diagnosis",
+      "authors": [
+        "Caparó, Alejandro Armando"
+      ],
+      "degree": "thesis",
+      "format": "odt",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/19193412",
+      "downloadUrl": "https://zenodo.org/api/records/19193412/files/the%20VZV%20detonator%202026.odt/content",
+      "fileName": "the VZV detonator 2026.odt",
+      "bytes": 50804,
+      "md5": "2af42d997ed06674549b313dd63c9b4f",
+      "publicationDate": "2026-03-23",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-18190048-universal-scale-change-as-a-unifying-scien",
+      "title": "Universal Scale Change as a Unifying Scientific Principle",
+      "authors": [
+        "E Quesinberry, Robert"
+      ],
+      "degree": "thesis",
+      "format": "odt",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18190048",
+      "downloadUrl": "https://zenodo.org/api/records/18190048/files/Univseral%20Scale%20Change%20.odt/content",
+      "fileName": "Univseral Scale Change .odt",
+      "bytes": 25631,
+      "md5": "aeb43f7b8ec9790233f301954017849f",
+      "publicationDate": "2026-01-08",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-17924877-band-7-die-metaphysik-des-willens-die-anom",
+      "title": "Band 7 Die Metaphysik des Willens Die Anomalie als Erkenntniskatalysator Der Fortlaufende Fehler",
+      "authors": [
+        "Reichert, Stefan",
+        "Gemini, Gemini AI"
+      ],
+      "degree": "thesis",
+      "format": "odt",
+      "license": "CC-BY-SA-4.0",
+      "sourceUrl": "https://zenodo.org/records/17924877",
+      "downloadUrl": "https://zenodo.org/api/records/17924877/files/Band%207%20Die%20Metaphysik%20des%20Willens%20Die%20Anomalie%20als%20Erkenntniskatalysator%20Der%20Fortlaufende%20Fehler.odt/content",
+      "fileName": "Band 7 Die Metaphysik des Willens Die Anomalie als Erkenntniskatalysator Der Fortlaufende Fehler.odt",
+      "bytes": 219622,
+      "md5": "d77ca8898b7103e70e36f1810b288232",
+      "publicationDate": "2025-12-13",
+      "language": "deu",
+      "resourceType": "section"
+    },
+    {
+      "id": "zenodo-6730561-machine-learning-for-programming-language",
+      "title": "Machine Learning for Programming Language Processing",
+      "authors": [
+        "Uri Alon"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/6730561",
+      "downloadUrl": "https://zenodo.org/api/records/6730561/files/thesis.pdf/content",
+      "fileName": "thesis.pdf",
+      "bytes": 4389055,
+      "md5": "7a4ccba2e649f4cb9da016a329768c37",
+      "publicationDate": "2021-08-01",
+      "language": "",
+      "resourceType": "dissertation"
+    },
+    {
+      "id": "zenodo-17248206-isolation-and-selection-of-petroleum-degra",
+      "title": "Isolation and Selection of Petroleum-Degrading Local Microorganisms and Biosurfactant Production",
+      "authors": [
+        "Hashemi, SeyedehZahra"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17248206",
+      "downloadUrl": "https://zenodo.org/api/records/17248206/files/Dissertation%20Title.pdf/content",
+      "fileName": "Dissertation Title.pdf",
+      "bytes": 324220,
+      "md5": "d3472fbd464988d26c18bb47fe98f6f6",
+      "publicationDate": "2024-03-11",
+      "language": "",
+      "resourceType": "dissertation"
+    },
+    {
+      "id": "zenodo-17148449-applied-implicit-computational-complexity",
+      "title": "Applied Implicit Computational Complexity",
+      "authors": [
+        "Rusch, Neea"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17148449",
+      "downloadUrl": "https://zenodo.org/api/records/17148449/files/dissertation.pdf/content",
+      "fileName": "dissertation.pdf",
+      "bytes": 4858527,
+      "md5": "037cbe3993eac635b5729ea3f9088d53",
+      "publicationDate": "2025-12-04",
+      "language": "eng",
+      "resourceType": "dissertation"
+    },
+    {
+      "id": "zenodo-12706040-learning-with-and-from-aikido-benchmarking",
+      "title": "Learning With and From Aikido - Benchmarking: open access appendix to the dissertation",
+      "authors": [
+        "De Baets, Greet Angèle"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/12706040",
+      "downloadUrl": "https://zenodo.org/api/records/12706040/files/DeBaets_GA_Aikido_Benchmarking_TopicList_f.pdf/content",
+      "fileName": "DeBaets_GA_Aikido_Benchmarking_TopicList_f.pdf",
+      "bytes": 283286,
+      "md5": "67fc3a7b88136e7ba8ed7a720530f58c",
+      "publicationDate": "2024-07-10",
+      "language": "",
+      "resourceType": "other"
+    },
+    {
+      "id": "zenodo-6311369-florida-state-university-fsu-ischool-story",
+      "title": "Florida State University (FSU) iSchool Storytelling Evening Event",
+      "authors": [
+        "Smith II, P. L."
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/6311369",
+      "downloadUrl": "https://zenodo.org/api/records/6311369/files/20220225_fsu_ischool_stroytelling_event_UF.pdf/content",
+      "fileName": "20220225_fsu_ischool_stroytelling_event_UF.pdf",
+      "bytes": 3437208,
+      "md5": "0e15a8bc75798a5c3802700f969cfde0",
+      "publicationDate": "2022-02-28",
+      "language": "eng",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-3368566-dissertations-and-other-culminating-projec",
+      "title": "Dissertations and other culminating projects: Using LMS course design and assessment for retention, progression, and graduation",
+      "authors": [
+        "Elizabeth K. Crawford"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/3368566",
+      "downloadUrl": "https://zenodo.org/api/records/3368566/files/V3N2_1.pdf/content",
+      "fileName": "V3N2_1.pdf",
+      "bytes": 257164,
+      "md5": "f170e688ebc7bf4b6485b051ade465da",
+      "publicationDate": "2019-08-14",
+      "language": "",
+      "resourceType": "article"
+    },
+    {
+      "id": "zenodo-8288923-optimization-of-information-prozesses-in-t",
+      "title": "Optimization of information  prozesses  in the  educational  system of republik of austria",
+      "authors": [
+        "Dr.Franz Zeilner"
+      ],
+      "degree": "thesis",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8288923",
+      "downloadUrl": "https://zenodo.org/api/records/8288923/files/Dissertation%20Englisch.pdf/content",
+      "fileName": "Dissertation Englisch.pdf",
+      "bytes": 2467781,
+      "md5": "49ad0145747924b62edc18e0d396ae66",
+      "publicationDate": "2023-02-16",
+      "language": "eng",
+      "resourceType": "other"
+    },
+    {
+      "id": "zenodo-16803676-a-review-of-luca-esposito-s-dissertation-a",
+      "title": "A Review of Luca Esposito's Dissertation:  An analysis of renewable energy policies, markets, and resources, through an econometric approach: a comparative study on Italy and Finland",
+      "authors": [
+        "Vivian Kaife Ezeofor"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/16803676",
+      "downloadUrl": "https://zenodo.org/api/records/16803676/files/A%20Review%20of%20Luca%20Esposito%E2%80%99s%20Dissertation-%20An%20analysis%20of%20renewable%20energy%20policies,%20markets,%20and%20resources,%20through%20an%20econometric%20approach-%20a%20comparative%20study%20on%20Italy%20and%20Finland%20.pdf/content",
+      "fileName": "A Review of Luca Esposito’s Dissertation- An analysis of renewable energy policies, markets, and resources, through an econometric approach- a comparative study on Italy and Finland .pdf",
+      "bytes": 228977,
+      "md5": "c3fe3089bfa779c0ec9c7fb1f48d024a",
+      "publicationDate": "2025-08-11",
+      "language": "",
+      "resourceType": "report"
+    },
+    {
+      "id": "zenodo-10144191-odd-incongruent-restricted-disjoint-coveri",
+      "title": "Odd Incongruent Restricted Disjoint Covering Systems",
+      "authors": [
+        "Emanuel, Paul Robert"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/10144191",
+      "downloadUrl": "https://zenodo.org/api/records/10144191/files/a8self.pdf/content",
+      "fileName": "a8self.pdf",
+      "bytes": 206056,
+      "md5": "955fc8154a1184e05cd9d20847bd30eb",
+      "publicationDate": "2012-10-12",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-17643030-from-fragmented-to-unified-a-pipe-organ-da",
+      "title": "From Fragmented to Unified: A Pipe Organ Database Initiative",
+      "authors": [
+        "Ukolov, Dominik"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17643030",
+      "downloadUrl": "https://zenodo.org/api/records/17643030/files/workingpaper_v1_db_17643030.pdf/content",
+      "fileName": "workingpaper_v1_db_17643030.pdf",
+      "bytes": 514916,
+      "md5": "336480ae2b4d8590259ffb662cee2db3",
+      "publicationDate": "2025-11-19",
+      "language": "",
+      "resourceType": "workingpaper"
+    },
+    {
+      "id": "zenodo-10894489-datasets-of-the-doctoral-dissertation-a-ge",
+      "title": "Datasets of the Doctoral Dissertation: \"A Geoarchaeological Approach to the Materiality and Historical Ecology of Earth Mounds: The Colina da Monte Site, Uruguay.\"",
+      "authors": [
+        "López Cabral, Rocío María"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/10894489",
+      "downloadUrl": "https://zenodo.org/api/records/10894489/files/CDM%20project_Lithics%20analyses%20Exc02.pdf/content",
+      "fileName": "CDM project_Lithics analyses Exc02.pdf",
+      "bytes": 1197484,
+      "md5": "11e71a41d1bd1e6712dd699b73ebd82c",
+      "publicationDate": "2024-03-29",
+      "language": "eng",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-19166456-dob-r-parametr-w-syntezy-i-nanoszenia-pow",
+      "title": "Dobór parametrów syntezy i nanoszenia powłok zol - żelowych przeznaczonych do pracy w warunkach złożonych",
+      "authors": [
+        "Szczurek, Jolanta",
+        "Kaleta, Jerzy",
+        "Simka, Wojciech"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/19166456",
+      "downloadUrl": "https://zenodo.org/api/records/19166456/files/J.G%C4%85siorek_Rozprawa%20doktorska%202023.pdf/content",
+      "fileName": "J.Gąsiorek_Rozprawa doktorska 2023.pdf",
+      "bytes": 3618220,
+      "md5": "7c6cfee82e6a7ca944f0d84658c0de37",
+      "publicationDate": "2024-01-26",
+      "language": "",
+      "resourceType": "dissertation"
+    },
+    {
+      "id": "zenodo-19401289-relationship-between-teachers-digital-comp",
+      "title": "Relationship between teachers' digital competencies and the acceptance and use of Artificial Intelligence during initial teacher training",
+      "authors": [
+        "SANTIAGO, ALONSO GARCÍA",
+        "AZNAR DIAZ, INMACULADA",
+        "MARIA PILAR, CACERES RECHE"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/19401289",
+      "downloadUrl": "https://zenodo.org/api/records/19401289/files/01_655401%20(1).pdf/content",
+      "fileName": "01_655401 (1).pdf",
+      "bytes": 1196002,
+      "md5": "368766e4ba04f2406423adae7a286e5b",
+      "publicationDate": "2026-04-03",
+      "language": "",
+      "resourceType": "dissertation"
+    },
+    {
+      "id": "zenodo-23583284-examining-the-interplay-among-ai-dissertat",
+      "title": "Examining the interplay among AI, dissertation writing, and critical thinking skills: A mixed-methods study of doctoral students",
+      "authors": [
+        "Chkarka, Farah",
+        "EL Hosayny, Otmane",
+        "Fatmi, Hicham"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/23583284",
+      "downloadUrl": "https://zenodo.org/api/records/23583284/files/Examining%20the%20Interplay%20among%20AI,%20Dissertation%20Writing,%20and%20Critical%20Thinking%20Skills%20A%20Mixed-Methods%20Study%20of%20Doctoral%20Students.pdf/content",
+      "fileName": "Examining the Interplay among AI, Dissertation Writing, and Critical Thinking Skills A Mixed-Methods Study of Doctoral Students.pdf",
+      "bytes": 498018,
+      "md5": "0fa9f5ebfd768153db20433d86e5eaed",
+      "publicationDate": "2026-10-31",
+      "language": "eng",
+      "resourceType": "article"
+    },
+    {
+      "id": "zenodo-7890925-keskinta-orhan-adalet-ahl-k-ve-nizam-osman",
+      "title": "Keskintaş, Orhan. Adalet, Ahlâk ve Nizam Osmanlı Siyasetnameleri. İstanbul: İletişim Yayınları, 2017. 344 Sayfa. ISBN: 9789750522789",
+      "authors": [
+        "Ahmet KELEŞ"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/7890925",
+      "downloadUrl": "https://zenodo.org/api/records/7890925/files/11%20kele%C5%9F.pdf/content",
+      "fileName": "11 keleş.pdf",
+      "bytes": 617467,
+      "md5": "4c359afe4378da8864155a681e84f52d",
+      "publicationDate": "2023-04-15",
+      "language": "tur",
+      "resourceType": "other"
+    },
+    {
+      "id": "zenodo-21401255-customer-relationship-management-through-g",
+      "title": "Customer Relationship Management through Genetic Data: Dissertation Abstract",
+      "authors": [
+        "Ivanova-Kadiri, Ivelina"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/21401255",
+      "downloadUrl": "https://zenodo.org/api/records/21401255/files/Dissertation_summary_Ivelina_Kadiri.pdf/content",
+      "fileName": "Dissertation_summary_Ivelina_Kadiri.pdf",
+      "bytes": 2457014,
+      "md5": "fb7bc0227808c080968972b28386e068",
+      "publicationDate": "2026",
+      "language": "eng",
+      "resourceType": "dissertation"
+    },
+    {
+      "id": "zenodo-13312322-re-membering-nation-the-presentation-of-af",
+      "title": "Re-Membering Nation: The Presentation of Afghanistan in the Novels of Atiq Rahimi and Khaled Hosseini",
+      "authors": [
+        "Dr. MD Abdul Wahab"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/13312322",
+      "downloadUrl": "https://zenodo.org/api/records/13312322/files/4.IJTELL-1(17-20).pdf/content",
+      "fileName": "4.IJTELL-1(17-20).pdf",
+      "bytes": 543398,
+      "md5": "c12711681d03eab5167b0256e011f24b",
+      "publicationDate": "2024-08-13",
+      "language": "",
+      "resourceType": "article"
+    },
+    {
+      "id": "zenodo-17643051-heritage-data-processor-hdp-a-modular-arch",
+      "title": "Heritage Data Processor (HDP): A Modular Architecture for Processing and Persistently Storing Multimodal Cultural Heritage Data",
+      "authors": [
+        "Ukolov, Dominik"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17643051",
+      "downloadUrl": "https://zenodo.org/api/records/17643051/files/workingpaper_v1_hdp_17643051.pdf/content",
+      "fileName": "workingpaper_v1_hdp_17643051.pdf",
+      "bytes": 983827,
+      "md5": "8fc40ad00cb5b0db1427b65754d712a1",
+      "publicationDate": "2025-11-21",
+      "language": "",
+      "resourceType": "workingpaper"
+    },
+    {
+      "id": "zenodo-15743682-repr-sentations-sociales-et-rapport-l-crit",
+      "title": "REPRÉSENTATIONS SOCIALES ET RAPPORT À L'ÉCRIT : ANALYSE DES MÉMOIRES DE MASTER ET THÈSES DE DOCTORAT",
+      "authors": [
+        "Khendriche, Manel",
+        "Ouahib, Imane"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15743682",
+      "downloadUrl": "https://zenodo.org/api/records/15743682/files/SGC-43-25-139-158-Khendriche-Ouahib.pdf/content",
+      "fileName": "SGC-43-25-139-158-Khendriche-Ouahib.pdf",
+      "bytes": 996673,
+      "md5": "ab3eb476cb8dd7cad338e323449e59aa",
+      "publicationDate": "2025-06-30",
+      "language": "",
+      "resourceType": "article"
+    },
+    {
+      "id": "zenodo-5142284-hans-hermas-berlegungen-zur-bildhaftigkeit",
+      "title": "Hans Hermas Überlegungen zur Bildhaftigkeit des Films im Vergleich mit anderen Darstellungsformen -- Vorstellung einer Arbeit aus den Forschungen zum Film am Wiener Institut für Psychologie in den 1930er Jahren",
+      "authors": [
+        "Maria Czwik"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/5142284",
+      "downloadUrl": "https://zenodo.org/api/records/5142284/files/311-McElvenny&Ploder-2021-3.pdf/content",
+      "fileName": "311-McElvenny&Ploder-2021-3.pdf",
+      "bytes": 5307881,
+      "md5": "7f93d39dffa98420bcaf34debfe019b7",
+      "publicationDate": "2021-07-28",
+      "language": "eng",
+      "resourceType": "section"
+    },
+    {
+      "id": "zenodo-23995388-from-digital-consumption-to-pedagogical-cr",
+      "title": "FROM DIGITAL CONSUMPTION TO PEDAGOGICAL CREATION: TRANSFORMING PRE-SERVICE PRIMARY TEACHERS INTO DESIGNERS OF CREATIVE LEARNING EXPERIENCES",
+      "authors": [
+        "Mavlonova Gulchehra G."
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/23995388",
+      "downloadUrl": "https://zenodo.org/api/records/23995388/files/5%20(26).pdf/content",
+      "fileName": "5 (26).pdf",
+      "bytes": 334240,
+      "md5": "ff7ef26cbdf3b2ad2a537f860208e7e1",
+      "publicationDate": "2026-11-06",
+      "language": "",
+      "resourceType": "conferencepaper"
+    },
+    {
+      "id": "zenodo-10651714-what-is-difference-of-acknowledged-entitie",
+      "title": "What is Difference of Acknowledged Entities in Different Disciplines? — A Case Study of Doctoral Dissertations in Chinese Humanities and Social Sciences Discipline",
+      "authors": [
+        "He, Jiaxin",
+        "Zhang, Shijin",
+        "Zheng, Jiayu"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/10651714",
+      "downloadUrl": "https://zenodo.org/api/records/10651714/files/ISSI-2023-Proceedings-v3-39-40.pdf/content",
+      "fileName": "ISSI-2023-Proceedings-v3-39-40.pdf",
+      "bytes": 832069,
+      "md5": "c6c414662de3a758871a49fe42f790ef",
+      "publicationDate": "2023-07-05",
+      "language": "eng",
+      "resourceType": "conferencepaper"
+    },
+    {
+      "id": "zenodo-6801613-highly-qualified-scientific-personnel-in-r",
+      "title": "Highly qualified scientific personnel in renewable energy in 2000-2021: postgraduate studies, dissertation councils, scientific supervisors",
+      "authors": [
+        "Vitaly Butuzov",
+        "Dmitry Budnikov"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/6801613",
+      "downloadUrl": "https://zenodo.org/api/records/6801613/files/%D0%91%D1%83%D1%82%D1%83%D0%B7%D0%BE%D0%B2_%D0%BD%D0%B0%D1%83%D1%87_%D1%88%D0%BA%D0%BE%D0%BB%D0%B0_20220624.pdf/content",
+      "fileName": "Бутузов_науч_школа_20220624.pdf",
+      "bytes": 385779,
+      "md5": "f795153133354b9d3e7e184cf6150681",
+      "publicationDate": "2022-07-06",
+      "language": "rus",
+      "resourceType": "article"
+    },
+    {
+      "id": "zenodo-17512348-ausgelagerter-anhang-zur-dissertationsschr",
+      "title": "Ausgelagerter Anhang zur Dissertationsschrift (Kirche auf Zeit?) von Maximilian Lintz-Piechowiak",
+      "authors": [
+        "Lintz-Piechowiak, Maximilian"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17512348",
+      "downloadUrl": "https://zenodo.org/api/records/17512348/files/2025-11-03%20Ausgelagerter%20Anhang%20Lintz%20Dissertation%20Kirche%20auf%20Zeit.pdf/content",
+      "fileName": "2025-11-03 Ausgelagerter Anhang Lintz Dissertation Kirche auf Zeit.pdf",
+      "bytes": 1095397,
+      "md5": "e353f18d9750fa94f234a1bf6c001743",
+      "publicationDate": "2025",
+      "language": "",
+      "resourceType": "datapaper"
+    },
+    {
+      "id": "zenodo-4707297-jorge-semedo-de-matos-roteiros-e-rotas-por",
+      "title": "Jorge Semedo de Matos \"Roteiros e rotas portuguesas no Oriente nos séculos XVI e XVII\" (RUTTER Book Review No. 11)",
+      "authors": [
+        "Luana Giurgevich"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/4707297",
+      "downloadUrl": "https://zenodo.org/api/records/4707297/files/giurgevich_review_semedo_de_matos.pdf/content",
+      "fileName": "giurgevich_review_semedo_de_matos.pdf",
+      "bytes": 252639,
+      "md5": "09babf369779d9ad17d8c19d60451d06",
+      "publicationDate": "2020-10-17",
+      "language": "eng",
+      "resourceType": "other"
+    },
+    {
+      "id": "zenodo-20541908-overview-of-lithuania-s-strategic-planning",
+      "title": "Overview of Lithuania's Strategic Planning System",
+      "authors": [
+        "Antanaite, Inga"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/20541908",
+      "downloadUrl": "https://zenodo.org/api/records/20541908/files/Overview%20of%20Lithuania's%20Strategic%20Planning%20System.pdf/content",
+      "fileName": "Overview of Lithuania's Strategic Planning System.pdf",
+      "bytes": 306070,
+      "md5": "29b431277b678a7f84143ff23cf9cc86",
+      "publicationDate": "2026-06-04",
+      "language": "eng",
+      "resourceType": "datapaper"
+    },
+    {
+      "id": "zenodo-3825734-metasynthesis-issues-to-consider-for-onlin",
+      "title": "Metasynthesis: Issues To Consider For Online Doctoral Dissertations",
+      "authors": [
+        "Marston, Daniel",
+        "Gopaul, Margaret"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/3825734",
+      "downloadUrl": "https://zenodo.org/api/records/3825734/files/metasynth%20FINAL.pdf/content",
+      "fileName": "metasynth FINAL.pdf",
+      "bytes": 428187,
+      "md5": "b94c5296d7a4d7208f6628884402cb5d",
+      "publicationDate": "2020-05-12",
+      "language": "",
+      "resourceType": "report"
+    },
+    {
+      "id": "zenodo-14787354-signaling-of-oligogalacturonides-in-immuni",
+      "title": "Signaling of oligogalacturonides in immunity against microbes and insects. Doctoral dissertation.",
+      "authors": [
+        "Gravino, Matteo"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14787354",
+      "downloadUrl": "https://zenodo.org/api/records/14787354/files/Gravino%20M.%202018.%20Signaling%20of%20oligogalacturonides%20in%20immunity%20against%20microbes%20and%20insects.%20Doctoral%20dissertation.pdf/content",
+      "fileName": "Gravino M. 2018. Signaling of oligogalacturonides in immunity against microbes and insects. Doctoral dissertation.pdf",
+      "bytes": 4825390,
+      "md5": "8921d0314596d062907593bbc0d7b46d",
+      "publicationDate": "2018-02-23",
+      "language": "",
+      "resourceType": "dissertation"
+    },
+    {
+      "id": "zenodo-7084685-the-analysis-of-the-contribution-of-disser",
+      "title": "The analysis of the contribution of dissertations openness in the advancement of Open Science in Serbia",
+      "authors": [
+        "Kosavnović, Biljana",
+        "Otašević, Vladimir"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/7084685",
+      "downloadUrl": "https://zenodo.org/api/records/7084685/files/ETD_2022_paper_8.pdf/content",
+      "fileName": "ETD_2022_paper_8.pdf",
+      "bytes": 439499,
+      "md5": "0fc20f04ee60eb3fd490b562a0b4b864",
+      "publicationDate": "2022-09-01",
+      "language": "eng",
+      "resourceType": "conferencepaper"
+    },
+    {
+      "id": "zenodo-19400706-pedagogical-leadership-and-educational-qua",
+      "title": "Pedagogical leadership and educational quality: A case study in higher education",
+      "authors": [
+        "JOSE MANUEL, PALOMINO FERNÁNDEZ",
+        "MARIA PILAR, CACERES RECHE",
+        "AZNAR DIAZ, INMACULADA"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/19400706",
+      "downloadUrl": "https://zenodo.org/api/records/19400706/files/jlacruz,+EDUCAR_61_1_1836.pdf/content",
+      "fileName": "jlacruz,+EDUCAR_61_1_1836.pdf",
+      "bytes": 203078,
+      "md5": "df16b9398a35267cabe5013bb39af863",
+      "publicationDate": "2026-04-03",
+      "language": "",
+      "resourceType": "dissertation"
+    },
+    {
+      "id": "zenodo-7858960-online-doctoral-students-perception-of-aut",
+      "title": "Online Doctoral Students' Perception of Autonomy Support to Progress in Dissertation",
+      "authors": [
+        "Crissie M. Jameson",
+        "Kelly M. Torres",
+        "Joel B. Goodin"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/7858960",
+      "downloadUrl": "https://zenodo.org/api/records/7858960/files/Jameson%20article%20IJOGE%20spring%202023%20vol%206_cj%204%2019%2023.pdf/content",
+      "fileName": "Jameson article IJOGE spring 2023 vol 6_cj 4 19 23.pdf",
+      "bytes": 418118,
+      "md5": "0da85393ffa022a09507008df912ad2a",
+      "publicationDate": "2023-04-24",
+      "language": "eng",
+      "resourceType": "article"
+    },
+    {
+      "id": "zenodo-21846416-from-topic-to-defense-the-postgraduate-dis",
+      "title": "From Topic to Defense: The Postgraduate Dissertation Survival Guide",
+      "authors": [
+        "Damoah, Benjamin",
+        "Adu, Olusola Emmanuel",
+        "Keengwe, Sagini Jared"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/21846416",
+      "downloadUrl": "https://zenodo.org/api/records/21846416/files/From%20Topic%20to%20Defense%20Zenodo.pdf/content",
+      "fileName": "From Topic to Defense Zenodo.pdf",
+      "bytes": 5453654,
+      "md5": "d39af55d62edd6c9e0d89eb68688b38c",
+      "publicationDate": "2026-08-08",
+      "language": "eng",
+      "resourceType": "book"
+    },
+    {
+      "id": "zenodo-22688296-does-education-shape-the-emotionally-intel",
+      "title": "Does Education Shape the Emotionally Intelligent Technology Leader? Educational Attainment, Emotional Intelligence, and Leadership Styles Among IT Professionals",
+      "authors": [
+        "Eniola O. Olagundoye"
+      ],
+      "degree": "doctoral",
+      "format": "pdf",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/22688296",
+      "downloadUrl": "https://zenodo.org/api/records/22688296/files/2gjefr.pdf/content",
+      "fileName": "2gjefr.pdf",
+      "bytes": 767903,
+      "md5": "d159158aa2c9e95059bb2c2bbcedc93b",
+      "publicationDate": "2026-09-10",
+      "language": "eng",
+      "resourceType": "article"
+    },
+    {
+      "id": "zenodo-4771105-an-examination-of-demographic-differences",
+      "title": "An examination of demographic differences in obtaining investment and financial planning information",
+      "authors": [
+        "Paul L Bechly"
+      ],
+      "degree": "thesis",
+      "format": "pptx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/4771105",
+      "downloadUrl": "https://zenodo.org/api/records/4771105/files/DBA%20dissertation%20defense%20presentation%20.pptx/content",
+      "fileName": "DBA dissertation defense presentation .pptx",
+      "bytes": 192772,
+      "md5": "a8b28f25e064089f228feb877087bc4b",
+      "publicationDate": "2018-02-26",
+      "language": "eng",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-14450783-depositing-and-disseminating-your-phd-diss",
+      "title": "Depositing and disseminating your PhD dissertation in the context of open science",
+      "authors": [
+        "Morival, Jennifer",
+        "SCD - Université de Lille"
+      ],
+      "degree": "doctoral",
+      "format": "pptx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14450783",
+      "downloadUrl": "https://zenodo.org/api/records/14450783/files/Diffuser_Circuit-ENG-20232024.pptx/content",
+      "fileName": "Diffuser_Circuit-ENG-20232024.pptx",
+      "bytes": 8686096,
+      "md5": "a76ea0abc07c155a0c84790d6f65760e",
+      "publicationDate": "2024-12-13",
+      "language": "eng",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-801882-tracking-the-elusive-phd-thesis",
+      "title": "Tracking the Elusive PhD Thesis",
+      "authors": [
+        "Kamisato, Peggi",
+        "Zhang, Xiaoyu"
+      ],
+      "degree": "doctoral",
+      "format": "pptx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/801882",
+      "downloadUrl": "https://zenodo.org/api/records/801882/files/TEPT2LISA.pptx/content",
+      "fileName": "TEPT2LISA.pptx",
+      "bytes": 1053952,
+      "md5": "bce9b3ca6f746a0146a56db7f4eda8e0",
+      "publicationDate": "2017-06-02",
+      "language": "",
+      "resourceType": "poster"
+    },
+    {
+      "id": "zenodo-7573236-circuit-des-th-ses-sorbonne-universit",
+      "title": "Circuit des thèses à Sorbonne Université",
+      "authors": [
+        "Emmanuel Descubes"
+      ],
+      "degree": "doctoral",
+      "format": "pptx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/7573236",
+      "downloadUrl": "https://zenodo.org/api/records/7573236/files/Circuit%20des%20theses%20SU.pptx/content",
+      "fileName": "Circuit des theses SU.pptx",
+      "bytes": 569863,
+      "md5": "c65edcbc3dc50bf829535c9a23e2c60b",
+      "publicationDate": "2023-01-26",
+      "language": "fra",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-4648050-stacking-sequences-optimization-of-laminat",
+      "title": "Stacking Sequences Optimization of Laminated Composites for Maximum Buckling Strength by Stochastic Search Methods",
+      "authors": [
+        "Gokay Adabasi"
+      ],
+      "degree": "masters",
+      "format": "pptx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/4648050",
+      "downloadUrl": "https://zenodo.org/api/records/4648050/files/DefenseofMaster%20Thesis_Gokay%20Adabasi.pptx/content",
+      "fileName": "DefenseofMaster Thesis_Gokay Adabasi.pptx",
+      "bytes": 1552869,
+      "md5": "608c75059bc6ea303f0ef2d3ba2401fc",
+      "publicationDate": "2021-01-01",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-8017480-track-infrastructure-and-train-lines",
+      "title": "Track infrastructure and Train lines",
+      "authors": [
+        "wiebke lenze"
+      ],
+      "degree": "masters",
+      "format": "pptx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8017480",
+      "downloadUrl": "https://zenodo.org/api/records/8017480/files/Infrastructure_20220727_wl.pptx/content",
+      "fileName": "Infrastructure_20220727_wl.pptx",
+      "bytes": 900446,
+      "md5": "41dd2556f1ee51f8279c71e92fb2e53b",
+      "publicationDate": "2023-06-08",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-3251763-developing-a-machine-actionable-process-mo",
+      "title": "Developing a machine-actionable process model for ethical approval workflows",
+      "authors": [
+        "Schwaiger, Verena"
+      ],
+      "degree": "masters",
+      "format": "pptx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/3251763",
+      "downloadUrl": "https://zenodo.org/api/records/3251763/files/thesispresentation_schwaiger.pptx/content",
+      "fileName": "thesispresentation_schwaiger.pptx",
+      "bytes": 2071384,
+      "md5": "ee1fb1f5c2d288d96873cb4a8b71c3fb",
+      "publicationDate": "2019-06-21",
+      "language": "eng",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-7089856-understanding-metadata-item-records-for-el",
+      "title": "Understanding metadata item records for electronic theses and dissertations in institutional repositories",
+      "authors": [
+        "Sangeeta Narang",
+        "Manoj Kumar K"
+      ],
+      "degree": "doctoral",
+      "format": "pptx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/7089856",
+      "downloadUrl": "https://zenodo.org/api/records/7089856/files/Paper-Sangeeta-Manoj-ETD%202022-8th%20Sept%202022.pptx/content",
+      "fileName": "Paper-Sangeeta-Manoj-ETD 2022-8th Sept 2022.pptx",
+      "bytes": 7748026,
+      "md5": "a19de6a604c17d2b96a8478481adbc96",
+      "publicationDate": "2022-09-18",
+      "language": "eng",
+      "resourceType": "conferencepaper"
+    },
+    {
+      "id": "zenodo-17611421-phd-thesis-7-awarded-under-guidance-of-dr",
+      "title": "Phd thesis (7) awarded under guidance of Dr.Raju at Bahirdar University, Ethiopia",
+      "authors": [
+        "Dr. U.JAYA PRAKASH RAJU"
+      ],
+      "degree": "doctoral",
+      "format": "pptx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17611421",
+      "downloadUrl": "https://zenodo.org/api/records/17611421/files/3.%20Dr.Chalachew_defense%20PPT.pptx/content",
+      "fileName": "3. Dr.Chalachew_defense PPT.pptx",
+      "bytes": 9930249,
+      "md5": "5997d39d87c0123d0878a3e15db996e2",
+      "publicationDate": "2025-11-14",
+      "language": "",
+      "resourceType": "dissertation"
+    },
+    {
+      "id": "zenodo-4956734-influence-of-mobile-genetic-elements-on-th",
+      "title": "Influence of mobile genetic elements on the dissemination of important resistance determinants in commensale Escherichia coli",
+      "authors": [
+        "Juraschek, Katharina",
+        "Malorny, Burkhard",
+        "Meemken, Diana"
+      ],
+      "degree": "doctoral",
+      "format": "pptx",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/4956734",
+      "downloadUrl": "https://zenodo.org/api/records/4956734/files/OHEJP%20Presentation%204-3.pptx/content",
+      "fileName": "OHEJP Presentation 4-3.pptx",
+      "bytes": 3280533,
+      "md5": "648d062c00861e5444acb48a45f1997e",
+      "publicationDate": "2019-06-20",
+      "language": "eng",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-14708971-research-data-management-in-the-context-of",
+      "title": "Research data management in the context of open science",
+      "authors": [
+        "Mietchen, Daniel"
+      ],
+      "degree": "thesis",
+      "format": "odp",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14708971",
+      "downloadUrl": "https://zenodo.org/api/records/14708971/files/Mietchen%202025-01-21%20Research%20data%20management%20in%20the%20context%20of%20open%20science.pptx.odp/content",
+      "fileName": "Mietchen 2025-01-21 Research data management in the context of open science.pptx.odp",
+      "bytes": 2584714,
+      "md5": "b02da031c04ace8f6014e8eec8107935",
+      "publicationDate": "2025-01-21",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-18878611-the-scholarly-book-and-the-digital-commons",
+      "title": "The Scholarly Book and the Digital Commons",
+      "authors": [
+        "Soni, Siddharth"
+      ],
+      "degree": "thesis",
+      "format": "odp",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18878611",
+      "downloadUrl": "https://zenodo.org/api/records/18878611/files/Closing%20keynote_%20The%20Scholarly%20Book%20and%20the%20Digital%20Commons.odp/content",
+      "fileName": "Closing keynote_ The Scholarly Book and the Digital Commons.odp",
+      "bytes": 1770224,
+      "md5": "449238a43dd04add39f535a766f3a4b6",
+      "publicationDate": "2026-03-03",
+      "language": "eng",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-8335925-of-hopes-villains-and-trojan-horses-open-a",
+      "title": "Of hopes, villains, and Trojan horses: Open Access academic publishing and its battlefields (Public defence of the doctoral thesis)",
+      "authors": [
+        "Šimukovič, Elena"
+      ],
+      "degree": "doctoral",
+      "format": "odp",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8335925",
+      "downloadUrl": "https://zenodo.org/api/records/8335925/files/Simukovic-Elena_20230908_PhD-defence-OA-battlefields.odp/content",
+      "fileName": "Simukovic-Elena_20230908_PhD-defence-OA-battlefields.odp",
+      "bytes": 2124406,
+      "md5": "8541c415bbe1d277f25789f9e66c2247",
+      "publicationDate": "2023-09-08",
+      "language": "eng",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-2559998-fair-ethics-making-ethical-review-processe",
+      "title": "FAIR Ethics: Making Ethical Review Processes more Machine Actionable",
+      "authors": [
+        "Daniel Mietchen",
+        "Verena Schwaiger",
+        "Oya Beyan"
+      ],
+      "degree": "thesis",
+      "format": "odp",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/2559998",
+      "downloadUrl": "https://zenodo.org/api/records/2559998/files/FAIR%20Ethics%20-%20Making%20Ethical%20Review%20Processes%20more%20Machine%20Actionable.odp/content",
+      "fileName": "FAIR Ethics - Making Ethical Review Processes more Machine Actionable.odp",
+      "bytes": 1062043,
+      "md5": "c1599f24365c1bdddbbf25da6c542662",
+      "publicationDate": "2019-02-08",
+      "language": "eng",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-18878555-archiving-and-preserving-phd-theses-implic",
+      "title": "Archiving and preserving PhD theses: Implications for open access",
+      "authors": [
+        "Fry, Jenny",
+        "Bains, Simon",
+        "Stockdale, Zoe"
+      ],
+      "degree": "doctoral",
+      "format": "odp",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18878555",
+      "downloadUrl": "https://zenodo.org/api/records/18878555/files/Archiving%20and%20preserving%20PhD%20theses%20-%20Implications%20for%20open%20access.odp/content",
+      "fileName": "Archiving and preserving PhD theses - Implications for open access.odp",
+      "bytes": 6002220,
+      "md5": "42de49ccbe9a246391aa4968ce3db6b2",
+      "publicationDate": "2026-03-03",
+      "language": "",
+      "resourceType": "presentation"
+    }
+  ]
+}

@@ -762,6 +762,23 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'Wave 25B implements MS-ODRAWXML msink:context hierarchy parsing (23 known node types + GUID, type-gated attrs, Himetric units, source/dest links, 11 semantic types), iact:actions replay schema/sorting/validation, ink2016 extended brush properties (10 inkEffects + anchorX/Y + scaleFactor), and PPTX mc:AlternateContent mc:Fallback p:pic snapshot rendering.',
   },
+  // --- Wave 26B (office-format-facts PR #101 @ b7adcfd) ---
+  'wml-drawing-shapes-groups-canvas.json': {
+    ownerFiles: [`${DOCX}/drawingCanvas.ts`, `${DOCX}/drawing.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave26b-wml-drawing-chart16-ext.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'Wave 26B implements MS-ODRAWXML §2.13 wps:wsp, §2.16 wpg:wgp, §2.17 wpc:wpc drawing canvas SVG flattening, linked text-box chains, and §2.18 wp14 percentage offsets, relative sizing (sizeRelH/sizeRelV), and ST_EditId.',
+  },
+  'dml-chart-2014-2017-extensions.json': {
+    ownerFiles: [`${DOCX}/chartExtensions.ts`, `${DOCX}/chart.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave26b-wml-drawing-chart16-ext.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'Wave 26B implements MS-ODRAWXML §2.22 c16 categoryFilterExceptions/uniqueId/datalist/pivotOptions16, §2.23 c16ac multiLvlStrLit fallback labels, §2.44 c16r2 formatCode2, and §2.33 c16r3 dataDisplayOptions16/dispNaAsBlank.',
+  },
 };
 
 // ---------------------------------------------------------------------------

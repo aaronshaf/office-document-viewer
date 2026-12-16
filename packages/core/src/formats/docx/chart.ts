@@ -3,6 +3,12 @@ import { NS } from '../../xml/namespaces.js';
 import { childElements, findDescendant, getAttr, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
 import type { Theme } from '../ooxml/theme.js';
 import { parseSolidFill } from '../pptx/shapes.js';
+import {
+  indexForUniqueId,
+  isChartNaError,
+  multiLvlStrLitInnermostLevel,
+  parseChart16Extensions,
+} from './chartExtensions.js';
 import { formatChartCategoryValue } from './chartNumberFormat.js';
 import { isChartExXml, parseChartExPartDetailed } from './chartEx.js';
 
@@ -102,7 +108,12 @@ function cacheOf(holder: XmlElement | undefined): XmlElement | undefined {
   if (numLit !== undefined) return numLit;
   const multi = cChild(holder, 'multiLvlStrRef');
   // Multi-level categories: the first `c:lvl` is the innermost (leaf) level.
-  return multi === undefined ? undefined : cChild(cChild(multi, 'multiLvlStrCache'), 'lvl');
+  if (multi !== undefined) {
+    const cache = cChild(cChild(multi, 'multiLvlStrCache'), 'lvl');
+    if (cache !== undefined) return cache;
+    return multiLvlStrLitInnermostLevel(parseChart16Extensions(holder).multiLvlStrLit);
+  }
+  return multiLvlStrLitInnermostLevel(parseChart16Extensions(holder).multiLvlStrLit);
 }
 
 function readStrings(holder: XmlElement | undefined): string[] {
@@ -115,6 +126,8 @@ function cacheFormatCode(holder: XmlElement | undefined): string | undefined {
   const cache = cChild(cChild(holder, 'numRef'), 'numCache') ?? cChild(holder, 'numLit');
   const code = cache === undefined ? undefined : cChild(cache, 'formatCode');
   const text = code === undefined ? undefined : textContent(code).trim();
+  const ext = parseChart16Extensions(holder).formatCode2 ?? (cache === undefined ? undefined : parseChart16Extensions(cache).formatCode2);
+  if (ext !== undefined && ext !== '') return ext;
   return text === undefined || text === '' ? undefined : text;
 }
 
@@ -184,7 +197,7 @@ function cIdx(el: XmlElement): number | undefined {
 }
 
 /** Numeric cache/literal with finite values (gaps stay `0`) and `blankIndices` for missing/empty `c:pt` slots. */
-function readNumericSeries(holder: XmlElement | undefined): { values: number[]; blanks: number[] } {
+function readNumericSeries(holder: XmlElement | undefined, dispNaAsBlank = false): { values: number[]; blanks: number[] } {
   const cache = cacheOf(holder);
   if (cache === undefined) return { values: [], blanks: [] };
   const points: { idx: number; raw: string | undefined }[] = [];
@@ -205,7 +218,7 @@ function readNumericSeries(holder: XmlElement | undefined): { values: number[]; 
       blanks.push(values.length);
       values.push(0);
     }
-    const empty = p.raw === undefined || p.raw.trim() === '';
+    const empty = p.raw === undefined || p.raw.trim() === '' || (dispNaAsBlank && isChartNaError(p.raw));
     if (empty) {
       if (!blanks.includes(p.idx)) blanks.push(p.idx);
       values[p.idx] = 0;
@@ -214,6 +227,44 @@ function readNumericSeries(holder: XmlElement | undefined): { values: number[]; 
     }
   }
   return { values, blanks };
+}
+
+function applyCategoryFilterExceptions(
+  ser: XmlElement,
+  theme: Theme | undefined,
+  pointColors: (string | undefined)[] | undefined,
+  pointLabels: (string | undefined)[] | undefined,
+): { pointColors?: (string | undefined)[]; pointLabels?: (string | undefined)[] } {
+  const ext = parseChart16Extensions(ser);
+  if (ext.categoryFilterExceptions.length === 0) {
+    return {
+      ...(pointColors !== undefined ? { pointColors } : {}),
+      ...(pointLabels !== undefined ? { pointLabels } : {}),
+    };
+  }
+  const colors = pointColors !== undefined ? [...pointColors] : [];
+  const labels = pointLabels !== undefined ? [...pointLabels] : [];
+  let anyC = pointColors !== undefined;
+  let anyL = pointLabels !== undefined;
+  for (const ex of ext.categoryFilterExceptions) {
+    const idx = indexForUniqueId(ext.dataPointUniqueIdMap, ex.uniqueId);
+    if (idx === undefined) continue;
+    if (ex.spPr !== undefined) {
+      const hex = toHexColor(parseSolidFill(ex.spPr, theme));
+      if (hex !== undefined) {
+        colors[idx] = hex;
+        anyC = true;
+      }
+    }
+    if (ex.dLbl !== undefined) {
+      labels[idx] = chartBool(cChild(ex.dLbl, 'delete')) ? '' : '1';
+      anyL = true;
+    }
+  }
+  return {
+    ...(anyC ? { pointColors: colors } : {}),
+    ...(anyL ? { pointLabels: labels } : {}),
+  };
 }
 
 function pointColorsOf(ser: XmlElement, theme: Theme | undefined): (string | undefined)[] | undefined {
@@ -532,7 +583,9 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
   let gapWidth: number | undefined;
   let overlap: number | undefined;
 
-  const dispBlanksAs = dispBlanksAsOf(chart);
+  const chart16 = parseChart16Extensions(root);
+  const dispNaAsBlank = chart16.dataDisplayOptions16?.dispNaAsBlank === true;
+  const dispBlanksAs = dispBlanksAsOf(chart) ?? (dispNaAsBlank ? 'gap' : undefined);
   const date1904 = chartBool(cChild(root, 'date1904'));
   const axes = axesOf(plotArea);
   const categoryNumFmt = cChild(axes.x, 'numFmt');
@@ -582,7 +635,7 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
       if (dLblsShowValues(cChild(ser, 'dLbls'))) showDataLabels = true;
       const isScatter = kind === 'scatter';
       const isBubble = kind === 'bubble';
-      const numeric = readNumericSeries(cChild(ser, 'val') ?? cChild(ser, 'yVal'));
+      const numeric = readNumericSeries(cChild(ser, 'val') ?? cChild(ser, 'yVal'), dispNaAsBlank);
       const values = numeric.values;
       const xValues = isScatter || isBubble ? readNumbers(cChild(ser, 'xVal')) : [];
       const bubbleSizes = isBubble ? readNumbers(cChild(ser, 'bubbleSize')) : [];
@@ -600,8 +653,9 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
       }
       const color = seriesColor(ser, theme);
       const errorBars = errorBarsOf(ser, values);
-      const pointColors = pointColorsOf(ser, theme);
-      const pointLabels = pointLabelsOf(ser);
+      const filtered = applyCategoryFilterExceptions(ser, theme, pointColorsOf(ser, theme), pointLabelsOf(ser));
+      const pointColors = filtered.pointColors;
+      const pointLabels = filtered.pointLabels;
       const markerSymbol =
         kind === 'radar' ? radarMarkerSymbolOf(ser, el) : kind === 'line' ? markerSymbolOf(ser, el) : undefined;
       target.push({
@@ -613,7 +667,7 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
         ...(errorBars !== undefined ? { errorBars } : {}),
         ...(pointColors !== undefined ? { pointColors } : {}),
         ...(pointLabels !== undefined ? { pointLabels } : {}),
-        ...(dispBlanksAs !== undefined && numeric.blanks.length > 0 ? { blankIndices: numeric.blanks } : {}),
+        ...((dispBlanksAs !== undefined || dispNaAsBlank) && numeric.blanks.length > 0 ? { blankIndices: numeric.blanks } : {}),
         ...(markerSymbol !== undefined ? { markerSymbol } : {}),
       });
     }
@@ -660,7 +714,10 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
   const axisMax = Number.isFinite(axisMaxRaw) ? axisMaxRaw : undefined;
   const xAxisTitle = titleText(cChild(axes.x, 'title'));
   const yAxisTitle = titleText(cChild(axes.y, 'title'));
-  const formatCode = getAttr(cChild(axes.y, 'numFmt'), null, 'formatCode')?.trim();
+  const formatCode =
+    chart16.formatCode2 ??
+    (axes.y === undefined ? undefined : parseChart16Extensions(axes.y).formatCode2) ??
+    getAttr(cChild(axes.y, 'numFmt'), null, 'formatCode')?.trim();
   const valueFormat = formatCode === undefined || formatCode === '' || formatCode.toLowerCase() === 'general' ? undefined : formatCode;
   const secondaryKind = kinds[1];
   return {

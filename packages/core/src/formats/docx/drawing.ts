@@ -16,8 +16,20 @@ import {
   resolveFillRef,
 } from '../pptx/shapes.js';
 import type { DocxContext } from './context.js';
+import { DEFAULT_PAGE_SETUP } from '../../defaults.js';
 import { parseChartPartDetailed } from './chart.js';
 import { CHARTEX_NS, isChartExXml, parseChartExPartDetailed } from './chartEx.js';
+import {
+  parseWordprocessingCanvas,
+  parseWordprocessingShape,
+  parseWp14AnchorExtensions,
+  resolveWp14PctOffsetFraction,
+  resolveWp14RelativeSizePt,
+  type WordprocessingCanvas,
+  type WordprocessingDrawingChild,
+  type WordprocessingGroup,
+  type WordprocessingShape,
+} from './drawingCanvas.js';
 import { blipEffectsToSvgFilter } from '../ooxml/dmlEffects.js';
 import {
   loadSmartArtPartsFromGraphicData,
@@ -164,7 +176,22 @@ function parseAnchorLayout(anchor: XmlElement): ImageNode['layout'] | undefined 
   const positionH = firstChild(anchor, NS.wp, 'positionH');
   const alignEl = positionH === undefined ? undefined : firstChild(positionH, NS.wp, 'align');
   const alignText = alignEl === undefined ? undefined : textContent(alignEl).trim();
-  const align = alignText === 'left' || alignText === 'center' || alignText === 'right' ? alignText : undefined;
+  let align: 'left' | 'center' | 'right' | undefined =
+    alignText === 'left' || alignText === 'center' || alignText === 'right' ? alignText : undefined;
+  // ECMA-376 §20.4.2.10: Word typically writes <wp:posOffset> instead of <wp:align> on wrapped
+  // floats (e.g. left-floated figures with posOffset≈0 from column/margin).
+  if (align === undefined && (wrap === 'square' || wrap === 'tight') && positionH !== undefined) {
+    const posOffsetEl = firstChild(positionH, NS.wp, 'posOffset');
+    const posOffsetEmu = posOffsetEl === undefined ? Number.NaN : Number(textContent(posOffsetEl).trim());
+    if (Number.isFinite(posOffsetEmu)) {
+      const posPt = posOffsetEmu / 12700;
+      const relFrom = getAttr(positionH, null, 'relativeFrom') ?? 'column';
+      const leftThresh = relFrom === 'page' ? 160 : 100;
+      const rightThresh = relFrom === 'page' ? 290 : 220;
+      if (posPt <= leftThresh) align = 'left';
+      else if (posPt >= rightThresh) align = 'right';
+    }
+  }
   // A centered anchor without an explicit wrap is a block-level figure.
   const effectiveWrap = wrap ?? (align === 'center' ? 'topAndBottom' : undefined);
   if (effectiveWrap === undefined) return undefined;
@@ -175,7 +202,7 @@ function parseAnchorLayout(anchor: XmlElement): ImageNode['layout'] | undefined 
     wrap: effectiveWrap,
     ...(align !== undefined ? { align } : {}),
     ...(wrapPolygon !== undefined ? { wrapPolygon } : {}),
-    ...(wrapPolygon !== undefined && wrapDistancePt > 0 ? { wrapDistancePt } : {}),
+    ...((wrapPolygon !== undefined || effectiveWrap === 'square') && wrapDistancePt > 0 ? { wrapDistancePt } : {}),
     ...(behind === '1' || behind === 'true' ? { behindText: true } : {}),
   };
 }
@@ -209,14 +236,24 @@ function readDrawingMeta(container: XmlElement): { widthPt?: number; heightPt?: 
   const extent = findDescendant(container, NS.wp, 'extent');
   const cx = Number(getAttr(extent, null, 'cx'));
   const cy = Number(getAttr(extent, null, 'cy'));
+  const wp14 = parseWp14AnchorExtensions(container);
+  let widthPt = Number.isFinite(cx) && cx > 0 ? emuToPt(cx) : undefined;
+  let heightPt = Number.isFinite(cy) && cy > 0 ? emuToPt(cy) : undefined;
+  // `wp14:sizeRelH` / `sizeRelV` supply the box when `wp:extent` is zero or omitted (relative sizing).
+  if (widthPt === undefined && wp14.sizeRelH !== undefined) {
+    widthPt = resolveWp14RelativeSizePt(wp14.sizeRelH.pctWidth, wp14.sizeRelH.relativeFrom, 'H', DEFAULT_PAGE_SETUP);
+  }
+  if (heightPt === undefined && wp14.sizeRelV !== undefined) {
+    heightPt = resolveWp14RelativeSizePt(wp14.sizeRelV.pctHeight, wp14.sizeRelV.relativeFrom, 'V', DEFAULT_PAGE_SETUP);
+  }
   const docPr = findDescendant(container, NS.wp, 'docPr');
   const descr = getAttr(docPr, null, 'descr');
   const title = getAttr(docPr, null, 'title');
   const name = getAttr(docPr, null, 'name');
   const alt = descr !== undefined && descr !== '' ? descr : title !== undefined && title !== '' ? title : (name ?? '');
   return {
-    ...(Number.isFinite(cx) && cx > 0 ? { widthPt: emuToPt(cx) } : {}),
-    ...(Number.isFinite(cy) && cy > 0 ? { heightPt: emuToPt(cy) } : {}),
+    ...(widthPt !== undefined ? { widthPt } : {}),
+    ...(heightPt !== undefined ? { heightPt } : {}),
     alt,
     title,
   };
@@ -304,6 +341,10 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
   if (anchoredShape !== undefined) return anchoredShape;
 
   const hoistedTextbox = hoistWpsShapesFromDrawing(drawing, ctx);
+
+  const canvasNode = renderWordprocessingCanvasDrawing(drawing, ctx);
+  if (canvasNode !== undefined) return canvasNode;
+
   if (graphicData !== undefined && findDescendant(graphicData, NS.wpg, 'wgp') !== undefined) {
     // Group shapes are fully handled by the shape walker (textboxes, pictures, nested groups).
     if (!hoistedTextbox) {
@@ -375,8 +416,6 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
 // Out-of-flow decorative shapes (wp:anchor + wp:wrapNone) and VML text watermarks
 // ---------------------------------------------------------------------------
 
-/** `wp14` (Word 2010 drawing extensions): `wp14:pctPosHOffset` / `wp14:pctPosVOffset` percentage positions. */
-const NS_WP14 = 'http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing';
 
 /** Longest decorative text (watermark) string turned into an SVG label. */
 const MAX_WATERMARK_CHARS = 200;
@@ -417,11 +456,11 @@ function parseAnchorAxis(anchor: XmlElement, axis: 'H' | 'V'): AnchorAxis | unde
       continue;
     }
     const pctEl = holder.children.find(
-      (c): c is XmlElement => c.type === 'element' && c.ns === NS_WP14 && c.localName === (axis === 'H' ? 'pctPosHOffset' : 'pctPosVOffset'),
+      (c): c is XmlElement => c.type === 'element' && c.ns === NS.wp14 && c.localName === (axis === 'H' ? 'pctPosHOffset' : 'pctPosVOffset'),
     );
     if (pctEl !== undefined) {
       const pct = Number(textContent(pctEl).trim());
-      if (Number.isFinite(pct)) return { relativeFrom: from, offsetFraction: pct / 100_000 };
+      if (Number.isFinite(pct)) return { relativeFrom: from, offsetFraction: resolveWp14PctOffsetFraction(pct) };
     }
     const offEl = firstChild(holder, NS.wp, 'posOffset');
     if (offEl !== undefined) {
@@ -625,6 +664,157 @@ function shapeSvg(
     body +
     '</svg>'
   );
+}
+
+const SVG_B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function bytesToDataUri(mimeType: string, bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i]!;
+    const b = i + 1 < bytes.length ? bytes[i + 1]! : 0;
+    const c = i + 2 < bytes.length ? bytes[i + 2]! : 0;
+    out += SVG_B64[a >> 2]!;
+    out += SVG_B64[((a & 3) << 4) | (b >> 4)]!;
+    out += i + 1 < bytes.length ? SVG_B64[((b & 15) << 2) | (c >> 6)]! : '=';
+    out += i + 2 < bytes.length ? SVG_B64[c & 63]! : '=';
+  }
+  return `data:${mimeType};base64,${out}`;
+}
+
+function xfrmBox(holder: XmlElement | undefined): { x: number; y: number; w: number; h: number } {
+  const xfrm =
+    holder === undefined
+      ? undefined
+      : holder.localName === 'xfrm'
+        ? holder
+        : (firstChild(holder, NS.a, 'xfrm') ?? firstChild(holder, NS.wpg, 'xfrm') ?? firstChild(holder, NS.wpc, 'xfrm'));
+  const off = xfrm === undefined ? undefined : firstChild(xfrm, NS.a, 'off');
+  const ext = xfrm === undefined ? undefined : firstChild(xfrm, NS.a, 'ext');
+  const x = emuToPt(Number(getAttr(off, null, 'x')) || 0);
+  const y = emuToPt(Number(getAttr(off, null, 'y')) || 0);
+  const wRaw = emuToPt(Number(getAttr(ext, null, 'cx')) || 0);
+  const hRaw = emuToPt(Number(getAttr(ext, null, 'cy')) || 0);
+  return { x, y, w: wRaw > 0 ? wRaw : 1, h: hRaw > 0 ? hRaw : 1 };
+}
+
+function paintShapeOnCanvas(shape: WordprocessingShape, ctx: DocxContext, groupSpPr: XmlElement | undefined): string {
+  const spPr = shape.spPr;
+  const box = xfrmBox(spPr);
+  const prstGeom = spPr === undefined ? undefined : firstChild(spPr, NS.a, 'prstGeom');
+  const custGeom = spPr === undefined ? undefined : firstChild(spPr, NS.a, 'custGeom');
+  const prst = getAttr(prstGeom, null, 'prst');
+  const path =
+    custGeomToPath(custGeom, box.w, box.h)?.svgPath ??
+    (prst !== undefined ? presetGeomToPath(prst, box.w, box.h, prstGeom) : undefined);
+  if (path === undefined) return '';
+  const childFill = resolveShapeFill(spPr, shape.style, ctx, box.w, box.h);
+  const groupFill = groupSpPr === undefined ? undefined : resolveShapeFill(groupSpPr, undefined, ctx, box.w, box.h);
+  const fill = childFill !== undefined ? childFill : groupFill;
+  if (fill === undefined) return '';
+  const childLine = resolveEffectiveLine(spPr, shape.style, ctx.theme);
+  const groupLine = groupSpPr === undefined ? undefined : resolveEffectiveLine(groupSpPr, undefined, ctx.theme);
+  const stroke = childLine.stroke ?? groupLine?.stroke;
+  const strokeWidthPt = childLine.strokeWidthPt ?? groupLine?.strokeWidthPt ?? 0.75;
+  const dashArray = childLine.strokeDashArray ?? groupLine?.strokeDashArray;
+  const svg = shapeSvg(
+    box.w,
+    box.h,
+    path,
+    fill,
+    stroke === undefined ? undefined : { color: stroke, widthPt: strokeWidthPt, ...(dashArray !== undefined ? { dashArray } : {}) },
+  );
+  return `<g transform="translate(${svgNum(box.x)} ${svgNum(box.y)})">${svg}</g>`;
+}
+
+function paintPictureOnCanvas(pic: XmlElement, ctx: DocxContext): string {
+  const blipFill = firstChild(pic, NS.pic, 'blipFill') ?? findDescendant(pic, NS.a, 'blipFill');
+  const blip = blipFill === undefined ? undefined : (firstChild(blipFill, NS.a, 'blip') ?? findDescendant(pic, NS.a, 'blip'));
+  const assetId = blipEmbedId(blip, ctx);
+  if (assetId === undefined) return '';
+  const asset = ctx.assets[assetId];
+  if (asset === undefined) return '';
+  const spPr = firstChild(pic, NS.pic, 'spPr') ?? firstChild(pic, NS.a, 'spPr');
+  const box = xfrmBox(spPr);
+  const href = bytesToDataUri(asset.mimeType, asset.bytes);
+  return `<image href="${href}" x="${svgNum(box.x)}" y="${svgNum(box.y)}" width="${svgNum(box.w)}" height="${svgNum(box.h)}" preserveAspectRatio="none"/>`;
+}
+
+function paintGroupOnCanvas(group: WordprocessingGroup, ctx: DocxContext, parentGrpSpPr: XmlElement | undefined): string {
+  const grpSpPr = group.grpSpPr ?? parentGrpSpPr;
+  const box = xfrmBox(group.grpSpPr);
+  const inner = group.children.map((c) => paintCanvasChild(c, ctx, grpSpPr)).join('');
+  return `<g transform="translate(${svgNum(box.x)} ${svgNum(box.y)})">${inner}</g>`;
+}
+
+function paintCanvasChild(child: WordprocessingDrawingChild, ctx: DocxContext, groupSpPr: XmlElement | undefined): string {
+  if (child.kind === 'shape') return paintShapeOnCanvas(child.shape, ctx, groupSpPr);
+  if (child.kind === 'picture') return paintPictureOnCanvas(child.pic, ctx);
+  if (child.kind === 'group') return paintGroupOnCanvas(child.group, ctx, groupSpPr);
+  if (child.kind === 'graphicFrame') {
+    const graphic = child.frame.graphic;
+    const pic = graphic === undefined ? undefined : findDescendant(graphic, NS.pic, 'pic');
+    if (pic !== undefined) return paintPictureOnCanvas(pic, ctx);
+    const nestedWsp = graphic === undefined ? undefined : findDescendant(graphic, NS.wps, 'wsp');
+    if (nestedWsp !== undefined) return paintShapeOnCanvas(parseWordprocessingShape(nestedWsp), ctx, groupSpPr);
+    return '';
+  }
+  return '';
+}
+
+function composeCanvasSvg(canvas: WordprocessingCanvas, widthPt: number, heightPt: number, ctx: DocxContext): string {
+  const defs: string[] = [];
+  const body: string[] = [];
+  const bgFill = canvas.bg === undefined ? undefined : resolveShapeFill(canvas.bg, undefined, ctx, widthPt, heightPt);
+  if (bgFill !== undefined && bgFill !== 'none') {
+    if (bgFill.defs !== '') defs.push(bgFill.defs);
+    body.push(
+      `<rect width="${svgNum(widthPt)}" height="${svgNum(heightPt)}" fill="${bgFill.fill}"${bgFill.fillOpacity !== undefined ? ` fill-opacity="${svgNum(bgFill.fillOpacity)}"` : ''}/>`,
+    );
+  }
+  for (const child of canvas.children) body.push(paintCanvasChild(child, ctx, undefined));
+  const wholeLine = canvas.whole === undefined ? undefined : resolveEffectiveLine(canvas.whole, undefined, ctx.theme);
+  if (wholeLine !== undefined && wholeLine.stroke !== undefined) {
+    body.push(
+      `<rect width="${svgNum(widthPt)}" height="${svgNum(heightPt)}" fill="none" stroke="${wholeLine.stroke}" stroke-width="${svgNum(wholeLine.strokeWidthPt ?? 0.75)}"/>`,
+    );
+  }
+  const defXml = defs.length > 0 ? `<defs>${defs.join('')}</defs>` : '';
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${svgNum(widthPt)}pt" height="${svgNum(heightPt)}pt" viewBox="0 0 ${svgNum(widthPt)} ${svgNum(heightPt)}" preserveAspectRatio="none">` +
+    defXml +
+    body.join('') +
+    '</svg>'
+  );
+}
+
+/**
+ * Flattens a `wpc:wpc` drawing canvas (background, whole-canvas outline, child shapes / pictures / groups)
+ * into a generated SVG `ImageNode` instead of dropping the canvas as unsupported content.
+ */
+function renderWordprocessingCanvasDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode | undefined {
+  const graphicData = findDescendant(drawing, NS.a, 'graphicData');
+  const wpcEl = graphicData === undefined ? undefined : findDescendant(graphicData, NS.wpc, 'wpc');
+  if (wpcEl === undefined) return undefined;
+  const canvas = parseWordprocessingCanvas(wpcEl);
+  const container = findDescendant(drawing, NS.wp, 'inline') ?? findDescendant(drawing, NS.wp, 'anchor');
+  const meta = readDrawingMeta(container ?? drawing);
+  const widthPt = meta.widthPt ?? 200;
+  const heightPt = meta.heightPt ?? 150;
+  const svg = composeCanvasSvg(canvas, widthPt, heightPt, ctx);
+  const layout = container?.localName === 'anchor' ? parseAnchorLayout(container) : undefined;
+  const xfrm = findDescendant(container ?? drawing, NS.a, 'xfrm');
+  const rot = Number(getAttr(xfrm, null, 'rot'));
+  return {
+    kind: 'image',
+    assetId: addGeneratedSvgAsset(ctx, svg),
+    alt: meta.alt,
+    ...(meta.title !== undefined && meta.title !== '' && meta.title !== meta.alt ? { title: meta.title } : {}),
+    widthPt,
+    heightPt,
+    ...(Number.isFinite(rot) && rot !== 0 ? { rotationDeg: rot / 60000 } : {}),
+    ...(layout !== undefined ? { layout } : {}),
+  };
 }
 
 function textBoxHasContent(wsp: XmlElement): boolean {

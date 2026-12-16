@@ -15,11 +15,64 @@ const METRIC_TWIN_NAMES: Readonly<Record<string, string>> = {
   'cambria math': 'STIX Two Math',
   'stix two math': 'STIX Two Math',
   'stix two text': 'STIX Two Text',
+  // Croscore / Liberation aliases (PDF + LibreOffice-authored documents).
+  helvetica: 'Arimo',
+  times: 'Tinos',
+  'times-roman': 'Tinos',
+  courier: 'Cousine',
+  'liberation sans': 'Arimo',
+  'liberation serif': 'Tinos',
+  'liberation mono': 'Cousine',
+  'arial narrow': 'Arimo',
+  'arial black': 'Arimo',
+  // Office + academic dissertation fonts → bundled open twins.
+  'calibri light': 'Carlito',
+  consolas: 'Inconsolata',
+  'book antiqua': 'Crimson Pro',
+  palatino: 'Crimson Pro',
+  'palatino linotype': 'Crimson Pro',
+  'trebuchet ms': 'Fira Sans',
+  'fira sans': 'Fira Sans',
+  'crimson pro': 'Crimson Pro',
+  inconsolata: 'Inconsolata',
+  baskerville: 'Libre Baskerville',
+  'libre baskerville': 'Libre Baskerville',
+  'computer modern': 'STIX Two Text',
+  'cmu serif': 'STIX Two Text',
+  'latin modern roman': 'STIX Two Text',
+  'century schoolbook': 'STIX Two Text',
+  'deja vu serif': 'Tinos',
+  'deja vu sans': 'Arimo',
+  'open sans': 'Open Sans',
+  'source sans pro': 'Inter',
+  'source sans 3': 'Inter',
+  'source serif pro': 'STIX Two Text',
+  'source serif 4': 'STIX Two Text',
+  'linux libertine g': 'STIX Two Text',
+  'linux libertine': 'STIX Two Text',
+  'linux biolinum g': 'Inter',
+  opensymbol: 'STIX Two Math',
+  freesans: 'Arimo',
+  freeserif: 'Tinos',
+  freemono: 'Cousine',
+  'arialmt': 'Arimo',
+  'timesnewroman': 'Tinos',
+  'timesnewromanps': 'Tinos',
+  'couriernewps': 'Cousine',
 };
 
 const APTOS_SANS_STACK = "'Aptos', 'Segoe UI', 'Inter', 'Noto Sans', 'Liberation Sans', system-ui, sans-serif";
 const PALATINO_STACK =
   "'Palatino', 'Palatino Linotype', 'TeX Gyre Pagella', 'Crimson Pro', 'Liberation Serif', serif";
+
+const BASKERVILLE_STACK = "'Baskerville', 'Libre Baskerville', 'STIX Two Text', 'Liberation Serif', serif";
+const FRANKLIN_STACK = "'Franklin Gothic Medium', 'Franklin Gothic', 'Inter', 'Liberation Sans', sans-serif";
+const LATIN_MODERN_SERIF_STACK = "'Latin Modern Roman', 'CMU Serif', 'STIX Two Text', 'Liberation Serif', serif";
+const LATIN_MODERN_SANS_STACK = "'Latin Modern Sans', 'CMU Sans Serif', 'Inter', 'Liberation Sans', sans-serif";
+const LATIN_MODERN_MONO_STACK =
+  "'Latin Modern Mono', 'CMU Typewriter Text', 'Inconsolata', 'Liberation Mono', 'Cousine', monospace";
+const DEJAVU_SERIF_STACK = "'DejaVu Serif', 'Liberation Serif', 'Tinos', serif";
+const WINGDINGS_STACK = "'Wingdings', 'Noto Sans Symbols2', sans-serif";
 
 const OFFICE_FONT_STACKS: Readonly<Record<string, string>> = {
   calibri: "'Calibri', 'Carlito', 'Liberation Sans', system-ui, sans-serif",
@@ -40,12 +93,110 @@ const OFFICE_FONT_STACKS: Readonly<Record<string, string>> = {
   'stix two text': "'STIX Two Text', 'Cambria', 'Caladea', 'Liberation Serif', serif",
   palatino: PALATINO_STACK,
   'palatino linotype': PALATINO_STACK,
-  helvetica: "'Helvetica', 'Arial', 'Liberation Sans', sans-serif",
-  times: "'Times', 'Times New Roman', 'Liberation Serif', serif",
-  'times-roman': "'Times', 'Times New Roman', 'Liberation Serif', serif",
-  courier: "'Courier', 'Courier New', 'Liberation Mono', monospace",
+  helvetica: "'Helvetica', 'Arial', 'Liberation Sans', 'Arimo', sans-serif",
+  times: "'Times', 'Times New Roman', 'Liberation Serif', 'Tinos', serif",
+  'times-roman': "'Times', 'Times New Roman', 'Liberation Serif', 'Tinos', serif",
+  courier: "'Courier', 'Courier New', 'Liberation Mono', 'Cousine', monospace",
   symbol: "'Symbol', sans-serif",
+  // Liberation names fall back to bundled Croscore twins on hosts without Liberation installed.
+  'liberation sans': "'Liberation Sans', 'Arimo', 'Arial', sans-serif",
+  'liberation serif': "'Liberation Serif', 'Tinos', 'Times New Roman', serif",
+  'liberation mono': "'Liberation Mono', 'Cousine', 'Courier New', monospace",
+  'calibri light': "'Calibri Light', 'Calibri', 'Carlito', 'Liberation Sans', system-ui, sans-serif",
+  consolas: "'Consolas', 'Inconsolata', 'Liberation Mono', 'Cousine', monospace",
+  'book antiqua':
+    "'Book Antiqua', 'Palatino', 'Palatino Linotype', 'TeX Gyre Pagella', 'Crimson Pro', 'Liberation Serif', serif",
+  'crimson pro': "'Crimson Pro', 'Palatino', 'TeX Gyre Pagella', 'Liberation Serif', serif",
+  verdana: "'Verdana', 'DejaVu Sans', 'Noto Sans', 'Liberation Sans', sans-serif",
+  tahoma: "'Tahoma', 'DejaVu Sans', 'Noto Sans', 'Liberation Sans', sans-serif",
+  'trebuchet ms': "'Trebuchet MS', 'Fira Sans', 'Noto Sans', 'Liberation Sans', sans-serif",
+  'fira sans': "'Fira Sans', 'Trebuchet MS', 'Noto Sans', 'Liberation Sans', sans-serif",
+  'arial narrow': "'Arial Narrow', 'Liberation Sans Narrow', 'Nimbus Sans Narrow', 'Arimo', sans-serif",
+  'arial black': "'Arial Black', 'Noto Sans', 'Liberation Sans', 'Arimo', sans-serif",
+  'century schoolbook': "'Century Schoolbook', 'C059', 'STIX Two Text', 'Liberation Serif', serif",
+  'century gothic': "'Century Gothic', 'TeX Gyre Adventor', 'Inter', 'Liberation Sans', sans-serif",
+  'bookman old style': "'Bookman Old Style', 'URW Bookman', 'Liberation Serif', serif",
+  baskerville: BASKERVILLE_STACK,
+  'libre baskerville': BASKERVILLE_STACK,
+  'franklin gothic': FRANKLIN_STACK,
+  'franklin gothic medium': FRANKLIN_STACK,
+  'lucida console': "'Lucida Console', 'DejaVu Sans Mono', 'Liberation Mono', 'Cousine', monospace",
+  'lucida sans unicode': "'Lucida Sans Unicode', 'DejaVu Sans', 'Noto Sans', sans-serif",
+  'comic sans ms': "'Comic Sans MS', 'Comic Neue', cursive, sans-serif",
+  impact: "'Impact', 'Liberation Sans Narrow', 'Arimo', sans-serif",
+  // TeX / dissertation families.
+  'computer modern': LATIN_MODERN_SERIF_STACK,
+  'cmu serif': LATIN_MODERN_SERIF_STACK,
+  'latin modern roman': LATIN_MODERN_SERIF_STACK,
+  'cmu sans serif': LATIN_MODERN_SANS_STACK,
+  'latin modern sans': LATIN_MODERN_SANS_STACK,
+  'cmu typewriter text': LATIN_MODERN_MONO_STACK,
+  'latin modern mono': LATIN_MODERN_MONO_STACK,
+  'dejavu sans': "'DejaVu Sans', 'Liberation Sans', 'Arimo', sans-serif",
+  'dejavu serif': DEJAVU_SERIF_STACK,
+  'dejavu sans mono': "'DejaVu Sans Mono', 'Liberation Mono', 'Cousine', monospace",
+  // PDF producers often strip the camel-case space: "DejaVu Serif" → "Deja Vu Serif".
+  'deja vu serif': DEJAVU_SERIF_STACK,
+  'deja vu sans': "'DejaVu Sans', 'Liberation Sans', 'Arimo', sans-serif",
+  'noto serif': "'Noto Serif', 'Liberation Serif', 'Tinos', serif",
+  zapfdingbats: "'ZapfDingbats', 'D050000L', 'Noto Sans Symbols2', sans-serif",
+  wingdings: WINGDINGS_STACK,
+  webdings: WINGDINGS_STACK,
+  // Real-world academic dissertation & multilingual fonts (empirical 100-dissertation audit).
+  'open sans': "'Open Sans', 'Inter', 'Noto Sans', 'Liberation Sans', sans-serif",
+  'source sans pro': "'Source Sans Pro', 'Source Sans 3', 'Inter', 'Noto Sans', sans-serif",
+  'source sans 3': "'Source Sans 3', 'Source Sans Pro', 'Inter', 'Noto Sans', sans-serif",
+  'source serif pro': "'Source Serif Pro', 'Source Serif 4', 'STIX Two Text', 'Liberation Serif', serif",
+  'source serif 4': "'Source Serif 4', 'Source Serif Pro', 'STIX Two Text', 'Liberation Serif', serif",
+  'linux libertine g': "'Linux Libertine G', 'Linux Libertine', 'STIX Two Text', 'Liberation Serif', serif",
+  'linux libertine': "'Linux Libertine', 'Linux Libertine G', 'STIX Two Text', 'Liberation Serif', serif",
+  'linux biolinum g': "'Linux Biolinum G', 'Linux Biolinum', 'Inter', 'Noto Sans', sans-serif",
+  nunito: "'Nunito', 'Inter', 'Noto Sans', sans-serif",
+  'nunito light': "'Nunito Light', 'Nunito', 'Inter', 'Noto Sans', sans-serif",
+  'nunito medium': "'Nunito Medium', 'Nunito', 'Inter', 'Noto Sans', sans-serif",
+  'nunito semibold': "'Nunito SemiBold', 'Nunito', 'Inter', 'Noto Sans', sans-serif",
+  'lucida sans': "'Lucida Sans', 'Lucida Sans Unicode', 'DejaVu Sans', 'Noto Sans', sans-serif",
+  freesans: "'FreeSans', 'Liberation Sans', 'Arimo', sans-serif",
+  freeserif: "'FreeSerif', 'Liberation Serif', 'Tinos', serif",
+  freemono: "'FreeMono', 'Liberation Mono', 'Cousine', monospace",
+  opensymbol: "'OpenSymbol', 'STIX Two Math', 'Noto Sans Symbols2', sans-serif",
+  'segoe ui symbol': "'Segoe UI Symbol', 'Noto Sans Symbols2', 'Noto Sans Symbols', sans-serif",
+  'arabic typesetting': "'Arabic Typesetting', 'Noto Naskh Arabic', serif",
+  mangal: "'Mangal', 'Noto Sans Devanagari', sans-serif",
+  // CJK academic dissertation fonts → Noto CJK / IPA stacks.
+  'microsoft yahei': "'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans CN', sans-serif",
+  simsun: "'SimSun', 'NSimSun', 'Noto Serif CJK SC', serif",
+  nsimsun: "'NSimSun', 'SimSun', 'Noto Serif CJK SC', serif",
+  '宋体': "'SimSun', 'Noto Serif CJK SC', serif",
+  simhei: "'SimHei', 'Noto Sans CJK SC', sans-serif",
+  '黑体': "'SimHei', 'Noto Sans CJK SC', sans-serif",
+  dengxian: "'DengXian', 'Noto Sans CJK SC', sans-serif",
+  '等线': "'DengXian', 'Noto Sans CJK SC', sans-serif",
+  'source han sans cn': "'Source Han Sans CN', 'Noto Sans CJK SC', sans-serif",
+  '源ノ角ゴシック normal': "'Source Han Sans JP', 'Noto Sans CJK JP', 'IPAPGothic', sans-serif",
+  'ms mincho': "'MS Mincho', 'Noto Serif CJK JP', serif",
+  'ms gothic': "'MS Gothic', 'Noto Sans CJK JP', 'IPAPGothic', sans-serif",
+  'ipa p明朝': "'IPAPMincho', 'Noto Serif CJK JP', serif",
+  'ipa pゴシック': "'IPAPGothic', 'Noto Sans CJK JP', sans-serif",
 };
+
+/** Normalizes PostScript / PDF-exported font aliases (e.g. `ArialMT`, `TimesNewRoman,Bold`). */
+function normalizeOfficeFontLookupKey(rawLower: string): string {
+  if (OFFICE_FONT_STACKS[rawLower] !== undefined) {
+    return rawLower;
+  }
+  const stripped = rawLower
+    .replace(/,(bold|italic|bolditalic|regular|oblique)$/i, '')
+    .replace(/-(bold|italic|bolditalic|regular|oblique|mt|psmt|ps)$/i, '')
+    .replace(/(psmt|mt)$/i, '')
+    .trim();
+  if (stripped === 'timesnewroman' || stripped === 'timesnewromanps') return 'times new roman';
+  if (stripped === 'couriernew' || stripped === 'couriernewps') return 'courier new';
+  if (stripped === 'arial' || stripped === 'arialmt') return 'arial';
+  if (stripped === 'calibri') return 'calibri';
+  if (stripped === 'cambria') return 'cambria';
+  return stripped;
+}
 
 function parsePanoseBytes(panose1: string): number[] | undefined {
   const trimmed = panose1.trim();
@@ -125,7 +276,7 @@ export function resolveFontStack(
   altNames?: readonly string[],
 ): string {
   const trimmedPrimary = fontFamily.trim();
-  const normalized = trimmedPrimary.toLowerCase();
+  const normalized = normalizeOfficeFontLookupKey(trimmedPrimary.toLowerCase());
   const distinctAlts = normalizeAltNames(trimmedPrimary, altNames);
   const quotedAlts = distinctAlts.map(quoteFontName);
   const altLowerSet = new Set(distinctAlts.map((n) => n.toLowerCase()));
@@ -194,7 +345,7 @@ function classifyFontSource(
   if (hasEmbeddedFont(descriptor, doc)) {
     return { source: 'embedded-odttf' };
   }
-  const normalized = descriptor.name.trim().toLowerCase();
+  const normalized = normalizeOfficeFontLookupKey(descriptor.name.trim().toLowerCase());
   const twin = METRIC_TWIN_NAMES[normalized];
   if (twin !== undefined) {
     return { source: 'metric-twin', twinName: twin };

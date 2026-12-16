@@ -11,9 +11,14 @@ export type MetricTwinId =
   | 'caladea'
   | 'carlito'
   | 'cousine'
+  | 'crimson-pro'
   | 'eb-garamond'
+  | 'fira-sans'
   | 'gelasio'
+  | 'inconsolata'
   | 'inter'
+  | 'libre-baskerville'
+  | 'open-sans'
   | 'stix-two-math'
   | 'stix-two-text'
   | 'tinos';
@@ -23,9 +28,14 @@ const METRIC_TWIN_IDS: readonly MetricTwinId[] = [
   'caladea',
   'carlito',
   'cousine',
+  'crimson-pro',
   'eb-garamond',
+  'fira-sans',
   'gelasio',
+  'inconsolata',
   'inter',
+  'libre-baskerville',
+  'open-sans',
   'stix-two-math',
   'stix-two-text',
   'tinos',
@@ -43,6 +53,7 @@ function normalizeFontFamilyName(raw: string): string {
 function mapFamilyToMetricTwin(normalized: string): MetricTwinId | null {
   switch (normalized) {
     case 'calibri':
+    case 'calibri light':
     case 'carlito':
       return 'carlito';
     case 'cambria':
@@ -50,19 +61,48 @@ function mapFamilyToMetricTwin(normalized: string): MetricTwinId | null {
       return 'caladea';
     case 'times new roman':
     case 'times':
+    case 'times-roman':
+    case 'timesnewroman':
+    case 'timesnewromanpsmt':
     case 'liberation serif':
+    case 'freeserif':
+    case 'deja vu serif':
     case 'tinos':
       return 'tinos';
     case 'arial':
+    case 'arialmt':
     case 'helvetica':
     case 'liberation sans':
+    case 'freesans':
+    case 'arial narrow':
+    case 'arial black':
+    case 'deja vu sans':
     case 'arimo':
       return 'arimo';
     case 'courier new':
+    case 'couriernewpsmt':
     case 'courier':
     case 'liberation mono':
+    case 'freemono':
     case 'cousine':
       return 'cousine';
+    case 'open sans':
+    case 'open-sans':
+      return 'open-sans';
+    case 'consolas':
+    case 'inconsolata':
+      return 'inconsolata';
+    case 'palatino':
+    case 'palatino linotype':
+    case 'book antiqua':
+    case 'crimson pro':
+      return 'crimson-pro';
+    case 'trebuchet ms':
+    case 'fira sans':
+      return 'fira-sans';
+    case 'baskerville':
+    case 'libre baskerville':
+      return 'libre-baskerville';
     case 'georgia':
     case 'gelasio':
       return 'gelasio';
@@ -81,6 +121,14 @@ function mapFamilyToMetricTwin(normalized: string): MetricTwinId | null {
       return 'stix-two-math';
     case 'stix two text':
     case 'stix-two-text':
+    case 'computer modern':
+    case 'cmu serif':
+    case 'latin modern roman':
+    case 'century schoolbook':
+    case 'linux libertine g':
+    case 'linux libertine':
+    case 'source serif pro':
+    case 'source serif 4':
       return 'stix-two-text';
     default:
       return null;
@@ -206,82 +254,126 @@ export function detectMetricTwinFamilies(doc: OfficeDocumentIR): MetricTwinId[] 
   return METRIC_TWIN_IDS.filter((id) => found.has(id));
 }
 
+/**
+ * Lazy per-family loaders. Each import is a separate CSS chunk, pulled in only when a
+ * document references the family. The full (not `latin-*`) CSS files carry every subset
+ * (latin-ext, greek, cyrillic, hebrew, vietnamese…) behind `unicode-range`, so browsers fetch
+ * a subset's woff2 only when a glyph in that range is actually rendered.
+ */
 async function defaultMetricFontLoader(id: MetricTwinId): Promise<void> {
   switch (id) {
     case 'carlito':
       await Promise.all([
-        import('@fontsource/carlito/latin-400.css'),
-        import('@fontsource/carlito/latin-400-italic.css'),
-        import('@fontsource/carlito/latin-700.css'),
-        import('@fontsource/carlito/latin-700-italic.css'),
+        import('@fontsource/carlito/400.css'),
+        import('@fontsource/carlito/400-italic.css'),
+        import('@fontsource/carlito/700.css'),
+        import('@fontsource/carlito/700-italic.css'),
       ]);
       break;
     case 'caladea':
       await Promise.all([
-        import('@fontsource/caladea/latin-400.css'),
-        import('@fontsource/caladea/latin-400-italic.css'),
-        import('@fontsource/caladea/latin-700.css'),
-        import('@fontsource/caladea/latin-700-italic.css'),
+        import('@fontsource/caladea/400.css'),
+        import('@fontsource/caladea/400-italic.css'),
+        import('@fontsource/caladea/700.css'),
+        import('@fontsource/caladea/700-italic.css'),
       ]);
       break;
     case 'tinos':
       await Promise.all([
-        import('@fontsource/tinos/latin-400.css'),
-        import('@fontsource/tinos/latin-400-italic.css'),
-        import('@fontsource/tinos/latin-700.css'),
-        import('@fontsource/tinos/latin-700-italic.css'),
+        import('@fontsource/tinos/400.css'),
+        import('@fontsource/tinos/400-italic.css'),
+        import('@fontsource/tinos/700.css'),
+        import('@fontsource/tinos/700-italic.css'),
       ]);
       break;
     case 'arimo':
       await Promise.all([
-        import('@fontsource/arimo/latin-400.css'),
-        import('@fontsource/arimo/latin-400-italic.css'),
-        import('@fontsource/arimo/latin-700.css'),
-        import('@fontsource/arimo/latin-700-italic.css'),
+        import('@fontsource/arimo/400.css'),
+        import('@fontsource/arimo/400-italic.css'),
+        import('@fontsource/arimo/700.css'),
+        import('@fontsource/arimo/700-italic.css'),
       ]);
       break;
     case 'cousine':
       await Promise.all([
-        import('@fontsource/cousine/latin-400.css'),
-        import('@fontsource/cousine/latin-400-italic.css'),
-        import('@fontsource/cousine/latin-700.css'),
-        import('@fontsource/cousine/latin-700-italic.css'),
+        import('@fontsource/cousine/400.css'),
+        import('@fontsource/cousine/400-italic.css'),
+        import('@fontsource/cousine/700.css'),
+        import('@fontsource/cousine/700-italic.css'),
       ]);
       break;
     case 'gelasio':
       await Promise.all([
-        import('@fontsource/gelasio/latin-400.css'),
-        import('@fontsource/gelasio/latin-400-italic.css'),
-        import('@fontsource/gelasio/latin-700.css'),
-        import('@fontsource/gelasio/latin-700-italic.css'),
+        import('@fontsource/gelasio/400.css'),
+        import('@fontsource/gelasio/400-italic.css'),
+        import('@fontsource/gelasio/700.css'),
+        import('@fontsource/gelasio/700-italic.css'),
       ]);
       break;
     case 'inter':
       await Promise.all([
-        import('@fontsource/inter/latin-400.css'),
-        import('@fontsource/inter/latin-400-italic.css'),
-        import('@fontsource/inter/latin-700.css'),
-        import('@fontsource/inter/latin-700-italic.css'),
+        import('@fontsource/inter/400.css'),
+        import('@fontsource/inter/400-italic.css'),
+        import('@fontsource/inter/700.css'),
+        import('@fontsource/inter/700-italic.css'),
       ]);
       break;
     case 'eb-garamond':
       await Promise.all([
-        import('@fontsource/eb-garamond/latin-400.css'),
-        import('@fontsource/eb-garamond/latin-400-italic.css'),
-        import('@fontsource/eb-garamond/latin-700.css'),
-        import('@fontsource/eb-garamond/latin-700-italic.css'),
+        import('@fontsource/eb-garamond/400.css'),
+        import('@fontsource/eb-garamond/400-italic.css'),
+        import('@fontsource/eb-garamond/700.css'),
+        import('@fontsource/eb-garamond/700-italic.css'),
       ]);
       break;
     case 'stix-two-text':
       await Promise.all([
-        import('@fontsource/stix-two-text/latin-400.css'),
-        import('@fontsource/stix-two-text/latin-400-italic.css'),
-        import('@fontsource/stix-two-text/latin-700.css'),
-        import('@fontsource/stix-two-text/latin-700-italic.css'),
+        import('@fontsource/stix-two-text/400.css'),
+        import('@fontsource/stix-two-text/400-italic.css'),
+        import('@fontsource/stix-two-text/700.css'),
+        import('@fontsource/stix-two-text/700-italic.css'),
+      ]);
+      break;
+    case 'crimson-pro':
+      await Promise.all([
+        import('@fontsource/crimson-pro/400.css'),
+        import('@fontsource/crimson-pro/400-italic.css'),
+        import('@fontsource/crimson-pro/700.css'),
+        import('@fontsource/crimson-pro/700-italic.css'),
+      ]);
+      break;
+    case 'fira-sans':
+      await Promise.all([
+        import('@fontsource/fira-sans/400.css'),
+        import('@fontsource/fira-sans/400-italic.css'),
+        import('@fontsource/fira-sans/700.css'),
+        import('@fontsource/fira-sans/700-italic.css'),
+      ]);
+      break;
+    case 'libre-baskerville':
+      await Promise.all([
+        import('@fontsource/libre-baskerville/400.css'),
+        import('@fontsource/libre-baskerville/400-italic.css'),
+        import('@fontsource/libre-baskerville/700.css'),
+        import('@fontsource/libre-baskerville/700-italic.css'),
+      ]);
+      break;
+    case 'open-sans':
+      await Promise.all([
+        import('@fontsource/open-sans/400.css'),
+        import('@fontsource/open-sans/400-italic.css'),
+        import('@fontsource/open-sans/700.css'),
+        import('@fontsource/open-sans/700-italic.css'),
+      ]);
+      break;
+    case 'inconsolata':
+      await Promise.all([
+        import('@fontsource/inconsolata/400.css'),
+        import('@fontsource/inconsolata/700.css'),
       ]);
       break;
     case 'stix-two-math':
-      await import('@fontsource/stix-two-math/latin-400.css');
+      await import('@fontsource/stix-two-math/400.css');
       break;
     default: {
       const _exhaustive: never = id;

@@ -97,4 +97,82 @@ describe('open metric font stacks', () => {
       }),
     ).toBe("'Garamond', 'UCLGaramond', 'EB Garamond', 'Liberation Serif', Georgia, serif");
   });
+
+  it('resolves Wave 26 academic, Office, PostScript, CJK, and symbol font stacks', () => {
+    const cases: readonly [string, string][] = [
+      ['Helvetica', "'Helvetica', 'Arial', 'Liberation Sans', 'Arimo', sans-serif"],
+      ['Times', "'Times', 'Times New Roman', 'Liberation Serif', 'Tinos', serif"],
+      ['Times-Roman', "'Times', 'Times New Roman', 'Liberation Serif', 'Tinos', serif"],
+      ['Courier', "'Courier', 'Courier New', 'Liberation Mono', 'Cousine', monospace"],
+      ['Liberation Sans', "'Liberation Sans', 'Arimo', 'Arial', sans-serif"],
+      ['Liberation Serif', "'Liberation Serif', 'Tinos', 'Times New Roman', serif"],
+      ['Liberation Mono', "'Liberation Mono', 'Cousine', 'Courier New', monospace"],
+      ['Calibri Light', "'Calibri Light', 'Calibri', 'Carlito', 'Liberation Sans', system-ui, sans-serif"],
+      ['Consolas', "'Consolas', 'Inconsolata', 'Liberation Mono', 'Cousine', monospace"],
+      ['Book Antiqua', "'Book Antiqua', 'Palatino', 'Palatino Linotype', 'TeX Gyre Pagella', 'Crimson Pro', 'Liberation Serif', serif"],
+      ['Trebuchet MS', "'Trebuchet MS', 'Fira Sans', 'Noto Sans', 'Liberation Sans', sans-serif"],
+      ['Baskerville', "'Baskerville', 'Libre Baskerville', 'STIX Two Text', 'Liberation Serif', serif"],
+      ['Arial Narrow', "'Arial Narrow', 'Liberation Sans Narrow', 'Nimbus Sans Narrow', 'Arimo', sans-serif"],
+      ['Arial Black', "'Arial Black', 'Noto Sans', 'Liberation Sans', 'Arimo', sans-serif"],
+      ['Computer Modern', "'Latin Modern Roman', 'CMU Serif', 'STIX Two Text', 'Liberation Serif', serif"],
+      ['Deja Vu Serif', "'DejaVu Serif', 'Liberation Serif', 'Tinos', serif"],
+      ['Open Sans', "'Open Sans', 'Inter', 'Noto Sans', 'Liberation Sans', sans-serif"],
+      ['ArialMT', "'Arial', 'Liberation Sans', 'Arimo', Helvetica, sans-serif"],
+      ['TimesNewRoman,Bold', "'Times New Roman', 'Liberation Serif', 'Tinos', Times, serif"],
+      ['Linux Libertine G', "'Linux Libertine G', 'Linux Libertine', 'STIX Two Text', 'Liberation Serif', serif"],
+      ['Microsoft YaHei', "'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans CN', sans-serif"],
+      ['SimSun', "'SimSun', 'NSimSun', 'Noto Serif CJK SC', serif"],
+      ['OpenSymbol', "'OpenSymbol', 'STIX Two Math', 'Noto Sans Symbols2', sans-serif"],
+      ['Arabic Typesetting', "'Arabic Typesetting', 'Noto Naskh Arabic', serif"],
+    ];
+    for (const [name, expected] of cases) {
+      expect(resolveFontStack(name), name).toBe(expected);
+    }
+  });
+
+  it('ignores w:noWrap on fixed-layout tables per ECMA-376 §17.4.29 while keeping it for short autofit labels', async () => {
+    const { renderDocumentToHtml } = await import('../src/html.js');
+    const makeDoc = (layout: 'fixed' | 'autofit', text: string): FlowDocumentIR => ({
+      ...flowDoc([]),
+      sections: [
+        {
+          id: 'main',
+          pageSetup: pageSetup(),
+          blocks: [
+            {
+              kind: 'table',
+              layout,
+              widthPt: 200,
+              columnWidthsPt: [100],
+              rows: [
+                {
+                  isHeader: false,
+                  cantSplit: false,
+                  cells: [
+                    {
+                      colSpan: 1,
+                      rowSpan: 1,
+                      widthPt: 100,
+                      noWrap: true,
+                      blocks: [
+                        {
+                          kind: 'paragraph',
+                          style: {},
+                          pagination: {},
+                          children: [{ kind: 'text', text, style: {} }],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(renderDocumentToHtml(makeDoc('fixed', 'gacgaaagggcctcgtgatacgcctattttt')).html).not.toContain('white-space: nowrap');
+    expect(renderDocumentToHtml(makeDoc('autofit', 'p<0.001')).html).toContain('white-space: nowrap');
+    expect(renderDocumentToHtml(makeDoc('autofit', 'Solarization + Chicken Litter + Molasses Extra Long')).html).not.toContain('white-space: nowrap');
+  });
 });

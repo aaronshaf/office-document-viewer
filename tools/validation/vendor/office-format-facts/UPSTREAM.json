@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "6bc4cb8287510e4cb7bea27138880c9feb792328",
+  "commit": "b7adcfd9021670f9d5bccac2132d99c1a4e8d41b",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -94,6 +94,7 @@
   ],
   "factSets": [
     "dml-chart-2012-extensions.json",
+    "dml-chart-2014-2017-extensions.json",
     "dml-chart-drawings.json",
     "dml-chart-styles-colors.json",
     "dml-chartex-and-picture-3d-effects.json",
@@ -223,6 +224,7 @@
     "wml-columns-bidi-sdt.json",
     "wml-compat-flags.json",
     "wml-decorations-borders.json",
+    "wml-drawing-shapes-groups-canvas.json",
     "wml-drawings-images.json",
     "wml-east-asian-ruby.json",
     "wml-fields.json",
@@ -456,6 +458,7 @@
     "conformance/vml-metafiles.json": "3a8e69b8b897e7d622173df476bdd81e356455f162c268d74e7d965b6260ba42",
     "conformance/wml-modern.json": "71970f474271ed8e842998abd9538d8d097973be885aaab7530e47a2a2ec9193",
     "facts/dml-chart-2012-extensions.json": "daf9bd313db71af42beb046fb5f70f60b31f228be90e98f0905488941cf6a8a8",
+    "facts/dml-chart-2014-2017-extensions.json": "8654c9f14a4ac32cc33b0518110741d6ea2d0fb7bf1f62e82df8a0cba3bd4ecc",
     "facts/dml-chart-drawings.json": "c7fdd7ecc6998e294f1e6b47490ee43f655bb13c23da4c2e023ce869e7061a96",
     "facts/dml-chart-styles-colors.json": "f2627b11c10ef08e06db021476410da16dfc8f4de8bfd91f4099a98d88720744",
     "facts/dml-chartex-and-picture-3d-effects.json": "bb1eb12c1270909ffcdf074750ee5c5c189fd642cd6527df324982d6101c0eb6",
@@ -585,6 +588,7 @@
     "facts/wml-columns-bidi-sdt.json": "40b15028a3e6fe3820f70feca8ff0bdec3e53ddf43051dccd4c0163ac0c1e4f3",
     "facts/wml-compat-flags.json": "fbd350294efb7c8f1e5f6f481d072304416b3f23e367fc002ebdcf2ad9273101",
     "facts/wml-decorations-borders.json": "8ddec39382ff8daf51de4b822d1120c1481d74d41d3c40484e67f7f7cebc0fc7",
+    "facts/wml-drawing-shapes-groups-canvas.json": "1dafecd76a5e16a0a81b584644d2cc3a87520fe47759f37452b78ba30f3bb2e5",
     "facts/wml-drawings-images.json": "081023dc2596286fd24f6775d5c73f51dc2ea0234ff983ea29d10b3166be4728",
     "facts/wml-east-asian-ruby.json": "6db851b101923c99f5e5c3b2a8c728af4bea21aa2dd2a705c39b34d2f6218038",
     "facts/wml-fields.json": "1c4d4c585d31d6a65d79c63d6371ec9d4e9b3ce4e7184a8623441c0fef10040d",

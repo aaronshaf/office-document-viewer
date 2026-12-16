@@ -34,6 +34,18 @@ export const NS = {
   dgm: 'http://schemas.openxmlformats.org/drawingml/2006/diagram',
   /** WordprocessingDrawingML group shape (wpg:wgp) */
   wpg: 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup',
+  /** WordprocessingDrawingML drawing canvas (wpc:wpc) */
+  wpc: 'http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas',
+  /** WordprocessingDrawing 2010 extensions (wp14:pctPosHOffset, sizeRelH, …) */
+  wp14: 'http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing',
+  /** DrawingML 2014 chart extensions (c16) */
+  c16: 'http://schemas.microsoft.com/office/drawing/2014/chart',
+  /** DrawingML 2014 chart cached-data companion (c16ac) */
+  c16ac: 'http://schemas.microsoft.com/office/drawing/2014/chart/ac',
+  /** DrawingML 2015/06 chart number-format extension (c16r2) */
+  c16r2: 'http://schemas.microsoft.com/office/drawing/2015/06/chart',
+  /** DrawingML 2017/03 chart display options (c16r3) */
+  c16r3: 'http://schemas.microsoft.com/office/drawing/2017/03/chart',
   /** DrawingML SVG blip extension (asvg:svgBlip) */
   asvg: 'http://schemas.microsoft.com/office/drawing/2016/SVG/main',
   /** DrawingML 3D model extension (am3d:model3d) */

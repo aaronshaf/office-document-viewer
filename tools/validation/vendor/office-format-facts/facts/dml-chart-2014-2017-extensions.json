@@ -1,0 +1,279 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-chart-2014-2017-extensions",
+  "facts": [
+    {
+      "id": "dml.chart16Ext.namespaces",
+      "kind": "namespace",
+      "subject": ["chart/2014", "chart/2014/ac", "chart/2015/06", "chart/2017/03"],
+      "value": {
+        "namespace_host": "schemas.microsoft.com",
+        "namespaces": {
+          "c16": {
+            "namespace_path": "office/drawing/2014/chart",
+            "schema_prefix": "c16 (2014 chart extensions)"
+          },
+          "c16ac": {
+            "namespace_path": "office/drawing/2014/chart/ac",
+            "schema_prefix": "c16ac (2014 chart cached-data companion)"
+          },
+          "c16r2": {
+            "namespace_path": "office/drawing/2015/06/chart",
+            "schema_prefix": "c16r2 (2015 chart number-format extension)"
+          },
+          "c16r3": {
+            "namespace_path": "office/drawing/2017/03/chart",
+            "schema_prefix": "c16r3 (2017 chart display options)"
+          }
+        }
+      },
+      "viewer_relevance": "Register the four chart extension namespaces under schemas.microsoft.com when reading chart XML extLst payloads, so that c16, c16ac, c16r2, and c16r3 children are recognized instead of skipped as unknown content.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.22, §2.23, §2.33, §2.44" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart16Ext.categoryFilterExceptionsContainer",
+      "kind": "content-model",
+      "subject": ["categoryFilterExceptions", "CT_CategoryFilterExceptions", "categoryFilterException"],
+      "value": {
+        "element": "categoryFilterExceptions (CT_CategoryFilterExceptions)",
+        "children": "one or more categoryFilterException entries (CT_CategoryFilterException), each describing one exception data point"
+      },
+      "viewer_relevance": "Read the exceptions block as the per-series list of data points that keep custom formatting even though their category is filtered out of the visible chart.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.22.1.2, §2.22.3.3" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart16Ext.categoryFilterExceptionContent",
+      "kind": "content-model",
+      "subject": ["CT_CategoryFilterException", "uniqueId", "spPr", "explosion", "invertIfNegative", "bubble3D", "marker", "dLbl"],
+      "value": {
+        "ordered_children": [
+          "uniqueId (required, CT_ChartUniqueID)",
+          "spPr (optional, a:CT_ShapeProperties)",
+          "explosion (optional, CT_UnsignedInt)",
+          "invertIfNegative (optional, CT_Boolean)",
+          "bubble3D (optional, CT_Boolean)",
+          "marker (optional, CT_Marker)",
+          "dLbl (optional, CT_DLbl)"
+        ]
+      },
+      "viewer_relevance": "Match the exception to its data point through uniqueId first, then apply only the optional overrides present; every absent override falls back to the series default.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.22.1.4, §2.22.1.5, §2.22.1.6, §2.22.1.7, §2.22.1.9, §2.22.3.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart16Ext.categoryFilterReusedTypes",
+      "kind": "mapping",
+      "subject": ["bubble3D", "invertIfNegative", "explosion", "marker", "dLbl", "spPr"],
+      "value": {
+        "bubble3D": "reuses the core chart CT_Boolean type",
+        "invertIfNegative": "reuses the core chart CT_Boolean type",
+        "explosion": "reuses the core chart CT_UnsignedInt type",
+        "marker": "reuses the core chart CT_Marker type",
+        "dLbl": "reuses the core chart CT_DLbl type",
+        "spPr": "reuses the DrawingML CT_ShapeProperties type"
+      },
+      "viewer_relevance": "Parse the c16 children with the same readers you use for their core chart counterparts; only the containing element differs.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.22.1.1, §2.22.1.4, §2.22.1.5, §2.22.1.6, §2.22.1.7, §2.22.1.9" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart16Ext.categoryFilterBehavior",
+      "kind": "behavior",
+      "subject": ["categoryFilterException", "filtered data point", "uniqueId"],
+      "value": {
+        "meaning": "a filtered-out data point is hidden from the plot, yet its stored exception keeps the formatting that applies if the point is shown again",
+        "identity": "matched by the uniqueId GUID rather than by index"
+      },
+      "viewer_relevance": "Keep exception records when a filter removes their category and re-apply them on unfiltering, matching on uniqueId so reordered categories still line up.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.22.3.2, §2.22.3.6" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart16Ext.dataPointUniqueIdMap",
+      "kind": "content-model",
+      "subject": ["datapointuniqueidmap", "CT_ChartDataPointUniqueIDMap", "ptentry", "CT_ChartDataPointUniqueIDMapEntry", "ptidx", "uniqueID"],
+      "value": {
+        "container": "datapointuniqueidmap holds zero or more ptentry children, stored as an extension of one chart series",
+        "ptentry_children": [
+          "ptidx (required, unsignedInt: the data point index)",
+          "uniqueID (required, CT_ChartUniqueID)"
+        ]
+      },
+      "viewer_relevance": "Build a dictionary from ptidx to uniqueID for each series so that filtered-out points carrying special formatting, labels, markers, or pie explosion can be located again.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.22.1.3, §2.22.3.4, §2.22.3.5" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart16Ext.chartUniqueId",
+      "kind": "value-space",
+      "subject": ["CT_ChartUniqueID", "uniqueID", "uniqueId", "val"],
+      "value": {
+        "element_shape": "empty element with a required val attribute",
+        "val_type": "string",
+        "content": "a GUID identifying one data point in its series"
+      },
+      "viewer_relevance": "Treat val as an opaque string key; compare it for equality, and do not reformat or case-fold it before matching.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.22.3.6" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart16Ext.booleanFalseType",
+      "kind": "default",
+      "subject": ["CT_BooleanFalse", "val"],
+      "value": {
+        "attribute": "val (optional xsd:boolean)",
+        "default_when_absent": false,
+        "accepted_lexical_forms": ["0", "1", "true", "false"],
+        "used_by": ["pivotOptions16 child showExpandCollapseFieldButtons (2014 namespace)", "dataDisplayOptions16 child dispNaAsBlank (2017 namespace)"]
+      },
+      "viewer_relevance": "Read val when it is present and fall back to false when it is absent; the element's mere presence does not switch the option on.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.22.3.1, §2.33.3.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart16Ext.booleanFalseNameReuse",
+      "kind": "invariant",
+      "subject": ["CT_BooleanFalse", "2014/chart namespace", "2017/03/chart namespace"],
+      "value": {
+        "rule": "the 2014 and 2017 namespaces each declare their own complex type with the same local name CT_BooleanFalse; they are distinct types with identical content",
+        "consequence": "dispatch by namespace, not by local name, when resolving the type"
+      },
+      "viewer_relevance": "Key type lookups on namespace plus local name, otherwise a 2014 pivot control and a 2017 display flag would be confused.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.22.3.1, §2.33.3.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart16Ext.pivotOptions16",
+      "kind": "content-model",
+      "subject": ["pivotOptions16", "CT_PivotOptions16", "showExpandCollapseFieldButtons", "pivotSource", "dropZonesVisible"],
+      "value": {
+        "element": "pivotOptions16 (CT_PivotOptions16)",
+        "children": ["showExpandCollapseFieldButtons (optional, CT_BooleanFalse)"],
+        "placement_constraint": "showExpandCollapseFieldButtons must not appear unless the parent chart space also has a pivotSource child",
+        "visibility_condition": "the two buttons (Expand Entire Field and Collapse Entire Field) show only when pivotOptions dropZonesVisible is TRUE"
+      },
+      "viewer_relevance": "Render the pivot expand and collapse buttons only for PivotCharts whose drop zones are visible; ignore the flag on a plain chart that has no pivot source.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.22.1.8, §2.22.3.10" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart16Ext.filteredLiteralCaches",
+      "kind": "content-model",
+      "subject": ["CT_LiteralDataChart", "CT_MultiLvlStrFilteredLiteralCache", "CT_NumFilteredLiteralCache", "CT_StrFilteredLiteralCache"],
+      "value": {
+        "CT_LiteralDataChart": {
+          "attribute": "val (required, boolean)",
+          "meaning": "marks charts saved by an application without formula-reference support, where data is stored as literal values"
+        },
+        "CT_MultiLvlStrFilteredLiteralCache": "one multiLvlStrCache (CT_MultiLvlStrData) for hierarchical category labels of filtered points",
+        "CT_NumFilteredLiteralCache": "one numCache (CT_NumData) for a cached value of a filtered point",
+        "CT_StrFilteredLiteralCache": "one strCache (CT_StrData) for a cached string of a filtered point"
+      },
+      "viewer_relevance": "For literal-data charts that have filtered categories, read these caches to restore the labels and values of hidden points instead of recomputing them from references that do not exist.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.22.3.7, §2.22.3.8, §2.22.3.9, §2.22.3.11" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart16Ext.multiLvlStrLit",
+      "kind": "element-type",
+      "subject": ["c16ac:multiLvlStrLit", "CT_MultiLvlStrData", "2014/chart/ac"],
+      "value": {
+        "element": "multiLvlStrLit",
+        "namespace_prefix": "c16ac",
+        "type": "CT_MultiLvlStrData (the core chart hierarchical string cache type)",
+        "meaning": "cached hierarchical string data for category labels of filtered data points"
+      },
+      "viewer_relevance": "Decode multiLvlStrLit with the core multi-level string reader; it only adds the filtered-point cache, not new label semantics.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.23.1.1, §2.23.3" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart16Ext.formatcode2",
+      "kind": "attributes",
+      "subject": ["c16r2:formatcode2", "formatcode2", "ST_Xstring"],
+      "value": {
+        "element_form": "optional ST_Xstring element (c:ST_Xstring) in the 2015/06 chart namespace",
+        "attribute_form": "optional ST_Xstring attribute with the same name",
+        "meaning": "custom number format code that also carries language and culture information"
+      },
+      "viewer_relevance": "When present, prefer formatcode2 over the plain number format string for axis and label formatting, so locale-specific formatting is preserved.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.44.1.1, §2.44.2.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart16Ext.dataDisplayOptions16",
+      "kind": "content-model",
+      "subject": ["dataDisplayOptions16", "CT_DataDisplayOptions16", "dispNaAsBlank"],
+      "value": {
+        "element": "dataDisplayOptions16 (CT_DataDisplayOptions16)",
+        "children": ["dispNaAsBlank (optional, CT_BooleanFalse)"],
+        "meaning": "controls how the chart treats data cells"
+      },
+      "viewer_relevance": "Read this element as the per-chart switch block for data-display behaviour; absence means no special display options are in force.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.33.1.1, §2.33.3.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart16Ext.dispNaAsBlank",
+      "kind": "behavior",
+      "subject": ["dispNaAsBlank", "#N/A", "blank cell"],
+      "value": {
+        "when_true": "cells containing the #N/A error are plotted as if they were empty cells",
+        "when_false_or_absent": "#N/A cells keep their own plotting behaviour",
+        "default": false
+      },
+      "viewer_relevance": "Apply the blank-cell gap rule to #N/A points only when dispNaAsBlank is true; otherwise keep the existing #N/A plotting logic.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.33.3.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart16Ext.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "register c16, c16ac, c16r2, and c16r3 under schemas.microsoft.com per dml.chart16Ext.namespaces and dispatch by namespace, not local name",
+        "for each series, build a ptidx-to-uniqueID map from datapointuniqueidmap and a uniqueId-keyed exception list from categoryFilterExceptions",
+        "when a category is filtered out, keep its exception record and restore its spPr, explosion, invertIfNegative, bubble3D, marker, and dLbl overrides when it reappears",
+        "for literal-data charts with filtered categories, read multiLvlStrLit and the filtered caches before falling back to references",
+        "show pivot expand and collapse buttons only when pivotOptions16 applies and dropZonesVisible is true",
+        "prefer c16r2:formatcode2 for number formatting, and map #N/A to blank only when dispNaAsBlank is true"
+      ],
+      "confidence": "inferred",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.22, §2.23, §2.33, §2.44" }
+      ]
+    }
+  ]
+}

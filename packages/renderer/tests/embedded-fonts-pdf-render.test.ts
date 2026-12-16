@@ -131,7 +131,7 @@ describe('Phase EF-3: PDF embedded @font-face rendering', () => {
     const html = renderPdfDocumentToHtml(doc, { mode: 'page-sheet', theme: 'light' }, urls);
     expect(html).toContain('<style data-odv-fonts="true">');
     expect(html).toContain(
-      '&#39;odv-pdf-emb-1&#39;, &#39;Helvetica&#39;, &#39;ABCDEF+TestSans-Bold&#39;, &#39;Arial&#39;, &#39;Liberation Sans&#39;, sans-serif',
+      '&#39;odv-pdf-emb-1&#39;, &#39;Helvetica&#39;, &#39;ABCDEF+TestSans-Bold&#39;, &#39;Arial&#39;, &#39;Liberation Sans&#39;, &#39;Arimo&#39;, sans-serif',
     );
     expect(html).toContain(
       '&#39;odv-pdf-emb-2-mono&#39;, &#39;Courier New&#39;, &#39;GHIJKL+TestMono&#39;, &#39;Liberation Mono&#39;, &#39;Cousine&#39;, monospace',
