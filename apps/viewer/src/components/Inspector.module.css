@@ -94,6 +94,7 @@
 }
 
 .diagnosticsScroll {
+  position: relative;
   overflow-x: auto;
 }
 .profileBadges {

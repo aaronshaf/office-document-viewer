@@ -947,19 +947,22 @@
 /* ---------- Viewer shell ---------- */
 
 .viewer {
+  position: relative;
   height: 100vh;
   height: 100dvh;
   display: flex;
   flex-direction: column;
   /* `clip` (not `hidden`) prevents `scrollIntoView()` from programmatically scrolling the outer
-   * shell and pushing `.statusBar` upward off the bottom edge of the viewport. */
+   * shell and pushing `.statusBar` upward off the bottom edge of the viewport. `position: relative`
+   * traps `position: absolute` descendants (e.g. `.visually-hidden` table captions inside drawers)
+   * so they can never inflate `documentElement.scrollHeight` past `100dvh`. */
   overflow: clip;
 }
 
 /* Tonal two-tier document chrome: calm identity header above a flat floating pill toolbar, no hard rules. */
 .toolbar {
-  position: sticky;
-  top: 0;
+  position: relative;
+  flex: none;
   z-index: 10;
   min-height: var(--toolbar-height);
   display: flex;
@@ -1660,6 +1663,7 @@
 }
 
 .body {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -1668,6 +1672,7 @@
 
 .sidebar,
 .inspector {
+  position: relative;
   flex: none;
   min-height: 0;
   overflow-y: auto;

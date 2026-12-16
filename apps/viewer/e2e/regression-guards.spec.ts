@@ -166,4 +166,25 @@ test.describe('Regression guards — UX polish, WebMCP, copy-as-markdown & anti-
     }, coords!.midX);
     expect(rightColLeaked).toBe(0);
   });
+
+  test('status bar stays pinned to viewport bottom with zero outer document scroll even when Inspector is open', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openDoc(page, '/test-documents/ucl-thesis-template.docx', '&mode=paginated&zoom=fit');
+    await page.getByTestId('inspector-trigger').click();
+    await expect(page.getByRole('complementary', { name: /inspector/i })).toBeVisible();
+
+    await page.evaluate(() => window.scrollTo(0, 500));
+    const metrics = await page.evaluate(() => {
+      const footer = document.querySelector('footer[aria-label]') as HTMLElement | null;
+      return {
+        innerH: window.innerHeight,
+        docScrollH: document.documentElement.scrollHeight,
+        scrollY: window.scrollY,
+        footerBottom: footer ? Math.round(footer.getBoundingClientRect().bottom) : -1,
+      };
+    });
+    expect(metrics.docScrollH).toBeLessThanOrEqual(metrics.innerH);
+    expect(metrics.scrollY).toBe(0);
+    expect(metrics.footerBottom).toBe(metrics.innerH);
+  });
 });
