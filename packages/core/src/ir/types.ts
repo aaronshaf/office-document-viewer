@@ -221,6 +221,8 @@ export interface ImageNode {
     readonly bottomPct: number;
     readonly leftPct: number;
   };
+  /** Multiplicative blip alpha (`a:alphaModFix/@amt`), CSS opacity in `[0, 1]`. */
+  readonly opacity?: number;
   /**
    * Out-of-flow placement of a decorative shape or watermark (`wp:anchor` with `wp:wrapNone`, VML `position:absolute`).
    * The node then has `widthPt` / `heightPt` of 0 so line measurement ignores it; the real box lives here and the
@@ -1147,6 +1149,37 @@ export interface PdfEncryptionInfo {
   readonly encryptMetadata: boolean;
 }
 
+/** One list item inside a {@link PdfPageSemanticBlock} of kind `'list'`. */
+export interface PdfPageSemanticListItem {
+  /** Top-down page-point bounding box of the item. */
+  readonly bbox: PdfRect;
+  /** Indices into `PdfPage.textSpans` that make up this item. */
+  readonly spanIndices: readonly number[];
+}
+
+/**
+ * Semantic structure for Pages mode (fixed layout): which `PdfPage.textSpans` form a heading, paragraph, list,
+ * blockquote or footnote. The renderer wraps the real `.odv-pdf-span` elements in absolutely positioned semantic
+ * elements at `bbox` so painted pixels stay identical while assistive tech gets real document structure.
+ */
+export interface PdfPageSemanticBlock {
+  readonly kind: 'heading' | 'paragraph' | 'list' | 'blockquote' | 'footnote';
+  /** Heading level (`kind === 'heading'`). */
+  readonly level?: 1 | 2 | 3 | 4 | 5 | 6;
+  /** `true` for `<ol>` (`kind === 'list'`). */
+  readonly ordered?: boolean;
+  /** First number of an ordered list. */
+  readonly start?: number;
+  /** Top-down page-point bounding box of the block. */
+  readonly bbox: PdfRect;
+  /** Indices into `PdfPage.textSpans` (for lists: the union of all item spans). */
+  readonly spanIndices: readonly number[];
+  /** List items (`kind === 'list'` only). */
+  readonly items?: readonly PdfPageSemanticListItem[];
+  /** `'struct-tree'` when author-tagged, otherwise `'inferred'`. */
+  readonly source: 'struct-tree' | 'inferred';
+}
+
 export interface PdfPage {
   readonly pageNumber: number;
   /** Visible width in pt after CropBox clamping, `/Rotate` and `/UserUnit`. */
@@ -1170,6 +1203,10 @@ export interface PdfPage {
   readonly inferredArtifactCount?: number;
   /** Unified reading-order indices into `textSpans` produced by `@office-document-viewer/pdf-a11y`. */
   readonly spanOrder?: readonly number[];
+  /** Indices into `textSpans` for running headers / footers / page numbers (hidden from assistive tech in Pages mode). */
+  readonly artifactSpanIndices?: readonly number[];
+  /** Semantic blocks over `textSpans` for Pages-mode wrappers (headings, paragraphs, lists, footnotes). */
+  readonly pageSemantics?: readonly PdfPageSemanticBlock[];
 }
 
 /** Fixed-layout PDF (ISO 32000-1 / 32000-2) or OpenXPS / XPS 1.0 (ECMA-388) document. */

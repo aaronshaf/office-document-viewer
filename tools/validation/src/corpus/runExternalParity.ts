@@ -9,9 +9,10 @@
  * Usage:
  *   bun tools/validation/src/corpus/runExternalParity.ts [options]
  *     --format <docx|odt|pdf|pptx|odp>  Filter by format (repeatable or comma-separated)
+ *     --filter <substring>              Case-insensitive match on entry id or title
  *     --limit <N>                       Audit at most N cached dissertations
  *     --visual                          Also run LibreOffice/Poppler vs ODV Chromium SSIM
- *     --pages <spec>                    Sample page spec for visual SSIM (default: 1,2,3)
+ *     --pages <spec>                    Visual SSIM page sample (default: 1,2,3); supports 1, first,mid,last, etc.
  *     --dpi <N>                         Raster DPI for visual SSIM (default: 96)
  *     --with-metric-fonts               Inject @fontsource metric twins into Chromium
  *     --out <path>                      Output JSON summary path (default: .cache/external-corpus/parity-summary.json)
@@ -110,6 +111,7 @@ async function main(argv: readonly string[]): Promise<number> {
     args: [...argv],
     options: {
       format: { type: 'string', multiple: true },
+      filter: { type: 'string' },
       limit: { type: 'string' },
       visual: { type: 'boolean' },
       pages: { type: 'string' },
@@ -131,13 +133,22 @@ async function main(argv: readonly string[]): Promise<number> {
   let items = listCachedExternalEntries().filter(
     ({ entry }) => formatFilter.size === 0 || formatFilter.has(entry.format),
   );
+  const filterNeedle = values.filter?.trim().toLowerCase() ?? '';
+  if (filterNeedle.length > 0) {
+    items = items.filter(
+      ({ entry }) =>
+        entry.id.toLowerCase().includes(filterNeedle) || entry.title.toLowerCase().includes(filterNeedle),
+    );
+  }
   if (values.limit !== undefined) {
     const n = Number.parseInt(values.limit, 10);
     if (Number.isFinite(n) && n >= 0) items = items.slice(0, n);
   }
   if (items.length === 0) {
+    const filterHint =
+      filterNeedle.length > 0 ? ` (filter="${values.filter}" matched nothing)` : '';
     console.error(
-      `No cached external dissertations found in ${EXTERNAL_CACHE_DIR}. Run fetchExternalCorpus.ts first.`,
+      `No cached external dissertations found in ${EXTERNAL_CACHE_DIR}${filterHint}. Run fetchExternalCorpus.ts first.`,
     );
     return 1;
   }

@@ -4,6 +4,10 @@
  * (`runPdfA11yBench.ts`), merges Lean conformance & fact-ledger telemetry, and exports
  * `apps/viewer/public/status/parity-report.json` for the `/status/` dashboard.
  *
+ * `documents[]` is ONE unified listing: the core suites, the cached external open-access
+ * dissertations, and the cached PDF.js regression fixtures are merged into the same row shape
+ * (users do not care which corpus a document came from). `summary` / `byFormat` cover all rows.
+ *
  * Usage: bun tools/validation/src/visual/exportStatusReport.ts [--no-deep-pages]
  */
 import { execFileSync } from 'node:child_process';
@@ -94,6 +98,31 @@ export interface DeepPageSample {
   readonly sampledPages: readonly number[];
   readonly pageSsim: readonly number[];
   readonly meanSsim: number;
+}
+
+/** Deep-page SSIM samples (first · mid · last) attached inline onto a document row. */
+export interface StatusDeepPageInline {
+  readonly sampledPages: readonly number[];
+  readonly pageSsim: readonly number[];
+}
+
+/**
+ * One row of the unified Document Parity listing. `odvPages` / `refPages` are `null` when the
+ * upstream baseline does not record page counts (PDF.js fixtures); `pageMatch` is still honest.
+ * `openable` is true only when `file` is a demo document served under `/test-documents/`.
+ */
+export interface StatusDocumentRow {
+  readonly file: string;
+  readonly title: string;
+  readonly format: string;
+  readonly odvPages: number | null;
+  readonly refPages: number | null;
+  readonly pageDelta: number;
+  readonly pageMatch: boolean;
+  readonly meanSsim: number | null;
+  readonly pageSsim: readonly number[];
+  readonly openable: boolean;
+  readonly deepPageSamples?: StatusDeepPageInline;
 }
 
 interface SuiteEntry {
@@ -380,6 +409,220 @@ export function loadPdfjsParityFromCache(
   }
 }
 
+const MAX_TITLE_CHARS = 110;
+
+/** Collapses whitespace and truncates very long thesis titles so table rows stay compact. */
+export function cleanDocumentTitle(raw: string, fallback: string): string {
+  const title = raw.replace(/\s+/g, ' ').trim();
+  if (title.length === 0) return fallback;
+  return title.length > MAX_TITLE_CHARS ? `${title.slice(0, MAX_TITLE_CHARS - 1).trimEnd()}…` : title;
+}
+
+const PDFJS_ACRONYMS: Readonly<Record<string, string>> = {
+  cid: 'CID',
+  cff: 'CFF',
+  jbig2: 'JBIG2',
+  jpx: 'JPX',
+  smask: 'SMask',
+  xref: 'xref',
+  mcid: 'MCID',
+  url: 'URL',
+  acroform: 'AcroForm',
+  type3: 'Type 3',
+};
+
+/** `pdfjs/ArabicCIDTrueType.pdf` → `Arabic CID TrueType`; `acroform_calculation_order.pdf` → `AcroForm Calculation Order`. */
+export function pdfjsFixtureTitle(label: string): string {
+  const stem = basename(label).replace(/\.[^.]+$/, '');
+  const words = stem
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .replace(/([A-Za-z])(\d{3,})/g, '$1 $2')
+    .split(/[\s_-]+/)
+    .filter((w) => w.length > 0)
+    .map((w) => PDFJS_ACRONYMS[w.toLowerCase()] ?? (/^[a-z]/.test(w) ? w[0]!.toUpperCase() + w.slice(1) : w));
+  return words.join(' ').replace('True Type', 'TrueType');
+}
+
+function meanOfNumbers(values: readonly number[]): number | null {
+  return values.length > 0 ? round4(values.reduce((a, b) => a + b, 0) / values.length) : null;
+}
+
+interface ExternalDocRow {
+  readonly id?: string;
+  readonly title?: string;
+  readonly format?: string;
+  readonly libreOfficePages?: number | null;
+  readonly odvPages?: number | null;
+  readonly pageDelta?: number | null;
+  readonly meanSsim?: number | null;
+  readonly pageSsim?: readonly number[];
+}
+
+/**
+ * Maps cached external-dissertation parity rows into unified document rows (not openable: the
+ * binaries are never committed). Returns `[]` (fail-soft) when the cache is missing or unreadable.
+ */
+export function loadExternalDocumentRowsFromCache(parityPath = EXTERNAL_PARITY_PATH): readonly StatusDocumentRow[] {
+  if (!existsSync(parityPath)) return [];
+  try {
+    const raw = JSON.parse(readFileSync(parityPath, 'utf8')) as { readonly rows?: readonly ExternalDocRow[] };
+    const rows: StatusDocumentRow[] = [];
+    const sourceRows = Array.isArray(raw.rows) ? raw.rows : [];
+    // `zenodo-14265682-some-long-slug` → `zenodo-14265682` keeps the exported JSON small; fall back
+    // to the full id if shortening would ever collide.
+    const shortIds = sourceRows.map((row) => /^[a-z]+-\d+/i.exec(row.id ?? '')?.[0] ?? row.id ?? '');
+    const shortIdsUnique = new Set(shortIds).size === shortIds.length;
+    for (const [index, row] of sourceRows.entries()) {
+      const format = String(row.format ?? '').toLowerCase();
+      if (format === '') continue;
+      const id = (shortIdsUnique ? shortIds[index] : row.id) || `external-${index}`;
+      const ssims = (row.pageSsim ?? ([] as readonly number[])).filter((v: number) => Number.isFinite(v)).map(round4);
+      const meanSsim =
+        typeof row.meanSsim === 'number' && Number.isFinite(row.meanSsim) ? round4(row.meanSsim) : meanOfNumbers(ssims);
+      const pageDelta = row.pageDelta ?? 0;
+      rows.push({
+        file: `${id}.${format}`,
+        title: cleanDocumentTitle(row.title ?? '', id),
+        format: format.toUpperCase(),
+        odvPages: row.odvPages ?? null,
+        refPages: row.libreOfficePages ?? null,
+        pageDelta,
+        pageMatch: pageDelta === 0,
+        meanSsim,
+        pageSsim: ssims,
+        openable: false,
+      });
+    }
+    return rows;
+  } catch {
+    return [];
+  }
+}
+
+interface PdfjsDocRow {
+  readonly label?: string;
+  readonly pageSsim?: readonly number[];
+  readonly pageMatch?: boolean;
+}
+
+/**
+ * Maps cached PDF.js regression fixtures into unified document rows. The baseline does not record
+ * page counts, so `odvPages` / `refPages` are `null` and `pageDelta` is 0.
+ */
+export function loadPdfjsDocumentRowsFromCache(
+  baselinePath = PDFJS_BASELINE_PATH,
+): readonly StatusDocumentRow[] {
+  if (!existsSync(baselinePath)) return [];
+  try {
+    const raw = JSON.parse(readFileSync(baselinePath, 'utf8')) as { readonly documents?: readonly PdfjsDocRow[] };
+    const rows: StatusDocumentRow[] = [];
+    for (const doc of Array.isArray(raw.documents) ? raw.documents : []) {
+      if (!doc.label) continue;
+      const ssims = (doc.pageSsim ?? ([] as readonly number[])).filter((v: number) => Number.isFinite(v)).map(round4);
+      rows.push({
+        file: doc.label,
+        title: pdfjsFixtureTitle(doc.label),
+        format: 'PDF',
+        odvPages: null,
+        refPages: null,
+        pageDelta: 0,
+        pageMatch: doc.pageMatch === true,
+        meanSsim: meanOfNumbers(ssims),
+        pageSsim: ssims,
+        openable: false,
+      });
+    }
+    return rows;
+  } catch {
+    return [];
+  }
+}
+
+/** Attaches first · mid · last samples inline onto the matching (core) document rows. */
+export function attachDeepPageSamples(
+  documents: readonly StatusDocumentRow[],
+  samples: readonly DeepPageSample[] | undefined,
+): readonly StatusDocumentRow[] {
+  if (samples === undefined || samples.length === 0) return documents;
+  const byFile = new Map(samples.map((s) => [s.file, s]));
+  return documents.map((d) => {
+    const sample = byFile.get(d.file);
+    return sample === undefined || !d.openable
+      ? d
+      : { ...d, deepPageSamples: { sampledPages: sample.sampledPages, pageSsim: sample.pageSsim } };
+  });
+}
+
+/**
+ * Serialises the report with 2-space indentation but ONE line per `documents[]` row, keeping
+ * `parity-report.json` small (the unified listing carries 160+ rows).
+ */
+export function serializeStatusReport(report: { readonly documents: readonly StatusDocumentRow[] }): string {
+  const { documents, ...rest } = report as { readonly documents: readonly StatusDocumentRow[] } & Record<string, unknown>;
+  const placeholder = '__ODV_DOCUMENTS__';
+  const head = JSON.stringify({ ...rest, documents: placeholder }, null, 2);
+  const lines = documents.map((d) => `    ${JSON.stringify(d)}`);
+  return `${head.replace(`"${placeholder}"`, `[\n${lines.join(',\n')}\n  ]`)}\n`;
+}
+
+export interface StatusUnifiedSummary {
+  readonly total: number;
+  readonly measured: number;
+  readonly pageMatches: number;
+  readonly pageMismatches: number;
+  readonly meanAbsPageDelta: number;
+  readonly maxAbsPageDelta: number;
+  readonly meanSsim: number | null;
+  readonly minSsim: number | null;
+}
+
+export interface StatusFormatSummary {
+  readonly count: number;
+  readonly pageMatches: number;
+  readonly meanSsim: number;
+  readonly minSsim: number;
+}
+
+/**
+ * Summarises the entire unified `documents[]` array. `meanSsim` is the mean of per-document means,
+ * `minSsim` is the single worst page anywhere, and page-delta stats only count rows whose upstream
+ * baseline recorded page counts.
+ */
+export function summarizeUnifiedDocuments(documents: readonly StatusDocumentRow[]): {
+  readonly summary: StatusUnifiedSummary;
+  readonly byFormat: Readonly<Record<string, StatusFormatSummary>>;
+} {
+  const measured = documents.filter((d) => d.meanSsim !== null);
+  const counted = documents.filter((d) => d.odvPages !== null);
+  const absDeltas = counted.map((d) => Math.abs(d.pageDelta));
+  const allPageSsims = documents.flatMap((d) => d.pageSsim);
+  const summary: StatusUnifiedSummary = {
+    total: documents.length,
+    measured: measured.length,
+    pageMatches: documents.filter((d) => d.pageMatch).length,
+    pageMismatches: documents.filter((d) => !d.pageMatch).length,
+    meanAbsPageDelta: absDeltas.length > 0 ? round4(absDeltas.reduce((a, b) => a + b, 0) / absDeltas.length) : 0,
+    maxAbsPageDelta: absDeltas.length > 0 ? Math.max(...absDeltas) : 0,
+    meanSsim: meanOfNumbers(measured.map((d) => d.meanSsim as number)),
+    minSsim: allPageSsims.length > 0 ? round4(Math.min(...allPageSsims)) : null,
+  };
+
+  const byFormat: Record<string, StatusFormatSummary> = {};
+  for (const fmt of ['PDF', 'DOCX', 'ODT', 'PPTX', 'ODP']) {
+    const group = documents.filter((d) => d.format === fmt);
+    if (group.length === 0) continue;
+    const groupSsims = group.flatMap((d) => d.pageSsim);
+    byFormat[fmt] = {
+      count: group.length,
+      pageMatches: group.filter((d) => d.pageMatch).length,
+      meanSsim: meanOfNumbers(group.filter((d) => d.meanSsim !== null).map((d) => d.meanSsim as number)) ?? 0,
+      minSsim: groupSsims.length > 0 ? round4(Math.min(...groupSsims)) : 0,
+    };
+  }
+  return { summary, byFormat };
+}
+
 /** Maps WASM island size checks into status-dashboard telemetry rows. */
 export function mapWasmIslandsForStatus(repoRoot: string): readonly StatusWasmIsland[] {
   const report = checkAllWasmSizeBudgets(repoRoot);
@@ -493,44 +736,29 @@ function collectDeepPageSamples(withDeepPages: boolean): readonly DeepPageSample
 
 function buildReportFromVisual(visual: VisualJsonPayload, withDeepPages: boolean) {
   const metaByFile = new Map(CORPUS.map((c) => [c.file, c]));
-  const documents = visual.docs.map((d) => {
+  const coreDocuments: readonly StatusDocumentRow[] = visual.docs.map((d) => {
     const file = basename(d.label);
-    const meta = metaByFile.get(file);
-    const format = extname(file).slice(1).toUpperCase();
-    const ssims = (d.pageSsim ?? []).filter((v) => Number.isFinite(v));
-    const meanSsim = ssims.length > 0 ? round4(ssims.reduce((a, b) => a + b, 0) / ssims.length) : null;
+    const ssims = (d.pageSsim ?? []).filter((v) => Number.isFinite(v)).map(round4);
     return {
       file,
-      title: meta?.title ?? file,
-      format,
-      suite: meta?.suite ?? 'benchmark',
-      viewerPath: `/test-documents/${file}`,
+      title: metaByFile.get(file)?.title ?? file,
+      format: extname(file).slice(1).toUpperCase(),
       odvPages: d.odvPages,
       refPages: d.loPages,
       pageDelta: d.pageDelta,
       pageMatch: d.pageMatch,
-      meanSsim,
-      pageSsim: ssims.map(round4),
-      words: d.structure?.words ?? 0,
+      meanSsim: meanOfNumbers(ssims),
+      pageSsim: ssims,
+      openable: true,
     };
   });
-
-  const byFormat: Record<
-    string,
-    { count: number; pageMatches: number; meanSsim: number; minSsim: number }
-  > = {};
-  for (const fmt of ['PDF', 'DOCX', 'ODT', 'PPTX', 'ODP']) {
-    const group = documents.filter((d) => d.format === fmt);
-    if (group.length === 0) continue;
-    const allSsims = group.flatMap((d) => d.pageSsim);
-    byFormat[fmt] = {
-      count: group.length,
-      pageMatches: group.filter((d) => d.pageMatch).length,
-      meanSsim:
-        allSsims.length > 0 ? round4(allSsims.reduce((a, b) => a + b, 0) / allSsims.length) : 0,
-      minSsim: allSsims.length > 0 ? round4(Math.min(...allSsims)) : 0,
-    };
-  }
+  const deepPageSamples = collectDeepPageSamples(withDeepPages);
+  const documents = [
+    ...attachDeepPageSamples(coreDocuments, deepPageSamples),
+    ...loadExternalDocumentRowsFromCache(EXTERNAL_PARITY_PATH),
+    ...loadPdfjsDocumentRowsFromCache(PDFJS_BASELINE_PATH),
+  ];
+  const { summary, byFormat } = summarizeUnifiedDocuments(documents);
 
   const upstream = JSON.parse(readFileSync(UPSTREAM_PATH, 'utf8')) as {
     readonly commit?: string;
@@ -577,10 +805,7 @@ function buildReportFromVisual(visual: VisualJsonPayload, withDeepPages: boolean
           }),
         };
 
-  const pdfjsParity = loadPdfjsParityFromCache(ROOT, PDFJS_BASELINE_PATH);
-  const externalDissertations = loadExternalDissertationsFromCache(EXTERNAL_PARITY_PATH, EXTERNAL_MANIFEST_PATH);
   const wasmIslands = mapWasmIslandsForStatus(ROOT);
-  const deepPageSamples = collectDeepPageSamples(withDeepPages);
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -590,16 +815,7 @@ function buildReportFromVisual(visual: VisualJsonPayload, withDeepPages: boolean
       soffice: visual.tools.soffice ?? 'LibreOffice',
       pdftoppm: visual.tools.pdftoppm === true,
     },
-    summary: {
-      total: visual.summary.total,
-      measured: visual.summary.measured,
-      pageMatches: visual.summary.pageMatches,
-      pageMismatches: visual.summary.pageMismatches,
-      meanAbsPageDelta: round4(visual.summary.meanAbsPageDelta),
-      maxAbsPageDelta: visual.summary.maxAbsPageDelta,
-      meanSsim: visual.meanSsim !== undefined ? round4(visual.meanSsim) : null,
-      minSsim: visual.minSsim !== undefined ? round4(visual.minSsim) : null,
-    },
+    summary,
     facts: {
       upstreamCommit: upstream.commit ?? 'unknown',
       suitesTotal: conf.suites.length,
@@ -615,10 +831,7 @@ function buildReportFromVisual(visual: VisualJsonPayload, withDeepPages: boolean
     byFormat,
     documents,
     pdfA11yBenchmark,
-    ...(externalDissertations !== null ? { externalDissertations } : {}),
-    ...(pdfjsParity !== null ? { pdfjsParity } : {}),
     wasmIslands,
-    ...(deepPageSamples !== undefined ? { deepPageSamples } : {}),
   };
 
   return report;
@@ -643,27 +856,21 @@ if (isMain()) {
   const visual = runVisualDiffCli(['--dpi', '110', '--max-pages', '2', '--files', filesArg]);
   const report = buildReportFromVisual(visual, withDeepPages);
 
-  writeFileSync(OUT_PATH, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+  writeFileSync(OUT_PATH, serializeStatusReport(report), 'utf8');
   console.log(
-    `Wrote ${OUT_PATH}: ${report.documents.length} docs, meanSsim=${report.summary.meanSsim}, pageMatches=${report.summary.pageMatches}/${report.summary.measured}, vectors=${report.facts.vectorsPassed}/${report.facts.vectorsTotal}, facts=${report.facts.factsMapped}/${report.facts.factsTotal}`,
+    `Wrote ${OUT_PATH}: ${report.documents.length} docs, meanSsim=${report.summary.meanSsim}, pageMatches=${report.summary.pageMatches}/${report.summary.total}, vectors=${report.facts.vectorsPassed}/${report.facts.vectorsTotal}, facts=${report.facts.factsMapped}/${report.facts.factsTotal}`,
   );
   if (report.pdfA11yBenchmark !== null) {
     console.log(
       `  PDF A11y round-trip: measured=${report.pdfA11yBenchmark.measuredDocs}/${report.pdfA11yBenchmark.totalDocs} meanR_body=${report.pdfA11yBenchmark.meanBodyPreservation} maxFPR_art=${report.pdfA11yBenchmark.maxArtifactFalsePositiveRate} allPuaClean=${report.pdfA11yBenchmark.allPuaClean}`,
     );
   }
-  if ('pdfjsParity' in report && report.pdfjsParity) {
-    console.log(
-      `  PDF.js parity cache: total=${report.pdfjsParity.total} meanSsim=${report.pdfjsParity.meanSsim} categories=${report.pdfjsParity.byCategory.length}`,
-    );
-  }
   if (report.wasmIslands.length > 0) {
     const okCount = report.wasmIslands.filter((i) => i.ok && !i.skipped).length;
     console.log(`  WASM islands: ${okCount}/${report.wasmIslands.length} within budget`);
   }
-  if ('deepPageSamples' in report && report.deepPageSamples) {
-    console.log(`  Deep-page samples: ${report.deepPageSamples.length} flagship documents`);
-  }
+  const deepCount = report.documents.filter((d) => d.deepPageSamples !== undefined).length;
+  if (deepCount > 0) console.log(`  Deep-page samples inlined on ${deepCount} flagship documents`);
   for (const [fmt, stats] of Object.entries(report.byFormat)) {
     console.log(
       `  ${fmt.padEnd(5)} count=${stats.count} matches=${stats.pageMatches}/${stats.count} meanSsim=${stats.meanSsim} minSsim=${stats.minSsim}`,

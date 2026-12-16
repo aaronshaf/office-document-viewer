@@ -735,6 +735,10 @@
     "versus": "{{n}} vs {{m}}",
     "pagesMatch": "{{n}} {{unit}} — coincide con la referencia de {{tool}}",
     "pagesMismatch": "Se renderizaron {{n}} {{unit}} frente a {{ref}} en {{tool}} ({{delta}})",
+    "pagesMatchNoCount": "El número de páginas coincide con la referencia de {{tool}}",
+    "pagesMismatchNoCount": "El número de páginas difiere de la referencia de {{tool}}",
+    "deepPagesInline": "SSIM en las páginas muestreadas: {{detail}}",
+    "samplePage": "p. {{n}}",
     "a11yLede": "Prueba de ida y vuelta en circuito cerrado: documentos DOCX/ODT convertidos a PDF con <lo>LibreOffice</lo>, despojados de todas las etiquetas de estructura PDF y reconstruidos por <code>@office-document-viewer/pdf-a11y</code>.",
     "captionA11y": "Resultados de la prueba de ida y vuelta de accesibilidad de PDF por documento",
     "colBodyRecall": "Recuperación del cuerpo",
@@ -763,22 +767,6 @@
       "factsUnimplemented": "Hechos registrados de la especificación en los que el visor aún no actúa.",
       "factsSuites": "Grupos con nombre de vectores de conformidad; cada fila muestra cuántos pasan."
     },
-    "pdfjsParity": {
-      "title": "Paridad visual con PDF.js (32 fixtures Apache-2.0)",
-      "lede": "SSIM medio frente a la referencia Poppler · {{license}} · commit {{sha}}",
-      "caption": "Paridad visual de PDF.js por categoría de fixture upstream (corpus Apache-2.0)",
-      "colCategory": "Categoría",
-      "colDocs": "Docs",
-      "colMin": "SSIM mínimo"
-    },
-    "deepPages": {
-      "title": "Paridad de libros en páginas profundas (primera · media · última)",
-      "lede": "SSIM en la página 1, la doble página central y la última página de tesis y artículos largos.",
-      "caption": "Muestras SSIM de páginas profundas para documentos de varias páginas",
-      "colFirst": "Primera",
-      "colMid": "Media",
-      "colLast": "Última"
-    },
     "wasm": {
       "title": "Presupuestos de islas WASM sin servidor",
       "lede": "Módulos Rust WASM del cliente cargados bajo demanda; las barras muestran el tamaño Brotli frente al límite de CI.",
@@ -802,18 +790,6 @@
       "colSuite": "Suite",
       "colPassed": "Superados",
       "colTotal": "Total"
-    },
-    "externalCorpus": {
-      "summaryLabel": "Tesis externas",
-      "summarySub": "0 infracciones de IR · SSIM medio {{ssim}}",
-      "title": "Corpus externo de tesis ({{total}} tesis de acceso abierto)",
-      "lede": "{{parsedOk}}/{{total}} analizados · {{irClean}}/{{total}} sin infracciones de IR · SSIM medio {{meanSsim}} · Cero binarios en Git (Zenodo {{licenses}})",
-      "caption": "Desglose por formato de la paridad del corpus externo de tesis de acceso abierto",
-      "colFormat": "Formato",
-      "colDocs": "Docs",
-      "colClean": "IR limpio",
-      "colPages": "Páginas exactas",
-      "colMin": "SSIM mín."
     }
   },
   "compare": {

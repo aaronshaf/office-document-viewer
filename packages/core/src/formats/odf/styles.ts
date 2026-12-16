@@ -37,6 +37,49 @@ function child(el: XmlElement, name: string): XmlElement | undefined {
   return undefined;
 }
 
+/**
+ * Decodes an OpenDocument style name.
+ *
+ * ODF 1.3/1.4 Part 3 §19.476 `style:name` and `style:display-name` identify one style.
+ * Producers that still follow the OpenOffice.org NCName encoding write characters outside
+ * that production as `_` + hexadecimal code point + `_` in `style:name` (U+0020 → `_20_`,
+ * U+005F → `_5f_`) and put the readable spelling in `style:display-name`. `text:style-name`
+ * may cite either form. Decoding is idempotent for names that contain no such escape.
+ */
+export function decodeOdfStyleName(name: string): string {
+  let out = '';
+  for (let i = 0; i < name.length; i++) {
+    if (name.charCodeAt(i) === 0x5f) {
+      const end = name.indexOf('_', i + 1);
+      const hex = end > i + 1 ? name.slice(i + 1, end) : '';
+      if (hex !== '' && /^[0-9a-fA-F]+$/.test(hex)) {
+        const cp = Number.parseInt(hex, 16);
+        if (cp >= 0 && cp <= 0x10ffff) {
+          out += String.fromCodePoint(cp);
+          i = end;
+          continue;
+        }
+      }
+    }
+    out += name.charAt(i);
+  }
+  return out;
+}
+
+/** Raw `style:name`, its decoded spelling, and `style:display-name`, without duplicates. */
+function odfStyleNameKeys(raw: string, displayName?: string): string[] {
+  const keys: string[] = [];
+  const add = (value: string | undefined): void => {
+    if (value === undefined || value === '') return;
+    if (!keys.includes(value)) keys.push(value);
+    const decoded = decodeOdfStyleName(value);
+    if (decoded !== value && !keys.includes(decoded)) keys.push(decoded);
+  };
+  add(raw);
+  add(displayName);
+  return keys;
+}
+
 // ---------------------------------------------------------------------------
 // Layers
 // ---------------------------------------------------------------------------
@@ -473,7 +516,11 @@ function parseTextProps(
 
   const fontName = st(el, 'font-name');
   const fontFamily = fo(el, 'font-family');
-  if (fontName !== undefined && fontName !== '') set.fontFamily = fontFamilies.get(fontName) ?? fontName;
+  if (fontName !== undefined && fontName !== '') {
+    // §19.476: `style:font-name` may cite the encoded `style:font-face/@style:name` or its decoded spelling.
+    const decodedFont = decodeOdfStyleName(fontName);
+    set.fontFamily = fontFamilies.get(fontName) ?? fontFamilies.get(decodedFont) ?? decodedFont;
+  }
   else if (fontFamily !== undefined && fontFamily.trim() !== '') {
     const primary = stripQuotes(fontFamily);
     if (primary !== '') set.fontFamily = primary;
@@ -1109,14 +1156,47 @@ export interface MasterPageDef {
   readonly footerFirst?: XmlElement;
 }
 
+function pageLayoutPropertyElements(el: XmlElement): XmlElement[] {
+  const out: XmlElement[] = [];
+  for (const c of el.children) {
+    if (c.type === 'element' && c.ns === ODF_NS.style && c.localName === 'page-layout-properties') out.push(c);
+  }
+  return out;
+}
+
+/** Last `style:page-layout-properties` that defines the attribute wins (ODF 1.3/1.4 §17.2). */
+function lastPageLayoutAttr(props: readonly XmlElement[], read: (el: XmlElement) => string | undefined): string | undefined {
+  let found: string | undefined;
+  for (const el of props) {
+    const value = read(el);
+    if (value !== undefined) found = value;
+  }
+  return found;
+}
+
 function parsePageLayout(el: XmlElement, name: string): PageLayoutDef {
-  const props = child(el, 'page-layout-properties');
-  const margins = props === undefined ? {} : parseSpacing(props, 'margin');
-  const widthPt = parseOdfLengthPt(fo(props, 'page-width'));
-  const heightPt = parseOdfLengthPt(fo(props, 'page-height'));
-  const orient = st(props, 'print-orientation');
+  // ODF 1.3/1.4 §17.2: a page layout has one `style:page-layout-properties`. Some producers emit a
+  // leading stub (`style:layout-grid-standard-mode` only) and a second element that carries
+  // `fo:page-width` / `fo:margin-*`. Merge them; a defined attribute on a later sibling overrides.
+  // `style:default-page-layout` is a separate fallback (§16.4) and is not read here.
+  const propsList = pageLayoutPropertyElements(el);
+  let margins: { top?: number; right?: number; bottom?: number; left?: number } = {};
+  for (const props of propsList) {
+    const spacing = parseSpacing(props, 'margin');
+    if (spacing.top !== undefined) margins = { ...margins, top: spacing.top };
+    if (spacing.right !== undefined) margins = { ...margins, right: spacing.right };
+    if (spacing.bottom !== undefined) margins = { ...margins, bottom: spacing.bottom };
+    if (spacing.left !== undefined) margins = { ...margins, left: spacing.left };
+  }
+  const widthPt = parseOdfLengthPt(lastPageLayoutAttr(propsList, (p) => fo(p, 'page-width')));
+  const heightPt = parseOdfLengthPt(lastPageLayoutAttr(propsList, (p) => fo(p, 'page-height')));
+  const orient = lastPageLayoutAttr(propsList, (p) => st(p, 'print-orientation'));
   const orientation = orient === 'landscape' || orient === 'portrait' ? orient : undefined;
-  const columnsEl = props === undefined ? undefined : child(props, 'columns');
+  let columnsEl: XmlElement | undefined;
+  for (const props of propsList) {
+    const found = child(props, 'columns');
+    if (found !== undefined) columnsEl = found;
+  }
   const colCount = Number.parseInt(fo(columnsEl, 'column-count') ?? '1', 10);
   let columnGapPt = parseOdfLengthPt(fo(columnsEl, 'column-gap'));
   if (columnGapPt === undefined && columnsEl !== undefined) {
@@ -1129,11 +1209,11 @@ function parsePageLayout(el: XmlElement, name: string): PageLayoutDef {
   }
   const colSepEl = columnsEl === undefined ? undefined : child(columnsEl, 'column-sep');
   const columnRule = colSepEl !== undefined && st(colSepEl, 'style') !== 'none' ? true : undefined;
-  const first = Number.parseInt(st(props, 'first-page-number') ?? '', 10);
-  const gridModeRaw = st(props, 'layout-grid-mode');
+  const first = Number.parseInt(lastPageLayoutAttr(propsList, (p) => st(p, 'first-page-number')) ?? '', 10);
+  const gridModeRaw = lastPageLayoutAttr(propsList, (p) => st(p, 'layout-grid-mode'));
   const lineGridMode = gridModeRaw === 'line' ? 'lines' : gridModeRaw === 'both' ? 'linesAndChars' : undefined;
-  const gridBasePt = parseOdfLengthPt(st(props, 'layout-grid-base-height'));
-  const gridRubyPt = parseOdfLengthPt(st(props, 'layout-grid-ruby-height'));
+  const gridBasePt = parseOdfLengthPt(lastPageLayoutAttr(propsList, (p) => st(p, 'layout-grid-base-height')));
+  const gridRubyPt = parseOdfLengthPt(lastPageLayoutAttr(propsList, (p) => st(p, 'layout-grid-ruby-height')));
   const lineGridPitchPt = gridBasePt !== undefined && gridBasePt > 0 ? gridBasePt + (gridRubyPt !== undefined && gridRubyPt > 0 ? gridRubyPt : 0) : undefined;
 
   const hf = (container: 'header-style' | 'footer-style'): { height: number; gap: number; dynamic: boolean } => {
@@ -1415,6 +1495,8 @@ export class OdfStyleSheet {
         const stripped = rawFamily !== undefined ? stripQuotes(rawFamily) : '';
         const family = stripped !== '' ? stripped : name;
         this.fontFamilies.set(name, family);
+        const decodedFont = decodeOdfStyleName(name);
+        if (decodedFont !== name && !this.fontFamilies.has(decodedFont)) this.fontFamilies.set(decodedFont, family);
         const generic = GENERIC[st(face, 'font-family-generic') ?? ''];
         const pitch = st(face, 'font-pitch');
         const panose = sv(face, 'panose-1');
@@ -1455,7 +1537,7 @@ export class OdfStyleSheet {
           const footerLeft = pick('footer-left');
           const headerFirst = pick('header-first');
           const footerFirst = pick('footer-first');
-          this.masterPages.set(name, {
+          const master: MasterPageDef = {
             name,
             ...(layoutName !== undefined ? { layoutName } : {}),
             ...(header !== undefined ? { header } : {}),
@@ -1464,7 +1546,11 @@ export class OdfStyleSheet {
             ...(footerLeft !== undefined ? { footerLeft } : {}),
             ...(headerFirst !== undefined ? { headerFirst } : {}),
             ...(footerFirst !== undefined ? { footerFirst } : {}),
-          });
+          };
+          // §19.476: cite the master by `style:name` or its decoded / display spelling.
+          for (const alias of odfStyleNameKeys(name, st(mp, 'display-name'))) {
+            if (alias === name || !this.masterPages.has(alias)) this.masterPages.set(alias, master);
+          }
         }
       }
     }
@@ -1506,32 +1592,51 @@ export class OdfStyleSheet {
         if (name === undefined || family === undefined) continue;
         const parent = st(el, 'parent-style-name');
         const props = propsFromStyleElement(el, this.fontFamilies, this.themeColors);
-        styles.set(key(family, name), {
+        const style: OdfStyle = {
           family,
           name,
           ...(parent !== undefined && parent !== '' ? { parentName: parent } : {}),
           ...props,
-        });
+        };
+        // §19.476 `style:name` / `style:display-name`: index every spelling of this style.
+        for (const alias of odfStyleNameKeys(name, st(el, 'display-name'))) {
+          const k = key(family, alias);
+          if (alias === name || !styles.has(k)) styles.set(k, style);
+        }
       } else if (el.ns === ODF_NS.style && el.localName === 'default-style' && allowDefaults) {
         const family = st(el, 'family');
         if (family !== undefined) this.defaults.set(family, propsFromStyleElement(el, this.fontFamilies, this.themeColors));
       } else if (el.ns === ODF_NS.text && el.localName === 'list-style') {
         const name = st(el, 'name');
-        if (name !== undefined) lists.set(name, parseListStyle(el, name, this.fontFamilies, this.themeColors));
+        if (name !== undefined) {
+          const list = parseListStyle(el, name, this.fontFamilies, this.themeColors);
+          for (const alias of odfStyleNameKeys(name, st(el, 'display-name'))) {
+            if (alias === name || !lists.has(alias)) lists.set(alias, list);
+          }
+        }
       } else if (el.ns === ODF_NS.text && el.localName === 'outline-style') {
         const name = st(el, 'name') ?? '__outline__';
         this.outlineStyle = parseListStyle(el, name, this.fontFamilies, this.themeColors);
       } else if (el.ns === ODF_NS.style && el.localName === 'page-layout') {
         const name = st(el, 'name');
-        if (name !== undefined) this.pageLayouts.set(name, parsePageLayout(el, name));
+        if (name !== undefined) {
+          const layout = parsePageLayout(el, name);
+          for (const alias of odfStyleNameKeys(name, st(el, 'display-name'))) {
+            if (alias === name || !this.pageLayouts.has(alias)) this.pageLayouts.set(alias, layout);
+          }
+        }
       }
     }
   }
 
   private lookup(family: string, name: string, scope: StyleScope, preferNamed: boolean): OdfStyle | undefined {
-    const k = key(family, name);
     const auto = scope === 'content' ? this.autoContent : this.autoStyles;
-    return preferNamed ? (this.named.get(k) ?? auto.get(k)) : (auto.get(k) ?? this.named.get(k));
+    for (const alias of odfStyleNameKeys(name)) {
+      const k = key(family, alias);
+      const found = preferNamed ? (this.named.get(k) ?? auto.get(k)) : (auto.get(k) ?? this.named.get(k));
+      if (found !== undefined) return found;
+    }
+    return undefined;
   }
 
   /**
@@ -1562,7 +1667,11 @@ export class OdfStyleSheet {
   listStyle(name: string | undefined, scope: StyleScope): ListStyleDef | undefined {
     if (name === undefined) return undefined;
     const auto = scope === 'content' ? this.autoContentLists : this.autoStylesLists;
-    return auto.get(name) ?? this.namedLists.get(name);
+    for (const alias of odfStyleNameKeys(name)) {
+      const found = auto.get(alias) ?? this.namedLists.get(alias);
+      if (found !== undefined) return found;
+    }
+    return undefined;
   }
 
   /**

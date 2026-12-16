@@ -77,8 +77,24 @@ function mapFamilyToMetricTwin(normalized: string): MetricTwinId | null {
     case 'arial narrow':
     case 'arial black':
     case 'deja vu sans':
+    case 'dejavu sans':
+    case 'tahoma':
+    case 'lucida sans':
+    case 'lucida sans unicode':
+    case 'lucida grande':
     case 'arimo':
       return 'arimo';
+    case 'dejavu serif':
+      return 'tinos';
+    case 'dejavu sans mono':
+      return 'cousine';
+    case 'source sans pro light':
+    case 'source sans pro semibold':
+    case 'source sans pro bold':
+      return 'inter';
+    case 'symbol':
+    case 'segoe ui symbol':
+      return 'stix-two-math';
     case 'courier new':
     case 'couriernewpsmt':
     case 'courier':

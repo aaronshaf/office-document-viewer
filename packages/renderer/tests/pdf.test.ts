@@ -99,8 +99,13 @@ describe('PDF renderer', () => {
       expect(html).toContain('Hello PDF');
       const span = fromParsePdf.pages[0]!.textSpans[0]!;
       const topPt = Math.round((span.yPt - span.fontSizePt * 0.845) * 1000) / 1000;
-      expect(html).toContain(`left: ${span.xPt}pt`);
-      expect(html).toContain(`top: ${topPt}pt`);
+      const wrapperMatch = html.match(/class="odv-pdf-sem-block"[^>]*style="[^"]*left:\s*([\d.-]+)pt;\s*top:\s*([\d.-]+)pt/);
+      const spanMatch = html.match(/class="odv-pdf-span"[^>]*style="[^"]*left:\s*([\d.-]+)pt;\s*top:\s*([\d.-]+)pt/);
+      expect(spanMatch).not.toBeNull();
+      const absLeft = (wrapperMatch ? Number(wrapperMatch[1]) : 0) + Number(spanMatch![1]);
+      const absTop = (wrapperMatch ? Number(wrapperMatch[2]) : 0) + Number(spanMatch![2]);
+      expect(absLeft).toBeCloseTo(span.xPt, 2);
+      expect(absTop).toBeCloseTo(topPt, 2);
       expect(html).toContain(`font-size: ${span.fontSizePt}pt`);
     }
 

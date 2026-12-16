@@ -7,7 +7,7 @@ import type {
 } from '../../router';
 import styles from '../StatusPage.module.css';
 
-export const FORMATS = ['all', 'docx', 'odt', 'pptx', 'odp', 'pdf'] as const;
+export const FORMATS = ['all', 'docx', 'odt', 'pdf', 'pptx', 'odp'] as const;
 export type FormatKey = (typeof FORMATS)[number];
 
 export const VISUAL_SORT_COLS = new Set<StatusSortCol>(['title', 'pages', 'ssim']);
@@ -20,16 +20,29 @@ export const A11Y_SORT_COLS = new Set<StatusSortCol>([
   'footnoteF1',
 ]);
 
+/** First · mid · last SSIM samples attached inline to a long flagship document. */
+export interface DeepPageInline {
+  readonly sampledPages: readonly number[];
+  readonly pageSsim: readonly number[];
+}
+
+/**
+ * One row of the unified Document Parity listing. Core demo documents, external open-access
+ * dissertations and PDF.js fixtures share this shape; the dashboard never groups by corpus source.
+ * `odvPages` / `refPages` are `null` when the upstream baseline recorded no page counts.
+ * `openable === false` rows are measured but not shipped as demo files (rendered as plain text).
+ */
 export interface ParityDocument {
   readonly file: string;
   readonly title: string;
   readonly format: string;
-  readonly viewerPath?: string;
-  readonly odvPages: number;
-  readonly refPages: number;
+  readonly odvPages: number | null;
+  readonly refPages: number | null;
   readonly pageDelta: number;
   readonly pageMatch: boolean;
   readonly meanSsim: number | null;
+  readonly openable?: boolean;
+  readonly deepPageSamples?: DeepPageInline;
 }
 
 export interface A11yDoc {
@@ -43,14 +56,6 @@ export interface A11yDoc {
   readonly artifactFalsePositiveRate?: number;
 }
 
-export interface PdfjsCategoryRow {
-  readonly category: string;
-  readonly documents: number;
-  readonly pagesCompared: number;
-  readonly meanSsim: number | null;
-  readonly minSsim: number | null;
-}
-
 export interface WasmIslandRow {
   readonly id: string;
   readonly rawBytes: number;
@@ -62,44 +67,12 @@ export interface WasmIslandRow {
   readonly skipped: boolean;
 }
 
-export interface DeepPageRow {
-  readonly file: string;
-  readonly format: string;
-  readonly totalPages: number;
-  readonly sampledPages: readonly number[];
-  readonly pageSsim: readonly number[];
-  readonly meanSsim: number;
-}
-
-export interface ExternalDissertationFormatRow {
-  readonly format: string;
-  readonly total: number;
-  readonly parseOk: number;
-  readonly irClean: number;
-  readonly ssimMeasured: number;
-  readonly exactPageMatches: number;
-  readonly meanSsim: number | null;
-  readonly minSsim: number | null;
-}
-
-export interface ExternalDissertationsSummary {
-  readonly generatedAt: string;
-  readonly total: number;
-  readonly parsedOk: number;
-  readonly irClean: number;
-  readonly ssimMeasured: number;
-  readonly exactPageMatches: number;
-  readonly meanSsim: number | null;
-  readonly minSsim: number | null;
-  readonly licenses: readonly string[];
-  readonly byFormat: readonly ExternalDissertationFormatRow[];
-}
-
 export interface ParityReport {
   readonly generatedAt?: string;
   readonly dpi?: number;
   readonly referenceTools?: { readonly soffice?: string; readonly pdftoppm?: boolean };
   readonly summary: {
+    readonly total: number;
     readonly measured: number;
     readonly pageMatches: number;
     readonly meanSsim: number | null;
@@ -127,18 +100,7 @@ export interface ParityReport {
     readonly allPuaClean?: boolean;
     readonly docs: readonly A11yDoc[];
   };
-  readonly externalDissertations?: ExternalDissertationsSummary;
-  readonly pdfjsParity?: {
-    readonly meanSsim: number | null;
-    readonly minSsim: number | null;
-    readonly total: number;
-    readonly pageMatches: number;
-    readonly upstreamCommit: string;
-    readonly upstreamLicense: string;
-    readonly byCategory: readonly PdfjsCategoryRow[];
-  };
   readonly wasmIslands?: readonly WasmIslandRow[];
-  readonly deepPageSamples?: readonly DeepPageRow[];
 }
 
 export type ScoreTone = 'good' | 'warn' | 'bad' | 'muted';
@@ -164,16 +126,6 @@ export function fmtKiB(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '—';
   return `${(bytes / 1024).toFixed(1)}`;
 }
-
-export const PDFJS_CATEGORY_TOOLTIPS: Record<string, string> = {
-  Shadings: 'Axial, radial, and function-based gradient and shading patterns.',
-  Patterns: 'Colored and uncolored tiling patterns and paint order.',
-  'SMask/Blend': 'Soft masks, knockout groups, and PDF blend modes.',
-  'Codecs/Masks': 'JBIG2, JPX, and image mask / color-key fixtures.',
-  'Fonts/CJK': 'Embedded fonts, CJK glyph coverage, and Type 3 outlines.',
-  'Forms/Annotations': 'AcroForm fields, widgets, and annotation appearances.',
-  Geometry: 'Paths, clipping, transforms, and xref edge cases.',
-};
 
 export function toneClass(tone: ScoreTone): string {
   switch (tone) {

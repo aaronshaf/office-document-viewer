@@ -799,6 +799,8 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
         transformParts.push('scaleY(-1)');
       }
       const transform = transformParts.length > 0 ? transformParts.join(' ') : undefined;
+      const imageOpacity =
+        node.opacity !== undefined && node.opacity < 1 ? { opacity: String(node.opacity) } : undefined;
       const clipPath =
         node.crop !== undefined
           ? `inset(${node.crop.topPct}% ${node.crop.rightPct}% ${node.crop.bottomPct}% ${node.crop.leftPct}%)`
@@ -855,6 +857,7 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
             position: floatStyle.position ?? 'relative',
             'vertical-align': 'bottom',
             transform,
+            ...imageOpacity,
             'shape-outside': shapeOutside,
             'shape-margin': shapeMargin,
             'z-index': floatStyle['z-index'],
@@ -876,6 +879,7 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
           height: h,
           transform,
           'clip-path': clipPath,
+          ...imageOpacity,
           'shape-outside': shapeOutside,
           'shape-margin': shapeMargin,
           ...floatStyle,

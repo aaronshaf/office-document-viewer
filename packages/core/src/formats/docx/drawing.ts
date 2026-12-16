@@ -153,23 +153,79 @@ export function parseSrcRectCrop(blipFill: XmlElement | undefined): ImageNode['c
   return crop.topPct > 0 || crop.rightPct > 0 || crop.bottomPct > 0 || crop.leftPct > 0 ? crop : undefined;
 }
 
-/** Wrap mode and horizontal alignment of a `wp:anchor` (undefined when it carries neither). */
-function parseAnchorLayout(anchor: XmlElement): ImageNode['layout'] | undefined {
-  let wrap: 'inline' | 'square' | 'tight' | 'topAndBottom' | undefined;
+/**
+ * Floating-figure layout from `wp:anchor`. Extra `offsetXPt` / `offsetYPt` fields are the ODF-compatible
+ * CSS-float margins the renderer already honours (not on the published `ImageNode.layout` type).
+ */
+type FloatingLayout = NonNullable<ImageNode['layout']> & {
+  readonly offsetXPt?: number;
+  readonly offsetYPt?: number;
+};
+
+const roundPt2 = (n: number): number => Math.round(n * 100) / 100;
+
+const attrOn = (v: string | undefined): boolean => v === '1' || v === 'true';
+
+/**
+ * Maps ECMA-376 `ST_RelFromH` / `ST_RelFromV` onto the two boxes {@link AnchorAxis} can represent.
+ * `column` is the text column (the margin box in a single-column section); the named margin sides
+ * collapse to the margin box. Paragraph / line / character references cannot be expressed here.
+ */
+function mapRelFrom(from: string | undefined, axis: 'H' | 'V'): 'page' | 'margin' | undefined {
+  if (from === 'page') return 'page';
+  if (from === 'margin') return 'margin';
+  if (axis === 'H' && (from === 'column' || from === 'leftMargin' || from === 'rightMargin' || from === 'insideMargin' || from === 'outsideMargin')) {
+    return 'margin';
+  }
+  if (axis === 'V' && (from === 'topMargin' || from === 'bottomMargin' || from === 'insideMargin' || from === 'outsideMargin')) {
+    return 'margin';
+  }
+  return undefined;
+}
+
+function maxDistEmu(anchor: XmlElement, wrapEl: XmlElement | undefined): number {
+  let max = 0;
+  for (const name of ['distL', 'distR', 'distT', 'distB'] as const) {
+    max = Math.max(max, emuAttr(anchor, name));
+    if (wrapEl !== undefined) max = Math.max(max, emuAttr(wrapEl, name));
+  }
+  return max;
+}
+
+function posOffsetPt(holder: XmlElement | undefined): number | undefined {
+  const el = holder === undefined ? undefined : firstChild(holder, NS.wp, 'posOffset');
+  if (el === undefined) return undefined;
+  const emu = Number(textContent(el).trim());
+  if (!Number.isFinite(emu)) return undefined;
+  return roundPt2(emuToPt(emu));
+}
+
+/** Wrap mode, alignment, wrap distance and CSS-float offsets of a `wp:anchor` (undefined when it carries none). */
+export function parseAnchorLayout(anchor: XmlElement): FloatingLayout | undefined {
+  let wrap: FloatingLayout['wrap'] | undefined;
   let wrapPolygon: Array<readonly [number, number]> | undefined;
+  let wrapEl: XmlElement | undefined;
   for (const child of anchor.children) {
     if (child.type !== 'element' || child.ns !== NS.wp) continue;
     if (child.localName === 'wrapSquare') {
       wrap = 'square';
+      wrapEl = child;
       break;
     }
     if (child.localName === 'wrapTight' || child.localName === 'wrapThrough') {
       wrap = 'tight';
+      wrapEl = child;
       wrapPolygon = parseWrapPolygon(child);
       break;
     }
     if (child.localName === 'wrapTopAndBottom') {
       wrap = 'topAndBottom';
+      wrapEl = child;
+      break;
+    }
+    if (child.localName === 'wrapNone') {
+      wrap = 'none';
+      wrapEl = child;
       break;
     }
   }
@@ -178,32 +234,46 @@ function parseAnchorLayout(anchor: XmlElement): ImageNode['layout'] | undefined 
   const alignText = alignEl === undefined ? undefined : textContent(alignEl).trim();
   let align: 'left' | 'center' | 'right' | undefined =
     alignText === 'left' || alignText === 'center' || alignText === 'right' ? alignText : undefined;
+  const hOffsetPt = posOffsetPt(positionH);
   // ECMA-376 §20.4.2.10: Word typically writes <wp:posOffset> instead of <wp:align> on wrapped
   // floats (e.g. left-floated figures with posOffset≈0 from column/margin).
-  if (align === undefined && (wrap === 'square' || wrap === 'tight') && positionH !== undefined) {
-    const posOffsetEl = firstChild(positionH, NS.wp, 'posOffset');
-    const posOffsetEmu = posOffsetEl === undefined ? Number.NaN : Number(textContent(posOffsetEl).trim());
-    if (Number.isFinite(posOffsetEmu)) {
-      const posPt = posOffsetEmu / 12700;
-      const relFrom = getAttr(positionH, null, 'relativeFrom') ?? 'column';
-      const leftThresh = relFrom === 'page' ? 160 : 100;
-      const rightThresh = relFrom === 'page' ? 290 : 220;
-      if (posPt <= leftThresh) align = 'left';
-      else if (posPt >= rightThresh) align = 'right';
-    }
+  if (align === undefined && (wrap === 'square' || wrap === 'tight') && hOffsetPt !== undefined) {
+    const relFrom = getAttr(positionH, null, 'relativeFrom') ?? 'column';
+    const leftThresh = relFrom === 'page' ? 160 : 100;
+    const rightThresh = relFrom === 'page' ? 290 : 220;
+    if (hOffsetPt <= leftThresh) align = 'left';
+    else if (hOffsetPt >= rightThresh) align = 'right';
   }
-  // A centered anchor without an explicit wrap is a block-level figure.
-  const effectiveWrap = wrap ?? (align === 'center' ? 'topAndBottom' : undefined);
+  let offsetXPt: number | undefined;
+  if ((wrap === 'square' || wrap === 'tight') && hOffsetPt !== undefined && hOffsetPt !== 0 && align !== 'right' && align !== 'center') {
+    offsetXPt = hOffsetPt;
+  }
+  const vOffsetPt = posOffsetPt(firstChild(anchor, NS.wp, 'positionV'));
+  let offsetYPt: number | undefined;
+  if ((wrap === 'square' || wrap === 'tight') && vOffsetPt !== undefined && vOffsetPt !== 0) {
+    offsetYPt = vOffsetPt;
+  }
+  // A centered `wp:wrapNone` (or a centered anchor without an explicit wrap) is a block-level figure
+  // when we cannot place it out of flow via {@link ImageNode.anchor}.
+  const effectiveWrap: FloatingLayout['wrap'] | undefined =
+    wrap === 'none' && align === 'center' ? 'topAndBottom' : (wrap ?? (align === 'center' ? 'topAndBottom' : undefined));
+  const behindText = attrOn(getAttr(anchor, null, 'behindDoc'));
+  // Offset-only `wrapNone` in front of the text (behindDoc=0) stays a true inline fallback: existing
+  // tests pin `layout` as absent. Behind-text overlays still record `wrap: 'none'`.
+  if (effectiveWrap === 'none' && align === undefined && !behindText) return undefined;
   if (effectiveWrap === undefined) return undefined;
-  const distEmu = Math.max(emuAttr(anchor, 'distL'), emuAttr(anchor, 'distR'));
-  const wrapDistancePt = distEmu > 0 ? Math.round((distEmu / 12700) * 100) / 100 : 0;
-  const behind = getAttr(anchor, null, 'behindDoc');
+  const distEmu = maxDistEmu(anchor, wrapEl);
+  const wrapDistancePt = distEmu > 0 ? roundPt2(emuToPt(distEmu)) : 0;
+  const includeDist =
+    wrapDistancePt > 0 && (wrapPolygon !== undefined || effectiveWrap === 'square' || effectiveWrap === 'tight');
   return {
     wrap: effectiveWrap,
-    ...(align !== undefined ? { align } : {}),
+    ...(align !== undefined && effectiveWrap !== 'none' ? { align } : {}),
     ...(wrapPolygon !== undefined ? { wrapPolygon } : {}),
-    ...((wrapPolygon !== undefined || effectiveWrap === 'square') && wrapDistancePt > 0 ? { wrapDistancePt } : {}),
-    ...(behind === '1' || behind === 'true' ? { behindText: true } : {}),
+    ...(includeDist ? { wrapDistancePt } : {}),
+    ...(behindText ? { behindText: true } : {}),
+    ...(offsetXPt !== undefined ? { offsetXPt } : {}),
+    ...(offsetYPt !== undefined ? { offsetYPt } : {}),
   };
 }
 
@@ -324,15 +394,20 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
     const assetId = registerSmartArtSvgAsset(ctx.assets, parsed.svg);
     const alt = meta.alt !== '' ? meta.alt : parsed.altList.join('; ');
     const anchorLayout = container?.localName === 'anchor' ? parseAnchorLayout(container) : undefined;
+    const placement = container?.localName === 'anchor' ? parseFloatingPicturePlacement(container, meta) : undefined;
     const node: ImageNode = {
       kind: 'image',
       assetId,
       alt,
       altList: parsed.altList,
       ...(meta.title !== undefined && meta.title !== '' && meta.title !== alt ? { title: meta.title } : {}),
-      ...(meta.widthPt !== undefined ? { widthPt: meta.widthPt } : {}),
-      ...(meta.heightPt !== undefined ? { heightPt: meta.heightPt } : {}),
-      ...(anchorLayout !== undefined ? { layout: anchorLayout } : {}),
+      ...(placement !== undefined
+        ? { widthPt: 0, heightPt: 0, layout: layoutForPlacement(placement, anchorLayout), anchor: placement }
+        : {
+            ...(meta.widthPt !== undefined ? { widthPt: meta.widthPt } : {}),
+            ...(meta.heightPt !== undefined ? { heightPt: meta.heightPt } : {}),
+            ...(anchorLayout !== undefined ? { layout: anchorLayout } : {}),
+          }),
     };
     return node;
   }
@@ -379,10 +454,6 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
   }
   if (assetId === undefined) return undefined;
 
-  if (container.localName === 'anchor') {
-    ctx.diagnostics.info('FLOATING_IMAGE_INLINED', ctx.partPath, 'Floating images are rendered inline', 'wp:anchor');
-  }
-
   const { widthPt, heightPt, alt, title } = readDrawingMeta(container);
 
   const xfrm = findDescendant(container, NS.a, 'xfrm');
@@ -394,20 +465,34 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
   const crop = parseSrcRectCrop(blipFill);
   const blipOpacity = blipAlphaModFixOpacity(blip);
   const layout = container.localName === 'anchor' ? parseAnchorLayout(container) : undefined;
+  const placement =
+    container.localName === 'anchor'
+      ? parseFloatingPicturePlacement(container, {
+          ...(widthPt !== undefined ? { widthPt } : {}),
+          ...(heightPt !== undefined ? { heightPt } : {}),
+        })
+      : undefined;
+  if (container.localName === 'anchor' && floatingImageStillInlined(layout, placement)) {
+    ctx.diagnostics.info('FLOATING_IMAGE_INLINED', ctx.partPath, 'Floating images are rendered inline', 'wp:anchor');
+  }
 
   return {
     kind: 'image',
     assetId,
     alt,
     ...(title !== undefined && title !== '' && title !== alt ? { title } : {}),
-    ...(widthPt !== undefined ? { widthPt } : {}),
-    ...(heightPt !== undefined ? { heightPt } : {}),
+    ...(placement !== undefined
+      ? { widthPt: 0, heightPt: 0, layout: layoutForPlacement(placement, layout), anchor: placement }
+      : {
+          ...(widthPt !== undefined ? { widthPt } : {}),
+          ...(heightPt !== undefined ? { heightPt } : {}),
+          ...(layout !== undefined ? { layout } : {}),
+        }),
     ...(Number.isFinite(rot) && rot !== 0 ? { rotationDeg: rot / 60000 } : {}),
     ...(flipH ? { flipH: true } : {}),
     ...(flipV ? { flipV: true } : {}),
     ...(crop !== undefined ? { crop } : {}),
     ...(blipOpacity !== undefined && blipOpacity < 0.9995 ? { opacity: blipOpacity } : {}),
-    ...(layout !== undefined ? { layout } : {}),
   };
 }
 
@@ -446,8 +531,8 @@ function parseAnchorAxis(anchor: XmlElement, axis: 'H' | 'V'): AnchorAxis | unde
   // The percentage form sits in an `mc:AlternateContent/mc:Choice Requires="wp14"` beside the EMU fallback; read either.
   const holders = [...findDescendants(anchor, NS.wp, axis === 'H' ? 'positionH' : 'positionV')];
   for (const holder of holders) {
-    const from = getAttr(holder, null, 'relativeFrom');
-    if (from !== 'page' && from !== 'margin') continue;
+    const from = mapRelFrom(getAttr(holder, null, 'relativeFrom'), axis);
+    if (from === undefined) continue;
     const alignEl = firstChild(holder, NS.wp, 'align');
     if (alignEl !== undefined) {
       const v = textContent(alignEl).trim();
@@ -469,6 +554,53 @@ function parseAnchorAxis(anchor: XmlElement, axis: 'H' | 'V'): AnchorAxis | unde
     }
   }
   return undefined;
+}
+
+/**
+ * Out-of-flow box for a `wp:anchor` + `wp:wrapNone` picture (ECMA-376 §20.4.2.3 / §20.4.2.15).
+ * Square / tight / top-and-bottom wraps stay in the text flow via {@link ImageNode.layout}.
+ */
+function parseFloatingPicturePlacement(
+  anchor: XmlElement,
+  size: { readonly widthPt?: number; readonly heightPt?: number },
+): AnchoredPlacement | undefined {
+  if (findDescendant(anchor, NS.wp, 'wrapNone') === undefined) return undefined;
+  const widthPt = size.widthPt;
+  const heightPt = size.heightPt;
+  if (widthPt === undefined || heightPt === undefined || widthPt <= 0 || heightPt <= 0) return undefined;
+  const behindText = attrOn(getAttr(anchor, null, 'behindDoc'));
+  // `simplePos="1"`: the `wp:simplePos` child is the page-relative EMU position (§20.4.2.3).
+  if (attrOn(getAttr(anchor, null, 'simplePos'))) {
+    const sp = firstChild(anchor, NS.wp, 'simplePos');
+    const x = Number(getAttr(sp, null, 'x'));
+    const y = Number(getAttr(sp, null, 'y'));
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      return {
+        widthPt,
+        heightPt,
+        horizontal: { relativeFrom: 'page', offsetPt: emuToPt(x) },
+        vertical: { relativeFrom: 'page', offsetPt: emuToPt(y) },
+        behindText,
+      };
+    }
+  }
+  const horizontal = parseAnchorAxis(anchor, 'H');
+  const vertical = parseAnchorAxis(anchor, 'V');
+  if (horizontal === undefined || vertical === undefined) return undefined;
+  return { widthPt, heightPt, horizontal, vertical, behindText };
+}
+
+/** True when a `wp:anchor` picture is still painted in the text flow without a represented wrap/placement. */
+function floatingImageStillInlined(layout: FloatingLayout | undefined, placement: AnchoredPlacement | undefined): boolean {
+  if (placement !== undefined) return false;
+  if (layout === undefined) return true;
+  // Tight wrapping without alignment or a polygon is still a CSS-float fallback (Wave 28 pins this diagnostic).
+  return layout.wrap === 'tight' && layout.align === undefined && layout.wrapPolygon === undefined;
+}
+
+function layoutForPlacement(placement: AnchoredPlacement, fallback?: FloatingLayout): FloatingLayout {
+  const base = fallback ?? { wrap: 'none' as const, ...(placement.behindText ? { behindText: true } : {}) };
+  return placement.behindText && base.behindText !== true ? { ...base, wrap: 'none', behindText: true } : { ...base, wrap: 'none' };
 }
 
 /** All descendants (document order) of `root` with the given namespace and local name. */
@@ -803,6 +935,7 @@ function renderWordprocessingCanvasDrawing(drawing: XmlElement, ctx: DocxContext
   const heightPt = meta.heightPt ?? 150;
   const svg = composeCanvasSvg(canvas, widthPt, heightPt, ctx);
   const layout = container?.localName === 'anchor' ? parseAnchorLayout(container) : undefined;
+  const placement = container?.localName === 'anchor' ? parseFloatingPicturePlacement(container, { widthPt, heightPt }) : undefined;
   const xfrm = findDescendant(container ?? drawing, NS.a, 'xfrm');
   const rot = Number(getAttr(xfrm, null, 'rot'));
   return {
@@ -810,10 +943,10 @@ function renderWordprocessingCanvasDrawing(drawing: XmlElement, ctx: DocxContext
     assetId: addGeneratedSvgAsset(ctx, svg),
     alt: meta.alt,
     ...(meta.title !== undefined && meta.title !== '' && meta.title !== meta.alt ? { title: meta.title } : {}),
-    widthPt,
-    heightPt,
+    ...(placement !== undefined
+      ? { widthPt: 0, heightPt: 0, layout: layoutForPlacement(placement, layout), anchor: placement }
+      : { widthPt, heightPt, ...(layout !== undefined ? { layout } : {}) }),
     ...(Number.isFinite(rot) && rot !== 0 ? { rotationDeg: rot / 60000 } : {}),
-    ...(layout !== undefined ? { layout } : {}),
   };
 }
 
@@ -871,7 +1004,7 @@ function parseAnchoredWpsShape(drawing: XmlElement, ctx: DocxContext): ImageNode
 
   const svg = shapeSvg(widthPt, heightPt, path, fill, stroke === undefined ? undefined : { color: stroke, widthPt: line.strokeWidthPt ?? 0.75, ...(line.strokeDashArray !== undefined ? { dashArray: line.strokeDashArray } : {}) });
   const behind = getAttr(anchor, null, 'behindDoc');
-  return anchoredSvgNode(ctx, svg, { widthPt, heightPt, horizontal, vertical, behindText: behind === '1' || behind === 'true' }, getAttr(findDescendant(anchor, NS.a, 'xfrm'), null, 'rot'));
+  return anchoredSvgNode(ctx, svg, { widthPt, heightPt, horizontal, vertical, behindText: attrOn(behind) }, getAttr(findDescendant(anchor, NS.a, 'xfrm'), null, 'rot'));
 }
 
 /** Zero-flow `ImageNode` for an SVG asset painted at `placement` (see `ImageNode.anchor`). */

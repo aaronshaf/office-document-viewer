@@ -462,7 +462,7 @@ describe('content streams', () => {
     const doc = parsePdf(
       onePage('/CS0 cs 1 sc 0 0 1 1 re f /CS1 cs 0.5 sc 0 0 1 1 re f /CS2 cs 1 scn 0 0 1 1 re f 0 1 1 0 k 0 0 1 1 re f', {
         resources: '/ColorSpace << /CS0 [/Indexed /DeviceRGB 1 <000000 00FF00>] /CS1 [/ICCBased 6 0 R] /CS2 [/Separation /Spot /DeviceGray 7 0 R] >>',
-        extra: { 6: { dict: '/N 1', data: '' }, 7: '<< /FunctionType 2 /Domain [0 1] /N 1 >>' },
+        extra: { 6: { dict: '/N 1', data: '' }, 7: '<< /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >>' },
       }),
     );
     const fills = doc.pages[0]!.paths.map((x) => x.fill);

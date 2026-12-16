@@ -15,6 +15,43 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "odf.style.nameNcNameDisplayEquivalence",
+      "kind": "behavior",
+      "subject": ["style:name", "style:display-name", "NCName escape"],
+      "value": {
+        "escape_decode": "_HHHH_ sequences in style:name decode per NCName rules (_20_ → space, _5f_ → underscore, etc.)",
+        "equivalence": "style:name, its decoded form, and style:display-name when present resolve to the same automatic or common style definition"
+      },
+      "viewer_relevance": "content referencing escaped style:name tokens must load the same paragraph or table style as the human-readable display-name",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.476 style:display-name and style:name NCName encoding" },
+        { "spec": "observation", "ref": "Zenodo 100-dissertation benchmark: LibreOffice 24.2 Writer style name vs display-name resolution" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.page.defaultLayoutNoInherit",
+      "kind": "behavior",
+      "subject": ["style:default-page-layout", "style:page-layout"],
+      "value": "properties on office:styles/style:default-page-layout do not inherit into a named style:page-layout under office:automatic-styles; each named layout stands alone except where master pages chain explicitly",
+      "viewer_relevance": "assuming automatic page-layout styles inherit office:default-page-layout margin or header/footer geometry mis-sizes thesis and report pages",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.4 style:default-page-layout, §16.5 style:page-layout" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.page.layoutPropertiesSiblingMerge",
+      "kind": "behavior",
+      "subject": "multiple style:page-layout-properties on one style:page-layout",
+      "value": "sibling style:page-layout-properties elements on the same style:page-layout merge into one effective property set; when the same attribute appears in more than one sibling, the later-defined sibling wins",
+      "viewer_relevance": "split page-layout property blocks from office exporters must be unioned with last-wins override, not first-wins truncation",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.2 style:page-layout-properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "odf.page.geometry",
       "kind": "attributes",
       "subject": "style:page-layout-properties",
@@ -95,11 +132,17 @@
     {
       "id": "odf.page.margin-model",
       "kind": "behavior",
-      "subject": ["fo:margin-top", "fo:margin-bottom"],
-      "value": "ODF top and bottom page margins extend from the physical paper edge to the outer edge of the header or footer box, shrinking the body height by header/footer height plus spacing",
-      "viewer_relevance": "subtract header/footer box height from available body area when laying out ODF pages",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.2 page margin layout" }],
-      "confidence": "spec-stated"
+      "subject": ["fo:margin-top", "fo:margin-bottom", "style:header-footer-properties"],
+      "value": {
+        "margin_anchor": "fo:margin-top and fo:margin-bottom on style:page-layout-properties measure from the physical paper edge to the outer edge of the header or footer region box — not to the body text origin",
+        "body_top_edge": "with style:dynamic-spacing=false on style:header-footer-properties, body text starts at fo:margin-top + max(fo:min-height, headerContentHeight) + headerSpacingGap (and symmetrically upward from the footer margin for the body bottom edge)"
+      },
+      "viewer_relevance": "treating page margins as body inset without adding header/footer min-height and spacing pushes chapter body text under running headers in ODT theses",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §17.2 style:page-layout-properties, §17.5 style:header-footer-properties, §20.264 style:dynamic-spacing" },
+        { "spec": "observation", "ref": "Zenodo 100-dissertation benchmark: LibreOffice 24.2 Writer static header margin and body origin" }
+      ],
+      "confidence": "observed-in-LibreOffice"
     },
     {
       "id": "odf.page.viewer",

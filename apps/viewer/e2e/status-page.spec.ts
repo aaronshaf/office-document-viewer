@@ -24,12 +24,12 @@ async function waitForStatusTable(page: Page): Promise<void> {
 }
 
 test.describe('Status dashboard — URL state and parity table', () => {
-  test('loads 32 documents sorted by SSIM ascending with 3-decimal scores and glossary tooltips', async ({ page }) => {
+  test('loads one unified list of 164 documents sorted by SSIM ascending with 3-decimal scores and glossary tooltips', async ({ page }) => {
     await page.goto('/status');
     await waitForStatusTable(page);
 
     const rows = page.locator('#panel-visual table').first().locator('tbody tr');
-    await expect(rows).toHaveCount(32);
+    await expect(rows).toHaveCount(164);
 
     const scoreTexts = await rows.evaluateAll((trs) =>
       trs.map((tr) => tr.querySelectorAll('td')[3]?.textContent?.trim() ?? ''),
@@ -40,7 +40,7 @@ test.describe('Status dashboard — URL state and parity table', () => {
       expect(raw, `SSIM score "${raw}" must use 3 decimal places`).toMatch(/^\d\.\d{3}$/);
       parsedScores.push(Number.parseFloat(raw));
     }
-    expect(parsedScores.length).toBeGreaterThanOrEqual(30);
+    expect(parsedScores.length).toBeGreaterThanOrEqual(160);
     for (let i = 1; i < parsedScores.length; i += 1) {
       expect(parsedScores[i]!).toBeGreaterThanOrEqual(parsedScores[i - 1]!);
     }
@@ -77,10 +77,44 @@ test.describe('Status dashboard — URL state and parity table', () => {
     await page.keyboard.press('Escape');
     await expect(tooltip).toHaveCount(0);
 
-    // Expanded telemetry tables (Documents, External 100-thesis corpus, PDF.js categories, deep-page samples, WASM budgets, Spec Facts suites) are rendered.
-    await expect(page.locator('#panel-visual table')).toHaveCount(6);
-    await expect(page.getByTestId('external-dissertations-section')).toBeVisible();
-    await expect(page.getByTestId('external-corpus-stat')).toContainText('100 / 100');
+    // One unified document listing + the two engineering telemetry tables (WASM budgets, Spec Facts).
+    await expect(page.locator('#panel-visual table')).toHaveCount(3);
+  });
+
+  test('documents are not split into corpus-source sections and the summary bar has three cards', async ({ page }) => {
+    await page.goto('/status');
+    await waitForStatusTable(page);
+
+    const panel = page.locator('#panel-visual');
+    await expect(panel.getByRole('heading', { name: /External|Dissertation|PDF\.js|Deep-Page/i })).toHaveCount(0);
+    await expect(page.getByTestId('external-dissertations-section')).toHaveCount(0);
+    await expect(page.getByTestId('external-corpus-stat')).toHaveCount(0);
+    await expect(panel.getByRole('group', { name: 'Visual parity summary' }).locator('> div')).toHaveCount(3);
+    await expect(page.getByRole('tab', { name: /Visual Parity/ })).toContainText('164');
+
+    // Format filter bar shows counts across the whole unified list.
+    const filters = panel.getByRole('group', { name: 'Filter by format' });
+    await expect(filters.getByRole('button', { name: /^All\s*164$/ })).toBeVisible();
+    await expect(filters.getByRole('button', { name: /^DOCX\s*49$/ })).toBeVisible();
+    await expect(filters.getByRole('button', { name: /^ODT\s*16$/ })).toBeVisible();
+    await expect(filters.getByRole('button', { name: /^PDF\s*75$/ })).toBeVisible();
+    await expect(filters.getByRole('button', { name: /^PPTX\s*15$/ })).toBeVisible();
+    await expect(filters.getByRole('button', { name: /^ODP\s*9$/ })).toBeVisible();
+  });
+
+  test('only demo documents are links; measured-only rows are plain text; flagship rows show inline deep-page samples', async ({
+    page,
+  }) => {
+    await page.goto('/status');
+    await waitForStatusTable(page);
+
+    const rows = page.locator('#panel-visual table').first().locator('tbody tr');
+    const linkedRows = rows.filter({ has: page.getByRole('link') });
+    await expect(linkedRows).toHaveCount(32);
+    await expect(rows.filter({ hasNot: page.getByRole('link') })).toHaveCount(132);
+
+    const hart = rows.filter({ hasText: 'Jurisprudence Thesis (77 Footnotes)' });
+    await expect(hart.getByText('p1 · p15 · p30')).toBeVisible();
   });
 
   test('DOCX filter updates URL, filters rows, and survives reload', async ({ page }) => {
@@ -91,13 +125,13 @@ test.describe('Status dashboard — URL state and parity table', () => {
     await expect.poll(async () => (await urlParams(page)).get('format')).toBe('docx');
 
     const rows = page.locator('#panel-visual table').first().locator('tbody tr');
-    await expect(rows).toHaveCount(9);
+    await expect(rows).toHaveCount(49);
     await expect(rows.first()).toContainText('DOCX');
 
     await page.reload();
     await waitForStatusTable(page);
     expect((await urlParams(page)).get('format')).toBe('docx');
-    await expect(page.locator('#panel-visual table').first().locator('tbody tr')).toHaveCount(9);
+    await expect(page.locator('#panel-visual table').first().locator('tbody tr')).toHaveCount(49);
   });
 
   test('SSIM column toggles dir and Document sets sort=title', async ({ page }) => {
@@ -135,7 +169,15 @@ test.describe('Status dashboard — URL state and parity table', () => {
     await page.goto('/status');
     await waitForStatusTable(page);
 
-    const firstDoc = page.locator('#panel-visual tbody tr').first().getByRole('link').first();
+    // The lowest-SSIM rows are measured-only theses (plain text), so pick the first linkable row.
+    const firstDoc = page
+      .locator('#panel-visual table')
+      .first()
+      .locator('tbody tr')
+      .filter({ has: page.getByRole('link') })
+      .first()
+      .getByRole('link')
+      .first();
     await firstDoc.click();
 
     const params = await urlParams(page);

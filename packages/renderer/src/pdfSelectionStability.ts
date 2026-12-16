@@ -141,22 +141,39 @@ function buildLayerCache(layer: HTMLElement): ActiveLayerCache | null {
   };
 }
 
+/**
+ * Resolves the direct child of `layer` that contains `anchor`. Spans may live inside semantic wrappers
+ * (`<h1..h6>`, `<p>`, `<ul>`/`<ol>`/`<li>`, `<blockquote>`, `<aside>`), and the sentinel `<div>` must stay a
+ * direct child of `.odv-pdf-text-layer` (a `<div>` inside `<p>` / `<ul>` / `<li>` / `<h*>` is invalid markup).
+ */
+export function resolveSentinelTopAnchor(layer: Node, anchor: Node): Node | null {
+  let current: Node | null = anchor;
+  while (current !== null && current.parentNode !== layer) {
+    current = current.parentNode;
+  }
+  return current;
+}
+
 function moveSentinel(
   sentinel: HTMLElement,
   anchor: HTMLElement,
   position: 'before' | 'after',
 ): void {
-  const parent = anchor.parentNode;
-  if (parent === null) {
+  const layer = sentinel.parentNode;
+  if (layer === null) {
+    return;
+  }
+  const top = resolveSentinelTopAnchor(layer, anchor);
+  if (top === null || top === sentinel) {
     return;
   }
   if (position === 'before') {
-    if (sentinel.nextSibling !== anchor) {
-      parent.insertBefore(sentinel, anchor);
+    if (sentinel.nextSibling !== top) {
+      layer.insertBefore(sentinel, top);
     }
   } else {
-    if (sentinel.previousSibling !== anchor) {
-      parent.insertBefore(sentinel, anchor.nextSibling);
+    if (sentinel.previousSibling !== top) {
+      layer.insertBefore(sentinel, top.nextSibling);
     }
   }
 }

@@ -2959,6 +2959,56 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
     ['packages/core/tests/wave25b-dml-model3d-sketchy-ink.test.ts'],
     'Full msink:context, iact:actions, and ink2016 brush parsers are implemented and PPTX renders mc:Fallback p:pic snapshots; interactive stroke replay shaders are not rendered.',
   ),
+  // Upstream e8906d8 (PR #106 — 100-dissertation benchmark findings closed back into facts):
+  'pdf.cspace.tintTransformEvaluation': upstreamFact(
+    'implemented',
+    [`${CORE}/formats/pdf/colors.ts`, `${CORE}/formats/pdf/functions.ts`],
+    'unit-test',
+    ['packages/core/tests/pdf-separation-devicen-colors.test.ts', T_PDF_CORE],
+    'ISO 32000-1 §7.10/§8.6.6.4-5 Separation & DeviceN tintTransform (Types 0/2/3/4) evaluated into alternate space.',
+  ),
+  'pdf.cspace.labAlternateToDisplayRgb': upstreamFact(
+    'implemented',
+    [`${CORE}/formats/pdf/colors.ts`],
+    'unit-test',
+    ['packages/core/tests/pdf-separation-devicen-colors.test.ts'],
+    'ISO 32000-1 §8.6.5.4 CIE Lab Range clamping and WhitePoint Bradford D50→D65 chromatic adaptation to sRGB.',
+  ),
+  'pml.pic.blipFillOpacityCropFlip': upstreamFact(
+    'implemented',
+    [PML_INDEX, `${PPTX}/shapes.ts`, `${REND}/html/inlines.ts`],
+    'unit-test',
+    ['packages/core/tests/pptx-picture-effects-crop.test.ts'],
+    'ECMA-376 §20.1.8.4/§20.1.8.55/§20.1.7.6 p:pic a:alphaModFix opacity, a:srcRect crop, and flipH/flipV parity without double-rotation.',
+  ),
+  'odf.style.nameNcNameDisplayEquivalence': upstreamFact(
+    'implemented',
+    [`${ODF}/styles.ts`],
+    'unit-test',
+    ['packages/core/tests/odt-dissertation-parity.test.ts'],
+    'ODF 1.4 §19.476 style:name, _HHHH_ NCName-decoded spelling, and style:display-name indexed to the same style.',
+  ),
+  'odf.page.defaultLayoutNoInherit': upstreamFact(
+    'implemented',
+    [`${ODF}/styles.ts`],
+    'unit-test',
+    ['packages/core/tests/odt-dissertation-parity.test.ts'],
+    'ODF 1.4 §16.4 style:default-page-layout is a fallback for unstyled pages and does not inherit into named page layouts.',
+  ),
+  'odf.page.layoutPropertiesSiblingMerge': upstreamFact(
+    'implemented',
+    [`${ODF}/styles.ts`],
+    'unit-test',
+    ['packages/core/tests/odt-dissertation-parity.test.ts'],
+    'ODF 1.4 §17.2 multiple style:page-layout-properties siblings on one layout merge with later-defined attributes winning.',
+  ),
+  'wml.drawing.anchorWrapNoneColumn': upstreamFact(
+    'implemented',
+    [`${DOCX}/drawing.ts`, `${DOCX}/textbox.ts`],
+    'unit-test',
+    ['packages/core/tests/docx-floating-anchor-parity.test.ts'],
+    'ECMA-376 §20.4.2.3/§20.4.2.15 wp:anchor wrapNone with relativeFrom=column maps to out-of-flow margin/column anchor.',
+  ),
 };
 
 // ---------------------------------------------------------------------------

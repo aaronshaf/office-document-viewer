@@ -1,12 +1,12 @@
 import type { BlockNode, BorderEdge, BoxBorders, BoxSpacingPt, ImageNode, ParagraphBlock, TextboxFrameStyle } from '../../ir/types.js';
 import { sanitizeCssColor } from '../../security/sanitize.js';
 import { NS } from '../../xml/namespaces.js';
-import { childElements, firstChild, getAttr, type XmlElement } from '../../xml/parser.js';
+import { childElements, findDescendant, firstChild, getAttr, type XmlElement } from '../../xml/parser.js';
 import { emuToPt } from '../ooxml/units.js';
 import { wChild } from '../ooxml/wml.js';
 import { parseColorChild, parseLineStroke, parseLineStyle, parseSolidFill } from '../pptx/shapes.js';
 import type { DocxContext } from './context.js';
-import { blipEmbedId, parseSrcRectCrop, resolveVmlShapePathAttribute } from './drawing.js';
+import { blipEmbedId, parseAnchorLayout, parseSrcRectCrop, resolveVmlShapePathAttribute } from './drawing.js';
 import { parseParagraph } from './paragraph.js';
 import { pickAlternateContent } from './run.js';
 import { parseTable } from './table.js';
@@ -358,7 +358,7 @@ function childScale(group: XmlElement, parent: GroupScale): GroupScale {
   return { x: parent.x * ratio(ext, chExt, 'cx'), y: parent.y * ratio(ext, chExt, 'cy') };
 }
 
-function hoistGroupPicture(pic: XmlElement, ctx: DocxContext, scale: GroupScale): boolean {
+function hoistGroupPicture(pic: XmlElement, ctx: DocxContext, scale: GroupScale, layout?: ImageNode['layout']): boolean {
   const target = ctx.hoist;
   if (target === undefined) return false;
   const blipFill = firstChild(pic, NS.pic, 'blipFill');
@@ -380,6 +380,7 @@ function hoistGroupPicture(pic: XmlElement, ctx: DocxContext, scale: GroupScale)
     ...(Number.isFinite(cx) && cx > 0 ? { widthPt: emuToPt(cx * scale.x) } : {}),
     ...(Number.isFinite(cy) && cy > 0 ? { heightPt: emuToPt(cy * scale.y) } : {}),
     ...(crop !== undefined ? { crop } : {}),
+    ...(layout !== undefined ? { layout } : {}),
   };
   const paragraph: ParagraphBlock = {
     kind: 'paragraph',
@@ -398,6 +399,8 @@ function hoistGroupPicture(pic: XmlElement, ctx: DocxContext, scale: GroupScale)
  */
 export function hoistWpsShapesFromDrawing(drawing: XmlElement, ctx: DocxContext): boolean {
   let found = false;
+  const hostAnchor = findDescendant(drawing, NS.wp, 'anchor');
+  const drawingLayout = hostAnchor === undefined ? undefined : parseAnchorLayout(hostAnchor);
 
   const walk = (el: XmlElement, groupDepth: number, scale: GroupScale): void => {
     for (const child of el.children) {
@@ -417,7 +420,7 @@ export function hoistWpsShapesFromDrawing(drawing: XmlElement, ctx: DocxContext)
         }
         walk(child, groupDepth + 1, childScale(child, scale));
       } else if (child.ns === NS.pic && child.localName === 'pic' && groupDepth > 0) {
-        if (hoistGroupPicture(child, ctx, scale)) found = true;
+        if (hoistGroupPicture(child, ctx, scale, drawingLayout)) found = true;
       } else if (child.ns === NS.w && child.localName === 'txbxContent') {
         continue; // owned by its wps:wsp; nested drawings are handled when its paragraphs are parsed
       } else {

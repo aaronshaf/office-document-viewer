@@ -23,10 +23,8 @@ export function VisualSummaryBar({
   }
   const s = report.summary;
   const facts = report.facts;
-  const ext = report.externalDissertations;
   const meanSsim = s.meanSsim ?? null;
-  const allMatched = s.pageMatches === s.measured;
-  const allExtClean = ext !== undefined && ext.parsedOk === ext.total && ext.irClean === ext.total;
+  const allMatched = s.pageMatches === s.total;
 
   return (
     <div className={styles.summaryBar} role="group" aria-label={t('status.visualSummaryLabel')}>
@@ -47,7 +45,7 @@ export function VisualSummaryBar({
           <GlossaryTerm label={t('status.exactPageMatches')} definition={term('pages')} />
         </div>
         <div className={`${styles.statValue}${allMatched ? ` ${styles.toneGood}` : ''}`}>
-          {s.pageMatches} / {s.measured}
+          {s.pageMatches} / {s.total}
         </div>
         <div className={styles.statSub}>
           {t('status.vsReferences')}{' '}
@@ -70,22 +68,6 @@ export function VisualSummaryBar({
           })}
         </div>
       </div>
-      {ext !== undefined && (
-        <div className={styles.stat} data-testid="external-corpus-stat">
-          <div className={styles.statLabel}>
-            {t('status.externalCorpus.summaryLabel', 'External Theses')}
-          </div>
-          <div className={`${styles.statValue}${allExtClean ? ` ${styles.toneGood}` : ''}`}>
-            {ext.irClean} / {ext.total}
-          </div>
-          <div className={styles.statSub}>
-            {t('status.externalCorpus.summarySub', {
-              defaultValue: '0 IR violations · Mean SSIM {{ssim}}',
-              ssim: fmtScore(ext.meanSsim),
-            })}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

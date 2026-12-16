@@ -353,6 +353,20 @@
   text-decoration: underline;
 }
 
+/* Measured-only documents (not shipped as demo files): same weight as a link, no affordance. */
+.docTitle {
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* Compact inline deep-page sample note, e.g. "p1 · p15 · p30". */
+.docNote {
+  margin-left: 4px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
 .fmtTag {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 11.5px;

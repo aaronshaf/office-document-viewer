@@ -735,6 +735,10 @@
     "versus": "{{n}} vs. {{m}}",
     "pagesMatch": "{{n}} {{unit}} — entspricht der {{tool}}-Referenz",
     "pagesMismatch": "{{n}} {{unit}} gerendert gegenüber {{ref}} in {{tool}} ({{delta}})",
+    "pagesMatchNoCount": "Seitenzahl entspricht der {{tool}}-Referenz",
+    "pagesMismatchNoCount": "Seitenzahl weicht von der {{tool}}-Referenz ab",
+    "deepPagesInline": "SSIM auf den geprüften Seiten: {{detail}}",
+    "samplePage": "S.{{n}}",
     "a11yLede": "Geschlossener Rundlauf-Test: DOCX/ODT-Dokumente werden mit <lo>LibreOffice</lo> in PDF konvertiert, von allen PDF-Strukturtags befreit und von <code>@office-document-viewer/pdf-a11y</code> rekonstruiert.",
     "captionA11y": "Ergebnisse des PDF-Barrierefreiheits-Rundlaufs nach Dokument",
     "colBodyRecall": "Textabdeckung",
@@ -763,22 +767,6 @@
       "factsUnimplemented": "Aus der Spezifikation erfasste Fakten, die der Viewer noch nicht umsetzt.",
       "factsSuites": "Benannte Gruppen von Konformitätsvektoren; jede Zeile zeigt, wie viele bestehen."
     },
-    "pdfjsParity": {
-      "title": "PDF.js-Visuelle Parität (32 Apache-2.0-Testdateien)",
-      "lede": "Mittlerer SSIM gegenüber Poppler-Referenz · {{license}} · Commit {{sha}}",
-      "caption": "PDF.js-Visuelle Parität nach Upstream-Testkategorie (Apache-2.0-Korpus)",
-      "colCategory": "Kategorie",
-      "colDocs": "Dok.",
-      "colMin": "Min. SSIM"
-    },
-    "deepPages": {
-      "title": "Tiefseiten-Buchparität (erste · mittlere · letzte)",
-      "lede": "SSIM auf Seite 1, der mittleren Doppelseite und der letzten Seite langer Abschlussarbeiten und Papers.",
-      "caption": "SSIM-Stichproben für tiefe Seiten mehrseitiger Dokumente",
-      "colFirst": "Erste",
-      "colMid": "Mitte",
-      "colLast": "Letzte"
-    },
     "wasm": {
       "title": "Zero-Server-WASM-Insel-Budgets",
       "lede": "Client-seitige Rust-WASM-Module, bei Bedarf geladen; die Balken zeigen die Brotli-Größe im Verhältnis zur CI-Obergrenze.",
@@ -802,18 +790,6 @@
       "colSuite": "Suite",
       "colPassed": "Bestanden",
       "colTotal": "Gesamt"
-    },
-    "externalCorpus": {
-      "summaryLabel": "Externe Abschlussarbeiten",
-      "summarySub": "0 IR-Verstöße · Ø SSIM {{ssim}}",
-      "title": "Externer Dissertations-Korpus ({{total}} Open-Access-Arbeiten)",
-      "lede": "{{parsedOk}}/{{total}} geparst · {{irClean}}/{{total}} ohne IR-Verstöße · Ø SSIM {{meanSsim}} · Keine Binärdateien in Git (Zenodo {{licenses}})",
-      "caption": "Paritätsübersicht des externen Open-Access-Dissertations-Korpus nach Format",
-      "colFormat": "Format",
-      "colDocs": "Dokumente",
-      "colClean": "IR-fehlerfrei",
-      "colPages": "Exakte Seiten",
-      "colMin": "Min. SSIM"
     }
   },
   "compare": {

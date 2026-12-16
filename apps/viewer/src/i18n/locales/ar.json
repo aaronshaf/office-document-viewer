@@ -735,6 +735,10 @@
     "versus": "{{n}} مقابل {{m}}",
     "pagesMatch": "{{n}} {{unit}} — يطابق مرجع {{tool}}",
     "pagesMismatch": "تم عرض {{n}} {{unit}} مقابل {{ref}} في {{tool}} ({{delta}})",
+    "pagesMatchNoCount": "عدد الصفحات يطابق مرجع {{tool}}",
+    "pagesMismatchNoCount": "عدد الصفحات يختلف عن مرجع {{tool}}",
+    "deepPagesInline": "SSIM في الصفحات المختارة: {{detail}}",
+    "samplePage": "ص {{n}}",
     "a11yLede": "اختبار دورة مغلقة: تُحوَّل مستندات DOCX/ODT إلى PDF عبر <lo>LibreOffice</lo>، ثم تُزال منها جميع وسوم بنية PDF، ويعيد <code>@office-document-viewer/pdf-a11y</code> بناءها.",
     "captionA11y": "نتائج اختبار الدورة الكاملة لإمكانية وصول PDF حسب المستند",
     "colBodyRecall": "استرجاع المتن",
@@ -763,22 +767,6 @@
       "factsUnimplemented": "حقائق مسجّلة من المواصفات لا يعمل بها العارض بعد.",
       "factsSuites": "مجموعات مسمّاة من متجهات المطابقة؛ يبيّن كل صف عدد ما اجتاز منها."
     },
-    "pdfjsParity": {
-      "title": "التكافؤ البصري مع PDF.js (32 عينة بترخيص Apache-2.0)",
-      "lede": "متوسط SSIM مقارنةً بمرجع Poppler · {{license}} · الإيداع {{sha}}",
-      "caption": "التكافؤ البصري لـ PDF.js حسب فئة العينة في المصدر (مجموعة Apache-2.0)",
-      "colCategory": "الفئة",
-      "colDocs": "المستندات",
-      "colMin": "أدنى SSIM"
-    },
-    "deepPages": {
-      "title": "تكافؤ الكتب في الصفحات العميقة (الأولى · الوسطى · الأخيرة)",
-      "lede": "قيمة SSIM للصفحة الأولى والصفحة المزدوجة الوسطى والصفحة الأخيرة للرسائل والأوراق الطويلة.",
-      "caption": "عينات SSIM للصفحات العميقة في المستندات متعددة الصفحات",
-      "colFirst": "الأولى",
-      "colMid": "الوسطى",
-      "colLast": "الأخيرة"
-    },
     "wasm": {
       "title": "ميزانيات جزر WASM بدون خادم",
       "lede": "وحدات Rust WASM تُحمَّل عند الطلب من جانب العميل؛ تُظهر الأشرطة حجم Brotli مقارنةً بالحد الأقصى في CI.",
@@ -802,18 +790,6 @@
       "colSuite": "المجموعة",
       "colPassed": "ناجح",
       "colTotal": "الإجمالي"
-    },
-    "externalCorpus": {
-      "summaryLabel": "رسائل أكاديمية خارجية",
-      "summarySub": "0 مخالفات IR · متوسط SSIM {{ssim}}",
-      "title": "مجموعة الرسائل الأكاديمية الخارجية ({{total}} رسالة مفتوحة المصدر)",
-      "lede": "تم تحليل {{parsedOk}}/{{total}} · {{irClean}}/{{total}} دون مخالفات IR · متوسط SSIM {{meanSsim}} · صفر ملفات ثنائية في Git (Zenodo {{licenses}})",
-      "caption": "تفصيل التكافؤ البصري لمجموعة الرسائل الأكاديمية الخارجية حسب التنسيق",
-      "colFormat": "التنسيق",
-      "colDocs": "المستندات",
-      "colClean": "سلامة IR",
-      "colPages": "تطابق الصفحات",
-      "colMin": "أدنى SSIM"
     }
   },
   "compare": {

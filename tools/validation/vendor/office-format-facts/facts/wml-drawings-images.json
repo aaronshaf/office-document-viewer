@@ -151,6 +151,22 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "wml.drawing.anchorWrapNoneColumn",
+      "kind": "behavior",
+      "subject": ["wp:anchor", "wp:wrapNone", "wp:positionH/@relativeFrom", "wp:positionV/@relativeFrom"],
+      "value": {
+        "out_of_flow": "wp:anchor with wp:wrapNone removes the graphic from inline line layout; text does not wrap around the picture box",
+        "column_relative": "when wp:positionH or wp:positionV @relativeFrom is column, offsets and alignment resolve against the column margin box for the anchor paragraph (not the inline glyph advance width)",
+        "behindDoc": "behindDoc=1 with wrapNone still floats out-of-flow behind text rather than inserting as an inline w:drawing glyph"
+      },
+      "viewer_relevance": "watermarks and full-width background figures behind body text drift or inline-wrap when column-relative wrapNone anchors are treated as wp:inline",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.3 wp:anchor, §20.4.2.15 wp:wrapNone, §20.4.2.10–§20.4.2.12 wp:positionH/wp:positionV" },
+        { "spec": "observation", "ref": "Zenodo 100-dissertation benchmark: LibreOffice 24.2 Writer wp:anchor wrapNone column-relative behindDoc figures" }
+      ],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
       "id": "wml.drawing.inlineExtentOverflow",
       "kind": "behavior",
       "subject": ["wp:inline/wp:extent"],

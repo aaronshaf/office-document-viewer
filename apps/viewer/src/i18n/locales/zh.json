@@ -735,6 +735,10 @@
     "versus": "{{n}} 对 {{m}}",
     "pagesMatch": "{{n}} {{unit}} — 与 {{tool}} 参考结果一致",
     "pagesMismatch": "渲染 {{n}} {{unit}}，{{tool}} 中为 {{ref}}（{{delta}}）",
+    "pagesMatchNoCount": "页数与 {{tool}} 参考结果一致",
+    "pagesMismatchNoCount": "页数与 {{tool}} 参考结果不一致",
+    "deepPagesInline": "抽样页面的 SSIM：{{detail}}",
+    "samplePage": "第{{n}}页",
     "a11yLede": "闭环往返测试：DOCX/ODT 文档经 <lo>LibreOffice</lo> 转为 PDF，去除所有 PDF 结构标签后由 <code>@office-document-viewer/pdf-a11y</code> 重建。",
     "captionA11y": "按文档的 PDF 无障碍往返测试结果",
     "colBodyRecall": "正文召回",
@@ -763,22 +767,6 @@
       "factsUnimplemented": "已从规范中记录、但查看器尚未处理的事实。",
       "factsSuites": "具名的一致性向量分组；每行显示通过数量。"
     },
-    "pdfjsParity": {
-      "title": "PDF.js 视觉一致性（32 个 Apache-2.0 样本）",
-      "lede": "相对 Poppler 参考的平均 SSIM · {{license}} · 提交 {{sha}}",
-      "caption": "按上游样本类别统计的 PDF.js 视觉一致性（Apache-2.0 语料）",
-      "colCategory": "类别",
-      "colDocs": "文档数",
-      "colMin": "最低 SSIM"
-    },
-    "deepPages": {
-      "title": "深页书籍一致性（首页 · 中页 · 末页）",
-      "lede": "长篇论文与文集样本第 1 页、中间跨页和最后一页的 SSIM。",
-      "caption": "多页文档深页的 SSIM 采样",
-      "colFirst": "首页",
-      "colMid": "中页",
-      "colLast": "末页"
-    },
     "wasm": {
       "title": "无服务器 WASM 模块预算",
       "lede": "客户端 Rust WASM 模块按需加载；条形图显示 Brotli 大小相对于 CI 上限的占比。",
@@ -802,18 +790,6 @@
       "colSuite": "套件",
       "colPassed": "通过",
       "colTotal": "总计"
-    },
-    "externalCorpus": {
-      "summaryLabel": "外部学位论文",
-      "summarySub": "0 项 IR 违规 · 平均 SSIM {{ssim}}",
-      "title": "外部学位论文语料库（{{total}} 篇开放获取论文）",
-      "lede": "已解析 {{parsedOk}}/{{total}} · {{irClean}}/{{total}} 零 IR 违规 · 平均 SSIM {{meanSsim}} · Git 零二进制（Zenodo {{licenses}}）",
-      "caption": "按格式统计的外部开放获取学位论文视觉一致性明细",
-      "colFormat": "格式",
-      "colDocs": "文档数",
-      "colClean": "IR 正常",
-      "colPages": "页数一致",
-      "colMin": "最低 SSIM"
     }
   },
   "compare": {

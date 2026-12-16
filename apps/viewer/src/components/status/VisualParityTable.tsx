@@ -119,38 +119,72 @@ export function VisualParityTable({
               </tr>
             ) : (
               visualRows.map((d) => {
-                const file = d.viewerPath || `/test-documents/${d.file}`;
-                const refTool = d.format.toUpperCase() === 'PDF' ? 'Poppler' : 'LibreOffice';
-                const isSlide = d.format.toUpperCase() === 'PPTX' || d.format.toUpperCase() === 'ODP';
-                const unit = t(isSlide ? 'status.unitSlide' : 'status.unitPage', { count: d.odvPages });
-                const pagesText = d.pageMatch
-                  ? `${d.odvPages}`
-                  : t('status.versus', { n: d.odvPages, m: d.refPages });
+                const fmtUpper = d.format.toUpperCase();
+                const refTool = fmtUpper === 'PDF' ? 'Poppler' : 'LibreOffice';
+                const isSlide = fmtUpper === 'PPTX' || fmtUpper === 'ODP';
+                const hasCounts = d.odvPages !== null && d.refPages !== null;
                 const deltaSign = d.pageDelta > 0 ? `+${d.pageDelta}` : `${d.pageDelta}`;
-                const pagesTitle = d.pageMatch
-                  ? t('status.pagesMatch', { n: d.odvPages, unit, tool: refTool })
-                  : t('status.pagesMismatch', {
-                      n: d.odvPages,
-                      unit,
-                      ref: d.refPages,
-                      tool: refTool,
-                      delta: deltaSign,
-                    });
+                let pagesText: string;
+                let pagesTitle: string;
+                if (hasCounts) {
+                  const unit = t(isSlide ? 'status.unitSlide' : 'status.unitPage', { count: d.odvPages });
+                  pagesText = d.pageMatch ? `${d.odvPages}` : t('status.versus', { n: d.odvPages, m: d.refPages });
+                  pagesTitle = d.pageMatch
+                    ? t('status.pagesMatch', { n: d.odvPages, unit, tool: refTool })
+                    : t('status.pagesMismatch', {
+                        n: d.odvPages,
+                        unit,
+                        ref: d.refPages,
+                        tool: refTool,
+                        delta: deltaSign,
+                      });
+                } else {
+                  // The upstream baseline records only a match verdict, not page counts.
+                  pagesText = d.pageMatch ? '✓' : '✗';
+                  pagesTitle = t(d.pageMatch ? 'status.pagesMatchNoCount' : 'status.pagesMismatchNoCount', {
+                    tool: refTool,
+                  });
+                }
                 const pagesClass = d.pageMatch ? styles.toneMuted : styles.toneWarn;
                 const tone = scoreTone(d.meanSsim);
                 const pct =
                   d.meanSsim !== null && d.meanSsim !== undefined
                     ? Math.max(0, Math.min(100, Math.round(d.meanSsim * 100)))
                     : 0;
+                const deep = d.deepPageSamples;
                 return (
                   <tr key={d.file}>
                     <td>
-                      <Link className={styles.docLink} to="/" search={{ file }}>
-                        {d.title}
-                      </Link>
+                      {d.openable === false ? (
+                        <span className={styles.docTitle}>{d.title}</span>
+                      ) : (
+                        <Link
+                          className={styles.docLink}
+                          to="/"
+                          search={{ file: `/test-documents/${d.file}` }}
+                        >
+                          {d.title}
+                        </Link>
+                      )}
+                      {deep !== undefined && deep.sampledPages.length > 0 && (
+                        <>
+                          {' '}
+                          <span className={styles.docNote}>
+                            <GlossaryTerm
+                              label={deep.sampledPages.map((n) => t('status.samplePage', { n })).join(' · ')}
+                              definition={t('status.deepPagesInline', {
+                                detail: deep.sampledPages
+                                  .map((n, i) => `${t('status.samplePage', { n })} ${fmtScore(deep.pageSsim[i])}`)
+                                  .join(' · '),
+                              })}
+                              subtle
+                            />
+                          </span>
+                        </>
+                      )}
                     </td>
                     <td>
-                      <span className={styles.fmtTag}>{d.format.toUpperCase()}</span>
+                      <span className={styles.fmtTag}>{fmtUpper}</span>
                     </td>
                     <td className={`${styles.num} ${pagesClass}`}>
                       <GlossaryTerm label={pagesText} definition={pagesTitle} subtle />

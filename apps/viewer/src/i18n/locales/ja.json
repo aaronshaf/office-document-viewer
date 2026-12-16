@@ -735,6 +735,10 @@
     "versus": "{{n}} 対 {{m}}",
     "pagesMatch": "{{n}} {{unit}} — {{tool}} の参照と一致",
     "pagesMismatch": "レンダリング結果 {{n}} {{unit}}、{{tool}} では {{ref}}（{{delta}}）",
+    "pagesMatchNoCount": "ページ数が {{tool}} の参照と一致",
+    "pagesMismatchNoCount": "ページ数が {{tool}} の参照と異なる",
+    "deepPagesInline": "サンプリングしたページの SSIM：{{detail}}",
+    "samplePage": "{{n}}頁",
     "a11yLede": "クローズドループの往復テスト：DOCX/ODT 文書を <lo>LibreOffice</lo> で PDF に変換し、すべての PDF 構造タグを取り除いてから <code>@office-document-viewer/pdf-a11y</code> で再構築します。",
     "captionA11y": "ドキュメント別の PDF アクセシビリティ往復テスト結果",
     "colBodyRecall": "本文の再現率",
@@ -763,22 +767,6 @@
       "factsUnimplemented": "仕様から記録されたが、ビューアーがまだ対応していないファクト。",
       "factsSuites": "適合性ベクターの名前付きグループ。各行に合格数を示します。"
     },
-    "pdfjsParity": {
-      "title": "PDF.js 視覚的パリティ（Apache-2.0 フィクスチャ 32 件）",
-      "lede": "Poppler 基準に対する平均 SSIM · {{license}} · コミット {{sha}}",
-      "caption": "上流フィクスチャのカテゴリ別 PDF.js 視覚的パリティ（Apache-2.0 コーパス）",
-      "colCategory": "カテゴリ",
-      "colDocs": "文書数",
-      "colMin": "最小 SSIM"
-    },
-    "deepPages": {
-      "title": "深いページの書籍パリティ（先頭・中間・末尾）",
-      "lede": "長い論文や論文集の 1 ページ目、中央の見開き、最終ページでの SSIM。",
-      "caption": "複数ページ文書の深いページにおける SSIM サンプル",
-      "colFirst": "先頭",
-      "colMid": "中間",
-      "colLast": "末尾"
-    },
     "wasm": {
       "title": "サーバーレス WASM アイランド予算",
       "lede": "クライアント側の Rust WASM モジュールをオンデマンドで読み込みます。バーは CI 上限に対する Brotli サイズを示します。",
@@ -802,18 +790,6 @@
       "colSuite": "スイート",
       "colPassed": "合格",
       "colTotal": "合計"
-    },
-    "externalCorpus": {
-      "summaryLabel": "外部学位論文",
-      "summarySub": "IR違反 0件 · 平均 SSIM {{ssim}}",
-      "title": "外部学位論文コーパス（オープンアクセス論文 {{total}}件）",
-      "lede": "{{parsedOk}}/{{total}} 解析成功 · {{irClean}}/{{total}} IR違反なし · 平均 SSIM {{meanSsim}} · Gitにバイナリなし（Zenodo {{licenses}}）",
-      "caption": "外部オープンアクセス学位論文コーパスの形式別パリティ内訳",
-      "colFormat": "形式",
-      "colDocs": "文書数",
-      "colClean": "IR正常",
-      "colPages": "ページ一致",
-      "colMin": "最小 SSIM"
     }
   },
   "compare": {

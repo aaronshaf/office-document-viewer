@@ -19,6 +19,22 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "pml.pic.blipFillOpacityCropFlip",
+      "kind": "behavior",
+      "subject": ["p:pic", "pic:blipFill", "pic:spPr/a:xfrm"],
+      "value": {
+        "alphaModFix": "a:blip/a:alphaModFix/@amt multiplies source opacity in 1/100000ths (100000 = unchanged); stacks with any a:blipFill-level alpha",
+        "srcRect": "a:srcRect/@l/@t/@r/@b crop in 1/100000ths of blip width/height before a:stretch or a:tile into the picture box",
+        "flip_compose": "pic:spPr/a:xfrm/@flipH and @flipV mirror the cropped blip through nested placeholder and p:grpSp group frames; @rot applies once about the composed picture center — do not re-apply rotation on both outer placeholder frame and inner blip fill"
+      },
+      "viewer_relevance": "slide photos with placeholder flips, crops, and transparency look mirrored or over-rotated when alphaModFix, srcRect, and xfrm compose in the wrong order",
+      "provenance": [
+        { "spec": "ECMA-376", "ref": "Part 1 §19.3.2.13 p:pic, §20.1.8.4 a:alphaModFix, §20.1.8.55 a:srcRect, §20.1.7.6 a:xfrm, §20.2.2.6 pic:blipFill" },
+        { "spec": "observation", "ref": "Zenodo 100-dissertation benchmark: LibreOffice 24.2 Impress p:pic blipFill opacity/crop/flip parity" }
+      ],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
       "id": "pml.media.audioVideoPosterFrame",
       "kind": "content-model",
       "subject": "p:pic / p:nvPicPr / p:nvPr embedded audio and video",

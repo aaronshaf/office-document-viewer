@@ -75,6 +75,53 @@ export const PDF_RULES = `
   pointer-events: none;
 }
 
+/*
+ * Semantic wrappers (Pages mode): real h1-h6 / p / ul / ol / li / blockquote / aside around the actual spans.
+ * Each is absolutely positioned at its exact bbox and every child span is offset from the wrapper origin, so the
+ * painted pixels are identical to the unwrapped layout while assistive tech gets document structure.
+ * All UA / inherited typography is neutralised so spans keep inheriting from the text layer exactly as before.
+ */
+.odv-pdf-text-layer .odv-pdf-sem-block,
+.odv-pdf-text-layer .odv-pdf-sem-list,
+.odv-pdf-text-layer .odv-pdf-sem-item {
+  position: absolute;
+  display: block;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
+  overflow: visible;
+  background: none;
+  pointer-events: none;
+  font: inherit;
+  font-weight: inherit;
+  font-style: inherit;
+  font-stretch: inherit;
+  letter-spacing: inherit;
+  text-indent: 0;
+  text-transform: none;
+  text-decoration: none;
+  text-align: start;
+  color: inherit;
+  quotes: none;
+  counter-reset: none;
+  counter-increment: none;
+}
+
+.odv-pdf-text-layer .odv-pdf-sem-block::before,
+.odv-pdf-text-layer .odv-pdf-sem-block::after,
+.odv-pdf-text-layer .odv-pdf-sem-item::before,
+.odv-pdf-text-layer .odv-pdf-sem-item::after,
+.odv-pdf-text-layer .odv-pdf-sem-item::marker {
+  content: none;
+}
+
+.odv-pdf-text-layer .odv-pdf-sem-block .odv-pdf-span,
+.odv-pdf-text-layer .odv-pdf-sem-item .odv-pdf-span {
+  pointer-events: auto;
+}
+
 .odv-pdf-span {
   position: absolute;
   display: inline-block;

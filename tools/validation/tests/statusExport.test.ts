@@ -7,9 +7,17 @@ import { describe, expect, it } from 'vitest';
 import { runFactsConformance } from '../src/facts/viewerOracle.js';
 import { verifyFactsLedger } from '../src/facts/factsLedger.js';
 import {
+  attachDeepPageSamples,
   buildDeepPageSamplesFromVisual,
+  cleanDocumentTitle,
   loadExternalDissertationsFromCache,
+  loadExternalDocumentRowsFromCache,
+  loadPdfjsDocumentRowsFromCache,
   loadPdfjsParityFromCache,
+  pdfjsFixtureTitle,
+  serializeStatusReport,
+  summarizeUnifiedDocuments,
+  type StatusDocumentRow,
   mapFactsByStatusForStatus,
   mapFactsSuitesForStatus,
   mapWasmIslandsForStatus,
@@ -192,5 +200,181 @@ describe('exportStatusReport enrichment helpers', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('pdfjsFixtureTitle derives clean human titles from fixture filenames', () => {
+    expect(pdfjsFixtureTitle('pdfjs/ArabicCIDTrueType.pdf')).toBe('Arabic CID TrueType');
+    expect(pdfjsFixtureTitle('pdfjs/acroform_calculation_order.pdf')).toBe('AcroForm Calculation Order');
+    expect(pdfjsFixtureTitle('pdfjs/issue18768_type3.pdf')).toBe('Issue 18768 Type 3');
+    expect(pdfjsFixtureTitle('pdfjs/tiling-pattern-tiny-steps.pdf')).toBe('Tiling Pattern Tiny Steps');
+  });
+
+  it('cleanDocumentTitle collapses whitespace, truncates long titles and falls back when empty', () => {
+    expect(cleanDocumentTitle('  A   spaced \n title ', 'x')).toBe('A spaced title');
+    expect(cleanDocumentTitle('   ', 'fallback-id')).toBe('fallback-id');
+    const long = cleanDocumentTitle('word '.repeat(60), 'x');
+    expect(long.length).toBeLessThanOrEqual(110);
+    expect(long.endsWith('…')).toBe(true);
+  });
+
+  it('loaders return [] when caches are missing', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'odv-unified-'));
+    try {
+      expect(loadExternalDocumentRowsFromCache(join(dir, 'missing.json'))).toEqual([]);
+      expect(loadPdfjsDocumentRowsFromCache(join(dir, 'missing.json'))).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('loadExternalDocumentRowsFromCache maps theses into non-openable rows with clean titles and unique keys', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'odv-unified-'));
+    const parityPath = join(dir, 'parity-summary.json');
+    try {
+      writeFileSync(
+        parityPath,
+        JSON.stringify({
+          rows: [
+            {
+              id: 'zenodo-111-first-thesis',
+              title: ' First   Thesis ',
+              format: 'docx',
+              libreOfficePages: 9,
+              odvPages: 8,
+              pageDelta: -1,
+              meanSsim: 0.7167,
+              pageSsim: [0.716689],
+              usedFonts: ['Calibri'],
+            },
+            { id: 'zenodo-222-second-thesis', title: 'Second', format: 'pdf', libreOfficePages: 4, odvPages: 4, pageDelta: 0, pageSsim: [0.9, 0.8] },
+          ],
+        }),
+        'utf8',
+      );
+      const rows = loadExternalDocumentRowsFromCache(parityPath);
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toEqual({
+        file: 'zenodo-111.docx',
+        title: 'First Thesis',
+        format: 'DOCX',
+        odvPages: 8,
+        refPages: 9,
+        pageDelta: -1,
+        pageMatch: false,
+        meanSsim: 0.7167,
+        pageSsim: [0.7167],
+        openable: false,
+      });
+      expect(rows[1]!.pageMatch).toBe(true);
+      expect(rows[1]!.meanSsim).toBeCloseTo(0.85, 4);
+      expect(JSON.stringify(rows)).not.toMatch(/usedFonts|Zenodo/);
+      expect(new Set(rows.map((r) => r.file)).size).toBe(2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('loadPdfjsDocumentRowsFromCache maps fixtures into PDF rows without page counts', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'odv-unified-'));
+    const baseline = join(dir, 'pdfjs-baseline.json');
+    try {
+      writeFileSync(
+        baseline,
+        JSON.stringify({
+          documents: [
+            { label: 'pdfjs/ArabicCIDTrueType.pdf', category: 'Fonts/CJK', pageSsim: [0.951818], pageMatch: true },
+            { label: 'pdfjs/function_based_shading.pdf', category: 'Shadings', pageSsim: [], pageMatch: true },
+          ],
+        }),
+        'utf8',
+      );
+      const rows = loadPdfjsDocumentRowsFromCache(baseline);
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toEqual({
+        file: 'pdfjs/ArabicCIDTrueType.pdf',
+        title: 'Arabic CID TrueType',
+        format: 'PDF',
+        odvPages: null,
+        refPages: null,
+        pageDelta: 0,
+        pageMatch: true,
+        meanSsim: 0.9518,
+        pageSsim: [0.9518],
+        openable: false,
+      });
+      expect(rows[1]!.meanSsim).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  const core: StatusDocumentRow = {
+    file: 'hart-natural-law-thesis.docx',
+    title: 'Jurisprudence Thesis',
+    format: 'DOCX',
+    odvPages: 30,
+    refPages: 30,
+    pageDelta: 0,
+    pageMatch: true,
+    meanSsim: 0.6,
+    pageSsim: [0.7, 0.5],
+    openable: true,
+  };
+
+  it('attachDeepPageSamples inlines samples onto the matching openable row only', () => {
+    const external: StatusDocumentRow = { ...core, file: 'hart-natural-law-thesis.docx.ext', openable: false };
+    const merged = attachDeepPageSamples(
+      [core, external],
+      [{ file: 'hart-natural-law-thesis.docx', format: 'DOCX', totalPages: 30, sampledPages: [1, 15, 30], pageSsim: [0.7, 0.5, 0.99], meanSsim: 0.73 }],
+    );
+    expect(merged[0]!.deepPageSamples).toEqual({ sampledPages: [1, 15, 30], pageSsim: [0.7, 0.5, 0.99] });
+    expect(merged[1]!.deepPageSamples).toBeUndefined();
+    expect(attachDeepPageSamples([core], undefined)).toEqual([core]);
+  });
+
+  it('summarizeUnifiedDocuments covers every merged row (core + external + PDF.js) without grouping by source', () => {
+    const pdfjs: StatusDocumentRow = {
+      ...core,
+      file: 'pdfjs/a.pdf',
+      format: 'PDF',
+      odvPages: null,
+      refPages: null,
+      pageSsim: [0.9],
+      meanSsim: 0.9,
+      openable: false,
+    };
+    const unmeasured: StatusDocumentRow = { ...pdfjs, file: 'pdfjs/b.pdf', pageSsim: [], meanSsim: null };
+    const mismatch: StatusDocumentRow = { ...core, file: 'zenodo-1.docx', odvPages: 8, refPages: 10, pageDelta: -2, pageMatch: false, meanSsim: 0.2, pageSsim: [0.2], openable: false };
+    const { summary, byFormat } = summarizeUnifiedDocuments([core, pdfjs, unmeasured, mismatch]);
+    expect(summary.total).toBe(4);
+    expect(summary.measured).toBe(3);
+    expect(summary.pageMatches).toBe(3);
+    expect(summary.pageMismatches).toBe(1);
+    expect(summary.meanSsim).toBeCloseTo((0.6 + 0.9 + 0.2) / 3, 4);
+    expect(summary.minSsim).toBe(0.2);
+    expect(summary.meanAbsPageDelta).toBe(1);
+    expect(summary.maxAbsPageDelta).toBe(2);
+    expect(byFormat.DOCX!.count).toBe(2);
+    expect(byFormat.PDF!.count).toBe(2);
+    expect(byFormat.PDF!.meanSsim).toBe(0.9);
+    expect(Object.keys(byFormat).sort()).toEqual(['DOCX', 'PDF']);
+  });
+
+  it('serializeStatusReport writes one compact line per document row and round-trips as JSON', () => {
+    const text = serializeStatusReport({ generatedAt: 'x', documents: [core, { ...core, file: 'b.docx' }] } as never);
+    expect(text.endsWith('\n')).toBe(true);
+    expect(text.split('\n').filter((l) => l.startsWith('    {"file"'))).toHaveLength(2);
+    const parsed = JSON.parse(text) as { generatedAt: string; documents: StatusDocumentRow[] };
+    expect(parsed.documents).toEqual([core, { ...core, file: 'b.docx' }]);
+  });
+
+  it('cached external + PDF.js rows (when present) merge with unique file keys and the expected format split', () => {
+    const external = loadExternalDocumentRowsFromCache();
+    const pdfjs = loadPdfjsDocumentRowsFromCache();
+    if (external.length === 0 && pdfjs.length === 0) return; // caches are optional on CI
+    const all = [...external, ...pdfjs];
+    expect(new Set(all.map((r) => r.file)).size).toBe(all.length);
+    expect(all.every((r) => r.openable === false)).toBe(true);
+    expect(all.some((r) => /zenodo/i.test(r.title))).toBe(false);
   });
 });

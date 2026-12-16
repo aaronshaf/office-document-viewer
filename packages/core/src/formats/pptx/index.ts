@@ -27,7 +27,7 @@ import { ScriptDetector } from '../../text/scripts.js';
 import { NS } from '../../xml/namespaces.js';
 import { childElements, findDescendant, firstChild, getAttr, getAttrLocal, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
 import { parseChartPartDetailed } from '../docx/chart.js';
-import { detectImageMime } from '../docx/drawing.js';
+import { detectImageMime, parseSrcRectCrop } from '../docx/drawing.js';
 import type { ParseOptions } from '../docx/index.js';
 import { parsePptxTiming } from '../ooxml/animations.js';
 import { deobfuscateOdttf } from '../ooxml/fonts.js';
@@ -54,6 +54,7 @@ import { parseTheme, type Theme } from '../ooxml/theme.js';
 import { emuToPt, parseIntAttr, parseOnOffToken } from '../ooxml/units.js';
 import {
   adjustValue,
+  blipAlphaModFixOpacity,
   inkAlternateContentFallbackPics,
   parseColorChild,
   parseLineStroke,
@@ -444,8 +445,26 @@ function parsePicture(
   if (phRef !== undefined && ctx.decorative === true) return undefined;
   const parents = phRef === undefined ? undefined : resolvePlaceholderParents(phRef, ctx.layout, ctx.master);
   const spPr = childElements(pic, PML_NS, 'spPr')[0];
-  const xfrm = applyGroupToXfrm(resolveXfrm(readPartialXfrm(spPr), parents?.layout?.xfrm, parents?.master?.xfrm), group);
+  const partialOwn = readPartialXfrm(spPr);
+  const xfrmResolved = resolveXfrm(partialOwn, parents?.layout?.xfrm, parents?.master?.xfrm);
+  const pickFlip = (key: 'flipH' | 'flipV'): boolean | undefined => {
+    for (const x of [partialOwn, parents?.layout?.xfrm, parents?.master?.xfrm]) {
+      if (x?.[key] === true) return true;
+    }
+    return undefined;
+  };
+  const xfrm = applyGroupToXfrm(
+    {
+      ...xfrmResolved,
+      ...(pickFlip('flipH') ? { flipH: true } : {}),
+      ...(pickFlip('flipV') ? { flipV: true } : {}),
+    },
+    group,
+  );
+  const blipFill = childElements(pic, PML_NS, 'blipFill')[0];
   const blip = findDescendant(pic, NS.a, 'blip');
+  const crop = parseSrcRectCrop(blipFill);
+  const blipOpacity = blipAlphaModFixOpacity(blip);
   let assetId: string | undefined;
   for (const candidate of pptxPictureBlipCandidates(blip)) {
     if (candidate.isExternal) continue;
@@ -462,9 +481,10 @@ function parsePicture(
   const alt = descr !== undefined && descr !== '' ? descr : (name ?? '');
   const id = shapeId(pic, ctx);
   const slideJumpIndex = parseShapeSlideJump(pic, ctx);
+  const { flipH, flipV, ...slideBox } = xfrm;
   return {
     id,
-    ...xfrm,
+    ...slideBox,
     zIndex,
     ...(slideJumpIndex !== undefined ? { slideJumpIndex } : {}),
     content: {
@@ -475,7 +495,10 @@ function parsePicture(
         alt,
         ...(xfrm.widthPt > 0 ? { widthPt: xfrm.widthPt } : {}),
         ...(xfrm.heightPt > 0 ? { heightPt: xfrm.heightPt } : {}),
-        ...(xfrm.rotationDeg !== undefined ? { rotationDeg: xfrm.rotationDeg } : {}),
+        ...(flipH === true ? { flipH: true } : {}),
+        ...(flipV === true ? { flipV: true } : {}),
+        ...(crop !== undefined ? { crop } : {}),
+        ...(blipOpacity !== undefined && blipOpacity < 0.9995 ? { opacity: blipOpacity } : {}),
       },
     },
   };

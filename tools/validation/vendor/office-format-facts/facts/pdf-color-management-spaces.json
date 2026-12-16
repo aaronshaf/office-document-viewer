@@ -33,6 +33,22 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "pdf.cspace.labAlternateToDisplayRgb",
+      "kind": "behavior",
+      "subject": "/Lab as Separation or DeviceN alternateSpace",
+      "value": {
+        "component_clamp": "L* in [0, 100]; a* and b* clipped to /Range (default [-100, 100, -100, 100]) before XYZ conversion",
+        "white_point": "/WhitePoint required (commonly D50 [0.964203, 1.0, 0.824905] in print ICC pipelines)",
+        "display_path": "chromatically adapt Lab XYZ from document /WhitePoint to display D65, then apply sRGB transfer (not sRGB-linear clipping of raw L*a*b*)"
+      },
+      "viewer_relevance": "spot inks whose tintTransform targets /Lab need D50→D65 adaptation and Range clamping or on-screen previews skew hue and saturation",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.5.4 Lab Colour Spaces, Table 65" },
+        { "spec": "observation", "ref": "Zenodo 100-dissertation benchmark: Poppler 24.02 Lab alternate /Separation preview vs D50 WhitePoint" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "pdf.cspace.iccBasedAndAlternate",
       "kind": "attributes",
       "subject": "/ICCBased colour space and /Alternate fallback",
@@ -75,6 +91,27 @@
       "provenance": [
         { "spec": "ISO-32000-1", "ref": "§8.6.6.4 Separation Colour Spaces" },
         { "spec": "corpus", "ref": "d23-color-management-spaces" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.cspace.tintTransformEvaluation",
+      "kind": "behavior",
+      "subject": ["/Separation tintTransform", "/DeviceN tintTransform"],
+      "value": {
+        "evaluation": "for tint t in [0, 1], evaluate tintTransform(t) into alternateSpace components — never substitute 1 - t DeviceGray",
+        "function_types": {
+          "0": "Type 0 Sampled function over tint domain",
+          "2": "Type 2 Exponential with defaults /C0=[0] /C1=[1] /N=1 when keys omitted",
+          "3": "Type 3 Stitching over sub-functions on /Bounds",
+          "4": "Type 4 PostScript Calculator on tint stack operands"
+        },
+        "arity": "output component count must match alternateSpace channel count (1, 3, or 4)"
+      },
+      "viewer_relevance": "Pantone and duotone PDFs preview wrong when viewers greyscale-fallback instead of running the authored tintTransform into Lab or DeviceRGB",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.10.2–§7.10.5 PDF functions, §8.6.6.4 Separation Colour Spaces, §8.6.6.5 DeviceN Colour Spaces" },
+        { "spec": "observation", "ref": "Zenodo 100-dissertation benchmark: Poppler 24.02 Separation/DeviceN tintTransform vs 1-tint fallback" }
       ],
       "confidence": "spec-stated"
     },

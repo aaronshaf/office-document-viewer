@@ -7,6 +7,7 @@ import {
   type PdfImagePlacement,
   type PdfInferredFigure,
   type PdfPage,
+  type PdfPageSemanticBlock,
   type PdfLinearGradient,
   type PdfRadialGradient,
   type PdfTilingPattern,
@@ -727,22 +728,37 @@ function round3(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
 
+interface SpanPlacement {
+  /** Page-point origin of the enclosing semantic wrapper; `left` / `top` become offsets from it. */
+  readonly originXPt?: number;
+  readonly originYPt?: number;
+  /** Running header / footer / page number: hidden from assistive tech, still visible and selectable. */
+  readonly artifact?: boolean;
+}
+
+function spanFontDescriptor(
+  span: PdfTextSpan,
+  fonts: PdfDocumentIR['fonts'],
+): PdfDocumentIR['fonts'][number] | undefined {
+  return span.fontFamily !== undefined && span.fontFamily.trim() !== ''
+    ? fonts.find((f) => f.name === span.fontFamily)
+    : undefined;
+}
+
 function renderTextSpan(
   item: OrderedPdfSpan,
   pageNumber: number,
   options: RenderHtmlOptions,
   fonts: PdfDocumentIR['fonts'],
   assets: PdfDocumentIR['assets'],
+  placement: SpanPlacement = {},
 ): string {
   const span = item.span;
-  const descriptor =
-    span.fontFamily !== undefined && span.fontFamily.trim() !== ''
-      ? fonts.find((f) => f.name === span.fontFamily)
-      : undefined;
+  const descriptor = spanFontDescriptor(span, fonts);
   const topPt = spanTopPt(span, descriptor, assets);
   const decls: string[] = [
-    `left: ${pt(span.xPt)}`,
-    `top: ${pt(topPt)}`,
+    `left: ${pt(placement.originXPt !== undefined ? span.xPt - placement.originXPt : span.xPt)}`,
+    `top: ${pt(placement.originYPt !== undefined ? topPt - placement.originYPt : topPt)}`,
     `font-size: ${pt(span.fontSizePt)}`,
   ];
   const isOutline = span.fontFamily !== undefined && /\bOutline\b/i.test(span.fontFamily);
@@ -808,7 +824,8 @@ function renderTextSpan(
     ...(embeddedPdfFont ? ['data-pdf-embedded="1"'] : []),
     ...(rot !== undefined && rot !== 0 ? [`data-pdf-rot="${rot}"`] : []),
   ].join(' ');
-  return `<span class="odv-pdf-span${rotatedClass}" ${dataAttrs} style="${escapeAttr(decls.join('; '))}">${escapeHtml(span.text)}</span>`;
+  const artifactAttrs = placement.artifact === true ? ' aria-hidden="true" data-pdf-artifact="true"' : '';
+  return `<span class="odv-pdf-span${rotatedClass}"${artifactAttrs} ${dataAttrs} style="${escapeAttr(decls.join('; '))}">${escapeHtml(span.text)}</span>`;
 }
 
 function resolveFontStackFromName(
@@ -998,6 +1015,302 @@ function isCondensedFont(
   return /\b(?:Condensed|Narrow)\b/i.test(name) || isCondensedOnlyFont(descriptor);
 }
 
+// ---------------------------------------------------------------------------
+// Pages-mode semantic wrappers (headings, paragraphs, lists, footnotes)
+// ---------------------------------------------------------------------------
+
+/** One horizontal, visible span of the text layer in DOM (reading) order. */
+interface SemSpanGeo {
+  readonly idx: number;
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly baselineY: number;
+  readonly fontSizePt: number;
+}
+
+interface SemBox {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
+interface SemItemPlan {
+  readonly bbox: SemBox;
+  /** Positions in the ordered horizontal list. */
+  readonly members: readonly number[];
+}
+
+type SemBlockTag = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p' | 'blockquote' | 'aside';
+
+type SemPlan =
+  | {
+      readonly kind: 'block';
+      readonly semKind: PdfPageSemanticBlock['kind'];
+      readonly tag: SemBlockTag;
+      readonly source: 'struct-tree' | 'inferred';
+      readonly bbox: SemBox;
+      readonly members: readonly number[];
+    }
+  | {
+      readonly kind: 'list';
+      readonly ordered: boolean;
+      readonly start: number | undefined;
+      readonly source: 'struct-tree' | 'inferred';
+      readonly items: readonly SemItemPlan[];
+    };
+
+/** Blink stores layout lengths in 1/64 px; origins on that grid keep `origin + offset` bit-identical to the direct position. */
+function snapDownToLayoutGridPt(valuePt: number): number {
+  return (Math.floor((valuePt * 256) / 3) * 3) / 256;
+}
+
+function isUsableSemBox(box: SemBox): boolean {
+  return (
+    Number.isFinite(box.x0) &&
+    Number.isFinite(box.y0) &&
+    Number.isFinite(box.x1) &&
+    Number.isFinite(box.y1) &&
+    box.x1 - box.x0 > 0 &&
+    box.y1 - box.y0 > 0
+  );
+}
+
+function unionSemGeo(geos: readonly SemSpanGeo[]): SemBox {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const g of geos) {
+    if (g.left < x0) x0 = g.left;
+    if (g.top < y0) y0 = g.top;
+    if (g.right > x1) x1 = g.right;
+    if (g.bottom > y1) y1 = g.bottom;
+  }
+  return { x0, y0, x1, y1 };
+}
+
+/** Prefers the inferred bbox when it plausibly describes the same text; otherwise the spans' own union. */
+function chooseSemBox(inferred: SemBox | undefined, union: SemBox): SemBox {
+  if (inferred === undefined || !isUsableSemBox(inferred)) return union;
+  const cx = (union.x0 + union.x1) / 2;
+  const cy = (union.y0 + union.y1) / 2;
+  if (cx < inferred.x0 || cx > inferred.x1 || cy < inferred.y0 || cy > inferred.y1) return union;
+  const inferredArea = (inferred.x1 - inferred.x0) * (inferred.y1 - inferred.y0);
+  const unionArea = Math.max(1, (union.x1 - union.x0) * (union.y1 - union.y0));
+  if (inferredArea > unionArea * 3 + 400) return union;
+  return inferred;
+}
+
+/**
+ * Tracks line-by-line continuity of a semantic block in reading order. A span continues the current run when it
+ * shares the current line, or starts a new line that is below (never a large upward jump), not wildly far below, and
+ * horizontally overlaps the current line. Anything else (column change, misordered fragment) starts a new run so a
+ * wrapper bbox never spans two columns.
+ */
+class SemRunTracker {
+  private lineY: number | undefined;
+  private lineLeft = 0;
+  private lineRight = 0;
+  private lineFs = 0;
+
+  accepts(g: SemSpanGeo): boolean {
+    if (this.lineY === undefined) return true;
+    const fs = Math.max(this.lineFs, g.fontSizePt, 1);
+    const dy = g.baselineY - this.lineY;
+    if (Math.abs(dy) <= 0.5 * fs) return true;
+    if (dy < -0.75 * fs) return false;
+    if (dy > 4 * fs) return false;
+    return Math.min(g.right, this.lineRight) - Math.max(g.left, this.lineLeft) > 0;
+  }
+
+  push(g: SemSpanGeo): void {
+    const fs = Math.max(this.lineFs, g.fontSizePt, 1);
+    if (this.lineY === undefined || Math.abs(g.baselineY - this.lineY) > 0.5 * fs) {
+      this.lineY = g.baselineY;
+      this.lineLeft = g.left;
+      this.lineRight = g.right;
+      this.lineFs = g.fontSizePt;
+    } else {
+      this.lineLeft = Math.min(this.lineLeft, g.left);
+      this.lineRight = Math.max(this.lineRight, g.right);
+      this.lineFs = Math.max(this.lineFs, g.fontSizePt);
+    }
+  }
+}
+
+function splitSemRuns(
+  members: readonly number[],
+  geoAt: (pos: number) => SemSpanGeo,
+): number[][] {
+  const runs: number[][] = [];
+  let current: number[] = [];
+  let tracker = new SemRunTracker();
+  for (const pos of members) {
+    const g = geoAt(pos);
+    if (!tracker.accepts(g)) {
+      runs.push(current);
+      current = [];
+      tracker = new SemRunTracker();
+    }
+    tracker.push(g);
+    current.push(pos);
+  }
+  if (current.length > 0) runs.push(current);
+  return runs;
+}
+
+function semTagFor(block: PdfPageSemanticBlock): SemBlockTag {
+  switch (block.kind) {
+    case 'heading': {
+      const level = block.level ?? 2;
+      return `h${level}` as SemBlockTag;
+    }
+    case 'blockquote':
+      return 'blockquote';
+    case 'footnote':
+      return 'aside';
+    default:
+      return 'p';
+  }
+}
+
+/**
+ * Plans non-overlapping semantic wrappers over the page's horizontal spans. Every span is claimed at most once;
+ * anything unclaimed (artifacts, tables, math, odd fragments) renders unwrapped in the text layer.
+ */
+function planSemanticWrappers(
+  semantics: readonly PdfPageSemanticBlock[],
+  posByIdx: ReadonlyMap<number, number>,
+  geoAt: (pos: number) => SemSpanGeo,
+): SemPlan[] {
+  const claimed = new Set<number>();
+  const plans: SemPlan[] = [];
+  const unclaimedPositions = (indices: readonly number[]): number[] => {
+    const out: number[] = [];
+    for (const idx of indices) {
+      const pos = posByIdx.get(idx);
+      if (pos === undefined || claimed.has(pos)) continue;
+      const g = geoAt(pos);
+      if (g.left < 0 || g.top < 0) continue;
+      out.push(pos);
+    }
+    return [...new Set(out)].sort((a, b) => a - b);
+  };
+
+  for (const block of semantics) {
+    if (block.kind === 'list') {
+      const itemPlans: Array<{ readonly itemIndex: number; readonly item: SemItemPlan }> = [];
+      (block.items ?? []).forEach((item, itemIndex) => {
+        const members = unclaimedPositions(item.spanIndices);
+        if (members.length === 0) return;
+        const runs = splitSemRuns(members, geoAt);
+        if (runs.length !== 1) return;
+        const union = unionSemGeo(members.map(geoAt));
+        itemPlans.push({ itemIndex, item: { bbox: chooseSemBox(item.bbox, union), members } });
+      });
+      // Group consecutive items into per-column list runs.
+      let run: Array<{ readonly itemIndex: number; readonly item: SemItemPlan }> = [];
+      const flush = (): void => {
+        if (run.length === 0) return;
+        const first = run[0]!;
+        for (const entry of run) for (const pos of entry.item.members) claimed.add(pos);
+        plans.push({
+          kind: 'list',
+          ordered: block.ordered === true,
+          start: block.ordered === true ? (block.start ?? 1) + first.itemIndex : undefined,
+          source: block.source,
+          items: run.map((entry) => entry.item),
+        });
+        run = [];
+      };
+      let tracker = new SemRunTracker();
+      let prevIndex = -1;
+      for (const entry of itemPlans) {
+        const memberGeos = entry.item.members.map(geoAt);
+        if (!tracker.accepts(memberGeos[0]!) || entry.itemIndex !== prevIndex + 1) {
+          flush();
+          tracker = new SemRunTracker();
+        }
+        for (const g of memberGeos) tracker.push(g);
+        run.push(entry);
+        prevIndex = entry.itemIndex;
+      }
+      flush();
+      continue;
+    }
+    const members = unclaimedPositions(block.spanIndices);
+    if (members.length === 0) continue;
+    const runs = splitSemRuns(members, geoAt);
+    for (const runMembers of runs) {
+      const union = unionSemGeo(runMembers.map(geoAt));
+      const bbox = chooseSemBox(runs.length === 1 ? block.bbox : undefined, union);
+      if (!isUsableSemBox(bbox)) continue;
+      for (const pos of runMembers) claimed.add(pos);
+      plans.push({
+        kind: 'block',
+        semKind: block.kind,
+        tag: semTagFor(block),
+        source: block.source,
+        bbox,
+        members: runMembers,
+      });
+    }
+  }
+  return plans;
+}
+
+function semOrigin(box: SemBox, members: readonly SemSpanGeo[]): { readonly x: number; readonly y: number } {
+  let minX = box.x0;
+  let minY = box.y0;
+  for (const g of members) {
+    if (g.left < minX) minX = g.left;
+    if (g.top < minY) minY = g.top;
+  }
+  return { x: snapDownToLayoutGridPt(Math.max(0, minX)), y: snapDownToLayoutGridPt(Math.max(0, minY)) };
+}
+
+function semBoxStyle(left: number, top: number, width: number, height: number): string {
+  return `left: ${pt(left)}; top: ${pt(top)}; width: ${pt(Math.max(0, width))}; height: ${pt(Math.max(0, height))}`;
+}
+
+function renderSemanticPlan(
+  plan: SemPlan,
+  geos: readonly SemSpanGeo[],
+  spanHtml: (pos: number, placement?: SpanPlacement) => string,
+): string {
+  if (plan.kind === 'block') {
+    const origin = semOrigin(plan.bbox, plan.members.map((p) => geos[p]!));
+    const inner = plan.members
+      .map((pos) => spanHtml(pos, { originXPt: origin.x, originYPt: origin.y }))
+      .join('');
+    const style = semBoxStyle(origin.x, origin.y, plan.bbox.x1 - origin.x, plan.bbox.y1 - origin.y);
+    const role = plan.tag === 'aside' ? ' role="doc-footnote"' : '';
+    return `<${plan.tag} class="odv-pdf-sem-block"${role} data-pdf-sem="${plan.semKind}" data-a11y-source="${plan.source}" style="${escapeAttr(style)}">${inner}</${plan.tag}>`;
+  }
+  const itemOrigins = plan.items.map((it) => semOrigin(it.bbox, it.members.map((p) => geos[p]!)));
+  const ulX = Math.min(...itemOrigins.map((o) => o.x));
+  const ulY = Math.min(...itemOrigins.map((o) => o.y));
+  const ulX1 = Math.max(...plan.items.map((it) => it.bbox.x1));
+  const ulY1 = Math.max(...plan.items.map((it) => it.bbox.y1));
+  const lis = plan.items
+    .map((it, i) => {
+      const o = itemOrigins[i]!;
+      const inner = it.members
+        .map((pos) => spanHtml(pos, { originXPt: o.x, originYPt: o.y }))
+        .join('');
+      const style = semBoxStyle(o.x - ulX, o.y - ulY, it.bbox.x1 - o.x, it.bbox.y1 - o.y);
+      return `<li class="odv-pdf-sem-item" role="listitem" data-a11y-source="${plan.source}" style="${escapeAttr(style)}">${inner}</li>`;
+    })
+    .join('');
+  const tag = plan.ordered ? 'ol' : 'ul';
+  const startAttr = plan.ordered && plan.start !== undefined && plan.start !== 1 ? ` start="${plan.start}"` : '';
+  const style = semBoxStyle(ulX, ulY, ulX1 - ulX, ulY1 - ulY);
+  return `<${tag} class="odv-pdf-sem-list" role="list"${startAttr} data-pdf-sem="list" data-a11y-source="${plan.source}" style="${escapeAttr(style)}">${lis}</${tag}>`;
+}
+
 function renderTextLayer(
   page: PdfPage,
   options: RenderHtmlOptions,
@@ -1025,14 +1338,76 @@ function renderTextLayer(
   } else {
     ordered = orderPdfSpansForSelection(visibleSpans, page.widthPt);
   }
-  const horizontal: string[] = [];
+  const artifactIndices =
+    page.artifactSpanIndices !== undefined && page.artifactSpanIndices.length > 0
+      ? new Set(page.artifactSpanIndices)
+      : undefined;
+  const spanIndexOf = new Map<PdfTextSpan, number>();
+  page.textSpans.forEach((span, idx) => spanIndexOf.set(span, idx));
+
+  const horizontalItems: Array<{ readonly item: OrderedPdfSpan; readonly idx: number }> = [];
   const rotated: string[] = [];
   for (const item of ordered) {
-    const html = renderTextSpan(item, page.pageNumber, options, doc.fonts, doc.assets);
+    const idx = spanIndexOf.get(item.span) ?? -1;
     if (item.isRotated) {
-      rotated.push(html);
+      rotated.push(
+        renderTextSpan(item, page.pageNumber, options, doc.fonts, doc.assets, {
+          artifact: artifactIndices?.has(idx) === true,
+        }),
+      );
     } else {
-      horizontal.push(html);
+      horizontalItems.push({ item, idx });
+    }
+  }
+  const spanHtml = (pos: number, placement: SpanPlacement = {}): string => {
+    const { item, idx } = horizontalItems[pos]!;
+    return renderTextSpan(item, page.pageNumber, options, doc.fonts, doc.assets, {
+      ...placement,
+      artifact: artifactIndices?.has(idx) === true,
+    });
+  };
+
+  const horizontal: string[] = [];
+  const semantics = page.pageSemantics;
+  if (semantics !== undefined && semantics.length > 0) {
+    const geos: SemSpanGeo[] = horizontalItems.map(({ item, idx }) => {
+      const span = item.span;
+      const descriptor = spanFontDescriptor(span, doc.fonts);
+      const top = spanTopPt(span, descriptor, doc.assets);
+      return {
+        idx,
+        left: span.xPt,
+        top,
+        right: span.xPt + item.estWidthPt,
+        bottom: top + span.fontSizePt,
+        baselineY: span.yPt,
+        fontSizePt: span.fontSizePt,
+      };
+    });
+    const posByIdx = new Map<number, number>();
+    geos.forEach((g, pos) => {
+      if (g.idx >= 0 && Number.isFinite(g.left) && Number.isFinite(g.top)) posByIdx.set(g.idx, pos);
+    });
+    const plans = planSemanticWrappers(semantics, posByIdx, (pos) => geos[pos]!);
+    const planAt = new Map<number, SemPlan>();
+    const claimedPos = new Set<number>();
+    for (const plan of plans) {
+      const all =
+        plan.kind === 'block' ? plan.members : plan.items.flatMap((it) => it.members);
+      for (const pos of all) claimedPos.add(pos);
+      planAt.set(Math.min(...all), plan);
+    }
+    for (let pos = 0; pos < horizontalItems.length; pos += 1) {
+      const plan = planAt.get(pos);
+      if (plan !== undefined) {
+        horizontal.push(renderSemanticPlan(plan, geos, spanHtml));
+      } else if (!claimedPos.has(pos)) {
+        horizontal.push(spanHtml(pos));
+      }
+    }
+  } else {
+    for (let pos = 0; pos < horizontalItems.length; pos += 1) {
+      horizontal.push(spanHtml(pos));
     }
   }
   const rotatedLayer =

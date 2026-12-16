@@ -18,6 +18,8 @@ import type {
   PdfA11yInferenceSummary,
   PdfInferredFigure,
   PdfPage,
+  PdfPageSemanticBlock,
+  PdfPageSemanticListItem,
   PdfRect,
   TableBlock,
   TableCell,
@@ -403,6 +405,95 @@ function mapSummary(summary: PdfA11yDocument['summary']): PdfA11yInferenceSummar
   };
 }
 
+function spanIdsToIndices(ids: readonly string[], spanCount: number): number[] {
+  const seen = new Set<number>();
+  const out: number[] = [];
+  for (const id of ids) {
+    const idx = Number(id);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= spanCount || seen.has(idx)) continue;
+    seen.add(idx);
+    out.push(idx);
+  }
+  return out;
+}
+
+function validSemanticBBox(bbox: PdfA11yBBoxLike): boolean {
+  return (
+    Number.isFinite(bbox.x0)
+    && Number.isFinite(bbox.y0)
+    && Number.isFinite(bbox.x1)
+    && Number.isFinite(bbox.y1)
+    && bbox.x1 > bbox.x0
+    && bbox.y1 > bbox.y0
+  );
+}
+
+interface PdfA11yBBoxLike {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
+function semanticSource(source: 'author' | 'inferred' | 'hybrid'): 'struct-tree' | 'inferred' {
+  return source === 'author' ? 'struct-tree' : 'inferred';
+}
+
+/**
+ * Maps inferred headings / paragraphs / lists / footnotes to `PdfPageSemanticBlock`s over `PdfPage.textSpans`.
+ * Tables, code blocks and figures are intentionally not wrapped (their spans keep rendering unwrapped).
+ */
+function buildPageSemantics(
+  blocks: readonly PdfA11yBlockNode[],
+  spanCount: number,
+): PdfPageSemanticBlock[] {
+  const out: PdfPageSemanticBlock[] = [];
+  for (const block of blocks) {
+    if (
+      block.kind !== 'heading'
+      && block.kind !== 'paragraph'
+      && block.kind !== 'list'
+      && block.kind !== 'footnote'
+    ) {
+      continue;
+    }
+    const bbox = block.provenance.bbox;
+    if (!validSemanticBBox(bbox)) continue;
+    const spanIndices = spanIdsToIndices(block.provenance.spanIds, spanCount);
+    const source = semanticSource(block.provenance.source);
+    const rect: PdfRect = { x0: bbox.x0, y0: bbox.y0, x1: bbox.x1, y1: bbox.y1 };
+    if (block.kind === 'heading') {
+      if (spanIndices.length === 0) continue;
+      out.push({ kind: 'heading', level: block.level, bbox: rect, spanIndices, source });
+    } else if (block.kind === 'paragraph') {
+      if (spanIndices.length === 0) continue;
+      out.push({ kind: 'paragraph', bbox: rect, spanIndices, source });
+    } else if (block.kind === 'footnote') {
+      if (spanIndices.length === 0) continue;
+      out.push({ kind: 'footnote', bbox: rect, spanIndices, source });
+    } else {
+      const items: PdfPageSemanticListItem[] = [];
+      for (const item of block.items) {
+        const ib = item.provenance.bbox;
+        const itemSpans = spanIdsToIndices(item.provenance.spanIds, spanCount);
+        if (itemSpans.length === 0 || !validSemanticBBox(ib)) continue;
+        items.push({ bbox: { x0: ib.x0, y0: ib.y0, x1: ib.x1, y1: ib.y1 }, spanIndices: itemSpans });
+      }
+      if (items.length === 0) continue;
+      out.push({
+        kind: 'list',
+        ordered: block.ordered,
+        ...(block.start !== undefined ? { start: block.start } : {}),
+        bbox: rect,
+        spanIndices: [...new Set(items.flatMap((it) => it.spanIndices))],
+        items,
+        source,
+      });
+    }
+  }
+  return out;
+}
+
 export interface BuiltPageA11yInput {
   readonly spans: readonly InternalSpan[];
   readonly partial: Omit<PdfPage, 'blocks'>;
@@ -487,6 +578,12 @@ export function applyPdfA11yInference(
     const annotations = mapWidgetsBack(b.partial.annotations, pageIndex, pr?.widgets ?? []);
     const spanOrder = pr !== undefined ? mapSpanOrder(pr.spanOrder, b.partial.textSpans.length) : undefined;
     const artifactCount = pr?.artifacts.length ?? 0;
+    const spanCount = b.partial.textSpans.length;
+    const artifactSpanIndices =
+      pr !== undefined
+        ? spanIdsToIndices(pr.artifacts.flatMap((a) => a.provenance.spanIds), spanCount)
+        : [];
+    const pageSemantics = pr !== undefined ? buildPageSemantics(pr.blocks, spanCount) : [];
 
     return {
       ...b.partial,
@@ -495,6 +592,8 @@ export function applyPdfA11yInference(
       ...(inferredFigures.length > 0 ? { inferredFigures } : {}),
       ...(spanOrder !== undefined ? { spanOrder } : {}),
       ...(artifactCount > 0 ? { inferredArtifactCount: artifactCount } : {}),
+      ...(artifactSpanIndices.length > 0 ? { artifactSpanIndices } : {}),
+      ...(pageSemantics.length > 0 ? { pageSemantics } : {}),
     };
   });
 

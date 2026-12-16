@@ -89,34 +89,50 @@ describe('Regression guards: status dashboard & vendored Apache-2.0 facts', () =
         format: string;
         meanSsim: number | null;
         pageSsim?: number[];
-        odvPages: number;
+        odvPages: number | null;
         refPages: number | null;
+        openable?: boolean;
       }>;
     };
-    expect(report.documents.length).toBeGreaterThanOrEqual(32);
+    const coreDocs = report.documents.filter((d) => d.openable !== false);
+    expect(coreDocs.length).toBeGreaterThanOrEqual(32);
+    expect(report.documents.length).toBeGreaterThanOrEqual(164);
     expect(report.summary.total).toBe(report.documents.length);
-    expect(report.summary.meanSsim).toBeGreaterThanOrEqual(0.86);
+    expect(report.summary.meanSsim).toBeGreaterThanOrEqual(0.80);
     expect(report.facts.unmappedFacts).toBe(0);
     expect(report.facts.vectorsPassed).toBe(report.facts.vectorsTotal);
     expect(report.facts.vectorsTotal).toBeGreaterThanOrEqual(559);
     expect(report.pdfA11yBenchmark.allPuaClean).toBe(true);
     expect(report.pdfA11yBenchmark.meanBodyPreservation).toBeGreaterThanOrEqual(0.945);
 
-    const byFormat = new Map<string, number[]>();
     for (const d of report.documents) {
+      const fmt = d.format.toLowerCase();
+      expect(['docx', 'odt', 'pptx', 'odp', 'pdf']).toContain(fmt);
+      if (d.meanSsim !== null) {
+        expect(Number.isFinite(d.meanSsim) && d.meanSsim > 0 && d.meanSsim <= 1).toBe(true);
+      }
+      if (d.odvPages !== null) {
+        expect(d.odvPages).toBeGreaterThanOrEqual(1);
+      }
+    }
+
+    const coreSsims: number[] = [];
+    const byFormat = new Map<string, number[]>();
+    for (const d of coreDocs) {
       const name = d.file.replace(/^\/test-documents\//, '');
       expect(existsSync(join(testDocsDir, name)), `${name} must exist in apps/viewer/public/test-documents`).toBe(true);
       const fmt = d.format.toLowerCase();
-      expect(['docx', 'odt', 'pptx', 'odp', 'pdf']).toContain(fmt);
-      expect(d.odvPages).toBeGreaterThanOrEqual(1);
+      expect(d.odvPages).not.toBeNull();
+      expect(d.odvPages!).toBeGreaterThanOrEqual(1);
       if (d.meanSsim !== null) {
-        expect(Number.isFinite(d.meanSsim) && d.meanSsim > 0 && d.meanSsim <= 1).toBe(true);
+        coreSsims.push(d.meanSsim);
         const list = byFormat.get(fmt) ?? [];
         list.push(d.meanSsim);
         byFormat.set(fmt, list);
       }
     }
     const avg = (arr: number[]): number => arr.reduce((a, b) => a + b, 0) / arr.length;
+    expect(avg(coreSsims)).toBeGreaterThanOrEqual(0.86);
     expect(avg(byFormat.get('pdf') ?? [])).toBeGreaterThanOrEqual(0.91);
     expect(avg(byFormat.get('pptx') ?? [])).toBeGreaterThanOrEqual(0.895);
     expect(avg(byFormat.get('odp') ?? [])).toBeGreaterThanOrEqual(0.92);

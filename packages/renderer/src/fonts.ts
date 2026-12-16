@@ -59,6 +59,22 @@ const METRIC_TWIN_NAMES: Readonly<Record<string, string>> = {
   'timesnewroman': 'Tinos',
   'timesnewromanps': 'Tinos',
   'couriernewps': 'Cousine',
+  // 100-dissertation audit (Zenodo corpus) — Latin families that fall back unmapped.
+  tahoma: 'Arimo',
+  verdana: 'Arimo',
+  'lucida sans': 'Arimo',
+  'lucida sans unicode': 'Arimo',
+  'lucida grande': 'Arimo',
+  'dejavu sans': 'Arimo',
+  'dejavu serif': 'Tinos',
+  'dejavu sans mono': 'Cousine',
+  'source sans pro light': 'Inter',
+  'source sans pro semibold': 'Inter',
+  'source sans pro bold': 'Inter',
+  symbol: 'STIX Two Math',
+  'segoe ui symbol': 'STIX Two Math',
+  // CJK families (microsoft yahei, simsun, ms mincho, 源ノ角ゴシック, …) intentionally have NO
+  // metric twin: Latin-only webfonts must never be ordered ahead of the CJK stacks below.
 };
 
 const APTOS_SANS_STACK = "'Aptos', 'Segoe UI', 'Inter', 'Noto Sans', 'Liberation Sans', system-ui, sans-serif";
@@ -73,6 +89,8 @@ const LATIN_MODERN_MONO_STACK =
   "'Latin Modern Mono', 'CMU Typewriter Text', 'Inconsolata', 'Liberation Mono', 'Cousine', monospace";
 const DEJAVU_SERIF_STACK = "'DejaVu Serif', 'Liberation Serif', 'Tinos', serif";
 const WINGDINGS_STACK = "'Wingdings', 'Noto Sans Symbols2', sans-serif";
+const SYMBOL_STACK = "'Symbol', 'STIX Two Math', 'Noto Sans Symbols2', sans-serif";
+const ZAPF_DINGBATS_STACK = "'ZapfDingbats', 'D050000L', 'Noto Sans Symbols2', sans-serif";
 
 const OFFICE_FONT_STACKS: Readonly<Record<string, string>> = {
   calibri: "'Calibri', 'Carlito', 'Liberation Sans', system-ui, sans-serif",
@@ -97,7 +115,7 @@ const OFFICE_FONT_STACKS: Readonly<Record<string, string>> = {
   times: "'Times', 'Times New Roman', 'Liberation Serif', 'Tinos', serif",
   'times-roman': "'Times', 'Times New Roman', 'Liberation Serif', 'Tinos', serif",
   courier: "'Courier', 'Courier New', 'Liberation Mono', 'Cousine', monospace",
-  symbol: "'Symbol', sans-serif",
+  symbol: SYMBOL_STACK,
   // Liberation names fall back to bundled Croscore twins on hosts without Liberation installed.
   'liberation sans': "'Liberation Sans', 'Arimo', 'Arial', sans-serif",
   'liberation serif': "'Liberation Serif', 'Tinos', 'Times New Roman', serif",
@@ -108,7 +126,7 @@ const OFFICE_FONT_STACKS: Readonly<Record<string, string>> = {
     "'Book Antiqua', 'Palatino', 'Palatino Linotype', 'TeX Gyre Pagella', 'Crimson Pro', 'Liberation Serif', serif",
   'crimson pro': "'Crimson Pro', 'Palatino', 'TeX Gyre Pagella', 'Liberation Serif', serif",
   verdana: "'Verdana', 'DejaVu Sans', 'Noto Sans', 'Liberation Sans', sans-serif",
-  tahoma: "'Tahoma', 'DejaVu Sans', 'Noto Sans', 'Liberation Sans', sans-serif",
+  tahoma: "'Tahoma', 'Verdana', 'Arimo', 'Liberation Sans', sans-serif",
   'trebuchet ms': "'Trebuchet MS', 'Fira Sans', 'Noto Sans', 'Liberation Sans', sans-serif",
   'fira sans': "'Fira Sans', 'Trebuchet MS', 'Noto Sans', 'Liberation Sans', sans-serif",
   'arial narrow': "'Arial Narrow', 'Liberation Sans Narrow', 'Nimbus Sans Narrow', 'Arimo', sans-serif",
@@ -121,7 +139,7 @@ const OFFICE_FONT_STACKS: Readonly<Record<string, string>> = {
   'franklin gothic': FRANKLIN_STACK,
   'franklin gothic medium': FRANKLIN_STACK,
   'lucida console': "'Lucida Console', 'DejaVu Sans Mono', 'Liberation Mono', 'Cousine', monospace",
-  'lucida sans unicode': "'Lucida Sans Unicode', 'DejaVu Sans', 'Noto Sans', sans-serif",
+  'lucida sans unicode': "'Lucida Sans Unicode', 'Arimo', 'DejaVu Sans', 'Noto Sans', sans-serif",
   'comic sans ms': "'Comic Sans MS', 'Comic Neue', cursive, sans-serif",
   impact: "'Impact', 'Liberation Sans Narrow', 'Arimo', sans-serif",
   // TeX / dissertation families.
@@ -139,8 +157,11 @@ const OFFICE_FONT_STACKS: Readonly<Record<string, string>> = {
   'deja vu serif': DEJAVU_SERIF_STACK,
   'deja vu sans': "'DejaVu Sans', 'Liberation Sans', 'Arimo', sans-serif",
   'noto serif': "'Noto Serif', 'Liberation Serif', 'Tinos', serif",
-  zapfdingbats: "'ZapfDingbats', 'D050000L', 'Noto Sans Symbols2', sans-serif",
+  zapfdingbats: ZAPF_DINGBATS_STACK,
+  'zapf dingbats': ZAPF_DINGBATS_STACK,
   wingdings: WINGDINGS_STACK,
+  'wingdings 2': WINGDINGS_STACK,
+  'wingdings 3': WINGDINGS_STACK,
   webdings: WINGDINGS_STACK,
   // Real-world academic dissertation & multilingual fonts (empirical 100-dissertation audit).
   'open sans': "'Open Sans', 'Inter', 'Noto Sans', 'Liberation Sans', sans-serif",
@@ -155,12 +176,16 @@ const OFFICE_FONT_STACKS: Readonly<Record<string, string>> = {
   'nunito light': "'Nunito Light', 'Nunito', 'Inter', 'Noto Sans', sans-serif",
   'nunito medium': "'Nunito Medium', 'Nunito', 'Inter', 'Noto Sans', sans-serif",
   'nunito semibold': "'Nunito SemiBold', 'Nunito', 'Inter', 'Noto Sans', sans-serif",
-  'lucida sans': "'Lucida Sans', 'Lucida Sans Unicode', 'DejaVu Sans', 'Noto Sans', sans-serif",
+  'lucida sans': "'Lucida Sans', 'Lucida Sans Unicode', 'Arimo', 'DejaVu Sans', 'Noto Sans', sans-serif",
+  'lucida grande': "'Lucida Grande', 'Lucida Sans', 'Arimo', 'DejaVu Sans', 'Noto Sans', sans-serif",
+  'source sans pro light': "'Source Sans Pro Light', 'Source Sans Pro', 'Inter', 'Noto Sans', sans-serif",
+  'source sans pro semibold': "'Source Sans Pro SemiBold', 'Source Sans Pro', 'Inter', 'Noto Sans', sans-serif",
+  'source sans pro bold': "'Source Sans Pro Bold', 'Source Sans Pro', 'Inter', 'Noto Sans', sans-serif",
   freesans: "'FreeSans', 'Liberation Sans', 'Arimo', sans-serif",
   freeserif: "'FreeSerif', 'Liberation Serif', 'Tinos', serif",
   freemono: "'FreeMono', 'Liberation Mono', 'Cousine', monospace",
   opensymbol: "'OpenSymbol', 'STIX Two Math', 'Noto Sans Symbols2', sans-serif",
-  'segoe ui symbol': "'Segoe UI Symbol', 'Noto Sans Symbols2', 'Noto Sans Symbols', sans-serif",
+  'segoe ui symbol': "'Segoe UI Symbol', 'STIX Two Math', 'Noto Sans Symbols2', 'Noto Sans Symbols', sans-serif",
   'arabic typesetting': "'Arabic Typesetting', 'Noto Naskh Arabic', serif",
   mangal: "'Mangal', 'Noto Sans Devanagari', sans-serif",
   // CJK academic dissertation fonts → Noto CJK / IPA stacks.
@@ -174,10 +199,21 @@ const OFFICE_FONT_STACKS: Readonly<Record<string, string>> = {
   '等线': "'DengXian', 'Noto Sans CJK SC', sans-serif",
   'source han sans cn': "'Source Han Sans CN', 'Noto Sans CJK SC', sans-serif",
   '源ノ角ゴシック normal': "'Source Han Sans JP', 'Noto Sans CJK JP', 'IPAPGothic', sans-serif",
+  '源ノ角ゴシック light': "'Source Han Sans JP', 'Noto Sans CJK JP', 'IPAPGothic', sans-serif",
+  '源ノ角ゴシック medium': "'Source Han Sans JP', 'Noto Sans CJK JP', 'IPAPGothic', sans-serif",
   'ms mincho': "'MS Mincho', 'Noto Serif CJK JP', serif",
+  'ms pmincho': "'MS PMincho', 'MS Mincho', 'Noto Serif CJK JP', serif",
   'ms gothic': "'MS Gothic', 'Noto Sans CJK JP', 'IPAPGothic', sans-serif",
+  'ms pgothic': "'MS PGothic', 'MS Gothic', 'Noto Sans CJK JP', 'IPAPGothic', sans-serif",
   'ipa p明朝': "'IPAPMincho', 'Noto Serif CJK JP', serif",
+  'ipapmincho': "'IPAPMincho', 'Noto Serif CJK JP', serif",
+  'ipa明朝': "'IPAMincho', 'Noto Serif CJK JP', serif",
   'ipa pゴシック': "'IPAPGothic', 'Noto Sans CJK JP', sans-serif",
+  'noto sans cjk jp': "'Noto Sans CJK JP', 'Source Han Sans JP', 'IPAPGothic', sans-serif",
+  'noto serif cjk jp': "'Noto Serif CJK JP', 'Source Han Serif JP', 'IPAPMincho', serif",
+  'yu mincho': "'Yu Mincho', 'Noto Serif CJK JP', 'IPAPMincho', serif",
+  'yu gothic': "'Yu Gothic', 'Noto Sans CJK JP', 'IPAPGothic', sans-serif",
+  'yu gothic light': "'Yu Gothic', 'Noto Sans CJK JP', 'IPAPGothic', sans-serif",
 };
 
 /** Normalizes PostScript / PDF-exported font aliases (e.g. `ArialMT`, `TimesNewRoman,Bold`). */

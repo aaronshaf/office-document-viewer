@@ -735,6 +735,10 @@
     "versus": "{{n}} vs {{m}}",
     "pagesMatch": "{{n}} {{unit}} — correspond à la référence {{tool}}",
     "pagesMismatch": "{{n}} {{unit}} rendus contre {{ref}} dans {{tool}} ({{delta}})",
+    "pagesMatchNoCount": "Le nombre de pages correspond à la référence {{tool}}",
+    "pagesMismatchNoCount": "Le nombre de pages diffère de la référence {{tool}}",
+    "deepPagesInline": "SSIM sur les pages échantillonnées : {{detail}}",
+    "samplePage": "p. {{n}}",
     "a11yLede": "Test aller-retour en boucle fermée : des documents DOCX/ODT convertis en PDF avec <lo>LibreOffice</lo>, dépouillés de toutes les balises de structure PDF, puis reconstruits par <code>@office-document-viewer/pdf-a11y</code>.",
     "captionA11y": "Résultats du test aller-retour d’accessibilité PDF par document",
     "colBodyRecall": "Rappel du corps",
@@ -763,22 +767,6 @@
       "factsUnimplemented": "Faits relevés dans la spécification que la visionneuse ne prend pas encore en charge.",
       "factsSuites": "Groupes nommés de vecteurs de conformité ; chaque ligne indique combien réussissent."
     },
-    "pdfjsParity": {
-      "title": "Parité visuelle PDF.js (32 fixtures Apache-2.0)",
-      "lede": "SSIM moyen par rapport à la référence Poppler · {{license}} · commit {{sha}}",
-      "caption": "Parité visuelle PDF.js par catégorie de fixture amont (corpus Apache-2.0)",
-      "colCategory": "Catégorie",
-      "colDocs": "Docs",
-      "colMin": "SSIM min."
-    },
-    "deepPages": {
-      "title": "Parité des livres en pages profondes (première · milieu · dernière)",
-      "lede": "SSIM sur la page 1, la double page centrale et la dernière page de longues thèses et articles.",
-      "caption": "Échantillons SSIM de pages profondes pour les documents multipages",
-      "colFirst": "Première",
-      "colMid": "Milieu",
-      "colLast": "Dernière"
-    },
     "wasm": {
       "title": "Budgets des îlots WASM sans serveur",
       "lede": "Modules Rust WASM côté client chargés à la demande ; les barres indiquent la taille Brotli par rapport au plafond CI.",
@@ -802,18 +790,6 @@
       "colSuite": "Suite",
       "colPassed": "Réussis",
       "colTotal": "Total"
-    },
-    "externalCorpus": {
-      "summaryLabel": "Thèses externes",
-      "summarySub": "0 violation IR · SSIM moyen {{ssim}}",
-      "title": "Corpus externe de thèses ({{total}} thèses en libre accès)",
-      "lede": "{{parsedOk}}/{{total}} analysés · {{irClean}}/{{total}} sans violation IR · SSIM moyen {{meanSsim}} · Zéro binaire dans Git (Zenodo {{licenses}})",
-      "caption": "Répartition par format de la parité du corpus externe de thèses en libre accès",
-      "colFormat": "Format",
-      "colDocs": "Docs",
-      "colClean": "IR conforme",
-      "colPages": "Pages exactes",
-      "colMin": "SSIM min."
     }
   },
   "compare": {
