@@ -26,19 +26,19 @@
       "kind": "value-space",
       "subject": "/SubFilter",
       "value": {
-        "adbe.pkcs7.detached": "detached CMS/PKCS#7 signature over the ByteRange digest",
-        "adbe.pkcs7.sha1": "older PKCS#7 form with a SHA-1 digest; deprecated",
-        "adbe.x509.rsa_sha1": "older X.509 form with an RSA over SHA-1; deprecated",
-        "ETSI.CAdES.detached": "CAdES detached signature profile from the ETSI PAdES family",
-        "ETSI.RFC3161": "RFC 3161 time-stamp token, used for document time stamps"
+        "adbe.pkcs7.detached": "detached CMS/PKCS#7 signature over the ByteRange digest; listed in the ISO 32000-2 signature dictionary",
+        "adbe.pkcs7.sha1": "older PKCS#7 form with a SHA-1 digest; listed in ISO 32000-2 and deprecated in PDF 2.0",
+        "adbe.x509.rsa_sha1": "older X.509 form with an RSA over SHA-1; listed in ISO 32000-2 and deprecated in PDF 2.0",
+        "ETSI.CAdES.detached": "CAdES detached profile; ISO 32000-2 §12.8.3.4 requires this SubFilter name (originating in ETSI EN 319 142 / PAdES)",
+        "ETSI.RFC3161": "RFC 3161 time-stamp token for document time stamps; ISO 32000-2 §12.8.5 requires this SubFilter name (originating in ETSI TS 102 778 / EN 319 142)"
       },
       "viewer_relevance": "a viewer that does not recognise the SubFilter must report the signature as unverifiable rather than valid",
-      "needs": "confirm which SubFilter names ISO 32000-2 lists as normative versus registered by ETSI",
+      "note": "ISO 32000-2 itself lists all five names; the ETSI.* values originated in ETSI PAdES but are normative PDF 2.0 SubFilter tokens, not merely registered extensions",
       "provenance": [
-        { "spec": "ISO-32000-2", "ref": "§12.8.3.3 Signature Dictionary" },
+        { "spec": "ISO-32000-2", "ref": "§12.8.3.3 Signature Dictionary, §12.8.3.4 CAdES, §12.8.5 Document time-stamp" },
         { "spec": "corpus", "ref": "d09-forms-security" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.sig.byteRangeCoverage",
@@ -63,15 +63,16 @@
       "value": {
         "reservation": "writers reserve a fixed-length zero-padded hex string before hashing",
         "fit": "the DER-encoded CMS value must fit in the reserved bytes; padding after the value is zeros",
-        "hex": "uppercase or lowercase hex digits are both accepted"
+        "hex": "uppercase or lowercase hex digits are both accepted",
+        "no_iso_minimum": "ISO 32000 does not prescribe a minimum reservation size; d09-forms-security has no signature /Contents placeholder (only a page content stream)"
       },
       "viewer_relevance": "a signature that overflows its reservation cannot be written in place, so writers that reserve too little must rewrite the file rather than patch it",
-      "needs": "measure the reserved size used in d09-forms-security before stating a minimum",
+      "note": "do not treat any corpus hex length as a required minimum; writers size the placeholder for the expected CMS/CAdES DER",
       "provenance": [
         { "spec": "ISO-32000-1", "ref": "§12.8.1 Digital Signatures General" },
         { "spec": "corpus", "ref": "d09-forms-security" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     },
     {
       "id": "pdf.sig.referenceTransform",
@@ -200,14 +201,14 @@
       "id": "pdf.sig.incrementalPreservation",
       "kind": "behavior",
       "subject": ["incremental update", "multiple signatures", "ByteRange"],
-      "value": "a later signature covers the bytes of the earlier revision; the earlier signatures stay valid only if every change after their ByteRange is an appended update permitted by their DocMDP level, and a viewer checks each signature against its own range rather than against the whole file",
+      "value": "a later signature covers the bytes of the earlier revision, including the earlier signature's /Contents; each signature excludes only its own Contents gap from its ByteRange, so ranges are nested rather than mutually exclusive. Earlier signatures stay valid only if every later change is an appended update permitted by their DocMDP level. Rewriting any byte that an earlier ByteRange hashed invalidates that earlier signature even when the file still opens",
       "viewer_relevance": "a multi-signed file where a later update rewrites an earlier object invalidates the first signature even though the file still opens, so the viewer has to report each signature separately",
-      "needs": "build a multi-signed test file in d09-forms-security or a new corpus file before recording the exact rule for overlapping ranges",
+      "note": "ISO 32000-1 §7.5.6 and §12.8: overlapping is expected (later ByteRange includes prior signed bytes); a conflicting rewrite of hashed bytes is the failure case",
       "provenance": [
-        { "spec": "ISO-32000-1", "ref": "§7.5.6 Incremental Updates" },
+        { "spec": "ISO-32000-1", "ref": "§7.5.6 Incremental Updates, §12.8.1 Digital Signatures General" },
         { "spec": "corpus", "ref": "d09-forms-security" }
       ],
-      "confidence": "inferred"
+      "confidence": "spec-stated"
     }
   ]
 }

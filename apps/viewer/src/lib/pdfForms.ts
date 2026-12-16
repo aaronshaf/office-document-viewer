@@ -25,6 +25,8 @@ export interface PdfFormField {
   readonly objectNumber?: number;
   readonly label: string;
   readonly readOnly: boolean;
+  /** Locked by a `/FieldMDP` signature transform; always rendered read-only. */
+  readonly lockedBySignature?: boolean;
   readonly comb: boolean;
   readonly multiline: boolean;
   readonly maxLen?: number;
@@ -95,7 +97,8 @@ export function listPdfFormFields(doc: PdfDocumentIR): PdfFormField[] {
         pageNumber: page.pageNumber,
         ...(annot.objectNumber !== undefined ? { objectNumber: annot.objectNumber } : {}),
         label: fieldLabel(annot),
-        readOnly: annot.readOnly === true,
+        readOnly: annot.readOnly === true || annot.lockedBySignature === true,
+        ...(annot.lockedBySignature === true ? { lockedBySignature: true } : {}),
         comb: annot.comb === true && annot.maxLen !== undefined && annot.maxLen > 0,
         multiline: annot.multiline === true,
         ...(annot.maxLen !== undefined && annot.maxLen > 0 ? { maxLen: annot.maxLen } : {}),
@@ -262,6 +265,112 @@ export function clearPdfFormValues(
 }
 
 // ---------------------------------------------------------------------------
+// Declarative calculations (AFSimple_Calculate)
+// ---------------------------------------------------------------------------
+
+/** Parses a form value as a number the way `AFMakeNumber` does (thousands separators / currency tolerated). */
+function parseCalcNumber(value: string | boolean): number | null {
+  if (typeof value === 'boolean') {
+    return null;
+  }
+  const cleaned = value.replace(/[\s,$€£¥]/g, '');
+  if (cleaned === '' || !/^[+-]?(\d+\.?\d*|\.\d+)$/.test(cleaned)) {
+    return null;
+  }
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : null;
+}
+
+function formatCalcNumber(n: number): string {
+  // Round away binary floating-point noise (0.1 + 0.2) before stringifying.
+  return String(Number(n.toFixed(10)));
+}
+
+function applyCalcOp(op: 'SUM' | 'AVG' | 'PRD' | 'MIN' | 'MAX', nums: readonly number[]): string {
+  if (nums.length === 0) {
+    return op === 'SUM' ? '0' : '';
+  }
+  switch (op) {
+    case 'SUM':
+      return formatCalcNumber(nums.reduce((a, b) => a + b, 0));
+    case 'AVG':
+      return formatCalcNumber(nums.reduce((a, b) => a + b, 0) / nums.length);
+    case 'PRD':
+      return formatCalcNumber(nums.reduce((a, b) => a * b, 1));
+    case 'MIN':
+      return formatCalcNumber(Math.min(...nums));
+    case 'MAX':
+      return formatCalcNumber(Math.max(...nums));
+  }
+}
+
+/**
+ * Re-evaluates every declarative `AFSimple_Calculate` field (`SUM` / `AVG` / `PRD` / `MIN` / `MAX`) against
+ * the current form values, in the document's `/CO` calculation order (falling back to page order for
+ * widgets that carry `simpleCalc` but are not listed), so chained calculations settle in one pass.
+ * Pure and `eval`-free: the formulas were parsed to data by the core. Returns the same object when no
+ * calculated value changed.
+ */
+export function recomputeCalculatedFormValues(
+  doc: PdfDocumentIR,
+  values: Readonly<PdfFormValues>,
+): PdfFormValues {
+  const calcWidgets = new Map<string, PdfAnnotation>();
+  for (const page of doc.pages) {
+    for (const annot of page.annotations) {
+      if (annot.kind === 'widget' && annot.simpleCalc !== undefined && annot.fieldName !== undefined) {
+        if (!calcWidgets.has(annot.fieldName)) {
+          calcWidgets.set(annot.fieldName, annot);
+        }
+      }
+    }
+  }
+  if (calcWidgets.size === 0) {
+    return values as PdfFormValues;
+  }
+  const order: string[] = [];
+  for (const name of doc.calcOrder ?? []) {
+    if (calcWidgets.has(name) && !order.includes(name)) {
+      order.push(name);
+    }
+  }
+  for (const name of calcWidgets.keys()) {
+    if (!order.includes(name)) {
+      order.push(name);
+    }
+  }
+
+  const fields = listPdfFormFields(doc);
+  let next: PdfFormValues = { ...values };
+  let changed = false;
+  for (const name of order) {
+    const calc = calcWidgets.get(name)?.simpleCalc;
+    if (calc === undefined) {
+      continue;
+    }
+    const nums: number[] = [];
+    for (const source of calc.sources) {
+      const sourceField = fields.find((f) => f.fieldName === source);
+      if (sourceField === undefined) {
+        continue;
+      }
+      const n = parseCalcNumber(effectiveValue(sourceField, next));
+      if (n !== null) {
+        nums.push(n);
+      }
+    }
+    const result = applyCalcOp(calc.op, nums);
+    for (const target of fields) {
+      if (target.fieldName === name && effectiveValue(target, next) !== result) {
+        next = { ...next, [target.key]: result };
+        changed = true;
+      }
+    }
+  }
+  return changed ? next : (values as PdfFormValues);
+}
+
+// ---------------------------------------------------------------------------
 // JSON export
 // ---------------------------------------------------------------------------
 
@@ -396,6 +505,7 @@ function inheritFieldTraits(el: HTMLElement, field: PdfFormField | undefined): v
     }
     if (field.readOnly) {
       combInput.readOnly = true;
+      combInput.setAttribute('aria-readonly', 'true');
     }
     if (field.label !== '' && !combInput.hasAttribute('aria-label')) {
       combInput.setAttribute('aria-label', field.label);
@@ -408,7 +518,15 @@ function inheritFieldTraits(el: HTMLElement, field: PdfFormField | undefined): v
     }
     if (field.readOnly) {
       el.readOnly = true;
+      el.setAttribute('aria-readonly', 'true');
     }
+  } else if (field.readOnly && (el instanceof HTMLSelectElement || el instanceof HTMLButtonElement)) {
+    // Selects and checkbox / radio buttons have no `readOnly`; `disabled` blocks edits (e.g. /FieldMDP locks).
+    el.disabled = true;
+    el.setAttribute('aria-disabled', 'true');
+  }
+  if (field.lockedBySignature === true) {
+    el.dataset.fieldLocked = 'true';
   }
   if (field.label !== '' && !el.hasAttribute('aria-label')) {
     el.setAttribute('aria-label', field.label);
@@ -533,13 +651,32 @@ export function attachInteractivePdfForms(
     }
     const key = detail.key;
     const before = current;
-    current = applyPdfFormChange(fields, current, key, detail.value);
-    // Keep sibling radio widgets (already cleared visually by the renderer) consistent with the store.
+    current = recomputeCalculatedFormValues(doc, applyPdfFormChange(fields, current, key, detail.value));
+    // Keep sibling radio widgets (already cleared visually by the renderer) and live-calculated fields
+    // consistent with the store.
     for (const [storeKey, storeValue] of Object.entries(current)) {
       if (before[storeKey] !== storeValue && storeKey !== key) {
         for (const el of container.querySelectorAll<HTMLElement>(CONTROL_SELECTOR)) {
           if (controlKey(el) === storeKey) {
             syncPdfControl(el, storeValue);
+          }
+        }
+        // Read-only calculated fields render as static slots without a stable key: match by field name.
+        const changedField = byKey.get(storeKey);
+        if (changedField !== undefined && changedField.fieldName !== '' && typeof storeValue === 'string') {
+          for (const el of container.querySelectorAll<HTMLElement>(WIDGET_SELECTOR)) {
+            if (
+              !el.matches(CONTROL_SELECTOR) &&
+              el.dataset.fieldName === changedField.fieldName &&
+              !el.classList.contains('odv-pdf-annot-comb')
+            ) {
+              el.textContent = storeValue;
+              if (storeValue === '') {
+                el.dataset.fieldEmpty = 'true';
+              } else {
+                delete el.dataset.fieldEmpty;
+              }
+            }
           }
         }
       }

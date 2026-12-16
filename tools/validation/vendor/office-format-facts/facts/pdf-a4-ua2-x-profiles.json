@@ -1,0 +1,208 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-a4-ua2-x-profiles",
+  "facts": [
+    {
+      "id": "pdf.profile2.pdfa4Pdf20Baseline",
+      "kind": "invariant",
+      "subject": ["PDF/A-4", "%PDF-2.0", "pdfaid:part", "pdfaid:rev"],
+      "value": {
+        "base_version": "PDF/A-4 (ISO 19005-4) builds on ISO 32000-2 (%PDF-2.0) rather than PDF 1.4 or 1.7.",
+        "xmp_identification": "Catalog /Metadata XMP sets pdfaid:part = 4 and pdfaid:rev = 2020 while omitting the older A, B, and U conformance letters.",
+        "unicode_and_info": "Unicode glyph mapping is mandatory across all PDF/A-4 files, structure tagging is recommended rather than split into a separate 'a' tier, and trailer /Info may only retain /CreationDate and /ModDate."
+      },
+      "viewer_relevance": "Viewers and preflight checks look for pdfaid:part 4 with pdfaid:rev 2020 and read metadata exclusively from XMP instead of trailer /Info.",
+      "provenance": [
+        {
+          "spec": "ISO-32000-2",
+          "ref": "§7.5.2 File Header, §14.3.2 Metadata Streams, §14.3.3 Document Information Dictionary (ISO 19005-4 PDF/A-4)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.profile2.pdfa4eAndPdfa4fLevels",
+      "kind": "value-space",
+      "subject": ["PDF/A-4e", "PDF/A-4f", "/AF", "/AFRelationship", "/RichMedia", "/3D"],
+      "value": {
+        "pdfa4e": "pdfaid:conformance = 'E' identifies the engineering profile permitting /RichMedia and /3D annotations backed by PRC or U3D 3D streams alongside JavaScript disabled.",
+        "pdfa4f": "pdfaid:conformance = 'F' permits embedding arbitrary non-PDF/A file streams when every /Filespec belongs to an /AF associated-files array carrying an explicit /AFRelationship (/Source, /Data, /Alternative, /Supplement, /EncryptedPayload, /FormData, /Schema, or /Unspecified)."
+      },
+      "viewer_relevance": "Determines whether embedded attachments or PRC/U3D 3D viewports are archival-compliant rather than rejected as non-archival additions.",
+      "provenance": [
+        {
+          "spec": "ISO-32000-2",
+          "ref": "§13.6 3D Artwork, §13.7 RichMedia, §14.13 Associated Files (ISO 19005-4 E and F)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.profile2.pdfa4JsBanAndFormAppearances",
+      "kind": "invariant",
+      "subject": ["PDF/A-4 JavaScript", "/AcroForm", "/NeedAppearances", "/AP"],
+      "value": {
+        "script_ban": "Executable /JavaScript actions, dynamic /XFA payloads, and multimedia launch actions remain prohibited across PDF/A-4, PDF/A-4e, and PDF/A-4f.",
+        "static_widgets": "/AcroForm /NeedAppearances must never be true, interactive script triggers that mutate widget state are barred, and every form widget annotation must embed a complete /AP /N normal appearance stream."
+      },
+      "viewer_relevance": "Static renderers paint widget /AP /N streams deterministically without running form calculation scripts or synthesizing missing appearances.",
+      "provenance": [
+        {
+          "spec": "ISO-32000-2",
+          "ref": "§12.5.5 Appearance Streams, §12.6.4.17 JavaScript Actions, §12.7 Interactive Forms (ISO 19005-4)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.profile2.pdfua2StructTreeAndPdf20Ns",
+      "kind": "invariant",
+      "subject": ["PDF/UA-2", "/StructTreeRoot", "/NS", "/RoleMapNS", "pdfuaid:part"],
+      "value": {
+        "profile_baseline": "PDF/UA-2 (ISO 14289-2) targets %PDF-2.0 and declares XMP pdfuaid:part = 2.",
+        "structure_namespace": "Requires a complete /StructTreeRoot covering all real page content, with structure elements bound via /NS to the PDF 2.0 standard structure namespace (or mapped into standard PDF 2.0 roles through namespace-aware /RoleMapNS)."
+      },
+      "viewer_relevance": "PDF 2.0 accessibility engines resolve element semantics through /NS and /RoleMapNS instead of relying solely on un-namespaced PDF 1.7 /RoleMap entries.",
+      "provenance": [
+        {
+          "spec": "ISO-32000-2",
+          "ref": "§14.7 Logical Structure, §14.7.4 Namespaces, §14.8 Tagged PDF (ISO 14289-2 PDF/UA-2)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.profile2.pdfua2TitleDisplayAndLang",
+      "kind": "invariant",
+      "subject": ["dc:title", "/DisplayDocTitle", "/Lang", "PDF/UA-2"],
+      "value": {
+        "document_title": "Catalog /Metadata must supply a non-empty XMP dc:title and catalog /ViewerPreferences must set /DisplayDocTitle true.",
+        "language_tags": "Catalog /Lang must hold a valid BCP 47 primary language tag, supplemented by element-level /Lang attributes whenever passages switch languages."
+      },
+      "viewer_relevance": "Populates accessible document titles, screen-reader voice switching, and HTML <html lang> / <title> bridges accurately.",
+      "provenance": [
+        {
+          "spec": "ISO-32000-2",
+          "ref": "§12.2 Viewer Preferences, §14.3.2 Metadata Streams, §14.9.2 Natural Language Specification (ISO 14289-2)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.profile2.pdfua2DeprecatedPdf17Types",
+      "kind": "mapping",
+      "subject": ["FENote", "Note", "TOC", "TOCI", "Artifact"],
+      "value": {
+        "note_to_fenote": "PDF 1.7 Note is replaced by FENote (with optional NoteType attribute for Footnote vs Endnote) in the PDF 2.0 standard structure namespace.",
+        "toc_retired": "PDF 1.7 TOC and TOCI elements are eliminated under PDF 2.0 namespaces; tables of contents use standard L, LI, Lbl, and LBody lists paired with Reference links.",
+        "artifact_rule": "Artifact is disallowed as a structure element inside /StructTreeRoot; decorative content, headers, footers, and page numbers must use /Artifact marked-content sequences in page streams."
+      },
+      "viewer_relevance": "HTML and assistive exporters mapping PDF 2.0 tag trees must handle FENote semantics and avoid expecting Note, TOC, or Artifact nodes inside /StructTreeRoot.",
+      "provenance": [
+        {
+          "spec": "ISO-32000-2",
+          "ref": "§14.8.4 Standard Structure Types (ISO 14289-2 role changes)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.profile2.pdfua2MathMlAndAssociatedFiles",
+      "kind": "content-model",
+      "subject": ["MathML 3.0", "/Formula", "/AF", "/AssociatedFiles"],
+      "value": "Under PDF/UA-2, mathematical /Formula nodes provide accessible equation structure either through child /StructElem trees assigned to the MathML 3.0 structure namespace /NS or through /AF (/AssociatedFiles) file specifications carrying MathML 3.0 markup (application/mathml+xml), paired with /Alt or /ActualText fallbacks.",
+      "viewer_relevance": "Allows assistive tools and HTML exporters to emit structured <math> MathML directly rather than relying solely on opaque alt strings.",
+      "provenance": [
+        {
+          "spec": "ISO-32000-2",
+          "ref": "§14.7.4 Namespaces, §14.8.4.7.4 Formula, §14.13 Associated Files (ISO 14289-2)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.profile2.pdfx4TransparencyLayersAndBoxes",
+      "kind": "invariant",
+      "subject": ["PDF/X-4", "/OCProperties", "/GTS_PDFX", "/TrimBox", "/ArtBox", "/Trapped"],
+      "value": {
+        "imaging_features": "PDF/X-4 (ISO 15930-7) allows live transparency (/SMask, blend modes, alpha < 1.0), optional content layers (/OCProperties), 16-bit images, and JPEG2000 streams.",
+        "print_invariants": "Requires /OutputIntents with /S /GTS_PDFX, /MediaBox plus mutually exclusive /TrimBox or /ArtBox on every page, explicit /Trapped (/True or /False), full font embedding, and zero encryption."
+      },
+      "viewer_relevance": "Enables modern prepress transparency compositing and layer inspection while preserving unambiguous trim boundaries and press ink profiles.",
+      "provenance": [
+        {
+          "spec": "ISO-32000-1",
+          "ref": "§8.11 Optional Content, §11 Transparency, §14.11.2 Page Boundaries, §14.11.5 Output Intents (ISO 15930-7 PDF/X-4)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.profile2.pdfx6Pdf20PageIntentsAndBpc",
+      "kind": "content-model",
+      "subject": ["PDF/X-6", "page /OutputIntents", "/UseBlackPtComp", "PDF/X-6p", "PDF/X-6n"],
+      "value": {
+        "pdf20_base": "PDF/X-6 (ISO 15930-9) builds on %PDF-2.0 and identifies compliance via XMP pdfxid:GTS_PDFXVersion = 'PDF/X-6'.",
+        "page_output_intents": "Permits per-page /OutputIntents arrays that override the catalog press condition when a job mixes substrates (such as coated covers with uncoated interior pages).",
+        "bpc_and_variants": "Supports /ExtGState /UseBlackPtComp for ISO 18619 black-point compensation, spectral spot data (CxF/X-4), plus PDF/X-6p (external reference ICC) and PDF/X-6n (n-channel ICC) sub-profiles."
+      },
+      "viewer_relevance": "Page-aware prepress renderers must resolve page-level /OutputIntents and /UseBlackPtComp state before falling back to the catalog intent.",
+      "provenance": [
+        {
+          "spec": "ISO-32000-2",
+          "ref": "§8.6.5.9 UseBlackPtComp, §14.11.5 Output Intents (ISO 15930-9 PDF/X-6)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.profile2.outputIntentsIccEmbedding",
+      "kind": "invariant",
+      "subject": ["/OutputIntents", "/DestOutputProfile", "ICC profile", "/CS"],
+      "value": {
+        "icc_stream": "/DestOutputProfile must embed a valid ICC profile stream whose /N component count (1, 3, 4, or n) matches uncalibrated /Device* spaces used in the file (except PDF/X-4p and PDF/X-6p when referencing registered external profiles).",
+        "blending_fallback": "When a page dictionary lacks an explicit transparency group /CS color space, the active OutputIntent profile acts as the page blending space."
+      },
+      "viewer_relevance": "Prevents mismatched CMYK/RGB transparency flattening and uncalibrated device color shifts.",
+      "provenance": [
+        {
+          "spec": "ISO-32000-2",
+          "ref": "§8.6.5.5 ICCBased Colour Spaces, §14.11.5 Output Intents"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.profile2.combinedPdf20Profiles",
+      "kind": "behavior",
+      "subject": ["multi-profile PDF 2.0", "pdfaid", "pdfuaid", "pdfxid"],
+      "value": "A single %PDF-2.0 document can satisfy PDF/A-4, PDF/UA-2, and PDF/X-6 simultaneously by declaring pdfaid, pdfuaid, and pdfxid schemas in catalog /Metadata (with pdfaExtension:schemas for any non-predefined XMP extensions) and sharing the exact same indirect /DestOutputProfile ICC stream across /GTS_PDFA1 and /GTS_PDFX /OutputIntents entries.",
+      "viewer_relevance": "Explains why multi-profile files emit parallel /OutputIntents dictionaries pointing to one shared ICC profile object.",
+      "provenance": [
+        {
+          "spec": "ISO-32000-2",
+          "ref": "§14.3.2 Metadata Streams, §14.11.5 Output Intents"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.profile2.viewerChecklist",
+      "kind": "invariant",
+      "subject": "PDF/A-4, PDF/UA-2, and PDF/X-4/6 viewer checklist",
+      "value": [
+        "Treat XMP catalog /Metadata (pdfaid:part=4, pdfuaid:part=2, pdfxid, dc:title) as authoritative while ignoring legacy /Info keys on PDF/A-4 files.",
+        "Paint AcroForm widgets solely from embedded /AP /N appearance streams without running JavaScript or synthesizing missing appearances.",
+        "Resolve PDF/UA-2 structure elements through PDF 2.0 /NS and /RoleMapNS (mapping FENote, list-based TOCs, MathML 3.0 /Formula, and /AF), honoring /ViewerPreferences /DisplayDocTitle and /Lang.",
+        "Evaluate page-level /OutputIntents and /UseBlackPtComp in PDF/X-6 before falling back to catalog intents, and enforce mutually exclusive /TrimBox vs /ArtBox and valid /DestOutputProfile ICC profiles."
+      ],
+      "provenance": [
+        {
+          "spec": "ISO-32000-2",
+          "ref": "§12.2, §14.3, §14.7, §14.8, §14.11, §14.13"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

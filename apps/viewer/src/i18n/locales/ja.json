@@ -24,44 +24,43 @@
   },
   "landing": {
     "skipToDocuments": "ドキュメントへスキップ",
-    "searchLabel": "サンプルドキュメントを検索",
-    "searchPlaceholder": "サンプルを検索…",
-    "clearSearch": "検索をクリア",
     "displayGroup": "表示",
     "highContrast": "ハイコントラスト",
     "highContrastTitle": "ハイコントラスト（ライトとダークの両方で使用可能）",
     "dyslexia": "ディスレクシア",
     "dyslexiaTitle": "ディスレクシアに配慮したフォントと字間",
     "openFile": "ファイルを開く",
-    "categoriesNav": "ファイルの種類",
-    "categoryAll": "すべてのファイル",
-    "categoryDocuments": "ドキュメント",
-    "categoryPdfs": "PDF",
-    "categoryPresentations": "プレゼンテーション",
-    "chipAll": "すべて",
-    "chipSlides": "スライド",
-    "collectionAcademic": "学術サンプルコーパス",
-    "collectionStress": "複雑な機能のショーケース",
-    "collectionFixtures": "クイックテスト用ファイル",
-    "collectionShortAcademic": "学術コーパス",
-    "collectionShortStress": "ショーケース",
-    "collectionShortFixtures": "テスト用ファイル",
-    "openFromLink": "リンクから開く",
     "documentAddress": "ドキュメントのアドレス",
     "open": "開く",
     "dropHint": "どこにでもファイルをドロップ · ローカルのみ",
     "heading": "Office ドキュメントを開く",
-    "lede": "Word、OpenDocument、PowerPoint、Impress、PDF をローカルで表示します。",
-    "filterByFormat": "形式で絞り込み",
-    "library": "サンプルライブラリ",
-    "shownCount": "{{total}} 件中 {{shown}} 件のドキュメントを表示",
-    "emptyTitle": "一致するドキュメントはありません",
-    "emptyHint": "別の名前や形式で試すか、フィルターを解除してください。",
-    "resetFilters": "フィルターをリセット",
-    "columnName": "名前",
-    "columnType": "種類",
-    "privacyFooter": "100% クライアント側処理、アップロードなし",
-    "parityStatus": "互換性ステータス"
+    "parityStatus": "互換性ステータス",
+    "tagline": "サーバー不要、ブラウザ内で完結し、アクセシビリティを最優先。文書がこの端末の外に出ることはありません。",
+    "openUrl": "URL を開く",
+    "showcaseHeading": "ショーケース文書",
+    "localFooter": "100% ローカル",
+    "showcase": {
+      "docx": {
+        "title": "ショーケース論文集",
+        "desc": "20ページ · グラフ、OMML 数式、脚注、段組み、変更履歴"
+      },
+      "odt": {
+        "title": "OpenDocument 版",
+        "desc": "20ページの OpenDocument テキスト · 同じ論文集をネイティブ ODF で"
+      },
+      "pdf": {
+        "title": "タグ付き PDF 版",
+        "desc": "20ページのタグ付き PDF · 読み上げ順序、見出し、代替テキスト、選択可能なテキスト"
+      },
+      "pptx": {
+        "title": "プレゼンテーション",
+        "desc": "12枚のスライド · グラフ、図、表、スピーカーノート"
+      },
+      "odp": {
+        "title": "OpenDocument プレゼン",
+        "desc": "12枚の OpenDocument スライド · 同じプレゼンをネイティブ ODP で"
+      }
+    }
   },
   "password": {
     "title": "パスワードが必要です",
@@ -506,6 +505,11 @@
     "splitPane": {
       "label": "ドキュメント構造ペイン",
       "resize": "構造ペインのサイズを変更"
+    },
+    "xfa": {
+      "title": "動的 XFA フォーム",
+      "body": "この PDF は動的 XFA フォームのスクリプトを使用しており、ブラウザーでは実行できません。静的な代替ページのみが表示されます。",
+      "dismiss": "通知を閉じる"
     }
   },
   "inspector": {
@@ -634,7 +638,16 @@
       "unverified": "未検証",
       "unsupported": "未対応",
       "notChecked": "未確認"
-    }
+    },
+    "pdfProfiles": "宣言されたプロファイル",
+    "pdfProfilesTitle": "ファイルの XMP メタデータで宣言されたもので、ここでは検証していません",
+    "docTimeStamp": "文書タイムスタンプ",
+    "fieldMdpAll": "すべてのフォームフィールドをロック",
+    "fieldMdpInclude": "ロックされるフィールド: {{fields}}",
+    "fieldMdpExclude": "次を除くすべてのフィールドをロック: {{fields}}",
+    "vriMatched": "VRI 一致",
+    "shadowAttackRisk": "シャドウ攻撃の可能性",
+    "shadowAttackRiskTitle": "この署名の後の更新で、ページまたは注釈オブジェクトが変更されています。"
   },
   "status": {
     "title": "ステータス",
@@ -697,7 +710,11 @@
       "readingOrder": "読み順（Kendall τ）：推定された読み順と元のドキュメントの順序の一致度（−1.000〜1.000）。",
       "headings": "見出し F1：推定された見出しと元の DOCX/ODT の見出しとの、適合率と再現率の調和平均。",
       "tables": "表 GriTS F1：再構築された表と元の表とのグリッド構造の類似度。",
-      "footnotes": "脚注 F1：推定された脚注と元の脚注との、適合率と再現率の調和平均。"
+      "footnotes": "脚注 F1：推定された脚注と元の脚注との、適合率と再現率の調和平均。",
+      "factsImplemented": "ビューアーが完全に実装し、仕様に照らして検証しているファクト。",
+      "factsPartial": "一般的なケースのみ対応しているファクト。仕様の一部の動作はまだ未対応です。",
+      "factsUnimplemented": "仕様から記録されたが、ビューアーがまだ対応していないファクト。",
+      "factsSuites": "適合性ベクターの名前付きグループ。各行に合格数を示します。"
     },
     "pdfjsParity": {
       "title": "PDF.js 視覚的パリティ（Apache-2.0 フィクスチャ 32 件）",
@@ -726,6 +743,18 @@
       "skipped": "未ビルド（任意のアイランド）",
       "brotliTip": "CI の Brotli 予算と比較した Brotli 圧縮（品質 11）の転送サイズ。",
       "rawTip": "CI の無圧縮予算と比較した、無圧縮 WebAssembly バイナリのサイズ。"
+    },
+    "specFacts": {
+      "title": "仕様ファクトの適合性",
+      "lede": "適合性ベクター {{total}} 件中 {{passed}} 件が合格。機械検査された各ルールは実装状況別に分類されています。",
+      "barLabel": "実装済み {{implemented}}、部分的 {{partial}}、未実装 {{unimplemented}}",
+      "implemented": "実装済み",
+      "partial": "部分的",
+      "unimplemented": "未実装",
+      "caption": "スイート別の適合性ベクター",
+      "colSuite": "スイート",
+      "colPassed": "合格",
+      "colTotal": "合計"
     }
   },
   "compare": {

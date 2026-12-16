@@ -143,6 +143,34 @@ describe('buildAccessibilityAuditReport', () => {
     expect(r.metadata.pageCount).toBe(0);
     expect(buildAccessibilityAuditReport({ ...pdf, tagged: true }, 'x', undefined, NOW).structureSource).toBe('tagged-pdf');
   });
+
+  it('cross-checks a declared PDF/UA claim in JSON and Markdown (PDF only)', () => {
+    const pdf: PdfDocumentIR = {
+      kind: 'pdf',
+      format: 'pdf',
+      pdfVersion: '2.0',
+      metadata: { title: 'Claim', language: 'en' },
+      fonts: [],
+      detectedScripts: [],
+      assets: {},
+      diagnostics: [],
+      pages: [],
+      pdfProfiles: { pdfUA: 'PDF/UA-2' },
+    };
+    const untagged = buildAccessibilityAuditReport(pdf, 'claim.pdf', undefined, NOW);
+    expect(untagged.claimedProfile).toBe('PDF/UA-2');
+    expect(untagged.claimCrossCheck?.status).toBe('contradicted');
+    const tagged = buildAccessibilityAuditReport({ ...pdf, tagged: true }, 'claim.pdf', undefined, NOW);
+    expect(tagged.claimedProfile).toBe('PDF/UA-2');
+    expect(tagged.claimCrossCheck?.status).toBe('consistent');
+    expect(JSON.parse(formatAccessibilityAuditJson(tagged)).claimedProfile).toBe('PDF/UA-2');
+    const md = formatAccessibilityAuditMarkdown(tagged);
+    expect(md).toContain('- Claimed profile: PDF/UA-2');
+    expect(md).toContain('PDF/UA claim cross-check (consistent)');
+    const noClaim = buildAccessibilityAuditReport({ ...pdf, pdfProfiles: {} }, 'x', undefined, NOW);
+    expect(noClaim.claimedProfile).toBeUndefined();
+    expect(formatAccessibilityAuditMarkdown(noClaim)).not.toContain('cross-check');
+  });
 });
 
 describe('audit formatters', () => {

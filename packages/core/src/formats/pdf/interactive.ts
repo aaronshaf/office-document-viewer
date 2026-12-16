@@ -259,6 +259,123 @@ export interface FormFields {
   readonly q?: number;
 }
 
+export function evaluatePdfSimpleCalc(
+  op: 'SUM' | 'AVG' | 'PRD' | 'MIN' | 'MAX',
+  values: readonly number[],
+): number {
+  if (values.length === 0) return 0;
+  switch (op) {
+    case 'SUM':
+      return values.reduce((a, b) => a + b, 0);
+    case 'PRD':
+      return values.reduce((a, b) => a * b, 1);
+    case 'MIN':
+      return values.reduce((a, b) => (b < a ? b : a));
+    case 'MAX':
+      return values.reduce((a, b) => (b > a ? b : a));
+    case 'AVG':
+      return Math.floor(values.reduce((a, b) => a + b, 0) / values.length);
+    default:
+      return 0;
+  }
+}
+
+const AF_SIMPLE_CALC_RE =
+  /AFSimple_Calculate\s*\(\s*"(SUM|AVG|PRD|MIN|MAX)"\s*,\s*(?:new\s+Array\s*\(|\[)([^\])]*)(?:\)|\])/i;
+
+export function parseAfSimpleCalculate(script: string): PdfAnnotation['simpleCalc'] | undefined {
+  const m = AF_SIMPLE_CALC_RE.exec(script.replace(/\s+/g, ' '));
+  if (m === null) return undefined;
+  const op = m[1] as 'SUM' | 'AVG' | 'PRD' | 'MIN' | 'MAX';
+  const sources: string[] = [];
+  for (const part of (m[2] ?? '').split(',')) {
+    const q = /"([^"]+)"/.exec(part) ?? /'([^']+)'/.exec(part);
+    if (q !== null) sources.push(q[1] as string);
+  }
+  return sources.length > 0 ? { op, sources } : undefined;
+}
+
+export function parseFieldMdpFromSignature(
+  reader: PdfReader,
+  sigDict: PdfDict,
+): PdfSignatureInfo['fieldMdp'] | undefined {
+  for (const ref of reader.array(sigDict.m.get('Reference')) ?? []) {
+    const rd = reader.dict(ref);
+    if (rd === undefined || reader.name(rd.m.get('TransformMethod')) !== 'FieldMDP') continue;
+    const tp = reader.dict(rd.m.get('TransformParams'));
+    if (tp === undefined) continue;
+    const actionRaw = reader.name(tp.m.get('Action'));
+    const action = actionRaw === 'All' || actionRaw === 'Include' || actionRaw === 'Exclude' ? actionRaw : undefined;
+    if (action === undefined) continue;
+    const fields: string[] = [];
+    for (const f of reader.array(tp.m.get('Fields')) ?? []) {
+      const s = reader.str(f);
+      if (s !== undefined) fields.push(decodePdfTextString(s));
+      else {
+        const n = reader.name(f);
+        if (n !== undefined) fields.push(n);
+      }
+    }
+    return { action, fields };
+  }
+  return undefined;
+}
+
+export function isFieldLockedByMdp(
+  fieldMdp: PdfSignatureInfo['fieldMdp'] | undefined,
+  fieldName: string,
+): boolean {
+  if (fieldMdp === undefined) return false;
+  if (fieldMdp.action === 'All') return true;
+  if (fieldMdp.action === 'Include') return fieldMdp.fields.includes(fieldName);
+  if (fieldMdp.action === 'Exclude') return !fieldMdp.fields.includes(fieldName);
+  return false;
+}
+
+export function readAcroFormCalcOrder(reader: PdfReader, catalog: PdfDict): string[] | undefined {
+  const form = reader.dict(catalog.m.get('AcroForm'));
+  const co = form !== undefined ? reader.array(form.m.get('CO')) : undefined;
+  if (co === undefined || co.length === 0) return undefined;
+  const names: string[] = [];
+  for (const ref of co) {
+    const d = reader.dict(ref);
+    if (d === undefined) continue;
+    const nm = fieldAttrs(reader, d).name;
+    if (nm !== undefined) names.push(nm);
+  }
+  return names.length > 0 ? names : undefined;
+}
+
+export function acroFormHasXfa(reader: PdfReader, catalog: PdfDict): boolean {
+  const form = reader.dict(catalog.m.get('AcroForm'));
+  if (form === undefined) return false;
+  const xfa = form.m.get('XFA');
+  if (xfa === undefined) return false;
+  const resolved = reader.resolve(xfa);
+  if (resolved === null) return false;
+  if (isStream(resolved)) return true;
+  return Array.isArray(resolved) && resolved.length > 0;
+}
+
+export function detectDynamicXfa(reader: PdfReader, catalog: PdfDict, form: FormFields): boolean {
+  if (!acroFormHasXfa(reader, catalog)) return false;
+  return !form.widgets.some(([, d]) => d.m.has('P'));
+}
+
+export function applyFieldMdpLocks(
+  annotations: PdfAnnotation[],
+  signatures: readonly PdfSignatureInfo[],
+): PdfAnnotation[] {
+  const mdps = signatures.map((s) => s.fieldMdp).filter((m): m is NonNullable<typeof m> => m !== undefined);
+  if (mdps.length === 0) return annotations;
+  return annotations.map((a) => {
+    if (a.kind !== 'widget' || a.fieldName === undefined || a.lockedBySignature) return a;
+    return mdps.some((m) => isFieldLockedByMdp(m, a.fieldName as string))
+      ? { ...a, lockedBySignature: true }
+      : a;
+  });
+}
+
 export function readAcroForm(reader: PdfReader, catalog: PdfDict): FormFields {
   const declared = new Set<number>();
   const widgets: Array<[number, PdfDict]> = [];
@@ -520,7 +637,11 @@ export function readAnnotation(nav: NavContext, base: Matrix, o: PdfObj, form: F
       if (act.targetPage !== undefined) targetPage ??= act.targetPage;
     }
   }
-  let widget: Pick<PdfAnnotation, 'fieldName' | 'fieldType' | 'fieldValue' | 'readOnly' | 'textAlign' | 'borderColor' | 'backgroundColor' | 'maxLen' | 'comb' | 'multiline' | 'password' | 'objectNumber' | 'onValue' | 'options'> = {};
+  let widget: Pick<
+    PdfAnnotation,
+    | 'fieldName' | 'fieldType' | 'fieldValue' | 'readOnly' | 'textAlign' | 'borderColor' | 'backgroundColor'
+    | 'maxLen' | 'comb' | 'multiline' | 'password' | 'objectNumber' | 'onValue' | 'options' | 'simpleCalc'
+  > = {};
   if (kind === 'widget') {
     const a = fieldAttrs(r, d);
     const fieldType = fieldTypeOf(a);
@@ -591,6 +712,24 @@ export function readAnnotation(nav: NavContext, base: Matrix, o: PdfObj, form: F
       const backgroundColor = mkColor(r, mk, 'BG');
       if (borderColor !== undefined) widget = { ...widget, borderColor };
       if (backgroundColor !== undefined) widget = { ...widget, backgroundColor };
+    }
+    const aa = r.dict(d.m.get('AA'));
+    const cObj = aa?.m.get('C');
+    let calcRaw: Uint8Array | undefined = cObj !== undefined ? r.str(cObj) : undefined;
+    if (calcRaw === undefined && cObj !== undefined) {
+      const cDict = r.dict(cObj);
+      if (cDict !== undefined && r.name(cDict.m.get('S')) === 'JavaScript') {
+        const jsObj = cDict.m.get('JS');
+        calcRaw = r.str(jsObj);
+        if (calcRaw === undefined) {
+          const jsStream = r.stream(jsObj);
+          if (jsStream !== undefined) calcRaw = r.decoded(jsStream).subarray(0, 1 << 16);
+        }
+      }
+    }
+    if (calcRaw !== undefined) {
+      const simpleCalc = parseAfSimpleCalculate(decodePdfTextString(calcRaw));
+      if (simpleCalc !== undefined) widget = { ...widget, simpleCalc };
     }
     if (fieldType === 'text') {
       const rawMax = inheritedNumber(r, d, 'MaxLen');
@@ -665,6 +804,8 @@ export function readSignature(reader: PdfReader, sigObj: PdfObj | undefined, fil
       docMdpP = p === 1 || p === 3 ? p : 2;
     }
   }
+  const subFilter = reader.name(d.m.get('SubFilter'));
+  const fieldMdp = parseFieldMdpFromSignature(reader, d);
   const name = text('Name');
   const reason = text('Reason');
   const location = text('Location');
@@ -674,6 +815,9 @@ export function readSignature(reader: PdfReader, sigObj: PdfObj | undefined, fil
     ...(location !== undefined ? { location } : {}),
     byteRangeValid,
     ...(docMdpP !== undefined ? { docMdpP } : {}),
+    ...(subFilter !== undefined ? { subFilter } : {}),
+    ...(subFilter === 'ETSI.RFC3161' ? { isDocTimeStamp: true } : {}),
+    ...(fieldMdp !== undefined ? { fieldMdp } : {}),
   };
 }
 

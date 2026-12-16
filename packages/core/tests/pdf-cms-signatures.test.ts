@@ -252,6 +252,8 @@ describe('PDF PKCS#7 / CMS signature verification in @office-document-viewer/cor
         digestMatches: true,
         signerSubject: 'Alice Signer (Acme Corp)',
         issuerSubject: 'Acme Issuing CA',
+        subFilter: 'adbe.pkcs7.detached',
+        vriKeySha1: '052A85C979A4A13E822D22807E1336CE50709572',
       },
     ]);
   });
@@ -319,6 +321,8 @@ describe('PDF PKCS#7 / CMS signature verification in @office-document-viewer/cor
       digestAlgorithm: 'SHA-256',
       signerSubject: 'Alice Signer (Acme Corp)',
       issuerSubject: 'Acme Issuing CA',
+      subFilter: 'adbe.pkcs7.detached',
+      vriKeySha1: '413637B6F3BBFDFECB4E51131984E7EE3C1277B5',
     });
   });
 

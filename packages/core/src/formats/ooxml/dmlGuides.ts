@@ -1,5 +1,8 @@
 /** ECMA-376 §20.1.9.11 preset geometry guide evaluation and §20.1.8.1 `alphaModFix`. */
 
+import { NS } from '../../xml/namespaces.js';
+import { childElements, getAttr, type XmlElement } from '../../xml/parser.js';
+
 const DEGREE_SCALE = 60000;
 
 /** Built-in preset guide variables for a shape of width `w` and height `h` (path coordinate units / EMU). */
@@ -8,7 +11,7 @@ export function dmlBuiltinGuides(w: number, h: number): Readonly<Record<string, 
   const hi = Math.trunc(h);
   const ss = Math.min(wi, hi);
   const ls = Math.max(wi, hi);
-  return {
+  const env: Record<string, number> = {
     l: 0,
     t: 0,
     r: wi,
@@ -29,6 +32,12 @@ export function dmlBuiltinGuides(w: number, h: number): Readonly<Record<string, 
     '5cd8': 13500000,
     '7cd8': 18900000,
   };
+  for (let d = 3; d <= 32; d++) {
+    env[`wd${d}`] = Math.trunc(wi / d);
+    if (d <= 10) env[`hd${d}`] = Math.trunc(hi / d);
+    env[`ssd${d}`] = Math.trunc(ss / d);
+  }
+  return env;
 }
 
 function toRad(angle60000: number): number {
@@ -74,6 +83,8 @@ export function evalDmlGuide(
       return x * Math.sin(toRad(y));
     case 'cos':
       return x * Math.cos(toRad(y));
+    case 'tan':
+      return x * Math.tan(toRad(y));
     case 'at2':
       return Math.trunc((Math.atan2(y, x) * 180) / Math.PI * DEGREE_SCALE);
     case 'cat2':
@@ -83,6 +94,102 @@ export function evalDmlGuide(
     default:
       return 0;
   }
+}
+
+export function resolveGuideOperand(token: string, env: Readonly<Record<string, number>>): number {
+  const n = Number(token);
+  if (Number.isFinite(n)) return Math.trunc(n);
+  const v = env[token];
+  return v === undefined ? 0 : Math.trunc(v);
+}
+
+/** Evaluates one `a:gd/@fmla` guide equation over a built-in + custom guide environment. */
+export function evalCustGeomGuideFormula(fmla: string, env: Readonly<Record<string, number>>): number {
+  const parts = fmla.trim().split(/\s+/).filter((p) => p !== '');
+  if (parts.length < 4) return 0;
+  const op = parts[0]!;
+  return evalDmlGuide(op, {
+    x: resolveGuideOperand(parts[1]!, env),
+    y: resolveGuideOperand(parts[2]!, env),
+    z: resolveGuideOperand(parts[3]!, env),
+  }, env);
+}
+
+function applyGdLst(env: Record<string, number>, gdLst: XmlElement | undefined): void {
+  if (gdLst === undefined) return;
+  for (const gd of childElements(gdLst, NS.a, 'gd')) {
+    const name = getAttr(gd, null, 'name');
+    if (name === undefined || name === '') continue;
+    const fmla = getAttr(gd, null, 'fmla') ?? '';
+    env[name] = evalCustGeomGuideFormula(fmla, env);
+  }
+}
+
+function applyAvLstOverrides(env: Record<string, number>, prstGeom: XmlElement | undefined): void {
+  const av = prstGeom === undefined ? undefined : childElements(prstGeom, NS.a, 'avLst')[0];
+  if (av === undefined) return;
+  for (const gd of childElements(av, NS.a, 'gd')) {
+    const name = getAttr(gd, null, 'name');
+    if (name === undefined || name === '') continue;
+    const fmla = getAttr(gd, null, 'fmla') ?? '';
+    const v = evalCustGeomGuideFormula(fmla, env);
+    if (Object.prototype.hasOwnProperty.call(env, name)) {
+      env[name] = v;
+    } else {
+      env[name] = v;
+    }
+  }
+}
+
+/** Builds the guide table for `a:custGeom/a:gdLst` on top of `dmlBuiltinGuides(w,h)`. */
+export function buildCustGeomGuideEnv(custGeom: XmlElement, widthEmu: number, heightEmu: number): Record<string, number> {
+  const env: Record<string, number> = { ...dmlBuiltinGuides(widthEmu, heightEmu) };
+  applyGdLst(env, childElements(custGeom, NS.a, 'gdLst')[0]);
+  return env;
+}
+
+/** `a:prstGeom` guide table: built-ins, `a:avLst` adjust overrides, then optional `a:gdLst`. */
+export function buildPrstGeomGuideEnv(prstGeom: XmlElement | undefined, widthUnits: number, heightUnits: number): Record<string, number> {
+  const env: Record<string, number> = { ...dmlBuiltinGuides(widthUnits, heightUnits) };
+  if (prstGeom === undefined) return env;
+  applyAvLstOverrides(env, prstGeom);
+  applyGdLst(env, childElements(prstGeom, NS.a, 'gdLst')[0]);
+  return env;
+}
+
+export interface InscribedTextRect {
+  readonly l: number;
+  readonly t: number;
+  readonly r: number;
+  readonly b: number;
+}
+
+/** Resolves `a:rect` guide-name insets for the inscribed text box (§20.1.9.16). */
+export function evalInscribedTextRect(
+  rect: XmlElement | undefined,
+  env: Readonly<Record<string, number>>,
+): InscribedTextRect | undefined {
+  if (rect === undefined) return undefined;
+  const lAttr = getAttr(rect, null, 'l');
+  const tAttr = getAttr(rect, null, 't');
+  const rAttr = getAttr(rect, null, 'r');
+  const bAttr = getAttr(rect, null, 'b');
+  if (lAttr === undefined && tAttr === undefined && rAttr === undefined && bAttr === undefined) return undefined;
+  const resolve = (raw: string | undefined, fallback: number): number => {
+    if (raw === undefined) return fallback;
+    const n = Number(raw);
+    if (Number.isFinite(n)) return Math.trunc(n);
+    const g = env[raw];
+    return g === undefined ? fallback : Math.trunc(g);
+  };
+  const w = env.w ?? env.r ?? 0;
+  const h = env.h ?? env.b ?? 0;
+  return {
+    l: resolve(lAttr, env.l ?? 0),
+    t: resolve(tAttr, env.t ?? 0),
+    r: resolve(rAttr, w),
+    b: resolve(bAttr, h),
+  };
 }
 
 /** Clamps an `a:alphaModFix/@amt` value to `[0, 100000]`. */

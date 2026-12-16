@@ -6,10 +6,13 @@
       "id": "odf.draw.transformList",
       "kind": "attributes",
       "subject": "draw:transform",
-      "value": "space-separated 2D transform list using rotate(<radians> CCW), translate(<x> <y>), skewX/Y, and scale functions applied to shape or group geometry",
-      "needs": "confirm combined rotation + flip sign equivalence against PowerPoint OOXML import in LibreOffice Impress",
-      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.228 draw:transform" }],
-      "confidence": "spec-stated"
+      "value": "space-separated 2D transform list using rotate(<radians> CCW), translate(<x> <y>), skewX/Y, and scale functions applied left-to-right to shape or group geometry; a horizontal flip is equivalent to negating the rotation sign",
+      "note": "LibreOffice Impress 24.2 PPTX import stores a:xfrm/@flipH as draw:mirror-horizontal (not scale(-1 1) in the list) and converts @rot (CW 60000ths) to rotate(-θ) CCW radians; Draw canonicalizes rotate(θ) scale(-1 1) to rotate(-θ) plus an adjusted translate",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.228 draw:transform" },
+        { "spec": "observation", "ref": "LibreOffice 24.2 Impress PPTX flipH+rot import and Draw rotate+scale(-1 1) FODG rewrite" }
+      ],
+      "confidence": "observed-in-LibreOffice"
     },
     {
       "id": "odf.draw.customShape",

@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runFactsConformance } from '../facts/viewerOracle.js';
+import { runFactsConformance, type SuiteRunResult } from '../facts/viewerOracle.js';
 import { verifyFactsLedger } from '../facts/factsLedger.js';
 import { checkAllWasmSizeBudgets, WASM_ISLAND_BUDGETS } from '../ci/wasmSizeBudget.js';
 import { selectSamplePageIndices } from './runVisualDiff.js';
@@ -177,6 +177,32 @@ function maxOrNull(values: readonly number[]): number | null {
 }
 
 /** Parses CLI flags for the status export runner. Deep-page sampling is on by default. */
+/** Implementation-status tally for `parity-report.json` `facts.byStatus` (Wave 19B). */
+export interface FactsByStatus {
+  readonly implemented: number;
+  readonly partial: number;
+  readonly unimplemented: number;
+}
+
+/** One Lean conformance suite in `parity-report.json` `facts.suites` (Wave 19B). */
+export interface FactsSuiteStatus {
+  readonly name: string;
+  readonly passed: number;
+  readonly total: number;
+}
+
+/** Copies the ledger's status tally into the exported `facts.byStatus` shape. */
+export function mapFactsByStatusForStatus(byStatus: FactsByStatus): FactsByStatus {
+  return { implemented: byStatus.implemented, partial: byStatus.partial, unimplemented: byStatus.unimplemented };
+}
+
+/** Maps a conformance run's suite breakdown to `facts.suites`; `total` counts every vector in the suite, pass or not. */
+export function mapFactsSuitesForStatus(
+  suites: readonly Pick<SuiteRunResult, 'suite' | 'passed' | 'failed' | 'unimplemented'>[],
+): readonly FactsSuiteStatus[] {
+  return suites.map((s) => ({ name: s.suite, passed: s.passed, total: s.passed + s.failed + s.unimplemented }));
+}
+
 export function parseExportStatusArgv(argv: readonly string[]): { withDeepPages: boolean } {
   let withDeepPages = true;
   for (const arg of argv) {
@@ -460,6 +486,8 @@ function buildReportFromVisual(visual: VisualJsonPayload, withDeepPages: boolean
       factsMapped: ledger.mappedFacts,
       factsTotal: ledger.totalFacts,
       unmappedFacts: ledger.unmappedFactIds.length,
+      byStatus: mapFactsByStatusForStatus(ledger.byStatus),
+      suites: mapFactsSuitesForStatus(conf.suites),
     },
     byFormat,
     documents,

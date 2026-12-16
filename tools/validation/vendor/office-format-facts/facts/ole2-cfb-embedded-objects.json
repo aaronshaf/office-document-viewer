@@ -1,0 +1,257 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ole2-cfb-embedded-objects",
+  "facts": [
+    {
+      "id": "ole2.cfb.headerMagicAndSectorVersions",
+      "kind": "packaging",
+      "subject": ["MS-CFB Header", "HeaderSignature", "MajorVersion", "SectorShift"],
+      "value": {
+        "signature_hex": "D0 CF 11 E0 A1 B1 1A E1",
+        "byte_order": "0xFFFE (little-endian)",
+        "version_3": "MajorVersion=3 uses SectorShift=9 (512-byte sectors), MiniSectorShift=6 (64-byte mini-sectors), and 32-bit stream lengths capped at 2 GB.",
+        "version_4": "MajorVersion=4 uses SectorShift=12 (4096-byte sectors), 64-bit stream sizes, and pads the 512-byte header with 3584 zero bytes up to sector 0."
+      },
+      "viewer_relevance": "Validates Compound File Binary magic bytes and determines sector stride before resolving any FAT or directory sector.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.2 Compound File Header"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ole2.cfb.fatDifatChainsAndSentinels",
+      "kind": "value-space",
+      "subject": ["FAT", "DIFAT", "ENDOFCHAIN", "FREESECT", "FATSECT", "DIFSECT"],
+      "value": {
+        "difat_layout": "The header embeds the first 109 uint32 FAT sector numbers (offsets 0x4C..0x1FF); overflow DIFAT sectors chain via their trailing 4-byte slot.",
+        "fat_chains": "FAT sectors store contiguous uint32 arrays mapping each sector index to the next sector index in a singly-linked chain.",
+        "sentinels": {
+          "MAXREGSECT": "0xFFFFFFFA",
+          "DIFSECT": "0xFFFFFFFC",
+          "FATSECT": "0xFFFFFFFD",
+          "ENDOFCHAIN": "0xFFFFFFFE",
+          "FREESECT": "0xFFFFFFFF"
+        }
+      },
+      "viewer_relevance": "Sentinels distinguish valid next-sector links from chain terminators, unallocated sectors, and FAT/DIFAT metadata blocks.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.1 Sectors, §2.2 Compound File Header, §2.3 Compound File FAT and DIFAT Sectors"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ole2.cfb.miniStreamAndCutoff",
+      "kind": "unit",
+      "subject": ["MiniStreamCutoffSize", "MiniFAT", "MiniStream"],
+      "value": {
+        "cutoff_bytes": 4096,
+        "mini_sector_bytes": 64,
+        "routing_rule": "Streams smaller than MiniStreamCutoffSize (4096 bytes) live inside the Root Entry's MiniStream container and follow 64-byte MiniFAT chains; streams >= 4096 bytes and Root Entry itself use regular FAT sector chains."
+      },
+      "viewer_relevance": "Reading small streams (< 4096 bytes) directly from regular FAT sectors instead of Root Entry's MiniStream yields corrupt bytes.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.2 Compound File Header, §2.4 Compound File Mini FAT Sectors"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ole2.cfb.directoryEntryRedBlackTree",
+      "kind": "content-model",
+      "subject": ["Directory Entry", "Root Entry", "CLSID", "NOSTREAM"],
+      "value": {
+        "entry_bytes": 128,
+        "name_encoding": "Fixed 64-byte UTF-16LE buffer (up to 32 UTF-16 code units including trailing null) paired with byte length at offset 0x40.",
+        "object_types": {
+          "0x01": "storage",
+          "0x02": "stream",
+          "0x05": "Root Entry (slot 0)"
+        },
+        "tree_ordering": "Sibling storages and streams form a red-black tree via ColorFlag, LeftSiblingID, RightSiblingID, and ChildID (NOSTREAM = 0xFFFFFFFF), ordered first by name length and then case-insensitive UTF-16 code units.",
+        "metadata_fields": "Stores a 16-byte CLSID on Root Entry and storages, StartingSectorLocation, and 64-bit StreamSize."
+      },
+      "viewer_relevance": "Identifies embedded object CLSIDs and resolves stream names reliably without assuming sequential directory order.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.6 Compound File Directory Sectors"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ole2.cfb.ooxmlOleObjAndPreviewImage",
+      "kind": "packaging",
+      "subject": ["p:oleObj", "w:object", "o:OLEObject", "oleObject", "embeddings/oleObjectN.bin"],
+      "value": {
+        "hosts": "PresentationML uses p:oleObj inside p:graphicFrame (often nested in mc:AlternateContent); WordprocessingML uses w:object/o:OLEObject; SpreadsheetML uses sheet oleObjects/oleObject.",
+        "binding_attrs": "@r:id targets an embeddings/oleObjectN.bin package part alongside @progId and icon flags (@showAsIcon or DrawAspect='Icon').",
+        "preview_graphic": "Producers pair a static visual placeholder (p:pic/a:blip or VML v:shape/v:imagedata) referencing an EMF, WMF, or PNG image."
+      },
+      "viewer_relevance": "Static viewers render the paired preview blip or VML imagedata directly within the frame bounds instead of unpacking OLE servers.",
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.3.3.19 w:object, §18.3.1.63 oleObject, §19.3.1.36a p:oleObj"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ole2.cfb.odfDrawObjectOleReplacement",
+      "kind": "content-model",
+      "subject": ["draw:object-ole", "draw:frame", "draw:image", "ObjectReplacements"],
+      "value": "Inside an ODF <draw:frame>, <draw:object-ole xlink:href='./Object N' draw:class-id='...'/> points to the embedded binary CFB payload registered in META-INF/manifest.xml, followed immediately by a fallback <draw:image xlink:href='./ObjectReplacements/Object N'/> preview image within the same frame.",
+      "viewer_relevance": "Guarantees ODF viewers can paint embedded OLE objects cleanly using the sibling replacement graphic.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §10.4.2 draw:frame, §10.4.6.3 draw:object-ole"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ole2.cfb.ole10NativeAttachmentWrapper",
+      "kind": "content-model",
+      "subject": ["\\u0001Ole10Native", "\\u0001CompObj", "ProgID Package"],
+      "value": {
+        "stream_name": "\\u0001Ole10Native (prefixed with byte 0x01) paired with \\u0001CompObj inside ProgID='Package' containers.",
+        "payload_layout": "4-byte total byte count, 2-byte header flags (0x0002), null-terminated display label and original/temporary file paths, 4-byte attachment byte length, and raw embedded file bytes (such as PDF, ZIP, CSV, or executables)."
+      },
+      "viewer_relevance": "Explains why arbitrary non-Office file attachments inside Office documents arrive as CFB containers wrapping \\u0001Ole10Native.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.6 Directory Entry Names"
+        },
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.3.3.19 w:object (ProgID Package)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ole2.cfb.equationNativeMtefLegacy",
+      "kind": "content-model",
+      "subject": ["Equation Native", "Equation.3", "MTEF", "EQNOLEFILEHDR"],
+      "value": "Legacy Equation Editor 3.0 and MathType objects (@progId='Equation.3') embed an 'Equation Native' stream starting with a 28-byte EQNOLEFILEHDR header (cbHdr=28) followed by MTEF v3 or v5 binary math records, accompanied by a WMF or EMF visual snapshot in the host document.",
+      "viewer_relevance": "Static viewers display the paired WMF/EMF image safely while specialized math extractors can convert MTEF records to OMML or MathML without running EQNEDT32.EXE.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.6 Compound File Directory Sectors"
+        },
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.3.3.19 w:object (Equation.3)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ole2.cfb.embeddedLegacyOfficeStreams",
+      "kind": "packaging",
+      "subject": ["Workbook", "WordDocument", "PowerPoint Document", "\\u0005SummaryInformation"],
+      "value": {
+        "excel_biff8": "Embedded workbooks store BIFF8 records in 'Workbook' (or legacy 'Book').",
+        "word_binary": "Embedded Word files carry 'WordDocument' alongside '0Table' or '1Table' and 'Data' streams.",
+        "powerpoint_binary": "Embedded slides store 'PowerPoint Document' plus 'Current User'.",
+        "property_sets": "Optional '\\u0005SummaryInformation' and '\\u0005DocumentSummaryInformation' streams hold OLE property sets."
+      },
+      "viewer_relevance": "Allows read-only inspectors to classify embedded spreadsheet/document payloads by root stream names without instantiating host applications.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.6 Compound File Directory Sectors"
+        },
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §15.2.9 Embedded Object Part"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ole2.cfb.chainCycleAndBoundsIntegrity",
+      "kind": "invariant",
+      "subject": "CFB chain cycle detection and stream bounds clamping",
+      "value": [
+        "Verify every DIFAT, FAT, MiniFAT, and directory sector index falls within the container's physical sector count before seeking.",
+        "Track visited sector indices and directory node IDs to abort cyclic FAT chains or cyclic red-black directory links.",
+        "Mask v3 stream lengths to the low 32 bits and clamp every stream read to min(StreamSize, actual remaining chain bytes)."
+      ],
+      "viewer_relevance": "Prevents infinite loops and excessive memory allocation when inspecting malformed or fuzzed CFB payloads.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.2, §2.3, §2.4, §2.6"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "ole2.cfb.activeOleSecurityHazards",
+      "kind": "behavior",
+      "subject": "security risks of active OLE activation and external monikers",
+      "value": {
+        "com_server_rce": "Automatically activating CLSID/@progId OS COM or ActiveX servers (including legacy Equation.3 EQNEDT32.EXE handlers) exposes viewers to memory-corruption and arbitrary code execution.",
+        "moniker_leaks": "Resolving external \\u0001Ole link monikers or UNC paths leaks NTLM credentials over SMB and triggers unintended network SSRF.",
+        "packaged_payloads": "Extracting or executing \\u0001Ole10Native packaged binaries without user consent bypasses host attachment controls."
+      },
+      "viewer_relevance": "Read-only viewers must treat all CFB payloads as untrusted data rather than invoking OS COM activation or remote link resolution.",
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.3.3.19, §19.3.1.36a"
+        },
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §10.4.6.3"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "ole2.cfb.viewerChecklist",
+      "kind": "invariant",
+      "subject": "OLE2 CFB embedded object viewer checklist",
+      "value": [
+        "Paint the paired static preview image (v:imagedata, p:pic/a:blip, mc:Fallback, or ODF ObjectReplacements/Object N) within the host frame and honor @showAsIcon.",
+        "Never invoke OS COM/ActiveX servers, external UNC/HTTP link monikers, or auto-launch \\u0001Ole10Native packaged payloads.",
+        "Enforce magic signature, sector-bounds, and chain-cycle checks before traversing FAT, MiniFAT (< 4096-byte MiniStream), or red-black directory trees.",
+        "Treat Equation Native MTEF and BIFF8/DOC/PPT streams strictly as read-only inspection targets if preview images are unavailable."
+      ],
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2"
+        },
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §17.3.3.19, §19.3.1.36a"
+        },
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §10.4.6.3"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -27,8 +27,14 @@ import {
   connectorEndpointsValid,
   dmlAngleToDeg,
   dmlFixedPercentToRatio,
+  animationTotalDurationMs,
   DocumentParseError,
   eighthsOfPointToPt,
+  evalOdfEquation,
+  evaluatePdfSimpleCalc,
+  isFieldLockedByMdp,
+  staticFinalFrameVisible,
+  staticInitialFrameVisible,
   fileSpecKeyPriority,
   filterCustomShowSlides,
   halfPointsToPt,
@@ -155,6 +161,7 @@ export interface ViewerOracle {
 }
 
 export const SUITE_FILES = [
+  'animations-timing.json',
   'charts.json',
   'columns-bidi-sdt.json',
   'connectors-lines.json',
@@ -221,7 +228,7 @@ function numClose(a: number, b: number): boolean {
 // Metafile (WMF / EMF / EMF+), ChartEx, line-marker and VML probes (office-format-facts 6d5f323).
 // Each probe builds a minimal little-endian fixture, runs the real decoder / parser / renderer, and
 // reads the answer back from its output. No probe compares against the vector's expected value.
-// Behaviour the runtime does not implement throws `UNIMPLEMENTED: ...`, so the vector fails loudly.
+// Behaviour the runtime does not implement throws `UNIMPLEMENTED: ...`, so the vector fails loudly (no probe does so since Wave 19B).
 // ---------------------------------------------------------------------------
 
 function u16le(v: number): number[] {
@@ -5853,13 +5860,8 @@ function evaluateWmlModern(input: Record<string, unknown>): unknown {
 
 // ---------------------------------------------------------------------------
 // Upstream 33b4e00 (Wave 5): ODF enhanced geometry / indexes and PDF AcroForm calc, FieldMDP, XFA, PAdES byte ranges.
-// Probes run the real parser where the runtime implements the behaviour. Where it does not exist anywhere in
-// packages/*, the probe throws `UNIMPLEMENTED: <reason>` so the vector is reported as a known upstream gap.
+// Every probe drives the real @office-document-viewer/core code (odp.ts, pdf/interactive.ts, pdf/index.ts, signatures.ts).
 // ---------------------------------------------------------------------------
-
-function unimplementedProbe(reason: string): never {
-  throw new Error(`${UNIMPLEMENTED_PREFIX}${reason}`);
-}
 
 /**
  * `svg:viewBox` span of an ODP `draw:custom-shape` as `odp.ts` resolves it. Absent `svg:viewBox` falls back to the
@@ -5899,25 +5901,26 @@ function padesFullRevisionValid(off0: number, len0: number, off1: number, len1: 
 
 function evaluateOdfPdfDeep(input: Record<string, unknown>): unknown {
   switch (input.fn) {
-    case 'odfGeomIf':
-      return unimplementedProbe(
-        'ODF enhanced-geometry equation evaluation (draw:equations, if(cond,a,b)) is not implemented; odp.ts only converts static enhanced-path/viewBox',
-      );
+    case 'odfGeomIf': {
+      // ODF `if(cond,a,b)`: the real enhancedGeometry.ts equation evaluator (odp.ts routes draw:equations through it).
+      const [cond, a, b] = [Number(input.cond), Number(input.a), Number(input.b)];
+      if (![cond, a, b].every(Number.isFinite)) throw new Error(`odfGeomIf needs finite operands: ${JSON.stringify(input)}`);
+      return { value: evalOdfEquation(`if(${cond},${a},${b})`) };
+    }
     case 'odfViewBox': {
-      const span = odfViewBoxSpanProbe(input.explicitSpan === null ? null : Number(input.explicitSpan));
-      if (!(span > 0)) {
-        return unimplementedProbe(
-          'ODF svg:viewBox non-positive span default (21600) is not applied; odp.ts passes an explicit 0 span through',
-        );
-      }
-      return { span };
+      // parseOdp → resolveOdfViewBox: a non-positive explicit span falls back to the 21600 default.
+      return { span: odfViewBoxSpanProbe(input.explicitSpan === null ? null : Number(input.explicitSpan)) };
     }
     case 'odfIndexSource':
       return { source: odfIndexSourceProbe(input.hasIndexBody === true) };
-    case 'afSimpleCalc':
-      return unimplementedProbe(
-        'AcroForm field calculation (/AA /C with SUM/AVG/MIN/MAX) is not implemented; packages/core has no AcroJS or calculation-order evaluator',
-      );
+    case 'afSimpleCalc': {
+      // AFSimple_Calculate op semantics (AVG floors; MIN/MAX keep the sign of the operands).
+      const op = String(input.op);
+      if (op !== 'SUM' && op !== 'AVG' && op !== 'PRD' && op !== 'MIN' && op !== 'MAX') {
+        throw new Error(`Unhandled afSimpleCalc op: ${op}`);
+      }
+      return { value: evaluatePdfSimpleCalc(op, (input.vals as number[]).map(Number)) };
+    }
     case 'fullRevisionByteRange':
       return {
         valid: padesFullRevisionValid(
@@ -5928,17 +5931,71 @@ function evaluateOdfPdfDeep(input: Record<string, unknown>): unknown {
           Number(input.revEnd),
         ),
       };
-    case 'fieldMdpLocks':
-      return unimplementedProbe(
-        'PDF FieldMDP signature lock actions (Include/Exclude) are not implemented; signatures.ts and interactive.ts read only DocMDP',
-      );
-    case 'xfaMode':
-      return unimplementedProbe(
-        'XFA detection and static/dynamic mode selection (/AcroForm /XFA) is not implemented; no XFA handling exists in packages/core',
-      );
+    case 'fieldMdpLocks': {
+      // Same predicate applyFieldMdpLocks uses for each widget of a parsed signature's FieldMDP transform.
+      const action = String(input.action);
+      if (action !== 'All' && action !== 'Include' && action !== 'Exclude') {
+        throw new Error(`Unhandled fieldMdpLocks action: ${action}`);
+      }
+      const fields = ((input.fields as unknown[] | undefined) ?? []).map(String);
+      return { locked: isFieldLockedByMdp({ action, fields }, String(input.target)) };
+    }
+    case 'xfaMode': {
+      // End-to-end: a minimal PDF whose /AcroForm carries /XFA (and, when hasAcroPages, a page widget with /P).
+      const hasXfa = input.hasXfa === true;
+      const hasAcroPages = input.hasAcroPages === true;
+      const widget = hasAcroPages
+        ? '<< /Type /Annot /Subtype /Widget /FT /Tx /T (Name) /Rect [0 0 100 20] /P 3 0 R >>'
+        : undefined;
+      const pdf = buildMinimalPdfForOracle({
+        1: `<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [] ${hasXfa ? '/XFA 6 0 R' : ''} >> >>`,
+        2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        3: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] ${widget ? '/Annots [7 0 R]' : ''} >>`,
+        6: '<< /Length 0 >>\nstream\n\nendstream',
+        ...(widget !== undefined ? { 7: widget } : {}),
+      });
+      const doc = parsePdf(pdf);
+      return { mode: doc.hasDynamicXfa === true ? 'dynamic-xfa' : 'non-dynamic' };
+    }
     default:
       throw new Error(`Unhandled odf-pdf-deep input: ${JSON.stringify(input)}`);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Upstream 26d57b7 (Wave F): animations/timing Lean suite (PresentationML p:timing and ODF SMIL timing).
+// The click-trigger vector is reached through the real parser (a p:cTn with the given nodeType must surface as a
+// click step in slide.animationSteps). The total-duration and visibility vectors need a timeline model that no runtime
+// path consumes; the probes are wired to the timeline helpers in packages/core/src/formats/ooxml/animations.ts (Wave 19B).
+// ---------------------------------------------------------------------------
+
+function evaluateAnimationsTiming(input: Record<string, unknown>): unknown {
+  if ('nodeType' in input) {
+    const nodeType = String(input.nodeType);
+    if (!/^[A-Za-z]+$/.test(nodeType)) throw new Error(`nodeType must be an XML name token: ${nodeType}`);
+    const slideXml =
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld ${PML_ATTRS}><p:cSld><p:spTree>${emptySpTree()}` +
+      '<p:sp><p:nvSpPr><p:cNvPr id="3" name="Target"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' +
+      '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="500000" cy="500000"/></a:xfrm></p:spPr>' +
+      '<p:txBody><a:bodyPr/><a:p><a:r><a:t>Target</a:t></a:r></a:p></p:txBody></p:sp>' +
+      '</p:spTree></p:cSld>' +
+      `<p:timing><p:tnLst><p:par><p:cTn nodeType="${nodeType}"><p:tgtEl><p:spTgt spid="3"/></p:tgtEl></p:cTn></p:par></p:tnLst></p:timing>` +
+      '</p:sld>';
+    const steps = parsePresentationDoc(makePptx(slideXml)).slides[0]?.animationSteps ?? [];
+    return { clickTriggered: steps.some((s) => s.trigger === 'click' && s.elementIds.includes('shape-3')) };
+  }
+  if ('durMs' in input) {
+    return { totalMs: animationTotalDurationMs(Number(input.durMs), Number(input.repeatCount), input.autoRev === true) };
+  }
+  if ('initiallyVisible' in input) {
+    const initiallyVisible = input.initiallyVisible === true;
+    const hasEntrance = input.hasEntrance === true;
+    if ('hasExit' in input) {
+      return { finalVisible: staticFinalFrameVisible(initiallyVisible, hasEntrance, input.hasExit === true) };
+    }
+    return { initialVisible: staticInitialFrameVisible(initiallyVisible, hasEntrance) };
+  }
+  throw new Error(`Unhandled animations-timing input: ${JSON.stringify(input)}`);
 }
 
 /** Real ODV `ViewerOracle` backed by `@office-document-viewer/core` and `@office-document-viewer/renderer`. */
@@ -6043,6 +6100,8 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluateWmlModern(input);
       case 'odf-pdf-deep':
         return evaluateOdfPdfDeep(input);
+      case 'animations-timing':
+        return evaluateAnimationsTiming(input);
       default:
         throw new Error(`Unknown conformance suite: ${suite}`);
     }

@@ -110,12 +110,14 @@
       "id": "pdf.graphics.initialCTM",
       "kind": "behavior",
       "subject": ["initial CTM", "UserUnit", "Rotate"],
-      "value": "the starting CTM is set by the viewer from the page box, UserUnit and Rotate so that the default user space fits the device; the exact box used for the initial mapping is a viewer choice",
+      "value": "the starting CTM is set by the viewer from the page box, UserUnit and Rotate so that the default user space fits the device; ISO 32000-1 maps display through CropBox (MediaBox if CropBox is absent), but the exact box used for the initial device mapping is still a viewer choice",
       "viewer_relevance": "the initial CTM is where page rotation and display scaling enter, so two viewers can disagree on placement without either violating the content",
-      "needs": "measure which box each target viewer maps to the device origin",
+      "needs": "confirm Acrobat and pdf.js CropBox vs MediaBox initial CTM (Poppler 24.02 pdfinfo reports CropBox as page size; pdftoppm rasters MediaBox)",
+      "note": "genuinely multi-viewer, including within Poppler: pdfinfo Page size followed CropBox [100 100 300 300] = 200x200 pts while pdftoppm -r 18 emitted a 153x198 MediaBox raster",
       "provenance": [
-        { "spec": "ISO-32000-1", "ref": "§8.3.2 Coordinate Spaces" },
-        { "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects" }
+        { "spec": "ISO-32000-1", "ref": "§8.3.2 Coordinate Spaces, §14.11.2 Page Boundaries" },
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects" },
+        { "spec": "observation", "ref": "Poppler 24.02 pdfinfo CropBox page size vs pdftoppm MediaBox raster" }
       ],
       "confidence": "inferred"
     },

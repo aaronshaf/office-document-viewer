@@ -25,9 +25,12 @@ import type { ParseOptions } from '../docx/index.js';
 import { ContentInterpreter, type InternalSpan, type InterpretShared } from './contentStream.js';
 import { getEmbeddedFontRegistryMeta, type PdfFont } from './fonts.js';
 import {
+  applyFieldMdpLocks,
   buildNamedDests,
+  detectDynamicXfa,
   pageLabelAt,
   readAcroForm,
+  readAcroFormCalcOrder,
   readAnnotation,
   readNumberTree,
   readOutlines,
@@ -64,6 +67,35 @@ export interface PdfParseOptions extends ParseOptions {
 }
 
 const MAX_PAGES = 100_000;
+
+export function parsePdfProfileTagsFromXmp(xmp: string): Pick<NonNullable<PdfDocumentIR['pdfProfiles']>, 'pdfA' | 'pdfUA'> {
+  const pick = (re: RegExp): string | undefined => re.exec(xmp)?.[1]?.trim();
+  const pdfAPart = pick(/\bpdfaid:part="([^"]+)"/) ?? pick(/<pdfaid:part[^>]*>([^<]+)</);
+  const pdfAConf = pick(/\bpdfaid:conformance="([^"]+)"/) ?? pick(/<pdfaid:conformance[^>]*>([^<]+)</);
+  const pdfA = pdfAPart !== undefined ? `PDF/A-${pdfAPart}${pdfAConf ?? ''}` : undefined;
+  const pdfUaPart = pick(/\bpdfuaid:part="([^"]+)"/) ?? pick(/<pdfuaid:part[^>]*>([^<]+)</);
+  const pdfUA = pdfUaPart !== undefined ? `PDF/UA-${pdfUaPart}` : undefined;
+  return { ...(pdfA !== undefined ? { pdfA } : {}), ...(pdfUA !== undefined ? { pdfUA } : {}) };
+}
+
+export function readPdfProfiles(reader: PdfReader, catalog: PdfDict): PdfDocumentIR['pdfProfiles'] | undefined {
+  let xmp = '';
+  const ms = reader.stream(catalog.m.get('Metadata'));
+  if (ms !== undefined) xmp = new TextDecoder('utf-8').decode(reader.decoded(ms).subarray(0, 1 << 20));
+  const { pdfA, pdfUA } = parsePdfProfileTagsFromXmp(xmp);
+  let pdfX: string | undefined;
+  for (const oi of reader.array(catalog.m.get('OutputIntents')) ?? []) {
+    const d = reader.dict(oi);
+    if (d === undefined || reader.name(d.m.get('S')) !== 'GTS_PDFX') continue;
+    const idName = reader.name(d.m.get('OutputConditionIdentifier'));
+    const idRaw = reader.str(d.m.get('OutputConditionIdentifier'));
+    const idStr = idName ?? (idRaw !== undefined ? new TextDecoder('latin1').decode(idRaw) : undefined);
+    pdfX = idStr?.startsWith('PDF/') ? idStr : idStr !== undefined ? `PDF/X-${idStr}` : 'PDF/X';
+    break;
+  }
+  if (pdfA === undefined && pdfUA === undefined && pdfX === undefined) return undefined;
+  return { ...(pdfA !== undefined ? { pdfA } : {}), ...(pdfUA !== undefined ? { pdfUA } : {}), ...(pdfX !== undefined ? { pdfX } : {}) };
+}
 const MAX_PAGE_TREE_DEPTH = 64;
 const LETTER: PdfRect = { x0: 0, y0: 0, x1: 612, y1: 792 };
 
@@ -531,6 +563,15 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
     options.crypto,
   );
 
+  const pagesWithMdp =
+    signatures.length > 0
+      ? pages.map((p) => ({ ...p, annotations: applyFieldMdpLocks([...p.annotations], signatures) }))
+      : pages;
+  const calcOrder = readAcroFormCalcOrder(reader, catalog);
+  const hasDynamicXfa = detectDynamicXfa(reader, catalog, form);
+  if (hasDynamicXfa) diag.warn('XFA_DYNAMIC_FORM', 'pdf', 'This PDF uses a dynamic XFA form; only a static placeholder is shown');
+  const pdfProfiles = readPdfProfiles(reader, catalog);
+
   reportDocumentActions(reader, catalog, nav);
   const outlines = readOutlines(nav, catalog);
 
@@ -545,12 +586,15 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
     detectedScripts: detector.result(),
     assets,
     diagnostics: [],
-    pages,
+    pages: pagesWithMdp,
     ...(outlines !== undefined && outlines.length > 0 ? { outlines } : {}),
     ...(ocg.entries.length > 0 ? { ocgs: ocg.entries } : {}),
     ...(signatures.length > 0 ? { signatures } : {}),
+    ...(calcOrder !== undefined ? { calcOrder } : {}),
+    ...(hasDynamicXfa ? { hasDynamicXfa: true } : {}),
+    ...(pdfProfiles !== undefined ? { pdfProfiles } : {}),
   };
-  doc = { ...doc, pages, a11yInference: a11y.a11yInference };
+  doc = { ...doc, pages: pagesWithMdp, a11yInference: a11y.a11yInference };
   return finish(options, doc, diag);
 }
 

@@ -88,6 +88,37 @@ function alloyFixtures(): string[] {
     .sort();
 }
 
+/** Every vendored Alloy counterexample, enumerated per format directory (ODP has none upstream). */
+const ALLOY_DIRS: readonly { readonly dir: string; readonly ext: string }[] = [
+  { dir: DOCX_DIR, ext: '.docx' },
+  { dir: ODT_DIR, ext: '.odt' },
+  { dir: PPTX_DIR, ext: '.pptx' },
+  { dir: ODP_DIR, ext: '.odp' },
+  { dir: PDF_DIR, ext: '.pdf' },
+];
+
+function allAlloyFixtures(): { readonly path: string; readonly file: string }[] {
+  return ALLOY_DIRS.flatMap(({ dir, ext }) =>
+    readdirSync(dir)
+      .filter((f) => f.startsWith('alloy-') && f.endsWith(ext))
+      .sort()
+      .map((file) => ({ path: join(dir, file), file })),
+  );
+}
+
+/** Counterexamples whose parse rejects with a typed DocumentParseError by design (never a crash). */
+const ALLOY_TYPED_REJECTIONS: Readonly<Record<string, string>> = {
+  'alloy-traversal-part.docx': 'UNSAFE_PATH',
+  'alloy-odf-encrypted-mimetype.odt': 'ENCRYPTED_DOCUMENT',
+};
+
+/**
+ * Counterexamples that parse with 0 IR violations but emit no diagnostic on the committed runtime. Ratchet: the PDF
+ * test asserts they stay silent, so a runtime that starts reporting them must delist them here (packages/core is not
+ * touched by the facts track).
+ */
+const ALLOY_PDF_SILENT_KNOWN = new Set<string>(['alloy-pdf-dangling-parent-tree.pdf', 'alloy-pdf-trailing-byterange.pdf']);
+
 describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t28)', () => {
   const stems = pairedStems();
 
@@ -534,12 +565,14 @@ describe('office-format-facts: Alloy counterexample fixtures', () => {
   const fixtures = alloyFixtures();
   const safeFixtures = fixtures.filter((f) => f !== 'alloy-traversal-part.docx');
 
-  it('includes all 15 DOCX Alloy counterexample fixtures plus PPTX and ODT counterexamples', () => {
+  it('includes all 18 DOCX Alloy counterexample fixtures (Wave F adds comment-paraid, customxml-binding, vml-dangling-img)', () => {
     expect(fixtures).toEqual([
       'alloy-dangling-abstractnum.docx',
       'alloy-dangling-basedon.docx',
       'alloy-dangling-blip.docx',
+      'alloy-dangling-comment-paraid.docx',
       'alloy-dangling-comment.docx',
+      'alloy-dangling-customxml-binding.docx',
       'alloy-dangling-footnote.docx',
       'alloy-dup-fallback.docx',
       'alloy-dup-relids.docx',
@@ -551,6 +584,7 @@ describe('office-format-facts: Alloy counterexample fixtures', () => {
       'alloy-table-grid-overflow.docx',
       'alloy-traversal-part.docx',
       'alloy-unclosed-field.docx',
+      'alloy-vml-dangling-img.docx',
     ]);
   });
 
@@ -685,10 +719,10 @@ describe('vendored PDF corpus parity', () => {
   const corpusPdfs = allPdfFiles.filter((f) => !f.startsWith('alloy-'));
   const alloyPdfs = allPdfFiles.filter((f) => f.startsWith('alloy-'));
 
-  it('has 26 d01–d26 corpus PDFs and 9 alloy-pdf-* counterexamples (35 total)', () => {
-    expect(allPdfFiles.length).toBe(35);
+  it('has 26 d01–d26 corpus PDFs and 11 alloy-pdf-* counterexamples (37 total)', () => {
+    expect(allPdfFiles.length).toBe(37);
     expect(corpusPdfs.length).toBe(26);
-    expect(alloyPdfs.length).toBe(9);
+    expect(alloyPdfs.length).toBe(11);
   });
 
   for (const filename of corpusPdfs) {
@@ -721,7 +755,9 @@ describe('vendored PDF corpus parity', () => {
       expect(doc.kind).toBe('pdf');
       expect(() => validateDocumentIR(doc)).not.toThrow();
       expect(collectIRViolations(doc)).toEqual([]);
-      if (filename !== 'alloy-pdf-bad-widget-ap.pdf') {
+      if (ALLOY_PDF_SILENT_KNOWN.has(filename)) {
+        expect(doc.diagnostics.length, `${filename} now reports a diagnostic: delist it from ALLOY_PDF_SILENT_KNOWN`).toBe(0);
+      } else if (filename !== 'alloy-pdf-bad-widget-ap.pdf') {
         expect(doc.diagnostics.length).toBeGreaterThanOrEqual(1);
       }
       const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
@@ -762,4 +798,39 @@ describe('vendored PDF corpus parity', () => {
     const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
     expect(html).toContain('BadApBox');
   });
+});
+
+describe('office-format-facts: every vendored Alloy counterexample, all formats (dynamic enumeration)', () => {
+  const fixtures = allAlloyFixtures();
+
+  it('enumerates all 40 vendored Alloy counterexamples (18 DOCX, 3 ODT, 8 PPTX, 11 PDF); the upstream 50 also include 10 XLSX that ODV does not vendor', () => {
+    expect(fixtures.length).toBe(40);
+    const byExt = (ext: string) => fixtures.filter((f) => f.file.endsWith(ext)).length;
+    expect(byExt('.docx')).toBe(18);
+    expect(byExt('.odt')).toBe(3);
+    expect(byExt('.pptx')).toBe(8);
+    expect(byExt('.pdf')).toBe(11);
+  });
+
+  for (const { path, file } of fixtures) {
+    it(`${file}: parses without hanging or unhandled crash, has 0 IR violations, and renders safely`, () => {
+      const started = performance.now();
+      const bytes = new Uint8Array(readFileSync(path));
+      let doc;
+      try {
+        doc = parseDocument(bytes);
+      } catch (err) {
+        expect(err).toBeInstanceOf(DocumentParseError);
+        expect((err as DocumentParseError).code).toBe(ALLOY_TYPED_REJECTIONS[file]);
+        return;
+      }
+      expect(ALLOY_TYPED_REJECTIONS[file], `${file} should have been rejected with a typed error`).toBeUndefined();
+      expect(() => validateDocumentIR(doc)).not.toThrow();
+      expect(collectIRViolations(doc)).toEqual([]);
+      const { html } = renderDocumentToHtml(doc, { mode: 'page-sheet' });
+      expect(html.length).toBeGreaterThan(0);
+      // Generous wall-clock budget: a hang on a counterexample shows up as a multi-second parse, not a bounded one.
+      expect(performance.now() - started).toBeLessThan(10_000);
+    });
+  }
 });

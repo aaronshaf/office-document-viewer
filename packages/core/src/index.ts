@@ -70,6 +70,19 @@ export {
   type Relationship,
   type RelationshipSet,
 } from './archive/opc.js';
+export {
+  formatOle2Clsid,
+  identifyOle2Clsid,
+  isOle2Cfb,
+  parseOle2CfbSummary,
+  readOle2Stream,
+  type Ole2CfbHeader,
+  type Ole2CfbSummary,
+  type Ole2DirectoryEntry,
+  type Ole2KnownClsidInfo,
+  type Ole2KnownClsidKind,
+  type Ole2ObjectTypeName,
+} from './archive/cfb.js';
 
 // XML
 export { NS, REL_TYPE_PREFIX } from './xml/namespaces.js';
@@ -200,6 +213,30 @@ export {
   evalDmlGuide,
 } from './formats/ooxml/dmlGuides.js';
 export {
+  blipBiLevelFilterSvg,
+  blipClrChangeFilterSvg,
+  blipDuotoneFilterSvg,
+  blipEffectsToSvgFilter,
+  blipGrayscaleFilterSvg,
+  blipLumFilterSvg,
+  glowFilterSvg,
+  innerShadowFilterSvg,
+  outerShadowFilterSvg,
+  reflectionOpacityGradient,
+  softEdgeFilterSvg,
+} from './formats/ooxml/dmlEffects.js';
+export {
+  animationTotalDurationMs,
+  buildAnimationTimeline,
+  isClickTriggeredNodeType,
+  parseOdpAnimBuildSteps,
+  parsePptxTiming,
+  staticFinalFrameVisible,
+  staticInitialFrameVisible,
+  type AnimationTimeline,
+  type SlideBuildStep,
+} from './formats/ooxml/animations.js';
+export {
   isSemanticSmartArtPtType,
   loadSmartArtPartsFromGraphicData,
   parseSmartArtDiagram,
@@ -224,10 +261,37 @@ export {
   parseOdtArchive,
 } from './formats/odf/index.js';
 export { parseOdfChart } from './formats/odf/chart.js';
+export {
+  evalOdfEquation,
+  evalOdfEquations,
+  expandOdfEnhancedPath,
+  isExplicitOdfViewBox,
+  ODF_DEFAULT_VIEWBOX,
+  odfTextAreaInsetsPt,
+  parseOdfModifiers,
+  resolveOdfPathToken,
+  resolveOdfViewBox,
+  type OdfEquationDef,
+  type OdfEquationEnv,
+  type OdfPathEnv,
+  type OdfTextInsets,
+  type OdfViewBox,
+} from './formats/odf/enhancedGeometry.js';
 export { parseOdfStarWeights } from './formats/odf/units.js';
 
 // PDF (ISO 32000-1 / 32000-2)
 export { parsePdf, type PdfParseOptions } from './formats/pdf/index.js';
+export {
+  evaluatePdfSimpleCalc,
+  isFieldLockedByMdp,
+  parseAfSimpleCalculate,
+} from './formats/pdf/interactive.js';
+export {
+  detectPdfShadowAttackRisk,
+  parsePdfDssSummary,
+  sha1Bytes,
+  verifyPdfSignatureCryptoAsync,
+} from './formats/pdf/signatures.js';
 export { saveFilledPdf, type PdfFormFieldValues } from './formats/pdf/formSave.js';
 export * from './formats/pdf/specHelpers.js';
 

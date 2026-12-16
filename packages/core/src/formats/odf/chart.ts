@@ -230,6 +230,74 @@ function parseRangeColumnIndex(rangeAddr: string | undefined): number | undefine
   return col - 1;
 }
 
+/** Symmetric error-bar magnitudes from `chart:error-indicator` (ODF 1.3 §20.43–§20.49). */
+function errorBarsForSeries(serEl: XmlElement, values: readonly number[]): number[] | undefined {
+  const indicator = childElements(serEl, CHART_NS, 'error-indicator')[0];
+  if (indicator === undefined || values.length === 0) return undefined;
+  const category = (ch(indicator, 'error-category') ?? 'constant').trim();
+  if (category === 'none' || category === '') return undefined;
+
+  let mags: number[] | undefined;
+  if (category === 'percentage') {
+    const pct = parseFinite(ch(indicator, 'error-percentage'));
+    if (pct === undefined || pct === 0) return undefined;
+    const frac = Math.abs(pct) / 100;
+    mags = values.map((v) => Math.abs(v) * frac);
+  } else if (category === 'constant' || category === 'error-margin') {
+    const upper = parseFinite(ch(indicator, 'error-upper-limit'));
+    const lower = parseFinite(ch(indicator, 'error-lower-limit'));
+    const mag = upper !== undefined ? Math.abs(upper) : lower !== undefined ? Math.abs(lower) : undefined;
+    if (mag === undefined || mag === 0) return undefined;
+    mags = values.map(() => mag);
+  } else if (category === 'standard-deviation' || category === 'variance') {
+    const n = values.length;
+    const mean = values.reduce((sum, v) => sum + v, 0) / n;
+    const variance = values.reduce((sum, v) => sum + (v - mean) ** 2, 0) / n;
+    const mag = category === 'variance' ? variance : Math.sqrt(variance);
+    if (!(mag > 0)) return undefined;
+    mags = values.map(() => mag);
+  }
+  if (mags === undefined || !mags.some((n) => n > 0)) return undefined;
+  return mags.map((n) => Number(n.toFixed(6)));
+}
+
+function formatLinearCoeff(n: number): string {
+  const rounded = Math.round(n * 1000) / 1000;
+  return String(Object.is(rounded, -0) ? 0 : rounded);
+}
+
+/** Linear `chart:regression-curve` overlay. The series name is the fitted equation. */
+function linearRegressionSeries(serEl: XmlElement, values: readonly number[]): ChartSeries | undefined {
+  const curve = childElements(serEl, CHART_NS, 'regression-curve')[0];
+  if (curve === undefined) return undefined;
+  const type = (ch(curve, 'regression-type') ?? 'linear').trim();
+  if (type !== 'linear' || values.length < 2) return undefined;
+
+  const n = values.length;
+  let sumX = 0;
+  let sumY = 0;
+  let sumXY = 0;
+  let sumX2 = 0;
+  for (let i = 0; i < n; i += 1) {
+    const y = values[i] ?? 0;
+    sumX += i;
+    sumY += y;
+    sumXY += i * y;
+    sumX2 += i * i;
+  }
+  const den = n * sumX2 - sumX * sumX;
+  if (den === 0) return undefined;
+  const slope = (n * sumXY - sumX * sumY) / den;
+  const intercept = (sumY - slope * sumX) / n;
+  if (!Number.isFinite(slope) || !Number.isFinite(intercept)) return undefined;
+  const points = values.map((_, i) => Number((intercept + slope * i).toFixed(6)));
+  const equation =
+    Math.abs(intercept) < 5e-4
+      ? `y = ${formatLinearCoeff(slope)}x`
+      : `y = ${formatLinearCoeff(slope)}x ${intercept < 0 ? '-' : '+'} ${formatLinearCoeff(Math.abs(intercept))}`;
+  return { name: equation, values: points };
+}
+
 function findChartElement(root: XmlElement): XmlElement | undefined {
   if (root.ns === CHART_NS && root.localName === 'chart') return root;
   const body = childElements(root, ODF_NS.office, 'body')[0];
@@ -309,6 +377,7 @@ export function parseOdfChart(
   const seriesEls = plotArea === undefined ? [] : childElements(plotArea, CHART_NS, 'series');
   const primarySeries: ChartSeries[] = [];
   const secondarySeries: ChartSeries[] = [];
+  const trendlines: ChartSeries[] = [];
   let secondaryChartKind: ChartKind | undefined;
   let showDataLabels = (plotStyle?.dataLabelNumber !== undefined && plotStyle.dataLabelNumber !== 'none')
     || (chartStyle?.dataLabelNumber !== undefined && chartStyle.dataLabelNumber !== 'none');
@@ -359,6 +428,10 @@ export function parseOdfChart(
       }
     }
 
+    const errorBars = errorBarsForSeries(serEl, values);
+    const trend = linearRegressionSeries(serEl, values);
+    if (trend !== undefined) trendlines.push(trend);
+
     const serObj: ChartSeries = {
       name,
       values,
@@ -366,6 +439,7 @@ export function parseOdfChart(
       ...(pointColors.some((c) => c !== undefined) ? { pointColors } : {}),
       ...(pointLabels.some((l) => l !== undefined) ? { pointLabels } : {}),
       ...(blankIndices.length > 0 ? { blankIndices } : {}),
+      ...(errorBars !== undefined ? { errorBars } : {}),
     };
 
     const serClass = ch(serEl, 'class');
@@ -377,6 +451,11 @@ export function parseOdfChart(
       primarySeries.push(serObj);
     }
   });
+
+  if (trendlines.length > 0) {
+    if (secondaryChartKind === undefined) secondaryChartKind = 'line';
+    secondarySeries.push(...trendlines);
+  }
 
   // Fallback: if no chart:series elements were present, synthesize series from local-table columns.
   if (seriesEls.length === 0 && localTable.headerRow.length > 1) {

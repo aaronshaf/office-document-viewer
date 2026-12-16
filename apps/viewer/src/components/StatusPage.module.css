@@ -533,3 +533,59 @@
     display: none;
   }
 }
+
+/* Spec Facts Conformance: stacked implemented / partial / unimplemented bar, legend and suite table. */
+.factsBlock {
+  margin: 0 0 16px;
+}
+
+.factsBar {
+  display: flex;
+  width: 100%;
+  height: 10px;
+  border-radius: 9999px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.factsBarSegment {
+  display: block;
+  height: 100%;
+}
+
+.factsLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.factsLegendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.factsSwatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.factsCount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.table th.suiteName {
+  font-size: inherit;
+  font-weight: 500;
+  color: var(--text);
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: normal;
+}

@@ -32,7 +32,8 @@ test.describe('internationalisation', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Abrir un documento de Office' }),
     ).toBeVisible();
-    await expect(page.getByRole('searchbox', { name: 'Buscar documentos de ejemplo' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Documentos de muestra' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Abrir URL', exact: true })).toBeVisible();
 
     await page.reload();
 

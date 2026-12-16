@@ -59,6 +59,13 @@ export interface AccessibilityAuditReport {
   readonly figuresWithAlt: number;
   readonly tablesWithoutHeaderRow: readonly AuditFigureRef[];
   readonly puaClean: boolean;
+  /** Declared PDF/UA profile (e.g. `PDF/UA-2`) read from XMP; only present for PDFs that claim one. */
+  readonly claimedProfile?: string;
+  /** Cross-check of the declared PDF/UA claim against what this audit actually found. */
+  readonly claimCrossCheck?: {
+    readonly status: 'consistent' | 'contradicted';
+    readonly detail: string;
+  };
   readonly wcag: {
     readonly version: '2.1';
     readonly level: 'AA';
@@ -178,6 +185,33 @@ function buildChecks(input: {
   return checks;
 }
 
+/**
+ * A declared `pdfuaid:part` claim is only plausible when the file has an authored structure tree and the
+ * automatic WCAG checks found no failures. This is a consistency check, not PDF/UA validation.
+ */
+function crossCheckPdfUaClaim(
+  claimed: string,
+  source: StructureTreeSummary['source'],
+  failedChecks: number,
+): NonNullable<AccessibilityAuditReport['claimCrossCheck']> {
+  if (source !== 'tagged-pdf') {
+    return {
+      status: 'contradicted',
+      detail: `Declares ${claimed}, but no authored tag tree was found (structure was ${source}); the claim cannot hold.`,
+    };
+  }
+  if (failedChecks > 0) {
+    return {
+      status: 'contradicted',
+      detail: `Declares ${claimed} and is tagged, but ${failedChecks} automatic check${failedChecks === 1 ? '' : 's'} failed.`,
+    };
+  }
+  return {
+    status: 'consistent',
+    detail: `Declares ${claimed}; the tag tree is present and no automatic check failed. Full conformance still needs a PDF/UA validator.`,
+  };
+}
+
 /** Builds the audit report for a document. Pass an existing `summary` to avoid rebuilding the tree. */
 export function buildAccessibilityAuditReport(
   doc: OfficeDocumentIR,
@@ -230,6 +264,12 @@ export function buildAccessibilityAuditReport(
   const manual = checks.filter((c) => c.status === 'manual').length;
   const testable = passed + failed;
 
+  const claimedProfile = doc.kind === 'pdf' ? doc.pdfProfiles?.pdfUA : undefined;
+  const claimCrossCheck =
+    claimedProfile === undefined
+      ? undefined
+      : crossCheckPdfUaClaim(claimedProfile, tree.source, failed);
+
   return {
     generatedAt: now.toISOString(),
     title,
@@ -253,6 +293,9 @@ export function buildAccessibilityAuditReport(
     figuresWithAlt: tree.figuresWithAlt,
     tablesWithoutHeaderRow,
     puaClean: tree.puaClean,
+    ...(claimedProfile !== undefined && claimCrossCheck !== undefined
+      ? { claimedProfile, claimCrossCheck }
+      : {}),
     wcag: {
       version: '2.1',
       level: 'AA',
@@ -296,9 +339,17 @@ export function formatAccessibilityAuditMarkdown(report: AccessibilityAuditRepor
   if (m.documentTitle !== undefined) lines.push(`- Title: ${mdEscape(m.documentTitle)}`);
   if (m.author !== undefined) lines.push(`- Author: ${mdEscape(m.author)}`);
   lines.push(`- Language: ${m.language ?? 'not declared'}`);
+  if (report.claimedProfile !== undefined) lines.push(`- Claimed profile: ${mdEscape(report.claimedProfile)}`);
   if (m.pageCount !== undefined) lines.push(`- Pages: ${m.pageCount}`);
   if (m.slideCount !== undefined) lines.push(`- Slides: ${m.slideCount}`);
   lines.push('');
+
+  if (report.claimedProfile !== undefined && report.claimCrossCheck !== undefined) {
+    lines.push(
+      `> **PDF/UA claim cross-check (${report.claimCrossCheck.status}):** ${mdEscape(report.claimCrossCheck.detail)}`,
+      '',
+    );
+  }
 
   lines.push('## WCAG 2.1 AA summary', '');
   lines.push(

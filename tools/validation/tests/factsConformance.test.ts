@@ -16,20 +16,11 @@ import {
 } from '../src/facts/viewerOracle.js';
 
 /**
- * Upstream office-format-facts 33b4e00 (Waves 5-6) vectors whose behaviour has no implementation in packages/*.
- * Each probe throws `UNIMPLEMENTED: <reason>` instead of faking a result. Ratchet: a listed vector must keep
- * throwing, and nothing outside this set may throw UNIMPLEMENTED. Remove an entry only when its runtime lands.
+ * Wave 19B: every Lean conformance vector now runs through real `@office-document-viewer/core` code. The former
+ * `KNOWN_UPSTREAM_GAPS_WAVE16` (ODF enhanced geometry, PDF AcroForm calc/FieldMDP/XFA) and `KNOWN_UPSTREAM_GAPS_WAVE18`
+ * (animation total duration and entrance/exit visibility) allowlists are empty. The ratchet below fails if any probe
+ * throws `UNIMPLEMENTED:` again, so a regression to a stubbed capability cannot hide behind an allowlist.
  */
-const KNOWN_UPSTREAM_GAPS_WAVE16 = new Set<string>([
-  'odf-pdf-deep/odf-geom-if-pos',
-  'odf-pdf-deep/odf-geom-if-zero-false',
-  'odf-pdf-deep/odf-viewbox-nonpositive-default',
-  'odf-pdf-deep/af-simple-sum',
-  'odf-pdf-deep/af-simple-avg-floor',
-  'odf-pdf-deep/af-simple-min-negative',
-  'odf-pdf-deep/fieldmdp-include-miss',
-  'odf-pdf-deep/xfa-dynamic-stub',
-]);
 
 describe('office-format-facts: vendored snapshot integrity', () => {
   it('matches all UPSTREAM.json SHA-256 checksums', () => {
@@ -42,7 +33,7 @@ describe('office-format-facts: vendored snapshot integrity', () => {
     const onDisk = discoverSuiteFiles();
     expect(onDisk).toEqual([...SUITE_FILES].sort());
     const suites = loadConformanceSuites();
-    expect(suites.length).toBe(49);
+    expect(suites.length).toBe(50);
   });
 });
 
@@ -52,13 +43,6 @@ describe('office-format-facts: Lean conformance suites via ODV ViewerOracle', ()
   for (const suite of suites) {
     describe(`suite: ${suite.suite}`, () => {
       for (const testCase of suite.cases) {
-        const gapId = `${suite.suite}/${testCase.id}`;
-        if (KNOWN_UPSTREAM_GAPS_WAVE16.has(gapId)) {
-          it(`${testCase.id} (known upstream gap: UNIMPLEMENTED probe)`, () => {
-            expect(() => odvViewerOracle.evaluate(suite.suite, testCase.input)).toThrow(UNIMPLEMENTED_PREFIX);
-          });
-          continue;
-        }
         it(testCase.id, () => {
           const actual = odvViewerOracle.evaluate(suite.suite, testCase.input);
           expect(deepEqual(actual, testCase.expected)).toBe(true);
@@ -67,21 +51,33 @@ describe('office-format-facts: Lean conformance suites via ODV ViewerOracle', ()
     });
   }
 
-  it('passes 565 of 573 Lean conformance vectors through real code; the 8 remaining are the listed upstream gaps', () => {
+  it('passes all 579 Lean conformance vectors through real code with 0 UNIMPLEMENTED gaps', () => {
     const report = runFactsConformance(odvViewerOracle);
-    expect(report.totalCases).toBe(573);
-    expect(report.suites.length).toBe(49);
+    expect(report.totalCases).toBe(579);
+    expect(report.suites.length).toBe(50);
     expect(report.failed).toBe(0);
-    expect(report.passed).toBe(565);
-    expect(report.unimplemented).toBe(KNOWN_UPSTREAM_GAPS_WAVE16.size);
-    expect([...report.unimplementedIds].sort()).toEqual([...KNOWN_UPSTREAM_GAPS_WAVE16].sort());
+    expect(report.passed).toBe(579);
+    expect(report.unimplemented).toBe(0);
+    expect(report.unimplementedIds).toEqual([]);
   });
 
-  it('ratchet: every known upstream gap still throws UNIMPLEMENTED (a gap that starts passing must be delisted)', () => {
-    const report = runFactsConformance(odvViewerOracle);
-    const stillGaps = new Set(report.unimplementedIds);
-    for (const gap of KNOWN_UPSTREAM_GAPS_WAVE16) {
-      expect(stillGaps.has(gap), `${gap} no longer throws UNIMPLEMENTED`).toBe(true);
+  it('wires the animations-timing click-trigger vector through the real PPTX parser (not a gap, not a hardcoded table)', () => {
+    const result = odvViewerOracle.evaluate('animations-timing', { nodeType: 'clickEffect' });
+    expect(result).toEqual({ clickTriggered: true });
+    expect(odvViewerOracle.evaluate('animations-timing', { nodeType: 'withEffect' })).toEqual({ clickTriggered: false });
+  });
+
+  it('ratchet: no Lean vector may throw UNIMPLEMENTED (a stubbed probe regresses the 579/579 count)', () => {
+    for (const suite of suites) {
+      for (const testCase of suite.cases) {
+        let message = '';
+        try {
+          odvViewerOracle.evaluate(suite.suite, testCase.input);
+        } catch (error) {
+          message = error instanceof Error ? error.message : String(error);
+        }
+        expect(message.startsWith(UNIMPLEMENTED_PREFIX), `${suite.suite}/${testCase.id} is UNIMPLEMENTED`).toBe(false);
+      }
     }
   });
 });

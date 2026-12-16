@@ -65,29 +65,29 @@ function isMobile(page: Page): boolean {
 }
 
 test.describe('landing sample library', () => {
-  test('lists the four showcase documents and does not overflow horizontally', async ({ page }) => {
+  test('lists the five format showcase documents and does not overflow horizontally', async ({ page }) => {
     await page.goto('/');
-    const library = page.getByRole('list', { name: 'Academic sample corpus' });
-    await expect(library.getByRole('button', { name: /IEEE Transactions Two-Column/ })).toBeVisible();
-    await expect(library.getByRole('button', { name: /PLOS ONE Manuscript/ })).toBeVisible();
-    await expect(library.getByRole('button', { name: /Hebrew RTL Document/ })).toBeVisible();
-    await expect(library.getByRole('button', { name: /Univ\. of Tokyo Master's Thesis \(JA\)/ })).toBeVisible();
+    const showcase = page.locator('#odv-landing-browser');
+    await expect(showcase.locator('ul > li button')).toHaveCount(5);
+    for (const fmt of ['DOCX', 'ODT', 'PDF', 'PPTX', 'ODP']) {
+      await expect(showcase.getByRole('button', { name: new RegExp(`\\b${fmt}\\b`) })).toBeVisible();
+    }
     await expectNoHorizontalPageOverflow(page);
     await expectNoSeriousAxeViolations(page, 'landing page');
 
     if (isMobile(page)) {
-      // Single-column stack: the document library sits below the file rail controls.
+      // Single-column stack: the showcase section sits below the primary Open file control.
       const openBtn = await page.getByRole('button', { name: 'Open file' }).boundingBox();
-      const samples = await page.getByRole('heading', { name: 'Open an Office document' }).boundingBox();
+      const showcaseHeading = await showcase.getByRole('heading', { level: 2 }).boundingBox();
       expect(openBtn).not.toBeNull();
-      expect(samples).not.toBeNull();
-      expect(samples!.y).toBeGreaterThan(openBtn!.y);
+      expect(showcaseHeading).not.toBeNull();
+      expect(showcaseHeading!.y).toBeGreaterThan(openBtn!.y);
     }
   });
 
   test('opening a showcase sample from the library loads it', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: /Hebrew RTL Document/ }).click();
+    await page.locator('#odv-landing-browser').getByRole('button', { name: /\bDOCX\b/ }).click();
     await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
       timeout: 45_000,
     });
@@ -582,8 +582,10 @@ test.describe('phone 390×844 landing, status and viewer', () => {
       await expect(page.locator('html')).toHaveAttribute('lang', code);
       await expect(page.locator('html')).toHaveAttribute('dir', code === 'ar' ? 'rtl' : 'ltr');
       await expect(page.getByTestId('language-selector')).toHaveValue(code);
-      // Sample names are document titles, so this check holds in every UI language.
-      await expect(page.getByRole('button', { name: /IEEE Transactions Two-Column/ })).toBeVisible();
+      // Format pills (DOCX, ODT, PDF, PPTX, ODP) are language-invariant across all UI locales.
+      const showcase = page.locator('#odv-landing-browser');
+      await expect(showcase.locator('ul > li button')).toHaveCount(5);
+      await expect(showcase.getByRole('button', { name: /\bDOCX\b/ })).toBeVisible();
       await expectNoHorizontalPageOverflow(page);
       await expectNoSeriousAxeViolations(page, `landing (${code}) at 390x844`);
     }

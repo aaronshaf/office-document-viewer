@@ -24,44 +24,43 @@
   },
   "landing": {
     "skipToDocuments": "Aller aux documents",
-    "searchLabel": "Rechercher des exemples de documents",
-    "searchPlaceholder": "Rechercher des exemples…",
-    "clearSearch": "Effacer la recherche",
     "displayGroup": "Affichage",
     "highContrast": "Contraste élevé",
     "highContrastTitle": "Contraste élevé (fonctionne en clair et en sombre)",
     "dyslexia": "Dyslexie",
     "dyslexiaTitle": "Police et espacement adaptés à la dyslexie",
     "openFile": "Ouvrir un fichier",
-    "categoriesNav": "Catégories de fichiers",
-    "categoryAll": "Tous les fichiers",
-    "categoryDocuments": "Documents",
-    "categoryPdfs": "PDF",
-    "categoryPresentations": "Présentations",
-    "chipAll": "Tous",
-    "chipSlides": "Diapositives",
-    "collectionAcademic": "Corpus académique d’exemples",
-    "collectionStress": "Vitrine de fonctions complexes",
-    "collectionFixtures": "Jeux de test rapides",
-    "collectionShortAcademic": "Corpus académique",
-    "collectionShortStress": "Vitrine",
-    "collectionShortFixtures": "Test rapide",
-    "openFromLink": "Ouvrir depuis un lien",
     "documentAddress": "Adresse du document",
     "open": "Ouvrir",
     "dropHint": "Déposez un fichier n’importe où · Local uniquement",
     "heading": "Ouvrir un document Office",
-    "lede": "Word, OpenDocument, PowerPoint, Impress et PDF, rendus localement.",
-    "filterByFormat": "Filtrer par format",
-    "library": "Bibliothèque d’exemples",
-    "shownCount": "{{shown}} documents sur {{total}} affichés",
-    "emptyTitle": "Aucun document correspondant",
-    "emptyHint": "Essayez un autre nom ou format, ou effacez les filtres.",
-    "resetFilters": "Réinitialiser les filtres",
-    "columnName": "Nom",
-    "columnType": "Type",
-    "privacyFooter": "100 % côté client, aucun envoi",
-    "parityStatus": "État de parité"
+    "parityStatus": "État de parité",
+    "tagline": "Sans serveur, dans votre navigateur et pensé d’abord pour l’accessibilité. Vos documents ne quittent jamais cet appareil.",
+    "openUrl": "Ouvrir une URL",
+    "showcaseHeading": "Documents de démonstration",
+    "localFooter": "100 % local",
+    "showcase": {
+      "docx": {
+        "title": "Monographie de démonstration",
+        "desc": "Démo de 20 pages · graphiques, maths OMML, notes de bas de page, colonnes, modifications suivies"
+      },
+      "odt": {
+        "title": "Édition OpenDocument",
+        "desc": "Texte OpenDocument de 20 pages · la même monographie en ODF natif"
+      },
+      "pdf": {
+        "title": "Édition PDF balisé",
+        "desc": "PDF balisé de 20 pages · ordre de lecture, titres, texte alternatif, texte sélectionnable"
+      },
+      "pptx": {
+        "title": "Présentation",
+        "desc": "Présentation de 12 diapositives · graphiques, diagrammes, tableaux, notes du présentateur"
+      },
+      "odp": {
+        "title": "Présentation OpenDocument",
+        "desc": "Présentation OpenDocument de 12 diapositives · la même présentation en ODP natif"
+      }
+    }
   },
   "password": {
     "title": "Mot de passe requis",
@@ -506,6 +505,11 @@
     "splitPane": {
       "label": "Volet de structure du document",
       "resize": "Redimensionner le volet de structure"
+    },
+    "xfa": {
+      "title": "Formulaire XFA dynamique",
+      "body": "Ce PDF utilise des scripts de formulaire XFA dynamique, que les navigateurs ne peuvent pas exécuter. Seules ses pages statiques de remplacement sont affichées.",
+      "dismiss": "Fermer l’avis"
     }
   },
   "inspector": {
@@ -634,7 +638,16 @@
       "unverified": "Non vérifiée",
       "unsupported": "Non prise en charge",
       "notChecked": "Non contrôlée"
-    }
+    },
+    "pdfProfiles": "Profils déclarés",
+    "pdfProfilesTitle": "Déclaré dans les métadonnées XMP du fichier ; non validé ici",
+    "docTimeStamp": "Horodatage du document",
+    "fieldMdpAll": "Verrouille tous les champs du formulaire",
+    "fieldMdpInclude": "Verrouille les champs : {{fields}}",
+    "fieldMdpExclude": "Verrouille tous les champs sauf : {{fields}}",
+    "vriMatched": "VRI correspondant",
+    "shadowAttackRisk": "Attaque shadow possible",
+    "shadowAttackRiskTitle": "Des objets de page ou d’annotation ont été modifiés par une mise à jour postérieure à cette signature."
   },
   "status": {
     "title": "État",
@@ -697,7 +710,11 @@
       "readingOrder": "Ordre de lecture (τ de Kendall) : concordance entre l’ordre de lecture déduit et l’ordre du document source (−1,000 à 1,000).",
       "headings": "F1 des titres : moyenne harmonique de la précision et du rappel des titres déduits par rapport aux titres DOCX/ODT source.",
       "tables": "F1 GriTS des tableaux : similarité de topologie de grille des tableaux reconstruits par rapport aux tableaux source.",
-      "footnotes": "F1 des notes de bas de page : moyenne harmonique de la précision et du rappel des notes déduites par rapport aux notes source."
+      "footnotes": "F1 des notes de bas de page : moyenne harmonique de la précision et du rappel des notes déduites par rapport aux notes source.",
+      "factsImplemented": "Faits que la visionneuse implémente entièrement et vérifie par rapport à la spécification.",
+      "factsPartial": "Faits traités uniquement pour les cas courants ; une partie du comportement de la spécification manque encore.",
+      "factsUnimplemented": "Faits relevés dans la spécification que la visionneuse ne prend pas encore en charge.",
+      "factsSuites": "Groupes nommés de vecteurs de conformité ; chaque ligne indique combien réussissent."
     },
     "pdfjsParity": {
       "title": "Parité visuelle PDF.js (32 fixtures Apache-2.0)",
@@ -726,6 +743,18 @@
       "skipped": "Non compilé (îlot optionnel)",
       "brotliTip": "Taille de transfert compressée en Brotli (qualité 11) comparée au budget Brotli de la CI.",
       "rawTip": "Taille binaire WebAssembly non compressée comparée au budget brut de la CI."
+    },
+    "specFacts": {
+      "title": "Conformité aux faits de spécification",
+      "lede": "{{passed}} vecteurs de conformité sur {{total}} réussissent, chaque règle vérifiée par machine étant classée selon son état d’implémentation.",
+      "barLabel": "{{implemented}} implémentés, {{partial}} partiels, {{unimplemented}} non implémentés",
+      "implemented": "Implémenté",
+      "partial": "Partiel",
+      "unimplemented": "Non implémenté",
+      "caption": "Vecteurs de conformité par suite",
+      "colSuite": "Suite",
+      "colPassed": "Réussis",
+      "colTotal": "Total"
     }
   },
   "compare": {

@@ -12,9 +12,14 @@ import { prstDashToArray, resolveLineWidthEmu } from '../ooxml/connectorsLines.j
 import { emuToPt } from '../ooxml/units.js';
 import {
   applyAlphaModFix,
-  dmlBuiltinGuides,
-  evalDmlGuide,
+  buildCustGeomGuideEnv,
+  buildPrstGeomGuideEnv,
+  evalCustGeomGuideFormula,
+  evalInscribedTextRect,
 } from '../ooxml/dmlGuides.js';
+import { effectLstToShadowCss } from '../ooxml/dmlEffects.js';
+
+export { buildCustGeomGuideEnv, evalCustGeomGuideFormula };
 import {
   dmlResolvedToCss,
   firstDmlColorEl,
@@ -337,39 +342,6 @@ export function presetGeomToPath(prst: string, widthPt: number, heightPt: number
   }
 }
 
-function resolveGuideOperand(token: string, env: Readonly<Record<string, number>>): number {
-  const n = Number(token);
-  if (Number.isFinite(n)) return Math.trunc(n);
-  const v = env[token];
-  return v === undefined ? 0 : Math.trunc(v);
-}
-
-/** Evaluates one `a:gd/@fmla` guide equation over a built-in + custom guide environment. */
-export function evalCustGeomGuideFormula(fmla: string, env: Readonly<Record<string, number>>): number {
-  const parts = fmla.trim().split(/\s+/).filter((p) => p !== '');
-  if (parts.length < 4) return 0;
-  const op = parts[0]!;
-  return evalDmlGuide(op, {
-    x: resolveGuideOperand(parts[1]!, env),
-    y: resolveGuideOperand(parts[2]!, env),
-    z: resolveGuideOperand(parts[3]!, env),
-  }, env);
-}
-
-/** Builds the guide table for `a:custGeom/a:gdLst` on top of `dmlBuiltinGuides(w,h)`. */
-export function buildCustGeomGuideEnv(custGeom: XmlElement, widthEmu: number, heightEmu: number): Record<string, number> {
-  const env: Record<string, number> = { ...dmlBuiltinGuides(widthEmu, heightEmu) };
-  const gdLst = childElements(custGeom, NS.a, 'gdLst')[0];
-  if (gdLst === undefined) return env;
-  for (const gd of childElements(gdLst, NS.a, 'gd')) {
-    const name = getAttr(gd, null, 'name');
-    if (name === undefined || name === '') continue;
-    const fmla = getAttr(gd, null, 'fmla') ?? '';
-    env[name] = evalCustGeomGuideFormula(fmla, env);
-  }
-  return env;
-}
-
 /** Reads multiplicative `a:alphaModFix/@amt` on an `a:blip`, returning CSS opacity in `[0,1]`. */
 export function blipAlphaModFixOpacity(blip: XmlElement | undefined, baseAlpha100k = 100_000): number | undefined {
   if (blip === undefined) return undefined;
@@ -524,46 +496,9 @@ export function custGeomToPath(
   };
 }
 
-function shadowPx(emu: number): number {
-  return Number((emuToPt(emu) * (96 / 72)).toFixed(2));
-}
-
 /** `a:effectLst` → safe CSS `drop-shadow(...)`. */
 export function parseEffectLst(spPr: XmlElement | undefined, theme: Theme | undefined, colorMap?: ColorMap): string | undefined {
-  const effects = spPr === undefined ? undefined : childElements(spPr, NS.a, 'effectLst')[0];
-  if (effects === undefined) return undefined;
-  const parts: string[] = [];
-  const addShadow = (
-    el: XmlElement,
-    inner: boolean,
-    distAttr = 'dist',
-    blurAttr: 'blurRad' | 'rad' = 'blurRad',
-  ): void => {
-    const dist = Number(getAttr(el, null, distAttr));
-    const blur = Number(getAttr(el, null, blurAttr));
-    const dir = Number(getAttr(el, null, 'dir'));
-    const color = parseColorChild(el, theme, colorMap);
-    if (color === undefined) return;
-    const d = Number.isFinite(dist) ? shadowPx(dist) : 0;
-    const b = Number.isFinite(blur) ? shadowPx(blur) : 0;
-    const ang = Number.isFinite(dir) ? (dir / 60_000) * (Math.PI / 180) : 0;
-    const ox = Number((d * Math.cos(ang)).toFixed(2));
-    const oy = Number((d * Math.sin(ang)).toFixed(2));
-    const prefix = inner ? 'inset ' : '';
-    parts.push(`drop-shadow(${prefix}${ox}px ${oy}px ${b}px ${color})`);
-  };
-  const outer = childElements(effects, NS.a, 'outerShdw')[0];
-  if (outer !== undefined) addShadow(outer, false);
-  const inner = childElements(effects, NS.a, 'innerShdw')[0];
-  if (inner !== undefined) addShadow(inner, true);
-  const glow = childElements(effects, NS.a, 'glow')[0];
-  if (glow !== undefined) addShadow(glow, false, 'dist', 'rad');
-  const soft = childElements(effects, NS.a, 'softEdge')[0];
-  if (soft !== undefined) {
-    const rad = Number(getAttr(soft, null, 'rad'));
-    if (Number.isFinite(rad) && rad > 0) parts.push(`drop-shadow(0 0 ${shadowPx(rad)}px rgba(0,0,0,0.25))`);
-  }
-  return parts.length === 0 ? undefined : parts.join(' ');
+  return effectLstToShadowCss(spPr, theme, (holder) => parseColorChild(holder, theme, colorMap));
 }
 
 export function parseShapeAppearance(
@@ -589,6 +524,13 @@ export function parseShapeAppearance(
   const cy = Number(getAttr(ext, null, 'cy'));
   const w = Number.isFinite(cx) && cx > 0 ? emuToPt(cx) : 1;
   const h = Number.isFinite(cy) && cy > 0 ? emuToPt(cy) : 1;
+  const guideWEmu = Math.trunc(w * 12_700);
+  const guideHEmu = Math.trunc(h * 12_700);
+  if (prstGeom !== undefined) {
+    const prstEnv = buildPrstGeomGuideEnv(prstGeom, guideWEmu, guideHEmu);
+    const rect = childElements(prstGeom, NS.a, 'rect')[0];
+    evalInscribedTextRect(rect, prstEnv);
+  }
   const custom = custGeomToPath(custGeom, w, h);
   const svgPath = custom?.svgPath ?? (prst !== undefined ? presetGeomToPath(prst, w, h, prstGeom) : undefined);
   const shadowCss = parseEffectLst(spPr, theme, colorMap);

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T03:39:37.992Z",
+  "generatedAt": "2026-12-16T05:37:09.565Z",
   "dpi": 110,
   "maxPagesMeasuredPerDoc": 2,
   "referenceTools": {
@@ -13,18 +13,275 @@
     "pageMismatches": 3,
     "meanAbsPageDelta": 0.34,
     "maxAbsPageDelta": 9,
-    "meanSsim": 0.8699,
+    "meanSsim": 0.8702,
     "minSsim": 0.4702
   },
   "facts": {
-    "upstreamCommit": "33b4e0087cacc38490e0c5cd28740e63ab64c3a6",
-    "suitesTotal": 49,
-    "vectorsPassed": 565,
-    "vectorsTotal": 573,
-    "factSetsTotal": 114,
-    "factsMapped": 1566,
-    "factsTotal": 1566,
-    "unmappedFacts": 0
+    "upstreamCommit": "26d57b7b7150b76cc4b4be7a1c4c49448a1a4ccf",
+    "suitesTotal": 50,
+    "vectorsPassed": 579,
+    "vectorsTotal": 579,
+    "factSetsTotal": 117,
+    "factsMapped": 1603,
+    "factsTotal": 1603,
+    "unmappedFacts": 0,
+    "byStatus": {
+      "implemented": 1210,
+      "partial": 356,
+      "unimplemented": 37
+    },
+    "suites": [
+      {
+        "name": "animations-timing",
+        "passed": 6,
+        "total": 6
+      },
+      {
+        "name": "charts",
+        "passed": 26,
+        "total": 26
+      },
+      {
+        "name": "columns-bidi-sdt",
+        "passed": 12,
+        "total": 12
+      },
+      {
+        "name": "connectors-lines",
+        "passed": 10,
+        "total": 10
+      },
+      {
+        "name": "decorations-borders",
+        "passed": 12,
+        "total": 12
+      },
+      {
+        "name": "dml-guides-effects",
+        "passed": 12,
+        "total": 12
+      },
+      {
+        "name": "drawing-transforms",
+        "passed": 11,
+        "total": 11
+      },
+      {
+        "name": "drawings",
+        "passed": 13,
+        "total": 13
+      },
+      {
+        "name": "fields",
+        "passed": 10,
+        "total": 10
+      },
+      {
+        "name": "fonts-scripts",
+        "passed": 22,
+        "total": 22
+      },
+      {
+        "name": "form-controls",
+        "passed": 10,
+        "total": 10
+      },
+      {
+        "name": "links-notes",
+        "passed": 12,
+        "total": 12
+      },
+      {
+        "name": "markup-compat",
+        "passed": 14,
+        "total": 14
+      },
+      {
+        "name": "math-equations",
+        "passed": 11,
+        "total": 11
+      },
+      {
+        "name": "numbering",
+        "passed": 10,
+        "total": 10
+      },
+      {
+        "name": "odf-pdf-deep",
+        "passed": 14,
+        "total": 14
+      },
+      {
+        "name": "opc",
+        "passed": 12,
+        "total": 12
+      },
+      {
+        "name": "page-layout",
+        "passed": 23,
+        "total": 23
+      },
+      {
+        "name": "paragraph-layout",
+        "passed": 24,
+        "total": 24
+      },
+      {
+        "name": "pdf-archival-and-forms",
+        "passed": 18,
+        "total": 18
+      },
+      {
+        "name": "pdf-color-producers",
+        "passed": 7,
+        "total": 7
+      },
+      {
+        "name": "pdf-crypto-filters",
+        "passed": 7,
+        "total": 7
+      },
+      {
+        "name": "pdf-doc-formatting",
+        "passed": 12,
+        "total": 12
+      },
+      {
+        "name": "pdf-fonts-security",
+        "passed": 17,
+        "total": 17
+      },
+      {
+        "name": "pdf-graphics-ctm",
+        "passed": 7,
+        "total": 7
+      },
+      {
+        "name": "pdf-image-and-functions",
+        "passed": 9,
+        "total": 9
+      },
+      {
+        "name": "pdf-interactive-structure",
+        "passed": 7,
+        "total": 7
+      },
+      {
+        "name": "pdf-pages-boxes",
+        "passed": 7,
+        "total": 7
+      },
+      {
+        "name": "pdf-paths-extgstate",
+        "passed": 11,
+        "total": 11
+      },
+      {
+        "name": "pdf-patterns-ocg-sig",
+        "passed": 7,
+        "total": 7
+      },
+      {
+        "name": "pdf-shading-composition",
+        "passed": 7,
+        "total": 7
+      },
+      {
+        "name": "pdf-syntax-xref",
+        "passed": 7,
+        "total": 7
+      },
+      {
+        "name": "pdf-viewer-edge-cases",
+        "passed": 9,
+        "total": 9
+      },
+      {
+        "name": "presentation-comments-shows",
+        "passed": 10,
+        "total": 10
+      },
+      {
+        "name": "presentation-masters-anim",
+        "passed": 7,
+        "total": 7
+      },
+      {
+        "name": "presentation-slides",
+        "passed": 11,
+        "total": 11
+      },
+      {
+        "name": "presentation-text-layout",
+        "passed": 10,
+        "total": 10
+      },
+      {
+        "name": "presentation-transitions",
+        "passed": 10,
+        "total": 10
+      },
+      {
+        "name": "presentation-visuals-media",
+        "passed": 7,
+        "total": 7
+      },
+      {
+        "name": "revisions-comments",
+        "passed": 10,
+        "total": 10
+      },
+      {
+        "name": "security-packaging",
+        "passed": 16,
+        "total": 16
+      },
+      {
+        "name": "settings-metadata",
+        "passed": 12,
+        "total": 12
+      },
+      {
+        "name": "style-resolution",
+        "passed": 11,
+        "total": 11
+      },
+      {
+        "name": "tables-advanced",
+        "passed": 12,
+        "total": 12
+      },
+      {
+        "name": "tables",
+        "passed": 10,
+        "total": 10
+      },
+      {
+        "name": "tabs-breaks",
+        "passed": 12,
+        "total": 12
+      },
+      {
+        "name": "theme-colors",
+        "passed": 15,
+        "total": 15
+      },
+      {
+        "name": "units",
+        "passed": 12,
+        "total": 12
+      },
+      {
+        "name": "vml-metafiles",
+        "passed": 10,
+        "total": 10
+      },
+      {
+        "name": "wml-modern",
+        "passed": 8,
+        "total": 8
+      }
+    ]
   },
   "byFormat": {
     "PDF": {
@@ -54,8 +311,8 @@
     "ODP": {
       "count": 4,
       "pageMatches": 4,
-      "meanSsim": 0.9381,
-      "minSsim": 0.9127
+      "meanSsim": 0.9408,
+      "minSsim": 0.9132
     }
   },
   "documents": [
@@ -253,10 +510,10 @@
       "refPages": 8,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.9194,
+      "meanSsim": 0.9262,
       "pageSsim": [
-        0.9127,
-        0.9262
+        0.9167,
+        0.9356
       ],
       "words": 0
     },

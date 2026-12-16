@@ -137,9 +137,12 @@
       "id": "pdf.text.undefinedFontOp",
       "kind": "behavior",
       "subject": ["Tj", "TJ", "Tf"],
-      "value": "a text-showing operator used while no font is set, or with a font that failed to load, is an error in the content; viewers either skip the glyphs and keep advancing the position, or draw with a default face",
-      "needs": "confirm whether each target viewer still advances the text position when it skips the glyphs",
-      "provenance": [{ "spec": "ISO-32000-1", "ref": "§9.4.3 Text-Showing Operators" }],
+      "value": "a text-showing operator used while no font is set, or with a font that failed to load, is an error in the content; Poppler 24.02 skips the glyphs and does not advance the text position, so the next showing operator keeps the pre-error origin. Viewers that substitute a default face still advance by that face's widths",
+      "note": "Poppler 24.02 pdftotext -bbox: (A) Tj /Missing 24 Tf (WWWWWWWW) Tj /F1 24 Tf (B) Tj extracted as AB with Helvetica A+B width and no gap for the skipped WWWWWWWW",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.4.3 Text-Showing Operators" },
+        { "spec": "observation", "ref": "Poppler 24.02 pdftotext -bbox on missing Tf and unset-font Tj" }
+      ],
       "confidence": "inferred"
     },
     {

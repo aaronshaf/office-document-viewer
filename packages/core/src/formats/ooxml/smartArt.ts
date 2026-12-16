@@ -75,9 +75,166 @@ function dspHasContent(root: XmlElement): boolean {
   return false;
 }
 
-type LayoutBox = { x: number; y: number; w: number; h: number; label: string };
+type LayoutBox = { x: number; y: number; w: number; h: number; label: string; fill?: string; stroke?: string };
 
-function layoutHierarchy(root: XmlElement, widthPt: number, heightPt: number): { boxes: LayoutBox[]; altList: string[] } {
+const DEFAULT_SCHEME_FILL: Readonly<Record<string, string>> = {
+  dk1: '#000000',
+  lt1: '#ffffff',
+  accent1: '#4472c4',
+  accent2: '#ed7d31',
+  accent3: '#a5a5a5',
+  accent4: '#ffc000',
+  accent5: '#5b9bd5',
+  accent6: '#70ad47',
+};
+
+export type SmartArtColorMethod = 'cycle' | 'repeat' | 'span';
+
+export interface SmartArtStyleColors {
+  readonly meth: SmartArtColorMethod;
+  readonly fills: readonly string[];
+  readonly strokes: readonly string[];
+}
+
+function colorFromDgmClr(clr: XmlElement | undefined): string | undefined {
+  if (clr === undefined) return undefined;
+  for (const c of childElements(clr, NS.a)) {
+    if (c.localName === 'srgbClr') {
+      const v = getAttr(c, null, 'val');
+      if (v !== undefined && /^[0-9a-fA-F]{6}$/.test(v)) return `#${v.toLowerCase()}`;
+    }
+    if (c.localName === 'schemeClr') {
+      const v = getAttr(c, null, 'val');
+      if (v !== undefined) return DEFAULT_SCHEME_FILL[v] ?? '#4472c4';
+    }
+  }
+  return undefined;
+}
+
+function colorsFromClrLst(lst: XmlElement | undefined): string[] {
+  if (lst === undefined) return [];
+  const out: string[] = [];
+  for (const child of childElements(lst, NS.dgm, 'clr')) {
+    const hex = colorFromDgmClr(child);
+    if (hex !== undefined) out.push(hex);
+  }
+  return out;
+}
+
+/** Parses `dgm:colorsDef/dgm:styleLbl` fill and line palettes. */
+export function parseSmartArtColorsDef(colorsRoot: XmlElement | undefined): Map<string, SmartArtStyleColors> {
+  const out = new Map<string, SmartArtStyleColors>();
+  if (colorsRoot === undefined) return out;
+  for (const lbl of childElements(colorsRoot, NS.dgm, 'styleLbl')) {
+    const name = getAttr(lbl, null, 'name');
+    if (name === undefined) continue;
+    const fillLst = childElements(lbl, NS.dgm, 'fillClrLst')[0];
+    const linLst = childElements(lbl, NS.dgm, 'linClrLst')[0];
+    const methRaw = (getAttr(fillLst ?? linLst, null, 'meth') ?? 'cycle').toLowerCase();
+    const meth: SmartArtColorMethod = methRaw === 'repeat' ? 'repeat' : methRaw === 'span' ? 'span' : 'cycle';
+    out.set(name, {
+      meth,
+      fills: colorsFromClrLst(fillLst),
+      strokes: colorsFromClrLst(linLst),
+    });
+  }
+  return out;
+}
+
+/** Picks a fill/stroke color for peer index `idx` among `cnt` styled nodes. */
+export function pickSmartArtCycleColor(
+  palette: readonly string[],
+  idx: number,
+  meth: SmartArtColorMethod,
+  peerCnt: number,
+): string | undefined {
+  if (palette.length === 0) return undefined;
+  if (meth === 'repeat') return palette[Math.min(idx, palette.length - 1)];
+  if (meth === 'span' && peerCnt > 1) {
+    const t = idx / (peerCnt - 1);
+    return palette[Math.min(Math.round(t * (palette.length - 1)), palette.length - 1)];
+  }
+  return palette[idx % palette.length];
+}
+
+function presStyleLbl(pt: XmlElement): string | undefined {
+  const prSet = childElements(pt, NS.dgm, 'prSet')[0];
+  return getAttr(prSet, null, 'presStyleLbl');
+}
+
+function presStyleIdx(pt: XmlElement): { idx: number; cnt: number } {
+  const prSet = childElements(pt, NS.dgm, 'prSet')[0];
+  const idx = Number(getAttr(prSet, null, 'presStyleIdx'));
+  const cnt = Number(getAttr(prSet, null, 'presStyleCnt'));
+  return {
+    idx: Number.isFinite(idx) ? idx : 0,
+    cnt: Number.isFinite(cnt) && cnt > 0 ? cnt : 1,
+  };
+}
+
+function applySiblingTransOrder(children: Map<string, Array<{ ord: number; destOrd: number; id: string }>>, cxnLst: XmlElement | undefined): void {
+  if (cxnLst === undefined) return;
+  const after = new Map<string, string>();
+  for (const cxn of childElements(cxnLst, NS.dgm, 'cxn')) {
+    if ((getAttr(cxn, null, 'type') ?? '') !== 'sibTrans') continue;
+    const src = getAttr(cxn, null, 'srcId');
+    const dest = getAttr(cxn, null, 'destId');
+    if (src !== undefined && dest !== undefined) after.set(dest, src);
+  }
+  for (const [, list] of children) {
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (let i = 0; i < list.length; i++) {
+        const id = list[i]!.id;
+        const needAfter = after.get(id);
+        if (needAfter === undefined) continue;
+        const afterIdx = list.findIndex((e) => e.id === needAfter);
+        if (afterIdx >= 0 && afterIdx > i - 1) {
+          const [item] = list.splice(i, 1);
+          if (item !== undefined) {
+            list.splice(afterIdx + 1, 0, item);
+            changed = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+}
+
+function buildChildIndex(cxnLst: XmlElement | undefined): Map<string, Array<{ ord: number; destOrd: number; id: string }>> {
+  const children = new Map<string, Array<{ ord: number; destOrd: number; id: string }>>();
+  if (cxnLst === undefined) return children;
+  for (const cxn of childElements(cxnLst, NS.dgm, 'cxn')) {
+    const type = getAttr(cxn, null, 'type') ?? 'parOf';
+    if (type !== 'parOf' && type !== 'presParOf') continue;
+    const src = getAttr(cxn, null, 'srcId');
+    const dest = getAttr(cxn, null, 'destId');
+    if (src === undefined || dest === undefined) continue;
+    const ord = Number(getAttr(cxn, null, 'srcOrd'));
+    const destOrd = Number(getAttr(cxn, null, 'destOrd'));
+    const list = children.get(src) ?? [];
+    list.push({
+      ord: Number.isFinite(ord) ? ord : 0,
+      destOrd: Number.isFinite(destOrd) ? destOrd : 0,
+      id: dest,
+    });
+    children.set(src, list);
+  }
+  for (const list of children.values()) {
+    list.sort((a, b) => a.ord - b.ord || a.destOrd - b.destOrd);
+  }
+  applySiblingTransOrder(children, cxnLst);
+  return children;
+}
+
+function layoutHierarchy(
+  root: XmlElement,
+  widthPt: number,
+  heightPt: number,
+  colorStyles?: Map<string, SmartArtStyleColors>,
+): { boxes: LayoutBox[]; altList: string[] } {
   const ptLst = findDescendant(root, NS.dgm, 'ptLst');
   const cxnLst = findDescendant(root, NS.dgm, 'cxnLst');
   const pts = ptLst === undefined ? [] : childElements(ptLst, NS.dgm, 'pt');
@@ -87,21 +244,7 @@ function layoutHierarchy(root: XmlElement, widthPt: number, heightPt: number): {
     if (id !== undefined) byId.set(id, pt);
   }
 
-  const children = new Map<string, Array<{ ord: number; id: string }>>();
-  if (cxnLst !== undefined) {
-    for (const cxn of childElements(cxnLst, NS.dgm, 'cxn')) {
-      const type = getAttr(cxn, null, 'type') ?? 'parOf';
-      if (type !== 'parOf') continue;
-      const src = getAttr(cxn, null, 'srcId');
-      const dest = getAttr(cxn, null, 'destId');
-      if (src === undefined || dest === undefined) continue;
-      const ord = Number(getAttr(cxn, null, 'srcOrd'));
-      const list = children.get(src) ?? [];
-      list.push({ ord: Number.isFinite(ord) ? ord : 0, id: dest });
-      children.set(src, list);
-    }
-  }
-  for (const list of children.values()) list.sort((a, b) => a.ord - b.ord);
+  const children = buildChildIndex(cxnLst);
 
   let rootId: string | undefined;
   for (const pt of pts) {
@@ -128,12 +271,19 @@ function layoutHierarchy(root: XmlElement, widthPt: number, heightPt: number): {
       const label = textFromPt(pt);
       if (label !== '') {
         altList.push(label);
+        const lbl = presStyleLbl(pt) ?? 'node0';
+        const { idx, cnt } = presStyleIdx(pt);
+        const style = colorStyles?.get(lbl);
+        const fill = style === undefined ? undefined : pickSmartArtCycleColor(style.fills, idx, style.meth, cnt);
+        const stroke = style === undefined ? undefined : pickSmartArtCycleColor(style.strokes, idx, style.meth, cnt);
         boxes.push({
           x: pad + depth * 24,
           y: pad + row * (boxH + 6),
           w: Math.max(40, boxW - depth * 24),
           h: boxH,
           label,
+          ...(fill !== undefined ? { fill } : {}),
+          ...(stroke !== undefined ? { stroke } : {}),
         });
         row += 1;
       }
@@ -163,7 +313,13 @@ function layoutHierarchy(root: XmlElement, widthPt: number, heightPt: number): {
   return { boxes, altList };
 }
 
-function layoutFromDsp(root: XmlElement, widthPt: number, heightPt: number, dataRoot: XmlElement | undefined): {
+function layoutFromDsp(
+  root: XmlElement,
+  widthPt: number,
+  heightPt: number,
+  dataRoot: XmlElement | undefined,
+  colorStyles?: Map<string, SmartArtStyleColors>,
+): {
   boxes: LayoutBox[];
   altList: string[];
 } {
@@ -210,10 +366,23 @@ function layoutFromDsp(root: XmlElement, widthPt: number, heightPt: number, data
     const y = Number.isFinite(yEmu) ? emuToPt(yEmu) : 0;
     const w = Number.isFinite(cx) && cx > 0 ? emuToPt(cx) : Math.min(120, widthPt * 0.35);
     const h = Number.isFinite(cy) && cy > 0 ? emuToPt(cy) : 28;
-    boxes.push({ x, y, w, h, label });
+    let fill: string | undefined;
+    let stroke: string | undefined;
+    if (dataRoot !== undefined && modelId !== undefined) {
+      const ptLst = findDescendant(dataRoot, NS.dgm, 'ptLst');
+      const dmPt = ptLst === undefined ? undefined : childElements(ptLst, NS.dgm, 'pt').find((p) => getAttr(p, null, 'modelId') === modelId);
+      if (dmPt !== undefined) {
+        const lbl = presStyleLbl(dmPt) ?? 'node0';
+        const { idx, cnt } = presStyleIdx(dmPt);
+        const style = colorStyles?.get(lbl);
+        fill = style === undefined ? undefined : pickSmartArtCycleColor(style.fills, idx, style.meth, cnt);
+        stroke = style === undefined ? undefined : pickSmartArtCycleColor(style.strokes, idx, style.meth, cnt);
+      }
+    }
+    boxes.push({ x, y, w, h, label, ...(fill !== undefined ? { fill } : {}), ...(stroke !== undefined ? { stroke } : {}) });
   }
 
-  if (boxes.length === 0 && dataRoot !== undefined) return layoutHierarchy(dataRoot, widthPt, heightPt);
+  if (boxes.length === 0 && dataRoot !== undefined) return layoutHierarchy(dataRoot, widthPt, heightPt, colorStyles);
   return { boxes, altList };
 }
 
@@ -233,8 +402,10 @@ function renderSvg(boxes: LayoutBox[], widthPt: number, heightPt: number): strin
     `<rect width="100%" height="100%" fill="#f8f9fa" stroke="#dee2e6"/>`,
   ];
   for (const b of boxes) {
+    const fill = b.fill ?? '#ffffff';
+    const stroke = b.stroke ?? '#4472c4';
     lines.push(
-      `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="3" fill="#ffffff" stroke="#4472c4" stroke-width="1"/>`,
+      `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="1"/>`,
     );
     const tx = b.x + 6;
     const ty = b.y + b.h / 2;
@@ -261,6 +432,7 @@ function parseRoot(xml: string, path: string): XmlElement | undefined {
 export function parseSmartArtDiagram(parts: {
   drawingXml?: string;
   dataXml?: string;
+  colorsXml?: string;
   widthPt: number;
   heightPt: number;
 }): SmartArtDiagramResult | undefined {
@@ -270,15 +442,18 @@ export function parseSmartArtDiagram(parts: {
     parts.dataXml === undefined ? undefined : parseRoot(parts.dataXml, 'diagrams/data.xml');
   const drawingRoot =
     parts.drawingXml === undefined ? undefined : parseRoot(parts.drawingXml, 'diagrams/drawing.xml');
+  const colorsRoot =
+    parts.colorsXml === undefined ? undefined : parseRoot(parts.colorsXml, 'diagrams/colors.xml');
+  const colorStyles = colorsRoot === undefined ? undefined : parseSmartArtColorsDef(colorsRoot);
 
   const useDsp = drawingRoot !== undefined && dspHasContent(drawingRoot);
   if (useDsp) {
-    const { boxes, altList } = layoutFromDsp(drawingRoot, widthPt, heightPt, dataRoot);
+    const { boxes, altList } = layoutFromDsp(drawingRoot, widthPt, heightPt, dataRoot, colorStyles);
     if (boxes.length === 0 && dataRoot === undefined) return undefined;
     return { source: 'dsp', svg: renderSvg(boxes, widthPt, heightPt), altList };
   }
   if (dataRoot === undefined) return undefined;
-  const { boxes, altList } = layoutHierarchy(dataRoot, widthPt, heightPt);
+  const { boxes, altList } = layoutHierarchy(dataRoot, widthPt, heightPt, colorStyles);
   return { source: 'dataModel', svg: renderSvg(boxes, widthPt, heightPt), altList };
 }
 
@@ -308,7 +483,7 @@ export interface SmartArtRelLoader {
 export function loadSmartArtPartsFromGraphicData(
   graphicData: XmlElement,
   loader: SmartArtRelLoader,
-): { dataXml?: string; drawingXml?: string } {
+): { dataXml?: string; drawingXml?: string; colorsXml?: string } {
   const relIds = findDescendant(graphicData, NS.dgm, 'relIds');
   const dmRid = getAttr(relIds, NS.r, 'dm');
   if (dmRid === undefined) return {};
@@ -317,13 +492,21 @@ export function loadSmartArtPartsFromGraphicData(
   const dataXml = tryGetPartText(loader.archive, dmRel.partPath);
   if (dataXml === undefined) return {};
   let drawingXml: string | undefined;
+  let colorsXml: string | undefined;
+  const csRid = getAttr(relIds, NS.r, 'cs');
+  if (csRid !== undefined) {
+    const csRel = loader.rels.byId.get(csRid);
+    if (csRel?.partPath !== undefined && csRel.targetMode !== 'External') {
+      colorsXml = tryGetPartText(loader.archive, csRel.partPath);
+    }
+  }
   const dataRoot = parseRoot(dataXml, dmRel.partPath);
   if (dataRoot !== undefined) {
     const drawPath = drawingRelFromDataModel(dataRoot, loader.rels, dmRel.partPath);
     if (drawPath !== undefined) drawingXml = tryGetPartText(loader.archive, drawPath);
   }
-  if (drawingXml !== undefined) return { dataXml, drawingXml };
-  return { dataXml };
+  if (drawingXml !== undefined) return { dataXml, drawingXml, ...(colorsXml !== undefined ? { colorsXml } : {}) };
+  return { dataXml, ...(colorsXml !== undefined ? { colorsXml } : {}) };
 }
 
 function shortHash(text: string): string {

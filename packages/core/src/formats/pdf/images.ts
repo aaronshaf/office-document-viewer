@@ -4,12 +4,12 @@
  */
 import { getLoadedWasmJpx, loadWasmJpxSync } from '@office-document-viewer/wasm-jpx';
 import { getLoadedWasmMedia, loadWasmMediaSync } from '@office-document-viewer/wasm-media';
-import { zlibSync } from 'fflate';
+import { unzlibSync, zlibSync } from 'fflate';
 import { packCcittPdfAsset, packJbig2PdfAsset, type PackedCcittParams } from '../media/wasmMedia.js';
 import { GRAY, RGB, resolveColorSpace, type ColorSpace } from './colors.js';
 import { decodeStream, type DecodedStream } from './filters.js';
 import { isName, type PdfDict, type PdfObj, type PdfStream } from './lexer.js';
-import { isColorKeyMasked } from './specHelpers.js';
+import { isColorKeyMasked, jpxSmaskMode } from './specHelpers.js';
 import type { PdfReader } from './xref.js';
 
 const MAX_PIXELS = 50_000_000;
@@ -157,17 +157,93 @@ function decodeJbig2Asset(
   };
 }
 
+function decodePng8(png: Uint8Array): { width: number; height: number; channels: 1 | 2 | 3 | 4; pixels: Uint8Array } | undefined {
+  if (png.length < 24) return undefined;
+  let pos = 8;
+  let width = 0;
+  let height = 0;
+  let colorType = 0;
+  const idat: Uint8Array[] = [];
+  while (pos + 12 <= png.length) {
+    const len = (png[pos]! << 24) | (png[pos + 1]! << 16) | (png[pos + 2]! << 8) | png[pos + 3]!;
+    const type = String.fromCharCode(png[pos + 4]!, png[pos + 5]!, png[pos + 6]!, png[pos + 7]!);
+    if (type === 'IHDR') {
+      width = (png[pos + 8]! << 24) | (png[pos + 9]! << 16) | (png[pos + 10]! << 8) | png[pos + 11]!;
+      height = (png[pos + 12]! << 24) | (png[pos + 13]! << 16) | (png[pos + 14]! << 8) | png[pos + 15]!;
+      colorType = png[pos + 17]!;
+    } else if (type === 'IDAT') idat.push(png.subarray(pos + 8, pos + 8 + len));
+    if (type === 'IEND') break;
+    pos += 12 + len;
+  }
+  const channels = colorType === 0 ? 1 : colorType === 2 ? 3 : colorType === 4 ? 2 : colorType === 6 ? 4 : 0;
+  if (!channels || width < 1 || height < 1) return undefined;
+  const rowBytes = width * channels;
+  const cat = new Uint8Array(idat.reduce((n, p) => n + p.length, 0));
+  let o = 0;
+  for (const p of idat) {
+    cat.set(p, o);
+    o += p.length;
+  }
+  const inflated = unzlibSync(cat);
+  const pixels = new Uint8Array(width * height * channels);
+  let src = 0;
+  for (let y = 0; y < height; y += 1) {
+    src += 1;
+    pixels.set(inflated.subarray(src, src + rowBytes), y * rowBytes);
+    src += rowBytes;
+  }
+  return { width, height, channels, pixels };
+}
+
+export function unPremultiplyJpxPng(png: Uint8Array, matte: readonly [number, number, number]): Uint8Array {
+  const decoded = decodePng8(png);
+  if (decoded === undefined || (decoded.channels !== 4 && decoded.channels !== 2)) return png;
+  const { width, height, channels, pixels } = decoded;
+  const [mr, mg, mb] = matte.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255)) as [number, number, number];
+  const out = new Uint8Array(width * height * 4);
+  for (let i = 0; i < width * height; i += 1) {
+    const o = i * 4;
+    const a = (channels === 4 ? pixels[i * 4 + 3] : pixels[i * 2 + 1]) as number;
+    if (a === 0) continue;
+    const af = a / 255;
+    const un = (c: number, m: number): number => Math.round(Math.min(255, Math.max(0, m + (c - m) / af)));
+    if (channels === 4) {
+      out[o] = un(pixels[i * 4] as number, mr);
+      out[o + 1] = un(pixels[i * 4 + 1] as number, mg);
+      out[o + 2] = un(pixels[i * 4 + 2] as number, mb);
+    } else {
+      const g = pixels[i * 2] as number;
+      out[o] = un(g, mr);
+      out[o + 1] = un(g, mg);
+      out[o + 2] = un(g, mb);
+    }
+    out[o + 3] = a;
+  }
+  return encodePng(width, height, 4, out);
+}
+
+function postProcessJpxPng(reader: PdfReader, dict: PdfDict, png: Uint8Array): Uint8Array {
+  if (jpxSmaskMode(reader.num(dict.m.get('SMaskInData')) ?? 0) === 'premultiplied') {
+    const matte = reader.numbers(dict.m.get('Matte'));
+    const rgb: [number, number, number] =
+      matte.length >= 3 ? [matte[0] as number, matte[1] as number, matte[2] as number] : [0, 0, 0];
+    return unPremultiplyJpxPng(png, rgb);
+  }
+  return png;
+}
+
 function decodeJpxAsset(
   reader: PdfReader,
   dec: DecodedStream,
   width: number,
   height: number,
+  dict: PdfDict,
 ): ImageAsset | undefined {
   const wasm = getLoadedWasmJpx() ?? loadWasmJpxSync();
   const decodeFn = wasm?.decodeJpxToPng;
   if (decodeFn !== undefined) {
     try {
-      const png = decodeFn(dec.bytes);
+      const png = postProcessJpxPng(reader, dict, decodeFn(dec.bytes));
       return { mimeType: 'image/png', bytes: png, width, height };
     } catch (e) {
       reader.diag.warn(
@@ -178,12 +254,7 @@ function decodeJpxAsset(
       return undefined;
     }
   }
-  return {
-    mimeType: 'image/jp2',
-    bytes: dec.bytes,
-    width,
-    height,
-  };
+  return { mimeType: 'image/jp2', bytes: dec.bytes, width, height };
 }
 
 function readCcittParams(reader: PdfReader, parms: PdfDict | undefined, width: number, height: number): PackedCcittParams {
@@ -292,7 +363,7 @@ export function extractImage(
   for (const w of dec.warnings) reader.diag.warn('PDF_STREAM_DECODE', 'pdf', w);
   if (dec.imageCodec === 'DCTDecode') return { mimeType: 'image/jpeg', bytes: dec.bytes, width, height };
   if (dec.imageCodec === 'JBIG2Decode') return decodeJbig2Asset(reader, dec, width, height);
-  if (dec.imageCodec === 'JPXDecode') return decodeJpxAsset(reader, dec, width, height);
+  if (dec.imageCodec === 'JPXDecode') return decodeJpxAsset(reader, dec, width, height, d);
   if (dec.imageCodec === 'CCITTFaxDecode') return decodeCcittAsset(reader, dec, width, height);
   if (dec.imageCodec !== undefined) {
     reader.diag.info('PDF_IMAGE_CODEC', 'pdf', `Image codec ${dec.imageCodec} is not displayable; placeholder omitted`);

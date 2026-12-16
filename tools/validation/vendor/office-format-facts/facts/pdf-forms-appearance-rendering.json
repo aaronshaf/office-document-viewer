@@ -163,7 +163,10 @@
       "id": "pdf.formap.widgetBBoxTransform",
       "kind": "behavior",
       "subject": "Mapping widget /AP Form XObject /BBox and /Matrix into annotation /Rect",
-      "value": "a widget's /AP stream is transformed by its /Matrix to obtain transformed /BBox corners, then scaled and translated so the transformed /BBox fits exactly inside the annotation's /Rect (taking /MK /R rotation into account)",
+      "value": {
+        "algorithm": "map all four /AP Form XObject /BBox corners through /Matrix (identity when omitted), take the axis-aligned bounds of those transformed corners, then scale and translate so that bounding box maps corner-to-corner onto the annotation /Rect (then apply /MK /R rotation when present)",
+        "fit": "the transformed BBox min corner maps to Rect min and the max corner maps to Rect max; a rotation inside /Matrix is absorbed into that fit rather than applied twice"
+      },
       "viewer_relevance": "forgetting the /BBox-to-/Rect affine fit misplaces or clips checkboxes and signature stamps drawn in local [0 0 w h] coordinates",
       "provenance": [
         { "spec": "ISO-32000-1", "ref": "§12.5.5 Appearance Streams (Algorithm: Appearance streams)" }

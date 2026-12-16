@@ -139,11 +139,12 @@
       "id": "pdf.fonts.missingFontFallback",
       "kind": "behavior",
       "subject": ["FontFile", "FontDescriptor", "Widths"],
-      "value": "when no embedded program is present for a non-base-14 font, the viewer substitutes a face and keeps the Widths array for layout, so advances still match the producer",
+      "value": "when no embedded program is present for a non-base-14 font, the viewer substitutes a face and keeps the Widths array for layout, so advances still match the producer. Poppler 24.02 pdftotext -bbox advanced a missing Type1 face using its Widths (1000 units = 1 em) and wrapped at the page edge",
       "viewer_relevance": "keeping the producer's widths keeps line breaks stable even when the glyph shapes change",
-      "needs": "measure line-break drift in one substituted render before stating the widths rule as a viewer guarantee",
+      "note": "glyph shapes still differ by substitute face; Poppler honored Widths=1000 on /BaseFont /NotARealFont so line-break positions followed the producer",
       "provenance": [
         { "spec": "ISO-32000-1", "ref": "§9.6.2.1 General" },
+        { "spec": "observation", "ref": "Poppler 24.02 pdftotext -bbox on unembedded Type1 with Widths 1000 vs Helvetica" },
         { "spec": "corpus", "ref": "alloy-pdf-dangling-resource" }
       ],
       "confidence": "inferred"
@@ -152,11 +153,13 @@
       "id": "pdf.fonts.danglingResourceName",
       "kind": "behavior",
       "subject": ["Tf", "Resources /Font"],
-      "value": "a Tf operand that names a font missing from the Resources dictionary is an error in the content; a viewer can skip the text run or use a default font and keep executing the stream",
+      "value": "a Tf operand that names a font missing from the Resources dictionary is an error in the content; a viewer can skip the text run or use a default font and keep executing the stream. Poppler 24.02 skips the showing operator (no default-face substitution, no glyph-width advance) and continues the stream",
       "viewer_relevance": "stopping at the first dangling name hides all later text on the page, so tolerant execution is the common choice",
-      "needs": "record which fallback each target viewer applies for a missing Tf font",
+      "needs": "record Acrobat and pdf.js fallback for a missing Tf font (Poppler 24.02 skips the run without substituting a face)",
+      "note": "genuinely multi-viewer: skip vs Helvetica-substitute",
       "provenance": [
         { "spec": "ISO-32000-1", "ref": "§7.8.3 Resource Dictionaries" },
+        { "spec": "observation", "ref": "Poppler 24.02 pdftotext skip of missing Tf resource name" },
         { "spec": "corpus", "ref": "alloy-pdf-dangling-resource" }
       ],
       "confidence": "inferred"

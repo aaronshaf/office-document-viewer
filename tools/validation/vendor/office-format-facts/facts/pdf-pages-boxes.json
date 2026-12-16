@@ -135,11 +135,12 @@
       "id": "pdf.pages.countMismatch",
       "kind": "behavior",
       "subject": "Pages /Count",
-      "value": "Count is a cached total; when it disagrees with the number of leaves actually reached by traversal, viewers generally trust the traversal and show the leaves they found",
-      "viewer_relevance": "a stale Count shows up as a wrong page total in the UI, while the page list itself stays correct",
-      "needs": "confirm which total a common viewer displays when Count and traversal differ",
+      "value": "Count is a cached total; when it disagrees with the number of leaves reached by traversal, Poppler 24.02 pdfinfo and qpdf 11.9 --show-npages report Count rather than the traversal. When Count is smaller than Kids, extra leaves are omitted from the page list; when Count exceeds the object count, Poppler errors while qpdf still reports Count",
+      "viewer_relevance": "a stale Count changes the UI page total and can hide extra Kids or make Poppler refuse the file, so trusting traversal alone disagrees with common tools",
+      "note": "micro-PDF: Count=1 with 2 Kids -> pdfinfo Pages=1 and pdftotext of the first leaf only; Count=99 with 1 Kid -> qpdf npages=99, Poppler pdfinfo errors",
       "provenance": [
         { "spec": "ISO-32000-1", "ref": "§7.7.3.2 Page Tree Nodes" },
+        { "spec": "observation", "ref": "Poppler 24.02 pdfinfo and qpdf 11.9 --show-npages on Count vs Kids mismatch" },
         { "spec": "corpus", "ref": "d02-pages-boxes" }
       ],
       "confidence": "inferred"

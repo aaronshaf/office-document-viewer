@@ -27,49 +27,29 @@ test.describe('document loading', () => {
     await expect(page.getByTestId('document-stage')).toHaveCount(0);
   });
 
-  test('landing page offers drop-zone file input and sample documents', async ({ page }) => {
+  test('landing page offers drop-zone file input and five format showcase documents', async ({
+    page,
+  }) => {
     await page.goto('/');
 
     await expect(page.getByRole('heading', { name: 'Open an Office document' })).toBeVisible();
     await expect(page.locator('input[type="file"][accept*=".docx"]')).toHaveCount(1);
-    await expect(page.getByRole('button', { name: /test1\.docx/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /english-en\.docx/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /test1\.odt/ })).toBeVisible();
+    await expect(page.getByRole('searchbox')).toHaveCount(0);
+
+    const showcaseSection = page.locator('#odv-landing-browser');
+    const showcaseButtons = showcaseSection.locator('ul > li button');
+    await expect(showcaseButtons).toHaveCount(5);
+    for (const fmt of ['DOCX', 'ODT', 'PDF', 'PPTX', 'ODP']) {
+      await expect(showcaseSection.getByRole('button', { name: new RegExp(`\\b${fmt}\\b`) })).toBeVisible();
+    }
   });
 
-  test('landing search and format filters narrow the sample library, with an empty state', async ({
-    page,
-  }) => {
+  test('clicking a showcase document on the landing page opens it', async ({ page }) => {
     await page.goto('/');
-    const search = page.getByRole('searchbox', { name: 'Search sample documents' });
-    await search.fill('pdf');
-    await expect(page.getByRole('button', { name: /RFC 9457/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /test1\.docx/ })).toHaveCount(0);
-
-    await search.fill('zzzz-no-such-file');
-    await expect(page.getByText('No matching documents')).toBeVisible();
-    await page.getByRole('button', { name: 'Reset filters' }).click();
-    await expect(search).toHaveValue('');
-    await expect(page.getByRole('button', { name: /test1\.docx/ })).toBeVisible();
-
-    await page.getByRole('button', { name: 'ODT', exact: true }).click();
-    await expect(page).toHaveURL(/[?&]type=odt\b/);
-    await expect(page.getByRole('button', { name: /test1\.odt/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /test1\.docx/ })).toHaveCount(0);
-
-    // Reload preserves the format filter from the URL query parameter.
-    await page.reload();
-    await expect(page.getByRole('button', { name: 'ODT', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(page.getByRole('button', { name: /test1\.odt/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /test1\.docx/ })).toHaveCount(0);
-
-    // Switching back to All removes ?type= from the route.
-    await page.getByRole('button', { name: 'All', exact: true }).click();
-    await expect(page).not.toHaveURL(/[?&]type=/);
-    await expect(page.getByRole('button', { name: /test1\.docx/ })).toBeVisible();
+    await page.locator('#odv-landing-browser').getByRole('button', { name: /\bPPTX\b/ }).click();
+    await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
+      timeout: 45_000,
+    });
   });
 
   test('Show page ruler persists in the Display popover', async ({ page, isMobile }) => {

@@ -1,0 +1,12 @@
+{
+  "suite": "animations-timing",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"autorev-doubles-cycle-total","input":{"durMs":500,"repeatCount":2,"autoRev":true},"expected":{"totalMs":2000}},
+    {"id":"no-autorev-total","input":{"durMs":500,"repeatCount":2,"autoRev":false},"expected":{"totalMs":1000}},
+    {"id":"exit-hides-final-frame","input":{"initiallyVisible":true,"hasEntrance":false,"hasExit":true},"expected":{"finalVisible":false}},
+    {"id":"entrance-final-frame-visible","input":{"initiallyVisible":false,"hasEntrance":true,"hasExit":false},"expected":{"finalVisible":true}},
+    {"id":"entrance-hides-initial-frame","input":{"initiallyVisible":true,"hasEntrance":true},"expected":{"initialVisible":false}},
+    {"id":"click-effect-node-is-click-triggered","input":{"nodeType":"clickEffect"},"expected":{"clickTriggered":true}}
+  ]
+}

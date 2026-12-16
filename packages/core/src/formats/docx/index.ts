@@ -12,7 +12,6 @@ import { collectIRViolations, IRValidationError } from '../../ir/validate.js';
 import type {
   AssetEntry,
   BlockNode,
-  CommentEntry,
   DocumentMetadata,
   DocumentSection,
   FlowDocumentIR,
@@ -24,14 +23,22 @@ import type {
 } from '../../ir/types.js';
 import { ScriptDetector } from '../../text/scripts.js';
 import { NS } from '../../xml/namespaces.js';
-import { canonicalNamespace, childElements, firstChild, getAttr, getAttrLocal, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
+import { canonicalNamespace, childElements, firstChild, getAttr, parseXml, textContent, type XmlElement } from '../../xml/parser.js';
 import { parseFontTable } from '../ooxml/fonts.js';
 import { preprocessMce } from '../ooxml/mce.js';
 import { isCfbfEncryptedContainer, parseWmlProtection } from '../ooxml/security.js';
 import { parseTheme, type Theme } from '../ooxml/theme.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
 import { parseToggleAttr } from '../ooxml/units.js';
+import { applyCustomXmlDataBindings } from './body.js';
 import { applyBetweenBorders, applyContextualSpacing, parseBlockChildren, parseCellBlocks, type BlockSink } from './blocks.js';
+import {
+  applyCommentsExtended,
+  applyCommentsIds,
+  applyPeople,
+  parseCommentsRoot,
+  type ModernCommentEntry,
+} from './comments.js';
 import type { DocxContext, NoteProps } from './context.js';
 import { setDocumentVariables } from './fields.js';
 import { withPart } from './context.js';
@@ -45,7 +52,15 @@ import {
   parseSettingsToggle,
   type HeaderFooterRefs,
 } from './sections.js';
-import { emptyStyleSheet, parseStyles, resolveStyleChain, type StyleSheet } from './styles.js';
+import {
+  beginLiveDocxParse,
+  emptyStyleSheet,
+  endLiveDocxParse,
+  htmlAutoSpacingPtFromSettings,
+  parseStyles,
+  resolveStyleChain,
+  type StyleSheet,
+} from './styles.js';
 
 export interface ParseOptions {
   /** Overrides for ZIP safety limits. */
@@ -54,6 +69,11 @@ export interface ParseOptions {
   readonly strict?: boolean;
   /** Extract embedded `.odttf` fonts into `assets` (default `true`). */
   readonly extractEmbeddedFonts?: boolean;
+  /**
+   * Tracked-formatting view. `'original'` applies nested `w:rPrChange` / `w:pPrChange` snapshots
+   * (the pre-revision state); default `'final'` reads the accepted outer properties.
+   */
+  readonly revisionView?: 'final' | 'original';
 }
 
 const WORD_MAIN_FALLBACK = 'word/document.xml';
@@ -210,6 +230,51 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
   // `w:clrSchemeMapping` remaps `w:themeColor` tokens onto theme slots before any style or run color is resolved.
   const theme: Theme | undefined = baseTheme === undefined ? undefined : applyClrSchemeMapping(baseTheme, settingsRoot);
   setDocumentVariables(archive, parseDocVars(settingsRoot));
+  beginLiveDocxParse({
+    htmlAutoSpacingPt: htmlAutoSpacingPtFromSettings(settingsRoot),
+    showOriginal: options.revisionView === 'original',
+  });
+  try {
+    return parseDocxArchiveLive(archive, options, {
+      diagnostics,
+      mainPath,
+      mainRels,
+      rootRels,
+      settingsPart,
+      settingsRoot,
+      theme,
+    });
+  } finally {
+    endLiveDocxParse();
+  }
+}
+
+interface DocxArchiveHead {
+  readonly diagnostics: DiagnosticCollector;
+  readonly mainPath: string;
+  readonly mainRels: RelationshipSet;
+  readonly rootRels: RelationshipSet;
+  readonly settingsPart: string | undefined;
+  readonly settingsRoot: XmlElement | undefined;
+  readonly theme: Theme | undefined;
+}
+
+function parseDocxArchiveLive(
+  archive: Archive,
+  options: ParseOptions,
+  head: DocxArchiveHead,
+): FlowDocumentIR {
+  const { diagnostics, mainPath, mainRels, rootRels, settingsPart, settingsRoot, theme } = head;
+  const optional = <T>(path: string | undefined, fn: (xml: string, path: string) => T): T | undefined => {
+    if (path === undefined) return undefined;
+    try {
+      return fn(getPartText(archive, path), path);
+    } catch (error) {
+      if (!(error instanceof DocumentParseError)) throw error;
+      diagnostics.warn(error.code, path, `Optional part could not be parsed: ${error.message}`);
+      return undefined;
+    }
+  };
   const styles: StyleSheet =
     optional(partOf(archive, mainRels, '/styles', 'word/styles.xml'), (xml, p) => parseStyles(xml, theme, p)) ?? emptyStyleSheet();
   const numberingDefs =
@@ -347,6 +412,7 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
       ctx.counters.endnoteInSection = 0;
     },
   };
+  applyCustomXmlDataBindings(documentRoot, archive);
   parseBlockChildren(body, ctx, sink);
   applyContextualSpacing(allBlocks);
   applyBetweenBorders(allBlocks);
@@ -453,74 +519,25 @@ export function parseDocxArchive(archive: Archive, options: ParseOptions = {}): 
   loadNotes('/footnotes', 'word/footnotes.xml', 'footnote');
   loadNotes('/endnotes', 'word/endnotes.xml', 'endnote');
 
-  // ---- comments -------------------------------------------------------
-  const comments: Record<string, CommentEntry> = {};
-  /** Normalized (uppercase) `w14:paraId` of any comment paragraph → comment id. */
-  const paraIdToCommentId = new Map<string, string>();
+  // ---- comments (comments.xml + commentsExtended/Ids + people) --------
+  const comments: Record<string, ModernCommentEntry> = {};
+  let paraIdToCommentId = new Map<string, string>();
   optional(partOf(archive, mainRels, '/comments', 'word/comments.xml'), (xml, p) => {
-    const root = parseXml(xml, p);
-    for (const c of childElements(root, NS.w, 'comment')) {
-      const id = wAttr(c, 'id');
-      if (id === undefined) continue;
-      const author = wAttr(c, 'author');
-      const initials = wAttr(c, 'initials');
-      const date = wAttr(c, 'date');
-      const text = childElements(c, NS.w, 'p')
-        .map((para) => wText(para))
-        .join('\n')
-        .trim();
-      comments[id] = {
-        id,
-        text,
-        ...(author !== undefined && author !== '' ? { author } : {}),
-        ...(initials !== undefined && initials !== '' ? { initials } : {}),
-        ...(date !== undefined && date !== '' ? { date } : {}),
-      };
-      for (const paraId of collectCommentParaIds(c)) {
-        if (!paraIdToCommentId.has(paraId)) paraIdToCommentId.set(paraId, id);
-      }
-    }
+    const parsed = parseCommentsRoot(parseXml(xml, p));
+    Object.assign(comments, parsed.comments);
+    paraIdToCommentId = parsed.paraIdToCommentId;
     return undefined;
   });
-
-  // Threading and resolution live in word/commentsExtended.xml (Word 2012+), keyed by paraId.
   optional(partOf(archive, mainRels, '/commentsExtended', 'word/commentsExtended.xml'), (xml, p) => {
-    const root = parseXml(xml, p);
-    /** True when following `parentId` links from `from` reaches `target` (would form a cycle). */
-    const reaches = (from: string, target: string): boolean => {
-      const seen = new Set<string>();
-      let cur: string | undefined = from;
-      while (cur !== undefined && !seen.has(cur)) {
-        if (cur === target) return true;
-        seen.add(cur);
-        cur = comments[cur]?.parentId;
-      }
-      return false;
-    };
-    for (const ex of childElements(root, undefined, 'commentEx')) {
-      const paraId = getAttrLocal(ex, 'paraId')?.toUpperCase();
-      if (paraId === undefined) continue;
-      const commentId = paraIdToCommentId.get(paraId);
-      const current = commentId === undefined ? undefined : comments[commentId];
-      if (commentId === undefined || current === undefined) continue;
-
-      const parentParaId = getAttrLocal(ex, 'paraIdParent')?.toUpperCase();
-      const parentCommentId = parentParaId === undefined ? undefined : paraIdToCommentId.get(parentParaId);
-      const parentId =
-        parentCommentId !== undefined && parentCommentId !== commentId && !reaches(parentCommentId, commentId)
-          ? parentCommentId
-          : undefined;
-
-      const done = getAttrLocal(ex, 'done');
-      const resolved = done === '1' || done === 'true';
-
-      if (parentId === undefined && !resolved) continue;
-      comments[commentId] = {
-        ...current,
-        ...(parentId !== undefined ? { parentId } : {}),
-        ...(resolved ? { resolved: true } : {}),
-      };
-    }
+    applyCommentsExtended(comments, paraIdToCommentId, parseXml(xml, p));
+    return undefined;
+  });
+  optional(partOf(archive, mainRels, '/commentsIds', 'word/commentsIds.xml'), (xml, p) => {
+    applyCommentsIds(comments, paraIdToCommentId, parseXml(xml, p));
+    return undefined;
+  });
+  optional(partOf(archive, mainRels, '/people', 'word/people.xml'), (xml, p) => {
+    applyPeople(comments, parseXml(xml, p));
     return undefined;
   });
 
@@ -596,26 +613,6 @@ export function collectIgnorableNamespaces(root: XmlElement): ReadonlySet<string
     const uri = prefix === '' ? undefined : declared.get(prefix);
     if (uri !== undefined) out.add(canonicalNamespace(uri));
   }
-  return out;
-}
-
-/**
- * Normalized paraIds of every paragraph beneath a comment. Word stamps `w14:paraId` on each
- * paragraph; `commentsExtended.xml` may reference any of them (commonly the last one).
- */
-function collectCommentParaIds(comment: XmlElement): string[] {
-  const out: string[] = [];
-  const visit = (el: XmlElement): void => {
-    for (const child of el.children) {
-      if (child.type !== 'element') continue;
-      if (child.localName === 'p') {
-        const paraId = getAttr(child, NS.w14, 'paraId') ?? getAttrLocal(child, 'paraId');
-        if (paraId !== undefined && paraId !== '') out.push(paraId.toUpperCase());
-      }
-      visit(child);
-    }
-  };
-  visit(comment);
   return out;
 }
 
@@ -751,19 +748,6 @@ function applyPreMarkerNoteIndent(
     },
   };
   return next;
-}
-
-/** Concatenates `w:t` text beneath `el` (comment paragraphs). */
-function wText(el: XmlElement): string {
-  let out = '';
-  for (const child of el.children) {
-    if (child.type !== 'element') continue;
-    if (child.ns === NS.w && child.localName === 't') out += textContent(child);
-    else if (child.ns === NS.w && child.localName === 'tab') out += '\t';
-    else if (child.ns === NS.w && (child.localName === 'br' || child.localName === 'cr')) out += '\n';
-    else if (child.ns === NS.w) out += wText(child);
-  }
-  return out;
 }
 
 function collectText(blocks: readonly BlockNode[] | undefined, detector: ScriptDetector): void {

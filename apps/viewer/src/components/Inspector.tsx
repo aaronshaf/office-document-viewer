@@ -311,6 +311,19 @@ function formatLtvSummary(ltv: PdfSignatureLtvInfo): string {
   return parts.join(' · ');
 }
 
+/** One-line, translated summary of a `/FieldMDP` transform: which form fields the signature locks. */
+function fieldMdpSummary(fieldMdp: NonNullable<PdfSignature['fieldMdp']>, t: Translate): string {
+  const fields = fieldMdp.fields.slice(0, 6).join(', ') + (fieldMdp.fields.length > 6 ? '…' : '');
+  switch (fieldMdp.action) {
+    case 'All':
+      return t('inspector.fieldMdpAll');
+    case 'Include':
+      return t('inspector.fieldMdpInclude', { fields });
+    case 'Exclude':
+      return t('inspector.fieldMdpExclude', { fields });
+  }
+}
+
 /** Translated label for the local CMS digest check; an unchecked signature (no verdict) is named as such. */
 function cryptoStatusLabel(status: PdfSignature['cryptoStatus'], t: Translate): string {
   switch (status) {
@@ -385,6 +398,41 @@ function PdfInspectorCards({ doc }: { readonly doc: PdfDocumentIR }) {
               </dd>
             </>
           )}
+          {(doc.pdfProfiles?.pdfA !== undefined ||
+            doc.pdfProfiles?.pdfUA !== undefined ||
+            doc.pdfProfiles?.pdfX !== undefined) && (
+            <>
+              <dt>{t('inspector.pdfProfiles')}</dt>
+              <dd data-testid="pdf-profiles">
+                <span className={inspectorStyles.profileBadges} title={t('inspector.pdfProfilesTitle')}>
+                  {doc.pdfProfiles?.pdfA !== undefined && (
+                    <span
+                      className={`${inspectorStyles.badge} ${inspectorStyles.badgeNeutral}`}
+                      data-testid="pdf-profile-pdfa"
+                    >
+                      {doc.pdfProfiles.pdfA}
+                    </span>
+                  )}
+                  {doc.pdfProfiles?.pdfUA !== undefined && (
+                    <span
+                      className={`${inspectorStyles.badge} ${inspectorStyles.badgeNeutral}`}
+                      data-testid="pdf-profile-pdfua"
+                    >
+                      {doc.pdfProfiles.pdfUA}
+                    </span>
+                  )}
+                  {doc.pdfProfiles?.pdfX !== undefined && (
+                    <span
+                      className={`${inspectorStyles.badge} ${inspectorStyles.badgeNeutral}`}
+                      data-testid="pdf-profile-pdfx"
+                    >
+                      {doc.pdfProfiles.pdfX}
+                    </span>
+                  )}
+                </span>
+              </dd>
+            </>
+          )}
           {a11y !== undefined && (
             <>
               <dt>{t('inspector.a11ySemantics')}</dt>
@@ -448,6 +496,37 @@ function PdfInspectorCards({ doc }: { readonly doc: PdfDocumentIR }) {
                 {signature.docMdpP !== undefined && (
                   <span className={inspectorStyles.signatureMeta}>
                     {t('inspector.docMdp', { p: signature.docMdpP })}
+                  </span>
+                )}
+                {signature.isDocTimeStamp === true && (
+                  <span
+                    className={`${inspectorStyles.badge} ${inspectorStyles.badgeNeutral}`}
+                    data-testid="pdf-signature-doctimestamp"
+                  >
+                    {t('inspector.docTimeStamp')}
+                  </span>
+                )}
+                {signature.fieldMdp !== undefined && (
+                  <span className={inspectorStyles.signatureMeta} data-testid="pdf-signature-fieldmdp">
+                    {fieldMdpSummary(signature.fieldMdp, t)}
+                  </span>
+                )}
+                {signature.ltv?.vriMatched === true && (
+                  <span
+                    className={`${inspectorStyles.badge} ${inspectorStyles.badgeOk}`}
+                    data-testid="pdf-signature-vri-matched"
+                  >
+                    {t('inspector.vriMatched')}
+                  </span>
+                )}
+                {signature.shadowAttackRisk === true && (
+                  <span
+                    className={`${inspectorStyles.badge} ${inspectorStyles.badgeWarn}`}
+                    role="note"
+                    title={t('inspector.shadowAttackRiskTitle')}
+                    data-testid="pdf-signature-shadow-attack"
+                  >
+                    {t('inspector.shadowAttackRisk')}
                   </span>
                 )}
               </li>

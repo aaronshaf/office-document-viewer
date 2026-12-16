@@ -10,6 +10,7 @@ import {
   listPdfFormFields,
   loadPdfFormValues,
   pdfWidgetKey,
+  recomputeCalculatedFormValues,
   sanitizePdfFormValues,
   savePdfFormValues,
   syncPdfFormDomForPrint,
@@ -250,6 +251,127 @@ function ann(partial: Partial<DocumentAnnotation> & Pick<DocumentAnnotation, 'id
     ...partial,
   };
 }
+
+describe('recomputeCalculatedFormValues (AFSimple_Calculate)', () => {
+  const calcDoc = (calcOrder?: string[]): PdfDocumentIR => ({
+    ...makePdf([
+      widget({ fieldType: 'text', fieldName: 'a', objectNumber: 1 }),
+      widget({ fieldType: 'text', fieldName: 'b', objectNumber: 2 }),
+      widget({ fieldType: 'text', fieldName: 'c', objectNumber: 3, fieldValue: '' }),
+      widget({
+        fieldType: 'text',
+        fieldName: 'total',
+        objectNumber: 4,
+        readOnly: true,
+        simpleCalc: { op: 'SUM', sources: ['a', 'b', 'c'] },
+      }),
+      widget({
+        fieldType: 'text',
+        fieldName: 'avg',
+        objectNumber: 5,
+        simpleCalc: { op: 'AVG', sources: ['a', 'b'] },
+      }),
+      widget({ fieldType: 'text', fieldName: 'prd', objectNumber: 6, simpleCalc: { op: 'PRD', sources: ['a', 'b'] } }),
+      widget({ fieldType: 'text', fieldName: 'min', objectNumber: 7, simpleCalc: { op: 'MIN', sources: ['a', 'b'] } }),
+      widget({ fieldType: 'text', fieldName: 'max', objectNumber: 8, simpleCalc: { op: 'MAX', sources: ['a', 'b'] } }),
+      widget({
+        fieldType: 'text',
+        fieldName: 'double',
+        objectNumber: 9,
+        simpleCalc: { op: 'PRD', sources: ['total', 'c'] },
+      }),
+    ]),
+    ...(calcOrder !== undefined ? { calcOrder } : {}),
+  });
+
+  it('computes SUM / AVG / PRD / MIN / MAX from current values, tolerating currency and blanks', () => {
+    const out = recomputeCalculatedFormValues(calcDoc(), { 'obj:1': '$1,200.50', 'obj:2': '3', 'obj:3': 'n/a' });
+    expect(out['obj:4']).toBe('1203.5');
+    expect(out['obj:5']).toBe('601.75');
+    expect(out['obj:6']).toBe('3601.5');
+    expect(out['obj:7']).toBe('3');
+    expect(out['obj:8']).toBe('1200.5');
+  });
+
+  it('avoids floating-point noise and yields 0 / blank for empty sources', () => {
+    const noisy = recomputeCalculatedFormValues(calcDoc(), { 'obj:1': '0.1', 'obj:2': '0.2' });
+    expect(noisy['obj:4']).toBe('0.3');
+    const empty = recomputeCalculatedFormValues(calcDoc(), {});
+    expect(empty['obj:4']).toBe('0');
+    // MIN of nothing is blank, which equals the existing blank value, so no entry is written.
+    expect(empty['obj:7']).toBeUndefined();
+  });
+
+  it('settles chained calculations following /CO order and returns the same object when unchanged', () => {
+    const doc = calcDoc(['total', 'double']);
+    const out = recomputeCalculatedFormValues(doc, { 'obj:1': '2', 'obj:2': '3', 'obj:3': '4' });
+    expect(out['obj:4']).toBe('9');
+    expect(out['obj:9']).toBe('36');
+    expect(recomputeCalculatedFormValues(doc, out)).toBe(out);
+  });
+
+  it('is a no-op for documents without calculated fields', () => {
+    const plain = makePdf(FORM_ANNOTS);
+    const values = { 'obj:10': 'x' };
+    expect(recomputeCalculatedFormValues(plain, values)).toBe(values);
+  });
+
+  it('updates calculated controls live through attachInteractivePdfForms', () => {
+    const doc = calcDoc();
+    const el = document.createElement('div');
+    el.innerHTML = [
+      '<input class="odv-pdf-annot-widget odv-pdf-field-control" data-field-key="obj:1" data-field-name="a" />',
+      '<input class="odv-pdf-annot-widget odv-pdf-field-control" data-field-key="obj:2" data-field-name="b" />',
+      '<span class="odv-pdf-annot odv-pdf-annot-widget" data-field-name="total" data-field-empty="true"></span>',
+      '<input class="odv-pdf-annot-widget odv-pdf-field-control" data-field-key="obj:5" data-field-name="avg" />',
+    ].join('');
+    document.body.appendChild(el);
+    const onChange = vi.fn();
+    const dispose = attachInteractivePdfForms(el, doc, {}, onChange);
+    el.dispatchEvent(new CustomEvent('odv-form-change', { bubbles: true, detail: { key: 'obj:1', value: '10' } }));
+    el.dispatchEvent(new CustomEvent('odv-form-change', { bubbles: true, detail: { key: 'obj:2', value: '20' } }));
+    expect(el.querySelector('[data-field-name="total"]')?.textContent).toBe('30');
+    expect((el.querySelector('[data-field-key="obj:5"]') as HTMLInputElement).value).toBe('15');
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ 'obj:4': '30', 'obj:5': '15' }));
+    dispose();
+    document.body.innerHTML = '';
+  });
+});
+
+describe('/FieldMDP signature locks', () => {
+  const lockedDoc = makePdf([
+    widget({ fieldType: 'text', fieldName: 'frozen', objectNumber: 31, lockedBySignature: true, fieldValue: 'v' }),
+    widget({ fieldType: 'choice', fieldName: 'frozenSel', objectNumber: 32, lockedBySignature: true, options: ['a'] }),
+    widget({ fieldType: 'checkbox', fieldName: 'frozenChk', objectNumber: 33, lockedBySignature: true }),
+    widget({ fieldType: 'text', fieldName: 'free', objectNumber: 34 }),
+  ]);
+
+  it('lists locked widgets as read-only and refuses edits to them', () => {
+    const fields = listPdfFormFields(lockedDoc);
+    expect(fields.find((f) => f.fieldName === 'frozen')).toMatchObject({ readOnly: true, lockedBySignature: true });
+    expect(fields.find((f) => f.fieldName === 'free')?.readOnly).toBe(false);
+    expect(applyPdfFormChange(fields, {}, 'obj:31', 'hack')).toEqual({});
+    expect(hasFillablePdfFields(lockedDoc)).toBe(true);
+  });
+
+  it('marks rendered controls read-only / disabled', () => {
+    const el = document.createElement('div');
+    el.innerHTML = [
+      '<input class="odv-pdf-annot-widget odv-pdf-field-control" data-field-key="obj:31" data-field-name="frozen" />',
+      '<select class="odv-pdf-annot-widget odv-pdf-field-control" data-field-key="obj:32" data-field-name="frozenSel"><option>a</option></select>',
+      '<button role="checkbox" class="odv-pdf-annot-widget odv-pdf-field-control" data-field-key="obj:33" data-field-name="frozenChk"></button>',
+      '<input class="odv-pdf-annot-widget odv-pdf-field-control" data-field-key="obj:34" data-field-name="free" />',
+    ].join('');
+    document.body.appendChild(el);
+    const dispose = attachInteractivePdfForms(el, lockedDoc, {}, () => undefined);
+    expect((el.querySelector('[data-field-key="obj:31"]') as HTMLInputElement).readOnly).toBe(true);
+    expect((el.querySelector('[data-field-key="obj:32"]') as HTMLSelectElement).disabled).toBe(true);
+    expect((el.querySelector('[data-field-key="obj:33"]') as HTMLButtonElement).disabled).toBe(true);
+    expect((el.querySelector('[data-field-key="obj:34"]') as HTMLInputElement).readOnly).toBe(false);
+    dispose();
+    document.body.innerHTML = '';
+  });
+});
 
 describe('annotationsExport', () => {
   const items: DocumentAnnotation[] = [

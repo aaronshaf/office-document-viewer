@@ -213,6 +213,93 @@ function toUpperHex(bytes: Uint8Array): string {
   return out;
 }
 
+export { isFieldLockedByMdp } from './interactive.js';
+
+export function sha1Bytes(data: Uint8Array): Uint8Array {
+  const words = new Uint32Array(80);
+  let h0 = 0x67452301;
+  let h1 = 0xefcdab89;
+  let h2 = 0x98badcfe;
+  let h3 = 0x10325476;
+  let h4 = 0xc3d2e1f0;
+  const ml = data.length;
+  const withOne = new Uint8Array(((ml + 9 + 63) & ~63));
+  withOne.set(data);
+  withOne[ml] = 0x80;
+  const bitLen = ml * 8;
+  withOne[withOne.length - 4] = (bitLen >>> 24) & 0xff;
+  withOne[withOne.length - 3] = (bitLen >>> 16) & 0xff;
+  withOne[withOne.length - 2] = (bitLen >>> 8) & 0xff;
+  withOne[withOne.length - 1] = bitLen & 0xff;
+  const rotl = (n: number, s: number): number => (n << s) | (n >>> (32 - s));
+  for (let off = 0; off < withOne.length; off += 64) {
+    for (let i = 0; i < 16; i += 1) {
+      const j = off + i * 4;
+      words[i] =
+        ((withOne[j] as number) << 24) |
+        ((withOne[j + 1] as number) << 16) |
+        ((withOne[j + 2] as number) << 8) |
+        (withOne[j + 3] as number);
+    }
+    for (let i = 16; i < 80; i += 1) words[i] = rotl(words[i - 3]! ^ words[i - 8]! ^ words[i - 14]! ^ words[i - 16]!, 1);
+    let a = h0;
+    let b = h1;
+    let c = h2;
+    let d = h3;
+    let e = h4;
+    for (let i = 0; i < 80; i += 1) {
+      const f =
+        i < 20 ? (b & c) | (~b & d) : i < 40 ? b ^ c ^ d : i < 60 ? (b & c) | (b & d) | (c & d) : b ^ c ^ d;
+      const k = i < 20 ? 0x5a827999 : i < 40 ? 0x6ed9eba1 : i < 60 ? 0x8f1bbcdc : 0xca62c1d6;
+      const temp = (rotl(a, 5) + f + e + k + words[i]!) >>> 0;
+      e = d;
+      d = c;
+      c = rotl(b, 30) >>> 0;
+      b = a;
+      a = temp;
+    }
+    h0 = (h0 + a) >>> 0;
+    h1 = (h1 + b) >>> 0;
+    h2 = (h2 + c) >>> 0;
+    h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0;
+  }
+  const out = new Uint8Array(20);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, h0);
+  dv.setUint32(4, h1);
+  dv.setUint32(8, h2);
+  dv.setUint32(12, h3);
+  dv.setUint32(16, h4);
+  return out;
+}
+
+function sha1UpperHex(data: Uint8Array): string {
+  return toUpperHex(sha1Bytes(data));
+}
+
+export function effectivePdfEnd(bytes: Uint8Array): number {
+  let end = bytes.length;
+  while (end > 0) {
+    const b = bytes[end - 1] as number;
+    if (b !== 0x0a && b !== 0x0d && b !== 0x20 && b !== 0x09 && b !== 0x00) break;
+    end -= 1;
+  }
+  return end;
+}
+
+export function detectPdfShadowAttackRisk(bytes: Uint8Array, signedEnd: number): boolean {
+  if (signedEnd >= bytes.length) return false;
+  const tail = new TextDecoder('latin1').decode(bytes.subarray(signedEnd, Math.min(bytes.length, signedEnd + 2_000_000)));
+  if (tail.trim() === '') return false;
+  if (!/\/Prev\s+\d+/.test(tail)) return false;
+  return /\/Type\s*\/Page\b|\/Annots\b|\/Contents\b/.test(tail);
+}
+
+function vriKeyFromContents(contents: Uint8Array, verifier: ResolvedVerifier | undefined): string {
+  return typeof verifier?.sha1 === 'function' ? toUpperHex(verifier.sha1(contents)) : sha1UpperHex(contents);
+}
+
 function derContentLength(bytes: Uint8Array): number | undefined {
   if (bytes.length < 2 || bytes[0] !== 0x30) return undefined;
   const lenByte = bytes[1] as number;
@@ -243,20 +330,17 @@ function buildSignatureLtvInfo(
 ): PdfSignatureLtvInfo {
   let matchedVri: PdfDssVriEntry | undefined;
   let canHashVri = false;
-  if (
-    contents !== undefined &&
-    contents.length > 0 &&
-    !isAllZero(contents) &&
-    dss.vriEntries.length > 0 &&
-    typeof verifier?.sha1 === 'function'
-  ) {
+  if (contents !== undefined && contents.length > 0 && !isAllZero(contents) && dss.vriEntries.length > 0) {
     canHashVri = true;
-    const fullHex = toUpperHex(verifier.sha1(contents));
+    const fullHex = vriKeyFromContents(contents, verifier);
     matchedVri = dss.vriEntries.find((e) => e.key.toUpperCase() === fullHex);
     if (matchedVri === undefined) {
       const derLen = derContentLength(contents);
       if (derLen !== undefined && derLen < contents.length) {
-        const derHex = toUpperHex(verifier.sha1(contents.subarray(0, derLen)));
+        const derHex =
+          typeof verifier?.sha1 === 'function'
+            ? toUpperHex(verifier.sha1(contents.subarray(0, derLen)))
+            : sha1UpperHex(contents.subarray(0, derLen));
         matchedVri = dss.vriEntries.find((e) => e.key.toUpperCase() === derHex);
       }
     }
@@ -357,7 +441,15 @@ function verifySignatureDict(
   const hasSignedContents = contents !== undefined && contents.length > 0 && !isAllZero(contents);
   const byteRange = extractByteRange(reader, sigDict);
   const verifier = resolveWasmCryptoSync(providedCrypto);
+  const vriKeySha1 =
+    hasSignedContents && contents !== undefined ? vriKeyFromContents(contents, verifier) : undefined;
+  const signedEnd = byteRange[2] + byteRange[3];
   const ltv = dss !== undefined ? buildSignatureLtvInfo(dss, contents, verifier) : undefined;
+  const cryptoExtras = {
+    ...(vriKeySha1 !== undefined ? { vriKeySha1 } : {}),
+    ...(signedEnd === effectivePdfEnd(pdfBytes) ? { coversFullFile: true } : {}),
+    ...(detectPdfShadowAttackRisk(pdfBytes, signedEnd) ? { shadowAttackRisk: true } : {}),
+  };
 
   const attachMetadata = (sigInfo: PdfExtendedSignatureInfo): PdfSignatureInfo => {
     const finalInfo: PdfExtendedSignatureInfo =
@@ -374,13 +466,14 @@ function verifySignatureDict(
 
   // Empty or all-zero `/Contents` is an unsigned PDF placeholder (ISO 32000-1 §12.8.1).
   if (!hasSignedContents || verifier === undefined) {
-    return attachMetadata(base);
+    return attachMetadata({ ...base, ...cryptoExtras });
   }
 
   try {
     const res = verifier.verifyPdfCmsSignature(pdfBytes, byteRange, contents);
     return attachMetadata({
       ...base,
+      ...cryptoExtras,
       cryptoStatus: res.cryptoStatus,
       ...(res.digestAlgorithm !== undefined ? { digestAlgorithm: res.digestAlgorithm } : {}),
       ...(res.digestMatches !== undefined ? { digestMatches: res.digestMatches } : {}),
@@ -388,7 +481,7 @@ function verifySignatureDict(
       ...(res.issuerSubject !== undefined ? { issuerSubject: res.issuerSubject } : {}),
     });
   } catch {
-    return attachMetadata(base);
+    return attachMetadata({ ...base, ...cryptoExtras });
   }
 }
 

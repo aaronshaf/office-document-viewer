@@ -1325,6 +1325,10 @@ export function Viewer({
     [docKey],
   );
   const [formResetTick, setFormResetTick] = useState(0);
+  const [xfaNoticeState, setXfaNoticeState] = useState<string | null>(null);
+  // Dismissal is per document: a different fingerprint shows the notice again.
+  const xfaNoticeDismissed = xfaNoticeState === docKey;
+  const setXfaNoticeDismissed = useCallback((dismissed: boolean) => setXfaNoticeState(dismissed ? docKey : null), [docKey]);
 
   const flowDoc = doc.kind === 'flow' ? doc : null;
   const rawPdfBytes = doc.kind === 'pdf' ? getRawPdfBytes(doc) : undefined;
@@ -1337,6 +1341,7 @@ export function Viewer({
         (a) =>
           a.kind === 'widget' &&
           a.readOnly !== true &&
+          a.lockedBySignature !== true &&
           a.hidden !== true &&
           a.noView !== true &&
           (a.fieldType === 'text' ||
@@ -6750,6 +6755,23 @@ export function Viewer({
           {renderError !== null && (
             <div role="alert" className={styles.alert}>
               {renderError}
+            </div>
+          )}
+          {doc.kind === 'pdf' && doc.hasDynamicXfa === true && !xfaNoticeDismissed && (
+            <div role="status" className={styles.xfaNotice} data-testid="xfa-notice">
+              <div className={styles.xfaNoticeBody}>
+                <strong className={styles.xfaNoticeTitle}>{t('viewer.xfa.title')}</strong>
+                <span>{t('viewer.xfa.body')}</span>
+              </div>
+              <button
+                type="button"
+                className={styles.xfaNoticeDismiss}
+                data-testid="xfa-notice-dismiss"
+                aria-label={t('viewer.xfa.dismiss')}
+                onClick={() => setXfaNoticeDismissed(true)}
+              >
+                <span aria-hidden="true">×</span>
+              </button>
             </div>
           )}
           {structureOpen && (

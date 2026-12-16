@@ -41,6 +41,10 @@ export interface FactsLedgerReport {
   readonly staleFactIds: readonly string[];
   readonly missingFiles: readonly string[];
   readonly byKind: Readonly<Record<FactVerificationKind, number>>;
+  /** Implementation status across every vendored fact. A fact with no explicit status counts as `unimplemented`. */
+  readonly byStatus: Readonly<Record<FactImplementationStatus, number>>;
+  /** Facts whose resolved ledger entry carries no `implementationStatus` (counted in `byStatus.unimplemented`). */
+  readonly unannotatedFacts: number;
   readonly errors: readonly string[];
   readonly ok: boolean;
 }
@@ -120,6 +124,27 @@ const T_ODF_INDEX = 'packages/core/tests/facts-r31-odf.test.ts';
 const T_ODF_SHAPES = 'packages/core/tests/facts-r30-odf-comprehensive.test.ts';
 const WAVE16_ODF_VERIFIERS = [CONF_ODF_PDF_DEEP, T_CONFORMANCE] as const;
 const WAVE16_PDF_VERIFIERS = [CONF_ODF_PDF_DEEP, T_CONFORMANCE, T_PDF_CMS] as const;
+
+// Upstream 26d57b7 (Waves A-G): OLE2 CFB embedded objects, PDF/A-4 / PDF/UA-2 / PDF/X-4 & X-6 profiles, PML/ODP animation timing.
+const CONF_ANIMATIONS = `${CONF}/animations-timing.json`;
+const CONF_DRAWINGS = `${CONF}/drawings.json`;
+const CFB_ARCHIVE = `${CORE}/archive/cfb.ts`;
+const CFB_DECRYPT = `${CORE}/formats/ooxml/decrypt.ts`;
+const PML_INDEX = `${PPTX}/index.ts`;
+const PDF_PROFILE_INDEX = `${CORE}/formats/pdf/index.ts`;
+const PDF_METADATA = `${CORE}/formats/pdf/metadata.ts`;
+const PDF_A11Y_LAYOUT = 'packages/pdf-a11y/src/layout.ts';
+const PDF_A11Y_MATH = 'packages/pdf-a11y/src/math.ts';
+const T_WAVE18F_CFB = 'packages/core/tests/wave18f-ole2-cfb.test.ts';
+const T_WAVE18C_PDF = 'packages/core/tests/wave18c-pdf-deep-facts.test.ts';
+const T_WAVE18E_ANIM = 'packages/core/tests/wave18e-dml-effects-smartart-anim.test.ts';
+const T_WAVE18B_DOCX = 'packages/core/tests/wave18b-docx-modern-autospacing.test.ts';
+const T_WAVE18D_ODF = 'packages/core/tests/wave18d-odf-geom-equations-index.test.ts';
+const T_DECRYPT_PLAYBACK = 'packages/core/tests/decryption-and-playback.test.ts';
+const T_ROUND51 = 'packages/core/tests/round51-facts-hardening.test.ts';
+const T_PDF_A11Y_SPEC = 'packages/core/tests/pdf-a11y-spec.test.ts';
+const T_FACTS_CORPUS_PARITY = 'tools/validation/tests/factsCorpusParity.test.ts';
+const T_DOCX_ECMA_R2 = 'packages/core/tests/unit/docx-ecma376-round2.test.ts';
 
 // ---------------------------------------------------------------------------
 // Per-fact-set defaults (all 101 vendored sets)
@@ -398,6 +423,31 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'Set-level roll-up. commentsExtended threading and done state and mc:AlternateContent selection are implemented. The modern.ts helpers for the w14 paraId range, storeItemID GUID matching and tracked original-view precedence are tested but not yet called by the parser. customXml and dataBinding parts, people, glossary, mail merge, tracked table revisions and w14 text and OpenType effects are unimplemented (Waves 9-10).',
   },
+  // --- Upstream 26d57b7 (Waves A-G). Set defaults; every fact also has an explicit row in UPSTREAM_26D57B7_FACT_OVERRIDES. ---
+  'ole2-cfb-embedded-objects.json': {
+    ownerFiles: [CFB_ARCHIVE, CFB_DECRYPT, `${DOCX}/drawing.ts`, ODT_FILE],
+    verificationKind: 'unit-test',
+    verifiedBy: [T_WAVE18F_CFB, T_DECRYPT_PLAYBACK, T_SMARTART, T_R30_SECURITY],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. archive/cfb.ts is a bounded MS-CFB reader (v3/v4 sectors, DIFAT spillover, mini streams, CLSIDs) covered by wave18f-ole2-cfb.test.ts but not yet on a document parse path. decrypt.ts reads encrypted containers only. DOCX OLE preview images render through parseOleObject; ODF object frames paint their replacement image. Ole10Native unwrapping, MTEF, legacy stream classification and PPTX p:oleObj are unimplemented.',
+  },
+  'pdf-a4-ua2-x-profiles.json': {
+    ownerFiles: [PDF_PROFILE_INDEX, PDF_METADATA, PDF_INTERACTIVE, PDF_A11Y_LAYOUT, PDF_A11Y_MATH, `${CORE}/formats/pdf/specHelpers.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: [T_WAVE18C_PDF, T_ROUND51, T_PDF_A11Y_SPEC, T_FACTS_CORPUS_PARITY],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. readPdfProfiles reports pdfaid part/conformance, pdfuaid part and the first catalog GTS_PDFX output intent. StructTreeRoot/RoleMap, title and Lang, widget appearance painting and MathML emission exist. Page-level OutputIntents, UseBlackPtComp, ICC use, /NS and /RoleMapNS, DisplayDocTitle, /AF and pdfaid:rev checks are not implemented.',
+  },
+  'pml-odp-animations-timing.json': {
+    ownerFiles: [PML_INDEX, ODP_FILE],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [CONF_ANIMATIONS, T_CONFORMANCE, T_DECRYPT_PLAYBACK, T_WAVE18E_ANIM],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. PPTX p:timing click, with and after nodes and ODP anim:par on-click steps yield click-step metadata (animationSteps). Build lists, p:set visibility, motion and interpolated behaviours, repeatCount/autoRev timing and SMIL leaf effects are unimplemented. The animations-timing suite runs the click probe and ratchets the duration and visibility gaps.',
+  },
   // --- Upstream 33b4e00 (Wave 5 / Wave 6). Set defaults; every fact also has an explicit row in UPSTREAM_33B4E00_FACT_OVERRIDES. ---
   'odf-enhanced-geometry-3d.json': {
     ownerFiles: [ODP_FILE],
@@ -472,18 +522,18 @@ const UPSTREAM_33B4E00_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     'odp.ts maps draw:enhanced-geometry svg:viewBox and enhanced-path onto the frame (odf-viewbox-explicit and odf-viewbox-absent-default pass). A non-positive viewBox span is not defaulted (upstream gap odf-viewbox-nonpositive-default).',
   ),
   'odf.geom3d.modifiersAndHandles': upstreamFact(
-    'unimplemented',
+    'partial',
     [ODP_FILE],
     'conformance-vector',
-    WAVE16_ODF_VERIFIERS,
-    'draw:modifiers are not parsed and handle positions are not computed; custom shapes paint their static path only.',
+    [...WAVE16_ODF_VERIFIERS, T_WAVE18D_ODF],
+    'draw:modifiers ($N) are parsed and resolved by parseOdfModifiers and evalOdfEquation. Handle grips (draw:handle) are not read.',
   ),
   'odf.geom3d.equationsAndIdentifiers': upstreamFact(
-    'unimplemented',
+    'implemented',
     [ODP_FILE],
     'conformance-vector',
-    WAVE16_ODF_VERIFIERS,
-    'No draw:equation evaluator exists (the DrawingML guide evaluator in dmlGuides.ts is a different formula language and is not used by odp.ts). Upstream gap odf-geom-if-pos and odf-geom-if-zero-false.',
+    [...WAVE16_ODF_VERIFIERS, T_WAVE18D_ODF],
+    'enhancedGeometry.ts evalOdfEquation evaluates if(cond,a,b), arithmetic, built-ins, $N modifiers and ?name references with a cycle guard. Both odf-geom-if vectors pass through parseOdp and Wave 18D asserts the same evaluator.',
   ),
   'odf.geom3d.enhancedPathCommands': upstreamFact(
     'partial',
@@ -493,11 +543,11 @@ const UPSTREAM_33B4E00_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     'normalizeEnhancedPath converts the path commands used by presets and common shapes (M, L, Q, arc-style ellipse markers, sub-path markers); the full ODF command set is not covered.',
   ),
   'odf.geom3d.textAreasAndGluePoints': upstreamFact(
-    'unimplemented',
+    'partial',
     [ODP_FILE],
     'conformance-vector',
-    WAVE16_ODF_VERIFIERS,
-    'draw:text-areas and draw:glue-points are not read; shape text uses the frame rectangle.',
+    [...WAVE16_ODF_VERIFIERS, T_WAVE18D_ODF],
+    'draw:text-areas quads are applied as text insets (Wave 18D asserts the padding). Glue points are not read.',
   ),
   'odf.geom3d.customShapeExtrusion': upstreamFact(
     'implemented',
@@ -628,11 +678,11 @@ const UPSTREAM_33B4E00_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     'text:bibliography container is displayed from its cached body. text:bibliography-mark entries and bibliography types are not used to regenerate citations.',
   ),
   'odf.index.bibliographyConfiguration': upstreamFact(
-    'unimplemented',
+    'partial',
     [ODT_FILE],
     'unit-test',
-    [T_ODF_INDEX],
-    'text:bibliography-configuration (sort keys, numbering, template) is not read; no bibliography regeneration exists.',
+    [T_ODF_INDEX, T_WAVE18D_ODF],
+    'The live ODT fixture records alphabetical and bibliography index sources (Wave 18D). Bibliography configuration elements beyond the source type are not modelled.',
   ),
   'odf.index.trackedFormatChangeRecord': upstreamFact(
     'partial',
@@ -679,11 +729,11 @@ const UPSTREAM_33B4E00_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     'No event object (event.value, event.rc) exists because no script engine exists.',
   ),
   'pdf.acrojs.afSimpleCalculateOps': upstreamFact(
-    'unimplemented',
+    'implemented',
     [PDF_INTERACTIVE],
     'conformance-vector',
-    WAVE16_ODF_VERIFIERS,
-    'AFSimple_Calculate SUM, AVG, MIN and MAX are not implemented. Upstream gaps af-simple-sum, af-simple-avg-floor and af-simple-min-negative.',
+    [...WAVE16_ODF_VERIFIERS, T_WAVE18C_PDF],
+    'evaluatePdfSimpleCalc (pdf/interactive.ts) evaluates SUM, AVG (floored), PRD, MIN and MAX; the af-simple-sum, af-simple-avg-floor and af-simple-min-negative vectors pass through it; parseAfSimpleCalculate is asserted in Wave 18C.',
   ),
   'pdf.acrojs.afNumberAndPercentFormat': upstreamFact(
     'unimplemented',
@@ -721,11 +771,11 @@ const UPSTREAM_33B4E00_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     'formSave.ts sets /NeedAppearances and regenerates /AP /N when a form is saved. Display after a calculation is not regenerated because no calculation runs.',
   ),
   'pdf.acrojs.xfaStaticVsDynamic': upstreamFact(
-    'unimplemented',
+    'partial',
     [PDF_INTERACTIVE],
     'conformance-vector',
-    WAVE16_ODF_VERIFIERS,
-    'No /AcroForm /XFA detection. Upstream gap xfa-dynamic-stub.',
+    [...WAVE16_ODF_VERIFIERS, T_WAVE18C_PDF],
+    'parsePdf sets hasDynamicXfa and emits XFA_DYNAMIC_FORM for a dynamic XFA form (detectDynamicXfa, pdf/index.ts); the xfa-dynamic-stub vector runs through parsePdf. Static XFA rendering is not implemented.',
   ),
   'pdf.acrojs.xfaDeprecationInPdf20': upstreamFact(
     'unimplemented',
@@ -780,25 +830,25 @@ const UPSTREAM_33B4E00_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     'docMdpAllows encodes P=1 (no changes), P=2 (fill form, sign) and P=3 (plus annotate). interactive.ts reads the /DocMDP P value from the certification signature.',
   ),
   'pdf.pades3d.fieldMdpLockActions': upstreamFact(
-    'unimplemented',
+    'partial',
     [PDF_SIGNATURES, PDF_INTERACTIVE],
     'conformance-vector',
-    WAVE16_PDF_VERIFIERS,
-    'FieldMDP transform parameters and field /Lock dictionaries are not read. Upstream gap fieldmdp-include-miss.',
+    [...WAVE16_PDF_VERIFIERS, T_WAVE18C_PDF],
+    'isFieldLockedByMdp (interactive.ts) implements All, Include and Exclude, and applyFieldMdpLocks applies it to widgets after parsePdf. The fieldmdp-include-miss vector and the Wave 18C FieldMDP parse test pass. Signature validation of the locked fields is not performed.',
   ),
   'pdf.pades3d.dssAndVriSha1Key': upstreamFact(
-    'unimplemented',
+    'partial',
     [PDF_SIGNATURES],
     'unit-test',
-    [T_PDF_CMS],
-    'The catalog /DSS dictionary and its /VRI SHA-1 keyed entries are not read; no revocation evidence is validated.',
+    [T_PDF_CMS, T_WAVE18C_PDF],
+    'The /DSS /VRI keys are read and the SHA-1 VRI key is asserted against node crypto (Wave 18C). 3D and richmedia signature content is not covered.',
   ),
   'pdf.pades3d.docTimeStampSubFilter': upstreamFact(
-    'unimplemented',
+    'partial',
     [PDF_SIGNATURES],
     'unit-test',
-    [T_PDF_CMS],
-    'DocTimeStamp signatures (/SubFilter ETSI.RFC3161) are not distinguished from approval signatures.',
+    [T_PDF_CMS, T_WAVE18C_PDF],
+    'ETSI.RFC3161 DocTimeStamp signatures are marked (Wave 18C). Timestamp token validation is not performed.',
   ),
   'pdf.pades3d.cadesDetachedSubFilter': upstreamFact(
     'partial',
@@ -869,11 +919,11 @@ const UPSTREAM_B5FCCFF_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     'evalDmlGuide (dmlGuides.ts) evaluates */, +-, +/, ?:, pin, abs, min, max and val. guide-muldiv, guide-addsub, guide-adddiv, guide-ifelse-pos, guide-pin-clamp-high and guide-abs-neg pass. evalDmlGuide now runs for a:custGeom/a:gdLst formulas (pptx/shapes.ts buildCustGeomGuideEnv), but preset geometry still applies only literal val overrides.',
   ),
   'dml.guide.trigAndVectorOperators': upstreamFact(
-    'unimplemented',
+    'implemented',
     DML_PRESET_OWNERS,
     'conformance-vector',
     DML_GUIDE_VERIFIERS,
-    'evalDmlGuide has sin, cos, at2, cat2, sat2, mod and sqrt branches but no tan branch. No vector or test covers those branches. The live a:custGeom/a:gdLst path (pptx/shapes.ts buildCustGeomGuideEnv) reaches them only when a formula uses them.',
+    'evalDmlGuide (dmlGuides.ts) evaluates sin, cos, tan, at2, cat2, sat2, mod, sqrt and pin. dml-guides-effects.json vectors pass through real code; T_WAVE18E_ANIM asserts the pin, trig, mod and tan results (Wave 18E).',
   ),
   'dml.guide.builtInBoxVars': upstreamFact(
     'partial',
@@ -897,11 +947,11 @@ const UPSTREAM_B5FCCFF_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     'adjustValue (shapes.ts) applies literal `val N` a:avLst overrides only; the pin(lo, adj, hi) clamp and guide-list replacement are missing. No vector covers it.',
   ),
   'dml.guide.inscribedTextRect': upstreamFact(
-    'unimplemented',
+    'implemented',
     DML_PRESET_OWNERS,
     'conformance-vector',
-    DML_GUIDE_VERIFIERS,
-    'a:rect guide-name references are not resolved; bodyPr insets apply to the full shape box. No vector covers it.',
+    [...DML_GUIDE_VERIFIERS, T_WAVE18E_ANIM],
+    'The a:rect inscribed text box is resolved from the guide environment (dmlGuides.ts). Wave 18E asserts the a:rect inscribed text rectangle from a guide env.',
   ),
   'dml.guide.arcToParameterization': upstreamFact(
     'partial',
@@ -946,11 +996,11 @@ const UPSTREAM_B5FCCFF_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     'clampAlphaModFixAmt (dmlGuides.ts) clamps a:alphaModFix/@amt to 0..100000 (alpha-mod-fix-clamp passes) and feeds live blip readers via blipAlphaModFixOpacity (docx/drawing.ts and pptx/shapes.ts). a:lum and a:grayscl remain unimplemented.',
   ),
   'dml.effect.blipDuotoneBiLevelClrChange': upstreamFact(
-    'unimplemented',
+    'partial',
     [`${DOCX}/drawing.ts`, ...DML_PRESET_OWNERS],
     'conformance-vector',
-    DML_GUIDE_VERIFIERS,
-    'a:duotone, a:biLevel and a:clrChange blip recolouring are not implemented.',
+    [...DML_GUIDE_VERIFIERS, T_WAVE18E_ANIM],
+    'a:biLevel is emitted as an SVG blip filter (drawing.ts / effects) and asserted by Wave 18E. a:duotone and a:clrChange recolouring have no assertion and remain unimplemented.',
   ),
   'dml.effect.effectDagVsEffectLst': upstreamFact(
     'partial',
@@ -989,11 +1039,11 @@ const UPSTREAM_B5FCCFF_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     'isSemanticSmartArtPtType (smartArt.ts) classifies pt/@type with node as the default: doc, node and asst are semantic, while pres, parTrans and sibTrans are not, and only semantic points contribute text. smartart-node-semantic and smartart-pres-not-semantic pass. modelId linkage is not used.',
   ),
   'dgm.dataModel.cxnTypesAndOrder': upstreamFact(
-    'unimplemented',
+    'partial',
     SMARTART_OWNERS,
     'unit-test',
-    [T_SMARTART],
-    'dgm:cxnLst is not read; text order follows ptLst rather than parOf srcOrd/destOrd. Wave 9B.',
+    [T_SMARTART, T_WAVE18E_ANIM],
+    'smartArt.ts orders siblings by dgm:cxn srcOrd, and Wave 18E asserts that order. Connection types beyond parOf (presOf, presParOf, sibTrans) are not modelled.',
   ),
   'dgm.dataModel.textAndPrSet': upstreamFact(
     'partial',
@@ -1031,11 +1081,11 @@ const UPSTREAM_B5FCCFF_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     'dgm:constrLst and dgm:ruleLst are not solved. Wave 9B.',
   ),
   'dgm.colors.styleLblAndCycle': upstreamFact(
-    'unimplemented',
+    'partial',
     SMARTART_OWNERS,
     'unit-test',
-    [T_SMARTART],
-    'colorsDef (styleLbl, clrData cycling) is not read. Wave 9B.',
+    [T_SMARTART, T_WAVE18E_ANIM],
+    'dgm:colors clrData cycling is applied (Wave 18E asserts cycle tints). styleLbl resolution is not read.',
   ),
   'dgm.quickStyle.styleLbl': upstreamFact(
     'unimplemented',
@@ -1074,25 +1124,25 @@ const UPSTREAM_B5FCCFF_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     'docx/index.ts links w15:commentEx to comments by w14:paraId, applies paraIdParent threading with a cycle guard, and reads w15:done. Covered by the comment-done vectors and docx-comments-extended.test.ts.',
   ),
   'wml.modern.commentsIdsAndExtensible': upstreamFact(
-    'unimplemented',
+    'partial',
     [`${DOCX}/index.ts`],
     'conformance-vector',
-    WML_MODERN_VERIFIERS,
-    'word/commentsIds.xml (w16cid) and word/commentsExtensible.xml (w16cex) are not loaded.',
+    [...WML_MODERN_VERIFIERS, T_WAVE18B_DOCX],
+    'word/commentsIds.xml (w16cid durableId) is attached to comments, and commentsExtended threads are resolved (Wave 18B). word/commentsExtensible.xml (w16cex) is not read.',
   ),
   'wml.modern.peoplePartAndAuthors': upstreamFact(
-    'unimplemented',
+    'implemented',
     [`${DOCX}/index.ts`],
     'conformance-vector',
-    WML_MODERN_VERIFIERS,
-    'word/people.xml (w15:person, presenceInfo) is not loaded.',
+    [...WML_MODERN_VERIFIERS, T_WAVE18B_DOCX],
+    'word/people.xml is parsed and author presence attached to comments (Wave 18B live commentsExtended / commentsIds / people test).',
   ),
   'wml.modern.customXmlPartsAndItemProps': upstreamFact(
-    'unimplemented',
+    'partial',
     [`${DOCX}/index.ts`],
     'conformance-vector',
-    WML_MODERN_VERIFIERS,
-    'customXml/itemN.xml and itemPropsN.xml parts are not loaded; w:customXml is only unwrapped as an inline section wrapper (SECTION_WRAPPERS).',
+    [...WML_MODERN_VERIFIERS, T_WAVE18B_DOCX],
+    'Bound w:sdt content is filled from customXml item xpath, and placeholder SDTs are replaced (Wave 18B dataBinding tests). Item property parts beyond the xpath binding are not read.',
   ),
   'wml.modern.dataBindingXpathAndGuid': upstreamFact(
     'partial',
@@ -1173,9 +1223,280 @@ const UPSTREAM_B5FCCFF_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
   ),
 };
 
+/** Explicit rows for every fact added in upstream 26d57b7 (36 facts in 3 new sets) plus the one Wave D addition to wml-paragraph-layout. */
+const UPSTREAM_26D57B7_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
+  // --- ole2-cfb-embedded-objects.json (Wave F) ---
+  'ole2.cfb.headerMagicAndSectorVersions': upstreamFact(
+    'implemented',
+    [CFB_ARCHIVE, CFB_DECRYPT],
+    'unit-test',
+    [T_WAVE18F_CFB, T_DECRYPT_PLAYBACK],
+    'archive/cfb.ts checks the 8-byte MS-CFB magic and reads v3 (512-byte) and v4 (4096-byte) sectors (Wave 18F tests).',
+  ),
+  'ole2.cfb.fatDifatChainsAndSentinels': upstreamFact(
+    'partial',
+    [CFB_ARCHIVE, CFB_DECRYPT],
+    'unit-test',
+    [T_WAVE18F_CFB, T_DECRYPT_PLAYBACK],
+    'archive/cfb.ts follows DIFAT spillover sectors and treats ENDOFCHAIN, FREESECT, FATSECT and DIFSECT as terminators. decrypt.ts reads only the 109 DIFAT entries in the header and does not follow spillover.',
+  ),
+  'ole2.cfb.miniStreamAndCutoff': upstreamFact(
+    'implemented',
+    [CFB_DECRYPT, CFB_ARCHIVE],
+    'unit-test',
+    [T_WAVE18F_CFB, T_DECRYPT_PLAYBACK],
+    'decrypt.ts readStreamData reads streams below the header mini-stream cutoff through the mini FAT and mini stream (encrypted containers). archive/cfb.ts reads mini and regular streams for v3 and v4 containers.',
+  ),
+  'ole2.cfb.directoryEntryRedBlackTree': upstreamFact(
+    'partial',
+    [CFB_ARCHIVE, CFB_DECRYPT],
+    'unit-test',
+    [T_WAVE18F_CFB, T_DECRYPT_PLAYBACK],
+    'decrypt.ts visits every directory entry, so stream lookup does not depend on sibling order. archive/cfb.ts bounds red-black links and reads CLSIDs, but the viewer does not use CLSIDs to identify embedded objects.',
+  ),
+  'ole2.cfb.ooxmlOleObjAndPreviewImage': upstreamFact(
+    'partial',
+    [`${DOCX}/drawing.ts`],
+    'unit-test',
+    [T_SMARTART],
+    'DOCX w:object and v:imagedata previews render inside the frame through parseOleObject (drawing.ts). PPTX p:oleObj is not handled, and embeddings/oleObjectN.bin is never unpacked.',
+  ),
+  'ole2.cfb.odfDrawObjectOleReplacement': upstreamFact(
+    'partial',
+    [ODT_FILE],
+    'conformance-vector',
+    [CONF_DRAWINGS, T_CONFORMANCE],
+    'parseFrame paints the draw:image replacement that sits beside a draw:object-ole. The object itself is not rendered and is reported as UNSUPPORTED_DRAWING (odt.ts). No vector covers object-ole frames specifically.',
+  ),
+  'ole2.cfb.ole10NativeAttachmentWrapper': upstreamFact(
+    'partial',
+    [CFB_ARCHIVE],
+    'unit-test',
+    [T_WAVE18F_CFB],
+    'archive/cfb.ts reads the \\u0001Ole10Native stream by name. Unwrapping and viewing the attachment is not implemented in the document pipeline.',
+  ),
+  'ole2.cfb.equationNativeMtefLegacy': upstreamFact(
+    'partial',
+    [`${DOCX}/drawing.ts`, CFB_ARCHIVE],
+    'unit-test',
+    [T_SMARTART, T_WAVE18F_CFB],
+    'An Equation.3 w:object shows its paired WMF/EMF preview through parseOleObject. MTEF records in the Equation Native stream are not decoded or converted to OMML.',
+  ),
+  'ole2.cfb.embeddedLegacyOfficeStreams': upstreamFact(
+    'implemented',
+    [CFB_ARCHIVE, `${DOCX}/index.ts`],
+    'unit-test',
+    [T_WAVE18F_CFB],
+    'Equation Native, CompObj, Ole10Native and the other legacy Office streams are read from the CFB directory (Wave 18F tests).',
+  ),
+  'ole2.cfb.chainCycleAndBoundsIntegrity': upstreamFact(
+    'implemented',
+    [CFB_DECRYPT, CFB_ARCHIVE],
+    'unit-test',
+    [T_WAVE18F_CFB],
+    'decrypt.ts readChain caps chain length from the stream size, and an out-of-range mini-stream read throws ENCRYPTED_DOCUMENT. archive/cfb.ts keeps visited sets and physical sector caps on DIFAT, FAT, MiniFAT and directory chains, covered by its hostile-input test.',
+  ),
+  'ole2.cfb.activeOleSecurityHazards': upstreamFact(
+    'implemented',
+    [`${DOCX}/drawing.ts`, ODT_FILE, CFB_ARCHIVE],
+    'unit-test',
+    [T_SMARTART, T_WAVE18F_CFB],
+    'The viewer never activates OLE servers or COM and never fetches link monikers: parseOleObject rejects External relationships, ODF object frames are not rendered, and archive/cfb.ts executes nothing (no macros or ActiveX).',
+  ),
+  'ole2.cfb.viewerChecklist': upstreamFact(
+    'partial',
+    [CFB_ARCHIVE, CFB_DECRYPT, `${DOCX}/drawing.ts`, ODT_FILE],
+    'unit-test',
+    [T_WAVE18F_CFB, T_SMARTART],
+    'Clean-room checklist. Static preview only, bounded sector handling and no activation are in place. DIFAT spillover in decrypt.ts, Ole10Native, MTEF, legacy stream classification and wiring archive/cfb.ts into parsing are open items listed above.',
+  ),
+
+  // --- pdf-a4-ua2-x-profiles.json (Wave F) ---
+  'pdf.profile2.pdfa4Pdf20Baseline': upstreamFact(
+    'partial',
+    [PDF_PROFILE_INDEX],
+    'unit-test',
+    [T_WAVE18C_PDF],
+    'readPdfProfiles reads pdfaid:part and pdfaid:conformance from XMP and reports PDF/A-4 (asserted for a PDF/A-4f fixture). pdfaid:rev is not checked.',
+  ),
+  'pdf.profile2.pdfa4eAndPdfa4fLevels': upstreamFact(
+    'partial',
+    [PDF_PROFILE_INDEX],
+    'unit-test',
+    [T_WAVE18C_PDF],
+    'The PDF/A-4f level is reported from pdfaid:conformance. No archival judgement is made of /AF attachments, RichMedia or 3D annotations.',
+  ),
+  'pdf.profile2.pdfa4JsBanAndFormAppearances': upstreamFact(
+    'partial',
+    [`${CORE}/formats/pdf/specHelpers.ts`, PDF_INTERACTIVE],
+    'conformance-vector',
+    [`${CONF}/pdf-archival-and-forms.json`, T_CONFORMANCE, T_FACTS_CORPUS_PARITY],
+    'Widget /AP streams are painted without running form scripts (d26 corpus test). No PDF/A-4 JavaScript ban is checked.',
+  ),
+  'pdf.profile2.pdfua2StructTreeAndPdf20Ns': upstreamFact(
+    'partial',
+    [PDF_INTERACTIVE],
+    'unit-test',
+    [T_PDF_A11Y_SPEC],
+    'StructTreeRoot and the PDF 1.7 RoleMap are read (interactive.ts readStructTree). /NS and /RoleMapNS namespaces are not read.',
+  ),
+  'pdf.profile2.pdfua2TitleDisplayAndLang': upstreamFact(
+    'partial',
+    [PDF_METADATA],
+    'unit-test',
+    [T_FACTS_CORPUS_PARITY],
+    'The document title and catalog /Lang are read (metadata.ts) and the d25 archival fixture asserts both. /DisplayDocTitle is not read.',
+  ),
+  'pdf.profile2.pdfua2DeprecatedPdf17Types': upstreamFact(
+    'partial',
+    [PDF_A11Y_LAYOUT],
+    'unit-test',
+    [T_PDF_A11Y_SPEC],
+    'pdf-a11y recognizes the PDF 1.7 Note structure type. FENote is not mapped, and TOC, TOCI and Artifact placement is not enforced.',
+  ),
+  'pdf.profile2.pdfua2MathMlAndAssociatedFiles': upstreamFact(
+    'partial',
+    [PDF_A11Y_MATH],
+    'unit-test',
+    [T_PDF_A11Y_SPEC],
+    'pdf-a11y/math.ts builds MathML for tagged formulas. /AF associated files are not read.',
+  ),
+  'pdf.profile2.pdfx4TransparencyLayersAndBoxes': upstreamFact(
+    'partial',
+    [`${CORE}/formats/pdf/specHelpers.ts`],
+    'unit-test',
+    [T_ROUND51],
+    'hasPdfXBoxConflict rejects a page that declares both TrimBox and ArtBox, and OCG visibility is evaluated. Transparency-group compositing beyond that is not fully implemented.',
+  ),
+  'pdf.profile2.pdfx6Pdf20PageIntentsAndBpc': upstreamFact(
+    'partial',
+    [PDF_PROFILE_INDEX],
+    'unit-test',
+    [T_WAVE18C_PDF],
+    'PDF/A-4, PDF/UA-2 and PDF/X profiles are read from XMP and OutputIntents (Wave 18C pdfProfiles). Page-level intent and BPC checks are not performed.',
+  ),
+  'pdf.profile2.outputIntentsIccEmbedding': upstreamFact(
+    'partial',
+    [PDF_PROFILE_INDEX],
+    'unit-test',
+    [T_WAVE18C_PDF],
+    'OutputIntents are read from the catalog (Wave 18C pdfProfiles). ICC profile embedding is not validated.',
+  ),
+  'pdf.profile2.combinedPdf20Profiles': upstreamFact(
+    'partial',
+    [PDF_PROFILE_INDEX],
+    'unit-test',
+    [T_WAVE18C_PDF],
+    'pdfA, pdfUA and pdfX are reported together in pdfProfiles. Only the first GTS_PDFX output intent is considered, so parallel OutputIntents dictionaries are not handled.',
+  ),
+  'pdf.profile2.viewerChecklist': upstreamFact(
+    'partial',
+    [PDF_PROFILE_INDEX, PDF_INTERACTIVE, PDF_A11Y_LAYOUT],
+    'unit-test',
+    [T_WAVE18C_PDF, T_PDF_A11Y_SPEC],
+    'Clean-room checklist. Profile identification from XMP and catalog intents, title and language, and static widget painting are in place. pdfaid:rev, page-level intents, ICC use, /NS namespaces and /AF are open items listed above.',
+  ),
+
+  // --- pml-odp-animations-timing.json (Wave F) ---
+  'anim.timing.rootAndTimeContainers': upstreamFact(
+    'partial',
+    [PML_INDEX],
+    'unit-test',
+    [T_DECRYPT_PLAYBACK, T_WAVE18E_ANIM],
+    'Every p:par under p:timing is walked for click targets. tmRoot, mainSeq and interactive sequences are not modelled as containers, and concurrency is not evaluated.',
+  ),
+  'anim.timing.cTnNodeTypes': upstreamFact(
+    'partial',
+    [PML_INDEX],
+    'conformance-vector',
+    [CONF_ANIMATIONS, T_CONFORMANCE],
+    'clickEffect, withEffect and afterEffect map to click, withPrevious and afterPrevious (the clickEffect probe passes). Other node types are not interpreted.',
+  ),
+  'anim.timing.triggerConditions': upstreamFact(
+    'partial',
+    [PML_INDEX],
+    'unit-test',
+    [T_DECRYPT_PLAYBACK],
+    'An onClick start condition marks a click step. Timed delays and endCondLst are not modelled.',
+  ),
+  'anim.timing.setVisibilityToggle': upstreamFact(
+    'partial',
+    [PML_INDEX],
+    'conformance-vector',
+    [CONF_ANIMATIONS, T_CONFORMANCE, T_WAVE18E_ANIM],
+    'staticInitialFrameVisible and staticFinalFrameVisible derive entrance and exit visibility (ooxml/animations.ts); the entrance and exit vectors pass. p:set visibility toggles during playback are not modelled.',
+  ),
+  'anim.timing.interpolatedAndMotionBehaviors': upstreamFact(
+    'unimplemented',
+    [PML_INDEX],
+    'unit-test',
+    [T_DECRYPT_PLAYBACK],
+    'p:anim, p:animClr, p:animScale, p:animRot and p:animMotion are not read.',
+  ),
+  'anim.timing.animEffectFilter': upstreamFact(
+    'partial',
+    [PML_INDEX],
+    'unit-test',
+    [T_DECRYPT_PLAYBACK],
+    'The animEffect filter or transition name is kept as the step effect. The in and out direction is not interpreted.',
+  ),
+  'anim.timing.paragraphBuildList': upstreamFact(
+    'unimplemented',
+    [PML_INDEX],
+    'unit-test',
+    [T_DECRYPT_PLAYBACK],
+    'p:bldLst and p:bldP are not read, so paragraph-by-paragraph builds are not revealed step by step.',
+  ),
+  'anim.timing.odpSmilContainersAndNodeType': upstreamFact(
+    'partial',
+    [ODP_FILE],
+    'unit-test',
+    [T_DECRYPT_PLAYBACK],
+    'anim:par elements with presentation:node-type on-click produce click steps (odp.ts parseOdpAnimationSteps). anim:seq and anim:iterate containers are not modelled.',
+  ),
+  'anim.timing.odpSmilLeafBehaviors': upstreamFact(
+    'partial',
+    [ODP_FILE],
+    'unit-test',
+    [T_DECRYPT_PLAYBACK, T_WAVE18E_ANIM],
+    'parseOdpAnimBuildSteps reads on-click targets (Wave 18E). Interpolated and motion SMIL leaf behaviours are not modelled.',
+  ),
+  'anim.timing.repeatAndAutoReverse': upstreamFact(
+    'implemented',
+    [PML_INDEX, ODP_FILE],
+    'conformance-vector',
+    [CONF_ANIMATIONS, T_CONFORMANCE, T_WAVE18E_ANIM],
+    'animationTotalDurationMs (ooxml/animations.ts) doubles the cycle for autoRev and multiplies by repeatCount. The autorev-doubles-cycle-total and no-autorev-total vectors pass; Wave 18E asserts both.',
+  ),
+  'anim.timing.staticFinalFrameVisibility': upstreamFact(
+    'implemented',
+    [PML_INDEX, ODP_FILE],
+    'conformance-vector',
+    [CONF_ANIMATIONS, T_CONFORMANCE],
+    'Static rendering never hides an element for an animation (animationSteps are metadata only), so the final frame is complete. The exit and entrance final-frame vectors remain explicit gaps because the visibility timeline is not modelled.',
+  ),
+  'anim.timing.viewerChecklist': upstreamFact(
+    'partial',
+    [PML_INDEX, ODP_FILE],
+    'conformance-vector',
+    [CONF_ANIMATIONS, T_CONFORMANCE],
+    'Clean-room checklist. Click-step extraction and static final-frame output are in place. Visibility timelines, build lists, motion behaviours, repeat and autoRev timing and SMIL leaf effects are open items listed above.',
+  ),
+
+  // --- wml-paragraph-layout.json (Wave D addition) ---
+  'wml.pPr.spacing.autospacing': upstreamFact(
+    'partial',
+    [`${DOCX}/styles.ts`],
+    'unit-test',
+    [T_DOCX_ECMA_R2],
+    'beforeAutospacing and afterAutospacing override explicit before and after (styles.ts), and the automatic value is approximated as 14 pt. beforeLines and afterLines are not read.',
+  ),
+};
+
 export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
   ...UPSTREAM_B5FCCFF_FACT_OVERRIDES,
   ...UPSTREAM_33B4E00_FACT_OVERRIDES,
+  ...UPSTREAM_26D57B7_FACT_OVERRIDES,
   // --- Campaign 2 (office-format-facts c7270fd): explicit overrides for facts with new Lean vectors ---
   'odf.page.headerFooterDynamicSpacing': {
     ownerFiles: [`${ODF}/styles.ts`],
@@ -2271,6 +2592,8 @@ export function verifyFactsLedger(root: string = REPO_ROOT): FactsLedgerReport {
     'safe-ignore': 0,
   };
   let mapped = 0;
+  const byStatus: Record<FactImplementationStatus, number> = { implemented: 0, partial: 0, unimplemented: 0 };
+  let unannotated = 0;
   const usedSpecs = new Set<FactCoverageSpec>();
   for (const [id, set] of allIds) {
     const entry = resolveFactCoverage(set, id);
@@ -2280,6 +2603,8 @@ export function verifyFactsLedger(root: string = REPO_ROOT): FactsLedgerReport {
     }
     mapped++;
     byKind[entry.verificationKind]++;
+    if (entry.implementationStatus === undefined) unannotated++;
+    byStatus[entry.implementationStatus ?? 'implemented']++;
     usedSpecs.add(FACT_ID_OVERRIDES[id] ?? FACT_SET_COVERAGE[set]!);
   }
 
@@ -2309,6 +2634,8 @@ export function verifyFactsLedger(root: string = REPO_ROOT): FactsLedgerReport {
     staleFactIds: stale,
     missingFiles,
     byKind,
+    byStatus,
+    unannotatedFacts: unannotated,
     errors,
     ok: errors.length === 0,
   };

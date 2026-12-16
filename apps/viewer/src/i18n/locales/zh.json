@@ -24,44 +24,43 @@
   },
   "landing": {
     "skipToDocuments": "跳转到文档",
-    "searchLabel": "搜索示例文档",
-    "searchPlaceholder": "搜索示例文档…",
-    "clearSearch": "清除搜索",
     "displayGroup": "显示",
     "highContrast": "高对比度",
     "highContrastTitle": "高对比度（在浅色和深色模式下均可用）",
     "dyslexia": "阅读障碍",
     "dyslexiaTitle": "适合阅读障碍者的字体和间距",
     "openFile": "打开文件",
-    "categoriesNav": "文件类别",
-    "categoryAll": "所有文件",
-    "categoryDocuments": "文档",
-    "categoryPdfs": "PDF",
-    "categoryPresentations": "演示文稿",
-    "chipAll": "全部",
-    "chipSlides": "幻灯片",
-    "collectionAcademic": "学术示例语料库",
-    "collectionStress": "复杂多功能展示",
-    "collectionFixtures": "快速测试样例",
-    "collectionShortAcademic": "学术语料",
-    "collectionShortStress": "展示",
-    "collectionShortFixtures": "快速样例",
-    "openFromLink": "从链接打开",
     "documentAddress": "文档地址",
     "open": "打开",
     "dropHint": "将文件拖放到任意位置 · 仅限本地",
     "heading": "打开 Office 文档",
-    "lede": "Word、OpenDocument、PowerPoint、Impress 和 PDF，均在本地渲染。",
-    "filterByFormat": "按格式筛选",
-    "library": "示例库",
-    "shownCount": "显示 {{total}} 个文档中的 {{shown}} 个",
-    "emptyTitle": "没有匹配的文档",
-    "emptyHint": "请尝试其他名称或格式，或清除筛选条件。",
-    "resetFilters": "重置筛选",
-    "columnName": "名称",
-    "columnType": "类型",
-    "privacyFooter": "100% 客户端处理，零上传",
-    "parityStatus": "兼容性状态"
+    "parityStatus": "兼容性状态",
+    "tagline": "无需服务器，完全在浏览器中运行，以无障碍为先。您的文档绝不会离开此设备。",
+    "openUrl": "打开网址",
+    "showcaseHeading": "示例文档",
+    "localFooter": "100% 本地",
+    "showcase": {
+      "docx": {
+        "title": "示例专著",
+        "desc": "20 页示例 · 图表、OMML 公式、脚注、分栏、修订记录"
+      },
+      "odt": {
+        "title": "OpenDocument 版本",
+        "desc": "20 页 OpenDocument 文本 · 同一专著的原生 ODF 版本"
+      },
+      "pdf": {
+        "title": "带标签的 PDF 版本",
+        "desc": "20 页带标签 PDF · 阅读顺序、标题、替代文本、可选文本"
+      },
+      "pptx": {
+        "title": "演示文稿",
+        "desc": "12 张幻灯片 · 图表、示意图、表格、演讲者备注"
+      },
+      "odp": {
+        "title": "OpenDocument 演示文稿",
+        "desc": "12 张 OpenDocument 幻灯片 · 同一演示文稿的原生 ODP 版本"
+      }
+    }
   },
   "password": {
     "title": "需要密码",
@@ -506,6 +505,11 @@
     "splitPane": {
       "label": "文档结构窗格",
       "resize": "调整结构窗格大小"
+    },
+    "xfa": {
+      "title": "动态 XFA 表单",
+      "body": "此 PDF 使用动态 XFA 表单脚本，浏览器无法运行。仅显示其静态占位（备用）页面。",
+      "dismiss": "关闭提示"
     }
   },
   "inspector": {
@@ -634,7 +638,16 @@
       "unverified": "未验证",
       "unsupported": "不支持",
       "notChecked": "未检查"
-    }
+    },
+    "pdfProfiles": "声明的配置文件",
+    "pdfProfilesTitle": "在文件的 XMP 元数据中声明；此处未做验证",
+    "docTimeStamp": "文档时间戳",
+    "fieldMdpAll": "锁定所有表单字段",
+    "fieldMdpInclude": "锁定字段：{{fields}}",
+    "fieldMdpExclude": "锁定除以下字段外的所有字段：{{fields}}",
+    "vriMatched": "VRI 已匹配",
+    "shadowAttackRisk": "可能存在影子攻击",
+    "shadowAttackRiskTitle": "此签名之后的增量更新修改了页面或注释对象。"
   },
   "status": {
     "title": "状态",
@@ -697,7 +710,11 @@
       "readingOrder": "阅读顺序（Kendall τ）：推断的阅读顺序与源文档顺序的一致程度（−1.000 至 1.000）。",
       "headings": "标题 F1：推断标题与源 DOCX/ODT 标题相比的精确率与召回率调和平均值。",
       "tables": "表格 GriTS F1：重建表格与源表格的网格拓扑相似度。",
-      "footnotes": "脚注 F1：推断脚注与源脚注相比的精确率与召回率调和平均值。"
+      "footnotes": "脚注 F1：推断脚注与源脚注相比的精确率与召回率调和平均值。",
+      "factsImplemented": "查看器完全实现并对照规范验证的事实。",
+      "factsPartial": "仅处理常见情形的事实；仍缺少部分规范行为。",
+      "factsUnimplemented": "已从规范中记录、但查看器尚未处理的事实。",
+      "factsSuites": "具名的一致性向量分组；每行显示通过数量。"
     },
     "pdfjsParity": {
       "title": "PDF.js 视觉一致性（32 个 Apache-2.0 样本）",
@@ -726,6 +743,18 @@
       "skipped": "未构建（可选模块）",
       "brotliTip": "Brotli 压缩（质量 11）传输大小与 CI Brotli 预算的对比。",
       "rawTip": "未压缩 WebAssembly 二进制大小与 CI 原始预算的对比。"
+    },
+    "specFacts": {
+      "title": "规范事实一致性",
+      "lede": "{{total}} 个一致性向量中有 {{passed}} 个通过，每条经机器检查的规则均按实现状态分级。",
+      "barLabel": "已实现 {{implemented}}，部分实现 {{partial}}，未实现 {{unimplemented}}",
+      "implemented": "已实现",
+      "partial": "部分实现",
+      "unimplemented": "未实现",
+      "caption": "按套件划分的规范一致性向量",
+      "colSuite": "套件",
+      "colPassed": "通过",
+      "colTotal": "总计"
     }
   },
   "compare": {

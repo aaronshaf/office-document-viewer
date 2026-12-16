@@ -54,6 +54,15 @@ import {
   type OdfFillImageDef,
 } from './styles.js';
 import { parseOdfLengthPt, parseOdfPercent } from './units.js';
+import {
+  evalOdfEquations,
+  expandOdfEnhancedPath,
+  isExplicitOdfViewBox,
+  odfTextAreaInsetsPt,
+  parseOdfModifiers,
+  resolveOdfViewBox,
+  type OdfTextInsets,
+} from './enhancedGeometry.js';
 
 /** Default canvas when the page layout declares no size: 16:9 at 10in x 5.625in. */
 const DEFAULT_SLIDE_WIDTH_PT = 720;
@@ -996,61 +1005,17 @@ function presetShapePath(type: string | undefined): { svgPath: string; svgViewBo
   }
 }
 
-/**
- * Converts an ODF `draw:enhanced-path` (ODF 1.3 §19.145) into an SVG `d` string.
- * `N`/`F`/`S` are sub-path markers (no-fill / no-stroke / new sub-path). `U`/`T` are
- * clockwise / counter-clockwise ellipses (`x y x-radius y-radius start-angle end-angle`).
- */
-function normalizeEnhancedPath(raw: string): string {
-  const tokens = raw.trim().split(/\s+/).filter((t) => t !== '');
-  const out: string[] = [];
-  let i = 0;
-  const num = (): number | undefined => {
-    const v = Number.parseFloat(tokens[i] ?? '');
-    if (!Number.isFinite(v)) return undefined;
-    i += 1;
-    return v;
+function mergeTextInsets(base: BoxSpacingPt | undefined, extra: OdfTextInsets | undefined): BoxSpacingPt | undefined {
+  if (extra === undefined) return base;
+  if (base === undefined) return extra;
+  const merged = {
+    top: base.top + extra.top,
+    right: base.right + extra.right,
+    bottom: base.bottom + extra.bottom,
+    left: base.left + extra.left,
   };
-  while (i < tokens.length) {
-    const cmd = tokens[i] as string;
-    if (cmd === 'N' || cmd === 'F' || cmd === 'S') {
-      i += 1;
-      continue;
-    }
-    if (cmd === 'U' || cmd === 'T') {
-      i += 1;
-      const x = num();
-      const y = num();
-      const rx = num();
-      const ry = num();
-      const t0 = num();
-      const t1 = num();
-      if (x === undefined || y === undefined || rx === undefined || ry === undefined || t0 === undefined || t1 === undefined) {
-        break;
-      }
-      const span = Math.abs(t1 - t0);
-      if (span >= 359.9 || span < 1e-6) {
-        // Full ellipse: two SVG half-arcs, matching `presetShapePath('ellipse')`.
-        const top = `${x} ${y - ry}`;
-        const bot = `${x} ${y + ry}`;
-        out.push(`M ${top} A ${rx} ${ry} 0 1 0 ${bot} A ${rx} ${ry} 0 1 0 ${top} Z`);
-      } else {
-        const rad0 = (t0 * Math.PI) / 180;
-        const rad1 = (t1 * Math.PI) / 180;
-        const x0 = x + rx * Math.cos(rad0);
-        const y0 = y - ry * Math.sin(rad0);
-        const x1 = x + rx * Math.cos(rad1);
-        const y1 = y - ry * Math.sin(rad1);
-        const large = span > 180 ? 1 : 0;
-        const sweep = cmd === 'U' ? 1 : 0;
-        out.push(`M ${x0} ${y0} A ${rx} ${ry} 0 ${large} ${sweep} ${x1} ${y1}`);
-      }
-      continue;
-    }
-    out.push(cmd);
-    i += 1;
-  }
-  return out.join(' ').replace(/\s+/g, ' ').trim();
+  if (merged.top === 0 && merged.right === 0 && merged.bottom === 0 && merged.left === 0) return undefined;
+  return merged;
 }
 
 function enhancedPathIsSvgSafe(d: string): boolean {
@@ -1291,16 +1256,33 @@ function parseSlide(
       if (el.localName === 'custom-shape') {
         const geom = childElements(el, ODF_NS.draw, 'enhanced-geometry')[0];
         const blocks = parseTextBlocks(el, ctx);
+        let areaInsets: OdfTextInsets | undefined = undefined;
         if (geom !== undefined) {
           const rawPath = dr(geom, 'enhanced-path');
           const geomType = dr(geom, 'type');
           const preset = presetShapePath(geomType);
-          const converted = rawPath !== undefined && rawPath.trim() !== '' ? normalizeEnhancedPath(rawPath) : '';
+          const rawViewBox = sv(geom, 'viewBox');
+          const viewBox = resolveOdfViewBox(rawViewBox);
+          const modifiers = parseOdfModifiers(dr(geom, 'modifiers'));
+          const equationDefs = childElements(geom, ODF_NS.draw, 'equation')
+            .map((eq) => ({ name: dr(eq, 'name') ?? '', formula: dr(eq, 'formula') ?? '0' }))
+            .filter((eq) => eq.name !== '');
+          const solved = evalOdfEquations(equationDefs, modifiers, viewBox, {
+            hasstroke: gProps?.stroke === 'none' ? 0 : 1,
+            hasfill: gProps?.fill === 'none' ? 0 : 1,
+          });
+          const converted =
+            rawPath !== undefined && rawPath.trim() !== ''
+              ? expandOdfEnhancedPath(rawPath, { modifiers, equations: solved })
+              : '';
+          areaInsets = odfTextAreaInsetsPt(dr(geom, 'text-areas'), viewBox, widthPt, heightPt, modifiers, solved);
           // ODF maps `svg:viewBox` onto the frame rectangle (non-uniform scale). A square
           // 21600×21600 ellipse viewBox would otherwise letterbox into a circle in CSS/SVG.
           const mappedEllipse = ellipsePathForFrame(geomType, converted, widthPt, heightPt);
           const svgPath = mappedEllipse?.svgPath ?? (enhancedPathIsSvgSafe(converted) ? converted : preset.svgPath);
-          const svgViewBox = mappedEllipse?.svgViewBox ?? sv(geom, 'viewBox') ?? preset.svgViewBox;
+          const svgViewBox =
+            mappedEllipse?.svgViewBox ??
+            (isExplicitOdfViewBox(rawViewBox) ? rawViewBox!.trim().replace(/\s+/g, ' ') : `${viewBox.minX} ${viewBox.minY} ${viewBox.width} ${viewBox.height}`);
           const shape = buildShapeContent(svgPath, svgViewBox, styleName, presStyleName, ctx, env.graphic, widthPt, heightPt);
           elements.push({
             id: `slide${index + 1}-el${elements.length + 1}`,
@@ -1316,6 +1298,8 @@ function parseSlide(
           z++;
         }
         if (blocks.length > 0) {
+          const layout = textLayoutFromGraphic(gProps);
+          const insetsPt = mergeTextInsets(layout.insetsPt, areaInsets);
           elements.push({
             id: `slide${index + 1}-el${elements.length + 1}`,
             xPt,
@@ -1325,7 +1309,12 @@ function parseSlide(
             ...(xf.rotationDeg !== undefined ? { rotationDeg: xf.rotationDeg } : {}),
             zIndex: geom !== undefined ? zIndex : z++,
             ...(geom === undefined && shadowCss !== undefined ? { shadowCss } : {}),
-            content: { type: 'text', blocks, ...textLayoutFromGraphic(gProps) },
+            content: {
+              type: 'text',
+              blocks,
+              ...(layout.verticalAlign !== undefined ? { verticalAlign: layout.verticalAlign } : {}),
+              ...(insetsPt !== undefined ? { insetsPt } : {}),
+            },
           });
           if (geom === undefined) z++;
           if (titleText === undefined && cls === 'title') {

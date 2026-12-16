@@ -12,7 +12,7 @@ import type {
 import { NS } from '../../xml/namespaces.js';
 import { childElements, parseXml, type XmlElement } from '../../xml/parser.js';
 import { resolveColor, type Theme } from '../ooxml/theme.js';
-import { clampBorderEighths, eighthsOfPointToPt, halfPointsToPt, parseIntAttr, parseToggleAttr, twipsToPt, type ToggleValue } from '../ooxml/units.js';
+import { clampBorderEighths, eighthsOfPointToPt, halfPointsToPt, parseIntAttr, parseOnOffToken, parseToggleAttr, twipsToPt, type ToggleValue } from '../ooxml/units.js';
 import { wAttr, wChild, wChildren, wVal } from '../ooxml/wml.js';
 import { sanitizeCssColor } from '../../security/sanitize.js';
 
@@ -94,6 +94,13 @@ export interface ParaProps {
   alignment?: TextAlignment;
   spaceBeforePt?: number;
   spaceAfterPt?: number;
+  /**
+   * ECMA-376 §17.3.1.33: `true` when `beforeAutospacing` is on; `false` when explicitly cleared.
+   * Absent means this layer did not mention autospacing (inherited auto still wins over a bare `w:before`).
+   */
+  beforeAutospacing?: boolean;
+  /** Same as `beforeAutospacing` for `w:after` / `afterAutospacing`. */
+  afterAutospacing?: boolean;
   lineHeight?: number;
   lineHeightRule?: NonNullable<ParagraphStyle['lineHeightRule']>;
   /** `w:spacing/@w:line` in pt when `lineHeightRule` is `exact` / `atLeast`. */
@@ -482,6 +489,55 @@ export function sanitizeLanguageTag(raw: string | undefined): string | undefined
 export interface ParsePropsOptions {
   /** When true, nested `w:rPrChange` / `w:pPrChange` snapshots override outer accepted values. */
   readonly showOriginal?: boolean;
+  /**
+   * HTML paragraph auto-spacing in pt (§17.3.1.33). Defaults to 14pt; 5pt (100 twips) when
+   * `w:doNotUseHTMLParagraphAutoSpacing` is set. Live `parseDocx` injects this via `beginLiveDocxParse`.
+   */
+  readonly htmlAutoSpacingPt?: number;
+}
+
+/** Word/LibreOffice HTML auto spacing (280 twips). */
+export const HTML_PARAGRAPH_AUTO_SPACING_PT = 14;
+/** Compat auto spacing when `w:doNotUseHTMLParagraphAutoSpacing` is on (100 twips). */
+export const HTML_PARAGRAPH_AUTO_SPACING_COMPAT_PT = 5;
+
+interface LiveDocxParseState {
+  htmlAutoSpacingPt: number;
+  showOriginal: boolean;
+}
+
+const defaultLiveParse: LiveDocxParseState = {
+  htmlAutoSpacingPt: HTML_PARAGRAPH_AUTO_SPACING_PT,
+  showOriginal: false,
+};
+
+let liveParse: LiveDocxParseState = { ...defaultLiveParse };
+
+/** Installs document-wide parse flags used by `parseRunProps` / `parseParagraphProps` during `parseDocx`. */
+export function beginLiveDocxParse(state: Partial<LiveDocxParseState> = {}): void {
+  liveParse = { ...defaultLiveParse, ...state };
+}
+
+/** Restores default live-parse flags. Always pair with `beginLiveDocxParse` in a `finally`. */
+export function endLiveDocxParse(): void {
+  liveParse = { ...defaultLiveParse };
+}
+
+/** 14pt unless settings enable `w:doNotUseHTMLParagraphAutoSpacing` (then 5pt / 100 twips). */
+export function htmlAutoSpacingPtFromSettings(settingsRoot: XmlElement | undefined): number {
+  if (settingsRoot === undefined) return HTML_PARAGRAPH_AUTO_SPACING_PT;
+  const compat = wChild(settingsRoot, 'compat');
+  const el =
+    wChild(compat, 'doNotUseHTMLParagraphAutoSpacing') ?? wChild(settingsRoot, 'doNotUseHTMLParagraphAutoSpacing');
+  return parseToggleAttr(el) === 'on' ? HTML_PARAGRAPH_AUTO_SPACING_COMPAT_PT : HTML_PARAGRAPH_AUTO_SPACING_PT;
+}
+
+function effectiveShowOriginal(options?: ParsePropsOptions): boolean {
+  return options?.showOriginal === true || liveParse.showOriginal;
+}
+
+function effectiveHtmlAutoSpacingPt(options?: ParsePropsOptions): number {
+  return options?.htmlAutoSpacingPt ?? liveParse.htmlAutoSpacingPt;
 }
 
 function mergeTrackedRunProps(accepted: RunProps, change: RunProps | undefined, showOriginal: boolean): RunProps {
@@ -493,10 +549,15 @@ function mergeTrackedRunProps(accepted: RunProps, change: RunProps | undefined, 
 export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefined, options?: ParsePropsOptions): RunProps {
   const out: RunProps = {};
   if (rPr === undefined) return out;
-  const showOriginal = options?.showOriginal === true;
+  const showOriginal = effectiveShowOriginal(options);
   const rPrChange = wChild(rPr, 'rPrChange');
   const changeSnapshot =
-    showOriginal && rPrChange !== undefined ? parseRunProps(wChild(rPrChange, 'rPr'), theme, { showOriginal: false }) : undefined;
+    showOriginal && rPrChange !== undefined
+      ? parseRunProps(wChild(rPrChange, 'rPr'), theme, {
+          showOriginal: false,
+          ...(options?.htmlAutoSpacingPt !== undefined ? { htmlAutoSpacingPt: options.htmlAutoSpacingPt } : {}),
+        })
+      : undefined;
 
   const rStyle = wVal(wChild(rPr, 'rStyle'));
   if (rStyle !== undefined) out.styleId = rStyle;
@@ -633,12 +694,16 @@ export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefi
   return mergeTrackedRunProps(out, changeSnapshot, showOriginal);
 }
 
-/** §17.3.1.33 `beforeAutospacing` / `afterAutospacing`: HTML-style auto spacing (280 twips = 14 pt in Word/LibreOffice). */
-const AUTO_SPACING_PT = 14;
-
 function isOnAttr(v: string | undefined): boolean {
   const t = v?.trim().toLowerCase();
   return t === '1' || t === 'true' || t === 'on';
+}
+
+/** ST_OnOff for spacing autospacing attributes; `undefined` when the attribute is absent or unrecognised. */
+function autospacingFlag(raw: string | undefined): boolean | undefined {
+  if (raw === undefined) return undefined;
+  const parsed = parseOnOffToken(raw);
+  return parsed === null ? undefined : parsed;
 }
 
 function onOff(el: XmlElement | undefined): boolean | undefined {
@@ -699,11 +764,12 @@ function mergeTrackedParaProps(accepted: ParaProps, change: ParaProps | undefine
 export function parseParagraphProps(pPr: XmlElement | undefined, theme: Theme | undefined, options?: ParsePropsOptions): ParaProps {
   const out: ParaProps = {};
   if (pPr === undefined) return out;
-  const showOriginal = options?.showOriginal === true;
+  const showOriginal = effectiveShowOriginal(options);
+  const autoPt = effectiveHtmlAutoSpacingPt(options);
   const pPrChange = wChild(pPr, 'pPrChange');
   const changeSnapshot =
     showOriginal && pPrChange !== undefined
-      ? parseParagraphProps(wChild(pPrChange, 'pPr'), theme, { showOriginal: false })
+      ? parseParagraphProps(wChild(pPrChange, 'pPr'), theme, { showOriginal: false, htmlAutoSpacingPt: autoPt })
       : undefined;
 
   const pStyle = wVal(wChild(pPr, 'pStyle'));
@@ -737,11 +803,28 @@ export function parseParagraphProps(pPr: XmlElement | undefined, theme: Theme | 
     const line = parseIntAttr(spacing, 'line');
     const rule = wAttr(spacing, 'lineRule');
     // ECMA-376 Part 1 §17.3.1.33: when beforeAutospacing / afterAutospacing is enabled,
-    // any w:before / w:beforeLines (or w:after / w:afterLines) on the same w:spacing element is ignored.
-    if (isOnAttr(wAttr(spacing, 'beforeAutospacing'))) out.spaceBeforePt = AUTO_SPACING_PT;
-    else if (before !== undefined) out.spaceBeforePt = twipsToPt(before);
-    if (isOnAttr(wAttr(spacing, 'afterAutospacing'))) out.spaceAfterPt = AUTO_SPACING_PT;
-    else if (after !== undefined) out.spaceAfterPt = twipsToPt(after);
+    // any w:before / w:beforeLines (or w:after / w:afterLines) on the same w:spacing element is ignored
+    // unless the flag is explicitly cleared (`0` / `false` / `off`).
+    const beforeAuto = autospacingFlag(wAttr(spacing, 'beforeAutospacing'));
+    const afterAuto = autospacingFlag(wAttr(spacing, 'afterAutospacing'));
+    if (beforeAuto === true) {
+      out.beforeAutospacing = true;
+      out.spaceBeforePt = autoPt;
+    } else if (beforeAuto === false) {
+      out.beforeAutospacing = false;
+      if (before !== undefined) out.spaceBeforePt = twipsToPt(before);
+    } else if (before !== undefined) {
+      out.spaceBeforePt = twipsToPt(before);
+    }
+    if (afterAuto === true) {
+      out.afterAutospacing = true;
+      out.spaceAfterPt = autoPt;
+    } else if (afterAuto === false) {
+      out.afterAutospacing = false;
+      if (after !== undefined) out.spaceAfterPt = twipsToPt(after);
+    } else if (after !== undefined) {
+      out.spaceAfterPt = twipsToPt(after);
+    }
     if (line !== undefined && line > 0) {
       if (rule === 'exact' || rule === 'atLeast') {
         out.lineHeightRule = rule;

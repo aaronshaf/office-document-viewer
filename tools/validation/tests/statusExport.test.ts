@@ -4,9 +4,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+import { runFactsConformance } from '../src/facts/viewerOracle.js';
+import { verifyFactsLedger } from '../src/facts/factsLedger.js';
 import {
   buildDeepPageSamplesFromVisual,
   loadPdfjsParityFromCache,
+  mapFactsByStatusForStatus,
+  mapFactsSuitesForStatus,
   mapWasmIslandsForStatus,
   parseExportStatusArgv,
 } from '../src/visual/exportStatusReport.js';
@@ -108,5 +112,30 @@ describe('exportStatusReport enrichment helpers', () => {
     expect(samples[0]!.sampledPages).toEqual([1, 20, 40]);
     expect(samples[0]!.pageSsim).toEqual([0.99, 0.98, 0.97]);
     expect(samples[0]!.meanSsim).toBeCloseTo(0.98, 4);
+  });
+
+  it('mapFactsByStatusForStatus exports implemented / partial / unimplemented counts that sum to the ledger total', () => {
+    const ledger = verifyFactsLedger();
+    const byStatus = mapFactsByStatusForStatus(ledger.byStatus);
+    expect(Object.keys(byStatus).sort()).toEqual(['implemented', 'partial', 'unimplemented']);
+    expect(byStatus.implemented + byStatus.partial + byStatus.unimplemented).toBe(ledger.totalFacts);
+    expect(byStatus).toEqual(ledger.byStatus);
+  });
+
+  it('mapFactsSuitesForStatus lists every Lean suite with passed and total vector counts', () => {
+    const run = runFactsConformance();
+    const suites = mapFactsSuitesForStatus(run.suites);
+    expect(suites).toHaveLength(50);
+    expect(suites.every((s) => typeof s.name === 'string' && s.name.length > 0)).toBe(true);
+    expect(suites.reduce((n, s) => n + s.total, 0)).toBe(run.totalCases);
+    expect(suites.reduce((n, s) => n + s.passed, 0)).toBe(run.passed);
+    expect(suites.every((s) => s.passed <= s.total)).toBe(true);
+  });
+
+  it('mapFactsSuitesForStatus counts failed and unimplemented vectors inside total but not passed', () => {
+    const mapped = mapFactsSuitesForStatus([
+      { suite: 'units', passed: 3, failed: 1, unimplemented: 2 },
+    ]);
+    expect(mapped).toEqual([{ name: 'units', passed: 3, total: 6 }]);
   });
 });

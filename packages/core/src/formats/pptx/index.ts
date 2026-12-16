@@ -30,6 +30,7 @@ import { childElements, findDescendant, firstChild, getAttr, getAttrLocal, parse
 import { parseChartPartDetailed } from '../docx/chart.js';
 import { detectImageMime } from '../docx/drawing.js';
 import type { ParseOptions } from '../docx/index.js';
+import { parsePptxTiming } from '../ooxml/animations.js';
 import { deobfuscateOdttf } from '../ooxml/fonts.js';
 import { isHeaderFooterEnabled, isSlideHidden } from '../ooxml/formControls.js';
 import {
@@ -206,65 +207,6 @@ function parseShapeSlideJump(sp: XmlElement, ctx: PptxContext): number | undefin
   const num = ctx.slidePartToNumber?.get(part);
   if (num === undefined) return undefined;
   return num - 1;
-}
-
-function collectSpTgtIds(container: XmlElement, out: string[], prefix: string): void {
-  const stack: XmlElement[] = [container];
-  while (stack.length > 0) {
-    const el = stack.pop() as XmlElement;
-    if (el.ns === PML_NS && el.localName === 'spTgt') {
-      const spid = getAttr(el, null, 'spid');
-      if (spid !== undefined && spid !== '') out.push(`${prefix}shape-${spid}`);
-    }
-    for (const child of el.children) {
-      if (child.type === 'element') stack.push(child);
-    }
-  }
-}
-
-function isClickTimingNode(cTn: XmlElement): boolean {
-  const nodeType = getAttr(cTn, null, 'nodeType');
-  if (nodeType === 'clickEffect') return true;
-  const stCond = childElements(cTn, PML_NS, 'stCondLst')[0];
-  if (stCond === undefined) return false;
-  for (const cond of childElements(stCond, PML_NS, 'cond')) {
-    const evt = getAttr(cond, null, 'evt');
-    if (evt === 'onClick') return true;
-  }
-  return false;
-}
-
-function parseAnimationSteps(root: XmlElement, idPrefix: string): readonly SlideAnimationStep[] | undefined {
-  const timing = childElements(root, PML_NS, 'timing')[0];
-  if (timing === undefined) return undefined;
-  const steps: SlideAnimationStep[] = [];
-  const stack: XmlElement[] = [timing];
-  while (stack.length > 0) {
-    const el = stack.pop() as XmlElement;
-    if (el.ns === PML_NS && el.localName === 'par') {
-      const cTn = childElements(el, PML_NS, 'cTn')[0];
-      if (cTn !== undefined && isClickTimingNode(cTn)) {
-        const ids: string[] = [];
-        collectSpTgtIds(el, ids, idPrefix);
-        const nodeType = getAttr(cTn, null, 'nodeType');
-        const trigger =
-          nodeType === 'withEffect' ? 'withPrevious' : nodeType === 'afterEffect' ? 'afterPrevious' : 'click';
-        const effect = childElements(cTn, PML_NS, 'animEffect')[0];
-        const effectName = effect === undefined ? undefined : getAttr(effect, null, 'filter') ?? getAttr(effect, null, 'transition');
-        if (ids.length > 0) {
-          steps.push({
-            elementIds: ids,
-            trigger,
-            ...(effectName !== undefined && effectName !== '' ? { effect: effectName } : {}),
-          });
-        }
-      }
-    }
-    for (const child of el.children) {
-      if (child.type === 'element') stack.push(child);
-    }
-  }
-  return steps.length > 0 ? steps : undefined;
 }
 
 function shapeId(sp: XmlElement, ctx: PptxContext): string {
@@ -989,7 +931,7 @@ function parseSlide(
   }
 
   const hidden = isSlideHidden(getAttr(root, null, 'show'));
-  const animationSteps = parseAnimationSteps(root, '');
+  const animationSteps = parsePptxTiming(root, '');
   return {
     index,
     name: slideRid,

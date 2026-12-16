@@ -1014,6 +1014,13 @@ export interface PdfAnnotation {
   readonly comb?: boolean;
   /** Text field `/Ff` Multiline flag. */
   readonly multiline?: boolean;
+  /** Declarative `AFSimple_Calculate` formula parsed without JS eval (ISO 32000-1 §12.7.5.2). */
+  readonly simpleCalc?: {
+    readonly op: 'SUM' | 'AVG' | 'PRD' | 'MIN' | 'MAX';
+    readonly sources: readonly string[];
+  };
+  /** Locked by a PDF `/FieldMDP` signature transform dictionary. */
+  readonly lockedBySignature?: boolean;
   /** Text field `/Ff` Password flag. */
   readonly password?: boolean;
   /** Indirect PDF object number of the widget annotation (used for lossless incremental form saving). */
@@ -1081,6 +1088,33 @@ export interface PdfSignatureInfo {
   readonly issuerSubject?: string;
   /** Whether the signed messageDigest matched the actual PDF byte ranges (independent of CA trust). */
   readonly digestMatches?: boolean;
+  /** Signature `/SubFilter` (e.g. `adbe.pkcs7.detached`, `ETSI.CAdES.detached`, `ETSI.RFC3161`). */
+  readonly subFilter?: string;
+  /** True when `/SubFilter` is `ETSI.RFC3161` (PAdES DocTimeStamp). */
+  readonly isDocTimeStamp?: boolean;
+  /** True when `/ByteRange` covers the entire PDF up to EOF (no trailing incremental update). */
+  readonly coversFullFile?: boolean;
+  /** True when an incremental update after `/ByteRange` modifies page/annotation objects (shadow-attack signal). */
+  readonly shadowAttackRisk?: boolean;
+  /** Parsed `/FieldMDP` transform parameters restricting edits on locked fields. */
+  readonly fieldMdp?: {
+    readonly action: 'All' | 'Include' | 'Exclude';
+    readonly fields: readonly string[];
+  };
+  /** Uppercase SHA-1 hex digest of raw `/Contents` DER used to match `/DSS /VRI/<KEY>`. */
+  readonly vriKeySha1?: string;
+  /** PAdES `/DSS` / `/VRI` long-term validation metadata when present in the catalog. */
+  readonly ltv?: {
+    readonly dssPresent: boolean;
+    readonly hasLtvMaterial: boolean;
+    readonly certCount: number;
+    readonly ocspCount: number;
+    readonly crlCount: number;
+    readonly vriCount: number;
+    readonly vriMatched?: boolean;
+    readonly vriTimestamp?: string;
+    readonly hasTimestampToken?: boolean;
+  };
 }
 
 export interface PdfPermissions {
@@ -1140,6 +1174,16 @@ export interface PdfDocumentIR extends BaseDocumentIR {
   readonly ocgs?: readonly PdfOcgEntry[];
   readonly signatures?: readonly PdfSignatureInfo[];
   readonly a11yInference?: PdfA11yInferenceSummary;
+  /** AcroForm `/CO` field calculation order (fully-qualified field names). */
+  readonly calcOrder?: readonly string[];
+  /** True when the PDF carries a dynamic `/AcroForm /XFA` stub form. */
+  readonly hasDynamicXfa?: boolean;
+  /** Declared archival / accessibility / print-exchange profile claims from XMP & `/OutputIntents`. */
+  readonly pdfProfiles?: {
+    readonly pdfA?: string;
+    readonly pdfUA?: string;
+    readonly pdfX?: string;
+  };
 }
 
 export type OfficeDocumentIR = FlowDocumentIR | PresentationIR | PdfDocumentIR;

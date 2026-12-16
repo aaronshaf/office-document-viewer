@@ -122,11 +122,12 @@
       "id": "pdf.syntax.streamLengthRecovery",
       "kind": "behavior",
       "subject": ["/Length", "endstream"],
-      "value": "/Length gives the byte count of stream data and may be a direct integer or an indirect reference; when the declared length disagrees with the position of the endstream keyword, viewers commonly accept the data up to endstream",
+      "value": "/Length gives the byte count of stream data and may be a direct integer or an indirect reference; when the declared length disagrees with the position of the endstream keyword, qpdf 11.9 and Poppler 24.02 recover the stream by scanning to endstream (qpdf exit 3 with a recovered length, whether Length was too short or too long)",
       "viewer_relevance": "stream length errors are common in files written by hand-edited tools, and a viewer must decide which of the two boundaries to trust",
-      "needs": "pin which boundary each major viewer prefers when they disagree",
+      "note": "Acrobat's preference when Length and endstream disagree was not measured; qpdf and Poppler both prefer endstream",
       "provenance": [
         { "spec": "ISO-32000-1", "ref": "§7.3.8.2 Stream Length" },
+        { "spec": "observation", "ref": "qpdf 11.9 --check and Poppler 24.02 pdftotext on mismatched /Length vs endstream" },
         { "spec": "corpus", "ref": "d01-syntax-xref" }
       ],
       "confidence": "inferred"
@@ -137,7 +138,8 @@
       "subject": ["N G obj", "trailer", "startxref"],
       "value": "when the cross-reference data is unusable, a viewer can scan the body for N G obj headers and trailer dictionaries; the last definition of each object number wins, and Root comes from the last trailer that carries one",
       "viewer_relevance": "this is the usual recovery path for files with a stale startxref; the exact rules differ by implementation",
-      "needs": "compare rebuild rules across at least two viewers before recommending one behavior",
+      "needs": "compare rebuild rules across at least two viewers on a stale-startxref file before recommending one behavior",
+      "note": "alloy-pdf-bad-xref is a dangling Metadata reference (qpdf --check exit 0), not a broken xref table, so it does not exercise rebuild",
       "provenance": [
         { "spec": "ISO-32000-1", "ref": "§7.5.4 Cross-Reference Table" },
         { "spec": "corpus", "ref": "alloy-pdf-bad-xref" }

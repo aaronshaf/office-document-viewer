@@ -8,6 +8,7 @@ import {
   loadVendoredFactSets,
   resolveFactCoverage,
   verifyFactsLedger,
+  type FactImplementationStatus,
 } from '../src/facts/factsLedger.js';
 import { REPO_ROOT, VENDOR_DIR } from '../src/facts/syncFacts.js';
 
@@ -35,6 +36,13 @@ const R30_FACT_SETS = [
   'style-resolution.json',
 ] as const;
 
+/** Fact sets added in upstream 26d57b7 (Waves A-G) that are in ODV scope: 36 facts with explicit per-fact rows. */
+const WAVE18_FACT_SETS = [
+  'ole2-cfb-embedded-objects.json',
+  'pdf-a4-ua2-x-profiles.json',
+  'pml-odp-animations-timing.json',
+] as const;
+
 /** Fact sets added in upstream b5fccff that are in ODV scope and carry explicit per-fact rows. */
 const B5FCCFF_FACT_SETS = [
   'dml-preset-guides-effects.json',
@@ -56,8 +64,8 @@ describe('facts compliance ledger', () => {
   it('verifies cleanly against the vendored snapshot', () => {
     expect(report.errors).toEqual([]);
     expect(report.ok).toBe(true);
-    expect(report.totalFactSets).toBe(114);
-    expect(report.totalFacts).toBe(1566);
+    expect(report.totalFactSets).toBe(117);
+    expect(report.totalFacts).toBe(1603);
     expect(report.errors).toHaveLength(0);
     expect(report.unmappedFactIds).toHaveLength(0);
     expect(report.staleFactIds).toHaveLength(0);
@@ -153,6 +161,25 @@ describe('facts compliance ledger', () => {
     expect(count).toBe(55);
   });
 
+  it('maps every fact added in upstream 26d57b7 with an explicit per-fact row and a valid implementationStatus', () => {
+    const sets = loadVendoredFactSets();
+    let count = 0;
+    for (const set of WAVE18_FACT_SETS) {
+      const ids = sets.get(set) ?? [];
+      expect(ids.length, `${set} is missing from the vendored snapshot`).toBeGreaterThan(0);
+      for (const id of ids) {
+        count++;
+        const spec = FACT_ID_OVERRIDES[id];
+        expect(spec, `${id} (${set}) has no explicit ledger row`).toBeDefined();
+        expect(spec?.implementationStatus, `${id} needs implemented | partial | unimplemented`).toMatch(
+          /^(implemented|partial|unimplemented)$/,
+        );
+      }
+    }
+    expect(count).toBe(36);
+    expect(FACT_ID_OVERRIDES['wml.pPr.spacing.autospacing']?.implementationStatus).toBe('partial');
+  });
+
   it('has a default entry for every vendored fact set and no extras', () => {
     expect(Object.keys(FACT_SET_COVERAGE).sort()).toEqual([...loadVendoredFactSets().keys()]);
   });
@@ -195,5 +222,47 @@ describe('facts compliance ledger', () => {
 
   it('flags a fact with no ledger entry (ratchet self-check)', () => {
     expect(resolveFactCoverage('not-a-real-set.json', 'not.a.real.fact')).toBeUndefined();
+  });
+
+  /**
+   * CI status ratchet (Wave 19B). `unimplemented` is the ceiling: a fact that falls back to unimplemented, or a new fact
+   * added without an explicit status, raises the count and fails here. Lower the ceiling only when a fact is promoted.
+   */
+  describe('implementation status ratchet', () => {
+    /** Post-Wave-19B count of facts whose resolved status is `unimplemented`. */
+    const CURRENT_UNIMPLEMENTED_CEILING = 37;
+
+    it('computes byStatus across all 1,603 facts using FACT_ID_OVERRIDES with FACT_SET_COVERAGE defaults', () => {
+      const report = verifyFactsLedger();
+      expect(report.totalFacts).toBe(1603);
+      const counts: Record<FactImplementationStatus, number> = { implemented: 0, partial: 0, unimplemented: 0 };
+      for (const [set, ids] of loadVendoredFactSets()) {
+        for (const id of ids) {
+          const spec = FACT_ID_OVERRIDES[id] ?? FACT_SET_COVERAGE[set];
+          counts[spec?.implementationStatus ?? 'implemented'] += 1;
+        }
+      }
+      expect(report.byStatus).toEqual(counts);
+      expect(report.byStatus.implemented + report.byStatus.partial + report.byStatus.unimplemented).toBe(1603);
+    });
+
+    it('ratchets unimplemented facts to the post-Wave-19B ceiling', () => {
+      const report = verifyFactsLedger();
+      expect(report.byStatus.unimplemented).toBeLessThanOrEqual(CURRENT_UNIMPLEMENTED_CEILING);
+    });
+
+    it('cites at least one existing non-test implementation file under packages/ or apps/ for every explicit implemented row', () => {
+      const implementedIds = Object.entries(FACT_ID_OVERRIDES)
+        .filter(([, spec]) => spec.implementationStatus === 'implemented')
+        .map(([id]) => id);
+      expect(implementedIds.length).toBeGreaterThan(0);
+      for (const id of implementedIds) {
+        const owners = FACT_ID_OVERRIDES[id]!.ownerFiles.filter(
+          (p) => (p.startsWith('packages/') || p.startsWith('apps/')) && !/\/tests?\/|\.test\./.test(p),
+        );
+        expect(owners.length, `${id} is implemented but cites no non-test packages/ or apps/ file`).toBeGreaterThan(0);
+        for (const p of owners) expect(existsSync(join(REPO_ROOT, p)), `${id} owner ${p}`).toBe(true);
+      }
+    });
   });
 });

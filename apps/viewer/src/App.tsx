@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import i18n from './i18n';
 import { DocumentLoadCoordinator, type OfficeDocumentIR } from '@office-document-viewer/core';
 import { Landing } from './components/Landing';
-import type { LandingFilterType, ViewerSearch } from './router';
+import type { ViewerSearch } from './router';
 import { PasswordDialog } from './components/PasswordDialog';
 import { Viewer, type ViewerUrlViewState } from './components/Viewer';
 import {
@@ -336,55 +336,6 @@ export function App() {
     cancelPending();
   }, [clearFileSearch, cancelPending]);
 
-  const setLandingFilterType = useCallback(
-    (type: LandingFilterType | undefined) => {
-      navigate({
-        to: '/',
-        search: (prev) => {
-          const next = { ...prev };
-          if (type === undefined) {
-            delete next.type;
-          } else {
-            next.type = type;
-          }
-          return next;
-        },
-      });
-    },
-    [navigate],
-  );
-
-  const setLandingQuery = useCallback(
-    (q: string) => {
-      navigate({
-        to: '/',
-        replace: true,
-        search: (prev) => {
-          const next = { ...prev };
-          if (q.trim() === '') {
-            delete next.q;
-          } else {
-            next.q = q;
-          }
-          return next;
-        },
-      });
-    },
-    [navigate],
-  );
-
-  const resetLandingFilters = useCallback(() => {
-    navigate({
-      to: '/',
-      search: (prev) => {
-        const next = { ...prev };
-        delete next.type;
-        delete next.q;
-        return next;
-      },
-    });
-  }, [navigate]);
-
   useEffect(() => {
     const coordinator = getCoordinator();
     const titles = titlesRef.current;
@@ -571,11 +522,6 @@ export function App() {
         loadingLabel={phase.kind === 'loading' ? t('app.opening', { title: phase.title }) : null}
         loadingProgress={phase.kind === 'loading' ? phase.progressFraction : null}
         loadingProgressDetail={phase.kind === 'loading' ? phase.progressDetail : null}
-        filterType={search.type}
-        searchQuery={search.q ?? ''}
-        onFilterTypeChange={setLandingFilterType}
-        onSearchQueryChange={setLandingQuery}
-        onResetFilters={resetLandingFilters}
         onOpenFile={openFile}
         onOpenRemote={openRemote}
         display={display}

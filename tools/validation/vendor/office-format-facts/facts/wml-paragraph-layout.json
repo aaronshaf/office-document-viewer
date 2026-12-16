@@ -59,6 +59,20 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "wml.pPr.spacing.autospacing",
+      "kind": "behavior",
+      "subject": ["w:spacing/@w:beforeAutospacing", "w:spacing/@w:afterAutospacing"],
+      "value": "when w:beforeAutospacing is true the consumer ignores explicit w:before and w:beforeLines and applies its own automatic space-before; w:afterAutospacing true likewise ignores w:after and w:afterLines",
+      "note": "ECMA-376 §17.3.1.33; LibreOffice Writer 24.2 FODT: w:before='2400' with beforeAutospacing=1 became fo:margin-top=0.1945in (auto), while beforeAutospacing=0 kept 1.6665in (2400 twips)",
+      "viewer_relevance": "honoring explicit w:before/w:after while autospacing is true double-applies spacing relative to Word and LibreOffice Writer",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.33 CT_Spacing beforeAutospacing/afterAutospacing" },
+        { "spec": "observation", "ref": "LibreOffice 24.2 Writer beforeAutospacing/afterAutospacing vs explicit w:before/w:after" },
+        { "spec": "corpus", "ref": "t15-paragraph-indents-spacing" }
+      ],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
       "id": "wml.pPr.spacing.collapse",
       "kind": "behavior",
       "subject": ["w:spacing", "w:contextualSpacing"],

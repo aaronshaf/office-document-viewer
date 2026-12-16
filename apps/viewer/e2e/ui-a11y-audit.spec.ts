@@ -74,13 +74,23 @@ test.describe('Landing page', () => {
     await expectZeroAxeViolations(page, 'landing (dark, high contrast)');
   });
 
-  test('exposes banner, navigation, main and a level-1 heading with no skipped levels', async ({ page }) => {
+  test('is a serene single column: banner, main, one h1, no search, filter sidebar or format chips', async ({
+    page,
+  }) => {
     await setDisplay(page, 'light');
     await page.goto('/');
     await expect(page.getByRole('banner')).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'File categories' })).toBeVisible();
     await expect(page.getByRole('main')).toBeVisible();
-    await expect(page.getByRole('search')).toBeVisible();
+    await expect(page.getByRole('contentinfo')).toBeVisible();
+
+    // The old library chrome is gone.
+    await expect(page.getByRole('search')).toHaveCount(0);
+    await expect(page.getByRole('searchbox')).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'File categories' })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Filter by format' })).toHaveCount(0);
+    for (const label of ['All files', 'Documents', 'PDFs', 'Presentations']) {
+      await expect(page.getByRole('button', { name: label, exact: true })).toHaveCount(0);
+    }
 
     const headingLevels = await page
       .getByRole('heading')
@@ -94,7 +104,88 @@ test.describe('Landing page', () => {
     }
   });
 
-  test('skip link is the first Tab stop and moves focus into the document browser', async ({ page }) => {
+  test('lists exactly five showcase documents, one per format, with badges', async ({ page }) => {
+    await setDisplay(page, 'light');
+    await page.goto('/');
+    const list = page.getByRole('region', { name: 'Showcase documents' }).getByRole('list');
+    const items = list.getByRole('listitem');
+    await expect(items).toHaveCount(5);
+    const rows = list.getByRole('button');
+    await expect(rows).toHaveCount(5);
+
+    const formats = ['DOCX', 'ODT', 'PDF', 'PPTX', 'ODP'];
+    for (const [index, format] of formats.entries()) {
+      const row = rows.nth(index);
+      await expect(row).toContainText(format);
+      await expect(row).toHaveAttribute(
+        'title',
+        `/test-documents/office-document-viewer-showcase.${format.toLowerCase()}`,
+      );
+      await expect(row.locator('svg').first()).toBeVisible();
+    }
+    await expect(rows.nth(0)).toContainText('20-page showcase · charts, OMML math, footnotes, columns, tracked changes');
+    await expect(rows.nth(3)).toContainText('12-slide deck · charts, diagrams, tables, speaker notes');
+
+    // Every showcase file ships with the app.
+    for (const format of formats) {
+      const response = await page.request.get(`/test-documents/office-document-viewer-showcase.${format.toLowerCase()}`);
+      expect(response.ok(), `${format} showcase file`).toBe(true);
+    }
+  });
+
+  test('opening a showcase row loads the document', async ({ page }) => {
+    await setDisplay(page, 'light');
+    await page.goto('/');
+    await page.getByTestId('showcase-pptx').click();
+    await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
+      timeout: 60_000,
+    });
+  });
+
+  test('desktop top bar is one row: brand left, theme, contrast, dyslexia and language right', async ({
+    page,
+  }) => {
+    await setDisplay(page, 'light');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    const header = page.getByRole('banner');
+    for (const id of ['theme-system', 'theme-light', 'theme-dark', 'high-contrast-toggle', 'dyslexia-toggle', 'language-selector']) {
+      await expect(page.getByTestId(id)).toBeVisible();
+    }
+    const brand = header.getByText('Office Document Viewer');
+    const tops = await Promise.all(
+      [brand, page.getByTestId('theme-system'), page.getByTestId('high-contrast-toggle'), page.getByTestId('language-selector')].map(
+        async (locator) => {
+          const box = await locator.boundingBox();
+          return (box?.y ?? 0) + (box?.height ?? 0) / 2;
+        },
+      ),
+    );
+    const spread = Math.max(...tops) - Math.min(...tops);
+    expect(spread, 'all top-bar controls share one row').toBeLessThan(12);
+    const brandBox = await brand.boundingBox();
+    const langBox = await page.getByTestId('language-selector').boundingBox();
+    expect((brandBox?.x ?? 0) + (brandBox?.width ?? 0)).toBeLessThan(langBox?.x ?? 0);
+  });
+
+  test('phone width (390px): no horizontal overflow, controls wrap, zero axe violations', async ({ page }) => {
+    await setDisplay(page, 'light');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Open an Office document' })).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    await page.getByRole('button', { name: 'Open URL', exact: true }).click();
+    const overflowWithForm = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflowWithForm).toBeLessThanOrEqual(0);
+    await expectZeroAxeViolations(page, 'landing (390px)');
+  });
+
+  test('skip link is the first Tab stop and moves focus into the showcase list', async ({ page }) => {
     await setDisplay(page, 'light');
     await page.goto('/');
     const skip = page.getByRole('link', { name: 'Skip to documents' });
@@ -104,25 +195,23 @@ test.describe('Landing page', () => {
     await expect(page.locator('#odv-landing-browser')).toBeFocused();
   });
 
-  test('the hidden file input is not a Tab stop; Tab from "Open file" reaches the category list', async ({
-    page,
-  }) => {
+  test('the hidden file input is not a Tab stop; Tab from "Open file" reaches "Open URL"', async ({ page }) => {
     await setDisplay(page, 'light');
     await page.goto('/');
     const openFile = page.getByRole('button', { name: 'Open file', exact: true });
     await openFile.focus();
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('navigation', { name: 'File categories' }).getByRole('button').first()).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Open URL', exact: true })).toBeFocused();
     // The input still exists for the Open file button and for programmatic uploads.
     await expect(page.locator('#document-file-input')).toHaveAttribute('hidden', '');
   });
 
-  test('"Open from link" disclosure: aria-expanded tracks state; Escape closes it and returns focus', async ({
+  test('"Open URL" disclosure: aria-expanded tracks state; Escape closes it and returns focus', async ({
     page,
   }) => {
     await setDisplay(page, 'light');
     await page.goto('/');
-    const trigger = page.getByRole('button', { name: 'Open from link', exact: true });
+    const trigger = page.getByRole('button', { name: 'Open URL', exact: true });
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await trigger.click();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -135,31 +224,39 @@ test.describe('Landing page', () => {
     await expect(trigger).toBeFocused();
   });
 
-  test('search input has an accessible name, a focus indicator and a labelled clear button', async ({ page }) => {
+  test('"Open URL" form opens a document by address', async ({ page }) => {
     await setDisplay(page, 'light');
     await page.goto('/');
-    const search = page.getByRole('searchbox', { name: 'Search sample documents' });
-    await search.focus();
-    await expect
-      .poll(() => search.evaluate((el) => getComputedStyle(el.parentElement!).boxShadow))
-      .not.toBe('none');
-
-    await search.fill('zzz-no-such-document');
-    await expect(page.getByText('No matching documents', { exact: true })).toBeVisible();
-    const clear = page.getByRole('button', { name: 'Clear search', exact: true });
-    await clear.click();
-    await expect(search).toHaveValue('');
-    await expect(search).toBeFocused();
+    await page.getByRole('button', { name: 'Open URL', exact: true }).click();
+    await page.getByRole('textbox').fill('/test-documents/english-en.docx');
+    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
+      timeout: 45_000,
+    });
   });
 
-  test('format chips and category buttons expose pressed state', async ({ page }) => {
+  test('footer keeps licence, GitHub and a link to the parity status page', async ({ page }) => {
     await setDisplay(page, 'light');
     await page.goto('/');
-    const group = page.getByRole('group', { name: 'Filter by format' });
-    await expect(group.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
-    const docx = group.getByRole('button', { name: /^Word$|^DOCX$/ }).first();
-    await docx.click();
-    await expect(docx).toHaveAttribute('aria-pressed', 'true');
+    const footer = page.getByRole('contentinfo');
+    await expect(footer).toContainText('Apache-2.0');
+    await expect(footer.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
+      'href',
+      'https://github.com/aaronshaf/office-document-viewer',
+    );
+    await expect(footer).toContainText('100% local');
+    await footer.getByRole('link', { name: 'Parity status' }).click();
+    await expect(page).toHaveURL(/\/status/);
+  });
+
+  test('showcase rows show a visible focus ring and the hover arrow reveals on focus', async ({ page }) => {
+    await setDisplay(page, 'light');
+    await page.goto('/');
+    const row = page.getByTestId('showcase-docx');
+    await row.focus();
+    await expect(row).toBeFocused();
+    const outline = await row.evaluate((el) => getComputedStyle(el).outlineStyle);
+    expect(outline).not.toBe('none');
   });
 });
 
@@ -485,5 +582,165 @@ test.describe('Viewer workspace — PDF layouts', () => {
     await page.getByRole('button', { name: 'Reader', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Reader', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expectZeroAxeViolations(page, 'PDF Reader mode (dark, high contrast)');
+  });
+});
+
+/* ------------------------------------------------------------------ /status: Spec Facts Conformance */
+
+test.describe('Status dashboard — Spec Facts Conformance', () => {
+  async function mockFacts(page: Page, withBreakdown: boolean): Promise<void> {
+    await page.route('**/status/parity-report.json', async (route) => {
+      const response = await route.fetch();
+      const report = (await response.json()) as { facts: Record<string, unknown> };
+      if (withBreakdown) {
+        report.facts.byStatus = { implemented: 412, partial: 57, unimplemented: 31 };
+        report.facts.suites = [
+          { name: 'OOXML wordprocessing', passed: 120, total: 120 },
+          { name: 'PDF interactive forms', passed: 41, total: 44 },
+        ];
+      } else {
+        delete report.facts.byStatus;
+        delete report.facts.suites;
+      }
+      await route.fulfill({ response, json: report });
+    });
+  }
+
+  test('renders the stacked status bar, legend tooltips and suite table with zero axe violations', async ({
+    page,
+  }) => {
+    await mockFacts(page, true);
+    await setDisplay(page, 'light');
+    await page.goto('/status');
+    await waitForStatusTable(page);
+    const section = page.getByTestId('spec-facts-conformance');
+    await expect(section.getByRole('heading', { name: 'Spec Facts Conformance' })).toBeVisible();
+    await expect(section.getByRole('img', { name: '412 implemented, 57 partial, 31 unimplemented' })).toBeVisible();
+    await expect(section.getByText('Implemented', { exact: true })).toBeVisible();
+    await expect(section.locator('abbr[data-tooltip*="fully implements"]')).toBeVisible();
+    const rows = section.locator('tbody tr');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1)).toContainText('PDF interactive forms');
+    await expect(rows.nth(1)).toContainText('41');
+    await expect(rows.nth(1)).toContainText('44');
+    await expectZeroAxeViolations(page, '/status Spec Facts (light)');
+
+    await page.evaluate(() => window.localStorage.setItem('odv:theme:v1', 'dark'));
+    await page.reload();
+    await waitForStatusTable(page);
+    await expectZeroAxeViolations(page, '/status Spec Facts (dark)');
+  });
+
+  test('is omitted (fail-soft) when the report has no breakdown', async ({ page }) => {
+    await mockFacts(page, false);
+    await setDisplay(page, 'light');
+    await page.goto('/status');
+    await waitForStatusTable(page);
+    await expect(page.getByTestId('spec-facts-conformance')).toHaveCount(0);
+  });
+});
+
+/* ------------------------------------------------------------------ PDF: XFA notice, live calc, locks, profiles */
+
+/** Builds a tiny interactive PDF: dynamic XFA stub, SUM calculation, a FieldMDP-locked field and PDF/UA + PDF/A claims. */
+function buildInteractivePdf(): Buffer {
+  const xmp =
+    '<x:xmpmeta><rdf:Description><pdfaid:part>4</pdfaid:part><pdfaid:conformance>F</pdfaid:conformance><pdfuaid:part>2</pdfuaid:part></rdf:Description></x:xmpmeta>';
+  const objects: Record<number, string> = {
+    1: '<< /Type /Catalog /Pages 2 0 R /Metadata 9 0 R /AcroForm << /Fields [5 0 R 6 0 R 7 0 R 8 0 R 12 0 R] /CO [7 0 R] /XFA [(template) 10 0 R] >> >>',
+    2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Annots [5 0 R 6 0 R 7 0 R 8 0 R 12 0 R] >>',
+    5: '<< /Type /Annot /Subtype /Widget /FT /Tx /T (a) /TU (Amount A) /Rect [10 150 110 170] >>',
+    6: '<< /Type /Annot /Subtype /Widget /FT /Tx /T (b) /TU (Amount B) /Rect [10 120 110 140] >>',
+    7: '<< /Type /Annot /Subtype /Widget /FT /Tx /T (total) /TU (Total) /Rect [10 90 110 110] /AA << /C (AFSimple_Calculate("SUM", new Array("a","b"));) >> >>',
+    8: '<< /Type /Annot /Subtype /Widget /FT /Tx /T (frozen) /TU (Locked field) /V (kept) /Rect [10 60 110 80] >>',
+    12: '<< /Type /Annot /Subtype /Widget /FT /Sig /T (Signature1) /V 11 0 R /Rect [150 60 250 100] >>',
+    11:
+      '<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /ByteRange [0 0 0 0] /Contents <00> ' +
+      '/Reference [<< /TransformMethod /FieldMDP /TransformParams << /Type /TransformParams /Action /Include /Fields [(frozen)] >> >>] >>',
+  };
+  let out = '%PDF-2.0\n';
+  const offsets = new Map<number, number>();
+  const emit = (n: number, body: string): void => {
+    offsets.set(n, out.length);
+    out += `${n} 0 obj\n${body}\nendobj\n`;
+  };
+  for (const [n, body] of Object.entries(objects)) emit(Number(n), body);
+  offsets.set(9, out.length);
+  out += `9 0 obj\n<< /Type /Metadata /Subtype /XML /Length ${xmp.length} >>\nstream\n${xmp}\nendstream\nendobj\n`;
+  const xfa = '<xdp>x</xdp>';
+  offsets.set(10, out.length);
+  out += `10 0 obj\n<< /Length ${xfa.length} >>\nstream\n${xfa}\nendstream\nendobj\n`;
+  const numbers = [...offsets.keys()].sort((x, y) => x - y);
+  const size = Math.max(...numbers) + 1;
+  const xrefAt = out.length;
+  out += `xref\n0 ${size}\n0000000000 65535 f \n`;
+  for (let n = 1; n < size; n++) {
+    const off = offsets.get(n);
+    out += off === undefined ? '0000000000 65535 f \n' : `${String(off).padStart(10, '0')} 00000 n \n`;
+  }
+  out += `trailer\n<< /Size ${size} /Root 1 0 R >>\nstartxref\n${xrefAt}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+
+test.describe('PDF viewer — XFA notice, live calculation, signature locks and profile badges', () => {
+  async function openSyntheticPdf(page: Page): Promise<void> {
+    await page.goto('/');
+    await page.locator('#document-file-input').setInputFiles({
+      name: 'interactive.pdf',
+      mimeType: 'application/pdf',
+      buffer: buildInteractivePdf(),
+    });
+    await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
+      timeout: 45_000,
+    });
+  }
+
+  test('dynamic XFA notice is an accessible, dismissible status banner', async ({ page }) => {
+    await setDisplay(page, 'light');
+    await openSyntheticPdf(page);
+    const notice = page.getByTestId('xfa-notice');
+    await expect(notice).toBeVisible();
+    await expect(notice).toHaveAttribute('role', 'status');
+    await expect(notice).toContainText('dynamic XFA form scripting');
+    await expect(notice).toContainText('static placeholder');
+    await expectZeroAxeViolations(page, 'PDF XFA notice (light)');
+    await page.getByTestId('xfa-notice-dismiss').click();
+    await expect(notice).toHaveCount(0);
+  });
+
+  test('calculated fields update live as the user types; signature-locked fields are read-only', async ({
+    page,
+  }) => {
+    await setDisplay(page, 'light');
+    await openSyntheticPdf(page);
+    const stage = page.getByTestId('document-stage');
+    const a = stage.locator('[data-field-name="a"]');
+    const b = stage.locator('[data-field-name="b"]');
+    await a.fill('12.5');
+    await b.fill('$7.5');
+    const total = stage.locator('[data-field-name="total"]');
+    await expect(total).toHaveValue('20');
+    await b.fill('1,000');
+    await expect(total).toHaveValue('1012.5');
+
+    const frozen = stage.locator('[data-field-name="frozen"]');
+    await expect(frozen).toHaveAttribute('readonly', '');
+    await expect(frozen).toHaveAttribute('aria-readonly', 'true');
+    await expect(frozen).toHaveValue('kept');
+  });
+
+  test('Inspector shows PDF/A, PDF/UA profile badges and the FieldMDP lock on the signature', async ({
+    page,
+  }) => {
+    await setDisplay(page, 'light');
+    await openSyntheticPdf(page);
+    await page.getByTestId('inspector-trigger').click();
+    const profiles = page.getByTestId('pdf-profiles');
+    await expect(profiles).toBeVisible();
+    await expect(page.getByTestId('pdf-profile-pdfa')).toContainText('PDF/A-4F');
+    await expect(page.getByTestId('pdf-profile-pdfua')).toContainText('PDF/UA-2');
+    await expect(page.getByTestId('pdf-signature-fieldmdp')).toContainText('Locks fields: frozen');
+    await expectZeroAxeViolations(page, 'PDF Inspector profiles (light)');
   });
 });

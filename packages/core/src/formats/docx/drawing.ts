@@ -17,6 +17,7 @@ import {
 import type { DocxContext } from './context.js';
 import { parseChartPartDetailed } from './chart.js';
 import { CHARTEX_NS, isChartExXml, parseChartExPartDetailed } from './chartEx.js';
+import { blipEffectsToSvgFilter } from '../ooxml/dmlEffects.js';
 import {
   loadSmartArtPartsFromGraphicData,
   parseSmartArtDiagram,
@@ -93,6 +94,11 @@ export function loadImageAsset(ctx: DocxContext, relId: string): string | undefi
   const prepared = prepareImageBytes(bytes, fileName);
   ctx.assets[id] = { id, mimeType: prepared.mimeType, bytes: prepared.bytes, fileName };
   return id;
+}
+
+/** Safe inline SVG `<filter>` defs for blip `a:lum` / `a:grayscl` / duotone transforms. */
+export function docxBlipFilterDefs(blip: XmlElement | undefined, ctx: DocxContext): string | undefined {
+  return blipEffectsToSvgFilter(blip, 'docxblip', (holder) => parseColorChild(holder, ctx.theme))?.defs;
 }
 
 /** Prefers `asvg:svgBlip` over the raster fallback on `a:blip`. */

@@ -56,13 +56,13 @@
       "subject": "JPEG2000 /SMaskInData values (0, 1, 2) and /SMask precedence",
       "value": {
         "0": "default; ignore any opacity channel inside the JPX stream",
-        "1": "use the JPX stream's un-premultiplied opacity channel as the image's soft mask",
-        "2": "use the JPX stream's pre-multiplied opacity channel (requiring un-premultiplication against colour channels)",
+        "1": "straight (un-premultiplied) opacity channel from the JPX stream becomes the image's soft mask",
+        "2": "pre-blended JPX colour against /Matte; recover un-preblended colour with c = m + (c' - m) / a for a > 0 (stored samples c' were m + a * (c - m))",
         "precedence": "when /SMaskInData is 1 or 2, any separate /SMask entry in the image dictionary is ignored"
       },
       "viewer_relevance": "honoring /SMaskInData avoids opaque black backgrounds on JPEG2000 images with embedded alpha channels",
       "provenance": [
-        { "spec": "ISO-32000-1", "ref": "§8.9.5 Image Dictionaries, Table 89 (/SMaskInData)" },
+        { "spec": "ISO-32000-1", "ref": "§8.9.5 Image Dictionaries, Table 89 (/SMaskInData), §11.6.5.3 Soft-Mask Images (/Matte)" },
         { "spec": "observation", "ref": "pdf.js image.js smaskInData handling" }
       ],
       "confidence": "spec-stated"
@@ -118,7 +118,7 @@
       "id": "pdf.imgmask.interpolateDefaultFalse",
       "kind": "default",
       "subject": "Image /Interpolate (I) default false",
-      "value": "/Interpolate defaults to false; when false, viewers should avoid blurring low-resolution 1-bit masks, pixel art, and barcodes, whereas /Interpolate true requests smooth resampling",
+      "value": "/Interpolate defaults to false when omitted; when false, viewers should avoid blurring low-resolution 1-bit masks, pixel art, and barcodes, whereas /Interpolate true requests smooth resampling",
       "viewer_relevance": "controls canvas imageSmoothingEnabled on upscaled 1-bit masks and barcodes",
       "provenance": [
         { "spec": "ISO-32000-1", "ref": "§8.9.5.3 Image Interpolation, Table 89" }

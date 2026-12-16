@@ -1,0 +1,258 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-odp-animations-timing",
+  "facts": [
+    {
+      "id": "anim.timing.rootAndTimeContainers",
+      "kind": "content-model",
+      "subject": ["p:timing", "p:tnLst", "p:par", "p:seq"],
+      "value": {
+        "hierarchy": "Slide timing lives under p:sld/p:timing/p:tnLst, opening with a tmRoot p:par container that holds parallel and sequential subtrees.",
+        "p_par": "Parallel time container whose child nodes evaluate their start conditions simultaneously relative to the parent container start.",
+        "p_seq": "Sequential container advancing strictly one child node after another; @concurrent allows overlapping triggers while @nextAc and @prevAc control skip/seek behavior."
+      },
+      "viewer_relevance": "Separating parallel tracks from click-gated sequential containers determines which animations fire together versus waiting for user advance.",
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.3.1.48 p:timing, §19.5.87 p:tnLst, §19.5.53 p:par, §19.5.65 p:seq"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "anim.timing.cTnNodeTypes",
+      "kind": "value-space",
+      "subject": ["p:cTn", "p:cTn/@nodeType", "p:cTn/@presetClass", "p:cTn/@fill"],
+      "value": {
+        "node_types": [
+          "tmRoot",
+          "mainSeq",
+          "interactiveSeq",
+          "clickPar",
+          "withGroup",
+          "afterGroup",
+          "clickEffect",
+          "withEffect",
+          "afterEffect"
+        ],
+        "preset_classes": ["entr", "exit", "emph", "path", "verb", "mediacall"],
+        "fill_modes": ["hold", "freeze", "remove", "transition"],
+        "timing_identity": "Each p:cTn carries a slide-unique integer @id and optional @dur in milliseconds or 'indefinite'."
+      },
+      "viewer_relevance": "A player walks mainSeq clickEffect steps interactively while chaining withEffect concurrently and afterEffect once the preceding sibling finishes.",
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.5.33 p:cTn, §19.7.41 ST_TLTimeNodeFillType, §19.7.44 ST_TLTimeNodePresetClassType, §19.7.47 ST_TLTimeNodeType"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "anim.timing.triggerConditions",
+      "kind": "content-model",
+      "subject": ["p:stCondLst", "p:endCondLst", "p:cond/@evt", "p:cond/@delay"],
+      "value": {
+        "condition_lists": "p:stCondLst activates a node when any child p:cond fires; p:endCondLst terminates playback early on matching conditions.",
+        "events": ["onBegin", "onClick", "onNext", "onPrev", "onEnd", "begin", "end"],
+        "delay_values": "p:cond/@delay specifies a millisecond offset or 'indefinite' (stalling activation until an explicit click or next-step signal).",
+        "interactive_triggers": "interactiveSeq containers bind p:cond/@evt='onClick' with p:tgtEl/p:spTgt[@spid] so clicking a specific shape triggers an independent timeline."
+      },
+      "viewer_relevance": "Distinguishes timed auto-starts from indefinite click-waits and clickable trigger shapes.",
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.5.31 p:cond, §19.5.37 p:endCondLst, §19.5.73 p:stCondLst, §19.7.48 ST_TLTriggerEvent"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "anim.timing.setVisibilityToggle",
+      "kind": "behavior",
+      "subject": ["p:set", "p:cBhvr", "p:attrNameLst/p:attrName", "p:to"],
+      "value": "Discrete property assignment via p:set updates the property named in p:cBhvr/p:attrNameLst/p:attrName (most often 'style.visibility') to p:to/p:strVal; entrance animations pair an initial p:set assigning 'visible' with @dur='1' and @fill='hold', whereas exit sequences assign 'hidden' after playback.",
+      "viewer_relevance": "Drives initial shape hiding before entrance effects and post-exit removal during playback.",
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.5.8 p:attrNameLst, §19.5.22 p:cBhvr, §19.5.66 p:set"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "anim.timing.interpolatedAndMotionBehaviors",
+      "kind": "content-model",
+      "subject": ["p:anim", "p:animClr", "p:animScale", "p:animRot", "p:animMotion"],
+      "value": {
+        "p_anim": "Interpolates numeric or string properties across p:tavLst/p:tav keyframe stops (@tm in 1/1000ths) or @from/@to/@by values under @calcmode.",
+        "p_animClr": "Animates color properties in @clrSpc ('rgb' or 'hsl') along @dir ('cw' or 'ccw') using p:from, p:to, or p:by.",
+        "p_animScale": "Scales target width and height via p:from/p:to/p:by @x and @y measured in thousandths of a percent.",
+        "p_animRot": "Rotates a target shape using @from/@to/@by in 1/60000th-degree units.",
+        "p_animMotion": "Translates the shape center along p:animMotion/@path commands (M, L, C, E, Z and relative lowercase forms) in normalized 0..1 slide-size coordinates."
+      },
+      "viewer_relevance": "Motion paths must scale normalized 0..1 coordinate pairs by actual slide width and height before painting.",
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.5.1 p:anim, §19.5.2 p:animClr, §19.5.4 p:animMotion, §19.5.5 p:animRot, §19.5.6 p:animScale"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "anim.timing.animEffectFilter",
+      "kind": "attributes",
+      "subject": ["p:animEffect", "p:animEffect/@transition", "p:animEffect/@filter"],
+      "value": {
+        "transition_modes": ["in", "out", "none"],
+        "filter_syntax": "Identifies parameterized transition shaders such as 'fade', 'wipe(right)', 'blinds(horizontal)', 'box(in)', 'dissolve', and 'wheel(4)'.",
+        "progress_points": "Optional p:prLst keyframes modulate filter progress fraction when non-linear easing is specified."
+      },
+      "viewer_relevance": "Indicates whether an effect reveals a hidden target ('in') or conceals a visible target ('out').",
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.5.3 p:animEffect, §19.7.29 ST_TLAnimateEffectTransition"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "anim.timing.paragraphBuildList",
+      "kind": "content-model",
+      "subject": ["p:bldLst", "p:bldP", "p:txEl/p:pRg"],
+      "value": {
+        "build_entry": "p:timing/p:bldLst/p:bldP declares @spid, @grpId, @build ('allAtOnce', 'p', 'cust', 'whole'), @bldLvl, @animBg, and @rev for shape text builds.",
+        "paragraph_slice": "Individual animation behaviors scope their target via p:tgtEl/p:spTgt/p:txEl/p:pRg using 0-based inclusive paragraph indices @st and @end."
+      },
+      "viewer_relevance": "Allows interactive players to reveal bullet paragraphs step-by-step while keeping sibling bullets hidden.",
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.5.14 p:bldLst, §19.5.16 p:bldP, §19.5.56 p:pRg, §19.5.91 p:txEl"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "anim.timing.odpSmilContainersAndNodeType",
+      "kind": "content-model",
+      "subject": ["anim:par", "anim:seq", "anim:iterate", "@presentation:node-type"],
+      "value": {
+        "containers": "ODP pages attach SMIL timelines via <anim:par presentation:node-type='timing-root'> wrapping <anim:seq presentation:node-type='main-sequence'> or 'interactive-sequence', plus <anim:iterate>.",
+        "node_types": ["timing-root", "main-sequence", "interactive-sequence", "on-click", "with-previous", "after-previous", "default"],
+        "preset_classes": ["entrance", "exit", "emphasis", "motion-path", "ole-action", "media-call"],
+        "iterate_attrs": "<anim:iterate> splits text targets using @anim:iterate-type ('by-paragraph', 'by-word', 'by-letter') and @anim:iterate-interval."
+      },
+      "viewer_relevance": "Maps directly onto PresentationML p:par/p:seq trees, click-step semantics, and paragraph-level builds.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §15.2 anim:par, anim:seq, anim:iterate, §19.399 presentation:node-type, §19.403 presentation:preset-class"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "anim.timing.odpSmilLeafBehaviors",
+      "kind": "mapping",
+      "subject": ["anim:set", "anim:animate", "anim:animateMotion", "anim:transitionFilter"],
+      "value": {
+        "target_binding": "Leaf behaviors select a draw shape by @smil:targetElement matching xml:id, optionally refined by @anim:sub-item (such as 'text' or 'background').",
+        "primitives": {
+          "anim:set": "Assigns discrete property states like smil:attributeName='visibility' with smil:to='visible' or 'hidden'.",
+          "anim:animate": "Interpolates named attributes across smil:values and smil:keyTimes or smil:from/smil:to.",
+          "anim:animateMotion": "Moves a shape along an svg:path encoded in 0..1 normalized slide coordinates.",
+          "anim:animateColor_Transform": "anim:animateColor interpolates rgb/hsl stops; anim:animateTransform drives translate, scale, rotate, or skew.",
+          "anim:transitionFilter": "Applies SMIL visual transitions via @smil:type, @smil:subtype, and @smil:mode ('in' or 'out')."
+        }
+      },
+      "viewer_relevance": "Enables unified animation state extraction across both OOXML PresentationML and ODF Impress decks.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §15.3 anim:set, anim:animate, anim:animateMotion, anim:animateColor, anim:animateTransform, anim:transitionFilter"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "anim.timing.repeatAndAutoReverse",
+      "kind": "attributes",
+      "subject": ["p:cTn/@repeatCount", "p:cTn/@autoRev", "@smil:repeatCount", "@smil:autoReverse"],
+      "value": {
+        "ooxml": "p:cTn/@repeatCount counts cycles in 1/1000 units (1000 = one full pass, or 'indefinite'), optionally capped by @repeatDur; @autoRev='true' plays backward after each forward pass.",
+        "odp": "@smil:repeatCount takes a positive decimal iteration count or 'indefinite', paired with boolean @smil:autoReverse."
+      },
+      "viewer_relevance": "Auto-reversing nodes double each iteration's elapsed span and end back at their starting state after even pass counts.",
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.5.33 p:cTn (@repeatCount, @repeatDur, @autoRev)"
+        },
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §19.436 smil:autoReverse, §19.452 smil:repeatCount"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "anim.timing.staticFinalFrameVisibility",
+      "kind": "invariant",
+      "subject": "static-viewer final-frame vs initial-frame visibility invariant",
+      "value": {
+        "interactive_start": "At slide entry (t=0) during interactive playback, shapes bound to a mainSeq entrance preset ('entr'/'entrance') or initial visibility='hidden' remain hidden until their step triggers, while exit-only targets start visible and disappear after their exit step completes.",
+        "static_renderers": "Static slide, thumbnail, and PDF/print renderers must never blank out entrance-animated shapes; they either paint the resting shape tree without applying hide-at-start rules or resolve settled post-build visibility so entrance objects appear while explicitly deciding whether terminal exit objects stay visible for print legibility."
+      },
+      "viewer_relevance": "Prevents empty-looking slide previews when all body bullets carry click-triggered entrance effects.",
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.5.33 p:cTn, §19.5.66 p:set"
+        },
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §15.2, §15.3.3 anim:set"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "anim.timing.viewerChecklist",
+      "kind": "invariant",
+      "subject": "animation and SMIL timing viewer checklist",
+      "value": [
+        "Walk p:timing/p:tnLst and ODP <anim:par> timing-root containers recursively, keeping parallel vs sequential time-axis rules intact.",
+        "Advance clickEffect/on-click groups step-by-step while firing withEffect/with-previous concurrently and chaining afterEffect/after-previous upon completion.",
+        "Multiply normalized 0..1 coordinates in p:animMotion and <anim:animateMotion> by resolved slide canvas width and height.",
+        "Scope p:txEl/p:pRg paragraph ranges and <anim:iterate> text targets so bullet-by-bullet builds reveal individual paragraphs cleanly.",
+        "Preserve visibility of entrance-animated shapes in static/print views instead of evaluating t=0 hide rules without running the timeline."
+      ],
+      "provenance": [
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §19.3.1.48, §19.5"
+        },
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §15"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}
