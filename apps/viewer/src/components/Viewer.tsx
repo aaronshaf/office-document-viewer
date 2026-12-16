@@ -194,6 +194,19 @@ export function Viewer({
     writeStoredRulerVisible(rulerVisible);
   }, [rulerVisible]);
 
+  // Set document title for Save-as-PDF filename and inject a document-matched `@page` rule
+  // so print preview uses the document's exact physical paper size & orientation with zero
+  // browser header/footer chrome in Paginated/Slide views (and comfortable margins in Reader).
+  useEffect(() => {
+    const prevTitle = document.title;
+    if (title) {
+      document.title = title;
+    }
+    return () => {
+      document.title = prevTitle;
+    };
+  }, [title]);
+
   const [openMenu, setOpenMenu] = useState<{
     readonly id: DocumentMenuId;
     readonly top: number;
@@ -215,6 +228,34 @@ export function Viewer({
   splitActiveRef.current = splitActive;
   const structureOpenRef = useRef(structureOpen);
   structureOpenRef.current = structureOpen;
+
+  useEffect(() => {
+    let pageRule = '@page { margin: 0.75in; }';
+    if (!structureOpen) {
+      if (doc.kind === 'presentation') {
+        const w = Math.ceil(doc.slideWidthPt > 0 ? doc.slideWidthPt : 720);
+        const h = Math.ceil(doc.slideHeightPt > 0 ? doc.slideHeightPt : 405);
+        pageRule = `@page { size: ${w}pt ${h}pt; margin: 0; }`;
+      } else if (doc.kind === 'pdf' && mode !== 'reflow') {
+        const first = doc.pages[0];
+        const w = Math.ceil(first && first.widthPt > 0 ? first.widthPt : 612);
+        const h = Math.ceil(first && first.heightPt > 0 ? first.heightPt : 792);
+        pageRule = `@page { size: ${w}pt ${h}pt; margin: 0; }`;
+      } else if (doc.kind === 'flow' && mode !== 'reflow') {
+        const setup = doc.sections[0]?.pageSetup;
+        const w = Math.ceil(setup && setup.widthPt > 0 ? setup.widthPt : 612);
+        const h = Math.ceil(setup && setup.heightPt > 0 ? setup.heightPt : 792);
+        pageRule = `@page { size: ${w}pt ${h}pt; margin: 0; }`;
+      }
+    }
+    const styleEl = document.createElement('style');
+    styleEl.setAttribute('data-odv-print-page', 'true');
+    styleEl.textContent = pageRule;
+    document.head.appendChild(styleEl);
+    return () => {
+      styleEl.remove();
+    };
+  }, [doc, mode, structureOpen]);
 
   const spokenHighlightRef = useRef<HTMLElement | null>(null);
   // Last element Read Aloud landed on: keeps repeated identical paragraphs in document order.

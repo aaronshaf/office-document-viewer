@@ -502,18 +502,28 @@ p {
 }
 
 @media print {
-  .no-print {
+  .no-print,
+  .visually-hidden,
+  .skip-link,
+  dialog {
     display: none !important;
   }
 
   :root,
   html,
   html[data-theme],
-  body {
+  body,
+  #root {
     --shadow-page: none;
     --shadow-sheet: none;
     --shadow-floating: none;
-    background: #ffffff;
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
     color: #000000;
   }
 }

@@ -162,17 +162,27 @@ export const PAGINATED_AND_PRINT_RULES = `.odv-mode-reflow img,
   border: 0;
 }
 
+@page {
+  margin: 0;
+}
+
 @media print {
   html,
   body,
+  .odv-root,
+  .odv-section,
   .odv-mode-page-sheet,
   .odv-mode-paginated,
   .odv-mode-reflow,
   .odv-slide-stage {
-    padding: 0;
-    margin: 0;
-    gap: 0;
-    background: #ffffff;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    gap: 0 !important;
+    background: #ffffff !important;
     color: #000000;
   }
 
@@ -192,13 +202,21 @@ export const PAGINATED_AND_PRINT_RULES = `.odv-mode-reflow img,
   .odv-page,
   .odv-pdf-page,
   .odv-slide {
+    box-sizing: border-box !important;
     background: #ffffff;
     color: #000000;
     box-shadow: none !important;
-    margin: 0;
+    margin: 0 auto !important;
     border: none !important;
     outline: none !important;
     border-radius: 0 !important;
+    overflow: hidden !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .odv-page,
+  .odv-pdf-page {
     break-after: page;
     page-break-after: always;
   }
@@ -206,18 +224,62 @@ export const PAGINATED_AND_PRINT_RULES = `.odv-mode-reflow img,
   .odv-mode-paginated .odv-page {
     display: flex;
     flex-direction: column;
+    height: 100vh !important;
+    max-height: 100vh !important;
+  }
+
+  .odv-slide-number {
+    display: none !important;
+  }
+
+  .odv-slide-frame {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    break-after: page;
+    page-break-after: always;
   }
 
   .odv-page:last-child,
   .odv-pdf-page:last-child,
-  .odv-slide:last-child {
+  .odv-slide-frame:last-child,
+  .odv-section:last-child > .odv-page:last-child {
     break-after: auto;
     page-break-after: auto;
   }
 
-  .odv-section:last-child > .odv-page:last-child {
-    break-after: auto;
-    page-break-after: auto;
+  /* Continuous Reader (reflow) mode: comfortable typographic pagination. */
+  .odv-mode-reflow .odv-section {
+    max-width: none !important;
+  }
+
+  .odv-mode-reflow h1,
+  .odv-mode-reflow h2,
+  .odv-mode-reflow h3,
+  .odv-mode-reflow h4,
+  .odv-mode-reflow h5,
+  .odv-mode-reflow h6 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .odv-mode-reflow p,
+  .odv-mode-reflow li {
+    orphans: 3;
+    widows: 3;
+  }
+
+  .odv-mode-reflow figure,
+  .odv-mode-reflow pre,
+  .odv-mode-reflow blockquote,
+  .odv-mode-reflow tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .odv-mode-reflow thead {
+    display: table-header-group;
   }
 
   .odv-comments,

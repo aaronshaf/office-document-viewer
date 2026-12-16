@@ -693,3 +693,27 @@
     outline: 1px solid Highlight;
   }
 }
+
+@media print {
+  .root,
+  .root[data-variant='full'] {
+    max-width: none;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .headerActions,
+  .readAloud,
+  .toolbar,
+  .footer {
+    display: none !important;
+  }
+
+  .treePanel {
+    overflow: visible;
+    padding: 8px 0;
+  }
+}

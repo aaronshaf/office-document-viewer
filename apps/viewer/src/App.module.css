@@ -5488,20 +5488,38 @@ button[data-integrity-grade='degraded'] .integrityDot {
 
 @media print {
   .viewer {
-    height: auto;
-    overflow: visible;
-    display: block;
+    position: static !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+    background: #ffffff !important;
   }
 
   .body,
-  .workspaceShell {
-    display: block;
+  .workspaceShell,
+  .zoomFrame,
+  .stage {
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    transform: none !important;
   }
 
   .workspace {
-    overflow: visible;
-    padding: 0;
-    background: none;
+    position: static !important;
+    display: block !important;
+    container-type: normal !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
   }
 
   .zoomFrame {
@@ -5520,8 +5538,11 @@ button[data-integrity-grade='degraded'] .integrityDot {
 
   .stage :global(.odv-mode-page-sheet),
   .stage :global(.odv-mode-paginated),
-  .stage :global(.odv-mode-reflow) {
+  .stage :global(.odv-mode-reflow),
+  .stage :global(.odv-slide-stage) {
+    display: block !important;
     padding: 0 !important;
+    margin: 0 !important;
     gap: 0 !important;
     background: #ffffff !important;
   }
@@ -5534,7 +5555,8 @@ button[data-integrity-grade='degraded'] .integrityDot {
   .presentationOverlay,
   .marginSelectionPill,
   .marginReactionChip,
-  .marginNoteCard {
+  .marginNoteCard,
+  .xfaNotice {
     display: none !important;
   }
 

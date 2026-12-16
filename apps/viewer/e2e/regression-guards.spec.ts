@@ -187,4 +187,20 @@ test.describe('Regression guards — UX polish, WebMCP, copy-as-markdown & anti-
     expect(metrics.scrollY).toBe(0);
     expect(metrics.footerBottom).toBe(metrics.innerH);
   });
+
+  test('print CSS emits exact 1-to-1 PDF sheets for paginated DOCX and landscape slides with zero blank first page', async ({
+    page,
+  }) => {
+    await openDoc(page, '/test-documents/bme-engineering-thesis.docx', '&mode=paginated&zoom=75');
+    const domPages = await page.locator('.odv-page').count();
+    const docPdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+    const printedDocPages = (docPdf.toString('latin1').match(/\/Type\s*\/Page\b/g) ?? []).length;
+    expect(printedDocPages).toBe(domPages);
+
+    await openDoc(page, '/test-documents/poi-themes.pptx');
+    const domSlides = await page.locator('.odv-slide').count();
+    const slidePdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+    const printedSlides = (slidePdf.toString('latin1').match(/\/Type\s*\/Page\b/g) ?? []).length;
+    expect(printedSlides).toBe(domSlides);
+  });
 });
