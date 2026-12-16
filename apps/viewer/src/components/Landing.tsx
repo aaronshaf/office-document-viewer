@@ -153,11 +153,11 @@ const LANDING_FORMATS = ['docx', 'odt', 'pages', 'pdf', 'pptx', 'odp', 'key'] as
 type LandingFormat = (typeof LANDING_FORMATS)[number];
 
 interface LandingEntry {
-  /** i18n id under `landing.samples.<id>.{title,desc}`. */
   readonly id: string;
   readonly format: LandingFormat;
   /** Upper-case format badge, e.g. `DOCX`. */
   readonly ext: string;
+  readonly file: string;
   readonly path: string;
   readonly pillClass: string;
 }
@@ -200,6 +200,7 @@ const LANDING_DOCUMENTS: readonly LandingEntry[] = LANDING_SOURCES.map(([format,
   id,
   format,
   ext: format.toUpperCase(),
+  file,
   path: `/test-documents/${file}`,
   pillClass: LANDING_PILL_CLASS[format],
 }));
@@ -233,9 +234,8 @@ interface LandingRowProps {
   readonly onOpen: (path: string) => void;
 }
 
-/** One sample row: icon, title, one-line description, format badge and a hover arrow. */
+/** One sample row: icon, filename, format badge and a hover arrow. */
 function LandingRow({ entry, busy, onOpen }: LandingRowProps) {
-  const { t } = useTranslation();
   return (
     <button
       type="button"
@@ -246,13 +246,8 @@ function LandingRow({ entry, busy, onOpen }: LandingRowProps) {
       onClick={() => onOpen(entry.path)}
     >
       <FormatIcon format={entry.ext} size={20} className={styles.formatIcon} />
-      <span className={styles.lpRowText}>
-        <span className={styles.lpRowTitle}>
-          {t(`landing.samples.${entry.id}.title`)}
-        </span>
-        <span className={styles.lpRowDesc}>
-          {t(`landing.samples.${entry.id}.desc`)}
-        </span>
+      <span className={styles.lpRowTitle}>
+        {entry.file}
       </span>
       <span className={entry.pillClass}>
         {entry.ext}

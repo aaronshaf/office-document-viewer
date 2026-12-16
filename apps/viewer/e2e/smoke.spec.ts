@@ -38,17 +38,17 @@ test.describe('document loading', () => {
     await expect(page.getByRole('searchbox')).toHaveCount(0);
 
     const samples = page.locator('#odv-landing-browser');
-    await expect(samples.locator('ul > li button')).toHaveCount(15);
-    await expect(samples.getByRole('heading', { level: 3 })).toHaveCount(5);
-    for (const fmt of ['DOCX', 'ODT', 'PDF', 'PPTX', 'ODP']) {
+    await expect(samples.locator('ul > li button')).toHaveCount(21);
+    await expect(samples.getByRole('heading', { level: 3 })).toHaveCount(7);
+    for (const fmt of ['DOCX', 'ODT', 'PAGES', 'PDF', 'PPTX', 'ODP', 'KEY']) {
       await expect(samples.getByRole('button', { name: new RegExp(`\\b${fmt}\\b`) })).toHaveCount(3);
     }
-    await expect(samples.getByRole('button', { name: /IRS Form 1040/ })).toBeVisible();
+    await expect(samples.getByRole('button', { name: /irs-form-1040\.pdf/ })).toBeVisible();
   });
 
   test('clicking a sample document on the landing page opens it', async ({ page }) => {
     await page.goto('/');
-    await page.locator('#odv-landing-browser').getByRole('button', { name: /Theme & Slide Masters/ }).click();
+    await page.locator('#odv-landing-browser').getByRole('button', { name: /poi-themes\.pptx/ }).click();
     await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
       timeout: 45_000,
     });

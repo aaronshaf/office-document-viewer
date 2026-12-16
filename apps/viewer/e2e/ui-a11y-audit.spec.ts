@@ -138,6 +138,7 @@ test.describe('Landing page', () => {
       await expect(rows).toHaveCount(3);
       for (const [rowIndex, file] of (expected[format] ?? []).entries()) {
         const row = rows.nth(rowIndex);
+        await expect(row).toContainText(file);
         await expect(row).toContainText(format);
         await expect(row).toHaveAttribute('title', `/test-documents/${file}`);
         await expect(row.locator('svg').first()).toBeVisible();
@@ -146,8 +147,8 @@ test.describe('Landing page', () => {
         expect(response.ok(), `${file} sample file`).toBe(true);
       }
     }
-    await expect(page.getByTestId('sample-ucl')).toContainText('47-page academic thesis');
-    await expect(page.getByTestId('sample-irs1040')).toContainText('207 fields');
+    await expect(page.getByTestId('sample-ucl')).toHaveText(/^\s*ucl-thesis-template\.docx\s*DOCX\s*$/);
+    await expect(page.getByTestId('sample-irs1040')).toHaveText(/^\s*irs-form-1040\.pdf\s*PDF\s*$/);
   });
 
   test('opening a sample row loads the document', async ({ page }) => {
