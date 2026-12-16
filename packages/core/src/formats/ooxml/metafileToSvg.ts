@@ -323,7 +323,6 @@ const TA_BASELINE = 24;
 const MAX_DC_STACK = 64;
 const MWT_IDENTITY = 1;
 const MWT_LEFTMULTIPLY = 2;
-const MWT_RIGHTMULTIPLY = 3;
 const MM_ISOTROPIC = 7;
 const MM_ANISOTROPIC = 8;
 

@@ -1,6 +1,6 @@
 import type { OfficeDocumentIR, RevisionViewMode } from '@office-document-viewer/core';
 
-import { getBaseStylesheet, type OdvTheme } from './css.js';
+import type { OdvTheme } from './css.js';
 import { renderDocumentToHtml, type RenderMode } from './html.js';
 import { escapeAttr, escapeHtml } from './html/escape.js';
 

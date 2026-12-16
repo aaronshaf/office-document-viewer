@@ -1,7 +1,5 @@
 import type {
   BlockNode,
-  DocumentSection,
-  FlowDocumentIR,
   ImageNode,
   InlineNode,
   PageSetup,
@@ -9,7 +7,7 @@ import type {
   TextboxFrameStyle,
 } from '@office-document-viewer/core';
 
-import type { RenderContext, RenderMode } from './context.js';
+import type { RenderContext } from './context.js';
 import {
   bordersToCss,
   cssDeclAttr,
@@ -29,7 +27,7 @@ import {
   renderParagraphInlines,
   resolveTabLeaderHangingLayout,
 } from './inlines.js';
-import { paragraphStyleCss, runStyleCss, sectionColumnsStyle, sectionPageBoxStyle } from './styles.js';
+import { paragraphStyleCss, runStyleCss } from './styles.js';
 import { renderTable } from './tables.js';
 
 /** Keep a caption with its table/figure across CSS multi-column and page breaks. */
@@ -235,7 +233,7 @@ function injectShapeOutside(html: string, shapeOutside: string, shapeMargin?: st
   const extra = `shape-outside: ${shapeOutside}${shapeMargin !== undefined ? `; shape-margin: ${shapeMargin}` : ''}`;
   return html.replace(
     /(<(?:img|span)\b[^>]*\bclass="[^"]*odv-image[^"]*"[^>]*?)(\/?>)/,
-    (full, start: string, end: string) => {
+    (_full, start: string, end: string) => {
       const styleMatch = /style="([^"]*)"/.exec(start);
       if (styleMatch !== null) {
         const current = styleMatch[1] ?? '';

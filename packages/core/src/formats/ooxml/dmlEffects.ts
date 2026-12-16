@@ -131,13 +131,11 @@ function hexFromColorEl(colorEl: XmlElement | undefined, resolveColor: ColorReso
 }
 
 /** `a:duotone` luminance ramp between two colors. */
-export function blipDuotoneFilterSvg(duotone: XmlElement, id: string, resolveColor: ColorResolver): string | undefined {
+export function blipDuotoneFilterSvg(duotone: XmlElement, id: string, _resolveColor: ColorResolver): string | undefined {
   const colors = childElements(duotone, NS.a).filter((c) =>
     c.localName === 'srgbClr' || c.localName === 'schemeClr' || c.localName === 'prstClr',
   );
   if (colors.length < 2) return undefined;
-  const c0 = hexFromColorEl(colors[0], resolveColor) ?? '#000000';
-  const c1 = hexFromColorEl(colors[1], resolveColor) ?? '#ffffff';
   const fid = safeFilterId(id);
   return (
     `<filter id="${fid}" color-interpolation-filters="sRGB">` +

@@ -16,7 +16,6 @@ import type {
   ParagraphBlock,
   PdfAnnotation,
   PdfA11yInferenceSummary,
-  PdfDocumentIR,
   PdfInferredFigure,
   PdfPage,
   PdfRect,

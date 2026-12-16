@@ -23,7 +23,6 @@ export { buildCustGeomGuideEnv, evalCustGeomGuideFormula };
 import {
   dmlResolvedToCss,
   firstDmlColorEl,
-  normalizeHex,
   resolveDmlColor,
   resolveDmlFill,
   resolveFmtSchemeFill,

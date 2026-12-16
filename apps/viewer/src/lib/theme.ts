@@ -149,11 +149,6 @@ function matchesQuery(query: string): boolean {
     : false;
 }
 
-/** Forced colors (Windows High Contrast) counts as the OS asking for more contrast. */
-function systemWantsMoreContrast(): boolean {
-  return matchesQuery(MORE_CONTRAST_QUERY) || matchesQuery(FORCED_COLORS_QUERY);
-}
-
 export interface UseDisplayPreferences {
   readonly themePreference: ThemePreference;
   readonly resolvedTheme: ResolvedTheme;

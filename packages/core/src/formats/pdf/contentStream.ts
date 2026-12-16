@@ -1414,24 +1414,6 @@ export class ContentInterpreter {
     this.pushSpan(start, text, adv, trackEm, spaces, type3Painted);
   }
 
-  private addTextClipBounds(start: Matrix, adv: number): void {
-    const g = this.gs;
-    const x = start[2] * g.Ts + start[4];
-    const y = start[3] * g.Ts + start[5];
-    const sy = Math.hypot(start[2], start[3]);
-    const sx = Math.hypot(start[0], start[1]);
-    const size = g.fontSize * sy;
-    const width = Math.abs(adv) * sx;
-    const ascent = size * 0.88;
-    const descent = size * 0.12;
-    const x0 = Math.min(x, x + width);
-    const x1 = Math.max(x, x + width);
-    const y0 = y - ascent;
-    const y1 = y + descent;
-    const rect: ClipRect = { x0, y0, x1, y1 };
-    this.gs.clipRect = intersectClipRect(this.gs.clipRect, rect);
-  }
-
   private pushSpan(start: Matrix, text: string, adv: number, trackEm: number, spaces: SpaceStats, forceInvisible = false): void {
     const g = this.gs;
     if (g.Tr === 7) {

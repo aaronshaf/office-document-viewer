@@ -27,14 +27,13 @@ export {
 
 import {
   createContext,
-  type OutlineItem,
   type RenderContext,
   type RenderHtmlResult,
   type RenderMode,
   type RenderOptions,
   withSectionPageNumberFormat,
 } from './html/context.js';
-import { escapeAttr, escapeHtml, isDarkTheme, isVeryDarkHexColor, langAttr, styleAttr, cssDeclToRecord } from './html/escape.js';
+import { escapeAttr, escapeHtml, langAttr, styleAttr, cssDeclToRecord } from './html/escape.js';
 import { renderBlocks, syncLineNumberingState, withBodyLineNumbers } from './html/blocks.js';
 import { startAnchoredLayerCollection } from './html/inlines.js';
 import { renderPresentation } from './html/slides.js';

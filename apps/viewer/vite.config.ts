@@ -146,7 +146,14 @@ function manualChunkForId(id: string): string | undefined {
   ) {
     return 'app-structure';
   }
-  if (idNorm.includes('/apps/viewer/src/components/Viewer.')) return 'app-viewer';
+  if (
+    idNorm.includes('/apps/viewer/src/components/Viewer.') ||
+    idNorm.includes('/apps/viewer/src/components/viewer/') ||
+    idNorm.includes('/apps/viewer/src/hooks/') ||
+    idNorm.includes('/apps/viewer/src/lib/browserIO')
+  ) {
+    return 'app-viewer';
+  }
   if (
     idNorm.includes('/apps/viewer/src/lib/pdfSelection') ||
     idNorm.includes('/apps/viewer/src/lib/documentCopy')
@@ -155,7 +162,8 @@ function manualChunkForId(id: string): string | undefined {
   }
   if (
     idNorm.includes('/apps/viewer/src/components/StatusPage.') ||
-    idNorm.includes('/apps/viewer/src/components/StatusTooltip.')
+    idNorm.includes('/apps/viewer/src/components/StatusTooltip.') ||
+    idNorm.includes('/apps/viewer/src/components/status/')
   ) {
     return 'app-status';
   }

@@ -8,7 +8,6 @@ import { childElements, findDescendant, getAttr, parseXml, type XmlElement } fro
 const DS_NS = 'http://www.w3.org/2000/09/xmldsig#';
 const MDSSI_NS = 'http://schemas.openxmlformats.org/package/2006/digital-signature';
 const REL_NS = 'http://schemas.openxmlformats.org/package/2006/relationships';
-const RT_NS = 'http://schemas.openxmlformats.org/package/2006/RelationshipTransform';
 
 const DIG_SIG_ORIGIN_SUFFIX = '/digital-signature/origin';
 const DIG_SIG_SUFFIX = '/digital-signature/signature';

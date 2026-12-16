@@ -471,7 +471,7 @@ function renderNoteRef(noteId: string, noteKind: 'footnote' | 'endnote', marker:
  * Block rendering
  * ----------------------------------------------------------------------------------------------- */
 
-function dirAttr(block: ParagraphBlock, ctx: Ctx, docDir: 'ltr' | 'rtl'): string {
+function dirAttr(block: ParagraphBlock, docDir: 'ltr' | 'rtl'): string {
   const d = block.style.direction;
   if (d === undefined || d === docDir) return '';
   return ` dir="${d}"`;
@@ -505,7 +505,7 @@ function renderHeading(block: ParagraphBlock, ctx: Ctx, st: BlockRenderState): s
   const level = Math.min(6, Math.max(1, (block.headingLevel ?? 1) + ctx.headingOffset));
   const id = ctx.nextHeadingId();
   ctx.headings.push({ level, id, text });
-  return `<h${level} id="${id}"${dirAttr(block, ctx, st.docDir)}>${renderInlines(block.children, ctx)}</h${level}>`;
+  return `<h${level} id="${id}"${dirAttr(block, st.docDir)}>${renderInlines(block.children, ctx)}</h${level}>`;
 }
 
 function renderFigureParagraph(block: ParagraphBlock, caption: ParagraphBlock | undefined, ctx: Ctx): string {
@@ -614,7 +614,7 @@ function renderBlocks(blocks: readonly BlockNode[], ctx: Ctx, st: BlockRenderSta
         listStack.push(item.ordered);
       }
       const body = renderInlines(block.children, ctx);
-      out += `<li${dirAttr(block, ctx, st.docDir)}>${body === '' ? '&#160;' : body}`;
+      out += `<li${dirAttr(block, st.docDir)}>${body === '' ? '&#160;' : body}`;
       continue;
     }
     closeLists(0);
@@ -643,7 +643,7 @@ function renderBlocks(blocks: readonly BlockNode[], ctx: Ctx, st: BlockRenderSta
         const inner = renderInlines(block.children, ctx);
         if (inner.trim() === '') break;
         const cls = block.styleId !== undefined && /caption/i.test(block.styleId) ? ' class="caption"' : '';
-        out += `<p${cls}${dirAttr(block, ctx, st.docDir)}>${inner}</p>`;
+        out += `<p${cls}${dirAttr(block, st.docDir)}>${inner}</p>`;
         break;
       }
       default:

@@ -24,6 +24,7 @@ import {
 import { Trans, useTranslation } from 'react-i18next';
 import styles from '../App.module.css';
 import { preferredScrollBehavior } from '../lib/a11y';
+import { downloadTextFile, exportFileBasename } from '../lib/browserIO';
 
 export interface CompareDialogProps {
   readonly open: boolean;
@@ -33,12 +34,6 @@ export interface CompareDialogProps {
 }
 
 type CompareViewMode = 'unified' | 'split';
-
-function safeExportBasename(title: string): string {
-  const raw = title.trim().replace(/\.[a-z0-9]+$/i, '');
-  const safe = raw.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '');
-  return safe === '' ? 'document' : safe;
-}
 
 function renderDiffTokens(block: DiffBlock): ReactNode {
   if (block.tokens === undefined || block.tokens.length === 0) {
@@ -485,13 +480,11 @@ export function CompareDialog({ open, baseDoc, baseDocName, onClose }: CompareDi
       baseTitle: baseDocName,
       revisionTitle,
     });
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${safeExportBasename(baseDocName)}-vs-${safeExportBasename(revisionTitle)}-redline.html`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile(
+      `${exportFileBasename(baseDocName)}-vs-${exportFileBasename(revisionTitle)}-redline.html`,
+      html,
+      'text/html;charset=utf-8',
+    );
   }, [baseDocName, diff, revisionName, t]);
 
   const stats = diff?.stats;

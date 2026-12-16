@@ -1427,7 +1427,6 @@ function clusterColumnAnchors(linesSegments: readonly LineSegment[][]): number[]
 
 function detectValleyGridTables(
   page: PdfA11yPageInput,
-  allSpans: readonly SpanMetrics[],
   allLines: readonly VisualLine[],
   consumedSpanIds: Set<string>,
   pageRtl: boolean,
@@ -2007,7 +2006,7 @@ export function detectTablesOnPage(
     pageRtl,
   );
 
-  const tier1CTables = detectValleyGridTables(page, allSpans, allLines, consumedSpanIds, pageRtl);
+  const tier1CTables = detectValleyGridTables(page, allLines, consumedSpanIds, pageRtl);
 
   const tables = [...tier1ATables, ...tier1BTables, ...underlineTables, ...tier2Tables, ...tier1CTables].sort(
     (a, b) => a.provenance.bbox.y0 - b.provenance.bbox.y0 || a.provenance.bbox.x0 - b.provenance.bbox.x0,

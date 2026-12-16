@@ -4,7 +4,7 @@ import {
   readRelationships,
   type RelationshipSet,
 } from '../../archive/opc.js';
-import { getPartBytes, getPartText, hasPart, readArchive, type Archive, type ZipLimits } from '../../archive/zip.js';
+import { getPartBytes, getPartText, hasPart, readArchive, type Archive } from '../../archive/zip.js';
 import { DiagnosticCollector } from '../../diagnostics.js';
 import { DocumentParseError } from '../../errors.js';
 import { collectIRViolations, IRValidationError } from '../../ir/validate.js';
@@ -17,7 +17,6 @@ import type {
   PresentationCustomShow,
   PresentationIR,
   PresentationShowSettings,
-  SlideAnimationStep,
   SlideComment,
   SlideElement,
   SlideHeaderFooterFlags,

@@ -232,7 +232,6 @@ function buildChildIndex(cxnLst: XmlElement | undefined): Map<string, Array<{ or
 function layoutHierarchy(
   root: XmlElement,
   widthPt: number,
-  heightPt: number,
   colorStyles?: Map<string, SmartArtStyleColors>,
 ): { boxes: LayoutBox[]; altList: string[] } {
   const ptLst = findDescendant(root, NS.dgm, 'ptLst');
@@ -316,7 +315,6 @@ function layoutHierarchy(
 function layoutFromDsp(
   root: XmlElement,
   widthPt: number,
-  heightPt: number,
   dataRoot: XmlElement | undefined,
   colorStyles?: Map<string, SmartArtStyleColors>,
 ): {
@@ -382,7 +380,7 @@ function layoutFromDsp(
     boxes.push({ x, y, w, h, label, ...(fill !== undefined ? { fill } : {}), ...(stroke !== undefined ? { stroke } : {}) });
   }
 
-  if (boxes.length === 0 && dataRoot !== undefined) return layoutHierarchy(dataRoot, widthPt, heightPt, colorStyles);
+  if (boxes.length === 0 && dataRoot !== undefined) return layoutHierarchy(dataRoot, widthPt, colorStyles);
   return { boxes, altList };
 }
 
@@ -448,16 +446,16 @@ export function parseSmartArtDiagram(parts: {
 
   const useDsp = drawingRoot !== undefined && dspHasContent(drawingRoot);
   if (useDsp) {
-    const { boxes, altList } = layoutFromDsp(drawingRoot, widthPt, heightPt, dataRoot, colorStyles);
+    const { boxes, altList } = layoutFromDsp(drawingRoot, widthPt, dataRoot, colorStyles);
     if (boxes.length === 0 && dataRoot === undefined) return undefined;
     return { source: 'dsp', svg: renderSvg(boxes, widthPt, heightPt), altList };
   }
   if (dataRoot === undefined) return undefined;
-  const { boxes, altList } = layoutHierarchy(dataRoot, widthPt, heightPt, colorStyles);
+  const { boxes, altList } = layoutHierarchy(dataRoot, widthPt, colorStyles);
   return { source: 'dataModel', svg: renderSvg(boxes, widthPt, heightPt), altList };
 }
 
-function drawingRelFromDataModel(dataRoot: XmlElement, hostRels: RelationshipSet, dataPartPath: string): string | undefined {
+function drawingRelFromDataModel(dataRoot: XmlElement, hostRels: RelationshipSet): string | undefined {
   const extLst = findDescendant(dataRoot, NS.dgm, 'extLst');
   if (extLst === undefined) return undefined;
   for (const ext of childElements(extLst, NS.a, 'ext')) {
@@ -502,7 +500,7 @@ export function loadSmartArtPartsFromGraphicData(
   }
   const dataRoot = parseRoot(dataXml, dmRel.partPath);
   if (dataRoot !== undefined) {
-    const drawPath = drawingRelFromDataModel(dataRoot, loader.rels, dmRel.partPath);
+    const drawPath = drawingRelFromDataModel(dataRoot, loader.rels);
     if (drawPath !== undefined) drawingXml = tryGetPartText(loader.archive, drawPath);
   }
   if (drawingXml !== undefined) return { dataXml, drawingXml, ...(colorsXml !== undefined ? { colorsXml } : {}) };

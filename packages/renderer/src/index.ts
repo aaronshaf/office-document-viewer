@@ -7,7 +7,7 @@ import {
 
 import { AssetRegistry } from './assets.js';
 import { getBaseStylesheet } from './css.js';
-import { loadEmbeddedFonts, loadEmbeddedFontsWithReady } from './fonts.js';
+import { loadEmbeddedFontsWithReady } from './fonts.js';
 import { attachPdfSelectionStabilizer } from './pdfSelectionStability.js';
 import {
   type OutlineItem,

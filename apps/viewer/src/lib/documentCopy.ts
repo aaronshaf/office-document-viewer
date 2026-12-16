@@ -40,22 +40,6 @@ const LIGATURE_MAP: Readonly<Record<string, string>> = {
   ﬄ: 'ffl',
 };
 
-const STRIP_STYLE_PROPS = new Set([
-  'color',
-  'background',
-  'background-color',
-  'font-family',
-  'margin',
-  'padding',
-  'width',
-  'height',
-  'position',
-  'top',
-  'left',
-  'transform',
-  'box-shadow',
-]);
-
 const ALLOWED_HTML_TAGS = new Set([
   'h1',
   'h2',

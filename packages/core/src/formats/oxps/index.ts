@@ -1,4 +1,4 @@
-import { firstRelOfType, type RelationshipSet } from '../../archive/opc.js';
+import { firstRelOfType } from '../../archive/opc.js';
 import { hasPart, readArchive, type Archive, type ZipLimits } from '../../archive/zip.js';
 import { DiagnosticCollector } from '../../diagnostics.js';
 import { DocumentParseError } from '../../errors.js';
@@ -27,8 +27,8 @@ import {
   resolveStaticResource,
   type OxpsResourceScope,
 } from './brushes.js';
-import { extractOxpsGlyphsRun, parseOxpsGlyphIndices } from './glyphs.js';
-import { OxpsFontRegistry, deobfuscateOdttf } from './odttf.js';
+import { extractOxpsGlyphsRun } from './glyphs.js';
+import { OxpsFontRegistry } from './odttf.js';
 import {
   XPS_TO_PT,
   detectOxpsVariant,
@@ -45,7 +45,6 @@ import {
   IDENTITY_MATRIX,
   isSingularMatrix,
   multiplyOxpsMatrix,
-  parseOxpsColor,
   parseOxpsMatrix,
   parseOxpsPathData,
   parseOxpsPathGeometryElement,

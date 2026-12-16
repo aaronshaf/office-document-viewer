@@ -4,7 +4,7 @@
 import { isStream, type PdfDict, type PdfObj, type PdfStream } from './lexer.js';
 import { resolveColorSpace, rgbToHex, type ColorSpace } from './colors.js';
 import type { PdfGradientStop, PdfLinearGradient, PdfRadialGradient } from '../../ir/types.js';
-import { multiplyMatrix, type Matrix } from './specHelpers.js';
+import { type Matrix } from './specHelpers.js';
 import { encodePng } from './images.js';
 import type { PdfReader } from './xref.js';
 

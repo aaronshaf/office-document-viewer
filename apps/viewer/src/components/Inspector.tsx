@@ -22,23 +22,11 @@ import {
   referencesToRIS,
 } from '../lib/references';
 import { pdfToMarkdown } from '../lib/pdfExport';
-
-/** Writes text to the clipboard, falling back to a hidden textarea when the async API is unavailable. */
-async function writeClipboard(text: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.setAttribute('readonly', '');
-    textarea.style.position = 'fixed';
-    textarea.style.left = '-9999px';
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand('copy');
-    document.body.removeChild(textarea);
-  }
-}
+import {
+  copyTextToClipboard,
+  downloadTextFile,
+  exportFileBasename,
+} from '../lib/browserIO';
 
 export interface InspectorProps {
   readonly doc: OfficeDocumentIR;
@@ -56,15 +44,6 @@ export interface InspectorProps {
     readonly note: string;
     readonly color?: string;
   }[];
-}
-
-function safeExportBasename(title: string | undefined): string {
-  const raw =
-    title === undefined || title.trim() === ''
-      ? 'document'
-      : title.trim().replace(/\.[a-z0-9]+$/i, '');
-  const safe = raw.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '');
-  return safe === '' ? 'document' : safe;
 }
 
 function academicIntegrityParagraph(
@@ -628,15 +607,11 @@ export function Inspector({
       fontPlan,
       diagnostics: doc.diagnostics,
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${safeExportBasename(documentTitle)}-integrity.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile(
+      `${exportFileBasename(documentTitle)}-integrity.json`,
+      JSON.stringify(payload, null, 2),
+      'application/json',
+    );
   }, [doc, documentTitle, fontPlan, integrity]);
 
   const copyIntegritySummary = useCallback(async () => {
@@ -644,19 +619,7 @@ export function Inspector({
       return;
     }
     const text = academicIntegrityParagraph(doc, integrity);
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      textarea.setAttribute('readonly', '');
-      textarea.style.position = 'fixed';
-      textarea.style.left = '-9999px';
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textarea);
-    }
+    await copyTextToClipboard(text);
     setCopyAnnounced(t('inspector.copied'));
     window.setTimeout(() => {
       setCopyAnnounced('');
@@ -664,7 +627,7 @@ export function Inspector({
   }, [doc, integrity, t]);
 
   const copyCitation = useCallback(async (text: string, announcement: string) => {
-    await writeClipboard(text);
+    await copyTextToClipboard(text);
     setCopyAnnounced(announcement);
     window.setTimeout(() => {
       setCopyAnnounced('');
@@ -675,13 +638,11 @@ export function Inspector({
 
   const downloadReferences = useCallback(
     (content: string, extension: string, mime: string) => {
-      const blob = new Blob([content], { type: `${mime};charset=utf-8` });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `${safeExportBasename(documentTitle)}-references.${extension}`;
-      anchor.click();
-      URL.revokeObjectURL(url);
+      downloadTextFile(
+        `${exportFileBasename(documentTitle)}-references.${extension}`,
+        content,
+        `${mime};charset=utf-8`,
+      );
     },
     [documentTitle],
   );
@@ -690,13 +651,11 @@ export function Inspector({
     if (markdownForExport === null) {
       return;
     }
-    const blob = new Blob([markdownForExport], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${safeExportBasename(documentTitle)}.md`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile(
+      `${exportFileBasename(documentTitle)}.md`,
+      markdownForExport,
+      'text/markdown;charset=utf-8',
+    );
   }, [documentTitle, markdownForExport]);
 
   const downloadArchivalHtml = useCallback(() => {
@@ -707,32 +666,18 @@ export function Inspector({
       revisionMode: effectiveRevisionMode,
       ...(readerNotes !== undefined ? { notes: readerNotes } : {}),
     });
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${safeExportBasename(documentTitle)}-archival.html`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile(
+      `${exportFileBasename(documentTitle)}-archival.html`,
+      html,
+      'text/html;charset=utf-8',
+    );
   }, [doc, documentTitle, effectiveRevisionMode, readerNotes]);
 
   const copyMarkdown = useCallback(async () => {
     if (markdownForExport === null) {
       return;
     }
-    try {
-      await navigator.clipboard.writeText(markdownForExport);
-    } catch {
-      const textarea = document.createElement('textarea');
-      textarea.value = markdownForExport;
-      textarea.setAttribute('readonly', '');
-      textarea.style.position = 'fixed';
-      textarea.style.left = '-9999px';
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textarea);
-    }
+    await copyTextToClipboard(markdownForExport);
     setCopyAnnounced(t('inspector.copiedMarkdown'));
     window.setTimeout(() => {
       setCopyAnnounced('');

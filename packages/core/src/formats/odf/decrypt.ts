@@ -1,5 +1,5 @@
 import { inflateSync } from 'fflate';
-import { getPartBytes, getPartText, hasPart, type Archive } from '../../archive/zip.js';
+import { getPartText, hasPart, type Archive } from '../../archive/zip.js';
 import { DocumentParseError } from '../../errors.js';
 import { childElements, getAttr, parseXml, type XmlElement } from '../../xml/parser.js';
 

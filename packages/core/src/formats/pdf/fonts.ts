@@ -701,7 +701,6 @@ function resolveSimpleCffGid(
 }
 
 function tryRegisterOpenTypeStream(
-  reader: PdfReader,
   streamObj: PdfObj | undefined,
   rawBytes: Uint8Array,
   assets: Record<string, AssetEntry>,
@@ -1478,7 +1477,7 @@ export function resolveFont(
             if (res.puaOverrides.size > 0) puaOverrides = res.puaOverrides;
           }
         } else if (ff3Sub === 'OpenType') {
-          const res = tryRegisterOpenTypeStream(reader, ff3Obj, ff3Bytes, assets, embMetaBase);
+          const res = tryRegisterOpenTypeStream(ff3Obj, ff3Bytes, assets, embMetaBase);
           if (res !== undefined) {
             displayFamily = res.cssFamily;
             embeddedAssetId = res.assetId;
@@ -1708,7 +1707,7 @@ function buildType0(
             embeddedAssetId = res.assetId;
           }
         } else if (ff3Sub === 'OpenType') {
-          const res = tryRegisterOpenTypeStream(reader, ff3Obj, ff3Bytes, assets, embMetaBase);
+          const res = tryRegisterOpenTypeStream(ff3Obj, ff3Bytes, assets, embMetaBase);
           if (res !== undefined) {
             displayFamily = res.cssFamily;
             embeddedAssetId = res.assetId;
