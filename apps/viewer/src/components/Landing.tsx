@@ -560,26 +560,30 @@ export function Landing({
             themePreference={display.themePreference}
             onChange={display.setThemePreference}
           />
-          <button
-            type="button"
-            className={styles.button}
-            data-testid="high-contrast-toggle"
-            aria-pressed={display.highContrast}
-            title={t('landing.highContrastTitle')}
-            onClick={display.toggleHighContrast}
-          >
-            {t('landing.highContrast')}
-          </button>
-          <button
-            type="button"
-            className={styles.button}
-            data-testid="dyslexia-toggle"
-            aria-pressed={display.dyslexiaMode}
-            title={t('landing.dyslexiaTitle')}
-            onClick={display.toggleDyslexiaMode}
-          >
-            {t('landing.dyslexia')}
-          </button>
+          <span className={styles.headerDivider} aria-hidden="true" />
+          <div className={styles.headerToggles}>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.headerPillButton}`}
+              data-testid="high-contrast-toggle"
+              aria-pressed={display.highContrast}
+              title={t('landing.highContrastTitle')}
+              onClick={display.toggleHighContrast}
+            >
+              {t('landing.highContrast')}
+            </button>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.headerPillButton}`}
+              data-testid="dyslexia-toggle"
+              aria-pressed={display.dyslexiaMode}
+              title={t('landing.dyslexiaTitle')}
+              onClick={display.toggleDyslexiaMode}
+            >
+              {t('landing.dyslexia')}
+            </button>
+          </div>
+          <span className={styles.headerDivider} aria-hidden="true" />
           <LanguageSelector />
         </div>
       </header>

@@ -20,30 +20,66 @@
   pointer-events: none;
 }
 
-/* Borderless top bar: brand aligned with rail, pill search aligned with sheet, quiet controls. */
+/* Borderless top bar: brand aligned with rail, sleek pill search, single-row right controls. */
 .landingHeader {
   display: grid;
-  grid-template-columns: 240px minmax(280px, 680px) minmax(0, 1fr);
+  grid-template-columns: 240px minmax(220px, 1fr) auto;
   align-items: center;
-  gap: 8px 16px;
+  gap: 10px 16px;
   min-height: 60px;
-  padding: 8px 16px;
+  padding: 12px 16px;
   border: 0;
   background: var(--color-bg);
 }
 
 .displayControls {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px 6px;
+  gap: 8px;
   margin-left: auto;
 }
 
 .landingHeader .displayControls {
   justify-self: end;
   margin-left: 0;
+}
+
+.headerToggles {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.headerDivider {
+  width: 1px;
+  height: 16px;
+  background: var(--color-border);
+  flex: none;
+}
+
+.headerPillButton {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.headerPillButton:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--color-text) 6%, transparent);
+  color: var(--color-text);
+}
+
+.headerPillButton[aria-pressed='true'] {
+  background: color-mix(in oklch, var(--color-accent) 12%, transparent);
+  border-color: color-mix(in oklch, var(--color-accent) 35%, transparent);
+  color: var(--color-accent);
 }
 
 .brand {
@@ -73,8 +109,8 @@
   position: relative;
   width: 100%;
   min-width: 0;
-  max-width: 680px;
-  height: 46px;
+  max-width: 540px;
+  height: 38px;
   margin: 0;
   display: flex;
   align-items: center;
@@ -94,7 +130,7 @@
 
 .landingSearchIcon {
   position: absolute;
-  left: 16px;
+  left: 14px;
   top: 50%;
   translate: 0 -50%;
   pointer-events: none;
@@ -104,13 +140,13 @@
   flex: 1;
   min-width: 0;
   height: 100%;
-  padding: 0 44px 0 46px;
+  padding: 0 38px 0 40px;
   border: 0;
   border-radius: inherit;
   background: transparent;
   color: var(--color-text);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   appearance: none;
 }
 
@@ -4573,7 +4609,14 @@ button[data-integrity-grade='degraded'] .integrityDot {
 
 /* ---------- Responsive ---------- */
 
-@media (max-width: 1000px) {
+@media (max-width: 1080px) {
+  .landingHeader {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px 14px;
+  }
+
   .landingSearch {
     order: 3;
     flex: 1 0 100%;
@@ -5321,7 +5364,13 @@ button[data-integrity-grade='degraded'] .integrityDot {
     order: 2;
     width: 100%;
     margin-left: 0;
+    flex-wrap: wrap;
     justify-content: flex-start;
+    gap: 6px;
+  }
+
+  .headerDivider {
+    display: none;
   }
 
   .landingSearch {
@@ -5861,19 +5910,27 @@ button[data-integrity-grade='degraded'] .integrityDot {
   }
 }
 
-/* Language switcher: a native select sized like .button so opening it never shifts the toolbar. */
+/* Language switcher: pill-shaped native select matched to header controls so opening never shifts layout. */
 .languageSelect {
-  height: 28px;
-  min-height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  height: 30px;
+  min-height: 30px;
+  padding: 0 26px 0 11px;
+  border: 1px solid color-mix(in oklch, var(--color-border) 85%, transparent);
+  border-radius: 999px;
   background-color: var(--color-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%2364748b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 12px 12px;
+  appearance: none;
+  -webkit-appearance: none;
   color: var(--color-text);
   font-size: 0.8125rem;
   font-weight: 500;
+  line-height: 1;
   cursor: pointer;
   max-width: 9.5rem;
+  flex: none;
 }
 
 .languageSelect:hover:not(:disabled) {
