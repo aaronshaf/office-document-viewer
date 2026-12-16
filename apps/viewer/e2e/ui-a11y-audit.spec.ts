@@ -43,7 +43,7 @@ async function openDocument(page: Page, url: string, timeout = 45_000): Promise<
 
 async function waitForStatusTable(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Status' })).toBeVisible();
-  await expect(page.locator('#panel-visual tbody tr').first()).not.toContainText('Loading report');
+  await expect(page.locator('#panel-visual [data-testid="parity-distribution-chart"] button')).toHaveCount(5);
 }
 
 async function urlParam(page: Page, name: string): Promise<string | null> {
@@ -371,37 +371,31 @@ test.describe('Status dashboard', () => {
   test('sortable headers expose aria-sort and names that do not depend on the arrow glyph', async ({
     page,
   }) => {
-    await page.goto('/status');
+    await page.goto('/status?tab=a11y');
     await waitForStatusTable(page);
-    const visual = page.locator('#panel-visual table').first();
+    const a11y = page.locator('#panel-a11y');
 
-    // Default visual sort is SSIM ascending.
-    const ssimHeader = visual.getByRole('columnheader', { name: /^SSIM/ });
-    await expect(ssimHeader).toHaveAttribute('aria-sort', 'ascending');
-    await expect(visual.getByRole('columnheader', { name: /^Document/ })).toHaveAttribute('aria-sort', 'none');
-    // The arrow is decorative (aria-hidden); the button's name is the column name.
-    const ssimButton = visual.getByRole('button', { name: 'SSIM', exact: true });
-    await expect(ssimButton).toBeVisible();
-
-    await ssimButton.click();
-    await expect(ssimHeader).toHaveAttribute('aria-sort', 'descending');
-    await expect.poll(() => urlParam(page, 'dir')).toBe('desc');
-
-    await page.getByRole('tab', { name: /PDF Accessibility/ }).click();
-    await expect(page.locator('#panel-a11y').getByRole('columnheader', { name: /Body Recall/ })).toHaveAttribute(
-      'aria-sort',
-      'descending',
-    );
-    await expect(page.locator('#panel-a11y').getByRole('columnheader', { name: /Tables/ })).toHaveAttribute(
+    // Default accessibility sort is Body Recall descending.
+    const recallHeader = a11y.getByRole('columnheader', { name: /Body Recall/ });
+    await expect(recallHeader).toHaveAttribute('aria-sort', 'descending');
+    await expect(a11y.getByRole('columnheader', { name: /Tables/ })).toHaveAttribute(
       'aria-sort',
       'none',
     );
+    const recallButton = a11y.getByRole('button', { name: /Body Recall/ });
+    await expect(recallButton).toBeVisible();
+
+    await recallButton.click();
+    await expect(recallHeader).toHaveAttribute('aria-sort', 'ascending');
+    await expect.poll(() => urlParam(page, 'dir')).toBe('asc');
   });
 
   test('tables have captions and status regions are present', async ({ page }) => {
     await page.goto('/status');
     await waitForStatusTable(page);
-    await expect(page.getByRole('table', { name: 'Visual parity by document' })).toBeVisible();
+    await expect(page.getByTestId('parity-distribution-chart')).toBeVisible();
+    await expect(page.getByRole('table', { name: 'WASM island binary sizes versus CI budgets' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Spec conformance vectors by suite' })).toBeVisible();
     await page.getByRole('tab', { name: /PDF Accessibility/ }).click();
     await expect(page.getByRole('table', { name: 'PDF accessibility round-trip results by document' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Accessibility summary' })).toBeVisible();

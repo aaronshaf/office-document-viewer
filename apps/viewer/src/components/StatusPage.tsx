@@ -15,7 +15,6 @@ import {
   buildStatusSearch,
   defaultDirForCol,
   effectiveA11ySort,
-  effectiveVisualSort,
   sortNullsLast,
   visualDefaults,
   type A11yDoc,
@@ -23,7 +22,6 @@ import {
   type ParityReport,
   type TermKey,
 } from './status/statusHelpers';
-import { VisualParityTable } from './status/VisualParityTable';
 import { WasmIslandsSection } from './status/WasmIslandsSection';
 
 export { buildStatusSearch };
@@ -41,7 +39,6 @@ export function StatusPage() {
   const tab: StatusTab = search.tab === 'a11y' ? 'a11y' : 'visual';
   const format: FormatKey = search.format !== undefined ? search.format : 'all';
 
-  const visualSort = effectiveVisualSort(search);
   const a11ySort = effectiveA11ySort(search);
 
   useEffect(() => {
@@ -120,25 +117,19 @@ export function StatusPage() {
       go({
         tab: 'visual',
         format: f,
-        sort: visualSort.col,
-        dir: visualSort.dir,
+        ...visualDefaults(),
       });
     },
-    [go, visualSort],
+    [go],
   );
 
-  const onSortClick = useCallback(
-    (table: 'visual' | 'a11y', col: StatusSortCol) => {
-      const active = table === 'visual' ? visualSort : a11ySort;
+  const onA11ySortClick = useCallback(
+    (col: StatusSortCol) => {
       const dir: StatusSortDir =
-        active.col === col ? (active.dir === 'asc' ? 'desc' : 'asc') : defaultDirForCol(col);
-      if (table === 'visual') {
-        go({ tab: 'visual', format, sort: col, dir });
-      } else {
-        go({ tab: 'a11y', format: 'all', sort: col, dir });
-      }
+        a11ySort.col === col ? (a11ySort.dir === 'asc' ? 'desc' : 'asc') : defaultDirForCol(col);
+      go({ tab: 'a11y', format: 'all', sort: col, dir });
     },
-    [a11ySort, format, go, visualSort],
+    [a11ySort, go],
   );
 
   const onTabsKeyDown = useCallback(
@@ -160,32 +151,6 @@ export function StatusPage() {
     () => (Array.isArray(report?.documents) ? report.documents : []),
     [report],
   );
-
-  const visualRows = useMemo(() => {
-    let rows = docs.filter(
-      (d) => format === 'all' || String(d.format || '').toLowerCase() === format,
-    );
-    const { col, dir } = visualSort;
-    if (col === 'title') {
-      rows = [...rows].sort((a, b) => a.title.localeCompare(b.title) * (dir === 'asc' ? 1 : -1));
-    } else if (col === 'pages') {
-      rows = [...rows].sort(
-        (a, b) => (Math.abs(a.pageDelta) - Math.abs(b.pageDelta)) * (dir === 'asc' ? 1 : -1),
-      );
-    } else {
-      rows = sortNullsLast(rows, dir, (d) => d.meanSsim);
-    }
-    return rows;
-  }, [docs, format, visualSort]);
-
-  const formatCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: docs.length };
-    for (const d of docs) {
-      const fmt = String(d.format || '').toLowerCase();
-      counts[fmt] = (counts[fmt] || 0) + 1;
-    }
-    return counts;
-  }, [docs]);
 
   const titleByFile = useMemo(() => {
     const map = new Map<string, string>();
@@ -303,21 +268,16 @@ export function StatusPage() {
           hidden={tab !== 'visual'}
         >
           <VisualSummaryBar report={report} term={term} />
+          {loadError !== null && (
+            <p role="alert" className={styles.empty}>
+              {t('status.loadError', { error: loadError })}
+            </p>
+          )}
           <ParityDistributionChart
             docs={docs}
             corpusMean={report?.summary.meanSsim ?? null}
             activeFormat={format}
             onFormatClick={onFormatClick}
-          />
-          <VisualParityTable
-            format={format}
-            formatCounts={formatCounts}
-            visualSort={visualSort}
-            emptyMsg={emptyMsg}
-            visualRows={visualRows}
-            term={term}
-            onFormatClick={onFormatClick}
-            onSortClick={(col) => onSortClick('visual', col)}
           />
           <WasmIslandsSection islands={report?.wasmIslands} />
           <SpecFactsSection facts={report?.facts} term={term} />
@@ -337,7 +297,7 @@ export function StatusPage() {
             a11yRows={a11yRows}
             titleByFile={titleByFile}
             term={term}
-            onSortClick={(col) => onSortClick('a11y', col)}
+            onSortClick={onA11ySortClick}
           />
         </section>
       </main>
