@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type Dispatch,
@@ -64,6 +65,53 @@ export interface UseViewerNavigationOptions {
   readonly announceViewer: (message: string) => void;
 }
 
+function computeFitZoomForWidth(doc: OfficeDocumentIR, workspaceWidth: number): number {
+  if (workspaceWidth <= 0) {
+    return DEFAULT_ZOOM;
+  }
+  const widthPt =
+    doc.kind === 'presentation'
+      ? doc.slideWidthPt
+      : doc.kind === 'pdf'
+        ? Math.max(1, ...doc.pages.map((page) => page.widthPt))
+        : Math.max(612, ...doc.sections.map((section) => section.pageSetup.widthPt));
+  const targetWidthPx = Math.max(1, widthPt * (96 / 72));
+  const isMobileFit = workspaceWidth <= 768;
+  const reservePx =
+    doc.kind === 'presentation'
+      ? isMobileFit
+        ? 24
+        : PRESENTATION_FIT_RESERVE_PX
+      : isMobileFit
+        ? MOBILE_DOCUMENT_FIT_EXTRA_PX
+        : DOCUMENT_FIT_RESERVE_PX;
+  const slackPx = isMobileFit && doc.kind !== 'presentation' ? MOBILE_DOCUMENT_FIT_EXTRA_PX : 0;
+  const raw = Math.floor(((workspaceWidth - reservePx - slackPx) / targetWidthPx) * 100);
+  // Shrink to fit narrow viewports, but default to 100% when there is room rather than upscaling.
+  return Math.max(28, Math.min(DEFAULT_ZOOM, raw));
+}
+
+function computeInitialFitZoom(doc: OfficeDocumentIR): number {
+  if (typeof window === 'undefined' || window.innerWidth <= 0) {
+    return DEFAULT_ZOOM;
+  }
+  return computeFitZoomForWidth(doc, window.innerWidth);
+}
+
+function initialPageTelemetry(
+  doc: OfficeDocumentIR,
+  mode: RenderMode,
+  initialViewState: ViewerUrlViewState | undefined,
+): { readonly current: number; readonly total: number } | null {
+  if (doc.kind === 'pdf' && doc.pages.length > 0 && (mode === 'paginated' || doc.kind === 'pdf')) {
+    const total = doc.pages.length;
+    const requested = initialViewState?.page ?? 1;
+    const current = Math.max(1, Math.min(total, Math.round(requested)));
+    return { current, total };
+  }
+  return null;
+}
+
 export function useViewerNavigation({
   doc,
   mode,
@@ -95,7 +143,7 @@ export function useViewerNavigation({
 
   const [fitToWidth, setFitToWidth] = useState(() => initialFitToWidth(initialViewState));
   const [manualZoom, setManualZoom] = useState(() => initialManualZoom(initialViewState));
-  const [fitZoom, setFitZoom] = useState(DEFAULT_ZOOM);
+  const [fitZoom, setFitZoom] = useState(() => computeInitialFitZoom(doc));
   // Start with the document outline collapsed by default so the reading canvas has maximum room.
   const [outlineOpen, setOutlineOpen] = useState(false);
   const autoCollapsedOutlineRef = useRef(false);
@@ -106,11 +154,13 @@ export function useViewerNavigation({
   const [outline, setOutline] = useState<readonly OutlineItem[]>([]);
   const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
   const pinnedOutlineRef = useRef<{ readonly id: string; readonly until: number } | null>(null);
-  const [workspaceScrolled, setWorkspaceScrolled] = useState(false);
+  const [workspaceScrolled, setWorkspaceScrolled] = useState(
+    () => (initialViewState?.pos ?? 0) > 0 || (initialViewState?.page ?? 1) > 1,
+  );
   const [pageTelemetry, setPageTelemetry] = useState<{
     readonly current: number;
     readonly total: number;
-  } | null>(null);
+  } | null>(() => initialPageTelemetry(doc, mode, initialViewState));
 
   const pendingStructureJumpRef = useRef<PendingStructureJump | null>(null);
   const [structureJumpTick, setStructureJumpTick] = useState(0);
@@ -147,13 +197,17 @@ export function useViewerNavigation({
   const resetNavigationForDoc = useCallback(
     (nextDoc: OfficeDocumentIR, seededFromUrl: boolean): void => {
       if (!seededFromUrl) {
-        setMode(initialRenderMode(nextDoc, undefined));
+        const nextMode = initialRenderMode(nextDoc, undefined);
+        setMode(nextMode);
         setFitToWidth(true);
         setManualZoom(DEFAULT_ZOOM);
+        setFitZoom(computeInitialFitZoom(nextDoc));
+        setPageTelemetry(initialPageTelemetry(nextDoc, nextMode, undefined));
+      } else {
+        setFitZoom(computeInitialFitZoom(nextDoc));
       }
       pinnedOutlineRef.current = null;
       setActiveHeadingId(null);
-      setPageTelemetry(null);
     },
     [setMode],
   );
@@ -261,39 +315,20 @@ export function useViewerNavigation({
     [pageTelemetry?.total, stageRef],
   );
 
-  // Compute Fit-to-Width zoom whenever the workspace resizes or the document changes.
-  useEffect(() => {
+  // Compute Fit-to-Width zoom synchronously before first paint and whenever the workspace resizes.
+  useLayoutEffect(() => {
     const workspace = workspaceRef.current;
     if (!workspace) {
       return undefined;
     }
-
-    const widthPt =
-      doc.kind === 'presentation'
-        ? doc.slideWidthPt
-        : doc.kind === 'pdf'
-          ? Math.max(1, ...doc.pages.map((page) => page.widthPt))
-          : Math.max(612, ...doc.sections.map((section) => section.pageSetup.widthPt));
-    const targetWidthPx = Math.max(1, widthPt * (96 / 72));
 
     const updateFitZoom = () => {
       const workspaceWidth = workspace.clientWidth;
       if (workspaceWidth <= 0) {
         return;
       }
-      const isMobileFit = workspaceWidth <= 768;
-      const reservePx =
-        doc.kind === 'presentation'
-          ? isMobileFit
-            ? 24
-            : PRESENTATION_FIT_RESERVE_PX
-          : isMobileFit
-            ? MOBILE_DOCUMENT_FIT_EXTRA_PX
-            : DOCUMENT_FIT_RESERVE_PX;
-      const slackPx = isMobileFit && doc.kind !== 'presentation' ? MOBILE_DOCUMENT_FIT_EXTRA_PX : 0;
-      const raw = Math.floor(((workspaceWidth - reservePx - slackPx) / targetWidthPx) * 100);
-      // Shrink to fit narrow viewports, but default to 100% when there is room rather than upscaling.
-      setFitZoom(Math.max(28, Math.min(DEFAULT_ZOOM, raw)));
+      const next = computeFitZoomForWidth(doc, workspaceWidth);
+      setFitZoom((prev) => (prev === next ? prev : next));
     };
 
     updateFitZoom();
@@ -618,46 +653,70 @@ export function useViewerNavigation({
     [],
   );
 
-  // Restore scroll position / page / slide from the URL exactly once, after the document has mounted into the stage.
-  useEffect(() => {
+  // Restore scroll position / page / slide from the URL synchronously before first paint,
+  // after mountDocument and exact fitZoom have been committed to the DOM (eliminates Page-1 flash & CLS).
+  useLayoutEffect(() => {
     if (mountedDocRef.current !== doc || viewRestoredRef.current) {
-      return undefined;
+      return;
     }
-    const frame = window.requestAnimationFrame(() => {
-      if (viewRestoredRef.current) {
+    const workspace = workspaceRef.current;
+    const stage = stageRef.current;
+    if (workspace === null || stage === null) {
+      return;
+    }
+    if (effectiveFitToWidth && workspace.clientWidth > 0) {
+      const exactFit = computeFitZoomForWidth(doc, workspace.clientWidth);
+      if (fitZoom !== exactFit) {
+        // Wait for the synchronous pre-paint re-render with exactFit before measuring scrollHeight.
         return;
       }
-      const workspace = workspaceRef.current;
-      const stage = stageRef.current;
-      if (workspace !== null && stage !== null && initialViewState !== undefined) {
-        if (doc.kind === 'presentation') {
-          if (initialViewState.slide !== undefined) {
-            stage
-              .querySelector<HTMLElement>(
-                `section.odv-slide[data-slide-index="${activeSlideRef.current}"]`,
-              )
-              ?.scrollIntoView({ block: 'start', behavior: 'auto' });
-          }
-        } else if (initialViewState.pos !== undefined && initialViewState.pos > 0) {
-          const range = Math.max(0, workspace.scrollHeight - workspace.clientHeight);
-          workspace.scrollTop = Math.round(initialViewState.pos * range);
-        } else if (
-          initialViewState.page !== undefined &&
-          initialViewState.page > 1 &&
-          initialViewState.mode !== 'reflow'
-        ) {
-          findRenderedPageElement(stage, initialViewState.page)?.scrollIntoView({
-            block: 'start',
-            behavior: 'auto',
-          });
+    }
+    if (initialViewState !== undefined) {
+      if (doc.kind === 'presentation') {
+        if (initialViewState.slide !== undefined) {
+          stage
+            .querySelector<HTMLElement>(
+              `section.odv-slide[data-slide-index="${activeSlideRef.current}"]`,
+            )
+            ?.scrollIntoView({ block: 'start', behavior: 'auto' });
+        }
+      } else if (initialViewState.pos !== undefined && initialViewState.pos > 0) {
+        const range = Math.max(0, workspace.scrollHeight - workspace.clientHeight);
+        workspace.scrollTop = Math.round(initialViewState.pos * range);
+      } else if (
+        initialViewState.page !== undefined &&
+        initialViewState.page > 1 &&
+        initialViewState.mode !== 'reflow'
+      ) {
+        const pageEl = findRenderedPageElement(stage, initialViewState.page);
+        if (pageEl !== null && pageEl !== undefined) {
+          const offset = pageEl.getBoundingClientRect().top - workspace.getBoundingClientRect().top;
+          workspace.scrollTop = Math.max(0, Math.round(workspace.scrollTop + offset));
         }
       }
-      viewRestoredRef.current = true;
-    });
-    return () => {
-      window.cancelAnimationFrame(frame);
-    };
-  }, [activeSlideRef, doc, initialViewState, stageRef, workspaceRef]);
+    }
+    setWorkspaceScrolled(workspace.scrollTop > 4);
+    if (mode === 'paginated' || doc.kind === 'pdf') {
+      const pages = stage.querySelectorAll<HTMLElement>(
+        doc.kind === 'pdf' ? '.odv-pdf-page, .odv-page' : '.odv-page',
+      );
+      const total = pages.length;
+      if (total > 0) {
+        const midY = workspace.getBoundingClientRect().top + workspace.clientHeight * 0.35;
+        let current = 1;
+        for (let i = 0; i < total; i += 1) {
+          const pageEl = pages[i];
+          if (pageEl && pageEl.getBoundingClientRect().top <= midY) {
+            current = i + 1;
+          }
+        }
+        setPageTelemetry((prev) =>
+          prev && prev.current === current && prev.total === total ? prev : { current, total },
+        );
+      }
+    }
+    viewRestoredRef.current = true;
+  }, [activeSlideRef, doc, effectiveFitToWidth, fitZoom, initialViewState, mode, stageRef, workspaceRef]);
 
   const scheduleViewSync = useCallback(
     (delayMs: number) => {

@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -304,9 +305,9 @@ export function Viewer({
   }, []);
   const setOutlineRef = useRef<(items: readonly OutlineItem[]) => void>(() => undefined);
 
-  // Mount the document DOM FIRST so every downstream stage hook (PDF forms, annotations, popovers,
-  // find, scrollspy) observes the freshly mounted DOM in the exact same React commit.
-  useEffect(() => {
+  // Mount the document DOM FIRST before first paint so downstream layout effects (fit-to-width
+  // zoom, deep-link scroll restoration, PDF forms, scrollspy) see the mounted DOM with zero CLS.
+  useLayoutEffect(() => {
     const stage = stageRef.current;
     if (!stage) {
       return undefined;

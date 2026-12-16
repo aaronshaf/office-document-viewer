@@ -3,10 +3,12 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import i18n from './i18n';
 import { DocumentLoadCoordinator, type OfficeDocumentIR } from '@office-document-viewer/core';
+import { FormatIcon, normalizeFormatIconKind, type DocumentFormatIconKind } from './components/FormatIcon';
 import { Landing } from './components/Landing';
 import type { ViewerSearch } from './router';
 import { PasswordDialog } from './components/PasswordDialog';
 import { Viewer, type ViewerUrlViewState } from './components/Viewer';
+import { isMobileViewport } from './components/viewer/viewerHelpers';
 import {
   EncryptedDocumentError,
   FriendlyLoadError,
@@ -76,62 +78,9 @@ export function loadingProgressBarScale(fraction: number): number {
   return Math.max(0.08, Math.max(0, Math.min(1, fraction)));
 }
 
-function presentationTitle(title: string): boolean {
-  return /\.(pptx|odp)(\?|#|$)/i.test(title);
-}
-
-function pdfTitle(title: string): boolean {
-  return /\.pdf(\?|#|$)/i.test(title);
-}
-
-function loadingDocButtonClass(title: string): string {
-  if (presentationTitle(title)) {
-    return styles.toolbarDocButtonAmber ?? '';
-  }
-  if (pdfTitle(title)) {
-    return styles.toolbarDocButtonRed ?? '';
-  }
-  return styles.toolbarDocButtonBlue ?? '';
-}
-
-function LoadingDocGlyph({ title }: { readonly title: string }) {
-  const presentation = presentationTitle(title);
-  return (
-    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-      <path
-        className={styles.docIconPage}
-        d="M7.5 3h11.25L26 10.25V26.5a2.5 2.5 0 0 1-2.5 2.5h-16A2.5 2.5 0 0 1 5 26.5v-21A2.5 2.5 0 0 1 7.5 3Z"
-      />
-      <path className={styles.docIconFold} d="M18.75 3v5.25a2 2 0 0 0 2 2H26L18.75 3Z" />
-      {presentation ? (
-        <>
-          <rect
-            className={styles.docIconStroke}
-            x="9.5"
-            y="14.25"
-            width="12"
-            height="7.75"
-            rx="1.5"
-            fill="none"
-            strokeWidth="1.6"
-          />
-          <path
-            className={styles.docIconStroke}
-            d="M13 25h5"
-            fill="none"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-          />
-        </>
-      ) : (
-        <>
-          <rect className={styles.docIconLine} x="9.5" y="15.25" width="12" height="1.6" rx="0.8" />
-          <rect className={styles.docIconLine} x="9.5" y="19" width="12" height="1.6" rx="0.8" />
-          <rect className={styles.docIconLine} x="9.5" y="22.75" width="7.75" height="1.6" rx="0.8" />
-        </>
-      )}
-    </svg>
-  );
+function inferLoadingFormat(title: string): DocumentFormatIconKind {
+  const match = /\.([a-z0-9]+)(?:[?#].*)?$/i.exec(title.trim());
+  return normalizeFormatIconKind(match?.[1] ?? 'docx');
 }
 
 type MutableViewerSearch = { -readonly [K in keyof ViewerSearch]: ViewerSearch[K] };
@@ -453,51 +402,83 @@ export function App() {
       phase.kind === 'loading' ? Math.max(0, Math.min(1, phase.progressFraction)) : 0;
     const pct = Math.round(fraction * 100);
     const progressScale = loadingProgressBarScale(fraction);
+    const loadingMobile = isMobileViewport();
+    const loadingFormat = inferLoadingFormat(loadingTitle);
+    const progressTrack = (
+      <div
+        className={styles.loadingProgressTrack}
+        role="progressbar"
+        aria-label={t('app.openingDocument')}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+      >
+        <div
+          className={styles.loadingProgressBar}
+          style={{ transform: `scaleX(${progressScale})` }}
+        />
+      </div>
+    );
     return (
       <div className={styles.loadingShell} data-testid="document-loading-shell">
-        <header className={`${styles.toolbar} ${styles.loadingChrome}`}>
-          <div className={styles.toolbarPrimaryWrap}>
-            <div className={styles.toolbarPrimaryClip}>
-              <div className={styles.loadingToolbarPrimary}>
-                <button
-                  type="button"
-                  className={styles.button}
-                  onClick={closeDocument}
-                  aria-label={t('app.backToDocuments')}
-                >
-                  {t('app.back')}
-                </button>
-                <span
-                  className={`${styles.toolbarDocButton} ${loadingDocButtonClass(loadingTitle)}`}
-                  aria-hidden="true"
-                >
-                  <LoadingDocGlyph title={loadingTitle} />
-                </span>
-                <div className={styles.toolbarTitleStack}>
-                  <div className={styles.toolbarTitleRow}>
-                    <h1 className={styles.toolbarTitle} title={loadingTitle}>
-                      {loadingTitle}
-                    </h1>
+        {loadingMobile ? (
+          <header className={`${styles.toolbar} ${styles.mobileToolbar} ${styles.loadingChrome}`}>
+            <div className={styles.mobileAppBar}>
+              <button
+                type="button"
+                className={`${styles.button} ${styles.mobileIconButton}`}
+                onClick={closeDocument}
+                aria-label={t('app.backToDocuments')}
+              >
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path
+                    d="M12.5 4.5 7 10l5.5 5.5"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+              <h1 className={styles.mobileToolbarTitle} title={loadingTitle}>
+                {loadingTitle}
+              </h1>
+            </div>
+            {progressTrack}
+          </header>
+        ) : (
+          <header className={`${styles.toolbar} ${styles.toolbarDesktop} ${styles.loadingChrome}`}>
+            <div className={styles.toolbarPrimaryWrap}>
+              <div className={styles.toolbarPrimaryClip}>
+                <div className={styles.toolbarPrimary}>
+                  <button
+                    type="button"
+                    className={styles.toolbarDocButton}
+                    onClick={closeDocument}
+                    aria-label={t('app.backToDocuments')}
+                  >
+                    <FormatIcon format={loadingFormat} size={28} />
+                  </button>
+                  <div className={styles.toolbarTitleStack}>
+                    <div className={styles.toolbarTitleRow}>
+                      <h1 className={styles.toolbarTitle} title={loadingTitle}>
+                        {loadingTitle}
+                      </h1>
+                    </div>
+                    <div
+                      className={`${styles.toolbarMenuBar} ${styles.loadingMenuBarSpacer}`}
+                      aria-hidden="true"
+                    >
+                      <span className={styles.toolbarMenuTrigger}>{'\u00a0'}</span>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
-          <div className={styles.loadingToolbarSecondary} aria-hidden="true" />
-        </header>
-        <div
-          className={styles.loadingProgressTrack}
-          role="progressbar"
-          aria-label={t('app.openingDocument')}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={pct}
-        >
-          <div
-            className={styles.loadingProgressBar}
-            style={{ transform: `scaleX(${progressScale})` }}
-          />
-        </div>
+            <div className={styles.loadingToolbarSecondary} aria-hidden="true" />
+            {progressTrack}
+          </header>
+        )}
         <main className={styles.loadingStage} aria-busy="true">
           <div className={styles.loadingStatus} role="status" aria-live="polite">
             <div className={styles.loadingStatusInner}>
@@ -511,6 +492,7 @@ export function App() {
             </div>
           </div>
         </main>
+        {!loadingMobile && <footer className={styles.loadingStatusBar} aria-hidden="true" />}
       </div>
     );
   }

@@ -523,4 +523,73 @@ test.describe('PDF showcase', () => {
     }, anchorTextBefore);
     expect(anchorVisibleAfter).toBe(true);
   });
+
+  test('deep-link paginated zoom=fit&page=9&pos=0.636 loads with zero CLS and zero header jump on desktop and mobile', async ({
+    page,
+  }) => {
+    const deepUrl =
+      '/?file=%2Ftest-documents%2Fpdfjs-tracemonkey.pdf&mode=paginated&zoom=fit&page=9&pos=0.636';
+    for (const vp of [
+      { width: 1440, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(vp);
+      // Briefly delay the PDF fetch so the loading shell renders before Viewer mounts.
+      await page.route('**/test-documents/pdfjs-tracemonkey.pdf', async (route) => {
+        await new Promise((r) => setTimeout(r, 150));
+        await route.continue();
+      });
+      await page.addInitScript(() => {
+        (window as unknown as { __odvCls: number }).__odvCls = 0;
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            const ls = entry as PerformanceEntry & { value?: number; hadRecentInput?: boolean };
+            if (!ls.hadRecentInput && typeof ls.value === 'number') {
+              (window as unknown as { __odvCls: number }).__odvCls += ls.value;
+            }
+          }
+        }).observe({ type: 'layout-shift', buffered: true });
+      });
+
+      await page.goto(deepUrl);
+      const shell = page.getByTestId('document-loading-shell');
+      await expect(shell).toBeVisible();
+      const loadingChrome = await page.evaluate(() => {
+        const hdr = document.querySelector('header');
+        const h1 = document.querySelector('h1');
+        return {
+          hdrH: hdr ? Math.round(hdr.getBoundingClientRect().height) : 0,
+          h1X: h1 ? Math.round(h1.getBoundingClientRect().x) : 0,
+          h1Y: h1 ? Math.round(h1.getBoundingClientRect().y) : 0,
+        };
+      });
+
+      const stage = page.getByTestId('document-stage');
+      await expect(stage).toHaveAttribute('data-doc-loaded', 'true', { timeout: 45_000 });
+      await page.waitForTimeout(700);
+
+      const loadedState = await page.evaluate(() => {
+        const hdr = document.querySelector('header');
+        const h1 = document.querySelector('h1');
+        const ws = document.getElementById('odv-document-workspace');
+        return {
+          cls: (window as unknown as { __odvCls: number }).__odvCls,
+          hdrH: hdr ? Math.round(hdr.getBoundingClientRect().height) : 0,
+          h1X: h1 ? Math.round(h1.getBoundingClientRect().x) : 0,
+          h1Y: h1 ? Math.round(h1.getBoundingClientRect().y) : 0,
+          scrollTop: ws ? ws.scrollTop : 0,
+          url: window.location.search,
+        };
+      });
+
+      expect(loadedState.cls).toBeLessThanOrEqual(0.005);
+      expect(loadedState.hdrH).toBe(loadingChrome.hdrH);
+      expect(loadedState.h1X).toBe(loadingChrome.h1X);
+      expect(loadedState.h1Y).toBe(loadingChrome.h1Y);
+      expect(loadedState.scrollTop).toBeGreaterThan(1000);
+      expect(loadedState.url).toContain('page=9');
+
+      await page.unroute('**/test-documents/pdfjs-tracemonkey.pdf');
+    }
+  });
 });

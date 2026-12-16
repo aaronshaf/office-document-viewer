@@ -237,15 +237,18 @@
     {
       "id": "odf.p.page1MarginTopPreserved",
       "kind": "producer-behavior",
-      "subject": ["fo:margin-top", "text:p", "fo:break-before"],
+      "subject": ["fo:margin-top", "text:p", "fo:break-before", "config:config-item/@config:name=AddParaTableSpacingAtStart"],
       "value": {
-        "page_1": "LibreOffice Writer preserves fo:margin-top above the first flow block of document Page 1 (unlike OOXML Word, which drops w:spacing/@w:before at Page 1 top)",
-        "continuation_pages": "on continuation pages 2+, LibreOffice Writer collapses fo:margin-top to zero at the top of the page after a soft page wrap"
+        "settings_gate": "settings.xml ooo:configuration-settings <config:config-item config:name=\"AddParaTableSpacingAtStart\" config:type=\"boolean\">",
+        "when_true_or_omitted": "modern LibreOffice Writer default: preserves fo:margin-top above the first flow block of document Page 1 (unlike OOXML Word, which drops w:spacing/@w:before at Page 1 top)",
+        "when_explicit_false": "legacy/compatibility ODTs: collapses Page 1 fo:margin-top to zero at the top of the document",
+        "continuation_pages": "on continuation pages 2+, LibreOffice Writer collapses fo:margin-top to zero at the top of the page after a soft page wrap regardless of AddParaTableSpacingAtStart"
       },
-      "viewer_relevance": "applying OOXML Page 1 top-spacing collapse to ODT documents shifts the opening block upward compared to LibreOffice Writer 24.2",
+      "viewer_relevance": "check AddParaTableSpacingAtStart in settings.xml before deciding whether to preserve or collapse Page 1 fo:margin-top; unconditionally applying OOXML Page 1 collapse misaligns modern ODTs, while unconditionally preserving it misaligns legacy compatibility ODTs",
       "provenance": [
         { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.209 fo:margin-top" },
-        { "spec": "observation", "ref": "LibreOffice 24.2 Writer Page 1 preserved fo:margin-top vs Page 2+ collapse" }
+        { "spec": "LibreOffice-ODF-extensions", "ref": "ooo:configuration-settings AddParaTableSpacingAtStart boolean gate" },
+        { "spec": "observation", "ref": "LibreOffice 24.2.7.2 Writer Page 1 fo:margin-top preserved when AddParaTableSpacingAtStart is true/omitted, collapsed when explicit false; Page 2+ always collapsed" }
       ],
       "confidence": "observed-in-LibreOffice"
     }
