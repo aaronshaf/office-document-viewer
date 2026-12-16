@@ -40,6 +40,10 @@ export default defineConfig({
         find: /^@office-document-viewer\/wasm-shaper$/,
         replacement: fromRoot('./packages/wasm-shaper/src/index.ts'),
       },
+      {
+        find: /^@office-document-viewer\/element$/,
+        replacement: fromRoot('./packages/element/src/index.ts'),
+      },
     ],
   },
   test: {

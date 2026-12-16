@@ -1,0 +1,383 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-enhanced-geometry-3d",
+  "facts": [
+    {
+      "id": "odf.geom3d.customShapeAndEnhancedGeometry",
+      "kind": "content-model",
+      "subject": ["draw:custom-shape", "draw:enhanced-geometry"],
+      "value": {
+        "container": "draw:custom-shape holds positioned shape chrome plus optional text:p labels",
+        "geometry_child": "draw:enhanced-geometry carries parametric outline, modifiers, and optional extrusion",
+        "core_attrs": {
+          "draw:type": "preset token (rectangle, ellipse, right-arrow, non-primitive, ...)",
+          "svg:viewBox": "integer minX minY width height; omitted value treated as 0 0 21600 21600",
+          "draw:mirror-horizontal": "boolean X-axis reflection of the enhanced path",
+          "draw:mirror-vertical": "boolean Y-axis reflection of the enhanced path",
+          "draw:modifiers": "whitespace-separated numeric adjust list",
+          "draw:enhanced-path": "command string in viewBox units"
+        }
+      },
+      "viewer_relevance": "scale path coordinates from the viewBox into svg:width/svg:height before painting",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §10.6.1 draw:custom-shape, §10.6.2 draw:enhanced-geometry"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.geom3d.modifiersAndHandles",
+      "kind": "content-model",
+      "subject": [
+        "@draw:modifiers",
+        "draw:handle",
+        "@draw:handle-position",
+        "@draw:handle-range-x-minimum",
+        "@draw:handle-range-x-maximum",
+        "@draw:handle-range-y-minimum",
+        "@draw:handle-range-y-maximum",
+        "@draw:handle-polar",
+        "@draw:handle-switched"
+      ],
+      "value": {
+        "modifiers": "space-separated numbers addressed as $0, $1, ... inside formulas, paths, and handle positions",
+        "handle_position": "draw:handle/@draw:handle-position supplies an x y pair that may mix literals, $N, and ?name",
+        "cartesian_range": "@draw:handle-range-x-minimum/@maximum and @draw:handle-range-y-minimum/@maximum clamp Cartesian drags",
+        "polar": "@draw:handle-polar names the polar origin; radius/angle then replace Cartesian x/y",
+        "switched": "@draw:handle-switched swaps the active x/y range when the shape is taller than it is wide"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §10.6.3 draw:handle, §19.193 draw:modifiers"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.geom3d.equationsAndIdentifiers",
+      "kind": "content-model",
+      "subject": ["draw:equation", "@draw:name", "@draw:formula"],
+      "value": {
+        "binding": "each draw:equation binds @draw:name to @draw:formula; later path, handle, and formula text cite the result as ?name",
+        "evaluation_order": "equations run top-to-bottom so later formulas may read earlier ?name results",
+        "built_ins": [
+          "left",
+          "top",
+          "right",
+          "bottom",
+          "width",
+          "height",
+          "xstretch",
+          "ystretch",
+          "hasstroke",
+          "hasfill",
+          "logwidth",
+          "logheight",
+          "pi"
+        ],
+        "functions": ["abs", "sqrt", "sin", "cos", "tan", "atan2", "min", "max", "if"]
+      },
+      "viewer_relevance": "resolve every draw:equation before expanding enhanced-path commands or handle positions",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §10.6.4 draw:equation, §19.171 draw:formula"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.geom3d.enhancedPathCommands",
+      "kind": "value-space",
+      "subject": "@draw:enhanced-path",
+      "value": {
+        "move_line_curve_close": ["M", "L", "C", "Q", "Z"],
+        "subpath_flags": {
+          "F": "current subpath is not filled",
+          "S": "current subpath is not stroked",
+          "N": "end the current subpath without closing it and start a new one"
+        },
+        "arc_and_ellipse": ["A", "B", "W", "V", "T", "U", "X", "Y"],
+        "odf12_ellipse": ["G", "H"],
+        "notes": "A/B are counter-clockwise ellipse arcs; W/V are clockwise; T/U take start/end angles in degrees; G/H are the ODF 1.2/1.3 full-ellipse companions"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §19.145 draw:enhanced-path"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.geom3d.textAreasAndGluePoints",
+      "kind": "attributes",
+      "subject": [
+        "@draw:text-areas",
+        "@draw:text-rotate-angle",
+        "@draw:glue-points",
+        "@draw:glue-point-type"
+      ],
+      "value": {
+        "text_areas": "one or two left top right bottom quads in viewBox units that inscribe the text box; a second quad supports two-column callouts",
+        "text_rotate_angle": "draw:text-rotate-angle rotates inscribed text in degrees about the text-area center",
+        "glue_points": "draw:glue-points lists extra connector anchors in viewBox coordinates",
+        "glue_point_type": ["none", "segments", "rectangle"]
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §19.176 draw:glue-points, §19.222 draw:text-areas"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.geom3d.customShapeExtrusion",
+      "kind": "attributes",
+      "subject": [
+        "@draw:extrusion",
+        "@draw:extrusion-depth",
+        "@draw:extrusion-rotation-angle",
+        "@draw:extrusion-viewpoint",
+        "@draw:extrusion-projection-mode",
+        "@draw:extrusion-diffusion",
+        "@draw:extrusion-specularity",
+        "@draw:extrusion-shininess",
+        "@draw:extrusion-metal"
+      ],
+      "value": {
+        "enable": "@draw:extrusion='true' extrudes the enhanced 2D outline into a shallow 3D solid",
+        "depth_and_pose": "@draw:extrusion-depth is the Z thickness; @draw:extrusion-rotation-angle is an x y pair in degrees; @draw:extrusion-viewpoint is the camera point",
+        "projection": "@draw:extrusion-projection-mode is parallel or perspective",
+        "material": "@draw:extrusion-diffusion, @draw:extrusion-specularity, @draw:extrusion-shininess, and boolean @draw:extrusion-metal control surface response"
+      },
+      "viewer_relevance": "2D viewers may ignore extrusion attributes and paint the unextruded enhanced path",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §19.148–§19.165 draw:extrusion*"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.geom3d.sceneCameraAndProjection",
+      "kind": "content-model",
+      "subject": [
+        "dr3d:scene",
+        "@dr3d:vrp",
+        "@dr3d:vpn",
+        "@dr3d:vup",
+        "@dr3d:projection",
+        "@dr3d:distance",
+        "@dr3d:focal-length",
+        "@dr3d:shadow-slant",
+        "@dr3d:shade-mode"
+      ],
+      "value": {
+        "camera": "@dr3d:vrp is the view reference point, @dr3d:vpn the view-plane normal, and @dr3d:vup the up vector",
+        "projection": "@dr3d:projection is parallel or perspective; @dr3d:distance and @dr3d:focal-length size the frustum",
+        "shadow_slant": "@dr3d:shadow-slant tilts projected shadows in degrees",
+        "shade_mode": ["flat", "phong", "gouraud", "draft"]
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §10.5.2 dr3d:scene"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.geom3d.sceneLightingModel",
+      "kind": "content-model",
+      "subject": [
+        "dr3d:light",
+        "@dr3d:diffuse-color",
+        "@dr3d:direction",
+        "@dr3d:enabled",
+        "@dr3d:specular",
+        "@dr3d:ambient-color",
+        "@dr3d:lighting-mode"
+      ],
+      "value": {
+        "lights": "each dr3d:light child supplies @dr3d:diffuse-color, a unit @dr3d:direction vector, @dr3d:enabled, and @dr3d:specular",
+        "scene_ambient": "dr3d:scene/@dr3d:ambient-color is the constant unlit term",
+        "lighting_mode": "@dr3d:lighting-mode toggles per-object lighting versus the scene default"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §10.5.3 dr3d:light"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.geom3d.primitivesCubeSphere",
+      "kind": "content-model",
+      "subject": ["dr3d:cube", "dr3d:sphere", "dr3d:transform"],
+      "value": {
+        "cube": "dr3d:cube spans @dr3d:min-edge to @dr3d:max-edge as two 3D points",
+        "sphere": "dr3d:sphere is centered at @dr3d:center with @dr3d:size axis lengths",
+        "transform_ops": ["translate", "rotatex", "rotatey", "rotatez", "scale", "matrix"]
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §10.5.4 dr3d:cube, §10.5.5 dr3d:sphere"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.geom3d.extrudeAndRotateSolids",
+      "kind": "content-model",
+      "subject": ["dr3d:extrude", "dr3d:rotate"],
+      "value": {
+        "extrude": "dr3d:extrude sweeps a 2D @svg:d outline along +Z using @dr3d:depth thickness and @dr3d:back-scale for the far-face size",
+        "rotate": "dr3d:rotate lathes @svg:d around +Y through @dr3d:end-angle, tessellated by @dr3d:horizontal-segments and @dr3d:vertical-segments"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §10.5.6 dr3d:extrude, §10.5.7 dr3d:rotate"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.geom3d.materialAndTextureProps",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties/@dr3d:edge-rounding",
+        "style:graphic-properties/@dr3d:normals-kind",
+        "style:graphic-properties/@dr3d:normals-direction",
+        "style:graphic-properties/@dr3d:texture-generation-mode-x",
+        "style:graphic-properties/@dr3d:texture-generation-mode-y",
+        "style:graphic-properties/@dr3d:texture-kind",
+        "style:graphic-properties/@dr3d:texture-mode",
+        "style:graphic-properties/@dr3d:emissive-color",
+        "style:graphic-properties/@dr3d:specular-color",
+        "style:graphic-properties/@dr3d:shininess",
+        "style:graphic-properties/@dr3d:backface-culling"
+      ],
+      "value": {
+        "shading": "@dr3d:normals-kind is object, flat, or sphere; @dr3d:normals-direction and @dr3d:edge-rounding adjust silhouette smoothness",
+        "texture": "@dr3d:texture-generation-mode-x/y, @dr3d:texture-kind, and @dr3d:texture-mode place bitmap fills on 3D surfaces",
+        "surface": "@dr3d:emissive-color, @dr3d:specular-color, @dr3d:shininess, and @dr3d:backface-culling complete the material"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §20.69–§20.99 dr3d graphic-properties"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.geom3d.chartThreeDimPlotArea",
+      "kind": "content-model",
+      "subject": [
+        "@chart:three-dimensional",
+        "@chart:deep",
+        "@chart:right-angled-axes",
+        "chart:floor",
+        "chart:wall",
+        "chart:plot-area"
+      ],
+      "value": {
+        "enable": "chart:three-dimensional='true' renders the plot as a 3D scene",
+        "layout_flags": "@chart:deep stacks series along Z; @chart:right-angled-axes forces isometric axis corners",
+        "stage": "chart:floor and chart:wall supply the base and back planes",
+        "inherited_camera": "chart:plot-area reuses dr3d:scene camera and light attributes (vrp, vpn, vup, projection, lights)"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §11.5 chart:plot-area, §20.57 chart:three-dimensional"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.geom3d.chartRegressionAndErrorBars",
+      "kind": "content-model",
+      "subject": [
+        "chart:regression-curve",
+        "@chart:regression-type",
+        "@chart:regression-max-degree",
+        "@chart:regression-period",
+        "@chart:regression-extrapolate-forward",
+        "@chart:regression-extrapolate-backward",
+        "chart:error-indicator",
+        "@chart:error-category",
+        "@chart:error-percentage",
+        "@chart:error-lower-limit",
+        "@chart:error-upper-limit"
+      ],
+      "value": {
+        "regression_types": ["none", "linear", "logarithmic", "exponential", "power", "polynomial", "moving-average"],
+        "polynomial": "ODF 1.3 polynomial fits use @chart:regression-max-degree",
+        "moving_average": "moving-average uses @chart:regression-period plus @chart:regression-extrapolate-forward/backward",
+        "error_bars": "chart:error-indicator reads @chart:error-category with @chart:error-percentage or explicit @chart:error-lower-limit/@chart:error-upper-limit"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §11.15 chart:regression-curve, §20.43–§20.49 chart:error-* / chart:regression-*"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.geom3d.ooxmlPresetInterchangeLoss",
+      "kind": "mapping",
+      "subject": [
+        "a:prstGeom",
+        "a:custGeom",
+        "a:gd",
+        "draw:enhanced-geometry"
+      ],
+      "value": {
+        "ooxml": "DrawingML preset and custom geometry use 1/60000-degree angles, EMU extents, 1/100000 adjust guides, and prefix a:gd operators (val, */, +-, sin, cos)",
+        "odf": "ODF enhanced geometry uses a default 21600 viewBox, degree angles, $N modifiers, and infix ?name equations",
+        "loss": "guide arithmetic, arc parameterization, and handle domains do not round-trip without a converter table"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §10.6.2 draw:enhanced-geometry, §19.145 draw:enhanced-path, §19.171 draw:formula"
+        },
+        {
+          "spec": "ECMA-376",
+          "edition": "5th",
+          "ref": "Part 1 §20.1.9.11 a:gd, §20.1.9.18 a:prstGeom, §20.1.10.41 ST_GeomGuideFormula"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.geom3d.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "default omitted svg:viewBox to 0 0 21600 21600 and scale into svg:width/svg:height",
+        "evaluate draw:equation children in document order before resolving enhanced-path points or handle positions",
+        "honor F (no fill), S (no stroke), and N (end subpath) while tessellating M/L/C/Q/Z and arc letters",
+        "when WebGL or a 3D pipeline is unavailable, project dr3d:scene and draw:extrusion back to the 2D enhanced outline"
+      ],
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §10.5, §10.6, §19.145"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

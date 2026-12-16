@@ -479,10 +479,24 @@ export function sanitizeLanguageTag(raw: string | undefined): string | undefined
   return tag.length <= 35 && BCP47_TAG.test(tag) ? tag : undefined;
 }
 
+export interface ParsePropsOptions {
+  /** When true, nested `w:rPrChange` / `w:pPrChange` snapshots override outer accepted values. */
+  readonly showOriginal?: boolean;
+}
+
+function mergeTrackedRunProps(accepted: RunProps, change: RunProps | undefined, showOriginal: boolean): RunProps {
+  if (!showOriginal || change === undefined) return accepted;
+  return { ...accepted, ...change };
+}
+
 /** Parses `w:rPr` into sparse `RunProps`. */
-export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefined): RunProps {
+export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefined, options?: ParsePropsOptions): RunProps {
   const out: RunProps = {};
   if (rPr === undefined) return out;
+  const showOriginal = options?.showOriginal === true;
+  const rPrChange = wChild(rPr, 'rPrChange');
+  const changeSnapshot =
+    showOriginal && rPrChange !== undefined ? parseRunProps(wChild(rPrChange, 'rPr'), theme, { showOriginal: false }) : undefined;
 
   const rStyle = wVal(wChild(rPr, 'rStyle'));
   if (rStyle !== undefined) out.styleId = rStyle;
@@ -616,7 +630,7 @@ export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefi
   const position = parseIntAttr(wChild(rPr, 'position'), 'val');
   if (position !== undefined) out.baselineShiftPt = halfPointsToPt(position);
 
-  return out;
+  return mergeTrackedRunProps(out, changeSnapshot, showOriginal);
 }
 
 /** §17.3.1.33 `beforeAutospacing` / `afterAutospacing`: HTML-style auto spacing (280 twips = 14 pt in Word/LibreOffice). */
@@ -676,10 +690,21 @@ function parseTabStops(tabs: XmlElement | undefined): ParaTab[] | undefined {
   return out.length > 0 ? out : undefined;
 }
 
+function mergeTrackedParaProps(accepted: ParaProps, change: ParaProps | undefined, showOriginal: boolean): ParaProps {
+  if (!showOriginal || change === undefined) return accepted;
+  return { ...accepted, ...change };
+}
+
 /** Parses `w:pPr` into sparse `ParaProps` (the nested `w:rPr` and `w:sectPr` are ignored here). */
-export function parseParagraphProps(pPr: XmlElement | undefined, theme: Theme | undefined): ParaProps {
+export function parseParagraphProps(pPr: XmlElement | undefined, theme: Theme | undefined, options?: ParsePropsOptions): ParaProps {
   const out: ParaProps = {};
   if (pPr === undefined) return out;
+  const showOriginal = options?.showOriginal === true;
+  const pPrChange = wChild(pPr, 'pPrChange');
+  const changeSnapshot =
+    showOriginal && pPrChange !== undefined
+      ? parseParagraphProps(wChild(pPrChange, 'pPr'), theme, { showOriginal: false })
+      : undefined;
 
   const pStyle = wVal(wChild(pPr, 'pStyle'));
   if (pStyle !== undefined) out.styleId = pStyle;
@@ -799,7 +824,7 @@ export function parseParagraphProps(pPr: XmlElement | undefined, theme: Theme | 
     out.numPr = np;
   }
 
-  return out;
+  return mergeTrackedParaProps(out, changeSnapshot, showOriginal);
 }
 
 // ---------------------------------------------------------------------------

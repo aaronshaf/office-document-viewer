@@ -702,8 +702,6 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   overflow: hidden;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 792pt;
   user-select: text;
   -webkit-user-select: text;
 }
@@ -772,6 +770,11 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   margin: 0;
   user-select: text;
   -webkit-user-select: text;
+}
+
+/* Structural headings demoted to paragraphs: keep line box so paginated layout matches Word/Writer. */
+.odv-paragraph.odv-empty-heading {
+  min-height: 1em;
 }
 
 /* ECMA-376 Part 1 §17.3.1.20: w:outlineLvl is structural outline metadata and implies no UA heading size/weight. */
@@ -2002,10 +2005,6 @@ ${DYSLEXIA_RULES}
     border-radius: 0 !important;
     break-after: page;
     page-break-after: always;
-  }
-
-  .odv-page {
-    content-visibility: visible;
   }
 
   .odv-mode-paginated .odv-page {

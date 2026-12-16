@@ -324,30 +324,43 @@ interface Row {
   readonly items: Item[];
 }
 
-function sameRow(row: Row, it: Item): boolean {
-  const big = Math.max(row.size, it.size);
-  const small = Math.min(row.size, it.size);
+/**
+ * A single oversized glyph (a drop cap) must not set the row's vertical band.
+ * Its baseline may sit a line or two below the cap's top, and using that font
+ * size as `big` pulls later body lines — and the facing column — into one row.
+ */
+function isDropCapGlyph(it: Item, band: number): boolean {
+  return band > 0 && it.text.trim().length <= 2 && it.size >= 2.2 * band;
+}
+
+function sameRow(row: Row, it: Item, drop = false): boolean {
+  const itSize = drop ? row.size : it.size;
+  const big = Math.max(row.size, itSize);
+  const small = Math.min(row.size, itSize);
   if (small / big >= 0.85) return Math.abs(it.y - row.y) <= Math.max(1.5, 0.3 * big);
   // Different sizes: allow a raised (superscript) or slightly lowered (subscript) small span.
-  const bigY = row.size >= it.size ? row.y : it.y;
-  const smallY = row.size >= it.size ? it.y : row.y;
+  const bigY = row.size >= itSize ? row.y : it.y;
+  const smallY = row.size >= itSize ? it.y : row.y;
   const d = smallY - bigY;
   return d >= -0.5 * big && d <= 0.3 * big;
 }
 
 function groupRows(items: readonly Item[]): Row[] {
+  const prose = items.filter((it) => it.text.trim().length > 2);
+  const body = median((prose.length > 0 ? prose : items).map((it) => it.size));
   const sorted = [...items].sort((a, b) => a.y - b.y || a.x0 - b.x0);
   const rows: Row[] = [];
   for (const it of sorted) {
+    const drop = isDropCapGlyph(it, body);
     const last = rows[rows.length - 1];
-    if (last !== undefined && sameRow(last, it)) {
+    if (last !== undefined && sameRow(last, it, drop)) {
       last.items.push(it);
-      if (it.size > last.size) {
+      if (!drop && it.size > last.size) {
         last.size = it.size;
         last.y = it.y;
       }
     } else {
-      rows.push({ y: it.y, size: it.size, items: [it] });
+      rows.push({ y: it.y, size: drop && body > 0 ? body : it.size, items: [it] });
     }
   }
   return rows;
@@ -359,7 +372,11 @@ const DOT_LEADER_FRAGMENT_RE = /^\.{2,}\s*\d{0,4}$/;
 const DOT_LEADER_TAIL_RE = /(?:\.\s*){3,}\d*\s*$/;
 
 function gutterThreshold(a: Item, b: Item): number {
-  return Math.max(14, 1.8 * Math.max(a.size, b.size));
+  let size = Math.max(a.size, b.size);
+  const aDrop = b.size > 0 && a.text.trim().length <= 2 && a.size >= 2.2 * b.size;
+  const bDrop = a.size > 0 && b.text.trim().length <= 2 && b.size >= 2.2 * a.size;
+  if (aDrop || bDrop) size = Math.min(a.size, b.size);
+  return Math.max(14, 1.8 * size);
 }
 
 /** Splits one baseline row into segments at wide horizontal gutters (never welds across them). */
@@ -457,6 +474,24 @@ function weldItems(sortedAsc: readonly Item[], rtl: boolean): string {
   for (let i = 1; i < ordered.length; i++) {
     const it = ordered[i] as Item;
     const gap = horizontalGap(prev, it);
+    const subText = it.text.trim();
+    const baseText = prev.text.trim();
+    const subscript =
+      baseText.length === 1 &&
+      /\p{L}/u.test(baseText) &&
+      prev.size > 0 &&
+      it.size <= prev.size * 0.75 &&
+      it.y >= prev.y + 0.12 * prev.size &&
+      it.y <= prev.y + 0.55 * prev.size &&
+      subText.length > 0 &&
+      subText.length <= 4 &&
+      /\p{L}/u.test(subText) &&
+      gap < 0.5 * prev.size;
+    if (subscript && !/\s$/.test(out) && !/^\s/.test(it.text)) {
+      out += ` ${it.text}`;
+      prev = it;
+      continue;
+    }
     if (prev.mono && it.mono && !/\s$/.test(out) && !/^\s/.test(it.text)) {
       const spaces = Math.max(0, Math.round(gap / monoCharWidth(prev)));
       out += ' '.repeat(spaces) + it.text;

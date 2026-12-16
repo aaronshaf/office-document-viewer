@@ -1,0 +1,256 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-acroform-calc-js",
+  "facts": [
+    {
+      "id": "pdf.acrojs.calculationOrderArray",
+      "kind": "behavior",
+      "subject": "/AcroForm /CO calculation order array",
+      "value": {
+        "entry": "/AcroForm /CO array of indirect field references",
+        "semantics": "defines the exact sequential order in which dependent calculated fields execute their /AA /C actions when any form field commits a value change",
+        "omission_rule": "fields carrying /AA /C that are omitted from /CO do not automatically recalculate when sibling fields change"
+      },
+      "viewer_relevance": "interactive and batch form evaluators must walk /CO in index order so multi-stage subtotals, taxes, and grand totals converge without stale values",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.2 Interactive Form Dictionary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.acrojs.additionalActionsLifecycle",
+      "kind": "behavior",
+      "subject": "Additional-actions (/AA) event lifecycle for fields, widgets, pages, and documents",
+      "value": {
+        "field_value_pipeline": [
+          "K (keystroke or selection change)",
+          "V (validation prior to commit)",
+          "C (recalculation across /CO)",
+          "F (display formatting into appearance)"
+        ],
+        "widget_pointer_and_focus": {
+          "E": "cursor enters widget active area",
+          "X": "cursor exits widget active area",
+          "D": "mouse button pressed inside widget",
+          "U": "mouse button released inside widget",
+          "Fo": "widget receives input focus",
+          "Bl": "widget loses input focus"
+        },
+        "document_and_page_triggers": {
+          "WC": "before document closes",
+          "WS": "before document saves",
+          "DS": "after document saves",
+          "WP": "before document prints",
+          "DP": "after document prints",
+          "O": "page becomes open/visible",
+          "C": "page closes"
+        }
+      },
+      "viewer_relevance": "dispatching K, V, C, and F in the wrong order breaks input masking, allows unvalidated values into totals, or displays unformatted numbers",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.6.3 Trigger Events" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.acrojs.eventObjectSemantics",
+      "kind": "behavior",
+      "subject": "AcroForm JavaScript event object contract across K/V/C/F handlers",
+      "value": {
+        "value": "in-flight value read and updated by K, V, C, and F scripts; F mutates event.value for display only",
+        "rc": "boolean commit gate initialized to true; setting event.rc = false in K or V cancels the keystroke or rejects the value commit",
+        "change": "incremental text insertion/replacement substring during non-commit K events",
+        "willCommit": "boolean distinguishing incremental keystrokes (false) from final commit checks (true)",
+        "source": "originating Field object that triggered a recalculation cascade",
+        "target": "Field or Doc object owning the currently executing handler"
+      },
+      "viewer_relevance": "a minimal PDF form runtime must expose these shared event properties so built-in and custom scripts can reject invalid edits via event.rc without corrupting stored /V",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.6.4.16 JavaScript Actions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.acrojs.afSimpleCalculateOps",
+      "kind": "behavior",
+      "subject": "AFSimple_Calculate(cFunction, cFields) built-in aggregation helper",
+      "value": {
+        "operations": {
+          "SUM": "arithmetic sum of listed field values",
+          "AVG": "arithmetic mean over listed fields",
+          "PRD": "multiplicative product across non-blank numeric fields",
+          "MIN": "minimum numeric value among non-blank fields",
+          "MAX": "maximum numeric value among non-blank fields"
+        },
+        "blank_and_non_numeric_handling": "SUM and AVG treat blank or non-numeric entries as 0 (affecting AVG denominator), whereas MIN, MAX, and PRD ignore blank fields and treat empty sets safely"
+      },
+      "viewer_relevance": "implementing the five AFSimple_Calculate operations natively covers most invoice and worksheet AcroForm calculations without needing an unrestricted JS engine",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.6.4.16 JavaScript Actions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.acrojs.afNumberAndPercentFormat",
+      "kind": "mapping",
+      "subject": "AFNumber_Format and AFPercent_Format display vs stored value separation",
+      "value": {
+        "AFNumber_Format": "AFNumber_Format(nDec, sepStyle, negStyle, currStyle, strCurrency, bCurrencyPrepend) formats decimal precision, grouping/decimal separators (sepStyle), negative styling (minus/parens/red), and currency placement",
+        "AFPercent_Format": "AFPercent_Format(nDec, sepStyle) multiplies numeric /V by 100 for display and appends a percent sign",
+        "storage_invariant": "formatting writes only the visual text into the widget /AP /N appearance stream while leaving raw numeric /V unmutated"
+      },
+      "viewer_relevance": "storing formatted currency or percent strings back into /V breaks downstream /CO arithmetic such as AFSimple_Calculate",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.6.4.16 JavaScript Actions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.acrojs.afDateAndSpecialFormat",
+      "kind": "mapping",
+      "subject": "AFDate_FormatEx(cFormat) and AFSpecial_Format(psf) formatting helpers",
+      "value": {
+        "AFDate_FormatEx_tokens": {
+          "year": ["yyyy", "yy"],
+          "month": ["mmmm", "mmm", "mm", "m"],
+          "day": ["dddd", "ddd", "dd", "d"],
+          "time": ["HH", "hh", "MM", "ss", "tt"]
+        },
+        "AFSpecial_Format_codes": {
+          "0": "5-digit US ZIP code",
+          "1": "ZIP+4 code",
+          "2": "10-digit North American phone number",
+          "3": "9-digit US Social Security Number"
+        }
+      },
+      "viewer_relevance": "note that AFDate_FormatEx uses lowercase mm for month and uppercase MM for minutes, unlike several other date libraries",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.6.4.16 JavaScript Actions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.acrojs.afRangeCheckValidation",
+      "kind": "behavior",
+      "subject": "AFRange_Validate(bGreaterThan, nGreaterThan, bLessThan, nLessThan) bounds enforcement",
+      "value": {
+        "parameters": "boolean flags enable inclusive/exclusive lower and upper numeric bounds against nGreaterThan and nLessThan",
+        "rejection": "when committed user input falls outside enabled bounds, the helper sets event.rc = false to abort the /V update and preserve the prior valid value"
+      },
+      "viewer_relevance": "validating bounds on /AA /V prevents out-of-range inputs from propagating into dependent /CO fields",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.6.4.16 JavaScript Actions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.acrojs.documentLevelJsNameTree",
+      "kind": "packaging",
+      "subject": "/Catalog /Names /JavaScript document-level script tree",
+      "value": {
+        "location": "/Root /Names /JavaScript name tree mapping script names to /JS action dictionaries",
+        "execution_timing": "evaluated once in name-tree order when the document opens, prior to page /AA /O and field /AA handlers",
+        "role": "defines shared helper functions and document-wide variables referenced by field scripts"
+      },
+      "viewer_relevance": "evaluating field /AA scripts without first loading /Names /JavaScript causes ReferenceError failures on helper functions",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.4 Name Dictionary, §12.6.4.16 JavaScript Actions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.acrojs.needAppearancesVsDynamicRegen",
+      "kind": "behavior",
+      "subject": "/AcroForm /NeedAppearances vs dynamic /AP /N regeneration",
+      "value": {
+        "legacy_behavior": "when /NeedAppearances is true in PDF 1.7, viewers regenerate widget /AP /N streams on open and after /V changes",
+        "pdf_20_requirement": "ISO 32000-2 deprecates /NeedAppearances and requires writers to emit explicit /AP /N streams for every widget annotation",
+        "calc_interaction": "whenever a calculation script updates a target field's /V, the viewer must regenerate that widget's /AP /N using its /DA default appearance and /AA /F formatter"
+      },
+      "viewer_relevance": "relying solely on pre-baked /AP /N after a calculation updates /V leaves the old figure displayed on screen",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.7.3 Interactive Form Dictionary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.acrojs.xfaStaticVsDynamic",
+      "kind": "content-model",
+      "subject": "/AcroForm /XFA packet structure and static vs dynamic XFA",
+      "value": {
+        "packaging": "single XML stream or alternating [key stream ...] array typically containing preamble, config, template, datasets, localeSet, and postamble",
+        "static_xfa": "pairs XFA XML data/template packets with conventional AcroForm pages and widget annotations so standard PDF renderers can draw the static layout",
+        "dynamic_xfa": "replaces fixed PDF page streams with a runtime-reflowed XML template and usually embeds only a 1-page placeholder stub asking for an XFA-capable viewer"
+      },
+      "viewer_relevance": "distinguishing static XFA from dynamic XFA lets non-XFA viewers render static forms normally while flagging dynamic XFA stubs clearly",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.8 XFA Forms" },
+        { "spec": "ISO-32000-2", "ref": "§12.7.8 XFA Forms (deprecated)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.acrojs.xfaDeprecationInPdf20",
+      "kind": "behavior",
+      "subject": "XFA deprecation in ISO 32000-2 and viewer fallback behavior",
+      "value": {
+        "deprecation": "ISO 32000-2 deprecates /AcroForm /XFA in favor of standard AcroForm widgets combined with Tagged PDF structure",
+        "viewer_fallback": "static viewers render conventional AcroForm widgets when present (static XFA) or display a clear unsupported-dynamic-XFA notice instead of silently showing only the placeholder page"
+      },
+      "viewer_relevance": "prevents users from mistaking a dynamic XFA 'Please wait...' cover page for the actual document content",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.7.8 XFA Forms (deprecated)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.acrojs.jsSandboxAndNetworkRestrictions",
+      "kind": "invariant",
+      "subject": "Sandboxing and security boundaries for embedded PDF JavaScript",
+      "value": {
+        "filesystem_and_host": "no arbitrary local filesystem read/write and no leakage of host browser DOM, cookies, or privileged APIs",
+        "network_and_launch": "app.launchURL and submitForm must be disabled or strictly gated behind an explicit user gesture and confirmation",
+        "execution_guards": "disallow unrestricted dynamic code evaluation where feasible, isolate document scope, and enforce bounded execution timeouts"
+      },
+      "viewer_relevance": "PDF JavaScript runs in untrusted documents and must be confined to an isolated form-object sandbox with strict resource and network caps",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.6.4.17 JavaScript Actions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.acrojs.fieldHierarchyAndDotNames",
+      "kind": "content-model",
+      "subject": "Hierarchical field naming (/Parent, /T) and attribute inheritance",
+      "value": {
+        "dot_names": "fully qualified field names join ancestor /T strings with '.' from root to leaf (e.g. parent.child.leaf)",
+        "inheritable_keys": ["/FT", "/Ff", "/V", "/DV", "/DA", "/Q"],
+        "group_targeting": "calling getField('parent') resolves the non-terminal parent node so property updates or visibility/read-only actions cascade across all descendant widgets"
+      },
+      "viewer_relevance": "flatten-only field maps that ignore /Parent chains fail to inherit /DA or /FT and miss group-level script targeting",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.7.3.2 Field Names" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.acrojs.viewerChecklist",
+      "kind": "behavior",
+      "subject": "Clean-room viewer checklist for AcroForm calculations, formatting, and XFA",
+      "value": [
+        "Load /Catalog /Names /JavaScript before running page or field /AA scripts",
+        "Execute field lifecycle in K -> V -> C -> F order and evaluate /AcroForm /CO sequentially",
+        "Keep formatted display strings inside /AP /N and never overwrite raw numeric /V",
+        "Implement AFSimple_Calculate, AFNumber_Format, AFPercent_Format, AFDate_FormatEx, AFSpecial_Format, and AFRange_Validate safely without arbitrary eval",
+        "Confine PDF JS execution with timeouts, no host/filesystem access, and user-gesture gates on network/URL actions",
+        "Detect /AcroForm /XFA and warn clearly when a document is a dynamic XFA placeholder stub"
+      ],
+      "viewer_relevance": "concise implementation checklist covering calculation accuracy, appearance fidelity, XFA detection, and sandbox safety",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.6.3, §12.6.4.16, §12.7.2, §12.7.3.2, §12.7.8" },
+        { "spec": "ISO-32000-2", "ref": "§12.6.4.17, §12.7.3, §12.7.8" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

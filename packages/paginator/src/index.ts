@@ -13,7 +13,13 @@ export {
 export {
   adjacentParagraphSpacingReductionPt,
   createHeuristicMeasureAdapter,
+  setShaperMeasureHook,
+  splitParagraphAtPlainOffset,
   topOfPageSpaceBeforeReductionPt,
+  type HeuristicMeasureAdapter,
+  type HeuristicMeasureOptions,
+  type HeuristicShaper,
+  type ShaperAdvanceHook,
 } from './heuristicMeasure.js';
 export {
   createWasmShaperMeasureAdapter,

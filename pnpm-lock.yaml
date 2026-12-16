@@ -71,6 +71,9 @@ importers:
       '@office-document-viewer/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@office-document-viewer/element':
+        specifier: workspace:*
+        version: link:../../packages/element
       '@office-document-viewer/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer

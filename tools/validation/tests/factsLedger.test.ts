@@ -42,14 +42,22 @@ const B5FCCFF_FACT_SETS = [
   'wml-modern-extensions-subparts.json',
 ] as const;
 
+/** Fact sets added in upstream 33b4e00 (Waves 5-6) that are in ODV scope: 55 facts with explicit per-fact rows. */
+const WAVE16_FACT_SETS = [
+  'odf-enhanced-geometry-3d.json',
+  'odf-indexes-toc-bib.json',
+  'pdf-acroform-calc-js.json',
+  'pdf-pades-crypto-3d-richmedia.json',
+] as const;
+
 describe('facts compliance ledger', () => {
   const report = verifyFactsLedger();
 
   it('verifies cleanly against the vendored snapshot', () => {
     expect(report.errors).toEqual([]);
     expect(report.ok).toBe(true);
-    expect(report.totalFactSets).toBe(110);
-    expect(report.totalFacts).toBe(1511);
+    expect(report.totalFactSets).toBe(114);
+    expect(report.totalFacts).toBe(1566);
     expect(report.errors).toHaveLength(0);
     expect(report.unmappedFactIds).toHaveLength(0);
     expect(report.staleFactIds).toHaveLength(0);
@@ -93,8 +101,8 @@ describe('facts compliance ledger', () => {
       'dgm.dataModel.ptTypes': 'implemented',
       'dml.guide.arithmeticOperators': 'partial',
       'dml.guide.builtInBoxVars': 'partial',
-      'dml.guide.builtInAngleVars': 'partial',
-      'dml.effect.blipAlphaAndLum': 'unimplemented',
+      'dml.guide.builtInAngleVars': 'implemented',
+      'dml.effect.blipAlphaAndLum': 'partial',
       'wml.modern.w14ParaIdAndTextId': 'partial',
       'wml.modern.trackedFormattingPrecedence': 'partial',
       'wml.modern.dataBindingXpathAndGuid': 'partial',
@@ -122,6 +130,27 @@ describe('facts compliance ledger', () => {
         );
       }
     }
+  });
+
+  it('maps every fact added in upstream 33b4e00 with an explicit per-fact row and a valid implementationStatus', () => {
+    const sets = loadVendoredFactSets();
+    let count = 0;
+    for (const set of WAVE16_FACT_SETS) {
+      const ids = sets.get(set) ?? [];
+      expect(ids.length, `${set} is missing from the vendored snapshot`).toBeGreaterThan(0);
+      for (const id of ids) {
+        count++;
+        const spec = FACT_ID_OVERRIDES[id];
+        expect(spec, `${id} (${set}) has no explicit ledger row`).toBeDefined();
+        expect(spec?.ownerFiles.length ?? 0, `${id} cites no owner files`).toBeGreaterThan(0);
+        if (spec?.verificationKind !== 'safe-ignore') {
+          expect(spec?.implementationStatus, `${id} needs implemented | partial | unimplemented`).toMatch(
+            /^(implemented|partial|unimplemented)$/,
+          );
+        }
+      }
+    }
+    expect(count).toBe(55);
   });
 
   it('has a default entry for every vendored fact set and no extras', () => {

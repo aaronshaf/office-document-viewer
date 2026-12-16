@@ -3237,6 +3237,7 @@ fn emit_png(
             let r_i = color_slots[0].unwrap_or(0);
             let g_i = color_slots[1].unwrap_or(1);
             let b_i = color_slots[2].unwrap_or(2);
+            let sycc = color_space == ColorSpace::Sycc && !has_mct;
             if let Some((a_i, premul)) = alpha_slot {
                 let mut rows = Vec::with_capacity(h * (1 + w * 4));
                 for y in 0..h {
@@ -3244,15 +3245,15 @@ fn emit_png(
                     for x in 0..w {
                         let i = y * w + x;
                         let a = channels[a_i][i];
-                        let (mut r, mut g, mut b) =
-                            (channels[r_i][i], channels[g_i][i], channels[b_i][i]);
-                        if premul && a > 0 && a < 255 {
-                            r = ((u16::from(r) * 255 + u16::from(a) / 2) / u16::from(a)).min(255)
-                                as u8;
-                            g = ((u16::from(g) * 255 + u16::from(a) / 2) / u16::from(a)).min(255)
-                                as u8;
-                            b = ((u16::from(b) * 255 + u16::from(a) / 2) / u16::from(a)).min(255)
-                                as u8;
+                        let [mut r, mut g, mut b] = if sycc {
+                            sycc_to_rgb(channels[r_i][i], channels[g_i][i], channels[b_i][i])
+                        } else {
+                            [channels[r_i][i], channels[g_i][i], channels[b_i][i]]
+                        };
+                        if premul {
+                            r = unpremultiply(r, a);
+                            g = unpremultiply(g, a);
+                            b = unpremultiply(b, a);
                         }
                         rows.extend_from_slice(&[r, g, b, a]);
                     }
@@ -3264,20 +3265,31 @@ fn emit_png(
                 rows.push(0);
                 for x in 0..w {
                     let i = y * w + x;
-                    rows.extend_from_slice(&[channels[r_i][i], channels[g_i][i], channels[b_i][i]]);
+                    let rgb = if sycc {
+                        sycc_to_rgb(channels[r_i][i], channels[g_i][i], channels[b_i][i])
+                    } else {
+                        [channels[r_i][i], channels[g_i][i], channels[b_i][i]]
+                    };
+                    rows.extend_from_slice(&rgb);
                 }
             }
             return Ok(png::encode(width, height, 2, &rows));
         }
         if cdef_color_count == 1 {
             let g_i = color_slots[0].unwrap_or(0);
-            if let Some((a_i, _)) = alpha_slot {
+            if let Some((a_i, premul)) = alpha_slot {
                 let mut rows = Vec::with_capacity(h * (1 + w * 2));
                 for y in 0..h {
                     rows.push(0);
                     for x in 0..w {
                         let i = y * w + x;
-                        rows.extend_from_slice(&[channels[g_i][i], channels[a_i][i]]);
+                        let a = channels[a_i][i];
+                        let g = if premul {
+                            unpremultiply(channels[g_i][i], a)
+                        } else {
+                            channels[g_i][i]
+                        };
+                        rows.extend_from_slice(&[g, a]);
                     }
                 }
                 return Ok(png::encode(width, height, 4, &rows));
@@ -3307,13 +3319,8 @@ fn emit_png(
                 for x in 0..w {
                     let i = y * w + x;
                     if sycc {
-                        let yy = f64::from(channels[0][i]);
-                        let cb = f64::from(channels[1][i]) - 128.0;
-                        let cr = f64::from(channels[2][i]) - 128.0;
-                        let r = round_u8(yy + 1.402 * cr);
-                        let g = round_u8(yy - 0.344_136 * cb - 0.714_136 * cr);
-                        let b = round_u8(yy + 1.772 * cb);
-                        rows.extend_from_slice(&[r, g, b]);
+                        let rgb = sycc_to_rgb(channels[0][i], channels[1][i], channels[2][i]);
+                        rows.extend_from_slice(&rgb);
                     } else {
                         rows.extend_from_slice(&[channels[0][i], channels[1][i], channels[2][i]]);
                     }
@@ -3369,6 +3376,27 @@ fn encode_gray(width: u32, height: u32, gray: &[u8]) -> Vec<u8> {
         rows.extend_from_slice(&gray[y * w..(y + 1) * w]);
     }
     png::encode(width, height, 0, &rows)
+}
+
+/// Unpremultiply an 8-bit color channel by an 8-bit alpha sample.
+fn unpremultiply(c: u8, a: u8) -> u8 {
+    if a > 0 && a < 255 {
+        ((u16::from(c) * 255 + u16::from(a) / 2) / u16::from(a)).min(255) as u8
+    } else {
+        c
+    }
+}
+
+/// Convert 8-bit sYCC (Y, Cb, Cr) to 8-bit sRGB per ISO/IEC 15444-1 Annex G.2.
+fn sycc_to_rgb(y: u8, cb: u8, cr: u8) -> [u8; 3] {
+    let yy = f64::from(y);
+    let cbf = f64::from(cb) - 128.0;
+    let crf = f64::from(cr) - 128.0;
+    [
+        round_u8(yy + 1.402 * crf),
+        round_u8(yy - 0.344_136 * cbf - 0.714_136 * crf),
+        round_u8(yy + 1.772 * cbf),
+    ]
 }
 
 fn cmyk_to_rgb(c: u8, m: u8, y: u8, k: u8) -> (u8, u8, u8) {
@@ -3468,6 +3496,12 @@ mod tests {
         for v in out {
             assert!((v - 50.0).abs() < 1e-9, "got {v}");
         }
+        // Odd start coordinate i0 = 1 for 9/7 DWT
+        let mut out_odd = [0.0f64; 5];
+        idwt_1d_97(&[50.0, 50.0], &[0.0, 0.0, 0.0], 1, &mut out_odd);
+        for v in out_odd {
+            assert!((v - 50.0).abs() < 1e-9, "got {v}");
+        }
     }
 
     #[test]
@@ -3538,6 +3572,57 @@ mod tests {
         ];
         let png_rgba = emit_png(1, 1, &ch, 4, ColorSpace::Srgb, &cdef_rgba, false).unwrap();
         assert_eq!(png_rgba[25], 6);
+
+        // Premultiplied Gray+Alpha via cdef typ=2
+        let ch_ga = vec![vec![64u8], vec![128u8]];
+        let cdef_ga_premul = vec![
+            CdefEntry {
+                cn: 0,
+                typ: 0,
+                asoc: 1,
+            },
+            CdefEntry {
+                cn: 1,
+                typ: 2,
+                asoc: 0,
+            },
+        ];
+        let png_ga = emit_png(
+            1,
+            1,
+            &ch_ga,
+            2,
+            ColorSpace::Grayscale,
+            &cdef_ga_premul,
+            false,
+        )
+        .unwrap();
+        assert_eq!(png_ga[25], 4);
+        assert_eq!(unpremultiply(64, 128), 128);
+        assert_eq!(unpremultiply(128, 128), 255);
+
+        // sYCC + cdef channel mapping converts YCbCr -> RGB
+        assert_eq!(sycc_to_rgb(128, 128, 128), [128, 128, 128]);
+        let ch_sycc = vec![vec![76u8], vec![85u8], vec![255u8]];
+        let cdef_sycc = vec![
+            CdefEntry {
+                cn: 0,
+                typ: 0,
+                asoc: 1,
+            },
+            CdefEntry {
+                cn: 1,
+                typ: 0,
+                asoc: 2,
+            },
+            CdefEntry {
+                cn: 2,
+                typ: 0,
+                asoc: 3,
+            },
+        ];
+        let png_sycc = emit_png(1, 1, &ch_sycc, 3, ColorSpace::Sycc, &cdef_sycc, false).unwrap();
+        assert_eq!(png_sycc[25], 2);
 
         // JSON header serialization without core::fmt
         let json =

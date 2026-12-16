@@ -1,0 +1,98 @@
+.signatureList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.signatureRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: var(--color-surface-subtle);
+}
+
+.signatureTitle {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.signatureMeta {
+  font-size: 0.85em;
+  color: var(--color-text-muted);
+}
+
+.badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.badgeOk {
+  border-color: color-mix(in srgb, var(--color-success, #15803d) 35%, var(--color-border));
+  background: color-mix(in srgb, var(--color-success, #15803d) 12%, var(--color-surface));
+  color: var(--color-success-ink, #166534);
+}
+
+.badgeWarn {
+  border-color: color-mix(in srgb, var(--color-warning, #ca8a04) 40%, var(--color-border));
+  background: color-mix(in srgb, var(--color-warning, #ca8a04) 14%, var(--color-surface));
+  color: var(--color-warning-ink, #854d0e);
+}
+
+.badgeBad {
+  border-color: color-mix(in srgb, var(--color-danger, #dc2626) 40%, var(--color-border));
+  background: color-mix(in srgb, var(--color-danger, #dc2626) 12%, var(--color-surface));
+  color: var(--color-danger-ink, #991b1b);
+}
+
+.badgeNeutral {
+  color: var(--color-text-muted);
+}
+
+.signatureCryptoGrid {
+  margin: 0.25rem 0 0.75rem;
+  font-size: 0.85em;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.15rem 0.75rem;
+}
+
+.signatureCryptoGrid dt {
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.signatureCryptoGrid dd {
+  margin: 0;
+  color: var(--color-text);
+}
+
+.ltvBlock {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.5rem;
+  border: 1px dashed var(--color-border);
+  background: var(--color-surface);
+  font-size: 0.85em;
+  color: var(--color-text-muted);
+}
+
+.ltvBlock strong {
+  color: var(--color-text);
+}
+
+.diagnosticsScroll {
+  overflow-x: auto;
+}

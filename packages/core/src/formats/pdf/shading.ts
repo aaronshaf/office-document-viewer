@@ -439,8 +439,11 @@ export function rasterizeFunctionShadingType1(
   const wPt = Math.max(1e-3, bx1 - bx0);
   const hPt = Math.max(1e-3, by1 - by0);
   const scale = Math.min(2, Math.max(1, Math.ceil(Math.max(wPt, hPt) / 85)));
-  const width = Math.min(340, Math.max(2, Math.ceil(wPt * scale)));
-  const height = Math.min(340, Math.max(2, Math.ceil(hPt * scale)));
+  let width = Math.max(2, Math.ceil(wPt * scale));
+  let height = Math.max(2, Math.ceil(hPt * scale));
+  const fit = Math.min(1, 340 / Math.max(width, height));
+  width = Math.max(2, Math.ceil(width * fit));
+  height = Math.max(2, Math.ceil(height * fit));
   const inv = invertShadingMatrix(paintMatrix);
   if (inv === undefined) return undefined;
   const fnObj = shading.m.get('Function');
@@ -473,6 +476,97 @@ export interface AxialShadingPaint {
 
 export interface RadialShadingPaint {
   readonly gradient: PdfRadialGradient;
+}
+
+export interface RasterizedRadialShading {
+  readonly width: number;
+  readonly height: number;
+  readonly pngBytes: Uint8Array;
+}
+
+/** True when circles do not nest (ISO 32000-1 §8.7.4.5.5 non-overlap / eccentric cone). */
+export function radialShadingCirclesNonNested(
+  x0: number,
+  y0: number,
+  r0: number,
+  x1: number,
+  y1: number,
+  r1: number,
+): boolean {
+  const dist = Math.hypot(x1 - x0, y1 - y0);
+  return dist + Math.min(r0, r1) > Math.max(r0, r1) + 1e-6;
+}
+
+/**
+ * Pattern Type 2 radial fills that SVG `radialGradient` cannot match (`/Extend`, asymmetric `/Domain`,
+ * or eccentric non-nested circles when extension is enabled).
+ */
+export function radialShadingNeedsRaster(reader: PdfReader, shading: PdfDict): boolean {
+  const coords = nums(reader, shading.m.get('Coords'));
+  if (coords.length < 6) return false;
+  const [x0, y0, r0, x1, y1, r1] = coords as [number, number, number, number, number, number];
+  const [extend0, extend1] = readExtend(reader, shading);
+  const domain = nums(reader, shading.m.get('Domain'));
+  const d0 = domain[0] ?? 0;
+  const d1 = domain[1] ?? 1;
+  const asymmetricDomain = Math.abs(d0) > 1e-6 || Math.abs(d1 - 1) > 1e-6;
+  if (extend0 || extend1) {
+    return asymmetricDomain || radialShadingCirclesNonNested(x0, y0, r0, x1, y1, r1) || Math.abs(r0) < 1e-6;
+  }
+  return asymmetricDomain;
+}
+
+function radialParamAt(
+  x: number,
+  y: number,
+  x0: number,
+  y0: number,
+  r0: number,
+  x1: number,
+  y1: number,
+  r1: number,
+  t0: number,
+  t1: number,
+  extend0: boolean,
+  extend1: boolean,
+): number | undefined {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const dr = r1 - r0;
+  if (Math.hypot(dx, dy) < 1e-8 && Math.abs(dr) > 1e-10) {
+    const dist = Math.hypot(x - x0, y - y0);
+    let t = (dist - r0) / dr;
+    if (t < t0) return extend0 ? t0 : undefined;
+    if (t > t1) return extend1 ? t1 : undefined;
+    return t;
+  }
+  const vx = x - x0;
+  const vy = y - y0;
+  const a = dx * dx + dy * dy - dr * dr;
+  const b = -2 * (vx * dx + vy * dy + r0 * dr);
+  const c = vx * vx + vy * vy - r0 * r0;
+  const roots: number[] = [];
+  if (Math.abs(a) < 1e-14) {
+    if (Math.abs(b) > 1e-14) roots.push(-c / b);
+  } else {
+    const disc = b * b - 4 * a * c;
+    if (disc >= 0) {
+      const sq = Math.sqrt(disc);
+      roots.push((-b - sq) / (2 * a));
+      roots.push((-b + sq) / (2 * a));
+    }
+  }
+  const candidates = roots.filter((r) => Number.isFinite(r));
+  if (candidates.length === 0) return undefined;
+  const inDomain = candidates.filter((r) => r >= t0 - 1e-6 && r <= t1 + 1e-6);
+  if (inDomain.length > 0) {
+    return inDomain.reduce((best, r) => (Math.abs(r - t0) < Math.abs(best - t0) ? r : best));
+  }
+  const below = candidates.filter((r) => r < t0);
+  const above = candidates.filter((r) => r > t1);
+  if (extend0 && below.length > 0) return t0;
+  if (extend1 && above.length > 0) return t1;
+  return undefined;
 }
 
 function readExtend(reader: PdfReader, shading: PdfDict): readonly [boolean, boolean] {
@@ -567,6 +661,66 @@ export function sampleAxialShadingType2(
       stops,
     },
   };
+}
+
+/** Samples a Type 3 radial shading into an RGB PNG (ISO 32000-1 §8.7.4.5.5). */
+export function rasterizeRadialShadingType3(
+  reader: PdfReader,
+  shading: PdfDict,
+  colorSpace: ColorSpace,
+  paintMatrix: Matrix,
+  bboxPt: readonly [number, number, number, number],
+  useBackground: boolean,
+): RasterizedRadialShading | undefined {
+  const coords = nums(reader, shading.m.get('Coords'));
+  if (coords.length < 6) return undefined;
+  const [x0, y0, r0, x1, y1, r1] = coords as [number, number, number, number, number, number];
+  const domain = nums(reader, shading.m.get('Domain'));
+  const t0d = domain[0] ?? 0;
+  const t1d = domain[1] ?? 1;
+  const [extend0, extend1] = readExtend(reader, shading);
+  const [bx0, by0, bx1, by1] = bboxPt;
+  const wPt = Math.max(1e-3, bx1 - bx0);
+  const hPt = Math.max(1e-3, by1 - by0);
+  const scale = Math.min(3, Math.max(1, Math.ceil(Math.max(wPt, hPt) / 60)));
+  let width = Math.max(2, Math.ceil(wPt * scale));
+  let height = Math.max(2, Math.ceil(hPt * scale));
+  const fit = Math.min(1, 512 / Math.max(width, height));
+  width = Math.max(2, Math.ceil(width * fit));
+  height = Math.max(2, Math.ceil(height * fit));
+  const inv = invertShadingMatrix(paintMatrix);
+  if (inv === undefined) return undefined;
+  const fnObj = shading.m.get('Function');
+  const bg = nums(reader, shading.m.get('Background'));
+  const bgRgb = bg.length > 0 ? colorSpace.toRgb(bg) : undefined;
+  const pixels = new Uint8Array(width * height * 3);
+  for (let py = 0; py < height; py += 1) {
+    const yu = by0 + ((py + 0.5) / height) * hPt;
+    for (let px = 0; px < width; px += 1) {
+      const xu = bx0 + ((px + 0.5) / width) * wPt;
+      const xs = inv[0] * xu + inv[2] * yu + inv[4];
+      const ys = inv[1] * xu + inv[3] * yu + inv[5];
+      const t = radialParamAt(xs, ys, x0, y0, r0, x1, y1, r1, t0d, t1d, extend0, extend1);
+      let comps: number[] | undefined;
+      if (t !== undefined) comps = evaluateFunction(reader, fnObj, t, 0);
+      else if (useBackground && bg.length > 0) comps = bg;
+      if (comps === undefined) {
+        if (bgRgb !== undefined) {
+          const o = (py * width + px) * 3;
+          pixels[o] = bgRgb[0]!;
+          pixels[o + 1] = bgRgb[1]!;
+          pixels[o + 2] = bgRgb[2]!;
+        }
+        continue;
+      }
+      const [r, g, b] = colorSpace.toRgb(comps);
+      const o = (py * width + px) * 3;
+      pixels[o] = r;
+      pixels[o + 1] = g;
+      pixels[o + 2] = b;
+    }
+  }
+  return { width, height, pngBytes: encodePng(width, height, 3, pixels) };
 }
 
 /** Samples a Type 3 radial shading into a radial-gradient IR structure. */

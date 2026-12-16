@@ -78,19 +78,13 @@ const LEGACY_DEFAULT_FONT_PT = 11;
 const HEADING_SCALE: readonly number[] = [1.9, 1.5, 1.3, 1.15, 1.05, 1];
 
 /** Optional document typography passed alongside {@link LineHeightContext} (structural extras). */
-export interface DocumentTypographyContext extends LineHeightContext {
-  readonly documentFormat?: string;
-  readonly defaultFontSizePt?: number;
-  /** Section column count. Multi-column DOCX body runs without `w:sz` use 10pt. */
-  readonly columns?: number;
-}
+export type DocumentTypographyContext = LineHeightContext;
 
 export function resolveBaseFontSizePt(ctx?: LineHeightContext): number {
-  const ext = ctx as DocumentTypographyContext | undefined;
-  if (ext?.defaultFontSizePt !== undefined && ext.defaultFontSizePt > 0) {
-    return ext.defaultFontSizePt;
+  if (ctx?.defaultFontSizePt !== undefined && ctx.defaultFontSizePt > 0) {
+    return ctx.defaultFontSizePt;
   }
-  if (ext?.documentFormat === 'docx') return DOCX_DEFAULT_FONT_PT;
+  if (ctx?.documentFormat === 'docx') return DOCX_DEFAULT_FONT_PT;
   return LEGACY_DEFAULT_FONT_PT;
 }
 
@@ -103,10 +97,9 @@ export function resolveBaseFontSizePt(ctx?: LineHeightContext): number {
  * fallback (and already carries an explicit `w:sz` when the document sets one) is unchanged.
  */
 export function resolveParagraphDefaultFontPt(p: ParagraphBlock, ctx?: LineHeightContext): number {
-  const ext = ctx as DocumentTypographyContext | undefined;
-  if (ext?.documentFormat === 'docx') {
+  if (ctx?.documentFormat === 'docx') {
     if (p.headingLevel !== undefined) return DOCX_DEFAULT_FONT_PT;
-    if ((ext.columns ?? 1) > 1) return DOCX_DEFAULT_FONT_PT;
+    if ((ctx.columns ?? 1) > 1) return DOCX_DEFAULT_FONT_PT;
     return LEGACY_DEFAULT_FONT_PT;
   }
   const base = resolveBaseFontSizePt(ctx);

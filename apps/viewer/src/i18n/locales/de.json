@@ -152,7 +152,10 @@
       "exportedFormData": "Formulardaten als JSON exportiert",
       "importInvalid": "Diese Datei ist kein gültiger Anmerkungsexport",
       "importTooLarge": "Diese Anmerkungsdatei ist zu groß zum Importieren",
-      "structureView": "Strukturansicht"
+      "structureView": "Strukturansicht",
+      "slidesView": "Folienansicht",
+      "splitViewOn": "Geteilte Ansicht an: Struktur neben dem Dokument",
+      "splitViewOff": "Geteilte Ansicht aus"
     },
     "copy": {
       "failed": "Kopieren fehlgeschlagen",
@@ -261,7 +264,9 @@
       "importAnnotations": "Anmerkungen importieren (JSON) …",
       "exportFormData": "Formulardaten exportieren (JSON)",
       "structure": "Struktur",
-      "slides": "Folien"
+      "slides": "Folien",
+      "splitView": "Geteilte Ansicht (Struktur neben dem Dokument)",
+      "readAloud": "Vorlesen"
     },
     "reactions": {
       "pill": "Reaktion {{emoji}} ({{n}}) zu “{{quote}}” — {{action}}",
@@ -319,7 +324,9 @@
       "nextPage": "Nächste Seite",
       "inspectorPanel": "Dokumentinspektor",
       "structure": "Struktur",
-      "slides": "Folien"
+      "slides": "Folien",
+      "splitView": "Geteilte Ansicht",
+      "splitViewTitle": "Struktur neben dem Dokument anzeigen"
     },
     "display": {
       "triggerTitle": "Anzeige, Design, hoher Kontrast und Legasthenie-Modus",
@@ -408,7 +415,7 @@
       "previousNextSlide": "Vorherige / nächste Folie",
       "zoomInOut": "Vergrößern / verkleinern",
       "resetZoom": "Zoom auf 100 % zurücksetzen",
-      "trackedChanges": "Änderungsverfolgung und Kommentare",
+      "trackedChanges": "Änderungsverfolgung und Kommentare (Seitenansicht)",
       "closePanel": "Panel oder Dialog schließen",
       "or": "oder",
       "readerNavigation": "Lesenavigation",
@@ -417,8 +424,9 @@
       "readerNavFootnote": "Nächste / vorherige Fußnote",
       "readerNavFigure": "Nächste / vorherige Abbildung",
       "readerNavMath": "Nächste / vorherige Formel",
-      "readerNavHint": "Nur in der Leseansicht. Mit gedrückter Umschalttaste rückwärts springen.",
-      "mKeyNote": "M springt im Lesemodus zur nächsten Formel und schaltet im Seitenmodus die Änderungsmarkierung um."
+      "readerNavHint": "Nur in der Leseansicht. Mit gedrückter Umschalttaste rückwärts springen. 1, 2 und 3 wechseln zwischen Seiten (oder Folien), Lesemodus und Struktur.",
+      "mKeyNote": "In der Leseansicht springen M / Umschalt+M zur nächsten / vorherigen Formel. In der Seitenansicht schaltet M die Änderungsmarkierung um. Das Ansicht-Menü schaltet sie in jeder Ansicht um.",
+      "readAloud": "Vorlesen (Wiedergabe / Pause)"
     },
     "common": {
       "cancel": "Abbrechen",
@@ -494,6 +502,10 @@
       "category": "Kategorie",
       "pageList": "Seiten",
       "hiddenSlide": "ausgeblendet"
+    },
+    "splitPane": {
+      "label": "Bereich Dokumentstruktur",
+      "resize": "Größe des Strukturbereichs ändern"
     }
   },
   "inspector": {
@@ -775,6 +787,38 @@
     "filterFootnotes": "Fußnoten",
     "filterMath": "Mathe",
     "filterLinks": "Links",
-    "filterForms": "Formulare"
+    "filterForms": "Formulare",
+    "splitView": "Geteilte Ansicht",
+    "splitViewHint": "Struktur neben dem aktuellen Dokument anzeigen",
+    "splitViewUnavailable": "Die geteilte Ansicht benötigt ein Fenster von mindestens 960 px Breite",
+    "showInDocument": "Im Dokument anzeigen",
+    "openSlides": "In Folien öffnen",
+    "exportAudit": "Prüfbericht exportieren",
+    "auditGroup": "Export des Barrierefreiheitsberichts",
+    "auditJsonLabel": "Barrierefreiheitsbericht als JSON herunterladen",
+    "auditMarkdownLabel": "Barrierefreiheitsbericht als Markdown herunterladen",
+    "auditCopyLabel": "Barrierefreiheitsbericht als Markdown kopieren",
+    "auditCopy": "Kopieren",
+    "auditDownloadedJson": "Prüfbericht heruntergeladen (JSON).",
+    "auditDownloadedMarkdown": "Prüfbericht heruntergeladen (Markdown).",
+    "auditCopied": "Prüfbericht (Markdown) in die Zwischenablage kopiert.",
+    "auditFailed": "Der Prüfbericht konnte nicht exportiert werden.",
+    "readAloud": {
+      "group": "Vorlesen",
+      "play": "Wiedergabe",
+      "pause": "Pause",
+      "resume": "Fortsetzen",
+      "stop": "Stopp",
+      "prevHeading": "Vorherige Überschrift",
+      "nextHeading": "Nächste Überschrift",
+      "rate": "Lesegeschwindigkeit",
+      "unsupported": "Vorlesen ist in diesem Browser nicht verfügbar.",
+      "ended": "Vorlesen beendet.",
+      "empty": "In diesem Dokument gibt es nichts zum Vorlesen.",
+      "error": "Das Vorlesen wurde wegen eines Sprachfehlers beendet.",
+      "nowReading": "Wird gelesen: {{text}}",
+      "tableSummary": "{{rows}} Zeilen, {{cols}} Spalten",
+      "figureNoAlt": "Abbildung ohne Beschreibung"
+    }
   }
 }

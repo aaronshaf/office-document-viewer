@@ -36,6 +36,81 @@ import { renderTable } from './tables.js';
 const KEEP_TOGETHER_CSS =
   'break-inside: avoid; -webkit-column-break-inside: avoid; page-break-inside: avoid; break-after: avoid; -webkit-column-break-after: avoid';
 
+type StructureAnchorCounters = {
+  headingIdx: number;
+  figureIdx: number;
+  mathIdx: number;
+};
+
+function structureAnchorCounters(ctx: RenderContext): StructureAnchorCounters {
+  const scoped = ctx as RenderContext & { structureAnchorCounters?: StructureAnchorCounters };
+  if (scoped.structureAnchorCounters === undefined) {
+    scoped.structureAnchorCounters = { headingIdx: 0, figureIdx: 0, mathIdx: 0 };
+  }
+  return scoped.structureAnchorCounters;
+}
+
+function paragraphAccessibleName(nodes: readonly InlineNode[]): string {
+  let out = '';
+  for (const node of nodes) {
+    switch (node.kind) {
+      case 'text':
+        out += node.text;
+        break;
+      case 'hyperlink':
+        out += paragraphAccessibleName(node.children);
+        break;
+      case 'field':
+        out += node.fallbackText;
+        break;
+      case 'footnoteRef':
+        out += node.marker;
+        break;
+      case 'math':
+        out += node.fallbackText;
+        break;
+      case 'ruby':
+        out += paragraphAccessibleName(node.base);
+        break;
+      case 'chart':
+        out += node.title ?? node.alt ?? '';
+        break;
+      case 'image':
+        out += node.alt ?? node.title ?? '';
+        break;
+      default:
+        break;
+    }
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+/** Stamp deterministic Structure-mode anchors on inline figures and math (rendered in inlines.ts). */
+function stampInlineStructureAnchors(html: string, ctx: RenderContext): string {
+  const bag = structureAnchorCounters(ctx);
+  const withBareFigures = html.replace(
+    /(<img class="odv-image[^"]*"[^>]*?)(\s*\/>)/g,
+    (match, open: string, end: string, offset: number, whole: string) => {
+      if (open.includes('data-odv-figure-idx')) {
+        return match;
+      }
+      const before = whole.slice(Math.max(0, offset - 400), offset);
+      if (/<span class="odv-image-crop"[^>]*>\s*$/.test(before)) {
+        return match;
+      }
+      const idx = ++bag.figureIdx;
+      return `${open} data-odv-figure-idx="${idx}" data-odv-node-id="figure-${idx}"${end}`;
+    },
+  );
+  return withBareFigures.replace(/<math xmlns="http:\/\/www\.w3\.org\/1998\/Math\/MathML"/g, (match) => {
+    if (match.includes('data-odv-math-idx')) {
+      return match;
+    }
+    const idx = ++bag.mathIdx;
+    return `<math xmlns="http://www.w3.org/1998/Math/MathML" data-odv-math-idx="${idx}" data-odv-node-id="math-${idx}"`;
+  });
+}
+
 function isCaptionLabelParagraph(p: ParagraphBlock): boolean {
   const t = extractPlainText(p.children).replace(/\s+/g, ' ').trim();
   return /^(TABLE|Table|FIG\.|Fig\.|FIGURE|Figure)(?:\s|[.:]|$)/.test(t);
@@ -303,7 +378,8 @@ function withParagraphBorderOutset(css: string, p: ParagraphBlock): string {
 function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
   const { paragraphStyle, hangingTabLeaderPt } = resolveTabLeaderHangingLayout(p);
   const styleSource: ParagraphBlock = { ...p, style: paragraphStyle };
-  const inner = renderParagraphInlines(p, ctx, hangingTabLeaderPt);
+  let inner = renderParagraphInlines(p, ctx, hangingTabLeaderPt);
+  inner = stampInlineStructureAnchors(inner, ctx);
   // ECMA-376 §17.3.1 / ODF 1.3: a paragraph containing only whitespace or hidden note anchors
   // still occupies one line box in Word/Writer, whereas HTML collapses a plain space to 0px.
   const body =
@@ -318,12 +394,16 @@ function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
 
   if (p.headingLevel !== undefined) {
     const plain = extractPlainText(p.children);
+    const accessibleName = paragraphAccessibleName(p.children);
     const marker = p.list?.markerText?.trim();
     const outlineText =
       marker !== undefined && marker.length > 0 && plain.trim().length > 0
         ? `${marker} ${plain.trim()}`
         : plain.trim();
     const id = allocateHeadingId(ctx, outlineText || plain, p.id);
+    const headingIdx = ++structureAnchorCounters(ctx).headingIdx;
+    const nodeId = p.id !== undefined && p.id.length > 0 ? p.id : id;
+    const structureAttrs = ` data-odv-heading-idx="${headingIdx}" data-odv-node-id="${escapeAttr(nodeId)}"`;
     if (outlineText.length > 0) {
       ctx.outline.push({ id, level: p.headingLevel, text: outlineText });
     }
@@ -338,8 +418,16 @@ function renderParagraph(p: ParagraphBlock, ctx: RenderContext): string {
       marker !== undefined && marker.length > 0
         ? `<span class="odv-heading-marker" aria-hidden="true"${cssDeclAttr(headingMarkerCss)}>${escapeHtml(marker)} </span>`
         : '';
+    const classAttr = `${fullClassName}${accessibleName.length === 0 ? ' odv-empty-heading' : ''}${layout.classSuffix}`;
+    const sharedTail = `${lineDataAttr}${layout.dataAttrs}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(withParagraphBorderOutset(layout.css, p)))}`;
+    if (accessibleName.length === 0) {
+      return applyWrapPolygonCss(
+        `<p id="${escapeAttr(id)}"${structureAttrs} class="${classAttr}"${sharedTail}>${markerHtml}${body}</p>`,
+        p,
+      );
+    }
     return applyWrapPolygonCss(
-      `<h${level} id="${escapeAttr(id)}" class="${fullClassName}${layout.classSuffix}"${lineDataAttr}${layout.dataAttrs}${dirAttr(p.style.direction)}${styleAttr(cssDeclToRecord(withParagraphBorderOutset(layout.css, p)))}>${markerHtml}${body}</h${level}>`,
+      `<h${level} id="${escapeAttr(id)}"${structureAttrs} class="${classAttr}"${sharedTail}>${markerHtml}${body}</h${level}>`,
       p,
     );
   }

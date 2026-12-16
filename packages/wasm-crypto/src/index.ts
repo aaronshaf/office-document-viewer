@@ -33,6 +33,20 @@ export interface PdfCmsVerificationResult {
   readonly digestMatches?: boolean;
   readonly signerSubject?: string;
   readonly issuerSubject?: string;
+  readonly spkiDerBase64?: string;
+  readonly certNotBefore?: string;
+  readonly certNotAfter?: string;
+  readonly signatureAlgorithm?: string;
+  readonly signedAttrsDerBase64?: string;
+  readonly signatureValueBase64?: string;
+}
+
+export type CmsVerifyResult = PdfCmsVerificationResult;
+
+export interface CmsPublicKeyVerifyResult {
+  readonly signatureValid: boolean | null;
+  readonly algorithm?: string;
+  readonly reason?: string;
 }
 
 export type OdfStartKeyHash = 'sha1' | 'sha256';
@@ -182,6 +196,7 @@ export interface WasmCryptoModule {
     byteRange: readonly [number, number, number, number],
     cmsBytes: Uint8Array,
   ): PdfCmsVerificationResult;
+  verifyCmsPublicKeySignature(result: CmsVerifyResult): Promise<CmsPublicKeyVerifyResult>;
 }
 
 function wasmErrorFromCode(code: number): WasmCryptoError {
@@ -568,6 +583,10 @@ function createModule(exports: WasmExports): WasmCryptoModule {
         }
       });
     },
+
+    verifyCmsPublicKeySignature(result) {
+      return verifyCmsPublicKeySignature(result);
+    },
   };
 
   return module;
@@ -714,6 +733,247 @@ export function verifyPdfCmsSignature(
     throw new WasmCryptoError('WASM_LOAD_FAILED', 'wasm crypto module not loaded; call loadWasmCrypto() first');
   }
   return mod.verifyPdfCmsSignature(pdfBytes, byteRange, cmsBytes);
+}
+
+const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function decodeBase64(b64: string): Uint8Array<ArrayBuffer> | undefined {
+  const clean = b64.replace(/\s+/g, '');
+  if (clean.length === 0 || clean.length % 4 !== 0) return undefined;
+  let pad = 0;
+  if (clean.endsWith('==')) pad = 2;
+  else if (clean.endsWith('=')) pad = 1;
+  const outLen = (clean.length / 4) * 3 - pad;
+  if (outLen < 0) return undefined;
+  const out = new Uint8Array(outLen);
+  let oi = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const ch0 = clean[i]!;
+    const ch1 = clean[i + 1]!;
+    const ch2 = clean[i + 2]!;
+    const ch3 = clean[i + 3]!;
+    const c0 = BASE64_ALPHABET.indexOf(ch0);
+    const c1 = BASE64_ALPHABET.indexOf(ch1);
+    const c2 = ch2 === '=' ? 0 : BASE64_ALPHABET.indexOf(ch2);
+    const c3 = ch3 === '=' ? 0 : BASE64_ALPHABET.indexOf(ch3);
+    if (c0 < 0 || c1 < 0 || c2 < 0 || c3 < 0) return undefined;
+    if ((ch2 === '=' && ch3 !== '=') || (i + 4 < clean.length && (ch2 === '=' || ch3 === '='))) {
+      return undefined;
+    }
+    const n = (c0 << 18) | (c1 << 12) | (c2 << 6) | c3;
+    if (oi < outLen) out[oi++] = (n >> 16) & 0xff;
+    if (oi < outLen) out[oi++] = (n >> 8) & 0xff;
+    if (oi < outLen) out[oi++] = n & 0xff;
+  }
+  return out;
+}
+
+interface DerNode {
+  readonly tag: number;
+  readonly value: Uint8Array;
+  readonly nextOffset: number;
+}
+
+function readDerTlv(bytes: Uint8Array, offset: number): DerNode | undefined {
+  if (offset >= bytes.length) return undefined;
+  const tag = bytes[offset]!;
+  if ((tag & 0x1f) === 0x1f) return undefined;
+  let pos = offset + 1;
+  if (pos >= bytes.length) return undefined;
+  const lenByte = bytes[pos++]!;
+  let len = 0;
+  if (lenByte < 0x80) {
+    len = lenByte;
+  } else {
+    const numBytes = lenByte & 0x7f;
+    if (numBytes === 0 || numBytes > 4 || pos + numBytes > bytes.length) return undefined;
+    if (bytes[pos] === 0) return undefined;
+    for (let i = 0; i < numBytes; i++) {
+      len = (len << 8) | bytes[pos++]!;
+    }
+    if (numBytes === 1 && len < 0x80) return undefined;
+  }
+  if (pos + len > bytes.length) return undefined;
+  return { tag, value: bytes.subarray(pos, pos + len), nextOffset: pos + len };
+}
+
+function bytesEqual(a: Uint8Array, b: readonly number[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < b.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+const OID_EC_PUBLIC_KEY = [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01];
+const OID_P256 = [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
+const OID_P384 = [0x2b, 0x81, 0x04, 0x00, 0x22];
+const OID_P521 = [0x2b, 0x81, 0x04, 0x00, 0x23];
+
+function extractEcdsaCurveFromSpki(
+  spkiBytes: Uint8Array,
+): { readonly namedCurve: 'P-256' | 'P-384' | 'P-521'; readonly coordSize: number } | undefined {
+  const seq = readDerTlv(spkiBytes, 0);
+  if (!seq || seq.tag !== 0x30) return undefined;
+  const algId = readDerTlv(seq.value, 0);
+  if (!algId || algId.tag !== 0x30) return undefined;
+  const algOid = readDerTlv(algId.value, 0);
+  if (!algOid || algOid.tag !== 0x06 || !bytesEqual(algOid.value, OID_EC_PUBLIC_KEY)) {
+    return undefined;
+  }
+  const curveOid = readDerTlv(algId.value, algOid.nextOffset);
+  if (!curveOid || curveOid.tag !== 0x06) return undefined;
+  if (bytesEqual(curveOid.value, OID_P256)) return { namedCurve: 'P-256', coordSize: 32 };
+  if (bytesEqual(curveOid.value, OID_P384)) return { namedCurve: 'P-384', coordSize: 48 };
+  if (bytesEqual(curveOid.value, OID_P521)) return { namedCurve: 'P-521', coordSize: 66 };
+  return undefined;
+}
+
+function ecdsaDerToP1363(derSig: Uint8Array, coordSize: number): Uint8Array<ArrayBuffer> | undefined {
+  const seq = readDerTlv(derSig, 0);
+  if (!seq || seq.tag !== 0x30 || seq.nextOffset !== derSig.length) return undefined;
+  const rNode = readDerTlv(seq.value, 0);
+  if (!rNode || rNode.tag !== 0x02) return undefined;
+  const sNode = readDerTlv(seq.value, rNode.nextOffset);
+  if (!sNode || sNode.tag !== 0x02 || sNode.nextOffset !== seq.value.length) return undefined;
+
+  const out = new Uint8Array(coordSize * 2);
+  const copyCoord = (intBytes: Uint8Array, destOffset: number): boolean => {
+    if (intBytes.length === 0 || (intBytes[0]! & 0x80) !== 0) return false;
+    let start = 0;
+    while (start < intBytes.length - 1 && intBytes[start] === 0) {
+      start++;
+    }
+    const trimmedLen = intBytes.length - start;
+    if (trimmedLen > coordSize) return false;
+    out.set(intBytes.subarray(start), destOffset + (coordSize - trimmedLen));
+    return true;
+  };
+
+  if (!copyCoord(rNode.value, 0) || !copyCoord(sNode.value, coordSize)) {
+    return undefined;
+  }
+  return out;
+}
+
+const WEBCRYPTO_HASH_ALGS: Record<string, 'SHA-1' | 'SHA-256' | 'SHA-384' | 'SHA-512'> = {
+  'SHA-1': 'SHA-1',
+  'SHA-256': 'SHA-256',
+  'SHA-384': 'SHA-384',
+  'SHA-512': 'SHA-512',
+};
+
+/**
+ * Verify the CMS `SignerInfo` public-key signature (`RSASSA-PKCS1-v1_5` or `ECDSA`)
+ * over the normalized `signedAttrs` DER bytes using WebCrypto `SubtleCrypto`.
+ * Returns `signatureValid: null` cleanly if WebCrypto or the algorithm is unavailable.
+ */
+export async function verifyCmsPublicKeySignature(
+  result: CmsVerifyResult,
+): Promise<CmsPublicKeyVerifyResult> {
+  const sigAlg = result.signatureAlgorithm;
+  const digestAlg = result.digestAlgorithm;
+  if (
+    !result.spkiDerBase64 ||
+    !result.signedAttrsDerBase64 ||
+    !result.signatureValueBase64 ||
+    !sigAlg ||
+    !digestAlg
+  ) {
+    return {
+      signatureValid: null,
+      ...(sigAlg ? { algorithm: sigAlg } : {}),
+      reason: 'missing CMS signature fields',
+    };
+  }
+
+  const subtle = globalThis.crypto?.subtle;
+  if (typeof subtle?.importKey !== 'function' || typeof subtle?.verify !== 'function') {
+    return {
+      signatureValid: null,
+      algorithm: sigAlg,
+      reason: 'WebCrypto SubtleCrypto unavailable',
+    };
+  }
+
+  const hashName = WEBCRYPTO_HASH_ALGS[digestAlg];
+  if (!hashName) {
+    return {
+      signatureValid: null,
+      algorithm: sigAlg,
+      reason: `unsupported digest algorithm: ${digestAlg}`,
+    };
+  }
+
+  const spkiBytes = decodeBase64(result.spkiDerBase64);
+  const signedAttrsBytes = decodeBase64(result.signedAttrsDerBase64);
+  const sigBytes = decodeBase64(result.signatureValueBase64);
+  if (!spkiBytes || !signedAttrsBytes || !sigBytes) {
+    return {
+      signatureValid: null,
+      algorithm: sigAlg,
+      reason: 'invalid base64 CMS payload',
+    };
+  }
+
+  try {
+    if (sigAlg === 'RSASSA-PKCS1-v1_5') {
+      const key = await subtle.importKey(
+        'spki',
+        spkiBytes,
+        { name: 'RSASSA-PKCS1-v1_5', hash: { name: hashName } },
+        false,
+        ['verify'],
+      );
+      const valid = await subtle.verify({ name: 'RSASSA-PKCS1-v1_5' }, key, sigBytes, signedAttrsBytes);
+      return { signatureValid: valid, algorithm: sigAlg };
+    }
+
+    if (sigAlg === 'ECDSA') {
+      const curve = extractEcdsaCurveFromSpki(spkiBytes);
+      if (!curve) {
+        return {
+          signatureValid: null,
+          algorithm: sigAlg,
+          reason: 'unsupported or invalid ECDSA SPKI curve',
+        };
+      }
+      const key = await subtle.importKey(
+        'spki',
+        spkiBytes,
+        { name: 'ECDSA', namedCurve: curve.namedCurve },
+        false,
+        ['verify'],
+      );
+      const rawSig = ecdsaDerToP1363(sigBytes, curve.coordSize);
+      if (!rawSig) {
+        return {
+          signatureValid: false,
+          algorithm: sigAlg,
+          reason: 'malformed ECDSA signature',
+        };
+      }
+      const valid = await subtle.verify(
+        { name: 'ECDSA', hash: { name: hashName } },
+        key,
+        rawSig,
+        signedAttrsBytes,
+      );
+      return { signatureValid: valid, algorithm: sigAlg };
+    }
+
+    return {
+      signatureValid: null,
+      algorithm: sigAlg,
+      reason: `unsupported signature algorithm: ${sigAlg}`,
+    };
+  } catch (err) {
+    return {
+      signatureValid: null,
+      algorithm: sigAlg,
+      reason: err instanceof Error ? err.message : String(err),
+    };
+  }
 }
 
 /** Delegates to `module.withWasmBuffer` (alloc → fn → zero? → dealloc). */

@@ -33,6 +33,18 @@ export type StructureIssue = {
   readonly nodeId: string;
 };
 
+/** What kind of rendered element a Structure node's anchor selectors point at. */
+export type StructureAnchorKind =
+  | 'heading'
+  | 'table'
+  | 'figure'
+  | 'math'
+  | 'footnote'
+  | 'slide'
+  | 'slide-element'
+  | 'section'
+  | 'pdf-page';
+
 export type StructureNode = {
   readonly id: string;
   readonly role: string;
@@ -45,7 +57,23 @@ export type StructureNode = {
   readonly meta?: readonly string[];
   readonly issues?: readonly StructureIssue['kind'][];
   readonly children: readonly StructureNode[];
+  /** Stable DOM / logical id of the rendered element (`id`, `data-odv-node-id`, `odv-slide-N`, `odv-fn-…`). */
   readonly targetId?: string;
+  /** Kind of rendered element the anchor selectors resolve to (drives ordinal fallbacks in the viewer). */
+  readonly anchorKind?: StructureAnchorKind;
+  /** 1-based ordinal among rendered elements of `anchorKind` (matches `data-odv-*-idx`). */
+  readonly anchorIndex?: number;
+  /**
+   * Ordered CSS selectors, most specific first, matching the renderer's deterministic attributes
+   * (`[data-odv-node-id]`, `[data-odv-heading-idx]`, `colgroup[data-odv-table-idx]`, `[data-odv-figure-idx]`,
+   * `[data-odv-math-idx]`, `[data-odv-slide-idx]`, `[id]`). Nodes without their own anchor inherit the
+   * nearest anchored ancestor's selectors so every node can be jumped to.
+   */
+  readonly anchorSelectors?: readonly string[];
+  /** 1-based slide number for presentation nodes (Slides stage jumps go through the slide first). */
+  readonly slideNumber?: number;
+  /** True when the anchor was inherited from an ancestor rather than the node itself. */
+  readonly anchorInherited?: boolean;
 };
 
 export type StructureTreeSummary = {
@@ -86,6 +114,367 @@ function collapseWs(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
+// ---------------------------------------------------------------------------------------------------------
+// Deterministic anchors (Wave 15A renderer attributes)
+// ---------------------------------------------------------------------------------------------------------
+
+/** Quotes a value for use inside a CSS attribute selector (no dependency on `CSS.escape`, safe in SSR/jsdom). */
+export function attrSelector(attr: string, value: string): string {
+  return `[${attr}="${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"]`;
+}
+
+type AnchorIndex = {
+  readonly heading: WeakMap<object, number>;
+  readonly table: WeakMap<object, number>;
+  readonly figure: WeakMap<object, number>;
+  readonly math: WeakMap<object, number>;
+};
+
+const emptyAnchorIndex = (): AnchorIndex => ({
+  heading: new WeakMap(),
+  table: new WeakMap(),
+  figure: new WeakMap(),
+  math: new WeakMap(),
+});
+
+let anchors: AnchorIndex = emptyAnchorIndex();
+
+type AnchorCounters = { heading: number; table: number; figure: number; math: number };
+
+/** Mirrors the renderer: only un-cropped, in-flow images with a known asset get `data-odv-figure-idx`. */
+function isStampedImage(
+  node: Extract<InlineNode, { kind: 'image' }>,
+  assets: Readonly<Record<string, unknown>>,
+): boolean {
+  if (node.anchor !== undefined || assets[node.assetId] === undefined) return false;
+  const crop = node.crop;
+  const cropped =
+    crop !== undefined &&
+    node.widthPt !== undefined &&
+    node.heightPt !== undefined &&
+    crop.leftPct + crop.rightPct < 100 &&
+    crop.topPct + crop.bottomPct < 100;
+  return !cropped;
+}
+
+function indexInlines(
+  nodes: readonly InlineNode[],
+  counters: AnchorCounters,
+  assets: Readonly<Record<string, unknown>>,
+): void {
+  for (const node of nodes) {
+    switch (node.kind) {
+      case 'math':
+        counters.math += 1;
+        anchors.math.set(node, counters.math);
+        break;
+      case 'image':
+        if (isStampedImage(node, assets)) {
+          counters.figure += 1;
+          anchors.figure.set(node, counters.figure);
+        }
+        break;
+      case 'hyperlink':
+        indexInlines(node.children, counters, assets);
+        break;
+      case 'ruby':
+        indexInlines(node.base, counters, assets);
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+function indexTable(
+  table: TableBlock,
+  counters: AnchorCounters,
+  assets: Readonly<Record<string, unknown>>,
+): void {
+  counters.table += 1;
+  anchors.table.set(table, counters.table);
+  for (const row of table.rows) {
+    for (const cell of row.cells) indexBlocks(cell.blocks, counters, assets);
+  }
+}
+
+function indexBlocks(
+  blocks: readonly BlockNode[],
+  counters: AnchorCounters,
+  assets: Readonly<Record<string, unknown>>,
+): void {
+  for (const block of blocks) {
+    if (block.kind === 'table') {
+      indexTable(block, counters, assets);
+    } else if (block.kind === 'paragraph') {
+      // Same order as the renderer: inline figures/math are stamped before the heading index.
+      indexInlines(block.children, counters, assets);
+      if (block.headingLevel !== undefined) {
+        counters.heading += 1;
+        anchors.heading.set(block, counters.heading);
+      }
+    }
+  }
+}
+
+/** Pre-pass assigning render-order ordinals so tree nodes line up with `data-odv-*-idx` in the DOM. */
+function indexAnchors(doc: OfficeDocumentIR): void {
+  anchors = emptyAnchorIndex();
+  const counters: AnchorCounters = { heading: 0, table: 0, figure: 0, math: 0 };
+  const assets = doc.assets as Readonly<Record<string, unknown>>;
+  if (doc.kind === 'flow') {
+    for (const section of doc.sections) indexBlocks(section.blocks, counters, assets);
+  } else if (doc.kind === 'presentation') {
+    for (const slide of doc.slides) {
+      for (const el of slide.elements) {
+        if (el.content.type === 'text') indexBlocks(el.content.blocks, counters, assets);
+        else if (el.content.type === 'table') indexTable(el.content.table, counters, assets);
+      }
+    }
+  } else {
+    for (const page of doc.pages) indexBlocks(page.blocks, counters, assets);
+  }
+}
+
+type AnchorFields = Pick<SnInput, 'targetId' | 'anchorKind' | 'anchorIndex' | 'anchorSelectors'>;
+
+function headingAnchor(para: ParagraphBlock): AnchorFields {
+  const idx = anchors.heading.get(para);
+  const selectors: string[] = [];
+  if (para.id !== undefined && para.id !== '') {
+    selectors.push(attrSelector('data-odv-node-id', para.id), attrSelector('id', para.id));
+  }
+  if (idx !== undefined) selectors.push(attrSelector('data-odv-heading-idx', String(idx)));
+  return {
+    targetId: para.id ?? (idx !== undefined ? `heading-${idx}` : undefined),
+    anchorKind: 'heading',
+    anchorIndex: idx,
+    anchorSelectors: selectors,
+  };
+}
+
+function paragraphAnchor(para: ParagraphBlock): AnchorFields {
+  if (para.id === undefined || para.id === '') return {};
+  return {
+    targetId: para.id,
+    anchorSelectors: [attrSelector('id', para.id), attrSelector('data-odv-node-id', para.id)],
+  };
+}
+
+function tableAnchor(table: TableBlock): AnchorFields {
+  const idx = anchors.table.get(table);
+  const nodeId = table.id !== undefined && table.id !== '' ? table.id : idx !== undefined ? `table-${idx}` : undefined;
+  const selectors: string[] = [];
+  if (nodeId !== undefined) selectors.push(attrSelector('data-odv-node-id', nodeId));
+  if (idx !== undefined) selectors.push(`colgroup${attrSelector('data-odv-table-idx', String(idx))}`);
+  if (table.id !== undefined && table.id !== '') selectors.push(attrSelector('id', table.id));
+  return { targetId: nodeId, anchorKind: 'table', anchorIndex: idx, anchorSelectors: selectors };
+}
+
+function figureAnchor(node: Extract<InlineNode, { kind: 'image' }>): AnchorFields {
+  const idx = anchors.figure.get(node);
+  const selectors: string[] = [];
+  if (idx !== undefined) {
+    selectors.push(
+      attrSelector('data-odv-node-id', `figure-${idx}`),
+      attrSelector('data-odv-figure-idx', String(idx)),
+    );
+  }
+  if (isMeaningfulAlt(node.alt)) selectors.push(`img${attrSelector('alt', node.alt.trim())}`);
+  return {
+    targetId: idx !== undefined ? `figure-${idx}` : undefined,
+    anchorKind: 'figure',
+    anchorIndex: idx,
+    anchorSelectors: selectors,
+  };
+}
+
+function mathAnchor(node: Extract<InlineNode, { kind: 'math' }>): AnchorFields {
+  const idx = anchors.math.get(node);
+  if (idx === undefined) return { anchorKind: 'math' };
+  return {
+    targetId: `math-${idx}`,
+    anchorKind: 'math',
+    anchorIndex: idx,
+    anchorSelectors: [
+      attrSelector('data-odv-node-id', `math-${idx}`),
+      attrSelector('data-odv-math-idx', String(idx)),
+    ],
+  };
+}
+
+function slideSelectors(slideNum: number): string[] {
+  return [
+    attrSelector('data-odv-slide-idx', String(slideNum)),
+    attrSelector('data-odv-node-id', `slide-${slideNum}`),
+    attrSelector('id', `odv-slide-${slideNum}`),
+  ];
+}
+
+/** Adds the slide number and the slide itself as a fallback anchor for an element node inside a slide. */
+function withSlideAnchor(node: StructureNode, elementId: string, slideNum: number): StructureNode {
+  const own = node.anchorSelectors ?? [];
+  const elementSelector = attrSelector('data-element-id', elementId);
+  const merged = [...own, ...(own.includes(elementSelector) ? [] : [elementSelector]), ...slideSelectors(slideNum)];
+  return {
+    ...node,
+    slideNumber: slideNum,
+    anchorKind: node.anchorKind ?? 'slide-element',
+    anchorSelectors: merged,
+  };
+}
+
+function pdfPageSelectors(pageNumber: number): string[] {
+  return [
+    attrSelector('id', `odv-pdf-page-${pageNumber}`),
+    attrSelector('data-page-number', String(pageNumber)),
+  ];
+}
+
+/** Every node without its own anchor inherits the nearest anchored ancestor so any row can be jumped to. */
+function inheritAnchors(node: StructureNode, inherited: StructureNode | null): StructureNode {
+  const hasOwn = node.anchorSelectors !== undefined && node.anchorSelectors.length > 0;
+  let base = node;
+  let carry = inherited;
+  if (!hasOwn && inherited !== null) {
+    base = {
+      ...node,
+      anchorSelectors: inherited.anchorSelectors as readonly string[],
+      anchorInherited: true,
+      ...(inherited.anchorKind !== undefined ? { anchorKind: inherited.anchorKind } : {}),
+      ...(inherited.anchorIndex !== undefined ? { anchorIndex: inherited.anchorIndex } : {}),
+      ...(node.slideNumber === undefined && inherited.slideNumber !== undefined
+        ? { slideNumber: inherited.slideNumber }
+        : {}),
+    };
+  } else if (hasOwn) {
+    carry = node;
+  }
+  const children = node.children.map((c) => inheritAnchors(c, carry));
+  return { ...base, children };
+}
+
+/** True when activating the node can scroll the document somewhere. */
+export function isJumpable(node: StructureNode): boolean {
+  return (
+    (node.anchorSelectors !== undefined && node.anchorSelectors.length > 0) ||
+    node.targetId !== undefined ||
+    node.pageNumber !== undefined ||
+    node.slideNumber !== undefined
+  );
+}
+
+const NON_BODY_CONTAINERS = '.odv-header,.odv-footer,.odv-page-footnotes,.odv-footnotes';
+const IDX_SELECTOR_RE = /^(?:colgroup)?\[data-odv-(heading|table|figure|math|slide)-idx="(\d+)"\]$/;
+
+/** Resolves the rendered element for a Structure node inside `root` (a stage / pane element). SSR-safe: no globals. */
+export function resolveStructureTarget(root: ParentNode, node: StructureNode): HTMLElement | null {
+  const selectors = [...(node.anchorSelectors ?? [])];
+  if (node.targetId !== undefined && node.targetId !== '') {
+    const idSel = attrSelector('id', node.targetId);
+    if (!selectors.includes(idSel)) selectors.push(idSel);
+  }
+  const isFootnote = node.anchorKind === 'footnote';
+  const inBody = (el: HTMLElement): boolean => isFootnote || el.closest(NON_BODY_CONTAINERS) === null;
+  const tryQuery = (selector: string): HTMLElement | null => {
+    try {
+      for (const el of root.querySelectorAll<HTMLElement>(selector)) {
+        if (inBody(el)) return el;
+      }
+    } catch {
+      // Malformed selector: skip.
+    }
+    return null;
+  };
+  for (const selector of selectors) {
+    const idxMatch = IDX_SELECTOR_RE.exec(selector);
+    if (idxMatch !== null) {
+      // Header/footer/footnote renders consume the same counters, so prefer the ordinal among body elements.
+      const kind = idxMatch[1]!;
+      const ordinal = Number(idxMatch[2]);
+      try {
+        const all = [...root.querySelectorAll<HTMLElement>(`[data-odv-${kind}-idx]`)].filter(inBody);
+        const byOrdinal = all[ordinal - 1];
+        if (byOrdinal !== undefined) return byOrdinal;
+      } catch {
+        // fall through to the plain selector
+      }
+    }
+    const found = tryQuery(selector);
+    if (found !== null) return found;
+  }
+  if (node.pageNumber !== undefined) {
+    for (const sel of pdfPageSelectors(node.pageNumber)) {
+      const found = tryQuery(sel);
+      if (found !== null) return found;
+    }
+    const pages = root.querySelectorAll<HTMLElement>('.odv-pdf-page, .odv-page');
+    return pages[node.pageNumber - 1] ?? null;
+  }
+  return null;
+}
+
+function normalizeText(text: string): string {
+  return text.replace(/[\uE000-\uF8FF\u200B-\u200F\u00AD]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+const TEXT_CANDIDATES = 'p,li,blockquote,h1,h2,h3,h4,h5,h6';
+
+/**
+ * Paragraphs carry no renderer attributes of their own, so match them by their text. `after` (the previously
+ * located element) keeps repeated identical paragraphs in document order, which is what Read Aloud needs.
+ */
+export function resolveStructureTextTarget(
+  root: ParentNode,
+  node: StructureNode,
+  after?: Element | null,
+): HTMLElement | null {
+  const wanted = normalizeText(node.name);
+  if (wanted === '') return null;
+  const candidates = [...root.querySelectorAll<HTMLElement>(TEXT_CANDIDATES)].filter(
+    (el) => el.closest(NON_BODY_CONTAINERS) === null && normalizeText(el.textContent ?? '') === wanted,
+  );
+  if (after !== undefined && after !== null) {
+    const following = candidates.find(
+      (el) => (after.compareDocumentPosition(el) & 4) !== 0, // DOCUMENT_POSITION_FOLLOWING
+    );
+    if (following !== undefined) return following;
+  }
+  return candidates[0] ?? null;
+}
+
+/**
+ * Best element for a Structure node: its own anchor when it has one, otherwise (plain paragraphs / list items,
+ * whose anchor is only inherited from a section) the element with the same text, then the inherited anchor.
+ */
+export function locateStructureNode(
+  root: ParentNode,
+  node: StructureNode,
+  after?: Element | null,
+): HTMLElement | null {
+  const textual = node.category === 'paragraph' || node.category === 'list';
+  const own = resolveStructureTarget(root, node);
+  if (own !== null && !(textual && node.anchorInherited === true)) return own;
+  if (textual) {
+    const byText = resolveStructureTextTarget(root, node, after);
+    if (byText !== null) return byText;
+  }
+  return own;
+}
+
+/** Large containers (a whole section / the footnote area) are scrolled to but never outlined. */
+export function isContainerTarget(el: HTMLElement): boolean {
+  return el.matches('[data-section-id],.odv-footnotes,.odv-page-footnotes,.odv-section-body');
+}
+
+/** Colgroups are `display: none`; scroll and focus the owning table instead. */
+export function structureScrollTarget(el: HTMLElement): HTMLElement {
+  if (el.tagName === 'COLGROUP' || el.tagName === 'COL') {
+    return el.closest<HTMLElement>('table') ?? el;
+  }
+  return el;
+}
+
 type SnInput = Pick<StructureNode, 'id' | 'role' | 'badge' | 'category' | 'name'> & {
   readonly preview?: string | undefined;
   readonly level?: number | undefined;
@@ -93,6 +482,10 @@ type SnInput = Pick<StructureNode, 'id' | 'role' | 'badge' | 'category' | 'name'
   readonly meta?: readonly string[] | undefined;
   readonly issues?: readonly StructureIssue['kind'][] | undefined;
   readonly targetId?: string | undefined;
+  readonly anchorKind?: StructureAnchorKind | undefined;
+  readonly anchorIndex?: number | undefined;
+  readonly anchorSelectors?: readonly string[] | undefined;
+  readonly slideNumber?: number | undefined;
   readonly children?: readonly StructureNode[] | undefined;
 };
 
@@ -104,6 +497,10 @@ function sn(base: SnInput): StructureNode {
     meta,
     issues,
     targetId,
+    anchorKind,
+    anchorIndex,
+    anchorSelectors,
+    slideNumber,
     children = [],
     ...core
   } = base;
@@ -116,6 +513,10 @@ function sn(base: SnInput): StructureNode {
     ...(meta !== undefined && meta.length > 0 ? { meta } : {}),
     ...(issues !== undefined && issues.length > 0 ? { issues } : {}),
     ...(targetId !== undefined ? { targetId } : {}),
+    ...(anchorKind !== undefined ? { anchorKind } : {}),
+    ...(anchorIndex !== undefined ? { anchorIndex } : {}),
+    ...(anchorSelectors !== undefined && anchorSelectors.length > 0 ? { anchorSelectors } : {}),
+    ...(slideNumber !== undefined ? { slideNumber } : {}),
   };
 }
 
@@ -274,6 +675,7 @@ function walkInlines(
             name: isMeaningfulAlt(node.alt) ? node.alt.trim() : '(no alt text)',
             preview: node.title,
             issues: missing ? ['missing-alt'] : undefined,
+            ...figureAnchor(node),
           }),
         );
         break;
@@ -312,6 +714,7 @@ function walkInlines(
             name: node.fallbackText || 'Equation',
             preview: node.mathml.replace(/<[^>]+>/g, ' ').slice(0, 80),
             meta: [node.display === 'block' ? 'display' : 'inline'],
+            ...mathAnchor(node),
           }),
         );
         break;
@@ -341,6 +744,12 @@ function walkInlines(
             category: 'footnote',
             name: `${node.noteKind === 'endnote' ? 'Endnote' : 'Footnote'} ${node.marker}`,
             preview: `note id ${node.noteId}`,
+            targetId: `odv-fnref-${node.noteId}`,
+            anchorKind: 'footnote',
+            anchorSelectors: [
+              attrSelector('id', `odv-fnref-${node.noteId}`),
+              attrSelector('data-note-id', node.noteId),
+            ],
           }),
         );
         break;
@@ -392,7 +801,7 @@ function flowBlockNode(
         level,
         meta: meta.length > 0 ? meta : undefined,
         issues: nodeIssues.length > 0 ? nodeIssues : undefined,
-        targetId: para.id,
+        ...headingAnchor(para),
         children: walkInlines_collect(para.children, issues),
       }),
     ];
@@ -408,6 +817,7 @@ function flowBlockNode(
         name: text || '(empty item)',
         preview: para.list.markerText,
         meta,
+        ...paragraphAnchor(para),
         children: walkInlines_collect(para.children, issues),
       }),
     ];
@@ -421,6 +831,7 @@ function flowBlockNode(
         category: 'paragraph',
         name: text || 'Callout',
         meta: para.textboxFrame?.id ? [`frame ${para.textboxFrame.id}`] : undefined,
+        ...paragraphAnchor(para),
         children: walkInlines_collect(para.children, issues),
       }),
     ];
@@ -433,6 +844,7 @@ function flowBlockNode(
         badge: 'Quote',
         category: 'paragraph',
         name: text || 'Block quote',
+        ...paragraphAnchor(para),
         children: walkInlines_collect(para.children, issues),
       }),
     ];
@@ -456,7 +868,7 @@ function flowBlockNode(
         name: m.fallbackText || 'Equation',
         preview: m.mathml.slice(0, 120),
         meta: [m.display === 'block' ? 'display' : 'inline'],
-        targetId: para.id,
+        ...mathAnchor(m),
       }),
     ];
   }
@@ -475,7 +887,7 @@ function flowBlockNode(
       category: footCat,
       name: text || '(empty paragraph)',
       meta: meta.length > 0 ? meta : undefined,
-      targetId: para.id,
+      ...paragraphAnchor(para),
       children: walkInlines_collect(para.children, issues),
     }),
   ];
@@ -497,7 +909,7 @@ function flowTableNode(table: TableBlock): StructureNode {
     name: table.caption ? collapseWs(table.caption) : `Table (${rows}×${cols})`,
     preview: table.description,
     meta: tableMeta(table),
-    targetId: table.id,
+    ...tableAnchor(table),
     children: table.rows.map((row, ri) => flowTableRowNode(row, ri)),
   });
 }
@@ -540,6 +952,11 @@ function footnoteEntryNode(entry: FootnoteEntry): StructureNode {
     category: 'footnote',
     name: collapseWs(text) || entry.id,
     targetId: `odv-fn-${entry.id}`,
+    anchorKind: 'footnote',
+    anchorSelectors: [
+      attrSelector('id', `odv-fn-${entry.id}`),
+      `[id^="odv-fn-${entry.id.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}-cont-"]`,
+    ],
   });
 }
 
@@ -559,6 +976,9 @@ function buildFlowTree(doc: FlowDocumentIR, title: string): { root: StructureNod
         badge: 'Section',
         category: 'region',
         name: section.id,
+        ...(section.id
+          ? { anchorKind: 'section' as const, anchorSelectors: [attrSelector('data-section-id', section.id)] }
+          : {}),
         children: blocks,
       }),
     );
@@ -572,6 +992,8 @@ function buildFlowTree(doc: FlowDocumentIR, title: string): { root: StructureNod
         badge: 'Notes',
         category: 'region',
         name: 'Footnotes and endnotes',
+        anchorKind: 'footnote',
+        anchorSelectors: ['.odv-footnotes', '.odv-page-footnotes'],
         children: footnoteChildren,
       }),
     );
@@ -587,7 +1009,7 @@ function buildFlowTree(doc: FlowDocumentIR, title: string): { root: StructureNod
   return { root, issues };
 }
 
-function slideElementNodes(el: SlideElement, issues: StructureIssue[]): StructureNode[] {
+function slideElementNodesRaw(el: SlideElement, issues: StructureIssue[]): StructureNode[] {
   switch (el.content.type) {
     case 'text': {
       const headingState = { last: 1 };
@@ -688,6 +1110,14 @@ function slideElementNodes(el: SlideElement, issues: StructureIssue[]): Structur
   }
 }
 
+function slideElementNodes(
+  el: SlideElement,
+  issues: StructureIssue[],
+  slideNum: number,
+): StructureNode[] {
+  return slideElementNodesRaw(el, issues).map((node) => withSlideAnchor(node, el.id, slideNum));
+}
+
 function buildPresentationTree(
   doc: PresentationIR,
   title: string,
@@ -707,11 +1137,15 @@ function buildPresentationTree(
         level: 2,
         preview: slide.name,
         pageNumber: slideNum,
+        slideNumber: slideNum,
         targetId: `slide-${slideNum}`,
+        anchorKind: 'slide',
+        anchorIndex: slideNum,
+        anchorSelectors: slideSelectors(slideNum),
       }),
     );
     for (const el of slide.elements) {
-      children.push(...slideElementNodes(el, issues));
+      children.push(...slideElementNodes(el, issues, slideNum));
     }
     if (slide.speakerNotes && slide.speakerNotes.length > 0) {
       const noteText = slide.speakerNotes
@@ -727,6 +1161,10 @@ function buildPresentationTree(
           name: 'Speaker notes',
           preview: noteText.slice(0, 160),
           pageNumber: slideNum,
+          slideNumber: slideNum,
+          anchorKind: 'slide',
+          anchorIndex: slideNum,
+          anchorSelectors: slideSelectors(slideNum),
         }),
       );
     }
@@ -739,6 +1177,10 @@ function buildPresentationTree(
           category: 'paragraph',
           name: collapseWs(comment.text) || 'Comment',
           preview: comment.author,
+          slideNumber: slideNum,
+          anchorKind: 'slide',
+          anchorIndex: slideNum,
+          anchorSelectors: slideSelectors(slideNum),
         }),
       );
     }
@@ -751,6 +1193,10 @@ function buildPresentationTree(
       pageNumber: slideNum,
       meta: slide.hidden ? ['hidden'] : undefined,
       targetId: `slide-${slideNum}`,
+      slideNumber: slideNum,
+      anchorKind: 'slide',
+      anchorIndex: slideNum,
+      anchorSelectors: slideSelectors(slideNum),
       children,
     });
   });
@@ -843,6 +1289,9 @@ function pdfPageTree(page: PdfPage, issues: StructureIssue[]): StructureNode {
     pageNumber: page.pageNumber,
     meta: meta.length > 0 ? meta : undefined,
     targetId: `odv-pdf-page-${page.pageNumber}`,
+    anchorKind: 'pdf-page',
+    anchorIndex: page.pageNumber,
+    anchorSelectors: pdfPageSelectors(page.pageNumber),
     children,
   });
 }
@@ -875,6 +1324,7 @@ function buildPdfTree(doc: PdfDocumentIR, title: string): { root: StructureNode;
 
 export function buildStructureTree(doc: OfficeDocumentIR, title?: string): StructureTreeSummary {
   resetIds();
+  indexAnchors(doc);
   const docTitle =
     title?.trim() ||
     doc.metadata.title?.trim() ||
@@ -893,6 +1343,7 @@ export function buildStructureTree(doc: OfficeDocumentIR, title?: string): Struc
     built = buildPdfTree(doc, docTitle);
   }
 
+  built = { ...built, root: inheritAnchors(built.root, null) };
   const counts = countCategories(built.root);
   const { withAlt, missingAlt } = countFiguresAlt(built.root);
   const headingsWithSkips = built.issues.filter((i) => i.kind === 'skipped-heading-level').length;

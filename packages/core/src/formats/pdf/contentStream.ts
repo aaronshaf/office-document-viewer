@@ -33,7 +33,9 @@ import {
 } from './specHelpers.js';
 import {
   resolveShadingDict,
+  radialShadingNeedsRaster,
   rasterizeFunctionShadingType1,
+  rasterizeRadialShadingType3,
   sampleAxialShadingType2,
   sampleRadialShadingType3,
   shadingColorSpace,
@@ -166,6 +168,7 @@ interface GState {
   fillGradient?: PdfLinearGradient | undefined;
   fillRadialGradient?: PdfRadialGradient | undefined;
   patternShadingType1?: { readonly shading: PdfDict; readonly paintMatrix: Matrix };
+  patternShadingType3Raster?: { readonly shading: PdfDict; readonly paintMatrix: Matrix; readonly useBackground: boolean };
   lineWidth: number;
   cap: number;
   join: number;
@@ -441,9 +444,16 @@ export class ContentInterpreter {
       return { linear: axial.gradient };
     }
     if (st === 3) {
-      const radial = sampleRadialShadingType3(reader, shading, cs, mapPoint, mapRadius, useBackground);
-      if (radial === undefined) return undefined;
-      return { radial: radial.gradient };
+      const needsRaster = radialShadingNeedsRaster(reader, shading);
+      if (needsRaster) {
+        this.gs.patternShadingType3Raster = { shading, paintMatrix: m, useBackground };
+      }
+      if (!needsRaster) {
+        const radial = sampleRadialShadingType3(reader, shading, cs, mapPoint, mapRadius, useBackground);
+        if (radial === undefined) return undefined;
+        return { radial: radial.gradient };
+      }
+      return {};
     }
     if (st === 1) {
       this.gs.patternShadingType1 = { shading, paintMatrix: m };
@@ -478,7 +488,12 @@ export class ContentInterpreter {
             else delete this.gs.fillGradient;
             if (painted?.radial !== undefined) this.gs.fillRadialGradient = painted.radial;
             else delete this.gs.fillRadialGradient;
-            if (this.gs.patternShadingType1 !== undefined || painted?.linear !== undefined || painted?.radial !== undefined) {
+            if (
+              this.gs.patternShadingType1 !== undefined
+              || this.gs.patternShadingType3Raster !== undefined
+              || painted?.linear !== undefined
+              || painted?.radial !== undefined
+            ) {
               this.gs.fill = rgbToHex(PATTERN.toRgb([]));
               return;
             }
@@ -490,6 +505,7 @@ export class ContentInterpreter {
         delete this.gs.fillGradient;
         delete this.gs.fillRadialGradient;
         delete this.gs.patternShadingType1;
+        delete this.gs.patternShadingType3Raster;
       }
       this.warnOnce('PDF_PATTERN_UNSUPPORTED', 'Pattern paint is approximated by a neutral grey', 'info');
       hex = rgbToHex(PATTERN.toRgb([]));
@@ -499,6 +515,7 @@ export class ContentInterpreter {
         delete this.gs.fillGradient;
         delete this.gs.fillRadialGradient;
         delete this.gs.patternShadingType1;
+        delete this.gs.patternShadingType3Raster;
       }
       hex = rgbToHex(cs.toRgb(comps));
     }
@@ -515,6 +532,7 @@ export class ContentInterpreter {
       delete this.gs.fillPattern;
       delete this.gs.fillGradient;
       delete this.gs.fillRadialGradient;
+      delete this.gs.patternShadingType3Raster;
       this.gs.fill = cs === PATTERN ? rgbToHex(PATTERN.toRgb([])) : rgbToHex(cs.toRgb(cs.initial));
     }
   }
@@ -1006,6 +1024,49 @@ export class ContentInterpreter {
         const mesh = g.patternShadingType1;
         delete g.patternShadingType1;
         this.pushFunctionShadingImage(mesh.shading, mesh.paintMatrix, [effBox.x0, effBox.y0, effBox.x1, effBox.y1], resources, g.clipPathD, g.clipRule, d, evenOdd ? 'evenodd' : 'nonzero');
+        if (!stroke) return;
+        effFill = false;
+      }
+      if (fill && g.patternShadingType3Raster !== undefined && xs.length > 0 && ys.length > 0) {
+        const pathBox: ClipRect = {
+          x0: Math.min(...xs),
+          y0: Math.min(...ys),
+          x1: Math.max(...xs),
+          y1: Math.max(...ys),
+        };
+        const effBox = clip !== undefined ? intersectClipRect(clip, pathBox) : pathBox;
+        const mesh = g.patternShadingType3Raster;
+        delete g.patternShadingType3Raster;
+        const reader = this.shared.reader;
+        const cs = shadingColorSpace(reader, mesh.shading, (n) => this.resource(resources, 'ColorSpace', n));
+        const m = mesh.paintMatrix;
+        const mapPoint = (x: number, y: number): readonly [number, number] => [
+          m[0] * x + m[2] * y + m[4],
+          m[1] * x + m[3] * y + m[5],
+        ];
+        const mapRadius = (x: number, y: number, r: number): number => transformShadingRadius(m, x, y, r);
+        const sampled = sampleRadialShadingType3(reader, mesh.shading, cs, mapPoint, mapRadius, mesh.useBackground);
+        if (sampled !== undefined) {
+          const compat: PdfPathOp & { _z?: number } = {
+            d,
+            fillRadialGradient: sampled.gradient,
+            fillRule: evenOdd ? 'evenodd' : 'nonzero',
+            _z: this.paintSeq++,
+          };
+          this.out.paths.push(compat);
+        }
+        this.pushRadialShadingImage(
+          mesh.shading,
+          mesh.paintMatrix,
+          mesh.useBackground,
+          [effBox.x0, effBox.y0, effBox.x1, effBox.y1],
+          resources,
+          g.clipPathD,
+          g.clipRule,
+          d,
+          evenOdd ? 'evenodd' : 'nonzero',
+        );
+        delete g.fillRadialGradient;
         if (!stroke) return;
         effFill = false;
       }
@@ -1545,6 +1606,55 @@ export class ContentInterpreter {
       this.patternBaseCtm = savedBase;
       if (num !== undefined) this.activeForms.delete(num);
     }
+  }
+
+  private pushRadialShadingImage(
+    shading: PdfDict,
+    paintMatrix: Matrix,
+    useBackground: boolean,
+    bbox: readonly [number, number, number, number],
+    resources: PdfDict | undefined,
+    clipPathD?: string,
+    clipRule?: 'nonzero' | 'evenodd',
+    pathD?: string,
+    pathRule: 'nonzero' | 'evenodd' = 'nonzero',
+  ): void {
+    if (this.out.images.length >= MAX_IMAGES) return;
+    const reader = this.shared.reader;
+    const cs = shadingColorSpace(reader, shading, (n) => this.resource(resources, 'ColorSpace', n));
+    const raster = rasterizeRadialShadingType3(reader, shading, cs, paintMatrix, bbox, useBackground);
+    if (raster === undefined) return;
+    const id = `pdf-rad-${Object.keys(this.shared.assets).length}`;
+    this.shared.assets[id] = {
+      id,
+      mimeType: 'image/png',
+      bytes: raster.pngBytes,
+      fileName: `${id}.png`,
+    };
+    const [bx0, by0, bx1, by1] = bbox;
+    const g = this.gs;
+    const oc = this.currentOc();
+    const inherited = this.clipAttrs(g);
+    const imgPlacement: PdfImagePlacement & { _z?: number } = {
+      assetId: id,
+      xPt: Math.round(bx0 * 1000) / 1000,
+      yPt: Math.round(by0 * 1000) / 1000,
+      widthPt: Math.round((bx1 - bx0) * 1000) / 1000,
+      heightPt: Math.round((by1 - by0) * 1000) / 1000,
+      pixelWidth: raster.width,
+      pixelHeight: raster.height,
+      interpolate: true,
+      ...(g.ca < 1 ? { opacity: g.ca } : {}),
+      ...(g.bm !== 'Normal' ? { blendMode: g.bm } : {}),
+      ...(pathD !== undefined && pathD !== '' ? { clipPathD: pathD, clipRule: pathRule } : {}),
+      ...(inherited.clipRect !== undefined ? { clipRect: inherited.clipRect } : {}),
+      ...(inherited.clipPathD !== undefined && pathD === undefined ? { clipPathD: inherited.clipPathD, clipRule: inherited.clipRule } : {}),
+      ...(inherited.clipText !== undefined ? { clipText: inherited.clipText } : {}),
+      ...(clipPathD !== undefined && pathD === undefined ? { clipPathD, clipRule: clipRule ?? 'nonzero' } : {}),
+      ...(oc.id !== undefined ? { ocgId: oc.id } : {}),
+      _z: this.paintSeq++,
+    };
+    this.out.images.push(imgPlacement);
   }
 
   private pushFunctionShadingImage(

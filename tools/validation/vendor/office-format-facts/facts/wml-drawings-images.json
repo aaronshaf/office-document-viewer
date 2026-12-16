@@ -97,9 +97,9 @@
         "attrs": ["l", "t", "r", "b"],
         "unit": "%-suffixed percentage or legacy thousandths of a percent (100000 = 100%); positive trims inward"
       },
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.55 CT_RelativeRect" }],
-      "confidence": "spec-stated",
-      "needs": "confirm negative srcRect expansion padding in Microsoft Word"
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.55 CT_RelativeRect" }, { "spec": "MS-OI29500", "edition": "current", "ref": "§2.1.1307(a) Part 1 §20.1.8.55 srcRect" }],
+      "note": "Negative percentages are outsets in Office only when the blip is not tiled (MS-OI29500 §2.1.1307(a)).",
+      "confidence": "spec-stated"
     },
     {
       "id": "wml.drawing.docPr",

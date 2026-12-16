@@ -11,6 +11,11 @@ import {
 import { prstDashToArray, resolveLineWidthEmu } from '../ooxml/connectorsLines.js';
 import { emuToPt } from '../ooxml/units.js';
 import {
+  applyAlphaModFix,
+  dmlBuiltinGuides,
+  evalDmlGuide,
+} from '../ooxml/dmlGuides.js';
+import {
   dmlResolvedToCss,
   firstDmlColorEl,
   normalizeHex,
@@ -332,17 +337,74 @@ export function presetGeomToPath(prst: string, widthPt: number, heightPt: number
   }
 }
 
+function resolveGuideOperand(token: string, env: Readonly<Record<string, number>>): number {
+  const n = Number(token);
+  if (Number.isFinite(n)) return Math.trunc(n);
+  const v = env[token];
+  return v === undefined ? 0 : Math.trunc(v);
+}
+
+/** Evaluates one `a:gd/@fmla` guide equation over a built-in + custom guide environment. */
+export function evalCustGeomGuideFormula(fmla: string, env: Readonly<Record<string, number>>): number {
+  const parts = fmla.trim().split(/\s+/).filter((p) => p !== '');
+  if (parts.length < 4) return 0;
+  const op = parts[0]!;
+  return evalDmlGuide(op, {
+    x: resolveGuideOperand(parts[1]!, env),
+    y: resolveGuideOperand(parts[2]!, env),
+    z: resolveGuideOperand(parts[3]!, env),
+  }, env);
+}
+
+/** Builds the guide table for `a:custGeom/a:gdLst` on top of `dmlBuiltinGuides(w,h)`. */
+export function buildCustGeomGuideEnv(custGeom: XmlElement, widthEmu: number, heightEmu: number): Record<string, number> {
+  const env: Record<string, number> = { ...dmlBuiltinGuides(widthEmu, heightEmu) };
+  const gdLst = childElements(custGeom, NS.a, 'gdLst')[0];
+  if (gdLst === undefined) return env;
+  for (const gd of childElements(gdLst, NS.a, 'gd')) {
+    const name = getAttr(gd, null, 'name');
+    if (name === undefined || name === '') continue;
+    const fmla = getAttr(gd, null, 'fmla') ?? '';
+    env[name] = evalCustGeomGuideFormula(fmla, env);
+  }
+  return env;
+}
+
+/** Reads multiplicative `a:alphaModFix/@amt` on an `a:blip`, returning CSS opacity in `[0,1]`. */
+export function blipAlphaModFixOpacity(blip: XmlElement | undefined, baseAlpha100k = 100_000): number | undefined {
+  if (blip === undefined) return undefined;
+  const alphaModFix = childElements(blip, NS.a, 'alphaModFix')[0];
+  if (alphaModFix === undefined) return undefined;
+  const amt = Number(getAttr(alphaModFix, null, 'amt'));
+  if (!Number.isFinite(amt)) return undefined;
+  const out = applyAlphaModFix(baseAlpha100k, amt);
+  return Math.max(0, Math.min(1, out / 100_000));
+}
+
 function ptOf(raw: number, pathSize: number | undefined, boxPt: number): number {
   if (pathSize !== undefined && pathSize > 0) return (raw / pathSize) * boxPt;
   return emuToPt(raw);
 }
 
-function pathPoint(pt: XmlElement | undefined, pathW: number | undefined, pathH: number | undefined, boxW: number, boxH: number): { x: number; y: number } {
-  const x = Number(getAttr(pt, null, 'x'));
-  const y = Number(getAttr(pt, null, 'y'));
+function pathPoint(
+  pt: XmlElement | undefined,
+  pathW: number | undefined,
+  pathH: number | undefined,
+  boxW: number,
+  boxH: number,
+  guideEnv: Readonly<Record<string, number>>,
+): { x: number; y: number } {
+  const xRaw = getAttr(pt, null, 'x');
+  const yRaw = getAttr(pt, null, 'y');
+  const xNum = Number(xRaw);
+  const yNum = Number(yRaw);
+  const xGuide = xRaw !== undefined && !Number.isFinite(xNum) ? guideEnv[xRaw] : undefined;
+  const yGuide = yRaw !== undefined && !Number.isFinite(yNum) ? guideEnv[yRaw] : undefined;
+  const x = xGuide ?? (Number.isFinite(xNum) ? xNum : 0);
+  const y = yGuide ?? (Number.isFinite(yNum) ? yNum : 0);
   return {
-    x: Number.isFinite(x) ? ptOf(x, pathW, boxW) : 0,
-    y: Number.isFinite(y) ? ptOf(y, pathH, boxH) : 0,
+    x: ptOf(x, pathW, boxW),
+    y: ptOf(y, pathH, boxH),
   };
 }
 
@@ -357,6 +419,12 @@ export function custGeomToPath(
   if (pathLst === undefined) return undefined;
   const paths = childElements(pathLst, NS.a, 'path');
   if (paths.length === 0) return undefined;
+  const firstPath = paths[0]!;
+  const pathWraw = Number(getAttr(firstPath, null, 'w'));
+  const pathHraw = Number(getAttr(firstPath, null, 'h'));
+  const guideW = Number.isFinite(pathWraw) && pathWraw > 0 ? Math.trunc(pathWraw) : Math.trunc(widthPt * 12_700);
+  const guideH = Number.isFinite(pathHraw) && pathHraw > 0 ? Math.trunc(pathHraw) : Math.trunc(heightPt * 12_700);
+  const guideEnv = buildCustGeomGuideEnv(custGeom, guideW, guideH);
   let d = '';
   let minX = 0;
   let minY = 0;
@@ -378,7 +446,7 @@ export function custGeomToPath(
     for (const cmd of childElements(path, NS.a)) {
       switch (cmd.localName) {
         case 'moveTo': {
-          const p = pathPoint(childElements(cmd, NS.a, 'pt')[0], pathW, pathH, widthPt, heightPt);
+          const p = pathPoint(childElements(cmd, NS.a, 'pt')[0], pathW, pathH, widthPt, heightPt, guideEnv);
           cx = p.x;
           cy = p.y;
           touch(cx, cy);
@@ -386,7 +454,7 @@ export function custGeomToPath(
           break;
         }
         case 'lnTo': {
-          const p = pathPoint(childElements(cmd, NS.a, 'pt')[0], pathW, pathH, widthPt, heightPt);
+          const p = pathPoint(childElements(cmd, NS.a, 'pt')[0], pathW, pathH, widthPt, heightPt, guideEnv);
           cx = p.x;
           cy = p.y;
           touch(cx, cy);
@@ -396,9 +464,9 @@ export function custGeomToPath(
         case 'cubicBezTo': {
           const pts = childElements(cmd, NS.a, 'pt');
           if (pts.length < 3) break;
-          const p1 = pathPoint(pts[0], pathW, pathH, widthPt, heightPt);
-          const p2 = pathPoint(pts[1], pathW, pathH, widthPt, heightPt);
-          const p3 = pathPoint(pts[2], pathW, pathH, widthPt, heightPt);
+          const p1 = pathPoint(pts[0], pathW, pathH, widthPt, heightPt, guideEnv);
+          const p2 = pathPoint(pts[1], pathW, pathH, widthPt, heightPt, guideEnv);
+          const p3 = pathPoint(pts[2], pathW, pathH, widthPt, heightPt, guideEnv);
           touch(p1.x, p1.y);
           touch(p2.x, p2.y);
           cx = p3.x;
@@ -410,8 +478,8 @@ export function custGeomToPath(
         case 'quadBezTo': {
           const pts = childElements(cmd, NS.a, 'pt');
           if (pts.length < 2) break;
-          const p1 = pathPoint(pts[0], pathW, pathH, widthPt, heightPt);
-          const p2 = pathPoint(pts[1], pathW, pathH, widthPt, heightPt);
+          const p1 = pathPoint(pts[0], pathW, pathH, widthPt, heightPt, guideEnv);
+          const p2 = pathPoint(pts[1], pathW, pathH, widthPt, heightPt, guideEnv);
           touch(p1.x, p1.y);
           cx = p2.x;
           cy = p2.y;
@@ -509,6 +577,9 @@ export function parseShapeAppearance(
   const custGeom = findDescendant(spPr, NS.a, 'custGeom');
   const prst = getAttr(prstGeom, null, 'prst');
   const fillInfo = resolveDmlFill(spPr, theme, phClrHex, colorMap);
+  const blipFill = findDescendant(spPr, NS.a, 'blipFill');
+  const blip = blipFill === undefined ? undefined : childElements(blipFill, NS.a, 'blip')[0];
+  const blipOpacity = blipAlphaModFixOpacity(blip);
   const fill = fillInfo?.explicitNone === true ? undefined : fillInfo?.fill;
   const stroke = parseLineStroke(spPr, theme, colorMap);
   const fillGradient = fillInfo?.fillGradient ?? parseGradientFill(spPr, theme, colorMap, phClrHex);
@@ -527,7 +598,11 @@ export function parseShapeAppearance(
     ...(svgPath !== undefined ? { svgPath } : {}),
     ...(custom?.svgViewBox !== undefined ? { svgViewBox: custom.svgViewBox } : {}),
     ...(fillGradient !== undefined ? { fillGradient } : {}),
-    ...(fillInfo?.fillOpacity !== undefined ? { fillOpacity: fillInfo.fillOpacity } : {}),
+    ...(blipOpacity !== undefined
+      ? { fillOpacity: blipOpacity }
+      : fillInfo?.fillOpacity !== undefined
+        ? { fillOpacity: fillInfo.fillOpacity }
+        : {}),
     ...(shadowCss !== undefined ? { shadowCss } : {}),
     ...line,
   };

@@ -91,6 +91,29 @@ async function axTree(page: Page): Promise<AXTreeView> {
   }
 }
 
+/** The full, unfiltered CDP AX node list (ignored nodes included), for checks on pruned or empty nodes. */
+async function rawAxNodes(page: Page): Promise<AXNode[]> {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const { nodes } = (await cdp.send('Accessibility.getFullAXTree')) as { nodes: AXNode[] };
+    return nodes;
+  } finally {
+    await cdp.detach();
+  }
+}
+
+/**
+ * Normalises a heading for matching DOM text against AX names. The AX name drops list numbering ("2.3 ", "A. ",
+ * "A.1 "), so the numeric and lettered prefixes are removed, along with case and whitespace differences.
+ */
+function comparableHeading(text: string): string {
+  return text
+    .replace(/^(?:[A-Z]\.\d*(?:\.\d+)*\.?|\d+(?:\.\d+)*\.?)\s+/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
 /** Opens a document from a clean profile and waits until the viewer reports it loaded. */
 async function openDocument(page: Page, file: string, mode?: 'paginated' | 'reflow'): Promise<void> {
   await page.goto('/');
@@ -229,6 +252,52 @@ test.describe('Assistive-technology tree (Chromium CDP Accessibility.getFullAXTr
       puaNodes.map((node) => nameOf(node).slice(0, 60)),
       'AX names containing Private Use Area glyphs',
     ).toEqual([]);
+  });
+
+  test('paginated multi-page ODT: headings on off-screen pages stay in the full AX tree and no heading node is unnamed', async ({
+    page,
+  }) => {
+    await openDocument(page, ODT_THESIS, 'paginated');
+    await settledTree(page, 'heading');
+
+    // Every rendered page is a `.odv-page`; headings come from DOM pages far below the first viewport.
+    const domHeadings = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('.odv-page')).map((pageEl, index) => ({
+        index,
+        texts: Array.from(pageEl.querySelectorAll('h1,h2,h3,h4,h5,h6'))
+          .map((heading) => (heading.textContent ?? '').replace(/\s+/g, ' ').trim())
+          .filter((text) => text !== ''),
+      })),
+    );
+    expect(domHeadings.length, 'rendered pages in Paginated mode').toBeGreaterThan(10);
+    const offscreen = domHeadings.filter((entry) => entry.index >= 10 && entry.texts.length > 0);
+    expect(offscreen.length, 'headings on pages beyond the first viewport').toBeGreaterThan(0);
+
+    const lastHeadingPage = domHeadings.filter((entry) => entry.texts.length > 0).at(-1);
+    expect(lastHeadingPage?.index ?? 0, 'the last heading-bearing page is well past page 1').toBeGreaterThan(10);
+    await expect(
+      page.locator('.odv-page').nth(lastHeadingPage?.index ?? 0).locator('h1,h2,h3,h4,h5,h6').first(),
+      'last heading page is off-screen when the AX tree is read',
+    ).not.toBeInViewport();
+
+    const nodes = await rawAxNodes(page);
+    const headingNodes = nodes.filter((node) => node.role?.value === 'heading');
+    const liveHeadings = headingNodes.filter((node) => node.ignored !== true);
+    const axNames = new Set(liveHeadings.map((node) => comparableHeading(nameOf(node))));
+
+    const domHeadingCount = domHeadings.reduce((total, entry) => total + entry.texts.length, 0);
+    expect(liveHeadings.length, 'AX heading nodes across all pages').toBeGreaterThanOrEqual(domHeadingCount);
+
+    const missing = offscreen
+      .flatMap((entry) => entry.texts.map((text) => ({ page: entry.index, text })))
+      .filter(({ text }) => !axNames.has(comparableHeading(text)));
+    expect(
+      missing.slice(0, 10),
+      'off-screen DOM headings missing from the AX tree (dropped by content-visibility?)',
+    ).toEqual([]);
+
+    const emptyNamed = headingNodes.filter((node) => String(node.name?.value ?? '').trim() === '');
+    expect(emptyNamed.length, 'heading nodes with an empty accessible name').toBe(0);
   });
 });
 

@@ -1,0 +1,239 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-pades-crypto-3d-richmedia",
+  "facts": [
+    {
+      "id": "pdf.pades3d.byteRangeFullRevisionCoverage",
+      "kind": "invariant",
+      "subject": "/ByteRange full revision coverage and exact gap framing",
+      "value": {
+        "quad": "[off0 len0 off1 len1]",
+        "start_invariant": "off0 must equal 0 (beginning of the PDF file)",
+        "gap_invariant": "the excluded span [off0 + len0, off1) must match the exact byte range of the /Contents <hex> string including its angle brackets",
+        "end_invariant": "off1 + len1 must equal the exact byte offset of the signed revision's terminating %%EOF; uncovered trailing bytes inside the same revision invalidate trust"
+      },
+      "viewer_relevance": "rejecting byte ranges with gaps, non-zero starts, or uncovered same-revision trailing data blocks classic signature-wrapping tampering",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.8.1 Digital Signatures General" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pades3d.incrementalShadowAttackVectors",
+      "kind": "behavior",
+      "subject": "PDF shadow attacks via post-signature incremental updates",
+      "value": {
+        "mechanism": "an attacker appends a valid incremental update after a legitimate /ByteRange and replaces /Pages, page /Contents, /Resources, or annotations via new xref entries while leaving the original signed byte range untouched",
+        "mitigation": "validators must diff post-signature incremental revisions object-by-object rather than trusting cryptographic digest validity alone"
+      },
+      "viewer_relevance": "a viewer that reports green trust purely because the original ByteRange digest matches can display completely forged page text under a valid signature",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.8.1 General (Incremental Update Validation)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pades3d.docMdpPermissionLevels",
+      "kind": "value-space",
+      "subject": "Certification signature /TransformMethod /DocMDP /P permission levels",
+      "value": {
+        "1": "no modifications permitted; any post-certification incremental update invalidates the certification",
+        "2": "form fill-in, page template instantiation, and adding approval signatures are permitted",
+        "3": "level 2 permissions plus creating, modifying, or deleting annotations"
+      },
+      "viewer_relevance": "every post-signature incremental update must be checked against the certifying signature's /DocMDP /P value before declaring the document untampered",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.8.2.2.2 DocMDP" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pades3d.fieldMdpLockActions",
+      "kind": "behavior",
+      "subject": "/TransformMethod /FieldMDP /Action and signature field /Lock dictionary",
+      "value": {
+        "actions": {
+          "All": "locks all AcroForm fields in the document",
+          "Include": "locks only the fields listed in /Fields",
+          "Exclude": "locks every AcroForm field except those listed in /Fields"
+        },
+        "lock_dict": "signature form fields may specify /Lock << /Action ... /Fields [...] >> to enforce field-level locking automatically upon signing"
+      },
+      "viewer_relevance": "post-signature edits to fields locked by /FieldMDP or /Lock must be flagged as unauthorized modifications",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.8.2.4 FieldMDP, §12.7.4.5 Signature Fields" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pades3d.dssAndVriSha1Key",
+      "kind": "content-model",
+      "subject": "/Catalog /DSS and /VRI uppercase hex SHA-1 keying",
+      "value": {
+        "dss_entries": ["/Certs", "/OCSPs", "/CRLs", "/VRI"],
+        "vri_key_rule": "each key in /VRI is the uppercase hexadecimal SHA-1 digest of the raw DER-encoded signature bytes extracted from /Contents (excluding angle brackets and zero padding)",
+        "purpose": "bundles offline certificate chains and revocation responses for PAdES long-term validation (LTV)"
+      },
+      "viewer_relevance": "validators looking up /VRI with lowercase hex or hashing the padded hex string instead of raw DER bytes fail to locate embedded revocation proof",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.8.4.3 Document Security Store (DSS)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pades3d.docTimeStampSubFilter",
+      "kind": "content-model",
+      "subject": "/Type /DocTimeStamp with /SubFilter /ETSI.RFC3161",
+      "value": {
+        "type": "/Type /DocTimeStamp",
+        "subfilter": "/SubFilter /ETSI.RFC3161",
+        "contents": "RFC 3161 TimeStampToken over the /ByteRange digest",
+        "semantics": "establishes long-term proof of existence (PAdES-LTA) for earlier signatures and DSS snapshots without asserting a human signer identity"
+      },
+      "viewer_relevance": "viewers should distinguish document timestamps from signer approval signatures in trust UI while honoring their /ByteRange coverage",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.8.5 Document time-stamp (DTS) dictionary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pades3d.cadesDetachedSubFilter",
+      "kind": "content-model",
+      "subject": "/SubFilter /ETSI.CAdES.detached PAdES baseline profile",
+      "value": {
+        "subfilter": "/SubFilter /ETSI.CAdES.detached",
+        "payload": "CMS SignedData containing signed ESSCertIDv2 signing-certificate attribute",
+        "digest_scope": "detached message digest computed exclusively over the two /ByteRange byte spans"
+      },
+      "viewer_relevance": "PAdES baseline validators must verify ESSCertIDv2 certificate binding in addition to standard CMS signature verification",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.8.3.3 Signature Dictionary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pades3d.signatureAppearanceLayers",
+      "kind": "behavior",
+      "subject": "Signature appearance layers (n0..n4) vs PDF 2.0 trusted UI rules",
+      "value": {
+        "legacy_layers": {
+          "n0": "background artwork",
+          "n1": "validity icon layer (deprecated in PDF 2.0)",
+          "n2": "signer name, date, reason, and logo",
+          "n3_n4": "legacy state overlays"
+        },
+        "pdf_20_rule": "ISO 32000-2 forbids relying on dynamic validity icons inside widget /AP streams; viewers must render trust status solely in viewer-controlled chrome after verification"
+      },
+      "viewer_relevance": "blindly rendering an embedded green checkmark inside a signature widget's /AP stream misleads users when the signature is invalid or forged",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.8.1 General (Signature Appearances)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pades3d.threeDAnnotationAndStreams",
+      "kind": "content-model",
+      "subject": "/Subtype /3D annotation and /Type /3D U3D/PRC streams",
+      "value": {
+        "annotation": "/Subtype /3D annotation referencing a /3DD stream (or /3DRef) with /Type /3D",
+        "stream_subtypes": {
+          "U3D": "ECMA-363 Universal 3D format",
+          "PRC": "ISO 14739-1 Product Representation Compact (standardized in PDF 2.0)"
+        },
+        "poster_fallback": "standard /AP /N normal appearance stream provides a 2D raster/vector fallback"
+      },
+      "viewer_relevance": "viewers without an interactive U3D/PRC 3D engine must render the annotation's /AP /N 2D poster stream cleanly",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§13.6 3D Artwork" },
+        { "spec": "ISO-32000-2", "ref": "§13.6 3D Artwork" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pades3d.threeDViewsAndProjection",
+      "kind": "attributes",
+      "subject": "/3DV, /3DViews, camera transform /C2W, and projection /P",
+      "value": {
+        "view_refs": "/3DV default view and /3DViews array of /Type /3DView dictionaries",
+        "camera_and_orbit": "/C2W 12-number 3x4 camera-to-world transformation matrix and /CO center-of-orbit distance",
+        "projection": "/P dictionary selecting /Subtype /O (orthographic) or /Subtype /P (perspective with /FOV field-of-view angle)",
+        "lighting_and_render": "/LS lighting scheme dictionary and /RM render mode dictionary"
+      },
+      "viewer_relevance": "interactive 3D viewers apply /C2W, /CO, and /P to initialize the scene camera consistently with the author's /AP /N poster view",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§13.6.4 3D Views" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pades3d.threeDActivationLifecycle",
+      "kind": "behavior",
+      "subject": "/3DA 3D activation dictionary triggers and initial state",
+      "value": {
+        "A_activation": {
+          "PO": "activate when page opens",
+          "PV": "activate when page becomes visible",
+          "XA": "explicit user activation (e.g. click)"
+        },
+        "D_deactivation": {
+          "PC": "deactivate when page closes",
+          "PI": "deactivate when page becomes invisible",
+          "XD": "explicit user deactivation"
+        },
+        "AIS_initial_state": "I (instantiated, paused) vs L (live, running)"
+      },
+      "viewer_relevance": "respecting /XA defaults and /AP /N posters avoids spinning up expensive 3D canvases for every page on load",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§13.6.2 3D Annotations, Table 299" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pades3d.richMediaPdf20Annotation",
+      "kind": "content-model",
+      "subject": "PDF 2.0 /Subtype /RichMedia annotation structure",
+      "value": {
+        "entries": "/RichMediaSettings (activation/deactivation) and /RichMediaContent (/Assets EmbeddedFiles name tree, /Configurations, /Instances)",
+        "role": "ISO 32000-2 standard replacement for legacy /Screen and proprietary Flash-era multimedia extensions covering audio, video, and 3D assets",
+        "fallback": "/AP /N stream renders the static 2D poster image when playback is unsupported or inactive"
+      },
+      "viewer_relevance": "sandboxed viewers should disable active RichMedia scripts/codecs by default or render /AP /N while exposing embedded assets safely",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§13.7 Rich Media Annotations" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pades3d.legacyScreenAndRenditions",
+      "kind": "content-model",
+      "subject": "Legacy /Subtype /Screen annotation and /Rendition /MR actions",
+      "value": {
+        "annotation": "/Subtype /Screen annotation paired with an /A /Rendition action",
+        "rendition": "/R points to a /MR (Media Rendition) dictionary referencing a /C media clip (/Filespec embedded media) plus /MH (must-honor) and /BE (best-effort) playback criteria"
+      },
+      "viewer_relevance": "viewers encountering /Screen annotations either evaluate /MH constraints before playback or fall back to /AP /N",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§13.2 Multimedia" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.pades3d.viewerChecklist",
+      "kind": "behavior",
+      "subject": "Clean-room viewer checklist for PAdES signatures, shadow attacks, 3D, and RichMedia",
+      "value": [
+        "Verify /ByteRange starts at 0, excludes only /Contents <hex>, and ends at the revision %%EOF without trailing uncovered bytes",
+        "Inspect post-signature incremental updates object-by-object against /DocMDP /P and /FieldMDP /Lock rules to block shadow attacks",
+        "Look up /Catalog /DSS /VRI using the uppercase hex SHA-1 of raw DER /Contents bytes and distinguish /DocTimeStamp from signer signatures",
+        "Never trust green checkmarks baked into /AP streams; display cryptographic trust solely in viewer chrome",
+        "Render /AP /N 2D poster fallbacks for /3D, /RichMedia, and /Screen annotations when interactive 3D or media playback is unavailable"
+      ],
+      "viewer_relevance": "guards against signature-wrapping and shadow attacks while ensuring graceful 2D fallback rendering for 3D and multimedia annotations",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.8.1, §12.8.2.2, §12.8.2.4, §13.2, §13.6" },
+        { "spec": "ISO-32000-2", "ref": "§12.8.1, §12.8.3.3, §12.8.4.3, §12.8.5, §13.6, §13.7" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+/* Viewer-level additions: Structure jump highlight, Read Aloud highlight/dock, and the Split View pane. */
+
+/* Briefly highlights the element a Structure jump landed on. Shape + outline (not colour alone). */
+:global([data-odv-structure-jump='true']) {
+  outline: 3px solid var(--color-accent, #1a56db);
+  outline-offset: 3px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--color-accent, #1a56db) 12%, transparent);
+  scroll-margin-top: 24px;
+  transition: outline-color 0.2s ease, background-color 0.2s ease;
+}
+
+/* The element currently being read aloud. */
+:global([data-odv-read-aloud='true']) {
+  outline: 2px dashed var(--color-accent, #1a56db);
+  outline-offset: 3px;
+  background: color-mix(in srgb, var(--color-accent, #1a56db) 10%, transparent);
+  scroll-margin-top: 24px;
+}
+
+@media (forced-colors: active) {
+  :global([data-odv-structure-jump='true']),
+  :global([data-odv-read-aloud='true']) {
+    outline-color: Highlight;
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global([data-odv-structure-jump='true']) {
+    transition: none;
+  }
+}
+
+/* Floating Read Aloud controls when Structure is not on screen (Reader / Pages / Slides). */
+.readAloudDock {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 20;
+  width: min(560px, calc(100% - 24px));
+  transform: translateX(-50%);
+}
+
+/* Split View: Structure beside the live document (desktop only). */
+.splitPane {
+  position: relative;
+  flex: none;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.splitContent {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.splitHandle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  width: 8px;
+  cursor: col-resize;
+  z-index: 2;
+  touch-action: none;
+  background: transparent;
+}
+
+.splitHandle:hover,
+.splitHandle:focus-visible,
+.splitHandle[data-dragging='true'] {
+  background: color-mix(in srgb, var(--color-accent, #1a56db) 35%, transparent);
+  outline: none;
+}
+
+.splitHandle:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-accent, #1a56db);
+}
+
+@media print {
+  .splitPane,
+  .readAloudDock {
+    display: none;
+  }
+}

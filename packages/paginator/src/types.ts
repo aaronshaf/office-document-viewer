@@ -11,6 +11,11 @@ export interface LineHeightContext {
   readonly noLeading?: boolean;
   /** When true, trim extra auto line-spacing above the first line (ECMA-376 compat flags). */
   readonly suppressTopAutoLeading?: boolean;
+  /** Source format (`docx` / `odt` / …) so spacing collapse can follow the right spec. */
+  readonly documentFormat?: string;
+  readonly defaultFontSizePt?: number;
+  /** Section column count. Multi-column DOCX body runs without `w:sz` use 10pt. */
+  readonly columns?: number;
 }
 
 export interface MeasureAdapter {
@@ -25,6 +30,16 @@ export interface MeasureAdapter {
     columnWidthsPt: readonly number[],
     ctx?: LineHeightContext,
   ): number;
+  /**
+   * Plain-text start offset of each wrapped line, plus the paragraph's total plain-text
+   * length as the last entry. Used to split at real wrap points instead of a proportional
+   * character guess (mid-book pagination drift).
+   */
+  measureParagraphWrapOffsets?(
+    paragraph: ParagraphBlock,
+    availableWidthPt: number,
+    ctx?: LineHeightContext,
+  ): readonly number[];
 }
 
 export interface PaginatedSectionSlice {
@@ -60,6 +75,15 @@ export interface PaginatedPage {
 export interface PaginateOptions {
   /** Optional callback invoked as each page is finalized during incremental pagination. */
   readonly onPage?: ((page: PaginatedPage) => void) | undefined;
+  /**
+   * ECMA-376 Part 1 §17.6.22 / §17.18.77: insert blank even/odd verso sheets so the next
+   * section starts on the requested parity. Default `true` (print / duplex).
+   *
+   * LibreOffice Writer PDF export omits these automatic placeholders unless
+   * `ExportPlaceholders` is on. Screen mode should pass `false`: skip physical blank
+   * sheets while still advancing logical `pageNumber` (PAGE fields / running headers).
+   */
+  readonly insertDuplexBlankPages?: boolean;
 }
 
 export interface PaginatedDocumentIR {

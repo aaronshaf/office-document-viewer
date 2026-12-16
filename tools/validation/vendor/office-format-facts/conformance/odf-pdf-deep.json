@@ -1,0 +1,20 @@
+{
+  "suite": "odf-pdf-deep",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"odf-geom-if-pos","input":{"fn":"odfGeomIf","cond":3,"a":10,"b":20},"expected":{"value":10}},
+    {"id":"odf-geom-if-zero-false","input":{"fn":"odfGeomIf","cond":0,"a":10,"b":20},"expected":{"value":20}},
+    {"id":"odf-viewbox-explicit","input":{"fn":"odfViewBox","explicitSpan":43200},"expected":{"span":43200}},
+    {"id":"odf-viewbox-absent-default","input":{"fn":"odfViewBox","explicitSpan":null},"expected":{"span":21600}},
+    {"id":"odf-viewbox-nonpositive-default","input":{"fn":"odfViewBox","explicitSpan":0},"expected":{"span":21600}},
+    {"id":"odf-index-body-rendered","input":{"fn":"odfIndexSource","hasIndexBody":true},"expected":{"source":"index-body"}},
+    {"id":"odf-index-empty-no-regenerate","input":{"fn":"odfIndexSource","hasIndexBody":false},"expected":{"source":"empty"}},
+    {"id":"af-simple-sum","input":{"fn":"afSimpleCalc","op":"SUM","vals":[1,2,3,4]},"expected":{"value":10}},
+    {"id":"af-simple-avg-floor","input":{"fn":"afSimpleCalc","op":"AVG","vals":[1,2,2]},"expected":{"value":1}},
+    {"id":"af-simple-min-negative","input":{"fn":"afSimpleCalc","op":"MIN","vals":[5,-2,9]},"expected":{"value":-2}},
+    {"id":"pades-byterange-full-revision","input":{"fn":"fullRevisionByteRange","off0":0,"len0":100,"off1":150,"len1":50,"revEnd":200},"expected":{"valid":true}},
+    {"id":"pades-byterange-nonzero-start","input":{"fn":"fullRevisionByteRange","off0":1,"len0":100,"off1":150,"len1":50,"revEnd":200},"expected":{"valid":false}},
+    {"id":"fieldmdp-include-miss","input":{"fn":"fieldMdpLocks","action":"Include","fields":["Name","Total"],"target":"Email"},"expected":{"locked":false}},
+    {"id":"xfa-dynamic-stub","input":{"fn":"xfaMode","hasXfa":true,"hasAcroPages":false},"expected":{"mode":"dynamic-xfa"}}
+  ]
+}

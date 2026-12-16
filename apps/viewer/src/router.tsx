@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import {
   Link,
   Navigate,
@@ -44,6 +45,21 @@ export interface StatusSearch {
   readonly format?: StatusFormatFilter;
   readonly sort?: StatusSortCol;
   readonly dir?: StatusSortDir;
+}
+
+export const ELEMENT_PLAYGROUND_PATH = '/element' as const;
+
+const ElementPlaygroundLazy = lazy(async () => {
+  const mod = await import('./components/ElementPlayground');
+  return { default: mod.ElementPlayground };
+});
+
+function ElementPlaygroundRoute() {
+  return (
+    <Suspense fallback={<div style={{ padding: '2rem' }}>Loading playground…</div>}>
+      <ElementPlaygroundLazy />
+    </Suspense>
+  );
 }
 
 const STATUS_FORMATS = ['docx', 'odt', 'pptx', 'odp', 'pdf'] as const;
@@ -254,7 +270,13 @@ const statusRoute = createRoute({
   component: StatusPage,
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, sampleRoute, statusRoute]);
+const elementRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: ELEMENT_PLAYGROUND_PATH,
+  component: ElementPlaygroundRoute,
+});
+
+const routeTree = rootRoute.addChildren([indexRoute, sampleRoute, statusRoute, elementRoute]);
 
 export function createViewerRouter(history?: RouterHistory) {
   return createRouter({

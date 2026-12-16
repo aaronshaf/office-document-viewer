@@ -98,9 +98,28 @@ const T_WAVE10B = 'packages/core/tests/wave10b-emf-vml-facts.test.ts';
 const T_WML_MODERN = 'packages/core/tests/wml-modern.test.ts';
 const T_COMMENTS_EXTENDED = 'packages/core/tests/unit/docx-comments-extended.test.ts';
 const DML_PRESET_OWNERS = [`${PPTX}/shapes.ts`, `${OOXML}/dmlGuides.ts`] as const;
-const DML_GUIDE_VERIFIERS = [CONF_DML_GUIDES, T_CONFORMANCE, T_SMARTART_GUIDES] as const;
+const T_WAVE15E_LIVE_HELPERS = 'packages/core/tests/wave15e-radial-and-live-helpers.test.ts';
+const DML_GUIDE_VERIFIERS = [CONF_DML_GUIDES, T_CONFORMANCE, T_SMARTART_GUIDES, T_WAVE15E_LIVE_HELPERS] as const;
 const SMARTART_OWNERS = [`${DOCX}/smartart.ts`, `${DOCX}/drawing.ts`, `${OOXML}/smartArt.ts`] as const;
 const WML_MODERN_VERIFIERS = [CONF_WML_MODERN, T_CONFORMANCE, T_WML_MODERN] as const;
+
+// Upstream 33b4e00 (Wave 5: ODF geometry/3D/indexes, PDF AcroJS/XFA/PAdES/3D; Wave 6 export mappings).
+const CONF_ODF_PDF_DEEP = `${CONF}/odf-pdf-deep.json`;
+const ODP_FILE = `${ODF}/odp.ts`;
+const ODT_FILE = `${ODF}/odt.ts`;
+const PDF_SIGNATURES = `${CORE}/formats/pdf/signatures.ts`;
+const PDF_INTERACTIVE = `${CORE}/formats/pdf/interactive.ts`;
+const PDF_FORM_SAVE = `${CORE}/formats/pdf/formSave.ts`;
+const PDF_XREF = `${CORE}/formats/pdf/xref.ts`;
+const CMS_RS = 'packages/wasm-crypto/src/cms.rs';
+const T_PDF_FORM_SAVE = 'packages/core/tests/pdf-form-save.test.ts';
+const T_PDF_CMS = 'packages/core/tests/pdf-cms-signatures.test.ts';
+const T_PDF_CORE = 'packages/core/tests/pdf.test.ts';
+const T_CMS_WASM = 'packages/wasm-crypto/tests/cms.test.ts';
+const T_ODF_INDEX = 'packages/core/tests/facts-r31-odf.test.ts';
+const T_ODF_SHAPES = 'packages/core/tests/facts-r30-odf-comprehensive.test.ts';
+const WAVE16_ODF_VERIFIERS = [CONF_ODF_PDF_DEEP, T_CONFORMANCE] as const;
+const WAVE16_PDF_VERIFIERS = [CONF_ODF_PDF_DEEP, T_CONFORMANCE, T_PDF_CMS] as const;
 
 // ---------------------------------------------------------------------------
 // Per-fact-set defaults (all 101 vendored sets)
@@ -359,7 +378,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: DML_GUIDE_VERIFIERS,
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up. The guide operator evaluator (evalDmlGuide), the built-in guide table (dmlBuiltinGuides) and the alphaModFix clamp exist as tested helpers in dmlGuides.ts, but no renderer calls them yet. ' +
+      'Set-level roll-up. The guide operator evaluator (evalDmlGuide), the built-in guide table (dmlBuiltinGuides) and the alphaModFix clamp (dmlGuides.ts) are live: a:custGeom/a:gdLst formulas are evaluated by buildCustGeomGuideEnv in pptx/shapes.ts (used by pptx shapes and docx/drawing.ts), and a:alphaModFix is applied by blipAlphaModFixOpacity in docx/drawing.ts and pptx/shapes.ts. Preset geometry still applies only literal val overrides, and a:lum and a:grayscl are not read. ' +
       'arcTo, outer/inner shadow, glow and softEdge are approximated (shapes.ts); effectDag, reflection, path fill modes and blip a:lum and duotone effects are unimplemented.',
   },
   'dml-smartart-diagrams.json': {
@@ -378,6 +397,39 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     implementationStatus: 'partial',
     notes:
       'Set-level roll-up. commentsExtended threading and done state and mc:AlternateContent selection are implemented. The modern.ts helpers for the w14 paraId range, storeItemID GUID matching and tracked original-view precedence are tested but not yet called by the parser. customXml and dataBinding parts, people, glossary, mail merge, tracked table revisions and w14 text and OpenType effects are unimplemented (Waves 9-10).',
+  },
+  // --- Upstream 33b4e00 (Wave 5 / Wave 6). Set defaults; every fact also has an explicit row in UPSTREAM_33B4E00_FACT_OVERRIDES. ---
+  'odf-enhanced-geometry-3d.json': {
+    ownerFiles: [ODP_FILE],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [CONF_ODF_PDF_DEEP, T_CONFORMANCE, T_ODF_SHAPES],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. odp.ts paints a 2D custom-shape from enhanced-path and svg:viewBox, scaled to the frame. Equations, handles and modifiers, mirror attributes, text areas, glue points, 3D scenes, lighting, materials, extrusion geometry and 3D chart plot areas are not implemented.',
+  },
+  'odf-indexes-toc-bib.json': {
+    ownerFiles: [ODT_FILE],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [CONF_ODF_PDF_DEEP, T_CONFORMANCE, T_ODF_INDEX],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. odt.ts displays cached text:index-body content of every index container and silences text:*-source regeneration metadata (vectors odf-index-body-rendered and odf-index-empty-no-regenerate pass). Entries are never regenerated, so template tokens, marks, bibliography configuration and tracked spreadsheet table changes are not interpreted.',
+  },
+  'pdf-acroform-calc-js.json': {
+    ownerFiles: [PDF_INTERACTIVE, PDF_FORM_SAVE],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [CONF_ODF_PDF_DEEP, T_CONFORMANCE, T_PDF_FORM_SAVE],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. Form fields are read from /AcroForm, /Parent inheritance is applied, and formSave.ts writes /NeedAppearances with refreshed /AP /N. No JavaScript (AcroJS) runtime, calculation order, AFSimple/AFNumber/AFDate/AFRange helpers, document-level scripts, or XFA handling exists, so PDF forms are displayed from their stored values.',
+  },
+  'pdf-pades-crypto-3d-richmedia.json': {
+    ownerFiles: [PDF_SIGNATURES, PDF_INTERACTIVE, `${CORE}/formats/pdf/specHelpers.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: WAVE16_PDF_VERIFIERS,
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. ByteRange gap and offset framing (isValidByteRange), DocMDP P-level permissions (docMdpAllows) and CMS digest verification over ByteRange (wasm-crypto cms.rs) are implemented. FieldMDP locks, /DSS and /VRI, DocTimeStamp (ETSI.RFC3161), ESSCertIDv2 binding, signature appearance layers, and every 3D, RichMedia and Screen annotation behaviour are not.',
   },
 };
 
@@ -409,6 +461,403 @@ function upstreamFact(
   return { ownerFiles, verificationKind, verifiedBy, implementationStatus: status, notes };
 }
 
+/** Explicit rows for every fact added in upstream 33b4e00 (55 facts across 4 sets: Waves 5-6). */
+const UPSTREAM_33B4E00_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
+  // --- odf-enhanced-geometry-3d.json (Wave 5) ---
+  'odf.geom3d.customShapeAndEnhancedGeometry': upstreamFact(
+    'partial',
+    [ODP_FILE],
+    'conformance-vector',
+    [CONF_ODF_PDF_DEEP, T_CONFORMANCE, T_ODF_SHAPES],
+    'odp.ts maps draw:enhanced-geometry svg:viewBox and enhanced-path onto the frame (odf-viewbox-explicit and odf-viewbox-absent-default pass). A non-positive viewBox span is not defaulted (upstream gap odf-viewbox-nonpositive-default).',
+  ),
+  'odf.geom3d.modifiersAndHandles': upstreamFact(
+    'unimplemented',
+    [ODP_FILE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'draw:modifiers are not parsed and handle positions are not computed; custom shapes paint their static path only.',
+  ),
+  'odf.geom3d.equationsAndIdentifiers': upstreamFact(
+    'unimplemented',
+    [ODP_FILE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'No draw:equation evaluator exists (the DrawingML guide evaluator in dmlGuides.ts is a different formula language and is not used by odp.ts). Upstream gap odf-geom-if-pos and odf-geom-if-zero-false.',
+  ),
+  'odf.geom3d.enhancedPathCommands': upstreamFact(
+    'partial',
+    [ODP_FILE],
+    'unit-test',
+    [T_ODF_SHAPES, CONF_ODF_PDF_DEEP],
+    'normalizeEnhancedPath converts the path commands used by presets and common shapes (M, L, Q, arc-style ellipse markers, sub-path markers); the full ODF command set is not covered.',
+  ),
+  'odf.geom3d.textAreasAndGluePoints': upstreamFact(
+    'unimplemented',
+    [ODP_FILE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'draw:text-areas and draw:glue-points are not read; shape text uses the frame rectangle.',
+  ),
+  'odf.geom3d.customShapeExtrusion': upstreamFact(
+    'implemented',
+    [ODP_FILE],
+    'unit-test',
+    [T_ODF_SHAPES],
+    'The fact permits 2D viewers to ignore extrusion. odp.ts reads no extrusion attributes and paints the unextruded enhanced path.',
+  ),
+  'odf.geom3d.sceneCameraAndProjection': upstreamFact(
+    'unimplemented',
+    [ODP_FILE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'No 3D scene (dr3d:scene) camera or projection model. 3D scenes are not rendered.',
+  ),
+  'odf.geom3d.sceneLightingModel': upstreamFact(
+    'unimplemented',
+    [ODP_FILE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'No 3D light sources or lighting model.',
+  ),
+  'odf.geom3d.primitivesCubeSphere': upstreamFact(
+    'unimplemented',
+    [ODP_FILE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'No 3D primitive (cube, sphere) generation.',
+  ),
+  'odf.geom3d.extrudeAndRotateSolids': upstreamFact(
+    'unimplemented',
+    [ODP_FILE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'Extrusion and rotation of solids are not computed; shapes are painted in 2D.',
+  ),
+  'odf.geom3d.materialAndTextureProps': upstreamFact(
+    'unimplemented',
+    [ODP_FILE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'No 3D material or texture properties are read.',
+  ),
+  'odf.geom3d.chartThreeDimPlotArea': upstreamFact(
+    'unimplemented',
+    [`${ODF}/chart.ts`, `${REND}/chart.ts`],
+    'conformance-vector',
+    [CONF_ODF_PDF_DEEP, `${CONF}/charts.json`, T_CONFORMANCE],
+    'odf/chart.ts has no 3D plot-area handling; 3D chart plot areas are not modelled.',
+  ),
+  'odf.geom3d.chartRegressionAndErrorBars': upstreamFact(
+    'partial',
+    [`${ODF}/chart.ts`, `${REND}/chart.ts`],
+    'conformance-vector',
+    [`${CONF}/charts.json`, T_CONFORMANCE],
+    'Error bars are drawn by renderer chart.ts (odv-chart-error-bar). Regression or trendline curves are not rendered.',
+  ),
+  'odf.geom3d.ooxmlPresetInterchangeLoss': upstreamFact(
+    'partial',
+    [ODP_FILE],
+    'unit-test',
+    [T_ODF_SHAPES, CONF_ODF_PDF_DEEP],
+    'presetShapePath maps a small set of OOXML-equivalent presets (ellipse, rectangle, rounded rectangle, arrow). Other presets fall back to the rectangle, and the interchange loss for 3D and extrusion properties is not recorded.',
+  ),
+  'odf.geom3d.viewerChecklist': upstreamFact(
+    'partial',
+    [ODP_FILE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'Clean-room checklist. Satisfied for 2D custom-shape painting; equations, 3D, and text areas are open items listed above.',
+  ),
+
+  // --- odf-indexes-toc-bib.json (Wave 5) ---
+  'odf.index.indexBodyPrecedence': upstreamFact(
+    'implemented',
+    [ODT_FILE],
+    'conformance-vector',
+    [CONF_ODF_PDF_DEEP, T_CONFORMANCE, T_ODF_INDEX],
+    'Index containers are flattened as block containers and text:index-body is displayed; every text:*-source is silenced (SILENT_BLOCKS). Vectors odf-index-body-rendered and odf-index-empty-no-regenerate pass.',
+  ),
+  'odf.index.tocSourceOutlineLevels': upstreamFact(
+    'partial',
+    [ODT_FILE],
+    'unit-test',
+    [T_ODF_INDEX],
+    'Source outline-level and use-outline-level attributes are not read because entries are never regenerated.',
+  ),
+  'odf.index.entryTemplateTokens': upstreamFact(
+    'partial',
+    [ODT_FILE],
+    'unit-test',
+    [T_ODF_INDEX],
+    'text:index-entry-* template tokens are regeneration metadata; the viewer shows the cached index-body paragraphs instead.',
+  ),
+  'odf.index.indexTitleAndProtection': upstreamFact(
+    'partial',
+    [ODT_FILE],
+    'unit-test',
+    [T_ODF_INDEX],
+    'text:index-title is displayed as a block container. The protected attribute is not read.',
+  ),
+  'odf.index.alphabeticalIndexMarks': upstreamFact(
+    'partial',
+    [ODT_FILE],
+    'unit-test',
+    [T_ODF_INDEX],
+    'text:alphabetical-index-mark inline elements are empty and fall through without output. They are not regeneration inputs in the static viewer.',
+  ),
+  'odf.index.tocAndUserIndexMarks': upstreamFact(
+    'partial',
+    [ODT_FILE],
+    'unit-test',
+    [T_ODF_INDEX],
+    'Table-of-content and user-index mark elements are empty inline marks with no output; entries are not regenerated.',
+  ),
+  'odf.index.illustrationTableObjectIndexes': upstreamFact(
+    'partial',
+    [ODT_FILE],
+    'unit-test',
+    [T_ODF_INDEX],
+    'Illustration, table, object and user indexes are displayed from their cached index-body. They are not regenerated.',
+  ),
+  'odf.index.bibliographyMarkAndTypes': upstreamFact(
+    'partial',
+    [ODT_FILE],
+    'unit-test',
+    [T_ODF_INDEX],
+    'text:bibliography container is displayed from its cached body. text:bibliography-mark entries and bibliography types are not used to regenerate citations.',
+  ),
+  'odf.index.bibliographyConfiguration': upstreamFact(
+    'unimplemented',
+    [ODT_FILE],
+    'unit-test',
+    [T_ODF_INDEX],
+    'text:bibliography-configuration (sort keys, numbering, template) is not read; no bibliography regeneration exists.',
+  ),
+  'odf.index.trackedFormatChangeRecord': upstreamFact(
+    'partial',
+    [ODT_FILE],
+    'conformance-vector',
+    [`${CONF}/revisions-comments.json`, T_CONFORMANCE],
+    'Tracked-change records are parsed with change-start, change-end and tracked-changes (revisions-comments vectors). Format-change records have no dedicated vector.',
+  ),
+  'odf.index.spreadsheetTrackedTableChanges': upstreamFact(
+    'unimplemented',
+    [ODT_FILE],
+    'conformance-vector',
+    [CONF_ODF_PDF_DEEP, T_CONFORMANCE],
+    'Tracked table-change records are not rendered in text documents. The spreadsheet tracked-change domain is excluded from ODV scope.',
+  ),
+  'odf.index.viewerChecklist': upstreamFact(
+    'partial',
+    [ODT_FILE],
+    'conformance-vector',
+    [CONF_ODF_PDF_DEEP, T_CONFORMANCE],
+    'Clean-room checklist. Satisfied for displaying cached index-body content; regeneration and tracked table changes are open items listed above.',
+  ),
+
+  // --- pdf-acroform-calc-js.json (Wave 5) ---
+  'pdf.acrojs.calculationOrderArray': upstreamFact(
+    'unimplemented',
+    [PDF_INTERACTIVE, PDF_FORM_SAVE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'The /AcroForm /CO calculation order is not read. No calculation runs.',
+  ),
+  'pdf.acrojs.additionalActionsLifecycle': upstreamFact(
+    'unimplemented',
+    [PDF_INTERACTIVE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'Field /AA actions (K, V, C, F) are not dispatched; the viewer does not execute JavaScript.',
+  ),
+  'pdf.acrojs.eventObjectSemantics': upstreamFact(
+    'unimplemented',
+    [PDF_INTERACTIVE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'No event object (event.value, event.rc) exists because no script engine exists.',
+  ),
+  'pdf.acrojs.afSimpleCalculateOps': upstreamFact(
+    'unimplemented',
+    [PDF_INTERACTIVE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'AFSimple_Calculate SUM, AVG, MIN and MAX are not implemented. Upstream gaps af-simple-sum, af-simple-avg-floor and af-simple-min-negative.',
+  ),
+  'pdf.acrojs.afNumberAndPercentFormat': upstreamFact(
+    'unimplemented',
+    [PDF_INTERACTIVE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'AFNumber_Format and AFPercent_Format are not applied; /V is displayed as stored.',
+  ),
+  'pdf.acrojs.afDateAndSpecialFormat': upstreamFact(
+    'unimplemented',
+    [PDF_INTERACTIVE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'AFDate_FormatEx and AFSpecial_Format are not applied.',
+  ),
+  'pdf.acrojs.afRangeCheckValidation': upstreamFact(
+    'unimplemented',
+    [PDF_INTERACTIVE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'AFRange_Validate is not executed. Viewer input is read-only.',
+  ),
+  'pdf.acrojs.documentLevelJsNameTree': upstreamFact(
+    'unimplemented',
+    [PDF_INTERACTIVE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'The /Names /JavaScript tree is not read. No helper functions are loaded.',
+  ),
+  'pdf.acrojs.needAppearancesVsDynamicRegen': upstreamFact(
+    'partial',
+    [PDF_FORM_SAVE],
+    'unit-test',
+    [T_PDF_FORM_SAVE],
+    'formSave.ts sets /NeedAppearances and regenerates /AP /N when a form is saved. Display after a calculation is not regenerated because no calculation runs.',
+  ),
+  'pdf.acrojs.xfaStaticVsDynamic': upstreamFact(
+    'unimplemented',
+    [PDF_INTERACTIVE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'No /AcroForm /XFA detection. Upstream gap xfa-dynamic-stub.',
+  ),
+  'pdf.acrojs.xfaDeprecationInPdf20': upstreamFact(
+    'unimplemented',
+    [PDF_INTERACTIVE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'Dynamic XFA is not identified, so no fallback notice is shown for dynamic XFA cover pages.',
+  ),
+  'pdf.acrojs.jsSandboxAndNetworkRestrictions': {
+    ownerFiles: [PDF_INTERACTIVE],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_PDF_CORE],
+    implementationStatus: 'implemented',
+    notes:
+      'Safe by non-execution: ODV parses PDF JavaScript objects but has no script engine, so no embedded script runs and no network access is made from a document.',
+  },
+  'pdf.acrojs.fieldHierarchyAndDotNames': upstreamFact(
+    'partial',
+    [PDF_INTERACTIVE],
+    'unit-test',
+    [T_PDF_FORM_SAVE, T_PDF_CORE],
+    'interactive.ts walks the /AcroForm /Fields hierarchy and inherits /Q from /Parent. Group-level script targeting does not apply without scripts.',
+  ),
+  'pdf.acrojs.viewerChecklist': upstreamFact(
+    'partial',
+    [PDF_INTERACTIVE, PDF_FORM_SAVE],
+    'conformance-vector',
+    WAVE16_ODF_VERIFIERS,
+    'Clean-room checklist. Appearance preservation and sandbox safety are covered; calculation, formatting, and XFA detection are open items listed above.',
+  ),
+
+  // --- pdf-pades-crypto-3d-richmedia.json (Wave 5) ---
+  'pdf.pades3d.byteRangeFullRevisionCoverage': upstreamFact(
+    'partial',
+    [`${CORE}/formats/pdf/specHelpers.ts`, PDF_INTERACTIVE],
+    'conformance-vector',
+    WAVE16_PDF_VERIFIERS,
+    'isValidByteRange rejects non-zero starts and gaps, and requires the second range to end within the file (vectors pades-byterange-full-revision and pades-byterange-nonzero-start pass). Uncovered trailing data in an earlier revision is not checked.',
+  ),
+  'pdf.pades3d.incrementalShadowAttackVectors': upstreamFact(
+    'partial',
+    [PDF_SIGNATURES, PDF_XREF],
+    'unit-test',
+    [T_PDF_CMS, T_PDF_CORE],
+    'The digest over ByteRange is verified and the document is displayed as parsed. No comparison of post-signature incremental updates against the signed revision exists (signatures.ts and interactive.ts have none), so a forged update can display without a warning.',
+  ),
+  'pdf.pades3d.docMdpPermissionLevels': upstreamFact(
+    'implemented',
+    [`${CORE}/formats/pdf/specHelpers.ts`, PDF_INTERACTIVE],
+    'unit-test',
+    [T_PDF_CMS, T_PDF_CORE],
+    'docMdpAllows encodes P=1 (no changes), P=2 (fill form, sign) and P=3 (plus annotate). interactive.ts reads the /DocMDP P value from the certification signature.',
+  ),
+  'pdf.pades3d.fieldMdpLockActions': upstreamFact(
+    'unimplemented',
+    [PDF_SIGNATURES, PDF_INTERACTIVE],
+    'conformance-vector',
+    WAVE16_PDF_VERIFIERS,
+    'FieldMDP transform parameters and field /Lock dictionaries are not read. Upstream gap fieldmdp-include-miss.',
+  ),
+  'pdf.pades3d.dssAndVriSha1Key': upstreamFact(
+    'unimplemented',
+    [PDF_SIGNATURES],
+    'unit-test',
+    [T_PDF_CMS],
+    'The catalog /DSS dictionary and its /VRI SHA-1 keyed entries are not read; no revocation evidence is validated.',
+  ),
+  'pdf.pades3d.docTimeStampSubFilter': upstreamFact(
+    'unimplemented',
+    [PDF_SIGNATURES],
+    'unit-test',
+    [T_PDF_CMS],
+    'DocTimeStamp signatures (/SubFilter ETSI.RFC3161) are not distinguished from approval signatures.',
+  ),
+  'pdf.pades3d.cadesDetachedSubFilter': upstreamFact(
+    'partial',
+    [PDF_SIGNATURES, CMS_RS],
+    'unit-test',
+    [T_CMS_WASM, T_PDF_CMS],
+    'CMS SignedData verification over ByteRange (wasm-crypto cms.rs) runs for detached signatures. The ESSCertIDv2 certificate binding is not checked.',
+  ),
+  'pdf.pades3d.signatureAppearanceLayers': upstreamFact(
+    'unimplemented',
+    [PDF_INTERACTIVE],
+    'unit-test',
+    [T_PDF_CMS],
+    'No n0 to n4 layer selection for signature widgets. The /AP stream is read but no trusted-UI rule decides which layer to show.',
+  ),
+  'pdf.pades3d.threeDAnnotationAndStreams': upstreamFact(
+    'unimplemented',
+    [PDF_INTERACTIVE],
+    'conformance-vector',
+    WAVE16_PDF_VERIFIERS,
+    'No /Subtype /3D annotation or U3D/PRC stream handling. The 2D /AP poster is not selected specifically.',
+  ),
+  'pdf.pades3d.threeDViewsAndProjection': upstreamFact(
+    'unimplemented',
+    [PDF_INTERACTIVE],
+    'conformance-vector',
+    WAVE16_PDF_VERIFIERS,
+    'No /3DV, /3DViews, /C2W or projection handling.',
+  ),
+  'pdf.pades3d.threeDActivationLifecycle': upstreamFact(
+    'unimplemented',
+    [PDF_INTERACTIVE],
+    'conformance-vector',
+    WAVE16_PDF_VERIFIERS,
+    'No /3DA activation dictionary handling.',
+  ),
+  'pdf.pades3d.richMediaPdf20Annotation': upstreamFact(
+    'unimplemented',
+    [PDF_INTERACTIVE],
+    'conformance-vector',
+    WAVE16_PDF_VERIFIERS,
+    'No /Subtype /RichMedia annotation handling. Embedded assets are not exposed.',
+  ),
+  'pdf.pades3d.legacyScreenAndRenditions': upstreamFact(
+    'unimplemented',
+    [PDF_INTERACTIVE],
+    'conformance-vector',
+    WAVE16_PDF_VERIFIERS,
+    'No /Subtype /Screen annotation or /Rendition /MR handling.',
+  ),
+  'pdf.pades3d.viewerChecklist': upstreamFact(
+    'partial',
+    [PDF_SIGNATURES, PDF_INTERACTIVE],
+    'conformance-vector',
+    WAVE16_PDF_VERIFIERS,
+    'Clean-room checklist. Byte-range framing, DocMDP levels and CMS digest verification are implemented; incremental-update comparison, FieldMDP, 3D, and RichMedia are open items listed above.',
+  ),
+};
+
 /** Explicit rows for every fact added in upstream b5fccff (59 facts across 4 sets). */
 const UPSTREAM_B5FCCFF_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
   // --- dml-preset-guides-effects.json (Wave 2) ---
@@ -417,28 +866,28 @@ const UPSTREAM_B5FCCFF_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     DML_PRESET_OWNERS,
     'conformance-vector',
     DML_GUIDE_VERIFIERS,
-    'evalDmlGuide (dmlGuides.ts) evaluates */, +-, +/, ?:, pin, abs, min, max and val. guide-muldiv, guide-addsub, guide-adddiv, guide-ifelse-pos, guide-pin-clamp-high and guide-abs-neg pass. No renderer calls evalDmlGuide yet, so preset geometry still applies only literal val overrides.',
+    'evalDmlGuide (dmlGuides.ts) evaluates */, +-, +/, ?:, pin, abs, min, max and val. guide-muldiv, guide-addsub, guide-adddiv, guide-ifelse-pos, guide-pin-clamp-high and guide-abs-neg pass. evalDmlGuide now runs for a:custGeom/a:gdLst formulas (pptx/shapes.ts buildCustGeomGuideEnv), but preset geometry still applies only literal val overrides.',
   ),
   'dml.guide.trigAndVectorOperators': upstreamFact(
     'unimplemented',
     DML_PRESET_OWNERS,
     'conformance-vector',
     DML_GUIDE_VERIFIERS,
-    'evalDmlGuide has sin, cos, at2, cat2, sat2, mod and sqrt branches but no tan branch. No vector or test covers those branches and no renderer calls them.',
+    'evalDmlGuide has sin, cos, at2, cat2, sat2, mod and sqrt branches but no tan branch. No vector or test covers those branches. The live a:custGeom/a:gdLst path (pptx/shapes.ts buildCustGeomGuideEnv) reaches them only when a formula uses them.',
   ),
   'dml.guide.builtInBoxVars': upstreamFact(
     'partial',
     DML_PRESET_OWNERS,
     'conformance-vector',
     DML_GUIDE_VERIFIERS,
-    'dmlBuiltinGuides (dmlGuides.ts) resolves l, t, r, b, w, h, hc, vc, wd2, hd2, ss and ls; builtin-ss passes. The fractional shorthands wd3 to wd32, hd3 to hd10 and ssd2 to ssd32 are not resolved, and no renderer calls dmlBuiltinGuides.',
+    'dmlBuiltinGuides (dmlGuides.ts) resolves l, t, r, b, w, h, hc, vc, wd2, hd2, ss and ls; builtin-ss passes. dmlBuiltinGuides feeds the live a:custGeom/a:gdLst path (pptx/shapes.ts buildCustGeomGuideEnv). The fractional shorthands wd3 to wd32, hd3 to hd10 and ssd2 to ssd32 are not resolved, and preset geometry does not call it.',
   ),
   'dml.guide.builtInAngleVars': upstreamFact(
-    'partial',
+    'implemented',
     DML_PRESET_OWNERS,
     'conformance-vector',
     DML_GUIDE_VERIFIERS,
-    'dmlBuiltinGuides resolves cd2, cd4, cd8, 3cd4, 3cd8, 5cd8 and 7cd8 at 60000 units per degree; builtin-cd4 passes. No renderer calls dmlBuiltinGuides.',
+    'dmlBuiltinGuides resolves cd2, cd4, cd8, 3cd4, 3cd8, 5cd8 and 7cd8 at 60000 units per degree and feeds the live a:custGeom/a:gdLst path via pptx/shapes.ts buildCustGeomGuideEnv; builtin-cd4 passes.',
   ),
   'dml.guide.avLstOverrideAndPinning': upstreamFact(
     'partial',
@@ -490,11 +939,11 @@ const UPSTREAM_B5FCCFF_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     'a:reflection is not parsed; no reflected copy is rendered.',
   ),
   'dml.effect.blipAlphaAndLum': upstreamFact(
-    'unimplemented',
+    'partial',
     [`${DOCX}/drawing.ts`, ...DML_PRESET_OWNERS],
     'conformance-vector',
     DML_GUIDE_VERIFIERS,
-    'clampAlphaModFixAmt (dmlGuides.ts) clamps a:alphaModFix/@amt to 0..100000 (alpha-mod-fix-clamp passes). No blip parser reads a:alphaModFix, a:lum or a:grayscl and no renderer applies them.',
+    'clampAlphaModFixAmt (dmlGuides.ts) clamps a:alphaModFix/@amt to 0..100000 (alpha-mod-fix-clamp passes) and feeds live blip readers via blipAlphaModFixOpacity (docx/drawing.ts and pptx/shapes.ts). a:lum and a:grayscl remain unimplemented.',
   ),
   'dml.effect.blipDuotoneBiLevelClrChange': upstreamFact(
     'unimplemented',
@@ -515,7 +964,7 @@ const UPSTREAM_B5FCCFF_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     DML_PRESET_OWNERS,
     'conformance-vector',
     DML_GUIDE_VERIFIERS,
-    'Checklist roll-up: arcTo and effectLst are partial. Guide evaluation and the built-in table exist as tested helpers in dmlGuides.ts but no renderer calls them. a:rect text rects, path fill modes, blip effects and effectDag are unimplemented (Waves 9-10).',
+    'Checklist roll-up: arcTo and effectLst are partial. Guide evaluation and the built-in table run for a:custGeom/a:gdLst only (pptx/shapes.ts buildCustGeomGuideEnv); preset geometry does not call them. a:rect text rects, path fill modes, blip effects and effectDag are unimplemented (Waves 9-10).',
   ),
   // --- dml-smartart-diagrams.json (Wave 2; SmartArt layout is Wave 9B) ---
   'dgm.packaging.fourPartsAndRelIds': upstreamFact(
@@ -726,6 +1175,7 @@ const UPSTREAM_B5FCCFF_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
 
 export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
   ...UPSTREAM_B5FCCFF_FACT_OVERRIDES,
+  ...UPSTREAM_33B4E00_FACT_OVERRIDES,
   // --- Campaign 2 (office-format-facts c7270fd): explicit overrides for facts with new Lean vectors ---
   'odf.page.headerFooterDynamicSpacing': {
     ownerFiles: [`${ODF}/styles.ts`],

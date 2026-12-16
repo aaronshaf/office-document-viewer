@@ -152,7 +152,10 @@
       "exportedFormData": "已将表单数据导出为 JSON",
       "importInvalid": "该文件不是有效的注释导出文件",
       "importTooLarge": "该注释文件过大，无法导入",
-      "structureView": "结构视图"
+      "structureView": "结构视图",
+      "slidesView": "幻灯片视图",
+      "splitViewOn": "已开启分屏视图：结构显示在文档旁边",
+      "splitViewOff": "已关闭分屏视图"
     },
     "copy": {
       "failed": "复制失败",
@@ -261,7 +264,9 @@
       "importAnnotations": "导入注释（JSON）…",
       "exportFormData": "导出表单数据（JSON）",
       "structure": "结构",
-      "slides": "幻灯片"
+      "slides": "幻灯片",
+      "splitView": "分屏视图（结构显示在文档旁）",
+      "readAloud": "朗读"
     },
     "reactions": {
       "pill": "反应 {{emoji}} ({{n}}) 位于“{{quote}}” — {{action}}",
@@ -319,7 +324,9 @@
       "nextPage": "下一页",
       "inspectorPanel": "文档检查器",
       "structure": "结构",
-      "slides": "幻灯片"
+      "slides": "幻灯片",
+      "splitView": "分屏视图",
+      "splitViewTitle": "在文档旁边显示结构"
     },
     "display": {
       "triggerTitle": "显示、主题、高对比度和阅读障碍设置",
@@ -408,7 +415,7 @@
       "previousNextSlide": "上一张 / 下一张",
       "zoomInOut": "放大 / 缩小",
       "resetZoom": "将缩放重置为 100%",
-      "trackedChanges": "修订和评论",
+      "trackedChanges": "修订和评论（页面视图）",
       "closePanel": "关闭面板或对话框",
       "or": "或",
       "readerNavigation": "阅读器导航",
@@ -417,8 +424,9 @@
       "readerNavFootnote": "下一个 / 上一个脚注",
       "readerNavFigure": "下一个 / 上一个图",
       "readerNavMath": "下一个 / 上一个公式",
-      "readerNavHint": "仅限阅读器视图。按住 Shift 可向后跳转。",
-      "mKeyNote": "在阅读模式下，M 键跳转到下一个公式；在页面模式下，M 键切换修订标记。"
+      "readerNavHint": "仅限阅读器视图。按住 Shift 可向后跳转。按 1、2、3 可在页面（或幻灯片）、阅读器和结构之间切换。",
+      "mKeyNote": "在阅读器视图中，M / Shift+M 跳转到下一个 / 上一个公式；在页面视图中，M 切换修订标记。“视图”菜单可在任意视图中切换修订标记。",
+      "readAloud": "朗读（播放 / 暂停）"
     },
     "common": {
       "cancel": "取消",
@@ -494,6 +502,10 @@
       "category": "类别",
       "pageList": "页面",
       "hiddenSlide": "已隐藏"
+    },
+    "splitPane": {
+      "label": "文档结构窗格",
+      "resize": "调整结构窗格大小"
     }
   },
   "inspector": {
@@ -775,6 +787,38 @@
     "filterFootnotes": "脚注",
     "filterMath": "公式",
     "filterLinks": "链接",
-    "filterForms": "表单"
+    "filterForms": "表单",
+    "splitView": "分屏视图",
+    "splitViewHint": "在实时文档旁边显示结构",
+    "splitViewUnavailable": "分屏视图需要至少 960 px 宽的窗口",
+    "showInDocument": "在文档中显示",
+    "openSlides": "在幻灯片中打开",
+    "exportAudit": "导出审核报告",
+    "auditGroup": "无障碍审核报告导出",
+    "auditJsonLabel": "以 JSON 格式下载无障碍审核报告",
+    "auditMarkdownLabel": "以 Markdown 格式下载无障碍审核报告",
+    "auditCopyLabel": "以 Markdown 格式复制无障碍审核报告",
+    "auditCopy": "复制",
+    "auditDownloadedJson": "审核报告已下载（JSON）。",
+    "auditDownloadedMarkdown": "审核报告已下载（Markdown）。",
+    "auditCopied": "审核报告（Markdown）已复制到剪贴板。",
+    "auditFailed": "无法导出审核报告。",
+    "readAloud": {
+      "group": "朗读",
+      "play": "播放",
+      "pause": "暂停",
+      "resume": "继续",
+      "stop": "停止",
+      "prevHeading": "上一个标题",
+      "nextHeading": "下一个标题",
+      "rate": "朗读速度",
+      "unsupported": "此浏览器不支持朗读。",
+      "ended": "朗读完毕。",
+      "empty": "此文档中没有可朗读的内容。",
+      "error": "由于语音错误，朗读已停止。",
+      "nowReading": "正在朗读：{{text}}",
+      "tableSummary": "{{rows}} 行，{{cols}} 列",
+      "figureNoAlt": "无描述的图片"
+    }
   }
 }

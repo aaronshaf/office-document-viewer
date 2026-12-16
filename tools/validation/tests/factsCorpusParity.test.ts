@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -61,11 +61,25 @@ function blocksText(blocks: readonly BlockNode[] | undefined): string {
 }
 
 function pairedStems(): string[] {
+  const docxStems = new Set(
+    readdirSync(DOCX_DIR)
+      .filter((f) => !f.startsWith('alloy-') && f.endsWith('.docx'))
+      .map((f) => f.slice(0, -5)),
+  );
   const odtStems = readdirSync(ODT_DIR)
     .filter((f) => !f.startsWith('alloy-') && f.endsWith('.odt'))
     .map((f) => f.slice(0, -4))
+    .filter((stem) => docxStems.has(stem))
     .sort();
   return odtStems;
+}
+
+function unpairedOdtStems(): string[] {
+  return readdirSync(ODT_DIR)
+    .filter((f) => !f.startsWith('alloy-') && f.endsWith('.odt'))
+    .map((f) => f.slice(0, -4))
+    .filter((stem) => !existsSync(join(DOCX_DIR, `${stem}.docx`)))
+    .sort();
 }
 
 function alloyFixtures(): string[] {
@@ -401,10 +415,39 @@ describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t28)', () => {
   });
 });
 
+describe('office-format-facts: ODF-only fixtures parse and render cleanly', () => {
+  for (const stem of unpairedOdtStems()) {
+    it(`odt/${stem}.odt parses verified with 0 IR violations and renders cleanly`, () => {
+      const odt = loadFlow(join(ODT_DIR, `${stem}.odt`));
+      expect(collectIRViolations(odt)).toEqual([]);
+      expect(computeDocumentIntegrity(odt).grade).toBe('verified');
+      const sheet = renderDocumentToHtml(odt, { mode: 'page-sheet' });
+      expect(sheet.html.length).toBeGreaterThan(0);
+    });
+  }
+
+  const unpairedOdp = readdirSync(ODP_DIR)
+    .filter((f) => f.endsWith('.odp'))
+    .map((f) => f.slice(0, -4))
+    .filter((stem) => !existsSync(join(PPTX_DIR, `${stem}.pptx`)))
+    .sort();
+  for (const stem of unpairedOdp) {
+    it(`odp/${stem}.odp parses verified with 0 IR violations and renders cleanly`, () => {
+      const odp = parseDocument(new Uint8Array(readFileSync(join(ODP_DIR, `${stem}.odp`)))) as PresentationIR;
+      expect(odp.kind).toBe('presentation');
+      expect(collectIRViolations(odp)).toEqual([]);
+      expect(computeDocumentIntegrity(odp).grade).toBe('verified');
+      const rendered = renderDocumentToHtml(odp, { mode: 'page-sheet' });
+      expect(rendered.html.length).toBeGreaterThan(0);
+    });
+  }
+});
+
 describe('office-format-facts: paired PPTX <-> ODP presentations (p01–p08)', () => {
   const presStems = readdirSync(ODP_DIR)
     .filter((f) => f.endsWith('.odp'))
     .map((f) => f.slice(0, -4))
+    .filter((stem) => existsSync(join(PPTX_DIR, `${stem}.pptx`)))
     .sort();
 
   it('has at least 8 paired PPTX/ODP fixtures', () => {

@@ -430,7 +430,8 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
         bgPosRaw !== undefined && repeatMode !== 'stretch' && repeatMode !== undefined && slide.backgroundImageSizePt !== undefined
           ? resolveTileOrigin(bgPosRaw, doc.slideWidthPt, doc.slideHeightPt, slide.backgroundImageSizePt)
           : bgPosRaw;
-      const slideCanvas = `<section class="odv-slide" id="odv-slide-${slide.index + 1}" data-slide-index="${slide.index}"${styleAttr({
+      const slideNum = slide.index + 1;
+      const slideCanvas = `<section class="odv-slide" id="odv-slide-${slideNum}" data-slide-index="${slide.index}" data-odv-slide-idx="${slideNum}" data-odv-node-id="slide-${slideNum}"${styleAttr({
         width: pt(doc.slideWidthPt),
         height: pt(doc.slideHeightPt),
         'aspect-ratio': `${doc.slideWidthPt} / ${doc.slideHeightPt}`,

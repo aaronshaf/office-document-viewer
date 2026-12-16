@@ -1,0 +1,363 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-indexes-toc-bib",
+  "facts": [
+    {
+      "id": "odf.index.indexBodyPrecedence",
+      "kind": "behavior",
+      "subject": [
+        "text:index-body",
+        "text:table-of-content",
+        "text:illustration-index",
+        "text:table-index",
+        "text:object-index",
+        "text:user-index",
+        "text:alphabetical-index",
+        "text:bibliography"
+      ],
+      "value": {
+        "containers": [
+          "text:table-of-content",
+          "text:illustration-index",
+          "text:table-index",
+          "text:object-index",
+          "text:user-index",
+          "text:alphabetical-index",
+          "text:bibliography"
+        ],
+        "two_part_split": "every generated index container pairs a regeneration template child (text:*-source) with a materialized text:index-body subtree storing cached display paragraphs",
+        "viewer_rule": "static viewers must display text:index-body directly rather than regenerating entries from headings or document marks"
+      },
+      "viewer_relevance": "render the cached text:index-body paragraphs directly and treat text:*-source as regeneration metadata",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §8.2–§8.9"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.index.tocSourceOutlineLevels",
+      "kind": "attributes",
+      "subject": [
+        "text:table-of-content-source",
+        "@text:outline-level",
+        "@text:use-outline-level",
+        "@text:use-index-marks",
+        "@text:use-index-source-styles",
+        "@text:index-scope",
+        "@text:relative-tab-stop-position"
+      ],
+      "value": {
+        "text:outline-level": "positive integer 1..10 capping harvested heading depth",
+        "text:use-outline-level": "boolean (default true) enabling collection from outline headings",
+        "text:use-index-marks": "boolean toggling inclusion of text:toc-mark* entries",
+        "text:use-index-source-styles": "boolean toggling style-mapped paragraphs from text:index-source-styles",
+        "text:index-scope": "document (whole body) versus chapter (enclosing level-1 chapter)",
+        "text:relative-tab-stop-position": "boolean selecting whether entry tab stops measure from paragraph left indent (true) or column left margin (false)"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §8.3.2 text:table-of-content-source"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.index.entryTemplateTokens",
+      "kind": "content-model",
+      "subject": [
+        "text:table-of-content-entry-template",
+        "text:index-entry-chapter",
+        "text:index-entry-text",
+        "text:index-entry-tab-stop",
+        "text:index-entry-page-number",
+        "text:index-entry-span",
+        "text:index-entry-link-start",
+        "text:index-entry-link-end"
+      ],
+      "value": {
+        "template_attrs": "text:table-of-content-entry-template carries @text:outline-level (1..10) and @text:style-name selecting the row paragraph style",
+        "content_tokens": [
+          "text:index-entry-chapter",
+          "text:index-entry-text",
+          "text:index-entry-span",
+          "text:index-entry-page-number"
+        ],
+        "tab_stop_token": "text:index-entry-tab-stop configures @style:type (left or right), @style:leader-char, and @style:position",
+        "link_brackets": "text:index-entry-link-start and text:index-entry-link-end wrap the token slice materialized as a clickable text:a hyperlink"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §8.3.3, §8.12"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.index.indexTitleAndProtection",
+      "kind": "content-model",
+      "subject": [
+        "text:index-title",
+        "text:index-body",
+        "@text:protected"
+      ],
+      "value": {
+        "index_title": "optional text:index-title block inside text:index-body holding formatted heading paragraphs ahead of generated entries",
+        "protected_flag": "@text:protected boolean on index containers and text:index-title locks content against accidental user edits in editors while keeping text selectable and printable"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §8.2.3 text:index-title, §19.855 text:protected"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.index.alphabeticalIndexMarks",
+      "kind": "content-model",
+      "subject": [
+        "text:alphabetical-index-mark",
+        "text:alphabetical-index-mark-start",
+        "text:alphabetical-index-mark-end",
+        "text:alphabetical-index-source"
+      ],
+      "value": {
+        "point_and_range": "standalone text:alphabetical-index-mark (@text:string-value) versus span markers text:alphabetical-index-mark-start and text:alphabetical-index-mark-end paired by @text:id",
+        "entry_keys": "@text:key1 and @text:key2 group hierarchy headings; @text:string-value-phonetic sets phonetic sort reading; @text:main-entry boolean highlights primary pages",
+        "collation_options": {
+          "element": "text:alphabetical-index-source",
+          "attrs": [
+            "@text:ignore-case",
+            "@text:combine-entries",
+            "@text:combine-entries-with-dash",
+            "@text:combine-entries-with-pp",
+            "@text:alphabetical-separators"
+          ]
+        }
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §8.1.7–§8.1.9, §8.8"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.index.tocAndUserIndexMarks",
+      "kind": "content-model",
+      "subject": [
+        "text:toc-mark",
+        "text:toc-mark-start",
+        "text:toc-mark-end",
+        "text:user-index-mark",
+        "text:user-index-mark-start",
+        "text:user-index-mark-end",
+        "text:index-source-styles"
+      ],
+      "value": {
+        "toc_marks": "empty text:toc-mark (@text:string-value, @text:outline-level) or paired text:toc-mark-start and text:toc-mark-end (@text:id, @text:outline-level) inject ad-hoc TOC entries",
+        "user_marks": "text:user-index-mark and text:user-index-mark-start/-end route entries into a named custom index via @text:index-name at @text:outline-level",
+        "source_styles": "text:index-source-styles (@text:outline-level) contains text:index-source-style (@text:style-name) entries mapping custom paragraph styles to TOC or user-index depths"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §8.1.1–§8.1.6, §8.11"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.index.illustrationTableObjectIndexes",
+      "kind": "content-model",
+      "subject": [
+        "text:illustration-index",
+        "text:table-index",
+        "text:object-index",
+        "@text:caption-sequence-name",
+        "@text:caption-sequence-format"
+      ],
+      "value": {
+        "caption_indexes": "text:illustration-index-source and text:table-index-source match numbered captions via @text:caption-sequence-name and extract entry labels via @text:caption-sequence-format",
+        "caption_formats": [
+          "text",
+          "category-and-value",
+          "caption"
+        ],
+        "object_index_flags": [
+          "@text:use-chart-objects",
+          "@text:use-draw-objects",
+          "@text:use-math-objects",
+          "@text:use-spreadsheet-objects",
+          "@text:use-other-objects"
+        ],
+        "object_index": "text:object-index-source selects embedded frames and objects using boolean category flags"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §8.4–§8.6"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.index.bibliographyMarkAndTypes",
+      "kind": "value-space",
+      "subject": [
+        "text:bibliography-mark",
+        "@text:bibliography-type",
+        "@text:identifier"
+      ],
+      "value": {
+        "inline_citation": "text:bibliography-mark stores the rendered inline citation text as element character data while carrying structured metadata attributes",
+        "metadata_attrs": [
+          "@text:identifier",
+          "@text:author",
+          "@text:title",
+          "@text:year",
+          "@text:isbn",
+          "@text:url"
+        ],
+        "entry_type_count": 22,
+        "books_and_chapters": [
+          "book",
+          "booklet",
+          "inbook",
+          "incollection",
+          "manual"
+        ],
+        "journals_and_proceedings": [
+          "article",
+          "journal",
+          "conference",
+          "inproceedings",
+          "proceedings"
+        ],
+        "theses_and_reports": [
+          "mastersthesis",
+          "phdthesis",
+          "techreport",
+          "unpublished"
+        ],
+        "digital_and_misc": [
+          "www",
+          "email",
+          "misc"
+        ],
+        "custom_slots": [
+          "custom1",
+          "custom2",
+          "custom3",
+          "custom4",
+          "custom5"
+        ]
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §8.1.10 text:bibliography-mark, §19.767 text:bibliography-type"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.index.bibliographyConfiguration",
+      "kind": "content-model",
+      "subject": [
+        "text:bibliography-configuration",
+        "text:sort-key"
+      ],
+      "value": {
+        "placement": "text:bibliography-configuration lives inside office:styles in styles.xml",
+        "formatting_attrs": "@text:prefix and @text:suffix bracket inline citations; @text:numbered-entries toggles numeric markers instead of @text:identifier labels",
+        "sorting_attrs": "@text:sort-by-position orders bibliography rows by document appearance when true; otherwise child text:sort-key (@text:key, @text:sort-ascending) elements sort under @fo:language and @fo:country locale settings"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §16.28 text:bibliography-configuration"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.index.trackedFormatChangeRecord",
+      "kind": "behavior",
+      "subject": [
+        "text:format-change",
+        "text:tracked-changes",
+        "text:changed-region",
+        "text:change-start",
+        "text:change-end"
+      ],
+      "value": {
+        "region_entry": "text:format-change inside text:tracked-changes/text:changed-region logs office:change-info for formatting-only edits where body text remains intact",
+        "body_markers": "text:change-start and text:change-end delimit the reformatted body span via @text:change-id",
+        "ooxml_contrast": "unlike OOXML w:rPrChange, ODF 1.3 omits a full prior style snapshot inside text:format-change"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §5.5.4–§5.5.6 text:format-change"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.index.spreadsheetTrackedTableChanges",
+      "kind": "content-model",
+      "subject": [
+        "table:tracked-changes",
+        "table:cell-content-change",
+        "table:insertion",
+        "table:deletion",
+        "table:movement",
+        "table:previous",
+        "table:dependences",
+        "table:deletions"
+      ],
+      "value": {
+        "container": "table:tracked-changes in ODF Spreadsheets tracks sheet revision history with office:change-info metadata",
+        "change_actions": [
+          "table:cell-content-change with child table:previous holding the overwritten value or formula",
+          "structural table:insertion and table:deletion for rows, columns, or whole tables",
+          "table:movement for relocated cell ranges"
+        ],
+        "dependency_graph": "table:dependences and table:deletions record revision ID links and superseded edits for ordered accept or reject replay"
+      },
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §9.9 table:tracked-changes"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.index.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "render text:index-body paragraphs and optional text:index-title verbatim rather than regenerating indexes from headings",
+        "preserve text:a hyperlink runs inside materialized TOC and index entries",
+        "display inline text:bibliography-mark element text for citations",
+        "treat text:format-change regions and paired change markers as metadata-only in final view",
+        "ignore table:tracked-changes history when displaying current spreadsheet cell values"
+      ],
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §5.5, §8.1–§8.12, §9.9, §16.28"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

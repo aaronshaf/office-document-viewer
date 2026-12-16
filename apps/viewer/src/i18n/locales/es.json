@@ -152,7 +152,10 @@
       "exportedFormData": "Datos del formulario exportados como JSON",
       "importInvalid": "Ese archivo no es una exportación de anotaciones válida",
       "importTooLarge": "Ese archivo de anotaciones es demasiado grande para importarlo",
-      "structureView": "Vista de estructura"
+      "structureView": "Vista de estructura",
+      "slidesView": "Vista de diapositivas",
+      "splitViewOn": "Vista dividida activada: estructura junto al documento",
+      "splitViewOff": "Vista dividida desactivada"
     },
     "copy": {
       "failed": "Error al copiar",
@@ -261,7 +264,9 @@
       "importAnnotations": "Importar anotaciones (JSON)…",
       "exportFormData": "Exportar datos del formulario (JSON)",
       "structure": "Estructura",
-      "slides": "Diapositivas"
+      "slides": "Diapositivas",
+      "splitView": "Vista dividida (estructura junto al documento)",
+      "readAloud": "Leer en voz alta"
     },
     "reactions": {
       "pill": "Reacción {{emoji}} ({{n}}) sobre “{{quote}}” — {{action}}",
@@ -319,7 +324,9 @@
       "nextPage": "Página siguiente",
       "inspectorPanel": "Inspector del documento",
       "structure": "Estructura",
-      "slides": "Diapositivas"
+      "slides": "Diapositivas",
+      "splitView": "Vista dividida",
+      "splitViewTitle": "Mostrar la estructura junto al documento"
     },
     "display": {
       "triggerTitle": "Pantalla, tema, alto contraste y modo dislexia",
@@ -408,7 +415,7 @@
       "previousNextSlide": "Diapositiva anterior / siguiente",
       "zoomInOut": "Acercar / alejar",
       "resetZoom": "Restablecer zoom a 100 %",
-      "trackedChanges": "Cambios controlados y comentarios",
+      "trackedChanges": "Cambios controlados y comentarios (vista Páginas)",
       "closePanel": "Cerrar panel o diálogo",
       "or": "o",
       "readerNavigation": "Navegación del lector",
@@ -417,8 +424,9 @@
       "readerNavFootnote": "Nota al pie siguiente / anterior",
       "readerNavFigure": "Figura siguiente / anterior",
       "readerNavMath": "Ecuación siguiente / anterior",
-      "readerNavHint": "Solo en la vista Lector. Mantén Mayús para retroceder.",
-      "mKeyNote": "M salta a la siguiente ecuación en el modo Lector y activa o desactiva el marcado de cambios en el modo Páginas."
+      "readerNavHint": "Solo en la vista Lector. Mantén Mayús para retroceder. 1, 2 y 3 cambian entre Páginas (o Diapositivas), Lector y Estructura.",
+      "mKeyNote": "En la vista Lector, M / Mayús+M saltan a la ecuación siguiente / anterior. En la vista Páginas, M activa o desactiva el marcado de cambios. El menú Ver lo alterna en cualquier vista.",
+      "readAloud": "Leer en voz alta (reproducir / pausar)"
     },
     "common": {
       "cancel": "Cancelar",
@@ -494,6 +502,10 @@
       "category": "Categoría",
       "pageList": "Páginas",
       "hiddenSlide": "oculta"
+    },
+    "splitPane": {
+      "label": "Panel de estructura del documento",
+      "resize": "Cambiar el tamaño del panel de estructura"
     }
   },
   "inspector": {
@@ -775,6 +787,38 @@
     "filterFootnotes": "Notas al pie",
     "filterMath": "Matemáticas",
     "filterLinks": "Enlaces",
-    "filterForms": "Formularios"
+    "filterForms": "Formularios",
+    "splitView": "Vista dividida",
+    "splitViewHint": "Mostrar la estructura junto al documento en vivo",
+    "splitViewUnavailable": "La vista dividida necesita una ventana de al menos 960 px de ancho",
+    "showInDocument": "Mostrar en el documento",
+    "openSlides": "Abrir en Diapositivas",
+    "exportAudit": "Exportar auditoría",
+    "auditGroup": "Exportación de la auditoría de accesibilidad",
+    "auditJsonLabel": "Descargar la auditoría de accesibilidad en JSON",
+    "auditMarkdownLabel": "Descargar la auditoría de accesibilidad en Markdown",
+    "auditCopyLabel": "Copiar la auditoría de accesibilidad como Markdown",
+    "auditCopy": "Copiar",
+    "auditDownloadedJson": "Informe de auditoría descargado (JSON).",
+    "auditDownloadedMarkdown": "Informe de auditoría descargado (Markdown).",
+    "auditCopied": "Informe de auditoría (Markdown) copiado al portapapeles.",
+    "auditFailed": "No se pudo exportar el informe de auditoría.",
+    "readAloud": {
+      "group": "Lectura en voz alta",
+      "play": "Reproducir",
+      "pause": "Pausar",
+      "resume": "Reanudar",
+      "stop": "Detener",
+      "prevHeading": "Encabezado anterior",
+      "nextHeading": "Encabezado siguiente",
+      "rate": "Velocidad de lectura",
+      "unsupported": "La lectura en voz alta no está disponible en este navegador.",
+      "ended": "Lectura terminada.",
+      "empty": "No hay nada que leer en voz alta en este documento.",
+      "error": "La lectura en voz alta se detuvo por un error de voz.",
+      "nowReading": "Leyendo: {{text}}",
+      "tableSummary": "{{rows}} filas, {{cols}} columnas",
+      "figureNoAlt": "Figura sin descripción"
+    }
   }
 }

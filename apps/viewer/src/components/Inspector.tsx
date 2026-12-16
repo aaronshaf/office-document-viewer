@@ -13,6 +13,7 @@ import {
 } from '@office-document-viewer/core';
 import { buildFontPlan, exportSelfContainedHtml } from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
+import inspectorStyles from './Inspector.module.css';
 import { formatApaCitation, formatBibTeX } from '../lib/citation';
 import {
   extractDocumentReferences,
@@ -255,6 +256,61 @@ function allowedLabel(value: boolean, t: Translate): string {
 
 type PdfSignature = NonNullable<PdfDocumentIR['signatures']>[number];
 
+interface PdfSignatureLtvInfo {
+  readonly dssPresent: boolean;
+  readonly hasLtvMaterial: boolean;
+  readonly certCount: number;
+  readonly ocspCount: number;
+  readonly crlCount: number;
+  readonly vriCount: number;
+  readonly vriMatched?: boolean;
+  readonly vriTimestamp?: string;
+  readonly hasTimestampToken?: boolean;
+}
+
+type PdfSignatureWithLtv = PdfSignature & { readonly ltv?: PdfSignatureLtvInfo };
+
+function byteRangeBadgeClass(valid: boolean): string {
+  return valid ? inspectorStyles.badgeOk ?? '' : inspectorStyles.badgeBad ?? '';
+}
+
+function cryptoStatusBadgeClass(status: PdfSignature['cryptoStatus']): string {
+  switch (status) {
+    case 'intact':
+      return inspectorStyles.badgeOk ?? '';
+    case 'modified':
+      return inspectorStyles.badgeBad ?? '';
+    case 'unverified':
+    case 'unsupported':
+      return inspectorStyles.badgeWarn ?? '';
+    default:
+      return inspectorStyles.badgeNeutral ?? '';
+  }
+}
+
+function formatLtvSummary(ltv: PdfSignatureLtvInfo): string {
+  const parts: string[] = [];
+  parts.push(ltv.dssPresent ? 'DSS catalog present' : 'No DSS dictionary');
+  if (ltv.hasLtvMaterial) {
+    parts.push('LTV material attached');
+  }
+  parts.push(
+    `${ltv.certCount} cert(s), ${ltv.ocspCount} OCSP, ${ltv.crlCount} CRL, ${ltv.vriCount} VRI`,
+  );
+  if (ltv.vriMatched === true) {
+    parts.push('VRI entry matched');
+  } else if (ltv.vriMatched === false) {
+    parts.push('VRI entry not matched');
+  }
+  if (ltv.hasTimestampToken === true) {
+    parts.push('Document timestamp token');
+  }
+  if (ltv.vriTimestamp !== undefined && ltv.vriTimestamp !== '') {
+    parts.push(`VRI time: ${ltv.vriTimestamp}`);
+  }
+  return parts.join(' · ');
+}
+
 /** Translated label for the local CMS digest check; an unchecked signature (no verdict) is named as such. */
 function cryptoStatusLabel(status: PdfSignature['cryptoStatus'], t: Translate): string {
   switch (status) {
@@ -362,43 +418,71 @@ function PdfInspectorCards({ doc }: { readonly doc: PdfDocumentIR }) {
           <h2 className={styles.sectionTitle}>
             {t('inspector.signaturesHeading', { count: signatures.length })}
           </h2>
-          <ul className={styles.chipList}>
-            {signatures.map((signature, index) => (
+          <ul className={inspectorStyles.signatureList}>
+            {(signatures as readonly PdfSignatureWithLtv[]).map((signature, index) => (
               <li
                 key={`${signature.name ?? 'signature'}-${index}`}
-                className={styles.chip}
+                className={inspectorStyles.signatureRow}
                 title={[signature.reason, signature.location].filter(Boolean).join(' · ')}
               >
-                {signature.name ?? t('inspector.signatureFallback', { n: index + 1 })}
-                {' · '}
-                {signature.byteRangeValid ? t('inspector.byteRangeValid') : t('inspector.byteRangeInvalid')}
-                {signature.docMdpP !== undefined
-                  ? ` · ${t('inspector.docMdp', { p: signature.docMdpP })}`
-                  : ''}
-                {signature.reason !== undefined ? ` · ${signature.reason}` : ''}
-                {signature.location !== undefined ? ` · ${signature.location}` : ''}
+                <span className={inspectorStyles.signatureTitle}>
+                  {signature.name ?? t('inspector.signatureFallback', { n: index + 1 })}
+                </span>
+                <span
+                  className={`${inspectorStyles.badge} ${byteRangeBadgeClass(signature.byteRangeValid)}`}
+                >
+                  {signature.byteRangeValid
+                    ? t('inspector.byteRangeValid')
+                    : t('inspector.byteRangeInvalid')}
+                </span>
+                <span
+                  className={`${inspectorStyles.badge} ${cryptoStatusBadgeClass(signature.cryptoStatus)}`}
+                >
+                  {cryptoStatusLabel(signature.cryptoStatus, t)}
+                </span>
+                {(signature.reason !== undefined || signature.location !== undefined) && (
+                  <span className={inspectorStyles.signatureMeta}>
+                    {[signature.reason, signature.location].filter(Boolean).join(' · ')}
+                  </span>
+                )}
+                {signature.docMdpP !== undefined && (
+                  <span className={inspectorStyles.signatureMeta}>
+                    {t('inspector.docMdp', { p: signature.docMdpP })}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
-          {signatures.map((signature, index) => (
+          {(signatures as readonly PdfSignatureWithLtv[]).map((signature, index) => (
             <dl
               key={`crypto-${signature.name ?? 'signature'}-${index}`}
+              className={inspectorStyles.signatureCryptoGrid}
               data-testid="pdf-signature-crypto"
               data-crypto-status={signature.cryptoStatus ?? 'unchecked'}
-              style={{ margin: '0.25rem 0 0.75rem', fontSize: '0.85em', display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '0.15rem 0.75rem' }}
             >
               <dt>{t('inspector.signatureSigner')}</dt>
-              <dd style={{ margin: 0 }}>
-                {signature.signerSubject ?? t('inspector.signatureSignerUnknown')}
-              </dd>
+              <dd>{signature.signerSubject ?? t('inspector.signatureSignerUnknown')}</dd>
               <dt>{t('inspector.signatureDigest')}</dt>
-              <dd style={{ margin: 0 }}>
-                {signature.digestAlgorithm ?? t('inspector.signatureDigestUnknown')}
-              </dd>
+              <dd>{signature.digestAlgorithm ?? t('inspector.signatureDigestUnknown')}</dd>
               <dt>{t('inspector.signatureCryptoStatus')}</dt>
-              <dd style={{ margin: 0 }}>{cryptoStatusLabel(signature.cryptoStatus, t)}</dd>
+              <dd>{cryptoStatusLabel(signature.cryptoStatus, t)}</dd>
             </dl>
           ))}
+          {(signatures as readonly PdfSignatureWithLtv[])
+            .map((signature, index) =>
+              signature.ltv !== undefined ? (
+                <div
+                  key={`ltv-${signature.name ?? 'signature'}-${index}`}
+                  className={inspectorStyles.ltvBlock}
+                  data-testid="pdf-signature-ltv"
+                >
+                  <strong>PAdES / DSS (LTV)</strong>
+                  {' — '}
+                  {formatLtvSummary(signature.ltv)}
+                </div>
+              ) : null,
+            )
+            .filter(Boolean)}
         </div>
       )}
 
@@ -833,7 +917,7 @@ export function Inspector({
         {groups.length === 0 ? (
           <p className={styles.muted}>{t('inspector.noDiagnostics')}</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div className={inspectorStyles.diagnosticsScroll}>
             <table className={styles.table}>
               <caption className="visually-hidden">{t('inspector.diagnosticsCaption')}</caption>
               <thead>

@@ -192,6 +192,17 @@ test.describe('text selection', () => {
     await openDocument(page, '/test-documents/english-en.docx');
 
     const word = await wordCenter(page, 'pomaceous');
+
+    // Dragging across text must NOT show the margin selection pill until selection ends (pointerup).
+    await page.mouse.move(word.x - 40, word.y);
+    await page.mouse.down();
+    await page.mouse.move(word.x + 60, word.y, { steps: 6 });
+    const midDragText = (await selectedText(page)).trim();
+    expect(midDragText.length).toBeGreaterThan(0);
+    await expect(page.getByTestId('margin-selection-pill')).toHaveCount(0);
+    await page.mouse.up();
+    await expect(page.getByTestId('margin-selection-pill')).toBeVisible();
+
     await page.mouse.click(word.x, word.y, { clickCount: 3 });
 
     const selected = (await selectedText(page)).trim();

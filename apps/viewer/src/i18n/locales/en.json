@@ -152,7 +152,10 @@
       "exportedFormData": "Exported form data as JSON",
       "importInvalid": "That file is not a valid annotations export",
       "importTooLarge": "That annotations file is too large to import",
-      "structureView": "Structure view"
+      "structureView": "Structure view",
+      "slidesView": "Slides view",
+      "splitViewOn": "Split view on: Structure beside the document",
+      "splitViewOff": "Split view off"
     },
     "copy": {
       "failed": "Copy failed",
@@ -261,7 +264,9 @@
       "importAnnotations": "Import annotations (JSON)…",
       "exportFormData": "Export form data (JSON)",
       "structure": "Structure",
-      "slides": "Slides"
+      "slides": "Slides",
+      "splitView": "Split view (Structure beside document)",
+      "readAloud": "Read aloud"
     },
     "reactions": {
       "pill": "Reaction {{emoji}} ({{n}}) on “{{quote}}” — {{action}}",
@@ -319,7 +324,9 @@
       "nextPage": "Next page",
       "inspectorPanel": "Document inspector",
       "structure": "Structure",
-      "slides": "Slides"
+      "slides": "Slides",
+      "splitView": "Split view",
+      "splitViewTitle": "Show Structure beside the document"
     },
     "display": {
       "triggerTitle": "Display, theme, high contrast, and dyslexia settings",
@@ -408,7 +415,7 @@
       "previousNextSlide": "Previous / next slide",
       "zoomInOut": "Zoom in / out",
       "resetZoom": "Reset zoom to 100%",
-      "trackedChanges": "Tracked changes & comments",
+      "trackedChanges": "Tracked changes & comments (Pages view)",
       "closePanel": "Close panel or dialog",
       "or": "or",
       "readerNavigation": "Reader navigation",
@@ -417,8 +424,9 @@
       "readerNavFootnote": "Next / previous footnote",
       "readerNavFigure": "Next / previous figure",
       "readerNavMath": "Next / previous equation",
-      "readerNavHint": "Reader view only. Hold Shift to jump backward.",
-      "mKeyNote": "M jumps to the next equation in Reader mode and toggles tracked-changes markup in Pages mode."
+      "readerNavHint": "Reader view only. Hold Shift to jump backward. 1, 2 and 3 switch between Pages (or Slides), Reader and Structure.",
+      "mKeyNote": "In Reader view, M / Shift+M jump to the next / previous equation. In Pages view, M toggles tracked-changes markup. The View menu toggles markup in every view.",
+      "readAloud": "Read aloud (play / pause)"
     },
     "common": {
       "cancel": "Cancel",
@@ -494,6 +502,10 @@
       "category": "Category",
       "pageList": "Pages",
       "hiddenSlide": "hidden"
+    },
+    "splitPane": {
+      "label": "Document structure pane",
+      "resize": "Resize structure pane"
     }
   },
   "inspector": {
@@ -775,6 +787,38 @@
     "filterFootnotes": "Footnotes",
     "filterMath": "Math",
     "filterLinks": "Links",
-    "filterForms": "Forms"
+    "filterForms": "Forms",
+    "splitView": "Split view",
+    "splitViewHint": "Show Structure beside the live document",
+    "splitViewUnavailable": "Split view needs a window at least 960 px wide",
+    "showInDocument": "Show in document",
+    "openSlides": "Open in Slides",
+    "exportAudit": "Export audit",
+    "auditGroup": "Accessibility audit export",
+    "auditJsonLabel": "Download accessibility audit as JSON",
+    "auditMarkdownLabel": "Download accessibility audit as Markdown",
+    "auditCopyLabel": "Copy accessibility audit as Markdown",
+    "auditCopy": "Copy",
+    "auditDownloadedJson": "Audit report downloaded (JSON).",
+    "auditDownloadedMarkdown": "Audit report downloaded (Markdown).",
+    "auditCopied": "Audit report (Markdown) copied to the clipboard.",
+    "auditFailed": "The audit report could not be exported.",
+    "readAloud": {
+      "group": "Read aloud",
+      "play": "Play",
+      "pause": "Pause",
+      "resume": "Resume",
+      "stop": "Stop",
+      "prevHeading": "Previous heading",
+      "nextHeading": "Next heading",
+      "rate": "Reading speed",
+      "unsupported": "Read aloud is not available in this browser.",
+      "ended": "Finished reading.",
+      "empty": "There is nothing to read aloud in this document.",
+      "error": "Read aloud stopped because of a speech error.",
+      "nowReading": "Reading: {{text}}",
+      "tableSummary": "{{rows}} rows, {{cols}} columns",
+      "figureNoAlt": "Figure without description"
+    }
   }
 }

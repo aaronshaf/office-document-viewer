@@ -1,9 +1,7 @@
-import {
-  DocumentParseError,
-  parseDocumentWithProgress,
-  type DocumentParseErrorCode,
-  type OfficeDocumentIR,
-  type ParseProgressEvent,
+import type {
+  DocumentParseErrorCode,
+  OfficeDocumentIR,
+  ParseProgressEvent,
 } from '@office-document-viewer/core';
 
 export interface ParseWorkerRequest {
@@ -46,6 +44,42 @@ const PROGRESS_THROTTLE_MS = 16;
 
 /** PDF files begin with `%PDF-`; only those benefit from pre-warming wasm-media in the worker. */
 const PDF_HEADER = Uint8Array.of(0x25, 0x50, 0x44, 0x46, 0x2d);
+
+/** ZIP local-file / empty-archive signatures used to prioritize OOXML/ODF chunk groups. */
+const ZIP_PK_LOCAL = Uint8Array.of(0x50, 0x4b, 0x03, 0x04);
+const ZIP_PK_EMPTY = Uint8Array.of(0x50, 0x4b, 0x05, 0x06);
+
+export function sniffDocumentFamily(
+  bytes: Uint8Array,
+): 'pdf' | 'zip' | 'unknown' {
+  if (needsEagerWasmMediaWarm(bytes)) {
+    return 'pdf';
+  }
+  if (bytes.length >= 4) {
+    const b0 = bytes[0]!;
+    const b1 = bytes[1]!;
+    const b2 = bytes[2]!;
+    const b3 = bytes[3]!;
+    const matches = (sig: Uint8Array): boolean =>
+      b0 === sig[0] && b1 === sig[1] && b2 === sig[2] && b3 === sig[3];
+    if (matches(ZIP_PK_LOCAL) || matches(ZIP_PK_EMPTY)) {
+      return 'zip';
+    }
+  }
+  return 'unknown';
+}
+
+type CoreParseModule = typeof import('@office-document-viewer/core');
+
+let coreParseModulePromise: Promise<CoreParseModule> | undefined;
+
+/** Lazy-loads the core parser island; format-specific Rollup chunks hydrate on first open. */
+export function loadCoreParseModule(): Promise<CoreParseModule> {
+  if (coreParseModulePromise === undefined) {
+    coreParseModulePromise = import('@office-document-viewer/core');
+  }
+  return coreParseModulePromise;
+}
 
 export function needsEagerWasmMediaWarm(bytes: Uint8Array): boolean {
   if (bytes.length < PDF_HEADER.length) return false;
@@ -133,9 +167,11 @@ function warmWasmMedia(): Promise<void> {
 async function onParseWorkerMessage(event: MessageEvent<ParseWorkerRequest>): Promise<void> {
   const { id, bytes } = event.data;
   const view = new Uint8Array(bytes);
-  if (needsEagerWasmMediaWarm(view)) {
+  const family = sniffDocumentFamily(view);
+  if (family === 'pdf') {
     await warmWasmMedia();
   }
+  const { DocumentParseError, parseDocumentWithProgress } = await loadCoreParseModule();
   let lastPhase: string | undefined;
   let lastTs = Number.NEGATIVE_INFINITY;
   try {

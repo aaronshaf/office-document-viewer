@@ -35,6 +35,23 @@ const OID_CN: &[u8] = &[0x55, 0x04, 0x03];
 /// `id-at-organizationName`: `2.5.4.10`
 const OID_O: &[u8] = &[0x55, 0x04, 0x0a];
 
+/// `rsaEncryption`: `1.2.840.113549.1.1.1`
+const OID_RSA_ENCRYPTION: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01];
+/// `sha1WithRSAEncryption`: `1.2.840.113549.1.1.5`
+const OID_SHA1_WITH_RSA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x05];
+/// `sha256WithRSAEncryption`: `1.2.840.113549.1.1.11`
+const OID_SHA256_WITH_RSA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b];
+/// `sha384WithRSAEncryption`: `1.2.840.113549.1.1.12`
+const OID_SHA384_WITH_RSA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0c];
+/// `sha512WithRSAEncryption`: `1.2.840.113549.1.1.13`
+const OID_SHA512_WITH_RSA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0d];
+/// `ecdsa-with-SHA256`: `1.2.840.10045.4.3.2`
+const OID_ECDSA_SHA256: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02];
+/// `ecdsa-with-SHA384`: `1.2.840.10045.4.3.3`
+const OID_ECDSA_SHA384: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x03];
+/// `ecdsa-with-SHA512`: `1.2.840.10045.4.3.4`
+const OID_ECDSA_SHA512: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x04];
+
 /// Supported CMS digest algorithms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DigestAlg {
@@ -112,6 +129,18 @@ pub struct VerificationResult {
     pub signer_subject: Option<String>,
     /// Signer certificate Issuer (`CN` / `O`).
     pub issuer_subject: Option<String>,
+    /// Base64-encoded DER `SubjectPublicKeyInfo` from the matched signer certificate.
+    pub spki_der_base64: Option<String>,
+    /// Signer certificate `notBefore` validity timestamp in ISO-8601 UTC format.
+    pub cert_not_before: Option<String>,
+    /// Signer certificate `notAfter` validity timestamp in ISO-8601 UTC format.
+    pub cert_not_after: Option<String>,
+    /// Signature algorithm name (`RSASSA-PKCS1-v1_5`, `ECDSA`, or dotted OID).
+    pub signature_algorithm: Option<String>,
+    /// Base64-encoded DER `signedAttrs` normalized with outer `SET OF` (`0x31`) tag per RFC 5652 §5.4.
+    pub signed_attrs_der_base64: Option<String>,
+    /// Base64-encoded raw signature bytes from `SignerInfo.signature`.
+    pub signature_value_base64: Option<String>,
 }
 
 impl VerificationResult {
@@ -122,12 +151,18 @@ impl VerificationResult {
             digest_matches: None,
             signer_subject: None,
             issuer_subject: None,
+            spki_der_base64: None,
+            cert_not_before: None,
+            cert_not_after: None,
+            signature_algorithm: None,
+            signed_attrs_der_base64: None,
+            signature_value_base64: None,
         }
     }
 
     /// Serialize to compact UTF-8 JSON bytes.
     pub fn to_json_bytes(&self) -> Vec<u8> {
-        let mut out = String::with_capacity(128);
+        let mut out = String::with_capacity(256);
         out.push_str("{\"cryptoStatus\":\"");
         out.push_str(self.crypto_status.as_str());
         out.push('"');
@@ -147,9 +182,71 @@ impl VerificationResult {
             out.push_str(",\"issuerSubject\":");
             push_json_str(&mut out, issuer);
         }
+        if let Some(ref spki) = self.spki_der_base64 {
+            out.push_str(",\"spkiDerBase64\":");
+            push_json_str(&mut out, spki);
+        }
+        if let Some(ref nb) = self.cert_not_before {
+            out.push_str(",\"certNotBefore\":");
+            push_json_str(&mut out, nb);
+        }
+        if let Some(ref na) = self.cert_not_after {
+            out.push_str(",\"certNotAfter\":");
+            push_json_str(&mut out, na);
+        }
+        if let Some(ref sig_alg) = self.signature_algorithm {
+            out.push_str(",\"signatureAlgorithm\":");
+            push_json_str(&mut out, sig_alg);
+        }
+        if let Some(ref attrs) = self.signed_attrs_der_base64 {
+            out.push_str(",\"signedAttrsDerBase64\":");
+            push_json_str(&mut out, attrs);
+        }
+        if let Some(ref sig_val) = self.signature_value_base64 {
+            out.push_str(",\"signatureValueBase64\":");
+            push_json_str(&mut out, sig_val);
+        }
         out.push('}');
         out.into_bytes()
     }
+}
+
+fn base64_encode(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let b0 = bytes.get(i).copied().unwrap_or(0);
+        let b1 = bytes.get(i + 1).copied();
+        let b2 = bytes.get(i + 2).copied();
+
+        let n = (usize::from(b0) << 16)
+            | (usize::from(b1.unwrap_or(0)) << 8)
+            | usize::from(b2.unwrap_or(0));
+
+        if let Some(&c) = TABLE.get((n >> 18) & 0x3f) {
+            out.push(char::from(c));
+        }
+        if let Some(&c) = TABLE.get((n >> 12) & 0x3f) {
+            out.push(char::from(c));
+        }
+        if b1.is_some() {
+            if let Some(&c) = TABLE.get((n >> 6) & 0x3f) {
+                out.push(char::from(c));
+            }
+        } else {
+            out.push('=');
+        }
+        if b2.is_some() {
+            if let Some(&c) = TABLE.get(n & 0x3f) {
+                out.push(char::from(c));
+            }
+        } else {
+            out.push('=');
+        }
+        i += 3;
+    }
+    out
 }
 
 fn push_json_str(out: &mut String, s: &str) {
@@ -347,6 +444,79 @@ struct ParsedCert<'a> {
     issuer_raw: &'a [u8],
     issuer: Option<String>,
     subject: Option<String>,
+    not_before: Option<String>,
+    not_after: Option<String>,
+    spki_der: Option<&'a [u8]>,
+}
+
+fn parse_2_digits(bytes: &[u8]) -> Option<u8> {
+    let a = *bytes.first()?;
+    let b = *bytes.get(1)?;
+    if !a.is_ascii_digit() || !b.is_ascii_digit() {
+        return None;
+    }
+    Some((a - b'0') * 10 + (b - b'0'))
+}
+
+fn parse_asn1_time(tlv: DerTlv<'_>) -> Option<String> {
+    if tlv.high_tag {
+        return None;
+    }
+    let bytes = tlv.value;
+    let (year, rest) = if tlv.tag == 0x17 {
+        // UTCTime: YYMMDDHHMMSSZ (13 bytes)
+        if bytes.len() != 13 || bytes.get(12) != Some(&b'Z') {
+            return None;
+        }
+        let yy = parse_2_digits(bytes.get(0..2)?)?;
+        let year = if yy >= 50 {
+            1900 + u16::from(yy)
+        } else {
+            2000 + u16::from(yy)
+        };
+        (year, bytes.get(2..12)?)
+    } else if tlv.tag == 0x18 {
+        // GeneralizedTime: YYYYMMDDHHMMSSZ (15 bytes)
+        if bytes.len() != 15 || bytes.get(14) != Some(&b'Z') {
+            return None;
+        }
+        let cc = parse_2_digits(bytes.get(0..2)?)?;
+        let yy = parse_2_digits(bytes.get(2..4)?)?;
+        let year = u16::from(cc) * 100 + u16::from(yy);
+        (year, bytes.get(4..14)?)
+    } else {
+        return None;
+    };
+    let month = parse_2_digits(rest.get(0..2)?)?;
+    let day = parse_2_digits(rest.get(2..4)?)?;
+    let hour = parse_2_digits(rest.get(4..6)?)?;
+    let minute = parse_2_digits(rest.get(6..8)?)?;
+    let second = parse_2_digits(rest.get(8..10)?)?;
+    if !(1..=12).contains(&month)
+        || !(1..=31).contains(&day)
+        || hour > 23
+        || minute > 59
+        || second > 59
+    {
+        return None;
+    }
+    Some(format!(
+        "{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z"
+    ))
+}
+
+fn parse_validity(validity_val: &[u8], depth: usize) -> (Option<String>, Option<String>) {
+    if validity_val.is_empty() {
+        return (None, None);
+    }
+    let mut vr = DerReader::new(validity_val);
+    let Ok(nb_tlv) = vr.next_tlv(depth) else {
+        return (None, None);
+    };
+    let Ok(na_tlv) = vr.next_tlv(depth) else {
+        return (parse_asn1_time(nb_tlv), None);
+    };
+    (parse_asn1_time(nb_tlv), parse_asn1_time(na_tlv))
 }
 
 fn format_oid_dotted(oid: &[u8]) -> Option<String> {
@@ -476,16 +646,32 @@ fn parse_certificate<'a>(cert_val: &'a [u8], depth: usize) -> Result<ParsedCert<
     let issuer_tlv = tr.expect_tag(0x30, depth + 2)?;
     let issuer = parse_x509_name(issuer_tlv.value, depth + 3)?;
     // validity
-    let _validity = tr.expect_tag(0x30, depth + 2)?;
+    let validity_tlv = tr.expect_tag(0x30, depth + 2)?;
+    let (not_before, not_after) = parse_validity(validity_tlv.value, depth + 3);
     // subject Name
     let subject_tlv = tr.expect_tag(0x30, depth + 2)?;
     let subject = parse_x509_name(subject_tlv.value, depth + 3)?;
+    // subjectPublicKeyInfo (fail-soft for synthetic minimal certs)
+    let spki_der = match tr.next_tlv(depth + 2) {
+        Ok(spki_tlv) if spki_tlv.is_tag(0x30) && !spki_tlv.value.is_empty() => {
+            let mut sr = DerReader::new(spki_tlv.value);
+            if sr.expect_tag(0x30, depth + 3).is_ok() && sr.expect_tag(0x03, depth + 3).is_ok() {
+                Some(spki_tlv.full)
+            } else {
+                None
+            }
+        }
+        _ => None,
+    };
 
     Ok(ParsedCert {
         serial: serial_tlv.value,
         issuer_raw: issuer_tlv.full,
         issuer,
         subject,
+        not_before,
+        not_after,
+        spki_der,
     })
 }
 
@@ -503,6 +689,12 @@ struct ParsedCms<'a> {
     message_digest: Option<&'a [u8]>,
     signer_subject: Option<String>,
     issuer_subject: Option<String>,
+    spki_der: Option<&'a [u8]>,
+    cert_not_before: Option<String>,
+    cert_not_after: Option<String>,
+    signature_algorithm: Option<String>,
+    signed_attrs_full: Option<&'a [u8]>,
+    signature_value: &'a [u8],
 }
 
 enum Sid<'a> {
@@ -517,6 +709,35 @@ struct ParsedSignerInfo<'a> {
     sid: Sid<'a>,
     digest_oid: &'a [u8],
     message_digest: Option<&'a [u8]>,
+    signature_algorithm_oid: &'a [u8],
+    signed_attrs_full: Option<&'a [u8]>,
+    signature_value: &'a [u8],
+}
+
+fn signature_alg_name(oid: &[u8]) -> Option<String> {
+    if oid == OID_RSA_ENCRYPTION
+        || oid == OID_SHA256_WITH_RSA
+        || oid == OID_SHA384_WITH_RSA
+        || oid == OID_SHA512_WITH_RSA
+        || oid == OID_SHA1_WITH_RSA
+    {
+        Some("RSASSA-PKCS1-v1_5".to_owned())
+    } else if oid == OID_ECDSA_SHA256 || oid == OID_ECDSA_SHA384 || oid == OID_ECDSA_SHA512 {
+        Some("ECDSA".to_owned())
+    } else {
+        format_oid_dotted(oid)
+    }
+}
+
+fn encode_signed_attrs_set_base64(raw: &[u8]) -> Option<String> {
+    if raw.is_empty() {
+        return None;
+    }
+    let mut normalized = raw.to_vec();
+    if let Some(first) = normalized.first_mut() {
+        *first = 0x31;
+    }
+    Some(base64_encode(&normalized))
 }
 
 fn parse_signed_attrs<'a>(attrs_val: &'a [u8], depth: usize) -> Result<Option<&'a [u8]>, ()> {
@@ -570,21 +791,26 @@ fn parse_signer_info<'a>(si_val: &'a [u8], depth: usize) -> Result<ParsedSignerI
 
     // Optional signedAttrs [0] IMPLICIT
     let next = r.next_tlv(depth + 1)?;
-    let (message_digest, sig_alg_tlv) = if next.is_tag(0xa0) {
+    let (message_digest, signed_attrs_full, sig_alg_tlv) = if next.is_tag(0xa0) {
         let md = parse_signed_attrs(next.value, depth + 2)?;
-        (md, r.expect_tag(0x30, depth + 1)?)
+        (md, Some(next.full), r.expect_tag(0x30, depth + 1)?)
     } else {
-        (None, next)
+        (None, None, next)
     };
     if !sig_alg_tlv.is_tag(0x30) {
         return Err(());
     }
-    let _signature = r.expect_tag(0x04, depth + 1)?;
+    let mut sar = DerReader::new(sig_alg_tlv.value);
+    let sig_alg_oid = sar.expect_tag(0x06, depth + 2)?;
+    let signature = r.expect_tag(0x04, depth + 1)?;
 
     Ok(ParsedSignerInfo {
         sid,
         digest_oid: dig_oid.value,
         message_digest,
+        signature_algorithm_oid: sig_alg_oid.value,
+        signed_attrs_full,
+        signature_value: signature.value,
     })
 }
 
@@ -670,10 +896,17 @@ fn parse_cms<'a>(cms: &'a [u8]) -> Result<ParsedCms<'a>, ()> {
         Sid::Other => certs.first(),
     };
 
-    let (signer_subject, issuer_subject) = match matched_cert {
-        Some(c) => (c.subject.clone(), c.issuer.clone()),
-        None => (None, None),
-    };
+    let (signer_subject, issuer_subject, spki_der, cert_not_before, cert_not_after) =
+        match matched_cert {
+            Some(c) => (
+                c.subject.clone(),
+                c.issuer.clone(),
+                c.spki_der,
+                c.not_before.clone(),
+                c.not_after.clone(),
+            ),
+            None => (None, None, None, None, None),
+        };
 
     let digest_oid = match DigestAlg::from_oid(si.digest_oid) {
         Some(alg) => ParsedDigestOid::Supported(alg),
@@ -685,6 +918,12 @@ fn parse_cms<'a>(cms: &'a [u8]) -> Result<ParsedCms<'a>, ()> {
         message_digest: si.message_digest,
         signer_subject,
         issuer_subject,
+        spki_der,
+        cert_not_before,
+        cert_not_after,
+        signature_algorithm: signature_alg_name(si.signature_algorithm_oid),
+        signed_attrs_full: si.signed_attrs_full,
+        signature_value: si.signature_value,
     })
 }
 
@@ -692,14 +931,79 @@ fn parse_cms<'a>(cms: &'a [u8]) -> Result<ParsedCms<'a>, ()> {
 // Public verification API (single-shot & chunked streaming)
 // ---------------------------------------------------------------------------
 
+struct CmsMetadata {
+    signer_subject: Option<String>,
+    issuer_subject: Option<String>,
+    spki_der_base64: Option<String>,
+    cert_not_before: Option<String>,
+    cert_not_after: Option<String>,
+    signature_algorithm: Option<String>,
+    signed_attrs_der_base64: Option<String>,
+    signature_value_base64: Option<String>,
+}
+
+impl CmsMetadata {
+    fn empty() -> Self {
+        Self {
+            signer_subject: None,
+            issuer_subject: None,
+            spki_der_base64: None,
+            cert_not_before: None,
+            cert_not_after: None,
+            signature_algorithm: None,
+            signed_attrs_der_base64: None,
+            signature_value_base64: None,
+        }
+    }
+
+    fn from_parsed(parsed: &ParsedCms<'_>) -> Self {
+        Self {
+            signer_subject: parsed.signer_subject.clone(),
+            issuer_subject: parsed.issuer_subject.clone(),
+            spki_der_base64: parsed.spki_der.map(base64_encode),
+            cert_not_before: parsed.cert_not_before.clone(),
+            cert_not_after: parsed.cert_not_after.clone(),
+            signature_algorithm: parsed.signature_algorithm.clone(),
+            signed_attrs_der_base64: parsed
+                .signed_attrs_full
+                .and_then(encode_signed_attrs_set_base64),
+            signature_value_base64: if parsed.signature_value.is_empty() {
+                None
+            } else {
+                Some(base64_encode(parsed.signature_value))
+            },
+        }
+    }
+
+    fn into_result(
+        self,
+        crypto_status: CryptoStatus,
+        digest_algorithm: Option<String>,
+        digest_matches: Option<bool>,
+    ) -> VerificationResult {
+        VerificationResult {
+            crypto_status,
+            digest_algorithm,
+            digest_matches,
+            signer_subject: self.signer_subject,
+            issuer_subject: self.issuer_subject,
+            spki_der_base64: self.spki_der_base64,
+            cert_not_before: self.cert_not_before,
+            cert_not_after: self.cert_not_after,
+            signature_algorithm: self.signature_algorithm,
+            signed_attrs_der_base64: self.signed_attrs_der_base64,
+            signature_value_base64: self.signature_value_base64,
+        }
+    }
+}
+
 /// Streaming CMS verifier that hashes `/ByteRange` chunks incrementally with O(1) memory.
 pub struct CmsStreamVerifier {
     hasher: Option<StreamingHasher>,
     expected_digest: Option<Vec<u8>>,
     immediate_result: Option<VerificationResult>,
     digest_algorithm: String,
-    signer_subject: Option<String>,
-    issuer_subject: Option<String>,
+    metadata: CmsMetadata,
 }
 
 impl CmsStreamVerifier {
@@ -711,10 +1015,11 @@ impl CmsStreamVerifier {
                 expected_digest: None,
                 immediate_result: Some(VerificationResult::unsupported()),
                 digest_algorithm: String::new(),
-                signer_subject: None,
-                issuer_subject: None,
+                metadata: CmsMetadata::empty(),
             };
         };
+
+        let metadata = CmsMetadata::from_parsed(&parsed);
 
         let alg = match parsed.digest_oid {
             ParsedDigestOid::Supported(a) => a,
@@ -722,16 +1027,13 @@ impl CmsStreamVerifier {
                 return Self {
                     hasher: None,
                     expected_digest: None,
-                    immediate_result: Some(VerificationResult {
-                        crypto_status: CryptoStatus::Unsupported,
-                        digest_algorithm: dotted,
-                        digest_matches: None,
-                        signer_subject: parsed.signer_subject,
-                        issuer_subject: parsed.issuer_subject,
-                    }),
+                    immediate_result: Some(metadata.into_result(
+                        CryptoStatus::Unsupported,
+                        dotted,
+                        None,
+                    )),
                     digest_algorithm: String::new(),
-                    signer_subject: None,
-                    issuer_subject: None,
+                    metadata: CmsMetadata::empty(),
                 };
             }
         };
@@ -741,16 +1043,13 @@ impl CmsStreamVerifier {
             return Self {
                 hasher: None,
                 expected_digest: None,
-                immediate_result: Some(VerificationResult {
-                    crypto_status: CryptoStatus::Modified,
-                    digest_algorithm: Some(alg_name),
-                    digest_matches: Some(false),
-                    signer_subject: parsed.signer_subject,
-                    issuer_subject: parsed.issuer_subject,
-                }),
+                immediate_result: Some(metadata.into_result(
+                    CryptoStatus::Modified,
+                    Some(alg_name),
+                    Some(false),
+                )),
                 digest_algorithm: String::new(),
-                signer_subject: None,
-                issuer_subject: None,
+                metadata: CmsMetadata::empty(),
             };
         }
 
@@ -758,16 +1057,13 @@ impl CmsStreamVerifier {
             return Self {
                 hasher: None,
                 expected_digest: None,
-                immediate_result: Some(VerificationResult {
-                    crypto_status: CryptoStatus::Unverified,
-                    digest_algorithm: Some(alg_name),
-                    digest_matches: None,
-                    signer_subject: parsed.signer_subject,
-                    issuer_subject: parsed.issuer_subject,
-                }),
+                immediate_result: Some(metadata.into_result(
+                    CryptoStatus::Unverified,
+                    Some(alg_name),
+                    None,
+                )),
                 digest_algorithm: String::new(),
-                signer_subject: None,
-                issuer_subject: None,
+                metadata: CmsMetadata::empty(),
             };
         };
 
@@ -776,8 +1072,7 @@ impl CmsStreamVerifier {
             expected_digest: Some(md.to_vec()),
             immediate_result: None,
             digest_algorithm: alg_name,
-            signer_subject: parsed.signer_subject,
-            issuer_subject: parsed.issuer_subject,
+            metadata,
         }
     }
 
@@ -804,17 +1099,15 @@ impl CmsStreamVerifier {
         let (digest_buf, digest_len) = hasher.finalize_buf();
         let computed = &digest_buf[..digest_len];
         let matches = ct_eq(computed, &expected);
-        VerificationResult {
-            crypto_status: if matches {
+        self.metadata.into_result(
+            if matches {
                 CryptoStatus::Intact
             } else {
                 CryptoStatus::Modified
             },
-            digest_algorithm: Some(self.digest_algorithm),
-            digest_matches: Some(matches),
-            signer_subject: self.signer_subject,
-            issuer_subject: self.issuer_subject,
-        }
+            Some(self.digest_algorithm),
+            Some(matches),
+        )
     }
 }
 
@@ -1096,5 +1389,66 @@ mod tests {
         assert_eq!(res.signer_subject.as_deref(), Some("A\"B"));
         let json = String::from_utf8(res.to_json_bytes()).expect("valid utf8");
         assert!(json.contains("\"signerSubject\":\"A\\\"B\""));
+    }
+
+    #[test]
+    fn extracts_spki_validity_sig_alg_and_normalized_signed_attrs() {
+        let name = der_name(Some("Signer"), None);
+        let spki = der_seq(
+            &[
+                der_seq(&der_oid(OID_RSA_ENCRYPTION)),
+                der_tlv(0x03, &[0x00, 0x05]),
+            ]
+            .concat(),
+        );
+        let validity = der_seq(
+            &[
+                der_tlv(0x17, b"250102030405Z"),
+                der_tlv(0x18, b"20501231235959Z"),
+            ]
+            .concat(),
+        );
+        let mut tbs_body = Vec::new();
+        tbs_body.extend_from_slice(&der_tlv(0xa0, &der_int(&[2])));
+        tbs_body.extend_from_slice(&der_int(&[5]));
+        tbs_body.extend_from_slice(&der_seq(&der_oid(OID_SHA256_WITH_RSA)));
+        tbs_body.extend_from_slice(&name);
+        tbs_body.extend_from_slice(&validity);
+        tbs_body.extend_from_slice(&name);
+        tbs_body.extend_from_slice(&spki);
+        let mut cert_body = der_seq(&tbs_body);
+        cert_body.extend_from_slice(&der_seq(&der_oid(OID_SHA256_WITH_RSA)));
+        cert_body.extend_from_slice(&der_tlv(0x03, &[0]));
+        let cert = der_seq(&cert_body);
+
+        let digest = Sha256::digest(b"hello").to_vec();
+        let cms = build_cms(OID_SHA256, Some(&digest), &[cert], &name, 5);
+        let res = verify_pdf_cms_signature(&cms, b"hel", b"lo", true);
+
+        assert_eq!(res.crypto_status, CryptoStatus::Intact);
+        assert_eq!(res.cert_not_before.as_deref(), Some("2025-01-02T03:04:05Z"));
+        assert_eq!(res.cert_not_after.as_deref(), Some("2050-12-31T23:59:59Z"));
+        assert_eq!(
+            res.spki_der_base64.as_deref(),
+            Some(base64_encode(&spki).as_str())
+        );
+        assert_eq!(
+            res.signature_algorithm.as_deref(),
+            Some("RSASSA-PKCS1-v1_5")
+        );
+        assert_eq!(
+            res.signature_value_base64.as_deref(),
+            Some(base64_encode(&[0xde, 0xad, 0xbe, 0xef]).as_str())
+        );
+        let attrs_b64 = res
+            .signed_attrs_der_base64
+            .as_deref()
+            .expect("signedAttrs present");
+        // Starts with 0x31 ('M' in base64 when byte 0 is 0x31 -> 0x31 >> 2 = 12 = 'M')
+        assert!(attrs_b64.starts_with('M'));
+        assert_eq!(
+            signature_alg_name(OID_ECDSA_SHA256).as_deref(),
+            Some("ECDSA")
+        );
     }
 }

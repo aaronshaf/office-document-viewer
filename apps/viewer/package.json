@@ -24,6 +24,7 @@
     "@fontsource/stix-two-text": "^5.3.1",
     "@fontsource/tinos": "^5.3.1",
     "@office-document-viewer/core": "workspace:*",
+    "@office-document-viewer/element": "workspace:*",
     "@office-document-viewer/renderer": "workspace:*",
     "@office-document-viewer/wasm-jpx": "workspace:*",
     "@office-document-viewer/wasm-media": "workspace:*",

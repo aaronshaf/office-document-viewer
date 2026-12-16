@@ -1,7 +1,9 @@
 import {
   type BlockNode,
+  type BorderEdge,
   type InlineNode,
   type ParagraphBlock,
+  type ParagraphStyle,
   type RunStyle,
   type TableBlock,
   type TableRow,
@@ -21,6 +23,136 @@ export {
   defaultNaturalLineHeightPt,
   lineHeightPt,
 } from './measure.js';
+
+/**
+ * Minimal loaded-shaper surface. Matches `@office-document-viewer/wasm-shaper`'s
+ * `WasmShaperModule` methods used for advance measurement — kept structural so this
+ * module does not import the WASM package (0 KB startup until a caller passes a module).
+ */
+export interface HeuristicShaper {
+  registerFont(bytes: Uint8Array, faceIndex?: number): number;
+  unregisterFont(fontId: number): void;
+  measureTextPt(fontId: number, fontSizePt: number, text: string, direction?: 'ltr' | 'rtl'): number;
+  shapeText?(
+    fontId: number,
+    fontSizePt: number,
+    text: string,
+    direction?: 'ltr' | 'rtl' | 'auto',
+  ): { readonly totalAdvancePt: number };
+}
+
+/** Optional advance-width override. Return `undefined` to use the heuristic table. */
+export type ShaperAdvanceHook = (
+  text: string,
+  fontSizePt: number,
+  style: RunStyle,
+) => number | undefined;
+
+export interface HeuristicMeasureOptions {
+  readonly shaper?: HeuristicShaper;
+  readonly fonts?: ReadonlyMap<string, Uint8Array> | Readonly<Record<string, Uint8Array>>;
+  readonly measureAdvancePt?: ShaperAdvanceHook;
+}
+
+export interface HeuristicMeasureAdapter extends MeasureAdapter {
+  dispose(): void;
+}
+
+let globalShaperHook: ShaperAdvanceHook | undefined;
+
+/** Registers (or clears) a process-wide shaper hook used when no per-adapter hook is set. */
+export function setShaperMeasureHook(hook: ShaperAdvanceHook | null | undefined): void {
+  globalShaperHook = hook ?? undefined;
+}
+
+function normalizeFamilyName(family: string): string {
+  return family.trim().replace(/^['"]+|['"]+$/g, '').toLowerCase();
+}
+
+function isComplexScriptText(text: string): boolean {
+  for (const ch of text) {
+    const cp = ch.codePointAt(0) ?? 0;
+    if (cp >= 0x0590 && cp <= 0x08ff) return true;
+    if (cp >= 0x0900 && cp <= 0x0d7f) return true;
+    if (cp >= 0x0e00 && cp <= 0x0e7f) return true;
+    if (cp >= 0xfb1d && cp <= 0xfdff) return true;
+    if (cp >= 0xfe70 && cp <= 0xfefc) return true;
+    if (cp >= 0x2e80) return true;
+  }
+  return false;
+}
+
+function isRtlText(text: string): boolean {
+  for (const ch of text) {
+    const cp = ch.codePointAt(0) ?? 0;
+    if (cp >= 0x0590 && cp <= 0x08ff) return true;
+    if (cp >= 0xfb1d && cp <= 0xfdff) return true;
+    if (cp >= 0xfe70 && cp <= 0xfefc) return true;
+  }
+  return false;
+}
+
+function collectOptionFonts(
+  fonts: HeuristicMeasureOptions['fonts'],
+): Map<string, Uint8Array> {
+  const out = new Map<string, Uint8Array>();
+  if (fonts === undefined) return out;
+  const add = (family: string, bytes: Uint8Array): void => {
+    const key = family.trim();
+    if (key.length === 0 || bytes.byteLength === 0 || out.has(key)) return;
+    out.set(key, bytes);
+  };
+  if (fonts instanceof Map) {
+    for (const [family, bytes] of fonts) add(family, bytes);
+  } else {
+    for (const [family, bytes] of Object.entries(fonts)) add(family, bytes);
+  }
+  return out;
+}
+
+function buildShaperAdvanceHook(
+  shaper: HeuristicShaper,
+  fonts: Map<string, Uint8Array>,
+  fontIds: number[],
+): ShaperAdvanceHook {
+  const familyToId = new Map<string, number>();
+  const register = (family: string, bytes: Uint8Array): number | undefined => {
+    const norm = normalizeFamilyName(family);
+    const hit = familyToId.get(norm);
+    if (hit !== undefined) return hit;
+    try {
+      const id = shaper.registerFont(bytes);
+      fontIds.push(id);
+      familyToId.set(norm, id);
+      familyToId.set(family.trim().toLowerCase(), id);
+      return id;
+    } catch {
+      return undefined;
+    }
+  };
+  for (const [family, bytes] of fonts) register(family, bytes);
+
+  return (text, fontSizePt, style) => {
+    if (text.length === 0 || !(fontSizePt > 0)) return 0;
+    const family = style.fontFamily;
+    let fontId: number | undefined;
+    if (family !== undefined) fontId = familyToId.get(normalizeFamilyName(family));
+    if (fontId === undefined) {
+      if (!isComplexScriptText(text) || familyToId.size === 0) return undefined;
+      fontId = familyToId.values().next().value;
+    }
+    if (fontId === undefined) return undefined;
+    const direction = style.direction ?? (isRtlText(text) ? 'rtl' : 'ltr');
+    try {
+      if (shaper.shapeText !== undefined) {
+        return shaper.shapeText(fontId, fontSizePt, text, direction).totalAdvancePt;
+      }
+      return shaper.measureTextPt(fontId, fontSizePt, text, direction);
+    } catch {
+      return undefined;
+    }
+  };
+}
 
 const MIN_LINE_WIDTH_PT = 12;
 const DEFAULT_IMAGE_PT = 72;
@@ -73,7 +205,7 @@ function charEm(ch: string, bold: boolean, fontClass: FontClass): number {
   return bold ? em * 1.06 : em;
 }
 
-function textWidthPt(text: string, fontPt: number, style: RunStyle): number {
+function heuristicEmWidth(text: string, fontPt: number, style: RunStyle): number {
   const bold = style.bold === true;
   const fontClass = classifyFont(style.fontFamily);
   let em = 0;
@@ -85,10 +217,30 @@ function textWidthPt(text: string, fontPt: number, style: RunStyle): number {
     if (style.textTransform === 'uppercase') em *= 1.22;
     else if (style.textTransform === 'small-caps') em *= 1.08;
   }
+  return em * fontPt;
+}
+
+function textWidthPt(
+  text: string,
+  fontPt: number,
+  style: RunStyle,
+  advance?: ShaperAdvanceHook,
+): number {
+  const hook = advance ?? globalShaperHook;
+  let raw: number | undefined;
+  if (hook !== undefined) {
+    try {
+      raw = hook(text, fontPt, style);
+    } catch {
+      raw = undefined;
+    }
+  }
+  const base =
+    raw !== undefined && Number.isFinite(raw) && raw >= 0 ? raw : heuristicEmWidth(text, fontPt, style);
   const spacing = style.letterSpacingPt ?? 0;
   const scale = style.textScalePct !== undefined && style.textScalePct > 0 ? style.textScalePct / 100 : 1;
   // §17.3.2.35 `w:spacing`: n characters contribute n * spacing to the run advance.
-  return (em * fontPt + spacing * text.length) * scale;
+  return (base + spacing * text.length) * scale;
 }
 
 type Line = MeasureLine;
@@ -126,12 +278,19 @@ function collectFloatingWraps(nodes: readonly InlineNode[], baseWidthPt: number)
   };
 }
 
-function layoutParagraph(
+interface ParagraphLayout {
+  readonly heights: number[];
+  /** Plain-text start offset of each wrapped line, plus total length as the last entry. */
+  readonly wrapOffsets: number[];
+}
+
+function layoutParagraphLayout(
   p: ParagraphBlock,
   availableWidthPt: number,
   noWrap = false,
   ctx?: LineHeightContext,
-): number[] {
+  advance?: ShaperAdvanceHook,
+): ParagraphLayout {
   const style = p.style;
   const indentLeft = style.indentLeftPt ?? 0;
   const indentRight = style.indentRightPt ?? 0;
@@ -157,6 +316,8 @@ function layoutParagraph(
   let accHeight = 0;
   let cur: Line = { font: 0, image: 0 };
   let used = 0;
+  let plainPos = 0;
+  const wrapOffsets: number[] = [0];
   const capacity = (): number => {
     const floatDed = accHeight < floats.heightPt ? floats.widthPt : 0;
     // Positive first-line indent shortens the first line; hanging (negative) lengthens it.
@@ -173,33 +334,50 @@ function layoutParagraph(
   const newline = (): void => {
     accHeight += lineHeightPt(p, cur, ctx);
     lines.push(cur);
+    wrapOffsets.push(plainPos);
     cur = { font: 0, image: 0 };
     used = 0;
   };
   const defaultFont = resolveParagraphDefaultFontPt(p, ctx);
+  const widthOf = (text: string, font: number, runStyle: RunStyle): number =>
+    textWidthPt(text, font, runStyle, advance);
 
   const addText = (text: string, runStyle: RunStyle): void => {
     const font = runStyle.fontSizePt ?? defaultFont;
     if (noWrap) {
       bumpFont(font, runStyle);
-      used += textWidthPt(text, font, runStyle);
+      used += widthOf(text, font, runStyle);
+      plainPos += text.length;
       return;
     }
     for (const token of text.split(/(\s+)/)) {
       if (token === '') continue;
       const isSpace = /^\s+$/.test(token);
-      if (isSpace && used === 0) continue;
-      let w = textWidthPt(token, font, runStyle);
+      if (isSpace && used === 0) {
+        plainPos += token.length;
+        continue;
+      }
+      const fullW = widthOf(token, font, runStyle);
+      let w = fullW;
       bumpFont(font, runStyle);
       if (!isSpace && used > 0 && used + w > capacity()) newline();
       bumpFont(font, runStyle);
       // Overlong word: spill over as many full lines as needed.
+      let tokenOff = 0;
       while (!isSpace && w > capacity()) {
-        w -= capacity();
+        const cap = capacity();
+        const take =
+          fullW > 0
+            ? Math.max(1, Math.min(token.length - tokenOff - 1, Math.round((cap / fullW) * token.length)))
+            : 1;
+        tokenOff += take;
+        plainPos += take;
+        w -= cap;
         newline();
         bumpFont(font, runStyle);
       }
       used += w;
+      plainPos += token.length - tokenOff;
     }
   };
 
@@ -252,7 +430,7 @@ function layoutParagraph(
           if (isDisplay && (used > 0 || cur.image > 0)) newline();
           const font = cur.font > 0 ? cur.font : defaultFont;
           const fallback = n.fallbackText.trim();
-          const estW = fallback.length > 0 ? textWidthPt(fallback, font, {}) : 0;
+          const estW = fallback.length > 0 ? widthOf(fallback, font, {}) : 0;
           const w = Math.max(MIN_MATH_WIDTH_PT, estW);
           const h = isDisplay ? Math.max(font * 2.2, 24) : font * 1.35;
           if (isDisplay) {
@@ -302,7 +480,159 @@ function layoutParagraph(
       heights[heights.length - 1]! += floats.heightPt - totalTextH;
     }
   }
-  return heights;
+  return { heights, wrapOffsets: [...wrapOffsets, plainPos] };
+}
+
+function layoutParagraph(
+  p: ParagraphBlock,
+  availableWidthPt: number,
+  noWrap = false,
+  ctx?: LineHeightContext,
+  advance?: ShaperAdvanceHook,
+): number[] {
+  return layoutParagraphLayout(p, availableWidthPt, noWrap, ctx, advance).heights;
+}
+
+function plainTextOf(nodes: readonly InlineNode[]): string {
+  let out = '';
+  for (const n of nodes) {
+    switch (n.kind) {
+      case 'text':
+        out += n.text;
+        break;
+      case 'field':
+        out += n.fallbackText;
+        break;
+      case 'footnoteRef':
+        out += n.marker;
+        break;
+      case 'hyperlink':
+        out += plainTextOf(n.children);
+        break;
+      default:
+        break;
+    }
+  }
+  return out;
+}
+
+function walkPlainLen(node: InlineNode): number {
+  switch (node.kind) {
+    case 'text':
+      return node.text.length;
+    case 'field':
+      return node.fallbackText.length;
+    case 'footnoteRef':
+      return node.marker.length;
+    case 'hyperlink':
+      return plainTextOf(node.children).length;
+    default:
+      return 0;
+  }
+}
+
+function splitInlinesAtOffset(
+  nodes: readonly InlineNode[],
+  offset: number,
+): [readonly InlineNode[], readonly InlineNode[]] | null {
+  if (offset <= 0) return null;
+  const left: InlineNode[] = [];
+  const right: InlineNode[] = [];
+  let pos = 0;
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i]!;
+    if (pos >= offset) {
+      right.push(node);
+      continue;
+    }
+    const len = walkPlainLen(node);
+    if (len === 0) {
+      left.push(node);
+      continue;
+    }
+    const end = pos + len;
+    if (offset >= end) {
+      left.push(node);
+      pos = end;
+      continue;
+    }
+    const rel = offset - pos;
+    if (node.kind === 'text') {
+      if (rel <= 0 || rel >= node.text.length) return null;
+      left.push({ ...node, text: node.text.slice(0, rel) });
+      right.push({ ...node, text: node.text.slice(rel) });
+    } else if (node.kind === 'field') {
+      if (rel <= 0 || rel >= node.fallbackText.length) return null;
+      left.push({ ...node, fallbackText: node.fallbackText.slice(0, rel) });
+      right.push({ ...node, fallbackText: node.fallbackText.slice(rel) });
+    } else if (node.kind === 'hyperlink') {
+      const parts = splitInlinesAtOffset(node.children, rel);
+      if (parts === null) return null;
+      left.push({ ...node, children: parts[0] });
+      right.push({ ...node, children: parts[1] });
+    } else {
+      return null;
+    }
+    for (let j = i + 1; j < nodes.length; j++) right.push(nodes[j]!);
+    break;
+  }
+  if (plainTextOf(left).length === 0 || plainTextOf(right).length === 0) return null;
+  if (plainTextOf(left) + plainTextOf(right) !== plainTextOf(nodes)) return null;
+  return [left, right];
+}
+
+function firstFragmentStyle(style: ParagraphStyle): ParagraphStyle {
+  const { spaceAfterPt: _a, ...rest } = style;
+  return rest;
+}
+
+function continuationStyle(style: ParagraphStyle): ParagraphStyle {
+  const { spaceBeforePt: _b, firstLineIndentPt: _f, ...rest } = style;
+  return rest;
+}
+
+/**
+ * Splits a paragraph at a measured wrap offset (plain-text index) instead of a
+ * proportional character guess. Returns `null` when the cut is not a safe inline boundary.
+ */
+export function splitParagraphAtPlainOffset(
+  paragraph: ParagraphBlock,
+  offset: number,
+): [ParagraphBlock, ParagraphBlock] | null {
+  const parts = splitInlinesAtOffset(paragraph.children, offset);
+  if (parts === null) return null;
+  const [leftChildren, rightChildren] = parts;
+  const { id, headingLevel, list, style, pagination, styleId, kind } = paragraph;
+  const first: ParagraphBlock = {
+    kind,
+    style: firstFragmentStyle(style),
+    pagination,
+    children: [...leftChildren],
+    ...(styleId !== undefined ? { styleId } : {}),
+    ...(id !== undefined ? { id } : {}),
+    ...(headingLevel !== undefined ? { headingLevel } : {}),
+    ...(list !== undefined ? { list } : {}),
+  };
+  const cont: ParagraphBlock = {
+    kind,
+    style: continuationStyle(style),
+    pagination,
+    children: [...rightChildren],
+    ...(styleId !== undefined ? { styleId } : {}),
+  };
+  return [first, cont];
+}
+
+function paragraphBorderExtraPt(p: ParagraphBlock): number {
+  const edge = (e: BorderEdge | undefined): number => {
+    if (e === undefined || e.style === 'none') return 0;
+    return Math.max(0, e.widthPt) + Math.max(0, e.spacePt ?? 0);
+  };
+  return edge(p.style.borders?.top) + edge(p.style.borders?.bottom) + edge(p.style.borderBetween);
+}
+
+function formatOf(ctx?: LineHeightContext): string | undefined {
+  return ctx?.documentFormat;
 }
 
 function equalColumns(count: number, availableWidthPt: number): number[] {
@@ -356,7 +686,12 @@ function isHideMarkEmptyCell(cell: TableRow['cells'][number]): boolean {
   return b.children.every((c) => c.kind === 'text' && c.text.length === 0);
 }
 
-function rowHeight(row: TableRow, columnWidthsPt: readonly number[], ctx?: LineHeightContext): number {
+function rowHeight(
+  row: TableRow,
+  columnWidthsPt: readonly number[],
+  ctx?: LineHeightContext,
+  advance?: ShaperAdvanceHook,
+): number {
   if (row.heightRule === 'exact' && row.heightPt !== undefined && row.heightPt > 0) {
     return row.heightPt;
   }
@@ -381,11 +716,11 @@ function rowHeight(row: TableRow, columnWidthsPt: readonly number[], ctx?: LineH
         let bh =
           b.kind === 'paragraph' && cell.noWrap === true
             ? (b.style.spaceBeforePt ?? 0) +
-              layoutParagraph(b, inner, true, ctx).reduce((a, x) => a + x, 0) +
+              layoutParagraph(b, inner, true, ctx, advance).reduce((a, x) => a + x, 0) +
               (b.style.spaceAfterPt ?? 0)
-            : blockHeight(b, inner, ctx);
+            : blockHeight(b, inner, ctx, advance);
         if (b.kind === 'paragraph') {
-          bh -= adjacentParagraphSpacingReductionPt(prevPara, b);
+          bh -= adjacentParagraphSpacingReductionPt(prevPara, b, formatOf(ctx));
           prevPara = b;
         } else {
           prevPara = null;
@@ -401,21 +736,27 @@ function rowHeight(row: TableRow, columnWidthsPt: readonly number[], ctx?: LineH
     : height;
 }
 
-function tableHeight(table: TableBlock, availableWidthPt: number, ctx?: LineHeightContext): number {
+function tableHeight(
+  table: TableBlock,
+  availableWidthPt: number,
+  ctx?: LineHeightContext,
+  advance?: ShaperAdvanceHook,
+): number {
   const widths = resolveTableColumnWidths(table, availableWidthPt);
   let h = 0;
-  for (const r of table.rows) h += rowHeight(r, widths, ctx);
+  for (const r of table.rows) h += rowHeight(r, widths, ctx, advance);
   return h;
 }
 
 /**
  * How much to subtract from the *next* paragraph's measured height so adjacent
- * `spaceAfter` / `spaceBefore` match ECMA-376 §17.3.1.33 / ODF `fo:margin-*`
- * collapsing (`max`, not sum). Same-style `contextualSpacing` suppresses both.
+ * `spaceAfter` / `spaceBefore` match ECMA-376 §17.3.1.33 / ODF `fo:margin-*` / CSS
+ * margin collapsing (`max`, not sum). Same-style `contextualSpacing` suppresses both.
  */
 export function adjacentParagraphSpacingReductionPt(
   prev: ParagraphBlock | null,
   next: ParagraphBlock,
+  _format?: string,
 ): number {
   const before = next.style.spaceBeforePt ?? 0;
   if (prev === null) return 0;
@@ -450,18 +791,23 @@ function measureEmptyParagraphHeightPt(p: ParagraphBlock, ctx?: LineHeightContex
   return lineHeightPt(p, line, ctx);
 }
 
-function blockHeight(block: BlockNode, availableWidthPt: number, ctx?: LineHeightContext): number {
+function blockHeight(
+  block: BlockNode,
+  availableWidthPt: number,
+  ctx?: LineHeightContext,
+  advance?: ShaperAdvanceHook,
+): number {
   switch (block.kind) {
     case 'pageBreak':
       return 0;
     case 'table':
-      return tableHeight(block, availableWidthPt, ctx);
+      return tableHeight(block, availableWidthPt, ctx, advance);
     case 'paragraph': {
       const lines =
         block.children.length === 0
           ? [measureEmptyParagraphHeightPt(block, ctx)]
-          : layoutParagraph(block, availableWidthPt, false, ctx);
-      let h = block.style.spaceBeforePt ?? 0;
+          : layoutParagraph(block, availableWidthPt, false, ctx, advance);
+      let h = (block.style.spaceBeforePt ?? 0) + paragraphBorderExtraPt(block);
       for (const l of lines) h += l;
       return h + (block.style.spaceAfterPt ?? 0);
     }
@@ -471,12 +817,40 @@ function blockHeight(block: BlockNode, availableWidthPt: number, ctx?: LineHeigh
 /**
  * Deterministic, DOM-free typographic estimator. Identical output in Node, Workers and the
  * browser, with zero layout reads. Accuracy is "good enough for page breaks", not pixel exact.
+ *
+ * Passing a loaded `shaper` + font bytes enables HarfBuzz/RustyBuzz advances for complex
+ * scripts and embedded faces. With no options this stays synchronous and does not load WASM.
  */
-export function createHeuristicMeasureAdapter(): MeasureAdapter {
+export function createHeuristicMeasureAdapter(
+  options?: HeuristicMeasureOptions,
+): HeuristicMeasureAdapter {
+  const fontIds: number[] = [];
+  const shaper = options?.shaper;
+  const localHook =
+    options?.measureAdvancePt ??
+    (shaper !== undefined
+      ? buildShaperAdvanceHook(shaper, collectOptionFonts(options?.fonts), fontIds)
+      : undefined);
+
   return {
-    measureBlockHeightPt: (block, availableWidthPt, ctx) => blockHeight(block, availableWidthPt, ctx),
+    measureBlockHeightPt: (block, availableWidthPt, ctx) =>
+      blockHeight(block, availableWidthPt, ctx, localHook),
     measureParagraphLineHeightsPt: (paragraph, availableWidthPt, ctx) =>
-      layoutParagraph(paragraph, availableWidthPt, false, ctx),
-    measureTableRowHeightPt: (row, columnWidthsPt, ctx) => rowHeight(row, columnWidthsPt, ctx),
+      layoutParagraph(paragraph, availableWidthPt, false, ctx, localHook),
+    measureTableRowHeightPt: (row, columnWidthsPt, ctx) =>
+      rowHeight(row, columnWidthsPt, ctx, localHook),
+    measureParagraphWrapOffsets: (paragraph, availableWidthPt, ctx) =>
+      layoutParagraphLayout(paragraph, availableWidthPt, false, ctx, localHook).wrapOffsets,
+    dispose: () => {
+      if (shaper === undefined) return;
+      for (const id of fontIds) {
+        try {
+          shaper.unregisterFont(id);
+        } catch {
+          /* already freed */
+        }
+      }
+      fontIds.length = 0;
+    },
   };
 }

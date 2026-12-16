@@ -149,10 +149,15 @@
           "spec": "ECMA-376",
           "edition": "5th",
           "ref": "Part 1 §17.16.18 w:fldChar, §17.16.19 w:fldSimple"
+        },
+        {
+          "spec": "MS-OI29500",
+          "edition": "current",
+          "ref": "fldLock attribute (Part 1 §17.16.19 w:fldSimple)",
+          "method": "spec-cache text search"
         }
       ],
-      "confidence": "spec-stated",
-      "needs": "confirm locked-field display in Microsoft Word"
+      "confidence": "spec-stated"
     },
     {
       "id": "wml.field.dirtyAndSimpleVsComplex",

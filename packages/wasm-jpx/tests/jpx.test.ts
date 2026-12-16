@@ -170,8 +170,10 @@ describe('@office-document-viewer/wasm-jpx', () => {
     expect(streams.length).toBe(4);
 
     // Streams 0 and 1: 32x32 RGB with 4:2:0 subsampling (stream 1 also has XOsiz=1, YOsiz=1)
+    const decodedRgb: Uint8Array[] = [];
     for (const idx of [0, 1]) {
       const dec = parsePng(mod.decodeJpxToPng(streams[idx]!));
+      decodedRgb.push(dec.pixels);
       expect(dec.width).toBe(32);
       expect(dec.height).toBe(32);
       expect(dec.colorType).toBe(2);
@@ -180,25 +182,35 @@ describe('@office-document-viewer/wasm-jpx', () => {
         return [dec.pixels[off], dec.pixels[off + 1], dec.pixels[off + 2]];
       };
       expect(px(0, 0)).toEqual([0, 0, 0]);
+      expect(px(7, 0)).toEqual([57, 0, 0]);
+      expect(px(8, 0)).toEqual([65, 0, 255]);
       expect(px(31, 0)).toEqual([255, 0, 255]);
       expect(px(0, 15)).toEqual([0, 119, 255]);
       expect(px(0, 16)).toEqual([0, 136, 0]);
       expect(px(31, 31)).toEqual([255, 255, 0]);
     }
+    expect([...decodedRgb[0]!]).toEqual([...decodedRgb[1]!]);
 
-    // Stream 2: 32x32 single-component subsampled (2, 2)
+    // Stream 2: 32x32 single-component subsampled (2, 2) — 16x16 upsampled to 32x32 grayscale ramp
     const dec2 = parsePng(mod.decodeJpxToPng(streams[2]!));
     expect(dec2.width).toBe(32);
     expect(dec2.height).toBe(32);
     expect(dec2.colorType).toBe(0);
-    expect(dec2.pixels[0]).toBe(0);
-    expect(dec2.pixels[31]).toBe(255);
+    for (let x = 0; x < 32; x++) {
+      const expected = Math.floor(x / 2) * 17;
+      expect(dec2.pixels[x]).toBe(expected);
+      expect(dec2.pixels[31 * 32 + x]).toBe(expected);
+    }
 
-    // Stream 3: 32x32 2-component (1,1) + (2,1)
+    // Stream 3: 32x32 2-component (1,1) + (2,1) — horizontal ramp in ch0, vertical ramp in ch1
     const dec3 = parsePng(mod.decodeJpxToPng(streams[3]!));
     expect(dec3.width).toBe(32);
     expect(dec3.height).toBe(32);
     expect(dec3.colorType).toBe(4);
+    expect([dec3.pixels[0], dec3.pixels[1]]).toEqual([0, 0]);
+    expect([dec3.pixels[31 * 2], dec3.pixels[31 * 2 + 1]]).toEqual([255, 0]);
+    expect([dec3.pixels[31 * 32 * 2], dec3.pixels[31 * 32 * 2 + 1]]).toEqual([0, 255]);
+    expect([dec3.pixels[(31 * 32 + 31) * 2], dec3.pixels[(31 * 32 + 31) * 2 + 1]]).toEqual([255, 255]);
   });
 
   it('decodes red_stamp.pdf 100x100 RGB 5-level wavelet stream', () => {
@@ -246,6 +258,37 @@ describe('@office-document-viewer/wasm-jpx', () => {
     // px0 CMYK=(128,255,128,128) -> R=((127*127+127)/255)=63, G=0, B=63
     // px1 CMYK=(0,255,0,0) -> R=255, G=0, B=255
     expect([...dec.pixels]).toEqual([63, 0, 63, 255, 0, 255]);
+  });
+
+  it('unpremultiplies RGBA channels when JP2 cdef marks premultiplied opacity (typ=2)', () => {
+    const smask0 = extractJpxStreamsFromPdf('jpx_smaskindata.pdf')[0]!;
+    const csOff = mod.probeJpxHeader(smask0).codestreamOffset;
+    const cs = smask0.subarray(csOff);
+
+    const sig = Uint8Array.from([0x00, 0x00, 0x00, 0x0c, 0x6a, 0x50, 0x20, 0x20, 0x0d, 0x0a, 0x87, 0x0a]);
+    const ftyp = jp2Box('ftyp', Uint8Array.from([0x6a, 0x70, 0x32, 0x20, 0, 0, 0, 0, 0x6a, 0x70, 0x32, 0x20]));
+    const ihdr = jp2Box('ihdr', Uint8Array.from([0, 0, 0, 1, 0, 0, 0, 2, 0, 4, 7, 7, 0, 0]));
+    const colrSrgb = jp2Box('colr', Uint8Array.from([1, 0, 0, 0, 0, 0, 16]));
+    const cdefPremul = jp2Box(
+      'cdef',
+      Uint8Array.from([
+        0, 4,
+        0, 0, 0, 0, 0, 1,
+        0, 1, 0, 0, 0, 2,
+        0, 2, 0, 0, 0, 3,
+        0, 3, 0, 2, 0, 0,
+      ]),
+    );
+    const jp2h = jp2Box('jp2h', concatBytes(ihdr, colrSrgb, cdefPremul));
+    const jp2c = jp2Box('jp2c', cs);
+    const premulJp2 = concatBytes(sig, ftyp, jp2h, jp2c);
+
+    const dec = parsePng(mod.decodeJpxToPng(premulJp2));
+    expect(dec.width).toBe(2);
+    expect(dec.height).toBe(1);
+    expect(dec.colorType).toBe(6);
+    // px0 (128,255,128,128) unpremultiplied -> (255,255,255,128); px1 (0,255,0,0) unchanged
+    expect([...dec.pixels]).toEqual([255, 255, 255, 128, 0, 255, 0, 0]);
   });
 
   it('rejects invalid, empty, corrupt, and oversized inputs with typed errors', () => {

@@ -4,6 +4,7 @@ import type { RenderContext } from './context.js';
 import {
   bordersToCss,
   cellDiagonalBackground,
+  escapeAttr,
   escapeHtml,
   isDarkTheme,
   isLightHexColor,
@@ -108,13 +109,22 @@ function buildHeaderAccessibility(
   };
 }
 
+function tableAnchorAttrs(tableIdx: number, tableNodeId: string, tableId?: string): string {
+  const idAttr = tableId !== undefined && tableId.length > 0 ? ` id="${escapeAttr(tableId)}"` : '';
+  return `${idAttr} data-odv-table-idx="${tableIdx}" data-odv-node-id="${escapeAttr(tableNodeId)}"`;
+}
+
 function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderContext): string {
+  const tableIdx = ++ctx.tableCounter;
+  const tableNodeId =
+    table.id !== undefined && table.id.length > 0 ? table.id : `table-${tableIdx}`;
+  const anchorAttrs = tableAnchorAttrs(tableIdx, tableNodeId, table.id);
   const hasExplicitCols = table.columnWidthsPt.some((w) => w > 0);
   const colgroup = hasExplicitCols
-    ? `<colgroup>${table.columnWidthsPt
+    ? `<colgroup${anchorAttrs}>${table.columnWidthsPt
         .map((w) => (w > 0 ? `<col${styleAttr({ width: pt(w) })} />` : '<col />'))
         .join('')}</colgroup>`
-    : '';
+    : `<colgroup${anchorAttrs}></colgroup>`;
 
   const tableStyle: Record<string, string | undefined> = {};
   if (table.widthPct !== undefined) {
@@ -157,7 +167,6 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
   const headerRows = rows.slice(0, headerEnd);
   const bodyRows = rows.slice(headerEnd);
 
-  const tableIdx = ++ctx.tableCounter;
   const a11y = buildHeaderAccessibility(headerRows, bodyRows, tableIdx);
 
   const renderRow = (row: (typeof rows)[number], cellTag: 'th' | 'td', rowIdx: number): string => {

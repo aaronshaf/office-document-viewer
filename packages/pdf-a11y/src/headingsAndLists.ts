@@ -406,6 +406,67 @@ const PURE_DATE_RE = new RegExp(
 const TRAILING_DATE_RE = new RegExp(`,\\s*(?:\\d{1,2}\\s+)?(?:${MONTHS})\\.?\\s+\\d{4}$`, 'i');
 const CAPTION_LIKE_RE = /^(?:Illustration|Figure|Fig\.|Table|Listing|Algorithm)\s+[A-Z]?\d+(?:[.:]\d+)*[.:]?\s/i;
 const DOT_LEADER_RE = /(?:\.\s*){4,}/;
+const DOT_LEADER_PAGE_RE = /(?:\.\s*){4,}\s*(?:\d{1,4}|[ivxlcdm]{1,6})\s*$/i;
+const TRAILING_PAGE_RE = /^(?:\d{1,4}|[ivxlcdm]{1,6})$/i;
+const OUTLINE_ENTRY_RE = /^(?:chapter\s+\d+\b|appendix\s+[a-z0-9]+\b|\d+(?:\.\d+){1,4}\s+\S)/i;
+/**
+ * A TOC row: dot leaders, or a page number sitting far to the right of the title.
+ * The gap is the leader, whether or not the dots were painted.
+ */
+function lineHasLeaderGap(line: VisualLine): boolean {
+  if (DOT_LEADER_PAGE_RE.test(line.text)) return true;
+  const spans = line.spans
+    .filter((s) => (s.actualText ?? s.text).trim() !== '')
+    .sort((a, b) => a.xPt - b.xPt);
+  if (spans.length < 2) return false;
+  const last = spans[spans.length - 1];
+  const prev = spans[spans.length - 2];
+  if (last === undefined || prev === undefined) return false;
+  if (!TRAILING_PAGE_RE.test((last.actualText ?? last.text).trim())) return false;
+  const prevRight = prev.xPt + (prev.widthPt ?? Math.max(8, prev.fontSizePt * 0.5));
+  // A real leader is a wide gap out to the right margin, not a 1–2 em tab.
+  return last.xPt - prevRight >= Math.max(150, 8 * last.fontSizePt);
+}
+
+/**
+ * A short outline stub (`2.1 xxx`, `Abstract …… i`). Full-width numbered lines
+ * stay eligible to merge with their continuation; only these stubs are atomic.
+ */
+function isShortOutlineStub(line: VisualLine): boolean {
+  const text = line.text.trim();
+  // Very short leader rows (`Abstract i`) and dotted stubs (`2.1 xxx`).
+  // Longer contents lines stay with their continuation so a contents block
+  // that the author stored as one paragraph keeps its crossing 4-grams.
+  if (lineHasLeaderGap(line)) {
+    const pageTok = text.match(/\s([ivxlcdm]+|\d+)$/i)?.[1] ?? '';
+    // Roman-numeral leaders are front-matter contents rows (`Abstract i`).
+    if (/^[ivxlcdm]+$/i.test(pageTok) && pageTok.length <= 4 && text.length <= 42) return true;
+    if (text.length <= 12) return true;
+  }
+  if (text.length > 10 || line.x1 - line.x0 > 80) return false;
+  return OUTLINE_ENTRY_RE.test(text);
+}
+
+/**
+ * Same-baseline pair split by a tab: a short label on the left (`2G`) and the
+ * phrase it defines on the right. They are one entry, not two paragraphs and
+ * not two columns.
+ */
+function sameBaselineTab(prev: VisualLine, next: VisualLine): boolean {
+  if (prev.dir === 'rtl' || next.dir === 'rtl' || prev.rotated || next.rotated) return false;
+  if (Math.abs(next.y - prev.y) > Math.max(1.2, 0.25 * Math.max(prev.size, next.size))) return false;
+  const left = prev.text.trim();
+  const right = next.text.trim();
+  const leftCompact = left.replace(/\s+/g, '');
+  if (leftCompact.length === 0 || leftCompact.length > 8 || left.split(/\s+/).length > 2 || right.length === 0) {
+    return false;
+  }
+  const acronym = /^[A-Z0-9][A-Z0-9+\-]*$/.test(leftCompact);
+  const symbol = /^[\p{L}]\s+[\p{L}\p{N}]+$/u.test(left);
+  if (!acronym && !symbol) return false;
+  if (next.x0 < prev.x1 - 1) return false;
+  return next.x0 - prev.x1 >= Math.max(16, 1.2 * prev.size);
+}
 
 /**
  * Cover-page / front-matter lines that must never be promoted to headings: e-mail
@@ -691,6 +752,9 @@ export function buildDocumentSemanticBlocks(
               ? ai.authorLevel === bi.authorLevel && a.role === b.role
               : ai.tierKey === bi.tierKey;
           const dy = b.y - a.y;
+          // Adjacent TOC stubs are separate blocks. A single leader row may still
+          // join a continuation line that is not itself a stub.
+          if (isShortOutlineStub(a) || isShortOutlineStub(b)) break;
           // A multi-line document title split across two tiers (e.g. "… TRANSACTIONS and" / "JOURNALS (2022)").
           const titleMerge =
             !sameTier &&
@@ -760,6 +824,16 @@ export function buildDocumentSemanticBlocks(
         const prev = lines[j] as VisualLine;
         const next = lines[j + 1] as VisualLine;
         if (next.rotated !== prev.rotated) break;
+        // A tab-split glossary row (`2G` | `Second Generation`) is one entry.
+        // The next row must not join it, or every 2–3 token gram disappears.
+        if (sameBaselineTab(prev, next)) {
+          grp.push(next);
+          if (next.x1 > maxX1) maxX1 = next.x1;
+          j++;
+          continue;
+        }
+        if (grp.some((line, idx) => idx > 0 && sameBaselineTab(grp[idx - 1] as VisualLine, line))) break;
+        if (isShortOutlineStub(prev) || isShortOutlineStub(next)) break;
         if (shortLabelLine(prev) || shortLabelLine(next)) break;
         const dy = next.y - prev.y;
         const alignedWrap =

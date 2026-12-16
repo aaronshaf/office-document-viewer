@@ -147,10 +147,11 @@
       "value": "complex-script size is separate from w:sz; if absent it does not inherit w:sz",
       "provenance": [
         { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.38 w:sz, §17.3.2.39 w:szCs" },
+        { "spec": "MS-OI29500", "edition": "current", "ref": "§2.1.99(a) Part 1 §17.3.2.39 szCs" },
         { "spec": "corpus", "ref": "t04-sizes" }
       ],
       "confidence": "observed-in-LibreOffice",
-      "needs": "confirm in Microsoft Word"
+      "needs": "confirm in Microsoft Word whether an absent w:szCs inherits w:sz for runs using cs or rtl (MS-OI29500 §2.1.99(a) covers only which runs use the complex-script size)"
     },
     {
       "id": "wml.toggle.xor",
@@ -159,11 +160,11 @@
       "value": "toggle property: when true in both paragraph style chain and character style chain, effective value flips. Direct formatting on the run is absolute.",
       "provenance": [
         { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.7.3 Toggle Properties" },
-        { "spec": "MS-OI29500", "edition": "current", "ref": "§2.1.230 Part 1 §17.7.3 Toggle Properties" },
+        { "spec": "MS-OI29500", "edition": "current", "ref": "§2.1.230(a) Part 1 §17.7.3 Toggle Properties" },
         { "spec": "corpus", "ref": "t05-toggle-styles" }
       ],
-      "confidence": "observed-in-LibreOffice",
-      "needs": "confirm in Microsoft Word"
+      "note": "Word resolves toggle properties across style levels: with a document default of true, the effective value is true when the property is false on an even number of levels (MS-OI29500 §2.1.230(a)). Resolved for Word; LibreOffice observation retained.",
+      "confidence": "observed-in-LibreOffice"
     },
     {
       "id": "wml.default.size",

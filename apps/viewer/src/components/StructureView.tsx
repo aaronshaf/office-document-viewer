@@ -13,16 +13,257 @@ import { useTranslation } from 'react-i18next';
 import {
   buildStructureTree,
   filterStructureTree,
+  isJumpable,
   type StructureCategory,
   type StructureNode,
   type StructureTreeSummary,
 } from '../lib/structureTree';
+import {
+  buildAccessibilityAuditReport,
+  formatAccessibilityAuditJson,
+  formatAccessibilityAuditMarkdown,
+} from '../lib/auditExport';
+import {
+  READ_ALOUD_RATES,
+  buildReadingQueue,
+  createReadAloudController,
+  isSpeechSynthesisSupported,
+  type ReadAloudController,
+  type ReadAloudLabels,
+  type ReadAloudStatus,
+  type ReadingItem,
+  type ReadAloudState,
+} from '../lib/readAloud';
 import styles from './StructureView.module.css';
+
+/** Where an activated node should land: Pages (fixed layout), Reader (reflow) or the current stage mode. */
+export type StructureJumpTarget = 'pages' | 'reader';
+
+export interface StructureJumpOptions {
+  readonly target?: StructureJumpTarget;
+  /** Move keyboard focus to the element (Enter / buttons). Pointer clicks in Split View only scroll + highlight. */
+  readonly focus?: boolean;
+}
+
+/** Shared by the Structure view and the Viewer (Reader-mode strip / shortcut). */
+export interface ReadAloudApi {
+  readonly supported: boolean;
+  readonly state: ReadAloudState;
+  readonly rate: number;
+  readonly current: ReadingItem | null;
+  readonly status: ReadAloudStatus | null;
+  play(startNodeId?: string): void;
+  toggle(startNodeId?: string): void;
+  pause(): void;
+  resume(): void;
+  stop(): void;
+  nextHeading(): void;
+  prevHeading(): void;
+  setRate(rate: number): void;
+}
 
 export interface StructureViewProps {
   readonly doc: OfficeDocumentIR;
   readonly title?: string;
-  readonly onJumpToTarget?: (node: StructureNode) => void;
+  readonly onJumpToTarget?: (node: StructureNode, options?: StructureJumpOptions) => void;
+  /** `split` = side pane next to the live document (clicks jump immediately without leaving Structure). */
+  readonly variant?: 'full' | 'split';
+  /** Shows the Split view toggle when provided. */
+  readonly onToggleSplit?: () => void;
+  /** False below the 960px breakpoint: the toggle is disabled with an explanation. */
+  readonly splitAvailable?: boolean;
+  readonly readAloud?: ReadAloudApi;
+}
+
+const summaryCache = new WeakMap<OfficeDocumentIR, { readonly title: string | undefined; readonly summary: StructureTreeSummary }>();
+
+/** Builds (and memoises per document) the Structure tree, shared by the view, Read Aloud and the audit. */
+export function getStructureSummary(doc: OfficeDocumentIR, title?: string): StructureTreeSummary {
+  const cached = summaryCache.get(doc);
+  if (cached !== undefined && cached.title === title) return cached.summary;
+  const summary = buildStructureTree(doc, title);
+  summaryCache.set(doc, { title, summary });
+  return summary;
+}
+
+function readAloudLabels(t: TFunction): ReadAloudLabels {
+  return {
+    heading: t('structure.spokenHeading', 'Heading level'),
+    table: t('structure.spokenTable', 'Table'),
+    tableSummary: (rows, cols) =>
+      t('structure.readAloud.tableSummary', '{{rows}} rows, {{cols}} columns', { rows, cols }),
+    figure: t('structure.spokenFigure', 'Figure'),
+    figureNoAlt: t('structure.readAloud.figureNoAlt', 'Figure without description'),
+    math: t('structure.spokenMath', 'Equation'),
+    footnote: t('structure.spokenFootnote', 'Footnote'),
+    form: t('structure.spokenForm', 'Form field'),
+  };
+}
+
+/**
+ * Owns the Read Aloud controller for a document. Lazy: the reading queue is only built on the first `play`.
+ * `onItemChange` fires for every spoken item (and with `null` when speech stops) so the host can highlight
+ * the matching element in Reader / Pages.
+ */
+export function useReadAloud(
+  doc: OfficeDocumentIR,
+  title: string | undefined,
+  onItemChange?: (item: ReadingItem | null) => void,
+): ReadAloudApi {
+  const { t, i18n } = useTranslation();
+  const supported = isSpeechSynthesisSupported();
+  const [state, setState] = useState<ReadAloudState>(supported ? 'idle' : 'unsupported');
+  const [rate, setRateState] = useState(1);
+  const [current, setCurrent] = useState<ReadingItem | null>(null);
+  const [status, setStatus] = useState<ReadAloudStatus | null>(null);
+  const controllerRef = useRef<ReadAloudController | null>(null);
+  const rateRef = useRef(1);
+  const onItemRef = useRef(onItemChange);
+  onItemRef.current = onItemChange;
+  const tRef = useRef(t);
+  tRef.current = t;
+  const langRef = useRef(i18n.language);
+  langRef.current = i18n.language;
+
+  // A new document invalidates the queue and any speech in flight.
+  useEffect(() => {
+    return () => {
+      controllerRef.current?.destroy();
+      controllerRef.current = null;
+      setCurrent(null);
+      setState(isSpeechSynthesisSupported() ? 'idle' : 'unsupported');
+      onItemRef.current?.(null);
+    };
+  }, [doc]);
+
+  // Speech must never outlive the page.
+  useEffect(() => {
+    const stop = (): void => controllerRef.current?.destroy();
+    window.addEventListener('pagehide', stop);
+    return () => {
+      window.removeEventListener('pagehide', stop);
+      stop();
+    };
+  }, []);
+
+  const ensure = useCallback(
+    (): ReadAloudController => {
+      let controller = controllerRef.current;
+      if (controller === null) {
+        const queue = buildReadingQueue(
+          getStructureSummary(doc, title),
+          undefined,
+          readAloudLabels(tRef.current),
+        );
+        const speechLang = (doc.metadata.language ?? '').trim() || langRef.current;
+        controller = createReadAloudController({
+          queue,
+          rate: rateRef.current,
+          lang: speechLang,
+          onItemChange: (item) => {
+            setCurrent(item);
+            onItemRef.current?.(item);
+          },
+          onStateChange: setState,
+          onStatus: setStatus,
+        });
+        controllerRef.current = controller;
+      }
+      return controller;
+    },
+    [doc, title],
+  );
+
+  return useMemo<ReadAloudApi>(() => {
+    const api: ReadAloudApi = {
+      supported,
+      state,
+      rate,
+      current,
+      status,
+      play(startNodeId) {
+        setStatus(null);
+        const controller = ensure();
+        if (startNodeId !== undefined) {
+          const queue = controller.getQueue();
+          // Start at the node, or the first speakable item after it in document order.
+          const direct = queue.find((q) => q.nodeId === startNodeId);
+          if (direct !== undefined) {
+            controller.play(direct.index);
+            return;
+          }
+          const tail = buildReadingQueue(getStructureSummary(doc, title), startNodeId, readAloudLabels(tRef.current));
+          const first = tail[0];
+          const at = first === undefined ? -1 : queue.findIndex((q) => q.nodeId === first.nodeId);
+          controller.play(at >= 0 ? at : undefined);
+          return;
+        }
+        controller.play();
+      },
+      toggle(startNodeId) {
+        const controller = controllerRef.current;
+        if (controller !== null && controller.getState() === 'playing') {
+          controller.pause();
+          return;
+        }
+        if (controller !== null && controller.getState() === 'paused') {
+          controller.resume();
+          return;
+        }
+        api.play(startNodeId);
+      },
+      pause: () => controllerRef.current?.pause(),
+      resume: () => controllerRef.current?.resume(),
+      stop: () => controllerRef.current?.stop(),
+      nextHeading: () => {
+        ensure().nextHeading();
+      },
+      prevHeading: () => {
+        ensure().prevHeading();
+      },
+      setRate(next) {
+        const applied = controllerRef.current?.setRate(next) ?? Math.min(2, Math.max(0.75, next));
+        rateRef.current = applied;
+        setRateState(applied);
+      },
+    };
+    return api;
+  }, [supported, state, rate, current, status, ensure, doc, title]);
+}
+
+function downloadText(filename: string, mime: string, text: string): boolean {
+  if (typeof document === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    return false;
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
+}
+
+function safeFileStem(title: string): string {
+  const stem = title.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^-+|-+$/g, '');
+  return stem === '' ? 'document' : stem.slice(0, 80);
+}
+
+/** Path of node ids from the root to `id` (inclusive), or `[]` when absent. */
+function pathTo(root: StructureNode, id: string): string[] {
+  const walk = (node: StructureNode, trail: string[]): string[] | null => {
+    const next = [...trail, node.id];
+    if (node.id === id) return next;
+    for (const c of node.children) {
+      const found = walk(c, next);
+      if (found !== null) return found;
+    }
+    return null;
+  };
+  return walk(root, []) ?? [];
 }
 
 const FILTER_PILLS: readonly { readonly cat: StructureCategory; readonly labelKey: string; readonly fallback: string }[] =
@@ -110,9 +351,20 @@ function collectExpandableIds(root: StructureNode): string[] {
   return ids;
 }
 
-export function StructureView({ doc, title, onJumpToTarget }: StructureViewProps) {
+export function StructureView({
+  doc,
+  title,
+  onJumpToTarget,
+  variant = 'full',
+  onToggleSplit,
+  splitAvailable = true,
+  readAloud,
+}: StructureViewProps) {
   const { t } = useTranslation();
-  const summary = useMemo(() => buildStructureTree(doc, title), [doc, title]);
+  const summary = useMemo(() => getStructureSummary(doc, title), [doc, title]);
+  const isSplit = variant === 'split';
+  const isPresentation = doc.kind === 'presentation';
+  const [auditStatus, setAuditStatus] = useState('');
   const [category, setCategory] = useState<StructureCategory>('all');
   const [query, setQuery] = useState('');
   const filteredRoot = useMemo(
@@ -131,6 +383,64 @@ export function StructureView({ doc, title, onJumpToTarget }: StructureViewProps
 
   const rows = useMemo(() => flattenVisible(filteredRoot, expanded), [filteredRoot, expanded]);
   const selectedNode = rows.find((r) => r.node.id === selectedId)?.node ?? filteredRoot;
+  const spokenNodeId = readAloud?.current?.nodeId ?? null;
+
+  // Follow the spoken node: expand its ancestors, select it and keep it in view (no focus change, so the
+  // screen reader is not interrupted mid-sentence).
+  useEffect(() => {
+    if (spokenNodeId === null) return;
+    const trail = pathTo(filteredRoot, spokenNodeId);
+    if (trail.length === 0) return;
+    setExpanded((prev) => {
+      const missing = trail.slice(0, -1).filter((id) => !prev.has(id));
+      if (missing.length === 0) return prev;
+      const next = new Set(prev);
+      for (const id of missing) next.add(id);
+      return next;
+    });
+    setSelectedId(spokenNodeId);
+  }, [spokenNodeId, filteredRoot]);
+
+  useEffect(() => {
+    if (spokenNodeId === null) return;
+    const el = treeRef.current?.querySelector<HTMLElement>(`[data-tree-id="${CSS.escape(spokenNodeId)}"]`);
+    el?.scrollIntoView?.({ block: 'nearest' });
+  }, [spokenNodeId, expanded]);
+
+  const jump = useCallback(
+    (node: StructureNode, options?: StructureJumpOptions) => {
+      if (onJumpToTarget && isJumpable(node)) onJumpToTarget(node, options);
+    },
+    [onJumpToTarget],
+  );
+
+  const exportAudit = useCallback(
+    (kind: 'json' | 'markdown' | 'copy') => {
+      const report = buildAccessibilityAuditReport(doc, title ?? summary.root.name, summary);
+      const stem = safeFileStem(title ?? summary.root.name);
+      if (kind === 'json') {
+        const ok = downloadText(`${stem}-accessibility-audit.json`, 'application/json', formatAccessibilityAuditJson(report));
+        setAuditStatus(ok ? t('structure.auditDownloadedJson', 'Audit report downloaded (JSON).') : t('structure.auditFailed', 'The audit report could not be exported.'));
+        return;
+      }
+      const markdown = formatAccessibilityAuditMarkdown(report);
+      if (kind === 'markdown') {
+        const ok = downloadText(`${stem}-accessibility-audit.md`, 'text/markdown', markdown);
+        setAuditStatus(ok ? t('structure.auditDownloadedMarkdown', 'Audit report downloaded (Markdown).') : t('structure.auditFailed', 'The audit report could not be exported.'));
+        return;
+      }
+      const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
+      if (clipboard === undefined) {
+        setAuditStatus(t('structure.auditFailed', 'The audit report could not be exported.'));
+        return;
+      }
+      clipboard.writeText(markdown).then(
+        () => setAuditStatus(t('structure.auditCopied', 'Audit report (Markdown) copied to the clipboard.')),
+        () => setAuditStatus(t('structure.auditFailed', 'The audit report could not be exported.')),
+      );
+    },
+    [doc, title, summary, t],
+  );
 
   const toggleExpand = useCallback((id: string) => {
     setExpanded((prev) => {
@@ -201,9 +511,9 @@ export function StructureView({ doc, title, onJumpToTarget }: StructureViewProps
           }
           break;
         case 'Enter':
-          if (onJumpToTarget && (current.node.targetId || current.node.pageNumber !== undefined)) {
+          if (onJumpToTarget && isJumpable(current.node)) {
             event.preventDefault();
-            onJumpToTarget(current.node);
+            onJumpToTarget(current.node, { focus: true });
           }
           break;
         default:
@@ -223,7 +533,64 @@ export function StructureView({ doc, title, onJumpToTarget }: StructureViewProps
   return (
     <div className={styles.root}>
       <header className={styles.header}>
-        <h2 className={styles.title}>{t('structure.title', 'Document structure')}</h2>
+        <div className={styles.headerTop}>
+          <h2 className={styles.title}>{t('structure.title', 'Document structure')}</h2>
+          <div className={styles.headerActions}>
+            {onToggleSplit ? (
+              <button
+                type="button"
+                className={styles.actionBtn}
+                data-testid="structure-split-toggle"
+                aria-pressed={isSplit}
+                disabled={!splitAvailable && !isSplit}
+                title={
+                  splitAvailable || isSplit
+                    ? t('structure.splitViewHint', 'Show Structure beside the live document')
+                    : t('structure.splitViewUnavailable', 'Split view needs a window at least 960 px wide')
+                }
+                onClick={onToggleSplit}
+              >
+                {t('structure.splitView', 'Split view')}
+              </button>
+            ) : null}
+            <div
+              className={styles.actionGroup}
+              role="group"
+              aria-label={t('structure.auditGroup', 'Accessibility audit export')}
+            >
+              <span className={styles.actionLabel} aria-hidden="true">
+                {t('structure.exportAudit', 'Export audit')}
+              </span>
+              <button
+                type="button"
+                className={styles.actionBtn}
+                data-testid="structure-audit-json"
+                aria-label={t('structure.auditJsonLabel', 'Download accessibility audit as JSON')}
+                onClick={() => exportAudit('json')}
+              >
+                JSON
+              </button>
+              <button
+                type="button"
+                className={styles.actionBtn}
+                data-testid="structure-audit-markdown"
+                aria-label={t('structure.auditMarkdownLabel', 'Download accessibility audit as Markdown')}
+                onClick={() => exportAudit('markdown')}
+              >
+                Markdown
+              </button>
+              <button
+                type="button"
+                className={styles.actionBtn}
+                data-testid="structure-audit-copy"
+                aria-label={t('structure.auditCopyLabel', 'Copy accessibility audit as Markdown')}
+                onClick={() => exportAudit('copy')}
+              >
+                {t('structure.auditCopy', 'Copy')}
+              </button>
+            </div>
+          </div>
+        </div>
         <div className={styles.provenanceBar}>
           <span className={styles.sourceBadge}>{sourceLabel(summary, t)}</span>
           <StructureStats summary={summary} figureAltLabel={figureAltLabel} t={t} />
@@ -233,7 +600,12 @@ export function StructureView({ doc, title, onJumpToTarget }: StructureViewProps
             </span>
           ) : null}
         </div>
+        <p className={styles.statusLine} role="status" aria-live="polite" data-testid="structure-audit-status">
+          {auditStatus}
+        </p>
       </header>
+
+      {readAloud ? <ReadAloudStrip api={readAloud} selectedNodeId={selectedNode.id === summary.root.id ? undefined : selectedNode.id} /> : null}
 
       <div className={styles.toolbar}>
         <div className={styles.pills} role="group" aria-label={t('structure.filters', 'Structure filters')}>
@@ -287,11 +659,18 @@ export function StructureView({ doc, title, onJumpToTarget }: StructureViewProps
                     aria-selected={selected}
                     tabIndex={selected ? 0 : -1}
                     data-tree-id={node.id}
+                    data-read-aloud={spokenNodeId === node.id ? 'true' : undefined}
+                    aria-current={spokenNodeId === node.id ? 'true' : undefined}
                     className={styles.row}
                     onFocus={() => setSelectedId(node.id)}
                     onClick={() => {
                       setSelectedId(node.id);
                       if (hasChildren) toggleExpand(node.id);
+                      // Split View: the live document follows every click without leaving Structure.
+                      if (isSplit) jump(node, { focus: false });
+                    }}
+                    onDoubleClick={() => {
+                      if (!isSplit) jump(node, { focus: true });
                     }}
                   >
                     <span
@@ -321,25 +700,149 @@ export function StructureView({ doc, title, onJumpToTarget }: StructureViewProps
         <p className={styles.spoken}>{spokenLabel(selectedNode, t)}</p>
         {onJumpToTarget ? (
           <div className={styles.jumpRow}>
-            <button
-              type="button"
-              className={styles.jumpBtn}
-              disabled={!selectedNode.targetId && selectedNode.pageNumber === undefined}
-              onClick={() => onJumpToTarget(selectedNode)}
-            >
-              {t('structure.openPages', 'Open in Pages')}
-            </button>
-            <button
-              type="button"
-              className={styles.jumpBtn}
-              disabled={!selectedNode.targetId && selectedNode.pageNumber === undefined}
-              onClick={() => onJumpToTarget(selectedNode)}
-            >
-              {t('structure.openReader', 'Open in Reader')}
-            </button>
+            {isSplit ? (
+              <button
+                type="button"
+                className={styles.jumpBtn}
+                disabled={!isJumpable(selectedNode)}
+                onClick={() => jump(selectedNode, { focus: true })}
+              >
+                {t('structure.showInDocument', 'Show in document')}
+              </button>
+            ) : isPresentation ? (
+              <button
+                type="button"
+                className={styles.jumpBtn}
+                disabled={!isJumpable(selectedNode)}
+                onClick={() => jump(selectedNode, { focus: true })}
+              >
+                {t('structure.openSlides', 'Open in Slides')}
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={styles.jumpBtn}
+                  disabled={!isJumpable(selectedNode)}
+                  onClick={() => jump(selectedNode, { target: 'pages', focus: true })}
+                >
+                  {t('structure.openPages', 'Open in Pages')}
+                </button>
+                <button
+                  type="button"
+                  className={styles.jumpBtn}
+                  disabled={!isJumpable(selectedNode)}
+                  onClick={() => jump(selectedNode, { target: 'reader', focus: true })}
+                >
+                  {t('structure.openReader', 'Open in Reader')}
+                </button>
+              </>
+            )}
           </div>
         ) : null}
       </footer>
+    </div>
+  );
+}
+
+/** Accessible Read Aloud controls: Play/Pause, Stop, previous/next heading and a speed selector. */
+export function ReadAloudStrip({
+  api,
+  selectedNodeId,
+  floating = false,
+}: {
+  readonly api: ReadAloudApi;
+  /** Where Play starts when nothing is being read (the selected Structure row). */
+  readonly selectedNodeId?: string | undefined;
+  readonly floating?: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  const playing = api.state === 'playing';
+  const active = api.state === 'playing' || api.state === 'paused';
+  let message = '';
+  if (!api.supported) {
+    message = t('structure.readAloud.unsupported', 'Read aloud is not available in this browser.');
+  } else if (api.status === 'ended') {
+    message = t('structure.readAloud.ended', 'Finished reading.');
+  } else if (api.status === 'empty') {
+    message = t('structure.readAloud.empty', 'There is nothing to read aloud in this document.');
+  } else if (api.status === 'error') {
+    message = t('structure.readAloud.error', 'Read aloud stopped because of a speech error.');
+  }
+  // The item being spoken is shown but deliberately not a live region: the speech engine already voices it,
+  // and a screen reader announcing it too would talk over the narration.
+  const nowReading =
+    message === '' && api.current !== null
+      ? t('structure.readAloud.nowReading', 'Reading: {{text}}', { text: api.current.text })
+      : '';
+  return (
+    <div
+      className={`${styles.readAloud} ${floating ? styles.readAloudFloating : ''}`}
+      role="group"
+      aria-label={t('structure.readAloud.group', 'Read aloud')}
+      data-testid="read-aloud-strip"
+    >
+      {api.supported ? (
+        <>
+          <button
+            type="button"
+            className={styles.actionBtn}
+            data-testid="read-aloud-play"
+            onClick={() => api.toggle(active ? undefined : selectedNodeId)}
+          >
+            {playing ? t('structure.readAloud.pause', 'Pause') : active ? t('structure.readAloud.resume', 'Resume') : t('structure.readAloud.play', 'Play')}
+          </button>
+          <button
+            type="button"
+            className={styles.actionBtn}
+            data-testid="read-aloud-stop"
+            disabled={!active}
+            onClick={() => api.stop()}
+          >
+            {t('structure.readAloud.stop', 'Stop')}
+          </button>
+          <button
+            type="button"
+            className={styles.actionBtn}
+            data-testid="read-aloud-prev-heading"
+            aria-label={t('structure.readAloud.prevHeading', 'Previous heading')}
+            onClick={() => api.prevHeading()}
+          >
+            <span aria-hidden="true">⏮</span>
+          </button>
+          <button
+            type="button"
+            className={styles.actionBtn}
+            data-testid="read-aloud-next-heading"
+            aria-label={t('structure.readAloud.nextHeading', 'Next heading')}
+            onClick={() => api.nextHeading()}
+          >
+            <span aria-hidden="true">⏭</span>
+          </button>
+          <label className={styles.actionLabel}>
+            <span className="visually-hidden">{t('structure.readAloud.rate', 'Reading speed')}</span>
+            <select
+              className={styles.rateSelect}
+              data-testid="read-aloud-rate"
+              aria-label={t('structure.readAloud.rate', 'Reading speed')}
+              value={String(READ_ALOUD_RATES.includes(api.rate) ? api.rate : 1)}
+              onChange={(event) => api.setRate(Number(event.target.value))}
+            >
+              {READ_ALOUD_RATES.map((r) => (
+                <option key={r} value={String(r)}>
+                  {`${r}×`}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      ) : null}
+      <span className={styles.readAloudNow} data-testid="read-aloud-now">
+        {nowReading}
+      </span>
+      <span className={styles.readAloudNow} role="status" aria-live="polite" data-testid="read-aloud-status">
+        {message}
+      </span>
     </div>
   );
 }

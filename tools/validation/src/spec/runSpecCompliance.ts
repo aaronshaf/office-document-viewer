@@ -2291,8 +2291,8 @@ function clauseRendererXssVirtual(assert: Assert): void {
   assert('script literal escaped', html.includes('&lt;script') && !/<script[^>]*>alert/i.test(html));
   assert('onerror neutralized in text', !/\sonerror=/i.test(html));
   const sheet = getBaseStylesheet('light');
-  assert('.odv-page content-visibility auto on screen', sheet.includes('content-visibility: auto') && sheet.includes('.odv-page'));
-  assert('.odv-page print override visible', /\@media print[\s\S]*\.odv-page[\s\S]*content-visibility:\s*visible/.test(sheet));
+  const pageRule = sheet.match(/\.odv-page\s*\{[^}]+\}/)?.[0] ?? '';
+  assert('.odv-page omits content-visibility auto/hidden so off-screen pages stay in AXTree', pageRule.length > 0 && !pageRule.includes('content-visibility: auto') && !pageRule.includes('content-visibility: hidden'));
   assert('OfficeDocumentViewerElement exported', typeof OfficeDocumentViewerElement === 'function');
   assertIrSound(doc, assert, 'renderer XSS/virtual');
 }
@@ -6195,7 +6195,7 @@ export const SPEC_CLAUSES: readonly ClauseDefinition[] = [
   {
     id: 'Renderer-XSS-Virtual',
     specRef: 'ODV renderer hardening',
-    title: 'End-to-end XSS invariance, odv-page content-visibility, OfficeDocumentViewerElement export',
+    title: 'End-to-end XSS invariance, odv-page AXTree visibility, OfficeDocumentViewerElement export',
     run: clauseRendererXssVirtual,
   },
   {

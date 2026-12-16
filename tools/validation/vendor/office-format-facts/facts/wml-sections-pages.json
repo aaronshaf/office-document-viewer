@@ -121,9 +121,9 @@
       "kind": "behavior",
       "subject": ["w:headerReference", "w:footerReference"],
       "value": "when a section omits a slot (default, first, or even), viewers inherit that slot from the closest preceding section that defines it; referencing an empty header/footer part breaks inheritance",
-      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.10 Header/Footer inheritance" }],
+      "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.10 Header/Footer inheritance" }, { "spec": "MS-OI29500", "edition": "current", "ref": "§2.1.298(b) Part 1 §17.10.5 headerReference; §2.1.299(b) Part 1 §17.10.6 titlePg" }],
       "confidence": "spec-stated",
-      "needs": "confirm empty-header inheritance break in Microsoft Word"
+      "needs": "confirm in Microsoft Word whether a present but empty header/footer part breaks inheritance (omitted-slot and titlePg fallback to the previous section are documented in MS-OI29500 §2.1.298(b) and §2.1.299(b))"
     },
     {
       "id": "wml.cols",

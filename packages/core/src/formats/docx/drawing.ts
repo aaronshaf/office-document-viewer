@@ -5,7 +5,15 @@ import { NS } from '../../xml/namespaces.js';
 import { childElements, findDescendant, firstChild, getAttr, getAttrLocal, textContent, type XmlElement } from '../../xml/parser.js';
 import { transcodeMetafileToSvg } from '../ooxml/metafileToSvg.js';
 import { emuToPt } from '../ooxml/units.js';
-import { parseColorChild, parseSolidFill, presetGeomToPath, resolveEffectiveLine, resolveFillRef } from '../pptx/shapes.js';
+import {
+  blipAlphaModFixOpacity,
+  custGeomToPath,
+  parseColorChild,
+  parseSolidFill,
+  presetGeomToPath,
+  resolveEffectiveLine,
+  resolveFillRef,
+} from '../pptx/shapes.js';
 import type { DocxContext } from './context.js';
 import { parseChartPartDetailed } from './chart.js';
 import { CHARTEX_NS, isChartExXml, parseChartExPartDetailed } from './chartEx.js';
@@ -317,7 +325,9 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
   const isOn = (v: string | undefined): boolean => v === '1' || v === 'true';
   const flipH = isOn(getAttr(xfrm, null, 'flipH'));
   const flipV = isOn(getAttr(xfrm, null, 'flipV'));
-  const crop = parseSrcRectCrop(findDescendant(container, NS.pic, 'blipFill') ?? findDescendant(container, NS.a, 'blipFill'));
+  const blipFill = findDescendant(container, NS.pic, 'blipFill') ?? findDescendant(container, NS.a, 'blipFill');
+  const crop = parseSrcRectCrop(blipFill);
+  const blipOpacity = blipAlphaModFixOpacity(blip);
   const layout = container.localName === 'anchor' ? parseAnchorLayout(container) : undefined;
 
   return {
@@ -331,6 +341,7 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
     ...(flipH ? { flipH: true } : {}),
     ...(flipV ? { flipV: true } : {}),
     ...(crop !== undefined ? { crop } : {}),
+    ...(blipOpacity !== undefined && blipOpacity < 0.9995 ? { opacity: blipOpacity } : {}),
     ...(layout !== undefined ? { layout } : {}),
   };
 }
@@ -613,10 +624,12 @@ function parseAnchoredWpsShape(drawing: XmlElement, ctx: DocxContext): ImageNode
   const spPr = firstChild(wsp, NS.wps, 'spPr');
   const style = firstChild(wsp, NS.wps, 'style');
   const prstGeom = spPr === undefined ? undefined : firstChild(spPr, NS.a, 'prstGeom');
+  const custGeom = spPr === undefined ? undefined : firstChild(spPr, NS.a, 'custGeom');
   const prst = getAttr(prstGeom, null, 'prst');
   const { widthPt, heightPt } = readDrawingMeta(anchor);
-  if (prst === undefined || widthPt === undefined || heightPt === undefined) return undefined;
-  const path = presetGeomToPath(prst, widthPt, heightPt, prstGeom);
+  if (widthPt === undefined || heightPt === undefined) return undefined;
+  const custom = custGeomToPath(custGeom, widthPt, heightPt);
+  const path = custom?.svgPath ?? (prst !== undefined ? presetGeomToPath(prst, widthPt, heightPt, prstGeom) : undefined);
   if (path === undefined) return undefined;
 
   const horizontal = parseAnchorAxis(anchor, 'H');

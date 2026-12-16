@@ -17,6 +17,7 @@ import {
   effectiveOcgVisible,
   isColorKeyMasked,
   isValidBitsPerSample,
+  isValidByteRange,
   jpxSmaskMode,
   selectStitchingSubfunction,
   shadingUsesBackground,
@@ -168,6 +169,7 @@ export const SUITE_FILES = [
   'markup-compat.json',
   'math-equations.json',
   'numbering.json',
+  'odf-pdf-deep.json',
   'opc.json',
   'page-layout.json',
   'paragraph-layout.json',
@@ -5849,6 +5851,96 @@ function evaluateWmlModern(input: Record<string, unknown>): unknown {
   throw new Error(`Unhandled wml-modern input: ${JSON.stringify(input)}`);
 }
 
+// ---------------------------------------------------------------------------
+// Upstream 33b4e00 (Wave 5): ODF enhanced geometry / indexes and PDF AcroForm calc, FieldMDP, XFA, PAdES byte ranges.
+// Probes run the real parser where the runtime implements the behaviour. Where it does not exist anywhere in
+// packages/*, the probe throws `UNIMPLEMENTED: <reason>` so the vector is reported as a known upstream gap.
+// ---------------------------------------------------------------------------
+
+function unimplementedProbe(reason: string): never {
+  throw new Error(`${UNIMPLEMENTED_PREFIX}${reason}`);
+}
+
+/**
+ * `svg:viewBox` span of an ODP `draw:custom-shape` as `odp.ts` resolves it. Absent `svg:viewBox` falls back to the
+ * preset's 21600 span; an explicit non-positive span is passed through unchanged, which the viewer does not repair.
+ */
+function odfViewBoxSpanProbe(explicitSpan: number | null): number {
+  const viewBoxAttr = explicitSpan === null ? '' : ` svg:viewBox="0 0 ${explicitSpan} ${explicitSpan}"`;
+  const doc = parsePresentationDoc(
+    makeOdp(
+      `<draw:page draw:name="p1"><draw:custom-shape svg:x="1cm" svg:y="1cm" svg:width="3cm" svg:height="2cm">` +
+        `<draw:enhanced-geometry${viewBoxAttr} draw:enhanced-path="M 0 0 L 21600 0 L 21600 21600 Z"/></draw:custom-shape></draw:page>`,
+    ),
+  );
+  const element = doc.slides[0]?.elements[0];
+  if (element?.content.type !== 'shape' || element.content.svgViewBox === undefined) {
+    throw new Error('ODP custom-shape did not produce an svgViewBox');
+  }
+  const parts = element.content.svgViewBox.trim().split(/\s+/).map(Number);
+  return parts[2] ?? NaN;
+}
+
+/** `text:index-body` display rule: index-body paragraphs are shown, `*-source` regeneration metadata is not. */
+function odfIndexSourceProbe(hasIndexBody: boolean): 'index-body' | 'regenerated' | 'empty' {
+  const indexBody = hasIndexBody ? '<text:index-body><text:p>IDX-ENTRY-1</text:p></text:index-body>' : '';
+  const body =
+    '<text:table-of-content text:name="TOC1"><text:table-of-content-source text:outline-level="10"/>' +
+    `${indexBody}</text:table-of-content><text:h text:outline-level="1">IDX-HEADING</text:h>`;
+  const text = extractBlocksText(parseFlow(makeOdt(body)).sections[0]?.blocks);
+  if (text.includes('IDX-ENTRY-1')) return 'index-body';
+  return text.split('IDX-HEADING').length - 1 > 1 ? 'regenerated' : 'empty';
+}
+
+/** PAdES full-revision `/ByteRange [off0 len0 off1 len1]` coverage up to the revision end (runtime: `isValidByteRange`). */
+function padesFullRevisionValid(off0: number, len0: number, off1: number, len1: number, revEnd: number): boolean {
+  return isValidByteRange(off0, len0, off1, len1, revEnd);
+}
+
+function evaluateOdfPdfDeep(input: Record<string, unknown>): unknown {
+  switch (input.fn) {
+    case 'odfGeomIf':
+      return unimplementedProbe(
+        'ODF enhanced-geometry equation evaluation (draw:equations, if(cond,a,b)) is not implemented; odp.ts only converts static enhanced-path/viewBox',
+      );
+    case 'odfViewBox': {
+      const span = odfViewBoxSpanProbe(input.explicitSpan === null ? null : Number(input.explicitSpan));
+      if (!(span > 0)) {
+        return unimplementedProbe(
+          'ODF svg:viewBox non-positive span default (21600) is not applied; odp.ts passes an explicit 0 span through',
+        );
+      }
+      return { span };
+    }
+    case 'odfIndexSource':
+      return { source: odfIndexSourceProbe(input.hasIndexBody === true) };
+    case 'afSimpleCalc':
+      return unimplementedProbe(
+        'AcroForm field calculation (/AA /C with SUM/AVG/MIN/MAX) is not implemented; packages/core has no AcroJS or calculation-order evaluator',
+      );
+    case 'fullRevisionByteRange':
+      return {
+        valid: padesFullRevisionValid(
+          Number(input.off0),
+          Number(input.len0),
+          Number(input.off1),
+          Number(input.len1),
+          Number(input.revEnd),
+        ),
+      };
+    case 'fieldMdpLocks':
+      return unimplementedProbe(
+        'PDF FieldMDP signature lock actions (Include/Exclude) are not implemented; signatures.ts and interactive.ts read only DocMDP',
+      );
+    case 'xfaMode':
+      return unimplementedProbe(
+        'XFA detection and static/dynamic mode selection (/AcroForm /XFA) is not implemented; no XFA handling exists in packages/core',
+      );
+    default:
+      throw new Error(`Unhandled odf-pdf-deep input: ${JSON.stringify(input)}`);
+  }
+}
+
 /** Real ODV `ViewerOracle` backed by `@office-document-viewer/core` and `@office-document-viewer/renderer`. */
 export const odvViewerOracle: ViewerOracle = {
   evaluate(suite: string, input: Record<string, unknown>): unknown {
@@ -5949,6 +6041,8 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluateDmlGuidesEffects(input);
       case 'wml-modern':
         return evaluateWmlModern(input);
+      case 'odf-pdf-deep':
+        return evaluateOdfPdfDeep(input);
       default:
         throw new Error(`Unknown conformance suite: ${suite}`);
     }

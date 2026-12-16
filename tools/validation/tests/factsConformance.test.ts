@@ -12,7 +12,24 @@ import {
   pdfFactProbeDocument,
   runFactsConformance,
   SUITE_FILES,
+  UNIMPLEMENTED_PREFIX,
 } from '../src/facts/viewerOracle.js';
+
+/**
+ * Upstream office-format-facts 33b4e00 (Waves 5-6) vectors whose behaviour has no implementation in packages/*.
+ * Each probe throws `UNIMPLEMENTED: <reason>` instead of faking a result. Ratchet: a listed vector must keep
+ * throwing, and nothing outside this set may throw UNIMPLEMENTED. Remove an entry only when its runtime lands.
+ */
+const KNOWN_UPSTREAM_GAPS_WAVE16 = new Set<string>([
+  'odf-pdf-deep/odf-geom-if-pos',
+  'odf-pdf-deep/odf-geom-if-zero-false',
+  'odf-pdf-deep/odf-viewbox-nonpositive-default',
+  'odf-pdf-deep/af-simple-sum',
+  'odf-pdf-deep/af-simple-avg-floor',
+  'odf-pdf-deep/af-simple-min-negative',
+  'odf-pdf-deep/fieldmdp-include-miss',
+  'odf-pdf-deep/xfa-dynamic-stub',
+]);
 
 describe('office-format-facts: vendored snapshot integrity', () => {
   it('matches all UPSTREAM.json SHA-256 checksums', () => {
@@ -25,7 +42,7 @@ describe('office-format-facts: vendored snapshot integrity', () => {
     const onDisk = discoverSuiteFiles();
     expect(onDisk).toEqual([...SUITE_FILES].sort());
     const suites = loadConformanceSuites();
-    expect(suites.length).toBeGreaterThanOrEqual(48);
+    expect(suites.length).toBe(49);
   });
 });
 
@@ -35,6 +52,13 @@ describe('office-format-facts: Lean conformance suites via ODV ViewerOracle', ()
   for (const suite of suites) {
     describe(`suite: ${suite.suite}`, () => {
       for (const testCase of suite.cases) {
+        const gapId = `${suite.suite}/${testCase.id}`;
+        if (KNOWN_UPSTREAM_GAPS_WAVE16.has(gapId)) {
+          it(`${testCase.id} (known upstream gap: UNIMPLEMENTED probe)`, () => {
+            expect(() => odvViewerOracle.evaluate(suite.suite, testCase.input)).toThrow(UNIMPLEMENTED_PREFIX);
+          });
+          continue;
+        }
         it(testCase.id, () => {
           const actual = odvViewerOracle.evaluate(suite.suite, testCase.input);
           expect(deepEqual(actual, testCase.expected)).toBe(true);
@@ -43,14 +67,22 @@ describe('office-format-facts: Lean conformance suites via ODV ViewerOracle', ()
     });
   }
 
-  it('passes all 559 Lean conformance vectors through real code with zero gaps and zero failures', () => {
+  it('passes 565 of 573 Lean conformance vectors through real code; the 8 remaining are the listed upstream gaps', () => {
     const report = runFactsConformance(odvViewerOracle);
-    expect(report.totalCases).toBeGreaterThanOrEqual(559);
-    expect(report.suites.length).toBeGreaterThanOrEqual(48);
+    expect(report.totalCases).toBe(573);
+    expect(report.suites.length).toBe(49);
     expect(report.failed).toBe(0);
-    expect(report.unimplemented).toBe(0);
-    expect(report.unimplementedIds).toEqual([]);
-    expect(report.passed).toBe(report.totalCases);
+    expect(report.passed).toBe(565);
+    expect(report.unimplemented).toBe(KNOWN_UPSTREAM_GAPS_WAVE16.size);
+    expect([...report.unimplementedIds].sort()).toEqual([...KNOWN_UPSTREAM_GAPS_WAVE16].sort());
+  });
+
+  it('ratchet: every known upstream gap still throws UNIMPLEMENTED (a gap that starts passing must be delisted)', () => {
+    const report = runFactsConformance(odvViewerOracle);
+    const stillGaps = new Set(report.unimplementedIds);
+    for (const gap of KNOWN_UPSTREAM_GAPS_WAVE16) {
+      expect(stillGaps.has(gap), `${gap} no longer throws UNIMPLEMENTED`).toBe(true);
+    }
   });
 });
 

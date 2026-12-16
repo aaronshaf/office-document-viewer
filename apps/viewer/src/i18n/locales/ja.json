@@ -152,7 +152,10 @@
       "exportedFormData": "フォームデータを JSON としてエクスポートしました",
       "importInvalid": "このファイルは有効な注釈のエクスポートではありません",
       "importTooLarge": "この注釈ファイルは大きすぎてインポートできません",
-      "structureView": "構造表示"
+      "structureView": "構造表示",
+      "slidesView": "スライド表示",
+      "splitViewOn": "分割表示をオンにしました：ドキュメントの横に構造を表示",
+      "splitViewOff": "分割表示をオフにしました"
     },
     "copy": {
       "failed": "コピーに失敗しました",
@@ -261,7 +264,9 @@
       "importAnnotations": "注釈をインポート（JSON）…",
       "exportFormData": "フォームデータをエクスポート（JSON）",
       "structure": "構造",
-      "slides": "スライド"
+      "slides": "スライド",
+      "splitView": "分割表示（ドキュメントの横に構造）",
+      "readAloud": "読み上げ"
     },
     "reactions": {
       "pill": "リアクション {{emoji}} ({{n}}) 「{{quote}}」 — {{action}}",
@@ -319,7 +324,9 @@
       "nextPage": "次のページ",
       "inspectorPanel": "ドキュメントインスペクター",
       "structure": "構造",
-      "slides": "スライド"
+      "slides": "スライド",
+      "splitView": "分割表示",
+      "splitViewTitle": "ドキュメントの横に構造を表示します"
     },
     "display": {
       "triggerTitle": "表示、テーマ、ハイコントラスト、ディスレクシアモードの設定",
@@ -408,7 +415,7 @@
       "previousNextSlide": "前後のスライド",
       "zoomInOut": "ズームイン / アウト",
       "resetZoom": "ズームを 100% にリセット",
-      "trackedChanges": "変更履歴とコメント",
+      "trackedChanges": "変更履歴とコメント（ページ表示）",
       "closePanel": "パネルまたはダイアログを閉じる",
       "or": "または",
       "readerNavigation": "リーダーナビゲーション",
@@ -417,8 +424,9 @@
       "readerNavFootnote": "次 / 前の脚注",
       "readerNavFigure": "次 / 前の図",
       "readerNavMath": "次 / 前の数式",
-      "readerNavHint": "リーダー表示のみ。Shiftキーを押すと前へ移動します。",
-      "mKeyNote": "M キーは、リーダーモードでは次の数式へ移動し、ページモードでは変更履歴のマークアップを切り替えます。"
+      "readerNavHint": "リーダー表示のみ。Shiftキーを押すと前へ移動します。1・2・3 キーで、ページ（またはスライド）・リーダー・構造を切り替えます。",
+      "mKeyNote": "リーダー表示では、M／Shift+M で次／前の数式へ移動します。ページ表示では、M で変更履歴のマークアップを切り替えます。表示メニューからはどの表示でも切り替えられます。",
+      "readAloud": "読み上げ（再生／一時停止）"
     },
     "common": {
       "cancel": "キャンセル",
@@ -494,6 +502,10 @@
       "category": "カテゴリ",
       "pageList": "ページ",
       "hiddenSlide": "非表示"
+    },
+    "splitPane": {
+      "label": "ドキュメント構造ペイン",
+      "resize": "構造ペインのサイズを変更"
     }
   },
   "inspector": {
@@ -775,6 +787,38 @@
     "filterFootnotes": "脚注",
     "filterMath": "数式",
     "filterLinks": "リンク",
-    "filterForms": "フォーム"
+    "filterForms": "フォーム",
+    "splitView": "分割表示",
+    "splitViewHint": "ライブのドキュメントの横に構造を表示します",
+    "splitViewUnavailable": "分割表示にはウィンドウ幅が 960 px 以上必要です",
+    "showInDocument": "ドキュメント内で表示",
+    "openSlides": "スライドで開く",
+    "exportAudit": "監査をエクスポート",
+    "auditGroup": "アクセシビリティ監査のエクスポート",
+    "auditJsonLabel": "アクセシビリティ監査を JSON でダウンロード",
+    "auditMarkdownLabel": "アクセシビリティ監査を Markdown でダウンロード",
+    "auditCopyLabel": "アクセシビリティ監査を Markdown としてコピー",
+    "auditCopy": "コピー",
+    "auditDownloadedJson": "監査レポートをダウンロードしました（JSON）。",
+    "auditDownloadedMarkdown": "監査レポートをダウンロードしました（Markdown）。",
+    "auditCopied": "監査レポート（Markdown）をクリップボードにコピーしました。",
+    "auditFailed": "監査レポートをエクスポートできませんでした。",
+    "readAloud": {
+      "group": "読み上げ",
+      "play": "再生",
+      "pause": "一時停止",
+      "resume": "再開",
+      "stop": "停止",
+      "prevHeading": "前の見出し",
+      "nextHeading": "次の見出し",
+      "rate": "読み上げ速度",
+      "unsupported": "このブラウザーでは読み上げを利用できません。",
+      "ended": "読み上げが終了しました。",
+      "empty": "このドキュメントには読み上げる内容がありません。",
+      "error": "音声エラーのため読み上げを停止しました。",
+      "nowReading": "読み上げ中：{{text}}",
+      "tableSummary": "{{rows}} 行、{{cols}} 列",
+      "figureNoAlt": "説明のない図"
+    }
   }
 }

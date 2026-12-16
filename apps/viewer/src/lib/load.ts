@@ -1,21 +1,20 @@
 import {
   DocumentParseError,
-  parseDocument,
-  parseDocumentAsync,
-  parseDocumentWithProgress,
   upgradeLegacyMediaAssets,
   type OfficeDocumentIR,
   type ParseProgressEvent,
 } from '@office-document-viewer/core';
 import i18n from '../i18n';
 import {
+  loadCoreParseModule,
   needsEagerWasmMediaWarm,
+  sniffDocumentFamily,
   type ParseWorkerProgressMessage,
   type ParseWorkerRequest,
   type ParseWorkerResponse,
 } from './parseWorker';
 
-export { needsEagerWasmMediaWarm } from './parseWorker';
+export { needsEagerWasmMediaWarm, sniffDocumentFamily } from './parseWorker';
 
 export type { ParseProgressEvent };
 
@@ -71,7 +70,9 @@ export class EncryptedDocumentError extends Error {
  * only here). Unencrypted input never loads WASM.
  */
 export function unlockDocument(bytes: Uint8Array, password: string): Promise<OfficeDocumentIR> {
-  return parseDocumentAsync(bytes, { password });
+  return loadCoreParseModule().then(({ parseDocumentAsync }) =>
+    parseDocumentAsync(bytes, { password }),
+  );
 }
 
 export function describeSource(source: DocumentSource): string {
@@ -240,10 +241,11 @@ function createAbortError(): DOMException {
   return new DOMException('The operation was aborted.', 'AbortError');
 }
 
-function parseOnMainThread(
+async function parseOnMainThread(
   bytes: Uint8Array,
   onProgress?: (event: ParseProgressEvent) => void,
-): OfficeDocumentIR {
+): Promise<OfficeDocumentIR> {
+  const { parseDocument, parseDocumentWithProgress } = await loadCoreParseModule();
   return onProgress === undefined
     ? parseDocument(bytes)
     : parseDocumentWithProgress(bytes, {}, onProgress);
@@ -313,7 +315,9 @@ export function parseDocumentInWorker(
 
   const worker = acquireParseWorker();
   if (worker === null) {
-    return warmWasmMediaForPdf(bytes).then(() => parseOnMainThread(bytes, onProgress));
+    const warm =
+      sniffDocumentFamily(bytes) === 'pdf' ? warmWasmMediaForPdf(bytes) : Promise.resolve();
+    return warm.then(() => parseOnMainThread(bytes, onProgress));
   }
 
   const id = nextWorkerRequestId++;
@@ -371,7 +375,9 @@ export function parseDocumentInWorker(
         reject(createAbortError());
         return;
       }
-      void warmWasmMediaForPdf(bytes)
+      const warm =
+        sniffDocumentFamily(bytes) === 'pdf' ? warmWasmMediaForPdf(bytes) : Promise.resolve();
+      void warm
         .then(() => parseOnMainThread(bytes, onProgress))
         .then(resolve, reject);
     };

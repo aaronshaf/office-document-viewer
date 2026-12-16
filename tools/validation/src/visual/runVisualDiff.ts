@@ -45,6 +45,7 @@ import {
 import {
   computePageSsimScores,
   decodePngToRgba,
+  encodeRgbaToPng,
   renderDiffHeatmapPng,
   summarizePageSsim,
   type SsimResult,
@@ -458,8 +459,30 @@ function pdfPageCount(pdfPath: string): number | null {
   return parsePdfPageCount(out);
 }
 
-function ptToPx(pt: number, dpi: number): number {
-  return Math.max(1, Math.round((pt * dpi) / 72));
+/**
+ * Integer pixel extent `pdftoppm -r <dpi>` produces for a page dimension in points.
+ * Poppler rounds up, so 142.743pt at 110 DPI is 219px (not 218px).
+ */
+export function pdftoppmPixelSize(pt: number, dpi: number): number {
+  // The epsilon absorbs binary floating-point noise (e.g. 561.6 * 110 / 72 is 858.000…01).
+  return Math.max(1, Math.ceil(((pt * dpi) / 72) - 1e-9));
+}
+
+/**
+ * Crops a PNG to its top-left `width` x `height` pixels without resampling. Returns `undefined` when the
+ * image is smaller than the target, so a capture can never be silently stretched to fit.
+ */
+export function cropPngToPixelSize(bytes: Uint8Array, width: number, height: number): Uint8Array | undefined {
+  const img = decodePngToRgba(bytes);
+  if (img.width < width || img.height < height) return undefined;
+  if (img.width === width && img.height === height) return bytes;
+  const rowBytes = width * 4;
+  const data = new Uint8Array(rowBytes * height);
+  for (let y = 0; y < height; y++) {
+    const srcStart = y * img.width * 4;
+    data.set(img.data.subarray(srcStart, srcStart + rowBytes), y * rowBytes);
+  }
+  return encodeRgbaToPng({ width, height, data });
 }
 
 /** Parses `--ssim-floor <0..1>`, `--dpi <N>`, `--max-pages <N>`, and `--files <a,b>` from CLI args. */
@@ -808,9 +831,14 @@ function captureHtmlPages(
       const htmlPath = join(work, `page-${i + 1}.html`);
       const pngPath = join(work, `page-${i + 1}.png`);
       writeFileSync(htmlPath, item.html);
+      // Chromium rasterizes at `dpi / 96` device pixels per CSS px. The window is the smallest integer CSS size
+      // covering the page at `dpi`; the screenshot is then cropped to the exact pdftoppm pixel size so that
+      // neither rounding step stretches the page (the old 96-DPI window gave 218px where pdftoppm gives 219px).
       const scale = dpi / 96;
-      const w = ptToPx(item.widthPt, 96);
-      const h = ptToPx(item.heightPt, 96);
+      const targetW = pdftoppmPixelSize(item.widthPt, dpi);
+      const targetH = pdftoppmPixelSize(item.heightPt, dpi);
+      const w = Math.ceil((targetW * 96) / dpi);
+      const h = Math.ceil((targetH * 96) / dpi);
       const result = spawnSync(
         chromium,
         [
@@ -828,7 +856,9 @@ function captureHtmlPages(
         { stdio: 'pipe', timeout: 60000 },
       );
       if (result.status !== 0 || !existsSync(pngPath)) return undefined;
-      pngs.push(new Uint8Array(readFileSync(pngPath)));
+      const cropped = cropPngToPixelSize(new Uint8Array(readFileSync(pngPath)), targetW, targetH);
+      if (cropped === undefined) return undefined;
+      pngs.push(cropped);
     }
     return pngs;
   } catch {

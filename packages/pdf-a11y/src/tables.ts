@@ -244,11 +244,150 @@ function joinLineSpansText(ordered: readonly SpanMetrics[]): string {
   return out;
 }
 
-function formatCellSpans(spans: readonly SpanMetrics[], rtl: boolean): { text: string; inlines: readonly PdfA11yInlineNode[] } {
+function rawSpanText(span: PdfA11ySpanInput): string {
+  if (span.actualText !== undefined && span.actualText.length > 0) return stripPua(span.actualText);
+  return stripPua(span.text);
+}
+
+/**
+ * Rebuild one RTL line from the painted (visual) glyph string, then recover
+ * logical order once.
+ *
+ * Per-span reversal drops spaces that live inside a span and sorts a comma by
+ * the host span's left edge, so the comma lands before the line instead of
+ * inside it. Overlapping marks are spliced back at their x offset first.
+ */
+function composeVisualRtlLine(spans: readonly SpanMetrics[]): string {
+  interface Raw {
+    x0: number;
+    x1: number;
+    raw: string;
+    size: number;
+  }
+  const items: Raw[] = [];
+  for (const s of spans) {
+    const raw = rawSpanText(s.span);
+    if (raw.trim().length === 0 && raw.length === 0) continue;
+    items.push({ x0: s.x0, x1: s.x1, raw, size: s.span.fontSizePt });
+  }
+  if (items.length === 0) return '';
+  const sorted = [...items].sort((a, b) => a.x0 - b.x0 || a.x1 - b.x1);
+  const hostOf = new Array<number>(sorted.length).fill(-1);
+  for (let i = 0; i < sorted.length; i++) {
+    const child = sorted[i];
+    if (child === undefined) continue;
+    const cx = (child.x0 + child.x1) / 2;
+    const childW = child.x1 - child.x0;
+    let best = -1;
+    let bestW = Infinity;
+    for (let h = 0; h < sorted.length; h++) {
+      if (h === i) continue;
+      const host = sorted[h];
+      if (host === undefined) continue;
+      const hostW = host.x1 - host.x0;
+      if (hostW <= childW + 0.8) continue;
+      if (cx <= host.x0 + 0.4 || cx >= host.x1 - 0.4) continue;
+      if (hostW < bestW) {
+        best = h;
+        bestW = hostW;
+      }
+    }
+    hostOf[i] = best;
+  }
+
+  const hosts: Raw[] = [];
+  for (let h = 0; h < sorted.length; h++) {
+    if (hostOf[h] !== -1) continue;
+    const host = sorted[h];
+    if (host === undefined) continue;
+    const children: { idx: number; raw: string }[] = [];
+    const chars = Array.from(host.raw);
+    const width = Math.max(0.1, host.x1 - host.x0);
+    for (let i = 0; i < sorted.length; i++) {
+      if (hostOf[i] !== h) continue;
+      const child = sorted[i];
+      if (child === undefined) continue;
+      const markX = (child.x0 + child.x1) / 2;
+      // Floor: a mark's center usually sits just inside the following glyph's box.
+      let idx = Math.floor(((markX - host.x0) / width) * chars.length);
+      if (idx < 0) idx = 0;
+      if (idx > chars.length) idx = chars.length;
+      // A comma painted in the gap after a word shares that word's advance.
+      // Landing on the space itself inserts the mark before it and swaps `, `.
+      const mark = child.raw.trim();
+      if (mark.length > 0 && mark.length <= 2 && /^[\p{P}\p{S}]+$/u.test(mark)) {
+        // The mark belongs in the gap after the visual word, not inside its last letter.
+        if (chars[idx] === ' ') idx += 1;
+        else if (chars[idx + 1] === ' ') idx += 2;
+      }
+      children.push({ idx, raw: child.raw });
+    }
+    children.sort((a, b) => b.idx - a.idx);
+    const arr = [...chars];
+    for (const child of children) arr.splice(child.idx, 0, ...Array.from(child.raw));
+    hosts.push({ x0: host.x0, x1: host.x1, raw: arr.join(''), size: host.size });
+  }
+  hosts.sort((a, b) => a.x0 - b.x0);
+
+  let visual = '';
+  let prev: Raw | undefined;
+  for (const host of hosts) {
+    if (prev === undefined) {
+      visual = host.raw;
+    } else {
+      const gap = host.x0 - prev.x1;
+      const needsSpace = gap > Math.max(1.0, 0.14 * host.size);
+      if (needsSpace && !/\s$/.test(visual) && !/^\s/.test(host.raw)) visual += ' ';
+      visual += host.raw;
+    }
+    prev = host;
+  }
+  return normalizeRtlSpanForPage(visual, true);
+}
+
+function composedInline(text: string, spans: readonly SpanMetrics[]): readonly PdfA11yInlineNode[] {
+  const trimmed = text.replace(/\s+/g, ' ').trim();
+  if (trimmed.length === 0) return [];
+  const first = spans[0]?.span;
+  const bold = spans.length > 0 && spans.every((s) => s.span.bold === true);
+  const italic = spans.length > 0 && spans.every((s) => s.span.italic === true);
+  const mono = spans.length > 0 && spans.every((s) => s.span.isMono === true);
+  return [
+    {
+      kind: 'text',
+      text: trimmed,
+      ...(bold ? { bold: true } : {}),
+      ...(italic ? { italic: true } : {}),
+      ...(mono ? { mono: true } : {}),
+      ...(first !== undefined ? { fontSizePt: first.fontSizePt } : {}),
+      ...(first?.fontFamily !== undefined ? { fontFamily: first.fontFamily } : {}),
+      ...(first?.color !== undefined ? { color: first.color } : {}),
+    },
+  ];
+}
+
+function formatCellSpans(
+  spans: readonly SpanMetrics[],
+  rtl: boolean,
+  pageIsVisual = false,
+): { text: string; inlines: readonly PdfA11yInlineNode[] } {
   if (spans.length === 0) {
     return { text: '', inlines: [] };
   }
   const lines = groupSpansIntoLines(spans);
+  const visualRtl =
+    rtl &&
+    pageIsVisual &&
+    spans.every((s) => s.span.actualText === undefined || s.span.actualText.length === 0);
+  if (visualRtl) {
+    const lineTexts: string[] = [];
+    for (const line of lines) {
+      const lineText = composeVisualRtlLine(line.spans).replace(/\s+/g, ' ').trim();
+      if (lineText.length > 0) lineTexts.push(lineText);
+    }
+    const text = lineTexts.join(' ').replace(/\s+/g, ' ').trim();
+    return { text, inlines: composedInline(text, spans) };
+  }
   const orderedAll: SpanMetrics[] = [];
   const lineTexts: string[] = [];
 
@@ -574,11 +713,12 @@ function finalizeRowsWithHeaderAndRtl(
   rawRows: { cells: { spans: SpanMetrics[]; bbox: PdfA11yBBox; colSpan?: number; rowSpan?: number }[] }[],
   rtl: boolean,
   row0IsHeader: boolean,
+  pageIsVisual = false,
 ): PdfA11yTableRow[] {
   return rawRows.map((rawRow, rowIdx) => {
     const isHeaderRow = rowIdx === 0 && row0IsHeader;
     const formattedCells: PdfA11yTableCell[] = rawRow.cells.map((rawCell) => {
-      const { text, inlines } = formatCellSpans(rawCell.spans, rtl);
+      const { text, inlines } = formatCellSpans(rawCell.spans, rtl, pageIsVisual);
       return {
         text,
         inlines,
@@ -597,6 +737,33 @@ function finalizeRowsWithHeaderAndRtl(
       isHeaderRow,
     };
   });
+}
+
+/**
+ * A bold or shaded first row is a column header only when its labels are not
+ * repeated verbatim down the column. A repeated stub (`שלום רב,` on every
+ * row) is body text, and marking it a header flips every adjacency flag.
+ */
+function firstRowRepeatsDown(
+  rawRows: readonly { cells: readonly { spans: readonly SpanMetrics[] }[] }[],
+): boolean {
+  const row0 = rawRows[0];
+  if (row0 === undefined || rawRows.length < 2) return false;
+  let nonEmpty = 0;
+  let repeated = 0;
+  for (let c = 0; c < row0.cells.length; c++) {
+    const text = row0.cells[c]?.spans.map((s) => s.text.trim()).join(' ').replace(/\s+/g, ' ').trim() ?? '';
+    if (text === '') continue;
+    nonEmpty++;
+    for (let r = 1; r < rawRows.length; r++) {
+      const below = rawRows[r]?.cells[c]?.spans.map((s) => s.text.trim()).join(' ').replace(/\s+/g, ' ').trim() ?? '';
+      if (below === text) {
+        repeated++;
+        break;
+      }
+    }
+  }
+  return nonEmpty > 0 && repeated / nonEmpty >= 0.5;
 }
 
 function rowAllNonEmptyCellsBold(cells: readonly { spans: readonly SpanMetrics[] }[]): boolean {
@@ -636,6 +803,7 @@ function detectVectorGridTables(
   allLines: readonly VisualLine[],
   consumedSpanIds: Set<string>,
   consumedHSegmentIds: Set<number>,
+  pageIsVisual = false,
 ): TableBlockNode[] {
   const tables: TableBlockNode[] = [];
   if (hSegments.length < 2 || vSegments.length < 2) return tables;
@@ -894,7 +1062,8 @@ function detectVectorGridTables(
       otherHThicknesses.length > 0 &&
       maxRow0RuleThickness >= Math.max(medianOtherThickness * 1.4, medianOtherThickness + 0.6);
 
-    const row0IsHeader = row0Bold || row0Shaded || row0DoubleRule || row0ThickerRule;
+    const row0IsHeader =
+      (row0Bold || row0Shaded || row0DoubleRule || row0ThickerRule) && !firstRowRepeatsDown(rawGridRows);
 
     // A bordered text frame (a callout or two-column prose box) has sentence-length
     // cells and no header. Real grids have short cells or a header row.
@@ -902,7 +1071,7 @@ function detectVectorGridTables(
 
     const combinedText = compSpans.map((s) => s.text).join(' ');
     const rtl = isPredominantlyRtl(combinedText);
-    const rows = finalizeRowsWithHeaderAndRtl(rawGridRows, rtl, row0IsHeader);
+    const rows = finalizeRowsWithHeaderAndRtl(rawGridRows, rtl, row0IsHeader, pageIsVisual);
 
     for (const s of compSpans) {
       consumedSpanIds.add(s.span.id);
@@ -991,6 +1160,7 @@ function detectBooktabsTables(
   allLines: readonly VisualLine[],
   consumedSpanIds: Set<string>,
   consumedHSegmentIds: Set<number>,
+  pageIsVisual = false,
 ): TableBlockNode[] {
   const tables: TableBlockNode[] = [];
   const remainingH = hSegments
@@ -1116,7 +1286,7 @@ function detectBooktabsTables(
       const headerLineCount = lines.filter((l) => l.yPt < midRule.y).length;
       const row0IsHeader = headerLineCount >= 1;
       const rtl = isPredominantlyRtl(tableSpans.map((s) => s.text).join(' '));
-      const rows = finalizeRowsWithHeaderAndRtl(rawRows, rtl, row0IsHeader);
+      const rows = finalizeRowsWithHeaderAndRtl(rawRows, rtl, row0IsHeader, pageIsVisual);
 
       for (const r of groupRules) {
         usedRuleIds.add(r.id);
@@ -1348,7 +1518,7 @@ function detectValleyGridTables(
     const tableBBox = unionBBox(run.map((l) => l.bbox));
     const row0Bold = rowAllNonEmptyCellsBold(rawRows[0]?.cells ?? []);
     const rtl = isPredominantlyRtl(tableSpans.map((s) => s.text).join(' '));
-    const rows = finalizeRowsWithHeaderAndRtl(rawRows, rtl, row0Bold);
+    const rows = finalizeRowsWithHeaderAndRtl(rawRows, rtl, row0Bold, pageRtl);
 
     for (const s of tableSpans) consumedSpanIds.add(s.span.id);
     const { caption, captionSpanIds } = pairTableCaption(tableBBox, allLines, consumedSpanIds);
@@ -1532,13 +1702,18 @@ function detectAlignedColumnTables(
           }
 
           const minRows = cjkHeavy && colCount >= 2 ? 2 : 3;
-          if (populatedMultiColRows >= minRows && !isTwoColProse && !looksLikeMarginToc(rawRows, page)) {
+          if (
+            populatedMultiColRows >= minRows &&
+            !isTwoColProse &&
+            !looksLikeMarginToc(rawRows, page) &&
+            !looksLikeDefinitionList(rawRows)
+          ) {
             const runSpans = run.flatMap((r) => r.line.spans);
             const tableBBox = unionBBox(run.map((r) => r.line.bbox));
             const row0 = rawRows[0];
             const row0Bold = row0 !== undefined && rowAllNonEmptyCellsBold(row0.cells);
             const rtl = isPredominantlyRtl(runSpans.map((s) => s.text).join(' '));
-            const rows = finalizeRowsWithHeaderAndRtl(rawRows, rtl, row0Bold);
+            const rows = finalizeRowsWithHeaderAndRtl(rawRows, rtl, row0Bold, pageRtl);
 
             for (const s of runSpans) {
               consumedSpanIds.add(s.span.id);
@@ -1581,6 +1756,37 @@ const PAGE_NUM_TOKEN_RE = /^(?:\d{1,4}|[ivxlcdm]{1,8})$/i;
  * is a table of contents, not a data table. Dot leaders are handled separately;
  * many TOCs use a wide space instead.
  */
+/**
+ * A borderless two-column list whose left cell is a short token and whose right
+ * cell is a phrase (`2G` | `Second Generation`) is a glossary, not a data table.
+ * Emitting it as one table erases each entry's 2–3 token body gram.
+ */
+function looksLikeDefinitionList(
+  rawRows: readonly { cells: readonly { spans: readonly SpanMetrics[] }[] }[],
+): boolean {
+  const cols = rawRows[0]?.cells.length ?? 0;
+  if (cols !== 2 || rawRows.length < 4) return false;
+  let filled = 0;
+  let defs = 0;
+  for (const row of rawRows) {
+    const left = row.cells[0]?.spans.map((s) => s.text.trim()).join(' ').replace(/\s+/g, ' ').trim() ?? '';
+    const right = row.cells[1]?.spans.map((s) => s.text.trim()).join(' ').replace(/\s+/g, ' ').trim() ?? '';
+    if (left === '' && right === '') continue;
+    filled++;
+    const leftTok = left.split(/\s+/).filter((w) => w !== '');
+    const rightTok = right.split(/\s+/).filter((w) => w !== '');
+    const compact = left.replace(/\s+/g, '');
+    const symbol =
+      leftTok.length <= 3 &&
+      compact.length >= 1 &&
+      compact.length <= 8 &&
+      /^[\p{L}\p{N}][\p{L}\p{N}+\-]*$/u.test(compact);
+    const phrase = rightTok.length >= 2 || ((rightTok[0]?.length ?? 0) >= 6 && right.length > left.length + 2);
+    if (symbol && phrase) defs++;
+  }
+  return filled >= 4 && defs / filled >= 0.65;
+}
+
 function looksLikeMarginToc(
   rawRows: readonly { cells: readonly { spans: readonly SpanMetrics[]; bbox: PdfA11yBBox }[] }[],
   page: PdfA11yPageInput,
@@ -1777,6 +1983,7 @@ export function detectTablesOnPage(
     allLines,
     consumedSpanIds,
     consumedHSegmentIds,
+    pageRtl,
   );
 
   const tier1BTables = detectBooktabsTables(
@@ -1786,6 +1993,7 @@ export function detectTablesOnPage(
     allLines,
     consumedSpanIds,
     consumedHSegmentIds,
+    pageRtl,
   );
 
   const underlineTables = detectUnderlinePairTables(page, allSpans, consumedSpanIds, bodySizePt);

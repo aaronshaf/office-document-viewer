@@ -21,6 +21,7 @@ import type {
 import {
   adjacentParagraphSpacingReductionPt,
   resolveTableColumnWidths,
+  splitParagraphAtPlainOffset,
   topOfPageSpaceBeforeReductionPt,
 } from './heuristicMeasure.js';
 import {
@@ -233,7 +234,7 @@ function measureSliceFlowHeightPt(
       bh = Math.max(
         0,
         bh -
-          adjacentParagraphSpacingReductionPt(prevPara, b) *
+          adjacentParagraphSpacingReductionPt(prevPara, b, doc.format) *
             (layout.cols > 1 ? layout.verticalScale : 1),
       );
       prevPara = b;
@@ -335,7 +336,27 @@ function buildLineHeightCtx(
       ? { lineGridPitchPt: pageSetup.lineGridPitchPt }
       : {}),
     ...(doc.compat?.noLeading === true ? { noLeading: true } : {}),
-  } as LineHeightContext;
+  };
+}
+
+/** Prefer a wrap-accurate split; fall back to the proportional character guess. */
+function splitParagraphForPage(
+  paragraph: ParagraphBlock,
+  linesToKeep: number,
+  totalLines: number,
+  measure: MeasureAdapter,
+  widthPt: number,
+  ctx?: LineHeightContext,
+): [ParagraphBlock, ParagraphBlock] | null {
+  const offsets = measure.measureParagraphWrapOffsets?.(paragraph, widthPt, ctx);
+  if (offsets !== undefined && linesToKeep > 0 && linesToKeep < offsets.length - 1) {
+    const cut = offsets[linesToKeep];
+    if (cut !== undefined && cut > 0) {
+      const parts = splitParagraphAtPlainOffset(paragraph, cut);
+      if (parts !== null) return parts;
+    }
+  }
+  return splitParagraphAtLines(paragraph, linesToKeep, totalLines);
 }
 
 function measureFootnoteBlocksHeight(
@@ -398,7 +419,14 @@ function splitFootnoteBlocks(
         k = Math.min(2, lineHeights.length - 1);
       }
       if (k >= 2 && k < lineHeights.length) {
-        const pieces = splitParagraphAtLines(nextBlock, k, lineHeights.length);
+        const pieces = splitParagraphForPage(
+          nextBlock,
+          k,
+          lineHeights.length,
+          measure,
+          widthPt,
+          lineHeightCtx,
+        );
         if (pieces !== null) {
           return {
             head: [...head, pieces[0]],
@@ -612,7 +640,7 @@ function measureUsedOnPage(
     }
     let h = blockHLocal(block, simAtTop);
     if (block.kind === 'paragraph') {
-      h = Math.max(0, h - adjacentParagraphSpacingReductionPt(prevPara, block) * layout.verticalScale);
+      h = Math.max(0, h - adjacentParagraphSpacingReductionPt(prevPara, block, doc.format) * layout.verticalScale);
       prevPara = block;
     } else {
       prevPara = null;
@@ -671,6 +699,10 @@ function tryContinuousContinuation(
  * `ExportPlaceholders` (print/duplex) is on, so a 33-content-page thesis becomes 38
  * exported PDF pages while the paginated view still carries the spec-required blanks
  * (UCL: 14 `oddPage` pads). Blank sheets still increment `pageNumber`.
+ *
+ * When `insertDuplexBlankPages` is false (screen / LO PDF without ExportPlaceholders),
+ * skip the physical verso sheet but still advance `pageNumber` so PAGE fields and
+ * running headers keep odd/even parity.
  */
 function applySectionBreakParity(
   sectionIndex: number,
@@ -679,6 +711,7 @@ function applySectionBreakParity(
   out: DraftPage[],
   continuedFromPrevious: boolean,
   onDraftPushed?: () => void,
+  insertDuplexBlankPages = true,
 ): void {
   if (continuedFromPrevious || sectionIndex === 0) return;
   if (section.pageSetup.pageNumberStart !== undefined) return;
@@ -690,16 +723,20 @@ function applySectionBreakParity(
   if (sectionType === 'evenPage' && target % 2 === 1) target += 1;
 
   while (numbering.next < target) {
-    const pageNumber = numbering.next++;
-    out.push({
-      pageNumber,
-      sectionId: section.id,
-      pageSetup: section.pageSetup,
-      blocks: [],
-      footnoteIds: [],
-      pageStart: 'hard',
-    });
-    onDraftPushed?.();
+    if (insertDuplexBlankPages) {
+      const pageNumber = numbering.next++;
+      out.push({
+        pageNumber,
+        sectionId: section.id,
+        pageSetup: section.pageSetup,
+        blocks: [],
+        footnoteIds: [],
+        pageStart: 'hard',
+      });
+      onDraftPushed?.();
+    } else {
+      numbering.next++;
+    }
   }
 }
 
@@ -925,7 +962,7 @@ function paginateSection(
               ? 0
               : sane(measure.measureBlockHeightPt(b, layout.colWidth, fnLineHeightCtx));
           if (b.kind === 'paragraph') {
-            let red = adjacentParagraphSpacingReductionPt(colPrevPara, b);
+            let red = adjacentParagraphSpacingReductionPt(colPrevPara, b, doc.format);
             if (i === 0 && bandTopOffsetPt > 0) {
               red += topOfPageSpaceBeforeReductionPt(b, true);
             }
@@ -1084,7 +1121,7 @@ function paginateSection(
         ? (block.style.spaceBeforePt ?? 0)
         : atTop && suppressTop
           ? topOfPageSpaceBeforeReductionPt(block, true)
-          : adjacentParagraphSpacingReductionPt(prev, block);
+          : adjacentParagraphSpacingReductionPt(prev, block, doc.format);
     return red * layout.verticalScale;
   };
 
@@ -1217,7 +1254,14 @@ function paginateSection(
         return paragraphFits(head, headH) ? { head, tail } : null;
       };
       for (let tryK = k; tryK >= minLines; tryK--) {
-        let pieces = splitParagraphAtLines(work, tryK, lineHeights.length);
+        let pieces = splitParagraphForPage(
+          work,
+          tryK,
+          lineHeights.length,
+          measure,
+          layout.colWidth,
+          buildLineHeightCtx(section.pageSetup, doc, !pageHasBlocks()),
+        );
         if (pieces === null && doc.format === 'docx') {
           pieces = splitParagraphBeforeFirstInlineImage(work);
         }
@@ -1542,6 +1586,7 @@ function runPaginate(
       drafts,
       continuation !== null,
       onDraftPushed,
+      options?.insertDuplexBlankPages !== false,
     );
     paginateSection(
       doc,

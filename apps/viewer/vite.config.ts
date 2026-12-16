@@ -14,8 +14,11 @@ function githubPagesSpaFallbacks(): Plugin {
       const distDir = join(dirname(fileURLToPath(import.meta.url)), 'dist');
       const indexHtml = join(distDir, 'index.html');
       const statusDir = join(distDir, 'status');
+      const elementDir = join(distDir, 'element');
       mkdirSync(statusDir, { recursive: true });
+      mkdirSync(elementDir, { recursive: true });
       copyFileSync(indexHtml, join(statusDir, 'index.html'));
+      copyFileSync(indexHtml, join(elementDir, 'index.html'));
       copyFileSync(indexHtml, join(distDir, '404.html'));
     },
   };
@@ -23,6 +26,55 @@ function githubPagesSpaFallbacks(): Plugin {
 
 const fromHere = (relativePath: string): string =>
   fileURLToPath(new URL(relativePath, import.meta.url));
+
+const CORE_SRC = '/packages/core/src/';
+const CORE_DIST = '/packages/core/dist/';
+
+/** OOXML modules shared with ODF parsers — kept out of both format chunks to avoid Rollup cycles. */
+const CORE_OOXML_SHARED_MODULES = [
+  '/formats/ooxml/decrypt.',
+  '/formats/ooxml/formControls.',
+  '/formats/ooxml/connectorsLines.',
+  '/formats/ooxml/presentationShows.',
+];
+
+function isCoreModule(idNorm: string): boolean {
+  return idNorm.includes(CORE_SRC) || idNorm.includes(CORE_DIST);
+}
+
+function matchesAny(idNorm: string, fragments: readonly string[]): boolean {
+  return fragments.some((fragment) => idNorm.includes(fragment));
+}
+
+function coreSharedChunk(idNorm: string): boolean {
+  if (!isCoreModule(idNorm)) {
+    return false;
+  }
+  if (
+    idNorm.includes('/packages/core/src/archive/') ||
+    idNorm.includes('/packages/core/dist/archive/') ||
+    idNorm.includes('/packages/core/src/xml/') ||
+    idNorm.includes('/packages/core/dist/xml/') ||
+    idNorm.includes('/packages/core/src/ir/') ||
+    idNorm.includes('/packages/core/dist/ir/') ||
+    idNorm.includes('/packages/core/src/errors.') ||
+    idNorm.includes('/packages/core/dist/errors.') ||
+    idNorm.includes('/packages/core/src/defaults.') ||
+    idNorm.includes('/packages/core/dist/defaults.') ||
+    idNorm.includes('/packages/core/src/diagnostics.') ||
+    idNorm.includes('/packages/core/dist/diagnostics.') ||
+    idNorm.includes('/packages/core/src/loadCoordinator.') ||
+    idNorm.includes('/packages/core/dist/loadCoordinator.') ||
+    idNorm.includes('/formats/odf/decrypt.') ||
+    idNorm.includes('/formats/media/')
+  ) {
+    return true;
+  }
+  if (idNorm.includes('/formats/ooxml/')) {
+    return matchesAny(idNorm, CORE_OOXML_SHARED_MODULES);
+  }
+  return false;
+}
 
 /** Force format- and vendor-level code-splitting so the app shell stays small on first paint. */
 function manualChunkForId(id: string): string | undefined {
@@ -49,11 +101,13 @@ function manualChunkForId(id: string): string | undefined {
   if (idNorm.includes('/packages/wasm-jpx/')) return 'wasm-jpx';
   if (idNorm.includes('/packages/wasm-shaper/')) return 'wasm-shaper';
 
+  if (coreSharedChunk(idNorm)) {
+    return 'odv-core-shared';
+  }
+
   if (idNorm.includes('/packages/pdf-a11y/')) return 'odv-pdf';
   if (idNorm.includes('/packages/core/dist/formats/pdf/')) return 'odv-pdf';
   if (idNorm.includes('/packages/core/src/formats/pdf/')) return 'odv-pdf';
-  if (idNorm.includes('/packages/renderer/dist/pdfHtml')) return 'odv-pdf';
-  if (idNorm.includes('/packages/renderer/src/pdfHtml')) return 'odv-pdf';
 
   if (
     idNorm.includes('/packages/core/dist/formats/docx/') ||
@@ -76,15 +130,24 @@ function manualChunkForId(id: string): string | undefined {
   if (idNorm.includes('/packages/paginator/')) return 'odv-paginator';
   if (idNorm.includes('/packages/renderer/')) return 'odv-renderer';
 
+  if (idNorm.includes('/apps/viewer/src/i18n/locales/')) return 'app-locales';
+  if (
+    idNorm.includes('/apps/viewer/src/components/StructureView.') ||
+    idNorm.includes('/apps/viewer/src/lib/structureTree') ||
+    idNorm.includes('/apps/viewer/src/lib/readAloud') ||
+    idNorm.includes('/apps/viewer/src/lib/auditExport')
+  ) {
+    return 'app-structure';
+  }
   if (idNorm.includes('/apps/viewer/src/components/Viewer.')) return 'app-viewer';
   if (
-    idNorm.includes('/apps/viewer/src/lib/structureTree') ||
     idNorm.includes('/apps/viewer/src/lib/pdfSelection') ||
     idNorm.includes('/apps/viewer/src/lib/documentCopy')
   ) {
     return 'app-viewer';
   }
   if (idNorm.includes('/apps/viewer/src/components/StatusPage.')) return 'app-status';
+  if (idNorm.includes('/apps/viewer/src/components/ElementPlayground.')) return 'app-element';
 
   return undefined;
 }
@@ -123,6 +186,10 @@ export default defineConfig(({ command }) => ({
               find: /^@office-document-viewer\/renderer$/,
               replacement: fromHere('../../packages/renderer/src/index.ts'),
             },
+            {
+              find: /^@office-document-viewer\/element$/,
+              replacement: fromHere('../../packages/element/src/index.ts'),
+            },
           ]
         : []),
     ],
@@ -146,7 +213,7 @@ export default defineConfig(({ command }) => ({
     target: 'es2022',
     outDir: 'dist',
     sourcemap: true,
-    chunkSizeWarningLimit: 900,
+    chunkSizeWarningLimit: 500,
     rollupOptions: {
       output: rollupManualChunks,
     },

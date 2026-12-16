@@ -8,7 +8,9 @@ import { computeDocumentIntegrity, parseDocument } from '@office-document-viewer
 import {
   VISUAL_DOCUMENTS,
   comparePagePngSets,
+  cropPngToPixelSize,
   parseVisualParityArgv,
+  pdftoppmPixelSize,
   probeTools,
   selectSamplePageIndices,
   ssimFloorFailures,
@@ -330,5 +332,50 @@ describe('expanded visual/structural parity corpus', () => {
       expect(summary.measured).toBe(0);
       expect(summary.pageMatches).toBe(0);
     }
+  });
+});
+
+describe('pdftoppm pixel-size parity for Chromium raster capture', () => {
+  // Measured with `pdftoppm -png -cropbox -r 110` against the corpus PDFs (CropBox size in points).
+  const pdftoppmSizes: readonly [label: string, wPt: number, hPt: number, wPx: number, hPx: number][] = [
+    ['pdfjs/copy_paste_ligatures.pdf', 142.743, 14.218, 219, 22],
+    ['pdfjs/cid_cff.pdf', 756, 561.6, 1155, 858],
+    ['pdfjs/simpletype3font.pdf', 612, 792, 935, 1210],
+    ['academic/arxiv-2411-12035-dns-parsing.pdf', 484.724, 697.323, 741, 1066],
+  ];
+  for (const [label, wPt, hPt, wPx, hPx] of pdftoppmSizes) {
+    it(`${label} at 110 DPI matches pdftoppm ${wPx}x${hPx}px`, () => {
+      expect(pdftoppmPixelSize(wPt, 110)).toBe(wPx);
+      expect(pdftoppmPixelSize(hPt, 110)).toBe(hPx);
+    });
+  }
+
+  it('rounds up like poppler and never returns less than 1px', () => {
+    expect(pdftoppmPixelSize(72, 72)).toBe(72);
+    expect(pdftoppmPixelSize(72.01, 72)).toBe(73);
+    expect(pdftoppmPixelSize(0, 96)).toBe(1);
+  });
+
+  it('crops a PNG to the top-left target pixels without resampling', () => {
+    const src = gradientRgba(5, 4);
+    const png = encodeRgbaToPng(src);
+    const cropped = cropPngToPixelSize(png, 3, 2);
+    expect(cropped).toBeDefined();
+    const out = decodePngToRgba(cropped!);
+    expect(out.width).toBe(3);
+    expect(out.height).toBe(2);
+    for (let y = 0; y < 2; y++) {
+      for (let x = 0; x < 3; x++) {
+        const a = (y * src.width + x) * 4;
+        const b = (y * 3 + x) * 4;
+        expect(Array.from(out.data.subarray(b, b + 4))).toEqual(Array.from(src.data.subarray(a, a + 4)));
+      }
+    }
+  });
+
+  it('returns the original bytes when the size already matches and refuses to upscale', () => {
+    const png = encodeRgbaToPng(solidRgba(4, 4, 10, 20, 30));
+    expect(cropPngToPixelSize(png, 4, 4)).toBe(png);
+    expect(cropPngToPixelSize(png, 5, 4)).toBeUndefined();
   });
 });

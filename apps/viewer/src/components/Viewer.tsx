@@ -39,6 +39,7 @@ import {
   type RenderOptions,
 } from '@office-document-viewer/renderer';
 import styles from '../App.module.css';
+import viewerStyles from './Viewer.module.css';
 import { focusFirstFocusable, preferredScrollBehavior, trapFocusKeyDown } from '../lib/a11y';
 import {
   findNextStructuralTarget,
@@ -94,8 +95,19 @@ import {
   type IntelligentPdfSelection,
 } from '../lib/pdfSelection';
 import { buildPdfOutline, pdfPageDomId, type PdfOutlineEntry } from '../lib/outline';
-import type { StructureNode } from '../lib/structureTree';
-import { StructureView } from './StructureView';
+import {
+  isContainerTarget,
+  locateStructureNode,
+  structureScrollTarget,
+  type StructureNode,
+} from '../lib/structureTree';
+import type { ReadingItem } from '../lib/readAloud';
+import {
+  ReadAloudStrip,
+  StructureView,
+  useReadAloud,
+  type StructureJumpOptions,
+} from './StructureView';
 import { pdfToMarkdown } from '../lib/pdfExport';
 import { getRawPdfBytes } from '../lib/load';
 import {
@@ -986,29 +998,50 @@ function viewUrlStateFor(
   };
 }
 
-/**
- * Finds the rendered element a Structure node points at: its own DOM id (paragraph, table, slide, PDF page),
- * falling back to the 1-based PDF page number. Returns null when the stage has no such element.
- */
-function structureTargetElement(stage: HTMLElement, node: StructureNode): HTMLElement | null {
-  if (node.targetId !== undefined && node.targetId !== '') {
-    const byId = stage.querySelector<HTMLElement>(`#${CSS.escape(node.targetId)}`);
-    if (byId !== null) {
-      return byId;
-    }
-  }
-  if (node.pageNumber !== undefined) {
-    return (
-      stage.querySelector<HTMLElement>(`#${CSS.escape(pdfPageDomId(node.pageNumber))}`) ??
-      stage.querySelectorAll<HTMLElement>('.odv-pdf-page, .odv-page')[node.pageNumber - 1] ??
-      null
-    );
-  }
-  return null;
-}
-
 /** Frames to wait for a Structure jump target to mount (the document remounts when the render mode changes). */
 const STRUCTURE_JUMP_MAX_FRAMES = 60;
+
+/** Milliseconds a Structure jump keeps its highlight. */
+const STRUCTURE_JUMP_HIGHLIGHT_MS = 2400;
+
+/** Split View is a desktop-only layout. */
+const SPLIT_VIEW_MIN_WIDTH_PX = 960;
+const SPLIT_PANE_DEFAULT_PX = 360;
+const SPLIT_PANE_MIN_PX = 320;
+const SPLIT_PANE_MAX_PX = 520;
+
+/** A Structure jump waiting for the stage to show the document. */
+interface PendingStructureJump {
+  readonly node: StructureNode;
+  readonly focus: boolean;
+  /** Presentations: the slide has been requested; the element is resolved on later frames. */
+  slideRequested: boolean;
+}
+
+function slideNumberOf(node: StructureNode): number | null {
+  if (node.slideNumber !== undefined) {
+    return node.slideNumber;
+  }
+  const match = /^slide-(\d+)$/.exec(node.targetId ?? '');
+  return match === null ? null : Number(match[1]);
+}
+
+const NATIVELY_FOCUSABLE = 'a[href],button,input,select,textarea,summary,[tabindex]';
+
+/** Focuses a rendered element, making it programmatically focusable first when it is not. */
+function focusRenderedElement(el: HTMLElement): void {
+  if (!el.matches(NATIVELY_FOCUSABLE)) {
+    el.setAttribute('tabindex', '-1');
+  }
+  el.focus({ preventScroll: true });
+}
+
+function matchesWideViewport(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia(`(min-width: ${SPLIT_VIEW_MIN_WIDTH_PX}px)`).matches;
+}
 
 /**
  * Shared width for the Pages · Reader · Structure segments, so selecting a different segment (which changes
@@ -1182,7 +1215,24 @@ export function Viewer({
   const [structureOpen, setStructureOpen] = useState<boolean>(
     () => initialViewState?.mode === 'structure',
   );
-  const pendingStructureJumpRef = useRef<StructureNode | null>(null);
+  const pendingStructureJumpRef = useRef<PendingStructureJump | null>(null);
+  const [structureJumpTick, setStructureJumpTick] = useState(0);
+  const structureJumpHighlightRef = useRef<{ el: HTMLElement; timer: number } | null>(null);
+  // Split View: Structure beside the live Pages / Reader / Slides stage (desktop only).
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [canSplit, setCanSplit] = useState<boolean>(() => matchesWideViewport());
+  const [splitWidth, setSplitWidth] = useState(SPLIT_PANE_DEFAULT_PX);
+  const [splitDragging, setSplitDragging] = useState(false);
+  const splitActive = splitOpen && canSplit && !structureOpen;
+  const splitActiveRef = useRef(false);
+  splitActiveRef.current = splitActive;
+  const structureOpenRef = useRef(structureOpen);
+  structureOpenRef.current = structureOpen;
+  const spokenHighlightRef = useRef<HTMLElement | null>(null);
+  // Last element Read Aloud landed on: keeps repeated identical paragraphs in document order.
+  const spokenAfterRef = useRef<Element | null>(null);
+  const highlightSpokenRef = useRef<(item: ReadingItem | null) => void>(() => undefined);
+  const readAloud = useReadAloud(doc, title, (item) => highlightSpokenRef.current(item));
   const [notePopover, setNotePopover] = useState<NotePopover | null>(null);
   const [noteCopyState, setNoteCopyState] = useState<'idle' | 'copied'>('idle');
   const [mathPopover, setMathPopover] = useState<MathPopover | null>(null);
@@ -1224,6 +1274,7 @@ export function Viewer({
   const [pdfSelection, setPdfSelection] = useState<IntelligentPdfSelection | null>(null);
   const selectionAnchorRef = useRef<SelectionAnchor | null>(null);
   const [marginSelectionPos, setMarginSelectionPos] = useState<{ top: number; left: number } | null>(null);
+  const [isPointerSelecting, setIsPointerSelecting] = useState(false);
   const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
   const addReactionButtonRef = useRef<HTMLButtonElement>(null);
   const [marginItems, setMarginItems] = useState<readonly MarginNoteItem[]>([]);
@@ -1345,16 +1396,47 @@ export function Viewer({
    * pending-jump effect), because the stage is hidden while Structure is open.
    */
   const jumpToStructureNode = useCallback(
-    (node: StructureNode) => {
-      pendingStructureJumpRef.current = node;
+    (node: StructureNode, options?: StructureJumpOptions) => {
+      pendingStructureJumpRef.current = {
+        node,
+        focus: options?.focus ?? true,
+        slideRequested: false,
+      };
+      setStructureJumpTick((tick) => tick + 1);
+      if (splitActiveRef.current) {
+        // Split View: the live stage is already visible in its current mode; just scroll and highlight.
+        return;
+      }
       if (isPresentation) {
         setStructureOpen(false);
-      } else {
+      } else if (options?.target === 'pages') {
         selectRenderMode(pagesMode);
+      } else if (options?.target === 'reader') {
+        selectRenderMode('reflow');
+      } else {
+        // No explicit target: return to whichever reading mode the stage was last in.
+        selectRenderMode(mode);
       }
     },
-    [isPresentation, pagesMode, selectRenderMode],
+    [isPresentation, mode, pagesMode, selectRenderMode],
   );
+
+  const toggleSplitView = useCallback(() => {
+    if (!canSplit) {
+      return;
+    }
+    if (structureOpen) {
+      // Moving Structure into the side pane: bring the document stage back next to it.
+      setStructureOpen(false);
+      setSplitOpen(true);
+      announceViewer(t('viewer.announce.splitViewOn'));
+      return;
+    }
+    setSplitOpen((open) => {
+      announceViewer(open ? t('viewer.announce.splitViewOff') : t('viewer.announce.splitViewOn'));
+      return !open;
+    });
+  }, [announceViewer, canSplit, structureOpen, t]);
 
   // Reader mode always reflows fluidly to the available width, so Fit-to-Width zoom scaling
   // only applies to fixed-page / slide modes (never shrink Reader text as the browser narrows).
@@ -1491,9 +1573,35 @@ export function Viewer({
     };
   }, [doc, isPdf, mode, title]);
 
+  // Suppress the floating margin selection pill while a pointer drag-selection is in progress
+  // so it only appears once the user releases the mouse/pointer and finalizes their selection.
+  useEffect(() => {
+    if (isMobile) return undefined;
+    const stage = stageRef.current;
+    if (!stage) return undefined;
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      setIsPointerSelecting(true);
+      setMarginSelectionPos(null);
+    };
+    const onPointerEnd = () => {
+      setIsPointerSelecting(false);
+    };
+    stage.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointerup', onPointerEnd);
+    window.addEventListener('pointercancel', onPointerEnd);
+    window.addEventListener('blur', onPointerEnd);
+    return () => {
+      stage.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', onPointerEnd);
+      window.removeEventListener('pointercancel', onPointerEnd);
+      window.removeEventListener('blur', onPointerEnd);
+    };
+  }, [isMobile, doc, mode]);
+
   // Position the quiet 2-icon right-margin pill beside the active selection on desktop.
   useEffect(() => {
-    if (isMobile || selectionStats === null || (flowDoc === null && !isPdf)) {
+    if (isMobile || isPointerSelecting || selectionStats === null || (flowDoc === null && !isPdf)) {
       setMarginSelectionPos(null);
       return undefined;
     }
@@ -1552,7 +1660,7 @@ export function Viewer({
       workspace.removeEventListener('scroll', reposition);
       window.removeEventListener('resize', reposition);
     };
-  }, [isMobile, selectionStats, flowDoc, isPdf, reactionPickerOpen, zoom, mode, outlineOpen, commentsOpen, inspectorOpen]);
+  }, [isMobile, isPointerSelecting, selectionStats, flowDoc, isPdf, reactionPickerOpen, zoom, mode, outlineOpen, commentsOpen, inspectorOpen]);
 
   // Position quiet right-margin note cards in workspace scroll coordinates (position: absolute
   // inside .workspace) so they scroll at native compositor frame rate with zero lag.
@@ -3609,33 +3717,72 @@ export function Viewer({
     pageCurrent: pageTelemetry?.current ?? null,
   };
 
-  // Applies a Structure jump once the stage shows the document again. Retries for a few frames because a
-  // render-mode change remounts the document, and gives up quietly when the node has no rendered target.
+  // Applies a Structure jump once the stage shows the document: scrolls the exact element into view,
+  // optionally moves focus to it, and highlights it briefly. Retries for a few frames because a render-mode
+  // change remounts the document; presentations first bring the slide into view. Works identically from the
+  // full Structure view and from Split View (the stage is already visible there, so only the tick changes).
   useEffect(() => {
     if (structureOpen) {
       return undefined;
     }
     let frame = 0;
     let frames = 0;
-    const attempt = () => {
-      const node = pendingStructureJumpRef.current;
-      if (node === null) {
+    const land = (el: HTMLElement, focus: boolean): void => {
+      const target = structureScrollTarget(el);
+      target.scrollIntoView({ block: 'start', behavior: preferredScrollBehavior() });
+      if (focus) {
+        focusRenderedElement(target);
+      }
+      const previous = structureJumpHighlightRef.current;
+      if (previous !== null) {
+        window.clearTimeout(previous.timer);
+        previous.el.removeAttribute('data-odv-structure-jump');
+        structureJumpHighlightRef.current = null;
+      }
+      if (isContainerTarget(target)) {
+        // Whole sections are scrolled to, never outlined.
         return;
       }
+      target.setAttribute('data-odv-structure-jump', 'true');
+      structureJumpHighlightRef.current = {
+        el: target,
+        timer: window.setTimeout(() => {
+          target.removeAttribute('data-odv-structure-jump');
+          if (structureJumpHighlightRef.current?.el === target) {
+            structureJumpHighlightRef.current = null;
+          }
+        }, STRUCTURE_JUMP_HIGHLIGHT_MS),
+      };
+    };
+    const attempt = () => {
+      const pending = pendingStructureJumpRef.current;
+      if (pending === null) {
+        return;
+      }
+      const { node, focus } = pending;
       const stage = stageRef.current;
       if (stage !== null && stage.dataset.docLoaded === 'true') {
         if (isPresentation) {
-          const slideMatch = /^slide-(\d+)$/.exec(node.targetId ?? '');
-          if (slideMatch !== null) {
+          const slideNum = slideNumberOf(node);
+          if (slideNum !== null && !pending.slideRequested) {
+            // Let the slide switch render before resolving the element (single-slide view swaps the DOM).
+            pending.slideRequested = true;
+            jumpToSlide(slideNum - 1);
+            frames += 1;
+            frame = window.requestAnimationFrame(attempt);
+            return;
+          }
+          const el = locateStructureNode(stage, node);
+          if (el !== null) {
             pendingStructureJumpRef.current = null;
-            jumpToSlide(Number(slideMatch[1]) - 1);
+            land(el, focus);
             return;
           }
         } else {
-          const target = structureTargetElement(stage, node);
-          if (target !== null) {
+          const el = locateStructureNode(stage, node);
+          if (el !== null) {
             pendingStructureJumpRef.current = null;
-            target.scrollIntoView({ block: 'start', behavior: preferredScrollBehavior() });
+            land(el, focus);
             return;
           }
         }
@@ -3649,7 +3796,86 @@ export function Viewer({
     };
     frame = window.requestAnimationFrame(attempt);
     return () => window.cancelAnimationFrame(frame);
-  }, [structureOpen, mode, doc, isPresentation, jumpToSlide]);
+  }, [structureOpen, mode, doc, isPresentation, jumpToSlide, structureJumpTick]);
+
+  useEffect(
+    () => () => {
+      const previous = structureJumpHighlightRef.current;
+      if (previous !== null) {
+        window.clearTimeout(previous.timer);
+      }
+    },
+    [],
+  );
+
+  // Read Aloud ↔ document sync: the spoken element is outlined and kept in view (no focus move, so the screen
+  // reader never competes with the narration). While Structure is full-screen the tree row carries the highlight.
+  highlightSpokenRef.current = (item: ReadingItem | null) => {
+    const previous = spokenHighlightRef.current;
+    if (previous !== null) {
+      previous.removeAttribute('data-odv-read-aloud');
+      spokenHighlightRef.current = null;
+    }
+    const stage = stageRef.current;
+    if (item === null) {
+      spokenAfterRef.current = null;
+    }
+    if (item === null || stage === null || structureOpenRef.current) {
+      return;
+    }
+    if (isPresentation) {
+      const slideNum = slideNumberOf(item.node);
+      if (slideNum !== null && slideNum - 1 !== activeSlideRef.current) {
+        jumpToSlide(slideNum - 1);
+      }
+    }
+    const resolve = (attemptsLeft: number): void => {
+      const el = locateStructureNode(stage, item.node, spokenAfterRef.current);
+      if (el === null) {
+        if (attemptsLeft > 0) {
+          window.requestAnimationFrame(() => resolve(attemptsLeft - 1));
+        }
+        return;
+      }
+      const target = structureScrollTarget(el);
+      target.scrollIntoView({ block: 'center', behavior: preferredScrollBehavior() });
+      if (isContainerTarget(target)) {
+        return;
+      }
+      target.setAttribute('data-odv-read-aloud', 'true');
+      spokenHighlightRef.current = target;
+      spokenAfterRef.current = target;
+    };
+    resolve(isPresentation ? 20 : 0);
+  };
+
+  // Announce Read Aloud outcomes (finished / unsupported / error) politely when no strip is on screen.
+  useEffect(() => {
+    if (readAloud.status === null || structureOpen || splitActive) {
+      return;
+    }
+    const key =
+      readAloud.status === 'unsupported'
+        ? 'structure.readAloud.unsupported'
+        : readAloud.status === 'ended'
+          ? 'structure.readAloud.ended'
+          : readAloud.status === 'empty'
+            ? 'structure.readAloud.empty'
+            : 'structure.readAloud.error';
+    announceViewer(t(key));
+  }, [announceViewer, readAloud.status, splitActive, structureOpen, t]);
+
+  // Split View needs a wide window; fall back to the full Structure / document views below 960px.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const query = window.matchMedia(`(min-width: ${SPLIT_VIEW_MIN_WIDTH_PX}px)`);
+    const update = () => setCanSplit(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
 
   // Restore scroll position / page / slide from the URL exactly once, after the document has mounted into the stage.
   useEffect(() => {
@@ -4127,10 +4353,11 @@ export function Viewer({
           return;
         }
 
-        // Reader-mode structural navigation (h / t / f / g / m, Shift = backward). Only in Reader view, never
-        // with Ctrl/Meta/Alt, and never while typing (all guarded above). Takes precedence over the `M`
-        // tracked-changes toggle in Reader view; that toggle stays available from the View menu.
-        if (mode === 'reflow' && doc.kind !== 'presentation') {
+        // Reader-mode structural navigation (h / t / f / g / m, Shift = backward). Only while the Reader stage is
+        // on screen (not behind the full Structure view), never with Ctrl/Meta/Alt, and never while typing (all
+        // guarded above). `M` / `Shift+M` therefore mean "next / previous equation" in Reader view and only
+        // toggle tracked-changes markup in Pages view; the markup toggle stays in the View menu everywhere.
+        if (mode === 'reflow' && doc.kind !== 'presentation' && !structureOpen) {
           const nav = resolveReaderNavKey(event);
           const surface = stageRef.current;
           if (nav !== null && surface !== null) {
@@ -4166,29 +4393,46 @@ export function Viewer({
           return;
         }
 
+        // Read aloud: R toggles play / pause (starts from the top, or from the selected Structure row).
+        if (event.key === 'r' || event.key === 'R') {
+          event.preventDefault();
+          if (!readAloud.supported) {
+            announceViewer(t('structure.readAloud.unsupported'));
+          } else {
+            readAloud.toggle();
+          }
+          return;
+        }
+
         if (doc.kind === 'flow' || doc.kind === 'pdf') {
+          // Pages view only: in Reader view `M` is already consumed by the equation jump above.
           if ((event.key === 'm' || event.key === 'M') && docHasMarkup) {
             event.preventDefault();
             setRevisionMode((current) => (current === 'all-markup' ? 'final' : 'all-markup'));
             return;
           }
-          if (event.key === '1') {
-            event.preventDefault();
+        }
+
+        // View switching: 1 = Pages / Slides, 2 = Reader (documents and PDFs), 3 = Structure (every format).
+        if (event.key === '1') {
+          event.preventDefault();
+          if (doc.kind === 'presentation') {
             setStructureOpen(false);
-            setMode(doc.kind === 'pdf' ? 'page-sheet' : 'paginated');
-            return;
+            announceViewer(t('viewer.announce.slidesView'));
+          } else {
+            selectRenderMode(doc.kind === 'pdf' ? 'page-sheet' : 'paginated');
           }
-          if (event.key === '2') {
-            event.preventDefault();
-            setStructureOpen(false);
-            setMode('reflow');
-            return;
-          }
-          if (event.key === '3') {
-            event.preventDefault();
-            setStructureOpen(true);
-            return;
-          }
+          return;
+        }
+        if (event.key === '2' && doc.kind !== 'presentation') {
+          event.preventDefault();
+          selectRenderMode('reflow');
+          return;
+        }
+        if (event.key === '3') {
+          event.preventDefault();
+          selectStructureView();
+          return;
         }
 
         if (event.key === '-' || event.key === '+') {
@@ -4357,6 +4601,10 @@ export function Viewer({
     mode,
     t,
     announceViewer,
+    structureOpen,
+    readAloud,
+    selectRenderMode,
+    selectStructureView,
   ]);
 
   const handleFindKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -4831,6 +5079,26 @@ export function Viewer({
           autoCollapsedOutlineRef.current = false;
           setOutlineOpen((open) => !open);
         },
+      });
+      if (canSplit && !isMobile) {
+        entries.push({
+          kind: 'item',
+          key: 'split-view',
+          label: t('viewer.menuItems.splitView'),
+          role: 'menuitemcheckbox',
+          checked: splitActive,
+          onSelect: toggleSplitView,
+        });
+      }
+      entries.push({
+        kind: 'item',
+        key: 'read-aloud',
+        label: t('viewer.menuItems.readAloud'),
+        role: 'menuitemcheckbox',
+        checked: readAloud.state === 'playing' || readAloud.state === 'paused',
+        disabled: !readAloud.supported,
+        hint: 'R',
+        onSelect: () => readAloud.toggle(),
       });
       if (!isPresentation && mode !== 'reflow') {
         entries.push({
@@ -5442,6 +5710,18 @@ export function Viewer({
                 {t('viewer.toolbar.structure')}
               </button>
             </div>
+          )}
+          {canSplit && !isMobile && (
+            <button
+              type="button"
+              className={styles.button}
+              data-testid="split-view-toggle"
+              aria-pressed={splitActive}
+              title={t('viewer.toolbar.splitViewTitle')}
+              onClick={toggleSplitView}
+            >
+              {t('viewer.toolbar.splitView')}
+            </button>
           )}
 
           {isPresentation && (
@@ -6473,7 +6753,14 @@ export function Viewer({
             </div>
           )}
           {structureOpen && (
-            <StructureView doc={doc} title={title} onJumpToTarget={jumpToStructureNode} />
+            <StructureView
+              doc={doc}
+              title={title}
+              onJumpToTarget={jumpToStructureNode}
+              {...(isMobile ? {} : { onToggleSplit: toggleSplitView })}
+              splitAvailable={canSplit}
+              readAloud={readAloud}
+            />
           )}
           {isPresentation && !structureOpen && slideView === 'single' && !presentationOpen && doc.slides.length > 0 && (
             <div
@@ -6658,7 +6945,76 @@ export function Viewer({
               </button>
             ))}
         </main>
+        {!structureOpen && !splitActive && (readAloud.state === 'playing' || readAloud.state === 'paused') && (
+          <div className={`${viewerStyles.readAloudDock} no-print`} data-testid="read-aloud-dock">
+            <ReadAloudStrip api={readAloud} floating />
+          </div>
+        )}
         </div>
+
+        {splitActive && (
+          <aside
+            className={`${viewerStyles.splitPane} no-print`}
+            style={{ width: splitWidth }}
+            aria-label={t('viewer.splitPane.label')}
+            data-testid="split-pane"
+          >
+            <div
+              className={viewerStyles.splitHandle}
+              role="separator"
+              aria-orientation="vertical"
+              aria-label={t('viewer.splitPane.resize')}
+              aria-valuemin={SPLIT_PANE_MIN_PX}
+              aria-valuemax={SPLIT_PANE_MAX_PX}
+              aria-valuenow={splitWidth}
+              tabIndex={0}
+              data-dragging={splitDragging ? 'true' : undefined}
+              data-testid="split-resize-handle"
+              onKeyDown={(event) => {
+                const step = event.shiftKey ? 48 : 16;
+                if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  // The pane is on the right edge: moving the divider left widens it.
+                  const delta = event.key === 'ArrowLeft' ? step : -step;
+                  setSplitWidth((w) => Math.min(SPLIT_PANE_MAX_PX, Math.max(SPLIT_PANE_MIN_PX, w + delta)));
+                }
+              }}
+              onPointerDown={(event) => {
+                event.preventDefault();
+                const startX = event.clientX;
+                const startWidth = splitWidth;
+                const handle = event.currentTarget;
+                handle.setPointerCapture?.(event.pointerId);
+                setSplitDragging(true);
+                const move = (ev: PointerEvent) => {
+                  const next = startWidth + (startX - ev.clientX);
+                  setSplitWidth(Math.min(SPLIT_PANE_MAX_PX, Math.max(SPLIT_PANE_MIN_PX, next)));
+                };
+                const up = () => {
+                  setSplitDragging(false);
+                  window.removeEventListener('pointermove', move);
+                  window.removeEventListener('pointerup', up);
+                  window.removeEventListener('pointercancel', up);
+                };
+                window.addEventListener('pointermove', move);
+                window.addEventListener('pointerup', up);
+                window.addEventListener('pointercancel', up);
+              }}
+            />
+            <div className={viewerStyles.splitContent}>
+              <StructureView
+                doc={doc}
+                title={title}
+                variant="split"
+                onJumpToTarget={jumpToStructureNode}
+                onToggleSplit={toggleSplitView}
+                splitAvailable={canSplit}
+                readAloud={readAloud}
+              />
+            </div>
+          </aside>
+        )}
 
         {commentsOpen && supportsNotesPanel && (
           <aside
@@ -7574,22 +7930,26 @@ export function Viewer({
                     <kbd>/</kbd>
                   </dd>
                 </div>
+                <div className={styles.shortcutsRow} data-testid="shortcut-view-1">
+                  <dt>{isPresentation ? t('viewer.announce.slidesView') : t('viewer.announce.pagesView')}</dt>
+                  <dd>
+                    <kbd>1</kbd>
+                  </dd>
+                </div>
                 {!isPresentation && (
-                  <>
-                    <div className={styles.shortcutsRow}>
-                      <dt>{t('viewer.announce.pagesView')}</dt>
-                      <dd>
-                        <kbd>1</kbd>
-                      </dd>
-                    </div>
-                    <div className={styles.shortcutsRow}>
-                      <dt>{t('viewer.announce.readerView')}</dt>
-                      <dd>
-                        <kbd>2</kbd>
-                      </dd>
-                    </div>
-                  </>
+                  <div className={styles.shortcutsRow} data-testid="shortcut-view-2">
+                    <dt>{t('viewer.announce.readerView')}</dt>
+                    <dd>
+                      <kbd>2</kbd>
+                    </dd>
+                  </div>
                 )}
+                <div className={styles.shortcutsRow} data-testid="shortcut-view-3">
+                  <dt>{t('viewer.announce.structureView')}</dt>
+                  <dd>
+                    <kbd>3</kbd>
+                  </dd>
+                </div>
                 {isPresentation && (
                   <div className={styles.shortcutsRow}>
                     <dt>{t('viewer.shortcuts.previousNextSlide')}</dt>
@@ -7663,13 +8023,19 @@ export function Viewer({
               </h3>
               <dl className={styles.shortcutsLedger}>
                 {docHasMarkup && (
-                  <div className={styles.shortcutsRow}>
+                  <div className={styles.shortcutsRow} data-testid="shortcut-markup-toggle">
                     <dt>{t('viewer.shortcuts.trackedChanges')}</dt>
                     <dd>
                       <kbd>M</kbd>
                     </dd>
                   </div>
                 )}
+                <div className={styles.shortcutsRow} data-testid="shortcut-read-aloud">
+                  <dt>{t('viewer.shortcuts.readAloud')}</dt>
+                  <dd>
+                    <kbd>R</kbd>
+                  </dd>
+                </div>
                 <div className={styles.shortcutsRow}>
                   <dt>{t('viewer.toolbar.inspectorPanel')}</dt>
                   <dd>

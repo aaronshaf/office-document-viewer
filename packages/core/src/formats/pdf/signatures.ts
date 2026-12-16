@@ -2,10 +2,12 @@
  * PDF digital signature extraction and local PKCS#7 / CMS verification over `/ByteRange`
  * via the optional `@office-document-viewer/wasm-crypto` island (fail-soft when unavailable).
  */
+import { DiagnosticCollector } from '../../diagnostics.js';
 import type { PdfSignatureInfo } from '../../ir/types.js';
-import { readSignature, type FormFields } from './interactive.js';
-import type { PdfDict } from './lexer.js';
-import type { PdfReader } from './xref.js';
+import { readAcroForm, readSignature, type FormFields } from './interactive.js';
+import { decodePdfTextString, type PdfDict } from './lexer.js';
+import { parsePdfDate } from './metadata.js';
+import { findPdfHeader, openPdf, type PdfReader } from './xref.js';
 
 export type PdfCmsCryptoStatus = 'intact' | 'modified' | 'unverified' | 'unsupported';
 
@@ -15,27 +17,100 @@ export interface PdfCmsVerificationResult {
   readonly digestMatches?: boolean;
   readonly signerSubject?: string;
   readonly issuerSubject?: string;
+  readonly spkiDerBase64?: string;
+  readonly certNotBefore?: string;
+  readonly certNotAfter?: string;
+  readonly signatureAlgorithm?: string;
+  readonly signedAttrsDerBase64?: string;
+  readonly signatureValueBase64?: string;
 }
 
-/** Minimal synchronous subset of `@office-document-viewer/wasm-crypto` used by the PDF parser. */
+export interface PdfCmsPublicKeyVerifyResult {
+  readonly signatureValid: boolean | null;
+  readonly algorithm?: string;
+  readonly reason?: string;
+}
+
+export interface PdfDssVriEntry {
+  readonly key: string;
+  readonly certCount: number;
+  readonly ocspCount: number;
+  readonly crlCount: number;
+  readonly timestamp?: string;
+  readonly hasTimestampStream: boolean;
+}
+
+export interface PdfDssSummary {
+  readonly certCount: number;
+  readonly ocspCount: number;
+  readonly crlCount: number;
+  readonly vriEntries: readonly PdfDssVriEntry[];
+  readonly hasLtvMaterial: boolean;
+}
+
+export interface PdfSignatureLtvInfo {
+  readonly dssPresent: boolean;
+  readonly hasLtvMaterial: boolean;
+  readonly certCount: number;
+  readonly ocspCount: number;
+  readonly crlCount: number;
+  readonly vriCount: number;
+  readonly vriMatched?: boolean;
+  readonly vriTimestamp?: string;
+  readonly hasTimestampToken?: boolean;
+}
+
+export interface PdfExtendedSignatureInfo extends PdfSignatureInfo {
+  readonly ltv?: PdfSignatureLtvInfo;
+}
+
+export interface PdfSignatureVerificationInput extends PdfSignatureInfo {
+  readonly byteRange?: readonly [number, number, number, number];
+  readonly contents?: Uint8Array;
+}
+
+export interface PdfCryptoVerificationResult extends PdfExtendedSignatureInfo {
+  readonly signatureValid: boolean | null;
+  readonly signatureAlgorithm?: string;
+  readonly certNotBefore?: string;
+  readonly certNotAfter?: string;
+  readonly verificationReason?: string;
+}
+
+/** Minimal subset of `@office-document-viewer/wasm-crypto` used by the PDF parser. */
 export interface WasmCryptoSignatureVerifier {
   verifyPdfCmsSignature?(
     pdfBytes: Uint8Array,
     byteRange: readonly [number, number, number, number],
     cmsBytes: Uint8Array,
   ): PdfCmsVerificationResult;
+  verifyCmsPublicKeySignature?(result: PdfCmsVerificationResult): Promise<PdfCmsPublicKeyVerifyResult>;
+  sha1?(data: Uint8Array): Uint8Array;
 }
 
 const LOADED_CRYPTO_GLOBAL_KEY = Symbol.for('@office-document-viewer/wasm-crypto/loaded');
+const MAX_VRI_ENTRIES = 256;
+
+interface CachedSignaturePayload {
+  readonly byteRange: readonly [number, number, number, number];
+  readonly contents: Uint8Array;
+  readonly crypto?: unknown;
+}
+
+const cachedSignaturePayloads = new WeakMap<PdfSignatureInfo, CachedSignaturePayload>();
 
 interface WasmCryptoModuleShape {
   readonly loadWasmCryptoSync?: () => WasmCryptoSignatureVerifier | undefined;
+  readonly loadWasmCrypto?: () => Promise<WasmCryptoSignatureVerifier>;
   readonly getLoadedWasmCrypto?: () => WasmCryptoSignatureVerifier | undefined;
+  readonly verifyCmsPublicKeySignature?: (
+    result: PdfCmsVerificationResult,
+  ) => Promise<PdfCmsPublicKeyVerifyResult>;
 }
 
 function hasVerifier(
   mod: unknown,
-): mod is Required<WasmCryptoSignatureVerifier> {
+): mod is WasmCryptoSignatureVerifier & Required<Pick<WasmCryptoSignatureVerifier, 'verifyPdfCmsSignature'>> {
   return (
     typeof mod === 'object' &&
     mod !== null &&
@@ -43,9 +118,10 @@ function hasVerifier(
   );
 }
 
-function resolveWasmCryptoSync(
-  provided?: unknown,
-): Required<WasmCryptoSignatureVerifier> | undefined {
+type ResolvedVerifier = WasmCryptoSignatureVerifier &
+  Required<Pick<WasmCryptoSignatureVerifier, 'verifyPdfCmsSignature'>>;
+
+function resolveWasmCryptoSync(provided?: unknown): ResolvedVerifier | undefined {
   if (hasVerifier(provided)) return provided;
 
   const globalMod = (globalThis as Record<symbol, unknown>)[LOADED_CRYPTO_GLOBAL_KEY];
@@ -91,6 +167,37 @@ function resolveWasmCryptoSync(
   return undefined;
 }
 
+async function resolveWasmCryptoNamespace(): Promise<WasmCryptoModuleShape | undefined> {
+  for (const candidate of [
+    '@office-document-viewer/wasm-crypto',
+    '../../../../wasm-crypto/dist/index.js',
+    '../../../wasm-crypto/dist/index.js',
+  ]) {
+    try {
+      const mod = (await import(/* @vite-ignore */ candidate)) as WasmCryptoModuleShape | undefined;
+      if (mod !== undefined) return mod;
+    } catch {
+      // Try next candidate path; fail-soft if wasm-crypto is not present.
+    }
+  }
+  return undefined;
+}
+
+async function resolveWasmCryptoAsync(
+  provided?: unknown,
+): Promise<ResolvedVerifier | undefined> {
+  const sync = resolveWasmCryptoSync(provided);
+  if (sync !== undefined) return sync;
+  const ns = await resolveWasmCryptoNamespace();
+  if (ns === undefined) return undefined;
+  try {
+    const loaded = ns.getLoadedWasmCrypto?.() ?? (await ns.loadWasmCrypto?.());
+    return hasVerifier(loaded) ? loaded : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function isAllZero(bytes: Uint8Array): boolean {
   for (let i = 0; i < bytes.length; i += 1) {
     if (bytes[i] !== 0) return false;
@@ -98,44 +205,190 @@ function isAllZero(bytes: Uint8Array): boolean {
   return true;
 }
 
+function toUpperHex(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    out += (bytes[i] as number).toString(16).padStart(2, '0').toUpperCase();
+  }
+  return out;
+}
+
+function derContentLength(bytes: Uint8Array): number | undefined {
+  if (bytes.length < 2 || bytes[0] !== 0x30) return undefined;
+  const lenByte = bytes[1] as number;
+  if (lenByte < 0x80) {
+    return 2 + lenByte <= bytes.length ? 2 + lenByte : undefined;
+  }
+  const numBytes = lenByte & 0x7f;
+  if (numBytes === 0 || numBytes > 4 || 2 + numBytes > bytes.length) return undefined;
+  let len = 0;
+  for (let i = 0; i < numBytes; i += 1) {
+    len = (len << 8) | (bytes[2 + i] as number);
+  }
+  const total = 2 + numBytes + len;
+  return total <= bytes.length ? total : undefined;
+}
+
+function extractByteRange(reader: PdfReader, sigDict: PdfDict): readonly [number, number, number, number] {
+  const br = reader.numbers(sigDict.m.get('ByteRange'));
+  return br.length === 4 && br.every((n) => Number.isInteger(n) && n >= 0)
+    ? [br[0] as number, br[1] as number, br[2] as number, br[3] as number]
+    : [0, 0, 0, 0];
+}
+
+function buildSignatureLtvInfo(
+  dss: PdfDssSummary,
+  contents: Uint8Array | undefined,
+  verifier: ResolvedVerifier | undefined,
+): PdfSignatureLtvInfo {
+  let matchedVri: PdfDssVriEntry | undefined;
+  let canHashVri = false;
+  if (
+    contents !== undefined &&
+    contents.length > 0 &&
+    !isAllZero(contents) &&
+    dss.vriEntries.length > 0 &&
+    typeof verifier?.sha1 === 'function'
+  ) {
+    canHashVri = true;
+    const fullHex = toUpperHex(verifier.sha1(contents));
+    matchedVri = dss.vriEntries.find((e) => e.key.toUpperCase() === fullHex);
+    if (matchedVri === undefined) {
+      const derLen = derContentLength(contents);
+      if (derLen !== undefined && derLen < contents.length) {
+        const derHex = toUpperHex(verifier.sha1(contents.subarray(0, derLen)));
+        matchedVri = dss.vriEntries.find((e) => e.key.toUpperCase() === derHex);
+      }
+    }
+  }
+
+  return {
+    dssPresent: true,
+    hasLtvMaterial: dss.hasLtvMaterial,
+    certCount: dss.certCount + (matchedVri?.certCount ?? 0),
+    ocspCount: dss.ocspCount + (matchedVri?.ocspCount ?? 0),
+    crlCount: dss.crlCount + (matchedVri?.crlCount ?? 0),
+    vriCount: dss.vriEntries.length,
+    ...(matchedVri !== undefined
+      ? { vriMatched: true }
+      : dss.vriEntries.length > 0 && canHashVri
+        ? { vriMatched: false }
+        : {}),
+    ...(matchedVri?.timestamp !== undefined ? { vriTimestamp: matchedVri.timestamp } : {}),
+    ...(matchedVri !== undefined ? { hasTimestampToken: matchedVri.hasTimestampStream } : {}),
+  };
+}
+
+/**
+ * Parses PAdES Document Security Store (`/DSS`) and Validation-Related Information (`/VRI`)
+ * metadata from the PDF catalog (fail-soft when absent or malformed).
+ */
+export function parsePdfDssSummary(
+  reader: PdfReader,
+  catalog?: PdfDict,
+): PdfDssSummary | undefined {
+  const root = catalog ?? reader.dict(reader.trailer.m.get('Root'));
+  const dss = root !== undefined ? reader.dict(root.m.get('DSS')) : undefined;
+  if (dss === undefined) return undefined;
+
+  const certCount = reader.array(dss.m.get('Certs'))?.length ?? 0;
+  const ocspCount = reader.array(dss.m.get('OCSPs'))?.length ?? 0;
+  const crlCount = reader.array(dss.m.get('CRLs'))?.length ?? 0;
+
+  const vriEntries: PdfDssVriEntry[] = [];
+  const vriDict = reader.dict(dss.m.get('VRI'));
+  if (vriDict !== undefined) {
+    for (const [key, rawVal] of vriDict.m) {
+      if (vriEntries.length >= MAX_VRI_ENTRIES) break;
+      const entryDict = reader.dict(rawVal);
+      if (entryDict === undefined) continue;
+      const eCert =
+        (reader.array(entryDict.m.get('Cert')) ?? reader.array(entryDict.m.get('Certs')))?.length ?? 0;
+      const eOcsp =
+        (reader.array(entryDict.m.get('OCSP')) ?? reader.array(entryDict.m.get('OCSPs')))?.length ?? 0;
+      const eCrl =
+        (reader.array(entryDict.m.get('CRL')) ?? reader.array(entryDict.m.get('CRLs')))?.length ?? 0;
+      const tuRaw = reader.str(entryDict.m.get('TU'));
+      const tuDecoded = tuRaw !== undefined ? decodePdfTextString(tuRaw).trim() : '';
+      const timestamp = tuDecoded !== '' ? (parsePdfDate(tuDecoded) ?? tuDecoded) : undefined;
+      const hasTimestampStream =
+        reader.stream(entryDict.m.get('TS')) !== undefined ||
+        reader.dict(entryDict.m.get('TS')) !== undefined;
+
+      vriEntries.push({
+        key,
+        certCount: eCert,
+        ocspCount: eOcsp,
+        crlCount: eCrl,
+        ...(timestamp !== undefined ? { timestamp } : {}),
+        hasTimestampStream,
+      });
+    }
+  }
+
+  const hasLtvMaterial =
+    certCount > 0 ||
+    ocspCount > 0 ||
+    crlCount > 0 ||
+    vriEntries.some(
+      (e) => e.certCount > 0 || e.ocspCount > 0 || e.crlCount > 0 || e.hasTimestampStream,
+    );
+
+  return {
+    certCount,
+    ocspCount,
+    crlCount,
+    vriEntries,
+    hasLtvMaterial,
+  };
+}
+
 function verifySignatureDict(
   reader: PdfReader,
   sigDict: PdfDict,
   pdfBytes: Uint8Array,
   providedCrypto?: unknown,
+  dss?: PdfDssSummary,
 ): PdfSignatureInfo | undefined {
   const base = readSignature(reader, sigDict, pdfBytes.length);
   if (base === undefined) return undefined;
 
-  // Empty or all-zero `/Contents` is an unsigned PDF placeholder (ISO 32000-1 §12.8.1).
   const contents = reader.str(sigDict.m.get('Contents'));
-  if (contents === undefined || contents.length === 0 || isAllZero(contents)) {
-    return base;
-  }
-
+  const hasSignedContents = contents !== undefined && contents.length > 0 && !isAllZero(contents);
+  const byteRange = extractByteRange(reader, sigDict);
   const verifier = resolveWasmCryptoSync(providedCrypto);
-  if (verifier === undefined) {
-    return base;
-  }
+  const ltv = dss !== undefined ? buildSignatureLtvInfo(dss, contents, verifier) : undefined;
 
-  const br = reader.numbers(sigDict.m.get('ByteRange'));
-  const byteRange: readonly [number, number, number, number] =
-    br.length === 4 && br.every((n) => Number.isInteger(n) && n >= 0)
-      ? [br[0] as number, br[1] as number, br[2] as number, br[3] as number]
-      : [0, 0, 0, 0];
+  const attachMetadata = (sigInfo: PdfExtendedSignatureInfo): PdfSignatureInfo => {
+    const finalInfo: PdfExtendedSignatureInfo =
+      ltv !== undefined ? { ...sigInfo, ltv } : sigInfo;
+    if (hasSignedContents) {
+      cachedSignaturePayloads.set(finalInfo, {
+        byteRange,
+        contents,
+        crypto: providedCrypto,
+      });
+    }
+    return finalInfo;
+  };
+
+  // Empty or all-zero `/Contents` is an unsigned PDF placeholder (ISO 32000-1 §12.8.1).
+  if (!hasSignedContents || verifier === undefined) {
+    return attachMetadata(base);
+  }
 
   try {
     const res = verifier.verifyPdfCmsSignature(pdfBytes, byteRange, contents);
-    return {
+    return attachMetadata({
       ...base,
       cryptoStatus: res.cryptoStatus,
       ...(res.digestAlgorithm !== undefined ? { digestAlgorithm: res.digestAlgorithm } : {}),
       ...(res.digestMatches !== undefined ? { digestMatches: res.digestMatches } : {}),
       ...(res.signerSubject !== undefined ? { signerSubject: res.signerSubject } : {}),
       ...(res.issuerSubject !== undefined ? { issuerSubject: res.issuerSubject } : {}),
-    };
+    });
   } catch {
-    return base;
+    return attachMetadata(base);
   }
 }
 
@@ -151,13 +404,14 @@ export function collectPdfSignatures(
   pdfBytes: Uint8Array,
   crypto?: unknown,
 ): PdfSignatureInfo[] {
+  const dss = parsePdfDssSummary(reader, catalog);
   const signatures: PdfSignatureInfo[] = [];
   const seenSig = new Set<PdfDict>();
 
   const pushSig = (sigDict: PdfDict | undefined): void => {
     if (sigDict === undefined || seenSig.has(sigDict)) return;
     seenSig.add(sigDict);
-    const info = verifySignatureDict(reader, sigDict, pdfBytes, crypto);
+    const info = verifySignatureDict(reader, sigDict, pdfBytes, crypto, dss);
     if (info !== undefined) signatures.push(info);
   };
 
@@ -179,4 +433,136 @@ export function collectPdfSignatures(
   pushSig(docMdp);
 
   return signatures;
+}
+
+function findPayloadFromPdfBytes(
+  bytes: Uint8Array,
+  sig: PdfSignatureInfo,
+): CachedSignaturePayload | undefined {
+  const header = findPdfHeader(bytes);
+  if (header === undefined) return undefined;
+  const reader = openPdf(bytes, header, new DiagnosticCollector());
+  const catalog = reader.dict(reader.trailer.m.get('Root'));
+  if (catalog === undefined) return undefined;
+  const form = readAcroForm(reader, catalog);
+
+  const candidates: PdfDict[] = [];
+  const seen = new Set<PdfDict>();
+  const addDict = (d: PdfDict | undefined): void => {
+    if (d !== undefined && !seen.has(d)) {
+      seen.add(d);
+      candidates.push(d);
+    }
+  };
+
+  for (const f of form.signatureFields) {
+    const v = reader.dict(f.m.get('V'));
+    if (v !== undefined) addDict(v);
+    else if (reader.name(f.m.get('Type')) === 'Sig') addDict(f);
+  }
+  const perms = reader.dict(catalog.m.get('Perms'));
+  addDict(reader.dict(perms?.m.get('DocMDP')));
+
+  let fallback: CachedSignaturePayload | undefined;
+  for (const d of candidates) {
+    const contents = reader.str(d.m.get('Contents'));
+    if (contents === undefined || contents.length === 0 || isAllZero(contents)) continue;
+    const payload: CachedSignaturePayload = {
+      byteRange: extractByteRange(reader, d),
+      contents,
+    };
+    const info = readSignature(reader, d, bytes.length);
+    if (
+      info !== undefined &&
+      info.name === sig.name &&
+      info.reason === sig.reason &&
+      info.location === sig.location
+    ) {
+      return payload;
+    }
+    if (fallback === undefined) fallback = payload;
+  }
+  return candidates.length === 1 ? fallback : undefined;
+}
+
+/**
+ * Performs async WebCrypto RSA (`RSASSA-PKCS1-v1_5`) / ECDSA public-key signature verification
+ * on top of `verifyPdfCmsSignature` (digest + CMS DER parsing).
+ */
+export async function verifyPdfSignatureCryptoAsync(
+  bytes: Uint8Array,
+  sig: PdfSignatureVerificationInput,
+  options?: { readonly crypto?: unknown },
+): Promise<PdfCryptoVerificationResult> {
+  const cached = cachedSignaturePayloads.get(sig);
+  const explicitPayload: CachedSignaturePayload | undefined =
+    sig.byteRange !== undefined && sig.contents !== undefined
+      ? { byteRange: sig.byteRange, contents: sig.contents }
+      : undefined;
+  const payload = cached ?? explicitPayload ?? findPayloadFromPdfBytes(bytes, sig);
+
+  if (payload === undefined || payload.contents.length === 0 || isAllZero(payload.contents)) {
+    return {
+      ...sig,
+      signatureValid: null,
+      verificationReason: 'missing or empty signature /Contents',
+    };
+  }
+
+  const verifier = await resolveWasmCryptoAsync(options?.crypto ?? payload.crypto);
+  if (verifier === undefined) {
+    return {
+      ...sig,
+      signatureValid: null,
+      verificationReason: 'wasm-crypto module unavailable',
+    };
+  }
+
+  const cmsRes = verifier.verifyPdfCmsSignature(bytes, payload.byteRange, payload.contents);
+
+  let verifyPubFn = verifier.verifyCmsPublicKeySignature?.bind(verifier);
+  if (verifyPubFn === undefined) {
+    const ns = await resolveWasmCryptoNamespace();
+    verifyPubFn = ns?.verifyCmsPublicKeySignature;
+  }
+
+  if (verifyPubFn === undefined) {
+    return {
+      ...sig,
+      cryptoStatus: cmsRes.cryptoStatus,
+      ...(cmsRes.digestAlgorithm !== undefined ? { digestAlgorithm: cmsRes.digestAlgorithm } : {}),
+      ...(cmsRes.digestMatches !== undefined ? { digestMatches: cmsRes.digestMatches } : {}),
+      ...(cmsRes.signerSubject !== undefined ? { signerSubject: cmsRes.signerSubject } : {}),
+      ...(cmsRes.issuerSubject !== undefined ? { issuerSubject: cmsRes.issuerSubject } : {}),
+      ...(cmsRes.certNotBefore !== undefined ? { certNotBefore: cmsRes.certNotBefore } : {}),
+      ...(cmsRes.certNotAfter !== undefined ? { certNotAfter: cmsRes.certNotAfter } : {}),
+      ...(cmsRes.signatureAlgorithm !== undefined
+        ? { signatureAlgorithm: cmsRes.signatureAlgorithm }
+        : {}),
+      signatureValid: null,
+      verificationReason: 'verifyCmsPublicKeySignature unavailable',
+    };
+  }
+
+  const pubRes = await verifyPubFn(cmsRes);
+  const finalCryptoStatus: PdfCmsCryptoStatus =
+    pubRes.signatureValid === false && cmsRes.cryptoStatus === 'intact'
+      ? 'modified'
+      : cmsRes.cryptoStatus;
+
+  return {
+    ...sig,
+    cryptoStatus: finalCryptoStatus,
+    ...(cmsRes.digestAlgorithm !== undefined ? { digestAlgorithm: cmsRes.digestAlgorithm } : {}),
+    ...(cmsRes.digestMatches !== undefined ? { digestMatches: cmsRes.digestMatches } : {}),
+    ...(cmsRes.signerSubject !== undefined ? { signerSubject: cmsRes.signerSubject } : {}),
+    ...(cmsRes.issuerSubject !== undefined ? { issuerSubject: cmsRes.issuerSubject } : {}),
+    ...(cmsRes.certNotBefore !== undefined ? { certNotBefore: cmsRes.certNotBefore } : {}),
+    ...(cmsRes.certNotAfter !== undefined ? { certNotAfter: cmsRes.certNotAfter } : {}),
+    ...(cmsRes.signatureAlgorithm !== undefined
+      ? { signatureAlgorithm: cmsRes.signatureAlgorithm }
+      : {}),
+    signatureValid: pubRes.signatureValid,
+    ...(pubRes.reason !== undefined ? { verificationReason: pubRes.reason } : {}),
+  };
 }
