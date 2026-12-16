@@ -65,13 +65,13 @@ function isMobile(page: Page): boolean {
 }
 
 test.describe('landing sample library', () => {
-  test('lists 15 real documents in five format groups and does not overflow horizontally', async ({ page }) => {
+  test('lists 21 real documents in seven format groups and does not overflow horizontally', async ({ page }) => {
     await page.goto('/');
     const samples = page.locator('#odv-landing-browser');
-    await expect(samples.locator('ul > li button')).toHaveCount(15);
-    await expect(samples.getByRole('heading', { level: 3 })).toHaveCount(5);
+    await expect(samples.locator('ul > li button')).toHaveCount(21);
+    await expect(samples.getByRole('heading', { level: 3 })).toHaveCount(7);
     await expect(page.getByRole('searchbox')).toHaveCount(0);
-    for (const fmt of ['DOCX', 'ODT', 'PDF', 'PPTX', 'ODP']) {
+    for (const fmt of ['DOCX', 'ODT', 'PAGES', 'PDF', 'PPTX', 'ODP', 'KEY']) {
       await expect(samples.getByRole('button', { name: new RegExp(`\\b${fmt}\\b`) })).toHaveCount(3);
     }
     await expectNoHorizontalPageOverflow(page);
@@ -89,7 +89,7 @@ test.describe('landing sample library', () => {
 
   test('opening a sample document from the landing list loads it', async ({ page }) => {
     await page.goto('/');
-    await page.locator('#odv-landing-browser').getByRole('button', { name: /BME Engineering Thesis/ }).click();
+    await page.locator('#odv-landing-browser').getByRole('button', { name: /bme-engineering-thesis\.docx/ }).click();
     await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
       timeout: 45_000,
     });
@@ -591,9 +591,9 @@ test.describe('phone 390×844 landing, status and viewer', () => {
       await expect(page.locator('html')).toHaveAttribute('dir', code === 'ar' ? 'rtl' : 'ltr');
       await expect(page.getByTestId('language-selector')).toHaveValue(code);
       await page.keyboard.press('Escape');
-      // Format pills (DOCX, ODT, PDF, PPTX, ODP) are language-invariant across all UI locales.
+      // Format pills (DOCX, ODT, PAGES, PDF, PPTX, ODP, KEY) are language-invariant across all UI locales.
       const samples = page.locator('#odv-landing-browser');
-      await expect(samples.locator('ul > li button')).toHaveCount(15);
+      await expect(samples.locator('ul > li button')).toHaveCount(21);
       await expect(samples.getByRole('button', { name: /\bDOCX\b/ })).toHaveCount(3);
       await expectNoHorizontalPageOverflow(page);
       await expectNoSeriousAxeViolations(page, `landing (${code}) at 390x844`);

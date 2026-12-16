@@ -24,7 +24,15 @@ export interface FormatDistribution {
   readonly max: number;
 }
 
-const CHART_FORMATS: readonly Exclude<FormatKey, 'all'>[] = ['pdf', 'odp', 'pptx', 'odt', 'docx'];
+const CHART_FORMATS: readonly Exclude<FormatKey, 'all'>[] = [
+  'pdf',
+  'odp',
+  'pptx',
+  'key',
+  'odt',
+  'docx',
+  'pages',
+];
 const AXIS_TICKS = [0, 0.25, 0.5, 0.75, 1] as const;
 
 export function percentileSorted(sorted: readonly number[], q: number): number {

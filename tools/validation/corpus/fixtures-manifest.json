@@ -1101,6 +1101,48 @@
       "sha256": "00a6b22f8a25581a53ef06141b88ec0908661796892df375ee4a24b4997685cf",
       "bytes": 473058,
       "license": "CC-BY-4.0"
+    },
+    {
+      "path": "apps/viewer/public/test-documents/urban-noise-governance.odt",
+      "url": "https://zenodo.org/api/records/17047206/files/The%20Deafening%20Silence%20of%20Policy:%20A%20Critical%20Analysis%20of%20the%20Global%20Urban%20Noise%20Pollution%20Crisis.odt/content",
+      "sha256": "d58cc82c6844ea82767c3dcbdc944e6e1ce93ece6a2a466db2ad4ae1c3519806",
+      "bytes": 922072,
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "apps/viewer/public/test-documents/sorbonne-theses-workflow.pptx",
+      "url": "https://zenodo.org/api/records/7573236/files/Circuit%20des%20theses%20SU.pptx/content",
+      "sha256": "71ee7a3311130b67da0ee2d4497f56593e5941a821a95de9555cf2e9eb9913cd",
+      "bytes": 569863,
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "apps/viewer/public/test-documents/computational-literature-review.pptx",
+      "url": "https://zenodo.org/api/records/5913880/files/Evaluation_DomainExpert4.pptx/content",
+      "sha256": "4685a335b9e8c93acfbd0c1d17808205bb77089a2f2d7336b23865ef4295645b",
+      "bytes": 86764,
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "apps/viewer/public/test-documents/fair-research-software-codemeta.odp",
+      "url": "https://zenodo.org/api/records/22298094/files/RSEcon26_Mapping_Intro_Method.odp/content",
+      "sha256": "6df8ecb73b596acf19aab65e31b1d8d0bd5693e9fca062c13a46682ef69a4c49",
+      "bytes": 143357,
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "apps/viewer/public/test-documents/research-nonprofits-health.odp",
+      "url": "https://zenodo.org/api/records/7220701/files/2022-08-09_NonprofitFinancialHealth_Hernandez_IOI.odp/content",
+      "sha256": "6276e6a1a6847b5728eca4e314143fc0cb180f4956fab2d671c7ba9419d883fa",
+      "bytes": 326168,
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "apps/viewer/public/test-documents/translate-science-emt.odp",
+      "url": "https://zenodo.org/api/records/7245540/files/2022_translate_science_EMT.02.odp/content",
+      "sha256": "88166b725481a2f58fd6b00675a831090ac1fcf1bcc438a0000212e954f2391f",
+      "bytes": 1170242,
+      "license": "CC-BY-4.0"
     }
   ]
 }

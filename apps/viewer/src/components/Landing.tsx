@@ -116,6 +116,30 @@ export const ACADEMIC_SAMPLE_DOCUMENTS = [
     name: 'Docker Compose Software Engineering Lecture (.key)',
     path: '/test-documents/key-docker-compose-lecture.key',
   },
+  {
+    name: 'Global Urban Noise Pollution Governance (.odt)',
+    path: '/test-documents/urban-noise-governance.odt',
+  },
+  {
+    name: 'Sorbonne Université Doctoral Theses Workflow (.pptx)',
+    path: '/test-documents/sorbonne-theses-workflow.pptx',
+  },
+  {
+    name: 'Computational Literature Review Evaluation (.pptx)',
+    path: '/test-documents/computational-literature-review.pptx',
+  },
+  {
+    name: 'Making Research Software FAIR with CodeMeta (.odp)',
+    path: '/test-documents/fair-research-software-codemeta.odp',
+  },
+  {
+    name: 'Financial Health of Research Nonprofits (.odp)',
+    path: '/test-documents/research-nonprofits-health.odp',
+  },
+  {
+    name: 'Translate Science — EMT Network Meeting (.odp)',
+    path: '/test-documents/translate-science-emt.odp',
+  },
 ] as const;
 
 /** Larger multi-feature documents. Not listed on the Landing page (which shows only the curated
@@ -178,19 +202,19 @@ const LANDING_SOURCES: readonly (readonly [LandingFormat, string, string])[] = [
   ['docx', 'utokyo', 'utokyo-master-thesis-ja.docx'],
   ['odt', 'lothesis', 'libreoffice-thesis.odt'],
   ['odt', 'hart', 'hart-natural-law-thesis.odt'],
-  ['odt', 'losections', 'lo-odt-contextual-sections.odt'],
+  ['odt', 'urbannoise', 'urban-noise-governance.odt'],
   ['pages', 'pageshamsci', 'pages-hamsci-methodology.pages'],
   ['pages', 'pageselixir', 'pages-rdm-elixir-tools.pages'],
   ['pages', 'pagesdatajourney', 'pages-rdm-data-journey.pages'],
   ['pdf', 'rfc9457', 'rfc9457-problem-details.pdf'],
   ['pdf', 'tracemonkey', 'pdfjs-tracemonkey.pdf'],
-  ['pdf', 'irs1040', 'irs-form-1040.pdf'],
-  ['pptx', 'poithemes', 'poi-themes.pptx'],
+  ['pdf', 'arxivdns', 'arxiv-2411-12035-dns-parsing.pdf'],
+  ['pptx', 'sorbonne', 'sorbonne-theses-workflow.pptx'],
   ['pptx', 'pandoc', 'pandoc-lecture-speaker-notes.pptx'],
-  ['pptx', 'poichart', 'poi-chart-picture-bg.pptx'],
-  ['odp', 'loshapes', 'lo-shapes-test.odp'],
-  ['odp', 'locellspan', 'lo-slides-cellspan.odp'],
-  ['odp', 'lotile', 'lo-odp-tile-background.odp'],
+  ['pptx', 'litreview', 'computational-literature-review.pptx'],
+  ['odp', 'codemeta', 'fair-research-software-codemeta.odp'],
+  ['odp', 'nonprofits', 'research-nonprofits-health.odp'],
+  ['odp', 'translatescience', 'translate-science-emt.odp'],
   ['key', 'keypackaging', 'key-python-packaging.key'],
   ['key', 'keypybind11', 'key-pybind11-basics.key'],
   ['key', 'keydocker', 'key-docker-compose-lecture.key'],
@@ -401,6 +425,7 @@ export function Landing({
             className={`${styles.button} ${styles.lpMobileDisplayToggle}`}
             data-testid="landing-display-toggle"
             aria-label={t('landing.displayGroup')}
+            title={t('landing.displayGroup')}
             aria-expanded={mobileDisplayOpen}
             aria-controls="landing-display-controls"
             onClick={() => setMobileDisplayOpen((open) => !open)}

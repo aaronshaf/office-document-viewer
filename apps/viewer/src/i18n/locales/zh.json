@@ -829,6 +829,25 @@
       "meanTick": "均值 {{value}}",
       "rowPrefix": "筛选分布：",
       "rowSuffix": "，中位数 {{median}}"
+    },
+    "a11yChart": {
+      "title": "按指标的无障碍重建",
+      "ariaLabel": "五项指标上的无障碍重建得分分布",
+      "defaultReadout": "{{n}} 个未标记 PDF · 闭环往返测试",
+      "metricSummary": "{{metric}} · 中位数 {{median}} · IQR {{p25}}–{{p75}} · 均值 {{mean}} · {{n}} 份文档",
+      "rowPrefix": "查看指标：",
+      "rowSuffix": "，中位数 {{median}}，{{n}} 份文档",
+      "fprP95Sub": "语料库 p95 · 最大 {{max}}"
+    },
+    "realPdf": {
+      "title": "真实世界 PDF 语料库",
+      "parsed": "已解析 {{parsed}} / {{total}}",
+      "puaClean": "{{clean}}/{{parsed}} 无 PUA",
+      "barLabel": "原本已标记 {{tagged}} 个，未标记并从零重建 {{untagged}} 个",
+      "textRetention": "文本保留率",
+      "taggedUntagged": "已标记 / 未标记",
+      "headingsTables": "标题与表格",
+      "listsFootnotes": "列表与脚注"
     }
   },
   "compare": {

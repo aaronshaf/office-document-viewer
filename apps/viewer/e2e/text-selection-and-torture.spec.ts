@@ -278,6 +278,74 @@ test.describe('text selection', () => {
     expect(paginatedText).toContain('This is underlined.');
     expect(paginatedText).not.toMatch(/Page-Sheet|Paginated|Reader|Inspector|Zoom/);
   });
+
+  test('pdfjs-tracemonkey.pdf page 2 — horizontal inter-word drag never jumps to adjacent lines', async ({
+    page,
+  }) => {
+    await page.goto(
+      '/?file=%2Ftest-documents%2Fpdfjs-tracemonkey.pdf&mode=paginated&zoom=fit&page=2&pos=0.103',
+    );
+    await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
+      timeout: 30_000,
+    });
+    await expect(page.locator('.odv-pdf-page').nth(1).locator('.odv-pdf-span').first()).toBeVisible();
+
+    const targetRow = await page.evaluate(() => {
+      const p2 = document.querySelectorAll('.odv-pdf-page')[1];
+      if (!p2) return null;
+      const spans = Array.from(p2.querySelectorAll<HTMLElement>('.odv-pdf-span:not(.odv-pdf-span-rotated)'));
+      const vis = spans
+        .map((el) => ({ text: el.textContent ?? '', r: el.getBoundingClientRect() }))
+        .filter((s) => s.r.top > 180 && s.r.bottom < 750 && s.r.width > 4 && s.r.left < 620);
+      const groups = new Map<number, typeof vis>();
+      for (const s of vis) {
+        const key = Math.round(s.r.top / 4) * 4;
+        const g = groups.get(key) ?? [];
+        g.push(s);
+        groups.set(key, g);
+      }
+      for (const [, g] of groups) {
+        const sorted = g.sort((a, b) => a.r.left - b.r.left);
+        if (sorted.length >= 5) {
+          const first = sorted[0]!;
+          const fifth = sorted[4]!;
+          return {
+            startX: first.r.left + 2,
+            endX: fifth.r.right - 2,
+            y: (first.r.top + first.r.bottom) / 2,
+          };
+        }
+      }
+      return null;
+    });
+    expect(targetRow).not.toBeNull();
+
+    await page.evaluate(() => {
+      (window as unknown as { __odvSelLens: number[] }).__odvSelLens = [];
+      document.addEventListener('selectionchange', () => {
+        const len = (window.getSelection()?.toString() ?? '').length;
+        (window as unknown as { __odvSelLens: number[] }).__odvSelLens.push(len);
+      });
+    });
+
+    await page.mouse.move(targetRow!.startX, targetRow!.y);
+    await page.mouse.down();
+    for (let x = targetRow!.startX; x <= targetRow!.endX; x += 2) {
+      await page.mouse.move(x, targetRow!.y);
+    }
+    await page.mouse.up();
+
+    const lens = await page.evaluate(
+      () => (window as unknown as { __odvSelLens: number[] }).__odvSelLens,
+    );
+    expect(lens.length).toBeGreaterThan(5);
+    expect(lens[lens.length - 1]!).toBeGreaterThanOrEqual(10);
+    // Monotonic within ±2 chars and no sudden jump >20 chars (which happens if adjacent lines merge).
+    for (let i = 1; i < lens.length; i += 1) {
+      expect(lens[i]! - lens[i - 1]!).toBeLessThanOrEqual(20);
+      expect(lens[i]!).toBeGreaterThanOrEqual(lens[i - 1]! - 2);
+    }
+  });
 });
 
 test.describe('multi-format rendering', () => {

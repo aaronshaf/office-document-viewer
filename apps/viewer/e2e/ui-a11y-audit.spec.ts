@@ -43,7 +43,15 @@ async function openDocument(page: Page, url: string, timeout = 45_000): Promise<
 
 async function waitForStatusTable(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Status' })).toBeVisible();
-  await expect(page.locator('#panel-visual [data-testid="parity-distribution-chart"] button')).toHaveCount(5);
+  await expect(page.locator('#panel-visual [data-testid="parity-distribution-chart"] button')).toHaveCount(6);
+}
+
+async function waitForA11yChart(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Status' })).toBeVisible();
+  const chart = page.locator('#panel-a11y').getByTestId('a11y-distribution-chart');
+  await expect(chart).toBeVisible();
+  await expect(chart.getByRole('button')).toHaveCount(5);
+  await expect(page.locator('#panel-a11y').getByRole('table')).toHaveCount(0);
 }
 
 async function urlParam(page: Page, name: string): Promise<string | null> {
@@ -125,11 +133,11 @@ test.describe('Landing page', () => {
 
     const expected: Record<string, string[]> = {
       DOCX: ['ucl-thesis-template.docx', 'bme-engineering-thesis.docx', 'utokyo-master-thesis-ja.docx'],
-      ODT: ['libreoffice-thesis.odt', 'hart-natural-law-thesis.odt', 'lo-odt-contextual-sections.odt'],
+      ODT: ['libreoffice-thesis.odt', 'hart-natural-law-thesis.odt', 'urban-noise-governance.odt'],
       PAGES: ['pages-hamsci-methodology.pages', 'pages-rdm-elixir-tools.pages', 'pages-rdm-data-journey.pages'],
-      PDF: ['rfc9457-problem-details.pdf', 'pdfjs-tracemonkey.pdf', 'irs-form-1040.pdf'],
-      PPTX: ['poi-themes.pptx', 'pandoc-lecture-speaker-notes.pptx', 'poi-chart-picture-bg.pptx'],
-      ODP: ['lo-shapes-test.odp', 'lo-slides-cellspan.odp', 'lo-odp-tile-background.odp'],
+      PDF: ['rfc9457-problem-details.pdf', 'pdfjs-tracemonkey.pdf', 'arxiv-2411-12035-dns-parsing.pdf'],
+      PPTX: ['sorbonne-theses-workflow.pptx', 'pandoc-lecture-speaker-notes.pptx', 'computational-literature-review.pptx'],
+      ODP: ['fair-research-software-codemeta.odp', 'research-nonprofits-health.odp', 'translate-science-emt.odp'],
       KEY: ['key-python-packaging.key', 'key-pybind11-basics.key', 'key-docker-compose-lecture.key'],
     };
     const formats = Object.keys(expected);
@@ -148,13 +156,13 @@ test.describe('Landing page', () => {
       }
     }
     await expect(page.getByTestId('sample-ucl')).toHaveText(/^\s*ucl-thesis-template\.docx\s*DOCX\s*$/);
-    await expect(page.getByTestId('sample-irs1040')).toHaveText(/^\s*irs-form-1040\.pdf\s*PDF\s*$/);
+    await expect(page.getByTestId('sample-arxivdns')).toHaveText(/^\s*arxiv-2411-12035-dns-parsing\.pdf\s*PDF\s*$/);
   });
 
   test('opening a sample row loads the document', async ({ page }) => {
     await setDisplay(page, 'light');
     await page.goto('/');
-    await page.getByTestId('sample-poithemes').click();
+    await page.getByTestId('sample-sorbonne').click();
     await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
       timeout: 60_000,
     });
@@ -167,6 +175,7 @@ test.describe('Landing page', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
     const header = page.getByRole('banner');
+    await expect(page.getByTestId('landing-display-toggle')).toBeHidden();
     for (const id of ['theme-system', 'theme-light', 'theme-dark', 'high-contrast-toggle', 'dyslexia-toggle', 'language-selector']) {
       await expect(page.getByTestId(id)).toBeVisible();
     }
@@ -306,18 +315,17 @@ test.describe('Status dashboard', () => {
   test('Accessibility tab: zero axe violations (light, dark and high contrast)', async ({ page }) => {
     await setDisplay(page, 'light');
     await page.goto('/status?tab=a11y');
-    await waitForStatusTable(page);
-    await expect(page.locator('#panel-a11y tbody tr')).toHaveCount(12);
+    await waitForA11yChart(page);
     await expectZeroAxeViolations(page, '/status?tab=a11y (light)');
 
     await page.evaluate(() => window.localStorage.setItem('odv:theme:v1', 'dark'));
     await page.reload();
-    await waitForStatusTable(page);
+    await waitForA11yChart(page);
     await expectZeroAxeViolations(page, '/status?tab=a11y (dark)');
 
     await page.evaluate(() => window.localStorage.setItem('odv:contrast:v1', 'high'));
     await page.reload();
-    await waitForStatusTable(page);
+    await waitForA11yChart(page);
     await expectZeroAxeViolations(page, '/status?tab=a11y (dark, high contrast)');
   });
 
@@ -373,29 +381,24 @@ test.describe('Status dashboard', () => {
     await expect(visualTab).toHaveAttribute('aria-selected', 'true');
   });
 
-  test('sortable headers expose aria-sort and names that do not depend on the arrow glyph', async ({
+  test('distribution rows keep their visible label in the accessible name and update the live readout', async ({
     page,
   }) => {
     await page.goto('/status?tab=a11y');
-    await waitForStatusTable(page);
-    const a11y = page.locator('#panel-a11y');
+    await waitForA11yChart(page);
+    const chart = page.locator('#panel-a11y').getByTestId('a11y-distribution-chart');
 
-    // Default accessibility sort is Body Recall descending.
-    const recallHeader = a11y.getByRole('columnheader', { name: /Body Recall/ });
-    await expect(recallHeader).toHaveAttribute('aria-sort', 'descending');
-    await expect(a11y.getByRole('columnheader', { name: /Tables/ })).toHaveAttribute(
-      'aria-sort',
-      'none',
-    );
-    const recallButton = a11y.getByRole('button', { name: /Body Recall/ });
-    await expect(recallButton).toBeVisible();
-
-    await recallButton.click();
-    await expect(recallHeader).toHaveAttribute('aria-sort', 'ascending');
-    await expect.poll(() => urlParam(page, 'dir')).toBe('asc');
+    // WCAG 2.5.3: the visible text must be part of the accessible name.
+    const recall = chart.getByRole('button', { name: /Body Recall/ });
+    await expect(recall).toBeVisible();
+    await expect(recall).toHaveAttribute('aria-pressed', 'false');
+    await recall.focus();
+    await expect(chart.locator('[aria-live="polite"]')).toContainText(/Body Recall · median 0\.\d{3}|Body Recall · median 1\.000/);
+    await recall.click();
+    await expect(recall).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('tables have captions and status regions are present', async ({ page }) => {
+  test('tables have captions, charts and status regions are present', async ({ page }) => {
     await page.goto('/status');
     await waitForStatusTable(page);
     await expect(page.getByTestId('parity-distribution-chart')).toBeVisible();
@@ -403,7 +406,8 @@ test.describe('Status dashboard', () => {
     await expect(page.getByTestId('spec-facts-conformance')).toBeVisible();
     await expect(page.getByTestId('spec-facts-suite-strip')).toHaveCount(0);
     await page.getByRole('tab', { name: /PDF Accessibility/ }).click();
-    await expect(page.getByRole('table', { name: 'PDF accessibility round-trip results by document' })).toBeVisible();
+    await expect(page.getByTestId('a11y-distribution-chart')).toBeVisible();
+    await expect(page.locator('#panel-a11y').getByRole('table')).toHaveCount(0);
     await expect(page.getByRole('group', { name: 'Accessibility summary' })).toBeVisible();
   });
 });

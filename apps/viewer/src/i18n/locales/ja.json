@@ -829,6 +829,25 @@
       "meanTick": "平均 {{value}}",
       "rowPrefix": "分布を絞り込み:",
       "rowSuffix": "、中央値 {{median}}"
+    },
+    "a11yChart": {
+      "title": "指標別のアクセシビリティ再構築",
+      "ariaLabel": "5つの指標にわたるアクセシビリティ再構築スコアの分布",
+      "defaultReadout": "タグなしPDF {{n}} 件 · クローズドループ往復テスト",
+      "metricSummary": "{{metric}} · 中央値 {{median}} · IQR {{p25}}–{{p75}} · 平均 {{mean}} · {{n}} 件",
+      "rowPrefix": "指標を確認:",
+      "rowSuffix": "、中央値 {{median}}、{{n}} 件",
+      "fprP95Sub": "コーパス全体の p95 · 最大 {{max}}"
+    },
+    "realPdf": {
+      "title": "実世界のPDFコーパス",
+      "parsed": "{{parsed}} / {{total}} 件を解析",
+      "puaClean": "{{clean}}/{{parsed}} PUAなし",
+      "barLabel": "元からタグ付き {{tagged}} 件、タグなしで一から再構築 {{untagged}} 件",
+      "textRetention": "テキスト保持率",
+      "taggedUntagged": "タグ付き / タグなし",
+      "headingsTables": "見出しと表",
+      "listsFootnotes": "リストと脚注"
     }
   },
   "compare": {

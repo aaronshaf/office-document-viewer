@@ -10,6 +10,7 @@ import {
   attachDeepPageSamples,
   buildDeepPageSamplesFromVisual,
   cleanDocumentTitle,
+  loadExternalA11yFromCache,
   loadExternalDissertationsFromCache,
   loadExternalDocumentRowsFromCache,
   loadPdfjsDocumentRowsFromCache,
@@ -366,6 +367,90 @@ describe('exportStatusReport enrichment helpers', () => {
     expect(text.split('\n').filter((l) => l.startsWith('    {"file"'))).toHaveLength(2);
     const parsed = JSON.parse(text) as { generatedAt: string; documents: StatusDocumentRow[] };
     expect(parsed.documents).toEqual([core, { ...core, file: 'b.docx' }]);
+  });
+
+  it('loadExternalA11yFromCache returns null when missing and maps 100+ round-trip & real PDF corpus when present', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'odv-a11y-'));
+    const summaryPath = join(dir, 'a11y-summary.json');
+    try {
+      expect(loadExternalA11yFromCache(join(dir, 'missing.json'))).toBeNull();
+      writeFileSync(
+        summaryPath,
+        JSON.stringify({
+          roundTrip: {
+            docs: [
+              {
+                id: 'doc-1',
+                file: 'doc-1.docx',
+                bodyPreservation: 0.96123,
+                artifactFalsePositiveRate: 0,
+                readingOrderTau: 0.81234,
+                headingF1: 0.75,
+                listF1: null,
+                tableF1: 1,
+                footnoteF1: 0.5,
+                codeF1: null,
+                figurePuaClean: true,
+                compositeScore: 0.8,
+              },
+            ],
+            aggregate: {
+              measured: 1,
+              meanBodyPreservation: 0.96123,
+              maxArtifactFpr: 0,
+              p95ArtifactFpr: 0,
+              puaCleanCount: 1,
+              meanReadingOrderTau: 0.81234,
+              meanHeadingF1: 0.75,
+              meanTableF1: 1,
+              meanFootnoteF1: 0.5,
+            },
+          },
+          realPdfCorpus: {
+            totalPdfs: 113,
+            parsedOk: 112,
+            inferredOk: 112,
+            withTextLayer: 109,
+            originallyTagged: 77,
+            originallyUntagged: 36,
+            puaCleanCount: 113,
+            meanTextRetention: 0.97472,
+            totals: {
+              pages: 3720,
+              headings: 3693,
+              tables: 1216,
+              lists: 1767,
+              footnotes: 594,
+              codeBlocks: 558,
+              figures: 561,
+              formLabels: 323,
+              multiColumnPages: 188,
+              artifactsFiltered: 5459,
+            },
+          },
+        }),
+        'utf8',
+      );
+      const loaded = loadExternalA11yFromCache(summaryPath);
+      expect(loaded).not.toBeNull();
+      expect(loaded!.pdfA11yBenchmark!.measuredDocs).toBe(1);
+      expect(loaded!.pdfA11yBenchmark!.meanBodyPreservation).toBe(0.9612);
+      expect(loaded!.pdfA11yBenchmark!.p95ArtifactFalsePositiveRate).toBe(0);
+      expect(loaded!.pdfA11yBenchmark!.allPuaClean).toBe(true);
+      expect(loaded!.pdfA11yBenchmark!.docs[0]!.file).toBe('doc-1.docx');
+      expect(loaded!.pdfA11yCorpus!.totalPdfs).toBe(113);
+      expect(loaded!.pdfA11yCorpus!.meanTextRetention).toBe(0.9747);
+      expect(loaded!.pdfA11yCorpus!.totals.headings).toBe(3693);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('summarizeUnifiedDocuments includes PAGES and KEY formats when present', () => {
+    const pagesRow: StatusDocumentRow = { ...core, file: 'zenodo-1.pages', format: 'PAGES', meanSsim: 0.72, pageSsim: [0.72], openable: false };
+    const { byFormat } = summarizeUnifiedDocuments([core, pagesRow]);
+    expect(byFormat.PAGES!.count).toBe(1);
+    expect(byFormat.PAGES!.meanSsim).toBe(0.72);
   });
 
   it('cached external + PDF.js rows (when present) merge with unique file keys and the expected format split', () => {

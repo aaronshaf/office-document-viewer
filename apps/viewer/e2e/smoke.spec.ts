@@ -43,12 +43,12 @@ test.describe('document loading', () => {
     for (const fmt of ['DOCX', 'ODT', 'PAGES', 'PDF', 'PPTX', 'ODP', 'KEY']) {
       await expect(samples.getByRole('button', { name: new RegExp(`\\b${fmt}\\b`) })).toHaveCount(3);
     }
-    await expect(samples.getByRole('button', { name: /irs-form-1040\.pdf/ })).toBeVisible();
+    await expect(samples.getByRole('button', { name: /arxiv-2411-12035-dns-parsing\.pdf/ })).toBeVisible();
   });
 
   test('clicking a sample document on the landing page opens it', async ({ page }) => {
     await page.goto('/');
-    await page.locator('#odv-landing-browser').getByRole('button', { name: /poi-themes\.pptx/ }).click();
+    await page.locator('#odv-landing-browser').getByRole('button', { name: /sorbonne-theses-workflow\.pptx/ }).click();
     await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
       timeout: 45_000,
     });

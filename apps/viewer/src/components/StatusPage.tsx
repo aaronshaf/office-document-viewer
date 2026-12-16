@@ -5,19 +5,16 @@ import type { StatusSortCol, StatusSortDir, StatusTab } from '../router';
 import styles from './StatusPage.module.css';
 import { LanguageSelector } from './LanguageSelector';
 import { GlossaryTerm } from './StatusTooltip';
-import { A11yBenchmarkTable } from './status/A11yBenchmarkTable';
+import { A11yDistributionChart } from './status/A11yDistributionChart';
 import { ParityDistributionChart } from './status/ParityDistributionChart';
+import { RealPdfA11yCard } from './status/RealPdfA11yCard';
 import { SpecFactsSection } from './status/SpecFactsSection';
 import { A11ySummaryBar, VisualSummaryBar } from './status/StatusSummaryBar';
 import {
   TERM_KEYS,
   a11yDefaults,
   buildStatusSearch,
-  defaultDirForCol,
-  effectiveA11ySort,
-  sortNullsLast,
   visualDefaults,
-  type A11yDoc,
   type FormatKey,
   type ParityReport,
   type TermKey,
@@ -38,8 +35,6 @@ export function StatusPage() {
 
   const tab: StatusTab = search.tab === 'a11y' ? 'a11y' : 'visual';
   const format: FormatKey = search.format !== undefined ? search.format : 'all';
-
-  const a11ySort = effectiveA11ySort(search);
 
   useEffect(() => {
     if (legacyHashHandled.current || search.tab !== undefined) return;
@@ -123,15 +118,6 @@ export function StatusPage() {
     [go],
   );
 
-  const onA11ySortClick = useCallback(
-    (col: StatusSortCol) => {
-      const dir: StatusSortDir =
-        a11ySort.col === col ? (a11ySort.dir === 'asc' ? 'desc' : 'asc') : defaultDirForCol(col);
-      go({ tab: 'a11y', format: 'all', sort: col, dir });
-    },
-    [a11ySort, go],
-  );
-
   const onTabsKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') {
@@ -152,28 +138,12 @@ export function StatusPage() {
     [report],
   );
 
-  const titleByFile = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const d of docs) map.set(d.file, d.title);
-    return map;
-  }, [docs]);
-
-  const a11yRows = useMemo(() => {
-    const bench = report?.pdfA11yBenchmark;
-    if (!bench || !Array.isArray(bench.docs)) return [];
-    const { col, dir } = a11ySort;
-    let rows = [...bench.docs];
-    if (col === 'file') {
-      rows.sort((a, b) => a.file.localeCompare(b.file) * (dir === 'asc' ? 1 : -1));
-    } else {
-      rows = sortNullsLast(rows, dir, (d) => d[col as keyof A11yDoc] as number | null);
-    }
-    return rows;
-  }, [a11ySort, report]);
-
   const favicon = `${import.meta.env.BASE_URL}favicon.svg`;
   const visualCount = docs.length;
-  const a11yCount = report?.pdfA11yBenchmark?.docs?.length ?? 0;
+  const a11yBench = report?.pdfA11yBenchmark;
+  const a11yCount =
+    (a11yBench?.measuredDocs ?? a11yBench?.docs?.length ?? 0) +
+    (report?.pdfA11yCorpus?.inferredOk ?? 0);
 
   const footerParts = useMemo(() => {
     if (!report) return [];
@@ -200,13 +170,6 @@ export function StatusPage() {
     if (report.referenceTools?.pdftoppm) parts.push('Poppler');
     return parts;
   }, [report, t, i18n.language]);
-
-  const emptyMsg =
-    loadError !== null
-      ? t('status.loadError', { error: loadError })
-      : report === null
-        ? t('status.loading')
-        : null;
 
   return (
     <div className={styles.page}>
@@ -290,15 +253,16 @@ export function StatusPage() {
           hidden={tab !== 'a11y'}
         >
           <A11ySummaryBar report={report} term={term} />
-          <A11yBenchmarkTable
-            report={report}
-            a11ySort={a11ySort}
-            emptyMsg={emptyMsg}
-            a11yRows={a11yRows}
-            titleByFile={titleByFile}
-            term={term}
-            onSortClick={onA11ySortClick}
-          />
+          {loadError !== null && (
+            <p role="alert" className={styles.empty}>
+              {t('status.loadError', { error: loadError })}
+            </p>
+          )}
+          <A11yDistributionChart docs={a11yBench?.docs ?? []} />
+          {report !== null && !a11yBench && (
+            <p className={styles.empty}>{t('status.a11yUnavailable')}</p>
+          )}
+          <RealPdfA11yCard corpus={report?.pdfA11yCorpus} />
         </section>
       </main>
 

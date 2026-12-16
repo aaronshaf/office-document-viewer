@@ -7,7 +7,7 @@ import type {
 } from '../../router';
 import styles from '../StatusPage.module.css';
 
-export const FORMATS = ['all', 'docx', 'odt', 'pdf', 'pptx', 'odp'] as const;
+export const FORMATS = ['all', 'docx', 'odt', 'pages', 'pdf', 'pptx', 'odp', 'key'] as const;
 export type FormatKey = (typeof FORMATS)[number];
 
 export const VISUAL_SORT_COLS = new Set<StatusSortCol>(['title', 'pages', 'ssim']);
@@ -56,6 +56,30 @@ export interface A11yDoc {
   readonly artifactFalsePositiveRate?: number;
 }
 
+/** Aggregate of the real-world (author-produced) PDF accessibility corpus, reconstructed from scratch. */
+export interface RealPdfA11yCorpusSummary {
+  readonly totalPdfs: number;
+  readonly parsedOk: number;
+  readonly inferredOk: number;
+  readonly withTextLayer: number;
+  readonly originallyTagged: number;
+  readonly originallyUntagged: number;
+  readonly puaCleanCount: number;
+  readonly meanTextRetention: number | null;
+  readonly totals: {
+    readonly pages: number;
+    readonly headings: number;
+    readonly tables: number;
+    readonly lists: number;
+    readonly footnotes: number;
+    readonly codeBlocks: number;
+    readonly figures: number;
+    readonly formLabels: number;
+    readonly multiColumnPages: number;
+    readonly artifactsFiltered: number;
+  };
+}
+
 export interface WasmIslandRow {
   readonly id: string;
   readonly rawBytes: number;
@@ -97,9 +121,11 @@ export interface ParityReport {
     readonly measuredDocs: number;
     readonly meanBodyPreservation: number | null;
     readonly maxArtifactFalsePositiveRate: number | null;
+    readonly p95ArtifactFalsePositiveRate?: number | null;
     readonly allPuaClean?: boolean;
     readonly docs: readonly A11yDoc[];
   };
+  readonly pdfA11yCorpus?: RealPdfA11yCorpusSummary;
   readonly wasmIslands?: readonly WasmIslandRow[];
 }
 

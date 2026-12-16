@@ -27,7 +27,7 @@ export type ViewerSearchMode = (typeof VIEWER_MODES)[number];
 export type LandingFilterType = (typeof LANDING_FILTER_TYPES)[number];
 
 export type StatusTab = 'visual' | 'a11y';
-export type StatusFormatFilter = 'docx' | 'odt' | 'pptx' | 'odp' | 'pdf';
+export type StatusFormatFilter = 'docx' | 'odt' | 'pages' | 'pptx' | 'odp' | 'key' | 'pdf';
 export type StatusSortCol =
   | 'title'
   | 'pages'
@@ -62,7 +62,7 @@ function ElementPlaygroundRoute() {
   );
 }
 
-const STATUS_FORMATS = ['docx', 'odt', 'pptx', 'odp', 'pdf'] as const;
+const STATUS_FORMATS = ['docx', 'odt', 'pages', 'pptx', 'odp', 'key', 'pdf'] as const;
 const STATUS_SORT_COLS = [
   'title',
   'pages',

@@ -20,11 +20,11 @@ async function expectNoSeriousAxe(page: Page, context: string): Promise<void> {
 
 async function waitForStatusReady(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Status' })).toBeVisible();
-  await expect(page.getByTestId('parity-distribution-chart').getByRole('button')).toHaveCount(5);
+  await expect(page.getByTestId('parity-distribution-chart').getByRole('button')).toHaveCount(6);
 }
 
 test.describe('Status dashboard — summary chart, telemetry and URL state', () => {
-  test('shows three summary cards, glossary tooltips, and the 5-format distribution chart without a per-document table', async ({
+  test('shows three summary cards, glossary tooltips, and the 6-format distribution chart without a per-document table', async ({
     page,
   }) => {
     await page.goto('/status');
@@ -35,7 +35,7 @@ test.describe('Status dashboard — summary chart, telemetry and URL state', () 
     await expect(page.getByTestId('external-dissertations-section')).toHaveCount(0);
     await expect(page.getByTestId('external-corpus-stat')).toHaveCount(0);
     await expect(panel.getByRole('group', { name: 'Visual parity summary' }).locator('> div')).toHaveCount(3);
-    await expect(page.getByRole('tab', { name: /Visual Parity/ })).toContainText('564');
+    await expect(page.getByRole('tab', { name: /Visual Parity/ })).toContainText('664');
 
     // No 564-row detail table, per-suite table, or suite mosaic strip; only the compact 4-row WASM Budgets table remains.
     await expect(panel.getByRole('group', { name: 'Filter by format' })).toHaveCount(0);
@@ -76,7 +76,7 @@ test.describe('Status dashboard — summary chart, telemetry and URL state', () 
     await expect(tooltip).toHaveCount(0);
   });
 
-  test('summary distribution chart shows all 5 formats with per-doc ticks, updates URL, and survives reload', async ({
+  test('summary distribution chart shows all 6 formats with per-doc ticks, updates URL, and survives reload', async ({
     page,
   }) => {
     await page.goto('/status');
@@ -84,8 +84,9 @@ test.describe('Status dashboard — summary chart, telemetry and URL state', () 
 
     const chart = page.getByTestId('parity-distribution-chart');
     await expect(chart).toBeVisible();
-    await expect(chart.getByRole('button')).toHaveCount(5);
-    expect(await chart.locator('svg rect').count()).toBeGreaterThanOrEqual(555);
+    await expect(chart.getByRole('button')).toHaveCount(6);
+    expect(await chart.locator('svg rect').count()).toBeGreaterThanOrEqual(655);
+    await expect(chart.getByRole('button', { name: /Filter distribution: PAGES/ })).toBeVisible();
 
     const pdfTrack = chart.getByRole('button', { name: /Filter distribution: PDF/ });
     await pdfTrack.click();
@@ -104,16 +105,24 @@ test.describe('Status dashboard — summary chart, telemetry and URL state', () 
     await expect(pdfTrack).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('PDF Accessibility tab shows 12-doc table with tab=a11y in URL', async ({ page }) => {
+  test('PDF Accessibility tab shows a 5-metric distribution chart (no per-document table) with tab=a11y in URL', async ({
+    page,
+  }) => {
     await page.goto('/status');
     await waitForStatusReady(page);
 
     await page.getByRole('tab', { name: /PDF Accessibility/ }).click();
     await expect.poll(async () => (await urlParams(page)).get('tab')).toBe('a11y');
 
-    const rows = page.locator('#panel-a11y tbody tr');
-    await expect(rows).toHaveCount(12);
-    await expect(page.getByRole('columnheader', { name: /Body Recall/ })).toBeVisible();
+    const panel = page.locator('#panel-a11y');
+    const chart = panel.getByTestId('a11y-distribution-chart');
+    await expect(chart).toBeVisible();
+    await expect(chart.getByRole('button')).toHaveCount(5);
+    await expect(chart.getByRole('button', { name: /Body Recall/ })).toBeVisible();
+    await expect(chart.getByRole('button', { name: /Reading Order/ })).toBeVisible();
+    await expect(panel.getByRole('table')).toHaveCount(0);
+    await expect(panel.getByRole('columnheader')).toHaveCount(0);
+    await expect(panel.getByTestId('real-pdf-a11y-card')).toBeVisible();
   });
 
   test('has zero serious or critical axe violations', async ({ page }) => {

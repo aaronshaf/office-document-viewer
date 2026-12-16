@@ -25,7 +25,7 @@ export const VALIDATION_ROOT = resolve(here, '../..');
 export const EXTERNAL_MANIFEST_PATH = join(VALIDATION_ROOT, 'corpus/external-dissertations.json');
 export const EXTERNAL_CACHE_DIR = join(VALIDATION_ROOT, '.cache/external-corpus');
 
-export type ExternalCorpusFormat = 'docx' | 'odt' | 'pdf' | 'pptx' | 'odp';
+export type ExternalCorpusFormat = 'docx' | 'odt' | 'pdf' | 'pptx' | 'odp' | 'pages' | 'key';
 
 export interface ExternalCorpusEntry {
   readonly id: string;

@@ -315,22 +315,34 @@ export function resolveSentinelPlacement(
   }
 
   // 1. Check if pointY falls vertically within a visual row of spans in this column.
-  //    Allow ±2px tolerance so sub-pixel italic/bold/superscript height differences on the
-  //    same line never drop a sibling span and jump across the row.
+  //    `.odv-pdf-span` uses `padding: 0.2em` so adjacent tightly-leaded lines (e.g. 16.8px
+  //    padded box vs 13.2px leading) overlap vertically by several pixels. Grouping by
+  //    `box.bottom >= minTop - 2 && box.top <= maxBottom + 2` would swallow the lines above
+  //    and below and interleave their words by X! Instead, pick the single line whose vertical
+  //    center is closest to `pointY` and collect only spans whose vertical centers match that line.
   const directRow = candidates.filter((box) => pointY >= box.top && pointY <= box.bottom);
-  let rowBoxes: CachedSpanBox[] = directRow;
+  let rowBoxes: CachedSpanBox[] = [];
   if (directRow.length > 0) {
-    let minTop = Infinity;
-    let maxBottom = -Infinity;
+    let anchorBox = directRow[0]!;
+    let bestDy = Infinity;
+    let bestDx = Infinity;
     for (const box of directRow) {
-      if (box.top < minTop) minTop = box.top;
-      if (box.bottom > maxBottom) maxBottom = box.bottom;
+      const midY = (box.top + box.bottom) / 2;
+      const dy = Math.abs(midY - pointY);
+      const dx = pointX < box.left ? box.left - pointX : pointX > box.right ? pointX - box.right : 0;
+      if (dy < bestDy - 0.5 || (Math.abs(dy - bestDy) <= 0.5 && dx < bestDx)) {
+        bestDy = dy;
+        bestDx = dx;
+        anchorBox = box;
+      }
     }
-    rowBoxes = candidates.filter(
-      (box) =>
-        box.bottom >= minTop - ROW_VERTICAL_TOLERANCE_PX &&
-        box.top <= maxBottom + ROW_VERTICAL_TOLERANCE_PX,
-    );
+    const anchorMidY = (anchorBox.top + anchorBox.bottom) / 2;
+    const anchorHeight = Math.max(1, anchorBox.bottom - anchorBox.top);
+    const sameRowMaxDy = Math.max(ROW_VERTICAL_TOLERANCE_PX, anchorHeight * 0.42);
+    rowBoxes = candidates.filter((box) => {
+      const midY = (box.top + box.bottom) / 2;
+      return Math.abs(midY - anchorMidY) <= sameRowMaxDy;
+    });
   }
   if (rowBoxes.length > 0) {
     const sortedRow = rowBoxes.length > 1 ? [...rowBoxes].sort((a, b) => a.left - b.left) : rowBoxes;
@@ -342,13 +354,16 @@ export function resolveSentinelPlacement(
     if (pointX >= lastOnRow.right) {
       return { target: lastOnRow.el, position: 'after' };
     }
-    // Pointer is in a horizontal gap between two spans on the same row.
+    // Pointer is in a horizontal gap (or vertical edge) on this row.
     let leftNeighbor = firstOnRow;
     for (const box of sortedRow) {
       if (box.right <= pointX) {
         leftNeighbor = box;
-      } else if (box.left > pointX) {
+      } else if (box.left >= pointX) {
         return { target: leftNeighbor.el, position: 'after' };
+      } else {
+        const midX = (box.left + box.right) / 2;
+        return { target: box.el, position: pointX < midX ? 'before' : 'after' };
       }
     }
     return { target: lastOnRow.el, position: 'after' };
@@ -409,6 +424,7 @@ export function attachPdfSelectionStabilizer(container: HTMLElement): () => void
 
   let active = false;
   let clamping = false;
+  let anchorLocalX = 0;
   let anchorLocalY = 0;
   let anchorCol: number | null = null;
   let activeCol: number | null = null;
@@ -586,6 +602,7 @@ export function attachPdfSelectionStabilizer(container: HTMLElement): () => void
     active = true;
     anchorLayer = layer;
     const local = toLayerLocal(layer, event.clientX, event.clientY);
+    anchorLocalX = local.x;
     anchorLocalY = local.y;
     const span = target?.closest<HTMLElement>(HORIZONTAL_SPAN_SELECTOR) ?? null;
     if (span !== null && layer.contains(span)) {
@@ -669,7 +686,9 @@ export function attachPdfSelectionStabilizer(container: HTMLElement): () => void
     const draggingForward =
       anchorLayer !== null && layer !== anchorLayer
         ? (anchorLayer.compareDocumentPosition(layer) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-        : isForwardInReadingOrder(anchorCol, colForLayer, anchorLocalY, local.y);
+        : anchorCol === colForLayer && Math.abs(local.y - anchorLocalY) <= 6
+          ? local.x >= anchorLocalX
+          : isForwardInReadingOrder(anchorCol, colForLayer, anchorLocalY, local.y);
 
     const placement = resolveSentinelPlacement(
       cache.boxes,

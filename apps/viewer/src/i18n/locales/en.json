@@ -829,6 +829,25 @@
       "meanTick": "mean {{value}}",
       "rowPrefix": "Filter distribution:",
       "rowSuffix": ", median {{median}}"
+    },
+    "a11yChart": {
+      "title": "Accessibility Reconstruction by Metric",
+      "ariaLabel": "Accessibility reconstruction score distribution across five metrics",
+      "defaultReadout": "{{n}} untagged PDFs · closed-loop round-trip",
+      "metricSummary": "{{metric}} · median {{median}} · IQR {{p25}}–{{p75}} · mean {{mean}} · {{n}} docs",
+      "rowPrefix": "Inspect metric:",
+      "rowSuffix": ", median {{median}}, {{n}} docs",
+      "fprP95Sub": "p95 across corpus · max {{max}}"
+    },
+    "realPdf": {
+      "title": "Real-World PDF Corpus",
+      "parsed": "{{parsed}} / {{total}} parsed",
+      "puaClean": "{{clean}}/{{parsed}} PUA clean",
+      "barLabel": "{{tagged}} originally tagged, {{untagged}} untagged and reconstructed from scratch",
+      "textRetention": "Text Retention",
+      "taggedUntagged": "Tagged / Untagged",
+      "headingsTables": "Headings & Tables",
+      "listsFootnotes": "Lists & Footnotes"
     }
   },
   "compare": {

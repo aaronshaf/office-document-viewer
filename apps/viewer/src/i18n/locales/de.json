@@ -829,6 +829,25 @@
       "meanTick": "Mittel {{value}}",
       "rowPrefix": "Verteilung filtern:",
       "rowSuffix": ", Median {{median}}"
+    },
+    "a11yChart": {
+      "title": "Barrierefreiheits-Rekonstruktion nach Metrik",
+      "ariaLabel": "Verteilung der Rekonstruktionswerte für Barrierefreiheit über fünf Metriken",
+      "defaultReadout": "{{n}} ungetaggte PDFs · geschlossener Hin- und Rückweg",
+      "metricSummary": "{{metric}} · Median {{median}} · IQR {{p25}}–{{p75}} · Mittelwert {{mean}} · {{n}} Dok.",
+      "rowPrefix": "Metrik untersuchen:",
+      "rowSuffix": ", Median {{median}}, {{n}} Dok.",
+      "fprP95Sub": "p95 im Korpus · max. {{max}}"
+    },
+    "realPdf": {
+      "title": "Reale PDF-Sammlung",
+      "parsed": "{{parsed}} / {{total}} geparst",
+      "puaClean": "{{clean}}/{{parsed}} PUA-frei",
+      "barLabel": "{{tagged}} ursprünglich getaggt, {{untagged}} ungetaggt und von Grund auf rekonstruiert",
+      "textRetention": "Textbewahrung",
+      "taggedUntagged": "Getaggt / Ungetaggt",
+      "headingsTables": "Überschriften & Tabellen",
+      "listsFootnotes": "Listen & Fußnoten"
     }
   },
   "compare": {

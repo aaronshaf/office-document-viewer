@@ -238,6 +238,36 @@ describe('PDF reading order & multi-line selection stability', () => {
     });
   });
 
+  it('does not merge adjacent tightly-leaded rows whose padded boxes overlap vertically', () => {
+    const makeEl = (id: string) => ({ id }) as unknown as HTMLElement;
+    const row1The = makeEl('row1-the');
+    const row1Call = makeEl('row1-call');
+    const row2Tree = makeEl('row2-tree');
+    const row2The = makeEl('row2-the');
+
+    // Mirrors pdfjs-tracemonkey.pdf page 2: 16.8px padded span boxes on 13.2px leading
+    // overlap vertically by 3.6px (row1 bottom=260.2, row2 top=256.6).
+    const boxes = [
+      { el: row1The, col: 0, left: 296.0, right: 311.6, top: 243.4, bottom: 260.2 },
+      { el: row1Call, col: 0, left: 315.7, right: 334.0, top: 243.4, bottom: 260.2 },
+      { el: row2Tree, col: 0, left: 296.0, right: 310.0, top: 256.6, bottom: 273.4 },
+      { el: row2The, col: 0, left: 311.0, right: 325.0, top: 256.6, bottom: 273.4 },
+    ];
+
+    // Pointer in the 4px inter-word gap between "the" and "call" on row 1 (y=251.8, x=313.5):
+    // must stay after row1The and NEVER jump down to row2The.
+    expect(resolveSentinelPlacement(boxes, 313.5, 251.8, 0, true)).toEqual({
+      target: row1The,
+      position: 'after',
+    });
+    // Pointer in the vertical overlap band at y=258.5 (closer to row1 center 251.8 vs row2 center 265.0):
+    // still picks the single closest row (row1, |251.8-258.5|=6.7 > |265.0-258.5|=6.5 -> row2).
+    expect(resolveSentinelPlacement(boxes, 310.5, 265.0, 0, true)).toEqual({
+      target: row2Tree,
+      position: 'after',
+    });
+  });
+
   it('resolves exact edge text nodes for before/after boundary focus clamping', () => {
     const textA = { nodeValue: 'Hello ' } as unknown as Text;
     const textB = { nodeValue: 'world' } as unknown as Text;

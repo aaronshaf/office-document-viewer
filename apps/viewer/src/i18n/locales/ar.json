@@ -829,6 +829,25 @@
       "meanTick": "المتوسط {{value}}",
       "rowPrefix": "تصفية التوزيع:",
       "rowSuffix": "، الوسيط {{median}}"
+    },
+    "a11yChart": {
+      "title": "إعادة بناء إمكانية الوصول حسب المقياس",
+      "ariaLabel": "توزيع درجات إعادة بناء إمكانية الوصول عبر خمسة مقاييس",
+      "defaultReadout": "{{n}} ملف PDF غير موسوم · اختبار ذهاب وإياب مغلق الحلقة",
+      "metricSummary": "{{metric}} · الوسيط {{median}} · المدى الربيعي {{p25}}–{{p75}} · المتوسط {{mean}} · {{n}} مستند",
+      "rowPrefix": "افحص المقياس:",
+      "rowSuffix": "، الوسيط {{median}}، {{n}} مستند",
+      "fprP95Sub": "المئين 95 في المجموعة · الأقصى {{max}}"
+    },
+    "realPdf": {
+      "title": "مجموعة ملفات PDF من العالم الحقيقي",
+      "parsed": "تم تحليل {{parsed}} / {{total}}",
+      "puaClean": "{{clean}}/{{parsed}} بلا PUA",
+      "barLabel": "{{tagged}} موسومة أصلًا، و{{untagged}} غير موسومة أُعيد بناؤها من الصفر",
+      "textRetention": "الاحتفاظ بالنص",
+      "taggedUntagged": "موسومة / غير موسومة",
+      "headingsTables": "العناوين والجداول",
+      "listsFootnotes": "القوائم والحواشي"
     }
   },
   "compare": {

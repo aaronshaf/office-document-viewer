@@ -1016,3 +1016,56 @@
     display: none;
   }
 }
+
+/* ---------- Accessibility tab: wide metric-label variant of the distribution strip ---------- */
+
+.distCardWideLabels .distOverlayGrid,
+.distCardWideLabels .distRow,
+.distCardWideLabels .distAxisRow {
+  grid-template-columns: 112px minmax(0, 1fr) 96px;
+}
+
+.distCardWideLabels .distFormatLabel {
+  white-space: nowrap;
+}
+
+/* Four-up breakdown for the real-world PDF corpus card (reuses .factsBreakdown tokens). */
+.factsBreakdownFour {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 720px) {
+  .factsBreakdownFour {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .factsBreakdownFour .factsBreakdownItem:nth-child(2n) {
+    padding-right: 0;
+    border-right: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .distCardWideLabels .distOverlayGrid,
+  .distCardWideLabels .distRow,
+  .distCardWideLabels .distAxisRow {
+    grid-template-columns: 88px minmax(0, 1fr) 76px;
+    gap: 10px;
+  }
+
+  .distCardWideLabels .distFormatLabel {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+
+  .distCardWideLabels .distMatchRatio {
+    display: inline;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .factsBreakdownFour {
+    grid-template-columns: 1fr;
+  }
+}

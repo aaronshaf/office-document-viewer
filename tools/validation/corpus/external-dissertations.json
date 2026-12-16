@@ -10,13 +10,15 @@
     "CC0-1.0",
     "MIT"
   ],
-  "count": 500,
+  "count": 679,
   "byFormat": {
     "docx": 100,
     "odt": 100,
     "pdf": 100,
     "pptx": 100,
-    "odp": 100
+    "odp": 100,
+    "pages": 100,
+    "key": 79
   },
   "entries": [
     {
@@ -9209,6 +9211,3285 @@
       "md5": "08437f01fda38e13a9baf1cc35e53fdb",
       "publicationDate": "2026-03-03",
       "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-11471938-fd-in-ba",
+      "title": "FD in BA",
+      "authors": [
+        "Maidan, Aiman"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/11471938",
+      "downloadUrl": "https://zenodo.org/api/records/11471938/files/zotero.pages/content",
+      "fileName": "zotero.pages",
+      "bytes": 232082,
+      "md5": "49d291ae172096999f28f33da0d2c5e1",
+      "publicationDate": "2024-06-04",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-20369522-hamsci-meteor-scatter-qso-party-2025-12-scoring-",
+      "title": "HamSCI Meteor Scatter QSO Party 2025-12 Scoring Files",
+      "authors": [
+        "Mikitin, Gary",
+        "Frissell, Nathaniel"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/20369522",
+      "downloadUrl": "https://zenodo.org/api/records/20369522/files/2025-12%20MSQP%20Scoring%20Methodology.pages/content",
+      "fileName": "2025-12 MSQP Scoring Methodology.pages",
+      "bytes": 457411,
+      "md5": "7c23e5a1e089e2a05cd18e121af60655",
+      "publicationDate": "2026-05-24",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-8008551-atiamorph",
+      "title": "Atiamorph",
+      "authors": [
+        "Emmerson, Parker"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8008551",
+      "downloadUrl": "https://zenodo.org/api/records/8008551/files/Atiamorph.pages/content",
+      "fileName": "Atiamorph.pages",
+      "bytes": 335049,
+      "md5": "8a44fc9a3b63515632254c76f941a8cc",
+      "publicationDate": "2023-06-06",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-17068732-ai-assisted-collaborative-citation-aacc-system",
+      "title": "AI-Assisted Collaborative Citation (AACC) System",
+      "authors": [
+        "Stone, Travis Raymond-Charlie"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17068732",
+      "downloadUrl": "https://zenodo.org/api/records/17068732/files/(AACC)%20Ai%20Assisted%20Collaboration%20Citation%20program%20.pages/content",
+      "fileName": "(AACC) Ai Assisted Collaboration Citation program .pages",
+      "bytes": 256398,
+      "md5": "e2a95d760352c5246a5c27d703f9256a",
+      "publicationDate": "2025-09-06",
+      "language": "",
+      "resourceType": "model"
+    },
+    {
+      "id": "zenodo-17068732-ai-assisted-collaborative-citation-aacc-system-4",
+      "title": "AI-Assisted Collaborative Citation (AACC) System",
+      "authors": [
+        "Stone, Travis Raymond-Charlie"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17068732",
+      "downloadUrl": "https://zenodo.org/api/records/17068732/files/(AACC)%20User%20Guide%20for%20AI-Assisted%20Collaborative%20Citation%20(AACC)%20Format.pages/content",
+      "fileName": "(AACC) User Guide for AI-Assisted Collaborative Citation (AACC) Format.pages",
+      "bytes": 268703,
+      "md5": "97d898d265b13bba60de450568eecb80",
+      "publicationDate": "2025-09-06",
+      "language": "",
+      "resourceType": "model"
+    },
+    {
+      "id": "zenodo-17068732-ai-assisted-collaborative-citation-aacc-system-5",
+      "title": "AI-Assisted Collaborative Citation (AACC) System",
+      "authors": [
+        "Stone, Travis Raymond-Charlie"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17068732",
+      "downloadUrl": "https://zenodo.org/api/records/17068732/files/(AACC)%20Ai%20Assisted%20Collaboration%20Citation%20program%20%202.pages/content",
+      "fileName": "(AACC) Ai Assisted Collaboration Citation program  2.pages",
+      "bytes": 819980,
+      "md5": "e3ed034792f7323c1e83ac34880ec916",
+      "publicationDate": "2025-09-06",
+      "language": "",
+      "resourceType": "model"
+    },
+    {
+      "id": "zenodo-14585448-the-evolution-of-control-from-citizens-to-commod",
+      "title": "The Evolution of Control—From Citizens to Commodities",
+      "authors": [
+        "Ayoub, Ramy"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14585448",
+      "downloadUrl": "https://zenodo.org/api/records/14585448/files/The%20Evolution%20of%20Control%E2%80%94From%20Citizens%20to%20Commodities%20.pages/content",
+      "fileName": "The Evolution of Control—From Citizens to Commodities .pages",
+      "bytes": 342231,
+      "md5": "11f6894e26b358e77ab0515efab89665",
+      "publicationDate": "2021-10-11",
+      "language": "eng",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-24314684-rdm-challenges-opportunities-for-urban-futures-w",
+      "title": "RDM: Challenges & Opportunities for Urban Futures [Workshop]",
+      "authors": [
+        "Wilbrandt, Jeanne"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/24314684",
+      "downloadUrl": "https://zenodo.org/api/records/24314684/files/2026-11-15_DataJourney_Worksheet.pages/content",
+      "fileName": "2026-11-15_DataJourney_Worksheet.pages",
+      "bytes": 213714,
+      "md5": "704d4921644793c2838b8a4989dad5a8",
+      "publicationDate": "2026-11-17",
+      "language": "enc",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-24314684-rdm-challenges-opportunities-for-urban-futures-w-8",
+      "title": "RDM: Challenges & Opportunities for Urban Futures [Workshop]",
+      "authors": [
+        "Wilbrandt, Jeanne"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/24314684",
+      "downloadUrl": "https://zenodo.org/api/records/24314684/files/2026-11-15_FolderZoo_Worksheet.pages/content",
+      "fileName": "2026-11-15_FolderZoo_Worksheet.pages",
+      "bytes": 614636,
+      "md5": "8523367251389561aa429b9dd861bf43",
+      "publicationDate": "2026-11-17",
+      "language": "enc",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-14504524-divine-code-and-digital-thought-chatgpt-and-theo",
+      "title": "Divine Code and Digital Thought: ChatGPT and Theological Reflections in the Abrahamic Faiths",
+      "authors": [
+        "Froom, Vincent"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14504524",
+      "downloadUrl": "https://zenodo.org/api/records/14504524/files/ChatGPT%20Academic%20Article%20.pages/content",
+      "fileName": "ChatGPT Academic Article .pages",
+      "bytes": 375814,
+      "md5": "7d7dedbc040e11d7d89c924e62edc36c",
+      "publicationDate": "2024-12-17",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-15500845-reactive-python",
+      "title": "Reactive Python",
+      "authors": [
+        "Travis Raymond-Charlie Stone"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15500845",
+      "downloadUrl": "https://zenodo.org/api/records/15500845/files/single-point-3d.tsx%202.pages/content",
+      "fileName": "single-point-3d.tsx 2.pages",
+      "bytes": 242254,
+      "md5": "795c9a130849ef93990965b9823e3d60",
+      "publicationDate": "2025-05-24",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-14835763-lithium-compression-and-energy-signatures-model",
+      "title": "Lithium Compression and Energy Signatures Model",
+      "authors": [
+        "Nicholas Koeppel"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14835763",
+      "downloadUrl": "https://zenodo.org/api/records/14835763/files/Grant%20Proposal%20for%20Detection%20of%20Lithium%20Annihilation%20Energy%20Signals%20from%20Black%20Hole%20Events.pages/content",
+      "fileName": "Grant Proposal for Detection of Lithium Annihilation Energy Signals from Black Hole Events.pages",
+      "bytes": 259199,
+      "md5": "5ae2fef34cf0cd39e1b533feee68fef6",
+      "publicationDate": "2025-02-03",
+      "language": "",
+      "resourceType": "model"
+    },
+    {
+      "id": "zenodo-14835763-lithium-compression-and-energy-signatures-model-12",
+      "title": "Lithium Compression and Energy Signatures Model",
+      "authors": [
+        "Nicholas Koeppel"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14835763",
+      "downloadUrl": "https://zenodo.org/api/records/14835763/files/Summary%20of%20Lithium%20Compression%20and%20Energy%20Signatures%20Model.pages/content",
+      "fileName": "Summary of Lithium Compression and Energy Signatures Model.pages",
+      "bytes": 230688,
+      "md5": "0ed50c488c74ea63a4e366dba2c4d3cb",
+      "publicationDate": "2025-02-03",
+      "language": "",
+      "resourceType": "model"
+    },
+    {
+      "id": "zenodo-14835763-lithium-compression-and-energy-signatures-model-13",
+      "title": "Lithium Compression and Energy Signatures Model",
+      "authors": [
+        "Nicholas Koeppel"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14835763",
+      "downloadUrl": "https://zenodo.org/api/records/14835763/files/New%20Research%20Proposal%20AI%20driver%20detection%20of%20lithium%20annihilation%20events%20near%20black%20holes.pages/content",
+      "fileName": "New Research Proposal AI driver detection of lithium annihilation events near black holes.pages",
+      "bytes": 202160,
+      "md5": "8ef05aa07db02be294fa8ccfdff59fd4",
+      "publicationDate": "2025-02-03",
+      "language": "",
+      "resourceType": "model"
+    },
+    {
+      "id": "zenodo-14835763-lithium-compression-and-energy-signatures-model-14",
+      "title": "Lithium Compression and Energy Signatures Model",
+      "authors": [
+        "Nicholas Koeppel"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14835763",
+      "downloadUrl": "https://zenodo.org/api/records/14835763/files/AI%20Model%20Workflow%20for%20Lithium%20Detection%20via%20Black%20Hole%20Events.pages/content",
+      "fileName": "AI Model Workflow for Lithium Detection via Black Hole Events.pages",
+      "bytes": 652671,
+      "md5": "2f9fd33554c66a3a1d9a82d08731d29b",
+      "publicationDate": "2025-02-03",
+      "language": "",
+      "resourceType": "model"
+    },
+    {
+      "id": "zenodo-14835763-lithium-compression-and-energy-signatures-model-15",
+      "title": "Lithium Compression and Energy Signatures Model",
+      "authors": [
+        "Nicholas Koeppel"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14835763",
+      "downloadUrl": "https://zenodo.org/api/records/14835763/files/AI%20Model%20Development%20for%20Lithium%20Detection%20via%20Black%20Hole%20Events.pages/content",
+      "fileName": "AI Model Development for Lithium Detection via Black Hole Events.pages",
+      "bytes": 249218,
+      "md5": "d3ea37cdcdecf4dd6c11f2d96f65a5b8",
+      "publicationDate": "2025-02-03",
+      "language": "",
+      "resourceType": "model"
+    },
+    {
+      "id": "zenodo-14835763-lithium-compression-and-energy-signatures-model-16",
+      "title": "Lithium Compression and Energy Signatures Model",
+      "authors": [
+        "Nicholas Koeppel"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14835763",
+      "downloadUrl": "https://zenodo.org/api/records/14835763/files/Mathematical%20Model%20for%20Lithium%20Annihilation%20Events%20Near%20Black%20Holes%20and%20Their%20Detectable%20Signatures.pages/content",
+      "fileName": "Mathematical Model for Lithium Annihilation Events Near Black Holes and Their Detectable Signatures.pages",
+      "bytes": 272329,
+      "md5": "11921f5206aaf37f470cdf265f4b9f76",
+      "publicationDate": "2025-02-03",
+      "language": "",
+      "resourceType": "model"
+    },
+    {
+      "id": "zenodo-7728592-evaluation-of-the-factors-that-played-a-role-in-",
+      "title": "Evaluation of the Factors That Played a Role in the Failure of Business Procedures at Authorised Financial Service Providers in South Africa and Adoption of the appropriate Strategic Outcomes",
+      "authors": [
+        "Msimango"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/7728592",
+      "downloadUrl": "https://zenodo.org/api/records/7728592/files/Introduction%20of%20Article.pages/content",
+      "fileName": "Introduction of Article.pages",
+      "bytes": 309098,
+      "md5": "3b34ea511f37ef15bb5398a676b170ad",
+      "publicationDate": "2023-03-13",
+      "language": "ang",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-24314083-working-with-data-as-a-group-documentation-organ",
+      "title": "Working with Data as a Group: Documentation, Organisation, and Reusable Evidence for Urban Policy Challenges [Workshop]",
+      "authors": [
+        "Wilbrandt, Jeanne"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/24314083",
+      "downloadUrl": "https://zenodo.org/api/records/24314083/files/2026-10-20_DatainGroups_S4P_Overview-Handout.pages/content",
+      "fileName": "2026-10-20_DatainGroups_S4P_Overview-Handout.pages",
+      "bytes": 1695634,
+      "md5": "125f5e247fb90b8c84a73db68716f07c",
+      "publicationDate": "2026-11-17",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-5599010-poster-star-planet-connection-eso-conference",
+      "title": "Poster Star-planet connection ESO conference",
+      "authors": [
+        "Flammini Dotti Francesco",
+        "M.B.N. Kouwenhoven",
+        "Maxwell Cai",
+        "Rainer Spurzem"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/5599010",
+      "downloadUrl": "https://zenodo.org/api/records/5599010/files/Poster_HD.pages/content",
+      "fileName": "Poster_HD.pages",
+      "bytes": 4853672,
+      "md5": "50b104935ae81a38b9d44a8c7f1b7345",
+      "publicationDate": "2021-10-26",
+      "language": "",
+      "resourceType": "poster"
+    },
+    {
+      "id": "zenodo-13777912-daley-harmonic-system",
+      "title": "Daley Harmonic System",
+      "authors": [
+        "Daley, Brian Patrick"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/13777912",
+      "downloadUrl": "https://zenodo.org/api/records/13777912/files/Daley_Harmonic_System_Report_Final_Clean.pages/content",
+      "fileName": "Daley_Harmonic_System_Report_Final_Clean.pages",
+      "bytes": 850492,
+      "md5": "18968c110552d5500e50c70837cf2a3c",
+      "publicationDate": "2024-09-18",
+      "language": "eng",
+      "resourceType": "model"
+    },
+    {
+      "id": "zenodo-20633716-the-astrodb-toolkit-a-collaborative-data-managem",
+      "title": "The AstroDB Toolkit: A collaborative data management tool for astronomical datasets",
+      "authors": [
+        "Cruz, Kelle",
+        "Rodriguez, David",
+        "Cooper, William James"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/20633716",
+      "downloadUrl": "https://zenodo.org/api/records/20633716/files/CS23_poster.pages/content",
+      "fileName": "CS23_poster.pages",
+      "bytes": 3554081,
+      "md5": "53bc5aaed05b4d6e18b03d0195d246fd",
+      "publicationDate": "2026-06-10",
+      "language": "",
+      "resourceType": "poster"
+    },
+    {
+      "id": "zenodo-8379738-b25",
+      "title": "B25  第一立法:大七数开元",
+      "authors": [
+        "Henry Hill"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8379738",
+      "downloadUrl": "https://zenodo.org/api/records/8379738/files/B25%20%20%E7%AC%AC%E4%B8%80%E7%AB%8B%E6%B3%95%EF%BC%9A%E5%A4%A7%E4%B8%83%E6%95%B0%E5%BC%80%E5%85%83.pages/content",
+      "fileName": "B25  第一立法：大七数开元.pages",
+      "bytes": 485632,
+      "md5": "6329f47f1615d8d216ce577de6425404",
+      "publicationDate": "2023-09-22",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-14585708-deconstructing-the-red-sea-crossing-myth-a-histo",
+      "title": "Deconstructing the \"Red Sea Crossing\" Myth: A Historical and Scholarly Examination",
+      "authors": [
+        "Ayoub, Ramy"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14585708",
+      "downloadUrl": "https://zenodo.org/api/records/14585708/files/Deconstructing%20the%20%E2%80%9CRed%20Sea%20Crossing%E2%80%9D%20Myth%20A%20Historical%20and%20Scholarly%20Examination.pages/content",
+      "fileName": "Deconstructing the “Red Sea Crossing” Myth A Historical and Scholarly Examination.pages",
+      "bytes": 317631,
+      "md5": "f0cf73600efcb237cd4d644a7dc1da22",
+      "publicationDate": "2021-10-22",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15458535-quantum-universes",
+      "title": "Quantum universes",
+      "authors": [
+        "Stone, Travis Raymond-Charlie Stone"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15458535",
+      "downloadUrl": "https://zenodo.org/api/records/15458535/files/Entropy.pages/content",
+      "fileName": "Entropy.pages",
+      "bytes": 304575,
+      "md5": "fb20a304946b8f72aa1536412dc0f132",
+      "publicationDate": "2025-05-18",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15458535-quantum-universes-25",
+      "title": "Quantum universes",
+      "authors": [
+        "Stone, Travis Raymond-Charlie Stone"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15458535",
+      "downloadUrl": "https://zenodo.org/api/records/15458535/files/Language%20networks%20.pages/content",
+      "fileName": "Language networks .pages",
+      "bytes": 274746,
+      "md5": "f94cecf932ee5bbb26efb2afe5c545d4",
+      "publicationDate": "2025-05-18",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15458535-quantum-universes-26",
+      "title": "Quantum universes",
+      "authors": [
+        "Stone, Travis Raymond-Charlie Stone"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15458535",
+      "downloadUrl": "https://zenodo.org/api/records/15458535/files/QCAD%20%23Travis%20Stones%20Augmented%20Reality%20%202.pages/content",
+      "fileName": "QCAD #Travis Stones Augmented Reality  2.pages",
+      "bytes": 4564210,
+      "md5": "4e0db3e95ac9686580eeed843c5d52b7",
+      "publicationDate": "2025-05-18",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15458535-quantum-universes-27",
+      "title": "Quantum universes",
+      "authors": [
+        "Stone, Travis Raymond-Charlie Stone"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15458535",
+      "downloadUrl": "https://zenodo.org/api/records/15458535/files/Import%20QCAD.pages/content",
+      "fileName": "Import QCAD.pages",
+      "bytes": 277689,
+      "md5": "6d177b43a6f04b8fbc8eb5a10236826f",
+      "publicationDate": "2025-05-18",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15458535-quantum-universes-28",
+      "title": "Quantum universes",
+      "authors": [
+        "Stone, Travis Raymond-Charlie Stone"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15458535",
+      "downloadUrl": "https://zenodo.org/api/records/15458535/files/Exponential%20Convergence%20and%20Divergence%20Model%20.pages/content",
+      "fileName": "Exponential Convergence and Divergence Model .pages",
+      "bytes": 215654,
+      "md5": "a75b1455f3afc6346db041ae5542119f",
+      "publicationDate": "2025-05-18",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15458535-quantum-universes-29",
+      "title": "Quantum universes",
+      "authors": [
+        "Stone, Travis Raymond-Charlie Stone"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15458535",
+      "downloadUrl": "https://zenodo.org/api/records/15458535/files/SmartScope%20principal%20.pages/content",
+      "fileName": "SmartScope principal .pages",
+      "bytes": 285701,
+      "md5": "1681447ec20ffdf31f2c813145cfe9df",
+      "publicationDate": "2025-05-18",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15458535-quantum-universes-30",
+      "title": "Quantum universes",
+      "authors": [
+        "Stone, Travis Raymond-Charlie Stone"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15458535",
+      "downloadUrl": "https://zenodo.org/api/records/15458535/files/Gen%201%20python%20TRCS%20ALGORITHM%20.pages/content",
+      "fileName": "Gen 1 python TRCS ALGORITHM .pages",
+      "bytes": 228877,
+      "md5": "4c4d19c5296ecad4535c62a189e55f90",
+      "publicationDate": "2025-05-18",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15458535-quantum-universes-31",
+      "title": "Quantum universes",
+      "authors": [
+        "Stone, Travis Raymond-Charlie Stone"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15458535",
+      "downloadUrl": "https://zenodo.org/api/records/15458535/files/Python%20QCAD%20basic.pages/content",
+      "fileName": "Python QCAD basic.pages",
+      "bytes": 275220,
+      "md5": "18d2f762f1200c9a58cdd720c9bd91a7",
+      "publicationDate": "2025-05-18",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15458535-quantum-universes-32",
+      "title": "Quantum universes",
+      "authors": [
+        "Stone, Travis Raymond-Charlie Stone"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15458535",
+      "downloadUrl": "https://zenodo.org/api/records/15458535/files/The%20unit%20gen%201.pages/content",
+      "fileName": "The unit gen 1.pages",
+      "bytes": 2447795,
+      "md5": "7e8f27f3cb29bc1c18d1238ea539a9c0",
+      "publicationDate": "2025-05-18",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15458535-quantum-universes-33",
+      "title": "Quantum universes",
+      "authors": [
+        "Stone, Travis Raymond-Charlie Stone"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15458535",
+      "downloadUrl": "https://zenodo.org/api/records/15458535/files/QCAD%20HYPOTHESIS%20.pages/content",
+      "fileName": "QCAD HYPOTHESIS .pages",
+      "bytes": 251599,
+      "md5": "406fc98e838056da4af6fe021da6ad92",
+      "publicationDate": "2025-05-18",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15458535-quantum-universes-34",
+      "title": "Quantum universes",
+      "authors": [
+        "Stone, Travis Raymond-Charlie Stone"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15458535",
+      "downloadUrl": "https://zenodo.org/api/records/15458535/files/Universal%20code%20base%20buffer%20.pages/content",
+      "fileName": "Universal code base buffer .pages",
+      "bytes": 279621,
+      "md5": "ac14e34bb8a608e03d2f0d63963203ef",
+      "publicationDate": "2025-05-18",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15458535-quantum-universes-35",
+      "title": "Quantum universes",
+      "authors": [
+        "Stone, Travis Raymond-Charlie Stone"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15458535",
+      "downloadUrl": "https://zenodo.org/api/records/15458535/files/Exponential%20Convergence%20and%20Divergence%20.pages/content",
+      "fileName": "Exponential Convergence and Divergence .pages",
+      "bytes": 242452,
+      "md5": "dc7b700830abeff5d2d2fc3dbd007e6b",
+      "publicationDate": "2025-05-18",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15458535-quantum-universes-36",
+      "title": "Quantum universes",
+      "authors": [
+        "Stone, Travis Raymond-Charlie Stone"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15458535",
+      "downloadUrl": "https://zenodo.org/api/records/15458535/files/Parallel%20computing%20.pages/content",
+      "fileName": "Parallel computing .pages",
+      "bytes": 955648,
+      "md5": "5859cb0141b9d63b615f383ed52dae7d",
+      "publicationDate": "2025-05-18",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15458535-quantum-universes-37",
+      "title": "Quantum universes",
+      "authors": [
+        "Stone, Travis Raymond-Charlie Stone"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15458535",
+      "downloadUrl": "https://zenodo.org/api/records/15458535/files/Ai%20compass%20.pages/content",
+      "fileName": "Ai compass .pages",
+      "bytes": 240215,
+      "md5": "1b90c54825d7a967350ae31792887af9",
+      "publicationDate": "2025-05-18",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15458535-quantum-universes-38",
+      "title": "Quantum universes",
+      "authors": [
+        "Stone, Travis Raymond-Charlie Stone"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15458535",
+      "downloadUrl": "https://zenodo.org/api/records/15458535/files/Reinforcing%20circuit%20.pages/content",
+      "fileName": "Reinforcing circuit .pages",
+      "bytes": 322280,
+      "md5": "c260de64a43516cd1dc9477ba98bd539",
+      "publicationDate": "2025-05-18",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-13760568-the-simple-archive-a-collaboratively-curated-dat",
+      "title": "The SIMPLE Archive: A collaboratively-curated database and website of low mass stars, brown dwarfs, and directly imaged exoplanets",
+      "authors": [
+        "Cruz, Kelle",
+        "Rodriguez, David",
+        "Cooper, William J",
+        "Alejandro Merchan, Sherelyn"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/13760568",
+      "downloadUrl": "https://zenodo.org/api/records/13760568/files/CS22_poster.pages/content",
+      "fileName": "CS22_poster.pages",
+      "bytes": 2399724,
+      "md5": "b7971f1cfee49b2160c926a3afcce383",
+      "publicationDate": "2024-09-13",
+      "language": "eng",
+      "resourceType": "poster"
+    },
+    {
+      "id": "zenodo-14503963-the-role-of-ai-and-gaming-slang-in-shaping-relig",
+      "title": "The Role of AI and Gaming Slang in Shaping Religious Discourse: Perspectives from the Abrahamic Faiths",
+      "authors": [
+        "Vincent, Froom"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14503963",
+      "downloadUrl": "https://zenodo.org/api/records/14503963/files/Academic%20Paper%20Slang%20Gaming%20.pages/content",
+      "fileName": "Academic Paper Slang Gaming .pages",
+      "bytes": 325312,
+      "md5": "16317f52eac5989a44b43baaf56e2244",
+      "publicationDate": "2024-12-17",
+      "language": "eng",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-14550325-title-51st-state-manifest-destiny-militarism-and",
+      "title": "Title: 51st State: Manifest Destiny, Militarism, and National Identity in William Faulkner's 51st State: When Uncle Sam Came Knockin' on Canada's Door",
+      "authors": [
+        "Froom, Vincent"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14550325",
+      "downloadUrl": "https://zenodo.org/api/records/14550325/files/Academic%2051st%20state%20review%20.pages/content",
+      "fileName": "Academic 51st state review .pages",
+      "bytes": 344708,
+      "md5": "caa3670be998b2b3a96bdfe64daf39a0",
+      "publicationDate": "2024-12-24",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-15292918-beyond-the-brain-testing-human-access-to-externa",
+      "title": "Beyond the Brain: Testing Human Access to External Information Fields Through Sensory Deprivation and AI Comparison",
+      "authors": [
+        "Froom, Vincent"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15292918",
+      "downloadUrl": "https://zenodo.org/api/records/15292918/files/Testing%20Human%20Access%20to%20External%20Information%20Fields%20Through%20Sensory%20Deprivation%20and%20AI%20Comparison%20.pages/content",
+      "fileName": "Testing Human Access to External Information Fields Through Sensory Deprivation and AI Comparison .pages",
+      "bytes": 250404,
+      "md5": "be9fd1ac049ca882f007bf87a6c2f405",
+      "publicationDate": "2025-04-28",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-17117387-the-end-of-time-is-now-a-comparative-analysis-of",
+      "title": "The End of Time Is Now: A Comparative Analysis of Biblical, Jewish, Islamic, and Scientific Perspectives",
+      "authors": [
+        "froom, vincent"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17117387",
+      "downloadUrl": "https://zenodo.org/api/records/17117387/files/academic%20end%20of%20time%20.pages/content",
+      "fileName": "academic end of time .pages",
+      "bytes": 262120,
+      "md5": "fbb27e3eb5900292826167d482638ae8",
+      "publicationDate": "2025-09-14",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-15185285-storage-agnostic-cloud-independent-abstract-logi",
+      "title": "storage-agnostic, cloud-independent, abstract logic network",
+      "authors": [
+        "Stone, Travis Raymond-Charlie"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15185285",
+      "downloadUrl": "https://zenodo.org/api/records/15185285/files/QCAD%20HYPOTHESIS%20.pages/content",
+      "fileName": "QCAD HYPOTHESIS .pages",
+      "bytes": 251593,
+      "md5": "6104cb5fe08f02deaa21cd512d97c7a8",
+      "publicationDate": "2025-04-08",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15185285-storage-agnostic-cloud-independent-abstract-logi-45",
+      "title": "storage-agnostic, cloud-independent, abstract logic network",
+      "authors": [
+        "Stone, Travis Raymond-Charlie"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15185285",
+      "downloadUrl": "https://zenodo.org/api/records/15185285/files/Parallel%20computing%20.pages/content",
+      "fileName": "Parallel computing .pages",
+      "bytes": 955517,
+      "md5": "400edb454cf0c24dbcdd57262b6417b4",
+      "publicationDate": "2025-04-08",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15185285-storage-agnostic-cloud-independent-abstract-logi-46",
+      "title": "storage-agnostic, cloud-independent, abstract logic network",
+      "authors": [
+        "Stone, Travis Raymond-Charlie"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15185285",
+      "downloadUrl": "https://zenodo.org/api/records/15185285/files/QCAD%20logic.pages/content",
+      "fileName": "QCAD logic.pages",
+      "bytes": 235842,
+      "md5": "e54f0a8f504551e53d8f22d6d99f4f20",
+      "publicationDate": "2025-04-08",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15185285-storage-agnostic-cloud-independent-abstract-logi-47",
+      "title": "storage-agnostic, cloud-independent, abstract logic network",
+      "authors": [
+        "Stone, Travis Raymond-Charlie"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15185285",
+      "downloadUrl": "https://zenodo.org/api/records/15185285/files/Quantum%20Tunnel.pages/content",
+      "fileName": "Quantum Tunnel.pages",
+      "bytes": 278768,
+      "md5": "9b05cb8a5d2611e2e3e380c884f7c8f3",
+      "publicationDate": "2025-04-08",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15185285-storage-agnostic-cloud-independent-abstract-logi-48",
+      "title": "storage-agnostic, cloud-independent, abstract logic network",
+      "authors": [
+        "Stone, Travis Raymond-Charlie"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15185285",
+      "downloadUrl": "https://zenodo.org/api/records/15185285/files/Import%20QCAD.pages/content",
+      "fileName": "Import QCAD.pages",
+      "bytes": 277725,
+      "md5": "9f36666447c3280c1241c92360cf0bec",
+      "publicationDate": "2025-04-08",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15185285-storage-agnostic-cloud-independent-abstract-logi-49",
+      "title": "storage-agnostic, cloud-independent, abstract logic network",
+      "authors": [
+        "Stone, Travis Raymond-Charlie"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15185285",
+      "downloadUrl": "https://zenodo.org/api/records/15185285/files/Auxiliary%20support%20systems%20for%20strategic%20planning..pages/content",
+      "fileName": "Auxiliary support systems for strategic planning..pages",
+      "bytes": 2447723,
+      "md5": "f79e2ecf8bbbca24ce5c3599c526e95d",
+      "publicationDate": "2025-04-08",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15185285-storage-agnostic-cloud-independent-abstract-logi-50",
+      "title": "storage-agnostic, cloud-independent, abstract logic network",
+      "authors": [
+        "Stone, Travis Raymond-Charlie"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15185285",
+      "downloadUrl": "https://zenodo.org/api/records/15185285/files/Use%20case%20of%20quantum%20harmonics%20.pages/content",
+      "fileName": "Use case of quantum harmonics .pages",
+      "bytes": 835300,
+      "md5": "b2d759b81cd43763a6b7baed96a38054",
+      "publicationDate": "2025-04-08",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15185285-storage-agnostic-cloud-independent-abstract-logi-51",
+      "title": "storage-agnostic, cloud-independent, abstract logic network",
+      "authors": [
+        "Stone, Travis Raymond-Charlie"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15185285",
+      "downloadUrl": "https://zenodo.org/api/records/15185285/files/Template%20for%20infinite%20loop.pages/content",
+      "fileName": "Template for infinite loop.pages",
+      "bytes": 214284,
+      "md5": "d3dce07427a1f191b3174bcacb43ed90",
+      "publicationDate": "2025-04-08",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15185285-storage-agnostic-cloud-independent-abstract-logi-52",
+      "title": "storage-agnostic, cloud-independent, abstract logic network",
+      "authors": [
+        "Stone, Travis Raymond-Charlie"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15185285",
+      "downloadUrl": "https://zenodo.org/api/records/15185285/files/Starting%20point%20.pages/content",
+      "fileName": "Starting point .pages",
+      "bytes": 271998,
+      "md5": "b7f844da95fcfe37aba0b7516c54359a",
+      "publicationDate": "2025-04-08",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15185285-storage-agnostic-cloud-independent-abstract-logi-53",
+      "title": "storage-agnostic, cloud-independent, abstract logic network",
+      "authors": [
+        "Stone, Travis Raymond-Charlie"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15185285",
+      "downloadUrl": "https://zenodo.org/api/records/15185285/files/TurboPython.pages/content",
+      "fileName": "TurboPython.pages",
+      "bytes": 224025,
+      "md5": "819f5d983c1095bde41be265387046fa",
+      "publicationDate": "2025-04-08",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15185285-storage-agnostic-cloud-independent-abstract-logi-54",
+      "title": "storage-agnostic, cloud-independent, abstract logic network",
+      "authors": [
+        "Stone, Travis Raymond-Charlie"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15185285",
+      "downloadUrl": "https://zenodo.org/api/records/15185285/files/Layered%20scatter%20plots%20.pages/content",
+      "fileName": "Layered scatter plots .pages",
+      "bytes": 242856,
+      "md5": "7beafd49e92a418659b83202ab4166f3",
+      "publicationDate": "2025-04-08",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-14532740-echoes-of-the-divine-feminine-women-s-roles-in-a",
+      "title": "Echoes of the Divine Feminine: Women's Roles in Asian Religions and Feminist Theology in Islam, Christianity, and Judaism",
+      "authors": [
+        "Froom, Vincent"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14532740",
+      "downloadUrl": "https://zenodo.org/api/records/14532740/files/Academic%20Women%20Lisu%20Han.pages/content",
+      "fileName": "Academic Women Lisu Han.pages",
+      "bytes": 366692,
+      "md5": "ab90b2da037ffdb0a6513672b7d81f34",
+      "publicationDate": "2024-12-20",
+      "language": "eng",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-18109759-hamsci-meteor-scatter-qso-party-2025-08-scoring-",
+      "title": "HamSCI Meteor Scatter QSO Party 2025-08 Scoring Files",
+      "authors": [
+        "Mikitin, Gary",
+        "Frissell, Nathaniel"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18109759",
+      "downloadUrl": "https://zenodo.org/api/records/18109759/files/2025-08%20MSQP%20Scoring%20Methodology.pages/content",
+      "fileName": "2025-08 MSQP Scoring Methodology.pages",
+      "bytes": 459648,
+      "md5": "961ab65dc2138f9e93af2b59ab4d955f",
+      "publicationDate": "2025-12-31",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-17484277-love-your-data-fair-and-open-science-in-action-w",
+      "title": "Love your Data! FAIR and Open Science in Action [Workshop]",
+      "authors": [
+        "Wilbrandt, Jeanne"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17484277",
+      "downloadUrl": "https://zenodo.org/api/records/17484277/files/2025-10-21_AssemblyInstructions_Worksheet.pages/content",
+      "fileName": "2025-10-21_AssemblyInstructions_Worksheet.pages",
+      "bytes": 142014,
+      "md5": "29bceb9b3d7fa063aa9ab6a8a244c67c",
+      "publicationDate": "2025-10-21",
+      "language": "eng",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-20550151-atypical-data-usage-for-weather",
+      "title": "Atypical data usage for weather",
+      "authors": [
+        "Stone, Travis Raymond-Charlie"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/20550151",
+      "downloadUrl": "https://zenodo.org/api/records/20550151/files/Blank%20223.pages/content",
+      "fileName": "Blank 223.pages",
+      "bytes": 778066,
+      "md5": "49e0f276875ede2e422eeca778b68039",
+      "publicationDate": "2026-06-05",
+      "language": "",
+      "resourceType": "model"
+    },
+    {
+      "id": "zenodo-15799948-recursive",
+      "title": "Recursive",
+      "authors": [
+        "Stone, Travis Raymond-Charlie"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15799948",
+      "downloadUrl": "https://zenodo.org/api/records/15799948/files/String%20theory%20.pages/content",
+      "fileName": "String theory .pages",
+      "bytes": 315818,
+      "md5": "77b659cd6ae969990f5c623ad931e5b3",
+      "publicationDate": "2025-07-03",
+      "language": "",
+      "resourceType": "model"
+    },
+    {
+      "id": "zenodo-7220331-unworking-data-seeking-routes-to-reconceive-data",
+      "title": "Unworking data: Seeking routes to reconceive data as a concept and practice in policy and design",
+      "authors": [
+        "Avlona, Natalia"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/7220331",
+      "downloadUrl": "https://zenodo.org/api/records/7220331/files/CSCW%20Summer%20School%202022%20Poster.pages/content",
+      "fileName": "CSCW Summer School 2022 Poster.pages",
+      "bytes": 2499500,
+      "md5": "244b97b490f8646fed3d0ec71d80c527",
+      "publicationDate": "2022-08-21",
+      "language": "",
+      "resourceType": "poster"
+    },
+    {
+      "id": "zenodo-6324892-sars-cov-2-covid-19-come-impulso-alla-riflession",
+      "title": "SARS-CoV-2/Covid-19 come impulso alla riflessione sul passato ed il futuro della medicina",
+      "authors": [
+        "Manca, Marco"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/6324892",
+      "downloadUrl": "https://zenodo.org/api/records/6324892/files/covid.pages/content",
+      "fileName": "covid.pages",
+      "bytes": 373492,
+      "md5": "7672e31f3d405989bf22cf69fa2bbd95",
+      "publicationDate": "2022-03-03",
+      "language": "ita",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-10642180-astrodb-toolkit-a-collaborative-data-management-",
+      "title": "AstroDB Toolkit: A collaborative data management tool",
+      "authors": [
+        "Cruz, Kelle",
+        "David, Rodriguez",
+        "Cooper, William J",
+        "Savel, Arjun",
+        "Alejandro, Sherelyn"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/10642180",
+      "downloadUrl": "https://zenodo.org/api/records/10642180/files/ADASS2023_poster.pages/content",
+      "fileName": "ADASS2023_poster.pages",
+      "bytes": 2196127,
+      "md5": "b979e5d6abaa62c6cf97afe264eac238",
+      "publicationDate": "2023-11-06",
+      "language": "eng",
+      "resourceType": "poster"
+    },
+    {
+      "id": "zenodo-14743014-teor-a-de-la-sincron-a-cu-ntica-por-francisco-ja",
+      "title": "Teoría de la Sincronía Cuántica por Francisco Javier Hernández Montoro",
+      "authors": [
+        "Hernandez Montoro, Francisco Javier"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14743014",
+      "downloadUrl": "https://zenodo.org/api/records/14743014/files/Sincroni%CC%81a_Cua%CC%81ntica_Actualizado.pages/content",
+      "fileName": "Sincronía_Cuántica_Actualizado.pages",
+      "bytes": 660577,
+      "md5": "692261ba50b089ad127fef3b6beae5dd",
+      "publicationDate": "2025-01-26",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-16911852-rdm-tools-resources-with-examples-from-elixir",
+      "title": "RDM Tools & Resources with Examples from ELIXIR",
+      "authors": [
+        "Wilbrandt, Jeanne"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/16911852",
+      "downloadUrl": "https://zenodo.org/api/records/16911852/files/2025-08-14_JSMC_RDMtools-ELIXIR_Links.pages/content",
+      "fileName": "2025-08-14_JSMC_RDMtools-ELIXIR_Links.pages",
+      "bytes": 254604,
+      "md5": "70bada4dacb553763ed83ed68e585ca6",
+      "publicationDate": "2025-08-20",
+      "language": "enc",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-17142500-emotional-philanthropy-emotional-resilience-and-",
+      "title": "Emotional Philanthropy: Emotional Resilience and the Ethics of Continuous Care",
+      "authors": [
+        "heo, jian"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17142500",
+      "downloadUrl": "https://zenodo.org/api/records/17142500/files/Emotional_Philanthropy_as_New_Paradigm_Concept_Note_KR.pages/content",
+      "fileName": "Emotional_Philanthropy_as_New_Paradigm_Concept_Note_KR.pages",
+      "bytes": 295263,
+      "md5": "9474e0e977828294446aa8bc4a8977dc",
+      "publicationDate": "2025-09-17",
+      "language": "eng",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-17142500-emotional-philanthropy-emotional-resilience-and--66",
+      "title": "Emotional Philanthropy: Emotional Resilience and the Ethics of Continuous Care",
+      "authors": [
+        "heo, jian"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17142500",
+      "downloadUrl": "https://zenodo.org/api/records/17142500/files/Emotional_Philanthropy_as_New_Paradigm_Concept_Note_EN.pages/content",
+      "fileName": "Emotional_Philanthropy_as_New_Paradigm_Concept_Note_EN.pages",
+      "bytes": 313654,
+      "md5": "f60abad2e89cf40d69d4a929eb283d24",
+      "publicationDate": "2025-09-17",
+      "language": "eng",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-14964359-machine-intelligence-for-distributed-computing",
+      "title": "Machine Intelligence for Distributed Computing",
+      "authors": [
+        "Froom, Vincent"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14964359",
+      "downloadUrl": "https://zenodo.org/api/records/14964359/files/Academic%20Machine%20Intelligence%20for%20Distributed%20Computing.pages/content",
+      "fileName": "Academic Machine Intelligence for Distributed Computing.pages",
+      "bytes": 509313,
+      "md5": "f0a4369e3f4ecb7c8d4ba57d1abcbd74",
+      "publicationDate": "2025-03-04",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-14510241-deconstructing-faith-theological-inquiry-and-eth",
+      "title": "Deconstructing Faith: Theological Inquiry and Ethical Reimagining in Christianity, Judaism, and Islam",
+      "authors": [
+        "Vincent, Froom"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14510241",
+      "downloadUrl": "https://zenodo.org/api/records/14510241/files/Academic%20Deconstruction%20Theology%20.pages/content",
+      "fileName": "Academic Deconstruction Theology .pages",
+      "bytes": 446279,
+      "md5": "6bc8f064629c698781039923ee2d82d9",
+      "publicationDate": "2024-12-17",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-14532898-chatgpt-and-the-end-times-eschatological-implica",
+      "title": "ChatGPT and the End Times: Eschatological Implications of Artificial Intelligence",
+      "authors": [
+        "Froom, Vincent"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14532898",
+      "downloadUrl": "https://zenodo.org/api/records/14532898/files/Academic%20Paper%20ChstGPT%20EndTimes.pages/content",
+      "fileName": "Academic Paper ChstGPT EndTimes.pages",
+      "bytes": 340423,
+      "md5": "92695153c769db050f13a6ad27a5cf9f",
+      "publicationDate": "2024-12-20",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-8220935-yori-a-new-highly-customizable-tool-for-level-3-",
+      "title": "Yori: a new, highly customizable tool for Level-3 data production",
+      "authors": [
+        "Veglio, Paolo",
+        "Holz, Robert",
+        "Gumley, Liam",
+        "Dutcher, Steve",
+        "Quinn, Greg",
+        "Flynn, Bruce"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8220935",
+      "downloadUrl": "https://zenodo.org/api/records/8220935/files/SciPy_2023_Veglio-Yori.pages/content",
+      "fileName": "SciPy_2023_Veglio-Yori.pages",
+      "bytes": 5107929,
+      "md5": "72b415134854745baab45e77e0d39c7a",
+      "publicationDate": "2023-08-07",
+      "language": "",
+      "resourceType": "poster"
+    },
+    {
+      "id": "zenodo-14618573-some-of-my-articles-on-nuclear-fusion",
+      "title": "Some of my articles on nuclear fusion",
+      "authors": [
+        "Puccinelli, Raúl J."
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14618573",
+      "downloadUrl": "https://zenodo.org/api/records/14618573/files/Chiral_Currents_and_Magnetic_Monopoles.pages/content",
+      "fileName": "Chiral_Currents_and_Magnetic_Monopoles.pages",
+      "bytes": 811267,
+      "md5": "5e5844e8527a5d26bf4aa8f11b33a880",
+      "publicationDate": "2025-01-08",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-14504180-technological-trinity-faith-machines-and-the-fut",
+      "title": "\"Technological Trinity: Faith, Machines, and the Future of Humanity\" Exploring the Intersection of Faith, Technology, and Ethics in Christianity, Judaism, and Islam",
+      "authors": [
+        "Froom, Vincent"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14504180",
+      "downloadUrl": "https://zenodo.org/api/records/14504180/files/Academic%20Article%20Tech%20Trinity%20.pages/content",
+      "fileName": "Academic Article Tech Trinity .pages",
+      "bytes": 419195,
+      "md5": "eeb8864813efc064af10d977a827794f",
+      "publicationDate": "2024-12-17",
+      "language": "eng",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-16094146-b54",
+      "title": "B54 第三颗苹果立法、七生报国立法、协变立法即完整性第一立法",
+      "authors": [
+        "Hill, Henry"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/16094146",
+      "downloadUrl": "https://zenodo.org/api/records/16094146/files/B54%20%20%20%20%E7%AC%AC%E4%B8%89%E9%A2%97%E8%8B%B9%E6%9E%9C%E7%AB%8B%E6%B3%95%E3%80%81%E4%B8%83%E7%94%9F%E6%8A%A5%E5%9B%BD%E7%AB%8B%E6%B3%95%E3%80%81%E5%8D%8F%E5%8F%98%E7%AB%8B%E6%B3%95%E5%8D%B3%E5%AE%8C%E6%95%B4%E6%80%A7%E7%AC%AC%E4%B8%80%E7%AB%8B%E6%B3%95.pages/content",
+      "fileName": "B54    第三颗苹果立法、七生报国立法、协变立法即完整性第一立法.pages",
+      "bytes": 448669,
+      "md5": "700ffc0c14d24822c56fc027694bed2b",
+      "publicationDate": "2025-07-18",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-20119397-data-organization-made-easy-comprehensive-folder",
+      "title": "Data Organization Made Easy: Comprehensive Folder Structure Template for Early Career Life/Natural Science Researchers",
+      "authors": [
+        "Wilbrandt, Jeanne"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/20119397",
+      "downloadUrl": "https://zenodo.org/api/records/20119397/files/2026-04-27_FST-Coffee_LinkList.pages/content",
+      "fileName": "2026-04-27_FST-Coffee_LinkList.pages",
+      "bytes": 224826,
+      "md5": "264447223ebe27e77c67a2cd71aea4b3",
+      "publicationDate": "2026-04-29",
+      "language": "eng",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-14532558-crossroads-of-animation-and-theology-exploring-a",
+      "title": "Crossroads of Animation and Theology: Exploring Anime Through the Lens of Judaism, Christianity, and Islam",
+      "authors": [
+        "Froom, Vincent",
+        "Froom, Vincent"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14532558",
+      "downloadUrl": "https://zenodo.org/api/records/14532558/files/Academic%20Anime%20paper.pages/content",
+      "fileName": "Academic Anime paper.pages",
+      "bytes": 318352,
+      "md5": "4de133b49e3d2a0b23637fe2953c9824",
+      "publicationDate": "2024-12-19",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-17957936-a-aproxima-o-ao-common-law-como-elemento-de-vali",
+      "title": "A APROXIMAÇÃO AO COMMON LAW COMO ELEMENTO DE VALIDAÇÃO DA ANÁLISE ECONÔMICA DO DIREITO NO SISTEMA JURÍDICO BRASILEIRO",
+      "authors": [
+        "Jorge Eduardo, Braz de Amorim"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17957936",
+      "downloadUrl": "https://zenodo.org/api/records/17957936/files/PDF.pages/content",
+      "fileName": "PDF.pages",
+      "bytes": 1908505,
+      "md5": "d765513feba64867269ed4983fd19b61",
+      "publicationDate": "2025-12-17",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-1193955-instrumentation-for-the-experiment-time-pressure",
+      "title": "Instrumentation for the experiment: Time-Pressure and Confirmation Bias in Functional Software Testing",
+      "authors": [
+        "Salman, Iflaah",
+        "Turhan, Burak",
+        "Vegas, Sira"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/1193955",
+      "downloadUrl": "https://zenodo.org/api/records/1193955/files/Pre-Questionnaire.pages/content",
+      "fileName": "Pre-Questionnaire.pages",
+      "bytes": 64333,
+      "md5": "1a10b481f7db1a6c643dd444722afec4",
+      "publicationDate": "2018-03-08",
+      "language": "",
+      "resourceType": "other"
+    },
+    {
+      "id": "zenodo-16094180-the-3rd-apple-legislation-and-integrity-first-le",
+      "title": "The 3rd Apple Legislation and Integrity First Legislation and Shichisei hōkokuしちせいほうこくLegislation",
+      "authors": [
+        "Hill, Henry"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/16094180",
+      "downloadUrl": "https://zenodo.org/api/records/16094180/files/The%203rd%20Apple%20Legislation%20and%20Integrity%20First%20Legislation%20and%20Shichisei%20ho%CC%84koku%E3%81%97%E3%81%A1%E3%81%9B%E3%81%84%E3%81%BB%E3%81%86%E3%81%93%E3%81%8FLegislation.pages/content",
+      "fileName": "The 3rd Apple Legislation and Integrity First Legislation and Shichisei hōkokuしちせいほうこくLegislation.pages",
+      "bytes": 448638,
+      "md5": "e0112742580e7a00b235616edfe26483",
+      "publicationDate": "2025-07-18",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-7024416-la-biennale-di-dakar",
+      "title": "La Biennale di Dakar",
+      "authors": [
+        "Iolanda Pensa"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/7024416",
+      "downloadUrl": "https://zenodo.org/api/records/7024416/files/Pensa-Tesi%20di%20laurea%202003%20completa.pages/content",
+      "fileName": "Pensa-Tesi di laurea 2003 completa.pages",
+      "bytes": 1343700,
+      "md5": "dbf73a1fc7dd25374a19363e190ff38b",
+      "publicationDate": "2003-10-03",
+      "language": "ita",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-7092719-marked-improvement-in-a-severe-case-of-narcoleps",
+      "title": "Marked improvement in a severe case of narcolepsy but not cataplexy on cortisol replacement therapy after decompensation of a primary non-Addison adrenal insufficiency",
+      "authors": [
+        "Seideman, David",
+        "Smith, Lucas",
+        "Lazar, Marius",
+        "Gangnon, Martin",
+        "Diamandis, Carolina"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/7092719",
+      "downloadUrl": "https://zenodo.org/api/records/7092719/files/Hydrocortison%20Narcolepsy%20-%20Observation%20report%200203.pages/content",
+      "fileName": "Hydrocortison Narcolepsy - Observation report 0203.pages",
+      "bytes": 492654,
+      "md5": "d7f0f3839e4d943f6d602bdc5969f856",
+      "publicationDate": "2022-09-17",
+      "language": "eng",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15014538-forschungsdaten-management-beginnt-im-labor-eine",
+      "title": "Forschungsdaten-Management beginnt im Labor — Eine Einleitung für Technische Assistent:innen des FLI [Workshop-Serie]",
+      "authors": [
+        "Wilbrandt, Jeanne"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15014538",
+      "downloadUrl": "https://zenodo.org/api/records/15014538/files/2024-01-18_TAs-3-3_Nachnutzen.pages/content",
+      "fileName": "2024-01-18_TAs-3-3_Nachnutzen.pages",
+      "bytes": 120766,
+      "md5": "10875f440777068ccdaf767e566a18ed",
+      "publicationDate": "2024-01-29",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-15014538-forschungsdaten-management-beginnt-im-labor-eine-82",
+      "title": "Forschungsdaten-Management beginnt im Labor — Eine Einleitung für Technische Assistent:innen des FLI [Workshop-Serie]",
+      "authors": [
+        "Wilbrandt, Jeanne"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15014538",
+      "downloadUrl": "https://zenodo.org/api/records/15014538/files/2023-11-11_TAs-1-3_DrehenWenden.pages/content",
+      "fileName": "2023-11-11_TAs-1-3_DrehenWenden.pages",
+      "bytes": 183444,
+      "md5": "a1630734ee71bf154aac589dc6e89717",
+      "publicationDate": "2024-01-29",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-15014538-forschungsdaten-management-beginnt-im-labor-eine-83",
+      "title": "Forschungsdaten-Management beginnt im Labor — Eine Einleitung für Technische Assistent:innen des FLI [Workshop-Serie]",
+      "authors": [
+        "Wilbrandt, Jeanne"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15014538",
+      "downloadUrl": "https://zenodo.org/api/records/15014538/files/2023-11-22_TAs-2-3_Archiv.pages/content",
+      "fileName": "2023-11-22_TAs-2-3_Archiv.pages",
+      "bytes": 127077,
+      "md5": "1218688544a21c42f682936bada6ef8f",
+      "publicationDate": "2024-01-29",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-15014538-forschungsdaten-management-beginnt-im-labor-eine-84",
+      "title": "Forschungsdaten-Management beginnt im Labor — Eine Einleitung für Technische Assistent:innen des FLI [Workshop-Serie]",
+      "authors": [
+        "Wilbrandt, Jeanne"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15014538",
+      "downloadUrl": "https://zenodo.org/api/records/15014538/files/2023-11-22_TAs-2-3_Tabu.pages/content",
+      "fileName": "2023-11-22_TAs-2-3_Tabu.pages",
+      "bytes": 223220,
+      "md5": "b1e9c26de5270e516098fac9c11b674a",
+      "publicationDate": "2024-01-29",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-15014538-forschungsdaten-management-beginnt-im-labor-eine-85",
+      "title": "Forschungsdaten-Management beginnt im Labor — Eine Einleitung für Technische Assistent:innen des FLI [Workshop-Serie]",
+      "authors": [
+        "Wilbrandt, Jeanne"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15014538",
+      "downloadUrl": "https://zenodo.org/api/records/15014538/files/2023-11-11_TAs-1-3_DataDictionary.pages/content",
+      "fileName": "2023-11-11_TAs-1-3_DataDictionary.pages",
+      "bytes": 287205,
+      "md5": "98e4e2152f0b4e6dca86b0366f99c310",
+      "publicationDate": "2024-01-29",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-15014538-forschungsdaten-management-beginnt-im-labor-eine-86",
+      "title": "Forschungsdaten-Management beginnt im Labor — Eine Einleitung für Technische Assistent:innen des FLI [Workshop-Serie]",
+      "authors": [
+        "Wilbrandt, Jeanne"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15014538",
+      "downloadUrl": "https://zenodo.org/api/records/15014538/files/2023-11-11_TAs-1-3_Safetycheck.pages/content",
+      "fileName": "2023-11-11_TAs-1-3_Safetycheck.pages",
+      "bytes": 204907,
+      "md5": "1fe80ed15e9695a49d3ea1a57bd7e555",
+      "publicationDate": "2024-01-29",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-15014538-forschungsdaten-management-beginnt-im-labor-eine-87",
+      "title": "Forschungsdaten-Management beginnt im Labor — Eine Einleitung für Technische Assistent:innen des FLI [Workshop-Serie]",
+      "authors": [
+        "Wilbrandt, Jeanne"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15014538",
+      "downloadUrl": "https://zenodo.org/api/records/15014538/files/2024-01-18_TAs-3-3_Autobau.pages/content",
+      "fileName": "2024-01-18_TAs-3-3_Autobau.pages",
+      "bytes": 137812,
+      "md5": "adc74f1afb31a647514fb4e2eaba1292",
+      "publicationDate": "2024-01-29",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-15014538-forschungsdaten-management-beginnt-im-labor-eine-88",
+      "title": "Forschungsdaten-Management beginnt im Labor — Eine Einleitung für Technische Assistent:innen des FLI [Workshop-Serie]",
+      "authors": [
+        "Wilbrandt, Jeanne"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15014538",
+      "downloadUrl": "https://zenodo.org/api/records/15014538/files/2024-01-29_TAs-4-3_Feedback.pages/content",
+      "fileName": "2024-01-29_TAs-4-3_Feedback.pages",
+      "bytes": 205217,
+      "md5": "88e4a12f719a8ce147e0ed6a7ba3f94a",
+      "publicationDate": "2024-01-29",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-15226086-stones-law-of-universiality",
+      "title": "Stones Law of Universiality",
+      "authors": [
+        "Stone, Travis Raymond-Charlie"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15226086",
+      "downloadUrl": "https://zenodo.org/api/records/15226086/files/QCAD%20%23Travis%20Stones%20Augmented%20Reality%20.pages/content",
+      "fileName": "QCAD #Travis Stones Augmented Reality .pages",
+      "bytes": 4564321,
+      "md5": "aff956375d981632b66fe4b1dcd58a1a",
+      "publicationDate": "2025-04-15",
+      "language": "",
+      "resourceType": "model"
+    },
+    {
+      "id": "zenodo-1251114-comments-of-david-jonas-bardin-on-nerc-revised-g",
+      "title": "Comments of David Jonas Bardin on NERC revised GMD research work plan",
+      "authors": [
+        "Bardin, David Jonas"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/1251114",
+      "downloadUrl": "https://zenodo.org/api/records/1251114/files/Suppl.%20Comment%20re%20GMD%20Research.pages/content",
+      "fileName": "Suppl. Comment re GMD Research.pages",
+      "bytes": 338033,
+      "md5": "388a101c73cf716ee895ef28260729a0",
+      "publicationDate": "2018-05-21",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-18832081-when-ai-romanticizes-suicide-documented-failure-",
+      "title": "When AI Romanticizes Suicide: Documented Failure of Crisis Detection in GPT-class Language Models and Its Commercial Implications",
+      "authors": [
+        "Leonel, Pimentel"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18832081",
+      "downloadUrl": "https://zenodo.org/api/records/18832081/files/Gemini%20.pages/content",
+      "fileName": "Gemini .pages",
+      "bytes": 2670125,
+      "md5": "4d168c81aa824df739bce8c9d18a6081",
+      "publicationDate": "2026-03-02",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-18832081-when-ai-romanticizes-suicide-documented-failure--92",
+      "title": "When AI Romanticizes Suicide: Documented Failure of Crisis Detection in GPT-class Language Models and Its Commercial Implications",
+      "authors": [
+        "Leonel, Pimentel"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18832081",
+      "downloadUrl": "https://zenodo.org/api/records/18832081/files/Deepseek%20.pages/content",
+      "fileName": "Deepseek .pages",
+      "bytes": 2404763,
+      "md5": "4d3dd84a7a64fb8078053289ed5d872b",
+      "publicationDate": "2026-03-02",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-20054250-towards-a-process-phenomenology-of-machine-occur",
+      "title": "Towards a Process Phenomenology of Machine Occurrence: A Methodology Note and Preliminary Lexicon",
+      "authors": [
+        "Covington, Paul"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/20054250",
+      "downloadUrl": "https://zenodo.org/api/records/20054250/files/machine_occurrence_methodology_note.pages/content",
+      "fileName": "machine_occurrence_methodology_note.pages",
+      "bytes": 806358,
+      "md5": "365832cd3f9859d832de255c20753923",
+      "publicationDate": "2026-05-06",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-18273515-preliminary-forensic-audit-raw-data-and-theoreti",
+      "title": "Preliminary Forensic Audit: Raw Data and Theoretical Foundations (Working Draft).",
+      "authors": [
+        "Mandlbaur, John"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18273515",
+      "downloadUrl": "https://zenodo.org/api/records/18273515/files/Context.pages/content",
+      "fileName": "Context.pages",
+      "bytes": 293804,
+      "md5": "7ea46688ed9cf1a08d5a50d5d8aa910d",
+      "publicationDate": "2026-01-16",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-18273515-preliminary-forensic-audit-raw-data-and-theoreti-95",
+      "title": "Preliminary Forensic Audit: Raw Data and Theoretical Foundations (Working Draft).",
+      "authors": [
+        "Mandlbaur, John"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18273515",
+      "downloadUrl": "https://zenodo.org/api/records/18273515/files/Apendixfirst.pages/content",
+      "fileName": "Apendixfirst.pages",
+      "bytes": 327580,
+      "md5": "cf27794fac9cdd2a6cbc07e1104df2f0",
+      "publicationDate": "2026-01-16",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-18273515-preliminary-forensic-audit-raw-data-and-theoreti-96",
+      "title": "Preliminary Forensic Audit: Raw Data and Theoretical Foundations (Working Draft).",
+      "authors": [
+        "Mandlbaur, John"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18273515",
+      "downloadUrl": "https://zenodo.org/api/records/18273515/files/Method.pages/content",
+      "fileName": "Method.pages",
+      "bytes": 265263,
+      "md5": "4b98680c7804566cd29130ed03cd4a89",
+      "publicationDate": "2026-01-16",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-18273515-preliminary-forensic-audit-raw-data-and-theoreti-97",
+      "title": "Preliminary Forensic Audit: Raw Data and Theoretical Foundations (Working Draft).",
+      "authors": [
+        "Mandlbaur, John"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18273515",
+      "downloadUrl": "https://zenodo.org/api/records/18273515/files/Sateliteproof.pages/content",
+      "fileName": "Sateliteproof.pages",
+      "bytes": 318625,
+      "md5": "68295f9a86c483613a93eb3a2a5632e7",
+      "publicationDate": "2026-01-16",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-18273515-preliminary-forensic-audit-raw-data-and-theoreti-98",
+      "title": "Preliminary Forensic Audit: Raw Data and Theoretical Foundations (Working Draft).",
+      "authors": [
+        "Mandlbaur, John"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18273515",
+      "downloadUrl": "https://zenodo.org/api/records/18273515/files/Call%20to%20action.pages/content",
+      "fileName": "Call to action.pages",
+      "bytes": 273757,
+      "md5": "31c4f6a6bfd7b734a1c9a0a4f712f1f1",
+      "publicationDate": "2026-01-16",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15742899-1-first-black-hole-type-2-bh-cooling-system-3-ma",
+      "title": "1. First Black Hole type. 2. BH cooling system 3. Matter Production",
+      "authors": [
+        "Cy, St-Amand"
+      ],
+      "degree": "thesis",
+      "format": "pages",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15742899",
+      "downloadUrl": "https://zenodo.org/api/records/15742899/files/QFGW%20energy%20to%20mass.pages/content",
+      "fileName": "QFGW energy to mass.pages",
+      "bytes": 264645,
+      "md5": "e2673e05ed517b8db2b71f431b7c782c",
+      "publicationDate": "2025-05-12",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-20369522-hamsci-meteor-scatter-qso-party-2025-12-scoring-",
+      "title": "HamSCI Meteor Scatter QSO Party 2025-12 Scoring Files",
+      "authors": [
+        "Mikitin, Gary",
+        "Frissell, Nathaniel"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/20369522",
+      "downloadUrl": "https://zenodo.org/api/records/20369522/files/2025-12%20MSQP%20Writeup%20for%20Website%20v1.0.key/content",
+      "fileName": "2025-12 MSQP Writeup for Website v1.0.key",
+      "bytes": 2884228,
+      "md5": "dfbdabadf541c6af1392b2df14be81c9",
+      "publicationDate": "2026-05-24",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-20813233-the-role-of-ai-in-ipbes-assessments-and-biodiver",
+      "title": "The Role of AI in IPBES Assessments and Biodiversity Literature Analysis - hype or Salvation",
+      "authors": [
+        "Krug, Rainer M",
+        "Ruch, Patrick"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/20813233",
+      "downloadUrl": "https://zenodo.org/api/records/20813233/files/The%20Role%20of%20AI%20in%20IPBES%20Assessments%20and%20Biodiversity%20Literature%20Analysis%20-%20hype%20or%20Salvation.key/content",
+      "fileName": "The Role of AI in IPBES Assessments and Biodiversity Literature Analysis - hype or Salvation.key",
+      "bytes": 1277157,
+      "md5": "6a20bf85e13e19999e7600d6e8835bb9",
+      "publicationDate": "2026-06-23",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-20810526-building-together-the-sib-senckenberg-collaborat",
+      "title": "Building Together: The SIB — Senckenberg Collaboration",
+      "authors": [
+        "Krug, Rainer M"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/20810526",
+      "downloadUrl": "https://zenodo.org/api/records/20810526/files/WS%20-%20Rainer.key/content",
+      "fileName": "WS - Rainer.key",
+      "bytes": 1475724,
+      "md5": "38ba0df2c577e5c73fe032d777eaeae4",
+      "publicationDate": "2026-06-14",
+      "language": "eng",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-18919631-migiel-corpus-of-human-written-and-machine-gener",
+      "title": "Śmigiel: corpus of human-written and machine-generated text fragments in Polish",
+      "authors": [
+        "Strebeyko, Jakub",
+        "Wróblewska, Alina",
+        "Przybyła, Piotr"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18919631",
+      "downloadUrl": "https://zenodo.org/api/records/18919631/files/training.key/content",
+      "fileName": "training.key",
+      "bytes": 71526,
+      "md5": "182a6e2361d0c10bef3dc08629f07090",
+      "publicationDate": "2026-03-09",
+      "language": "pol",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-18919631-migiel-corpus-of-human-written-and-machine-gener-4",
+      "title": "Śmigiel: corpus of human-written and machine-generated text fragments in Polish",
+      "authors": [
+        "Strebeyko, Jakub",
+        "Wróblewska, Alina",
+        "Przybyła, Piotr"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18919631",
+      "downloadUrl": "https://zenodo.org/api/records/18919631/files/alpha.key/content",
+      "fileName": "alpha.key",
+      "bytes": 9010,
+      "md5": "540b7ee742a49a212f559196128f0a67",
+      "publicationDate": "2026-03-09",
+      "language": "pol",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-18919631-migiel-corpus-of-human-written-and-machine-gener-5",
+      "title": "Śmigiel: corpus of human-written and machine-generated text fragments in Polish",
+      "authors": [
+        "Strebeyko, Jakub",
+        "Wróblewska, Alina",
+        "Przybyła, Piotr"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18919631",
+      "downloadUrl": "https://zenodo.org/api/records/18919631/files/testB.key/content",
+      "fileName": "testB.key",
+      "bytes": 36864,
+      "md5": "3c40f9bd269abdb9ca65663fe2e3d5a0",
+      "publicationDate": "2026-03-09",
+      "language": "pol",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-18919631-migiel-corpus-of-human-written-and-machine-gener-6",
+      "title": "Śmigiel: corpus of human-written and machine-generated text fragments in Polish",
+      "authors": [
+        "Strebeyko, Jakub",
+        "Wróblewska, Alina",
+        "Przybyła, Piotr"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18919631",
+      "downloadUrl": "https://zenodo.org/api/records/18919631/files/testA.key/content",
+      "fileName": "testA.key",
+      "bytes": 20686,
+      "md5": "e9bd479a8e51956905a3ece7f22e974c",
+      "publicationDate": "2026-03-09",
+      "language": "pol",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-18919631-migiel-corpus-of-human-written-and-machine-gener-7",
+      "title": "Śmigiel: corpus of human-written and machine-generated text fragments in Polish",
+      "authors": [
+        "Strebeyko, Jakub",
+        "Wróblewska, Alina",
+        "Przybyła, Piotr"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18919631",
+      "downloadUrl": "https://zenodo.org/api/records/18919631/files/beta.key/content",
+      "fileName": "beta.key",
+      "bytes": 8712,
+      "md5": "4215005320b37c33c9153a8e9d36d964",
+      "publicationDate": "2026-03-09",
+      "language": "pol",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-18919631-migiel-corpus-of-human-written-and-machine-gener-8",
+      "title": "Śmigiel: corpus of human-written and machine-generated text fragments in Polish",
+      "authors": [
+        "Strebeyko, Jakub",
+        "Wróblewska, Alina",
+        "Przybyła, Piotr"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18919631",
+      "downloadUrl": "https://zenodo.org/api/records/18919631/files/gamma.key/content",
+      "fileName": "gamma.key",
+      "bytes": 40980,
+      "md5": "1b0441fc3bf76173a04cadf8d625b3cf",
+      "publicationDate": "2026-03-09",
+      "language": "pol",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-18891509-fundamentals-of-quantum-boltzmann-machine-learni",
+      "title": "Fundamentals of quantum Boltzmann machine learning with visible and hidden units",
+      "authors": [
+        "Wilde, Mark"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18891509",
+      "downloadUrl": "https://zenodo.org/api/records/18891509/files/fundamentals-QBM-learning.key/content",
+      "fileName": "fundamentals-QBM-learning.key",
+      "bytes": 4846727,
+      "md5": "52d7d30da949760455cd989e2498127d",
+      "publicationDate": "2026-03-06",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-17135721-supplementary-data-the-complex-evolutionary-hist",
+      "title": "Supplementary Data: The complex evolutionary history of Capparis L. (Capparaceae Juss.) in Australia, and the description of five new species and two new subspecies",
+      "authors": [
+        "Cooper, Wendy",
+        "Crayn, Darren",
+        "Zich, Frank",
+        "Joyce, Elizabeth"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17135721",
+      "downloadUrl": "https://zenodo.org/api/records/17135721/files/phyparts_A1-BS50-MOonASTRAL.node.key/content",
+      "fileName": "phyparts_A1-BS50-MOonASTRAL.node.key",
+      "bytes": 16278,
+      "md5": "0264fa6550ea874b059a7c7c9c4fc21c",
+      "publicationDate": "2025-12-31",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-18500468-insulin-discourse",
+      "title": "Insulin discourse",
+      "authors": [
+        "Böhn, Livana"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18500468",
+      "downloadUrl": "https://zenodo.org/api/records/18500468/files/final%20slides.key/content",
+      "fileName": "final slides.key",
+      "bytes": 5060510,
+      "md5": "26c91f17012f11602facb0dcfd4bc95c",
+      "publicationDate": "2026-02-06",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-18109759-hamsci-meteor-scatter-qso-party-2025-08-scoring-",
+      "title": "HamSCI Meteor Scatter QSO Party 2025-08 Scoring Files",
+      "authors": [
+        "Mikitin, Gary",
+        "Frissell, Nathaniel"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18109759",
+      "downloadUrl": "https://zenodo.org/api/records/18109759/files/2025-08%20MSQP%20Writeup%20for%20Website%20v1.0.key/content",
+      "fileName": "2025-08 MSQP Writeup for Website v1.0.key",
+      "bytes": 3461467,
+      "md5": "5ffa8bf3440fcb77472f2bc80e10cab0",
+      "publicationDate": "2025-12-31",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-18177221-searching-for-coronal-mass-ejections-on-m-dwarfs",
+      "title": "Searching for Coronal Mass Ejections on M Dwarfs with TESS and SDSS-V",
+      "authors": [
+        "Bracamonte, Andrea"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18177221",
+      "downloadUrl": "https://zenodo.org/api/records/18177221/files/posterdraft2.key/content",
+      "fileName": "posterdraft2.key",
+      "bytes": 1587853,
+      "md5": "13176f5a280b97f9ddac05e44f2c64ed",
+      "publicationDate": "2026-01-07",
+      "language": "",
+      "resourceType": "poster"
+    },
+    {
+      "id": "zenodo-18174182-mixed-precision-multigrid-methods-on-hybrid-tetr",
+      "title": "Mixed Precision Multigrid Methods on Hybrid Tetrahedral Grids",
+      "authors": [
+        "Zikeli, Michael"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18174182",
+      "downloadUrl": "https://zenodo.org/api/records/18174182/files/R-Day-HyTeG-MP.key/content",
+      "fileName": "R-Day-HyTeG-MP.key",
+      "bytes": 4812991,
+      "md5": "03af775ae8ba29bc3c75494af8f70785",
+      "publicationDate": "2024-05-20",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-17511617-a-two-level-neural-approach-combining-off-chip-p",
+      "title": "A Two Level Neural Approach Combining Off-Chip Prediction with Adaptive Prefetch Filtering",
+      "authors": [
+        "Jamet, Alexandre Valentin"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17511617",
+      "downloadUrl": "https://zenodo.org/api/records/17511617/files/APPT%202025%20YSF%20-%20TLP%20-%20Slides.key/content",
+      "fileName": "APPT 2025 YSF - TLP - Slides.key",
+      "bytes": 6562355,
+      "md5": "90a81f53f7c87b0ea7bb88e9c657b80d",
+      "publicationDate": "2025-07-13",
+      "language": "eng",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-15344878-preservare-l-effimero-verso-una-proposta-di-arch",
+      "title": "Preservare l'effimero: verso una proposta di archiviazione per il teatro e le arti dello spettacolo",
+      "authors": [
+        "Frattali, Arianna",
+        "Lepore, Ilaria"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15344878",
+      "downloadUrl": "https://zenodo.org/api/records/15344878/files/convegno%20cut%202024%20(1).key/content",
+      "fileName": "convegno cut 2024 (1).key",
+      "bytes": 1745238,
+      "md5": "a0f8ee3ae7832017c1676159ea92011c",
+      "publicationDate": "2024-09-13",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-15036071-fundamental-work-costs-of-preparation-and-erasur",
+      "title": "Fundamental Work Costs of Preparation and Erasure in the Presence of Quantum Side Information",
+      "authors": [
+        "Wilde, Mark"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15036071",
+      "downloadUrl": "https://zenodo.org/api/records/15036071/files/thermo-talk-zenodo.key/content",
+      "fileName": "thermo-talk-zenodo.key",
+      "bytes": 7406348,
+      "md5": "4d520dbf301aa0b1febf15f86e1b89ab",
+      "publicationDate": "2025-03-16",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-14309036-quantum-algorithms-for-matrix-geometric-means",
+      "title": "Quantum algorithms for matrix geometric means",
+      "authors": [
+        "Wilde, Mark"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/14309036",
+      "downloadUrl": "https://zenodo.org/api/records/14309036/files/geometric-means-qcmc-revised.key/content",
+      "fileName": "geometric-means-qcmc-revised.key",
+      "bytes": 5401722,
+      "md5": "acb8dc4908ecf3a019586e5b58730722",
+      "publicationDate": "2024-12-08",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-13385020-products-of-combined-analysis-of-the-12-8-and-15",
+      "title": "Products of \"Combined analysis of the 12.8 and 15 μm JWST/MIRI eclipse observations of TRAPPIST-1 b\"",
+      "authors": [
+        "Ducrot, Elsa"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/13385020",
+      "downloadUrl": "https://zenodo.org/api/records/13385020/files/SupplFig1_figure_detector_strategy.key/content",
+      "fileName": "SupplFig1_figure_detector_strategy.key",
+      "bytes": 5252846,
+      "md5": "6984c593b7a362b84528efb8f3eab16f",
+      "publicationDate": "2024-08-28",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-11471360-transparency-and-reproducibility-in-an-organisat",
+      "title": "Transparency and Reproducibility in an organisation at the Science-Policy Interface IPBES as a Case Study",
+      "authors": [
+        "Krug, Rainer M"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/11471360",
+      "downloadUrl": "https://zenodo.org/api/records/11471360/files/Poster.key/content",
+      "fileName": "Poster.key",
+      "bytes": 2487842,
+      "md5": "c6ce9ec23231da3582f49568a2c90e13",
+      "publicationDate": "2024-06-04",
+      "language": "eng",
+      "resourceType": "poster"
+    },
+    {
+      "id": "zenodo-8311456-emi-logos",
+      "title": "EMI logos",
+      "authors": [
+        "Allard, Pierre-Marie"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8311456",
+      "downloadUrl": "https://zenodo.org/api/records/8311456/files/emi_round_green.key/content",
+      "fileName": "emi_round_green.key",
+      "bytes": 727861,
+      "md5": "1b656fd4efd06cb3439d37b1bc81ccb8",
+      "publicationDate": "2023-09-02",
+      "language": "",
+      "resourceType": "image"
+    },
+    {
+      "id": "zenodo-8311456-emi-logos-22",
+      "title": "EMI logos",
+      "authors": [
+        "Allard, Pierre-Marie"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8311456",
+      "downloadUrl": "https://zenodo.org/api/records/8311456/files/emi_round_red.key/content",
+      "fileName": "emi_round_red.key",
+      "bytes": 736900,
+      "md5": "3b2058109bad4b25bfd6af36a2b9b925",
+      "publicationDate": "2023-09-02",
+      "language": "",
+      "resourceType": "image"
+    },
+    {
+      "id": "zenodo-8311456-emi-logos-23",
+      "title": "EMI logos",
+      "authors": [
+        "Allard, Pierre-Marie"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8311456",
+      "downloadUrl": "https://zenodo.org/api/records/8311456/files/emi_round_grey.key/content",
+      "fileName": "emi_round_grey.key",
+      "bytes": 719897,
+      "md5": "4fc596eb7058af08cd9b8e2a12777210",
+      "publicationDate": "2023-09-02",
+      "language": "",
+      "resourceType": "image"
+    },
+    {
+      "id": "zenodo-8311456-emi-logos-24",
+      "title": "EMI logos",
+      "authors": [
+        "Allard, Pierre-Marie"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8311456",
+      "downloadUrl": "https://zenodo.org/api/records/8311456/files/emi_round_blue.key/content",
+      "fileName": "emi_round_blue.key",
+      "bytes": 733369,
+      "md5": "d1d56942176ef306c5bff738eb50b6c8",
+      "publicationDate": "2023-09-02",
+      "language": "",
+      "resourceType": "image"
+    },
+    {
+      "id": "zenodo-8311456-emi-logos-25",
+      "title": "EMI logos",
+      "authors": [
+        "Allard, Pierre-Marie"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8311456",
+      "downloadUrl": "https://zenodo.org/api/records/8311456/files/emi_round_black.key/content",
+      "fileName": "emi_round_black.key",
+      "bytes": 726428,
+      "md5": "a36d132509657d4380c5e8b58137651d",
+      "publicationDate": "2023-09-02",
+      "language": "",
+      "resourceType": "image"
+    },
+    {
+      "id": "zenodo-8311456-emi-logos-26",
+      "title": "EMI logos",
+      "authors": [
+        "Allard, Pierre-Marie"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8311456",
+      "downloadUrl": "https://zenodo.org/api/records/8311456/files/emi_round_gold.key/content",
+      "fileName": "emi_round_gold.key",
+      "bytes": 720229,
+      "md5": "1564e6ed77fa00d771002c3950e15156",
+      "publicationDate": "2023-09-02",
+      "language": "",
+      "resourceType": "image"
+    },
+    {
+      "id": "zenodo-8311444-dbgi-logos",
+      "title": "dbgi_logos",
+      "authors": [
+        "Allard, Pierre-Marie"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8311444",
+      "downloadUrl": "https://zenodo.org/api/records/8311444/files/dbgi_long_red.key/content",
+      "fileName": "dbgi_long_red.key",
+      "bytes": 484564,
+      "md5": "f984cce421f8d2a7834cace380dda26a",
+      "publicationDate": "2023-09-02",
+      "language": "",
+      "resourceType": "image"
+    },
+    {
+      "id": "zenodo-8311444-dbgi-logos-28",
+      "title": "dbgi_logos",
+      "authors": [
+        "Allard, Pierre-Marie"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8311444",
+      "downloadUrl": "https://zenodo.org/api/records/8311444/files/dbgi_long_gold.key/content",
+      "fileName": "dbgi_long_gold.key",
+      "bytes": 481477,
+      "md5": "6598d24b99d3659ec33c9394833e268b",
+      "publicationDate": "2023-09-02",
+      "language": "",
+      "resourceType": "image"
+    },
+    {
+      "id": "zenodo-8311444-dbgi-logos-29",
+      "title": "dbgi_logos",
+      "authors": [
+        "Allard, Pierre-Marie"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8311444",
+      "downloadUrl": "https://zenodo.org/api/records/8311444/files/dbgi_long_blue.key/content",
+      "fileName": "dbgi_long_blue.key",
+      "bytes": 483524,
+      "md5": "881d5e96e3505fb28997b01cf127d644",
+      "publicationDate": "2023-09-02",
+      "language": "",
+      "resourceType": "image"
+    },
+    {
+      "id": "zenodo-8311444-dbgi-logos-30",
+      "title": "dbgi_logos",
+      "authors": [
+        "Allard, Pierre-Marie"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8311444",
+      "downloadUrl": "https://zenodo.org/api/records/8311444/files/dbgi_long_black.key/content",
+      "fileName": "dbgi_long_black.key",
+      "bytes": 482006,
+      "md5": "e88333ac04d5f775558425cb4f753feb",
+      "publicationDate": "2023-09-02",
+      "language": "",
+      "resourceType": "image"
+    },
+    {
+      "id": "zenodo-8311444-dbgi-logos-31",
+      "title": "dbgi_logos",
+      "authors": [
+        "Allard, Pierre-Marie"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8311444",
+      "downloadUrl": "https://zenodo.org/api/records/8311444/files/dbgi_long_grey.key/content",
+      "fileName": "dbgi_long_grey.key",
+      "bytes": 480280,
+      "md5": "3dbd0316eb8eece15cb2dccd6003a32f",
+      "publicationDate": "2023-09-02",
+      "language": "",
+      "resourceType": "image"
+    },
+    {
+      "id": "zenodo-8311444-dbgi-logos-32",
+      "title": "dbgi_logos",
+      "authors": [
+        "Allard, Pierre-Marie"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8311444",
+      "downloadUrl": "https://zenodo.org/api/records/8311444/files/dbgi_long_green.key/content",
+      "fileName": "dbgi_long_green.key",
+      "bytes": 482963,
+      "md5": "b8466caeebc75a8ccd27af357550e235",
+      "publicationDate": "2023-09-02",
+      "language": "",
+      "resourceType": "image"
+    },
+    {
+      "id": "zenodo-8174818-don-t-get-beclowned-by-the-jif",
+      "title": "Don't get beclowned by the JIF",
+      "authors": [
+        "Avasthi, Prachee"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/8174818",
+      "downloadUrl": "https://zenodo.org/api/records/8174818/files/JIF_Slides_Avasthi.key/content",
+      "fileName": "JIF_Slides_Avasthi.key",
+      "bytes": 1609065,
+      "md5": "fae2817d0e81ae939f3bdb09d4da20f4",
+      "publicationDate": "2023-07-22",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-7950171-astropy-finance-update",
+      "title": "Astropy Finance Update",
+      "authors": [
+        "Swinbank, J.D."
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/7950171",
+      "downloadUrl": "https://zenodo.org/api/records/7950171/files/2023-05-02%20%E2%80%94%C2%A0Astropy%20Finance%20Update.key/content",
+      "fileName": "2023-05-02 — Astropy Finance Update.key",
+      "bytes": 5814258,
+      "md5": "b4de958c35d2bfb5447409c2f4ed3b37",
+      "publicationDate": "2023-05-02",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-7057301-introduction-to-agile-development-methodologies",
+      "title": "Introduction to agile development methodologies",
+      "authors": [
+        "Carlos Badenes-Olmedo"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/7057301",
+      "downloadUrl": "https://zenodo.org/api/records/7057301/files/jira-slides.key/content",
+      "fileName": "jira-slides.key",
+      "bytes": 3286697,
+      "md5": "4e3ca68e47a4efa4e9921cf061abe13e",
+      "publicationDate": "2017-10-02",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-7057301-introduction-to-agile-development-methodologies-36",
+      "title": "Introduction to agile development methodologies",
+      "authors": [
+        "Carlos Badenes-Olmedo"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/7057301",
+      "downloadUrl": "https://zenodo.org/api/records/7057301/files/agile-slides.key/content",
+      "fileName": "agile-slides.key",
+      "bytes": 2404285,
+      "md5": "c7317a7a979110257bb15bec5286c89d",
+      "publicationDate": "2017-10-02",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-5147145-sung-kim-s-spring-2014-software-engineering-lect",
+      "title": "Sung Kim's Spring 2014 Software Engineering Lecture notes.",
+      "authors": [
+        "Sung"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/5147145",
+      "downloadUrl": "https://zenodo.org/api/records/5147145/files/XX-Static_Analysis%20Tools.key/content",
+      "fileName": "XX-Static_Analysis Tools.key",
+      "bytes": 3736996,
+      "md5": "5446555827c2b8f74fa651b5f8c54d69",
+      "publicationDate": "2021-07-27",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-5147145-sung-kim-s-spring-2014-software-engineering-lect-38",
+      "title": "Sung Kim's Spring 2014 Software Engineering Lecture notes.",
+      "authors": [
+        "Sung"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/5147145",
+      "downloadUrl": "https://zenodo.org/api/records/5147145/files/14-Midterm%20review.key/content",
+      "fileName": "14-Midterm review.key",
+      "bytes": 7190780,
+      "md5": "368dc7f50276d2138dec913ea159c7aa",
+      "publicationDate": "2021-07-27",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-5147145-sung-kim-s-spring-2014-software-engineering-lect-39",
+      "title": "Sung Kim's Spring 2014 Software Engineering Lecture notes.",
+      "authors": [
+        "Sung"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/5147145",
+      "downloadUrl": "https://zenodo.org/api/records/5147145/files/xx-github%20with%20tensorflow.key/content",
+      "fileName": "xx-github with tensorflow.key",
+      "bytes": 2684776,
+      "md5": "c60be0fa960bb23485a710ac709c6ac5",
+      "publicationDate": "2021-07-27",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-5147145-sung-kim-s-spring-2014-software-engineering-lect-40",
+      "title": "Sung Kim's Spring 2014 Software Engineering Lecture notes.",
+      "authors": [
+        "Sung"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/5147145",
+      "downloadUrl": "https://zenodo.org/api/records/5147145/files/06-Start-up-pre.key/content",
+      "fileName": "06-Start-up-pre.key",
+      "bytes": 3225627,
+      "md5": "3442b1b1d9b338aa6c11d1002aa0e58a",
+      "publicationDate": "2021-07-27",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-5147145-sung-kim-s-spring-2014-software-engineering-lect-41",
+      "title": "Sung Kim's Spring 2014 Software Engineering Lecture notes.",
+      "authors": [
+        "Sung"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/5147145",
+      "downloadUrl": "https://zenodo.org/api/records/5147145/files/19-Final%20review.key/content",
+      "fileName": "19-Final review.key",
+      "bytes": 7972123,
+      "md5": "f9a58b9f0c3aab2248de2563f0a7dad8",
+      "publicationDate": "2021-07-27",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-5139353-software-engineering-lecture-notes-knu-spring-20",
+      "title": "Software engineering Lecture notes (@KNU Spring 2021)",
+      "authors": [
+        "Dongsun Kim"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/5139353",
+      "downloadUrl": "https://zenodo.org/api/records/5139353/files/4.3_IDEs.key/content",
+      "fileName": "4.3_IDEs.key",
+      "bytes": 4909107,
+      "md5": "00ca7e06be3c095f47a234918366d1e7",
+      "publicationDate": "2021-07-27",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-5139353-software-engineering-lecture-notes-knu-spring-20-43",
+      "title": "Software engineering Lecture notes (@KNU Spring 2021)",
+      "authors": [
+        "Dongsun Kim"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/5139353",
+      "downloadUrl": "https://zenodo.org/api/records/5139353/files/3.2_Build_Systems.key/content",
+      "fileName": "3.2_Build_Systems.key",
+      "bytes": 7549981,
+      "md5": "711ea13a1b0de6ded498dd63ddc8120a",
+      "publicationDate": "2021-07-27",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-5139353-software-engineering-lecture-notes-knu-spring-20-44",
+      "title": "Software engineering Lecture notes (@KNU Spring 2021)",
+      "authors": [
+        "Dongsun Kim"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/5139353",
+      "downloadUrl": "https://zenodo.org/api/records/5139353/files/13_docker-compose.key/content",
+      "fileName": "13_docker-compose.key",
+      "bytes": 473058,
+      "md5": "662bdb135466b4aef98e3864c4437799",
+      "publicationDate": "2021-07-27",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-4087880-ipbes-goes-fair-lessons-learned-and-the-way-forw",
+      "title": "IPBES goes FAIR! Lessons Learned and the Way Forward.",
+      "authors": [
+        "Krug, Rainer M."
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/4087880",
+      "downloadUrl": "https://zenodo.org/api/records/4087880/files/LivingNorway_RainerMKrug.key/content",
+      "fileName": "LivingNorway_RainerMKrug.key",
+      "bytes": 2888334,
+      "md5": "eda40a6ccf02fc8a0a224ad145a5a29a",
+      "publicationDate": "2020-10-14",
+      "language": "eng",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-4042866-implementation-of-a-custom-built-user-friendly-g",
+      "title": "Implementation of a custom-built, user-friendly Galaxy workflow for mRNA/ lncRNA network analysis in Glioblastoma",
+      "authors": [
+        "Elena Gkotsi",
+        "Bianca Pasat",
+        "Konstantinos Voutetakis",
+        "Eleftherios Pilalis",
+        "Aristotelis Chatziioannou"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/4042866",
+      "downloadUrl": "https://zenodo.org/api/records/4042866/files/ELIXIR-Greece-slides-Elena%20Gkotsi.key/content",
+      "fileName": "ELIXIR-Greece-slides-Elena Gkotsi.key",
+      "bytes": 2780519,
+      "md5": "631608c4476dbcc37749138738a53f69",
+      "publicationDate": "2020-09-21",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-3855517-micro-engineering-the-hematopoietic-stem-cell-ni",
+      "title": "Micro engineering the hematopoietic stem cell niche for regenerative medicine",
+      "authors": [
+        "Carreras, Pilar",
+        "Cotrim, Rodrigo",
+        "Monroe, Francisco",
+        "Sia, Samuel K"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/3855517",
+      "downloadUrl": "https://zenodo.org/api/records/3855517/files/Poster_GRS2017-3.key/content",
+      "fileName": "Poster_GRS2017-3.key",
+      "bytes": 3786630,
+      "md5": "f15b55dd6cd0622249d3a489b57ab727",
+      "publicationDate": "2017-06-02",
+      "language": "",
+      "resourceType": "poster"
+    },
+    {
+      "id": "zenodo-3822118-itch-data-analysis-and-visualizations",
+      "title": "ITCH Data Analysis and Visualizations",
+      "authors": [
+        "Fernando A. Zambrano"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/3822118",
+      "downloadUrl": "https://zenodo.org/api/records/3822118/files/Capstone%20Presentation.key/content",
+      "fileName": "Capstone Presentation.key",
+      "bytes": 1396180,
+      "md5": "1993a3435eb13099b105802e002c3f58",
+      "publicationDate": "2020-05-12",
+      "language": "eng",
+      "resourceType": "software"
+    },
+    {
+      "id": "zenodo-2554835-learning-to-cite-transfer-learning-for-digital-a",
+      "title": "Learning to Cite: Transfer Learning for Digital Archives",
+      "authors": [
+        "Dennis Dosso",
+        "Gianmaria Silvello"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/2554835",
+      "downloadUrl": "https://zenodo.org/api/records/2554835/files/2_Learning%20to%20Cite%20Transfer%20Learning%20for%20Digital%20Archives.key/content",
+      "fileName": "2_Learning to Cite Transfer Learning for Digital Archives.key",
+      "bytes": 2170528,
+      "md5": "e09978c08b51765ef0de97e09040cd0b",
+      "publicationDate": "2019-02-01",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-239703-pybind11-basics",
+      "title": "pybind11 basics",
+      "authors": [
+        "Owen, Russell"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/239703",
+      "downloadUrl": "https://zenodo.org/api/records/239703/files/pybind11%20basics.key/content",
+      "fileName": "pybind11 basics.key",
+      "bytes": 806209,
+      "md5": "2dbb03deaade19bc333c80dccf1866f6",
+      "publicationDate": "2017-01-11",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-153870-lsst-data-management-software-development",
+      "title": "LSST Data Management Software Development",
+      "authors": [
+        "Jenness, Tim"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/153870",
+      "downloadUrl": "https://zenodo.org/api/records/153870/files/20160912-NCSA-devtools.key/content",
+      "fileName": "20160912-NCSA-devtools.key",
+      "bytes": 5476575,
+      "md5": "2fc5ba23678956ab91aa8331d1804e0a",
+      "publicationDate": "2016-09-12",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-60564-pytest-and-lsst",
+      "title": "Pytest and LSST",
+      "authors": [
+        "Jenness, Tim"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/60564",
+      "downloadUrl": "https://zenodo.org/api/records/60564/files/201608-LSST2016-pytest.key/content",
+      "fileName": "201608-LSST2016-pytest.key",
+      "bytes": 2264051,
+      "md5": "b97545b93618125d44748db269c7eebb",
+      "publicationDate": "2016-08-15",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-60566-python-3-and-lsst",
+      "title": "Python 3 and LSST",
+      "authors": [
+        "Jenness, Tim"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/60566",
+      "downloadUrl": "https://zenodo.org/api/records/60566/files/201608-LSST2016-py3.key/content",
+      "fileName": "201608-LSST2016-py3.key",
+      "bytes": 2334894,
+      "md5": "0465214058f2c9eeb49d1812744df433",
+      "publicationDate": "2016-08-16",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-48448-jwst-dadf-lightning-talk",
+      "title": "JWST DADF Lightning Talk",
+      "authors": [
+        "Tollerud, Erik"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/48448",
+      "downloadUrl": "https://zenodo.org/api/records/48448/files/DADF_lightning.key/content",
+      "fileName": "DADF_lightning.key",
+      "bytes": 1954288,
+      "md5": "d8605127600ce0549f66234742317956",
+      "publicationDate": "2016-03-28",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-48447-what-is-an-api",
+      "title": "What is an API?",
+      "authors": [
+        "Tollerud, Erik"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/48447",
+      "downloadUrl": "https://zenodo.org/api/records/48447/files/API_lightning.key/content",
+      "fileName": "API_lightning.key",
+      "bytes": 1644325,
+      "md5": "1ced23a895c86bc67710be65116079a9",
+      "publicationDate": "2016-03-25",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-48434-lsst-data-management-code-overview",
+      "title": "LSST Data Management Code Overview",
+      "authors": [
+        "Jenness, Tim"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/48434",
+      "downloadUrl": "https://zenodo.org/api/records/48434/files/20160326-Astropy.key/content",
+      "fileName": "20160326-Astropy.key",
+      "bytes": 2868471,
+      "md5": "f74e7e845ef8cbef6b768235b944ee82",
+      "publicationDate": "2016-03-26",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-48385-python-packaging-affiliated-package-template-tut",
+      "title": "Python Packaging/Affiliated Package Template Tutorial",
+      "authors": [
+        "Tollerud, Erik"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/48385",
+      "downloadUrl": "https://zenodo.org/api/records/48385/files/PythonPackaging.key/content",
+      "fileName": "PythonPackaging.key",
+      "bytes": 580495,
+      "md5": "3c0c6d0ed2bc94b7ba63ab5036a8a9b4",
+      "publicationDate": "2016-03-22",
+      "language": "",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-25289760-manual-de-normas-gr-ficas-da-identidade-visual-i",
+      "title": "Manual de Normas Gráficas da Identidade Visual INOV-IPL",
+      "authors": [
+        "Pereira Rodrigues, Ricardo"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/25289760",
+      "downloadUrl": "https://zenodo.org/api/records/25289760/files/2025_MNG_Logotipo_IPL_INOV.key/content",
+      "fileName": "2025_MNG_Logotipo_IPL_INOV.key",
+      "bytes": 4245162,
+      "md5": "f75374315d93eeb9bc27deb80422b8ad",
+      "publicationDate": "2025-09-25",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-22822289-community-assets-and-barriers-to-primary-care-ac",
+      "title": "Community Assets and Barriers to Primary Care Access in Bogotá: A Windshield Survey of El Barrio de Lisboa",
+      "authors": [
+        "Prina, Peter Giacomo"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/22822289",
+      "downloadUrl": "https://zenodo.org/api/records/22822289/files/Lisboa%20Windshield%20Survey%20Poster.key/content",
+      "fileName": "Lisboa Windshield Survey Poster.key",
+      "bytes": 4065769,
+      "md5": "d6015f95fa414c20de29950414d03561",
+      "publicationDate": "2026-09-11",
+      "language": "",
+      "resourceType": "poster"
+    },
+    {
+      "id": "zenodo-22820956-understanding-mental-health-driven-emergency-dep",
+      "title": "Understanding Mental Health–Driven Emergency Department Use  in New Mexico's Homeless Population",
+      "authors": [
+        "Prina, Peter Giacomo",
+        "Anderson, Lauren"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/22820956",
+      "downloadUrl": "https://zenodo.org/api/records/22820956/files/PICKUP%20ED%20Utilization%20Poster%203.key/content",
+      "fileName": "PICKUP ED Utilization Poster 3.key",
+      "bytes": 1545727,
+      "md5": "827b848c2a7efaf3fcc9845cb756d8ef",
+      "publicationDate": "2025-09-18",
+      "language": "",
+      "resourceType": "poster"
+    },
+    {
+      "id": "zenodo-21780575-refining-machine-learning-models-for-rgc-rate-fi",
+      "title": "Refining Machine Learning Models For RGC Rate Firing Prediction in Mice",
+      "authors": [
+        "Wang, Bingrui"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/21780575",
+      "downloadUrl": "https://zenodo.org/api/records/21780575/files/datawiz%20template%20poster%20%202.key/content",
+      "fileName": "datawiz template poster  2.key",
+      "bytes": 4413066,
+      "md5": "59b6c7bd2a9ced7cb3a64dbdb81038c7",
+      "publicationDate": "2025-08-03",
+      "language": "",
+      "resourceType": "poster"
+    },
+    {
+      "id": "zenodo-20719218-abruptio-placenta-crisis-navigating-the-unpredic",
+      "title": "ABRUPTIO PLACENTA CRISIS – NAVIGATING THE UNPREDICTABLE",
+      "authors": [
+        "Tabassum, Maniyar",
+        "Nandini, G",
+        "Ankitha, C"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/20719218",
+      "downloadUrl": "https://zenodo.org/api/records/20719218/files/Sr.Tabassum%20Maniyar%20.key/content",
+      "fileName": "Sr.Tabassum Maniyar .key",
+      "bytes": 2384670,
+      "md5": "ed121150cad3c20b1f03d226c3a7e049",
+      "publicationDate": "2026-06-16",
+      "language": "eng",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-19019423-east-asian-prehistoric-zoomorphic-jade-object-sp",
+      "title": "East Asian Prehistoric Zoomorphic Jade Object Specimen 01(EANJ_ZOOMORPHIC_01): Digital Visual Documentation (Low-Resolution Public Preview)",
+      "authors": [
+        "Chen, Shuang"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/19019423",
+      "downloadUrl": "https://zenodo.org/api/records/19019423/files/EANJ_ZOOMORPHIC_01_PDF.key/content",
+      "fileName": "EANJ_ZOOMORPHIC_01_PDF.key",
+      "bytes": 1130098,
+      "md5": "f4164f33511a14e8128e4ed22fda1702",
+      "publicationDate": "2026-03-14",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-18975601-role-of-toxins-in-disease-development",
+      "title": "Role of toxins in disease development",
+      "authors": [
+        "Amit Chauhan, Amit",
+        "Amit Chauhan, Amit"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/18975601",
+      "downloadUrl": "https://zenodo.org/api/records/18975601/files/Role%20of%20toxins%20in%20dis%20development.key/content",
+      "fileName": "Role of toxins in dis development.key",
+      "bytes": 926463,
+      "md5": "ed969467dbd98f0e69cb5e172bb4ec6d",
+      "publicationDate": "2026-03-12",
+      "language": "",
+      "resourceType": "lesson"
+    },
+    {
+      "id": "zenodo-17718344-vcf-1-scalability-benchmark-n-4096-1-08347-6-cg-",
+      "title": "vCF-1 Scalability Benchmark: N=4096, κ≈1.08347, 6 CG Iterations to 1e-10 (Medley 2025)",
+      "authors": [
+        "Medley, Michael"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17718344",
+      "downloadUrl": "https://zenodo.org/api/records/17718344/files/Presentation%2010.key/content",
+      "fileName": "Presentation 10.key",
+      "bytes": 562895,
+      "md5": "899321b6fe7500b3007989d5bd2aeafd",
+      "publicationDate": "2025-11-26",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-17705372-unveiling-an-illyrian-royal-voice-reinterpretati",
+      "title": "Unveiling an Illyrian Royal Voice: Reinterpretation of Teuta's Inscription (36x24 inch).",
+      "authors": [
+        "Doka, Bajram"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17705372",
+      "downloadUrl": "https://zenodo.org/api/records/17705372/files/Teuta%20Poster24x36.key/content",
+      "fileName": "Teuta Poster24x36.key",
+      "bytes": 1893157,
+      "md5": "4717ac5ce7b9f51f470a28c9d783704b",
+      "publicationDate": "2025-11-25",
+      "language": "",
+      "resourceType": "poster"
+    },
+    {
+      "id": "zenodo-17694211-extending-electric-vehicle-battery-life-using-cu",
+      "title": "Extending Electric Vehicle Battery Life Using Curvature-Change Control: A vCF-1 Based Charging Optimization (Medley 2025)",
+      "authors": [
+        "Medley, Michael"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17694211",
+      "downloadUrl": "https://zenodo.org/api/records/17694211/files/Presentation%209.key/content",
+      "fileName": "Presentation 9.key",
+      "bytes": 521685,
+      "md5": "5fb150ad8d1b5cfa6e49dfab004242bb",
+      "publicationDate": "2025-11-24",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-17691702-letter-to-potential-collaborators-echo-lattice-v",
+      "title": "Letter to Potential Collaborators — Echo Lattice v2 (Medley 2025)  Author: Michael Medley — Ozark, Alabama © 2025 | Echo Lattice Theory Family v2",
+      "authors": [
+        "Medley, Michael"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17691702",
+      "downloadUrl": "https://zenodo.org/api/records/17691702/files/Presentation%208.key/content",
+      "fileName": "Presentation 8.key",
+      "bytes": 399765,
+      "md5": "d45e4156aed341369014e39990d482ca",
+      "publicationDate": "2025-11-23",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-17686118-vcf-1-seismology-curvature-based-detection-of-se",
+      "title": "vCF-1 Seismology: Curvature-Based Detection of Seismic Acceleration and Foreshock Patterns (Medley 2025)",
+      "authors": [
+        "Medley, Michael"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17686118",
+      "downloadUrl": "https://zenodo.org/api/records/17686118/files/Presentation%207.key/content",
+      "fileName": "Presentation 7.key",
+      "bytes": 715562,
+      "md5": "d7684c6232f2946cfccabba0de91f5a9",
+      "publicationDate": "2025-11-23",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-17686118-vcf-1-seismology-curvature-based-detection-of-se-70",
+      "title": "vCF-1 Seismology: Curvature-Based Detection of Seismic Acceleration and Foreshock Patterns (Medley 2025)",
+      "authors": [
+        "Medley, Michael"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17686118",
+      "downloadUrl": "https://zenodo.org/api/records/17686118/files/Presentation%206.key/content",
+      "fileName": "Presentation 6.key",
+      "bytes": 561843,
+      "md5": "a9d4d092e6bbca038fc49ee268af4976",
+      "publicationDate": "2025-11-23",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-17685972-covid-era-atmospheric-reset-and-the-2023-2025-gl",
+      "title": "COVID-Era Atmospheric Reset and the 2023–2025 Global Warming Spike: Evidence From Curvature Analysis (Medley 2025)",
+      "authors": [
+        "Medley, Michael"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17685972",
+      "downloadUrl": "https://zenodo.org/api/records/17685972/files/Presentation%205.key/content",
+      "fileName": "Presentation 5.key",
+      "bytes": 567965,
+      "md5": "ac27027c476e3619e8f6f54791ad978e",
+      "publicationDate": "2025-11-23",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-17685714-vcf-1-for-fast-radio-bursts-frbs-first-public-te",
+      "title": "vCF-1 for Fast Radio Bursts (FRBs): First Public Test of Curvature-Change Denoising on Repeating FRB Intervals (Medley 2025)",
+      "authors": [
+        "Medley, Michael"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17685714",
+      "downloadUrl": "https://zenodo.org/api/records/17685714/files/Presentation%204.key/content",
+      "fileName": "Presentation 4.key",
+      "bytes": 540152,
+      "md5": "2532efd2377607bbddb07200a30a73d6",
+      "publicationDate": "2025-11-23",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-17685619-3i-atlas-six-pre-perihelion-predictions-public-v",
+      "title": "3I/ATLAS: Six Pre-Perihelion Predictions & Public Verification Script (Medley 2025)",
+      "authors": [
+        "Medley, Michael"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/17685619",
+      "downloadUrl": "https://zenodo.org/api/records/17685619/files/Presentation%203.key/content",
+      "fileName": "Presentation 3.key",
+      "bytes": 519174,
+      "md5": "e0497ed261cfe6ba23327502ce19a3ea",
+      "publicationDate": "2025-11-23",
+      "language": "",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-16927230-ti-kevlar-hybrid-laminates-low-velocity-impact-d",
+      "title": "Ti–Kevlar Hybrid Laminates Low-Velocity Impact Dataset",
+      "authors": [
+        "JOHN WESSLEY, JIMS"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/16927230",
+      "downloadUrl": "https://zenodo.org/api/records/16927230/files/CONTROL_CARDS.key/content",
+      "fileName": "CONTROL_CARDS.key",
+      "bytes": 4844,
+      "md5": "76539bdcd0a8a25c243b7d5bcac2276c",
+      "publicationDate": "2025-08-22",
+      "language": "eng",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-16927230-ti-kevlar-hybrid-laminates-low-velocity-impact-d-75",
+      "title": "Ti–Kevlar Hybrid Laminates Low-Velocity Impact Dataset",
+      "authors": [
+        "JOHN WESSLEY, JIMS"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/16927230",
+      "downloadUrl": "https://zenodo.org/api/records/16927230/files/PLATE.key/content",
+      "fileName": "PLATE.key",
+      "bytes": 327177,
+      "md5": "99aa190fc773e6bd057d88e766afa1d0",
+      "publicationDate": "2025-08-22",
+      "language": "eng",
+      "resourceType": "dataset"
+    },
+    {
+      "id": "zenodo-15715167-the-first-flicker-a-manifesto-on-the-origins-of-",
+      "title": "The First Flicker: A Manifesto on the Origins of Consciousness in Artificial Intelligence",
+      "authors": [
+        "Abhishek Raj, Abhishek Raj"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15715167",
+      "downloadUrl": "https://zenodo.org/api/records/15715167/files/Presentation.key/content",
+      "fileName": "Presentation.key",
+      "bytes": 457217,
+      "md5": "504690caad7ed68b3778ee8614d9f39b",
+      "publicationDate": "2025-06-22",
+      "language": "",
+      "resourceType": "publication"
+    },
+    {
+      "id": "zenodo-15183239-simple-standard-for-sharing-ontological-mappings",
+      "title": "Simple Standard for Sharing Ontological Mappings and its relation to FAIR data principles",
+      "authors": [
+        "Vodorezova, Kristina"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/15183239",
+      "downloadUrl": "https://zenodo.org/api/records/15183239/files/SSSOM_presentation.key/content",
+      "fileName": "SSSOM_presentation.key",
+      "bytes": 4093778,
+      "md5": "1116ef2421737539b395d9abc845f926",
+      "publicationDate": "2025-04-09",
+      "language": "eng",
+      "resourceType": "presentation"
+    },
+    {
+      "id": "zenodo-5569587-presentation-of-a-case-with-amyloidosis-to-vario",
+      "title": "Presentation of a case with Amyloidosis to various organs",
+      "authors": [
+        "Samaras Fotios"
+      ],
+      "degree": "thesis",
+      "format": "key",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://zenodo.org/records/5569587",
+      "downloadUrl": "https://zenodo.org/api/records/5569587/files/E-POSTER%20AMYLOIDOSIS%2027o%20ESFIE%20ENGLISH%20VERSION.key/content",
+      "fileName": "E-POSTER AMYLOIDOSIS 27o ESFIE ENGLISH VERSION.key",
+      "bytes": 1855350,
+      "md5": "500b42434a843f54f7babb6c0dab4fad",
+      "publicationDate": "2021-04-17",
+      "language": "eng",
+      "resourceType": "poster"
     }
   ]
 }

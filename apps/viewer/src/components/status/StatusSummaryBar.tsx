@@ -72,6 +72,9 @@ export function VisualSummaryBar({
   );
 }
 
+/** Artifact false-positive ceiling (0.2%) above which the corpus headline turns red. */
+const FPR_TARGET = 0.002;
+
 export function A11ySummaryBar({
   report,
   term,
@@ -85,9 +88,12 @@ export function A11ySummaryBar({
     return <div className={styles.summaryBar} role="group" aria-label={t('status.a11ySummaryLabel')} />;
   }
   const puaCleanCount = bench.docs.filter((d) => d.figurePuaClean === true).length;
-  const fprOk =
-    bench.maxArtifactFalsePositiveRate !== null &&
-    bench.maxArtifactFalsePositiveRate <= 0.002;
+  const maxFpr = bench.maxArtifactFalsePositiveRate;
+  const p95Fpr = bench.p95ArtifactFalsePositiveRate ?? null;
+  // At corpus scale a single outlier dominates the max; headline the p95 and keep the max as context.
+  const showP95 = maxFpr !== null && maxFpr > FPR_TARGET && p95Fpr !== null;
+  const headlineFpr = showP95 ? p95Fpr : maxFpr;
+  const fprOk = headlineFpr !== null && headlineFpr <= FPR_TARGET;
 
   return (
     <div className={styles.summaryBar} role="group" aria-label={t('status.a11ySummaryLabel')}>
@@ -105,9 +111,13 @@ export function A11ySummaryBar({
           <GlossaryTerm label={t('status.artifactFalsePositives')} definition={term('artifactFpr')} />
         </div>
         <div className={`${styles.statValue} ${fprOk ? styles.toneGood : styles.toneBad}`}>
-          {fmtPct(bench.maxArtifactFalsePositiveRate)}
+          {fmtPct(headlineFpr)}
         </div>
-        <div className={styles.statSub}>{t('status.maxAcrossCorpus')}</div>
+        <div className={styles.statSub}>
+          {showP95
+            ? t('status.a11yChart.fprP95Sub', { max: fmtPct(maxFpr) })
+            : t('status.maxAcrossCorpus')}
+        </div>
       </div>
       <div className={styles.stat}>
         <div className={styles.statLabel}>

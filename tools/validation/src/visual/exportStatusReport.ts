@@ -25,6 +25,7 @@ const UPSTREAM_PATH = resolve(ROOT, 'tools/validation/vendor/office-format-facts
 const OUT_PATH = resolve(ROOT, 'apps/viewer/public/status/parity-report.json');
 const PDFJS_BASELINE_PATH = resolve(ROOT, 'tools/validation/.cache/pdfjs-baseline.json');
 const EXTERNAL_PARITY_PATH = resolve(ROOT, 'tools/validation/.cache/external-corpus/parity-summary.json');
+const EXTERNAL_A11Y_SUMMARY_PATH = resolve(ROOT, 'tools/validation/.cache/external-corpus/a11y-summary.json');
 const EXTERNAL_MANIFEST_PATH = resolve(ROOT, 'tools/validation/corpus/external-dissertations.json');
 
 /** Flagship long documents sampled at first, mid, and last pages for whole-book stability. */
@@ -309,7 +310,7 @@ export function loadExternalDissertationsFromCache(
       }
     }
 
-    const order = ['docx', 'odt', 'pdf', 'pptx', 'odp'];
+    const order = ['docx', 'odt', 'pages', 'pdf', 'pptx', 'odp', 'key'];
     const grouped = new Map<string, ExternalParityCacheRow[]>();
     for (const row of rows) {
       const fmt = String(row.format ?? 'unknown').toLowerCase();
@@ -470,13 +471,21 @@ export function loadExternalDocumentRowsFromCache(parityPath = EXTERNAL_PARITY_P
     const rows: StatusDocumentRow[] = [];
     const sourceRows = Array.isArray(raw.rows) ? raw.rows : [];
     // `zenodo-14265682-some-long-slug` → `zenodo-14265682` keeps the exported JSON small; fall back
-    // to the full id if shortening would ever collide.
-    const shortIds = sourceRows.map((row) => /^[a-z]+-\d+/i.exec(row.id ?? '')?.[0] ?? row.id ?? '');
-    const shortIdsUnique = new Set(shortIds).size === shortIds.length;
+    // to the full id for any row whose `(shortId, format)` would collide.
+    const shortKeys = sourceRows.map((row) => {
+      const fmt = String(row.format ?? '').toLowerCase();
+      const shortId = /^[a-z]+-\d+/i.exec(row.id ?? '')?.[0] ?? row.id ?? '';
+      return { shortId, key: `${shortId}.${fmt}` };
+    });
+    const keyCounts = new Map<string, number>();
+    for (const entry of shortKeys) {
+      keyCounts.set(entry.key, (keyCounts.get(entry.key) ?? 0) + 1);
+    }
     for (const [index, row] of sourceRows.entries()) {
       const format = String(row.format ?? '').toLowerCase();
       if (format === '') continue;
-      const id = (shortIdsUnique ? shortIds[index] : row.id) || `external-${index}`;
+      const entry = shortKeys[index]!;
+      const id = ((keyCounts.get(entry.key) ?? 0) === 1 ? entry.shortId : row.id) || `external-${index}`;
       const ssims = (row.pageSsim ?? ([] as readonly number[])).filter((v: number) => Number.isFinite(v)).map(round4);
       const meanSsim =
         typeof row.meanSsim === 'number' && Number.isFinite(row.meanSsim) ? round4(row.meanSsim) : meanOfNumbers(ssims);
@@ -554,16 +563,238 @@ export function attachDeepPageSamples(
   });
 }
 
+export interface StatusRealPdfA11yCorpus {
+  readonly totalPdfs: number;
+  readonly parsedOk: number;
+  readonly inferredOk: number;
+  readonly withTextLayer: number;
+  readonly originallyTagged: number;
+  readonly originallyUntagged: number;
+  readonly puaCleanCount: number;
+  readonly meanTextRetention: number | null;
+  readonly totals: {
+    readonly pages: number;
+    readonly headings: number;
+    readonly tables: number;
+    readonly lists: number;
+    readonly footnotes: number;
+    readonly codeBlocks: number;
+    readonly figures: number;
+    readonly formLabels: number;
+    readonly multiColumnPages: number;
+    readonly artifactsFiltered: number;
+  };
+}
+
+export interface StatusPdfA11yBenchmark {
+  readonly methodology: string;
+  readonly totalDocs: number;
+  readonly measuredDocs: number;
+  readonly meanBodyPreservation: number | null;
+  readonly maxArtifactFalsePositiveRate: number | null;
+  readonly p95ArtifactFalsePositiveRate: number | null;
+  readonly meanReadingOrderTau: number | null;
+  readonly meanHeadingF1: number | null;
+  readonly meanTableF1: number | null;
+  readonly meanFootnoteF1: number | null;
+  readonly allPuaClean: boolean;
+  readonly docs: readonly {
+    readonly file: string;
+    readonly bodyPreservation: number | null;
+    readonly artifactFalsePositiveRate: number | null;
+    readonly readingOrderTau: number | null;
+    readonly headingF1: number | null;
+    readonly listF1: number | null;
+    readonly tableF1: number | null;
+    readonly footnoteF1: number | null;
+    readonly codeF1: number | null;
+    readonly figurePuaClean: boolean | null;
+    readonly compositeScore: number | null;
+    readonly note?: string;
+  }[];
+}
+
+interface ExternalA11yRoundTripDoc {
+  readonly id?: string;
+  readonly file?: string;
+  readonly bodyPreservation?: number | null;
+  readonly artifactFalsePositiveRate?: number | null;
+  readonly readingOrderTau?: number | null;
+  readonly headingF1?: number | null;
+  readonly listF1?: number | null;
+  readonly tableF1?: number | null;
+  readonly footnoteF1?: number | null;
+  readonly codeF1?: number | null;
+  readonly figurePuaClean?: boolean | null;
+  readonly compositeScore?: number | null;
+}
+
+interface ExternalA11ySummaryJson {
+  readonly roundTrip?: {
+    readonly docs?: readonly ExternalA11yRoundTripDoc[];
+    readonly aggregate?: {
+      readonly measured?: number;
+      readonly meanBodyPreservation?: number | null;
+      readonly maxArtifactFpr?: number | null;
+      readonly p95ArtifactFpr?: number | null;
+      readonly puaCleanCount?: number;
+      readonly meanReadingOrderTau?: number | null;
+      readonly meanHeadingF1?: number | null;
+      readonly meanTableF1?: number | null;
+      readonly meanFootnoteF1?: number | null;
+    };
+  };
+  readonly realPdfCorpus?: {
+    readonly totalPdfs?: number;
+    readonly parsedOk?: number;
+    readonly inferredOk?: number;
+    readonly withTextLayer?: number;
+    readonly originallyTagged?: number;
+    readonly originallyUntagged?: number;
+    readonly puaCleanCount?: number;
+    readonly meanTextRetention?: number | null;
+    readonly totals?: {
+      readonly pages?: number;
+      readonly headings?: number;
+      readonly tables?: number;
+      readonly lists?: number;
+      readonly footnotes?: number;
+      readonly codeBlocks?: number;
+      readonly figures?: number;
+      readonly formLabels?: number;
+      readonly multiColumnPages?: number;
+      readonly artifactsFiltered?: number;
+    };
+  };
+}
+
+function round4OrNull(v: number | null | undefined): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? round4(v) : null;
+}
+
 /**
- * Serialises the report with 2-space indentation but ONE line per `documents[]` row, keeping
- * `parity-report.json` small (the unified listing carries 160+ rows).
+ * Loads the cached 100+ PDF accessibility evaluation (`a11y-summary.json`) produced by
+ * `runExternalPdfA11y.ts`. Returns `null` (fail-soft) when the cache is absent or unreadable.
  */
-export function serializeStatusReport(report: { readonly documents: readonly StatusDocumentRow[] }): string {
-  const { documents, ...rest } = report as { readonly documents: readonly StatusDocumentRow[] } & Record<string, unknown>;
-  const placeholder = '__ODV_DOCUMENTS__';
-  const head = JSON.stringify({ ...rest, documents: placeholder }, null, 2);
-  const lines = documents.map((d) => `    ${JSON.stringify(d)}`);
-  return `${head.replace(`"${placeholder}"`, `[\n${lines.join(',\n')}\n  ]`)}\n`;
+export function loadExternalA11yFromCache(
+  summaryPath = EXTERNAL_A11Y_SUMMARY_PATH,
+): {
+  readonly pdfA11yBenchmark: StatusPdfA11yBenchmark | null;
+  readonly pdfA11yCorpus: StatusRealPdfA11yCorpus | null;
+} | null {
+  if (!existsSync(summaryPath)) return null;
+  try {
+    const raw = JSON.parse(readFileSync(summaryPath, 'utf8')) as ExternalA11ySummaryJson;
+    const rtDocs = Array.isArray(raw.roundTrip?.docs) ? raw.roundTrip.docs : [];
+    const agg = raw.roundTrip?.aggregate;
+    const measuredDocs = agg?.measured ?? rtDocs.length;
+
+    const pdfA11yBenchmark: StatusPdfA11yBenchmark | null =
+      rtDocs.length === 0
+        ? null
+        : {
+            methodology:
+              'DOCX/ODT ground truth → LibreOffice PDF → strip /StructTreeRoot & BDC → @office-document-viewer/pdf-a11y',
+            totalDocs: rtDocs.length,
+            measuredDocs,
+            meanBodyPreservation: round4OrNull(agg?.meanBodyPreservation),
+            maxArtifactFalsePositiveRate: round4OrNull(agg?.maxArtifactFpr),
+            p95ArtifactFalsePositiveRate: round4OrNull(agg?.p95ArtifactFpr),
+            meanReadingOrderTau: round4OrNull(agg?.meanReadingOrderTau),
+            meanHeadingF1: round4OrNull(agg?.meanHeadingF1),
+            meanTableF1: round4OrNull(agg?.meanTableF1),
+            meanFootnoteF1: round4OrNull(agg?.meanFootnoteF1),
+            allPuaClean: measuredDocs > 0 && (agg?.puaCleanCount ?? 0) === measuredDocs,
+            docs: rtDocs.map((d, index) => ({
+              file: d.file || d.id || `doc-${index}`,
+              bodyPreservation: round4OrNull(d.bodyPreservation),
+              artifactFalsePositiveRate: round4OrNull(d.artifactFalsePositiveRate),
+              readingOrderTau: round4OrNull(d.readingOrderTau),
+              headingF1: round4OrNull(d.headingF1),
+              listF1: round4OrNull(d.listF1),
+              tableF1: round4OrNull(d.tableF1),
+              footnoteF1: round4OrNull(d.footnoteF1),
+              codeF1: round4OrNull(d.codeF1),
+              figurePuaClean: typeof d.figurePuaClean === 'boolean' ? d.figurePuaClean : null,
+              compositeScore: round4OrNull(d.compositeScore),
+            })),
+          };
+
+    const rc = raw.realPdfCorpus;
+    const parsedOk = rc?.parsedOk ?? 0;
+    const inferredOk = rc?.inferredOk ?? 0;
+    const originallyTagged = rc?.originallyTagged ?? 0;
+    const rawUntagged = rc?.originallyUntagged ?? 0;
+    const originallyUntagged =
+      originallyTagged + rawUntagged > parsedOk ? Math.max(0, parsedOk - originallyTagged) : rawUntagged;
+    const pdfA11yCorpus: StatusRealPdfA11yCorpus | null =
+      rc && typeof rc.totalPdfs === 'number' && rc.totalPdfs > 0
+        ? {
+            totalPdfs: rc.totalPdfs,
+            parsedOk,
+            inferredOk,
+            withTextLayer: rc.withTextLayer ?? 0,
+            originallyTagged,
+            originallyUntagged,
+            puaCleanCount: Math.min(rc.puaCleanCount ?? 0, inferredOk),
+            meanTextRetention: round4OrNull(rc.meanTextRetention),
+            totals: {
+              pages: rc.totals?.pages ?? 0,
+              headings: rc.totals?.headings ?? 0,
+              tables: rc.totals?.tables ?? 0,
+              lists: rc.totals?.lists ?? 0,
+              footnotes: rc.totals?.footnotes ?? 0,
+              codeBlocks: rc.totals?.codeBlocks ?? 0,
+              figures: rc.totals?.figures ?? 0,
+              formLabels: rc.totals?.formLabels ?? 0,
+              multiColumnPages: rc.totals?.multiColumnPages ?? 0,
+              artifactsFiltered: rc.totals?.artifactsFiltered ?? 0,
+            },
+          }
+        : null;
+
+    if (pdfA11yBenchmark === null && pdfA11yCorpus === null) return null;
+    return { pdfA11yBenchmark, pdfA11yCorpus };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Serialises the report with 2-space indentation but ONE line per `documents[]` row (and per
+ * `pdfA11yBenchmark.docs[]` row), keeping `parity-report.json` small.
+ */
+export function serializeStatusReport(report: {
+  readonly documents: readonly StatusDocumentRow[];
+  readonly pdfA11yBenchmark?: { readonly docs?: readonly unknown[] } | null;
+}): string {
+  const { documents, pdfA11yBenchmark, ...rest } = report as {
+    readonly documents: readonly StatusDocumentRow[];
+    readonly pdfA11yBenchmark?: ({ readonly docs?: readonly unknown[] } & Record<string, unknown>) | null;
+  } & Record<string, unknown>;
+  const docsPlaceholder = '__ODV_DOCUMENTS__';
+  const a11yDocsPlaceholder = '__ODV_A11Y_DOCS__';
+  const hasA11yDocs = Array.isArray(pdfA11yBenchmark?.docs);
+  const compactPayload: Record<string, unknown> = {
+    ...rest,
+    documents: docsPlaceholder,
+    ...(pdfA11yBenchmark !== undefined
+      ? {
+          pdfA11yBenchmark:
+            pdfA11yBenchmark && hasA11yDocs
+              ? { ...pdfA11yBenchmark, docs: a11yDocsPlaceholder }
+              : pdfA11yBenchmark,
+        }
+      : {}),
+  };
+  let text = JSON.stringify(compactPayload, null, 2);
+  const docLines = documents.map((d) => `    ${JSON.stringify(d)}`);
+  text = text.replace(`"${docsPlaceholder}"`, `[\n${docLines.join(',\n')}\n  ]`);
+  if (pdfA11yBenchmark && hasA11yDocs) {
+    const a11yLines = (pdfA11yBenchmark.docs ?? []).map((d) => `      ${JSON.stringify(d)}`);
+    text = text.replace(`"${a11yDocsPlaceholder}"`, `[\n${a11yLines.join(',\n')}\n    ]`);
+  }
+  return `${text}\n`;
 }
 
 export interface StatusUnifiedSummary {
@@ -609,7 +840,7 @@ export function summarizeUnifiedDocuments(documents: readonly StatusDocumentRow[
   };
 
   const byFormat: Record<string, StatusFormatSummary> = {};
-  for (const fmt of ['PDF', 'DOCX', 'ODT', 'PPTX', 'ODP']) {
+  for (const fmt of ['PDF', 'DOCX', 'ODT', 'PAGES', 'PPTX', 'ODP', 'KEY']) {
     const group = documents.filter((d) => d.format === fmt);
     if (group.length === 0) continue;
     const groupSsims = group.flatMap((d) => d.pageSsim);
@@ -766,44 +997,54 @@ function buildReportFromVisual(visual: VisualJsonPayload, withDeepPages: boolean
   const conf = runFactsConformance();
   const ledger = verifyFactsLedger();
 
-  const a11yPayload = runPdfA11yBench();
-  const a11yDocs = a11yPayload?.docs ?? [];
-  const measuredA11y = a11yDocs.filter(
-    (d): d is A11yJsonDoc & { readonly metrics: A11yJsonMetrics } => d.metrics !== undefined,
-  );
-  const pdfA11yBenchmark =
-    a11yPayload === null
-      ? null
-      : {
-          methodology:
-            'DOCX/ODT ground truth → LibreOffice PDF → strip /StructTreeRoot & BDC → @office-document-viewer/pdf-a11y',
-          totalDocs: a11yDocs.length,
-          measuredDocs: measuredA11y.length,
-          meanBodyPreservation: meanOrNull(measuredA11y.map((d) => d.metrics.bodyPreservation)),
-          maxArtifactFalsePositiveRate: maxOrNull(measuredA11y.map((d) => d.metrics.artifactFalsePositiveRate)),
-          meanReadingOrderTau: meanOrNull(measuredA11y.map((d) => d.metrics.readingOrderTau)),
-          meanHeadingF1: meanOrNull(measuredA11y.map((d) => d.metrics.headingF1)),
-          meanTableF1: meanOrNull(measuredA11y.map((d) => d.metrics.tableF1)),
-          meanFootnoteF1: meanOrNull(measuredA11y.map((d) => d.metrics.footnoteF1)),
-          allPuaClean: measuredA11y.length > 0 && measuredA11y.every((d) => d.metrics.figurePuaClean),
-          docs: a11yDocs.map((d) => {
-            const m = d.metrics;
-            return {
-              file: d.label,
-              bodyPreservation: m ? round4(m.bodyPreservation) : null,
-              artifactFalsePositiveRate: m ? round4(m.artifactFalsePositiveRate) : null,
-              readingOrderTau: m ? round4(m.readingOrderTau) : null,
-              headingF1: m ? round4(m.headingF1) : null,
-              listF1: m ? round4(m.listF1) : null,
-              tableF1: m ? round4(m.tableF1) : null,
-              footnoteF1: m ? round4(m.footnoteF1) : null,
-              codeF1: m ? round4(m.codeF1) : null,
-              figurePuaClean: m ? m.figurePuaClean : null,
-              compositeScore: m ? round4(m.compositeScore) : null,
-              ...(d.note !== undefined ? { note: d.note } : {}),
-            };
-          }),
-        };
+  const cachedA11y = loadExternalA11yFromCache(EXTERNAL_A11Y_SUMMARY_PATH);
+  let pdfA11yBenchmark: StatusPdfA11yBenchmark | null = cachedA11y?.pdfA11yBenchmark ?? null;
+  const pdfA11yCorpus: StatusRealPdfA11yCorpus | null = cachedA11y?.pdfA11yCorpus ?? null;
+
+  if (pdfA11yBenchmark === null) {
+    const a11yPayload = runPdfA11yBench();
+    const a11yDocs = a11yPayload?.docs ?? [];
+    const measuredA11y = a11yDocs.filter(
+      (d): d is A11yJsonDoc & { readonly metrics: A11yJsonMetrics } => d.metrics !== undefined,
+    );
+    const fprs = measuredA11y.map((d) => d.metrics.artifactFalsePositiveRate).sort((a, b) => a - b);
+    const p95Fpr =
+      fprs.length > 0 ? round4(fprs[Math.min(fprs.length - 1, Math.floor(0.95 * (fprs.length - 1)))]!) : null;
+    pdfA11yBenchmark =
+      a11yPayload === null
+        ? null
+        : {
+            methodology:
+              'DOCX/ODT ground truth → LibreOffice PDF → strip /StructTreeRoot & BDC → @office-document-viewer/pdf-a11y',
+            totalDocs: a11yDocs.length,
+            measuredDocs: measuredA11y.length,
+            meanBodyPreservation: meanOrNull(measuredA11y.map((d) => d.metrics.bodyPreservation)),
+            maxArtifactFalsePositiveRate: maxOrNull(measuredA11y.map((d) => d.metrics.artifactFalsePositiveRate)),
+            p95ArtifactFalsePositiveRate: p95Fpr,
+            meanReadingOrderTau: meanOrNull(measuredA11y.map((d) => d.metrics.readingOrderTau)),
+            meanHeadingF1: meanOrNull(measuredA11y.map((d) => d.metrics.headingF1)),
+            meanTableF1: meanOrNull(measuredA11y.map((d) => d.metrics.tableF1)),
+            meanFootnoteF1: meanOrNull(measuredA11y.map((d) => d.metrics.footnoteF1)),
+            allPuaClean: measuredA11y.length > 0 && measuredA11y.every((d) => d.metrics.figurePuaClean),
+            docs: a11yDocs.map((d) => {
+              const m = d.metrics;
+              return {
+                file: d.label,
+                bodyPreservation: m ? round4(m.bodyPreservation) : null,
+                artifactFalsePositiveRate: m ? round4(m.artifactFalsePositiveRate) : null,
+                readingOrderTau: m ? round4(m.readingOrderTau) : null,
+                headingF1: m ? round4(m.headingF1) : null,
+                listF1: m ? round4(m.listF1) : null,
+                tableF1: m ? round4(m.tableF1) : null,
+                footnoteF1: m ? round4(m.footnoteF1) : null,
+                codeF1: m ? round4(m.codeF1) : null,
+                figurePuaClean: m ? m.figurePuaClean : null,
+                compositeScore: m ? round4(m.compositeScore) : null,
+                ...(d.note !== undefined ? { note: d.note } : {}),
+              };
+            }),
+          };
+  }
 
   const wasmIslands = mapWasmIslandsForStatus(ROOT);
 
@@ -831,6 +1072,7 @@ function buildReportFromVisual(visual: VisualJsonPayload, withDeepPages: boolean
     byFormat,
     documents,
     pdfA11yBenchmark,
+    ...(pdfA11yCorpus !== null ? { pdfA11yCorpus } : {}),
     wasmIslands,
   };
 
