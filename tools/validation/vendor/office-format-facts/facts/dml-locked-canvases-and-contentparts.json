@@ -1,0 +1,298 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-locked-canvases-and-contentparts",
+  "facts": [
+    {
+      "id": "dml.lckcnv.namespaces",
+      "kind": "namespace",
+      "subject": ["lockedCanvas", "drawingml/lockedCanvas", "word/2010/wordml"],
+      "value": {
+        "namespaces": {
+          "dlckcnv": {
+            "namespace_host": "purl.oclc.org",
+            "namespace_path": "ooxml/drawingml/lockedCanvas",
+            "schema_prefix": "dlckcnv (DrawingML locked canvas container)"
+          },
+          "w14": {
+            "namespace_host": "schemas.microsoft.com",
+            "namespace_path": "office/word/2010/wordml",
+            "schema_prefix": "w14 (Word 2010 DrawingML contentPart extensions)"
+          }
+        },
+        "core_prefix": "child geometry inside lockedCanvas reuses DrawingML main namespace types via a: imports"
+      },
+      "viewer_relevance": "Dispatch lockedCanvas roots under the locked-canvas namespace and w14:contentPart under word/2010/wordml while parsing gvml children with core a: readers.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.3 DrawingML - Locked Canvas" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.15" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.lckcnv.lockedCanvasElement",
+      "kind": "element-type",
+      "subject": ["lockedCanvas", "CT_GvmlGroupShape"],
+      "value": {
+        "element": "lockedCanvas",
+        "namespace_prefix": "dlckcnv",
+        "type": "CT_GvmlGroupShape (imported from core DrawingML main schema)",
+        "role": "top-level container for advanced drawing trees that the host may display but not author through normal UI editing"
+      },
+      "viewer_relevance": "Treat lockedCanvas as a gvml group root: parse nvGrpSpPr and grpSpPr, then walk gvml children without expecting interactive reshape handles.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.3.2.1 lockedCanvas" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.lckcnv.gvmlGroupShapeModel",
+      "kind": "content-model",
+      "subject": ["CT_GvmlGroupShape", "nvGrpSpPr", "grpSpPr", "extLst"],
+      "value": {
+        "ordered_head": [
+          "nvGrpSpPr (CT_GvmlGroupShapeNonVisual, required)",
+          "grpSpPr (CT_GroupShapeProperties, required)"
+        ],
+        "child_choice": "zero or more of txSp, sp, cxnSp, pic, graphicFrame, or nested grpSp in any order",
+        "tail": "optional extLst (CT_OfficeArtExtensionList)"
+      },
+      "viewer_relevance": "Apply grpSpPr group transforms before rendering gvml children; recurse into nested grpSp nodes with the same content model.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.3.2.1 lockedCanvas, Annex A.4.1 CT_GvmlGroupShape" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.lckcnv.nvGrpSpPr",
+      "kind": "content-model",
+      "subject": ["CT_GvmlGroupShapeNonVisual", "cNvPr", "cNvGrpSpPr"],
+      "value": {
+        "ordered_children": [
+          "cNvPr (CT_NonVisualDrawingProps, required)",
+          "cNvGrpSpPr (CT_NonVisualGroupDrawingShapeProps, required)"
+        ],
+        "scope": "carries ids, names, and group-level non-visual flags without affecting geometry"
+      },
+      "viewer_relevance": "Read cNvPr for accessibility and selection metadata on locked canvases; cNvGrpSpPr supplies group non-visual locks separate from grpSpPr transforms.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 Annex A.4.1 CT_GvmlGroupShapeNonVisual" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.lckcnv.gvmlChildKinds",
+      "kind": "mapping",
+      "subject": ["txSp", "sp", "cxnSp", "pic", "graphicFrame", "grpSp", "CT_GvmlTextShape", "CT_GvmlShape"],
+      "value": {
+        "txSp": "CT_GvmlTextShape — shape with text body",
+        "sp": "CT_GvmlShape — standard gvml shape",
+        "cxnSp": "CT_GvmlConnector — connector geometry between anchors",
+        "pic": "CT_GvmlPicture — picture fill shape",
+        "graphicFrame": "CT_GvmlGraphicalObjectFrame — hosts nested a:graphic payloads (charts, diagrams, etc.)",
+        "grpSp": "nested CT_GvmlGroupShape subtree"
+      },
+      "viewer_relevance": "Route each locked-canvas child through the matching gvml reader; nested graphicFrame nodes may pull additional package parts via relationships on the hosting Drawings part.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 Annex A.4.1 CT_GvmlGroupShape choice" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.lckcnv.graphicDataEmbed",
+      "kind": "packaging",
+      "subject": ["a:graphicData", "lockedCanvas", "uri"],
+      "value": {
+        "uri_host": "purl.oclc.org",
+        "uri_path": "ooxml/drawingml/lockedCanvas",
+        "payload": "single lockedCanvas element as the graphicData child",
+        "hosts": "appears inside a:graphic within WordprocessingML, SpreadsheetML, or PresentationML drawing anchors"
+      },
+      "viewer_relevance": "When graphicData/@uri names the locked-canvas namespace, instantiate the locked-canvas parser instead of picture, chart, or diagram handlers.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.3, §20.4, §20.5 DrawingML object lists" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.lckcnv.lockedSemantics",
+      "kind": "behavior",
+      "subject": ["locked canvas", "UI editing"],
+      "value": {
+        "authoring": "generating applications that cannot construct lockedCanvas are also unable to apply ordinary UI edits to the object",
+        "viewing": "hosts should still render nested DrawingML geometry for display",
+        "intent": "preserve unsupported drawing features as read-only grouped artwork rather than discarding them"
+      },
+      "viewer_relevance": "Disable drag-resize and shape-edit tooling on lockedCanvas subtrees while keeping layout and styling faithful to stored gvml properties.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.3.2.1 lockedCanvas" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.lckcnv.vsEditableGroup",
+      "kind": "invariant",
+      "subject": ["lockedCanvas", "a:grpSp", "CT_GroupShape"],
+      "value": {
+        "similarity": "lockedCanvas shares the gvml group content model (nvGrpSpPr, grpSpPr, gvml children)",
+        "difference": "lockedCanvas lives in the locked-canvas namespace and signals non-authorable advanced content; ordinary a:grpSp groups remain editable in supporting hosts",
+        "namespace_gate": "dispatch by element namespace and graphicData uri, not only by structural shape"
+      },
+      "viewer_relevance": "Do not downgrade lockedCanvas to a generic editable group solely because the child sequence matches CT_GvmlGroupShape.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.3 DrawingML - Locked Canvas" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.lckcnv.w14ContentPartElement",
+      "kind": "element-type",
+      "subject": ["w14:contentPart", "CT_WordContentPart"],
+      "value": {
+        "element": "contentPart",
+        "namespace_prefix": "w14",
+        "type": "CT_WordContentPart",
+        "purpose": "references arbitrary XML stored in a separate package part, parallel to core WordprocessingML contentPart but hosted under DrawingML graphicData and Wordprocessing group or canvas trees"
+      },
+      "viewer_relevance": "Recognize w14:contentPart wherever core ISO contentPart appears under graphicData, wpg:wgp, or wpc:wpc.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.15.1.1 contentPart, §2.15.3.1 CT_WordContentPart" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.lckcnv.ctWordContentPart",
+      "kind": "content-model",
+      "subject": ["CT_WordContentPart", "nvContentPartPr", "xfrm", "extLst", "r:id", "bwMode"],
+      "value": {
+        "ordered_children": [
+          "nvContentPartPr (CT_WordContentPartNonVisual, optional)",
+          "xfrm (a:CT_Transform2D, optional)",
+          "extLst (a:CT_OfficeArtExtensionList, optional)"
+        ],
+        "required_attributes": {
+          "r:id": "relationship id targeting the content part with the foreign XML payload"
+        },
+        "optional_attributes": {
+          "bwMode": "a:ST_BlackWhiteMode controlling color versus grayscale rendering without changing persisted color data"
+        }
+      },
+      "viewer_relevance": "Resolve r:id through the hosting part relationships before decoding payload XML; apply xfrm for placement and bwMode only for display.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.15.3.1 CT_WordContentPart" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.lckcnv.nvContentPartPr",
+      "kind": "content-model",
+      "subject": ["CT_WordContentPartNonVisual", "cNvPr", "cNvContentPartPr"],
+      "value": {
+        "ordered_children": [
+          "cNvPr (a:CT_NonVisualDrawingProps, optional)",
+          "cNvContentPartPr (a14:CT_NonVisualInkContentPartProperties, optional)"
+        ],
+        "role": "stores non-visual identifiers and ink-specific metadata that do not alter rendered geometry"
+      },
+      "viewer_relevance": "Read cNvPr for naming and accessibility; interpret cNvContentPartPr only when rendering ink payloads referenced by the content part.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.15.3.2 CT_WordContentPartNonVisual" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.lckcnv.graphicDataW14Embed",
+      "kind": "packaging",
+      "subject": ["graphicData", "w14:contentPart", "AlternateContent"],
+      "value": {
+        "uri_host": "schemas.microsoft.com",
+        "uri_path": "office/word/2010/wordml",
+        "payload": "w14:contentPart as the sole graphicData child for foreign XML parts (for example ink)",
+        "integration": "reachable from w:drawing → wp:anchor or wp:inline → a:graphic → a:graphicData per MS-ODRAWXML DrawingML content-part integration table"
+      },
+      "viewer_relevance": "When graphicData/@uri names the w14 wordml namespace, follow contentPart/@r:id instead of expecting pic, chart, or wpc payloads.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.2.7.6, §2.15.1.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.lckcnv.wgpHost",
+      "kind": "content-model",
+      "subject": ["CT_WordprocessingGroup", "wpg:wgp", "w14:contentPart"],
+      "value": {
+        "group_head": ["optional cNvPr", "required cNvGrpSpPr", "required grpSpPr"],
+        "child_choice_includes": "wps:wsp, nested grpSp, graphicFrame, pic:pic, and w14:contentPart among others",
+        "content_part_role": "optional sibling embed whose payload is resolved through CT_WordContentPart/@r:id"
+      },
+      "viewer_relevance": "Within wpg:wgp, lay out w14:contentPart using its xfrm relative to grpSpPr like any other group child.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.16.3.2 CT_WordprocessingGroup, §2.15" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.lckcnv.wpcHost",
+      "kind": "content-model",
+      "subject": ["CT_WordprocessingCanvas", "wpc:wpc", "w14:contentPart"],
+      "value": {
+        "optional_background": ["bg (a:CT_BackgroundFormatting)", "whole (a:CT_WholeE2oFormatting)"],
+        "child_choice_includes": "wps:wsp, pic:pic, w14:contentPart, wpg:wgp, and graphicFrame",
+        "content_part_role": "embeds arbitrary XML parts as graphical objects on the canvas surface"
+      },
+      "viewer_relevance": "Paint canvas background elements first, then render w14:contentPart children with their transforms before groups and frames.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.17.3.1 CT_WordprocessingCanvas, §2.15" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.lckcnv.contentPartTransforms",
+      "kind": "behavior",
+      "subject": ["CT_WordContentPart", "xfrm", "bwMode", "rendering"],
+      "value": {
+        "xfrm": "optional 2-D transform positioning the foreign XML viewport within its parent group or canvas",
+        "bwMode": "optional black-and-white mode selector affecting display only",
+        "payload_resolution": "actual XML semantics come from the related part reached by r:id; w14 wrapper supplies placement and non-visual metadata only"
+      },
+      "viewer_relevance": "Separate presentation (xfrm, bwMode) from payload decoding (target part); ink and other extensions may require format-specific renderers after relationship resolution.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.15.3.1 CT_WordContentPart, §2.1.4 ink overview" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.lckcnv.lockedCanvasHosts",
+      "kind": "mapping",
+      "subject": ["WordprocessingML", "SpreadsheetML", "PresentationML", "locked canvas"],
+      "value": {
+        "word": "listed among embeddable DrawingML object kinds alongside pictures, diagrams, and charts",
+        "spreadsheet": "anchored through SpreadsheetML Drawing parts with the same locked-canvas graphicData contract",
+        "presentation": "may appear inside slide drawing trees where the host supports locked canvases",
+        "common_rule": "always enter through a:graphic/a:graphicData whose uri names the locked-canvas namespace"
+      },
+      "viewer_relevance": "Share one locked-canvas renderer across Word, Excel, and PowerPoint hosts once the graphicData uri gate matches.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.3, §20.4, §20.5 object introduction lists" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.lckcnv.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "register purl.oclc.org/ooxml/drawingml/lockedCanvas and schemas.microsoft.com/office/word/2010/wordml",
+        "parse lockedCanvas with CT_GvmlGroupShape rules and treat the subtree as read-only artwork",
+        "route gvml children (sp, txSp, cxnSp, pic, graphicFrame, grpSp) through core DrawingML gvml readers",
+        "resolve w14:contentPart/@r:id to foreign XML parts and apply xfrm plus optional bwMode for display",
+        "accept w14:contentPart under graphicData, wpg:wgp, and wpc:wpc using the wordml graphicData uri gate",
+        "keep lockedCanvas distinct from editable a:grpSp even when the child sequences match"
+      ],
+      "confidence": "inferred",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.3" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.15, §2.16.3.2, §2.17.3.1" }
+      ]
+    }
+  ]
+}

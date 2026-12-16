@@ -32,6 +32,10 @@ export const NS = {
   c: 'http://schemas.openxmlformats.org/drawingml/2006/chart',
   /** DrawingML diagram / SmartArt (dgm:relIds, dgm:pt, …) */
   dgm: 'http://schemas.openxmlformats.org/drawingml/2006/diagram',
+  /** DrawingML Locked Canvas — strict (dlckcnv:lockedCanvas, ECMA-376 §20.3) */
+  dlckcnv: 'http://purl.oclc.org/ooxml/drawingml/lockedCanvas',
+  /** DrawingML Locked Canvas — transitional */
+  dlckcnvTransitional: 'http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas',
   /** SmartArt 2008 cached layout drawing part (dsp:drawing, dsp:dataModelExt) */
   dsp: 'http://schemas.microsoft.com/office/drawing/2008/diagram',
   /** SmartArt 2010 data-model extensions (dgm14:cNvPr, dgm14:recolorImg) */

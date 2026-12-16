@@ -796,6 +796,15 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'Wave 19 implements MS-ODRAWXML §2.4 thm15 themeFamily, §2.5 cdr14 & §2.20 xdr14 contentPart, §2.7 c14 pivotOptions/pivotSource/invertSolidFillFmt/style (+100 offset), §2.12 a15 backgroundPr/signatureLine/objectPr/nonVisualGroupProps, §2.14 pic14, §2.25 a16 stable IDs, §2.27 a1611 picAttrSrcUrl, §2.34 adec decorative, §2.35 ahyp hlinkClr, §2.39 aclsh classification, and §2.40-§2.43 aoe/asl/alf/aif embeds.',
   },
+  // --- Wave 20 (office-format-facts PR #104 @ 5203f65) ---
+  'dml-locked-canvases-and-contentparts.json': {
+    ownerFiles: [`${OOXML}/lockedCanvasAndContentParts.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave20-dml-locked-canvas-w14-contentpart.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'Wave 20 implements ECMA-376 §20.3 dlckcnv:lockedCanvas (CT_GvmlGroupShape read-only artwork contract, nvGrpSpPr, 6 gvml child kinds, graphicData uri gate distinct from editable a:grpSp) and MS-ODRAWXML §2.15 w14:contentPart (CT_WordContentPart r:id/bwMode/xfrm/nvContentPartPr across graphicData, wpg:wgp, and wpc:wpc hosts).',
+  },
 };
 
 // ---------------------------------------------------------------------------
