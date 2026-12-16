@@ -10,6 +10,7 @@ import type {
 } from '../router';
 import styles from './StatusPage.module.css';
 import { LanguageSelector } from './LanguageSelector';
+import { GlossaryTerm, TooltipButton } from './StatusTooltip';
 
 const FORMATS = ['all', 'docx', 'odt', 'pptx', 'odp', 'pdf'] as const;
 type FormatKey = (typeof FORMATS)[number];
@@ -262,15 +263,6 @@ function ariaSortFor(
   return dir === 'asc' ? 'ascending' : 'descending';
 }
 
-/** Dotted underline + native tooltip; keyboard-focusable for WCAG 2.1 AA. */
-function GlossaryTerm({ label, definition }: { readonly label: string; readonly definition: string }) {
-  return (
-    <abbr className={styles.term} title={definition} tabIndex={0}>
-      {label}
-    </abbr>
-  );
-}
-
 /** Translation keys for the glossary tooltips; resolved with `term()` inside the component. */
 const TERM_KEYS = {
   ssim: 'status.term.ssim',
@@ -514,9 +506,7 @@ export function StatusPage() {
         <div className={styles.stat}>
           <div className={styles.statLabel}>
             {t('status.meanVisual')}{' '}
-            <abbr className={styles.term} title={term('ssim')}>
-              SSIM
-            </abbr>
+            <GlossaryTerm label="SSIM" definition={term('ssim')} />
           </div>
           <div className={`${styles.statValue} ${toneClass(scoreTone(meanSsim))}`}>
             {fmtScore(meanSsim)}
@@ -526,28 +516,22 @@ export function StatusPage() {
           </div>
         </div>
         <div className={styles.stat}>
-          <div className={styles.statLabel} title={term('pages')}>
-            {t('status.exactPageMatches')}
+          <div className={styles.statLabel}>
+            <GlossaryTerm label={t('status.exactPageMatches')} definition={term('pages')} />
           </div>
           <div className={`${styles.statValue}${allMatched ? ` ${styles.toneGood}` : ''}`}>
             {s.pageMatches} / {s.measured}
           </div>
           <div className={styles.statSub}>
             {t('status.vsReferences')}{' '}
-            <abbr className={styles.term} title={term('libreoffice')}>
-              LibreOffice
-            </abbr>{' '}
+            <GlossaryTerm label="LibreOffice" definition={term('libreoffice')} />{' '}
             &amp;{' '}
-            <abbr className={styles.term} title={term('poppler')}>
-              Poppler
-            </abbr>
+            <GlossaryTerm label="Poppler" definition={term('poppler')} />
           </div>
         </div>
         <div className={styles.stat}>
           <div className={styles.statLabel}>
-            <abbr className={styles.term} title={term('specFacts')}>
-              {t('status.specConformance')}
-            </abbr>
+            <GlossaryTerm label={t('status.specConformance')} definition={term('specFacts')} />
           </div>
           <div className={`${styles.statValue} ${styles.toneGood}`}>
             {facts.vectorsPassed} / {facts.vectorsTotal}
@@ -574,9 +558,7 @@ export function StatusPage() {
       <>
         <div className={styles.stat}>
           <div className={styles.statLabel}>
-            <abbr className={styles.term} title={term('bodyRecall')}>
-              {t('status.meanBodyRecall')}
-            </abbr>
+            <GlossaryTerm label={t('status.meanBodyRecall')} definition={term('bodyRecall')} />
           </div>
           <div className={`${styles.statValue} ${toneClass(scoreTone(bench.meanBodyPreservation))}`}>
             {fmtPct(bench.meanBodyPreservation)}
@@ -585,9 +567,7 @@ export function StatusPage() {
         </div>
         <div className={styles.stat}>
           <div className={styles.statLabel}>
-            <abbr className={styles.term} title={term('artifactFpr')}>
-              {t('status.artifactFalsePositives')}
-            </abbr>
+            <GlossaryTerm label={t('status.artifactFalsePositives')} definition={term('artifactFpr')} />
           </div>
           <div className={`${styles.statValue} ${fprOk ? styles.toneGood : styles.toneBad}`}>
             {fmtPct(bench.maxArtifactFalsePositiveRate)}
@@ -596,9 +576,7 @@ export function StatusPage() {
         </div>
         <div className={styles.stat}>
           <div className={styles.statLabel}>
-            <abbr className={styles.term} title={term('pua')}>
-              {t('status.puaClean')}
-            </abbr>
+            <GlossaryTerm label={t('status.puaClean')} definition={term('pua')} />
           </div>
           <div
             className={`${styles.statValue} ${bench.allPuaClean ? styles.toneGood : styles.toneBad}`}
@@ -941,30 +919,30 @@ export function StatusPage() {
                     className={styles.num}
                     aria-sort={ariaSortFor(visualSort.col, 'pages', visualSort.dir)}
                   >
-                    <button
+                    <TooltipButton
                       type="button"
                       className={styles.sortBtn}
-                      title={term('pages')}
+                      tooltip={term('pages')}
                       onClick={() => onSortClick('visual', 'pages')}
                     >
                       {t('status.colPages')}{' '}
                       <span aria-hidden="true">{sortIndicator(visualSort.col, 'pages', visualSort.dir)}</span>
-                    </button>
+                    </TooltipButton>
                   </th>
                   <th
                     scope="col"
                     className={styles.num}
                     aria-sort={ariaSortFor(visualSort.col, 'ssim', visualSort.dir)}
                   >
-                    <button
+                    <TooltipButton
                       type="button"
                       className={styles.sortBtn}
-                      title={term('ssim')}
+                      tooltip={term('ssim')}
                       onClick={() => onSortClick('visual', 'ssim')}
                     >
                       {t('status.colSsim')}{' '}
                       <span aria-hidden="true">{sortIndicator(visualSort.col, 'ssim', visualSort.dir)}</span>
-                    </button>
+                    </TooltipButton>
                   </th>
                 </tr>
               </thead>
@@ -1016,8 +994,8 @@ export function StatusPage() {
                         <td>
                           <span className={styles.fmtTag}>{d.format.toUpperCase()}</span>
                         </td>
-                        <td className={`${styles.num} ${pagesClass}`} title={pagesTitle}>
-                          {pagesText}
+                        <td className={`${styles.num} ${pagesClass}`}>
+                          <GlossaryTerm label={pagesText} definition={pagesTitle} subtle />
                         </td>
                         <td className={styles.num}>
                           <span className={styles.ssimCell}>
@@ -1055,7 +1033,7 @@ export function StatusPage() {
             <Trans
               i18nKey="status.a11yLede"
               components={{
-                lo: <abbr className={styles.term} title={term('libreoffice')} />,
+                lo: <GlossaryTerm definition={term('libreoffice')} />,
                 code: <code />,
               }}
             />
@@ -1076,79 +1054,79 @@ export function StatusPage() {
                     className={styles.num}
                     aria-sort={ariaSortFor(a11ySort.col, 'bodyPreservation', a11ySort.dir)}
                   >
-                    <button
+                    <TooltipButton
                       type="button"
                       className={styles.sortBtn}
-                      title={term('bodyRecall')}
+                      tooltip={term('bodyRecall')}
                       onClick={() => onSortClick('a11y', 'bodyPreservation')}
                     >
                       {t('status.colBodyRecall')}{' '}
                       <span aria-hidden="true">
                         {sortIndicator(a11ySort.col, 'bodyPreservation', a11ySort.dir)}
                       </span>
-                    </button>
+                    </TooltipButton>
                   </th>
                   <th
                     scope="col"
                     className={styles.num}
                     aria-sort={ariaSortFor(a11ySort.col, 'readingOrderTau', a11ySort.dir)}
                   >
-                    <button
+                    <TooltipButton
                       type="button"
                       className={styles.sortBtn}
-                      title={term('readingOrder')}
+                      tooltip={term('readingOrder')}
                       onClick={() => onSortClick('a11y', 'readingOrderTau')}
                     >
                       {t('status.colReadingOrder')}{' '}
                       <span aria-hidden="true">
                         {sortIndicator(a11ySort.col, 'readingOrderTau', a11ySort.dir)}
                       </span>
-                    </button>
+                    </TooltipButton>
                   </th>
                   <th
                     scope="col"
                     className={styles.num}
                     aria-sort={ariaSortFor(a11ySort.col, 'headingF1', a11ySort.dir)}
                   >
-                    <button
+                    <TooltipButton
                       type="button"
                       className={styles.sortBtn}
-                      title={term('headings')}
+                      tooltip={term('headings')}
                       onClick={() => onSortClick('a11y', 'headingF1')}
                     >
                       {t('status.colHeadings')}{' '}
                       <span aria-hidden="true">{sortIndicator(a11ySort.col, 'headingF1', a11ySort.dir)}</span>
-                    </button>
+                    </TooltipButton>
                   </th>
                   <th
                     scope="col"
                     className={styles.num}
                     aria-sort={ariaSortFor(a11ySort.col, 'tableF1', a11ySort.dir)}
                   >
-                    <button
+                    <TooltipButton
                       type="button"
                       className={styles.sortBtn}
-                      title={term('tables')}
+                      tooltip={term('tables')}
                       onClick={() => onSortClick('a11y', 'tableF1')}
                     >
                       {t('status.colTables')}{' '}
                       <span aria-hidden="true">{sortIndicator(a11ySort.col, 'tableF1', a11ySort.dir)}</span>
-                    </button>
+                    </TooltipButton>
                   </th>
                   <th
                     scope="col"
                     className={styles.num}
                     aria-sort={ariaSortFor(a11ySort.col, 'footnoteF1', a11ySort.dir)}
                   >
-                    <button
+                    <TooltipButton
                       type="button"
                       className={styles.sortBtn}
-                      title={term('footnotes')}
+                      tooltip={term('footnotes')}
                       onClick={() => onSortClick('a11y', 'footnoteF1')}
                     >
                       {t('status.colFootnotes')}{' '}
                       <span aria-hidden="true">{sortIndicator(a11ySort.col, 'footnoteF1', a11ySort.dir)}</span>
-                    </button>
+                    </TooltipButton>
                   </th>
                 </tr>
               </thead>
@@ -1222,13 +1200,9 @@ export function StatusPage() {
           <span key={part}>
             {idx > 0 && ' · '}
             {part === 'Poppler' ? (
-              <abbr className={styles.term} title={term('poppler')}>
-                {part}
-              </abbr>
+              <GlossaryTerm label={part} definition={term('poppler')} />
             ) : part.startsWith('LibreOffice') ? (
-              <abbr className={styles.term} title={term('libreoffice')}>
-                {part}
-              </abbr>
+              <GlossaryTerm label={part} definition={term('libreoffice')} />
             ) : (
               part
             )}

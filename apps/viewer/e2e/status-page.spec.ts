@@ -45,10 +45,37 @@ test.describe('Status dashboard — URL state and parity table', () => {
       expect(parsedScores[i]!).toBeGreaterThanOrEqual(parsedScores[i - 1]!);
     }
 
-    // Glossary tooltips explain SSIM, LibreOffice, and Poppler on hover.
-    await expect(page.locator('abbr[title*="Structural Similarity"]').first()).toBeVisible();
-    await expect(page.locator('abbr[title*="LibreOffice"]').first()).toBeVisible();
-    await expect(page.locator('abbr[title*="Poppler"]').first()).toBeVisible();
+    // Custom accessible tooltips explain SSIM, LibreOffice, and Poppler (no native OS title popups).
+    await expect(page.locator('abbr[title]')).toHaveCount(0);
+    const ssimTerm = page.locator('abbr[data-tooltip*="Structural Similarity"]').first();
+    const loTerm = page.locator('abbr[data-tooltip*="LibreOffice"]').first();
+    const popplerTerm = page.locator('abbr[data-tooltip*="Poppler"]').first();
+    await expect(ssimTerm).toBeVisible();
+    await expect(loTerm).toBeVisible();
+    await expect(popplerTerm).toBeVisible();
+
+    // Hover opens a styled floating role="tooltip" clamped inside the viewport; Escape dismisses it.
+    await ssimTerm.hover();
+    const tooltip = page.getByRole('tooltip');
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toContainText('Structural Similarity');
+    const box = await tooltip.boundingBox();
+    const vp = page.viewportSize();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual((vp?.width ?? 1280) + 1);
+    await page.keyboard.press('Escape');
+    await expect(tooltip).toHaveCount(0);
+
+    // Keyboard focus reveals the tooltip immediately and links it via aria-describedby.
+    await loTerm.focus();
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toContainText('LibreOffice');
+    const describedBy = await loTerm.getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+    await expect(tooltip).toHaveAttribute('id', describedBy!);
+    await page.keyboard.press('Escape');
+    await expect(tooltip).toHaveCount(0);
 
     // Expanded telemetry tables (PDF.js categories, deep-page samples, WASM budgets) are rendered.
     await expect(page.locator('#panel-visual table')).toHaveCount(4);

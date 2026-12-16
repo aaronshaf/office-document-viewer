@@ -146,7 +146,12 @@ function manualChunkForId(id: string): string | undefined {
   ) {
     return 'app-viewer';
   }
-  if (idNorm.includes('/apps/viewer/src/components/StatusPage.')) return 'app-status';
+  if (
+    idNorm.includes('/apps/viewer/src/components/StatusPage.') ||
+    idNorm.includes('/apps/viewer/src/components/StatusTooltip.')
+  ) {
+    return 'app-status';
+  }
   if (idNorm.includes('/apps/viewer/src/components/ElementPlayground.')) return 'app-element';
 
   return undefined;
