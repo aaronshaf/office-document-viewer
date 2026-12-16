@@ -1,0 +1,236 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-halftones-transfer-overprint",
+  "facts": [
+    {
+      "id": "pdf.halftone.overprintFlags",
+      "kind": "attributes",
+      "subject": ["/ExtGState /OP", "/ExtGState /op", "/ExtGState /OPM"],
+      "value": {
+        "OP": "boolean graphics state flag enabling overprint for stroking operations (default false)",
+        "op": "boolean graphics state flag enabling overprint for non-stroking operations; when omitted from ExtGState, /op takes the current value of /OP",
+        "OPM": "integer overprint mode (0 for standard overprint, 1 for non-zero overprint mode; default 0)"
+      },
+      "viewer_relevance": "when an ExtGState sets /OP true without setting /op, both stroking and filling inherit overprint unless /op false is explicitly supplied",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.5 Table 58, §8.6.7 Overprint Control" },
+        { "spec": "ISO-32000-2", "ref": "§8.4.5 Table 57, §8.6.7 Overprint control" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.halftone.opm1NonZeroRule",
+      "kind": "behavior",
+      "subject": ["/OPM 1", "/DeviceCMYK", "ICCBased CMYK", "Separation", "DeviceN"],
+      "value": {
+        "applicable_spaces": ["DeviceCMYK", "ICCBased four-component CMYK", "Separation", "DeviceN"],
+        "zero_channel_rule": "when overprint is true and OPM is 1, any CMYK or spot colorant component equal to 0.0 leaves the underlying backdrop component intact instead of erasing it to zero",
+        "nonzero_channel_rule": "any component greater than 0.0 overwrites the backdrop component for that plate; under OPM 0, even 0.0 channels knock out the backdrop"
+      },
+      "viewer_relevance": "overprint preview in prepress viewers relies on OPM 1 so 100% black or spot tints do not punch white holes through underlying cyan/magenta artwork",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.7 Overprint Control" },
+        { "spec": "ISO-32000-2", "ref": "§8.6.7 Overprint control" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.halftone.overprintTransparencyInteraction",
+      "kind": "behavior",
+      "subject": ["CompatibleOverprint", "transparency groups", "CMYK spots", "RGB/Gray"],
+      "value": {
+        "compatible_overprint": "inside transparency groups, overprint and OPM 1 combine via the CompatibleOverprint blend behavior so group compositing mirrors opaque CMYK plate interaction",
+        "rgb_and_gray_exclusion": "opaque DeviceRGB and DeviceGray paints never overprint CMYK or spot colorants; additive RGB/Gray sources knock out underlying plates regardless of /OP or /op",
+        "spot_preservation": "in a CMYK transparency group, a Separation or DeviceN paint with overprint enabled preserves untouched process and spot channels in the group backdrop"
+      },
+      "viewer_relevance": "screen viewers that composite transparency groups in RGB must switch to a CMYK or multi-plate blending buffer when simulating overprint preview, or spot knockouts disappear",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§11.7.4 Overprinting and Transparency" },
+        { "spec": "ISO-32000-2", "ref": "§11.7.4 Overprinting and transparency" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.halftone.halftoneDictTypes",
+      "kind": "content-model",
+      "subject": ["/ExtGState /HT", "/HalftoneType", "/Default"],
+      "value": {
+        "HT": "ExtGState entry holding either a halftone dictionary/stream or the name /Default to restore the output device's built-in screen",
+        "types": {
+          "1": "single frequency, angle, and spot function dictionary",
+          "5": "multi-colorant halftone dictionary delegating per-plate screens",
+          "6": "Type 6 threshold array stream (8-bit zero-angle grid)",
+          "10": "Type 10 angled threshold array stream using two square cells",
+          "16": "Type 16 16-bit threshold array stream supporting non-square grids"
+        }
+      },
+      "viewer_relevance": "continuous-tone screen viewers ignore /HT halftone screens, whereas RIPs and separation previewers select the halftone implementation by /HalftoneType",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§10.5.4 Halftone Dictionaries, Tables 128–133" },
+        { "spec": "ISO-32000-2", "ref": "§10.5.4 Halftone dictionaries" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.halftone.type1SpotFunctions",
+      "kind": "attributes",
+      "subject": ["/HalftoneType 1", "/Frequency", "/Angle", "/SpotFunction"],
+      "value": {
+        "Frequency": "required positive number giving halftone cells per inch",
+        "Angle": "required screening angle in degrees counterclockwise relative to device space",
+        "SpotFunction": "required built-in spot function name or PostScript/PDF Function mapping cell coordinates (x, y) in [-1, 1] to dot order",
+        "builtin_names": ["SimpleDot", "InvertedSimpleDot", "DoubleDot", "InvertedDoubleDot", "CosineDot", "Double", "InvertedDouble", "Line", "LineX", "LineY", "Round", "Ellipse", "EllipseA", "InvertedEllipseA", "EllipseB", "EllipseC", "InvertedEllipseC", "Square", "Cross", "Rhomboid", "Diamond"]
+      },
+      "viewer_relevance": "RIP engines must recognize all standard named spot functions as well as Type 0/4 PDF functions when screening Type 1 halftones",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§10.5.3 Spot Functions, §10.5.4.2 Type 1 Halftones, Tables 128–129" },
+        { "spec": "ISO-32000-2", "ref": "§10.5.3 Spot functions, §10.5.4.2 Type 1 halftones" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.halftone.type5MultiColorant",
+      "kind": "content-model",
+      "subject": ["/HalftoneType 5", "colorant screens", "/Default"],
+      "value": {
+        "structure": "dictionary keyed by device colorant names such as /Cyan, /Magenta, /Yellow, /Black, /Red, /Green, /Blue, /Gray, or spot ink names",
+        "sub_halftones": "each key maps to a Type 1, 6, 10, or 16 halftone dictionary or stream (nested Type 5 entries are disallowed)",
+        "mandatory_default": "/Default key is required and supplies the fallback halftone for any colorant not explicitly listed"
+      },
+      "viewer_relevance": "separation RIPs look up each plate's screen by colorant name and fall back to /Default for unlisted spot inks",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§10.5.4.6 Type 5 Halftones, Table 134" },
+        { "spec": "ISO-32000-2", "ref": "§10.5.4.6 Type 5 halftones" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.halftone.transferFunctions",
+      "kind": "attributes",
+      "subject": ["/ExtGState /TR", "/ExtGState /TR2", "/Identity", "/Default"],
+      "value": {
+        "TR": "legacy ExtGState transfer function entry (deprecated in ISO 32000-2; ignored when /TR2 is also present)",
+        "TR2": "superseding transfer function entry (also deprecated in ISO 32000-2 Table 57) adding /Default support",
+        "forms": "single 1-in/1-out PDF Function applied to all components, 4-element array of [C M Y K] functions, /Identity name (no adjustment), or /Default (device calibration curve on /TR2)"
+      },
+      "viewer_relevance": "when a PDF supplies an explicit /TR or /TR2 curve for press dot-gain compensation, interactive RGB viewers normally skip it unless simulating output device calibration",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.5 Table 58, §10.4 Transfer Functions" },
+        { "spec": "ISO-32000-2", "ref": "§8.4.5 Table 57, §10.4 Transfer functions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.halftone.blackGeneration",
+      "kind": "mapping",
+      "subject": ["/ExtGState /BG", "/ExtGState /BG2", "RGB to CMYK"],
+      "value": {
+        "purpose": "1-in/1-out function computing the black (K) ink amount during DeviceRGB-to-DeviceCMYK colour conversion",
+        "formula": "k = BG(min(1 - r, 1 - g, 1 - b)) where inputs and output lie in [0.0, 1.0]",
+        "BG2": "supersedes /BG when both exist and accepts /Default to restore the output device's built-in black generation (both /BG and /BG2 are deprecated in ISO 32000-2)"
+      },
+      "viewer_relevance": "RGB-to-CMYK print conversions vary widely in neutral shadow richness depending on whether a custom /BG2 curve or device default is used",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§10.3.4 Black-Generation and Undercolor-Removal Functions" },
+        { "spec": "ISO-32000-2", "ref": "§8.4.5 Table 57, §10.3.4 Black-generation and undercolor-removal" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.halftone.undercolorRemoval",
+      "kind": "mapping",
+      "subject": ["/ExtGState /UCR", "/ExtGState /UCR2", "RGB to CMYK"],
+      "value": {
+        "purpose": "1-in/1-out function reducing cyan, magenta, and yellow ink amounts in proportion to the generated black component k",
+        "formula": "c = min(1.0, max(0.0, 1 - r - UCR(k))), with identical subtraction applied to m (from g) and y (from b)",
+        "UCR2": "supersedes /UCR when present and accepts /Default to restore the device's standard undercolor removal (both /UCR and /UCR2 are deprecated in ISO 32000-2)"
+      },
+      "viewer_relevance": "since UCR functions may return negative values as well as positive ones, clamping the resulting C, M, and Y components to [0.0, 1.0] is mandatory",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§10.3.4 Black-Generation and Undercolor-Removal Functions" },
+        { "spec": "ISO-32000-2", "ref": "§8.4.5 Table 57, §10.3.4 Black-generation and undercolor-removal" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.halftone.halftoneOriginPdf20",
+      "kind": "attributes",
+      "subject": ["/ExtGState /HTP"],
+      "value": {
+        "HTP": "PDF 2.0 ExtGState entry holding a two-number array [x y] specifying the halftone screen phase origin in current user space",
+        "purpose": "aligns halftone dot phases cleanly across tiled Form XObjects or repeated graphic elements regardless of local coordinate translations"
+      },
+      "viewer_relevance": "PDF 1.7 viewers ignore /HTP while PDF 2.0 screening RIPs transform [x y] through the CTM to lock screen cell phase",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§8.4.5 Table 57, §10.5.3 Halftone origin" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.halftone.blackPointCompensationPdf20",
+      "kind": "attributes",
+      "subject": ["/ExtGState /UseBlackPtComp"],
+      "value": {
+        "UseBlackPtComp": "PDF 2.0 ExtGState (and Image XObject) name key controlling black-point compensation during CIE/ICC colour conversions",
+        "values": {
+          "/ON": "enable black-point compensation (map source black point to destination black point)",
+          "/OFF": "disable black-point compensation",
+          "/Default": "use the conforming reader's or output profile's default behavior (also applies when key is omitted)"
+        }
+      },
+      "viewer_relevance": "toggling /UseBlackPtComp preserves shadow gradation across narrow-gamut print ICC profiles instead of crushing dark tones to flat black",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§8.4.5 Table 57, §8.6.5.9 Black point compensation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.halftone.strokeAdjustment",
+      "kind": "attributes",
+      "subject": ["/ExtGState /SA"],
+      "value": {
+        "SA": "boolean graphics state parameter controlling automatic stroke adjustment",
+        "default": false,
+        "behavior": "when true, thin stroked lines are snapped/adjusted in device coordinates to reduce rasterization width unevenness across pixels"
+      },
+      "viewer_relevance": "enabling /SA prevents 1-pixel horizontal or vertical rules in tables and hairlines from varying visibly in thickness at low screen DPI",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.5 Table 58, §10.6.5 Automatic Stroke Adjustment" },
+        { "spec": "ISO-32000-2", "ref": "§8.4.5 Table 57, §10.6.5 Automatic stroke adjustment" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.halftone.flatnessAndSmoothness",
+      "kind": "value-space",
+      "subject": ["/ExtGState /FL", "/ExtGState /SM"],
+      "value": {
+        "FL": "flatness tolerance in device pixels (0 to 100; default 1.0), bounding the maximum chord distance when flattening cubic Bézier curves (also settable via the i operator)",
+        "SM": "smoothness tolerance in [0.0, 1.0], bounding allowable colour error as a fraction of component range when subdividing shadings"
+      },
+      "viewer_relevance": "high /FL values visibly facet curves into straight segments, while very small /SM values increase shading tessellation cost",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.4.5 Table 58, §10.6.2 Flatness Tolerance, §10.6.3 Smoothness Tolerance" },
+        { "spec": "ISO-32000-2", "ref": "§8.4.5 Table 57, §10.6.2–10.6.3" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.halftone.viewerChecklist",
+      "kind": "invariant",
+      "subject": "overprint preview vs device halftone/transfer viewer checklist",
+      "value": [
+        "resolve /op from /OP when /op is omitted from ExtGState, and enable CMYK/spot overprint preview for prepress, PDF/X, or explicit /OP//op artwork",
+        "apply /OPM 1 non-zero overprint only to DeviceCMYK, ICCBased CMYK, Separation, and DeviceN spaces; keep DeviceRGB and DeviceGray knocking out",
+        "implement CompatibleOverprint compositing inside CMYK transparency groups when overprint preview is active",
+        "ignore device-dependent /HT halftones, /HTP origin, /TR//TR2 transfer curves, /BG//BG2, and /UCR//UCR2 on continuous-tone RGB screen displays unless simulating a target press RIP",
+        "honor PDF 2.0 /UseBlackPtComp (/ON, /OFF, /Default) in ICC color pipelines and apply /SA, /FL, and /SM during rasterization"
+      ],
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§8.6.7, §10.3.4–10.6, §11.7.4" },
+        { "spec": "ISO-32000-2", "ref": "§8.4.5, §8.6.5.9, §8.6.7, §10.3–10.6, §11.7.4" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

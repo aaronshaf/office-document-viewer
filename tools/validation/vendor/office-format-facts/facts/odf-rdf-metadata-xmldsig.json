@@ -1,0 +1,202 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-rdf-metadata-xmldsig",
+  "facts": [
+    {
+      "id": "odf.rdfsig.manifestRdfPart",
+      "kind": "packaging",
+      "subject": ["manifest.rdf", "META-INF/manifest.xml"],
+      "value": {
+        "root_path": "manifest.rdf",
+        "media_type": "application/rdf+xml",
+        "role": "package-level RDF/XML manifest registered in META-INF/manifest.xml that indexes companion RDF metadata graph files inside the archive"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §4 Metadata Manifest Files, Part 3 §4.2 RDF Metadata" },
+        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 2 §6 Metadata Manifest Files, Part 3 §4.2 RDF Metadata" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.rdfsig.pkgOntologyClassesAndPredicates",
+      "kind": "content-model",
+      "subject": ["pkg:Document", "pkg:File", "pkg:MetadataFile", "pkg:Element", "pkg:hasPart", "pkg:path", "pkg:idref"],
+      "value": {
+        "classes": {
+          "pkg:Document": "root RDF subject modeling the ODF package container",
+          "pkg:File": "any archive stream (refined by ODF subclasses such as odf:ContentFile and odf:StylesFile)",
+          "pkg:MetadataFile": "companion RDF/XML graph file listed inside manifest.rdf",
+          "pkg:Element": "XML content element inside content.xml or styles.xml (refined by odf:Element)"
+        },
+        "properties": {
+          "pkg:hasPart": "links pkg:Document or pkg:File subjects to contained files or pkg:Element resources",
+          "pkg:path": "records the package-relative ZIP stream path of a pkg:File",
+          "pkg:idref": "identifies a pkg:Element by its @xml:id token"
+        }
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §4 pkg ontology, Part 3 §4.2.1–4.2.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.rdfsig.xmlIdElementAnchoring",
+      "kind": "attributes",
+      "subject": ["@xml:id", "text:p", "text:h", "text:bookmark-start", "table:table-cell", "text:meta", "text:meta-field"],
+      "value": {
+        "attr": "xml:id (unique XML NCName per stream)",
+        "anchored_elements": ["text:p", "text:h", "text:bookmark-start", "table:table-cell", "text:meta", "text:meta-field"],
+        "purpose": "binds external RDF triples in manifest.rdf or companion graphs to fine-grained content nodes without altering layout"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §4.2.2 RDF Metadata, §19.920 xml:id" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.rdfsig.inContentRdfaAttributes",
+      "kind": "attributes",
+      "subject": ["text:meta", "text:bookmark-start", "@xhtml:about", "@xhtml:property", "@xhtml:datatype", "@xhtml:content"],
+      "value": {
+        "carriers": ["text:meta", "text:bookmark-start"],
+        "attrs": {
+          "xhtml:about": "explicit RDF subject IRI override",
+          "xhtml:property": "space-separated CURIE list naming RDF predicates",
+          "xhtml:datatype": "typed literal datatype CURIE",
+          "xhtml:content": "explicit literal value used in place of element character content"
+        },
+        "rendering_rule": "text:meta emits its inner character and span runs normally in paragraph flow"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §4.2.2, §6.1.9 text:meta, §6.2.1.2 text:bookmark-start, §19.910–19.913" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.rdfsig.metaFieldCachedContent",
+      "kind": "content-model",
+      "subject": ["text:meta-field", "@xml:id", "@style:data-style-name"],
+      "value": {
+        "required_attrs": ["xml:id"],
+        "optional_attrs": ["style:data-style-name"],
+        "cached_display": "inline RDF-computed field (such as bibliographic or semantic plugin output) stores pre-formatted text inside its child content so static viewers draw the inline text verbatim without running RDF queries"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §7.5.19 text:meta-field" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.rdfsig.signatureStreams",
+      "kind": "packaging",
+      "subject": ["META-INF/documentsignatures.xml", "META-INF/macrosignatures.xml"],
+      "value": {
+        "document_signatures": "META-INF/documentsignatures.xml authenticates document content, styles, metadata, and embedded resources",
+        "macro_signatures": "META-INF/macrosignatures.xml authenticates executable script streams under Basic/ and Scripts/",
+        "manifest_exclusion": "META-INF/*signatures* files live inside META-INF/ and are omitted from standard content manifest entries"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §3.5 Digital Signatures, §5.1–5.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.rdfsig.documentSignaturesRoot",
+      "kind": "content-model",
+      "subject": ["dsig:document-signatures", "@dsig:version", "ds:Signature"],
+      "value": {
+        "root": "dsig:document-signatures",
+        "version_attr": "dsig:version (commonly '1.2' across ODF 1.2/1.3 packages)",
+        "children": "zero or more W3C XML-DSig ds:Signature elements supporting single or multiple co-signers"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §5.2 dsig:document-signatures, §5.3 ds:Signature, §5.4 dsig:version" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.rdfsig.referenceCoverageInvariant",
+      "kind": "invariant",
+      "subject": ["ds:SignedInfo", "ds:Reference", "@URI", "META-INF/external-data/"],
+      "value": {
+        "reference_targets": "each ds:SignedInfo/ds:Reference/@URI names a root-relative package stream path without a leading slash",
+        "coverage_rule": "a complete document signature covers all files in the ZIP archive except META-INF/documentsignatures.xml itself (and sibling META-INF/*signatures* streams) plus optional cached data under META-INF/external-data/"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §3.5, §5.3.1 Signature Reference Elements" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.rdfsig.canonicalizationAndDigests",
+      "kind": "value-space",
+      "subject": ["ds:CanonicalizationMethod", "ds:Transform", "ds:DigestMethod"],
+      "value": {
+        "xml_canonicalization": ["Exclusive XML C14N", "XML C14N 1.1", "XML C14N 1.0 (legacy)"],
+        "binary_hashing": "non-XML parts (mimetype, images, OLE binaries) are digested directly as raw uncompressed stream bytes",
+        "digest_algorithms": "SHA-256 baseline (alongside SHA-384 and SHA-512) replaces deprecated SHA-1 in modern ODF 1.3/1.4 signatures"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §5.3 XML Digital Signature Algorithms" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.rdfsig.xadesQualifyingProperties",
+      "kind": "content-model",
+      "subject": ["xades:QualifyingProperties", "xades:SigningCertificateV2", "xades:SigningTime", "xades:SignatureTimeStamp"],
+      "value": {
+        "container": "ds:Object/xades:QualifyingProperties anchored by @Target referencing the parent ds:Signature/@Id",
+        "signed_properties": [
+          "xades:SigningCertificateV2 binds the signer's certificate hash and issuer-serial under a signed ds:Reference to block certificate substitution",
+          "xades:SigningTime records UTC signing timestamp inside xades:SignedSignatureProperties"
+        ],
+        "unsigned_properties": "xades:SignatureTimeStamp embeds a trusted TSA timestamp token for long-term signature validation (LTV)"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §5.3 ds:Object XAdES extensions" },
+        { "spec": "LibreOffice-ODF-extensions", "ref": "XAdES SigningCertificateV2 and SignatureTimeStamp profile in ODF signatures" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.rdfsig.unencryptedSignaturesRule",
+      "kind": "invariant",
+      "subject": ["META-INF/documentsignatures.xml", "META-INF/macrosignatures.xml", "META-INF/manifest.xml"],
+      "value": "Digital signature streams under META-INF/ (documentsignatures.xml and macrosignatures.xml) must never be encrypted or receive manifest:encryption-data entries, ensuring signature metadata stays inspectable outside encrypted content streams.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §3.4 Encryption, §3.5 Digital Signatures, §5.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.rdfsig.partialCoverageAndViewerStatus",
+      "kind": "behavior",
+      "subject": ["ds:SignatureValue", "ds:Reference", "partial-coverage warning"],
+      "value": {
+        "layout_independence": "static viewers render content.xml and styles.xml independently of signature verification",
+        "trust_verification": "a signature verifier must validate cryptographic digests and ds:SignatureValue alongside archive-wide stream coverage; any unsigned ZIP entry outside META-INF/*signatures* and META-INF/external-data/ triggers a partial-coverage warning"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §3.5, §5.3.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.rdfsig.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "treat manifest.rdf and companion application/rdf+xml graphs as non-layout semantic metadata",
+        "preserve text:meta inline runs and render cached text:meta-field text verbatim without executing RDF queries",
+        "ignore @xml:id and xhtml:* RDFa attributes during layout unless exposing semantic annotations",
+        "keep META-INF/documentsignatures.xml and macrosignatures.xml unencrypted and excluded from document layout",
+        "verify SHA-256+ digests, C14N transforms, XAdES properties, and full ZIP stream coverage before marking a document fully signed; flag extra unsigned entries as partial coverage"
+      ],
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 2 §3.5, §5, §6, Part 3 §4.2, §6.1.9, §7.5.19" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

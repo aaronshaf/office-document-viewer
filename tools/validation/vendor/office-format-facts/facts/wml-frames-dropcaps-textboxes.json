@@ -1,0 +1,195 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-frames-dropcaps-textboxes",
+  "facts": [
+    {
+      "id": "wml.frame.framePrParagraphFrames",
+      "kind": "behavior",
+      "subject": "w:pPr/w:framePr",
+      "value": "consecutive body paragraphs whose w:framePr attributes are identical merge into one legacy frame box sharing width, height, and wrap; the frame flows as a single floating container",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.11 w:framePr (CT_FramePr)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.frame.framePrSizing",
+      "kind": "attributes",
+      "subject": "w:framePr",
+      "value": {
+        "w": "frame width in twips",
+        "h": "frame height in twips when hRule is exact or atLeast",
+        "hRule": ["auto", "atLeast", "exact"],
+        "wrap": ["around", "auto", "none", "notBeside", "through", "tight"]
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.11 w:framePr, §17.18.35 ST_HeightRule, §17.18.99 ST_Wrap" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.frame.framePrAnchors",
+      "kind": "attributes",
+      "subject": ["w:framePr/@w:hAnchor", "w:framePr/@w:vAnchor", "w:framePr/@w:anchorLock"],
+      "value": {
+        "hAnchor": ["margin", "page", "text"],
+        "vAnchor": ["margin", "page", "text"],
+        "x": "horizontal offset in twips from the chosen hAnchor",
+        "y": "vertical offset in twips from the chosen vAnchor",
+        "xAlign": "horizontal alignment when x is not specified",
+        "yAlign": "vertical alignment when y is not specified",
+        "hSpace": "minimum horizontal gap between frame and wrapping text",
+        "vSpace": "minimum vertical gap between frame and wrapping text",
+        "anchorLock": "when true, frame position ignores subsequent layout shifts from editing"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.11 w:framePr positioning attributes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.frame.dropCap",
+      "kind": "attributes",
+      "subject": ["w:framePr/@w:dropCap", "w:framePr/@w:lines"],
+      "value": {
+        "dropCap": ["none", "drop", "margin"],
+        "lines": "count of body line-heights spanned by the drop cap (default 1 when omitted)",
+        "encoding_note": "drop-cap paragraphs carry enlarged w:rPr/w:sz on the framed runs; viewers scale using sz and lines rather than CSS first-letter heuristics"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.11 w:framePr, §17.18.21 ST_DropCap" },
+        { "spec": "corpus", "ref": "t15-paragraph-indents-spacing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.frame.txbxContentHosts",
+      "kind": "content-model",
+      "subject": ["w:txbxContent", "v:textbox", "wps:txbx"],
+      "value": {
+        "vml_host": "legacy VML v:textbox wraps w:txbxContent for pre-DrawingML documents",
+        "drawingml_host": "wps:txbx inside wps:wsp hosts the same w:txbxContent model in modern files",
+        "story": "w:txbxContent accepts block-level w:p and w:tbl children independent of main document flow"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.38 w:txbxContent" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.2.15 wps:txbx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.frame.wspAndAlternateContent",
+      "kind": "behavior",
+      "subject": ["wps:wsp", "mc:AlternateContent", "v:shape fallback"],
+      "value": "DrawingML wordprocessing shapes pair mc:AlternateContent Choice (wps:wsp) with Fallback VML shapes; viewers pick one branch and must not merge geometry from both",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.2 Wordprocessing shapes and VML fallback" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 3 §9 Markup Compatibility" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.frame.linkedTextboxes",
+      "kind": "behavior",
+      "subject": ["wps:txbx/@id", "wps:linkedTxbx/@id", "wps:linkedTxbx/@seq"],
+      "value": {
+        "chain": "overflow text continues into the wps:txbx whose linkedTxbx references share the same id",
+        "seq": "zero-based sequence index orders boxes in the chain; lower seq fills before higher seq",
+        "id": "integer identifier shared between head and linked entries"
+      },
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.2.15 wps:txbx, §2.2.14 wps:linkedTxbx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.frame.bodyPrInsets",
+      "kind": "attributes",
+      "subject": ["wps:bodyPr", "a:spAutoFit", "a:noAutofit"],
+      "value": {
+        "insets": "lIns, rIns, tIns, bIns in EMUs pad text inside the shape bounding box",
+        "anchor": "vertical text anchor within the shape (top, center, bottom, topCenter, etc.)",
+        "autofit": "a:spAutoFit shrinks text to fit; a:noAutofit preserves font metrics and clips overflow"
+      },
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.2.3 wps:bodyPr, §2.2.13 autofit elements" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.frame.vmlTextboxInsets",
+      "kind": "attributes",
+      "subject": ["v:textbox/@inset", "v:textbox/@style"],
+      "value": {
+        "inset": "CSS-like margin string (top,left,bottom,right) padding inside the VML textbox",
+        "mso_fit_shape_to_text": "style token mso-fit-shape-to-text:t enables auto-grow height like a:spAutoFit"
+      },
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "Part 4 VML textbox inset and mso-fit-shape-to-text" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.frame.txbxContentRestrictions",
+      "kind": "invariant",
+      "subject": "w:txbxContent",
+      "value": "nested tables inside text boxes may not host footnotes; footnote references in txbxContent must resolve within the same box or be suppressed",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.38 w:txbxContent restrictions" },
+        { "spec": "observation", "ref": "Word textbox footnote limitation" }
+      ],
+      "confidence": "observed-in-Word"
+    },
+    {
+      "id": "wml.frame.anchorZOrder",
+      "kind": "attributes",
+      "subject": ["wp:anchor/@behindDoc", "wp:anchor/@relativeHeight"],
+      "value": {
+        "behindDoc": "when true, shape paints behind body text; false paints in front",
+        "relativeHeight": "unsigned z-order key among floating objects on the same page"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.7 wp:anchor (CT_Anchor)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.frame.wpsWspShape",
+      "kind": "element-type",
+      "subject": "wps:wsp",
+      "value": "DrawingML wordprocessing shape root hosting wps:spPr geometry, wps:bodyPr text layout, and child wps:txbx; defined in the Office DrawingML wordprocessing shape schema",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.2.2 wps:wsp (CT_Wsp)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.frame.dropCapCoupling",
+      "kind": "behavior",
+      "subject": ["w:framePr/@w:dropCap", "following body paragraph"],
+      "value": "drop and margin drop-cap frames stay coupled to the immediately following host paragraph as one non-breaking unit across column breaks and page boundaries",
+      "provenance": [
+        { "spec": "corpus", "ref": "t15-paragraph-indents-spacing" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.11 w:framePr drop cap" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "wml.frame.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "merge identical w:framePr paragraphs before measuring legacy frame bounds",
+        "route text-box stories through w:txbxContent whether hosted under v:textbox or wps:txbx",
+        "follow wps:linkedTxbx seq order when overflowing linked DrawingML text boxes",
+        "apply wps:bodyPr insets and VML v:textbox inset before line breaking inside shapes",
+        "respect wp:anchor behindDoc and relativeHeight when compositing shapes with body text"
+      ],
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.11, §20.4.2" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.2 Wordprocessing shapes" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

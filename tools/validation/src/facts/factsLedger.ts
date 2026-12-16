@@ -481,6 +481,242 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'Set-level roll-up. ByteRange gap and offset framing (isValidByteRange), DocMDP P-level permissions (docMdpAllows) and CMS digest verification over ByteRange (wasm-crypto cms.rs) are implemented. FieldMDP locks, /DSS and /VRI, DocTimeStamp (ETSI.RFC3161), ESSCertIDv2 binding, signature appearance layers, and every 3D, RichMedia and Screen annotation behaviour are not.',
   },
+  // --- Upstream 7c06e42 (Coverage Waves 1-14, +28 in-scope fact sets / +423 facts) ---
+  'oxps-packaging-document-tree.json': {
+    ownerFiles: [
+      `${CORE}/detect.ts`,
+      `${CORE}/formats/oxps/index.ts`,
+      `${CORE}/formats/oxps/parts.ts`,
+      `${CORE}/formats/oxps/structure.ts`,
+    ],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/oxps.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'Full ECMA-388 OpenXPS 1.0 & Microsoft XPS 1.0 package traversal (FixedDocumentSequence -> FixedDocument -> FixedPage), interleaved part reassembly, 96 DPI -> pt coordinate boxes, DocumentStructure/StoryFragments, DocumentOutline bookmarks, and docProps/core.xml.',
+  },
+  'oxps-graphics-glyphs-brushes.json': {
+    ownerFiles: [
+      `${CORE}/formats/oxps/index.ts`,
+      `${CORE}/formats/oxps/odttf.ts`,
+      `${CORE}/formats/oxps/pathData.ts`,
+      `${CORE}/formats/oxps/brushes.ts`,
+      `${CORE}/formats/oxps/glyphs.ts`,
+    ],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/oxps.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'Painter-order Canvas/Path/Glyphs walk, RenderTransform/Clip/Opacity, Path mini-language & PathGeometry, Solid/Linear/Radial/Image/Visual brushes, #AARRGGBB/sc#/ContextColor, .odttf GUID-XOR font deobfuscation, Glyphs Indices/StyleSimulations, and FixedPage.NavigateUri links.',
+  },
+  'wml-compat-flags.json': {
+    ownerFiles: [`${DOCX}/styles.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21b-wml-shared-facts.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'parseSettings exposes compatibilityMode and core Word compatibility flags (useSingleBorderforContiguousCells, balanceSingleByteDoubleByteWidth, spaceForUL, ulTrailSpace, doNotExpandShiftReturn, suppressTopSpacing, suppressSpBfAfterPgBrk, autoSpaceLikeWord95).',
+  },
+  'wml-east-asian-ruby.json': {
+    ownerFiles: [`${DOCX}/body.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21b-wml-shared-facts.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'parseRuby / parseRubyPr extract rubyAlign, hps, hpsRaise, hpsBaseText, lid, base and annotation runs into RubyNode.',
+  },
+  'wml-frames-dropcaps-textboxes.json': {
+    ownerFiles: [`${DOCX}/body.ts`, `${DOCX}/textbox.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21b-wml-shared-facts.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'parseFramePr extracts dropCap (drop/margin), lines (default 3), w/h, hSpace/vSpace, wrap, and hAnchor/vAnchor alongside textbox frame parsing.',
+  },
+  'shared-bibliography.json': {
+    ownerFiles: [`${DOCX}/bibliography.ts`, `${DOCX}/index.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21b-wml-shared-facts.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'parseBibliographySources scans customXml/item*.xml for ECMA-376 §22.6 b:Sources (tag, sourceType, title, authors, year) into metadata.bibliographySources.',
+  },
+  'shared-customxml-characteristics.json': {
+    ownerFiles: [`${DOCX}/bibliography.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21b-wml-shared-facts.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'parseCustomXmlItemProps (ECMA-376 §22.5 ds:datastoreItem/schemaRefs) and parseAdditionalCharacteristics (§22.7 ac:characteristic) implemented and unit-tested.',
+  },
+  'pdf-xmp-metadata-schemas.json': {
+    ownerFiles: [`${CORE}/formats/pdf/xmpAndGeo.ts`, PDF_PROFILE_INDEX],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'parseXmpProperties extracts bounded flat XMP properties across dc:, xmp:, pdf:, pdfaid:, pdfuaid:, photoshop:, and xmpRights: in both element and rdf:Description attribute forms into metadata.xmpProperties.',
+  },
+  'pdf-geospatial-measure-viewports.json': {
+    ownerFiles: [`${CORE}/formats/pdf/xmpAndGeo.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'parsePdfViewportsAndMeasure extracts /VP /BBox and /Measure (/RL and /GEO, /GCS, /LPTS, /GPTS, /Bounds); full geodetic map projection coordinate transforms are not executed.',
+  },
+  'pdf-collections-threads-webcapture.json': {
+    ownerFiles: [`${CORE}/formats/pdf/xmpAndGeo.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'parsePdfCollectionAndThreads inspects /Collection (/View, /Schema, /D) and /Threads article beads; WebCapture spider/HTML regeneration is intentionally out of scope.',
+  },
+  'pdf-halftones-transfer-overprint.json': {
+    ownerFiles: [`${CORE}/formats/pdf/xmpAndGeo.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'inspectExtGStatePrintControls reads /OP, /op, /OPM, /HT, /TR, /TR2, /BG, and /UCR; browser sRGB canvas does not execute prepress CMYK plate overprint simulation.',
+  },
+  'pdf-arlington-version-predicates.json': {
+    ownerFiles: [PDF_PROFILE_INDEX, `${CORE}/formats/pdf/xmpAndGeo.ts`, `${CORE}/formats/pdf/specHelpers.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', T_PDF_CORE],
+    implementationStatus: 'partial',
+    notes:
+      'Version-aware PDF 1.x/2.0 catalog, metadata, profile, and dictionary parsing tolerates Arlington version predicates without rejecting valid newer constructs.',
+  },
+  'opentype-sfnt-shaping-metrics.json': {
+    ownerFiles: ['packages/wasm-shaper/src/index.ts', `${CORE}/formats/pdf/embeddedTtf.ts`, `${OOXML}/fonts.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/wasm-shaper/tests/wasm-shaper.test.ts', T_PDF_CORE],
+    implementationStatus: 'partial',
+    notes:
+      'HarfBuzz WASM shaping (wasm-shaper) and SFNT cmap/OS/2/hhea/name metric tables implemented; variable font axis synthesis and COLR/CPAL color glyph painting are partial.',
+  },
+  'opc-digital-signature-markup.json': {
+    ownerFiles: [`${OOXML}/opcSecurity.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'parseOpcDigitalSignatures reads _xmlsignatures/origin.sigs, ds:Signature, ds:Reference URIs/digest methods, X509Certificate presence, and mdssi:SignatureTime; cryptographic XML-DSig C14N verification is partial.',
+  },
+  'opc-relationships-transform-validation.json': {
+    ownerFiles: [`${OOXML}/opcSecurity.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'validateOpcRelationshipsTransform implements ECMA-376 Part 2 §13.2.4.24 SourceId/SourceType filtering and canonical sorting by Id.',
+  },
+  'ms-offcrypto-agile-standard.json': {
+    ownerFiles: [`${OOXML}/opcSecurity.ts`, CFB_DECRYPT],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', T_DECRYPT_PLAYBACK],
+    implementationStatus: 'implemented',
+    notes:
+      'inspectOffcryptoEncryptionInfo parses Agile (v4.4 XML) and Standard (v2.2/3.2/4.2 binary) EncryptionInfo headers, paired with local WASM Agile decryption in ooxml/decrypt.ts.',
+  },
+  'ms-offcrypto-dataspaces-irm-labels.json': {
+    ownerFiles: [`${OOXML}/opcSecurity.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'parseMsipSensitivityLabels extracts MSIP_Label_<guid>_* custom properties; RMS/IRM server license acquisition is intentionally unsupported in a zero-server viewer.',
+  },
+  'odf-14-normative-delta.json': {
+    ownerFiles: [`${ODF}/odf14Metadata.ts`, ODT_FILE],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21d-odf14-pml-modern.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'parseOdf14PackageAudit detects ODF 1.4 manifest/content versions and AES-GCM/Argon2id encryption metadata; odt.ts preserves metadata.officeVersion 1.4.',
+  },
+  'odf-master-docs-linked-sections.json': {
+    ownerFiles: [`${ODF}/odf14Metadata.ts`, ODT_FILE],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21d-odf14-pml-modern.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'parseOdf14PackageAudit detects .odm master documents and text:section-source linked section targets without performing network fetches.',
+  },
+  'odf-rdf-metadata-xmldsig.json': {
+    ownerFiles: [`${ODF}/odf14Metadata.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21d-odf14-pml-modern.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'parseOdf14PackageAudit summarizes manifest.rdf pkg:Document/pkg:MetadataFile/pkg:hasPart graphs and META-INF/documentsignatures.xml XML-DSig entries.',
+  },
+  'odf-database-xforms.json': {
+    ownerFiles: [`${ODF}/odf14Metadata.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21d-odf14-pml-modern.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'parseOdf14PackageAudit detects <xforms:model> presence in ODF documents; live XForms submission and embedded HSQLDB/Firebird database queries are intentionally unexecuted.',
+  },
+  'pml-masters-handouts-modern-ext.json': {
+    ownerFiles: [`${PPTX}/masters.ts`, `${PPTX}/modern.ts`, PML_INDEX],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21d-odf14-pml-modern.test.ts', T_CORE_PRES],
+    implementationStatus: 'partial',
+    notes:
+      'Slide master/layout inheritance and notes rendering are implemented; handout master print layouts and modern p14/p16 extensions are partially parsed.',
+  },
+  'pml-modern-comments-tasks-reactions.json': {
+    ownerFiles: [`${PPTX}/modern.ts`, PML_INDEX],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21d-odf14-pml-modern.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'parsePmlModernComments parses MS-PPTX §2.16 p188:cmLst comments, authors, active/resolved/closed status, replies, emoji reactions, and t:task assignments, wired into slide.comments.',
+  },
+  'pml-zoom-tracks-revisions.json': {
+    ownerFiles: [`${PPTX}/modern.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21d-odf14-pml-modern.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'parsePmlZoomAndTracks extracts p16 section/slide/summary zoom references and p188 comment relationships/revision tracks.',
+  },
+  'dml-chartex-and-picture-3d-effects.json': {
+    ownerFiles: [`${DOCX}/chart.ts`, `${OOXML}/dmlEffects.ts`, `${PPTX}/shapes.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21d-odf14-pml-modern.test.ts', T_WAVE18E_ANIM],
+    implementationStatus: 'partial',
+    notes:
+      'ChartEx native parsing/rendering and 2D picture SVG effects (shadow/glow/softEdge/lum/duotone/clrChange) implemented; 3D bevel/camera/material projection is partial.',
+  },
+  'dml-chart-drawings.json': {
+    ownerFiles: [`${DOCX}/chart.ts`, `${PPTX}/shapes.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21d-odf14-pml-modern.test.ts', T_R30_DML],
+    implementationStatus: 'partial',
+    notes:
+      'Chart shape/callout anchoring (cdr:relSizeAnchor/absSizeAnchor) and core DrawingML chart overlays partially supported.',
+  },
+  'dml-chart-styles-colors.json': {
+    ownerFiles: [`${PPTX}/modern.ts`, `${DOCX}/chart.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21d-odf14-pml-modern.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'parseChartStyleAndColorStyle reads MS-ODRAWXML cs:chartStyle slots and cs:colorStyle palette methods (cycle/withinLinear/acrossLinear).',
+  },
+  'dml-chart-2012-extensions.json': {
+    ownerFiles: [`${PPTX}/modern.ts`, `${DOCX}/chart.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave21d-odf14-pml-modern.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'parseChartStyleAndColorStyle extracts c15:datalabelsRange, c15:filteredSeriesTitle, and c15:showLeaderLines 2012 chart extensions.',
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -1497,6 +1733,35 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
   ...UPSTREAM_B5FCCFF_FACT_OVERRIDES,
   ...UPSTREAM_33B4E00_FACT_OVERRIDES,
   ...UPSTREAM_26D57B7_FACT_OVERRIDES,
+  // --- Upstream 7c06e42: honest partial overrides for OpenXPS features outside zero-server canvas scope ---
+  'oxps.pkg.printTicketHierarchy': {
+    ownerFiles: [`${CORE}/formats/oxps/parts.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/oxps.test.ts'],
+    implementationStatus: 'partial',
+    notes: 'PrintTicket XML parts are safely tolerated and skipped; hardware printer settings are not executed in a browser viewer.',
+  },
+  'oxps.pkg.digitalSignaturesAndSpotDefinitions': {
+    ownerFiles: [`${CORE}/formats/oxps/index.ts`, `${OOXML}/opcSecurity.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/oxps.test.ts', 'packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts'],
+    implementationStatus: 'partial',
+    notes: 'OPC digital signature parts can be inspected via parseOpcDigitalSignatures; OpenXPS signature spot definitions are not enforced.',
+  },
+  'oxps.pkg.rasterImageFormatsAndJpegXr': {
+    ownerFiles: [`${CORE}/formats/oxps/brushes.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/oxps.test.ts'],
+    implementationStatus: 'partial',
+    notes: 'PNG, JPEG, TIFF, GIF, and WebP ImageBrush assets register and render; JPEG-XR (.wdp/.jxr) emits UNSUPPORTED_IMAGE_FORMAT without crashing.',
+  },
+  'oxps.gfx.glyphsCaretStops': {
+    ownerFiles: [`${CORE}/formats/oxps/glyphs.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/oxps.test.ts'],
+    implementationStatus: 'partial',
+    notes: 'Glyphs UnicodeString, Indices, and StyleSimulations render accurately; CaretStops cursor-stop masks are not used in a read-only viewer.',
+  },
   // --- Campaign 2 (office-format-facts c7270fd): explicit overrides for facts with new Lean vectors ---
   'odf.page.headerFooterDynamicSpacing': {
     ownerFiles: [`${ODF}/styles.ts`],

@@ -1,0 +1,298 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "opentype-sfnt-shaping-metrics",
+  "facts": [
+    {
+      "id": "opentype.sfnt.offsetTableAndDirectory",
+      "kind": "packaging",
+      "subject": ["sfnt Offset Table", "Table Directory", "sfntVersion"],
+      "value": {
+        "byte_order": "all multi-byte integers in an sfnt face are stored big-endian",
+        "sfntVersion": {
+          "TrueType_outlines": "0x00010000",
+          "CFF_or_CFF2_outlines": "four-character tag OTTO"
+        },
+        "table_records": "directory entries name each table with a 4-byte tag, a uint32 checksum, a file offset, and a length; checksums sum uint32 words after zero-padding the table payload to a 4-byte multiple",
+        "head_checksumAdjustment": "the head table's checksumAdjustment field is filled so the uint32 sum of the entire font equals 0xB1B0AFBA"
+      },
+      "viewer_relevance": "mis-reading little-endian integers, skipping 4-byte pad, or ignoring checksumAdjustment causes OpenType sanitizers to reject an otherwise valid face",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "Offset Table and Table Directory; head.checksumAdjustment" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.sfnt.headTable",
+      "kind": "attributes",
+      "subject": ["head", "unitsPerEm", "indexToLocFormat", "macStyle"],
+      "value": {
+        "unitsPerEm": "uint16 in the closed range 16..16384 (typical faces use 1000 or 2048)",
+        "indexToLocFormat": {
+          "0": "short loca: offsets are uint16 values that must be multiplied by 2",
+          "1": "long loca: offsets are uint32 byte positions"
+        },
+        "macStyle_bits": {
+          "0": "Bold",
+          "1": "Italic"
+        }
+      },
+      "viewer_relevance": "an out-of-range unitsPerEm or a loca format that disagrees with loca length yields scrambled glyph starts; macStyle bits recover bold/italic when name strings omit style suffixes",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "head table (unitsPerEm, indexToLocFormat, macStyle)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.sfnt.cmapSubtablePriority",
+      "kind": "behavior",
+      "subject": ["cmap", "platformID", "encodingID", "format"],
+      "value": {
+        "preferred_order": [
+          "full Unicode: Windows (3,10) or Unicode (0,4) using format 12 or 13",
+          "BMP Unicode: Windows (3,1) or Unicode (0,3) using format 4",
+          "symbol: Windows (3,0)",
+          "Mac Roman: Macintosh (1,0) using format 0 or 6"
+        ],
+        "selection_rule": "pick the first present subtable in that order; do not mix encodings from a lower-ranked subtable once a higher-ranked one is chosen"
+      },
+      "viewer_relevance": "preferring a Mac Roman or symbol cmap over a format-12 UCS-4 subtable maps supplementary-plane characters to .notdef",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "cmap table (platform/encoding selection)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.sfnt.verticalMetricsDivergence",
+      "kind": "behavior",
+      "subject": ["OS/2.fsSelection bit 7", "USE_TYPO_METRICS", "sTypoAscender", "usWinAscent", "hhea"],
+      "value": {
+        "bit7_set": "line gap uses OS/2 sTypoAscender, sTypoDescender, and sTypoLineGap on every platform",
+        "bit7_clear_windows": "Win32 and Microsoft Word historically size the line box from OS/2 usWinAscent plus usWinDescent (clipping values, not typographic ones)",
+        "bit7_clear_macos": "macOS historically sizes the line box from hhea ascender, descender, and lineGap"
+      },
+      "viewer_relevance": "ignoring USE_TYPO_METRICS produces mismatched leading between Word-on-Windows and Pages-on-macOS for the same face",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "OS/2 fsSelection bit 7; OS/2 typographic vs Win metrics; hhea" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.sfnt.hmtxHheaAdvances",
+      "kind": "content-model",
+      "subject": ["hmtx", "hhea.numberOfHMetrics", "advanceWidth", "lsb"],
+      "value": {
+        "long_hor_metric": "the first numberOfHMetrics glyphs store a uint16 advanceWidth plus an int16 left side bearing",
+        "repeat_rule": "glyphs after that index reuse the final advanceWidth and store only an int16 lsb",
+        "hhea_count": "hhea.numberOfHMetrics must be at least 1 and at most maxp.numGlyphs"
+      },
+      "viewer_relevance": "treating every glyph as a full longHorMetric pair when numberOfHMetrics is smaller than the glyph count shifts later advances and bearings",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "hhea.numberOfHMetrics; hmtx longHorMetric vs leftSideBearing array" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.sfnt.vheaVmtxCjk",
+      "kind": "content-model",
+      "subject": ["vhea", "vmtx", "advanceHeight", "topSideBearing"],
+      "value": {
+        "purpose": "vertical writing metrics for CJK and other vertical layout, parallel to hhea/hmtx",
+        "vmtx_layout": "the first numberOfVMetrics glyphs store uint16 advanceHeight plus int16 topSideBearing; remaining glyphs reuse the last advanceHeight and store only topSideBearing",
+        "absent_tables": "when vhea/vmtx are omitted, vertical layout synthesizes height from the glyph y-extent rather than a designed vertical advance"
+      },
+      "viewer_relevance": "horizontal-only metric readers stack CJK glyphs with Latin line-gap instead of the font's vertical advances",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "vhea and vmtx tables" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.sfnt.os2StyleWeightEmbedding",
+      "kind": "value-space",
+      "subject": ["OS/2.usWeightClass", "OS/2.usWidthClass", "OS/2.fsType", "OS/2.fsSelection"],
+      "value": {
+        "usWeightClass": "integer 100..900 in CSS-weight steps (400 regular, 700 bold)",
+        "usWidthClass": "integer 1..9 (1 ultra-condensed through 9 ultra-expanded; 5 is medium)",
+        "fsType_bits": {
+          "1": "restricted license embedding",
+          "2": "preview and print embedding",
+          "3": "editable embedding",
+          "8": "no subsetting",
+          "9": "bitmap embedding only"
+        },
+        "fsSelection_bits": {
+          "0": "ITALIC",
+          "5": "BOLD",
+          "6": "REGULAR",
+          "7": "USE_TYPO_METRICS",
+          "8": "WWS (weight/width/slope family naming)",
+          "9": "OBLIQUE"
+        }
+      },
+      "viewer_relevance": "fsType bits 1/2/3/8/9 gate whether a host may embed or subset the face; fsSelection bits distinguish true italic from oblique and force typo metrics",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "OS/2 usWeightClass, usWidthClass, fsType, fsSelection" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.sfnt.gsubLookupsAndFeatures",
+      "kind": "value-space",
+      "subject": ["GSUB", "LookupType 1-8", "liga", "clig", "rlig", "calt", "smcp", "lnum", "onum", "tnum", "pnum"],
+      "value": {
+        "lookup_types": {
+          "1": "single substitution",
+          "2": "multiple substitution",
+          "3": "alternate substitution",
+          "4": "ligature substitution",
+          "5": "contextual substitution",
+          "6": "chaining contextual substitution",
+          "7": "extension substitution",
+          "8": "reverse chaining contextual single substitution"
+        },
+        "common_features": {
+          "liga": "standard ligatures",
+          "clig": "contextual ligatures",
+          "rlig": "required ligatures (must apply)",
+          "calt": "contextual alternates",
+          "smcp": "small capitals",
+          "lnum": "lining figures",
+          "onum": "oldstyle figures",
+          "tnum": "tabular figures",
+          "pnum": "proportional figures"
+        }
+      },
+      "viewer_relevance": "shapers apply GSUB lookups in script/language/feature order; skipping rlig or liga leaves fi/fl collisions and required Arabic joins unformed",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "GSUB LookupType 1–8; Feature tags liga clig rlig calt smcp lnum onum tnum pnum" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.sfnt.gposLookupsAndKernFallback",
+      "kind": "value-space",
+      "subject": ["GPOS", "LookupType 1-9", "kern"],
+      "value": {
+        "lookup_types": {
+          "1": "single adjustment",
+          "2": "pair adjustment (kerning pairs and classes)",
+          "3": "cursive attachment",
+          "4": "mark-to-base attachment",
+          "5": "mark-to-ligature attachment",
+          "6": "mark-to-mark attachment",
+          "7": "contextual positioning",
+          "8": "chaining contextual positioning",
+          "9": "extension positioning"
+        },
+        "legacy_kern": "when GPOS is absent, a 'kern' table (format 0 pairs, or format 2 class tables) supplies pairwise advances; GPOS pair lookups override kern when both exist"
+      },
+      "viewer_relevance": "a viewer that only reads the old kern table misses mark anchoring and cursive entry/exit anchors used by Arabic and Indic scripts",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "GPOS LookupType 1–9; kern table fallback" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.sfnt.gdefGlyphClasses",
+      "kind": "value-space",
+      "subject": ["GDEF", "GlyphClassDef", "MarkAttachClassDef"],
+      "value": {
+        "glyph_class": {
+          "1": "Base",
+          "2": "Ligature",
+          "3": "Mark",
+          "4": "Component"
+        },
+        "mark_attachment": "optional MarkAttachClassDef partitions combining marks so GPOS lookups can ignore marks from other classes while matching bases"
+      },
+      "viewer_relevance": "classifying a combining mark as Base lets it take an advance and break mark-to-base attachment chains",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "GDEF GlyphClassDef and MarkAttachClassDef" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.sfnt.glyfVsCffOutlines",
+      "kind": "content-model",
+      "subject": ["glyf", "loca", "CFF", "CFF2"],
+      "value": {
+        "TrueType": "glyf stores quadratic B-spline contours; loca (short or long per head.indexToLocFormat) gives per-glyph byte starts including the empty .notdef at GID 0",
+        "PostScript_CFF": "CFF stores cubic Bézier CharStrings; CFF2 adds variation blend operators and drops some CFF private-dict defaults",
+        "mutual_exclusion": "a well-formed face uses glyf+loca with sfntVersion 0x00010000, or CFF/CFF2 with sfntVersion OTTO, not both outline formats as the primary scaler path"
+      },
+      "viewer_relevance": "feeding CFF CharStrings to a quadratic rasterizer (or glyf to a Type 2 interpreter) yields empty or corrupt outlines",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "glyf and loca tables; CFF and CFF2 tables" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.sfnt.variableFonts",
+      "kind": "content-model",
+      "subject": ["fvar", "avar", "gvar", "HVAR", "MVAR", "STAT"],
+      "value": {
+        "fvar_axes": {
+          "wght": "weight",
+          "wdth": "width",
+          "ital": "italic (typically 0 or 1)",
+          "slnt": "slant angle",
+          "opsz": "optical size"
+        },
+        "avar": "optional piecewise-linear axis-segment mapping from user-space to normalized [-1, 1] design space",
+        "deltas": "gvar stores per-glyph TrueType point deltas; HVAR/MVAR store advance and miscellaneous metric deltas; STAT names axis locations for UI"
+      },
+      "viewer_relevance": "without avar/gvar (or HVAR) a variable face snaps to the default master and ignores requested wght/opsz",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "fvar, avar, gvar, HVAR, MVAR, STAT tables" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.sfnt.colorFonts",
+      "kind": "content-model",
+      "subject": ["COLR", "CPAL", "CBDT", "CBLC", "sbix", "SVG "],
+      "value": {
+        "vector_layers": "COLR version 0 paints stacked GID layers tinted from a CPAL palette; COLR version 1 adds Paint graphs (transforms, composites, gradients) still keyed by CPAL",
+        "google_png": "CBDT pixel strikes plus CBLC location/index tables (PNG or raw bitmaps)",
+        "apple_bitmap": "sbix strikes (PNG, JPEG, or TIFF) selected by ppem",
+        "svg_ot_table": "the four-byte tag SVG (trailing space) wraps per-glyph SVG documents"
+      },
+      "viewer_relevance": "emoji and icon faces often ship only color tables; a monochrome glyf fallback may be empty or a black silhouette",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "COLR/CPAL; CBDT/CBLC; sbix; SVG table" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.sfnt.fontCollectionsTtc",
+      "kind": "packaging",
+      "subject": ["ttcf", "TTC", "OTC"],
+      "value": {
+        "header_tag": "ttcf introduces a TrueType Collection or OpenType Collection",
+        "sharing": "the collection lists multiple Offset Table offsets; faces may share glyf, CFF, GSUB, or other tables by pointing at the same file range",
+        "per_face_identity": "each face still has its own directory, name table, and cmap; table checksums are computed per shared blob, not per referencing face"
+      },
+      "viewer_relevance": "loading only the first Offset Table from a .ttc/.otc file drops sibling faces (for example bold or CJK fallback) that share outlines",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "TrueType Collection / OpenType Collection (ttcf)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.sfnt.viewerChecklist",
+      "kind": "invariant",
+      "subject": "OpenType sfnt shaping and metrics viewer checklist",
+      "value": [
+        "parse the Offset Table as big-endian; treat 0x00010000 as glyf/loca and OTTO as CFF/CFF2; verify padded table checksums and head.checksumAdjustment",
+        "select cmap subtables in Unicode-full, BMP, symbol, then Mac Roman order, and honor head.unitsPerEm plus loca short/long format",
+        "when OS/2 fsSelection bit 7 is set, size lines from sTypo* metrics; otherwise expect Win32 usWin* vs macOS hhea divergence",
+        "repeat the last hmtx/vmtx advance for glyphs beyond numberOfHMetrics/numberOfVMetrics, and classify GDEF Base/Ligature/Mark/Component before GSUB/GPOS",
+        "prefer GPOS over legacy kern; apply variable-font fvar/avar/gvar (or HVAR/MVAR) and color tables (COLR/CPAL, CBDT/CBLC, sbix, SVG) when present; iterate every ttcf face"
+      ],
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "Offset Table, head, cmap, OS/2, hmtx/vmtx, GSUB/GPOS/GDEF, fvar, COLR, ttcf" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

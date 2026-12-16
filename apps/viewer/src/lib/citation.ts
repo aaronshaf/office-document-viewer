@@ -11,6 +11,7 @@ const FORMAT_LABEL: Record<OfficeDocumentIR['format'], string> = {
   pptx: 'PPTX',
   odp: 'ODP',
   pdf: 'PDF',
+  oxps: 'OpenXPS',
 };
 
 const UNTITLED = 'Untitled document';

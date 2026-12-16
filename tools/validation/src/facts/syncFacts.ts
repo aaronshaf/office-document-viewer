@@ -60,6 +60,7 @@ function isExcludedFactSet(file: string): boolean {
   return (
     file === 'facts.schema.json' ||
     file === 'formula-evaluator-semantics.json' ||
+    file === 'dml-spreadsheet-drawings.json' ||
     file.startsWith('sml-') ||
     file.startsWith('odf-spreadsheet-') ||
     file === 'odf-datapilot.json' ||

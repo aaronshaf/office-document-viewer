@@ -1,0 +1,339 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ms-offcrypto-agile-standard",
+  "facts": [
+    {
+      "id": "offcrypto.enc.streamVersionDispatch",
+      "kind": "packaging",
+      "subject": ["EncryptionInfo stream", "EncryptionVersionInfo", "Version"],
+      "value": {
+        "version_field": "the first four bytes of the EncryptionInfo stream hold a Version structure: vMajor then vMinor, each an unsigned 16-bit little-endian integer, compared major-first",
+        "standard_encryption": "vMajor 2, 3, or 4 with vMinor 2; the header Flags select the Standard path when fCryptoAPI and fAES are both set",
+        "extensible_encryption": "vMajor 3 or 4 with vMinor 3; the Flags word must contain only the external-module bit",
+        "agile_encryption": "vMajor 4 with vMinor 4, followed by a four-byte Reserved field whose value is 0x00000040 and then an XML descriptor",
+        "rc4_cryptoapi_in_binary_documents": "vMajor 2, 3, or 4 with vMinor 2 in the binary-document header, distinguished from Standard by fCryptoAPI set and fAES clear",
+        "rc4_binary_documents": "vMajor 1 with vMinor 1 for the 40-bit RC4 header used by Office binary documents"
+      },
+      "viewer_relevance": "Dispatch on the version pair and then the header flags before reading any further bytes; an unexpected pair should be reported as unsupported rather than parsed as Standard or Agile.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.1.4 Version, §2.3.4.5 EncryptionInfo Stream (Standard Encryption), §2.3.4.6 EncryptionInfo Stream (Extensible Encryption), §2.3.4.10 EncryptionInfo Stream (Agile Encryption), §2.3.5.1 RC4 CryptoAPI Encryption Header, §2.3.6.1 RC4 Encryption Header" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.enc.headerFlagsAndLayout",
+      "kind": "content-model",
+      "subject": ["EncryptionHeaderFlags", "EncryptionHeader", "CSPName"],
+      "value": {
+        "flags": {
+          "fCryptoAPI": "selects the CryptoAPI family (RC4 when fAES is clear); must be 1 unless fExternal is 1",
+          "fDocProps": "clear when document properties are encrypted",
+          "fExternal": "set when an extensible module performs encryption; every other header field is then zero",
+          "fAES": "set for ECMA-376 AES documents; implies fCryptoAPI",
+          "ignored": "the two Reserved bits and the unused high-order bits are ignored"
+        },
+        "layout_in_order": ["Flags (4 bytes)", "SizeExtra (4 bytes, zero)", "AlgID (4 bytes, signed)", "AlgIDHash (4 bytes, signed)", "KeySize (4 bytes, bits)", "ProviderType (4 bytes)", "Reserved1 (4 bytes, ignored)", "Reserved2 (4 bytes, zero)", "CSPName (null-terminated UTF-16 string, variable)"],
+        "AlgID_values": {"0x00006801": "RC4", "0x0000660E": "AES-128", "0x0000660F": "AES-192", "0x00006610": "AES-256", "0x00000000": "determined by Flags or by the application"},
+        "AlgIDHash_values": {"0x00008004": "SHA-1", "0x00000000": "determined by the application when fExternal is set"},
+        "KeySize_rules": "a multiple of 8; RC4 CryptoAPI accepts 0x28 through 0x80 in 8-bit steps (zero means 40 bits); AES uses 0x80, 0xC0, or 0x100; zero unless fCryptoAPI is set",
+        "ProviderType_values": "0x00000001 for RC4 and 0x00000018 for AES are the conventional values; the value must match the chosen CSP"
+      },
+      "viewer_relevance": "Maps AlgID and AlgIDHash to concrete primitives before any key derivation runs, and rejects KeySize or ProviderType combinations that the flag bits do not allow.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.3.1 EncryptionHeaderFlags, §2.3.2 EncryptionHeader" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.enc.verifierLayout",
+      "kind": "content-model",
+      "subject": ["EncryptionVerifier", "SaltSize", "Salt", "EncryptedVerifier", "VerifierHashSize", "EncryptedVerifierHash"],
+      "value": {
+        "SaltSize": "uint32, fixed at 16 (0x00000010) for ECMA-376 encryption",
+        "Salt": "16 random bytes that must not reuse the plaintext verifier bytes",
+        "EncryptedVerifier": "16 bytes: a random verifier encrypted under the derived key at block 0",
+        "VerifierHashSize": "uint32 giving the digest length in bytes (20 for SHA-1)",
+        "EncryptedVerifierHash": "variable length: the encrypted digest of the plaintext verifier, 20 bytes for RC4 and 32 bytes for AES; only the first VerifierHashSize bytes of the decrypted block are meaningful"
+      },
+      "viewer_relevance": "The verifier is the only password check in the Standard and CryptoAPI formats, so a viewer must read exactly these field sizes and ignore any padding after VerifierHashSize bytes.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.3.3 EncryptionVerifier, §2.3.4.8 Password Verifier Generation (Standard Encryption)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.enc.standardKeyAndVerifier",
+      "kind": "behavior",
+      "subject": ["Standard Encryption key derivation", "password verifier", "H0", "Hfinal"],
+      "value": [
+        "Hash H is SHA-1; the password is an array of Unicode code units and the salt is the 16-byte EncryptionVerifier.Salt",
+        "Initial digest H0 = H(salt followed by password)",
+        "Iterate Hn = H(iterator followed by Hn-1) for iterator values 0 through 49,999, giving 50,000 rounds; the iterator is a 32-bit little-endian counter",
+        "Final digest Hfinal = H(Hn followed by a 4-byte block number); block 0 is used for the verifier and for the key",
+        "Key expansion uses two 64-byte pads filled with 0x36 and 0x5C: each pad is XORed with Hfinal over its first cbHash bytes, hashed to X1 and X2, and the derived key is the first cbRequiredKeyLength bytes of X1 followed by X2",
+        "Required key length must not exceed 40 bytes",
+        "Verifier creation: encrypt a random 16-byte verifier with the derived key at block 0, hash the plaintext verifier with SHA-1, and encrypt that digest into EncryptedVerifierHash",
+        "Verification: decrypt EncryptedVerifier to 16 bytes, decrypt EncryptedVerifierHash, hash the recovered verifier, and compare the first VerifierHashSize bytes; a mismatch means the password is wrong"
+      ],
+      "viewer_relevance": "Requires 50,000 SHA-1 rounds per password attempt, so brute-force resistance is weak but the cost is fixed and predictable; the verifier comparison is the decision point for accepting a password.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.3.4.7 ECMA-376 Document Encryption Key Generation (Standard Encryption), §2.3.4.8 Password Verifier Generation (Standard Encryption), §2.3.4.9 Password Verification (Standard Encryption)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.enc.standardEncryptedPackage",
+      "kind": "packaging",
+      "subject": ["EncryptedPackage stream", "StreamSize"],
+      "value": {
+        "StreamSize": "8-byte unsigned little-endian integer giving the plaintext byte count, excluding the prefix itself",
+        "EncryptedData": "ciphertext whose algorithm comes from EncryptionHeader.AlgID and whose mode is ECB for Standard Encryption",
+        "stream_length": "the physical stream may be longer than StreamSize because the cipher pads to whole blocks; viewers truncate the decrypted bytes to StreamSize",
+        "plaintext": "the decrypted bytes are the compressed OPC package as a ZIP archive",
+        "segmenting": "the 4096-byte segmentation used by Agile Encryption is specified only for Agile, not for Standard"
+      },
+      "viewer_relevance": "Read the 8-byte prefix first to size the output buffer, decrypt whole blocks, and cut the result to StreamSize before handing bytes to the ZIP reader.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.3.4.4 EncryptedPackage Stream, §2.3.4.5 EncryptionInfo Stream (Standard Encryption)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.enc.extensibleStream",
+      "kind": "packaging",
+      "subject": ["EncryptionInfo stream (Extensible Encryption)", "EncryptionData", "EncryptionProvider"],
+      "value": {
+        "header": "EncryptionVersionInfo (3.3 or 4.3), Flags carrying only fExternal, EncryptionHeaderSize that counts the module identifier, then an EncryptionHeader whose AlgID, AlgIDHash, KeySize, and ProviderType are all zero and whose CSPName holds the module GUID",
+        "info_string": "a UTF-16 string beginning with code point U+FEFF containing an EncryptionData XML element",
+        "EncryptionData": "one EncryptionProvider child with a braced-GUID Id attribute, a Url attribute pointing to where the module can be obtained, and base64 EncryptionProviderData",
+        "verifier": "an EncryptionVerifier generated with the Standard password process"
+      },
+      "viewer_relevance": "A viewer that does not host the named module cannot decrypt; it should report the module GUID and stop rather than guess an algorithm.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.3.4.6 EncryptionInfo Stream (Extensible Encryption)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.enc.agileDescriptorAndKeyData",
+      "kind": "content-model",
+      "subject": ["EncryptionInfo stream (Agile Encryption)", "encryption", "keyData", "keyEncryptors", "dataIntegrity"],
+      "value": {
+        "stream_header": "EncryptionVersionInfo 4.4, then Reserved 0x00000040, then an XmlEncryptionDescriptor XML document",
+        "namespace": "the encryption descriptor schema lives under the schemas.microsoft.com host at office/2006/encryption",
+        "root": "encryption element with children in order: keyData (exactly one), dataIntegrity (optional, normally present), keyEncryptors (exactly one, containing at least one keyEncryptor)",
+        "keyData_attributes": {
+          "saltSize": "1 to 65536 bytes",
+          "blockSize": "even value from 2 to 4096 bytes",
+          "keyBits": "eight or more, and divisible by eight",
+          "hashSize": "1 to 65536 bytes and equal to the digest length of hashAlgorithm",
+          "cipherAlgorithm": "non-empty string; AES, RC2, DES, DESX, 3DES, and 3DES_112 are defined; RC4 must not be used",
+          "cipherChaining": "ChainingModeCBC or ChainingModeCFB (8-bit window)",
+          "hashAlgorithm": "SHA-1, SHA256, SHA384, SHA512, MD5, MD4, MD2, RIPEMD-128, RIPEMD-160, or WHIRLPOOL",
+          "saltValue": "base64; the decoded length equals saltSize"
+        },
+        "spinCount_bound": "PasswordKeyEncryptor.spinCount must not exceed 10,000,000"
+      },
+      "viewer_relevance": "Parse the XML only after confirming the 4.4 version and the 0x40 reserved word, then enforce the attribute bounds so that hostile salt, block, or spin values cannot drive oversized allocations or unbounded loops.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.3.4.10 EncryptionInfo Stream (Agile Encryption)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.enc.agilePasswordKeyEncryptor",
+      "kind": "content-model",
+      "subject": ["keyEncryptor", "PasswordKeyEncryptor", "encryptedKey", "encryptedVerifierHashInput", "encryptedVerifierHashValue", "encryptedKeyValue"],
+      "value": {
+        "namespace": "password key-encryptor schema under the schemas.microsoft.com host at office/2006/keyEncryptor/password; the keyEncryptor uri attribute names this scheme",
+        "attributes": ["saltSize", "blockSize", "keyBits", "hashSize", "cipherAlgorithm", "cipherChaining", "hashAlgorithm", "saltValue", "spinCount", "encryptedVerifierHashInput", "encryptedVerifierHashValue", "encryptedKeyValue"],
+        "consistency": "cipherAlgorithm and hashAlgorithm must match the values declared under keyData; exactly one PasswordKeyEncryptor is required",
+        "generation": {
+          "encryptedVerifierHashInput": "random bytes sized to saltSize, encrypted with the salt-derived IV under a derived key for blockKey 0xfea7d2763b4b9e79, zero-padded to a block multiple",
+          "encryptedVerifierHashValue": "hash of the random bytes, encrypted the same way under blockKey 0xd7aa0f6d3061344e, zero-padded to a block multiple",
+          "encryptedKeyValue": "random intermediate key sized to keyBits, encrypted under blockKey 0x146e0be7abacd0d6, zero-padded to a block multiple"
+        },
+        "example": "§3.11 contains a hexadecimal dump of this structure as an example"
+      },
+      "viewer_relevance": "Password checking is performed by decrypting the verifier hash input and comparing its digest with the decrypted verifier hash value; the decrypted intermediate key then unlocks the package.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.3.4.10 EncryptionInfo Stream (Agile Encryption), §2.3.4.13 PasswordKeyEncryptor Generation (Agile Encryption), §3.11 PasswordKeyEncryptor (Agile Encryption)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.enc.agileKeyAndIvDerivation",
+      "kind": "behavior",
+      "subject": ["Agile key derivation", "IV derivation", "spinCount", "blockKey", "KeySalt"],
+      "value": [
+        "Hash H is the algorithm named by PasswordKeyEncryptor.hashAlgorithm; the password is an array of Unicode code units",
+        "Initial digest H0 = H(salt followed by password)",
+        "Iterate Hn = H(iterator followed by Hn-1) for spinCount rounds, with iterator counting from 0 to spinCount minus 1 as a 32-bit value",
+        "Final digest Hfinal = H(Hn followed by blockKey), where blockKey is one of the constants listed for the password key encryptor",
+        "If Hfinal is shorter than the required key length, append 0x36 bytes; if it is longer, truncate it",
+        "IV with a blockKey: H(KeySalt followed by blockKey); without one: KeySalt itself",
+        "IV sizing: append 0x36 bytes until the IV is blockSize bytes long, or truncate it when it is longer"
+      ],
+      "viewer_relevance": "Every block key yields a distinct key and IV, so a viewer must derive each one separately and must not reuse the verifier key for the intermediate key.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.3.4.11 Encryption Key Generation (Agile Encryption), §2.3.4.12 Initialization Vector Generation (Agile Encryption)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.enc.agileCertificateKeyEncryptor",
+      "kind": "content-model",
+      "subject": ["keyEncryptor", "CertificateKeyEncryptor", "X509Certificate", "certVerifier", "encryptedKeyValue"],
+      "value": {
+        "namespace": "certificate key-encryptor schema under the schemas.microsoft.com host at office/2006/keyEncryptor/certificate",
+        "attributes": ["encryptedKeyValue", "X509Certificate", "certVerifier"],
+        "X509Certificate": "base64 of a DER X.509 certificate that carries only the public key",
+        "encryptedKeyValue": "the intermediate key encrypted with that certificate's public key",
+        "certVerifier": "HMAC of the decoded certificate bytes using keyData.hashAlgorithm, keyed with the intermediate key",
+        "rotation": "when the intermediate key changes, certificate entries are rewritten but must still match the current certVerifier; entries that fail the check are discarded"
+      },
+      "viewer_relevance": "Certificate entries are optional alternatives to the password, so a viewer that cannot satisfy them should fall through to the password path, and must discard any entry whose certVerifier does not match.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.3.4.10 EncryptionInfo Stream (Agile Encryption)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.enc.agileDataIntegrity",
+      "kind": "behavior",
+      "subject": ["dataIntegrity", "encryptedHmacKey", "encryptedHmacValue", "EncryptedPackage stream"],
+      "value": {
+        "presence": "the dataIntegrity element is optional in the schema, but the specification says one should be present",
+        "attributes": ["encryptedHmacKey (base64)", "encryptedHmacValue (base64)"],
+        "generation": [
+          "Recover the intermediate key from a keyEncryptor's encryptedKeyValue",
+          "Generate a random salt whose length is keyData.saltSize",
+          "Encrypt that salt under the intermediate key, with the IV derived from keyData.saltValue and blockKey 0x5fb2ad010cb9e1f6, zero-padded to a block multiple; store the result as encryptedHmacKey",
+          "Compute an HMAC of the entire EncryptedPackage stream, including its 8-byte size prefix, keyed with the plaintext salt",
+          "Encrypt the HMAC under the same cipher and IV rule with blockKey 0xa0677f02b22c8433; store the result as encryptedHmacValue"
+        ],
+        "verification": "decrypt encryptedHmacKey to recover the salt, recompute the HMAC over the stored EncryptedPackage bytes, decrypt encryptedHmacValue, and compare"
+      },
+      "viewer_relevance": "Verify the HMAC over the raw EncryptedPackage bytes before trusting decrypted ZIP output; a failed check means the package has been altered or the key is wrong.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.3.4.10 EncryptionInfo Stream (Agile Encryption), §2.3.4.14 DataIntegrity Generation (Agile Encryption)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.enc.agileSegmentDecryption",
+      "kind": "behavior",
+      "subject": ["EncryptedPackage stream (Agile Encryption)", "4096-byte segment", "segment IV"],
+      "value": {
+        "segment_size": "plaintext is split into 4096-byte segments so that random access is practical while CBC remains usable",
+        "IV": "for segment index n, the IV is derived with the §2.3.4.12 rule using keyData.saltValue as KeySalt and blockKey equal to n encoded as a 32-bit unsigned little-endian integer, starting at zero",
+        "cipher": "CBC mode with the intermediate key, restarted with a fresh IV for each segment",
+        "tail": "the last block is padded to keyData.blockSize with arbitrary bytes; the leading StreamSize gives the true plaintext length"
+      },
+      "viewer_relevance": "Decrypt each 4096-byte segment independently with its own IV, which allows seeking, and truncate the final output to StreamSize.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.3.4.15 Data Encryption (Agile Encryption), §2.3.4.12 Initialization Vector Generation (Agile Encryption)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.enc.rc4CryptoApi",
+      "kind": "content-model",
+      "subject": ["RC4 CryptoAPI Encryption", "EncryptionVerifier", "block number"],
+      "value": {
+        "header": "version 2, 3, or 4 with minor 2; Flags with fCryptoAPI set and fAES clear; AlgID 0x00006801 (RC4); AlgIDHash 0x00008004 (SHA-1); ProviderType 0x00000001; KeySize from 0x28 to 0x80, where zero means 40 bits; CSPName names a provider supporting RC4 and SHA-1",
+        "key_derivation": "H0 = SHA-1(salt followed by password) with no iteration; Hfinal = SHA-1(H0 followed by a 32-bit block number); the key is the first keyLength bits of Hfinal, and a 40-bit key is zero-extended to 128 bits",
+        "verifier": "decrypt EncryptedVerifier and EncryptedVerifierHash as one continuous RC4 keystream at block 0, then compare SHA-1 of the 16-byte verifier against the 20-byte decrypted digest",
+        "password_limit": "255 Unicode characters"
+      },
+      "viewer_relevance": "The key derivation performs a single hash with no iteration step, which makes password guessing cheap, so a viewer should flag this format as insecure even when the password verifies.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.3.5 Office Binary Document RC4 CryptoAPI Encryption, §2.3.5.1 RC4 CryptoAPI Encryption Header, §2.3.5.2 RC4 CryptoAPI Encryption Key Generation, §2.3.5.5 Password Verifier Generation, §2.3.5.6 Password Verification" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.enc.rc4BinaryEncryption",
+      "kind": "behavior",
+      "subject": ["Office binary RC4 encryption", "RC4 Encryption Header", "TruncatedHash", "IntermediateBuffer"],
+      "value": {
+        "header": "version pair 1.1, followed by a salt field and two sixteen-byte encrypted fields: the verifier and its hash",
+        "stage_one": "H0 = MD5(password); TruncatedHash is the first 5 bytes of H0; IntermediateBuffer is 336 bytes made of 16 copies of TruncatedHash followed by the salt (21 bytes each); H1 = MD5(IntermediateBuffer)",
+        "stage_two": "TruncatedHash is the first 5 bytes of H1; Hfinal = MD5(TruncatedHash followed by the 32-bit block number); the encryption key is the first 128 bits of Hfinal",
+        "verifier": "EncryptedVerifier and EncryptedVerifierHash are decrypted as one RC4 stream at block 0; MD5 of the 16-byte verifier must match the 16-byte decrypted hash",
+        "worked_example": "§3.10.1 gives a worked example of this header"
+      },
+      "viewer_relevance": "The 40-bit input to the final hash is the only brute-force barrier, so the format offers little protection and should be treated as legacy.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.3.6 Office Binary Document RC4 Encryption, §2.3.6.1 RC4 Encryption Header, §2.3.6.2 Encryption Key Derivation, §2.3.6.3 Password Verifier Generation, §2.3.6.4 Password Verification, §3.10 Office Binary Document RC4 Encryption, §3.10.1 Encryption Header" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.enc.xorObfuscation",
+      "kind": "behavior",
+      "subject": ["XOR obfuscation", "CreatePasswordVerifier_Method1", "CreateXorArray_Method2"],
+      "value": {
+        "scope": "Office binary documents; streams are modified in place and the stored verifier is 16 bits",
+        "method_1": "used by the Excel binary format: a 16-bit verifier from a rotate-and-XOR pass over the reversed password bytes, finished with a fixed XOR constant; a 16-byte XOR array from fixed tables indexed by password length; passwords up to 15 characters",
+        "method_2": "used by the Word binary format: a 16-byte array seeded with password bytes and padded from a fixed table, with two key bytes derived from the verifier, each byte XORed and then rotated right",
+        "data_transform_method_2": "input bytes are XORed cyclically with the 16-byte array; zero input bytes and bytes whose XOR result is zero pass through unchanged",
+        "verification": "recompute the verifier with the format's method and compare it with the stored value",
+        "weakness": "passwords are truncated to 15 characters, so distinct passwords can map to the same key"
+      },
+      "viewer_relevance": "Treat XOR-obfuscated documents as unprotected, because the data can be recovered without knowing the password.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.3.7 XOR Obfuscation, §2.3.7.1 Binary Document Password Verifier Derivation Method 1, §2.3.7.2 Binary Document XOR Array Initialization Method 1, §2.3.7.5 Binary Document XOR Array Initialization Method 2, §2.3.7.6 Binary Document XOR Data Transformation Method 2, §2.3.7.7 Password Verification, §4.1.3.4 XOR Obfuscation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.enc.writeProtection",
+      "kind": "behavior",
+      "subject": ["document write protection", "write-reservation password", "binary write protection methods"],
+      "value": {
+        "scope": "write protection is separate from confidentiality; ECMA-376 write protection is defined by the OOXML Part 4 settings elements and is not restated here",
+        "binary_word": "the password is stored in plaintext and the document is not encrypted by this mechanism",
+        "binary_excel": "a 16-bit verifier from §2.3.7.1 is stored in the file; the document may also be encrypted",
+        "binary_powerpoint": "the password is stored in plaintext; if encryption is also applied, a fixed default password is used when the user supplies none, and combining the two is discouraged",
+        "iso_method": "a named hash algorithm applied to a 1-to-255-character Unicode password, with reserved algorithm names defined by the referenced binary workbook format",
+        "limit": "write protection is documented as protecting against accidental edits only"
+      },
+      "viewer_relevance": "A write-protected file is still readable; a viewer should not refuse to open it, and should treat write-reservation passwords as having no confidentiality value.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§1.3.4 Write Protection, §2.4 Document Write Protection, §2.4.1 ECMA-376 Document Write Protection, §2.4.2 Binary Document Write Protection, §2.4.2.1 Binary Document Write Protection Method 1, §2.4.2.2 Binary Document Write Protection Method 2, §2.4.2.3 Binary Document Write Protection Method 3, §2.4.2.4 ISO Write Protection Method, §4.1.4 Document Write Protection" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.enc.securityConsiderations",
+      "kind": "invariant",
+      "subject": ["encryption security considerations", "viewer checklist"],
+      "value": [
+        "Standard Encryption has no corruption detection and no CBC mode; Agile Encryption is required to use CBC with an HMAC and should be preferred for any new reading path",
+        "Prefer SHA-2 family hashes when an Agile descriptor offers a choice; MD2, MD4, MD5, and DES are not recommended",
+        "Reject or flag RC4 CryptoAPI, 40-bit RC4, and XOR obfuscation, which the specification calls insecure",
+        "Keep password input within 255 Unicode code points for ECMA-376 and binary RC4 formats; truncate or reject anything longer",
+        "Verify the HMAC before trusting decrypted ZIP output and before reporting success",
+        "Enforce the descriptor bounds (spinCount up to 10,000,000, saltSize up to 65,536, blockSize up to 4096, hashSize up to 65,536) so hostile values cannot exhaust time or memory"
+      ],
+      "viewer_relevance": "These are the checks that separate a safe reader from one that accepts a forged or corrupted package.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§4.1.3 Encryption, §4.1.3.1 ECMA-376 Document Encryption, §4.1.3.2 Office Binary Document RC4 CryptoAPI Encryption, §4.1.3.3 Office Binary Document RC4 Encryption, §4.1.3.4 XOR Obfuscation, §2.3.4.10 EncryptionInfo Stream (Agile Encryption)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.enc.constantTimeChecks",
+      "kind": "invariant",
+      "subject": ["verifier comparison", "HMAC comparison"],
+      "value": "compare verifier digests and HMAC values in time that does not depend on how many leading bytes match, so that timing differences cannot be used to recover them one byte at a time",
+      "note": "viewer hardening recommendation; the specification sections cited for this fact do not state a timing requirement",
+      "viewer_relevance": "A reader that short-circuits byte comparisons leaks verifier and HMAC prefixes to an attacker who can time repeated open attempts.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§4.1.3 Encryption, §2.3.4.9 Password Verification (Standard Encryption), §2.3.4.14 DataIntegrity Generation (Agile Encryption)" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

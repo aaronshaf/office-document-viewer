@@ -1,0 +1,187 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-east-asian-ruby",
+  "facts": [
+    {
+      "id": "wml.cjk.rubyStructure",
+      "kind": "content-model",
+      "subject": ["w:ruby", "w:rubyPr", "w:rubyBase", "w:rt"],
+      "value": {
+        "rubyBase": "w:rubyBase holds the primary East Asian characters receiving annotation",
+        "rt": "w:rt holds phonetic guide or furigana text rendered above or beside the base",
+        "rubyPr": "w:rubyPr groups alignment, font size, and language for the annotation band"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.9 w:ruby (CT_Ruby)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.cjk.rubyAlign",
+      "kind": "value-space",
+      "subject": "w:rubyPr/w:rubyAlign/@w:val",
+      "value": ["center", "distributeLetter", "distributeSpace", "left", "right", "rightVertical"],
+      "note": "rightVertical stacks guide text along the inline progression edge for vertical flow paragraphs",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.2 w:rubyAlign, §17.18.73 ST_RubyAlign" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.cjk.rubyFontMetrics",
+      "kind": "attributes",
+      "subject": ["w:rubyPr/w:hps", "w:rubyPr/w:hpsRaise", "w:rubyPr/w:hpsBaseText", "w:rubyPr/w:lid"],
+      "value": {
+        "hps": "annotation font size in half-points (same unit as w:sz)",
+        "hpsRaise": "vertical offset of ruby text relative to base em-box in half-points",
+        "hpsBaseText": "optional base text size override inside the ruby block",
+        "lid": "BCP-47 language tag selecting annotation font linking"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.3–§17.4.5 w:hps, w:hpsRaise, w:hpsBaseText, w:lid" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.cjk.eastAsianLayout",
+      "kind": "attributes",
+      "subject": "w:eastAsianLayout",
+      "value": {
+        "attrs": {
+          "id": "opaque integer token pairing combined runs",
+          "combine": "when true, merges two lines of text into one horizontal slot (two-lines-in-one)",
+          "combineBrackets": ["none", "round", "square", "angle", "curly"],
+          "vert": "tatenakayoko: renders horizontal Latin inside vertical columns",
+          "vertCompress": "compresses combined horizontal text when vertical space is tight"
+        }
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.3 w:eastAsianLayout (CT_EastAsianLayout)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.cjk.kinsoku",
+      "kind": "default",
+      "subject": "w:pPr/w:kinsoku",
+      "value": "defaults to true when omitted; enables East Asian line-start and line-end prohibition sets so certain punctuation and small kana may not begin or end a line",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.12 w:kinsoku" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.cjk.overflowAndTopLinePunct",
+      "kind": "behavior",
+      "subject": ["w:pPr/w:overflowPunct", "w:pPr/w:topLinePunct"],
+      "value": {
+        "overflowPunct": "allows trailing CJK punctuation to hang beyond the right margin instead of forcing an earlier break",
+        "topLinePunct": "compresses opening punctuation at line start by pulling following glyphs leftward"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.19 w:overflowPunct, §17.3.1.37 w:topLinePunct" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.cjk.autoSpaceDEandDN",
+      "kind": "behavior",
+      "subject": ["w:pPr/w:autoSpaceDE", "w:pPr/w:autoSpaceDN"],
+      "value": {
+        "autoSpaceDE": "inserts automatic quarter-em space between East Asian ideographs and Latin letters when true (default true)",
+        "autoSpaceDN": "inserts automatic quarter-em space between East Asian ideographs and European numerals when true (default true)"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.2 w:autoSpaceDE, §17.3.1.3 w:autoSpaceDN" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.cjk.wordWrap",
+      "kind": "default",
+      "subject": "w:pPr/w:wordWrap/@w:val",
+      "value": "defaults to true (break Latin words at word boundaries); when false, CJK paragraphs may break Latin words mid-word to fill lines",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.41 w:wordWrap" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.cjk.textDirection",
+      "kind": "value-space",
+      "subject": ["w:sectPr/w:textDirection/@w:val", "w:tcPr/w:textDirection/@w:val"],
+      "value": ["lrTb", "tbRl", "btLr", "lrTbV", "tbRlV", "tbLrV"],
+      "note": "section-level direction establishes column progression; cell-level overrides apply inside table grids",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.1.39 w:textDirection, §17.4.78 w:tbl TextDirection" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.cjk.docGrid",
+      "kind": "attributes",
+      "subject": ["w:sectPr/w:docGrid", "w:pPr/w:snapToGrid"],
+      "value": {
+        "type": ["default", "lines", "linesAndChars", "snapToChars"],
+        "linePitch": "twips between horizontal grid lines when type includes lines",
+        "charSpace": "maximum characters per line when type includes chars",
+        "snapToGrid": "paragraph-level w:snapToGrid (default true) rounds line heights to docGrid pitch"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.6.1.13 w:docGrid, §17.3.1.30 w:snapToGrid" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.cjk.emphasisMarks",
+      "kind": "value-space",
+      "subject": "w:rPr/w:em/@w:val",
+      "value": ["dot", "comma", "circle", "underDot"],
+      "note": "East Asian emphasis dots rendered above or beside glyphs depending on text direction",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.1 w:em (CT_Em)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.cjk.fitText",
+      "kind": "attributes",
+      "subject": "w:rPr/w:fitText",
+      "value": {
+        "val": "target inline width in twips the run must compress or expand to fill",
+        "id": "pairs adjacent fitText runs that share one distributed width slot"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.3 w:fitText (CT_FitText)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.cjk.combineAndVerticalFlow",
+      "kind": "behavior",
+      "subject": ["w:eastAsianLayout/@w:combine", "w:eastAsianLayout/@w:vert", "w:rubyAlign='rightVertical'"],
+      "value": "combined two-lines-in-one and tatenakayoko horizontal-in-vertical layouts interact with ruby rightVertical alignment and docGrid char counts to size vertical columns",
+      "viewer_relevance": "HTML viewers must not treat combine=true runs as ordinary inline spans; width is driven by grid and orientation flags",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.3 w:eastAsianLayout, §17.4.2 w:rubyAlign" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "wml.cjk.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "apply w:kinsoku, w:overflowPunct, and w:topLinePunct during CJK line breaking before Latin word-wrap rules",
+        "honor w:docGrid linePitch via w:snapToGrid when sectPr sets lines or linesAndChars",
+        "render w:ruby rt text using w:hps and w:rubyAlign independent of surrounding w:rPr/w:sz",
+        "respect w:textDirection on sectPr and tcPr when positioning columns and ruby bands",
+        "expand w:fitText runs to the declared twip width without reflowing unrelated siblings"
+      ],
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1, §17.4.9, §17.6.1" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

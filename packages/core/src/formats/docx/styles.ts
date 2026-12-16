@@ -532,6 +532,80 @@ export function htmlAutoSpacingPtFromSettings(settingsRoot: XmlElement | undefin
   return parseToggleAttr(el) === 'on' ? HTML_PARAGRAPH_AUTO_SPACING_COMPAT_PT : HTML_PARAGRAPH_AUTO_SPACING_PT;
 }
 
+/**
+ * Document-level `w:compat` flags from `word/settings.xml`.
+ * Extra keys beyond the IR `compat` shape are preserved at runtime; spacing defaults are never changed here.
+ */
+export interface DocxCompatFlags {
+  readonly noLeading?: boolean;
+  readonly suppressTopSpacing?: boolean;
+  readonly suppressTopSpacingWP?: boolean;
+  readonly useSingleBorderforContiguousCells?: boolean;
+  readonly balanceSingleByteDoubleByteWidth?: boolean;
+  readonly spaceForUL?: boolean;
+  readonly ulTrailSpace?: boolean;
+  readonly doNotExpandShiftReturn?: boolean;
+  readonly suppressSpBfAfterPgBrk?: boolean;
+  readonly autoSpaceLikeWord95?: boolean;
+}
+
+/** Parsed `w:settings` compat rows. `compatibilityMode` is omitted when the named setting is absent (Word default is 12). */
+export interface ParsedDocxSettings {
+  readonly compatibilityMode?: number;
+  readonly compat?: DocxCompatFlags;
+}
+
+const COMPAT_BOOLEAN_FLAGS = [
+  'noLeading',
+  'suppressTopSpacing',
+  'suppressTopSpacingWP',
+  'useSingleBorderforContiguousCells',
+  'balanceSingleByteDoubleByteWidth',
+  'spaceForUL',
+  'ulTrailSpace',
+  'doNotExpandShiftReturn',
+  'suppressSpBfAfterPgBrk',
+  'autoSpaceLikeWord95',
+] as const;
+
+function parseCompatibilityMode(compat: XmlElement): number | undefined {
+  let mode: number | undefined;
+  for (const setting of childElements(compat, NS.w, 'compatSetting')) {
+    if (wAttr(setting, 'name') !== 'compatibilityMode') continue;
+    const n = Number.parseInt(wAttr(setting, 'val') ?? '', 10);
+    // Last-wins for duplicate name+uri rows (MS-OI29500 CT_CompatSetting).
+    if (Number.isInteger(n) && n > 0) mode = n;
+  }
+  return mode;
+}
+
+function parseCompatBooleanFlags(compat: XmlElement): DocxCompatFlags | undefined {
+  const out: { -readonly [K in keyof DocxCompatFlags]: DocxCompatFlags[K] } = {};
+  let any = false;
+  for (const name of COMPAT_BOOLEAN_FLAGS) {
+    if (parseToggleAttr(wChild(compat, name)) !== 'on') continue;
+    out[name] = true;
+    any = true;
+  }
+  return any ? out : undefined;
+}
+
+/**
+ * Reads `w:settings/w:compat` (legacy boolean children + `w:compatSetting` rows).
+ * Additive only: never mutates paragraph auto-spacing, page spacing, or other live-parse defaults.
+ */
+export function parseSettings(settingsRoot: XmlElement | undefined): ParsedDocxSettings {
+  if (settingsRoot === undefined) return {};
+  const compat = wChild(settingsRoot, 'compat');
+  if (compat === undefined) return {};
+  const compatibilityMode = parseCompatibilityMode(compat);
+  const flags = parseCompatBooleanFlags(compat);
+  return {
+    ...(compatibilityMode !== undefined ? { compatibilityMode } : {}),
+    ...(flags !== undefined ? { compat: flags } : {}),
+  };
+}
+
 function effectiveShowOriginal(options?: ParsePropsOptions): boolean {
   return options?.showOriginal === true || liveParse.showOriginal;
 }

@@ -1,0 +1,228 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-masters-handouts-modern-ext",
+  "facts": [
+    {
+      "id": "pml.modext.notesMaster",
+      "kind": "packaging",
+      "subject": ["p:notesMaster", "ppt/notesMasters/notesMaster1.xml", "p:notesStyle", "p:clrMap"],
+      "value": {
+        "part": "ppt/notesMasters/notesMaster1.xml",
+        "placeholders": ["sldImg", "body", "hdr", "ftr", "dt", "sldNum"],
+        "notesStyle": "p:notesStyle carries nine stacked paragraph levels (a:lvl1pPr through a:lvl9pPr) that seed speaker-note body text",
+        "clrMap": "p:clrMap remaps the twelve theme color roles for notes pages independently of the slide master"
+      },
+      "viewer_relevance": "notes print and notes-view paint the slide thumbnail into sldImg and flow speaker text through the body placeholder using notesStyle, not sldMaster txStyles",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.4 Notes Master Part, §19.3.1.27 notesMaster, §19.3.1.28 notesStyle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.modext.handoutMaster",
+      "kind": "packaging",
+      "subject": ["p:handoutMaster", "ppt/handoutMasters/handoutMaster1.xml"],
+      "value": {
+        "part": "ppt/handoutMasters/handoutMaster1.xml",
+        "placeholders": ["hdr", "ftr", "dt", "sldNum"],
+        "grid": "printed sheets place 1, 2, 3, 4, 6, or 9 slide thumbnails; there is no 5-/7-/8-up option",
+        "chrome": "header, footer, date, and page-number placeholders live on the handout master and stay independent of slide-master chrome"
+      },
+      "viewer_relevance": "handout export tiles slides onto the handout master page using the selected n-up count and draws hdr/ftr/dt/sldNum from this part",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.3 Handout Master Part, §19.3.1.24 handoutMaster" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.modext.photoAlbum",
+      "kind": "attributes",
+      "subject": "p:presentation/p:photoAlbum",
+      "value": {
+        "bw": "boolean; true forces album pictures to grayscale",
+        "showCaptions": "boolean; true surfaces caption text under each picture",
+        "layout": ["fitToSlide", "1pic", "2pic", "4pic", "1picTitle", "2picTitle", "4picTitle"],
+        "frame": ["frameStyle1", "frameStyle2", "frameStyle3", "frameStyle4", "frameStyle5", "frameStyle6", "frameStyle7"]
+      },
+      "viewer_relevance": "album-generated decks honor layout density and frame chrome when re-opening the photo-album designer, while static viewers just render the resulting slides",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.24 photoAlbum, §19.7.8 ST_PhotoAlbumLayout, §19.7.7 ST_PhotoAlbumFrameShape" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.modext.presentationPr",
+      "kind": "content-model",
+      "subject": ["ppt/presProps.xml", "p:presentationPr", "p:htmlPubPr", "p:webPr", "p:prnPr"],
+      "value": {
+        "htmlPubPr": "HTML publish options (framed pages, speaker-note inclusion, navigation chrome) for save-as-web output",
+        "webPr": "browser-show flags such as looping, animation playback, and kiosk advancement",
+        "prnWhat": ["slides", "handouts1", "handouts2", "handouts3", "handouts4", "handouts6", "handouts9", "notes", "outline"],
+        "clrMode": ["clr", "gray", "pureBw"],
+        "frameSlides": "boolean; true draws a border around each printed thumbnail"
+      },
+      "viewer_relevance": "print dialogs and grayscale previews read p:prnPr; htmlPubPr/webPr only matter for HTML or browser-show exporters",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.6 Presentation Properties, §19.2.2 presentationPr, §19.2.1.28 prnPr, §19.2.2.11 htmlPubPr, §19.2.2.20 webPr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.modext.sectionLst",
+      "kind": "content-model",
+      "subject": ["p14:sectionLst", "p14:section", "p14:sldIdLst"],
+      "value": {
+        "host": "p:extLst on presentation.xml; each p14:section has a display @name and a GUID @id",
+        "membership": "p14:sldIdLst lists p14:sldId/@id values so slides belong to one collapsible sorter group",
+        "ui": "section headers appear in the slide sorter; collapsing a section hides its members from the navigator without deleting them"
+      },
+      "viewer_relevance": "outline and sorter panes should group slides by section and keep collapsed groups out of sequential navigation until expanded",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.8 CT_SectionList, p14:sectionLst, p14:section, p14:sldIdLst" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.modext.p14Media",
+      "kind": "content-model",
+      "subject": ["p14:media", "p14:trim", "p14:fade", "p14:bmkLst"],
+      "value": {
+        "refs": "audio and video parts under ppt/media/* via r:embed (package-internal) or r:link (external target)",
+        "trim": "p14:trim @st and @end mark the play window in milliseconds",
+        "fade": "p14:fade sets inbound and outbound audio/video fade durations",
+        "bookmarks": "p14:bmkLst named time markers that later show events can seek to"
+      },
+      "viewer_relevance": "static slides show the poster p:pic; players honor trim/fade and jump to bookmark names when a show event fires",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.13 p14:media, CT_Media, p14:trim, p14:fade, p14:bmkLst" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.3.1.33 nvPr media hooks" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.modext.showEvtLst",
+      "kind": "content-model",
+      "subject": ["p14:showEvtLst", "p14:laserClr", "p14:bmkTgt"],
+      "value": {
+        "events": "p14:showEvtLst records live-show actions (laser, ink, bookmark seeks) that replay during slideshow",
+        "laserClr": "p14:laserClr stores the presenter laser-pointer colour applied on playback",
+        "bmkTgt": "p14:bmkTgt names a p14:bmkLst marker so a show event can seek media to that instant"
+      },
+      "viewer_relevance": "slideshow players restage laser colour and bookmark seeks; static/print views ignore the event list",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.20 p14:showEvtLst, p14:laserClr, p14:bmkTgt" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.modext.p15Guides",
+      "kind": "attributes",
+      "subject": ["p15:notesGuideLst", "p15:sldGuideLst"],
+      "value": {
+        "lists": "p15:notesGuideLst lines notes pages; p15:sldGuideLst lines ordinary slides",
+        "orient": ["horz", "vert"],
+        "pos": "offset along the unused axis, in 1/8 pt",
+        "color": "optional a:srgbClr child tints that guide independently of the older p:guideLst / p14:sldGuideLst colours"
+      },
+      "viewer_relevance": "editors restore alignment guides; rasterizers and print pipelines skip them",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.3.1.4 p15:sldGuideLst, §2.3.1.5 p15:notesGuideLst" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.modext.presenceAndThreading",
+      "kind": "content-model",
+      "subject": ["p15:presenceInfo", "p15:threadingInfo"],
+      "value": {
+        "presenceInfo": "ties a comment author to a provider/user pair so co-author identities survive beyond display names",
+        "threadingInfo": "links a reply to its parent comment so PowerPoint 2013+ conversation trees reconstruct in order",
+        "scope": "modern comment parts; classic p:cmLst comments remain the visual fallback"
+      },
+      "viewer_relevance": "comment panes should nest replies via threadingInfo and label authors from presenceInfo when both are present",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.3.1.10 p15:presenceInfo, §2.3.1.11 p15:threadingInfo" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.modext.creationAndTableIds",
+      "kind": "attribute",
+      "subject": ["p16:creationId", "p16:rowId", "p16:colId"],
+      "value": {
+        "creationId": "stable GUID stamped on a slide (and related master/layout objects) so co-authoring and morph pairing keep identity after edits",
+        "rowId": "stable GUID on a table row",
+        "colId": "stable GUID on a table column",
+        "rule": "identity tokens must round-trip even when visual properties change"
+      },
+      "viewer_relevance": "diff, merge, and morph engines key off these GUIDs rather than document order",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.4.1.1 p16:creationId, p16:rowId, p16:colId" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.modext.morphTransition",
+      "kind": "behavior",
+      "subject": ["p159:morph", "p:cNvPr/@name"],
+      "value": {
+        "option": ["byObject", "byWord", "byChar"],
+        "pairing": "byObject interpolates whole shapes; byWord and byChar split text runs before interpolating",
+        "bang_bang": "a p:cNvPr/@name that begins with '!!' pins an explicit mate: the remainder of the name must match on the next slide"
+      },
+      "viewer_relevance": "animated presenters lerp matched geometry; static viewers draw each slide's authored positions and ignore the morph option",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "p159:morph CT_Morph, @option byObject/byWord/byChar" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.modext.extLstDispatch",
+      "kind": "behavior",
+      "subject": ["p:extLst", "p:ext/@uri"],
+      "value": {
+        "dispatch": "each p:ext is selected by its @uri GUID token; known tokens unpack nested p14/p15/p16/p159 payloads",
+        "unknown": "unrecognized p:ext blocks must be kept byte-for-byte on save so later editors still see their extensions",
+        "ignorable": "markup-compatibility ignorable prefixes let older readers skip the inner markup without dropping the wrapper"
+      },
+      "viewer_relevance": "round-trip writers that strip unknown p:ext children silently drop sections, media trim, morph, and creation IDs",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2.1.11 extLst, §19.3.1.21 ext" },
+        { "spec": "MS-PPTX", "ref": "§2.1.3 extension list URI dispatch" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.modext.tagLst",
+      "kind": "packaging",
+      "subject": ["p:tagLst", "ppt/tags/tagN.xml", "p:tag"],
+      "value": {
+        "part": "ppt/tags/tagN.xml",
+        "rows": "p:tagLst/p:tag pairs @name with @val as opaque Unicode strings",
+        "hooks": "presentation, slide, and shape p:tags/@r:id relationships point at those parts"
+      },
+      "viewer_relevance": "tags never paint; add-ins and generators stash semantic keys here without changing layout",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.15 Tag Part, §19.3.2.5 tagLst, §19.3.1.48 tags" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.modext.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "size notes pages from p:notesSz and fill sldImg/body/hdr/ftr/dt/sldNum from the notes master",
+        "tile handouts to 1/2/3/4/6/9 thumbs using p:prnPr/@prnWhat and handout-master chrome",
+        "group sorter navigation by p14:sectionLst and keep unknown p:ext wrappers on save",
+        "play p14:media inside @st/@end, seek p14:bmkTgt, and restage p14:laserClr only during slideshow",
+        "pair morph mates by identical names, honoring a leading '!!' as an explicit pin"
+      ],
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.2–§19.3 notes/handout/presProps" },
+        { "spec": "MS-PPTX", "ref": "p14/p15/p16/p159 modern presentation extensions" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

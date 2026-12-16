@@ -1,0 +1,204 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-database-xforms",
+  "facts": [
+    {
+      "id": "odf.dbxf.odbPackageAndRootBody",
+      "kind": "packaging",
+      "subject": [".odb", "office:database", "content.xml"],
+      "value": {
+        "mimetype": "application/vnd.oasis.opendocument.database",
+        "extension": ".odb",
+        "root_body": "office:body/office:database inside content.xml",
+        "top_children": ["db:data-source", "db:forms", "db:reports", "db:queries", "db:table-representations", "db:schema-definition"]
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 Appendix C MIME Types, Part 3 §3.3, §12.1 office:database" },
+        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 2 Appendix C MIME Types, Part 3 §12.1 office:database" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbxf.dataSourceConnection",
+      "kind": "content-model",
+      "subject": ["db:data-source", "db:connection-data", "db:connection-resource", "db:database-description", "db:file-based-database", "db:server-database"],
+      "value": {
+        "container": "db:data-source/db:connection-data",
+        "connection_resource": "db:connection-resource/@xlink:href holding a driver connection string or embedded engine locator",
+        "structured_description": {
+          "file_based": "db:database-description/db:file-based-database with @xlink:href, @db:media-type, and @db:extension",
+          "server_based": "db:database-description/db:server-database with @db:type, @db:hostname, @db:port, @db:database-name, and @db:local-socket"
+        }
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §12.2.1–12.2.6 db:data-source and db:connection-data" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbxf.loginAndDriverSettings",
+      "kind": "attributes",
+      "subject": ["db:login", "db:driver-settings", "db:application-connection-settings"],
+      "value": {
+        "db:login": ["@db:user-name", "@db:is-password-required", "@db:use-system-user"],
+        "db:driver-settings": ["@db:system-driver-settings", "@db:base-dn", "@db:parameter-name-substitution", "child db:auto-increment", "child db:delimiter"],
+        "db:application-connection-settings": ["@db:is-table-name-length-limited", "@db:enable-sql92-check", "@db:append-table-alias-name", "@db:max-row-count", "child db:table-filter"]
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §12.2.7 db:login, §12.2.8 db:driver-settings, §12.2.15 db:application-connection-settings" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbxf.queriesAndCollections",
+      "kind": "content-model",
+      "subject": ["db:queries", "db:query", "db:query-collection", "@db:command", "@db:escape-processing"],
+      "value": {
+        "container": "db:queries grouping db:query elements and nested db:query-collection/@db:name folders",
+        "query_attrs": {
+          "db:name": "stored query identifier",
+          "db:command": "SQL query text stored as metadata",
+          "db:escape-processing": "boolean (default true) enabling database-agnostic SQL escape syntax translation"
+        },
+        "children": ["db:order-statement", "db:filter-statement", "db:columns"]
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §12.4 db:queries, §19.35 db:command, §19.44 db:escape-processing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbxf.formsAndReportsSubdocuments",
+      "kind": "packaging",
+      "subject": ["db:forms", "db:reports", "db:component", "db:component-collection"],
+      "value": {
+        "containers": ["db:forms", "db:reports"],
+        "entries": "db:component (and hierarchical db:component-collection) carrying @db:name, @db:as-template, and @xlink:href",
+        "embedded_subdocs": "referenced @xlink:href paths point to standalone ODF Text or Spreadsheet sub-packages stored inside forms/ and reports/ folders in the .odb ZIP and listed in META-INF/manifest.xml"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §12.3 db:forms and db:reports, db:component" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbxf.tableRepresentationsAndColumns",
+      "kind": "content-model",
+      "subject": ["db:table-representations", "db:table-representation", "db:column-definitions", "db:column-definition", "@db:default-value", "@db:visible"],
+      "value": {
+        "table_representations": "db:table-representations/db:table-representation carries presentation styling and child db:columns/db:column (@db:name, @db:visible default true, @db:default-value, @db:style-name, @db:number-style-name)",
+        "column_definitions": "db:column-definitions/db:column-definition specifies logical schema metadata (@db:name, @db:type-name, @db:precision, @db:scale, @db:is-nullable, @db:default-value)"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §12.5, §12.7, §12.9–12.10, §19.38 db:default-value, §19.90 db:visible" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbxf.officeFormsAndDataBinding",
+      "kind": "attributes",
+      "subject": ["office:forms", "form:form", "@form:automatic-focus", "@form:apply-design-mode", "@form:datasource", "@form:command-type", "@form:command", "@form:filter", "@form:order"],
+      "value": {
+        "office_forms_attrs": {
+          "form:automatic-focus": "boolean (default false)",
+          "form:apply-design-mode": "boolean (default true)"
+        },
+        "form_data_attrs": {
+          "form:datasource": "named registered data source or relative .odb target",
+          "form:command-type": "enum: table, query, or command",
+          "form:command": "table name, query name, or raw SQL statement selected by form:command-type",
+          "form:filter": "SQL WHERE clause fragment paired with @form:apply-filter",
+          "form:order": "SQL ORDER BY expression"
+        }
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §13.2 office:forms, §13.3 form:form, §19.250–19.257, §19.266, §19.272, §19.295" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbxf.formConnectionResource",
+      "kind": "content-model",
+      "subject": ["form:form", "form:connection-resource", "@xlink:href"],
+      "value": {
+        "element": "form:connection-resource inside form:form",
+        "attr": "xlink:href",
+        "purpose": "supplies a direct database connection URI for the enclosing form without requiring a pre-registered host @form:datasource name"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §13.3 form:form, §13.4.2 form:connection-resource" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbxf.xformsModelInstanceAndBind",
+      "kind": "content-model",
+      "subject": ["office:forms", "xforms:model", "xforms:instance", "xforms:bind"],
+      "value": {
+        "host": "xforms:model child inside office:forms",
+        "instance_data": "xforms:instance embeds the inline XML data tree bound to form controls",
+        "bind_constraints": "xforms:bind declares @id and @nodeset XPath selectors with model-item attributes @calculate, @readonly, @required, @relevant, @constraint, and @type"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §13.2 office:forms, §13.3 form:form XForms integration" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbxf.controlToXformsBinding",
+      "kind": "attributes",
+      "subject": ["form:text", "form:checkbox", "form:listbox", "@xforms:bind", "@form:xforms-list-source"],
+      "value": {
+        "binding_attr": "@xforms:bind on form:text, form:checkbox, form:listbox, and sibling form:* controls references an xforms:bind/@id rule",
+        "list_source": "@form:xforms-list-source binds listbox option labels/values to an XForms instance nodeset",
+        "static_fallback": "viewers fall back to cached @form:current-value, @form:current-state, or serialized xforms:instance values when displaying forms statically"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §13.5 form controls, §19.319 form:xforms-list-source, §19.914 xforms:bind" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbxf.submissionAndDriverSecurityInvariant",
+      "kind": "invariant",
+      "subject": ["xforms:submission", "form:submission", "db:connection-resource", "form:connection-resource", "@form:command"],
+      "value": "Static and sandboxed viewers MUST treat database connectors and XForms submissions (<xforms:submission>/<form:submission> @action/@method, @form:xforms-submission, <form:form @form:href>) as strictly inert: never invoke ODBC/JDBC drivers, never execute @db:command or @form:command SQL statements, and never perform HTTP/network submissions.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §12.2, §13.3, §19.275, §19.289, §19.320" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbxf.embeddedDatabaseBinaryStreams",
+      "kind": "packaging",
+      "subject": ["database/", "database/script", "database/data", "database/firebird.fdb"],
+      "value": {
+        "stream_prefix": "database/ inside .odb ZIP packages",
+        "hsqldb_streams": ["database/properties", "database/script", "database/data", "database/backup"],
+        "firebird_streams": ["database/firebird.fdb"],
+        "viewer_rule": "database/* streams are engine-specific binary files outside ODF XML layout; static viewers inspect content.xml metadata and render embedded forms/ or reports/ ODF subdocuments without loading database engines"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 §3.2 Package, Part 3 §12.2.1 db:connection-data" },
+        { "spec": "LibreOffice-ODF-extensions", "ref": "Base .odb embedded HSQLDB and Firebird database/ archive layout" }
+      ],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "odf.dbxf.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "recognize .odb packages via application/vnd.oasis.opendocument.database and office:body/office:database",
+        "render embedded forms/ and reports/ ODF subdocuments using the normal writer/calc pipeline while ignoring database/* binary blobs",
+        "surface db:queries and db:table-representations / db:column-definitions only as read-only schema/query metadata",
+        "display XForms-bound controls via cached @form:current-value / @form:current-state or read-only xforms:instance snapshots",
+        "never run SQL queries, load ODBC/JDBC or embedded HSQLDB/Firebird engines, or fire HTTP xforms:submission actions"
+      ],
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §12, §13.2–13.5" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -42,15 +42,19 @@
     "showcase": {
       "docx": {
         "title": "示例专著",
-        "desc": "20 页示例 · 图表、OMML 公式、脚注、分栏、修订记录"
+        "desc": "20 页双栏研究论文 · 脚注、公式、图表、无障碍结构"
       },
       "odt": {
         "title": "OpenDocument 版本",
-        "desc": "20 页 OpenDocument 文本 · 同一专著的原生 ODF 版本"
+        "desc": "20 页 OpenDocument 文本 · 同一研究论文的原生 ODF 版本"
       },
       "pdf": {
         "title": "带标签的 PDF 版本",
-        "desc": "20 页带标签 PDF · 阅读顺序、标题、替代文本、可选文本"
+        "desc": "20 页带标签 PDF · 同一研究论文，含阅读顺序、标题、替代文本"
+      },
+      "oxps": {
+        "title": "OpenXPS 版本",
+        "desc": "20 页研究论文 · ECMA-388 固定版式、阅读结构、大纲"
       },
       "pptx": {
         "title": "演示文稿",

@@ -1,0 +1,233 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-collections-threads-webcapture",
+  "facts": [
+    {
+      "id": "pdf.collweb.collectionCatalogView",
+      "kind": "content-model",
+      "subject": ["/Catalog /Collection", "/Type /Collection", "/View"],
+      "value": {
+        "location": "optional dictionary on the document catalog configuring PDF portfolio presentation over embedded files",
+        "Type": "/Collection (optional type name)",
+        "View": {
+          "/D": "details mode showing schema columns (default when omitted)",
+          "/T": "tile mode showing attachment cards",
+          "/H": "collection user interface starts hidden",
+          "/C": "custom navigator mode (used when a /Navigator entry is present)"
+        }
+      },
+      "viewer_relevance": "when /Collection exists on the catalog, the viewer should treat the PDF as a portfolio container rather than showing only the stub cover page",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.3.5 Collections, Table 155" },
+        { "spec": "ISO-32000-2", "ref": "§12.3.5 Collections" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.collweb.collectionInitialDocAndCover",
+      "kind": "behavior",
+      "subject": ["/Collection /D", "/Names /EmbeddedFiles", "cover sheet"],
+      "value": {
+        "D": "byte string naming a key in the catalog /Names /EmbeddedFiles name tree for the attachment to open initially",
+        "absent_or_missing": "when /D is omitted or does not match an embedded file entry, viewers fall back to the PDF document's own cover sheet pages",
+        "cover_sheet": "the standard page tree of a portfolio PDF usually holds a single notice page instructing legacy viewers to open attachments"
+      },
+      "viewer_relevance": "displaying only page 1 without checking /Collection /D leaves users staring at a generic 'install a newer viewer' cover sheet instead of the primary attachment",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.3.5.2 Collection Dictionaries" },
+        { "spec": "ISO-32000-2", "ref": "§12.3.5.2 Collection dictionaries" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.collweb.collectionSchemaFields",
+      "kind": "content-model",
+      "subject": ["/Collection /Schema", "/Type /CollectionSchema", "/Type /CollectionField", "/Subtype"],
+      "value": {
+        "Schema": "dictionary (/Type /CollectionSchema) mapping internal column key names to /Type /CollectionField dictionaries",
+        "field_subtypes": {
+          "custom_values": ["/S (text string)", "/D (date)", "/N (number)"],
+          "file_derived": ["/F (file name)", "/Desc (description)", "/ModDate (modification date)", "/CreationDate (creation date)", "/Size (uncompressed byte size)"],
+          "pdf_2_0": "/CompressedSize (compressed byte count of the embedded file stream added in ISO 32000-2)"
+        }
+      },
+      "viewer_relevance": "file-derived subtypes pull metadata straight from each Filespec and its EF stream /Params, whereas /S, /D, and /N read custom per-item /CI entries",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.3.5.3 Collection Schema Dictionary, Table 156–157" },
+        { "spec": "ISO-32000-2", "ref": "§12.3.5.3 Collection schema dictionary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.collweb.collectionFieldDisplay",
+      "kind": "attributes",
+      "subject": ["/CollectionField", "/N", "/O", "/V", "/E"],
+      "value": {
+        "N": "required text string giving the localized column header label shown in the portfolio UI",
+        "O": "optional integer controlling left-to-right display ordering of columns",
+        "V": "optional boolean indicating whether the column is visible initially (default true)",
+        "E": "optional boolean indicating whether interactive editors allow modifying this field (default false)"
+      },
+      "viewer_relevance": "viewers should sort columns by ascending /O rather than dictionary key order and hide fields where /V is false",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.3.5.3 Collection Field Dictionary, Table 157" },
+        { "spec": "ISO-32000-2", "ref": "§12.3.5.3 Collection field dictionary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.collweb.collectionSortOrder",
+      "kind": "attributes",
+      "subject": ["/Collection /Sort", "/Type /CollectionSort", "/S", "/A"],
+      "value": {
+        "Sort": "dictionary (/Type /CollectionSort) specifying default row ordering for portfolio items",
+        "S": "required schema field name or array of field names defining primary and tie-breaker sort keys",
+        "A": "optional boolean or array of booleans matching /S (true for ascending, false for descending; defaults to true)"
+      },
+      "viewer_relevance": "viewers must accept either a single scalar or an array for both /S and /A and align multi-key sort directions element-by-element",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.3.5.4 Collection Sort Dictionary, Table 158" },
+        { "spec": "ISO-32000-2", "ref": "§12.3.5.4 Collection sort dictionary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.collweb.collectionItemSubitem",
+      "kind": "content-model",
+      "subject": ["/Filespec /CI", "/Type /CollectionItem", "/Type /CollectionSubitem", "/D", "/P"],
+      "value": {
+        "CI": "dictionary (/Type /CollectionItem) attached to a file specification dictionary storing values keyed by schema field names",
+        "direct_values": "each entry in /CI may hold a raw string, PDF date string, or number matching the schema field /Subtype",
+        "CollectionSubitem": "alternatively a dictionary (/Type /CollectionSubitem) carrying /D (the typed data value) and /P (an optional prefix text string prepended when displaying)"
+      },
+      "viewer_relevance": "sorting and filtering must compare /D's underlying date or numeric value while display cells render /P concatenated ahead of the formatted /D value",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.3.5.5 Collection Items, Tables 159–160" },
+        { "spec": "ISO-32000-2", "ref": "§12.3.5.6 Collection items" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.collweb.collectionFoldersPdf20",
+      "kind": "content-model",
+      "subject": ["/Collection /Folders", "/Type /Folder", "/ID", "/Name", "/Parent", "/Child", "/Next", "/CI"],
+      "value": {
+        "Folders": "PDF 2.0 /Collection entry pointing to the root /Type /Folder dictionary for hierarchical portfolio organization",
+        "folder_keys": {
+          "ID": "required integer uniquely identifying the folder across the collection",
+          "Name": "required text string naming the folder in the UI",
+          "Parent": "indirect reference to the parent folder (omitted on the root folder)",
+          "Child": "indirect reference to the first child subfolder",
+          "Next": "indirect reference to the next sibling folder under the same parent",
+          "CI": "optional /CollectionItem metadata dictionary attached to the folder itself"
+        },
+        "file_linkage": "each embedded Filespec links into a folder by referencing that folder's /ID or parent folder dictionary"
+      },
+      "viewer_relevance": "when /Folders is present, portfolio UIs render a folder tree using /Child and /Next links instead of flattening all /EmbeddedFiles into one list",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.3.5.5 Collection folders" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.collweb.articleThreadsCatalog",
+      "kind": "content-model",
+      "subject": ["/Catalog /Threads", "/Type /Thread", "/F", "/I"],
+      "value": {
+        "Threads": "optional catalog array of indirect references to /Type /Thread dictionaries defining multi-column reading flows",
+        "F": "required indirect reference to the first /Type /Bead dictionary in the article",
+        "I": "optional article information dictionary carrying /Title, /Author, /Subject, and /Keywords text strings"
+      },
+      "viewer_relevance": "article threads let readers follow multi-column magazine or newspaper stories across non-adjacent regions and pages via next-bead navigation",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.4.3 Articles, Table 160" },
+        { "spec": "ISO-32000-2", "ref": "§12.4.3 Articles" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.collweb.threadBeadLinkedList",
+      "kind": "content-model",
+      "subject": ["/Type /Bead", "/T", "/N", "/V", "/P", "/R"],
+      "value": {
+        "circular_list": "beads form a circular doubly-linked ring where the last bead's /N points back to /F and /F's /V points to the last bead",
+        "T": "required reference from the first bead (recommended on all beads) back to the parent /Type /Thread dictionary",
+        "N": "required indirect reference to the next bead in reading order",
+        "V": "required indirect reference to the previous bead in reading order",
+        "P": "required indirect reference to the /Page dictionary containing this bead",
+        "R": "required rectangle [llx lly urx ury] in default user space bounding the column fragment"
+      },
+      "viewer_relevance": "viewers stepping through beads must track visited bead object numbers to avoid infinite loops on malformed rings and zoom to /R on page /P",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.4.3 Articles, Table 161" },
+        { "spec": "ISO-32000-2", "ref": "§12.4.3 Articles" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.collweb.spiderInfoCatalog",
+      "kind": "content-model",
+      "subject": ["/Catalog /SpiderInfo", "/V", "/C"],
+      "value": {
+        "SpiderInfo": "optional catalog dictionary recording metadata for pages converted from web sources (deprecated in ISO 32000-2)",
+        "V": "required version number, specified as 1.0 in PDF 1.3–1.7",
+        "C": "optional array of Web Capture command dictionaries capturing source crawl settings and options"
+      },
+      "viewer_relevance": "display viewers ignore /SpiderInfo during rendering, while archival or conversion tools inspect /C to audit web-capture provenance",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.10.2 Web Capture Information Dictionary, Table 353" },
+        { "spec": "ISO-32000-2", "ref": "§14.10 Web capture (deprecated)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.collweb.spiderContentSets",
+      "kind": "content-model",
+      "subject": ["/Type /SpiderContentSet", "/S", "/SPS", "/SIS", "/ID", "/O", "/SI", "/AU", "/TS"],
+      "value": {
+        "S": "required subtype: /SPS for Page Set (HTML/text pages) or /SIS for Image Set (raster image XObjects)",
+        "ID": "required 16-byte MD5 digital identifier byte string computed over the source resource",
+        "O": "required array of indirect references to the resulting /Page dictionaries (/SPS) or Image XObject streams (/SIS)",
+        "SI": "source information dictionary or array tracking origin via /AU (ASCII URL string) and /TS (capture timestamp date string)"
+      },
+      "viewer_relevance": "deduplication and re-capture tools match /ID and /SI /AU across pages/XObjects without altering normal visual rendering",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.10.4 Content Sets, Tables 354–357" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.collweb.webCapturedPageId",
+      "kind": "attributes",
+      "subject": ["/Page /ID", "digital identifier"],
+      "value": {
+        "location": "optional byte string entry directly on a /Page dictionary (distinct from trailer /ID)",
+        "meaning": "16-byte MD5 digital identifier linking a web-captured page back to its /SpiderContentSet entry",
+        "pdf_2_0": "obsolete alongside Web Capture in ISO 32000-2"
+      },
+      "viewer_relevance": "parsers must not confuse page-level /ID (a single byte string) with the trailer /ID (a two-element byte-string array)",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.7.3.3 Page Objects, §14.10.3.2 Content Sets" },
+        { "spec": "ISO-32000-2", "ref": "§7.7.3.3 Page objects" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.collweb.viewerChecklist",
+      "kind": "invariant",
+      "subject": "collections, article threads, and web capture viewer checklist",
+      "value": [
+        "check catalog /Collection first and open /Collection /D from /Names /EmbeddedFiles before falling back to cover sheet pages",
+        "sort /Collection /Schema columns by /O, hide /V false fields, and evaluate /Sort /S and /A arrays consistently",
+        "resolve /CollectionSubitem /D for typed sorting and prepend /P when formatting attachment cells; walk /Folders via /Child and /Next in PDF 2.0 portfolios",
+        "traverse /Catalog /Threads circular /Bead rings using visited-object guards when jumping to /P and zooming to /R",
+        "ignore deprecated /SpiderInfo, /SpiderContentSet, and page-level /ID during visual rendering while keeping page /ID distinct from trailer /ID"
+      ],
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.3.5, §12.4.3, §14.10" },
+        { "spec": "ISO-32000-2", "ref": "§12.3.5, §12.4.3, §14.10" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

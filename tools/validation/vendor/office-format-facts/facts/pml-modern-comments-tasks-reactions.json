@@ -1,0 +1,307 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-modern-comments-tasks-reactions",
+  "facts": [
+    {
+      "id": "pml.collab.commentPart",
+      "kind": "packaging",
+      "subject": ["Comment part", "cmLst", "relationships/comments"],
+      "value": {
+        "content_type": "application/vnd.ms-powerpoint.comments+xml",
+        "incoming_rel": "explicit Internal relationships/comments from a Slide part",
+        "root": "cmLst (CT_CommentList)",
+        "schema_ns": "office/powerpoint/2018/8/main"
+      },
+      "viewer_relevance": "Resolve modern threads from the slide rels comments target, not the legacy presentationml.comments part.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.1.5 Comment Part" },
+        { "spec": "MS-PPTX", "ref": "§2.16.1.2 cmLst" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.collab.authorPart",
+      "kind": "packaging",
+      "subject": ["Author part", "authorLst", "relationships/authors"],
+      "value": {
+        "content_type": "application/vnd.ms-powerpoint.authors+xml",
+        "cardinality": "zero or one per package",
+        "incoming_rel": "implicit Internal relationships/authors from the Presentation part",
+        "root": "authorLst (CT_AuthorList)",
+        "outbound": "no further ISO or MS-PPTX part links"
+      },
+      "viewer_relevance": "Join comment authorId GUIDs against this deck-wide authors part.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.1.6 Author Part" },
+        { "spec": "MS-PPTX", "ref": "§2.16.1.1 authorLst" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.collab.p188Vocabulary",
+      "kind": "namespace",
+      "subject": ["office/powerpoint/2018/8/main", "p188 prefix"],
+      "value": "Modern comment v2 markup lives in office/powerpoint/2018/8/main; typical prefix p188. Roots are authorLst, cmLst, and commentRel.",
+      "viewer_relevance": "Parse p188 trees separately from legacy p:cmLst; keep unknown p188 children on round-trip.",
+      "provenance": [{ "spec": "MS-PPTX", "ref": "§2.16 office/powerpoint/2018/8/main" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.collab.commentRel",
+      "kind": "element-type",
+      "subject": ["commentRel", "CT_CommentRelationship", "sld extLst"],
+      "value": {
+        "host": "p:sld/p:extLst/p:ext with URI token {6950BFC3-D8DA-4A85-94F7-54DA5524770B}",
+        "payload": "commentRel (CT_CommentRelationship) with required r:id pointing at the modern Comment part",
+        "role": "slide-side pointer that binds ISO slide markup to the p188 comments part"
+      },
+      "viewer_relevance": "Follow commentRel/@r:id from the slide extension, then parse cmLst in the related part.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.10 Comment Extensions" },
+        { "spec": "MS-PPTX", "ref": "§2.16.1.3 commentRel" },
+        { "spec": "MS-PPTX", "ref": "§2.16.3.5 CT_CommentRelationship" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.collab.authorModel",
+      "kind": "content-model",
+      "subject": ["CT_Author", "CT_AuthorList"],
+      "value": {
+        "list": "authorLst contains zero or more author (CT_Author) children",
+        "required_attrs": ["id (ST_AuthorId GUID)", "name", "userId", "providerId"],
+        "optional_attrs": ["initials"],
+        "identity": "userId plus providerId reuse the presence-info pair from CT_PresenceInfo",
+        "ext": "optional extLst for later author fields"
+      },
+      "viewer_relevance": "Badge comments with name/initials; keep userId/providerId for co-author identity, not display-only.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.16.3.1 CT_Author" },
+        { "spec": "MS-PPTX", "ref": "§2.16.3.2 CT_AuthorList" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.collab.commentContentModel",
+      "kind": "content-model",
+      "subject": ["CT_Comment", "CT_CommentList", "AG_CommentProperties"],
+      "value": {
+        "list": "cmLst holds zero or more cm (CT_Comment)",
+        "sequence": "required EG_CommentAnchor, optional pos (a:CT_Point2D), optional replyLst, then EG_CommentProperties (optional txBody plus optional extLst)",
+        "core_attrs": "id (ST_CommentId), authorId (ST_AuthorId), created (dateTime) required; status optional default active",
+        "taskish_attrs": {
+          "startDate": "optional dateTime",
+          "dueDate": "optional dateTime",
+          "assignedTo": "optional ST_AuthorIdList, default empty",
+          "complete": "optional ST_PositiveFixedPercentage, default 0%",
+          "title": "optional string, default empty"
+        },
+        "pos": "offset from the top-left of the first anchored object"
+      },
+      "viewer_relevance": "Render txBody as rich DrawingML; treat assignedTo/complete/title as task chrome on the same comment node.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.16.3.3 CT_Comment" },
+        { "spec": "MS-PPTX", "ref": "§2.16.3.4 CT_CommentList" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.collab.commentAnchor",
+      "kind": "content-model",
+      "subject": ["EG_CommentAnchor", "CT_CommentUnknownAnchor"],
+      "value": {
+        "choice": ["pc:sldMkLst (CT_SlideMonikerList)", "ac:deMkLst drawing-element moniker list", "ac:txMkLst text-range moniker list", "unknownAnchor (CT_CommentUnknownAnchor empty)"],
+        "unknownAnchor": "opaque future anchor; preserve, do not invent a pin"
+      },
+      "viewer_relevance": "Place the pin on the named slide, shape, or text span; hide or park comments whose only child is unknownAnchor.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.16.3.3 CT_Comment" },
+        { "spec": "MS-PPTX", "ref": "§2.16.3.8 CT_CommentUnknownAnchor" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.collab.commentReply",
+      "kind": "content-model",
+      "subject": ["CT_CommentReply", "CT_CommentReplyList"],
+      "value": {
+        "host": "optional replyLst on CT_Comment with zero or more reply children",
+        "body": "EG_CommentProperties: optional txBody plus optional extLst",
+        "attrs": "same AG_CommentProperties as the parent (id, authorId, created required; status default active)",
+        "no_anchor": "replies inherit the parent comment's pin; they do not carry EG_CommentAnchor"
+      },
+      "viewer_relevance": "Nest replies under the parent thread in created order; resolve authorId against authorLst.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.16.3.6 CT_CommentReply" },
+        { "spec": "MS-PPTX", "ref": "§2.16.3.7 CT_CommentReplyList" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.collab.idAndStatusTypes",
+      "kind": "value-space",
+      "subject": ["ST_AuthorId", "ST_AuthorIdList", "ST_CommentId", "ST_CommentStatus"],
+      "value": {
+        "ST_AuthorId": "GUID (s:ST_Guid)",
+        "ST_CommentId": "GUID",
+        "ST_AuthorIdList": "space-separated ST_AuthorId tokens",
+        "ST_CommentStatus": ["active", "resolved", "closed"],
+        "status_default": "active when omitted"
+      },
+      "viewer_relevance": "Key authors and comments by GUID, never by integer idx from legacy p:cm.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.16.4.1 ST_AuthorId" },
+        { "spec": "MS-PPTX", "ref": "§2.16.4.2 ST_AuthorIdList" },
+        { "spec": "MS-PPTX", "ref": "§2.16.4.3 ST_CommentId" },
+        { "spec": "MS-PPTX", "ref": "§2.16.4.4 ST_CommentStatus" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.collab.v2Monikers",
+      "kind": "content-model",
+      "subject": ["cmMkLst", "cmRplyMkLst", "CT_CommentV2Moniker", "CT_CommentReplyV2Moniker"],
+      "value": {
+        "ns": "office/powerpoint/2019/9/main/command (pc2)",
+        "comment_chain": "COMMENTV2MONIKERLIST = SLIDEMONIKERLIST then pc2:cmMK (CT_CommentV2Moniker @id GUID)",
+        "reply_chain": "COMMENTREPLYV2MONIKERLIST = COMMENTV2MONIKERLIST then pc2:cmRplyMk (CT_CommentReplyV2Moniker @id GUID)",
+        "lists": "CT_CommentV2MonikerList / CT_CommentReplyV2MonikerList are open sequences that MUST match those ABNF chains"
+      },
+      "viewer_relevance": "Co-authoring commands name a v2 comment by slide moniker plus comment GUID, and a reply by stacking the reply GUID.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.18.1.1 cmMkLst" },
+        { "spec": "MS-PPTX", "ref": "§2.18.1.2 cmRplyMkLst" },
+        { "spec": "MS-PPTX", "ref": "§2.18.3.1 CT_CommentReplyV2Moniker" },
+        { "spec": "MS-PPTX", "ref": "§2.18.3.3 CT_CommentV2Moniker" },
+        { "spec": "MS-PPTX", "ref": "§2.18.3.4 CT_CommentV2MonikerList" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.collab.v2Changes",
+      "kind": "content-model",
+      "subject": ["cmChg", "CT_CommentV2Changes", "CT_CommentReplyV2Changes"],
+      "value": {
+        "ns": "office/powerpoint/2022/06/main/command",
+        "cmChg": "root CT_CommentV2Changes for edits to one modern comment",
+        "comment_seq": "optional ac:chgData, required pc2:cmMkLst, zero or more cmRplyChg, optional extLst, required @chg (ST_CommentV2ChangeBits)",
+        "reply_seq": "optional ac:chgData, required pc2:cmRplyMkLst, optional extLst, required @chg (ST_CommentReplyV2ChangeBits)"
+      },
+      "viewer_relevance": "Apply cmChg bits to the GUID-named comment, then nested cmRplyChg bits to each named reply.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.19.1.1 cmChg" },
+        { "spec": "MS-PPTX", "ref": "§2.19.3.1 CT_CommentReplyV2Changes" },
+        { "spec": "MS-PPTX", "ref": "§2.19.3.2 CT_CommentV2Changes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.collab.v2ChangeBits",
+      "kind": "value-space",
+      "subject": ["ST_CommentV2ChangeBit", "ST_CommentV2ChangeBits", "ST_CommentReplyV2ChangeBit", "ST_CommentReplyV2ChangeBits"],
+      "value": {
+        "comment_tokens": ["add", "del", "mod", "modTsk", "modRxn"],
+        "reply_tokens": ["add", "del", "mod", "modRxn"],
+        "lists": "ST_*ChangeBits are space-separated lists of the matching Bit tokens",
+        "modTsk": "task fields on the comment changed",
+        "modRxn": "reaction set on the comment or reply changed"
+      },
+      "viewer_relevance": "modTsk/modRxn mean refresh taskDetails or reactions, not the comment body.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.19.4.1 ST_CommentReplyV2ChangeBit" },
+        { "spec": "MS-PPTX", "ref": "§2.19.4.3 ST_CommentV2ChangeBit" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.collab.taskDetails",
+      "kind": "content-model",
+      "subject": ["taskDetails", "CT_TaskDetails", "CT_TaskHistory"],
+      "value": {
+        "ns": "office/powerpoint/2022/08/main",
+        "root": "taskDetails (CT_TaskDetails) with required history (CT_TaskHistory) and optional extLst",
+        "history": "zero or more event (CT_TaskHistoryEvent) children in chronological log order"
+      },
+      "viewer_relevance": "Replay history events to reconstruct assignee, dates, percent complete, and title; do not invent a current state not implied by the log.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.20.1.1 taskDetails" },
+        { "spec": "MS-PPTX", "ref": "§2.20.3.4 CT_TaskDetails" },
+        { "spec": "MS-PPTX", "ref": "§2.20.3.5 CT_TaskHistory" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.collab.taskHistoryEvent",
+      "kind": "content-model",
+      "subject": "CT_TaskHistoryEvent",
+      "value": {
+        "attrs": "required @time (UTC dateTime) and @id (GUID of this log row)",
+        "atrbtn": "required CT_TaskAssignUnassignUser naming who performed the change",
+        "anchr": "optional CT_TaskAnchor tying the event to a comment or reply",
+        "kind_choice": ["asgn", "add", "title", "date", "pcntCmplt", "unasgnAll", "undo", "unknown"],
+        "empty_kinds": "add and unasgnAll are empty markers; unknown (CT_TaskUnknownRecord) is a future-proof stub"
+      },
+      "viewer_relevance": "Order the pane by @time; skip or preserve unknown kinds; treat add as task creation.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.20.3.6 CT_TaskHistoryEvent" },
+        { "spec": "MS-PPTX", "ref": "§2.20.3.11 CT_TaskUnknownRecord" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.collab.taskEventPayloads",
+      "kind": "attributes",
+      "subject": ["CT_TaskAssignUnassignUser", "CT_TaskProgressEventInfo", "CT_TaskScheduleEventInfo", "CT_TaskTitleEventInfo", "CT_TaskUndo"],
+      "value": {
+        "asgn_or_atrbtn": "CT_TaskAssignUnassignUser/@authorId (p188:ST_AuthorId) required",
+        "pcntCmplt": "CT_TaskProgressEventInfo/@val ST_PositiveFixedPercentage in 0–100",
+        "date": "CT_TaskScheduleEventInfo optional @stDt and @endDt (UTC); omitted means no start or due instant",
+        "title": "CT_TaskTitleEventInfo/@val required string",
+        "undo": "CT_TaskUndo/@id GUID of the history row being reversed"
+      },
+      "viewer_relevance": "Latest non-undone title/date/progress/asgn events define the live task; undo rolls back the named prior row.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.20.3.3 CT_TaskAssignUnassignUser" },
+        { "spec": "MS-PPTX", "ref": "§2.20.3.7 CT_TaskProgressEventInfo" },
+        { "spec": "MS-PPTX", "ref": "§2.20.3.8 CT_TaskScheduleEventInfo" },
+        { "spec": "MS-PPTX", "ref": "§2.20.3.9 CT_TaskTitleEventInfo" },
+        { "spec": "MS-PPTX", "ref": "§2.20.3.10 CT_TaskUndo" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.collab.taskAnchor",
+      "kind": "element-type",
+      "subject": ["CT_TaskAnchor", "CT_CommentAnchor"],
+      "value": {
+        "CT_TaskAnchor": "required comment child (CT_CommentAnchor) plus optional extLst",
+        "CT_CommentAnchor": "required @id GUID of the comment or reply where the task action ran"
+      },
+      "viewer_relevance": "Bind the task log to the matching ST_CommentId in cmLst or replyLst.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.20.3.1 CT_CommentAnchor" },
+        { "spec": "MS-PPTX", "ref": "§2.20.3.2 CT_TaskAnchor" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.collab.reactions",
+      "kind": "content-model",
+      "subject": ["reactions", "CT_Reactions", "CT_Reaction", "CT_ReactionInstance"],
+      "value": {
+        "ns": "office/powerpoint/2022/03/main",
+        "root": "reactions (CT_Reactions) with zero or more rxn (CT_Reaction)",
+        "CT_Reaction": "required @type string (typically a Unicode emoji) plus zero or more instance children",
+        "CT_ReactionInstance": "required @time (UTC) and @authorId (p188:ST_AuthorId); optional extLst"
+      },
+      "viewer_relevance": "Group chips by @type and list each author/time instance; join authorId to authorLst.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.21.1.1 reactions" },
+        { "spec": "MS-PPTX", "ref": "§2.21.3.1 CT_Reaction" },
+        { "spec": "MS-PPTX", "ref": "§2.21.3.2 CT_ReactionInstance" },
+        { "spec": "MS-PPTX", "ref": "§2.21.3.3 CT_Reactions" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

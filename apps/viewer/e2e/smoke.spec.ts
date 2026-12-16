@@ -27,7 +27,7 @@ test.describe('document loading', () => {
     await expect(page.getByTestId('document-stage')).toHaveCount(0);
   });
 
-  test('landing page offers drop-zone file input and five format showcase documents', async ({
+  test('landing page offers drop-zone file input and six format showcase documents', async ({
     page,
   }) => {
     await page.goto('/');
@@ -38,8 +38,8 @@ test.describe('document loading', () => {
 
     const showcaseSection = page.locator('#odv-landing-browser');
     const showcaseButtons = showcaseSection.locator('ul > li button');
-    await expect(showcaseButtons).toHaveCount(5);
-    for (const fmt of ['DOCX', 'ODT', 'PDF', 'PPTX', 'ODP']) {
+    await expect(showcaseButtons).toHaveCount(6);
+    for (const fmt of ['DOCX', 'ODT', 'PDF', 'OXPS', 'PPTX', 'ODP']) {
       await expect(showcaseSection.getByRole('button', { name: new RegExp(`\\b${fmt}\\b`) })).toBeVisible();
     }
   });

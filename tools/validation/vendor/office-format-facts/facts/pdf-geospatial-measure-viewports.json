@@ -1,0 +1,218 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-geospatial-measure-viewports",
+  "facts": [
+    {
+      "id": "pdf.geomeas.pageViewportArray",
+      "kind": "content-model",
+      "subject": ["/Page /VP", "/Type /Viewport"],
+      "value": {
+        "VP": "optional array on a page dictionary; each element is a viewport dictionary",
+        "Type": "Viewport when the optional type entry is present",
+        "BBox": "required rectangle in default user space defining where the viewport applies on the page",
+        "Name": "optional text string label for the viewport (for example a plan sheet name)",
+        "Measure": "optional measure dictionary giving scale and units inside the BBox",
+        "PtData": "PDF 2.0 optional extended point-data dictionary attached to the viewport"
+      },
+      "viewer_relevance": "CAD and GIS viewers locate the active measurement context by testing the cursor against each viewport BBox before converting coordinates",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.9 Measurement Properties, Table 260" },
+        { "spec": "ISO-32000-2", "ref": "§12.9 Measurement properties" },
+        { "spec": "corpus", "ref": "d14-actions-transitions-measure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.geomeas.viewportOverlapPrecedence",
+      "kind": "behavior",
+      "subject": ["/VP Z-order", "overlapping /BBox", "hit testing"],
+      "value": "viewport dictionaries in the /VP array are stacked back-to-front in array order; when multiple BBox rectangles contain the same point, the last matching entry in the array wins for scale and unit interpretation",
+      "viewer_relevance": "status-bar distance readouts must use the foremost overlapping viewport, not the first match in file order",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.9 Measurement Properties" },
+        { "spec": "ISO-32000-2", "ref": "§12.9 Measurement properties" },
+        { "spec": "corpus", "ref": "d14-actions-transitions-measure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.geomeas.measureSubtypeRlGeo",
+      "kind": "value-space",
+      "subject": ["/Type /Measure", "/Subtype /RL", "/Subtype /GEO"],
+      "value": {
+        "RL": "rectilinear measure for engineering drawings with axis-aligned scale ratios and number-format arrays",
+        "GEO": "geospatial measure standardized in PDF 2.0 for maps tying page space to geographic coordinates",
+        "selection": "a viewport or annotation references exactly one measure dictionary; the subtype decides which key set is normative"
+      },
+      "viewer_relevance": "treating a GEO dictionary with rectilinear /R keys or vice versa yields nonsense distances on mixed CAD/GIS sheets",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.9 Measurement Properties (RL)" },
+        { "spec": "ISO-32000-2", "ref": "§12.9 Measurement properties (RL and GEO)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.geomeas.rectilinearMeasureKeys",
+      "kind": "attributes",
+      "subject": "/Measure /Subtype /RL",
+      "value": {
+        "R": "required human-readable scale ratio text (for example 1 in = 20 ft)",
+        "X": "required array of number-format dictionaries for horizontal axis labels",
+        "Y": "optional Y-axis formats; defaults to the X array when omitted",
+        "D": "required formats for distance readouts",
+        "A": "required formats for area readouts",
+        "T": "optional formats for angle values",
+        "S": "optional formats for slope values",
+        "O": "optional user-space point [x y] origin; default is the lower-left corner of the viewport BBox",
+        "CYX": "optional factor converting Y units to X units when axes use different base measures"
+      },
+      "viewer_relevance": "distance tools combine /R with the /D format entry's /C conversion factor to turn PDF points into metres or feet on screen",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.9 Measurement Properties, Tables 261–262" },
+        { "spec": "corpus", "ref": "d14-actions-transitions-measure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.geomeas.numberFormatDictionary",
+      "kind": "attributes",
+      "subject": "/Type /NumberFormat",
+      "value": {
+        "U": "text label for the unit shown beside numbers (ft, m, deg)",
+        "C": "conversion factor from default PDF user space (1/72 inch) into the labeled unit",
+        "F": "display style name: D decimal, F fraction, R round, or T truncate",
+        "D": "precision as a denominator for fractions or a decimal-place count depending on F",
+        "FD": "boolean fraction exactness when F is fraction mode",
+        "RT_RD_PS_SS_O": "optional prefix, suffix, scale-order, and separator strings that wrap formatted numbers"
+      },
+      "viewer_relevance": "omitting /C or using the wrong F mode makes every ruler readout off by orders of magnitude even when /R text looks correct",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.9 Measurement Properties, Table 263" },
+        { "spec": "corpus", "ref": "d14-actions-transitions-measure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.geomeas.geospatialMeasureKeys",
+      "kind": "attributes",
+      "subject": "/Measure /Subtype /GEO",
+      "value": {
+        "Bounds": "optional array of normalized [0..1] coordinates describing a polygon inside the viewport; default is the full unit square",
+        "GCS": "required geographic or projected coordinate system dictionary",
+        "DCS": "optional display coordinate system when map projection differs from measurement GCS",
+        "PDU": "preferred display units name for interactive readouts",
+        "GPTS": "required array of latitude-longitude pairs in degrees for calibration points",
+        "LPTS": "optional array of matching normalized viewport coordinates for each GPTS pair"
+      },
+      "viewer_relevance": "cursor latitude and longitude are interpolated between LPTS corners and the paired GPTS values inside the active Bounds polygon",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.9 Measurement properties (GEO subtype)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.geomeas.coordinateSystemDictionaries",
+      "kind": "attributes",
+      "subject": ["/Type /PROJCS", "/Type /GEOGCS", "/WKT", "/EPSG"],
+      "value": {
+        "PROJCS": "projected coordinate system with linear units (state plane, UTM, and similar)",
+        "GEOGCS": "geographic coordinate system on a spheroid (typically WGS 84)",
+        "WKT": "Well-Known Text string describing the CRS in OGC syntax",
+        "EPSG": "integer authority code (for example 4326 for WGS 84 geographic) when WKT is omitted or redundant"
+      },
+      "viewer_relevance": "GIS export features prefer EPSG codes for quick CRS lookup but fall back to parsing WKT when only prose CRS text is stored",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.9 Measurement properties (coordinate system dictionaries)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.geomeas.ptDataCloudSubtype",
+      "kind": "attributes",
+      "subject": ["/PtData", "/Subtype /Cloud", "/Names", "/XPTS"],
+      "value": {
+        "PtData": "PDF 2.0 dictionary on a viewport supplying supplemental sampled points",
+        "Subtype_Cloud": "Cloud subtype marks point sets tied to external sensor or lidar samples",
+        "Names": "array naming channels such as LAT, LON, and ALT for each coordinate dimension",
+        "XPTS": "parallel array of values aligned with Names for each sampled point"
+      },
+      "viewer_relevance": "viewers overlay spot elevations or mobile survey bubbles only when PtData channel names match the expected LAT/LON/ALT tokens",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.9.2 Extended point data (PtData)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.geomeas.annotationMeasureAttachment",
+      "kind": "behavior",
+      "subject": ["measurement annotations", "/IT", "/Measure on annotation"],
+      "value": {
+        "LineDimension": "line annotation with /IT /LineDimension may carry its own /Measure dictionary",
+        "PolyLineDimension": "polyline annotation with matching /IT uses /Measure for path length",
+        "PolygonDimension": "polygon annotation with /IT /PolygonDimension uses /Measure for perimeter and area formats",
+        "override": "annotation-local /Measure overrides page /VP defaults inside the annotation /Rect"
+      },
+      "viewer_relevance": "dimension lines on shop drawings keep their scale even when the page hosts multiple viewports with different /R ratios",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.9 Measurement Properties, §12.5.6 Measurement Annotations" },
+        { "spec": "ISO-32000-2", "ref": "§12.9 Measurement properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.geomeas.userSpaceConversionFactor",
+      "kind": "unit",
+      "subject": ["/NumberFormat /C", "default user space"],
+      "value": "each number-format dictionary /C multiplies a distance expressed in default PDF user units (1 unit = 1/72 inch) to yield the labeled real-world unit in /U; rectilinear and geospatial pipelines share this factor inside RL /D and /A arrays even though GEO also maps through latitude-longitude pairs",
+      "viewer_relevance": "unit tests for measure tools should assert conversions using /C rather than guessing from the /R ratio string alone",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.9 Measurement Properties, Table 263" },
+        { "spec": "ISO-32000-2", "ref": "§12.9 Measurement properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.geomeas.gptsOrderAndRounding",
+      "kind": "invariant",
+      "subject": ["/GPTS", "WGS 84", "coordinate rounding"],
+      "value": {
+        "axis_order": "each GPTS pair lists latitude first and longitude second in degrees even when the CRS names lon-lat axis order elsewhere",
+        "interpolation": "bilinear interpolation between LPTS and GPTS control points assumes normalized viewport coordinates inside Bounds",
+        "rounding": "display should round using the active number-format /F and /D rules rather than binary floats to match authored readouts"
+      },
+      "viewer_relevance": "swapping lat and lon when copying GPTS into GPS dialogs is a common GeoPDF bug that flips hemispheres",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.9 Measurement properties (GEO calibration points)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.geomeas.wktStringSanitization",
+      "kind": "behavior",
+      "subject": ["/WKT", "untrusted CRS text"],
+      "value": "WKT strings inside /PROJCS or /GEOGCS are opaque prose meant for CRS libraries; viewers should length-cap, reject embedded markup or control characters, and parse through a hardened CRS reader instead of executing any embedded macros or external references",
+      "viewer_relevance": "opening a map PDF must not treat WKT as HTML or shell commands; sanitization belongs in the ingest path before proj or GDAL consumes the text",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§12.9 Measurement properties (coordinate system dictionaries)" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pdf.geomeas.viewerChecklist",
+      "kind": "invariant",
+      "subject": "geospatial measurement viewer checklist",
+      "value": [
+        "select the last /VP entry whose BBox contains the cursor before formatting distances",
+        "branch on /Measure /Subtype /RL versus /GEO and honor annotation-local /Measure for dimension annotations",
+        "apply /NumberFormat /C and /F rules when converting 1/72 inch user units to labeled engineering units",
+        "interpolate GEO coordinates with GPTS latitude-first ordering matched to LPTS control points",
+        "sanitize /WKT CRS prose before handing it to geospatial libraries"
+      ],
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§12.9 Measurement Properties" },
+        { "spec": "ISO-32000-2", "ref": "§12.9 Measurement properties, §12.9.2 Extended point data" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

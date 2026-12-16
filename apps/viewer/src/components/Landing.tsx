@@ -94,7 +94,7 @@ export const ACADEMIC_SAMPLE_DOCUMENTS = [
   },
 ] as const;
 
-/** Larger multi-feature documents. Not listed on the Landing page (which shows only the five showcase
+/** Larger multi-feature documents. Not listed on the Landing page (which shows only the six showcase
  *  files) but still resolvable by file name through `?file=` / `resolveSamplePath` and used by `/status/`. */
 export const STRESS_SAMPLE_DOCUMENTS = [
   {
@@ -123,8 +123,8 @@ export const STRESS_SAMPLE_DOCUMENTS = [
   },
 ] as const;
 
-/** The five publication-grade showcase documents: one per format, the only files listed on the Landing page. */
-const SHOWCASE_FORMATS = ['docx', 'odt', 'pdf', 'pptx', 'odp'] as const;
+/** The six publication-grade showcase documents: one per format, the only files listed on the Landing page. */
+const SHOWCASE_FORMATS = ['docx', 'odt', 'pdf', 'oxps', 'pptx', 'odp'] as const;
 type ShowcaseFormat = (typeof SHOWCASE_FORMATS)[number];
 
 interface ShowcaseEntry {
@@ -139,6 +139,7 @@ const SHOWCASE_PILL_CLASS: Readonly<Record<ShowcaseFormat, string>> = {
   docx: styles.formatPill ?? '',
   odt: `${styles.formatPill ?? ''} ${styles.formatPillOdt ?? ''}`,
   pdf: `${styles.formatPill ?? ''} ${styles.formatPillPdf ?? ''}`,
+  oxps: `${styles.formatPill ?? ''} ${styles.formatPillOxps ?? ''}`,
   pptx: `${styles.formatPill ?? ''} ${styles.formatPillSlide ?? ''}`,
   odp: `${styles.formatPill ?? ''} ${styles.formatPillSlide ?? ''}`,
 };
@@ -457,7 +458,7 @@ export function Landing({
               hidden
               tabIndex={-1}
               type="file"
-              accept=".docx,.odt,.pptx,.odp,.pdf"
+              accept=".docx,.odt,.pptx,.odp,.pdf,.oxps,.xps"
               disabled={busy}
               onChange={handleFileInput}
             />

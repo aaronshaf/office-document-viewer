@@ -1,0 +1,267 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-chart-styles-colors",
+  "facts": [
+    {
+      "id": "dml.chartStyle.partsPackaging",
+      "kind": "packaging",
+      "subject": ["Chart Style part", "Chart Colors part", "relationships/chartStyle", "relationships/chartColorStyle"],
+      "value": {
+        "chart_style_part": {
+          "content_type": "application/vnd.ms-office.chartstyle+xml",
+          "incoming_rel": "relationships/chartStyle from the Chart part",
+          "root": "cs:chartStyle (CT_ChartStyle)"
+        },
+        "chart_colors_part": {
+          "content_type": "application/vnd.ms-office.chartcolorstyle+xml",
+          "incoming_rel": "relationships/chartColorStyle from the Chart part",
+          "role": "supplies colors that resolve placeholders declared in the paired Chart Style part"
+        },
+        "placement": "each part MUST be an OPC sibling of the Chart part (ISO chart packaging)"
+      },
+      "viewer_relevance": "Follow Chart-part relationships to optional style and color-style siblings; render using both when present.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.1.1 Chart Colors" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.1.2 Chart Style" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chartStyle.vocabulary",
+      "kind": "namespace",
+      "subject": ["office/drawing/2012/chartStyle", "cs prefix"],
+      "value": "Chart Style and Chart Colors parts use the office/drawing/2012/chartStyle schema namespace; root elements are cs:chartStyle and cs:colorStyle.",
+      "viewer_relevance": "Parse style/color parts with the cs vocabulary, not the core c: chart namespace.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.8 chartStyle namespace" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.1.1 chartStyle" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.1.2 colorStyle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chartStyle.chartStyleContentModel",
+      "kind": "content-model",
+      "subject": "CT_ChartStyle",
+      "value": {
+        "mandatory_style_entries": [
+          "axisTitle", "categoryAxis", "chartArea", "dataLabel", "dataPoint", "dataPoint3D",
+          "dataPointLine", "dataPointMarker", "dataPointWireframe", "dataTable", "downBar",
+          "dropLine", "errorBar", "floor", "gridlineMajor", "gridlineMinor", "hiLoLine",
+          "leaderLine", "legend", "plotArea", "plotArea3D", "seriesAxis", "seriesLine",
+          "title", "trendline", "trendlineLabel", "upBar", "valueAxis", "wall"
+        ],
+        "optional": ["dataLabelCallout", "dataPointMarkerLayout", "extLst"],
+        "id_attr": "optional unsignedInt @id on CT_ChartStyle"
+      },
+      "viewer_relevance": "Missing a mandatory CT_StyleEntry child is a schema violation; optional dataPointMarkerLayout augments marker styling.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.8.3.1 CT_ChartStyle" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chartStyle.styleEntryRoles",
+      "kind": "mapping",
+      "subject": "CT_ChartStyle child slots",
+      "value": {
+        "dataPoint": "filled 2-D marks for bar/column/area/pie families plus bubble, doughnut, stock, and filled-radar plots",
+        "dataPoint3D": "3-D column, bar, line, pie, area, surface",
+        "dataPointLine": "2-D line, scatter, radar",
+        "dataPointWireframe": "surface wireframe",
+        "plotArea": "2-D plot area defaults",
+        "plotArea3D": "3-D chart shell defaults"
+      },
+      "viewer_relevance": "Pick the style-entry slot matching the rendered geometry (2-D vs 3-D, line vs bar, wireframe surface).",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.8.3.1 CT_ChartStyle" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chartStyle.styleEntryStructure",
+      "kind": "content-model",
+      "subject": "CT_StyleEntry",
+      "value": {
+        "required_refs": ["lnRef", "fillRef", "effectRef", "fontRef"],
+        "optional": ["lineWidthScale", "spPr", "defRPr", "bodyPr", "extLst"],
+        "lineWidthScale_default": 1.0,
+        "mods_attr": "optional ST_StyleEntryModifierList on the entry"
+      },
+      "viewer_relevance": "Resolve lnRef/fillRef/effectRef/fontRef from the theme style matrix and font scheme before applying optional spPr/defRPr/bodyPr overrides.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.8.3.7 CT_StyleEntry" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chartStyle.styleReference",
+      "kind": "element-type",
+      "subject": "CT_StyleReference",
+      "value": {
+        "idx": "ST_StyleMatrixColumnIndex — theme style-matrix column",
+        "color_choice": "optional EG_ColorChoice literal color",
+        "styleClr": "optional CT_StyleColor index into the linked CT_ColorStyle",
+        "mods": "optional ST_StyleReferenceModifierList applied in order"
+      },
+      "viewer_relevance": "Theme-matrix idx is required; styleClr pulls palette colors from the Chart Colors part when literals are absent.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.8.3.8 CT_StyleReference" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chartStyle.fontReference",
+      "kind": "element-type",
+      "subject": "CT_FontReference",
+      "value": {
+        "idx": "ST_FontCollectionIndex — themed font slot (major/minor/etc.)",
+        "color_choice": "optional EG_ColorChoice",
+        "styleClr": "optional CT_StyleColor from CT_ColorStyle",
+        "mods": "optional ST_StyleReferenceModifierList"
+      },
+      "viewer_relevance": "fontRef sets default chart text fonts; pair with defRPr on the same CT_StyleEntry for character formatting.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.8.3.4 CT_FontReference" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chartStyle.styleColorIndex",
+      "kind": "value-space",
+      "subject": ["CT_StyleColor", "ST_StyleColorVal", "ST_StyleColorEnum"],
+      "value": {
+        "val_union": ["unsignedInt index (0-based into expanded CT_ColorStyle palette)", "auto", "unknown string"],
+        "auto": "uses the chart element's relative index (series order for series; index 0 for non-indexed elements like plot area)",
+        "unknown_string": "treated as index 0",
+        "transforms": "optional EG_ColorTransform children adjust the resolved base color"
+      },
+      "viewer_relevance": "auto cycles palette colors per series index; explicit integers pin a fixed palette slot.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.3.6 CT_StyleColor" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.4.5 ST_StyleColorEnum" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.4.6 ST_StyleColorVal" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chartStyle.colorStylePalette",
+      "kind": "content-model",
+      "subject": "CT_ColorStyle",
+      "value": {
+        "base_colors": "one or more EG_ColorChoice entries (srgb, scheme, preset, etc.)",
+        "variations": "zero or more CT_ColorStyleVariation blocks; each applies EG_ColorTransform to every base color",
+        "expanded_palette": "repeat all base colors once per variation (e.g. 6 colors × 7 variations → 42 slots); with no variations, palette is just the base list",
+        "meth": "required ST_ColorStyleMethod maps a chart element index into the expanded palette",
+        "id_attr": "optional unsignedInt @id"
+      },
+      "viewer_relevance": "Expand variations before applying meth; wrong ordering changes series colors.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.8.3.2 CT_ColorStyle" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chartStyle.colorStyleVariation",
+      "kind": "content-model",
+      "subject": "CT_ColorStyleVariation",
+      "value": "ordered EG_ColorTransform children (tint, shade, hue, alpha, channel mods, gamma, etc.) appended to each base color when building a variation tranche",
+      "viewer_relevance": "Transforms run in document order atop each base swatch inside one variation.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.8.3.3 CT_ColorStyleVariation" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chartStyle.colorStyleMethod",
+      "kind": "value-space",
+      "subject": ["ST_ColorStyleMethod", "ST_ColorStyleMethodEnum"],
+      "value": {
+        "known_methods": ["cycle", "withinLinear", "acrossLinear", "withinLinearReversed", "acrossLinearReversed"],
+        "cycle": "index mod palette length",
+        "withinLinear": "first palette color, brightness scales with index versus colored object count",
+        "acrossLinear": "cycle palette, brightness scales with index versus object count",
+        "reversed_variants": "same as within/across linear but brightness runs light-to-dark",
+        "unknown_string": "interpret as cycle (ST_ColorStyleMethodEnum default)"
+      },
+      "viewer_relevance": "meth drives per-series coloring when styleClr val is auto or when matrix refs pull styleClr.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.4.1 ST_ColorStyleMethod" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.4.2 ST_ColorStyleMethodEnum" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chartStyle.markerLayout",
+      "kind": "attributes",
+      "subject": ["CT_MarkerLayout", "ST_MarkerStyle", "ST_MarkerSize"],
+      "value": {
+        "parent": "optional child of CT_ChartStyle (dataPointMarkerLayout)",
+        "symbol": "circle, dash, diamond, dot, plus, square, star, triangle, x",
+        "size": "unsignedByte 2–72 (points)"
+      },
+      "viewer_relevance": "Supplements dataPointMarker style entry for marker glyph shape and point size.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.3.5 CT_MarkerLayout" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.4.3 ST_MarkerSize" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.4.4 ST_MarkerStyle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chartStyle.entryModifiers",
+      "kind": "value-space",
+      "subject": ["ST_StyleEntryModifier", "ST_StyleEntryModifierEnum", "ST_StyleEntryModifierList"],
+      "value": {
+        "known": ["allowNoFillOverride", "allowNoLineOverride"],
+        "semantics": "permit downstream formatting to force no-fill or no-line instead of the entry's fill/line refs",
+        "list_order": "modifiers on CT_StyleEntry/@mods apply in listed order; unknown tokens are ignored"
+      },
+      "viewer_relevance": "Honor allowNoFillOverride/allowNoLineOverride when explicit c:spPr or user edits clear fills or lines.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.4.7 ST_StyleEntryModifier" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.4.8 ST_StyleEntryModifierEnum" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.4.9 ST_StyleEntryModifierList" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chartStyle.referenceModifiers",
+      "kind": "value-space",
+      "subject": ["ST_StyleReferenceModifier", "ST_StyleReferenceModifierEnum", "ST_StyleReferenceModifierList"],
+      "value": {
+        "known": ["ignoreCSTransforms"],
+        "ignoreCSTransforms": "when resolving styleClr on lnRef/fillRef/effectRef/fontRef, skip CT_StyleColor transform children",
+        "list_order": "mods on CT_StyleReference and CT_FontReference apply sequentially; unknown strings are no-ops"
+      },
+      "viewer_relevance": "ignoreCSTransforms yields raw palette slots without per-reference color tweaks.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.4.10 ST_StyleReferenceModifier" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.4.11 ST_StyleReferenceModifierEnum" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.4.12 ST_StyleReferenceModifierList" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chartStyle.phClrResolution",
+      "kind": "behavior",
+      "subject": ["CT_StyleEntry/spPr", "phClr", "fillRef", "lnRef", "effectRef", "fontRef"],
+      "value": "When spPr, defRPr, or nested DrawingML uses schemeClr val=phClr, replace phClr with the color produced by fillRef (fills), lnRef (lines), effectRef (effects/3D), or fontRef (text) on the same CT_StyleEntry",
+      "viewer_relevance": "Placeholder colors in explicit shape props still flow through the style-entry matrix references.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.8.3.7 CT_StyleEntry" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chartStyle.explicitChartFormatting",
+      "kind": "behavior",
+      "subject": ["c:spPr", "c:txPr", "CT_StyleEntry"],
+      "value": {
+        "precedence": "Per-element c:spPr and c:txPr on the live chart tree override defaults contributed by the Chart Style part for that element role",
+        "style_part_role": "CT_StyleEntry spPr/defRPr/bodyPr override matrix refs but lose to explicit chart markup on the same node",
+        "color_part_role": "CT_ColorStyle resolves styleClr and matrix placeholder colors referenced from the style part"
+      },
+      "viewer_relevance": "Apply Chart Style defaults first by slot (dataPoint, legend, …), then overlay explicit c:* formatting on matching nodes.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.3.1 CT_ChartStyle" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.8.3.7 CT_StyleEntry" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.1.1 Chart Colors" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chartStyle.textBodyProps",
+      "kind": "element-type",
+      "subject": ["CT_TextBodyProperties", "CT_StyleEntry/defRPr", "CT_StyleEntry/bodyPr"],
+      "value": "Chart style entries may carry a:bodyPr for text box layout and a:defRPr for default run properties on chart text tied to that slot; fontRef supplies the themed font and color baseline for phClr in defRPr",
+      "viewer_relevance": "Merge bodyPr/defRPr from the matching style entry when the chart node lacks its own c:txPr.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.8.3.7 CT_StyleEntry" }],
+      "confidence": "spec-stated"
+    }
+  ]
+}

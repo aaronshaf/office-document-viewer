@@ -1,0 +1,370 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "oxps-graphics-glyphs-brushes",
+  "facts": [
+    {
+      "id": "oxps.gfx.visualPrimitivesAndPaintersOrder",
+      "kind": "content-model",
+      "subject": ["Canvas", "Path", "Glyphs", "RenderOptions.EdgeMode"],
+      "value": {
+        "primitives": ["Canvas", "Path", "Glyphs"],
+        "painters_order": "FixedPage, Canvas, and VisualBrush.Visual paint children strictly back-to-front in XML document order",
+        "property_syntax": "Each property may appear as an attribute, a {StaticResource key} reference, or a dot-named child property element (never both); all child property elements must precede visual content children in schema order",
+        "edge_aliasing": "Setting RenderOptions.EdgeMode='Aliased' on Canvas forces hard-edged unantialiased rasterization across all descendant visuals, nested brushes, and dictionary references"
+      },
+      "viewer_relevance": "Enforces deterministic z-order compositing, rejects duplicate attribute/element properties, and honors Aliased rendering overrides.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§9.3.3, §10.4–10.6, §18.5, §19.2, §19.18, §19.39"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§2.3.3, §3.4–3.6, §11.5"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.gfx.transformsClipAndOpacityCompositing",
+      "kind": "behavior",
+      "subject": ["RenderTransform", "MatrixTransform", "Clip", "Opacity", "OpacityMask"],
+      "value": {
+        "affine_matrix": "RenderTransform (on Canvas, Path, Glyphs) and Transform (on PathGeometry and brushes) encode six row-vector affine numbers m11,m12,m21,m22,offsetX,offsetY via attribute or <MatrixTransform Matrix='...'/>, computing x' = x*m11 + y*m21 + offsetX and y' = x*m12 + y*m22 + offsetY",
+        "concatenation_and_singular": "Transforms concatenate outermost-to-innermost down the tree (including brush local transforms); a singular non-invertible effective matrix suppresses rendering of the affected element and descendants (or yields an empty geometry)",
+        "clip_and_opacity": "Clip restricts marks to a PathGeometry or abbreviated geometry string (EvenOdd default); Opacity (0.0..1.0, default 1.0) multiplies hierarchically, while OpacityMask multiplies per-pixel alpha by the mask brush's alpha channel (mask RGB channels are ignored, and unpainted mask pixels yield alpha 0.0)"
+      },
+      "viewer_relevance": "Handles row-vector affine matrices, singular-matrix culling, hierarchical clipping, and alpha-only mask compositing accurately.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§13.8, §14.1, §14.3, §14.4, §14.5, §18.1.3, §18.1.8, §18.4, §19.3–19.5, §19.19, §19.21, §19.22, §19.33, §19.40, §19.43, §19.44, §19.48"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§7.1, §7.3–7.5, §11.1.3, §11.4"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.gfx.pathGeometryAndMiniLanguage",
+      "kind": "value-space",
+      "subject": ["Path/@Data", "PathGeometry", "PathFigure", "FillRule", "Abbreviated geometry syntax"],
+      "value": {
+        "verbose_geometry": "<Path.Data>/<PathGeometry FillRule='EvenOdd|NonZero' Transform='...' Figures='...'> holds <PathFigure StartPoint='x,y' IsClosed='false|true' IsFilled='true|false'> (IsClosed defaults false, though filled paths and clips close implicitly) built from <PolyLineSegment>, <PolyBezierSegment>, <PolyQuadraticBezierSegment>, and <ArcSegment Size='xr,yr' RotationAngle='...' IsLargeArc='...' SweepDirection='Clockwise|Counterclockwise' Point='x,y'>",
+        "fill_rule_prefix": "Optional F0 (EvenOdd, default) or F1 (NonZero) must appear first in Path/@Data or @Clip mini-language and is forbidden inside PathGeometry/@Figures",
+        "mini_language_commands": "Each figure begins with M/m x,y followed by L/l x,y (line), H/h x (horizontal), V/v y (vertical), C/c x1,y1 x2,y2 x3,y3 (cubic Bezier), Q/q x1,y1 x2,y2 (quadratic Bezier), S/s x2,y2 x3,y3 (smooth cubic reflecting prior cubic second control point, or current point otherwise), A/a xr,yr rx fArc fSweep x,y (fArc 1 >= 180 deg else 0; fSweep 1 CW else 0 CCW), and Z/z (close); uppercase is absolute, lowercase is relative to current endpoint (0,0 initially), and repeated command letters may be omitted"
+      },
+      "viewer_relevance": "Parses both verbose XML path trees and compact SVG-like geometry strings while keeping F0/F1 placement and S reflection rules exact.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§11.1.1, §11.2.1–11.2.3, §19.1, §19.41, §19.46–19.51"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§4.1.1, §4.2"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.gfx.pathStrokeAttributes",
+      "kind": "attributes",
+      "subject": ["Stroke", "StrokeThickness", "StrokeDashArray", "StrokeDashOffset", "StrokeDashCap", "StrokeStartLineCap", "StrokeEndLineCap", "StrokeLineJoin", "StrokeMiterLimit"],
+      "value": {
+        "fill_and_thickness": "A <Path> omitting both Fill and Stroke is invisible; StrokeThickness (>= 0, default 1.0 in effective local units; 0 draws nothing) centers half inside and half outside the path boundary",
+        "dash_pattern": "StrokeDashArray is a space-separated list of an even number of non-negative multiples of StrokeThickness (omitted means solid), shifted by StrokeDashOffset (default 0.0 in StrokeThickness multiples)",
+        "caps_and_joins": "StrokeDashCap, StrokeStartLineCap, and StrokeEndLineCap accept Flat (default), Square, Round, or Triangle; StrokeLineJoin accepts Miter (default), Bevel, or Round; StrokeMiterLimit (>= 1.0, default 10.0) limits miter length divided by half StrokeThickness; SnapsToDevicePixels (boolean) is an optional anti-aliasing hint"
+      },
+      "viewer_relevance": "Prevents missing dashes on odd-length arrays, wrong dash scaling relative to StrokeThickness, and broken miter bevel fallbacks.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§11.1, §11.1.2–11.1.3, §18.6.1–18.6.12, §19.39, §19.42, §19.45"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§4.1, §11.6"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.gfx.brushHierarchy",
+      "kind": "content-model",
+      "subject": ["SolidColorBrush", "ImageBrush", "VisualBrush", "LinearGradientBrush", "RadialGradientBrush"],
+      "value": {
+        "solid_color_brush": "<SolidColorBrush Color='...' Opacity='1.0'/> (no Transform; also writable inline as color syntax on Path/@Fill, Path/@Stroke, or Glyphs/@Fill)",
+        "image_brush": "<ImageBrush ImageSource='...'/> paints an internal PNG, JPEG, TIFF, or JPEG XR asset (optionally paired with a color profile)",
+        "visual_brush": "<VisualBrush Visual='{StaticResource ...}'/> or <VisualBrush.Visual> wraps one Canvas, Path, or Glyphs tile; hyperlinks and accessibility structure pointers inside VisualBrush are inert (recommended minimum nested VisualBrush depth 15)",
+        "gradient_brushes": "<LinearGradientBrush StartPoint='...' EndPoint='...'/> and <RadialGradientBrush Center='...' GradientOrigin='...' RadiusX='...' RadiusY='...'/> (radii >= 0); non-solid brushes accept Opacity (0.0..1.0) and Transform"
+      },
+      "viewer_relevance": "Covers all five brush types shared across fills, strokes, glyphs, and opacity masks without executing links inside VisualBrush tiles.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§13.1–13.3, §13.5–13.6, §19.20, §19.24–19.25, §19.27, §19.52, §19.61, §19.72–19.74"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§6.1–6.6"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.gfx.tilingBrushViewboxViewportAndTileMode",
+      "kind": "attributes",
+      "subject": ["TileMode", "Viewbox", "Viewport", "ViewboxUnits", "ViewportUnits"],
+      "value": {
+        "required_boxes_and_units": "ImageBrush and VisualBrush start with a transparent background and require Viewbox='x,y,w,h', Viewport='x,y,w,h' (w, h >= 0), ViewboxUnits='Absolute', and ViewportUnits='Absolute' ('Absolute' is the only valid unit string)",
+        "source_to_tile_mapping": "Viewbox selects the source rectangle (for ImageBrush, Viewbox uses 1/96-inch units mapped to source pixels via imageDpi * viewbox / 96 with a 96-DPI fallback when metadata omits resolution; Viewbox may exceed image extents as transparent margin) and maps its corners to Viewport in effective local coordinates",
+        "tile_mode_enum": "TileMode controls tiling outside the prime Viewport: None (default, renders one tile only), Tile (repeats identically), FlipX (alternates horizontal reflection), FlipY (alternates vertical reflection), and FlipXY (alternates both)"
+      },
+      "viewer_relevance": "Correctly scales raster images of arbitrary embedded DPI into local page tiles and renders mirrored tiling patterns.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§13.4.1–13.4.2, §18.7.1–18.7.4, §19.24, §19.72"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§6.4, §11.7"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.gfx.gradientStopsSpreadAndInterpolation",
+      "kind": "attributes",
+      "subject": ["GradientStop", "SpreadMethod", "ColorInterpolationMode", "MappingMode"],
+      "value": {
+        "mapping_and_stops": "LinearGradientBrush and RadialGradientBrush require MappingMode='Absolute' and *.GradientStops containing <GradientStop Color='...' Offset='...'/>; Offset 0.0 maps to StartPoint (linear) or GradientOrigin (radial) and Offset 1.0 maps to EndPoint or the ellipse defined by Center, RadiusX, and RadiusY",
+        "spread_method_enum": "SpreadMethod handles coordinates outside [0.0, 1.0]: Pad (default, extends endpoint stop colors), Reflect (mirrors progression repeatedly), and Repeat (restarts 0..1 periodically)",
+        "color_interpolation_mode": "ColorInterpolationMode selects SRgbLinearInterpolation (default, interpolates gamma-encoded sRGB) or ScRgbLinearInterpolation (linear-light scRGB); alpha always interpolates linearly without gamma transformation"
+      },
+      "viewer_relevance": "Ensures eccentric radial gradients, Pad/Reflect/Repeat extensions, and sRGB vs linear scRGB interpolation match reference rasterizers.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§13.5.1–13.5.2, §13.6.1–13.6.2, §13.7, §15.5, §18.3.1–18.3.3, §19.23, §19.28–19.29, §19.53–19.54"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§6.5–6.7, §11.3"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.gfx.colorSyntaxesAndContextColor",
+      "kind": "value-space",
+      "subject": ["#RRGGBB", "#AARRGGBB", "sc#A,R,G,B", "ContextColor"],
+      "value": {
+        "hex_srgb": "#RRGGBB (implied alpha FF) and #AARRGGBB specify 8-bit sRGB channels",
+        "float_scrgb": "sc#R,G,B (implied alpha 1.0) and sc#A,R,G,B encode floating-point scRGB without exponent notation; alpha clamps to [0.0, 1.0], whereas RGB floats may exceed [0.0, 1.0] for wide-gamut colors",
+        "context_color_icc": "ContextColor <ProfileURI> <AlphaFloat>, <Chan0Float>, ... binds an ICC profile (added as Required Resource on FixedPage) to grayscale ('GRAY', 1 float), RGB (3 floats), CMYK (4 floats), N-channel ('2CLR'..'8CLR', 2..8 floats), or spot/named colors (monochrome 'GRAY' tint LUT or 'namedColor2Tag' profile with 1..8 tint floats); exponent notation is banned, alpha and channel floats clamp to [0.0, 1.0], and inputs scale linearly to 0..255 or 0..65535 ICC LUT ranges"
+      },
+      "viewer_relevance": "Decodes wide-gamut scRGB, CMYK, and ICC spot color strings cleanly while applying default fallbacks when profiles are unusable.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§15.1–15.2"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§8.1–8.2"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.gfx.glyphsCoreAttributesAndSimulations",
+      "kind": "attributes",
+      "subject": ["Glyphs", "OriginX", "OriginY", "FontUri", "FontRenderingEmSize", "UnicodeString", "BidiLevel", "IsSideways", "StyleSimulations", "DeviceFontName"],
+      "value": {
+        "required_and_cmap": "Requires OriginX, OriginY (baseline origin in 1/96-inch units), FontUri (internal font part; .ttc/.odttc collections select face 0..n-1 via #index, defaulting to #0), and FontRenderingEmSize (>= 0); cmap priority is Windows (3,10) UCS-4 > (3,1) BMP > (3,5)/(3,4)/(3,3)/(3,2) legacy CJK > (3,0) Symbol (0x20..0xFF PUA fallback) > (0,*) Unicode > (1,0) MacRoman, falling back to .notdef",
+        "unicode_string_rules": "Leading '{' in UnicodeString must be escaped as '{}' (stripped by consumers before indexing); consumers must NEVER normalize UnicodeString because Indices and CaretStops index exact UTF-16 code units, and either non-empty UnicodeString or glyph indices in Indices must be present",
+        "bidi_and_sideways": "BidiLevel (0..61, default 0) selects LTR when even and RTL when odd (origin at right, advancing leftward); IsSideways='true' rotates glyphs 90 deg CCW around top-center (hmtx.advanceWidth/2, vertical origin from vorg/glyf+vmtx/OS/2/hhea) and prohibits odd BidiLevel",
+        "style_simulations_and_device_font": "StyleSimulations allows None (default), BoldSimulation (+1% em stroke widening per edge, growing box and default advance by +2% em), ItalicSimulation (20 deg top-right skew upright, or 20 deg downward when sideways, without altering advance), and BoldItalicSimulation; DeviceFontName requires 1:1 BMP code-unit mapping (no clusters) with explicit advances"
+      },
+      "viewer_relevance": "Prevents double-offset RTL runs, broken {} escapes, Unicode normalization index drift, and missing synthetic bold/italic geometry.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§9.1.7, §12.1, §12.2, §19.18, §19.20"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§2.1.7, §5.1–5.2"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.gfx.glyphsIndicesGrammarAndMetrics",
+      "kind": "value-space",
+      "subject": ["Glyphs/@Indices", "ClusterMapping", "AdvanceWidth", "uOffset", "vOffset"],
+      "value": {
+        "syntax": "Semicolon-delimited entries: [(ClusterCodeUnitCount[:ClusterGlyphCount])][GlyphIndex][,[AdvanceWidth][,[uOffset][,[vOffset]]]]",
+        "cluster_mapping": "ClusterCodeUnitCount and ClusterGlyphCount default to 1 (0:n and n:0 are invalid) and mark the first glyph of non-1:1 runs (required for UTF-16 surrogate pairs and ligatures); total ClusterCodeUnitCount must not exceed UnicodeString UTF-16 code-unit length, and GlyphIndex is a physical 16-bit GID (checked against font glyph count)",
+        "metrics_in_hundredths_em": "AdvanceWidth (>= 0, default from hmtx or sideways metrics plus 2% em for BoldSimulation), uOffset (default 0.0), and vOffset (default 0.0) are measured in hundredths of FontRenderingEmSize (1/100 em): +uOffset moves along run advance (+X LTR, -X RTL), while +vOffset moves upward (-Y), opposite the page Y-down axis and unaffected by IsSideways"
+      },
+      "viewer_relevance": "Fixes combining-mark placement (+vOffset upward), 1/100-em advance scaling, surrogate-pair cluster indexing, and unrounded origin accumulation.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§12.1.1–12.1.3, §12.1.10"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§5.1.1–5.1.3"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.gfx.odttfFontObfuscation",
+      "kind": "behavior",
+      "subject": [".odttf", ".odttc", "application/vnd.ms-package.obfuscated-opentype", "GUID 32-byte XOR", "OS/2.fsType"],
+      "value": {
+        "content_type_and_extensions": "Obfuscated OpenType parts carry MIME application/vnd.ms-package.obfuscated-opentype (recommended .odttf for single faces and .odttc for TrueType collections, vs un-obfuscated application/vnd.ms-opentype)",
+        "guid_filename_xor_32_bytes": "Per ECMA-388 §9.1.7.3, the final path segment encodes a hyphenated 16-byte GUID B03B02B01B00-B11B10-B21B20-B30B31-B32B33B34B35B36B37[.ext]; strip extension and hyphens, parse the 32 hex digits left-to-right as bytes S[0..15], reverse the 16 bytes (B37..B30,B20,B21,B10,B11,B00..B03 = S[15..0]), and XOR that reversed 16-byte key twice across bytes 0..31 (first 32 bytes) of the font stream, leaving byte 32 onward untouched",
+        "mixed_endian_pitfall": "Parsing the GUID string via Win32 GUID field byte-swapping before reversing corrupts Data1/Data2/Data3 byte order; consumers must treat the hyphenated hex string purely as big-endian hex pairs before reversing all 16 bytes",
+        "fstype_embedding_permissions": "Per ECMA-388 §9.1.7.2 and §9.1.7.4, OS/2.fsType bit 1 (0x0002) forbids embedding; bit 2 (0x0004, preview & print) requires obfuscation plus a FixedDocument Restricted Font relationship; bits 3 (0x0008), 8 (0x0100), and 9 (0x0200, bitmap-only) require obfuscation without permanent extraction"
+      },
+      "viewer_relevance": "Recovers valid OpenType sfnt headers (0x00010000 / OTTO / ttcf) cleanly from .odttf and .odttc streams without endian key bugs.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§9.1.7.2–9.1.7.4, Annex D.2"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§2.1.7.2–2.1.7.4"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.gfx.hyperlinksAndNavigateUri",
+      "kind": "behavior",
+      "subject": ["FixedPage.NavigateUri", "Name", "PageContent.LinkTargets", "LinkTarget"],
+      "value": {
+        "activation": "FixedPage.NavigateUri attaches hyperlinks to Canvas (cascading to children unless overridden), Path, and Glyphs; overlapping links activate only the topmost element, and visuals inside VisualBrush cannot serve as link targets",
+        "addressing_and_names": "Relative URIs resolve against the containing FixedPage base URI: internal named targets point to ../FixedDoc.fdoc#Anchor (requiring a matching <LinkTarget Name='Anchor'/> inside <PageContent.LinkTargets>, defaulting to page top if missing on the page) and document-sequence page targets use #1-based-page; @Name begins with '_' or Unicode letter (Lu/Ll/Lt/Lo/Nl) followed by '_', letters, combining marks (Mn/Mc), or decimal digits (Nd)"
+      },
+      "viewer_relevance": "Resolves hit-tested hyperlinks accurately across overlapping layers and validates internal anchor vs ordinal page fragments.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§10.2.2–10.2.3, §16.2.1–16.2.4, §19.30, §19.37"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§9.2"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.gfx.glyphsCaretStops",
+      "kind": "attributes",
+      "subject": ["Glyphs/@CaretStops"],
+      "value": {
+        "encoding": "Hexadecimal string encoding N + 1 Boolean flags (before each of N UTF-16 code units in unescaped UnicodeString plus after the last code unit); each hex digit packs 4 flags MSB-first (bit 3 = earliest code unit, bit 0 = fourth), with unused trailing bits set to 0",
+        "omitted_or_short_default": "Omitting CaretStops or providing fewer flags than N + 1 makes all unspecified UTF-16 positions valid caret stops"
+      },
+      "viewer_relevance": "Guides text-selection cursors so selection snaps cleanly across ligature and surrogate-pair boundaries.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§12.1.9, §16.3, §19.18"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§5.1.9"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.gfx.xps10VsOpenXpsBreakingDeltas",
+      "kind": "behavior",
+      "subject": ["XPS 1.0 vs OpenXPS breaking deltas", "Relative vs rooted URIs", "ContextColor channel count", "WCS MS00 tag", "Brush3D"],
+      "value": {
+        "relative_vs_rooted_uris": "ECMA-388 mandates relative URIs on DocumentReference/@Source, PageContent/@Source, Glyphs/@FontUri, and ImageBrush/@ImageSource, whereas MS-XPS-1.0 only recommended relative URIs and Windows XPS producers commonly emit leading-slash package-rooted URIs",
+        "context_color_named_tints": "MS-XPS-1.0 required at least 3 channel floats after alpha in named-color ContextColor strings (zero-padding 1- or 2-tone spots), whereas ECMA-388 §15.2.6 mandates exact 1..8 tint float count matching the ICC profile",
+        "wcs_ms00_removal": "MS-XPS-1.0 required consumers to parse private Windows Color System XML payloads inside ICC tag 'MS00', dropped in ECMA-388",
+        "jxr_and_x3d": "ECMA-388 replaced .wdp HD Photo with ITU-T T.832 .jxr JPEG XR and introduced optional X3D 3D content (Brush3D, model/x3d+xml, model/x3d+binary under namespace /oxps-3d/v1.0)"
+      },
+      "viewer_relevance": "Tolerates both relative and package-rooted resource URIs and both 1-float and padded ContextColor spot tuples when opening .xps and .oxps files side-by-side.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§9.1.4, §9.1.5, §15.1.8, §15.2.6, Annex D.1–D.2, Annex F.3, Annex F.9"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§2.1.4, §2.1.5, §8.1–8.2"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.gfx.viewerChecklist",
+      "kind": "invariant",
+      "subject": "OpenXPS and XPS 1.0 graphics, glyphs, and brushes viewer checklist",
+      "value": [
+        "Paint Canvas, Path, and Glyphs in document order with concatenated row-vector transforms (culling singular matrices), EvenOdd default clips, multiplicative Opacity, and alpha-only OpacityMask compositing",
+        "Support verbose PathGeometry and abbreviated F0/F1 M/L/H/V/C/Q/S/A/Z geometry strings, even-length StrokeThickness-scaled StrokeDashArray, cap/join rules, and Aliased Canvas hints",
+        "Implement SolidColorBrush, ImageBrush (DPI-scaled Absolute Viewbox/Viewport and None/Tile/FlipX/FlipY/FlipXY), inert VisualBrush tiles, and Absolute gradients with Pad/Reflect/Repeat and linear alpha interpolation",
+        "De-obfuscate .odttf/.odttc parts per ECMA-388 §9.1.7.3 by reversing the 16-byte GUID string once and XORing it twice over the first 32 font bytes without Win32 byte-swapping",
+        "Index Glyphs.Indices in 1/100-em units (+vOffset upward, odd BidiLevel leftward, no UnicodeString normalization), enforce MSB-first CaretStops, and accept XPS 1.0 rooted URIs alongside OpenXPS relative URIs"
+      ],
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§9.1.7, §10.4–10.6, §11.1–11.2, §12.1, §13.1–13.8, §14.1–14.5, §15.2, §16.2, §18.1–18.7"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§2.1.7, §4, §5, §6, §7, §8, §11"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

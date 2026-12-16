@@ -42,15 +42,19 @@
     "showcase": {
       "docx": {
         "title": "Showcase monograph",
-        "desc": "20-page showcase · charts, OMML math, footnotes, columns, tracked changes"
+        "desc": "20-page two-column research paper · footnotes, equations, charts, accessibility structure"
       },
       "odt": {
         "title": "OpenDocument edition",
-        "desc": "20-page OpenDocument text · the same monograph as native ODF"
+        "desc": "20-page OpenDocument text · the same research paper as native ODF"
       },
       "pdf": {
         "title": "Tagged PDF edition",
-        "desc": "20-page Tagged PDF · reading order, headings, alt text, selectable text"
+        "desc": "20-page Tagged PDF · the same research paper with reading order, headings, alt text"
+      },
+      "oxps": {
+        "title": "OpenXPS edition",
+        "desc": "20-page research paper · ECMA-388 fixed layout, reading structure, outline"
       },
       "pptx": {
         "title": "Presentation deck",

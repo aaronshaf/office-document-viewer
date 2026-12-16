@@ -1,0 +1,28 @@
+import { expect, test } from '@playwright/test';
+
+/** OpenXPS / Microsoft XPS 1.0 must be registered as Web File Handling extensions alongside the other formats. */
+test.describe('PWA file handling: OpenXPS / XPS', () => {
+  test('manifest.webmanifest file_handlers register .oxps and .xps', async ({ request }) => {
+    const response = await request.get('/manifest.webmanifest');
+    expect(response.status()).toBe(200);
+    const manifest = (await response.json()) as {
+      file_handlers?: { accept?: Record<string, string[]> }[];
+    };
+    const handlers = manifest.file_handlers ?? [];
+    const acceptFor = (mime: string): string[] =>
+      handlers.flatMap((handler) => handler.accept?.[mime] ?? []);
+
+    expect(acceptFor('application/oxps')).toContain('.oxps');
+    expect(acceptFor('application/vnd.ms-xpsdocument')).toContain('.xps');
+
+    const allExtensions = handlers.flatMap((handler) => Object.values(handler.accept ?? {}).flat());
+    expect(allExtensions).toEqual(expect.arrayContaining(['.oxps', '.xps']));
+  });
+
+  test('landing file input accepts .oxps and .xps', async ({ page }) => {
+    await page.goto('/');
+    const accept = await page.locator('input[type="file"]#document-file-input').getAttribute('accept');
+    expect(accept).toContain('.oxps');
+    expect(accept).toContain('.xps');
+  });
+});

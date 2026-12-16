@@ -1,0 +1,257 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-chartex-and-picture-3d-effects",
+  "facts": [
+    {
+      "id": "dml.cx3d.chartSpaceAndFallback",
+      "kind": "packaging",
+      "subject": ["cx:chartSpace", "xl/charts/chartExN.xml", "mc:AlternateContent"],
+      "value": {
+        "part": "xl/charts/chartExN.xml (also ppt/charts and word/charts hosts)",
+        "choice": "mc:AlternateContent/mc:Choice holds the live cx:chart tree",
+        "fallback": "mc:Fallback carries a static picture or a legacy c:chart/shape so readers without ChartEx still show a snapshot",
+        "prefix": "cx marks the Office 2014 ChartEx drawing vocabulary"
+      },
+      "viewer_relevance": "engines that understand ChartEx render the Choice branch; others paint the Fallback image and must not try to parse cx:series",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.24 cx:chartSpace, ChartEx packaging" },
+        { "spec": "MS-XLSX", "ref": "§2.1 chartEx part in xl/charts" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §10.1.2 mc:AlternateContent" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.cx3d.seriesLayoutIds",
+      "kind": "value-space",
+      "subject": "cx:series/@layoutId",
+      "value": {
+        "waterfall": "running-total columns with connector segments",
+        "treemap": "nested area rectangles",
+        "sunburst": "nested rings",
+        "funnel": "tapered sequential stages",
+        "boxWhisker": "quartile boxes and whiskers",
+        "clusteredColumn": "side-by-side columns; histogram bins reuse this layout",
+        "paretoLine": "sorted bars plus a cumulative line",
+        "regionMap": "choropleth geography"
+      },
+      "viewer_relevance": "layoutId selects the ChartEx geometry engine; an unknown token should fall back to the AlternateContent snapshot",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.24.3.1 ST_SeriesLayout, cx:series/@layoutId" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.cx3d.waterfall",
+      "kind": "content-model",
+      "subject": ["cx:waterfall", "cx:layoutPr", "cx:subtotals"],
+      "value": {
+        "subtotals": "cx:layoutPr/cx:subtotals lists 0-based point indices that restart the running total (sum columns)",
+        "connectors": "lines join the end of one column to the start of the next unless a subtotal break resets the stack",
+        "signs": "negative points drop below the connector; positive points rise from it"
+      },
+      "viewer_relevance": "mis-indexing subtotals paints ordinary clustered columns instead of bridge totals",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.24.3.5 cx:waterfall, cx:subtotals" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.cx3d.treemapAndSunburst",
+      "kind": "content-model",
+      "subject": ["cx:treemap", "cx:sunburst", "cx:cat", "cx:parentLabelLayout"],
+      "value": {
+        "hierarchy": "cx:cat holds stacked category levels (parent then child strings) that carve nested tiles or rings",
+        "parentLabelLayout": ["none", "banner", "overlapping"],
+        "none": "parent titles omitted",
+        "banner": "parent title occupies a strip along the tile/ring",
+        "overlapping": "parent title draws on top of child geometry"
+      },
+      "viewer_relevance": "depth of cx:cat levels is the ring/tile nesting count; parentLabelLayout changes label collision, not data",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.24.3.7 cx:treemap, cx:sunburst, ST_ParentLabelLayout" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.cx3d.boxWhisker",
+      "kind": "attributes",
+      "subject": "cx:boxWhisker",
+      "value": {
+        "quartileMethod": ["inclusive", "exclusive"],
+        "showMeanLine": "boolean; draws a line through the mean",
+        "showMeanMarker": "boolean; draws a marker at the mean",
+        "showOutliers": "boolean; plots points outside the whiskers",
+        "showInnerPoints": "boolean; plots points inside the box"
+      },
+      "viewer_relevance": "inclusive vs exclusive changes quartile hinges; hiding outliers still keeps whisker endpoints at the non-outlier extrema",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.24.3.6 cx:boxWhisker, ST_QuartileMethod" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.cx3d.histogramAndPareto",
+      "kind": "content-model",
+      "subject": ["cx:histogram", "cx:paretoLine", "cx:binning"],
+      "value": {
+        "intervalClosed": "which side of each bin is closed (left vs right edge)",
+        "underflow": "optional catch-all bin below the first edge",
+        "overflow": "optional catch-all bin above the last edge",
+        "binSize": "fixed numeric width per bucket",
+        "binCount": "fixed number of buckets across the data span",
+        "pareto": "paretoLine sorts bins descending and overlays a cumulative percentage series"
+      },
+      "viewer_relevance": "binSize and binCount are mutually exclusive; underflow/overflow bins must not steal counts from closed interior edges",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.24.3.8 cx:binning, cx:binSize, cx:binCount, paretoLine" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.cx3d.regionMap",
+      "kind": "attributes",
+      "subject": ["cx:regionMap", "cx:geography"],
+      "value": {
+        "projectionType": ["mercator", "miller", "robinson", "albers"],
+        "viewedRegionType": "scope of the map (world down through country/region, state, and finer postal levels)",
+        "values": "numeric series colour regions; unmatched geo names stay unfilled"
+      },
+      "viewer_relevance": "projectionType warps land outlines; viewedRegionType crops the canvas to the requested political level",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.24.3.9 cx:geography, ST_GeoProjectionType, viewedRegionType" },
+        { "spec": "MS-XLSX", "ref": "regionMap chartEx in workbooks" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.cx3d.scene3dCamera",
+      "kind": "attributes",
+      "subject": ["a:scene3d", "a:camera"],
+      "value": {
+        "prst_count": 62,
+        "fov": "perspective field of view, 1/60000 deg",
+        "zoom": "camera scale as 1/1000th percent",
+        "rot": "a:rot @lat, @lon, @rev in 1/60000 deg"
+      },
+      "viewer_relevance": "orthographic presets ignore fov; perspective presets use fov plus lat/lon/rev to aim the scene",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.5.5 camera, §20.1.5.8 scene3d, §20.1.10.28 ST_PresetCameraType" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.cx3d.lightRig",
+      "kind": "attributes",
+      "subject": ["a:lightRig", "a:backdrop"],
+      "value": {
+        "rig_count": 27,
+        "dir": ["tl", "t", "tr", "l", "r", "bl", "b", "br"],
+        "backdrop": "a:backdrop is an optional infinite plane behind the shape used for 3-D shadow catch"
+      },
+      "viewer_relevance": "dir rotates the chosen rig around the shape; 2-D viewers may skip lighting and still honor extrusion colour",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.5.9 lightRig, §20.1.5.2 backdrop, §20.1.10.40 ST_LightRigType, §20.1.10.9 ST_LightRigDirection" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.cx3d.sp3d",
+      "kind": "attributes",
+      "subject": "a:sp3d",
+      "value": {
+        "z": "shape depth offset in EMU",
+        "extrusionH": "extrusion thickness in EMU",
+        "contourW": "contour band width in EMU",
+        "prstMaterial": ["legacyMatte", "legacyPlastic", "legacyMetal", "legacyWireframe", "matte", "plastic", "metal", "warmMatte", "translucentPowder", "powder", "dkEdge", "softEdge", "clear", "flat", "softmetal"],
+        "bevel_presets": 12,
+        "bevel_attrs": "a:bevelT / a:bevelB take @prst plus @w/@h in EMU",
+        "colours": "a:extrusionClr paints extruded sides; a:contourClr paints the contour band"
+      },
+      "viewer_relevance": "without a 3-D shader, flatten to 2-D but still apply contour colour as an outline when contourW is non-zero",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.5.12 sp3d, §20.1.5.4 bevel, §20.1.10.56 ST_PresetMaterialType, §20.1.10.8 ST_BevelPresetType" },
+        { "spec": "MS-DOCX", "ref": "w14:scene3d / w14:props3d host the same camera and sp3d model on Word text" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.cx3d.blipColorEffects",
+      "kind": "content-model",
+      "subject": ["a:blip", "a:duotone", "a:biLevel", "a:grayscl", "a:clrChange"],
+      "value": {
+        "duotone": "two child colours map dark pixels toward the first and highlights toward the second",
+        "biLevel": "a:biLevel/@thresh snaps luminance to black or white (1/1000th percent)",
+        "grayscl": "drops chroma, keeps luminance",
+        "clrChange": "pixels matching a:clrFrom are replaced by a:clrTo (chroma-key / recolor)"
+      },
+      "viewer_relevance": "filters run on decoded blip samples before stretch/tile into the shape",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.13 blip, §20.1.8.22 duotone, §20.1.8.19 biLevel, §20.1.8.34 grayscl, §20.1.8.16 clrChange" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.cx3d.lumBrightContrast",
+      "kind": "attributes",
+      "subject": "a:lum",
+      "value": {
+        "bright": "signed brightness in 1/1000th percent (0 = unchanged)",
+        "contrast": "signed contrast in 1/1000th percent (0 = unchanged)",
+        "order": "apply after grayscale/duotone when several blip filters share one a:blip"
+      },
+      "viewer_relevance": "100000 equals a 100 percent shift; negative bright darkens",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.39 lum" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.cx3d.tintAndHsl",
+      "kind": "attributes",
+      "subject": ["a:tint", "a:hsl"],
+      "value": {
+        "tint": "a:tint/@amt shifts the blip toward white (positive) or black (negative) in 1/1000th percent",
+        "hsl": "a:hsl @hue (1/60000 deg), @sat and @lum (1/1000th percent) rotate and scale hue/saturation/luminance"
+      },
+      "viewer_relevance": "tint is a cheap wash; hsl is a full hue rotate used by recolor presets",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.57 tint, §20.1.8.37 hsl" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.cx3d.alphaModAndThresholds",
+      "kind": "content-model",
+      "subject": ["a:alphaModFix", "a:alphaBiLevel", "a:alphaCeiling", "a:alphaFloor", "a:alphaInv"],
+      "value": {
+        "alphaModFix": "a:alphaModFix/@amt multiplies source opacity (100000 = leave unchanged)",
+        "alphaBiLevel": "threshold alpha to 0 or 100 percent",
+        "alphaCeiling": "any non-zero alpha becomes fully opaque",
+        "alphaFloor": "any alpha below fully opaque becomes fully transparent",
+        "alphaInv": "inverts the alpha channel"
+      },
+      "viewer_relevance": "opacity filters compose with colour filters on the same a:blip; missing amt defaults to unchanged opacity",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.8.1 alphaModFix, §20.1.8.2 alphaBiLevel, §20.1.8.3 alphaCeiling, §20.1.8.4 alphaFloor, §20.1.8.6 alphaInv" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.cx3d.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "prefer cx:chart in mc:Choice and use the Fallback picture when layoutId is unknown",
+        "honor waterfall subtotal indices, treemap/sunburst parentLabelLayout, and boxWhisker quartileMethod",
+        "bin histogram/pareto with exactly one of binSize or binCount, plus optional underflow/overflow",
+        "aim a:scene3d with 62 camera presets and 1/60000 deg lat/lon/rev; light with 27 rigs and 8+2 dir tokens",
+        "apply a:sp3d bevel/extrusion and a:blip colour/alpha filters before compositing the picture"
+      ],
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.24 ChartEx" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.1.5 scene3d/sp3d, §20.1.8 blip effects" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

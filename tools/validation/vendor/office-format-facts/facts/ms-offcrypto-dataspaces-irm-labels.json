@@ -1,0 +1,289 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ms-offcrypto-dataspaces-irm-labels",
+  "facts": [
+    {
+      "id": "offcrypto.ds.architectureStorageTree",
+      "kind": "packaging",
+      "subject": ["0x06DataSpaces storage", "Version stream", "DataSpaceMap stream", "DataSpaceInfo storage", "TransformInfo storage"],
+      "value": {
+        "container": "the file is an OLE Compound File; the escape 0x06 in a name stands for that single byte",
+        "0x06DataSpaces": "root-level storage holding every piece of data-spaces metadata",
+        "Version": "stream holding DataSpaceVersionInfo: a UNICODE-LP-P4 feature identifier equal to Microsoft.Container.DataSpaces, followed by reader, updater, and writer Version values that are each 1.0",
+        "DataSpaceMap": "stream that binds protected content names to data-space definitions",
+        "DataSpaceInfo": "storage with one stream per data-space definition, named after the DataSpaceName it serves",
+        "TransformInfo": "storage with one child storage per transform; each child holds a 0x06Primary stream that begins with a TransformInfoHeader",
+        "protected_content": "the transformed storages or streams themselves, stored under their original names"
+      },
+      "viewer_relevance": "Build the lookup chain DataSpaceMap entry, then DataSpaceInfo definition, then TransformInfo storages before touching protected content, and check the Version stream first so unknown data-space versions are rejected early.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§1.3.1 Data Spaces, §1.5.1 Data Spaces, §2.1.1 File, §2.1.5 DataSpaceVersionInfo" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.ds.stringEncodings",
+      "kind": "value-space",
+      "subject": ["UNICODE-LP-P4", "UTF-8-LP-P4", "byte order", "OLE path encoding"],
+      "value": {
+        "byte_order": "every integer in the format is little-endian",
+        "control_character_escapes": "names contain the literal text 0x01, 0x05, 0x06, or 0x09 as a stand-in for the control byte of that value",
+        "paths": "components are separated by backslashes; a leading backslash names the root storage; the separator is never part of a name",
+        "UNICODE-LP-P4": "4-byte Length in bytes (always even), then UTF-16LE data with no terminator, then exactly two zero bytes when needed to reach a multiple of four bytes",
+        "UTF-8-LP-P4": "4-byte Length in bytes, then UTF-8 data with no terminator, then zero bytes up to a multiple of four; a Length of zero is a null string, and the value 4 is documented as an empty string, with both encoded in exactly four bytes"
+      },
+      "viewer_relevance": "Read the length prefix before consuming padding, and never treat the 0x0N escape text as a literal name when matching stream names.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§1.3.6 Byte Ordering, §1.3.7 String Encoding, §1.3.8 OLE Compound File Path Encoding, §2.1.2 Length-Prefixed Padded Unicode String (UNICODE-LP-P4), §2.1.3 Length-Prefixed UTF-8 String (UTF-8-LP-P4)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.ds.dataSpaceMap",
+      "kind": "content-model",
+      "subject": ["DataSpaceMap", "DataSpaceMapEntry", "DataSpaceReferenceComponent"],
+      "value": {
+        "DataSpaceMap": "HeaderLength (4 bytes, the byte count before the first entry), EntryCount (4 bytes), then an array of one or more DataSpaceMapEntry records",
+        "DataSpaceMapEntry": "a reference-component list running from the outermost storage down to the target stream, followed by the DataSpaceName of the definition that applies",
+        "reference_component_type": "a value of 0x00000000 marks a stream target",
+        "uniqueness": "each protected object may be referenced by only one definition",
+        "worked_example": "§3.2.1 shows an encoded DataSpaceMapEntry"
+      },
+      "viewer_relevance": "Resolve every component of a reference path against the OLE tree before applying transforms, and reject any content object claimed by two definitions.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.1.6 DataSpaceMap, §2.1.6.1 DataSpaceMapEntry Structure, §3.2.1 DataSpaceMapEntry Structure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.ds.dataSpaceDefinition",
+      "kind": "content-model",
+      "subject": ["DataSpaceDefinition", "TransformReferences", "TransformReferenceCount"],
+      "value": {
+        "placement": "one stream per definition inside the DataSpaceInfo storage; its name must be the name a DataSpaceMapEntry refers to",
+        "HeaderLength": "4-byte count of bytes preceding the TransformReferences array",
+        "TransformReferenceCount": "4-byte count of entries",
+        "TransformReferences": "array of UNICODE-LP-P4 names, each naming a transform storage; the list is stored in reverse order of application, so reversing the content applies the entries in the listed order"
+      },
+      "viewer_relevance": "Undo transforms by walking TransformReferences from first entry to last, which is the reverse of how the writer applied them.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.1.7 DataSpaceDefinition" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.ds.transformInfoHeaderAndEncryptionInfo",
+      "kind": "content-model",
+      "subject": ["TransformInfoHeader", "EncryptionTransformInfo", "TransformType", "TransformID", "TransformName"],
+      "value": {
+        "TransformInfoHeader": ["TransformLength (4 bytes, byte count of the header)", "TransformType (4 bytes, 0x00000001 for every transform in this format)", "TransformID (UNICODE-LP-P4, a GUID string)", "TransformName (UNICODE-LP-P4, a readable name)", "ReaderVersion, UpdaterVersion, WriterVersion (each a Version value)"],
+        "trailing_data": "additional structures may follow the header in the same 0x06Primary stream",
+        "EncryptionTransformInfo": ["EncryptionName (UTF-8-LP-P4, for example AES 128, AES 192, or AES 256)", "EncryptionBlockSize (4 bytes, 0x00000010 for AES)", "CipherMode (4 bytes, 0x00000000 except for extensible encryption)", "Reserved (4 bytes, 0x00000004)"],
+        "agile_case": "the EncryptionName is a null string when agile encryption is used, and the EncryptionInfo stream is authoritative when the two disagree"
+      },
+      "viewer_relevance": "Read TransformType and TransformID to decide which transform to run; for ECMA-376 encryption, the EncryptionInfo stream overrides the algorithm named in EncryptionTransformInfo.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.1.8 TransformInfoHeader, §2.1.9 EncryptionTransformInfo, §2.3.4.3 TransformInfo Storage" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.ds.irmLayout",
+      "kind": "packaging",
+      "subject": ["Information Rights Management Data Space", "0x09DRMDataSpace", "DRMEncryptedDataSpace", "0x09LZXDRMDataSpace", "0x09DRMTransform", "DRMEncryptedTransform"],
+      "value": {
+        "binary_documents": {
+          "map_entries": "primary entry 0x09DRMDataSpace referencing the stream 0x09DRMContent; optional second entry 0x09LZXDRMDataSpace referencing 0x09DRMViewerContent",
+          "definitions": "DataSpaceInfo stream 0x09DRMDataSpace with one reference to 0x09DRMTransform; optional stream 0x09LZXDRMDataSpace with two references, DRM first and LZX second",
+          "transforms": "TransformInfo storage 0x09DRMTransform whose 0x06Primary stream holds an IRMDSTransformInfo; optional storage 0x09LZXTransform whose 0x06Primary stream holds a TransformInfoHeader for compression, with the name Microsoft.Metadata.CompressionTransform",
+          "entitlements": "the DRM transform storage also carries one or more entitlement streams, described in the end-user entitlement fact"
+        },
+        "ecma376_documents": {
+          "map_entry": "DataSpaceName DRMEncryptedDataSpace referencing the stream EncryptedPackage",
+          "definition": "DataSpaceInfo stream DRMEncryptedDataSpace with a single reference to DRMEncryptedTransform",
+          "transform": "TransformInfo storage DRMEncryptedTransform whose 0x06Primary stream holds an IRMDSTransformInfo, plus end-user entitlement streams"
+        },
+        "placeholder": "applications that understand the rights structure write a placeholder document into the ordinary content location so that older readers still open something"
+      },
+      "viewer_relevance": "Detect the rights data space by its DataSpaceName, then choose the content stream from the matching map entry; a reader without rights support should open the placeholder content rather than the protected stream.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§1.3.2 Information Rights Management Data Space, §1.5.2 Information Rights Management Data Space, §2.2.1 DataSpaceMap Stream, §2.2.2 DataSpaceInfo Storage, §2.2.3 TransformInfo Storage for Office Binary Documents, §2.2.4 TransformInfo Storage for ECMA-376 Documents" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.ds.irmdsTransformInfo",
+      "kind": "content-model",
+      "subject": ["IRMDSTransformInfo", "ExtensibilityHeader", "XrML payload"],
+      "value": {
+        "structure": ["TransformInfoHeader (TransformType 0x00000001)", "ExtensibilityHeader (4 bytes, Length value 0x00000004)", "XrML payload stored as UTF-8-LP-P4"],
+        "payload": "a signed issuance grant defined by the rights-management protocol; it may carry application name and id attribute pairs inside its authenticated data",
+        "extensibility": "a future reader can insert extra header fields because ExtensibilityHeader carries its own length"
+      },
+      "viewer_relevance": "Parse the header first and then the XrML grant; if the rights data cannot be verified or interpreted, the viewer must not decrypt the protected content.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.2.5 ExtensibilityHeader, §2.2.6 IRMDSTransformInfo" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.ds.protectedAndViewerStreams",
+      "kind": "packaging",
+      "subject": ["Protected Content stream", "Viewer Content stream", "EncryptedPackage", "0x09DRMContent", "0x09DRMViewerContent"],
+      "value": {
+        "protected_content_stream": {
+          "name": "EncryptedPackage for ECMA-376 documents, otherwise 0x09DRMContent; located in the root storage",
+          "layout": "Length (8 bytes, unsigned, plaintext byte count) followed by Contents",
+          "cipher": "AES-128 with 16-byte blocks in ECB mode and an all-zero initialization vector; the key is the content symmetric key that the end-user entitlement wraps for the user"
+        },
+        "viewer_content_stream": {
+          "name": "0x09DRMViewerContent, optional",
+          "purpose": "an MHTML rendering of the document for readers that cannot process the protected content",
+          "layout": "Length (8 bytes, byte count of the compressed plaintext) followed by encrypted Contents",
+          "processing": "decrypt with the same rules as the protected stream, then decompress with the LZX algorithm"
+        }
+      },
+      "viewer_relevance": "The viewer content is a read-only fallback that avoids the rights machinery, but it must still be decrypted and decompressed exactly as specified before display.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.2.10 Protected Content Stream, §2.2.11 Viewer Content Stream" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.ds.endUserEntitlementStream",
+      "kind": "packaging",
+      "subject": ["EUL- stream", "EndUserLicenseHeader", "LicenseID", "certificatechain"],
+      "value": {
+        "stream_name": "the prefix EUL- followed by a base-32 encoding of a GUID",
+        "body": "an EndUserLicenseHeader (4-byte Length, then ID_String as UTF-8-LP-P4 holding the base64 form of the LicenseID) and then, as a further length-prefixed UTF-8-LP-P4 item, the XML certificate list",
+        "LicenseID": "a Unicode string of the form Windows: or Passport: followed by an e-mail-style address; stored base64-encoded inside the header",
+        "certificate_chain": "XML declaration plus a certificatechain element whose certificate children each hold the base64 encoding of Unicode XrML text",
+        "required_grant": "the chain must include a grant whose enabling bits carry the content symmetric key, encrypted with the user's public key",
+        "examples": "§3.5.1 and §3.5.2 show worked examples of the header and the chain"
+      },
+      "viewer_relevance": "Decode the header to identify the user, then decode the chain and locate the grant that unlocks the content key; if no grant matches the viewer's identity, do not attempt decryption.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.2.7 EUL- Stream, §2.2.8 LicenseID, §2.2.9 EndUserLicenseHeader, §3.5.1 EndUserLicenseHeader Structure, §3.5.2 Certificate Chain" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.ds.xmldsigStructures",
+      "kind": "content-model",
+      "subject": ["_xmlsignatures storage", "SignedInfo", "idPackageObject", "idOfficeObject", "SignatureInfoV1", "SetupID", "SignatureComments", "XAdES"],
+      "value": {
+        "storage": "XML-Signature signatures live in the _xmlsignatures storage of binary documents",
+        "SignedInfo": "a canonicalization method plus exactly two Reference elements: #idPackageObject and #idOfficeObject",
+        "idPackageObject": "a Manifest listing every stream and storage except the 0x06DataSpaces storage, the _xmlsignatures storage, and one excluded storage whose name begins with 0x05; it also holds a time-stamp SignatureProperty",
+        "idOfficeObject": "a SignatureProperties element containing a SignatureInfoV1 element in the digsig namespace (schemas.microsoft.com host, office/2006/digsig)",
+        "SignatureInfoV1_children": "ApplicationVersion, ColorDepth, HorizontalResolution, Monitors, OfficeVersion (optionally with a slash and a signing version), SetupID, SignatureComments, SignatureImage, SignatureProviderDetails (bitmask), SignatureProviderId, SignatureProviderUrl, SignatureText, SignatureType, VerticalResolution, WindowsVersion, and delegate fields",
+        "SetupID": "a GUID that cross-references the signature line that appears in the document body",
+        "SignatureComments": "free-text comments attached to the signature",
+        "XAdES": "extended signature profiles (the EPES through X-L levels) are optional and ignored unless understood; when they are present, SigningTime and SignaturePolicyIdentifier must appear",
+        "SignatureInfoV2": "optional element supplying address lines for SignatureProductionPlace",
+        "unsigned_parts": "streams and storages outside the manifest can change without invalidating the signature"
+      },
+      "viewer_relevance": "Verify the two references against the manifest before reporting a signature as valid, and display SignatureComments and SetupID as provided, not as verified facts.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§1.3.5 Digital Signatures, §2.5.2 Xmldsig Digital Signature Elements, §2.5.2.1 SignedInfo Element, §2.5.2.4 idPackageObject Object Element, §2.5.2.5 idOfficeObject Object Element, §2.5.2.6 XAdES Elements, §4.1.5 Binary Document Digital Signatures" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.ds.labelInfoLocations",
+      "kind": "behavior",
+      "subject": ["LabelInfo stream", "Sensitivity Label Information part", "custom document properties"],
+      "value": {
+        "ole_location": "a LabelInfo stream inside the TransformInfo storage when IRM is applied, the IRM publishing record is present, and at least one qualifying label has metadata",
+        "opc_location": "otherwise the Sensitivity Label Information part of the OPC package (the part is described in the OOXML implementation notes, MS-OI29500), under the same qualifying-label condition",
+        "empty_list": "an empty labelList is permitted when no qualifying labels exist",
+        "both_present": "readers ignore label metadata inside the encrypted OPC package when the TransformInfo storage holds a valid LabelInfo stream",
+        "reading_rules": "if the policy opts in to the LabelInfo stream, read it first and fall back to custom document properties only for entries without a label element; if the policy is known but has not opted in, read only custom document properties; if unknown, infer opt-in from whether the stream carries metadata for that tenant",
+        "writing_rules": "write to the LabelInfo stream when the policy opts in or the metadata originally came from there; otherwise write custom document properties; keep tenant metadata already present in custom properties as-is",
+        "removed_labels": "a removed label is written as a label element with removed set to 1 so older readers do not resurrect it from custom properties"
+      },
+      "viewer_relevance": "Surface sensitivity labels from the location the file actually uses, and never let a LabelInfo entry silently overwrite custom-property metadata for the same tenant.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.6.1 Sensitivity Label Metadata, §2.6.2 LabelInfo Stream Locations, §2.6.3 LabelInfo versus Custom Document Properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.ds.labelInfoSchema",
+      "kind": "content-model",
+      "subject": ["labelList", "label", "extLst", "ext", "CT_ClassificationLabel"],
+      "value": {
+        "namespace": "schemas.microsoft.com host, office/2020/mipLabelMetadata; the default serialization carries an XML declaration with encoding utf-8",
+        "root": "labelList, which may hold label elements and an optional extLst",
+        "label_attributes": {
+          "id": "string identifier; lowercase braced GUID form",
+          "enabled": "boolean",
+          "method": "Standard for labels applied automatically or by default, Privileged for labels applied by the user; empty when removed",
+          "siteId": "braced GUID for the tenant policy; at most one label per siteId",
+          "contentBits": "optional DWORD bitmask describing content marking",
+          "removed": "boolean; a removed label keeps its element so tenant state is not lost"
+        },
+        "extLst": "ext children are keyed by a uri attribute; unknown ext content must be preserved on write even if this reader does not interpret it",
+        "example": "§3.12 shows a labelList with applied and removed entries and an extLst example"
+      },
+      "viewer_relevance": "Parse labels by attribute rather than by position, honor removed set to 1 as absence of a label, and copy unknown extension content through unchanged.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.6.4 LabelInfo Stream Schema, §2.6.4.1 Namespaces, §2.6.4.3 labelList Element, §2.6.4.4 label Element, §2.6.4.5 extLst Element, §2.6.4.6 ext Element, §2.6.5 LabelInfo Stream Structures, §2.6.6 LabelInfo Stream Extensions, §3.12 LabelInfo Stream" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.ds.dataStorePromotion",
+      "kind": "behavior",
+      "subject": ["IsRedundantDataStorePromotion", "IsModifiedDataStorePromotion", "MsoDataStore"],
+      "value": {
+        "IsRedundantDataStorePromotion": "a root-level storage meaning the MsoDataStore substreams are completely represented in the encrypted streams; readers may keep or discard those substreams, and a writer that changes a substream must remove this storage",
+        "IsModifiedDataStorePromotion": "a root-level storage meaning the MsoDataStore substreams have been updated and supersede the Custom XML Data Storage content in the encrypted streams; a writer that makes such a change creates it",
+        "writer_rule": "neither storage may be created when the substreams are only partly mirrored in the encrypted streams, and a writer must never create both at once",
+        "reader_effect": "with neither storage present, a reader should keep the rights structures for interoperability"
+      },
+      "viewer_relevance": "Check both promotion storages before deciding whether MsoDataStore content supersedes the encrypted copy, so a viewer does not present stale data as current.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.7.1 IsRedundantDataStorePromotion Storage, §2.7.2 IsModifiedDataStorePromotion Storage" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.ds.encryptedPropertyStreams",
+      "kind": "content-model",
+      "subject": ["EncryptedSIHash", "EncryptedDSIHash", "EncryptedPropertyStreamInfo", "StreamId", "Checksum"],
+      "value": {
+        "EncryptedSIHash": "root-level stream, present only on encrypted files, describing the SummaryInformation property stream; it is written only when that stream is written",
+        "EncryptedDSIHash": "the same arrangement for the DocumentSummaryInformation property stream",
+        "EncryptedPropertyStreamInfo": {
+          "StreamId": "1 byte that must be 0xAB; other values make the structure invalid",
+          "Version": "1 byte; 0x00 is the layout described here, and readers must ignore the stream for any other value",
+          "Checksum": "4-byte little-endian CRC32 computed with MsoCrc32Compute over the whole target property stream, excluding that stream's own properties",
+          "Reserved": "variable length, ignored when Version is 0x00"
+        }
+      },
+      "viewer_relevance": "Use the checksum to decide whether a cached copy of summary properties still matches the encrypted document, and fall back to the actual stream when it does not.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.8 EncryptedSIHash Stream, §2.9 EncryptedDSIHash Stream, §2.10 EncryptedPropertyStreamInfo Structure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.ds.securityConsiderations",
+      "kind": "invariant",
+      "subject": ["Data Spaces security", "IRM security", "IRM CBC initialization vector", "viewer checklist"],
+      "value": [
+        "The Data Spaces structure itself has no additional security section; trust decisions come from the transforms it names",
+        "IRM readers are asked to make a best-effort attempt to honor the usage restrictions attached to protected content, while rights enforcement is delegated to the rights-management protocol",
+        "Signatures do not cover streams and storages excluded from the manifest, so unsigned parts must not be treated as authenticated",
+        "For IRM CBC content, the IV is a 128-bit buffer whose first four bytes hold the little-endian 32-bit byte offset of the block start (not a block number), with the remaining twelve bytes zero, encrypted with AES in ECB mode",
+        "Check the Version stream, the DataSpaceMap, and the transform storages before decrypting, and reject any unknown transform or definition"
+      ],
+      "viewer_relevance": "Treat rights-protected files as best-effort compatible: decrypt only what the declared transforms define, verify signatures against the manifest, and do not present excluded parts as signed.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§4.1.1 Data Spaces, §4.1.2 Information Rights Management, §4.1.3.5 Information Rights Management Cypher Block Chaining, §4.1.5 Binary Document Digital Signatures" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

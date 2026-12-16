@@ -3,7 +3,7 @@ import { getPartText, hasPart, type Archive } from './archive/zip.js';
 import { DocumentParseError } from './errors.js';
 import { isMacroEnabledContentType } from './formats/ooxml/security.js';
 
-export type PackageKind = 'docx' | 'pptx' | 'xlsx' | 'odf' | 'odp' | 'pdf' | 'unknown';
+export type PackageKind = 'docx' | 'pptx' | 'xlsx' | 'odf' | 'odp' | 'pdf' | 'oxps' | 'unknown';
 
 /** Identifies the package family from `[Content_Types].xml` / root relationships, falling back to well-known part names. */
 export function detectPackageKind(archive: Archive): PackageKind {
@@ -11,16 +11,26 @@ export function detectPackageKind(archive: Archive): PackageKind {
     return isOdfPresentation(archive) ? 'odp' : 'odf';
   }
   if (hasPart(archive, '[Content_Types].xml')) {
-    const mainPath = firstRelOfType(readRelationships(archive, ''), '/officeDocument')?.partPath;
+    const rootRels = readRelationships(archive, '');
+    const fixedRep =
+      firstRelOfType(rootRels, 'http://schemas.openxps.org/oxps/v1.0/fixedrepresentation') ??
+      firstRelOfType(rootRels, 'http://schemas.microsoft.com/xps/2005/06/fixedrepresentation') ??
+      firstRelOfType(rootRels, '/fixedrepresentation');
+    if (fixedRep !== undefined) return 'oxps';
+    const mainPath = firstRelOfType(rootRels, '/officeDocument')?.partPath;
     if (mainPath !== undefined) {
       const type = parseContentTypes(archive).contentTypeOf(mainPath) ?? '';
       if (type.includes('wordprocessingml') || type.includes('ms-word')) return 'docx';
       if (type.includes('presentationml') || type.includes('ms-powerpoint')) return 'pptx';
       if (type.includes('spreadsheetml') || type.includes('ms-excel')) return 'xlsx';
+      if (type.includes('oxps-fixeddocumentsequence') || type.includes('ms-package.xps-fixeddocumentsequence')) {
+        return 'oxps';
+      }
     }
     if (hasPart(archive, 'word/document.xml')) return 'docx';
     if (hasPart(archive, 'ppt/presentation.xml')) return 'pptx';
     if (hasPart(archive, 'xl/workbook.xml')) return 'xlsx';
+    if (hasPart(archive, 'FixedDocumentSequence.fdseq') || hasPart(archive, 'FixedDocSeq.fdseq')) return 'oxps';
   }
   return 'unknown';
 }

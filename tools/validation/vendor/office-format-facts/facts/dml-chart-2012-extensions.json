@@ -1,0 +1,285 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-chart-2012-extensions",
+  "facts": [
+    {
+      "id": "dml.chart15.namespace",
+      "kind": "namespace",
+      "subject": ["office/drawing/2012/chart", "c15 prefix"],
+      "value": "Drawing 2012 chart extensions live in office/drawing/2012/chart; elements are typically prefixed c15 in Ignorable markup on core c: chart trees.",
+      "viewer_relevance": "Recognize c15 children under c:ext children; preserve unknown c15 nodes round-trip.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.6 chart namespace" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart15.extensionHosting",
+      "kind": "packaging",
+      "subject": ["c:extLst", "c:ext", "§2.2 Extensions"],
+      "value": {
+        "integration": "Chart extensions attach via ISO chart extLst/ext pairs or AlternateContent/MCE Ignorable markup (§2.2)",
+        "filtering_bucket": "URI token {02D57815-91ED-43cb-92C2-25804820EDAC} hosts filtering, formula-ref, and datalabelsRange payloads on ser, plotArea chart types, and data refs",
+        "datalabel_bucket": "URI token {CE6537A1-D6FC-4f65-9D91-7224C49458BB} hosts c15 datalabel and datalabels extensions",
+        "chartspace_tokens": "separate ext URIs on c:chartSpace cover pivotSource, pivotOptions, axis numFmt, autoCat on strLit, etc. (§2.2.1)"
+      },
+      "viewer_relevance": "Route each c:ext/@uri to the correct c15 subtree; foreign URIs should be preserved opaque.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.2 Extensions" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.2.1 Charts" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.2.1.1 Filtering" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.2.1.2 Datalabels" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.2.1.3 Datalabel" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart15.filteredSeriesElements",
+      "kind": "element-type",
+      "subject": [
+        "filteredAreaSeries", "filteredBarSeries", "filteredBubbleSeries", "filteredLineSeries",
+        "filteredPieSeries", "filteredRadarSeries", "filteredScatterSeries", "filteredSurfaceSeries"
+      ],
+      "value": {
+        "placement": "under plotArea chart-type extLst (filtering URI) or equivalent ext child",
+        "payload": "each wrapper contains one c:ser copy for a series hidden by interactive filtering but retained for round-trip",
+        "types": {
+          "filteredAreaSeries": "CT_FilteredAreaSer",
+          "filteredBarSeries": "CT_FilteredBarSer",
+          "filteredBubbleSeries": "CT_FilteredBubbleSer",
+          "filteredLineSeries": "CT_FilteredLineSer",
+          "filteredPieSeries": "CT_FilteredPieSer",
+          "filteredRadarSeries": "CT_FilteredRadarSer",
+          "filteredScatterSeries": "CT_FilteredScatterSer",
+          "filteredSurfaceSeries": "CT_FilteredSurfaceSer"
+        }
+      },
+      "viewer_relevance": "Do not plot filtered* ser nodes; merge their metadata when unfiltering or relinking data.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.5 filteredAreaSeries" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.6 filteredBarSeries" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.7 filteredBubbleSeries" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.9 filteredLineSeries" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.10 filteredPieSeries" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.11 filteredRadarSeries" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.12 filteredScatterSeries" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.14 filteredSurfaceSeries" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart15.filteredTitles",
+      "kind": "element-type",
+      "subject": ["filteredCategoryTitle", "filteredSeriesTitle"],
+      "value": {
+        "filteredCategoryTitle": "CT_FilteredCategoryTitle with c:cat axis source for a category caption hidden by filtering; implies auto-numbered category labels when active",
+        "filteredSeriesTitle": "CT_FilteredSeriesTitle with c:tx for a series name hidden by filtering; pairs with auto-generated series captions",
+        "host": "c:ser extLst under filtering URI token"
+      },
+      "viewer_relevance": "Restore titles from filtered* nodes when rebuilding filtered-out series or categories.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.8 filteredCategoryTitle" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.13 filteredSeriesTitle" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.8 CT_FilteredCategoryTitle" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.13 CT_FilteredSeriesTitle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart15.categoryFilterExceptions",
+      "kind": "content-model",
+      "subject": ["categoryFilterExceptions", "CT_CategoryFilterException"],
+      "value": {
+        "list": "CT_CategoryFilterExceptions holds one categoryFilterException per filtered-out point",
+        "entry_shape": "exactly one sqref then optional spPr, explosion, invertIfNegative, bubble3D, marker, dLbl",
+        "sqref": "single-cell A1 reference (absolute row/column, single-sheet) identifying the hidden point"
+      },
+      "viewer_relevance": "Reapply per-point formatting from exceptions when a filtered point returns to the plot.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.2 categoryFilterExceptions" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.1 CT_CategoryFilterException" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.2 CT_CategoryFilterExceptions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart15.formulaReferenceTriplet",
+      "kind": "element-type",
+      "subject": ["formulaRef", "fullRef", "levelRef", "CT_FormulaRef", "CT_FullRef", "CT_LevelRef"],
+      "value": {
+        "formulaRef": "visible subset reference for filtered-out series values, names, or categories (sqref, no leading '=')",
+        "fullRef": "complete series range including filtered and visible cells (single-sheet absolute A1 grammar)",
+        "levelRef": "reference for the actively selected label level on a category axis or series title hierarchy",
+        "hosts": "c:numRef, c:strRef, c:multiLvlStrRef extLst under filtering URI"
+      },
+      "note": "Producers may rewrite sqref on sheet layout changes even if the ext element is not understood.",
+      "viewer_relevance": "Use fullRef to restore hidden data; formulaRef drives UI formula bar for filtered views.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.15 formulaRef" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.16 fullRef" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.19 levelRef" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.15 CT_FormulaRef" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.16 CT_FullRef" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.17 CT_LevelRef" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart15.autoCat",
+      "kind": "behavior",
+      "subject": "c15:autoCat",
+      "value": "c:CT_Boolean on c:strLit extLst marking that category captions were auto-generated; present only when the series contains filtered data points",
+      "viewer_relevance": "When true, prefer synthesized numeric/category labels over missing str cache entries for filtered series.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.6.1.1 autoCat" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart15.datalabelsRange",
+      "kind": "content-model",
+      "subject": ["datalabelsRange", "CT_SeriesDataLabelsRange"],
+      "value": {
+        "f": "worksheet formula (single-sheet or external-name grammar, absolute A1, no bang-name; lone #REF! allowed alone)",
+        "dlblRangeCache": "optional c:CT_StrData cache aligned to dLbl index order",
+        "role": "supplies auxiliary text values shown in series datalabels when showDataLabelsRange is true"
+      },
+      "viewer_relevance": "Map cache entry i to the i-th dLbl in the series when rendering range-driven label text.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.3 datalabelsRange" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.18 CT_SeriesDataLabelsRange" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart15.dlblFieldTable",
+      "kind": "content-model",
+      "subject": ["dlblFieldTable", "CT_DataLabelFieldTable", "CT_DataLabelFieldTableEntry"],
+      "value": {
+        "entries": "zero or more dlblFTEntry rows",
+        "txfldGUID": "identifies a cell-reference field embedded in rich datalabel text",
+        "f": "formula supplying that field's text",
+        "dlblFieldTableCache": "optional c:CT_StrData cached value inserted into the label"
+      },
+      "viewer_relevance": "Match GUID tokens in label text to dlblFTEntry rows to resolve live or cached field values.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.4 dlblFieldTable" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.3 CT_DataLabelFieldTable" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.4 CT_DataLabelFieldTableEntry" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart15.datalabelsGroupExtensions",
+      "kind": "content-model",
+      "subject": ["c:dLbls", "c15 on datalabels URI token"],
+      "value": {
+        "showLeaderLines": "c:CT_Boolean permitting leader lines for the datalabel set",
+        "leaderLines": "c:CT_ChartLines formatting when leader lines render",
+        "showDataLabelsRange": "when true, inject datalabelsRange value as first text field per label",
+        "tx": "default c:CT_Tx for labels without per-point overrides",
+        "layout": "c:CT_Layout manualLayout — only w/h respected for parent dLbls; x/y/w/h for individual dLbl",
+        "spPr": "a:CT_ShapeProperties label geometry",
+        "dlblFieldTable": "field table for composite labels"
+      },
+      "viewer_relevance": "Apply dLbls-level c15 before per-point c:dLbl c15; leader line styling comes from leaderLines when showLeaderLines is true.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.17 layout" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.18 leaderLines" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.22 showDataLabelsRange" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.23 showLeaderLines" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.24 spPr" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.25 tx" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.2.1.2 Datalabels" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart15.datalabelPointExtensions",
+      "kind": "content-model",
+      "subject": ["c:dLbl", "c15 on datalabel URI token"],
+      "value": {
+        "xForSave": "when true, label is a save-only overlay merged into the series default dLbl on load",
+        "showDataLabelsRange": "per-label toggle for datalabelsRange text",
+        "layout": "manualLayout for one label (w/h only among CT_ManualLayout children)",
+        "spPr": "per-label shape properties",
+        "dlblFieldTable": "per-label field table"
+      },
+      "viewer_relevance": "Skip rendering xForSave-only labels as distinct UI objects; merge their props into the series default.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.26 xForSave" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.2.1.3 Datalabel" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart15.pivotSource",
+      "kind": "behavior",
+      "subject": "c15:pivotSource",
+      "value": "c:CT_PivotSource on chartSpace extLst; MUST appear only when the backing pivot table is a non-worksheet pivot (external workbook/model)",
+      "viewer_relevance": "Absent pivotSource implies a worksheet-local pivot; do not expect external pivot metadata otherwise.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.6.1.21 pivotSource" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart15.pivotAxisNumFmt",
+      "kind": "behavior",
+      "subject": "c15:numFmt",
+      "value": "c:CT_NumFmt on category/date/series/value axis extLst for pivot charts; MUST NOT exist unless chartSpace extLst already contains c:CT_PivotSource",
+      "viewer_relevance": "Apply pivot-specific number formats only when pivotSource is present on the same chart.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.6.1.20 numFmt" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart15.filterExceptionBubble3D",
+      "kind": "attribute",
+      "subject": "CT_CategoryFilterException/bubble3D",
+      "value": "optional c:CT_Boolean preserving whether a filtered-out bubble point used 3-D bubble display",
+      "viewer_relevance": "Restore bubble depth styling when unfiltering a point that stored bubble3D in its exception row.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.6.3.1 CT_CategoryFilterException" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart15.seriesSidecarPayload",
+      "kind": "content-model",
+      "subject": "c:ser extLst filtering URI",
+      "value": {
+        "per_series": ["filteredSeriesTitle", "filteredCategoryTitle", "categoryFilterExceptions", "datalabelsRange"],
+        "semantics": "sidecar metadata for a visible or hidden series row — titles, per-point exceptions, external datalabel ranges"
+      },
+      "viewer_relevance": "Process ser-level c15 before plotArea-level filtered* wrappers when reconciling filter state.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.2.1.1 Filtering" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.2 categoryFilterExceptions" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.1.3 datalabelsRange" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart15.layoutManualLayoutSubsets",
+      "kind": "behavior",
+      "subject": "c15:layout",
+      "value": {
+        "on_dLbl": "c:manualLayout may set position/size; CT_ManualLayout children other than w and h are ignored",
+        "on_dLbls": "c:manualLayout may set x, y, w, h; other manualLayout children are ignored"
+      },
+      "viewer_relevance": "Do not read axis layout modes or legend positioning from c15:layout — only the permitted dimensions apply.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.6.1.17 layout" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart15.filteredSerContent",
+      "kind": "invariant",
+      "subject": "CT_Filtered*Ser",
+      "value": "Every filtered-series complex type wraps exactly one ser element of the matching ISO series type (area, bar, bubble, line, pie, radar, scatter, surface)",
+      "viewer_relevance": "Validate wrapper/local name against inner ser tag; mismatched pairs are corrupt filter snapshots.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.5 CT_FilteredAreaSer" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.6 CT_FilteredBarSer" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.7 CT_FilteredBubbleSer" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.9 CT_FilteredLineSer" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.10 CT_FilteredPieSer" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.11 CT_FilteredRadarSer" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.12 CT_FilteredScatterSer" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.6.3.14 CT_FilteredSurfaceSer" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

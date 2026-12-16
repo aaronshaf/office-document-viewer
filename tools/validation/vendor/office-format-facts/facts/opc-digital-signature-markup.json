@@ -1,0 +1,287 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "opc-digital-signature-markup",
+  "facts": [
+    {
+      "id": "opc.digsig.partsModel",
+      "kind": "packaging",
+      "subject": ["Digital Signature Origin part", "Digital Signature XML Signature part", "Digital Signature Certificate part"],
+      "value": {
+        "topology": "signatures are detached OPC parts, not inline in signed payloads",
+        "parts": ["origin anchor", "one or more XML signature documents", "optional standalone X.509 certificate blobs"],
+        "annex_e": "relationship types and part media types for all three are listed in Annex E"
+      },
+      "viewer_relevance": "Discover signatures from package relationships starting at the origin part; layout rendering ignores signature markup.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.4.1 Digital signature parts" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.originPart",
+      "kind": "packaging",
+      "subject": ["Digital Signature Origin part", "package relationship to origin"],
+      "value": {
+        "cardinality": "at most one per package",
+        "required_when": "mandatory whenever any XML Signature part exists; otherwise absent",
+        "body": "empty — navigation hub only",
+        "incoming_rel": "Digital Signature Origin relationship type from package root (Annex E)",
+        "content_type": "application/vnd.openxmlformats-package.digitalsignature-origin"
+      },
+      "viewer_relevance": "Follow the package-level origin relationship; zero or one origin part — never more.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.4.2 Digital Signature Origin part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.xmlSignaturePart",
+      "kind": "packaging",
+      "subject": ["Digital Signature XML Signature part", "Digital Signature relationship from origin"],
+      "value": {
+        "content": "exactly one W3C XML-DSig Signature tree per part (see digital signature markup rules)",
+        "incoming_rel": "Digital Signature relationship from the origin part (Annex E)",
+        "cardinality": "zero or more XML Signature parts per package",
+        "content_type": "application/vnd.openxmlformats-package.digitalsignature-xmlsignature+xml"
+      },
+      "note": "Future relationship type revisions could let packages carry version-specific signature parts side by side.",
+      "viewer_relevance": "Each sig*.xml (or equivalent) part is one independent signature; multiple parts mean co-signing at the package level.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.4.3 Digital Signature XML Signature part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.certificatePart",
+      "kind": "packaging",
+      "subject": ["Digital Signature Certificate part", "X509Certificate in KeyInfo", "Digital Signature Certificate relationship"],
+      "value": {
+        "content": "raw X.509 certificate bytes",
+        "content_type": "application/vnd.openxmlformats-package.digitalsignature-certificate",
+        "incoming_rel": "Digital Signature Certificate relationship from the owning XML Signature part (Annex E)",
+        "validation_sources": ["embedded in KeyInfo inside the XML Signature part", "linked certificate part", "external trust store"],
+        "reuse": "one certificate part may back multiple signatures; producers should link at least one signature to each stored certificate part"
+      },
+      "viewer_relevance": "Prefer KeyInfo when present; otherwise resolve the certificate relationship from the signature part.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.4.4 Digital Signature Certificate part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.schemaValidity",
+      "kind": "invariant",
+      "subject": ["Digital Signature XML Signature part", "xmldsig-core-schema.xsd", "opc-digSig.xsd"],
+      "value": {
+        "xml_rules": "Part 1 §6.2.5 XML usage constraints apply to signature parts",
+        "schemas": ["W3C XML-DSig core schema (xmldsig-core-schema.xsd)", "OPC opc-digSig.xsd (Annex C.4)"],
+        "algorithm_ids": "digest and signature algorithms are identified by URI strings per XML-DSig or RFC 6931"
+      },
+      "viewer_relevance": "Reject signature parts that are not well-formed XML or that violate the two-schema union before crypto checks.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.1 Digital signature markup" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.noMceInSignatureParts",
+      "kind": "invariant",
+      "subject": ["Digital Signature XML Signature part", "Markup Compatibility namespace"],
+      "value": "signature parts must not carry Markup Compatibility namespace elements or attributes (ECMA-376 Part 3 MCE)",
+      "viewer_relevance": "Treat Ignorable/MustUnderstand or other MCE markup inside a signature part as a hard validation error.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.2 Support for versioning and extensibility" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.signatureObjectCardinality",
+      "kind": "content-model",
+      "subject": ["ds:Signature", "ds:Object"],
+      "value": {
+        "opc_object": "exactly one OPC-specific Object (Id=idPackageObject)",
+        "app_objects": "zero or more additional application-defined Object elements"
+      },
+      "viewer_relevance": "Package integrity verification hinges on the single idPackageObject; extra Object nodes are vendor extensions.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.3 Signature element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.signedInfoReferences",
+      "kind": "content-model",
+      "subject": ["ds:SignedInfo", "ds:Reference"],
+      "value": {
+        "mandatory_reference": "exactly one Reference must target the OPC-specific Object element",
+        "optional_references": "SignedInfo may list further Reference elements over other signed payloads"
+      },
+      "viewer_relevance": "Always validate the package-object reference before manifest part references.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.4 SignedInfo element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.allowedCanonicalization",
+      "kind": "value-space",
+      "subject": ["ds:CanonicalizationMethod", "ds:Transform/@Algorithm"],
+      "value": {
+        "allowed_only": [
+          "W3C XML Canonicalization (REC-xml-c14n-20010315)",
+          "W3C XML Canonicalization with Comments (REC-xml-c14n-20010315 with comments)"
+        ],
+        "disallowed": "exclusive c14n, XPath, and other XML-DSig transforms except the OPC Relationships transform where explicitly permitted"
+      },
+      "viewer_relevance": "Flag any CanonicalizationMethod or trailing c14n Transform outside the two REC-xml-c14n variants.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.5 CanonicalizationMethod element, §10.5.8.1 Transform element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.signatureMethodAlgorithms",
+      "kind": "value-space",
+      "subject": ["ds:SignatureMethod"],
+      "value": {
+        "recommended": [
+          "W3C XMLDSig-more rsa-sha256",
+          "W3C XMLDSig-more rsa-sha384",
+          "W3C XMLDSig-more rsa-sha512",
+          "W3C XMLDSig-more ecdsa-sha256",
+          "W3C XMLDSig-more ecdsa-sha384",
+          "W3C XMLDSig-more ecdsa-sha512"
+        ],
+        "discouraged": ["W3C XMLDSig dsa-sha1", "W3C XMLDSig rsa-sha1", "W3C XMLDSig-more ecdsa-sha1"],
+        "rsa_key_length": "minimum 1024 bits; 2048 bits or longer recommended",
+        "ecdsa_curves": "prefer NIST curves from SP 800-56A Rev. 3 Appendix D; target security strength at least 128 bits",
+        "other_algorithms": "permitted but outside the interoperability profile"
+      },
+      "viewer_relevance": "Warn on SHA-1 signature methods; refuse RSA keys under 1024 bits when enforcing strict OPC generation rules.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.6 SignatureMethod element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.signedInfoReferenceScope",
+      "kind": "behavior",
+      "subject": ["ds:SignedInfo/ds:Reference"],
+      "value": {
+        "target_scope": "URI must resolve to nodes inside the same Signature element",
+        "expected_target": "should reference an Object element (package object and/or application object)"
+      },
+      "viewer_relevance": "Cross-signature or external URIs under SignedInfo are invalid for OPC package signatures.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.7.2 Reference element as a child of a SignedInfo element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.manifestPartReferences",
+      "kind": "behavior",
+      "subject": ["ds:Manifest/ds:Reference/@URI", "ContentType query parameter"],
+      "value": {
+        "target_kind": "package parts only",
+        "uri_shape": "absolute part name without fragment",
+        "content_type_query": "append ?ContentType= followed by the part media type (case-insensitive match at validation)",
+        "example_pattern": "/part/path.xml?ContentType=application/…"
+      },
+      "viewer_relevance": "Compare the query media type to [Content_Types].xml (override then default) using case-insensitive ASCII comparison.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.7.3 Reference element as a child of a Manifest element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.digestMethodAlgorithms",
+      "kind": "value-space",
+      "subject": ["ds:DigestMethod"],
+      "value": {
+        "recommended": [
+          "W3C XML Encryption sha256 (xmlenc#sha256)",
+          "W3C XMLDSig-more sha384",
+          "W3C XML Encryption sha512 (xmlenc#sha512)"
+        ],
+        "discouraged": ["W3C XMLDSig sha1"],
+        "forbidden": ["W3C XMLDSig-more md5"],
+        "other_algorithms": "may appear but fall outside the normative generation profile"
+      },
+      "viewer_relevance": "Reject MD5 digests outright; treat SHA-1 digests as legacy interop only.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.11 DigestMethod element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.packageObjectStructure",
+      "kind": "content-model",
+      "subject": ["ds:Object[@Id='idPackageObject']", "ds:Manifest", "SignatureProperties"],
+      "value": {
+        "id": "Id attribute required with literal value idPackageObject",
+        "children_order": "Manifest element, then SignatureProperties element — no other child elements",
+        "namespace": "OPC digital-signature extension elements use the package/2006/digital-signature vocabulary (Annex E)"
+      },
+      "viewer_relevance": "If Manifest or SignatureProperties is missing or out of order, the package-object reference cannot be validated.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.12.2 OPC-specific Object element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.applicationObjectRules",
+      "kind": "content-model",
+      "subject": ["application-defined ds:Object"],
+      "value": {
+        "id_rule": "Id absent or any value other than idPackageObject",
+        "content": "vendor-defined payload signed via additional SignedInfo Reference elements",
+        "naming_guidance": "avoid Id values widely used for Office extensions (e.g. idOfficeObject)"
+      },
+      "note": "Generation and validation steps in §10.8–§10.9 focus on the OPC package object; application objects follow generic XML-DSig rules.",
+      "viewer_relevance": "Optional Office-specific objects may be present; only verify them when the consumer understands that extension.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.12.3 Application-Defined Object element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.manifestUnderPackageObject",
+      "kind": "content-model",
+      "subject": ["ds:Manifest under idPackageObject"],
+      "value": "each child Reference must obey manifest part-reference rules (part URI plus ContentType query, package-only targets)",
+      "viewer_relevance": "The manifest enumerates protected parts; tampering any listed part breaks digest validation.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.13 Manifest element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.signatureTimeProperty",
+      "kind": "content-model",
+      "subject": ["SignatureProperty", "SignatureTime", "Format", "Value"],
+      "value": {
+        "property_id": "SignatureProperty Id must be idSignatureTime",
+        "property_target": "Target empty or fragment pointing at the root Signature Id",
+        "property_children": "single SignatureTime child only",
+        "time_children": "Format then Value — Format names a W3C Date and Time Formats pattern; Value holds the instant in that format",
+        "example_format_token": "YYYY-MM-DDThh:mmTZD"
+      },
+      "viewer_relevance": "Expose signing time to users but do not treat it as trusted wall-clock evidence without external timestamping.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.14 SignatureProperty element, §10.5.15 SignatureTime element, §10.5.16 Format element, §10.5.17 Value element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.xpathDisallowed",
+      "kind": "invariant",
+      "subject": ["ds:XPath"],
+      "value": "XPath filter elements must not appear anywhere in OPC digital signature markup",
+      "viewer_relevance": "Presence of ds:XPath indicates a non-OPC XML-DSig profile and should fail OPC signature validation.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.18 XPath element" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

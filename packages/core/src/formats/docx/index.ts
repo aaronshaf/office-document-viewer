@@ -29,8 +29,8 @@ import { preprocessMce } from '../ooxml/mce.js';
 import { isCfbfEncryptedContainer, parseWmlProtection } from '../ooxml/security.js';
 import { parseTheme, type Theme } from '../ooxml/theme.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
-import { parseToggleAttr } from '../ooxml/units.js';
-import { applyCustomXmlDataBindings } from './body.js';
+import { parseBibliographySources } from './bibliography.js';
+import { applyCustomXmlDataBindings, attachRubyPropertiesFromXml } from './body.js';
 import { applyBetweenBorders, applyContextualSpacing, parseBlockChildren, parseCellBlocks, type BlockSink } from './blocks.js';
 import {
   applyCommentsExtended,
@@ -57,6 +57,7 @@ import {
   emptyStyleSheet,
   endLiveDocxParse,
   htmlAutoSpacingPtFromSettings,
+  parseSettings,
   parseStyles,
   resolveStyleChain,
   type StyleSheet,
@@ -143,32 +144,6 @@ export function parseDocVars(settingsRoot: XmlElement | undefined): ReadonlyMap<
     if (!out.has(key)) out.set(key, wAttr(v, 'val') ?? '');
   }
   return out;
-}
-
-function parseCompatibilityMode(settingsRoot: XmlElement): number | undefined {
-  const compat = wChild(settingsRoot, 'compat');
-  if (compat === undefined) return undefined;
-  for (const setting of childElements(compat, NS.w, 'compatSetting')) {
-    if (wAttr(setting, 'name') !== 'compatibilityMode') continue;
-    const n = Number.parseInt(wAttr(setting, 'val') ?? '', 10);
-    if (Number.isInteger(n) && n > 0) return n;
-  }
-  return undefined;
-}
-
-function parseCompatFlags(settingsRoot: XmlElement): FlowDocumentIR['compat'] {
-  const compat = wChild(settingsRoot, 'compat');
-  if (compat === undefined) return undefined;
-  const flag = (name: string): boolean => parseToggleAttr(wChild(compat, name)) === 'on';
-  const noLeading = flag('noLeading');
-  const suppressTopSpacing = flag('suppressTopSpacing');
-  const suppressTopSpacingWP = flag('suppressTopSpacingWP');
-  if (!noLeading && !suppressTopSpacing && !suppressTopSpacingWP) return undefined;
-  return {
-    ...(noLeading ? { noLeading } : {}),
-    ...(suppressTopSpacing ? { suppressTopSpacing } : {}),
-    ...(suppressTopSpacingWP ? { suppressTopSpacingWP } : {}),
-  };
 }
 
 function parseDocumentZoomPercent(settingsRoot: XmlElement): number | undefined {
@@ -285,8 +260,7 @@ function parseDocxArchiveLive(
     const el = wChild(root, 'evenAndOddHeaders');
     const v = wAttr(el, 'val');
     const evenAndOdd = el !== undefined && !(v === '0' || v === 'false' || v === 'off');
-    const compatibilityMode = parseCompatibilityMode(root);
-    const compatFlags = parseCompatFlags(root);
+    const parsedSettings = parseSettings(root);
     const zoomPercent = parseDocumentZoomPercent(root);
     const protection = parseWmlProtection(root);
     // `w:attachedTemplate` names a .dotx/.dotm by relationship. The viewer never fetches it: it only reports it.
@@ -304,8 +278,8 @@ function parseDocxArchiveLive(
       defaultTabStopPt: parseDefaultTabStop(root),
       autoHyphenation: parseSettingsToggle(root, 'autoHyphenation'),
       mirrorMargins: parseSettingsToggle(root, 'mirrorMargins'),
-      ...(compatibilityMode !== undefined ? { compatibilityMode } : {}),
-      ...(compatFlags !== undefined ? { compat: compatFlags } : {}),
+      ...(parsedSettings.compatibilityMode !== undefined ? { compatibilityMode: parsedSettings.compatibilityMode } : {}),
+      ...(parsedSettings.compat !== undefined ? { compat: parsedSettings.compat } : {}),
       ...(zoomPercent !== undefined ? { zoomPercent } : {}),
       ...(protection !== undefined ? { protection } : {}),
     };
@@ -326,12 +300,14 @@ function parseDocxArchiveLive(
       'Macro-enabled package: VBA project content is never executed or rendered',
     );
   }
+  const bibliographySources = parseBibliographySources(archive);
   const metadata: DocumentMetadata = {
     ...buildMetadata(core, styles),
     ...(app.application !== undefined ? { application: app.application } : {}),
     ...(app.statistics !== undefined ? { statistics: app.statistics } : {}),
     ...(macroEnabled ? { macroEnabled: true } : {}),
     ...(settings?.protection !== undefined ? { protection: settings.protection } : {}),
+    ...(bibliographySources.length > 0 ? { bibliographySources } : {}),
   };
 
   const assets: Record<string, AssetEntry> = {};
@@ -414,6 +390,7 @@ function parseDocxArchiveLive(
   };
   applyCustomXmlDataBindings(documentRoot, archive);
   parseBlockChildren(body, ctx, sink);
+  attachRubyPropertiesFromXml(body, allBlocks);
   applyContextualSpacing(allBlocks);
   applyBetweenBorders(allBlocks);
 

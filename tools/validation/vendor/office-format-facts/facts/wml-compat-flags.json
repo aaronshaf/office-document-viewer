@@ -1,0 +1,222 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-compat-flags",
+  "facts": [
+    {
+      "id": "wml.compat.compatBlock",
+      "kind": "content-model",
+      "subject": ["/word/settings.xml", "w:settings/w:compat"],
+      "value": {
+        "container": "w:compat groups legacy boolean toggles and named w:compatSetting rows that steer table, spacing, and typography behavior independently of direct formatting",
+        "children": ["w:compatSetting", "legacy boolean elements without uri/name attributes"]
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.21 w:compat" },
+        { "spec": "MS-DOCX", "ref": "§2.3.1 compat container" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.compat.compatSettingRow",
+      "kind": "element-type",
+      "subject": "w:compat/w:compatSetting",
+      "value": {
+        "attrs": ["@w:name (compat flag token)", "@w:uri (office word settings URI)", "@w:val (string or integer payload interpreted per @w:name)"],
+        "rule": "multiple rows may coexist; later duplicate name+uri pairs should be treated as last-wins in Microsoft Word"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.3.4 w:compatSetting (CT_CompatSetting)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1243 CT_CompatSetting" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.compat.compatibilityModeValues",
+      "kind": "value-space",
+      "subject": "w:compatSetting[@w:name='compatibilityMode']/@w:val",
+      "value": {
+        "office_word_uri_host": "schemas.microsoft.com",
+        "office_word_uri_path": "office/word",
+        "versions": {
+          "11": "Word 2003 emulation",
+          "12": "Word 2007 emulation",
+          "14": "Word 2010 emulation",
+          "15": "Word 2013 and Office 365-era behavior"
+        },
+        "viewer_effect": "selects grid metrics, paragraph auto-spacing, table style inheritance, and hyphenation placement against a fixed Word release baseline"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.3.4 compatibilityMode compatSetting" },
+        { "spec": "MS-DOCX", "ref": "§2.3.5 compatibilityMode" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.compat.compatibilityModeDefault",
+      "kind": "default",
+      "subject": "w:compatSetting[@w:name='compatibilityMode']",
+      "value": "when the compatibilityMode compatSetting row is omitted entirely, consumers behave as mode 12 (Word 2007), not mode 15 (Word 2013+)",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1243 CT_CompatSetting default compatibilityMode" },
+        { "spec": "MS-DOCX", "ref": "§2.3.5 compatibilityMode default" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.compat.overrideTableStyleFontSizeAndJustification",
+      "kind": "behavior",
+      "subject": "w:compatSetting[@w:name='overrideTableStyleFontSizeAndJustification']",
+      "value": "when enabled, direct table cell paragraph formatting may override table style font size and justification rather than inheriting table style paragraph properties wholesale",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.3.4 compatSetting catalog" },
+        { "spec": "MS-DOCX", "ref": "§2.3.6 overrideTableStyleFontSizeAndJustification" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.compat.openTypeMirrorAndHeaderFlags",
+      "kind": "behavior",
+      "subject": [
+        "w:compatSetting[@w:name='enableOpenTypeFeatures']",
+        "w:compatSetting[@w:name='doNotFlipMirrorIndents']",
+        "w:compatSetting[@w:name='differentiateMultirowTableHeaders']"
+      ],
+      "value": {
+        "enableOpenTypeFeatures": "allows OpenType typographic features (ligatures, contextual alternates) beyond baseline ECMA defaults when the chosen font supports them",
+        "doNotFlipMirrorIndents": "prevents automatic swapping of logical start/end indents when w:mirrorMargins or facing-page layout mirrors gutters",
+        "differentiateMultirowTableHeaders": "treats multi-row table header bands with distinct border and repeat semantics on page breaks"
+      },
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.3.7–§2.3.9 enableOpenTypeFeatures, doNotFlipMirrorIndents, differentiateMultirowTableHeaders" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.compat.namedSettingsUri",
+      "kind": "namespace",
+      "subject": "w:compatSetting/@w:uri",
+      "value": {
+        "host": "schemas.microsoft.com",
+        "path": "office/word",
+        "usage": "uri scopes compatSetting name tokens such as compatibilityMode, enableOpenTypeFeatures, and overrideTableStyleFontSizeAndJustification"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.3.4 w:compatSetting" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1243 CT_CompatSetting uri attribute" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.compat.useWord2013TrackBottomHyphenation",
+      "kind": "behavior",
+      "subject": "w:compatSetting[@w:name='useWord2013TrackBottomHyphenation']",
+      "value": "routes automatic hyphenation to track bottom edge line metrics introduced in Word 2013 rather than earlier ascender-biased placement",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.3.10 useWord2013TrackBottomHyphenation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.compat.singleBorderAndTopSpacing",
+      "kind": "behavior",
+      "subject": ["w:compat/w:useSingleBorderforContiguousCells", "w:compat/w:suppressTopSpacing", "w:compat/w:suppressTopSpacingWP"],
+      "value": {
+        "useSingleBorderforContiguousCells": "collapses adjacent table cell borders into a single shared edge instead of double strokes between neighbors",
+        "suppressTopSpacing": "removes extra line spacing contributed at the top of the first line on a page",
+        "suppressTopSpacingWP": "WordPerfect-era variant of top-of-page spacing suppression affecting paragraph before spacing at soft page breaks"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.21 w:compat legacy booleans" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1240–§2.1.1242 w:compat children" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.compat.shiftReturnTableLineHeight",
+      "kind": "behavior",
+      "subject": ["w:compat/w:doNotExpandShiftReturn", "w:compat/w:adjustLineHeightInTable", "w:compat/w:splitPgBreakAndParaMark"],
+      "value": {
+        "doNotExpandShiftReturn": "soft line breaks (Shift+Enter) do not inherit expanded line height from the surrounding paragraph auto rule",
+        "adjustLineHeightInTable": "recomputes row height inside table cells using cell-specific grid metrics instead of body-text line pitch",
+        "splitPgBreakAndParaMark": "separates paragraph mark metrics from the preceding page break when both appear at a boundary"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.21 w:compat" },
+        { "spec": "MS-DOCX", "ref": "§2.3.1 compat legacy boolean elements" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.compat.tableAutofitAndSpacingRaises",
+      "kind": "behavior",
+      "subject": [
+        "w:compat/w:autofitToFirstFixedWidthCell",
+        "w:compat/w:noSpaceRaiseLower",
+        "w:compat/w:suppressSpBfAfterPgBrk"
+      ],
+      "value": {
+        "autofitToFirstFixedWidthCell": "table autofit algorithms anchor preferred widths on the first fixed-width column when distributing slack",
+        "noSpaceRaiseLower": "suppresses automatic vertical raise/lower adjustments for mixed-script baselines in tight lines",
+        "suppressSpBfAfterPgBrk": "zeros w:spacing/@w:before on the first paragraph after an automatic (soft) page break while preserving it after explicit w:pageBreakBefore"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.21, §17.3.1.33 w:spacing interaction" },
+        { "spec": "corpus", "ref": "t15-paragraph-indents-spacing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.compat.htmlParagraphAutoSpacing",
+      "kind": "behavior",
+      "subject": "w:compat/w:doNotUseHTMLParagraphAutoSpacing",
+      "value": "disables HTML-style margin collapsing between block paragraphs imported from web content; Word uses max(before,after) collapsing instead when this flag is absent",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.3.1 doNotUseHTMLParagraphAutoSpacing" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.21 w:compat" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.compat.useWord2002TableStyleRules",
+      "kind": "behavior",
+      "subject": "w:compat/w:useWord2002TableStyleRules",
+      "value": "applies pre-Word-2003 table style banding and conditional formatting precedence when resolving tblLook and table style paragraph properties",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.21 w:compat" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1242 w:useWord2002TableStyleRules" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.compat.ww8FootnoteAndShapeLayout",
+      "kind": "behavior",
+      "subject": ["w:compat/w:footnoteLayoutLikeWW8", "w:compat/w:shapeLayoutLikeWW8"],
+      "value": {
+        "footnoteLayoutLikeWW8": "positions footnote reference marks and separator lines using Word 97-era vertical metrics",
+        "shapeLayoutLikeWW8": "anchors floating shapes and wrap polygons with legacy WW8 collision boxes instead of DrawingML anchor refinement"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.21 w:compat" },
+        { "spec": "MS-DOCX", "ref": "§2.3.1 footnoteLayoutLikeWW8, shapeLayoutLikeWW8" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.compat.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "read w:compat before resolving w:spacing collapse, table border sharing, and hyphenation placement",
+        "default missing compatibilityMode compatSetting to val 12 unless product policy targets Word 2013+ fidelity",
+        "apply w:suppressSpBfAfterPgBrk and w:suppressTopSpacing when computing first-line position after soft page breaks",
+        "honor w:useSingleBorderforContiguousCells when painting adjacent table grid lines",
+        "treat w:compatSetting rows with office/word URI as authoritative over similarly named legacy boolean children when both are present"
+      ],
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1240–§2.1.1243 w:compat settings" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.21, §17.15.3.4" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

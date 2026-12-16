@@ -42,15 +42,19 @@
     "showcase": {
       "docx": {
         "title": "Monographie de démonstration",
-        "desc": "Démo de 20 pages · graphiques, maths OMML, notes de bas de page, colonnes, modifications suivies"
+        "desc": "Article de recherche de 20 pages sur deux colonnes · notes de bas de page, équations, graphiques, structure d'accessibilité"
       },
       "odt": {
         "title": "Édition OpenDocument",
-        "desc": "Texte OpenDocument de 20 pages · la même monographie en ODF natif"
+        "desc": "Texte OpenDocument de 20 pages · le même article de recherche en ODF natif"
       },
       "pdf": {
         "title": "Édition PDF balisé",
-        "desc": "PDF balisé de 20 pages · ordre de lecture, titres, texte alternatif, texte sélectionnable"
+        "desc": "PDF balisé de 20 pages · le même article avec ordre de lecture, titres et texte alternatif"
+      },
+      "oxps": {
+        "title": "Édition OpenXPS",
+        "desc": "Article de recherche de 20 pages · mise en page fixe ECMA-388, structure de lecture, plan"
       },
       "pptx": {
         "title": "Présentation",

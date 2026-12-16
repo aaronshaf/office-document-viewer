@@ -105,6 +105,13 @@ function manualChunkForId(id: string): string | undefined {
     return 'odv-core-shared';
   }
 
+  if (
+    idNorm.includes('/packages/core/dist/formats/oxps/') ||
+    idNorm.includes('/packages/core/src/formats/oxps/')
+  ) {
+    return 'odv-oxps';
+  }
+
   if (idNorm.includes('/packages/pdf-a11y/')) return 'odv-pdf';
   if (idNorm.includes('/packages/core/dist/formats/pdf/')) return 'odv-pdf';
   if (idNorm.includes('/packages/core/src/formats/pdf/')) return 'odv-pdf';

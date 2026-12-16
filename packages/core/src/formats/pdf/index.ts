@@ -39,6 +39,7 @@ import {
 } from './interactive.js';
 import { isDict, isName, isRef, isStream, type PdfDict, type PdfObj } from './lexer.js';
 import { readMetadata } from './metadata.js';
+import { parseXmpProperties } from './xmpAndGeo.js';
 import { OcgState } from './ocg.js';
 import { collectPdfSignatures } from './signatures.js';
 import {
@@ -304,7 +305,15 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
   }
 
   const info = reader.dict(reader.trailer.m.get('Info'));
-  const metadata = encryption !== undefined ? {} : readMetadata(reader, info, catalog);
+  let metadata = encryption !== undefined ? {} : readMetadata(reader, info, catalog);
+  if (encryption === undefined) {
+    const ms = reader.stream(catalog.m.get('Metadata'));
+    if (ms !== undefined) {
+      const xmp = new TextDecoder('utf-8').decode(reader.decoded(ms).subarray(0, 1 << 20));
+      const xmpProperties = parseXmpProperties(xmp);
+      if (Object.keys(xmpProperties).length > 0) metadata = { ...metadata, xmpProperties };
+    }
+  }
 
   let pdfVersion = header.version;
   const catalogVersion = reader.name(catalog.m.get('Version'));

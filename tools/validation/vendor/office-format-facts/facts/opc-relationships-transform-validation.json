@@ -1,0 +1,277 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "opc-relationships-transform-validation",
+  "facts": [
+    {
+      "id": "opc.digsig.transformAlgorithms",
+      "kind": "value-space",
+      "subject": ["ds:Transform/@Algorithm"],
+      "value": {
+        "permitted": [
+          "W3C XML Canonicalization (REC-xml-c14n-20010315)",
+          "W3C XML Canonicalization with Comments (REC-xml-c14n-20010315 with comments)",
+          "OPC Relationships transform (package/2006/RelationshipTransform)"
+        ]
+      },
+      "viewer_relevance": "Any other transform algorithm on a manifest Reference is invalid for OPC.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.8.1 Transform element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.relationshipsTransformElement",
+      "kind": "content-model",
+      "subject": ["Relationships Transform", "ds:Transform"],
+      "value": {
+        "algorithm_token": "package/2006/RelationshipTransform",
+        "placement": "child of a Manifest Reference Transforms list",
+        "children": "one or more RelationshipReference and/or RelationshipsGroupReference elements",
+        "suffix_transform": "must be immediately followed by a second Transform using REC-xml-c14n (with or without comments)",
+        "uniqueness": "at most one Relationships transform per targeted Relationships part"
+      },
+      "viewer_relevance": "Recompute relationship digests only after running the Relationships transform then the mandatory c14n pass.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.8.2 Transform element representing a Relationships transform" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.relationshipReference",
+      "kind": "element-type",
+      "subject": ["RelationshipReference", "@SourceId"],
+      "value": {
+        "parent": "Relationships transform Transform element only",
+        "source_id": "required xsd:string matching Relationship/@Id in the target .rels part"
+      },
+      "viewer_relevance": "Unsigned relationship Ids listed nowhere in the transform are excluded from the digest input.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.9 RelationshipReference element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.relationshipsGroupReference",
+      "kind": "element-type",
+      "subject": ["RelationshipsGroupReference", "@SourceType"],
+      "value": {
+        "parent": "Relationships transform Transform element only",
+        "source_type": "required xsd:string matching Relationship/@Type values to include as a group"
+      },
+      "viewer_relevance": "Selecting by Type signs every relationship of that type present in the part after filtering.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.5.10 RelationshipsGroupReference element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.relTransformVersioningStep",
+      "kind": "behavior",
+      "subject": ["Relationships transform algorithm", "Relationships part", "MCE processing"],
+      "value": {
+        "step": "process the Relationships part under ECMA-376 Part 3 rules with empty markup configuration and application configuration limited to the Relationships namespace only"
+      },
+      "viewer_relevance": "Apply the same MCE preprocessing used elsewhere before filtering relationships for signing.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.6 Relationships transform algorithm (Step 1)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.relTransformSelectAndSort",
+      "kind": "behavior",
+      "subject": ["Relationships transform algorithm", "Relationship element"],
+      "value": {
+        "namespace_cleanup": "drop all namespace declarations except Relationships; strip the Relationships prefix if present",
+        "sort": "order surviving Relationship elements by Id using case-sensitive lexicographic order",
+        "filter": "keep relationships whose Id matches a RelationshipReference SourceId or whose Type matches a RelationshipsGroupReference SourceType (ASCII case-insensitive compares)"
+      },
+      "viewer_relevance": "Digest mismatch often traces to wrong Id ordering or case folding during relationship selection.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.6 Relationships transform algorithm (Step 2)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.relTransformPreCanonicalize",
+      "kind": "behavior",
+      "subject": ["Relationships transform algorithm", "Relationship/@TargetMode"],
+      "value": {
+        "strip_text": "remove all text nodes and comments from the filtered Relationships document",
+        "target_mode_default": "when TargetMode is omitted on a Relationship, inject TargetMode=Internal before canonicalization"
+      },
+      "note": "The transform output is still passed through the trailing REC-xml-c14n Transform declared in markup.",
+      "viewer_relevance": "External relationships missing TargetMode must be normalized to Internal for digest parity with producers.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.6 Relationships transform algorithm (Step 3)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.gen.referenceWorkflow",
+      "kind": "producer-behavior",
+      "subject": ["signature generation", "Manifest", "idPackageObject"],
+      "value": {
+        "per_part": "for each part in the signature policy, build a Manifest Reference using XML-DSig reference generation with OPC URI rules",
+        "package_object": "wrap manifest References and a SignatureProperties/SignatureTime block inside Object Id=idPackageObject",
+        "signed_info": "add a SignedInfo Reference over the canonicalized package Object, then sign per XML-DSig",
+        "app_objects_excluded": "workflows in §10.8 target OPC package objects; pure application Object signatures follow generic XML-DSig"
+      },
+      "viewer_relevance": "Replaying generation requires the same part list, ContentType query strings, and relationship filters as the producer.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.8 Generating signatures (Reference generation)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.gen.digestAlgorithms",
+      "kind": "producer-behavior",
+      "subject": ["reference generation", "DigestMethod"],
+      "value": {
+        "shall_support": [
+          "W3C XML Encryption sha256 (xmlenc#sha256)",
+          "W3C XMLDSig-more sha384",
+          "W3C XML Encryption sha512 (xmlenc#sha512)"
+        ],
+        "should_not_support": ["W3C XMLDSig sha1"],
+        "shall_not_support": ["W3C XMLDSig-more md5"]
+      },
+      "viewer_relevance": "Generators must emit SHA-256-family digests for strict OPC compliance.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.8 Generating signatures (Reference generation digest algorithms)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.gen.signatureAlgorithms",
+      "kind": "producer-behavior",
+      "subject": ["signature generation", "SignatureMethod"],
+      "value": {
+        "shall_support": [
+          "W3C XMLDSig-more rsa-sha256",
+          "W3C XMLDSig-more rsa-sha384",
+          "W3C XMLDSig-more rsa-sha512",
+          "W3C XMLDSig-more ecdsa-sha256",
+          "W3C XMLDSig-more ecdsa-sha384",
+          "W3C XMLDSig-more ecdsa-sha512"
+        ],
+        "rsa_key_length_generation": "shall use at least 2048-bit RSA keys; may not emit keys under 1024 bits",
+        "ecdsa_curves_generation": "should use FIPS 186-4 curves P-256, P-384, P-521 and should avoid P-224",
+        "should_not_support": ["W3C XMLDSig dsa-sha1", "W3C XMLDSig rsa-sha1", "W3C XMLDSig-more ecdsa-sha1"]
+      },
+      "viewer_relevance": "When re-signing, pick algorithms from the shall-support list to maximize validator acceptance.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.8 Generating signatures (Signature generation)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.gen.certificateAndCoSigning",
+      "kind": "producer-behavior",
+      "subject": ["KeyInfo", "Digital Signature Certificate part", "multiple XML Signature parts"],
+      "value": {
+        "key_info": "embed the signing certificate in KeyInfo when validating consumers expect inline material",
+        "certificate_part": "alternatively store the cert as a Digital Signature Certificate part and relate it from the XML Signature part",
+        "co_signing": "additional signatures are separate XML Signature parts related from the same origin part",
+        "countersigning_note": "OPC does not define countersignature markup; multiple signatures are independent parallel XML Signature parts"
+      },
+      "viewer_relevance": "Validate every XML Signature part linked from the origin; each signature stands alone.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.4.3–10.4.4 Digital Signature parts, §10.8 Generating signatures" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.val.referenceValidationOrder",
+      "kind": "behavior",
+      "subject": ["signature validation", "SignedInfo", "Manifest"],
+      "value": {
+        "first": "validate the SignedInfo Reference over the OPC package Object using XML-DSig reference validation",
+        "then_each_manifest_ref": "for every Manifest Reference, run reference validation and enforce ContentType query agreement"
+      },
+      "note": "Validation steps in §10.9 omit application-defined Object elements unless generic XML-DSig validation is requested.",
+      "viewer_relevance": "Fail fast on the package-object digest before scanning individual parts.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.9 Validating signatures (Reference validation)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.val.contentTypeQueryCheck",
+      "kind": "behavior",
+      "subject": ["Manifest Reference URI", "ContentType query", "part media type"],
+      "value": {
+        "comparison": "case-insensitive match between the ContentType query value and the actual part media type from the package",
+        "failure": "reference is invalid when the query media type disagrees with [Content_Types].xml resolution"
+      },
+      "viewer_relevance": "Renaming extensions without updating signatures, or tampering with overrides, surfaces here before digest comparison.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.9 Validating signatures (Reference validation, media type check)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.val.digestAndSignatureSupport",
+      "kind": "behavior",
+      "subject": ["reference validation", "signature validation", "DigestMethod", "SignatureMethod"],
+      "value": {
+        "digest_shall_support": [
+          "W3C XML Encryption sha256 (xmlenc#sha256)",
+          "W3C XMLDSig-more sha384",
+          "W3C XML Encryption sha512 (xmlenc#sha512)"
+        ],
+        "digest_shall_not_support": ["W3C XMLDSig-more md5"],
+        "digest_may_support_legacy": ["W3C XMLDSig sha1"],
+        "signature_shall_support": [
+          "W3C XMLDSig-more rsa-sha256",
+          "W3C XMLDSig-more rsa-sha384",
+          "W3C XMLDSig-more rsa-sha512",
+          "W3C XMLDSig-more ecdsa-sha256",
+          "W3C XMLDSig-more ecdsa-sha384",
+          "W3C XMLDSig-more ecdsa-sha512"
+        ],
+        "rsa_validation_keys": "shall accept RSA keys >= 2048 bits; must reject under 1024 bits; may accept 1024–2047 for interop",
+        "ecdsa_validation_curves": "shall accept P-256, P-384, P-521; should reject P-224",
+        "signature_may_support_legacy": ["W3C XMLDSig dsa-sha1", "W3C XMLDSig rsa-sha1", "W3C XMLDSig-more ecdsa-sha1"]
+      },
+      "viewer_relevance": "Document which legacy algorithms your verifier accepts; strict mode follows shall-support lists only.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.9 Validating signatures (digest and signature algorithm support)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.val.trustMaterial",
+      "kind": "behavior",
+      "subject": ["KeyInfo", "X509 certificate", "signature validation"],
+      "value": {
+        "primary": "when KeyInfo embeds a certificate, validators shall use it for signature checking",
+        "alternates": "certificate may instead be loaded from a linked Digital Signature Certificate part or external store",
+        "package_integrity": "successful reference checks prove manifest-listed parts and filtered relationships match signed digests; crypto validity still requires trusted keys"
+      },
+      "viewer_relevance": "Separate cryptographic success from trust — unsigned packages may still verify structurally while failing enterprise policy.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.9 Validating signatures, §10.4.4 Digital Signature Certificate part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.digsig.val.viewerChecklist",
+      "kind": "invariant",
+      "subject": "OPC digital signature verifier checklist",
+      "value": [
+        "locate the single Digital Signature Origin part via package relationships and enumerate all XML Signature parts",
+        "reject signature markup containing MCE, ds:XPath, or disallowed canonicalization or transform algorithms",
+        "validate schema and XML well-formedness, then verify SignedInfo covers idPackageObject exactly once as required",
+        "for each Manifest Reference, confirm ContentType query matches resolved media type, apply Relationships transform plus c14n for .rels targets, and compare digests",
+        "verify SignatureValue with KeyInfo or linked certificate material using supported SignatureMethod algorithms",
+        "report per-signature status independently when multiple XML Signature parts are present"
+      ],
+      "viewer_relevance": "Use as an ordered validation pipeline for read-only Office viewers that surface signature status.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §10.4–§10.9 Digital signatures" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

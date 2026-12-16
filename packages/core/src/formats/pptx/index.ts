@@ -92,6 +92,7 @@ import {
   type TextParseContext,
 } from './text.js';
 import { parseDrawingTable } from './table.js';
+import { parsePmlModernComments, type PmlModernComment } from './modern.js';
 
 export type { ParseOptions };
 
@@ -824,6 +825,44 @@ function parseTransition(root: XmlElement): SlideTransition | undefined {
   };
 }
 
+/**
+ * Modern `p188` threads fill `slide.comments` only when the slide has no legacy `p:cm` comments.
+ * Existing dual-write handling (modern wins when both relationship parts are present) is unchanged.
+ */
+function modernP188FallbackComments(archive: Archive, slidePath: string, slideNumber: number): SlideComment[] {
+  let modern: readonly PmlModernComment[];
+  try {
+    modern = parsePmlModernComments(archive, slidePath);
+  } catch (error) {
+    if (!(error instanceof DocumentParseError)) throw error;
+    return [];
+  }
+  const out: SlideComment[] = [];
+  for (const cm of modern) {
+    const parentId = `slide${slideNumber}-comment${out.length + 1}`;
+    const xPt = cm.xEmu !== undefined && Number.isFinite(cm.xEmu) ? emuToPt(cm.xEmu) : undefined;
+    const yPt = cm.yEmu !== undefined && Number.isFinite(cm.yEmu) ? emuToPt(cm.yEmu) : undefined;
+    const push = (id: string, author: string | undefined, initials: string | undefined, date: string | undefined, text: string): void => {
+      out.push({
+        id,
+        ...(author !== undefined && author !== '' ? { author } : {}),
+        ...(initials !== undefined && initials !== '' ? { initials } : {}),
+        ...(date !== undefined && date !== '' ? { date } : {}),
+        ...(xPt !== undefined ? { xPt } : {}),
+        ...(yPt !== undefined ? { yPt } : {}),
+        text,
+      });
+    };
+    push(parentId, cm.author, cm.initials, cm.created, cm.text);
+    for (let i = 0; i < cm.replies.length; i++) {
+      const reply = cm.replies[i];
+      if (reply === undefined) continue;
+      push(`${parentId}-reply${i + 1}`, reply.author, reply.initials, reply.created, reply.text);
+    }
+  }
+  return out;
+}
+
 /** `p:hf` flags from the nearest part that declares them: the slide, then its layout, then its master. */
 function parseHeaderFooterFlags(...sources: ReadonlyArray<XmlElement | undefined>): SlideHeaderFooterFlags | undefined {
   for (const source of sources) {
@@ -909,7 +948,8 @@ function parseSlide(
   const titleOut: { value?: string } = {};
   const own = spTree === undefined ? [] : walkSpTree(spTree, { ...ctx, shapeIds: collectShapeIds(spTree) }, { n: zBase }, undefined, titleOut);
   const elements = [...decor, ...own];
-  const comments = parseSlideComments(index + 1, rels, archive, authors, ctx.diagnostics);
+  let comments = parseSlideComments(index + 1, rels, archive, authors, ctx.diagnostics);
+  if (comments.length === 0) comments = modernP188FallbackComments(archive, path, index + 1);
   const transition = parseTransition(root);
   const headerFooterFlags = parseHeaderFooterFlags(root, layout?.root, master?.root);
 

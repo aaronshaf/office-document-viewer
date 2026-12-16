@@ -1,0 +1,364 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-zoom-tracks-revisions",
+  "facts": [
+    {
+      "id": "pml.zoomExt.zoomAcb",
+      "kind": "packaging",
+      "subject": ["Zoom Extensions", "sectionZm", "sldZm", "summaryZm"],
+      "value": {
+        "host": "mc:AlternateContent under p:spTree or p:grpSp",
+        "section": {
+          "choice_ns": "office/powerpoint/2016/sectionzoom",
+          "choice": "sectionZm (CT_SectionZoom)",
+          "fallback": "p:pic"
+        },
+        "slide": {
+          "choice_ns": "office/powerpoint/2016/slidezoom",
+          "choice": "sldZm (CT_SlideZoom)",
+          "fallback": "p:pic"
+        },
+        "summary": {
+          "choice_ns": "office/powerpoint/2016/summaryzoom",
+          "choice": "summaryZm (CT_SummaryZoom)",
+          "fallback": "p:grpSp"
+        }
+      },
+      "viewer_relevance": "When the choice namespace is understood, navigate the Zoom object; otherwise paint the pic or group fallback.",
+      "provenance": [{ "spec": "MS-PPTX", "ref": "§2.2.15 Zoom Extensions" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.zoomExt.zoomObjectProperties",
+      "kind": "content-model",
+      "subject": ["CT_ZoomObjectProperties", "ST_ZoomObjectImageType"],
+      "value": {
+        "ns": "office/powerpoint/2016/6/main (p166)",
+        "required_children": ["blipFill (a:CT_BlipFillProperties)", "spPr (a:CT_ShapeProperties)"],
+        "id": "required s:ST_Guid",
+        "returnToParent": "boolean, default true — slideshow returns to the originating slide after the jump",
+        "imageType": ["preview (default) — use slide/section thumbnail", "cover — custom artwork"],
+        "transitionDur": "optional p14:ST_UniversalTimeOffset; omit to reuse the destination slide transition",
+        "showBg": "boolean, default true — include destination-slide background in the preview"
+      },
+      "viewer_relevance": "Draw zmPr.blipFill/spPr as the clickable tile; honor returnToParent and transitionDur during show.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.8.3.1 CT_ZoomObjectProperties" },
+        { "spec": "MS-PPTX", "ref": "§2.8.4.1 ST_ZoomObjectImageType" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.zoomExt.sectionZoom",
+      "kind": "content-model",
+      "subject": ["sectionZm", "CT_SectionZoom", "CT_SectionZoomObject"],
+      "value": {
+        "container": "CT_SectionZoom: required sectionZmObj plus optional extLst",
+        "object": "CT_SectionZoomObject: required zmPr (p166:CT_ZoomObjectProperties), optional extLst, required @sectionId (s:ST_Guid of the p14:section)"
+      },
+      "viewer_relevance": "Clicking the tile jumps to the first slide of the named section.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.9.1.1 sectionZm" },
+        { "spec": "MS-PPTX", "ref": "§2.9.3.1 CT_SectionZoom" },
+        { "spec": "MS-PPTX", "ref": "§2.9.3.2 CT_SectionZoomObject" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.zoomExt.slideZoom",
+      "kind": "content-model",
+      "subject": ["sldZm", "CT_SlideZoom", "CT_SlideZoomObject"],
+      "value": {
+        "container": "CT_SlideZoom: required sldZmObj plus optional extLst",
+        "object": "CT_SlideZoomObject: required zmPr, optional extLst",
+        "sldId": "required p:ST_SlideId of the destination",
+        "cId": "optional unsignedInt creation stamp (p14:creationId / ST_CreationId) of that slide"
+      },
+      "viewer_relevance": "Jump by sldId; use cId when co-authoring remapped the numeric slide id.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.10.1.1 sldZm" },
+        { "spec": "MS-PPTX", "ref": "§2.10.3.1 CT_SlideZoom" },
+        { "spec": "MS-PPTX", "ref": "§2.10.3.2 CT_SlideZoomObject" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.zoomExt.summaryZoom",
+      "kind": "content-model",
+      "subject": ["summaryZm", "CT_SummaryZoom", "CT_GridLayout", "CT_FixedLayout"],
+      "value": {
+        "tiles": "zero or more summaryZmObj (CT_SummaryZoomObject)",
+        "layout_choice": "exactly one of gridLayout (CT_GridLayout empty) or fixedLayout (CT_FixedLayout empty)",
+        "gridLayout": "engine places tiles on a regular grid",
+        "fixedLayout": "author-supplied offsets/scales on each object win"
+      },
+      "viewer_relevance": "Treat summaryZm as a section-map: grid auto-arranges; fixedLayout honors per-tile offsets.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.11.1.1 summaryZm" },
+        { "spec": "MS-PPTX", "ref": "§2.11.3.1 CT_FixedLayout" },
+        { "spec": "MS-PPTX", "ref": "§2.11.3.2 CT_GridLayout" },
+        { "spec": "MS-PPTX", "ref": "§2.11.3.3 CT_SummaryZoom" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.zoomExt.summaryZoomObject",
+      "kind": "attributes",
+      "subject": "CT_SummaryZoomObject",
+      "value": {
+        "zmPr": "required p166:CT_ZoomObjectProperties",
+        "sectionId": "required section GUID",
+        "title": "optional alt-text title, default empty",
+        "descr": "optional alt-text description, default empty",
+        "offsetFactorX_Y": "a:ST_Percentage offsets from default layout, default 0",
+        "scaleFactorX_Y": "a:ST_Percentage scales, default 100000 (100%)"
+      },
+      "viewer_relevance": "Each tile links a section; apply offset/scale only under fixedLayout.",
+      "provenance": [{ "spec": "MS-PPTX", "ref": "§2.11.3.4 CT_SummaryZoomObject" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.zoomExt.trackPart",
+      "kind": "packaging",
+      "subject": ["Track part", "text/vtt", "relationships/track"],
+      "value": {
+        "content_type": "text/vtt",
+        "incoming_rel": "explicit relationships/track (office/2017/04/relationships/track) from Slide, Slide Layout, or Slide Master",
+        "target_mode": "Internal or External",
+        "payload": "WebVTT caption/subtitle bytes",
+        "outbound": "no further part links"
+      },
+      "viewer_relevance": "Load the VTT target named by CT_Track r:embed/r:link and attach it to the media object.",
+      "provenance": [{ "spec": "MS-PPTX", "ref": "§2.1.3 Track Part" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.zoomExt.tracksInfo",
+      "kind": "packaging",
+      "subject": ["tracksInfo", "CT_TracksInfo", "p14:media extLst"],
+      "value": {
+        "host": "extLst of p14:media (CT_Media); ext URI token {3AFAAA56-56D3-431D-BCD4-E75A35582382}",
+        "ns": "office/powerpoint/2017/3/main",
+        "root": "tracksInfo (CT_TracksInfo) with optional trackLst and required @displayLoc"
+      },
+      "viewer_relevance": "Closed-caption lists hang off the 2010 media extension, not off ISO p:nvPr directly.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.4.1 TracksInfo Extensions" },
+        { "spec": "MS-PPTX", "ref": "§2.13.1.1 tracksInfo" },
+        { "spec": "MS-PPTX", "ref": "§2.13.3.3 CT_TracksInfo" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.zoomExt.trackModel",
+      "kind": "attributes",
+      "subject": ["CT_Track", "CT_TrackList", "ST_DisplayLocation"],
+      "value": {
+        "trackLst": "zero or more track (CT_Track) children",
+        "id": "required GUID",
+        "label": "required string shown in the caption picker",
+        "lang": "optional a:ST_TextLanguageID",
+        "blob": "a:AG_Blob — r:embed and/or r:link; at least one present; r:link wins if both exist",
+        "displayLoc": ["media — overlay on the player", "slide — overlay on the slide surface"]
+      },
+      "viewer_relevance": "Cue VTT by lang/label; paint captions on the player or the slide per displayLoc; prefer r:link over r:embed.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.13.3.1 CT_Track" },
+        { "spec": "MS-PPTX", "ref": "§2.13.3.2 CT_TrackList" },
+        { "spec": "MS-PPTX", "ref": "§2.13.4.1 ST_DisplayLocation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.zoomExt.revisionInfoPart",
+      "kind": "packaging",
+      "subject": ["Revision Information part", "revInfo", "relationships/revisionInfo"],
+      "value": {
+        "content_type": "application/vnd.ms-powerpoint.revisioninfo+xml",
+        "schema_ns": "office/powerpoint/2015/10/main",
+        "cardinality": "zero or one",
+        "incoming_rel": "implicit Internal relationships/revisionInfo from the Presentation part",
+        "root": "revInfo (CT_RevisionInfo)",
+        "outbound": "no further part links"
+      },
+      "viewer_relevance": "Read per-client revision watermarks here; absence means no stored collab clock.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.1.2 Revision Information Part" },
+        { "spec": "MS-PPTX", "ref": "§2.7.1.1 revInfo" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.zoomExt.revInfoModel",
+      "kind": "content-model",
+      "subject": ["CT_RevisionInfo", "CT_ClientRevision", "ST_ClientID", "ST_ClientRevisionNumber"],
+      "value": {
+        "CT_RevisionInfo": "optional revLst (CT_ClientRevisionList) plus optional extLst",
+        "revLst": "zero or more client (CT_ClientRevision)",
+        "CT_ClientRevision": {
+          "id": "required ST_ClientID string naming one editing app instance",
+          "v": "optional ST_ClientRevisionNumber (unsignedInt, default 0) — last revision this instance persisted itself",
+          "vWet": "optional unsignedInt default 0 — last revision this instance authored that a peer already saved",
+          "dt": "required dateTime of the later of v and vWet"
+        },
+        "monotonic": "per-client numbers strictly increase; uniqueness is the (id, number) pair, not the number alone"
+      },
+      "viewer_relevance": "Merge clocks by client id; a peer-saved edit bumps vWet before local v.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.7.3.1 CT_ClientRevision" },
+        { "spec": "MS-PPTX", "ref": "§2.7.3.3 CT_RevisionInfo" },
+        { "spec": "MS-PPTX", "ref": "§2.7.4.1 ST_ClientID" },
+        { "spec": "MS-PPTX", "ref": "§2.7.4.2 ST_ClientRevisionNumber" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.zoomExt.changesInfoPart",
+      "kind": "packaging",
+      "subject": ["Changes Information part", "chgInfo", "relationships/changesInfo"],
+      "value": {
+        "content_type": "application/vnd.ms-powerpoint.changesinfo+xml",
+        "schema_ns": "office/powerpoint/2013/main/command",
+        "cardinality": "zero or one",
+        "incoming_rel": "implicit Internal relationships/changesInfo from the Presentation part",
+        "root": "chgInfo (CT_ChangesInfo)",
+        "outbound": "no further part links"
+      },
+      "viewer_relevance": "Co-authoring change descriptors live in this sibling of presentation.xml, not in slide XML.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.1.4 Changes Information Part" },
+        { "spec": "MS-PPTX", "ref": "§2.12.1.1 chgInfo" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.zoomExt.chgInfoTree",
+      "kind": "content-model",
+      "subject": ["CT_ChangesInfo", "CT_DocumentChanges", "CT_SlideChanges", "CT_MainMasterChanges", "CT_SlideLayoutChanges"],
+      "value": {
+        "CT_ChangesInfo": "zero or more docChgLst (CT_DocumentChangesList) — one list per editing user",
+        "CT_DocumentChangesList": "optional ac:chgData, zero or more docChg, optional extLst",
+        "CT_DocumentChanges": "required docMkLst and @chg (ST_DocumentChangeBits); optional sldChg, sldMasterChg, cmAuthorChg",
+        "CT_SlideChanges": "required sldMkLst and @chg; optional spChg, grpChg, graphicFrameChg, picChg, inkChg, cxnChg, cmChg",
+        "CT_MainMasterChanges": "required sldMasterMkLst and @chg; same drawing chg children plus sldLayoutChg",
+        "CT_SlideLayoutChanges": "required sldLayoutMkLst and @chg; drawing chg children, no comments"
+      },
+      "viewer_relevance": "Walk document → slide/master/layout → shape-level ac:* change nodes to replay collab diffs.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.3.1 CT_ChangesInfo" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.8 CT_DocumentChanges" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.12 CT_MainMasterChanges" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.16 CT_SlideChanges" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.17 CT_SlideLayoutChanges" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.zoomExt.monikersCreationId",
+      "kind": "element-type",
+      "subject": ["ST_CreationId", "CT_SlideMoniker", "CT_MainMasterMoniker", "CT_SlideLayoutMoniker"],
+      "value": {
+        "ST_CreationId": "unsignedInt creation stamp matching p14:creationId on the object",
+        "CT_SlideMoniker": "required @sldId (p:ST_SlideId), optional @cId",
+        "CT_MainMasterMoniker": "required @sldId (p:ST_SlideMasterId), optional @cId",
+        "CT_SlideLayoutMoniker": "required @sldId (p:ST_SlideLayoutId), optional @cId",
+        "lists": "MonikerList types are open sequences constrained by ABNF (document mk, then master/layout/slide mk as appropriate)"
+      },
+      "viewer_relevance": "Identify collab targets by (numeric id, creation stamp), not by z-order.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.3.13 CT_MainMasterMoniker" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.18 CT_SlideLayoutMoniker" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.20 CT_SlideMoniker" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.5 ST_CreationId" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.zoomExt.changeBits",
+      "kind": "value-space",
+      "subject": ["ST_DocumentChangeBit", "ST_SlideChangeBit", "ST_MainMasterChangeBit", "ST_SlideLayoutChangeBit"],
+      "value": {
+        "form": "each ST_*ChangeBits is a list of the matching Bit tokens on @chg",
+        "document_samples": ["addSld", "delSld", "sldOrd", "addMainMaster", "addSection", "addCmAuthor", "modShowInfo", "setSldSz", "modChgInfo"],
+        "slide_samples": ["addSp", "modTransition", "setBg", "addAnim", "addCm", "chgLayout", "modNotes", "newSectionLinks"],
+        "shapeish": "masters and layouts reuse addSp/delSp/modSp/spOrd plus add/del/mod/ord/replId families"
+      },
+      "viewer_relevance": "Interpret @chg as a set of coarse edit classes; details sit in child *Chg elements.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.4.6 ST_DocumentChangeBit" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.8 ST_MainMasterChangeBit" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.10 ST_SlideChangeBit" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.12 ST_SlideLayoutChangeBit" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.zoomExt.readonlyRecommended",
+      "kind": "element-type",
+      "subject": ["readonlyRecommended", "CT_ReadonlyRecommended"],
+      "value": {
+        "host": "p:presentationPr/p:extLst/p:ext URI token {1BD7E111-0CB8-44D6-8891-C1BB2F81B7CC}",
+        "ns": "office/powerpoint/2017/10/main",
+        "attr": "required @val boolean — true means open suggested-read-only with an edit override"
+      },
+      "viewer_relevance": "When val is true, prompt before edits; this is advisory, not encryption.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.16 View Mode Extensions" },
+        { "spec": "MS-PPTX", "ref": "§2.14.1.1 readonlyRecommended" },
+        { "spec": "MS-PPTX", "ref": "§2.14.3.1 CT_ReadonlyRecommended" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.zoomExt.classification",
+      "kind": "value-space",
+      "subject": ["classification", "CT_ClassificationOutcome", "ST_ClassificationOutcomeType"],
+      "value": {
+        "host": "p:nvPr/p:extLst/p:ext URI token {1162E1C5-73C7-4A58-AE30-91384D911F3F}",
+        "ns": "office/powerpoint/2018/4/main",
+        "attr": "optional @val ST_ClassificationOutcomeType",
+        "tokens": ["none", "hdr", "ftr", "watermark"]
+      },
+      "viewer_relevance": "Shapes marked hdr/ftr/watermark are sensitivity-label chrome, not ordinary content.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.18 Classification Element Extensions" },
+        { "spec": "MS-PPTX", "ref": "§2.15.1.1 classification" },
+        { "spec": "MS-PPTX", "ref": "§2.15.4.1 ST_ClassificationOutcomeType" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.zoomExt.designAndPlaceholder",
+      "kind": "content-model",
+      "subject": ["designPr", "designTagLst", "phTypeExt", "CT_PlaceholderTypeACB"],
+      "value": {
+        "designPr": {
+          "host": "p:nvPr ext URI {E7BDC344-281C-4309-B0C6-D0EE65EED2A8}",
+          "ns": "office/powerpoint/2020/02/main",
+          "type": "CT_DesignerDrawingProps",
+          "edtDesignElem": "boolean default false — whether the design element is user-editable",
+          "tags": "optional nested designTagLst"
+        },
+        "designTagLst": {
+          "also_on": "p:sldId ext URI {E3EDB536-0D56-4F60-86BA-61A60CA02DAB}",
+          "item": "designTag (CT_DesignerTag) with required @name and @val strings"
+        },
+        "phTypeExt": {
+          "ns": "office/powerpoint/2023/02/main",
+          "type": "CT_PlaceholderTypeExtension with required type (CT_PlaceholderTypeACB)",
+          "choice": ["cameo (empty)", "unknown (empty future stub)"]
+        }
+      },
+      "viewer_relevance": "Round-trip Designer tags; cameo placeholders host camera/avatar frames; unknown ph types must survive.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.19 Designer Properties Extensions" },
+        { "spec": "MS-PPTX", "ref": "§2.2.20 Designer Tags Extensions" },
+        { "spec": "MS-PPTX", "ref": "§2.17.3.1 CT_DesignerDrawingProps" },
+        { "spec": "MS-PPTX", "ref": "§2.17.3.2 CT_DesignerTag" },
+        { "spec": "MS-PPTX", "ref": "§2.22.1.1 phTypeExt" },
+        { "spec": "MS-PPTX", "ref": "§2.22.3.1 CT_PlaceholderTypeACB" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

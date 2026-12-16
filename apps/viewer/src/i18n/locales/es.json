@@ -42,15 +42,19 @@
     "showcase": {
       "docx": {
         "title": "Monografía de muestra",
-        "desc": "Muestra de 20 páginas · gráficos, matemáticas OMML, notas al pie, columnas, cambios controlados"
+        "desc": "Artículo de investigación de 20 páginas a dos columnas · notas al pie, ecuaciones, gráficos, estructura de accesibilidad"
       },
       "odt": {
         "title": "Edición OpenDocument",
-        "desc": "Texto OpenDocument de 20 páginas · la misma monografía en ODF nativo"
+        "desc": "Texto OpenDocument de 20 páginas · el mismo artículo de investigación en ODF nativo"
       },
       "pdf": {
         "title": "Edición en PDF etiquetado",
-        "desc": "PDF etiquetado de 20 páginas · orden de lectura, encabezados, texto alternativo, texto seleccionable"
+        "desc": "PDF etiquetado de 20 páginas · el mismo artículo con orden de lectura, encabezados y texto alternativo"
+      },
+      "oxps": {
+        "title": "Edición OpenXPS",
+        "desc": "Artículo de investigación de 20 páginas · diseño fijo ECMA-388, estructura de lectura, esquema"
       },
       "pptx": {
         "title": "Presentación",

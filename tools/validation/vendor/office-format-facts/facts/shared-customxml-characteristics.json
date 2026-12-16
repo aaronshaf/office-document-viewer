@@ -1,0 +1,295 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "shared-customxml-characteristics",
+  "facts": [
+    {
+      "id": "shared.ds.storagePart",
+      "kind": "packaging",
+      "subject": ["Custom XML Data Storage part", "customXml relationship", "itemN.xml"],
+      "value": {
+        "content_type": "application/xml",
+        "root_namespace": "unrestricted; any XML root is allowed",
+        "relationship": "customXml suffix on the ooxml officeDocument relationships path, TargetMode Internal",
+        "cardinality": "one or more per package",
+        "implicit_sources": ["Main Document", "Workbook", "Handout Master", "Notes Master", "Notes Slide", "Presentation", "Slide", "Slide Layout", "Slide Master"],
+        "implicit_targets": "may relate implicitly to Custom XML Data Storage Properties parts; no relation to any other ECMA-376 part"
+      },
+      "note": "The storage part is the payload: arbitrary custom markup kept apart from the presentation markup. The package can hold several storage parts, each with its own properties part.",
+      "viewer_relevance": "Enumerate storage parts from the document part's relationships; do not assume a fixed count or a fixed root element.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.5 Custom XML Data Storage Part, §11.3.10 Main Document, §12.3.23 Workbook, §13.3.3 through §13.3.10 presentation parts" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ds.propsPart",
+      "kind": "packaging",
+      "subject": ["Custom XML Data Storage Properties part", "customXmlProps relationship", "ds:datastoreItem"],
+      "value": {
+        "content_type": "application/vnd.openxmlformats-officedocument.customXmlProperties+xml",
+        "root_namespace": "ooxml officeDocument/customXmlDataProps (PURL-style host; the scheme is omitted here)",
+        "relationship": "customXmlProps suffix on the ooxml officeDocument relationships path, TargetMode Internal",
+        "cardinality": "zero or more per package; each is the implicit target of a storage part's relationship",
+        "root_element": "datastoreItem",
+        "implicit_targets": "none; the properties part has no relations to other ECMA-376 parts"
+      },
+      "note": "The spec's example shows the properties part with a w: prefix on one sample element; the element belongs to the properties namespace, not to WordprocessingML.",
+      "viewer_relevance": "A storage part with no properties part is valid; it simply has no itemID to be targeted by a binding.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.6 Custom XML Data Storage Properties Part, §22.5.2.1 datastoreItem" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ds.itemIdentity",
+      "kind": "value-space",
+      "subject": ["ds:datastoreItem", "ds:itemID", "ST_Guid"],
+      "value": {
+        "attribute": "itemID, required",
+        "type": "ST_Guid: a token wrapped in braces, with 8-4-4-4-12 hexadecimal groups in uppercase letters only",
+        "uniqueness": "must be unique across all custom XML data parts of the document; when duplicates exist, keep the first and reassign the others",
+        "lowercase": "lowercase hex fails the schema pattern"
+      },
+      "note": "Uniqueness is a rule in the prose, not a facet the schema can check. The reassignment is the producer's job on save.",
+      "viewer_relevance": "Index storage parts by itemID after normalizing duplicates; a lowercase or unbraced GUID should be read as a non-conforming identifier, and the viewer should still try a case-insensitive match.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.5.2.1 datastoreItem (itemID attribute), §22.9.2.4 ST_Guid, Annex A.6.5 CT_DatastoreItem" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ds.schemaRefs",
+      "kind": "content-model",
+      "subject": ["ds:schemaRefs", "ds:schemaRef", "ds:uri"],
+      "value": {
+        "schemaRefs": "optional, at most one per datastoreItem",
+        "schemaRef": "zero or more children; each names one XML Schema by target namespace",
+        "uri_attribute": "required, xsd:string",
+        "presence_semantics": {
+          "element_present_with_children": "validate the storage part against exactly the listed schemas",
+          "element_present_empty": "use no schema, even if one could be found",
+          "element_absent": "the application may choose schemas by any means"
+        },
+        "save_rule": "a schemaRef may be dropped on save when the part cannot be validated with it at open"
+      },
+      "note": "The schema reference is a namespace name, not a file location. Locating the schema is left to the application.",
+      "viewer_relevance": "Distinguish an empty schemaRefs (no validation) from an absent one (free choice); skip schema validation rather than failing the document when no schema resolves.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.5.2.2 schemaRef, §22.5.2.3 schemaRefs, Annex A.6.5 CT_DatastoreSchemaRef and CT_DatastoreSchemaRefs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ds.dataBindingAttributes",
+      "kind": "mapping",
+      "subject": ["w:sdtPr/w:dataBinding", "@w:xpath", "@w:storeItemID", "@w:prefixMappings"],
+      "value": {
+        "xpath": "ST_String, required by the schema; the expression to evaluate against a storage part",
+        "storeItemID": "ST_String; schema marks it required, prose allows omission",
+        "prefixMappings": "ST_String, optional",
+        "name_mismatch": "the prose calls the identifier the storeItemID attribute of datastoreItem, but the element defines itemID; treat the two as the same key"
+      },
+      "note": "This is the link from document content to a custom XML storage part. The binding sits on a structured document tag; its value is taken from the resolved XML element.",
+      "viewer_relevance": "Read the binding from the sdt properties; accept a binding that omits storeItemID, since the prose requires it and Word-produced files may omit it (inferred from the optional prose).",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.5.2.6 dataBinding (XML Mapping), §22.5.2.1 datastoreItem, Annex A.1 CT_DataBinding (WordprocessingML schema)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ds.prefixMappingSyntax",
+      "kind": "value-space",
+      "subject": ["w:dataBinding/@w:prefixMappings", "w:dataBinding/@w:xpath"],
+      "value": {
+        "form": "one or more xmlns:prefix='namespace' pairs, separated by whitespace",
+        "quoting": "the spec example uses single quotes inside the attribute; double-quoted attribute values need escaping",
+        "when_omitted": "use the prefix mappings declared on each storage part"
+      },
+      "note": "Prefix mappings apply to the xpath value only. They do not change the storage part's own namespace declarations.",
+      "viewer_relevance": "Parse the mappings into a prefix-to-namespace table before evaluating the xpath; when the table is absent, fall back to the part's declarations.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.5.2.6 dataBinding (prefixMappings attribute)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ds.resolutionAndMissingParts",
+      "kind": "behavior",
+      "subject": ["w:dataBinding/@w:storeItemID", "w:dataBinding/@w:xpath", "storage part set"],
+      "value": {
+        "storeItemID_present_match": "evaluate the xpath only against the storage part whose properties itemID matches",
+        "storeItemID_present_no_match": "the mapping is not connected; the xpath is not tried elsewhere",
+        "storeItemID_omitted": "evaluate the xpath against each storage part in turn until one resolves it",
+        "unresolved": "the spec allows any algorithm to pick the closest available match",
+        "resolved": "the element's contents replace the current run content of the tag"
+      },
+      "note": "Storage parts may share a root namespace, so storeItemID is the explicit discriminator between them. Without it, the outcome depends on the order in which parts are tried.",
+      "viewer_relevance": "Resolve storeItemID first; use the ordered fallback only when it is absent, and do not overwrite the tag content when nothing resolves.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.5.2.6 dataBinding (storeItemID and xpath resolution), §15.2.5, §15.2.6" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ds.sdtScopeRule",
+      "kind": "behavior",
+      "subject": ["w:sdt", "rich text", "document part gallery", "w:dataBinding"],
+      "value": {
+        "spec_rule": "the binding is ignored when the nearest structured document tag is a rich text or document part gallery type",
+        "word_behavior": "Word ignores the tag's type and reverts it to plain text when the binding is present"
+      },
+      "note": "The Word behavior is recorded in the Office implementation notes; the spec rule is the normative part.",
+      "viewer_relevance": "Only apply a data binding to plain-text-compatible tags; for rich text or document part gallery tags, render the tag's own content unchanged.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.5.2.6 dataBinding" },
+        { "spec": "MS-OI29500", "ref": "§2.1.193 Part 1 Section 17.5.2.6, dataBinding (XML Mapping)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ds.officeReservedNamespaces",
+      "kind": "invariant",
+      "subject": ["storage part root namespace", "Office document-property namespaces"],
+      "value": {
+        "reserved_roots": ["customDocumentInformationPanel", "customXsn", "metadata/contentType", "coverPageProps"],
+        "namespace_scope": "all four are Microsoft-hosted schema names under the office/2006 path (suffixes listed, no scheme)",
+        "standard_position": "the standard does not reserve any namespace for document properties"
+      },
+      "note": "These are Office-specific reservations layered on top of the generic storage part. A producer that uses one of these roots must follow the Office schema for it.",
+      "viewer_relevance": "When a storage part uses a reserved root, read it with the Office schema for that root; otherwise treat the root as opaque custom XML.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.28 Part 1 Section 15.2.5, Custom XML Data Storage Part" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.5 Custom XML Data Storage Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ac.packagingPart",
+      "kind": "packaging",
+      "subject": ["Additional Characteristics part", "customXml relationship", "officeDocument/2006/additionalCharacteristics"],
+      "value": {
+        "content_type": "application/xml",
+        "root_namespace": "officeDocument/2006/additionalCharacteristics path under the Office 2006 namespace",
+        "relationship": "customXml suffix on the officeDocument/2006 relationships path, TargetMode Internal",
+        "cardinality": "zero or one per package",
+        "implicit_sources": ["Main Document", "Workbook", "Handout Master", "Notes Master", "Notes Slide", "Presentation", "Slide", "Slide Layout", "Slide Master"],
+        "implicit_targets": "may relate implicitly to Custom XML Data Storage Properties parts; no other ECMA-376 part"
+      },
+      "note": "This part uses the officeDocument/2006 path for its namespace and relationship, while the bibliography and custom XML parts use the PURL-style officeDocument path. Match each part against its own path.",
+      "viewer_relevance": "Locate the part via its relationship from the document part; do not assume the same relationship path as the bibliography or storage parts.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.1 Additional Characteristics Part, §15.2.3 Bibliography Part (path comparison)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ac.rootAndCharacteristic",
+      "kind": "attributes",
+      "subject": ["additionalCharacteristics", "characteristic", "@name", "@relation", "@val", "@vocabulary"],
+      "value": {
+        "root": "additionalCharacteristics, zero or more characteristic children",
+        "characteristic_attributes": {
+          "name": "required xsd:string; names defined by ECMA-376 carry a null vocabulary",
+          "relation": "required; one of the ST_Relation values",
+          "val": "required xsd:string; interpreted through relation and the name's type",
+          "vocabulary": "optional anyURI; when absent, the default grammar applies"
+        }
+      },
+      "note": "The name carries no pattern in the schema; the vocabulary attribute is what gives it meaning.",
+      "viewer_relevance": "Parse each characteristic as a (name, vocabulary, relation, value) tuple; group by name and vocabulary before applying any bound.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.7.2.1 additionalCharacteristics, §22.7.2.2 characteristic, Annex A.6.7 CT_AdditionalCharacteristics and CT_Characteristic" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ac.relationEnum",
+      "kind": "value-space",
+      "subject": ["ST_Relation", "@relation"],
+      "value": {
+        "base": "restriction of xsd:string",
+        "values": {
+          "eq": "equal to",
+          "ge": "greater than or equal to",
+          "gt": "greater than",
+          "le": "less than or equal to",
+          "lt": "less than"
+        },
+        "range_pattern": "two characteristics with the same name, one using ge or gt and one using le or lt, define a bounded range; the spec example pairs ge 0 with le 10000 to give an inclusive range"
+      },
+      "note": "The relation says how val relates to the name's value. It is not a comparison between two characteristics.",
+      "viewer_relevance": "Treat a characteristic as a bound on the named quantity; combine lower and upper bounds per name before comparing against the producer's values.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.7.3.1 ST_Relation, §22.7.2.2 characteristic (relation attribute and example), Annex A.6.7 ST_Relation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ac.ecmaNameSet",
+      "kind": "value-space",
+      "subject": ["characteristic/@name", "ECMA-376 defined names"],
+      "value": {
+        "scope": "spreadsheet producer limits and function metadata; all carry a null vocabulary",
+        "names": ["numColumns", "numRows", "functionVersion", "precisionMantissa", "precisionExponent", "numWorkbookColors", "numConditionalFormatConditions", "nummaxSortLevels", "numAutoFilterItems", "numDisplayCellChars", "numPrintCellChars", "numUnqiueCellStyles", "numFormulaLengthChars", "numFormulaNestingLevel", "numFunctionArguments", "numPivotTableRows", "numPivotTableColumns", "numUniquePivotFieldItems", "numPivotTableMDXNameChars", "numPivotTableRelationChars", "numPivotTableFieldLabelChars", "numPivotTableFields", "numSheetXRefArrayFormulas"],
+        "spelling": "keep the spec's spelling exactly, including the nummaxSortLevels and numUnqiueCellStyles forms; match names exactly (inferred)",
+        "precision_names": "precisionMantissa and precisionExponent describe allowed base-2 mantissa and exponent ranges for stored numbers and formulas"
+      },
+      "note": "Only the names in this table are defined by ECMA-376. Other producer-specific names need a vocabulary URI.",
+      "viewer_relevance": "Recognize the spreadsheet limit names by exact spelling; ignore names you do not know and do not guess a meaning.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.7.2.2 characteristic (name attribute and defined name table)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ac.vocabularyGrammar",
+      "kind": "behavior",
+      "subject": ["characteristic/@vocabulary", "default grammar"],
+      "value": {
+        "when_omitted": "the characteristic uses the default grammar defined by ECMA-376",
+        "when_present": "the name is read against the grammar identified by the vocabulary value, an anyURI that is unique to that grammar",
+        "names_without_vocabulary": "a name with no vocabulary is interpreted only through the ECMA-376 definitions"
+      },
+      "note": "Grammars beyond ECMA-376 can be introduced through this attribute; the spec does not define them.",
+      "viewer_relevance": "Skip any characteristic whose vocabulary you do not recognize, and keep the rest of the part; do not treat unknown vocabularies as errors.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.7.2.2 characteristic (vocabulary attribute), Annex A.6.7 CT_Characteristic" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ac.informationalStatus",
+      "kind": "invariant",
+      "subject": ["Additional Characteristics part", "consumer behavior", "value narrowing"],
+      "value": {
+        "normative_status": "informational only; the part places no requirement on how a consumer must process the document",
+        "override_effect": "the part does not override ECMA-376 value spaces, and a consumer is not required to honor it",
+        "narrowing_use": "a consumer that chooses to honor the stated limits can clamp or reinterpret values that fall outside them, for example to avoid recalculating numbers the producer could not represent",
+        "example_bounds": "precisionMantissa uses strict bounds of plus or minus 2^53; precisionExponent uses inclusive bounds of -1075 and 970 in the spec example"
+      },
+      "note": "The spec's own rationale: a consumer might limit its output to fit a producer's declared limits, so the characteristics inform a choice rather than enforce one.",
+      "viewer_relevance": "Use declared characteristics as hints when rendering or re-saving; never reject a document because it contradicts its own characteristics part.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.1 Additional Characteristics Part (informational note), §22.7.2.2 characteristic (precision examples)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ac.viewerChecklist",
+      "kind": "behavior",
+      "subject": ["Additional Characteristics part", "characteristic", "ST_Relation", "vocabulary"],
+      "value": {
+        "step_1": "find the part through its relationship from the document part; use at most one",
+        "step_2": "parse each characteristic into name, vocabulary, relation, and value",
+        "step_3": "ignore any vocabulary you do not recognize and any name you do not know",
+        "step_4": "combine bounds per name using the relation values, then compare against the stored values only as a hint",
+        "step_5": "never reject the document solely because a characteristic is inconsistent with its content"
+      },
+      "viewer_relevance": "This keeps a viewer tolerant of producer-specific characteristics while still honoring the Office-defined spreadsheet limits.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.1, §22.7.2.1, §22.7.2.2, §22.7.3.1" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

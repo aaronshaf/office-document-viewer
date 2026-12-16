@@ -56,7 +56,9 @@
         "application/vnd.oasis.opendocument.text": [".odt"],
         "application/vnd.openxmlformats-officedocument.presentationml.presentation": [".pptx"],
         "application/vnd.oasis.opendocument.presentation": [".odp"],
-        "application/pdf": [".pdf"]
+        "application/pdf": [".pdf"],
+        "application/oxps": [".oxps"],
+        "application/vnd.ms-xpsdocument": [".xps"]
       }
     }
   ]

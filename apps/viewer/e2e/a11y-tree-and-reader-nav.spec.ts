@@ -23,6 +23,8 @@ const FILE_HANDLER_MIME_TO_EXTENSION: Readonly<Record<string, string>> = {
   'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
   'application/vnd.oasis.opendocument.presentation': '.odp',
   'application/pdf': '.pdf',
+  'application/oxps': '.oxps',
+  'application/vnd.ms-xpsdocument': '.xps',
 };
 
 const INTERACTIVE_ROLES = new Set([
@@ -334,7 +336,7 @@ test.describe('Offline-first PWA: manifest, Service Worker and Web File Handling
       expect(extensions, `file handler for ${mime}`).toContain(extension);
     }
     const allExtensions = handlers.flatMap((handler) => Object.values(handler.accept ?? {}).flat()).sort();
-    expect(allExtensions).toEqual(['.docx', '.odp', '.odt', '.pdf', '.pptx']);
+    expect(allExtensions).toEqual(['.docx', '.odp', '.odt', '.oxps', '.pdf', '.pptx', '.xps']);
 
     expect(manifest.icons?.length ?? 0).toBeGreaterThan(0);
     for (const icon of manifest.icons ?? []) {

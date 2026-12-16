@@ -1,0 +1,372 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "oxps-packaging-document-tree",
+  "facts": [
+    {
+      "id": "oxps.pkg.opcContainerAndStartPart",
+      "kind": "packaging",
+      "subject": ["OPC ZIP container", ".oxps", ".xps", "FixedDocumentSequence", "StartPart"],
+      "value": {
+        "openxps_package": "OPC ZIP archive with extension .oxps and outer media type application/oxps; producing OpenXPS files named .xps or labeled application/vnd.ms-xpsdocument is prohibited to prevent legacy collisions",
+        "xps10_package": "OPC ZIP archive with extension .xps and outer media type application/vnd.ms-xpsdocument",
+        "content_types_rule": "Entries in /[Content_Types].xml must emit exact lowercase MIME strings without semicolon media-type parameters",
+        "start_part_entry": "/_rels/.rels must include a StartPart relationship (suffix /fixedrepresentation) pointing to the sole FixedDocumentSequence root part (conventionally /FixedDocSeq.fdseq, MIME application/vnd.ms-package.xps-fixeddocumentsequence+xml), even when wrapping only one document"
+      },
+      "viewer_relevance": "Detects OpenXPS vs XPS 1.0 payloads from ZIP structure and locates the root FixedDocumentSequence entry point via StartPart rather than hardcoded filenames.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§8.2, §9.1.1, §9.1.2, §19.15, Annex D.2, Annex E.1"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§2.1, §2.1.2"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.pkg.namespacesAndRelationshipDeltas",
+      "kind": "namespace",
+      "subject": ["OpenXPS XML namespaces", "XPS 1.0 XML namespaces", "Fixed payload relationships", "XML validation"],
+      "value": {
+        "openxps_host_and_prefix": "Host schemas.openxps.org under path prefix /oxps/v1.0 for markup (FixedDocumentSequence, FixedDocument, FixedPage, ResourceDictionary), /oxps/v1.0/resourcedictionary-key (x:Key), /oxps/v1.0/documentstructure (DocumentStructure and StoryFragments), /oxps/v1.0/discardcontrol (DiscardControl XML namespace, unhyphenated), /oxps/v1.0/signature-definitions, and /oxps-3d/v1.0 (optional X3D 3D graphics)",
+        "xps10_host_and_prefix": "Host schemas.microsoft.com under path prefix /xps/2005/06 with matching sub-paths (/resourcedictionary-key, /documentstructure, /discard-control, /signature-definitions); relationship type suffixes (/fixedrepresentation, /required-resource, /restricted-font, /printticket, /documentstructure, /storyfragments, /signature-definitions, /discard-control) share the exact same format-family prefix switch",
+        "shared_opc_and_mime": "Both editions share application/vnd.ms-package.xps-*+xml part content types and OPC package namespaces on host schemas.openxmlformats.org (/package/2006/content-types, /package/2006/relationships, /package/2006/metadata/core-properties, /package/2006/digital-signature, /markup-compatibility/2006)",
+        "xml_restrictions": "XML parts permit only UTF-8 or UTF-16 encoding, reject DTD declarations (entity-expansion defense) and xml:space, prohibit external package-asset references, and preprocess Markup Compatibility (mc:Ignorable / mc:AlternateContent) independently per part before validation"
+      },
+      "viewer_relevance": "Requires viewers to dispatch both the schemas.openxps.org and schemas.microsoft.com XML/relationship vocabularies and block DTD expansion or cross-part MC leakage.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§9.1.1, §9.3.1–9.3.4, Annex D.1, Annex D.3"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§2.1.1, §2.3.1–2.3.4"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.pkg.threeLevelDocumentTree",
+      "kind": "content-model",
+      "subject": ["FixedDocumentSequence", "DocumentReference", "FixedDocument", "PageContent", "LinkTarget"],
+      "value": {
+        "level_1_sequence": "<FixedDocumentSequence> contains ordered <DocumentReference Source='...'/> elements pointing to distinct FixedDocument parts (conventionally /Documents/{n}/FixedDocument.fdoc, MIME application/vnd.ms-package.xps-fixeddocument+xml); pointing two DocumentReference items at the same FixedDocument is invalid",
+        "level_2_document": "<FixedDocument> contains ordered <PageContent Source='...'/> items targeting globally unique FixedPage parts across all documents (conventionally /Documents/{n}/Pages/{p}.fpage, MIME application/vnd.ms-package.xps-fixedpage+xml); optional @Width/@Height (>= 1.0) provide fast pagination hints overridden by <FixedPage> dimensions, and optional <PageContent.LinkTargets>/<LinkTarget Name='...'/> indexes page anchors up front",
+        "level_3_page_dependencies": "Each <FixedPage> must emit Required Resource relationships for every font, raster image, ICC profile, and remote resource dictionary referenced directly or transitively; FixedDocument emits Restricted Font relationships to preview-and-print font parts",
+        "uri_convention_delta": "OpenXPS mandates relative @Source URIs on DocumentReference and PageContent, whereas XPS 1.0 treated relative URIs as a recommendation and Windows drivers often emit leading-slash /Documents/... paths"
+      },
+      "viewer_relevance": "Defines the spine traversal from sequence to documents to pages, preserves page order, and preloads declared assets and hyperlink targets cleanly.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§9.1.1–9.1.4, §9.2, §10.1–10.2, §19.10, §19.14, §19.30, §19.36, §19.37"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§2.1.2–2.1.4, §3.1–3.2"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.pkg.pageCoordinateSpace96Dpi",
+      "kind": "unit",
+      "subject": ["FixedPage/@Width", "FixedPage/@Height", "96 DPI logical unit", "28.4 fixed-point snapping"],
+      "value": {
+        "logical_unit_inches": "1/96 inch per logical coordinate unit (96 units/inch; US Letter 8.5 x 11 in equals Width=816, Height=1056)",
+        "origin_and_axes": "Initial origin (0,0) sits at the top-left corner of FixedPage; +X progresses rightward and +Y progresses downward",
+        "required_dimensions": "FixedPage/@Width and FixedPage/@Height are required real numbers >= 1.0",
+        "device_mapping_and_precision": "Effective page coordinates map to device pixels via (x' * RX / 96, y' * RY / 96) for device DPI (RX, RY) with at least single-precision float transforms and 28.4 fixed-point quantization ROUND(coord * 16.0) / 16 before rasterization; typical consumers support magnitudes up to +/-10^12 and non-zero steps down to +/-10^-12"
+      },
+      "viewer_relevance": "Converts fixed-page coordinates accurately to target display or printer DPI and establishes the shared Y-down page frame.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§10.3, §18.1.1–18.1.4, §18.2, §19.16"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§3.3, §11.1–11.2"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.pkg.xmlLangInheritanceRules",
+      "kind": "attributes",
+      "subject": ["FixedPage/@xml:lang", "DocumentOutline/@xml:lang", "xml:lang"],
+      "value": {
+        "required_on": ["FixedPage", "DocumentOutline"],
+        "optional_on": ["Canvas", "Path", "Glyphs", "OutlineEntry"],
+        "disallowed_elsewhere": "All other fixed-page markup elements must omit xml:lang",
+        "syntax_and_fallback": "RFC 3066 language tag; producers must emit 'und' (undetermined) when a required language tag is unknown",
+        "inheritance_behavior": "Inherited down to descendant elements for search matching, spell-checking, screen-reader voice selection, and script-dependent glyph selection on copy/paste without altering page layout"
+      },
+      "viewer_relevance": "Missing xml:lang on FixedPage or DocumentOutline fails schema validation, while descendant inheritance guides text extraction and accessibility.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§9.3.5, §10.3, §12.1.8, §16.1.1.3"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§2.3.5, §3.3, §5.1.8"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.pkg.contentBoxAndBleedBox",
+      "kind": "attributes",
+      "subject": ["FixedPage/@ContentBox", "FixedPage/@BleedBox"],
+      "value": {
+        "tuple_syntax": "Four comma-separated real numbers (originX, originY, width, height) in 1/96-inch units; both attributes default to 0,0,Width,Height when omitted or invalid",
+        "content_box_constraints": "Imageable region inside the page satisfying 0 <= originX < Width, 0 <= originY < Height, width <= Width - originX, and height <= Height - originY",
+        "bleed_box_constraints": "Trim-plus-bleed bounding box satisfying originX <= 0, originY <= 0, width >= Width + abs(originX), and height >= Height + abs(originY)",
+        "default_clipping": "Interactive and print consumers clip FixedPage output to (0, 0, Width, Height) unless a PrintTicket or user setting requests bleed/content scaling"
+      },
+      "viewer_relevance": "Bounds safe imageable margins and print bleed extensions and triggers clean fallback to page dimensions when boxes violate invariants.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§10.3.1–10.3.3, §19.16"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§3.3.1–3.3.3"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.pkg.interleavingAndDiscardControl",
+      "kind": "packaging",
+      "subject": ["OPC piece interleaving", "[0].piece", "[N].last.piece", "DiscardControl", "Discard"],
+      "value": {
+        "interleaved_pieces": "Physical ZIP streams for /[Content_Types].xml, .rels, FixedDocument, FixedPage, or DiscardControl may be chunked into {logical_part}/[0].piece .. {logical_part}/[N].last.piece (0-based decimal indices without leading zeros); consumers concatenate pieces 0..N before parsing and must handle XML tokens split across piece boundaries",
+        "discard_control": "An optional package-level DiscardControl part (MIME application/vnd.ms-package.xps-discard-control+xml, with at most one DiscardControl package relationship and prohibited from targeting itself) lists <Discard SentinelPage='...' Target='...'/> directives instructing memory-bounded sequential consumers that Target (a package-root URI) may be evicted once processing begins on SentinelPage (ordered per <PageContent>); directives naming nonexistent or external targets are ignored, and consumers must still handle non-interleaved or out-of-order packages."
+      },
+      "viewer_relevance": "Allows streaming viewers and printers to reassemble interleaved ZIP parts sequentially and free shared font/image buffers safely after SentinelPage.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§17.1, §17.1.2–17.1.4, §19.7, §19.8, Annex D.2"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§10.1"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.pkg.documentStructureAndStoryFragments",
+      "kind": "content-model",
+      "subject": ["DocumentStructure", "Story", "StoryFragments", "SectionStructure", "ParagraphStructure", "TableStructure", "FigureStructure", "ListStructure", "NamedElement"],
+      "value": {
+        "document_structure": "Optional DocumentStructure part (MIME application/vnd.ms-package.xps-documentstructure+xml, conventionally /Documents/{n}/Structure/DocStructure.struct) linked from FixedDocument holds optional outline plus <Story StoryName='...'> lists of <StoryFragmentReference Page='1..N' FragmentName='...'/> entries",
+        "story_fragments": "Optional per-page StoryFragments part (MIME application/vnd.ms-package.xps-storyfragments+xml, conventionally /Documents/{n}/Structure/Fragments/{p}.frag) linked from FixedPage contains <StoryFragment StoryName='...' FragmentName='...' FragmentType='Content|Header|Footer'> blocks delimited optionally by <StoryBreak/> at start or end to prevent cross-fragment merging",
+        "semantic_tree": "Content structure nests <SectionStructure>, <ParagraphStructure>, <FigureStructure>, <ListStructure>/<ListItemStructure Marker='...'>, and <TableStructure>/<TableRowGroupStructure>/<TableRowStructure>/<TableCellStructure RowSpan='1' ColumnSpan='1'> over <NamedElement NameReference='...'/> pointers to FixedPage @Name elements (excluding VisualBrush internals)",
+        "reading_order_and_alt_text": "Explicit DocumentStructure/StoryFragments reading order overrides layout heuristics; unreferenced FixedPage visuals follow in markup order, while AutomationProperties.Name and AutomationProperties.HelpText on <Path>/<Canvas> supply short and detailed image/vector descriptions"
+      },
+      "viewer_relevance": "Supplies authoritative reading order, selection flow (separating Header/Footer from Content), table/list navigation, and screen-reader alt text.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§9.1.11–9.1.12, §16.1, §16.3–16.4, §19.11, §19.13, §19.31, §19.32, §19.34, §19.38, §19.56, §19.63–19.71"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§9.1, §9.4"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.pkg.documentOutlineBookmarks",
+      "kind": "content-model",
+      "subject": ["DocumentStructure.Outline", "DocumentOutline", "OutlineEntry"],
+      "value": {
+        "container": "Optional <DocumentStructure.Outline> child of <DocumentStructure> contains a single <DocumentOutline xml:lang='...'> element",
+        "entry_attributes": "Each <OutlineEntry> child carries required @Description (bookmark text), required @OutlineTarget (internal named target ../FixedDoc.fdoc#Anchor listed in LinkTargets, document-sequence page #N, or external URI), optional @OutlineLevel (integer >= 1, default 1 for root indentation), and optional @xml:lang override"
+      },
+      "viewer_relevance": "Populates hierarchical document bookmark trees and jump targets without scanning individual page XML streams.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§16.1.1.2–16.1.1.4, §16.2.2, §19.9, §19.12, §19.35"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§9.1.1"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.pkg.resourceDictionaryScoping",
+      "kind": "behavior",
+      "subject": ["ResourceDictionary", "FixedPage.Resources", "Canvas.Resources", "x:Key", "{StaticResource}"],
+      "value": {
+        "inline_dictionaries": "<FixedPage.Resources> and <Canvas.Resources> contain a single <ResourceDictionary> whose child brushes, PathGeometry, MatrixTransform, Canvas, Path, or Glyphs entries require unique @x:Key values within that dictionary (@x:Key is invalid outside dictionaries; @Name is invalid inside dictionaries)",
+        "lexical_lookup": "{StaticResource key} searches from innermost ancestor <Canvas.Resources> outward to <FixedPage.Resources> on the current page only; entries may reference earlier siblings or shadowed ancestor keys (resolved prior to redefinition) in the definition's coordinate and MC context",
+        "remote_dictionaries": "<ResourceDictionary Source='...'/> references an external-to-page part (MIME application/vnd.ms-package.xps-resourcedictionary+xml, conventionally .dict), must contain zero inline children, and cannot reference another remote dictionary; asset URIs inside a remote dictionary resolve relative to the dictionary part's URI, while the referencing FixedPage must still declare Required Resource relationships to both the dictionary and every transitive asset"
+      },
+      "viewer_relevance": "Prevents broken shared-brush resolution, key-shadowing bugs, and relative URI mis-resolution across remote .dict parts.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§9.1.8, §14.2.1–14.2.6, §19.6, §19.17, §19.55"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§7.2"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.pkg.printTicketHierarchy",
+      "kind": "packaging",
+      "subject": ["PrintTicket", "Job/Document/Page print settings"],
+      "value": {
+        "attachment_points": "At most one PrintTicket part may link via the printticket relationship from FixedDocumentSequence (job scope), each FixedDocument (document scope), and each FixedPage (page scope); interleaved packages may attach one shared empty PrintTicket part to avoid pipeline stalls",
+        "cascade_and_spec_delta": "Settings inherit downward from job to document to page with narrower scope winning conflicts; MS-XPS-1.0 mandated Microsoft Print Schema XML validation, level-filtering, and PageScaling box modes, whereas ECMA-388 makes PrintTicket XML vocabulary implementation-defined"
+      },
+      "viewer_relevance": "Controls page media size, scaling against ContentBox/BleedBox, duplexing, and color-management intent during print or spool rendering.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§9.1.9, §10.3.3, §17.1.1, Annex F.3, Annex F.4"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§2.1.9, §3.3.3"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.pkg.digitalSignaturesAndSpotDefinitions",
+      "kind": "packaging",
+      "subject": ["OPC Digital Signatures", "SignatureDefinitions", "SignatureDefinition", "SpotLocation", "Intent", "SignBy", "SigningLocation"],
+      "value": {
+        "signing_policy": "Uses OPC Digital Signature Origin, XMLDsig parts, and self-contained X.509 certificates (remote certificate stores prohibited); a compliant signature signs <SignedInfo>, FixedDocumentSequence, every FixedDocument and FixedPage, all Required Resource targets, DocumentStructure, StoryFragments, SignatureDefinitions, Thumbnails, and their mandatory relationships in one signature",
+        "optional_and_lock": "CoreProperties, PrintTicket, DiscardControl, Certificate parts, and Origin relationships are optional; signing all Origin-to-Signature relationships as a group prohibits co-signing; signing non-policy parts renders the signature incompliant, missing mandatory parts or bad digests renders it broken, and untrusted CAs or unknown MC namespaces render it questionable",
+        "signature_definitions": "Optional SignatureDefinitions part (MIME application/vnd.ms-package.xps-signaturedefinitions+xml on FixedDocument) lists <SignatureDefinition SpotID='...' SignerName='...'> (@SpotID matches XMLDsig Signature/@Id) with optional <SpotLocation PageURI='...' StartX='...' StartY='...'/>, full-display <Intent>, UTC <SignBy> (YYYY-MM-DDThh:mm:ssZ), and <SigningLocation>"
+      },
+      "viewer_relevance": "Classifies signature compliance accurately beyond raw XMLDsig digest checks and places interactive co-signing overlays on target pages.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§9.1.10, §17.1.5, §17.2.1–17.2.2, §19.26, §19.57–19.60, §19.62"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§10.2"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.pkg.corePropertiesAndThumbnails",
+      "kind": "packaging",
+      "subject": ["CoreProperties", "Thumbnail"],
+      "value": {
+        "core_properties": "Optional OPC CoreProperties part (MIME application/vnd.openxmlformats-package.core-properties+xml, package core-properties relationship) carries Dublin Core metadata covering the entire FixedDocumentSequence compilation",
+        "thumbnails": "Optional Thumbnail parts must use image/jpeg or image/png only and attach exclusively via the OPC thumbnail relationship from the package root or from FixedPage parts (at most one per FixedPage); thumbnails linked from other parts are ignored"
+      },
+      "viewer_relevance": "Allows file managers and document browsers to extract package metadata and page previews safely without full-page rasterization.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§9.1.6, §17.3, Annex D.2, Annex D.3"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§2.1.6, §10.3"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.pkg.rasterImageFormatsAndJpegXr",
+      "kind": "packaging",
+      "subject": ["PNG", "JPEG", "TIFF", "JPEG-XR", "HD Photo", "image/vnd.ms-photo", "image/jxr"],
+      "value": {
+        "png_rules": "MIME image/png; consumers must honor tRNS and iCCP chunks and must ignore sRGB, cHRM, gAMA, and sBIT chunks",
+        "jpeg_rules": "MIME image/jpeg (ITU-T T.81); consumers interpret EXIF APP1 color space, prefer ICC APP2 over APP13, resolve DPI in priority EXIF > JFIF > other APPn > 96 DPI default, and avoid CMYK JPEG portability hazards",
+        "tiff_rules": "MIME image/tiff (Baseline 6.0 plus CCITT bilevel, LZW with predictors, JPEG compression mode 7, CMYK, ICC tag 34675, EXIF tag 34665); consumers read only the first IFD, treat ResolutionUnit=1 identically to inches (2), ignore ExtraSamples=0, and treat ExtraSamples=1 as premultiplied alpha vs ExtraSamples=2 as straight alpha",
+        "jpeg_xr_vs_hd_photo": "XPS 1.0 specified HD Photo / Windows Media Photo (.wdp, MIME image/vnd.ms-photo), while OpenXPS adopted ITU-T T.832 tag-based JPEG XR (recommended .jxr) supporting grayscale, sRGB, scRGB float/half-float/fixed-point, RGBE, CMYK, and N-channel/spot pixels; ECMA-388 1st Edition Table D-4 retained image/vnd.ms-photo prior to IANA's image/jxr registration, so viewers should accept both MIME strings"
+      },
+      "viewer_relevance": "Enforces exact PNG chunk filtering, single-IFD TIFF alpha/DPI rules, JPEG marker priority, and dual MIME support for HD Photo and JPEG XR.",
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§9.1.5, §15.3.1–15.3.7, Annex D.2"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§2.1.5"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oxps.pkg.viewerChecklist",
+      "kind": "invariant",
+      "subject": "OpenXPS and XPS 1.0 packaging and document tree viewer checklist",
+      "value": [
+        "Reassemble any OPC [0].piece..[N].last.piece entries, check parameter-free content types, follow StartPart to FixedDocumentSequence, and dispatch both schemas.openxps.org (/oxps/v1.0) and schemas.microsoft.com (/xps/2005/06) XML and relationship namespaces",
+        "Walk FixedDocumentSequence -> FixedDocument -> FixedPage while resolving relative and XPS-1.0 rooted URIs, enforcing 96-DPI top-left Y-down coordinates, validating ContentBox/BleedBox bounds, and preserving FixedPage/@xml:lang inheritance",
+        "Resolve {StaticResource key} lexically from innermost Canvas outward to FixedPage, rebase relative asset URIs inside remote .dict parts against the dictionary URI, and honor DiscardControl directives only after SentinelPage",
+        "Prefer explicit DocumentStructure/StoryFragments reading order and DocumentOutline bookmarks over geometric heuristics, exposing AutomationProperties alt text and separating Header/Footer from Content fragments",
+        "Enforce OpenXPS signing policy and embedded-certificate verification, accept both image/vnd.ms-photo and image/jxr alongside PNG/JPEG/first-IFD TIFF rules, and block XML DTDs"
+      ],
+      "provenance": [
+        {
+          "spec": "ECMA-388",
+          "edition": "1st",
+          "ref": "§8.2, §9.1–9.3, §10.1–10.3, §14.2, §16.1–16.4, §17.1–17.3, §18.1"
+        },
+        {
+          "spec": "MS-XPS-1.0",
+          "edition": "1.0",
+          "ref": "§2, §3, §7, §9, §10"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

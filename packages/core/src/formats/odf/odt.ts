@@ -1,3 +1,4 @@
+import { parseOdfManifestVersion } from '../../archive/opc.js';
 import { getPartBytes, getPartText, hasPart, normalizeEntryName, readArchive, type Archive } from '../../archive/zip.js';
 import { DiagnosticCollector } from '../../diagnostics.js';
 import { DocumentParseError } from '../../errors.js';
@@ -2535,6 +2536,10 @@ export function readMetadata(
       if (!(error instanceof DocumentParseError)) throw error;
       diag.warn(error.code, 'meta.xml', `Document properties could not be parsed: ${error.message}`);
     }
+  }
+  if (meta.officeVersion === undefined && hasPart(archive, 'META-INF/manifest.xml')) {
+    const manifestVersion = parseOdfManifestVersion(getPartText(archive, 'META-INF/manifest.xml'));
+    if (manifestVersion !== undefined) meta.officeVersion = manifestVersion;
   }
   if (meta.language === undefined) {
     const lang = sheet.defaultLanguage;

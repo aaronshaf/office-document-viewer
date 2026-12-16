@@ -675,6 +675,18 @@
   color: var(--color-format-red-fg);
 }
 
+.formatPillOxps {
+  border-color: #d9c9f7;
+  background: #f3edfd;
+  color: #5b21b6;
+}
+
+:root[data-theme='dark'] .formatPillOxps {
+  border-color: #4c3a7a;
+  background: #2a2142;
+  color: #c4b5fd;
+}
+
 .formatPillSlide {
   border-color: var(--color-badge-slide-border);
   background: var(--color-badge-slide-bg);

@@ -1328,7 +1328,11 @@ export function buildStructureTree(doc: OfficeDocumentIR, title?: string): Struc
   const docTitle =
     title?.trim() ||
     doc.metadata.title?.trim() ||
-    (doc.format === 'pdf' ? 'PDF document' : 'Document');
+    (doc.format === 'pdf'
+      ? 'PDF document'
+      : doc.format === 'oxps'
+        ? 'OpenXPS document'
+        : 'Document');
 
   let source: StructureTreeSummary['source'];
   let built: { root: StructureNode; issues: StructureIssue[] };

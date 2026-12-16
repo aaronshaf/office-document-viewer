@@ -1,0 +1,254 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pdf-xmp-metadata-schemas",
+  "facts": [
+    {
+      "id": "pdf.xmp.metadataStreamObjects",
+      "kind": "packaging",
+      "subject": ["/Type /Metadata", "/Subtype /XML", "/Metadata stream attachment"],
+      "value": {
+        "catalog": "the document catalog holds a /Metadata indirect reference to the primary metadata stream",
+        "stream_dict": "/Type /Metadata with /Subtype /XML; the stream bytes are an XMP metadata packet (XML)",
+        "object_level": "page dictionaries, Form and Image XObjects, font descriptors, and ICC profile streams may each carry their own /Metadata entry for resource-specific XMP"
+      },
+      "viewer_relevance": "a reader that shows title and author must read catalog metadata first, then honour per-page or per-image metadata only when rendering that resource",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.3.2 Metadata Streams" },
+        { "spec": "ISO-32000-2", "ref": "§14.3.2 Metadata streams" },
+        { "spec": "ISO-16684-1", "ref": "Clause 6 Embedding XMP in other file formats (PDF Metadata stream)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.xmp.xpacketEnvelope",
+      "kind": "packaging",
+      "subject": ["XMP packet", "processing instructions", "read-only rewrite"],
+      "value": {
+        "begin": "an ASCII processing instruction opens the packet with a fixed 24-character id attribute (W5M0MpCehiHzreSzNTczkc9d)",
+        "body": "the RDF/XML payload sits between the begin and end instructions",
+        "end_w": "end instruction with attribute w requests a full rewrite of the entire packet when an editor saves",
+        "end_r": "end instruction with attribute r marks the tail padding as read-only so in-place editors must not alter bytes after the end marker"
+      },
+      "viewer_relevance": "tools that patch XMP in place rely on end=r padding; stripping or resizing that region breaks incremental writers",
+      "provenance": [
+        { "spec": "ISO-16684-1", "ref": "Clause 4 XMP packet wrapper" },
+        { "spec": "ISO-32000-2", "ref": "§14.3.2 Metadata streams" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.xmp.plaintextStoragePolicy",
+      "kind": "behavior",
+      "subject": ["UTF-8", "UTF-16", "stream compression", "/EncryptMetadata"],
+      "value": {
+        "encoding": "XMP inside PDF is UTF-8 (preferred) or UTF-16 with a byte-order mark; the XML declaration records the chosen encoding",
+        "uncompressed": "writers should store the Metadata stream without /Filter compression so desktop search and DAM agents can scan the XML without decoding PDF filters",
+        "encrypt_metadata_true": "when /EncryptMetadata is true or omitted, the Metadata stream is encrypted like other streams and external indexers cannot read XMP without the document password",
+        "encrypt_metadata_false": "when /EncryptMetadata is false, the catalog Metadata stream stays cleartext (often with /Filter /Crypt and Identity decode parms) while the rest of the file may still be encrypted"
+      },
+      "viewer_relevance": "encrypted engineering PDFs with cleartext XMP still expose title and keywords to the OS indexer even when page content is locked",
+      "provenance": [
+        { "spec": "ISO-16684-1", "ref": "Clause 5 Serializing XMP (Unicode encodings)" },
+        { "spec": "ISO-32000-1", "ref": "§7.6.3 Cryptographic algorithms, §14.3.2 Metadata Streams" },
+        { "spec": "ISO-32000-2", "ref": "§7.6.4 Encryption, §14.3.2 Metadata streams" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.xmp.rdfDescriptionLayout",
+      "kind": "content-model",
+      "subject": ["x:xmpmeta", "rdf:RDF", "rdf:Description", "rdf:about"],
+      "value": {
+        "outer": "the xmpmeta element (x namespace) wraps one rdf:RDF element",
+        "description": "each rdf:Description carries properties grouped by XML namespace prefixes (dc, xmp, pdf, pdfaid, and extensions)",
+        "about": "rdf:about=\"\" on the main document description denotes metadata for the PDF document; resource-level packets use distinct about URIs or local identifiers",
+        "typing": "structured values use nested rdf:Description, rdf:Alt, rdf:Seq, or rdf:Bag containers as required by each XMP property type"
+      },
+      "viewer_relevance": "namespace URIs on Description elements decide which Adobe, ISO, or custom schema a property belongs to; missing prefixes make otherwise valid XML invisible to metadata consumers",
+      "provenance": [
+        { "spec": "ISO-16684-1", "ref": "Clause 7 RDF encoding of XMP properties" },
+        { "spec": "ISO-32000-2", "ref": "§14.3.2 Metadata streams" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.xmp.dublinCoreContainers",
+      "kind": "attributes",
+      "subject": ["Dublin Core", "dc:title", "dc:creator", "dc:description", "dc:subject", "dc:language", "dc:rights"],
+      "value": {
+        "dc:title": "language alternative (rdf:Alt) with rdf:li entries; xml:lang x-default names the primary title string",
+        "dc:creator": "ordered sequence (rdf:Seq) of rdf:li author names",
+        "dc:description": "language alternative for abstract or comments",
+        "dc:subject": "unordered bag (rdf:Bag) of keyword phrases",
+        "dc:language": "bag or alt of RFC 3066 style language tags",
+        "dc:rights": "language alternative for copyright or licence notice text"
+      },
+      "viewer_relevance": "viewers that map dc:title into the window title bar should pick the x-default Alt item before any other language variant",
+      "provenance": [
+        { "spec": "ISO-16684-1", "ref": "Dublin Core mapping in XMP (dc properties)" },
+        { "spec": "ISO-32000-2", "ref": "§14.3.2 Metadata streams (predefined XMP schemas)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.xmp.basicAndPdfProperties",
+      "kind": "attributes",
+      "subject": ["xmp:CreateDate", "xmp:ModifyDate", "xmp:MetadataDate", "xmp:CreatorTool", "pdf:Producer", "pdf:Keywords", "pdf:PDFVersion"],
+      "value": {
+        "xmp:CreateDate": "dateTime when the source resource was first created",
+        "xmp:ModifyDate": "dateTime of the last substantive content change",
+        "xmp:MetadataDate": "dateTime the metadata packet itself was last touched",
+        "xmp:CreatorTool": "name of the authoring application",
+        "pdf:Producer": "name of the PDF generator or distiller",
+        "pdf:Keywords": "comma-separated keyword string in the PDF schema (parallel to dc:subject bag)",
+        "pdf:PDFVersion": "text naming the PDF version the file claims (for example 1.7 or 2.0) independent of the %PDF header"
+      },
+      "viewer_relevance": "property panels should show CreateDate and ModifyDate from XMP in PDF 2.0 files even when trailer /Info still carries legacy date strings",
+      "provenance": [
+        { "spec": "ISO-16684-1", "ref": "XMP Basic schema (xmp namespace)" },
+        { "spec": "ISO-32000-1", "ref": "§14.3.3 Document Information Dictionary" },
+        { "spec": "ISO-32000-2", "ref": "§14.3.2 Metadata streams, §14.3.3 Document information dictionary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.xmp.profileIdentificationPrefixes",
+      "kind": "attributes",
+      "subject": ["pdfaid", "pdfuaid", "pdfxid", "conformance identification"],
+      "value": {
+        "pdfaid:part": "integer part of PDF/A (1 through 4)",
+        "pdfaid:conformance": "letter conformance level for PDF/A-1 through PDF/A-3 (A, B, U); PDF/A-4 may add E or F with pdfaid:rev",
+        "pdfaid:rev": "four-digit revision year for PDF/A-4 identification",
+        "pdfuaid:part": "integer part of PDF/UA (1 or 2)",
+        "pdfxid:GTS_PDFXVersion": "text token naming the PDF/X version (for example PDF/X-1a:2001 or PDF/X-4)"
+      },
+      "viewer_relevance": "preflight and accessibility tooling scans these properties before it enables strict read-only or tagging enforcement modes",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.3.2 Metadata streams (ISO 19005, ISO 14289, ISO 15930 XMP identification)" },
+        { "spec": "corpus", "ref": "d25-archival-accessibility" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.xmp.rightsManagementFields",
+      "kind": "attributes",
+      "subject": ["xmpRights:Marked", "xmpRights:UsageTerms", "xmpRights:WebStatement"],
+      "value": {
+        "xmpRights:Marked": "boolean; true when the resource is rights-managed or copyrighted",
+        "xmpRights:UsageTerms": "language alternative text describing permitted uses",
+        "xmpRights:WebStatement": "URI text pointing at a rights statement web page"
+      },
+      "viewer_relevance": "downstream DAM workflows read Marked and UsageTerms to decide whether export or print is allowed without opening contract PDFs",
+      "provenance": [
+        { "spec": "ISO-16684-1", "ref": "XMP Rights Management schema (xmpRights namespace)" },
+        { "spec": "ISO-32000-2", "ref": "§14.3.2 Metadata streams" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.xmp.pdfaExtensionSchemaContainer",
+      "kind": "content-model",
+      "subject": ["pdfaExtension:schemas", "pdfaSchema", "pdfaProperty", "pdfaType", "pdfaField"],
+      "value": {
+        "schemas": "pdfaExtension:schemas holds a bag of pdfaSchema dictionaries describing non-predefined XMP namespaces",
+        "pdfaSchema": "each entry names schema namespace URI, optional prefix, and human description",
+        "pdfaProperty": "child sequence listing property name, value type, category, and description",
+        "pdfaType": "nested type definitions for structured properties (fields with internal sub-properties)",
+        "pdfaField": "field entries inside a pdfaType describe member names and types"
+      },
+      "viewer_relevance": "PDF/A validators require extension schema declarations before they accept custom corporate metadata namespaces inside an archival file",
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.3.2 Metadata streams (PDF/A extension schema description)" },
+        { "spec": "corpus", "ref": "d25-archival-accessibility" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.xmp.infoStreamPrecedence",
+      "kind": "behavior",
+      "subject": ["trailer /Info", "catalog /Metadata", "synchronized dates"],
+      "value": {
+        "pdf_2_0": "descriptive keys in the Info dictionary are deprecated; XMP in the catalog Metadata stream is authoritative when both exist",
+        "dates_exception": "CreationDate and ModDate remain in Info without deprecation and must stay aligned with xmp:CreateDate and xmp:ModifyDate",
+        "pdf_a_1_to_3": "writers shall keep Info and XMP synchronized for every mirrored field; mismatch fails PDF/A preflight",
+        "readers": "a PDF 2.0 consumer should prefer XMP for title, author, subject, keywords, creator, producer, and trapped status"
+      },
+      "viewer_relevance": "showing Info Title while XMP dc:title differs mislabels half of migrated PDF 2.0 archives",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§14.3.3 Document Information Dictionary" },
+        { "spec": "ISO-32000-2", "ref": "§14.3.2 Metadata streams, §14.3.3 Document information dictionary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.xmp.dateSyntaxBridging",
+      "kind": "mapping",
+      "subject": ["XMP dateTime", "PDF date string", "time zones"],
+      "value": {
+        "xmp_form": "ISO 8601 profile YYYY-MM-DDThh:mm:ss with optional fractional seconds and a time-zone designator (Z or ±hh:mm)",
+        "pdf_form": "D:YYYYMMDDHHmmSSOHH'mm' with optional fields truncated from the right",
+        "conversion": "tools map between forms by expanding PDF offsets into a TZD and by formatting XMP instants into PDF date strings for Info entries",
+        "precision": "XMP may carry sub-second precision that PDF date strings cannot represent; round-trip through Info may lose fractions"
+      },
+      "viewer_relevance": "sorting files by modification time must parse both encodings and normalise zones or mixed producers appear out of order",
+      "provenance": [
+        { "spec": "ISO-16684-1", "ref": "Date time property type (XMP)" },
+        { "spec": "ISO-32000-1", "ref": "§7.9.4 Dates, §14.3.3 Document Information Dictionary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.xmp.namespacePrefixConventions",
+      "kind": "namespace",
+      "subject": ["XMP namespace prefixes", "predefined PDF metadata schemas"],
+      "value": {
+        "dc": "Dublin Core descriptive fields",
+        "xmp": "XMP Basic dates and tool name",
+        "pdf": "PDF-specific producer, keywords, trapped, and PDFVersion",
+        "xmpMM": "document instance and versioning identifiers",
+        "xmpRights": "rights management booleans and usage terms",
+        "pdfaid_pdfuaid_pdfxid": "archival, accessibility, and prepress identification extensions registered for PDF"
+      },
+      "viewer_relevance": "XML parsers must resolve each prefix to its schema URI; unknown prefixes leave properties invisible even when the literal element names match a known field",
+      "provenance": [
+        { "spec": "ISO-16684-1", "ref": "Clause 7 RDF encoding, registered namespace URIs" },
+        { "spec": "ISO-32000-2", "ref": "§14.3.2 Metadata streams" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.xmp.mediaManagementIdentifiers",
+      "kind": "attributes",
+      "subject": ["xmpMM:DocumentID", "xmpMM:InstanceID", "xmpMM:OriginalDocumentID", "provenance tracking"],
+      "value": {
+        "DocumentID": "UUID-style URI identifying the logical document across saves",
+        "InstanceID": "URI identifying this exact saved rendition; must change on every incremental rewrite that alters bytes",
+        "OriginalDocumentID": "optional URI of the first-generation source document before branching versions",
+        "usage": "creative-workflow tools compare InstanceID to detect collisions when merging markup or annotations from copies"
+      },
+      "viewer_relevance": "annotation import features use DocumentID and InstanceID to refuse merging reviews from an unrelated fork of the same drawing set",
+      "provenance": [
+        { "spec": "ISO-16684-1", "ref": "XMP Media Management schema (xmpMM namespace)" },
+        { "spec": "ISO-32000-2", "ref": "§14.3.2 Metadata streams" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.xmp.viewerChecklist",
+      "kind": "invariant",
+      "subject": "XMP metadata viewer checklist",
+      "value": [
+        "parse catalog /Metadata as UTF-8 or UTF-16 XML inside an XMP packet wrapper before falling back to trailer /Info text keys",
+        "prefer XMP Dublin Core and PDF schema properties over deprecated Info entries in PDF 2.0 files while still mirroring CreationDate and ModDate",
+        "honour rdf:Alt x-default language items for dc:title and dc:description when picking a single display string",
+        "read pdfaid, pdfuaid, and pdfxid identification properties for profile-specific UI modes",
+        "treat cleartext Metadata streams on encrypted files as intentionally public indexable metadata"
+      ],
+      "provenance": [
+        { "spec": "ISO-32000-2", "ref": "§14.3.2 Metadata streams, §14.3.3 Document information dictionary" },
+        { "spec": "ISO-16684-1", "ref": "XMP packet and RDF property conventions" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

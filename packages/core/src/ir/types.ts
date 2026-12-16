@@ -9,7 +9,7 @@
  * Raw XML DOM nodes NEVER cross the core boundary.
  */
 
-export type DocumentFormat = 'docx' | 'odt' | 'pptx' | 'odp' | 'pdf';
+export type DocumentFormat = 'docx' | 'odt' | 'pptx' | 'odp' | 'pdf' | 'oxps';
 
 export type DiagnosticSeverity = 'info' | 'warning' | 'error';
 
@@ -46,6 +46,16 @@ export interface DocumentMetadata {
     readonly enforced?: boolean;
     readonly writeProtected?: boolean;
   };
+  /** Parsed OOXML shared bibliography sources (`customXml` `b:Sources` / ECMA-376 §22.6). */
+  readonly bibliographySources?: readonly {
+    readonly tag: string;
+    readonly sourceType?: string;
+    readonly title?: string;
+    readonly authors?: readonly string[];
+    readonly year?: string;
+  }[];
+  /** Flat XMP metadata key/value properties (e.g. `dc:creator`, `xmp:CreatorTool`, `pdf:Producer`, `photoshop:Headline`). */
+  readonly xmpProperties?: Readonly<Record<string, string>>;
 }
 
 export type FontGenericFamily =
@@ -1160,10 +1170,12 @@ export interface PdfPage {
   readonly spanOrder?: readonly number[];
 }
 
-/** Fixed-layout PDF document (ISO 32000-1 / 32000-2). */
+/** Fixed-layout PDF (ISO 32000-1 / 32000-2) or OpenXPS / XPS 1.0 (ECMA-388) document. */
 export interface PdfDocumentIR extends BaseDocumentIR {
   readonly kind: 'pdf';
-  readonly format: 'pdf';
+  readonly format: 'pdf' | 'oxps';
+  /** Present when `format === 'oxps'`: distinguishes ECMA-388 OpenXPS 1.0 from Microsoft XPS 1.0. */
+  readonly oxpsVariant?: 'oxps-1.0' | 'xps-1.0';
   readonly pdfVersion: string;
   readonly linearized?: boolean;
   readonly tagged?: boolean;

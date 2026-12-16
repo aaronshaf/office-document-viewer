@@ -65,11 +65,11 @@ function isMobile(page: Page): boolean {
 }
 
 test.describe('landing sample library', () => {
-  test('lists the five format showcase documents and does not overflow horizontally', async ({ page }) => {
+  test('lists the six format showcase documents and does not overflow horizontally', async ({ page }) => {
     await page.goto('/');
     const showcase = page.locator('#odv-landing-browser');
-    await expect(showcase.locator('ul > li button')).toHaveCount(5);
-    for (const fmt of ['DOCX', 'ODT', 'PDF', 'PPTX', 'ODP']) {
+    await expect(showcase.locator('ul > li button')).toHaveCount(6);
+    for (const fmt of ['DOCX', 'ODT', 'PDF', 'OXPS', 'PPTX', 'ODP']) {
       await expect(showcase.getByRole('button', { name: new RegExp(`\\b${fmt}\\b`) })).toBeVisible();
     }
     await expectNoHorizontalPageOverflow(page);
@@ -582,9 +582,9 @@ test.describe('phone 390×844 landing, status and viewer', () => {
       await expect(page.locator('html')).toHaveAttribute('lang', code);
       await expect(page.locator('html')).toHaveAttribute('dir', code === 'ar' ? 'rtl' : 'ltr');
       await expect(page.getByTestId('language-selector')).toHaveValue(code);
-      // Format pills (DOCX, ODT, PDF, PPTX, ODP) are language-invariant across all UI locales.
+      // Format pills (DOCX, ODT, PDF, OXPS, PPTX, ODP) are language-invariant across all UI locales.
       const showcase = page.locator('#odv-landing-browser');
-      await expect(showcase.locator('ul > li button')).toHaveCount(5);
+      await expect(showcase.locator('ul > li button')).toHaveCount(6);
       await expect(showcase.getByRole('button', { name: /\bDOCX\b/ })).toBeVisible();
       await expectNoHorizontalPageOverflow(page);
       await expectNoSeriousAxeViolations(page, `landing (${code}) at 390x844`);

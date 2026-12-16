@@ -1,0 +1,194 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-master-docs-linked-sections",
+  "facts": [
+    {
+      "id": "odf.master.packageMimeTypes",
+      "kind": "packaging",
+      "subject": [".odm", ".otm", "office:text"],
+      "value": {
+        "master_document_mimetype": "application/vnd.oasis.opendocument.text-master",
+        "master_template_mimetype": "application/vnd.oasis.opendocument.text-master-template",
+        "extensions": [".odm", ".otm"],
+        "body_element": "office:body/office:text assembling external subdocuments inside linked text:section wrappers"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 2 Appendix C MIME Types, Part 3 §3.3 office:text" },
+        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 2 Appendix C MIME Types, Part 3 §3.3 office:text" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.master.sectionSourceLink",
+      "kind": "content-model",
+      "subject": ["text:section", "text:section-source", "@xlink:href", "@text:section-name", "@text:filter-name", "@xlink:show"],
+      "value": {
+        "container": "text:section with @text:name and optional @text:style-name",
+        "source_child": "text:section-source as leading child element",
+        "attrs": {
+          "xlink:href": "relative path or IRI locating the external target document",
+          "text:section-name": "optional named section inside the target document instead of importing its entire body",
+          "text:filter-name": "optional import filter hint for non-native targets",
+          "xlink:type": "simple",
+          "xlink:show": "embed"
+        }
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §5.4.1 text:section, §5.4.2 text:section-source" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.master.cachedSectionBody",
+      "kind": "behavior",
+      "subject": ["text:section", "text:section-source", "office:dde-source"],
+      "value": {
+        "dual_storage": "block children (text:p, text:h, table:table, nested text:section) placed after text:section-source or office:dde-source store the latest cached snapshot of the linked target",
+        "viewer_rule": "static viewers render these cached inline blocks directly without opening or fetching external subdocument files"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §5.4.1 text:section, §5.4.2 text:section-source" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.master.sectionProtection",
+      "kind": "attributes",
+      "subject": ["text:section/@text:protected", "@text:protection-key", "@text:protection-key-digest-algorithm"],
+      "value": {
+        "text:protected": "boolean flag (default false) commonly set true on master-linked sections to discourage accidental inline edits",
+        "text:protection-key": "optional base64 password digest",
+        "text:protection-key-digest-algorithm": "digest algorithm token (defaults to SHA-1 when omitted)",
+        "viewer_rule": "UI edit lock only over plaintext XML; render protected section blocks normally"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §19.855 text:protected, §19.856 text:protection-key, §19.857" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.master.conditionalDisplay",
+      "kind": "attributes",
+      "subject": ["text:section/@text:display", "@text:condition"],
+      "value": {
+        "display_values": ["true", "none", "condition"],
+        "default_display": "true",
+        "condition_semantics": "when text:display='condition', a truthy @text:condition expression hides the section",
+        "viewer_rule": "suppress sections with text:display='none'; render 'true' sections and treat un-evaluated 'condition' sections using cached flow fallback"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §19.782 text:condition, §19.802.6 text:display" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.master.stylePrecedence",
+      "kind": "behavior",
+      "subject": ["styles.xml", "office:styles", "office:automatic-styles", "text:section"],
+      "value": {
+        "named_styles_override": "named styles defined in the master document's styles.xml (office:styles) take precedence over identically named styles in linked subdocuments",
+        "unique_subdoc_styles": "named styles unique to a subdocument are merged into the assembled view",
+        "automatic_styles": "subdocument office:automatic-styles remain scoped locally to the cached blocks copied into the master section"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §3.15 office:styles, §5.4.2 text:section-source" },
+        { "spec": "LibreOffice-ODF-extensions", "ref": "Writer master document (.odm) style precedence rules" }
+      ],
+      "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "odf.master.sectionDdeSource",
+      "kind": "content-model",
+      "subject": ["office:dde-source", "text:dde-connection-decls", "@office:dde-application", "@office:dde-topic", "@office:dde-item", "@office:automatic-update"],
+      "value": {
+        "placement": "leading child of text:section (mutually exclusive with text:section-source) or declared via text:dde-connection-decls",
+        "attrs": {
+          "office:dde-application": "target DDE server executable or application token",
+          "office:dde-topic": "conversation topic (typically a file path or workbook name)",
+          "office:dde-item": "named bookmark, cell range, or item identifier",
+          "office:name": "optional connection label",
+          "office:automatic-update": "boolean (default false) requesting live refresh"
+        },
+        "cached_fallback": "trailing cached blocks inside text:section hold the rendered text snapshot"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §5.4.1, §14.6.5 office:dde-source, §19.373–19.376" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.master.spreadsheetDdeLinks",
+      "kind": "content-model",
+      "subject": ["table:dde-links", "table:dde-link", "office:dde-source", "table:table"],
+      "value": {
+        "container": "table:dde-links inside office:spreadsheet holding one or more table:dde-link entries",
+        "structure": "each table:dde-link pairs an office:dde-source IPC endpoint with a materialized child table:table grid storing cached cell values",
+        "viewer_rule": "resolve spreadsheet DDE formulas against the cached table:table rows rather than opening IPC channels"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §9.8 table:dde-links / table:dde-link, §14.6.5 office:dde-source" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.master.externalTableSource",
+      "kind": "attributes",
+      "subject": ["table:table-source", "@xlink:href", "@table:table-name", "@table:mode", "@table:refresh-delay"],
+      "value": {
+        "parent": "table:table linking an external sheet or data source",
+        "attrs": {
+          "xlink:href": "external workbook or data file URI",
+          "table:table-name": "source sheet or named range identifier",
+          "table:mode": "copy-all (default, imports values plus formatting) or copy-results-only (values only)",
+          "table:filter-name": "optional external file filter name",
+          "table:filter-options": "optional filter configuration string",
+          "table:refresh-delay": "ISO 8601 polling interval duration"
+        },
+        "cached_grid": "sibling table:table-row elements inside the enclosing table:table preserve the last refreshed cells"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §9.2.6 table:table-source, §19.636, §19.675, §19.706, §19.730" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.master.crossSubdocumentIndexes",
+      "kind": "behavior",
+      "subject": ["text:table-of-content", "text:alphabetical-index", "text:index-body", "@text:index-scope"],
+      "value": {
+        "scope": "when @text:index-scope='document' inside a master .odm, index generation spans both master text and all embedded subdocument sections",
+        "materialized_cache": "generated headings, alphabetical entries, and cross-chapter page numbers are written into text:index-body so viewers display the unified index verbatim"
+      },
+      "provenance": [
+        { "spec": "OASIS-ODF-1.3", "edition": "1.3", "ref": "Part 3 §8.2.2 text:index-body, §8.3 text:table-of-content, §8.8 text:alphabetical-index, §19.818" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.master.externalLinkAndDdeSecurity",
+      "kind": "invariant",
+      "subject": ["xlink:href", "office:dde-source", "table:table-source"],
+      "value": "Static and untrusted-file viewers must never auto-resolve remote HTTP/SMB/UNC @xlink:href links or '..' file-traversal paths on text:section-source or table:table-source, and must never invoke OS DDE servers or honor @office:automatic-update / @table:refresh-delay on document open.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §5.4.2, §9.2.6, §14.6.5, §19.916" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.master.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "accept .odm and .otm MIME types via the standard office:text layout path",
+        "render cached inline blocks inside text:section and cached table:table rows directly without fetching external targets",
+        "omit sections marked @text:display='none' while rendering @text:protected='true' plaintext blocks normally",
+        "let master styles.xml definitions override colliding subdocument named styles and render text:index-body verbatim",
+        "block auto-fetching of network, UNC/SMB, or '..' traversal @xlink:href paths and never launch DDE IPC servers on open"
+      ],
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §5.4, §8.3, §8.8, §9.2.6, §9.8, §14.6.5" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

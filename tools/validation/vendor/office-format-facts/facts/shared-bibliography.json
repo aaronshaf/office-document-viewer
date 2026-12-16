@@ -1,0 +1,331 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "shared-bibliography",
+  "facts": [
+    {
+      "id": "shared.bib.packagingPart",
+      "kind": "packaging",
+      "subject": ["Bibliography part", "customXml relationship", "officeDocument/bibliography root namespace"],
+      "value": {
+        "content_type": "application/xml",
+        "root_namespace": "ooxml officeDocument/bibliography (PURL-style host; the scheme is omitted here)",
+        "relationship": "customXml suffix on the ooxml officeDocument relationships path, TargetMode Internal",
+        "cardinality": "zero or one per package",
+        "implicit_sources": ["Main Document", "Workbook", "Handout Master", "Notes Master", "Notes Slide", "Slide", "Slide Layout", "Slide Master"],
+        "presentation_note": "the Presentation part is absent from this list, unlike the Additional Characteristics part",
+        "implicit_targets": "only a Custom XML Data Storage Properties part may be related implicitly",
+        "location_convention": "producers commonly store it as a numbered item under a customXml folder; the naming is a convention, not a requirement"
+      },
+      "note": "The spec example names the item file bib1.xml under the customXML folder. The folder and file name are not normative.",
+      "viewer_relevance": "Find the bibliography by its relationship from the document part rather than by file name; only one Bibliography part is allowed, so a second one signals a malformed package.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.3 Bibliography Part, §15.2.6 Custom XML Data Storage Properties Part (implicit relation target)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.bib.rootAndSourcesAttributes",
+      "kind": "content-model",
+      "subject": ["b:Sources", "b:Source", "Sources/@SelectedStyle", "Sources/@StyleName", "Sources/@URI"],
+      "value": {
+        "root": "b:Sources",
+        "children": "zero or more b:Source entries (one per reference)",
+        "attributes": ["SelectedStyle", "StyleName", "URI"],
+        "attribute_type": "ST_String for all three; each attribute is optional",
+        "vocabulary": "every element and attribute here belongs to the bibliography vocabulary, with no mixing of other namespaces"
+      },
+      "note": "The formal content model lists Source children inside a single optional-repeating sequence; an empty Sources element is legal.",
+      "viewer_relevance": "The three attributes live on the root, not on each Source; style choice is therefore document-wide.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.6 Bibliography, §22.6.2.60 Sources, §22.6.2.59 Source, Annex A.6.6 CT_Sources" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.bib.styleSelectionFallback",
+      "kind": "behavior",
+      "subject": ["Sources/@SelectedStyle", "Sources/@StyleName", "Sources/@URI"],
+      "value": {
+        "primary": "SelectedStyle names a file that can drive bibliography and citation formatting",
+        "fallback_when_unusable": "when the referenced file is unreadable or in a format the reader does not recognize, use StyleName (and URI) to choose the formatting",
+        "uri_role": "URI distinguishes versions of styles that share one StyleName",
+        "unknown_name": "a StyleName outside the well-known list is implementation-defined"
+      },
+      "viewer_relevance": "A viewer without the referenced style file should key off StyleName and URI instead of failing; a stale SelectedStyle path is normal after a document moves between machines.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.6.2.60 Sources (SelectedStyle, StyleName, URI attributes)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.bib.styleNameValues",
+      "kind": "value-space",
+      "subject": ["Sources/@StyleName"],
+      "value": {
+        "type": "ST_String (free string in the schema)",
+        "well_defined": ["APA", "Chicago", "GB7714", "GOST - Name Soft", "GOST - Title Sort", "ISO 690 First Element and Date", "ISO 690 Numerical Reference", "MLA", "SIST02", "Turabian"],
+        "other_values": "implementation-defined"
+      },
+      "note": "The spec gives a reference citation for each well-defined name; those citations are standards documents and are not restated here.",
+      "viewer_relevance": "Map the ten well-defined names to the built-in formatter when one exists; keep unknown names as opaque strings rather than rejecting the part.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.6.2.60 Sources (StyleName well-defined values)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.bib.sourceEntry",
+      "kind": "content-model",
+      "subject": ["b:Source", "CT_SourceType", "b:Author", "b:SourceType", "b:Tag"],
+      "value": {
+        "children": "one optional choice repeated any number of times, so any listed child may occur in any order and count",
+        "scalar_children": "ST_String or ST_Lang values (see the element facts)",
+        "structured_children": ["b:Author (contributors container)", "b:SourceType (ST_SourceType)"],
+        "word_restriction": "Word keeps only the first instance of each child element in document order"
+      },
+      "note": "Schema-legal ordering is free, but the Word restriction means multiple Tag or Title children are reduced to one.",
+      "viewer_relevance": "Parse the Source entry as a bag keyed by element name; take the first occurrence of each child to match Word, and do not depend on the document order of children.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.6.2.59 Source, Annex A.6.6 CT_SourceType" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1738 Part 1 Section 22.6.2.59, Source (Source)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.bib.coreIdentityFields",
+      "kind": "element-type",
+      "subject": ["b:Tag", "b:Guid", "b:LCID", "b:RefOrder", "b:SourceType"],
+      "value": {
+        "Tag": "ST_String; the lookup key used by citation and bibliography fields",
+        "Guid": "ST_String in the schema, not the stricter ST_Guid, even though the examples show braced GUID text",
+        "LCID": "ST_Lang (BCP 47 language tag); the element name is historical and the content is a tag such as ja-JP",
+        "RefOrder": "ST_String; a sort key for reference ordering",
+        "SourceType": "ST_SourceType enumeration (see shared.bib.sourceTypeEnum)"
+      },
+      "viewer_relevance": "Tag is the key that citation and bibliography arguments match against; LCID drives language-specific formatting; the schema does not validate Guid as a GUID.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.6.2.65 Tag, §22.6.2.30 Guid, §22.6.2.39 LCID, §22.6.2.56 RefOrder, §22.6.2.61 SourceType, §22.9.2.6 ST_Lang, Annex A.6.6" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.bib.tagValueSpace",
+      "kind": "value-space",
+      "subject": ["b:Tag", "CITATION field-argument", "BIBLIOGRAPHY \\m switch"],
+      "value": {
+        "schema_type": "ST_String, with no length facet in the bibliography schema",
+        "removed_type": "the bibliography schema formerly used a 255-character string type; that type was removed in favor of ST_String",
+        "prose_length": "the standard text bounds a tag at 0 to 255 characters",
+        "word_length": "Word restricts a tag to 1 to 32 characters"
+      },
+      "note": "The 255 bound is a prose claim recorded by the Office implementation notes, not a facet in the schema. The removed-type entry comes from the list of bibliography schema changes.",
+      "viewer_relevance": "Keep tags at 32 characters or fewer so the value round-trips through Word. A source with a missing or empty tag cannot be reached from a field code (inferred from the Tag matching rule).",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.6.2.65 Tag, §22.9.2.13 ST_String, Annex M.6.2 (Shared - Bibliography changes)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1739 Part 1 Section 22.6.2.65, Tag (Tag)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.bib.guidDedupe",
+      "kind": "behavior",
+      "subject": ["b:Tag", "b:Guid"],
+      "value": {
+        "trigger": "copying a source from one document into another",
+        "match_step": "find an entry in the destination with the same Tag as the copied entry",
+        "decision": "if the matching entry has the same Guid, or the destination already has an entry with the copied entry's Guid, treat the source as present and create no new entry",
+        "otherwise": "a new entry is created"
+      },
+      "note": "This is Word's copy-time dedupe rule. The bibliography schema excerpt declares no uniqueness constraint on Tag or Guid.",
+      "viewer_relevance": "Writers that copy or merge sources should keep Tag and Guid consistent; otherwise the copy decision above can silently drop or duplicate entries (inferred).",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1735 Part 1 Section 22.6.2.30, Guid (GUID)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.bib.sourceTypeEnum",
+      "kind": "value-space",
+      "subject": ["b:SourceType", "ST_SourceType"],
+      "value": {
+        "base": "restriction of ST_String",
+        "values": [
+          "Art", "ArticleInAPeriodical", "Book", "BookSection", "Case", "ConferenceProceedings", "DocumentFromInternetSite", "ElectronicSource", "Film", "InternetSite", "Interview", "JournalArticle", "Misc", "Patent", "Performance", "Report", "SoundRecording"
+        ],
+        "count": 17,
+        "extension_point": "the spec recommends the Misc value as the vehicle for extension, combined with the ECMA-376 Part 3 mechanism for adding attributes or elements"
+      },
+      "viewer_relevance": "A SourceType outside this list should not cause the source to be dropped; render it with generic fields (inferred).",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.6.3.1 ST_SourceType, Annex A.6.6 ST_SourceType" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.bib.authorContainer",
+      "kind": "content-model",
+      "subject": ["b:Author", "CT_AuthorType", "contributor role elements"],
+      "value": {
+        "role": "contributors list inside b:Source; the element name is reused for one of the roles",
+        "children": "zero or more role elements; the schema allows them in any order and in any count",
+        "word_restriction": "Word keeps only one instance of each role, and requires the roles in schema order"
+      },
+      "note": "The schema is looser than Word on order and repetition; a conforming reader should accept both.",
+      "viewer_relevance": "Render roles in the order Word would show them (schema order, first instance) so the bibliography matches what a Word user sees.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.6.2.4 Author (Contributors List), Annex A.6.6 CT_AuthorType" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1734 Part 1 Section 22.6.2.4, Author (Contributors List)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.bib.authorRoleForms",
+      "kind": "content-model",
+      "subject": ["Artist", "Author", "BookAuthor", "Compiler", "Composer", "Conductor", "Counsel", "Director", "Editor", "Interviewee", "Interviewer", "Inventor", "Performer", "ProducerName", "Translator", "Writer", "Corporate"],
+      "value": {
+        "name_list_only_roles": ["Artist", "BookAuthor", "Compiler", "Composer", "Conductor", "Counsel", "Director", "Editor", "Interviewee", "Interviewer", "Inventor", "ProducerName", "Translator", "Writer"],
+        "name_or_corporate_roles": ["Author", "Performer"],
+        "name_list_only_form": "a required NameList child",
+        "name_or_corporate_form": "an optional choice of NameList or Corporate (a single string)",
+        "corporate_scope": "Corporate is legal only under the Author and Performer roles"
+      },
+      "note": "Prose on the Corporate element suggests a broader use, but the schema restricts it to two roles.",
+      "viewer_relevance": "Expect a Corporate child only under Author or Performer; under other roles the schema does not allow it, so a tolerant reader may ignore it (inferred).",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.6.2.3 Artist, §22.6.2.5 Author, §22.6.2.6 BookAuthor, §22.6.2.14 Compiler, §22.6.2.15 Composer, §22.6.2.16 Conductor, §22.6.2.18 Corporate, §22.6.2.19 Counsel, §22.6.2.25 Director, §22.6.2.28 Editor, §22.6.2.33 Interviewee, §22.6.2.34 Interviewer, §22.6.2.35 Inventor, §22.6.2.48 Performer, §22.6.2.51 ProducerName, §22.6.2.69 Translator, §22.6.2.74 Writer, Annex A.6.6 CT_NameType and CT_NameOrCorporateType" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.bib.nameListPerson",
+      "kind": "content-model",
+      "subject": ["b:NameList", "b:Person", "b:Last", "b:First", "b:Middle"],
+      "value": {
+        "NameList": "one or more Person children",
+        "Person_sequence": ["Last", "First", "Middle"],
+        "Person_children": "each is ST_String and optional; the schema allows repetition",
+        "word_restriction": "Word reads only the first instance of each Person child"
+      },
+      "note": "The schema sequence for Person lists Last, then First, then Middle. Read each part by element name, not by its position in the text.",
+      "viewer_relevance": "Build a display name from Last, First, and Middle when present, in whatever combination the entry supplies.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.6.2.44 NameList, §22.6.2.50 Person, §22.6.2.38 Last, §22.6.2.29 First, §22.6.2.41 Middle, Annex A.6.6 CT_NameListType and CT_PersonType" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1737 Part 1 Section 22.6.2.50, Person (Person)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.bib.titleVenueAndIdentifierFields",
+      "kind": "element-type",
+      "subject": ["b:Title", "b:ShortTitle", "b:BookTitle", "b:JournalName", "b:PeriodicalTitle", "b:PublicationTitle", "b:ConferenceName", "b:InternetSiteTitle", "b:AlbumTitle", "b:BroadcastTitle", "b:Publisher", "b:Edition", "b:Issue", "b:Volume", "b:NumberVolumes", "b:Pages", "b:ChapterNumber", "b:Version", "b:Medium", "b:City", "b:CountryRegion", "b:StateProvince", "b:Institution", "b:Department", "b:ProductionCompany", "b:Distributor", "b:Broadcaster", "b:Station", "b:Theater", "b:StandardNumber", "b:URL", "b:Comments"],
+      "value": {
+        "type": "ST_String for every element listed",
+        "title_family": ["Title", "ShortTitle", "BookTitle", "JournalName", "PeriodicalTitle", "PublicationTitle", "ConferenceName", "InternetSiteTitle", "AlbumTitle", "BroadcastTitle"],
+        "volume_and_locator_family": ["Issue", "Volume", "NumberVolumes", "Pages", "ChapterNumber", "Edition", "Version"],
+        "identifier_and_web_family": ["StandardNumber", "URL", "Comments"],
+        "series": "no series element is defined in this namespace"
+      },
+      "note": "Pages is a free range string, not a numeric pair; the schema does not split it into start and end.",
+      "viewer_relevance": "Journal-style sources use JournalName or PeriodicalTitle, book chapters use BookTitle with ChapterNumber, and web sources use InternetSiteTitle with URL.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.6.2.7 BookTitle, §22.6.2.9 BroadcastTitle, §22.6.2.36 Issue, §22.6.2.37 JournalName, §22.6.2.46 Pages, §22.6.2.49 PeriodicalTitle, §22.6.2.53 PublicationTitle, §22.6.2.68 Title, §22.6.2.71 URL, §22.6.2.73 Volume, Annex A.6.6 CT_SourceType" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.bib.dateFields",
+      "kind": "value-space",
+      "subject": ["b:Year", "b:Month", "b:Day", "b:YearAccessed", "b:MonthAccessed", "b:DayAccessed"],
+      "value": {
+        "creation_or_publication": ["Year", "Month", "Day"],
+        "access": ["YearAccessed", "MonthAccessed", "DayAccessed"],
+        "type": "ST_String for all six; the schema does not validate calendar values",
+        "examples": "the examples use full month names such as November, and abbreviated forms such as Sept."
+      },
+      "note": "The prose for YearAccessed describes it as a month, but Office reads it as a year. Follow Office.",
+      "viewer_relevance": "Keep date parts as strings; do not run them through a date parser, and when formatting an access date, treat YearAccessed as a year.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.6.2.22 Day, §22.6.2.23 DayAccessed, §22.6.2.42 Month, §22.6.2.43 MonthAccessed, §22.6.2.75 Year, §22.6.2.76 YearAccessed, Annex A.6.6 CT_SourceType" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1740 Part 1 Section 22.6.2.76, YearAccessed (Year Accessed)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.bib.caseAndPatentFields",
+      "kind": "element-type",
+      "subject": ["b:Court", "b:CaseNumber", "b:AbbreviatedCaseNumber", "b:Reporter", "b:PatentNumber", "b:Type", "b:RecordingNumber", "b:ThesisType"],
+      "value": {
+        "case_law": ["Court", "CaseNumber", "AbbreviatedCaseNumber", "Reporter"],
+        "patent": ["PatentNumber", "Type"],
+        "recording": ["RecordingNumber"],
+        "thesis": ["ThesisType"],
+        "type": "ST_String for each element"
+      },
+      "note": "The Type element in the patent group is headed Patent Type in the spec; it is an ST_String, not an enumeration. The spec defines no thesis source type, so ThesisType has no fixed owner.",
+      "viewer_relevance": "Read the case and patent fields when the SourceType is Case or Patent; for other types they are optional extras. Show them only when present.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.6.2.1 AbbreviatedCaseNumber, §22.6.2.10 CaseNumber, §22.6.2.21 Court, §22.6.2.57 Reporter, §22.6.2.47 PatentNumber, §22.6.2.70 Type, §22.6.2.55 RecordingNumber, §22.6.2.67 ThesisType, Annex A.6.6 CT_SourceType" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.bib.citationField",
+      "kind": "mapping",
+      "subject": ["CITATION field", "b:Tag", "b:LCID", "field switches \\l \\f \\s \\p \\v \\n \\t \\y \\m"],
+      "value": {
+        "field_argument": "a Tag value; the field renders the Source whose Tag matches",
+        "bibliography_style": "uses the style named by Sources/@SelectedStyle",
+        "language": "\\l supplies an ST_Lang tag; a Source's own LCID element overrides it in Word",
+        "affixes": "\\f adds a prefix and \\s adds a suffix",
+        "locators": "\\p gives a page and \\v gives a volume",
+        "suppression": "\\n hides the author, \\t hides the title, and \\y hides the year",
+        "multi_source": "\\m names another Tag to include in the same citation result"
+      },
+      "note": "The spec's field value line for CITATION repeats the wording used for COMMENTS. Word renders the formatted citation, so do not rely on that line for the result text.",
+      "viewer_relevance": "Resolve the argument against Tag values before rendering; if no Source matches, show the field's cached result and do not fabricate an entry.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.5.8 CITATION, §22.6.2.65 Tag, §22.6.2.39 LCID, §22.9.2.6 ST_Lang" },
+        { "spec": "MS-OI29500", "ref": "§2.1.464 Part 1 Section 17.16.5.8, CITATION" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.bib.bibliographyField",
+      "kind": "mapping",
+      "subject": ["BIBLIOGRAPHY field", "\\l", "\\f", "\\m", "b:LCID", "b:Tag"],
+      "value": {
+        "output": "formatted entries for every Source in the document, using the SelectedStyle format",
+        "language_default": "\\l gives the language for sources that do not carry their own LCID",
+        "language_filter": "\\f keeps only sources in the named language",
+        "tag_filter": "\\m keeps only sources whose Tag matches the argument",
+        "word_extras": ["\\m may repeat in Word to build a set", "\\f without an argument falls back to the \\l value", "integer LCID codes are accepted in addition to BCP 47 tags for \\l and \\f", "if \\f and \\l name different locales, Word uses the \\f locale for \\l"]
+      },
+      "note": "Word repeats \\m; the spec describes it as a single-source filter. The Word behavior is the one implementers reproduce.",
+      "viewer_relevance": "Support repeated \\m and integer LCIDs to match Word output; a bibliography field with no matching sources should render an empty result, not an error.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.16.5.7 BIBLIOGRAPHY, §22.6.2.39 LCID, §22.9.2.6 ST_Lang" },
+        { "spec": "MS-OI29500", "ref": "§2.1.463 Part 1 Section 17.16.5.7, BIBLIOGRAPHY" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.bib.viewerChecklist",
+      "kind": "behavior",
+      "subject": ["Bibliography part", "Sources", "Source", "CITATION", "BIBLIOGRAPHY"],
+      "value": {
+        "step_1": "find the Bibliography part by its relationship from the document part; use at most one",
+        "step_2": "read Sources attributes; prefer a known style, fall back on StyleName and URI, and keep unknown names as strings",
+        "step_3": "index Source entries by Tag; keep only the first instance of each child element, and reject nothing for an unknown child",
+        "step_4": "for each Source, format contributors from the Author container in schema order, using NameList or Corporate per role",
+        "step_5": "resolve CITATION and BIBLIOGRAPHY switches against Tag and LCID; accept integer LCIDs as well as tags",
+        "step_6": "treat YearAccessed as a year and keep all date parts as strings"
+      },
+      "viewer_relevance": "Use this order to get results that match Word on documents that rely on the Office-specific rules.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.3, §22.6, §17.16.5.7, §17.16.5.8" },
+        { "spec": "MS-OI29500", "ref": "§2.1.463, §2.1.464, §2.1.1734, §2.1.1737, §2.1.1738, §2.1.1740" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

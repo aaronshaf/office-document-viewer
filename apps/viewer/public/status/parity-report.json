@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T05:37:09.565Z",
+  "generatedAt": "2026-12-16T12:32:53.417Z",
   "dpi": 110,
   "maxPagesMeasuredPerDoc": 2,
   "referenceTools": {
@@ -13,21 +13,21 @@
     "pageMismatches": 3,
     "meanAbsPageDelta": 0.34,
     "maxAbsPageDelta": 9,
-    "meanSsim": 0.8702,
+    "meanSsim": 0.87,
     "minSsim": 0.4702
   },
   "facts": {
-    "upstreamCommit": "26d57b7b7150b76cc4b4be7a1c4c49448a1a4ccf",
+    "upstreamCommit": "7c06e428d18d2ca3e8bc5dbde723f87b35ed27eb",
     "suitesTotal": 50,
     "vectorsPassed": 579,
     "vectorsTotal": 579,
-    "factSetsTotal": 117,
-    "factsMapped": 1603,
-    "factsTotal": 1603,
+    "factSetsTotal": 145,
+    "factsMapped": 2026,
+    "factsTotal": 2026,
     "unmappedFacts": 0,
     "byStatus": {
-      "implemented": 1210,
-      "partial": 356,
+      "implemented": 1349,
+      "partial": 640,
       "unimplemented": 37
     },
     "suites": [
@@ -293,7 +293,7 @@
     "DOCX": {
       "count": 9,
       "pageMatches": 6,
-      "meanSsim": 0.7858,
+      "meanSsim": 0.7853,
       "minSsim": 0.4702
     },
     "ODT": {
@@ -312,7 +312,7 @@
       "count": 4,
       "pageMatches": 4,
       "meanSsim": 0.9408,
-      "minSsim": 0.9132
+      "minSsim": 0.9133
     }
   },
   "documents": [
@@ -326,10 +326,10 @@
       "refPages": 7,
       "pageDelta": -1,
       "pageMatch": false,
-      "meanSsim": 0.616,
+      "meanSsim": 0.612,
       "pageSsim": [
         0.6367,
-        0.5954
+        0.5873
       ],
       "words": 5083
     },
@@ -743,9 +743,9 @@
       "refPages": 1,
       "pageDelta": 0,
       "pageMatch": true,
-      "meanSsim": 0.9132,
+      "meanSsim": 0.9133,
       "pageSsim": [
-        0.9132
+        0.9133
       ],
       "words": 12
     },

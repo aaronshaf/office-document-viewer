@@ -8,6 +8,7 @@ import { decryptOoxmlCfbf } from './formats/ooxml/decrypt.js';
 import { isCfbfEncryptedContainer } from './formats/ooxml/security.js';
 import { parsePptxArchive } from './formats/pptx/index.js';
 import { parsePdf } from './formats/pdf/index.js';
+import { parseOxpsArchive } from './formats/oxps/index.js';
 import type { OfficeDocumentIR } from './ir/types.js';
 import { upgradeLegacyMediaAssets, type WasmMediaModuleLike } from './formats/media/wasmMedia.js';
 
@@ -377,6 +378,86 @@ export {
 export { transcodeMetafileToSvg } from './formats/ooxml/metafileToSvg.js';
 export { mathMlToLatex, mathMlToSpeech } from './formats/docx/mathLatex.js';
 
+// OpenXPS / XPS 1.0 (ECMA-388)
+export {
+  deobfuscateOdttf as deobfuscateOxpsOdttf,
+  parseOxps,
+  parseOxpsArchive,
+  parseOxpsColor,
+  parseOxpsGlyphIndices,
+  parseOxpsMatrix,
+  parseOxpsPathData,
+  type OxpsGlyphIndexEntry,
+  type ParseOxpsOptions,
+} from './formats/oxps/index.js';
+
+// Wave 21 spec-fact parsers (Bibliography/CustomXML, PDF XMP/Geo, OPC/OFFCRYPTO, ODF 1.4, PML Modern)
+export {
+  BIBLIOGRAPHY_NS,
+  parseAdditionalCharacteristics,
+  parseBibliographySources,
+  parseCustomXmlItemProps,
+  type AdditionalCharacteristic,
+  type BibliographySource,
+  type CustomXmlItemProps,
+} from './formats/docx/bibliography.js';
+export {
+  inspectExtGStatePrintControls,
+  parsePdfCollectionAndThreads,
+  parsePdfViewportsAndMeasure,
+  parseXmpProperties,
+  type ExtGStatePrintControls,
+  type PdfCollectionAndThreadsSummary,
+  type PdfCollectionSummary,
+  type PdfThreadsSummary,
+  type PdfViewportSummary,
+} from './formats/pdf/xmpAndGeo.js';
+export {
+  inspectOffcryptoEncryptionInfo,
+  parseMsipSensitivityLabels,
+  parseOpcDigitalSignatures,
+  validateOpcRelationshipsTransform,
+  type MsipSensitivityLabel,
+  type OffcryptoEncryptionInspection,
+  type OpcDigitalSignaturePartSummary,
+  type OpcDigitalSignatureSummary,
+  type OpcRelationshipsTransformTarget,
+  type OpcSignatureReferenceSummary,
+} from './formats/ooxml/opcSecurity.js';
+export {
+  parseOdf14PackageAudit,
+  type Odf14EncryptionAudit,
+  type Odf14LinkedSection,
+  type Odf14PackageAudit,
+  type Odf14RdfGraph,
+  type Odf14RdfPart,
+  type Odf14SignatureSummary,
+} from './formats/odf/odf14Metadata.js';
+export {
+  parseChartStyleAndColorStyle,
+  parsePmlModernComments,
+  parsePmlZoomAndTracks,
+  type Chart2012Extensions,
+  type ChartColorMethod,
+  type ChartColorToken,
+  type ChartDatalabelsRange,
+  type ChartStyleAndColorStyle,
+  type ChartStyleEntry,
+  type ChartStyleSlot,
+  type PmlCommentRelationship,
+  type PmlCommentStatus,
+  type PmlModernComment,
+  type PmlModernReply,
+  type PmlReaction,
+  type PmlRevisionTrack,
+  type PmlSectionZoom,
+  type PmlSlideZoom,
+  type PmlSummaryTile,
+  type PmlSummaryZoom,
+  type PmlTaskAssignment,
+  type PmlZoomAndTracks,
+} from './formats/pptx/modern.js';
+
 /** A coarse progress notification emitted while a document is being opened. `fraction` is monotonic in [0, 1]. */
 export interface ParseProgressEvent {
   readonly phase: 'unzip' | 'detect' | 'parse' | 'complete';
@@ -394,6 +475,8 @@ function parseArchiveByKind(archive: Archive, kind: PackageKind, options: ParseO
       return parseOdpArchive(archive, options);
     case 'pptx':
       return parsePptxArchive(archive, options);
+    case 'oxps':
+      return parseOxpsArchive(archive, options);
     case 'pdf':
       throw new DocumentParseError('UNSUPPORTED_FORMAT', 'PDF input is not a package archive');
     case 'xlsx':

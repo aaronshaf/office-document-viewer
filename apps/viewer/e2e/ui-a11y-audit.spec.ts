@@ -104,16 +104,16 @@ test.describe('Landing page', () => {
     }
   });
 
-  test('lists exactly five showcase documents, one per format, with badges', async ({ page }) => {
+  test('lists exactly six showcase documents, one per format, with badges', async ({ page }) => {
     await setDisplay(page, 'light');
     await page.goto('/');
     const list = page.getByRole('region', { name: 'Showcase documents' }).getByRole('list');
     const items = list.getByRole('listitem');
-    await expect(items).toHaveCount(5);
+    await expect(items).toHaveCount(6);
     const rows = list.getByRole('button');
-    await expect(rows).toHaveCount(5);
+    await expect(rows).toHaveCount(6);
 
-    const formats = ['DOCX', 'ODT', 'PDF', 'PPTX', 'ODP'];
+    const formats = ['DOCX', 'ODT', 'PDF', 'OXPS', 'PPTX', 'ODP'];
     for (const [index, format] of formats.entries()) {
       const row = rows.nth(index);
       await expect(row).toContainText(format);
@@ -123,8 +123,9 @@ test.describe('Landing page', () => {
       );
       await expect(row.locator('svg').first()).toBeVisible();
     }
-    await expect(rows.nth(0)).toContainText('20-page showcase · charts, OMML math, footnotes, columns, tracked changes');
-    await expect(rows.nth(3)).toContainText('12-slide deck · charts, diagrams, tables, speaker notes');
+    await expect(rows.nth(0)).toContainText('20-page two-column research paper');
+    await expect(rows.nth(3)).toContainText('ECMA-388 fixed layout');
+    await expect(rows.nth(4)).toContainText('12-slide deck · charts, diagrams, tables, speaker notes');
 
     // Every showcase file ships with the app.
     for (const format of formats) {

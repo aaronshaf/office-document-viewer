@@ -1,9 +1,9 @@
 /**
  * Minimalist format-specific document icons (Apache-2.0 original geometry).
  * Distinct silhouettes & monograms for MS Office (DOCX `W`, PPTX `P`),
- * OpenDocument (ODT, ODP), and PDF — no filled Google-Docs lookalike squares.
+ * OpenDocument (ODT, ODP), PDF, and OpenXPS/XPS (`oxps`) — no filled Google-Docs lookalike squares.
  */
-export type DocumentFormatIconKind = 'docx' | 'odt' | 'pptx' | 'odp' | 'pdf';
+export type DocumentFormatIconKind = 'docx' | 'odt' | 'pptx' | 'odp' | 'pdf' | 'oxps';
 
 export function normalizeFormatIconKind(raw: string): DocumentFormatIconKind {
   const lower = raw.trim().toLowerCase();
@@ -11,6 +11,7 @@ export function normalizeFormatIconKind(raw: string): DocumentFormatIconKind {
   if (lower === 'pptx') return 'pptx';
   if (lower === 'odp') return 'odp';
   if (lower === 'pdf') return 'pdf';
+  if (lower === 'oxps' || lower === 'xps') return 'oxps';
   return 'docx';
 }
 
@@ -151,6 +152,33 @@ export function FormatIcon({
           d="M6.25 11.75V9.5M9.5 11.75V7.5M12.75 11.75V8.75"
           stroke="#b45309"
           strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  if (kind === 'oxps') {
+    return (
+      <svg
+        className={className}
+        width={size}
+        height={size}
+        viewBox="0 0 20 20"
+        fill="none"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path
+          d="M4.5 2.5h7.25L16 6.75v10.75a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z"
+          stroke="#6d28d9"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+        <path d="M11.5 2.5V7H16" stroke="#6d28d9" strokeWidth="1.3" strokeLinejoin="round" />
+        <path
+          d="M7 10.25l5.5 5.5M12.5 10.25 7 15.75"
+          stroke="#7c3aed"
+          strokeWidth="1.5"
           strokeLinecap="round"
         />
       </svg>
