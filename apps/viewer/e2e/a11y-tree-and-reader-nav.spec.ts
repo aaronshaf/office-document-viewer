@@ -24,6 +24,8 @@ const FILE_HANDLER_MIME_TO_EXTENSION: Readonly<Record<string, string>> = {
   'application/vnd.oasis.opendocument.presentation': '.odp',
   'application/pdf': '.pdf',
   'application/oxps': '.oxps',
+  'application/vnd.apple.pages': '.pages',
+  'application/vnd.apple.keynote': '.key',
   'application/vnd.ms-xpsdocument': '.xps',
 };
 
@@ -335,8 +337,10 @@ test.describe('Offline-first PWA: manifest, Service Worker and Web File Handling
       const extensions = handlers.flatMap((handler) => handler.accept?.[mime] ?? []);
       expect(extensions, `file handler for ${mime}`).toContain(extension);
     }
-    const allExtensions = handlers.flatMap((handler) => Object.values(handler.accept ?? {}).flat()).sort();
-    expect(allExtensions).toEqual(['.docx', '.odp', '.odt', '.oxps', '.pdf', '.pptx', '.xps']);
+    const allExtensions = Array.from(
+      new Set(handlers.flatMap((handler) => Object.values(handler.accept ?? {}).flat())),
+    ).sort();
+    expect(allExtensions).toEqual(['.docx', '.key', '.odp', '.odt', '.oxps', '.pages', '.pdf', '.pptx', '.xps']);
 
     expect(manifest.icons?.length ?? 0).toBeGreaterThan(0);
     for (const icon of manifest.icons ?? []) {

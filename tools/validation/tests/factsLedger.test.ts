@@ -78,8 +78,8 @@ describe('facts compliance ledger', () => {
   it('verifies cleanly against the vendored snapshot', () => {
     expect(report.errors).toEqual([]);
     expect(report.ok).toBe(true);
-    expect(report.totalFactSets).toBe(154);
-    expect(report.totalFacts).toBe(2202);
+    expect(report.totalFactSets).toBe(159);
+    expect(report.totalFacts).toBe(2276);
     expect(report.errors).toHaveLength(0);
     expect(report.unmappedFactIds).toHaveLength(0);
     expect(report.staleFactIds).toHaveLength(0);
@@ -278,9 +278,9 @@ describe('facts compliance ledger', () => {
     /** Post-Wave-19B count of facts whose resolved status is `unimplemented`. */
     const CURRENT_UNIMPLEMENTED_CEILING = 37;
 
-    it('computes byStatus across all 2,202 facts using FACT_ID_OVERRIDES with FACT_SET_COVERAGE defaults', () => {
+    it('computes byStatus across all 2,276 facts using FACT_ID_OVERRIDES with FACT_SET_COVERAGE defaults', () => {
       const report = verifyFactsLedger();
-      expect(report.totalFacts).toBe(2202);
+      expect(report.totalFacts).toBe(2276);
       const counts: Record<FactImplementationStatus, number> = { implemented: 0, partial: 0, unimplemented: 0 };
       for (const [set, ids] of loadVendoredFactSets()) {
         for (const id of ids) {
@@ -289,7 +289,7 @@ describe('facts compliance ledger', () => {
         }
       }
       expect(report.byStatus).toEqual(counts);
-      expect(report.byStatus.implemented + report.byStatus.partial + report.byStatus.unimplemented).toBe(2202);
+      expect(report.byStatus.implemented + report.byStatus.partial + report.byStatus.unimplemented).toBe(2276);
     });
 
     it('ratchets unimplemented facts to the post-Wave-19B ceiling', () => {

@@ -58,7 +58,11 @@
         "application/vnd.oasis.opendocument.presentation": [".odp"],
         "application/pdf": [".pdf"],
         "application/oxps": [".oxps"],
-        "application/vnd.ms-xpsdocument": [".xps"]
+        "application/vnd.ms-xpsdocument": [".xps"],
+        "application/vnd.apple.pages": [".pages"],
+        "application/x-iwork-pages-sffpages": [".pages"],
+        "application/vnd.apple.keynote": [".key"],
+        "application/x-iwork-keynote-sffkey": [".key"]
       }
     }
   ]

@@ -1,0 +1,291 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "iwork-keynote-kn-slides",
+  "facts": [
+    {
+      "id": "iwork.keynote.documentAndShowArchive",
+      "kind": "content-model",
+      "subject": ["KN.DocumentArchive", "KN.ShowArchive", "Index/Document.iwa", "archive ID 1", "slide_tree", "autoplay_transition_delay"],
+      "value": {
+        "document_root": "KN.DocumentArchive sits at archive identifier 1 inside Index/Document.iwa and is the Keynote package's entry object.",
+        "show_payload": "That root points at a KN.ShowArchive holding the presentation canvas size in 72-DPI points (commonly 1024 by 768 for 4:3 or 1920 by 1080 for 16:9), a slide_tree (KN.SlideTreeArchive), theme, stylesheet, playback mode, loop_presentation, and autoplay_transition_delay.",
+        "playback_modes": ["normal", "links-only", "hyperlapse", "self-playing"]
+      },
+      "viewer_relevance": "Open archive ID 1, follow the ShowArchive reference, and take canvas size, slide_tree, theme, stylesheet, and playback flags from that show record before enumerating slides.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "Keynote KN.DocumentArchive and KN.ShowArchive root layout",
+          "method": "Clean-room structural inspection of Index/Document.iwa across Apple Keynote .key packages"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.keynote.slideTreeAndNodes",
+      "kind": "content-model",
+      "subject": ["KN.SlideTreeArchive", "KN.SlideNodeArchive", "type ID 4", "KN.SlideArchive", "type ID 5", "is_skipped", "unique_identifier"],
+      "value": {
+        "tree": "KN.SlideTreeArchive keeps an ordered hierarchy of KN.SlideNodeArchive records (observed type ID 4).",
+        "node_fields": "Each node carries slide (a TSP.Reference to KN.SlideArchive, observed type ID 5), children (outline-indented sub-slides), depth, is_skipped (hidden-from-playback flag), has_builds, has_transition, and unique_identifier.",
+        "ordering": "Playback and outline order follow the tree's depth-first sequence of nodes, not a separate flat slide array."
+      },
+      "viewer_relevance": "Walk SlideNodeArchive children in stored order, skip nodes with is_skipped when presenting, and resolve each slide reference to a KN.SlideArchive.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "KN.SlideTreeArchive node hierarchy and SlideNodeArchive fields",
+          "method": "Clean-room inspection of slide-tree archives and node type IDs in Keynote IWA streams"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.keynote.slideArchiveDrawables",
+      "kind": "content-model",
+      "subject": ["KN.SlideArchive", "KN.AbstractSlideArchive", "drawables", "KN.MasterSlideArchive", "KN.SlideStyleArchive", "title_placeholder", "body_placeholder", "object_placeholder", "slide_number_placeholder"],
+      "value": {
+        "drawable_stack": "KN.SlideArchive, via its parent KN.AbstractSlideArchive, stores drawables as an ordered list of TSD shapes, textboxes, images, movies, tables, and charts painted from back to front.",
+        "master_and_style": "Each slide references a KN.MasterSlideArchive through master and a KN.SlideStyleArchive through style (background fill lives on that style).",
+        "placeholder_slots": "Named slots title_placeholder, body_placeholder, object_placeholder, and slide_number_placeholder hold the slide's own placeholder drawables when those slots are populated."
+      },
+      "viewer_relevance": "Paint master content first, then the slide drawable list in order, overlaying the four placeholder slots when present on the slide.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "KN.SlideArchive drawable list and placeholder slots",
+          "method": "Clean-room protobuf field inspection of KN.AbstractSlideArchive and KN.SlideArchive"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.keynote.masterAndLayoutSlides",
+      "kind": "content-model",
+      "subject": ["KN.MasterSlideArchive", "Slide Layouts", "KN.PlaceholderArchive", "type ID 7", "title_placeholder_visible", "body_placeholder_visible", "slide_number_visible", "object_placeholder_visible"],
+      "value": {
+        "role": "KN.MasterSlideArchive (labeled Slide Layouts in recent Keynote UI) is the shared template: background fill, master-owned drawables, and KN.PlaceholderArchive geometry/style templates (observed type ID 7).",
+        "visibility_overrides": "A slide may hide or show inherited slots using title_placeholder_visible, body_placeholder_visible, slide_number_visible, and object_placeholder_visible without rewriting the master itself."
+      },
+      "viewer_relevance": "Load the referenced MasterSlideArchive, draw its background and non-overridden master drawables, then honor per-slide visibility flags before painting slide-local content.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "KN.MasterSlideArchive templates and per-slide visibility flags",
+          "method": "Clean-room comparison of master archives against slides that hide or show inherited placeholders"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.keynote.placeholdersAndInheritance",
+      "kind": "behavior",
+      "subject": ["KN.PlaceholderArchive", "TSWP.ShapeInfoArchive", "kind", "Title", "Body", "Object", "SlideNumber"],
+      "value": {
+        "extension": "KN.PlaceholderArchive extends TSWP.ShapeInfoArchive so each placeholder is a text-capable shape with an extra kind discriminator.",
+        "kind_values": ["Title", "Body", "Object", "SlideNumber"],
+        "inheritance": "Until a slide edits a given slot, that slot's position, size, and TSWP text styling come from the matching master placeholder of the same kind."
+      },
+      "viewer_relevance": "Match each slide placeholder to the master placeholder of the same kind and copy unset geometry and TSWP style from the master before rendering text.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "KN.PlaceholderArchive kind enum and master-to-slide inheritance",
+          "method": "Clean-room inspection of placeholder archives on masters versus instance slides"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.keynote.presenterNotesArchive",
+      "kind": "content-model",
+      "subject": ["KN.NoteArchive", "KN.SlideArchive.note", "TSWP.StorageArchive", "presenter notes"],
+      "value": {
+        "attachment": "Speaker notes live in a KN.NoteArchive reached from KN.SlideArchive.note.",
+        "storage": "The note owns a TSWP.StorageArchive text flow that is independent of the slide's visual drawable list.",
+        "display_surface": "That flow appears in presenter view and printed notes, not as painted content on the slide canvas."
+      },
+      "viewer_relevance": "Resolve SlideArchive.note separately from drawables and render the notes storage only on presenter or print surfaces.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "KN.NoteArchive attachment from KN.SlideArchive.note",
+          "method": "Clean-room inspection of speaker-note archives versus on-canvas drawables"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.keynote.slideTransitions",
+      "kind": "content-model",
+      "subject": ["KN.TransitionArchive", "KN.TransitionAttributesArchive", "effect", "duration", "is_automatic", "delay"],
+      "value": {
+        "attachment": "A KN.TransitionArchive on KN.SlideArchive describes how the viewer enters this slide from the previous one.",
+        "fields": "Observed fields include effect name (dissolve, push, cube, magic-move and similar), duration in seconds, direction, is_automatic, delay, and attributes held in KN.TransitionAttributesArchive."
+      },
+      "viewer_relevance": "Read TransitionArchive (and its attributes) to know whether playback should wait for a click or advance after delay, and which named effect to apply when animating between slides.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "KN.TransitionArchive and TransitionAttributesArchive fields",
+          "method": "Clean-room inspection of slide transition archives in Keynote presentations"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.keynote.magicMoveMatching",
+      "kind": "behavior",
+      "subject": ["Magic Move", "com.apple.iWork.Keynote.KLNMagicMove", "object matching", "word matching", "character matching"],
+      "value": {
+        "effect_id": "The Magic Move transition is recorded as com.apple.iWork.Keynote.KLNMagicMove.",
+        "matching": "Between two consecutive slides it morphs drawables by matching object identity or textual content, with observed match grains of whole object, word, or character.",
+        "no_name_prefix": "Matching does not depend on a doubled-exclamation shape-name prefix used by some other presentation formats.",
+        "static_viewers": "A static renderer may ignore the morph and paint each slide's settled geometry on its own."
+      },
+      "viewer_relevance": "When the named Magic Move effect is present, either interpolate matched drawables across the two slides or, for still output, render each slide independently at its final layout.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "Keynote Magic Move effect identifier and matching grains",
+          "method": "Clean-room comparison of consecutive slides using the Magic Move transition versus static slide geometry"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.keynote.buildAndBuildChunkAnimations",
+      "kind": "content-model",
+      "subject": ["KN.BuildArchive", "KN.BuildChunkArchive", "delivery", "referent", "drawable"],
+      "value": {
+        "build": "KN.BuildArchive targets a drawable and records delivery (all-at-once, by-bullet, by-bullet-group, by-row, by-column), an effect name, and duration.",
+        "chunks": "Ordered KN.BuildChunkArchive entries add delay, automatic, and referent (after the previous build versus together with the previous build).",
+        "pairing": "Chunks sequence the builds on a slide so multiple animations on one object or across objects play in a defined timeline."
+      },
+      "viewer_relevance": "For animated playback, apply BuildArchive effects to the named drawable using chunk order, delay, automatic, and referent; for still frames, collapse to the settled visibility rule.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "KN.BuildArchive delivery modes and KN.BuildChunkArchive timing",
+          "method": "Clean-room inspection of build and build-chunk archives on animated Keynote slides"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.keynote.staticViewerVisibilityRule",
+      "kind": "behavior",
+      "subject": ["is_skipped", "entrance builds", "exit-only builds", "static rendering", "PDF", "thumbnail"],
+      "value": {
+        "skipped_slides": "Nodes with is_skipped true are omitted from presentation playback and typically dimmed in a slide-sorter overview.",
+        "entrance_builds": "On static, PDF, or thumbnail output, entrance builds are shown in their finished visible state.",
+        "exit_builds": "Exit-only builds are usually left visible unless the renderer is capturing a post-build frame after the exit has run."
+      },
+      "viewer_relevance": "Drop skipped slides from the playback sequence, paint entrance animations as already complete for stills, and keep exit-only objects visible unless a specific post-exit frame is requested.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "Keynote skipped-slide and build visibility under static export",
+          "method": "Clean-room comparison of slideshow playback versus PDF/thumbnail rendering of builds and hidden slides"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.keynote.slideBackgroundsAndOpacity",
+      "kind": "mapping",
+      "subject": ["KN.SlideStyleArchive", "TSD.FillArchive", "PropertyMap", "master background"],
+      "value": {
+        "fill_model": "KN.SlideStyleArchive backgrounds reuse the shared TSD.FillArchive model: solid color, linear or radial gradient, or image fill.",
+        "override": "A fill present in the slide style PropertyMap replaces the master-slide background; omitting the fill key leaves the master background in effect."
+      },
+      "viewer_relevance": "Resolve slide-style PropertyMap fills first; if no slide-level fill is set, paint the master background using the same TSD.FillArchive variants.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "KN.SlideStyleArchive fills versus master background PropertyMap",
+          "method": "Clean-room inspection of slide styles that override or inherit master fills"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.keynote.embeddedAudioVideoAndSoundtrack",
+      "kind": "content-model",
+      "subject": ["TSD.MovieArchive", "Data/", "poster frame", "KN.Soundtrack", "volume", "loop"],
+      "value": {
+        "slide_media": "Per-slide audio and video use TSD.MovieArchive objects that point at Data/ blobs and carry a poster frame, start/end trim, and loop mode.",
+        "show_soundtrack": "The presentation as a whole may attach a KN.Soundtrack with mode (off, play-once, or loop), volume, and a media array of soundtrack clips."
+      },
+      "viewer_relevance": "Resolve MovieArchive media through package Data/ maps for on-slide players, and honor KN.Soundtrack mode and volume for show-level background audio.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSD.MovieArchive on slides and KN.Soundtrack on the show",
+          "method": "Clean-room inspection of media-bearing slides and show-level soundtrack archives"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.keynote.hyperlinksAndSlideJumps",
+      "kind": "behavior",
+      "subject": ["TSWP.HyperlinkFieldArchive", "drawable action links", "unique_identifier", "next/previous/first/last slide"],
+      "value": {
+        "carriers": "Interactive links appear as TSWP.HyperlinkFieldArchive spans inside text or as action links attached to drawables.",
+        "targets": "A link may open an external address, jump to next/previous/first/last slide, or land on a specific slide unique_identifier.",
+        "durability": "unique_identifier values are UUIDs that remain stable when slides are reordered, so jump targets should be resolved by identifier rather than by outline index."
+      },
+      "viewer_relevance": "Wire text and drawable links to either an external address or a slide UUID lookup, using next/previous/first/last as relative jumps when those sentinels are stored.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "Keynote hyperlink fields and slide unique_identifier jump targets",
+          "method": "Clean-room inspection of hyperlink and action-link targets before and after slide reordering"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.keynote.slideNumberAndHeaders",
+      "kind": "content-model",
+      "subject": ["KN.PlaceholderArchive", "kind SlideNumber", "slide_number_visible", "KN.ShowArchive", "start-number"],
+      "value": {
+        "placeholder": "Slide numbers paint through a KN.PlaceholderArchive whose kind is SlideNumber.",
+        "per_slide_toggle": "Each slide's slide_number_visible flag shows or hides that placeholder independently of the master.",
+        "numbering_origin": "KN.ShowArchive carries the start-number settings that seed the displayed sequence."
+      },
+      "viewer_relevance": "When slide_number_visible is true, render the SlideNumber placeholder using the show's start-number plus the count of preceding non-skipped slides.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "SlideNumber placeholders, visibility flags, and ShowArchive start number",
+          "method": "Clean-room inspection of numbered versus unnumbered Keynote slides and show-level numbering fields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.keynote.viewerChecklist",
+      "kind": "behavior",
+      "subject": ["Keynote viewer checklist", "KN.SlideTreeArchive", "is_skipped", "KN.MasterSlideArchive", "KN.PlaceholderArchive", "KN.NoteArchive", "preview.jpg"],
+      "value": [
+        "Traverse KN.SlideTreeArchive in depth-first pre-order of SlideNodeArchive children.",
+        "Omit nodes whose is_skipped flag is set from the playback sequence (dim them in a sorter if one is shown).",
+        "Paint the master background and any master drawables not overridden on the instance, then the slide drawables list back-to-front.",
+        "Resolve KN.PlaceholderArchive geometry and TSWP styling from the matching master placeholder of the same kind unless the slide supplies its own.",
+        "Keep KN.NoteArchive text off the slide canvas; surface it only in presenter or print notes.",
+        "If protobuf type ids or effects are unsupported, fall back to the package preview.jpg (or sibling preview assets) rather than aborting the open."
+      ],
+      "viewer_relevance": "End-to-end clean-room sequence for rendering Apple Keynote .key slides without proprietary Keynote libraries.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "Keynote clean-room viewer pipeline",
+          "method": "Synthesis of KN document, tree, master, placeholder, note, and fallback facts in this set"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

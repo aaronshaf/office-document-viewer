@@ -46,10 +46,14 @@ function loadManifest() {
   return JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'));
 }
 
-function checkMaterialized(manifest, verifyHashes) {
+function allEntries(manifest) {
+  return [...manifest.files, ...(manifest.directFiles ?? [])];
+}
+
+function checkEntries(entries, verifyHashes) {
   const missing = [];
   const mismatched = [];
-  for (const entry of manifest.files) {
+  for (const entry of entries) {
     const dest = join(REPO_ROOT, entry.path);
     if (!existsSync(dest)) {
       missing.push(entry.path);
@@ -68,6 +72,67 @@ function checkMaterialized(manifest, verifyHashes) {
     }
   }
   return { missing, mismatched };
+}
+
+function checkMaterialized(manifest, verifyHashes) {
+  return checkEntries(allEntries(manifest), verifyHashes);
+}
+
+async function materializeDirectFiles(manifest, force) {
+  const directFiles = manifest.directFiles ?? [];
+  if (directFiles.length === 0) return 0;
+  const blobCacheDir = join(CACHE_DIR, 'blobs');
+  mkdirSync(blobCacheDir, { recursive: true });
+  let written = 0;
+
+  for (const entry of directFiles) {
+    const dest = join(REPO_ROOT, entry.path);
+    if (!force && existsSync(dest) && statSync(dest).size === entry.bytes && sha256File(dest) === entry.sha256) {
+      continue;
+    }
+
+    const cachedBlob = join(blobCacheDir, entry.sha256);
+    if (existsSync(cachedBlob) && statSync(cachedBlob).size === entry.bytes && sha256File(cachedBlob) === entry.sha256) {
+      mkdirSync(dirname(dest), { recursive: true });
+      copyFileSync(cachedBlob, dest);
+      written += 1;
+      continue;
+    }
+
+    console.log(`[corpus] downloading ${entry.path} (${(entry.bytes / 1024).toFixed(1)} KiB) from ${entry.url}`);
+    let buf = null;
+    let lastError = null;
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      try {
+        const res = await fetch(entry.url, {
+          headers: { 'User-Agent': 'office-document-viewer-corpus-fetcher/1.0' },
+          redirect: 'follow',
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} ${res.statusText}`);
+        }
+        buf = Buffer.from(await res.arrayBuffer());
+        break;
+      } catch (err) {
+        lastError = err;
+        if (attempt < 3) {
+          await new Promise((r) => setTimeout(r, attempt * 1000));
+        }
+      }
+    }
+    if (!buf) {
+      throw new Error(`Failed to download ${entry.url}: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+    }
+    const actual = createHash('sha256').update(buf).digest('hex');
+    if (actual !== entry.sha256) {
+      throw new Error(`Downloaded ${entry.path} SHA-256 mismatch: expected ${entry.sha256}, got ${actual}`);
+    }
+    writeFileSync(cachedBlob, buf);
+    mkdirSync(dirname(dest), { recursive: true });
+    writeFileSync(dest, buf);
+    written += 1;
+  }
+  return written;
 }
 
 async function ensureArchive(manifest) {
@@ -141,10 +206,12 @@ async function main() {
 
   const manifest = loadManifest();
 
+  const totalCount = allEntries(manifest).length;
+
   if (checkOnly) {
     const { missing, mismatched } = checkMaterialized(manifest, true);
     if (missing.length === 0 && mismatched.length === 0) {
-      console.log(`OK: all ${manifest.totalFileCount} external corpus fixtures verified (${manifest.releaseTag})`);
+      console.log(`OK: all ${totalCount} external corpus fixtures verified (${manifest.releaseTag})`);
       return;
     }
     console.error(`FAIL: ${missing.length} missing, ${mismatched.length} mismatched fixtures.`);
@@ -156,20 +223,26 @@ async function main() {
   if (!force) {
     const fast = checkMaterialized(manifest, false);
     if (fast.missing.length === 0 && fast.mismatched.length === 0) {
-      console.log(`OK: ${manifest.totalFileCount} fixtures already materialized (${manifest.releaseTag})`);
+      console.log(`OK: ${totalCount} fixtures already materialized (${manifest.releaseTag})`);
       return;
     }
   }
 
-  const archivePath = await ensureArchive(manifest);
-  const count = extractArchive(archivePath, manifest);
+  let count = 0;
+  const archiveCheck = force ? { missing: ['force'], mismatched: [] } : checkEntries(manifest.files, false);
+  if (archiveCheck.missing.length > 0 || archiveCheck.mismatched.length > 0) {
+    const archivePath = await ensureArchive(manifest);
+    count += extractArchive(archivePath, manifest);
+  }
+  count += await materializeDirectFiles(manifest, force);
+
   const verified = checkMaterialized(manifest, true);
   if (verified.missing.length > 0 || verified.mismatched.length > 0) {
     throw new Error(
       `Post-extract verification failed: ${verified.missing.length} missing, ${verified.mismatched.length} mismatched`,
     );
   }
-  console.log(`Materialized & verified ${count} external corpus fixtures from ${manifest.archiveName}`);
+  console.log(`Materialized & verified ${count} external corpus fixtures (${totalCount} total, ${manifest.releaseTag})`);
 }
 
 main().catch((err) => {

@@ -189,7 +189,7 @@ export function ElementPlayground() {
               id="odv-element-file"
               className={styles.fileInput}
               type="file"
-              accept=".docx,.odt,.pptx,.odp,.pdf,application/pdf"
+              accept=".docx,.odt,.pages,.pptx,.odp,.key,.pdf,.oxps,.xps,application/pdf"
               onChange={(event) => onFileChange(event.target.files?.[0])}
             />
           </div>

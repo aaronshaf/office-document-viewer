@@ -9,7 +9,7 @@
  * Raw XML DOM nodes NEVER cross the core boundary.
  */
 
-export type DocumentFormat = 'docx' | 'odt' | 'pptx' | 'odp' | 'pdf' | 'oxps';
+export type DocumentFormat = 'docx' | 'odt' | 'pptx' | 'odp' | 'pdf' | 'oxps' | 'pages' | 'key';
 
 export type DiagnosticSeverity = 'info' | 'warning' | 'error';
 

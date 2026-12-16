@@ -1,0 +1,316 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "iwork-shared-tsd-tss-styles",
+  "facts": [
+    {
+      "id": "iwork.tsd.coordinateSystem72Dpi",
+      "kind": "unit",
+      "subject": ["TSD", "72-DPI point", "GeometryArchive.angle"],
+      "value": {
+        "unit": "72-DPI point (1 pt = 1/72 inch)",
+        "axes": "Top-left origin with +X pointing right and +Y pointing down.",
+        "angle_representation": "Rotation angles in GeometryArchive are stored as floating-point degrees, oriented counter-clockwise on screen subject to horizontal/vertical flip flags.",
+        "shared_scope": "Pages, Numbers, and Keynote all share the TSD drawing coordinate model for shapes, images, tables, charts, and media."
+      },
+      "viewer_relevance": "Interpret all TSD coordinates and sizes directly in 72-DPI top-left Y-down points rather than EMU or bottom-left PDF space.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "iWork TSD coordinate and geometry inspection",
+          "method": "Clean-room structural analysis of TSD.GeometryArchive across Pages, Numbers, and Keynote IWA streams"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.tsd.geometryArchiveLayout",
+      "kind": "content-model",
+      "subject": ["TSD.GeometryArchive", "Point", "Size", "flags", "angle"],
+      "value": {
+        "position": "Point {x, y} locating the drawable frame origin in parent coordinate space (points).",
+        "size": "Size {width, height} giving the unrotated bounding box dimensions in points.",
+        "flags": "Bitmask controlling horizontal flip, vertical flip, aspect-ratio lock, and inline anchoring behavior.",
+        "angle": "Floating-point rotation angle in degrees applied relative to the drawable frame."
+      },
+      "viewer_relevance": "Build each drawable's local-to-parent affine transform from position, size, angle, and flip bits in GeometryArchive.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSD.GeometryArchive field layout",
+          "method": "Clean-room protobuf field inspection of TSD.GeometryArchive"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.tsd.drawableHierarchyAndGroups",
+      "kind": "content-model",
+      "subject": ["TSD.DrawableArchive", "ShapeArchive", "ImageArchive", "MovieArchive", "GroupArchive", "ConnectionLineArchive", "TST.TableInfoArchive", "TSCH.ChartDrawableArchive"],
+      "value": {
+        "base_fields": "TSD.DrawableArchive provides common properties inherited by all visual objects: geometry, parent (TSP.Reference), locked, aspect_ratio_locked, and accessibility_description.",
+        "subclasses": [
+          "TSD.ShapeArchive",
+          "TSD.ImageArchive",
+          "TSD.MovieArchive",
+          "TSD.GroupArchive",
+          "TSD.ConnectionLineArchive",
+          "TST.TableInfoArchive",
+          "TSCH.ChartDrawableArchive"
+        ],
+        "grouping": "GroupArchive acts as a container drawable whose child drawables point upward via parent TSP.Reference and position themselves in the group's local frame."
+      },
+      "viewer_relevance": "Parse common DrawableArchive fields uniformly across shapes, media, tables, charts, and groups, and compose parent GroupArchive transforms recursively.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSD.DrawableArchive inheritance and GroupArchive hierarchy",
+          "method": "Clean-room analysis of TSD drawable message nesting in IWA archives"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.tsd.pathSourceVariants",
+      "kind": "content-model",
+      "subject": ["TSD.ShapeArchive", "PathSourceArchive", "BezierPathSourceArchive", "ScalarPathSourceArchive", "PointPathSourceArchive", "CalloutPathSourceArchive", "EditableBezierPathSourceArchive"],
+      "value": {
+        "bezier": "BezierPathSourceArchive stores explicit contour commands with move, line, quadratic, cubic, and close segments.",
+        "scalar": "ScalarPathSourceArchive parameterizes standard geometric primitives (rounded rectangle, regular polygon, star, arrow) using a scalar control parameter.",
+        "point": "PointPathSourceArchive represents point-controlled presets such as right/left arrows and stars.",
+        "callout": "CalloutPathSourceArchive models speech and callout bubbles with configurable pointer tail geometry.",
+        "editable_bezier": "EditableBezierPathSourceArchive captures user-edited freeform and bezier vector paths."
+      },
+      "viewer_relevance": "Dispatch shape outline construction by PathSourceArchive subtype and synthesize parametric geometry when scalar or point presets are used instead of explicit bezier nodes.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSD.ShapeArchive PathSourceArchive variants",
+          "method": "Clean-room inspection of TSD.ShapeArchive path submessages"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.tsd.fillArchiveTypes",
+      "kind": "content-model",
+      "subject": ["TSD.FillArchive", "Color", "GradientArchive", "ImageFillArchive"],
+      "value": {
+        "solid_color": "Color records normalized 0..1 floating-point r, g, b, a channels along with a color model tag (rgb, cmyk, or white).",
+        "gradient": "GradientArchive defines linear or radial gradients using stops positioned in 0..1 and an orientation angle.",
+        "image_fill": "ImageFillArchive fills a shape with raster media via a scaling/placement technique (tile, scale-to-fill, scale-to-fit, stretch, or original-size) plus an optional tint color."
+      },
+      "viewer_relevance": "Normalize Color channel models to the target device space, interpolate 0..1 gradient stops along the declared angle, and apply ImageFillArchive placement modes without distorting aspect ratios when scale-to-fit or scale-to-fill is requested.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSD.FillArchive color, gradient, and image fill variants",
+          "method": "Clean-room inspection of TSD.FillArchive submessages"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.tsd.strokeArchiveAndPattern",
+      "kind": "content-model",
+      "subject": ["TSD.StrokeArchive", "StrokePatternArchive", "LineEndArchive"],
+      "value": {
+        "stroke_style": "TSD.StrokeArchive specifies stroke color, width in points, cap (butt, round, square), join (miter, round, bevel), and miter_limit.",
+        "pattern": "StrokePatternArchive selects solid, dashed, or none mode and supplies a float dash-length array plus dash phase offset.",
+        "line_ends": "LineEndArchive attaches path-defined arrowheads or markers via end_point, is_filled, and an identifier."
+      },
+      "viewer_relevance": "Configure vector strokers with cap, join, miter_limit, and dash pattern/phase from StrokeArchive, and orient LineEndArchive paths along endpoint tangents.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSD.StrokeArchive, StrokePatternArchive, and LineEndArchive fields",
+          "method": "Clean-room inspection of TSD stroke and line-end messages"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.tsd.shadowAndReflection",
+      "kind": "content-model",
+      "subject": ["TSD.ShadowArchive", "DropShadowArchive", "ContactShadowArchive", "CurvedShadowArchive", "ReflectionArchive"],
+      "value": {
+        "shadow_variants": [
+          "DropShadowArchive",
+          "ContactShadowArchive",
+          "CurvedShadowArchive"
+        ],
+        "shadow_parameters": "ShadowArchive carries angle, offset, radius (blur), opacity, color, and an enabled flag.",
+        "reflection": "ReflectionArchive renders a vertically mirrored fade beneath the drawable controlled by a transparency value."
+      },
+      "viewer_relevance": "Check the ShadowArchive enabled bit before rasterizing drop, contact, or curved shadow passes, and apply ReflectionArchive as a vertically flipped alpha-gradient pass.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSD.ShadowArchive variants and ReflectionArchive",
+          "method": "Clean-room inspection of TSD effect archives"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.tsd.imageArchiveAndMasking",
+      "kind": "content-model",
+      "subject": ["TSD.ImageArchive", "TSP.DataReference", "MaskArchive", "ImageAdjustmentsArchive"],
+      "value": {
+        "media_references": "TSD.ImageArchive references binary assets under Data/ via TSP.DataReference fields: data, original_data, and thumbnail_data.",
+        "dimensions": "Stores natural_size and original_size in points to separate intrinsic pixel aspect from placed or cropped dimensions.",
+        "masking": "Optional MaskArchive embeds a vector crop path in the image's local coordinate frame.",
+        "adjustments": "Optional ImageAdjustmentsArchive holds exposure, saturation, contrast, and tint parameters."
+      },
+      "viewer_relevance": "Resolve ImageArchive data references through PackageMetadata, clip rendered pixels to MaskArchive when present, and apply ImageAdjustmentsArchive color transforms.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSD.ImageArchive media, mask, and adjustments fields",
+          "method": "Clean-room inspection of TSD.ImageArchive and MaskArchive"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.tsd.tssStylesheetAndHierarchy",
+      "kind": "content-model",
+      "subject": ["TSS.StylesheetArchive", "StyleArchive", "Index/DocumentStylesheet.iwa"],
+      "value": {
+        "storage": "TSS.StylesheetArchive typically resides in Index/DocumentStylesheet.iwa and acts as the document-wide registry of named styles.",
+        "style_entry": "Each StyleArchive carries name, style_identifier, an optional parent TSP.Reference, an is_variation flag, and a sparse PropertyMap.",
+        "inheritance_chain": "Child and variation styles resolve unset attributes by walking parent TSP.Reference links upward toward the base theme preset."
+      },
+      "viewer_relevance": "Walk the StyleArchive parent chain up to the theme preset before concluding a visual or text property is absent.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSS.StylesheetArchive and StyleArchive parent chain",
+          "method": "Clean-room inspection of Index/DocumentStylesheet.iwa style graphs"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.tsd.propertyMapSparseOverrides",
+      "kind": "behavior",
+      "subject": ["TSS.PropertyMap", "sparse style overrides", "explicit reset marker"],
+      "value": {
+        "sparse_encoding": "TSS.PropertyMap records only properties explicitly overridden on a style or variation (numeric, float, boolean, color, enum, and object reference entries).",
+        "explicit_reset": "An explicit null or reset marker for a property key cancels inheritance from parent styles and restores the default value instead of falling through."
+      },
+      "viewer_relevance": "Distinguish an omitted PropertyMap key (inherit from parent) from an explicit null/reset marker (stop inheritance and use default).",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSS.PropertyMap sparse override and null-reset semantics",
+          "method": "Clean-room analysis of TSS.PropertyMap property resolution"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.tsd.exteriorTextWrap",
+      "kind": "behavior",
+      "subject": ["TSD.ExteriorTextWrapArchive", "floating text wrap", "alpha_threshold"],
+      "value": {
+        "fields": "Controls text wrapping around floating drawables in Pages and Keynote via is_html_wrap, type, direction, fit_type, margin, and alpha_threshold.",
+        "type_values": ["none", "around", "above-and-below", "inline"],
+        "direction_values": ["left", "right", "both", "largest"],
+        "fit_type_values": ["bounding-box", "alpha-contour"]
+      },
+      "viewer_relevance": "Use ExteriorTextWrapArchive type, direction, margin, and fit_type (including alpha_threshold for alpha-contour wraps) to compute text exclusion zones around floating objects.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSD.ExteriorTextWrapArchive wrap options",
+          "method": "Clean-room inspection of TSD.ExteriorTextWrapArchive fields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.tsd.connectionLinesAndAnchors",
+      "kind": "behavior",
+      "subject": ["TSD.ConnectionLineArchive", "connected_from", "connected_to"],
+      "value": {
+        "inheritance": "TSD.ConnectionLineArchive extends TSD.ShapeArchive so connectors share stroke, line-end, and style mechanics.",
+        "anchor_references": "Stores connected_from and connected_to TSP.Reference pointers to sibling drawables so connector endpoints track attached shapes when moved."
+      },
+      "viewer_relevance": "Resolve connected_from and connected_to references to compute or validate dynamic connector endpoints against target drawable geometries.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSD.ConnectionLineArchive endpoint references",
+          "method": "Clean-room inspection of TSD.ConnectionLineArchive"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.tsd.commentAndAnnotationStorage",
+      "kind": "packaging",
+      "subject": ["Index/AnnotationAuthorStorage.iwa", "TSK.AnnotationAuthorArchive"],
+      "value": {
+        "archive_location": "Shared author metadata for comments and annotations is stored in Index/AnnotationAuthorStorage.iwa.",
+        "author_record": "TSK.AnnotationAuthorArchive stores each author's display name and accent color, referenced by text, table-cell, and slide comment archives."
+      },
+      "viewer_relevance": "Load Index/AnnotationAuthorStorage.iwa to resolve author names and highlight colors before displaying comments in Pages, Numbers, or Keynote.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "Index/AnnotationAuthorStorage.iwa and TSK.AnnotationAuthorArchive",
+          "method": "Clean-room inspection of shared iWork annotation author storage"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.tsd.themeAndPresetRegistry",
+      "kind": "content-model",
+      "subject": ["TSS.ThemeArchive", "ShapeStyle", "MediaStyle", "TableStyle", "ChartStyle", "ParagraphStyle", "CharacterStyle", "ListStyle"],
+      "value": {
+        "role": "TSS.ThemeArchive serves as the top-level preset container shared across document stylesheets and slide or page masters.",
+        "preset_families": [
+          "ShapeStyle",
+          "MediaStyle",
+          "TableStyle",
+          "ChartStyle",
+          "ParagraphStyle",
+          "CharacterStyle",
+          "ListStyle"
+        ]
+      },
+      "viewer_relevance": "Load TSS.ThemeArchive presets as the root fallback layer when resolving StyleArchive chains and rendering master-based layouts.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSS.ThemeArchive style preset families",
+          "method": "Clean-room inspection of TSS.ThemeArchive preset collections"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.tsd.viewerChecklist",
+      "kind": "behavior",
+      "subject": ["TSD viewer checklist", "TSS style resolution", "drawable rendering"],
+      "value": [
+        "Operate in 72-DPI top-left Y-down point coordinates for all TSD geometry, strokes, and margins.",
+        "Resolve TSS.StyleArchive parent chains up to TSS.ThemeArchive presets before painting, stopping inheritance on explicit null/reset PropertyMap markers.",
+        "Compose GroupArchive parent transforms recursively with child GeometryArchive position, size, angle, and flip flags.",
+        "Dispatch ShapeArchive outlines across Bezier, Scalar, Point, Callout, and EditableBezier PathSourceArchive variants.",
+        "Clip ImageArchive output to MaskArchive in local coordinates when a mask is present and apply ImageAdjustmentsArchive.",
+        "Honor DrawableArchive.accessibility_description when exposing alternative text to screen readers or HTML/PDF exports."
+      ],
+      "viewer_relevance": "Clean-room rendering and style resolution sequence shared across Pages, Numbers, and Keynote viewers.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSD and TSS clean-room viewer pipeline",
+          "method": "Synthesis of TSD/TSS coordinate, inheritance, masking, and accessibility rules"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

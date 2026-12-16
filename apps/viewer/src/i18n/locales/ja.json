@@ -42,9 +42,11 @@
     "groups": {
       "docx": "Word 文書",
       "odt": "OpenDocument テキスト",
+      "pages": "Apple Pages 文書",
       "pdf": "PDF 文書",
       "pptx": "PowerPoint プレゼン",
-      "odp": "OpenDocument スライド"
+      "odp": "OpenDocument スライド",
+      "key": "Apple Keynote プレゼンテーション"
     },
     "samples": {
       "ucl": {
@@ -106,6 +108,30 @@
       "lotile": {
         "title": "タイル状のグラフィック背景",
         "desc": "OpenDocument スライド · タイル状ビットマップ塗り、ベクトルレイアウト"
+      },
+      "pageshamsci": {
+        "title": "HamSCI MSQP スコアリング手法",
+        "desc": "8ページの科学報告書 · 見出し、埋め込み図、リンク"
+      },
+      "pageselixir": {
+        "title": "ELIXIR 研究データツールガイド",
+        "desc": "6ページの学術ハンドブック · 35セクション、85件のハイパーリンク"
+      },
+      "pagesdatajourney": {
+        "title": "研究データの流れ ワークシート",
+        "desc": "構造化されたワークシート · Apple Pages のネイティブ表、リスト"
+      },
+      "keypackaging": {
+        "title": "Python パッケージング講義",
+        "desc": "9スライドの技術プレゼンテーション · Keynote のネイティブレイアウト、コード"
+      },
+      "keypybind11": {
+        "title": "pybind11 による C++/Python バインディング",
+        "desc": "22スライドの科学発表 · 構文例、複数スライド構成"
+      },
+      "keydocker": {
+        "title": "Docker Compose 講義",
+        "desc": "6スライドのソフトウェア工学プレゼンテーション · 図、サービス表"
       }
     }
   },

@@ -1,9 +1,9 @@
 /**
  * Minimalist format-specific document icons (Apache-2.0 original geometry).
  * Distinct silhouettes & monograms for MS Office (DOCX `W`, PPTX `P`),
- * OpenDocument (ODT, ODP), PDF, and OpenXPS/XPS (`oxps`) — no filled Google-Docs lookalike squares.
+ * OpenDocument (ODT, ODP), PDF, OpenXPS/XPS (`oxps`), and Apple iWork (Pages, Keynote) — no filled Google-Docs lookalike squares.
  */
-export type DocumentFormatIconKind = 'docx' | 'odt' | 'pptx' | 'odp' | 'pdf' | 'oxps';
+export type DocumentFormatIconKind = 'docx' | 'odt' | 'pptx' | 'odp' | 'pdf' | 'oxps' | 'pages' | 'key';
 
 export function normalizeFormatIconKind(raw: string): DocumentFormatIconKind {
   const lower = raw.trim().toLowerCase();
@@ -12,6 +12,8 @@ export function normalizeFormatIconKind(raw: string): DocumentFormatIconKind {
   if (lower === 'odp') return 'odp';
   if (lower === 'pdf') return 'pdf';
   if (lower === 'oxps' || lower === 'xps') return 'oxps';
+  if (lower === 'pages') return 'pages';
+  if (lower === 'key' || lower === 'keynote') return 'key';
   return 'docx';
 }
 
@@ -153,6 +155,70 @@ export function FormatIcon({
           stroke="#b45309"
           strokeWidth="1.6"
           strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  if (kind === 'pages') {
+    return (
+      <svg
+        className={className}
+        width={size}
+        height={size}
+        viewBox="0 0 20 20"
+        fill="none"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path
+          d="M4.5 2.5h7.25L16 6.75v10.75a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z"
+          stroke="#d97706"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+        <path d="M11.5 2.5V7H16" stroke="#d97706" strokeWidth="1.3" strokeLinejoin="round" />
+        <path
+          d="M12.6 9.6 8.2 14.2l-.5 1.9 1.9-.5 4.4-4.6-1.4-1.4Z"
+          stroke="#d97706"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  if (kind === 'key') {
+    return (
+      <svg
+        className={className}
+        width={size}
+        height={size}
+        viewBox="0 0 20 20"
+        fill="none"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <rect
+          x="2.25"
+          y="3.5"
+          width="15.5"
+          height="11.5"
+          rx="1.75"
+          stroke="#0284c7"
+          strokeWidth="1.4"
+        />
+        <path
+          d="M7 17.25h6M10 15v2.25"
+          stroke="#0284c7"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+        />
+        <path
+          d="M7.75 12.25h4.5M8.5 12.25 8 8h4l-.5 4.25"
+          stroke="#0284c7"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
       </svg>
     );

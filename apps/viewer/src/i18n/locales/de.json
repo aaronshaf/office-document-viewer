@@ -42,9 +42,11 @@
     "groups": {
       "docx": "Word-Dokumente",
       "odt": "OpenDocument-Text",
+      "pages": "Apple-Pages-Dokumente",
       "pdf": "PDF-Dokumente",
       "pptx": "PowerPoint-Präsentationen",
-      "odp": "OpenDocument-Folien"
+      "odp": "OpenDocument-Folien",
+      "key": "Apple-Keynote-Präsentationen"
     },
     "samples": {
       "ucl": {
@@ -106,6 +108,30 @@
       "lotile": {
         "title": "Gekachelter Grafikhintergrund",
         "desc": "OpenDocument-Präsentation · gekachelte Bitmap-Füllung, Vektorlayout"
+      },
+      "pageshamsci": {
+        "title": "HamSCI-MSQP-Bewertungsmethodik",
+        "desc": "Wissenschaftlicher Bericht mit 8 Seiten · Überschriften, eingebettete Abbildung, Links"
+      },
+      "pageselixir": {
+        "title": "ELIXIR-Leitfaden für Forschungsdatenwerkzeuge",
+        "desc": "Akademisches Handbuch mit 6 Seiten · 35 Abschnitte, 85 Hyperlinks"
+      },
+      "pagesdatajourney": {
+        "title": "Arbeitsblatt zum Weg der Forschungsdaten",
+        "desc": "Strukturiertes Arbeitsblatt · native Apple-Pages-Tabelle, Listen"
+      },
+      "keypackaging": {
+        "title": "Vorlesung zu Python-Packaging",
+        "desc": "Technische Präsentation mit 9 Folien · native Keynote-Layouts, Code"
+      },
+      "keypybind11": {
+        "title": "C++/Python-Bindings mit pybind11",
+        "desc": "Wissenschaftlicher Vortrag mit 22 Folien · Syntaxbeispiele, Präsentation mit mehreren Folien"
+      },
+      "keydocker": {
+        "title": "Vorlesung zu Docker Compose",
+        "desc": "Software-Engineering-Präsentation mit 6 Folien · Diagramme, Dienst-Tabellen"
       }
     }
   },

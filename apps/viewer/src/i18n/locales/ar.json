@@ -42,9 +42,11 @@
     "groups": {
       "docx": "مستندات Word",
       "odt": "نص OpenDocument",
+      "pages": "مستندات Apple Pages",
       "pdf": "مستندات PDF",
       "pptx": "عروض PowerPoint",
-      "odp": "شرائح OpenDocument"
+      "odp": "شرائح OpenDocument",
+      "key": "عروض Apple Keynote"
     },
     "samples": {
       "ucl": {
@@ -106,6 +108,30 @@
       "lotile": {
         "title": "خلفية رسومية مبلطة",
         "desc": "شرائح OpenDocument · تعبئة نقطية مبلطة، تخطيط متجه"
+      },
+      "pageshamsci": {
+        "title": "منهجية تسجيل MSQP من HamSCI",
+        "desc": "تقرير علمي من 8 صفحات · عناوين، شكل مضمّن، روابط"
+      },
+      "pageselixir": {
+        "title": "دليل أدوات بيانات البحث من ELIXIR",
+        "desc": "دليل أكاديمي من 6 صفحات · 35 قسمًا، 85 رابطًا تشعبيًا"
+      },
+      "pagesdatajourney": {
+        "title": "ورقة عمل لمسار بيانات البحث",
+        "desc": "ورقة عمل منظمة · جدول Apple Pages أصلي، قوائم"
+      },
+      "keypackaging": {
+        "title": "محاضرة حول تغليف Python",
+        "desc": "عرض تقني من 9 شرائح · تخطيطات Keynote أصلية، شيفرة برمجية"
+      },
+      "keypybind11": {
+        "title": "ربط C++/Python باستخدام pybind11",
+        "desc": "محاضرة علمية من 22 شريحة · أمثلة على الصياغة، عرض متعدد الشرائح"
+      },
+      "keydocker": {
+        "title": "محاضرة Docker Compose",
+        "desc": "عرض في هندسة البرمجيات من 6 شرائح · مخططات، جداول الخدمات"
       }
     }
   },

@@ -12,6 +12,8 @@ const FORMAT_LABEL: Record<OfficeDocumentIR['format'], string> = {
   odp: 'ODP',
   pdf: 'PDF',
   oxps: 'OpenXPS',
+  pages: 'Pages',
+  key: 'Keynote',
 };
 
 const UNTITLED = 'Untitled document';

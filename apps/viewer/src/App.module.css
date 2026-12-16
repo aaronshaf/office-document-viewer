@@ -825,6 +825,30 @@
   color: var(--color-badge-slide-fg);
 }
 
+.formatPillPages {
+  border-color: #f5d0a9;
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+:root[data-theme='dark'] .formatPillPages {
+  border-color: #7c3f12;
+  background: #3b210d;
+  color: #fdba74;
+}
+
+.formatPillKey {
+  border-color: #bae6fd;
+  background: #f0f9ff;
+  color: #075985;
+}
+
+:root[data-theme='dark'] .formatPillKey {
+  border-color: #164e63;
+  background: #0c2a3a;
+  color: #7dd3fc;
+}
+
 .alert {
   margin: 0 0 20px;
   padding: 12px 16px;

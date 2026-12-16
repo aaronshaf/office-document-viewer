@@ -1,0 +1,315 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "iwork-pages-tswp-document",
+  "facts": [
+    {
+      "id": "iwork.pages.documentArchiveRoot",
+      "kind": "content-model",
+      "subject": ["TP.DocumentArchive", "Index/Document.iwa", "archive ID 1", "TSP.Reference", "TP.FloatingDrawablesArchive", "TP.SectionArchive"],
+      "value": {
+        "anchor": "The root Pages document record is TP.DocumentArchive, held at archive ID 1 inside Index/Document.iwa.",
+        "body_storage": "TSP.Reference pointing at the main TSWP.StorageArchive that holds the flowing body text of the document.",
+        "floating_drawables": "TP.FloatingDrawablesArchive reference listing drawables anchored to pages rather than to text.",
+        "stylesheet": "Reference to the document stylesheet that supplies paragraph, character, list, and table styles.",
+        "page_size": "Page width and height in 72-DPI points.",
+        "margins": "Object with top, bottom, left, right, header, and footer distances in points.",
+        "uses_single_header_footer": "Boolean; when true, one header and one footer slot set is shared by every page.",
+        "body_document": "Boolean flag selecting word-processing mode (true) or page-layout mode (false)."
+      },
+      "viewer_relevance": "Locate archive ID 1 in Index/Document.iwa first; every other Pages structure is reached from its references.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "iWork Pages document root inspection",
+          "method": "Clean-room structural inspection of the root record in Index/Document.iwa across Pages sample documents"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.pages.wordProcessingVsPageLayout",
+      "kind": "behavior",
+      "subject": ["word-processing mode", "page-layout mode", "TP.DocumentArchive.body_document", "body_storage", "floating drawables"],
+      "value": {
+        "word_processing": "Text flows continuously through body_storage; pages are created automatically as text overflows, and drawables are anchored to positions inside the text flow.",
+        "page_layout": "body_storage is empty or unused; each page is an explicit canvas holding floating TSD drawables and textboxes positioned in page coordinates.",
+        "selector": "The body_document flag on TP.DocumentArchive identifies which mode the document uses."
+      },
+      "viewer_relevance": "Choose the layout pipeline from body_document before paginating: flow text in word-processing mode, or place each page's drawables directly in page-layout mode.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "Pages word-processing and page-layout document comparison",
+          "method": "Clean-room comparison of body storage occupancy and drawable placement across Pages documents in both modes"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.pages.tswpStorageStringAndOffsets",
+      "kind": "content-model",
+      "subject": ["TSWP.StorageArchive", "text", "char_index", "object-attribute tables", "type ID 2001"],
+      "value": {
+        "type_id": "Observed type ID 2001 for TSWP.StorageArchive in the empirical sweep.",
+        "text": "A single flat string field holding all characters of one text flow.",
+        "attribute_tables": "Paragraph styles, character styles, lists, breaks, footnotes, and inline objects live in parallel sparse tables, each keyed by char_index.",
+        "char_index": "Offsets are counted in UTF-16 code units from the start of the text field, not in bytes or code points."
+      },
+      "viewer_relevance": "Hold the text as one string and resolve every attribute by looking up char_index in the parallel tables rather than storing attributes on runs.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSWP.StorageArchive text and table layout",
+          "method": "Clean-room field inspection of TSWP.StorageArchive records in Pages body and footnote flows"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.pages.tswpControlCharacters",
+      "kind": "value-space",
+      "subject": ["TSWP.StorageArchive.text", "U+000A", "U+2028", "U+000C", "U+000B", "U+0004", "U+0009", "U+FFFC"],
+      "value": {
+        "U+000A": "Paragraph break.",
+        "U+2028": "Soft line break inside a paragraph.",
+        "U+000C": "Page break.",
+        "U+000B": "Column break.",
+        "U+0004": "Section break.",
+        "U+0009": "Tab.",
+        "U+FFFC": "Object replacement anchor for an inline attachment, footnote reference, or smart field."
+      },
+      "viewer_relevance": "Split paragraphs, lines, pages, columns, and sections from the text string using these code points, and treat each U+FFFC as a pointer into the attachment table.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSWP.StorageArchive control code point census",
+          "method": "Clean-room census of code points occurring in TSWP text fields across Pages documents"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.pages.paragraphStyleTable",
+      "kind": "content-model",
+      "subject": ["table_para_style", "TSWP.ParagraphStyleArchive", "type ID 2022", "char_index"],
+      "value": {
+        "type_id": "Observed type ID 2022 for TSWP.ParagraphStyleArchive in the empirical sweep.",
+        "keys": "Monotonic char_index values, each marking the start of a paragraph.",
+        "controls": ["alignment", "line spacing", "space before", "space after", "first-line indent", "left indent", "right indent", "keep with next", "widow and orphan control", "borders", "fills"]
+      },
+      "viewer_relevance": "Build a paragraph boundary list from table_para_style keys and apply each entry's properties to the paragraph starting at that offset.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSWP.ParagraphStyleArchive table keys and properties",
+          "method": "Clean-room inspection of paragraph style entries against paragraph boundaries in the text field"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.pages.characterStyleTable",
+      "kind": "content-model",
+      "subject": ["table_char_style", "TSWP.CharacterStyleArchive", "type ID 2025", "char_index"],
+      "value": {
+        "type_id": "Observed type ID 2025 for TSWP.CharacterStyleArchive in the empirical sweep.",
+        "keys": "Sparse char_index values marking the start of each run whose character style changes.",
+        "reset": "A null entry resets the run to the paragraph base style.",
+        "controls": ["font family", "font size", "bold", "italic", "underline", "strikethrough", "foreground color", "background color", "baseline shift", "tracking", "capitalization"]
+      },
+      "viewer_relevance": "Treat each entry as applying from its char_index until the next entry; a null entry restores the paragraph base style for that span.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSWP.CharacterStyleArchive run-start entries",
+          "method": "Clean-room inspection of sparse character run boundaries against styled text in Pages documents"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.pages.listStyleAndLevels",
+      "kind": "content-model",
+      "subject": ["table_list_style", "table_para_level", "table_para_start", "indentation level"],
+      "value": {
+        "table_list_style": "Defines per-tier numbering with format (decimal, alpha, roman, or bullet), prefix, suffix, and an optional custom start index.",
+        "table_para_level": "Maps paragraph offsets to an indentation level from 0 through 8.",
+        "table_para_start": "Marks where list numbering restarts or continues for a paragraph run.",
+        "tiers": "Each level selects one tier of table_list_style for its marker."
+      },
+      "viewer_relevance": "For each list paragraph, take its level from table_para_level, select the matching tier, and compute the marker from the running counter and start index.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "Pages list style and level tables",
+          "method": "Clean-room inspection of list tables against rendered bullet and numbered paragraphs in Pages samples"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.pages.sectionsAndPageMasters",
+      "kind": "content-model",
+      "subject": ["table_section", "TP.SectionArchive", "U+0004", "page_master_first_page", "page_master_odd_page", "page_master_even_page"],
+      "value": {
+        "keys": "table_section maps U+0004 section-break offsets to TP.SectionArchive records.",
+        "page_master_first_page": "Page master used for the first page of the section.",
+        "page_master_odd_page": "Page master used for odd-numbered pages in the section.",
+        "page_master_even_page": "Page master used for even-numbered pages in the section.",
+        "inherit_previous_header_footer": "Boolean; when true, the header and footer carry over from the previous section.",
+        "page_number_kind": "Numbering style for pages in the section.",
+        "page_number_start": "First page number for the section.",
+        "suppress_in_document": "Boolean; when true, the section does not appear in the document output."
+      },
+      "viewer_relevance": "Split the body at U+0004 offsets, then pick the page master for each page from the section's first, odd, and even assignments.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TP.SectionArchive field layout",
+          "method": "Clean-room inspection of section records across multi-section Pages documents"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.pages.headersFootersAndPageMaster",
+      "kind": "content-model",
+      "subject": ["TP.PageMasterArchive", "headers", "footers", "TSWP.StorageArchive", "master background drawables"],
+      "value": {
+        "headers": "Array of header entries, each holding three TSWP.StorageArchive slots in left, center, and right order.",
+        "footers": "Array of footer entries with the same three-slot layout as headers.",
+        "background_drawables": "Master background drawables shared by every page that uses this page master within its section."
+      },
+      "viewer_relevance": "For each page, render the header and footer from the page master's three-slot storages and draw its background drawables beneath the body.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TP.PageMasterArchive header and footer arrays",
+          "method": "Clean-room inspection of page master records and their header and footer storages"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.pages.columnsAndTextLayout",
+      "kind": "content-model",
+      "subject": ["table_layout_style", "TSWP.LayoutStyleArchive", "TSWP.ColumnsArchive", "equal_width", "vertical alignment"],
+      "value": {
+        "table_layout_style": "Maps offsets to TSWP.LayoutStyleArchive entries that control column setup and vertical alignment.",
+        "equal_width": "Column count plus a single gutter width, with every column the same size.",
+        "explicit_widths": "Per-column widths and the gap that follows each column.",
+        "vertical_alignment": "One of top, middle, or bottom."
+      },
+      "viewer_relevance": "Compute column rectangles from either the equal-width or explicit-width description, then flow text through them in order.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSWP.ColumnsArchive and LayoutStyleArchive fields",
+          "method": "Clean-room inspection of column and layout records in multi-column Pages text"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.pages.attachmentsAndFloatingAnchors",
+      "kind": "content-model",
+      "subject": ["table_attachment", "U+FFFC", "TSWP.DrawableAttachmentArchive", "TSWP.NumberAttachmentArchive", "TSWP.FootnoteReferenceAttachmentArchive", "TSWP.TOCAttachmentArchive"],
+      "value": {
+        "keys": "table_attachment binds each U+FFFC offset to one attachment record.",
+        "DrawableAttachmentArchive": "Inline or anchored floating TSD shape, image, or table.",
+        "NumberAttachmentArchive": "Page number or page count field.",
+        "FootnoteReferenceAttachmentArchive": "Reference into footnote_storage that identifies the footnote body.",
+        "TOCAttachmentArchive": "Table of contents field."
+      },
+      "viewer_relevance": "When layout reaches a U+FFFC, look up its attachment record and place the inline object, resolve the field value, or pull the footnote body from footnote_storage.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSWP attachment table bindings",
+          "method": "Clean-room inspection of attachment records bound to U+FFFC anchors in Pages text"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.pages.smartFieldsAndHyperlinks",
+      "kind": "content-model",
+      "subject": ["table_smartfield", "TSWP.HyperlinkFieldArchive", "TSWP.BookmarkFieldArchive", "TSWP.DateTimeSmartFieldArchive", "TSWP.MergeSmartFieldArchive", "TSWP.CitationSmartFieldArchive", "url_ref"],
+      "value": {
+        "keys": "table_smartfield marks char_index spans that a smart field covers.",
+        "HyperlinkFieldArchive": "Link span whose target is stored in url_ref.",
+        "BookmarkFieldArchive": "Named anchor position inside the text.",
+        "DateTimeSmartFieldArchive": "Date or time field that renders a current or stored value.",
+        "MergeSmartFieldArchive": "Mail-merge placeholder substituted during output.",
+        "CitationSmartFieldArchive": "Bibliographic citation marker."
+      },
+      "viewer_relevance": "Map each smart field span onto the text it covers, render its display value, and attach the link target from url_ref where present.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSWP smart field and hyperlink records",
+          "method": "Clean-room inspection of smart field spans and hyperlink targets in Pages documents"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.pages.changeTrackingAndComments",
+      "kind": "content-model",
+      "subject": ["table_change", "table_highlight", "TSWP.ChangeArchive", "TSWP.ChangeSessionArchive", "TSWP.HighlightArchive"],
+      "value": {
+        "table_change": "Ranges tagged with TSWP.ChangeArchive; each change references a TSWP.ChangeSessionArchive that supplies author, date, and whether the change is an insertion or a deletion.",
+        "table_highlight": "Ranges tagged with TSWP.HighlightArchive that link a comment thread to the text it annotates."
+      },
+      "viewer_relevance": "Overlay insertion and deletion marks from table_change using the session author and date, and attach comment threads from table_highlight to their text ranges.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSWP change session and highlight tables",
+          "method": "Clean-room inspection of tracked-change and comment ranges in Pages documents with revisions"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.pages.dropCapsAndRuby",
+      "kind": "content-model",
+      "subject": ["table_drop_cap_style", "TSWP.DropCapStyleArchive", "table_rubyfield", "TSWP.RubyFieldArchive"],
+      "value": {
+        "table_drop_cap_style": "TSWP.DropCapStyleArchive entries giving the number of lines spanned, the character count, padding, and text wrap behavior.",
+        "table_rubyfield": "TSWP.RubyFieldArchive entries giving phonetic annotation text positioned over a base run."
+      },
+      "viewer_relevance": "Enlarge the leading characters of a drop-cap paragraph to span the configured lines and wrap text around them; place ruby text above its base run.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "TSWP drop cap and ruby field records",
+          "method": "Clean-room inspection of drop cap and ruby annotation records in editorial and CJK Pages samples"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.pages.viewerChecklist",
+      "kind": "behavior",
+      "subject": ["Pages viewer checklist", "TSWP attribute tables", "U+FFFC", "TP.PageMasterArchive"],
+      "value": [
+        "Distinguish word-processing mode from page-layout mode using the body_document flag before any pagination.",
+        "Index every TSWP attribute table by UTF-16 code-unit char_index, never by UTF-8 byte offset.",
+        "Treat each U+FFFC as an attachment or field anchor and resolve it through table_attachment or table_smartfield.",
+        "Resolve paragraph style and character style cascades: apply the paragraph base first, then overlay character runs from table_char_style.",
+        "Render TP.PageMasterArchive header and footer slots as three columns (left, center, right) per entry.",
+        "Split sections at U+0004 offsets and choose first, odd, or even page masters per page."
+      ],
+      "viewer_relevance": "Clean-room rendering sequence for Apple Pages .pages documents covering text storage, styling, layout, and fields.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "Pages clean-room viewer pipeline",
+          "method": "Synthesis of the TP and TSWP structural facts in this set"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T20:15:42.931Z",
+  "generatedAt": "2026-12-16T21:58:53.504Z",
   "dpi": 110,
   "maxPagesMeasuredPerDoc": 2,
   "referenceTools": {
@@ -17,17 +17,17 @@
     "minSsim": 0.2311
   },
   "facts": {
-    "upstreamCommit": "5829f56600093bc4f2823b48f037b1cd21529c16",
-    "suitesTotal": 50,
-    "vectorsPassed": 579,
-    "vectorsTotal": 579,
-    "factSetsTotal": 154,
-    "factsMapped": 2202,
-    "factsTotal": 2202,
+    "upstreamCommit": "a83dbde2225b6625604cf51cbc730fe5286bbfd2",
+    "suitesTotal": 51,
+    "vectorsPassed": 589,
+    "vectorsTotal": 589,
+    "factSetsTotal": 159,
+    "factsMapped": 2276,
+    "factsTotal": 2276,
     "unmappedFacts": 0,
     "byStatus": {
-      "implemented": 1514,
-      "partial": 651,
+      "implemented": 1574,
+      "partial": 665,
       "unimplemented": 37
     },
     "suites": [
@@ -83,6 +83,11 @@
       },
       {
         "name": "form-controls",
+        "passed": 10,
+        "total": 10
+      },
+      {
+        "name": "iwork-iwa",
         "passed": 10,
         "total": 10
       },

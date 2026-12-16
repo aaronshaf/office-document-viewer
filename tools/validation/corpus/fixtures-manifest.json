@@ -1058,5 +1058,49 @@
       "sha256": "c538f4995b0db6c4b5edb4af706b061b41959b6ca43b5cf602a0de687a90db78",
       "bytes": 10130
     }
+  ],
+  "directFiles": [
+    {
+      "path": "apps/viewer/public/test-documents/pages-hamsci-methodology.pages",
+      "url": "https://zenodo.org/api/records/20369522/files/2025-12%20MSQP%20Scoring%20Methodology.pages/content",
+      "sha256": "c1393e3870de8f99f48e3514735fe5665d6c17846226d3b1413b94e30d562260",
+      "bytes": 457411,
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "apps/viewer/public/test-documents/pages-rdm-elixir-tools.pages",
+      "url": "https://zenodo.org/api/records/16911852/files/2025-08-14_JSMC_RDMtools-ELIXIR_Links.pages/content",
+      "sha256": "c3b2b3c9df95be83eae19ef96f99cc2a299af40e18b7cfbbe9143f1414d4ef6c",
+      "bytes": 254604,
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "apps/viewer/public/test-documents/pages-rdm-data-journey.pages",
+      "url": "https://zenodo.org/api/records/24314684/files/2026-11-15_DataJourney_Worksheet.pages/content",
+      "sha256": "0e68369c012c33547da0e5a958a1cff6b0d778c0a2d878b11312f7386cc1af07",
+      "bytes": 213714,
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "apps/viewer/public/test-documents/key-python-packaging.key",
+      "url": "https://zenodo.org/api/records/48385/files/PythonPackaging.key/content",
+      "sha256": "b541d1a7dbf31231d55efe660e0e9e56012c920ba54338a1dd10505eaa48f60a",
+      "bytes": 580495,
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "apps/viewer/public/test-documents/key-pybind11-basics.key",
+      "url": "https://zenodo.org/api/records/239703/files/pybind11%20basics.key/content",
+      "sha256": "7fcd31ee5006b89dffb68b3a72076710cc38106e6da9beb6ea92db36c2a5fc7a",
+      "bytes": 806209,
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "apps/viewer/public/test-documents/key-docker-compose-lecture.key",
+      "url": "https://zenodo.org/api/records/5139353/files/13_docker-compose.key/content",
+      "sha256": "00a6b22f8a25581a53ef06141b88ec0908661796892df375ee4a24b4997685cf",
+      "bytes": 473058,
+      "license": "CC-BY-4.0"
+    }
   ]
 }

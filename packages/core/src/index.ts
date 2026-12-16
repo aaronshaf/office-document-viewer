@@ -9,6 +9,7 @@ import { isCfbfEncryptedContainer } from './formats/ooxml/security.js';
 import { parsePptxArchive } from './formats/pptx/index.js';
 import { parsePdf } from './formats/pdf/index.js';
 import { parseOxpsArchive } from './formats/oxps/index.js';
+import { inspectIworkArchive, parseKeynoteArchive, parsePagesArchive } from './formats/iwork/index.js';
 import type { OfficeDocumentIR } from './ir/types.js';
 import { upgradeLegacyMediaAssets, type WasmMediaModuleLike } from './formats/media/wasmMedia.js';
 
@@ -598,6 +599,28 @@ export {
   type ParseOxpsOptions,
 } from './formats/oxps/index.js';
 
+// Apple iWork (.pages, .key — modern IWA & legacy '05–'09 XML/APXL)
+export {
+  DEFAULT_SNAPPY_MAX_OUTPUT_BYTES,
+  decodeIwaStream,
+  decodeSnappyBlock,
+  detectIworkApp,
+  inspectIworkArchive,
+  IWORK_MESSAGE_TYPES,
+  loadIworkGraph,
+  parseKeynote,
+  parseKeynoteArchive,
+  parsePages,
+  parsePagesArchive,
+  type IwaArchiveObject,
+  type IwaMessage,
+  type IworkApp,
+  type IworkArchiveInspection,
+  type IworkEra,
+  type IworkGraph,
+  type IworkMediaAsset,
+} from './formats/iwork/index.js';
+
 // Wave 21 spec-fact parsers (Bibliography/CustomXML, PDF XMP/Geo, OPC/OFFCRYPTO, ODF 1.4, PML Modern)
 export {
   BIBLIOGRAPHY_NS,
@@ -684,12 +707,20 @@ function parseArchiveByKind(archive: Archive, kind: PackageKind, options: ParseO
       return parsePptxArchive(archive, options);
     case 'oxps':
       return parseOxpsArchive(archive, options);
+    case 'pages':
+      return parsePagesArchive(archive, options);
+    case 'key':
+      return parseKeynoteArchive(archive, options);
     case 'pdf':
       throw new DocumentParseError('UNSUPPORTED_FORMAT', 'PDF input is not a package archive');
     case 'xlsx':
       throw new DocumentParseError('UNSUPPORTED_FORMAT', `The ${kind} format is not supported yet`);
-    default:
+    default: {
+      if (inspectIworkArchive(archive).encrypted) {
+        throw new DocumentParseError('ENCRYPTED_DOCUMENT', 'Document is password-protected or encrypted (iWork)');
+      }
       throw new DocumentParseError('UNSUPPORTED_FORMAT', 'Unrecognized document format');
+    }
   }
 }
 
@@ -740,7 +771,7 @@ export async function parseDocumentAsync(
 
 /**
  * Parses any supported Office document, auto-detecting the format from the package structure.
- * Supports `.docx`, `.odt`, `.odp`, `.pptx` and `.pdf`; other recognized formats throw `UNSUPPORTED_FORMAT`.
+ * Supports `.docx`, `.odt`, `.odp`, `.pptx`, `.pdf`, `.oxps`, `.pages` and `.key`; other recognized formats throw `UNSUPPORTED_FORMAT`.
  */
 export function parseDocument(bytes: Uint8Array, options: ParseOptions = {}): OfficeDocumentIR {
   if (isPdfBytes(bytes)) return parsePdf(bytes, options);

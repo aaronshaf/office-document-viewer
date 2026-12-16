@@ -104,7 +104,7 @@ test.describe('Landing page', () => {
     }
   });
 
-  test('lists 15 real documents, three per format, grouped with badges and no search clutter', async ({ page }) => {
+  test('lists 21 real documents, three per format, grouped with badges and no search clutter', async ({ page }) => {
     await setDisplay(page, 'light');
     await page.goto('/');
     const region = page.getByRole('region', { name: 'Sample documents' });
@@ -112,21 +112,25 @@ test.describe('Landing page', () => {
     await expect(region.getByRole('heading', { level: 3 })).toHaveText([
       'Word documents',
       'OpenDocument text',
+      'Apple Pages documents',
       'PDF documents',
       'PowerPoint decks',
       'OpenDocument slides',
+      'Apple Keynote decks',
     ]);
     const lists = region.getByRole('list');
-    await expect(lists).toHaveCount(5);
-    await expect(region.getByRole('listitem')).toHaveCount(15);
-    await expect(region.getByRole('button')).toHaveCount(15);
+    await expect(lists).toHaveCount(7);
+    await expect(region.getByRole('listitem')).toHaveCount(21);
+    await expect(region.getByRole('button')).toHaveCount(21);
 
     const expected: Record<string, string[]> = {
       DOCX: ['ucl-thesis-template.docx', 'bme-engineering-thesis.docx', 'utokyo-master-thesis-ja.docx'],
       ODT: ['libreoffice-thesis.odt', 'hart-natural-law-thesis.odt', 'lo-odt-contextual-sections.odt'],
+      PAGES: ['pages-hamsci-methodology.pages', 'pages-rdm-elixir-tools.pages', 'pages-rdm-data-journey.pages'],
       PDF: ['rfc9457-problem-details.pdf', 'pdfjs-tracemonkey.pdf', 'irs-form-1040.pdf'],
       PPTX: ['poi-themes.pptx', 'pandoc-lecture-speaker-notes.pptx', 'poi-chart-picture-bg.pptx'],
       ODP: ['lo-shapes-test.odp', 'lo-slides-cellspan.odp', 'lo-odp-tile-background.odp'],
+      KEY: ['key-python-packaging.key', 'key-pybind11-basics.key', 'key-docker-compose-lecture.key'],
     };
     const formats = Object.keys(expected);
     for (const [groupIndex, format] of formats.entries()) {

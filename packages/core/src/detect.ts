@@ -1,9 +1,10 @@
 import { firstRelOfType, parseContentTypes, readRelationships } from './archive/opc.js';
 import { getPartText, hasPart, type Archive } from './archive/zip.js';
 import { DocumentParseError } from './errors.js';
+import { detectIworkApp } from './formats/iwork/container.js';
 import { isMacroEnabledContentType } from './formats/ooxml/security.js';
 
-export type PackageKind = 'docx' | 'pptx' | 'xlsx' | 'odf' | 'odp' | 'pdf' | 'oxps' | 'unknown';
+export type PackageKind = 'docx' | 'pptx' | 'xlsx' | 'odf' | 'odp' | 'pdf' | 'oxps' | 'pages' | 'key' | 'unknown';
 
 /** Identifies the package family from `[Content_Types].xml` / root relationships, falling back to well-known part names. */
 export function detectPackageKind(archive: Archive): PackageKind {
@@ -32,6 +33,8 @@ export function detectPackageKind(archive: Archive): PackageKind {
     if (hasPart(archive, 'xl/workbook.xml')) return 'xlsx';
     if (hasPart(archive, 'FixedDocumentSequence.fdseq') || hasPart(archive, 'FixedDocSeq.fdseq')) return 'oxps';
   }
+  const iworkApp = detectIworkApp(archive);
+  if (iworkApp === 'pages' || iworkApp === 'key') return iworkApp;
   return 'unknown';
 }
 

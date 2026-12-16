@@ -42,9 +42,11 @@
     "groups": {
       "docx": "Word documents",
       "odt": "OpenDocument text",
+      "pages": "Apple Pages documents",
       "pdf": "PDF documents",
       "pptx": "PowerPoint decks",
-      "odp": "OpenDocument slides"
+      "odp": "OpenDocument slides",
+      "key": "Apple Keynote decks"
     },
     "samples": {
       "ucl": {
@@ -106,6 +108,30 @@
       "lotile": {
         "title": "Tiled Graphic Background",
         "desc": "OpenDocument slide deck · tiled bitmap fill, vector layout"
+      },
+      "pageshamsci": {
+        "title": "HamSCI MSQP Scoring Methodology",
+        "desc": "8-page scientific report · headings, embedded figure, links"
+      },
+      "pageselixir": {
+        "title": "ELIXIR Research Data Tools Guide",
+        "desc": "6-page academic handbook · 35 sections, 85 hyperlinks"
+      },
+      "pagesdatajourney": {
+        "title": "Research Data Journey Worksheet",
+        "desc": "Structured worksheet · native Apple Pages table, lists"
+      },
+      "keypackaging": {
+        "title": "Python Packaging Lecture",
+        "desc": "9-slide technical deck · native Keynote layouts, code"
+      },
+      "keypybind11": {
+        "title": "pybind11 C++/Python Bindings",
+        "desc": "22-slide scientific talk · syntax examples, multi-slide deck"
+      },
+      "keydocker": {
+        "title": "Docker Compose Lecture",
+        "desc": "6-slide software engineering deck · diagrams, service tables"
       }
     }
   },

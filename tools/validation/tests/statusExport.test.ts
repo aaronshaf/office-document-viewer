@@ -134,7 +134,7 @@ describe('exportStatusReport enrichment helpers', () => {
   it('mapFactsSuitesForStatus lists every Lean suite with passed and total vector counts', () => {
     const run = runFactsConformance();
     const suites = mapFactsSuitesForStatus(run.suites);
-    expect(suites).toHaveLength(50);
+    expect(suites).toHaveLength(51);
     expect(suites.every((s) => typeof s.name === 'string' && s.name.length > 0)).toBe(true);
     expect(suites.reduce((n, s) => n + s.total, 0)).toBe(run.totalCases);
     expect(suites.reduce((n, s) => n + s.passed, 0)).toBe(run.passed);

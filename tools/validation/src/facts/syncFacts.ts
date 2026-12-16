@@ -64,7 +64,8 @@ function isExcludedFactSet(file: string): boolean {
     file.startsWith('sml-') ||
     file.startsWith('odf-spreadsheet-') ||
     file === 'odf-datapilot.json' ||
-    file.startsWith('odf-openformula')
+    file.startsWith('odf-openformula') ||
+    file === 'iwork-numbers-tst-tables.json'
   );
 }
 

@@ -33,7 +33,7 @@ describe('office-format-facts: vendored snapshot integrity', () => {
     const onDisk = discoverSuiteFiles();
     expect(onDisk).toEqual([...SUITE_FILES].sort());
     const suites = loadConformanceSuites();
-    expect(suites.length).toBe(50);
+    expect(suites.length).toBe(51);
   });
 });
 
@@ -51,12 +51,12 @@ describe('office-format-facts: Lean conformance suites via ODV ViewerOracle', ()
     });
   }
 
-  it('passes all 579 Lean conformance vectors through real code with 0 UNIMPLEMENTED gaps', () => {
+  it('passes all 589 Lean conformance vectors through real code with 0 UNIMPLEMENTED gaps', () => {
     const report = runFactsConformance(odvViewerOracle);
-    expect(report.totalCases).toBe(579);
-    expect(report.suites.length).toBe(50);
+    expect(report.totalCases).toBe(589);
+    expect(report.suites.length).toBe(51);
     expect(report.failed).toBe(0);
-    expect(report.passed).toBe(579);
+    expect(report.passed).toBe(589);
     expect(report.unimplemented).toBe(0);
     expect(report.unimplementedIds).toEqual([]);
   });
@@ -67,7 +67,7 @@ describe('office-format-facts: Lean conformance suites via ODV ViewerOracle', ()
     expect(odvViewerOracle.evaluate('animations-timing', { nodeType: 'withEffect' })).toEqual({ clickTriggered: false });
   });
 
-  it('ratchet: no Lean vector may throw UNIMPLEMENTED (a stubbed probe regresses the 579/579 count)', () => {
+  it('ratchet: no Lean vector may throw UNIMPLEMENTED (a stubbed probe regresses the 589/589 count)', () => {
     for (const suite of suites) {
       for (const testCase of suite.cases) {
         let message = '';

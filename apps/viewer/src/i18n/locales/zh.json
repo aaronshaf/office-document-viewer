@@ -42,9 +42,11 @@
     "groups": {
       "docx": "Word 文档",
       "odt": "OpenDocument 文本",
+      "pages": "Apple Pages 文档",
       "pdf": "PDF 文档",
       "pptx": "PowerPoint 演示文稿",
-      "odp": "OpenDocument 幻灯片"
+      "odp": "OpenDocument 幻灯片",
+      "key": "Apple Keynote 演示文稿"
     },
     "samples": {
       "ucl": {
@@ -106,6 +108,30 @@
       "lotile": {
         "title": "平铺图形背景",
         "desc": "OpenDocument 幻灯片 · 平铺位图填充、矢量版式"
+      },
+      "pageshamsci": {
+        "title": "HamSCI MSQP 评分方法",
+        "desc": "8页科学报告 · 标题、嵌入图表、链接"
+      },
+      "pageselixir": {
+        "title": "ELIXIR 科研数据工具指南",
+        "desc": "6页学术手册 · 35个章节、85个超链接"
+      },
+      "pagesdatajourney": {
+        "title": "科研数据流转工作表",
+        "desc": "结构化工作表 · 原生 Apple Pages 表格、列表"
+      },
+      "keypackaging": {
+        "title": "Python 打包讲座",
+        "desc": "9页技术演示文稿 · 原生 Keynote 版式、代码"
+      },
+      "keypybind11": {
+        "title": "pybind11 C++/Python 绑定",
+        "desc": "22页科学报告 · 语法示例、多页幻灯片"
+      },
+      "keydocker": {
+        "title": "Docker Compose 讲座",
+        "desc": "6页软件工程演示文稿 · 图表、服务表格"
       }
     }
   },

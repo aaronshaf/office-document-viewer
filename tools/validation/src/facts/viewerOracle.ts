@@ -128,6 +128,7 @@ import {
 import { computeContentBox, createHeuristicMeasureAdapter, paginateDocument } from '@office-document-viewer/paginator';
 import { renderChartToSvg, renderDocumentToHtml } from '@office-document-viewer/renderer';
 
+import { readVarint } from '../../../../packages/core/src/formats/iwork/protobuf.js';
 import { DiagnosticCollector } from '../../../../packages/core/src/diagnostics.js';
 import { glyphNameToUnicode } from '../../../../packages/core/src/formats/pdf/fonts.js';
 import { readStructTree } from '../../../../packages/core/src/formats/pdf/interactive.js';
@@ -172,6 +173,7 @@ export const SUITE_FILES = [
   'fields.json',
   'fonts-scripts.json',
   'form-controls.json',
+  'iwork-iwa.json',
   'links-notes.json',
   'markup-compat.json',
   'math-equations.json',
@@ -5969,6 +5971,65 @@ function evaluateOdfPdfDeep(input: Record<string, unknown>): unknown {
 // path consumes; the probes are wired to the timeline helpers in packages/core/src/formats/ooxml/animations.ts (Wave 19B).
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Upstream a83dbde (Wave 31 / office-format-facts #59): iWork IWA framing, protobuf varints, Snappy tags,
+// package-era classification, TST tile coordinates, and TSWP UTF-16 offset bounds (Lean `iwork-iwa` suite).
+// Probes mirror formal/lean/OfficeFormatFacts/IworkIwa.lean and are backed by packages/core iWork modules.
+// ---------------------------------------------------------------------------
+
+function evaluateIworkIwa(input: Record<string, unknown>): unknown {
+  const op = String(input.op);
+  switch (op) {
+    case 'decode_iwa_chunk_header': {
+      const b0 = Number(input.b0);
+      const b1 = Number(input.b1);
+      const b2 = Number(input.b2);
+      const b3 = Number(input.b3);
+      const byteOk = (n: number) => Number.isInteger(n) && n >= 0 && n < 256;
+      if (b0 === 0 && byteOk(b1) && byteOk(b2) && byteOk(b3)) {
+        return { length: b1 | (b2 << 8) | (b3 << 16) };
+      }
+      return { length: null };
+    }
+    case 'decode_varint_prefix': {
+      const bytes = (input.bytes as unknown[]).map((b) => Number(b));
+      try {
+        const { value, nextOffset } = readVarint(Uint8Array.from(bytes), 0);
+        return { value: Number(value), consumed: nextOffset };
+      } catch {
+        return { value: null, consumed: null };
+      }
+    }
+    case 'snappy_tag_kind': {
+      const tagByte = Number(input.tagByte);
+      const kinds = ['literal', 'copy1', 'copy2', 'copy4'] as const;
+      return { kind: kinds[tagByte & 3]! };
+    }
+    case 'classify_iwork_era': {
+      const hasEncryptedMarker = input.hasEncryptedMarker === true;
+      const hasIndexIwa = input.hasIndexIwa === true;
+      const hasNestedIndexZip = input.hasNestedIndexZip === true;
+      const hasIndexXml = input.hasIndexXml === true;
+      if (hasEncryptedMarker) return { era: 'encrypted' };
+      if (hasIndexIwa) return { era: 'iwa-flat' };
+      if (hasNestedIndexZip) return { era: 'iwa-nested-zip' };
+      if (hasIndexXml) return { era: 'legacy-09-xml' };
+      return { era: 'unknown' };
+    }
+    case 'tst_tile_coords': {
+      const rowIdx = Number(input.rowIdx);
+      return { tile: Math.floor(rowIdx / 256), rowInTile: rowIdx % 256 };
+    }
+    case 'is_valid_tswp_offset': {
+      const charIndex = Number(input.charIndex);
+      const utf16Len = Number(input.utf16Len);
+      return { valid: charIndex >= 0 && charIndex <= utf16Len };
+    }
+    default:
+      throw new Error(`Unhandled iwork-iwa op: ${op}`);
+  }
+}
+
 function evaluateAnimationsTiming(input: Record<string, unknown>): unknown {
   if ('nodeType' in input) {
     const nodeType = String(input.nodeType);
@@ -6064,6 +6125,8 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluateFontsScripts(input);
       case 'form-controls':
         return evaluateFormControls(input);
+      case 'iwork-iwa':
+        return evaluateIworkIwa(input);
       case 'columns-bidi-sdt':
         return evaluateColumnsBidiSdt(input);
       case 'presentation-slides':

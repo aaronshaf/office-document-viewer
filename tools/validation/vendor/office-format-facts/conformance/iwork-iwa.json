@@ -1,0 +1,16 @@
+{
+  "suite": "iwork-iwa",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"iwa-chunk-header-valid","input":{"op":"decode_iwa_chunk_header","b0":0,"b1":44,"b2":1,"b3":0},"expected":{"length":300}},
+    {"id":"iwa-chunk-header-nonzero-type-invalid","input":{"op":"decode_iwa_chunk_header","b0":1,"b1":0,"b2":0,"b3":0},"expected":{"length":null}},
+    {"id":"varint-prefix-1byte","input":{"op":"decode_varint_prefix","bytes":[42]},"expected":{"value":42,"consumed":1}},
+    {"id":"varint-prefix-2byte","input":{"op":"decode_varint_prefix","bytes":[172,2]},"expected":{"value":300,"consumed":2}},
+    {"id":"varint-prefix-truncated","input":{"op":"decode_varint_prefix","bytes":[128]},"expected":{"value":null,"consumed":null}},
+    {"id":"snappy-tag-copy2","input":{"op":"snappy_tag_kind","tagByte":10},"expected":{"kind":"copy2"}},
+    {"id":"classify-iwork-era-flat-beats-legacy","input":{"op":"classify_iwork_era","hasIndexXml":true,"hasIndexIwa":true,"hasNestedIndexZip":false,"hasEncryptedMarker":false},"expected":{"era":"iwa-flat"}},
+    {"id":"tst-tile-coords-row-300","input":{"op":"tst_tile_coords","rowIdx":300},"expected":{"tile":1,"rowInTile":44}},
+    {"id":"tswp-offset-in-bounds","input":{"op":"is_valid_tswp_offset","charIndex":5,"utf16Len":10},"expected":{"valid":true}},
+    {"id":"tswp-offset-out-of-bounds","input":{"op":"is_valid_tswp_offset","charIndex":11,"utf16Len":10},"expected":{"valid":false}}
+  ]
+}

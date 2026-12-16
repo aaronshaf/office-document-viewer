@@ -1,6 +1,6 @@
 # Sample & Demo Test Documents (External Corpus)
 
-Document binaries in this directory (`*.docx`, `*.odt`, `*.pdf`, `*.pptx`, `*.odp`, `*.oxps`) are **not committed to Git**.
+Document binaries in this directory (`*.docx`, `*.odt`, `*.pdf`, `*.pptx`, `*.odp`, `*.oxps`, `*.pages`, `*.key`) are **not committed to Git**.
 They are materialized on demand from the SHA-256-verified external corpus release (`corpus-v1`) via:
 
 ```bash

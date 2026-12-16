@@ -1,0 +1,306 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "iwork-legacy-09-xml",
+  "facts": [
+    {
+      "id": "iwork.legacy09.packageContainerVariants",
+      "kind": "packaging",
+      "subject": [".pages", ".numbers", ".key", "index.xml", "index.apxl", "directory bundle", "flat ZIP"],
+      "value": {
+        "bundle_shape": "iWork '05–'09 documents are often saved as macOS directory bundles whose entries include a root XML index plus sibling media files at predictable relative paths.",
+        "zip_shape": "The same generation is also distributable as a single ZIP archive whose member names mirror the bundle layout: root index XML or APXL plus asset siblings, not the post-2013 Index/*.iwa tree.",
+        "distinction_from_modern": "Unlike modern packages built around Index/, Data/, and Metadata/ with Snappy-framed .iwa members, legacy containers center on one human-readable root XML document and loose attachments."
+      },
+      "viewer_relevance": "Open the outer ZIP or bundle, list top-level names, and branch to the legacy XML pipeline when index.xml or index.apxl is present instead of Index/*.iwa.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork classifyIworkPackage legacy_xml kind",
+          "method": "tools/src/inspect-iwork.ts era classifier"
+        },
+        {
+          "spec": "corpus",
+          "ref": "iwork-public-samples-103"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.legacy09.rootEntryByApp",
+      "kind": "packaging",
+      "subject": ["index.xml", "index.apxl", ".pages", ".numbers", ".key"],
+      "value": {
+        "pages_numbers": "Pages (.pages) and Numbers (.numbers) packages use index.xml as the canonical root entry name at package top level.",
+        "keynote": "Keynote (.key) packages use index.apxl as the canonical root entry name; APXL is an XML vocabulary tuned to slide presentations.",
+        "detection": "Era routing should key off these filenames before attempting generic XML discovery inside nested folders."
+      },
+      "viewer_relevance": "Select the root reader (index.xml versus index.apxl) immediately after unwrapping the container based on extension and which root file exists.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork legacy root entry histogram",
+          "method": "tools/src/inspect-iwork.ts package listing"
+        },
+        {
+          "spec": "corpus",
+          "ref": "iwork-public-samples-103"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.legacy09.gzipPayloadDetection",
+      "kind": "behavior",
+      "subject": ["gzip magic", "UTF-8 XML prolog", "index.xml", "index.apxl"],
+      "value": {
+        "uncompressed_xml": "Root index bytes may begin with the UTF-8 XML declaration prolog (hex 3c 3f 78 6d 6c) and parse directly as XML.",
+        "gzip_wrapped": "The same logical index may instead begin with gzip magic bytes (hex 1f 8b) requiring inflate before XML parsing.",
+        "sniff_before_parse": "Readers must inspect the first two to five bytes of the root entry payload before choosing a decoder; file extension alone is insufficient."
+      },
+      "viewer_relevance": "Implement magic-byte sniffing on the root index member; route gzip payloads through inflate then feed the result to the XML parser.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "legacy index entry byte-prefix survey",
+          "method": "manual corpus byte sniff on legacy_xml samples"
+        },
+        {
+          "spec": "corpus",
+          "ref": "iwork-public-samples-103"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.legacy09.xmlNamespacePrefixes",
+      "kind": "namespace",
+      "subject": ["sf:", "sl:", "ls:", "key:", "sfa:", "version attributes"],
+      "value": {
+        "shared_framework": "The sf: prefix marks shared framework elements reused across Pages, Numbers, and Keynote (text, geometry, styles, tables).",
+        "app_prefixes": "sl: names Pages layout structures; ls: names Numbers LiteSpreadsheet workspace and sheet containers; key: names Keynote presentation and slide lists.",
+        "serialization": "The sfa: prefix marks serialization-archive identity attributes (ID, IDREF) and archive-specific wrappers.",
+        "version_attrs": "Root and stylesheet nodes often carry large integer version attributes (for example version=\"92008102400\") signaling producer schema generations without embedding namespace URI strings in viewer logic."
+      },
+      "viewer_relevance": "Bind namespace prefixes during SAX or DOM parse and treat version attributes as compatibility hints when rejecting unknown producer generations.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "legacy XML prefix frequency in index.xml and index.apxl",
+          "method": "corpus QName tally on legacy samples"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.legacy09.idAndIdrefGraph",
+      "kind": "content-model",
+      "subject": ["sfa:ID", "sfa:IDREF", "-ref elements", "object graph"],
+      "value": {
+        "identity_nodes": "Complex objects (styles, geometries, tabular models, media descriptors) are emitted once with an sfa:ID attribute on a defining element.",
+        "reference_nodes": "Consumers reference shared objects through companion elements or attributes carrying sfa:IDREF, often named with a -ref suffix pattern on the referencing tag.",
+        "two_pass": "Parsers should index all sfa:ID values in a first pass, then resolve references while building the live document tree; unresolved IDREF values indicate truncated or encrypted payloads."
+      },
+      "viewer_relevance": "Build an ID map before resolving styles and drawables; never assume depth-first creation order matches reference order.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "legacy XML ID and IDREF edge counts",
+          "method": "corpus graph extraction on sf:stylesheet and sf:drawables subtrees"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.legacy09.pagesTextStorageMarkup",
+      "kind": "content-model",
+      "subject": ["sf:text-storage", "sf:text-body", "sf:p", "sf:span", "sf:br", "sf:attachment"],
+      "value": {
+        "hierarchy": "Pages body copy nests under sf:text-storage then sf:text-body, with paragraphs as sf:p and inline runs as sf:span children.",
+        "breaks_and_tabs": "Line and paragraph breaks appear as sf:br, sf:crbr, sf:pgbr, or sf:tab elements rather than raw newline characters inside span text.",
+        "attachments": "Inline objects use sf:attachment elements tied to drawable or media refs instead of OOXML-style alternate content blocks.",
+        "styles": "Runs and paragraphs reference sf:style or style-ref indirection into the shared sf:stylesheet graph rather than embedding full property sets inline."
+      },
+      "viewer_relevance": "Walk sf:p and sf:span for export and layout; expand break elements explicitly and resolve style refs through the ID map before measuring text.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "Pages legacy text-storage subtree shapes",
+          "method": "corpus DOM depth scan on .pages index.xml"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.legacy09.pagesSectionAndPageLayout",
+      "kind": "content-model",
+      "subject": ["sl:section-prototypes", "sf:section", "sf:headers", "sf:footers", "sf:drawables", "sf:page-group"],
+      "value": {
+        "sections": "Document sections bind to sf:section nodes with sf:layoutstyle references and optional sl:section-prototypes defining master page geometry.",
+        "headers_footers": "Repeating margin content appears under sf:headers and sf:footers containers linked to section prototypes.",
+        "layering": "Visual stacking uses sf:drawables groupings and sf:page-group wrappers so floating objects and body text share one coordinate space per page.",
+        "layoutstyle": "Page size, margins, and column settings resolve through layoutstyle refs into stylesheet property maps."
+      },
+      "viewer_relevance": "Instantiate one page surface per section layout; paint headers/footers before body drawables according to page-group order.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "Pages section and drawable sibling ordering",
+          "method": "corpus layout subtree ordering on legacy .pages"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.legacy09.numbersWorkspaceAndTable",
+      "kind": "content-model",
+      "subject": ["ls:document", "ls:workspace-array", "ls:workspace", "sf:tabular-info", "sf:grid", "sf:formula"],
+      "value": {
+        "document_shell": "Numbers root ls:document contains ls:workspace-array listing one or more ls:workspace sheet canvases.",
+        "table_pair": "Each table combines sf:tabular-info (presentation metadata) with sf:tabular-model (cell storage) linked through shared IDs.",
+        "grid_cells": "Cell matrices use sf:grid with typed children sf:n (number), sf:t (text), sf:b (boolean), sf:d (date/time), each optionally hosting sf:formula expression strings.",
+        "formulas": "Formulas are stored as structured or string expressions inside sf:formula rather than as spreadsheet XML shared-string indirection."
+      },
+      "viewer_relevance": "Map each ls:workspace to a sheet tab; materialize sf:grid into row/column address space before evaluating sf:formula nodes.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "Numbers legacy workspace and grid dimensions",
+          "method": "corpus table bounds scan on .numbers index.xml"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.legacy09.keynoteSlideListAndMasters",
+      "kind": "content-model",
+      "subject": ["key:presentation", "key:theme-list", "key:slide-list", "key:slide", "key:notes"],
+      "value": {
+        "presentation_root": "Keynote index.apxl roots at key:presentation aggregating theme masters and the slide sequence.",
+        "masters": "key:theme-list holds master slide definitions reused by slide instances through master refs.",
+        "slides": "key:slide-list contains key:slide entries, each with key:page drawables and optional key:title-placeholder / key:body-placeholder slots.",
+        "notes": "Presenter notes appear under key:notes subtrees attached to individual slides rather than only in a separate export stream."
+      },
+      "viewer_relevance": "Resolve master placeholders before placing slide-specific drawables; keep notes streams parallel to slide index for presenter view.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "Keynote legacy slide-list and placeholder counts",
+          "method": "corpus structure scan on .key index.apxl"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.legacy09.stylesheetCascade",
+      "kind": "content-model",
+      "subject": ["sf:stylesheet", "sf:styles", "sf:anon-styles", "sf:parent-ref", "sf:property-map"],
+      "value": {
+        "stylesheet_root": "sf:stylesheet aggregates named sf:styles entries plus sf:anon-styles for generated style objects.",
+        "inheritance": "Styles chain through sf:parent-ref IDREF links so derived paragraph, character, and layout styles reuse base metrics.",
+        "sparse_overrides": "sf:property-map children attach only deltas (font size, color, indent keys) atop inherited parent maps.",
+        "resolution_order": "Effective style for a run or drawable requires walking parent-ref chains and merging property-map keys child-over-parent."
+      },
+      "viewer_relevance": "Resolve stylesheet graphs before text measurement; cache merged property maps per style ID to avoid repeated parent walks.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "legacy stylesheet parent-ref depth distribution",
+          "method": "corpus style graph walk on sf:stylesheet nodes"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.legacy09.mediaAndDataReferences",
+      "kind": "packaging",
+      "subject": ["sf:path", "sf:unfiltered-ref", "sf:image-binary", "Data/", "package root media"],
+      "value": {
+        "external_bytes": "Raster and other binary payloads typically live as standalone files at package root or under a Data/ directory inside the bundle or ZIP.",
+        "path_attrs": "Drawable and attachment nodes reference those files with sf:path relative strings or sf:unfiltered-ref indirection into ID-tagged descriptors.",
+        "inline_binary": "Small previews may embed sf:image-binary with base64 or raw byte children plus sf:size width and height hints.",
+        "deduplication": "Multiple drawables may reference one media file through shared ID nodes identical to the stylesheet deduplication pattern."
+      },
+      "viewer_relevance": "Resolve sf:path relative to the package root after unzip; join sf:unfiltered-ref through the ID map before loading bytes.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "legacy media path entry name alignment",
+          "method": "corpus zip member cross-check against sf:path attributes"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.legacy09.quicklookPreviews",
+      "kind": "packaging",
+      "subject": ["QuickLook/Thumbnail.jpg", "QuickLook/Preview.pdf"],
+      "value": {
+        "thumbnail": "Many iWork '09 saves embed QuickLook/Thumbnail.jpg for Finder icon and quick preview surfaces.",
+        "pdf_preview": "Optional QuickLook/Preview.pdf provides a flattened multi-page visual snapshot when the producer generated it at save time.",
+        "fallback_role": "When XML parsing fails or is skipped, these assets offer a zero-structure read-only preview path.",
+        "not_guaranteed": "Third-party re-packagers and stripped archives may omit QuickLook members even though Apple-produced files usually include them."
+      },
+      "viewer_relevance": "Probe QuickLook/Preview.pdf and QuickLook/Thumbnail.jpg after encryption checks when full XML decode is unavailable or degraded.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork QuickLook entry presence on legacy_xml kind",
+          "method": "tools/src/inspect-iwork.ts zip listing"
+        },
+        {
+          "spec": "corpus",
+          "ref": "iwork-public-samples-103"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.legacy09.legacyEncryptionFormat",
+      "kind": "behavior",
+      "subject": ["password-protected legacy iWork", "SFUtility", "encrypted index"],
+      "value": {
+        "opaque_container": "Password-protected '09-era files replace readable root XML with encrypted wrappers or utility staging files that do not begin with XML or gzip-xml magic.",
+        "index_gz_markers": "Some encrypted packages expose names such as Index.xml.gz or SFUtility-related entries whose payloads are ciphertext, not inflatable XML.",
+        "no_password_no_xml": "Without the user-supplied password, viewers cannot recover index.xml or index.apxl plaintext and should not attempt naive XML parsing on ciphertext.",
+        "classification": "Treat missing XML prolog, failed gzip inflate, and SFUtility markers together as encryption signals distinct from schema version mismatch."
+      },
+      "viewer_relevance": "Branch to password UI when legacy encryption markers appear; avoid presenting Snappy or XML parse errors for ciphertext bytes.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork encrypted legacy package markers",
+          "method": "tools/src/inspect-iwork.ts classifyIworkPackage"
+        },
+        {
+          "spec": "corpus",
+          "ref": "iwork-public-samples-103"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.legacy09.viewerChecklist",
+      "kind": "behavior",
+      "subject": ["legacy iWork viewer checklist", "XML APXL pipeline"],
+      "value": [
+        "Classify outer ZIP versus directory bundle, then detect index.xml or index.apxl versus modern Index/*.iwa before choosing a decoder.",
+        "Sniff root index bytes for UTF-8 XML prolog versus gzip magic; inflate when required before XML parse.",
+        "Register all sfa:ID nodes, then resolve sfa:IDREF and -ref elements while building styles, tables, and drawables.",
+        "Bind sf:, sl:, ls:, and key: prefixes and honor large version attributes as compatibility gates.",
+        "For Pages, walk sf:text-storage paragraphs and spans; expand sf:br, sf:tab, and sf:attachment explicitly.",
+        "For Numbers, expand ls:workspace sheets and sf:grid matrices before interpreting sf:formula expressions.",
+        "For Keynote, resolve key:theme-list masters then key:slide-list instances including placeholders and key:notes.",
+        "Load media via sf:path and Data/ members; fall back to QuickLook/Preview.pdf or Thumbnail.jpg when XML is encrypted or incomplete."
+      ],
+      "viewer_relevance": "End-to-end clean-room read path for iWork '05–'09 XML and APXL packages without proprietary Apple frameworks.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "legacy XML viewer pipeline synthesis from corpus tooling",
+          "method": "inspect-iwork legacy branch and manual decode notes"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

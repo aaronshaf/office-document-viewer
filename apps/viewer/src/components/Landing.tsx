@@ -92,6 +92,30 @@ export const ACADEMIC_SAMPLE_DOCUMENTS = [
     name: 'PDF 2.0 UTF-8, Embedded Image & Tagged Sample (.pdf)',
     path: '/test-documents/pdf20-utf8-test.pdf',
   },
+  {
+    name: 'HamSCI MSQP Scoring Methodology (.pages)',
+    path: '/test-documents/pages-hamsci-methodology.pages',
+  },
+  {
+    name: 'ELIXIR RDM Tools Reference (.pages)',
+    path: '/test-documents/pages-rdm-elixir-tools.pages',
+  },
+  {
+    name: 'Research Data Journey Worksheet (.pages)',
+    path: '/test-documents/pages-rdm-data-journey.pages',
+  },
+  {
+    name: 'Python Packaging Lecture (.key)',
+    path: '/test-documents/key-python-packaging.key',
+  },
+  {
+    name: 'pybind11 C++/Python Bindings (.key)',
+    path: '/test-documents/key-pybind11-basics.key',
+  },
+  {
+    name: 'Docker Compose Software Engineering Lecture (.key)',
+    path: '/test-documents/key-docker-compose-lecture.key',
+  },
 ] as const;
 
 /** Larger multi-feature documents. Not listed on the Landing page (which shows only the curated
@@ -125,7 +149,7 @@ export const STRESS_SAMPLE_DOCUMENTS = [
 ] as const;
 
 /** The curated real representative documents listed on the Landing page: three per format. */
-const LANDING_FORMATS = ['docx', 'odt', 'pdf', 'pptx', 'odp'] as const;
+const LANDING_FORMATS = ['docx', 'odt', 'pages', 'pdf', 'pptx', 'odp', 'key'] as const;
 type LandingFormat = (typeof LANDING_FORMATS)[number];
 
 interface LandingEntry {
@@ -141,9 +165,11 @@ interface LandingEntry {
 const LANDING_PILL_CLASS: Readonly<Record<LandingFormat, string>> = {
   docx: styles.formatPill ?? '',
   odt: `${styles.formatPill ?? ''} ${styles.formatPillOdt ?? ''}`,
+  pages: `${styles.formatPill ?? ''} ${styles.formatPillPages ?? ''}`,
   pdf: `${styles.formatPill ?? ''} ${styles.formatPillPdf ?? ''}`,
   pptx: `${styles.formatPill ?? ''} ${styles.formatPillSlide ?? ''}`,
   odp: `${styles.formatPill ?? ''} ${styles.formatPillSlide ?? ''}`,
+  key: `${styles.formatPill ?? ''} ${styles.formatPillKey ?? ''}`,
 };
 
 const LANDING_SOURCES: readonly (readonly [LandingFormat, string, string])[] = [
@@ -153,6 +179,9 @@ const LANDING_SOURCES: readonly (readonly [LandingFormat, string, string])[] = [
   ['odt', 'lothesis', 'libreoffice-thesis.odt'],
   ['odt', 'hart', 'hart-natural-law-thesis.odt'],
   ['odt', 'losections', 'lo-odt-contextual-sections.odt'],
+  ['pages', 'pageshamsci', 'pages-hamsci-methodology.pages'],
+  ['pages', 'pageselixir', 'pages-rdm-elixir-tools.pages'],
+  ['pages', 'pagesdatajourney', 'pages-rdm-data-journey.pages'],
   ['pdf', 'rfc9457', 'rfc9457-problem-details.pdf'],
   ['pdf', 'tracemonkey', 'pdfjs-tracemonkey.pdf'],
   ['pdf', 'irs1040', 'irs-form-1040.pdf'],
@@ -162,6 +191,9 @@ const LANDING_SOURCES: readonly (readonly [LandingFormat, string, string])[] = [
   ['odp', 'loshapes', 'lo-shapes-test.odp'],
   ['odp', 'locellspan', 'lo-slides-cellspan.odp'],
   ['odp', 'lotile', 'lo-odp-tile-background.odp'],
+  ['key', 'keypackaging', 'key-python-packaging.key'],
+  ['key', 'keypybind11', 'key-pybind11-basics.key'],
+  ['key', 'keydocker', 'key-docker-compose-lecture.key'],
 ];
 
 const LANDING_DOCUMENTS: readonly LandingEntry[] = LANDING_SOURCES.map(([format, id, file]) => ({
@@ -535,7 +567,7 @@ export function Landing({
               hidden
               tabIndex={-1}
               type="file"
-              accept=".docx,.odt,.pptx,.odp,.pdf,.oxps,.xps"
+              accept=".docx,.odt,.pages,.pptx,.odp,.key,.pdf,.oxps,.xps"
               disabled={busy}
               onChange={handleFileInput}
             />

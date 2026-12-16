@@ -42,9 +42,11 @@
     "groups": {
       "docx": "Documentos de Word",
       "odt": "Texto OpenDocument",
+      "pages": "Documentos de Apple Pages",
       "pdf": "Documentos PDF",
       "pptx": "Presentaciones de PowerPoint",
-      "odp": "Diapositivas OpenDocument"
+      "odp": "Diapositivas OpenDocument",
+      "key": "Presentaciones de Apple Keynote"
     },
     "samples": {
       "ucl": {
@@ -106,6 +108,30 @@
       "lotile": {
         "title": "Fondo gráfico en mosaico",
         "desc": "Presentación OpenDocument · relleno de mapa de bits en mosaico, diseño vectorial"
+      },
+      "pageshamsci": {
+        "title": "Metodología de puntuación MSQP de HamSCI",
+        "desc": "Informe científico de 8 páginas · encabezados, figura incrustada, enlaces"
+      },
+      "pageselixir": {
+        "title": "Guía de herramientas de datos de investigación de ELIXIR",
+        "desc": "Manual académico de 6 páginas · 35 secciones, 85 hipervínculos"
+      },
+      "pagesdatajourney": {
+        "title": "Hoja de trabajo del recorrido de los datos de investigación",
+        "desc": "Hoja de trabajo estructurada · tabla nativa de Apple Pages, listas"
+      },
+      "keypackaging": {
+        "title": "Clase sobre empaquetado de Python",
+        "desc": "Presentación técnica de 9 diapositivas · diseños nativos de Keynote, código"
+      },
+      "keypybind11": {
+        "title": "Enlaces C++/Python con pybind11",
+        "desc": "Charla científica de 22 diapositivas · ejemplos de sintaxis, presentación de varias diapositivas"
+      },
+      "keydocker": {
+        "title": "Clase sobre Docker Compose",
+        "desc": "Presentación de ingeniería de software de 6 diapositivas · diagramas, tablas de servicios"
       }
     }
   },

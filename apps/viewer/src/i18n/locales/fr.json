@@ -42,9 +42,11 @@
     "groups": {
       "docx": "Documents Word",
       "odt": "Texte OpenDocument",
+      "pages": "Documents Apple Pages",
       "pdf": "Documents PDF",
       "pptx": "Présentations PowerPoint",
-      "odp": "Diapositives OpenDocument"
+      "odp": "Diapositives OpenDocument",
+      "key": "Présentations Apple Keynote"
     },
     "samples": {
       "ucl": {
@@ -106,6 +108,30 @@
       "lotile": {
         "title": "Arrière-plan graphique en mosaïque",
         "desc": "Présentation OpenDocument · remplissage bitmap en mosaïque, mise en page vectorielle"
+      },
+      "pageshamsci": {
+        "title": "Méthodologie de notation MSQP de HamSCI",
+        "desc": "Rapport scientifique de 8 pages · titres, figure intégrée, liens"
+      },
+      "pageselixir": {
+        "title": "Guide des outils de données de recherche ELIXIR",
+        "desc": "Manuel académique de 6 pages · 35 sections, 85 liens hypertextes"
+      },
+      "pagesdatajourney": {
+        "title": "Feuille de travail sur le parcours des données de recherche",
+        "desc": "Feuille de travail structurée · tableau Apple Pages natif, listes"
+      },
+      "keypackaging": {
+        "title": "Cours sur le packaging Python",
+        "desc": "Présentation technique de 9 diapositives · mises en page Keynote natives, code"
+      },
+      "keypybind11": {
+        "title": "Liaisons C++/Python avec pybind11",
+        "desc": "Conférence scientifique de 22 diapositives · exemples de syntaxe, présentation multi-diapositives"
+      },
+      "keydocker": {
+        "title": "Cours sur Docker Compose",
+        "desc": "Présentation de génie logiciel de 6 diapositives · schémas, tableaux de services"
       }
     }
   },

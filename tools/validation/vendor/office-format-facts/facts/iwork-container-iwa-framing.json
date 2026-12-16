@@ -1,0 +1,329 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "iwork-container-iwa-framing",
+  "facts": [
+    {
+      "id": "iwork.iwa.containerZipVsBundle",
+      "kind": "packaging",
+      "subject": [".pages", ".numbers", ".key", "Index/", "Data/", "Metadata/"],
+      "value": {
+        "zip_archive": "Current-generation iWork documents are most often stored as a single-file ZIP whose extension matches the app (.pages, .numbers, .key); this is the usual shape for interchange outside macOS.",
+        "directory_bundle": "When saved as a package on macOS, the same logical document may appear as a directory bundle, but the interior still uses Index/, Data/, and Metadata/ subtrees with the same roles.",
+        "shared_hierarchy": "ZIP and bundle variants are treated as one format family at the byte-layout level because entry names and folder roles align once the outer wrapper is opened."
+      },
+      "viewer_relevance": "Open either a lone archive or a bundle directory, then locate Index/, Data/, and Metadata/ before attempting IWA decode.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork public sample sweep",
+          "method": "tools/src/inspect-iwork.ts ZIP entry listing"
+        },
+        {
+          "spec": "corpus",
+          "ref": "iwork-public-samples-103"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.iwa.flatIndexVsNestedIndexZip",
+      "kind": "packaging",
+      "subject": ["Index/*.iwa", "Index.zip", "nested ZIP"],
+      "value": {
+        "flat_layout": "In most modern ZIP packages, Snappy-framed protobuf archives sit directly under Index/ as *.iwa members (flat Index layout dominated the readable modern corpus).",
+        "nested_layout": "A minority wrap the same Index/*.iwa members inside an outer Index.zip entry within the package ZIP, so consumers must unzip twice when that wrapper is present.",
+        "corpus_counts": "Among modern-era samples in the sweep, flat Index/*.iwa appeared in 77 of 80 modern files; nested Index.zip appeared in three readable modern files plus one encrypted case."
+      },
+      "viewer_relevance": "After the outer ZIP opens, detect Index.zip before assuming Index/*.iwa paths are top-level archive members.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork flat vs nested Index layout counts",
+          "method": "tools/src/inspect-iwork.ts collectIwaEntries"
+        },
+        {
+          "spec": "corpus",
+          "ref": "iwork-public-samples-103"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.iwa.eraClassification",
+      "kind": "packaging",
+      "subject": ["iWork era detection", "index.xml", "index.apxl", "Index.zip", ".iwph"],
+      "value": {
+        "modern_iwa": "Presence of Index/*.iwa members or an Index.zip wrapper signals the post-2013 IWA protobuf era.",
+        "legacy_xml": "index.xml (Pages/Numbers) or index.apxl (Keynote) at the package root signals the older XML index era ('05–'09 style).",
+        "encryption_markers": ".iwph, IwEncrypt-related paths, or ciphertext inside Index.zip / Index/*.iwa that breaks Snappy framing indicates password encryption rather than a decode bug."
+      },
+      "viewer_relevance": "Classify the package before choosing an XML index parser versus an IWA pipeline, and branch early on encryption markers.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork classifyIworkPackage kinds",
+          "method": "tools/src/inspect-iwork.ts era classifier"
+        },
+        {
+          "spec": "corpus",
+          "ref": "iwork-public-samples-103"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.iwa.fourByteSnappyChunkHeader",
+      "kind": "invariant",
+      "subject": [".iwa chunk header", "Snappy framing"],
+      "value": {
+        "header_layout": "Each chunk in a .iwa file begins with four bytes: byte 0 is a chunk type, bytes 1–3 are a 24-bit unsigned little-endian payload length (b1 | (b2 << 8) | (b3 << 16)).",
+        "snappy_payload_type": "Type 0x00 marks a Snappy-compressed payload; other type bytes appear when data is encrypted or otherwise not plain Snappy.",
+        "not_standard_snappy_framing": "This stream format omits the standard Snappy stream identifier (0xff) and CRC-32C checksum words found in framed Snappy transports."
+      },
+      "viewer_relevance": "Parse the four-byte prefix before calling a Snappy decoder; reject or branch when type != 0x00.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork decodeIwaChunkHeader and decodeIwaStream",
+          "method": "tools/src/inspect-iwork.ts chunk walk"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.iwa.rawSnappyBlockDecoding",
+      "kind": "behavior",
+      "subject": ["raw Snappy block", "tag low bits", "back-reference copy"],
+      "value": {
+        "length_prefix": "The compressed payload starts with a base-128 varint giving the uncompressed byte length, then a sequence of tag bytes.",
+        "tag_kinds": "For each tag byte, tag & 0x03 selects the opcode: 0 literal, 1 one-byte-offset copy, 2 two-byte-offset copy, 3 four-byte-offset copy.",
+        "literal_and_copy_rules": "Literals copy fresh bytes from the compressed stream; copy opcodes repeat bytes from already-emitted output using the decoded offset and length implied by the tag."
+      },
+      "viewer_relevance": "Use raw block Snappy (not framed stream mode) and bound declared uncompressed length before allocating output.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork decompressRawSnappy",
+          "method": "tools/src/inspect-iwork.ts Snappy block decoder"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.iwa.archiveInfoVarintFraming",
+      "kind": "content-model",
+      "subject": ["ArchiveInfo", "Snappy decompressed stream", "protobuf framing"],
+      "value": {
+        "frame_prefix": "Concatenated decompressed Snappy chunk payloads form a sequential byte stream of archive frames.",
+        "length_delimited_info": "Each frame starts with a base-128 varint archiveInfoLen, followed by exactly archiveInfoLen bytes of an ArchiveInfo protobuf message.",
+        "payload_blob": "Immediately after the ArchiveInfo bytes, the stream contains the raw concatenated protobuf bodies for every MessageInfo entry listed in field 2 of ArchiveInfo."
+      },
+      "note": "ArchiveInfo field 1 is a uint64 archive identifier; field 2 repeats embedded MessageInfo submessages.",
+      "viewer_relevance": "Walk frames by varint length, parse ArchiveInfo, then slice following bytes using MessageInfo length fields.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork parseIwaArchives",
+          "method": "tools/src/inspect-iwork.ts archive frame parser"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.iwa.messageInfoDispatch",
+      "kind": "content-model",
+      "subject": ["MessageInfo", "protobuf type id", "version repeated field"],
+      "value": {
+        "field_1_type": "MessageInfo carries field 1 as uint32 type, an integer type id interpreted through the application internal message registry rather than a public schema name.",
+        "field_2_version": "Field 2 repeats uint32 version numbers associated with the message shape.",
+        "field_3_length": "Field 3 is uint64 length giving the exact byte count of the matching protobuf payload that follows the ArchiveInfo block in the decompressed stream."
+      },
+      "viewer_relevance": "Dispatch decoders by numeric type id and advance the stream cursor by each declared length to stay aligned across unknown types.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork parseMessageInfo",
+          "method": "tools/src/inspect-iwork.ts MessageInfo field scan"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.iwa.rootArchiveAndCoreFiles",
+      "kind": "packaging",
+      "subject": ["Index/Document.iwa", "Index/Metadata.iwa", "archive identifier 1"],
+      "value": {
+        "document_root": "Index/Document.iwa anchors the object graph and carries root archive identifier 1 in the inspected corpus.",
+        "companion_index_archives": "Typical modern packages also ship Index/Metadata.iwa, Index/DocumentMetadata.iwa, Index/DocumentStylesheet.iwa, Index/AnnotationAuthorStorage.iwa, Index/CalculationEngine.iwa, and Index/ViewState.iwa alongside Document.iwa.",
+        "frequency": "These filenames recurred across most readable modern .pages, .numbers, and .key samples in the sweep."
+      },
+      "viewer_relevance": "Load Metadata.iwa for cross-archive maps, then Document.iwa as the primary content entry point when type ids are known.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork frequent .iwa filename histogram",
+          "method": "tools/src/inspect-iwork.ts iwaBasename aggregation"
+        },
+        {
+          "spec": "corpus",
+          "ref": "iwork-public-samples-103"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.iwa.tspObjectReferenceGraph",
+      "kind": "mapping",
+      "subject": ["TSP.Reference", "ArchiveInfo.identifier", "PackageMetadata"],
+      "value": {
+        "reference_shape": "Cross-archive links embed a uint64 identifier matching another archive ArchiveInfo.identifier value.",
+        "metadata_index": "Index/Metadata.iwa exposes package-level tables (PackageMetadata) mapping archive ids to .iwa filenames so references can be resolved to files on disk inside the package.",
+        "graph_traversal": "Readers hop from Document.iwa outward by resolving each reference through the metadata component table before parsing target archives."
+      },
+      "viewer_relevance": "Implement identifier-to-filename lookup before chasing TSP.Reference fields inside document messages.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork archive identifier and metadata filename co-occurrence",
+          "method": "tools/src/inspect-iwork.ts parseIwaArchives on Metadata.iwa and Document.iwa"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.iwa.dataMediaDeduplication",
+      "kind": "packaging",
+      "subject": ["Data/", "TSP.DataReference", "content-hashed filenames"],
+      "value": {
+        "blob_storage": "Raster images, audio, and video bytes live under Data/ using deduplicated, content-derived filenames rather than human-readable media names.",
+        "data_reference": "Document messages refer to blobs through TSP.DataReference fields carrying a data_id key.",
+        "path_resolution": "Index/Metadata.iwa maps each data_id to the relative Data/ path consumers should open for bytes."
+      },
+      "viewer_relevance": "Resolve media through metadata maps instead of guessing filenames from object titles in the UI model.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork Data/ entry names alongside Metadata.iwa parses",
+          "method": "tools/src/inspect-iwork.ts ZIP listing"
+        },
+        {
+          "spec": "corpus",
+          "ref": "iwork-public-samples-103"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.iwa.metadataPlists",
+      "kind": "packaging",
+      "subject": ["Metadata/Properties.plist", "Metadata/BuildVersionHistory.plist"],
+      "value": {
+        "properties_plist": "Metadata/Properties.plist (XML or binary plist) records package-level keys such as fileFormatVersion, documentIdentifier, and hasPassword when present.",
+        "build_history": "Metadata/BuildVersionHistory.plist stores an array of iWork build strings listing versions that touched the file.",
+        "sidecar_role": "These plists sit outside .iwa streams and complement Snappy/protobuf content for versioning and encryption hints."
+      },
+      "viewer_relevance": "Read Properties.plist early for format version and password flags; use build history for telemetry only.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork package Metadata/ paths in modern samples",
+          "method": "tools/src/inspect-iwork.ts ZIP entry names"
+        },
+        {
+          "spec": "corpus",
+          "ref": "iwork-public-samples-103"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.iwa.previewImageFallbacks",
+      "kind": "packaging",
+      "subject": ["preview.jpg", "preview-web.jpg", "QuickLook/Thumbnail.jpg", "QuickLook/Preview.pdf"],
+      "value": {
+        "modern_previews": "Modern IWA packages often embed preview.jpg, preview-web.jpg, and preview-micro.jpg at the package root for thumbnails and quick sharing.",
+        "modern_corpus_rate": "Those preview assets appeared in 74 of 80 modern-era samples in the public sweep.",
+        "legacy_previews": "Legacy XML-era packages instead tend to ship QuickLook/Thumbnail.jpg and/or QuickLook/Preview.pdf for the same quick-look purpose."
+      },
+      "viewer_relevance": "When protobuf versions are unknown or decode fails, render embedded preview JPEG/PDF assets instead of aborting the open flow.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork preview filename histogram",
+          "method": "tools/src/inspect-iwork.ts isPreviewEntry"
+        },
+        {
+          "spec": "corpus",
+          "ref": "iwork-public-samples-103"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.iwa.encryptionIndicators",
+      "kind": "behavior",
+      "subject": ["password-protected iWork", "Index.zip ciphertext", "non-zero IWA chunk type"],
+      "value": {
+        "ciphertext_wrapping": "Password-protected modern files may store encrypted bytes inside Index.zip or Index/*.iwa so the first chunk type byte is not 0x00 or Snappy framing fails immediately.",
+        "marker_files": "Packages may also include .iwph or IwEncrypt-related entries signaling encryption without readable IWA payloads.",
+        "safe_failure": "Viewers must classify encryption and stop Snappy decode without throwing on arbitrary ciphertext bytes."
+      },
+      "viewer_relevance": "Treat non-0x00 chunk headers, Snappy errors, and unreadable Index.zip inner archives as likely encryption, not parser bugs.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork encrypted kind and inspectIwaBytes error paths",
+          "method": "tools/src/inspect-iwork.ts classifyIworkPackage and inspectIwaBytes"
+        },
+        {
+          "spec": "corpus",
+          "ref": "iwork-public-samples-103"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.iwa.unknownFieldDurability",
+      "kind": "invariant",
+      "subject": ["protobuf forward compatibility", "wire type skip", "unknown fields"],
+      "value": {
+        "evolving_schemas": "iWork ships evolving internal protobuf layouts and numeric type ids without a stable public specification.",
+        "wire_type_skip": "Durable readers skip unrecognized field tags by wire type: 0 varint, 1 64-bit fixed, 2 length-delimited, 5 32-bit fixed.",
+        "preserve_unknown": "Unknown fields should be retained or safely skipped so newer producer versions do not break older readers structurally."
+      },
+      "viewer_relevance": "Never assume a closed message schema; walk tags generically and keep parsing aligned using MessageInfo.length even when type id is unknown.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork skipProtobufValue and parseProtobufFields",
+          "method": "tools/src/inspect-iwork.ts protobuf tag walker"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.iwa.viewerChecklist",
+      "kind": "behavior",
+      "subject": ["iWork viewer checklist", "IWA decode pipeline"],
+      "value": [
+        "Detect single-file ZIP versus macOS bundle wrapper, then normalize entry paths.",
+        "Unpack nested Index.zip when present before enumerating Index/*.iwa members.",
+        "Verify each .iwa chunk begins with type 0x00 before raw Snappy block decode.",
+        "Cap declared Snappy uncompressed lengths and overall expansion ratios to resist zip/snappy bombs.",
+        "Parse ArchiveInfo frames via leading varint lengths and honor each MessageInfo.length when slicing payloads.",
+        "Skip unknown protobuf tags by wire type and preserve or ignore unknown fields without aborting.",
+        "Resolve TSP.Reference and TSP.DataReference through Index/Metadata.iwa tables.",
+        "Fall back to preview.jpg / preview-web.jpg or QuickLook assets when encryption or unsupported message versions block full decode."
+      ],
+      "viewer_relevance": "End-to-end clean-room read path for modern iWork containers without proprietary decode libraries.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "inspect-iwork inspector pipeline stages",
+          "method": "tools/src/inspect-iwork.ts end-to-end package walk"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

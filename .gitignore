@@ -24,6 +24,8 @@ apps/viewer/public/test-documents/*.odp
 apps/viewer/public/test-documents/*.oxps
 apps/viewer/public/test-documents/*.xps
 apps/viewer/public/test-documents/*.xlsx
+apps/viewer/public/test-documents/*.pages
+apps/viewer/public/test-documents/*.key
 tools/validation/corpus/**/*.docx
 tools/validation/corpus/**/*.odt
 tools/validation/corpus/**/*.pdf
@@ -32,6 +34,8 @@ tools/validation/corpus/**/*.odp
 tools/validation/corpus/**/*.oxps
 tools/validation/corpus/**/*.xps
 tools/validation/corpus/**/*.xlsx
+tools/validation/corpus/**/*.pages
+tools/validation/corpus/**/*.key
 tools/validation/corpus/*.docx
 tools/validation/corpus/*.odt
 tools/validation/corpus/*.pdf
@@ -40,6 +44,8 @@ tools/validation/corpus/*.odp
 tools/validation/corpus/*.oxps
 tools/validation/corpus/*.xps
 tools/validation/corpus/*.xlsx
+tools/validation/corpus/*.pages
+tools/validation/corpus/*.key
 
 # OS & editor artifacts
 .DS_Store

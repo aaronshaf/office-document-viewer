@@ -1332,7 +1332,11 @@ export function buildStructureTree(doc: OfficeDocumentIR, title?: string): Struc
       ? 'PDF document'
       : doc.format === 'oxps'
         ? 'OpenXPS document'
-        : 'Document');
+        : doc.format === 'pages'
+          ? 'Pages'
+          : doc.format === 'key'
+            ? 'Keynote'
+            : 'Document');
 
   let source: StructureTreeSummary['source'];
   let built: { root: StructureNode; issues: StructureIssue[] };

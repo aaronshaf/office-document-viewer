@@ -146,8 +146,24 @@ const T_PDF_A11Y_SPEC = 'packages/core/tests/pdf-a11y-spec.test.ts';
 const T_FACTS_CORPUS_PARITY = 'tools/validation/tests/factsCorpusParity.test.ts';
 const T_DOCX_ECMA_R2 = 'packages/core/tests/unit/docx-ecma376-round2.test.ts';
 
+// Upstream a83dbde (Wave 31 / office-format-facts #59): Apple iWork IWA container, TSD/TSS, Pages TSWP, Keynote KN, legacy '09 XML.
+const IWORK = `${CORE}/formats/iwork`;
+const IWORK_CONTAINER = `${IWORK}/container.ts`;
+const IWORK_SNAPPY = `${IWORK}/snappy.ts`;
+const IWORK_PROTO = `${IWORK}/protobuf.ts`;
+const IWORK_TSD = `${IWORK}/tsd.ts`;
+const IWORK_TSWP = `${IWORK}/tswp.ts`;
+const IWORK_PAGES = `${IWORK}/pages.ts`;
+const IWORK_KEYNOTE = `${IWORK}/keynote.ts`;
+const CONF_IWORK_IWA = `${CONF}/iwork-iwa.json`;
+const T_IWORK_IWA = 'packages/core/tests/iwork-iwa-foundation.test.ts';
+const T_IWORK_PAGES = 'packages/core/tests/iwork-pages.test.ts';
+const T_IWORK_KEYNOTE = 'packages/core/tests/iwork-keynote.test.ts';
+const IWORK_IWA_VERIFIERS = [CONF_IWORK_IWA, T_CONFORMANCE, T_IWORK_IWA] as const;
+const IWORK_APP_VERIFIERS = [T_IWORK_IWA, T_IWORK_PAGES, T_IWORK_KEYNOTE, T_CONFORMANCE] as const;
+
 // ---------------------------------------------------------------------------
-// Per-fact-set defaults (all 101 vendored sets)
+// Per-fact-set defaults (all vendored in-scope fact sets)
 // ---------------------------------------------------------------------------
 
 /** Default coverage: Lean conformance vectors for `suite` (via ODV's ViewerOracle) + owner modules. */
@@ -804,6 +820,47 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     implementationStatus: 'implemented',
     notes:
       'Wave 20 implements ECMA-376 §20.3 dlckcnv:lockedCanvas (CT_GvmlGroupShape read-only artwork contract, nvGrpSpPr, 6 gvml child kinds, graphicData uri gate distinct from editable a:grpSp) and MS-ODRAWXML §2.15 w14:contentPart (CT_WordContentPart r:id/bwMode/xfrm/nvContentPartPr across graphicData, wpg:wgp, and wpc:wpc hosts).',
+  },
+  // --- Wave 31 (office-format-facts #59 @ a83dbde): iWork IWA, shared TSD/TSS, Pages, Keynote, legacy XML ---
+  'iwork-container-iwa-framing.json': {
+    ownerFiles: [IWORK_CONTAINER, IWORK_SNAPPY, IWORK_PROTO],
+    verificationKind: 'conformance-vector',
+    verifiedBy: IWORK_IWA_VERIFIERS,
+    implementationStatus: 'implemented',
+    notes:
+      'Set-level roll-up. container.ts inspects ZIP/bundle layout, flat vs nested Index.zip, era and encryption markers; snappy.ts decodes 4-byte IWA chunk headers and raw Snappy blocks; protobuf.ts parses ArchiveInfo/MessageInfo varint framing and the TSP object graph. Password unlock of encrypted packages is not implemented.',
+  },
+  'iwork-shared-tsd-tss-styles.json': {
+    ownerFiles: [IWORK_TSD, IWORK_PROTO, IWORK_CONTAINER],
+    verificationKind: 'unit-test',
+    verifiedBy: IWORK_APP_VERIFIERS,
+    implementationStatus: 'implemented',
+    notes:
+      'Set-level roll-up. tsd.ts maps 72 dpi geometry, fills, strokes, images, TSS style hierarchy, paths, wraps, and connection anchors from TSD/TSP archives (iwork-iwa-foundation.test.ts). Shadow, reflection, and rich comment/annotation chrome are partial.',
+  },
+  'iwork-pages-tswp-document.json': {
+    ownerFiles: [IWORK_PAGES, IWORK_TSWP, IWORK_CONTAINER, IWORK_TSD],
+    verificationKind: 'unit-test',
+    verifiedBy: [T_IWORK_PAGES, T_IWORK_IWA, T_CONFORMANCE],
+    implementationStatus: 'implemented',
+    notes:
+      'Set-level roll-up. TSWP storage strings, control characters, paragraph/character/list styles, sections, columns, attachments, smart fields, and change tracking are parsed into FlowDocumentIR by tswp.ts and pages.ts. Drop caps and East Asian ruby are partial.',
+  },
+  'iwork-keynote-kn-slides.json': {
+    ownerFiles: [IWORK_KEYNOTE, IWORK_CONTAINER, IWORK_TSD],
+    verificationKind: 'unit-test',
+    verifiedBy: [T_IWORK_KEYNOTE, T_IWORK_IWA, T_CONFORMANCE],
+    implementationStatus: 'implemented',
+    notes:
+      'Set-level roll-up. KN slide trees, masters, placeholders, notes, backgrounds, hyperlinks, and static visibility rules are parsed into PresentationIR by keynote.ts; slide transitions, Magic Move, build-chunk timelines, and soundtrack playback are partial in the read-only viewer.',
+  },
+  'iwork-legacy-09-xml.json': {
+    ownerFiles: [IWORK_CONTAINER, IWORK_PAGES, IWORK_KEYNOTE],
+    verificationKind: 'unit-test',
+    verifiedBy: IWORK_APP_VERIFIERS,
+    implementationStatus: 'implemented',
+    notes:
+      "Set-level roll-up. Legacy index.xml / index.apxl (gzip) indexes, namespace prefixes, id/idref graphs, text storage, sections, masters, stylesheets, and media refs are parsed by pages.ts and keynote.ts when era is iwork-09-xml. Legacy sf:encrypted password unlock is not implemented.",
   },
 };
 
@@ -1817,10 +1874,113 @@ const UPSTREAM_26D57B7_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
   ),
 };
 
+/** Explicit partial rows for Wave 31 iWork facts whose set default is `implemented`. */
+const WAVE31_IWORK_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
+  'iwork.iwa.encryptionIndicators': upstreamFact(
+    'partial',
+    [IWORK_CONTAINER, IWORK_SNAPPY],
+    'conformance-vector',
+    IWORK_IWA_VERIFIERS,
+    'inspectIworkArchive detects .iwph/IwEncrypt markers and ciphertext that breaks Snappy framing, but password decryption and unlock are not implemented.',
+  ),
+  'iwork.iwa.viewerChecklist': upstreamFact(
+    'partial',
+    [IWORK_CONTAINER, IWORK_SNAPPY, IWORK_PROTO],
+    'conformance-vector',
+    IWORK_IWA_VERIFIERS,
+    'Roll-up of container/IWA facts; encrypted-document unlock remains partial.',
+  ),
+  'iwork.tsd.shadowAndReflection': upstreamFact(
+    'partial',
+    [IWORK_TSD],
+    'unit-test',
+    IWORK_APP_VERIFIERS,
+    'TSD fill/stroke/geometry archives decode cleanly; shadow and reflection archives are not emitted in the static HTML viewer.',
+  ),
+  'iwork.tsd.commentAndAnnotationStorage': upstreamFact(
+    'partial',
+    [IWORK_TSD, IWORK_CONTAINER],
+    'unit-test',
+    IWORK_APP_VERIFIERS,
+    'Comment linkage fields are preserved on the graph; full annotation chrome and threaded review UI are not rendered.',
+  ),
+  'iwork.tsd.viewerChecklist': upstreamFact(
+    'partial',
+    [IWORK_TSD, IWORK_PROTO],
+    'unit-test',
+    IWORK_APP_VERIFIERS,
+    'Roll-up of shared TSD/TSS coverage; shadows, reflections, and annotation UI remain partial.',
+  ),
+  'iwork.pages.dropCapsAndRuby': upstreamFact(
+    'partial',
+    [IWORK_TSD, IWORK_CONTAINER],
+    'unit-test',
+    IWORK_APP_VERIFIERS,
+    'TSWP_STORAGE and style tables are parsed; TSWP_DROP_CAP_STYLE and East Asian ruby positioning are not painted.',
+  ),
+  'iwork.pages.viewerChecklist': upstreamFact(
+    'partial',
+    [IWORK_CONTAINER, IWORK_TSD],
+    'unit-test',
+    IWORK_APP_VERIFIERS,
+    'Roll-up of Pages TSWP facts; drop caps and ruby remain partial.',
+  ),
+  'iwork.keynote.slideTransitions': upstreamFact(
+    'partial',
+    [IWORK_CONTAINER, IWORK_TSD],
+    'unit-test',
+    IWORK_APP_VERIFIERS,
+    'Static KN slide content renders; transition timelines and playback are not simulated in the read-only viewer.',
+  ),
+  'iwork.keynote.magicMoveMatching': upstreamFact(
+    'partial',
+    [IWORK_CONTAINER, IWORK_TSD],
+    'unit-test',
+    IWORK_APP_VERIFIERS,
+    'Slide graph and drawable archives decode; Magic Move object matching and morph interpolation are not animated.',
+  ),
+  'iwork.keynote.buildAndBuildChunkAnimations': upstreamFact(
+    'partial',
+    [IWORK_CONTAINER, IWORK_TSD],
+    'unit-test',
+    IWORK_APP_VERIFIERS,
+    'Build and build-chunk archives are stored on the graph; step-based animation timelines are not played back.',
+  ),
+  'iwork.keynote.embeddedAudioVideoAndSoundtrack': upstreamFact(
+    'partial',
+    [IWORK_CONTAINER],
+    'unit-test',
+    IWORK_APP_VERIFIERS,
+    'Embedded media bytes are registered on the archive; soundtrack and A/V playback controls are not wired in the viewer.',
+  ),
+  'iwork.keynote.viewerChecklist': upstreamFact(
+    'partial',
+    [IWORK_CONTAINER, IWORK_TSD],
+    'unit-test',
+    IWORK_APP_VERIFIERS,
+    'Roll-up of Keynote KN facts; transitions, Magic Move, build animations, and soundtrack playback remain partial.',
+  ),
+  'iwork.legacy09.legacyEncryptionFormat': upstreamFact(
+    'partial',
+    [IWORK_CONTAINER],
+    'unit-test',
+    IWORK_APP_VERIFIERS,
+    "Legacy sf:encrypted / empty index.xml cases are classified as encrypted; password unlock for the '09 XML format is not implemented.",
+  ),
+  'iwork.legacy09.viewerChecklist': upstreamFact(
+    'partial',
+    [IWORK_CONTAINER],
+    'unit-test',
+    IWORK_APP_VERIFIERS,
+    "Roll-up of legacy '09 XML facts; legacy encryption unlock remains partial.",
+  ),
+};
+
 export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
   ...UPSTREAM_B5FCCFF_FACT_OVERRIDES,
   ...UPSTREAM_33B4E00_FACT_OVERRIDES,
   ...UPSTREAM_26D57B7_FACT_OVERRIDES,
+  ...WAVE31_IWORK_FACT_OVERRIDES,
   // --- Upstream 7c06e42: honest partial overrides for OpenXPS features outside zero-server canvas scope ---
   'oxps.pkg.printTicketHierarchy': {
     ownerFiles: [`${CORE}/formats/oxps/parts.ts`],
