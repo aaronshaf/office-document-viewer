@@ -789,7 +789,8 @@
       "caption": "Spec conformance vectors by suite",
       "colSuite": "Suite",
       "colPassed": "Passed",
-      "colTotal": "Total"
+      "colTotal": "Total",
+      "suitesLabel": "suites"
     },
     "chart": {
       "title": "SSIM Distribution by Format",

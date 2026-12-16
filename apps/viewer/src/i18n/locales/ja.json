@@ -789,7 +789,8 @@
       "caption": "スイート別の適合性ベクター",
       "colSuite": "スイート",
       "colPassed": "合格",
-      "colTotal": "合計"
+      "colTotal": "合計",
+      "suitesLabel": "スイート"
     },
     "chart": {
       "title": "形式別 SSIM 分布",

@@ -789,7 +789,8 @@
       "caption": "按套件划分的规范一致性向量",
       "colSuite": "套件",
       "colPassed": "通过",
-      "colTotal": "总计"
+      "colTotal": "总计",
+      "suitesLabel": "套件"
     },
     "chart": {
       "title": "各格式 SSIM 分布",

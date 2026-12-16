@@ -548,13 +548,51 @@
   }
 }
 
-/* Spec Facts Conformance: stacked implemented / partial / unimplemented bar, legend and suite table. */
+/* Spec Facts Conformance: compact card with proportional status ribbon, 3-stat breakdown & suite mosaic strip. */
+.factsCard {
+  margin: 28px 0 0;
+  padding: 16px 20px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.factsCardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 14px;
+}
+
+.factsCardTitle {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  color: var(--text);
+}
+
+.factsHeaderMeta {
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.factsHeaderSuites {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
 .factsBlock {
-  margin: 0 0 16px;
+  margin: 0;
 }
 
 .factsBar {
   display: flex;
+  gap: 2px;
   width: 100%;
   height: 10px;
   border-radius: 9999px;
@@ -565,43 +603,146 @@
 .factsBarSegment {
   display: block;
   height: 100%;
+  min-width: 3px;
 }
 
-.factsLegend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  margin: 10px 0 0;
+.factsBarSegment:first-child {
+  border-radius: 9999px 0 0 9999px;
+}
+
+.factsBarSegment:last-child {
+  border-radius: 0 9999px 9999px 0;
+}
+
+.factsBreakdown {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
   padding: 0;
   list-style: none;
-  font-size: 12.5px;
-  color: var(--text-secondary);
 }
 
-.factsLegendItem {
+.factsBreakdownItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 12px;
+  border-right: 1px solid var(--border-subtle);
+}
+
+.factsBreakdownItem:last-child {
+  padding-right: 0;
+  border-right: 0;
+}
+
+.factsBreakdownTop {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.factsBreakdownValues {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  font-variant-numeric: tabular-nums;
 }
 
 .factsSwatch {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 2px;
   flex-shrink: 0;
 }
 
 .factsCount {
-  font-variant-numeric: tabular-nums;
+  font-size: 16px;
   font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
-.table th.suiteName {
-  font-size: inherit;
-  font-weight: 500;
+.factsShare {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.factsSuitesBlock {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.factsSuiteStrip {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  height: 18px;
+}
+
+.factsSuitePip {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  flex: 1 1 0;
+  min-width: 3px;
+  height: 12px;
+  border-radius: 2.5px;
+  opacity: 0.78;
+  cursor: pointer;
+  transition: transform 0.1s ease, opacity 0.1s ease;
+}
+
+.factsSuitePip:hover,
+.factsSuitePip[data-active='true'] {
+  opacity: 1;
+  transform: scaleY(1.35);
+}
+
+.factsSuitePip:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.factsSuiteReadout {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  min-height: 18px;
+}
+
+.factsSuiteName {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
   color: var(--text);
-  border-bottom: 1px solid var(--border-subtle);
-  white-space: normal;
+}
+
+@media (max-width: 560px) {
+  .factsCard {
+    padding: 14px;
+  }
+
+  .factsBreakdown {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .factsBreakdownItem {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-right: 0;
+    border-right: 0;
+  }
+
+  .factsSuiteStrip {
+    gap: 2px;
+  }
 }
 
 /* ---------- Tufte-style SSIM Format Distribution Strip (Barcode + IQR + Mean) ---------- */

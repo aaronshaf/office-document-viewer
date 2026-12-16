@@ -789,7 +789,8 @@
       "caption": "Vecteurs de conformité par suite",
       "colSuite": "Suite",
       "colPassed": "Réussis",
-      "colTotal": "Total"
+      "colTotal": "Total",
+      "suitesLabel": "suites"
     },
     "chart": {
       "title": "Distribution SSIM par format",

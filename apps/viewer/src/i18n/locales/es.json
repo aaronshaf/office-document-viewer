@@ -789,7 +789,8 @@
       "caption": "Vectores de conformidad por suite",
       "colSuite": "Suite",
       "colPassed": "Superados",
-      "colTotal": "Total"
+      "colTotal": "Total",
+      "suitesLabel": "suites"
     },
     "chart": {
       "title": "Distribución de SSIM por formato",

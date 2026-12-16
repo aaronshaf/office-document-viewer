@@ -789,7 +789,8 @@
       "caption": "متجهات المطابقة بحسب المجموعة",
       "colSuite": "المجموعة",
       "colPassed": "ناجح",
-      "colTotal": "الإجمالي"
+      "colTotal": "الإجمالي",
+      "suitesLabel": "مجموعات"
     },
     "chart": {
       "title": "توزيع SSIM حسب التنسيق",
