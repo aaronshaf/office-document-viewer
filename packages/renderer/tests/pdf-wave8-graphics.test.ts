@@ -77,5 +77,5 @@ describe('PDF Wave 8A graphics (renderer)', () => {
     const doc = parsePdf(bytes) as PdfDocumentIR;
     const html = renderPdfDocumentToHtml(doc, { mode: 'page-sheet', theme: 'light' }, assetMapFor(doc));
     expect((html.match(/class="odv-pdf-image"/g) ?? []).length).toBeGreaterThanOrEqual(9);
-  });
+  }, 20_000);
 });

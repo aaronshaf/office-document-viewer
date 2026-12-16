@@ -17,7 +17,7 @@
     "minSsim": 0.4278
   },
   "facts": {
-    "upstreamCommit": "e8906d846a585a7228ef86ca629eb9dff2437cb6",
+    "upstreamCommit": "604743ad56d0e796f452fc5608e6c434dd6dcf89",
     "suitesTotal": 50,
     "vectorsPassed": 579,
     "vectorsTotal": 579,
@@ -540,169 +540,2392 @@
     }
   ],
   "documents": [
-    {"file":"ieee-transactions-two-column.docx","title":"IEEE Transactions Two-Column","format":"DOCX","odvPages":6,"refPages":7,"pageDelta":-1,"pageMatch":false,"meanSsim":0.6161,"pageSsim":[0.6367,0.5954],"openable":true},
-    {"file":"hart-natural-law-thesis.docx","title":"Jurisprudence Thesis (77 Footnotes)","format":"DOCX","odvPages":30,"refPages":30,"pageDelta":0,"pageMatch":true,"meanSsim":0.5853,"pageSsim":[0.7003,0.4702],"openable":true,"deepPageSamples":{"sampledPages":[1,15,30],"pageSsim":[0.7003,0.517,0.9938]}},
-    {"file":"hart-natural-law-thesis.odt","title":"Jurisprudence Thesis (ODT)","format":"ODT","odvPages":30,"refPages":30,"pageDelta":0,"pageMatch":true,"meanSsim":0.6288,"pageSsim":[0.7085,0.5491],"openable":true},
-    {"file":"bme-engineering-thesis.docx","title":"BME Engineering Thesis","format":"DOCX","odvPages":29,"refPages":29,"pageDelta":0,"pageMatch":true,"meanSsim":0.8043,"pageSsim":[0.6632,0.9453],"openable":true,"deepPageSamples":{"sampledPages":[1,15,29],"pageSsim":[0.6632,0.8816,0.9975]}},
-    {"file":"ucl-thesis-template.docx","title":"UCL PhD Thesis","format":"DOCX","odvPages":47,"refPages":38,"pageDelta":9,"pageMatch":false,"meanSsim":0.8582,"pageSsim":[0.9225,0.7938],"openable":true,"deepPageSamples":{"sampledPages":[1,24,47],"pageSsim":[0.9225,0.9077,0.8558]}},
-    {"file":"libreoffice-thesis.odt","title":"LibreOffice Thesis (ODT)","format":"ODT","odvPages":28,"refPages":28,"pageDelta":0,"pageMatch":true,"meanSsim":0.9391,"pageSsim":[0.8876,0.9905],"openable":true,"deepPageSamples":{"sampledPages":[1,14,28],"pageSsim":[0.8876,0.5296,0.982]}},
-    {"file":"lo-docx-chart.docx","title":"Embedded Word Chart","format":"DOCX","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.9724,"pageSsim":[0.9724],"openable":true},
-    {"file":"lo-equation-captions.docx","title":"STEM Equations & Captions","format":"DOCX","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.9836,"pageSsim":[0.9836],"openable":true},
-    {"file":"sample-deck.pptx","title":"Sample Presentation Deck","format":"PPTX","odvPages":3,"refPages":3,"pageDelta":0,"pageMatch":true,"meanSsim":0.9109,"pageSsim":[0.9112,0.9105],"openable":true},
-    {"file":"poi-themes.pptx","title":"Multi-Theme Master Deck (10 Slides)","format":"PPTX","odvPages":10,"refPages":10,"pageDelta":0,"pageMatch":true,"meanSsim":0.9182,"pageSsim":[0.9163,0.9201],"openable":true},
-    {"file":"poi-chart-picture-bg.pptx","title":"Embedded Chart Slide (Picture Bg)","format":"PPTX","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.895,"pageSsim":[0.895],"openable":true},
-    {"file":"lo-shapes-test.odp","title":"Impress Vector Shapes & Tables (8 Slides)","format":"ODP","odvPages":8,"refPages":8,"pageDelta":0,"pageMatch":true,"meanSsim":0.9262,"pageSsim":[0.9167,0.9356],"openable":true},
-    {"file":"lo-slides-cellspan.odp","title":"OpenDocument Table Cell-Span Slide","format":"ODP","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.9638,"pageSsim":[0.9638],"openable":true},
-    {"file":"rfc9457-problem-details.pdf","title":"IETF RFC 9457 — Problem Details","format":"PDF","odvPages":16,"refPages":16,"pageDelta":0,"pageMatch":true,"meanSsim":0.9701,"pageSsim":[0.9596,0.9805],"openable":true},
-    {"file":"arxiv-2411-12035-dns-parsing.pdf","title":"arXiv CS Paper — DNS Parsing","format":"PDF","odvPages":17,"refPages":17,"pageDelta":0,"pageMatch":true,"meanSsim":0.8547,"pageSsim":[0.8814,0.8279],"openable":true,"deepPageSamples":{"sampledPages":[1,9,17],"pageSsim":[0.8814,0.8806,0.8975]}},
-    {"file":"irs-form-w9.pdf","title":"IRS Form W-9 — Tax Form & AcroForm","format":"PDF","odvPages":6,"refPages":6,"pageDelta":0,"pageMatch":true,"meanSsim":0.8686,"pageSsim":[0.88,0.8571],"openable":true},
-    {"file":"irs-form-1040.pdf","title":"IRS Form 1040 (207 Fillable Fields)","format":"PDF","odvPages":2,"refPages":2,"pageDelta":0,"pageMatch":true,"meanSsim":0.8807,"pageSsim":[0.8717,0.8897],"openable":true},
-    {"file":"pdfjs-tracemonkey.pdf","title":"TraceMonkey PLDI Paper (14pp, Charts)","format":"PDF","odvPages":14,"refPages":14,"pageDelta":0,"pageMatch":true,"meanSsim":0.8717,"pageSsim":[0.8906,0.8528],"openable":true,"deepPageSamples":{"sampledPages":[1,7,14],"pageSsim":[0.8906,0.878,0.9298]}},
-    {"file":"pdfjs-blendmode.pdf","title":"PDF Transparency & Blend Modes (32 Imgs)","format":"PDF","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.9763,"pageSsim":[0.9763],"openable":true},
-    {"file":"pdfjs-colorkeymask.pdf","title":"Color-Key Image Masking & Tiling Pattern","format":"PDF","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.9977,"pageSsim":[0.9977],"openable":true},
-    {"file":"pdfjs-canvas-vectors.pdf","title":"Vector Canvas Curves, Paths & Clipping","format":"PDF","odvPages":2,"refPages":2,"pageDelta":0,"pageMatch":true,"meanSsim":0.9396,"pageSsim":[0.9512,0.928],"openable":true},
-    {"file":"pdfjs-rotation-mixed.pdf","title":"Mixed Page Rotations (0°/90°/180°/270°)","format":"PDF","odvPages":2,"refPages":2,"pageDelta":0,"pageMatch":true,"meanSsim":0.9991,"pageSsim":[0.9991,0.999],"openable":true},
-    {"file":"pdfjs-cmyk-jpeg.pdf","title":"DeviceCMYK JPEG Color Space Conversion","format":"PDF","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.9288,"pageSsim":[0.9288],"openable":true},
-    {"file":"poi-keyframes-shapes.pptx","title":"28-Slide Vector & Shape Deck (1,149 Els)","format":"PPTX","odvPages":28,"refPages":28,"pageDelta":0,"pageMatch":true,"meanSsim":0.8333,"pageSsim":[0.826,0.8405],"openable":true},
-    {"file":"poi-placeholder-colors.pptx","title":"Master & Layout Placeholder Colors","format":"PPTX","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.9971,"pageSsim":[0.9971],"openable":true},
-    {"file":"lo-odp-tile-background.odp","title":"ODP Tiled Bitmap Background & Shapes","format":"ODP","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.9133,"pageSsim":[0.9133],"openable":true},
-    {"file":"lo-slides-table-fill.odp","title":"ODP Slide Table Cell Fills & Borders","format":"ODP","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.9746,"pageSsim":[0.9746],"openable":true},
-    {"file":"lo-odt-floating-wrap.odt","title":"ODT Floating Header Wrap","format":"ODT","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.8181,"pageSsim":[0.8181],"openable":true},
-    {"file":"lo-odt-contextual-sections.odt","title":"ODT Contextual Spacing & Sections","format":"ODT","odvPages":2,"refPages":2,"pageDelta":0,"pageMatch":true,"meanSsim":0.9594,"pageSsim":[0.9283,0.9904],"openable":true},
-    {"file":"oxpt-complicated-layout.docx","title":"Complex Multi-Section Layout (TOC/Tables)","format":"DOCX","odvPages":10,"refPages":11,"pageDelta":-1,"pageMatch":false,"meanSsim":0.6773,"pageSsim":[0.8296,0.5249],"openable":true},
-    {"file":"lo-exotic-rotated-textframe.docx","title":"Rotated Text Frame & Floating Anchor","format":"DOCX","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.9856,"pageSsim":[0.9856],"openable":true},
-    {"file":"poi-chartex-modern.docx","title":"Modern Extended ChartEx Document","format":"DOCX","odvPages":3,"refPages":3,"pageDelta":0,"pageMatch":true,"meanSsim":0.8815,"pageSsim":[0.8043,0.9587],"openable":true},
-    {"file":"zenodo-21827592.docx","title":"How to write a dissertation: long document management for biomedical and forensic science students","format":"DOCX","odvPages":8,"refPages":9,"pageDelta":-1,"pageMatch":false,"meanSsim":0.7167,"pageSsim":[0.7167],"openable":false},
-    {"file":"zenodo-21878359.docx","title":"Medical Malpractice as a Multifactorial Phenomenon: Bioethics, Professional Responsibility, and Access to Jus…","format":"DOCX","odvPages":190,"refPages":193,"pageDelta":-3,"pageMatch":false,"meanSsim":0.9597,"pageSsim":[0.9597],"openable":false},
-    {"file":"zenodo-7715087.docx","title":"Selective availability: Problems in accessing older dissertation and thesis research","format":"DOCX","odvPages":8,"refPages":11,"pageDelta":-3,"pageMatch":false,"meanSsim":0.5496,"pageSsim":[0.5496],"openable":false},
-    {"file":"zenodo-21299013.docx","title":"Code for modification of CpG content in mRNA and structure prediction","format":"DOCX","odvPages":35,"refPages":32,"pageDelta":3,"pageMatch":false,"meanSsim":0.4278,"pageSsim":[0.4278],"openable":false},
-    {"file":"zenodo-8158615.docx","title":"Final PhD Thesis Report","format":"DOCX","odvPages":40,"refPages":46,"pageDelta":-6,"pageMatch":false,"meanSsim":0.6349,"pageSsim":[0.6349],"openable":false},
-    {"file":"zenodo-17538602.docx","title":"Objects Chapter 2 David Moreira PhD Dissertation","format":"DOCX","odvPages":24,"refPages":26,"pageDelta":-2,"pageMatch":false,"meanSsim":0.4806,"pageSsim":[0.4806],"openable":false},
-    {"file":"zenodo-8131114.docx","title":"MACE - Thesis Final report","format":"DOCX","odvPages":27,"refPages":28,"pageDelta":-1,"pageMatch":false,"meanSsim":0.6373,"pageSsim":[0.6373],"openable":false},
-    {"file":"zenodo-4781757.docx","title":"Dataset from my PhD thesis","format":"DOCX","odvPages":48,"refPages":48,"pageDelta":0,"pageMatch":true,"meanSsim":0.671,"pageSsim":[0.671],"openable":false},
-    {"file":"zenodo-14265682.docx","title":"Examining the Claims about the Relationship Between the Holocaust, and the Armenian","format":"DOCX","odvPages":18,"refPages":20,"pageDelta":-2,"pageMatch":false,"meanSsim":0.8633,"pageSsim":[0.8633],"openable":false},
-    {"file":"zenodo-10928559.docx","title":"VDJ-PCR","format":"DOCX","odvPages":143,"refPages":147,"pageDelta":-4,"pageMatch":false,"meanSsim":0.8792,"pageSsim":[0.8792],"openable":false},
-    {"file":"zenodo-18905167.docx","title":"Annexes to the PhD thesis \"Modelling Digital Agriculture: a Method and AI-infused Tool for Living Labs\"","format":"DOCX","odvPages":7,"refPages":7,"pageDelta":0,"pageMatch":true,"meanSsim":0.5528,"pageSsim":[0.5528],"openable":false},
-    {"file":"zenodo-5975896.docx","title":"OF autodetection paper - R.code","format":"DOCX","odvPages":36,"refPages":39,"pageDelta":-3,"pageMatch":false,"meanSsim":0.6625,"pageSsim":[0.6625],"openable":false},
-    {"file":"zenodo-23704181.docx","title":"Corpus for Thesis- Political Ideologies and Surveillance Culture in Biosecuritisation During COVID-19","format":"DOCX","odvPages":75,"refPages":76,"pageDelta":-1,"pageMatch":false,"meanSsim":0.7452,"pageSsim":[0.7452],"openable":false},
-    {"file":"zenodo-14105393.docx","title":"Data related to Catalytic methodologies for the valorization of C2 hydrocarbons and mechanistic studies","format":"DOCX","odvPages":142,"refPages":139,"pageDelta":3,"pageMatch":false,"meanSsim":0.7912,"pageSsim":[0.7912],"openable":false},
-    {"file":"zenodo-7988649.docx","title":"SAID MOHAMUD ABDI","format":"DOCX","odvPages":6,"refPages":6,"pageDelta":0,"pageMatch":true,"meanSsim":0.7002,"pageSsim":[0.7002],"openable":false},
-    {"file":"zenodo-17349381.docx","title":"Polish literature on fencing (1857-2024) [Dataset]","format":"DOCX","odvPages":37,"refPages":38,"pageDelta":-1,"pageMatch":false,"meanSsim":0.7534,"pageSsim":[0.7534],"openable":false},
-    {"file":"zenodo-19470662.docx","title":"Supplementary Materials for Species-Rich and Minimally Processed: Towards Healthier and More Sustainable Diets","format":"DOCX","odvPages":9,"refPages":9,"pageDelta":0,"pageMatch":true,"meanSsim":0.6444,"pageSsim":[0.6444],"openable":false},
-    {"file":"zenodo-24586155.docx","title":"A Dissertation Ditheorhetical Trifecta Anthemophotologicum Development Timeline Presentation Of A Researcher…","format":"DOCX","odvPages":1372,"refPages":1405,"pageDelta":-33,"pageMatch":false,"meanSsim":0.8169,"pageSsim":[0.8169],"openable":false},
-    {"file":"zenodo-24444304.docx","title":"Post Dissertation: A Clinical Field Study","format":"DOCX","odvPages":124,"refPages":149,"pageDelta":-25,"pageMatch":false,"meanSsim":0.6457,"pageSsim":[0.6457],"openable":false},
-    {"file":"zenodo-5748327.docx","title":"Functional changes in fortified places: Strategy and defensive architecture in the Medieval and Early Modern…","format":"DOCX","odvPages":33,"refPages":38,"pageDelta":-5,"pageMatch":false,"meanSsim":0.6235,"pageSsim":[0.6235],"openable":false},
-    {"file":"zenodo-6806109.docx","title":"Master thesis :","format":"DOCX","odvPages":2,"refPages":2,"pageDelta":0,"pageMatch":true,"meanSsim":0.8533,"pageSsim":[0.8533],"openable":false},
-    {"file":"zenodo-14881825.docx","title":"INTERNAL CONTROLS AND ORGANIZATIONAL PERFORMANCE IN SELECTED NON GOVERMENTAL ORGANIZATIONS IN MOGADISHU, BANA…","format":"DOCX","odvPages":87,"refPages":88,"pageDelta":-1,"pageMatch":false,"meanSsim":0.9273,"pageSsim":[0.9273],"openable":false},
-    {"file":"zenodo-14900592.docx","title":"Implementation of e-procurement on organizational performance in Mogadishu-Somalia","format":"DOCX","odvPages":70,"refPages":68,"pageDelta":2,"pageMatch":false,"meanSsim":0.9456,"pageSsim":[0.9456],"openable":false},
-    {"file":"zenodo-13766313.docx","title":"The Proof Of Truth","format":"DOCX","odvPages":16,"refPages":17,"pageDelta":-1,"pageMatch":false,"meanSsim":0.848,"pageSsim":[0.848],"openable":false},
-    {"file":"zenodo-17694843.docx","title":"Producto integrador construcción de una fuente secundaria de información","format":"DOCX","odvPages":43,"refPages":42,"pageDelta":1,"pageMatch":false,"meanSsim":0.8882,"pageSsim":[0.8882],"openable":false},
-    {"file":"zenodo-20655572.docx","title":"Language and Lock-in: A Critical Discourse Analysis of CCUS Policy Persistence","format":"DOCX","odvPages":107,"refPages":123,"pageDelta":-16,"pageMatch":false,"meanSsim":0.8964,"pageSsim":[0.8964],"openable":false},
-    {"file":"zenodo-14186392.docx","title":"Digitaler Anhang Dissertation Tobias Bier","format":"DOCX","odvPages":2,"refPages":4,"pageDelta":-2,"pageMatch":false,"meanSsim":0.5947,"pageSsim":[0.5947],"openable":false},
-    {"file":"zenodo-12699034.docx","title":"Anhang und Daten: Notstandsspruchpraxis als Menschenrechtssystemschutz (Mohr Siebeck)","format":"DOCX","odvPages":28,"refPages":32,"pageDelta":-4,"pageMatch":false,"meanSsim":0.9816,"pageSsim":[0.9816],"openable":false},
-    {"file":"zenodo-8026121.docx","title":"This Dissertation Is Submitted As Partial Fulfillment Of The Requirements For The Award Of The","format":"DOCX","odvPages":7,"refPages":7,"pageDelta":0,"pageMatch":true,"meanSsim":0.7079,"pageSsim":[0.7079],"openable":false},
-    {"file":"zenodo-20614809.docx","title":"Dissertation corpus \"Configurations of Tumblr humor\"","format":"DOCX","odvPages":676,"refPages":680,"pageDelta":-4,"pageMatch":false,"meanSsim":0.7111,"pageSsim":[0.7111],"openable":false},
-    {"file":"zenodo-17309820.docx","title":"Supplemental Figures for dissertation chapter 3","format":"DOCX","odvPages":13,"refPages":14,"pageDelta":-1,"pageMatch":false,"meanSsim":0.7466,"pageSsim":[0.7466],"openable":false},
-    {"file":"zenodo-16789240.docx","title":"Walters dissertation data management and protocol","format":"DOCX","odvPages":3,"refPages":4,"pageDelta":-1,"pageMatch":false,"meanSsim":0.5722,"pageSsim":[0.5722],"openable":false},
-    {"file":"zenodo-11114039.docx","title":"Political Dynamics that POLAND and TURKEY Share and Diverge in the context of European Union (EU) Integration","format":"DOCX","odvPages":159,"refPages":167,"pageDelta":-8,"pageMatch":false,"meanSsim":0.9464,"pageSsim":[0.9464],"openable":false},
-    {"file":"zenodo-8201267.docx","title":"The new old Afghanistan: The legitimacy of the Taliban regime and the consequences of den","format":"DOCX","odvPages":38,"refPages":34,"pageDelta":4,"pageMatch":false,"meanSsim":0.9011,"pageSsim":[0.9011],"openable":false},
-    {"file":"zenodo-10183862.docx","title":"Lived Experiences of Educational Administrators in the Marshall Islands on Americanization: A Phenomenologica…","format":"DOCX","odvPages":109,"refPages":110,"pageDelta":-1,"pageMatch":false,"meanSsim":0.9217,"pageSsim":[0.9217],"openable":false},
-    {"file":"zenodo-8004381.docx","title":"A Critical Analysis of the Impact of Corruption on the Rule of Law in Somalia","format":"DOCX","odvPages":7,"refPages":7,"pageDelta":0,"pageMatch":true,"meanSsim":0.9381,"pageSsim":[0.9381],"openable":false},
-    {"file":"zenodo-8227467.docx","title":"THE IMPACT OF PRINCIPAL LEADERSHIP STYLE ON TEACHER\"S JOB PERFORMANCE AT SOME SELECTED PRIVATE SCHOOLS IN GAR…","format":"DOCX","odvPages":6,"refPages":6,"pageDelta":0,"pageMatch":true,"meanSsim":0.7071,"pageSsim":[0.7071],"openable":false},
-    {"file":"zenodo-15020393.docx","title":"PRBM Design and optimization of large deflection multiple flexure compliant joint","format":"DOCX","odvPages":30,"refPages":31,"pageDelta":-1,"pageMatch":false,"meanSsim":0.5915,"pageSsim":[0.5915],"openable":false},
-    {"file":"zenodo-10572676.docx","title":"Tensile testing data for project \"Cleaning of church textiles\", RAÄ-2022-0924","format":"DOCX","odvPages":9,"refPages":9,"pageDelta":0,"pageMatch":true,"meanSsim":0.7674,"pageSsim":[0.7674],"openable":false},
-    {"file":"zenodo-15785404.docx","title":"Supplementary Data for the PhD thesis \"Advancing Computational Reproducibility: Towards a Standardised Cross-…","format":"DOCX","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.6201,"pageSsim":[0.6201],"openable":false},
-    {"file":"zenodo-7850012.odt","title":"Healing Communities. What if we collectively had the capacity to overcome any crisis in a matter of days? [th…","format":"ODT","odvPages":3,"refPages":4,"pageDelta":-1,"pageMatch":false,"meanSsim":0.5282,"pageSsim":[0.5282],"openable":false},
-    {"file":"zenodo-17360550.odt","title":"!Depricated! \"ΔC → to → ΔL\" A thesis that may induce a paradigm-change","format":"ODT","odvPages":3,"refPages":3,"pageDelta":0,"pageMatch":true,"meanSsim":0.6289,"pageSsim":[0.6289],"openable":false},
-    {"file":"zenodo-14197227.odt","title":"Ship wakes observed by Synthetic Aperture Radar augmented by manually retraced wake components","format":"ODT","odvPages":7,"refPages":9,"pageDelta":-2,"pageMatch":false,"meanSsim":0.5116,"pageSsim":[0.5116],"openable":false},
-    {"file":"zenodo-22045086.odt","title":"Distributed AI: A European Path to the Frontier. A Manifesto for a European Network for the Distributed Devel…","format":"ODT","odvPages":18,"refPages":19,"pageDelta":-1,"pageMatch":false,"meanSsim":0.5321,"pageSsim":[0.5321],"openable":false},
-    {"file":"zenodo-24071341.odt","title":"Convergenze Semantiche, Morfologiche e Simboliche nella Cultura Materiale: Dal Motivo Solare Nuragico e Villa…","format":"ODT","odvPages":76,"refPages":78,"pageDelta":-2,"pageMatch":false,"meanSsim":0.7064,"pageSsim":[0.7064],"openable":false},
-    {"file":"zenodo-5204470.odt","title":"Scholastic Theology [IO Islamic 1258] Anthology of Shīʿa theological works","format":"ODT","odvPages":8,"refPages":8,"pageDelta":0,"pageMatch":true,"meanSsim":0.5387,"pageSsim":[0.5387],"openable":false},
-    {"file":"zenodo-14051058.odt","title":"Finland-based officers in Russian imperial military service 1717-1917 - a catalogue","format":"ODT","odvPages":993,"refPages":1016,"pageDelta":-23,"pageMatch":false,"meanSsim":0.5889,"pageSsim":[0.5889],"openable":false},
-    {"file":"zenodo-20596507.odt","title":"Improving the Research Software Review Process of License Scanner Output - Artifacts","format":"ODT","odvPages":3,"refPages":4,"pageDelta":-1,"pageMatch":false,"meanSsim":0.5354,"pageSsim":[0.5354],"openable":false},
-    {"file":"zenodo-21982070.odt","title":"THE CELESTIAL HOURGLASS & THE GOVERNING CIRCLE","format":"ODT","odvPages":6,"refPages":6,"pageDelta":0,"pageMatch":true,"meanSsim":0.4786,"pageSsim":[0.4786],"openable":false},
-    {"file":"zenodo-19193412.odt","title":"The VZV Fonction in MS Diagnosis","format":"ODT","odvPages":75,"refPages":100,"pageDelta":-25,"pageMatch":false,"meanSsim":1,"pageSsim":[1],"openable":false},
-    {"file":"zenodo-18190048.odt","title":"Universal Scale Change as a Unifying Scientific Principle","format":"ODT","odvPages":5,"refPages":7,"pageDelta":-2,"pageMatch":false,"meanSsim":0.5591,"pageSsim":[0.5591],"openable":false},
-    {"file":"zenodo-17924877.odt","title":"Band 7 Die Metaphysik des Willens Die Anomalie als Erkenntniskatalysator Der Fortlaufende Fehler","format":"ODT","odvPages":10,"refPages":10,"pageDelta":0,"pageMatch":true,"meanSsim":0.6184,"pageSsim":[0.6184],"openable":false},
-    {"file":"zenodo-6730561.pdf","title":"Machine Learning for Programming Language Processing","format":"PDF","odvPages":168,"refPages":168,"pageDelta":0,"pageMatch":true,"meanSsim":0.9919,"pageSsim":[0.9919],"openable":false},
-    {"file":"zenodo-17248206.pdf","title":"Isolation and Selection of Petroleum-Degrading Local Microorganisms and Biosurfactant Production","format":"PDF","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.8407,"pageSsim":[0.8407],"openable":false},
-    {"file":"zenodo-17148449.pdf","title":"Applied Implicit Computational Complexity","format":"PDF","odvPages":432,"refPages":432,"pageDelta":0,"pageMatch":true,"meanSsim":0.9586,"pageSsim":[0.9586],"openable":false},
-    {"file":"zenodo-12706040.pdf","title":"Learning With and From Aikido - Benchmarking: open access appendix to the dissertation","format":"PDF","odvPages":2,"refPages":2,"pageDelta":0,"pageMatch":true,"meanSsim":0.9312,"pageSsim":[0.9312],"openable":false},
-    {"file":"zenodo-6311369.pdf","title":"Florida State University (FSU) iSchool Storytelling Evening Event","format":"PDF","odvPages":11,"refPages":11,"pageDelta":0,"pageMatch":true,"meanSsim":0.7476,"pageSsim":[0.7476],"openable":false},
-    {"file":"zenodo-3368566.pdf","title":"Dissertations and other culminating projects: Using LMS course design and assessment for retention, progressi…","format":"PDF","odvPages":4,"refPages":4,"pageDelta":0,"pageMatch":true,"meanSsim":0.8803,"pageSsim":[0.8803],"openable":false},
-    {"file":"zenodo-8288923.pdf","title":"Optimization of information prozesses in the educational system of republik of austria","format":"PDF","odvPages":205,"refPages":205,"pageDelta":0,"pageMatch":true,"meanSsim":0.9661,"pageSsim":[0.9661],"openable":false},
-    {"file":"zenodo-16803676.pdf","title":"A Review of Luca Esposito's Dissertation: An analysis of renewable energy policies, markets, and resources, t…","format":"PDF","odvPages":15,"refPages":15,"pageDelta":0,"pageMatch":true,"meanSsim":0.9829,"pageSsim":[0.9829],"openable":false},
-    {"file":"zenodo-10144191.pdf","title":"Odd Incongruent Restricted Disjoint Covering Systems","format":"PDF","odvPages":6,"refPages":6,"pageDelta":0,"pageMatch":true,"meanSsim":0.9733,"pageSsim":[0.9733],"openable":false},
-    {"file":"zenodo-17643030.pdf","title":"From Fragmented to Unified: A Pipe Organ Database Initiative","format":"PDF","odvPages":18,"refPages":18,"pageDelta":0,"pageMatch":true,"meanSsim":0.8992,"pageSsim":[0.8992],"openable":false},
-    {"file":"zenodo-10894489.pdf","title":"Datasets of the Doctoral Dissertation: \"A Geoarchaeological Approach to the Materiality and Historical Ecolog…","format":"PDF","odvPages":354,"refPages":354,"pageDelta":0,"pageMatch":true,"meanSsim":0.9576,"pageSsim":[0.9576],"openable":false},
-    {"file":"zenodo-19166456.pdf","title":"Dobór parametrów syntezy i nanoszenia powłok zol - żelowych przeznaczonych do pracy w warunkach złożonych","format":"PDF","odvPages":134,"refPages":134,"pageDelta":0,"pageMatch":true,"meanSsim":0.9694,"pageSsim":[0.9694],"openable":false},
-    {"file":"zenodo-19401289.pdf","title":"Relationship between teachers' digital competencies and the acceptance and use of Artificial Intelligence dur…","format":"PDF","odvPages":17,"refPages":17,"pageDelta":0,"pageMatch":true,"meanSsim":0.8049,"pageSsim":[0.8049],"openable":false},
-    {"file":"zenodo-23583284.pdf","title":"Examining the interplay among AI, dissertation writing, and critical thinking skills: A mixed-methods study o…","format":"PDF","odvPages":28,"refPages":28,"pageDelta":0,"pageMatch":true,"meanSsim":0.8434,"pageSsim":[0.8434],"openable":false},
-    {"file":"zenodo-7890925.pdf","title":"Keskintaş, Orhan. Adalet, Ahlâk ve Nizam Osmanlı Siyasetnameleri. İstanbul: İletişim Yayınları, 2017. 344 Say…","format":"PDF","odvPages":10,"refPages":10,"pageDelta":0,"pageMatch":true,"meanSsim":0.9782,"pageSsim":[0.9782],"openable":false},
-    {"file":"zenodo-21401255.pdf","title":"Customer Relationship Management through Genetic Data: Dissertation Abstract","format":"PDF","odvPages":30,"refPages":30,"pageDelta":0,"pageMatch":true,"meanSsim":0.9906,"pageSsim":[0.9906],"openable":false},
-    {"file":"zenodo-13312322.pdf","title":"Re-Membering Nation: The Presentation of Afghanistan in the Novels of Atiq Rahimi and Khaled Hosseini","format":"PDF","odvPages":4,"refPages":4,"pageDelta":0,"pageMatch":true,"meanSsim":0.8001,"pageSsim":[0.8001],"openable":false},
-    {"file":"zenodo-17643051.pdf","title":"Heritage Data Processor (HDP): A Modular Architecture for Processing and Persistently Storing Multimodal Cult…","format":"PDF","odvPages":42,"refPages":42,"pageDelta":0,"pageMatch":true,"meanSsim":0.9123,"pageSsim":[0.9123],"openable":false},
-    {"file":"zenodo-15743682.pdf","title":"REPRÉSENTATIONS SOCIALES ET RAPPORT À L'ÉCRIT : ANALYSE DES MÉMOIRES DE MASTER ET THÈSES DE DOCTORAT","format":"PDF","odvPages":20,"refPages":20,"pageDelta":0,"pageMatch":true,"meanSsim":0.9048,"pageSsim":[0.9048],"openable":false},
-    {"file":"zenodo-5142284.pdf","title":"Hans Hermas Überlegungen zur Bildhaftigkeit des Films im Vergleich mit anderen Darstellungsformen -- Vorstell…","format":"PDF","odvPages":20,"refPages":20,"pageDelta":0,"pageMatch":true,"meanSsim":0.8852,"pageSsim":[0.8852],"openable":false},
-    {"file":"zenodo-23995388.pdf","title":"FROM DIGITAL CONSUMPTION TO PEDAGOGICAL CREATION: TRANSFORMING PRE-SERVICE PRIMARY TEACHERS INTO DESIGNERS OF…","format":"PDF","odvPages":6,"refPages":6,"pageDelta":0,"pageMatch":true,"meanSsim":0.8558,"pageSsim":[0.8558],"openable":false},
-    {"file":"zenodo-10651714.pdf","title":"What is Difference of Acknowledged Entities in Different Disciplines? — A Case Study of Doctoral Dissertation…","format":"PDF","odvPages":2,"refPages":2,"pageDelta":0,"pageMatch":true,"meanSsim":0.8249,"pageSsim":[0.8249],"openable":false},
-    {"file":"zenodo-6801613.pdf","title":"Highly qualified scientific personnel in renewable energy in 2000-2021: postgraduate studies, dissertation co…","format":"PDF","odvPages":11,"refPages":11,"pageDelta":0,"pageMatch":true,"meanSsim":0.9074,"pageSsim":[0.9074],"openable":false},
-    {"file":"zenodo-17512348.pdf","title":"Ausgelagerter Anhang zur Dissertationsschrift (Kirche auf Zeit?) von Maximilian Lintz-Piechowiak","format":"PDF","odvPages":124,"refPages":124,"pageDelta":0,"pageMatch":true,"meanSsim":0.979,"pageSsim":[0.979],"openable":false},
-    {"file":"zenodo-4707297.pdf","title":"Jorge Semedo de Matos \"Roteiros e rotas portuguesas no Oriente nos séculos XVI e XVII\" (RUTTER Book Review No…","format":"PDF","odvPages":3,"refPages":3,"pageDelta":0,"pageMatch":true,"meanSsim":0.7273,"pageSsim":[0.7273],"openable":false},
-    {"file":"zenodo-20541908.pdf","title":"Overview of Lithuania's Strategic Planning System","format":"PDF","odvPages":6,"refPages":6,"pageDelta":0,"pageMatch":true,"meanSsim":0.8611,"pageSsim":[0.8611],"openable":false},
-    {"file":"zenodo-3825734.pdf","title":"Metasynthesis: Issues To Consider For Online Doctoral Dissertations","format":"PDF","odvPages":17,"refPages":17,"pageDelta":0,"pageMatch":true,"meanSsim":0.9711,"pageSsim":[0.9711],"openable":false},
-    {"file":"zenodo-14787354.pdf","title":"Signaling of oligogalacturonides in immunity against microbes and insects. Doctoral dissertation.","format":"PDF","odvPages":116,"refPages":116,"pageDelta":0,"pageMatch":true,"meanSsim":0.9892,"pageSsim":[0.9892],"openable":false},
-    {"file":"zenodo-7084685.pdf","title":"The analysis of the contribution of dissertations openness in the advancement of Open Science in Serbia","format":"PDF","odvPages":4,"refPages":4,"pageDelta":0,"pageMatch":true,"meanSsim":0.8408,"pageSsim":[0.8408],"openable":false},
-    {"file":"zenodo-19400706.pdf","title":"Pedagogical leadership and educational quality: A case study in higher education","format":"PDF","odvPages":17,"refPages":17,"pageDelta":0,"pageMatch":true,"meanSsim":0.8895,"pageSsim":[0.8895],"openable":false},
-    {"file":"zenodo-7858960.pdf","title":"Online Doctoral Students' Perception of Autonomy Support to Progress in Dissertation","format":"PDF","odvPages":24,"refPages":24,"pageDelta":0,"pageMatch":true,"meanSsim":0.9701,"pageSsim":[0.9701],"openable":false},
-    {"file":"zenodo-21846416.pdf","title":"From Topic to Defense: The Postgraduate Dissertation Survival Guide","format":"PDF","odvPages":47,"refPages":47,"pageDelta":0,"pageMatch":true,"meanSsim":0.7983,"pageSsim":[0.7983],"openable":false},
-    {"file":"zenodo-22688296.pdf","title":"Does Education Shape the Emotionally Intelligent Technology Leader? Educational Attainment, Emotional Intelli…","format":"PDF","odvPages":5,"refPages":5,"pageDelta":0,"pageMatch":true,"meanSsim":0.8539,"pageSsim":[0.8539],"openable":false},
-    {"file":"zenodo-4771105.pptx","title":"An examination of demographic differences in obtaining investment and financial planning information","format":"PPTX","odvPages":42,"refPages":42,"pageDelta":0,"pageMatch":true,"meanSsim":0.8149,"pageSsim":[0.8149],"openable":false},
-    {"file":"zenodo-14450783.pptx","title":"Depositing and disseminating your PhD dissertation in the context of open science","format":"PPTX","odvPages":73,"refPages":73,"pageDelta":0,"pageMatch":true,"meanSsim":0.8615,"pageSsim":[0.8615],"openable":false},
-    {"file":"zenodo-801882.pptx","title":"Tracking the Elusive PhD Thesis","format":"PPTX","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.6809,"pageSsim":[0.6809],"openable":false},
-    {"file":"zenodo-7573236.pptx","title":"Circuit des thèses à Sorbonne Université","format":"PPTX","odvPages":18,"refPages":18,"pageDelta":0,"pageMatch":true,"meanSsim":0.8706,"pageSsim":[0.8706],"openable":false},
-    {"file":"zenodo-4648050.pptx","title":"Stacking Sequences Optimization of Laminated Composites for Maximum Buckling Strength by Stochastic Search Me…","format":"PPTX","odvPages":36,"refPages":36,"pageDelta":0,"pageMatch":true,"meanSsim":0.8622,"pageSsim":[0.8622],"openable":false},
-    {"file":"zenodo-8017480.pptx","title":"Track infrastructure and Train lines","format":"PPTX","odvPages":57,"refPages":57,"pageDelta":0,"pageMatch":true,"meanSsim":0.7531,"pageSsim":[0.7531],"openable":false},
-    {"file":"zenodo-3251763.pptx","title":"Developing a machine-actionable process model for ethical approval workflows","format":"PPTX","odvPages":38,"refPages":38,"pageDelta":0,"pageMatch":true,"meanSsim":0.7732,"pageSsim":[0.7732],"openable":false},
-    {"file":"zenodo-7089856.pptx","title":"Understanding metadata item records for electronic theses and dissertations in institutional repositories","format":"PPTX","odvPages":58,"refPages":58,"pageDelta":0,"pageMatch":true,"meanSsim":0.7154,"pageSsim":[0.7154],"openable":false},
-    {"file":"zenodo-17611421.pptx","title":"Phd thesis (7) awarded under guidance of Dr.Raju at Bahirdar University, Ethiopia","format":"PPTX","odvPages":50,"refPages":50,"pageDelta":0,"pageMatch":true,"meanSsim":0.6914,"pageSsim":[0.6914],"openable":false},
-    {"file":"zenodo-4956734.pptx","title":"Influence of mobile genetic elements on the dissemination of important resistance determinants in commensale…","format":"PPTX","odvPages":7,"refPages":7,"pageDelta":0,"pageMatch":true,"meanSsim":0.8655,"pageSsim":[0.8655],"openable":false},
-    {"file":"zenodo-14708971.odp","title":"Research data management in the context of open science","format":"ODP","odvPages":16,"refPages":16,"pageDelta":0,"pageMatch":true,"meanSsim":0.8625,"pageSsim":[0.8625],"openable":false},
-    {"file":"zenodo-18878611.odp","title":"The Scholarly Book and the Digital Commons","format":"ODP","odvPages":11,"refPages":11,"pageDelta":0,"pageMatch":true,"meanSsim":0.8579,"pageSsim":[0.8579],"openable":false},
-    {"file":"zenodo-8335925.odp","title":"Of hopes, villains, and Trojan horses: Open Access academic publishing and its battlefields (Public defence o…","format":"ODP","odvPages":38,"refPages":38,"pageDelta":0,"pageMatch":true,"meanSsim":0.8413,"pageSsim":[0.8413],"openable":false},
-    {"file":"zenodo-2559998.odp","title":"FAIR Ethics: Making Ethical Review Processes more Machine Actionable","format":"ODP","odvPages":19,"refPages":19,"pageDelta":0,"pageMatch":true,"meanSsim":0.5327,"pageSsim":[0.5327],"openable":false},
-    {"file":"zenodo-18878555.odp","title":"Archiving and preserving PhD theses: Implications for open access","format":"ODP","odvPages":23,"refPages":23,"pageDelta":0,"pageMatch":true,"meanSsim":0.8855,"pageSsim":[0.8855],"openable":false},
-    {"file":"pdfjs/ArabicCIDTrueType.pdf","title":"Arabic CID TrueType","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9518,"pageSsim":[0.9518],"openable":false},
-    {"file":"pdfjs/acroform_calculation_order.pdf","title":"AcroForm Calculation Order","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9988,"pageSsim":[0.9988],"openable":false},
-    {"file":"pdfjs/annotation-ink-without-appearance.pdf","title":"Annotation Ink Without Appearance","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9881,"pageSsim":[0.9881],"openable":false},
-    {"file":"pdfjs/axial_shading_pattern_matrix.pdf","title":"Axial Shading Pattern Matrix","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.8867,"pageSsim":[0.8867],"openable":false},
-    {"file":"pdfjs/blendmode.pdf","title":"Blendmode","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9762,"pageSsim":[0.9762],"openable":false},
-    {"file":"pdfjs/checkbox_no_appearance.pdf","title":"Checkbox No Appearance","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9983,"pageSsim":[0.9983],"openable":false},
-    {"file":"pdfjs/cid_cff.pdf","title":"CID CFF","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9881,"pageSsim":[0.9881],"openable":false},
-    {"file":"pdfjs/clippath.pdf","title":"Clippath","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9703,"pageSsim":[0.9703],"openable":false},
-    {"file":"pdfjs/colorkeymask.pdf","title":"Colorkeymask","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9977,"pageSsim":[0.9977],"openable":false},
-    {"file":"pdfjs/copy_paste_ligatures.pdf","title":"Copy Paste Ligatures","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9213,"pageSsim":[0.9213],"openable":false},
-    {"file":"pdfjs/file_url_link.pdf","title":"File URL Link","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.8539,"pageSsim":[0.8539],"openable":false},
-    {"file":"pdfjs/function_based_shading.pdf","title":"Function Based Shading","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":null,"pageSsim":[],"openable":false},
-    {"file":"pdfjs/gradientfill.pdf","title":"Gradientfill","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9981,"pageSsim":[0.9981],"openable":false},
-    {"file":"pdfjs/highlight.pdf","title":"Highlight","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9884,"pageSsim":[0.9884],"openable":false},
-    {"file":"pdfjs/issue18768_type3.pdf","title":"Issue 18768 Type 3","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9799,"pageSsim":[0.9799],"openable":false},
-    {"file":"pdfjs/issue7847_radial.pdf","title":"Issue 7847 Radial","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9851,"pageSsim":[0.9851],"openable":false},
-    {"file":"pdfjs/jbig2_symbol_offset.pdf","title":"JBIG2 Symbol Offset","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.976,"pageSsim":[0.976],"openable":false},
-    {"file":"pdfjs/jpx_smaskindata.pdf","title":"JPX Smaskindata","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.5817,"pageSsim":[0.5817],"openable":false},
-    {"file":"pdfjs/jpx_subsampling.pdf","title":"JPX Subsampling","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.4983,"pageSsim":[0.4983],"openable":false},
-    {"file":"pdfjs/knockout_smask.pdf","title":"Knockout SMask","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.8924,"pageSsim":[0.8924],"openable":false},
-    {"file":"pdfjs/radial_gradients.pdf","title":"Radial Gradients","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9695,"pageSsim":[0.9686,0.9704],"openable":false},
-    {"file":"pdfjs/red_stamp.pdf","title":"Red Stamp","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9958,"pageSsim":[0.9958],"openable":false},
-    {"file":"pdfjs/rotated.pdf","title":"Rotated","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9981,"pageSsim":[0.9981],"openable":false},
-    {"file":"pdfjs/simpletype3font.pdf","title":"Simpletype3font","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.998,"pageSsim":[0.998],"openable":false},
-    {"file":"pdfjs/smask_alpha_bc.pdf","title":"SMask Alpha Bc","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9827,"pageSsim":[0.9827],"openable":false},
-    {"file":"pdfjs/structure_form_xobject_mcid.pdf","title":"Structure Form Xobject MCID","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9808,"pageSsim":[0.9815,0.98],"openable":false},
-    {"file":"pdfjs/text_clip_cff_cid.pdf","title":"Text Clip CFF CID","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.7641,"pageSsim":[0.7641],"openable":false},
-    {"file":"pdfjs/tiling-pattern-fold-order.pdf","title":"Tiling Pattern Fold Order","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.8647,"pageSsim":[0.8647],"openable":false},
-    {"file":"pdfjs/tiling-pattern-tiny-steps.pdf","title":"Tiling Pattern Tiny Steps","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":null,"pageSsim":[],"openable":false},
-    {"file":"pdfjs/tiling_patterns_variations.pdf","title":"Tiling Patterns Variations","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9582,"pageSsim":[0.9582],"openable":false},
-    {"file":"pdfjs/vertical.pdf","title":"Vertical","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9884,"pageSsim":[0.9807,0.9961],"openable":false},
-    {"file":"pdfjs/xref_command_missing.pdf","title":"xref Command Missing","format":"PDF","odvPages":null,"refPages":null,"pageDelta":0,"pageMatch":true,"meanSsim":0.9249,"pageSsim":[0.9249],"openable":false}
+    {
+      "file": "ieee-transactions-two-column.docx",
+      "title": "IEEE Transactions Two-Column",
+      "format": "DOCX",
+      "odvPages": 6,
+      "refPages": 7,
+      "pageDelta": -1,
+      "pageMatch": false,
+      "meanSsim": 0.6161,
+      "pageSsim": [
+        0.6367,
+        0.5954
+      ],
+      "openable": true
+    },
+    {
+      "file": "hart-natural-law-thesis.docx",
+      "title": "Jurisprudence Thesis (77 Footnotes)",
+      "format": "DOCX",
+      "odvPages": 30,
+      "refPages": 30,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.5853,
+      "pageSsim": [
+        0.7003,
+        0.4702
+      ],
+      "openable": true,
+      "deepPageSamples": {
+        "sampledPages": [
+          1,
+          15,
+          30
+        ],
+        "pageSsim": [
+          0.7003,
+          0.517,
+          0.9938
+        ]
+      }
+    },
+    {
+      "file": "hart-natural-law-thesis.odt",
+      "title": "Jurisprudence Thesis (ODT)",
+      "format": "ODT",
+      "odvPages": 30,
+      "refPages": 30,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.6288,
+      "pageSsim": [
+        0.7085,
+        0.5491
+      ],
+      "openable": true
+    },
+    {
+      "file": "bme-engineering-thesis.docx",
+      "title": "BME Engineering Thesis",
+      "format": "DOCX",
+      "odvPages": 29,
+      "refPages": 29,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8043,
+      "pageSsim": [
+        0.6632,
+        0.9453
+      ],
+      "openable": true,
+      "deepPageSamples": {
+        "sampledPages": [
+          1,
+          15,
+          29
+        ],
+        "pageSsim": [
+          0.6632,
+          0.8816,
+          0.9975
+        ]
+      }
+    },
+    {
+      "file": "ucl-thesis-template.docx",
+      "title": "UCL PhD Thesis",
+      "format": "DOCX",
+      "odvPages": 47,
+      "refPages": 38,
+      "pageDelta": 9,
+      "pageMatch": false,
+      "meanSsim": 0.8582,
+      "pageSsim": [
+        0.9225,
+        0.7938
+      ],
+      "openable": true,
+      "deepPageSamples": {
+        "sampledPages": [
+          1,
+          24,
+          47
+        ],
+        "pageSsim": [
+          0.9225,
+          0.9077,
+          0.8558
+        ]
+      }
+    },
+    {
+      "file": "libreoffice-thesis.odt",
+      "title": "LibreOffice Thesis (ODT)",
+      "format": "ODT",
+      "odvPages": 28,
+      "refPages": 28,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9391,
+      "pageSsim": [
+        0.8876,
+        0.9905
+      ],
+      "openable": true,
+      "deepPageSamples": {
+        "sampledPages": [
+          1,
+          14,
+          28
+        ],
+        "pageSsim": [
+          0.8876,
+          0.5296,
+          0.982
+        ]
+      }
+    },
+    {
+      "file": "lo-docx-chart.docx",
+      "title": "Embedded Word Chart",
+      "format": "DOCX",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9724,
+      "pageSsim": [
+        0.9724
+      ],
+      "openable": true
+    },
+    {
+      "file": "lo-equation-captions.docx",
+      "title": "STEM Equations & Captions",
+      "format": "DOCX",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9836,
+      "pageSsim": [
+        0.9836
+      ],
+      "openable": true
+    },
+    {
+      "file": "sample-deck.pptx",
+      "title": "Sample Presentation Deck",
+      "format": "PPTX",
+      "odvPages": 3,
+      "refPages": 3,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9109,
+      "pageSsim": [
+        0.9112,
+        0.9105
+      ],
+      "openable": true
+    },
+    {
+      "file": "poi-themes.pptx",
+      "title": "Multi-Theme Master Deck (10 Slides)",
+      "format": "PPTX",
+      "odvPages": 10,
+      "refPages": 10,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9182,
+      "pageSsim": [
+        0.9163,
+        0.9201
+      ],
+      "openable": true
+    },
+    {
+      "file": "poi-chart-picture-bg.pptx",
+      "title": "Embedded Chart Slide (Picture Bg)",
+      "format": "PPTX",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.895,
+      "pageSsim": [
+        0.895
+      ],
+      "openable": true
+    },
+    {
+      "file": "lo-shapes-test.odp",
+      "title": "Impress Vector Shapes & Tables (8 Slides)",
+      "format": "ODP",
+      "odvPages": 8,
+      "refPages": 8,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9262,
+      "pageSsim": [
+        0.9167,
+        0.9356
+      ],
+      "openable": true
+    },
+    {
+      "file": "lo-slides-cellspan.odp",
+      "title": "OpenDocument Table Cell-Span Slide",
+      "format": "ODP",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9638,
+      "pageSsim": [
+        0.9638
+      ],
+      "openable": true
+    },
+    {
+      "file": "rfc9457-problem-details.pdf",
+      "title": "IETF RFC 9457 — Problem Details",
+      "format": "PDF",
+      "odvPages": 16,
+      "refPages": 16,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9701,
+      "pageSsim": [
+        0.9596,
+        0.9805
+      ],
+      "openable": true
+    },
+    {
+      "file": "arxiv-2411-12035-dns-parsing.pdf",
+      "title": "arXiv CS Paper — DNS Parsing",
+      "format": "PDF",
+      "odvPages": 17,
+      "refPages": 17,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8547,
+      "pageSsim": [
+        0.8814,
+        0.8279
+      ],
+      "openable": true,
+      "deepPageSamples": {
+        "sampledPages": [
+          1,
+          9,
+          17
+        ],
+        "pageSsim": [
+          0.8814,
+          0.8806,
+          0.8975
+        ]
+      }
+    },
+    {
+      "file": "irs-form-w9.pdf",
+      "title": "IRS Form W-9 — Tax Form & AcroForm",
+      "format": "PDF",
+      "odvPages": 6,
+      "refPages": 6,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8686,
+      "pageSsim": [
+        0.88,
+        0.8571
+      ],
+      "openable": true
+    },
+    {
+      "file": "irs-form-1040.pdf",
+      "title": "IRS Form 1040 (207 Fillable Fields)",
+      "format": "PDF",
+      "odvPages": 2,
+      "refPages": 2,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8807,
+      "pageSsim": [
+        0.8717,
+        0.8897
+      ],
+      "openable": true
+    },
+    {
+      "file": "pdfjs-tracemonkey.pdf",
+      "title": "TraceMonkey PLDI Paper (14pp, Charts)",
+      "format": "PDF",
+      "odvPages": 14,
+      "refPages": 14,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8717,
+      "pageSsim": [
+        0.8906,
+        0.8528
+      ],
+      "openable": true,
+      "deepPageSamples": {
+        "sampledPages": [
+          1,
+          7,
+          14
+        ],
+        "pageSsim": [
+          0.8906,
+          0.878,
+          0.9298
+        ]
+      }
+    },
+    {
+      "file": "pdfjs-blendmode.pdf",
+      "title": "PDF Transparency & Blend Modes (32 Imgs)",
+      "format": "PDF",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9763,
+      "pageSsim": [
+        0.9763
+      ],
+      "openable": true
+    },
+    {
+      "file": "pdfjs-colorkeymask.pdf",
+      "title": "Color-Key Image Masking & Tiling Pattern",
+      "format": "PDF",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9977,
+      "pageSsim": [
+        0.9977
+      ],
+      "openable": true
+    },
+    {
+      "file": "pdfjs-canvas-vectors.pdf",
+      "title": "Vector Canvas Curves, Paths & Clipping",
+      "format": "PDF",
+      "odvPages": 2,
+      "refPages": 2,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9396,
+      "pageSsim": [
+        0.9512,
+        0.928
+      ],
+      "openable": true
+    },
+    {
+      "file": "pdfjs-rotation-mixed.pdf",
+      "title": "Mixed Page Rotations (0°/90°/180°/270°)",
+      "format": "PDF",
+      "odvPages": 2,
+      "refPages": 2,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9991,
+      "pageSsim": [
+        0.9991,
+        0.999
+      ],
+      "openable": true
+    },
+    {
+      "file": "pdfjs-cmyk-jpeg.pdf",
+      "title": "DeviceCMYK JPEG Color Space Conversion",
+      "format": "PDF",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9288,
+      "pageSsim": [
+        0.9288
+      ],
+      "openable": true
+    },
+    {
+      "file": "poi-keyframes-shapes.pptx",
+      "title": "28-Slide Vector & Shape Deck (1,149 Els)",
+      "format": "PPTX",
+      "odvPages": 28,
+      "refPages": 28,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8333,
+      "pageSsim": [
+        0.826,
+        0.8405
+      ],
+      "openable": true
+    },
+    {
+      "file": "poi-placeholder-colors.pptx",
+      "title": "Master & Layout Placeholder Colors",
+      "format": "PPTX",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9971,
+      "pageSsim": [
+        0.9971
+      ],
+      "openable": true
+    },
+    {
+      "file": "lo-odp-tile-background.odp",
+      "title": "ODP Tiled Bitmap Background & Shapes",
+      "format": "ODP",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9133,
+      "pageSsim": [
+        0.9133
+      ],
+      "openable": true
+    },
+    {
+      "file": "lo-slides-table-fill.odp",
+      "title": "ODP Slide Table Cell Fills & Borders",
+      "format": "ODP",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9746,
+      "pageSsim": [
+        0.9746
+      ],
+      "openable": true
+    },
+    {
+      "file": "lo-odt-floating-wrap.odt",
+      "title": "ODT Floating Header Wrap",
+      "format": "ODT",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8181,
+      "pageSsim": [
+        0.8181
+      ],
+      "openable": true
+    },
+    {
+      "file": "lo-odt-contextual-sections.odt",
+      "title": "ODT Contextual Spacing & Sections",
+      "format": "ODT",
+      "odvPages": 2,
+      "refPages": 2,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9594,
+      "pageSsim": [
+        0.9283,
+        0.9904
+      ],
+      "openable": true
+    },
+    {
+      "file": "oxpt-complicated-layout.docx",
+      "title": "Complex Multi-Section Layout (TOC/Tables)",
+      "format": "DOCX",
+      "odvPages": 10,
+      "refPages": 11,
+      "pageDelta": -1,
+      "pageMatch": false,
+      "meanSsim": 0.6773,
+      "pageSsim": [
+        0.8296,
+        0.5249
+      ],
+      "openable": true
+    },
+    {
+      "file": "lo-exotic-rotated-textframe.docx",
+      "title": "Rotated Text Frame & Floating Anchor",
+      "format": "DOCX",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9856,
+      "pageSsim": [
+        0.9856
+      ],
+      "openable": true
+    },
+    {
+      "file": "poi-chartex-modern.docx",
+      "title": "Modern Extended ChartEx Document",
+      "format": "DOCX",
+      "odvPages": 3,
+      "refPages": 3,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8815,
+      "pageSsim": [
+        0.8043,
+        0.9587
+      ],
+      "openable": true
+    },
+    {
+      "file": "zenodo-21827592.docx",
+      "title": "How to write a dissertation: long document management for biomedical and forensic science students",
+      "format": "DOCX",
+      "odvPages": 8,
+      "refPages": 9,
+      "pageDelta": -1,
+      "pageMatch": false,
+      "meanSsim": 0.7167,
+      "pageSsim": [
+        0.7167
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-21878359.docx",
+      "title": "Medical Malpractice as a Multifactorial Phenomenon: Bioethics, Professional Responsibility, and Access to Jus…",
+      "format": "DOCX",
+      "odvPages": 190,
+      "refPages": 193,
+      "pageDelta": -3,
+      "pageMatch": false,
+      "meanSsim": 0.9597,
+      "pageSsim": [
+        0.9597
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-7715087.docx",
+      "title": "Selective availability: Problems in accessing older dissertation and thesis research",
+      "format": "DOCX",
+      "odvPages": 8,
+      "refPages": 11,
+      "pageDelta": -3,
+      "pageMatch": false,
+      "meanSsim": 0.5496,
+      "pageSsim": [
+        0.5496
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-21299013.docx",
+      "title": "Code for modification of CpG content in mRNA and structure prediction",
+      "format": "DOCX",
+      "odvPages": 35,
+      "refPages": 32,
+      "pageDelta": 3,
+      "pageMatch": false,
+      "meanSsim": 0.4278,
+      "pageSsim": [
+        0.4278
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-8158615.docx",
+      "title": "Final PhD Thesis Report",
+      "format": "DOCX",
+      "odvPages": 40,
+      "refPages": 46,
+      "pageDelta": -6,
+      "pageMatch": false,
+      "meanSsim": 0.6349,
+      "pageSsim": [
+        0.6349
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-17538602.docx",
+      "title": "Objects Chapter 2 David Moreira PhD Dissertation",
+      "format": "DOCX",
+      "odvPages": 24,
+      "refPages": 26,
+      "pageDelta": -2,
+      "pageMatch": false,
+      "meanSsim": 0.4806,
+      "pageSsim": [
+        0.4806
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-8131114.docx",
+      "title": "MACE - Thesis Final report",
+      "format": "DOCX",
+      "odvPages": 27,
+      "refPages": 28,
+      "pageDelta": -1,
+      "pageMatch": false,
+      "meanSsim": 0.6373,
+      "pageSsim": [
+        0.6373
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-4781757.docx",
+      "title": "Dataset from my PhD thesis",
+      "format": "DOCX",
+      "odvPages": 48,
+      "refPages": 48,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.671,
+      "pageSsim": [
+        0.671
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-14265682.docx",
+      "title": "Examining the Claims about the Relationship Between the Holocaust, and the Armenian",
+      "format": "DOCX",
+      "odvPages": 18,
+      "refPages": 20,
+      "pageDelta": -2,
+      "pageMatch": false,
+      "meanSsim": 0.8633,
+      "pageSsim": [
+        0.8633
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-10928559.docx",
+      "title": "VDJ-PCR",
+      "format": "DOCX",
+      "odvPages": 143,
+      "refPages": 147,
+      "pageDelta": -4,
+      "pageMatch": false,
+      "meanSsim": 0.8792,
+      "pageSsim": [
+        0.8792
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-18905167.docx",
+      "title": "Annexes to the PhD thesis \"Modelling Digital Agriculture: a Method and AI-infused Tool for Living Labs\"",
+      "format": "DOCX",
+      "odvPages": 7,
+      "refPages": 7,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.5528,
+      "pageSsim": [
+        0.5528
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-5975896.docx",
+      "title": "OF autodetection paper - R.code",
+      "format": "DOCX",
+      "odvPages": 36,
+      "refPages": 39,
+      "pageDelta": -3,
+      "pageMatch": false,
+      "meanSsim": 0.6625,
+      "pageSsim": [
+        0.6625
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-23704181.docx",
+      "title": "Corpus for Thesis- Political Ideologies and Surveillance Culture in Biosecuritisation During COVID-19",
+      "format": "DOCX",
+      "odvPages": 75,
+      "refPages": 76,
+      "pageDelta": -1,
+      "pageMatch": false,
+      "meanSsim": 0.7452,
+      "pageSsim": [
+        0.7452
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-14105393.docx",
+      "title": "Data related to Catalytic methodologies for the valorization of C2 hydrocarbons and mechanistic studies",
+      "format": "DOCX",
+      "odvPages": 142,
+      "refPages": 139,
+      "pageDelta": 3,
+      "pageMatch": false,
+      "meanSsim": 0.7912,
+      "pageSsim": [
+        0.7912
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-7988649.docx",
+      "title": "SAID MOHAMUD ABDI",
+      "format": "DOCX",
+      "odvPages": 6,
+      "refPages": 6,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.7002,
+      "pageSsim": [
+        0.7002
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-17349381.docx",
+      "title": "Polish literature on fencing (1857-2024) [Dataset]",
+      "format": "DOCX",
+      "odvPages": 37,
+      "refPages": 38,
+      "pageDelta": -1,
+      "pageMatch": false,
+      "meanSsim": 0.7534,
+      "pageSsim": [
+        0.7534
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-19470662.docx",
+      "title": "Supplementary Materials for Species-Rich and Minimally Processed: Towards Healthier and More Sustainable Diets",
+      "format": "DOCX",
+      "odvPages": 9,
+      "refPages": 9,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.6444,
+      "pageSsim": [
+        0.6444
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-24586155.docx",
+      "title": "A Dissertation Ditheorhetical Trifecta Anthemophotologicum Development Timeline Presentation Of A Researcher…",
+      "format": "DOCX",
+      "odvPages": 1372,
+      "refPages": 1405,
+      "pageDelta": -33,
+      "pageMatch": false,
+      "meanSsim": 0.8169,
+      "pageSsim": [
+        0.8169
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-24444304.docx",
+      "title": "Post Dissertation: A Clinical Field Study",
+      "format": "DOCX",
+      "odvPages": 124,
+      "refPages": 149,
+      "pageDelta": -25,
+      "pageMatch": false,
+      "meanSsim": 0.6457,
+      "pageSsim": [
+        0.6457
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-5748327.docx",
+      "title": "Functional changes in fortified places: Strategy and defensive architecture in the Medieval and Early Modern…",
+      "format": "DOCX",
+      "odvPages": 33,
+      "refPages": 38,
+      "pageDelta": -5,
+      "pageMatch": false,
+      "meanSsim": 0.6235,
+      "pageSsim": [
+        0.6235
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-6806109.docx",
+      "title": "Master thesis :",
+      "format": "DOCX",
+      "odvPages": 2,
+      "refPages": 2,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8533,
+      "pageSsim": [
+        0.8533
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-14881825.docx",
+      "title": "INTERNAL CONTROLS AND ORGANIZATIONAL PERFORMANCE IN SELECTED NON GOVERMENTAL ORGANIZATIONS IN MOGADISHU, BANA…",
+      "format": "DOCX",
+      "odvPages": 87,
+      "refPages": 88,
+      "pageDelta": -1,
+      "pageMatch": false,
+      "meanSsim": 0.9273,
+      "pageSsim": [
+        0.9273
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-14900592.docx",
+      "title": "Implementation of e-procurement on organizational performance in Mogadishu-Somalia",
+      "format": "DOCX",
+      "odvPages": 70,
+      "refPages": 68,
+      "pageDelta": 2,
+      "pageMatch": false,
+      "meanSsim": 0.9456,
+      "pageSsim": [
+        0.9456
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-13766313.docx",
+      "title": "The Proof Of Truth",
+      "format": "DOCX",
+      "odvPages": 16,
+      "refPages": 17,
+      "pageDelta": -1,
+      "pageMatch": false,
+      "meanSsim": 0.848,
+      "pageSsim": [
+        0.848
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-17694843.docx",
+      "title": "Producto integrador construcción de una fuente secundaria de información",
+      "format": "DOCX",
+      "odvPages": 43,
+      "refPages": 42,
+      "pageDelta": 1,
+      "pageMatch": false,
+      "meanSsim": 0.8882,
+      "pageSsim": [
+        0.8882
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-20655572.docx",
+      "title": "Language and Lock-in: A Critical Discourse Analysis of CCUS Policy Persistence",
+      "format": "DOCX",
+      "odvPages": 107,
+      "refPages": 123,
+      "pageDelta": -16,
+      "pageMatch": false,
+      "meanSsim": 0.8964,
+      "pageSsim": [
+        0.8964
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-14186392.docx",
+      "title": "Digitaler Anhang Dissertation Tobias Bier",
+      "format": "DOCX",
+      "odvPages": 2,
+      "refPages": 4,
+      "pageDelta": -2,
+      "pageMatch": false,
+      "meanSsim": 0.5947,
+      "pageSsim": [
+        0.5947
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-12699034.docx",
+      "title": "Anhang und Daten: Notstandsspruchpraxis als Menschenrechtssystemschutz (Mohr Siebeck)",
+      "format": "DOCX",
+      "odvPages": 28,
+      "refPages": 32,
+      "pageDelta": -4,
+      "pageMatch": false,
+      "meanSsim": 0.9816,
+      "pageSsim": [
+        0.9816
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-8026121.docx",
+      "title": "This Dissertation Is Submitted As Partial Fulfillment Of The Requirements For The Award Of The",
+      "format": "DOCX",
+      "odvPages": 7,
+      "refPages": 7,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.7079,
+      "pageSsim": [
+        0.7079
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-20614809.docx",
+      "title": "Dissertation corpus \"Configurations of Tumblr humor\"",
+      "format": "DOCX",
+      "odvPages": 676,
+      "refPages": 680,
+      "pageDelta": -4,
+      "pageMatch": false,
+      "meanSsim": 0.7111,
+      "pageSsim": [
+        0.7111
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-17309820.docx",
+      "title": "Supplemental Figures for dissertation chapter 3",
+      "format": "DOCX",
+      "odvPages": 13,
+      "refPages": 14,
+      "pageDelta": -1,
+      "pageMatch": false,
+      "meanSsim": 0.7466,
+      "pageSsim": [
+        0.7466
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-16789240.docx",
+      "title": "Walters dissertation data management and protocol",
+      "format": "DOCX",
+      "odvPages": 3,
+      "refPages": 4,
+      "pageDelta": -1,
+      "pageMatch": false,
+      "meanSsim": 0.5722,
+      "pageSsim": [
+        0.5722
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-11114039.docx",
+      "title": "Political Dynamics that POLAND and TURKEY Share and Diverge in the context of European Union (EU) Integration",
+      "format": "DOCX",
+      "odvPages": 159,
+      "refPages": 167,
+      "pageDelta": -8,
+      "pageMatch": false,
+      "meanSsim": 0.9464,
+      "pageSsim": [
+        0.9464
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-8201267.docx",
+      "title": "The new old Afghanistan: The legitimacy of the Taliban regime and the consequences of den",
+      "format": "DOCX",
+      "odvPages": 38,
+      "refPages": 34,
+      "pageDelta": 4,
+      "pageMatch": false,
+      "meanSsim": 0.9011,
+      "pageSsim": [
+        0.9011
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-10183862.docx",
+      "title": "Lived Experiences of Educational Administrators in the Marshall Islands on Americanization: A Phenomenologica…",
+      "format": "DOCX",
+      "odvPages": 109,
+      "refPages": 110,
+      "pageDelta": -1,
+      "pageMatch": false,
+      "meanSsim": 0.9217,
+      "pageSsim": [
+        0.9217
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-8004381.docx",
+      "title": "A Critical Analysis of the Impact of Corruption on the Rule of Law in Somalia",
+      "format": "DOCX",
+      "odvPages": 7,
+      "refPages": 7,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9381,
+      "pageSsim": [
+        0.9381
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-8227467.docx",
+      "title": "THE IMPACT OF PRINCIPAL LEADERSHIP STYLE ON TEACHER\"S JOB PERFORMANCE AT SOME SELECTED PRIVATE SCHOOLS IN GAR…",
+      "format": "DOCX",
+      "odvPages": 6,
+      "refPages": 6,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.7071,
+      "pageSsim": [
+        0.7071
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-15020393.docx",
+      "title": "PRBM Design and optimization of large deflection multiple flexure compliant joint",
+      "format": "DOCX",
+      "odvPages": 30,
+      "refPages": 31,
+      "pageDelta": -1,
+      "pageMatch": false,
+      "meanSsim": 0.5915,
+      "pageSsim": [
+        0.5915
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-10572676.docx",
+      "title": "Tensile testing data for project \"Cleaning of church textiles\", RAÄ-2022-0924",
+      "format": "DOCX",
+      "odvPages": 9,
+      "refPages": 9,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.7674,
+      "pageSsim": [
+        0.7674
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-15785404.docx",
+      "title": "Supplementary Data for the PhD thesis \"Advancing Computational Reproducibility: Towards a Standardised Cross-…",
+      "format": "DOCX",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.6201,
+      "pageSsim": [
+        0.6201
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-7850012.odt",
+      "title": "Healing Communities. What if we collectively had the capacity to overcome any crisis in a matter of days? [th…",
+      "format": "ODT",
+      "odvPages": 3,
+      "refPages": 4,
+      "pageDelta": -1,
+      "pageMatch": false,
+      "meanSsim": 0.5282,
+      "pageSsim": [
+        0.5282
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-17360550.odt",
+      "title": "!Depricated! \"ΔC → to → ΔL\" A thesis that may induce a paradigm-change",
+      "format": "ODT",
+      "odvPages": 3,
+      "refPages": 3,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.6289,
+      "pageSsim": [
+        0.6289
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-14197227.odt",
+      "title": "Ship wakes observed by Synthetic Aperture Radar augmented by manually retraced wake components",
+      "format": "ODT",
+      "odvPages": 7,
+      "refPages": 9,
+      "pageDelta": -2,
+      "pageMatch": false,
+      "meanSsim": 0.5116,
+      "pageSsim": [
+        0.5116
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-22045086.odt",
+      "title": "Distributed AI: A European Path to the Frontier. A Manifesto for a European Network for the Distributed Devel…",
+      "format": "ODT",
+      "odvPages": 18,
+      "refPages": 19,
+      "pageDelta": -1,
+      "pageMatch": false,
+      "meanSsim": 0.5321,
+      "pageSsim": [
+        0.5321
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-24071341.odt",
+      "title": "Convergenze Semantiche, Morfologiche e Simboliche nella Cultura Materiale: Dal Motivo Solare Nuragico e Villa…",
+      "format": "ODT",
+      "odvPages": 76,
+      "refPages": 78,
+      "pageDelta": -2,
+      "pageMatch": false,
+      "meanSsim": 0.7064,
+      "pageSsim": [
+        0.7064
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-5204470.odt",
+      "title": "Scholastic Theology [IO Islamic 1258] Anthology of Shīʿa theological works",
+      "format": "ODT",
+      "odvPages": 8,
+      "refPages": 8,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.5387,
+      "pageSsim": [
+        0.5387
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-14051058.odt",
+      "title": "Finland-based officers in Russian imperial military service 1717-1917 - a catalogue",
+      "format": "ODT",
+      "odvPages": 993,
+      "refPages": 1016,
+      "pageDelta": -23,
+      "pageMatch": false,
+      "meanSsim": 0.5889,
+      "pageSsim": [
+        0.5889
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-20596507.odt",
+      "title": "Improving the Research Software Review Process of License Scanner Output - Artifacts",
+      "format": "ODT",
+      "odvPages": 3,
+      "refPages": 4,
+      "pageDelta": -1,
+      "pageMatch": false,
+      "meanSsim": 0.5354,
+      "pageSsim": [
+        0.5354
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-21982070.odt",
+      "title": "THE CELESTIAL HOURGLASS & THE GOVERNING CIRCLE",
+      "format": "ODT",
+      "odvPages": 6,
+      "refPages": 6,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.4786,
+      "pageSsim": [
+        0.4786
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-19193412.odt",
+      "title": "The VZV Fonction in MS Diagnosis",
+      "format": "ODT",
+      "odvPages": 75,
+      "refPages": 100,
+      "pageDelta": -25,
+      "pageMatch": false,
+      "meanSsim": 1,
+      "pageSsim": [
+        1
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-18190048.odt",
+      "title": "Universal Scale Change as a Unifying Scientific Principle",
+      "format": "ODT",
+      "odvPages": 5,
+      "refPages": 7,
+      "pageDelta": -2,
+      "pageMatch": false,
+      "meanSsim": 0.5591,
+      "pageSsim": [
+        0.5591
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-17924877.odt",
+      "title": "Band 7 Die Metaphysik des Willens Die Anomalie als Erkenntniskatalysator Der Fortlaufende Fehler",
+      "format": "ODT",
+      "odvPages": 10,
+      "refPages": 10,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.6184,
+      "pageSsim": [
+        0.6184
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-6730561.pdf",
+      "title": "Machine Learning for Programming Language Processing",
+      "format": "PDF",
+      "odvPages": 168,
+      "refPages": 168,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9919,
+      "pageSsim": [
+        0.9919
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-17248206.pdf",
+      "title": "Isolation and Selection of Petroleum-Degrading Local Microorganisms and Biosurfactant Production",
+      "format": "PDF",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8407,
+      "pageSsim": [
+        0.8407
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-17148449.pdf",
+      "title": "Applied Implicit Computational Complexity",
+      "format": "PDF",
+      "odvPages": 432,
+      "refPages": 432,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9586,
+      "pageSsim": [
+        0.9586
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-12706040.pdf",
+      "title": "Learning With and From Aikido - Benchmarking: open access appendix to the dissertation",
+      "format": "PDF",
+      "odvPages": 2,
+      "refPages": 2,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9312,
+      "pageSsim": [
+        0.9312
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-6311369.pdf",
+      "title": "Florida State University (FSU) iSchool Storytelling Evening Event",
+      "format": "PDF",
+      "odvPages": 11,
+      "refPages": 11,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.7476,
+      "pageSsim": [
+        0.7476
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-3368566.pdf",
+      "title": "Dissertations and other culminating projects: Using LMS course design and assessment for retention, progressi…",
+      "format": "PDF",
+      "odvPages": 4,
+      "refPages": 4,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8803,
+      "pageSsim": [
+        0.8803
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-8288923.pdf",
+      "title": "Optimization of information prozesses in the educational system of republik of austria",
+      "format": "PDF",
+      "odvPages": 205,
+      "refPages": 205,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9661,
+      "pageSsim": [
+        0.9661
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-16803676.pdf",
+      "title": "A Review of Luca Esposito's Dissertation: An analysis of renewable energy policies, markets, and resources, t…",
+      "format": "PDF",
+      "odvPages": 15,
+      "refPages": 15,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9829,
+      "pageSsim": [
+        0.9829
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-10144191.pdf",
+      "title": "Odd Incongruent Restricted Disjoint Covering Systems",
+      "format": "PDF",
+      "odvPages": 6,
+      "refPages": 6,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9733,
+      "pageSsim": [
+        0.9733
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-17643030.pdf",
+      "title": "From Fragmented to Unified: A Pipe Organ Database Initiative",
+      "format": "PDF",
+      "odvPages": 18,
+      "refPages": 18,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8992,
+      "pageSsim": [
+        0.8992
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-10894489.pdf",
+      "title": "Datasets of the Doctoral Dissertation: \"A Geoarchaeological Approach to the Materiality and Historical Ecolog…",
+      "format": "PDF",
+      "odvPages": 354,
+      "refPages": 354,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9576,
+      "pageSsim": [
+        0.9576
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-19166456.pdf",
+      "title": "Dobór parametrów syntezy i nanoszenia powłok zol - żelowych przeznaczonych do pracy w warunkach złożonych",
+      "format": "PDF",
+      "odvPages": 134,
+      "refPages": 134,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9694,
+      "pageSsim": [
+        0.9694
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-19401289.pdf",
+      "title": "Relationship between teachers' digital competencies and the acceptance and use of Artificial Intelligence dur…",
+      "format": "PDF",
+      "odvPages": 17,
+      "refPages": 17,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8049,
+      "pageSsim": [
+        0.8049
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-23583284.pdf",
+      "title": "Examining the interplay among AI, dissertation writing, and critical thinking skills: A mixed-methods study o…",
+      "format": "PDF",
+      "odvPages": 28,
+      "refPages": 28,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8434,
+      "pageSsim": [
+        0.8434
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-7890925.pdf",
+      "title": "Keskintaş, Orhan. Adalet, Ahlâk ve Nizam Osmanlı Siyasetnameleri. İstanbul: İletişim Yayınları, 2017. 344 Say…",
+      "format": "PDF",
+      "odvPages": 10,
+      "refPages": 10,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9782,
+      "pageSsim": [
+        0.9782
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-21401255.pdf",
+      "title": "Customer Relationship Management through Genetic Data: Dissertation Abstract",
+      "format": "PDF",
+      "odvPages": 30,
+      "refPages": 30,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9906,
+      "pageSsim": [
+        0.9906
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-13312322.pdf",
+      "title": "Re-Membering Nation: The Presentation of Afghanistan in the Novels of Atiq Rahimi and Khaled Hosseini",
+      "format": "PDF",
+      "odvPages": 4,
+      "refPages": 4,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8001,
+      "pageSsim": [
+        0.8001
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-17643051.pdf",
+      "title": "Heritage Data Processor (HDP): A Modular Architecture for Processing and Persistently Storing Multimodal Cult…",
+      "format": "PDF",
+      "odvPages": 42,
+      "refPages": 42,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9123,
+      "pageSsim": [
+        0.9123
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-15743682.pdf",
+      "title": "REPRÉSENTATIONS SOCIALES ET RAPPORT À L'ÉCRIT : ANALYSE DES MÉMOIRES DE MASTER ET THÈSES DE DOCTORAT",
+      "format": "PDF",
+      "odvPages": 20,
+      "refPages": 20,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9048,
+      "pageSsim": [
+        0.9048
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-5142284.pdf",
+      "title": "Hans Hermas Überlegungen zur Bildhaftigkeit des Films im Vergleich mit anderen Darstellungsformen -- Vorstell…",
+      "format": "PDF",
+      "odvPages": 20,
+      "refPages": 20,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8852,
+      "pageSsim": [
+        0.8852
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-23995388.pdf",
+      "title": "FROM DIGITAL CONSUMPTION TO PEDAGOGICAL CREATION: TRANSFORMING PRE-SERVICE PRIMARY TEACHERS INTO DESIGNERS OF…",
+      "format": "PDF",
+      "odvPages": 6,
+      "refPages": 6,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8558,
+      "pageSsim": [
+        0.8558
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-10651714.pdf",
+      "title": "What is Difference of Acknowledged Entities in Different Disciplines? — A Case Study of Doctoral Dissertation…",
+      "format": "PDF",
+      "odvPages": 2,
+      "refPages": 2,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8249,
+      "pageSsim": [
+        0.8249
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-6801613.pdf",
+      "title": "Highly qualified scientific personnel in renewable energy in 2000-2021: postgraduate studies, dissertation co…",
+      "format": "PDF",
+      "odvPages": 11,
+      "refPages": 11,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9074,
+      "pageSsim": [
+        0.9074
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-17512348.pdf",
+      "title": "Ausgelagerter Anhang zur Dissertationsschrift (Kirche auf Zeit?) von Maximilian Lintz-Piechowiak",
+      "format": "PDF",
+      "odvPages": 124,
+      "refPages": 124,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.979,
+      "pageSsim": [
+        0.979
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-4707297.pdf",
+      "title": "Jorge Semedo de Matos \"Roteiros e rotas portuguesas no Oriente nos séculos XVI e XVII\" (RUTTER Book Review No…",
+      "format": "PDF",
+      "odvPages": 3,
+      "refPages": 3,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.7273,
+      "pageSsim": [
+        0.7273
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-20541908.pdf",
+      "title": "Overview of Lithuania's Strategic Planning System",
+      "format": "PDF",
+      "odvPages": 6,
+      "refPages": 6,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8611,
+      "pageSsim": [
+        0.8611
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-3825734.pdf",
+      "title": "Metasynthesis: Issues To Consider For Online Doctoral Dissertations",
+      "format": "PDF",
+      "odvPages": 17,
+      "refPages": 17,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9711,
+      "pageSsim": [
+        0.9711
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-14787354.pdf",
+      "title": "Signaling of oligogalacturonides in immunity against microbes and insects. Doctoral dissertation.",
+      "format": "PDF",
+      "odvPages": 116,
+      "refPages": 116,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9892,
+      "pageSsim": [
+        0.9892
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-7084685.pdf",
+      "title": "The analysis of the contribution of dissertations openness in the advancement of Open Science in Serbia",
+      "format": "PDF",
+      "odvPages": 4,
+      "refPages": 4,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8408,
+      "pageSsim": [
+        0.8408
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-19400706.pdf",
+      "title": "Pedagogical leadership and educational quality: A case study in higher education",
+      "format": "PDF",
+      "odvPages": 17,
+      "refPages": 17,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8895,
+      "pageSsim": [
+        0.8895
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-7858960.pdf",
+      "title": "Online Doctoral Students' Perception of Autonomy Support to Progress in Dissertation",
+      "format": "PDF",
+      "odvPages": 24,
+      "refPages": 24,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9701,
+      "pageSsim": [
+        0.9701
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-21846416.pdf",
+      "title": "From Topic to Defense: The Postgraduate Dissertation Survival Guide",
+      "format": "PDF",
+      "odvPages": 47,
+      "refPages": 47,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.7983,
+      "pageSsim": [
+        0.7983
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-22688296.pdf",
+      "title": "Does Education Shape the Emotionally Intelligent Technology Leader? Educational Attainment, Emotional Intelli…",
+      "format": "PDF",
+      "odvPages": 5,
+      "refPages": 5,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8539,
+      "pageSsim": [
+        0.8539
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-4771105.pptx",
+      "title": "An examination of demographic differences in obtaining investment and financial planning information",
+      "format": "PPTX",
+      "odvPages": 42,
+      "refPages": 42,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8149,
+      "pageSsim": [
+        0.8149
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-14450783.pptx",
+      "title": "Depositing and disseminating your PhD dissertation in the context of open science",
+      "format": "PPTX",
+      "odvPages": 73,
+      "refPages": 73,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8615,
+      "pageSsim": [
+        0.8615
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-801882.pptx",
+      "title": "Tracking the Elusive PhD Thesis",
+      "format": "PPTX",
+      "odvPages": 1,
+      "refPages": 1,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.6809,
+      "pageSsim": [
+        0.6809
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-7573236.pptx",
+      "title": "Circuit des thèses à Sorbonne Université",
+      "format": "PPTX",
+      "odvPages": 18,
+      "refPages": 18,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8706,
+      "pageSsim": [
+        0.8706
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-4648050.pptx",
+      "title": "Stacking Sequences Optimization of Laminated Composites for Maximum Buckling Strength by Stochastic Search Me…",
+      "format": "PPTX",
+      "odvPages": 36,
+      "refPages": 36,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8622,
+      "pageSsim": [
+        0.8622
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-8017480.pptx",
+      "title": "Track infrastructure and Train lines",
+      "format": "PPTX",
+      "odvPages": 57,
+      "refPages": 57,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.7531,
+      "pageSsim": [
+        0.7531
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-3251763.pptx",
+      "title": "Developing a machine-actionable process model for ethical approval workflows",
+      "format": "PPTX",
+      "odvPages": 38,
+      "refPages": 38,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.7732,
+      "pageSsim": [
+        0.7732
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-7089856.pptx",
+      "title": "Understanding metadata item records for electronic theses and dissertations in institutional repositories",
+      "format": "PPTX",
+      "odvPages": 58,
+      "refPages": 58,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.7154,
+      "pageSsim": [
+        0.7154
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-17611421.pptx",
+      "title": "Phd thesis (7) awarded under guidance of Dr.Raju at Bahirdar University, Ethiopia",
+      "format": "PPTX",
+      "odvPages": 50,
+      "refPages": 50,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.6914,
+      "pageSsim": [
+        0.6914
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-4956734.pptx",
+      "title": "Influence of mobile genetic elements on the dissemination of important resistance determinants in commensale…",
+      "format": "PPTX",
+      "odvPages": 7,
+      "refPages": 7,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8655,
+      "pageSsim": [
+        0.8655
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-14708971.odp",
+      "title": "Research data management in the context of open science",
+      "format": "ODP",
+      "odvPages": 16,
+      "refPages": 16,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8625,
+      "pageSsim": [
+        0.8625
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-18878611.odp",
+      "title": "The Scholarly Book and the Digital Commons",
+      "format": "ODP",
+      "odvPages": 11,
+      "refPages": 11,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8579,
+      "pageSsim": [
+        0.8579
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-8335925.odp",
+      "title": "Of hopes, villains, and Trojan horses: Open Access academic publishing and its battlefields (Public defence o…",
+      "format": "ODP",
+      "odvPages": 38,
+      "refPages": 38,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8413,
+      "pageSsim": [
+        0.8413
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-2559998.odp",
+      "title": "FAIR Ethics: Making Ethical Review Processes more Machine Actionable",
+      "format": "ODP",
+      "odvPages": 19,
+      "refPages": 19,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.5327,
+      "pageSsim": [
+        0.5327
+      ],
+      "openable": false
+    },
+    {
+      "file": "zenodo-18878555.odp",
+      "title": "Archiving and preserving PhD theses: Implications for open access",
+      "format": "ODP",
+      "odvPages": 23,
+      "refPages": 23,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8855,
+      "pageSsim": [
+        0.8855
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/ArabicCIDTrueType.pdf",
+      "title": "Arabic CID TrueType",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9518,
+      "pageSsim": [
+        0.9518
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/acroform_calculation_order.pdf",
+      "title": "AcroForm Calculation Order",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9988,
+      "pageSsim": [
+        0.9988
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/annotation-ink-without-appearance.pdf",
+      "title": "Annotation Ink Without Appearance",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9881,
+      "pageSsim": [
+        0.9881
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/axial_shading_pattern_matrix.pdf",
+      "title": "Axial Shading Pattern Matrix",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8867,
+      "pageSsim": [
+        0.8867
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/blendmode.pdf",
+      "title": "Blendmode",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9762,
+      "pageSsim": [
+        0.9762
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/checkbox_no_appearance.pdf",
+      "title": "Checkbox No Appearance",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9983,
+      "pageSsim": [
+        0.9983
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/cid_cff.pdf",
+      "title": "CID CFF",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9881,
+      "pageSsim": [
+        0.9881
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/clippath.pdf",
+      "title": "Clippath",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9703,
+      "pageSsim": [
+        0.9703
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/colorkeymask.pdf",
+      "title": "Colorkeymask",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9977,
+      "pageSsim": [
+        0.9977
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/copy_paste_ligatures.pdf",
+      "title": "Copy Paste Ligatures",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9213,
+      "pageSsim": [
+        0.9213
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/file_url_link.pdf",
+      "title": "File URL Link",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8539,
+      "pageSsim": [
+        0.8539
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/function_based_shading.pdf",
+      "title": "Function Based Shading",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": null,
+      "pageSsim": [],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/gradientfill.pdf",
+      "title": "Gradientfill",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9981,
+      "pageSsim": [
+        0.9981
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/highlight.pdf",
+      "title": "Highlight",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9884,
+      "pageSsim": [
+        0.9884
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/issue18768_type3.pdf",
+      "title": "Issue 18768 Type 3",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9799,
+      "pageSsim": [
+        0.9799
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/issue7847_radial.pdf",
+      "title": "Issue 7847 Radial",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9851,
+      "pageSsim": [
+        0.9851
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/jbig2_symbol_offset.pdf",
+      "title": "JBIG2 Symbol Offset",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.976,
+      "pageSsim": [
+        0.976
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/jpx_smaskindata.pdf",
+      "title": "JPX Smaskindata",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.5817,
+      "pageSsim": [
+        0.5817
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/jpx_subsampling.pdf",
+      "title": "JPX Subsampling",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.4983,
+      "pageSsim": [
+        0.4983
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/knockout_smask.pdf",
+      "title": "Knockout SMask",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8924,
+      "pageSsim": [
+        0.8924
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/radial_gradients.pdf",
+      "title": "Radial Gradients",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9695,
+      "pageSsim": [
+        0.9686,
+        0.9704
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/red_stamp.pdf",
+      "title": "Red Stamp",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9958,
+      "pageSsim": [
+        0.9958
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/rotated.pdf",
+      "title": "Rotated",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9981,
+      "pageSsim": [
+        0.9981
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/simpletype3font.pdf",
+      "title": "Simpletype3font",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.998,
+      "pageSsim": [
+        0.998
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/smask_alpha_bc.pdf",
+      "title": "SMask Alpha Bc",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9827,
+      "pageSsim": [
+        0.9827
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/structure_form_xobject_mcid.pdf",
+      "title": "Structure Form Xobject MCID",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9808,
+      "pageSsim": [
+        0.9815,
+        0.98
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/text_clip_cff_cid.pdf",
+      "title": "Text Clip CFF CID",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.7641,
+      "pageSsim": [
+        0.7641
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/tiling-pattern-fold-order.pdf",
+      "title": "Tiling Pattern Fold Order",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.8647,
+      "pageSsim": [
+        0.8647
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/tiling-pattern-tiny-steps.pdf",
+      "title": "Tiling Pattern Tiny Steps",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": null,
+      "pageSsim": [],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/tiling_patterns_variations.pdf",
+      "title": "Tiling Patterns Variations",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9582,
+      "pageSsim": [
+        0.9582
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/vertical.pdf",
+      "title": "Vertical",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9884,
+      "pageSsim": [
+        0.9807,
+        0.9961
+      ],
+      "openable": false
+    },
+    {
+      "file": "pdfjs/xref_command_missing.pdf",
+      "title": "xref Command Missing",
+      "format": "PDF",
+      "odvPages": null,
+      "refPages": null,
+      "pageDelta": 0,
+      "pageMatch": true,
+      "meanSsim": 0.9249,
+      "pageSsim": [
+        0.9249
+      ],
+      "openable": false
+    }
   ]
 }
