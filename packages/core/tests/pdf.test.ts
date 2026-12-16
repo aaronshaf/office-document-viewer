@@ -1109,7 +1109,7 @@ describe('integration', () => {
 
 // ---------------------------------------------------------------- corpus fixtures
 
-const CORPUS = '/home/shaf/code/office-format-facts/corpus/pdf';
+const CORPUS = join(import.meta.dirname, '../../../tools/validation/vendor/office-format-facts/corpus/pdf');
 const corpusPresent = existsSync(CORPUS);
 
 describe.skipIf(!corpusPresent)('office-format-facts PDF corpus', () => {

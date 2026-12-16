@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { parseOdfChart } from '../src/formats/odf/chart.js';
@@ -13,7 +14,7 @@ import { parseOdp } from '../src/formats/odf/odp.js';
 import { parseOdt, type OdfIndexCatalog } from '../src/formats/odf/odt.js';
 import { validateDocumentIR, type BlockNode, type FlowDocumentIR, type PresentationIR } from '../src/index.js';
 
-const CORPUS = '/home/shaf/code/office-document-viewer/tools/validation/vendor/office-format-facts/corpus';
+const CORPUS = resolve(import.meta.dirname, '../../../tools/validation/vendor/office-format-facts/corpus');
 
 const NS = [
   'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"',

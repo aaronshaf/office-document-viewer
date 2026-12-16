@@ -21,7 +21,7 @@ import {
 } from '../src/index.js';
 
 const DOCS = resolve(__dirname, '../../../apps/viewer/public/test-documents');
-const CORPUS = '/home/shaf/code/office-format-facts/corpus/pdf';
+const CORPUS = resolve(__dirname, '../../../tools/validation/vendor/office-format-facts/corpus/pdf');
 const loShapesPath = resolve(DOCS, 'lo-shapes-test.odp');
 
 // ------------------------------------------------------------------ PDF builder
